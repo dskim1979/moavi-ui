@@ -26,6 +26,8 @@ describe('menuData permissions', () => {
     ['/operations/reports', 'reports.view'],
     ['/operations/task-center', 'tasks.view'],
     ['/security/compliance', 'admin.compliance'],
+    // MOAVI 메뉴 재구성표가 옮겨 담는 항목 — 기반 메뉴에서 빠지면 '네트워크 플로우' 메뉴가 사라졌었음
+    ['/operations/network-flows', 'automation.view'],
   ])('%s requires %s', (href, permission) => {
     const item = findByHref(menuData(), href)
 
