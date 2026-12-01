@@ -9,10 +9,13 @@
 const SECTIONS = [
   ['navigation.moaviResources', 'ri-server-line', ['/infrastructure/inventory', '/infrastructure/topology', '/infrastructure/gpu', '/storage/overview', '/storage/ceph', '/automation/templates']],
   ['navigation.moaviProtection', 'ri-shield-check-line', ['/operations/backups', '/automation/site-recovery']],
-  //  가용성·SLA(/operations/availability)는 기반 v1.4.13~ — 없는 버전에서는 건너뜀
-  ['navigation.moaviMonitoring', 'ri-pulse-line', ['/infrastructure/hardware', '/operations/alerts', '/operations/availability', '/operations/events', '/operations/changes', '/operations/task-center', '/operations/reports']],
+  ['navigation.moaviMonitoring', 'ri-pulse-line', ['/infrastructure/hardware', '/operations/alerts', '/operations/events', '/operations/changes', '/operations/task-center', '/operations/reports']],
   ['navigation.moaviAutomation', 'ri-robot-line', ['/automation/drs', '/automation/network', '/operations/network-flows', '/infrastructure/resources']],
 ]
+
+// 메뉴에서 뺄 원래 항목 — MOAVI 엔진에 없는 기능 (주소로 직접 열어도 '사용할 수 없음' 화면)
+//  가용성·SLA(/operations/availability): 원제작자 orchestrator 기능 — MOAVI 엔진은 지원하지 않음
+const REMOVED = new Set(['/operations/availability'])
 
 // Enterprise 전용 MOAVI 항목 — 커뮤니티판·라이선스 없음·만료면 메뉴에서 숨김 (화면·API 도 막음)
 //  값은 lib/moavi/edition.ts 의 MOAVI_ENTERPRISE_FEATURE 와 같게 (모든 Enterprise 판에 있는 라이선스 항목)
@@ -48,6 +51,7 @@ export function moaviMenu(items, t) {
     if (item.isSection) {
       tailSections.push({ ...item, children: [] })
       for (const c of item.children || []) {
+        if (c.href && REMOVED.has(c.href)) continue
         if (c.href) {
           byHref.set(c.href, c)
           owner.set(c.href, tailSections[tailSections.length - 1])
