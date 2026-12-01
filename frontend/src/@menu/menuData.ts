@@ -116,15 +116,6 @@ const upstreamMenuData = (t: (key: string) => string = key => key): MenuDataItem
         requiredFeature: 'microsegmentation'
       },
       {
-        // MOAVI 메뉴 재구성표(moaviMenu.js)가 이 항목을 자동화·최적화 아래로 옮김 — 여기 없으면 메뉴에서 사라짐
-        label: t('navigation.networkFlows'),
-        icon: 'ri-radar-line',
-        href: '/operations/network-flows',
-        permissions: ['automation.view'],
-        requires: { isProviderTenant: true },
-        requiredFeature: 'sflow_monitoring'
-      },
-      {
         label: t('navigation.resources'),
         icon: 'ri-pie-chart-fill',
         href: '/infrastructure/resources',
