@@ -1,0 +1,115 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>가상화 자원 사용 현황 및 증설 검토</title>
+<style>
+@page {
+  size: A4 portrait;
+  margin: 20mm 17mm 18mm 17mm;
+  @bottom-center { content: "- " counter(page) " -"; font-family: "NanumGothic", "Nanum Gothic", "Malgun Gothic", sans-serif; font-size: 9pt; color: #333; }
+  
+}
+:root {
+  --gothic: "NanumGothic", "Nanum Gothic", "Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", sans-serif;
+  --myeongjo: "NanumMyeongjo", "Nanum Myeongjo", "Batang", "바탕", "Noto Serif CJK KR", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; color: #1d2433; }
+body { font-family: var(--myeongjo); font-size: 11pt; line-height: 1.7; word-break: keep-all; }
+h1, h2, h3, table, .gothic, .head, .kpi, .summary .ttl, .attach-ttl, .unit, .note, .end, .footer-note { font-family: var(--gothic); }
+
+/* 머리부: 남색 띠 + 제목 */
+.head { border-top: 5pt solid #1b2f5b; padding-top: 5mm; margin-bottom: 6mm; }
+.head .kicker { font-size: 9pt; font-weight: 700; color: #1668e3; letter-spacing: 1.5pt; }
+.head h1 { margin: 1.5mm 0 3mm; font-size: 21pt; font-weight: 800; letter-spacing: -0.5pt; color: #0f1d3d; line-height: 1.3; }
+.head .info { border-top: 0.6pt solid #c9d1e0; border-bottom: 0.6pt solid #c9d1e0; padding: 2mm 0; font-size: 9.5pt; color: #3c4658; }
+.head .info span { margin-right: 6mm; }
+.head .info b { color: #0f1d3d; margin-right: 1.5mm; }
+
+/* 핵심 지표 카드 */
+table.kpi { width: 100%; border-collapse: separate; border-spacing: 2.5mm 0; margin: 0 -2.5mm 5mm; }
+table.kpi td { width: 25%; background: #f3f6fb; border-top: 2.2pt solid #1668e3; padding: 3mm 3.5mm 3.2mm; vertical-align: top; }
+table.kpi td.st-ok { border-top-color: #1a7f37; }
+table.kpi td.st-warn { border-top-color: #d97706; }
+table.kpi td.st-crit { border-top-color: #c1121f; }
+.kpi .k { font-size: 8.5pt; color: #5a6477; }
+.kpi .v { font-size: 17pt; font-weight: 800; color: #0f1d3d; line-height: 1.25; margin-top: 0.8mm; }
+.kpi .v small { font-size: 9pt; font-weight: 700; color: #5a6477; margin-left: 0.8mm; }
+.kpi .s { font-size: 8pt; color: #5a6477; margin-top: 0.5mm; }
+
+/* 요약 */
+.summary { background: #f8fafd; border-left: 3pt solid #1b2f5b; padding: 3mm 5mm 3.5mm; margin: 0 0 6mm; }
+.summary .ttl { font-weight: 800; font-size: 10.5pt; color: #1b2f5b; margin-bottom: 1mm; }
+.summary p { margin: 0.8mm 0; }
+
+/* 제목 단계 */
+h2 { font-size: 13.5pt; font-weight: 800; color: #0f1d3d; margin: 8mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 0.8pt solid #1b2f5b; page-break-after: avoid; }
+h2 .no { display: inline-block; text-indent: 0; width: 7.5mm; height: 7.5mm; line-height: 7.5mm; margin-right: 2.5mm; text-align: center; background: #1b2f5b; color: #fff; font-size: 11pt; border-radius: 1.2mm; }
+p { margin: 1mm 0; }
+.l1 { padding-left: 5mm; text-indent: -5mm; margin-top: 2.2mm; }
+.l2 { padding-left: 10mm; text-indent: -5mm; }
+.l3 { padding-left: 14mm; text-indent: -3.5mm; }
+.note { padding-left: 4.5mm; text-indent: -4.5mm; font-size: 8.5pt; color: #5a6477; margin-top: 1.2mm; }
+b, strong { font-weight: 700; }
+
+/* 표 */
+.unit { text-align: right; font-size: 8pt; color: #5a6477; margin: 2.5mm 0 0.8mm; }
+table.t { width: 100%; border-collapse: collapse; font-size: 8.8pt; line-height: 1.4; }
+table.t thead { display: table-header-group; }
+table.t tr { page-break-inside: avoid; }
+table.t th, table.t td { border-bottom: 0.5pt solid #d5dbe6; padding: 1.5mm 1.8mm; vertical-align: middle; }
+table.t thead th { background: #1b2f5b; color: #fff; font-weight: 700; text-align: center; border-bottom: none; }
+table.t tbody tr:nth-child(even) td { background: #f6f8fc; }
+table.t tbody tr:last-child td { border-bottom: 1pt solid #1b2f5b; }
+table.t td.c { text-align: center; }
+table.t td.r { text-align: right; }
+table.t tr.total td { background: #e8eef8 !important; font-weight: 700; }
+/* 열이 많은 목록(가상서버 대장)을 세로 A4 에 */
+table.t.dense { font-size: 8pt; line-height: 1.35; }
+table.t.dense th, table.t.dense td { padding: 1.2mm 1.3mm; }
+table.t.dense td.nm { word-break: break-all; }
+.bar { display: inline-block; text-indent: 0; width: 16mm; height: 2mm; background: #e3e8f1; border-radius: 1mm; vertical-align: middle; margin-left: 1.5mm; }
+.bar i { display: block; height: 2mm; border-radius: 1mm; background: #1668e3; }
+.bar i.warn { background: #d97706; }
+.bar i.crit { background: #c1121f; }
+.g { display: inline-block; text-indent: 0; margin: 0 0.6mm; line-height: 1.5; font-weight: 700; font-size: 8pt; padding: 0.2mm 2mm; border-radius: 3mm; }
+.g.ok { color: #1a7f37; background: #e6f4ea; }
+.g.warn { color: #b45309; background: #fdf1e2; }
+.g.crit { color: #c1121f; background: #fbe7e9; }
+
+.end { text-align: right; font-weight: 700; margin-top: 4mm; }
+.attach { page-break-before: always; }
+.attach-ttl { font-size: 12.5pt; font-weight: 800; color: #0f1d3d; margin: 0 0 3mm; }
+.attach-ttl .tag { display: inline-block; background: #1b2f5b; color: #fff; padding: 0.4mm 2.5mm; margin-right: 2.5mm; font-size: 9.5pt; border-radius: 1mm; }
+.footer-note { margin-top: 8mm; font-size: 7.5pt; color: #8a93a5; text-align: center; }
+
+/* 화면 미리보기: 회색 바탕 위 종이 모양 (PDF 에는 적용 안 됨) */
+@media screen {
+  html { background: #e9ecf2; padding: 16px 12px; }
+  body { max-width: 210mm; margin: 0 auto; padding: 16mm 15mm; box-shadow: 0 2px 12px rgba(15, 29, 61, 0.18); }
+  .attach { margin-top: 12mm; padding-top: 8mm; border-top: 1px dashed #c9d1e0; }
+}
+</style></head><body>
+<div class="head">
+<div class="kicker">○○시청 정보통신과 보고</div>
+<h1>가상화 자원 사용 현황 및 증설 검토</h1>
+<div class="info"><span><b>보고 기간</b>2026. 11. 2. ~ 2026. 12. 3.</span><span><b>작성일</b>2026. 12. 2.(수)</span><span><b>작성</b>홍길동 · ☎ 02-000-0000</span></div>
+</div>
+
+<table class="kpi"><tr><td class="st-warn"><div class="k">CPU 사용률(최대)</div><div class="v">81.6<small>%</small></div><div class="s">평균 30.5% · 할당률 45.3%</div></td><td class="st-warn"><div class="k">메모리 사용률(최대)</div><div class="v">87.3<small>%</small></div><div class="s">평균 57.2% · 할당률 62.9%</div></td><td class="st-warn"><div class="k">스토리지 사용률</div><div class="v">60.4<small>%</small></div><div class="s">58.0 TB / 95.9 TB</div></td><td class="st-warn"><div class="k">증설 검토</div><div class="v">필요</div><div class="s">CPU·메모리·스토리지</div></td></tr></table>
+<div class="summary"><div class="ttl">보고 요지</div>
+<p>□ CPU : 물리 768코어 / 할당 348 vCPU(할당률 45.3%), 사용률 평균 30.5%·최대 81.6%</p>
+<p>□ 메모리 : 물리 2.9 TB / 할당 1.9 TB(할당률 62.9%), 사용률 평균 57.2%·최대 87.3%</p>
+<p>□ 스토리지 : 전체 95.9 TB 중 58.0 TB 사용(60.4%)</p>
+<p>□ 검토 의견 : <span class="g warn">CPU·메모리·스토리지 증설 검토 필요</span></p>
+</div>
+<h2><span class="no">Ⅰ</span>자원 사용 총괄</h2>
+<div class="unit">(단위: %)</div><table class="t">
+<thead><tr><th>구분</th><th>보유(물리)</th><th>할당(가상)</th><th>할당률(%)</th><th>평균 사용률(%)</th><th>최대 사용률(%)</th><th>판정</th></tr></thead>
+<tbody><tr><td class="c"><b>CPU</b></td><td class="r">768 코어</td><td class="r">348 vCPU</td><td class="r">45.3</td><td class="r">30.5</td><td class="r">81.6<span class="bar"><i class="warn" style="width:82%"></i></span></td><td class="c"><span class="g warn">주의</span></td></tr><tr><td class="c"><b>메모리</b></td><td class="r">2.9 TB</td><td class="r">1.9 TB</td><td class="r">62.9</td><td class="r">57.2</td><td class="r">87.3<span class="bar"><i class="warn" style="width:87%"></i></span></td><td class="c"><span class="g warn">주의</span></td></tr><tr><td class="c"><b>스토리지</b></td><td class="r">95.9 TB</td><td class="r">58.0 TB 사용</td><td class="r">-</td><td class="r">60.4</td><td class="r">88.7<span class="bar"><i class="warn" style="width:89%"></i></span></td><td class="c"><span class="g warn">주의</span></td></tr></tbody></table><p class="note">※ CPU·메모리 최대 사용률은 보고 기간 중 노드별 최대값(1분~1일 평균 구간 기준)이며, 스토리지 최대 사용률은 가장 많이 사용 중인 저장소 기준임</p>
+<h2><span class="no">Ⅱ</span>증설 검토 의견</h2>
+<p class="l1">□ <b>CPU·메모리·스토리지</b> 자원이 판정 기준(80%)을 넘어 증설 검토 필요</p><p class="l2">○ 사용 추이를 1~3개월 추가 관찰 후 차년도 정보화 예산 반영 여부 결정</p><p class="l2">○ 단기적으로 장기 미사용(정지) 가상서버 정리 및 자원 재배치 시행</p>
+<p class="l1">□ 점검 결과 <span class="g crit">위험 0건</span>, <span class="g warn">주의 10건</span> 확인</p><div class="unit">(단위: 건)</div><table class="t">
+<thead><tr><th>연번</th><th>구분</th><th>점검 내용</th><th>등급</th><th>조치 방안</th></tr></thead>
+<tbody><tr><td class="c">1</td><td class="c">메모리</td><td class="">pve-node-05 노드 메모리 최대 사용률 87.3%</td><td class="c"><span class="g warn">주의</span></td><td class="">미사용 가상서버 정리, 메모리 증설 검토</td></tr><tr><td class="c">2</td><td class="c">메모리</td><td class="">pve-node-07 노드 메모리 최대 사용률 83.4%</td><td class="c"><span class="g warn">주의</span></td><td class="">미사용 가상서버 정리, 메모리 증설 검토</td></tr><tr><td class="c">3</td><td class="c">CPU</td><td class="">pve-node-10 노드 CPU 최대 사용률 81.6%</td><td class="c"><span class="g warn">주의</span></td><td class="">가상서버 재배치(부하 분산) 또는 CPU 증설 검토</td></tr><tr><td class="c">4</td><td class="c">CPU</td><td class="">pve-node-11 노드 CPU 최대 사용률 81.6%</td><td class="c"><span class="g warn">주의</span></td><td class="">가상서버 재배치(부하 분산) 또는 CPU 증설 검토</td></tr><tr><td class="c">5</td><td class="c">메모리</td><td class="">pve-node-12 노드 메모리 최대 사용률 84.9%</td><td class="c"><span class="g warn">주의</span></td><td class="">미사용 가상서버 정리, 메모리 증설 검토</td></tr><tr><td class="c">6</td><td class="c">스토리지</td><td class="">local(pve-node-07) 사용률 88.7% (여유 97 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">7</td><td class="c">스토리지</td><td class="">local(pve-node-04) 사용률 86.7% (여유 114 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">8</td><td class="c">스토리지</td><td class="">local(pve-node-10) 사용률 86.0% (여유 120 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">9</td><td class="c">스토리지</td><td class="">local(pve-node-02) 사용률 85.2% (여유 127 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">10</td><td class="c">스토리지</td><td class="">local(pve-node-09) 사용률 84.6% (여유 132 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr></tbody></table>
+<p class="note">※ 요약본입니다. 노드·스토리지·가상서버별 상세 현황은 상세본을 참고하십시오.</p>
+<p class="end">끝.</p>
+<div class="footer-note">본 보고서는 MOAVI 가상화 통합 관리 플랫폼에서 2026. 12. 2. 04:33에 자동 생성되었습니다.</div>
+</body></html>
