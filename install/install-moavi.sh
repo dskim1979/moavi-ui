@@ -5,12 +5,17 @@ set -e
 # MOAVI 설치 스크립트
 # ============================================
 # 신규 설치:
-#   curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
-# 업그레이드 (.env·데이터 유지, 이미지/compose 갱신 — 토큰은 설치 때 저장됨):
+#   curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드>
+#   (예전 방식) … | sudo bash -s -- --token <설치 토큰>
+# 업그레이드 (.env·데이터 유지, 이미지/compose 갱신):
 #   curl -fsSL …/install-moavi.sh | sudo bash -s -- --upgrade [--version 1.0.1]
+#   - 라이선스를 활성화한 설치: 라이선스로 MOAVI 포털에 인증해 엔진을 받음 (코드·토큰 필요 없음)
+#   - 라이선스가 없는 설치(평가판·Community): 새 설치 코드로 --upgrade --code <설치 코드>
 #
 # - moavi-ui / moavi-pdf / moavi-pure-mcp : 공개 이미지 (AGPL 화면·오픈소스)
-# - moavi-engine                          : 비공개 이미지 — (주)매커스시스템즈가 발급한 설치 토큰으로 받음
+# - moavi-engine                          : 비공개 이미지 — MOAVI 포털에서 일회용 설치 코드(또는 라이선스)로 받음
+#     예전 방식: (주)매커스시스템즈가 발급한 설치 토큰으로 레지스트리에서 받음 (옮겨 가는 동안 유지)
+#     포털 방식은 고객 서버에 비밀값을 남기지 않음 (.env 의 예전 설치 토큰·레지스트리 로그인은 지움)
 #     MOAVI 버전과 같은 태그 (예전 orchestrator 자리 — 기반 버전을 따로 고르지 않음)
 # - postgres / nginx               : 공개 이미지
 # - compose 파일                    : MOAVI 공개 저장소(moavi-ui)의 install/ 폴더(MOAVI_INSTALL_BASE)
@@ -24,6 +29,9 @@ MOAVI_VERSION_DEFAULT="1.1.0"       # moavi-ui·moavi-engine·moavi-pdf 이미�
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미지 받기 전용 읽기 토큰)
 MOAVI_INSTALL_BASE="https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install"
+# MOAVI 포털 (일회용 설치 코드·라이선스로 엔진 이미지를 내려줌) — 비어 있으면 포털 방식을 쓰지 않음 (예전 설치 토큰만)
+#   시험할 때는 환경변수 MOAVI_PORTAL_URL 이나 --portal <주소> 로 바꿀 수 있음
+MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL:-}"
 # --------------------------------
 
 RED='\033[0;31m'
@@ -93,12 +101,17 @@ EOF
 }
 
 show_usage() {
+    local first="--code <MOAVI 설치 코드>"
+    [ -n "$MOAVI_PORTAL_URL" ] || first="--token <MOAVI 설치 토큰>"   # 포털을 열기 전에는 예전 방식이 기본
     cat << EOF
-사용법: $0 --token <MOAVI 설치 토큰> [옵션]
+사용법: $0 $first [옵션]
         $0 --upgrade [옵션]
 
 옵션:
-  --token <token>        MOAVI 설치 토큰 ((주)매커스시스템즈 발급, 엔진 이미지 받기용 — 업그레이드 때는 생략 가능, 설치 때 저장됨)
+  --code <코드>          MOAVI 설치 코드 (파트너 포털에서 발급, 한 번만 쓸 수 있음 — 예: MIC-7K2Q-9XWD-H4TA-3MPV)
+                         업그레이드: 라이선스를 활성화한 설치는 생략 (라이선스로 인증), 라이선스가 없으면 새 코드 필요
+  --token <token>        (예전 방식) MOAVI 설치 토큰 — 레지스트리에서 엔진 이미지를 받음
+  --portal <주소>        MOAVI 포털 주소 (기본: ${MOAVI_PORTAL_URL:-없음})
   --license <key>        라이선스 키 (.env 에 기록만 함 — 활성화는 설치 후 화면의 설정 > 라이선스)
   --version <tag>        MOAVI 버전 (기본: $MOAVI_VERSION_DEFAULT)
   --upgrade              기존 설치 업그레이드 (.env·데이터 유지)
@@ -117,7 +130,10 @@ EOF
 # 인자
 # ============================================
 LICENSE_KEY=""
-MOAVI_TOKEN=""                # 설치 토큰 (엔진 이미지가 비공개)
+MOAVI_TOKEN=""                # (예전 방식) 설치 토큰 — 레지스트리 로그인
+MOAVI_CODE=""                 # 일회용 설치 코드 — 포털에서 엔진 이미지를 받음
+ENGINE_MODE=""                # 엔진 받는 방법: code | license | token | offline (preflight 에서 정함)
+STORED_TOKEN=""               # 업그레이드: .env 에 남아 있던 예전 설치 토큰 (포털 방식이 실패하면 대신 씀)
 MOAVI_VERSION="$MOAVI_VERSION_DEFAULT"
 VERSION_GIVEN=false           # 업그레이드에서 --version 이 없으면 설치된 버전(.env) 유지
 UPGRADE_MODE=false
@@ -129,6 +145,8 @@ KEY_FILE=""
 while [[ $# -gt 0 ]]; do
     case $1 in
         --token|--moavi-token) MOAVI_TOKEN="$2"; shift 2 ;;
+        --code)        MOAVI_CODE="$2"; shift 2 ;;
+        --portal)      MOAVI_PORTAL_URL="${2%/}"; shift 2 ;;
         --license)     LICENSE_KEY="$2"; shift 2 ;;
         --version)     MOAVI_VERSION="$2"; VERSION_GIVEN=true; shift 2 ;;
         --upstream)    shift 2 ;;   # 예전 명령줄 호환 — 쓰지 않음 (엔진은 MOAVI 버전을 따름)
@@ -187,10 +205,193 @@ ENV_FILE="$INSTALL_DIR/.env"
 get_env() { grep "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2-; }
 
 # ============================================
+# 엔진 받는 방법 (포털 설치 코드·라이선스, 예전 설치 토큰, 격리망 번들)
+# ============================================
+# 우선순위: 격리망 > --code > --token > (업그레이드) 활성화한 라이선스 > (업그레이드) .env 에 남은 예전 토큰
+resolve_engine_mode() {
+    if [ "$OFFLINE" = "true" ]; then ENGINE_MODE=offline; return 0; fi
+    MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL%/}"
+    if [ -n "$MOAVI_CODE" ]; then
+        [ -n "$MOAVI_PORTAL_URL" ] || log_error "이 설치 스크립트에는 MOAVI 포털 주소가 없습니다 — 최신 설치 스크립트를 받거나 --portal <주소> 를 함께 주세요"
+        MOAVI_CODE=$(printf '%s' "$MOAVI_CODE" | tr '[:lower:]' '[:upper:]' | tr -d ' \t\r\n')
+        printf '%s' "$MOAVI_CODE" | grep -qE '^[A-Z0-9-]{8,64}$' || log_error "설치 코드 형식이 올바르지 않습니다 (예: MIC-7K2Q-9XWD-H4TA-3MPV) — 코드를 다시 확인하세요"
+        ENGINE_MODE=code; return 0
+    fi
+    if [ -n "$MOAVI_TOKEN" ]; then ENGINE_MODE=token; return 0; fi
+    if [ "$UPGRADE_MODE" = "true" ]; then
+        if [ -n "$MOAVI_PORTAL_URL" ] && read_installed_license; then ENGINE_MODE=license; return 0; fi
+        if [ -n "$STORED_TOKEN" ]; then ENGINE_MODE=token; MOAVI_TOKEN="$STORED_TOKEN"; return 0; fi
+        echo -e "${RED}오류: 이 설치에는 활성화한 라이선스가 없어 엔진을 받으려면 설치 코드가 필요합니다${NC}"
+        echo -e "      담당자에게 설치 코드를 받아 ${BOLD}--upgrade --code <설치 코드>${NC} 로 다시 실행하세요"
+        echo ""; show_usage
+    fi
+    if [ -n "$MOAVI_PORTAL_URL" ]; then
+        echo -e "${RED}오류: 설치 코드가 필요합니다 (--code <설치 코드>) — 엔진은 (주)매커스시스템즈·파트너가 발급한 코드로만 받습니다${NC}"
+    else
+        echo -e "${RED}오류: 설치 토큰이 필요합니다 (--token <설치 토큰>) — 엔진 이미지는 (주)매커스시스템즈가 발급한 토큰으로만 받습니다${NC}"
+    fi
+    echo ""; show_usage
+}
+
+# 업그레이드: 설치된 DB 에서 활성화한 라이선스·설치 ID 를 읽음 (엔진 settings 표, 범위 default)
+read_installed_license() {
+    command -v docker > /dev/null 2>&1 || return 1
+    docker ps --format '{{.Names}}' 2>/dev/null | grep -qx moavi-postgres || return 1
+    local q="select coalesce((select value->>'license' from settings where key='moavi_license' and tenant_id='default'),'') || '|' || coalesce((select value #>> '{}' from settings where key='moavi_instance_id' and tenant_id='default'),'')"
+    local row
+    row=$(printf '%s\n' "$q" | docker exec -i moavi-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' 2>/dev/null | tail -1) || return 1
+    INSTALLED_LICENSE=$(printf '%s' "${row%%|*}" | tr -d ' \t\r\n')
+    INSTALLED_INSTANCE=$(printf '%s' "${row#*|}" | tr -d ' \t\r\n')
+    # 형식이 맞을 때만 (JSON 에 그대로 넣으므로 문자 종류를 제한)
+    printf '%s' "$INSTALLED_LICENSE" | grep -qE '^MOAVI1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' || return 1
+    printf '%s' "$INSTALLED_INSTANCE" | grep -qE '^[A-Za-z0-9._-]{1,128}$' || return 1
+}
+
+# 포털 응답(키=값 줄)에서 값 하나
+portal_val() { printf '%s\n' "$PORTAL_BODY" | sed -n "s/^$1=//p" | head -1 | tr -d '\r'; }
+
+# 포털 API 호출: portal_call <경로> <JSON> → PORTAL_HTTP·PORTAL_BODY
+portal_call() {
+    local out
+    out=$(printf '%s' "$2" | curl -sS --connect-timeout 15 --max-time 120 -X POST \
+        -H 'Content-Type: application/json' -H 'Accept: text/plain' \
+        -A "install-moavi.sh/$MOAVI_VERSION_DEFAULT" --data-binary @- \
+        -w '\n%{http_code}' "$MOAVI_PORTAL_URL$1" 2>> "$LOG_FILE") || out=$'\n000'
+    PORTAL_HTTP=$(printf '%s' "$out" | tail -n 1)
+    PORTAL_BODY=$(printf '%s' "$out" | sed '$d')
+}
+
+# 다운로드 티켓 보관 (설치가 중간에 실패해 다시 실행하면, 코드를 다시 쓰지 않고 30분 안에는 같은 티켓으로 받음)
+ENGINE_TICKET_FILE="/var/tmp/moavi-engine-ticket.env"
+ENGINE_DOWNLOAD_DIR="/var/tmp/moavi-engine-download"
+
+# 포털에서 엔진 이미지를 받아 docker load. 성공 0
+#   포털이 응답하지 않을 때만 1 (예전 토큰으로 대신 받을 수 있게) — 포털이 거부하면 그 안내문으로 바로 끝냄
+fetch_engine_from_portal() {
+    local url="" sha="" image="" expires=0 ver_ok=""
+    # 지난번에 받아 둔 티켓 (같은 버전·기한 안)
+    if [ -f "$ENGINE_TICKET_FILE" ]; then
+        url=$(sed -n 's/^url=//p' "$ENGINE_TICKET_FILE"); sha=$(sed -n 's/^sha256=//p' "$ENGINE_TICKET_FILE")
+        image=$(sed -n 's/^image=//p' "$ENGINE_TICKET_FILE"); expires=$(sed -n 's/^expires=//p' "$ENGINE_TICKET_FILE")
+        ver_ok=$(sed -n 's/^version=//p' "$ENGINE_TICKET_FILE")
+        printf '%s' "$expires" | grep -qE '^[0-9]+$' || expires=0
+        if [ "$ver_ok" != "$MOAVI_VERSION" ] || [ "$expires" -le $(( $(date +%s) + 60 )) ]; then
+            url=""
+        else
+            log_info "지난번 설치에서 받은 다운로드 티켓을 다시 씁니다"
+        fi
+    fi
+
+    if [ -z "$url" ]; then
+        local host body
+        host=$(hostname 2>/dev/null | tr -cd 'A-Za-z0-9._-' | cut -c1-64)
+        if [ "$ENGINE_MODE" = "code" ]; then
+            log_info "설치 코드 확인 중 (MOAVI 포털)..."
+            body=$(printf '{"code":"%s","version":"%s","hostname":"%s","installer":"install-moavi.sh %s"}' \
+                "$MOAVI_CODE" "$MOAVI_VERSION" "$host" "$MOAVI_VERSION_DEFAULT")
+            portal_call /api/install/v1/redeem "$body"
+        else
+            log_info "라이선스로 엔진 받기 권한 확인 중 (MOAVI 포털)..."
+            body=$(printf '{"license":"%s","instance_id":"%s","version":"%s","hostname":"%s"}' \
+                "$INSTALLED_LICENSE" "$INSTALLED_INSTANCE" "$MOAVI_VERSION" "$host")
+            portal_call /api/install/v1/upgrade "$body"
+        fi
+        echo "portal $ENGINE_MODE: HTTP $PORTAL_HTTP $(portal_val error)" >> "$LOG_FILE"
+
+        if [ "$PORTAL_HTTP" != "200" ] || [ "$(portal_val ok)" != "1" ]; then
+            local msg; msg=$(portal_val message)
+            case "$PORTAL_HTTP" in
+                000|502|503|504)
+                    # 포털에 닿지 않음·준비 중 — 예전 토큰이 있으면 그걸로
+                    if [ -n "$STORED_TOKEN" ] && [ "$ENGINE_MODE" = "license" ]; then
+                        log_warning "MOAVI 포털 응답 없음 (HTTP $PORTAL_HTTP)${msg:+ — $msg}"
+                        return 1
+                    fi
+                    log_error "${msg:-MOAVI 포털에 접속할 수 없습니다 (HTTP $PORTAL_HTTP) — 잠시 뒤 다시 실행하거나 네트워크·프록시를 확인하세요}" ;;
+                4*)
+                    # 라이선스가 거부되면(폐기·만료 등) 예전 토큰으로 몰래 받지 않음 — 안내문대로
+                    log_error "${msg:-MOAVI 포털이 요청을 거부했습니다 (HTTP $PORTAL_HTTP) — 담당자에게 문의하세요}" ;;
+                *)
+                    log_error "${msg:-MOAVI 포털 응답이 올바르지 않습니다 (HTTP $PORTAL_HTTP, 로그: $LOG_FILE)}" ;;
+            esac
+        fi
+        local w; w=$(portal_val warning); [ -z "$w" ] || log_warning "$w"
+        url=$(portal_val download_url); sha=$(portal_val sha256); image=$(portal_val image)
+        local ttl; ttl=$(portal_val expires_in)
+        case "$url" in https://*) ;; *) log_error "MOAVI 포털 응답에 다운로드 주소가 없습니다 (로그: $LOG_FILE)" ;; esac
+        printf '%s' "$sha" | grep -qE '^[0-9a-f]{64}$' || log_error "MOAVI 포털 응답의 파일 확인값(sha256)이 올바르지 않습니다"
+        printf '%s' "${ttl:-0}" | grep -qE '^[0-9]+$' || ttl=0
+        expires=$(( $(date +%s) + ttl ))
+        ( umask 077; printf 'version=%s\nurl=%s\nsha256=%s\nimage=%s\nexpires=%s\n' \
+            "$MOAVI_VERSION" "$url" "$sha" "$image" "$expires" > "$ENGINE_TICKET_FILE" )
+    fi
+
+    # 내려받기 (끊기면 이어받기)
+    # 파일 이름에 확인값을 넣음 — 다른 빌드의 받다 만 파일에 이어 붙이지 않게
+    local file="$ENGINE_DOWNLOAD_DIR/moavi-engine-$MOAVI_VERSION-${sha:0:16}.tar.gz"
+    mkdir -p "$ENGINE_DOWNLOAD_DIR"; chmod 700 "$ENGINE_DOWNLOAD_DIR"
+    find "$ENGINE_DOWNLOAD_DIR" -maxdepth 1 -type f ! -name "$(basename "$file")" -delete 2>/dev/null || true
+    if ! { [ -f "$file" ] && echo "$sha  $file" | sha256sum -c --quiet > /dev/null 2>&1; }; then
+        log_info "엔진 이미지 내려받는 중 (MOAVI 포털)..."
+        (
+            for _ in 1 2 3; do
+                curl -fsSL --connect-timeout 15 -C - -o "$file" "$url" >> "$LOG_FILE" 2>&1 && exit 0
+                sleep 5
+            done
+            exit 1
+        ) &
+        local pid=$!
+        spinner $pid "엔진 이미지 내려받는 중..."
+        if ! wait $pid; then
+            rm -f "$file"
+            log_error "엔진 이미지를 내려받지 못했습니다 — 다시 실행하면 30분 안에는 같은 다운로드로 이어서 받습니다 (그 뒤에는 새 설치 코드 필요, 로그: $LOG_FILE)"
+        fi
+        if ! echo "$sha  $file" | sha256sum -c --quiet > /dev/null 2>&1; then
+            rm -f "$file"
+            log_error "내려받은 엔진 이미지가 손상되었습니다 (SHA256 불일치) — 다시 실행하세요"
+        fi
+    fi
+
+    (docker load -i "$file" >> "$LOG_FILE" 2>&1) &
+    local lpid=$!
+    spinner $lpid "엔진 이미지 불러오는 중..."
+    wait $lpid || log_error "엔진 이미지를 불러오지 못했습니다 (디스크 여유 공간 확인, 로그: $LOG_FILE)"
+
+    # compose 가 쓰는 이름으로 (포털 파일 안의 이름이 다르면 붙여 줌)
+    local want="$MOAVI_REGISTRY/moavi-engine:$MOAVI_VERSION"
+    if ! docker image inspect "$want" > /dev/null 2>&1 && [ -n "$image" ] && docker image inspect "$image" > /dev/null 2>&1; then
+        docker tag "$image" "$want"
+    fi
+    docker image inspect "$want" > /dev/null 2>&1 || log_error "받은 파일에 엔진 이미지($want)가 없습니다 — (주)매커스시스템즈에 문의하세요"
+
+    rm -f "$file" "$ENGINE_TICKET_FILE"
+    rmdir "$ENGINE_DOWNLOAD_DIR" 2>/dev/null || true
+    log_success "엔진 이미지 받기 완료 (MOAVI 포털)"
+    return 0
+}
+
+# 포털 방식으로 엔진을 받은 뒤: 예전 설치 토큰을 서버에서 지움 (.env·.env 백업·레지스트리 로그인)
+forget_registry_token() {
+    local f had=false
+    for f in "$INSTALL_DIR/.env" "$INSTALL_DIR"/.env.bak.*; do
+        [ -f "$f" ] || continue
+        if grep -q '^MOAVI_GHCR_TOKEN=' "$f"; then
+            sed -i -e '/^# MOAVI 설치 토큰 (엔진 이미지 받기/d' -e '/^# (예전 방식) MOAVI 설치 토큰/d' -e '/^MOAVI_GHCR_TOKEN=/d' "$f"
+            had=true
+        fi
+    done
+    if grep -q "\"${MOAVI_REGISTRY%%/*}\"" /root/.docker/config.json 2>/dev/null; then
+        docker logout "${MOAVI_REGISTRY%%/*}" > /dev/null 2>&1 || true
+        had=true
+    fi
+    [ "$had" != "true" ] || log_info "예전 설치 토큰을 이 서버에서 지웠습니다 (이제 업그레이드는 라이선스·설치 코드로)"
+}
+
+# ============================================
 # 사전 점검
 # ============================================
 preflight_checks() {
-    [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다. 사용법: sudo bash install-moavi.sh --token <설치 토큰>"
+    [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다. 사용법: sudo bash install-moavi.sh $([ -n "$MOAVI_PORTAL_URL" ] && echo "--code <설치 코드>" || echo "--token <설치 토큰>")"
 
     if [ -f /etc/os-release ]; then
         . /etc/os-release
@@ -216,13 +417,10 @@ preflight_checks() {
         if [ "$VERSION_GIVEN" != "true" ] && [ "$OFFLINE" != "true" ] && [ -n "$(get_env MOAVI_VERSION)" ]; then
             MOAVI_VERSION=$(get_env MOAVI_VERSION)
         fi
-        # 업그레이드: 토큰을 주지 않으면 설치 때 저장한 토큰
-        [ -n "$MOAVI_TOKEN" ] || MOAVI_TOKEN=$(get_env MOAVI_GHCR_TOKEN)
+        STORED_TOKEN=$(get_env MOAVI_GHCR_TOKEN)
     fi
 
-    if [ -z "$MOAVI_TOKEN" ] && [ "$OFFLINE" != "true" ]; then
-        echo -e "${RED}오류: 설치 토큰이 필요합니다 (--token <설치 토큰>) — 엔진 이미지는 (주)매커스시스템즈가 발급한 토큰으로만 받습니다${NC}"; echo ""; show_usage
-    fi
+    resolve_engine_mode
 
     if [ "$OFFLINE" = "true" ]; then
         log_info "격리망 설치 — 번들: MOAVI $MOAVI_VERSION (만든 날짜 ${BUNDLE_CREATED:-?})"
@@ -235,11 +433,33 @@ preflight_checks() {
 # ============================================
 # 설치 토큰으로 비공개 엔진 이미지(moavi-engine)를 받을 수 있는지 확인 (화면·PDF·Pure 이미지는 공개)
 check_registry() {
-    step 1 "설치 토큰 확인"
+    step 1 "엔진 받기 권한 확인"
 
     if [ "$OFFLINE" = "true" ]; then
         log_info "격리망 설치 — 토큰 확인 생략 (번들 이미지 사용)"
         return 0
+    fi
+
+    if [ "$ENGINE_MODE" = "code" ] || [ "$ENGINE_MODE" = "license" ]; then
+        # 포털에 닿는지만 확인 (설치 코드는 5단계에서 씀 — 중간에 실패해도 코드가 사라지지 않게)
+        local pcode
+        pcode=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 15 --max-time 30 "$MOAVI_PORTAL_URL/" || true)
+        if [ "$pcode" != "000" ]; then
+            if [ "$ENGINE_MODE" = "code" ]; then
+                log_success "MOAVI 포털 접속 확인 (설치 코드는 이미지 받기 단계에서 사용)"
+            else
+                log_success "MOAVI 포털 접속 확인 (활성화한 라이선스로 엔진 받기)"
+            fi
+            return 0
+        fi
+        if [ "$ENGINE_MODE" = "license" ] && [ -n "$STORED_TOKEN" ]; then
+            # 업그레이드: 포털에 닿지 않으면 남아 있는 예전 설치 토큰으로
+            log_warning "MOAVI 포털($MOAVI_PORTAL_URL)에 접속할 수 없어 예전 설치 토큰으로 받습니다"
+            ENGINE_MODE=token
+            MOAVI_TOKEN="$STORED_TOKEN"
+        else
+            log_error "MOAVI 포털($MOAVI_PORTAL_URL)에 접속할 수 없습니다 — 네트워크·프록시 확인 (프록시 환경은 sudo -E, 격리망은 --offline)"
+        fi
     fi
 
     local code
@@ -358,6 +578,10 @@ authenticate_registry() {
     step 3 "컨테이너 레지스트리 인증"
     if [ "$OFFLINE" = "true" ]; then
         log_info "격리망 설치 — 레지스트리를 쓰지 않습니다 (번들 이미지 사용)"
+        return 0
+    fi
+    if [ "$ENGINE_MODE" != "token" ]; then
+        log_info "공개 이미지는 로그인 없이 받고, 엔진은 MOAVI 포털에서 받습니다"
         return 0
     fi
     local out
@@ -601,8 +825,7 @@ NEXTAUTH_URL=http://$SERVER_IP:3000
 # 라이선스 (기록용 — 활성화는 설치 후 화면의 설정 > 라이선스)
 LICENSE_KEY=${LICENSE_KEY:-}
 
-# MOAVI 설치 토큰 (엔진 이미지 받기 — 업그레이드 때 사용)
-MOAVI_GHCR_TOKEN=$MOAVI_TOKEN
+$([ "$ENGINE_MODE" = "token" ] && printf '# (예전 방식) MOAVI 설치 토큰 — 엔진 이미지 받기, 업그레이드 때 사용\nMOAVI_GHCR_TOKEN=%s\n' "$MOAVI_TOKEN")
 
 # 엔진 (moavi-engine — 화면과 엔진이 같은 API 키를 씀)
 ORCHESTRATOR_URL=http://engine:8080
@@ -642,8 +865,8 @@ upgrade_moavi() {
     set_env MOAVI_VERSION "$MOAVI_VERSION"
     # 예전 orchestrator 의 기반 버전 태그(VERSION) — 엔진은 MOAVI_VERSION 을 따르므로 지움
     sed -i -e '/^VERSION=/d' -e 's/^# 버전 (MOAVI_VERSION 과 VERSION 은 함께 올립니다)$/# 버전 (frontend·engine·weasyprint 가 같은 MOAVI 버전)/' .env
-    # 설치 토큰 (엔진 이미지 받기) — 새로 준 토큰이면 바꿔 저장
-    [ -z "$MOAVI_TOKEN" ] || [ "$OFFLINE" = "true" ] || set_env MOAVI_GHCR_TOKEN "$MOAVI_TOKEN"
+    # (예전 방식) 설치 토큰 — 토큰으로 받을 때만 저장. 포털 방식은 엔진을 받은 뒤 지움 (forget_registry_token)
+    [ "$ENGINE_MODE" != "token" ] || [ -z "$MOAVI_TOKEN" ] || set_env MOAVI_GHCR_TOKEN "$MOAVI_TOKEN"
     [ -z "$LICENSE_KEY" ] || set_env LICENSE_KEY "$LICENSE_KEY"
     # 격리망 번들로 업그레이드하면 격리망 표시 (인터넷 업그레이드는 기존 값 유지)
     [ "$OFFLINE" != "true" ] || set_env PROXCENTER_OFFLINE true
@@ -680,19 +903,36 @@ pull_and_init() {
         return 0
     fi
 
-    # 모든 이미지를 MOAVI 레지스트리(moavi-ui·moavi-pdf·moavi-pure-mcp 공개, moavi-engine 은 설치 토큰)와 공개 레지스트리(postgres·nginx)에서 받음
+    # 포털 방식: 엔진은 포털에서 받아 docker load, 나머지(공개 이미지)만 레지스트리에서
+    #   포털이 응답하지 않으면 예전 설치 토큰이 남아 있을 때만 그 토큰으로 대신 받음
+    local services=""
+    if [ "$ENGINE_MODE" = "code" ] || [ "$ENGINE_MODE" = "license" ]; then
+        if fetch_engine_from_portal; then
+            services=$(docker compose config --services 2>/dev/null | grep -vx engine | tr '\n' ' ')
+            [ -n "$services" ] || log_error "compose 구성을 읽지 못했습니다 (로그: $LOG_FILE)"
+        else
+            log_warning "MOAVI 포털에서 엔진을 받지 못해 예전 설치 토큰으로 받습니다"
+            ENGINE_MODE=token
+            MOAVI_TOKEN="$STORED_TOKEN"
+            authenticate_registry
+        fi
+    fi
+
+    # 이미지를 MOAVI 레지스트리(moavi-ui·moavi-pdf·moavi-pure-mcp 공개, 토큰 방식이면 moavi-engine 도)와 공개 레지스트리(postgres·nginx)에서 받음
     log_info "이미지 받는 중 (몇 분 걸릴 수 있습니다)..."
     # 일시적 오류(네트워크 끊김, 같은 서버의 이미지 정리와 겹친 압축 해제 실패 등)는 한 번 다시 시도
-    if ! docker compose pull --quiet >> "$LOG_FILE" 2>&1; then
+    # shellcheck disable=SC2086  # services 는 서비스 이름 목록 (비면 전체)
+    if ! docker compose pull --quiet $services >> "$LOG_FILE" 2>&1; then
         log_warning "이미지 받기 실패 — 10초 후 다시 시도합니다"
         sleep 10
-        if ! docker compose pull --quiet >> "$LOG_FILE" 2>&1; then
+        # shellcheck disable=SC2086
+        if ! docker compose pull --quiet $services >> "$LOG_FILE" 2>&1; then
             local reason
             reason=$(tail -n 20 "$LOG_FILE" | grep -iE 'error|denied|unauthorized|not found|unknown|failed|no space' | tail -n 2 | cut -c1-240)
             [ -z "$reason" ] || echo "$reason" | sed 's/^/    | /'
             if echo "$reason" | grep -qiE 'denied|unauthorized'; then
-                # 엔진 이미지는 설치 토큰으로만 받음 — 토큰 만료·권한 없음
-                log_error "MOAVI 이미지를 받을 권한이 없습니다 — 설치 토큰을 확인하세요 (새 토큰: --token <설치 토큰> 으로 다시 실행)"
+                # 토큰 방식: 엔진 이미지는 설치 토큰으로만 받음 — 토큰 만료·권한 없음
+                log_error "MOAVI 이미지를 받을 권한이 없습니다 — 설치 토큰이 만료되었을 수 있습니다 (담당자에게 설치 코드를 받아 --code <설치 코드> 로 다시 실행)"
             elif echo "$reason" | grep -qiE 'manifest unknown|not found'; then
                 log_error "MOAVI $MOAVI_VERSION 이미지가 레지스트리에 없습니다 — 버전(--version)을 확인하세요"
             elif echo "$reason" | grep -qiE 'no space'; then
@@ -702,6 +942,7 @@ pull_and_init() {
         fi
     fi
     log_success "이미지 받기 완료"
+    [ "$ENGINE_MODE" = "token" ] || forget_registry_token
     init_volumes
 }
 
