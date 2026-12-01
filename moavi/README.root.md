@@ -160,7 +160,7 @@ npx vitest run            # 테스트
 ```
 
 - `frontend/` 에는 MOAVI 변경이 이미 적용되어 있습니다. ProxCenter 새 버전을 받아 다시 만들 때는 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 변경을 적용합니다.
-- `main` push 시 `:latest`, `moavi-v*` 태그(예: `moavi-v1.2.0`) push 시 그 버전 이미지가 빌드됩니다 (`.github/workflows/moavi-images.yml`).
+- `main` push 시 `:latest`, `v*` 태그(예: `v1.2.0`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
 - 유료 기능은 엔진(`ORCHESTRATOR_URL`)이 있어야 동작합니다. 엔진 없이 띄우면 커뮤니티 기능만 동작합니다.
 
 ## 문서

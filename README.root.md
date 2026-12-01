@@ -1,0 +1,199 @@
+<p align="center">
+  <img src="moavi/assets/moavi-logo.svg" alt="MOAVI" width="360">
+</p>
+
+<p align="center">
+  <strong>Proxmox VE 기반 서버 가상화 통합 운영·관리 플랫폼</strong><br>
+  흩어진 가상화 서버를, 하나로 모아.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Proxmox%20VE-8.x%20%7C%209.x-0A2A66" alt="Proxmox VE">
+  <img src="https://img.shields.io/badge/UI-AGPL--3.0-1668E3" alt="UI License: AGPL-3.0">
+  <img src="https://img.shields.io/badge/Engine-Commercial-0A2A66" alt="Engine License: Commercial">
+  <a href="https://github.com/dskim1979/moavi-ui/actions/workflows/moavi-images.yml"><img src="https://github.com/dskim1979/moavi-ui/actions/workflows/moavi-images.yml/badge.svg" alt="MOAVI images"></a>
+</p>
+
+---
+
+## 개요
+
+**MOAVI(모아비)**는 Proxmox VE 가상화 인프라를 웹 브라우저에서 통합 모니터링·운영·관리하는 플랫폼입니다.
+별도 클라이언트나 에이전트 설치 없이 여러 사이트·클러스터의 노드, 가상머신(VM), 컨테이너(LXC), 스토리지,
+네트워크, 백업, GPU 를 하나의 화면에서 다룹니다.
+
+- 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
+
+## ProxCenter 기반 (Based on ProxCenter)
+
+MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 커뮤니티판(AGPL-3.0)을 포크해 만들었습니다.
+오픈소스 ProxCenter 에 없는 아래 기능은 모두 **(주)매커스시스템즈가 새로 개발**했습니다 — 국내 고객 지원을 위한 한국형 제품입니다.
+
+**자체 엔진(`moavi-engine`)으로 개발한 기능** — ProxCenter 코드를 쓰지 않음, 상용 라이선스
+
+| 영역 | 기능 |
+|---|---|
+| 자원 최적화 | DRS 자동 부하 분산·규칙(선호도·반선호도), 호스트 비우기(유지보수 모드), GPU 관리(패스스루·vGPU 할당, vGPU 호스트 준비, GPU 부하 측정) |
+| 재해 복구 | 사이트 복구(SRM) — 클러스터 간 복제, 시험·실제 장애 조치, 역복제, 복제 스냅숏 관리 |
+| 네트워크 보안 | 마이크로세그멘테이션(관찰·차단·제안, 나가는 방향 제어, IP 필터, 여러 클러스터 공유 정책), sFlow 트래픽 분석, 방화벽 로그 전달기 |
+| 운영 | 경보·통지(메일·채널)·인시던트, 변경 추적, CVE 취약점 검사, 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련, LDAP 로그인 |
+| 보고 | 한국형 보고서 — 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀·PDF |
+| AI | AI 운영 도우미, AI 정기 점검, MOAVI MCP 서버·토큰, 외부 MCP 연동, 승인형 VM 배포(AI·MCP 요청, 노드 자동 추천) |
+| 라이선스 | 오프라인 라이선스(설치·클러스터에 묶음, 인터넷 없이 활성화), 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
+
+**화면(AGPL)에 더한 기능** — 이 저장소에 소스 공개, 모든 판 무료
+
+| 영역 | 기능 |
+|---|---|
+| 한국어 | 한국어 기본 화면, 긴 문구 정리, 한국어 경보·메일 |
+| 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등) 상태, UPS(SNMP), 노드 디스크 수명·SMART, VM 상태 점검(예기치 않은 종료 감지) |
+| 스토리지 | SAN 공유 스토리지 마법사, Pure Storage(FlashArray·FlashBlade) 연동 |
+| 백업 | 백업 콘솔(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 미리 읽기 |
+| 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 |
+| 운영 편의 | 대시보드 부하·Ceph 이력, 지원 번들, 사이드바 메뉴 숨김, 릴리스 이력·업데이트 알림 |
+| 설치 | 한 줄 설치, 격리망(오프라인) 설치 묶음, HTTPS 프록시 자동 구성 |
+
+- 원래 ProxCenter 커뮤니티판에 있던 기능은 모두 무료 그대로입니다.
+- 자세히: [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md)
+
+## 주요 기능
+
+| 영역 | 기능 |
+|---|---|
+| 통합 관리 | 다중 클러스터·사이트 통합 콘솔, 인벤토리·토폴로지, Ceph 모니터링 |
+| 가상머신 운영 | VM/LXC 생성·운영, 웹 콘솔(noVNC·SPICE), 템플릿·클라우드 이미지 |
+| **GPU** | 클러스터 통합 GPU 인벤토리·사용률(대시보드 위젯), **GPU 관리 화면** — 패스스루·vGPU 할당·해제, **vGPU 호스트 준비**(IOMMU·nouveau 차단·dkms·vGPU 도우미·SR-IOV 점검과 자동 설정) |
+| **하드웨어 상태** | 서버 BMC(Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등) Redfish 연동 — 종합 상태·온도·팬·전원공급장치·소비 전력·저장 장치·NIC 링크·이벤트 로그 (대시보드 위젯), **UPS**(APC, SNMP v2c — 배터리·부하·전원), **노드 디스크 수명·SMART**(Proxmox API, 인벤토리 노드 디스크 탭 표시), 주기 감시로 이상 시 대시보드 알림·메일, 보고서 반영 |
+| **AI 운영 도우미** | 화면 오른쪽 AI 패널 — 인프라·백업·경보·GPU·하드웨어를 직접 조회해 근거와 함께 답변, 사내 LLM(Ollama·vLLM) 연결, 조회 전용·감사 로그 |
+| **MCP 연동** | 기관의 다른 시스템(모니터링·로그·자산관리·스토리지 등)이 제공하는 MCP 서버를 등록해 AI 가 함께 조회 — 현재 표준(Streamable HTTP)과 이전 방식(HTTP+SSE) 자동 판별 |
+| **Pure Storage 연동** | FlashArray·FlashBlade 용 Fusion MCP 를 **포함** — 화면에서 어레이 주소·API 토큰만 등록하면 접속 확인 후 자동으로 켜짐 (토큰 암호화 저장) |
+| **AI 정기 점검** | MCP 연동에 등록한 외부 시스템(벤더 무관)을 AI 가 정해진 주기로 조회만 해서 알림·용량·성능·상태 점검 → **운영 현황 보고서**와 종합 판정에 반영 |
+| **한국형 보고서** | 공공기관 보고 양식 — 운영 현황 보고, 자원 사용 현황 및 증설 검토, 가상서버 자원 현황(대장). 실시간 미리보기, **PDF·한글(HWPX)·워드·엑셀** 내려받기, 한국어·영문 |
+| 마이그레이션 | VMware·Hyper-V·Nutanix·XCP-ng → Proxmox VE 이관 (웜 마이그레이션 포함) |
+| 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구 |
+| 보안·권한 | 역할 기반 접근제어(RBAC), SSO(OIDC), 감사 로그, **보안 정책**(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 적용 |
+| 운영 편의 | 사이드바 메뉴 숨김(관리 키), 정보 창의 릴리스 이력·업데이트 알림 |
+| Enterprise | DRS 자동 부하분산, 알림, 멀티테넌트(MSP), 3노드 고가용성(HA) |
+
+화면은 한국어(기본)와 영어를 지원합니다. 기능별 변경 내역은 [변경 이력](moavi/docs/CHANGELOG.md)을 참고하세요.
+
+## 아키텍처
+
+```
+  Browser ──HTTPS 443──▶ moavi-proxy (nginx, TLS)
+                              │
+                              ▼
+                       moavi-frontend   web UI + API, AI assistant, MCP, AI checks, reports
+                              │
+      ┌───────────────┬───────┴───────────┬─────────────────┐
+      ▼               ▼                   ▼                 ▼
+  moavi-postgres  moavi-engine        moavi-weasyprint  moavi-fusion-mcp ──HTTPS 443──▶ FlashArray / FlashBlade
+  (DB)            (license·paid       (PDF)             (Pure Storage MCP, internal only)
+                   features, sFlow
+                   6343/udp, log 6344)
+```
+
+| 컨테이너 | 역할 |
+|---|---|
+| `moavi-proxy` | TLS 종료(nginx). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
+| `moavi-frontend` (이미지 `moavi-ui`) | 웹 화면 + API — 로그인·권한 확인, AI 운영 도우미 화면, MCP 연동, 하드웨어(BMC)·VM 상태 감시(스케줄러), 보안 정책·세션. 유료 기능은 엔진에 요청 |
+| `moavi-postgres` | 설정·이력 DB |
+| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 모든 판(커뮤니티 포함)에 들어감 — 예전 `moavi-orchestrator` 자리 |
+| `moavi-weasyprint` (이미지 `moavi-pdf`) | PDF 보고서 변환 (나눔 글꼴 포함) |
+| `moavi-fusion-mcp` (이미지 `moavi-pure-mcp`) | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
+
+컨테이너는 MOAVI 내부망(`moavi`)에서 서로 통신합니다. `moavi-frontend` 가 서버 밖으로 연결하는 곳:
+
+| 대상 | 포트 | 용도 | 필요할 때 |
+|---|---|---|---|
+| Proxmox VE / Proxmox Backup Server API | 8006 / 8007 | 인벤토리·운영·백업 | 항상 |
+| Proxmox 노드 SSH | 22 | 온도 센서, vGPU 호스트 준비 등 | 연결 설정에서 SSH 를 켠 경우 |
+| 서버 BMC (Redfish) | 443 | 하드웨어 상태·감시 | 하드웨어 등록 시 |
+| UPS (SNMP v2c) | 161/UDP | UPS 상태·감시 | UPS 등록 시 |
+| LLM (Ollama·vLLM·OpenAI·Anthropic) | 설정한 주소 | AI 운영 도우미·AI 정기 점검 | AI 사용 시 |
+| 외부 MCP 서버 | 설정한 주소 | 모니터링·로그·자산관리 등 연동 | MCP 등록 시 |
+
+- 기본은 자체 서명 인증서이며 기관 인증서로 바꿀 수 있음
+- 스키마 마이그레이션은 기동 시 자동 수행, Proxmox 쪽에 에이전트 설치 불필요
+- 비밀값(연결 토큰·SSH·BMC·MCP·스토리지 토큰)은 DB 에 암호화 저장, 화면·API 로 돌려주지 않음
+
+## 요구 사항
+
+- **호스트**: Linux 64비트 (Ubuntu, Debian, Rocky, AlmaLinux, RHEL), root 권한, NTP 시간 동기화
+- **사양**: 최소 2 vCPU · 메모리 4GB · 디스크 40GB / 권장 4 vCPU · 8GB · 100GB (노드 50대·VM 1,000대 이하)
+- **포트**: 443 인바운드(80 은 선택) / Proxmox VE 8006 아웃바운드 (선택: PBS 8007, SSH 22, BMC·스토리지 443, UPS SNMP 161/UDP, SMTP·LDAP·LLM·MCP 등)
+- **Proxmox**: Proxmox VE 8.x, 9.x
+- 자세한 사양·전체 포트 표: [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md)
+
+## 설치
+
+(주)매커스시스템즈에서 받은 설치 토큰으로 한 줄 설치합니다. Docker 가 없으면 함께 설치됩니다. 토큰은 비공개 엔진 이미지를 받는 데 쓰입니다.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
+```
+
+설치 후 `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다. 기관 인증서는 `--cert <인증서> --key <개인키>` 로 지정합니다.
+처음 30일은 평가판(모든 기능), 그 뒤 라이선스가 없으면 커뮤니티 기능으로 동작합니다. 라이선스는 **설정 > 라이선스**에서 활성화합니다.
+
+- 업그레이드: `curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade`
+- 격리망(인터넷 없음): 인터넷이 되는 서버에서 `install/make-offline-bundle.sh --token <설치 토큰>` 으로 번들을 만들어 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar`
+- 자세히: [설치 안내](install/README.md)
+
+| 이미지 (ghcr.io/dskim1979) | 내용 | 소스 |
+|---|---|---|
+| `moavi-ui` | 화면·API | 이 저장소 `frontend/` (AGPL-3.0) |
+| `moavi-pdf` | PDF 보고서 변환 | 이 저장소 `weasyprint/` |
+| `moavi-pure-mcp` | Pure Storage Fusion MCP (선택) | 이 저장소 `moavi/fusion-mcp/` (Apache-2.0 원본 빌드) |
+| `moavi-engine` | 유료 기능·라이선스 판정 | 매커스 비공개 (상용) — 비공개 이미지, 설치 토큰으로 받음 |
+
+## 개발
+
+```bash
+cd frontend
+npm ci --legacy-peer-deps
+npx prisma generate
+cp .env.example .env      # DATABASE_URL 설정 (PostgreSQL 16+)
+npm run build:icons
+npm run dev               # http://localhost:3000
+npx vitest run            # 테스트
+```
+
+- `frontend/` 에는 MOAVI 변경이 이미 적용되어 있습니다. ProxCenter 새 버전을 받아 다시 만들 때는 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 변경을 적용합니다.
+- `main` push 시 `:latest`, `v*` 태그(예: `v1.2.0`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
+- 유료 기능은 엔진(`ORCHESTRATOR_URL`)이 있어야 동작합니다. 엔진 없이 띄우면 커뮤니티 기능만 동작합니다.
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 자체 개발 기능, 구성과 라이선스 |
+| [설치 안내](install/README.md) | 설치·업그레이드·HTTPS·프록시·격리망 |
+| [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md) | 서버 사양, 인바운드·아웃바운드 포트 |
+| [하드웨어 상태 모니터링](moavi/docs/hardware-monitoring.md) | BMC Redfish 지원 장비(제조사별 조건)·등록·위젯·감시·알림 메일·보안 |
+| [VM 상태 점검](moavi/docs/vm-health.md) | 예기치 않은 종료 감지 |
+| [Pure Storage 연동 · AI 정기 점검](moavi/docs/pure-storage-mcp.md) | 어레이 등록(화면), AI 정기 점검 설정, 보고서 반영, 문제 해결 |
+| [공유 스토리지 마법사](moavi/docs/shared-storage-wizard.md) | SAN 공유 스토리지 구성 |
+| [지원 번들](moavi/docs/support-bundle.md) | 문제 분석용 정보 모으기 — 설정 > 지원 번들(ZIP), 서버 `sudo moavi-support`(컨테이너 로그) |
+| [GPU 관리 기능](moavi/docs/gpu-management.md) | GPU 인벤토리·할당·사용률, vGPU 호스트 준비 |
+| [GPU 서버·VM 준비 절차](moavi/docs/gpu-setup-guide.md) | Proxmox 호스트·GPU VM 에서 할 일, VM 설정 스크립트, 문제 해결 |
+
+## 버전
+
+| MOAVI | 날짜 | 비고 |
+|---|---|---|
+| 1.0.0 | 2026-09 | 최초 릴리스 |
+| **1.1.0** | 2026-10 | GS 인증 대상 버전. 한국형 보고서 한글·워드·엑셀, 세션 정책(로그인 유지·자동 로그아웃), GPU 관리·vGPU 호스트 준비, MCP 연동(HTTP+SSE 지원)·Pure Storage 연동·AI 정기 점검, 메뉴 숨김, 화면 대비 개선, 백업 콘솔, 하드웨어 감시 확장(저장 장치·NIC·이벤트 로그·UPS·디스크 수명), 기반 v1.5.0 외 — [변경 이력](moavi/docs/CHANGELOG.md) |
+
+## 라이선스 및 고지
+
+- **화면(moavi-frontend)**: 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui)를 포크해 (주)매커스시스템즈가 수정한 것으로, [GNU AGPL-3.0](LICENSE)을 따릅니다. 소스: https://github.com/dskim1979/moavi-ui
+- **엔진(moavi-engine)**: (주)매커스시스템즈가 자체 개발한 상용 소프트웨어(ProxCenter 코드 없음)로, [사용권 계약(EULA)](EULA.md)을 따릅니다.
+- "MOAVI", "모아비" 및 관련 로고는 (주)매커스시스템즈의 상표입니다.
+- 포함된 오픈소스 구성요소(spice-html5, noVNC, xterm.js, Pure Storage Fusion MCP Server 등)는 각 라이선스를 따르며, 고지는 [NOTICE.md](NOTICE.md)를 참고하세요.
+- MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없으며, Proxmox 는 해당 회사의 상표입니다.
+
+## 문의
+
+- 제품·기술지원: (주)매커스시스템즈 — support@makussystems.co.kr
+- 보안 취약점 신고: support@makussystems.co.kr
