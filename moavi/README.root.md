@@ -105,17 +105,17 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 
 ## 설치
 
-한 줄로 설치합니다. Docker 가 없으면 함께 설치되고, 이미지는 공개 이미지라 토큰이 필요 없습니다.
+(주)매커스시스템즈에서 받은 설치 토큰으로 한 줄 설치합니다. Docker 가 없으면 함께 설치됩니다. 토큰은 비공개 엔진 이미지를 받는 데 쓰입니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
 ```
 
 설치 후 `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다. 기관 인증서는 `--cert <인증서> --key <개인키>` 로 지정합니다.
 처음 30일은 평가판(모든 기능), 그 뒤 라이선스가 없으면 커뮤니티 기능으로 동작합니다. 라이선스는 **설정 > 라이선스**에서 활성화합니다.
 
 - 업그레이드: `curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade`
-- 격리망(인터넷 없음): 인터넷이 되는 서버에서 `install/make-offline-bundle.sh` 로 번들을 만들어 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar`
+- 격리망(인터넷 없음): 인터넷이 되는 서버에서 `install/make-offline-bundle.sh --token <설치 토큰>` 으로 번들을 만들어 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar`
 - 자세히: [설치 안내](install/README.md)
 
 | 이미지 (ghcr.io/dskim1979) | 내용 | 소스 |
@@ -123,7 +123,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 | `moavi-ui` | 화면·API | 이 저장소 `frontend/` (AGPL-3.0) |
 | `moavi-pdf` | PDF 보고서 변환 | 이 저장소 `weasyprint/` |
 | `moavi-pure-mcp` | Pure Storage Fusion MCP (선택) | 이 저장소 `moavi/fusion-mcp/` (Apache-2.0 원본 빌드) |
-| `moavi-engine` | 유료 기능·라이선스 판정 | 매커스 비공개 (상용) |
+| `moavi-engine` | 유료 기능·라이선스 판정 | 매커스 비공개 (상용) — 비공개 이미지, 설치 토큰으로 받음 |
 
 ## 개발
 

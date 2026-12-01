@@ -5,18 +5,16 @@
 
 ## 설치
 
-아래 한 줄을 실행합니다. 설치 토큰은 필요 없습니다.
+(주)매커스시스템즈에서 받은 **설치 토큰**으로 아래 한 줄을 실행합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
 ```
 
-MOAVI 컨테이너 이미지(`ghcr.io/dskim1979/moavi-ui`, `moavi-engine`, `moavi-pdf`, `moavi-pure-mcp`)는 모두 **공개 이미지**라 로그인 없이 받습니다.
+화면(`ghcr.io/dskim1979/moavi-ui`)·PDF 변환(`moavi-pdf`)·Pure MCP(`moavi-pure-mcp`) 이미지는 공개 이미지이고, **엔진(`moavi-engine`)은 비공개 이미지라 설치 토큰으로 받습니다.** 토큰은 설치 때 `.env` 에 저장되어 업그레이드에 다시 쓰입니다.
 처음 30일은 평가판(모든 기능)으로 동작하고, 그 뒤 라이선스가 없으면 커뮤니티 기능만 동작합니다.
 라이선스는 설치 후 화면의 **설정 > 라이선스**에서 활성화합니다 (`--license` 옵션은 `.env` 에 기록만 합니다).
 설치가 끝나면 `https://<서버 주소>` 에 접속해 첫 관리자 계정을 만듭니다.
-
-예전 안내의 `--token <설치 토큰>` 을 붙여 실행해도 됩니다 (무시됨).
 
 ## HTTPS
 
@@ -30,7 +28,7 @@ MOAVI 컨테이너 이미지(`ghcr.io/dskim1979/moavi-ui`, `moavi-engine`, `moav
 | `--no-https` | HTTPS 없이 `http://<서버>:3000` 으로 운영 |
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰> --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
 ```
 
 ## 업그레이드
@@ -50,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo -E bash
 ```
 
-이미지를 내려받지 못하면 네트워크·프록시 설정을 확인하세요. 서버에 예전 레지스트리 로그인 정보가 남아 있어 접근이 거부되면 `sudo docker logout ghcr.io` 후 다시 실행합니다.
+이미지를 내려받지 못하면 네트워크·프록시 설정과 설치 토큰을 확인하세요. 토큰이 만료되었으면 새 토큰으로 `--upgrade --token <새 토큰>` 을 실행합니다.
 
 ## 격리망(오프라인) 설치
 
@@ -70,12 +68,12 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 **방법 A — 직접 만들기**
 
-인터넷이 되는 Linux 서버·PC(x86_64, Docker 설치, 디스크 여유 5GB 이상)에서 (이미지가 공개라 설치 토큰·로그인 불필요):
+인터넷이 되는 Linux 서버·PC(x86_64, Docker 설치, 디스크 여유 5GB 이상)에서 (설치 토큰 필요 — 엔진 이미지가 비공개, 로그인 정보는 남기지 않음):
 
 ```bash
 mkdir moavi-bundle && cd moavi-bundle
 for f in install-moavi.sh make-offline-bundle.sh docker-compose.yml; do curl -fsSLO https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/$f; done
-sudo bash make-offline-bundle.sh --version 1.1.0 --out /var/tmp
+sudo bash make-offline-bundle.sh --token <설치 토큰> --version 1.1.0 --out /var/tmp
 ```
 
 - 저장소 전체를 받아도 됩니다: `git clone https://github.com/dskim1979/moavi-ui.git && cd moavi-ui/install` 후 세 번째 줄 실행

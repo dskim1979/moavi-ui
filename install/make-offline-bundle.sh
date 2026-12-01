@@ -19,11 +19,14 @@
 #     라이선스는 엔진이 판정: 처음 30일 평가판, 그 뒤 MOAVI 라이선스를 활성화하지 않으면 커뮤니티 기능만
 #
 #   MOAVI 이미지 받기:
-#     MOAVI 이미지는 모두 공개 이미지 — 로그인(토큰) 없이 받음. 예전 명령줄의 --token 은 무시
+#     --token <MOAVI 설치 토큰> 필수 — 엔진(moavi-engine)이 비공개 이미지. 화면·PDF·Pure 이미지는 공개
+#     로그인 정보는 이 실행 동안만 임시 폴더에 두고 지움 (서버의 docker 로그인에 남기지 않음)
 set -euo pipefail
 
 MOAVI_VERSION="latest"            # moavi-ui·moavi-engine·moavi-pdf 이미지 태그 (모두 MOAVI 버전)
 MOAVI_REGISTRY="ghcr.io/dskim1979"
+MOAVI_REGISTRY_USER="dskim1979"   # 설치 토큰의 사용자
+TOKEN=""
 PROXY_IMAGE="nginx:1.27-alpine"   # install-moavi.sh 의 HTTPS 프록시 이미지와 같게
 OUT_DIR="$(pwd)"
 ARCH="x86_64"
@@ -36,10 +39,10 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --version)  MOAVI_VERSION="$2"; shift 2 ;;
         --upstream) shift 2 ;;   # 예전 명령줄 호환 — 쓰지 않음 (엔진은 MOAVI 버전을 따름)
-        --token)    echo "참고: --token 은 더 이상 필요 없어 무시합니다 (MOAVI 이미지는 공개 이미지)"; shift 2 ;;   # 예전 명령줄 호환
+        --token)    TOKEN="$2"; shift 2 ;;
         --out)      OUT_DIR="$2"; shift 2 ;;
         --edition)  EDITION="$2"; shift 2 ;;
-        -h|--help)  sed -n '2,22p' "$0"; exit 0 ;;
+        -h|--help)  sed -n '2,23p' "$0"; exit 0 ;;
         *)          die "알 수 없는 옵션: $1" ;;
     esac
 done
@@ -53,7 +56,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 NAME="moavi-offline-$MOAVI_VERSION"
 [ "$EDITION" = "community" ] && NAME="moavi-community-offline-$MOAVI_VERSION"
 WORK=$(mktemp -d "${OUT_DIR%/}/.moavi-bundle.XXXXXX")
-cleanup() { rm -rf "$WORK"; }
+cleanup() { rm -rf "$WORK"; [ -z "${DOCKER_CONFIG:-}" ] || rm -rf "$DOCKER_CONFIG"; }
 trap cleanup EXIT
 B="$WORK/$NAME"
 mkdir -p "$B/docker"
@@ -98,6 +101,11 @@ done
 
 # ---------- 이미지 ----------
 step "이미지 받기"
+# 엔진 이미지는 비공개 — 설치 토큰으로 임시 로그인 (DOCKER_CONFIG 를 임시 폴더로, 끝나면 지움)
+[ -n "$TOKEN" ] || die "--token <MOAVI 설치 토큰> 이 필요합니다 (엔진 이미지가 비공개)"
+export DOCKER_CONFIG="$(mktemp -d)"   # cleanup() 이 지움
+echo "$TOKEN" | docker login "${MOAVI_REGISTRY%%/*}" -u "$MOAVI_REGISTRY_USER" --password-stdin > /dev/null 2>&1 \
+    || die "MOAVI 레지스트리 인증 실패 — 설치 토큰을 확인하세요"
 for img in "${IMAGES[@]}"; do
     echo "   pull $img"
     # 일시 오류(예: 같은 때 CI 정리 작업과 겹쳐 'unable to lease content')는 잠시 뒤 다시 시도 — 최대 3번

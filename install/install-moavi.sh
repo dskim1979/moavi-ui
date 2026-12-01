@@ -2,16 +2,16 @@
 set -e
 
 # ============================================
-# MOAVI 설치 스크립트 (Enterprise)
+# MOAVI 설치 스크립트
 # ============================================
 # 신규 설치:
-#   curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash
-#   sudo bash install-moavi.sh [--license <키>]
-# 업그레이드 (.env·데이터 유지, 이미지/compose 갱신):
-#   sudo bash install-moavi.sh --upgrade [--version 1.0.1]
+#   curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
+# 업그레이드 (.env·데이터 유지, 이미지/compose 갱신 — 토큰은 설치 때 저장됨):
+#   curl -fsSL …/install-moavi.sh | sudo bash -s -- --upgrade [--version 1.0.1]
 #
-# - moavi-ui / moavi-engine / moavi-pdf / moavi-pure-mcp : MOAVI 레지스트리(MOAVI_REGISTRY) — 공개 이미지라 로그인(토큰) 없이 받음
-#     moavi-engine 은 MOAVI 버전과 같은 태그 (예전 orchestrator 자리 — 기반 버전을 따로 고르지 않음)
+# - moavi-ui / moavi-pdf / moavi-pure-mcp : 공개 이미지 (AGPL 화면·오픈소스)
+# - moavi-engine                          : 비공개 이미지 — (주)매커스시스템즈가 발급한 설치 토큰으로 받음
+#     MOAVI 버전과 같은 태그 (예전 orchestrator 자리 — 기반 버전을 따로 고르지 않음)
 # - postgres / nginx               : 공개 이미지
 # - compose 파일                    : MOAVI 공개 저장소(moavi-ui)의 install/ 폴더(MOAVI_INSTALL_BASE)
 # - 라이선스는 엔진이 판정: 처음 30일 평가판, 그 뒤 MOAVI 라이선스를 활성화하지 않으면 커뮤니티 기능만
@@ -21,7 +21,8 @@ set -e
 
 # ---- 릴리스마다 갱신하는 값 ----
 MOAVI_VERSION_DEFAULT="latest"      # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
-MOAVI_REGISTRY="ghcr.io/dskim1979"  # 공개 이미지 — 로그인 없이 받음
+MOAVI_REGISTRY="ghcr.io/dskim1979"
+MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미지 받기 전용 읽기 토큰)
 MOAVI_INSTALL_BASE="https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install"
 # --------------------------------
 
@@ -87,18 +88,17 @@ print_banner() {
    |_|  |_| \___/ /_/   \_\   \_/   |___|
 EOF
     echo -e "${NC}"
-    echo -e "    ${GREEN}${BOLD}MOAVI Enterprise${NC}  ${DIM}— (주)매커스시스템즈${NC}"
+    echo -e "    ${GREEN}${BOLD}MOAVI${NC}  ${DIM}— (주)매커스시스템즈${NC}"
     echo ""
 }
 
 show_usage() {
     cat << EOF
-사용법: $0 [옵션]
+사용법: $0 --token <MOAVI 설치 토큰> [옵션]
         $0 --upgrade [옵션]
 
-  설치 토큰은 필요 없습니다 (MOAVI 이미지는 공개 이미지 — 예전 명령줄의 --token 은 무시).
-
 옵션:
+  --token <token>        MOAVI 설치 토큰 ((주)매커스시스템즈 발급, 엔진 이미지 받기용 — 업그레이드 때는 생략 가능, 설치 때 저장됨)
   --license <key>        라이선스 키 (.env 에 기록만 함 — 활성화는 설치 후 화면의 설정 > 라이선스)
   --version <tag>        MOAVI 버전 (기본: $MOAVI_VERSION_DEFAULT)
   --upgrade              기존 설치 업그레이드 (.env·데이터 유지)
@@ -117,7 +117,7 @@ EOF
 # 인자
 # ============================================
 LICENSE_KEY=""
-TOKEN_IGNORED=false           # 예전 명령줄의 --token (쓰지 않음 — 안내만)
+MOAVI_TOKEN=""                # 설치 토큰 (엔진 이미지가 비공개)
 MOAVI_VERSION="$MOAVI_VERSION_DEFAULT"
 VERSION_GIVEN=false           # 업그레이드에서 --version 이 없으면 설치된 버전(.env) 유지
 UPGRADE_MODE=false
@@ -128,7 +128,7 @@ KEY_FILE=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --token|--moavi-token) TOKEN_IGNORED=true; shift 2 ;;   # 예전 명령줄 호환 — 쓰지 않음 (이미지가 공개)
+        --token|--moavi-token) MOAVI_TOKEN="$2"; shift 2 ;;
         --license)     LICENSE_KEY="$2"; shift 2 ;;
         --version)     MOAVI_VERSION="$2"; VERSION_GIVEN=true; shift 2 ;;
         --upstream)    shift 2 ;;   # 예전 명령줄 호환 — 쓰지 않음 (엔진은 MOAVI 버전을 따름)
@@ -190,7 +190,7 @@ get_env() { grep "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2-; }
 # 사전 점검
 # ============================================
 preflight_checks() {
-    [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다. 사용법: sudo bash install-moavi.sh"
+    [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다. 사용법: sudo bash install-moavi.sh --token <설치 토큰>"
 
     if [ -f /etc/os-release ]; then
         . /etc/os-release
@@ -216,6 +216,12 @@ preflight_checks() {
         if [ "$VERSION_GIVEN" != "true" ] && [ "$OFFLINE" != "true" ] && [ -n "$(get_env MOAVI_VERSION)" ]; then
             MOAVI_VERSION=$(get_env MOAVI_VERSION)
         fi
+        # 업그레이드: 토큰을 주지 않으면 설치 때 저장한 토큰
+        [ -n "$MOAVI_TOKEN" ] || MOAVI_TOKEN=$(get_env MOAVI_GHCR_TOKEN)
+    fi
+
+    if [ -z "$MOAVI_TOKEN" ] && [ "$OFFLINE" != "true" ]; then
+        echo -e "${RED}오류: 설치 토큰이 필요합니다 (--token <설치 토큰>) — 엔진 이미지는 (주)매커스시스템즈가 발급한 토큰으로만 받습니다${NC}"; echo ""; show_usage
     fi
 
     if [ "$OFFLINE" = "true" ]; then
@@ -227,24 +233,23 @@ preflight_checks() {
 # ============================================
 # 1. 레지스트리 접속 확인
 # ============================================
-# MOAVI 이미지는 공개 이미지 — 설치 토큰 없이, MOAVI 레지스트리에 접속되는지만 확인
+# 설치 토큰으로 비공개 엔진 이미지(moavi-engine)를 받을 수 있는지 확인 (화면·PDF·Pure 이미지는 공개)
 check_registry() {
-    step 1 "레지스트리 접속 확인"
+    step 1 "설치 토큰 확인"
 
-    [ "$TOKEN_IGNORED" != "true" ] || log_info "--token 은 더 이상 필요 없어 무시합니다 (MOAVI 이미지는 공개 이미지)"
     if [ "$OFFLINE" = "true" ]; then
-        log_info "격리망 설치 — 레지스트리 확인 생략 (번들 이미지 사용)"
+        log_info "격리망 설치 — 토큰 확인 생략 (번들 이미지 사용)"
         return 0
     fi
 
-    # 공개 이미지의 익명 pull 토큰 요청으로 접속만 확인 (이미지가 있는지는 5단계 이미지 받기에서 판정)
     local code
-    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 15 \
+    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 15 -u "$MOAVI_REGISTRY_USER:$MOAVI_TOKEN" \
         "https://${MOAVI_REGISTRY%%/*}/token?scope=repository:${MOAVI_REGISTRY#*/}/moavi-engine:pull" || true)
     case "$code" in
-        200) log_success "MOAVI 레지스트리(${MOAVI_REGISTRY%%/*}) 접속 확인" ;;
-        000) log_error "MOAVI 레지스트리(${MOAVI_REGISTRY%%/*})에 접속할 수 없습니다 — 네트워크·프록시 확인 (격리망은 --offline)" ;;
-        *)   log_warning "MOAVI 레지스트리 응답이 예상과 다릅니다 (HTTP $code) — 계속 진행합니다" ;;
+        200)     log_success "설치 토큰 확인 (엔진 이미지 받기 권한)" ;;
+        401|403) log_error "설치 토큰이 올바르지 않거나 만료되었습니다 — (주)매커스시스템즈에 새 토큰을 요청하세요" ;;
+        000)     log_error "MOAVI 레지스트리(${MOAVI_REGISTRY%%/*})에 접속할 수 없습니다 — 네트워크·프록시 확인 (격리망은 --offline)" ;;
+        *)       log_warning "MOAVI 레지스트리 응답이 예상과 다릅니다 (HTTP $code) — 계속 진행합니다" ;;
     esac
 }
 
@@ -348,14 +353,18 @@ install_docker() {
 # ============================================
 # 3. 컨테이너 레지스트리
 # ============================================
-# MOAVI 레지스트리: moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp 를 모두 여기서 받음 — 공개 이미지라 로그인하지 않음
+# MOAVI 레지스트리: moavi-ui·moavi-pdf·moavi-pure-mcp(공개)와 moavi-engine(비공개)을 여기서 받음 — 엔진 때문에 설치 토큰으로 로그인
 authenticate_registry() {
-    step 3 "컨테이너 레지스트리"
+    step 3 "컨테이너 레지스트리 인증"
     if [ "$OFFLINE" = "true" ]; then
         log_info "격리망 설치 — 레지스트리를 쓰지 않습니다 (번들 이미지 사용)"
         return 0
     fi
-    log_success "MOAVI 이미지는 공개 이미지 — 로그인 없이 받습니다 ($MOAVI_REGISTRY)"
+    local out
+    if ! out=$(echo "$MOAVI_TOKEN" | docker login "${MOAVI_REGISTRY%%/*}" -u "$MOAVI_REGISTRY_USER" --password-stdin 2>&1); then
+        log_error "MOAVI 레지스트리 인증 실패: $(echo "$out" | grep -viE '^WARNING|^$' | tail -1)"
+    fi
+    log_success "MOAVI 레지스트리 인증 완료"
 }
 
 # 셸에 프록시 변수가 있으면 Docker 데몬에도 적용 (sudo -E 로 실행한 경우)
@@ -592,6 +601,9 @@ NEXTAUTH_URL=http://$SERVER_IP:3000
 # 라이선스 (기록용 — 활성화는 설치 후 화면의 설정 > 라이선스)
 LICENSE_KEY=${LICENSE_KEY:-}
 
+# MOAVI 설치 토큰 (엔진 이미지 받기 — 업그레이드 때 사용)
+MOAVI_GHCR_TOKEN=$MOAVI_TOKEN
+
 # 엔진 (moavi-engine — 화면과 엔진이 같은 API 키를 씀)
 ORCHESTRATOR_URL=http://engine:8080
 ORCHESTRATOR_API_KEY=$ORCHESTRATOR_API_KEY
@@ -630,8 +642,8 @@ upgrade_moavi() {
     set_env MOAVI_VERSION "$MOAVI_VERSION"
     # 예전 orchestrator 의 기반 버전 태그(VERSION) — 엔진은 MOAVI_VERSION 을 따르므로 지움
     sed -i -e '/^VERSION=/d' -e 's/^# 버전 (MOAVI_VERSION 과 VERSION 은 함께 올립니다)$/# 버전 (frontend·engine·weasyprint 가 같은 MOAVI 버전)/' .env
-    # 설치 토큰은 더 이상 쓰지 않음 (이미지가 공개) — 예전 .env 에 남아 있으면 지움
-    sed -i -e '/^# MOAVI 설치 토큰 (업그레이드 때 사용)$/d' -e '/^MOAVI_GHCR_TOKEN=/d' .env
+    # 설치 토큰 (엔진 이미지 받기) — 새로 준 토큰이면 바꿔 저장
+    [ -z "$MOAVI_TOKEN" ] || [ "$OFFLINE" = "true" ] || set_env MOAVI_GHCR_TOKEN "$MOAVI_TOKEN"
     [ -z "$LICENSE_KEY" ] || set_env LICENSE_KEY "$LICENSE_KEY"
     # 격리망 번들로 업그레이드하면 격리망 표시 (인터넷 업그레이드는 기존 값 유지)
     [ "$OFFLINE" != "true" ] || set_env PROXCENTER_OFFLINE true
@@ -668,7 +680,7 @@ pull_and_init() {
         return 0
     fi
 
-    # 모든 이미지를 MOAVI 레지스트리(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp, 공개)와 공개 레지스트리(postgres·nginx)에서 받음
+    # 모든 이미지를 MOAVI 레지스트리(moavi-ui·moavi-pdf·moavi-pure-mcp 공개, moavi-engine 은 설치 토큰)와 공개 레지스트리(postgres·nginx)에서 받음
     log_info "이미지 받는 중 (몇 분 걸릴 수 있습니다)..."
     # 일시적 오류(네트워크 끊김, 같은 서버의 이미지 정리와 겹친 압축 해제 실패 등)는 한 번 다시 시도
     if ! docker compose pull --quiet >> "$LOG_FILE" 2>&1; then
@@ -679,8 +691,8 @@ pull_and_init() {
             reason=$(tail -n 20 "$LOG_FILE" | grep -iE 'error|denied|unauthorized|not found|unknown|failed|no space' | tail -n 2 | cut -c1-240)
             [ -z "$reason" ] || echo "$reason" | sed 's/^/    | /'
             if echo "$reason" | grep -qiE 'denied|unauthorized'; then
-                # 공개 이미지라 접근 거부는 대개 프록시·방화벽, 또는 이 서버에 남은 만료된 레지스트리 로그인 때문
-                log_error "MOAVI 이미지를 내려받지 못했습니다 (접근 거부) — 네트워크·프록시를 확인하세요. 예전 레지스트리 로그인이 남아 있으면 docker logout ${MOAVI_REGISTRY%%/*} 후 다시 실행"
+                # 엔진 이미지는 설치 토큰으로만 받음 — 토큰 만료·권한 없음
+                log_error "MOAVI 이미지를 받을 권한이 없습니다 — 설치 토큰을 확인하세요 (새 토큰: --token <설치 토큰> 으로 다시 실행)"
             elif echo "$reason" | grep -qiE 'manifest unknown|not found'; then
                 log_error "MOAVI $MOAVI_VERSION 이미지가 레지스트리에 없습니다 — 버전(--version)을 확인하세요"
             elif echo "$reason" | grep -qiE 'no space'; then
