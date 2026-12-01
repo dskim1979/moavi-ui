@@ -23,7 +23,7 @@
 #     로그인 정보는 이 실행 동안만 임시 폴더에 두고 지움 (서버의 docker 로그인에 남기지 않음)
 set -euo pipefail
 
-MOAVI_VERSION="latest"            # moavi-ui·moavi-engine·moavi-pdf 이미지 태그 (모두 MOAVI 버전)
+MOAVI_VERSION="1.1.0"             # moavi-ui·moavi-engine·moavi-pdf 이미지 태그 (모두 MOAVI 버전)
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"   # 설치 토큰의 사용자
 TOKEN=""
