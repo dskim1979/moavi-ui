@@ -2698,6 +2698,15 @@ sub_file(_drs, r"<Grid container spacing=\{2\.5\} sx=\{\{ mb: 1 \}\}>", "<Grid c
 sub_file(_drs, r"step=\{0\.1\}\n(\s*)valueLabelDisplay=\"auto\"", r"step={0.1}\n\1marks={WEIGHT_MARKS}\n\1sx={edgeMarkSx(3)}\n\1valueLabelDisplay=\"auto\"")
 sub_file(_drs, r"<Stack direction=\{\{ xs: 'column', sm: 'row' \}\} spacing=\{2\.5\}>", "<Stack direction={{ xs: 'column', sm: 'row' }} spacing={5}>")
 
+# SSH 연결 시험: 원래는 orchestrator 에 연결이 안 될 때만 직접(ssh2) 시험 — MOAVI 엔진은 연결은 되지만 SSH 시험을 대신하지 않음(501)
+#   → 501 이면 직접 시험으로 (그래야 노드 호스트 키를 확인·등록할 수 있음. 안 그러면 'This feature is not available…' 만 보이고
+#     SAN 상태·멀티패스가 '호스트 키 미확인'으로 실패)
+patch(FE / "src/app/api/v1/connections/[id]/test-ssh/route.ts", [
+    (r"(\n(\s*)clearTimeout\(timeoutId\)\n)(\s*const result = await res\.json\(\)\n)",
+     r"\1\2// MOAVI: 엔진은 SSH 시험을 대신하지 않음(501) → 아래 직접 시험으로 (노드 호스트 키 확인도 거기서)\n\2if (res.status === 501) throw new Error('orchestrator: SSH test not implemented')\n\3",
+     "orchestrator: SSH test not implemented"),
+])
+
 # 라이선스 (v1.4.11~): 원제작자 포털(proxcenter.io) 연결 방식은 쓰지 않음 — 매커스가 발급한 라이선스 파일·키만
 #   (포털 연결·매일 자동 갱신·리셀러 파트너 이름·로고 표시). orchestrator 는 설치 compose 의 PROXCENTER_OFFLINE=true 로 접속하지 않음
 #   나중에 포털 연결을 쓰기로 하면 frontend 환경 변수 MOAVI_LICENSE_PORTAL=1 (아래 ①② 가 원래 동작으로)

@@ -806,7 +806,12 @@ function MultipathTab({ connId, L, san, reloadSan }: { connId: string; L: Txt; s
     try { setRes(await api('/api/v1/moavi/storage/san', { action: 'multipath-apply', connId, nodes, custom, keepExisting: keep, iscsiTimeout })); reloadSan(); checkCurrent() }
     catch (e: any) { setError(e.message) } finally { setBusy(false) }
   }
-  if (san && !reachable.length) return <Alert severity='info'>{L.sshOff}</Alert>
+  // SSH 가 정말 꺼졌을 때만 'SSH 꺼짐' — 켜져 있는데 못 읽으면(호스트 키 미확인·접속 실패) 노드별 원인을 그대로
+  if (san && !reachable.length) {
+    const ns: any[] = san?.nodes || []
+    if (!ns.length || ns.every((n: any) => !n.ssh)) return <Alert severity='info'>{L.sshOff}</Alert>
+    return <Alert severity='error'>{ns.filter((n: any) => n.error).map((n: any) => <div key={n.node}><b>{n.node}</b>: {n.error}</div>)}</Alert>
+  }
 
   return (
     <Box sx={{ display: 'grid', gap: 2, maxWidth: 1200 }}>

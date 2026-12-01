@@ -288,6 +288,8 @@ export async function POST(
       })
 
       clearTimeout(timeoutId)
+      // MOAVI: 엔진은 SSH 시험을 대신하지 않음(501) → 아래 직접 시험으로 (노드 호스트 키 확인도 거기서)
+      if (res.status === 501) throw new Error('orchestrator: SSH test not implemented')
       const result = await res.json()
       console.log(`[test-ssh] tested via orchestrator`)
       return NextResponse.json(probeSudo
