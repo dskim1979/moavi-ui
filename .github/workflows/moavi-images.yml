@@ -9,8 +9,11 @@ name: moavi-images
 on:
   push:
     branches: [main]
-    tags: ["moavi-v*"]
+    tags: ["moavi-v*"]      # 태그는 paths 와 관계없이 항상 빌드
+    # 이미지에 들어가는 것이 바뀔 때만 (설치 파일·문서만 바꾸면 빌드하지 않음)
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
   pull_request:
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
   workflow_dispatch:
     inputs:
       push:
@@ -20,6 +23,11 @@ on:
 permissions:
   contents: read
   packages: write
+
+# 같은 브랜치에 새로 올리면 앞의 실행은 취소 (태그 빌드는 취소하지 않음)
+concurrency:
+  group: moavi-images-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   REGISTRY: ghcr.io/dskim1979
