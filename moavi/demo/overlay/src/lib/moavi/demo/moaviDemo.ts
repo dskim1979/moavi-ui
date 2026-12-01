@@ -485,18 +485,138 @@ async function aiChat(req: Request, en: boolean) {
 }
 
 // ---------------------------------------------------------------- 한국형 보고서
-//  보고서 작성·변환(한글·워드·엑셀·PDF)은 MOAVI 엔진(비공개)으로 옮겨져 데모 이미지(화면만)에는 들어 있지 않음
-//  → 보고서 화면의 선택·미리보기 단계까지 보여 주고, 만들기는 안내 문구로 답함
+//  보고서 작성·변환(한글·워드·엑셀·PDF)은 MOAVI 엔진(비공개)에 있어 데모 이미지(화면만)에는 들어 있지 않음
+//  → 견본 파일(moavi/demo/samples → public/demo-reports, apply-demo.py 가 복사)을 종류·양식·분량·언어에 맞춰 내려줌
+//    견본은 moavi-backend 의 'demo-report-samples' 작업이 이 데모의 보고서 자료(format 'data')로 엔진에서 만든 것
+//    (그 종류·양식·분량·언어의 견본이 없으면 같은 종류의 기본 견본 → 그래도 없으면 안내 문구)
+function reportData(body: any, en: boolean) {
+  const kst = (ymd: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''))
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) - 9 * H : null
+  }
+  const now = Date.now()
+  const from = kst(body?.from) ?? now - 30 * DAY
+  const to = (kst(body?.to) ?? now) + DAY
+  const type = ['ops', 'resource', 'asset'].includes(body?.type) ? body.type : 'ops'
+  const cluster = clusterName()
+  const nodes = demoNodes().map((n: any, i: number) => {
+    const cpuAvg = 12 + rnd(i + 1) * 45
+    const memAvg = 45 + rnd(i + 31) * 35
+    return {
+      connId: CONN, cluster, node: n.node, status: n.status || 'online', cpuCores: n.maxcpu || 64, memTotal: n.maxmem || 0,
+      cpuNow: (n.cpu || 0) * 100, memNow: n.maxmem ? (n.mem / n.maxmem) * 100 : null,
+      cpuAvg, cpuMax: Math.min(99, cpuAvg + 15 + rnd(i + 61) * 30), memAvg, memMax: Math.min(97, memAvg + 5 + rnd(i + 91) * 12),
+      uptime: n.uptime || 0, vms: demoVms().filter((v: any) => v.node === n.node).length,
+    }
+  })
+  const vms = demoVms().map((r: any) => ({
+    connId: CONN, cluster, node: r.node, vmid: Number(r.vmid), name: r.name, type: r.type, status: r.status,
+    cpus: r.maxcpu || 2, mem: r.maxmem || 0, disk: r.maxdisk || 0, uptime: r.uptime || 0,
+    tags: Array.isArray(r.tags) ? r.tags.join(', ') : String(r.tags || ''), template: !!r.template,
+  }))
+  const storages = (MOCK[`/api/v1/connections/${CONN}/storage`]?.data || []).filter((s: any) => s.total).map((s: any) => ({
+    connId: CONN, cluster, node: s.node, name: s.storage, type: s.type || '-', scope: s.shared ? (en ? 'shared' : '공유') : s.node,
+    total: s.total, used: s.used || 0, pct: s.total ? ((s.used || 0) / s.total) * 100 : null,
+  }))
+  const failures = [
+    { connId: CONN, node: nodes[2]?.node, time: now - 2 * DAY, target: 'VM 214', status: 'job errors' },
+  ]
+  const { servers, events } = hwEvents(now)
+  const incidents = (id: string) => {
+    const evs = events.filter(e => e.serverId === id).sort((a, b) => a.at - b.at)
+    const out: any[] = []
+    for (const e of evs) {
+      if (e.kind === 'new' && e.at < to) out.push({ key: e.key, severity: e.severity, text: e.text, at: e.at, carried: e.at < from, count: 1, recoveredAt: null })
+      if (e.kind === 'recovered') {
+        const it = out.find(x => x.key === e.key && x.recoveredAt === null)
+        if (it) it.recoveredAt = e.at
+      }
+    }
+    return out.filter(it => it.recoveredAt === null || it.recoveredAt >= from)
+  }
+  const ext = aiChecks(en).state.last
+  return {
+    type,
+    generatedAt: now,
+    period: { from, to: to - 1 },
+    meta: {
+      org: String(body?.meta?.org || '').slice(0, 60), dept: String(body?.meta?.dept || '').slice(0, 60),
+      author: String(body?.meta?.author || '').slice(0, 40), contact: String(body?.meta?.contact || '').slice(0, 40),
+      classification: String(body?.meta?.classification || '').slice(0, 20),
+    },
+    thresholds: { warn: 80, crit: 90 },
+    clusters: [{ id: CONN, name: cluster, connName: cluster }],
+    nodes,
+    vms,
+    storages: storages.sort((a: any, b: any) => (b.pct ?? 0) - (a.pct ?? 0)),
+    backups: type === 'ops' ? { total: 1440, ok: 1431, warn: 8, fail: failures.length, failures } : null,
+    externalChecks: type === 'ops' ? { at: ext.at, ok: ext.ok, status: ext.status, summary: ext.summary, servers: ext.servers, findings: ext.findings, error: null } : null,
+    hardware: type === 'ops'
+      ? {
+          at: now - 2 * 60_000, live: to > now, covered: true, coveredFrom: now - 90 * DAY,
+          servers: servers.map(s => ({
+            name: s.name, node: s.node, checked: true, reachable: true, health: s.status.health,
+            alarms: to > now && s.iss ? [{ severity: s.iss.sev, text: s.iss.text, since: now - s.iss.sinceH * H, key: s.iss.key }] : [],
+            incidents: incidents(s.id),
+          })),
+        }
+      : null,
+    errors: [],
+    locale: en ? 'en' : 'ko',
+    style: body?.style === 'corporate' ? 'corporate' : 'public',
+    detail: body?.detail === 'brief' ? 'brief' : 'full',
+  }
+}
+
+
+const SAMPLE_TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  pdf: 'application/pdf',
+  hwpx: 'application/hwp+zip',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+}
+
+async function readSample(name: string): Promise<Uint8Array | null> {
+  try {
+    const { readFile } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    return new Uint8Array(await readFile(join(process.cwd(), 'public', 'demo-reports', name)))
+  } catch {
+    return null
+  }
+}
+
 async function reports(req: Request) {
   let body: any = {}
   try { body = await req.json() } catch {}
   const en = (body?.locale || (isEn(req) ? 'en' : 'ko')) === 'en'
+  // 견본 만들기용: 데모의 보고서 자료 그대로 (moavi-backend 의 demo-report-samples 작업이 읽음)
+  if (body?.format === 'data') return json(reportData(body, en))
+  const type = ['ops', 'resource', 'asset'].includes(body?.type) ? body.type : 'ops'
+  const style = body?.style === 'corporate' ? 'corporate' : 'public'
+  const detail = body?.detail === 'brief' ? 'brief' : 'full'
+  const locale = en ? 'en' : 'ko'
+  const ext = SAMPLE_TYPES[body?.format] ? String(body.format) : 'pdf'
+  const names = [`${type}-${style}-${detail}-${locale}.${ext}`, `${type}-public-full-${locale}.${ext}`, `${type}-public-full-ko.${ext}`]
+  for (const name of names) {
+    const file = await readSample(name)
+    if (!file) continue
+    if (ext === 'html') return new NextResponse(file, { headers: { 'Content-Type': SAMPLE_TYPES.html, 'Cache-Control': 'no-store', ...HDR } })
+    const title = en ? 'MOAVI sample report' : 'MOAVI 견본 보고서'
+    return new NextResponse(file, {
+      headers: {
+        'Content-Type': SAMPLE_TYPES[ext], 'Cache-Control': 'no-store', ...HDR,
+        'Content-Disposition': `attachment; filename="moavi-report.${ext}"; filename*=UTF-8''${encodeURIComponent(`${title}.${ext}`)}`,
+      },
+    })
+  }
   return json({
     error: en
-      ? 'Demo: report files are not generated here. A real MOAVI installation produces the Korean report as Hangul (HWPX), Word, Excel and PDF.'
-      : '데모에서는 보고서 파일을 만들지 않습니다. 실제 MOAVI 설치에서는 한국형 보고서를 한글(HWPX)·워드·엑셀·PDF 로 만듭니다.',
+      ? 'Demo: no sample file for this choice. A real MOAVI installation produces the Korean report as Hangul (HWPX), Word, Excel and PDF.'
+      : '데모: 이 선택의 견본 파일이 없습니다. 실제 MOAVI 설치에서는 한국형 보고서를 한글(HWPX)·워드·엑셀·PDF 로 만듭니다.',
     demo: true,
-  }, 403)
+  }, 404)
 }
 
 // ---------------------------------------------------------------- 화면이 열릴 때 자동으로 보내는 요청 (변경 아님)

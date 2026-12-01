@@ -421,6 +421,20 @@ for rel in ("app/(dashboard)/infrastructure/topology/components/GeoMapInner.tsx"
     write(p, t.replace(TILE_OLD, TILE_NEW))
     print(f"  ~  frontend/src/{rel} (브이월드 넓은 지도 보정)")
 
+# 6) 보고서 견본 (moavi/demo/samples → public/demo-reports) — 데모의 보고서 만들기가 이 파일을 내려줌 (moaviDemo.ts reports)
+samples = KIT / "samples"
+if samples.is_dir():
+    dst = FE / "public" / "demo-reports"
+    dst.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for f in samples.iterdir():
+        if f.is_file() and f.suffix in (".html", ".pdf", ".hwpx", ".docx", ".xlsx"):
+            shutil.copyfile(f, dst / f.name)
+            count += 1
+    print(f"  +  frontend/public/demo-reports (보고서 견본 {count}개)")
+else:
+    print("::warning::apply-demo: moavi/demo/samples 가 없음 — 데모 보고서 만들기는 안내 문구로 답함")
+
 # 확인: 데모 자료가 JSON 으로 읽히는지, 연결이 들어갔는지
 json.loads(read(SRC / "lib/demo/mock-data.json"))
 if "moaviDemoResponse(req, cleanPath, method)" not in read(api) or "moaviDemoDashboardAlerts()" not in read(api):
