@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" fill="none" font-family="Pretendard, 'Noto Sans KR', system-ui, sans-serif">
+  <!-- MOAVI 로그인 히어로: 흩어진 가상화 서버들이 가운데 MOAVI로 모여든다 (모아비 = 모아 + Virtualization) -->
+  <defs>
+    <linearGradient id="hubGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A2A66"/>
+      <stop offset="1" stop-color="#1668E3"/>
+    </linearGradient>
+    <radialGradient id="hubGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2FD4C4" stop-opacity="0.45"/>
+      <stop offset="0.55" stop-color="#1668E3" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#1668E3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="800" y2="0">
+      <stop offset="0" stop-color="#2FD4C4"/>
+      <stop offset="1" stop-color="#6FA8FF"/>
+    </linearGradient>
+    <style>
+      .path   { stroke: #6FA8FF; stroke-opacity: .18; stroke-width: 1.4; }
+      .flow   { stroke: url(#flow); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 10 22; animation: pull 2.4s linear infinite; opacity: .85; }
+      .flow.b { animation-duration: 3.1s; }
+      .flow.c { animation-duration: 2.7s; }
+      @keyframes pull { to { stroke-dashoffset: -64; } }
+      .ring   { stroke: #2FD4C4; stroke-opacity: .5; transform-origin: 400px 320px; animation: ring 3.6s ease-out infinite; }
+      .ring.d { animation-delay: 1.8s; }
+      @keyframes ring { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+      .orbit  { transform-origin: 400px 320px; animation: spin 60s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .led  { animation: blink 2.2s ease-in-out infinite; }
+      @keyframes blink { 50% { opacity: .25; } }
+      .lbl { fill: #BFD3FF; fill-opacity: .72; font-size: 13px; font-weight: 600; letter-spacing: .2px; }
+      .sub { fill: #8FA9DA; fill-opacity: .6; font-size: 11px; }
+    </style>
+    <!-- 서버 아이콘 (가로 64 × 44) -->
+    <g id="server">
+      <rect x="0" y="0" width="64" height="44" rx="9" fill="#0F2A60" stroke="#4A7FE6" stroke-opacity=".7" stroke-width="1.2"/>
+      <line x1="12" y1="15" x2="40" y2="15" stroke="#8FB6FF" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="12" y1="29" x2="40" y2="29" stroke="#8FB6FF" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>
+      <circle class="led" cx="51" cy="15" r="3" fill="#2FD4C4"/>
+      <circle class="led" cx="51" cy="29" r="3" fill="#2FD4C4" style="animation-delay:1.1s"/>
+    </g>
+  </defs>
+
+  <!-- 궤도 -->
+  <g class="orbit">
+    <ellipse cx="400" cy="320" rx="300" ry="232" stroke="#6FA8FF" stroke-opacity=".10" stroke-dasharray="2 10"/>
+  </g>
+  <ellipse cx="400" cy="320" rx="190" ry="148" stroke="#6FA8FF" stroke-opacity=".08"/>
+
+  <!-- 서버 → 허브 연결선 (정적 + 흐름) -->
+  <g>
+    <path class="path" d="M132 118 C 220 170, 300 250, 400 320"/>
+    <path class="path" d="M400 64 C 400 150, 400 230, 400 320"/>
+    <path class="path" d="M668 118 C 580 170, 500 250, 400 320"/>
+    <path class="path" d="M720 330 C 610 330, 500 322, 400 320"/>
+    <path class="path" d="M650 540 C 570 470, 480 380, 400 320"/>
+    <path class="path" d="M150 540 C 230 470, 320 380, 400 320"/>
+    <path class="path" d="M80 330 C 190 330, 300 322, 400 320"/>
+
+    <path class="flow"   d="M132 118 C 220 170, 300 250, 400 320"/>
+    <path class="flow b" d="M400 64 C 400 150, 400 230, 400 320"/>
+    <path class="flow c" d="M668 118 C 580 170, 500 250, 400 320"/>
+    <path class="flow b" d="M720 330 C 610 330, 500 322, 400 320"/>
+    <path class="flow"   d="M650 540 C 570 470, 480 380, 400 320"/>
+    <path class="flow c" d="M150 540 C 230 470, 320 380, 400 320"/>
+    <path class="flow b" d="M80 330 C 190 330, 300 322, 400 320"/>
+  </g>
+
+  <!-- 흘러드는 데이터 입자 -->
+  <g fill="#2FD4C4">
+    <circle r="3.2"><animateMotion dur="2.6s" repeatCount="indefinite" path="M132 118 C 220 170, 300 250, 400 320" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="2.6s" repeatCount="indefinite"/></circle>
+    <circle r="3.2"><animateMotion dur="3.2s" begin=".6s" repeatCount="indefinite" path="M668 118 C 580 170, 500 250, 400 320"/><animate attributeName="opacity" values="0;1;1;0" dur="3.2s" begin=".6s" repeatCount="indefinite"/></circle>
+    <circle r="3.2"><animateMotion dur="2.9s" begin="1.2s" repeatCount="indefinite" path="M650 540 C 570 470, 480 380, 400 320"/><animate attributeName="opacity" values="0;1;1;0" dur="2.9s" begin="1.2s" repeatCount="indefinite"/></circle>
+    <circle r="3.2"><animateMotion dur="3.4s" begin=".3s" repeatCount="indefinite" path="M150 540 C 230 470, 320 380, 400 320"/><animate attributeName="opacity" values="0;1;1;0" dur="3.4s" begin=".3s" repeatCount="indefinite"/></circle>
+    <circle r="3.2"><animateMotion dur="2.4s" begin="1.6s" repeatCount="indefinite" path="M80 330 C 190 330, 300 322, 400 320"/><animate attributeName="opacity" values="0;1;1;0" dur="2.4s" begin="1.6s" repeatCount="indefinite"/></circle>
+    <circle r="3.2"><animateMotion dur="2.8s" begin=".9s" repeatCount="indefinite" path="M720 330 C 610 330, 500 322, 400 320"/><animate attributeName="opacity" values="0;1;1;0" dur="2.8s" begin=".9s" repeatCount="indefinite"/></circle>
+    <circle r="3.2"><animateMotion dur="3s" begin="1.4s" repeatCount="indefinite" path="M400 64 C 400 150, 400 230, 400 320"/><animate attributeName="opacity" values="0;1;1;0" dur="3s" begin="1.4s" repeatCount="indefinite"/></circle>
+  </g>
+
+  <!-- 흩어진 가상화 서버들 -->
+  <g class="srv"      transform="translate(100 74)"><use href="#server"/></g>
+  <text class="lbl" x="132" y="142" text-anchor="middle">PVE 클러스터 A</text>
+  <text class="sub" x="132" y="158" text-anchor="middle">서울 IDC</text>
+
+  <g class="srv" transform="translate(368 20)"><use href="#server"/></g>
+  <text class="lbl" x="400" y="88" text-anchor="middle" dx="74" dy="-38">Ceph 스토리지</text>
+
+  <g class="srv"      transform="translate(636 74)"><use href="#server"/></g>
+  <text class="lbl" x="668" y="142" text-anchor="middle">PVE 클러스터 B</text>
+  <text class="sub" x="668" y="158" text-anchor="middle">부산 DR 센터</text>
+
+  <g class="srv" transform="translate(688 286)"><use href="#server"/></g>
+  <text class="lbl" x="720" y="354" text-anchor="middle">백업 서버</text>
+  <text class="sub" x="720" y="370" text-anchor="middle">PBS</text>
+
+  <g class="srv"      transform="translate(618 496)"><use href="#server"/></g>
+  <text class="lbl" x="650" y="564" text-anchor="middle">VMware</text>
+  <text class="sub" x="650" y="580" text-anchor="middle">마이그레이션</text>
+
+  <g class="srv" transform="translate(118 496)"><use href="#server"/></g>
+  <text class="lbl" x="150" y="564" text-anchor="middle">Hyper-V</text>
+  <text class="sub" x="150" y="580" text-anchor="middle">마이그레이션</text>
+
+  <g class="srv"      transform="translate(48 286)"><use href="#server"/></g>
+  <text class="lbl" x="80" y="354" text-anchor="middle">지사 서버</text>
+  <text class="sub" x="80" y="370" text-anchor="middle">엣지 노드</text>
+
+  <!-- MOAVI 허브 -->
+  <circle cx="400" cy="320" r="130" fill="url(#hubGlow)"/>
+  <circle class="ring"   cx="400" cy="320" r="76" stroke-width="1.5"/>
+  <circle class="ring d" cx="400" cy="320" r="76" stroke-width="1.5"/>
+  <g transform="translate(352 272)">
+    <rect width="96" height="96" rx="24" fill="url(#hubGrad)"/>
+    <rect width="96" height="96" rx="24" stroke="#6FA8FF" stroke-opacity=".6"/>
+    <path d="M24 69 V30 L48 55.5 L72 30 V69" stroke="#FFFFFF" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="24" cy="30" r="5.7" fill="#2FD4C4"/>
+    <circle cx="72" cy="30" r="5.7" fill="#2FD4C4"/>
+    <circle cx="48" cy="55.5" r="11" fill="#FFFFFF"/>
+    <circle cx="48" cy="55.5" r="8.4" fill="#2FD4C4"/>
+  </g>
+  <text x="400" y="404" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="800" letter-spacing="3">MOAVI</text>
+</svg>

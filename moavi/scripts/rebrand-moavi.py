@@ -1,0 +1,3223 @@
+#!/usr/bin/env python3
+"""
+MOAVI 리브랜딩 스크립트 (ProxCenter frontend -> MOAVI)
+
+저장소 루트에서 실행:
+    python3 moavi/scripts/rebrand-moavi.py
+
+- 여러 번 실행해도 결과가 같습니다(idempotent). upstream 머지 후 다시 실행하면 됩니다.
+- 화면(frontend)은 ProxCenter 포크이므로 LICENSE 는 AGPL-3.0 원문(moavi/legal/LICENSE) 그대로 두고, package.json 라이선스도 AGPL 로 표기합니다.
+  EULA.md 는 매커스가 자체 개발한 엔진·라이선스 키에만 적용됩니다. NOTICE.md 에 출처(Based on ProxCenter)와 오픈소스 고지를 둡니다.
+  THIRD_PARTY_LICENSES 와 vendor 소스는 유지합니다.
+- 라이선스 판정은 MOAVI 엔진(engine/, 프론트가 upstream 그대로 ORCHESTRATOR_URL·ORCHESTRATOR_API_KEY 로 연결)이 합니다.
+  프론트의 기능 게이팅은 upstream 방식(라이선스 상태의 edition·features)을 따르고, MOAVI 가 고치는 곳은
+  스탠다드 판 기능 목록(EDITION_FEATURES.standard), 'Enterprise 판' 대신 '그 기능' 확인, 엔진이 주는 무료 기능 표시(moavi_engine) 뿐입니다.
+  (프론트 안의 '로컬 엔진'·로컬 라이선스 판정은 없앴습니다)
+"""
+import re
+import shutil
+import sys
+from datetime import date
+from pathlib import Path
+
+ROOT = Path.cwd()
+FE = ROOT / "frontend"
+KIT = Path(__file__).resolve().parent.parent  # moavi/
+ASSETS = KIT / "assets"
+
+if not (FE / "package.json").exists():
+    sys.exit("저장소 루트(frontend/ 폴더가 있는 곳)에서 실행하세요.")
+
+changed = []
+
+# upstream 기반 버전 (패턴이 버전마다 다른 곳에서 고름) — 예: (1, 4, 13)
+UP = tuple(int(x) for x in re.search(r'"version":\s*"(\d+)\.(\d+)\.(\d+)', (FE / "package.json").read_text(encoding="utf-8")).groups())
+
+# 문구 줄이기(맨 끝 9번, moavi/i18n/ko-short.json)는 upstream 문구만 — MOAVI 가 이 스크립트에서 넣는 문구(원문이 이 파일에 있음)는 제외
+#   이 스크립트의 패치들이 그 문구 자체를 '이미 넣었는지' 표시로 쓰므로, 줄이면 다음 실행에 같은 항목을 또 넣음 (2026-11-03 위젯 설명 중복)
+#   → 예전에 줄여 커밋된 MOAVI 문구는 여기서(패치보다 먼저) 원문으로 되돌림. MOAVI 문구를 줄이려면 이 스크립트의 원문을 직접 고침
+import json as _json
+_SELF_SRC = Path(__file__).read_text(encoding="utf-8")
+_SHORT = KIT / "i18n" / "ko-short.json"
+_SHORT_DATA = _json.loads(_SHORT.read_text(encoding="utf-8")) if _SHORT.exists() else {}
+_MOAVI_OWN = {k for k, e in _SHORT_DATA.items() if e[0] in _SELF_SRC}
+if _MOAVI_OWN:
+    _ko0 = FE / "src/messages/ko.json"
+    _t0 = _t = _ko0.read_text(encoding="utf-8")
+    for _k in _MOAVI_OWN:
+        _e = _SHORT_DATA[_k]
+        _leaf = _json.dumps(_k.rsplit(".", 1)[-1], ensure_ascii=False)
+        for _s in _e[1:]:
+            _t = _t.replace(f"{_leaf}: {_json.dumps(_s, ensure_ascii=False)}", f"{_leaf}: {_json.dumps(_e[0], ensure_ascii=False)}")
+    if _t != _t0:
+        _ko0.write_text(_t, encoding="utf-8")
+
+
+# upstream 이 JS → TS 로 바꾼 파일(v1.4.13~)도 같은 패치가 맞게: 없으면 확장자만 바꿔 찾음 (.js↔.ts, .jsx↔.tsx)
+_EXT_ALT = {".js": (".ts", ".tsx"), ".jsx": (".tsx", ".ts"), ".ts": (".js",), ".tsx": (".jsx",)}
+
+
+def fe_path(path: Path) -> Path:
+    if path.exists():
+        return path
+    for ext in _EXT_ALT.get(path.suffix, ()):
+        alt = path.with_suffix(ext)
+        if alt.exists():
+            return alt
+    return path
+
+
+def sub_file(path: Path, pattern: str, repl: str, count: int = 0, flags: int = 0):
+    path = fe_path(path)
+    text = path.read_text(encoding="utf-8")
+    new = re.sub(pattern, repl, text, count=count, flags=flags)
+    if new != text:
+        path.write_text(new, encoding="utf-8")
+        changed.append(str(path.relative_to(ROOT)))
+
+
+def copy(src: Path, dst: Path):
+    if not dst.exists() or dst.read_bytes() != src.read_bytes():
+        shutil.copyfile(src, dst)
+        changed.append(str(dst.relative_to(ROOT)))
+
+
+# 1) 제품명
+sub_file(FE / "src/configs/themeConfig.js", r"templateName:\s*'ProxCenter'", "templateName: 'MOAVI'")
+sub_file(FE / "src/app/layout.jsx", r"title:\s*'PROXCENTER'", "title: 'MOAVI'")
+
+# 2) 파비콘 / 앱 아이콘
+copy(ASSETS / "favicon.ico", FE / "src/app/favicon.ico")
+copy(ASSETS / "favicon.svg", FE / "src/app/icon.svg")
+
+# 3) 화면 곳곳에서 참조하는 로고 파일은 경로를 유지한 채 내용만 교체
+img = FE / "public/images"
+copy(ASSETS / "moavi-symbol.svg", img / "proxcenter-logo.svg")        # 토폴로지 노드 등 작은 심볼
+copy(ASSETS / "moavi-logo.svg", img / "proxcenter-logo-light.svg")    # 밝은 배경용
+copy(ASSETS / "moavi-logo-white.svg", img / "proxcenter-logo-dark.svg")  # 어두운 배경용
+copy(ASSETS / "moavi-symbol-512.png", img / "proxcenter.png")
+
+# 3-1) 화면 글꼴 Pretendard (SIL OFL 1.1, orioncactus/pretendard v1.3.9 가변 글꼴)
+#   원래 기본 글꼴 Inter 에는 한글이 없어 한글은 브라우저 기본(Windows 맑은 고딕)으로 대체 → 작은 글씨가 가늘고 흐리게,
+#   영문(Inter)·한글(맑은 고딕) 굵기·높이도 들쭉날쭉. Pretendard 는 Inter 기반 한글 UI 글꼴이라 영문 모양은 그대로
+#   이미지(public/images/fonts)에 포함 — 격리망에서도 같게. images/ 는 로그인 전에도 열리는 경로
+fonts_dir = img / "fonts"
+fonts_dir.mkdir(parents=True, exist_ok=True)
+copy(ASSETS / "fonts/PretendardVariable.woff2", fonts_dir / "PretendardVariable.woff2")
+copy(ASSETS / "fonts/Pretendard-LICENSE.txt", fonts_dir / "Pretendard-LICENSE.txt")
+# 3-1b) 화면 글꼴 1순위 페이퍼로지(Paperlogy, SIL OFL 1.1, Copyright (c) 2024 PT&) — MOAVI Desk 콘솔과 같은 글꼴로 제품 모양 통일
+#   굵기 5종(400·500·600·700·800) 정적 woff2, 없는 굵기·글자는 Pretendard 로 대체
+for _w in ("4Regular", "5Medium", "6SemiBold", "7Bold", "8ExtraBold"):
+    copy(ASSETS / f"fonts/Paperlogy-{_w}.woff2", fonts_dir / f"Paperlogy-{_w}.woff2")
+copy(ASSETS / "fonts/Paperlogy-LICENSE.txt", fonts_dir / "Paperlogy-LICENSE.txt")
+# CSS·테마 연결은 patch() 정의 뒤 '기본 테마' 절에서
+
+# 4) 사이드바 로고 아이콘(LogoIcon 컴포넌트) 교체
+LOGO_ICON = """export const LogoIcon = ({ size = 24 }) => (
+  // MOAVI symbol (MAKUS SYSTEMS)
+  <svg width={size} height={size} viewBox='0 0 64 64' fill='none' xmlns='http://www.w3.org/2000/svg'>
+    <defs>
+      <linearGradient id='moaviLogoGrad' x1='0' y1='0' x2='1' y2='1'>
+        <stop offset='0' stopColor='#0A2A66' />
+        <stop offset='1' stopColor='#1668E3' />
+      </linearGradient>
+    </defs>
+    <rect width='64' height='64' rx='15' fill='url(#moaviLogoGrad)' />
+    <path d='M16 46 V20 L32 37 L48 20 V46' fill='none' stroke='#FFFFFF' strokeWidth='7' strokeLinecap='round' strokeLinejoin='round' />
+    <circle cx='16' cy='20' r='3.8' fill='#2FD4C4' />
+    <circle cx='48' cy='20' r='3.8' fill='#2FD4C4' />
+    <circle cx='32' cy='37' r='7.4' fill='#FFFFFF' />
+    <circle cx='32' cy='37' r='5.6' fill='#2FD4C4' />
+  </svg>
+)
+"""
+logo = fe_path(FE / "src/components/layout/shared/Logo.jsx")   # v1.5.1~ Logo.tsx
+text = logo.read_text(encoding="utf-8")
+if "MOAVI symbol" not in text:
+    new, n = re.subn(r"(// Logo SVG ProxCenter[^\n]*\n)?export const LogoIcon = .*?\n}\n(?=\nconst Logo = )",
+                     LOGO_ICON, text, count=1, flags=re.S)
+    if n != 1:
+        sys.exit("Logo.jsx 구조가 바뀌었습니다. LogoIcon을 수동으로 교체하세요.")
+    logo.write_text(new, encoding="utf-8")
+    changed.append(str(logo.relative_to(ROOT)))
+# 원래 호출(<LogoIcon size accentColor>)과 타입이 맞게 accentColor 도 받음 — v1.4.13 의 TypeScript 화면(AIChatWidget)이 넘김
+sub_file(logo, r"export const LogoIcon = \(\{ size = 24 \}\) => \(",
+         "// MOAVI: accentColor 는 원래 호출과 맞추려고 받기만 함 (MOAVI 로고는 고정 색)\n"
+         "export const LogoIcon = ({ size = 24, accentColor = '' }) => (", count=1)
+
+# 5) 화면 문구: 독립된 단어 ProxCenter / PROXCENTER → MOAVI
+#    - 식별자(ProxCenterTasks…), 환경변수(PROXCENTER_…), 소문자 경로/계정(proxcenter@pve)은 유지
+#    - 주석 줄과 테스트 파일은 건드리지 않음 (upstream 머지 충돌 최소화)
+WORD = re.compile(r"(?<![A-Za-z0-9_])(?:ProxCenter|PROXCENTER)(?![A-Za-z0-9_])")
+COMMENT = re.compile(r"^\s*(//|/\*|\*|\{/\*|#)")
+TEXT_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".json", ".html", ".yml"}
+
+
+def is_test(p: Path) -> bool:
+    return "__tests__" in p.parts or ".test." in p.name or ".spec." in p.name
+
+
+def rebrand_text(path: Path):
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    new = [ln if COMMENT.match(ln) else WORD.sub("MOAVI", ln) for ln in lines]
+    if new != lines:
+        path.write_text("".join(new), encoding="utf-8")
+        changed.append(str(path.relative_to(ROOT)))
+
+
+OVERLAY = KIT / "overlay"
+# upstream 이 같은 주소에 자체 화면을 갖게 된 버전부터는 MOAVI 화면을 덮어쓰지 않음
+#   GPU 관리: v1.5.0~ upstream GPU 페이지(부하·이력·알림·vGPU 프로필·워크로드·vDC 할당, 라이선스 gpu_management) 사용
+OVERLAY_SKIP = {"src/app/(dashboard)/infrastructure/gpu/page.tsx"} if UP >= (1, 5, 0) else set()
+
+
+def from_overlay(p: Path) -> bool:
+    # overlay 가 6-1) 에서 덮어쓰는 파일은 치환하지 않음 (치환 → 복사로 되돌림이 매번 '변경'으로 잡힘)
+    rel = p.relative_to(FE).as_posix()
+    return rel not in OVERLAY_SKIP and (OVERLAY / rel).is_file()
+
+
+targets = [p for base in ("src", "public/integrations", "public/openapi", "public/spice")
+           for p in (FE / base).rglob("*") if p.is_file() and p.suffix in TEXT_EXT and not is_test(p) and not from_overlay(p)]
+targets.append(FE / "start.js")  # 컨테이너 시작 배너
+for p in sorted(targets):
+    if p.exists():
+        rebrand_text(p)
+
+# 6) 라이선스: 화면은 AGPL-3.0 (ProxCenter 포크), 엔진은 매커스 상용 (engine/LICENSE — 이 스크립트 대상 아님)
+#    - LICENSE → moavi/legal/LICENSE (AGPL-3.0 원문), EULA.md → 엔진·라이선스 키에만 적용되는 사용권 계약
+#    - NOTICE.md → 출처(Based on ProxCenter)·저작권·소스 위치 + 오픈소스 구성요소 고지 (구 NOTICE-MOAVI.md 는 삭제)
+#    - package.json(·lock) 의 license → AGPL-3.0-or-later
+#    - 오픈소스 라이브러리 고지(THIRD_PARTY_LICENSES.txt)와 vendor 소스는 각 라이선스 조건이라 유지
+LEGAL = KIT / "legal"
+copy(LEGAL / "LICENSE", ROOT / "LICENSE")
+copy(LEGAL / "EULA.md", ROOT / "EULA.md")
+old_notice = ROOT / "NOTICE-MOAVI.md"
+if old_notice.exists():
+    old_notice.unlink()
+    changed.append(str(old_notice.relative_to(ROOT)) + " (삭제)")
+notice = ROOT / "NOTICE.md"
+body = """# 오픈소스 고지 (Open Source Notices)
+
+## MOAVI 화면 — Based on ProxCenter
+
+MOAVI 화면(moavi-frontend)은 오픈소스 ProxCenter(https://github.com/adminsyspro/proxcenter-ui, AGPL-3.0)를 포크해
+(주)매커스시스템즈 MAKUS SYSTEMS Co., Ltd. 가 수정한 것으로, **GNU Affero General Public License v3.0 이상(AGPL-3.0-or-later)** 을 따릅니다 — [LICENSE](LICENSE).
+
+- ProxCenter 에서 온 부분: 저작권은 ProxCenter 원저작자
+- 수정·추가한 부분(한국어화, MOAVI 화면 등): Copyright (c) 2026 (주)매커스시스템즈 — 변경 내용은 moavi/docs/about-moavi.md
+- 소스: https://github.com/dskim1979/moavi-ui
+
+MOAVI 엔진(moavi-engine)은 매커스가 자체 개발한 별도 프로그램(ProxCenter 코드 없음)으로, 상용 라이선스와 [EULA.md](EULA.md) 를 따릅니다.
+
+## 오픈소스 구성요소
+
+MOAVI 에는 아래 오픈소스 구성요소가 포함되어 있으며, 각 구성요소에는 해당 라이선스가 적용됩니다.
+
+| 구성요소 | 라이선스 | 비고 |
+|---|---|---|
+| spice-html5 | LGPL-3.0 | 수정하지 않은 전체 소스를 `frontend/vendor/spice-html5/` 에 포함, 호환 빌드로 교체 가능 |
+| noVNC | MPL-2.0 | |
+| xterm.js | MIT | |
+| 그 밖의 npm 라이브러리 | 각 패키지 라이선스 (MIT·Apache-2.0·BSD 등) | `frontend/package-lock.json` 참조 |
+| 나눔고딕·나눔명조 (PDF 보고서 글꼴) | SIL Open Font License 1.1 | PDF 변환 이미지(moavi-weasyprint)에 포함 |
+| Pretendard (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 |
+| 페이퍼로지 Paperlogy (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 (Copyright (c) 2024 PT&, Paperlogy 는 이주임의 상표) |
+| Pure Storage Fusion MCP Server | Apache-2.0 | 선택 구성요소 moavi-fusion-mcp 이미지 — 원본 소스를 수정 없이 빌드, LICENSE·NOTICE 는 이미지의 /licenses/fusion-mcp-server/ |
+
+상세 고지는 제품에 포함된 [THIRD_PARTY_LICENSES.txt](frontend/public/THIRD_PARTY_LICENSES.txt) 에 있습니다.
+오픈소스 구성요소의 소스 요청: support@makussystems.co.kr
+"""
+if not notice.exists() or notice.read_text(encoding="utf-8") != body:
+    notice.write_text(body, encoding="utf-8")
+    changed.append(str(notice.relative_to(ROOT)))
+sub_file(FE / "public/THIRD_PARTY_LICENSES.txt", r"^ProxCenter bundles", "MOAVI bundles", flags=re.M)
+for pj in ("package.json", "package-lock.json"):
+    # 화면은 AGPL 포크 — 처음 나오는 license 값(패키지 자신)만
+    sub_file(FE / pj, r'"license": "Commercial"', '"license": "AGPL-3.0-or-later"', count=1)
+
+# 6-1) 초기 설정 화면: 작은 공용 Logo(24px) 대신 MOAVI 전체 로고를 크게
+# OVERLAY·OVERLAY_SKIP 은 5) 화면 문구 절 앞에서 정의
+for src in OVERLAY.rglob("*"):
+    if src.is_file() and src.relative_to(OVERLAY).as_posix() not in OVERLAY_SKIP:
+        dst = FE / src.relative_to(OVERLAY)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        copy(src, dst)
+
+setup = fe_path(FE / "src/app/(blank-layout-pages)/setup/page.jsx")   # v1.5.1~ .tsx
+text = setup.read_text(encoding="utf-8")
+if "MoaviWordmark" not in text:
+    new = text.replace("import Logo from '@components/layout/shared/Logo'\n",
+                       "import MoaviWordmark from '@components/moavi/MoaviWordmark'\n", 1)
+    new = new.replace("<Logo />", "<MoaviWordmark height={56} />", 1)
+    if "<MoaviWordmark" not in new or "import MoaviWordmark" not in new:
+        sys.exit("setup/page.jsx 구조가 바뀌었습니다. <Logo />를 <MoaviWordmark />로 수동 교체하세요.")
+    setup.write_text(new, encoding="utf-8")
+    changed.append(str(setup.relative_to(ROOT)))
+
+# 6-2) 로그인 화면·브랜드 색
+#   패턴이 사라지면(upstream 변경) 경고만 내고 계속 진행 — 경고가 보이면 해당 부분을 확인하세요.
+def patch(path: Path, pairs, flags=0):
+    path = fe_path(path)
+    if not path.exists():  # upstream 이 파일을 옮기거나 지움 → 경고 (sync-upstream.sh 가 커밋하지 않고 멈춤)
+        print(f"::warning::{path.relative_to(ROOT)}: 파일이 없음 (upstream 에서 옮기거나 지움)")
+        return
+    text = path.read_text(encoding="utf-8")
+    new = text
+    for pattern, repl, done_marker in pairs:
+        if done_marker and done_marker in new:
+            continue
+        new2, n = re.subn(pattern, repl, new, count=1, flags=flags)
+        if n == 0:
+            print(f"::warning::{path.relative_to(ROOT)}: 패턴을 찾지 못함 → {pattern[:60]}")
+        new = new2
+    if new != text:
+        path.write_text(new, encoding="utf-8")
+        changed.append(str(path.relative_to(ROOT)))
+
+
+# 4-0) PDF 변환 이미지(moavi-weasyprint): 한글 글꼴(나눔고딕·나눔명조, Debian fonts-nanum)을 이미지에 포함
+#      → 설치 때 글꼴을 따로 받지 않아도 됨 (moavi-backend 워크플로가 weasyprint/ 를 빌드)
+#      fonts-nanum-extra: 보고서 제목·KPI 숫자에 쓰는 나눔고딕 ExtraBold(800)
+patch(ROOT / "weasyprint/Dockerfile", [
+    (r"(\n(\s*)fonts-liberation \\\n)", r"\1\2fonts-nanum \\\n", "fonts-nanum"),
+    (r"(\n(\s*)fonts-nanum \\\n)", r"\1\2fonts-nanum-extra \\\n", "fonts-nanum-extra"),
+])
+
+# 4-1) 사이드바 왼쪽 위 로고는 '이미지'로만: 화이트라벨 로고 이미지를 올리면 그 이미지, 없으면 MOAVI 통합 로고(심볼+글자).
+#      앱 이름(글자)은 로고로 쓰지 않음 (브라우저 제목·하단 문구용). 접힌 메뉴에서는 파비콘(없으면 로고 축소) / MOAVI 심볼
+#      MOAVI 로고 색: 사이드바 배경 기준 — 다크 모드이거나 '반쯤 어두운 메뉴(semiDark, 기본 켜짐)'면 흰 글자 로고
+#      기존 글자 로고 경로는 브랜딩을 불러오는 동안(투명)에만 쓰임
+SIDEBAR_LOGO_MARK = "moaviDarkBg"
+SIDEBAR_LOGO = (
+    "\n  // MOAVI: 사이드바 로고는 이미지 — 화이트라벨 로고를 올리면 그 이미지, 없으면 MOAVI 통합 로고(심볼+글자)\n"
+    "  //        앱 이름(글자)은 로고로 쓰지 않음. 접힌 메뉴에서는 파비콘(없으면 로고 축소) 또는 MOAVI 심볼\n"
+    "  //        로고 색은 사이드바 배경 기준: 다크 모드 또는 반쯤 어두운 메뉴(semiDark)면 흰 글자 로고\n"
+    "  const moaviCollapsed = layout === 'collapsed' && !isHovered && !isBreakpointReached\n"
+    "  const moaviAlt = branding.appName || themeConfig.templateName\n"
+    "  const moaviDarkBg = theme.palette.mode === 'dark' || !!settings.semiDark\n"
+    "\n"
+    "  if (!brandingLoading) {\n"
+    "    return (\n"
+    "      <div className='flex items-center min-bs-[24px]'>\n"
+    "        {branding.logoUrl ? (\n"
+    "          moaviCollapsed ? (\n"
+    "            <img src={branding.faviconUrl || branding.logoUrl} alt={moaviAlt} style={{ height: 28, width: 28, objectFit: 'contain', display: 'block' }} />\n"
+    "          ) : (\n"
+    "            <img src={branding.logoUrl} alt={moaviAlt} style={{ height: 30, width: 'auto', maxWidth: 200, objectFit: 'contain', display: 'block' }} />\n"
+    "          )\n"
+    "        ) : moaviCollapsed ? (\n"
+    "          <LogoIcon size={28} accentColor={accentColor} />\n"
+    "        ) : (\n"
+    "          <img\n"
+    "            src={moaviDarkBg ? '/images/proxcenter-logo-dark.svg' : '/images/proxcenter-logo-light.svg'}\n"
+    "            alt={moaviAlt}\n"
+    "            style={{ height: 30, width: 'auto', display: 'block' }}\n"
+    "          />\n"
+    "        )}\n"
+    "      </div>\n"
+    "    )\n"
+    "  }\n"
+)
+logo_jsx = fe_path(FE / "src/components/layout/shared/Logo.jsx")   # v1.5.1~ .tsx
+# 이전 버전의 MOAVI 블록(글자 로고 전환판·테마 모드만 보던 판)이 있으면 최신 블록으로 교체
+SIDEBAR_OLD_RE = (r"\n  // MOAVI: (?:기본 브랜딩이면 심볼\+글자 통합 로고|사이드바 로고는 이미지)[\s\S]*?\n  \}\n"
+                  r"(?=\n  return \(\n    <div className='flex items-center min-bs-\[24px\]')")
+_logo_text = logo_jsx.read_text(encoding="utf-8")
+if SIDEBAR_LOGO_MARK not in _logo_text and re.search(SIDEBAR_OLD_RE, _logo_text):
+    patch(logo_jsx, [(SIDEBAR_OLD_RE, lambda m: SIDEBAR_LOGO, SIDEBAR_LOGO_MARK)])
+patch(logo_jsx, [
+    (r"(\n  return \(\n    <div className='flex items-center min-bs-\[24px\]')", lambda m: SIDEBAR_LOGO + m.group(1), SIDEBAR_LOGO_MARK),
+])
+
+# 기본 로그인 배경 → MOAVI 배경 (관리자가 업로드한 배경은 그대로 우선)
+patch(FE / "src/components/LoginBackground.jsx", [
+    (r"'/images/login-background\.jpg'", "'/images/moavi-login-background.svg'", "moavi-login-background"),
+])
+patch(FE / "src/components/login/LoginShell.jsx", [
+    (r"<LoginBackground inPanel overlayOpacity=\{0\.55\} />", "<LoginBackground inPanel overlayOpacity={0.3} />", "overlayOpacity={0.3}"),
+    # 라이트 모드에서 입력창 글자·테두리가 안 보임: 이 앱의 MUI 색 범위 선택자는 [data-dark](colorSchemeSelector 'data')라
+    #   data-mui-color-scheme='dark' 는 효과가 없음 → data-dark 도 달아 입력창이 다크 색 변수를 쓰게 (화이트라벨 로그인 화면)
+    (r"(\n([ \t]*)data-mui-color-scheme='dark'\n)", r"\1\2data-dark=''\n", "data-dark=''"),
+])
+
+# (2026-11-03 첫 반영본의 주석에는 아래 완료 표시 NEXT_PUBLIC_APP_VERSION 이 빠져 있었음 → 넣어 줌. 없으면 아무것도 안 함)
+sub_file(FE / "src/components/login/LoginFormPanel.jsx",
+         r"// MOAVI: 제품 버전 — 정식 릴리스 번호, main·시험 빌드는",
+         "// MOAVI: 제품 버전 — 정식 릴리스 번호(NEXT_PUBLIC_APP_VERSION), main·시험 빌드는")
+# 로고: 아이콘+글자 → MOAVI 전체 로고, 버전: upstream package.json → MOAVI 릴리스 버전(개발 빌드는 숨김)
+patch(FE / "src/components/login/LoginFormPanel.jsx", [
+    # 순서 중요: 글자(appName) 제거를 LogoIcon 교체보다 먼저 (완료 표시가 <MoaviWordmark)
+    (r"\n[ \t]*<Typography variant='h5' sx=\{\{ fontWeight: 700, letterSpacing: 0\.5, textTransform: 'uppercase', color: '#e7eaf3' \}\}>\s*\{appName\}\s*</Typography>",
+     "", "<MoaviWordmark"),
+    (r"<LogoIcon size=\{40\} accentColor=\{theme\.palette\.primary\.main\} />",
+     "<MoaviWordmark height={64} />", "<MoaviWordmark"),
+    (r"import \{ LogoIcon \} from '@components/layout/shared/Logo'\n",
+     "import MoaviWordmark from '@components/moavi/MoaviWordmark'\n", "import MoaviWordmark"),
+    (r"const APP_VERSION = packageJson\.version\n",
+     "// MOAVI: 릴리스 빌드의 버전(NEXT_PUBLIC_APP_VERSION)만 표시, 개발 빌드(dev)는 숨김\n"
+     "const APP_VERSION = ['', 'dev'].includes(process.env.NEXT_PUBLIC_APP_VERSION || '') ? '' : process.env.NEXT_PUBLIC_APP_VERSION\n",
+     "NEXT_PUBLIC_APP_VERSION"),
+    (r"<Box sx=\{\{ display: 'flex', alignItems: 'baseline', gap: 1\.5, mb: 1\.5 \}\}>",
+     "<Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, mb: 1.5 }}>",
+     "flexDirection: 'column', alignItems: 'center', gap: 1, mb: 1.5"),
+    (r"\{!branding\.hideVersion && \(", "{!branding.hideVersion && APP_VERSION && (", "hideVersion && APP_VERSION"),
+])
+
+# 빌드 속도: MOAVI_SKIP_TYPECHECK=1 이면 next build 타입 검사 생략 (워크플로가 main 빌드에만 1로 넘김, 릴리스 태그는 0)
+patch(FE / "Dockerfile", [
+    (r"\n((?:# MOAVI: raise V8 heap[^\n]*\n)?(?:ARG NODE_OPTIONS=[^\n]*\n)?RUN npm run build\n)",
+     r"\nARG MOAVI_SKIP_TYPECHECK=0\n\1", "ARG MOAVI_SKIP_TYPECHECK"),
+])
+# upstream 의 ignoreBuildErrors 줄에 조건을 합침. 따로 키를 넣으면 객체에서 뒤의 upstream 키가 이겨 MOAVI 값이 무시됨
+_nc = fe_path(FE / "next.config.mjs")
+if _nc.exists():  # 예전 방식(키 두 번)으로 넣은 줄 제거
+    _t = _nc.read_text(encoding="utf-8")
+    _t2 = _t.replace("        // MOAVI: 개발 빌드 속도용 (릴리스 태그 빌드는 항상 타입 검사)\n"
+                     "        ignoreBuildErrors: process.env.MOAVI_SKIP_TYPECHECK === '1',\n", "")
+    if _t2 != _t:
+        _nc.write_text(_t2, encoding="utf-8")
+        changed.append(str(_nc.relative_to(ROOT)))
+patch(FE / "next.config.mjs", [
+    (r"ignoreBuildErrors: process\.env\.PROXCENTER_SKIP_TYPECHECK === '1',",
+     "ignoreBuildErrors: process.env.MOAVI_SKIP_TYPECHECK === '1' || process.env.PROXCENTER_SKIP_TYPECHECK === '1', // MOAVI: 개발 빌드 속도용",
+     "MOAVI_SKIP_TYPECHECK === '1' ||"),
+])
+
+# 로그인 화면 레이아웃: MOAVI 전용(히어로 + 폼 카드). 화이트라벨 브랜드면 컴포넌트가 기존 LoginShell 로 되돌림
+patch(FE / "src/views/Login.jsx", [
+    (r"import LoginShell from '@components/login/LoginShell'",
+     "import LoginShell from '@components/moavi/MoaviLoginShell'", "@components/moavi/MoaviLoginShell"),
+])
+
+# 초기 설정(슈퍼관리자 생성) 화면: 로그인과 같은 MOAVI 틀(MoaviAuthShell) 안에 기존 폼을 넣음
+patch(FE / "src/app/(blank-layout-pages)/setup/page.jsx", [
+    (r"import MoaviWordmark from '@components/moavi/MoaviWordmark'\n",
+     "import MoaviWordmark from '@components/moavi/MoaviWordmark'\n"
+     "import MoaviAuthShell from '@components/moavi/MoaviAuthShell'\n", "import MoaviAuthShell"),
+    (r"  return \(\n    <Box\n      sx=\{\{\n        minHeight: '100vh',\n        display: 'flex',\n        alignItems: 'center',\n"
+     r"        justifyContent: 'center',\n        bgcolor: 'background\.default',\n        p: 2,\n      \}\}\n    >\n"
+     r"      <Box\n        sx=\{\{\n          width: '100%',\n          maxWidth: 480,\n          bgcolor: 'background\.paper',\n"
+     r"          borderRadius: 2,\n          p: 4,\n          boxShadow: 3,\n        \}\}\n      >",
+     "  return (\n    <MoaviAuthShell cardMaxWidth={480}>\n      <Box sx={{ width: '100%' }}>", "<MoaviAuthShell"),
+    (r"      </Box>\n    </Box>\n  \)\n\}\n?\Z", "      </Box>\n    </MoaviAuthShell>\n  )\n}\n", "</MoaviAuthShell>"),
+])
+
+# 기본 테마 = MOAVI: 다크 모드 배경을 MOAVI 남색으로, 기본 모드는 다크
+patch(FE / "src/@core/theme/colorSchemes.js", [
+    (r"default: skin === 'bordered' \? '#1E1E2D' : '#151521',\n(\s*)paper: '#1E1E2D'",
+     r"default: skin === 'bordered' ? '#0E1E42' : '#081530',\n\1paper: '#0E1E42'", "'#081530'"),
+])
+# 라이트 모드 대비: 원래는 흰 배경(#F8FAFC)·흰 카드·옅은 구분선이라 경계가 잘 안 보임
+#   → 페이지 배경을 옅은 회청색으로, 구분선·글자를 더 진하게, 카드에 1px 윤곽(그림자 링 — 선택 강조 테두리는 그대로 보임)
+patch(FE / "src/@core/theme/colorSchemes.js", [
+    (r"default: skin === 'bordered' \? '#FFFFFF' : '#F8FAFC'", "default: skin === 'bordered' ? '#F4F6FA' : '#E9EDF3'", "'#F4F6FA' : '#E9EDF3'"),
+    (r"divider: '#E2E8F0',\n(\s*)dividerChannel: '226 232 240'", r"divider: '#CFD6E1',\n\1dividerChannel: '207 214 225'", "divider: '#CFD6E1'"),
+    (r"primary: '#1E293B',\n(\s*)secondary: '#475569',\n(\s*)disabled: '#94A3B8',\n(\s*)primaryChannel: '30 41 59',\n(\s*)secondaryChannel: '71 85 105'",
+     r"primary: '#0F172A',\n\1secondary: '#3E4C63',\n\2disabled: '#94A3B8',\n\3primaryChannel: '15 23 42',\n\4secondaryChannel: '62 76 99'",
+     "primary: '#0F172A'"),
+])
+patch(FE / "src/components/theme/index.jsx", [
+    (r"'0 2px 8px rgba\(0,0,0,0\.08\), 0 1px 2px rgba\(0,0,0,0\.06\)'",
+     "'0 0 0 1px rgba(15,23,42,0.10), 0 1px 3px rgba(15,23,42,0.08), 0 4px 12px rgba(15,23,42,0.05)' /* MOAVI: 라이트 모드 카드 윤곽 */",
+     "MOAVI: 라이트 모드 카드 윤곽"),
+])
+# 대시보드 위젯 카드: 원래 투명이라 페이지 배경(가장 어두운 남색)이 그대로 보여 다른 화면 카드보다 어두움
+#   → 다른 화면과 같은 카드 색(background.paper). 라이트 모드에서도 회청색 배경 위 흰 카드로 통일
+#   원본 위젯 대부분(noContainer)은 틀 없이 자체 반투명 배경(3%)·옅은 테두리(6%)를 그려 라이트 모드에서 경계가 안 보임
+#   → 틀 없는 위젯도 감싸는 상자에 같은 카드(배경·테두리)를 두고, 위젯 자체의 반투명 바탕·테두리는 투명으로
+patch(FE / "src/components/dashboard/WidgetGrid.jsx", [
+    (r"(transition: 'all 0\.25s ease',\n\s*)background: 'transparent',",
+     r"\1background: 'var(--mui-palette-background-paper)', // MOAVI: 다른 화면 카드와 같은 색",
+     "MOAVI: 다른 화면 카드와 같은 색"),
+    (r"borderColor: \(theme\) => theme\.palette\.mode === 'dark' \? 'rgba\(255,255,255,0\.08\)' : 'rgba\(0,0,0,0\.08\)',",
+     "borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--mui-palette-divider)', // MOAVI: 라이트 모드 테두리 진하게",
+     "MOAVI: 라이트 모드 테두리 진하게"),
+    (r"(      height: '100%', position: 'relative', overflow: 'hidden',\n      display: 'flex', flexDirection: 'column',\n)",
+     r"\1      // MOAVI: 틀 없는 위젯도 다른 카드와 같은 배경·테두리 (위젯 자체의 반투명 바탕·테두리는 투명으로)\n"
+     r"      bgcolor: 'background.paper', border: '1px solid', borderRadius: 'var(--proxcenter-card-radius)',\n"
+     r"      borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--mui-palette-divider)',\n"
+     r"      '& .moavi-widget-body > *': { backgroundColor: 'transparent !important', borderColor: 'transparent !important' },\n",
+     "MOAVI: 틀 없는 위젯도"),
+    (r"<Box sx=\{\{ flex: 1, minHeight: 0, overflow: 'auto' \}\}>",
+     "<Box className='moavi-widget-body' sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>",
+     "className='moavi-widget-body'"),
+    # 틀 없는 위젯도 카드형 위젯(하드웨어 상태·GPU 등 MUI Card)과 같은 카드 윤곽 그림자 — 테두리만 있어 더 옅어 보이던 것 (섹션 제목 줄은 제외)
+    (r"(      '& \.moavi-widget-body > \*': \{ backgroundColor: 'transparent !important', borderColor: 'transparent !important' \},\n)",
+     r"\1      boxShadow: config?.type === 'section-header' ? 'none' : 'var(--proxcenter-card-shadow)', // MOAVI: 카드형 위젯과 같은 윤곽" + "\n",
+     "MOAVI: 카드형 위젯과 같은 윤곽"),
+    # 대시보드 편집 중: 틀 없는 위젯은 파란 점선인데 카드형 위젯(GPU·하드웨어 등)은 점선이 없어 편집 대상인지 안 보임 → 같은 점선
+    (r"(        borderRadius: 'var\(--proxcenter-card-radius\)',\n)(        '&:hover': editMode \? \{ boxShadow: 4 \} : \{\},\n)",
+     r"\1        ...(editMode && { border: '2px dashed', borderColor: 'primary.main' }), // MOAVI: 편집 중 점선 (틀 없는 위젯과 같게)\n\2",
+     "MOAVI: 편집 중 점선"),
+])
+
+# 반투명 글자 없애기: 흐릿해 보이는 원인
+#   ① 다크 모드 글자색이 반투명(주 90%·보조 70%·비활성 40%) → 남색 배경에 맞춘 불투명 색
+#   ② 대시보드 위젯 글자에 opacity 0.35~0.8 (칸 이름·보조 문구 약 100곳) → 테마 보조 글자색(text.secondary)
+#      한 줄짜리 sx 의 Typography·span 만, 이미 색을 지정한 글자(초록 running 등)는 그대로
+patch(FE / "src/@core/theme/colorSchemes.js", [
+    (r"primary: `rgb\(var\(--mui-mainColorChannels-dark\) / 0\.9\)`,\n(\s*)secondary: `rgb\(var\(--mui-mainColorChannels-dark\) / 0\.7\)`,\n(\s*)disabled: `rgb\(var\(--mui-mainColorChannels-dark\) / 0\.4\)`,",
+     r"primary: '#E6EAF2', // MOAVI: 불투명 글자색\n\1secondary: '#A9B4C8',\n\2disabled: '#66748C',",
+     "MOAVI: 불투명 글자색"),
+])
+SOLID_TEXT_RE = r"(<(?:Typography|Box component='span')\s[^>\n]*?sx=\{\{)([^}\n]*?)opacity: 0\.\d+([^}\n]*\}\})"
+def _solid_text(m):
+    if "color" in m.group(2) + m.group(3):
+        return m.group(0)
+    return m.group(1) + m.group(2) + "color: 'text.secondary'" + m.group(3)
+for _w in sorted((FE / "src/components/dashboard/widgets").glob("*.jsx")):
+    sub_file(_w, SOLID_TEXT_RE, _solid_text)
+#   ③ 위젯 공용 글자색(widgetColors)도 반투명(라이트 주 글자가 검정 55%) → 불투명, 툴팁·점 테두리는 MOAVI 카드 색
+patch(FE / "src/components/dashboard/widgets/themeColors.js", [
+    (r"    textPrimary: [^\n]*\n    textSecondary: [^\n]*\n    textMuted: [^\n]*\n    textFaint: [^\n]*\n",
+     "    // MOAVI: 불투명 글자색 (반투명이라 흐릿하던 문제)\n"
+     "    textPrimary: isDark ? '#E6EAF2' : '#0F172A',\n"
+     "    textSecondary: isDark ? '#A9B4C8' : '#3E4C63',\n"
+     "    textMuted: isDark ? '#8C98AE' : '#5B6780',\n"
+     "    textFaint: isDark ? '#5F6C84' : '#94A3B8',\n",
+     "MOAVI: 불투명 글자색 (반투명이라"),
+    (r"tooltipBg: isDark \? '#1e1e2d'", "tooltipBg: isDark ? '#0E1E42'", "tooltipBg: isDark ? '#0E1E42'"),
+    (r"dotBorder: isDark \? '#1e1e2d'", "dotBorder: isDark ? '#0E1E42'", "dotBorder: isDark ? '#0E1E42'"),
+])
+
+# 글자색 다크·라이트 대비 (화면 전체)
+#   ① 흐린 글자색(text.disabled): 라이트 #94A3B8 은 흰 바탕 대비 2.6:1 로 안내 문구가 거의 안 보임 → 더 진하게, 다크도 한 단계 밝게
+patch(FE / "src/@core/theme/colorSchemes.js", [
+    (r"disabled: '#94A3B8',\n(\s*)primaryChannel: '15 23 42'", r"disabled: '#717D91', // MOAVI: 흐린 글자도 읽히게\n\1primaryChannel: '15 23 42'",
+     "disabled: '#717D91'"),
+    (r"disabled: '#66748C',", "disabled: '#7F8DA6', // MOAVI: 흐린 글자도 읽히게", "disabled: '#7F8DA6'"),
+])
+#   ② 툴팁은 두 모드 모두 어두운 바탕 → 안의 글자가 text.secondary 등을 써도 밝은 색이 되게 글자색 변수를 툴팁 안에서 다시 정의
+patch(FE / "src/@core/theme/overrides/tooltip.js", [
+    (r"(\n([ \t]*)color: 'var\(--mui-palette-customColors-tooltipText\)',\n)",
+     r"\1\2// MOAVI: 툴팁(어두운 바탕) 안 글자색 — 보조·흐린 글자도 밝게\n"
+     r"\2'--mui-palette-text-primary': 'var(--mui-palette-customColors-tooltipText)',\n"
+     r"\2'--mui-palette-text-secondary': '#CBD5E1',\n"
+     r"\2'--mui-palette-text-disabled': '#94A3B8',\n",
+     "MOAVI: 툴팁(어두운 바탕) 안 글자색"),
+])
+#   ③ 화면 전체의 반투명 글자(opacity 0.3~0.8, 약 1,000곳) → 테마 글자색 (대시보드 위젯은 위에서 처리)
+#      흐리게 둔 정도에 맞춰 0.5 미만은 text.disabled, 나머지는 text.secondary. 한 줄짜리 sx 의 Typography·span 만,
+#      색을 이미 지정한 글자(sx color 또는 color= 속성)는 그대로. 툴팁 안 글자는 ②의 변수로 밝게 보임
+SOLID_TEXT_ALL_RE = r"(<(?:Typography|Box component=['\"]span['\"])\s[^>\n]*?sx=\{\{)([^}\n]*?)opacity: ?(0?\.\d+)([^}\n]*\}\})"
+def _solid_text_all(m):
+    if "color" in m.group(0):
+        return m.group(0)
+    tone = "text.disabled" if float(m.group(3)) < 0.5 else "text.secondary"
+    return m.group(1) + m.group(2) + f"color: '{tone}'" + m.group(4)
+for _f in sorted(list((FE / "src").rglob("*.jsx")) + list((FE / "src").rglob("*.tsx"))):
+    if ".test." not in _f.name:
+        sub_file(_f, SOLID_TEXT_ALL_RE, _solid_text_all)
+#   ③-2 흰 카드 툴팁(bgcolor background.paper)은 ②가 툴팁 안 글자색 변수를 밝게 바꿔 흰 바탕에 흰 글자가 됨
+#        (설정 > 연결의 노드 +N, 테넌트 전환, 연결 창 도움말 등 16곳, 2026-11-10) → 화면 원래 글자색을 :root 에서
+#        --moavi-ink* 로 고정해 두고(변수는 계산된 값이 상속됨), 흰 카드 툴팁에서는 글자색 변수를 그 값으로 되돌림
+patch(FE / "src/app/globals.css", [
+    (r"\s*\Z",
+     "\n\n/* MOAVI: 흰 카드 툴팁용 화면 기본 글자색 — 어두운 툴팁이 글자색 변수를 밝게 바꿔도 이 값은 그대로 (rebrand ③-2) */\n"
+     ":root {\n  --moavi-ink: var(--mui-palette-text-primary);\n  --moavi-ink-2: var(--mui-palette-text-secondary);\n  --moavi-ink-3: var(--mui-palette-text-disabled);\n}\n",
+     "--moavi-ink:"),
+])
+LIGHT_TIP_RE = r"(tooltip:\s*\{\s*(?:className:[^,]*,\s*)?sx:\s*\{[^{}]*?bgcolor:\s*'background\.paper')(?!,\s*'--mui-palette-text-primary')"
+LIGHT_TIP_VARS = r"\1, '--mui-palette-text-primary': 'var(--moavi-ink)', '--mui-palette-text-secondary': 'var(--moavi-ink-2)', '--mui-palette-text-disabled': 'var(--moavi-ink-3)'"
+for _f in sorted(list((FE / "src").rglob("*.jsx")) + list((FE / "src").rglob("*.tsx")) + list((FE / "src").rglob("*.ts"))):
+    if ".test." not in _f.name:
+        sub_file(_f, LIGHT_TIP_RE, LIGHT_TIP_VARS)
+#   ④ 막대 위 숫자(흰 글자 + 옅은 그림자): 라이트 모드의 밝은 빈 막대 위에서 안 보임 → 그림자를 진하게(두 모드 모두 읽힘)
+for _f in sorted(list((FE / "src").rglob("*.jsx")) + list((FE / "src").rglob("*.tsx"))):
+    if ".test." not in _f.name:
+        sub_file(_f, r"textShadow: '0 0 2px rgba\(0,0,0,0\.5\)'", "textShadow: '0 0 3px rgba(0,0,0,0.9), 0 0 1px rgba(0,0,0,0.9)'")
+#   ⑤ 사이트 복구 위젯: 흰색 반투명 글자를 그대로 써서 라이트 모드에서 안 보임 → 보조 글자색
+sub_file(FE / "src/components/dashboard/widgets/SiteRecoveryWidget.jsx", r"color: 'rgba\(255,255,255,0\.4\)'", "color: 'text.secondary'")
+#   ⑥ 전체 그래프 위젯 '초기화' 버튼: 마우스를 올리면 흰 글자 → 라이트 모드에서 사라짐
+patch(FE / "src/components/dashboard/widgets/InfraGlobalChartWidget.jsx", [
+    (r"'&:hover': \{ bgcolor: c\.surfaceSubtle, color: '#fff' \}", "'&:hover': { bgcolor: c.surfaceSubtle, color: c.textPrimary }", "bgcolor: c.surfaceSubtle, color: c.textPrimary"),
+])
+
+# 화면 글꼴 Pretendard 연결 (글꼴 파일 복사는 3-1)
+PRETENDARD_FACE = (
+    "\n/* MOAVI: 화면 글꼴 Pretendard (SIL OFL 1.1) — 이미지에 포함, 격리망에서도 같게 */\n"
+    "@font-face {\n"
+    "  font-family: 'Pretendard Variable';\n"
+    "  font-weight: 45 920;\n"
+    "  font-style: normal;\n"
+    "  font-display: swap;\n"
+    "  src: url('/images/fonts/PretendardVariable.woff2') format('woff2-variations'), url('/images/fonts/PretendardVariable.woff2') format('woff2');\n"
+    "}\n"
+)
+patch(FE / "src/app/globals.css", [
+    # @font-face 는 모든 @import 뒤에 와야 함 (앞에 두면 뒤의 tailwind @import 가 무시됨) → 마지막 @import 다음
+    (r"(@import \"tailwindcss/utilities\.css\" layer\(utilities\) important;\n)", lambda m: m.group(1) + PRETENDARD_FACE, "MOAVI: 화면 글꼴 Pretendard"),
+])
+patch(FE / "src/@core/theme/index.js", [
+    (r"typography: typography\(inter\.style\.fontFamily\),",
+     "typography: typography(`\"Pretendard Variable\", Pretendard, ${inter.style.fontFamily}, -apple-system, \"Segoe UI\", \"Malgun Gothic\", sans-serif`), // MOAVI: 한글 글꼴 Pretendard 우선",
+     "MOAVI: 한글 글꼴 Pretendard 우선"),
+])
+# 화면 글꼴 1순위 페이퍼로지 (글꼴 파일 복사는 3-1b) — MOAVI Desk 콘솔과 같은 글꼴, Pretendard 는 대체 글꼴로 유지
+PAPERLOGY_FACE = "\n/* MOAVI: 화면 글꼴 Paperlogy (SIL OFL 1.1, MOAVI Desk 와 같은 글꼴) — 이미지에 포함, 격리망에서도 같게 */\n" + "".join(
+    f"@font-face {{ font-family: 'Paperlogy'; font-weight: {w}; font-style: normal; font-display: swap; src: url('/images/fonts/Paperlogy-{n}.woff2') format('woff2'); }}\n"
+    for w, n in ((400, "4Regular"), (500, "5Medium"), (600, "6SemiBold"), (700, "7Bold"), (800, "8ExtraBold"))
+)
+patch(FE / "src/app/globals.css", [
+    (r"(@import \"tailwindcss/utilities\.css\" layer\(utilities\) important;\n)", lambda m: m.group(1) + PAPERLOGY_FACE, "MOAVI: 화면 글꼴 Paperlogy"),
+])
+patch(FE / "src/@core/theme/index.js", [
+    (r"typography: typography\(`\"Pretendard Variable\"", 'typography: typography(`Paperlogy, "Pretendard Variable"', 'typography(`Paperlogy, "Pretendard Variable"'),
+])
+
+# 빌드·화면에서 Google Fonts 를 받지 않음 (로컬 글꼴만)
+#   ① next/font/google 의 Inter: 빌드할 때 Google 에서 글꼴을 받아 넣는데, 받기에 실패하면 빌드가 통째로 실패
+#      ('next/font/google queries have exactly one entry' 49건 — 2026-10-07 main 빌드) → 뺌.
+#      Pretendard 의 영문 글자는 Inter 를 바탕으로 만들어 모양이 같고, 이미 이미지에 포함돼 있음
+#   ② globals.css 의 fonts.googleapis.com @import: 브라우저가 화면을 열 때마다 외부에서 받음(격리망에서는 실패) → 뺌.
+#      고정폭(JetBrains Mono 등)·스킨 글꼴은 PC 에 설치된 글꼴 → Consolas·Menlo 등으로 대체
+sub_file(FE / "src/@core/theme/index.js", r"import \{ Inter \} from 'next/font/google'\n",
+         "// MOAVI: Google Fonts(next/font/google) 대신 이미지에 포함한 Pretendard (빌드 때 외부 글꼴을 받지 않음)\n")
+sub_file(FE / "src/@core/theme/index.js", r"\nconst inter = Inter\(\{[^\n]*\}\)\n", "\n")
+sub_file(FE / "src/@core/theme/index.js", r"\$\{inter\.style\.fontFamily\}", "Inter")
+sub_file(FE / "src/app/globals.css", r"@import url\('https://fonts\.googleapis\.com/[^\n]*\n",
+         "/* MOAVI: Google Fonts 외부 호출 제거 — 화면 글꼴은 이미지에 포함한 Pretendard, 고정폭은 PC 글꼴 (격리망에서도 같게) */\n")
+if re.search(r"from 'next/font/google'|\binter\.", fe_path(FE / "src/@core/theme/index.js").read_text(encoding="utf-8")):
+    print("::warning::src/@core/theme/index.js: next/font/google(Inter) 제거가 끝나지 않았습니다 — 구조 확인 필요")
+_gf = [str(x.relative_to(FE)) for x in (FE / "src").rglob("*") if x.suffix in (".js", ".jsx", ".ts", ".tsx", ".css")
+       and ".test." not in x.name and re.search(r"from 'next/font/google'|fonts\.googleapis\.com", x.read_text(encoding="utf-8", errors="ignore"))]
+if _gf:
+    print("::warning::Google Fonts 를 쓰는 파일이 남았습니다 (빌드·격리망 문제) →", ", ".join(_gf))
+# 상단 바: 라이트 모드에서 '반쯤 어두운 메뉴'(semiDark, 기본 켜짐)면 사이드바와 같은 남색 바
+#   사이드바와 같은 방식(data-dark) — 안의 글자·아이콘·검색창은 다크 색 변수로 바뀜. 다크 모드·메뉴 밝게 설정이면 기존 그대로
+# v1.5.1~ Navbar.tsx: CSS 변수(--mui-…)는 style 타입(CSSProperties)에 없어 타입 검사에서 막힘 → .tsx 면 as any
+_NB_AS = " as any" if fe_path(FE / "src/@layouts/components/vertical/Navbar.jsx").suffix == ".tsx" else ""
+patch(FE / "src/@layouts/components/vertical/Navbar.jsx", [
+    (r"import \{ useTheme \} from '@mui/material/styles'", "import { useColorScheme, useTheme } from '@mui/material/styles'", "useColorScheme, useTheme"),
+    (r"(  const theme = useTheme\(\)\n)",
+     r"\1  // MOAVI: 라이트 모드 + 반쯤 어두운 메뉴면 상단 바도 사이드바와 같은 남색 (글자·아이콘은 다크 색)\n"
+     r"  const { mode: moaviMode, systemMode: moaviSystemMode } = useColorScheme()\n"
+     r"  const moaviDarkBar = !!settings.semiDark && (moaviMode === 'system' ? moaviSystemMode : moaviMode) === 'light'\n",
+     "moaviDarkBar = "),
+    (r"(    <StyledHeader\n      theme=\{theme\}\n      overrideStyles=\{overrideStyles\}\n)",
+     r"\1      {...(moaviDarkBar && { 'data-dark': '', style: { backgroundColor: 'var(--mui-palette-background-paper)', color: 'var(--mui-palette-text-primary)', borderBlockEnd: '1px solid var(--mui-palette-divider)' } })}\n",
+     "...(moaviDarkBar && {"),
+    # 다크 모드: 상단 바를 본문 배경(#081530)에 맞추고 아래 경계만 얇은 선 (2026-11-17 사용자 A안 — 남색 3가지가 섞여 보이던 문제)
+    (r"(  const moaviDarkBar = [^\n]*\n)",
+     r"\1  const moaviDarkMode = (moaviMode === 'system' ? moaviSystemMode : moaviMode) === 'dark' // MOAVI: 다크 모드 상단 바\n",
+     "moaviDarkMode = "),
+    (r"(\n([ \t]*)\{\.\.\.\(moaviDarkBar && \{[^\n]*\n)",
+     r"\1\2{...(moaviDarkMode && { style: { '--mui-palette-background-paper': '#081530', '--mui-palette-background-paperChannel': '8 21 48', backgroundColor: '#081530', borderBlockEnd: '1px solid var(--mui-palette-divider)' }" + _NB_AS + r" })}\n",
+     "...(moaviDarkMode && {"),
+])
+# 사이드바 오른쪽 1px: 원래 투명 테두리라 뒤의 밝은 페이지 배경이 흰 선처럼 비침 (남색 상단 바 옆에서 두드러짐)
+#   → 테두리를 사이드바 배경색으로 (반쯤 어두운 메뉴에서는 data-dark 범위라 남색). 숨김·보통 사이드바 두 곳 모두
+nav_jsx = fe_path(FE / "src/components/layout/vertical/Navigation.jsx")   # v1.5.1~ .tsx
+if "MOAVI: 사이드바 오른쪽 경계" not in nav_jsx.read_text(encoding="utf-8"):
+    sub_file(nav_jsx, r"(\.\.\.navigationCustomStyles\(verticalNavOptions, theme\),\n)([ \t]*)",
+             r"\1\2'& .ts-vertical-nav-container.ts-vertical-nav-container': { borderColor: 'var(--mui-palette-background-default)' }, // MOAVI: 사이드바 오른쪽 경계를 사이드바 색으로\n\2")
+patch(FE / "src/configs/themeConfig.js", [
+    (r"mode: 'system',", "mode: 'dark',", "mode: 'dark',"),
+    # 쿠키 이름을 바꿔 기존 브라우저에도 MOAVI 기본 테마가 한 번 적용되게 함
+    (r"settingsCookieName: '[^']*'", "settingsCookieName: 'moavi-settings'", "'moavi-settings'"),
+])
+patch(FE / "src/configs/globalThemesConfig.js", [
+    (r"cardBg: 'linear-gradient\(135deg, #1e1e2d 0%, #252536 100%\)'",
+     "cardBg: 'linear-gradient(135deg, #0E1E42 0%, #081530 100%)'", "#0E1E42 0%, #081530"),
+])
+
+# MOAVI MCP 서버 (overlay api/v1/moavi/mcp) — MOAVI 자체 토큰(mvt_…, 설정 > MCP 연동에서 발급)으로 인증, 원제작자 API 토큰은 쓰지 않음
+#   proxy 는 로그인 쿠키가 없는 /api 요청을 401 로 막으므로 이 경로만 공개 API 로 둠 — 토큰 확인은 라우트(lib/moavi/mcp/tokens.ts)가 함
+#   (startsWith 비교라 /api/v1/moavi/mcp 로 시작하는 다른 경로를 만들지 말 것 — 토큰 관리 API 는 /api/v1/moavi/ai/mcp-tokens)
+patch(FE / "src/proxy.ts", [
+    (r'(const publicApiRoutes = \[\n)',
+     r'\1  "/api/v1/moavi/mcp", // MOAVI: MCP 서버 — 라우트가 MOAVI MCP 토큰을 직접 확인' + "\n",
+     '"/api/v1/moavi/mcp", // MOAVI'),
+])
+# 예전 빌드(원제작자 API 토큰 방식)에서 넣은 허용 목록 항목·API 문서 스키마를 걷어냄 (없으면 아무것도 안 함)
+sub_file(FE / "src/lib/api-tokens/allowlist/monitoring.ts",
+         r'  // MOAVI: MCP 서버 \(Model Context Protocol, JSON-RPC\)[^\n]*\n  \{\n    id: "moavi-mcp",[\s\S]*?\n  \},\n', "")
+sub_file(FE / "src/lib/api-tokens/openapiSchemas/monitoring.ts",
+         r'  // MOAVI: MCP 서버 응답\n  McpJsonRpcResponse: \{[\s\S]*?\n  \},\n', "")
+
+# 설정 화면: SSH 명령·고가용성·API 탭 숨김 (allTabs 순서는 URL 탭 이름과 짝이므로 지우지 않고 표시만 달아 걸러냄)
+settings_page = FE / "src/app/(dashboard)/settings/page.jsx"
+_SETTINGS_COMMON = [
+    (r"(component: SshCommandsTab, providerOnly: true)( \})", r"\1, moaviHidden: true\2", "SshCommandsTab, providerOnly: true, moaviHidden"),
+    (r"(component: HaTab, providerOnly: true)( \})", r"\1, moaviHidden: true\2", "HaTab, providerOnly: true, moaviHidden"),
+    (r"(component: ApiTokensTab, providerOnly: true)(?=[, ])", r"\1, moaviHidden: true", "ApiTokensTab, providerOnly: true, moaviHidden"),   # v1.5.1~ 뒤에 orCustomerTenantPermission 이 붙음
+    (r"label: '(?:White Label|화이트라벨)',", "label: useLocale() === 'ko' ? '화이트라벨' : 'White Label',", "'화이트라벨' : 'White Label'"),
+    (r"import \{ useTranslations \} from 'next-intl'", "import { useLocale, useTranslations } from 'next-intl'", "import { useLocale, useTranslations }"),
+    # 보안 정책(overlay components/moavi/SecurityPolicyTab.tsx — 컴플라이언스의 '정책'을 옮겨 옴)·하드웨어(BMC)·MCP 연동 탭
+    (r"(const WhiteLabelTab = dynamic\()",
+     "const SecurityPolicyTab = dynamic(() => import('@/components/moavi/SecurityPolicyTab'), { // MOAVI\n"
+     "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const SecurityPolicyTab = dynamic"),
+    (r"(const WhiteLabelTab = dynamic\()",
+     "const HardwareTab = dynamic(() => import('@/components/moavi/HardwareTab'), { // MOAVI\n"
+     "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const HardwareTab = dynamic"),
+    (r"(const WhiteLabelTab = dynamic\()",
+     "const McpTab = dynamic(() => import('@/components/moavi/McpTab'), { // MOAVI\n"
+     "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const McpTab = dynamic"),
+]
+_KO = "useLocale() === 'ko'"
+if UP < (1, 4, 13):
+    # allTabs 순서는 URL 탭 이름(tabNames)과 짝이므로 지우지 않고 표시만 달아 걸러냄
+    patch(settings_page, _SETTINGS_COMMON + [
+        (r"(  const visibleIndices = allTabs\.reduce\(\(acc, tab, idx\) => \{\n)",
+         r"\1    if (tab.moaviHidden) return acc // MOAVI: 숨긴 탭\n", "if (tab.moaviHidden)"),
+        (r"('ldap', 'oidc', )", r"\1'security-policy', ", "'oidc', 'security-policy'"),
+        (r"(\n(\s*)\{ label: 'OIDC / SSO',[^\n]*\n)",
+         r"\1\2{ label: useLocale() === 'ko' ? '보안 정책' : 'Security Policy', icon: 'ri-lock-password-line', component: SecurityPolicyTab, superAdminOnly: true }, // MOAVI\n",
+         "component: SecurityPolicyTab"),
+        (r"('security-policy', )", r"\1'hardware', ", "'security-policy', 'hardware'"),
+        (r"(component: SecurityPolicyTab, superAdminOnly: true \}, // MOAVI\n)",
+         r"\1    { label: useLocale() === 'ko' ? '하드웨어(BMC)' : 'Hardware (BMC)', icon: 'ri-server-line', component: HardwareTab, providerOnly: true }, // MOAVI\n",
+         "component: HardwareTab"),
+        (r"('hardware', )", r"\1'mcp', ", "'hardware', 'mcp'"),
+        (r"(component: HardwareTab, providerOnly: true \}, // MOAVI\n)",
+         r"\1    { label: useLocale() === 'ko' ? 'MCP 연동' : 'MCP Integrations', icon: 'ri-plug-2-line', component: McpTab, requiredFeature: Features.AI_INSIGHTS, providerOnly: true }, // MOAVI\n",
+         "component: McpTab"),
+    ])
+else:
+    # v1.4.13~: 탭마다 name(URL 탭 이름)·group(왼쪽 묶음)이 있음 → 해당 묶음의 알맞은 자리에 한 줄씩 넣음
+    #   내장 HTTPS(tls) 탭도 숨김 — MOAVI 는 설치 스크립트의 앞단 프록시(nginx)가 HTTPS·인증서를 맡음
+    patch(settings_page, _SETTINGS_COMMON + [
+        (r"(component: TlsTab, providerOnly: true)( \})", r"\1, moaviHidden: true\2", "TlsTab, providerOnly: true, moaviHidden"),
+        # v1.4.13~14: filter(tab => { … }) 본문에 한 줄 · v1.5.0~: filter(tab =>\n isSettingsTabVisible(…)) 앞에 조건
+        (r"(  const tabs = allTabs\.filter\(tab => \{\n)", r"\1    if (tab.moaviHidden) return false // MOAVI: 숨긴 탭\n", "if (tab.moaviHidden)")
+        if UP < (1, 5, 0) else
+        (r"(  const tabs = allTabs\.filter\(tab =>\n\s*)(isSettingsTabVisible\()", r"\1!tab.moaviHidden /* MOAVI: 숨긴 탭 */ && \2", "!tab.moaviHidden"),
+        (r"(\n(\s*)\{ name: 'guest-file-restore', [^\n]*\n)",
+         r"\1\2{ name: 'hardware', group: 'infrastructure', label: " + _KO + r" ? '하드웨어(BMC)' : 'Hardware (BMC)', icon: 'ri-server-line', component: HardwareTab, providerOnly: true }, // MOAVI\n",
+         "component: HardwareTab"),
+        (r"(\n(\s*)\{ name: 'oidc', [^\n]*\n)",
+         r"\1\2{ name: 'security-policy', group: 'access', label: " + _KO + r" ? '보안 정책' : 'Security Policy', icon: 'ri-lock-password-line', component: SecurityPolicyTab, superAdminOnly: true }, // MOAVI\n",
+         "component: SecurityPolicyTab"),
+        (r"(\n(\s*)\{ name: 'ai', group: 'insights', [^\n]*\n)",
+         r"\1\2{ name: 'mcp', group: 'insights', label: " + _KO + r" ? 'MCP 연동' : 'MCP Integrations', icon: 'ri-plug-2-line', component: McpTab, requiredFeature: Features.AI_INSIGHTS, providerOnly: true }, // MOAVI\n",
+         "component: McpTab"),
+    ])
+
+# 화이트라벨 탭 한글화 (upstream 이 영어를 코드에 직접 씀). 줄 단위 문구는 ^들여쓰기 를 유지
+WL_TEXT = [  # (영어, 한국어) — 5)에서 ProxCenter 는 이미 MOAVI 로 바뀐 상태
+    ("White Label / Branding", "화이트라벨 / 브랜딩"),
+    ("`Customize the branding of the ${currentTenant.name} tenant. Replace the logo, name, colors and footer to match its brand.`",
+     "`${currentTenant.name} 테넌트의 브랜딩을 설정합니다. 로고, 이름, 색상, 푸터를 해당 브랜드에 맞게 바꿀 수 있습니다.`"),
+    ("'Customize the application branding for your organization. Replace the logo, name, colors and footer to match your brand.'",
+     "'조직에 맞게 애플리케이션 브랜딩을 설정합니다. 로고, 이름, 색상, 푸터를 브랜드에 맞게 바꿀 수 있습니다.'"),
+    ("When enabled, your custom branding replaces the default MOAVI branding across the entire application.",
+     "사용하면 애플리케이션 전체에서 기본 MOAVI 브랜딩 대신 설정한 브랜딩이 표시됩니다."),
+    ('label="App Name"', 'label="앱 이름"'),
+    ('label="Browser Tab Title"', 'label="브라우저 탭 제목"'),
+    ('helperText="Text shown in the browser tab. Leave empty to use the app name."', 'helperText="브라우저 탭에 표시되는 문구입니다. 비워 두면 앱 이름을 사용합니다."'),
+    (">Sidebar Logo<", ">사이드바 로고<"),
+    (">Default<", ">기본값<"),
+    ('title="Remove"', 'title="삭제"'),
+    ("Recommended: 200x50px, PNG or SVG with transparent background", "권장: 200x50px, 투명 배경의 PNG 또는 SVG"),
+    (">Login Page Logo<", ">로그인 화면 로고<"),
+    (">Same as sidebar<", ">사이드바와 동일<"),
+    ("Optional. If not set, the sidebar logo is used on the login page.", "선택 사항입니다. 설정하지 않으면 로그인 화면에도 사이드바 로고가 쓰입니다."),
+    (">Favicon<", ">파비콘<"),
+    ("Recommended: 32x32px or 48x48px, PNG or ICO", "권장: 32x32px 또는 48x48px, PNG 또는 ICO"),
+    ('label="Hex Color"', 'label="색상 코드 (Hex)"'),
+    ("Enter a hex colour such as #00ECB2. The leading # is added for you if you leave it out.",
+     "#00ECB2 같은 Hex 색상 코드를 입력하세요. 앞의 #은 생략해도 자동으로 붙습니다."),
+    ("Overrides the primary color across the entire application (buttons, links, active states, etc.)",
+     "애플리케이션 전체의 기본 색상(버튼, 링크, 선택 상태 등)을 바꿉니다."),
+    ('label="Footer Text"', 'label="푸터 문구"'),
+    ('helperText="Custom footer text. Leave empty for default."', 'helperText="푸터에 표시할 문구입니다. 비워 두면 기본 문구를 씁니다."'),
+    ("Show &quot;Powered by MOAVI&quot; in footer", "푸터에 &quot;Powered by MOAVI&quot; 표시"),
+    ("Customize the brand panel of the login page. Leave fields empty to fall back to defaults.",
+     "로그인 화면의 브랜드 영역을 설정합니다. 비워 둔 항목은 기본값을 씁니다."),
+    ("label='Tagline'", "label='소개 문구'"),
+    ("'One short sentence shown next to the logo on the login page.'", "'로그인 화면 로고 아래에 표시되는 짧은 문장입니다.'"),
+    ("label='Docs URL'", "label='문서 URL'"),
+    ("label='Support URL'", "label='지원 URL'"),
+    ("label='Changelog URL'", "label='변경 이력 URL'"),
+    ("'Shown in the login footer. Hidden if empty.'", "'로그인 화면 하단에 표시됩니다. 비워 두면 숨겨집니다.'"),
+    ("'Makes the version label clickable in the footer. Hidden if empty.'", "'하단의 버전 표시를 누르면 이 주소로 이동합니다. 비워 두면 링크가 없습니다.'"),
+    ("label='Hide version label in the login footer'", "label='로그인 화면 하단의 버전 표시 숨기기'"),
+    ("'Branding settings saved successfully'", "'브랜딩 설정을 저장했습니다'"),
+    ("'File too large (max 5MB)'", "'파일이 너무 큽니다 (최대 5MB)'"),
+    ("'Invalid primary colour: use a hex value such as #00ECB2'", "'기본 색상이 올바르지 않습니다. #00ECB2 같은 Hex 값을 입력하세요'"),
+]
+WL_LINES = [  # JSX 텍스트만 있는 줄
+    ("Enable White Label", "화이트라벨 사용"), ("Application Name", "애플리케이션 이름"), ("Logos", "로고"),
+    ("Upload", "업로드"), ("Primary Color", "기본 색상"), ("Footer", "푸터"), ("Preview", "미리보기"),
+    ("Login page", "로그인 화면"), ("Reset to Default", "기본값으로 초기화"), ("Save Changes", "변경 사항 저장"),
+]
+# 화면 언어(<html lang>)에 따라 moaviT(영어, 한국어) 로 고름 — 예전 버전은 한국어로 바꿔 넣어 영어 화면에서도 한국어가 보였음
+#   원본(영어) 또는 예전 결과(한국어) 어느 쪽이든 moaviT(...) 형태로 바꿈
+WL_HELPER = ("// MOAVI: 화면 언어에 따라 영어/한국어 (화이트라벨 탭은 upstream 이 문구를 코드에 직접 씀)\n"
+             "const moaviT = (en, ko) => (typeof document !== 'undefined' && (document.documentElement.lang || '').startsWith('ko') ? ko : en)\n\n")
+
+
+def _js(s: str, q: str) -> str:
+    """JSX 텍스트(&quot;) → JS 문자열 리터럴 내용"""
+    return s.replace("&quot;", '"').replace("\\", "\\\\").replace(q, "\\" + q)
+
+
+def wl_forms(en: str, ko: str):
+    """(찾을 형태들, 바꿀 형태, 줄 단위 여부)"""
+    m_en, m_ko = re.match(r'^(\w+)="(.*)"$', en), re.match(r'^(\w+)="(.*)"$', ko)
+    if m_en and m_ko:
+        return [en, ko], f'{m_en.group(1)}={{moaviT("{m_en.group(2)}", "{m_ko.group(2)}")}}', False
+    m_en, m_ko = re.match(r"^(\w+)='(.*)'$", en), re.match(r"^(\w+)='(.*)'$", ko)
+    if m_en and m_ko:
+        return [en, ko], f"{m_en.group(1)}={{moaviT('{m_en.group(2)}', '{m_ko.group(2)}')}}", False
+    if en[:1] in "'`" and en[-1:] == en[:1]:
+        return [en, ko], f"moaviT({en}, {ko})", False
+    if en.startswith(">") and en.endswith("<"):
+        return [en, ko], f">{{moaviT('{_js(en[1:-1], chr(39))}', '{_js(ko[1:-1], chr(39))}')}}<", False
+    return [en, ko], f'{{moaviT("{_js(en, chr(34))}", "{_js(ko, chr(34))}")}}', True
+
+
+wl = FE / "src/components/settings/WhiteLabelTab.jsx"
+wl_text = wl.read_text(encoding="utf-8")
+wl_new = wl_text
+if "const moaviT = " not in wl_new:
+    wl_new, n = re.subn(r"^(export default function WhiteLabelTab\b)", WL_HELPER + r"\1", wl_new, count=1, flags=re.M)
+    if n == 0:
+        print("::warning::WhiteLabelTab.jsx: moaviT 도우미를 넣을 위치를 찾지 못함")
+for en, ko in [*WL_TEXT, *WL_LINES]:
+    finds, new, line_mode = wl_forms(en, ko) if (en, ko) in WL_TEXT else ([en, ko], None, True)
+    if new is None:
+        new = f"{{moaviT('{_js(en, chr(39))}', '{_js(ko, chr(39))}')}}"
+    if new in wl_new:
+        continue
+    done = False
+    for f in finds:
+        if line_mode:
+            wl_new, n = re.subn(rf"^(\s*){re.escape(f)}$", lambda m: m.group(1) + new, wl_new, flags=re.M)
+        else:
+            # helperText='…' 처럼 JSX 속성에 바로 붙은 문자열은 {…} 로 감싸야 함
+            wl_new, n = re.subn(r"(=)?" + re.escape(f), lambda m: "={" + new + "}" if m.group(1) else new, wl_new)
+        if n:
+            done = True
+            break
+    if not done:
+        print(f"::warning::WhiteLabelTab.jsx: 번역 대상 없음 → {en[:50]}")
+# 앱 이름 안내: 로고는 이미지로만 바꿈(사이드바·로그인) — 앱 이름은 문구용
+#   원본(영어)·예전 한국어·예전 moaviT 어느 형태든 새 안내로 교체
+APPNAME_HELP = ('helperText={moaviT("Used in texts such as the footer and browser title. The sidebar and login logos change only with the logo images below.", '
+                '"푸터·브라우저 제목 등 문구에 쓰입니다. 사이드바·로그인 화면의 로고는 아래 로고 이미지로 바꿉니다.")}')
+if APPNAME_HELP not in wl_new:
+    wl_new, n = re.subn(
+        r'helperText=(?:"Displayed in sidebar, login page, footer, and browser title"|"사이드바, 로그인 화면, 푸터, 브라우저 제목에 표시됩니다"'
+        r'|\{moaviT\("Displayed in sidebar, login page, footer, and browser title", "사이드바, 로그인 화면, 푸터, 브라우저 제목에 표시됩니다"\)\})',
+        lambda m: APPNAME_HELP, wl_new, count=1)
+    if n == 0:
+        print("::warning::WhiteLabelTab.jsx: 앱 이름 안내 문구를 찾지 못함")
+if wl_new != wl_text:
+    wl.write_text(wl_new, encoding="utf-8")
+    changed.append(str(wl.relative_to(ROOT)))
+
+# 정보(About) 창·업데이트 확인: 공급사 GitHub 대신 MOAVI 공개 저장소의 릴리스를 봄
+patch(FE / "src/config/version.ts", [
+    (r"export const GITHUB_REPO = '[^']*'",
+     "export const GITHUB_REPO = 'dskim1979/moavi-install' // MOAVI: 공개 설치 저장소의 릴리스 (publish-installer.sh --release)",
+     "dskim1979/moavi-install"),
+])
+if UP < (1, 4, 13): patch(FE / "src/components/dialogs/AboutDialog.tsx", [
+    (r"\{new Date\(\)\.getFullYear\(\)\} \{VERSION_NAME\}\. \{t\('about\.copyright'\)\}",
+     "© {new Date().getFullYear()} (주)매커스시스템즈 MAKUS SYSTEMS. {t('about.copyright')}", "MAKUS SYSTEMS. {t('about.copyright')}"),
+    # 오픈소스 고지 링크 (제품에 포함된 THIRD_PARTY_LICENSES.txt)
+    (r"(MAKUS SYSTEMS\. \{t\('about\.copyright'\)\})",
+     r"""\1{' · '}<a href='/THIRD_PARTY_LICENSES.txt' target='_blank' rel='noopener noreferrer' style={{ color: 'inherit' }}>Open Source Notices</a>""",
+     "THIRD_PARTY_LICENSES.txt' target='_blank'"),
+    # 기술 크레딧 'Based on ProxCenter Technology' (ProxCenter 계약) — 문구는 overlay lib/moavi/attribution.ts
+    #   (여기 직접 쓰면 위 5) 단계의 ProxCenter → MOAVI 치환에 바뀜). 로그인 화면(MoaviAuthShell)에도 같은 표기
+    (r"(import \{ useLicense \} from '@/contexts/LicenseContext'\n)",
+     r"\1import { MOAVI_TECH_CREDIT } from '@/lib/moavi/attribution' // MOAVI: 기술 크레딧\n", "import { MOAVI_TECH_CREDIT }"),
+    (r"(\n(\s*))(© \{new Date\(\)\.getFullYear\(\)\} \(주\)매커스시스템즈 MAKUS SYSTEMS\. \{t\('about\.copyright'\)\})",
+     r"\1{MOAVI_TECH_CREDIT}<br />\1\3", "{MOAVI_TECH_CREDIT}<br />"),
+])
+
+# 상단 GitHub 별 표시, 프로필 메뉴의 '새로운 기능'(공급사 기능 소개) 숨김
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"\{\(!branding\.enabled \|\| branding\.showGithubStars !== false\) && \(",
+     "{/* MOAVI: GitHub 별 표시 숨김 */ false && (", "MOAVI: GitHub 별 표시 숨김"),
+    (r"\{\(!branding\.enabled \|\| branding\.showWhatsNew !== false\) && \(",
+     "{/* MOAVI: 새로운 기능 메뉴 숨김 */ false && (", "MOAVI: 새로운 기능 메뉴 숨김"),
+] + ([
+    # ✨ AI 버튼: 관리자 전용 설정 API 대신 MOAVI AI 상태 API — 일반 사용자도 AI 운영 도우미 사용 (overlay AIChatDrawer.jsx)
+    (r"fetch\('/api/v1/settings/ai'\)", "fetch('/api/v1/moavi/ai/chat') // MOAVI", "fetch('/api/v1/moavi/ai/chat')"),
+    # AI 운영 도우미를 화면 오른쪽 아래 떠 있는 버튼으로도 (작업 표시줄 위, 숨기면 '작업 표시줄 보기' 버튼 옆) — overlay MoaviAiFab.jsx
+    (r"(import AIChatDrawer from '@components/layout/shared/AIChatDrawer'\n)",
+     r"\1import MoaviAiFab from '@components/moavi/MoaviAiFab' // MOAVI: 떠 있는 AI 도우미 버튼\n", "import MoaviAiFab"),
+    # 상단 바의 ✨ AI 버튼은 없애고 떠 있는 버튼만 — 설정 > 인공지능 '떠 있는 도우미 버튼 표시'(floatingButton, 기본 켜짐)로 숨길 수 있음
+    (r"          \{/\* AI Assistant — hidden if feature not activated \*/\}\n          \{aiAvailable && \(\n[\s\S]*?\n          \)\}\n",
+     "          {/* MOAVI: 상단 AI 버튼 제거 — 오른쪽 아래 떠 있는 도우미 버튼(MoaviAiFab)으로 */}\n",
+     "MOAVI: 상단 AI 버튼 제거"),
+] if UP < (1, 4, 13) else [
+    # v1.4.13~: 원제작자 AI 채팅 위젯(AIChatWidget, 실행 제안 포함) 대신 MOAVI AI 운영 도우미(조회 전용·MCP·한국어 도구)를 그대로 씀
+    #   → 위젯은 띄우지 않고, 예전 자리(AIChatDrawer — overlay)와 떠 있는 버튼(MoaviAiFab)을 넣음
+    (r"fetch\('/api/v1/ai/status'\)", "fetch('/api/v1/moavi/ai/chat') // MOAVI", "fetch('/api/v1/moavi/ai/chat')"),
+    (r"(import AIChatWidget from '@components/layout/shared/AIChatWidget'\n)",
+     r"\1import AIChatDrawer from '@components/layout/shared/AIChatDrawer' // MOAVI: AI 운영 도우미 패널 (overlay)" + "\n"
+     r"import MoaviAiFab from '@components/moavi/MoaviAiFab' // MOAVI: 떠 있는 AI 도우미 버튼" + "\n", "import MoaviAiFab"),
+    (r"(  const \[aiEnabled, setAiEnabled\] = useState\(false\)\n)",
+     r"\1  const [aiChatOpen, setAiChatOpen] = useState(false) // MOAVI: AI 운영 도우미 패널" + "\n", "const [aiChatOpen, setAiChatOpen]"),
+    (r"\n([ \t]*)<AIChatWidget available=\{aiAvailable\} />\n",
+     r"\n\1{/* MOAVI: 원제작자 AI 채팅 위젯 대신 MOAVI AI 운영 도우미 */}" + "\n"
+     r"\1<AIChatDrawer open={aiChatOpen} onClose={() => setAiChatOpen(false)} />" + "\n",
+     "MOAVI: 원제작자 AI 채팅 위젯 대신"),
+]) + [
+    (r"(\n(\s*)\{/\* AI Chat Drawer \*/\}\n)",
+     r"\n\2{/* MOAVI: 떠 있는 AI 도우미 버튼 */}\n\2{aiAvailable && <MoaviAiFab open={aiChatOpen} onOpen={() => setAiChatOpen(true)} label={t('navbar.aiAssistant')} />}\n\1",
+     "<MoaviAiFab open="),
+    (r"(  const \[aiEnabled, setAiEnabled\] = useState\(false\)\n)",
+     r"\1  const [moaviAiFab, setMoaviAiFab] = useState(true) // MOAVI: 설정 > 인공지능 '떠 있는 도우미 버튼 표시'\n",
+     "const [moaviAiFab, setMoaviAiFab]"),
+    (r"\.then\(json => \{ if \(json\?\.data\?\.enabled\) setAiEnabled\(true\) \}\)",
+     ".then(json => { if (json?.data?.enabled) setAiEnabled(true); setMoaviAiFab(json?.data?.floatingButton !== false) })",
+     "setMoaviAiFab(json?.data?.floatingButton !== false)"),
+    (r"\{aiAvailable && <MoaviAiFab ", "{aiAvailable && moaviAiFab && <MoaviAiFab ", "moaviAiFab && <MoaviAiFab "),
+])
+# 설정 > 인공지능: 'AI 어시스턴트 활성화' 옆(2열)에 '떠 있는 도우미 버튼 표시' — AI 설정(ai)에 floatingButton 으로 저장, 없으면 켜짐
+patch(FE / "src/app/(dashboard)/settings/page.jsx", [
+    (r"(      \{/\* Enable/Disable \*/\}\n      <Card variant='outlined' sx=\{\{ mb: 3 \}\}>\n        <CardContent>\n)"
+     r"(          <FormControlLabel\n            control=\{\n              <Switch\n                checked=\{settings\.enabled\}\n[\s\S]*?\n          />\n)"
+     r"(        </CardContent>)",
+     lambda m: m.group(1)
+     + "          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2, alignItems: 'start' }}>{/* MOAVI: 2열 — 떠 있는 도우미 버튼 */}\n"
+     + m.group(2)
+     + "          <FormControlLabel\n"
+       "            control={\n"
+       "              <Switch\n"
+       "                checked={settings.floatingButton !== false}\n"
+       "                disabled={!settings.enabled}\n"
+       "                onChange={e => setSettings(s => ({ ...s, floatingButton: e.target.checked }))}\n"
+       "              />\n"
+       "            }\n"
+       "            label={\n"
+       "              <Box>\n"
+       "                <Typography fontWeight={600}>{t('settings.moaviAiFloatingButton')}</Typography>\n"
+       "                <Typography variant='caption' sx={{ color: 'text.secondary' }}>\n"
+       "                  {t('settings.moaviAiFloatingButtonDesc')}\n"
+       "                </Typography>\n"
+       "              </Box>\n"
+       "            }\n"
+       "          />\n"
+       "          </Box>\n"
+     + m.group(3),
+     "MOAVI: 2열 — 떠 있는 도우미 버튼"),
+])
+for lang, title, desc in (
+    ("ko.json", "떠 있는 도우미 버튼 표시", "화면 오른쪽 아래의 ✨ 버튼으로 AI 운영 도우미를 엽니다"),
+    ("en.json", "Show floating assistant button", "Opens the AI assistant from the ✨ button at the bottom right of the screen"),
+):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"enableAiAssistantDesc": "[^"]*",\n)',
+         rf'\1\2"moaviAiFloatingButton": "{title}",\n\2"moaviAiFloatingButtonDesc": "{desc}",\n', '"moaviAiFloatingButton"'),
+    ])
+
+# 가로(상단 메뉴) 레이아웃 제외: MOAVI 는 세로 사이드바 레이아웃만 (펼침·접힘)
+#   상단 바의 레이아웃 전환 버튼·설정 > 화면의 '가로' 선택 제거, 이미 가로로 저장된 사용자는 세로로 되돌림
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"          \{/\* Toggle Layout \*/\}\n          <Tooltip title=\{t\(targetLayout === 'vertical'[\s\S]*?</Tooltip>\n",
+     "          {/* MOAVI: 레이아웃 전환(가로 메뉴) 버튼 제거 — 세로 레이아웃만 */}\n",
+     "MOAVI: 레이아웃 전환(가로 메뉴) 버튼 제거"),
+])
+patch(FE / "src/components/settings/AppearanceTab.jsx", [
+    (r"\n(\s*)<ToggleButton value='horizontal'>[^\n]*</ToggleButton>", r"\n\1{/* MOAVI: 가로 레이아웃 제외 */}", "MOAVI: 가로 레이아웃 제외 */}"),
+])
+patch(FE / "src/@layouts/LayoutWrapper.jsx", [
+    (r"(// Hook Imports\n)", r"\1import { useEffect } from 'react'\n", "import { useEffect } from 'react'"),
+    (r"  const \{ settings \} = useSettings\(\)\n",
+     "  const { settings, updateSettings } = useSettings()\n\n"
+     "  // MOAVI: 가로 레이아웃 제외 — 예전에 가로로 저장된 설정은 세로로\n"
+     "  useEffect(() => {\n"
+     "    if (settings.layout === 'horizontal') updateSettings({ layout: 'vertical' })\n"
+     "  }, [settings.layout, updateSettings])\n",
+     "MOAVI: 가로 레이아웃 제외"),
+    (r"\{settings\.layout === 'horizontal' \? horizontalLayout : verticalLayout\}",
+     "{verticalLayout /* MOAVI: 세로 레이아웃만 (horizontalLayout 미사용) */}", "MOAVI: 세로 레이아웃만"),
+])
+
+# 언어: 한국어·영어만 (Locale 타입은 전체 유지 — 다른 파일의 Record<Locale, …> 가 fr/de 키를 가짐)
+patch(FE / "src/i18n/config.ts", [
+    (r"export const locales = (\[[^\]]*\]) as const\nexport type Locale = \(typeof locales\)\[number\]",
+     r"export const allLocales = \1 as const\nexport type Locale = (typeof allLocales)[number]\n"
+     r"// MOAVI: 화면에서 고를 수 있는 언어는 한국어·영어만\nexport const locales: readonly Locale[] = ['ko', 'en']",
+     "export const allLocales"),
+    (r"export const defaultLocale: Locale = 'en'", "export const defaultLocale: Locale = 'ko'", "defaultLocale: Locale = 'ko'"),
+])
+
+# GPU 모니터링 위젯 등록 (API·위젯 파일은 overlay 로 복사됨: api/v1/moavi/gpu, widgets/MoaviGpuWidget.jsx)
+patch(FE / "src/components/dashboard/widgetRegistry.js", [
+    (r"(const CephStatusWidget = dynamic\([^\n]*\n)",
+     r"\1const MoaviGpuWidget = dynamic(() => import('./widgets/MoaviGpuWidget'), { ssr: false }) // MOAVI\n",
+     "const MoaviGpuWidget"),
+    (r"(export const WIDGET_REGISTRY = \{\n)",
+     r"\1  // MOAVI: GPU 탐지·할당·사용률\n  'moavi-gpu': {\n    type: 'moavi-gpu',\n    name: 'GPU Monitoring',\n"
+     r"    description: 'GPU inventory, assignment and utilization',\n    icon: 'ri-cpu-line',\n    category: 'monitoring',\n"
+     r"    defaultSize: { w: 6, h: 5 },\n    minSize: { w: 4, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
+     r"    requiresInfraScope: true,\n    component: MoaviGpuWidget,\n  },\n",
+     "'moavi-gpu': {"),
+    # 하드웨어 상태 (BMC Redfish: iDRAC·iLO·XCC·Supermicro) — api/v1/moavi/hardware, widgets/MoaviHardwareWidget.jsx
+    (r"(const MoaviGpuWidget = dynamic\([^\n]*\n)",
+     r"\1const MoaviHardwareWidget = dynamic(() => import('./widgets/MoaviHardwareWidget'), { ssr: false }) // MOAVI\n",
+     "const MoaviHardwareWidget"),
+    (r"(  // MOAVI: GPU 탐지·할당·사용률\n)",
+     r"  // MOAVI: 서버 하드웨어 상태 (BMC)\n  'moavi-hardware': {\n    type: 'moavi-hardware',\n    name: 'Hardware Health',\n"
+     r"    description: 'Server hardware health from BMC (iDRAC, iLO, XCC, Redfish)',\n    icon: 'ri-server-line',\n    category: 'monitoring',\n"
+     r"    defaultSize: { w: 6, h: 5 },\n    minSize: { w: 4, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
+     r"    component: MoaviHardwareWidget,\n  },\n\1",
+     "'moavi-hardware': {"),
+])
+for lang, name, desc in (("ko.json", "GPU 모니터링", "GPU 탐지·할당 현황과 사용률 (VM 게스트 에이전트의 nvidia-smi)"),
+                         ("en.json", "GPU Monitoring", "GPU inventory, assignment and utilization (nvidia-smi via guest agent)")):
+    patch(FE / "src/messages" / lang, [
+        (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviGpu": "{name}",\n\2', '"moaviGpu": "' + name),
+        (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviGpu": "{desc}",\n\2', '"moaviGpu": "' + desc),
+    ])
+for lang, name, desc in (("ko.json", "하드웨어 상태", "서버 BMC(iDRAC·iLO·XCC 등)의 종합 상태·온도·팬·전원"),
+                         ("en.json", "Hardware Health", "Server health, temperatures, fans and power from BMC (iDRAC, iLO, XCC)")):
+    patch(FE / "src/messages" / lang, [
+        (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviHardware": "{name}",\n\2', '"moaviHardware": "' + name),
+        (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviHardware": "{desc}",\n\2', '"moaviHardware": "' + desc),
+    ])
+
+# VM 상태 현황 위젯 (VM 상태 감시 — widgets/MoaviVmHealthWidget.jsx, api/v1/moavi/vm-health) — 신호등 숫자·노드별 상태 지도·이상 VM 표
+_wr = FE / "src/components/dashboard/widgetRegistry.js"
+sub_file(_wr, r"  // MOAVI: 이상 VM \(예기치 않은 종료·응답 없음\)\n", "  // MOAVI: VM 상태 현황 (관리자 종료·예기치 않은 종료·응답 없음·점검 중)\n")  # 예전 이름
+sub_file(_wr, r"    name: 'Problem VMs',\n    description: 'VMs stopped unexpectedly or not responding',\n",
+         "    name: 'VM Status',\n    description: 'Status map of all VMs: admin stop, unexpected stop, not responding, maintenance',\n")
+sub_file(_wr, r"(type: 'moavi-vm-health',[\s\S]{0,400}?)defaultSize: \{ w: 4, h: 5 \},\n    minSize: \{ w: 3, h: 3 \},", r"\1defaultSize: { w: 6, h: 9 },\n    minSize: { w: 4, h: 6 },")
+patch(_wr, [
+    (r"(const MoaviHardwareWidget = dynamic\([^\n]*\n)",
+     r"\1const MoaviVmHealthWidget = dynamic(() => import('./widgets/MoaviVmHealthWidget'), { ssr: false }) // MOAVI\n",
+     "const MoaviVmHealthWidget"),
+    (r"(  // MOAVI: 서버 하드웨어 상태 \(BMC\)\n)",
+     r"  // MOAVI: VM 상태 현황 (관리자 종료·예기치 않은 종료·응답 없음·점검 중)\n  'moavi-vm-health': {\n    type: 'moavi-vm-health',\n    name: 'VM Status',\n"
+     r"    description: 'Status map of all VMs: admin stop, unexpected stop, not responding, maintenance',\n    icon: 'ri-pulse-ai-line',\n    category: 'monitoring',\n"
+     r"    defaultSize: { w: 6, h: 9 },\n    minSize: { w: 4, h: 6 },\n    maxSize: { w: 12, h: 20 },\n"
+     r"    requiresInfraScope: true,\n    component: MoaviVmHealthWidget,\n  },\n\1",
+     "'moavi-vm-health': {"),
+])
+for lang, name, desc, old_name, old_desc in (
+        ("ko.json", "VM 상태 현황", "정상 운영·비정상(예기치 않은 종료·응답 없음)·주의·관리자 종료·점검 중을 신호등 숫자와 노드별 상태 지도, 이상 VM 표(경과 시간)로",
+         "이상 VM", "예기치 않은 종료·응답 없음·응답 없음 의심 VM (점검 중 제외)"),
+        ("en.json", "VM Status", "Traffic-light counts, per-node status map and problem VM table (admin stop, unexpected stop, not responding, maintenance)",
+         "Problem VMs", "VMs stopped unexpectedly, not responding or possibly hung (maintenance excluded)")):
+    _msg = FE / "src/messages" / lang
+    sub_file(_msg, '"moaviVmHealth": "' + re.escape(old_name) + '"', '"moaviVmHealth": "' + name + '"')  # 예전 이름
+    sub_file(_msg, r'\n[ \t]*"moaviVmHealth": "' + re.escape(old_desc) + '",', "")  # 예전 설명 줄 — 새 설명은 아래 patch 가 넣음
+    patch(_msg, [
+        (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviVmHealth": "{name}",\n\2', '"moaviVmHealth": "' + name + '"'),
+        (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviVmHealth": "{desc}",\n\2', '"moaviVmHealth": "' + desc[:20]),
+    ])
+
+# 화이트라벨 'UI 요소 표시 여부': 이미 제거한 GitHub Stars·새로운 기능 스위치 삭제 (정보·구독 정보는 유지)
+patch(FE / "src/components/settings/WhiteLabelTab.jsx", [
+    #   v1.4.13~ 두 스위치 사이에 '문서' 스위치가 들어와 따로 지움 (완료 표시는 예전 한 줄 주석과도 맞게)
+    (r"\n[ \t]*<FormControlLabel\n[ \t]*control=\{<Switch checked=\{config\.showGithubStars\}[^\n]*\n[^\n]*\n[ \t]*/>",
+     "\n            {/* MOAVI: GitHub Stars 스위치 제거 (기능 자체를 숨김) */}",
+     "MOAVI: GitHub Stars"),
+    (r"\n[ \t]*<FormControlLabel\n[ \t]*control=\{<Switch checked=\{config\.showWhatsNew\}[^\n]*\n[^\n]*\n[ \t]*/>",
+     "\n            {/* MOAVI: 새로운 기능 스위치 제거 (기능 자체를 숨김) */}",
+     "새로운 기능 스위치 제거"),
+])
+
+# 연결 추가: Nutanix 비밀번호 칸이 'ESXi 비밀번호'(VMware 기본값)로 표시되던 문제
+patch(FE / "src/components/settings/ConnectionDialog.tsx", [
+    (r"label=\{isHyperv \? 'Password' : isXcpng \?",
+     "label={isNutanix ? `Prism ${t('auth.password')}` : isHyperv ? 'Password' : isXcpng ?",
+     "isNutanix ? `Prism ${t('auth.password')}`"),
+])
+
+# 복사 버튼: HTTP 에서의 대체 복사(textarea)가 대화상자 포커스 트랩에 막혀 빈 값이 복사되던 문제
+patch(FE / "src/lib/clipboard.ts", [
+    (r"    document\.body\.appendChild\(ta\)\n",
+     "    // MOAVI: 대화상자(포커스 트랩) 안에서도 복사되도록 포커스가 있는 dialog 안에 붙임\n"
+     "    const host = ((document.activeElement as HTMLElement | null)?.closest('[role=\"dialog\"]') as HTMLElement | null) || document.body\n"
+     "    host.appendChild(ta)\n", "MOAVI: 대화상자(포커스 트랩)"),
+    (r"    ta\.select\(\)\n(?!    ta\.setSelectionRange)", "    ta.select()\n    ta.setSelectionRange(0, text.length)\n", "ta.setSelectionRange(0, text.length)"),
+    (r"    document\.body\.removeChild\(ta\)\n", "    ta.remove()\n", "    ta.remove()\n"),
+])
+
+# SSH 호스트 키 확인 (기반 v1.5.0~ 호스트 키 등록부, v1.5.1~ 방화벽 로그 전달은 '관리자가 확인한' 키만 받음)
+#   원본의 확인 화면(설정 > SSH 명령 > SSH 호스트 키)은 MOAVI 가 SSH 명령 탭을 숨겨 쓸 수 없음 →
+#   연결 편집 > SSH 탭 > SSH 연결 테스트 결과 아래에 이 연결 노드의 '자동 고정' 키 확인 (overlay components/moavi/MoaviHostKeyConfirm.tsx)
+if fe_path(FE / "src/app/api/v1/ssh/host-keys/confirm/route.ts").exists():
+    patch(FE / "src/components/settings/ConnectionDialog.tsx", [
+        (r"(\nimport type \{ SshHostKeyRefusal \} from '\./hostKeyRefusal'\n)",
+         r"\1import MoaviHostKeyConfirm from '@/components/moavi/MoaviHostKeyConfirm' // MOAVI: 자동 고정 호스트 키 확인\n",
+         "import MoaviHostKeyConfirm"),
+        (r"\n([ \t]*)(\{sshTestResult\.sudoRulesPartial && \()",
+         r"\n\1{sshTestResult.nodes?.length ? <MoaviHostKeyConfirm nodes={sshTestResult.nodes} defaultPort={Number(form.sshPort) || 22} /> : null}{/* MOAVI: 자동 고정 호스트 키 확인 */}\n\1\2",
+         "<MoaviHostKeyConfirm nodes="),
+    ])
+# 방화벽 로그 전달 설치 거절 문구가 숨긴 탭(설정 > SSH 명령)을 가리킴 → 연결 편집 SSH 탭으로 (원문과 같을 때만)
+if UP >= (1, 5, 1):
+    for lang, old, new in (
+        ("ko.json", "SSH 호스트 키가 확인되지 않음(설정, SSH 명령, SSH 호스트 키)",
+         "SSH 호스트 키가 확인되지 않음(이 창의 SSH 탭 → SSH 연결 테스트 → 이 키 신뢰)"),
+        ("en.json", "its SSH host key is not confirmed (Settings, SSH Commands, SSH host keys)",
+         "its SSH host key is not confirmed (SSH tab of this dialog, Test SSH connection, Trust this key)"),
+    ):
+        patch(FE / "src/messages" / lang, [
+            (r'"host_key_unconfirmed": "' + re.escape(old) + '"', '"host_key_unconfirmed": "' + new + '"', new),
+        ])
+
+# API 토큰 생성 안내의 서비스 계정 이름 (proxcenter@pve / proxcenter-token / proxcenter@pbs!proxcenter → moavi)
+for p in (FE / "src/components/settings/ConnectionDialog.tsx",
+          FE / "src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx"):
+    sub_file(p, r"\bproxcenter(?=@p(?:ve|bs)\b)", "moavi")
+    sub_file(p, r"\bproxcenter-token\b", "moavi-token")
+    sub_file(p, r"(moavi@pbs(?: |!))proxcenter\b", r"\1moavi")
+sub_file(FE / "src/components/settings/OidcConfigTab.jsx", r"placeholder='proxcenter'", "placeholder='moavi'")
+sub_file(FE / "src/lib/auth/principal.ts", r'realm="proxcenter"', 'realm="moavi"')
+sub_file(FE / "src/lib/xcpng/xapi-client.ts", r'"2\.0", "proxcenter"\]', '"2.0", "moavi"]')
+
+# 아바타 이니셜: 한글 이름(공백 없는 2~4자)은 이름 전체를 작게 표시 ('김대성' 이 '김대' 로 잘리던 문제)
+#   글자는 줄이지 않고, 아바타를 가로로 늘어나는 둥근 사각형으로 (overlay components/moavi/avatarName.ts)
+HANGUL_INITIALS = (
+    "  // MOAVI: 한글 이름은 이름 전체를 표시 (예: 김대성) — 모양은 moaviNameAvatarSx\n"
+    "  if (isKoreanName(name)) return name.trim()\n"
+)
+AVATAR_IMPORT = "import { isKoreanName, moaviNameAvatarSx } from '@components/moavi/avatarName' // MOAVI\n"
+AVATAR_FILES = {
+    # 파일: [(아바타 sx 끝에 moaviNameAvatarSx 를 넣는 패턴, 치환)]
+    "src/app/(dashboard)/profile/page.jsx": [
+        (r"(mb: 2,\n)(\s*\}\}\n\s*>\n\s*\{!user\?\.avatar && getInitials)", r"\1                  ...moaviNameAvatarSx(user?.name, 120),\n\2"),
+    ],
+    "src/components/layout/shared/UserDropdown.jsx": [
+        (r"fontWeight: 600 \}\}(\n\s*>\n\s*\{!user\?\.avatar && getInitials)", r"fontWeight: 600, ...moaviNameAvatarSx(user?.name, 38) }}\1"),
+    ],
+    "src/components/layout/vertical/NavbarContent.jsx": [
+        (r"(color: 'primary\.contrastText')(\n\s*\}\}\n\s*>\n\s*\{!user\?\.avatar && getInitials)", r"\1,\n                  ...moaviNameAvatarSx(user?.name, 32)\2"),
+    ],
+    "src/components/settings/TenantsTab.tsx": [
+        (r"color: 'primary\.contrastText' \}\}>(\n\s*\{getInitials\((option|user)\.name)", r"color: 'primary.contrastText', ...moaviNameAvatarSx(\2.name) }}>\1"),
+    ],
+}
+for rel, subs in AVATAR_FILES.items():
+    p = fe_path(FE / rel)
+    if not p.exists():  # v1.5.1 에서 쓰지 않던 UserDropdown 삭제 — 없는 파일은 건너뜀
+        continue
+    text = p.read_text(encoding="utf-8")
+    # 이전 방식(글자를 줄여 원 안에 넣던 코드) 제거
+    new = re.sub(r"[ \t]*// MOAVI: 한글 이름은 이름 전체를 표시 \(예: 김대성\)\n[ \t]*if \(name && /\^\[가-힣\]\{2,4\}\$/\.test\(name\.trim\(\)\)\) \{\n[ \t]*return <span[^\n]*\n[ \t]*\}\n", "", text)
+    if "moavi/avatarName" not in new:
+        new = re.sub(r"^(import )", AVATAR_IMPORT + r"\1", new, count=1, flags=re.M)
+    if "MOAVI: 한글 이름은 이름 전체를 표시" not in new:
+        new = re.sub(r"(const getInitials = \(name(?:: string)?, email(?:: string)?\) => \{\n)",
+                     lambda m: m.group(1) + HANGUL_INITIALS, new, count=1)
+    if "moaviNameAvatarSx(" not in new.replace("import { isKoreanName, moaviNameAvatarSx }", ""):
+        for pattern, repl in subs:
+            new, n = re.subn(pattern, repl, new)
+            if n == 0:
+                print(f"::warning::{rel}: 아바타 패턴을 찾지 못함 → {pattern[:50]}")
+    if new != text:
+        p.write_text(new, encoding="utf-8")
+        changed.append(str(p.relative_to(ROOT)))
+
+# 작업 표시줄 MOAVI 탭 아이콘: 전체 로고(심볼+글자) 대신 심볼만 ('MOAVI MOAVI' 로 겹쳐 보이던 문제)
+patch(FE / "src/components/TasksFooter.tsx", [
+    (r'<img src="/images/proxcenter-logo-dark\.svg" alt="" style=\{\{ height: 14, width: \'auto\' \}\} />',
+     '<img src="/images/proxcenter-logo.svg" alt="" style={{ height: 14, width: \'auto\' }} />',
+     'src="/images/proxcenter-logo.svg" alt="" style={{ height: 14'),
+])
+
+# 로그인 문구
+for lang, tagline in (("ko.json", "가상화 인프라 통합 운영·관리 플랫폼"),
+                      ("en.json", "Unified Virtualization Management Platform")):
+    patch(FE / "src/messages" / lang, [
+        (r'"defaultTagline": "[^"]*"', f'"defaultTagline": "{tagline}"', f'"defaultTagline": "{tagline}"'),
+    ])
+
+# 브랜드 색: 기본 테마 색(primary-1)을 MOAVI 블루로 (CPU 그래프 등 의미색 주황은 유지)
+patch(FE / "src/configs/primaryColorConfig.js", [
+    (r"light: '#F2A54A',\s*main: '#E57000',\s*dark: '#B85A00'",
+     "light: '#5B95F0',\n    main: '#1668E3',\n    dark: '#0F4FB0'", "main: '#1668E3'"),
+])
+patch(FE / "src/configs/globalThemesConfig.js", [
+    (r"accent: '#E57000'", "accent: '#1668E3'", "accent: '#1668E3'"),
+])
+for p in sorted(FE.joinpath("src").rglob("*")):
+    if p.is_file() and p.suffix in {".js", ".jsx", ".ts", ".tsx"} and not is_test(p):
+        sub_file(p, r"#F29221", "#1668E3")  # 원래 로고 주황 → MOAVI 블루
+
+# 공급사 사이트 링크(가격·구독·문서) → MAKUS 문의 (라이선스 탭, Enterprise 안내, 업그레이드·마이그레이션 안내, 알림 메일 예시)
+#   기능용 주소(클라우드 이미지 목록, VDDK 패키지 등)는 동작에 필요하므로 그대로 둠
+MAKUS_CONTACT = "mailto:support@makussystems.co.kr?subject=MOAVI%20%EB%AC%B8%EC%9D%98"  # 제목 'MOAVI 문의'
+VENDOR_LINK_FILES = [
+    "src/app/(dashboard)/settings/page.jsx",
+    "src/components/guards/EnterpriseGuard.tsx",
+    "src/components/layout/vertical/NavbarContent.jsx",
+    "src/app/(dashboard)/infrastructure/inventory/components/InventoryDialogs.tsx",
+    "src/lib/license/features.ts",
+]
+for rel in VENDOR_LINK_FILES:
+    p = fe_path(FE / rel)
+    sub_file(p, r"https://(?:www\.|docs\.)?proxcenter\.io(?:/[A-Za-z0-9/_#.-]*)?", MAKUS_CONTACT)
+    sub_file(p, r"(?<=>\n)(\s*)proxcenter\.io/pricing(?=\n)", r"\1support@makussystems.co.kr")
+sub_file(FE / "src/app/(dashboard)/settings/page.jsx", r"(href='" + re.escape(MAKUS_CONTACT) + r"' target='_blank' rel='noopener noreferrer' style=\{\{ color: )'#e57000'", r"\1'inherit'")
+sub_file(FE / "src/components/settings/NotificationsTab.jsx", r"placeholder='noreply@proxcenter\.io'", "placeholder='noreply@example.go.kr'")
+
+# 화면·안내에 남은 소문자 proxcenter → moavi (보이는 글자만)
+#   그대로 두는 것: 지표 이름(proxcenter_*)·syslog 식별자·노드에 만드는 파일·설정 백업 형식 표시 — 외부 연동과 기존 설치에 물려 있음
+for lang in ("ko.json", "en.json"):
+    p = FE / "src/messages" / lang
+    sub_file(p, r"/opt/proxcenter\b", "/opt/moavi")  # 설치 디렉터리 안내 (실제 경로)
+    sub_file(p, r"harbor\.example\.com/proxcenter\b", "harbor.example.com/moavi")
+    sub_file(p, r"/etc/sudoers\.d/proxcenter(?![A-Za-z0-9_-])", "/etc/sudoers.d/moavi")  # 한글 조사가 바로 붙음 — \b 안 됨
+    sub_file(p, r"(SSH user to |SSH 사용자를 )proxcenter(?![A-Za-z0-9_-])", r"\1moavi")
+    sub_file(p, r"\bproxcenter (ALL=\(ALL\))", r"moavi \1")
+sub_file(FE / "src/messages/en.json", r"token issued by proxcenter\.io", "token issued by the license server")
+# SSH 서비스 계정 안내: 사용자가 복사해 노드에 만드는 계정 이름일 뿐 — 코드는 연결 설정의 SSH 사용자를 씀, 이미 만든 계정은 그대로 동작
+sub_file(FE / "src/components/settings/ssh-commands/sudoersTemplate.ts", r"\bproxcenter\b", "moavi")
+_ha = FE / "src/components/settings/ha/HaDeployWizard.tsx"
+sub_file(_ha, r"https://docs\.proxcenter\.io/operations/ha-conversion", MAKUS_CONTACT)
+sub_file(_ha, r"name: 'proxcenter-(\d)'", r"name: 'moavi-\1'")
+sub_file(_ha, r'placeholder="harbor\.example\.com/proxcenter"', 'placeholder="harbor.example.com/moavi"')
+_bwr = FE / "src/app/(dashboard)/infrastructure/inventory/components/BulkWarmReadiness.tsx"
+if _bwr.exists():  # upstream v1.4.13~
+    sub_file(_bwr, r"https://docs\.proxcenter\.io/automation/migration#warm-migration-node-setup", MAKUS_CONTACT)
+sub_file(FE / "src/components/settings/NotificationsTab.jsx", r"placeholder='https://proxcenter\.example\.com'", "placeholder='https://moavi.example.com'")
+_ch = FE / "src/lib/notifications/channels.ts"
+sub_file(_ch, r"https://ntfy\.sh/proxcenter-alerts", "https://ntfy.sh/moavi-alerts")
+sub_file(_ch, r"https://relay\.example\.com/proxcenter\b", "https://relay.example.com/moavi")
+# 코드에 영어로 박힌 제목 → 이미 있는 번역 키
+sub_file(FE / "src/app/(dashboard)/infrastructure/inventory/RootInventoryView.tsx", r">Infrastructure Health<", ">{t('resources.infrastructureHealth')}<")
+# 내려받는 파일 이름
+for _rel, _a, _b in (  # 이전 upstream 에 없는 파일이 있어 있을 때만
+    ("src/app/api/v1/admin/config-backup/export/route.ts", r'filename="proxcenter-config-', 'filename="moavi-config-'),
+    ("src/components/settings/ConfigBackupTab.tsx", r"'proxcenter-config\.json'", "'moavi-config.json'"),
+    ("src/app/api/v1/license/request/route.ts", r'filename="proxcenter-license-request\.json"', 'filename="moavi-license-request.json"'),
+):
+    if (FE / _rel).exists():
+        sub_file(FE / _rel, _a, _b)
+sub_file(FE / "src/components/dashboard/WidgetGrid.jsx", r"`proxcenter-dashboards-", "`moavi-dashboards-")
+for _f in ("TwoFactorCard.jsx", "TwoFactorEnrollWizard.jsx"):
+    sub_file(FE / "src/components/profile" / _f, r"`proxcenter-recovery-codes-", "`moavi-recovery-codes-")
+# SMTP 보내는 사람 이름: 백엔드(orchestrator)의 기본값이 원 제품명 → 화면에서 MOAVI 로 보여 주고, 저장하면 메일에도 반영
+#   ('Prox' + 'Center' 로 나눠 씀 — 5)의 제품명 치환이 비교 값까지 바꾸지 않게)
+patch(FE / "src/components/settings/NotificationsTab.jsx", [
+    (r"(\n(\s*))setSettings\(data\?\.email \? \{ \.\.\.data, email: \{ \.\.\.data\.email, default_recipients: recipients \} \} : data\)",
+     lambda m: (f"{m.group(1)}// MOAVI: 백엔드 기본 보내는 사람 이름(원 제품명)은 MOAVI 로 — 저장하면 메일에도 반영"
+                f"{m.group(1)}const fromName = data?.email?.smtp_from_name === 'Prox' + 'Center' ? 'MOAVI' : data?.email?.smtp_from_name"
+                f"{m.group(1)}setSettings(data?.email ? {{ ...data, email: {{ ...data.email, smtp_from_name: fromName, default_recipients: recipients }} }} : data)"),
+     "MOAVI: 백엔드 기본 보내는 사람 이름"),
+])
+for lang, pricing, sub in (("ko.json", "(주)매커스시스템즈 구매 문의", "라이선스 문의"), ("en.json", "Contact MAKUS SYSTEMS", "License inquiry")):
+    sub_file(FE / "src/messages" / lang, r'"viewPricing": "[^"]*"', f'"viewPricing": "{pricing}"')
+    sub_file(FE / "src/messages" / lang, r'"manageSubscription": "[^"]*"', f'"manageSubscription": "{sub}"')
+
+# 그린 IT(에너지·탄소) 한국 기준: 기본값을 원화·한국 전력 배출계수로, 탭 이름 'RSE'(프랑스식 ESG 표현) 교체
+#   전기요금 180원/kWh(산업용 평균 수준 — 기관 요금제에 맞게 수정), CO₂ 0.4594 kgCO₂/kWh(국가 전력 배출계수, 최신 고시 확인),
+#   PUE 1.6(국내 중소 전산실 수준). 이미 저장된 데이터센터 값은 바꾸지 않음 → 화면에서 '대한민국' 프리셋 선택
+KR_CO2 = "0.4594"
+GREEN_DEFAULT_FILES = ["src/lib/green/compute.ts", "src/lib/green/resolve.ts", "src/hooks/useGreenSettings.ts",
+                       "src/app/api/v1/settings/green/route.ts", "src/lib/db/datacenters.ts",
+                       "src/components/settings/green/DatacenterDialog.tsx"]
+for rel in GREEN_DEFAULT_FILES:
+    p = fe_path(FE / rel)
+    sub_file(p, r"\bpue: 1\.4,", "pue: 1.6,")
+    sub_file(p, r"\blet pue = 1\.4\b", "let pue = 1.6")
+    sub_file(p, r"\belectricityPrice: 0\.18\b", "electricityPrice: 180")
+    sub_file(p, r"\blet electricityPrice = 0\.18\b", "let electricityPrice = 180")
+    sub_file(p, r"\bcurrency: 'EUR'", "currency: 'KRW'")
+    sub_file(p, r"\blet currency = 'EUR'", "let currency = 'KRW'")
+    sub_file(p, r"(?<!key: 'france', )\bco2Factor: 0\.052\b", f"co2Factor: {KR_CO2}")  # 프랑스 프리셋 값은 유지
+    sub_file(p, r"\blet co2Factor = 0\.052\b", f"let co2Factor = {KR_CO2}")
+    sub_file(p, r"\bco2Country: 'france'", "co2Country: 'korea_ets'")
+    sub_file(p, r"\bco2CountryPreset: 'france'", "co2CountryPreset: 'korea_ets'")
+sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(=== 'number' \? body\.electricityPrice : )0\.18\b", r"\g<1>180")
+sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(currency === 'string' \? body\.currency : )'EUR'", r"\1'KRW'")
+sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(co2Factor === 'number' \? body\.co2Factor : )0\.052\b", rf"\g<1>{KR_CO2}")
+patch(FE / "src/components/settings/green/DatacenterDialog.tsx", [
+    (r"(const CO2_COUNTRY_PRESETS: Array<\{ key: string; co2Factor: number \}> = \[\n)",
+     rf"\1  {{ key: 'korea_ets', co2Factor: {KR_CO2} }}, // MOAVI: 국가 전력 배출계수\n", "key: 'korea_ets'"),
+    (r"const CURRENCIES = \['EUR', ", "const CURRENCIES = ['KRW', 'EUR', ", "const CURRENCIES = ['KRW', 'EUR', "),
+    (r"(, )'KRW', ('SEK')", r"\1\2", "'CNY', 'SEK'"),
+    (r'helperText="1\.0 = perfect; typical 1\.2–1\.6"', "helperText={t('settings.green.dc.pueHelp')}", "settings.green.dc.pueHelp"),
+])
+patch(FE / "src/app/api/v1/settings/green/route.ts", [
+    (r"(  co2Factors: \{\n)", rf"\1    korea_ets: {KR_CO2},  // MOAVI: 대한민국 국가 전력 배출계수\n", "korea_ets:"),
+])
+for lang, label, pue_help in (("ko.json", "대한민국 (국가 전력 배출계수)", "1.0 = 이상적 · 국내 중소 전산실 1.5~2.0, 대형 데이터센터 1.3~1.5"),
+                              ("en.json", "South Korea (national grid factor)", "1.0 = perfect; typical 1.2–1.6 (small server rooms 1.5–2.0)")):
+    patch(FE / "src/messages" / lang, [
+        (r'("co2Countries": \{\n)(\s*)', rf'\1\2"korea_ets": "{label}",\n\2', '"korea_ets": "'),
+        (r'(\n(\s*)"tdpPerCoreHelp": )', rf'\n\2"pueHelp": "{pue_help}",\1', '"pueHelp": "'),
+    ])
+patch(settings_page, [
+    (r"label: 'RSE / Green IT',", "label: useLocale() === 'ko' ? '그린 IT (에너지·탄소)' : 'Green IT',", "'그린 IT (에너지·탄소)'"),
+    (r"(  const co2FactorsByCountry = \{\n)",
+     rf"\1    korea_ets: {{ label: t('settings.co2Countries.korea_ets'), value: {KR_CO2} }}, // MOAVI\n", "korea_ets: { label:"),
+])
+
+# 컴플라이언스(해외 보안 프레임워크 점검) 제외: 메뉴·클러스터/노드 탭 숨김, 주소는 overlay 페이지가 /home 으로 돌림
+patch(FE / "src/@menu/menuData.js", [
+    (r",\n\s*\{\n\s*label: t\('navigation\.compliance'\),\n[^}]*requiredFeature: 'compliance'\n\s*\}",
+     " // MOAVI: 컴플라이언스 메뉴 제외", "MOAVI: 컴플라이언스 메뉴 제외"),
+])
+# GPU 관리(패스스루·vGPU 할당) 메뉴: 인프라 > 토폴로지 다음 (overlay: infrastructure/gpu/page.tsx, api/v1/moavi/gpu/manage)
+patch(FE / "src/@menu/menuData.js", [
+    (r"(label: t\('navigation\.topology'\),[\s\S]*?\n      \},\n)",
+     r"\1      {\n        label: t('navigation.gpu'), // MOAVI: GPU 관리\n        icon: 'ri-cpu-line',\n"
+     r"        href: '/infrastructure/gpu',\n        permissions: ['node.view'],\n"
+     r"        requires: { isProviderTenant: true, infraScope: true }\n      },\n",
+     "'/infrastructure/gpu'"),
+])
+# v1.5.0~ upstream GPU 화면(OVERLAY_SKIP) 툴바 정리 (2026-11-17 사용자 "설정 버튼과 vGPU 할당을 버튼으로", "상단 텍스트 박스가 이상")
+#   ① MOAVI vGPU 호스트 준비 버튼(기본 provider 테넌트만)  ② 설정 톱니 → 글자 버튼('부하 측정 설정')
+#   ③ 워크로드 필터(검색·클러스터·상태)는 탭 줄에서 빼 탭 아래 한 줄로 — 탭 줄에서 두 줄로 접히던 문제
+if UP >= (1, 5, 0):
+    patch(FE / "src/app/(dashboard)/infrastructure/gpu/page.tsx", [
+        (r"(import EnterpriseGuard from '@/components/guards/EnterpriseGuard'\n)",
+         r"\1import { MoaviGpuHostButton } from '@/components/moavi/MoaviGpuHost' // MOAVI\n", "MoaviGpuHostButton }"),
+        (r"(\n([ \t]*)\{tab === 'profiles' && <ProfilesToggle)",
+         r"\n\2{currentTenant?.id === 'default' && <MoaviGpuHostButton />}{/* MOAVI: vGPU 호스트 준비 */}\1", "<MoaviGpuHostButton />"),
+        (r"<Tooltip title=\{t\('settings'\)\}>\n\s*<IconButton size='small' aria-label=\{t\('settings'\)\} onClick=\{\(\) => setSettingsOpen\(true\)\}>\n\s*<i className='ri-settings-3-line' />\n\s*</IconButton>\n\s*</Tooltip>",
+         "<Button size='small' variant='outlined' onClick={() => setSettingsOpen(true)} startIcon={<i className='ri-settings-3-line' />} sx={{ flexShrink: 0 }}>{t('settings')}{/* MOAVI: 글자 버튼 */}</Button>",
+         "MOAVI: 글자 버튼"),
+        (r"\n\s*\{tab === 'workloads' && report && <WorkloadFilters report=\{report\} value=\{workloadFilter\} onChange=\{setWorkloadFilter\} />\}(?=\n)",
+         "", "MOAVI: 필터는 탭 아래 줄"),
+        (r"(\n([ \t]*)\{error && <Alert severity='error'>\{tg\('loadError'\)\}: \{error\}</Alert>\}\n)",
+         r"\1\2{tab === 'workloads' && report && ( /* MOAVI: 필터는 탭 아래 줄 */\n\2  <Box sx={{ '& > div': { flexWrap: { xs: 'wrap', md: 'nowrap' } } }}>\n\2    <WorkloadFilters report={report} value={workloadFilter} onChange={setWorkloadFilter} />\n\2  </Box>\n\2)}\n",
+         "MOAVI: 필터는 탭 아래 줄"),
+        # ④ 내용이 왼쪽 사이드바에 붙음 → 다른 화면처럼 좌우 여백
+        (r"(<Box sx=\{\{ display: 'flex', flexDirection: 'column', gap: 2)( \}\} data-testid='gpu-page'>)",
+         r"\1, px: 1.5 /* MOAVI: 좌우 여백 */\2", "MOAVI: 좌우 여백"),
+    ])
+    # ⑤ 부하 카드 6개가 색마다 다른 바탕(파랑·보라·초록 그러데이션)이라 다크 모드에서 들쭉날쭉 → 같은 카드 바탕, 색은 아이콘·값·그래프에만
+    patch(FE / "src/app/(dashboard)/infrastructure/gpu/components/LoadKpis.tsx", [
+        (r"background: `linear-gradient\(135deg, \$\{alpha\(color, 0\.08\)\} 0%, \$\{alpha\(theme\.palette\.background\.paper, 0\)\} 60%\)`,",
+         "background: theme.palette.background.paper, // MOAVI: 카드 바탕 통일", "MOAVI: 카드 바탕 통일"),
+    ])
+    # ⑥ 표 묶음(워크로드·GPU 맵)도 카드와 같은 바탕 — 다크 모드에서 카드만 떠 보이지 않게
+    patch(FE / "src/components/gpu/GpuInventoryPanel.tsx", [
+        (r"(export function Section\(\{[^\n]*\n\s*return \(\n\s*<Box sx=\{\{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden')( \}\}>)",
+         r"\1, bgcolor: 'background.paper' /* MOAVI: 카드 바탕 통일 */\2", "MOAVI: 카드 바탕 통일"),
+    ])
+    patch(FE / "src/app/(dashboard)/infrastructure/gpu/components/GpuTileMap.tsx", [
+        (r"(data-testid='gpu-server'\n\s*sx=\{\{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden')( \}\})",
+         r"\1, bgcolor: 'background.paper' /* MOAVI: 카드 바탕 통일 */\2", "MOAVI: 카드 바탕 통일"),
+    ])
+    # ⑦ 행 끝 작업 아이콘(옮기기 회색 · 해제 주황)이 색이 달라 들쭉날쭉 → 같은 기본 색 (해제는 누르면 확인 창이 따로 뜸)
+    for _f in ("WorkloadsTab.tsx", "VgpuTab.tsx"):
+        patch(FE / "src/app/(dashboard)/infrastructure/gpu/components" / _f, [
+            (r"(<IconButton\n\s*size='small'\n\s*)color='warning'(\n)", r"\1data-moavi-icon='neutral'\2", "data-moavi-icon='neutral'"),
+        ])
+for lang, label in (("ko.json", "GPU 관리"), ("en.json", "GPU Management")):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"topology": "[^"]*",\n)', rf'\1\2"gpu": "{label}",\n', '"gpu": "'),
+    ])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx", [
+    (r"sx=\{!hasFeature\(Features\.COMPLIANCE\) \? \{ display: 'none' \} : undefined\}",
+     "sx={{ display: 'none' }} /* MOAVI: 컴플라이언스 제외 */", "MOAVI: 컴플라이언스 제외"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/tabs/NodeTabs.tsx", [
+    (r"const complianceAvailable = hasFeature\(Features\.COMPLIANCE\)",
+     "const complianceAvailable = false // MOAVI: 컴플라이언스 제외", "MOAVI: 컴플라이언스 제외"),
+    # 노드 > 디스크 탭: MOAVI 디스크 수명·SMART (overlay lib/moavi/disks, components/moavi/MoaviDiskBits.tsx)
+    #   마모도 칸 — Proxmox 가 수명을 모르는 SSD(N/A)도 MOAVI 값(관리자 규칙이면 '추정')으로, 상태 칸 앞 — 이상이 있으면 경고 아이콘
+    (r"(import SmartDetail from '@/components/hardware/SmartDetail'\n)",
+     r"\1import { MoaviDiskFlag, MoaviDiskLifeMark } from '@/components/moavi/MoaviDiskBits' // MOAVI: 디스크 수명·SMART" + "\n",
+     "import { MoaviDiskFlag, MoaviDiskLifeMark }"),
+    (r"const wearoutRaw = disk\.wearout\n",
+     "const wearoutRaw = disk.moaviLife ?? disk.wearout // MOAVI: 남은 수명 (Proxmox 값 또는 MOAVI 규칙)\n",
+     "disk.moaviLife ?? disk.wearout"),
+    (r"([ \t]*)(<Typography variant=\"caption\">\{pct\}%</Typography>\n)",
+     r"\1\2\1<MoaviDiskLifeMark disk={disk} />" + "\n",
+     "<MoaviDiskLifeMark disk={disk} />"),
+    (r"(\n([ \t]*)\{disk\.health \? \(\n)",
+     r"\n\2<MoaviDiskFlag disk={disk} />\1",
+     "<MoaviDiskFlag disk={disk} />"),
+])
+#   디스크 탭 데이터: Proxmox 디스크 목록 각 줄에 MOAVI 값(moaviLife·moaviAlarms 등)을 더함 — 최대 8초 기다리고 늦으면 그대로
+patch(FE / "src/app/api/v1/connections/[id]/nodes/[node]/disks/route.ts", [
+    (r"(\n([ \t]*)filesystem: disk\.filesystem,\n[ \t]*\}\)\) : \[\]\n)",
+     r"\1\2// MOAVI: 디스크 수명·SMART (lib/moavi/disks/view.ts)" + "\n"
+     r"\2result.disks = await (await import('@/lib/moavi/disks/view')).mergeMoaviDiskInfo(id, node, result.disks, (await import('@/lib/moavi/i18n')).requestIsEnglish(req)).catch(() => result.disks)" + "\n",
+     "mergeMoaviDiskInfo(id, node"),
+])
+
+# 보고서: 영문 보고서 화면 → 한국형 보고서(overlay: operations/reports/page.tsx, lib/moavi/reports, api/v1/moavi/reports)
+#   PDF 한글 글꼴(나눔)은 설치 스크립트가 weasyprint 컨테이너에 넣음
+
+# 로그인 세션: '로그인 상태 유지' 연동, 보안 정책의 세션 시간 제한 적용 (overlay lib/moavi/auth/session.ts)
+#   ① 로그인 화면이 체크박스 선택을 로그인 요청에 함께 보냄 (원래는 화면에만 있고 서버로 가지 않았음)
+patch(FE / "src/views/Login.jsx", [
+    (r"signIn\('credentials', \{ email, password, redirect: false, callbackUrl \}\)",
+     "signIn('credentials', { email, password, remember: rememberMe ? '1' : '0', redirect: false, callbackUrl })",
+     "signIn('credentials', { email, password, remember:"),
+    (r"signIn\('ldap', \{ username, password, redirect: false, callbackUrl \}\)",
+     "signIn('ldap', { username, password, remember: rememberMe ? '1' : '0', redirect: false, callbackUrl })",
+     "signIn('ldap', { username, password, remember:"),
+    (r"(signIn\('credentials', \{\n\s*email, password, totpCode: totpCode\.trim\(\),)",
+     r"\1 remember: rememberMe ? '1' : '0',", "email, password, totpCode: totpCode.trim(), remember:"),
+    (r"(signIn\('ldap', \{\n\s*username, password, totpCode: totpCode\.trim\(\),)",
+     r"\1 remember: rememberMe ? '1' : '0',", "username, password, totpCode: totpCode.trim(), remember:"),
+])
+#   ② next-auth 응답의 로그인 쿠키: 유지하지 않으면 만료일을 빼 브라우저를 닫을 때 사라지게
+patch(FE / "src/app/api/auth/[...nextauth]/route.ts", [
+    (r'(import \{ getAuthOptions \} from "@/lib/auth/config"\n)',
+     r'\1import { applyRememberChoice, readRememberChoice } from "@/lib/moavi/auth/session" // MOAVI\n',
+     "readRememberChoice } from"),
+    (r"  const opts = await getAuthOptions\(req\)\n  return NextAuth\(opts\)\(req as any, ctx as any\)\n",
+     "  const opts = await getAuthOptions(req)\n"
+     "  // MOAVI: '로그인 상태 유지'를 체크하지 않으면 로그인 쿠키를 브라우저 세션 쿠키로 (본문은 next-auth 가 읽기 전에)\n"
+     "  const remember = await readRememberChoice(req)\n"
+     "  return applyRememberChoice(req, await NextAuth(opts)(req as any, ctx as any), remember)\n",
+     "applyRememberChoice(req, await NextAuth"),
+])
+#   ③ 세션 확인(jwt 콜백): 마지막 요청 후 보안 정책의 세션 시간 제한이 지났으면 만료 (원래는 저장만 되고 적용 안 됨)
+#      거절 문구는 원래 목록의 'Session not valid: idle' 그대로 (조용히 로그인 화면으로)
+patch(FE / "src/lib/auth/config.ts", [
+    (r'(import \{ sessionDurations \} from "\./durations"\n)',
+     r'\1import { isPastPolicyTimeout } from "@/lib/moavi/auth/session" // MOAVI: 보안 정책 세션 시간 제한\n',
+     "import { isPastPolicyTimeout }"),
+    (r"(        throw new Error\(`Session not valid: \$\{reason\}`\)\n      \}\n)",
+     r"\1"
+     "\n      // MOAVI: 설정 > 보안 정책의 세션 시간 제한(분) — 그동안 요청이 없었으면(창을 닫아 둔 경우 등) 만료\n"
+     "      let moaviTimedOut = false\n"
+     "      try {\n"
+     "        moaviTimedOut = await isPastPolicyTimeout(ctx.session?.lastSeenAt, ctx.tenantId)\n"
+     "      } catch {}\n"
+     "      if (moaviTimedOut) throw new Error('Session not valid: idle')\n",
+     "moaviTimedOut = await isPastPolicyTimeout"),
+])
+#   ④ 화면을 열어 둔 채 쓰지 않는 경우: 자동 로그아웃(1분 전 알림) — overlay components/moavi/MoaviIdleLogout.jsx
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"(import MoaviAiFab from '@components/moavi/MoaviAiFab'[^\n]*\n)",
+     r"\1import MoaviIdleLogout from '@components/moavi/MoaviIdleLogout' // MOAVI: 보안 정책 자동 로그아웃\n",
+     "import MoaviIdleLogout"),
+    (r"(\n([ \t]*)\{/\* AI Chat Drawer \*/\}\n)",
+     r"\n\2{/* MOAVI: 보안 정책의 세션 시간 제한 동안 쓰지 않으면 자동 로그아웃 */}\n\2<MoaviIdleLogout />\n\1",
+     "<MoaviIdleLogout />"),
+])
+# 경보 알림음: 화면 위 종 아이콘 옆 (overlay components/moavi/MoaviAlarm.jsx) — 종 메뉴와 같은 경보 목록(오케스트레이터 + BMC)
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"(import MoaviAiFab from '@components/moavi/MoaviAiFab'[^\n]*\n)",
+     r"\1import MoaviAlarm from '@components/moavi/MoaviAlarm' // MOAVI: 경보 알림음" + "\n",
+     "import MoaviAlarm"),
+    (r"(\n([ \t]*)\{/\* Notifications \*/\}\n)",
+     r"\n\2{/* MOAVI: 경보 알림음 — 확인하지 않은 위험(설정 시 주의) 경보가 있으면 소리·탭 제목·브라우저 알림 */}" + "\n"
+     r"\2<MoaviAlarm items={[...notifications, ...bmcNotifications]} />" + "\n" + r"\1",
+     "<MoaviAlarm items="),
+])
+#   ⑤ 보안 정책 화면 안내 문구: 무엇이 적용되는지
+for lang, helper in (
+    ("ko.json", "이 시간 동안 사용하지 않으면 자동 로그아웃 (창을 닫아 둔 시간 포함) · 0 = 제한 없음"),
+    ("en.json", "Signs out after this long without use (including while the window is closed) · 0 = no timeout"),
+):
+    patch(FE / "src/messages" / lang, [
+        (r'"sessionTimeoutHelper": "[^"]*"', f'"sessionTimeoutHelper": "{helper}"', f'"sessionTimeoutHelper": "{helper}"'),
+    ])
+
+# 사이드바 메뉴 숨김: Ctrl+Alt+Shift+M → 관리 키 → 메뉴별 표시/숨김 (모든 사용자에게 적용)
+#   overlay components/moavi/MoaviMenuVisibility.jsx (창·목록), app/api/v1/moavi/menu-visibility (저장·관리 키 확인)
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"(import MoaviIdleLogout from '@components/moavi/MoaviIdleLogout'[^\n]*\n)",
+     r"\1import MoaviMenuVisibility from '@components/moavi/MoaviMenuVisibility' // MOAVI: 사이드바 메뉴 숨김 (단축키)\n",
+     "import MoaviMenuVisibility"),
+    (r"(\n([ \t]*)<MoaviIdleLogout />\n)",
+     r"\1\2<MoaviMenuVisibility />\n",
+     "<MoaviMenuVisibility />"),
+])
+patch(FE / "src/components/layout/vertical/VerticalMenu.jsx", [
+    (r"(import \{ menuData \} from '@menu/menuData'\n)",
+     r"\1import { filterHiddenMenus, useMoaviHiddenMenus } from '@components/moavi/MoaviMenuVisibility' // MOAVI: 숨긴 메뉴\n",
+     "import { filterHiddenMenus, useMoaviHiddenMenus }"),
+    (r"(\n([ \t]*)const t = useTranslations\(\)\n)",
+     r"\1\2const moaviHiddenMenus = useMoaviHiddenMenus()\n",
+     "const moaviHiddenMenus = useMoaviHiddenMenus()"),
+    (r"<GenerateVerticalMenu menuData=\{menuData\(t\)\} />",
+     "<GenerateVerticalMenu menuData={filterHiddenMenus(menuData(t), moaviHiddenMenus)} />",
+     "filterHiddenMenus(menuData(t), moaviHiddenMenus)"),
+])
+
+# AI 정기 점검: MCP 연동에 등록한 외부 시스템(벤더 무관)을 AI 가 주기적으로 점검 → 운영 현황 보고서
+#   화면은 설정 > MCP 연동 안 (overlay components/moavi/McpAiChecks.tsx), 실행·스케줄은 MOAVI 엔진(engine/)
+#   ※ 이전 버전이 알림 화면에 넣었던 'AI 점검' 탭은 되돌림 (이미 적용된 저장소용) + 그 화면 파일 삭제
+alerts_page = FE / "src/app/(dashboard)/operations/alerts/page.tsx"
+if alerts_page.exists():
+    sub_file(alerts_page, r"import MoaviAiCheckPanel, \{ MoaviAiCheckTabLabel \} from '@components/moavi/MoaviAiCheckPanel'[^\n]*\n", "")
+    sub_file(alerts_page, r"\n[ \t]*<Tab label=\{<MoaviAiCheckTabLabel />\} />", "")
+    sub_file(alerts_page, r"\n[ \t]*\{tab === 2 && <MoaviAiCheckPanel />\}", "")
+for old_panel in (FE / "src/components/moavi/MoaviAiCheckPanel.tsx", KIT / "overlay/src/components/moavi/MoaviAiCheckPanel.tsx"):
+    if old_panel.exists():
+        old_panel.unlink()
+        changed.append(str(old_panel.relative_to(ROOT)) + " (삭제)")
+#   AI 정기 점검 실행부(lib/moavi/ai/checks)는 엔진(engine/)으로 옮김 — 서버 시작 때 프론트에서 돌리지 않음
+#   (예전 패치가 넣은 instrumentation-node.ts 의 import·시작 블록은 저장소에서 직접 지웠고, 여기서 다시 넣지 않음)
+
+# 하드웨어(BMC) 감시·알림: 등록한 BMC 를 주기적으로 확인 → 이상 시 대시보드 알림·메일, 복구 시 해제 (overlay lib/moavi/bmc/monitor.ts)
+#   화면은 설정 > 하드웨어(BMC) 아래 카드 (overlay components/moavi/BmcMonitorCard.tsx), 메일은 설정 > 알림 의 SMTP (lib/moavi/mail/smtp.ts)
+#   기준 줄: upstream 의 catalogStore import·'catalog refresher failed' 줄 (예전 AI 점검 줄 기준에서 바꿈)
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ isCatalogAutoUpdateEnabled \} from '@/lib/templates/catalogStore'\n)",
+     r"\1import { startMoaviBmcMonitor } from '@/lib/moavi/bmc/monitor' // MOAVI: 하드웨어(BMC) 감시\n",
+     "import { startMoaviBmcMonitor }"),
+    (r"(console\.error\('\[startup\] catalog refresher failed to start \(non-fatal\):', err\)\n  \}\n)",
+     r"\1\n  try {\n    // MOAVI: 하드웨어(BMC) 감시 — 설정한 주기마다 BMC 를 확인해 이상 시 대시보드 알림·메일\n    startMoaviBmcMonitor()\n  } catch (err) {\n    console.error('[startup] MOAVI BMC monitor failed to start (non-fatal):', err)\n  }\n",
+     "startMoaviBmcMonitor()"),
+])
+#   대시보드 알림 목록·알림 수에 BMC 이상 항목을 합침 (출처 'BMC', provider 테넌트)
+#   노드와 연결되지 않은 BMC 는 제한 없는 사용자(rbacScope === null)에게만 — 하드웨어 위젯과 같은 범위
+patch(FE / "src/app/api/v1/dashboard/route.ts", [
+    (r"(import \{ getSetting \} from \"@/lib/db/settings\"\n)",
+     r'\1import { moaviBmcDashboardAlerts } from "@/lib/moavi/bmc/monitor" // MOAVI: 하드웨어(BMC) 감시' + "\n"
+     r'import { requestIsEnglish } from "@/lib/moavi/i18n"' + "\n",
+     "import { moaviBmcDashboardAlerts }"),
+    (r"\n([ \t]*)const severityOrder: Record<string, number> = \{ crit: 0, warn: 1, info: 2 \}\n",
+     r"\n\1// MOAVI: 하드웨어(BMC) 감시의 현재 이상 항목 (provider 테넌트)\n"
+     r"\1if (tenantId === 'default') {\n"
+     r"\1  alerts.push(...(await moaviBmcDashboardAlerts(requestIsEnglish(req), rbacScope === null).catch(() => [])))\n"
+     r"\1}\n\n"
+     r"\1const severityOrder: Record<string, number> = { crit: 0, warn: 1, info: 2 }\n",
+     "moaviBmcDashboardAlerts(requestIsEnglish(req)"),
+])
+
+#   대시보드 알림 목록·경보 숫자에 VM 상태 감시 경보도 (예기치 않은 종료·응답 없음·의심·재시작 — overlay lib/moavi/vmhealth/dashboard.ts)
+#   권한 필터를 거친 화면용 목록(filteredAlerts)에만 더함 — 원래 제품의 경보 DB 동기화에는 넣지 않음 (경보 화면은 MOAVI 쪽에서 이미 합침)
+patch(FE / "src/app/api/v1/dashboard/route.ts", [
+    (r'(import \{ moaviBmcDashboardAlerts \} from "@/lib/moavi/bmc/monitor"[^\n]*\n)',
+     r'\1import { moaviVmDashboardAlerts } from "@/lib/moavi/vmhealth/dashboard" // MOAVI: VM 상태 감시' + "\n",
+     "import { moaviVmDashboardAlerts }"),
+    (r"(\n([ \t]*)const filteredAlerts = mergeAndFilterDashboardAlerts\(\{\n[\s\S]*?\n\2\}\)\n)",
+     r"\1\2// MOAVI: VM 상태 감시 경보 — 알림 목록·경보 숫자 위젯에도 (그 VM 조회 권한, 삭제·음소거 제외)" + "\n"
+     r"\2if (tenantId === 'default') {" + "\n"
+     r"\2  filteredAlerts.push(...(await moaviVmDashboardAlerts(userId, tenantId, requestIsEnglish(req)).catch(() => [])))" + "\n"
+     r"\2  filteredAlerts.sort((a: any, b: any) => ((({ crit: 0, warn: 1, info: 2 }) as any)[a.severity] ?? 2) - ((({ crit: 0, warn: 1, info: 2 }) as any)[b.severity] ?? 2))" + "\n"
+     r"\2}" + "\n",
+     "moaviVmDashboardAlerts(userId"),
+])
+
+#   상단 알림(종)에도 BMC 이상 항목 — 목록·숫자·위험/주의 집계 (overlay hooks/useMoaviBmcAlerts.ts, components/moavi/MoaviBmcNotifItem.jsx,
+#   api/v1/moavi/hardware/alerts). 백엔드 알림이 아니므로 확인·삭제 버튼 없이, 누르면 노드(또는 설정 > 하드웨어(BMC))로 이동
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"(import \{ useActiveAlerts, useVersionCheck[^\n]*\n)",
+     r"\1import { useMoaviBmcAlerts } from '@/hooks/useMoaviBmcAlerts' // MOAVI: 하드웨어(BMC) 감시" + "\n"
+     r"import MoaviBmcNotifItem, { moaviBmcNotifications } from '@components/moavi/MoaviBmcNotifItem' // MOAVI" + "\n",
+     "import { useMoaviBmcAlerts }"),
+    (r"(\n([ \t]*)const \{ data: alertsResponse, mutate: \w+ \} = useActiveAlerts\([^\n]*\n)",  # v1.4.12: mutateAlerts → mutateAlertRows
+     r"\1\2// MOAVI: 하드웨어(BMC) 감시 이상 항목 (provider 테넌트)" + "\n"
+     r"\2const { data: moaviBmcResp } = useMoaviBmcAlerts(isProviderTenant && canViewAlerts)" + "\n",
+     "useMoaviBmcAlerts(isProviderTenant"),
+    # v1.5.1~ 주석이 '(reports + update + …)'
+    (r"\n([ \t]*)(// Combined notifications \((?:reports \+ )?update \+ node limit \+ license \+ DRS \+ alerts\))\n",
+     r"\n\1// MOAVI: 하드웨어(BMC) 감시" + "\n"
+     r"\1const bmcNotifications = moaviBmcNotifications(moaviBmcResp)" + "\n\n"
+     r"\1\2" + "\n",
+     "const bmcNotifications = moaviBmcNotifications"),
+    (r"\n([ \t]*)\.\.\.drsNotifications,\n([ \t]*)\.\.\.notifications\n",
+     r"\n\1...drsNotifications,\n\1...bmcNotifications, // MOAVI\n\2...notifications\n",
+     "...bmcNotifications, // MOAVI"),
+    (r"(const totalNotifCount = notifCount \+[^\n]*\+ drsCount)\n",
+     r"\1 + bmcNotifications.length // MOAVI: BMC" + "\n",
+     "+ drsCount + bmcNotifications.length"),
+    (r"(\n\s*crit: notifStats\.crit \+[^\n]*?)(,\n)",
+     r"\1 + bmcNotifications.filter(b => b.severity === 'crit').length\2",
+     "+ bmcNotifications.filter(b => b.severity === 'crit')"),
+    (r"(\n\s*warn: notifStats\.warn \+[^\n]*?)(,\n)",
+     r"\1 + bmcNotifications.filter(b => b.severity === 'warn').length\2",
+     "+ bmcNotifications.filter(b => b.severity === 'warn')"),
+    (r"\n([ \t]*)const \{ icon, color \} = getAlertIcon\(notif\)\n",
+     r"\n\1// MOAVI: 하드웨어(BMC) 감시 항목" + "\n"
+     r"\1if (notif.isMoaviBmc) {" + "\n"
+     r"\1  return <MoaviBmcNotifItem key={notif.id} notif={notif} timeAgo={timeAgo} onOpen={href => { setNotifAnchor(null); router.push(href) }} />" + "\n"
+     r"\1}" + "\n\n"
+     r"\1const { icon, color } = getAlertIcon(notif)" + "\n",
+     "if (notif.isMoaviBmc)"),
+])
+
+#   하드웨어(BMC) 알림 메일 설정은 설정 > 알림 안의 구역으로 (SMTP·기본 받는 사람과 한 곳) — overlay components/moavi/MoaviBmcMailSettings.tsx
+#   '알림 종류' 카드 다음, '필터' 카드 앞. 관리자·provider 테넌트가 아니면 구역이 그려지지 않음
+patch(FE / "src/components/settings/NotificationsTab.jsx", [
+    (r"(import NumericTextField from '@/components/ui/NumericTextField'\n)",
+     r"\1import MoaviBmcMailSettings from '@/components/moavi/MoaviBmcMailSettings' // MOAVI: 하드웨어(BMC) 알림 메일" + "\n",
+     "import MoaviBmcMailSettings"),
+    (r"\n([ \t]*)\{/\* Section Filtres \*/\}\n",
+     r"\n\1{/* MOAVI: 하드웨어(BMC) 알림 메일 — 위의 SMTP·기본 받는 사람을 사용 */}" + "\n"
+     r"\1<MoaviBmcMailSettings />" + "\n\n"
+     r"\1{/* Section Filtres */}" + "\n",
+     "<MoaviBmcMailSettings />"),
+])
+
+#   인벤토리 노드 요약에 '하드웨어 상태 (BMC)' — VMware 호스트 요약처럼 상태·한 줄 요약, 이상이면 무엇이 이상인지(원인·BMC 이벤트 로그)
+#   시스템 정보 칸의 '가동 시간' 다음 (overlay components/moavi/MoaviNodeHardware.jsx, api/v1/moavi/hardware/node)
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/components/InventorySummary.tsx", [
+    (r"(import UsageBar from './UsageBar'\n)",
+     r"\1import MoaviNodeHardware from '@/components/moavi/MoaviNodeHardware' // MOAVI: 노드 하드웨어 상태 (BMC)" + "\n",
+     "import MoaviNodeHardware"),
+    (r"(\{formatUptime\(hostInfo\.uptime\)\}</Typography>\n[ \t]*</Box>\n[ \t]*</Box>\n[ \t]*\) : null\}\n)([ \t]*)(</Stack>)",
+     r"\1\2  {/* MOAVI: 하드웨어 상태 (BMC) — 연결된 BMC 가 있을 때 */}" + "\n"
+     r"\2  {connId && nodeName ? <MoaviNodeHardware connId={connId} nodeName={nodeName} iconColor={primaryColor} /> : null}" + "\n"
+     r"\2\3",
+     "<MoaviNodeHardware connId"),
+])
+# v1.5.1~ InventorySummary 가 connId·nodeName 을 받지 않음 (구독 블록이 다른 곳으로 옮겨감) → 하드웨어 상태 표시용으로 다시 넘김
+_isum = fe_path(FE / "src/app/(dashboard)/infrastructure/inventory/components/InventorySummary.tsx")
+if _isum.exists() and not re.search(r"\n  connId\?: string\n", _isum.read_text(encoding="utf-8")):
+    patch(_isum, [
+        (r"\n  nodeVms,\n\}: \{\n",
+         "\n  nodeVms,\n  connId, // MOAVI: 하드웨어 상태 (BMC)\n  nodeName, // MOAVI\n}: {\n  connId?: string // MOAVI\n  nodeName?: string // MOAVI\n",
+         "connId, // MOAVI: 하드웨어 상태"),
+    ])
+    patch(FE / "src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx", [
+        (r"(\n([ \t]*)nodeVms=\{selection\?\.type === 'node' \? data\.vmsData : undefined\}\n)",
+         r"\1\2connId={selection?.type === 'node' ? parseNodeId(selection.id).connId : undefined} /* MOAVI: 하드웨어 상태 (BMC) */" + "\n"
+         r"\2nodeName={selection?.type === 'node' ? parseNodeId(selection.id).node : undefined}" + "\n",
+         "undefined} /* MOAVI: 하드웨어 상태 (BMC) */"),
+    ])
+
+#   인벤토리 트리: 노드 이름 옆에 하드웨어(BMC) 이상 아이콘 (이상일 때만, 주의 주황·위험 빨강, 마우스를 올리면 내용)
+#   overlay components/moavi/MoaviHwBadge.jsx — 상단 알림과 같은 데이터. 클러스터·단독 노드·테넌트 트리의 노드 항목 모두
+_tree = FE / "src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx"
+patch(_tree, [
+    (r"(import \{ StatusIcon, NodeIcon, ClusterIcon, getVmIcon \} from './components/TreeIcons'\n)",
+     r"\1import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 노드 하드웨어(BMC) 이상 표시" + "\n",
+     "import MoaviHwBadge"),
+])
+sub_file(_tree,
+         r"(<NodeIcon status=\{n\.status\} maintenance=\{n\.maintenance\} size=\{16\} />\n([ \t]*)<span style=\{\{ fontSize: 13 \}\}>\{(?:clu\.name|n\.node)\}</span>\n)(?![ \t]*<MoaviHwBadge)",
+         r"\1\2<MoaviHwBadge connId={clu.connId} node={n.node} />" + "\n")
+if "<MoaviHwBadge connId" not in _tree.read_text(encoding="utf-8"):
+    print("::warning::InventoryTree.tsx: 노드 하드웨어 이상 표시(MoaviHwBadge)를 넣을 자리를 찾지 못함")
+
+#   노드 상태가 보이는 곳 어디서나 하드웨어(BMC) 이상 표시 — 노드 아이콘(NodeIcon) 오른쪽 위 느낌표 (overlay components/moavi/MoaviHwDot.jsx)
+#   NodeIcon 에 hwNode·hwConn 을 받게 하고, 노드 이름·연결을 아는 곳에서 넘김. 노드 아이콘을 쓰지 않는 대시보드 위젯은 이름 옆 아이콘(MoaviHwBadge)
+_icons = FE / "src/app/(dashboard)/infrastructure/inventory/components/TreeIcons.tsx"
+patch(_icons, [
+    (r"(import \{ vmIconOpacity \} from '\.\./helpers'\n)",
+     r"\1import MoaviHwDot from '@/components/moavi/MoaviHwDot' // MOAVI: 하드웨어(BMC) 이상 표시" + "\n",
+     "import MoaviHwDot"),
+    (r"export function NodeIcon\(\{ status, maintenance, size = 16 \}: \{ status\?: string; maintenance\?: string; size\?: number \}\)",
+     "export function NodeIcon({ status, maintenance, size = 16, hwNode, hwConn }: { status?: string; maintenance?: string; size?: number; hwNode?: string; hwConn?: string })",
+     "hwNode, hwConn }"),
+    (r"(\{dotIcon\}\n[ \t]*</Box>\n)([ \t]*)(</Box>)",
+     r"\1\2  {/* MOAVI: 하드웨어(BMC) 이상 — 노드 이름을 넘긴 곳만 */}" + "\n"
+     r"\2  {hwNode ? <MoaviHwDot node={hwNode} connId={hwConn} size={size} /> : null}" + "\n"
+     r"\2\3",
+     "<MoaviHwDot node={hwNode}"),
+])
+# NodeIcon 을 쓰는 곳: (파일, 원래 태그 정규식, 붙일 속성)
+_HW_SITES = [
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx",
+     r"<NodeIcon status=\{data\.status === 'crit' \? 'offline' : 'online'\} maintenance=\{data\.hostInfo\?\.maintenance\} size=\{22\}",
+     " hwConn={selection?.type === 'node' ? parseNodeId(selection.id).connId : undefined} hwNode={selection?.type === 'node' ? parseNodeId(selection.id).node : undefined}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<NodeIcon status=\{nodeData\?\.status\} maintenance=\{nodeData\?\.maintenance\} size=\{14\}",
+     " hwConn={entity.connId} hwNode={entity.node}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<NodeIcon status=\{n\.status\} size=\{16\}(?= />\n[ \t]*<span style=\{\{ fontSize: 13, opacity: n\.status)",
+     " hwConn={cs.connId} hwNode={n.node}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<NodeIcon status=\{nodeStatus \|\| 'online'\} size=\{16\}(?= />\n[ \t]*<span style=\{\{ fontSize: 13 \}\}>\{node\}</span>)",
+     " hwConn={cId} hwNode={node}"),
+    ("src/components/layout/shared/CommandPalette.jsx",
+     r"<NodeIcon status=\{node\.status\} maintenance=\{node\.maintenance\} size=\{18\}",
+     " hwConn={node.connId} hwNode={node.node}"),
+    ("src/components/mydc/HostsCard.tsx",
+     r"<NodeIcon status=\{h\.status\} maintenance=\{h\.maintenance\} size=\{16\}",
+     " hwConn={h.connId} hwNode={h.node}"),
+    ("src/components/VmsTable.tsx",
+     r"<NodeIcon status=\{nodeSt\} size=\{14\}",
+     " hwConn={params.row.connId} hwNode={params.row.node}"),
+]
+for _rel, _pat, _attrs in _HW_SITES:
+    _p = fe_path(FE / _rel)
+    _t = _p.read_text(encoding="utf-8")
+    if _attrs.strip() in _t:
+        continue
+    _n = len(re.findall(_pat, _t))
+    if _n != 1:
+        print(f"::warning::{_rel}: 노드 아이콘 하드웨어 표시 자리를 찾지 못함 ({_n}곳) → {_pat[:60]}")
+        continue
+    sub_file(_p, "(" + _pat + ")", lambda m, a=_attrs: m.group(1) + a, count=1)
+# 대시보드 노드 위젯 (노드 아이콘 대신 직접 그린 로고) — 이름 옆에 아이콘
+for _rel, _imp_pat, _pat, _repl, _marker in [
+    ("src/components/dashboard/widgets/NodesTableWidget.jsx",
+     r"(import \{ widgetColors \} from './themeColors'\n)",
+     r"(<Typography variant='body2' sx=\{\{ fontWeight: 700, fontSize: '0\.8571rem' \}\}>\{node\.name\}</Typography>\n)",
+     r"\1" + "                    <MoaviHwBadge connId={node.connId} node={node.name} />\n",
+     "<MoaviHwBadge connId={node.connId} node={node.name}"),
+    ("src/components/dashboard/widgets/NodesGaugesWidget.jsx",
+     r"(import CircularGauge from './CircularGauge'\n)",
+     r"(\n[ \t]*\{node\.name\}\n[ \t]*</Typography>\n)",
+     r"\1" + "        <MoaviHwBadge connId={node.connId} node={node.node || node.name} />\n",
+     "<MoaviHwBadge connId={node.connId} node={node.node || node.name}"),
+    ("src/components/dashboard/widgets/UptimeNodesWidget.jsx",
+     r"(import \{ widgetColors \} from './themeColors'\n)",
+     r"(\n[ \t]*\{node\.name\}\n[ \t]*</Typography>\n)",
+     r"\1" + "              <MoaviHwBadge connId={node.connId} node={node.name} />\n",
+     "<MoaviHwBadge connId={node.connId} node={node.name}"),
+]:
+    _p = fe_path(FE / _rel)
+    if not _p.exists():
+        print(f"::warning::{_rel}: 파일 없음 — 하드웨어 표시 생략")
+        continue
+    patch(_p, [
+        (_imp_pat, r"\1import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시" + "\n", "import MoaviHwBadge"),
+        (_pat, _repl, _marker),
+    ])
+
+#   클러스터 아이콘(ClusterIcon)도 — 그 클러스터 노드 중 하나라도 하드웨어 이상이면 느낌표, 도움말에 노드별 내용
+#   (트리의 클러스터 항목·보기 모드별 목록·네트워크 트리·클러스터 상세 머리). MoaviHwDot 에 connId 만 넘기면 클러스터 전체
+patch(_icons, [
+    (r"export function ClusterIcon\(\{ nodes, size = 14 \}: \{ nodes: \{ status\?: string \}\[\]; size\?: number \}\)",
+     "export function ClusterIcon({ nodes, size = 14, hwConn }: { nodes: { status?: string }[]; size?: number; hwConn?: string })",
+     "size = 14, hwConn }"),
+    (r"(\n[ \t]*bgcolor: dotColor,\n[ \t]*border: '1\.5px solid', borderColor: 'background\.paper',\n[ \t]*display: 'flex', alignItems: 'center', justifyContent: 'center',\n[ \t]*\}\} />\n)([ \t]*)(</Box>)",
+     r"\1\2  {/* MOAVI: 하드웨어(BMC) 이상 — 이 클러스터 노드 중 하나라도 (연결 ID 를 넘긴 곳만) */}" + "\n"
+     r"\2  {hwConn ? <MoaviHwDot connId={hwConn} size={size} /> : null}" + "\n"
+     r"\2\3",
+     "<MoaviHwDot connId={hwConn}"),
+])
+#   노드 아이콘을 쓰지만 앞에서 빠졌던 곳: 트리 '호스트별' 보기 머리, 검색 중 VM 줄의 노드 표시
+#   (파일, 원래 태그 정규식, 붙일 속성) — _HW_SITES 와 같은 방식
+_HW_SITES2 = [
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx",
+     r"<ClusterIcon nodes=\{data\.nodesData\?\.map\(\(n: any\) => \(\{ status: n\.status \}\)\) \|\| \[\]\} size=\{22\}",
+     " hwConn={selection?.type === 'cluster' ? selection.id : undefined}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<ClusterIcon nodes=\{clu\?\.nodes \|\| \[\]\} size=\{14\}",
+     " hwConn={entity.connId}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<ClusterIcon nodes=\{clu\.nodes\}(?= />)",
+     " hwConn={clu.connId}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<ClusterIcon nodes=\{clusters\.find\(c => c\.connId === cId\)\?\.nodes \|\| \[\]\}",
+     " hwConn={cId}"),
+    ("src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+     r"<NodeIcon status=\{host\.status \|\| 'online'\} size=\{16\}",
+     " hwConn={host.key.split(':')[0]} hwNode={host.node}"),
+    ("src/app/(dashboard)/infrastructure/inventory/components/VmItem.tsx",
+     r"<NodeIcon status=\{nodeStatus\} size=\{14\}",
+     " hwConn={connId} hwNode={node}"),
+]
+for _rel, _pat, _attrs in _HW_SITES2:
+    _p = fe_path(FE / _rel)
+    _t = _p.read_text(encoding="utf-8")
+    if re.search(re.sub(r"\(\?=.*\)$", "", _pat) + re.escape(_attrs), _t):  # 이미 붙임 (같은 속성이 다른 줄에 있을 수 있어 자리로 확인)
+        continue
+    _n = len(re.findall(_pat, _t))
+    if _n != 1:
+        print(f"::warning::{_rel}: 하드웨어 표시 자리를 찾지 못함 ({_n}곳) → {_pat[:60]}")
+        continue
+    sub_file(_p, "(" + _pat + ")", lambda m, a=_attrs: m.group(1) + a, count=1)
+#   클러스터 상세의 노드 목록 (노드 탭·업데이트의 노드 상태·클러스터 구성의 노드) — 아이콘을 직접 그려서 이름 옆에 아이콘(MoaviHwBadge)
+_ctabs = FE / "src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx"
+patch(_ctabs, [
+    (r"(import DOMPurify from 'dompurify'\n)",
+     r"\1import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 노드 하드웨어(BMC) 이상 표시" + "\n",
+     "import MoaviHwBadge"),
+    (r"(\n([ \t]*)<Typography fontWeight=\{600\}>\{node\.name\}</Typography>\n)(?=[ \t]*<Chip \n?[ \t]*size=\"small\" \n?[ \t]*label=\{`\$\{nodeVms\.length\} VMs`\})",
+     r"\1\2<MoaviHwBadge connId={connId} node={node.name} />" + "\n",
+     "<MoaviHwBadge connId={connId} node={node.name} />\n"),
+    (r"(\n([ \t]*)<Typography variant=\"body2\" fontWeight=\{600\}>\{node\.node\}</Typography>\n)",
+     r"\1\2<MoaviHwBadge connId={connId} node={node.node} />" + "\n",
+     "<MoaviHwBadge connId={connId} node={node.node} />"),
+    (r"(\n([ \t]*)\{node\.name\}\n)([ \t]*\{node\.local && <Chip)",
+     r"\1\2<MoaviHwBadge connId={connId} node={node.name} size={13} />" + "\n" r"\3",
+     "<MoaviHwBadge connId={connId} node={node.name} size={13} />"),
+])
+
+#   토폴로지 화면 — 서버(호스트)·클러스터 상자 이름 옆 하드웨어(BMC) 이상 아이콘(클러스터는 노드 중 하나라도),
+#   오른쪽 상세 창(호스트)에 인벤토리 노드 요약과 같은 '하드웨어 상태 (BMC)' 블록, 지도 보기 상세 창의 클러스터·노드 목록에도 아이콘
+_TOPO = FE / "src/app/(dashboard)/infrastructure/topology/components"
+_HWB_IMPORT = r"\1import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시" + "\n"
+patch(_TOPO / "nodes/HostNode.tsx", [
+    (r"(import \{ getStatusColor, getStatusBorderColor, getResourceStatus \} from '\.\./\.\./lib/topologyColors'\n)", _HWB_IMPORT, "import MoaviHwBadge"),
+    (r"(\n([ \t]*)<Typography variant='body2' fontWeight=\{600\} noWrap sx=\{\{ flex: 1, fontSize: '0\.8rem' \}\}>\n[ \t]*\{d\.label\}\n[ \t]*</Typography>\n)",
+     r"\1\2<MoaviHwBadge connId={d.connectionId} node={d.nodeName} size={14} />" + "\n",
+     "<MoaviHwBadge connId={d.connectionId} node={d.nodeName}"),
+])
+patch(_TOPO / "nodes/ClusterNode.tsx", [
+    (r"(import \{ getStatusColor, getStatusBorderColor \} from '\.\./\.\./lib/topologyColors'\n)", _HWB_IMPORT, "import MoaviHwBadge"),
+    (r"(\n([ \t]*)<Typography variant='body2' fontWeight=\{700\} noWrap sx=\{\{ flex: 1 \}\}>\n[ \t]*\{d\.label\}\n[ \t]*</Typography>\n)",
+     r"\1\2<MoaviHwBadge connId={d.connectionId} size={15} />" + "\n",
+     "<MoaviHwBadge connId={d.connectionId} size={15}"),
+])
+patch(_TOPO / "TopologyDetailsSidebar.tsx", [
+    (r"(import ChartContainer from '@/components/ChartContainer'\n)",
+     r"\1import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시" + "\n"
+     r"import MoaviNodeHardware from '@/components/moavi/MoaviNodeHardware' // MOAVI: 노드 하드웨어 상태 (BMC)" + "\n",
+     "import MoaviNodeHardware"),
+    # 클러스터 상세: 이름 옆 (노드 중 하나라도 이상이면)
+    (r"(\n([ \t]*)<Typography variant='subtitle1' fontWeight=\{700\}>\n[ \t]*\{data\.label\}\n[ \t]*</Typography>\n)(?=[ \t]*</Box>\n[ \t]*<Typography variant='caption' color='text\.secondary' display='block' sx=\{\{ mb: 1\.5 \}\}>\n[ \t]*\{data\.host\})",
+     r"\1\2<MoaviHwBadge connId={data.connectionId} size={16} />" + "\n",
+     "<MoaviHwBadge connId={data.connectionId} size={16}"),
+    # 호스트 상세: 이름 옆 아이콘 + 가동 시간 아래 하드웨어 상태 블록
+    (r"(\n([ \t]*)<Typography variant='subtitle1' fontWeight=\{700\}>\n[ \t]*\{data\.label\}\n[ \t]*</Typography>\n)(?=[ \t]*</Box>\n[ \t]*<Divider sx=\{\{ mb: 1\.5 \}\} />\n\n[ \t]*\{/\* Stats row \*/\})",
+     r"\1\2<MoaviHwBadge connId={data.connectionId} node={data.nodeName} size={16} />" + "\n",
+     "<MoaviHwBadge connId={data.connectionId} node={data.nodeName} size={16}"),
+    (r"(\n([ \t]*)\{/\* Performance section \(collapsible\) \*/\}\n)",
+     "\n" r"\2{/* MOAVI: 하드웨어 상태 (BMC) — 연결된 BMC 가 있을 때만 */}" "\n"
+     r"\2<Box sx={{ mb: 1.5 }}><MoaviNodeHardware connId={data.connectionId} nodeName={data.nodeName} iconColor='var(--mui-palette-primary-main)' /></Box>" "\n" r"\1",
+     "<MoaviNodeHardware connId={data.connectionId}"),
+])
+patch(_TOPO / "GeoDetailsSidebar.tsx", [
+    (r"(import ChartContainer from '@/components/ChartContainer'\n)", _HWB_IMPORT, "import MoaviHwBadge"),
+    (r"function NodeRow\(\{ node, trends \}: \{ node: InventoryNode; trends\?: TrendPoint\[\] \}\)",
+     "function NodeRow({ node, trends, connId }: { node: InventoryNode; trends?: TrendPoint[]; connId?: string })",
+     "trends, connId }"),
+    (r"(\n([ \t]*)<Typography variant='body2' fontWeight=\{600\} sx=\{\{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' \}\}>\n[ \t]*\{node\.node\}\n[ \t]*</Typography>\n)",
+     r"\1\2<MoaviHwBadge connId={connId} node={node.node} size={13} />" + "\n",
+     "<MoaviHwBadge connId={connId} node={node.node}"),
+    (r"<NodeRow key=\{node\.node\} node=\{node\} trends=\{nodeTrends\[node\.node\]\} />",
+     "<NodeRow key={node.node} node={node} trends={nodeTrends[node.node]} connId={cluster.id} />",
+     "connId={cluster.id} />"),
+    (r"(\n([ \t]*)<Typography variant='subtitle2' fontWeight=\{700\} noWrap>\n[ \t]*\{cluster\.name\}\n[ \t]*</Typography>\n)",
+     r"\1\2<MoaviHwBadge connId={cluster.id} size={15} />" + "\n",
+     "<MoaviHwBadge connId={cluster.id} size={15}"),
+])
+
+# ── MOAVI 화면 구성 (원래 제품과 다르게 보이게) ─────────────────────────────────────────────
+#   ① 메뉴: 운영자 업무 순서로 다시 묶음 (overlay @menu/moaviMenu.js — 항목별 권한·라이선스 조건은 그대로)
+#   ② 사이드바: 네이비 (반쯤 어두운 메뉴·다크 모드일 때 — 사이드바 안의 배경 색 변수만 바꿔 그림자·경계도 같은 색)
+#   ③ 홈 대시보드 기본 배치 (관제 순서): 운영 현황 숫자 → VM 상태 현황·하드웨어 상태·경보 → 클러스터·스토리지·백업 → 성능·자원·GPU
+#      provider(기본) 테넌트도 처음부터 이 배치 (원래는 빈 화면). 저장된 배치가 있는 사용자는 그대로 — 대시보드 '프리셋 > Default' 로 바꿀 수 있음
+patch(FE / "src/@menu/menuData.js", [
+    (r"\A", "import { moaviMenu } from './moaviMenu' // MOAVI: 메뉴를 업무 순서로 다시 묶음\n\n", "import { moaviMenu }"),
+    # v1.5.1~ menuData.ts: (t: (key: string) => string = key => key): MenuDataItem[] => [  — 머리 부분은 그대로 두고 이름만 바꿈
+    (r"export const menuData = ([^\n]*?) => \[\n", r"const upstreamMenuData = \1 => [\n", "const upstreamMenuData"),
+])
+_md = fe_path(FE / "src/@menu/menuData.js")   # v1.5.1~ .ts
+if "export const menuData = (t = (key) => key) => moaviMenu(" not in _md.read_text(encoding="utf-8"):
+    _md.write_text(_md.read_text(encoding="utf-8").rstrip("\n") + "\n\n// MOAVI: 업무 순서 메뉴 (overlay @menu/moaviMenu.js)\nexport const menuData = (t = (key) => key) => moaviMenu(upstreamMenuData(t), t)\n", encoding="utf-8")
+    changed.append(str(_md.relative_to(ROOT)))
+_NAV_KEYS = {
+    "ko.json": {"moaviResources": "자원 관리", "moaviProtection": "보호·복구", "moaviMonitoring": "모니터링·보고", "moaviAutomation": "자동화·최적화", "moaviHardware": "하드웨어 상태 (BMC)"},
+    "en.json": {"moaviResources": "Resources", "moaviProtection": "Protection & Recovery", "moaviMonitoring": "Monitoring & Reports", "moaviAutomation": "Automation", "moaviHardware": "Hardware Health (BMC)"},
+}
+for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+    _keys = _NAV_KEYS.get(_lang, _NAV_KEYS["en.json"])
+    _ins = "".join(f'"{k}": "{v}",\\n\\2' for k, v in _keys.items())
+    patch(FE / "src/messages" / _lang, [
+        (r'(\n  "navigation": \{\n)(\s*)', r"\1\2" + _ins, '"moaviResources": "'),
+    ])
+
+# 좁은 창에서 잘리던 곳 (화면 배치가 창 폭 기준이라, 트리 때문에 상세 영역이 좁아도 가로 배치가 유지돼 넘친 부분이 잘림)
+#   ① VM 상단 줄(이름·VMID·노드·태그·작업 버튼): 한 줄 고정 → 모자라면 다음 줄로
+#   ② VM 요약(자원 막대·IP·QEMU-GA·HA | 콘솔 미리보기): 콘솔 360px 고정 가로 배치 → 상세 영역이 좁으면 콘솔이 아래로
+#   ③ 클러스터 요약 DRS 권고: 이유가 '…' 로 잘림 → 마우스를 올리면 전체 문구
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx", [
+    (r"<Box sx=\{\{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 \}\}>(\n\s*\{/\* Back \*/\})",
+     r"<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flexWrap: 'wrap', rowGap: 0.5 /* MOAVI: 좁으면 다음 줄로 */ }}>\1",
+     "MOAVI: 좁으면 다음 줄로"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/components/InventorySummary.tsx", [
+    (r"(flexDirection: \{ xs: 'column', md: 'row' \},\n)(\s*\}\}\n\s*>\n\s*<Box\n\s*sx=\{\{\n\s*)flex: 1,\n(\s*)minWidth: 0,\n\s*flexShrink: 0,\n",
+     r"\1              flexWrap: 'wrap', // MOAVI: 상세 영역이 좁으면 콘솔 미리보기를 아래로\n\2flex: '1 1 420px',\n\3minWidth: 0,\n",
+     "MOAVI: 상세 영역이 좁으면 콘솔 미리보기를 아래로"),
+    (r"<Box sx=\{\{ width: consoleWidth, flex: '0 0 auto', display: 'flex', flexDirection: 'column' \}\}>",
+     "<Box sx={{ width: consoleWidth, flex: '0 1 auto', minWidth: 260, minHeight: 210, display: 'flex', flexDirection: 'column' /* MOAVI: 좁은 창 */ }}>",
+     "MOAVI: 좁은 창"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx", [
+    (r"<Typography variant=\"body2\" fontWeight=\{600\} noWrap sx=\{\{ flex: 1, minWidth: 0, fontSize: '0\.8rem' \}\}>(\n\s*\{rec\.vm_name)",
+     "<Typography variant=\"body2\" fontWeight={600} noWrap title={rec.reason} sx={{ flex: 1, minWidth: 0, fontSize: '0.8rem' /* MOAVI: 잘린 이유 전체 */ }}>\\1",
+     "MOAVI: 잘린 이유 전체"),
+])
+#   ④ 차트(recharts): 그려진 폭(px)이 그리드 칸의 최소 폭이 돼, 창을 줄여도 칸이 안 줄고 넘침(다른 화면 갔다 오면 정상)
+#      → 차트 감싼 칸이 내용 폭을 최소 폭으로 쓰지 않게 해 창 폭을 따라 다시 그리게 함
+patch(FE / "src/app/globals.css", [
+    (r"\Z",
+     "\n/* MOAVI: 창을 줄이면 차트도 따라 줄게 (그려진 폭에 칸이 묶이지 않게) */\n:has(> .recharts-wrapper) { contain: inline-size; }\n",
+     "MOAVI: 창을 줄이면 차트도 따라 줄게"),
+])
+
+# 왼쪽 주 메뉴: 묶음(자원 관리·보호·복구…) 구분이 잘 안 보이던 것 → 묶음 제목 강조 (2026-11-03 시안 A)
+#   제목을 강조색·굵게, 묶음 위에 구분선과 여백, 묶음 안 항목은 살짝 들여씀. 펼친 메뉴에서만 (접힌 메뉴는 아이콘만 — 원래대로)
+#   남색 메뉴(반쯤 어두운 메뉴·어두운 화면 = [data-dark])는 하늘색, 흰 메뉴는 브랜드 블루
+MENU_GROUP_CSS = """
+/* MOAVI: 왼쪽 메뉴 묶음 제목 강조 (묶음 구분) */
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menusection-root { margin-block-start: 0.875rem; }
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menu-section-content {
+  color: var(--mui-palette-primary-main) !important; border-block-start: 1px solid var(--mui-palette-divider);
+  margin-inline: 0.75rem; padding-block: 0.75rem 0.25rem !important; gap: 0 !important;
+}
+:is([data-dark] .ts-vertical-nav-root, .ts-vertical-nav-root[data-dark]):is(:not(.ts-collapsed), .ts-hovered) .ts-menu-section-content { color: #7DD3FC !important; }
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menu-section-content::before,
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menu-section-content::after,
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menu-section-content .ts-menu-icon { display: none; }
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menu-section-label { font-weight: 600; letter-spacing: 0.02em; }
+.ts-vertical-nav-root:is(:not(.ts-collapsed), .ts-hovered) .ts-menusection-root .ts-menuitem-root { margin-inline-start: 0.375rem; }
+"""
+patch(FE / "src/app/globals.css", [
+    (r"\Z", MENU_GROUP_CSS, "MOAVI: 왼쪽 메뉴 묶음 제목 강조"),
+])
+
+# 설정 화면 (v1.4.13~): 왼쪽 묶음 메뉴(SettingsNav) 대신 위쪽 탭 한 줄 (overlay MoaviSettingsTabs.jsx — 같은 props)
+#   왼쪽 주 메뉴와 겹쳐 사이드바가 두 겹이고 작업 영역이 좁던 것 → v1.4.12 처럼 (2026-11-03 사용자 선택)
+if UP >= (1, 4, 13):
+    patch(FE / "src/app/(dashboard)/settings/page.jsx", [
+        (r"import SettingsNav from '@/components/settings/SettingsNav'\n",
+         "import SettingsNav from '@/components/moavi/MoaviSettingsTabs' // MOAVI: 위쪽 탭 (왼쪽 묶음 메뉴 대신)\n",
+         "@/components/moavi/MoaviSettingsTabs"),
+        (r"(<CardContent sx=\{\{ height: '100%', display: 'flex', flexDirection: )\{ xs: 'column', md: 'row' \}",
+         r"\1'column' /* MOAVI: 탭이 위 */", "flexDirection: 'column' /* MOAVI: 탭이 위 */"),
+        # 설정 내용 영역에 이름표 → 아래 SETTINGS_CSS (카드 구분·설명 접기·칸 간격)
+        (r"<Box sx=\{\{ flex: 1, minWidth: 0, overflow: 'auto', p: 3 \}\}>",
+         "<Box className='moavi-settings-body' sx={{ flex: 1, minWidth: 0, overflow: 'auto', p: 3 }}>",
+         "className='moavi-settings-body'"),
+        (r"label: 'Tenants',", "label: useLocale() === 'ko' ? '테넌트' : 'Tenants',", "'테넌트' : 'Tenants'"),
+    ])
+
+# 설정 화면 가독성 (2026-11-03): 다크·라이트 모두 화면 색 변수(MUI)로 — 테마를 바꿔도 대비 유지
+#   ① 내용 영역은 바탕색, 묶음(카드)은 종이색 + 테두리 + 왼쪽 강조 띠 → 묶음끼리 구분
+#   ② 입력칸 아래 설명은 그 칸을 입력할 때만 칸 아래 말풍선으로 (오류 문구는 항상) → 문장이 줄고, 설명이 다음 칸 이름과 겹치지 않음
+#   ③ 입력칸 사이 간격
+SETTINGS_CSS = """
+/* MOAVI: 설정 화면 가독성 (묶음 구분·설명 접기) */
+.moavi-settings-body { background: var(--mui-palette-background-default); }
+.moavi-settings-body .MuiCard-root {
+  background: var(--mui-palette-background-paper); border: 1px solid var(--mui-palette-divider);
+  border-inline-start: 3px solid var(--mui-palette-primary-main); border-radius: 8px; margin-block-end: 1rem;
+}
+.moavi-settings-body .MuiCard-root .MuiCard-root { border-inline-start-width: 1px; margin-block-end: 0.5rem; }
+.moavi-settings-body .MuiCardHeader-title { font-weight: 600; }
+.moavi-settings-body .MuiFormControl-root { position: relative; }
+.moavi-settings-body :where(.MuiFormControl-root) { margin-block-start: 0.375rem; }
+.moavi-settings-body .MuiFormControl-root > .MuiFormHelperText-root:not(.Mui-error) { display: none; }
+.moavi-settings-body .MuiFormControl-root:focus-within > .MuiFormHelperText-root:not(.Mui-error) {
+  display: block; position: absolute; inset-block-start: 100%; inset-inline: 0; z-index: 5; margin: 0.25rem 0 0; padding: 0.375rem 0.625rem;
+  background: var(--mui-palette-background-paper); color: var(--mui-palette-text-secondary);
+  border: 1px solid var(--mui-palette-divider); border-radius: 6px; box-shadow: var(--mui-shadows-3);
+}
+"""
+patch(FE / "src/app/globals.css", [
+    (r"\Z", SETTINGS_CSS, "MOAVI: 설정 화면 가독성"),
+])
+#      이미 반영된 globals.css 고침: 입력칸 위 여백 규칙이 입력칸 묶음(Stack)의 간격까지 덮어써 칸이 붙어 보이던 것 → :where 로 우선순위 낮춤
+sub_file(FE / "src/app/globals.css",
+         r"\.moavi-settings-body \.MuiFormControl-root \{ position: relative; margin-block-start: 0\.375rem; \}",
+         ".moavi-settings-body .MuiFormControl-root { position: relative; }\n"
+         ".moavi-settings-body :where(.MuiFormControl-root) { margin-block-start: 0.375rem; }")
+#   ④ 꺼진 기능의 설정 묶음(화이트라벨 끔·메일 끔)이 40~50% 투명이라 글자가 거의 안 보이던 것 → 75% (꺼진 것은 알아보되 읽히게)
+#      화이트라벨 화면 폭 800px → 1100px (넓은 화면에서 오른쪽이 비던 것)
+sub_file(FE / "src/components/settings/WhiteLabelTab.jsx", r"opacity: config\.enabled \? 1 : 0\.4,", "opacity: config.enabled ? 1 : 0.75,")
+sub_file(FE / "src/components/settings/WhiteLabelTab.jsx", r"<Box sx=\{\{ p: 3, maxWidth: (?:800|1100) \}\}>", "<Box sx={{ p: 3, maxWidth: 1600 }}>")
+#   ⑤ 화이트라벨: 묶음 카드를 넓은 화면에서 두 칸 (한 칸으로 길게 늘어서 오른쪽이 비던 것), 좁으면 한 칸
+sub_file(FE / "src/components/settings/WhiteLabelTab.jsx", r"<Box sx=\{\{ opacity: config\.enabled \? 1 : 0\.75,",
+         "<Box className='moavi-wl-grid' sx={{ opacity: config.enabled ? 1 : 0.75,")
+#   ⑦ 화이트라벨 사용성 (2026-11-03): 꺼져 있으면 아래 칸을 아예 누를 수 없던 것 → 꺼져 있어도 미리 설정(켜고 저장하면 적용) + 안내,
+#      사용 스위치 제목 크게, 저장·초기화 버튼은 화면 아래에 붙어 있게 (끝까지 내려야 보이던 것)
+sub_file(FE / "src/components/settings/WhiteLabelTab.jsx",
+         r"opacity: config\.enabled \? 1 : 0\.75, pointerEvents: config\.enabled \? 'auto' : 'none',",
+         "opacity: 1, pointerEvents: 'auto', /* MOAVI: 꺼져 있어도 미리 설정 (켜고 저장하면 적용) */")
+patch(FE / "src/components/settings/WhiteLabelTab.jsx", [
+    (r"<Typography variant=\"subtitle2\" sx=\{\{ fontWeight: 600 \}\}>(\n\s*<i className=\"ri-toggle-line\")",
+     r'<Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{/* MOAVI: 사용 스위치 강조 */}\1', "MOAVI: 사용 스위치 강조"),
+    (r"(\{moaviT\(\"When enabled, your custom branding replaces[^\n]*\n([ \t]*)</Typography>\n)",
+     r"\1\2{!config.enabled && (" + "\n"
+     r"\2  <Typography variant='caption' sx={{ display: 'block', mt: 0.5, color: 'warning.main' }}>" + "\n"
+     r"\2    {moaviT('Off now: you can set everything below in advance. Turn it on and save to apply.', '지금은 꺼져 있음 — 아래 항목을 미리 설정해 두고, 켜고 저장하면 적용됩니다.')}" + "\n"
+     r"\2  </Typography>" + "\n"
+     r"\2)}{/* MOAVI: 꺼져 있을 때 안내 */}" + "\n",
+     "MOAVI: 꺼져 있을 때 안내"),
+    (r"(\{/\* Actions \*/\}\n[ \t]*)<Box sx=\{\{ display: 'flex', gap: 2, justifyContent: 'flex-end' \}\}>",
+     r"\1<Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', position: 'sticky', bottom: 0, zIndex: 2, py: 1.5, mt: 1, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider' }}>{/* MOAVI: 저장 버튼 항상 보이게 */}",
+     "MOAVI: 저장 버튼 항상 보이게"),
+])
+#      카드 배치: 칸 높이가 달라 생기던 빈칸 없이 위에서부터 채움 (아래 SETTINGS_CSS2 의 두 칸 격자를 덮어씀)
+SETTINGS_CSS3 = """
+/* MOAVI: 화이트라벨 카드 빈칸 없이 */
+.moavi-settings-body .moavi-wl-grid { display: block; columns: 2 480px; column-gap: 1rem; }
+.moavi-settings-body .moavi-wl-grid > .MuiCard-root { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 1rem; }
+"""
+#   ⑥ 설정 카드의 묶음 제목(작은 회색 글씨 subtitle2)을 크게·진하게, 아이콘은 강조색 — 화면 색 변수라 다크·라이트 공통
+SETTINGS_CSS2 = """
+/* MOAVI: 설정 묶음 제목·화이트라벨 두 칸 */
+.moavi-settings-body .MuiCardContent-root > .MuiTypography-subtitle2:first-child {
+  font-size: 1rem; color: var(--mui-palette-text-primary); display: flex; align-items: center; gap: 0.25rem;
+}
+.moavi-settings-body .MuiCardContent-root > .MuiTypography-subtitle2:first-child > i { color: var(--mui-palette-primary-main); opacity: 1 !important; }
+.moavi-settings-body .moavi-wl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 1rem; align-items: start; }
+.moavi-settings-body .moavi-wl-grid > .MuiCard-root { margin: 0; }
+"""
+patch(FE / "src/app/globals.css", [
+    (r"\Z", SETTINGS_CSS2, "MOAVI: 설정 묶음 제목·화이트라벨 두 칸"),
+    (r"\Z", SETTINGS_CSS3, "MOAVI: 화이트라벨 카드 빈칸 없이"),
+])
+sub_file(FE / "src/components/settings/NotificationsTab.jsx", r"opacity: settings\.email\?\.enabled \? 1 : 0\.5,", "opacity: settings.email?.enabled ? 1 : 0.75,")
+
+# 스토리지 화면에 공유 스토리지 탭 (SAN 상태 · 공유 스토리지 추가 · 멀티패스 설정) — 메뉴 항목은 늘리지 않음
+#   overlay components/moavi/MoaviStorageTabs.tsx · MoaviSharedStorage.tsx, API api/v1/moavi/storage/{shared,san}
+patch(FE / "src/app/(dashboard)/storage/overview/page.jsx", [
+    (r"(import PermissionGuard from '@/components/guards/PermissionGuard'\n)",
+     r"\1import MoaviStorageTabs from '@/components/moavi/MoaviStorageTabs' // MOAVI: 공유 스토리지 탭\n", "import MoaviStorageTabs"),
+    (r"(<PermissionGuard permission='storage\.admin'>\n\s*)<StorageOverviewPage />",
+     r"\1<MoaviStorageTabs><StorageOverviewPage /></MoaviStorageTabs>", "<MoaviStorageTabs><StorageOverviewPage />"),
+])
+
+# VM 배포 메뉴 이름 (overlay @menu/moaviMenu.js 의 '/automation/deploy')
+for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+    _label = "VM 배포" if _lang == "ko.json" else "VM Deployment"
+    patch(FE / "src/messages" / _lang, [
+        (r'(\n  "navigation": \{\n)(\s*)', r"\1\2" + f'"moaviDeploy": "{_label}",\\n\\2', '"moaviDeploy": "'),
+    ])
+
+_nav = fe_path(FE / "src/components/layout/vertical/Navigation.jsx")   # v1.5.1~ .tsx
+# 다크 모드는 본문 배경(#081530)과 같은 색 + 오른쪽 얇은 구분선, 라이트(반쯤 어두운 메뉴)는 브랜드 남색 (2026-11-17 A안)
+_NAVY = ("'&&': isDark ? { '--mui-palette-background-default': '#081530', '& .ts-vertical-nav-container.ts-vertical-nav-container': { borderColor: 'var(--mui-palette-divider)' } }"
+         " : isSemiDark ? { '--mui-palette-background-default': '#0B1F4D' } : {}, // MOAVI: 네이비 사이드바")
+sub_file(_nav,
+         r"(\n([ \t]*)'& \.ts-vertical-nav-container\.ts-vertical-nav-container': \{ borderColor: 'var\(--mui-palette-background-default\)' \}, // MOAVI: 사이드바 오른쪽 경계를 사이드바 색으로\n)(?![ \t]*'&&': )",
+         lambda m: m.group(1) + m.group(2) + _NAVY + "\n")
+if _nav.read_text(encoding="utf-8").count("MOAVI: 네이비 사이드바") != 2:
+    print("::warning::Navigation.jsx: 네이비 사이드바 자리를 2곳 찾지 못함")
+
+_types = FE / "src/components/dashboard/types.ts"
+_MOAVI_DEFAULT = """export const DEFAULT_LAYOUT: WidgetConfig[] = [
+  // MOAVI 기본 배치 (관제 순서) — 섹션 제목 'moavi:*' 는 SectionHeaderWidget 이 화면 언어로 표시
+  { id: 'sec-1', type: 'section-header', x: 0, y: 0, w: 12, h: 1, settings: { title: 'moavi:overview' } },
+  { id: 'kpi-1', type: 'kpi-clusters', x: 0, y: 1, w: 3, h: 3 },
+  { id: 'kpi-2', type: 'kpi-vms', x: 3, y: 1, w: 3, h: 3 },
+  { id: 'kpi-3', type: 'kpi-alerts', x: 6, y: 1, w: 3, h: 3 },
+  { id: 'kpi-4', type: 'kpi-backups', x: 9, y: 1, w: 3, h: 3 },
+  { id: 'vmh-1', type: 'moavi-vm-health', x: 0, y: 4, w: 5, h: 9 },
+  { id: 'hw-1', type: 'moavi-hardware', x: 5, y: 4, w: 4, h: 9 },
+  { id: 'alerts-1', type: 'alerts-list', x: 9, y: 4, w: 3, h: 9 },
+  { id: 'sec-2', type: 'section-header', x: 0, y: 13, w: 12, h: 1, settings: { title: 'moavi:clusterStorage' } },
+  { id: 'clusters-g', type: 'clusters-gauges', x: 0, y: 14, w: 6, h: 7 },
+  { id: 'ceph-1', type: 'ceph-status', x: 6, y: 14, w: 3, h: 7 },
+  { id: 'pbs-1', type: 'pbs-overview', x: 9, y: 14, w: 3, h: 7 },
+  { id: 'sec-3', type: 'section-header', x: 0, y: 21, w: 12, h: 1, settings: { title: 'moavi:performance' } },
+  { id: 'infra-1', type: 'infra-global-chart', x: 0, y: 22, w: 5, h: 9 },
+  { id: 'resources-1', type: 'resources-gauges', x: 5, y: 22, w: 3, h: 9 },
+  { id: 'gpu-1', type: 'moavi-gpu', x: 8, y: 22, w: 4, h: 9 },
+]
+"""
+patch(_types, [
+    (r"export const DEFAULT_LAYOUT: WidgetConfig\[\] = \[\n(?:(?!\n\]\n)[\s\S])*?\n\]\n", lambda m: _MOAVI_DEFAULT, "MOAVI 기본 배치 (관제 순서)"),
+])
+patch(FE / "src/app/api/v1/dashboard/layout/route.ts", [
+    (r"const defaultWidgets = tenant\?\.operatingModel === 'msp' \? DEFAULT_LAYOUT : \[\]",
+     "const defaultWidgets = tenant?.operatingModel === 'msp' || tenantId === 'default' ? DEFAULT_LAYOUT : [] // MOAVI: provider 도 처음부터 MOAVI 기본 배치",
+     "MOAVI: provider 도 처음부터"),
+])
+patch(FE / "src/app/api/v1/dashboard/layout/route.test.ts", [  # 위 변경에 맞춘 테스트 (provider 는 MOAVI 기본 배치)
+    (r'it\("returns empty widgets when no layout exists and tenant is provider \(operatingModel null\)", async \(\) => \{\n([\s\S]*?)expect\(body\.data\.widgets\)\.toEqual\(\[\]\)',
+     r'it("returns DEFAULT_LAYOUT widgets when no layout exists and tenant is provider (MOAVI)", async () => {\n\1expect(body.data.widgets).toEqual(DEFAULT_LAYOUT)',
+     "tenant is provider (MOAVI)"),
+])
+patch(FE / "src/components/dashboard/widgets/SectionHeaderWidget.jsx", [
+    (r"(import \{ Box, IconButton, InputBase, Typography, useTheme \} from '@mui/material'\n)",
+     r"\1import { useLocale } from 'next-intl'" + "\n\n"
+     "// MOAVI: 기본 배치의 섹션 제목 (저장값 'moavi:*' → 화면 언어로). 사용자가 고친 제목은 그대로\n"
+     "const MOAVI_TITLES = {\n"
+     "  'moavi:overview': { ko: '운영 현황', en: 'Operations overview' },\n"
+     "  'moavi:clusterStorage': { ko: '클러스터 · 스토리지 · 백업', en: 'Clusters · Storage · Backup' },\n"
+     "  'moavi:performance': { ko: '성능 · GPU', en: 'Performance · GPU' },\n"
+     "}\n",
+     "MOAVI_TITLES"),
+    (r"  const title = config\?\.settings\?\.title \|\| 'Section'\n",
+     "  const locale = useLocale()\n"
+     "  const rawTitle = config?.settings?.title || 'Section'\n"
+     "  const title = MOAVI_TITLES[rawTitle] ? MOAVI_TITLES[rawTitle][locale === 'ko' ? 'ko' : 'en'] : rawTitle\n",
+     "const rawTitle = config?.settings?.title"),
+])
+
+#   ④ 대시보드 위젯 색·글꼴 → MOAVI 테마 (상태 색 정상·주의·위험은 그대로)
+#      차트 계열: CPU 주황 → MOAVI 블루, RAM 파랑 → 청록, IO 대기·읽기 보라 → 하늘색, 다크 테두리 → MOAVI 네이비
+#      숫자 글꼴: 불러오지 않던 JetBrains Mono(→ OS 고정폭 글꼴로 보였음) → 화면 글꼴 Pretendard + 고정폭 숫자(tabular-nums)
+#      노드별 차트 색 순서도 MOAVI 블루·청록부터. MOAVI 위젯(Moavi*.jsx)·테스트 파일은 건드리지 않음
+_WIDGET_COLORS = [
+    ("#f97316", "#1668E3"), ("#E57000", "#1668E3"),
+    ("#3b82f6", "#14B8A6"),
+    ("#8b5cf6", "#38BDF8"), ("#ab47bc", "#38BDF8"), ("#9c27b0", "#38BDF8"), ("#7c3aed", "#38BDF8"), ("#a855f7", "#38BDF8"), ("#6366f1", "#38BDF8"),
+    ("#1e1e2d", "#0E1E42"),
+]
+_WIDGET_FONT = ("fontFamily: '\"JetBrains Mono\", monospace'", "fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums'")
+_wdir = FE / "src/components/dashboard/widgets"
+for _w in sorted(_wdir.glob("*.jsx")):
+    if _w.name.startswith("Moavi") or ".test." in _w.name:
+        continue
+    _t0 = _w.read_text(encoding="utf-8")
+    _t = _t0.replace(*_WIDGET_FONT)
+    _t = _t.replace("const MONO = '\"JetBrains Mono\", monospace'", "const MONO = 'inherit' // MOAVI: 화면 글꼴")
+    for _a, _b in _WIDGET_COLORS:
+        _t = re.sub(re.escape(_a) + r"(?![0-9A-Fa-f])", _b, _t, flags=re.I)
+    if _t != _t0:
+        _w.write_text(_t, encoding="utf-8")
+        changed.append(str(_w.relative_to(ROOT)))
+patch(_wdir / "themeColors.js", [
+    (r"export const NODE_COLORS(: string\[\])? = \[\n[\s\S]*?\n\]\n",  # v1.4.13~ TypeScript (: string[])
+     "export const NODE_COLORS\\1 = [ // MOAVI: 브랜드 블루·청록부터\n"
+     "  '#1668E3', '#14B8A6', '#38BDF8', '#F59E0B',\n"
+     "  '#22C55E', '#0A5BD8', '#0D9488', '#0EA5E9',\n"
+     "  '#EAB308', '#84CC16', '#2563EB', '#06B6D4',\n"
+     "  '#64748B', '#F97316', '#EC4899', '#8B5CF6',\n"
+     "]\n",
+     "MOAVI: 브랜드 블루·청록부터"),
+])
+#   ⑤ 대시보드 위젯 상태 색 통일 — 위젯마다 옛 Material(#4caf50…)·Tailwind(#22c55e…) 색을 따로 적어 써서 초록·주황·빨강이
+#      카드마다 달랐음 → MOAVI 테마 상태 색 하나로 (정상 #16A34A · 주의 #D97706 · 위험 #DC2626 · 중립 #94A3B8, 정보는 MOAVI 블루)
+#      '#4caf5080' 처럼 뒤에 투명도 두 자리가 붙은 색도 같이. MOAVI 위젯(Moavi*.jsx)은 overlay 에서 같은 색을 씀
+#      사용률 게이지(CPU·RAM·디스크·저장소)의 '보통' 단계는 초록 → MOAVI 블루: 초록은 '정상 상태'에만 쓰고, 사용률은 차트와 같은 블루로
+#      보이다가 75% 주의·90% 위험에서만 색이 바뀜. 차트 계열의 Net In·Ceph 읽기(초록)는 상태가 아니므로 청록(RAM 과 같은 계열 색)
+_STATUS_COLORS = [
+    (("#4caf50", "#22c55e", "#43a047"), "#16A34A"),
+    (("#ff9800", "#f59e0b", "#fb8c00"), "#D97706"),
+    (("#f44336", "#ef4444", "#e53935"), "#DC2626"),
+    (("#9e9e9e",), "#94A3B8"),
+    (("#2196f3",), "#1668E3"),
+]
+for _w in sorted(_wdir.glob("*.jsx")):
+    if _w.name.startswith("Moavi") or ".test." in _w.name:
+        continue
+    _t0 = _w.read_text(encoding="utf-8")
+    _t = _t0
+    for _olds, _new in _STATUS_COLORS:
+        for _a in _olds:
+            _t = re.sub(re.escape(_a) + r"(?=(?:[0-9A-Fa-f]{2})?(?![0-9A-Fa-f]))", _new, _t, flags=re.I)
+    _t = re.sub(r"(>= 75\) return '#D97706'\s*return )'#16A34A'", r"\1'#1668E3' // MOAVI: 사용률 보통은 블루", _t)
+    _t = _t.replace('name="Net In" stroke="#16A34A" fill="#16A34A"', 'name="Net In" stroke="#14B8A6" fill="#14B8A6"')
+    # <MT> 는 뒤 단계(인벤토리 한국어)에서 붙으므로 있든 없든 맞춤 — 첫 실행에 바로 바뀌어야 두 번째 실행이 아무것도 바꾸지 않음(빌드 점검)
+    _t = re.sub(r"(<span style=\{\{ color: )'#16A34A'(, fontWeight: 700 \}\}>(?:<MT>)?Net In)", r"\1'#14B8A6'\2", _t)
+    _t = _t.replace('dataKey="read" stroke="#16A34A" fill="#16A34A"', 'dataKey="read" stroke="#14B8A6" fill="#14B8A6"')
+    _t = _t.replace("<i className='ri-arrow-down-line' style={{ fontSize: '0.7143rem', color: '#16A34A' }} />", "<i className='ri-arrow-down-line' style={{ fontSize: '0.7143rem', color: '#14B8A6' }} />")
+    if _t != _t0:
+        _w.write_text(_t, encoding="utf-8")
+        changed.append(str(_w.relative_to(ROOT)))
+
+# 인벤토리 화면에 영어로 박혀 있던 문구(Storage Overview·Network Overview·표 머리·빈 화면 안내 등) → 한국어
+#   사전 overlay lib/moavi/uiKo.ts, 표시 components/moavi/MT.tsx — 화면 언어가 English 면 원문 그대로
+#   ① 글자 자리 >Storage Overview<  → <MT>Storage Overview</MT>
+#   ② 문자열 속성 label="…" · label: '…' · title="…" · name: '…'  → mt('…')   (아래 대상 파일만)
+#   사전에 없는 문구·기술 용어는 그대로. 이미 감싼 것은 다시 감싸지 않음
+#   mt() 가 앱의 화면 언어를 읽을 수 있게 LocaleContext 를 내보냄 (서버 렌더·언어 전환 후 새로 고침 모두 같은 언어)
+patch(FE / "src/contexts/LocaleContext.jsx", [
+    (r"\nconst LocaleContext = createContext(?=[(<])", "\nexport const LocaleContext = createContext", "export const LocaleContext"),  # v1.4.13~ createContext<…>(
+])
+
+
+def _ui_ko_keys():
+    src = (KIT / "overlay/src/lib/moavi/uiKo.ts").read_text(encoding="utf-8")
+    return src.split("// ---- 확장:")
+_UI_KO_RE = re.compile(r"^\s*'((?:[^'\\]|\\.)+)':\s*'", re.M)
+_ui_parts = _ui_ko_keys()
+# 아래 인벤토리 묶음은 name: '…' 까지 바꾸므로 처음 확인한 문구만, 확장 문구는 맨 아래 전체 화면 처리에서
+_UI_KEYS = sorted((m.group(1).replace("\\'", "'") for m in _UI_KO_RE.finditer(_ui_parts[0])), key=len, reverse=True)
+_UI_ALL = sorted((m.group(1).replace("\\'", "'") for part in _ui_parts for m in _UI_KO_RE.finditer(part)), key=len, reverse=True)
+_INV = "src/app/(dashboard)/infrastructure/inventory/"
+_MT_FILES = [_INV + f for f in (
+    "StorageDashboard.tsx", "NetworkDashboard.tsx", "BackupDashboard.tsx", "MigrationDashboard.tsx", "RootInventoryView.tsx",
+    "InventoryTree.tsx", "InventoryDetails.tsx", "HaGroupDialog.tsx", "HaRuleDialog.tsx", "CreateVmDialog.tsx", "BackupJobsPanel.tsx",
+    "components/StorageDetailPanel.tsx", "components/NetworkDetailPanel.tsx", "components/StorageIntermediatePanel.tsx",
+    "components/InventorySummary.tsx", "components/CephTopology.tsx", "components/PbsServerPanel.tsx", "components/UsageBar.tsx",
+    "components/ExternalHypervisorDashboard.tsx", "components/StorageContentGroup.tsx", "components/InventoryDialogs.tsx",
+    "components/TreeDialogs.tsx",
+)]
+# 문자열 속성은 표시용인 화면만 (데이터 키로 쓰는 곳이 없는 것을 확인한 파일)
+_MT_PROP_FILES = {_INV + f for f in (
+    "StorageDashboard.tsx", "NetworkDashboard.tsx", "BackupDashboard.tsx", "RootInventoryView.tsx",
+    "components/StorageDetailPanel.tsx", "components/NetworkDetailPanel.tsx", "components/StorageIntermediatePanel.tsx",
+    "components/InventorySummary.tsx", "components/PbsServerPanel.tsx", "components/ExternalHypervisorDashboard.tsx",
+)}
+for _rel in _MT_FILES:
+    _p = fe_path(FE / _rel)
+    if not _p.exists():
+        print(f"::warning::{_rel}: 파일 없음 — 한국어 문구 생략")
+        continue
+    _t = _p.read_text(encoding="utf-8")
+    _o = _t
+    for _k in _UI_KEYS:
+        _e = re.escape(_k)
+        # ① 글자 자리: 앞이 '>' (단 <MT> 바로 뒤가 아님), 뒤가 '<' — 앞뒤 공백·줄바꿈 유지
+        _t = re.sub(r"(?<!<MT)(?<![=\w])>(\s*)" + _e + r"(\s*)<(?![=])", lambda m, k=_k: f">{m.group(1)}<MT>{k}</MT>{m.group(2)}<", _t)
+        if _rel in _MT_PROP_FILES:
+            _q = _k.replace("'", "\\'")
+            _t = re.sub(r"\b(label|title|name)=\"" + _e + "\"", lambda m, q=_q: f"{m.group(1)}={{mt('{q}')}}", _t)
+            _t = re.sub(r"\b(label|title|name): '" + _e + "'", lambda m, q=_q: f"{m.group(1)}: mt('{q}')", _t)
+            _t = re.sub(r"\b(label|title|name): \"" + _e + "\"", lambda m, q=_q: f"{m.group(1)}: mt('{q}')", _t)
+    # 노드 요약의 'RAM usage (KSM: …)' 템플릿 문자열
+    if _rel.endswith("InventorySummary.tsx"):
+        _t = _t.replace("`RAM usage (KSM: ${", "`${mt('RAM usage')} (KSM: ${").replace(': "RAM usage"}', ": mt('RAM usage')}")
+    if _t != _o:
+        _need = [n for n, pat in (("MT", "<MT>"), ("mt", "mt('")) if pat in _t]
+        if "from '@/components/moavi/MT'" not in _t and _need:
+            _m = re.search(r"^import [^\n]*\n", _t, re.M)
+            _imp = "import { " + ", ".join(_need) + " } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시\n"
+            _t = _t[:_m.start()] + _imp + _t[_m.start():] if _m else _imp + _t
+        elif "from '@/components/moavi/MT'" in _t:
+            # 이미 import 가 있으면 필요한 이름을 맞춤
+            _t = re.sub(r"import \{[^}]*\} from '@/components/moavi/MT'", "import { " + ", ".join(_need) + " } from '@/components/moavi/MT'", _t, count=1)
+        _p.write_text(_t, encoding="utf-8")
+        changed.append(str(_p.relative_to(ROOT)))
+
+# 화면 전체에서 코드에 영어로 박힌 문구 → 한국어 (사전에 있는 문구만, 영어 화면은 원문 그대로)
+#   글자 자리 >Name< → <MT>Name</MT>  /  JSX 속성 label="Name" → label={mt('Name')}
+#   건드리지 않음: 데이터로 쓰이는 name·value·key, 테스트, API, MOAVI 자체 화면, HTML 문자열을 만드는 파일
+_ALL_E = "|".join(re.escape(k) for k in _UI_ALL)
+# 'x > Port < y' 비교식은 제외: '>' 앞이 '글자+공백 하나'면 태그 끝이 아님
+_TXT_RE = re.compile(r"(?<!<MT)(?<!=)(?<![^\s] )>(\s*)(" + _ALL_E + r")(\s*)<(?![=])")
+_ATTR_RE = re.compile(r"(?<![\w-])(label|title|placeholder|helperText|aria-label)=(\"|')(" + _ALL_E + r")\2(?=[\s/>])")
+_SERVER_FILE = re.compile(r"/(page|layout|loading|not-found|template|default)\.(tsx|jsx)$")
+
+
+def _ko_text(m):
+    s = m.string
+    open_at = s.rfind("<", 0, m.start())
+    tag = re.match(r"<\s*([A-Za-z.]+)", s[open_at:m.start()] + " ")
+    name = tag.group(1) if tag else ""
+    if name in ("code", "pre", "kbd", "style", "script", "textarea"):
+        return m.group(0)
+    k = m.group(2)
+    if name in ("option", "title"):  # 안에 컴포넌트를 넣을 수 없는 태그
+        return ">" + m.group(1) + "{mt('" + k.replace("'", "\\'") + "')}" + m.group(3) + "<"
+    return ">" + m.group(1) + "<MT>" + k + "</MT>" + m.group(3) + "<"
+
+
+def _ko_attr(m):
+    return m.group(1) + "={mt('" + m.group(3).replace("'", "\\'") + "')}"
+
+
+for _root in ("src/app", "src/components"):
+    for _p in sorted((FE / _root).rglob("*")):
+        if _p.suffix not in (".tsx", ".jsx") or ".test." in _p.name:
+            continue
+        _rel = _p.relative_to(FE).as_posix()
+        if "/api/" in _rel or "/moavi/" in _rel or _rel.endswith("/MT.tsx"):
+            continue
+        _o = _p.read_text(encoding="utf-8")
+        _client = re.match(r"\s*(?://[^\n]*\n\s*)*['\"]use client['\"]", _o) is not None
+        if _SERVER_FILE.search("/" + _rel) and not _client:
+            continue
+        if "document.write" in _o or "innerHTML" in _o or "srcDoc" in _o or "<!DOCTYPE" in _o:
+            continue
+        _t = _ATTR_RE.sub(_ko_attr, _TXT_RE.sub(_ko_text, _o))
+        if _p.name == "error.tsx":  # 오류 화면은 번역 공급자 없이 그려질 수 있어 mt() 만
+            _t = re.sub(r"<MT>([^<]+)</MT>", lambda m: "{mt('" + m.group(1).replace("'", "\\'") + "')}", _t)
+        if _t == _o:
+            continue
+        _need = [n for n, pat in (("MT", "<MT>"), ("mt", "mt('")) if pat in _t]
+        if "from '@/components/moavi/MT'" in _t:
+            _t = re.sub(r"import \{[^}]*\} from '@/components/moavi/MT'", "import { " + ", ".join(_need) + " } from '@/components/moavi/MT'", _t, count=1)
+        else:
+            _m = re.search(r"^import [^\n]*\n", _t, re.M)
+            _imp = "import { " + ", ".join(_need) + " } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시\n"
+            _t = _t[:_m.start()] + _imp + _t[_m.start():] if _m else _imp + _t
+        _p.write_text(_t, encoding="utf-8")
+        changed.append(str(_p.relative_to(ROOT)))
+
+# 외부에 보이는 이름 (지표·syslog·Grafana·API 문서·노드의 설정/로그 파일) → moavi
+#   그대로 두는 것: 오케스트레이터가 쓰는 값(proxcenter-replica, HA 백업 경로)일 수 있는 것, 이전 작업의 임시 파일(다운로드 주소와 섞임)
+_METRIC_RE = r"\bproxcenter_(?=(?:node|vm|pbs|storage|cluster|backup|up|build)(?:_|\b))"
+for _root in ("src/lib/metrics", "src/app/api/v1/public", "src/components/settings/api-reference"):
+    if (FE / _root).exists():
+        for _p in sorted((FE / _root).rglob("*")):
+            if _p.suffix in (".ts", ".tsx") and ".test." not in _p.name:
+                sub_file(_p, _METRIC_RE, "moavi_")
+sub_file(FE / "src/lib/api-tokens/allowlist/monitoring.ts", _METRIC_RE, "moavi_")  # API 문서에 보이는 설명
+_pub = FE / "public"
+for _p in sorted((_pub / "integrations").glob("*")) if (_pub / "integrations").exists() else []:
+    if _p.suffix in (".json", ".yml"):
+        sub_file(_p, _METRIC_RE, "moavi_")
+        sub_file(_p, r"\bproxcenter\b", "moavi")
+    if "proxcenter" in _p.name:
+        _p.rename(_p.with_name(_p.name.replace("proxcenter", "moavi")))
+        changed.append(str(_p.relative_to(ROOT)))
+_spec = _pub / "openapi/proxcenter-public-api.json"
+if _spec.exists():
+    sub_file(_spec, _METRIC_RE, "moavi_")
+    _spec.rename(_spec.with_name("moavi-public-api.json"))
+    changed.append(str(_spec.relative_to(ROOT)))
+sub_file(FE / "src/components/settings/api-reference/ApiReferenceViewer.tsx", r"/openapi/proxcenter-public-api\.json", "/openapi/moavi-public-api.json")
+_sl = FE / "src/lib/syslog/format.ts"
+sub_file(_sl, r"SYSLOG_SD_ID = 'proxcenter@", "SYSLOG_SD_ID = 'moavi@")
+sub_file(_sl, r"SYSLOG_APP_NAME = 'proxcenter'", "SYSLOG_APP_NAME = 'moavi'")
+_up = FE / "src/app/api/v1/connections/[id]/nodes/[node]/upgrade/route.ts"
+sub_file(_up, r"/var/log/proxcenter-upgrade\.", "/var/log/moavi-upgrade.")
+_vd = FE / "src/lib/migration/warm/vddk-provision.ts"
+if _vd.exists():
+    # 새 이름으로 만들기 전에 예전 이름 파일을 지움 — apt 소스가 두 벌이면 경고가 남
+    sub_file(_vd, r"(> /etc/apt/sources\.list\.d/)proxcenter-nonfree\.list", r"\1moavi-nonfree.list; rm -f /etc/apt/sources.list.d/proxcenter-nonfree.list")
+    sub_file(_vd, r"> /etc/modules-load\.d/proxcenter-nbd\.conf", "> /etc/modules-load.d/moavi-nbd.conf; rm -f /etc/modules-load.d/proxcenter-nbd.conf")
+    sub_file(_vd, r"> /etc/modprobe\.d/proxcenter-nbd\.conf", "> /etc/modprobe.d/moavi-nbd.conf; rm -f /etc/modprobe.d/proxcenter-nbd.conf")
+for _lang in ("ko.json", "en.json"):
+    sub_file(FE / "src/messages" / _lang, r"/etc/apt/sources\.list\.d/proxcenter-nonfree\.list", "/etc/apt/sources.list.d/moavi-nonfree.list")
+
+# 고객이 받는 파일에 남은 옛 이름: Prometheus 설정 파일의 설명, API 문서의 서버 주소 자리
+_scrape = _pub / "integrations/prometheus-scrape-config.yml"
+if _scrape.exists():
+    sub_file(_scrape, r"ProxCenter", "MOAVI")
+for _f in (_pub / "openapi/moavi-public-api.json", FE / "src/lib/api-tokens/openapi.ts", FE / "src/components/settings/api-reference/ApiReferenceViewer.tsx"):
+    if _f.exists():
+        sub_file(_f, r"proxcenterBaseUrl", "moaviBaseUrl")
+        sub_file(_f, r"proxcenter\.example\.com", "moavi.example.com")
+
+# 표 아래 'Rows per page'·DataGrid 기본 문구: MUI 한국어 언어팩 (화면 언어가 ko 일 때만, English 는 원문)
+patch(FE / "src/components/theme/index.jsx", [
+    (r"import \{ useMemo \} from 'react'\n", "import { useContext, useMemo } from 'react'\n", "useContext, useMemo"),
+    (r"(import \{ deepmerge \} from '@mui/utils'\n)",
+     r"\1import { koKR as muiKoKR } from '@mui/material/locale'" + "\n"
+     r"import { koKR as gridKoKR } from '@mui/x-data-grid/locales'" + "\n"
+     r"import { LocaleContext } from '@/contexts/LocaleContext'" + "\n",
+     "gridKoKR } from"),
+    (r"(\n[ \t]*const theme = useMemo\(\(\) => \{)",
+     "\n  const moaviLocale = useContext(LocaleContext).locale  // MOAVI: 표 기본 문구 언어\n" + r"\1",
+     "const moaviLocale ="),
+    (r"return createTheme\(coreTheme\)(\n[^\n]*\n[ \t]*\}, \[)",
+     r"return moaviLocale === 'ko' ? createTheme(coreTheme, muiKoKR, gridKoKR) : createTheme(coreTheme)\1moaviLocale, ",
+     "createTheme(coreTheme, muiKoKR"),
+])
+
+# 세션 화면: 번역 파일에 영어로 남은 문구
+for _k, _en, _ko in (
+    ("cardTitle", "Active sessions", "활성 세션"),
+    ("empty", "No active sessions.", "활성 세션이 없습니다."),
+    ("currentChip", "This device", "이 기기"),
+    ("ipLabel", "IP address", "IP 주소"),
+    ("lastActiveLabel", "Last active", "마지막 활동"),
+    ("signedInLabel", "Signed in", "로그인 시각"),
+    ("revokeButton", "Sign out", "로그아웃"),
+    ("revokeConfirmTitle", r"Sign out this session\?", "이 세션을 로그아웃할까요?"),
+    ("revokeAllButton", "Sign out other sessions", "다른 세션 로그아웃"),
+    ("columnHeader", "Sessions", "세션"),
+    ("adminRevokeMenu", "Revoke sessions", "세션 종료"),
+    ("adminAllTab", "All sessions", "전체 세션"),
+    ("adminAllEmptyTitle", "No active sessions", "활성 세션 없음"),
+    ("userHeader", "User", "사용자"),
+    ("tenantHeader", "Tenant", "테넌트"),
+    ("deviceHeader", "Device", "기기"),
+    ("adminRevokeOneMenu", "Revoke session", "세션 종료"),
+    ("adminRevokeEveryButton", "Revoke all sessions", "전체 세션 종료"),
+    ("adminRevokeEveryConfirmTitle", r"Revoke every session\?", "모든 세션을 종료할까요?"),
+):
+    sub_file(FE / "src/messages/ko.json", '"%s": "%s"' % (_k, _en), '"%s": "%s"' % (_k, _ko))
+
+# 스토리지 종류 'Directory' (표시 이름 표 안에 있어 글자 자리 감싸기로는 못 잡음)
+for _rel, _pat, _imp in (
+    ("src/app/(dashboard)/storage/overview/page.jsx", r"'dir': 'Directory'", "'dir': mt('Directory')"),
+    ("src/app/(dashboard)/infrastructure/inventory/components/StorageDetailPanel.tsx", r"dir: 'Directory'", "dir: mt('Directory')"),
+    ("src/app/(dashboard)/infrastructure/inventory/helpers.ts", r"dir: 'Directory'", "dir: mt('Directory')"),
+):
+    patch(FE / _rel, [
+        (_pat, _imp, "mt('Directory')"),
+        (r"\A((?:['\"]use client['\"];?[ \t]*\n)?)", r"\1import { mt } from '@/components/moavi/MT'" + "\n", "mt } from '@/components/moavi/MT'"),
+    ])
+
+# PBS 테이프 백업 작업 '지금 실행' 이 실패하던 것 (PBS 자체 일정은 정상)
+#   원래: POST /tape/backup 에 본문 { id } — 이 주소는 '데이터스토어를 테이프 풀로 바로 백업'(store·pool·drive 필수)이라 작업 ID 를 받지 않음
+#   PBS API 의 저장된 테이프 작업 실행은 POST /tape/backup/{id} (동기화·검증 작업의 /admin/sync/{id}/run 과 같은 방식)
+patch(FE / "src/app/api/v1/pbs/[id]/jobs/tape/[jobId]/run/route.ts", [
+    (r"pbsFetch<any>\(conn, `/tape/backup`, \{\n([ \t]*)method: 'POST',\n[ \t]*headers: \{ 'Content-Type': 'application/json' \},\n[ \t]*body: JSON\.stringify\(\{ id: jobId \}\)\n([ \t]*)\}\)",
+     r"pbsFetch<any>(conn, `/tape/backup/${encodeURIComponent(jobId)}`, {  // MOAVI: 저장된 테이프 작업 실행 (PBS API)" + "\n"
+     r"\1method: 'POST'" + "\n"
+     r"\2})",
+     "`/tape/backup/${encodeURIComponent(jobId)}`"),
+])
+
+# PBS GC(가비지 컬렉션) 일정: 백업 > PBS 작업에서 GC 는 목록·'지금 실행'만 있고 일정을 바꿀 수 없던 것
+#   일정은 데이터스토어 설정(/config/datastore/{store} 의 gc-schedule)에 있는데 /admin/datastore/{store}/gc(상태)에서 읽어 늘 비어 보였음
+#   → 목록: 설정의 gc-schedule + /admin/gc(PBS 3.1+, 다음·마지막 실행) / 편집: overlay api/v1/pbs/[id]/jobs/gc/[jobId] (PUT)
+patch(FE / "src/app/api/v1/pbs/[id]/jobs/route.ts", [
+    (r"(\n([ \t]*)// Récupérer la GC config pour chaque datastore\n)",
+     r"\n\2// MOAVI: GC 작업 상태(다음·마지막 실행) — PBS 3.1+ 의 /admin/gc, 없으면 빈 목록" + "\n"
+     r"\2const moaviGcJobs = await pbsFetch<any[]>(conn, '/admin/gc').then(r => (Array.isArray(r) ? r : [])).catch(() => [] as any[])" + "\n\\1",
+     "const moaviGcJobs"),
+    (r"\n([ \t]*)return \{ datastore: store, \.\.\.gcStatus \}\n",
+     r"\n\1// MOAVI: GC 일정은 데이터스토어 설정의 gc-schedule (/gc 상태에는 없음)" + "\n"
+     r"\1const dsCfg = await pbsFetch<any>(conn, `/config/datastore/${encodeURIComponent(store)}`).catch(() => null)" + "\n"
+     r"\1const gcJob = moaviGcJobs.find((j: any) => j?.store === store) || {}" + "\n"
+     r"\1return { datastore: store, ...gcStatus, ...gcJob, schedule: dsCfg ? (dsCfg['gc-schedule'] || null) : (gcJob.schedule ?? gcStatus?.schedule ?? null) }" + "\n",
+     "const dsCfg = await pbsFetch"),
+])
+patch(FE / "src/app/(dashboard)/operations/backups/BackupJobsTabs.jsx", [
+    (r"const canEdit = \['sync', 'verify', 'prune', 'tape'\]\.includes\(jobType\)",
+     "const canEdit = ['sync', 'verify', 'prune', 'tape', 'gc'].includes(jobType) // MOAVI: GC 일정 편집",
+     "'tape', 'gc'].includes(jobType) // MOAVI: GC 일정 편집"),
+] + ([
+    (r"(\n([ \t]*): dialogType === 'tape' \? 'tape'\n)",
+     r"\1\2: dialogType === 'gc' ? 'gc' // MOAVI: GC 일정 (데이터스토어 설정)" + "\n",
+     "dialogType === 'gc' ? 'gc' // MOAVI"),
+] if UP < (1, 4, 13) else [  # v1.4.13~ (TypeScript): 저장 주소 함수·대화상자 종류·폼 타입에 gc 추가
+    (r"\['sync', 'verify', 'tape'\]\.includes\(type\) \? type : 'prune'\)",
+     "['sync', 'verify', 'tape', 'gc'].includes(type) ? type : 'prune') // MOAVI: GC 일정 (데이터스토어 설정)",
+     "'tape', 'gc'].includes(type) ? type : 'prune') // MOAVI"),
+    (r"(type PbsDialogType = 'sync' \| 'verify' \| 'prune' \| 'tape')\n", r"\1 | 'gc' // MOAVI: GC 일정" + "\n", "| 'tape' | 'gc' // MOAVI"),
+    (r"(\n  latestOnly: boolean\n)", r"\1  gcEnabled?: boolean // MOAVI: 자동 GC 켜짐 여부" + "\n", "gcEnabled?: boolean // MOAVI"),
+]) + [
+    (r"(\n([ \t]*)latestOnly: job\.latestOnly \|\| false)\n",
+     r"\1," + "\n" r"\2gcEnabled: job.type === 'gc' ? !!job.schedule : true // MOAVI: 자동 GC 켜짐 여부" + "\n",
+     "gcEnabled: job.type === 'gc'"),
+    # GC 는 데이터스토어 전체 — 네임스페이스·설명 없음, 데이터스토어는 바꿀 수 없음
+    (r"(\n([ \t]*)<FormControl fullWidth size=\"small\")(>\n[ \t]*<InputLabel>\{t\('backups\.datastore'\)\}</InputLabel>)",
+     r"\1 disabled={dialogType === 'gc'}\3",
+     "<FormControl fullWidth size=\"small\" disabled={dialogType === 'gc'}>"),
+    (r"(\n([ \t]*)<TextField\n[ \t]*size=\"small\"\n[ \t]*label=\{t\('backups\.namespace'\)\}\n[ \t]*value=\{formData\.ns\}\n[^\n]*\n[ \t]*placeholder=\"production/web\"\n[ \t]*/>)",
+     r"\n\2{dialogType !== 'gc' && ( // MOAVI: GC 는 데이터스토어 전체 (네임스페이스 없음)\1\n\2)}",
+     "GC 는 데이터스토어 전체 (네임스페이스 없음)"),
+    (r"(placeholder=\"production/web\"\n[\s\S]*?\{t\('backups\.scheduleSection'\)\}\n[ \t]*</Typography>\n)([ \t]*)(<BackupSchedulePicker\n[ \t]*value=\{formData\.schedule\}\n[ \t]*onChange=[^\n]*\n)[ \t]*/>\n",
+     r"\1\2{dialogType === 'gc' && ( // MOAVI: 자동 GC 켜기/끄기" + "\n"
+     r"\2  <FormControlLabel" + "\n"
+     r"\2    control={<Switch checked={formData.gcEnabled !== false} onChange={(e) => setFormData(prev => ({ ...prev, gcEnabled: e.target.checked }))} />}" + "\n"
+     r"\2    label={t('backups.moaviGcEnabled')}" + "\n"
+     r"\2  />" + "\n"
+     r"\2)}" + "\n"
+     r"\2\3\2  disabled={dialogType === 'gc' && formData.gcEnabled === false}" + "\n"
+     r"\2/>" + "\n"
+     r"\2{dialogType === 'gc' && (" + "\n"
+     r"\2  <Typography variant='caption' sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>{t('backups.moaviGcHint')}</Typography>" + "\n"
+     r"\2)}" + "\n",
+     "t('backups.moaviGcEnabled')"),
+    (r"(placeholder=\"production/web\"[\s\S]*?</Box>\n\n)([ \t]*)(<TextField\n[ \t]*size=\"small\"\n[ \t]*label=\{t\('network\.comment'\)\}\n[^\n]*\n[^\n]*\n[ \t]*/>)",
+     r"\1\2{dialogType !== 'gc' && ( // MOAVI: GC 설정에는 설명 없음" + "\n" r"\2\3" + "\n" r"\2)}",
+     "GC 설정에는 설명 없음"),
+])
+_GC_KEYS = {
+    "ko.json": {"moaviGcEnabled": "자동 GC(가비지 컬렉션) 사용",
+                "moaviGcHint": "GC 는 데이터스토어 전체에서 더 이상 쓰지 않는 백업 조각(청크)을 지워 공간을 돌려받습니다. 정리(Prune) 뒤에 돌아야 공간이 줄어듭니다. PBS 토큰에 Datastore.Modify 권한이 필요합니다."},
+    "en.json": {"moaviGcEnabled": "Automatic garbage collection",
+                "moaviGcHint": "GC removes unused chunks across the whole datastore to reclaim space. It frees space only after prune. The PBS token needs the Datastore.Modify privilege."},
+}
+for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+    _keys = _GC_KEYS.get(_lang, _GC_KEYS["en.json"])
+    _ins = "".join(f'"{k}": "{v}",\\n\\2' for k, v in _keys.items())
+    patch(FE / "src/messages" / _lang, [
+        (r'(\n  "backups": \{\n)(\s*)', r"\1\2" + _ins, '"moaviGcEnabled": "'),
+    ])
+
+# 백업 콘솔: 데이터스토어 상세 (detail=1, 관리자만). 없으면 기존 응답 그대로. verbose 의 counts 는 { groups, snapshots } 모양이라 개수로 바꿈
+patch(FE / "src/app/api/v1/pbs/[id]/datastores/route.ts", [
+    (r"(    // Enrichir chaque datastore avec des infos supplémentaires\n)",
+     "    // MOAVI: 데이터 절감 배수·마지막 GC·백업 대상 수 (테넌트에게는 데이터스토어 전체 수치를 주지 않음)\n"
+     "    const moaviDetail = access.kind === 'admin' && new URL(req.url).searchParams.get('detail') === '1'\n"
+     r"\1",
+     "moaviDetail"),
+    (r"(            status = await pbsFetch<any>\(conn, `/admin/datastore/\$\{encodeURIComponent\(storeName\)\}/status)`\)\n",
+     r"\1${moaviDetail ? '?verbose=true' : ''}`)" "\n"
+     "            if (moaviDetail && status) {\n"
+     "              const counts = status.counts || {}\n"
+     "              status.counts = { vm: counts.vm?.groups ?? 0, ct: counts.ct?.groups ?? 0, host: counts.host?.groups ?? 0 }\n"
+     "              const gcJob = await pbsFetch<any>(conn, `/admin/datastore/${encodeURIComponent(storeName)}/gc`).catch(() => null)\n"
+     "              status['gc-status'] = { ...(status['gc-status'] || {}), ...(gcJob || {}) }\n"
+     "            }\n",
+     "?verbose=true"),
+    # 백업 화면 속도: verbose 상태는 PBS 가 저장소를 훑어 느림 → 연결·저장소별로 캐시 (overlay lib/moavi/pbsStoreDetailCache.ts)
+    #   대시보드와 기존 화면이 같은 상세를 동시에 불러도 PBS 에는 한 번만, 1분 안에는 다시 묻지 않고 30분까지는 예전 값을 먼저 줌
+    (r'(import \{ pbsFetch \} from "@/lib/proxmox/pbs-client"\n)',
+     r'\1import { moaviStoreDetail } from "@/lib/moavi/pbsStoreDetailCache" // MOAVI' "\n",
+     "@/lib/moavi/pbsStoreDetailCache"),
+    (r"            status = await pbsFetch<any>\(conn, `/admin/datastore/\$\{encodeURIComponent\(storeName\)\}/status\$\{moaviDetail \? '\?verbose=true' : ''\}`\)\n"
+     r"            if \(moaviDetail && status\) \{\n"
+     r"(              const counts = status\.counts \|\| \{\}\n"
+     r"              status\.counts = .*\n"
+     r"              const gcJob = .*\n"
+     r"              status\['gc-status'\] = .*\n)"
+     r"            \}\n",
+     "            status = moaviDetail\n"
+     "              ? await moaviStoreDetail(`${id}|${storeName}`, async () => {\n"
+     "                  const detail = await pbsFetch<any>(conn, `/admin/datastore/${encodeURIComponent(storeName)}/status?verbose=true`)\n"
+     "                  if (detail) {\n"
+     "                    const counts = detail.counts || {}\n"
+     "                    detail.counts = { vm: counts.vm?.groups ?? 0, ct: counts.ct?.groups ?? 0, host: counts.host?.groups ?? 0 }\n"
+     "                    const gcJob = await pbsFetch<any>(conn, `/admin/datastore/${encodeURIComponent(storeName)}/gc`).catch(() => null)\n"
+     "                    detail['gc-status'] = { ...(detail['gc-status'] || {}), ...(gcJob || {}) }\n"
+     "                  }\n"
+     "                  return detail\n"
+     "                })\n"
+     "              : await pbsFetch<any>(conn, `/admin/datastore/${encodeURIComponent(storeName)}/status`)\n",
+     "moaviStoreDetail(`"),
+])
+
+# upstream 표 시험은 기존 화면 기준: 콘솔을 켠 뒤에도 스위치를 끈 동작을 시험 (콘솔은 그룹 행에도 최신 지점 동작을 보여 줌)
+patch(FE / "src/app/(dashboard)/operations/backups/BackupGroupsTable.test.tsx", [
+    (r"(import BackupGroupsTable from './BackupGroupsTable'\n)",
+     r"\1" "\nvi.mock('@/lib/moavi/backupConsole', async importOriginal => ({ ...(await importOriginal<object>()), MOAVI_BACKUP_CONSOLE: false })) // MOAVI\n",
+     "MOAVI_BACKUP_CONSOLE: false"),
+])
+
+# 백업 콘솔: 왼쪽 탐색 + 상단 동작 + 작업 영역 + 실행 상세, 작업·복구 마법사 (overlay components/moavi/backup, lib/moavi/backupConsole.ts)
+#   lib/moavi/backupConsole.ts 의 MOAVI_BACKUP_CONSOLE 가 꺼져 있으면(정식 빌드) 기존 화면과 똑같음. 지금은 데모 빌드에서만 켜짐
+#   기존 화면 조각은 그대로 두고 보기별로 감싸기만 함. 저장·복구 로직은 기존 API 사용
+_BK = "src/app/(dashboard)/operations/backups/"
+patch(FE / (_BK + "page.jsx"), [
+    (r"(import BackupJobsTabs from '\./BackupJobsTabs'\n)",
+     r"\1import MoaviBackupConsole, { MoaviBackupSection } from '@/components/moavi/backup/MoaviBackupConsole' // MOAVI: 백업 콘솔" + "\n"
+     "import BackupRestoreWizard from '@/components/moavi/backup/BackupRestoreWizard'\n"
+     "import { MOAVI_BACKUP_CONSOLE } from '@/lib/moavi/backupConsole'\n",
+     "components/moavi/backup/MoaviBackupConsole"),
+    (r"(  // KPI values\n)",
+     r"  // MOAVI: 백업 콘솔의 PBS 서버 전환 (아래 목록의 서버 선택과 같은 초기화)" + "\n"
+     "  const moaviSelectPbs = id => {\n"
+     "    if (id === selectedPbs) return\n"
+     "    setSelectedPbs(id)\n"
+     "    setBackups([])\n"
+     "    setPaginationModel(prev => ({ ...prev, page: 0 }))\n"
+     "    setDatastoreFilter('all')\n"
+     "    setNamespaceFilter('all')\n"
+     "    setAvailableNamespaces([])\n"
+     "  }\n\n" r"\1",
+     "const moaviSelectPbs ="),
+    (r"\n    <Box sx=\{\{ display: 'flex', flexDirection: 'column', gap: 2 \}\}>\n(      \{/\* Alerte si pas de PBS)",
+     "\n    <MoaviBackupConsole\n"
+     "      pveConnections={pveConnections}\n"
+     "      pbsConnections={pbsConnections}\n"
+     "      isVdcTenant={isVdcTenant}\n"
+     "      canRestore={canRestoreSnapshot}\n"
+     "      canRunDrill={canRunDrill}\n"
+     "      totalPoints={backupStats?.total}\n"
+     "      datastores={datastores}\n"
+     "      selectedPbs={selectedPbs}\n"
+     "      onSelectPbs={moaviSelectPbs}\n"
+     "      jobCreateRequest={jobCreateRequest}\n"
+     "      drillRequest={drillRequest}\n"
+     "      refreshKey={coverageRefresh}\n"
+     "      onJobsChanged={refreshCoverage}\n"
+     "      onBrowsePoint={(pbsId, point) => { moaviSelectPbs(pbsId); setSelectedBackup(point); setDetailTab(1); setDetailOpen(true) }}\n"
+     "      onDrillPoint={(pbsId, point) => { moaviSelectPbs(pbsId); setSelectedBackup(point); setDrillBackup(point) }}\n"
+     "      onBulkRestore={pbsId => { moaviSelectPbs(pbsId); setBulkRestoreOpen(true) }}\n"
+     "    >\n"
+     r"\1",
+     "<MoaviBackupConsole\n"),
+    (r"\n    </Box>\n  \)\n\}\s*$", "\n    </MoaviBackupConsole>\n  )\n}\n", "</MoaviBackupConsole>"),
+    (r"(      \{/\* KPIs \*/\}\n)", r"      <MoaviBackupSection view='storage'>" + "\n" r"\1", "<MoaviBackupSection view='storage'>"),
+    (r"(      \{selectedPbs && <BackupTrendsChart pbsId=\{selectedPbs\} />\}\n)", r"\1      </MoaviBackupSection>" + "\n", "<BackupTrendsChart pbsId={selectedPbs} />}\n      </MoaviBackupSection>"),
+    # 기존 작업 탭은 콘솔이 켜지면 쓰지 않음 (없는 보기 이름이라 그려지지 않음)
+    (r"(      \{!isVdcTenant && \(pveConnections\.length > 0 \|\| pbsConnections\.length > 0\) && \(\n\s*<BackupJobsTabs)",
+     r"      <MoaviBackupSection view='classic'>" + "\n" r"\1", "<MoaviBackupSection view='classic'>"),
+    (r"(      \{/\* Invités couverts par aucun job)",
+     r"      </MoaviBackupSection>" + "\n\n" r"      <MoaviBackupSection view='uncovered'>" + "\n" r"\1", "<MoaviBackupSection view='uncovered'>"),
+    (r"(<BackupCoverageCard\n)", r"\1          defaultExpanded={MOAVI_BACKUP_CONSOLE}" + "\n", "defaultExpanded={MOAVI_BACKUP_CONSOLE}"),
+    (r"(      \{/\* Filtres et liste des backups \*/\}\n)",
+     r"      </MoaviBackupSection>" + "\n\n" r"      <MoaviBackupSection view='points'>" + "\n" r"\1", "<MoaviBackupSection view='points'>"),
+    (r"(\n      <BackupDetailDialog\n\s*open=\{detailOpen\})", "\n      </MoaviBackupSection>\n" r"\1", "</MoaviBackupSection>\n\n      <BackupDetailDialog"),
+    # 복구 버튼: 콘솔에서는 방식 선택부터 시작하는 마법사 (vDC 테넌트는 대상을 고르지 않으므로 기존 대화상자)
+    (r"(\n      \{restoreOpen && selectedBackup && \(\(\) => \{\n)",
+     "\n      {MOAVI_BACKUP_CONSOLE && !isVdcTenant && restoreOpen && selectedBackup && (\n"
+     "        <BackupRestoreWizard\n"
+     "          open\n"
+     "          pbsConnections={pbsConnections}\n"
+     "          initialPbsId={selectedPbs}\n"
+     "          initialPoint={selectedBackup}\n"
+     "          canRunDrill={canRunDrill}\n"
+     "          onClose={() => setRestoreOpen(false)}\n"
+     "          onBrowse={() => { setRestoreOpen(false); setDetailTab(1); setDetailOpen(true) }}\n"
+     "          onDrill={(_, point) => { setRestoreOpen(false); setDrillBackup(point) }}\n"
+     "        />\n"
+     "      )}\n"
+     "\n      {(!MOAVI_BACKUP_CONSOLE || isVdcTenant) && restoreOpen && selectedBackup && (() => {\n",
+     "<BackupRestoreWizard\n"),
+    (r"headerName: 'Namespace'", "headerName: t('backups.namespace')", "headerName: t('backups.namespace')"),
+    # 미보호 판정 규칙 권한 전달
+    (r"(      onBulkRestore=\{pbsId => \{ moaviSelectPbs\(pbsId\); setBulkRestoreOpen\(true\) \}\}\n)", r"\1      canEditCoverage={canEditCoverage}" + "\n", "canEditCoverage={canEditCoverage}\n      onBrowse" if False else "      canEditCoverage={canEditCoverage}"),
+    # 데이터스토어를 추가·수정하면 목록 다시 읽기
+    (r"(  useEffect\(\(\) => \{\n    if \(!selectedPbs\) return\n\n    const loadPbsMetadata)", r"  const [moaviStoresTick, setMoaviStoresTick] = useState(0) // MOAVI" + "\n" r"\1", "moaviStoresTick, setMoaviStoresTick"),
+    (r"(    loadPbsMetadata\(\)\n  \}, \[selectedPbs)\]\)", r"\1, moaviStoresTick])", "[selectedPbs, moaviStoresTick]"),
+    # 복구 지점 표에 데이터 절감 배수 (콘솔을 켠 빌드·관리자만. 끄면 기존 화면 그대로)
+    (r"(import MoaviBackupConsole, \{ MoaviBackupSection \} from '@/components/moavi/backup/MoaviBackupConsole' // MOAVI: 백업 콘솔\n)",
+     r"\1" "import { dedupLabel, useBackupText } from '@/components/moavi/backup/text' // MOAVI\nimport { storeEfficiency } from '@/lib/moavi/backupConsole' // MOAVI\n",
+     "dedupLabel, useBackupText"),
+    (r"(export default function BackupsPage\(\) \{\n)", r"\1" "  const moaviTx = useBackupText() // MOAVI\n", "moaviTx = useBackupText()"),
+    (r"(fetch\(`/api/v1/pbs/\$\{encodeURIComponent\(selectedPbs\)\}/datastores)`\),", r"\1${MOAVI_BACKUP_CONSOLE ? '?detail=1' : ''}`),", "datastores${MOAVI_BACKUP_CONSOLE"),
+    (r"(      field: 'sizeFormatted',\n      headerName: t\('common\.size'\),\n      width: 100,\n      renderCell: params => \(\n        <Box sx=\{\{ display: 'flex', alignItems: 'center', height: '100%' \}\}>\n          <Typography variant='body2'>\{params\.value\}</Typography>\n        </Box>\n      \)\n    \},\n)",
+     r"\1" "    ...(MOAVI_BACKUP_CONSOLE && !isVdcTenant ? [{\n"
+     "      field: 'moaviDedup',\n"
+     "      headerName: moaviTx('colDedup'),\n"
+     "      width: 110,\n"
+     "      sortable: false,\n"
+     "      renderCell: params => (\n"
+     "        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }} title={moaviTx('dsDedupHint')}>\n"
+     "          <Typography variant='body2'>{dedupLabel(storeEfficiency(datastores.find(d => d.name === params.row.datastore)?.gcStatus), moaviTx)}</Typography>\n"
+     "        </Box>\n"
+     "      )\n"
+     "    }] : []),\n",
+     "field: 'moaviDedup'"),
+    (r"\], \[t, locale, vdcByPair, canRunDrill\]\)", "], [t, locale, vdcByPair, canRunDrill, datastores, isVdcTenant])", "canRunDrill, datastores, isVdcTenant"),
+    (r"(      canEditCoverage=\{canEditCoverage\}\n)", r"\1      onDatastoresChanged={() => setMoaviStoresTick(n => n + 1)}" + "\n", "onDatastoresChanged={"),
+    # 콘솔은 표 폭이 좁음: 값이 하나도 없는 vDC·네임스페이스 열은 숨겨 복구 버튼이 스크롤 밖으로 밀리지 않게
+    (r"(\n\s*backups=\{backups\}\n\s*)columns=\{columns\}",
+     r"\1columns={MOAVI_BACKUP_CONSOLE ? columns.filter(c => (c.field !== 'vdc' || bindings.length > 0) && (c.field !== 'namespace' || backups.some(b => b.namespace))) : columns}",
+     "columns.filter(c => (c.field !== 'vdc'"),
+])
+patch(FE / (_BK + "BackupGroupsTable.jsx"), [
+    (r"(import BackupTypeIcon from '\./BackupTypeIcon'\n)", r"\1import { MOAVI_BACKUP_CONSOLE } from '@/lib/moavi/backupConsole' // MOAVI: 그룹 행에 최신 지점 표시" + "\n", "lib/moavi/backupConsole"),
+    (r"else if \(!snapshotFields\.has\(column\.field\)\) content = renderCell\(column, row\)",
+     "else if (!snapshotFields.has(column.field) || (MOAVI_BACKUP_CONSOLE && column.field !== 'protected')) content = renderCell(column, row)",
+     "MOAVI_BACKUP_CONSOLE && column.field"),
+    (r"return <TableCell key=\{column\.field\} align=\{column\.align\}>\{content\}</TableCell>",
+     "return <TableCell key={column.field} align={column.align} onClick={column.field === 'actions' ? event => event.stopPropagation() : undefined}>{content}</TableCell>",
+     "column.field === 'actions' ? event => event.stopPropagation() : undefined}>{content}"),
+    (r"sx=\{\{ minWidth: 1050 \}\}", "sx={{ minWidth: MOAVI_BACKUP_CONSOLE ? 820 : 1050 }}", "MOAVI_BACKUP_CONSOLE ? 820 : 1050"),
+])
+patch(FE / (_BK + "BackupJobRunsDrawer.jsx"), [
+    (r"\nfunction RunTaskDetail\(", "\nexport function RunTaskDetail(", "export function RunTaskDetail("),
+])
+patch(FE / (_BK + "BackupCoverageCard.jsx"), [
+    (r"BackupCoverageCard\(\{ canEditSettings = false, canAddToJob = false, onCreateJob, refreshKey = 0 \}\)",
+     "BackupCoverageCard({ canEditSettings = false, canAddToJob = false, onCreateJob, refreshKey = 0, defaultExpanded = false })",
+     "defaultExpanded = false"),
+    (r"const \[expandedCard, setExpandedCard\] = useState\(false\)", "const [expandedCard, setExpandedCard] = useState(defaultExpanded)", "useState(defaultExpanded)"),
+    (r"\nfunction CoverageSettingsDialog\(", "\nexport function CoverageSettingsDialog(", "export function CoverageSettingsDialog("),
+])
+patch(FE / (_BK + "BackupJobsTabs.tsx"), [
+    # 콘솔의 PBS 작업 만들기·편집: 기존 대화상자를 그대로 열어 씀
+    (r"\nfunction PbsJobsTab\(\{ pbsConnections = \[\], isVdcTenant = false \}: Readonly<PbsJobsTabProps>\) \{",
+     "\nexport function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequest = null, onMoaviChanged, onMoaviError }: Readonly<PbsJobsTabProps & { moaviRequest?: { action: 'create' | 'edit'; type: PbsDialogType; jobId?: string; nonce: number } | null; onMoaviChanged?: () => void; onMoaviError?: (message: string) => void }>) {",
+     "export function PbsJobsTab("),
+    (r"(\n  const handleSave = async \(\) => \{\n    setSaving\(true\)\n\s*\n    try \{\n      const endpoint = pbsJobEndpoint\(dialogType\))",
+     "\n  // MOAVI: 백업 콘솔에서 요청한 대화상자 열기 (목록을 읽은 뒤 한 번만)\n"
+     "  const moaviHandled = useRef<number | null>(null)\n"
+     "  useEffect(() => {\n"
+     "    if (!moaviRequest || !jobs || moaviHandled.current === moaviRequest.nonce) return\n"
+     "    moaviHandled.current = moaviRequest.nonce\n"
+     "    if (moaviRequest.action === 'create') { handleCreate(moaviRequest.type); return }\n"
+     "    const job = (jobs.all ?? []).find(j => j.id === moaviRequest.jobId && j.type === moaviRequest.type)\n"
+     "    if (job) handleEdit(job)\n"
+     "  }, [moaviRequest, jobs]) // eslint-disable-line react-hooks/exhaustive-deps\n"
+     "  useEffect(() => { if (error && moaviRequest) onMoaviError?.(error) }, [error]) // eslint-disable-line react-hooks/exhaustive-deps\n"
+     r"\1",
+     "moaviHandled"),
+    (r"(      if \(json\.error\) \{\n        setError\(json\.error\)\n      \} else \{\n        setDialogOpen\(false\)\n        void loadJobs\(\)\n)(      \}\n    \} catch \(e\) \{\n      setError\(errorMessage\(e\) \|\| t\('backups\.saveError'\)\)\n    \} finally \{\n      setSaving\(false\)\n    \}\n  \}\n\n  const handleDeleteClick = \(job: PbsJob\))",
+     r"\1        onMoaviChanged?.()" + "\n" r"\2",
+     "onMoaviChanged?.()"),
+    # PBS 작업 복제: 편집처럼 값을 채우고 새 ID 로 만듦
+    (r"moaviRequest\?: \{ action: 'create' \| 'edit'; type:", "moaviRequest?: { action: 'create' | 'edit' | 'clone'; typeLabel?: string; type:", "'clone'; typeLabel"),
+    (r"    if \(job\) handleEdit\(job\)\n  \}, \[moaviRequest, jobs\]",
+     "    if (job) handleEdit(job)\n"
+     "    if (job && moaviRequest.action === 'clone') { setDialogMode('create'); setEditingJob(null); setFormData(prev => ({ ...prev, id: '' })) }\n"
+     "  }, [moaviRequest, jobs]",
+     "moaviRequest.action === 'clone'"),
+    # 콘솔이 요청한 작업이 목록에 없으면 아무 반응 없이 끝나지 않게 알림
+    (r"moaviRequest\?: \{ action: 'create' \| 'edit' \| 'clone';", "moaviRequest?: { missingText?: string; action: 'create' | 'edit' | 'clone';", "missingText?: string"),
+    (r"(    if \(job && moaviRequest\.action === 'clone'\) \{[^\n]*\n)(  \}, \[moaviRequest, jobs\])",
+     r"\1    if (!job) onMoaviError?.(moaviRequest.missingText ?? 'Job not found')" + "\n" r"\2",
+     "moaviRequest.missingText"),
+    # 콘솔에서 연 대화상자: 작업 종류를 한글로, 라벨이 위 칸·제목과 겹치지 않는 간격 (제품 간격 단위 3.5px, 라벨은 상자 위로 8px 나옴). 기존 탭(moaviRequest 없음)은 그대로
+    (r"t\('backups\.createJobType', \{ type: dialogType \}\) : t\('backups\.editJob', \{ type: dialogType \}\)\}\n(\s*</DialogTitle>\n\s*<DialogContent>\n\s*<Box sx=\{\{ display: 'flex', flexDirection: 'column', )gap: 2, pt: 1 \}\}",
+     r"t('backups.createJobType', { type: moaviRequest?.typeLabel ?? dialogType }) : t('backups.editJob', { type: moaviRequest?.typeLabel ?? dialogType })}" + "\n" r"\1gap: moaviRequest ? 4 : 2, pt: moaviRequest ? 3 : 1 }}",
+     "moaviRequest?.typeLabel ?? dialogType"),
+    (r"(<Typography variant=\"caption\" sx=\{\{ display: 'block', )mb: 0\.5(, color: 'text\.secondary', fontWeight: 600 \}\}>\n\s*\{t\('backups\.scheduleSection'\)\}\n\s*</Typography>\n\s*\{dialogType === 'gc')",
+     r"\1mb: moaviRequest ? 3 : 0.5\2", "mb: moaviRequest ? 3 : 0.5"),
+    (r"<BackupSchedulePicker\n(\s*)value=\{formData\.schedule\}\n(\s*)onChange=\{\(v: string\) => setFormData\(prev => \(\{ \.\.\.prev, schedule: v \}\)\)\}\n(\s*)disabled=\{dialogType === 'gc'",
+     r"<BackupSchedulePicker" + "\n" r"\1moaviRoomy={!!moaviRequest}" + "\n" r"\1value={formData.schedule}" + "\n" r"\2onChange={(v: string) => setFormData(prev => ({ ...prev, schedule: v }))}" + "\n" r"\3disabled={dialogType === 'gc'",
+     "moaviRoomy={!!moaviRequest}"),
+    (r"gridTemplateColumns: '1fr 1fr 1fr', gap: 2 \}\}>(\n\s*<NumericTextField\n\s*size=\"small\"\n\s*label=\{t\('backups\.keepLast'\)\}\n\s*type=\"number\"\n\s*value=\{formData\.keepLast\}\n\s*onChange=\{\(v\) => setFormData)",
+     r"gridTemplateColumns: '1fr 1fr 1fr', gap: moaviRequest ? 4 : 2 }}>\1", "gridTemplateColumns: '1fr 1fr 1fr', gap: moaviRequest ? 4 : 2"),
+    # 콘솔의 복제 작업: 원격 이름을 직접 입력하는 대신 원본 서버를 고름 (설정에 등록된 PBS 는 그 자리에서 연결). 기존 탭은 그대로
+    (r"(import BackupSchedulePicker from '\./BackupSchedulePicker'\n)", r"\1import MoaviRemotePicker from '@/components/moavi/backup/MoaviRemotePicker'" + "\n", "backup/MoaviRemotePicker'"),
+    (r"moaviRequest = null, onMoaviChanged, onMoaviError \}", "moaviRequest = null, moaviAllPbs = [], moaviCanLink = false, onMoaviChanged, onMoaviError }", "moaviAllPbs = []"),
+    (r"'clone'; typeLabel\?: string; type:", "'clone'; typeLabel?: string; pbsId?: string; type:", "typeLabel?: string; pbsId?: string"),
+    (r"\} \| null; onMoaviChanged\?: \(\) => void;", "} | null; moaviAllPbs?: Array<{ id: string; name?: string; baseUrl?: string }>; moaviCanLink?: boolean; onMoaviChanged?: () => void;", "moaviAllPbs?:"),
+    (r"(<TextField\n\s*size=\"small\"\n\s*label=\{t\('backups\.remote'\)\}[\s\S]*?label=\{t\('backups\.remoteDatastore'\)\}[\s\S]*?/>)",
+     "{moaviRequest?.pbsId ? (\n"
+     "                  <MoaviRemotePicker\n"
+     "                    pbsId={moaviRequest.pbsId}\n"
+     "                    pbsConnections={moaviAllPbs}\n"
+     "                    canLink={moaviCanLink}\n"
+     "                    remote={formData.remote}\n"
+     "                    remoteStore={formData.remoteStore}\n"
+     "                    onChange={(v: { remote: string; remoteStore: string }) => setFormData(prev => ({ ...prev, ...v }))}\n"
+     "                  />\n"
+     "                ) : (\n"
+     r"                <>\1</>" "\n"
+     "                )}",
+     "<MoaviRemotePicker"),
+])
+patch(FE / (_BK + "BackupSchedulePicker.jsx"), [
+    (r"BackupSchedulePicker\(\{ value, onChange, disabled = false, structuredOnly = false \}\)",
+     "BackupSchedulePicker({ value, onChange, disabled = false, structuredOnly = false, moaviRoomy = false })", "moaviRoomy = false"),
+    (r"<Stack spacing=\{1\.5\}>\n(\s*)<Box sx=\{\{ display: 'grid', gridTemplateColumns: \{ xs: '1fr', sm: '1fr 1fr' \}, gap: 2 \}\}>",
+     r"<Stack spacing={moaviRoomy ? 4 : 1.5}>" + "\n" r"\1<Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: moaviRoomy ? 4 : 2 }}>",
+     "spacing={moaviRoomy ? 4 : 1.5}"),
+])
+
+# 지원 번들: 설정 > 지원 번들 (overlay components/moavi/SupportBundleTab.tsx, api/v1/moavi/support-bundle) — MCP 연동 다음
+#   웹 서버 로그를 메모리에 보관해 번들에 넣음 (overlay lib/moavi/support/logRing.ts) → 서버 시작 때 가장 먼저 켬
+#   컨테이너 전체 로그는 서버 명령 'sudo moavi-support' (install-moavi.sh 가 설치)
+patch(FE / "src/app/(dashboard)/settings/page.jsx", [
+    (r"(const WhiteLabelTab = dynamic\()",
+     "const SupportBundleTab = dynamic(() => import('@/components/moavi/SupportBundleTab'), { // MOAVI\n"
+     "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const SupportBundleTab = dynamic"),
+] + ([
+    (r"('hardware', 'mcp', )", r"\1'support', ", "'mcp', 'support'"),
+    (r"(component: McpTab, requiredFeature: Features\.AI_INSIGHTS, providerOnly: true \}, // MOAVI\n)",
+     r"\1    { label: useLocale() === 'ko' ? '지원 번들' : 'Support Bundle', icon: 'ri-customer-service-2-line', component: SupportBundleTab, providerOnly: true }, // MOAVI\n",
+     "component: SupportBundleTab"),
+] if UP < (1, 4, 13) else [  # v1.4.13~: 시스템 묶음의 라이선스 다음
+    (r"(\n(\s*)\{ name: 'license', group: 'system', [^\n]*\n)",
+     r"\1\2{ name: 'support', group: 'system', label: useLocale() === 'ko' ? '지원 번들' : 'Support Bundle', icon: 'ri-customer-service-2-line', component: SupportBundleTab, providerOnly: true }, // MOAVI\n",
+     "component: SupportBundleTab"),
+]))
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ isCatalogAutoUpdateEnabled \} from '@/lib/templates/catalogStore'\n)",  # 기준: upstream import 줄
+     r"\1import { startMoaviLogRing } from '@/lib/moavi/support/logRing' // MOAVI: 지원 번들용 로그 보관" + "\n",
+     "import { startMoaviLogRing }"),
+    (r"(export async function registerNode\(\): Promise<void> \{\n)",
+     r"\1  // MOAVI: 지원 번들용 웹 서버 로그 보관 — 다른 시작 작업의 로그도 담기게 가장 먼저" + "\n"
+     r"  try { startMoaviLogRing() } catch {}" + "\n",
+     "startMoaviLogRing()"),
+])
+
+# 상단 작업 목록: 시작한 사용자 표시가 번역 없이 프랑스어('par root@pam')로 박혀 있던 것 → 기존 번역 키(ko '…이(가) 시작함', en 'Started by …')
+patch(FE / "src/components/layout/shared/TasksDropdown.tsx", [
+    (r"\n([ \t]*)par \{task\.user\}\n",
+     r"\n\1{t('tasks.shared.startedBy', { name: task.user })}\n",
+     "t('tasks.shared.startedBy', { name: task.user })"),
+])
+
+# 라이선스 (v1.4.11~): 원제작자 포털(proxcenter.io) 연결 방식은 쓰지 않음 — 매커스가 발급한 라이선스 파일·키만
+#   (포털 연결·매일 자동 갱신·리셀러 파트너 이름·로고 표시). orchestrator 는 설치 compose 의 PROXCENTER_OFFLINE=true 로 접속하지 않음
+#   나중에 포털 연결을 쓰기로 하면 frontend 환경 변수 MOAVI_LICENSE_PORTAL=1 (아래 ①② 가 원래 동작으로)
+#   ① 라이선스 상태 API 가 포털 연결 정보(connection)를 빼고 보냄 → 라이선스 탭이 연결 버튼·연결 상태·파트너 표시를 모두 숨김
+#      ※ 1.1.0 은 'offline'(격리망 표시)을 항상 true 로 보내 숨겼는데, 그 표시를 정보 창(릴리스 이력)·토폴로지 지도(배경 타일)도
+#        써서 둘 다 꺼졌음 → offline 은 실제 격리망 설치일 때만, 숨김은 connection 을 빼는 방식으로 (아래 이전 항목이 1.1.0 형태를 되돌림)
+lic_status = FE / "src/app/api/v1/license/status/route.ts"
+if lic_status.exists():
+    sub_file(lic_status,
+             r"  // MOAVI: 원제작자 포털 연결 방식은 쓰지 않음 — 라이선스 탭이 연결 기능을 숨기도록 항상 offline \(MOAVI_LICENSE_PORTAL=1 이면 원래대로\)\n"
+             r"  const offline = isOfflineMode\(\) \|\| process\.env\.MOAVI_LICENSE_PORTAL !== \"1\"\n",
+             "  const offline = isOfflineMode()\n")
+    patch(lic_status, [
+        (r"return NextResponse\.json\(\{ \.\.\.\(await withVisibleConnection\(data\)\), offline \}\)",
+         "// MOAVI: 원제작자 포털 연결 정보는 화면에 주지 않음 → 연결 버튼·상태·파트너 숨김 (MOAVI_LICENSE_PORTAL=1 이면 원래대로)\n"
+         "    //  엔진 응답의 moavi_engine(true = MOAVI 엔진)은 data 를 그대로 펼쳐 화면(LicenseContext)까지 감\n"
+         "    const moaviConnection = process.env.MOAVI_LICENSE_PORTAL === \"1\" ? {} : { connection: null }\n"
+         "    return NextResponse.json({ ...(await withVisibleConnection(data)), ...moaviConnection, offline })",
+         "moaviConnection"),
+    ])
+#   ② 연결 요청 API 도 거절 (화면 밖에서 직접 부르는 경우)
+lic_connect = FE / "src/app/api/v1/license/connect/route.ts"
+if lic_connect.exists():
+    patch(lic_connect, [
+        (r"(import \{ forwardLicenseAction \} from \"@/lib/orchestrator/forwardLicenseAction\"\n)",
+         r'\1import { pick, requestIsEnglish } from "@/lib/moavi/i18n" // MOAVI' + "\n",
+         "requestIsEnglish } from"),
+        # v1.4.13~: 감사 기록 래퍼(withAudit) 안의 handlePost — 이름만 다르고 내용은 같음
+        (r"(export async function POST|async function handlePost)\(\) \{\n",
+         "\\1(req: Request) {\n"
+         "  // MOAVI: 원제작자 포털 연결 안 함 — 라이선스는 (주)매커스시스템즈가 발급한 파일·키로 등록\n"
+         "  if (process.env.MOAVI_LICENSE_PORTAL !== \"1\") {\n"
+         "    const msg = pick(requestIsEnglish(req))(\"라이선스는 (주)매커스시스템즈가 발급한 라이선스 파일 또는 키로 등록합니다\", \"Register the license file or key issued by MAKUS SYSTEMS\")\n"
+         "    return Response.json({ error: msg }, { status: 403 })\n"
+         "  }\n",
+         "MOAVI: 원제작자 포털 연결 안 함"),
+    ])
+#   ③ 라이선스 탭의 포털 주소(계정·구독·갱신) → 매커스 문의, 라이선스 출처 표시 'proxcenter.io' → 'MOAVI'
+lic_ui = FE / "src/components/settings/license"
+if lic_ui.exists():
+    for p in sorted(lic_ui.glob("*.js*")):
+        if not is_test(p):
+            sub_file(p, r"https://(?:www\.|docs\.)?proxcenter\.io(?:/[A-Za-z0-9/_#.-]*)?", MAKUS_CONTACT)
+    sub_file(lic_ui / "LicenseSummaryCard.jsx", r": 'proxcenter\.io'\}", ": 'MOAVI'}")
+#   ④ 알림·안내 문구의 'proxcenter.io' → 라이선스 서버 (주소 안의 proxcenter.io 는 건드리지 않음 — 앞뒤 영문·/ 확인,
+#      뒤에 붙는 한글 조사 'proxcenter.io에' 는 바꿈)
+for lang, word in (("ko.json", "라이선스 서버"), ("en.json", "the license server")):
+    sub_file(FE / "src/messages" / lang, r"(?<![A-Za-z0-9_./@-])proxcenter\.io(?![A-Za-z0-9_/.-])", word)
+
+# 원제작자 X 로고가 SVG 경로로 코드에 박혀 있는 곳(토폴로지 최상위 노드, 인벤토리 상세, 오류 화면 2곳, 테마 선택 미리보기)
+#   → 같은 viewBox(220×170)의 MOAVI 'M' 으로 경로만 교체. 각 화면의 크기·색(테마 색·currentColor)은 그대로
+#   원래 두 번째 경로(흰 화살표, #FCFCFC — 라이트 모드에서 안 보임)는 빈 경로로
+MOAVI_M_PATH = "M 20 160 L 20 12 L 48 12 L 110 92 L 172 12 L 200 12 L 200 160 L 172 160 L 172 58 L 110 138 L 48 58 L 48 160 Z"
+for _f in sorted(list((FE / "src").rglob("*.jsx")) + list((FE / "src").rglob("*.tsx"))):
+    if is_test(_f):
+        continue
+    sub_file(_f, r"""d=(['"])M 174\.30 158\.91[^'"]*\1""", f"d='{MOAVI_M_PATH}'")
+    sub_file(_f, r"""d=(['"])M 0\.03 164\.75[^'"]*\1""", "d='M 0 0'")
+# 원제작자 주황 그림자·바탕 → MOAVI 파랑
+for _rel in ("src/app/(dashboard)/infrastructure/topology/components/nodes/ProxCenterNode.tsx", "src/app/global-error.jsx"):
+    if (FE / _rel).exists():
+        sub_file(FE / _rel, r"rgba\(242, ?146, ?33,", "rgba(22, 104, 227,")
+
+# 토폴로지: 최상위(MOAVI) 노드의 개수 표시 한/영, 클러스터·호스트·VM 요약 노드의 제품 로고 → 종류 아이콘
+TOPO = FE / "src/app/(dashboard)/infrastructure/topology/components/nodes"
+if TOPO.exists():
+    patch(TOPO / "ProxCenterNode.tsx", [
+        (r"(import \{ Box, Typography, useTheme \} from '@mui/material'\n)",
+         r"\1import { useLocale } from 'next-intl' // MOAVI: 개수 표시 한/영" + "\n", "import { useLocale } from 'next-intl'"),
+        (r"(  const primaryColor = theme\.palette\.primary\.main\n)",
+         r"\1  const ko = String(useLocale()).startsWith('ko') // MOAVI" + "\n", "const ko = String(useLocale())"),
+        (r"\{d\.clusterCount\} clusters", "{ko ? `클러스터 ${d.clusterCount}` : `${d.clusterCount} clusters`}", "`클러스터 ${d.clusterCount}`"),
+        (r"\{d\.totalNodes\} nodes", "{ko ? `노드 ${d.totalNodes}` : `${d.totalNodes} nodes`}", "`노드 ${d.totalNodes}`"),
+        (r"\{d\.totalVms\} VMs", "{ko ? `가상서버 ${d.totalVms}` : `${d.totalVms} VMs`}", "`가상서버 ${d.totalVms}`"),
+        # 제품을 대표하는 최상위 노드는 단색 M 대신 MOAVI 심볼 이미지 (/images/proxcenter-logo.svg = MOAVI 심볼)
+        (r"<LogoIcon size=\{44\} accentColor=\{primaryColor\} />",
+         "<img src='/images/proxcenter-logo.svg' alt='MOAVI' width={40} height={40} style={{ flexShrink: 0, borderRadius: 9 }} />",
+         "alt='MOAVI' width={40}"),
+    ])
+    # 노드마다 제품 로고(/images/proxcenter-logo.svg = MOAVI 심볼)가 붙어 있던 것 → 클러스터·서버·컴퓨터 아이콘
+    for _name, _size, _icon, _extra in (("ClusterNode", 18, "ri-stack-line", ", color: 'var(--mui-palette-primary-main)'"),
+                                        ("HostNode", 15, "ri-server-line", ", color: 'var(--mui-palette-primary-main)'"),
+                                        ("VmSummaryNode", 13, "ri-computer-line", ", opacity: 0.6")):
+        sub_file(TOPO / f"{_name}.tsx",
+                 r"<img src='/images/proxcenter-logo\.svg' alt='' width=\{" + str(_size) + r"\} height=\{" + str(_size) + r"\} style=\{\{ flexShrink: 0(?:, opacity: 0\.5)? \}\} />",
+                 f"<i className='{_icon}' style={{{{ fontSize: {_size}, lineHeight: 1, flexShrink: 0{_extra} }}}} />")
+
+# 정보(About) 창: 릴리스 이력을 브라우저가 아니라 서버가 받음 (overlay api/v1/moavi/releases — 사내망·GitHub 호출 한도로 비던 문제),
+#   '버그 신고'는 공개 설치 저장소의 GitHub 이슈 대신 매커스 기술 지원 메일
+if UP < (1, 4, 13): patch(FE / "src/components/dialogs/AboutDialog.tsx", [
+    (r"fetch\(`https://api\.github\.com/repos/\$\{GITHUB_REPO\}/releases\?per_page=10`, \{\n\s*headers: \{[^}]*\}\n\s*\}\)",
+     "fetch('/api/v1/moavi/releases') // MOAVI: 서버가 GitHub 릴리스를 받음 (사내망·호출 한도)",
+     "/api/v1/moavi/releases"),
+    (r"href=\{`\$\{GITHUB_URL\}/issues`\}", f"href='{MAKUS_CONTACT}'", f"href='{MAKUS_CONTACT}'"),
+])
+
+# v1.4.13~: 원래 정보 창(AboutDialog)이 없어지고 '새로운 기능'(원제작자 변경 기록) 창만 남음 → MOAVI 정보 창(overlay MoaviAboutDialog.tsx)
+#   프로필 메뉴에 '정보'(MOAVI 버전·공급사·기술 크레딧·오픈소스 고지·기술 지원·릴리스 이력), 업데이트 알림을 누르면 이 창
+#   ('새로운 기능' 메뉴는 위에서 숨김 — 원제작자 변경 기록이라 MOAVI 릴리스와 다름)
+if UP >= (1, 4, 13):
+    patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+        (r"(import WhatsNewDialog, \{ useWhatsNew \} from '@components/dialogs/WhatsNewDialog'\n)",
+         r"\1import MoaviAboutDialog from '@components/moavi/MoaviAboutDialog' // MOAVI: 정보 창" + "\n", "import MoaviAboutDialog"),
+        (r"(\n([ \t]*)const \{ open: whatsNewOpen, [^\n]*\n)",
+         r"\1\2const [moaviAboutOpen, setMoaviAboutOpen] = useState(false) // MOAVI: 정보 창" + "\n", "const [moaviAboutOpen, setMoaviAboutOpen]"),
+        (r"(\n[ \t]*setNotifAnchor\(null\)\n[ \t]*)openWhatsNew\(\)\n",
+         r"\1setMoaviAboutOpen(true) // MOAVI: 업데이트 알림 → 정보 창" + "\n", "setMoaviAboutOpen(true) // MOAVI: 업데이트 알림"),
+        (r"(\n([ \t]*)<Divider />\n\n[ \t]*<MenuItem onClick=\{handleLogout\})",
+         r"\n\2<MenuItem onClick={() => { setUserAnchor(null); setMoaviAboutOpen(true) }}>{/* MOAVI: 정보 */}" + "\n"
+         r"\2  <ListItemIcon>" + "\n" + r"\2    <i className='ri-information-line' />" + "\n" + r"\2  </ListItemIcon>" + "\n"
+         r"\2  {locale === 'en' ? 'About MOAVI' : 'MOAVI 정보'}" + "\n" + r"\2</MenuItem>" + "\n" + r"\1",
+         "{/* MOAVI: 정보 */}"),
+        (r"(\n([ \t]*)\{/\* What's New Dialog \*/\}\n)",
+         r"\n\2<MoaviAboutDialog open={moaviAboutOpen} onClose={() => setMoaviAboutOpen(false)} />{/* MOAVI */}" + "\n" + r"\1",
+         "<MoaviAboutDialog open="),
+    ])
+
+# 설정 > 인공지능 저장 즉시 상단 바에 반영 — 'AI 어시스턴트 활성화'·'떠 있는 도우미 버튼 표시'를 바꿔도 새로 고침해야 바뀌던 것
+#   상단 바는 화면을 처음 열 때 한 번만 AI 상태를 읽었음 → 저장하면 'moavi-ai-settings' 신호, 상단 바가 다시 읽음 (끄기도 반영)
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"\n([ \t]*)fetch\('/api/v1/moavi/ai/chat'\) // MOAVI\n",
+     r"\n\1const moaviLoad = () => fetch('/api/v1/moavi/ai/chat') // MOAVI" + "\n", "const moaviLoad = () =>"),
+    (r"\.then\(json => \{ if \(json\?\.data\?\.enabled\) setAiEnabled\(true\); setMoaviAiFab\(json\?\.data\?\.floatingButton !== false\) \}\)\n([ \t]*)\.catch\(\(\) => \{\}\)\n",
+     ".then(json => { setAiEnabled(!!json?.data?.enabled); setMoaviAiFab(json?.data?.floatingButton !== false) })\n"
+     r"\1.catch(() => {})" + "\n"
+     "    moaviLoad()\n"
+     "    window.addEventListener('moavi-ai-settings', moaviLoad) // MOAVI: 설정 > 인공지능 저장 즉시 반영\n"
+     "    return () => window.removeEventListener('moavi-ai-settings', moaviLoad)\n",
+     "addEventListener('moavi-ai-settings'"),
+])
+patch(FE / "src/app/(dashboard)/settings/page.jsx", [
+    (r"(\n([ \t]*)if \(result\.success\) \{\n[ \t]*setTestResult\(\{ type: 'success', message: t\('settings\.saved'\) \}\)\n)",
+     r"\1\2  window.dispatchEvent(new Event('moavi-ai-settings')) // MOAVI: 상단 바 AI 버튼 즉시 반영" + "\n",
+     "new Event('moavi-ai-settings')"),
+])
+
+# 리소스 화면 (v1.4.13~ 용량 콕핏)
+#   ① 시뮬레이션: 작은 소제목(VM 템플릿·시나리오)과 첫 칸(클러스터)이 입력칸 이름표와 겹치던 것 → 간격
+#   ② AI 권장 사항·예측 해석: 설명과 권장 조치를 한 문단에 이어 붙여 읽기 힘들던 것 → 두 줄, 조치는 옅은 바탕 상자, 줄 간격
+if UP >= (1, 4, 13):
+    _cockpit = FE / "src/app/(dashboard)/infrastructure/resources/components/cockpit"
+    patch(_cockpit / "CapacitySimulator.tsx", [
+        (r"<Stack spacing=\{2\}>", "<Stack spacing={2.5} sx={{ pt: 1 }}>{/* MOAVI: 이름표 겹침 */}", "MOAVI: 이름표 겹침"),
+    ])
+    sub_file(_cockpit / "CapacitySimulator.tsx", r"(<Typography variant=\"overline\" color=\"text\.secondary\" sx=\{\{ )lineHeight: 1( \}\}>)", r"\1lineHeight: 1.6\2")
+    patch(_cockpit / "ui.tsx", [
+        (r"<Typography variant=\"body2\" color=\"text\.secondary\">\n(\s*)\{explanation\}\n\s*\{explanation && action && ' '\}\n",
+         "<Typography variant=\"body2\" component=\"div\" color=\"text.secondary\" sx={{ lineHeight: 1.7 }}>{/* MOAVI: 설명·조치 두 줄 */}\n\\1{explanation}\n",
+         "MOAVI: 설명·조치 두 줄"),
+        (r"<Box component=\"span\" sx=\{\{ color: 'text\.primary', fontWeight: 600, whiteSpace: 'normal' \}\}>",
+         "<Box sx={{ mt: 0.75, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: 'action.hover', color: 'text.primary', fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.7 }}>",
+         "bgcolor: 'action.hover', color: 'text.primary', fontWeight: 600"),
+    ])
+    #   ⑤ 예측 AI 해석·AI 권장 사항이 '제때 응답하지 않아 규칙 기반 해석'으로 떨어지던 것 (같은 모델로 권장 사항은 되는데 예측은 실패)
+    #      한국어 응답은 토큰을 더 써 1500 토큰에서 JSON 이 잘림 → 해석 불가 / 45초 제한 → 4096 토큰·120초
+    for _svc in ("forecastInsightsService.ts", "optimizationPlanService.ts"):
+        patch(FE / "src/lib/resources" / _svc, [
+            (r"const MODEL_TIMEOUT_MS = 45_000\n", "const MODEL_TIMEOUT_MS = 120_000 // MOAVI: 한국어 응답·느린 모델 (원래 45초)\n", "MOAVI: 한국어 응답·느린 모델"),
+            (r"const MAX_TOKENS = 1500\n", "const MAX_TOKENS = 4096 // MOAVI: 한국어는 토큰을 더 써 1500 이면 JSON 이 잘림\n", "MOAVI: 한국어는 토큰을 더 써"),
+        ])
+    #   ③ 탭 이름 '지속 가능성'(Sustainability 직역) → '그린 IT' — 전력·CO₂·에너지 비용 화면, 설정의 '그린 IT (에너지·탄소)'와 같게
+    sub_file(FE / "src/messages/ko.json", r'"sustainability": "지속 가능성",', '"sustainability": "그린 IT",')
+    #   ④ 용량 보고서 PDF: PDF 변환기(weasyprint)가 flex 머리부를 겹쳐 그려 로고가 제목 위에 얹히던 것 → 로고는 오른쪽 위 고정,
+    #      요약 카드는 4개씩 두 줄, 표 머리 바탕·줄무늬·소제목 강조 띠, 한글 글꼴(나눔고딕, 이미지에 포함) 먼저
+    patch(FE / "src/lib/resources/capacityReportHtml.ts", [
+        (r"  body \{ font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 9pt; color: #222; \}\n",
+         "  body { font-family: 'NanumGothic', 'Nanum Gothic', 'DejaVu Sans', sans-serif; font-size: 9pt; color: #1f2937; line-height: 1.45; } /* MOAVI: 보고서 가독성 */\n",
+         "MOAVI: 보고서 가독성"),
+        (r"  header \{ display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid (\$\{e\(input\.brandColor\)\}); padding-bottom: 8px; margin-bottom: 14px; \}\n  header img \{ height: 34px; \}\n",
+         r"  header { position: relative; min-height: 34px; border-bottom: 3px solid \1; padding: 0 130px 8px 0; margin-bottom: 14px; }" + "\n"
+         r"  header img { position: absolute; right: 0; top: 0; height: 30px; }" + "\n",
+         "header img { position: absolute; right: 0; top: 0"),
+        (r"  h2 \{ font-size: 11pt; color: (\$\{e\(input\.brandColor\)\}); margin: 18px 0 6px; \}\n",
+         r"  h2 { font-size: 11pt; color: \1; margin: 18px 0 6px; border-left: 4px solid \1; padding-left: 6px; }" + "\n",
+         "border-left: 4px solid"),
+        (r"  \.kpis \{ display: flex; flex-wrap: wrap; gap: 6px; \}\n  \.kpi \{ flex: 1 1 22%; ",
+         "  .kpis { overflow: hidden; }\n  .kpi:nth-child(4n) { margin-right: 0; }\n  .kpi { float: left; box-sizing: border-box; width: 23.8%; margin: 0 1.6% 6px 0; ",
+         ".kpi:nth-child(4n) { margin-right: 0; }"),
+        (r"  th \{ text-align: left; font-size: 8pt; color: #555; border-bottom: 1\.5px solid #bbb; padding: 4px; \}\n",
+         "  th { text-align: left; font-size: 8pt; color: #334155; background: #f1f5f9; border-bottom: 1.5px solid #cbd5e1; padding: 5px 4px; }\n"
+         "  tbody tr:nth-child(even) td { background: #f8fafc; }\n",
+         "tbody tr:nth-child(even) td"),
+    ])
+
+# 게스트 파일 복원 기본 폴더(Linux) '~/proxcenter-restore' → '~/moavi-restore' (Windows 는 위 제품명 치환으로 이미 C:\MOAVI-Restore)
+#   소문자라 제품명 치환에서 빠졌음. 기본값 정의·설정 화면·복원 창·데모 자료 모두
+for _gfr in ("src/lib/guestFileRestore/settings.ts", "src/components/settings/GuestFileRestoreTab.tsx",
+             "src/components/backups/RestoreToGuestDialog.tsx", "src/lib/demo/mocks/settings.ts"):
+    if fe_path(FE / _gfr).exists():
+        sub_file(FE / _gfr, r"~/proxcenter-restore", "~/moavi-restore")
+
+# 화면에 보이는 버전 = MOAVI 제품 버전 (overlay lib/moavi/version.ts) — 정식 릴리스 번호, main('dev')·시험 빌드('test-…')는
+#   마지막 정식 번호. 예전엔 로그인 화면은 dev 면 숨김, 화면 아래 문구는 'vdev'·'vtest-…' 가 그대로 보였음
+patch(FE / "src/components/login/LoginFormPanel.jsx", [
+    (r"// MOAVI: 릴리스 빌드의 버전\(NEXT_PUBLIC_APP_VERSION\)만 표시, 개발 빌드\(dev\)는 숨김\nconst APP_VERSION = [^\n]*\n",
+     # 주석에 NEXT_PUBLIC_APP_VERSION 을 남김 — 위(로그인 화면 로고·버전) 패치의 완료 표시라, 지우면 다시 돌릴 때 경고
+     "// MOAVI: 제품 버전 — 정식 릴리스 번호(NEXT_PUBLIC_APP_VERSION), main·시험 빌드는 마지막 정식 번호 (overlay lib/moavi/version.ts)\n"
+     "import { MOAVI_VERSION as APP_VERSION } from '@/lib/moavi/version'\n",
+     "MOAVI_VERSION as APP_VERSION"),
+])
+# v1.5.1 에서 쓰지 않던 vertical Footer·FooterContent 삭제 → 파일이 있을 때만
+if fe_path(FE / "src/components/layout/vertical/FooterContent.jsx").exists():
+    patch(FE / "src/components/layout/vertical/FooterContent.jsx", [
+        (r"(import \{ APP_VERSION \} from '@/config/version'\n)",
+         r"\1import { MOAVI_VERSION } from '@/lib/moavi/version' // MOAVI: 제품 버전" + "\n", "import { MOAVI_VERSION }"),
+        (r"\$\{appName\} - v\$\{APP_VERSION\}`", "${appName} - v${MOAVI_VERSION}`", "v${MOAVI_VERSION}`"),
+    ])
+
+# 스토리지 내용 화면: 서버가 보낸 오류(Proxmox 메시지 — keyring 없음·모니터 연결 실패 등)를 버리고 'HTTP 500' 만 보여 주던 것
+#   → 오류 문구를 함께 표시 (원인을 화면에서 바로 알 수 있게)
+patch(FE / "src/components/storage/StorageContentBrowser.tsx", [
+    (r"(/content`,\n(\s*)\{ cache: 'no-store' \}\n\s*\)\n\n(\s*))if \(!res\.ok\) throw new Error\(`HTTP \$\{res\.status\}`\)\n",
+     r"\1// MOAVI: 서버가 준 오류 문구(Proxmox 메시지)를 함께 표시 — 원래는 'HTTP 500' 만" + "\n"
+     r"\3if (!res.ok) {" + "\n"
+     r"\3  const j = await res.json().catch(() => null)" + "\n"
+     r"\3  throw new Error(j?.error ? `${j.error} (HTTP ${res.status})` : `HTTP ${res.status}`)" + "\n"
+     r"\3}" + "\n",
+     "서버가 준 오류 문구(Proxmox 메시지)를 함께 표시"),
+])
+
+# 모니터링 > 경보 화면에 하드웨어(BMC) 경보 함께 표시 + 확인(누가·언제)을 서버에 기록 (overlay components/moavi/moaviBmcAlertRows.tsx·moaviBmcAck.js)
+#   표·요약(위험·주의·확인됨)에 BMC 행을 더함. BMC 행도 다른 경보와 같은 버튼 — 확인(누가·언제 서버 기록)·음소거(같은 지문)·삭제(이번 발생을 목록에서 지움)
+#   상태 칸에 확인한 사람·시각 (BMC·백엔드 경보 모두)
+if alerts_page.exists():
+    # 이미 적용된 저장소 정리 (예전 import·BMC 전용 버튼·'지우지 않음' 줄) — patch 보다 먼저
+    sub_file(alerts_page, r"import \{ ackBmcAlerts, isBmcAlertId, MoaviBmcAlertActions, moaviBmcSummary, useMoaviBmcAlertRows \}",
+             "import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcSummary, refreshBmcAlerts, useMoaviBmcAlertRows }")
+    sub_file(alerts_page, r"\n\n        if \(p\.row\._moaviBmc\) return <MoaviBmcAlertActions [^\n]*\n", "\n")
+    sub_file(alerts_page, r"    ids = ids\.filter\(i => !isBmcAlertId\(i\)\) // MOAVI: BMC 경보는 지우지 않음[^\n]*\n",
+             "    if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)\n")
+    patch(alerts_page, [
+        (r"(import \{ useConnections \} from '@/hooks/useConnections'\n)",
+         r"\1import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcSummary, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보" + "\n",
+         "from '@/components/moavi/moaviBmcAlertRows'"),
+        (r"  const alerts: AlertData\[\] = alertsData\?\.data \|\| \[\]\n",
+         "  const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에\n"
+         "  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[])]\n",
+         "const moaviBmc = useMoaviBmcAlertRows()"),
+        (r"  const summary: AlertSummary = summaryData \|\| \{",
+         "  const summary: AlertSummary = moaviBmcSummary(moaviBmc, summaryData) || { // MOAVI: BMC 수 포함",
+         "moaviBmcSummary(moaviBmc, summaryData)"),
+        (r"(  const handleAcknowledgeSingle = async \(id: string\) => \{\n)",
+         r"\1    if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인" + "\n",
+         "if (isBmcAlertId(id)) { await ackBmcAlerts([id])"),
+        (r"(  const handleAcknowledgeSelected = async \(ids: string\[\]\) => \{\n)",
+         r"\1    if (ids.some(isBmcAlertId)) { await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: BMC 확인" + "\n",
+         "if (ids.some(isBmcAlertId)) { await ackBmcAlerts("),
+        (r"(  const handleDeleteAlerts = async \(ids: string\[\]\) => \{\n)",
+         r"\1    if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)" + "\n",
+         "MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)"),
+        # 음소거·음소거 해제 뒤 BMC 목록도 새로 고침
+        (r"(  const revalidateAll = useCallback\(\(\) => \{\n)",
+         r"\1    void refreshBmcAlerts() // MOAVI: BMC 목록도" + "\n",
+         "void refreshBmcAlerts() // MOAVI"),
+        # 상태 칸에 확인한 사람·시각 (BMC·백엔드 경보 모두)
+        (r"\{ field: 'status', headerName: t\('common\.status'\), width: 100, renderCell: \(p\) => <StatusChip status=\{p\.value\} t=\{t\} /> \},",
+         "{ field: 'status', headerName: t('common.status'), width: 150, renderCell: (p) => <MoaviStatusCell row={p.row}><StatusChip status={p.value} t={t} /></MoaviStatusCell> }, // MOAVI: 확인한 사람·시각",
+         "<MoaviStatusCell row={p.row}>"),
+    ])
+# 종 메뉴 '모두 확인': BMC 경보도 확인 기록, BMC 만 있어도 동작
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"(  const handleAcknowledgeAll = async \(\) => \{\n)    if \(notifications\.length === 0\) return\n",
+     r"\1    if (notifications.length === 0 && !bmcNotifications.some(b => !b.ack)) return // MOAVI: BMC 만 있어도" + "\n"
+     r"    await ackMoaviBmcAlerts(bmcNotifications.filter(b => !b.ack).map(b => b.id)) // MOAVI: BMC 확인 기록" + "\n",
+     "await ackMoaviBmcAlerts(bmcNotifications"),
+    (r"(import MoaviBmcNotifItem, \{ moaviBmcNotifications \} from '@components/moavi/MoaviBmcNotifItem' // MOAVI\n)",
+     r"\1import { ackBmcAlerts as ackMoaviBmcAlerts } from '@components/moavi/moaviBmcAck' // MOAVI: BMC 확인" + "\n",
+     "import { ackBmcAlerts as ackMoaviBmcAlerts }"),
+    (r"(\n(\s*))\{notifications\.length > 0 && \(\n(\s*)<Box sx=\{\{ px: 2, py: 1, display: 'flex', gap: 1, justifyContent: 'center' \}\}>",
+     r"\1{(notifications.length > 0 || bmcNotifications.some(b => !b.ack)) && ( // MOAVI: BMC 만 있어도 '모두 확인'" + "\n" + r"\3<Box sx={{ px: 2, py: 1, display: 'flex', gap: 1, justifyContent: 'center' }}>",
+     "(notifications.length > 0 || bmcNotifications.some(b => !b.ack))"),
+])
+
+# VM 상태 감시 — 관리자 종료·예기치 않은 종료·응답 없음 (overlay lib/moavi/vmhealth) — 서버 감시 시작
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ startMoaviBmcMonitor \} from '@/lib/moavi/bmc/monitor'[^\n]*\n)",
+     r"\1import { startMoaviVmHealthMonitor } from '@/lib/moavi/vmhealth/monitor' // MOAVI: VM 상태 감시" + "\n",
+     "import { startMoaviVmHealthMonitor }"),
+    (r"(console\.error\('\[startup\] MOAVI BMC monitor failed to start \(non-fatal\):', err\)\n  \}\n)",
+     r"\1\n  try {\n    // MOAVI: VM 상태 감시 — 1분마다 클러스터 API 2회로 관리자 종료와 예기치 않은 종료를 구분\n    startMoaviVmHealthMonitor()\n  } catch (err) {\n    console.error('[startup] MOAVI VM health monitor failed to start (non-fatal):', err)\n  }\n",
+     "startMoaviVmHealthMonitor()"),
+])
+# 백업 화면 미리 읽기 — PVE 실행 이력·PBS 스냅샷 목록 캐시를 서버가 미리 채움 (overlay lib/moavi/backupPrewarm.ts, 끄기 MOAVI_BACKUP_PREWARM=0)
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ startMoaviVmHealthMonitor \} from '@/lib/moavi/vmhealth/monitor'[^\n]*\n)",
+     r"\1import { startMoaviBackupPrewarm } from '@/lib/moavi/backupPrewarm' // MOAVI: 백업 화면 미리 읽기" + "\n",
+     "import { startMoaviBackupPrewarm }"),
+    (r"(console\.error\('\[startup\] MOAVI VM health monitor failed to start \(non-fatal\):', err\)\n  \}\n)",
+     r"\1\n  try {\n    // MOAVI: 백업 화면 미리 읽기 — 처음 여는 사람이 30일 실행 이력·전체 스냅샷 목록을 기다리지 않게\n    startMoaviBackupPrewarm()\n  } catch (err) {\n    console.error('[startup] MOAVI backup prewarm failed to start (non-fatal):', err)\n  }\n",
+     "startMoaviBackupPrewarm()"),
+])
+# 예전 'VM 상태 감시' 상황판 화면(메뉴)은 없앰 — 모두 'VM 상태 현황' 위젯 안에서
+_vmh_old_page = FE / "src/app/(dashboard)/infrastructure/vm-health"
+if _vmh_old_page.exists():
+    shutil.rmtree(_vmh_old_page)
+    changed.append(str(_vmh_old_page.relative_to(ROOT)))
+# VM 상태 감시 화면은 MOAVI 'VM 상태 현황' 위젯에만 — 원래 위젯(VM 히트맵·노드별 VM·VM 요약)과 인벤토리 트리는 원래대로
+#   예전 버전이 고쳐 둔 곳을 되돌림 (이미 원래대로면 아무것도 안 함). 표시는 MoaviVmHealthWidget.jsx
+_VMH_IMPORT = r"import \{[^\n]*\} from '@/components/moavi/moaviVmHealth'[^\n]*\n"
+_vmh_heat = FE / "src/components/dashboard/widgets/VmHeatmapWidget.jsx"
+for _pat, _rep in (
+    (_VMH_IMPORT, ""),
+    (r"  [^\n]*: '#[0-9a-f]{6}', // MOAVI: (?:관리자 종료|예기치 않은 종료|응답 없음 의심|응답 없음|점검 중)\n", ""),
+    (r"[ \t]*const moaviVmHealth = useMoaviVmHealth\(\)[^\n]*\n", ""),
+    (r"return \{ \.\.\.g, cpuPct, ramPct, status: moaviGuestStatus\(g, moaviVmHealth\), moaviHealth: moaviHealthOf\(g, moaviVmHealth\) \} // MOAVI", "return { ...g, cpuPct, ramPct }"),
+    (r"minThreshold, moaviVmHealth\]\)", "minThreshold])"),
+    (r"if \(mode === 'status'\) return \{ total: guests\.length, running, stopped, unexpected:[^\n]*// MOAVI", "if (mode === 'status') return { total: guests.length, running, stopped }"),
+    (r"\n[ \t]*\{stats\.unexpected > 0 && <Typography[^\n]*\{/\* MOAVI \*/\}", ""),
+    (r"getStatusColor\(moaviTileStatus\(vm\)\) // MOAVI", "getStatusColor(vm.status)"),
+    (r"opacity: mode === 'status' && !isRunning && vm\.status !== 'unexpected-stop' \? 0\.5 : 1,[^\n]*", "opacity: mode === 'status' && !isRunning ? 0.5 : 1,"),
+    (r"<MoaviStatusText status=\{[^}\n]*\} />", "{vm.status}"),
+    (r"\n[ \t]*<MoaviVmHealthNote vm=\{vm\} />", ""),
+):
+    sub_file(_vmh_heat, _pat, _rep)
+_vmh_ng = FE / "src/components/dashboard/widgets/NodeGuestsWidget.jsx"
+sub_file(_vmh_ng, _VMH_IMPORT, "")
+sub_file(_vmh_ng, r"<MoaviGuestDot vm=\{vm\} fallbackColor=\{getStatusColor\(vm\.status\)\} border=\{c\.dotBorder\} />",
+         "<Box sx={{ position: 'absolute', bottom: -1, right: -2, width: 6, height: 6, borderRadius: '50%', bgcolor: getStatusColor(vm.status), border: `1px solid ${c.dotBorder}` }} />")
+_vmh_gs = FE / "src/components/dashboard/widgets/GuestsSummaryWidget.jsx"
+sub_file(_vmh_gs, _VMH_IMPORT, "")
+sub_file(_vmh_gs, r"\n[ \t]*<MoaviUnexpectedCount [^\n]*/>", "")
+_vmh_ti = FE / "src/app/(dashboard)/infrastructure/inventory/components/TreeIcons.tsx"
+sub_file(_vmh_ti, r", lock, moaviColor \}: \{", ", lock }: {")
+sub_file(_vmh_ti, r"; lock\?: string; moaviColor\?: string /\* MOAVI: VM 상태 감시 색 \*/ \}\)", "; lock?: string })")
+sub_file(_vmh_ti, r"const dotColor = moaviColor \|\| \((status === 'running' \? '#4caf50' : status === 'paused' \? '#ed6c02' : '#f44336')\)[^\n]*", r"const dotColor = \1")
+_vmh_vi = FE / "src/app/(dashboard)/infrastructure/inventory/components/VmItem.tsx"
+sub_file(_vmh_vi, _VMH_IMPORT, "")
+sub_file(_vmh_vi, r"<MoaviTreeStatusIcon connId=\{connId\} vmid=\{vmid\} status=\{status\} type=\"vm\"", "<StatusIcon status={status} type=\"vm\"")
+
+# 7) 저장소 첫 화면 README를 MOAVI용으로 교체 (upstream README는 머지 때마다 덮어씀)
+copy(KIT / "README.root.md", ROOT / "README.md")
+
+# 8) next build 힙 한도: Private 저장소의 GitHub 러너(7GB)는 Node 기본 한도(~2GB)로는 OOM 발생
+dockerfile = FE / "Dockerfile"
+if "ARG NODE_OPTIONS" not in dockerfile.read_text(encoding="utf-8"):
+    sub_file(dockerfile, r"\nRUN npm run build\n",
+             "\n# MOAVI: raise V8 heap for next build (override with --build-arg NODE_OPTIONS=...)\n"
+             "ARG NODE_OPTIONS=--max-old-space-size=6144\n"
+             "RUN npm run build\n", count=1)
+    if "ARG NODE_OPTIONS" not in dockerfile.read_text(encoding="utf-8"):
+        sys.exit("frontend/Dockerfile 구조가 바뀌었습니다. RUN npm run build 앞에 ARG NODE_OPTIONS를 수동으로 넣으세요.")
+
+# 9) 긴 한국어 문구 줄이기 (2026-11-03 — "문장이 너무 길다") — moavi/i18n/ko-short.json {키: [원문, 줄인 문구]}
+#    화면 문구 파일(ko.json)에서 그 키의 문구가 원문과 '똑같을 때만' 바꿈 → upstream 이 문구를 고치면 새 문구를 덮지 않음
+#    (그런 키는 아래에 몇 개인지만 알림 — ko-short.json 을 새 원문 기준으로 다시 만들면 됨). 다른 MOAVI 패치보다 뒤에서 실행
+if _SHORT_DATA:
+    _ko = FE / "src/messages/ko.json"
+    _txt = _ko.read_text(encoding="utf-8")
+    _stale = 0
+    #    [원문, 줄인 문구, (예전에 반영한 줄인 문구 …)] — 셋째부터는 이전 반영본이 남아 있을 때도 새 문구로 바꾸기 위함
+    #    MOAVI 가 넣는 문구(_MOAVI_OWN)는 건너뜀 — 위(처음 부분) 설명
+    for _key, _e in _SHORT_DATA.items():
+        if _key in _MOAVI_OWN:
+            continue
+        _leaf = _json.dumps(_key.rsplit(".", 1)[-1], ensure_ascii=False)
+        _n = f"{_leaf}: {_json.dumps(_e[1], ensure_ascii=False)}"
+        _hit = False
+        for _orig in [_e[0], *_e[2:]]:
+            _o = f"{_leaf}: {_json.dumps(_orig, ensure_ascii=False)}"
+            if _o in _txt:
+                _txt = _txt.replace(_o, _n)
+                _hit = True
+        if not _hit and _n not in _txt:
+            _stale += 1
+    if _txt != _ko.read_text(encoding="utf-8"):
+        _json.loads(_txt)  # 깨진 JSON 이면 여기서 멈춤
+        _ko.write_text(_txt, encoding="utf-8")
+        changed.append(str(_ko.relative_to(ROOT)))
+    if _stale:
+        print(f"(참고) ko-short.json 의 {_stale}개 키는 upstream 문구가 바뀌어 건너뜀 — 새 문구로 다시 만들 때 반영")
+
+# 10) 네트워크 보안 용어 통일 (2026-11-17 — upstream 한국어가 '마이크로 세분화'·'Security Group'·'IP Set' 과 우리말이 섞임)
+#     ko.json 문구에서만 바꿈 (키는 영문이라 영향 없음). 받침이 생기는 말은 뒤 조사도 함께
+_KO_TERMS = [
+    ("마이크로 세분화를", "마이크로 세그멘테이션을"), ("마이크로 세분화가", "마이크로 세그멘테이션이"),
+    ("마이크로 세분화", "마이크로 세그멘테이션"),
+    ("Security Groups", "보안 그룹"), ("Security Group", "보안 그룹"),
+    ("IP Set이", "IP 세트가"), ("IP Sets", "IP 세트"), ("IP Set", "IP 세트"),
+]
+_ko = FE / "src/messages/ko.json"
+_txt0 = _ko.read_text(encoding="utf-8")
+_txt = _txt0
+for _a, _b in _KO_TERMS:
+    _txt = _txt.replace(_a, _b)
+# 마이크로 세그멘테이션 아래 탭 이름 (2026-11-17 "용어가 직관적이지 못함") — 이 묶음(subTabs)에서만
+#   정책 = 영역과 허용 흐름, 관찰 = 차단 예정·차단된 흐름, 편차 = Proxmox 방화벽이 정책과 다른 곳, 기록 = 실행·변경 이력
+_SUBTABS = {"overview": ("개요", "현황"), "policy": ("정책", "영역·허용 규칙"), "observation": ("관찰", "트래픽 관찰"),
+            "drifts": ("편차", "설정 불일치"), "history": ("기록", "적용 이력")}
+def _subtabs(m):
+    body = m.group(0)
+    for _k, (_o, _n) in _SUBTABS.items():
+        body = body.replace(f'"{_k}": "{_o}"', f'"{_k}": "{_n}"')
+    return body
+_txt = re.sub(r'"subTabs": \{\n\s*"label": "마이크로 세그멘테이션 섹션",[^}]*\}', _subtabs, _txt, count=1)
+if _txt != _txt0:
+    _json.loads(_txt)
+    _ko.write_text(_txt, encoding="utf-8")
+    changed.append(str(_ko.relative_to(ROOT)))
+
+# v1.5.1~ API 권한 검사 범위 시험(src/lib/rbac/routeAuthzCoverage.test.ts): 권한 검사 함수를 부르지 않는 API 는
+#   ROUTES_WITHOUT_PERMISSION_CHECK 에 이유를 적어야 함 → 로그인만 확인하는 MOAVI API 2개 등록
+if fe_path(FE / "src/lib/rbac/routeAuthz.ts").exists():
+    patch(FE / "src/lib/rbac/routeAuthz.ts", [
+        (r"(export const ROUTES_WITHOUT_PERMISSION_CHECK: [^\n]*\{\n)",
+         r"\1  // MOAVI: 로그인한 모든 사용자 (세션 확인만)" + "\n"
+         r"  'v1/moavi/releases': `${EVERY_USER} the release history of the About dialog (public installer releases)`," + "\n"
+         r"  'v1/moavi/session-policy': `${EVERY_USER} the session timeout the idle logout of the interface applies`," + "\n",
+         "'v1/moavi/releases'"),
+    ])
+
+# MOAVI 엔진 연동 — 프론트는 upstream 그대로 ORCHESTRATOR_URL·ORCHESTRATOR_API_KEY 로 MOAVI 엔진(engine/, 설치 시 ORCHESTRATOR_URL=http://engine:8080)에 묻습니다.
+#   예전의 '로컬 엔진'(프론트 프로세스 안의 lib/moavi/drs·alerts·license·cve·ldap·drills·rolling·drain·replication …)과
+#   그것을 끼워 넣던 패치(orchestrator 클라이언트 가로채기, 로컬 라이선스·엔진 호출 함수, 로컬 엔진 여부 분기,
+#   로컬 라이선스 판정, 서버 시작 때 DRS 엔진)는 모두 없앴습니다.
+#   이미 적용된 저장소의 그 코드는 저장소에서 직접 되돌렸고(원래 fetch·requireEnterprise·getServerLicense), 이 스크립트는 다시 넣지 않습니다.
+
+#   ① orchestrator 클라이언트: 엔진이 아직 구현하지 않은 API 는 501 + { code: 'NOT_IMPLEMENTED' } 로 답함
+#      → 'orchestrator 없음'(code ORCHESTRATOR_UNAVAILABLE, 연결 실패와 같은 모양)으로 바꿔 방화벽·가용성 등 호출부가 커뮤니티판처럼 물러나게
+#      orchestratorRelay 도 같게 — 그대로 중계하면 501 이 화면까지 가고, 호출부(마이크로세그멘테이션·로그 전달 중계)의 503 대체 경로를 못 탐
+_ENGINE_501_HELPERS = (
+    "  if (isConnError) return orchestratorUnavailableError()\n"
+    "\n"
+    "  return error\n"
+    "}\n"
+    "\n"
+    "/** 연결할 수 없는 orchestrator 의 오류 (code ORCHESTRATOR_UNAVAILABLE — API 라우트가 조용히 물러나는 표시) */\n"
+    "function orchestratorUnavailableError(): any {\n"
+    "  const err: any = new Error('Orchestrator unavailable')\n"
+    "\n"
+    "  err.code = 'ORCHESTRATOR_UNAVAILABLE'\n"
+    "\n"
+    "  return err\n"
+    "}\n"
+    "\n"
+    "/**\n"
+    " * MOAVI: MOAVI 엔진(ORCHESTRATOR_URL)이 아직 구현하지 않은 API 는 501 + { code: 'NOT_IMPLEMENTED' } 로 답함.\n"
+    " * 이것을 'orchestrator 없음'으로 보면 방화벽·가용성 등 호출부가 커뮤니티판과 같은 대체 경로로 감.\n"
+    " */\n"
+    "function isEngineNotImplemented(status: number, text: string): boolean {\n"
+    "  if (status !== 501) return false\n"
+    "\n"
+    "  try {\n"
+    "    return JSON.parse(text)?.code === 'NOT_IMPLEMENTED'\n"
+    "  } catch {\n"
+    "    return false\n"
+    "  }\n"
+    "}\n"
+)
+patch(FE / "src/lib/orchestrator/client.ts", [
+    (r"(    if \(!res\.ok\) \{\n      const text = await res\.text\(\)\.catch\(\(\) => ''\)\n\n)(      throw new Error\(`Orchestrator \$\{res\.status\}: \$\{text\}`\)\n)",
+     lambda m: m.group(1)
+     + "      // MOAVI: 엔진에 없는 기능(501 NOT_IMPLEMENTED)은 orchestrator 가 없는 것과 같이 — 화면이 커뮤니티판처럼 물러남\n"
+     + "      if (isEngineNotImplemented(res.status, text)) throw orchestratorUnavailableError()\n\n"
+     + m.group(2),
+     "if (isEngineNotImplemented(res.status, text))"),
+    (r"  if \(isConnError\) \{\n    const err: any = new Error\('Orchestrator unavailable'\)\n\n    err\.code = 'ORCHESTRATOR_UNAVAILABLE'\n\n    return err\n  \}\n\n  return error\n\}\n",
+     lambda m: _ENGINE_501_HELPERS,
+     "function isEngineNotImplemented("),
+    (r"    return await fetch\(url, \{ method, headers, body, signal: callSignal\(controller, signal\), cache: 'no-store' \}\)\n",
+     lambda m: "    const res = await fetch(url, { method, headers, body, signal: callSignal(controller, signal), cache: 'no-store' })\n\n"
+     "    // MOAVI: 엔진에 없는 기능(501 NOT_IMPLEMENTED)은 그대로 중계하지 않고 'orchestrator 없음'으로 — 호출부의 503 대체 경로\n"
+     "    if (res.status === 501 && isEngineNotImplemented(501, await res.clone().text().catch(() => ''))) throw orchestratorUnavailableError()\n\n"
+     "    return res\n",
+     "isEngineNotImplemented(501,"),
+])
+
+#   ② 라이선스 상태: 엔진의 /license/status 답(moavi_engine: true 포함)을 api/v1/license/status 가 그대로 펼쳐 넘김(위 포털 숨김 패치 참고)
+#      → 화면의 LicenseContext 형식에 표시를 적어 둠 (무료 기능을 켜는 신호)
+patch(FE / "src/contexts/LicenseContext.tsx", [
+    (r"(\n  offline\?: boolean\n)(  \[key: string\]: any\n)",
+     r"\1  /** MOAVI: MOAVI 엔진(ORCHESTRATOR_URL)이 답함 — 무료 기능(대시보드 기록·디스크 지연·Ceph 이력)을 켜는 표시 */" + "\n"
+     r"  moavi_engine?: boolean" + "\n" + r"\2",
+     "moavi_engine?: boolean"),
+])
+
+#   ③ 스탠다드 판(최대 3노드)의 기능 목록 — 판정은 엔진이 라이선스로 하고 edition: 'standard' 로 줌 → upstream effectiveHasFeature 가 이 목록을 봄
+STANDARD_FEATURES_TS = (
+    "  // MOAVI: 스탠다드 (최대 3노드 — 엔진(engine/)의 라이선스 판정 STANDARD_FEATURES 와 같게)\n"
+    "  standard: [\n"
+    "    'alerts', 'notifications', 'incidents', 'reports', 'ldap', 'oidc', 'rbac', 'task_center', 'change_tracking',\n"
+    "    'cve_scanner', 'rolling_updates', 'backup_restore_drills', 'vmware_migration', 'cross_cluster_migration',\n"
+    "    'green_metrics', 'platform_status',\n"
+    "  ],\n"
+)
+patch(FE / "src/lib/license/features.ts", [
+    (r"(export const EDITION_FEATURES: Record<string, readonly FeatureId\[\]> = \{\n)",
+     lambda m: m.group(1) + STANDARD_FEATURES_TS,
+     "  standard: [\n"),
+])
+
+
+#   ④ 'Enterprise 판'(isEnterprise)으로 막은 화면을 'Enterprise 판 또는 그 기능'으로 — 스탠다드 판은 Enterprise 가 아니어도 기능이 있음
+#      hasFeature?.() 인 까닭: upstream 시험이 useLicense 를 { isEnterprise } 만으로 흉내 냄 → 그때도 원래대로
+def license_gate(rel, feature):
+    patch(FE / rel, [
+        (r"\n(\s*)const \{ isEnterprise \} = useLicense\(\)\n",
+         r"\n\1const { isEnterprise: licensedEnterprise, hasFeature } = useLicense()\n"
+         r"\1const isEnterprise = licensedEnterprise === true || hasFeature?.(" + feature + r") === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)" + "\n",
+         "licensedEnterprise === true || hasFeature?."),
+    ])
+
+
+license_gate("src/app/(dashboard)/automation/drs/page.tsx", "Features.DRS")
+license_gate("src/app/(dashboard)/infrastructure/inventory/RootInventoryView.tsx", "'drs'")
+license_gate("src/app/(dashboard)/operations/alerts/page.tsx", "Features.ALERTS")
+license_gate("src/app/(dashboard)/operations/task-center/page.jsx", "'task_center'")
+license_gate("src/components/TasksFooter.tsx", "'task_center'")
+license_gate("src/components/GuestSelection.tsx", "'task_center'")
+license_gate("src/components/dashboard/widgets/StorageLatencyWidget.jsx", "'alerts'")
+license_gate("src/components/dashboard/widgets/DrsStatusWidget.jsx", "'drs'")
+patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [
+    (r"(\n  )(const \{ data: alertsResponse, mutate: mutateAlertRows \} = useActiveAlerts\()isEnterprise( && canViewAlerts\))",
+     r"\1// MOAVI: Enterprise 판이 아니어도 라이선스가 경보·DRS 기능을 주면 (스탠다드 판)\1const alertsOn = isEnterprise || hasFeature(Features.ALERTS)\1const drsOn = isEnterprise || hasFeature(Features.DRS)\1\2alertsOn\3",
+     "const alertsOn = "),
+    (r"useAlertsSummary\(isEnterprise && canViewAlerts\)", "useAlertsSummary(alertsOn && canViewAlerts)", "useAlertsSummary(alertsOn"),
+    (r"useDRSRecommendations\(isEnterprise && ", "useDRSRecommendations(drsOn && ", "useDRSRecommendations(drsOn"),
+    (r"useDRSSettings\(isEnterprise && ", "useDRSSettings(drsOn && ", "useDRSSettings(drsOn"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx", [
+    (r"const \{ hasFeature, isEnterprise, loading: licenseLoading \} = useLicense\(\)",
+     "const { hasFeature, loading: licenseLoading } = useLicense()",
+     "const { hasFeature, loading: licenseLoading } = useLicense()"),
+    (r"\{isEnterprise && !data\.isTemplate && connId && node && vmid && \(",
+     "{hasFeature(Features.GREEN_METRICS) && !data.isTemplate && connId && node && vmid && ( /* MOAVI: 그린 IT 기능으로 (스탠다드 판도) */",
+     "hasFeature(Features.GREEN_METRICS) && !data.isTemplate"),
+])
+
+#   ⑤ 대시보드 지표 (무료): Enterprise 판에서만 열던 상위 소비 게스트의 기간·IO 지표, 디스크 지연 열·그래프를
+#      MOAVI 엔진이 답하면(라이선스 상태의 moavi_engine) 판과 관계없이 열기 — 엔진이 부하 기록·디스크 지연을 냄
+for _rel, _note in (
+    ("src/components/dashboard/widgets/TopConsumersWidget.jsx", "MOAVI 엔진이 부하 기록을 남기면 기간·IO 지표도 (무료 — 라이선스 상태의 moavi_engine)"),
+    ("src/hooks/useDiskLatency.ts", "MOAVI 엔진도 디스크 지연을 냄 (무료 — 라이선스 상태의 moavi_engine)"),
+    ("src/hooks/useVmDiskLatencySeries.ts", "MOAVI 엔진도 디스크 지연 이력을 냄 (무료 — 라이선스 상태의 moavi_engine)"),
+):
+    patch(FE / _rel, [
+        (r"\n  const \{ isEnterprise \} = useLicense\(\)\n",
+         f"\n  // MOAVI: {_note}\n"
+         "  const { isEnterprise: licensedEnterprise, status: licenseStatus } = useLicense()\n"
+         "  const isEnterprise = licensedEnterprise || licenseStatus?.moavi_engine === true\n",
+         "licensedEnterprise"),
+    ])
+
+#   ⑥ Ceph 이력 (무료): 엔진이 Ceph 이력을 기록 → 서버는 ORCHESTRATOR_URL 이 있으면, 화면은 moavi_engine 이면 기간 그래프·OSD 이력
+patch(FE / "src/app/api/v1/orchestrator/ceph/[connectionId]/history/route.ts", [
+    (r"    if \(!license\.enterprise\) return notFound\(\)\n",
+     "    if (!license.enterprise && !process.env.ORCHESTRATOR_URL) return notFound() // MOAVI: MOAVI 엔진(ORCHESTRATOR_URL)이 Ceph 이력을 기록 (무료)\n",
+     "!license.enterprise && !process.env.ORCHESTRATOR_URL"),
+])
+patch(FE / "src/components/ceph/cockpit/hooks/useCockpitLicense.ts", [
+    (r"  const \{ isEnterprise, loading \} = useLicense\(\)\n\n  return \{ enterprise: !loading && isEnterprise === true, resolved: !loading \}",
+     "  const { isEnterprise, loading, status } = useLicense()\n"
+     "  // MOAVI: MOAVI 엔진이 Ceph 이력을 기록하면 기간 그래프도 (무료 — 라이선스 상태의 moavi_engine)\n"
+     "  const localHistory = status?.moavi_engine === true\n\n"
+     "  return { enterprise: !loading && (isEnterprise === true || localHistory), resolved: !loading }",
+     "localHistory"),
+])
+
+#   ⑦ upstream 의 SSH 호출 목록 시험(lib/ssh/ssh-call-sites.json)에 프론트에 남은 MOAVI SSH 호출 등록
+#      BMC 노드 찾기, 스토리지(SAN·연결 정보), 지원 번들 (예전 로컬 엔진 모듈의 항목은 모듈과 함께 없앰)
+patch(FE / "src/lib/ssh/ssh-call-sites.json", [
+    (r'(\n(\s*)"files": \{\n)', r'\1\2  "lib/moavi/bmc/match.ts": 1,' + "\n", '"lib/moavi/bmc/match.ts"'),
+    (r'(\n(\s*)"files": \{\n)', r'\1\2  "lib/moavi/storage/context.ts": 1,' + "\n", '"lib/moavi/storage/context.ts"'),
+    (r'(\n(\s*)"files": \{\n)', r'\1\2  "lib/moavi/storage/san.ts": 1,' + "\n", '"lib/moavi/storage/san.ts"'),
+    (r'(\n(\s*)"files": \{\n)', r'\1\2  "lib/moavi/support/proxmox.ts": 1,' + "\n", '"lib/moavi/support/proxmox.ts"'),
+])
+
+print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
+for c in changed:
+    print("  -", c)

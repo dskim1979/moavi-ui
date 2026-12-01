@@ -1,0 +1,82 @@
+// MOAVI: 사이드바 메뉴를 운영자 업무 순서로 다시 묶음 (한국어·영문)
+//  대시보드 → 자원 관리 → 보호·복구 → 모니터링·보고(하드웨어 상태 포함) → 자동화·최적화 → 보안·계정 → 설정
+//  원래 menuData 의 항목을 주소(href)로 찾아 옮기기만 함 — 항목별 권한·라이선스(requiredFeature)·테넌트 조건은 그대로
+//  어디에도 넣지 않은 항목(업스트림이 새로 만든 메뉴 등)은 원래 섹션 이름으로 맨 아래에 남김 → 업스트림 업데이트에도 메뉴가 사라지지 않음
+//  menuData.js 가 rebrand-moavi.py 패치로 이 함수를 거쳐 내보냄. 메뉴 숨김(관리 키)은 주소 기준이라 그대로 동작
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/@menu/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+// 섹션: [번역 키, 아이콘, 넣을 주소들(순서대로)]
+const SECTIONS = [
+  ['navigation.moaviResources', 'ri-server-line', ['/infrastructure/inventory', '/infrastructure/topology', '/infrastructure/gpu', '/storage/overview', '/storage/ceph', '/automation/templates']],
+  ['navigation.moaviProtection', 'ri-shield-check-line', ['/operations/backups', '/automation/site-recovery']],
+  //  가용성·SLA(/operations/availability)는 기반 v1.4.13~ — 없는 버전에서는 건너뜀
+  ['navigation.moaviMonitoring', 'ri-pulse-line', ['/infrastructure/hardware', '/operations/alerts', '/operations/availability', '/operations/events', '/operations/changes', '/operations/task-center', '/operations/reports']],
+  ['navigation.moaviAutomation', 'ri-robot-line', ['/automation/drs', '/automation/network', '/operations/network-flows', '/infrastructure/resources']],
+]
+
+// Enterprise 전용 MOAVI 항목 — 커뮤니티판·라이선스 없음·만료면 메뉴에서 숨김 (화면·API 도 막음)
+//  값은 lib/moavi/edition.ts 의 MOAVI_ENTERPRISE_FEATURE 와 같게 (모든 Enterprise 판에 있는 라이선스 항목)
+const ENTERPRISE_ONLY = { '/infrastructure/gpu': 'gpu_management' }
+
+// 원래 메뉴에 없는 MOAVI 항목 — 하드웨어 상태(BMC) 화면 (overlay app/(dashboard)/infrastructure/hardware, 보기 전용 · 노드 조회 권한)
+//  VM 배포 (overlay app/(dashboard)/automation/deploy — 요청·승인·자동 생성, VM 생성 권한)
+//   → 메뉴에는 넣지 않음 (SECTIONS 에서 뺌). 일반 배포는 템플릿 메뉴, 이 화면은 AI 도우미가 주는 승인 링크로만 엶
+const extraItems = t => ({
+  '/automation/deploy': {
+    label: t('navigation.moaviDeploy'),
+    icon: 'ri-rocket-2-line',
+    href: '/automation/deploy',
+    permissions: ['vm.create'],
+    requires: { isProviderTenant: true, infraScope: true },
+  },
+  '/infrastructure/hardware': {
+    label: t('navigation.moaviHardware'),
+    icon: 'ri-heart-pulse-line',
+    href: '/infrastructure/hardware',
+    permissions: ['node.view'],
+    requires: { isProviderTenant: true, infraScope: true },
+  },
+})
+
+export function moaviMenu(items, t) {
+  const byHref = new Map()
+  const owner = new Map() // href → 원래 섹션 (남은 항목을 원래 이름으로 돌려놓을 때)
+  const top = []
+  const tailSections = []
+
+  for (const item of items) {
+    if (item.isSection) {
+      tailSections.push({ ...item, children: [] })
+      for (const c of item.children || []) {
+        if (c.href) {
+          byHref.set(c.href, c)
+          owner.set(c.href, tailSections[tailSections.length - 1])
+        } else {
+          tailSections[tailSections.length - 1].children.push(c)
+        }
+      }
+    } else {
+      top.push(item)
+    }
+  }
+
+  const extras = extraItems(t)
+  const used = new Set()
+  const sections = SECTIONS.map(([key, icon, hrefs]) => ({
+    isSection: true,
+    label: t(key),
+    icon,
+    children: hrefs
+      .map(h => {
+        const it = byHref.get(h) || extras[h]
+        if (it) used.add(h)
+        return it && ENTERPRISE_ONLY[h] && !it.requiredFeature ? { ...it, requiredFeature: ENTERPRISE_ONLY[h] } : it
+      })
+      .filter(Boolean),
+  })).filter(s => s.children.length)
+
+  // 옮기지 않은 항목은 원래 섹션에 (보안·계정, 설정, 업스트림 새 메뉴)
+  for (const [href, it] of byHref) if (!used.has(href)) owner.get(href).children.push(it)
+
+  return [...top, ...sections, ...tailSections.filter(s => s.children.length)]
+}

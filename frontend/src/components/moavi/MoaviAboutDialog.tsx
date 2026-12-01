@@ -1,0 +1,99 @@
+'use client'
+
+// MOAVI 정보 창 — 버전·저작권·기술 크레딧·오픈소스 고지·기술 지원·릴리스 이력
+//  기반 v1.4.13 에서 원래 정보 창(AboutDialog)이 없어지고 '새로운 기능'(원제작자 변경 기록) 창으로 바뀜
+//  → MOAVI 표기(공급사·기술 크레딧·고지)를 계속 보이도록 MOAVI 가 자체 창을 둠. 프로필 메뉴 '정보'·업데이트 알림에서 엶
+//  릴리스 이력은 서버가 받은 MOAVI 공개 설치 저장소 릴리스 (api/v1/moavi/releases — 격리망이면 빈 목록)
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useEffect, useState } from 'react'
+
+import { useLocale } from 'next-intl'
+import { Box, Chip, Dialog, DialogContent, DialogTitle, Divider, IconButton, Link, Typography } from '@mui/material'
+
+import { MOAVI_TECH_CREDIT } from '@/lib/moavi/attribution'
+import { MOAVI_BUILD_NAME, MOAVI_VERSION } from '@/lib/moavi/version'
+import MoaviWordmark from '@components/moavi/MoaviWordmark'
+
+type Release = { tag_name: string; published_at: string; html_url: string; body: string }
+
+const SUPPORT = 'support@makussystems.co.kr'
+const shown = (v: string) => v.replace(/^moavi-v/, '').replace(/^v/, '')
+
+export default function MoaviAboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const en = useLocale() === 'en'
+  const [releases, setReleases] = useState<Release[] | null>(null)
+  const version = MOAVI_VERSION
+
+  useEffect(() => {
+    if (!open || releases) return
+    fetch('/api/v1/moavi/releases')
+      .then(r => (r.ok ? r.json() : []))
+      .then(d => setReleases(Array.isArray(d) ? d : []))
+      .catch(() => setReleases([]))
+  }, [open, releases])
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 2, pb: 1 }}>
+        <MoaviWordmark height={36} />
+        <Box sx={{ flex: 1 }} />
+        <IconButton size='small' onClick={onClose} aria-label={en ? 'Close' : '닫기'}>
+          <i className='ri-close-line' />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent>
+        <Typography variant='body2' color='text.secondary'>
+          {en
+            ? 'Server virtualization management platform based on Proxmox VE'
+            : 'Proxmox VE 기반 서버 가상화 통합 운영·관리 플랫폼'}
+        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
+          <Typography variant='body2' sx={{ fontWeight: 600 }}>{en ? 'Version' : '버전'}</Typography>
+          {/* 정식 릴리스가 아닌 빌드(main·시험 태그)는 마지막 정식 번호 — 빌드 이름은 마우스를 올리면 */}
+          <Chip size='small' label={`v${shown(version)}`} title={MOAVI_BUILD_NAME ? `${en ? 'Build' : '빌드'}: ${MOAVI_BUILD_NAME}` : undefined} />
+        </Box>
+
+        <Divider sx={{ my: 2 }} />
+        <Typography variant='subtitle2' sx={{ fontWeight: 700, mb: 1 }}>{en ? 'Release history' : '릴리스 이력'}</Typography>
+        {releases === null ? (
+          <Typography variant='caption' color='text.secondary'>{en ? 'Loading…' : '불러오는 중…'}</Typography>
+        ) : releases.length === 0 ? (
+          <Typography variant='caption' color='text.secondary'>
+            {en ? 'Not available (offline or no connection).' : '표시할 수 없습니다 (격리망이거나 연결 안 됨).'}
+          </Typography>
+        ) : (
+          <Box sx={{ maxHeight: 220, overflow: 'auto' }}>
+            {releases.map(r => (
+              <Box key={r.tag_name} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
+                <Link href={r.html_url} target='_blank' rel='noopener noreferrer' underline='hover' variant='body2' sx={{ fontWeight: 600 }}>
+                  v{shown(r.tag_name)}
+                </Link>
+                {version && shown(r.tag_name) === shown(version) && <Chip size='small' color='primary' label={en ? 'installed' : '설치됨'} sx={{ height: 18 }} />}
+                <Typography variant='caption' color='text.secondary'>{(r.published_at || '').slice(0, 10)}</Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
+
+        <Divider sx={{ my: 2 }} />
+        <Typography variant='caption' color='text.secondary' component='div' sx={{ lineHeight: 1.8 }}>
+          {MOAVI_TECH_CREDIT}
+          <br />© {new Date().getFullYear()} (주)매커스시스템즈 MAKUS SYSTEMS
+          {' · '}
+          <Link href='/THIRD_PARTY_LICENSES.txt' target='_blank' rel='noopener noreferrer' color='inherit'>Open Source Notices</Link>
+          {' · '}
+          {/* AGPL-3.0 제13조: 화면 소스 위치 (ProxCenter 포크) */}
+          <Link href='https://github.com/dskim1979/moavi-ui' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Source code (AGPL-3.0)' : '화면 소스 (AGPL-3.0)'}</Link>
+          <br />
+          {en ? 'Support: ' : '기술 지원: '}
+          <Link href={`mailto:${SUPPORT}`} color='inherit'>{SUPPORT}</Link>
+          <br />
+          {en
+            ? 'Proxmox is a trademark of Proxmox Server Solutions GmbH. MOAVI is not affiliated with Proxmox Server Solutions GmbH.'
+            : 'Proxmox 는 Proxmox Server Solutions GmbH 의 상표이며, MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없습니다.'}
+        </Typography>
+      </DialogContent>
+    </Dialog>
+  )
+}

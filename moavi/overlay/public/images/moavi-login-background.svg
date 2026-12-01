@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <!-- MOAVI 로그인 기본 배경 (브랜드 색: #0A2A66 navy, #1668E3 blue, #2FD4C4 teal) -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B2E73"/>
+      <stop offset="0.45" stop-color="#071C4A"/>
+      <stop offset="1" stop-color="#030B22"/>
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="0.18" cy="0.12" r="0.6">
+      <stop offset="0" stop-color="#1668E3" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#1668E3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowTeal" cx="0.88" cy="0.92" r="0.55">
+      <stop offset="0" stop-color="#2FD4C4" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#2FD4C4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#FFFFFF" fill-opacity="0.10"/>
+    </pattern>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2FD4C4" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#2FD4C4" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#1668E3" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="node" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2FD4C4" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#2FD4C4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#base)"/>
+  <rect width="1920" height="1080" fill="url(#glowBlue)"/>
+  <rect width="1920" height="1080" fill="url(#glowTeal)"/>
+  <rect width="1920" height="1080" fill="url(#dots)"/>
+
+  <!-- 흐르는 연결선 -->
+  <g fill="none" stroke="url(#line)" stroke-width="1.6">
+    <path d="M-80 780 C 360 620, 720 900, 1160 700 S 1760 560, 2000 640"/>
+    <path d="M-80 840 C 400 700, 760 960, 1200 760 S 1780 640, 2000 720" stroke-opacity="0.7"/>
+    <path d="M-80 900 C 440 780, 800 1010, 1240 820 S 1800 720, 2000 800" stroke-opacity="0.45"/>
+    <path d="M-80 260 C 300 360, 640 180, 1000 300 S 1600 420, 2000 300" stroke-opacity="0.35"/>
+  </g>
+
+  <!-- 인프라 노드 네트워크 (우측) -->
+  <g stroke="#6FA8FF" stroke-opacity="0.22" stroke-width="1.2">
+    <line x1="1440" y1="180" x2="1600" y2="300"/>
+    <line x1="1600" y1="300" x2="1780" y2="220"/>
+    <line x1="1600" y1="300" x2="1560" y2="470"/>
+    <line x1="1560" y1="470" x2="1740" y2="540"/>
+    <line x1="1780" y1="220" x2="1740" y2="540"/>
+    <line x1="1440" y1="180" x2="1320" y2="360"/>
+    <line x1="1320" y1="360" x2="1560" y2="470"/>
+    <line x1="260" y1="420" x2="400" y2="540"/>
+    <line x1="400" y1="540" x2="230" y2="640"/>
+    <line x1="400" y1="540" x2="560" y2="470"/>
+  </g>
+  <g>
+    <circle cx="1440" cy="180" r="14" fill="url(#node)"/>
+    <circle cx="1600" cy="300" r="20" fill="url(#node)"/>
+    <circle cx="1780" cy="220" r="12" fill="url(#node)"/>
+    <circle cx="1560" cy="470" r="16" fill="url(#node)"/>
+    <circle cx="1740" cy="540" r="12" fill="url(#node)"/>
+    <circle cx="1320" cy="360" r="10" fill="url(#node)"/>
+    <circle cx="260" cy="420" r="10" fill="url(#node)"/>
+    <circle cx="400" cy="540" r="16" fill="url(#node)"/>
+    <circle cx="230" cy="640" r="10" fill="url(#node)"/>
+    <circle cx="560" cy="470" r="12" fill="url(#node)"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="1440" cy="180" r="2.5"/>
+    <circle cx="1600" cy="300" r="3.5"/>
+    <circle cx="1780" cy="220" r="2.5"/>
+    <circle cx="1560" cy="470" r="3"/>
+    <circle cx="1740" cy="540" r="2.5"/>
+    <circle cx="1320" cy="360" r="2"/>
+    <circle cx="260" cy="420" r="2"/>
+    <circle cx="400" cy="540" r="3"/>
+    <circle cx="230" cy="640" r="2"/>
+    <circle cx="560" cy="470" r="2.5"/>
+  </g>
+</svg>
