@@ -290,10 +290,15 @@ export function parseStatus(node: string, out: string): NodeSan {
   const lines = (k: string) => (s[k] || "").split("\n").map(l => l.trim()).filter(Boolean)
   const rootDisks = new Set(lines("root"))
   const inMaps = new Set(maps.flatMap(m => m.paths.map(p => p.dev)))
+  // 로컬 디스크는 SAN 후보에서 뺌: 이미 쓰는 디스크(파티션·파일 시스템·마운트·LVM — Ceph OSD 포함)와
+  //  SATA 디스크(제조사 'ATA' — SAS 컨트롤러에 꽂힌 로컬 디스크, SAN 어레이 LUN 은 ATA 로 나오지 않음)
+  //  한 노드에서만 보이는 SAS 디스크는 route.ts 에서 뺌 (공유 SAS 는 두 노드 이상에서 보임)
+  const usedDev = new Set(blk.filter(b => b.type === "disk" && (b.fstype || b.mountpoint || (b.children || []).length)).map(b => b.name))
+  const localDisk = (d: { dev: string; vendor: string }) => usedDev.has(d.dev) || /^ATA$/i.test(d.vendor.trim())
   const disks: SanDisk[] = lines("disks").map(l => {
     const [dev, tran, wwid, sectors, vendor, model] = l.split("|")
     return { dev, tran, wwid: (wwid || "").trim(), sizeBytes: (Number(sectors) || 0) * 512, vendor: (vendor || "").trim(), model: (model || "").trim() }
-  }).filter(d => d.wwid && !rootDisks.has(d.dev) && !inMaps.has(d.dev))
+  }).filter(d => d.wwid && !rootDisks.has(d.dev) && !inMaps.has(d.dev) && !localDisk(d))
 
   return {
     node, ssh: true, fc, iqn, iscsi,

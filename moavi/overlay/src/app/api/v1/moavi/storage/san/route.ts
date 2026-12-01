@@ -75,7 +75,11 @@ async function collect(c: Ctx) {
     if (ns.wwids.includes(d.wwid)) e.registered = true
     cand.set(d.wwid, e)
   }
-  const candidates = [...cand.values()].map(c => ({ ...c, onAllNodes: reachable.length > 0 && reachable.every(n => c.nodes[n]) }))
+  // SAS 디스크는 두 노드 이상에서 보일 때만 후보 (한 노드에서만 보이면 그 노드의 로컬 디스크 — 공유 SAS 는 여러 노드에 연결됨)
+  //  FC·iSCSI 는 일부 노드에만 매핑된 경우도 그대로 보여 주고 '일부 노드만'으로 알림
+  const candidates = [...cand.values()]
+    .filter(c => c.tran !== "sas" || Object.keys(c.nodes).length >= 2)
+    .map(c => ({ ...c, onAllNodes: reachable.length > 0 && reachable.every(n => c.nodes[n]) }))
   return { nodes: list, luns, candidates }
 }
 
