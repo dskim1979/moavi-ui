@@ -1,3 +1,17 @@
+# MOAVI: 저장소의 모든 텍스트 파일은 LF (리눅스 컨테이너에서 실행 — CRLF 면 #! 스크립트가 "no such file or directory")
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.hwpx binary
+*.zip binary
+*.gz binary
+*.tar binary
+
 frontend/public/console/*.bundle.js linguist-generated
 frontend/public/novnc/*.bundle.js linguist-generated
 frontend/public/spice/*.bundle.js linguist-generated
