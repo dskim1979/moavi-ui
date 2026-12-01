@@ -1,0 +1,47 @@
+# MOAVI 데모 — 공개 시연 서버용 (예: https://demo.makussystems.co.kr)
+#   데모 이미지는 DB·비밀값 없이 단독 동작 (가짜 자료, 로그인 없음, 변경 작업 막힘)
+#   frontend 는 이 서버 안(127.0.0.1:3100)에만 열고, 웹서버의 리버스 프록시(nginx 등)가 HTTPS 로 연결
+#   PDF 보고서용 weasyprint 는 내부망에서만 (포트 열지 않음)
+#
+#   실행:  docker compose -p moavi-demo up -d
+#   갱신:  docker compose -p moavi-demo pull && docker compose -p moavi-demo up -d
+#   중지:  docker compose -p moavi-demo down
+name: moavi-demo
+
+services:
+  frontend:
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-ui:${MOAVI_DEMO_TAG:-demo}
+    restart: unless-stopped
+    environment:
+      PROXCENTER_REPORTING_URL: http://weasyprint:5000
+      # 한국 지도(국토교통부 브이월드): 이 폴더의 .env 에 MOAVI_DEMO_VWORLD_KEY=<키> — 없으면 OpenStreetMap
+      MOAVI_DEMO_VWORLD_KEY: ${MOAVI_DEMO_VWORLD_KEY:-}
+    ports:
+      - "127.0.0.1:${MOAVI_DEMO_PORT:-3100}:3000"
+    depends_on:
+      - weasyprint
+    # 데모는 DB 가 없어 /api/health 가 늘 503 → 가짜 응답 API 로 검사
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/v1/moavi/hardware/alerts"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    mem_limit: 2g
+    cpus: 2
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  weasyprint:
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-pdf:${MOAVI_WEASYPRINT_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
