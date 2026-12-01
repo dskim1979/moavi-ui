@@ -2652,6 +2652,52 @@ patch(FE / "src/components/layout/shared/TasksDropdown.tsx", [
      "t('tasks.shared.startedBy', { name: task.user })"),
 ])
 
+# DRS 설정 > 고급 옵션: 두 칸이 나란히 있는 슬라이더의 끝 눈금 글자가 옆 칸과 붙음('10off'·'30m1')
+#   → 끝 눈금은 트랙 안쪽으로, 칸 사이 넓힘, 제목 옆에 지금 값, 리소스 가중치에 0·1·2 눈금
+_drs = FE / "src/components/automation/drs/DRSSettingsPanel.tsx"
+_DRS_LABELED = r"""// MOAVI: 슬라이더 양 끝 눈금 글자를 트랙 안쪽으로 맞춤 — 두 칸이 나란히 있으면 '10off'·'30m1' 처럼 옆 칸 글자와 붙던 문제
+const edgeMarkSx = (n: number) => ({
+  '& .MuiSlider-markLabel': { fontSize: 12, color: 'text.secondary' },
+  '& .MuiSlider-markLabel[data-index="0"]': { transform: 'translateX(0%)' },
+  [`& .MuiSlider-markLabel[data-index="${n - 1}"]`]: { transform: 'translateX(-100%)' },
+})
+const WEIGHT_MARKS = [{ value: 0, label: '0' }, { value: 1, label: '1' }, { value: 2, label: '2' }]
+
+// MOAVI: 제목 오른쪽에 지금 값 (끌지 않아도 보이게)
+const LabeledSlider = ({ label, help, value, onChange, min, max, step = 1, marks, valueLabelFormat }: LabeledSliderProps) => (
+  <>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {label}
+        <HelpTip text={help} />
+      </Typography>
+      <Chip size="small" label={valueLabelFormat ? valueLabelFormat(value) : String(value)} sx={{ ml: 'auto', height: 22, fontWeight: 700 }} />
+    </Box>
+    <Box sx={{ px: 1 }}>
+      <Slider
+        value={value}
+        onChange={(_, val) => onChange(val as number)}
+        min={min}
+        max={max}
+        step={step}
+        marks={marks}
+        valueLabelDisplay="auto"
+        valueLabelFormat={valueLabelFormat}
+        size="small"
+        sx={edgeMarkSx(marks.length)}
+      />
+    </Box>
+  </>
+)
+"""
+patch(_drs, [
+    (r"const LabeledSlider = \(\{ label, help, value, onChange, min, max, step = 1, marks, valueLabelFormat \}: LabeledSliderProps\) => \(\n.*?\n\)\n",
+     lambda m: _DRS_LABELED, "const edgeMarkSx = (n: number)"),
+], flags=re.S)
+sub_file(_drs, r"<Grid container spacing=\{2\.5\} sx=\{\{ mb: 1 \}\}>", "<Grid container rowSpacing={2.5} columnSpacing={5} sx={{ mb: 1 }}>")
+sub_file(_drs, r"step=\{0\.1\}\n(\s*)valueLabelDisplay=\"auto\"", r"step={0.1}\n\1marks={WEIGHT_MARKS}\n\1sx={edgeMarkSx(3)}\n\1valueLabelDisplay=\"auto\"")
+sub_file(_drs, r"<Stack direction=\{\{ xs: 'column', sm: 'row' \}\} spacing=\{2\.5\}>", "<Stack direction={{ xs: 'column', sm: 'row' }} spacing={5}>")
+
 # 라이선스 (v1.4.11~): 원제작자 포털(proxcenter.io) 연결 방식은 쓰지 않음 — 매커스가 발급한 라이선스 파일·키만
 #   (포털 연결·매일 자동 갱신·리셀러 파트너 이름·로고 표시). orchestrator 는 설치 compose 의 PROXCENTER_OFFLINE=true 로 접속하지 않음
 #   나중에 포털 연결을 쓰기로 하면 frontend 환경 변수 MOAVI_LICENSE_PORTAL=1 (아래 ①② 가 원래 동작으로)

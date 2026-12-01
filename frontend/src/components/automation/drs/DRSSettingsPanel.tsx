@@ -108,12 +108,24 @@ interface LabeledSliderProps {
   valueLabelFormat?: (v: number) => string
 }
 
+// MOAVI: 슬라이더 양 끝 눈금 글자를 트랙 안쪽으로 맞춤 — 두 칸이 나란히 있으면 '10off'·'30m1' 처럼 옆 칸 글자와 붙던 문제
+const edgeMarkSx = (n: number) => ({
+  '& .MuiSlider-markLabel': { fontSize: 12, color: 'text.secondary' },
+  '& .MuiSlider-markLabel[data-index="0"]': { transform: 'translateX(0%)' },
+  [`& .MuiSlider-markLabel[data-index="${n - 1}"]`]: { transform: 'translateX(-100%)' },
+})
+const WEIGHT_MARKS = [{ value: 0, label: '0' }, { value: 1, label: '1' }, { value: 2, label: '2' }]
+
+// MOAVI: 제목 오른쪽에 지금 값 (끌지 않아도 보이게)
 const LabeledSlider = ({ label, help, value, onChange, min, max, step = 1, marks, valueLabelFormat }: LabeledSliderProps) => (
   <>
-    <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
-      {label}
-      <HelpTip text={help} />
-    </Typography>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {label}
+        <HelpTip text={help} />
+      </Typography>
+      <Chip size="small" label={valueLabelFormat ? valueLabelFormat(value) : String(value)} sx={{ ml: 'auto', height: 22, fontWeight: 700 }} />
+    </Box>
     <Box sx={{ px: 1 }}>
       <Slider
         value={value}
@@ -125,6 +137,7 @@ const LabeledSlider = ({ label, help, value, onChange, min, max, step = 1, marks
         valueLabelDisplay="auto"
         valueLabelFormat={valueLabelFormat}
         size="small"
+        sx={edgeMarkSx(marks.length)}
       />
     </Box>
   </>
@@ -730,7 +743,7 @@ export default function DRSSettingsPanel({
   const renderAdvanced = () => (
     <>
       <SubsectionHeader icon="ri-speed-up-line" label={t('drsPage.sectionMigrationLimits')} />
-      <Grid container spacing={2.5} sx={{ mb: 1 }}>
+      <Grid container rowSpacing={2.5} columnSpacing={5} sx={{ mb: 1 }}>
         <Grid size={{ xs: 12, md: 6 }}>
           <LabeledSlider
             label={t('drsPage.maxConcurrentPerCluster')}
@@ -759,7 +772,7 @@ export default function DRSSettingsPanel({
       <Divider sx={{ my: 2 }} />
 
       <SubsectionHeader icon="ri-tools-line" label={t('drsPage.sectionMigrationBehavior')} />
-      <Grid container spacing={2.5} sx={{ mb: 1 }}>
+      <Grid container rowSpacing={2.5} columnSpacing={5} sx={{ mb: 1 }}>
         <Grid size={{ xs: 12, md: 6 }}>
           <LabeledSlider
             label={t('drsPage.cooldownBetweenMigrations')}
@@ -802,7 +815,7 @@ export default function DRSSettingsPanel({
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
         {t('drsPage.helpResourceWeightsDesc')}
       </Typography>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={5}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="caption">{t('drsPage.cpuWeight', { value: settings.cpu_weight.toFixed(1) })}</Typography>
           <Slider
@@ -811,6 +824,8 @@ export default function DRSSettingsPanel({
             min={0}
             max={2}
             step={0.1}
+            marks={WEIGHT_MARKS}
+            sx={edgeMarkSx(3)}
             valueLabelDisplay="auto"
           />
         </Box>
@@ -822,6 +837,8 @@ export default function DRSSettingsPanel({
             min={0}
             max={2}
             step={0.1}
+            marks={WEIGHT_MARKS}
+            sx={edgeMarkSx(3)}
             valueLabelDisplay="auto"
           />
         </Box>
@@ -833,6 +850,8 @@ export default function DRSSettingsPanel({
             min={0}
             max={2}
             step={0.1}
+            marks={WEIGHT_MARKS}
+            sx={edgeMarkSx(3)}
             valueLabelDisplay="auto"
           />
         </Box>
