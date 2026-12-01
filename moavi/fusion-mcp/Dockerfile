@@ -9,7 +9,7 @@
 #    → installer/docker-compose.yml 의 FUSION_MCP_TAG 기본값, scripts/make-offline-bundle.sh 는 이 파일에서 자동으로 읽음
 
 ARG FUSION_VERSION=v1.2.5-public
-ARG MOAVI_REV=1
+ARG MOAVI_REV=2
 
 FROM golang:1.26-bookworm AS build
 ARG FUSION_VERSION

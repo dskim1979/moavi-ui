@@ -150,7 +150,7 @@ services:
   #  → 이 컨테이너가 받아 설정을 만들고 서버를 띄움 (등록 전에는 기다리기만 함). 인증이 없는 서버라 포트를 밖으로 열지 않음
   #  이미지: MOAVI 가 원본 소스로 빌드 (moavi/fusion-mcp, 태그 = Fusion 버전-MOAVI 수정 번호) → docs/pure-storage-mcp.md
   fusion-mcp:
-    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-pure-mcp:${FUSION_MCP_TAG:-1.2.5-1}
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-pure-mcp:${FUSION_MCP_TAG:-1.2.5-2}
     container_name: moavi-fusion-mcp
     restart: unless-stopped
     volumes:
