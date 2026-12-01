@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Proxmox%20VE-8.x%20%7C%209.x-0A2A66" alt="Proxmox VE">
   <img src="https://img.shields.io/badge/UI-AGPL--3.0-1668E3" alt="UI License: AGPL-3.0">
   <img src="https://img.shields.io/badge/Engine-Commercial-0A2A66" alt="Engine License: Commercial">
-  <a href="https://github.com/dskim1979/moavi/actions/workflows/moavi-build.yml"><img src="https://github.com/dskim1979/moavi/actions/workflows/moavi-build.yml/badge.svg" alt="MOAVI build"></a>
+  <a href="https://github.com/dskim1979/moavi-ui/actions/workflows/moavi-images.yml"><img src="https://github.com/dskim1979/moavi-ui/actions/workflows/moavi-images.yml/badge.svg" alt="MOAVI images"></a>
 </p>
 
 ---
@@ -74,11 +74,11 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 컨테이너 | 역할 |
 |---|---|
 | `moavi-proxy` | TLS 종료(nginx). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
-| `moavi-frontend` | 웹 화면 + API — AI 운영 도우미, MCP 연동, AI 정기 점검(스케줄러), 한국형 보고서, GPU·vGPU 호스트 준비, 하드웨어(BMC) 감시·알림 메일(스케줄러), 보안 정책·세션 |
+| `moavi-frontend` (이미지 `moavi-ui`) | 웹 화면 + API — 로그인·권한 확인, AI 운영 도우미 화면, MCP 연동, 하드웨어(BMC)·VM 상태 감시(스케줄러), 보안 정책·세션. 유료 기능은 엔진에 요청 |
 | `moavi-postgres` | 설정·이력 DB |
 | `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 모든 판(커뮤니티 포함)에 들어감 — 예전 `moavi-orchestrator` 자리 |
-| `moavi-weasyprint` | PDF 보고서 변환 (나눔 글꼴 포함) |
-| `moavi-fusion-mcp` | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
+| `moavi-weasyprint` (이미지 `moavi-pdf`) | PDF 보고서 변환 (나눔 글꼴 포함) |
+| `moavi-fusion-mcp` (이미지 `moavi-pure-mcp`) | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
 
 컨테이너는 MOAVI 내부망(`moavi`)에서 서로 통신합니다. `moavi-frontend` 가 서버 밖으로 연결하는 곳:
 
@@ -105,17 +105,25 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 
 ## 설치
 
-발급받은 설치 토큰으로 한 줄 설치합니다. Docker 가 없으면 함께 설치됩니다.
+한 줄로 설치합니다. Docker 가 없으면 함께 설치되고, 이미지는 공개 이미지라 토큰이 필요 없습니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-install/main/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash
 ```
 
 설치 후 `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다. 기관 인증서는 `--cert <인증서> --key <개인키>` 로 지정합니다.
+처음 30일은 평가판(모든 기능), 그 뒤 라이선스가 없으면 커뮤니티 기능으로 동작합니다. 라이선스는 **설정 > 라이선스**에서 활성화합니다.
 
-**격리망(인터넷 없음)**: 오프라인 번들로 설치합니다 — 인터넷이 되는 서버에서 `make-offline-bundle.sh` 로 번들을 만들어 반입한 뒤
-`sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar`. 자세한 절차는 [격리망 설치](moavi/docs/offline-install.md).
-업그레이드·라이선스·프록시 환경 등은 [설치 안내](https://github.com/dskim1979/moavi-install)와 [개발·배포 가이드](moavi/README.md)를 참고하세요.
+- 업그레이드: `curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade`
+- 격리망(인터넷 없음): 인터넷이 되는 서버에서 `install/make-offline-bundle.sh` 로 번들을 만들어 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar`
+- 자세히: [설치 안내](install/README.md)
+
+| 이미지 (ghcr.io/dskim1979) | 내용 | 소스 |
+|---|---|---|
+| `moavi-ui` | 화면·API | 이 저장소 `frontend/` (AGPL-3.0) |
+| `moavi-pdf` | PDF 보고서 변환 | 이 저장소 `weasyprint/` |
+| `moavi-pure-mcp` | Pure Storage Fusion MCP (선택) | 이 저장소 `moavi/fusion-mcp/` (Apache-2.0 원본 빌드) |
+| `moavi-engine` | 유료 기능·라이선스 판정 | 매커스 비공개 (상용) |
 
 ## 개발
 
@@ -129,30 +137,24 @@ npm run dev               # http://localhost:3000
 npx vitest run            # 테스트
 ```
 
-- 빌드 전 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 구성을 적용합니다.
-- `main` push 시 `ghcr.io/dskim1979/moavi-frontend:main`, `moavi-v*` 태그(예: `moavi-v1.0.0`) push 시 릴리스 이미지가 빌드됩니다.
-- 기능·인증 관련 문서는 [moavi/docs](moavi/docs/README.md)에 있습니다.
+- `frontend/` 에는 MOAVI 변경이 이미 적용되어 있습니다. ProxCenter 새 버전을 받아 다시 만들 때는 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 변경을 적용합니다.
+- `main` push 시 `:latest`, `moavi-v*` 태그(예: `moavi-v1.2.0`) push 시 그 버전 이미지가 빌드됩니다 (`.github/workflows/moavi-images.yml`).
+- 유료 기능은 엔진(`ORCHESTRATOR_URL`)이 있어야 동작합니다. 엔진 없이 띄우면 커뮤니티 기능만 동작합니다.
 
 ## 문서
 
 | 문서 | 내용 |
 |---|---|
-| [**로드맵 · 진행 현황**](moavi/docs/ROADMAP.md) | 구현 완료 · 검증 대기 · 구현 예정 · 협의 필요 항목 |
-| [변경 이력](moavi/docs/CHANGELOG.md) | MOAVI 기능·수정 전체 목록 |
-| [격리망 설치](moavi/docs/offline-install.md) | 오프라인 번들 만들기·반입·설치·업그레이드 |
-| [한국형 보고서](moavi/docs/korean-reports.md) | 보고서 종류·양식·자료 수집·한글 글꼴, PDF·한글·워드·엑셀 |
-| [AI 운영 도우미](moavi/docs/ai-assistant.md) | AI 패널, 사내 LLM 연결, MCP 연동 |
-| [Pure Storage 연동 · AI 정기 점검](moavi/docs/pure-storage-mcp.md) | 어레이 등록(화면), AI 정기 점검 설정, 보고서 반영, 문제 해결 |
-| [하드웨어 상태 모니터링](moavi/docs/hardware-monitoring.md) | BMC Redfish 지원 장비(제조사별 조건)·등록·위젯·감시·알림 메일·보안 |
-| [지원 번들](moavi/docs/support-bundle.md) | 문제 분석용 정보 모으기 — 설정 > 지원 번들(ZIP), 서버 `sudo moavi-support`(컨테이너 로그) |
+| [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 자체 개발 기능, 구성과 라이선스 |
+| [설치 안내](install/README.md) | 설치·업그레이드·HTTPS·프록시·격리망 |
 | [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md) | 서버 사양, 인바운드·아웃바운드 포트 |
-| [DRS 로컬 엔진](moavi/docs/drs.md) | 커뮤니티판 DRS — 켜짐 조건, 권장 계산, 자동 실행, 지원 범위 |
-| [로컬 엔진 기능](moavi/docs/local-features.md) | 커뮤니티판 변경 추적, CVE 검사, LDAP 로그인, 보고서, 백업 복원 훈련, 호스트 비우기, 롤링 업데이트, 마이크로세그멘테이션, sFlow, 사이트 복구 — 동작과 지원 범위 |
-| [경보·통지·인시던트](moavi/docs/alerts.md) | 커뮤니티판 경보 엔진 — 경보 조건, 메일·채널 통지, 인시던트, 저장 |
+| [하드웨어 상태 모니터링](moavi/docs/hardware-monitoring.md) | BMC Redfish 지원 장비(제조사별 조건)·등록·위젯·감시·알림 메일·보안 |
+| [VM 상태 점검](moavi/docs/vm-health.md) | 예기치 않은 종료 감지 |
+| [Pure Storage 연동 · AI 정기 점검](moavi/docs/pure-storage-mcp.md) | 어레이 등록(화면), AI 정기 점검 설정, 보고서 반영, 문제 해결 |
+| [공유 스토리지 마법사](moavi/docs/shared-storage-wizard.md) | SAN 공유 스토리지 구성 |
+| [지원 번들](moavi/docs/support-bundle.md) | 문제 분석용 정보 모으기 — 설정 > 지원 번들(ZIP), 서버 `sudo moavi-support`(컨테이너 로그) |
 | [GPU 관리 기능](moavi/docs/gpu-management.md) | GPU 인벤토리·할당·사용률, vGPU 호스트 준비 |
 | [GPU 서버·VM 준비 절차](moavi/docs/gpu-setup-guide.md) | Proxmox 호스트·GPU VM 에서 할 일, VM 설정 스크립트, 문제 해결 |
-| [보안기능 확인서 · KCMVP 대응](moavi/docs/security-certification-kcmvp.md) | 보안요구사항 분석, 암호 적용 구조 |
-| [개발·배포 가이드](moavi/README.md) | 빌드·설치·upstream 동기화 |
 
 ## 버전
 

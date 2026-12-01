@@ -1,0 +1,179 @@
+# ============================================
+# MOAVI Enterprise — (주)매커스시스템즈
+# ============================================
+# install-moavi.sh 가 /opt/moavi 에 내려받아 사용합니다 (직접 수정하지 마세요).
+# 설치별 값은 .env, HTTPS·글꼴 등 추가 구성은 docker-compose.moavi.yml (설치 스크립트가 생성).
+#
+# 내부 식별자(환경변수 접두사, 기존 설치의 DB·볼륨 이름 기본값)는 백엔드 호환과 기존 데이터 보존을 위해 유지합니다.
+# 신규 설치는 .env 의 POSTGRES_USER·POSTGRES_DB·APP_DATA_VOLUME 으로 moavi 이름을 씁니다.
+
+services:
+  # ---------- 화면·API (Next.js + 웹소켓) ----------
+  frontend:
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-ui:${MOAVI_VERSION:-latest}
+    container_name: moavi-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-proxcenter}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proxcenter}?schema=public
+      - APP_SECRET=${APP_SECRET}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3000}
+      - APP_URL=${APP_URL:-http://localhost:3000}
+      # 이 인스턴스가 실행한 마이그레이션 작업 식별자 (재기동 시 중단된 작업 정리)
+      - PROXCENTER_INSTANCE_ID=${MOAVI_INSTANCE_ID:-moavi-frontend}
+      # 세션 유지 시간(초). 비우면 기본값: 무활동 12시간, 최대 7일
+      - SESSION_IDLE_TIMEOUT=${SESSION_IDLE_TIMEOUT:-}
+      - SESSION_ABSOLUTE_TIMEOUT=${SESSION_ABSOLUTE_TIMEOUT:-}
+      # 클라우드 이미지 카탈로그: 내부 미러 주소, 격리망은 TEMPLATE_CATALOG_AUTO_UPDATE=false
+      - TEMPLATE_CATALOG_URL=${TEMPLATE_CATALOG_URL:-}
+      - TEMPLATE_CATALOG_AUTO_UPDATE=${TEMPLATE_CATALOG_AUTO_UPDATE:-}
+      # 격리망 설치: 버전 확인·카탈로그 갱신 안 함, 지도는 타일이 없는 이유 표시 (install-moavi.sh --offline 이 true 로 씀)
+      - PROXCENTER_OFFLINE=${PROXCENTER_OFFLINE:-}
+      # 화면 자체 HTTPS(기반 v1.4.13~)는 끔 — MOAVI 는 앞단 프록시(proxy, nginx)가 HTTPS·인증서를 맡음 (첫 기동 때만 읽음)
+      - TLS_ENABLED=false
+      # SSO(OIDC) 인증 서버 호출용 외부 프록시 (기반 v1.4.13~, 비우면 직접 연결). Proxmox·내부 서비스는 프록시를 거치지 않음
+      - HTTP_PROXY=${MOAVI_SSO_HTTP_PROXY:-}
+      - HTTPS_PROXY=${MOAVI_SSO_HTTPS_PROXY:-}
+      - NO_PROXY=${MOAVI_SSO_NO_PROXY:-localhost,127.0.0.1,frontend,postgres,engine,weasyprint,proxy}
+      # 첫 관리자 생성 화면 보호용 공유 비밀값 (비우면 사용 안 함)
+      - PROXCENTER_SETUP_TOKEN=${MOAVI_SETUP_TOKEN:-}
+      # 엔진(유료 기능·라이선스) — upstream Enterprise 와 같은 길
+      - ORCHESTRATOR_URL=http://engine:8080
+      - ORCHESTRATOR_API_KEY=${ORCHESTRATOR_API_KEY:-}
+      - PROXCENTER_REPORTING_URL=http://weasyprint:5000
+      # VMware 무중단(warm) 마이그레이션용 VDDK 패키지 레지스트리 토큰·위치
+      - GHCR_TOKEN=${GHCR_TOKEN:-}
+      - PROXCENTER_VDDK_PACKAGE=${VDDK_PACKAGE:-}
+      - PROXCENTER_VDDK_TAG=${VDDK_TAG:-}
+      # Proxmox API 제한 시간(ms). 비우면 기본값 8000 / 30000
+      - PVE_TIMEOUT_MS=${PVE_TIMEOUT_MS:-}
+      - PVE_SLOW_READ_TIMEOUT_MS=${PVE_SLOW_READ_TIMEOUT_MS:-}
+      # 오프라인 마이그레이션에서 루트 파일시스템 선택 대기 시간(ms). 기본 2시간
+      - V2V_ROOT_CHOICE_TIMEOUT_MS=${V2V_ROOT_CHOICE_TIMEOUT_MS:-}
+    volumes:
+      - app_data:/app/data
+      - orchestrator_data:/app/orchestrator_data:ro
+      # Pure Storage 어레이 설정 요청을 fusion-mcp 와 주고받는 폴더 (설정 > MCP 연동 > Pure Storage)
+      - fusion_mcp:/app/data/fusion-mcp
+    networks:
+      - moavi
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # 첫 기동은 DB 초기화·마이그레이션으로 1~3분 걸릴 수 있음 (느린 서버·격리망) — 그동안 '비정상'으로 판정하지 않게
+    #   proxy·engine 이 이 상태(service_healthy)를 기다리므로, 너무 짧으면 설치(docker compose up)가 통째로 실패
+    #   start_period 동안의 실패는 세지 않음 → 그 뒤 15초 × 8회(약 2분) 더 실패해야 비정상
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 180s
+
+  # ---------- 데이터베이스 ----------
+  postgres:
+    image: postgres:16-alpine
+    container_name: moavi-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-proxcenter}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 가 필요합니다 (.env)}
+      - POSTGRES_DB=${POSTGRES_DB:-proxcenter}
+      - POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=C
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # 외부에 열지 않음 (내부 네트워크 전용)
+    networks:
+      - moavi
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-proxcenter} -d ${POSTGRES_DB:-proxcenter}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ---------- MOAVI 엔진 (유료 기능·라이선스 판정, 매커스 비공개 — 원래 orchestrator 자리) ----------
+  #  화면은 ORCHESTRATOR_URL(http://engine:8080)·ORCHESTRATOR_API_KEY 로 부름. 라이선스가 없으면 커뮤니티 기능만
+  engine:
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-engine:${MOAVI_VERSION:-latest}
+    container_name: moavi-engine
+    restart: unless-stopped
+    ports:
+      - "6343:6343/udp"   # sFlow 수집 (OVS 에이전트)
+      # 방화벽 로그 전달기 (Proxmox 노드 → MOAVI) — 클러스터를 전달기 방식으로 바꾸기 전에는 응답하지 않음
+      - "6344:6344"
+    environment:
+      - NODE_ENV=production
+      - MOAVI_ENGINE_LISTEN=0.0.0.0:8080
+      # 화면과 같은 DB·비밀값 (연결의 API 토큰·SSH 키를 풂)
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-proxcenter}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proxcenter}?schema=public
+      - APP_SECRET=${APP_SECRET}
+      - ORCHESTRATOR_API_KEY=${ORCHESTRATOR_API_KEY:-}
+      - MOAVI_REPORTING_URL=http://weasyprint:5000
+      - TZ=${TZ:-Asia/Seoul}
+      # 방화벽 로그 전달기: 노드가 보낼 MOAVI 서버 주소 (설치 스크립트가 .env 에 씀, 비우면 sFlow 수집 주소)
+      - MOAVI_HOST_IPS=${MOAVI_HOST_IPS:-}
+    networks:
+      - moavi
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # 화면 쪽 DB 마이그레이션이 끝난 뒤 기동
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 30s
+
+  # ---------- PDF 변환 ----------
+  weasyprint:
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-pdf:${MOAVI_VERSION:-latest}
+    container_name: moavi-weasyprint
+    restart: unless-stopped
+    networks:
+      - moavi
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:5000/health',timeout=3); sys.exit(0 if r.status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ---------- Pure Storage Fusion MCP ----------
+  #  AI 운영 도우미·AI 정기 점검이 FlashArray·FlashBlade 를 조회. 어레이는 화면(설정 > MCP 연동 > Pure Storage)에서 등록
+  #  → 이 컨테이너가 받아 설정을 만들고 서버를 띄움 (등록 전에는 기다리기만 함). 인증이 없는 서버라 포트를 밖으로 열지 않음
+  #  이미지: MOAVI 가 원본 소스로 빌드 (moavi/fusion-mcp, 태그 = Fusion 버전-MOAVI 수정 번호) → docs/pure-storage-mcp.md
+  fusion-mcp:
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-pure-mcp:${FUSION_MCP_TAG:-1.2.5-1}
+    container_name: moavi-fusion-mcp
+    restart: unless-stopped
+    volumes:
+      - fusion_mcp:/data
+    networks:
+      - moavi
+
+networks:
+  moavi:
+    driver: bridge
+    name: moavi
+
+# 볼륨은 설치 스크립트가 미리 만듦 (external) — compose down 으로 데이터가 지워지지 않게
+volumes:
+  app_data:
+    name: ${APP_DATA_VOLUME:-proxcenter_data}
+    external: true
+  orchestrator_data:
+    name: orchestrator_data
+    external: true
+  postgres_data:
+    name: postgres_data
+    external: true
+  fusion_mcp:
+    name: moavi_fusion_mcp
+    external: true

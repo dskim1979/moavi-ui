@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# MOAVI 격리망(오프라인) 설치 번들 만들기 — 인터넷이 되는 서버(예: 빌드 서버 virtdev)에서 실행
+#
+#   sudo bash moavi/scripts/make-offline-bundle.sh --version 1.0.1 [--out /var/tmp] [--edition community]
+#   공개 저장소(moavi-ui)의 install/ 폴더에서도 같은 방법: git clone 후 cd moavi-ui/install && sudo bash make-offline-bundle.sh --version …
+#     (그 폴더에는 compose 가 같은 폴더에 있고, Fusion MCP 버전은 compose 의 FUSION_MCP_TAG 기본값을 씀)
+#
+#   만드는 것: moavi-offline-<버전>.tar
+#     install-moavi.sh      설치 스크립트 (격리망에서는 --offline 으로 실행)
+#     bundle.env            번들 버전 정보
+#     docker-compose.yml    MOAVI compose (moavi/installer/docker-compose.yml)
+#     images.tar.gz         컨테이너 이미지 (MOAVI moavi-ui, moavi-engine, moavi-pdf, moavi-pure-mcp, postgres, nginx)
+#     docker/               Docker 정적 바이너리 + compose 플러그인 (격리망 서버에 Docker 가 없을 때)
+#     SHA256SUMS            무결성 확인용 (설치 시 자동 검증)
+#     README-OFFLINE.txt    반입·설치 안내
+#
+#   --edition community: 커뮤니티판 번들 moavi-community-offline-<버전>.tar (무료 배포용)
+#     번들 이름·안내문만 다르고 구성(이미지·compose)은 Enterprise 번들과 같음 — 모든 판에 moavi-engine 이 들어감
+#     라이선스는 엔진이 판정: 처음 30일 평가판, 그 뒤 MOAVI 라이선스를 활성화하지 않으면 커뮤니티 기능만
+#
+#   MOAVI 이미지 받기:
+#     MOAVI 이미지는 모두 공개 이미지 — 로그인(토큰) 없이 받음. 예전 명령줄의 --token 은 무시
+set -euo pipefail
+
+MOAVI_VERSION="latest"            # moavi-ui·moavi-engine·moavi-pdf 이미지 태그 (모두 MOAVI 버전)
+MOAVI_REGISTRY="ghcr.io/dskim1979"
+PROXY_IMAGE="nginx:1.27-alpine"   # install-moavi.sh 의 HTTPS 프록시 이미지와 같게
+OUT_DIR="$(pwd)"
+ARCH="x86_64"
+EDITION="enterprise"              # enterprise | community (표시용 — 번들 이름·안내문)
+
+step() { echo -e "\n\033[1;34m==> $*\033[0m"; }
+die()  { echo -e "\033[1;31m오류: $*\033[0m" >&2; exit 1; }
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --version)  MOAVI_VERSION="$2"; shift 2 ;;
+        --upstream) shift 2 ;;   # 예전 명령줄 호환 — 쓰지 않음 (엔진은 MOAVI 버전을 따름)
+        --token)    echo "참고: --token 은 더 이상 필요 없어 무시합니다 (MOAVI 이미지는 공개 이미지)"; shift 2 ;;   # 예전 명령줄 호환
+        --out)      OUT_DIR="$2"; shift 2 ;;
+        --edition)  EDITION="$2"; shift 2 ;;
+        -h|--help)  sed -n '2,22p' "$0"; exit 0 ;;
+        *)          die "알 수 없는 옵션: $1" ;;
+    esac
+done
+
+case "$EDITION" in enterprise|community) ;; *) die "--edition 은 enterprise 또는 community" ;; esac
+[ "$(uname -m)" = "x86_64" ] || die "x86_64 서버에서 만드세요 (격리망 서버와 같은 아키텍처)"
+command -v docker > /dev/null || die "Docker 가 필요합니다"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+[ -f "$SCRIPT_DIR/install-moavi.sh" ] || die "install-moavi.sh 를 찾을 수 없습니다 ($SCRIPT_DIR)"
+
+NAME="moavi-offline-$MOAVI_VERSION"
+[ "$EDITION" = "community" ] && NAME="moavi-community-offline-$MOAVI_VERSION"
+WORK=$(mktemp -d "${OUT_DIR%/}/.moavi-bundle.XXXXXX")
+cleanup() { rm -rf "$WORK"; }
+trap cleanup EXIT
+B="$WORK/$NAME"
+mkdir -p "$B/docker"
+
+# ---------- compose ----------
+step "MOAVI compose 준비"
+# moavi 저장소: ../installer/docker-compose.yml / 공개 저장소(moavi-ui)의 install/: 같은 폴더
+COMPOSE_SRC="$SCRIPT_DIR/../installer/docker-compose.yml"
+[ -f "$COMPOSE_SRC" ] || COMPOSE_SRC="$SCRIPT_DIR/docker-compose.yml"
+cp "$COMPOSE_SRC" "$B/docker-compose.yml" || die "compose 파일을 찾을 수 없습니다 (moavi/installer/docker-compose.yml 또는 같은 폴더의 docker-compose.yml)"
+# 모든 판(커뮤니티 포함)이 같은 compose — 엔진(moavi-engine)이 sFlow·방화벽 로그 포트도 받음
+#   예전 orchestrator compose 로 번들을 만들지 않게 확인
+grep -qE '^\s+image:.*/moavi-engine:' "$B/docker-compose.yml" \
+    || die "compose 에 moavi-engine 서비스가 없습니다 — moavi/installer/docker-compose.yml 을 확인하세요"
+! grep -v '^ *#' "$B/docker-compose.yml" | grep -q 'moavi-orchestrator' \
+    || die "compose 에 예전 moavi-orchestrator 이미지가 남아 있습니다 — moavi-engine 으로 바뀐 compose 를 쓰세요"
+
+# 공개 이미지(postgres 등)는 compose 에서, MOAVI 이미지(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp)는 MOAVI 레지스트리에서
+mapfile -t PUBLIC_IMAGES < <(grep -E '^\s+image:' "$B/docker-compose.yml" | awk '{print $2}' | tr -d '"'"'" | grep -v 'moavi-' | sort -u)
+if printf '%s\n' "${PUBLIC_IMAGES[@]}" | grep -q '\$'; then die "해석하지 못한 이미지 변수가 있습니다: ${PUBLIC_IMAGES[*]}"; fi
+MOAVI_IMAGE="$MOAVI_REGISTRY/moavi-ui:$MOAVI_VERSION"
+# Pure Storage Fusion MCP: 태그 = Fusion 버전-MOAVI 수정 번호 (moavi/fusion-mcp/Dockerfile)
+FUSION_DF="$SCRIPT_DIR/../fusion-mcp/Dockerfile"
+if [ -f "$FUSION_DF" ]; then
+    FUSION_TAG="$(sed -n 's/^ARG FUSION_VERSION=v\{0,1\}\([0-9][0-9.]*\).*/\1/p' "$FUSION_DF")-$(sed -n 's/^ARG MOAVI_REV=\([0-9][0-9]*\).*/\1/p' "$FUSION_DF")"
+elif [ -f "$SCRIPT_DIR/bundle-defaults.env" ]; then
+    FUSION_TAG="$(sed -n 's/^FUSION_TAG=\([0-9A-Za-z.-]*\)$/\1/p' "$SCRIPT_DIR/bundle-defaults.env")"
+else
+    # 공개 저장소(moavi-ui/install): compose 의 기본 태그 ${FUSION_MCP_TAG:-1.2.5-1}
+    FUSION_TAG="$(sed -n 's/.*\/moavi-pure-mcp:\${FUSION_MCP_TAG:-\([0-9A-Za-z.-]*\)}.*/\1/p' "$B/docker-compose.yml" | head -1)"
+fi
+case "$FUSION_TAG" in ""|-*|*-) die "Fusion MCP 이미지 버전을 알 수 없습니다 (fusion-mcp/Dockerfile 또는 compose 의 FUSION_MCP_TAG 기본값)" ;; esac
+ENGINE_IMAGE="$MOAVI_REGISTRY/moavi-engine:$MOAVI_VERSION"   # 모든 판 (예전 moavi-orchestrator:<기반 버전> 자리)
+IMAGES=("$MOAVI_IMAGE" "$ENGINE_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "${PUBLIC_IMAGES[@]}" "$PROXY_IMAGE")
+printf '   %s\n' "${IMAGES[@]}"
+# compose 가 쓰는 MOAVI 이미지(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp)가 모두 목록에 있는지
+#   빠지면 격리망 설치가 '번들에 없는 이미지' 로 실패하므로 여기서 미리 막음
+for _name in $(grep -E '^\s+image:' "$B/docker-compose.yml" | grep -oE 'moavi-[a-z0-9-]+:' | tr -d ':' | sort -u); do
+    printf '%s\n' "${IMAGES[@]}" | grep -q "/$_name:" \
+        || die "번들 이미지 목록에 $_name 이(가) 없습니다 — compose 와 이 스크립트의 이미지 목록을 맞추세요"
+done
+
+# ---------- 이미지 ----------
+step "이미지 받기"
+for img in "${IMAGES[@]}"; do
+    echo "   pull $img"
+    # 일시 오류(예: 같은 때 CI 정리 작업과 겹쳐 'unable to lease content')는 잠시 뒤 다시 시도 — 최대 3번
+    ok=""
+    for try_no in 1 2 3; do
+        if docker pull -q "$img" > /dev/null; then ok=1; break; fi
+        [ "$try_no" -lt 3 ] && { echo "   다시 시도 ($try_no/3)…"; sleep $((try_no * 5)); }
+    done
+    [ -n "$ok" ] || die "이미지를 내려받지 못했습니다: $img (네트워크·프록시 확인, --version 이 맞는지 확인, 빌드 서버라면 CI 정리 작업과 겹치지 않을 때 다시 실행)"
+done
+step "이미지 파일 만들기 (images.tar.gz)"
+docker save "${IMAGES[@]}" | gzip -1 > "$B/images.tar.gz"
+du -h "$B/images.tar.gz" | awk '{print "   "$1}'
+
+# ---------- Docker 정적 바이너리 ----------
+step "Docker 정적 바이너리·compose 플러그인 받기"
+DOCKER_TGZ=$(curl -fsSL "https://download.docker.com/linux/static/stable/$ARCH/" | grep -oE 'docker-[0-9]+\.[0-9]+\.[0-9]+\.tgz' | sort -uV | tail -1)
+[ -n "$DOCKER_TGZ" ] || die "Docker 정적 바이너리 목록을 받지 못했습니다"
+curl -fsSL "https://download.docker.com/linux/static/stable/$ARCH/$DOCKER_TGZ" -o "$B/docker/$DOCKER_TGZ"
+curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$ARCH" -o "$B/docker/docker-compose"
+chmod 755 "$B/docker/docker-compose"
+echo "   $DOCKER_TGZ, compose $("$B/docker/docker-compose" version --short 2>/dev/null || echo '?')"
+
+# ---------- 설치 스크립트·정보 ----------
+cp "$SCRIPT_DIR/install-moavi.sh" "$B/install-moavi.sh"
+chmod 755 "$B/install-moavi.sh"
+cat > "$B/bundle.env" << EOF
+BUNDLE_MOAVI_VERSION="$MOAVI_VERSION"
+BUNDLE_EDITION="$EDITION"
+BUNDLE_MOAVI_REGISTRY="$MOAVI_REGISTRY"
+BUNDLE_IMAGES="${IMAGES[*]}"
+BUNDLE_CREATED="$(date +%Y-%m-%d)"
+EOF
+if [ "$EDITION" = "community" ]; then EDITION_LABEL="Community"; else EDITION_LABEL="Enterprise"; fi
+cat > "$B/README-OFFLINE.txt" << EOF
+MOAVI $EDITION_LABEL $MOAVI_VERSION 격리망 설치 번들 ($(date +%Y-%m-%d))
+(주)매커스시스템즈 — support@makussystems.co.kr
+Based on ProxCenter Technology · Proxmox VE 기반
+
+1) 이 파일($NAME.tar)과 SHA256 값을 기관 반입 절차(망연계 자료전송·백신 검사)로 반입
+2) 설치 서버에서 (디스크 여유 15GB 이상, root):
+     tar -xf $NAME.tar
+     sudo bash $NAME/install-moavi.sh --offline $NAME [--cert 인증서 --key 개인키]
+3) 업그레이드: 새 번들을 풀고
+     sudo bash $NAME/install-moavi.sh --offline $NAME --upgrade
+4) 설치 후 https://<서버 주소> 접속 → 첫 관리자 계정 생성
+5) 라이선스: 처음 30일은 평가판(모든 기능), 그 뒤 라이선스가 없으면 커뮤니티 기능만 동작
+     화면의 설정 > 라이선스에서 MOAVI 라이선스를 활성화
+
+포함 구성요소: MOAVI 이미지 ${#IMAGES[@]}종 (PDF 보고서 한글 글꼴 포함), Docker $DOCKER_TGZ
+EOF
+if [ "$EDITION" = "community" ]; then
+    cat >> "$B/README-OFFLINE.txt" << EOF
+
+[커뮤니티판]
+- 무료 배포판입니다. 구성은 Enterprise 번들과 같고(MOAVI 엔진 포함), 30일 평가판이 끝나면
+  DRS·보고서·RBAC·알림·작업 센터 등 Enterprise 기능은 꺼지고 커뮤니티 기능만 동작합니다.
+- Enterprise 로 바꾸기: (주)매커스시스템즈에서 MOAVI 라이선스를 받아 화면의 설정 > 라이선스에서 활성화
+  (다시 설치할 필요 없음, 설정·데이터는 그대로 유지)
+- 화면 소스는 GNU AGPLv3 입니다. 소스 코드 요청: support@makussystems.co.kr
+- Proxmox® 는 Proxmox Server Solutions GmbH 의 등록 상표입니다.
+EOF
+fi
+(cd "$B" && find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS)
+
+# ---------- 묶기 ----------
+step "번들 묶기"
+mkdir -p "$OUT_DIR"
+tar -C "$WORK" -cf "${OUT_DIR%/}/$NAME.tar" "$NAME"
+(cd "$OUT_DIR" && sha256sum "$NAME.tar" > "$NAME.tar.sha256")
+echo -e "\n\033[1;32m완료\033[0m"
+ls -lh "${OUT_DIR%/}/$NAME.tar" | awk '{print "   "$9"  "$5}'
+echo "   SHA256: $(cut -d' ' -f1 "${OUT_DIR%/}/$NAME.tar.sha256")  (반입 신청서에 기재)"

@@ -811,8 +811,8 @@ if wl_new != wl_text:
 # 정보(About) 창·업데이트 확인: 공급사 GitHub 대신 MOAVI 공개 저장소의 릴리스를 봄
 patch(FE / "src/config/version.ts", [
     (r"export const GITHUB_REPO = '[^']*'",
-     "export const GITHUB_REPO = 'dskim1979/moavi-install' // MOAVI: 공개 설치 저장소의 릴리스 (publish-installer.sh --release)",
-     "dskim1979/moavi-install"),
+     "export const GITHUB_REPO = 'dskim1979/moavi-ui' // MOAVI: 공개 저장소의 릴리스 (태그 moavi-vX.Y.Z 로 GitHub 릴리스를 만들면 화면이 새 버전을 알림)",
+     "dskim1979/moavi-ui'"),
 ])
 if UP < (1, 4, 13): patch(FE / "src/components/dialogs/AboutDialog.tsx", [
     (r"\{new Date\(\)\.getFullYear\(\)\} \{VERSION_NAME\}\. \{t\('about\.copyright'\)\}",

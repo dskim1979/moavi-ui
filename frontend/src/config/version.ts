@@ -12,5 +12,5 @@ import pkg from '../../package.json'
 export const VERSION_NAME = 'MOAVI'
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || pkg.version
 export const GIT_SHA = process.env.NEXT_PUBLIC_GIT_SHA || ''
-export const GITHUB_REPO = 'dskim1979/moavi-install' // MOAVI: 공개 설치 저장소의 릴리스 (publish-installer.sh --release)
+export const GITHUB_REPO = 'dskim1979/moavi-ui' // MOAVI: 공개 저장소의 릴리스 (태그 moavi-vX.Y.Z 로 GitHub 릴리스를 만들면 화면이 새 버전을 알림)
 export const GITHUB_URL = `https://github.com/${GITHUB_REPO}`
