@@ -194,7 +194,7 @@ function hardwareAlerts(en: boolean) {
         since: new Date(now - s.iss!.sinceH * H).toISOString(),
         ack: null,
         kind: 'bmc',
-      })), ...vmHealthAlerts(now, en).filter(a => a.severity !== 'crit')],
+      })), ...demoUpsDiskAlerts(now, en), ...vmHealthAlerts(now, en).filter(a => a.severity !== 'crit')],
   }
 }
 
@@ -1036,6 +1036,86 @@ function pbsJobs(id: string, en: boolean) {
 //  데모 띠의 전환 버튼(Enterprise · Standard · Community)이 쿠키 moavi-demo-edition 을 씀 → 그 판의 실제 설치와 같은 라이선스 응답
 //  (원래 제품의 license/status 기본값과 같은 모양) → 화면이 스스로 Enterprise 메뉴·기능을 숨기고 안내를 보여 줌
 //  GPU 관리 API 는 실제 설치처럼 403 (lib/moavi/edition.ts — Enterprise 전용)
+// ---------------------------------------------------------------- UPS (SNMP)
+//  주전산센터 2대(정상) + 백업센터 1대(배터리 교체 필요 — 주의). 하드웨어 상태 'UPS' 탭·요약 칸
+const DEMO_UPS = [
+  { id: 'demo-ups-1', name: 'UPS-A1', host: '10.10.20.31', location: { ko: '서울 주전산센터 전산실 A열', en: 'Seoul main DC, row A' }, vendor: 'APC', model: 'Smart-UPS SRT 10000', mib: 'apc', load: 41, charge: 100, runtime: 38, temp: 27, volts: 221, replace: false },
+  { id: 'demo-ups-2', name: 'UPS-A2', host: '10.10.20.32', location: { ko: '서울 주전산센터 전산실 B열', en: 'Seoul main DC, row B' }, vendor: 'APC', model: 'Smart-UPS SRT 10000', mib: 'apc', load: 36, charge: 100, runtime: 44, temp: 26, volts: 220, replace: false },
+  { id: 'demo-ups-3', name: 'UPS-DR1', host: '10.20.20.31', location: { ko: '대전 백업센터 전산실', en: 'Daejeon backup DC' }, vendor: 'Eaton', model: '9PX 6000i', mib: 'ups-mib', load: 28, charge: 96, runtime: 21, temp: 31, volts: 219, replace: true },
+]
+function upsStatus(en: boolean) {
+  const now = Date.now()
+  const devices = DEMO_UPS.map((u, i) => {
+    const issues = u.replace ? [en ? 'Battery bad (replace)' : '배터리 불량 (교체 필요)'] : []
+    return {
+      id: u.id, name: u.name, host: u.host, port: 161, location: en ? u.location.en : u.location.ko,
+      status: {
+        mib: u.mib, vendor: u.vendor, model: u.model, firmware: u.mib === 'apc' ? 'UPS 15.5 (ID1003)' : '02.14.0026', serial: `DEMO${(4711 + i * 97).toString(36).toUpperCase()}`,
+        name: u.name, source: 'online', battery: 'normal', chargePct: u.charge, runtimeMin: u.runtime, onBatterySec: 0,
+        replaceBattery: u.replace, tempC: u.temp, loadPct: u.load, inputVolts: u.volts,
+        health: u.replace ? 'Warning' : 'OK', issues,
+      },
+      error: null,
+      checkedAt: new Date(now - 40_000).toISOString(),
+      since: u.replace ? now - 3 * DAY : null,
+    }
+  })
+  const count = (h: string) => devices.filter(d => d.status.health === h).length
+  return { summary: { total: devices.length, ok: count('OK'), warning: count('Warning'), critical: count('Critical'), unreachable: 0, onBattery: 0 }, devices, configured: true, canManage: true }
+}
+
+// ---------------------------------------------------------------- 디스크 수명 (SMART)
+//  운영 클러스터 노드마다 부팅 SSD 2 + 데이터 NVMe 4. 주의 1건(남은 수명 17%), 위험 1건(SMART 자가 진단 실패), Toshiba 규칙 추정 1대
+/** 종 메뉴·알림 목록의 UPS·디스크 경보 (실제 설치의 하드웨어 감시와 같은 모양 — 출처 UPS 는 'BMC', 디스크는 'DISK') */
+function demoUpsDiskAlerts(now: number, en: boolean) {
+  const out: any[] = []
+  const disks = diskStatus(en).nodes
+  for (const n of disks) for (const d of n.disks) for (const a of d.alarms) {
+    out.push({ id: `disk-${n.node}-${d.key}`, severity: a.severity === 'critical' ? 'crit' : 'warn', message: `${d.devpath} ${d.model}: ${a.text}`,
+      server: n.node, node: n.node, connId: CONN, nodeOk: true, since: new Date(now - (a.severity === 'critical' ? 9 : 30) * H).toISOString(), ack: null, kind: 'disk' })
+  }
+  for (const u of DEMO_UPS.filter(x => x.replace)) {
+    out.push({ id: `ups-${u.id}`, severity: 'warn', message: en ? 'Battery bad (replace)' : '배터리 불량 (교체 필요)', server: u.name, node: null, connId: null,
+      nodeOk: true, since: new Date(now - 3 * DAY).toISOString(), ack: null, kind: 'ups' })
+  }
+  return out.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'crit' ? -1 : 1))
+}
+
+function diskStatus(en: boolean) {
+  const now = Date.now()
+  const nodes = demoNodes().map((n: any, i: number) => {
+    const disks = [0, 1, 2, 3, 4, 5].map(k => {
+      const boot = k < 2
+      const toshiba = boot && i === 2
+      const model = toshiba ? 'TOSHIBA THNSN8480PCSE' : boot ? 'SAMSUNG MZ7L3480HCHQ (PM893)' : 'Micron_7450_MTFDKCC3T8TFR'
+      const serial = `${boot ? 'S6' : 'MU'}${(91357 + i * 131 + k * 17).toString(36).toUpperCase()}`
+      let life = Math.round(boot ? 88 + rnd(i * 7 + k) * 11 : 72 + rnd(i * 11 + k) * 26)
+      const alarms: { severity: 'warning' | 'critical'; text: string }[] = []
+      let health = 'PASSED'
+      if (i === 4 && k === 3) { life = 17; alarms.push({ severity: 'warning', text: en ? 'Remaining life 17% (warning at 20%)' : '남은 수명 17% (주의 기준 20%)' }) }
+      if (i === 8 && k === 1) { health = 'FAILED'; alarms.push({ severity: 'critical', text: en ? 'SMART self-assessment FAILED — replace the disk' : 'SMART 자가 진단 실패 — 디스크 교체 필요' }) }
+      return {
+        key: serial, devpath: boot ? `/dev/sd${String.fromCharCode(97 + k)}` : `/dev/nvme${k - 2}n1`, model, serial,
+        type: boot ? 'ssd' : 'nvme', size: boot ? 480103981056 : 3840755982336, health,
+        lifePct: life, lifeSource: toshiba ? 'rule' : boot ? 'pve' : 'smart', lifeBasis: toshiba ? '173 × 0.5' : null,
+        hours: Math.round(9000 + rnd(i * 3 + k) * 21000), tempC: Math.round(boot ? 29 + rnd(i + k) * 8 : 38 + rnd(i + k * 5) * 12),
+        smartRead: true, alarms,
+        state: alarms.some(a => a.severity === 'critical') ? 'critical' : alarms.length ? 'warning' : 'ok',
+      }
+    })
+    return {
+      connId: CONN, connName: clusterName(), node: n.node, checkedAt: now - 6 * 60_000, error: null,
+      state: disks.some(d => d.state === 'critical') ? 'critical' : disks.some(d => d.state === 'warning') ? 'warning' : 'ok',
+      disks,
+    }
+  })
+  return {
+    enabled: true, canManage: true, thresholds: { warnPct: 20, critPct: 10 }, nodes,
+    config: { enabled: true, warnPct: 20, critPct: 10, rules: [{ pattern: 'TOSHIBA*', attr: 173, scale: 0.5, grow: [169], note: 'Toshiba SATA SSD — 173 VALUE ÷ 2, 169 = bad blocks' }] },
+    defaultRules: [{ pattern: 'TOSHIBA*', attr: 173, scale: 0.5, grow: [169], note: 'Toshiba SATA SSD — 173 VALUE ÷ 2, 169 = bad blocks' }],
+  }
+}
+
 // ---------------------------------------------------------------- 공유 스토리지 (SAN·NFS 마법사)
 //  운영 클러스터 노드마다 FC HBA 2개 + iSCSI 이니시에이터, Pure FlashArray LUN 2개(하나는 공유 LVM 으로 사용 중)·Dell PowerStore LUN 1개
 //  pve-node-04 는 FC 경로 하나가 끊긴 상태 (화면에 '끊긴 경로' 표시)
@@ -1185,6 +1265,14 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
     case '/api/v1/moavi/vm-health': return json(vmHealth(url, en))
     case '/api/v1/moavi/hardware/node': return json(hardwareNode(url, en))
     case '/api/v1/moavi/hardware/monitor': return json(hardwareMonitor(en))
+    case '/api/v1/moavi/ups': return json(upsStatus(en))
+    case '/api/v1/moavi/ups/devices': return json({ devices: DEMO_UPS.map(u => ({ id: u.id, name: u.name, host: u.host, port: 161, location: en ? u.location.en : u.location.ko, hasCommunity: true })) })
+    case '/api/v1/moavi/disks': {
+      // 인벤토리 노드 요약은 ?connId=&node= 로 노드 하나
+      const all = diskStatus(en)
+      const node = url.searchParams.get('node')
+      return json(node ? { ...all, nodes: all.nodes.filter((n: any) => n.node === node) } : all)
+    }
     case '/api/v1/moavi/hardware/servers':
       return json({ servers: hwServers(Date.now()).map(s => ({ id: s.id, name: s.name, host: s.host, username: 'monitor', insecureTLS: true, connId: s.connId, node: s.node, hasPassword: true })) })
     case '/api/v1/moavi/gpu': return json(gpuList())
