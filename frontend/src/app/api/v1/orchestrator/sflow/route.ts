@@ -6,7 +6,8 @@ import { requireProviderTenant } from "@/lib/tenant"
 
 export const runtime = "nodejs"
 
-// GET /api/v1/orchestrator/sflow?endpoint=status|top-talkers|agents|health
+// GET /api/v1/orchestrator/sflow?endpoint=status|top-talkers|ip-pairs|top-ports|timeseries/ip|agents|health
+// (MOAVI: ip-pairs·top-ports·timeseries/ip 는 네트워크 보안 > 네트워크 플로우 탭의 Sankey 화면용, moavi-engine 이 답함)
 //
 // Trace (2026-08): the Go orchestrator's sFlow aggregator is a single
 // fleet-wide collector (internal/sflow) with NO tenant/X-Tenant-ID handling
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get("endpoint") || "status"
 
-    const allowed = ["status", "top-talkers", "agents", "health"]
+    const allowed = ["status", "top-talkers", "ip-pairs", "top-ports", "timeseries/ip", "agents", "health"]
     if (!allowed.includes(endpoint)) {
       return NextResponse.json({ error: "Invalid endpoint" }, { status: 400 })
     }
