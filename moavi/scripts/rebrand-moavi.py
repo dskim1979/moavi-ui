@@ -1780,8 +1780,8 @@ if "export const menuData = (t = (key) => key) => moaviMenu(" not in _md.read_te
     _md.write_text(_md.read_text(encoding="utf-8").rstrip("\n") + "\n\n// MOAVI: 업무 순서 메뉴 (overlay @menu/moaviMenu.js)\nexport const menuData = (t = (key) => key) => moaviMenu(upstreamMenuData(t), t)\n", encoding="utf-8")
     changed.append(str(_md.relative_to(ROOT)))
 _NAV_KEYS = {
-    "ko.json": {"moaviResources": "자원 관리", "moaviProtection": "보호·복구", "moaviMonitoring": "모니터링·보고", "moaviAutomation": "자동화·최적화", "moaviHardware": "하드웨어 상태 (BMC)"},
-    "en.json": {"moaviResources": "Resources", "moaviProtection": "Protection & Recovery", "moaviMonitoring": "Monitoring & Reports", "moaviAutomation": "Automation", "moaviHardware": "Hardware Health (BMC)"},
+    "ko.json": {"moaviResources": "자원 관리", "moaviProtection": "보호·복구", "moaviMonitoring": "모니터링·보고", "moaviAutomation": "자동화·최적화", "moaviHardware": "하드웨어 상태"},
+    "en.json": {"moaviResources": "Resources", "moaviProtection": "Protection & Recovery", "moaviMonitoring": "Monitoring & Reports", "moaviAutomation": "Automation", "moaviHardware": "Hardware Health"},
 }
 for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
     _keys = _NAV_KEYS.get(_lang, _NAV_KEYS["en.json"])

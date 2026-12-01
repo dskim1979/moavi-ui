@@ -1,7 +1,8 @@
 'use client'
 
-// MOAVI 하드웨어 상태 화면 — 모니터링·보고 > 하드웨어 상태 (BMC) (한국어·영문)
-//  등록된 서버 BMC(Redfish)의 종합 상태·온도·팬·전원·소비 전력, 이상 항목(원인), BMC 이벤트 로그, 최근 감시 기록 — 보기 전용
+// MOAVI 하드웨어 상태 화면 — 모니터링·보고 > 하드웨어 상태 (한국어·영문)
+//  한 화면에 세 가지: 서버 BMC(Redfish — 종합 상태·온도·팬·전원·소비 전력·이상 항목·이벤트 로그), UPS(MoaviUpsPanel), 노드 디스크 수명·SMART(MoaviDiskPanel)
+//  BMC 를 등록하지 않았으면 BMC 부분은 한 줄 안내만 (디스크·UPS 가 먼저) — 보기 전용
 //  데이터: GET /api/v1/moavi/hardware (대시보드 위젯·감시와 같은 캐시, 노드 조회 권한 범위). 60초마다 다시 읽음
 //  BMC 등록·변경·감시 설정은 관리자에게만 'BMC 관리' 버튼 → 설정 > 하드웨어(BMC)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/(dashboard)/infrastructure/hardware/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -21,9 +22,9 @@ import MoaviDiskPanel from '@/components/moavi/MoaviDiskPanel'
 
 const TEXT = {
   ko: {
-    title: '하드웨어 상태 (BMC)', subtitle: 'BMC(iDRAC·iLO·XCC·Redfish) 기반 하드웨어 상태·감시 기록',
+    title: '하드웨어 상태', subtitle: '서버 BMC·UPS·노드 디스크(SMART) 상태와 감시 기록',
     total: '서버', ok: '정상', warning: '주의', critical: '위험', unreachable: '응답 없음', unknown: '확인 불가', power: '소비 전력 합계',
-    all: '전체', problems: '이상만', list: '서버', manage: 'BMC 관리', refresh: '새로 고침',
+    all: '전체', problems: '이상만', list: '서버 BMC', manage: 'BMC 관리', refresh: '새로 고침',
     colStatus: '상태', colServer: '서버', colNode: '연결 노드', colModel: '모델', colTemp: '최고 온도', colFan: '팬', colPsu: '전원', colWatt: '전력', colChecked: '확인',
     notLinked: '연결 안 됨', issues: '이상 항목', sensors: '온도 센서', psus: '전원공급장치', log: 'BMC 이벤트 로그', info: 'BMC 정보',
     storage: '저장 장치', drives: (n: number) => `디스크 ${n}개`, volume: '볼륨', predicted: '고장 예측',
@@ -31,13 +32,13 @@ const TEXT = {
     noIssue: '이상 없음', fw: 'BMC 펌웨어', bios: 'BIOS', serial: '시리얼', powerState: '전원 상태', host: 'BMC 주소',
     events: '최근 감시 기록', noEvents: '기록이 없습니다', kind: { new: '발생', escalated: '등급 상승', recovered: '복구' },
     monitorOn: (t: string) => `감시 중 · 마지막 확인 ${t}`, monitorOff: '하드웨어 감시가 꺼져 있습니다',
-    empty: '등록된 서버 BMC 가 없습니다.', emptyAdmin: 'BMC 등록 시 온도·팬·전원 상태·고장 징후 표시.', emptyUser: '관리자에게 BMC 등록을 요청하세요.',
+    empty: '등록된 서버 BMC 가 없습니다', emptyAdmin: 'iDRAC·iLO·XCC 등 BMC 를 등록하면 서버 온도·팬·전원·고장 징후를 함께 봅니다.', emptyUser: '관리자에게 BMC 등록을 요청하세요.',
     register: 'BMC 등록', noneProblem: '이상이 있는 서버가 없습니다.', err: '오류', openNode: '인벤토리에서 노드 열기',
   },
   en: {
-    title: 'Hardware Health (BMC)', subtitle: 'Server hardware status and monitoring history from BMCs (iDRAC, iLO, XCC, Redfish)',
+    title: 'Hardware Health', subtitle: 'Server BMC, UPS and node disk (SMART) health with monitoring history',
     total: 'Servers', ok: 'OK', warning: 'Warning', critical: 'Critical', unreachable: 'Not responding', unknown: 'Unknown', power: 'Total power',
-    all: 'All', problems: 'Problems only', list: 'Servers', manage: 'Manage BMCs', refresh: 'Refresh',
+    all: 'All', problems: 'Problems only', list: 'Server BMCs', manage: 'Manage BMCs', refresh: 'Refresh',
     colStatus: 'Status', colServer: 'Server', colNode: 'Linked node', colModel: 'Model', colTemp: 'Max temp', colFan: 'Fans', colPsu: 'PSU', colWatt: 'Power', colChecked: 'Checked',
     notLinked: 'Not linked', issues: 'Problems', sensors: 'Temperature sensors', psus: 'Power supplies', log: 'BMC event log', info: 'BMC info',
     storage: 'Storage', drives: (n: number) => `${n} drive(s)`, volume: 'Volume', predicted: 'failure predicted',
@@ -45,7 +46,7 @@ const TEXT = {
     noIssue: 'No problems', fw: 'BMC firmware', bios: 'BIOS', serial: 'Serial', powerState: 'Power state', host: 'BMC address',
     events: 'Recent monitoring history', noEvents: 'No records', kind: { new: 'New', escalated: 'Escalated', recovered: 'Recovered' },
     monitorOn: (t: string) => `Monitoring · last check ${t}`, monitorOff: 'Hardware monitoring is off',
-    empty: 'No server BMCs are registered.', emptyAdmin: 'Register BMCs to see server temperatures, fans, power and failure signs here.', emptyUser: 'Ask an administrator to register BMCs.',
+    empty: 'No server BMCs registered', emptyAdmin: 'Register BMCs (iDRAC, iLO, XCC…) to also see server temperatures, fans, power and failure signs.', emptyUser: 'Ask an administrator to register BMCs.',
     register: 'Register BMC', noneProblem: 'No servers have problems.', err: 'Error', openNode: 'Open node in inventory',
   },
 }
@@ -206,15 +207,17 @@ export default function MoaviHardwarePage() {
   if (data && !data.configured) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <MoaviUpsPanel />
       <MoaviDiskPanel />
+      <MoaviUpsPanel />
       <Card variant='outlined'>
-        <CardContent sx={{ textAlign: 'center', py: 6 }}>
-          <i className='ri-heart-pulse-line' style={{ fontSize: 48, opacity: 0.3 }} />
-          <Typography variant='h6' sx={{ mt: 1 }}>{L.empty}</Typography>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>{data.canManage ? L.emptyAdmin : L.emptyUser}</Typography>
-          {data.canManage && <Button variant='contained' component={Link} href='/settings?tab=hardware' startIcon={<i className='ri-add-line' />}>{L.register}</Button>}
-        </CardContent>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: 'wrap' }}>
+          <i className='ri-server-line' style={{ fontSize: 22, opacity: 0.5 }} />
+          <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+            <Typography fontWeight={700}>{L.list}</Typography>
+            <Typography variant='body2' color='text.secondary'>{L.empty} — {data.canManage ? L.emptyAdmin : L.emptyUser}</Typography>
+          </Box>
+          {data.canManage && <Button size='small' variant='outlined' component={Link} href='/settings?tab=hardware' startIcon={<i className='ri-add-line' />}>{L.register}</Button>}
+        </Box>
       </Card>
       </Box>
     )
