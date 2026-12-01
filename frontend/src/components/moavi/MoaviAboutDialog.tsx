@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { Box, Chip, Dialog, DialogContent, DialogTitle, Divider, IconButton, Link, Typography } from '@mui/material'
 
-import { MOAVI_TECH_CREDIT } from '@/lib/moavi/attribution'
+import { moaviLegalNotice } from '@/lib/moavi/attribution'
 import { MOAVI_BUILD_NAME, MOAVI_VERSION } from '@/lib/moavi/version'
 import MoaviWordmark from '@components/moavi/MoaviWordmark'
 
@@ -78,13 +78,13 @@ export default function MoaviAboutDialog({ open, onClose }: { open: boolean; onC
 
         <Divider sx={{ my: 2 }} />
         <Typography variant='caption' color='text.secondary' component='div' sx={{ lineHeight: 1.8 }}>
-          {MOAVI_TECH_CREDIT}
+          {/* AGPL-3.0 고지(제5조 d)와 화면 소스 위치(제13조) — MOAVI 화면은 ProxCenter 포크 */}
+          {moaviLegalNotice(en)}
+          {' · '}
+          <Link href='/THIRD_PARTY_LICENSES.txt' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Open source notices' : '오픈소스 고지'}</Link>
+          {' · '}
+          <Link href='https://github.com/dskim1979/moavi-ui' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Source code' : '화면 소스'}</Link>
           <br />© {new Date().getFullYear()} (주)매커스시스템즈 MAKUS SYSTEMS
-          {' · '}
-          <Link href='/THIRD_PARTY_LICENSES.txt' target='_blank' rel='noopener noreferrer' color='inherit'>Open Source Notices</Link>
-          {' · '}
-          {/* AGPL-3.0 제13조: 화면 소스 위치 (ProxCenter 포크) */}
-          <Link href='https://github.com/dskim1979/moavi-ui' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Source code (AGPL-3.0)' : '화면 소스 (AGPL-3.0)'}</Link>
           <br />
           {en ? 'Support: ' : '기술 지원: '}
           <Link href={`mailto:${SUPPORT}`} color='inherit'>{SUPPORT}</Link>

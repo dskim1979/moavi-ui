@@ -8,7 +8,6 @@ import { Box, ThemeProvider, Typography, createTheme, useTheme } from '@mui/mate
 import { useLocale } from 'next-intl'
 
 import { MoaviOnDarkContext } from './MoaviWordmark'
-import { MOAVI_TECH_CREDIT } from '@/lib/moavi/attribution'
 
 // 문구는 최대한 짧게 — 헤드라인 두 줄만
 const COPY = {
@@ -171,8 +170,6 @@ export default function MoaviAuthShell({ children, loading = false, cardMaxWidth
               {copy.title1} {copy.title2}
             </Typography>
             <Typography sx={{ textAlign: 'center', mt: 2.5, fontSize: 12, color: 'rgba(231, 234, 243, 0.6)' }}>
-              {MOAVI_TECH_CREDIT}
-              <br />
               © {new Date().getFullYear()} (주)매커스시스템즈 MAKUS SYSTEMS
             </Typography>
           </Box>
