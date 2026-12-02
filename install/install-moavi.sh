@@ -31,7 +31,7 @@ MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미�
 MOAVI_INSTALL_BASE="https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install"
 # MOAVI 포털 (일회용 설치 코드·라이선스로 엔진 이미지를 내려줌) — 비어 있으면 포털 방식을 쓰지 않음 (예전 설치 토큰만)
 #   시험할 때는 환경변수 MOAVI_PORTAL_URL 이나 --portal <주소> 로 바꿀 수 있음
-MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL:-}"
+MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL:-https://partner.makussystems.co.kr}"
 # --------------------------------
 
 RED='\033[0;31m'
@@ -410,6 +410,11 @@ preflight_checks() {
         *)                                  log_error "지원하지 않는 운영체제입니다: $OS" ;;
     esac
     log_info "OS: $OS $VERSION_ID"
+
+    # 이미 설치된 서버에 신규 설치를 하면 .env(DB 비밀번호 등)를 새로 만들어 기존 데이터에 접속하지 못함 → 막음
+    if [ "$UPGRADE_MODE" != "true" ] && [ -f "$ENV_FILE" ]; then
+        log_error "$INSTALL_DIR 에 이미 MOAVI 가 설치되어 있습니다 — 업그레이드는 --upgrade 를 함께 주세요 (예: --upgrade --code <설치 코드>)"
+    fi
 
     if [ "$UPGRADE_MODE" = "true" ]; then
         [ -f "$ENV_FILE" ] || log_error "$INSTALL_DIR 에 기존 설치가 없습니다. --upgrade 없이 신규 설치하세요."

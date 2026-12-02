@@ -5,13 +5,14 @@
 
 ## 설치
 
-(주)매커스시스템즈에서 받은 **설치 토큰**으로 아래 한 줄을 실행합니다.
+(주)매커스시스템즈·파트너에게 받은 **설치 코드**로 아래 한 줄을 실행합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드>
 ```
 
-화면(`ghcr.io/dskim1979/moavi-ui`)·PDF 변환(`moavi-pdf`)·Pure MCP(`moavi-pure-mcp`) 이미지는 공개 이미지이고, **엔진(`moavi-engine`)은 비공개 이미지라 설치 토큰으로 받습니다.** 토큰은 설치 때 `.env` 에 저장되어 업그레이드에 다시 쓰입니다.
+화면(`ghcr.io/dskim1979/moavi-ui`)·PDF 변환(`moavi-pdf`)·Pure MCP(`moavi-pure-mcp`) 이미지는 공개 이미지이고, **엔진(`moavi-engine`)은 MOAVI 포털(`partner.makussystems.co.kr`)에서 설치 코드로 받습니다.**
+설치 코드는 **한 번만** 쓸 수 있고 사용 기한이 있습니다. 설치 중에 실패하면 30분 안에는 같은 명령을 다시 실행해 이어서 받을 수 있습니다. 서버에는 코드나 토큰이 저장되지 않습니다.
 처음 30일은 평가판(모든 기능)으로 동작하고, 그 뒤 라이선스가 없으면 커뮤니티 기능만 동작합니다.
 라이선스는 설치 후 화면의 **설정 > 라이선스**에서 활성화합니다 (`--license` 옵션은 `.env` 에 기록만 합니다).
 설치가 끝나면 `https://<서버 주소>` 에 접속해 첫 관리자 계정을 만듭니다.
@@ -28,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 | `--no-https` | HTTPS 없이 `http://<서버>:3000` 으로 운영 |
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰> --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
 ```
 
 ## 업그레이드
@@ -38,6 +39,9 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 ```
 
 설정과 데이터는 유지되고, 설치된 버전의 최신 이미지로 갱신됩니다. 특정 버전으로 바꾸려면 `--version 1.0.1` 처럼 지정합니다.
+- **라이선스를 활성화한 설치**는 라이선스로 MOAVI 포털에 인증해 엔진을 받습니다 (코드 필요 없음).
+- **라이선스가 없는 설치**(평가판·커뮤니티)는 새 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 실행합니다.
+- 예전에 설치 토큰으로 설치한 서버는 포털 방식으로 한 번 업그레이드하면 저장돼 있던 토큰이 지워집니다.
 예전 버전의 `moavi-orchestrator` 컨테이너는 업그레이드 때 지워지고 `moavi-engine` 으로 바뀝니다 (데이터 볼륨은 유지).
 
 ## 프록시 환경
@@ -48,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo -E bash
 ```
 
-이미지를 내려받지 못하면 네트워크·프록시 설정과 설치 토큰을 확인하세요. 토큰이 만료되었으면 새 토큰으로 `--upgrade --token <새 토큰>` 을 실행합니다.
+이미지를 내려받지 못하면 네트워크·프록시 설정을 확인하세요. 서버에서 `https://partner.makussystems.co.kr`(MOAVI 포털)과 `ghcr.io` 에 접속할 수 있어야 합니다.
 
 ## 격리망(오프라인) 설치
 
