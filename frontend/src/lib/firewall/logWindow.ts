@@ -44,6 +44,32 @@ export interface LogWindowSec {
   until?: number
 }
 
+/**
+ * The most lines MOAVI lets PVE scan in one rotated read. PVE cannot be told
+ * to stop: past pveproxy's 30 s the caller is gone but the pvedaemon worker
+ * keeps parsing, and a node logging hundreds of MB a day held all 3 workers
+ * at 100 % CPU for over an hour (2026-12-02), freezing the node's whole API.
+ * A rotated read covers the week of rotated files whatever the window, so the
+ * estimate is a week at the rate the current file was written.
+ */
+export const ROTATED_SCAN_BUDGET_LINES = 150_000
+const ROTATED_DAYS = 7
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+export interface RotatedReadGuard {
+  /** Lines in the node's current file; a guest log counts only its guest's, so the caller passes the node log's. */
+  nodeTotal?: () => Promise<number | undefined>
+  now?: () => number
+}
+
+/** About how many lines a week of rotated logs holds, from the current file's lines and age. */
+export function rotatedWeekEstimate(nodeLines: number, fileStartMs: number | undefined, nowMs: number): number {
+  const age = fileStartMs === undefined ? HOUR_MS : Math.max(HOUR_MS, nowMs - fileStartMs)
+
+  return Math.round((nodeLines / age) * DAY_MS * ROTATED_DAYS)
+}
+
 /** Shares each distinct page read, so the guest and node views of one node read its head once. */
 export function memoReader(read: LogPageReader): LogPageReader {
   const pages = new Map<string, Promise<LogPage>>()
@@ -78,6 +104,7 @@ export async function readLogWindow(
   window: LogWindowSec,
   cap: number,
   fileStart: () => Promise<number | undefined> = () => currentFileStart(log),
+  guard: RotatedReadGuard = {},
 ): Promise<WindowedLog> {
   const sinceMs = window.since * 1000
   // PVE compares whole seconds: `until` keeps the lines of its own second.
@@ -111,6 +138,23 @@ export async function readLogWindow(
   // `begins` it covers the whole window, the current file included.
   const beforeFile = begins === undefined ? undefined : Math.floor(begins / 1000) - 1
   const until = beforeFile === undefined ? window.until : Math.min(window.until ?? beforeFile, beforeFile)
+
+  // A node that logs this much would keep a pvedaemon worker busy long after
+  // the read is given up: the rotated logs are not asked for at all.
+  // A reader may throw rather than reject (a refused node log): neither stops the read.
+  const nodeLines = await Promise.resolve()
+    .then(() => (guard.nodeTotal ? guard.nodeTotal() : total))
+    .catch(() => undefined)
+  const week = nodeLines === undefined ? undefined : rotatedWeekEstimate(nodeLines, begins, (guard.now ?? Date.now)())
+
+  if (week !== undefined && week > ROTATED_SCAN_BUDGET_LINES) {
+    const olderError = new Error(
+      `this node logs about ${Math.round(week / ROTATED_DAYS).toLocaleString('en-US')} firewall lines a day: ` +
+        'MOAVI reads its current log file only, as a scan of the rotated logs would hold a PVE API worker for minutes',
+    )
+
+    return { ...finish(current, cap, false), missingBefore: begins, olderError }
+  }
 
   try {
     const olderPage = await log({ limit: 0, since: window.since, until })

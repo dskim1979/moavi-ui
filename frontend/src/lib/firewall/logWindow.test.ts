@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 import { fwLine, loggerLine, pveFirewallLog } from '@/__tests__/setup/pveFirewallLog'
 
-import { currentFileStart, memoReader, readLogWindow } from './logWindow'
+import { ROTATED_SCAN_BUDGET_LINES, currentFileStart, memoReader, readLogWindow, rotatedWeekEstimate } from './logWindow'
 
 import type { LogPageReader } from './logWindow'
 
@@ -89,6 +89,44 @@ describe('readLogWindow', () => {
 
     expect(res.lines).toHaveLength(1)
     expect(guest.calls.every(q => q.since === undefined)).toBe(true)
+  })
+})
+
+describe('readLogWindow, a node that logs too much for a rotated read', () => {
+  const nowMs = NOW * 1000
+
+  it('never asks PVE for the rotated logs, keeps the current file and says what is missing', async () => {
+    const log = pveFirewallLog([yesterday, today])
+    // 1 000 000 lines in the 5 h since the rotation: millions a week.
+    const res = await readLogWindow(log, { since: ROTATED - 3600 }, 20_000, undefined, { nodeTotal: async () => 1_000_000, now: () => nowMs })
+
+    expect(log.calls.every(q => q.since === undefined && q.until === undefined)).toBe(true)
+    expect(res.lines).toHaveLength(today.length)
+    expect(res.missingBefore).toBe(ROTATED * 1000)
+    expect((res.olderError as Error).message).toMatch(/current log file only/)
+  })
+
+  it('still reads the rotated logs of a quiet node', async () => {
+    const log = pveFirewallLog([yesterday, today])
+    const res = await readLogWindow(log, { since: ROTATED - 3600 }, 20_000, undefined, { nodeTotal: async () => today.length, now: () => nowMs })
+
+    expect(log.calls.at(-1)).toEqual({ limit: 0, since: ROTATED - 3600, until: ROTATED - 1 })
+    expect(res.olderError).toBeUndefined()
+  })
+
+  it('sizes a guest log by its node log, not by the guest lines', async () => {
+    const guest = pveFirewallLog([yesterday, today], 101)
+    const res = await readLogWindow(guest, { since: ROTATED - 3600 }, 20_000, async () => ROTATED * 1000, { nodeTotal: async () => 1_000_000, now: () => nowMs })
+
+    expect(guest.calls.every(q => q.since === undefined)).toBe(true)
+    expect(res.olderError).toBeDefined()
+  })
+
+  it('estimates a week at the current file rate, an hour at least', () => {
+    expect(rotatedWeekEstimate(24_000, 0, 24 * 3_600_000)).toBe(168_000)
+    expect(rotatedWeekEstimate(100, 1000, 1000 + 60_000)).toBe(100 * 24 * 7)
+    expect(rotatedWeekEstimate(100, undefined, 0)).toBe(100 * 24 * 7)
+    expect(ROTATED_SCAN_BUDGET_LINES).toBeGreaterThan(rotatedWeekEstimate(301, 0, 5 * 3_600_000))
   })
 })
 

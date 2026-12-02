@@ -130,11 +130,26 @@ export async function collectFirewallLog(scope: FirewallLogScope, window: LogWin
 
   let scanCapped = false
 
-  // Memoized: the head read that counts the lines also dates the file.
-  const nodeLog = (node: string) => memoReader(sources.nodeLog(node))
+  // Memoized, one reader per node: the head read that counts the lines also
+  // dates the file and sizes the rotated logs, and on a busy node each head
+  // read makes PVE count every line of the current file.
+  const nodeLogs = new Map<string, LogPageReader>()
+  const nodeLog = (node: string) => {
+    let log = nodeLogs.get(node)
+
+    if (!log) {
+      log = memoReader(sources.nodeLog(node))
+      nodeLogs.set(node, log)
+    }
+
+    return log
+  }
+
+  /** Lines in a node's current file: the head read that dates it also counts them. */
+  const nodeTotal = (node: string) => () => nodeLog(node)({ start: 0, limit: 1 }).then(p => p.total)
 
   const read = async (node: string, log: LogPageReader, fileStart = () => currentFileStart(log)) => {
-    const res = await readLogWindow(log, window, MAX_SCAN_LINES, fileStart)
+    const res = await readLogWindow(log, window, MAX_SCAN_LINES, fileStart, { nodeTotal: nodeTotal(node) })
 
     scanCapped ||= res.capped
     if (res.olderError && !warnings.some(w => w.node === node && w.kind === 'partial')) {

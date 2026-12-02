@@ -10,7 +10,11 @@
 // - a read that succeeded serves the later windows it covers: the rotated
 //   files only change at the next rotation, which moves `until`;
 // - after a failed read, the node's rotated logs are not asked for again
-//   during ROTATED_COOLDOWN_MS, the time PVE may still spend on it.
+//   during ROTATED_COOLDOWN_MS, the time PVE may still spend on it: on a node
+//   logging hundreds of MB a day a given-up scan ran for over an hour
+//   (2026-12-02), so 15 min let new scans pile up behind it.
+// A node whose log is too large for any rotated read is skipped before this
+// gate (logWindow.ts ROTATED_SCAN_BUDGET_LINES).
 // Reads of the current file (no `since`, no `until`) pass through untouched.
 
 import { errorMessage } from './loadError'
@@ -19,7 +23,7 @@ import { logLineTime } from './logParse'
 import type { LogPage, LogPageQuery, LogPageReader } from './logWindow'
 import type { FirewallLogEntry } from '@/lib/api/firewall'
 
-export const ROTATED_COOLDOWN_MS = 15 * 60_000
+export const ROTATED_COOLDOWN_MS = 2 * 3_600_000
 
 /** A rotation is daily; an entry older than this is read again anyway. */
 const CACHE_TTL_MS = 6 * 3_600_000

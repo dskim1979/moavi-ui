@@ -92,8 +92,8 @@ describe('gateRotatedReads', () => {
     const guest = gateRotatedReads(counted, GUEST, 1000, () => now)
 
     await expect(gated({ limit: 0, since: ROTATED - 3600, until: UNTIL })).rejects.toThrow('Orchestrator request timeout')
-    await expect(gated({ limit: 0, since: ROTATED - 3600, until: UNTIL })).rejects.toThrow(/^the last read failed, ProxCenter waits 15 min/)
-    await expect(guest({ limit: 0, since: ROTATED - 3600, until: UNTIL })).rejects.toThrow(/waits 15 min/)
+    await expect(gated({ limit: 0, since: ROTATED - 3600, until: UNTIL })).rejects.toThrow(/^the last read failed, MOAVI waits 120 min/)
+    await expect(guest({ limit: 0, since: ROTATED - 3600, until: UNTIL })).rejects.toThrow(/waits 120 min/)
     expect(calls).toBe(1)
 
     now += ROTATED_COOLDOWN_MS
