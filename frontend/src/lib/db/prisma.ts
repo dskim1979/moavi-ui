@@ -37,6 +37,8 @@ function createClient() {
     ...buildPoolConfig(dsn),
     max: Number(process.env.PG_POOL_MAX) || 10,
     connectionTimeoutMillis: 10_000,
+    // MOAVI: 쉬는 연결을 5분 유지 — pg 기본값 10초면 화면이 몇 초마다 묻는 요청마다 연결을 새로 열고 닫음 (PostgreSQL 프로세스가 계속 새로 뜸)
+    idleTimeoutMillis: Number(process.env.PG_POOL_IDLE_MS) || 300_000,
   })
   return new PrismaClient({
     adapter: new PrismaPg(pool, { schema }),
