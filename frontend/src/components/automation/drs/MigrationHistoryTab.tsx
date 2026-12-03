@@ -220,7 +220,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
         <DonutStatCard title={t('drsPage.historyStatusRunning')} value={summary.running} total={summary.total} color={theme.palette.info.main} />
       </Box>
 
-      <Card variant='outlined' sx={{ borderRadius: 2 }}>
+      <Card variant='outlined' sx={{ borderRadius: 3 }}>
         <CardContent>
           {/* Filters */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
@@ -283,14 +283,16 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                 <Box key={day.key}>
                   <Typography
                     variant='caption'
-                    sx={{ display: 'block', mb: 1, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', opacity: 0.7 }}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', opacity: 0.8 }}
                   >
+                    <i className='ri-calendar-line' style={{ fontSize: 14, color: '#1668E3' }} aria-hidden='true' />
                     {day.key === 'unknown'
                       ? t('drsPage.historyUnknownDate')
                       : formatDate(day.date, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                   </Typography>
 
-                  <Stack spacing={1}>
+                  {/* MOAVI: 날짜별 타임라인 — 왼쪽 세로 줄, 줄마다 결과 색 점 */}
+                  <Stack spacing={1} sx={{ position: 'relative', pl: 3, '&::before': { content: '""', position: 'absolute', left: 8, top: 6, bottom: 6, width: 2, borderRadius: 1, bgcolor: 'divider' } }}>
                     {day.entries.map(entry => {
                       const tint = rowTint(entry)
                       const duration = migrationDurationMs(entry)
@@ -306,11 +308,17 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                             alignItems: 'center',
                             py: 1,
                             px: 2,
-                            borderRadius: 1,
+                            borderRadius: 2,
                             border: '1px solid',
                             borderColor: tint ? alpha(tint, 0.4) : 'divider',
                             bgcolor: tint ? alpha(tint, 0.03) : 'transparent',
-                            whiteSpace: 'nowrap'
+                            whiteSpace: 'nowrap',
+                            position: 'relative',
+                            '&::before': {
+                              content: '""', position: 'absolute', left: -21, top: 'calc(50% - 5px)', width: 10, height: 10, borderRadius: '50%',
+                              bgcolor: entry.status === 'failed' ? '#E24B4A' : entry.status === 'running' ? '#1668E3' : '#1D9E75',
+                              boxShadow: '0 0 0 3px var(--mui-palette-background-paper)',
+                            }
                           }}
                         >
                           {/* Time */}

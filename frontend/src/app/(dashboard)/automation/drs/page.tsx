@@ -8,14 +8,34 @@ import { getDateLocale } from '@/lib/i18n/date'
 
 import { useDRSStatus, useDRSRecommendations as useDRSRecsHook, useDRSMigrations, useDRSAllMigrations, useDRSMetrics, useDRSSettings, useDRSRules, useMigrationProgress } from '@/hooks/useDRS'
 import useSWR from 'swr'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Cell } from 'recharts'
-import type { XAxisTickContentProps } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
-import { computeNodeAxisLayout, createTextMeasurer, truncateToWidth, NODE_AXIS_ANGLE, NODE_AXIS_FONT_SIZE } from './nodeAxisLayout'
 
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
+import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+import MoaviDrsHostMap from '@/components/moavi/enterprise/drs/MoaviDrsHostMap'
+import { MoaviDrsRecList, MoaviDrsStatus, MoaviDrsTrend, type DrsMode } from '@/components/moavi/enterprise/drs/MoaviDrsPanels'
+import { drsHostTiles, drsProjection, drsRecEffect, drsRecImpact, type DrsMetric } from '@/components/moavi/enterprise/drs/drsModel'
+
+// MOAVI: DRS 화면 묶음·안내 글 (화면 언어)
+const DRS_TEXT = {
+  ko: {
+    balance: '균형', rules: '규칙', records: '기록·설정',
+    statusRecs: (n: number) => `권고 ${n}건`, statusMoving: (n: number) => `이동 ${n}건 진행 중`, statusOk: '균형 유지 중', statusOff: 'DRS 꺼짐',
+    evaluate: '지금 평가', nodes: '노드 상세', evac: '점검 비우기',
+    modeSaved: '자동화 수준을 바꿨습니다', modeFailed: '자동화 수준을 바꾸지 못했습니다',
+    applied: (n: number) => `${n}건 이동을 시작했습니다`, appliedSome: (n: number, m: number) => `${n}건 시작, ${m}건은 건너뜀 (이미 옮겨졌거나 조건이 바뀜)`,
+  },
+  en: {
+    balance: 'Balance', rules: 'Rules', records: 'History & settings',
+    statusRecs: (n: number) => `${n} recommendation${n === 1 ? '' : 's'}`, statusMoving: (n: number) => `${n} migrating`, statusOk: 'Balanced', statusOff: 'DRS off',
+    evaluate: 'Evaluate now', nodes: 'Node details', evac: 'maintenance evacuation',
+    modeSaved: 'Automation level changed', modeFailed: 'Could not change the automation level',
+    applied: (n: number) => `Started ${n} migration${n === 1 ? '' : 's'}`, appliedSome: (n: number, m: number) => `Started ${n}, skipped ${m} (already moved or no longer valid)`,
+  },
+}
 
 
 import {
@@ -39,9 +59,6 @@ import {
   Skeleton,
   Snackbar,
   Stack,
-  Switch,
-  Tab,
-  Tabs,
   Tooltip,
   Typography,
   alpha,
@@ -932,16 +949,33 @@ const ActiveMigrationRow = ({
 }
 
 // Recommendation Row - Ligne compacte pour une recommandation
+// MOAVI: 권고 한 건을 적용했을 때 출발·도착 노드 메모리 — 작은 전후 막대
+type RecImpact = { from: { before: number; after: number }; to: { before: number; after: number } } | null
+
+const ImpactBar = ({ before, after, tone }: { before: number; after: number; tone: string }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5 }}>
+    <Box sx={{ position: 'relative', flex: 1, height: 5, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden' }}>
+      <Box sx={{ position: 'absolute', inset: 0, width: `${Math.min(100, before)}%`, bgcolor: alpha(tone, 0.3) }} />
+      <Box sx={{ position: 'absolute', inset: 0, width: `${Math.min(100, after)}%`, bgcolor: tone }} />
+    </Box>
+    <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+      {Math.round(before)}→<Box component="span" sx={{ color: tone, fontWeight: 700 }}>{Math.round(after)}%</Box>
+    </Typography>
+  </Box>
+)
+
 const RecommendationRow = React.memo(({
   rec,
   onClick,
   haConflict = false,
-  statuses = {}
+  statuses = {},
+  impact = null
 }: {
   rec: DRSRecommendation
   onClick: () => void
   haConflict?: boolean
   statuses?: GlyphStatuses
+  impact?: RecImpact
 }) => {
   const theme = useTheme()
   const t = useTranslations()
@@ -970,12 +1004,14 @@ const RecommendationRow = React.memo(({
         flexWrap: { xs: 'wrap', md: 'nowrap' },
         columnGap: 2,
         rowGap: 1,
-        py: 1,
-        px: 1.5,
-        borderRadius: 1,
+        py: 1.25,
+        px: 1.75,
+        borderRadius: 2,
         cursor: 'pointer',
         border: '1px solid',
         borderColor: rec.maintenance_evacuation ? alpha(theme.palette.warning.main, 0.5) : 'divider',
+        // MOAVI: 왼쪽 띠 = 우선순위 색
+        boxShadow: `inset 3px 0 0 ${priorityColor === 'error' ? theme.palette.error.main : priorityColor === 'warning' ? theme.palette.warning.main : priorityColor === 'info' ? '#1668E3' : theme.palette.divider}`,
         bgcolor: rec.maintenance_evacuation ? alpha(theme.palette.warning.main, 0.03) : 'transparent',
         transition: 'border-color 0.15s ease, background-color 0.15s ease',
         '&:hover, &:focus-visible': {
@@ -995,20 +1031,26 @@ const RecommendationRow = React.memo(({
       </Box>
 
       {/* Migration path */}
-      <Box sx={{ width: { xs: 'auto', md: 290 }, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Chip
-          size="small"
-          icon={<NodeGlyph status={statuses.source} dark={dark} dotBorder={dotBorder} />}
-          label={rec.source_node}
-          sx={nodeChipSx(theme.palette.error.main)}
-        />
-        <i className="ri-arrow-right-line" style={{ fontSize: 14, color: theme.palette.text.secondary }} />
-        <Chip
-          size="small"
-          icon={<NodeGlyph status={statuses.target} dark={dark} dotBorder={dotBorder} />}
-          label={rec.target_node}
-          sx={nodeChipSx(theme.palette.success.main)}
-        />
+      <Box sx={{ width: { xs: 'auto', md: 320 }, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Chip
+            size="small"
+            icon={<NodeGlyph status={statuses.source} dark={dark} dotBorder={dotBorder} />}
+            label={rec.source_node}
+            sx={nodeChipSx(theme.palette.error.main)}
+          />
+          {impact && <ImpactBar before={impact.from.before} after={impact.from.after} tone={theme.palette.success.main} />}
+        </Box>
+        <i className="ri-arrow-right-line" style={{ fontSize: 16, color: '#1668E3' }} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Chip
+            size="small"
+            icon={<NodeGlyph status={statuses.target} dark={dark} dotBorder={dotBorder} />}
+            label={rec.target_node}
+            sx={nodeChipSx(theme.palette.success.main)}
+          />
+          {impact && <ImpactBar before={impact.to.before} after={impact.to.after} tone="#1668E3" />}
+        </Box>
       </Box>
 
       {/* Reason: the free-text column, takes what is left */}
@@ -1383,7 +1425,9 @@ function getHAConflictStatus(
 export default function DRSPage() {
   const theme = useTheme()
   const t = useTranslations()
-  const dateLocale = getDateLocale(useLocale())
+  const locale = useLocale()
+  const dateLocale = getDateLocale(locale)
+  const DT = DRS_TEXT[locale === 'en' ? 'en' : 'ko']
   const { isEnterprise: licensedEnterprise, hasFeature } = useLicense()
   const isEnterprise = licensedEnterprise === true || hasFeature?.(Features.DRS) === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)
   const [tab, setTab] = useState(0)
@@ -2021,111 +2065,6 @@ return next
     await mutateRules()
   }, [mutateRules])
 
-  // Stats globales
-  const globalStats = useMemo(() => {
-    const allNodesArr = clusters.flatMap(c => c.metrics.nodes || [])
-    const totalVMs = clusters.reduce((acc, c) => acc + (c.metrics.summary?.running_vms || 0), 0)
-
-    // Compute weighted health score across all clusters with breakdown
-    let healthSum = 0
-    let clusterCount = 0
-    let maxImbalance = 0
-    let totalMemPenalty = 0, totalCpuPenalty = 0, totalImbalancePenalty = 0
-    let totalMemSpreadPenalty = 0, totalCpuSpreadPenalty = 0
-    let avgMemAll = 0, avgCpuAll = 0, avgImbalanceAll = 0
-    let avgMemSpreadAll = 0, avgCpuSpreadAll = 0
-    for (const c of clusters) {
-      const b = computeDrsHealthScore(c.metrics?.summary, c.metrics?.nodes)
-      healthSum += b.score
-      totalMemPenalty += b.memPenalty
-      totalCpuPenalty += b.cpuPenalty
-      totalImbalancePenalty += b.imbalancePenalty
-      totalMemSpreadPenalty += b.memSpreadPenalty
-      totalCpuSpreadPenalty += b.cpuSpreadPenalty
-      avgMemAll += b.avgMem
-      avgCpuAll += b.avgCpu
-      avgImbalanceAll += b.imbalance
-      avgMemSpreadAll += b.memSpread
-      avgCpuSpreadAll += b.cpuSpread
-      clusterCount++
-      if (b.imbalance > maxImbalance) maxImbalance = b.imbalance
-    }
-
-    return {
-      clusters: clusters.length,
-      nodes: allNodesArr.length,
-      vms: totalVMs,
-      recommendations: pendingRecs.length,
-      migrations: migrations.filter(m => m.status === 'running').length,
-      healthScore: clusterCount > 0 ? Math.round(healthSum / clusterCount) : 100,
-      maxImbalance,
-      breakdown: clusterCount > 0 ? {
-        avgMem: avgMemAll / clusterCount,
-        memPenalty: Math.round(totalMemPenalty / clusterCount),
-        avgCpu: avgCpuAll / clusterCount,
-        cpuPenalty: Math.round(totalCpuPenalty / clusterCount),
-        imbalance: avgImbalanceAll / clusterCount,
-        imbalancePenalty: Math.round(totalImbalancePenalty / clusterCount),
-        memSpread: avgMemSpreadAll / clusterCount,
-        memSpreadPenalty: Math.round(totalMemSpreadPenalty / clusterCount),
-        cpuSpread: avgCpuSpreadAll / clusterCount,
-        cpuSpreadPenalty: Math.round(totalCpuSpreadPenalty / clusterCount),
-      } : null,
-    }
-  }, [clusters, pendingRecs, migrations])
-
-  const lineColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#14b8a6']
-
-  // Bar chart data: per-node RAM and CPU from live metrics, grouped by cluster.
-  // Node names repeat across clusters, so each bar is keyed by cluster and node.
-  const nodeBarData = useMemo(() => {
-    return clusters.flatMap((c, ci) =>
-      (c.metrics?.nodes || []).map((n: NodeMetrics) => ({
-        key: `${c.id}:${n.node}`,
-        name: n.node,
-        RAM: Math.round(n.memory_usage * 10) / 10,
-        CPU: Math.round(n.cpu_usage * 10) / 10,
-        clusterName: c.name,
-        clusterIdx: ci,
-      }))
-    )
-  }, [clusters])
-
-  // Width of the bar chart, to decide whether node names fit side by side
-  const [nodeChartWidth, setNodeChartWidth] = useState(0)
-  const nodeChartObserver = useRef<ResizeObserver | null>(null)
-
-  const nodeChartRef = useCallback((el: HTMLDivElement | null) => {
-    nodeChartObserver.current?.disconnect()
-    nodeChartObserver.current = null
-    if (!el) return
-    setNodeChartWidth(el.getBoundingClientRect().width)
-    if (typeof ResizeObserver === 'undefined') return
-    nodeChartObserver.current = new ResizeObserver(entries => {
-      const w = entries[0]?.contentRect.width
-
-      if (w) setNodeChartWidth(w)
-    })
-    nodeChartObserver.current.observe(el)
-  }, [])
-
-  const measureNodeLabel = useMemo(
-    () => createTextMeasurer(`${NODE_AXIS_FONT_SIZE}px ${theme.typography.fontFamily}`),
-    [theme.typography.fontFamily]
-  )
-
-  // Y axis (40px) and right margin (8px) are not part of the bar area
-  const nodeAxisLayout = useMemo(
-    () => computeNodeAxisLayout(nodeBarData.map(d => measureNodeLabel(d.name)), nodeChartWidth - 48, 40),
-    [nodeBarData, nodeChartWidth, measureNodeLabel]
-  )
-
-  // The level DRS balances each cluster towards, shown in the chart tooltip
-  const clusterAverages = useMemo(() => clusters.map(c => ({
-    RAM: c.metrics?.summary?.avg_memory_usage ?? 0,
-    CPU: c.metrics?.summary?.avg_cpu_usage ?? 0
-  })), [clusters])
-
   const metricsLoading = !metricsData && !metricsError
 
   // From a cluster card to its own recommendations
@@ -2138,45 +2077,110 @@ return next
     }, 150)
   }, [])
 
+  // ── MOAVI: 부하 현황 (상태 줄 · 호스트 지도 · 권고 목록 · 추이) ──
+  const [mapClusterId, setMapClusterId] = useState('')
+  const [mapMetric, setMapMetric] = useState<DrsMetric>('memory')
+  const [modeSaving, setModeSaving] = useState(false)
+  const mapCluster = clusters.find(c => c.id === mapClusterId) || clusters[0]
+  const mapRecs = useMemo(() => (mapCluster ? pendingRecs.filter(r => r.connection_id === mapCluster.id) : []), [mapCluster, pendingRecs])
+  const mapProjection = useMemo(() => (mapCluster ? drsProjection(mapCluster.metrics as any, mapRecs) : null), [mapCluster, mapRecs])
+  const mapTiles = useMemo(
+    () => (mapCluster ? drsHostTiles(mapCluster.metrics as any, mapRecs, mapMetric, maintenanceNodeNames) : []),
+    [mapCluster, mapRecs, mapMetric, maintenanceNodeNames]
+  )
+  const mapAvg = (mapMetric === 'memory' ? mapCluster?.metrics?.summary?.avg_memory_usage : mapCluster?.metrics?.summary?.avg_cpu_usage) ?? 0
+  const mapRecRows = useMemo(() => mapRecs.map(r => ({
+    id: r.id, vmid: r.vmid, vm_name: r.vm_name, source_node: r.source_node, target_node: r.target_node, priority: r.priority,
+    effect: mapCluster ? drsRecEffect(mapCluster.metrics as any, r, mapMetric) : null,
+    note: r.maintenance_evacuation ? DT.evac : undefined,
+  })), [mapRecs, mapCluster, mapMetric, DT])
+  const clusterModeOf = (id?: string) => (id ? drsSettings?.cluster_modes?.[id] : '') || ''
+  const mapMode = (clusterModeOf(mapCluster?.id) || drsSettings?.mode || status?.mode || 'manual') as DrsMode
+  const mapRunning = activeMigrations.filter(m => m.connection_id === mapCluster?.id).length
+
+  const handleMapMode = async (mode: DrsMode) => {
+    if (!drsSettings || !mapCluster) return
+    setModeSaving(true)
+    try {
+      await handleSaveSettings({ ...drsSettings, cluster_modes: { ...(drsSettings.cluster_modes || {}), [mapCluster.id]: mode } })
+      setSnackbar({ open: true, message: DT.modeSaved, severity: 'success' })
+    } catch {
+      setSnackbar({ open: true, message: DT.modeFailed, severity: 'error' })
+    } finally {
+      setModeSaving(false)
+    }
+  }
+
+  const handleApplySelected = useCallback(async (ids: string[]) => {
+    setActionLoading('execute-selected')
+    let ok = 0
+    try {
+      for (const id of ids) {
+        try {
+          await apiAction(`/api/v1/orchestrator/drs/recommendations/${id}/execute`, 'POST')
+          setExecutedRecIds(prev => new Set(prev).add(id))
+          ok++
+        } catch {
+          // 이미 옮겨졌거나 조건이 바뀐 권고 — 다음 것으로
+        }
+      }
+      await mutateMigrations()
+      await mutateRecs()
+      setSnackbar({ open: true, message: ok === ids.length ? DT.applied(ok) : DT.appliedSome(ok, ids.length - ok), severity: ok === ids.length ? 'success' : 'warning' })
+    } finally {
+      setActionLoading(null)
+    }
+  }, [mutateMigrations, mutateRecs, DT])
+
+  const drsGroups: MoaviModuleGroup[] = [
+    { key: 'balance', label: DT.balance, icon: 'ri-scales-3-line', tabs: [
+      { value: 0, label: t('drsPage.clustersTab'), icon: 'ri-node-tree' },
+      { value: 1, label: (
+        <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+          {t('drsPage.recommendationsTab')}
+          {activeMigrations.length > 0 && <Chip size="small" label={activeMigrations.length} color="info" sx={{ height: 18, minWidth: 18, fontSize: 11, fontWeight: 700 }} />}
+          {pendingRecs.length > 0 && <Chip size="small" label={pendingRecs.length} color="warning" sx={{ height: 18, minWidth: 18, fontSize: 11, fontWeight: 700 }} />}
+        </Box>
+      ), icon: 'ri-arrow-left-right-line' },
+    ] },
+    { key: 'rules', label: DT.rules, icon: 'ri-links-line', tabs: [
+      { value: 3, label: t('drsPage.affinity'), icon: 'ri-price-tag-3-line' },
+    ] },
+    { key: 'records', label: DT.records, icon: 'ri-history-line', tabs: [
+      { value: 2, label: t('drsPage.history'), icon: 'ri-history-line' },
+      { value: 4, label: t('drsPage.configuration'), icon: 'ri-settings-3-line' },
+    ] },
+  ]
+  const drsStatus = drsSettings && drsSettings.enabled === false
+    ? { label: DT.statusOff, tone: 'idle' as const }
+    : activeMigrations.length > 0
+      ? { label: DT.statusMoving(activeMigrations.length), tone: 'ok' as const }
+      : pendingRecs.length > 0
+        ? { label: DT.statusRecs(pendingRecs.length), tone: 'warn' as const }
+        : { label: DT.statusOk, tone: 'ok' as const }
+
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.DRS} featureName={`${t('drs.title')} (${t('drs.subtitle')})`}>
       <Box sx={{ p: 3 }}>
-      {/* Tabs */}
-      <Tabs
+      <MoaviEnterpriseModule
+        title={t('drs.title')}
+        status={drsStatus}
+        groups={drsGroups}
         value={tab}
-        onChange={(_, v) => setTab(v)}
-        variant="scrollable"
-        scrollButtons="auto"
-        sx={{
-          mb: 3,
-          borderBottom: 1,
-          borderColor: 'divider',
-          '& .MuiTab-root': { textTransform: 'none', fontSize: 13, minHeight: 48 },
-          '& .MuiTab-iconWrapper': { fontSize: 18, mr: 1 }
-        }}
+        onChange={setTab}
+        actions={
+          <Button
+            size="small" variant="outlined"
+            startIcon={actionLoading === 'evaluate' ? <CircularProgress size={14} /> : <i className="ri-refresh-line" />}
+            onClick={handleTriggerEvaluation}
+            disabled={!!actionLoading}
+            sx={{ textTransform: 'none' }}
+          >
+            {DT.evaluate}
+          </Button>
+        }
       >
-        <Tab icon={<i className="ri-bar-chart-2-line" />} iconPosition="start" label={t('drsPage.clustersTab')} />
-        <Tab
-          icon={<i className="ri-arrow-left-right-line" />}
-          iconPosition="start"
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              {t('drsPage.recommendationsTab')}
-              {activeMigrations.length > 0 && (
-                <Chip size="small" label={activeMigrations.length} color="info" sx={{ height: 20, minWidth: 20, fontSize: 11, fontWeight: 700 }} />
-              )}
-              {pendingRecs.length > 0 && (
-                <Chip size="small" label={pendingRecs.length} color="warning" sx={{ height: 20, minWidth: 20, fontSize: 11, fontWeight: 700 }} />
-              )}
-            </Box>
-          }
-        />
-        <Tab icon={<i className="ri-history-line" />} iconPosition="start" label={t('drsPage.history')} />
-        <Tab icon={<i className="ri-price-tag-3-line" />} iconPosition="start" label={t('drsPage.affinity')} />
-        <Tab icon={<i className="ri-settings-3-line" />} iconPosition="start" label={t('drsPage.configuration')} />
-      </Tabs>
-
       {/* Tab: Load Overview */}
       {/* While the first metrics load, the layout's shape rather than an empty verdict */}
       {tab === 0 && metricsLoading && (
@@ -2198,251 +2202,62 @@ return next
 
       {tab === 0 && !metricsLoading && (
         <Stack spacing={2}>
-          {/* DRS Health Banner */}
-          <Card variant="outlined">
-            <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
-              {/* Top: Title + badges + stats */}
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
-                <Box sx={{ minWidth: 0 }}>
-                  <Stack direction="row" alignItems="center" gap={1.5} flexWrap="wrap">
-                    <Typography variant="h6" fontWeight={600} noWrap>{t('drsPage.drsHealth')}</Typography>
-                    {globalStats.recommendations > 0 && (
-                      <Stack
-                        direction="row"
-                        alignItems="center"
-                        spacing={0.5}
-                        component="button"
-                        type="button"
-                        title={t('drsPage.showRecommendations')}
-                        onClick={() => showClusterRecommendations()}
-                        sx={{
-                          bgcolor: alpha(theme.palette.warning.main, 0.1),
-                          px: 1,
-                          py: 0.25,
-                          borderRadius: 1,
-                          border: 'none',
-                          font: 'inherit',
-                          cursor: 'pointer',
-                          '&:hover': { bgcolor: alpha(theme.palette.warning.main, 0.2) },
-                          '&:focus-visible': { outline: `2px solid ${theme.palette.warning.main}`, outlineOffset: 1 }
-                        }}
+          {/* MOAVI: 상태 줄 · 호스트 지도 · 권고 목록 · 균형 점수 추이 — 클러스터 하나씩 */}
+          {mapCluster && mapProjection && (
+            <>
+              {clusters.length > 1 && (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }} role="tablist" aria-label={t('drsPage.clusterLabel')}>
+                  {clusters.map(c => {
+                    const on = c.id === mapCluster.id
+                    const n = pendingRecs.filter(r => r.connection_id === c.id).length
+                    return (
+                      <Button
+                        key={c.id} size="small" role="tab" aria-selected={on}
+                        variant={on ? 'contained' : 'outlined'} disableElevation
+                        onClick={() => setMapClusterId(c.id)}
+                        startIcon={<i className="ri-server-line" />}
+                        sx={{ textTransform: 'none', borderRadius: 5, ...(on ? { bgcolor: '#1668E3' } : {}) }}
                       >
-                        <i className="ri-alarm-warning-line" style={{ fontSize: 13, color: theme.palette.warning.main }} />
-                        <Typography variant="caption" fontWeight={600} sx={{ color: 'warning.main', fontSize: 11 }}>
-                          {t('drsPage.recShort', { count: globalStats.recommendations })}
-                        </Typography>
-                      </Stack>
-                    )}
-                    {globalStats.migrations > 0 && (
-                      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ bgcolor: alpha(theme.palette.info.main, 0.1), px: 1, py: 0.25, borderRadius: 1 }}>
-                        <i className="ri-swap-box-line" style={{ fontSize: 13, color: theme.palette.info.main }} />
-                        <Typography variant="caption" fontWeight={600} sx={{ color: 'info.main', fontSize: 11 }}>
-                          {t('drsPage.migShort', { count: globalStats.migrations })}
-                        </Typography>
-                      </Stack>
-                    )}
-                  </Stack>
-                  <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mt: 0.5 }}>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      <i className="ri-server-line" style={{ fontSize: 13, marginRight: 4, verticalAlign: 'middle' }} />
-                      {globalStats.clusters} {t('drsPage.clustersLabel')}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={12} height={12} style={{ marginRight: 4, verticalAlign: 'middle', opacity: 0.8 }} />
-                      {globalStats.nodes} {t('drsPage.nodesLabel')}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      <i className="ri-play-fill" style={{ fontSize: 13, marginRight: 4, verticalAlign: 'middle', color: theme.palette.success.main }} />
-                      {globalStats.vms} VMs
-                    </Typography>
-                  </Stack>
+                        {c.name}{n > 0 ? ` · ${n}` : ''}
+                      </Button>
+                    )
+                  })}
                 </Box>
-                <Stack direction="row" alignItems="center" spacing={2}>
-                  <Stack spacing={0.75} sx={{ width: 200 }}>
-                    {clusters.slice(0, 4).map((c, i) => {
-                      const avgRam = c.metrics?.summary?.avg_memory_usage ?? 0
-                      return (
-                        <Tooltip key={c.id} title={`${c.name} · ${t('drsPage.clusterAverage')} RAM ${avgRam.toFixed(1)}%`} arrow placement="left">
-                          <Stack direction="row" alignItems="center" spacing={0.75}>
-                            <Typography variant="caption" sx={{ width: 84, flexShrink: 0, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</Typography>
-                            <Box sx={{ flex: 1, height: 6, borderRadius: 3, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', overflow: 'hidden' }}>
-                              <Box sx={{ width: `${Math.min(100, avgRam)}%`, height: '100%', bgcolor: lineColors[i % lineColors.length], borderRadius: 3 }} />
-                            </Box>
-                            <Typography variant="caption" fontWeight={600} sx={{ minWidth: 32, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{avgRam.toFixed(0)}%</Typography>
-                          </Stack>
-                        </Tooltip>
-                      )
-                    })}
-                  </Stack>
-                  <Tooltip title={t('drsPage.evaluate')} arrow>
-                    <span>
-                      <IconButton
-                        size="small"
-                        color="primary"
-                        onClick={handleTriggerEvaluation}
-                        disabled={!!actionLoading}
-                        sx={actionLoading === 'evaluate' ? {
-                          '@keyframes drsEvalSpin': { to: { transform: 'rotate(360deg)' } },
-                          '& i': { animation: 'drsEvalSpin 0.9s linear infinite' },
-                        } : undefined}
-                      >
-                        <RefreshIcon />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                </Stack>
+              )}
+              <MoaviDrsStatus
+                scoreBefore={mapProjection.scoreBefore}
+                scoreAfter={mapProjection.scoreAfter}
+                applied={mapProjection.applied}
+                mode={mapMode}
+                inherited={!clusterModeOf(mapCluster.id)}
+                onModeChange={drsSettings ? (m) => { void handleMapMode(m) } : undefined}
+                saving={modeSaving}
+                threshold={drsSettings?.imbalance_threshold}
+                pending={mapRecs.length}
+                running={mapRunning}
+                memSpread={mapProjection.memSpreadBefore}
+                cpuSpread={mapProjection.cpuSpreadBefore}
+              />
+              <MoaviDrsHostMap
+                tiles={mapTiles}
+                metric={mapMetric}
+                onMetric={setMapMetric}
+                avg={mapAvg}
+                onOpenRec={(id) => { const r = pendingRecs.find(x => x.id === id); if (r) void openRecommendation(r) }}
+              />
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.6fr) minmax(0, 1fr)' }, gap: 2 }}>
+                <MoaviDrsRecList
+                  recs={mapRecRows}
+                  onApply={mapMode === 'automatic' ? undefined : (ids) => { void handleApplySelected(ids) }}
+                  onOpen={(id) => { const r = pendingRecs.find(x => x.id === id); if (r) void openRecommendation(r) }}
+                  onShowAll={() => setTab(1)}
+                  busy={actionLoading === 'execute-selected'}
+                />
+                <MoaviDrsTrend key={mapCluster.id} connectionId={mapCluster.id} migrations={historyMigrations} />
               </Box>
-
-              <Divider sx={{ my: 2 }} />
-
-              {/* Bottom: Score donut + Bar chart side by side */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'auto 1fr' }, gap: 3, alignItems: 'center' }}>
-                {/* Score Ring */}
-                {(() => {
-                  const scoreColor = globalStats.healthScore >= 85 ? theme.palette.success.main
-                    : globalStats.healthScore >= 60 ? theme.palette.warning.main
-                    : theme.palette.error.main
-                  const circumference = 2 * Math.PI * 14
-                  const dashLen = (globalStats.healthScore / 100) * circumference
-                  return (
-                    <Tooltip title={globalStats.breakdown ? (
-                      <Box sx={{ fontSize: '0.75rem' }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>{t('drsPage.scoreCalculation')}</Typography>
-                        <Box>RAM {Math.round(globalStats.breakdown.avgMem)}% → {globalStats.breakdown.memPenalty === 0 ? 'OK' : globalStats.breakdown.memPenalty} pts</Box>
-                        <Box>CPU {Math.round(globalStats.breakdown.avgCpu)}% → {globalStats.breakdown.cpuPenalty === 0 ? 'OK' : globalStats.breakdown.cpuPenalty} pts</Box>
-                        <Box>{t('drsPage.imbalanceLabel')} {globalStats.breakdown.imbalance.toFixed(1)}% → {globalStats.breakdown.imbalancePenalty === 0 ? 'OK' : globalStats.breakdown.imbalancePenalty} pts</Box>
-                        <Divider sx={{ my: 0.5, borderColor: 'rgba(255,255,255,0.2)' }} />
-                        <Box sx={{ fontWeight: 600 }}>{t('drsPage.scoreFormula')}</Box>
-                      </Box>
-                    ) : ''} arrow placement="right">
-                      <Stack alignItems="center" spacing={0.5} sx={{ cursor: 'help' }}>
-                        <Box sx={{ position: 'relative', width: 80, height: 80, flexShrink: 0 }}>
-                          <svg viewBox="0 0 36 36" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
-                            <circle cx="18" cy="18" r="14" fill="none" stroke={theme.palette.divider} strokeWidth="2.5" opacity={0.3} />
-                            <circle cx="18" cy="18" r="14" fill="none" stroke={scoreColor} strokeWidth="2.5"
-                              strokeDasharray={`${dashLen} ${circumference}`} strokeLinecap="round"
-                              style={{ transition: 'stroke-dasharray 0.6s ease' }} />
-                          </svg>
-                          <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Typography sx={{ fontWeight: 700, fontSize: 20, color: scoreColor }}>{globalStats.healthScore}</Typography>
-                          </Box>
-                        </Box>
-                        <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center', maxWidth: 96 }}>{t('drsPage.healthScore')}</Typography>
-                      </Stack>
-                    </Tooltip>
-                  )
-                })()}
-
-                {/* Bar chart */}
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="caption" fontWeight={600} sx={{ color: 'text.secondary', mb: 1, display: 'block' }}>
-                    {t('drsPage.cpuRamPerNode')}
-                  </Typography>
-                  {nodeBarData.length > 0 ? (
-                    <>
-                      <Box ref={nodeChartRef} sx={{ height: 170 + nodeAxisLayout.height }}>
-                        <ChartContainer>
-                          <BarChart data={nodeBarData} barCategoryGap="20%" barGap={2} margin={{ top: 8, right: 8, bottom: 0, left: nodeAxisLayout.mode === 'tilted' ? nodeAxisLayout.leftPad : 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} vertical={false} />
-                            <XAxis
-                              dataKey="key"
-                              interval={0}
-                              height={nodeAxisLayout.height}
-                              tickLine={false}
-                              axisLine={{ stroke: theme.palette.divider }}
-                              tick={(props: XAxisTickContentProps) => {
-                                const x = Number(props.x)
-                                const y = Number(props.y)
-                                const { payload } = props
-                                const key = String(payload.value)
-                                const name = key.slice(key.indexOf(':') + 1)
-                                const common = { fontSize: NODE_AXIS_FONT_SIZE, fill: theme.palette.text.secondary }
-
-                                if (nodeAxisLayout.mode === 'hidden') return <g />
-                                if (nodeAxisLayout.mode === 'horizontal') {
-                                  return <text x={x} y={y + 4} dy="0.71em" textAnchor="middle" {...common}>{name}</text>
-                                }
-
-                                const label = truncateToWidth(name, nodeAxisLayout.maxLabelWidth, measureNodeLabel)
-
-                                return (
-                                  <text x={x} y={y + 4} dy="0.71em" textAnchor="end" transform={`rotate(${NODE_AXIS_ANGLE}, ${x}, ${y + 4})`} {...common}>
-                                    {label !== name && <title>{name}</title>}
-                                    {label}
-                                  </text>
-                                )
-                              }}
-                            />
-                            <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={v => `${v}%`} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} axisLine={false} tickLine={false} width={40} />
-                            <RechartsTooltip
-                              cursor={false}
-                              wrapperStyle={{ backgroundColor: 'transparent', boxShadow: 'none' }}
-                              content={({ active, payload }) => {
-                                if (!active || !payload?.[0]) return null
-                                const d = payload[0].payload
-                                const avg = clusterAverages[d.clusterIdx]
-                                return (
-                                  <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, px: 1.5, py: 1, fontSize: 11, color: 'text.primary' }}>
-                                    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: 0.5 }}>
-                                      <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={14} height={14} style={{ opacity: 0.8 }} />
-                                      <span style={{ fontWeight: 600 }}>{d.name}</span>
-                                      <span style={{ color: theme.palette.text.secondary }}>· {d.clusterName}</span>
-                                    </Stack>
-                                    {(['CPU', 'RAM'] as const).map(m => (
-                                      <Box key={m} sx={{ display: 'grid', gridTemplateColumns: '32px 48px auto', alignItems: 'baseline', fontVariantNumeric: 'tabular-nums' }}>
-                                        <span style={{ color: theme.palette.text.secondary }}>{m}</span>
-                                        <span style={{ fontWeight: 600, textAlign: 'right' }}>{d[m].toFixed(1)}%</span>
-                                        {avg && (
-                                          <span style={{ color: theme.palette.text.secondary, paddingLeft: 8 }}>
-                                            {t('drsPage.clusterAverage')} {avg[m].toFixed(1)}%
-                                          </span>
-                                        )}
-                                      </Box>
-                                    ))}
-                                  </Box>
-                                )
-                              }}
-                            />
-                            {/* CPU and RAM side by side: same cluster hue, CPU lighter */}
-                            <Bar dataKey="CPU" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-                              {nodeBarData.map((entry, idx) => (
-                                <Cell key={idx} fill={lineColors[entry.clusterIdx % lineColors.length]} fillOpacity={0.4} />
-                              ))}
-                            </Bar>
-                            <Bar dataKey="RAM" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-                              {nodeBarData.map((entry, idx) => (
-                                <Cell key={idx} fill={lineColors[entry.clusterIdx % lineColors.length]} fillOpacity={0.9} />
-                              ))}
-                            </Bar>
-                          </BarChart>
-                        </ChartContainer>
-                      </Box>
-                      <Stack direction="row" columnGap={2} rowGap={0.5} justifyContent="center" flexWrap="wrap" sx={{ mt: 1 }}>
-                        {clusters.length > 1 && clusters.map((c, i) => (
-                          <Stack key={c.id} direction="row" alignItems="center" spacing={0.5}>
-                            <Box sx={{ width: 10, height: 10, bgcolor: lineColors[i % lineColors.length], borderRadius: 0.5 }} />
-                            <Typography variant="caption" sx={{ color: 'text.secondary' }}>{c.name}</Typography>
-                          </Stack>
-                        ))}
-                        <Stack direction="row" alignItems="center" spacing={0.5}>
-                          <Box sx={{ width: 10, height: 10, bgcolor: 'text.secondary', opacity: 0.4, borderRadius: 0.5 }} />
-                          <Typography variant="caption" sx={{ color: 'text.secondary' }}>CPU</Typography>
-                        </Stack>
-                        <Stack direction="row" alignItems="center" spacing={0.5}>
-                          <Box sx={{ width: 10, height: 10, bgcolor: 'text.secondary', borderRadius: 0.5 }} />
-                          <Typography variant="caption" sx={{ color: 'text.secondary' }}>RAM</Typography>
-                        </Stack>
-                      </Stack>
-                    </>
-                  ) : (
-                    <Box sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('drsPage.noClusterConnected')}</Typography>
-                    </Box>
-                  )}
-                </Box>
-              </Box>
-            </CardContent>
-          </Card>
+              <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary', pt: 1 }}>{DT.nodes}</Typography>
+            </>
+          )}
           {clusters.length === 0 ? (
             <EmptyState
               illustration={<DRSBalancingIllustration />}
@@ -2508,7 +2323,7 @@ return next
           )}
 
           {/* Recommandations en attente */}
-          <Card variant="outlined" sx={{ borderRadius: 2 }}>
+          <Card variant="outlined" sx={{ borderRadius: 3 }}>
             <CardContent>
               {recsLoading ? (
                 <Stack spacing={1}>
@@ -2548,9 +2363,9 @@ return next
                   <Stack spacing={2}>
                     {pendingRecsByCluster.map(([clusterId, clusterRecsGroup]) => (
                       <Box key={clusterId} id={`drs-recs-${clusterId}`} sx={{ scrollMarginTop: 80 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                          <i className="ri-server-line" style={{ fontSize: 14, color: theme.palette.text.secondary }} />
-                          <Typography variant="caption" fontWeight={700} sx={{ color: 'text.secondary' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, pb: 0.75, borderBottom: 1, borderColor: 'divider' }}>
+                          <i className="ri-server-line" style={{ fontSize: 15, color: '#1668E3' }} />
+                          <Typography variant="caption" fontWeight={700} sx={{ color: 'text.primary', fontSize: '0.8rem' }}>
                             {connectionNames[clusterId] || clusterId.slice(0, 12)}
                           </Typography>
                           <Chip size="small" label={clusterRecsGroup.length} sx={{ height: 18, fontSize: 10, fontWeight: 700 }} />
@@ -2563,6 +2378,7 @@ return next
                               onClick={() => openRecommendation(rec)}
                               haConflict={getHAConflictStatus(rec.vmid, rec.target_node, rec.connection_id, haDataMap) === 'conflict'}
                               statuses={glyphStatuses(rec)}
+                              impact={(() => { const c = clusters.find(x => x.id === rec.connection_id); return c ? drsRecImpact(c.metrics as any, rec) : null })()}
                             />
                           ))}
                         </Stack>
@@ -2655,6 +2471,8 @@ return next
           </CardContent>
         </Card>
       )}
+
+      </MoaviEnterpriseModule>
 
       {/* Drawer for recommendation details */}
       <Drawer
