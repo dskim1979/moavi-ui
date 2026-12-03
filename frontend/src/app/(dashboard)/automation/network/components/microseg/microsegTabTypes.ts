@@ -9,6 +9,19 @@ export function isMicrosegSubTab(value: unknown): value is MicrosegSubTab {
   return typeof value === 'string' && (MICROSEG_SUBTABS as readonly string[]).includes(value)
 }
 
+/** Where the browser keeps the last Micro-segmentation sub-tab shown. */
+export const MICROSEG_SUBTAB_KEY = 'microseg.subTab'
+
+/** The sub-tab last shown, from the browser; null when none, or storage is blocked. */
+export function readStoredSubTab(): MicrosegSubTab | null {
+  try {
+    const stored = window.localStorage.getItem(MICROSEG_SUBTAB_KEY)
+    return isMicrosegSubTab(stored) ? stored : null
+  } catch {
+    return null
+  }
+}
+
 /** A service of the Dashboard: its name and what it is made of ("SSH" is tcp/22 and udp/22). */
 export type ObservedService = { label: string; tokens: string[] }
 

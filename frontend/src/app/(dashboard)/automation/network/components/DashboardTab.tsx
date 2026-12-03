@@ -21,6 +21,7 @@ import {
   GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
+import MoaviNetPosture from '@/components/moavi/enterprise/network/MoaviNetPosture'
 import { TopServices, TrafficDistribution } from './ObservedTraffic'
 import TopConversations from './TopConversations'
 import TopTalkers from './TopTalkers'
@@ -233,7 +234,7 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  * was read, without another read; a conversation with a member of another cluster names its zone and its cluster.
  */
 export default function DashboardTab({
-  selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg,
+  selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests,
 }: DashboardTabProps) {
   const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
   // Once a grouping by VLAN or node asked for the guests, they stay (a zone grouping then tells the unzoned apart).
@@ -308,11 +309,27 @@ export default function DashboardTab({
     if (!isZoneGrouping(next)) setGuestsWanted(true)
   }
 
+  // MOAVI: 맨 위 보안 상태 줄 — 이미 읽은 값만 (보이는 클러스터의 방화벽 보호 VM 합)
+  const coverageShown = shown.map(id => coverage.byCluster[id]).filter((c): c is NonNullable<typeof c> => !!c)
+  const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
+
   if (!selectedConnection) return <Box sx={{ p: 3 }} />
 
   return (
     <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
+
+      <MoaviNetPosture
+        coverage={postureCoverage}
+        zones={policy ? policy.zones.length : microsegPolicy.error ? 0 : null}
+        allowRules={policy?.flows.length ?? 0}
+        flows={listsPhase === 'ready' ? { blocked: posture.distribution.blocked, wouldBlock: posture.distribution.wouldBlock, allowed: posture.distribution.allowed, total: posture.distribution.total } : null}
+        policy={policy ? { appliedAt: policy.last_revision?.created_at ?? null, pending: policy.pending_changes, stopped: policy.policy.emergency_stop } : null}
+        onOpen={what => {
+          if (what === 'firewall') { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling); return }
+          openMicroseg(what)
+        }}
+      />
 
       {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}
       {scope.shared && policy?.clusters && policyId && (

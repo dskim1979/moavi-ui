@@ -86,12 +86,26 @@ const expectNoSummary = () => {
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 }
 
+
+// MOAVI: 탭은 묶음(Summary · Traffic · Micro-segmentation · Firewall) 안에 있음 — 묶음을 먼저 고른 뒤 탭을 엶
+const GROUP_OF: Record<string, string> = {
+  Dashboard: 'Summary', Logging: 'Summary', 'Network Flows': 'Traffic', 'Micro-segmentation': 'Micro-segmentation',
+  Firewalling: 'Firewall', 'Security Groups': 'Firewall', 'IP Sets': 'Firewall', Aliases: 'Firewall',
+}
+function goTo(tab: string) {
+  const group = screen.getByRole('tab', { name: GROUP_OF[tab] })
+  if (group.getAttribute('aria-selected') !== 'true') fireEvent.click(group)
+  if (tab === 'Micro-segmentation') return
+  fireEvent.click(screen.getByRole('tab', { name: tab === 'Network Flows' ? 'Flow overview' : tab }))
+}
+
 describe('network page header', () => {
   it('puts the connection selector on the row of the tabs, at its right end', async () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)
 
-    const tablist = screen.getByRole('tablist')
+    // MOAVI: the row of the tabs of the section shown (the sections are a row of their own above it)
+    const tablist = screen.getAllByRole('tablist').find(el => el.closest('.MuiTabs-root'))!
     const selector = screen.getByRole('combobox')
     const row = tablist.closest('.MuiTabs-root')!.parentElement!
     expect(row.contains(selector)).toBe(true)
@@ -115,7 +129,7 @@ describe('network page header', () => {
     expectNoSummary()
 
     for (const [tab, content] of [['Logging', 'logging tab'], ['Micro-segmentation', 'microseg tab'], ['Network Flows', 'flows tab'], ['Aliases', 'objects tab']] as const) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      goTo(tab)
       expect(await screen.findByText(new RegExp(content))).toBeInTheDocument()
       expectNoSummary()
     }
@@ -136,7 +150,7 @@ describe('network page load error', () => {
     expect(await screen.findByText('dashboard tab (error: cluster rules unreadable)')).toBeInTheDocument()
 
     for (const [tab, content] of [['Firewalling', 'rules tab'], ['Aliases', 'objects tab'], ['IP Sets', 'objects tab'], ['Security Groups', 'groups tab']] as const) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      goTo(tab)
       expect(await screen.findByText(`${content} (error: cluster rules unreadable)`)).toBeInTheDocument()
     }
   })
@@ -155,7 +169,7 @@ describe('network page Dashboard load (UA44)', () => {
     await screen.findByText(/dashboard tab/)
     expect(loadVMFirewallData).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('tab', { name: /Firewalling/ }))
+    goTo('Firewalling')
 
     expect(await screen.findByText(/rules tab/)).toBeInTheDocument()
     expect(loadVMFirewallData).toHaveBeenCalledTimes(1)
@@ -166,7 +180,7 @@ describe('network page Dashboard load (UA44)', () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)
 
-    fireEvent.click(screen.getByRole('tab', { name: /Security Groups/ }))
+    goTo('Security Groups')
 
     expect(loadVMFirewallData).toHaveBeenCalled()
   })
@@ -190,8 +204,8 @@ describe('network page: the Dashboard "To do" links (UA46)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'todo guests' }))
     await screen.findByText(/rules tab/)
 
-    fireEvent.click(screen.getByRole('tab', { name: /Dashboard/ }))
-    fireEvent.click(screen.getByRole('tab', { name: /Firewalling/ }))
+    goTo('Dashboard')
+    goTo('Firewalling')
 
     expect((await screen.findByText(/rules tab/)).dataset.filter).toBe('')
   })
@@ -214,7 +228,8 @@ describe('network page: write access of the firewall tabs', () => {
 
   it.each([[false, 'false'], [true, 'true']])('hands node.manage on the connection (%s) down to the Firewalling tab', async (grant, shown) => {
     renderWithProviders(<RBACContext.Provider value={rbac(grant)}><NetworkAutomationPage /></RBACContext.Provider>)
-    fireEvent.click(await screen.findByRole('tab', { name: /Firewalling/ }))
+    await screen.findByRole('tab', { name: 'Firewall' })
+    goTo('Firewalling')
 
     expect((await screen.findByText(/rules tab/)).dataset.canWrite).toBe(shown)
   })

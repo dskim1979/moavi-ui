@@ -127,6 +127,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+
+// MOAVI: 탭은 묶음(Summary · Traffic · Micro-segmentation · Firewall) 안에 있음 — 묶음을 먼저 고른 뒤 탭을 엶
+const GROUP_OF: Record<string, string> = {
+  Dashboard: 'Summary', Logging: 'Summary', 'Network Flows': 'Traffic', 'Micro-segmentation': 'Micro-segmentation',
+  Firewalling: 'Firewall', 'Security Groups': 'Firewall', 'IP Sets': 'Firewall', Aliases: 'Firewall',
+}
+function goTo(tab: string) {
+  const group = screen.getByRole('tab', { name: GROUP_OF[tab] })
+  if (group.getAttribute('aria-selected') !== 'true') fireEvent.click(group)
+  if (tab === 'Micro-segmentation') return
+  fireEvent.click(screen.getByRole('tab', { name: tab === 'Network Flows' ? 'Flow overview' : tab }))
+}
+
 describe('?tab=', () => {
   it.each([
     ['dashboard', 'dashboard tab'], ['firewalling', 'rules tab'], ['aliases', 'objects tab aliases'], ['ipsets', 'objects tab ipsets'],
@@ -143,22 +156,24 @@ describe('?tab=', () => {
 })
 
 describe('the Network flows tab', () => {
-  it('comes third, and groups the pairs by the zones of the connection selected on the page', async () => {
+  it('is its own section, second, and groups the pairs by the zones of the connection selected on the page', async () => {
     open('tab=flows&connection=dr')
     expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')
+    // MOAVI: the sections, then the tabs of the section shown (flow overview and flow map)
     expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([
-      'Dashboard', 'Micro-segmentation', 'Network Flows', 'Firewalling', 'Logging', 'Security Groups', 'IP Sets', 'Aliases',
+      'Summary', 'Traffic', 'Micro-segmentation', 'Firewall', 'Flow overview', 'Flow map',
     ])
-    expect(screen.getByRole('tab', { name: 'Network Flows' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Traffic' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Flow overview' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('is absent without the sFlow licence, and a link to it opens the Dashboard', async () => {
     licence.sflow = false
     open('tab=flows')
     expect(await screen.findByText('dashboard tab')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Network Flows' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Traffic' })).toBeNull()
     expect(screen.queryByText('flows tab')).toBeNull()
-    fireEvent.click(screen.getByRole('tab', { name: 'Firewalling' }))
+    goTo('Firewalling')
     expect(await screen.findByText('rules tab')).toBeInTheDocument()
   })
 })
@@ -294,17 +309,17 @@ describe('the selector of Micro-segmentation and of the Dashboard', () => {
     // The entry stands for the group: the Dashboard stays on the connection of the link and shows the whole policy.
     expect(screen.getByText('dashboard tab').dataset.connection).toBe('dr')
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Micro-segmentation' }))
+    goTo('Micro-segmentation')
     expect((await screen.findByTestId('microseg')).dataset.connection).toBe('dr')
     expect(selectedName()).toBe('PVE-DR + PVE9-A5000')
-    fireEvent.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    goTo('Dashboard')
     expect(await screen.findByText('dashboard tab')).toBeInTheDocument()
     expect(selectedName()).toBe('PVE-DR + PVE9-A5000')
     // Each connection's group was read once for both tabs.
     expect(clustersReads()).toHaveLength(2)
 
     // Firewalling stays per connection.
-    fireEvent.click(screen.getByRole('tab', { name: 'Firewalling' }))
+    goTo('Firewalling')
     expect(await screen.findByText('rules tab')).toBeInTheDocument()
     expect(selectedName()).toBe('PVE-DR')
   })

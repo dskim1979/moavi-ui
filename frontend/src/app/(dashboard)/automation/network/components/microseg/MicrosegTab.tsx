@@ -34,19 +34,10 @@ import { CHECK_STATUS_POLL_MS } from './useMicrosegCheck'
 import { MicrosegAccessProvider, MicrosegActionsSlot, useMicrosegAccess } from './microsegAccess'
 import ZoneMap from './ZoneMap'
 import {
-  MICROSEG_SUBTABS, isMicrosegSubTab, type FirewallWizardData, type MicrosegSubTab, type MicrosegSubTabProps, type ObservationFocus,
+  MICROSEG_SUBTABS, MICROSEG_SUBTAB_KEY, isMicrosegSubTab, readStoredSubTab, type FirewallWizardData, type MicrosegSubTab, type MicrosegSubTabProps, type ObservationFocus,
 } from './microsegTabTypes'
 
-const STORAGE_KEY = 'microseg.subTab'
-
-function readStoredSubTab(): MicrosegSubTab | null {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    return isMicrosegSubTab(stored) ? stored : null
-  } catch {
-    return null
-  }
-}
+const STORAGE_KEY = MICROSEG_SUBTAB_KEY
 
 function storeSubTab(tab: MicrosegSubTab) {
   try {
@@ -77,6 +68,9 @@ type Props = {
   firewall?: FirewallWizardData
   /** The sub-tab to open on, from a link or a line of the Dashboard's "To do" list; else the one last shown. */
   initialSubTab?: MicrosegSubTab
+  /** MOAVI: 하위 탭을 페이지 틀(묶음 탭)이 그릴 때 — 고른 하위 탭과 바꿀 때 알림. 주면 안쪽 탭 줄은 그리지 않음 */
+  subTab?: MicrosegSubTab
+  onSubTabChange?: (tab: MicrosegSubTab) => void
   /** What the Observation sub-tab opens filtered on, from a figure of the Dashboard. */
   initialObservation?: ObservationFocus | null
   /** The VMID of a `?vm=` link: the Overview targets that guest (the page also opens the Overview for it). */
@@ -93,7 +87,7 @@ const NO_CONNECTIONS: NamedConnection[] = []
 const NOT_GROUPED: string[] = []
 
 /** The Micro-segmentation tab of /automation/network: banner, first run guide and the five sub-tabs. */
-export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
+export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
   const t = useTranslations('microsegPilot')
   const { data: policy, loading, error, reload } = useMicrosegPolicy(connectionId || null)
   // The clusters sharing the policy of the selected connection (the connection alone until the backend answers).
@@ -112,7 +106,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const linkedIds = useMemo(() => (policy?.clusters ?? []).map(c => c.connection_id), [policy?.clusters])
   const access = useMicrosegAccess(connectionId, linkedIds)
   // Read once: nothing of the sub-tab shows before the policy has loaded, so this never differs from a server render.
-  const [subTab, setSubTab] = useState<MicrosegSubTab>(() => initialSubTab ?? readStoredSubTab() ?? 'overview')
+  const [ownSubTab, setSubTab] = useState<MicrosegSubTab>(() => initialSubTab ?? readStoredSubTab() ?? 'overview')
+  const subTab = onSubTabChange && shownSubTab ? shownSubTab : ownSubTab
 
   // The clusters never applied (link inactive), from the policy already read: their lines in the run strip do not
   // promise a catch-up, they ask to apply again.
@@ -184,6 +179,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const goToSubTab = (tab: MicrosegSubTab, options?: { zoneId?: string }) => {
     setSubTab(tab)
     storeSubTab(tab)
+    onSubTabChange?.(tab)
     setDriftsZone(tab === 'drifts' ? options?.zoneId ?? null : null)
     setObservationZone(tab === 'observation' ? options?.zoneId ?? null : null)
     setObservationFocus(null)
@@ -230,7 +226,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
       <RunStrip connectionId={connectionId} runs={runs} onFinished={runFinished} onRemove={removeRun} clusterName={clusterName} inactiveClusters={inactiveClusters} />
       {firstRun && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-        <Tabs
+        {!onSubTabChange && <Tabs
           value={subTab}
           onChange={(_, v: MicrosegSubTab) => goToSubTab(v)}
           variant='scrollable'
@@ -249,7 +245,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
               sx={{ textTransform: 'none', fontWeight: 600 }}
             />
           ))}
-        </Tabs>
+        </Tabs>}
         {/* The actions of the row as one group: it wraps whole, to the right, when the row is too narrow. */}
         <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0, flex: '1 1 auto' }}>
           <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />

@@ -150,10 +150,16 @@ function FlowPanelEmptyState({ totalFlows, activeVMs }: { totalFlows: number; ac
  * The Network flows tab of Network Security. `connectionId` is the connection picked in the selector of the page: the
  * zones of its policy group the pairs. Without it (rendered alone), the tab offers its own choice of connection.
  */
-export default function FlowsTab({ connectionId }: Readonly<{ connectionId?: string }> = {}) {
+export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabChange }: Readonly<{
+  connectionId?: string
+  /** MOAVI: 하위 탭(0 개요 · 1 흐름 지도)을 페이지 틀이 그릴 때 — 주면 안쪽 탭 줄은 그리지 않음 */
+  subTab?: number
+  onSubTabChange?: (tab: number) => void
+}> = {}) {
   const t = useTranslations()
   const theme = useTheme()
-  const [subTab, setSubTab] = useState(0)
+  const [ownSubTab, setSubTab] = useState(0)
+  const subTab = onSubTabChange && shownSubTab !== undefined ? shownSubTab : ownSubTab
 
   const [status, setStatus] = useState<SFlowStatus | null>(null)
   // Per-node telemetry verdict of the orchestrator (roadmap#52): configured
@@ -527,7 +533,7 @@ export default function FlowsTab({ connectionId }: Readonly<{ connectionId?: str
 
       {/* Sub-tabs, and the grouping of the pairs on the right */}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, borderBottom: 1, borderColor: 'divider' }}>
-      <Tabs
+      {onSubTabChange ? <Box sx={{ flex: '1 1 320px' }} /> : <Tabs
         value={subTab}
         onChange={(_, v) => setSubTab(v)}
         sx={{ flex: '1 1 320px', minWidth: 0 }}
@@ -544,7 +550,7 @@ export default function FlowsTab({ connectionId }: Readonly<{ connectionId?: str
           label={t('networkFlows.flowDiagram')}
           sx={{ textTransform: 'none', fontSize: 13 }}
         />
-      </Tabs>
+      </Tabs>}
       <GroupBySelector
         value={shownGroupBy}
         onChange={setGroupBy}

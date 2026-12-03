@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Card, FormControl, IconButton, InputLabel, MenuItem,
-  Select, Tab, Tabs, useTheme, alpha
+  Select, useTheme, alpha
 } from '@mui/material'
 
 import { usePageTitle } from "@/contexts/PageTitleContext"
@@ -21,12 +21,13 @@ import { useGroupUsage } from '@/hooks/useGroupUsage'
 import { useHostFirewallRules } from '@/hooks/useHostFirewallRules'
 
 import DashboardTab, { type GuestFilter } from './components/DashboardTab'
-import type { MicrosegSubTab, ObservationFocus } from './components/microseg/microsegTabTypes'
+import { MICROSEG_SUBTABS, readStoredSubTab, type MicrosegSubTab, type ObservationFocus } from './components/microseg/microsegTabTypes'
 import RulesTab from './components/RulesTab'
 import ObjectsTab from './components/ObjectsTab'
 import SecurityGroupsPanel from './components/rules/SecurityGroupsPanel'
 import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
+import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import FlowsTab from './components/flows/FlowsTab'
 import ClusterGroupProbe from './components/microseg/ClusterGroupProbe'
 import { entryOf, selectionAfterDissociation, selectorEntries, sharedConnections, visible } from './components/microseg/clusterModel'
@@ -40,12 +41,20 @@ import { connectionOfVm, parseNetworkLink, pickConnection, readStoredConnection,
 ═══════════════════════════════════════════════════════════════════════════ */
 
 
-const TAB_SX = { textTransform: 'none', fontWeight: 600, fontSize: 14 } as const
+// MOAVI: 탭 8개 + 마이크로세그·흐름 안의 하위 탭을 묶음 4개(현황 · 트래픽 · 마이크로세그 · 방화벽)로
+//  틀의 탭 값: 보통 탭은 원래 번호(TAB), 마이크로세그 하위 탭은 100 + 순서, 흐름 하위 탭은 200 + 순서
+const MS_BASE = 100
+const FLOW_BASE = 200
+const NET_TEXT = {
+  ko: { fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`, overview: '현황', traffic: '트래픽', microseg: '마이크로세그', firewall: '방화벽', flowOverview: '흐름 개요', flowMap: '흐름 지도' },
+  en: { fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`, overview: 'Summary', traffic: 'Traffic', microseg: 'Micro-segmentation', firewall: 'Firewall', flowOverview: 'Flow overview', flowMap: 'Flow map' },
+}
 
 export default function NetworkAutomationPage() {
   const theme = useTheme()
   const { setPageInfo } = usePageTitle()
   const t = useTranslations()
+  const NT = NET_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const { isEnterprise, hasFeature } = useLicense()
   const flowsLicensed = hasFeature(Features.SFLOW_MONITORING)
 
@@ -64,6 +73,9 @@ export default function NetworkAutomationPage() {
   const [guestFilter, setGuestFilter] = useState<GuestFilter | null>(null)
   const [microsegSubTab, setMicrosegSubTab] = useState<MicrosegSubTab | null>(link.sub)
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(null)
+  // MOAVI: 묶음 틀이 그리는 하위 탭 — 마이크로세그(마지막에 본 것 기억)·흐름
+  const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
+  const [flowSub, setFlowSub] = useState(0)
   const changeTab = (tab: number) => {
     setActiveTab(tab)
     setGuestFilter(null)
@@ -183,6 +195,41 @@ export default function NetworkAutomationPage() {
     aliases, ipsets, selectedConnection, loading, loadError: firewallLoadError || null, reload: loadFirewallData,
   }
 
+  // 오른쪽 위 상태 — 이 연결의 방화벽이 켜져 있는지 (클러스터 또는 단독 노드)
+  const netStatus = !selectedConnection || !currentOptions
+    ? undefined
+    : currentOptions.enable === 1
+      ? { label: `${NT.fwOn} · ${NT.policyIn(currentOptions.policy_in || 'DROP')}`, tone: 'ok' as const }
+      : { label: NT.fwOff, tone: 'warn' as const }
+  const shellValue = activeTab === TAB.microseg ? MS_BASE + Math.max(0, MICROSEG_SUBTABS.indexOf(msSub))
+    : activeTab === TAB.flows ? FLOW_BASE + flowSub
+      : activeTab
+  const onShellChange = (v: number) => {
+    if (v >= FLOW_BASE) { if (activeTab !== TAB.flows) changeTab(TAB.flows); setFlowSub(v - FLOW_BASE); return }
+    if (v >= MS_BASE) { if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
+    changeTab(v)
+  }
+  const netGroups: MoaviModuleGroup[] = [
+    { key: 'overview', label: NT.overview, icon: 'ri-dashboard-3-line', tabs: [
+      { value: TAB.dashboard, label: t('firewall.dashboard'), icon: 'ri-dashboard-line' },
+      { value: TAB.logging, label: t('networkPage.tabLogging'), icon: 'ri-terminal-box-line' },
+    ] },
+    ...(flowsLicensed ? [{ key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
+      { value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' },
+      { value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' },
+    ] }] : []),
+    { key: 'microseg', label: NT.microseg, icon: 'ri-shield-keyhole-line', tabs: MICROSEG_SUBTABS.map((sub, i) => ({
+      value: MS_BASE + i, label: t(`microsegPilot.subTabs.${sub}`),
+      icon: ({ overview: 'ri-radar-line', policy: 'ri-shape-2-line', observation: 'ri-eye-line', drifts: 'ri-error-warning-line', history: 'ri-history-line' } as Record<string, string>)[sub],
+    })) },
+    { key: 'firewall', label: NT.firewall, icon: 'ri-fire-line', tabs: [
+      { value: TAB.firewalling, label: t('networkPage.tabFirewalling'), icon: 'ri-shield-flash-line' },
+      { value: TAB.groups, label: t('networkPage.tabSecurityGroups'), icon: 'ri-shield-check-line' },
+      { value: TAB.ipsets, label: t('networkPage.tabIpSets'), icon: 'ri-database-2-line' },
+      { value: TAB.aliases, label: t('networkPage.tabAliases'), icon: 'ri-price-tag-3-line' },
+    ] },
+  ]
+
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName="Microsegmentation / Firewall">
@@ -197,49 +244,45 @@ export default function NetworkAutomationPage() {
         {/* Main Content Card */}
         <ConnectionKindsContext.Provider value={connectionKinds}>
         <MicrosegWriteContext.Provider value={canWriteFirewall}>
+        <MoaviEnterpriseModule
+          title={t('network.title')}
+          status={netStatus}
+          groups={netGroups}
+          value={shellValue}
+          onChange={onShellChange}
+          actions={
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0, pt: 0.75 }}>
+                  <FormControl size="small" sx={{ minWidth: 200 }}>
+                    <InputLabel>{t('firewall.connection')}</InputLabel>
+                    {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
+                    <Select
+                      value={selectorValue}
+                      label={t('firewall.connection')}
+                      onChange={(e) => {
+                        setPickedConnection(e.target.value)
+                        setVMFirewallData([])
+                      }}
+                      renderValue={(value) => {
+                        const entry = selectorItems.find(c => c.value === value)
+                        return entry ? <ConnectionsLabel connections={visible(entry.ids, connections)} kinds={connectionKinds} title={entry.label} /> : null
+                      }}
+                      sx={{ maxWidth: 320 }}
+                    >
+                      {selectorItems.map((c) => (
+                        <MenuItem key={c.value} value={c.value} title={c.label} sx={{ maxWidth: 420 }}>
+                          <ConnectionsLabel connections={visible(c.ids, connections)} kinds={connectionKinds} />
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  {groupsShown && connections.map(c => <ClusterGroupProbe key={c.id} connectionId={c.id} onGroup={reportGroup} />)}
+                  <IconButton onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
+                    <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} />
+                  </IconButton>
+                </Box>
+          }
+        >
         <Card sx={{ background: alpha(theme.palette.background.paper, 0.8), backdropFilter: 'blur(10px)', border: `1px solid ${alpha(theme.palette.divider, 0.1)}`, borderRadius: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', borderBottom: `1px solid ${alpha(theme.palette.divider, 0.1)}` }}>
-          <Tabs value={activeTab} onChange={(_, v) => changeTab(v)} variant="scrollable" scrollButtons="auto" sx={{ px: 2, flex: '1 1 460px', minWidth: 0 }}>
-            <Tab value={TAB.dashboard} icon={<i className="ri-dashboard-line" />} iconPosition="start" label={t('firewall.dashboard')} sx={TAB_SX} />
-            <Tab value={TAB.microseg} icon={<i className="ri-shield-keyhole-line" />} iconPosition="start" label={t('microsegPilot.tab.title')} sx={TAB_SX} />
-            {flowsLicensed && <Tab value={TAB.flows} icon={<i className="ri-flow-chart" />} iconPosition="start" label={t('navigation.networkFlows')} sx={TAB_SX} />}
-            <Tab value={TAB.firewalling} icon={<i className="ri-shield-flash-line" />} iconPosition="start" label={t('networkPage.tabFirewalling')} sx={TAB_SX} />
-            <Tab value={TAB.logging} icon={<i className="ri-terminal-box-line" />} iconPosition="start" label={t('networkPage.tabLogging')} sx={TAB_SX} />
-            <Tab value={TAB.groups} icon={<i className="ri-shield-check-line" />} iconPosition="start" label={t('networkPage.tabSecurityGroups')} sx={TAB_SX} />
-            <Tab value={TAB.ipsets} icon={<i className="ri-database-2-line" />} iconPosition="start" label={t('networkPage.tabIpSets')} sx={TAB_SX} />
-            <Tab value={TAB.aliases} icon={<i className="ri-price-tag-3-line" />} iconPosition="start" label={t('networkPage.tabAliases')} sx={TAB_SX} />
-          </Tabs>
-            {/* Connection selector: right end of the tabs row, below the tabs on a narrow width; room above for its floating label */}
-            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexShrink: 0, ml: 'auto', px: 2, pt: 1.5, pb: 1 }}>
-              <FormControl size="small" sx={{ minWidth: 200 }}>
-                <InputLabel>{t('firewall.connection')}</InputLabel>
-                {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
-                <Select
-                  value={selectorValue}
-                  label={t('firewall.connection')}
-                  onChange={(e) => {
-                    setPickedConnection(e.target.value)
-                    setVMFirewallData([])
-                  }}
-                  renderValue={(value) => {
-                    const entry = selectorItems.find(c => c.value === value)
-                    return entry ? <ConnectionsLabel connections={visible(entry.ids, connections)} kinds={connectionKinds} title={entry.label} /> : null
-                  }}
-                  sx={{ maxWidth: 320 }}
-                >
-                  {selectorItems.map((c) => (
-                    <MenuItem key={c.value} value={c.value} title={c.label} sx={{ maxWidth: 420 }}>
-                      <ConnectionsLabel connections={visible(c.ids, connections)} kinds={connectionKinds} />
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              {groupsShown && connections.map(c => <ClusterGroupProbe key={c.id} connectionId={c.id} onGroup={reportGroup} />)}
-              <IconButton onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
-                <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} />
-              </IconButton>
-            </Box>
-          </Box>
 
           {/* Tab: Dashboard */}
           {activeTab === TAB.dashboard && (
@@ -263,7 +306,7 @@ export default function NetworkAutomationPage() {
               onNavigateTab={changeTab}
               onNavigateRulesSubTab={setRulesSubTab}
               onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}
-              onOpenMicroseg={(subTab, focus) => { changeTab(TAB.microseg); setMicrosegSubTab(subTab ?? null); setObservationFocus(focus ?? null) }}
+              onOpenMicroseg={(subTab, focus) => { changeTab(TAB.microseg); setMicrosegSubTab(subTab ?? null); if (subTab) setMsSub(subTab); setObservationFocus(focus ?? null) }}
             />
           )}
 
@@ -346,7 +389,7 @@ export default function NetworkAutomationPage() {
           )}
 
           {/* Tab: Network flows (sFlow), the zones of the connection selected above grouping its pairs */}
-          {activeTab === TAB.flows && <FlowsTab connectionId={selectedConnection || undefined} />}
+          {activeTab === TAB.flows && <FlowsTab connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={setFlowSub} />}
 
           {/* Tab: Micro-segmentation (keyed: another connection starts from no state) */}
           {activeTab === TAB.microseg && (
@@ -355,6 +398,8 @@ export default function NetworkAutomationPage() {
               connectionId={selectedConnection}
               connectionName={connections.find(c => c.id === selectedConnection)?.name}
               initialSubTab={microsegSubTab ?? undefined}
+              subTab={msSub}
+              onSubTabChange={setMsSub}
               initialObservation={observationFocus}
               targetVm={linkedVm}
               connections={connections}
@@ -365,6 +410,7 @@ export default function NetworkAutomationPage() {
           )}
 
         </Card>
+        </MoaviEnterpriseModule>
         </MicrosegWriteContext.Provider>
         </ConnectionKindsContext.Provider>
       </Box>
