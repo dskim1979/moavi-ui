@@ -198,13 +198,19 @@ const inventory = [
   { vmid: '9999', name: 'ghost-dr', connId: 'dst', node: 'pve-dr-1', type: 'qemu' },
 ]
 
+// MOAVI: 탭은 업무 묶음(Protect · Recover · Validate) 안에 있음 — 묶음을 먼저 고른 뒤 탭을 엶
+async function openSection(group: string, tab: string) {
+  await userEvent.click(screen.getByRole('tab', { name: group }))
+  await userEvent.click(screen.getByRole('tab', { name: tab }))
+}
+
 async function openEmergencyTab() {
   state.jobs = [{ id: 'job' }]
   state.discovery = discovered()
 
   const view = renderWithProviders(<SiteRecoveryPage />)
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Emergency DR' }))
+  await openSection('Recover', 'Emergency DR')
 
   return view
 }
@@ -215,7 +221,7 @@ it('enables creation for two ZFS connections without Ceph and keeps Simulation o
   await waitFor(() => expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeEnabled())
   await userEvent.click(screen.getByRole('button', { name: 'Create Replication Job' }))
   expect(screen.getByText('Create job dialog')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('tab', { name: 'Simulation' }))
+  await openSection('Validate', 'Simulation')
   expect(screen.getByText('Simulation: false')).toBeInTheDocument()
   expect(state.swr).toHaveBeenCalledWith('/api/v1/connections/src/replication-storages', expect.any(Function), { dedupingInterval: 300_000 })
 })
@@ -225,16 +231,19 @@ it('does not enable creation for one Ceph and one ZFS connection', async () => {
   renderWithProviders(<SiteRecoveryPage />)
   await screen.findByText('No shared replication engine')
   expect(screen.queryByRole('button', { name: 'Create Replication Job' })).not.toBeInTheDocument()
-  expect(screen.getByRole('tab', { name: 'Replication' })).toBeDisabled()
+  // 복구 기능을 쓸 수 없으면 보호·복구 묶음이 막히고 검증(시뮬레이션)만 열림
+  expect(screen.getByRole('tab', { name: 'Protect' })).toBeDisabled()
+  expect(screen.getByRole('tab', { name: 'Recover' })).toBeDisabled()
+  expect(screen.getByRole('tab', { name: 'Simulation' })).toHaveAttribute('aria-selected', 'true')
 })
 
 it('keeps plans and Emergency usable without discovered storage when a plan exists', async () => {
   state.discovery = { src: storage([]), dst: storage([]) }
   state.plans = [{ id: 'plan' }]
   renderWithProviders(<SiteRecoveryPage />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Recovery Plans' }))
+  await openSection('Recover', 'Recovery Plans')
   expect(screen.getByText('Recovery plans content')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('tab', { name: 'Emergency DR' }))
+  await openSection('Recover', 'Emergency DR')
   expect(screen.getByText('Emergency content')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()
 })
@@ -244,6 +253,8 @@ it('shows a discovery error without locking operations on existing jobs', async 
   state.jobs = [{ id: 'job' }]
   renderWithProviders(<SiteRecoveryPage />)
   await screen.findByText(/Storage discovery failed for a connection/)
+  expect(screen.getByRole('tab', { name: 'Recover' })).toBeEnabled()
+  await userEvent.click(screen.getByRole('tab', { name: 'Recover' }))
   expect(screen.getByRole('tab', { name: 'Recovery Plans' })).toBeEnabled()
   expect(screen.getByRole('tab', { name: 'Emergency DR' })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()
@@ -319,7 +330,7 @@ it('passes the active-test cleanup instruction to Emergency start errors', async
   state.discovery = { src: storage([]), dst: storage([]) }
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"error":"test active"}', { status: 409 })))
   renderWithProviders(<SiteRecoveryPage />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Emergency DR' }))
+  await openSection('Recover', 'Emergency DR')
   await userEvent.click(screen.getByRole('button', { name: 'Start DR VM' }))
   await waitFor(() => expect(state.startError).toHaveBeenCalledWith(expect.objectContaining({ message: 'A test failover is active. Run cleanup before starting this operation.' })))
 })
@@ -434,7 +445,7 @@ it('closes the form on a save that never reached the orchestrator, rather than l
   vi.spyOn(console, 'error').mockImplementation(() => {})
   renderWithProviders(<SiteRecoveryPage />)
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Recovery Plans' }))
+  await openSection('Recover', 'Recovery Plans')
   await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
   await userEvent.click(screen.getByRole('button', { name: 'Submit plan' }))
 
@@ -449,7 +460,7 @@ it('updates the plan the Edit action picked, then forgets it', async () => {
   emergency.saveRecoveryPlan.mockResolvedValue({ error: null })
   renderWithProviders(<SiteRecoveryPage />)
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Recovery Plans' }))
+  await openSection('Recover', 'Recovery Plans')
   expect(screen.queryByRole('button', { name: 'Submit plan' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
 
@@ -468,7 +479,7 @@ it('surfaces the orchestrator refusal of a plan save instead of closing on silen
   emergency.saveRecoveryPlan.mockResolvedValue({ error: 'plan is failing back' })
   renderWithProviders(<SiteRecoveryPage />)
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Recovery Plans' }))
+  await openSection('Recover', 'Recovery Plans')
   await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
   await userEvent.click(screen.getByRole('button', { name: 'Submit plan' }))
 

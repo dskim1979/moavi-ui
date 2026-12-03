@@ -1,17 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
 
 import {
-  Alert, Box, Button, Chip, CircularProgress, Tab, Tabs
+  Alert, Box, Button, Chip, CircularProgress
 } from '@mui/material'
 
 import { Typography } from '@mui/material'
 
 import ReplicationStorageDiscovery, { type StorageDiscoveryState } from '@/components/automation/site-recovery/ReplicationStorageDiscovery'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
+import MoaviEnterpriseModule, { type MoaviModuleGroup, type MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import { usePageTitle } from '@/contexts/PageTitleContext'
@@ -65,8 +66,23 @@ const fetcher = (url: string) => fetch(url).then(res => {
   return res.json()
 })
 
+// MOAVI: 엔터프라이즈 모듈 셸의 업무 묶음·상태 문구
+const MOAVI_SR_TEXT = {
+  ko: {
+    protect: '보호', recover: '복구', verify: '검증',
+    ok: '보호 정상', none: '보호 대상 없음', degraded: '사이트 연결 불안정', down: '사이트 연결 끊김',
+    errors: (n: number) => `복제 오류 ${n}건`,
+  },
+  en: {
+    protect: 'Protect', recover: 'Recover', verify: 'Validate',
+    ok: 'Protected', none: 'Nothing protected yet', degraded: 'Site link degraded', down: 'Sites disconnected',
+    errors: (n: number) => `${n} replication ${n === 1 ? 'error' : 'errors'}`,
+  },
+}
+
 export default function SiteRecoveryPage() {
   const t = useTranslations()
+  const M = MOAVI_SR_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const { isEnterprise } = useLicense()
   const { setPageInfo } = usePageTitle()
 
@@ -169,6 +185,46 @@ export default function SiteRecoveryPage() {
       setTabInitialized(true)
     }
   }, [discoveryLoading, jobsLoading, plansLoading, healthLoading, canAccessRecovery, tabInitialized])
+
+  // MOAVI: 보호(대시보드·복제·스냅샷) · 복구(복구 계획·긴급 DR) · 검증(시뮬레이션) — 탭 번호는 원래 그대로
+  const moduleGroups: MoaviModuleGroup[] = [
+    {
+      key: 'protect', label: M.protect, icon: 'ri-shield-check-line',
+      tabs: [
+        { value: 0, icon: 'ri-dashboard-line', label: t('siteRecovery.tabs.dashboard'), disabled: !canAccessRecovery },
+        {
+          value: 1, icon: 'ri-refresh-line', disabled: !canAccessRecovery,
+          label: (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              {t('siteRecovery.tabs.replication')}
+              {errorCount > 0 && <Chip size='small' label={errorCount} color='error' sx={{ height: 18, fontSize: '0.65rem' }} />}
+            </Box>
+          ),
+        },
+        { value: 2, icon: 'ri-camera-line', label: t('siteRecovery.tabs.snapshots'), disabled: !canAccessRecovery },
+      ],
+    },
+    {
+      key: 'recover', label: M.recover, icon: 'ri-first-aid-kit-line',
+      tabs: [
+        { value: 3, icon: 'ri-file-shield-2-line', label: t('siteRecovery.tabs.recoveryPlans'), disabled: !canAccessRecovery },
+        { value: 4, icon: 'ri-alarm-warning-line', label: t('siteRecovery.tabs.emergencyDR'), disabled: !canAccessRecovery },
+      ],
+    },
+    {
+      key: 'verify', label: M.verify, icon: 'ri-test-tube-line',
+      tabs: [{ value: 5, icon: 'ri-flask-line', label: t('siteRecovery.tabs.simulation') }],
+    },
+  ]
+
+  const moduleStatus = useMemo((): { label: string; tone: MoaviModuleTone } | undefined => {
+    if (!health) return undefined
+    if (health.connectivity === 'disconnected') return { label: M.down, tone: 'error' }
+    if (errorCount > 0) return { label: M.errors(errorCount), tone: 'error' }
+    if (health.connectivity === 'degraded') return { label: M.degraded, tone: 'warn' }
+    if (!jobs?.length) return { label: M.none, tone: 'idle' }
+    return { label: M.ok, tone: 'ok' }
+  }, [health, errorCount, jobs, M])
 
   // All VMs for create job dialog
   const allVMs = useMemo(() =>
@@ -757,71 +813,20 @@ export default function SiteRecoveryPage() {
         {(connectionsData?.data || []).map(connection => (
           <ReplicationStorageDiscovery key={connection.id} connectionId={connection.id} onChange={updateDiscovery} />
         ))}
-        {discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
-        {operationError && <Alert severity='error' onClose={() => setOperationError(null)}>{operationError}</Alert>}
-        {discoveryError && <Alert severity='warning'>{t('siteRecovery.discoveryError')}</Alert>}
-        {!discoveryLoading && !discoveryError && !canCreateProtection && (
-          <Alert severity='info'>
-            <Typography variant='subtitle2'>{t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCeph' : 'siteRecovery.noCeph')}</Typography>
-            {t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCephDesc' : 'siteRecovery.noCephDesc')}
-          </Alert>
-        )}
-        {/* Tabs + Actions */}
-        <Box sx={{ display: 'flex', alignItems: 'center', borderBottom: 1, borderColor: 'divider' }}>
-          <Tabs
-            value={tab}
-            onChange={(_, v) => {
-              // Recovery remains usable during a site outage.
-              if (!canAccessRecovery && v !== 5) return
-              setTab(v)
-            }}
-            sx={{ flex: 1 }}
-          >
-          <Tab
-            icon={<i className='ri-dashboard-line' style={{ fontSize: 18 }} />}
-            iconPosition='start'
-            label={t('siteRecovery.tabs.dashboard')}
-            disabled={!canAccessRecovery}
-          />
-          <Tab
-            icon={<i className='ri-refresh-line' style={{ fontSize: 18 }} />}
-            iconPosition='start'
-            disabled={!canAccessRecovery}
-            label={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                {t('siteRecovery.tabs.replication')}
-                {errorCount > 0 && (
-                  <Chip size='small' label={errorCount} color='error' sx={{ height: 18, fontSize: '0.65rem' }} />
-                )}
-              </Box>
-            }
-          />
-          <Tab
-            icon={<i className='ri-camera-line' style={{ fontSize: 18 }} />}
-            iconPosition='start'
-            label={t('siteRecovery.tabs.snapshots')}
-            disabled={!canAccessRecovery}
-          />
-          <Tab
-            icon={<i className='ri-file-shield-2-line' style={{ fontSize: 18 }} />}
-            iconPosition='start'
-            label={t('siteRecovery.tabs.recoveryPlans')}
-            disabled={!canAccessRecovery}
-          />
-          <Tab
-            icon={<i className='ri-alarm-warning-line' style={{ fontSize: 18 }} />}
-            iconPosition='start'
-            label={t('siteRecovery.tabs.emergencyDR')}
-            disabled={!canAccessRecovery}
-          />
-          <Tab
-            icon={<i className='ri-test-tube-line' style={{ fontSize: 18 }} />}
-            iconPosition='start'
-            label={t('siteRecovery.tabs.simulation')}
-          />
-        </Tabs>
-          {canAccessRecovery && (
-          <Box sx={{ display: 'flex', gap: 1, ml: 'auto', pl: 2 }}>
+        <MoaviEnterpriseModule
+          icon='ri-shield-star-line'
+          title={t('siteRecovery.title')}
+          subtitle={t('siteRecovery.subtitle')}
+          status={moduleStatus}
+          groups={moduleGroups}
+          value={tab}
+          onChange={v => {
+            // Recovery remains usable during a site outage.
+            if (!canAccessRecovery && v !== 5) return
+            setTab(v)
+          }}
+          actions={canAccessRecovery ? (
+            <>
             <Button
               variant='outlined'
               size='small'
@@ -840,10 +845,18 @@ export default function SiteRecoveryPage() {
             >
               {t('siteRecovery.createJob.title')}
             </Button>
-          </Box>
-          )}
-        </Box>
-
+            </>
+          ) : undefined}
+        >
+        {discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
+        {operationError && <Alert severity='error' onClose={() => setOperationError(null)}>{operationError}</Alert>}
+        {discoveryError && <Alert severity='warning'>{t('siteRecovery.discoveryError')}</Alert>}
+        {!discoveryLoading && !discoveryError && !canCreateProtection && (
+          <Alert severity='info'>
+            <Typography variant='subtitle2'>{t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCeph' : 'siteRecovery.noCeph')}</Typography>
+            {t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCephDesc' : 'siteRecovery.noCephDesc')}
+          </Alert>
+        )}
         {/* Tab Content */}
         {tab === 0 && canAccessRecovery && (
           <DashboardTab health={health} loading={healthLoading} jobs={jobs || []} connections={connections} vmNamesByConn={vmNamesByConn} onSyncJob={handleSyncJob} />
@@ -913,6 +926,8 @@ export default function SiteRecoveryPage() {
         {tab === 5 && (
           <SimulationTab connections={connections} isEnterprise={isEnterprise} />
         )}
+
+        </MoaviEnterpriseModule>
 
         {/* Dialogs */}
         <GuestFailoverDialog
