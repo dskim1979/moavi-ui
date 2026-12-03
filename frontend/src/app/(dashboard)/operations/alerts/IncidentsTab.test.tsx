@@ -135,6 +135,14 @@ describe('alert incident parts', () => {
     expect(screen.queryByRole('button', { name: 'View availability' })).toBeNull()
   })
 
+  // MOAVI: a hardware (BMC) alert lives outside the alert engine, so it cannot seed an incident
+  it('offers no incident on a hardware (BMC) alert', () => {
+    renderWithProviders(
+      <IncidentButtons alert={{ id: 'bmc-san:ctrl-a:psu1', type: 'hardware', connection_id: '' }} summary={undefined} canManage onOpen={vi.fn()} onAvailability={vi.fn()} />,
+    )
+    expect(screen.queryByRole('button', { name: 'Open an incident' })).toBeNull()
+  })
+
   // MOAVI: the availability page is off the menu, so an outage alert offers no link to it
   it('offers no availability link, the page being off the MOAVI menu', () => {
     renderWithProviders(

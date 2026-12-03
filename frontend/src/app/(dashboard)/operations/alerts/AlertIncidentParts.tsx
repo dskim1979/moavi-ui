@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Box, Chip, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material'
 
 import { STATUS_COLOR } from '@/components/incidents/IncidentHeader'
+import { isBmcAlertId } from '@/components/moavi/moaviBmcAck' // MOAVI: 하드웨어 경보
 import { errorMessageOf } from '@/lib/api/fetchJsonSafe'
 import type { IncidentSummary } from '@/lib/incidents/types'
 
@@ -106,7 +107,7 @@ export function IncidentButtons({ alert, summary, canManage, onOpen, onAvailabil
   return (
     <>
       <Box sx={ACTION_SLOT_SX}>
-        {!summary && canManage && (
+        {!summary && canManage && !isBmcAlertId(alert.id) && ( /* MOAVI: 하드웨어(BMC) 경보는 엔진 경보가 아니라 인시던트로 묶을 수 없음 */
           <Tooltip title={t('open')}>
             <IconButton size='small' aria-label={t('open')} onClick={() => onOpen(null, alert.id)}>
               <i className='ri-alarm-warning-line' aria-hidden='true' />
