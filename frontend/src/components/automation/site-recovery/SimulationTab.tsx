@@ -2,7 +2,7 @@
 
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 
@@ -36,6 +36,21 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip as RTooltip, ReferenceLine, Cell }
 import ChartContainer from '@/components/ChartContainer'
 
 import { formatBytes } from '@/utils/format'
+import { MOAVI_BLUE } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+
+// MOAVI: 장애 시뮬레이션 안내 글 (화면 언어)
+const SIM_TEXT = {
+  ko: {
+    title: '장애 시뮬레이션', body: '노드(또는 데이터센터)를 눌러 장애를 가정하면, VM 이 어디로 옮겨지고 남은 자원이 버틸 수 있는지 미리 봅니다. 실제 서버에는 아무 일도 일어나지 않습니다.',
+    reset: '모두 되돌리기', running: (n: number) => `노드 ${n}대 장애 가정 중`, healthy: '장애 가정 없음', normal: '정상',
+  },
+  en: {
+    title: 'Failure simulation', body: 'Click a node (or datacenter) to assume it fails and preview where its VMs would go and whether the remaining capacity holds. Nothing happens to the real servers.',
+    reset: 'Reset all', running: (n: number) => `${n} node${n === 1 ? '' : 's'} assumed down`, healthy: 'No failure assumed', normal: 'Online',
+  },
+}
+const SIM_RED = '#E24B4A'
+const SIM_GREEN = '#1D9E75'
 import { computeDrsHealthScore, type DrsHealthBreakdown } from '@/lib/utils/drs-health'
 
 // ── Types ────────────────────────────────────────────────────────
@@ -175,7 +190,7 @@ function SummaryBar({ hosts, totalHosts, avgCpu, avgMem, vms, failedCount, cephW
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      <Paper sx={{ px: 2.5, py: 1.5, display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: failedCount > 0 ? 'repeat(4, 1fr) auto' : 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper', '& > * + *': { borderLeft: { md: 1 }, borderColor: { md: 'divider' } } }}>
         <StatChip
           icon="ri-server-line"
           label={t('siteRecovery.simulation.hosts')}
@@ -201,16 +216,17 @@ function SummaryBar({ hosts, totalHosts, avgCpu, avgMem, vms, failedCount, cephW
           color={theme.palette.text.primary}
         />
         {failedCount > 0 && (
+          <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1.5 }}>
           <Chip
             size="small"
             icon={<i className="ri-alert-line" style={{ fontSize: 14 }} />}
             label={t('siteRecovery.simulation.nodesDown', { count: failedCount })}
             color="error"
-            variant="outlined"
-            sx={{ ml: 'auto' }}
+            sx={{ fontWeight: 600 }}
           />
+          </Box>
         )}
-      </Paper>
+      </Box>
       {cephWarning && (
         <Alert severity="warning" icon={<i className="ri-database-2-line" style={{ fontSize: 20 }} />} sx={{ py: 0.5 }}>
           <Typography variant="body2">{cephWarning}</Typography>
@@ -222,12 +238,16 @@ function SummaryBar({ hosts, totalHosts, avgCpu, avgMem, vms, failedCount, cephW
 
 function StatChip({ icon, label, value, color }: { icon: string; label: string; value: string; color: string }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      <i className={icon} style={{ fontSize: 16, opacity: 0.5 }} />
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, color, fontFamily: 'JetBrains Mono, monospace' }}>
-        {value}
-      </Typography>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5 }}>
+      <Box sx={{ width: 34, height: 34, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(MOAVI_BLUE, 0.1), color: MOAVI_BLUE, flexShrink: 0 }}>
+        <i className={icon} style={{ fontSize: 18 }} aria-hidden="true" />
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{label}</Typography>
+        <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color }}>
+          {value}
+        </Typography>
+      </Box>
     </Box>
   )
 }
@@ -240,6 +260,7 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
 }) {
   const t = useTranslations()
   const theme = useTheme()
+  const SIMT = SIM_TEXT[useLocale() === 'en' ? 'en' : 'ko']
 
   const memPct = node.maxmem > 0 ? Math.round(node.mem / node.maxmem * 100) : 0
   const cpuPct = Math.round(node.cpu)
@@ -254,16 +275,20 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
         cursor: 'pointer',
         position: 'relative',
         overflow: 'hidden',
+        borderRadius: 2.5,
+        boxShadow: 'none',
         border: '1px solid',
         borderColor: node.isFailed
-          ? theme.palette.error.main
+          ? alpha(SIM_RED, 0.6)
           : 'divider',
+        borderTop: `3px solid ${node.isFailed ? SIM_RED : SIM_GREEN}`,
         transition: 'all 0.2s ease',
         '&:hover': {
           borderColor: node.isFailed
-            ? theme.palette.error.light
-            : theme.palette.primary.main,
-          boxShadow: theme.shadows[3],
+            ? SIM_RED
+            : alpha(MOAVI_BLUE, 0.6),
+          borderTopColor: node.isFailed ? SIM_RED : SIM_GREEN,
+          boxShadow: `0 4px 14px ${alpha(node.isFailed ? SIM_RED : MOAVI_BLUE, 0.14)}`,
         },
       }}
     >
@@ -272,7 +297,8 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
         <Box sx={{
           position: 'absolute',
           inset: 0,
-          bgcolor: alpha(theme.palette.error.main, 0.08),
+          bgcolor: alpha(SIM_RED, 0.07),
+          backgroundImage: `repeating-linear-gradient(135deg, ${alpha(SIM_RED, 0.07)} 0 10px, transparent 10px 20px)`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -280,7 +306,9 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
           zIndex: 1,
           backdropFilter: 'blur(1px)',
         }}>
-          <i className="ri-close-circle-line" style={{ fontSize: 36, color: theme.palette.error.main }} />
+          <Box sx={{ width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(SIM_RED, 0.14) }}>
+            <i className="ri-shut-down-line" style={{ fontSize: 28, color: SIM_RED }} />
+          </Box>
           <Typography variant="subtitle2" color="error" sx={{ fontWeight: 700, mt: 0.5 }}>
             {t('siteRecovery.simulation.failed')}
           </Typography>
@@ -296,18 +324,19 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         borderBottom: '1px solid',
         borderColor: 'divider',
-        bgcolor: node.isFailed
-          ? alpha(theme.palette.error.main, 0.04)
-          : alpha(theme.palette.primary.main, 0.03),
+        bgcolor: 'transparent',
       }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <i className="ri-server-line" style={{ fontSize: 14, opacity: 0.6 }} />
-          <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+          <i className="ri-server-line" style={{ fontSize: 15, color: node.isFailed ? SIM_RED : MOAVI_BLUE }} />
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.85rem' }} noWrap>
             {node.name}
           </Typography>
         </Box>
         {!node.isFailed && (
-          <i className="ri-checkbox-circle-fill" style={{ fontSize: 16, color: theme.palette.success.main }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.9, py: 0.2, borderRadius: 5, bgcolor: alpha(SIM_GREEN, 0.12) }}>
+            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: SIM_GREEN }} />
+            <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: SIM_GREEN }}>{SIMT.normal}</Typography>
+          </Box>
         )}
       </Box>
 
@@ -733,6 +762,7 @@ function AffectedVMsTable({ redistributed, lost }: { redistributed: SimVM[]; los
 
 export default function SimulationTab({ connections, isEnterprise }: SimulationTabProps) {
   const t = useTranslations()
+  const SIMT = SIM_TEXT[useLocale() === 'en' ? 'en' : 'ko']
 
   const [selectedClusterId, setSelectedClusterId] = useState<string>('')
   const [failedNodes, setFailedNodes] = useState<Set<string>>(new Set())
@@ -1135,8 +1165,31 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      {/* Cluster selector */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      {/* MOAVI: 안내 + 클러스터 고르기 */}
+      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, px: 2, py: 1.5, bgcolor: alpha(MOAVI_BLUE, 0.05), borderBottom: 1, borderColor: 'divider' }}>
+        <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(MOAVI_BLUE, 0.12), color: MOAVI_BLUE, flexShrink: 0 }}>
+          <i className="ri-flask-line" style={{ fontSize: 19 }} aria-hidden="true" />
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>{SIMT.title}</Typography>
+          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{SIMT.body}</Typography>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, alignSelf: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: alpha(failedNodes.size > 0 ? SIM_RED : SIM_GREEN, 0.12) }}>
+            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: failedNodes.size > 0 ? SIM_RED : SIM_GREEN }} />
+            <Typography sx={{ fontSize: '0.74rem', fontWeight: 600, color: failedNodes.size > 0 ? SIM_RED : SIM_GREEN }}>
+              {failedNodes.size > 0 ? SIMT.running(failedNodes.size) : SIMT.healthy}
+            </Typography>
+          </Box>
+          {failedNodes.size > 0 && (
+            <Button size="small" startIcon={<i className="ri-restart-line" />} onClick={() => setFailedNodes(new Set())} sx={{ textTransform: 'none' }}>
+              {SIMT.reset}
+            </Button>
+          )}
+        </Box>
+      </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', px: 2, py: 1.5 }}>
         <FormControl size="small" sx={{ minWidth: 280 }}>
           <InputLabel>{t('siteRecovery.simulation.selectCluster')}</InputLabel>
           <Select
@@ -1185,11 +1238,12 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
           />
         )}
       </Box>
+      </Box>
 
       {/* Empty state */}
       {!selectedClusterId && (
-        <Paper sx={{ p: 6, textAlign: 'center' }}>
-          <i className="ri-test-tube-line" style={{ fontSize: 48, opacity: 0.2 }} />
+        <Paper variant="outlined" sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, borderStyle: 'dashed' }}>
+          <i className="ri-flask-line" style={{ fontSize: 48, color: MOAVI_BLUE, opacity: 0.35 }} />
           <Typography color="text.secondary" sx={{ mt: 1 }}>
             {t('siteRecovery.simulation.noSimulation')}
           </Typography>
@@ -1223,13 +1277,13 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
                 if (dcNodes.length === 0) return null
                 const allFailed = dcNodes.every(n => n.isFailed)
                 return (
-                  <Box key={dcName}>
+                  <Box key={dcName} sx={{ border: 1, borderColor: allFailed ? alpha(SIM_RED, 0.5) : 'divider', borderRadius: 3, p: 2, bgcolor: allFailed ? alpha(SIM_RED, 0.03) : alpha(MOAVI_BLUE, 0.02) }}>
                     <Box sx={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                       mb: 1.5, px: 0.5,
                     }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <i className="ri-building-line" style={{ fontSize: 18, opacity: 0.6 }} />
+                        <i className="ri-building-2-line" style={{ fontSize: 18, color: allFailed ? SIM_RED : MOAVI_BLUE }} />
                         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                           {dcName}
                         </Typography>
