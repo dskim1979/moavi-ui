@@ -1,16 +1,23 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+// MOAVI: 복구 계획 탭 — MOAVI 엔터프라이즈 디자인 (로직·동작 규칙은 원래대로)
+//  목록: 계획 카드 격자 — 상태 색 띠 · 이름 · 양 끝 엔진이 붙은 원본 → 대상 · 등급별 VM 수 · 마지막 테스트 · 테스트 진행/정리 대기 · 상태
+//  계획 창: 원본 → 대상 미니 토폴로지 · 부팅 순서 단계(1 핵심 → 2 중요 → 3 표준) · 실행 기록 타임라인(화면 언어, 부팅 스크린샷)
+//          동작 버튼은 위험도별 색 — 페일오버 빨강, 테스트 페일오버 파랑, 정리 주황
+
+import { useMemo, useState } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Collapse, Dialog, DialogActions, DialogContent,
-  DialogContentText, DialogTitle, Divider,
-  IconButton, Stack, Tooltip, Typography, alpha, useTheme
+  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent,
+  DialogContentText, DialogTitle,
+  IconButton, Stack, Tooltip, Typography, alpha
 } from '@mui/material'
 
 import EmptyState from '@/components/EmptyState'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrTopology'
+import { srAgo, srDuration } from '@/components/moavi/enterprise/srDashboard'
 
 import ExecutionScreenshots from './ExecutionScreenshots'
 
@@ -32,6 +39,24 @@ function daysSince(dateStr: string | null): number | null {
 
   return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)
 }
+
+// MOAVI: 계획 상태 색 (카드 띠·토폴로지 연결선)
+const PLAN_TONE: Record<RecoveryPlanStatus, string> = {
+  ready: '#1D9E75', degraded: '#EF9F27', executing: '#1668E3', failed: '#E24B4A', not_ready: '#888780',
+  failed_over: '#E24B4A', partially_failed_over: '#EF9F27', failing_back: '#1668E3',
+}
+const PLAN_LINK: Record<RecoveryPlanStatus, LinkState> = {
+  ready: 'ok', degraded: 'degraded', executing: 'syncing', failed: 'error', not_ready: 'paused',
+  failed_over: 'paused', partially_failed_over: 'degraded', failing_back: 'syncing',
+}
+const TIER_TONE = { 1: '#E24B4A', 2: '#EF9F27', 3: '#888780' } as const
+
+// MOAVI: 실행 기록의 유형·결과 (화면 언어)
+const EXEC_TEXT = {
+  ko: { test: '테스트 페일오버', failover: '페일오버', failback: '페일백', running: '진행 중', completed: '완료', failed: '실패', cancelled: '취소됨', scope: (n: number) => `VM ${n}만`, took: (d: string) => `${d} 걸림` },
+  en: { test: 'Test failover', failover: 'Failover', failback: 'Failback', running: 'Running', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled', scope: (n: number) => `VM ${n} only`, took: (d: string) => `took ${d}` },
+}
+const EXEC_TONE: Record<string, string> = { completed: '#1D9E75', failed: '#E24B4A', running: '#1668E3', cancelled: '#888780' }
 
 // ── Sub-components ─────────────────────────────────────────────────────
 
@@ -68,117 +93,80 @@ const PlanEngineGlyphs = ({ engines, size = 14 }: { engines: StorageEngine[]; si
   </Box>
 )
 
-// PlanIcon opens a row with the same pictogram as the Recovery Plans tab; the status has its own chip.
+// PlanIcon opens the dialog title with the same pictogram as the Recovery Plans tab.
 const PlanIcon = () => <i className='ri-file-shield-2-line' style={{ fontSize: 18, opacity: 0.8, flexShrink: 0 }} />
 
-const TierSummary = ({ vms, t }: { vms: RecoveryPlan['vms']; t: any }) => {
-  const tiers = [1, 2, 3] as const
-  const counts = tiers.map(tier => vms.filter(v => v.tier === tier).length)
+const tierLabel = (tier: 1 | 2 | 3, t: any) => ({ 1: t('siteRecovery.plans.tierCritical'), 2: t('siteRecovery.plans.tierImportant'), 3: t('siteRecovery.plans.tierStandard') })[tier]
 
-  return (
-    <Box sx={{ display: 'flex', gap: 1.5 }}>
-      {tiers.map((tier, i) => counts[i] > 0 && (
-        <Box key={tier} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Chip
-            size='small'
-            label={`T${tier}`}
-            sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700 }}
-            color={tier === 1 ? 'error' : tier === 2 ? 'warning' : 'default'}
-            variant='outlined'
-          />
-          <Typography variant='caption' sx={{ fontWeight: 600 }}>{counts[i]}</Typography>
+// MOAVI: 등급별 VM 수 (핵심·중요·표준)
+const TierChips = ({ vms, t }: { vms: RecoveryPlan['vms']; t: any }) => (
+  <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+    {([1, 2, 3] as const).map(tier => {
+      const n = vms.filter(v => v.tier === tier).length
+      if (!n) return null
+      return (
+        <Box key={tier} component='span' sx={{ fontSize: '0.7rem', fontWeight: 600, px: 0.9, py: 0.1, borderRadius: 5, color: TIER_TONE[tier], bgcolor: alpha(TIER_TONE[tier], 0.12) }}>
+          {tierLabel(tier, t)} {n}
         </Box>
-      ))}
-    </Box>
-  )
-}
+      )
+    })}
+  </Box>
+)
 
-// The list is one CSS grid: the header and every row are subgrids of it, so
-// a column is as wide as its widest cell across ALL rows and the cells line
-// up whatever a single row carries (the "cleanup pending" chip used to push
-// the source and destination of its own row to the left). Columns: pictogram,
-// name, source and destination, tiers, last test, active-test chip, status.
-const planGridColumns = 'auto minmax(0, 3fr) minmax(0, 3fr) auto minmax(90px, auto) auto auto'
-const planGridRow = { display: 'grid', gridColumn: '1 / -1', gridTemplateColumns: 'subgrid', alignItems: 'center' } as const
-
-const PlanRow = ({ plan, engines, onClick, t, connName }: { plan: RecoveryPlan; engines: StorageEngine[]; onClick: () => void; t: any; connName: (id: string) => string }) => {
+// MOAVI: 계획 카드
+const PlanCard = ({ plan, engines, onClick, t, connName }: { plan: RecoveryPlan; engines: StorageEngine[]; onClick: () => void; t: any; connName: (id: string) => string }) => {
+  const en = useLocale() === 'en'
   const daysSinceTest = daysSince(plan.last_test)
   const testWarning = daysSinceTest === null || daysSinceTest > 30
+  const tone = PLAN_TONE[plan.status] || '#888780'
 
   return (
     <Box
       onClick={onClick}
       sx={{
-        ...planGridRow, px: 2, py: 1.25,
-        cursor: 'pointer', transition: 'all 0.15s ease', borderRadius: 1,
-        '&:hover': { bgcolor: 'action.hover' }
+        cursor: 'pointer', minWidth: 0, bgcolor: 'background.paper', px: 1.75, py: 1.4,
+        border: 1, borderColor: 'divider', borderLeft: `3px solid ${tone}`, borderRadius: '0 10px 10px 0',
+        transition: 'border-color .15s, background-color .15s',
+        '&:hover': { borderColor: alpha(tone, 0.6), borderLeftColor: tone, bgcolor: 'action.hover' },
       }}
     >
-      {/* Plan pictogram, same as the tab */}
-      <PlanIcon />
-
-      {/* Name + description */}
-      <Box sx={{ minWidth: 0 }}>
-        <Typography variant='body2' sx={{ fontWeight: 600, lineHeight: 1.3 }} noWrap>{plan.name}</Typography>
-        {plan.description && (
-          <Typography variant='caption' sx={{ color: 'text.secondary', lineHeight: 1.2 }} noWrap>{plan.description}</Typography>
-        )}
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.3 }} noWrap>{plan.name}</Typography>
+          {plan.description && <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.3 }} noWrap>{plan.description}</Typography>}
+        </Box>
+        <PlanStatusBadge status={plan.status} t={t} />
       </Box>
 
       {/* Source → Destination, each end carrying the engine glyph(s) */}
-      <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, minWidth: 0, whiteSpace: 'nowrap' }}>
         <PlanEngineGlyphs engines={engines} />
-        <Typography variant='caption' sx={{ color: 'text.secondary' }} noWrap>{connName(plan.source_cluster)}</Typography>
+        <Typography variant='caption' sx={{ color: 'text.secondary', minWidth: 0 }} noWrap>{connName(plan.source_cluster)}</Typography>
         <Typography variant='caption' sx={{ color: 'text.disabled' }}>→</Typography>
         <PlanEngineGlyphs engines={engines} />
-        <Typography variant='caption' sx={{ color: 'text.secondary' }} noWrap>{connName(plan.target_cluster)}</Typography>
+        <Typography variant='caption' sx={{ color: 'text.secondary', minWidth: 0 }} noWrap>{connName(plan.target_cluster)}</Typography>
       </Box>
 
-      {/* Tier summary */}
-      <Box>
-        <TierSummary vms={plan.vms} t={t} />
+      <Box sx={{ mt: 0.9 }}>
+        <TierChips vms={plan.vms} t={t} />
       </Box>
 
-      {/* Last test */}
-      <Box sx={{ textAlign: 'right' }}>
-        <Typography variant='caption' sx={{
-          color: testWarning ? 'warning.main' : 'text.secondary',
-          fontWeight: testWarning ? 600 : 400,
-          fontSize: '0.7rem'
-        }}>
-          {plan.last_test
-            ? `${daysSinceTest}d`
-            : t('siteRecovery.plans.neverTested')}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.9, flexWrap: 'wrap' }}>
+        <Typography variant='caption' sx={{ color: testWarning ? 'warning.main' : '#0F6E56', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 0.4 }}>
+          <i className={testWarning ? 'ri-alert-line' : 'ri-checkbox-circle-line'} style={{ fontSize: 13 }} />
+          {plan.last_test ? `${t('siteRecovery.plans.lastTest')} ${srAgo(plan.last_test, en)}` : t('siteRecovery.plans.neverTested')}
         </Typography>
-        {testWarning && (
-          <Box sx={{ color: 'warning.main', fontSize: '0.6rem', lineHeight: 1.2 }}>
-            <i className='ri-alert-line' />
-          </Box>
-        )}
-      </Box>
-
-      {/* Active test: while the plan is executing the test is still running;
-          once it finishes, active_test_execution_id alone means cleanup is due.
-          The cell is always there so the status column stays put. */}
-      <Box>
+        {/* Active test: while the plan is executing the test is still running;
+            once it finishes, active_test_execution_id alone means cleanup is due. */}
         {plan.active_test_execution_id && (
           plan.status === 'executing' ? (
-            <Chip size='small' color='info' variant='outlined'
-              icon={<i className='ri-test-tube-line' />}
-              label={t('siteRecovery.plans.testRunning')}
-              sx={{ height: 22, fontSize: '0.65rem' }} />
+            <Chip size='small' color='info' variant='outlined' icon={<i className='ri-test-tube-line' />}
+              label={t('siteRecovery.plans.testRunning')} sx={{ height: 22, fontSize: '0.65rem', ml: 'auto' }} />
           ) : (
-            <Chip size='small' color='warning' variant='outlined'
-              icon={<i className='ri-eraser-line' />}
-              label={t('siteRecovery.plans.cleanupPending')}
-              sx={{ height: 22, fontSize: '0.65rem' }} />
+            <Chip size='small' color='warning' variant='outlined' icon={<i className='ri-eraser-line' />}
+              label={t('siteRecovery.plans.cleanupPending')} sx={{ height: 22, fontSize: '0.65rem', ml: 'auto' }} />
           )
         )}
-      </Box>
-
-      {/* Status */}
-      <Box>
-        <PlanStatusBadge status={plan.status} t={t} />
       </Box>
     </Box>
   )
@@ -205,15 +193,15 @@ interface RecoveryPlansTabProps {
 }
 
 export default function RecoveryPlansTab({
-  plans, loading, history, historyLoading,
+  plans, loading, history,
   selectedPlanId, onSelectPlan,
   onTestFailover, onFailover, onFailback, onEditPlan, onDeletePlan, onCleanupTest, onHistoryCleared,
   connections, jobs = []
 }: RecoveryPlansTabProps) {
   const t = useTranslations()
-  const theme = useTheme()
+  const en = useLocale() === 'en'
+  const X = EXEC_TEXT[en ? 'en' : 'ko']
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [expandedTiers, setExpandedTiers] = useState<Set<number>>(new Set([1, 2, 3]))
   const [confirmClearHistory, setConfirmClearHistory] = useState(false)
 
   const selected = useMemo(() => (plans || []).find(p => p.id === selectedPlanId), [plans, selectedPlanId])
@@ -264,17 +252,6 @@ export default function RecoveryPlansTab({
     onSelectPlan(null)
   }
 
-  const toggleTier = (tier: number) => {
-    setExpandedTiers(prev => {
-      const next = new Set(prev)
-
-      if (next.has(tier)) next.delete(tier)
-      else next.add(tier)
-
-      return next
-    })
-  }
-
   const handleClearHistory = async () => {
     setConfirmClearHistory(false)
 
@@ -288,7 +265,7 @@ export default function RecoveryPlansTab({
     return (
       <Stack spacing={2}>
         {[1, 2].map(i => (
-          <Card key={i} variant='outlined' sx={{ borderRadius: 2, height: 120 }}>
+          <Card key={i} variant='outlined' sx={{ borderRadius: 3, height: 120 }}>
             <CardContent><Typography color='text.secondary'>{t('common.loading')}</Typography></CardContent>
           </Card>
         ))}
@@ -296,9 +273,13 @@ export default function RecoveryPlansTab({
     )
   }
 
+  const sectionTitle = (text: string) => (
+    <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'text.secondary' }}>{text}</Typography>
+  )
+
   return (
     <Box>
-      {/* Plan Cards Grid */}
+      {/* MOAVI: 계획 카드 격자 */}
       {(plans || []).length === 0 ? (
         <EmptyState
           icon=''
@@ -307,44 +288,15 @@ export default function RecoveryPlansTab({
           size='large'
         />
       ) : (
-        <Card variant='outlined' sx={{ borderRadius: 2, display: 'grid', gridTemplateColumns: planGridColumns, columnGap: 2 }}>
-          {/* Header: one cell per column, the pictogram and chip cells stay empty */}
-          <Box sx={{ ...planGridRow, px: 2, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
-            <Box />
-            <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-              {t('siteRecovery.plans.planName')}
-            </Typography>
-            <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-              {t('siteRecovery.plans.sourceDestination')}
-            </Typography>
-            <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-              VMs
-            </Typography>
-            <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem', textAlign: 'right' }}>
-              {t('siteRecovery.plans.lastTest')}
-            </Typography>
-            <Box />
-            <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-              {t('common.status')}
-            </Typography>
-          </Box>
-          {/* Rows */}
-          {(plans || []).map((p, i) => (
-            <Fragment key={p.id}>
-              {i > 0 && <Divider sx={{ gridColumn: '1 / -1' }} />}
-              <PlanRow plan={p} engines={planEngines(p, jobs)} onClick={() => openPlan(p.id)} t={t} connName={connName} />
-            </Fragment>
+        <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(320px, 1fr))' } }}>
+          {(plans || []).map(p => (
+            <PlanCard key={p.id} plan={p} engines={planEngines(p, jobs)} onClick={() => openPlan(p.id)} t={t} connName={connName} />
           ))}
-        </Card>
+        </Box>
       )}
 
-      {/* Plan details. A centred dialog rather than the 420 px side drawer this
-          replaces: the guest list, the execution history and its boot
-          screenshots each want width, and stacking them in one narrow column
-          made the panel an endless scroll where nothing could be read (ui#958
-          feedback). Same shell as the replication job details. Below sm the
-          Paper takes the whole screen, where a centred box would only lose its
-          margins. */}
+      {/* Plan details: a centred dialog (the guest list, the execution history and
+          its boot screenshots each want width). Below sm the Paper takes the whole screen. */}
       <Dialog
         open={drawerOpen}
         onClose={closeDrawer}
@@ -367,9 +319,7 @@ export default function RecoveryPlansTab({
           </Box>
         ) : (
           <>
-            {/* The shared dialog header, as everywhere else in the app. The
-                description rides with the name on one line rather than taking
-                a second: it is a subtitle, not a paragraph. */}
+            {/* The shared dialog header, as everywhere else in the app. */}
             <AppDialogTitle icon={<PlanIcon />} onClose={closeDrawer}>
               <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0, maxWidth: '100%' }}>
                 <Box component='span' sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -384,22 +334,33 @@ export default function RecoveryPlansTab({
             </AppDialogTitle>
 
             <Box sx={{ px: 2.5, pb: 1, pt: 0.5, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-              {/* Route and status on one strip: the status chip used to be
-                  stretched edge to edge by the drawer's flex column, which
-                  turned a chip into a banner. */}
-              <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'action.hover', mb: sharedWith.length > 0 ? 0.75 : 2, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <PlanEngineGlyphs engines={planEngines(selected, jobs)} size={16} />
-                <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {connName(selected.source_cluster)}
-                </Typography>
-                <Box aria-hidden component='i' className='ri-arrow-right-line' sx={{ color: 'text.disabled' }} />
-                <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {connName(selected.target_cluster)}
-                </Typography>
-                <Box sx={{ ml: 'auto' }}>
-                  <PlanStatusBadge status={selected.status} t={t} />
-                </Box>
-              </Box>
+              {/* MOAVI: 원본 → 대상 미니 토폴로지 + 상태 */}
+              {(() => {
+                const engines = planEngines(selected, jobs)
+                const end = (label: string, name: string, accent: string) => (
+                  <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 8px 8px', px: 1.25, py: 0.9, minWidth: 0, bgcolor: 'background.paper' }}>
+                    <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                      <PlanEngineGlyphs engines={engines} size={16} />
+                      <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+                    </Box>
+                  </Box>
+                )
+                return (
+                  <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
+                    mb: sharedWith.length > 0 ? 0.75 : 2,
+                    gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, max-content) minmax(80px, 1fr) minmax(0, max-content) auto' } }}>
+                    {end(t('siteRecovery.protection.source'), connName(selected.source_cluster), '#1668E3')}
+                    <Box data-testid='sr-plan-flow' data-state={PLAN_LINK[selected.status] || 'paused'} sx={{ minWidth: 0 }}>
+                      <FlowLine state={PLAN_LINK[selected.status] || 'paused'} height={24} compact />
+                    </Box>
+                    {end(t('siteRecovery.protection.target'), connName(selected.target_cluster), '#1D9E75')}
+                    <Box sx={{ justifySelf: { xs: 'start', sm: 'end' } }}>
+                      <PlanStatusBadge status={selected.status} t={t} />
+                    </Box>
+                  </Box>
+                )
+              })()}
 
               {selectedOrphan && (
                 <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-link-unlink' />}>{t('siteRecovery.orphan.planHint')}</Alert>
@@ -412,94 +373,60 @@ export default function RecoveryPlansTab({
                 </Typography>
               )}
 
-              {/* Two columns from md up: the guests on the left, the history on
-                  the right. Each scrolls with the body, which keeps the action
-                  footer in view however long the history gets. */}
-              <Box sx={{
-                flex: 1, minHeight: 0, overflow: 'auto',
-                display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
-                columnGap: 3, rowGap: 2, alignContent: 'start'
-              }}>
-                <Box sx={{ minWidth: 0 }}>
-                  {/* minHeight matches the history header, whose icon button
-                      makes its row taller: without it the two column titles
-                      sit on different baselines. */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 34, mb: 0.5 }}>
-                    <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, display: 'block' }}>
-                      {t('siteRecovery.dashboard.protectedVms')}
-                    </Typography>
-                  </Box>
-                  {/* VMs grouped by tier */}
-                  {([1, 2, 3] as const).map(tier => {
-                    const tierVms = selected.vms.filter(v => v.tier === tier)
-
-                    if (tierVms.length === 0) return null
-
-                    const tierLabels = { 1: t('siteRecovery.plans.tierCritical'), 2: t('siteRecovery.plans.tierImportant'), 3: t('siteRecovery.plans.tierStandard') }
-                    const tierColors = { 1: 'error', 2: 'warning', 3: 'default' } as const
-
-                    return (
-                      <Box key={tier} sx={{ mb: 1.5 }}>
-                        <Box
-                          onClick={() => toggleTier(tier)}
-                          sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer', py: 0.75 }}
-                        >
-                          <i className={expandedTiers.has(tier) ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />
-                          <Chip size='small' label={`Tier ${tier}`} color={tierColors[tier]} variant='outlined' sx={{ height: 20, fontSize: '0.65rem' }} />
-                          <Typography variant='caption' sx={{ fontWeight: 600 }}>
-                            {tierLabels[tier]} ({tierVms.length})
-                          </Typography>
-                        </Box>
-                        <Collapse in={expandedTiers.has(tier)}>
-                          <Stack spacing={0.5} sx={{ pl: 4, pt: 0.5, maxWidth: 420 }}>
-                            {tierVms.sort((a, b) => a.boot_order - b.boot_order).map(vm => (
-                              <Box key={vm.vm_id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, py: 0.5 }}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                                  <Typography variant='caption' sx={{ color: 'text.secondary', width: 20, textAlign: 'center', flexShrink: 0 }}>
-                                    #{vm.boot_order}
-                                  </Typography>
-                                  <Typography variant='body2' sx={{ fontWeight: 500, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {vm.vm_name}
-                                  </Typography>
+              <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2.25 }}>
+                {/* MOAVI: 부팅 순서 — 등급별 단계 (1 핵심 → 2 중요 → 3 표준), 단계 안은 boot_order 순 */}
+                <Box>
+                  <Box sx={{ mb: 1 }}>{sectionTitle(t('siteRecovery.dashboard.protectedVms'))}</Box>
+                  <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 1, flexDirection: { xs: 'column', md: 'row' } }}>
+                    {(([1, 2, 3] as const).filter(tier => selected.vms.some(v => v.tier === tier))).map((tier, i) => {
+                      const tierVms = selected.vms.filter(v => v.tier === tier).sort((a, b) => a.boot_order - b.boot_order)
+                      return (
+                        <Box key={tier} sx={{ display: 'contents' }}>
+                          {i > 0 && (
+                            <Box aria-hidden sx={{ alignSelf: 'center', color: 'text.disabled', transform: { xs: 'rotate(90deg)', md: 'none' } }}>
+                              <i className='ri-arrow-right-s-line' />
+                            </Box>
+                          )}
+                          <Box sx={{ flex: 1, minWidth: 0, border: 1, borderColor: alpha(TIER_TONE[tier], 0.45), borderRadius: 2, p: 1.25 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.75 }}>
+                              <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: TIER_TONE[tier], color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</Box>
+                              <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: TIER_TONE[tier] }}>{tierLabel(tier, t)}</Typography>
+                              <Typography variant='caption' sx={{ color: 'text.secondary' }}>({tierVms.length})</Typography>
+                            </Box>
+                            <Stack spacing={0.5}>
+                              {tierVms.map(vm => (
+                                <Box key={vm.vm_id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.5, border: 1, borderColor: 'divider', borderRadius: 1.5, minWidth: 0 }}>
+                                  <Typography variant='caption' sx={{ color: 'text.secondary', width: 22, textAlign: 'center', flexShrink: 0 }}>#{vm.boot_order}</Typography>
+                                  <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vm.vm_name}</Typography>
                                   {otherPlansByGuest.has(vm.vm_id) && (
-                                    <Chip
-                                      size='small'
-                                      variant='outlined'
+                                    <Chip size='small' variant='outlined'
                                       label={t('siteRecovery.plans.alsoInPlan', { plan: (otherPlansByGuest.get(vm.vm_id) || []).join(', ') })}
-                                      sx={{ height: 20, fontSize: '0.65rem', flexShrink: 0 }}
-                                    />
+                                      sx={{ height: 20, fontSize: '0.65rem', flexShrink: 0 }} />
                                   )}
                                   {/* The guest's own DR state (ui#943): failed over on its own,
                                       or on its way in or out, while the plan reads partial. */}
                                   {guestStateOf(selected, vm.vm_id) && (
-                                    <Chip
-                                      size='small'
+                                    <Chip size='small'
                                       color={guestStateOf(selected, vm.vm_id)?.state === 'failed_over' ? 'error' : 'warning'}
                                       label={t(GUEST_STATE_LABELS[guestStateOf(selected, vm.vm_id)!.state])}
-                                      sx={{ height: 20, fontSize: '0.65rem', flexShrink: 0 }}
-                                    />
+                                      sx={{ height: 20, fontSize: '0.65rem', flexShrink: 0 }} />
                                   )}
+                                  <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0, ml: 'auto' }}>VM {vm.vm_id}</Typography>
                                 </Box>
-                                <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }}>
-                                  VM {vm.vm_id}
-                                </Typography>
-                              </Box>
-                            ))}
-                          </Stack>
-                        </Collapse>
-                      </Box>
-                    )
-                  })}
+                              ))}
+                            </Stack>
+                          </Box>
+                        </Box>
+                      )
+                    })}
+                  </Box>
                 </Box>
 
-                {/* Execution History */}
+                {/* MOAVI: 실행 기록 타임라인 */}
                 {history && history.length > 0 && (
-                  <Box sx={{ minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 34, mb: 0.5 }}>
-                      <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, display: 'block' }}>
-                        {t('siteRecovery.plans.executionHistory')}
-                      </Typography>
+                  <Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                      {sectionTitle(t('siteRecovery.plans.executionHistory'))}
                       <IconButton
                         size='small'
                         color='inherit'
@@ -510,49 +437,42 @@ export default function RecoveryPlansTab({
                         <i className='ri-delete-bin-line' />
                       </IconButton>
                     </Box>
-                    <Stack spacing={0.5}>
-                      {history.slice(0, 10).map(exec => (
-                        <Box key={exec.id} sx={{
-                          py: 0.75, px: 1, borderRadius: 1,
-                          bgcolor: alpha(
-                            exec.status === 'completed' ? theme.palette.success.main :
-                            exec.status === 'failed' ? theme.palette.error.main :
-                            theme.palette.info.main, 0.05
-                          )
-                        }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                            <Box sx={{ minWidth: 0 }}>
-                              <Typography variant='body2' sx={{ fontWeight: 600, fontSize: '0.8rem', textTransform: 'capitalize' }}>
-                                {exec.type}
+                    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                      {history.slice(0, 10).map((exec, i) => {
+                        const tone = EXEC_TONE[exec.status] || '#888780'
+                        const took = exec.completed_at ? (Date.parse(exec.completed_at) - Date.parse(exec.started_at)) / 1000 : null
+                        return (
+                          <Box key={exec.id} sx={{ px: 1.5, py: 1, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                              <Box component='span' sx={{ fontSize: '0.7rem', fontWeight: 700, color: tone, bgcolor: alpha(tone, 0.12), px: 0.9, py: 0.15, borderRadius: 5 }}>
+                                {X[exec.status] || exec.status}
+                              </Box>
+                              <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                                {X[exec.type] || exec.type}{exec.scope_vmid ? ` · ${X.scope(exec.scope_vmid)}` : ''}
                               </Typography>
-                              <Typography variant='caption' sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
-                                {new Date(exec.started_at).toLocaleString()}
+                              <Typography variant='caption' sx={{ color: 'text.secondary' }} title={new Date(exec.started_at).toLocaleString()}>
+                                {new Date(exec.started_at).toLocaleString(en ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                {took != null && took > 0 ? ` · ${X.took(srDuration(took, en))}` : ''}
                               </Typography>
                             </Box>
-                            <Chip
-                              size='small'
-                              label={exec.status}
-                              color={exec.status === 'completed' ? 'success' : exec.status === 'failed' ? 'error' : 'info'}
-                              sx={{ height: 20, fontSize: '0.65rem', flexShrink: 0 }}
-                            />
+                            {exec.type === 'test' && (
+                              <ExecutionScreenshots
+                                executionId={exec.id}
+                                vmNameMap={Object.fromEntries((selected.vms || []).map(v => [v.vm_id, v.vm_name]))}
+                              />
+                            )}
                           </Box>
-                          {exec.type === 'test' && (
-                            <ExecutionScreenshots
-                              executionId={exec.id}
-                              vmNameMap={Object.fromEntries((selected.vms || []).map(v => [v.vm_id, v.vm_name]))}
-                            />
-                          )}
-                        </Box>
-                      ))}
-                    </Stack>
+                        )
+                      })}
+                    </Box>
                   </Box>
                 )}
               </Box>
             </Box>
 
-            {/* Actions keep their labels: unlike the job dialog's four icons,
-                these are the point of the screen and two of them are
-                destructive enough that a bare pictogram would be a trap. */}
+            {/* Actions keep their labels: these are the point of the screen and two of
+                them are destructive enough that a bare pictogram would be a trap.
+                MOAVI: 위험도별 색 — 페일오버 빨강, 테스트 페일오버 파랑, 정리 주황 */}
             <DialogActions sx={{ px: 2.5, pb: 2.5, pt: 1, gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {selectedOrphan ? (
                 <Button
@@ -566,11 +486,7 @@ export default function RecoveryPlansTab({
                 <>
                   <Tooltip title={t('siteRecovery.plans.failingBackTooltip')} arrow>
                     <span>
-                      <Button
-                        variant='outlined' size='small' color='error'
-                        startIcon={<i className='ri-delete-bin-line' />}
-                        disabled
-                      >
+                      <Button variant='outlined' size='small' color='error' startIcon={<i className='ri-delete-bin-line' />} disabled>
                         {t('common.delete')}
                       </Button>
                     </span>
@@ -608,6 +524,7 @@ export default function RecoveryPlansTab({
                       </Button>
                     </span>
                   </Tooltip>
+                  <Box sx={{ flex: 1 }} />
                   <Button
                     variant='outlined' size='small'
                     startIcon={<i className='ri-arrow-go-back-line' />}
@@ -622,7 +539,7 @@ export default function RecoveryPlansTab({
                   >
                     <span>
                       <Button
-                        variant='outlined' size='small'
+                        variant='outlined' size='small' color='primary'
                         startIcon={<i className='ri-test-tube-line' />}
                         onClick={() => { onTestFailover(selected.id); closeDrawer() }}
                         disabled={!!selected.active_test_execution_id || selected.status === 'executing' || selected.status === 'failed_over' || selected.status === 'partially_failed_over'}
@@ -649,7 +566,7 @@ export default function RecoveryPlansTab({
                   >
                     <span>
                       <Button
-                        variant='contained' size='small' color='warning'
+                        variant='contained' size='small' color='error'
                         startIcon={<i className='ri-shield-star-line' />}
                         onClick={() => { onFailover(selected.id); closeDrawer() }}
                         disabled={selected.status === 'failed_over'}
