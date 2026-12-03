@@ -4,6 +4,7 @@
 //  원본 사이트(왼쪽) → 연결선(복제 상태·마지막 동기화·RPO 목표·전송 속도) → DR 사이트(오른쪽)
 //  복제 작업을 '원본 → 대상' 쌍으로 묶음: 1쌍이면 큰 그림, 2쌍 이상이면 쌍별 줄(5개씩), 작업 없이 사이트만 있으면 사이트 카드
 //  사이트 이름·역할·상태와 숫자는 모두 복제 상태(health.sites)·작업(jobs)에서 옴
+//  아래 수치 띠(kpis): 보호 VM · RPO 준수 · 평균 RPO · 24시간 복제량 · 동시 실행 · 복제 오류 — 원 제품의 KPI 카드 7개 자리
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -13,7 +14,9 @@ import { useLocale } from 'next-intl'
 import { Box, IconButton, Typography, alpha, useTheme } from '@mui/material'
 
 import EngineGlyph from '@/components/automation/site-recovery/EngineGlyph'
-import type { ReplicationJob, SiteInfo, StorageEngine } from '@/lib/orchestrator/site-recovery.types'
+import type { ReplicationHealthKPIs, ReplicationJob, SiteInfo, StorageEngine } from '@/lib/orchestrator/site-recovery.types'
+
+import { srAgo, srBytes, srDuration } from './srDashboard'
 
 import { MOAVI_BLUE } from './MoaviEnterpriseModule'
 
@@ -95,6 +98,11 @@ const TEXT = {
     latency: (ms: string) => `지연 ${ms}ms`,
     pairs: (n: number) => `복제 경로 ${n}개`,
     prev: '이전', next: '다음',
+    k: {
+      vms: '보호 VM', rpo: 'RPO 준수', avgRpo: '평균 RPO', bytes: '24시간 복제량', running: '동시 실행', errors: '복제 오류',
+      unprot: (n: number) => (n ? `미보호 ${n}대` : '미보호 없음'), rpoHint: '목표를 지킨 작업 비율', target: (d: string) => `목표 ${d}`,
+      last: (a: string) => `마지막 ${a}`, busy: '실행 중', idle: '대기 중', day: '최근 24시간',
+    },
     ago: { now: '방금', s: (n: number) => `${n}초 전`, m: (n: number) => `${n}분 전`, h: (n: number) => `${n}시간 전`, d: (n: number) => `${n}일 전` },
     dur: { s: (n: number) => `${n}초`, m: (n: number) => `${n}분`, h: (n: number) => `${n}시간`, d: (n: number) => `${n}일` },
   },
@@ -113,6 +121,11 @@ const TEXT = {
     latency: (ms: string) => `${ms} ms latency`,
     pairs: (n: number) => `${n} replication paths`,
     prev: 'Previous', next: 'Next',
+    k: {
+      vms: 'Protected VMs', rpo: 'RPO compliance', avgRpo: 'Average RPO', bytes: 'Replicated 24 h', running: 'Running', errors: 'Errors',
+      unprot: (n: number) => (n ? `${n} unprotected` : 'none unprotected'), rpoHint: 'jobs meeting target', target: (d: string) => `target ${d}`,
+      last: (a: string) => `last ${a}`, busy: 'in progress', idle: 'idle', day: 'last 24 h',
+    },
     ago: { now: 'just now', s: (n: number) => `${n}s ago`, m: (n: number) => `${n}m ago`, h: (n: number) => `${n}h ago`, d: (n: number) => `${n}d ago` },
     dur: { s: (n: number) => `${n}s`, m: (n: number) => `${n}m`, h: (n: number) => `${n}h`, d: (n: number) => `${n}d` },
   },
@@ -309,10 +322,36 @@ export interface MoaviDrTopologyProps {
   latencyMs: number
   jobs?: ReplicationJob[]
   connections?: { id: string; name: string }[]
+  kpis?: ReplicationHealthKPIs
 }
 
-export default function MoaviDrTopology({ sites, connectivity, latencyMs, jobs, connections }: MoaviDrTopologyProps) {
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+/** 토폴로지 아래 수치 띠 */
+function KpiStrip({ kpis, jobs, L, en }: { kpis: ReplicationHealthKPIs; jobs: ReplicationJob[]; L: Text; en: boolean }) {
+  const rpo = Math.round(kpis.rpo_compliance || 0)
+  const target = strictestRpo(jobs)
+  const cell = (label: string, value: ReactNode, sub: string, color?: string) => (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{label}</Typography>
+      <Typography noWrap sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2, color: color || 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+      <Typography noWrap sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{sub}</Typography>
+    </Box>
+  )
+  const muted = (n: ReactNode) => <Box component='span' sx={{ fontSize: '0.85rem', fontWeight: 500, color: 'text.disabled' }}>{n}</Box>
+  return (
+    <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(6, minmax(0, 1fr))' }, mt: 2, pt: 1.75, borderTop: 1, borderColor: 'divider' }}>
+      {cell(L.k.vms, <>{kpis.protected_vms}{muted(` / ${kpis.protected_vms + kpis.unprotected_vms}`)}</>, L.k.unprot(kpis.unprotected_vms), undefined)}
+      {cell(L.k.rpo, `${rpo}%`, L.k.rpoHint, rpo >= 90 ? '#0F6E56' : rpo >= 70 ? '#854F0B' : '#A32D2D')}
+      {cell(L.k.avgRpo, kpis.avg_rpo_seconds > 0 ? duration(kpis.avg_rpo_seconds, L) : '—', target !== null ? L.k.target(srDuration(target, en)) : '\u00a0')}
+      {cell(L.k.bytes, kpis.replicated_bytes > 0 ? srBytes(kpis.replicated_bytes) : '—', kpis.last_sync ? L.k.last(srAgo(kpis.last_sync, en)) : '\u00a0')}
+      {cell(L.k.running, <>{kpis.concurrent_jobs}{muted(` / ${kpis.max_concurrent_jobs || '—'}`)}</>, kpis.concurrent_jobs > 0 ? L.k.busy : L.k.idle)}
+      {cell(L.k.errors, kpis.error_count, L.k.day, kpis.error_count > 0 ? '#A32D2D' : undefined)}
+    </Box>
+  )
+}
+
+export default function MoaviDrTopology({ sites, connectivity, latencyMs, jobs, connections, kpis }: MoaviDrTopologyProps) {
+  const en = useLocale() === 'en'
+  const L = TEXT[en ? 'en' : 'ko']
   const theme = useTheme()
   const [page, setPage] = useState(0)
   // '마지막 동기화 N분 전'이 멈춰 보이지 않게 30초마다 다시 그림
@@ -349,6 +388,7 @@ export default function MoaviDrTopology({ sites, connectivity, latencyMs, jobs, 
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: { xs: 1.75, sm: 2.25 }, bgcolor: theme.palette.mode === 'dark' ? alpha(MOAVI_BLUE, 0.05) : alpha(MOAVI_BLUE, 0.025) }}>
       {header}
       {body}
+      {kpis && <KpiStrip kpis={kpis} jobs={jobs || []} L={L} en={en} />}
     </Box>
   )
 
@@ -391,7 +431,7 @@ export default function MoaviDrTopology({ sites, connectivity, latencyMs, jobs, 
   const tgt = sitesMap.get(pair.target)
   const state = linkState(pair.jobs, connectivity, [src, tgt])
   return frame(
-    <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: '1fr', sm: 'minmax(170px, 230px) minmax(0, 1fr) minmax(170px, 230px)' } }}>
+    <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1.25, sm: 2 }, maxWidth: 980, mx: 'auto', gridTemplateColumns: { xs: '1fr', sm: 'minmax(170px, 240px) minmax(0, 1fr) minmax(170px, 240px)' } }}>
       <SiteCard site={src} id={pair.source} name={nameOf(pair.source)} side='source' jobs={pair.jobs} L={L} />
       <LinkInfo pair={pair} state={state} latencyMs={latencyMs} L={L} />
       <SiteCard site={tgt} id={pair.target} name={nameOf(pair.target)} side='target' jobs={pair.jobs} L={L} />

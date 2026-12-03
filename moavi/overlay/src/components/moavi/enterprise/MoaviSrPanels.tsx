@@ -1,0 +1,274 @@
+'use client'
+
+// MOAVI Site Recovery 대시보드 카드 — 원 제품 대시보드 본문(KPI 카드 7개·원형 차트·브라우저에 모은 대역폭·영어 활동 기록)을 대신함
+//  MoaviSrProtection  보호 상태: RPO 준수 링 + 작업 상태 막대 + VM 보호 범위 막대
+//  MoaviSrBandwidth   복제 대역폭: 서버의 동기화 기록(작업별 /replication/jobs/{id}/throughput?window=)으로 과거까지 — 24시간·7일·30일
+//  MoaviSrActivity    최근 활동: 엔진 기록을 화면 언어 문장으로 (srDashboard.srActivityText)
+//  MoaviSrFailedJobs  실패한 작업 (오류가 있을 때만): 오류·재시도 예정·지금 동기화
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useMemo, useState, type ReactNode } from 'react'
+
+import { useLocale, useTranslations } from 'next-intl'
+import useSWR from 'swr'
+
+import { Box, Button, ToggleButton, ToggleButtonGroup, Typography, alpha, useTheme } from '@mui/material'
+import { AreaChart, Area, CartesianGrid, Tooltip as RTooltip, XAxis, YAxis } from 'recharts'
+
+import ChartContainer from '@/components/ChartContainer'
+import type { JobStatusSummary, ReplicationActivity, ReplicationHealthKPIs, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
+
+import { MOAVI_BLUE } from './MoaviEnterpriseModule'
+import { BW_WINDOWS, srActivityText, srAgo, srBucketThroughput, srRate, type BwSample, type BwWindow } from './srDashboard'
+
+const GREEN = '#1D9E75'
+const AMBER = '#EF9F27'
+const RED = '#E24B4A'
+const GRAY = '#888780'
+const SERIES = [MOAVI_BLUE, GREEN, AMBER, '#7F77DD', '#D85A30', '#378ADD']
+
+const TEXT = {
+  ko: {
+    protection: '보호 상태', rpo: 'RPO 준수', rpoHint: 'RPO 목표를 지킨 작업 비율', jobs: '작업 상태', noJobs: '복제 작업이 없습니다',
+    coverage: 'VM 보호 범위', protectedVms: '보호', unprotectedVms: '미보호',
+    bandwidth: '복제 대역폭', windows: { '24h': '24시간', '7d': '7일', '30d': '30일' } as Record<BwWindow, string>,
+    peak: '최고', avg: '평균', syncs: (n: number) => `동기화 ${n}회`, noBw: '선택한 기간에 데이터를 보낸 동기화가 없습니다', bwLoading: '기록을 불러오는 중…', other: '기타',
+    activity: '최근 활동', events: (n: number) => `${n}건`, noActivity: '최근 활동이 없습니다',
+    failed: '실패한 작업',
+  },
+  en: {
+    protection: 'Protection', rpo: 'RPO compliance', rpoHint: 'Share of jobs meeting their RPO target', jobs: 'Job status', noJobs: 'No replication job',
+    coverage: 'VM coverage', protectedVms: 'Protected', unprotectedVms: 'Unprotected',
+    bandwidth: 'Replication bandwidth', windows: { '24h': '24 h', '7d': '7 days', '30d': '30 days' } as Record<BwWindow, string>,
+    peak: 'Peak', avg: 'Average', syncs: (n: number) => `${n} sync${n === 1 ? '' : 's'}`, noBw: 'No sync sent data in this period', bwLoading: 'Loading history…', other: 'Other',
+    activity: 'Recent activity', events: (n: number) => `${n} event${n === 1 ? '' : 's'}`, noActivity: 'No recent activity',
+    failed: 'Failed jobs',
+  },
+}
+type Text = typeof TEXT.ko
+
+const useText = () => TEXT[useLocale() === 'en' ? 'en' : 'ko']
+
+function Card({ icon, iconColor, title, right, children, sx }: { icon: string; iconColor?: string; title: ReactNode; right?: ReactNode; children: ReactNode; sx?: any }) {
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0, ...sx }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, minHeight: 28 }}>
+        <i className={icon} style={{ fontSize: 16, color: iconColor || MOAVI_BLUE }} aria-hidden='true' />
+        <Typography sx={{ fontSize: '0.88rem', fontWeight: 600 }}>{title}</Typography>
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>{right}</Box>
+      </Box>
+      {children}
+    </Box>
+  )
+}
+
+function StackBar({ parts }: { parts: Array<{ key: string; count: number; color: string }> }) {
+  const total = parts.reduce((s, p) => s + p.count, 0)
+  return (
+    <Box sx={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', bgcolor: 'action.hover' }}>
+      {total > 0 && parts.filter(p => p.count > 0).map(p => <Box key={p.key} sx={{ width: `${(p.count / total) * 100}%`, bgcolor: p.color }} />)}
+    </Box>
+  )
+}
+
+function Legend({ items }: { items: Array<{ key: string; label: string; count: number; color: string }> }) {
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.25, mt: 0.75 }}>
+      {items.map(i => (
+        <Box key={i.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: i.color }} />
+          <Typography variant='caption' sx={{ color: 'text.secondary' }}>{i.label}: <strong>{i.count}</strong></Typography>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+/** 보호 상태 — RPO 준수 링 + 작업 상태 + VM 보호 범위 */
+export function MoaviSrProtection({ kpis, summary }: { kpis: ReplicationHealthKPIs; summary: JobStatusSummary }) {
+  const t = useTranslations()
+  const L = useText()
+  const pct = Math.max(0, Math.min(100, Math.round(kpis.rpo_compliance || 0)))
+  const ringColor = pct >= 90 ? GREEN : pct >= 70 ? AMBER : RED
+  const C = 2 * Math.PI * 34
+  const states = [
+    { key: 'synced', count: summary.synced || 0, color: GREEN, label: t('siteRecovery.status.synced') },
+    { key: 'syncing', count: summary.syncing || 0, color: MOAVI_BLUE, label: t('siteRecovery.status.syncing') },
+    { key: 'pending', count: summary.pending || 0, color: AMBER, label: t('siteRecovery.status.pending') },
+    { key: 'error', count: summary.error || 0, color: RED, label: t('siteRecovery.status.error') },
+    { key: 'paused', count: summary.paused || 0, color: GRAY, label: t('siteRecovery.status.paused') },
+    { key: 'no_match', count: summary.no_match || 0, color: '#BA7517', label: t('siteRecovery.status.noMatch') },
+    { key: 'partial', count: summary.partial || 0, color: '#FAC775', label: t('siteRecovery.status.partial') },
+  ]
+  const shown = states.filter(s => s.count > 0)
+  const vms = [
+    { key: 'p', count: kpis.protected_vms || 0, color: MOAVI_BLUE, label: L.protectedVms },
+    { key: 'u', count: kpis.unprotected_vms || 0, color: RED, label: L.unprotectedVms },
+  ]
+  return (
+    <Card icon='ri-shield-check-line' iconColor={GREEN} title={L.protection}>
+      <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
+        <Box sx={{ textAlign: 'center', flexShrink: 0 }}>
+          <Box component='svg' viewBox='0 0 84 84' sx={{ width: 92, height: 92, display: 'block' }} role='img' aria-label={`${L.rpo} ${pct}%`}>
+            <circle cx='42' cy='42' r='34' fill='none' stroke='currentColor' strokeOpacity='0.1' strokeWidth='9' />
+            <circle cx='42' cy='42' r='34' fill='none' stroke={ringColor} strokeWidth='9' strokeLinecap='round'
+              strokeDasharray={`${(pct / 100) * C} ${C}`} transform='rotate(-90 42 42)' />
+            <text x='42' y='47' textAnchor='middle' fontSize='17' fontWeight='700' fill='currentColor'>{pct}%</text>
+          </Box>
+          <Typography title={L.rpoHint} sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: 0.5 }}>{L.rpo}</Typography>
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mb: 0.5 }}>{L.jobs}</Typography>
+          {shown.length ? <><StackBar parts={states} /><Legend items={shown} /></> : <Typography sx={{ fontSize: '0.78rem', color: 'text.disabled' }}>{L.noJobs}</Typography>}
+          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 1.75, mb: 0.5 }}>{L.coverage}</Typography>
+          <StackBar parts={vms} />
+          <Legend items={vms} />
+        </Box>
+      </Box>
+    </Card>
+  )
+}
+
+/** 복제 대역폭 — 서버의 동기화 기록으로 과거까지 */
+export function MoaviSrBandwidth({ jobs, connections }: { jobs: ReplicationJob[]; connections?: { id: string; name: string }[] }) {
+  const L = useText()
+  const en = useLocale() === 'en'
+  const theme = useTheme()
+  const [win, setWin] = useState<BwWindow>('24h')
+  const nameOf = useMemo(() => new Map((connections || []).map(c => [c.id, c.name])), [connections])
+  const ids = (jobs || []).map(j => j.id).sort()
+  const { data, isLoading } = useSWR(ids.length ? ['moavi-sr-bw', win, ids.join(',')] : null, async () => {
+    const out: Record<string, BwSample[]> = {}
+    await Promise.all((jobs || []).map(async j => {
+      const res = await fetch(`/api/v1/orchestrator/replication/jobs/${encodeURIComponent(j.id)}/throughput?window=${win}`, { cache: 'no-store' }).catch(() => null)
+      const list = res && res.ok ? await res.json().catch(() => []) : []
+      const pair = `${nameOf.get(j.source_cluster) || j.source_cluster} → ${nameOf.get(j.target_cluster) || j.target_cluster}`
+      out[pair] = [...(out[pair] || []), ...(Array.isArray(list) ? list : [])]
+    }))
+    return out
+  }, { refreshInterval: 60_000, keepPreviousData: true })
+
+  const chart = useMemo(() => {
+    const series = data || {}
+    // 경로가 많으면 최고 속도 순 5개 + 기타
+    const peakOf = (k: string) => Math.max(0, ...(series[k] || []).map(s => Number(s.bytes_per_sec) || 0))
+    const keys = Object.keys(series).sort((a, b) => peakOf(b) - peakOf(a))
+    const merged: Record<string, BwSample[]> = {}
+    keys.forEach((k, i) => { const key = i < 5 ? k : L.other; merged[key] = [...(merged[key] || []), ...series[k]] })
+    return srBucketThroughput(merged, win)
+  }, [data, win, L.other])
+
+  const tick = (ms: number) => new Date(ms).toLocaleString(en ? 'en-US' : 'ko-KR', win === '24h' ? { hour: '2-digit', minute: '2-digit', hour12: false } : { month: 'numeric', day: 'numeric' })
+  const right = (
+    <>
+      {chart.count > 0 && (
+        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', display: { xs: 'none', md: 'block' } }}>
+          {L.peak} <b>{srRate(chart.peak)}</b> · {L.avg} <b>{srRate(chart.avg)}</b> · {L.syncs(chart.count)}
+        </Typography>
+      )}
+      <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
+        {(Object.keys(BW_WINDOWS) as BwWindow[]).map(w => <ToggleButton key={w} value={w}>{L.windows[w]}</ToggleButton>)}
+      </ToggleButtonGroup>
+    </>
+  )
+  return (
+    <Card icon='ri-pulse-line' title={L.bandwidth} right={right}>
+      {chart.count === 0 ? (
+        <Box sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 0.75, color: 'text.disabled' }}>
+          <i className='ri-line-chart-line' style={{ fontSize: 26 }} aria-hidden='true' />
+          <Typography sx={{ fontSize: '0.8rem' }}>{isLoading && !data ? L.bwLoading : L.noBw}</Typography>
+        </Box>
+      ) : (
+        <Box sx={{ width: '100%', height: 200 }}>
+          <ChartContainer>
+            <AreaChart data={chart.rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid strokeDasharray='3 3' stroke={theme.palette.divider} vertical={false} />
+              <XAxis dataKey='t' type='number' domain={['dataMin', 'dataMax']} scale='time' tickFormatter={tick} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} minTickGap={36} />
+              <YAxis tickFormatter={v => srRate(Number(v))} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} width={72} />
+              <RTooltip labelFormatter={v => new Date(Number(v)).toLocaleString(en ? 'en-US' : 'ko-KR')} formatter={(v: any, name: any) => [srRate(Number(v)), name]}
+                contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, fontSize: 12 }} />
+              {chart.keys.map((k, i) => (
+                <Area key={k} type='monotone' dataKey={k} name={k} stroke={SERIES[i % SERIES.length]} fill={alpha(SERIES[i % SERIES.length], 0.18)} strokeWidth={1.5} isAnimationActive={false} />
+              ))}
+            </AreaChart>
+          </ChartContainer>
+        </Box>
+      )}
+    </Card>
+  )
+}
+
+const KIND_STYLE: Record<string, { icon: string; color: string }> = {
+  ok: { icon: 'ri-checkbox-circle-line', color: GREEN },
+  disk: { icon: 'ri-hard-drive-3-line', color: MOAVI_BLUE },
+  warn: { icon: 'ri-error-warning-line', color: AMBER },
+  fail: { icon: 'ri-close-circle-line', color: RED },
+  info: { icon: 'ri-information-line', color: GRAY },
+}
+
+/** 최근 활동 — 화면 언어 문장 */
+export function MoaviSrActivity({ activity }: { activity?: ReplicationActivity[] }) {
+  const L = useText()
+  const en = useLocale() === 'en'
+  const list = activity || []
+  return (
+    <Card icon='ri-history-line' iconColor={GRAY} title={L.activity}
+      right={list.length ? <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.events(list.length)}</Typography> : null}>
+      {!list.length ? (
+        <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 2, textAlign: 'center' }}>{L.noActivity}</Typography>
+      ) : (
+        <Box sx={{ maxHeight: 320, overflowY: 'auto' }}>
+          {list.map((a, i) => {
+            const { text, kind } = srActivityText(a.message, en)
+            const k = a.severity === 'error' && kind === 'info' ? 'fail' : kind
+            const st = KIND_STYLE[k]
+            return (
+              <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, py: 0.9, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                <i className={st.icon} style={{ fontSize: 17, color: st.color, marginTop: 1 }} aria-hidden='true' />
+                <Typography sx={{ flex: 1, minWidth: 0, fontSize: '0.82rem', color: k === 'fail' ? RED : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
+                <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', flexShrink: 0 }} title={new Date(a.timestamp).toLocaleString(en ? 'en-US' : 'ko-KR')}>{srAgo(a.timestamp, en)}</Typography>
+              </Box>
+            )
+          })}
+        </Box>
+      )}
+    </Card>
+  )
+}
+
+/** 실패한 작업 (오류가 있을 때만) */
+export function MoaviSrFailedJobs({ jobs, vmNamesByConn, onSyncJob }: {
+  jobs: ReplicationJob[]
+  vmNamesByConn?: Record<string, Record<number, string>>
+  onSyncJob?: (id: string) => void
+}) {
+  const t = useTranslations()
+  const L: Text = useText()
+  const failed = (jobs || []).filter(j => j.status === 'error').slice(0, 5)
+  if (!failed.length) return null
+  return (
+    <Card icon='ri-error-warning-line' iconColor={RED} title={L.failed} sx={{ borderColor: alpha(RED, 0.5), bgcolor: alpha(RED, 0.03) }}
+      right={<Box component='span' sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#fff', bgcolor: RED, px: 0.9, borderRadius: 5 }}>{failed.length}</Box>}>
+      {failed.map((j, i) => {
+        const label = j.name || (j.tags?.length ? j.tags.map(tag => `#${tag}`).join(', ') : (j.vm_ids || []).slice(0, 2).map(id => vmNamesByConn?.[j.source_cluster]?.[id] || `VM ${id}`).join(', '))
+        // eslint-disable-next-line react-hooks/purity
+        const retryMin = j.next_retry_at && (j.retry_count || 0) < 3 ? Math.max(0, Math.round((new Date(j.next_retry_at).getTime() - Date.now()) / 60_000)) : null
+        return (
+          <Box key={j.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+            <Box sx={{ width: 3, alignSelf: 'stretch', bgcolor: RED, borderRadius: 2 }} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{label}</Typography>
+              {j.error_message && <Typography noWrap title={j.error_message} sx={{ fontSize: '0.75rem', color: RED }}>{j.error_message}</Typography>}
+              {retryMin !== null && <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{t('siteRecovery.dashboard.retryIn', { in: retryMin })}</Typography>}
+            </Box>
+            {onSyncJob && (
+              <Button size='small' variant='outlined' color='warning' onClick={() => onSyncJob(j.id)} startIcon={<i className='ri-refresh-line' style={{ fontSize: 14 }} />}>
+                {t('siteRecovery.protection.syncNow')}
+              </Button>
+            )}
+          </Box>
+        )
+      })}
+    </Card>
+  )
+}
