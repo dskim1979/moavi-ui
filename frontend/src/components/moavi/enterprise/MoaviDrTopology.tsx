@@ -174,8 +174,8 @@ function zfsTargets(jobs: ReplicationJob[]): string {
   return Array.from(new Set(jobs.filter(job => job.storage_engine === 'zfs').map(job => [job.target_pool, job.target_node].filter(Boolean).join(' · ')))).join(', ')
 }
 
-// 움직이는 연결선 — 굵은 바탕 선 위로 점선이 원본 → 대상으로 흐름
-function FlowLine({ state, height = 34, compact = false }: { state: LinkState; height?: number; compact?: boolean }) {
+// 움직이는 연결선 — 굵은 바탕 선 위로 점선이 원본 → 대상으로 흐름 (복제 탭 작업 창에서도 씀)
+export function FlowLine({ state, height = 34, compact = false }: { state: LinkState; height?: number; compact?: boolean }) {
   const color = LINK_COLOR[state]
   const moving = state === 'syncing' || state === 'ok' || state === 'degraded'
   const speed = state === 'syncing' ? '0.9s' : '2.6s'

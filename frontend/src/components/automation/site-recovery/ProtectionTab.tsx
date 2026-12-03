@@ -1,20 +1,22 @@
 'use client'
 
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, IconButton,
-  InputAdornment, LinearProgress, MenuItem, Select, Stack, TablePagination, TextField, Tooltip, Typography,
+  InputAdornment, LinearProgress, MenuItem, Select, Stack, TablePagination, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   alpha, useTheme
 } from '@mui/material'
 
-import { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'
+import { AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
 import EngineGlyph from './EngineGlyph'
+import { srActivityText, srAgo, srIn } from '@/components/moavi/enterprise/srDashboard'
+import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrTopology'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import EmptyState from '@/components/EmptyState'
 
@@ -109,17 +111,22 @@ const StatusChip = ({ status, t }: { status: ReplicationJobStatus; t: any }) => 
   )
 }
 
-const DetailRow = ({ icon, label, value, mono }: { icon: string; label: string; value: string; mono?: boolean }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25 }}>
-    <Box sx={{ width: 32, height: 32, borderRadius: 1, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', fontSize: '0.9rem' }}>
-      <i className={icon} />
-    </Box>
-    <Box sx={{ flex: 1 }}>
-      <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>{label}</Typography>
-      <Typography variant='body2' sx={{ fontWeight: 600, fontFamily: mono ? 'monospace' : 'inherit' }}>{value}</Typography>
-    </Box>
+// MOAVI: 작업 창 수치 띠 한 칸
+const JobFact = ({ label, value, color, title }: { label: string; value: ReactNode; color?: string; title?: string }) => (
+  <Box sx={{ minWidth: 0 }} title={title}>
+    <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>{label}</Typography>
+    <Typography sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.3, color: color || 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</Typography>
   </Box>
 )
+
+// MOAVI: 작업 기록 한 줄의 아이콘·색 (엔진 문장은 화면 언어로 — srActivityText)
+const LOG_STYLE: Record<string, { icon: string; color: string }> = {
+  ok: { icon: 'ri-checkbox-circle-line', color: '#1D9E75' },
+  disk: { icon: 'ri-hard-drive-3-line', color: '#1668E3' },
+  warn: { icon: 'ri-error-warning-line', color: '#EF9F27' },
+  fail: { icon: 'ri-close-circle-line', color: '#E24B4A' },
+  info: { icon: 'ri-information-line', color: '#888780' },
+}
 
 type ThroughputPoint = { ts: number; bps: number }
 
@@ -177,201 +184,122 @@ const BandwidthSparkline = ({ data, size = 'small' }: { data: ThroughputPoint[];
   )
 }
 
+// MOAVI: 작업 카드 — 왼쪽 상태 색 띠 · 이름 · 원본 → 대상 · 실제 RPO 와 목표 비교 막대 · 마지막/다음 동기화
+//  원본·대상은 카드 위 묶음 제목에 있으므로 카드에는 엔진·VM 수. 동기화 중에는 진행 막대와 전송 속도. 편집·삭제 버튼과 막히는 규칙(페일오버됨·연결 삭제됨)은 원래대로
+const JOB_TONE: Record<string, string> = {
+  synced: '#1D9E75', syncing: '#1668E3', error: '#E24B4A', partial: '#EF9F27', pending: '#EF9F27',
+  no_match: '#BA7517', failed_over: '#EF9F27', paused: '#888780',
+}
+
 const JobCard = ({ job, onClick, onEdit, onDelete, vmNameMap, throughputHistory, t }: { job: ReplicationJob; onClick: () => void; onEdit: () => void; onDelete: () => void; vmNameMap?: Record<number, string>; throughputHistory?: ThroughputPoint[]; t: any }) => {
-  const theme = useTheme()
+  const en = useLocale() === 'en'
   const progress = job.progress_percent || 0
-  const isError = job.status === 'error'
   const isSyncing = job.status === 'syncing'
   const isFailedOver = job.status === 'failed_over'
   // Its connection was deleted (ui#1394): the job can only be deleted.
   const isOrphan = !!job.missing_connections?.length
   const rpoActual = computeRpoActual(job.last_sync)
-  const rpoOk = rpoActual != null && rpoActual <= job.rpo_target
-
-  const flowGradient = `linear-gradient(90deg, transparent 0%, transparent 30%, ${alpha(theme.palette.primary.main, 0.12)} 50%, transparent 70%, transparent 100%)`
+  const ratio = rpoActual != null && job.rpo_target > 0 ? rpoActual / job.rpo_target : null
+  const tone = JOB_TONE[job.status] || '#888780'
+  const rpoColor = ratio == null ? undefined : ratio <= 1 ? '#1D9E75' : ratio <= 2 ? '#EF9F27' : '#E24B4A'
 
   return (
-    <Card
-      variant='outlined'
+    <Box
       onClick={onClick}
       sx={{
-        borderRadius: 1.5, cursor: 'pointer', transition: 'all 0.2s ease',
-        borderColor: isError ? 'error.main' : isSyncing ? 'primary.main' : 'divider',
-        position: 'relative', overflow: 'hidden',
-        '&:hover': { borderColor: isError ? 'error.light' : 'primary.main', bgcolor: 'action.hover' },
-        // Progress fill
-        ...(isSyncing ? {
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: 0, left: 0,
-            height: '100%',
-            width: `${progress}%`,
-            bgcolor: 'primary.main',
-            opacity: 0.07,
-            transition: 'width 1.5s ease',
-            zIndex: 0,
-          },
-          // Animated data flow sweep (left → right)
-          '&::after': {
-            content: '""',
-            position: 'absolute',
-            top: 0, left: '-100%',
-            height: '100%',
-            width: '100%',
-            background: flowGradient,
-            animation: 'dataFlow 2s ease-in-out infinite',
-            zIndex: 0,
-          },
-          '@keyframes dataFlow': {
-            '0%': { left: '-100%' },
-            '100%': { left: '100%' },
-          },
-        } : {})
+        position: 'relative', cursor: 'pointer', minWidth: 0, bgcolor: 'background.paper',
+        border: 1, borderColor: 'divider', borderLeft: `3px solid ${tone}`, borderRadius: '0 10px 10px 0',
+        px: 1.75, py: 1.4, transition: 'border-color .15s, background-color .15s',
+        '&:hover': { borderColor: alpha(tone, 0.6), borderLeftColor: tone, bgcolor: 'action.hover' },
       }}
     >
-      <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 }, position: 'relative', zIndex: 1 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Box sx={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
-            <EngineGlyph engine={job.storage_engine} />
-            <Box component='span' sx={{ position: 'absolute', bottom: -1, right: -2, width: 7, height: 7, borderRadius: '50%', bgcolor: isError ? 'error.main' : isSyncing ? 'primary.main' : job.status === 'synced' ? 'success.main' : 'text.disabled', border: '1.5px solid', borderColor: 'background.paper' }} />
-          </Box>
-
-          {/* Sync icon */}
-          {isSyncing && (
-            <Box sx={{
-              display: 'flex', alignItems: 'center', color: 'primary.main',
-              animation: 'spin 1.5s linear infinite',
-              '@keyframes spin': { '0%': { transform: 'rotate(0deg)' }, '100%': { transform: 'rotate(360deg)' } },
-              fontSize: '1rem', flexShrink: 0,
-            }}>
-              <i className='ri-loader-4-line' />
-            </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+        <EngineGlyph engine={job.storage_engine} size={16} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          {/* The job's name carries the card; the guests it protects are listed, with their state, in the details dialog. */}
+          {job.name ? (
+            <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.name}</Typography>
+          ) : (
+            <Typography variant='body2' sx={{ fontWeight: 600, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jobLabel(job, vmNameMap)}</Typography>
           )}
-
-          {/* The job's name carries the row. The guests it protects are listed,
-              with their own state, in the details dialog: spelling them out here
-              too pushed the row towards an unreadable enumeration as soon as a
-              job grew. A job with no name falls back to the derived label, which
-              is then its only identifier. */}
-          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
-            {job.name ? (
-              <Typography variant='body2' sx={{
-                fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.5, lineHeight: 1.25,
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
-              }}>
-                <i className='ri-bookmark-line' style={{ fontSize: 14, opacity: 0.7 }} />
-                {job.name}
-              </Typography>
-            ) : (
-              <Typography variant='body2' sx={{
-                fontWeight: 600, color: 'text.primary',
-                display: 'block', lineHeight: 1.3,
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
-              }}>
-                {jobLabel(job, vmNameMap)}
-              </Typography>
-            )}
-          </Box>
-
-          {/* Syncing progress + throughput + sparkline */}
-          {isSyncing && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-              {throughputHistory && throughputHistory.length >= 2 && (
-                <BandwidthSparkline data={throughputHistory} size='small' />
-              )}
-              <Typography variant='caption' sx={{ color: 'primary.main', fontWeight: 700, fontSize: '0.75rem' }}>
-                {progress > 0 ? `${Math.round(progress)}%` : '…'}
-                {job.throughput_bps > 0 && <span style={{ fontWeight: 500, marginLeft: 6, opacity: 0.7 }}>{formatBytes(job.throughput_bps)}/s</span>}
-              </Typography>
-            </Box>
-          )}
-
-          {/* RPO */}
-          {!isSyncing && (
-            <Box sx={{ textAlign: 'center', minWidth: 60, display: { xs: 'none', sm: 'block' } }}>
-              <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.2 }}>RPO</Typography>
-              <Typography variant='body2' sx={{ fontWeight: 600, fontSize: '0.75rem', color: rpoOk ? 'success.main' : 'text.secondary' }}>
-                {formatDuration(rpoActual)}
-              </Typography>
-            </Box>
-          )}
-
-          {/* Last Sync */}
-          {!isSyncing && (
-            <Box sx={{ textAlign: 'center', minWidth: 100, display: { xs: 'none', md: 'block' } }}>
-              <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.2 }}>{t('siteRecovery.protection.lastSync')}</Typography>
-              <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.7rem' }}>
-                {job.last_sync ? new Date(job.last_sync).toLocaleString() : '—'}
-              </Typography>
-            </Box>
-          )}
-
-          {/* Next Sync */}
-          {!isSyncing && (
-            <Box sx={{ textAlign: 'center', minWidth: 100, display: { xs: 'none', md: 'block' } }}>
-              <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.2 }}>{t('siteRecovery.protection.nextSync')}</Typography>
-              <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.7rem' }}>
-                {job.next_sync && job.status !== 'paused' ? new Date(job.next_sync).toLocaleString() : '—'}
-              </Typography>
-            </Box>
-          )}
-
-          {/* Status + retry indicator, side by side so the card keeps one line.
-              No retry on an orphan: it can never run again. */}
-          <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 0.5 }}>
-            <StatusChip status={job.status} t={t} />
-            {!isOrphan && job.status === 'error' && job.next_retry_at && (job.retry_count || 0) < 3 && (
-              <Tooltip title={t('siteRecovery.protection.retryTooltip', { count: job.retry_count, max: 3, at: new Date(job.next_retry_at).toLocaleString() })} arrow>
-                <Chip
-                  size='small'
-                  icon={<i className='ri-refresh-line' style={{ fontSize: 12 }} />}
-                  label={t('siteRecovery.protection.retryBadge', { count: job.retry_count, max: 3, in: formatDuration(Math.max(0, Math.round((new Date(job.next_retry_at).getTime() - Date.now()) / 1000))) })}
-                  variant='outlined'
-                  sx={{ height: 18, fontSize: '0.6rem', borderColor: 'warning.main', color: 'warning.main' }}
-                />
-              </Tooltip>
-            )}
-          </Box>
-
-          {/* Edit (does not open the drawer). An orphan has nothing to edit:
-              Delete, its only action, takes the slot and keeps the columns aligned. */}
-          {isOrphan ? (
-            <Tooltip title={t('common.delete')} arrow>
-              <IconButton
+        </Box>
+        {/* Status + retry indicator side by side, so the retry reads as part of the state.
+            No retry on an orphan: it can never run again. */}
+        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+          <StatusChip status={job.status} t={t} />
+          {!isOrphan && job.status === 'error' && job.next_retry_at && (job.retry_count || 0) < 3 && (
+            <Tooltip title={t('siteRecovery.protection.retryTooltip', { count: job.retry_count, max: 3, at: new Date(job.next_retry_at).toLocaleString() })} arrow>
+              <Chip
                 size='small'
-                aria-label={t('common.delete')}
-                onClick={e => { e.stopPropagation(); onDelete() }}
-                sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'error.main' } }}
-              >
-                <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
-              </IconButton>
+                icon={<i className='ri-refresh-line' style={{ fontSize: 12 }} />}
+                label={t('siteRecovery.protection.retryBadge', { count: job.retry_count, max: 3, in: formatDuration(Math.max(0, Math.round((new Date(job.next_retry_at).getTime() - Date.now()) / 1000))) })}
+                variant='outlined'
+                sx={{ height: 18, fontSize: '0.6rem', borderColor: 'warning.main', color: 'warning.main' }}
+              />
             </Tooltip>
-          ) : <Tooltip title={isFailedOver ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
+          )}
+        </Box>
+        {/* Edit (does not open the dialog). An orphan has nothing to edit: Delete, its only action, takes the slot. */}
+        {isOrphan ? (
+          <Tooltip title={t('common.delete')} arrow>
+            <IconButton size='small' aria-label={t('common.delete')} onClick={e => { e.stopPropagation(); onDelete() }}
+              sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+              <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+        ) : (
+          <Tooltip title={isFailedOver ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
             <span>
-              <IconButton
-                size='small'
-                disabled={isFailedOver}
-                aria-label={t('common.edit')}
-                onClick={e => { e.stopPropagation(); onEdit() }}
-                sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
-              >
+              <IconButton size='small' disabled={isFailedOver} aria-label={t('common.edit')} onClick={e => { e.stopPropagation(); onEdit() }}
+                sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'primary.main' } }}>
                 <i className='ri-edit-line' style={{ fontSize: 16 }} />
               </IconButton>
             </span>
-          </Tooltip>}
-        </Box>
-      </CardContent>
+          </Tooltip>
+        )}
+      </Box>
 
-      {/* Bottom progress bar */}
-      {isSyncing && (
-        <LinearProgress
-          variant='determinate'
-          value={progress}
-          sx={{ height: 3, position: 'absolute', bottom: 0, left: 0, right: 0 }}
-        />
+      {/* The cluster pair is the group header above the cards: the card names the engine and the guests instead. */}
+      <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {t(`siteRecovery.engine.${job.storage_engine || 'rbd'}`)} · VM {(job.vm_ids || []).length}
+      </Typography>
+
+      {isSyncing ? (
+        <Box sx={{ mt: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant='caption' sx={{ color: 'primary.main', fontWeight: 700 }}>
+              {progress > 0 ? `${Math.round(progress)}%` : '…'}
+              {job.throughput_bps > 0 && <span style={{ fontWeight: 500, marginLeft: 6 }}>{formatBytes(job.throughput_bps)}/s</span>}
+            </Typography>
+            <Box sx={{ ml: 'auto' }}>
+              {throughputHistory && throughputHistory.length >= 2 && <BandwidthSparkline data={throughputHistory} size='small' />}
+            </Box>
+          </Box>
+          <LinearProgress variant='determinate' value={progress} sx={{ height: 5, borderRadius: 3, mt: 0.5 }} />
+        </Box>
+      ) : (
+        <Box sx={{ mt: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography variant='caption' sx={{ color: rpoColor || 'text.secondary', fontWeight: 600 }}>
+              {t('siteRecovery.protection.rpoActual')} {formatDuration(rpoActual)}
+            </Typography>
+            <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+              {t('siteRecovery.protection.rpoTarget')} {formatDuration(job.rpo_target)}
+            </Typography>
+          </Box>
+          <Box sx={{ height: 5, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden', mt: 0.4 }}>
+            {ratio != null && <Box sx={{ width: `${Math.min(100, Math.max(3, ratio * 100))}%`, height: '100%', bgcolor: rpoColor }} />}
+          </Box>
+        </Box>
       )}
-    </Card>
+
+      <Box sx={{ mt: 0.75 }}>
+        <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+          {t('siteRecovery.protection.lastSync')} {job.last_sync ? srAgo(job.last_sync, en) : '—'}
+          {job.next_sync && job.status !== 'paused' && !isSyncing ? ` · ${t('siteRecovery.protection.nextSync')} ${srIn(job.next_sync, en)}` : ''}
+        </Typography>
+      </Box>
+    </Box>
   )
 }
 
@@ -413,6 +341,7 @@ export default function ProtectionTab({
   selectedJobId, onSelectJob
 }: ProtectionTabProps) {
   const t = useTranslations()
+  const en = useLocale() === 'en'
   // The bandwidth history takes the theme colour, like the job cards' sparklines.
   const chartColor = useTheme().palette.primary.main
   const [q, setQ] = useState('')
@@ -713,7 +642,7 @@ export default function ProtectionTab({
   return (
     <Box>
       {/* Filter Bar */}
-      <Card variant='outlined' sx={{ borderRadius: 2, mb: 2 }}>
+      <Card variant='outlined' sx={{ borderRadius: 3, mb: 2 }}>
         <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
             <TextField
@@ -781,11 +710,12 @@ export default function ProtectionTab({
                           </Box>
                         </Divider>
                       )}
-                      <Stack spacing={1}>
+                      {/* MOAVI: 카드 격자 */}
+                      <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(320px, 1fr))' } }}>
                         {list.map(j => (
                           <JobCard key={j.id} job={j} onClick={() => openJob(j.id)} onEdit={() => onEditJob(j.id)} onDelete={() => setConfirmDeleteJob(j)} vmNameMap={vmNamesByConn?.[j.source_cluster]} throughputHistory={throughputHistoryRef.current.get(j.id)} t={t} />
                         ))}
-                      </Stack>
+                      </Box>
                     </Box>
                   ))
                 })()}
@@ -846,46 +776,39 @@ export default function ProtectionTab({
             </AppDialogTitle>
             <Box sx={{ px: 2.5, pb: 2.5, pt: 0.5, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
 
-              {/* Actions as icon buttons, the tooltip carries the label: four
-                  labelled buttons crowd the row once the status chip claims its
-                  right end ("Synchroniser" alone is wider than a quarter of it).
-                  A disabled button fires no events, hence the span under its
-                  Tooltip. */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+              {/* MOAVI: 작업 버튼 — 자주 쓰는 동작은 글자가 보이는 버튼 (막히는 규칙은 원래대로). 상태는 오른쪽 끝.
+                  A disabled button fires no events, hence the span under its Tooltip. */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
                 {/* A job whose connection was deleted can only be deleted (ui#1394) */}
                 {!selectedOrphan && <>
-                <Tooltip title={selected.status === 'failed_over' ? t('siteRecovery.jobs.failedOverTooltip') : t('siteRecovery.protection.syncNow')} arrow>
+                <Tooltip title={selected.status === 'failed_over' ? t('siteRecovery.jobs.failedOverTooltip') : ''} arrow>
                   <span>
-                    <IconButton color='primary' aria-label={t('siteRecovery.protection.syncNow')} onClick={() => onSyncJob(selected.id)} disabled={selected.status === 'failed_over'}>
-                      <i className='ri-refresh-line' />
-                    </IconButton>
+                    <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} onClick={() => onSyncJob(selected.id)} disabled={selected.status === 'failed_over'}>
+                      {t('siteRecovery.protection.syncNow')}
+                    </Button>
                   </span>
                 </Tooltip>
                 {selected.status === 'failed_over' ? (
                   <Tooltip title={t('siteRecovery.jobs.failedOverTooltip')} arrow>
                     <span>
-                      <IconButton aria-label={t('siteRecovery.protection.resume')} disabled><i className='ri-play-circle-line' /></IconButton>
+                      <Button variant='outlined' size='small' startIcon={<i className='ri-play-circle-line' />} disabled>{t('siteRecovery.protection.resume')}</Button>
                     </span>
                   </Tooltip>
                 ) : selected.status === 'paused' ? (
-                  <Tooltip title={t('siteRecovery.protection.resume')} arrow>
-                    <IconButton aria-label={t('siteRecovery.protection.resume')} onClick={() => onResumeJob(selected.id)}><i className='ri-play-circle-line' /></IconButton>
-                  </Tooltip>
+                  <Button variant='outlined' size='small' startIcon={<i className='ri-play-circle-line' />} onClick={() => onResumeJob(selected.id)}>{t('siteRecovery.protection.resume')}</Button>
                 ) : (
-                  <Tooltip title={t('siteRecovery.protection.pause')} arrow>
-                    <IconButton aria-label={t('siteRecovery.protection.pause')} onClick={() => onPauseJob(selected.id)}><i className='ri-pause-line' /></IconButton>
-                  </Tooltip>
+                  <Button variant='outlined' size='small' startIcon={<i className='ri-pause-line' />} onClick={() => onPauseJob(selected.id)}>{t('siteRecovery.protection.pause')}</Button>
                 )}
                 <Tooltip title={selected.status === 'failed_over' ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
                   <span>
-                    <IconButton aria-label={t('common.edit')} onClick={() => onEditJob(selected.id)} disabled={selected.status === 'failed_over'}>
+                    <IconButton size='small' aria-label={t('common.edit')} onClick={() => onEditJob(selected.id)} disabled={selected.status === 'failed_over'}>
                       <i className='ri-edit-line' />
                     </IconButton>
                   </span>
                 </Tooltip>
                 </>}
                 <Tooltip title={t('common.delete')} arrow>
-                  <IconButton color='error' aria-label={t('common.delete')} onClick={() => setConfirmDeleteJob(selected)}><i className='ri-delete-bin-line' /></IconButton>
+                  <IconButton size='small' color='error' aria-label={t('common.delete')} onClick={() => setConfirmDeleteJob(selected)}><i className='ri-delete-bin-line' /></IconButton>
                 </Tooltip>
                 <Box sx={{ ml: 'auto' }}>
                   <StatusChip status={selected.status} t={t} />
@@ -898,121 +821,36 @@ export default function ProtectionTab({
                 <Alert severity={selected.status === 'partial' ? 'warning' : 'error'} sx={{ mb: 2 }} icon={<i className='ri-error-warning-line' />}>{selected.error_message}</Alert>
               )}
 
-              {/* Source and target side by side, so the layout carries the
-                  direction on its own, joined edge to edge by the connector. */}
-              <Box sx={{
-                p: 2, borderRadius: 1, bgcolor: 'action.hover', mb: 2,
-                display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, max-content) minmax(48px, 1fr) minmax(0, max-content)' },
-                rowGap: { xs: 0.5, sm: 0 }
-              }}>
-                <Box sx={{ display: 'contents' }}>
-                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', gridColumn: 1, gridRow: 1, textAlign: { xs: 'center', sm: 'left' } }}>
-                    {t('siteRecovery.protection.source')}
-                  </Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, overflow: 'hidden', gridColumn: 1, gridRow: 2, justifyContent: { xs: 'center', sm: 'flex-start' } }}>
-                    <EngineGlyph engine={selected.storage_engine} />
-                    <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {connName(selected.source_cluster)}
-                    </Typography>
-                  </Box>
-                </Box>
-
-                <Box
-                  aria-hidden
-                  sx={{
-                    display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: 'center',
-                    gridColumn: { xs: 1, sm: 2 }, gridRow: { xs: 3, sm: 2 },
-                    justifySelf: { xs: 'center', sm: 'stretch' }, alignSelf: 'stretch',
-                    width: { xs: 28, sm: 'auto' }, height: { xs: 38, sm: 'auto' },
-                    color: selected.status === 'syncing' ? 'primary.main' : 'text.disabled'
-                  }}
-                >
-                  {selected.status === 'syncing' ? (
-                  <>
-                  {/* Two identical binary runs make one continuous belt: moving
-                      the belt by exactly half its width swaps one run for the
-                      other, so the loop has neither a gap nor a visible seam. */}
-                  <Box sx={{
-                    position: 'relative', flex: 1, minWidth: 0,
-                    width: { xs: 18, sm: 'auto' }, height: { xs: 30, sm: 16 },
-                    overflow: 'hidden', display: 'flex', alignItems: 'center',
-                    maskImage: {
-                      xs: 'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
-                      sm: 'linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.45) 7%, black 72%, black 95%, transparent 100%)'
-                    },
-                    WebkitMaskImage: {
-                      xs: 'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
-                      sm: 'linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.45) 7%, black 72%, black 95%, transparent 100%)'
-                    }
-                  }}>
-                    <Box sx={{
-                      display: 'inline-flex', width: 'max-content', flexShrink: 0,
-                      fontFamily: 'monospace', fontSize: 9.5, fontWeight: 700,
-                      lineHeight: 1, letterSpacing: '0.08em', whiteSpace: 'nowrap',
-                      writingMode: { xs: 'vertical-rl', sm: 'horizontal-tb' },
-                      textOrientation: { xs: 'upright', sm: 'mixed' },
-                      animation: { xs: 'none', sm: `srBinaryFlow ${selected.status === 'syncing' ? '2.4s' : '8s'} linear infinite` },
-                      filter: selected.status === 'syncing'
-                        ? theme => `drop-shadow(0 0 3px ${alpha(theme.palette.primary.main, 0.55)})`
-                        : 'none',
-                      // Source to target, so the run starts shifted back by one
-                      // copy and slides forward. Translating the other way made
-                      // the digits read as travelling from the target to the
-                      // source. Two identical copies, so -50% is exactly one
-                      // run width and the loop has no seam.
-                      '@keyframes srBinaryFlow': {
-                        from: { transform: 'translate3d(-50%, 0, 0)' },
-                        to: { transform: 'translate3d(0, 0, 0)' }
-                      },
-                      '@media (prefers-reduced-motion: reduce)': {
-                        animation: 'none', transform: 'translate3d(0, 0, 0)'
-                      },
-                      '& > span': {
-                        display: 'inline-block', flexShrink: 0,
-                        backgroundImage: theme => {
-                          const streamColor = selected.status === 'syncing' ? theme.palette.primary.main : theme.palette.text.disabled
-
-                          return `linear-gradient(90deg, ${alpha(streamColor, 0.34)} 0%, ${alpha(streamColor, 0.72)} 18%, ${alpha(streamColor, 0.46)} 36%, ${alpha(streamColor, 0.9)} 57%, ${alpha(streamColor, 0.52)} 76%, ${streamColor} 100%)`
-                        },
-                        backgroundClip: 'text', WebkitBackgroundClip: 'text',
-                        color: 'transparent'
-                      }
-                    }}>
-                      <Box component='span'>0100111011010010110100011100101001110101100010110011010010111001011010001110100101101100011011010100111001011010011100101101000111010010</Box>
-                      <Box component='span'>0100111011010010110100011100101001110101100010110011010010111001011010001110100101101100011011010100111001011010011100101101000111010010</Box>
+              {/* MOAVI: 원본 → 대상 미니 토폴로지 — 대시보드와 같은 연결선(동기화 중이면 흐름, 오류·일시 중지는 멈춤) */}
+              {(() => {
+                const st: LinkState = selected.status === 'syncing' ? 'syncing'
+                  : selected.status === 'error' ? 'error'
+                  : selected.status === 'paused' || selected.status === 'failed_over' ? 'paused'
+                  : selected.status === 'partial' || selected.status === 'no_match' ? 'degraded' : 'ok'
+                const caption = selected.status === 'syncing'
+                  ? `${Math.round(selected.progress_percent || 0)}%${selected.throughput_bps > 0 ? ` · ${formatBytes(selected.throughput_bps)}/s` : ''}`
+                  : selected.last_sync ? `${t('siteRecovery.protection.lastSync')} ${srAgo(selected.last_sync, en)}` : '—'
+                const end = (label: string, name: ReactNode, accent: string) => (
+                  <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 8px 8px', px: 1.25, py: 1, minWidth: 0, bgcolor: 'background.paper' }}>
+                    <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                      <EngineGlyph engine={selected.storage_engine} />
+                      <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
                     </Box>
                   </Box>
-                  </>
-                  ) : (
-                    /* At rest, a plain rule. Dimming the digits instead made
-                       them depend on the theme: text.disabled is a light grey
-                       on a dark ground but a dark one on a light ground, so
-                       the same opacity that hid them in dark mode left them
-                       plainly legible in light mode. */
-                    <Box sx={{ flex: 1, minWidth: 0, width: { xs: 2, sm: 'auto' }, height: { xs: 30, sm: 2 }, borderRadius: 1, bgcolor: 'divider' }} />
-                  )}
-                  {/* The arrow head belongs to a transfer in progress. On an
-                      idle job it pointed at nothing and read as a stray glyph. */}
-                  {selected.status === 'syncing' && (
-                    <Box sx={{ lineHeight: 0, ml: { sm: -0.25 }, mt: { xs: -0.25 }, fontSize: '1.1rem', transform: { xs: 'rotate(90deg)', sm: 'none' } }}>
-                      <i className='ri-arrow-right-s-line' />
+                )
+                return (
+                  <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, mb: 2, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
+                    gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, max-content) minmax(80px, 1fr) minmax(0, max-content)' } }}>
+                    {end(t('siteRecovery.protection.source'), connName(selected.source_cluster), '#1668E3')}
+                    <Box data-testid='sr-job-flow' data-state={st} sx={{ textAlign: 'center', minWidth: 0 }}>
+                      <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600 }}>{caption}</Typography>
+                      <FlowLine state={st} height={24} compact />
                     </Box>
-                  )}
-                </Box>
-
-                <Box sx={{ display: 'contents' }}>
-                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', gridColumn: { xs: 1, sm: 3 }, gridRow: { xs: 4, sm: 1 }, textAlign: { xs: 'center', sm: 'right' } }}>
-                    {t('siteRecovery.protection.target')}
-                  </Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, overflow: 'hidden', gridColumn: { xs: 1, sm: 3 }, gridRow: { xs: 5, sm: 2 }, justifyContent: { xs: 'center', sm: 'flex-end' } }}>
-                    <EngineGlyph engine={selected.storage_engine} />
-                    <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {connName(selected.target_cluster)} / {selected.target_pool}{selected.storage_engine === 'zfs' && ` · ${selected.target_node || ''}`}
-                    </Typography>
+                    {end(t('siteRecovery.protection.target'), <>{connName(selected.target_cluster)} / {selected.target_pool}{selected.storage_engine === 'zfs' && ` · ${selected.target_node || ''}`}</>, '#1D9E75')}
                   </Box>
-                </Box>
-              </Box>
+                )
+              })()}
 
               {/* Two columns from md: the figures and the guests on the left,
                   the chart and the log tail on the right. Stacked, the same
@@ -1020,16 +858,24 @@ export default function ProtectionTab({
                   side it fits, and each long block is bounded on its own. */}
               <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 3, alignItems: { xs: 'start', md: 'stretch' } }}>
                 <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                {/* Six short label/value pairs. One per row spent all the height
-                    the wider dialog just gained, so they pair up from sm. */}
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 3 }}>
-                  <DetailRow icon='ri-time-line' label={t('siteRecovery.protection.schedule')} value={planningLabel(selected)} />
-                  <DetailRow icon='ri-timer-line' label={t('siteRecovery.protection.rpoTarget')} value={formatDuration(selected.rpo_target)} />
-                  <DetailRow icon='ri-timer-flash-line' label={t('siteRecovery.protection.rpoActual')} value={formatDuration(computeRpoActual(selected.last_sync))} />
-                  <DetailRow icon='ri-speed-line' label={t('siteRecovery.protection.throughput')} value={selected.throughput_bps > 0 ? `${formatBytes(selected.throughput_bps)}/s` : '—'} />
-                  <DetailRow icon='ri-calendar-line' label={t('siteRecovery.protection.lastSync')} value={selected.last_sync ? new Date(selected.last_sync).toLocaleString() : '—'} mono />
-                  <DetailRow icon='ri-calendar-schedule-line' label={t('siteRecovery.protection.nextSync')} value={selected.next_sync && selected.status !== 'paused' ? new Date(selected.next_sync).toLocaleString() : '—'} mono />
-                </Box>
+                {/* MOAVI: 수치 띠 — 일정·RPO 목표·실제 RPO(목표 대비 색)·처리량·마지막/다음 동기화(상대 시각, 마우스를 올리면 정확한 시각) */}
+                {(() => {
+                  const actual = computeRpoActual(selected.last_sync)
+                  const ratio = actual != null && selected.rpo_target > 0 ? actual / selected.rpo_target : null
+                  return (
+                    <Box sx={{ display: 'grid', gap: 1.5, py: 1.25, borderTop: 1, borderBottom: 1, borderColor: 'divider', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+                      <JobFact label={t('siteRecovery.protection.schedule')} value={planningLabel(selected)} title={planningLabel(selected)} />
+                      <JobFact label={t('siteRecovery.protection.rpoTarget')} value={formatDuration(selected.rpo_target)} />
+                      <JobFact label={t('siteRecovery.protection.rpoActual')} value={formatDuration(actual)}
+                        color={ratio == null ? undefined : ratio <= 1 ? '#0F6E56' : ratio <= 2 ? '#854F0B' : '#A32D2D'} />
+                      <JobFact label={t('siteRecovery.protection.throughput')} value={selected.throughput_bps > 0 ? `${formatBytes(selected.throughput_bps)}/s` : '—'} />
+                      <JobFact label={t('siteRecovery.protection.lastSync')} value={selected.last_sync ? srAgo(selected.last_sync, en) : '—'}
+                        title={selected.last_sync ? new Date(selected.last_sync).toLocaleString() : undefined} />
+                      <JobFact label={t('siteRecovery.protection.nextSync')} value={selected.next_sync && selected.status !== 'paused' ? srIn(selected.next_sync, en) : '—'}
+                        title={selected.next_sync && selected.status !== 'paused' ? new Date(selected.next_sync).toLocaleString() : undefined} />
+                    </Box>
+                  )
+                })()}
 
                 {/* Per-VM breakdown, single-guest jobs included */}
                 {(selected.vm_ids || []).length > 0 && (
@@ -1187,33 +1033,30 @@ export default function ProtectionTab({
                   <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>
                     {t('siteRecovery.protection.bandwidthHistory')}
                   </Typography>
-                  <Box sx={{ display: 'flex', gap: 0.25 }}>
+                  <ToggleButtonGroup size='small' exclusive value={thWindow} onChange={(_, v) => v && setThWindow(v)}
+                    sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
                     {(['1h', '6h', '24h', '7d'] as const).map(w => (
-                      <Button
-                        key={w}
-                        size='small'
-                        variant={thWindow === w ? 'contained' : 'outlined'}
-                        onClick={() => setThWindow(w)}
-                        sx={{ minWidth: 32, px: 0.75, py: 0.25, fontSize: '0.65rem' }}
-                      >
-                        {w}
-                      </Button>
+                      <ToggleButton key={w} value={w}>{en ? w : ({ '1h': '1시간', '6h': '6시간', '24h': '24시간', '7d': '7일' } as const)[w]}</ToggleButton>
                     ))}
-                  </Box>
+                  </ToggleButtonGroup>
                 </Box>
                 {thLoading && !thSamples ? (
                   <LinearProgress sx={{ mb: 1 }} />
                 ) : (thSamples && thSamples.length >= 2) ? (
-                  <Box sx={{ width: '100%', height: 140 }}>
+                  <Box sx={{ width: '100%', height: 170 }}>
                     <ChartContainer>
-                      <AreaChart data={thSamples.map(s => ({ ts: new Date(s.timestamp).getTime(), bps: s.bytes_per_sec }))} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
+                      <AreaChart data={thSamples.map(s => ({ ts: new Date(s.timestamp).getTime(), bps: s.bytes_per_sec }))} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                         <defs>
                           <linearGradient id='thGrad' x1='0' y1='0' x2='0' y2='1'>
                             <stop offset='0%' stopColor={chartColor} stopOpacity={0.3} />
                             <stop offset='100%' stopColor={chartColor} stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
-                        <YAxis hide domain={[0, 'dataMax']} />
+                        {/* MOAVI: 시간·속도 축 */}
+                        <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='rgba(128,128,128,0.2)' />
+                        <XAxis dataKey='ts' type='number' scale='time' domain={['dataMin', 'dataMax']} minTickGap={36} tick={{ fontSize: 10 }}
+                          tickFormatter={v => new Date(Number(v)).toLocaleString(en ? 'en-US' : 'ko-KR', thWindow === '7d' ? { month: 'numeric', day: 'numeric' } : { hour: '2-digit', minute: '2-digit', hour12: false })} />
+                        <YAxis domain={[0, 'dataMax']} width={64} tick={{ fontSize: 10 }} tickFormatter={v => `${formatBytes(Number(v))}/s`} />
                         <RTooltip
                           wrapperStyle={{ backgroundColor: 'transparent' }}
                           content={({ active, payload }) => {
@@ -1262,7 +1105,7 @@ export default function ProtectionTab({
                     {t('siteRecovery.protection.recentLogs')}
                   </Typography>
                   {logs && logs.length > 0 && (
-                    <Tooltip title={copied ? 'Copied!' : 'Copy logs'} arrow>
+                    <Tooltip title={copied ? (en ? 'Copied' : '복사했습니다') : (en ? 'Copy logs' : '기록 복사 (원문)')} arrow>
                       <IconButton size='small' onClick={copyLogs} sx={{ p: 0.5 }}>
                         <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14 }} />
                       </IconButton>
@@ -1270,15 +1113,22 @@ export default function ProtectionTab({
                   )}
                 </Box>
                 {logs && logs.length > 0 ? (
-                  <Box sx={{ maxHeight: { xs: 200, md: '34vh' }, overflow: 'auto', bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-                    {logs.slice(0, 50).map((log, i) => (
-                      <Typography key={i} variant='caption' sx={{
-                        display: 'block', fontFamily: '"JetBrains Mono", monospace', fontSize: '0.65rem', lineHeight: 1.7,
-                        color: log.level === 'error' ? 'error.main' : log.level === 'warning' ? 'warning.main' : 'text.secondary'
-                      }}>
-                        [{new Date(log.created_at).toLocaleTimeString()}] {log.message}
-                      </Typography>
-                    ))}
+                  <Box sx={{ maxHeight: { xs: 200, md: '34vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
+                    {/* MOAVI: 엔진 기록을 화면 언어 문장으로 (복사는 원문) */}
+                    {logs.slice(0, 50).map((log, i) => {
+                      const { text, kind } = srActivityText(log.message, en)
+                      const k = log.level === 'error' ? 'fail' : log.level === 'warning' && kind === 'info' ? 'warn' : kind
+                      const st = LOG_STYLE[k]
+                      return (
+                        <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                          <i className={st.icon} style={{ fontSize: 15, color: st.color, marginTop: 1 }} aria-hidden='true' />
+                          <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: k === 'fail' ? 'error.main' : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
+                          <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(log.created_at).toLocaleString()}>
+                            {new Date(log.created_at).toLocaleTimeString(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                          </Typography>
+                        </Box>
+                      )
+                    })}
                   </Box>
                 ) : (
                   <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>

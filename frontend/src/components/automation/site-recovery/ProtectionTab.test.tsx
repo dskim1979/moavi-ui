@@ -263,8 +263,8 @@ describe('ProtectionTab job details', () => {
 
     const dialog = await screen.findByRole('dialog')
     expect(screen.getByRole('heading')).toHaveTextContent('Nightly DR- Ceph RBD Replication')
-    expect(dialog).toHaveTextContent('0100111011010010')
-    expect(dialog.querySelector('.ri-arrow-right-s-line')).toBeInTheDocument()
+    // MOAVI: 원본 → 대상 연결선이 흐르는 상태 (원 제품의 0101 흐름 대신)
+    expect(within(dialog).getByTestId('sr-job-flow')).toHaveAttribute('data-state', 'syncing')
   })
 
   it('falls back to the derived guest label and shows an idle connector', async () => {
@@ -275,8 +275,8 @@ describe('ProtectionTab job details', () => {
 
     const dialog = await screen.findByRole('dialog')
     expect(screen.getByRole('heading')).toHaveTextContent('100 - web-01- ZFS Replication')
-    expect(dialog).not.toHaveTextContent('0100111011010010')
-    expect(dialog.querySelector('.ri-arrow-right-s-line')).not.toBeInTheDocument()
+    // MOAVI: 동기화 중이 아닌 작업은 흐름이 느린 '정상' 연결선 — 진행률 대신 마지막 동기화
+    expect(within(dialog).getByTestId('sr-job-flow')).not.toHaveAttribute('data-state', 'syncing')
   })
 
   it('shows every per-VM state with its state colour, tooltip, figures and glyph', async () => {

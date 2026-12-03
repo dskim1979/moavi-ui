@@ -97,3 +97,12 @@ export function srAgo(iso: string | number | null | undefined, en: boolean, now 
   if (s < 10) return en ? 'just now' : '방금'
   return en ? `${srDuration(s, true)} ago` : `${srDuration(s, false)} 전`
 }
+
+/** 앞으로 남은 시간 — 'N분 뒤' / 'in Nm', 지났으면 '곧' */
+export function srIn(iso: string | number | null | undefined, en: boolean, now = Date.now()): string {
+  const at = typeof iso === 'number' ? iso : Date.parse(String(iso || ''))
+  if (!Number.isFinite(at)) return '—'
+  const s = Math.round((at - now) / 1000)
+  if (s < 30) return en ? 'soon' : '곧'
+  return en ? `in ${srDuration(s, true)}` : `${srDuration(s, false)} 뒤`
+}
