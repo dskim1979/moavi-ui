@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
 
@@ -34,13 +34,23 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
+import { alpha, useTheme } from '@mui/material/styles'
+
+import { srAgo } from '@/components/moavi/enterprise/srDashboard'
 
 import type { ReplicationJob, RecoveryPlan, RecoveryPlanGuestState, VMRestorePoints } from '@/lib/orchestrator/site-recovery.types'
 import { countGuestsFailedOver, guestStateOf } from '@/lib/site-recovery/emergencyActions'
 import { GuestGlyph } from '@/components/ui/glyphs'
 
 /** The title of the first case that holds: the reason a row action reads as it does. */
+// MOAVI: 계획 상태 색(묶음 왼쪽 띠)·등급 색(알약)
+const EMG_PLAN_TONE: Record<string, string> = { success: '#1D9E75', error: '#E24B4A', info: '#1668E3', warning: '#EF9F27' }
+const EMG_TIER_TONE: Record<number, string> = { 1: '#E24B4A', 2: '#EF9F27', 3: '#888780' }
+const EMG_TEXT = {
+  ko: { banner: '원본 사이트에 장애가 나면 VM 한 대씩 DR 사이트에서 바로 켤 수 있습니다. 계획 전체를 넘기려면 긴급 페일오버를 쓰세요.' },
+  en: { banner: 'If the source site fails, start guests one by one on the DR site right away. Use Emergency Failover to move a whole plan.' },
+}
+
 const firstReason = (...cases: Array<[boolean, string]>) => cases.find(([holds]) => holds)?.[1] ?? ''
 
 // The replication job state as one icon: the word lives in the tooltip, so a
@@ -122,6 +132,7 @@ export default function EmergencyDRTab({
   onExecuteFailover, onExecuteFailback, onDeletePlan, onGuestFailover, onGuestFailback
 }: EmergencyDRTabProps) {
   const t = useTranslations('siteRecovery')
+  const en = useLocale() === 'en'
   const theme = useTheme()
   const tc = useTranslations('common')
   const [loadingVMs, setLoadingVMs] = useState<Record<string, 'starting' | 'stopping'>>({})
@@ -298,14 +309,6 @@ export default function EmergencyDRTab({
     }
   }
 
-  const tierColor = (tier?: number): 'error' | 'warning' | 'default' => {
-    switch (tier) {
-      case 1: return 'error'
-      case 2: return 'warning'
-      default: return 'default'
-    }
-  }
-
   // The plan status is a raw enum ("failed_over", "failing_back"): the same
   // translated labels RecoveryPlansTab uses, so the panic screen never shows
   // a key with an underscore in it. An unknown value falls back to itself.
@@ -373,15 +376,8 @@ export default function EmergencyDRTab({
     )
   }
 
-  const formatLastSync = (ls: string | null) => {
-    if (!ls) return '-'
-    const d = new Date(ls)
-    const ago = Math.floor((Date.now() - d.getTime()) / 1000)
-    if (ago < 60) return `${ago}s ago`
-    if (ago < 3600) return `${Math.floor(ago / 60)}m ago`
-    if (ago < 86400) return `${Math.floor(ago / 3600)}h ago`
-    return `${Math.floor(ago / 86400)}d ago`
-  }
+  // MOAVI: 화면 언어로 'N분 전'
+  const formatLastSync = (ls: string | null) => (ls ? srAgo(ls, en) : '-')
 
   if (loading) {
     return (
@@ -408,7 +404,7 @@ export default function EmergencyDRTab({
 
   const renderVMTable = (vms: DRReadyVM[], showTier: boolean) => (
     <TableContainer>
-      <Table size="small">
+      <Table size="small" sx={{ '& thead th': { bgcolor: 'action.hover', color: 'text.secondary', fontWeight: 600, fontSize: '0.72rem', whiteSpace: 'nowrap' } }}>
         <TableHead>
           <TableRow>
             <TableCell>{t('emergencyDR.vmName')}</TableCell>
@@ -457,7 +453,7 @@ export default function EmergencyDRTab({
             const failbackTitle = vm.guestState === 'failing_back' ? t('emergencyDR.openGuestFailback') : t('emergencyDR.failbackVM')
 
             return (
-              <TableRow key={key} hover>
+              <TableRow key={key} hover sx={replicaStarted ? { bgcolor: alpha('#1668E3', 0.06) } : undefined}>
                 <TableCell>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     {/* The source VM, with its power dot like every guest row of the product. */}
@@ -479,7 +475,10 @@ export default function EmergencyDRTab({
                 </TableCell>
                 {showTier && (
                   <TableCell>
-                    <Chip size="small" label={tierLabel(vm.tier)} color={tierColor(vm.tier)} variant="outlined" />
+                    <Box component="span" sx={{ fontSize: '0.72rem', fontWeight: 600, px: 1, py: 0.2, borderRadius: 5, whiteSpace: 'nowrap',
+                      color: EMG_TIER_TONE[vm.tier ?? 3] || '#888780', bgcolor: alpha(EMG_TIER_TONE[vm.tier ?? 3] || '#888780', 0.12) }}>
+                      {tierLabel(vm.tier)}
+                    </Box>
                   </TableCell>
                 )}
                 <TableCell align="right">
@@ -556,10 +555,14 @@ export default function EmergencyDRTab({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       {/* Summary bar */}
-      <Card variant="outlined">
-        <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 3, py: '12px !important' }}>
+      {/* MOAVI: 긴급 안내 띠 + 준비 VM·계획/단독·복제 상태 */}
+      <Box sx={{ border: 1, borderColor: alpha('#E24B4A', 0.4), bgcolor: alpha('#E24B4A', 0.06), borderRadius: 3, px: 2, py: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+          <i className="ri-alarm-warning-line" style={{ fontSize: 18, color: '#E24B4A' }} />
+          <Typography variant="body2" sx={{ color: 'text.primary' }}>{EMG_TEXT[en ? 'en' : 'ko'].banner}</Typography>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className="ri-alarm-warning-line" style={{ fontSize: 20, color: 'var(--mui-palette-warning-main)' }} />
             <Typography variant="subtitle2">{t('emergencyDR.title')}</Typography>
           </Box>
           <Chip label={`${totalDR} ${t('emergencyDR.drReadyVMs')}`} size="small" color="warning" variant="outlined" />
@@ -572,12 +575,12 @@ export default function EmergencyDRTab({
               color={healthyJobs === totalJobs ? 'success' : healthyJobs > 0 ? 'warning' : 'error'}
             />
           </Box>
-        </CardContent>
-      </Card>
+        </Box>
+      </Box>
 
       {/* Plan groups */}
       {Object.entries(planGroups).map(([planId, { plan, vms }]) => (
-        <Card key={planId} variant="outlined">
+        <Card key={planId} variant="outlined" sx={{ borderLeft: `3px solid ${EMG_PLAN_TONE[planStatusColor(plan.status)]}`, borderRadius: '0 12px 12px 0' }}>
           <CardHeader
             title={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -640,7 +643,7 @@ export default function EmergencyDRTab({
 
       {/* Standalone VMs */}
       {standaloneVMs.length > 0 && (
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ borderLeft: '3px solid #888780', borderRadius: '0 12px 12px 0' }}>
           <CardHeader
             title={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
