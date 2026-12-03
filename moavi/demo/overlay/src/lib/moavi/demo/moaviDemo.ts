@@ -1250,6 +1250,9 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   // 홈 대시보드: 원래 데모 배치 대신 MOAVI 기본 배치(관제 순서 — VM 상태 현황·하드웨어 상태·경보 …), 실제 설치의 처음 화면과 같음
   if (method === 'GET' && path === '/api/v1/dashboard/layout' && !new URL(req.url).searchParams.get('list'))
     return json({ data: { id: 'demo-layout', name: 'Default', isActive: true, widgets: DEFAULT_LAYOUT } })
+  // 알림 화면의 '사건'(인시던트) — 데모에는 아직 열린 사건 없음 (기본 응답 { data: [] } 이면 목록이 멈췄음)
+  if (method === 'GET' && path === '/api/v1/incidents') return json({ incidents: [], total: 0 })
+  if (method === 'GET' && path === '/api/v1/incidents/by-alerts') return json({ incidents: {} })
   if (!path.startsWith('/api/v1/moavi/')) return null
   const en = isEn(req)
   const url = new URL(req.url)

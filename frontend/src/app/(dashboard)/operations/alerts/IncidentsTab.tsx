@@ -45,13 +45,13 @@ export default function IncidentsTab({ onOpen }: Readonly<Props>) {
   const [page, setPage] = useState(1)
   const { data, error, isLoading } = useIncidentList(status, page)
 
-  const pages = data ? Math.max(1, Math.ceil(data.total / INCIDENT_PAGE_SIZE)) : 1
+  const pages = data ? Math.max(1, Math.ceil((data.total || 0) / INCIDENT_PAGE_SIZE)) : 1
 
   let body
 
   if (error) body = <Alert severity='warning' sx={{ m: 2 }}>{t('errors.generic')}</Alert>
   else if (isLoading || !data) body = <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
-  else if (data.incidents.length === 0) body = <EmptyState icon='ri-alarm-warning-line' title={t('list.empty')} description={t('list.emptyDescription')} />
+  else if (!data.incidents?.length) body = <EmptyState icon='ri-alarm-warning-line' title={t('list.empty')} description={t('list.emptyDescription')} />
   else {
     body = (
       <>
