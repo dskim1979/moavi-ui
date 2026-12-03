@@ -216,14 +216,15 @@ export function splitDays(series: Array<{ t: number; v: number }>, now = Date.no
     const dayStart = startToday.getTime() - back * dayMs
     ;(days[back] ??= []).push({ s: (p.t - dayStart) / 1000, v: p.v })
   }
-  return days.map(d => (d ?? []).sort((a, b) => a.s - b.s))
+  // 기록 없는 날은 빈 칸(hole)이 되므로 map 대신 길이만큼 채움 — 빈 칸은 for…of 에서 'is not iterable'
+  return Array.from({ length: days.length }, (_, i) => (days[i] ?? []).sort((a, b) => a.s - b.s))
 }
 
 /** 하루 안 시각별 평소 범위 (지난 날들의 최소·최대) — 칸 수 만큼 */
 export function dayBand(days: Array<Array<{ s: number; v: number }>>, slots = 48) {
   const lo = new Array(slots).fill(Infinity), hi = new Array(slots).fill(0)
   for (const day of days.slice(1)) {
-    for (const p of day) {
+    for (const p of day ?? []) {
       const i = Math.min(slots - 1, Math.floor((p.s / 86_400) * slots))
       lo[i] = Math.min(lo[i], p.v)
       hi[i] = Math.max(hi[i], p.v)

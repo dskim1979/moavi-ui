@@ -74,4 +74,13 @@ describe('anomalyModel', () => {
     expect(band[15]).toEqual({ lo: 101, hi: 102 })
     expect(WEEK_S).toBe(604800)
   })
+
+  it('RRD: a day with no records is an empty day, not a hole (band must not crash)', () => {
+    const now = new Date('2026-12-03T15:00:00').getTime()
+    const pts = [0, 3].map(d => ({ time: (now - d * 86_400_000) / 1000, netout: 10, netin: 0 }))
+    const days = splitDays(rrdSeries(pts, 'out'), now)
+    expect(days).toHaveLength(4)
+    expect(days[1]).toEqual([])
+    expect(() => dayBand(days, 24)).not.toThrow()
+  })
 })
