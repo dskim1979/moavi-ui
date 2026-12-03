@@ -128,7 +128,7 @@ describe('the sFlow volume on the map', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-arc]').length).toBeGreaterThan(0))
     const allowed = document.querySelector('[data-arc][data-kind="allowed"]') as HTMLElement
     // One width whatever the volume.
-    expect(Number(allowed.querySelector('.line')!.getAttribute('stroke-width'))).toBe(1.5)
+    expect(Number(allowed.querySelector('.line')!.getAttribute('stroke-width'))).toBe(2.25) // MOAVI: 선을 굵게 (hits 없는 선 2.25)
     fireEvent.pointerEnter(allowed)
     await waitFor(() => expect(document.querySelector(`[data-arc-label="${allowed.dataset.arc}"]`)?.textContent).toContain('4 MiB'))
   })

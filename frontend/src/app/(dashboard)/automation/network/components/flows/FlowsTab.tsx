@@ -53,6 +53,9 @@ import { MicrosegAccessProvider, useMicrosegAccess } from '@/app/(dashboard)/aut
 import GroupBySelector from './GroupBySelector'
 import { MicrosegPairStatus, ZoneEndpointCell, usePairActions } from './MicrosegPairStatus'
 import TrafficByZoneStrip from './TrafficByZoneStrip'
+
+// MOAVI: 밖에 열려 있으면 주의할 포트 — 많이 쓴 포트 막대를 노랗게 (Telnet · SMB · RDP · VNC · DB 기본 포트 등)
+const RISKY_PORTS = new Set([21, 23, 135, 139, 445, 1433, 3306, 3389, 5900, 6379, 9200, 27017])
 import { useGroupBy, useLensConnection, useTrafficLens } from './useTrafficLens'
 
 const NO_CONNECTIONS: never[] = []
@@ -482,6 +485,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   // the addresses it ever heard: the verdict, when there is one.
   const telemetryCounts = summarizeTelemetry(health?.agents)
   const expectedAgents = health?.agents?.length ?? 0
+  // MOAVI: 많이 주고받은 VM 막대의 기준
+  const talkerMax = Math.max(1, ...topTalkers.map(t => t.bytes_in + t.bytes_out))
   const activeAgents = expectedAgents > 0 ? (telemetryCounts.receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
   const totalAgents = expectedAgents > 0 ? expectedAgents : (status?.agents?.length || 0)
   const telemetrySummary = (['receiving', 'awaiting', 'missing', 'identity_unknown', 'host_offline'] as TelemetryState[])
@@ -843,44 +848,25 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
           )}
 
-          {/* KPI Cards */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
-              <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, textAlign: 'center' }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('networkFlows.flowRate')}</Typography>
-                <Typography variant="h5" fontWeight={800} color="primary">
-                  {status?.flow_rate ? status.flow_rate.toFixed(1) : '0'}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{t('networkFlows.flowsPerSecond')}</Typography>
-              </CardContent>
-            </Card>
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
-              <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, textAlign: 'center' }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('networkFlows.activeVms')}</Typography>
-                <Typography variant="h5" fontWeight={800} color="primary">
-                  {topTalkers.length || status?.active_vms || 0}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{t('networkFlows.withTraffic')}</Typography>
-              </CardContent>
-            </Card>
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
-              <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, textAlign: 'center' }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('networkFlows.totalBandwidth')}</Typography>
-                <Typography variant="h5" fontWeight={800} color="primary">
-                  {topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B'}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{t('networkFlows.currentWindow')}</Typography>
-              </CardContent>
-            </Card>
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
-              <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, textAlign: 'center' }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('networkFlows.agents')}</Typography>
-                <Typography variant="h5" fontWeight={800} color={activeAgents > 0 ? 'success.main' : 'text.secondary'}>
-                  {activeAgents}/{totalAgents}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{t('networkFlows.sflowAgents')}</Typography>
-              </CardContent>
-            </Card>
+          {/* KPI — MOAVI: 한 줄 요약 칸 (아이콘 상자 · 큰 숫자) */}
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
+            {[
+              { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
+              { icon: 'ri-computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
+              { icon: 'ri-exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
+              { icon: 'ri-radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
+            ].map((k, i) => (
+              <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider', minWidth: 0 }}>
+                <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${k.color}1F`, color: k.color, flexShrink: 0 }}>
+                  <i className={k.icon} style={{ fontSize: 19 }} aria-hidden="true" />
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
+                  <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color: k.color === '#888780' ? 'text.primary' : undefined }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+                </Box>
+              </Box>
+            ))}
           </Box>
 
           {/* Top Talkers + Top Sources/Destinations */}
@@ -934,11 +920,16 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                   ({talker.vmid})
                                 </Typography>
                               </Box>
+                              {/* MOAVI: 받음·보냄 막대 (가장 많이 쓴 VM 대비) */}
+                              <Box sx={{ display: 'flex', height: 5, borderRadius: 3, overflow: 'hidden', mt: 0.5, bgcolor: 'action.hover', width: '100%', maxWidth: 220 }} aria-hidden="true">
+                                <Box sx={{ width: `${(talker.bytes_in / talkerMax) * 100}%`, bgcolor: '#1D9E75' }} />
+                                <Box sx={{ width: `${(talker.bytes_out / talkerMax) * 100}%`, bgcolor: '#1668E3' }} />
+                              </Box>
                             </TableCell>
                             <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: 'success.main' }}>
                               {formatBytes(talker.bytes_in)}
                             </TableCell>
-                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: 'warning.main' }}>
+                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: '#1668E3' }}>
                               {formatBytes(talker.bytes_out)}
                             </TableCell>
                             <TableCell align="right" sx={{ py: 0.75, px: 0.5, width: 70 }}>
@@ -1061,12 +1052,15 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           </Box>
 
           {/* Top Ports */}
-          <Card variant="outlined" sx={{ borderRadius: 2 }}>
+          <Card variant="outlined" sx={{ borderRadius: 3 }}>
             <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
                 <Typography variant="subtitle2" fontWeight={700}>
-                  <i className="ri-router-line" style={{ fontSize: 16, marginRight: 6 }} />
+                  <i className="ri-router-line" style={{ fontSize: 16, marginRight: 6, color: '#1668E3' }} />
                   {t('networkFlows.topPorts')}
+                </Typography>
+                <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <Box component="span" sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: '#EF9F27' }} />RDP · SMB · DB …
                 </Typography>
               </Box>
               {topPorts.length === 0 ? (
@@ -1100,7 +1094,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       />
                       <Bar dataKey="bytes" radius={[0, 4, 4, 0]} maxBarSize={20} onClick={(_data: any, idx: number) => handlePortClick(topPorts[idx])} style={{ cursor: 'pointer' }}>
                         {topPorts.map((_, idx) => (
-                          <Cell key={idx} fill={idx === 0 ? primaryColor : `${primaryColor}${Math.max(30, 90 - idx * 8).toString(16)}`} />
+                          <Cell key={idx} fill={RISKY_PORTS.has(Number(topPorts[idx].port)) ? '#EF9F27' : idx === 0 ? '#1D9E75' : `#1D9E75${Math.max(40, 99 - idx * 8)}`} />
                         ))}
                       </Bar>
                     </BarChart>

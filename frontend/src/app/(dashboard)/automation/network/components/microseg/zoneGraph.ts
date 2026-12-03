@@ -679,7 +679,8 @@ function toEdge(p: Pair, place: PlacedEdge, endShapes: Map<string, EdgeEnds>, un
     // The map is read with the pointer or with the zone buttons: the edges take no focus (the panels list the flows).
     focusable: false,
     zIndex: observed ? 2 : 1,
-    style: { stroke: color, strokeWidth: observed ? 1.75 : 2, ...dashStyle(edgeDash(p.kind, draft), draft) },
+    style: { stroke: color, strokeWidth: observed ? 2.25 : 2.75, // MOAVI: 선을 굵게 (시인성)
+      ...dashStyle(edgeDash(p.kind, draft), draft) },
     markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
     data: {
       kind: p.kind,

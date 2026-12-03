@@ -661,7 +661,7 @@ export default function ZoneConstellation({ nodes, edges, onSelectZone, onEnterZ
           {arcs.map(arc => {
             const style = arc.edge.style ?? {}
             // Thin lines: 1.25 px for an observed flow, 1.5 px for an allowed one, a little more once lit.
-            const width = (arc.data.hits === null ? 1.5 : 1.25) + (arc.lit ? 0.5 : 0)
+            const width = (arc.data.hits === null ? 2.25 : 2) + (arc.lit ? 0.75 : 0) // MOAVI: 굵게 (시인성)
             return (
               <g
                 key={arc.id}

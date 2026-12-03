@@ -110,8 +110,8 @@ function ZoneNodeComponent({ id, data, selected }: NodeProps) {
         {...button}
         sx={theme => ({
           position: 'relative', width: 2 * r, height: 2 * r, boxSizing: 'border-box', borderRadius: '50%', cursor: 'pointer',
-          border: `2px solid ${zone.color || theme.palette.divider}`,
-          bgcolor: tint(zone.color, 0.06),
+          border: `3px solid ${zone.color || theme.palette.divider}`, // MOAVI: 영역 테두리·바탕을 진하게 (시인성)
+          bgcolor: tint(zone.color, 0.1),
           opacity: state === 'disabled' ? 0.65 : 1,
           boxShadow: selected ? `0 0 0 4px ${alpha(theme.palette.primary.main, 0.25)}` : 'none',
           '&:focus-visible': FOCUS_RING,
@@ -120,7 +120,7 @@ function ZoneNodeComponent({ id, data, selected }: NodeProps) {
         <Handles />
         <CircleTitle r={r}>
           <ZoneShield color={color} state={state} />
-          <Typography noWrap fontWeight={600} sx={{ flexShrink: 0, fontSize: '0.85rem' }}>{zone.name}</Typography>
+          <Typography noWrap fontWeight={700} sx={{ flexShrink: 0, fontSize: '0.92rem' }}>{zone.name}</Typography>
           <Typography noWrap variant='caption' color='text.secondary' sx={{ flexShrink: 0 }}>{d.members === null ? '-' : members}</Typography>
         </CircleTitle>
       </Box>

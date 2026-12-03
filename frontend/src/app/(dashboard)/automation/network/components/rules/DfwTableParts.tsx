@@ -40,7 +40,7 @@ export function DfwHead() {
   const theme = useTheme()
   return (
     <TableHead>
-      <TableRow sx={{ bgcolor: alpha(theme.palette.background.default, 0.6) }}>
+      <TableRow sx={{ bgcolor: alpha('#1668E3', theme.palette.mode === 'dark' ? 0.08 : 0.04) }}>
         <TableCell sx={{ ...HEAD, width: 28 }} />
         <TableCell sx={{ ...HEAD, width: 34 }}>#</TableCell>
         <TableCell sx={{ ...HEAD, width: 56 }}>{t('common.active')}</TableCell>
@@ -98,7 +98,8 @@ function ActionCell({ rule, editable, onAction }: { rule: RuleFields; editable: 
   if (!editable) {
     return (
       <TableCell sx={CELL}>
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Dot colour={colour} />{t(`action.${rule.action}` as 'action.ACCEPT')}</Box>
+        {/* MOAVI: 동작은 색 알약 */}
+        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: 5, bgcolor: alpha(colour, 0.14), color: colour, fontWeight: 700, fontSize: 12 }}><Dot colour={colour} />{t(`action.${rule.action}` as 'action.ACCEPT')}</Box>
       </TableCell>
     )
   }
@@ -166,7 +167,16 @@ function NameCell({ rule, index, state, managed, editable, onOpen, lockTitle, ac
   return (
     <TableCell sx={{ ...CELL, maxWidth: 280 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-        <Chip size='small' label={direction} sx={{ height: 18, fontSize: 10, fontWeight: 700, flexShrink: 0 }} />
+        {/* MOAVI: 방향 — 들어오기 파랑 ↘, 나가기 보라 ↗ */}
+        <Chip
+          size='small'
+          icon={direction === 'IN' ? <i className='ri-arrow-right-down-line' style={{ fontSize: 11, color: 'inherit' }} /> : direction === 'OUT' ? <i className='ri-arrow-right-up-line' style={{ fontSize: 11, color: 'inherit' }} /> : undefined}
+          label={direction}
+          sx={{
+            height: 18, fontSize: 10, fontWeight: 700, flexShrink: 0, '& .MuiChip-icon': { ml: 0.5, mr: -0.5 },
+            ...(direction === 'IN' ? { color: '#1668E3', bgcolor: alpha('#1668E3', 0.12) } : direction === 'OUT' ? { color: '#7F77DD', bgcolor: alpha('#7F77DD', 0.14) } : {}),
+          }}
+        />
         {managed && lockTitle !== null && <Tooltip title={lockTitle ?? t('managedRule')}><i className='ri-lock-line' aria-label={lockTitle ?? t('managedRule')} style={{ fontSize: 14, flexShrink: 0 }} /></Tooltip>}
         <Tooltip title={name}>
           {editable
@@ -213,7 +223,7 @@ export function RuleRow(props: RuleRowProps) {
         boxShadow: drag.over ? `inset 0 2px 0 ${theme.palette.primary.main}` : undefined,
       }}
     >
-      <TableCell sx={{ ...CELL, width: 28, cursor: drag.enabled ? 'grab' : 'default', color: drag.enabled ? 'text.secondary' : 'text.disabled' }}>
+      <TableCell sx={{ ...CELL, width: 28, cursor: drag.enabled ? 'grab' : 'default', color: drag.enabled ? 'text.secondary' : 'text.disabled', boxShadow: `inset 3px 0 0 ${rule.type === 'group' ? theme.palette.divider : ACTION_COLOURS[rule.action] ?? theme.palette.divider}` }}>
         {/* A rule of the engine never moves: no handle at all, its lock says why. */}
         {!managed && <i className='ri-draggable' aria-hidden style={{ fontSize: 14 }} />}
       </TableCell>
