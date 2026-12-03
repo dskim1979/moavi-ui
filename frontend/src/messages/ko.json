@@ -9673,7 +9673,7 @@
     "historyUnitSeconds": "초",
     "historyUnitMinutes": "분",
     "historyUnitHours": "시간",
-    "placementConstrainedTooltip": "{count, plural, other {이 클러스터의 균형 도메인 #개}}: {restricted, plural, =0 {모든 게스트가 자유롭게 이동합니다} other {게스트 #개는 일부 노드 안에서만 이동할 수 있습니다}}. 나머지는 자유 이동. 부하는 도메인별로 균형을 맞추며, 해당 게스트는 권장 사항 탭의 게스트 배치 카드에 표시됩니다.",
+    "placementConstrainedTooltip": "{count, plural, other {이 클러스터의 균형 도메인 #개}}: {restricted, plural, =0 {모든 게스트가 자유롭게 이동합니다} other {게스트 #개는 일부 노드 안에서만 이동할 수 있습니다}}. 나머지는 자유 이동. 부하는 도메인별로 균형을 맞추며, 해당 게스트는 규칙 > 배치 제약 탭에 표시됩니다.",
     "domainNoTarget": "이동할 대상 없음",
     "domainWholeCluster": "모든 노드, 자유롭게 이동",
     "restrictedGuestsTitle": "이동 대상이 적은 게스트",

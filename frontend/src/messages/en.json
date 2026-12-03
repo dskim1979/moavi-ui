@@ -9686,7 +9686,7 @@
     "historyUnitSeconds": "s",
     "historyUnitMinutes": "min",
     "historyUnitHours": "h",
-    "placementConstrainedTooltip": "{count, plural, one {# balancing domain} other {# balancing domains}} on this cluster: {restricted, plural, =0 {every guest moves freely} one {# guest can only move within part of the nodes} other {# guests can only move within part of the nodes}}, the others move freely. Load is balanced inside each domain; the guest placement card on the Recommendations tab names them.",
+    "placementConstrainedTooltip": "{count, plural, one {# balancing domain} other {# balancing domains}} on this cluster: {restricted, plural, =0 {every guest moves freely} one {# guest can only move within part of the nodes} other {# guests can only move within part of the nodes}}, the others move freely. Load is balanced inside each domain; the Rules > Placement limits tab names them.",
     "domainNoTarget": "nowhere to move",
     "domainWholeCluster": "every node, free to move",
     "restrictedGuestsTitle": "Guests with fewer destinations",
