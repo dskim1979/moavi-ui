@@ -1,7 +1,9 @@
 'use client'
 
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
+
+import { MoaviDialogHead } from '@/components/moavi/enterprise/MoaviDialogParts'
 
 /**
  * Why a DRS recommendation action did not go through: the guest moved, the
@@ -19,16 +21,14 @@ export default function DrsActionNoticeDialog({
   const t = useTranslations()
 
   return (
-    <Dialog open={!!message} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'warning.main' }}>
-        <i className="ri-error-warning-line" style={{ fontSize: 20 }} />
-        {t('drsPage.actionNoticeTitle')}
-      </DialogTitle>
+    <Dialog open={!!message} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+      {/* MOAVI: 색 아이콘 머리 */}
+      <MoaviDialogHead icon="ri-error-warning-line" accent="#EF9F27" title={t('drsPage.actionNoticeTitle')} />
       <DialogContent>
-        <Typography>{message}</Typography>
+        <Typography sx={{ mt: 2 }}>{message}</Typography>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button variant="contained" onClick={onClose}>
+      <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Button variant="contained" disableElevation onClick={onClose}>
           {t('common.close')}
         </Button>
       </DialogActions>

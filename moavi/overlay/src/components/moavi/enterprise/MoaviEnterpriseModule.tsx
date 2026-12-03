@@ -85,6 +85,8 @@ export default function MoaviEnterpriseModule({
   }, [current, value])
 
   const accentText = dark ? '#9FC0F0' : MOAVI_NAVY
+  // 탭이 하나뿐인 묶음은 탭처럼 보이지 않게 — 밑줄 없이 그 화면 제목으로
+  const single = (current?.tabs.length ?? 0) === 1
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
@@ -151,8 +153,9 @@ export default function MoaviEnterpriseModule({
             sx={{
               flex: 1, minHeight: 44,
               '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontSize: '0.85rem' },
-              '& .MuiTabs-indicator': { bgcolor: MOAVI_BLUE, height: 2.5, borderRadius: 2 },
+              '& .MuiTabs-indicator': single ? { display: 'none' } : { bgcolor: MOAVI_BLUE, height: 2.5, borderRadius: 2 },
               '& .Mui-selected': { color: `${accentText} !important`, fontWeight: 600 },
+              ...(single ? { '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontSize: '0.92rem', cursor: 'default', px: 0.5 } } : {}),
             }}
           >
             {(current?.tabs || []).map(tab => (

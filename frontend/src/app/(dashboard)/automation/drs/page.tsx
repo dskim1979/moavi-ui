@@ -24,14 +24,14 @@ const DRS_TEXT = {
   ko: {
     balance: '균형', rules: '규칙', records: '기록·설정',
     statusRecs: (n: number) => `권고 ${n}건`, statusMoving: (n: number) => `이동 ${n}건 진행 중`, statusOk: '균형 유지 중', statusOff: 'DRS 꺼짐',
-    evaluate: '지금 평가', nodes: '노드 상세', evac: '점검 비우기',
+    evaluate: '지금 평가', nodes: '노드 상세', evac: '점검 비우기', placement: '배치 제약',
     modeSaved: '자동화 수준을 바꿨습니다', modeFailed: '자동화 수준을 바꾸지 못했습니다',
     applied: (n: number) => `${n}건 이동을 시작했습니다`, appliedSome: (n: number, m: number) => `${n}건 시작, ${m}건은 건너뜀 (이미 옮겨졌거나 조건이 바뀜)`,
   },
   en: {
     balance: 'Balance', rules: 'Rules', records: 'History & settings',
     statusRecs: (n: number) => `${n} recommendation${n === 1 ? '' : 's'}`, statusMoving: (n: number) => `${n} migrating`, statusOk: 'Balanced', statusOff: 'DRS off',
-    evaluate: 'Evaluate now', nodes: 'Node details', evac: 'maintenance evacuation',
+    evaluate: 'Evaluate now', nodes: 'Node details', evac: 'maintenance evacuation', placement: 'Placement limits',
     modeSaved: 'Automation level changed', modeFailed: 'Could not change the automation level',
     applied: (n: number) => `Started ${n} migration${n === 1 ? '' : 's'}`, appliedSome: (n: number, m: number) => `Started ${n}, skipped ${m} (already moved or no longer valid)`,
   },
@@ -49,9 +49,7 @@ import {
   Collapse,
   Divider,
   Drawer,
-  FormControl,
   IconButton,
-  InputLabel,
   LinearProgress,
   MenuItem,
   Paper,
@@ -2145,6 +2143,7 @@ return next
     ] },
     { key: 'rules', label: DT.rules, icon: 'ri-links-line', tabs: [
       { value: 3, label: t('drsPage.affinity'), icon: 'ri-price-tag-3-line' },
+      { value: 5, label: DT.placement, icon: 'ri-pushpin-line' },
     ] },
     { key: 'records', label: DT.records, icon: 'ri-history-line', tabs: [
       { value: 2, label: t('drsPage.history'), icon: 'ri-history-line' },
@@ -2289,16 +2288,6 @@ return next
       {/* Tab: Recommendations */}
       {tab === 1 && (
         <Stack spacing={2}>
-          {/* How placement is shaped here, guest by guest, on a heterogeneous cluster */}
-          <PlacementConstraintsCard
-            pinnedGuests={pinnedGuests}
-            balancingDomains={balancingDomains}
-            restrictedGuests={restrictedGuests}
-            excludedGuests={excludedGuests}
-            connectionNames={connectionNames}
-            vmStatus={historyVmStatus}
-            nodeStatus={historyNodeStatus}
-          />
 
           {/* Migrations actives en cours */}
           {activeMigrations.length > 0 && (
@@ -2421,22 +2410,25 @@ return next
       {/* Tab: Affinity Rules */}
       {tab === 3 && (
         <Box>
-          {/* Cluster selector */}
+          {/* Cluster selector — MOAVI: 부하 현황과 같은 단추 */}
           {clusters.length > 1 && (
-            <FormControl size="small" sx={{ mb: 2, minWidth: 250 }}>
-              <InputLabel>{t('drsPage.clusterLabel')}</InputLabel>
-              <Select
-                value={selectedCluster}
-                label={t('drsPage.clusterLabel')}
-                onChange={(e) => setSelectedCluster(e.target.value)}
-              >
-                {clusters.map(c => (
-                    <MenuItem key={c.id} value={c.id}>
-                      {c.name}
-                    </MenuItem>
-                  ))}
-              </Select>
-            </FormControl>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }} role="tablist" aria-label={t('drsPage.clusterLabel')}>
+              {clusters.map(c => {
+                const on = c.id === selectedCluster
+                const n = affinityRules.filter(r => r.connectionId === c.id).length
+                return (
+                  <Button
+                    key={c.id} size="small" role="tab" aria-selected={on}
+                    variant={on ? 'contained' : 'outlined'} disableElevation
+                    onClick={() => setSelectedCluster(c.id)}
+                    startIcon={<i className="ri-server-line" />}
+                    sx={{ textTransform: 'none', borderRadius: 5, ...(on ? { bgcolor: '#1668E3' } : {}) }}
+                  >
+                    {c.name}{n > 0 ? ` · ${n}` : ''}
+                  </Button>
+                )
+              })}
+            </Box>
           )}
           
           <AffinityRulesManager
@@ -2451,6 +2443,19 @@ return next
             loading={!affinityRulesRaw}
           />
         </Box>
+      )}
+
+      {/* MOAVI: 규칙 > 배치 제약 — 고정·제한·제외된 VM 과 균형 영역 (권고 탭 위에 있던 카드) */}
+      {tab === 5 && (
+        <PlacementConstraintsCard
+          pinnedGuests={pinnedGuests}
+          balancingDomains={balancingDomains}
+          restrictedGuests={restrictedGuests}
+          excludedGuests={excludedGuests}
+          connectionNames={connectionNames}
+          vmStatus={historyVmStatus}
+          nodeStatus={historyNodeStatus}
+        />
       )}
 
       {/* Tab: Configuration */}
@@ -2479,20 +2484,31 @@ return next
         anchor="right"
         open={drawerOpen}
         onClose={handleCloseDrawer}
-        PaperProps={{ sx: { width: { xs: '100%', sm: 420 }, p: 3 } }}
+        PaperProps={{ sx: { width: { xs: '100%', sm: 440 } } }}
       >
         {selectedRec && (
-          <Stack spacing={3}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                {t('drsPage.recommendedMigration')}
-              </Typography>
-              <IconButton onClick={handleCloseDrawer} size="small">
-                <CloseIcon />
-              </IconButton>
-            </Box>
-
-            <Divider />
+          <Box>
+          {/* MOAVI: 서랍 머리 — 우선순위 색 띠 · 색 아이콘 */}
+          {(() => {
+            const pc = getPriorityColor(selectedRec.priority)
+            const tone = pc === 'error' ? theme.palette.error.main : pc === 'warning' ? theme.palette.warning.main : '#1668E3'
+            return (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 2, borderBottom: 1, borderColor: 'divider', bgcolor: alpha(tone, 0.06), boxShadow: `inset 0 3px 0 ${tone}` }}>
+                <Box sx={{ width: 38, height: 38, borderRadius: 2, bgcolor: tone, color: '#fff', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                  <i className="ri-arrow-left-right-line" style={{ fontSize: 20 }} />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 700, fontSize: '1.02rem' }}>{t('drsPage.recommendedMigration')}</Typography>
+                  <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }} noWrap>{connectionNames[selectedRec.connection_id] || selectedRec.connection_id}</Typography>
+                </Box>
+                <Chip size="small" label={getPriorityLabel(selectedRec.priority).toUpperCase()} color={pc} sx={{ fontWeight: 700, height: 22, fontSize: '0.68rem' }} />
+                <IconButton onClick={handleCloseDrawer} size="small">
+                  <CloseIcon />
+                </IconButton>
+              </Box>
+            )
+          })()}
+          <Stack spacing={3} sx={{ p: 3 }}>
 
             {/* Maintenance badge */}
             {selectedRec.maintenance_evacuation && (
@@ -2537,7 +2553,7 @@ return next
             )}
 
             {/* Migration visualization */}
-            <Paper sx={{ p: 2, bgcolor: alpha(theme.palette.primary.main, 0.03) }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5, bgcolor: alpha('#1668E3', 0.03) }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                 <Box sx={{ textAlign: 'center' }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('drsPage.source')}</Typography>
@@ -2548,7 +2564,7 @@ return next
                     </Typography>
                   </Box>
                 </Box>
-                <SwapHorizIcon sx={{ fontSize: 32, opacity: 0.3 }} />
+                <i className="ri-arrow-right-line" style={{ fontSize: 26, color: '#1668E3' }} />
                 <Box sx={{ textAlign: 'center' }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('drsPage.target')}</Typography>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
@@ -2559,6 +2575,18 @@ return next
                   </Box>
                 </Box>
               </Box>
+              {/* MOAVI: 옮긴 뒤 두 노드 메모리 (추정) */}
+              {(() => {
+                const c = clusters.find(x => x.id === selectedRec.connection_id)
+                const im = c ? drsRecImpact(c.metrics as any, selectedRec) : null
+                if (!im) return null
+                return (
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+                    <Box><Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>RAM</Typography><ImpactBar before={im.from.before} after={im.from.after} tone={theme.palette.success.main} /></Box>
+                    <Box><Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>RAM</Typography><ImpactBar before={im.to.before} after={im.to.after} tone="#1668E3" /></Box>
+                  </Box>
+                )
+              })()}
             </Paper>
 
             {/* Cluster memory balance — all nodes, highlighting source/target */}
@@ -2742,6 +2770,7 @@ return next
               </Box>
             )}
           </Stack>
+          </Box>
         )}
       </Drawer>
       <DrsActionNoticeDialog message={actionNotice} onClose={() => setActionNotice(null)} />

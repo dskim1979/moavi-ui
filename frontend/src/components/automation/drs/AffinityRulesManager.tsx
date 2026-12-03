@@ -3,7 +3,8 @@
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+import { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'
 
 import {
   Box,
@@ -14,14 +15,9 @@ import {
   Chip,
   Stack,
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   IconButton,
   Table,
   TableBody,
@@ -36,15 +32,13 @@ import {
   Alert,
   Autocomplete,
   CircularProgress,
+  alpha,
 } from '@mui/material'
 // RemixIcon replacements for @mui/icons-material
 const AddIcon = (props: any) => <i className="ri-add-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const EditIcon = (props: any) => <i className="ri-pencil-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const DeleteIcon = (props: any) => <i className="ri-delete-bin-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const LocalOfferIcon = (props: any) => <i className="ri-price-tag-3-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
-const GroupWorkIcon = (props: any) => <i className="ri-group-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
-const CallSplitIcon = (props: any) => <i className="ri-git-branch-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
-const PushPinIcon = (props: any) => <i className="ri-pushpin-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const InfoIcon = (props: any) => <i className="ri-information-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const ShieldCheckIcon = (props: any) => <i className="ri-shield-check-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const CheckDoubleIcon = (props: any) => <i className="ri-check-double-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
@@ -164,6 +158,49 @@ interface AffinityRulesManagerProps {
 // Component
 // ============================================
 
+// MOAVI: 규칙 종류별 색·아이콘 · 안내 글 (화면 언어)
+const RULE_TONE: Record<AffinityRule['type'], { color: string; icon: string }> = {
+  affinity: { color: '#1D9E75', icon: 'ri-group-line' },
+  'anti-affinity': { color: '#E24B4A', icon: 'ri-git-branch-line' },
+  'node-affinity': { color: '#1668E3', icon: 'ri-pushpin-line' },
+}
+const RULE_TEXT = {
+  ko: {
+    sub: 'VM 들을 어느 노드에 둘지 DRS 가 지킬 규칙입니다',
+    total: '전체 규칙', active: (n: number) => `켜짐 ${n}`, required: (n: number) => `필수 ${n}`,
+    createSub: '규칙은 DRS 가 VM 을 옮길 때와 규칙 점검 때 지켜집니다',
+    s1: '규칙 종류', s2: '이름과 대상 VM', s2h: 'VM 2대 이상', s3: '동작',
+    picture: { affinity: '같은 노드에 함께', 'anti-affinity': '서로 다른 노드로', 'node-affinity': '고른 노드에서만' } as Record<AffinityRule['type'], string>,
+    deleteSub: '지운 규칙은 되돌릴 수 없습니다', analyzeSub: '지금 VM 이 놓인 자리와 규칙을 비교했습니다', byNode: '노드별 VM',
+  },
+  en: {
+    sub: 'Placement rules DRS keeps when it places VMs',
+    total: 'Rules', active: (n: number) => `${n} on`, required: (n: number) => `${n} required`,
+    createSub: 'DRS keeps the rule when it moves VMs and when the rule is checked',
+    s1: 'Rule type', s2: 'Name and VMs', s2h: 'at least 2 VMs', s3: 'Behaviour',
+    picture: { affinity: 'together on one node', 'anti-affinity': 'on different nodes', 'node-affinity': 'only on chosen nodes' } as Record<AffinityRule['type'], string>,
+    deleteSub: 'A deleted rule cannot be restored', analyzeSub: 'Where the VMs run now, checked against the rule', byNode: 'VMs by node',
+  },
+}
+
+/** 규칙 종류 그림 — 노드 두 칸과 VM 점 */
+function RulePicture({ type }: { type: AffinityRule['type'] }) {
+  const c = RULE_TONE[type].color
+  const dot = (k: number) => <Box key={k} sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: c }} />
+  const node = (dots: number, dim = false) => (
+    <Box sx={{ width: 34, height: 26, border: '1px solid', borderColor: dim ? 'divider' : alpha(c, 0.6), borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.4, opacity: dim ? 0.5 : 1 }}>
+      {Array.from({ length: dots }, (_, k) => dot(k))}
+    </Box>
+  )
+  return (
+    <Box sx={{ display: 'flex', gap: 0.75, justifyContent: 'center' }} aria-hidden>
+      {type === 'affinity' && <>{node(2)}{node(0, true)}</>}
+      {type === 'anti-affinity' && <>{node(1)}{node(1)}</>}
+      {type === 'node-affinity' && <>{node(2)}<Box sx={{ width: 34, height: 26, border: '1px dashed', borderColor: 'divider', borderRadius: 1, display: 'grid', placeItems: 'center', fontSize: 12, color: 'text.disabled' }}>✕</Box></>}
+    </Box>
+  )
+}
+
 export default function AffinityRulesManager({
   rules,
   vms,
@@ -176,6 +213,7 @@ export default function AffinityRulesManager({
   loading = false,
 }: AffinityRulesManagerProps) {
   const t = useTranslations()
+  const RT = RULE_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<AffinityRule | null>(null)
   const [saving, setSaving] = useState(false)
@@ -283,17 +321,6 @@ export default function AffinityRulesManager({
     }
   }
 
-  const getTypeIcon = (type: AffinityRule['type']) => {
-    switch (type) {
-      case 'affinity':
-        return <GroupWorkIcon sx={{ color: 'success.main' }} fontSize="small" />
-      case 'anti-affinity':
-        return <CallSplitIcon sx={{ color: 'error.main' }} fontSize="small" />
-      case 'node-affinity':
-        return <PushPinIcon sx={{ color: 'info.main' }} fontSize="small" />
-    }
-  }
-
   const getTypeLabel = (type: AffinityRule['type']) => {
     switch (type) {
       case 'affinity':
@@ -302,17 +329,6 @@ export default function AffinityRulesManager({
         return t('drsPage.typeAntiAffinity')
       case 'node-affinity':
         return t('drsPage.typeNodeAffinity')
-    }
-  }
-
-  const getTypeColor = (type: AffinityRule['type']): 'success' | 'error' | 'info' => {
-    switch (type) {
-      case 'affinity':
-        return 'success'
-      case 'anti-affinity':
-        return 'error'
-      case 'node-affinity':
-        return 'info'
     }
   }
 
@@ -333,23 +349,52 @@ export default function AffinityRulesManager({
 
   return (
     <>
-      <Card variant="outlined" sx={{ borderRadius: 2 }}>
+      <Card variant="outlined" sx={{ borderRadius: 3 }}>
         <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <LocalOfferIcon color="primary" />
-              <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                {t('drs.affinityRules')}
-              </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+              <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha('#1668E3', 0.12), color: '#1668E3' }}>
+                <LocalOfferIcon />
+              </Box>
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+                  {t('drs.affinityRules')}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">{RT.sub}</Typography>
+              </Box>
             </Box>
             <Button
               variant="contained"
+              disableElevation
               startIcon={<AddIcon />}
               onClick={openCreateDialog}
               size="small"
+              sx={{ bgcolor: '#1668E3', textTransform: 'none' }}
             >
               {t('drs.addRule')}
             </Button>
+          </Box>
+
+          {/* MOAVI: 종류별 규칙 수 */}
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', mb: 2 }}>
+            {[
+              { key: 'all', icon: 'ri-list-check-2', color: '#888780', label: RT.total, value: rules.length, hint: `${RT.active(rules.filter(r => r.enabled).length)} · ${RT.required(rules.filter(r => r.required).length)}` },
+              ...(['affinity', 'anti-affinity', 'node-affinity'] as AffinityRule['type'][]).map(type => ({
+                key: type, icon: RULE_TONE[type].icon, color: RULE_TONE[type].color, label: getTypeLabel(type) || type,
+                value: rules.filter(r => r.type === type).length, hint: RT.picture[type],
+              })),
+            ].map((k, i) => (
+              <Box key={k.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2, py: 1.25, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider' }}>
+                <Box sx={{ width: 32, height: 32, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: alpha(k.color, 0.12), color: k.color, flexShrink: 0 }}>
+                  <i className={k.icon} style={{ fontSize: 17 }} aria-hidden="true" />
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
+                  <Typography sx={{ fontSize: '1.15rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+                </Box>
+              </Box>
+            ))}
           </Box>
 
           {/* Tag-based rules info */}
@@ -371,10 +416,10 @@ export default function AffinityRulesManager({
           )}
 
           {/* Rules table */}
-          <TableContainer component={Paper} variant="outlined">
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
             <Table size="small">
               <TableHead>
-                <TableRow>
+                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' } }}>
                   <TableCell width={60}>{t('common.active')}</TableCell>
                   <TableCell>{t('common.name')}</TableCell>
                   <TableCell width={130}>{t('common.type')}</TableCell>
@@ -398,7 +443,7 @@ export default function AffinityRulesManager({
                   </TableRow>
                 ) : (
                   rules.map((rule) => (
-                    <TableRow key={rule.id} hover>
+                    <TableRow key={rule.id} hover sx={{ '& > td:first-of-type': { boxShadow: `inset 3px 0 0 ${RULE_TONE[rule.type].color}` }, opacity: rule.enabled ? 1 : 0.6 }}>
                       <TableCell>
                         <Switch
                           size="small"
@@ -419,11 +464,10 @@ export default function AffinityRulesManager({
                       </TableCell>
                       <TableCell>
                         <Chip
-                          icon={getTypeIcon(rule.type)}
+                          icon={<i className={RULE_TONE[rule.type].icon} style={{ fontSize: 13, color: 'inherit' }} />}
                           label={getTypeLabel(rule.type)}
                           size="small"
-                          color={getTypeColor(rule.type)}
-                          variant="outlined"
+                          sx={{ fontWeight: 600, color: RULE_TONE[rule.type].color, bgcolor: alpha(RULE_TONE[rule.type].color, 0.12), '& .MuiChip-icon': { ml: 0.75 } }}
                         />
                       </TableCell>
                       <TableCell>
@@ -531,12 +575,40 @@ export default function AffinityRulesManager({
       </Card>
 
       {/* Create/Edit Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>
-          {editingRule ? t('drs.editRule') : t('drs.addRule')}
-        </DialogTitle>
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+        <MoaviDialogHead
+          icon={editingRule ? 'ri-edit-2-line' : RULE_TONE[formData.type].icon}
+          accent={RULE_TONE[formData.type].color}
+          title={editingRule ? t('drs.editRule') : t('drs.addRule')}
+          subtitle={RT.createSub}
+        />
         <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+          <Stack spacing={2} sx={{ mt: 2 }}>
+            <MoaviSection n={1} title={RT.s1} accent={RULE_TONE[formData.type].color} />
+            {/* MOAVI: 종류를 그림 카드로 고름 */}
+            <Box role="radiogroup" aria-label={t('drsPage.ruleType')} sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1 }}>
+              {(['affinity', 'anti-affinity', 'node-affinity'] as AffinityRule['type'][]).map(type => {
+                const on = formData.type === type
+                const c = RULE_TONE[type].color
+                return (
+                  <Box
+                    key={type} component="button" type="button" role="radio" aria-checked={on}
+                    onClick={() => setFormData({ ...formData, type })}
+                    sx={{
+                      font: 'inherit', cursor: 'pointer', textAlign: 'center', p: 1.25, borderRadius: 2,
+                      border: on ? `2px solid ${c}` : '1px solid', borderColor: on ? c : 'divider',
+                      bgcolor: on ? alpha(c, 0.06) : 'transparent', color: 'text.primary',
+                      '&:hover': { borderColor: c },
+                    }}
+                  >
+                    <RulePicture type={type} />
+                    <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, mt: 0.75, color: on ? c : 'text.primary' }}>{getTypeLabel(type)}</Typography>
+                    <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>{RT.picture[type]}</Typography>
+                  </Box>
+                )
+              })}
+            </Box>
+            <MoaviSection n={2} title={RT.s2} hint={RT.s2h} accent={RULE_TONE[formData.type].color} />
             <TextField
               fullWidth
               label={t('drsPage.ruleName')}
@@ -546,48 +618,6 @@ export default function AffinityRulesManager({
               placeholder="Ex: DB Cluster Anti-Affinity"
             />
 
-            <FormControl fullWidth size="small">
-              <InputLabel>{t('drsPage.ruleType')}</InputLabel>
-              <Select
-                value={formData.type}
-                label={t('drsPage.ruleType')}
-                onChange={(e) => setFormData({ ...formData, type: e.target.value as AffinityRule['type'] })}
-              >
-                <MenuItem value="affinity">
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <GroupWorkIcon color="success" fontSize="small" />
-                    <Box>
-                      <Typography variant="body2">{t('drsPage.typeAffinity')}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {t('drsPage.affinityDesc')}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </MenuItem>
-                <MenuItem value="anti-affinity">
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <CallSplitIcon color="error" fontSize="small" />
-                    <Box>
-                      <Typography variant="body2">{t('drsPage.typeAntiAffinity')}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {t('drsPage.antiAffinityDesc')}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </MenuItem>
-                <MenuItem value="node-affinity">
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <PushPinIcon color="info" fontSize="small" />
-                    <Box>
-                      <Typography variant="body2">{t('drsPage.typeNodeAffinity')}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {t('drsPage.nodeAffinityDesc')}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </MenuItem>
-              </Select>
-            </FormControl>
 
             <Autocomplete
               multiple
@@ -649,6 +679,7 @@ export default function AffinityRulesManager({
               />
             )}
 
+            <MoaviSection n={3} title={RT.s3} accent={RULE_TONE[formData.type].color} />
             <Box>
               <FormControlLabel
                 control={
@@ -678,10 +709,13 @@ export default function AffinityRulesManager({
             </Box>
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
           <Button onClick={() => setDialogOpen(false)}>{t('common.cancel')}</Button>
           <Button
             variant="contained"
+            disableElevation
+            startIcon={<i className="ri-save-3-line" />}
+            sx={{ bgcolor: RULE_TONE[formData.type].color }}
             onClick={handleSave}
             disabled={saving || !formData.name || formData.vmids.length < 2}
           >
@@ -691,14 +725,14 @@ export default function AffinityRulesManager({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteConfirmId} onClose={() => setDeleteConfirmId(null)}>
-        <DialogTitle>{t('drs.deleteAffinityRule')}</DialogTitle>
+      <Dialog open={!!deleteConfirmId} onClose={() => setDeleteConfirmId(null)} PaperProps={{ sx: { borderRadius: 3 } }}>
+        <MoaviDialogHead icon="ri-delete-bin-line" accent="#E24B4A" title={t('drs.deleteAffinityRule')} subtitle={RT.deleteSub} />
         <DialogContent>
-          <Typography>
+          <Typography sx={{ mt: 2 }}>
             {t('common.deleteConfirmation')}
           </Typography>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
           <Button onClick={() => setDeleteConfirmId(null)}>{t('common.cancel')}</Button>
           <Button
             variant="contained"
@@ -717,23 +751,49 @@ export default function AffinityRulesManager({
         onClose={() => { setAnalyzeDialogOpen(false); setAnalyzingRule(null); setAnalysis(null) }}
         maxWidth="sm"
         fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}
       >
         {analyzingRule && analysis && (
           <>
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Typography variant="h6" component="span" sx={{ fontWeight: 600 }}>
-                {analyzingRule.name}
-              </Typography>
-              <Chip
-                icon={getTypeIcon(analyzingRule.type)}
-                label={getTypeLabel(analyzingRule.type)}
-                size="small"
-                color={getTypeColor(analyzingRule.type)}
-                variant="outlined"
-              />
-            </DialogTitle>
+            <MoaviDialogHead
+              icon={RULE_TONE[analyzingRule.type].icon}
+              accent={RULE_TONE[analyzingRule.type].color}
+              title={analyzingRule.name}
+              subtitle={RT.analyzeSub}
+              right={
+                <Chip
+                  label={getTypeLabel(analyzingRule.type)}
+                  size="small"
+                  sx={{ fontWeight: 600, color: RULE_TONE[analyzingRule.type].color, bgcolor: alpha(RULE_TONE[analyzingRule.type].color, 0.12) }}
+                />
+              }
+            />
             <DialogContent>
-              <Stack spacing={2.5}>
+              <Stack spacing={2.5} sx={{ mt: 2 }}>
+                {/* MOAVI: 노드별로 묶어 보기 */}
+                <Box>
+                  <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>{RT.byNode}</Typography>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 1 }}>
+                    {Array.from(new Set(analysis.currentPlacement.map(v => v.node))).map(node => (
+                      <Box key={node} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
+                        <Box sx={{ px: 1.25, py: 0.5, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <i className="ri-server-line" style={{ fontSize: 13, color: '#1668E3' }} />
+                          <Typography sx={{ fontSize: '0.76rem', fontWeight: 600 }} noWrap>{node}</Typography>
+                        </Box>
+                        <Box sx={{ p: 0.75, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                          {analysis.currentPlacement.filter(v => v.node === node).map(v => {
+                            const moving = analysis.requiredMigrations.some(m => m.vmid === v.vmid)
+                            return (
+                              <Box key={v.vmid} sx={{ fontSize: '0.7rem', px: 0.75, py: 0.2, borderRadius: 1, color: '#fff', bgcolor: RULE_TONE[analyzingRule.type].color, outline: moving ? '2px dashed #E24B4A' : 'none', outlineOffset: 1 }}>
+                                {v.name}
+                              </Box>
+                            )
+                          })}
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                </Box>
                 {/* Current Placement */}
                 <Box>
                   <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
@@ -814,7 +874,7 @@ export default function AffinityRulesManager({
                 )}
               </Stack>
             </DialogContent>
-            <DialogActions>
+            <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
               <Button onClick={() => { setAnalyzeDialogOpen(false); setAnalyzingRule(null); setAnalysis(null) }}>
                 {analysis.satisfied ? t('common.close') : t('common.cancel')}
               </Button>

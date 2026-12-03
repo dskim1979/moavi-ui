@@ -3,7 +3,7 @@
 import { mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState, useEffect } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Box,
@@ -176,6 +176,23 @@ const SECTIONS: { key: SectionKey; icon: string; colorKey: string }[] = [
   { key: 'advanced', icon: 'ri-settings-3-line', colorKey: 'text.secondary' },
 ]
 
+// MOAVI: 설정 구역 설명 · 아래 저장 줄 글 (화면 언어)
+const SECTION_HINT: Record<'ko' | 'en', Record<SectionKey, string>> = {
+  ko: {
+    general: 'DRS 를 켜고 끄기, 자동화 수준, 평가 주기, 클러스터별 예외',
+    thresholds: '노드가 언제 무겁거나 가볍다고 볼지 정하는 기준',
+    affinity: '선호도 규칙을 DRS 가 얼마나 지킬지',
+    advanced: '동시 이동 수, 쉬는 시간, 균형 맞추는 방식 같은 세부 조절',
+  },
+  en: {
+    general: 'Turn DRS on or off, automation level, evaluation interval, per-cluster exceptions',
+    thresholds: 'When a node counts as overloaded or underused',
+    affinity: 'How strictly DRS keeps affinity rules',
+    advanced: 'Concurrency, cooldown and how balancing is calculated',
+  },
+}
+const SAVE_TEXT = { ko: { saved: '저장된 설정과 같습니다' }, en: { saved: 'Matches the saved settings' } }
+
 // ============================================
 // Component
 // ============================================
@@ -188,6 +205,7 @@ export default function DRSSettingsPanel({
   loading = false
 }: DRSSettingsPanelProps) {
   const t = useTranslations()
+  const lang = useLocale() === 'en' ? 'en' : 'ko'
   const muiTheme = useTheme()
   const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'))
   const [settings, setSettings] = useState<DRSSettings>(initialSettings)
@@ -895,15 +913,16 @@ export default function DRSSettingsPanel({
         </Box>
       ) : (
         /* Desktop: side-nav + content */
-        <Box sx={{ display: 'flex', gap: 0, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+        <Box sx={{ display: 'flex', gap: 0, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden' }}>
           {/* Left nav */}
           <Box
             sx={{
-              width: 200,
-              minWidth: 200,
+              width: 220,
+              minWidth: 220,
               borderRight: 1,
               borderColor: 'divider',
               bgcolor: (theme) => alpha(theme.palette.background.default, 0.5),
+              py: 1,
             }}
           >
             <List disablePadding>
@@ -913,17 +932,21 @@ export default function DRSSettingsPanel({
                   selected={activeSection === s.key}
                   onClick={() => setActiveSection(s.key)}
                   sx={{
-                    py: 1.5,
-                    px: 2,
+                    py: 1.1,
+                    px: 1.5,
+                    mx: 1,
+                    borderRadius: 2,
                     '&.Mui-selected': {
-                      bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                      borderRight: 2,
-                      borderColor: 'primary.main',
+                      bgcolor: alpha('#1668E3', 0.1),
+                      color: '#1668E3',
+                      '&:hover': { bgcolor: alpha('#1668E3', 0.14) },
                     },
                   }}
                 >
-                  <ListItemIcon sx={{ minWidth: 32 }}>
-                    <i className={s.icon} style={{ fontSize: 20, color: activeSection === s.key ? undefined : 'inherit' }} />
+                  <ListItemIcon sx={{ minWidth: 40 }}>
+                    <Box sx={{ width: 28, height: 28, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: activeSection === s.key ? '#1668E3' : 'action.hover', color: activeSection === s.key ? '#fff' : 'text.secondary' }}>
+                      <i className={s.icon} style={{ fontSize: 16 }} />
+                    </Box>
                   </ListItemIcon>
                   <ListItemText
                     primary={sectionLabel(s.key)}
@@ -938,14 +961,26 @@ export default function DRSSettingsPanel({
           </Box>
 
           {/* Right content */}
-          <Box sx={{ flex: 1, p: 3, minHeight: 300 }}>
-            {renderSection()}
+          <Box sx={{ flex: 1, minHeight: 300, minWidth: 0 }}>
+            {/* MOAVI: 구역 제목 · 설명 */}
+            <Box sx={{ px: 3, py: 1.75, borderBottom: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03) }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>{sectionLabel(activeSection)}</Typography>
+              <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{SECTION_HINT[lang][activeSection]}</Typography>
+            </Box>
+            <Box sx={{ p: 3 }}>
+              {renderSection()}
+            </Box>
           </Box>
         </Box>
       )}
 
       {/* Footer: unsaved indicator + save button, bottom right */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1.5, mt: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1.5, mt: 2, px: 2, py: 1.25, border: 1, borderColor: hasChanges ? 'warning.main' : 'divider', borderRadius: 2.5, bgcolor: hasChanges ? (theme) => alpha(theme.palette.warning.main, 0.05) : 'transparent' }}>
+        {!hasChanges && (
+          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <i className="ri-checkbox-circle-line" style={{ fontSize: 15, color: '#1D9E75' }} />{SAVE_TEXT[lang].saved}
+          </Typography>
+        )}
         {hasChanges && (
           <Chip
             size="small"
@@ -957,7 +992,9 @@ export default function DRSSettingsPanel({
         )}
         <Button
           variant="contained"
+          disableElevation
           startIcon={<SaveIcon />}
+          sx={{ bgcolor: '#1668E3', textTransform: 'none' }}
           onClick={handleSave}
           disabled={saving || !hasChanges}
         >
