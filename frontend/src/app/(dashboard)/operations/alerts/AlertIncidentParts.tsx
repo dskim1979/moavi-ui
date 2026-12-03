@@ -7,6 +7,8 @@ import { STATUS_COLOR } from '@/components/incidents/IncidentHeader'
 import { errorMessageOf } from '@/lib/api/fetchJsonSafe'
 import type { IncidentSummary } from '@/lib/incidents/types'
 
+const MOAVI_AVAILABILITY = false
+
 const OUTAGE_TYPES = ['node_down', 'vm_down', 'cluster_quorum']
 
 // The width of a small IconButton, kept by an empty slot.
@@ -96,7 +98,8 @@ interface ButtonsProps {
 /** Incident actions of an alert row: open an incident on a free alert, and jump to the availability of its connection. */
 export function IncidentButtons({ alert, summary, canManage, onOpen, onAvailability }: Readonly<ButtonsProps>) {
   const t = useTranslations('incidents.actions')
-  const isOutage = OUTAGE_TYPES.includes(alert.type ?? '') && !!alert.connection_id
+  // MOAVI: 가용성(SLA) 화면은 메뉴에서 뺐으므로 그리로 가는 버튼도 없음 (moaviMenu.js REMOVED)
+  const isOutage = MOAVI_AVAILABILITY && OUTAGE_TYPES.includes(alert.type ?? '') && !!alert.connection_id
 
   // One fixed slot per button, empty when the button does not apply, so the
   // actions after them line up from one row to the next.

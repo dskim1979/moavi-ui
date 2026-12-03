@@ -135,16 +135,12 @@ describe('alert incident parts', () => {
     expect(screen.queryByRole('button', { name: 'View availability' })).toBeNull()
   })
 
-  it('links an outage alert to its connection availability', async () => {
-    const onAvailability = vi.fn()
-    const user = userEvent.setup()
-
+  // MOAVI: the availability page is off the menu, so an outage alert offers no link to it
+  it('offers no availability link, the page being off the MOAVI menu', () => {
     renderWithProviders(
-      <IncidentButtons alert={{ id: 'a1', type: 'vm_down', connection_id: 'c1' }} summary={undefined} canManage onOpen={vi.fn()} onAvailability={onAvailability} />,
+      <IncidentButtons alert={{ id: 'a1', type: 'vm_down', connection_id: 'c1' }} summary={undefined} canManage onOpen={vi.fn()} onAvailability={vi.fn()} />,
     )
-    await user.click(screen.getByRole('button', { name: 'View availability' }))
-
-    await waitFor(() => expect(onAvailability).toHaveBeenCalledWith('/operations/availability#conn-c1'))
+    expect(screen.queryByRole('button', { name: 'View availability' })).toBeNull()
   })
 
   it('recognises the refusal of an attached alert', async () => {

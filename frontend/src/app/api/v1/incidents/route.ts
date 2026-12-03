@@ -12,6 +12,7 @@ import { incidentViewResponse, refuseInvisibleAlert, visibleIncidents } from '@/
 import { requireIncidentAccess } from '@/lib/incidents/guard'
 import { createIncident, incidentErrorResponse, listIncidents } from '@/lib/incidents/orchestrator'
 import { parseCreateBody, readJson } from '@/lib/incidents/validate'
+import { alertsApi } from '@/lib/orchestrator/client'
 import { PERMISSIONS } from '@/lib/rbac'
 
 export const runtime = 'nodejs'
@@ -49,7 +50,16 @@ async function handlePost(request: Request) {
     const refused = await refuseInvisibleAlert(parsed.value.alert_id, PERMISSIONS.ALERTS_MANAGE)
     if (refused) return refused
 
-    const view = await createIncident({ ...parsed.value, created_by: access.userName })
+    // MOAVI: 제목 없이 열면 그 알림의 내용을 제목으로 (MOAVI 엔진은 빈 제목을 거절했음)
+    let title = parsed.value.title
+    if (!title) {
+      try {
+        const a = (await alertsApi.getAlert(parsed.value.alert_id)).data as { message?: string; resource?: string } | undefined
+        title = String(a?.message || a?.resource || '').trim().slice(0, 300)
+      } catch { /* 엔진이 알아서 거절하거나 채움 */ }
+    }
+
+    const view = await createIncident({ ...parsed.value, title, created_by: access.userName })
     return await incidentViewResponse(view, PERMISSIONS.ALERTS_MANAGE, { status: 201 })
   } catch (e) {
     return incidentErrorResponse(e, 'create incident')

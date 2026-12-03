@@ -637,7 +637,9 @@ return true
 
   const timeAgo = useTimeAgo(t)
 
-  const alertIncidents = useAlertIncidents(visibleAlertIds, incidentsEnabled)
+  // MOAVI: 묶음 보기에는 표가 없으니 보이는 알림 전부를 물음
+  const inboxIds = useMemo(() => filteredAlerts.map(a => a.id), [filteredAlerts])
+  const alertIncidents = useAlertIncidents(alertView === 'cards' ? inboxIds : visibleAlertIds, incidentsEnabled)
 
   const alertColumns: GridColDef[] = [
     { field: 'severity', headerName: t('alerts.severity'), width: 100, renderCell: (p) => <SeverityChip severity={p.value} t={t} /> },
@@ -901,7 +903,9 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                   onMute={(e, fp) => handleMuteClick(e as any, fp)}
                   onUnmute={fp => void handleUnmute(fp)}
                   onDelete={id => handleDeleteAlerts([id])}
-                  extra={incidentsEnabled ? (a => (
+                  extra={incidentsEnabled ? (a => alertIncidents[a.id] ? (
+                    <IncidentCell summary={alertIncidents[a.id]} onOpen={incidentId => setIncidentDialog({ incidentId })} />
+                  ) : (
                     <IncidentButtons
                       alert={a as any}
                       summary={alertIncidents[a.id]}
