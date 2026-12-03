@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
@@ -31,6 +31,41 @@ export const MAX_SCREENSHOT_DELAY_SECONDS = 600
 // once. Offering it would be a trap.
 export const MIN_SCREENSHOT_DELAY_SECONDS = 5
 
+// MOAVI: 단계 표시와 번호 구역 — 실행 전에는 ① 복원 지점(페일백은 대상 VM) → ② 테스트 옵션 또는 실행 확인.
+//  한 화면 흐름은 그대로(단계 넘김 없음): 실제 장애 대응 창이라 흐름을 바꾸지 않고 읽는 순서만 보여줌
+const FO_TEXT = {
+  ko: { points: '복원 지점 선택', vms: '대상 VM', options: '테스트 옵션', confirm: '실행 확인', progress: 'VM 진행 상황' },
+  en: { points: 'Choose restore points', vms: 'Target VMs', options: 'Test options', confirm: 'Confirm', progress: 'VM progress' },
+}
+const FO_ACCENT = { test: '#1668E3', failover: '#E24B4A', failback: '#EF9F27' } as const
+
+function StepBar({ steps, accent }: { steps: string[]; accent: string }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }} aria-hidden>
+      {steps.map((label, i) => (
+        <Box key={label} sx={{ display: 'contents' }}>
+          {i > 0 && <Box sx={{ flex: '1 1 24px', minWidth: 16, height: 1, bgcolor: 'divider' }} />}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: accent, color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</Box>
+            <Typography sx={{ fontSize: '0.8rem', fontWeight: 600 }}>{label}</Typography>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+function SectionHead({ n, icon, title, accent }: { n?: number; icon?: string; title: string; accent: string }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: -1 }}>
+      {n ? (
+        <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: accent, color: '#fff', fontSize: '0.72rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{n}</Box>
+      ) : icon ? <i className={icon} style={{ fontSize: 16, color: accent }} aria-hidden='true' /> : null}
+      <Typography sx={{ fontSize: '0.82rem', fontWeight: 700 }}>{title}</Typography>
+    </Box>
+  )
+}
+
 // ── Main Component ─────────────────────────────────────────────────────
 
 interface FailoverDialogProps {
@@ -57,6 +92,7 @@ interface FailoverDialogProps {
 
 export default function FailoverDialog({ open, onClose, plan, type, onConfirm, onCleanup, cleanupLoading, cleanupResult, execution, errorMessage, errorStatus, targetConnId, connections, vmNameMap, restorePoints, restorePointsLoading, restorePointsError, onFailbackCutover, onFailbackCancel }: FailoverDialogProps) {
   const t = useTranslations()
+  const L = FO_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [confirmText, setConfirmText] = useState('')
   const [selectedPoints, setSelectedPoints] = useState<Record<number, string>>({})
   // Only while the dialog is open: the component stays mounted when closed and
@@ -148,7 +184,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
     failover: {
       title: t('siteRecovery.failover.failoverTitle'),
       description: t('siteRecovery.failover.failoverDescription'),
-      color: 'warning' as const,
+      color: 'error' as const,
       icon: 'ri-shield-star-line',
       severity: 'warning' as const
     },
@@ -162,16 +198,24 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
   }
 
   const config = typeConfig[type]
+  const accent = FO_ACCENT[type]
+  // MOAVI: 실행 전 단계 — 화면에 나오는 순서 그대로
+  const steps = execution ? [] : [type === 'failback' ? L.vms : L.points, ...(type === 'test' ? [L.options] : []), ...(isDestructive ? [L.confirm] : [])]
+  const stepNo = (label: string) => steps.indexOf(label) + 1 || undefined
 
   return (
-    <Dialog open={open} onClose={isExecuting && !isReverseSyncPhase ? undefined : onClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <i className={config.icon} />
+    <Dialog open={open} onClose={isExecuting && !isReverseSyncPhase ? undefined : onClose} maxWidth='md' fullWidth>
+      <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        {/* MOAVI: 유형별 색 아이콘 상자 */}
+        <Box sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: accent, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <i className={config.icon} style={{ fontSize: 18 }} />
+        </Box>
         {config.title}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Alert severity={config.severity}>{config.description}</Alert>
+          {steps.length > 1 && <StepBar steps={steps} accent={accent} />}
 
           {restorePointsError && !execution && type !== 'failback' && (
             <Alert severity='info'>{t('siteRecovery.failover.restorePointsLoadFailed')}</Alert>
@@ -185,77 +229,10 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
             </Alert>
           )}
 
-          {/* Test options, editable until the run starts: network isolation
-              (on by default) and the post-boot screenshot delay. */}
-          {type === 'test' && !execution && (
-            <Box sx={{ p: 1.5, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
-              <Stack spacing={1.5}>
-                <Box>
-                  <FormControlLabel
-                    sx={{ ml: 0 }}
-                    control={
-                      <Switch
-                        size='small'
-                        checked={networkIsolated}
-                        onChange={e => setNetworkIsolated(e.target.checked)}
-                        sx={{ mr: 1 }}
-                      />
-                    }
-                    label={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <Box
-                          component='i'
-                          className={networkIsolated ? 'ri-wifi-off-line' : 'ri-wifi-line'}
-                          sx={{ fontSize: 16, color: networkIsolated ? 'info.main' : 'warning.main' }}
-                        />
-                        <Typography variant='body2' sx={{ fontWeight: 500 }}>
-                          {t('siteRecovery.failover.networkIsolation')}
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>
-                    {t('siteRecovery.failover.networkIsolationHelp')}
-                  </Typography>
-                </Box>
-                {!networkIsolated && (
-                  <Alert severity='warning'>{t('siteRecovery.failover.networkConnectedWarning')}</Alert>
-                )}
-                <TextField
-                  size='small'
-                  type='number'
-                  label={t('siteRecovery.failover.screenshotDelayLabel')}
-                  value={screenshotDelay}
-                  onChange={e => setScreenshotDelay(e.target.value)}
-                  error={screenshotDelayInvalid}
-                  helperText={screenshotDelayInvalid
-                    ? t('siteRecovery.failover.screenshotDelayInvalid', {
-                      min: MIN_SCREENSHOT_DELAY_SECONDS,
-                      max: MAX_SCREENSHOT_DELAY_SECONDS
-                    })
-                    : t('siteRecovery.failover.screenshotDelayHelp', { seconds: DEFAULT_SCREENSHOT_DELAY_SECONDS })}
-                  InputProps={{ endAdornment: <Typography variant='caption' sx={{ color: 'text.secondary' }}>s</Typography> }}
-                  inputProps={{ min: MIN_SCREENSHOT_DELAY_SECONDS, max: MAX_SCREENSHOT_DELAY_SECONDS, step: 5 }}
-                  sx={{ maxWidth: 280 }}
-                />
-              </Stack>
-            </Box>
-          )}
-          {type === 'test' && execution && (
-            <Chip
-              size='small'
-              icon={<i className={execution.network_isolated === false ? 'ri-wifi-line' : 'ri-wifi-off-line'} />}
-              label={execution.network_isolated === false
-                ? t('siteRecovery.failover.networkConnected')
-                : t('siteRecovery.failover.networkIsolated')}
-              color={execution.network_isolated === false ? 'warning' : 'info'}
-              variant='outlined'
-              sx={{ mt: -0.5 }}
-            />
-          )}
-
           {/* Plan Summary — VM list with per-VM status + noVNC console button */}
-          <Box sx={{ p: 1, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+          <SectionHead n={execution ? undefined : stepNo(type === 'failback' ? L.vms : L.points)} icon='ri-computer-line'
+            title={execution ? L.progress : type === 'failback' ? L.vms : L.points} accent={accent} />
+          <Box sx={{ p: 1, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
             {/* VM list with per-VM status + noVNC console button */}
             {(() => {
               const resultsByVMID: Record<number, RecoveryVMResult> = {}
@@ -394,11 +371,82 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
             })()}
           </Box>
 
+          {/* Test options, editable until the run starts: network isolation
+              (on by default) and the post-boot screenshot delay. */}
+          {type === 'test' && !execution && <SectionHead n={stepNo(L.options)} title={L.options} accent={accent} />}
+          {type === 'test' && !execution && (
+            <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+              <Stack spacing={1.5}>
+                <Box>
+                  <FormControlLabel
+                    sx={{ ml: 0 }}
+                    control={
+                      <Switch
+                        size='small'
+                        checked={networkIsolated}
+                        onChange={e => setNetworkIsolated(e.target.checked)}
+                        sx={{ mr: 1 }}
+                      />
+                    }
+                    label={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <Box
+                          component='i'
+                          className={networkIsolated ? 'ri-wifi-off-line' : 'ri-wifi-line'}
+                          sx={{ fontSize: 16, color: networkIsolated ? 'info.main' : 'warning.main' }}
+                        />
+                        <Typography variant='body2' sx={{ fontWeight: 500 }}>
+                          {t('siteRecovery.failover.networkIsolation')}
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>
+                    {t('siteRecovery.failover.networkIsolationHelp')}
+                  </Typography>
+                </Box>
+                {!networkIsolated && (
+                  <Alert severity='warning'>{t('siteRecovery.failover.networkConnectedWarning')}</Alert>
+                )}
+                <TextField
+                  size='small'
+                  type='number'
+                  label={t('siteRecovery.failover.screenshotDelayLabel')}
+                  value={screenshotDelay}
+                  onChange={e => setScreenshotDelay(e.target.value)}
+                  error={screenshotDelayInvalid}
+                  helperText={screenshotDelayInvalid
+                    ? t('siteRecovery.failover.screenshotDelayInvalid', {
+                      min: MIN_SCREENSHOT_DELAY_SECONDS,
+                      max: MAX_SCREENSHOT_DELAY_SECONDS
+                    })
+                    : t('siteRecovery.failover.screenshotDelayHelp', { seconds: DEFAULT_SCREENSHOT_DELAY_SECONDS })}
+                  InputProps={{ endAdornment: <Typography variant='caption' sx={{ color: 'text.secondary' }}>s</Typography> }}
+                  inputProps={{ min: MIN_SCREENSHOT_DELAY_SECONDS, max: MAX_SCREENSHOT_DELAY_SECONDS, step: 5 }}
+                  sx={{ maxWidth: 280 }}
+                />
+              </Stack>
+            </Box>
+          )}
+          {type === 'test' && execution && (
+            <Chip
+              size='small'
+              icon={<i className={execution.network_isolated === false ? 'ri-wifi-line' : 'ri-wifi-off-line'} />}
+              label={execution.network_isolated === false
+                ? t('siteRecovery.failover.networkConnected')
+                : t('siteRecovery.failover.networkIsolated')}
+              color={execution.network_isolated === false ? 'warning' : 'info'}
+              variant='outlined'
+              sx={{ mt: -0.5 }}
+            />
+          )}
+
           {type === 'failover' && Object.keys(selectedPoints).length > 0 && (
             <Alert severity='warning'>{t('siteRecovery.failover.restorePointRebaseWarning')}</Alert>
           )}
 
           {/* Confirm field for destructive operations */}
+          {isDestructive && !isExecuting && !execution && <SectionHead n={stepNo(L.confirm)} title={L.confirm} accent={accent} />}
           {isDestructive && !isExecuting && !execution && (
             <Box>
               <Typography variant='body2' sx={{ mb: 1 }}>
