@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useSWRConfig } from 'swr'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert,
@@ -52,11 +52,16 @@ import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcS
 import { resolveSelectedRowIds } from '@/utils/gridSelection'
 import EmptyState from '@/components/EmptyState'
 import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
-import { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
 
-import { AlertMessageCell, AlertsTabs, IncidentButtons, IncidentCell, summarizeDeletes } from './AlertIncidentParts'
+import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
+import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
+import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
+import MoaviAlertRuleCards from '@/components/moavi/enterprise/alerts/MoaviAlertRuleCards'
+import { ruleHits } from '@/components/moavi/enterprise/alerts/alertsModel'
+import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import { AlertMessageCell, IncidentButtons, IncidentCell, summarizeDeletes } from './AlertIncidentParts'
 import IncidentsTab from './IncidentsTab'
 import { useAlertIncidents } from './useAlertIncidents'
 import { useIncidentList } from './useIncidentList'
@@ -232,6 +237,9 @@ export default function AlertsPage() {
   )
   const [mounted, setMounted] = useState(false)
   const [tab, setTab] = useState(0)
+  const moaviLocale = useLocale()
+  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로
+  const [ruleView, setRuleView] = useMoaviView('alerts.rules.view')
   const router = useRouter()
   const searchParams = useSearchParams()
   const { hasPermission } = useRBAC()
@@ -810,6 +818,20 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
     ) } as GridColDef] : []),
   ]
 
+  // MOAVI: 묶음·상태·규칙별 울린 수
+  const ko = moaviLocale !== 'en'
+  const moaviGroups: MoaviModuleGroup[] = [
+    { key: 'inbox', label: ko ? '받은 알림' : 'Inbox', icon: 'ri-inbox-line', tabs: [{ value: 0, label: t('alerts.alertsTab', { count: summary.total_active }) }] },
+    ...(incidentsEnabled ? [{ key: 'incidents', label: ko ? '사건' : 'Incidents', icon: 'ri-alarm-warning-line', tabs: [{ value: 2, label: t('incidents.tab', { count: incidentCount }) }] }] : []),
+    { key: 'rules', label: ko ? '규칙' : 'Rules', icon: 'ri-list-settings-line', tabs: [{ value: 1, label: t('alerts.eventRules', { count: rules.length }) }] },
+  ]
+  const moaviStatus = summary.critical > 0
+    ? { label: ko ? `긴급 ${summary.critical}` : `${summary.critical} critical`, tone: 'error' as const }
+    : summary.warning > 0
+      ? { label: ko ? `주의 ${summary.warning}` : `${summary.warning} warning`, tone: 'warn' as const }
+      : { label: ko ? '조용함' : 'All quiet', tone: 'ok' as const }
+  const moaviRuleHits = ruleHits(alerts as any)
+
   // Attendre le montage côté client pour éviter les erreurs d'hydratation
   if (!mounted) {
     return (
@@ -829,47 +851,23 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
         </Alert>
       )}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, flexShrink: 0 }}>
-        <DonutTotalCard
-          title={t('alerts.activeAlerts')} value={summary.total_active}
-          segments={[
-            { value: summary.critical, color: '#f44336' },
-            { value: summary.warning, color: '#ff9800' },
-            { value: summary.acknowledged, color: '#2196f3' },
-            { value: Math.max(0, summary.total_active - summary.critical - summary.warning - summary.acknowledged), color: '#4caf50' },
-          ]}
-        />
-        <DonutStatCard title={t('alerts.criticalAlerts')} value={summary.critical} total={summary.total_active} color="#f44336" />
-        <DonutStatCard title={t('alerts.warningsAlerts')} value={summary.warning} total={summary.total_active} color="#ff9800" />
-        <DonutStatCard title={t('alerts.acknowledgedAlerts')} value={summary.acknowledged} total={summary.total_active} color="#2196f3" />
-      </Box>
+      {/* MOAVI: 받은 알림 · 사건 · 규칙 묶음 (도넛 카드 대신 한 줄 요약) */}
+      <MoaviEnterpriseModule
+        title={t('alerts.title')}
+        status={moaviStatus}
+        groups={moaviGroups}
+        value={tab}
+        onChange={setTab}
+      >
+      {tab === 0 && <MoaviAlertsSummary summary={summary} alerts={alerts as any} />}
 
-      <Card variant="outlined" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <AlertsTabs
-            tab={tab}
-            onChange={setTab}
-            activeCount={summary.total_active}
-            rulesCount={rules.length}
-            incidentCount={incidentCount}
-            incidentsEnabled={incidentsEnabled}
-          />
-        </Box>
-
+      <Card variant="outlined" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: tab === 2 || (tab === 0 ? alertView : ruleView) === 'table' ? 560 : 0, borderRadius: 3 }}>
         {tab === 0 && (
           <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, p: 2 }}>
             <Stack direction="row" spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
               <TextField size="small" placeholder={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} sx={{ minWidth: 200 }}
                 InputProps={{ startAdornment: <InputAdornment position="start"><i className="ri-search-line" /></InputAdornment> }} />
-              <FormControl size="small" sx={{ minWidth: 120 }}>
-                <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                  <MenuItem value="all">{t('alerts.allStatuses')}</MenuItem>
-                  <MenuItem value="active">{t('alerts.activeStatus')}</MenuItem>
-                  <MenuItem value="acknowledged">{t('alerts.acknowledgedStatus')}</MenuItem>
-                  <MenuItem value="resolved">{t('alerts.resolvedStatus')}</MenuItem>
-                  <MenuItem value="silenced">{t('alerts.silencedStatus')}</MenuItem>
-                </Select>
-              </FormControl>
+              <MoaviAlertStatusPills value={statusFilter} onChange={setStatusFilter} />
               <FormControl size="small" sx={{ minWidth: 140 }}>
                 <Select value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)}>
                   <MenuItem value="all">{t('alerts.allSeverities')}</MenuItem>
@@ -889,9 +887,31 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                   </Button>
                 </Stack>
               )}
+              <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={alertView} onChange={setAlertView} /></Box>
             </Stack>
             <Box sx={{ flex: 1, minHeight: 0 }}>
-              {!loading && filteredAlerts.length === 0 ? (
+              {alertView === 'cards' ? (
+                <MoaviAlertInbox
+                  alerts={filteredAlerts as any}
+                  loading={loading}
+                  connName={id => connNameById.get(id)}
+                  timeAgo={timeAgo}
+                  onAck={id => void handleAcknowledgeSingle(id)}
+                  onResolve={id => void handleResolveSingle(id)}
+                  onMute={(e, fp) => handleMuteClick(e as any, fp)}
+                  onUnmute={fp => void handleUnmute(fp)}
+                  onDelete={id => handleDeleteAlerts([id])}
+                  extra={incidentsEnabled ? (a => (
+                    <IncidentButtons
+                      alert={a as any}
+                      summary={alertIncidents[a.id]}
+                      canManage={hasPermission('alerts.manage')}
+                      onOpen={(incidentId, seedAlertId) => setIncidentDialog({ incidentId, seedAlertId })}
+                      onAvailability={href => router.push(href)}
+                    />
+                  )) : undefined}
+                />
+              ) : !loading && filteredAlerts.length === 0 ? (
                 <EmptyState
                   icon="ri-checkbox-circle-line"
                   title={t('emptyState.noAlerts')}
@@ -946,8 +966,22 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
           <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, p: 2 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('alerts.rulesDescription')}</Typography>
-              {canManageRules && <Button variant="contained" size="small" onClick={openNewRuleDialog} startIcon={<i className="ri-add-line" />}>{t('common.add')}</Button>}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                {canManageRules && ruleView === 'table' && <Button variant="contained" size="small" onClick={openNewRuleDialog} startIcon={<i className="ri-add-line" />}>{t('common.add')}</Button>}
+                <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={ruleView} onChange={setRuleView} /></Box>
+              </Box>
             </Box>
+            {ruleView === 'cards' ? (
+              <MoaviAlertRuleCards
+                rules={rules}
+                hits={moaviRuleHits}
+                canManage={canManageRules}
+                onToggle={id => void handleToggleRule(id)}
+                onEdit={r => openEditRuleDialog(r as EventRule)}
+                onDelete={handleDeleteRule}
+                onAdd={openNewRuleDialog}
+              />
+            ) : (
             <Box sx={{ flex: 1, minHeight: 0 }}>
               <DataGrid
                 rows={rules}
@@ -967,12 +1001,14 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 }}
               />
             </Box>
+            )}
           </Box>
         )}
         {tab === 2 && incidentsEnabled && (
           <IncidentsTab onOpen={incidentId => setIncidentDialog({ incidentId })} />
         )}
       </Card>
+      </MoaviEnterpriseModule>
 
       <IncidentDialog
         open={incidentDialog !== null}

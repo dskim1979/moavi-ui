@@ -80,6 +80,9 @@ beforeEach(() => {
     return new Response(JSON.stringify(a.body), { status: a.status })
   })
   vi.stubGlobal('fetch', fetchMock)
+  // MOAVI: these cover the table views (the grouped inbox and rule cards have their own tests)
+  window.localStorage.setItem('alerts.inbox.view', 'table')
+  window.localStorage.setItem('alerts.rules.view', 'table')
 })
 
 afterEach(() => {
@@ -92,7 +95,7 @@ const toasts = () => state.showToast.mock.calls
 const lastToast = () => toasts().at(-1)
 
 async function openRulesTab() {
-  await userEvent.click(screen.getByRole('tab', { name: /Event rules/ }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Rules' }))
 }
 
 describe('single alert actions', () => {
@@ -127,8 +130,7 @@ describe('single alert actions', () => {
     state.alerts = [alert('a3', 'silenced')]
     answer = () => refused('unmute refused')
     renderWithProviders(<AlertsPage />)
-    await userEvent.click(screen.getAllByRole('combobox')[0])
-    await userEvent.click(await screen.findByRole('option', { name: 'Muted' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Muted' }))
     await userEvent.click(row('a3').getByRole('button', { name: 'Unmute this alert' }))
 
     await waitFor(() => expect(lastToast()).toEqual(['Error: unmute refused', 'error']))
