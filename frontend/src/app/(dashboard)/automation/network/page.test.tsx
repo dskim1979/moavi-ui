@@ -87,16 +87,20 @@ const expectNoSummary = () => {
 }
 
 
-// MOAVI: 탭은 묶음(Summary · Traffic · Micro-segmentation · Firewall) 안에 있음 — 묶음을 먼저 고른 뒤 탭을 엶
+// MOAVI: 위에는 네 묶음(Summary · Zones & rules · Traffic · Firewall), 나머지 화면은 More 메뉴
 const GROUP_OF: Record<string, string> = {
-  Dashboard: 'Summary', Logging: 'Summary', 'Network Flows': 'Traffic', 'Micro-segmentation': 'Micro-segmentation',
-  Firewalling: 'Firewall', 'Security Groups': 'Firewall', 'IP Sets': 'Firewall', Aliases: 'Firewall',
+  Dashboard: 'Summary', 'Micro-segmentation': 'Zones & rules', 'Network Flows': 'Traffic', Firewalling: 'Firewall',
 }
+const MORE_OF: Record<string, string> = { Logging: 'Firewall logs', 'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases' }
 function goTo(tab: string) {
+  if (MORE_OF[tab]) {
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: MORE_OF[tab] }))
+    return
+  }
   const group = screen.getByRole('tab', { name: GROUP_OF[tab] })
   if (group.getAttribute('aria-selected') !== 'true') fireEvent.click(group)
-  if (tab === 'Micro-segmentation') return
-  fireEvent.click(screen.getByRole('tab', { name: tab === 'Network Flows' ? 'Flow overview' : tab }))
+  if (tab === 'Network Flows') fireEvent.click(screen.getByRole('tab', { name: 'sFlow flows' }))
 }
 
 describe('network page header', () => {

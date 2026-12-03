@@ -185,7 +185,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
     configured: number; total: number; failures: Array<{ node: string; error?: string }>
   } | null>(null)
   const [agentsLoading, setAgentsLoading] = useState(true)
-  const [agentsExpanded, setAgentsExpanded] = useState(true)
+  const [agentsExpanded, setAgentsExpanded] = useState(false) // MOAVI: 기본은 접음 — 머리줄의 수신 상태만
   const [configuringNodes, setConfiguringNodes] = useState(false)
   const [configDialogOpen, setConfigDialogOpen] = useState(false)
   const [collectorTarget, setCollectorTarget] = useState('')
@@ -572,6 +572,27 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
       {subTab === 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
 
+          {/* KPI — MOAVI: 한 줄 요약 칸 (아이콘 상자 · 큰 숫자) */}
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
+            {[
+              { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
+              { icon: 'ri-computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
+              { icon: 'ri-exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
+              { icon: 'ri-radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
+            ].map((k, i) => (
+              <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider', minWidth: 0 }}>
+                <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${k.color}1F`, color: k.color, flexShrink: 0 }}>
+                  <i className={k.icon} style={{ fontSize: 19 }} aria-hidden="true" />
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
+                  <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color: k.color === '#888780' ? 'text.primary' : undefined }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+                </Box>
+              </Box>
+            ))}
+          </Box>
+
           {/* sFlow Agents Status */}
           {agentsLoading && (
             <Card variant="outlined" sx={{ borderRadius: 2 }}>
@@ -847,27 +868,6 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               </CardContent>
             </Card>
           )}
-
-          {/* KPI — MOAVI: 한 줄 요약 칸 (아이콘 상자 · 큰 숫자) */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
-            {[
-              { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
-              { icon: 'ri-computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
-              { icon: 'ri-exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
-              { icon: 'ri-radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
-            ].map((k, i) => (
-              <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider', minWidth: 0 }}>
-                <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${k.color}1F`, color: k.color, flexShrink: 0 }}>
-                  <i className={k.icon} style={{ fontSize: 19 }} aria-hidden="true" />
-                </Box>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
-                  <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color: k.color === '#888780' ? 'text.primary' : undefined }}>{k.value}</Typography>
-                  <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
 
           {/* Top Talkers + Top Sources/Destinations */}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: lens ? '1fr' : '1fr 1fr' }, gap: 2 }}>

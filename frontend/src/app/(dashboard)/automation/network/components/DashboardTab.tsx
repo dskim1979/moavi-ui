@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Box } from '@mui/material'
-import { useTranslations } from 'next-intl'
+import { Accordion, AccordionDetails, AccordionSummary, Box, Typography } from '@mui/material'
+import { useLocale, useTranslations } from 'next-intl'
 
 import * as firewallAPI from '@/lib/api/firewall'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
@@ -21,7 +21,7 @@ import {
   GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
-import MoaviNetPosture from '@/components/moavi/enterprise/network/MoaviNetPosture'
+import MoaviNetSummary, { type NetSummaryZone } from '@/components/moavi/enterprise/network/MoaviNetSummary'
 import { TopServices, TrafficDistribution } from './ObservedTraffic'
 import TopConversations from './TopConversations'
 import TopTalkers from './TopTalkers'
@@ -233,10 +233,16 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  * clusters adds up. A strip of tiles, one per cluster (`ClusterStrip`), filters every block on one of them out of what
  * was read, without another read; a conversation with a member of another cluster names its zone and its cluster.
  */
+const DETAILS_TEXT = {
+  ko: { title: '자세히 보기', sub: '영역별 트래픽 · 시간대 · 판정 분포 · 서비스 · 주요 통신' },
+  en: { title: 'Details', sub: 'traffic by zone · timeline · verdicts · services · conversations' },
+}
+
 export default function DashboardTab({
   selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests,
 }: DashboardTabProps) {
   const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
+  const locale = useLocale()
   // Once a grouping by VLAN or node asked for the guests, they stay (a zone grouping then tells the unzoned apart).
   const [guestsWanted, setGuestsWanted] = useState(() => !isZoneGrouping(groupBy))
   const [verdict, setVerdict] = useState<TimelineVerdict>('all')
@@ -313,21 +319,42 @@ export default function DashboardTab({
   const coverageShown = shown.map(id => coverage.byCluster[id]).filter((c): c is NonNullable<typeof c> => !!c)
   const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
 
+  // MOAVI: 영역 카드 — 영역으로 묶었을 때는 조각(적중·비율·게스트·색)과 시간대 줄, 아니면 정책의 영역(적중 모름)
+  const zoneGrouped = isZoneGrouping(groupBy)
+  const summaryZones: NetSummaryZone[] = zoneGrouped
+    ? posture.traffic.slices.filter(sl => sl.kind === 'zone').map(sl => ({
+        key: sl.key, name: sl.name || sl.zone?.name || sl.key, color: sl.color, hits: sl.hits, percent: sl.percent, members: sl.members,
+        spark: (timeline?.buckets ?? []).map(b => b.counts[sl.key] ?? 0),
+        onOpen: sl.zone ? () => openMicroseg('observation', { zoneId: sl.zone!.id }) : undefined,
+      }))
+    : (policy?.zones ?? NO_ZONES).map(z => ({ key: z.id, name: z.name, color: z.color || '#1668E3', hits: 0, percent: 0, members: null, spark: [], onOpen: () => openMicroseg('observation', { zoneId: z.id }) }))
+  const summaryOutside = zoneGrouped
+    ? posture.traffic.slices.filter(sl => sl.kind !== 'zone').reduce((n, sl) => n + sl.hits, 0)
+    : posture.distribution.unknown.hits
+
   if (!selectedConnection) return <Box sx={{ p: 3 }} />
 
   return (
     <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
 
-      <MoaviNetPosture
-        coverage={postureCoverage}
-        zones={policy ? policy.zones.length : microsegPolicy.error ? 0 : null}
-        allowRules={policy?.flows.length ?? 0}
-        flows={listsPhase === 'ready' ? { blocked: posture.distribution.blocked, wouldBlock: posture.distribution.wouldBlock, allowed: posture.distribution.allowed, total: posture.distribution.total } : null}
-        policy={policy ? { appliedAt: policy.last_revision?.created_at ?? null, pending: policy.pending_changes, stopped: policy.policy.emergency_stop } : null}
+      {/* MOAVI: 현황 — 보안 점수 · 지금 확인할 것 · 영역 카드 (이미 읽은 값만) */}
+      <MoaviNetSummary
+        input={{
+          coverage: postureCoverage,
+          flows: listsPhase === 'ready' ? { blocked: posture.distribution.blocked, wouldBlock: posture.distribution.wouldBlock, allowed: posture.distribution.allowed, total: posture.distribution.total, unknownHits: posture.distribution.unknown.hits } : null,
+          policy: policy ? { appliedAt: policy.last_revision?.created_at ?? null, pending: policy.pending_changes, stopped: policy.policy.emergency_stop, zones: policy.zones.length } : null,
+        }}
+        zones={summaryZones}
+        totalHits={posture.traffic.total}
+        outsideHits={summaryOutside}
+        loading={listsPhase === 'loading'}
         onOpen={what => {
           if (what === 'firewall') { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling); return }
-          openMicroseg(what)
+          if (what === 'blocked') return openMicroseg('observation', { kind: 'blocked' })
+          if (what === 'wouldBlock') return openMicroseg('observation', { kind: 'would_block' })
+          if (what === 'unknown') return openMicroseg('observation', { source: 'unknown' })
+          openMicroseg('policy')
         }}
       />
 
@@ -347,6 +374,13 @@ export default function DashboardTab({
         </Box>
       )}
 
+      {/* MOAVI: 예전 대시보드 블록 — 접힌 "자세히 보기" 안 (기능은 그대로) */}
+      <Accordion disableGutters defaultExpanded={false} data-testid='net-details' sx={{ border: 1, borderColor: 'divider', borderRadius: '16px !important', boxShadow: 'none', '&:before': { display: 'none' }, bgcolor: 'background.paper' }}>
+        <AccordionSummary expandIcon={<i className='ri-arrow-down-s-line' />} sx={{ px: 2.5 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: '0.92rem' }}>{DETAILS_TEXT[locale === 'en' ? 'en' : 'ko'].title}</Typography>
+          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', ml: 1.5, alignSelf: 'center' }}>{DETAILS_TEXT[locale === 'en' ? 'en' : 'ko'].sub}</Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ px: 2.5, pb: 2.5 }}>
       {/* 1. Observed traffic: by zone and its timeline on the left, its distribution and top services on the right */}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 2.5, mb: 2.5 }}>
         <Box sx={{ gridColumn: { xs: 'span 12', lg: 'span 7' }, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -402,6 +436,8 @@ export default function DashboardTab({
       <Box sx={{ mt: 2.5 }}>
         <TopTalkers readIds={scope.readIds} shown={shown} enabled={volumeFigures.covered} guests={guests} />
       </Box>
+        </AccordionDetails>
+      </Accordion>
     </Box>
   )
 }

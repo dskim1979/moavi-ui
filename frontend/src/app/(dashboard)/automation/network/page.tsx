@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Card, FormControl, IconButton, InputLabel, MenuItem,
+  Alert, Box, Button, Card, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,
   Select, useTheme, alpha
 } from '@mui/material'
 
@@ -46,8 +46,20 @@ import { connectionOfVm, parseNetworkLink, pickConnection, readStoredConnection,
 const MS_BASE = 100
 const FLOW_BASE = 200
 const NET_TEXT = {
-  ko: { fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`, overview: '현황', traffic: '트래픽', microseg: '마이크로세그', firewall: '방화벽', flowOverview: '흐름 개요', flowMap: '흐름 지도' },
-  en: { fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`, overview: 'Summary', traffic: 'Traffic', microseg: 'Micro-segmentation', firewall: 'Firewall', flowOverview: 'Flow overview', flowMap: 'Flow map' },
+  ko: {
+    fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`,
+    overview: '현황', zones: '영역과 규칙', traffic: '트래픽', firewall: '방화벽',
+    summary: '한눈에 보기', map: '지도', ruleList: '규칙 목록', decide: '막힌 흐름', flowOverview: 'sFlow 흐름', fwRules: '방화벽 규칙',
+    more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도 (sFlow)',
+    groups: '보안 그룹', ipsets: 'IP 세트', aliases: '별칭', objects: '객체',
+  },
+  en: {
+    fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`,
+    overview: 'Summary', zones: 'Zones & rules', traffic: 'Traffic', firewall: 'Firewall',
+    summary: 'At a glance', map: 'Map', ruleList: 'Rule list', decide: 'Blocked flows', flowOverview: 'sFlow flows', fwRules: 'Firewall rules',
+    more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map (sFlow)',
+    groups: 'Security groups', ipsets: 'IP sets', aliases: 'Aliases', objects: 'Objects',
+  },
 }
 
 export default function NetworkAutomationPage() {
@@ -76,6 +88,7 @@ export default function NetworkAutomationPage() {
   // MOAVI: 묶음 틀이 그리는 하위 탭 — 마이크로세그(마지막에 본 것 기억)·흐름
   const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
   const [flowSub, setFlowSub] = useState(0)
+  const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)
   const changeTab = (tab: number) => {
     setActiveTab(tab)
     setGuestFilter(null)
@@ -209,26 +222,35 @@ export default function NetworkAutomationPage() {
     if (v >= MS_BASE) { if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
     changeTab(v)
   }
+  // MOAVI: 꼭 필요한 네 가지만 위에 — 현황 · 영역과 규칙 · 트래픽 · 방화벽. 나머지는 더보기 (지우지 않음)
+  const msValue = (sub: MicrosegSubTab) => MS_BASE + MICROSEG_SUBTABS.indexOf(sub)
   const netGroups: MoaviModuleGroup[] = [
     { key: 'overview', label: NT.overview, icon: 'ri-dashboard-3-line', tabs: [
-      { value: TAB.dashboard, label: t('firewall.dashboard'), icon: 'ri-dashboard-line' },
-      { value: TAB.logging, label: t('networkPage.tabLogging'), icon: 'ri-terminal-box-line' },
+      { value: TAB.dashboard, label: NT.summary, icon: 'ri-dashboard-line' },
     ] },
-    ...(flowsLicensed ? [{ key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
-      { value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' },
-      { value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' },
-    ] }] : []),
-    { key: 'microseg', label: NT.microseg, icon: 'ri-shield-keyhole-line', tabs: MICROSEG_SUBTABS.map((sub, i) => ({
-      value: MS_BASE + i, label: t(`microsegPilot.subTabs.${sub}`),
-      icon: ({ overview: 'ri-radar-line', policy: 'ri-shape-2-line', observation: 'ri-eye-line', drifts: 'ri-error-warning-line', history: 'ri-history-line' } as Record<string, string>)[sub],
-    })) },
+    { key: 'zones', label: NT.zones, icon: 'ri-shape-2-line', tabs: [
+      { value: msValue('overview'), label: NT.map, icon: 'ri-map-2-line' },
+      { value: msValue('policy'), label: NT.ruleList, icon: 'ri-list-check-3' },
+    ] },
+    { key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
+      { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
+      ...(flowsLicensed ? [{ value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' }] : []),
+    ] },
     { key: 'firewall', label: NT.firewall, icon: 'ri-fire-line', tabs: [
-      { value: TAB.firewalling, label: t('networkPage.tabFirewalling'), icon: 'ri-shield-flash-line' },
-      { value: TAB.groups, label: t('networkPage.tabSecurityGroups'), icon: 'ri-shield-check-line' },
-      { value: TAB.ipsets, label: t('networkPage.tabIpSets'), icon: 'ri-database-2-line' },
-      { value: TAB.aliases, label: t('networkPage.tabAliases'), icon: 'ri-price-tag-3-line' },
+      { value: TAB.firewalling, label: NT.fwRules, icon: 'ri-shield-flash-line' },
     ] },
   ]
+  // 더보기 — 위 네 묶음에 없는 화면
+  const moreItems: { value: number; label: string; icon: string }[] = [
+    { value: TAB.logging, label: NT.logs, icon: 'ri-terminal-box-line' },
+    { value: msValue('drifts'), label: NT.drifts, icon: 'ri-error-warning-line' },
+    { value: msValue('history'), label: NT.history, icon: 'ri-history-line' },
+    ...(flowsLicensed ? [{ value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' }] : []),
+    { value: TAB.groups, label: NT.groups, icon: 'ri-shield-check-line' },
+    { value: TAB.ipsets, label: NT.ipsets, icon: 'ri-database-2-line' },
+    { value: TAB.aliases, label: NT.aliases, icon: 'ri-price-tag-3-line' },
+  ]
+  const moreShown = moreItems.find(m => m.value === shellValue)
 
   return (
     <ProviderTenantGuard>
@@ -279,10 +301,39 @@ export default function NetworkAutomationPage() {
                   <IconButton onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
                     <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} />
                   </IconButton>
+                  {/* MOAVI: 더보기 — 위 네 묶음에 없는 화면 */}
+                  <Button
+                    size="small" variant="outlined" color="inherit"
+                    endIcon={<i className="ri-arrow-down-s-line" />}
+                    onClick={e => setMoreAnchor(e.currentTarget)}
+                    aria-haspopup="menu"
+                    sx={{ textTransform: 'none', borderColor: 'divider', whiteSpace: 'nowrap' }}
+                  >
+                    {NT.more}
+                  </Button>
+                  <Menu anchorEl={moreAnchor} open={!!moreAnchor} onClose={() => setMoreAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+                    {moreItems.map((m, i) => [
+                      i === 3 + (flowsLicensed ? 1 : 0) ? <Divider key={`d${m.value}`} /> : null,
+                      <MenuItem key={m.value} selected={m.value === shellValue} onClick={() => { setMoreAnchor(null); onShellChange(m.value) }} sx={{ gap: 1.25, fontSize: 14 }}>
+                        <i className={m.icon} style={{ fontSize: 17, opacity: 0.75 }} />{m.label}
+                      </MenuItem>,
+                    ])}
+                  </Menu>
                 </Box>
           }
         >
         <Card sx={{ background: alpha(theme.palette.background.paper, 0.8), backdropFilter: 'blur(10px)', border: `1px solid ${alpha(theme.palette.divider, 0.1)}`, borderRadius: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          {/* MOAVI: 더보기에서 연 화면 — 위치와 닫기 */}
+          {moreShown && (
+            <Box data-testid="net-more-bar" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 3, py: 1.25, borderBottom: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.04) }}>
+              <i className="ri-more-2-line" style={{ opacity: 0.6 }} />
+              <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>{NT.moreTitle}</Box>
+              <i className="ri-arrow-right-s-line" style={{ opacity: 0.5 }} />
+              <i className={moreShown.icon} style={{ color: '#1668E3' }} />
+              <Box component="span" sx={{ fontSize: 14, fontWeight: 600 }}>{moreShown.label}</Box>
+              <Button size="small" onClick={() => onShellChange(TAB.dashboard)} startIcon={<i className="ri-close-line" />} sx={{ ml: 'auto', textTransform: 'none' }}>{NT.close}</Button>
+            </Box>
+          )}
 
           {/* Tab: Dashboard */}
           {activeTab === TAB.dashboard && (

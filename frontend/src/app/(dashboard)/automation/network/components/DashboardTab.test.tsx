@@ -212,6 +212,9 @@ function renderDashboard(
     />
     </SWRConfig>,
   )
+  // MOAVI: 예전 블록은 접힌 "자세히 보기" 안 — 시험은 펼친 상태에서
+  const summary = document.querySelector('[data-testid="net-details"] .MuiAccordionSummary-root') as HTMLElement | null
+  if (summary) fireEvent.click(summary)
 }
 
 const POLICY = {
