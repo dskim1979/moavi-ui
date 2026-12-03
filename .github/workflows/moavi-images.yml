@@ -1,5 +1,6 @@
 # MOAVI 공개 이미지 — 화면(moavi-ui)·PDF 변환(moavi-pdf)·Pure Storage MCP(moavi-pure-mcp)
 #  main 푸시         → :latest (화면 버전 표시는 'dev'), :sha-<커밋>
+#  moavi/next 푸시   → :sha-<커밋> 만 (시험 서버용 — v1.1.0 으로 옮기기 전 확인)
 #  태그 vX.Y.Z (또는 moavi-vX.Y.Z) → :X.Y.Z (설치 스크립트의 MOAVI_VERSION — 엔진(moavi-backend)도 같은 태그로)
 #  moavi-pure-mcp   → 태그 <Fusion 버전>-<MOAVI 수정 번호> (moavi/fusion-mcp/Dockerfile), 이미 있으면 건너뜀
 #  PR·수동 실행     → 빌드만 (수동 실행에서 push=true 면 올림)
@@ -8,7 +9,7 @@ name: moavi-images
 
 on:
   push:
-    branches: [main]
+    branches: [main, moavi/next]
     tags: ["v*", "moavi-v*"]      # 태그는 paths 와 관계없이 항상 빌드
     # 이미지에 들어가는 것이 바뀔 때만 (설치 파일·문서만 바꾸면 빌드하지 않음)
     paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
