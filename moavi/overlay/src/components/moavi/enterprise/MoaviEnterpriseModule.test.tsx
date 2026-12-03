@@ -1,12 +1,13 @@
 // MOAVI 엔터프라이즈 모듈 셸 — 헤더·상태, 업무 묶음 전환(마지막으로 보던 탭 기억), 막힌 묶음·탭
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
 import { renderWithProviders, screen, userEvent } from '@/__tests__/setup/renderWithProviders'
+import { PageTitleProvider, usePageTitle } from '@/contexts/PageTitleContext'
 
 import MoaviEnterpriseModule, { groupOf, tabForGroup, type MoaviModuleGroup } from './MoaviEnterpriseModule'
 
@@ -69,5 +70,21 @@ describe('MoaviEnterpriseModule', () => {
     expect(screen.getByRole('tab', { name: 'Protect' })).toBeDisabled()
     expect(screen.getByRole('tab', { name: 'Recover' })).toBeDisabled()
     expect(screen.getByRole('tab', { name: 'Simulation' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('owns the page title: the app bar title is cleared while the module is shown', () => {
+    function AppBar() {
+      const { title } = usePageTitle()
+      return <div data-testid='appbar'>{title}</div>
+    }
+    function Seed() {
+      const { setPageInfo } = usePageTitle()
+      // 페이지가 먼저 앱 바 제목을 넣어도(트리에서 셸보다 앞) 셸이 비움
+      useEffect(() => { setPageInfo('Site Recovery', 'subtitle', 'icon') }, [setPageInfo])
+      return null
+    }
+    renderWithProviders(<PageTitleProvider><Seed /><AppBar /><Harness /></PageTitleProvider>)
+    expect(screen.getByTestId('appbar')).toBeEmptyDOMElement()
+    expect(screen.getByRole('heading', { name: 'Site Recovery' })).toBeInTheDocument()
   })
 })

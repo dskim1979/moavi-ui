@@ -5,6 +5,8 @@
 //  가운데: 업무 묶음(예: 보호·복구·검증) — 큰 버튼
 //  아래: 고른 묶음의 하위 탭 + 오른쪽 작업 버튼
 //  탭 값은 화면이 원래 쓰던 숫자를 그대로 받음 — 화면 로직(어느 탭을 열지, 막을지)은 화면이 정함
+//  페이지 제목은 이 헤더 하나 — 셸이 떠 있는 동안 위쪽 앱 바의 제목(PageTitleContext)은 비움 (같은 이름이 두 번 보이지 않게)
+//   → 셸을 쓰는 화면은 setPageInfo 로 제목을 넣지 않음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useEffect, useRef, type ReactNode } from 'react'
@@ -12,6 +14,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useLocale } from 'next-intl'
 
 import { Box, Tab, Tabs, Typography, alpha, useTheme } from '@mui/material'
+
+import { usePageTitle } from '@/contexts/PageTitleContext'
 
 /** MOAVI 제품 색 (로고 그라디언트의 양 끝) */
 export const MOAVI_NAVY = '#0A2A66'
@@ -80,6 +84,12 @@ export default function MoaviEnterpriseModule({
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const current = groupOf(groups, value)
   const lastByGroup = useRef<Record<string, number>>({})
+  const { setPageInfo } = usePageTitle()
+
+  // 앱 바 제목 비우기 — 이 헤더가 페이지 제목
+  useEffect(() => {
+    setPageInfo('', '', '')
+  }, [setPageInfo])
 
   useEffect(() => {
     if (current) lastByGroup.current[current.key] = value
