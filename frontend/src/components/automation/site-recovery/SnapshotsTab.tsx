@@ -1,19 +1,37 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog,
   DialogActions, DialogContent, DialogTitle, Divider, Drawer, IconButton, InputAdornment,
   LinearProgress, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
-  TextField, Tooltip, Typography,
+  TextField, Tooltip, Typography, alpha,
 } from '@mui/material'
 
 import EngineGlyph from './EngineGlyph'
 import { snapshotIdentity, snapshotKey } from '@/lib/orchestrator/snapshotIdentity'
 import type { SnapshotIdentity } from '@/lib/orchestrator/site-recovery.types'
 import EmptyState from '@/components/EmptyState'
+import { MOAVI_BLUE } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+
+// MOAVI: 스냅샷 탭 위 요약 줄 · 고아 정리 안내 글 (화면 언어)
+const SNAP_TEXT = {
+  ko: {
+    total: '미러 스냅샷', orphans: '고아 스냅샷', cow: 'ZFS 사용량', clusters: '클러스터',
+    totalHint: '복제가 남긴 기준점', orphansHint: '정리할 수 있음', orphansNone: '정리할 것 없음', cowHint: '스냅샷이 붙잡은 공간', clustersHint: '스냅샷이 있는 곳',
+    bannerTitle: (n: number) => `고아 스냅샷 ${n}개가 공간을 차지하고 있습니다`,
+    bannerBody: '복제 작업이나 원본 VM 이 사라져 더 이상 쓰이지 않는 스냅샷입니다. 사용 중인 스냅샷은 지울 수 없습니다.',
+  },
+  en: {
+    total: 'Mirror snapshots', orphans: 'Orphaned', cow: 'ZFS used', clusters: 'Clusters',
+    totalHint: 'replication base points', orphansHint: 'can be cleaned up', orphansNone: 'nothing to clean', cowHint: 'space held by snapshots', clustersHint: 'with snapshots',
+    bannerTitle: (n: number) => `${n} orphaned snapshot${n === 1 ? '' : 's'} still holding space`,
+    bannerBody: 'Their replication job or source VM no longer exists. Snapshots in use cannot be deleted.',
+  },
+}
+const SNAP_AMBER = '#EF9F27'
 
 interface MirrorSnapshot extends SnapshotIdentity {
   used_bytes?: number
@@ -63,6 +81,7 @@ function formatAge(ts: number): string {
 
 export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
   const t = useTranslations()
+  const ST = SNAP_TEXT[useLocale() === 'en' ? 'en' : 'ko']
 
   const [snaps, setSnaps] = useState<MirrorSnapshot[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -145,6 +164,8 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
       all: list.length,
       orphans: list.filter(s => s.is_orphan).length,
       clusters: new Set(list.map(s => s.cluster_id)).size,
+      cow: list.reduce((sum, s) => sum + (s.storage_engine === 'zfs' ? Number(s.used_bytes) || 0 : 0), 0),
+      orphanCow: list.reduce((sum, s) => sum + (s.is_orphan && s.storage_engine === 'zfs' ? Number(s.used_bytes) || 0 : 0), 0),
     }
   }, [snaps])
 
@@ -243,30 +264,59 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
 
   return (
     <Box>
-      {/* KPI bar */}
-      <Box sx={{ display: 'flex', gap: 2, mb: 2, flexWrap: 'wrap' }}>
-        <Card variant='outlined' sx={{ flex: 1, minWidth: 140 }}>
-          <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-            <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.totalSnaps')}</Typography>
-            <Typography variant='h5' fontWeight={700}>{totals.all}</Typography>
-          </CardContent>
-        </Card>
-        <Card variant='outlined' sx={{ flex: 1, minWidth: 140, borderColor: totals.orphans > 0 ? 'warning.main' : 'divider' }}>
-          <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-            <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.orphans')}</Typography>
-            <Typography variant='h5' fontWeight={700} color={totals.orphans > 0 ? 'warning.main' : 'text.primary'}>{totals.orphans}</Typography>
-          </CardContent>
-        </Card>
-        <Card variant='outlined' sx={{ flex: 1, minWidth: 140 }}>
-          <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-            <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.clusters')}</Typography>
-            <Typography variant='h5' fontWeight={700}>{totals.clusters}</Typography>
-          </CardContent>
-        </Card>
+      {/* MOAVI: 요약 줄 */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', mb: 2, bgcolor: 'background.paper' }}>
+        {[
+          { icon: 'ri-camera-lens-line', label: ST.total, value: String(totals.all), hint: ST.totalHint, color: MOAVI_BLUE },
+          { icon: 'ri-ghost-line', label: ST.orphans, value: String(totals.orphans), hint: totals.orphans > 0 ? ST.orphansHint : ST.orphansNone, color: totals.orphans > 0 ? SNAP_AMBER : '#1D9E75' },
+          { icon: 'ri-hard-drive-3-line', label: ST.cow, value: formatBytes(totals.cow), hint: ST.cowHint, color: '#7F77DD' },
+          { icon: 'ri-server-line', label: ST.clusters, value: String(totals.clusters), hint: ST.clustersHint, color: '#888780' },
+        ].map((k, i) => (
+          <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.6, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider' }}>
+            <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(k.color, 0.12), color: k.color, flexShrink: 0 }}>
+              <i className={k.icon} style={{ fontSize: 19 }} aria-hidden='true' />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{k.label}</Typography>
+              <Typography sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2, color: i === 1 && totals.orphans > 0 ? SNAP_AMBER : 'text.primary' }}>{k.value}</Typography>
+              <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+            </Box>
+          </Box>
+        ))}
       </Box>
 
+      {/* MOAVI: 고아 스냅샷 정리 안내 */}
+      {orphansInView.length > 0 && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2, px: 2, py: 1.4, borderRadius: 2.5, border: '1px solid', borderColor: alpha(SNAP_AMBER, 0.45), bgcolor: alpha(SNAP_AMBER, 0.08) }}>
+          <Box sx={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(SNAP_AMBER, 0.18), color: SNAP_AMBER, flexShrink: 0 }}>
+            <i className='ri-brush-3-line' style={{ fontSize: 18 }} aria-hidden='true' />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 220 }}>
+            <Typography sx={{ fontSize: '0.86rem', fontWeight: 600 }}>
+              {ST.bannerTitle(orphansInView.length)}{totals.orphanCow > 0 ? ` · ${formatBytes(totals.orphanCow)}` : ''}
+            </Typography>
+            <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{ST.bannerBody}</Typography>
+          </Box>
+          {selectedList.length === 0 && (
+            <Tooltip title={t('siteRecovery.snapshots.cleanupOrphansHint')} arrow>
+              <span>
+                <Button
+                  size='small' variant='contained' color='warning' disableElevation
+                  startIcon={<i className='ri-sparkling-line' />}
+                  onClick={() => setConfirmDelete(orphansInView)}
+                  disabled={deleting}
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
+                >
+                  {t('siteRecovery.snapshots.cleanupOrphans', { count: orphansInView.length })}
+                </Button>
+              </span>
+            </Tooltip>
+          )}
+        </Box>
+      )}
+
       {/* Filter bar + actions */}
-      <Card variant='outlined' sx={{ borderRadius: 2, mb: 2 }}>
+      <Card variant='outlined' sx={{ borderRadius: 2.5, mb: 2 }}>
         <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             <TextField
@@ -301,20 +351,6 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                 {t('siteRecovery.snapshots.deleteSelected', { count: selectedList.length })}
               </Button>
             )}
-            {selectedList.length === 0 && orphansInView.length > 0 && (
-              <Tooltip title={t('siteRecovery.snapshots.cleanupOrphansHint')} arrow>
-                <span>
-                  <Button
-                    size='small' variant='outlined' color='warning'
-                    startIcon={<i className='ri-sparkling-line' />}
-                    onClick={() => setConfirmDelete(orphansInView)}
-                    disabled={deleting}
-                  >
-                    {t('siteRecovery.snapshots.cleanupOrphans', { count: orphansInView.length })}
-                  </Button>
-                </span>
-              </Tooltip>
-            )}
           </Box>
         </CardContent>
       </Card>
@@ -334,7 +370,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
       {loading && !snaps && <LinearProgress sx={{ mb: 2 }} />}
 
       {/* Snapshots table */}
-      <Card variant='outlined' sx={{ borderRadius: 2 }}>
+      <Card variant='outlined' sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
         {filtered.length === 0 && !loading ? (
           <Box sx={{ p: 3 }}>
             <EmptyState
@@ -347,7 +383,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
         ) : (
           <Table size='small'>
             <TableHead>
-              <TableRow>
+              <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', whiteSpace: 'nowrap' } }}>
                 <TableCell padding='checkbox'>
                   <Checkbox
                     size='small'
@@ -376,7 +412,13 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                 const k = key(s)
                 const vmName = s.vmid ? vmNamesByConn?.[s.cluster_id]?.[s.vmid] : undefined
                 return (
-                  <TableRow key={k} hover selected={selected.has(k)} sx={{ '& .MuiTableCell-root': { whiteSpace: 'nowrap' } }}>
+                  <TableRow
+                    key={k} hover selected={selected.has(k)}
+                    sx={{
+                      '& .MuiTableCell-root': { whiteSpace: 'nowrap' },
+                      ...(s.is_orphan && !selected.has(k) ? { bgcolor: alpha(SNAP_AMBER, 0.05), '& > td:first-of-type': { boxShadow: `inset 3px 0 0 ${SNAP_AMBER}` } } : {}),
+                    }}
+                  >
                     <TableCell padding='checkbox'>
                       <Tooltip title={!s.is_orphan ? t('siteRecovery.snapshots.cannotDeleteActive') : ''} arrow disableHoverListener={s.is_orphan}>
                         <span>
@@ -408,11 +450,17 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                     <TableCell align='right'>{s.storage_engine === 'zfs' ? formatBytes(s.used_bytes) : '—'}</TableCell>
                     <TableCell>
                       {s.is_orphan ? (
-                        <Chip label={t(s.orphan_reason === 'source_missing' ? 'siteRecovery.snapshots.sourceMissing' : 'siteRecovery.snapshots.orphan')} size='small' color='warning' sx={{ height: 20, fontSize: '0.65rem' }} />
+                        <Chip
+                          icon={<i className='ri-ghost-line' style={{ fontSize: 12, color: 'inherit' }} />}
+                          label={t(s.orphan_reason === 'source_missing' ? 'siteRecovery.snapshots.sourceMissing' : 'siteRecovery.snapshots.orphan')}
+                          size='small'
+                          sx={{ height: 22, fontSize: '0.68rem', fontWeight: 600, color: SNAP_AMBER, bgcolor: alpha(SNAP_AMBER, 0.14), '& .MuiChip-icon': { ml: 0.75, mr: -0.25 } }}
+                        />
                       ) : (
                         <Chip
                           label={s.side === 'source' ? t('siteRecovery.snapshots.activeSource') : s.side === 'target' ? t('siteRecovery.snapshots.activeTarget') : t('siteRecovery.snapshots.active')}
-                          size='small' color='success' variant='outlined' sx={{ height: 20, fontSize: '0.65rem' }}
+                          icon={<i className={s.side === 'target' ? 'ri-download-2-line' : 'ri-upload-2-line'} style={{ fontSize: 12, color: 'inherit' }} />}
+                          size='small' sx={{ height: 22, fontSize: '0.68rem', fontWeight: 600, color: '#1D9E75', bgcolor: alpha('#1D9E75', 0.12), '& .MuiChip-icon': { ml: 0.75, mr: -0.25 } }}
                         />
                       )}
                     </TableCell>
