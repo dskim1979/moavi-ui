@@ -205,6 +205,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const firstRun = !policy.last_revision && policy.zones.length === 0
   // Built only past the `!connectionId` return above: an empty anchor never reaches a sub-tab.
   const contentProps: MicrosegSubTabProps = {
+    moaviView: !!onSubTabChange,
     connectionId, policy, reloadPolicy: reload, goToSubTab, onOpenPlan, startRun, onOpenSettings, onOpenPreflight, targetVm, driftsZone, observationZone, observationFocus, pveNodes: firewall?.nodesList, pveNodeStatus: firewall?.nodeStatus,
     anchor: group.loading ? undefined : group.anchor, clusterIds: group.ids, clusterName,
   }

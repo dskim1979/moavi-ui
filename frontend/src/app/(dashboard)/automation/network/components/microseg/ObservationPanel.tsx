@@ -22,6 +22,9 @@ import { gatewayNameMap, namedAddress } from './gatewayNames'
 import { useResolveSuggestions } from './observationParts'
 import { PrevNextPager } from './PolicyPager'
 import { useNow } from './useNow'
+import MoaviObservationInbox from '@/components/moavi/enterprise/network/rules/MoaviObservationInbox'
+import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import { useMicrosegWrite } from './microsegAccess'
 import { usePendingChanges } from './usePendingChanges'
 import { useGroupGuests } from './useGroupGuests'
 import { useStored } from './useStoredChoice'
@@ -88,7 +91,11 @@ function FocusBanner({ testId, text, clearText, onClear }: { testId: string; tex
   )
 }
 
-export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName }: MicrosegSubTabProps) {
+export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
+  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표
+  const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view')
+  const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus
+  const { canWrite: inboxWrite } = useMicrosegWrite()
   const t = useTranslations('microsegPilot.observation')
   const tc = useTranslations('microsegPilot.plan.cluster')
   // One read of the suggestions returns every cluster's (the backend's); the cluster filter is the server's too.
@@ -234,8 +241,18 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   const endName = (zoneId: string, ip: string) => endpoint(zoneId, ip, zonesById, t, gatewayName)
   const bulk = (action: SuggestionAction) => resolve(chosen.map(r => r.id), action)
 
+  if (inbox) {
+    return (
+      <Box sx={{ px: 3, pb: 3 }}>
+        <MoaviViewSwitch value={moaviShown} onChange={setMoaviShown} />
+        <MoaviObservationInbox connectionId={connectionId} policy={policy} reloadPolicy={reloadPolicy} canWrite={inboxWrite} />
+      </Box>
+    )
+  }
+
   return (
     <Box sx={{ px: 3, pb: 3 }}>
+      {moaviView && <MoaviViewSwitch value={moaviShown} onChange={setMoaviShown} />}
       <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
       {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}
       {service && <FocusBanner testId='observation-service-filter' text={t('serviceBanner', { service: service.label, ports: service.tokens.join(', ') })} clearText={t('serviceBannerClear')} onClear={clearService} />}

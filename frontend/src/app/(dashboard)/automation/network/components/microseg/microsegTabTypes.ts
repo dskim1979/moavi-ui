@@ -51,6 +51,8 @@ export type TrackedRun = {
 
 /** What MicrosegTab hands to the content of each sub-tab. */
 export type MicrosegSubTabProps = {
+  /** MOAVI: 페이지 틀 안(네트워크 보안 4탭)에서 열림 — 그림 보기(규칙 카드 · 받은 편지함)가 기본 */
+  moaviView?: boolean
   connectionId: string
   policy: MicrosegPolicy
   /** Re-reads the draft (after a write, or on a VERSION_CONFLICT). */

@@ -15,12 +15,15 @@ import { useDialogAction } from './dialogParts'
 import FlowTable from './FlowTable'
 import MicrosegConfirmDialog from './MicrosegConfirmDialog'
 import MicrosegErrorAlert from './MicrosegErrorAlert'
-import { MicrosegActionsSlot, SlotActions } from './microsegAccess'
+import { MicrosegActionsSlot, SlotActions, useMicrosegWrite } from './microsegAccess'
 import type { MicrosegSubTabProps } from './microsegTabTypes'
 import ZoneDialog from './ZoneDialog'
 import { zoneGateOf } from './zoneGate'
 import type { ZoneFormValues } from './zoneForm'
 import ZoneList from './ZoneList'
+import MoaviPolicyCards from '@/components/moavi/enterprise/network/rules/MoaviPolicyCards'
+import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import { zoneMembers } from './zoneModel'
 import { ZoneStateConfirm, useEgressChange, useFlowEditor } from './ZonePanelActions'
 import { useZoneUncovered } from './useZoneUncovered'
 import { usePendingChanges } from './usePendingChanges'
@@ -43,7 +46,7 @@ const bareId = (id: string) => id
  * Every write carries the draft version; a VERSION_CONFLICT reloads the policy and keeps the dialog (and its input)
  * open. A zone state change starts a run, followed in the strip of the tab (it survives a switch of sub-tab).
  */
-export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, anchor, clusterIds, clusterName }: MicrosegSubTabProps) {
+export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
   const t = useTranslations('microsegPilot.policy')
   const inSlot = useContext(MicrosegActionsSlot) !== null
   // The guests of every cluster sharing the policy (the connection alone until the group is known).
@@ -67,7 +70,11 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   const edits = useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onOpenPlan, clusterName })
   const flowEditor = useFlowEditor(edits)
   const egressChange = useEgressChange(edits)
-  const { diff } = usePendingChanges(connectionId, policy)
+  const { diff, count: pendingCount } = usePendingChanges(connectionId, policy)
+  // MOAVI: 그림 보기(규칙 카드) / 표 보기 — 페이지 틀 안에서만, 기본 그림
+  const [view, setView] = useMoaviView('microseg.policy.view')
+  const cards = !!moaviView && view === 'cards'
+  const { canWrite } = useMicrosegWrite()
   // Each cluster of a shared policy logs the traffic of its own guests: the history of every one of them is summed.
   const trafficIds = useMemo(() => clustersToRead(connectionId, { anchor, clusterIds }), [connectionId, anchor, clusterIds])
   const uncovered = useZoneUncovered(connectionId, trafficIds)
@@ -115,6 +122,28 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       {edits.memberError != null && <MicrosegErrorAlert error={edits.memberError} onClose={edits.clearMemberError} />}
       {guestsStatus === 'ready' && <GroupGuestsUnread errors={guestErrors} clusterName={clusterName} />}
 
+      {moaviView && <MoaviViewSwitch value={view} onChange={setView} />}
+      {cards && (
+        <MoaviPolicyCards
+          connectionId={connectionId}
+          policy={policy}
+          reloadPolicy={reloadPolicy}
+          diff={diff}
+          pendingCount={pendingCount}
+          membersOf={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).length : null)}
+          blockedByZone={uncovered.byZone}
+          canWrite={canWrite}
+          onAddZone={() => setZoneDialog({ item: null })}
+          onEditZone={zone => setZoneDialog({ item: zone })}
+          onSetState={onSetState}
+          onAssign={setAssigning}
+          onAddFlow={initial => flowEditor.create(initial)}
+          onEditFlow={flowEditor.edit}
+          onDeleteFlow={flowEditor.remove}
+          onOpenPlan={onOpenPlan}
+        />
+      )}
+      {!cards && <>
       <ZoneList
         connectionId={connectionId}
         zones={policy.zones}
@@ -151,6 +180,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         onEdit={flowEditor.edit}
         onDelete={flowEditor.remove}
       />
+      </>}
 
       {zoneDialog && <ZoneDialog zone={zoneDialog.item} connectionId={connectionId} readyAfterHours={edits.readyAfterHours} onSave={saveZone(zoneDialog.item)} flows={edits.flows} policy={edits.policy} clusterName={clusterName} onClose={() => setZoneDialog(null)} gate={zoneGateOf(edits, () => setZoneDialog(null))} />}
       {flowEditor.dialogs}
