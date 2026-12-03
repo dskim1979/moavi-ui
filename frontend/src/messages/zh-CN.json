@@ -15387,7 +15387,11 @@
         "nodes": "节点",
         "nodesHint": "各 Proxmox 节点上的客户机，以及节点之间观察到的流量和例外（区域之间允许的流量仍在分组中显示）",
         "constellation": "星座",
-        "constellationHint": "各区域环绕集群运行，流量以弧线显示（双击区域可让其客户机进入轨道）"
+        "constellationHint": "各区域环绕集群运行，流量以弧线显示（双击区域可让其客户机进入轨道）",
+        "iso": "3D zone map",
+        "isoHint": "zones as platforms, VMs as blocks, traffic as bridges (MOAVI)",
+        "blast": "Blast radius",
+        "blastHint": "how far a breached zone reaches through the allow rules (MOAVI)"
       },
       "constellation": {
         "inside": "{count, plural, other {# 条内部流量}}",

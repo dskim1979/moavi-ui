@@ -35,7 +35,8 @@ describe('the rendering selector', () => {
     demo()
     await node('zone:zw')
     const group = screen.getByRole('group', { name: 'Map rendering' })
-    expect(within(group).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Groups', 'Constellation', 'Compact zones', 'Matrix', 'Guest view', 'Sankey diagram', 'Nodes'])
+    // MOAVI: 입체 구역 지도 · 침해 확산 범위가 맨 앞
+    expect(within(group).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['3D zone map', 'Blast radius', 'Groups', 'Constellation', 'Compact zones', 'Matrix', 'Guest view', 'Sankey diagram', 'Nodes'])
     expect(pressed('Groups')).toBe('true')
   })
 

@@ -15401,7 +15401,11 @@
         "nodes": "Nœuds",
         "nodesHint": "les invités sur leur nœud Proxmox, les flux observés et les exceptions de nœud à nœud (les flux autorisés entre zones restent dans Groupes)",
         "constellation": "Constellation",
-        "constellationHint": "les zones en orbite autour du cluster, leurs flux en arcs (un double clic sur une zone met ses invités en orbite)"
+        "constellationHint": "les zones en orbite autour du cluster, leurs flux en arcs (un double clic sur une zone met ses invités en orbite)",
+        "iso": "3D zone map",
+        "isoHint": "zones as platforms, VMs as blocks, traffic as bridges (MOAVI)",
+        "blast": "Blast radius",
+        "blastHint": "how far a breached zone reaches through the allow rules (MOAVI)"
       },
       "constellation": {
         "inside": "{count, plural, one {# flux interne} other {# flux internes}}",

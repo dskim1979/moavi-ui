@@ -14971,7 +14971,11 @@
         "nodes": "Knoten",
         "nodesHint": "die Gäste auf ihrem Proxmox-Knoten, die beobachteten Flüsse und die Ausnahmen von Knoten zu Knoten (die erlaubten Flüsse zwischen Zonen bleiben in Gruppen)",
         "constellation": "Konstellation",
-        "constellationHint": "die Zonen im Orbit um den Cluster, ihre Flüsse als Bögen (ein Doppelklick auf eine Zone bringt ihre Gäste in den Orbit)"
+        "constellationHint": "die Zonen im Orbit um den Cluster, ihre Flüsse als Bögen (ein Doppelklick auf eine Zone bringt ihre Gäste in den Orbit)",
+        "iso": "3D zone map",
+        "isoHint": "zones as platforms, VMs as blocks, traffic as bridges (MOAVI)",
+        "blast": "Blast radius",
+        "blastHint": "how far a breached zone reaches through the allow rules (MOAVI)"
       },
       "constellation": {
         "inside": "{count, plural, one {# interner Fluss} other {# interne Flüsse}}",

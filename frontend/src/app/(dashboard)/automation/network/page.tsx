@@ -50,14 +50,14 @@ const NET_TEXT = {
     fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`,
     overview: '현황', zones: '영역과 규칙', traffic: '트래픽', firewall: '방화벽',
     summary: '한눈에 보기', map: '지도', ruleList: '규칙 목록', decide: '막힌 흐름', flowOverview: 'sFlow 흐름', fwRules: '방화벽 규칙',
-    more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도 (sFlow)',
+    more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도',
     groups: '보안 그룹', ipsets: 'IP 세트', aliases: '별칭', objects: '객체',
   },
   en: {
     fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`,
     overview: 'Summary', zones: 'Zones & rules', traffic: 'Traffic', firewall: 'Firewall',
     summary: 'At a glance', map: 'Map', ruleList: 'Rule list', decide: 'Blocked flows', flowOverview: 'sFlow flows', fwRules: 'Firewall rules',
-    more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map (sFlow)',
+    more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map',
     groups: 'Security groups', ipsets: 'IP sets', aliases: 'Aliases', objects: 'Objects',
   },
 }
@@ -234,7 +234,10 @@ export default function NetworkAutomationPage() {
     ] },
     { key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
       { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
-      ...(flowsLicensed ? [{ value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' }] : []),
+      ...(flowsLicensed ? [
+        { value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' },
+        { value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' },
+      ] : []),
     ] },
     { key: 'firewall', label: NT.firewall, icon: 'ri-fire-line', tabs: [
       { value: TAB.firewalling, label: NT.fwRules, icon: 'ri-shield-flash-line' },
@@ -245,7 +248,6 @@ export default function NetworkAutomationPage() {
     { value: TAB.logging, label: NT.logs, icon: 'ri-terminal-box-line' },
     { value: msValue('drifts'), label: NT.drifts, icon: 'ri-error-warning-line' },
     { value: msValue('history'), label: NT.history, icon: 'ri-history-line' },
-    ...(flowsLicensed ? [{ value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' }] : []),
     { value: TAB.groups, label: NT.groups, icon: 'ri-shield-check-line' },
     { value: TAB.ipsets, label: NT.ipsets, icon: 'ri-database-2-line' },
     { value: TAB.aliases, label: NT.aliases, icon: 'ri-price-tag-3-line' },
@@ -313,7 +315,7 @@ export default function NetworkAutomationPage() {
                   </Button>
                   <Menu anchorEl={moreAnchor} open={!!moreAnchor} onClose={() => setMoreAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
                     {moreItems.map((m, i) => [
-                      i === 3 + (flowsLicensed ? 1 : 0) ? <Divider key={`d${m.value}`} /> : null,
+                      i === 3 ? <Divider key={`d${m.value}`} /> : null,
                       <MenuItem key={m.value} selected={m.value === shellValue} onClick={() => { setMoreAnchor(null); onShellChange(m.value) }} sx={{ gap: 1.25, fontSize: 14 }}>
                         <i className={m.icon} style={{ fontSize: 17, opacity: 0.75 }} />{m.label}
                       </MenuItem>,

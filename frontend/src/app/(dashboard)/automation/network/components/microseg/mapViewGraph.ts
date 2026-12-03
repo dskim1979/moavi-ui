@@ -18,7 +18,8 @@ export type ShownView = MapView | 'inside'
  */
 export function mapViewGraph(view: ShownView, input: MapInput, centre: string | null, externalAddresses = true): ZoneGraph {
   if (view === 'inside') return centre ? buildZoneInside({ ...input, centre, externalAddresses }) : EMPTY
-  if (view === 'compact') return buildCompactGraph(input)
+  // MOAVI: 입체 지도·침해 확산 범위는 간단히 보기의 영역 단위 배치를 씀
+  if (view === 'compact' || view === 'iso' || view === 'blast') return buildCompactGraph(input)
   if (view === 'guests') return centre ? buildGuestView({ ...input, centre, externalAddresses }) : EMPTY
   if (view === 'nodes') return buildNodeView(input)
   if (view === 'constellation') return buildConstellationGraph(input)

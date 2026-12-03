@@ -165,7 +165,7 @@ describe('the Network flows tab', () => {
     expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')
     // MOAVI: the four sections, then the tabs of the section shown (blocked flows and sFlow flows)
     expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([
-      'Summary', 'Zones & rules', 'Traffic', 'Firewall', 'Blocked flows', 'sFlow flows',
+      'Summary', 'Zones & rules', 'Traffic', 'Firewall', 'Blocked flows', 'Flow map', 'sFlow flows',
     ])
     expect(screen.getByRole('tab', { name: 'Traffic' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'sFlow flows' })).toHaveAttribute('aria-selected', 'true')

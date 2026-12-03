@@ -11,9 +11,10 @@ const STORAGE_KEY = 'microseg.map.flows'
 const VIEW_KEY = 'microseg.map.view'
 
 /** The renderings of the map; Groups (circles holding their guests) is the reference and the default. */
-export const MAP_VIEWS = ['groups', 'constellation', 'compact', 'matrix', 'guests', 'sankey', 'nodes'] as const
+// MOAVI: 입체 구역 지도(iso)·침해 확산 범위(blast) 를 앞에 — 기본 보기는 그대로 Groups
+export const MAP_VIEWS = ['iso', 'blast', 'groups', 'constellation', 'compact', 'matrix', 'guests', 'sankey', 'nodes'] as const
 export type MapView = (typeof MAP_VIEWS)[number]
-const VIEW_ICONS: Record<MapView, string> = { groups: 'ri-bubble-chart-line', compact: 'ri-flow-chart', matrix: 'ri-grid-line', guests: 'ri-focus-3-line', sankey: 'ri-git-branch-line', nodes: 'ri-server-line', constellation: 'ri-planet-line' }
+const VIEW_ICONS: Record<MapView, string> = { iso: 'ri-stack-line', blast: 'ri-focus-3-line', groups: 'ri-bubble-chart-line', compact: 'ri-flow-chart', matrix: 'ri-grid-line', guests: 'ri-focus-3-line', sankey: 'ri-git-branch-line', nodes: 'ri-server-line', constellation: 'ri-planet-line' }
 
 /** The rendering of the map, kept in this browser (a blocked storage, or an unknown value, just means Groups). */
 export function useMapView(): [MapView, (next: MapView) => void] {

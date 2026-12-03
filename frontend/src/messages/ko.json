@@ -15397,7 +15397,11 @@
         "nodes": "노드",
         "nodesHint": "Proxmox 노드별 게스트, 노드 간 관찰된 흐름과 예외(영역 간 허용된 흐름은 그룹에 남습니다)",
         "constellation": "별자리",
-        "constellationHint": "클러스터 주위를 도는 영역과 호로 표시된 흐름(영역을 두 번 클릭하면 해당 게스트가 궤도에 표시됩니다)"
+        "constellationHint": "클러스터 주위를 도는 영역과 호로 표시된 흐름(영역을 두 번 클릭하면 해당 게스트가 궤도에 표시됩니다)",
+        "iso": "입체 구역 지도",
+        "isoHint": "영역은 받침판, VM 은 블록, 통신은 받침판 사이 다리 (MOAVI)",
+        "blast": "침해 확산 범위",
+        "blastHint": "한 영역이 뚫리면 허용 규칙을 타고 어디까지 가는지 (MOAVI)"
       },
       "constellation": {
         "inside": "{count, plural, other {내부 흐름 #개}}",
