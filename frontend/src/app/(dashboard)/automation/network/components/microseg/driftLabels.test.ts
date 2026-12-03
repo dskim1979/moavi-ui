@@ -120,8 +120,8 @@ describe('driftLabel', () => {
   it('names the security group attached to a zone member outside micro-segmentation, its position, and what to do', () => {
     const label = driftLabel({ kind: 'foreign_group', guest, detail: { pos: 1, group: 'allow-any' } }, translator('en'))
 
-    expect(label.title).toBe('Security group not attached by ProxCenter')
-    expect(label.detail).toBe('The security group allow-any attached at position 1 was not attached by ProxCenter and is kept as it is.')
+    expect(label.title).toBe('Security group not attached by MOAVI')
+    expect(label.detail).toBe('The security group allow-any attached at position 1 was not attached by MOAVI and is kept as it is.')
     expect(label.hint).toContain('even where the zone blocks')
     expect(label.fixable).toBe(false)
   })

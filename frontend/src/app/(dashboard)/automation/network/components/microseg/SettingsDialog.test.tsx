@@ -246,7 +246,7 @@ describe('advanced section', () => {
     const input = field(ADDRESSES)
     const row = input.closest('div[class*="MuiBox"]')?.parentElement?.parentElement as HTMLElement
     fireEvent.mouseOver(within(row).getByTestId('form-row-tip'))
-    expect(await screen.findByText(/Addresses ProxCenter reaches the nodes from\. The preflight checks they are not cut off\./)).toBeTruthy()
+    expect(await screen.findByText(/Addresses MOAVI reaches the nodes from\. The preflight checks they are not cut off\./)).toBeTruthy()
   })
 
   it.each([

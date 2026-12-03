@@ -82,7 +82,7 @@ describe('errors', () => {
   it('shows the network message when the relay cannot be reached', async () => {
     mock.routes['GET /policy'] = () => { throw new TypeError('fetch failed') }
     renderTab()
-    expect(await screen.findByText('ProxCenter cannot be reached. Check your network connection.')).toBeTruthy()
+    expect(await screen.findByText('MOAVI cannot be reached. Check your network connection.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
   })
 

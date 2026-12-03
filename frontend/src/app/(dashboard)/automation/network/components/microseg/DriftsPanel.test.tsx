@@ -103,7 +103,7 @@ describe('drift list', () => {
 
   it('shows the object of a cluster drift and the group of a foreign rule', async () => {
     setup()
-    const rule = await row('Rule not managed by ProxCenter: pcz-web')
+    const rule = await row('Rule not managed by MOAVI: pcz-web')
     expect(within(rule).getByText('pcz-web')).toBeTruthy()
     expect(rule.querySelector('i.ri-shield-line')).toBeTruthy()
     expect(within(await row('Name already used in Proxmox: pcz-db')).getByText('pcz-db')).toBeTruthy()
@@ -166,8 +166,8 @@ describe('drift list', () => {
 
 describe('drifts without a fix', () => {
   const NO_FIX = [
-    ['Rule not managed by ProxCenter: db-1', 'An ACCEPT rule added outside micro-segmentation opens this guest: review it in Proxmox.'],
-    ['Rule not managed by ProxCenter: pcz-web', 'An ACCEPT rule added outside micro-segmentation opens this group: review it in Proxmox.'],
+    ['Rule not managed by MOAVI: db-1', 'An ACCEPT rule added outside micro-segmentation opens this guest: review it in Proxmox.'],
+    ['Rule not managed by MOAVI: pcz-web', 'An ACCEPT rule added outside micro-segmentation opens this group: review it in Proxmox.'],
     ['Member without a known IP: app-1', 'No IP known: install the QEMU guest agent or set an IP in cloud-init / the container network.'],
     ['Name already used in Proxmox: pcz-db', 'An object named pcz-* exists in Proxmox without the micro-segmentation marker: rename or delete it in Proxmox.'],
   ]
@@ -192,7 +192,7 @@ describe('drifts without a fix', () => {
 
   it('writes the rule of a foreign accept in its detail', async () => {
     setup()
-    const line = await row('Rule not managed by ProxCenter: db-1')
+    const line = await row('Rule not managed by MOAVI: db-1')
     expect(differs(line)).toMatch(/position 3 \(10\.0\.0\.0\/8 SSH\)/)
   })
 })
@@ -341,10 +341,10 @@ describe('ignoring a drift', () => {
 
   it('ignores one foreign rule without hiding the other one of the same guest', async () => {
     setup()
-    fireEvent.click(within(await row('Rule not managed by ProxCenter: pcz-web')).getByRole('button', { name: 'Ignore' }))
+    fireEvent.click(within(await row('Rule not managed by MOAVI: pcz-web')).getByRole('button', { name: 'Ignore' }))
     await waitFor(() => expect(driftRows()).toHaveLength(7))
     expect(screen.getByTestId('drift-group-foreign_accept').textContent).toBe('Rules changed by hand (1)')
-    expect(screen.getByRole('row', { name: 'Rule not managed by ProxCenter: db-1' })).toBeTruthy()
+    expect(screen.getByRole('row', { name: 'Rule not managed by MOAVI: db-1' })).toBeTruthy()
   })
 
   it('still ignores for the session when the storage is blocked', async () => {

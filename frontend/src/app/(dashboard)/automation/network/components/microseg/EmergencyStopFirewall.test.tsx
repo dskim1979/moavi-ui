@@ -46,7 +46,7 @@ describe('the stop dialog', () => {
 
     for (const text of [
       'Disables the Proxmox cluster firewall with a single request: immediate on every node',
-      'Every firewall rule stops being evaluated, including the ones ProxCenter does not manage (management rules, host and guest rules)',
+      'Every firewall rule stops being evaluated, including the ones MOAVI does not manage (management rules, host and guest rules)',
       'The micro-segmentation objects stay in place; Resume re-enables the cluster firewall and re-applies the policy',
       'Use it when the segmentation blocks something it should not',
     ]) {

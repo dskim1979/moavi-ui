@@ -65,7 +65,7 @@ describe('checks', () => {
     expect(within(socle).queryByText(/8006/)).toBeNull()
     const rate = screen.getByRole('listitem', { name: 'Log rate limit: warning' })
     expect(within(rate).getByText(/1 per second/)).toBeTruthy()
-    const self = screen.getByRole('listitem', { name: 'ProxCenter address: passed' })
+    const self = screen.getByRole('listitem', { name: 'MOAVI address: passed' })
     expect(within(self).getByText(/could not be detected/i)).toBeTruthy()
     expect(screen.getAllByRole('listitem')).toHaveLength(4)
   })
@@ -87,7 +87,7 @@ describe('checks', () => {
       checks: [{ id: 'self_in_zone', status: 'warn', detail: { zone: 'web', self_ip: '10.0.0.5' } }],
     })
     open()
-    const line = await screen.findByRole('listitem', { name: 'ProxCenter address: warning' })
+    const line = await screen.findByRole('listitem', { name: 'MOAVI address: warning' })
     expect(within(line).getByText(/10\.0\.0\.5/)).toBeTruthy()
     expect(within(line).getByText(/web/)).toBeTruthy()
   })
@@ -97,7 +97,7 @@ describe('checks', () => {
       checks: [{ id: 'self_in_zone', status: 'warn', detail: { self_ip: '172.17.0.3', reason: 'docker_internal' } }],
     })
     open()
-    const line = await screen.findByRole('listitem', { name: 'ProxCenter address: warning' })
+    const line = await screen.findByRole('listitem', { name: 'MOAVI address: warning' })
     expect(within(line).getByText('The detected address is internal to Docker: in Settings > Advanced, enter the address of the host as Proxmox sees it.')).toBeTruthy()
   })
 
@@ -131,7 +131,7 @@ describe('checks', () => {
     const line = await screen.findByRole('listitem', { name: 'Management access: failed' })
     expect(within(line).getByText('The firewall rules of node pve2 could not be read: the management access cannot be checked. ' +
       'The rules of the security group sg-gone could not be read: the management access cannot be checked. ' +
-      'No rule keeps port 8006, 22 open from 10.0.0.1 on pve1: turning the firewall on could cut ProxCenter off.')).toBeTruthy()
+      'No rule keeps port 8006, 22 open from 10.0.0.1 on pve1: turning the firewall on could cut MOAVI off.')).toBeTruthy()
   })
 
   it('names the address the socle rules do not accept', async () => {
@@ -140,7 +140,7 @@ describe('checks', () => {
     })
     open()
     const line = await screen.findByRole('listitem', { name: 'Management access: failed' })
-    expect(within(line).getByText('No rule keeps port 22 open from 192.168.5.1: turning the firewall on could cut ProxCenter off.')).toBeTruthy()
+    expect(within(line).getByText('No rule keeps port 22 open from 192.168.5.1: turning the firewall on could cut MOAVI off.')).toBeTruthy()
   })
 
   it('warns, with the count in the right plural, when members could not be checked', async () => {
@@ -148,7 +148,7 @@ describe('checks', () => {
       checks: [{ id: 'self_in_zone', status: 'warn', detail: { unchecked: 1, reason: 'collect_cap' } }],
     })
     open()
-    const line = await screen.findByRole('listitem', { name: 'ProxCenter address: warning' })
+    const line = await screen.findByRole('listitem', { name: 'MOAVI address: warning' })
     expect(within(line).getByText(/1 member could not be checked \(more than the collection cap\)/)).toBeTruthy()
   })
 
@@ -157,7 +157,7 @@ describe('checks', () => {
       checks: [{ id: 'self_in_zone', status: 'warn', detail: { unchecked: 4, reason: 'collect_timeout' } }],
     })
     open()
-    const line = await screen.findByRole('listitem', { name: 'ProxCenter address: warning' })
+    const line = await screen.findByRole('listitem', { name: 'MOAVI address: warning' })
     expect(within(line).getByText(/4 members could not be checked \(collection cut short\)/)).toBeTruthy()
   })
 
