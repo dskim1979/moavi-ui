@@ -53,6 +53,7 @@ import { MicrosegAccessProvider, useMicrosegAccess } from '@/app/(dashboard)/aut
 import GroupBySelector from './GroupBySelector'
 import { MicrosegPairStatus, ZoneEndpointCell, usePairActions } from './MicrosegPairStatus'
 import TrafficByZoneStrip from './TrafficByZoneStrip'
+import { useAnomalies } from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
 
 // MOAVI: 밖에 열려 있으면 주의할 포트 — 많이 쓴 포트 막대를 노랗게 (Telnet · SMB · RDP · VNC · DB 기본 포트 등)
 const RISKY_PORTS = new Set([21, 23, 135, 139, 445, 1433, 3306, 3389, 5900, 6379, 9200, 27017])
@@ -153,8 +154,10 @@ function FlowPanelEmptyState({ totalFlows, activeVMs }: { totalFlows: number; ac
  * The Network flows tab of Network Security. `connectionId` is the connection picked in the selector of the page: the
  * zones of its policy group the pairs. Without it (rendered alone), the tab offers its own choice of connection.
  */
-export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabChange }: Readonly<{
+export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabChange, anomalyOnlyAtStart = false }: Readonly<{
   connectionId?: string
+  /** MOAVI: 흐름 지도를 이상 경로만으로 열기 (이상 트래픽 화면에서 넘어올 때) */
+  anomalyOnlyAtStart?: boolean
   /** MOAVI: 하위 탭(0 개요 · 1 흐름 지도)을 페이지 틀이 그릴 때 — 주면 안쪽 탭 줄은 그리지 않음 */
   subTab?: number
   onSubTabChange?: (tab: number) => void
@@ -163,6 +166,9 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const theme = useTheme()
   const [ownSubTab, setSubTab] = useState(0)
   const subTab = onSubTabChange && shownSubTab !== undefined ? shownSubTab : ownSubTab
+  // MOAVI: 흐름 지도에서 이상 경로를 빨갛게 — 지도를 볼 때만 읽음 (최근 1시간 · 7일)
+  const anomalyData = useAnomalies(connectionId, 3600, subTab === 1).data
+  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.filter(a => a.kind !== 'new' && a.kind !== 'drop').flatMap(a => a.pairKeys)) : null), [anomalyData])
 
   const [status, setStatus] = useState<SFlowStatus | null>(null)
   // Per-node telemetry verdict of the orchestrator (roadmap#52): configured
@@ -1108,7 +1114,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
 
       {/* Sankey Flow Diagram sub-tab */}
       {subTab === 1 && (
-        <SankeyChart groupBy={shownGroupBy} lens={lens} />
+        <SankeyChart groupBy={shownGroupBy} lens={lens} anomalyKeys={anomalyKeys} anomalyOnlyAtStart={anomalyOnlyAtStart} />
       )}
 
 

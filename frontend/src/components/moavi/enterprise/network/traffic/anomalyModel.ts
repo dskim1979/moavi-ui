@@ -1,0 +1,233 @@
+// MOAVI 이상 트래픽 계산 (화면과 분리 — 시험 대상)
+//  sFlow 기록(엔진, 7일 보관)의 "지금 기간" 과 "7일" 합계를 비교 — 평소 = 7일에서 지금을 뺀 나머지를 같은 길이 기간으로 나눈 평균
+//  찾는 것: VM 별 급증·급감 · 외부로 대량 전송(유출 의심) · 짧은 기간에 많은 대상(스캔 의심) · 외부에서 주의 포트 · 7일 동안 없던 연결
+//  기준값은 보수적으로 — 작은 양은 배수가 커도 알리지 않음
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/traffic/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+export type Talker = { vmid: number; vm_name?: string; node?: string; bytes_in: number; bytes_out: number; packets?: number; connection_id?: string }
+export type Pair = { src_ip: string; dst_ip: string; src_vmid?: number; dst_vmid?: number; bytes: number; packets?: number; protocol: string; dst_port: number; connection_id?: string }
+export type Direction = 'out' | 'in' | 'both'
+export type Level = 'danger' | 'warn' | 'drop' | 'normal'
+
+export const WEEK_S = 7 * 86_400
+const MB = 1024 * 1024
+
+/** 밖에 열려 있으면 주의할 포트 */
+export const RISKY_PORTS: Record<number, string> = {
+  21: 'FTP', 23: 'Telnet', 135: 'RPC', 139: 'NetBIOS', 445: 'SMB', 1433: 'MSSQL', 3306: 'MySQL', 3389: 'RDP',
+  5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 9200: 'Elasticsearch', 27017: 'MongoDB', 22: 'SSH',
+}
+
+export const pairKey = (p: Pick<Pair, 'src_ip' | 'dst_ip' | 'protocol' | 'dst_port'>) => `${p.src_ip}|${p.dst_ip}|${p.protocol}|${p.dst_port}`
+
+/** 7일 안에 지금 기간과 같은 길이 기간이 몇 개 더 있나 (평소 = 나머지 ÷ 이 수) */
+export const restWindows = (windowS: number) => Math.max(1, (WEEK_S - windowS) / windowS)
+
+const amount = (t: Talker, dir: Direction) => (dir === 'out' ? t.bytes_out : dir === 'in' ? t.bytes_in : t.bytes_in + t.bytes_out) || 0
+
+export type VmRow = {
+  vmid: number
+  name: string
+  node: string
+  connectionId: string
+  now: number
+  base: number
+  /** 지금 ÷ 평소 (평소가 0 이면 지금이 있으면 Infinity) */
+  ratio: number
+  level: Level
+}
+
+export function levelOf(now: number, base: number): Level {
+  const ratio = base > 0 ? now / base : now > 0 ? Infinity : 1
+  if (now >= 50 * MB && ratio >= 10) return 'danger'
+  if (now >= 10 * MB && ratio >= 3) return 'warn'
+  if (base >= 50 * MB && ratio <= 0.2) return 'drop'
+  return 'normal'
+}
+
+const LEVEL_RANK: Record<Level, number> = { danger: 0, warn: 1, drop: 2, normal: 3 }
+
+/** VM 마다 지금·평소·배수 — 변화 큰 순 (단계 → 배수가 1 에서 먼 순) */
+export function vmRows(now: Talker[], week: Talker[], windowS: number, dir: Direction, sort: 'change' | 'volume' = 'change'): VmRow[] {
+  const weekBy = new Map(week.map(t => [t.vmid, t]))
+  const ids = new Set([...now.map(t => t.vmid), ...week.map(t => t.vmid)])
+  const nowBy = new Map(now.map(t => [t.vmid, t]))
+  const rows: VmRow[] = []
+  for (const id of ids) {
+    const n = nowBy.get(id), w = weekBy.get(id)
+    const cur = n ? amount(n, dir) : 0
+    const total = w ? amount(w, dir) : cur
+    const base = Math.max(0, total - cur) / restWindows(windowS)
+    const ratio = base > 0 ? cur / base : cur > 0 ? Infinity : 1
+    const info = n ?? w!
+    rows.push({ vmid: id, name: info.vm_name || `VM ${id}`, node: info.node || '', connectionId: info.connection_id || '', now: cur, base, ratio, level: levelOf(cur, base) })
+  }
+  const away = (r: VmRow) => (r.ratio === Infinity ? 1e9 : Math.abs(Math.log((r.ratio || 1e-6))))
+  return rows.sort((a, b) => sort === 'volume'
+    ? b.now - a.now
+    : LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || away(b) - away(a) || b.now - a.now)
+}
+
+/** 7일 동안 (지금 기간 말고는) 없던 연결 */
+export function newPairKeys(now: Pair[], week: Pair[]): Set<string> {
+  const weekBy = new Map<string, number>()
+  for (const p of week) weekBy.set(pairKey(p), (weekBy.get(pairKey(p)) ?? 0) + p.bytes)
+  const out = new Set<string>()
+  for (const p of now) {
+    const w = weekBy.get(pairKey(p))
+    if (w === undefined || w <= p.bytes * 1.05 + 1) out.add(pairKey(p))
+  }
+  return out
+}
+
+export type Destination = { key: string; label: string; ip: string; vmid?: number; service: string; now: number; week: number; isNew: boolean }
+
+/** 한 VM 이 보낸 곳 — 지금 / 7일, 7일 동안 없던 곳은 새 */
+export function destinationsOf(vmid: number, now: Pair[], week: Pair[], names: ReadonlyMap<number, string>, service: (port: number, proto: string) => string): Destination[] {
+  const weekBy = new Map<string, number>()
+  for (const p of week) if (p.src_vmid === vmid) weekBy.set(pairKey(p), (weekBy.get(pairKey(p)) ?? 0) + p.bytes)
+  const fresh = newPairKeys(now, week)
+  return now.filter(p => p.src_vmid === vmid).map(p => ({
+    key: pairKey(p), ip: p.dst_ip, vmid: p.dst_vmid || undefined,
+    label: p.dst_vmid ? names.get(p.dst_vmid) || p.dst_ip : p.dst_ip,
+    service: service(p.dst_port, p.protocol), now: p.bytes, week: weekBy.get(pairKey(p)) ?? p.bytes, isNew: fresh.has(pairKey(p)),
+  })).sort((a, b) => b.now - a.now)
+}
+
+export type AnomalyKind = 'exfil' | 'scan' | 'risky' | 'spike' | 'drop' | 'new'
+export type Anomaly = {
+  id: string
+  kind: AnomalyKind
+  level: 'danger' | 'warn' | 'info'
+  vmid?: number
+  /** 화면 글에 쓰는 값 */
+  who: string
+  target?: string
+  bytes?: number
+  ratio?: number
+  count?: number
+  service?: string
+  /** 흐름 지도에서 빨갛게 칠할 연결 */
+  pairKeys: string[]
+}
+
+/** 이상 찾기 — 심한 순 */
+export function detectAnomalies(input: {
+  talkersNow: Talker[]; talkersWeek: Talker[]; pairsNow: Pair[]; pairsWeek: Pair[]; windowS: number
+  service: (port: number, proto: string) => string
+}): Anomaly[] {
+  const { talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service } = input
+  const names = new Map<number, string>()
+  for (const t of [...talkersWeek, ...talkersNow]) if (t.vm_name) names.set(t.vmid, t.vm_name)
+  const nameOf = (vmid?: number, ip?: string) => (vmid && names.get(vmid)) || (vmid ? `VM ${vmid}` : ip || '')
+  const fresh = newPairKeys(pairsNow, pairsWeek)
+  const out = vmRows(talkersNow, talkersWeek, windowS, 'out')
+  const outBy = new Map(out.map(r => [r.vmid, r]))
+  const found: Anomaly[] = []
+  const covered = new Set<number>()
+
+  // 유출 의심 — VM → 바깥 주소로 많이 (새 주소거나 그 VM 이 평소보다 많이 보냄)
+  const toOutside = new Map<string, { vmid: number; ip: string; bytes: number; keys: string[]; isNew: boolean; svc: string }>()
+  for (const p of pairsNow) {
+    if (!p.src_vmid || p.dst_vmid) continue
+    const k = `${p.src_vmid}|${p.dst_ip}`
+    const x = toOutside.get(k) ?? { vmid: p.src_vmid, ip: p.dst_ip, bytes: 0, keys: [], isNew: true, svc: service(p.dst_port, p.protocol) }
+    x.bytes += p.bytes
+    x.keys.push(pairKey(p))
+    x.isNew &&= fresh.has(pairKey(p))
+    toOutside.set(k, x)
+  }
+  for (const x of toOutside.values()) {
+    const row = outBy.get(x.vmid)
+    const hot = x.isNew || (row && (row.ratio >= 5))
+    if (x.bytes >= 100 * MB && hot) {
+      found.push({ id: `exfil:${x.vmid}:${x.ip}`, kind: 'exfil', level: 'danger', vmid: x.vmid, who: nameOf(x.vmid), target: x.ip, bytes: x.bytes, ratio: row?.ratio, service: x.svc, pairKeys: x.keys })
+      covered.add(x.vmid)
+    }
+  }
+
+  // 스캔 의심 — 한 출발지가 짧은 기간에 대상 10곳 이상 또는 포트 20개 이상
+  const bySrc = new Map<string, { vmid?: number; dst: Set<string>; ports: Set<number>; keys: string[]; port: number; proto: string }>()
+  for (const p of pairsNow) {
+    const x = bySrc.get(p.src_ip) ?? { vmid: p.src_vmid, dst: new Set<string>(), ports: new Set<number>(), keys: [], port: p.dst_port, proto: p.protocol }
+    x.dst.add(p.dst_ip)
+    x.ports.add(p.dst_port)
+    x.keys.push(pairKey(p))
+    bySrc.set(p.src_ip, x)
+  }
+  for (const [ip, x] of bySrc) {
+    if (x.dst.size >= 10 || x.ports.size >= 20) {
+      found.push({ id: `scan:${ip}`, kind: 'scan', level: 'warn', vmid: x.vmid, who: nameOf(x.vmid, ip), count: x.dst.size >= 10 ? x.dst.size : x.ports.size, service: x.ports.size === 1 ? service(x.port, x.proto) : undefined, pairKeys: x.keys })
+    }
+  }
+
+  // 주의 포트 — 바깥에서 VM 의 주의 포트로
+  const risky = new Map<string, { vmid: number; port: number; proto: string; bytes: number; keys: string[]; from: Set<string> }>()
+  for (const p of pairsNow) {
+    if (p.src_vmid || !p.dst_vmid || !(p.dst_port in RISKY_PORTS)) continue
+    const k = `${p.dst_vmid}|${p.dst_port}`
+    const x = risky.get(k) ?? { vmid: p.dst_vmid, port: p.dst_port, proto: p.protocol, bytes: 0, keys: [], from: new Set<string>() }
+    x.bytes += p.bytes
+    x.keys.push(pairKey(p))
+    x.from.add(p.src_ip)
+    risky.set(k, x)
+  }
+  for (const x of risky.values()) {
+    found.push({ id: `risky:${x.vmid}:${x.port}`, kind: 'risky', level: 'warn', vmid: x.vmid, who: nameOf(x.vmid), service: service(x.port, x.proto), count: x.from.size, bytes: x.bytes, pairKeys: x.keys })
+  }
+
+  // 급증·급감 (유출로 이미 잡은 VM 은 빼고)
+  for (const r of out) {
+    if (covered.has(r.vmid)) continue
+    if (r.level === 'danger' || r.level === 'warn') found.push({ id: `spike:${r.vmid}`, kind: 'spike', level: r.level, vmid: r.vmid, who: r.name, bytes: r.now, ratio: r.ratio, pairKeys: pairsNow.filter(p => p.src_vmid === r.vmid).map(pairKey) })
+    else if (r.level === 'drop') found.push({ id: `drop:${r.vmid}`, kind: 'drop', level: 'info', vmid: r.vmid, who: r.name, bytes: r.now, ratio: r.ratio, pairKeys: [] })
+  }
+
+  // 새 연결 (VM 이 낀 것만, 하나로 묶어서)
+  const newKeys = pairsNow.filter(p => (p.src_vmid || p.dst_vmid) && fresh.has(pairKey(p)))
+  if (newKeys.length) {
+    const top = [...newKeys].sort((a, b) => b.bytes - a.bytes)[0]
+    found.push({ id: 'new', kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
+  }
+
+  const rank = { danger: 0, warn: 1, info: 2 }
+  return found.sort((a, b) => rank[a.level] - rank[b.level] || (b.bytes ?? 0) - (a.bytes ?? 0))
+}
+
+// ── Proxmox RRD (VM 네트워크 기록) ──
+
+export type RrdPoint = { time: number; netin?: number; netout?: number }
+
+/** RRD 점 → 시간·값(초당 바이트) — 방향에 맞게 */
+export function rrdSeries(points: RrdPoint[], dir: Direction): Array<{ t: number; v: number }> {
+  return points
+    .filter(p => p.time && (p.netin != null || p.netout != null))
+    .map(p => ({ t: p.time * 1000, v: dir === 'out' ? p.netout || 0 : dir === 'in' ? p.netin || 0 : (p.netin || 0) + (p.netout || 0) }))
+}
+
+/** 일주일 기록을 하루씩 자름 — [오늘, 어제, …] 각각 하루 안 시각(0~86400초)·값 */
+export function splitDays(series: Array<{ t: number; v: number }>, now = Date.now()) {
+  const dayMs = 86_400_000
+  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0)
+  const days: Array<Array<{ s: number; v: number }>> = []
+  for (const p of series) {
+    const back = Math.floor((startToday.getTime() + dayMs - 1 - p.t) / dayMs)
+    if (back < 0 || back > 6) continue
+    const dayStart = startToday.getTime() - back * dayMs
+    ;(days[back] ??= []).push({ s: (p.t - dayStart) / 1000, v: p.v })
+  }
+  return days.map(d => (d ?? []).sort((a, b) => a.s - b.s))
+}
+
+/** 하루 안 시각별 평소 범위 (지난 날들의 최소·최대) — 칸 수 만큼 */
+export function dayBand(days: Array<Array<{ s: number; v: number }>>, slots = 48) {
+  const lo = new Array(slots).fill(Infinity), hi = new Array(slots).fill(0)
+  for (const day of days.slice(1)) {
+    for (const p of day) {
+      const i = Math.min(slots - 1, Math.floor((p.s / 86_400) * slots))
+      lo[i] = Math.min(lo[i], p.v)
+      hi[i] = Math.max(hi[i], p.v)
+    }
+  }
+  return lo.map((l, i) => ({ lo: l === Infinity ? 0 : l, hi: hi[i] }))
+}

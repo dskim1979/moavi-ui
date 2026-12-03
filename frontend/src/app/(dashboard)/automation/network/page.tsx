@@ -28,6 +28,7 @@ import SecurityGroupsPanel from './components/rules/SecurityGroupsPanel'
 import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
 import FlowsTab from './components/flows/FlowsTab'
 import ClusterGroupProbe from './components/microseg/ClusterGroupProbe'
 import { entryOf, selectionAfterDissociation, selectorEntries, sharedConnections, visible } from './components/microseg/clusterModel'
@@ -49,14 +50,14 @@ const NET_TEXT = {
   ko: {
     fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`,
     overview: '현황', zones: '영역과 규칙', traffic: '트래픽', firewall: '방화벽',
-    summary: '한눈에 보기', map: '지도', ruleList: '규칙 목록', decide: '막힌 흐름', flowOverview: 'sFlow 흐름', fwRules: '방화벽 규칙',
+    summary: '한눈에 보기', anomaly: '이상 트래픽', map: '지도', ruleList: '규칙 목록', decide: '막힌 흐름', flowOverview: 'sFlow 흐름', fwRules: '방화벽 규칙',
     more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도',
     groups: '보안 그룹', ipsets: 'IP 세트', aliases: '별칭', objects: '객체',
   },
   en: {
     fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`,
     overview: 'Summary', zones: 'Zones & rules', traffic: 'Traffic', firewall: 'Firewall',
-    summary: 'At a glance', map: 'Map', ruleList: 'Rule list', decide: 'Blocked flows', flowOverview: 'sFlow flows', fwRules: 'Firewall rules',
+    summary: 'At a glance', anomaly: 'Anomalies', map: 'Map', ruleList: 'Rule list', decide: 'Blocked flows', flowOverview: 'sFlow flows', fwRules: 'Firewall rules',
     more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map',
     groups: 'Security groups', ipsets: 'IP sets', aliases: 'Aliases', objects: 'Objects',
   },
@@ -89,6 +90,7 @@ export default function NetworkAutomationPage() {
   const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
   const [flowSub, setFlowSub] = useState(0)
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)
+  const [mapAnomalyOnly, setMapAnomalyOnly] = useState(false)
   const changeTab = (tab: number) => {
     setActiveTab(tab)
     setGuestFilter(null)
@@ -218,7 +220,7 @@ export default function NetworkAutomationPage() {
     : activeTab === TAB.flows ? FLOW_BASE + flowSub
       : activeTab
   const onShellChange = (v: number) => {
-    if (v >= FLOW_BASE) { if (activeTab !== TAB.flows) changeTab(TAB.flows); setFlowSub(v - FLOW_BASE); return }
+    if (v >= FLOW_BASE) { if (activeTab !== TAB.flows) changeTab(TAB.flows); setMapAnomalyOnly(false); setFlowSub(v - FLOW_BASE); return }
     if (v >= MS_BASE) { if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
     changeTab(v)
   }
@@ -233,9 +235,11 @@ export default function NetworkAutomationPage() {
       { value: msValue('policy'), label: NT.ruleList, icon: 'ri-list-check-3' },
     ] },
     { key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
-      { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
+      ...(flowsLicensed ? [] : [{ value: msValue('observation'), label: NT.decide, icon: 'ri-hand' }]),
       ...(flowsLicensed ? [
+        { value: FLOW_BASE + 2, label: NT.anomaly, icon: 'ri-radar-line' },
         { value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' },
+        { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
         { value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' },
       ] : []),
     ] },
@@ -442,7 +446,17 @@ export default function NetworkAutomationPage() {
           )}
 
           {/* Tab: Network flows (sFlow), the zones of the connection selected above grouping its pairs */}
-          {activeTab === TAB.flows && <FlowsTab connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={setFlowSub} />}
+          {/* MOAVI: 트래픽 › 이상 트래픽 */}
+          {activeTab === TAB.flows && flowSub === 2 && (
+            <MoaviAnomalyTab
+              connectionId={selectedConnection || undefined}
+              onOpenFirewall={() => onShellChange(TAB.firewalling)}
+              onOpenMap={() => { setMapAnomalyOnly(true); setFlowSub(1) }}
+            />
+          )}
+          {activeTab === TAB.flows && flowSub !== 2 && (
+            <FlowsTab key={mapAnomalyOnly ? 'anomaly' : 'all'} connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={setFlowSub} anomalyOnlyAtStart={mapAnomalyOnly && flowSub === 1} />
+          )}
 
           {/* Tab: Micro-segmentation (keyed: another connection starts from no state) */}
           {activeTab === TAB.microseg && (
