@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
 import {
-  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent,
   InputAdornment, MenuItem, Select, Stack, Tab, Tabs, TextField, Tooltip, Typography
 } from '@mui/material'
 import ScheduleBuilder from './schedule/ScheduleBuilder'
@@ -13,6 +13,13 @@ import { cadenceSeconds, formatWindow, retentionWindowSeconds } from './schedule
 import BandwidthWindowsEditor from './BandwidthWindowsEditor'
 import RetentionSlider from './RetentionSlider'
 import EngineGlyph from './EngineGlyph'
+import { MoaviDialogHead } from '@/components/moavi/enterprise/MoaviDialogParts'
+
+// MOAVI: 작업 편집 창 부제 (화면 언어)
+const EJ_TEXT = {
+  ko: { sub: '클러스터 쌍과 저장소는 바꿀 수 없습니다 — 이름 · VM · 일정 · 보존만 바꿉니다' },
+  en: { sub: 'The cluster pair and storage are fixed — edit name, VMs, schedule and retention' },
+}
 import NumericTextField from '@/components/ui/NumericTextField'
 import { MAX_VM_NAME_AFFIX, replicaName, vmNameAffixError } from '@/lib/orchestrator/replicaName'
 import type { BandwidthWindow, ReplicableVM, ReplicationJob, UpdateReplicationJobRequest } from '@/lib/orchestrator/site-recovery.types'
@@ -59,6 +66,7 @@ interface Props {
 
 export default function EditJobDialog({ open, job, onClose, onSubmit, connections, allVMs = [], jobs = [] }: Props) {
   const t = useTranslations()
+  const EJ = EJ_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [name, setName] = useState('')
   const [scheduleValue, setScheduleValue] = useState<ScheduleBuilderValue>({
     mode: 'rpo', rpoTargetSeconds: 900, scheduleSpec: null, timezone: defaultTimezone(),
@@ -207,15 +215,15 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>{t('siteRecovery.editJob.title')}</DialogTitle>
+    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+      <MoaviDialogHead icon='ri-edit-2-line' title={t('siteRecovery.editJob.title')} subtitle={EJ.sub} />
       <DialogContent>
         <Tabs
           value={tab}
           onChange={(_, value) => setTab(value)}
           variant='scrollable'
           allowScrollButtonsMobile
-          sx={{ borderBottom: 1, borderColor: 'divider', mb: 1, minHeight: 44, '& .MuiTab-root': { minHeight: 44 } }}
+          sx={{ borderBottom: 1, borderColor: 'divider', mb: 1, minHeight: 44, '& .MuiTab-root': { minHeight: 44, textTransform: 'none' }, '& .MuiTabs-indicator': { bgcolor: '#1668E3', height: 2.5 }, '& .Mui-selected': { fontWeight: 600 } }}
         >
           <Tab icon={<i className='ri-information-line' />} iconPosition='start' label={t('siteRecovery.editJob.tabGeneral')} />
           <Tab icon={<i className='ri-time-line' />} iconPosition='start' label={t('siteRecovery.editJob.tabSchedule')} />
@@ -459,9 +467,9 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
           {is409 && <Alert severity='warning'>{t('siteRecovery.editJob.syncingAlert')}</Alert>}
           {error && <Alert severity='error'>{error}</Alert>}
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
         <Button onClick={onClose} disabled={submitting}>{t('common.cancel')}</Button>
-        <Button variant='contained' onClick={handleSave} disabled={submitting || !!namePrefixError || !!nameSuffixError}>
+        <Button variant='contained' disableElevation startIcon={<i className='ri-save-3-line' />} onClick={handleSave} disabled={submitting || !!namePrefixError || !!nameSuffixError}>
           {t('siteRecovery.editJob.save')}
         </Button>
       </DialogActions>

@@ -2,11 +2,11 @@
 
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
 
 import {
-  Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   FormControlLabel, InputAdornment, LinearProgress, MenuItem, Select, Stack, TablePagination, Tooltip,
   TextField, ToggleButton, ToggleButtonGroup, Typography
 } from '@mui/material'
@@ -19,6 +19,25 @@ import { cadenceSeconds, formatWindow, retentionWindowSeconds } from './schedule
 import BandwidthWindowsEditor from './BandwidthWindowsEditor'
 import RetentionSlider from './RetentionSlider'
 import EngineGlyph from './EngineGlyph'
+import { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'
+
+// MOAVI: 작업 만들기 창 — 부제 · 구역 제목 (화면 언어)
+const CJ_TEXT = {
+  ko: {
+    sub: '원본 클러스터의 VM 을 대상 클러스터로 계속 복제해 둡니다',
+    s1: '작업 정보', s1h: '이름과 복제 방식',
+    s2: '보호할 VM', s2h: '원본 클러스터와 VM(또는 태그)',
+    s3: '복구될 곳', s3h: '대상 클러스터 · 저장소 · 연결 점검',
+    s4: '일정과 보존', s4h: '얼마나 자주, 몇 개를 남길지',
+  },
+  en: {
+    sub: 'Continuously replicate VMs from a source cluster to a target cluster',
+    s1: 'Job details', s1h: 'name and replication engine',
+    s2: 'VMs to protect', s2h: 'source cluster and VMs (or tags)',
+    s3: 'Recovery site', s3h: 'target cluster · storage · connectivity',
+    s4: 'Schedule & retention', s4h: 'how often, how many to keep',
+  },
+}
 import NumericTextField from '@/components/ui/NumericTextField'
 import { MAX_VM_NAME_AFFIX, replicaName, vmNameAffixError } from '@/lib/orchestrator/replicaName'
 
@@ -65,6 +84,7 @@ const fetcher = (url: string) => fetch(url).then(res => {
 
 export default function CreateJobDialog({ open, onClose, onSubmit, connections, allVMs, engines, jobs }: CreateJobDialogProps) {
   const t = useTranslations()
+  const CJ = CJ_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [name, setName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -415,10 +435,11 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
     && (engine !== 'zfs' || !!targetStorages?.zfs.some(row => row.storage === targetPool && row.node === targetNode && row.active))
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>{t('siteRecovery.createJob.title')}</DialogTitle>
+    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+      <MoaviDialogHead icon='ri-file-copy-2-line' title={t('siteRecovery.createJob.title')} subtitle={CJ.sub} />
       <DialogContent>
-        <Stack spacing={2.5} sx={{ mt: 1 }}>
+        <Stack spacing={2.5} sx={{ mt: 2 }}>
+          <MoaviSection n={1} title={CJ.s1} hint={CJ.s1h} />
           {/* Job Name */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.name')}</Typography>
@@ -448,6 +469,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
             </ToggleButtonGroup>
           </Box>
 
+          <MoaviSection n={2} title={CJ.s2} hint={CJ.s2h} />
           {/* Source Cluster */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.sourceCluster')}</Typography>
@@ -630,6 +652,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
               page={selectionMode === 'vms' ? vmPage : tagPage} onPageChange={(_, value) => selectionMode === 'vms' ? setVmPage(value) : setTagPage(value)} />
           )}
 
+          <MoaviSection n={3} title={CJ.s3} hint={CJ.s3h} />
           {/* Target Cluster */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.targetCluster')}</Typography>
@@ -879,6 +902,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
             </Box>
           )}
 
+          <MoaviSection n={4} title={CJ.s4} hint={CJ.s4h} />
           <ScheduleBuilder value={scheduleValue} onChange={setScheduleValue} />
 
           <BandwidthWindowsEditor value={bandwidthWindows} onChange={setBandwidthWindows} staticRateMbps={0} />
@@ -997,13 +1021,14 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
         <Button onClick={handleClose}>{t('common.cancel')}</Button>
         <Button
           variant='contained'
           onClick={() => { void handleSubmit() }}
           disabled={!canSubmit || submitting}
-          startIcon={submitting ? <CircularProgress size={16} /> : undefined}
+          startIcon={submitting ? <CircularProgress size={16} /> : <i className='ri-shield-check-line' />}
+          disableElevation
         >
           {t('siteRecovery.createJob.create')}
         </Button>
