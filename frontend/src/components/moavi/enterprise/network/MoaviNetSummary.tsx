@@ -57,6 +57,8 @@ const TEXT = {
     pending: '적용 안 된 변경 있음', pendingSub: '미리 보고 적용', applied: '정책 적용됨', appliedSub: (ago: string) => ago,
     zones: '영역', zonesSub: (n: number, hits: number) => `${n}개 · 적중 ${hits.toLocaleString()}`, hits: '적중', vms: (n: number) => `VM ${n}`,
     newZone: '새 영역', newZoneSub: '서로 통신하는 VM 을 묶어 지키기', outside: '영역 밖', outsideSub: '알 수 없는 주소', noZones: '아직 영역이 없습니다',
+    spike: '급증', up: '늘어남', down: '줄어듦', usual: '평소와 비슷', newTraffic: '새 통신',
+    baselineTip: (recent: number, avg: number) => `최근 24시간 ${Math.round(recent).toLocaleString()}회 · 평소 하루 ${Math.round(avg).toLocaleString()}회 (지난 7일) · 띠 = 같은 시간대 평소 범위`,
   },
   en: {
     score: 'Security score', good: 'Good', fair: 'Fair', poor: 'At risk', checks: (n: number) => (n ? `${n} to check` : 'nothing to check'),
@@ -70,10 +72,16 @@ const TEXT = {
     pending: 'Changes not applied', pendingSub: 'review and apply', applied: 'Policy applied', appliedSub: (ago: string) => ago,
     zones: 'Zones', zonesSub: (n: number, hits: number) => `${n} · ${hits.toLocaleString()} hits`, hits: 'hits', vms: (n: number) => `${n} VMs`,
     newZone: 'New zone', newZoneSub: 'group VMs that talk to each other', outside: 'Outside', outsideSub: 'unknown addresses', noZones: 'No zone yet',
+    spike: 'spike', up: 'up', down: 'down', usual: 'as usual', newTraffic: 'new traffic',
+    baselineTip: (recent: number, avg: number) => `last 24 h ${Math.round(recent).toLocaleString()} hits · usual day ${Math.round(avg).toLocaleString()} (last 7 days) · band = usual range at that time`,
   },
 }
 
-export type NetSummaryZone = { key: string; name: string; color: string; hits: number; percent: number; members: number | null; spark: number[]; onOpen?: () => void }
+export type NetSummaryZone = {
+  key: string; name: string; color: string; hits: number; percent: number; members: number | null; spark: number[]; onOpen?: () => void
+  /** MOAVI: 평소 대비 (최근 24시간 ÷ 지난 날 하루 평균) — 없으면 배지 없음 */
+  baseline?: { ratio: number | null; recent: number; avgDay: number; level: 'spike' | 'up' | 'down' | 'normal' | 'new'; band: Array<{ lo: number; hi: number }> } | null
+}
 export type NetSummaryTarget = 'firewall' | 'blocked' | 'wouldBlock' | 'unknown' | 'policy' | 'newZone'
 
 function Ring({ score, color }: { score: number; color: string }) {
@@ -86,14 +94,36 @@ function Ring({ score, color }: { score: number; color: string }) {
   )
 }
 
-function Spark({ values, color }: { values: number[]; color: string }) {
-  if (values.length < 2 || !values.some(v => v > 0)) return null
-  const max = Math.max(...values), w = 72, h = 26
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`).join(' ')
+function Spark({ values, color, band }: { values: number[]; color: string; band?: Array<{ lo: number; hi: number }> }) {
+  if (values.length < 2 || (!values.some(v => v > 0) && !band?.some(b => b.hi > 0))) return null
+  const max = Math.max(1, ...values, ...(band ?? []).map(b => b.hi)), w = 84, h = 30
+  const x = (i: number) => (i / (values.length - 1)) * w
+  const y = (v: number) => h - 2 - (v / max) * (h - 4)
+  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  // 평소 범위 띠 (같은 시간대 지난 날 최소~최대)
+  const bandPath = band && band.length === values.length
+    ? `M${band.map((b, i) => `${x(i).toFixed(1)} ${y(b.hi).toFixed(1)}`).join(' L')} L${[...band].reverse().map((b, i) => `${x(band.length - 1 - i).toFixed(1)} ${y(b.lo).toFixed(1)}`).join(' L')} Z`
+    : ''
   return (
-    <Box component='svg' viewBox={`0 0 ${w} ${h}`} sx={{ width: w, height: h, flexShrink: 0 }} aria-hidden>
+    <Box component='svg' viewBox={`0 0 ${w} ${h}`} sx={{ width: w, height: h, flexShrink: 0, color: 'text.primary' }} aria-hidden>
+      {bandPath && <path d={bandPath} fill='currentColor' opacity={0.1} />}
       <polyline points={pts} fill='none' stroke={color} strokeWidth='2' strokeLinejoin='round' strokeLinecap='round' />
     </Box>
+  )
+}
+
+/** 평소 대비 배지 */
+function BaselineBadge({ b, L }: { b: NonNullable<NetSummaryZone['baseline']>; L: (typeof TEXT)['ko'] }) {
+  const ratio = b.ratio === null ? '' : b.ratio >= 10 ? `×${Math.round(b.ratio)}` : `×${b.ratio.toFixed(1)}`
+  const look = b.level === 'spike' ? { bg: RED, fg: '#fff', text: `${ratio} ${L.spike}` }
+    : b.level === 'up' ? { bg: alpha(AMBER, 0.2), fg: '#854F0B', text: `${ratio} ${L.up}` }
+      : b.level === 'down' ? { bg: alpha(MOAVI_BLUE, 0.13), fg: MOAVI_BLUE, text: `${ratio} ${L.down}` }
+        : b.level === 'new' ? { bg: alpha(MOAVI_BLUE, 0.13), fg: MOAVI_BLUE, text: L.newTraffic }
+          : { bg: 'action.hover', fg: 'text.secondary', text: `${ratio} ${L.usual}` }
+  return (
+    <Tooltip title={L.baselineTip(b.recent, b.avgDay)} arrow>
+      <Box component='span' data-testid='net-zone-baseline' data-level={b.level} sx={{ px: 0.9, py: 0.15, borderRadius: 1.5, fontSize: '0.7rem', fontWeight: 700, bgcolor: look.bg, color: look.fg, whiteSpace: 'nowrap' }}>{look.text}</Box>
+    </Tooltip>
   )
 }
 
@@ -222,7 +252,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
             disabled={!z.onOpen}
             onClick={z.onOpen}
             sx={{
-              display: 'block', textAlign: 'left', borderRadius: 3.5, p: 1.75, bgcolor: alpha(z.color, 0.08), border: '1px solid', borderColor: alpha(z.color, 0.18),
+              display: 'block', textAlign: 'left', borderRadius: 3.5, p: 1.75, bgcolor: alpha(z.color, 0.08), border: '1px solid', borderColor: z.baseline?.level === 'spike' ? RED : alpha(z.color, 0.18),
               transition: 'transform .15s, box-shadow .15s', '&:hover': z.onOpen ? { transform: 'translateY(-2px)', boxShadow: `0 6px 18px ${alpha(z.color, 0.18)}` } : {},
             }}
           >
@@ -237,8 +267,9 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
               <Box>
                 <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{z.hits.toLocaleString()}</Typography>
                 <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.hits} · {Math.round(z.percent)}%</Typography>
+                {z.baseline && <Box sx={{ mt: 0.5 }}><BaselineBadge b={z.baseline} L={L} /></Box>}
               </Box>
-              <Spark values={z.spark} color={z.color} />
+              <Spark values={z.spark} color={z.color} band={z.baseline?.band} />
             </Box>
             <Box sx={{ height: 4, borderRadius: 2, bgcolor: alpha(z.color, 0.15), mt: 1, overflow: 'hidden' }}>
               <Box sx={{ height: '100%', width: `${(z.hits / maxZoneHits) * 100}%`, bgcolor: z.color, borderRadius: 2 }} />

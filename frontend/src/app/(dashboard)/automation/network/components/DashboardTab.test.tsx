@@ -425,7 +425,8 @@ describe('DashboardTab: time range (UA55)', () => {
 
     await waitFor(() => expect(screen.getByTestId('timeline-max').textContent).toBe('7'))
     expect(screen.getByTestId('timeline-caption').textContent).toBe('history, last 1 h')
-    const [url] = trafficUrls()
+    // MOAVI: 영역 카드의 평소 대비가 7일 기록(step=10800)을 따로 읽음 — 차트의 1시간 기록을 봄
+    const url = trafficUrls().find(u => !u.includes('step=10800'))!
     const q = new URL(url, 'http://x').searchParams
     expect(q.get('step')).toBe('300')
     expect(Date.parse(q.get('to')!) - Date.parse(q.get('from')!)).toBeLessThanOrEqual(3_600_000)
@@ -438,7 +439,7 @@ describe('DashboardTab: time range (UA55)', () => {
     // reads would fail whenever the run straddles a 5-minute edge, where the
     // window itself moves and a second, different read is legitimate.
     expect(new Set(trafficUrls()).size).toBe(trafficUrls().length)
-    expect(trafficUrls().every(u => new URL(u, 'http://x').searchParams.get('step') === '300')).toBe(true)
+    expect(trafficUrls().filter(u => !u.includes('step=10800')).every(u => new URL(u, 'http://x').searchParams.get('step') === '300')).toBe(true)
   })
 
   it('reads the steps of each range, and remembers the range per browser', async () => {
@@ -906,7 +907,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     renderDashboard({ enable: 1 }, { connections: CONNECTIONS.slice(0, 2) })
 
     await screen.findByTestId('timeline-loading')
-    await waitFor(() => expect(fetchedUrls().filter(u => u.includes('/traffic?'))).toHaveLength(2))
+    await waitFor(() => expect(fetchedUrls().filter(u => u.includes('/traffic?') && !u.includes('step=10800'))).toHaveLength(2))
     expect(screen.queryByTestId('timeline-max')).toBeNull()
     await act(async () => { release() })
     await waitFor(() => expect(screen.getByTestId('timeline-max').textContent).toBe('10'))

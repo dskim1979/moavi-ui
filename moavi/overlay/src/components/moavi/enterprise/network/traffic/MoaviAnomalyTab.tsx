@@ -11,7 +11,10 @@ import { useMemo, useState } from 'react'
 import { useLocale } from 'next-intl'
 import useSWR from 'swr'
 
-import { Box, Button, ButtonBase, Skeleton, ToggleButton, ToggleButtonGroup, Typography, alpha, useTheme } from '@mui/material'
+import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogContent, Skeleton, ToggleButton, ToggleButtonGroup, Typography, alpha, useTheme } from '@mui/material'
+
+import { addVMRule } from '@/lib/api/firewall'
+import { MoaviDialogHead } from '../../MoaviDialogParts'
 
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 import {
@@ -42,7 +45,12 @@ const TEXT = {
     col: { vm: 'VM', now: '지금', base: '평소', change: '변화', trend: '지난 24시간 · 회색 띠 = 평소 범위', where: '주로 어디로' },
     same: '평소와 같음', dropped: '갑자기 줄어듦', newDest: '새', noData: 'sFlow 기록이 아직 없습니다 — 노드에서 sFlow 수집이 켜져 있어야 합니다',
     days: (n: string) => `${n} — 지난 7일 하루씩 겹쳐 보기 (회색 지난 날, 진한 선 오늘)`, sent: '보낸 곳 · 지금 / 7일',
-    hour: '시', block: '방화벽에서 막기', onMap: '흐름 지도에서 보기', loading: '평소와 비교하는 중…', noRrd: 'Proxmox 기록을 읽지 못했습니다',
+    hour: '시', block: '방화벽에서 막기',
+    thisVm: '이 VM 의 이상', ackBtn: '정상으로 표시', ackDone: (by: string, until: string) => `정상으로 표시됨 · ${by || '누군가'} · ${until}까지`, undo: '되돌리기', acked: (n: number) => `정상으로 표시함 ${n}`,
+    blockBtn: '막기', blockTitle: '방화벽 규칙 추가', blockSub: '이 VM 의 방화벽에 막기 규칙을 맨 위에 넣습니다',
+    ruleVm: 'VM', ruleDir: '방향', ruleOut: '나가기', ruleIn: '들어오기', ruleFrom: '출발', ruleTo: '목적지', rulePort: '서비스', ruleAction: '동작', ruleDrop: '막음 (DROP)',
+    blockNote: '이 VM 의 방화벽이 켜져 있어야 실제로 막힙니다. 방화벽 › 규칙에서 언제든 지울 수 있습니다.', cancel: '취소', addRule: '규칙 추가', blocked: '막기 규칙을 넣었습니다', blockFail: '규칙을 넣지 못했습니다',
+    kindText: (a: Anomaly) => a.kind === 'exfil' ? `외부 ${a.target} 로 ${size(a.bytes ?? 0)}` : a.kind === 'scan' ? `대상 ${a.count}곳에 접속 시도` : a.kind === 'risky' ? `바깥에서 ${a.service} 로 접속 (${a.count}곳)` : a.kind === 'spike' ? `평소보다 많이 보냄 ${size(a.bytes ?? 0)}` : a.kind === 'drop' ? '평소보다 갑자기 줄어듦' : `새 연결 ${a.count}개`, onMap: '흐름 지도에서 보기', loading: '평소와 비교하는 중…', noRrd: 'Proxmox 기록을 읽지 못했습니다',
   },
   en: {
     range: { '1h': 'Last hour', '6h': '6 hours', '24h': '24 hours' } as Record<Range, string>,
@@ -58,7 +66,12 @@ const TEXT = {
     col: { vm: 'VM', now: 'Now', base: 'Usual', change: 'Change', trend: 'Last 24 h · grey band = usual range', where: 'Mostly to' },
     same: 'as usual', dropped: 'dropped suddenly', newDest: 'new', noData: 'No sFlow history yet — sFlow must be collected on the nodes',
     days: (n: string) => `${n} — the last 7 days, one line per day (grey past days, bold today)`, sent: 'Sent to · now / 7 days',
-    hour: 'h', block: 'Block in the firewall', onMap: 'Show on the flow map', loading: 'Comparing with the usual…', noRrd: 'Could not read the Proxmox history',
+    hour: 'h', block: 'Block in the firewall',
+    thisVm: 'Anomalies of this VM', ackBtn: 'Mark as normal', ackDone: (by: string, until: string) => `marked normal · ${by || 'someone'} · until ${until}`, undo: 'Undo', acked: (n: number) => `${n} marked normal`,
+    blockBtn: 'Block', blockTitle: 'Add a firewall rule', blockSub: 'Puts a block rule at the top of this VM firewall',
+    ruleVm: 'VM', ruleDir: 'Direction', ruleOut: 'Out', ruleIn: 'In', ruleFrom: 'From', ruleTo: 'To', rulePort: 'Service', ruleAction: 'Action', ruleDrop: 'Block (DROP)',
+    blockNote: 'The firewall of this VM must be on for the rule to take effect. Remove it anytime under Firewall › Rules.', cancel: 'Cancel', addRule: 'Add rule', blocked: 'Block rule added', blockFail: 'Could not add the rule',
+    kindText: (a: Anomaly) => a.kind === 'exfil' ? `${size(a.bytes ?? 0)} to outside ${a.target}` : a.kind === 'scan' ? `tried ${a.count} targets` : a.kind === 'risky' ? `reached from outside on ${a.service} (${a.count} sources)` : a.kind === 'spike' ? `sent much more than usual ${size(a.bytes ?? 0)}` : a.kind === 'drop' ? 'dropped suddenly' : `${a.count} new links`, onMap: 'Show on the flow map', loading: 'Comparing with the usual…', noRrd: 'Could not read the Proxmox history',
   },
 }
 
@@ -92,6 +105,18 @@ async function vmWeek(conn: string, node: string, vmid: number) {
 
 const asList = <T,>(d: unknown): T[] => (Array.isArray(d) ? (d as T[]) : [])
 
+export type AckRow = { id: string; acked_by: string; acked_at: string; expires_at: string; note?: string }
+
+/** 이상 한 건을 막는 방화벽 규칙 (VM 의 방화벽) — 유출 의심: 그 VM 에서 그 주소로 나가기 막음 / 주의 포트: 바깥 주소에서 그 VM 포트로 들어오기 막음 */
+export function blockRuleOf(a: Anomaly): { vmid: number; type: 'in' | 'out'; source?: string; dest?: string; proto: string; dport: string } | null {
+  if (!a.vmid || !a.pairKeys.length) return null
+  const parts = a.pairKeys.map(k => k.split('|'))
+  const [, , proto, port] = parts[0]
+  if (a.kind === 'exfil' && a.target) return { vmid: a.vmid, type: 'out', dest: a.target, proto: proto || 'tcp', dport: port }
+  if (a.kind === 'risky') return { vmid: a.vmid, type: 'in', source: [...new Set(parts.map(p => p[0]))].slice(0, 20).join(','), proto: proto || 'tcp', dport: port }
+  return null
+}
+
 /** 이상 트래픽 데이터 — 흐름 지도(이상 경로 강조)도 같은 훅을 씀 */
 export function useAnomalies(connectionId: string | undefined, windowS: number, enabled = true) {
   const conn = connectionId ? { connection_id: connectionId } : {}
@@ -101,13 +126,18 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   const tWeek = useSWR<unknown>(key('top-talkers', '100', WEEK_S), json, opts)
   const pNow = useSWR<unknown>(key('ip-pairs', '1000', windowS), json, opts)
   const pWeek = useSWR<unknown>(key('ip-pairs', '1000', WEEK_S), json, opts)
+  // 팀이 "정상으로 표시"한 것 (엔진에 저장, 기간이 지나면 다시 알림)
+  const acks = useSWR<unknown>(enabled ? `/api/v1/moavi/sflow-acks?${new URLSearchParams({ connection_id: connectionId || '' })}` : null, json, opts)
   const data = useMemo(() => {
     if (!tNow.data || !tWeek.data || !pNow.data || !pWeek.data) return null
     const talkersNow = asList<Talker>(tNow.data), talkersWeek = asList<Talker>(tWeek.data)
     const pairsNow = asList<Pair>(pNow.data), pairsWeek = asList<Pair>(pWeek.data)
-    return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName }) }
-  }, [tNow.data, tWeek.data, pNow.data, pWeek.data, windowS])
-  return { data, loading: !data && !(tNow.error || pNow.error), error: tNow.error || pNow.error }
+    const ackList = asList<AckRow>(acks.data)
+    const acked = new Map(ackList.map(a => [a.id, a]))
+    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName })
+    return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: found.filter(a => !acked.has(a.id)), ackedAnomalies: found.filter(a => acked.has(a.id)), acked }
+  }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS])
+  return { data, loading: !data && !(tNow.error || pNow.error), error: tNow.error || pNow.error, reloadAcks: () => acks.mutate() }
 }
 
 function Spark({ series, band, color }: { series: Array<{ s: number; v: number }>; band: Array<{ lo: number; hi: number }>; color: string }) {
@@ -139,8 +169,35 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
   const [dir, setDir] = useState<Direction>('out')
   const [sort, setSort] = useState<'change' | 'volume'>('change')
   const [picked, setPicked] = useState<number | null>(null)
+  const [blocking, setBlocking] = useState<Anomaly | null>(null)
+  const [blockBusy, setBlockBusy] = useState(false)
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const windowS = RANGES[range]
-  const { data, loading } = useAnomalies(connectionId, windowS)
+  const { data, loading, reloadAcks } = useAnomalies(connectionId, windowS)
+  const nodeOf = useMemo(() => new Map((data?.talkersWeek ?? []).concat(data?.talkersNow ?? []).map(t => [t.vmid, { node: t.node || '', conn: t.connection_id || connectionId || '' }])), [data, connectionId])
+  const ack = async (a: Anomaly) => {
+    const r = await fetch('/api/v1/moavi/sflow-acks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, connection_id: connectionId || '', days: 7 }) })
+    if (r.ok) await reloadAcks()
+    else setNotice({ ok: false, text: `${r.status}` })
+  }
+  const unack = async (id: string) => {
+    await fetch(`/api/v1/moavi/sflow-acks?${new URLSearchParams({ id, connection_id: connectionId || '' })}`, { method: 'DELETE' })
+    await reloadAcks()
+  }
+  const doBlock = async () => {
+    const rule = blocking ? blockRuleOf(blocking) : null
+    const where = rule ? nodeOf.get(rule.vmid) : null
+    if (!rule || !where?.node) return
+    setBlockBusy(true)
+    const body = { type: rule.type, action: 'DROP', enable: 1, proto: rule.proto, dport: rule.dport || undefined, ...(rule.dest ? { dest: rule.dest } : {}), ...(rule.source ? { source: rule.source } : {}), comment: `MOAVI 이상 트래픽 (${blocking!.kind})` }
+    let ok = false
+    for (const kind of ['qemu', 'lxc']) {
+      try { await addVMRule(where.conn, where.node, kind, rule.vmid, body); ok = true; break } catch { /* 다음 종류 */ }
+    }
+    setBlockBusy(false)
+    setBlocking(null)
+    setNotice({ ok, text: ok ? L.blocked : L.blockFail })
+  }
 
   const rows = useMemo(() => (data ? vmRows(data.talkersNow, data.talkersWeek, windowS, dir, sort).filter(r => r.now > 0 || r.base > 0).slice(0, ROWS) : []), [data, windowS, dir, sort])
   const names = useMemo(() => new Map((data?.talkersWeek ?? []).map(t => [t.vmid, t.vm_name || `VM ${t.vmid}`])), [data])
@@ -179,7 +236,8 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
   return (
     <Box data-testid='anomaly-tab' sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
       {/* 기간 */}
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1.5 }}>
+        {!!data?.ackedAnomalies.length && <Typography data-testid='anomaly-acked-count' sx={{ fontSize: '0.76rem', color: GREEN, fontWeight: 600 }}><i className='ri-checkbox-circle-line' /> {L.acked(data.ackedAnomalies.length)}</Typography>}
         <ToggleButtonGroup size='small' exclusive value={range} onChange={(_, v) => v && setRange(v)} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5, py: 0.4 }, '& .Mui-selected': { color: `${MOAVI_BLUE} !important`, bgcolor: `${alpha(MOAVI_BLUE, 0.1)} !important`, fontWeight: 600 } }}>
           {(Object.keys(RANGES) as Range[]).map(r => <ToggleButton key={r} value={r}>{L.range[r]}</ToggleButton>)}
         </ToggleButtonGroup>
@@ -311,8 +369,34 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
                   <Typography sx={{ fontSize: '0.8rem', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}><b>{size(d.now)}</b> <Box component='span' sx={{ color: 'text.secondary' }}>/ {size(d.week)}</Box></Typography>
                 </Box>
               ))}
+              {/* 이 VM 의 이상 — 막기 · 정상으로 표시 */}
+              {[...anomalies, ...(data?.ackedAnomalies ?? [])].filter(a => a.vmid === selected.vmid).length > 0 && (
+                <Box sx={{ mt: 1.5, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
+                  <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', mb: 0.5 }}>{L.thisVm}</Typography>
+                  {anomalies.filter(a => a.vmid === selected.vmid).map(a => (
+                    <Box key={a.id} data-testid={`anomaly-item-${a.id}`} sx={{ py: 0.75, '& + &': { borderTop: 1, borderColor: 'divider' } }}>
+                      <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: a.level === 'danger' ? RED : 'text.primary' }}>{L.kinds[a.kind]} — {L.kindText(a)}</Typography>
+                      <Box sx={{ display: 'flex', gap: 0.75, mt: 0.5 }}>
+                        {blockRuleOf(a) && <Button size='small' variant='contained' disableElevation color='error' onClick={() => setBlocking(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.blockBtn}</Button>}
+                        <Button size='small' onClick={() => void ack(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25, bgcolor: 'action.hover', color: 'text.secondary' }}>{L.ackBtn}</Button>
+                      </Box>
+                    </Box>
+                  ))}
+                  {(data?.ackedAnomalies ?? []).filter(a => a.vmid === selected.vmid).map(a => {
+                    const row = data!.acked.get(a.id)!
+                    return (
+                      <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.6 }}>
+                        <i className='ri-checkbox-circle-line' style={{ color: GREEN }} />
+                        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', flex: 1 }}>{L.kinds[a.kind]} · {L.ackDone(row.acked_by, new Date(row.expires_at).toLocaleDateString())}</Typography>
+                        <Button size='small' onClick={() => void unack(a.id)} sx={{ textTransform: 'none', minWidth: 0 }}>{L.undo}</Button>
+                      </Box>
+                    )
+                  })}
+                </Box>
+              )}
+              {notice && <Alert severity={notice.ok ? 'success' : 'error'} onClose={() => setNotice(null)} sx={{ mt: 1.25, py: 0 }}>{notice.text}</Alert>}
               <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
-                {onOpenFirewall && <Button size='small' variant='contained' disableElevation color='error' onClick={onOpenFirewall} sx={{ textTransform: 'none' }}>{L.block}</Button>}
+                {onOpenFirewall && <Button size='small' variant='outlined' color='inherit' onClick={onOpenFirewall} sx={{ textTransform: 'none' }}>{L.block}</Button>}
                 {onOpenMap && (
                   <Button size='small' variant='outlined' onClick={() => onOpenMap(anomalies.filter(a => a.vmid === selected.vmid).flatMap(a => a.pairKeys))} sx={{ textTransform: 'none' }}>{L.onMap}</Button>
                 )}
@@ -321,6 +405,35 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
           </Box>
         )}
       </Box>
+      {/* 막기 확인 창 */}
+      <Dialog open={!!blocking} onClose={() => !blockBusy && setBlocking(null)} maxWidth='xs' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+        <MoaviDialogHead icon='ri-shield-flash-line' accent={RED} title={L.blockTitle} subtitle={L.blockSub} />
+        {blocking && (() => {
+          const r = blockRuleOf(blocking)!
+          const rows: Array<[string, string]> = [
+            [L.ruleVm, names.get(r.vmid) || `VM ${r.vmid}`], [L.ruleDir, r.type === 'out' ? L.ruleOut : L.ruleIn],
+            ...(r.source ? [[L.ruleFrom, r.source] as [string, string]] : []), ...(r.dest ? [[L.ruleTo, r.dest] as [string, string]] : []),
+            [L.rulePort, `${r.proto}${r.dport ? `/${r.dport}` : ''}`], [L.ruleAction, L.ruleDrop],
+          ]
+          return (
+            <DialogContent>
+              <Box sx={{ mt: 2, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden' }}>
+                {rows.map(([k, v]) => (
+                  <Box key={k} sx={{ display: 'flex', gap: 2, px: 1.75, py: 1, '& + &': { borderTop: 1, borderColor: 'divider' } }}>
+                    <Typography sx={{ width: 70, fontSize: '0.8rem', color: 'text.secondary', flexShrink: 0 }}>{k}</Typography>
+                    <Typography sx={{ fontSize: '0.84rem', fontWeight: 600, wordBreak: 'break-all', color: k === L.ruleAction ? RED : 'text.primary' }}>{v}</Typography>
+                  </Box>
+                ))}
+              </Box>
+              <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', mt: 1.25 }}>{L.blockNote}</Typography>
+            </DialogContent>
+          )
+        })()}
+        <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          <Button onClick={() => setBlocking(null)} disabled={blockBusy}>{L.cancel}</Button>
+          <Button variant='contained' color='error' disableElevation onClick={() => void doBlock()} disabled={blockBusy} startIcon={blockBusy ? <CircularProgress size={14} color='inherit' /> : <i className='ri-shield-flash-line' />}>{L.addRule}</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

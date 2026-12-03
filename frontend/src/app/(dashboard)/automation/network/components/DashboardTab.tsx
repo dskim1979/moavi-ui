@@ -30,7 +30,8 @@ import TrafficTimeline from './TrafficTimeline'
 import { stepMsOf, volumeTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { useTimelineRange } from './useTimelineRange'
 import { useTrafficTimeline } from './useTrafficTimeline'
-import { usePolicyCoverage, usePolicyVolume } from './usePolicyReads'
+import { usePolicyCoverage, usePolicyHistory, usePolicyVolume } from './usePolicyReads'
+import { zoneBaselines } from '@/components/moavi/enterprise/network/zoneBaseline'
 import { useStoredChoice } from './microseg/useStoredChoice'
 import type { MicrosegSubTab, ObservationFocus } from './microseg/microsegTabTypes'
 import { shownClusterName } from './microseg/ClusterRunRow'
@@ -261,6 +262,7 @@ export default function DashboardTab({
   const shown = useMemo(() => (shownKey ? shownKey.split('|') : NO_IDS), [shownKey])
   // Read once per cluster when the tab shows (this component mounts with it), computed and cached on the server (UA44).
   const coverage = usePolicyCoverage(scope.readIds)
+  const week = usePolicyHistory(scope.readIds, '7d')
   const remote = useRemotePeers(connection, policy, scope, connections, connectionName)
   // One read of the observed flows for the whole policy (a shared policy answers every cluster's rows, each with its
   // cluster): the shown clusters' rows are kept, a cluster the user cannot see is left out.
@@ -319,12 +321,15 @@ export default function DashboardTab({
   const coverageShown = shown.map(id => coverage.byCluster[id]).filter((c): c is NonNullable<typeof c> => !!c)
   const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
 
+  // MOAVI: 평소 대비 — 엔진 마이크로세그 기록 7일 (보이는 클러스터 합)
+  const baselines = useMemo(() => zoneBaselines(shown.flatMap(id => week.byCluster[id]?.buckets ?? [])), [shown, week.byCluster])
   // MOAVI: 영역 카드 — 영역으로 묶었을 때는 조각(적중·비율·게스트·색)과 시간대 줄, 아니면 정책의 영역(적중 모름)
   const zoneGrouped = isZoneGrouping(groupBy)
   const summaryZones: NetSummaryZone[] = zoneGrouped
     ? posture.traffic.slices.filter(sl => sl.kind === 'zone').map(sl => ({
         key: sl.key, name: sl.name || sl.zone?.name || sl.key, color: sl.color, hits: sl.hits, percent: sl.percent, members: sl.members,
-        spark: (timeline?.buckets ?? []).map(b => b.counts[sl.key] ?? 0),
+        spark: baselines.get((sl.zone?.name ?? sl.name).toLowerCase())?.spark ?? (timeline?.buckets ?? []).map(b => b.counts[sl.key] ?? 0),
+        baseline: baselines.get((sl.zone?.name ?? sl.name).toLowerCase()) ?? null,
         onOpen: sl.zone ? () => openMicroseg('observation', { zoneId: sl.zone!.id }) : undefined,
       }))
     : (policy?.zones ?? NO_ZONES).map(z => ({ key: z.id, name: z.name, color: z.color || '#1668E3', hits: 0, percent: 0, members: null, spark: [], onOpen: () => openMicroseg('observation', { zoneId: z.id }) }))

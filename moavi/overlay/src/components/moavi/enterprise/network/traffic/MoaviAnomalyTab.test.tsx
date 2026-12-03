@@ -2,7 +2,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/traffic/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent } from '@testing-library/react'
+import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
@@ -24,7 +24,7 @@ beforeEach(() => {
     if (u.searchParams.get('endpoint') === 'top-talkers') body = talkers(week)
     else if (u.searchParams.get('endpoint') === 'ip-pairs') body = week ? pairs : pairs
     else if (u.pathname.includes('/rrd')) body = { data: [{ time: Math.floor(Date.now() / 1000) - 600, netout: 100, netin: 1 }] }
-    return { ok: true, json: async () => body } as Response
+    return { ok: true, json: async () => body, text: async () => JSON.stringify(body) } as Response
   }))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -44,5 +44,28 @@ describe('MoaviAnomalyTab', () => {
     expect(await screen.findByTestId('anomaly-detail')).toHaveTextContent('198.51.100.23')
     fireEvent.click(screen.getByRole('button', { name: 'Show on the flow map' }))
     expect(onOpenMap).toHaveBeenCalled()
+  })
+
+  it('marks an anomaly as normal for the team, and blocks with a rule shown first', async () => {
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    fireEvent.click(await screen.findByTestId('anomaly-row-1'))
+    const item = await screen.findByTestId('anomaly-item-exfil:1:198.51.100.23')
+    fireEvent.click(within(item).getByRole('button', { name: 'Mark as normal' }))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u) === '/api/v1/moavi/sflow-acks' && (init as RequestInit)?.method === 'PUT')).toBe(true))
+    const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u) === '/api/v1/moavi/sflow-acks' && (init as RequestInit)?.method === 'PUT')!
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toMatchObject({ id: 'exfil:1:198.51.100.23', connection_id: 'c', days: 7 })
+
+    fireEvent.click(within(item).getByRole('button', { name: 'Block' }))
+    expect(await screen.findByText('Add a firewall rule')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByText('198.51.100.23')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add rule' }))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u) === '/api/v1/firewall/vms/c/pve2/qemu/1' && (init as RequestInit)?.method === 'POST')).toBe(true))
+    const post = vi.mocked(fetch).mock.calls.find(([u]) => String(u) === '/api/v1/firewall/vms/c/pve2/qemu/1')!
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toMatchObject({ type: 'out', action: 'DROP', dest: '198.51.100.23', proto: 'tcp', dport: '443' })
+    expect(await screen.findByText('Block rule added')).toBeInTheDocument()
   })
 })
