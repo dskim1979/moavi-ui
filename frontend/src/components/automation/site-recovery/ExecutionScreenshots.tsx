@@ -78,13 +78,16 @@ export default function ExecutionScreenshots({ executionId, vmNameMap }: {
             alt={label(s)}
             onClick={() => setPreview(s)}
             sx={{
-              height: 40,
-              borderRadius: 0.5,
+              // MOAVI: 부팅 화면 미리보기 — 조금 크게, 둥글게, 올리면 떠오름
+              height: 54,
+              borderRadius: 1.5,
               border: '1px solid',
               borderColor: 'divider',
+              bgcolor: '#000',
               cursor: 'pointer',
               display: 'block',
-              '&:hover': { borderColor: 'primary.main' }
+              transition: 'transform .15s, box-shadow .15s, border-color .15s',
+              '&:hover': { borderColor: '#1668E3', transform: 'translateY(-2px)', boxShadow: '0 4px 12px rgba(22,104,227,0.25)' }
             }}
           />
         </Tooltip>

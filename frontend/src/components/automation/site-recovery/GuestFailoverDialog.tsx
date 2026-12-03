@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
@@ -15,6 +15,22 @@ import { GuestGlyph, NodeGlyph } from '@/components/ui/glyphs'
 
 import ExecutionTrace, { CUTOVER_STEPS, FAILOVER_STEPS } from './ExecutionTrace'
 import ReverseSyncPassProgress from './ReverseSyncPassProgress'
+import { MoaviDialogHead } from '@/components/moavi/enterprise/MoaviDialogParts'
+
+// MOAVI: VM 한 대 장애 조치·복귀 창 — 부제 · 진행 상태 (화면 언어)
+const GF_TEXT = {
+  ko: {
+    failoverSub: (n: number) => `이 VM 한 대만 대상 사이트에서 켭니다${n ? ` — 같은 계획의 다른 VM ${n}대는 계속 복제됩니다` : ''}`,
+    failbackSub: '대상 사이트에서 바뀐 내용을 원본으로 되돌려 보낸 뒤, 원본에서 다시 켭니다',
+    running: '진행 중', completed: '끝남', failed: '실패', cancelled: '취소됨',
+  },
+  en: {
+    failoverSub: (n: number) => `Start only this VM at the recovery site${n ? ` — the plan's other ${n} VM${n === 1 ? '' : 's'} keep replicating` : ''}`,
+    failbackSub: 'Send the changes made at the recovery site back, then start the VM at the source again',
+    running: 'Running', completed: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+  },
+}
+const GF_TONE = { running: '#1668E3', completed: '#1D9E75', failed: '#E24B4A', cancelled: '#888780' } as const
 
 /**
  * The guest a per-VM dialog acts on: one row of the Emergency DR tab, with
@@ -255,6 +271,7 @@ export default function GuestFailoverDialog({
   onClose, onFailover, onStartFailback, onCutover, onCancelFailback,
 }: GuestFailoverDialogProps) {
   const t = useTranslations()
+  const GF = GF_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [confirmText, setConfirmText] = useState('')
   const [restorePoint, setRestorePoint] = useState('')
   const [confirmCutover, setConfirmCutover] = useState(false)
@@ -322,12 +339,20 @@ export default function GuestFailoverDialog({
 
   return (
     <Dialog open={open} onClose={isRunning && !isReverseSync ? undefined : onClose} maxWidth='sm' fullWidth data-testid='guest-dr-dialog'>
-      <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <i className={icon} />
-        {title}
-      </DialogTitle>
+      <MoaviDialogHead
+        icon={icon}
+        title={title}
+        accent={mode === 'failover' ? '#E24B4A' : '#EF9F27'}
+        subtitle={mode === 'failover' ? GF.failoverSub(target.siblingCount) : GF.failbackSub}
+        right={execution ? (
+          <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 5, flexShrink: 0, fontSize: '0.74rem', fontWeight: 600, color: GF_TONE[execution.status], bgcolor: `${GF_TONE[execution.status]}1F` }}>
+            <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: GF_TONE[execution.status] }} />
+            {GF[execution.status]}
+          </Box>
+        ) : undefined}
+      />
       <DialogContent>
-        <Stack spacing={2}>
+        <Stack spacing={2} sx={{ mt: 2 }}>
           {/* Failover: confirm screen */}
           {mode === 'failover' && !execution && (
             <>
@@ -445,7 +470,7 @@ export default function GuestFailoverDialog({
         </Stack>
       </DialogContent>
       {errorMessage && <Alert severity='error' sx={{ mx: 3 }}>{errorMessage}</Alert>}
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions sx={{ px: 3, py: 1.5, mt: 1, borderTop: 1, borderColor: 'divider' }}>
         {mode === 'failover' && !execution && (
           <>
             <Button onClick={onClose}>{t('common.cancel')}</Button>

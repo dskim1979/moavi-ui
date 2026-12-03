@@ -35,7 +35,7 @@ export default function ScheduleBuilder({ value, onChange, disabled }: Props) {
   }
 
   return (
-    <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2 }}>
+    <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 2, bgcolor: 'action.hover' }}>
       <Stack spacing={2}>
         <ModeToggle value={value.mode} onChange={setMode} disabled={disabled} />
 

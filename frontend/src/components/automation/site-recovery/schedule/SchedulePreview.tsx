@@ -37,7 +37,7 @@ export default function SchedulePreview({ spec, timezone, count = 5 }: Props) {
   }
 
   return (
-    <Alert severity='info' variant='outlined' icon={<i className='ri-calendar-event-line' />}>
+    <Alert severity='info' variant='outlined' icon={<i className='ri-calendar-event-line' />} sx={{ bgcolor: 'background.paper', borderRadius: 2 }}>
       <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
         {t('siteRecovery.schedule.nextRuns', { count })}
       </Typography>

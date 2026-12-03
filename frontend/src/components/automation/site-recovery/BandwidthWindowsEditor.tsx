@@ -62,7 +62,7 @@ export default function BandwidthWindowsEditor({ value, onChange, staticRateMbps
       </Typography>
 
       {value.length === 0 ? (
-        <Box sx={{ p: 1.5, border: '1px dashed', borderColor: 'divider', borderRadius: 1, textAlign: 'center' }}>
+        <Box sx={{ p: 1.5, border: '1px dashed', borderColor: 'divider', borderRadius: 2, textAlign: 'center' }}>
           <Typography variant='caption' sx={{ color: 'text.secondary' }}>
             {t('siteRecovery.bandwidth.empty')}
           </Typography>
@@ -70,7 +70,7 @@ export default function BandwidthWindowsEditor({ value, onChange, staticRateMbps
       ) : (
         <Stack spacing={1.25}>
           {value.map((w, idx) => (
-            <Box key={idx} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.25 }}>
+            <Box key={idx} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5, boxShadow: 'inset 3px 0 0 #1668E3' }}>
               {/* Days chips */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
                 {DAY_KEYS.map((key, dayIdx) => {
@@ -80,8 +80,9 @@ export default function BandwidthWindowsEditor({ value, onChange, staticRateMbps
                       key={key}
                       size='small'
                       variant={on ? 'contained' : 'outlined'}
+                      disableElevation
                       onClick={() => toggleDay(idx, dayIdx)}
-                      sx={{ minWidth: 40, px: 1, py: 0.25, fontSize: '0.7rem' }}
+                      sx={{ minWidth: 40, px: 1, py: 0.25, fontSize: '0.7rem', borderRadius: 5 }}
                     >
                       {t(`siteRecovery.schedule.days.${key}`)}
                     </Button>
@@ -142,6 +143,20 @@ export default function BandwidthWindowsEditor({ value, onChange, staticRateMbps
                     InputProps={{ endAdornment: <Typography variant='caption' sx={{ color: 'text.secondary' }}>Mbps</Typography> }}
                     fullWidth
                   />
+                </Box>
+              </Box>
+
+              {/* MOAVI: 하루 24시간 띠 — 제한이 걸리는 시간대를 칠함 (끝이 시작보다 작으면 자정을 넘김) */}
+              <Box aria-hidden sx={{ mt: 1.25 }}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(24, 1fr)', gap: '2px' }}>
+                  {Array.from({ length: 24 }, (_, h) => {
+                    const on = w.start_hour === w.end_hour
+                      || (w.start_hour < w.end_hour ? h >= w.start_hour && h < w.end_hour : h >= w.start_hour || h < w.end_hour)
+                    return <Box key={h} sx={{ height: 8, borderRadius: 0.5, bgcolor: on ? '#1668E3' : 'action.selected', opacity: on ? 0.85 : 1 }} />
+                  })}
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.25 }}>
+                  {['00', '06', '12', '18', '24'].map(l => <Typography key={l} sx={{ fontSize: '0.6rem', color: 'text.disabled' }}>{l}</Typography>)}
                 </Box>
               </Box>
 

@@ -502,16 +502,20 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
       {/* Detail drawer */}
       <Drawer anchor='right' open={!!detail} onClose={() => setDetail(null)} PaperProps={{ sx: { width: { xs: '100%', sm: 420 } } }}>
         {detail && (
-          <Box sx={{ p: 2.5 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-              <Box>
-                <Typography variant='overline' color='text.secondary'>{t('siteRecovery.snapshots.title')}</Typography>
-                <Typography variant='h6' fontWeight={700} sx={{ fontFamily: 'monospace', fontSize: '0.95rem' }}>{detail.snapshot}</Typography>
+          <Box>
+            {/* MOAVI: 서랍 머리 — 고아면 노랑, 쓰는 중이면 파랑 */}
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider', bgcolor: alpha(detail.is_orphan ? SNAP_AMBER : MOAVI_BLUE, 0.07), boxShadow: `inset 0 3px 0 ${detail.is_orphan ? SNAP_AMBER : MOAVI_BLUE}` }}>
+              <Box sx={{ width: 38, height: 38, borderRadius: 2, display: 'grid', placeItems: 'center', flexShrink: 0, color: '#fff', bgcolor: detail.is_orphan ? SNAP_AMBER : MOAVI_BLUE }}>
+                <i className={detail.is_orphan ? 'ri-ghost-line' : 'ri-camera-lens-line'} style={{ fontSize: 20 }} aria-hidden='true' />
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant='overline' color='text.secondary' sx={{ lineHeight: 1.4 }}>{t('siteRecovery.snapshots.title')}</Typography>
+                <Typography variant='h6' fontWeight={700} sx={{ fontFamily: 'monospace', fontSize: '0.95rem', wordBreak: 'break-all' }}>{detail.snapshot}</Typography>
               </Box>
               <IconButton size='small' onClick={() => setDetail(null)}><i className='ri-close-line' /></IconButton>
             </Box>
 
-            <Stack spacing={1.25}>
+            <Stack spacing={1.25} sx={{ p: 2.5 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <EngineGlyph engine={detail.storage_engine} />
                 <Typography variant='body2'>{t(`siteRecovery.engine.${detail.storage_engine || 'rbd'}`)}</Typography>
@@ -565,11 +569,11 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                 <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.status')}</Typography>
                 <Box sx={{ mt: 0.5 }}>
                   {detail.is_orphan ? (
-                    <Chip label={t(detail.orphan_reason === 'source_missing' ? 'siteRecovery.snapshots.sourceMissing' : 'siteRecovery.snapshots.orphan')} size='small' color='warning' />
+                    <Chip label={t(detail.orphan_reason === 'source_missing' ? 'siteRecovery.snapshots.sourceMissing' : 'siteRecovery.snapshots.orphan')} size='small' sx={{ fontWeight: 600, color: SNAP_AMBER, bgcolor: alpha(SNAP_AMBER, 0.14) }} />
                   ) : (
                     <Chip
                       label={detail.side === 'source' ? t('siteRecovery.snapshots.activeSource') : detail.side === 'target' ? t('siteRecovery.snapshots.activeTarget') : t('siteRecovery.snapshots.active')}
-                      size='small' color='success' variant='outlined'
+                      size='small' sx={{ fontWeight: 600, color: '#1D9E75', bgcolor: alpha('#1D9E75', 0.12) }}
                     />
                   )}
                 </Box>

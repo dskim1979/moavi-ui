@@ -20,6 +20,8 @@ export default function ModeToggle({ value, onChange, disabled }: Props) {
       size='small'
       disabled={disabled}
       fullWidth
+      // MOAVI: 고른 쪽은 제품 파랑으로 채움
+      sx={{ bgcolor: 'background.paper', '& .MuiToggleButton-root.Mui-selected': { bgcolor: '#1668E3', color: '#fff', fontWeight: 600, '&:hover': { bgcolor: '#1257BF' } } }}
     >
       <ToggleButton value='rpo' sx={{ textTransform: 'none', gap: 0.5 }}>
         <i className='ri-timer-flash-line' /> {t('siteRecovery.schedule.modeRpo')}

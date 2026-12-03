@@ -134,16 +134,23 @@ export default function ExecutionTrace({ executionId, steps, currentStep, status
       {views.length > 0 && (
         <Box>
           <Typography variant='overline' sx={{ color: 'text.secondary', lineHeight: 1.6 }}>{t('siteRecovery.guestDR.traceChecks')}</Typography>
-          <Box component='ol' sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          <Box component='ol' sx={{ listStyle: 'none', m: 0, mt: 0.5, p: 1.25, display: 'flex', flexDirection: 'column', gap: 0.9, border: 1, borderColor: 'divider', borderRadius: 2 }}>
             {views.map(view => (
               <Box
                 component='li'
                 key={view.step}
                 data-testid={`trace-step-${view.step}`}
                 data-state={view.state}
-                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                sx={{
+                  display: 'flex', alignItems: 'center', gap: 1, position: 'relative',
+                  // MOAVI: 단계 사이 세로 줄 — 끝난 단계 아래는 초록
+                  '&:not(:last-of-type)::after': {
+                    content: '""', position: 'absolute', left: 8, top: 19, height: 'calc(100% - 10px)', width: 2, borderRadius: 1,
+                    bgcolor: view.state === 'done' ? 'success.main' : 'divider', opacity: view.state === 'done' ? 0.5 : 1,
+                  },
+                }}
               >
-                <Box sx={{ width: 18, display: 'flex', justifyContent: 'center', color: STEP_ICONS[view.state].color }}>
+                <Box sx={{ width: 18, display: 'flex', justifyContent: 'center', color: STEP_ICONS[view.state].color, position: 'relative', zIndex: 1, bgcolor: 'background.paper', borderRadius: '50%' }}>
                   {view.state === 'active'
                     ? <CircularProgress size={14} thickness={5} />
                     : <i className={STEP_ICONS[view.state].icon} style={{ fontSize: 16 }} />}
@@ -155,7 +162,7 @@ export default function ExecutionTrace({ executionId, steps, currentStep, status
                   {stepLabel(view.step)}
                 </Typography>
                 {view.seconds !== null && view.state !== 'pending' && (
-                  <Typography variant='caption' sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{view.seconds} s</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', bgcolor: 'action.hover', px: 0.75, borderRadius: 1 }}>{view.seconds} s</Typography>
                 )}
               </Box>
             ))}
@@ -171,24 +178,27 @@ export default function ExecutionTrace({ executionId, steps, currentStep, status
           ref={logRef}
           data-testid='trace-log'
           sx={{
-            maxHeight: 180,
+            maxHeight: 200,
             overflowY: 'auto',
-            px: 1.25,
-            py: 1,
-            borderRadius: 1,
-            bgcolor: 'action.hover',
+            px: 1.5,
+            py: 1.25,
+            borderRadius: 2,
+            // MOAVI: 기록은 어두운 콘솔 모양 (밝은 테마에서도)
+            bgcolor: '#0F1B33',
+            color: '#DCE6F5',
+            border: '1px solid rgba(255,255,255,0.06)',
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
             fontSize: '0.72rem',
           }}
         >
           {events.length === 0 && (
-            <Typography variant='caption' sx={{ color: 'text.secondary', fontFamily: 'inherit' }}>{t('siteRecovery.guestDR.traceEmpty')}</Typography>
+            <Typography variant='caption' sx={{ color: '#8FA3C0', fontFamily: 'inherit' }}>{t('siteRecovery.guestDR.traceEmpty')}</Typography>
           )}
           {events.map(event => (
             <Box key={event.id} data-level={event.level} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.25 }}>
-              <Box component='span' sx={{ color: 'text.secondary', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{time(event.at)}</Box>
+              <Box component='span' sx={{ color: '#8FA3C0', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{time(event.at)}</Box>
               <Box component='i' className={LEVEL_ICONS[event.level]?.icon || LEVEL_ICONS.info.icon} sx={{ color: LEVEL_ICONS[event.level]?.color || 'info.main', fontSize: 13, mt: '1px', flexShrink: 0 }} />
-              <Box component='span' sx={{ color: event.level === 'error' ? 'error.main' : 'text.primary', wordBreak: 'break-word' }}>{event.message}</Box>
+              <Box component='span' sx={{ color: event.level === 'error' ? '#FF8A8A' : event.level === 'warning' ? '#FFC870' : 'inherit', wordBreak: 'break-word' }}>{event.message}</Box>
             </Box>
           ))}
         </Box>

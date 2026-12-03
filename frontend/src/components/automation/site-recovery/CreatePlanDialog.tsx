@@ -1,16 +1,37 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
-  Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  MenuItem, Select, Stack, TablePagination, TextField, Typography
+  Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent,
+  MenuItem, Select, Stack, TablePagination, TextField, Typography, alpha
 } from '@mui/material'
 
 import type { ReplicationJob, CreateRecoveryPlanRequest, RecoveryPlan, StorageEngine } from '@/lib/orchestrator/site-recovery.types'
 
 import EngineGlyph from './EngineGlyph'
+import { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'
+import { MOAVI_BLUE } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+
+// MOAVI: 복구 계획 만들기 창 — 부제 · 구역 제목 (화면 언어)
+const CP_TEXT = {
+  ko: {
+    sub: '장애 때 대상 사이트에서 어떤 VM 을 어떤 순서로 켤지 정해 둡니다',
+    s1: '계획 정보', s1h: '이름과 설명',
+    s2: '포함할 VM', s2h: '복제 중인 VM 에서 고름 · 한 계획은 한 경로만',
+    s3: '켜는 순서', s3h: 'T1 이 먼저, 같은 단계는 번호 순',
+    picked: (n: number) => `${n}대 선택`,
+  },
+  en: {
+    sub: 'Decide which VMs start at the recovery site, and in what order, during a disaster',
+    s1: 'Plan details', s1h: 'name and description',
+    s2: 'VMs to include', s2h: 'from replicated VMs · one route per plan',
+    s3: 'Boot order', s3h: 'T1 first, then by number within a tier',
+    picked: (n: number) => `${n} selected`,
+  },
+}
+const CP_TIER = { 1: '#E24B4A', 2: '#EF9F27', 3: '#888780' } as const
 
 // ── Main Component ─────────────────────────────────────────────────────
 
@@ -46,6 +67,7 @@ interface VMAssignment extends ReplicatedVM {
 
 export default function CreatePlanDialog({ open, onClose, onSubmit, connections, jobs, plan = null, plans = [] }: CreatePlanDialogProps) {
   const t = useTranslations()
+  const CP = CP_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [page, setPage] = useState(0)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -181,18 +203,25 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
     onClose()
   }
 
-  const tierColors = { 1: 'error', 2: 'warning', 3: 'default' } as const
   const pairEntries = Object.entries(vmsByPair)
   const allRows = pairEntries.flatMap(([key, group]) => group.vms.map(vm => ({ ...vm, pair: key })))
   const pageRows = new Set(allRows.slice(page * 10, page * 10 + 10).map(vm => `${vm.pair}:${vm.replication_job_id}:${vm.vm_id}`))
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>
-        {editing ? t('siteRecovery.createPlan.editTitle') : t('siteRecovery.createPlan.title')}
-      </DialogTitle>
+    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+      <MoaviDialogHead
+        icon={editing ? 'ri-edit-2-line' : 'ri-list-ordered-2'}
+        title={editing ? t('siteRecovery.createPlan.editTitle') : t('siteRecovery.createPlan.title')}
+        subtitle={CP.sub}
+        right={vmAssignments.length > 0 ? (
+          <Box component='span' sx={{ fontSize: '0.74rem', fontWeight: 600, color: MOAVI_BLUE, bgcolor: alpha(MOAVI_BLUE, 0.1), px: 1.25, py: 0.4, borderRadius: 5, flexShrink: 0 }}>
+            {CP.picked(vmAssignments.length)}
+          </Box>
+        ) : undefined}
+      />
       <DialogContent>
-        <Stack spacing={2.5} sx={{ mt: 1 }}>
+        <Stack spacing={2.5} sx={{ mt: 2 }}>
+          <MoaviSection n={1} title={CP.s1} hint={CP.s1h} />
           {/* Plan Name */}
           <TextField
             label={t('siteRecovery.createPlan.name')}
@@ -215,6 +244,7 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
           />
 
           {/* Replicated VMs selection */}
+          <MoaviSection n={2} title={CP.s2} hint={CP.s2h} />
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 1 }}>{t('siteRecovery.createPlan.selectReplicatedVMs')}</Typography>
 
@@ -228,14 +258,14 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
               const pairDisabled = lockedPair !== null && (lockedPair.source !== group.source || lockedPair.target !== group.target)
               if (!group.vms.some(vm => pageRows.has(`${key}:${vm.replication_job_id}:${vm.vm_id}`))) return null
               return (
-                <Box key={key} sx={{ mb: 2 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.75 }}>
-                    <i className='ri-arrow-left-right-line' style={{ fontSize: 14, color: pairDisabled ? '#a1a1aa' : '#3b82f6' }} />
+                <Box key={key} sx={{ mb: 2, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', opacity: pairDisabled ? 0.6 : 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.75, bgcolor: pairDisabled ? 'action.hover' : alpha(MOAVI_BLUE, 0.06), borderBottom: 1, borderColor: 'divider' }}>
+                    <i className='ri-arrow-right-line' style={{ fontSize: 14, color: pairDisabled ? '#a1a1aa' : MOAVI_BLUE }} />
                     <Typography variant='caption' sx={{ color: pairDisabled ? 'text.disabled' : 'text.secondary', fontWeight: 600 }}>
                       {connMap[group.source] || group.source} → {connMap[group.target] || group.target}
                     </Typography>
                   </Box>
-                  <Stack spacing={0.5}>
+                  <Stack spacing={0.25} sx={{ p: 0.5 }}>
                     {group.vms.filter(vm => pageRows.has(`${key}:${vm.replication_job_id}:${vm.vm_id}`)).map(vm => {
                       const selected = !!vmAssignments.find(v => v.vm_id === vm.vm_id && v.replication_job_id === vm.replication_job_id)
                       const otherPlans = otherPlansByGuest.get(`${key}:${vm.vm_id}`)
@@ -245,10 +275,11 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
                           onClick={() => !pairDisabled && toggleVM(vm, group.source, group.target)}
                           sx={{
                             display: 'flex', alignItems: 'center', gap: 0.5,
-                            p: 0.5, pl: 0, borderRadius: 1,
+                            p: 0.5, pl: 0, pr: 1, borderRadius: 1.5,
                             cursor: pairDisabled ? 'default' : 'pointer',
                             opacity: pairDisabled ? 0.4 : 1,
-                            '&:hover': pairDisabled ? {} : { bgcolor: 'action.hover' }
+                            bgcolor: selected ? alpha(MOAVI_BLUE, 0.07) : 'transparent',
+                            '&:hover': pairDisabled ? {} : { bgcolor: selected ? alpha(MOAVI_BLUE, 0.11) : 'action.hover' }
                           }}
                         >
                           <Checkbox inputProps={{ 'aria-label': `${vm.vm_name} (${vm.vm_id}) · ${vm.job_name}` }} size='small' checked={selected} disabled={pairDisabled} sx={{ p: 0.5 }} />
@@ -284,14 +315,16 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
           {/* Assigned VMs — tier & boot order */}
           {vmAssignments.length > 0 && (
             <Box>
+              <Box sx={{ mb: 1.5 }}><MoaviSection n={3} title={CP.s3} hint={CP.s3h} /></Box>
               <Typography variant='subtitle2' sx={{ mb: 1 }}>{t('siteRecovery.createPlan.assignVMs')}</Typography>
               <Stack spacing={0.75}>
                 {vmAssignments.map(vm => (
                   <Box key={`${vm.replication_job_id}:${vm.vm_id}`} sx={{
                     display: 'flex', alignItems: 'center', gap: 1,
-                    p: 1, borderRadius: 1, border: '1px solid', borderColor: 'divider'
+                    p: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider',
+                    boxShadow: `inset 3px 0 0 ${CP_TIER[vm.tier]}`,
                   }}>
-                    <Typography variant='caption' sx={{ color: 'text.secondary', width: 24, textAlign: 'center' }}>
+                    <Typography variant='caption' sx={{ width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, color: CP_TIER[vm.tier], bgcolor: alpha(CP_TIER[vm.tier], 0.12), flexShrink: 0 }}>
                       #{vm.boot_order}
                     </Typography>
                     <Typography variant='body2' sx={{ flex: 1, fontWeight: 500 }}>{vm.vm_name} · {vm.job_name}</Typography>
@@ -305,7 +338,7 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
                       <MenuItem value={2}>T2</MenuItem>
                       <MenuItem value={3}>T3</MenuItem>
                     </Select>
-                    <Chip size='small' label={`T${vm.tier}`} color={tierColors[vm.tier]} variant='outlined' sx={{ height: 20, fontSize: '0.65rem' }} />
+                    <Chip size='small' label={`T${vm.tier}`} sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700, color: CP_TIER[vm.tier], bgcolor: alpha(CP_TIER[vm.tier], 0.14) }} />
                     <Box
                       onClick={() => removeVM(vm)}
                       sx={{ cursor: 'pointer', color: 'text.secondary', '&:hover': { color: 'error.main' } }}
@@ -319,10 +352,12 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
         <Button onClick={handleClose}>{t('common.cancel')}</Button>
         <Button
           variant='contained'
+          disableElevation
+          startIcon={<i className={editing ? 'ri-save-3-line' : 'ri-add-line'} />}
           onClick={handleSubmit}
           disabled={!name || vmAssignments.length === 0}
         >
