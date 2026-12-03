@@ -1,12 +1,10 @@
 'use client'
 
 // MOAVI 엔터프라이즈 모듈 셸 — 유료 기능 화면의 공통 틀 (Site Recovery 부터, 다른 엔터프라이즈 화면도 이 틀을 씀)
-//  위: 제품 헤더(아이콘·제목·MOAVI ENTERPRISE 배지·부제·상태)
-//  가운데: 업무 묶음(예: 보호·복구·검증) — 큰 버튼
+//  위: 업무 묶음(예: 보호·복구·검증) — 큰 버튼, 오른쪽 끝에 상태·MOAVI ENTERPRISE 배지
 //  아래: 고른 묶음의 하위 탭 + 오른쪽 작업 버튼
 //  탭 값은 화면이 원래 쓰던 숫자를 그대로 받음 — 화면 로직(어느 탭을 열지, 막을지)은 화면이 정함
-//  페이지 제목은 이 헤더 하나 — 셸이 떠 있는 동안 위쪽 앱 바의 제목(PageTitleContext)은 비움 (같은 이름이 두 번 보이지 않게)
-//   → 셸을 쓰는 화면은 setPageInfo 로 제목을 넣지 않음
+//  페이지 제목은 다른 화면과 같이 위쪽 앱 바(setPageInfo) — 셸은 제목·부제를 다시 그리지 않음 (같은 이름이 두 번 보이지 않게)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useEffect, useRef, type ReactNode } from 'react'
@@ -14,8 +12,6 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useLocale } from 'next-intl'
 
 import { Box, Tab, Tabs, Typography, alpha, useTheme } from '@mui/material'
-
-import { usePageTitle } from '@/contexts/PageTitleContext'
 
 /** MOAVI 제품 색 (로고 그라디언트의 양 끝) */
 export const MOAVI_NAVY = '#0A2A66'
@@ -40,9 +36,8 @@ export interface MoaviModuleGroup {
 export type MoaviModuleTone = 'ok' | 'warn' | 'error' | 'idle'
 
 export interface MoaviEnterpriseModuleProps {
-  icon: string
+  /** 화면 이름 — 묶음 줄의 접근성 이름으로만 씀 (보이는 제목은 앱 바) */
   title: string
-  subtitle?: string
   status?: { label: string; tone: MoaviModuleTone }
   groups: MoaviModuleGroup[]
   value: number
@@ -53,10 +48,10 @@ export interface MoaviEnterpriseModuleProps {
 }
 
 const TONE_DOT: Record<MoaviModuleTone, string> = {
-  ok: '#5DCAA5',
+  ok: '#1D9E75',
   warn: '#EF9F27',
-  error: '#F09595',
-  idle: '#B4B2A9',
+  error: '#E24B4A',
+  idle: '#888780',
 }
 
 const TEXT = {
@@ -77,19 +72,13 @@ export function tabForGroup(group: MoaviModuleGroup, lastByGroup: Record<string,
 }
 
 export default function MoaviEnterpriseModule({
-  icon, title, subtitle, status, groups, value, onChange, actions, children,
+  title, status, groups, value, onChange, actions, children,
 }: MoaviEnterpriseModuleProps) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const current = groupOf(groups, value)
   const lastByGroup = useRef<Record<string, number>>({})
-  const { setPageInfo } = usePageTitle()
-
-  // 앱 바 제목 비우기 — 이 헤더가 페이지 제목
-  useEffect(() => {
-    setPageInfo('', '', '')
-  }, [setPageInfo])
 
   useEffect(() => {
     if (current) lastByGroup.current[current.key] = value
@@ -100,32 +89,9 @@ export default function MoaviEnterpriseModule({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
-        {/* 제품 헤더 */}
-        <Box sx={{ bgcolor: MOAVI_NAVY, px: { xs: 2, sm: 2.5 }, py: 2, display: 'flex', alignItems: 'center', gap: 1.75 }}>
-          <Box sx={{ width: 42, height: 42, borderRadius: 2.5, bgcolor: MOAVI_BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <i className={icon} style={{ fontSize: 23, color: '#fff' }} aria-hidden='true' />
-          </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
-              <Typography component='h2' sx={{ color: '#fff', fontSize: '1.05rem', fontWeight: 600, lineHeight: 1.3 }}>{title}</Typography>
-              <Box component='span' sx={{ fontSize: '0.62rem', fontWeight: 600, letterSpacing: '0.04em', color: '#fff', bgcolor: MOAVI_BLUE, px: 1, py: 0.25, borderRadius: 5 }}>
-                {L.badge}
-              </Box>
-            </Box>
-            {subtitle && (
-              <Typography sx={{ color: '#9FC0F0', fontSize: '0.78rem', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</Typography>
-            )}
-          </Box>
-          {status && (
-            <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 0.875, bgcolor: alpha('#fff', 0.12), px: 1.5, py: 0.75, borderRadius: 5, flexShrink: 0 }}>
-              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: TONE_DOT[status.tone] }} />
-              <Typography sx={{ color: '#fff', fontSize: '0.78rem', fontWeight: 600 }}>{status.label}</Typography>
-            </Box>
-          )}
-        </Box>
-
         {/* 업무 묶음 */}
-        <Box role='tablist' aria-label={L.groups} sx={{ display: 'flex', gap: 1, px: { xs: 1.5, sm: 2.5 }, pt: 1.75 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, pt: 1.75, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+        <Box role='tablist' aria-label={`${title} — ${L.groups}`} sx={{ display: 'flex', gap: 1, flex: 1, minWidth: 0 }}>
           {groups.map(group => {
             const active = current?.key === group.key
             const disabled = !group.tabs.some(tab => !tab.disabled)
@@ -160,6 +126,19 @@ export default function MoaviEnterpriseModule({
               </Box>
             )
           })}
+        </Box>
+        {/* 상태 · MOAVI ENTERPRISE */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+          {status && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: alpha(TONE_DOT[status.tone], 0.12) }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: TONE_DOT[status.tone] }} />
+              <Typography sx={{ fontSize: '0.76rem', fontWeight: 600, color: status.tone === 'idle' ? 'text.secondary' : TONE_DOT[status.tone] }}>{status.label}</Typography>
+            </Box>
+          )}
+          <Box component='span' sx={{ fontSize: '0.62rem', fontWeight: 600, letterSpacing: '0.04em', color: '#fff', bgcolor: MOAVI_BLUE, px: 1, py: 0.35, borderRadius: 5 }}>
+            {L.badge}
+          </Box>
+        </Box>
         </Box>
 
         {/* 하위 탭 + 작업 */}

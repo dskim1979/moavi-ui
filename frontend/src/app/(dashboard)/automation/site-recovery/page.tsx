@@ -15,6 +15,7 @@ import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import MoaviEnterpriseModule, { type MoaviModuleGroup, type MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
+import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
 
 import {
@@ -83,6 +84,7 @@ export default function SiteRecoveryPage() {
   const t = useTranslations()
   const M = MOAVI_SR_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const { isEnterprise } = useLicense()
+  const { setPageInfo } = usePageTitle()
 
   // The default tab is chosen after discovery and the existing inventory settle.
   const [tab, setTab] = useState(0)
@@ -150,7 +152,12 @@ export default function SiteRecoveryPage() {
     }
   }, [failoverDialog.open, failoverDialog.planId, failoverDialog.type, mutateRestorePoints])
 
-  // MOAVI: 페이지 제목은 MoaviEnterpriseModule 헤더 하나 (앱 바 제목은 셸이 비움)
+  // Page title (MOAVI: 다른 화면과 같이 앱 바 — 엔터프라이즈 셸은 제목을 다시 그리지 않음)
+  useEffect(() => {
+    setPageInfo(t('siteRecovery.title'), t('siteRecovery.subtitle'), 'ri-shield-star-line')
+
+    return () => setPageInfo('', '', '')
+  }, [setPageInfo, t])
 
   // Error count for badge
   const errorCount = useMemo(() =>
@@ -807,9 +814,7 @@ export default function SiteRecoveryPage() {
           <ReplicationStorageDiscovery key={connection.id} connectionId={connection.id} onChange={updateDiscovery} />
         ))}
         <MoaviEnterpriseModule
-          icon='ri-shield-star-line'
           title={t('siteRecovery.title')}
-          subtitle={t('siteRecovery.subtitle')}
           status={moduleStatus}
           groups={moduleGroups}
           value={tab}
