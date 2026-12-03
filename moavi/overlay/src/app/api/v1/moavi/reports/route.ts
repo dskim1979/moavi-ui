@@ -16,15 +16,19 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth/config"
 import { checkPermission, filterNodesByPermission, filterVmsByPermission, PERMISSIONS } from "@/lib/rbac"
 import { allowedConnections, connMeta, reportHardware } from "@/lib/moavi/scope"
-import { engineRelay } from "@/lib/moavi/engineProxy"
+import { engineRelayBuffered } from "@/lib/moavi/engineProxy"
 import { errText } from "@/lib/moavi/i18n"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-/** 엔진에 새 본문으로 요청 (engineRelay — X-MOAVI-Context·사용자 헤더 포함), 엔진의 답(파일·오류)을 그대로 */
+/**
+ * 엔진에 새 본문으로 요청 (X-MOAVI-Context·사용자 헤더 포함), 엔진의 답(파일·오류)을 그대로.
+ * engineRelayBuffered: 본문을 끝까지 버퍼링·검증하고, 유휴 뒤 소켓 유실로 비거나 잘리면 한 번
+ * 재시도한 뒤 그래도 비면 502 로 — '200 + 0바이트 파일'이 조용히 나가는 것을 막는다.
+ */
 function relayWithBody(req: Request, path: string, body: unknown, context: Record<string, unknown>) {
-  return engineRelay(new Request(req.url, { method: "POST", headers: { "content-type": "application/json", cookie: req.headers.get("cookie") || "" }, body: JSON.stringify(body) }), path, context)
+  return engineRelayBuffered(new Request(req.url, { method: "POST", headers: { "content-type": "application/json", cookie: req.headers.get("cookie") || "" }, body: JSON.stringify(body) }), path, context)
 }
 
 async function handlePost(request: NextRequest) {

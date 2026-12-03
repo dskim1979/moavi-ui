@@ -11,6 +11,20 @@ import { hasSudoMark, resolveSudo } from "@/lib/ssh/sudo"
 
 const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
 
+// orchestrator 로 SSH 실행이 안 돼 ssh2 로 폴백할 때의 로그는 명령마다 찍히면 과다하다
+// (엔진이 SSH-exec 경로를 제공하지 않으면 '모든' SSH 명령이 폴백하며 로그가 폭증한다).
+// 노드·사유별로 일정 간격에 한 번만 남겨 양을 줄인다 — 폴백 '동작'은 그대로다.
+const FALLBACK_LOG_COOLDOWN_MS = 10 * 60_000
+const fallbackLoggedAt = new Map<string, number>()
+function logOrchestratorFallback(nodeIp: string, reason: string): void {
+  const key = `${nodeIp}|${reason}`
+  const now = Date.now()
+  if (now - (fallbackLoggedAt.get(key) ?? 0) < FALLBACK_LOG_COOLDOWN_MS) return
+  if (fallbackLoggedAt.size > 1000) fallbackLoggedAt.clear()
+  fallbackLoggedAt.set(key, now)
+  console.log(`[ssh] orchestrator ${reason}, falling back to ssh2 for ${safeLog(nodeIp)} (이후 ${FALLBACK_LOG_COOLDOWN_MS / 60000}분간 이 노드 동일 로그 생략)`)
+}
+
 // Dispatcher for /ssh/exec with undici's own headers/body timeouts turned off.
 // Their default is 300s, so any remote command running longer than five minutes
 // (a warm-migration dd segment, a thick zeroing) failed as a bare
@@ -350,7 +364,7 @@ export async function executeSSH(
     }
     // If orchestrator rejects the command (whitelist), fall through to direct ssh2
     if (errMsg.includes('not allowed') || errMsg.includes('not permitted') || res.status === 403) {
-      console.log(`[ssh] orchestrator rejected command, falling back to ssh2 for ${safeLog(nodeIp)}`)
+      logOrchestratorFallback(nodeIp, "rejected command")
     } else {
       return { success: false, error: errMsg }
     }
@@ -369,7 +383,7 @@ export async function executeSSH(
       return { success: false, error: `orchestrator connection lost while the command may still be running: ${(err as Error)?.message ?? String(err)}` }
     }
     // Orchestrator unreachable – fall through to ssh2
-    console.log(`[ssh] orchestrator unavailable, falling back to ssh2 for ${safeLog(nodeIp)}`)
+    logOrchestratorFallback(nodeIp, "unavailable")
   }
 
   // 2. Fallback: direct ssh2

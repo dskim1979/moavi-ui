@@ -83,4 +83,59 @@ describe("engine proxy", () => {
     expect(res2.status).toBe(503)
     expect((await res2.json()).error).toMatch(/Cannot reach the MOAVI engine/)
   })
+
+  it("engineRelayBuffered: 본문을 버퍼링하고 Content-Length 를 붙인다", async () => {
+    vi.stubEnv("ORCHESTRATOR_URL", "http://engine:8080")
+    vi.stubEnv("ORCHESTRATOR_API_KEY", "k1")
+    const { engineRelayBuffered } = await load()
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>42KB 보고서</html>", { headers: { "content-type": "text/html; charset=utf-8" } })))
+    const res = await engineRelayBuffered(new Request("http://x/api/v1/moavi/reports", { method: "POST", body: "{}" }), "/moavi/reports", {})
+
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    expect(text).toBe("<html>42KB 보고서</html>")
+    expect(res.headers.get("content-length")).toBe(String(new TextEncoder().encode(text).length))
+  })
+
+  it("engineRelayBuffered: 유휴 뒤 빈 200 → 새 연결로 재시도해 전체 본문을 받는다", async () => {
+    vi.stubEnv("ORCHESTRATOR_URL", "http://engine:8080")
+    vi.stubEnv("ORCHESTRATOR_API_KEY", "k1")
+    const { engineRelayBuffered } = await load()
+    let n = 0
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      n += 1
+      return n === 1 ? new Response("", { headers: { "content-type": "application/pdf" } }) : new Response("PDFBYTES", { headers: { "content-type": "application/pdf" } })
+    }))
+    const res = await engineRelayBuffered(new Request("http://x/api/v1/moavi/reports", { method: "POST", body: "{}" }), "/moavi/reports", {})
+
+    expect(n).toBe(2)
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe("PDFBYTES")
+  })
+
+  it("engineRelayBuffered: 재시도까지 빈 200 → 조용한 빈 200 대신 502 ENGINE_EMPTY_RESPONSE", async () => {
+    vi.stubEnv("ORCHESTRATOR_URL", "http://engine:8080")
+    vi.stubEnv("ORCHESTRATOR_API_KEY", "k1")
+    const { engineRelayBuffered } = await load()
+    const fetchMock = vi.fn(async () => new Response("", { headers: { "content-type": "text/html" } }))
+    vi.stubGlobal("fetch", fetchMock)
+    const res = await engineRelayBuffered(new Request("http://x/api/v1/moavi/reports", { method: "POST", body: "{}" }), "/moavi/reports", {})
+
+    expect(fetchMock).toHaveBeenCalledTimes(2) // 최초 + 재시도 1회
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ code: "ENGINE_EMPTY_RESPONSE" })
+  })
+
+  it("engineRelayBuffered: 엔진 오류 상태는 재시도 없이 본문 그대로 통과", async () => {
+    vi.stubEnv("ORCHESTRATOR_URL", "http://engine:8080")
+    vi.stubEnv("ORCHESTRATOR_API_KEY", "k1")
+    const { engineRelayBuffered } = await load()
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: "기간 오류" }), { status: 400, headers: { "content-type": "application/json" } }))
+    vi.stubGlobal("fetch", fetchMock)
+    const res = await engineRelayBuffered(new Request("http://x/api/v1/moavi/reports", { method: "POST", body: "{}" }), "/moavi/reports", {})
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ error: "기간 오류" })
+  })
 })

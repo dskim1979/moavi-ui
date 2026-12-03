@@ -114,6 +114,81 @@ export async function engineRelay(req: Request, path: string, context: Record<st
   return new Response(res.body, { status: res.status, headers })
 }
 
+/**
+ * engineRelay 의 버퍼링 변형 — 엔진 응답 본문을 끝까지 읽어 한 번에 돌려줌 (Content-Length 명시).
+ *
+ * 스트림을 그대로 통과시키던 engineRelay 는, 유휴 뒤 프런트↔엔진 keep-alive 소켓이 끊긴 걸
+ * 재사용하는 경쟁에서 '200 + 빈/잘린 본문'을 그대로 중계할 수 있다(엔진은 완전한 보고서를 만들고
+ * 성공 감사까지 남겼는데 사용자는 0바이트 파일을 받는 증상). 본문을 버퍼링하면 그런 유실이
+ * 조용한 빈 200 대신 읽기 예외/빈 본문으로 드러나므로, 새 연결로 한 번 재시도하고 그래도 비면
+ * 정직한 502(ENGINE_EMPTY_RESPONSE)로 응답한다 — withAudit 도 이때 '실패'로 기록한다.
+ * 보고서·범위 응답은 수백 KB 수준이라 스트리밍이 필요 없다.
+ */
+export async function engineRelayBuffered(req: Request, path: string, context: Record<string, unknown> = {}, opts: { retries?: number } = {}): Promise<Response> {
+  const method = req.method.toUpperCase()
+  const url = new URL(req.url)
+  const hasBody = method !== "GET" && method !== "HEAD"
+  const bodyText = hasBody ? await req.text() : undefined
+  const retries = opts.retries ?? 1
+  let lastDetail = "empty response"
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    let res: Response
+    try {
+      res = await send(`${path}${url.search}`, {
+        method,
+        headers: {
+          ...(hasBody ? { "Content-Type": req.headers.get("content-type") || "application/json" } : {}),
+          "X-MOAVI-Context": contextHeader(context),
+        },
+        body: bodyText,
+        timeoutMs: 300_000,
+      })
+    } catch (e: any) {
+      if (e instanceof EngineError && e.code === ENGINE_UNAVAILABLE) {
+        return Response.json({ error: requestIsEnglish(req) ? e.en : e.ko, code: ENGINE_UNAVAILABLE }, { status: 503, headers: { "Cache-Control": "no-store" } })
+      }
+      throw e
+    }
+
+    const headers = new Headers()
+    for (const h of ["content-type", "content-disposition", "cache-control"]) {
+      const v = res.headers.get(h)
+      if (v) headers.set(h, v)
+    }
+
+    // 엔진이 오류 상태를 주면 그 본문(JSON 오류)을 그대로 — 재시도하지 않음
+    if (!res.ok) {
+      const errBuf = await res.arrayBuffer().catch(() => new ArrayBuffer(0))
+      return new Response(errBuf, { status: res.status, headers })
+    }
+
+    // 성공 상태(2xx): 본문을 끝까지 버퍼링 — 끊긴 소켓이면 여기서 throw → 새 연결로 재시도
+    let buf: ArrayBuffer
+    try {
+      buf = await res.arrayBuffer()
+    } catch (e: any) {
+      lastDetail = String(e?.cause?.code || e?.name || e?.message || e).slice(0, 80)
+      console.warn(`[engine-relay] ${path} 200 인데 본문 읽기 실패 (attempt ${attempt + 1}/${retries + 1}): ${lastDetail}`)
+      continue
+    }
+    if (buf.byteLength === 0) {
+      lastDetail = "empty body on 2xx"
+      console.warn(`[engine-relay] ${path} 200 인데 본문 0바이트 (attempt ${attempt + 1}/${retries + 1}) — 유휴 뒤 소켓 유실 추정, 재시도`)
+      continue
+    }
+    headers.set("content-length", String(buf.byteLength))
+    return new Response(buf, { status: res.status, headers })
+  }
+
+  // 재시도까지 빈/잘린 응답 — 조용한 빈 200 대신 정직한 502 (로그로 운영 중 인지 가능하게)
+  console.error(`[engine-relay] ${path} 재시도까지 빈 응답 → 502 ENGINE_EMPTY_RESPONSE (${lastDetail})`)
+  return Response.json(
+    { error: requestIsEnglish(req) ? `Empty response from MOAVI engine (${lastDetail})` : `MOAVI 엔진이 빈 응답을 반환했습니다 (${lastDetail})`, code: "ENGINE_EMPTY_RESPONSE" },
+    { status: 502, headers: { "Cache-Control": "no-store" } },
+  )
+}
+
 /** 엔진에 요청 → JSON (실패면 orchestrator 와 같은 'Orchestrator <상태>: <본문>' 오류, 엔진이 없으면 EngineError) */
 export async function engineJson<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await engineFetch(method, path, body)
