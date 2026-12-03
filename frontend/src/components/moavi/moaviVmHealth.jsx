@@ -16,6 +16,9 @@ export const MOAVI_VM_COLORS = {
   'hang-suspect': '#D97706', unresponsive: '#8e24aa', 'unexpected-restart': '#ffb300', maintenance: '#5b7fa6', unwatched: '#b0bec5',
 }
 
+/** 켜져 있는 VM 인지 (정상 운영·응답 없음 의심·응답 없음은 켜진 상태) */
+export const moaviIsOn = v => v?.state === 'running' || v?.state === 'hang-suspect' || v?.state === 'unresponsive'
+
 /** 문제 상태: 감시 상태 + 켜져 있지만 30분 안에 예기치 않게 재시작된 것 */
 export const moaviProblemState = v => (v?.state === 'running' && v?.restart ? 'unexpected-restart' : v?.state)
 
@@ -75,7 +78,9 @@ const hhmm = (ms, en) => new Date(ms).toLocaleString(en ? 'en-US' : 'ko-KR', { m
 /** 점검 중 한 줄: 누가·언제 · 자동 해제 · 작업 내용 */
 export function moaviMaintText(m, en) {
   if (!m) return ''
-  const until = m.until ? (en ? ` · until ${hhmm(m.until, en)}` : ` · ${hhmm(m.until, en)} 자동 해제`) : ''
+  const until = m.until
+    ? (en ? ` · until ${hhmm(m.until, en)}` : ` · ${hhmm(m.until, en)} 자동 해제`)
+    : (en ? ' · until ended manually' : ' · 점검 끝 전까지')
   return (en ? `Maintenance by ${m.by} · ${fmt(m.at, en)}` : `점검 중 · ${m.by} · ${fmt(m.at, en)}`) + until + (m.note ? ` — ${m.note}` : '')
 }
 
@@ -109,6 +114,24 @@ export function moaviHealthText(h, en) {
   if (h.state !== 'stopped' && h.state !== 'admin-stop' && h.state !== 'unexpected-stop' && moaviAgentText(h, en)) parts.push(moaviAgentText(h, en))
   if (h.watch === false) parts.push(en ? 'monitoring off' : '감시 끔')
   return parts.join(' · ')
+}
+
+/**
+ * 위젯에 표시할 VM 거르기 (위젯 설정 settings.vmFilter — 사용자의 대시보드마다 따로 저장)
+ *  { mode: 'all' } | { mode: 'only', keys } 선택한 VM 만 | { mode: 'exclude', keys } 선택한 VM 빼고 (새 VM 은 저절로 보임)
+ *  키는 '<connId>:<vmid>'. 경보·메일은 위젯과 관계없이 전체 기준 (끄려면 VM 창의 감시 끄기)
+ */
+export function moaviNormalizeVmFilter(f) {
+  const mode = f?.mode === 'only' || f?.mode === 'exclude' ? f.mode : 'all'
+  const keys = mode === 'all' ? [] : Array.from(new Set((Array.isArray(f?.keys) ? f.keys : []).filter(k => typeof k === 'string' && k.includes(':'))))
+  return { mode, keys }
+}
+
+export function moaviVmFilterPass(f) {
+  const n = moaviNormalizeVmFilter(f)
+  if (n.mode === 'all') return () => true
+  const set = new Set(n.keys)
+  return key => (n.mode === 'only' ? set.has(key) : !set.has(key))
 }
 
 export const moaviInventoryHref = v => `/infrastructure/inventory?vmid=${v.vmid}&connId=${v.connId}&node=${encodeURIComponent(v.node || '')}&type=${v.type || 'qemu'}`

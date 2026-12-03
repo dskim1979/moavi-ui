@@ -1,5 +1,6 @@
 // MOAVI VM 상태 감시 — 꺼진 VM 이 '관리자 종료'인지 '예기치 않은 종료'인지 구분 (settings 'moavi_vm_health', provider 테넌트)
-//  1분마다 연결(클러스터)마다 두 번만 부름: /cluster/resources (모든 VM 상태) + /cluster/tasks (최근 작업 — 누가 언제 무엇을)
+//  1분마다 연결(클러스터)마다 세 번만 부름: /cluster/resources?type=vm (모든 VM 상태·CPU·메모리) + ?type=node (노드 CPU·메모리 — 관제판 표시용)
+//   + /cluster/tasks (최근 작업 — 누가 언제 무엇을). /cluster/resources 는 PVE 가 캐시(pmxcfs)에서 바로 주는 가벼운 호출
 //  → VM 마다 상태 API 를 부르지 않음 (PVE 부담 거의 없음), 화면 새로 고침은 이 결과만 읽음
 //  판단: 실행 → 꺼짐으로 바뀌는 것을 본 순간
 //    - 그 VM 의 종료·정지·이동·백업 작업 기록이 있으면 → 관리자 종료 (누가·언제)
@@ -69,6 +70,10 @@ export type VmHealth = {
   causeLine?: string     // 근거가 된 로그 한 줄
   restart?: { at: number; cause?: StopCause; from?: string; ha?: boolean; line?: string }   // 예기치 않은 재시작 (30분 동안 표시)
   uptime?: number        // 실행 중: 마지막으로 본 업타임(초)
+  cpu?: number           // 실행 중: CPU 사용률 (0~1, 할당한 vCPU 기준) — /cluster/resources 값 그대로
+  maxcpu?: number        // 할당한 vCPU 수
+  mem?: number           // 실행 중: 메모리 사용량 (바이트)
+  maxmem?: number        // 할당한 메모리 (바이트)
   seenAt: number         // 마지막으로 본 시각
 }
 
@@ -83,7 +88,10 @@ const RESTART_SHOW_MS = 30 * 60_000
 
 export type VmEvent = { at: number; key: string; name: string; vmid: number; node: string; cluster: string; kind: "unexpected-stop" | "admin-stop" | "started" | "hang-suspect" | "unresponsive" | "recovered" | "unexpected-restart" | "restarted"; by?: string; task?: string; cause?: StopCause; from?: string; ha?: boolean }
 
-type State = { vms: Record<string, VmHealth>; events: VmEvent[]; lastRunAt?: number; running?: boolean; startedAt?: number; errors?: Record<string, string> }
+/** 노드 자원 — 관제판 노드 줄 표시용 (키 '<connId>:<node>') */
+export type NodeUsage = { connId: string; cluster: string; node: string; status: string; cpu?: number; maxcpu?: number; mem?: number; maxmem?: number }
+
+type State = { vms: Record<string, VmHealth>; events: VmEvent[]; nodes?: Record<string, NodeUsage>; lastRunAt?: number; running?: boolean; startedAt?: number; errors?: Record<string, string> }
 
 export const vmKey = (connId: string, vmid: number | string) => `${connId}:${vmid}`
 
@@ -126,7 +134,7 @@ export const quietVm = (cfg: VmHealthCfg, key: string, now: number) => !!mainten
 
 export async function readVmHealth(): Promise<State> {
   const v = await getSetting<State>(KEY, TENANT).catch(() => null)
-  return { vms: v?.vms || {}, events: Array.isArray(v?.events) ? v!.events : [], lastRunAt: v?.lastRunAt, running: v?.running, startedAt: v?.startedAt, errors: v?.errors || {} }
+  return { vms: v?.vms || {}, events: Array.isArray(v?.events) ? v!.events : [], nodes: v?.nodes || {}, lastRunAt: v?.lastRunAt, running: v?.running, startedAt: v?.startedAt, errors: v?.errors || {} }
 }
 
 async function save(s: State) {
@@ -209,6 +217,7 @@ export async function runVmHealth() {
   st.startedAt = now
   await save(st).catch(() => {})
   const next: Record<string, VmHealth> = {}
+  const nodes: Record<string, NodeUsage> = {}
   const newEvents: VmEvent[] = []
   const errors: Record<string, string> = {}
   const cfg = await getVmHealthCfg()
@@ -218,19 +227,29 @@ export async function runVmHealth() {
     .filter(c => c.type === "pve")
 
   for (const c of conns) {
-    let res: any[] = [], tasks: any[] = []
+    let res: any[] = [], tasks: any[] = [], nodeRes: any[] = []
     let conn: any = null
     try {
       conn = await getConnectionById(c.id, c.tenantId ?? undefined)
-      ;[res, tasks] = await Promise.all([
+      ;[res, tasks, nodeRes] = await Promise.all([
         pveFetch<any[]>(conn, "/cluster/resources?type=vm", {}, T).then(r => r || []),
         pveFetch<any[]>(conn, "/cluster/tasks", {}, T).then(r => r || []).catch(() => []),
+        pveFetch<any[]>(conn, "/cluster/resources?type=node", {}, T).then(r => r || []).catch(() => []),
       ])
     } catch (e: any) {
       errors[c.id] = String(e?.message || e).slice(0, 200)
       // 연결을 못 읽으면 이전 상태를 그대로 둠 (모름 ≠ 꺼짐)
       for (const [k, v] of Object.entries(st.vms)) if (v.connId === c.id) next[k] = v
+      for (const [k, v] of Object.entries(st.nodes || {})) if (v.connId === c.id) nodes[k] = v
       continue
+    }
+    for (const n of nodeRes) {
+      if (n?.type !== "node" || !n.node) continue
+      const online = n.status === "online"
+      nodes[`${c.id}:${n.node}`] = {
+        connId: c.id, cluster: c.name, node: String(n.node), status: String(n.status || "unknown"),
+        ...(online ? { cpu: Number(n.cpu) || 0, maxcpu: Number(n.maxcpu) || undefined, mem: Number(n.mem) || 0, maxmem: Number(n.maxmem) || undefined } : {}),
+      }
     }
     // 일이 생겼을 때만 부름 — HA 관리 VM 목록(이 실행에서 한 번), 종료 원인(로그)
     let haSet: Set<string> | null = null
@@ -344,6 +363,7 @@ export async function runVmHealth() {
           : wasUp && prev?.state === "running" ? prev.since : now
         next[key] = {
           ...base, state, since, io, quietSince, agent, agentOn, agentCfgAt, agentAt, agentFails, agentFailSince, agentOkAt, uptime: upSec,
+          cpu: Number(r.cpu) || 0, maxcpu: Number(r.maxcpu) || undefined, mem: Number(r.mem) || 0, maxmem: Number(r.maxmem) || undefined,
           ...(restart ? { restart } : {}),
         }
         continue
@@ -391,6 +411,7 @@ export async function runVmHealth() {
   const fresh = await readVmHealth()   // 실행 중 다른 변경(확인 등)은 없지만 events 는 최신을 기준으로
   await save({
     vms: next,
+    nodes,
     events: [...newEvents, ...fresh.events].slice(0, EVENTS_KEEP),
     lastRunAt: Date.now(),
     running: false,

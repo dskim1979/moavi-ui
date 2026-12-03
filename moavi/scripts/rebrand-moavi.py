@@ -981,6 +981,8 @@ sub_file(_wr, r"  // MOAVI: 이상 VM \(예기치 않은 종료·응답 없음\)
 sub_file(_wr, r"    name: 'Problem VMs',\n    description: 'VMs stopped unexpectedly or not responding',\n",
          "    name: 'VM Status',\n    description: 'Status map of all VMs: admin stop, unexpected stop, not responding, maintenance',\n")
 sub_file(_wr, r"(type: 'moavi-vm-health',[\s\S]{0,400}?)defaultSize: \{ w: 4, h: 5 \},\n    minSize: \{ w: 3, h: 3 \},", r"\1defaultSize: { w: 6, h: 9 },\n    minSize: { w: 4, h: 6 },")
+# 관제판(상황실 모니터)으로 크게 놓을 수 있게 최대 높이 40칸 (예전 20칸)
+sub_file(_wr, r"(type: 'moavi-vm-health',[\s\S]{0,500}?)maxSize: \{ w: 12, h: 20 \}", r"\1maxSize: { w: 12, h: 40 }")
 patch(_wr, [
     (r"(const MoaviHardwareWidget = dynamic\([^\n]*\n)",
      r"\1const MoaviVmHealthWidget = dynamic(() => import('./widgets/MoaviVmHealthWidget'), { ssr: false }) // MOAVI\n",
@@ -988,7 +990,7 @@ patch(_wr, [
     (r"(  // MOAVI: 서버 하드웨어 상태 \(BMC\)\n)",
      r"  // MOAVI: VM 상태 현황 (관리자 종료·예기치 않은 종료·응답 없음·점검 중)\n  'moavi-vm-health': {\n    type: 'moavi-vm-health',\n    name: 'VM Status',\n"
      r"    description: 'Status map of all VMs: admin stop, unexpected stop, not responding, maintenance',\n    icon: 'ri-pulse-ai-line',\n    category: 'monitoring',\n"
-     r"    defaultSize: { w: 6, h: 9 },\n    minSize: { w: 4, h: 6 },\n    maxSize: { w: 12, h: 20 },\n"
+     r"    defaultSize: { w: 6, h: 9 },\n    minSize: { w: 4, h: 6 },\n    maxSize: { w: 12, h: 40 },\n"
      r"    requiresInfraScope: true,\n    component: MoaviVmHealthWidget,\n  },\n\1",
      "'moavi-vm-health': {"),
 ])
@@ -1984,6 +1986,33 @@ _MOAVI_DEFAULT = """export const DEFAULT_LAYOUT: WidgetConfig[] = [
 """
 patch(_types, [
     (r"export const DEFAULT_LAYOUT: WidgetConfig\[\] = \[\n(?:(?!\n\]\n)[\s\S])*?\n\]\n", lambda m: _MOAVI_DEFAULT, "MOAVI 기본 배치 (관제 순서)"),
+])
+# 대시보드 프리셋 'VM 관제' (상황실 모니터) — VM 상태 현황 관제판을 가운데 크게, 오른쪽 알림·하드웨어·백업, 아래 클러스터 자원·Ceph
+#  이름 'VM Watch' 는 메뉴에서 mt() 로 한국어('VM 관제', lib/moavi/uiKo.ts)
+_MOAVI_VM_WATCH = """  // MOAVI: VM 관제 — VM 상태 현황(관제판)을 가운데 크게, 오른쪽 알림·하드웨어·백업, 아래 클러스터 자원·Ceph (상황실 모니터)
+  'moavi-vm-watch': {
+    id: 'moavi-vm-watch',
+    name: 'VM Watch',
+    widgets: [
+      { id: 'kpi-1', type: 'kpi-clusters', x: 0, y: 0, w: 3, h: 3 },
+      { id: 'kpi-2', type: 'kpi-vms', x: 3, y: 0, w: 3, h: 3 },
+      { id: 'kpi-3', type: 'kpi-alerts', x: 6, y: 0, w: 3, h: 3 },
+      { id: 'kpi-4', type: 'kpi-backups', x: 9, y: 0, w: 3, h: 3 },
+      { id: 'vmh-1', type: 'moavi-vm-health', x: 0, y: 3, w: 8, h: 20, settings: { view: 'board' } },
+      { id: 'alerts-1', type: 'alerts-list', x: 8, y: 3, w: 4, h: 8 },
+      { id: 'hw-1', type: 'moavi-hardware', x: 8, y: 11, w: 4, h: 7 },
+      { id: 'pbs-1', type: 'pbs-overview', x: 8, y: 18, w: 4, h: 5 },
+      { id: 'clusters-g', type: 'clusters-gauges', x: 0, y: 23, w: 8, h: 7 },
+      { id: 'ceph-1', type: 'ceph-status', x: 8, y: 23, w: 4, h: 7 },
+    ],
+  },
+"""
+patch(_types, [
+    (r"export const PRESET_LAYOUTS: Record<string, DashboardLayout> = \{\n", lambda m: m.group(0) + _MOAVI_VM_WATCH, "'moavi-vm-watch': {"),
+])
+patch(FE / "src/components/dashboard/WidgetGrid.jsx", [
+    (r"            \{preset\.name\}\n", "            {mt(preset.name)}{/* MOAVI: 프리셋 이름 한국어 표시 */}\n", "{mt(preset.name)}"),
+    (r"message: t\('dashboard\.layoutApplied', \{ name: preset\.name \}\)", "message: t('dashboard.layoutApplied', { name: mt(preset.name) })", "name: mt(preset.name)"),
 ])
 patch(FE / "src/app/api/v1/dashboard/layout/route.ts", [
     (r"const defaultWidgets = tenant\?\.operatingModel === 'msp' \? DEFAULT_LAYOUT : \[\]",

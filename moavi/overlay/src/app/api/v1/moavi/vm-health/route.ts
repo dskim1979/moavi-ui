@@ -1,7 +1,8 @@
 // MOAVI VM 상태 감시 결과·설정 — /api/v1/moavi/vm-health
 //   GET              정상 실행이 아닌 VM 과 점검 중·감시 끔 VM 만
 //                    { "<connId>:<vmid>": { state, since, by?, task?, agent?, cause?, causeLine?, restart?, maintenance?, watch? } }
-//   GET ?all=1       'VM 상태 현황' 위젯용: 볼 수 있는 VM 전체(이름·노드·상태) + 최근 기록 + 의심 기준 + 권한
+//   GET ?all=1       'VM 상태 현황' 위젯용: 볼 수 있는 VM 전체(이름·노드·상태·CPU·메모리·IP) + 그 VM 이 있는 노드의 CPU·메모리
+//                    + 최근 기록 + 의심 기준 + 권한. IP 는 인벤토리와 같은 백그라운드 색인을 읽기만 함 (lib/moavi/vmhealth/ips.ts)
 //   POST ?action=vm  { connId, vmid, maintenance?: boolean, note?, until?: ms|null, watch?: boolean } — 점검 중 표시(자동 해제)·감시 끄기 (그 VM 의 설정 변경 권한)
 //   POST ?action=settings { suspectMinutes?, agentMinutes? } — 응답 없음 의심 기준(분)·게스트 에이전트 확인 주기(분) (설정 관리 권한)
 //  maintenance: { by, at, note?, until? } — 작업 전에 직접 표시, until 이 지나면 저절로 풀림
@@ -17,6 +18,7 @@ import { checkPermission, filterVmsByPermission, PERMISSIONS } from "@/lib/rbac"
 import { getCurrentTenantId } from "@/lib/tenant"
 import { audit } from "@/lib/audit"
 import { getVmHealthCfg, maintenanceOf, readVmHealth, runVmHealth, saveVmHealthCfg, vmKey } from "@/lib/moavi/vmhealth/monitor"
+import { vmHealthIps } from "@/lib/moavi/vmhealth/ips"
 import { pick, requestIsEnglish } from "@/lib/moavi/i18n"
 
 export const runtime = "nodejs"
@@ -60,6 +62,8 @@ export async function GET(req: Request) {
     const maintOf = (v: any) => maintenanceOf(cfg, vmKey(v.connId, v.vmid), now)
     const pickList = all ? list : list.filter(v => v.state !== "running" || cfg.vms[vmKey(v.connId, v.vmid)] || maintOf(v) || (v.restart && now - v.restart.at < 30 * 60_000))
     const ok = await visible(p, pickList, PERMISSIONS.VM_VIEW)
+    // IP: 색인 갱신 범위가 연결 전체여야 해서 감시 대상 전부를 넘기고, 볼 수 있는 VM 것만 씀
+    const ips = all ? await vmHealthIps(list, (p as any).tenantId).catch(() => new Map()) : new Map()
     const vms: Record<string, any> = {}
     for (const v of pickList) {
       const k = vmKey(v.connId, v.vmid)
@@ -72,14 +76,21 @@ export async function GET(req: Request) {
         ...(v.restart && now - v.restart.at < 30 * 60_000 ? { restart: v.restart } : {}),
         ...(m ? { maintenance: m } : {}), ...(cfg.vms[k]?.watch === false ? { watch: false } : {}),
         ...(all ? { name: v.name, node: v.node, type: v.type, vmid: v.vmid, connId: v.connId, cluster: v.cluster } : {}),
+        ...(all && v.state !== "admin-stop" && v.state !== "unexpected-stop" && v.state !== "stopped"
+          ? { cpu: v.cpu, maxcpu: v.maxcpu, mem: v.mem, maxmem: v.maxmem, uptime: v.uptime } : {}),
+        ...(all && ips.get(k) ? { ip: ips.get(k)!.ip, ...(ips.get(k)!.stale ? { ipStale: true } : {}) } : {}),
       }
     }
     if (!all) return NextResponse.json({ vms, lastRunAt: st.lastRunAt || null })
     const canSettings = !(await checkPermission(PERMISSIONS.ADMIN_SETTINGS))
     const canEdit = !(await checkPermission(PERMISSIONS.VM_CONFIG))
     const events = st.events.filter(e => ok.has(e.key)).slice(0, 100)
+    // 노드 CPU·메모리: 볼 수 있는 VM 이 있는 노드만
+    const seen = new Set(Object.values(vms).map((v: any) => `${v.connId}:${v.node}`))
+    const nodes: Record<string, any> = {}
+    for (const [k, n] of Object.entries(st.nodes || {})) if (seen.has(k)) nodes[k] = n
     return NextResponse.json({
-      vms, events, lastRunAt: st.lastRunAt || null, suspectMinutes: cfg.suspectMinutes, agentMinutes: cfg.agentMinutes, canSettings, canEdit,
+      vms, nodes, events, lastRunAt: st.lastRunAt || null, suspectMinutes: cfg.suspectMinutes, agentMinutes: cfg.agentMinutes, canSettings, canEdit,
       errors: Object.keys(st.errors || {}).length,
     })
   } catch (e: any) {

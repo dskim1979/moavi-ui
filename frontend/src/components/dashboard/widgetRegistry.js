@@ -74,7 +74,7 @@ export const WIDGET_REGISTRY = {
     category: 'monitoring',
     defaultSize: { w: 6, h: 9 },
     minSize: { w: 4, h: 6 },
-    maxSize: { w: 12, h: 20 },
+    maxSize: { w: 12, h: 40 },
     requiresInfraScope: true,
     component: MoaviVmHealthWidget,
   },

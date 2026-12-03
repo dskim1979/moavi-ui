@@ -648,7 +648,7 @@ return {
 
     if (preset) {
       saveLayout(preset.widgets.map(w => ({ ...w, id: generateId() })))
-      setSnackbar({ open: true, message: t('dashboard.layoutApplied', { name: preset.name }), severity: 'success' })
+      setSnackbar({ open: true, message: t('dashboard.layoutApplied', { name: mt(preset.name) }), severity: 'success' })
     }
 
     setLayoutMenuAnchor(null)
@@ -1336,7 +1336,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
         </MenuItem>
         {Object.values(PRESET_LAYOUTS).map((preset) => (
           <MenuItem key={preset.id} onClick={() => handleApplyPreset(preset.id)}>
-            {preset.name}
+            {mt(preset.name)}{/* MOAVI: 프리셋 이름 한국어 표시 */}
           </MenuItem>
         ))}
         <MenuItem divider />
