@@ -79,7 +79,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
             {zones.map(z => <MenuItem key={z.id} value={z.id}>{z.name}</MenuItem>)}
           </Select>
         </Box>
-        <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: '100%', height: '100%', display: 'block' }} role='img' aria-label={`${L.title}: ${result.start.name}`}>
+        <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: W, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto', pt: 5 }} role='img' aria-label={`${L.title}: ${result.start.name}`}>
           {Array.from({ length: levels }, (_, i) => levels - i).map(lv => (
             <ellipse key={lv} cx={cx} cy={cy} rx={ringR(lv)} ry={ringR(lv) * 0.82} fill={alpha(LEVEL_COLOR[Math.min(lv, 4)], dark ? 0.08 : 0.05)} stroke={alpha(LEVEL_COLOR[Math.min(lv, 4)], 0.45)} strokeDasharray='5 5' />
           ))}
@@ -131,8 +131,8 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
       <Box sx={{ borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', bgcolor: 'background.paper', p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box>
           <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{L.ifBreached}</Typography>
-          <Typography data-testid='blast-reached' sx={{ fontSize: '1.9rem', fontWeight: 800, color: result.reachedVms ? RED : '#1D9E75', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
-          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{result.steps.length ? L.zones(result.reachedZones, pct) : L.contained}</Typography>
+          <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 800, color: result.reachedVms ? RED : '#1D9E75', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
+          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{result.steps.length ? L.zones(result.reachedZones, pct) : L.contained}</Typography>
         </Box>
         {Array.from({ length: result.maxLevel }, (_, i) => i + 1).map(lv => {
           const here = result.steps.filter(s => s.level === lv)
@@ -141,17 +141,17 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
             <Box key={lv} sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
               <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: c, color: '#fff', fontSize: 11, fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{lv}</Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: '0.84rem', fontWeight: 700 }} noWrap>{here.map(s => s.zone.name).join(', ')}</Typography>
+                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700 }} noWrap>{here.map(s => s.zone.name).join(', ')}</Typography>
                 <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{lv === 1 ? L.direct : L.through(lv)}</Typography>
               </Box>
-              <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary', flexShrink: 0 }}>{L.vms(here.reduce((n, s) => n + s.zone.members, 0))}</Typography>
+              <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', flexShrink: 0 }}>{L.vms(here.reduce((n, s) => n + s.zone.members, 0))}</Typography>
             </Box>
           )
         })}
         {cut && (
           <Box data-testid='blast-cut' sx={{ mt: 0.5, p: 1.5, borderRadius: 3, bgcolor: alpha(MOAVI_BLUE, 0.07) }}>
-            <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: MOAVI_BLUE, display: 'flex', alignItems: 'center', gap: 0.5 }}><i className='ri-lightbulb-flash-line' aria-hidden='true' />{L.cut}</Typography>
-            <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', mt: 0.5 }}>{L.cutText(name(cut.flow.src_zone_id), name(cut.flow.dst_zone_id), flowService(cut.flow), cut.saves)}</Typography>
+            <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: MOAVI_BLUE, display: 'flex', alignItems: 'center', gap: 0.5 }}><i className='ri-lightbulb-flash-line' aria-hidden='true' />{L.cut}</Typography>
+            <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: 0.5 }}>{L.cutText(name(cut.flow.src_zone_id), name(cut.flow.dst_zone_id), flowService(cut.flow), cut.saves)}</Typography>
           </Box>
         )}
         {onOpenZone && (

@@ -87,7 +87,7 @@ export type NetSummaryTarget = 'firewall' | 'blocked' | 'wouldBlock' | 'unknown'
 function Ring({ score, color }: { score: number; color: string }) {
   const r = 46, c = 2 * Math.PI * r
   return (
-    <Box component='svg' viewBox='0 0 120 120' sx={{ width: 128, height: 128, display: 'block' }} aria-hidden>
+    <Box component='svg' viewBox='0 0 120 120' sx={{ width: 104, height: 104, display: 'block' }} aria-hidden>
       <circle cx='60' cy='60' r={r} fill='none' stroke='currentColor' strokeOpacity={0.08} strokeWidth='11' />
       <circle cx='60' cy='60' r={r} fill='none' stroke={color} strokeWidth='11' strokeLinecap='round' strokeDasharray={`${(score / 100) * c} ${c}`} transform='rotate(-90 60 60)' style={{ transition: 'stroke-dasharray .6s' }} />
     </Box>
@@ -145,7 +145,7 @@ function Todo({ tone, icon, title, sub, onClick, testId }: { tone: string | null
         <i className={ok ? 'ri-checkbox-circle-line' : icon} style={{ fontSize: 18 }} aria-hidden='true' />
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontSize: '0.86rem', fontWeight: ok ? 500 : 700, color: ok ? 'text.secondary' : 'text.primary' }} noWrap>{title}</Typography>
+        <Typography sx={{ fontSize: '0.8rem', fontWeight: ok ? 500 : 700, color: ok ? 'text.secondary' : 'text.primary' }} noWrap>{title}</Typography>
         {sub && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{sub}</Typography>}
       </Box>
       {onClick && !ok && <i className='ri-arrow-right-s-line' style={{ fontSize: 18, opacity: 0.5 }} aria-hidden='true' />}
@@ -202,7 +202,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
 
   return (
     <Box data-testid='net-summary' sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', p: { xs: 2, md: 2.5 }, mb: 2.5 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '180px minmax(0, 1fr)' }, gap: 2.5, alignItems: 'center' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '150px minmax(0, 1fr)' }, gap: 2.5, alignItems: 'center' }}>
         {/* 보안 점수 */}
         <Tooltip
           arrow
@@ -218,7 +218,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
               <Ring score={score} color={scoreColor} />
               <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
                 <Box>
-                  <Typography sx={{ fontSize: '2rem', fontWeight: 800, lineHeight: 1, color: scoreColor }} data-testid='net-score-value'>{score}</Typography>
+                  <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: scoreColor }} data-testid='net-score-value'>{score}</Typography>
                   <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', mt: 0.25 }}>{L.score}</Typography>
                 </Box>
               </Box>
@@ -241,7 +241,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
 
       {/* 영역 카드 */}
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mt: 3, mb: 1.25 }}>
-        <Typography sx={{ fontSize: '0.95rem', fontWeight: 700 }}>{L.zones}</Typography>
+        <Typography sx={{ fontSize: '0.875rem', fontWeight: 700 }}>{L.zones}</Typography>
         <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{L.zonesSub(zones.length, totalHits)}</Typography>
       </Box>
       <Box data-testid='net-zone-cards' sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 1.25 }}>
@@ -260,12 +260,12 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
               <Box sx={{ width: 30, height: 30, borderRadius: 2, bgcolor: z.color, color: '#fff', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                 <i className='ri-shield-fill' style={{ fontSize: 15 }} aria-hidden='true' />
               </Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', flex: 1, minWidth: 0 }} noWrap>{z.name}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', flex: 1, minWidth: 0 }} noWrap>{z.name}</Typography>
               {z.members !== null && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', flexShrink: 0 }}>{L.vms(z.members)}</Typography>}
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 1, mt: 1.25 }}>
               <Box>
-                <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{z.hits.toLocaleString()}</Typography>
+                <Typography sx={{ fontSize: '1.1rem', fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{z.hits.toLocaleString()}</Typography>
                 <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.hits} · {Math.round(z.percent)}%</Typography>
                 {z.baseline && <Box sx={{ mt: 0.5 }}><BaselineBadge b={z.baseline} L={L} /></Box>}
               </Box>
@@ -281,16 +281,16 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
             sx={{ display: 'block', textAlign: 'left', borderRadius: 3.5, p: 1.75, border: '1.5px dashed', borderColor: 'divider' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box sx={{ width: 30, height: 30, borderRadius: 2, bgcolor: 'action.hover', display: 'grid', placeItems: 'center' }}><i className='ri-global-line' style={{ fontSize: 15, opacity: 0.7 }} aria-hidden='true' /></Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: 'text.secondary' }}>{L.outside}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.secondary' }}>{L.outside}</Typography>
             </Box>
-            <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, mt: 1.25 }}>{outsideHits.toLocaleString()}</Typography>
+            <Typography sx={{ fontSize: '1.1rem', fontWeight: 800, mt: 1.25 }}>{outsideHits.toLocaleString()}</Typography>
             <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.outsideSub}</Typography>
           </ButtonBase>
         )}
         <ButtonBase onClick={open('newZone')} disabled={!onOpen} data-testid='net-zone-new'
           sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', textAlign: 'left', borderRadius: 3.5, p: 1.75, border: '1.5px dashed', borderColor: alpha(MOAVI_BLUE, 0.4), color: MOAVI_BLUE, minHeight: 120 }}>
           <i className='ri-add-circle-line' style={{ fontSize: 22 }} aria-hidden='true' />
-          <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', mt: 0.5 }}>{zones.length ? L.newZone : L.noZones}</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', mt: 0.5 }}>{zones.length ? L.newZone : L.noZones}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.newZoneSub}</Typography>
         </ButtonBase>
       </Box>

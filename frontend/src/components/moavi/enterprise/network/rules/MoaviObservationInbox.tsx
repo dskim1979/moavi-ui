@@ -109,8 +109,8 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
     <Box data-testid='moavi-inbox' sx={{ border: 1, borderColor: 'divider', borderRadius: 5, bgcolor: 'background.paper', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box>
-          <Typography sx={{ fontSize: '1.15rem', fontWeight: 800 }}>{L.title(items.length)}</Typography>
-          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{L.sub}</Typography>
+          <Typography sx={{ fontSize: '1rem', fontWeight: 800 }}>{L.title(items.length)}</Typography>
+          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
         </Box>
         {handled > 0 && (
           <Box sx={{ width: 200 }}>
@@ -125,7 +125,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
             const on = filter === g
             return (
               <ButtonBase key={g} data-testid={`moavi-inbox-filter-${g}`} onClick={() => setFilter(on ? null : g)}
-                sx={{ px: 1.5, py: 0.6, borderRadius: 5, fontSize: '0.8rem', fontWeight: 600, bgcolor: on ? tone[g].color : alpha(tone[g].color, 0.1), color: on ? '#fff' : tone[g].color }}>
+                sx={{ px: 1.5, py: 0.6, borderRadius: 5, fontSize: '0.76rem', fontWeight: 600, bgcolor: on ? tone[g].color : alpha(tone[g].color, 0.1), color: on ? '#fff' : tone[g].color }}>
                 {L.groups[g]} {counts[g]}
               </ButtonBase>
             )
@@ -159,7 +159,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
               sx={{ display: 'grid', gridTemplateColumns: { xs: '40px minmax(0,1fr)', md: '44px minmax(0,1fr) auto' }, gap: 1.75, alignItems: 'center', px: 2.5, py: 1.6, borderTop: 1, borderColor: 'divider', bgcolor: g === 'urgent' ? alpha(RED, dark ? 0.08 : 0.035) : 'transparent', '&:hover': { bgcolor: 'action.hover' } }}>
               <Box sx={{ width: 40, height: 40, borderRadius: 3, bgcolor: c, color: '#fff', display: 'grid', placeItems: 'center' }}><i className={tone[g].icon} style={{ fontSize: 19 }} /></Box>
               <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem' }}>{title}</Typography>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{title}</Typography>
                 <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>{sub}</Typography>
               </Box>
               <Box sx={{ display: 'flex', gap: 0.75, gridColumn: { xs: '2', md: 'auto' } }}>
@@ -179,7 +179,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
         })
       )}
       {shown.length > SHOWN && (
-        <Typography sx={{ px: 2.5, py: 1.25, borderTop: 1, borderColor: 'divider', fontSize: '0.78rem', color: MOAVI_BLUE }}>{L.more(shown.length - SHOWN)}</Typography>
+        <Typography sx={{ px: 2.5, py: 1.25, borderTop: 1, borderColor: 'divider', fontSize: '0.74rem', color: MOAVI_BLUE }}>{L.more(shown.length - SHOWN)}</Typography>
       )}
     </Box>
   )

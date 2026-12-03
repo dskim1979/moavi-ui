@@ -34,7 +34,7 @@ export function MoaviViewSwitch({ value, onChange }: { value: MoaviView; onChang
           const on = value === v
           return (
             <ButtonBase key={v} role='radio' aria-checked={on} onClick={() => onChange(v)} data-testid={`moavi-view-${v}`}
-              sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 1.4, py: 0.5, borderRadius: 5, fontSize: '0.78rem', fontWeight: on ? 700 : 500, bgcolor: on ? 'background.paper' : 'transparent', color: on ? MOAVI_BLUE : 'text.secondary', boxShadow: on ? `0 1px 3px ${alpha('#000', 0.12)}` : 'none' }}>
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 1.4, py: 0.5, borderRadius: 5, fontSize: '0.74rem', fontWeight: on ? 700 : 500, bgcolor: on ? 'background.paper' : 'transparent', color: on ? MOAVI_BLUE : 'text.secondary', boxShadow: on ? `0 1px 3px ${alpha('#000', 0.12)}` : 'none' }}>
               <i className={icon} />{label}
             </ButtonBase>
           )

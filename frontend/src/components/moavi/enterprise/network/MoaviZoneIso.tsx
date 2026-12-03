@@ -108,7 +108,7 @@ export default function MoaviZoneIso({ nodes, edges, onSelectZone, onSelectEdge,
 
   return (
     <Box data-testid='zone-iso' sx={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'auto', bgcolor: dark ? '#0F1626' : '#F6F8FC' }} onClick={onClear}>
-      <Box component='svg' viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} sx={{ width: '100%', height: '100%', minHeight: 420, display: 'block' }} role='img' aria-label={L.hint}>
+      <Box component='svg' viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} sx={{ width: maxX - minX, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto', my: 2 }} role='img' aria-label={L.hint}>
         <defs>
           {Object.entries(EDGE).map(([k, c]) => (
             <marker key={k} id={`iso-arrow-${k}`} viewBox='0 0 10 10' refX='8' refY='5' markerWidth='5' markerHeight='5' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill={c} /></marker>

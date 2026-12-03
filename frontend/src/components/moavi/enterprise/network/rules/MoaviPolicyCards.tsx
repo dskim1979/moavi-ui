@@ -148,7 +148,7 @@ export default function MoaviPolicyCards(p: Props) {
           <Box sx={{ width: 26, borderTop: `2px ${kind ? 'dashed' : 'solid'} ${tone}` }} />
           <Tooltip title={svc.raw} arrow>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.6, borderRadius: 3, bgcolor: alpha(tone, 0.12), color: kind ? (dark ? '#FAC775' : '#854F0B') : (dark ? '#5DCAA5' : '#0F6E56') }}>
-              <i className={svc.icon} style={{ fontSize: 15 }} /><Typography sx={{ fontWeight: 700, fontSize: '0.8rem', color: 'inherit' }}>{svc.name}</Typography>
+              <i className={svc.icon} style={{ fontSize: 15 }} /><Typography sx={{ fontWeight: 700, fontSize: '0.76rem', color: 'inherit' }}>{svc.name}</Typography>
             </Box>
           </Tooltip>
           <Box sx={{ width: 22, borderTop: `2px ${kind ? 'dashed' : 'solid'} ${tone}` }} />
@@ -175,16 +175,16 @@ export default function MoaviPolicyCards(p: Props) {
           const changed = !!p.diff?.zones.get(z.id) || p.policy.flows.some(f => (f.dst_zone_id === z.id || f.src_zone_id === z.id) && p.diff?.flows.get(f.id))
           return (
             <ButtonBase key={z.id} role='tab' aria-selected={on} data-testid={`moavi-zone-pill-${z.id}`} onClick={() => setPicked(z.id)}
-              sx={{ display: 'flex', alignItems: 'center', gap: 0.9, px: 1.5, py: 0.9, borderRadius: 3.5, flexShrink: 0, fontSize: '0.84rem', fontWeight: on ? 700 : 500, bgcolor: on ? color(z) : alpha(color(z), 0.1), color: on ? '#fff' : 'text.primary', transition: 'background-color .15s' }}>
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.9, px: 1.5, py: 0.9, borderRadius: 3.5, flexShrink: 0, fontSize: '0.78rem', fontWeight: on ? 700 : 500, bgcolor: on ? color(z) : alpha(color(z), 0.1), color: on ? '#fff' : 'text.primary', transition: 'background-color .15s' }}>
               {!on && <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: color(z) }} />}
               {z.name}
-              <Box component='span' sx={{ opacity: 0.75, fontSize: '0.76rem' }}>{p.membersOf(z) ?? ''}</Box>
+              <Box component='span' sx={{ opacity: 0.75, fontSize: '0.72rem' }}>{p.membersOf(z) ?? ''}</Box>
               {z.state === 'observe' && <Box component='span' sx={{ px: 0.75, borderRadius: 2, fontSize: '0.64rem', fontWeight: 700, bgcolor: on ? 'rgba(255,255,255,.25)' : alpha(MOAVI_BLUE, 0.13), color: on ? '#fff' : MOAVI_BLUE }}>{L.observe}</Box>}
               {changed && <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: AMBER }} />}
             </ButtonBase>
           )
         })}
-        <ButtonBase onClick={p.onAddZone} disabled={p.canWrite === false} sx={{ px: 1.5, py: 0.9, borderRadius: 3.5, flexShrink: 0, border: '1.5px dashed', borderColor: 'divider', color: MOAVI_BLUE, fontSize: '0.84rem', fontWeight: 600 }}>+ {L.newZone}</ButtonBase>
+        <ButtonBase onClick={p.onAddZone} disabled={p.canWrite === false} sx={{ px: 1.5, py: 0.9, borderRadius: 3.5, flexShrink: 0, border: '1.5px dashed', borderColor: 'divider', color: MOAVI_BLUE, fontSize: '0.78rem', fontWeight: 600 }}>+ {L.newZone}</ButtonBase>
       </Box>
 
       {zone && (
@@ -195,8 +195,8 @@ export default function MoaviPolicyCards(p: Props) {
               <i className='ri-shield-fill' style={{ fontSize: 26 }} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 180 }}>
-              <Typography sx={{ fontSize: '1.15rem', fontWeight: 800 }}>{zone.name}</Typography>
-              <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>
+              <Typography sx={{ fontSize: '1rem', fontWeight: 800 }}>{zone.name}</Typography>
+              <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>
                 {L.vms(members)}{p.blockedByZone?.get(zone.id) ? ` · ${L.blocked24(p.blockedByZone.get(zone.id)!)}` : ''}{zone.label ? ` · ${zone.label}` : ''}
               </Typography>
             </Box>
@@ -208,7 +208,7 @@ export default function MoaviPolicyCards(p: Props) {
                   return (
                     <Tooltip key={s} title={L.modeHint[s]}>
                       <ButtonBase role='radio' aria-checked={on} aria-label={s === 'enforce' ? L.enforce : L.observe} disabled={p.canWrite === false} onClick={() => !on && p.onSetState(zone, s)}
-                        sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 1.5, py: 0.6, borderRadius: 5, fontSize: '0.8rem', fontWeight: on ? 700 : 500, bgcolor: on ? (s === 'enforce' ? GREEN : MOAVI_BLUE) : 'transparent', color: on ? '#fff' : 'text.secondary' }}>
+                        sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 1.5, py: 0.6, borderRadius: 5, fontSize: '0.76rem', fontWeight: on ? 700 : 500, bgcolor: on ? (s === 'enforce' ? GREEN : MOAVI_BLUE) : 'transparent', color: on ? '#fff' : 'text.secondary' }}>
                         <i className={s === 'enforce' ? 'ri-shield-check-line' : 'ri-eye-line'} />{s === 'enforce' ? L.enforce : L.observe}
                       </ButtonBase>
                     </Tooltip>
@@ -228,7 +228,7 @@ export default function MoaviPolicyCards(p: Props) {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <i className='ri-lightbulb-flash-line' style={{ fontSize: 18, color: MOAVI_BLUE }} />
                 <Typography sx={{ fontWeight: 700, color: dark ? '#9FC0F0' : '#185FA5' }}>{L.sugTitle(suggestions.length)}</Typography>
-                <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{L.sugHint}</Typography>
+                <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sugHint}</Typography>
                 {busy && <CircularProgress size={14} />}
                 {handled > 0 && <Typography sx={{ ml: 'auto', fontSize: '0.74rem', color: GREEN, fontWeight: 600 }}>{L.done(handled)}</Typography>}
               </Box>
@@ -239,7 +239,7 @@ export default function MoaviPolicyCards(p: Props) {
                 return (
                   <Box key={s.id} data-testid={`moavi-suggestion-${s.id}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mt: 1, p: 1.25, borderRadius: 3, bgcolor: 'background.paper', flexWrap: 'wrap' }}>
                     <Box sx={{ width: 28, height: 28, borderRadius: 2, bgcolor: src ? color(src) : '#888780', color: '#fff', display: 'grid', placeItems: 'center' }}><i className={src ? 'ri-shield-fill' : 'ri-question-line'} style={{ fontSize: 14 }} /></Box>
-                    <Typography sx={{ fontSize: '0.84rem', flex: 1, minWidth: 200 }}>
+                    <Typography sx={{ fontSize: '0.78rem', flex: 1, minWidth: 200 }}>
                       <b>{parts[0]}</b>{parts[1]}<b>{parts[2]}</b>{parts[3]}<Box component='b' sx={{ color: s.kind === 'blocked' ? BLOCK : '#c62828' }}>{parts[4]}</Box>
                     </Typography>
                     <Button size='small' variant='contained' disableElevation disabled={busy || p.canWrite === false} onClick={() => void act(s, s.src_zone_id ? 'accept' : 'accept_cidr')} sx={{ textTransform: 'none', borderRadius: 5, bgcolor: MOAVI_BLUE }}>{L.allow}</Button>
@@ -252,14 +252,14 @@ export default function MoaviPolicyCards(p: Props) {
 
           {/* 들어올 수 있는 것 */}
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mt: 2.75, mb: 1 }}>
-            <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>{L.inTitle(zone.name)}</Typography>
-            <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{state === 'enforce' ? L.inHint(incoming.length) : L.inHintObserve(incoming.length)}</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.inTitle(zone.name)}</Typography>
+            <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{state === 'enforce' ? L.inHint(incoming.length) : L.inHintObserve(incoming.length)}</Typography>
           </Box>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {incoming.map(f => ruleCard(f, 'in'))}
-            {!incoming.length && <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', px: 0.5 }}>{L.noRules}</Typography>}
+            {!incoming.length && <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', px: 0.5 }}>{L.noRules}</Typography>}
             <ButtonBase disabled={p.canWrite === false} onClick={() => p.onAddFlow({ dst_zone_id: zone.id })} data-testid='moavi-add-in'
-              sx={{ justifyContent: 'center', gap: 1, p: 1.5, borderRadius: 3.5, border: '1.5px dashed', borderColor: alpha(MOAVI_BLUE, 0.45), color: MOAVI_BLUE, fontWeight: 600, fontSize: '0.86rem', '&:hover': { bgcolor: alpha(MOAVI_BLUE, 0.05) } }}>
+              sx={{ justifyContent: 'center', gap: 1, p: 1.5, borderRadius: 3.5, border: '1.5px dashed', borderColor: alpha(MOAVI_BLUE, 0.45), color: MOAVI_BLUE, fontWeight: 600, fontSize: '0.8rem', '&:hover': { bgcolor: alpha(MOAVI_BLUE, 0.05) } }}>
               <i className='ri-add-line' />{L.add}
             </ButtonBase>
           </Box>
@@ -267,14 +267,14 @@ export default function MoaviPolicyCards(p: Props) {
           {/* 나갈 수 있는 것 */}
           {outgoing.length > 0 && (
             <>
-              <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', mt: 2.75, mb: 1 }}>{L.outTitle(zone.name)}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.875rem', mt: 2.75, mb: 1 }}>{L.outTitle(zone.name)}</Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 {outgoing.map(f => ruleCard(f, 'out'))}
               </Box>
             </>
           )}
           {outgoing.length === 0 && (
-            <ButtonBase disabled={p.canWrite === false} onClick={() => p.onAddFlow({ src_zone_id: zone.id })} sx={{ mt: 1.5, fontSize: '0.8rem', color: 'text.secondary', '&:hover': { color: MOAVI_BLUE } }}>+ {L.addOut}</ButtonBase>
+            <ButtonBase disabled={p.canWrite === false} onClick={() => p.onAddFlow({ src_zone_id: zone.id })} sx={{ mt: 1.5, fontSize: '0.76rem', color: 'text.secondary', '&:hover': { color: MOAVI_BLUE } }}>+ {L.addOut}</ButtonBase>
           )}
         </Box>
       )}
