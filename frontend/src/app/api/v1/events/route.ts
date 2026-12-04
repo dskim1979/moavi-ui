@@ -273,10 +273,22 @@ export async function GET(req: Request) {
       try {
         const jobs = await sessionPrisma.migrationJob.findMany({ where: { startedAt: { gte: new Date(Date.now() - 31 * 86_400_000) } }, orderBy: { startedAt: 'desc' }, take: 300 })
         const connName = new Map(connections.map((c: any) => [c.id, c.name]))
+        // 같은 VM 의 복제가 나중에 성공했으면 그 전의 실패(노드 준비 실패 등)는 태스크에 오류로 남기지 않음
+        //  — 해결된 일. 감사 로그·작업 로그에는 그대로 있음
+        const vmKey = (j: any) => `${j.sourceConnectionId}|${j.sourceVmId}`
+        const lastOk = new Map<string, number>()
+        for (const j of jobs as any[]) {
+          if ((j.config as any)?.replica !== true) continue
+          for (const run of ((j.config as any)?.replicaState?.history ?? []) as any[]) {
+            const t = Date.parse(run.at)
+            if (run.ok && Number.isFinite(t) && t > (lastOk.get(vmKey(j)) ?? 0)) lastOk.set(vmKey(j), t)
+          }
+        }
         for (const j of jobs as any[]) {
           const c = (j.config ?? {}) as Record<string, any>
           if (c.replica !== true) continue
           for (const run of (c.replicaState?.history ?? []) as any[]) {
+            if (!run.ok && Date.parse(run.at) < (lastOk.get(vmKey(j)) ?? 0)) continue
             const label = run.kind === 'failover' ? 'Proxmox 장애 시 켜기' : run.kind === 'full' ? 'Proxmox 복제 (첫 전체)' : 'Proxmox 복제'
             const gb = typeof run.bytes === 'number' ? ` ${(run.bytes / 1073741824).toFixed(2)} GB` : ''
             allEvents.push({
