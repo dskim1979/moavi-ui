@@ -345,7 +345,8 @@ export async function GET(req: Request) {
 
         jobs.push({
           id: mj.id,
-          name: `Migration - ${vmLabel}`,
+          // MOAVI: Proxmox 로 복제는 이관과 이름을 나눔 (누르면 그 VM 의 'Proxmox 복제' 탭)
+          name: (mj.config as any)?.replica === true ? `Proxmox 복제 - ${vmLabel}` : `Migration - ${vmLabel}`,
           type: "migration",
           status: migrationJobStatus(mj.status),
           progress: mj.progress ?? 0,
@@ -370,6 +371,8 @@ export async function GET(req: Request) {
             route,
             migrationStatus: mj.status,
             migrationType: (mj.config as any)?.migrationType ?? null,
+            replica: (mj.config as any)?.replica === true,
+            sourceVmId: mj.sourceVmId,
             cutoverMode: (mj.config as any)?.cutoverMode ?? null,
             projectedDowntimeSec: mj.projectedDowntimeSec ?? null,
             totalDisks: mj.totalDisks,

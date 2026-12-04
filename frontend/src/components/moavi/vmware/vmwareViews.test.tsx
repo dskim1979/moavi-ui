@@ -218,3 +218,15 @@ describe('offline-only hypervisors', () => {
     expect(screen.queryByTestId('vmw-tab-replica')).toBeNull()
   })
 })
+
+describe('migration tab while replicating', () => {
+  it('does not show a running replica as a migration and points to the replica tab', async () => {
+    renderWithProviders(<SWRConfig value={{ fallback: {
+      [VMW_ALL_URL]: { data: [conn] },
+      '/api/v1/moavi/replicas?connId=c1&vmId=vm-1': { data: { id: 'r1', status: 'delta_sync' } },
+    } }}><MoaviVmwareVmView connId='c1' vmMor='vm-1' migration={<div data-testid='old-migration'>old</div>} /></SWRConfig>)
+    fireEvent.click(await screen.findByTestId('vmw-tab-migrate'))
+    expect(await screen.findByTestId('vmw-replica-in-migrate')).toBeInTheDocument()
+    expect(screen.queryByTestId('old-migration')).toBeNull()
+  })
+})

@@ -470,6 +470,10 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                           <Typography variant="body2" fontWeight={600} noWrap>
                             {job.sourceVmName || (job as any).sourceVmId || 'Unknown VM'}
                           </Typography>
+                          {/* MOAVI: Proxmox 로 복제 작업은 이관과 구분 (원본은 그대로, 예비본) */}
+                          {(job as any).config?.replica === true && (
+                            <Box component="span" sx={{ fontSize: 10.5, fontWeight: 700, px: 0.75, py: 0.1, borderRadius: 1, bgcolor: '#E1F5EE', color: '#085041', flexShrink: 0 }}>Proxmox 복제</Box>
+                          )}
                           <i className="ri-arrow-right-line" style={{ fontSize: 12, opacity: 0.3 }} />
                           <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap>
                             {job.targetNode}{job.targetVmid ? ` (VM ${job.targetVmid})` : ''}

@@ -1304,6 +1304,12 @@ export default function InventoryDetails({
   const { askedInAddress: migrationAskedInAddress } = useOpenMigrationJob({
     onOpen: vm => setEsxiMigrateVm(vm),
     onError: message => toast.error(t('inventoryPage.esxiMigration.reopenFailed', { error: message })),
+    // MOAVI: Proxmox 로 복제 작업은 마이그레이션 창이 아니라 그 VM 의 'Proxmox 복제' 탭으로
+    onReplica: job => {
+      try { sessionStorage.setItem('moavi.vmw.tab', 'replica') } catch { /* 저장소 없음 */ }
+      window.dispatchEvent(new CustomEvent('moavi:vmw-tab', { detail: { tab: 'replica', vmMor: job.sourceVmId } }))
+      onSelect?.({ type: 'extvm', id: `${job.sourceConnectionId}:${job.sourceVmId}` })
+    },
     ready: !addressSelection || (selection?.type === addressSelection.type && selection?.id === addressSelection.id),
   })
 

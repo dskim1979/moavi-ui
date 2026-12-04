@@ -16,14 +16,16 @@ const ADDRESS_PARAM = 'openMigration'
  * `askedInAddress()`: a run is named in the address, so the page does not open
  * the batch in flight on that host instead.
  */
-export function useOpenMigrationJob({ onOpen, onError, ready }: {
+export function useOpenMigrationJob({ onOpen, onError, ready, onReplica }: {
   onOpen: (vm: MigrationDialogVm) => void
+  /** MOAVI: Proxmox 로 복제 작업이면 마이그레이션 창 대신 (그 VM 의 'Proxmox 복제' 탭으로) */
+  onReplica?: (job: { id: string; sourceConnectionId: string; sourceVmId: string }) => void
   onError: (message: string) => void
   ready: boolean
 }): { askedInAddress: () => boolean } {
   // The latest callbacks, read when the record arrives: the listeners stay put.
-  const handlers = useRef({ onOpen, onError })
-  handlers.current = { onOpen, onError }
+  const handlers = useRef({ onOpen, onError, onReplica })
+  handlers.current = { onOpen, onError, onReplica }
   const tookFromAddress = useRef(false)
   const alive = useRef(true)
 
@@ -33,6 +35,10 @@ export function useOpenMigrationJob({ onOpen, onError, ready }: {
       const body = await res.json().catch(() => ({}))
       if (!alive.current) return false
       if (!res.ok || !body?.data) { handlers.current.onError(body?.error || `HTTP ${res.status}`); return true }
+      if (body.data?.config?.replica === true && handlers.current.onReplica) {
+        handlers.current.onReplica({ id: body.data.id, sourceConnectionId: body.data.sourceConnectionId, sourceVmId: body.data.sourceVmId })
+        return true
+      }
       handlers.current.onOpen(migrationDialogVm(body.data))
       return true
     } catch (e) {
