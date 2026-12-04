@@ -73,9 +73,42 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구 |
 | 보안·권한 | 역할 기반 접근제어(RBAC), SSO(OIDC), 감사 로그, **보안 정책**(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 적용 |
 | 운영 편의 | 사이드바 메뉴 숨김(관리 키), 정보 창의 릴리스 이력·업데이트 알림 |
-| Enterprise | DRS 자동 부하분산, 알림, 멀티테넌트(MSP), 3노드 고가용성(HA) |
+| 판(에디션) | Community(무료) · Standard · Enterprise — 판마다 쓸 수 있는 기능은 아래 [판(에디션) 비교](#판에디션-비교) |
 
 화면은 한국어(기본)와 영어를 지원합니다. 기능별 변경 내역은 [변경 이력](moavi/docs/CHANGELOG.md)을 참고하세요.
+
+## 판(에디션) 비교
+
+MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판은 설치 방법이 아니라 **라이선스**로 정해지며, 판을 바꿔도 다시 설치하지 않습니다 (설정·데이터 유지).
+
+| | **Community** | **Standard** | **Enterprise** |
+|---|---|---|---|
+| 가격 | 무료 | 유료 (라이선스) | 유료 (라이선스) |
+| 관리 노드 수 | 제한 없음 | 최대 3노드 | 구매한 노드 수 |
+| 대상 | 소규모·시험·학습 | 소규모 운영 (1~3노드) | 중대형·공공·다중 클러스터 |
+| 기본 관리 — 인벤토리·VM/LXC 운영·콘솔·스토리지·네트워크·백업 콘솔·Ceph·대시보드 | ✓ | ✓ | ✓ |
+| 하드웨어 감시 — BMC(Redfish)·UPS·디스크 수명·VM 상태 점검 | ✓ | ✓ | ✓ |
+| 한국어 화면, 보안 정책(비밀번호·세션·2단계 인증), 지원 번들 | ✓ | ✓ | ✓ |
+| 경보·통지(메일·채널)·인시던트 | | ✓ | ✓ |
+| 한국형 보고서 (공공기관 양식, 한글·워드·엑셀·PDF) | | ✓ | ✓ |
+| LDAP·SSO(OIDC) 로그인, 역할 기반 접근제어(RBAC) | | ✓ | ✓ |
+| 작업 센터, 변경 추적, CVE 취약점 검사 | | ✓ | ✓ |
+| 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련 | | ✓ | ✓ |
+| VMware → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |
+| 전력·탄소 지표, 플랫폼 상태 | | ✓ | ✓ |
+| DRS 자동 부하 분산·규칙, 호스트 비우기 | | | ✓ |
+| GPU 관리 (패스스루·vGPU 할당, vGPU 호스트 준비) | | | ✓ |
+| 네트워크 보안 — 마이크로세그멘테이션·방화벽, sFlow 트래픽 분석, 방화벽 로그 전달 | | | ✓ |
+| 재해 복구 — 사이트 복구(클러스터 간 Ceph 복제·장애 조치) | | | ✓ |
+| AI 운영 도우미·AI 정기 점검·AI 작업, 예측 경보, 승인형 VM 배포 | | | ✓ |
+| 멀티테넌트(MSP), 컴플라이언스, syslog 전달, 화이트 라벨, API 토큰·서비스 계정 | | | ✓ |
+| 관리 서버 고가용성(3노드 HA) | | | 추가 옵션 |
+
+- **평가판**: 처음 설치한 날부터 **30일 동안 Enterprise 의 모든 기능**을 노드 제한 없이 씁니다. 30일이 지나고 라이선스가 없으면 **Community** 로 동작합니다 (데이터·설정은 그대로).
+- **판 바꾸기**: 화면의 **설정 > 라이선스**에서 받은 라이선스를 활성화하면 바로 Standard·Enterprise 로 바뀝니다. 다시 설치할 필요가 없습니다.
+- **라이선스**: 설치 ID 와 관리하는 Proxmox 클러스터에 묶이며 인터넷 없이(오프라인) 활성화합니다. 영구 라이선스는 유지보수 기간 안에 나온 버전까지, 기간제 라이선스는 그 기간 동안 유료 기능을 씁니다. 노드 수를 넘으면 30일 동안 경고한 뒤 유료 기능을 잠그며, 기본 관리 기능은 판과 관계없이 그대로 동작합니다.
+- 화면(AGPL)에 MOAVI 가 더한 기능과 원래 ProxCenter 커뮤니티판의 기능은 **모든 판에서 무료**입니다.
+- 구매·견적: sales@makussystems.co.kr
 
 ## 아키텍처
 
@@ -127,25 +160,61 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 
 ## 설치
 
-(주)매커스시스템즈에서 받은 설치 토큰으로 한 줄 설치합니다. Docker 가 없으면 함께 설치됩니다. 토큰은 비공개 엔진 이미지를 받는 데 쓰입니다.
+모든 판이 **같은 설치 스크립트·같은 구성**을 씁니다. 화면·PDF·Pure MCP 이미지는 공개 이미지이고, 엔진(`moavi-engine`, 비공개)은 **MOAVI 포털(`partner.makussystems.co.kr`)에서 일회용 설치 코드로** 받습니다. Docker 가 없으면 함께 설치됩니다.
+
+### Community 에디션 (무료)
+
+1. (주)매커스시스템즈 또는 파트너에게 **Community 설치 코드**를 요청합니다 (무료 — support@makussystems.co.kr).
+2. 서버에서 한 줄로 설치합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --token <설치 토큰>
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드>
 ```
 
-설치 후 `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다. 기관 인증서는 `--cert <인증서> --key <개인키>` 로 지정합니다.
-처음 30일은 평가판(모든 기능), 그 뒤 라이선스가 없으면 커뮤니티 기능으로 동작합니다. 라이선스는 **설정 > 라이선스**에서 활성화합니다.
+3. `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다.
+4. 처음 30일은 평가판(Enterprise 모든 기능)으로 동작하고, 그 뒤 자동으로 **Community** 로 바뀝니다. 라이선스를 넣지 않으면 계속 무료로 씁니다.
 
-- 업그레이드: `curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade`
-- 격리망(인터넷 없음): 인터넷이 되는 서버에서 `install/make-offline-bundle.sh --token <설치 토큰>` 으로 번들을 만들어 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar`
-- 자세히: [설치 안내](install/README.md)
+- 격리망(인터넷 없음): 매커스·파트너에게 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`)을 받아 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-community-offline-<버전>.tar`
+- 업그레이드: 라이선스가 없는 설치는 새 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 실행합니다 (설정·데이터 유지).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade --code <설치 코드>
+```
+
+### Standard · Enterprise 에디션
+
+1. 구매하면 (주)매커스시스템즈·파트너에게서 **설치 코드**와 **라이선스**를 받습니다.
+2. Community 와 같은 명령으로 설치합니다 (기관 인증서는 `--cert <인증서> --key <개인키>`, 도메인은 `--domain <이름>`).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
+```
+
+3. `https://<서버>` 에 접속해 첫 관리자 계정을 만든 뒤 **설정 > 라이선스**에서 라이선스를 활성화합니다 (인터넷 연결 없이 활성화).
+4. 이미 Community 로 쓰고 있는 서버는 다시 설치하지 않고 **라이선스 활성화만으로** Standard·Enterprise 로 바뀝니다.
+
+- 업그레이드: 라이선스를 활성화한 설치는 코드 없이 라이선스로 MOAVI 포털에 인증해 받습니다.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade
+```
+
+- 격리망: 매커스·파트너에게 받은 **오프라인 번들**(`moavi-offline-<버전>.tar`)로 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar` (설치 중 인터넷에 접속하지 않음)
+- 3노드 고가용성(관리 서버 HA)은 Enterprise 추가 옵션입니다 — 구성은 매커스 기술지원과 함께 진행합니다.
+
+### 공통
+
+- 설치 코드는 **한 번만** 쓸 수 있고 사용 기한이 있습니다. 설치 중 실패하면 30분 안에 같은 명령을 다시 실행해 이어서 받을 수 있으며, 서버에는 코드·토큰이 남지 않습니다.
+- 서버에서 `https://partner.makussystems.co.kr`(MOAVI 포털)과 `ghcr.io` 에 접속할 수 있어야 합니다. 프록시 환경은 `sudo -E` 로 실행합니다.
+- 기본은 HTTPS(자체 서명 인증서)이고 HTTP(80) 는 HTTPS 로 넘어갑니다. `--no-https` 로 끌 수 있습니다.
+- 자세히: [설치 안내](install/README.md) · [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md)
 
 | 이미지 (ghcr.io/dskim1979) | 내용 | 소스 |
 |---|---|---|
 | `moavi-ui` | 화면·API | 이 저장소 `frontend/` (AGPL-3.0) |
 | `moavi-pdf` | PDF 보고서 변환 | 이 저장소 `weasyprint/` |
 | `moavi-pure-mcp` | Pure Storage Fusion MCP (선택) | 이 저장소 `moavi/fusion-mcp/` (Apache-2.0 원본 빌드) |
-| `moavi-engine` | 유료 기능·라이선스 판정 | 매커스 비공개 (상용) — 비공개 이미지, 설치 토큰으로 받음 |
+| `moavi-engine` | 라이선스 판정·유료 기능 (모든 판에 들어감) | 매커스 비공개 (상용) — MOAVI 포털에서 설치 코드·라이선스로 받음 |
 
 ## 개발
 
