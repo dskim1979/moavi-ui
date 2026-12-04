@@ -20,7 +20,8 @@
 
 **MOAVI(모아비)**는 Proxmox VE 가상화 인프라를 웹 브라우저에서 통합 모니터링·운영·관리하는 플랫폼입니다.
 별도 클라이언트나 에이전트 설치 없이 여러 사이트·클러스터의 노드, 가상머신(VM), 컨테이너(LXC), 스토리지,
-네트워크, 백업, GPU 를 하나의 화면에서 다룹니다.
+네트워크, 백업, GPU 를 하나의 화면에서 다룹니다. VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 도 같은 인벤토리에서 관리하고,
+Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으로 씁니다.
 
 - 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
 
@@ -38,16 +39,20 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 네트워크 보안 | 마이크로세그멘테이션(관찰·차단·제안, 나가는 방향 제어, IP 필터, 여러 클러스터 공유 정책), sFlow 트래픽 분석, 방화벽 로그 전달기 |
 | 운영 | 경보·통지(메일·채널)·인시던트, 변경 추적, CVE 취약점 검사, 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련, LDAP 로그인 |
 | 보고 | 한국형 보고서 — 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀·PDF |
+| 자원 분석 | 자원 사용 분석·하드웨어 사이징 보고서 — VM·노드 CPU·메모리·디스크·네트워크 1분 단위 실측(IOPS 5분), 최대 부하 시점과 원인 VM, p95·p99, 필요한 CPU·메모리·노드 수(N+1) |
 | AI | AI 운영 도우미, AI 정기 점검, MOAVI MCP 서버·토큰, 외부 MCP 연동, 승인형 VM 배포(AI·MCP 요청, 노드 자동 추천) |
 | 라이선스 | 오프라인 라이선스(설치·클러스터에 묶음, 인터넷 없이 활성화), 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
 
-**화면(AGPL)에 더한 기능** — 이 저장소에 소스 공개, 모든 판 무료
+**화면(AGPL)에 더한 기능** — 이 저장소에 소스 공개 (판이 정해진 기능은 아래 [판 비교](#판에디션-비교), 나머지는 모든 판 무료)
 
 | 영역 | 기능 |
 |---|---|
 | 한국어 | 한국어 기본 화면, 긴 문구 정리, 한국어 경보·메일 |
 | 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등) 상태, UPS(SNMP), 노드 디스크 수명·SMART, VM 상태 점검(예기치 않은 종료 감지) |
 | 스토리지 | SAN 공유 스토리지 마법사, Pure Storage(FlashArray·FlashBlade) 연동 |
+| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 통합 인벤토리(호스트·VM 사용량, 전원·스냅샷, vCenter 경보), 이관·복제 현황 |
+| Proxmox 로 복제·DR | VMware·XCP-ng VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 장애 시 켜기·이관으로 전환, 사이트 복구의 보호 그룹·테스트 VM·예약 DR 훈련·운영으로 전환, 대시보드 위젯 |
+| 관리 서버 이중화 | 2대 액티브-스탠바이 — DB 실시간 복제·가상 IP·자동 전환 (설정 > 플랫폼, `install/ha`) |
 | 백업 | 백업 콘솔(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 미리 읽기 |
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 |
 | 운영 편의 | 대시보드 부하·Ceph 이력, 지원 번들, 사이드바 메뉴 숨김, 릴리스 이력·업데이트 알림 |
@@ -69,13 +74,18 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | **Pure Storage 연동** | FlashArray·FlashBlade 용 Fusion MCP 를 **포함** — 화면에서 어레이 주소·API 토큰만 등록하면 접속 확인 후 자동으로 켜짐 (토큰 암호화 저장) |
 | **AI 정기 점검** | MCP 연동에 등록한 외부 시스템(벤더 무관)을 AI 가 정해진 주기로 조회만 해서 알림·용량·성능·상태 점검 → **운영 현황 보고서**와 종합 판정에 반영 |
 | **한국형 보고서** | 공공기관 보고 양식 — 운영 현황 보고, 자원 사용 현황 및 증설 검토, 가상서버 자원 현황(대장). 실시간 미리보기, **PDF·한글(HWPX)·워드·엑셀** 내려받기, 한국어·영문 |
-| 마이그레이션 | VMware·Hyper-V·Nutanix·XCP-ng → Proxmox VE 이관 (웜 마이그레이션 포함) |
-| 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구 |
+| **다른 하이퍼바이저 통합** | VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 를 Proxmox VE 와 같은 인벤토리 트리에서 — 호스트·VM 사용량, 전원·스냅샷 관리, vCenter 경보를 MOAVI 알림으로 |
+| 마이그레이션 | VMware·Hyper-V·Nutanix·XCP-ng → Proxmox VE 이관 (웜 마이그레이션 포함), **이관·복제 현황** 화면(진행 단계·확인 필요·최근 기록), 작업 센터에서 복제 따로 표시 |
+| **Proxmox 로 복제 · DR** | VMware·XCP-ng VM 은 그대로 운영하고 Proxmox 에 예비본을 예약 복제(매일·매주·N시간마다, 변경분만) — 장애 시 원본 없이 켜기, 그대로 이관으로 전환. 별도 백업·복제 솔루션 없이 DR·개발·테스트 환경 |
+| **사이트 복구 · DR 훈련** | 사이트 복구 > 다른 하이퍼바이저 보호 — 보호 그룹(켜는 순서·간격), **테스트 VM**(복제는 계속, 새 MAC, 격리망·VLAN, IP·호스트 이름 바꾸기, 자동 삭제), **운영으로 전환**, **예약 DR 훈련**(매주·매월 → 부팅·게스트 에이전트 확인 → 보고서 → 정리), 그룹 복구. ZFS·LVM-thin·Ceph 는 저장소 스냅샷으로 즉시, thick·공유 LVM 은 전체 복사. 대시보드 '다른 하이퍼바이저 DR' 위젯 |
+| **자원 분석 · 사이징 보고서** | 1분 단위 실측으로 평균에 묻히는 최대 부하까지 — 언제 가장 바빴는지, 그때 부하를 만든 VM, 평균·중앙값·p95·최대 비교, 필요한 CPU·메모리·노드 수(N+1)를 판단 지표와 함께. 한글·PDF·워드·엑셀 |
+| 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구(Ceph 클러스터 간 복제) |
+| **관리 서버 이중화** | MOAVI 관리 서버 2대 액티브-스탠바이 — 대기 서버 1대와 가상 IP 1개, DB 실시간 복제, 주 서버가 멈추면 약 1분 안에 자동 전환 |
 | 보안·권한 | 역할 기반 접근제어(RBAC), SSO(OIDC), 감사 로그, **보안 정책**(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 적용 |
 | 운영 편의 | 사이드바 메뉴 숨김(관리 키), 정보 창의 릴리스 이력·업데이트 알림 |
 | 판(에디션) | Community(무료) · Standard · Enterprise — 판마다 쓸 수 있는 기능은 아래 [판(에디션) 비교](#판에디션-비교) |
 
-화면은 한국어(기본)와 영어를 지원합니다. 기능별 변경 내역은 [변경 이력](moavi/docs/CHANGELOG.md)을 참고하세요.
+화면은 한국어(기본)와 영어를 지원합니다. 버전별 변경 내역은 [릴리스](https://github.com/dskim1979/moavi-ui/releases)를 참고하세요.
 
 ## 판(에디션) 비교
 
@@ -94,19 +104,22 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | LDAP·SSO(OIDC) 로그인, 역할 기반 접근제어(RBAC) | | ✓ | ✓ |
 | 작업 센터, 변경 추적, CVE 취약점 검사 | | ✓ | ✓ |
 | 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련 | | ✓ | ✓ |
+| 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·XCP-ng) | | ✓ | ✓ |
 | VMware·Hyper-V·Nutanix·XCP-ng → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |
+| 자원 사용 분석·하드웨어 사이징 보고서 (1분 실측) | | ✓ | ✓ |
 | 전력·탄소 지표, 플랫폼 상태 | | ✓ | ✓ |
 | DRS 자동 부하 분산·규칙, 호스트 비우기 | | | ✓ |
 | GPU 관리 (패스스루·vGPU 할당, vGPU 호스트 준비) | | | ✓ |
 | 네트워크 보안 — 마이크로세그멘테이션·방화벽, sFlow 트래픽 분석, 방화벽 로그 전달 | | | ✓ |
 | 재해 복구 — 사이트 복구(클러스터 간 Ceph 복제·장애 조치) | | | ✓ |
 | Proxmox 로 복제 — VMware·XCP-ng VM 을 그대로 두고 Proxmox 에 예비본(예약 복제·장애 시 켜기·이관으로 전환) | | | ✓ |
+| 다른 하이퍼바이저 DR — 보호 그룹·테스트 VM·운영으로 전환·예약 DR 훈련·그룹 복구, 대시보드 위젯 | | | ✓ |
 | AI 운영 도우미·AI 정기 점검·AI 작업, 예측 경보, 승인형 VM 배포 | | | ✓ |
 | 멀티테넌트(MSP), 컴플라이언스, syslog 전달, 화이트 라벨, API 토큰·서비스 계정 | | | ✓ |
 | 관리 서버 이중화 — 2대 액티브-스탠바이(DB 실시간 복제·가상 IP·자동 전환) | | | 추가 옵션 |
 
-- **평가판**: 처음 설치한 날부터 **30일 동안 Enterprise 의 모든 기능**을 노드 제한 없이 씁니다. 30일이 지나고 라이선스가 없으면 **Community** 로 동작합니다 (데이터·설정은 그대로).
-- **판 바꾸기**: 화면의 **설정 > 라이선스**에서 받은 라이선스를 활성화하면 바로 Standard·Enterprise 로 바뀝니다. 다시 설치할 필요가 없습니다.
+- **평가판**: (주)매커스시스템즈·파트너에게 받은 **무료 설치 코드**로 설치하면 그날부터 **30일 동안 Enterprise 의 모든 기능**을 노드 제한 없이 씁니다. 30일이 지나고 라이선스가 없으면 **Community** 로 동작합니다 (데이터·설정은 그대로). 코드 없이 설치한 Community(`--community`)에는 평가판이 없습니다.
+- **판 바꾸기**: 설치 코드로 설치한 서버는 **설정 > 라이선스**에서 라이선스를 활성화하면 바로 Standard·Enterprise 로 바뀝니다. 코드 없이 설치한 Community 는 `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 활성화합니다. 어느 쪽이든 다시 설치하지 않으며 설정·데이터는 그대로입니다.
 - **라이선스**: 설치 ID 와 관리하는 Proxmox 클러스터에 묶이며 인터넷 없이(오프라인) 활성화합니다. 영구 라이선스는 유지보수 기간 안에 나온 버전까지, 기간제 라이선스는 그 기간 동안 유료 기능을 씁니다. 노드 수를 넘으면 30일 동안 경고한 뒤 유료 기능을 잠그며, 기본 관리 기능은 판과 관계없이 그대로 동작합니다.
 - 원래 ProxCenter 커뮤니티판의 기능과, 화면(AGPL)에 MOAVI 가 더한 기능 중 위 표에서 판이 정해지지 않은 것은 **모든 판에서 무료**입니다.
 - 구매·견적: sales@makussystems.co.kr
@@ -132,7 +145,7 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | `moavi-proxy` | TLS 종료(nginx). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
 | `moavi-frontend` (이미지 `moavi-ui`) | 웹 화면 + API — 로그인·권한 확인, AI 운영 도우미 화면, MCP 연동, 하드웨어(BMC)·VM 상태 감시(스케줄러), 보안 정책·세션. 유료 기능은 엔진에 요청 |
 | `moavi-postgres` | 설정·이력 DB |
-| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 모든 판(커뮤니티 포함)에 들어감 — 예전 `moavi-orchestrator` 자리 |
+| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, 자원 사용 1분 수집·사이징 집계, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 설치 코드로 설치한 모든 판에 들어감 (코드 없이 설치한 Community 에는 없음) — 예전 `moavi-orchestrator` 자리 |
 | `moavi-weasyprint` (이미지 `moavi-pdf`) | PDF 보고서 변환 (나눔 글꼴 포함) |
 | `moavi-fusion-mcp` (이미지 `moavi-pure-mcp`) | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
 
@@ -146,6 +159,10 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | UPS (SNMP v2c) | 161/UDP | UPS 상태·감시 | UPS 등록 시 |
 | LLM (Ollama·vLLM·OpenAI·Anthropic) | 설정한 주소 | AI 운영 도우미·AI 정기 점검 | AI 사용 시 |
 | 외부 MCP 서버 | 설정한 주소 | 모니터링·로그·자산관리 등 연동 | MCP 등록 시 |
+| VMware vCenter·ESXi / XCP-ng | 443 | 통합 관리·이관·복제 | 다른 하이퍼바이저 등록 시 |
+| Hyper-V (WinRM) / Nutanix Prism | 5985·5986 / 9440 | 통합 관리·이관 | 다른 하이퍼바이저 등록 시 |
+
+- 이관·복제의 디스크 복사는 MOAVI 를 거치지 않고 Proxmox 노드가 원본에 직접 연결합니다 (VMware: ESXi 443·902/TCP)
 
 - 기본은 자체 서명 인증서이며 기관 인증서로 바꿀 수 있음
 - 스키마 마이그레이션은 기동 시 자동 수행, Proxmox 쪽에 에이전트 설치 불필요
@@ -179,7 +196,12 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 **평가판(30일, Enterprise 모든 기능)을 먼저 써 보려면** (주)매커스시스템즈·파트너에게 무료 설치 코드를 받아(support@makussystems.co.kr) `--code <설치 코드>` 로 설치합니다. 30일이 지나면 Community 로 바뀌고, 라이선스를 넣지 않으면 계속 무료로 씁니다.
 
-- 격리망(인터넷 없음): 매커스·파트너에게 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`)을 받아 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-community-offline-<버전>.tar --community`
+- 격리망(인터넷 없음): [GitHub 릴리스](https://github.com/dskim1979/moavi-ui/releases/latest)에 붙은 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`, 엔진 없이 공개 이미지만)을 받아 설치 서버로 옮긴 뒤
+
+```bash
+sha256sum -c moavi-community-offline-1.1.0.tar.sha256
+tar -xf moavi-community-offline-1.1.0.tar && sudo bash moavi-community-offline-1.1.0/install-moavi.sh --offline moavi-community-offline-1.1.0
+```
 
 ### Standard · Enterprise 에디션
 
@@ -191,7 +213,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 ```
 
 3. `https://<서버>` 에 접속해 첫 관리자 계정을 만든 뒤 **설정 > 라이선스**에서 라이선스를 활성화합니다 (인터넷 연결 없이 활성화).
-4. 이미 Community 로 쓰고 있는 서버는 다시 설치하지 않고 **라이선스 활성화만으로** Standard·Enterprise 로 바뀝니다.
+4. 코드 없이 설치한 Community 서버는 다시 설치하지 않고 `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 라이선스를 활성화합니다 (설정·데이터 유지).
 
 - 업그레이드: 라이선스를 활성화한 설치는 코드 없이 라이선스로 MOAVI 포털에 인증해 받습니다.
 
@@ -252,7 +274,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-10 | GS 인증 대상 버전. 한국형 보고서 한글·워드·엑셀, 세션 정책(로그인 유지·자동 로그아웃), GPU 관리·vGPU 호스트 준비, MCP 연동(HTTP+SSE 지원)·Pure Storage 연동·AI 정기 점검, 메뉴 숨김, 화면 대비 개선, 백업 콘솔, 하드웨어 감시 확장(저장 장치·NIC·이벤트 로그·UPS·디스크 수명), 기반 v1.5.0 외 — [변경 이력](moavi/docs/CHANGELOG.md) |
+| **1.1.0** | 2026-12 | GS 인증 대상 버전. 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·XCP-ng), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 
 ## 라이선스 및 고지
 
