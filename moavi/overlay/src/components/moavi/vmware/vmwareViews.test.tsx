@@ -122,7 +122,7 @@ describe('VMware VM management', () => {
     await waitFor(() => expect(screen.getByTestId('vmw-btn-stop')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('vmw-btn-stop'))
     fireEvent.click(await screen.findByTestId('vmw-act-run'))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/vmware/c1/vms/vm-1', expect.objectContaining({ method: 'POST' })))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/hv/c1/vms/vm-1', expect.objectContaining({ method: 'POST' })))
     const body = JSON.parse((fetchMock.mock.calls[0] as any)[1].body)
     expect(body).toMatchObject({ action: 'shutdownGuest', vmName: 'erp-db' })
   })

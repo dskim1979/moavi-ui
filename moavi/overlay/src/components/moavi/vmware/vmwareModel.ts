@@ -6,10 +6,22 @@ import useSWR from 'swr'
 import type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm } from '@/lib/moavi/vmware/monitor'
 
 export type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm }
-export type VmwConn = { id: string; name: string; url?: string; ok: boolean; error?: string; monitor?: VmwMonitor }
+export type HvKind = 'vmware' | 'xcpng' | 'hyperv' | 'nutanix'
+export type HvCaps = { clone: boolean; suspend: boolean; guestOps: boolean; replica: boolean }
+export type VmwConn = { id: string; name: string; type?: HvKind; label?: string; capabilities?: HvCaps | null; url?: string; ok: boolean; error?: string; monitor?: VmwMonitor }
+
+/** 하이퍼바이저별 이름 · 로고 · 관리 화면 주소 */
+export const HV_META: Record<HvKind, { title: string; logo: string; vmIcon?: string; manager: string; openPath?: (url: string) => string | null }> = {
+  vmware: { title: 'VMware vSphere', logo: '/images/esxi-logo.svg', vmIcon: '/images/esxi-vm.svg', manager: 'vCenter', openPath: u => `${u.replace(/\/$/, '')}/ui/` },
+  xcpng: { title: 'XCP-ng', logo: '/images/xcpng-logo.svg', manager: 'XAPI', openPath: u => u },
+  hyperv: { title: 'Hyper-V', logo: '/images/hyperv-logo.svg', manager: 'Hyper-V', openPath: () => null },
+  nutanix: { title: 'Nutanix AHV', logo: '/images/nutanix-logo.svg', manager: 'Prism', openPath: u => u },
+}
+export const HV_KINDS: HvKind[] = ['vmware', 'xcpng', 'hyperv', 'nutanix']
+export const kindOf = (c?: Pick<VmwConn, 'type'> | null): HvKind => (c?.type && c.type in HV_META ? c.type : 'vmware')
 
 export const VMW_BLUE = '#1668E3'
-export const VMW_ALL_URL = '/api/v1/moavi/vmware'
+export const VMW_ALL_URL = '/api/v1/moavi/hv'
 /** 'Proxmox 로 이관' 메뉴 → VM 화면이 이관 탭으로 열리게 */
 export const VMW_TAB_KEY = 'moavi.vmw.tab'
 
@@ -19,7 +31,7 @@ const fetchJson = async (url: string) => {
   return r.json()
 }
 
-/** 등록된 VMware 연결 전부의 현황 (1분마다) */
+/** 등록된 VMware · XCP-ng · Hyper-V · Nutanix 연결 전부의 현황 (1분마다) */
 export function useVmwareAll(enabled = true) {
   const { data, error, isLoading, mutate } = useSWR<{ data: VmwConn[] }>(enabled ? VMW_ALL_URL : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
   return { conns: Array.isArray(data?.data) ? data.data : [], error, loading: isLoading, reload: mutate }
@@ -112,7 +124,7 @@ export function vmwareAlertRows(conns: VmwConn[]) {
     resource: a.entityName,
     resource_type: a.entityType === 'HostSystem' ? 'node' : a.entityType === 'VirtualMachine' ? 'vm' : 'storage',
     resource_name: c.name,
-    message: `${a.name} (vCenter · ${a.entityName})`,
+    message: `${a.name} (${HV_META[kindOf(c)].manager} · ${a.entityName})`,
     current_value: 0,
     threshold: 0,
     unit: '',

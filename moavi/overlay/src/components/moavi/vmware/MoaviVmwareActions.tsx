@@ -14,10 +14,10 @@ import { useRBAC } from '@/contexts/RBACContext'
 import { useToast } from '@/contexts/ToastContext'
 
 import { useKo } from './MoaviVmwareParts'
-import { VMW_ALL_URL, type VmwVm } from './vmwareModel'
+import { HV_META, VMW_ALL_URL, type HvCaps, type HvKind, type VmwVm } from './vmwareModel'
 
 export type VmwAction = 'powerOn' | 'shutdownGuest' | 'rebootGuest' | 'suspend' | 'powerOff' | 'reset' | 'snapshot' | 'revertSnapshot' | 'removeSnapshot' | 'clone'
-export type VmwActionTarget = { connId: string; vm: Pick<VmwVm, 'mor' | 'name' | 'power' | 'tools'>; isVcenter: boolean; url?: string }
+export type VmwActionTarget = { connId: string; vm: Pick<VmwVm, 'mor' | 'name' | 'power' | 'tools'>; isVcenter: boolean; url?: string; kind?: HvKind; caps?: HvCaps | null }
 
 const PERM: Record<VmwAction, string> = {
   powerOn: 'vm.start', shutdownGuest: 'vm.stop', powerOff: 'vm.stop', rebootGuest: 'vm.restart', reset: 'vm.restart', suspend: 'vm.suspend',
@@ -27,7 +27,7 @@ const PERM: Record<VmwAction, string> = {
 const TXT = {
   ko: {
     powerOn: '켜기', shutdownGuest: '게스트 종료', rebootGuest: '게스트 재시작', suspend: '일시 정지', powerOff: '전원 끄기 (강제)', reset: '리셋 (강제 재시작)',
-    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: 'VMware 안에서 복제', migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', openVsphere: 'vSphere 에서 열기',
+    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', openVsphere: 'vSphere 에서 열기',
     vcenterOnly: 'vCenter', toProxmox: 'Proxmox 로', cancel: '취소', run: '실행', name: '이름', desc: '설명 (선택)',
     confirm: {
       powerOn: (n: string) => `${n} 을(를) 켭니다.`,
@@ -45,7 +45,7 @@ const TXT = {
   },
   en: {
     powerOn: 'Power on', shutdownGuest: 'Shut down guest', rebootGuest: 'Restart guest', suspend: 'Suspend', powerOff: 'Power off (hard)', reset: 'Reset (hard restart)',
-    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in VMware', migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', openVsphere: 'Open in vSphere',
+    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', openVsphere: 'Open in vSphere',
     vcenterOnly: 'vCenter', toProxmox: 'To Proxmox', cancel: 'Cancel', run: 'Run', name: 'Name', desc: 'Description (optional)',
     confirm: {
       powerOn: (n: string) => `Power on ${n}.`,
@@ -75,9 +75,10 @@ export function actionEnabled(a: VmwAction, t: VmwActionTarget): boolean {
   switch (a) {
     case 'powerOn': return !on
     case 'shutdownGuest': case 'rebootGuest': return on && t.vm.tools !== 'guestToolsNotRunning'
-    case 'suspend': case 'reset': return on
+    case 'suspend': return on && t.caps?.suspend !== false
+    case 'reset': return on
     case 'powerOff': return on || susp
-    case 'clone': return t.isVcenter
+    case 'clone': return t.caps ? t.caps.clone && (t.kind !== 'vmware' || t.isVcenter) : t.isVcenter
     default: return true
   }
 }
@@ -112,7 +113,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
     setBusy(true)
     setError(null)
     try {
-      const r = await fetch(`/api/v1/moavi/vmware/${encodeURIComponent(pending.target.connId)}/vms/${encodeURIComponent(pending.target.vm.mor)}`, {
+      const r = await fetch(`/api/v1/moavi/hv/${encodeURIComponent(pending.target.connId)}/vms/${encodeURIComponent(pending.target.vm.mor)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: pending.action, vmName: pending.target.vm.name, name: name.trim() || undefined, description: desc.trim() || undefined, snapshot: pending.snapshot?.mor }),
       })
@@ -121,7 +122,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
       setPending(null)
       showToast(j?.data?.state === 'running' ? L.running : L.done, 'success')
       void mutate(VMW_ALL_URL)
-      void mutate(`/api/v1/moavi/vmware/${pending.target.connId}/vms/${pending.target.vm.mor}`)
+      void mutate(`/api/v1/moavi/hv/${pending.target.connId}/vms/${pending.target.vm.mor}`)
       opts.onDone?.()
       // 게스트 종료·재시작처럼 vSphere 가 바로 끝내지 않는 작업은 조금 뒤 다시 읽음
       setTimeout(() => void mutate(VMW_ALL_URL), 8000)
@@ -142,6 +143,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
   )
 
   const t = menu?.target
+  const openUrl = t?.url ? HV_META[t.kind ?? 'vmware'].openPath?.(t.url) ?? null : null
   const element = (
     <>
       <Menu open={!!menu} onClose={() => setMenu(null)} anchorReference='anchorPosition' anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
@@ -149,7 +151,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
         {t && (['powerOn', 'shutdownGuest', 'rebootGuest', 'suspend', 'powerOff', 'reset'] as VmwAction[]).map(a => item(a, t))}
         {t && <Divider />}
         {t && item('snapshot', t)}
-        {t && item('clone', t, !t.isVcenter && <Typography sx={{ fontSize: 10, color: 'text.disabled', ml: 1 }}>{L.vcenterOnly}</Typography>)}
+        {t && t.caps?.clone !== false && item('clone', t, t.kind === 'vmware' && !t.isVcenter && <Typography sx={{ fontSize: 10, color: 'text.disabled', ml: 1 }}>{L.vcenterOnly}</Typography>)}
         {t && opts.onMigrate && hasPermission('vm.migrate') && <Divider />}
         {t && opts.onMigrate && hasPermission('vm.migrate') && (
           <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
@@ -157,17 +159,17 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
             <ListItemText primaryTypographyProps={{ fontSize: 13 }}>{L.migrate}</ListItemText>
           </MenuItem>
         )}
-        {t && opts.onReplica && hasPermission('vm.migrate') && (
+        {t && opts.onReplica && t.caps?.replica !== false && hasPermission('vm.migrate') && (
           <MenuItem onClick={() => { setMenu(null); opts.onReplica!(t) }} sx={{ fontSize: 13, color: '#0F6E56' }} data-testid='vmw-act-replica'>
             <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className='ri-shield-check-line' style={{ fontSize: 16 }} /></ListItemIcon>
             <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondary={L.replicaHint} secondaryTypographyProps={{ fontSize: 10.5 }}>{L.replica}</ListItemText>
           </MenuItem>
         )}
-        {t?.url && <Divider />}
-        {t?.url && (
-          <MenuItem component='a' href={`${t.url.replace(/\/$/, '')}/ui/`} target='_blank' rel='noopener noreferrer' onClick={() => setMenu(null)} sx={{ fontSize: 13 }}>
+        {openUrl && <Divider />}
+        {openUrl && (
+          <MenuItem component='a' href={openUrl} target='_blank' rel='noopener noreferrer' onClick={() => setMenu(null)} sx={{ fontSize: 13 }}>
             <ListItemIcon sx={{ minWidth: 28 }}><i className={ICON.openVsphere} style={{ fontSize: 16 }} /></ListItemIcon>
-            <ListItemText primaryTypographyProps={{ fontSize: 13 }}>{L.openVsphere}</ListItemText>
+            <ListItemText primaryTypographyProps={{ fontSize: 13 }}>{t?.kind && t.kind !== 'vmware' ? L.openManager(HV_META[t.kind].title) : L.openVsphere}</ListItemText>
           </MenuItem>
         )}
       </Menu>

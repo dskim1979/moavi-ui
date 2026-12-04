@@ -4156,9 +4156,9 @@ return (
       )}
 
       {/* MOAVI: VMware vSphere — Proxmox VE 바로 아래 같은 모양 (원래 MIGRATIONS 묶음에 있던 VMware 를 옮김, 보기 전용 모니터링) */}
-      {viewMode === 'tree' && (
-        <MoaviVmwareTreeSection extConns={externalHypervisors as any} selectedItemId={selectedItemId} search={search} onPick={id => { const sel = selectionFromItemId(id); if (sel) onSelect(sel) }} />
-      )}
+      {viewMode === 'tree' && (['vmware', 'xcpng', 'hyperv', 'nutanix'] as const).map(kind => (
+        <MoaviVmwareTreeSection key={kind} kind={kind} extConns={externalHypervisors as any} selectedItemId={selectedItemId} search={search} onPick={id => { const sel = selectionFromItemId(id); if (sel) onSelect(sel) }} />
+      ))}
 
       {/* ── Proxmox Storage Section ── Hidden for tenants on shared clusters
           to avoid leaking other tenants' VMID metadata via shared Ceph / NFS
@@ -4711,9 +4711,9 @@ return (
       )}
 
       {/* ── Migration Section ── */}
-      {viewMode === 'tree' && externalHypervisors.some(h => h.type !== 'vmware') && (() => {
-        // MOAVI: VMware 는 위 'VMware vSphere' 묶음에 — 여기는 다른 하이퍼바이저(Hyper-V·XCP-ng·Nutanix)만
-        const otherHypervisors = externalHypervisors.filter(h => h.type !== 'vmware')
+      {viewMode === 'tree' && externalHypervisors.length > 0 && (() => {
+        // MOAVI: VMware · XCP-ng · Hyper-V · Nutanix 는 위 하이퍼바이저 묶음에 — 여기는 이관 현황(머리줄)과 그 밖의 종류만
+        const otherHypervisors = externalHypervisors.filter(h => !['vmware', 'xcpng', 'hyperv', 'nutanix'].includes(h.type))
         const hypervisorConfig: Record<string, { label: string; icon: string; svgIcon?: string; vmIcon?: string; color: string }> = {
           vmware: { label: 'VMware ESXi', icon: 'ri-cloud-line', svgIcon: '/images/esxi-logo.svg', vmIcon: '/images/esxi-vm.svg', color: '#638C1C' },
           hyperv: { label: 'Microsoft Hyper-V', icon: 'ri-microsoft-line', svgIcon: '/images/hyperv-logo.svg', color: '#00BCF2' },
@@ -4757,7 +4757,7 @@ return (
           return acc
         }, {})
 
-        const totalExtVms = filteredHypervisors.reduce((acc, h) => acc + (h.vms?.length || 0), 0)
+        const totalExtVms = externalHypervisors.reduce((acc, h) => acc + (h.vms?.length || 0), 0) // MOAVI: 이관할 수 있는 전체
 
         // When search is active but nothing matches, skip the whole section
         // entirely. Avoids showing an empty "MIGRATIONS (0 hosts)" header.
@@ -4783,7 +4783,7 @@ return (
               <i className="ri-swap-box-line" style={{ fontSize: 14, opacity: 0.7 }} />
               <Typography variant="body2" sx={{ fontWeight: 700 }}><MT>MIGRATIONS</MT></Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({otherHypervisors.length} hosts{totalExtVms > 0 ? `, ${totalExtVms} VMs` : ''})
+                ({externalHypervisors.length} hosts{totalExtVms > 0 ? `, ${totalExtVms} VMs` : ''})
               </Typography>
             </Box>
             <Collapse in={!collapsedSections.has('migrate-ext')}>

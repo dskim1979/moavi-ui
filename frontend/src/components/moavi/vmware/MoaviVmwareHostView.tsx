@@ -7,7 +7,7 @@
 import { Box, Card, Chip, CircularProgress, Typography } from '@mui/material'
 
 import { AlarmList, connectionText, DatastoreList, ReadOnlyChip, SectionCard, UsageCard, useKo, useT, VmTable } from './MoaviVmwareParts'
-import { alarmsOfHost, datastoresOfHost, fmtBytes, fmtUptime, HOST_STATE_COLOR, hostState, pct, useVmwareAll, vmsOnHost, VMW_BLUE } from './vmwareModel'
+import { alarmsOfHost, datastoresOfHost, fmtBytes, fmtUptime, HOST_STATE_COLOR, HV_META, hostState, kindOf, pct, useVmwareAll, vmsOnHost, VMW_BLUE } from './vmwareModel'
 
 export default function MoaviVmwareHostView({ connId, hostMor, onOpenVm }: { connId: string; hostMor: string; onOpenVm?: (connId: string, vmMor: string) => void }) {
   const L = useT()
@@ -58,7 +58,7 @@ export default function MoaviVmwareHostView({ connId, hostMor, onOpenVm }: { con
             [L.status, <Box component='span' key='s' sx={{ color: ct.color }}>{ct.text}</Box>],
             [L.model, [h.vendor, h.model].filter(Boolean).join(' ') || '-'],
             [L.uptime, fmtUptime(h.uptimeS, ko)],
-            [L.belongs, [m.isVcenter ? 'vCenter' : 'ESXi', h.cluster ?? (m.isVcenter ? L.standalone : null)].filter(Boolean).join(' · ')],
+            [L.belongs, [kindOf(conn) === 'vmware' ? (m.isVcenter ? 'vCenter' : 'ESXi') : HV_META[kindOf(conn)].title, h.cluster ?? (m.isVcenter ? L.standalone : null)].filter(Boolean).join(' · ')],
           ].map(([k, v]) => (
             <Box key={String(k)} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.4, fontSize: 12 }}>
               <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{k}</Typography>

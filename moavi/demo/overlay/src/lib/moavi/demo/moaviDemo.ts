@@ -1332,7 +1332,7 @@ function vmwareDemo() {
       { key: 'alarm-8.datastore-12', entityType: 'Datastore', entity: 'datastore-12', entityName: 'ds-ssd02', alarm: 'alarm-8', name: 'Datastore usage on disk', status: 'yellow', time: ago(140), acknowledged: false },
     ],
   }
-  return { id: 'demo-esxi-001', name: 'ESXi Datacenter', ok: true, monitor }
+  return { id: 'demo-esxi-001', name: 'ESXi Datacenter', type: 'vmware', label: 'VMware vSphere', url: 'https://10.10.10.60', capabilities: { clone: false, suspend: true, guestOps: true, replica: true }, ok: true, monitor }
 }
 
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
@@ -1381,7 +1381,7 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   }
   if (!path.startsWith('/api/v1/moavi/')) return null
   // VMware VM 스냅샷 목록 (데모 — 만들기·지우기 같은 작업은 아래에서 막힘)
-  if (method === 'GET' && /^\/api\/v1\/moavi\/vmware\/demo-esxi-001\/vms\/vm-\d+$/.test(path)) {
+  if (method === 'GET' && /^\/api\/v1\/moavi\/hv\/demo-esxi-001\/vms\/vm-\d+$/.test(path)) {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
     return json({ data: { snapshots: path.endsWith('vm-103') ? [
       { mor: 'snapshot-31', name: 'before-patch-2026-11', description: 'Oracle 19.21 패치 전', created: ago(24 * 18), current: false, depth: 0 },
@@ -1412,8 +1412,8 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
       if (vmId) return json({ data: vmId === 'vm-103' ? rep : null })
       return json({ data: [rep] })
     }
-    case '/api/v1/moavi/vmware': return json({ data: [vmwareDemo()] })
-    case '/api/v1/moavi/vmware/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, ...c.monitor } }) }
+    case '/api/v1/moavi/hv': return json({ data: [vmwareDemo()] })
+    case '/api/v1/moavi/hv/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, type: 'vmware', ...c.monitor } }) }
     case '/api/v1/moavi/hardware': return json(hardwareList(en))
     case '/api/v1/moavi/hardware/alerts': return json(hardwareAlerts(en))
     case '/api/v1/moavi/vm-health': return json(vmHealth(url, en))

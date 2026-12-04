@@ -1,6 +1,6 @@
 'use client'
 
-// MOAVI 인벤토리 트리의 'VMware vSphere' 묶음 — Proxmox VE 묶음 바로 아래, 같은 모양
+// MOAVI 인벤토리 트리의 하이퍼바이저 묶음 (VMware vSphere · XCP-ng · Hyper-V · Nutanix AHV) — Proxmox VE 묶음 바로 아래, 같은 모양
 //  연결(vCenter·ESXi) → 클러스터 → 호스트(상태 점 · CPU%) → VM(켜짐 점). 원래 'MIGRATIONS' 묶음에 있던 VMware 를 이리로 옮김
 //  항목 id 는 원래 트리와 같은 규칙 (ext:<연결> · exthost:<연결>:<호스트 mor> · extvm:<연결>:<VM mor>) → 같은 선택·상세 화면
 //  현황을 아직 못 읽었으면 원래 VM 목록(이관용)으로 평평하게 보임
@@ -14,12 +14,10 @@ import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView'
 import { TreeItem } from '@mui/x-tree-view/TreeItem'
 
 import { useVmwareVmActions } from './MoaviVmwareActions'
-import { VMW_TAB_KEY, HOST_STATE_COLOR, hostState, hostsByCluster, pct, useVmwareAll, type VmwConn } from './vmwareModel'
+import { VMW_TAB_KEY, HOST_STATE_COLOR, HV_META, hostState, hostsByCluster, pct, useVmwareAll, type HvKind, type VmwConn } from './vmwareModel'
 
 type ExtConn = { id: string; name: string; type: string; vms?: Array<{ vmid: string; name: string; status: string }>; vmsLoading?: boolean; vmsLoadError?: string }
 
-const EXPANDED_KEY = 'moavi.vmwTree.expanded'
-const COLLAPSED_KEY = 'moavi.vmwTree.collapsed'
 
 const readLs = (k: string) => {
   try { return localStorage.getItem(k) } catch { return null }
@@ -33,11 +31,11 @@ const dot = (color: string, glow = false) => (
 )
 const vmDot = (power: string) => (power === 'poweredOn' || power === 'running' ? '#4caf50' : power === 'suspended' || power === 'paused' ? '#ed6c02' : '#f44336')
 
-function VmLabel({ name, power }: { name: string; power: string }) {
+function VmLabel({ name, power, icon }: { name: string; power: string; icon?: string }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
       <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 14, height: 14, flexShrink: 0 }}>
-        <img src='/images/esxi-vm.svg' alt='' width={14} height={14} style={{ opacity: 0.7 }} />
+        {icon ? <img src={icon} alt='' width={14} height={14} style={{ opacity: 0.7 }} /> : <i className='ri-computer-line' style={{ fontSize: 14, opacity: 0.7 }} />}
         {dot(vmDot(power), power === 'poweredOn' || power === 'running')}
       </Box>
       <span style={{ fontSize: 13 }}>{name}</span>
@@ -45,7 +43,8 @@ function VmLabel({ name, power }: { name: string; power: string }) {
   )
 }
 
-export default function MoaviVmwareTreeSection({ extConns, selectedItemId, search, onPick }: {
+export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, selectedItemId, search, onPick }: {
+  kind?: HvKind
   /** 원래 트리가 읽은 외부 하이퍼바이저 연결 (여기서는 VMware 만 씀) */
   extConns: ExtConn[]
   selectedItemId: string | null | undefined
@@ -53,7 +52,9 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
   onPick: (itemId: string) => void
 }) {
   const theme = useTheme()
-  const vmwareConns = useMemo(() => extConns.filter(c => c.type === 'vmware'), [extConns])
+  const meta = HV_META[kind]
+  const EXPANDED_KEY = `moavi.hvTree.${kind}.expanded`, COLLAPSED_KEY = `moavi.hvTree.${kind}.collapsed`
+  const vmwareConns = useMemo(() => extConns.filter(c => c.type === kind), [extConns, kind])
   const { conns } = useVmwareAll(vmwareConns.length > 0)
   const byId = useMemo(() => new Map<string, VmwConn>(conns.map(c => [c.id, c])), [conns])
   const actions = useVmwareVmActions({
@@ -71,7 +72,7 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
   useEffect(() => {
     setCollapsed(readLs(COLLAPSED_KEY) === '1')
     try { setExpanded(JSON.parse(readLs(EXPANDED_KEY) || '[]')) } catch { setExpanded([]) }
-  }, [])
+  }, [COLLAPSED_KEY, EXPANDED_KEY])
 
   const q = search.trim().toLowerCase()
   const match = (s: string) => !q || s.toLowerCase().includes(q)
@@ -96,7 +97,7 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
       if (q) autoOpen.push(`ext:${c.id}`)
       return (
         <TreeItem key={c.id} itemId={`ext:${c.id}`} label={<ConnLabel name={c.name} loading={c.vmsLoading || (!vc && !c.vmsLoadError)} error={vc?.error || c.vmsLoadError} count={`(${c.vms?.length ?? 0})`} />}>
-          {vms.map(v => <TreeItem key={v.vmid} itemId={`extvm:${c.id}:${v.vmid}`} label={<VmLabel name={v.name || v.vmid} power={v.status} />} />)}
+          {vms.map(v => <TreeItem key={v.vmid} itemId={`extvm:${c.id}:${v.vmid}`} label={<VmLabel name={v.name || v.vmid} power={v.status} icon={meta.vmIcon} />} />)}
         </TreeItem>
       )
     }
@@ -120,8 +121,8 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
           }>
             {vms.map(v => (
               <TreeItem key={v.mor} itemId={`extvm:${c.id}:${v.mor}`} data-testid={`vmw-tree-vm-${v.mor}`}
-                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); actions.openAt(e.clientX, e.clientY, { connId: c.id, vm: v, isVcenter: m.isVcenter, url: vc?.url }) }}
-                label={<VmLabel name={v.name} power={v.power} />} />
+                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); actions.openAt(e.clientX, e.clientY, { connId: c.id, vm: v, isVcenter: m.isVcenter, url: vc?.url, kind, caps: vc?.capabilities }) }}
+                label={<VmLabel name={v.name} power={v.power} icon={meta.vmIcon} />} />
             ))}
           </TreeItem>
         )
@@ -153,14 +154,14 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
 
   return (
     <>
-      <Box onClick={() => { const n = !collapsed; setCollapsed(n); writeLs(COLLAPSED_KEY, n ? '1' : '0') }} data-testid='vmw-tree-header' sx={{
+      <Box onClick={() => { const n = !collapsed; setCollapsed(n); writeLs(COLLAPSED_KEY, n ? '1' : '0') }} data-testid={`hv-tree-header-${kind}`} sx={{
         display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, cursor: 'pointer',
         bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', borderTop: '1px solid', borderBottom: '1px solid', borderColor: 'divider',
         '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)' },
       }}>
         <i className={collapsed ? 'ri-add-line' : 'ri-subtract-line'} style={{ fontSize: 14, opacity: 0.7 }} />
-        <img src='/images/esxi-logo.svg' alt='' width={14} height={14} />
-        <Typography variant='body2' sx={{ fontWeight: 700 }}>VMware vSphere</Typography>
+        <img src={meta.logo} alt='' width={14} height={14} />
+        <Typography variant='body2' sx={{ fontWeight: 700 }}>{meta.title}</Typography>
         <Typography variant='caption' sx={{ color: 'text.secondary' }}>({hostCount} hosts, {vmCount} VMs)</Typography>
       </Box>
       <Collapse in={!collapsed}>

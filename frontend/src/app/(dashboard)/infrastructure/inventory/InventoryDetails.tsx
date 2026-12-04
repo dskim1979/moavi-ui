@@ -4120,7 +4120,7 @@ return vm?.isCluster ?? false
             return (
               <>
               {/* MOAVI: VMware 연결이면 호스트 사용량 · 데이터스토어 · vCenter 경보 (보기 전용 모니터링) */}
-              {(data.esxiHostInfo.hostType === 'vmware' || isVcenter) && selection?.type === 'ext' && (
+              {(data.esxiHostInfo.hostType === 'vmware' || isVcenter || isXcpng || isHyperv || isNutanix) && selection?.type === 'ext' && (
                 <MoaviVmwareConnPanel connId={selection.id} onOpenHost={(connId, hostMor) => onSelect?.({ type: 'exthost', id: `${connId}:${hostMor}` } as any)} />
               )}
               {/* Stats cards */}
@@ -4911,7 +4911,7 @@ return vm?.isCluster ?? false
               </Stack>
             )
             // MOAVI: VMware VM 은 VMware 처럼 상태가 먼저 — 요약 · 스냅샷 · Proxmox 이관(위 원래 화면) 탭
-            return (vm.hostType === 'vmware' || vm.hostType === 'vcenter') && selection?.type === 'extvm' ? (
+            return ['vmware', 'vcenter', 'xcpng', 'hyperv', 'nutanix'].includes(vm.hostType) && selection?.type === 'extvm' ? (
               <MoaviVmwareVmView
                 connId={selection.id.split(':')[0]}
                 vmMor={selection.id.split(':').slice(1).join(':')}

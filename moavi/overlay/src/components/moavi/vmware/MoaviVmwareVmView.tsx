@@ -12,7 +12,7 @@ import { Box, Button, Card, Chip, CircularProgress, Tab, Tabs, Typography } from
 import { ActionButton, actionEnabled, useVmwareVmActions, type VmwActionTarget } from './MoaviVmwareActions'
 import { ReplicaPanel } from './MoaviVmwareReplica'
 import { AlarmList, powerLabel, SectionCard, UsageCard, useKo, useT } from './MoaviVmwareParts'
-import { fmtBytes, fmtUptime, pct, useVmwareAll, vmCpuPct, vmMemPct, VMW_TAB_KEY } from './vmwareModel'
+import { fmtBytes, fmtUptime, kindOf, pct, useVmwareAll, vmCpuPct, vmMemPct, VMW_TAB_KEY } from './vmwareModel'
 
 const TXT = {
   ko: { summary: '요약', snapshots: '스냅샷', replica: 'Proxmox 복제', migrate: 'Proxmox 이관', disk: '디스크', info: 'VM 정보', hw: '하드웨어', guestOs: '게스트 OS', ip: 'IP', tools: 'VMware Tools', host: '호스트', toolsOn: '실행 중', toolsOff: '실행 안 됨', disks: (n: number, s: string) => `${n}개 · 할당 ${s}`, nics: (n: number) => `${n}개`, dsList: '데이터스토어', more: '작업', take: '스냅샷 만들기', revert: '되돌리기', del: '지우기', noSnap: '스냅샷이 없습니다', current: '현재', start: '켜기', stop: '종료', restart: '재시작', snapCount: (n: number) => `${n}개` },
@@ -48,7 +48,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
   const m = conn?.monitor
   const v = m?.vms.find(x => x.mor === vmMor)
   const actions = useVmwareVmActions({ onMigrate: () => setTab('migrate'), onReplica: () => setTab('replica') })
-  const snapKey = tab === 'snapshots' ? `/api/v1/moavi/vmware/${connId}/vms/${vmMor}` : null
+  const snapKey = tab === 'snapshots' ? `/api/v1/moavi/hv/${connId}/vms/${vmMor}` : null
   const snaps = useSWR<{ data: { snapshots: Array<{ mor: string; name: string; description: string; created: string; current: boolean; depth: number }> } }>(snapKey, fetchJson, { revalidateOnFocus: false })
 
   // 현황을 못 읽으면 원래 이관 화면만
@@ -62,7 +62,8 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
   const p = powerLabel(v.power, P)
   const alarms = m.alarms.filter(a => a.entity === v.mor)
   const dsNames = v.datastores.map(d => m.datastores.find(x => x.mor === d)?.name ?? d)
-  const target: VmwActionTarget = { connId, vm: v, isVcenter: m.isVcenter, url: conn?.url }
+  const target: VmwActionTarget = { connId, vm: v, isVcenter: m.isVcenter, url: conn?.url, kind: kindOf(conn), caps: conn?.capabilities }
+  const canReplica = conn?.capabilities?.replica !== false
   const kv = (k: string, val: ReactNode) => (
     <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.4 }}>
       <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0 }}>{k}</Typography>
@@ -86,7 +87,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
       <Tabs value={tab} onChange={(_e, t) => setTab(t)} sx={{ minHeight: 36, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 36, py: 0, fontSize: 13, textTransform: 'none' } }}>
         <Tab value='summary' label={L.summary} />
         <Tab value='snapshots' label={L.snapshots} />
-        <Tab value='replica' label={L.replica} data-testid='vmw-tab-replica' sx={{ color: '#0F6E56' }} />
+        {canReplica && <Tab value='replica' label={L.replica} data-testid='vmw-tab-replica' sx={{ color: '#0F6E56' }} />}
         <Tab value='migrate' label={L.migrate} data-testid='vmw-tab-migrate' />
       </Tabs>
 
@@ -145,7 +146,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
         </Card>
       )}
 
-      {tab === 'replica' && <ReplicaPanel connId={connId} vm={{ mor: v.mor, name: v.name }} />}
+      {tab === 'replica' && canReplica && <ReplicaPanel connId={connId} vm={{ mor: v.mor, name: v.name }} />}
 
       {tab === 'migrate' && <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>{migration}</Box>}
 

@@ -1,5 +1,5 @@
-// MOAVI VMware VM 관리 — GET: 스냅샷 목록 / POST: 작업(전원·스냅샷·VMware 안 복제). 작업마다 MOAVI 권한 확인 + 감사 기록
-// moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/vmware/[id]/vms/[vmid]/ 로 복사합니다. 수정은 moavi/overlay 에서.
+// MOAVI 다른 하이퍼바이저 통합 — VM 관리: GET 스냅샷 목록 / POST 작업(전원·스냅샷·하이퍼바이저 안 복제). MOAVI 권한 확인 + 감사 기록
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/hv/[id]/vms/[vmid]/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from 'next/server'
 
@@ -7,8 +7,8 @@ import { getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
 import { auditResource, type AuditAction } from '@/lib/audit'
 import { requestIsEnglish } from '@/lib/moavi/i18n'
-import { forgetVmwareMonitor, VMW_CONN_SELECT, withVmwareSession } from '@/lib/moavi/vmware/service'
-import { listSnapshots, runVmAction, VM_ACTIONS, VmwareActionError, type VmAction } from '@/lib/moavi/vmware/actions'
+import { forgetHvMonitor, HV_CONN_SELECT, HV_KINDS, providerOf } from '@/lib/moavi/hv'
+import { VM_ACTIONS, VmwareActionError, type VmAction } from '@/lib/moavi/vmware/actions'
 
 export const runtime = 'nodejs'
 
@@ -23,7 +23,7 @@ const AUDIT: Record<VmAction, AuditAction> = {
 
 async function connOf(id: string) {
   const prisma = await getSessionPrisma()
-  return prisma.connection.findFirst({ where: { id, type: 'vmware' }, select: VMW_CONN_SELECT })
+  return prisma.connection.findFirst({ where: { id, type: { in: HV_KINDS } }, select: HV_CONN_SELECT })
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; vmid: string }> }) {
@@ -31,10 +31,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (denied) return denied
   const { id, vmid } = await params
   const conn = await connOf(id)
-  if (!conn) return NextResponse.json({ error: 'VMware connection not found' }, { status: 404 })
+  const p = conn && providerOf(conn.type)
+  if (!conn || !p) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })
   try {
-    const snapshots = await withVmwareSession(conn, s => listSnapshots(s, vmid))
-    return NextResponse.json({ data: { snapshots } })
+    return NextResponse.json({ data: { snapshots: await p.snapshots(conn as any, vmid) } })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 })
   }
@@ -49,17 +49,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (denied) return denied
   const { id, vmid } = await params
   const conn = await connOf(id)
-  if (!conn) return NextResponse.json({ error: 'VMware connection not found' }, { status: 404 })
+  const p = conn && providerOf(conn.type)
+  if (!conn || !p) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })
   const vmName = String(body?.vmName || vmid).slice(0, 120)
-  const details = { source: 'vmware', connection: conn.name, action, ...(body?.name ? { name: body.name } : {}), ...(body?.snapshot ? { snapshot: body.snapshot } : {}) }
+  const details = { source: conn.type, connection: conn.name, action, ...(body?.name ? { name: body.name } : {}), ...(body?.snapshot ? { snapshot: body.snapshot } : {}) }
   try {
-    const state = await withVmwareSession(conn, s => runVmAction(s, vmid, { action, name: body?.name, snapshot: body?.snapshot, description: body?.description }, en))
-    forgetVmwareMonitor(conn.id)
-    await auditResource(AUDIT[action], 'vms', 'vmware-vm', `${conn.id}:${vmid}`, vmName, details).catch(() => {})
+    const state = await p.action(conn as any, vmid, { action, name: body?.name, snapshot: body?.snapshot, description: body?.description }, en)
+    forgetHvMonitor(conn.id)
+    await auditResource(AUDIT[action], 'vms', `${conn.type}-vm`, `${conn.id}:${vmid}`, vmName, details).catch(() => {})
     return NextResponse.json({ data: { state } })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    await auditResource(AUDIT[action], 'vms', 'vmware-vm', `${conn.id}:${vmid}`, vmName, details, 'failure', msg).catch(() => {})
+    await auditResource(AUDIT[action], 'vms', `${conn.type}-vm`, `${conn.id}:${vmid}`, vmName, details, 'failure', msg).catch(() => {})
     const code = e instanceof VmwareActionError ? e.code : 'fault'
     return NextResponse.json({ error: msg, code }, { status: code === 'input' ? 400 : code === 'restricted' || code === 'state' ? 409 : 502 })
   }
