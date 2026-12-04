@@ -17,6 +17,19 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 라이선스는 설치 후 화면의 **설정 > 라이선스**에서 활성화합니다 (`--license` 옵션은 `.env` 에 기록만 합니다).
 설치가 끝나면 `https://<서버 주소>` 에 접속해 첫 관리자 계정을 만듭니다.
 
+## Community 에디션 (무료, 설치 코드 없이)
+
+설치 코드 없이 **엔진 없이** 화면만 설치합니다. 무료 기능(인벤토리·VM 운영·콘솔·스토리지·네트워크·백업 콘솔·하드웨어 감시 등)으로 동작합니다.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --community
+```
+
+- 엔진이 없으므로 30일 평가판, 유료 기능(경보·보고서·RBAC·DRS 등), sFlow 수집·방화벽 로그 수신은 없습니다. 모든 계정이 관리자 권한을 가집니다 (권한 관리는 유료 기능).
+- 업그레이드: `--upgrade` 만 주면 엔진 없이 그대로 올라갑니다.
+- **Standard·Enterprise 로 바꾸기**: 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤, 화면의 **설정 > 라이선스**에서 활성화합니다 (설정·데이터 유지).
+- 평가판(30일, 모든 기능)을 써 보려면 Community 설치 코드를 받아 `--code` 로 설치합니다 (support@makussystems.co.kr, 무료).
+
 ## HTTPS
 
 기본으로 HTTPS(443)로 설치되고, HTTP(80) 접속은 HTTPS 로 넘어갑니다. 3000 포트는 서버 내부에서만 쓰입니다.

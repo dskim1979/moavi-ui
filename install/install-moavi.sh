@@ -7,6 +7,8 @@ set -e
 # 신규 설치:
 #   curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드>
 #   (예전 방식) … | sudo bash -s -- --token <설치 토큰>
+#   Community(무료, 코드 없이): … | sudo bash -s -- --community   — 엔진 없이 화면만 (유료 기능·평가판·sFlow 수집 없음)
+#     나중에 Standard·Enterprise 로: --upgrade --code <설치 코드> 로 엔진을 더한 뒤 설정 > 라이선스에서 활성화 (설정·데이터 유지)
 # 업그레이드 (.env·데이터 유지, 이미지/compose 갱신):
 #   curl -fsSL …/install-moavi.sh | sudo bash -s -- --upgrade [--version 1.0.1]
 #   - 라이선스를 활성화한 설치: 라이선스로 MOAVI 포털에 인증해 엔진을 받음 (코드·토큰 필요 없음)
@@ -28,7 +30,7 @@ set -e
 MOAVI_VERSION_DEFAULT="1.1.0"       # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미지 받기 전용 읽기 토큰)
-MOAVI_INSTALL_BASE="https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install"
+MOAVI_INSTALL_BASE="${MOAVI_INSTALL_BASE:-https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install}"   # 시험: 다른 브랜치의 compose 로
 # MOAVI 포털 (일회용 설치 코드·라이선스로 엔진 이미지를 내려줌) — 비어 있으면 포털 방식을 쓰지 않음 (예전 설치 토큰만)
 #   시험할 때는 환경변수 MOAVI_PORTAL_URL 이나 --portal <주소> 로 바꿀 수 있음
 MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL:-https://partner.makussystems.co.kr}"
@@ -146,6 +148,7 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --token|--moavi-token) MOAVI_TOKEN="$2"; shift 2 ;;
         --code)        MOAVI_CODE="$2"; shift 2 ;;
+        --community)   COMMUNITY=true; shift ;;
         --portal)      MOAVI_PORTAL_URL="${2%/}"; shift 2 ;;
         --license)     LICENSE_KEY="$2"; shift 2 ;;
         --version)     MOAVI_VERSION="$2"; VERSION_GIVEN=true; shift 2 ;;
@@ -209,6 +212,9 @@ get_env() { grep "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2-; }
 # ============================================
 # 우선순위: 격리망 > --code > --token > (업그레이드) 활성화한 라이선스 > (업그레이드) .env 에 남은 예전 토큰
 resolve_engine_mode() {
+    # Community(엔진 없이): --community 로 설치했거나, 그렇게 설치된 것을 코드 없이 업그레이드
+    if [ "$UPGRADE_MODE" = "true" ] && [ -z "$MOAVI_CODE" ] && [ -z "$MOAVI_TOKEN" ] && [ "$(get_env MOAVI_ENGINE)" = "off" ]; then COMMUNITY=true; fi
+    if [ "$COMMUNITY" = "true" ] && [ -z "$MOAVI_CODE" ] && [ -z "$MOAVI_TOKEN" ]; then ENGINE_MODE=none; EDITION=community; return 0; fi
     if [ "$OFFLINE" = "true" ]; then ENGINE_MODE=offline; return 0; fi
     MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL%/}"
     if [ -n "$MOAVI_CODE" ]; then
@@ -444,6 +450,10 @@ check_registry() {
         log_info "격리망 설치 — 토큰 확인 생략 (번들 이미지 사용)"
         return 0
     fi
+    if [ "$ENGINE_MODE" = "none" ]; then
+        log_info "Community(엔진 없이) — 엔진을 받지 않습니다 (공개 이미지만)"
+        return 0
+    fi
 
     if [ "$ENGINE_MODE" = "code" ] || [ "$ENGINE_MODE" = "license" ]; then
         # 포털에 닿는지만 확인 (설치 코드는 5단계에서 씀 — 중간에 실패해도 코드가 사라지지 않게)
@@ -585,6 +595,10 @@ authenticate_registry() {
         log_info "격리망 설치 — 레지스트리를 쓰지 않습니다 (번들 이미지 사용)"
         return 0
     fi
+    if [ "$ENGINE_MODE" = "none" ]; then
+        log_info "공개 이미지만 로그인 없이 받습니다 (Community, 엔진 없음)"
+        return 0
+    fi
     if [ "$ENGINE_MODE" != "token" ]; then
         log_info "공개 이미지는 로그인 없이 받고, 엔진은 MOAVI 포털에서 받습니다"
         return 0
@@ -666,7 +680,11 @@ EOF
 EOF
         # sFlow(6343/udp)·방화벽 로그 전달기(6344/tcp)는 모든 판에서 engine 이 받음 (docker-compose.yml) — frontend 에는 넣지 않음
     fi
-    [ "$HTTPS" = "true" ] || sed -i "s/^services:$/services: {}/" docker-compose.moavi.yml
+    # Community(엔진 없이): 엔진 서비스를 끔 — 켜지 않는 profile 을 달아 'docker compose up' 에서 빠짐 (기본 compose 는 그대로)
+    if [ "$ENGINE_MODE" = "none" ]; then
+        printf '  engine:\n    profiles: ["moavi-engine-off"]\n' >> docker-compose.moavi.yml
+    fi
+    [ "$HTTPS" = "true" ] || [ "$ENGINE_MODE" = "none" ] || sed -i "s/^services:$/services: {}/" docker-compose.moavi.yml
     log_success "compose 구성 저장"
 }
 
@@ -832,9 +850,10 @@ LICENSE_KEY=${LICENSE_KEY:-}
 
 $([ "$ENGINE_MODE" = "token" ] && printf '# (예전 방식) MOAVI 설치 토큰 — 엔진 이미지 받기, 업그레이드 때 사용\nMOAVI_GHCR_TOKEN=%s\n' "$MOAVI_TOKEN")
 
-# 엔진 (moavi-engine — 화면과 엔진이 같은 API 키를 씀)
-ORCHESTRATOR_URL=http://engine:8080
+# 엔진 (moavi-engine — 화면과 엔진이 같은 API 키를 씀). Community(엔진 없이)는 비움 → 화면이 Community 로 동작
+ORCHESTRATOR_URL=$([ "$ENGINE_MODE" = "none" ] || echo "http://engine:8080")
 ORCHESTRATOR_API_KEY=$ORCHESTRATOR_API_KEY
+MOAVI_ENGINE=$([ "$ENGINE_MODE" = "none" ] && echo off || echo on)
 
 # 방화벽 로그 전달기: Proxmox 노드가 로그를 보낼 이 서버 주소 (서버 주소가 바뀌면 고침)
 MOAVI_HOST_IPS=$HOST_IP
@@ -882,7 +901,13 @@ upgrade_moavi() {
         set_env ORCHESTRATOR_API_KEY "$(openssl rand -hex 32)"
     fi
     # orchestrator → moavi-engine: 화면이 부르는 주소 (예전 값 http://orchestrator:8080 을 바꿈)
-    set_env ORCHESTRATOR_URL "http://engine:8080"
+    if [ "$ENGINE_MODE" = "none" ]; then
+        set_env ORCHESTRATOR_URL ""
+        set_env MOAVI_ENGINE off
+    else
+        set_env ORCHESTRATOR_URL "http://engine:8080"
+        set_env MOAVI_ENGINE on
+    fi
     # 방화벽 로그 전달기 받는 주소: 없으면 이 서버의 첫 번째 IP (관리자가 넣은 값은 유지)
     if [ -z "$(get_env MOAVI_HOST_IPS)" ]; then
         local host_ip
@@ -1019,7 +1044,10 @@ start_and_wait() {
     spinner $wait_pid "frontend 기동 중..."
     wait $wait_pid || log_error "frontend가 5분 안에 기동하지 않았습니다. 확인: cd $INSTALL_DIR && docker compose logs frontend"
 
-    # 엔진은 모든 판에 있음 (라이선스 판정·유료 기능)
+    # 엔진은 Community(엔진 없이) 말고는 모든 판에 있음 (라이선스 판정·유료 기능)
+    if [ "$ENGINE_MODE" = "none" ]; then
+        docker rm -f moavi-engine >> "$LOG_FILE" 2>&1 || true
+    else
     (
         for _ in $(seq 150); do
             [ "$(docker inspect --format='{{.State.Health.Status}}' moavi-engine 2>/dev/null)" = "healthy" ] && exit 0
@@ -1030,6 +1058,7 @@ start_and_wait() {
     wait_pid=$!
     spinner $wait_pid "engine 기동 중..."
     wait $wait_pid || log_error "engine이 5분 안에 기동하지 않았습니다. 확인: cd $INSTALL_DIR && docker compose logs engine"
+    fi
 
     if [ "$HTTPS" = "true" ]; then
         # nginx 는 시작할 때 찾은 frontend 주소를 계속 씀 → frontend 가 새로 만들어져 내부 주소가 바뀌면 502
@@ -1073,7 +1102,12 @@ print_summary() {
     fi
 
     # 라이선스는 엔진이 판정 (모든 판 같음) — 신규 설치 때만 안내
-    if [ "$UPGRADE_MODE" != "true" ]; then
+    if [ "$ENGINE_MODE" = "none" ]; then
+        echo -e "    ${BOLD}Community (엔진 없이)${NC} — 무료 기능으로 동작합니다 (평가판·유료 기능·sFlow 수집 없음)"
+        echo -e "      Standard·Enterprise 로: 설치 코드를 받아 ${BOLD}--upgrade --code <설치 코드>${NC} 로 엔진을 더한 뒤 설정 > 라이선스에서 활성화 (설정·데이터 유지)"
+        echo -e "    ${DIM}구매 문의: sales@makussystems.co.kr${NC}"
+        echo ""
+    elif [ "$UPGRADE_MODE" != "true" ]; then
         echo -e "    ${YELLOW}${BOLD}!${NC} ${YELLOW}처음 30일은 평가판(모든 기능)이고, 그 뒤 라이선스가 없으면 커뮤니티 기능만 동작합니다${NC}"
         echo -e "      화면의 ${BOLD}설정 > 라이선스${NC}에서 MOAVI 라이선스를 활성화하세요"
         [ -z "$LICENSE_KEY" ] || echo -e "      ${DIM}--license 로 준 키는 .env 에 기록만 됩니다 — 화면에서 활성화하세요${NC}"
