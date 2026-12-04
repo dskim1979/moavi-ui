@@ -9,8 +9,13 @@ export type ReplicaState = {
   version: 1
   targetVmid: number
   disks: ReplicaDisk[]
-  /** 원본 VM 구성 (남긴 디스크만) — 장애 시 켜기가 원본 없이 Proxmox VM 을 꾸미는 데 씀 */
-  vmConfig: EsxiVmConfig
+  /** 어느 엔진의 복제인지 (없으면 vmware) */
+  engine?: "vmware" | "xcpng"
+  /** 원본 VM 구성 (남긴 디스크만) — 장애 시 켜기가 원본 없이 Proxmox VM 을 꾸미는 데 씀 (VMware: EsxiVmConfig, XCP-ng: XoVmConfig) */
+  vmConfig: EsxiVmConfig | any
+  /** XCP-ng: 다음 차이의 기준이 되는 스냅샷 (풀에 남겨 둠) · 우리가 켠 CBT 의 VDI */
+  baselineSnapshotRef?: string
+  cbtEnabledRefs?: string[]
   cbtEnabledByUs: boolean
   copyRateBytesPerSec?: number
   firstCopyAt?: string

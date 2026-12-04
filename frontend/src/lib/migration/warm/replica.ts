@@ -1,4 +1,4 @@
-// MOAVI: Proxmox 로 복제 — VMware VM 은 그대로 운영하고, Proxmox 에 꺼진 예비본을 주기적으로 맞춰 둠
+// MOAVI: Proxmox 로 복제 — VMware · XCP-ng VM 은 그대로 운영하고, Proxmox 에 꺼진 예비본을 주기적으로 맞춰 둠
 //
 //  웜 이관 엔진(warm-pipeline.ts)을 그대로 쓰되 전환하지 않음 (cutoverMode "manual" + replica: true).
 //  이관과 다른 점 — 여기 있는 것:
@@ -17,6 +17,8 @@ import { pveFetch } from "@/lib/proxmox/client"
 import { executeSSH, shellEscape } from "@/lib/ssh/exec"
 import type { SshTarget } from "@/lib/ssh/node-endpoint-core"
 import { describeHardwareChanges, isWindowsVm, mapEsxiToPveConfig, withoutVirtioChoices, type PveVmCreateParams } from "../configMapper"
+import { isWindowsXoVm, mapXoToPveConfig } from "../xcpngConfigMapper"
+import { neutralizeXenPvDrivers, xenPvLogLine } from "../xen-pv-drivers"
 import { diskDriveOptions } from "../target-overrides"
 import type { AllocatedVolume } from "../pvesm-alloc"
 import { getNodeSshEndpointForMigration } from "../pve-tasks"
@@ -147,7 +149,7 @@ export async function resumeReplicaJobs(prisma: Pick<PrismaClient, "migrationJob
 export type FailoverOptions = { networkDown: boolean }
 
 /**
- * 장애 시 Proxmox 에서 켜기 — 원본(VMware)에 한 번도 닿지 않음
+ * 장애 시 Proxmox 에서 켜기 — 원본(VMware · XCP-ng)에 한 번도 닿지 않음
  *  마지막 복제본 볼륨을 다시 장치로 → (선택) 게스트 변환 → 디스크 연결 → (선택) 네트워크 끊은 채로 → 부팅
  *  돌고 있는 복제 파이프라인 안에서 부를 때는 inPipeline (작업 등록·볼륨 매핑을 파이프라인 것으로)
  */
@@ -169,15 +171,20 @@ export async function runReplicaFailover(a: {
   try {
     await updateJob(jobId, "cutover", { currentStep: "failover", progress: 95, error: null })
     await appendStep(jobId, "cutover", "Failover (Proxmox replica)")
-    await appendLog(jobId, `Failover: starting the Proxmox replica of the last sync (${st.lastSyncAt ?? st.firstCopyAt ?? "?"}) without touching the VMware source${a.options.networkDown ? ", network links down" : ""}`, "warn")
+    await appendLog(jobId, `Failover: starting the Proxmox replica of the last sync (${st.lastSyncAt ?? st.firstCopyAt ?? "?"}) without touching the source hypervisor${a.options.networkDown ? ", network links down" : ""}`, "warn")
 
     const pveConn = await getConnectionById(c.targetConnectionId)
     nodeIp = await getNodeSshEndpointForMigration(prisma as any, c.targetConnectionId, c.targetNode, (pveConn as any).baseUrl)
     const vmConfig = st.vmConfig
     const targetVmid = st.targetVmid
+    const xcp = st.engine === "xcpng"
     const overrides = { hardware: c.hardware, nics: c.nics, networkMap: c.networkMap, macPolicy: c.macPolicy }
     const buses = st.disks.map(d => d.bus) as any[]
-    const pveParams = mapEsxiToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, overrides, { buses })
+    // 엔진마다 원본 구성 → Proxmox VM 구성
+    const paramsFor = (converted: boolean): PveVmCreateParams => xcp
+      ? mapXoToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, { ...(converted && { guestConverted: true }), macPolicy: c.macPolicy })
+      : mapEsxiToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, overrides, { buses, ...(converted && { guestConverted: true }) })
+    const pveParams = paramsFor(false)
 
     // 볼륨 → 장치
     for (const d of st.disks) volumes.push(await mapExistingBlockVolume(c.targetConnectionId, nodeIp, d.volumeId))
@@ -188,26 +195,33 @@ export async function runReplicaFailover(a: {
     }
 
     // 게스트 변환 (원본이 없으니 고정 IP 는 읽지 못함)
-    const isWindows = isWindowsVm(vmConfig)
+    const isWindows = xcp ? isWindowsXoVm(vmConfig) : isWindowsVm(vmConfig)
     let bootParams: PveVmCreateParams = pveParams
     let converted = false
     if (c.convertGuest !== false) {
       await updateJob(jobId, "cutover", { currentStep: "guest_conversion", progress: 96 })
       const result = await convertGuestAtCutover({
         jobId, connectionId: c.targetConnectionId, nodeIp,
-        name: vmConfig.name, firmware: (vmConfig.firmware === "efi" ? "efi" : "bios"), isWindows, guestOs: vmConfig.guestOS, memoryMB: vmConfig.memoryMB, staticIps: [],
-        nics: guestNicsFromNets(pveParams.nets, i => { const slot = vmConfig.nics[i]?.pciSlot; return slot ? [`ens${slot}`] : [] }),
+        name: vmConfig.name, firmware: (vmConfig.firmware === "efi" || vmConfig.firmware === "uefi" ? "efi" : "bios"), isWindows, guestOs: vmConfig.guestOS, memoryMB: vmConfig.memoryMB, staticIps: [],
+        nics: guestNicsFromNets(pveParams.nets, i => {
+          if (xcp) {
+            const device = [...(vmConfig.networks ?? [])].sort((a: any, b: any) => Number(a.device) - Number(b.device))[i]?.device
+            return /^\d+$/.test(device ?? "") ? [`eth${device}`, `enX${device}`] : []
+          }
+          const slot = vmConfig.nics?.[i]?.pciSlot
+          return slot ? [`ens${slot}`] : []
+        }),
         devices: volumes.map(v => v.devicePath),
         log: (msg, level) => appendLog(jobId, msg, level), isCancelled: () => false,
       } as any)
       if (result.converted) {
         converted = true
-        bootParams = mapEsxiToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, overrides, { buses, guestConverted: true })
+        bootParams = paramsFor(true)
         await appendLog(jobId, `Guest converted${result.os ? ` (${result.os})` : ""}: VirtIO drivers installed`, "success")
       } else {
         const notApplied = conversionNotAppliedMessage(result)
         await appendLog(jobId, notApplied.msg, notApplied.level)
-        if (isWindows) {
+        if (isWindows && !xcp) {
           const inbox = withoutVirtioChoices(overrides, buses)
           const fallback = mapEsxiToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, inbox.overrides, { buses: inbox.buses })
           if (describeHardwareChanges(pveParams, fallback).length > 0) bootParams = fallback
@@ -215,6 +229,12 @@ export async function runReplicaFailover(a: {
       }
     }
     if (isWindows && !converted) await appendLog(jobId, "Windows guest not converted: set its static IP again from the console after the start", "warn")
+    // XCP-ng 의 Windows 는 Xen PV 드라이버가 Xen 밖에서 멈추게 함 — 첫 부팅 전에 끔 (xen-pv-drivers.ts)
+    if (xcp && isWindows && volumes[0]) {
+      const pv = await neutralizeXenPvDrivers({ connectionId: c.targetConnectionId, nodeIp, disk: volumes[0].devicePath, format: "raw" })
+      const line = xenPvLogLine(pv)
+      await appendLog(jobId, line.msg, line.level)
+    }
 
     // 네트워크 끊은 채로 (원본이 아직 살아 있으면 같은 IP 두 대 — 확인 뒤 Proxmox 화면에서 연결)
     const nets: Record<string, string> = {}
@@ -229,7 +249,7 @@ export async function runReplicaFailover(a: {
     })
     await updateJob(jobId, "completed", { currentStep: "failover", progress: 100 })
     await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "failover", ok: true }).catch(() => {})
-    await appendLog(jobId, `Failover complete: VM ${targetVmid} runs on ${c.targetNode} from the replica of ${st.lastSyncAt ?? st.firstCopyAt}. The VMware source was not touched.`, "success").catch(() => {})
+    await appendLog(jobId, `Failover complete: VM ${targetVmid} runs on ${c.targetNode} from the replica of ${st.lastSyncAt ?? st.firstCopyAt}. The source hypervisor was not touched.`, "success").catch(() => {})
   } catch (e: any) {
     await unmapTargetVolumes(c.targetConnectionId, nodeIp, volumes).catch(() => {})
     await updateJob(jobId, "failed", { error: `Failover failed: ${e?.message || e}` }).catch(() => {})
@@ -312,16 +332,52 @@ async function replicaMail(job: any, name: string, run: ReplicaRun, what: "faile
     const c = (job?.config ?? {}) as Record<string, any>
     const when = new Date(run.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
     const title = what === "failed" ? "복제 실패" : what === "recovered" ? "복제 정상화" : "장애 시 Proxmox 에서 켬"
-    const lead = what === "failed" ? `VMware VM 의 Proxmox 복제가 실패했습니다. Proxmox 쪽 예비본은 마지막으로 성공한 복제 상태 그대로이고, 다음 예약 때 다시 시도합니다.${run.error ? `\n원인: ${run.error}` : ""}`
+    const lead = what === "failed" ? `원본 VM 의 Proxmox 복제가 실패했습니다. Proxmox 쪽 예비본은 마지막으로 성공한 복제 상태 그대로이고, 다음 예약 때 다시 시도합니다.${run.error ? `\n원인: ${run.error}` : ""}`
       : what === "recovered" ? "실패하던 Proxmox 복제가 다시 정상으로 끝났습니다."
-      : "VMware VM 의 Proxmox 예비본을 켰습니다 (장애 시 켜기). VMware 쪽에는 손대지 않았습니다."
+      : "원본 VM 의 Proxmox 예비본을 켰습니다 (장애 시 켜기). 원본 하이퍼바이저에는 손대지 않았습니다."
     const rows: Array<[string, string]> = [["VM", name], ["대상", `${c.targetNode ?? ""} · VM ${job?.targetVmid ?? c.replicaState?.targetVmid ?? ""}`], ["시각", when]]
     if (run.bytes != null) rows.push(["복사량", `${(run.bytes / 1073741824).toFixed(2)} GB`])
     const subject = `[MOAVI] ${title} — ${name}`
-    const text = `${lead}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nMOAVI 인벤토리 > VMware vSphere > 그 VM > Proxmox 복제 탭에서 확인하세요.`
-    const html = `<p>${lead.replace(/\n/g, "<br>")}</p><table border="1" cellpadding="4" cellspacing="0">${rows.map(([k, v]) => `<tr><th align="left">${k}</th><td>${v}</td></tr>`).join("")}</table><p>MOAVI 인벤토리 &gt; VMware vSphere &gt; 그 VM &gt; Proxmox 복제 탭에서 확인하세요.</p>`
+    const text = `${lead}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nMOAVI 인벤토리 > 그 하이퍼바이저 > 그 VM > Proxmox 복제 탭에서 확인하세요.`
+    const html = `<p>${lead.replace(/\n/g, "<br>")}</p><table border="1" cellpadding="4" cellspacing="0">${rows.map(([k, v]) => `<tr><th align="left">${k}</th><td>${v}</td></tr>`).join("")}</table><p>MOAVI 인벤토리 &gt; 그 하이퍼바이저 &gt; 그 VM &gt; Proxmox 복제 탭에서 확인하세요.</p>`
     await sendMail(mail.smtp, mail.recipients, subject, html, text)
   } catch (e: any) {
     console.error("[replica] mail failed:", String(e?.message || e))
+  }
+}
+
+/**
+ * 돌고 있지 않은 XCP-ng 복제를 끝낼 때 원본 풀에 남긴 기준 스냅샷을 지우고, 우리가 켠 CBT 를 끔 (최선을 다해, 실패는 기록만)
+ *  VMware 복제는 패스 사이에 스냅샷을 남기지 않으므로 할 일 없음
+ */
+export async function releaseReplicaSource(jobId: string, tenantId: string): Promise<void> {
+  const prisma = getTenantPrisma(tenantId)
+  const job = await prisma.migrationJob.findUnique({ where: { id: jobId } })
+  const c = (job?.config ?? {}) as Record<string, any>
+  const st = c.replicaState as ReplicaState | undefined
+  if (!job || st?.engine !== "xcpng" || (!st.baselineSnapshotRef && !st.cbtEnabledRefs?.length)) return
+  await registerJob(jobId, prisma)
+  try {
+    const conn = await prisma.connection.findUnique({ where: { id: c.sourceConnectionId }, select: { baseUrl: true, apiTokenEnc: true, insecureTLS: true } })
+    if (!conn) return
+    const { xapiLogin, xapiLogout, xapiDestroySnapshot, xapiDisableCbt } = await import("@/lib/xcpng/xapi-client")
+    const { splitCreds } = await import("@/lib/xcpng/source")
+    const { decryptSecret } = await import("@/lib/crypto/secret")
+    const { user, password } = splitCreds(decryptSecret(conn.apiTokenEnc), "root")
+    const session = await xapiLogin(conn.baseUrl, user, password, conn.insecureTLS)
+    try {
+      if (st.baselineSnapshotRef) {
+        await xapiDestroySnapshot(session, st.baselineSnapshotRef)
+          .then(() => appendLog(jobId, "Replica ended: its baseline snapshot was removed from the source pool", "info"))
+          .catch((e: any) => appendLog(jobId, `Replica ended, but its baseline snapshot ${st.baselineSnapshotRef} was not removed (${e?.message || e}); delete it on the pool`, "warn"))
+      }
+      for (const ref of st.cbtEnabledRefs ?? []) await xapiDisableCbt(session, ref).catch(() => {})
+    } finally {
+      await xapiLogout(session).catch(() => {})
+    }
+  } catch (e: any) {
+    await appendLog(jobId, `Replica ended, but the source pool was not reached to remove its baseline snapshot (${e?.message || e})`, "warn").catch(() => {})
+  } finally {
+    unregisterJob(jobId)
   }
 }

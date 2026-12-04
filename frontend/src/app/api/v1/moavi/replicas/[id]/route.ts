@@ -11,7 +11,7 @@ import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
 import { cancelWarmMigrationJob, requestCancelRemovesTarget } from '@/lib/migration/warm/warm-pipeline'
 import { requestJobCutover } from '@/lib/migration/warm/request-cutover'
 import { parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
-import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, removeReplicaTarget, resumeReplicaJob, runReplicaFailover } from '@/lib/migration/warm/replica'
+import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, releaseReplicaSource, removeReplicaTarget, resumeReplicaJob, runReplicaFailover } from '@/lib/migration/warm/replica'
 
 export const runtime = 'nodejs'
 
@@ -78,6 +78,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await prisma.migrationJob.update({ where: { id }, data: { status: 'cancelled', currentStep: 'cancelled', completedAt: new Date(), ...(removeTarget && { cancelRemovesTarget: true }) } })
       // 돌고 있지 않으면 파이프라인의 정리가 없으므로 여기서 예비본을 지움
       if (!running && removeTarget) after(() => removeReplicaTarget(id, tenantId).catch(err => console.error('[replica] remove', id, err)))
+      // XCP-ng 복제가 원본 풀에 남긴 기준 스냅샷 · 우리가 켠 CBT 정리 (돌고 있으면 파이프라인의 취소 정리가 함)
+      if (!running) after(() => releaseReplicaSource(id, tenantId).catch(err => console.error('[replica] release source', id, err)))
       await audit('delete', { what: 'end replica', removeTarget })
       return NextResponse.json({ data: { state: 'cancelled' } })
     }

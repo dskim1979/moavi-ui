@@ -54,7 +54,7 @@ export function warmConfigFromJobConfig(c: Record<string, any>, engine: "warm-vm
     ...(c.cutoverMode !== undefined && { cutoverMode: c.cutoverMode }),
     ...(c.syncIntervalSec !== undefined && { syncIntervalSec: c.syncIntervalSec }),
     // MOAVI: Proxmox 로 복제 — 지난 복사 위치(replicaState)가 있으면 그 자리부터 이어서
-    ...(engine === "warm-vmware" && c.replica === true && { replica: true, ...(c.replicaState && { replicaState: c.replicaState }) }),
+    ...((engine === "warm-vmware" || engine === "warm-xcpng") && c.replica === true && { replica: true, ...(c.replicaState && { replicaState: c.replicaState }) }),
     ...(c.zeroRateLimitMBps !== undefined && { zeroRateLimitMBps: c.zeroRateLimitMBps }),
     ...(engine === "warm-vmware" && c.copyVmk && { copyVmk: c.copyVmk }),
     // Guest conversion at cutover (#1000): the operator's last choice when the

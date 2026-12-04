@@ -10,6 +10,7 @@ import {
   xapiEnableCbt, xapiDisableCbt, xapiSnapshotVm, xapiGetNbdInfo, xapiListChangedBlocks, xapiDestroySnapshot,
   xapiFindSnapshotsByPrefix, xapiCleanShutdown, xapiHardShutdown, xapiPowerState, CBT_CAPABLE_SR_TYPES,
   xapiPoolInfo, xapiProductName, xapiWarmUnsupportedReason,
+  xapiDescribeSnapshot,
   type XapiSession, type XapiSnapshot,
 } from "@/lib/xcpng/xapi-client"
 import type { XoVmConfig, XoDiskInfo } from "@/lib/xcpng/client"
@@ -24,6 +25,8 @@ import { decideNextPass, type ConvergenceConfig } from "./convergence"
 import { detectChangedExtentsByChecksum } from "./checksum-detector"
 import type { Extent } from "./extents"
 import type { WarmMigrationConfig } from "./types"
+import { mapExistingBlockVolume, markReplicaRunning, recordReplicaRun, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
+import { describeReplicaSchedule, parseReplicaSchedule } from "./replica-schedule"
 import {
   registerJob, unregisterJob, acquireVmLock, releaseVmLock, updateJob, updateJobLive, appendLog, appendStep, readJobConfig,
   isCancelled, cancelRemovesTarget, isCutoverRequested, awaitOperatorCutover, runDeltaPassWithRetry,
@@ -108,6 +111,14 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
   let product = xapiProductName(undefined)
   let createdVmid: number | null = null        // set once THIS job created the target VM
   const cbtEnabledVdis: string[] = []          // VDIs whose CBT was off until we switched it on
+  // MOAVI: Proxmox 로 복제 — 전환 없이 계속. 지난 상태(볼륨·기준 스냅샷)가 있으면 전체 복사 없이 이어서 (replica.ts)
+  const replica = config.replica === true
+  const resume = replica && config.replicaState && Array.isArray(config.replicaState.disks) && config.replicaState.disks.length > 0 && config.replicaState.baselineSnapshotRef ? config.replicaState : undefined
+  let replicaCopyDone = !!resume
+  let replicaFailover: FailoverOptions | null = null
+  let replicaBaselineRef: string | null = resume?.baselineSnapshotRef ?? null   // 복제의 기준 스냅샷 — 실패해도 지우지 않음
+  let saveReplica: (extra: Partial<ReplicaState>) => Promise<void> = async () => {}
+  if (replica) markReplicaRunning(jobId, true)
   const stopHeartbeat = startJobHeartbeat({ jobId, prisma })
 
   // Give the source back CBT the way we found it: off only where we switched it
@@ -122,6 +133,20 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
   }
 
   try {
+    // MOAVI: 첫 복제를 예약 시각에 — 그때까지 기다림
+    if (replica && !resume) {
+      const startAt = Date.parse(String((await readJobConfig(jobId).catch(() => ({} as Record<string, any>))).replicaStartAt || ""))
+      if (Number.isFinite(startAt) && startAt > Date.now()) {
+        await updateJob(jobId, "pending", { currentStep: "replica_waiting" })
+        await appendLog(jobId, `Replica: the first copy starts at ${new Date(startAt).toISOString()} (first scheduled time)`, "info")
+        while (Date.now() < startAt) {
+          if (isCancelled(jobId)) throw new Error("Migration cancelled")
+          const now = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+          if (Date.parse(String(now.replicaSyncNowAt || "")) > 0) break
+          await new Promise(r => setTimeout(r, Math.min(30_000, Math.max(1000, startAt - Date.now()))))
+        }
+      }
+    }
     await updateJob(jobId, "planning")
     await appendStep(jobId, "planning", "Planning")
     await appendLog(jobId, "Warm migration (XAPI changed block tracking): planning")
@@ -169,20 +194,46 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
     }
     const elig = cbtEligibilityXcpng(vmConfig.disks, { cbtRestricted: pool?.cbtRestricted })
     const useCbt = elig.eligible
+    // MOAVI: 복제는 원본을 절대 끄지 않음 — CBT 를 못 쓰면 끄고 비교하는 대신 멈추고 알림
+    if (replica && !useCbt) throw new Error(`Replica needs CBT on the source disks (${elig.reason}); a replica never powers the source off`)
     if (!useCbt) await appendLog(jobId, `CBT unavailable (${elig.reason}); using checksum block-diff fallback (downtime scales with disk size)`, "warn")
     if (isCancelled(jobId)) throw new Error("Migration cancelled")
 
     // ── enabling_cbt ──
     await updateJob(jobId, "enabling_cbt")
     await appendStep(jobId, "prepare", "Preparing the source and the target")
-    if (useCbt) {
+    if (resume) {
+      // MOAVI: 이어서 하는 복제 — CBT 는 지난번 그대로(꺼졌으면 다시 켬), 지난 패스가 남긴 스냅샷은 기준 것만 두고 치움
+      cbtEnabledVdis.push(...(resume.cbtEnabledRefs ?? []))
+      for (const d of vmConfig.disks) await xapiEnableCbt(session, d.vdiRef!).catch(() => false)
+      for (const ref of await xapiFindSnapshotsByPrefix(session, vmRef, `${XCPNG_SNAPSHOT_PREFIX}-`).catch(() => [] as string[])) {
+        if (ref !== replicaBaselineRef) await xapiDestroySnapshot(session, ref).catch(() => {})
+      }
+    } else if (useCbt) {
       for (const d of vmConfig.disks) if (await xapiEnableCbt(session, d.vdiRef!)) cbtEnabledVdis.push(d.vdiRef!)
       await appendLog(jobId, cbtEnabledVdis.length === vmConfig.disks.length
         ? "CBT enabled on source disks"
         : `CBT enabled on ${cbtEnabledVdis.length} of ${vmConfig.disks.length} source disk(s), already on for the others (left as is)`, "success")
     }
-    if (targetVmid == null) targetVmid = await reserveTargetVmid(pveConn, config.targetConnectionId, jobId)
-    const pveParams = mapXoToPveConfig(vmConfig, targetVmid, config.targetStorage, config.networkBridge, config.vlanTag, config.cpuType, { macPolicy: config.macPolicy })
+    if (resume) {
+      // MOAVI: Proxmox VM 과 볼륨은 이미 있음 — 같은 디스크인지 확인하고 볼륨을 다시 장치로
+      const keys = vmConfig.disks.map(d => d.position)
+      if (keys.length !== resume.disks.length || keys.some((k, i) => k !== resume.disks[i].deviceKey)) {
+        throw new Error("REPLICA_MISMATCH: the disks of the source VM changed since the replica was made (added, removed or replaced); end this replica and start a new one")
+      }
+      targetVmid = resume.targetVmid
+    } else if (targetVmid == null) targetVmid = await reserveTargetVmid(pveConn, config.targetConnectionId, jobId)
+    const pveParams = mapXoToPveConfig(vmConfig, targetVmid!, config.targetStorage, config.networkBridge, config.vlanTag, config.cpuType, { macPolicy: config.macPolicy })
+    if (resume) {
+      createdVmid = targetVmid
+      await updateJob(jobId, "enabling_cbt", { targetVmid })
+      for (const rd of resume.disks) {
+        const vol = await mapExistingBlockVolume(config.targetConnectionId, nodeIp, rd.volumeId)
+        allocatedVolumes.push(vol)
+        targetDev.set(rd.deviceKey, vol.devicePath)
+      }
+      await appendLog(jobId, `Replica resumed on VM ${targetVmid}: ${resume.disks.length} disk(s) mapped, continuing from the last sync (${resume.lastSyncAt ?? resume.firstCopyAt ?? "?"}) without a full copy`, "success")
+    } else {
     const shellConf = await createTargetVmShell(pveConn as any, config.targetNode, pveParams)
     createdVmid = targetVmid
     await updateJob(jobId, "enabling_cbt", { targetVmid })
@@ -192,12 +243,24 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
     // ── preparing_disks ──
     // Every disk on the job's storage: the per-disk choices of #317 are VMware only.
     const devByKey = await provisionBlockTargets({
-      jobId, connectionId: config.targetConnectionId, nodeIp, targetVmid, shellConf,
+      jobId, connectionId: config.targetConnectionId, nodeIp, targetVmid: targetVmid!, shellConf,
       disks: vmConfig.disks.map(d => ({ key: d.position, capacityBytes: d.sizeBytes, storage: config.targetStorage, storageType: storageInfo?.type || "" })),
       allocatedVolumes,
       zeroRateLimitMBps: await resolveWarmZeroRateLimit(config.zeroRateLimitMBps, config.targetConnectionId),
     })
     for (const [k, dev] of devByKey) targetDev.set(k, dev)
+    } // MOAVI: !resume
+
+    // MOAVI: 복제 상태를 DB 에 — 볼륨 · 기준 스냅샷 · 원본 구성 (이어서 하기 · 장애 시 켜기가 씀)
+    saveReplica = async (extra: Partial<ReplicaState>) => {
+      if (!replica) return
+      await saveReplicaState(prisma, jobId, {
+        version: 1, engine: "xcpng", targetVmid: targetVmid!, vmConfig, cbtEnabledByUs: cbtEnabledVdis.length > 0, cbtEnabledRefs: [...cbtEnabledVdis],
+        disks: vmConfig.disks.map((d, i) => ({ deviceKey: d.position, volumeId: allocatedVolumes[i]?.volumeId ?? "", storage: config.targetStorage, changeId: "", capacityBytes: d.sizeBytes })),
+        ...(replicaBaselineRef && { baselineSnapshotRef: replicaBaselineRef }),
+        ...extra,
+      }).catch(async (e: any) => { await appendLog(jobId, `Replica state not saved (${e?.message || e}); a restart would need a full copy`, "warn").catch(() => {}) })
+    }
 
     // What the guest conversion gets and the VM the guest boots as, at
     // cutover and in a test of the waiting copy (migration-test.ts).
@@ -385,26 +448,48 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
       await updateJob(jobId, "full_copy", { progress: 10 })
       await appendStep(jobId, "full_copy", "Full copy")
       await appendLog(jobId, "Full copy (allocated blocks of a live snapshot)…")
+      let baseline: XapiSnapshot
+      let throughput: number
+      let copyRateBytesPerSec: number
+      if (resume) {
+        // MOAVI: 이어서 하는 복제 — 기준 스냅샷부터 차이만
+        baseline = await xapiDescribeSnapshot(session, resume.baselineSnapshotRef!)
+        ourSnapshots.push(baseline.ref)
+        markVolumesCopied(allocatedVolumes)
+        throughput = resume.copyRateBytesPerSec || 100 * 1048576
+        copyRateBytesPerSec = throughput
+      } else {
       const t0 = Date.now()
       const full = await runPass("full", null, { status: "full_copy", currentStep: "full_copy", rangeStart: 10, rangeEnd: 80 })
-      let baseline = full.snap
+      baseline = full.snap
       copiedBytes += full.bytes
       markVolumesCopied(allocatedVolumes)
       const fullSec = Math.max(1, (Date.now() - t0) / 1000)
-      let throughput = full.bytes / fullSec
+      throughput = full.bytes / fullSec
       // The rate of the full copy stays the reference for what a sync can copy:
       // the rate of a delta pass divides a few megabytes by a time that is
       // mostly snapshot handling, and says nothing about the copy itself.
-      const copyRateBytesPerSec = throughput
+      copyRateBytesPerSec = throughput
       await updateJob(jobId, "full_copy", { progress: 80, bytesTransferred: BigInt(full.bytes), transferSpeed: `${(throughput / 1048576).toFixed(0)} MB/s` })
       await appendLog(jobId, `Full copy done: ${(full.bytes / 1073741824).toFixed(2)} GB at ${(throughput / 1048576).toFixed(0)} MB/s`, "success")
+      if (replica) {
+        replicaBaselineRef = baseline.ref
+        const now = new Date().toISOString()
+        await saveReplica({ firstCopyAt: now, lastSyncAt: now, lastSyncBytes: full.bytes, passes: 0, copyRateBytesPerSec, lastError: null, lastErrorAt: null })
+        await recordReplicaRun(prisma, jobId, { at: now, kind: "full", ok: true, bytes: full.bytes, durationSec: Math.round(fullSec) })
+        replicaCopyDone = true
+      }
+      }
 
       // ── delta_sync (80 -> 95): converge, then cut over ──
       // The guest conversion chosen at launch (#1000) runs with the source off:
       // the projection counts it as part of the downtime.
       const verifySec = config.convertGuest === false ? 0 : GUEST_CONVERSION_ESTIMATE_SEC
       const cfg: ConvergenceConfig = { downtimeBudgetSec: budget, maxPasses, shutdownSec: 20, bootSec: 30, verifySec, cutoverMode }
-      if (cutoverMode === "manual") await appendLog(jobId, `Manual cutover: replication will keep running, with a sync every ${await describeHoldInterval(config)}, and the migration will wait for you. Click "Cutover now" when your window opens.`, "info")
+      if (replica) {
+        const sched = parseReplicaSchedule((await readJobConfig(jobId).catch(() => ({} as Record<string, any>))).replicaSchedule)
+        await appendLog(jobId, `Replica: the ${product} VM keeps running; the Proxmox copy is brought up to date on schedule (${sched ? describeReplicaSchedule(sched, false) : `every ${await describeHoldInterval(config)}`}) and stays powered off until a failover or a cutover`, "info")
+      } else if (cutoverMode === "manual") await appendLog(jobId, `Manual cutover: replication will keep running, with a sync every ${await describeHoldInterval(config)}, and the migration will wait for you. Click "Cutover now" when your window opens.`, "info")
       await appendStep(jobId, "delta", "Delta sync")
       let pass = 0
       // The operator asked for the cutover (hold or gate): the copy may be an
@@ -421,9 +506,29 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
           : { status: "delta_sync", currentStep: `delta_${pass + 1}`, rangeStart: 80 + (15 * pass) / maxPasses, rangeEnd: 80 + (15 * (pass + 1)) / maxPasses }
         // A failed pass leaves the baseline untouched, so it is retried rather
         // than thrown away with hours of replication (#1028).
-        const r = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`, () => runPass(`delta-${pass + 1}`, baseline, deltaWindow))
+        let r: Awaited<ReturnType<typeof runPass>> | null
+        try {
+          r = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`, () => runPass(`delta-${pass + 1}`, baseline, deltaWindow), replica ? { maxAttempts: 2 } : {})
+        } catch (e: any) {
+          if (!replica || isCancelled(jobId)) throw e
+          // MOAVI: 복제는 패스 하나가 실패해도 끝내지 않음 — 기준 스냅샷·예비본은 그대로, 다음 예약 때 다시
+          const msg = e?.message || String(e)
+          await appendLog(jobId, `Replica sync failed: ${msg}. The Proxmox copy stays at the last good sync; retrying at the next scheduled time`, "warn")
+          await saveReplica({ lastError: msg, lastErrorAt: new Date().toISOString() })
+          await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "delta", ok: false, error: msg, durationSec: Math.round((Date.now() - tk) / 1000) })
+          await updateJob(jobId, "delta_sync", { currentStep: "replica_retry" })
+          if (!(await awaitNextHoldPass(jobId, config, undefined, migrationTest))) { operatorCutover = true; break }
+          pass++
+          continue
+        }
         if (r === null) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true; break }
         baseline = r.snap
+        if (replica) {
+          replicaBaselineRef = r.snap.ref
+          const at = new Date().toISOString()
+          await saveReplica({ lastSyncAt: at, lastSyncBytes: r.bytes, passes: pass + 1, lastError: null, lastErrorAt: null })
+          await recordReplicaRun(prisma, jobId, { at, kind: "delta", ok: true, bytes: r.bytes, durationSec: Math.round((Date.now() - tk) / 1000) })
+        }
         copiedBytes += r.bytes
         lastPassEndMs = Date.now()
         const dsec = Math.max(1, (Date.now() - tk) / 1000)
@@ -435,6 +540,18 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
         if (decision.action === "operator-gate") { await awaitOperatorCutover(jobId, decision.projectedDowntimeSec, budget, maxPasses, { floorSec: cfg.shutdownSec + cfg.bootSec }); operatorCutover = true; break }
         if (cutoverMode === "manual" && !(await awaitNextHoldPass(jobId, config, { durationSec: dsec, deltaBytes: r.bytes, throughputBytesPerSec: copyRateBytesPerSec, budgetSec: budget, fixedDowntimeSec: cfg.shutdownSec + cfg.bootSec + verifySec }, migrationTest))) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true; break }
         pass++
+      }
+
+      // MOAVI: 복제의 '장애 시 Proxmox 에서 켜기' — 원본에 손대지 않고 마지막 복제본으로
+      if (replica && operatorCutover) {
+        const latest = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+        if (latest.replicaFailover) replicaFailover = { networkDown: latest.replicaFailover.networkDown !== false }
+      }
+      if (replicaFailover) {
+        for (const r of [...activeReaders]) await release(r)
+        await unmapTargetVolumes(config.targetConnectionId, nodeIp, allocatedVolumes)
+        await runReplicaFailover({ jobId, tenantId, options: replicaFailover, inPipeline: true })
+        return
       }
 
       if (operatorCutover) {
@@ -558,6 +675,22 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
     await updateJob(jobId, "completed", { progress: 100, ...warmFinalTransfer(vmConfig.disks.map(d => d.sizeBytes), copiedBytes) })
     await appendLog(jobId, "Warm migration complete", "success").catch(() => {})
   } catch (err: any) {
+    // MOAVI: 복제 — 예비본이 이미 있으면 작업을 끝내지 않음: 기준 스냅샷·볼륨·VM·CBT 는 그대로, 다른 스냅샷만 치우고 다음에 다시
+    const msg = String(err?.message || err)
+    if (replica && replicaCopyDone && !isCancelled(jobId) && !replicaFailover && !msg.startsWith("REPLICA_MISMATCH")) {
+      await updateJob(jobId, "delta_sync", { currentStep: "replica_retry", error: msg }).catch(() => {})
+      await appendLog(jobId, `Replica paused: ${msg}. The Proxmox copy is kept as of the last sync; retrying in ${Math.round(replicaRetryDelayMs(config) / 60000)} min`, "warn").catch(() => {})
+      await saveReplica({ lastError: msg, lastErrorAt: new Date().toISOString() }).catch(() => {})
+      await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "delta", ok: false, error: msg }).catch(() => {})
+      await Promise.all([...governors.values()].map(g => g.stop()))
+      governors.clear()
+      for (const r of activeReaders) if (nodeIp) await stopXapiReader(config.targetConnectionId, nodeIp, r).catch(() => {})
+      if (session) for (const ref of [...ourSnapshots]) if (ref !== replicaBaselineRef) await xapiDestroySnapshot(session, ref).catch(() => {})
+      await unmapTargetVolumes(config.targetConnectionId, nodeIp, allocatedVolumes).catch(() => {})
+      scheduleReplicaResume(jobId, tenantId, replicaRetryDelayMs(config))
+      return
+    }
+    if (replica && !isCancelled(jobId) && !replicaFailover && !replicaCopyDone) await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "full", ok: false, error: msg }).catch(() => {})
     await updateJob(jobId, isCancelled(jobId) ? "cancelled" : "failed", { error: String(err?.message || err) }).catch(() => {})
     await appendLog(jobId, `Warm migration failed: ${err?.message || err}`, "error").catch(() => {})
     await Promise.all([...governors.values()].map(g => g.stop()))
@@ -600,5 +733,6 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
     if (session) await xapiLogout(session).catch(() => {})
     unregisterJob(jobId)
     if (acquiredVmLock) releaseVmLock(vmKey)
+    if (replica) markReplicaRunning(jobId, false)
   }
 }
