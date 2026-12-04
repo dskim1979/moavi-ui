@@ -2,15 +2,17 @@
 
 // MOAVI 침해 확산 범위 — 출발 영역을 고르면, 그 영역이 뚫렸을 때 허용 규칙을 타고 닿는 영역을 단계별 고리로
 //  계산은 netBlast (화면과 분리 — 시험 대상). 고리 위 영역을 누르면 그 영역을 출발점으로 다시 셈
+//  마우스를 올리면 기존 지도처럼 그 경로만 진하게 + 설명 카드. 영역 상자·서비스 글자는 서로 겹치지 않게 자리를 잡음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useMemo, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 
-import { Box, Button, MenuItem, Select, Typography, alpha, useTheme } from '@mui/material'
+import { Box, Button, MenuItem, Select, Tooltip, Typography, alpha, useTheme } from '@mui/material'
 
 import { MOAVI_BLUE } from '../MoaviEnterpriseModule'
+import { edgeOfBox, overlaps, placeLabel, textWidth, type Box as LabelBox } from './mapLabels'
 import { blastBestCut, blastRadius, flowService, widestBlast, type BlastFlow, type BlastZone } from './netBlast'
 
 const RED = '#E24B4A'
@@ -24,7 +26,7 @@ const TEXT = {
     level: (n: number) => `${n}단계`, direct: '바로', through: (n: number) => `${n - 1}번 거쳐서`,
     contained: '다른 영역으로 가는 허용 규칙이 없습니다 — 여기서 막힙니다', unreached: '닿지 않음',
     cut: '줄이는 방법', cutText: (from: string, to: string, svc: string, n: number) => `${from} → ${to} (${svc}) 규칙을 좁히면 VM ${n}대 줄어듦`,
-    open: '이 영역 열기', noZones: '영역이 없습니다', origin: '출발점',
+    open: '이 영역 열기', noZones: '영역이 없습니다', origin: '출발점', path: '경로', via: '허용 서비스',
   },
   en: {
     title: 'Blast radius', start: 'Start zone', hint: 'Follows allow rules only · click a zone to start from it',
@@ -32,7 +34,7 @@ const TEXT = {
     level: (n: number) => `Step ${n}`, direct: 'directly', through: (n: number) => `via ${n - 1} zone${n - 1 === 1 ? '' : 's'}`,
     contained: 'No allow rule leads to another zone — it stops here', unreached: 'Not reached',
     cut: 'How to shrink it', cutText: (from: string, to: string, svc: string, n: number) => `Narrow ${from} → ${to} (${svc}) to cut ${n} VMs`,
-    open: 'Open this zone', noZones: 'No zone', origin: 'start',
+    open: 'Open this zone', noZones: 'No zone', origin: 'start', path: 'Path', via: 'Allowed services',
   },
 }
 
@@ -46,6 +48,8 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const widest = useMemo(() => widestBlast(zones, flows), [zones, flows])
   const [picked, setPicked] = useState<string | null>(null)
+  // 마우스가 올라간 영역 id (선이면 그 선이 닿는 영역)
+  const [hover, setHover] = useState<string | null>(null)
   const startId = picked && zones.some(z => z.id === picked) ? picked : widest?.start.id ?? zones[0]?.id ?? null
   const result = useMemo(() => (startId ? blastRadius(zones, flows, startId) : null), [zones, flows, startId])
   const cut = useMemo(() => (startId ? blastBestCut(zones, flows, startId) : null), [zones, flows, startId])
@@ -57,16 +61,69 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
   const unreached = zones.filter(z => z.id !== result.start.id && !reachedIds.has(z.id))
   const levels = Math.max(1, result.maxLevel)
   const W = 640, H = 460, cx = W / 2, cy = H / 2
-  const ringR = (lv: number) => 70 + (lv / levels) * 140
+  const ringR = (lv: number) => 78 + (lv / levels) * 140
+  const ink = dark ? '#E8EDF5' : '#1F2633'
+  const sub = dark ? '#9AA5B8' : '#667085'
+  const paper = dark ? '#1B2436' : '#fff'
+  const boxW = (z: BlastZone) => Math.max(78, textWidth(z.name, 12.5) + 30)
+  const BOX_H = 34
+
+  // 자리: 같은 고리 위에 고르게, 다른 상자와 겹치면 고리를 따라 조금씩 돌림
   const pos = new Map<string, { x: number; y: number }>([[result.start.id, { x: cx, y: cy }]])
+  const boxes: LabelBox[] = [{ x: cx, y: cy, w: 120, h: 120 }]
   for (let lv = 1; lv <= result.maxLevel; lv++) {
     const here = result.steps.filter(s => s.level === lv)
     here.forEach((s, i) => {
-      const a = -Math.PI / 2 + (i / here.length) * Math.PI * 2 + lv * 0.45
-      pos.set(s.zone.id, { x: cx + Math.cos(a) * ringR(lv), y: cy + Math.sin(a) * ringR(lv) * 0.82 })
+      const w = boxW(s.zone)
+      const base = -Math.PI / 2 + (i / here.length) * Math.PI * 2 + lv * 0.45
+      let p = { x: cx, y: cy }
+      for (let k = 0; k < 24; k++) {
+        const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.12
+        const r = ringR(lv) + (k >= 12 ? 18 : 0)
+        p = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.82 }
+        if (!boxes.some(o => overlaps({ x: p.x, y: p.y, w, h: BOX_H }, o, 6))) break
+      }
+      pos.set(s.zone.id, p)
+      boxes.push({ x: p.x, y: p.y, w, h: BOX_H })
     })
   }
   const pct = result.totalVms ? Math.round((result.reachedVms / result.totalVms) * 100) : 0
+
+  // 고른(마우스) 영역까지의 경로 — 출발점에서 거쳐 온 영역들
+  const stepOf = new Map(result.steps.map(s => [s.zone.id, s]))
+  const chainTo = (id: string) => {
+    const out: string[] = []
+    for (let cur: string | undefined = id; cur && cur !== result.start.id && out.length < 20; cur = stepOf.get(cur)?.via.from) out.unshift(cur)
+    return [result.start.id, ...out]
+  }
+  const chain = hover && stepOf.has(hover) ? chainTo(hover) : null
+  const onChain = (id: string) => !chain || chain.includes(id)
+  const lineOn = (to: string) => !chain || (chain.includes(to) && chain.indexOf(to) > 0)
+  const tipOf = (id: string) => {
+    const s = stepOf.get(id)
+    if (!s) return ''
+    return (
+      <Box sx={{ p: 0.5 }}>
+        <Typography sx={{ fontSize: '0.8rem', fontWeight: 700 }}>{s.zone.name} · {L.level(s.level)} · {L.vms(s.zone.members)}</Typography>
+        <Typography sx={{ fontSize: '0.74rem', mt: 0.25 }}>{L.path}: {chainTo(id).map(name).join(' → ')}</Typography>
+        <Typography sx={{ fontSize: '0.74rem' }}>{L.via}: {s.via.services.join(', ')}</Typography>
+      </Box>
+    )
+  }
+
+  // 선(화살표 끝은 상자 가장자리)과 서비스 글자 자리
+  const lines = result.steps.flatMap(s => {
+    const a = pos.get(s.via.from), b = pos.get(s.zone.id)
+    if (!a || !b) return []
+    const from = s.via.from === result.start.id ? { hw: 50, hh: 50 } : { hw: boxW(stepOf.get(s.via.from)!.zone) / 2, hh: BOX_H / 2 }
+    const A = edgeOfBox(b, a, from.hw, from.hh, 2)
+    const B = edgeOfBox(a, b, boxW(s.zone) / 2, BOX_H / 2, 3)
+    const text = s.via.services.slice(0, 2).join(', ') + (s.via.services.length > 2 ? ' …' : '')
+    return [{ s, A, B, text, color: LEVEL_COLOR[Math.min(s.level, 4)] }]
+  })
+  const taken = [...boxes]
+  const labelAt = new Map(lines.map(l => [l.s.zone.id, l.text ? placeLabel(t => ({ x: l.A.x + (l.B.x - l.A.x) * t, y: l.A.y + (l.B.y - l.A.y) * t }), textWidth(l.text, 10.5) + 14, 18, taken) : null]))
+  const hoverProps = (id: string) => ({ onMouseEnter: () => setHover(id), onMouseLeave: () => setHover(null) })
 
   return (
     <Box data-testid='zone-blast' sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 280px' }, bgcolor: dark ? '#0F1626' : '#F6F8FC' }}>
@@ -80,18 +137,23 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           </Select>
         </Box>
         <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: W, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto', pt: 5 }} role='img' aria-label={`${L.title}: ${result.start.name}`}>
+          <defs>
+            {LEVEL_COLOR.map((c, i) => (
+              <marker key={i} id={`blast-arrow-${i}`} viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill={c} /></marker>
+            ))}
+          </defs>
           {Array.from({ length: levels }, (_, i) => levels - i).map(lv => (
             <ellipse key={lv} cx={cx} cy={cy} rx={ringR(lv)} ry={ringR(lv) * 0.82} fill={alpha(LEVEL_COLOR[Math.min(lv, 4)], dark ? 0.08 : 0.05)} stroke={alpha(LEVEL_COLOR[Math.min(lv, 4)], 0.45)} strokeDasharray='5 5' />
           ))}
-          {result.steps.map(s => {
-            const a = pos.get(s.via.from), b = pos.get(s.zone.id)
-            if (!a || !b) return null
-            const c = LEVEL_COLOR[Math.min(s.level, 4)]
+          {lines.map(l => {
+            const on = lineOn(l.s.zone.id)
             return (
-              <g key={`l-${s.zone.id}`}>
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={c} strokeWidth={s.level === 1 ? 3.5 : 2.5} strokeDasharray={s.level > 1 ? '7 4' : undefined} opacity={0.85} />
-                <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} textAnchor='middle' style={{ fontSize: 11, fontWeight: 600, fill: c }}>{s.via.services.slice(0, 2).join(', ')}{s.via.services.length > 2 ? ' …' : ''}</text>
-              </g>
+              <Tooltip key={`l-${l.s.zone.id}`} title={tipOf(l.s.zone.id)} followCursor disableInteractive>
+                <g data-testid={`blast-line-${l.s.zone.id}`} style={{ opacity: on ? 1 : 0.15, transition: 'opacity .2s', cursor: 'pointer' }} {...hoverProps(l.s.zone.id)}>
+                  <line x1={l.A.x} y1={l.A.y} x2={l.B.x} y2={l.B.y} stroke='transparent' strokeWidth={14} />
+                  <line x1={l.A.x} y1={l.A.y} x2={l.B.x} y2={l.B.y} stroke={l.color} strokeWidth={(l.s.level === 1 ? 3 : 2.25) + (chain && on ? 1 : 0)} strokeDasharray={l.s.level > 1 ? '7 4' : undefined} markerEnd={`url(#blast-arrow-${Math.min(l.s.level, 4)})`} opacity={0.9} />
+                </g>
+              </Tooltip>
             )
           })}
           {/* 출발점 */}
@@ -104,26 +166,42 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           {result.steps.map(s => {
             const p = pos.get(s.zone.id)!
             const c = LEVEL_COLOR[Math.min(s.level, 4)]
-            const w = Math.max(78, s.zone.name.length * 8 + 30)
+            const w = boxW(s.zone)
+            const on = onChain(s.zone.id)
             return (
-              <g key={s.zone.id} data-testid={`blast-zone-${s.zone.id}`} data-level={s.level} style={{ cursor: 'pointer' }} onClick={() => setPicked(s.zone.id)}>
-                <rect x={p.x - w / 2} y={p.y - 17} width={w} height={34} rx={12} fill={c} />
-                <text x={p.x} y={p.y - 1} textAnchor='middle' style={{ fontSize: 12.5, fontWeight: 700, fill: '#fff' }}>{s.zone.name}</text>
-                <text x={p.x} y={p.y + 12} textAnchor='middle' style={{ fontSize: 10, fill: '#fff', opacity: 0.9 }}>VM {s.zone.members}</text>
-              </g>
+              <Tooltip key={s.zone.id} title={tipOf(s.zone.id)} disableInteractive>
+                <g data-testid={`blast-zone-${s.zone.id}`} data-level={s.level} style={{ cursor: 'pointer', opacity: on ? 1 : 0.3, transition: 'opacity .2s' }} onClick={() => setPicked(s.zone.id)} {...hoverProps(s.zone.id)}>
+                  <rect x={p.x - w / 2} y={p.y - BOX_H / 2} width={w} height={BOX_H} rx={12} fill={c} stroke={hover === s.zone.id ? ink : 'none'} strokeWidth={2} />
+                  <text x={p.x} y={p.y - 1} textAnchor='middle' style={{ fontSize: 12.5, fontWeight: 700, fill: '#fff' }}>{s.zone.name}</text>
+                  <text x={p.x} y={p.y + 12} textAnchor='middle' style={{ fontSize: 10, fill: '#fff', opacity: 0.9 }}>VM {s.zone.members}</text>
+                </g>
+              </Tooltip>
+            )
+          })}
+          {/* 서비스 글자 — 기존 지도처럼 흰 바탕 · 선 색 테두리, 자리가 없으면 숨김(마우스를 올리면 카드) */}
+          {lines.map(l => {
+            const box = labelAt.get(l.s.zone.id)
+            if (!box) return null
+            return (
+              <Tooltip key={`t-${l.s.zone.id}`} title={tipOf(l.s.zone.id)} disableInteractive>
+                <g transform={`translate(${box.x} ${box.y})`} style={{ opacity: lineOn(l.s.zone.id) ? 1 : 0.15, transition: 'opacity .2s', cursor: 'pointer' }} {...hoverProps(l.s.zone.id)}>
+                  <rect x={-box.w / 2} y={-box.h / 2} width={box.w} height={box.h} rx={5} fill={paper} stroke={l.color} strokeWidth={1.2} strokeDasharray={l.s.level > 1 ? '4 3' : undefined} />
+                  <text x={0} y={3.5} textAnchor='middle' style={{ fontSize: 10.5, fontWeight: 600, fill: ink }}>{l.text}</text>
+                </g>
+              </Tooltip>
             )
           })}
           {unreached.map((z, i) => {
             const x = 24 + i * 96, y = H - 26
             return (
               <g key={z.id} style={{ cursor: 'pointer' }} onClick={() => setPicked(z.id)}>
-                <rect x={x} y={y - 14} width={88} height={26} rx={10} fill={dark ? '#1B2436' : '#fff'} stroke={dark ? '#3A4660' : '#D6DCE6'} />
-                <text x={x + 44} y={y + 3} textAnchor='middle' style={{ fontSize: 11, fill: dark ? '#9AA5B8' : '#667085' }}>{z.name}</text>
+                <rect x={x} y={y - 14} width={88} height={26} rx={10} fill={paper} stroke={dark ? '#3A4660' : '#D6DCE6'} />
+                <text x={x + 44} y={y + 3} textAnchor='middle' style={{ fontSize: 11, fill: sub }}>{z.name}</text>
               </g>
             )
           })}
-          {unreached.length > 0 && <text x={24} y={H - 48} style={{ fontSize: 11, fill: dark ? '#9AA5B8' : '#667085' }}>{L.unreached}</text>}
-          <text x={W - 14} y={24} textAnchor='end' style={{ fontSize: 11, fill: dark ? '#9AA5B8' : '#667085' }}>{L.hint}</text>
+          {unreached.length > 0 && <text x={24} y={H - 48} style={{ fontSize: 11, fill: sub }}>{L.unreached}</text>}
+          <text x={W - 14} y={24} textAnchor='end' style={{ fontSize: 11, fill: sub }}>{L.hint}</text>
         </Box>
       </Box>
 

@@ -1213,6 +1213,81 @@ function editionResponse(req: Request, path: string, method: string): Response |
 const DENIED =(en: boolean) => json({ error: en ? 'This action is disabled in demo mode.' : '데모 모드에서는 이 작업을 할 수 없습니다.' }, 403)
 
 /** MOAVI 전용 API(와 화면이 자동으로 보내는 일부 요청)면 가짜 응답, 아니면 null (기존 데모 처리로 넘김) */
+// ── 트래픽 (sFlow) — 이상 트래픽 화면이 실제로 무언가를 찾도록: '지금' 기간과 '7일' 합계가 서로 맞는 흐름
+//   평소 흐름은 초당 양 × 기간, 이상은 지금에만 몰리게 — 유출 의심(NAS → 바깥 주소), 스캔 의심(러너 → 14곳 SSH),
+//   바깥에서 RDP, API 게이트웨이 급증, 모니터링 급감
+const SF_WEEK = 7 * 86_400
+type SfVm = { vmid: number; name: string; node: string; ip: string }
+const SF_VMS: SfVm[] = [
+  { vmid: 108, name: 'nginx-lb-01', node: 'pve-node-08', ip: '10.10.10.18' },
+  { vmid: 100, name: 'web-prod-01', node: 'pve-node-01', ip: '10.10.10.10' },
+  { vmid: 151, name: 'app-prod-01', node: 'pve-node-12', ip: '10.10.10.51' },
+  { vmid: 161, name: 'api-gateway-01', node: 'pve-node-03', ip: '10.10.10.61' },
+  { vmid: 115, name: 'db-pgsql-prod-01', node: 'pve-node-08', ip: '10.10.20.15' },
+  { vmid: 112, name: 'db-mysql-prod-01', node: 'pve-node-10', ip: '10.10.20.12' },
+  { vmid: 131, name: 'monitoring-01', node: 'pve-node-04', ip: '10.10.30.31' },
+  { vmid: 135, name: 'elk-stack-01', node: 'pve-node-02', ip: '10.10.30.35' },
+  { vmid: 179, name: 'nas-01', node: 'pve-node-09', ip: '10.10.20.79' },
+  { vmid: 168, name: 'gitlab-runner-01', node: 'pve-node-08', ip: '10.10.30.68' },
+  { vmid: 148, name: 'ad-dc-01', node: 'pve-node-08', ip: '10.10.20.48' },
+  { vmid: 167, name: 'gitlab-01', node: 'pve-node-05', ip: '10.10.30.67' },
+]
+const SF_BY_NAME = new Map(SF_VMS.map(v => [v.name, v]))
+const SF_BY_IP = new Map(SF_VMS.map(v => [v.ip, v]))
+// [출발, 도착, 프로토콜, 포트, 평소 초당 바이트, 지금 배수(없으면 1), 새 연결이면 지금 바이트]
+type SfFlow = [string, string, string, number, number, number?, number?]
+const SF_FLOWS = (): SfFlow[] => [
+  ['198.51.100.21', 'nginx-lb-01', 'TCP', 443, 120_000],
+  ['198.51.100.37', 'nginx-lb-01', 'TCP', 443, 90_000],
+  ['192.0.2.144', 'nginx-lb-01', 'TCP', 443, 60_000],
+  ['nginx-lb-01', 'web-prod-01', 'TCP', 80, 180_000],
+  ['web-prod-01', 'app-prod-01', 'TCP', 8080, 140_000],
+  ['app-prod-01', 'db-pgsql-prod-01', 'TCP', 5432, 220_000],
+  ['api-gateway-01', 'db-mysql-prod-01', 'TCP', 3306, 25_000, 6.5],
+  ['api-gateway-01', 'app-prod-01', 'TCP', 8080, 15_000, 6],
+  ['monitoring-01', 'elk-stack-01', 'TCP', 9200, 210_000, 0.06],
+  ['gitlab-runner-01', 'gitlab-01', 'TCP', 443, 30_000],
+  ['nas-01', 'db-pgsql-prod-01', 'TCP', 2049, 8_000],
+  ['ad-dc-01', 'web-prod-01', 'UDP', 53, 4_000],
+  // 바깥에서 도메인 컨트롤러 RDP — 주의 포트
+  ['185.220.101.33', 'ad-dc-01', 'TCP', 3389, 600],
+  ['45.155.205.10', 'ad-dc-01', 'TCP', 3389, 350],
+  // 새 연결 — 7일 동안 없던 것
+  ['nas-01', '203.0.113.45', 'TCP', 443, 0, 1, 2_150 * 1024 * 1024],
+  ...Array.from({ length: 14 }, (_, i): SfFlow => ['gitlab-runner-01', `10.10.20.${101 + i}`, 'TCP', 22, 0, 1, 48_000 + i * 1_700]),
+]
+function sflowPairs(windowS: number) {
+  const endpoint = (x: string) => SF_BY_NAME.get(x) ?? SF_BY_IP.get(x)
+  // 이상은 '최근 1시간' 에만 — 어느 기간으로 보든 7일 합계와 맞음
+  return SF_FLOWS().map(([src, dst, protocol, port, rate, mult = 1, fresh]) => {
+    const bytes = fresh ?? Math.round(rate * windowS + rate * (mult - 1) * Math.min(windowS, 3600))
+    const s = endpoint(src), d = endpoint(dst)
+    return {
+      src_ip: s?.ip ?? src, dst_ip: d?.ip ?? dst, ...(s ? { src_vmid: s.vmid, src_vm_name: s.name } : {}), ...(d ? { dst_vmid: d.vmid, dst_vm_name: d.name } : {}),
+      bytes, packets: Math.max(1, Math.round(bytes / 900)), protocol, dst_port: port, connection_id: 'demo-pve-cluster-001',
+    }
+  })
+}
+function sflowDemo(url: URL): any[] | null {
+  const ep = url.searchParams.get('endpoint')
+  if (ep !== 'top-talkers' && ep !== 'ip-pairs') return null
+  const w = Math.min(SF_WEEK, Math.max(60, Number(url.searchParams.get('window')) || 3600))
+  const pairs = sflowPairs(w)
+  if (ep === 'ip-pairs') return pairs.sort((a, b) => b.bytes - a.bytes)
+  const by = new Map<number, any>()
+  for (const p of pairs) {
+    for (const [id, key] of [[p.src_vmid, 'bytes_out'], [p.dst_vmid, 'bytes_in']] as const) {
+      if (!id) continue
+      const v = SF_VMS.find(x => x.vmid === id)!
+      const t = by.get(id) ?? { vmid: id, vm_name: v.name, node: v.node, connection_id: 'demo-pve-cluster-001', bytes_in: 0, bytes_out: 0, packets: 0 }
+      t[key] += p.bytes
+      t.packets += p.packets
+      by.set(id, t)
+    }
+  }
+  return [...by.values()].sort((a, b) => b.bytes_in + b.bytes_out - a.bytes_in - a.bytes_out)
+}
+
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
   const edition = editionResponse(req, path, method)
   if (edition) return edition
@@ -1253,6 +1328,10 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   // 알림 화면의 '사건'(인시던트) — 데모에는 아직 열린 사건 없음 (기본 응답 { data: [] } 이면 목록이 멈췄음)
   if (method === 'GET' && path === '/api/v1/incidents') return json({ incidents: [], total: 0 })
   if (method === 'GET' && path === '/api/v1/incidents/by-alerts') return json({ incidents: {} })
+  if (method === 'GET' && path === '/api/v1/orchestrator/sflow') {
+    const sf = sflowDemo(new URL(req.url))
+    if (sf) return json(sf)
+  }
   if (!path.startsWith('/api/v1/moavi/')) return null
   const en = isEn(req)
   const url = new URL(req.url)

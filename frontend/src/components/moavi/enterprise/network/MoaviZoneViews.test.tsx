@@ -33,6 +33,16 @@ describe('MoaviZoneIso', () => {
     fireEvent.click(screen.getByTestId('iso-edge-e1'))
     expect(onSelectEdge).toHaveBeenCalledWith('e1')
   })
+
+  it('lights only the hovered line and its two zones, like the other maps', () => {
+    renderWithProviders(<MoaviZoneIso nodes={nodes} edges={edges} />)
+    fireEvent.mouseEnter(screen.getByTestId('iso-edge-e1'))
+    expect(screen.getByTestId('iso-edge-e2')).toHaveStyle({ opacity: '0.12' })
+    expect(screen.getByTestId('iso-node-external')).toHaveStyle({ opacity: '0.28' })
+    expect(screen.getByTestId('iso-node-zone:db')).toHaveStyle({ opacity: '1' })
+    fireEvent.mouseLeave(screen.getByTestId('iso-edge-e1'))
+    expect(screen.getByTestId('iso-edge-e2')).toHaveStyle({ opacity: '1' })
+  })
 })
 
 describe('MoaviZoneBlast', () => {
@@ -47,5 +57,14 @@ describe('MoaviZoneBlast', () => {
     expect(screen.getByTestId('blast-cut')).toHaveTextContent('web → app')
     fireEvent.click(screen.getByTestId('blast-zone-app'))
     expect(screen.getByTestId('blast-reached')).toHaveTextContent('3')
+  })
+
+  it('lights the path to the hovered zone and dims the rest', () => {
+    const more = [...zones, { id: 'dmz', name: 'dmz', color: '#888', members: 1 }]
+    renderWithProviders(<MoaviZoneBlast zones={more} flows={[...flows, { id: '3', src_zone_id: 'web', dst_zone_id: 'dmz', proto: 'tcp', dport: '22' }]} />)
+    fireEvent.mouseEnter(screen.getByTestId('blast-zone-db'))
+    expect(screen.getByTestId('blast-zone-app')).toHaveStyle({ opacity: '1' })
+    expect(screen.getByTestId('blast-zone-dmz')).toHaveStyle({ opacity: '0.3' })
+    expect(screen.getByTestId('blast-line-dmz')).toHaveStyle({ opacity: '0.15' })
   })
 })
