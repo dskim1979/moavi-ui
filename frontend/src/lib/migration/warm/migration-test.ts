@@ -38,7 +38,7 @@ import { buildOverlayScript, convertGuestForTest, type GuestConversionInput } fr
 import { appendLog, clearWarmTest, isCancelled, isCutoverRequested, isTestStopRequested, readJobTestRequest, updateJobTestFields } from "./job-control"
 import { parseTestRequest, type MigrationTestState } from "./migration-test-state"
 
-export const TEST_VM_TAG = "proxcenter-test"
+export const TEST_VM_TAG = "moavi-test"
 /** How often the overlays and the free space of their storage are measured. */
 export const TEST_POLL_MS = 30_000
 /** A test does not start with less than this free on the overlay storage. */

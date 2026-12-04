@@ -55,7 +55,7 @@ export class IntegrityError extends Error {
 function hashOneRegion(reader: (region: SampleRegion, tmp: string, err: string) => string, region: SampleRegion): string {
   const tag = `R${region.index}`
   return [
-    `T=$(mktemp "\${TMPDIR:-/tmp}/proxcenter-integrity.XXXXXX"); E="$T.err"`,
+    `T=$(mktemp "\${TMPDIR:-/tmp}/moavi-integrity.XXXXXX"); E="$T.err"`,
     `if ${reader(region, "$T", "$E")} && [ "$(stat -c %s "$T" 2>/dev/null)" = "${region.length}" ]; then`,
     `  echo "${tag} $(sha256sum < "$T" | cut -d' ' -f1)"`,
     `else`,

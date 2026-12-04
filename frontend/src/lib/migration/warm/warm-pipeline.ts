@@ -86,7 +86,9 @@ export function planPasses(stats: PassStat[], cfg: ConvergenceConfig): Convergen
   return out
 }
 
-const SNAPSHOT_PREFIX = "proxcenter-warm"
+const SNAPSHOT_PREFIX = "moavi-warm"
+/** MOAVI: 예전(ProxCenter 이름) 버전이 원본에 남긴 스냅샷도 정리 대상 */
+const LEGACY_SNAPSHOT_PREFIX = "proxcenter-warm"
 // Ping the SOAP session every 60 s to prevent idle-expiry during long dd copies (issue #394).
 const SOAP_KEEPALIVE_INTERVAL_MS = 60_000
 
@@ -148,7 +150,7 @@ const CONSOLIDATION_RESTART_MS = 5 * 60 * 1000
  * `ourSnapshots.push(mor)` used to run only after soapCreateSnapshot returned,
  * so a create that timed out (or succeeded without a parseable MOR) left the
  * pipeline with no handle on a snapshot vCenter went on to create anyway. That
- * is how a customer ended up with a growing orphan `proxcenter-warm-delta-1` on
+ * is how a customer ended up with a growing orphan `moavi-warm-delta-1` on
  * a production VM. On failure we now resolve the snapshot by its exact name and
  * push whatever we find, so failure cleanup can remove it. The recovery has its
  * own try/catch: it must never mask the real error, which is always rethrown.
@@ -187,7 +189,7 @@ export async function createWarmSnapshot(
 }
 
 /**
- * Remove every leftover `proxcenter-warm-*` snapshot from the source VM.
+ * Remove every leftover `moavi-warm-*` snapshot from the source VM.
  *
  * Backstop for the MORs we never learned: a create that timed out can still
  * land on the source after cleanup ran through `ourSnapshots`. Safe to sweep by
@@ -205,7 +207,11 @@ export async function sweepWarmSnapshots(
   let removed = 0
   let leftovers: Array<{ name: string; mor: string }>
   try {
-    leftovers = await soapFindSnapshotsByNamePrefix(session, vmid, `${SNAPSHOT_PREFIX}-`)
+    const found = [
+      ...await soapFindSnapshotsByNamePrefix(session, vmid, `${SNAPSHOT_PREFIX}-`),
+      ...await soapFindSnapshotsByNamePrefix(session, vmid, `${LEGACY_SNAPSHOT_PREFIX}-`),
+    ]
+    leftovers = found.filter((s, i) => found.findIndex(o => o.mor === s.mor) === i)
   } catch {
     return 0
   }
@@ -567,8 +573,8 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     async function readAndApply(disk: EsxiDiskInfo, diskIndex: number, snapMor: string, extents: Extent[], pass: PassProgress): Promise<number> {
       const bytes = extents.reduce((s, e) => s + e.length, 0)
       if (extents.length === 0) return 0
-      const sock = `/tmp/proxcenter-vddk-${jobId}-${disk.deviceKey}.sock`
-      const pwFile = `/tmp/proxcenter-vddk-${jobId}-${disk.deviceKey}.pw`
+      const sock = `/tmp/moavi-vddk-${jobId}-${disk.deviceKey}.sock`
+      const pwFile = `/tmp/moavi-vddk-${jobId}-${disk.deviceKey}.pw`
       const governor = await openCappedReaderGovernor(sock, isCappedPass(pass.currentStep))
       const opts: VddkOpts = { sock, libdir, server: copy.server, user: username, passwordFile: pwFile, thumbprint, moref: config.sourceVmId, diskPath: disk.fileName, snapshot: snapMor, initialRateMbps: governor?.initialMbps }
       const reader = await startVddkReader(config.targetConnectionId, nodeIp, opts, password).catch(async (e) => { await governor?.stop(); throw e })
@@ -961,8 +967,8 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       try {
         for (let i = 0; i < vmConfig.disks.length; i++) {
           const disk = vmConfig.disks[i]
-          const sock = `/tmp/proxcenter-vddk-${jobId}-${disk.deviceKey}.sock`
-          const pwFile = `/tmp/proxcenter-vddk-${jobId}-${disk.deviceKey}.pw`
+          const sock = `/tmp/moavi-vddk-${jobId}-${disk.deviceKey}.sock`
+          const pwFile = `/tmp/moavi-vddk-${jobId}-${disk.deviceKey}.pw`
           const governor = await openCappedReaderGovernor(sock, true)
           const opts: VddkOpts = { sock, libdir, server: copy.server, user: username, passwordFile: pwFile, thumbprint, moref: config.sourceVmId, diskPath: disk.fileName, snapshot: snapMor, initialRateMbps: governor?.initialMbps }
           const reader = await startVddkReader(config.targetConnectionId, nodeIp, opts, password).catch(async (e) => { await governor?.stop(); throw e })
@@ -1049,8 +1055,8 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     for (let i = 0; i < vmConfig.disks.length; i++) {
       const disk = vmConfig.disks[i]
       const dev = targetDev.get(disk.deviceKey)!
-      const sock = `/tmp/proxcenter-vddk-${jobId}-vrfy-${disk.deviceKey}.sock`
-      const pwFile = `/tmp/proxcenter-vddk-${jobId}-vrfy-${disk.deviceKey}.pw`
+      const sock = `/tmp/moavi-vddk-${jobId}-vrfy-${disk.deviceKey}.sock`
+      const pwFile = `/tmp/moavi-vddk-${jobId}-vrfy-${disk.deviceKey}.pw`
       await verifyWarmDiskIntegrity({
         jobId, connectionId: config.targetConnectionId, nodeIp, diskIndex: i, dev,
         capacityBytes: disk.capacityBytes, settings: integrity, fault,
@@ -1274,7 +1280,7 @@ async function cleanupOnFailure(
       await soapRemoveSnapshot(session, mor, false, { timeoutMs: TERMINAL_SNAPSHOT_REMOVE_TIMEOUT_MS }).catch(() => {})
     }
     // Backstop for the MORs we never learned (a create that timed out can still
-    // land afterwards): sweep anything named proxcenter-warm-* off the source.
+    // land afterwards): sweep anything named moavi-warm-* off the source.
     // One warm job per source VM, so nothing else owns these.
     await sweepWarmSnapshots(session, config.sourceVmId,
       msg => appendLog(jobId, msg, "warn")).catch(() => {})

@@ -23,7 +23,7 @@ const refused = { success: false, output: "", error: "Exit code 1" }
 const args = {
   connectionId: "conn-1",
   nodeIp: "10.0.0.1",
-  sourcePath: "/mnt/pve/nfs-01/images/250/proxcenter-mig-job7-disk0.qcow2",
+  sourcePath: "/mnt/pve/nfs-01/images/250/moavi-mig-job7-disk0.qcow2",
   targetStorage: "nfs-01",
   imagesDir: "/mnt/pve/nfs-01/images/250",
   targetVmid: 250,
@@ -48,7 +48,7 @@ describe("adoptFileVolume", () => {
       volumeName: "vm-250-disk-0",
     })
     const cmd = mockSSH.mock.calls[0][2] as string
-    expect(cmd).toContain("mv -n '/mnt/pve/nfs-01/images/250/proxcenter-mig-job7-disk0.qcow2'")
+    expect(cmd).toContain("mv -n '/mnt/pve/nfs-01/images/250/moavi-mig-job7-disk0.qcow2'")
     expect(cmd).toContain("'/mnt/pve/nfs-01/images/250/vm-250-disk-0.qcow2'")
     // A rename is the whole point: no qemu-img, no qm disk import, no dd.
     expect(cmd).not.toMatch(/qemu-img|qm disk import|\bdd\b|cp /)

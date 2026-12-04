@@ -21,11 +21,11 @@ const JOB_ME = "cmgme0000000000000000004"
 
 // What `pgrep -a` prints on a node: pid, then the unquoted argv of each nbdkit.
 const LISTING = [
-  `4242 nbdkit -r -U /tmp/proxcenter-vddk-${JOB_OLD}-2000.sock vddk libdir=/usr/lib/vmware-vix-disklib server=10.42.0.20 user=administrator@vsphere.local password=+/tmp/proxcenter-vddk-${JOB_OLD}-2000.pw thumbprint=AB:CD vm=moref=vm-10936 snapshot=snapshot-991 file=[Datastore (1)] Alma/Alma.vmdk`,
-  `4243 nbdkit -r -U /tmp/proxcenter-vddk-${JOB_OLD}-2001.sock vddk libdir=/usr/lib/vmware-vix-disklib server=10.42.0.20 user=root password=+/tmp/x.pw thumbprint=AB vm=moref=vm-1 file=[ds] a/a_1.vmdk`,
-  `5100 nbdkit -r -U /tmp/proxcenter-xapi-${JOB_LIVE}-vdi0.sock nbd uri=nbds://x tls-certificates=/tmp/proxcenter-xapi-${JOB_LIVE}-vdi0.sock.ca`,
-  `6100 nbdkit -r -U /tmp/proxcenter-vddk-${JOB_GONE}-vrfy-2000.sock vddk libdir=/l server=s user=u password=+/p thumbprint=t vm=moref=vm-2 file=f`,
-  `7000 nbdkit -r -U /tmp/proxcenter-vddk-${JOB_ME}-2000.sock vddk libdir=/l server=s user=u password=+/p thumbprint=t vm=moref=vm-3 file=f`,
+  `4242 nbdkit -r -U /tmp/moavi-vddk-${JOB_OLD}-2000.sock vddk libdir=/usr/lib/vmware-vix-disklib server=10.42.0.20 user=administrator@vsphere.local password=+/tmp/moavi-vddk-${JOB_OLD}-2000.pw thumbprint=AB:CD vm=moref=vm-10936 snapshot=snapshot-991 file=[Datastore (1)] Alma/Alma.vmdk`,
+  `4243 nbdkit -r -U /tmp/moavi-vddk-${JOB_OLD}-2001.sock vddk libdir=/usr/lib/vmware-vix-disklib server=10.42.0.20 user=root password=+/tmp/x.pw thumbprint=AB vm=moref=vm-1 file=[ds] a/a_1.vmdk`,
+  `5100 nbdkit -r -U /tmp/moavi-xapi-${JOB_LIVE}-vdi0.sock nbd uri=nbds://x tls-certificates=/tmp/moavi-xapi-${JOB_LIVE}-vdi0.sock.ca`,
+  `6100 nbdkit -r -U /tmp/moavi-vddk-${JOB_GONE}-vrfy-2000.sock vddk libdir=/l server=s user=u password=+/p thumbprint=t vm=moref=vm-2 file=f`,
+  `7000 nbdkit -r -U /tmp/moavi-vddk-${JOB_ME}-2000.sock vddk libdir=/l server=s user=u password=+/p thumbprint=t vm=moref=vm-3 file=f`,
   `8000 nbdkit -U /tmp/someone-else.sock file /srv/img.raw`,
   ``,
 ].join("\n")
@@ -36,7 +36,7 @@ describe("buildOrphanReaderListCmd", () => {
     expect(c).toContain("pgrep -a -f")
     // One-character class: the shell running this command carries the literal
     // pattern in its argv and must not be listed (nor killed later).
-    expect(c).toContain("'^[n]bdkit .* -U /tmp/proxcenter-(vddk|xapi)-'")
+    expect(c).toContain("'^[n]bdkit .* -U /tmp/(moavi|proxcenter)-(vddk|xapi)-'")
     expect(c).not.toMatch(/-f '\^nbdkit/)
     // No match is pgrep exit 1, not a failure of the sweep.
     expect(c.endsWith("|| true")).toBe(true)
@@ -47,13 +47,15 @@ describe("parseReaderProcesses", () => {
   it("reads the pid, the family and the owning job from the socket path, ignoring foreign nbdkits", () => {
     const procs = parseReaderProcesses(LISTING)
     expect(procs.map(p => p.pid)).toEqual([4242, 4243, 5100, 6100, 7000])
-    expect(procs[0]).toEqual({ pid: 4242, jobId: JOB_OLD, family: "vddk", sock: `/tmp/proxcenter-vddk-${JOB_OLD}-2000.sock` })
+    expect(procs[0]).toEqual({ pid: 4242, jobId: JOB_OLD, family: "vddk", sock: `/tmp/moavi-vddk-${JOB_OLD}-2000.sock` })
     expect(procs[2].family).toBe("xapi")
     expect(procs[2].jobId).toBe(JOB_LIVE)
     // the verify reader's "-vrfy-" tag does not leak into the job id
     expect(procs[3].jobId).toBe(JOB_GONE)
   })
   it("tolerates empty or undefined output", () => {
+    // MOAVI: 예전(ProxCenter 이름) 버전이 띄운 리더도 찾음
+    expect(parseReaderProcesses(`9000 nbdkit --exit-with-parent -U /tmp/proxcenter-vddk-${JOB_OLD}-2000.sock vddk`)).toEqual([{ pid: 9000, jobId: JOB_OLD, family: "vddk", sock: `/tmp/proxcenter-vddk-${JOB_OLD}-2000.sock` }])
     expect(parseReaderProcesses(undefined)).toEqual([])
     expect(parseReaderProcesses("")).toEqual([])
   })
@@ -81,9 +83,9 @@ describe("classifyReaders", () => {
 })
 
 describe("buildOrphanReaderKillCmd", () => {
-  const S1 = `/tmp/proxcenter-vddk-${JOB_OLD}-2000.sock`
-  const S2 = `/tmp/proxcenter-vddk-${JOB_OLD}-2001.sock`
-  const S3 = `/tmp/proxcenter-xapi-${JOB_LIVE}-vdi0.sock`
+  const S1 = `/tmp/moavi-vddk-${JOB_OLD}-2000.sock`
+  const S2 = `/tmp/moavi-vddk-${JOB_OLD}-2001.sock`
+  const S3 = `/tmp/moavi-xapi-${JOB_LIVE}-vdi0.sock`
   const orphans: ReaderProcess[] = [
     { pid: 4242, jobId: JOB_OLD, family: "vddk", sock: S1 },
     { pid: 4243, jobId: JOB_OLD, family: "vddk", sock: S2 },
@@ -101,7 +103,7 @@ describe("buildOrphanReaderKillCmd", () => {
     expect(c).not.toMatch(/\[ -d \/proc\/\$p \] && kill -9/)
     expect(c.indexOf("sleep 1")).toBeGreaterThan(c.indexOf("&& kill 5100"))
     expect(c.indexOf("sleep 1")).toBeLessThan(c.indexOf("&& kill -9 4242"))
-    expect(c).toContain(`rm -f /tmp/proxcenter-vddk-${JOB_OLD}-* /tmp/proxcenter-xapi-${JOB_LIVE}-*`)
+    expect(c).toContain(`rm -f /tmp/moavi-vddk-${JOB_OLD}-* /tmp/proxcenter-vddk-${JOB_OLD}-* /tmp/moavi-xapi-${JOB_LIVE}-* /tmp/proxcenter-xapi-${JOB_LIVE}-*`)
     // never a pkill by pattern here: pids were verified against the database
     expect(c).not.toContain("pkill")
   })
@@ -142,7 +144,7 @@ describe("sweepOrphanReaders", () => {
     expect(msgs).toContain("1 nbdkit reader(s) on pve1 belong to no migration this server knows (pid 6100); left running")
     // The job log is read by this migration's tenant: no other migration is
     // ever named there, neither by id, nor by status, nor by socket path.
-    for (const leaked of [JOB_OLD, JOB_LIVE, JOB_GONE, JOB_ME, "failed", "full_copy", "/tmp/proxcenter-"]) {
+    for (const leaked of [JOB_OLD, JOB_LIVE, JOB_GONE, JOB_ME, "failed", "full_copy", "/tmp/moavi-"]) {
       expect(msgs.some(m => m.includes(leaked))).toBe(false)
     }
   })

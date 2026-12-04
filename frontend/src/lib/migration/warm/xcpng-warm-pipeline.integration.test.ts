@@ -278,7 +278,7 @@ const hasLog = (needle: string) => messages().some(m => m.includes(needle))
 const logIndex = (needle: string) => messages().findIndex(m => m.includes(needle))
 /** Reader tags in start order, from the socket names the pipeline chose. */
 const readerTags = (jobId: string) =>
-  vi.mocked(startXapiReader).mock.calls.map(c => c[2].sock.replace(`/tmp/proxcenter-xapi-${jobId}-`, "").replace(/\.sock$/, ""))
+  vi.mocked(startXapiReader).mock.calls.map(c => c[2].sock.replace(`/tmp/moavi-xapi-${jobId}-`, "").replace(/\.sock$/, ""))
 const createdSnapshots = () => vi.mocked(xapiSnapshotVm).mock.results.length
 
 /**
@@ -524,7 +524,7 @@ describe("runXcpngWarmMigration CBT path", () => {
     const netpin = Buffer.from(/([A-Za-z0-9+/=]{20,})\W+\| base64 -d > "\$D\/netpin\.sh"/.exec(launch)![1], "base64").toString()
     expect(netpin).toContain("NICS='aa:bb:cc:dd:ee:01 eth0 enX0\naa:bb:cc:dd:ee:02 eth1 enX1'")
     const commit = sshCommands.find(c => c.startsWith("nohup bash") && c.includes("qemu-img commit"))!
-    expect(commit).toContain(`/tmp/proxcenter-convert-${jobId}`)
+    expect(commit).toContain(`/tmp/moavi-convert-${jobId}`)
     expect(commit).toContain('qemu-img commit -q "$D/disk0.qcow2"')
     expect(hasLog("Guest converted in")).toBe(true)
     expect(hasLog("Guest network: eth0 (aa:bb:cc:dd:ee:01), eth1 (aa:bb:cc:dd:ee:02) keep the name they had on the source")).toBe(true)
@@ -707,7 +707,7 @@ describe("runXcpngWarmMigration copy rate cap", () => {
     const err = await runToEnd(jobId, makeConfig())
 
     expect(err).toBeNull()
-    const calls = vi.mocked(startXapiReader).mock.calls.map(c => [c[2].sock.replace(`/tmp/proxcenter-xapi-${jobId}-`, "").replace(/\.sock$/, ""), c[2].initialRateMbps ?? 0])
+    const calls = vi.mocked(startXapiReader).mock.calls.map(c => [c[2].sock.replace(`/tmp/moavi-xapi-${jobId}-`, "").replace(/\.sock$/, ""), c[2].initialRateMbps ?? 0])
     const rateOf = (prefix: string) => calls.filter(([tag]) => String(tag).startsWith(prefix)).map(([, r]) => r)
     expect(rateOf("full-")).toEqual([30])
     expect(rateOf("delta-1-")).toEqual([30])

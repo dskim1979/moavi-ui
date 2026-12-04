@@ -4,7 +4,7 @@ import { buildRateFileWriteCmd, nbdkitRateFilterArgs, rateFileOf } from "./rate-
 
 describe("rate file of a reader", () => {
   it("sits next to the reader's socket", () => {
-    expect(rateFileOf("/tmp/proxcenter-vddk-j1-2000.sock")).toBe("/tmp/proxcenter-vddk-j1-2000.sock.rate")
+    expect(rateFileOf("/tmp/moavi-vddk-j1-2000.sock")).toBe("/tmp/moavi-vddk-j1-2000.sock.rate")
   })
 
   it("starts the filter at the initial share and points it at the rate file", () => {

@@ -64,7 +64,7 @@ describe("buildTestVmBody", () => {
   it("boots the overlays on the cutover's slots, out of the backups, tagged and named as a test", () => {
     const b = body()
     expect(b).toMatchObject({
-      vmid: "9001", name: "r9-i1000-test", tags: "proxcenter-test", onboot: "0", memory: "2048", bios: "ovmf", machine: "q35", scsihw: "virtio-scsi-single",
+      vmid: "9001", name: "r9-i1000-test", tags: "moavi-test", onboot: "0", memory: "2048", bios: "ovmf", machine: "q35", scsihw: "virtio-scsi-single",
       scsi0: "Dir-Images:9001/vm-9001-test-0.qcow2,backup=0", scsi1: "Dir-Images:9001/vm-9001-test-1.qcow2,backup=0", boot: "order=scsi0",
     })
   })
@@ -110,7 +110,7 @@ describe("runMigrationTest", () => {
       if (path === "/nodes/pve1/status") return { memory: { total: 24 * GiB, available: avail, free: avail } }
       if (path === "/nodes/pve1/storage/Dir-Images/status") return { avail: freeOnStorage, type: "dir" }
       if (path === "/nodes/pve1/qemu/9001/status/current") return { status: "running" }
-      if (path === "/nodes/pve1/qemu/9001/config") return { description: testVmMarker("j1"), tags: "proxcenter-test" }
+      if (path === "/nodes/pve1/qemu/9001/config") return { description: testVmMarker("j1"), tags: "moavi-test" }
       if (init?.method === "POST" || init?.method === "DELETE") return "UPID:pve1:x"
       return null
     })

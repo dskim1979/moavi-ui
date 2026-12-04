@@ -25,8 +25,8 @@ export interface GuestNic { mac: string; names: string[] }
  * Where the in-guest script and its report live while guestfish runs it:
  * root's home, not a world-writable directory of the guest.
  */
-export const NETWORK_PIN_SCRIPT = "/root/.proxcenter-netpin.sh"
-export const NETWORK_PIN_REPORT = "/root/.proxcenter-netpin.txt"
+export const NETWORK_PIN_SCRIPT = "/root/.moavi-netpin.sh"
+export const NETWORK_PIN_REPORT = "/root/.moavi-netpin.txt"
 
 const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i
 const NAME_RE = /^[A-Za-z0-9_-]{1,15}$/
@@ -89,7 +89,7 @@ pin() {
   mkdir -p "$DIR"
   printf '%s\\n' "# Written by MOAVI when this guest was migrated to Proxmox VE:" \\
     "# the interface keeps the name it had on the source hypervisor." \\
-    "[Match]" "MACAddress=$2" "" "[Link]" "Name=$1" > "$DIR/10-proxcenter-$1.link"
+    "[Match]" "MACAddress=$2" "" "[Link]" "Name=$1" > "$DIR/10-moavi-$1.link"
   echo "pinned $1 $2" >> "$OUT"
 }
 unmatched=""

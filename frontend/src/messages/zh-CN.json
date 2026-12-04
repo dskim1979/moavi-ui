@@ -2801,7 +2801,7 @@
       "warmSourceUseCold": "请对该虚拟机使用冷迁移：冷迁移通过 HTTPS 读取，完全不加载 VDDK。",
       "warmSourceOutsideMatrix": "源运行的是 vSphere {version}，早于此节点 VDDK 所支持的 vSphere {min}。复制可能在首次读取时失败；冷迁移不受影响。",
       "warmSetupAction": "准备此节点",
-      "warmSetupConfirmText": "MOAVI 将通过 SSH 准备此节点：使用 apt 安装 nbdkit、nbd-client 和 nbdkit VDDK 插件，在节点缺少时添加 Debian contrib apt 源（/etc/apt/sources.list.d/proxcenter-contrib.list），然后下载 OpenVDDK {version}（Apache 2.0，{size} MB），校验其 SHA-256 并安装到 {libdir}（在虚拟化主机上约占用 {installed} MB）。节点上已有的 Broadcom VDDK 不受影响。",
+      "warmSetupConfirmText": "MOAVI 将通过 SSH 准备此节点：使用 apt 安装 nbdkit、nbd-client 和 nbdkit VDDK 插件，在节点缺少时添加 Debian contrib apt 源（/etc/apt/sources.list.d/moavi-contrib.list），然后下载 OpenVDDK {version}（Apache 2.0，{size} MB），校验其 SHA-256 并安装到 {libdir}（在虚拟化主机上约占用 {installed} MB）。节点上已有的 Broadcom VDDK 不受影响。",
       "warmSetupConfirm": "开始准备节点",
       "warmSetupCancel": "取消",
       "warmSetupRunning": "正在准备节点（apt 软件包及 VDDK 库下载）……这可能需要几分钟。",

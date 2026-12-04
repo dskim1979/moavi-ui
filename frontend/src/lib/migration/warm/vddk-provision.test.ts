@@ -91,7 +91,7 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
     )
     expect(s).toContain('if [ -z "$VDDK_CANDIDATE" ] || [ "$VDDK_CANDIDATE" = "(none)" ]; then')
     expect(s).toContain(
-      '  echo "deb http://deb.debian.org/debian ${VERSION_CODENAME} contrib" > /etc/apt/sources.list.d/proxcenter-contrib.list',
+      '  echo "deb http://deb.debian.org/debian ${VERSION_CODENAME} contrib" > /etc/apt/sources.list.d/moavi-contrib.list',
     )
     expect(s).toContain("moavi_apt nbdkit-plugin-vddk")
     // The plugin is in contrib: non-free was never needed (#1366).
@@ -105,17 +105,18 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
     const writes = lines.filter((l) => / > \/etc\//.test(l))
     expect(writes.length).toBeGreaterThan(0)
     for (const w of writes) {
-      const target = w.split(" > ")[1].trim()
+      const target = w.split(" > ")[1].split(";")[0].trim()
       expect(lines.some((l) => l.includes("chmod 0644") && l.includes(target)), `${target} gets chmod 0644`).toBe(true)
     }
   })
 
-  it("repairs the mode of the list earlier releases wrote, without removing it", () => {
+  // MOAVI: 노드에 ProxCenter 이름을 남기지 않음 — 예전 소스는 지우지 않고 새 이름으로 옮김
+  it("moves the lists earlier releases wrote to the MOAVI name, keeps them, and repairs their mode", () => {
     const s = script()
-    expect(s).toContain(
-      "if [ -f /etc/apt/sources.list.d/proxcenter-nonfree.list ]; then chmod 0644 /etc/apt/sources.list.d/proxcenter-nonfree.list; fi",
-    )
-    expect(s).not.toMatch(/rm [^\n]*proxcenter-nonfree/)
+    expect(s).toContain("if [ -f /etc/apt/sources.list.d/proxcenter-nonfree.list ]; then mv -f /etc/apt/sources.list.d/proxcenter-nonfree.list /etc/apt/sources.list.d/moavi-nonfree.list; fi")
+    expect(s).toContain("if [ -f /etc/apt/sources.list.d/moavi-nonfree.list ]; then chmod 0644 /etc/apt/sources.list.d/moavi-nonfree.list; fi")
+    expect(s).toContain("if [ -f /etc/apt/sources.list.d/proxcenter-contrib.list ]; then mv -f /etc/apt/sources.list.d/proxcenter-contrib.list /etc/apt/sources.list.d/moavi-contrib.list; chmod 0644 /etc/apt/sources.list.d/moavi-contrib.list; fi")
+    expect(s).not.toMatch(/rm [^\n]*nonfree/)
   })
 
   it("checks the candidate after the first apt-get update, so the answer is fresh", () => {
@@ -129,8 +130,11 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
   it("loads the nbd module now and at boot with max_part=0", () => {
     const s = script()
     expect(s).toContain("modprobe nbd max_part=0")
-    expect(s).toContain("echo nbd > /etc/modules-load.d/proxcenter-nbd.conf")
-    expect(s).toContain("printf 'options nbd max_part=0\\n' > /etc/modprobe.d/proxcenter-nbd.conf")
+    expect(s).toContain("echo nbd > /etc/modules-load.d/moavi-nbd.conf")
+    expect(s).toContain("printf 'options nbd max_part=0\\n' > /etc/modprobe.d/moavi-nbd.conf")
+    // 지운 예전 파일에 chmod 하면 set -e 로 스크립트가 실패로 끝남 (makus-pve01)
+    expect(s).toContain("chmod 0644 /etc/modules-load.d/moavi-nbd.conf /etc/modprobe.d/moavi-nbd.conf")
+    expect(s).not.toMatch(/chmod [^\\n]*proxcenter/)
   })
 
   it("guards the global_filter edit on an active filter without an nbd exclusion", () => {
@@ -143,16 +147,16 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
 
   it("backs up the config, prepends the nbd exclusion, and validates the filter", () => {
     const s = script()
-    expect(s).toContain('cp -a "$LVMCONF" "$LVMCONF.proxcenter-bak"')
+    expect(s).toContain('cp -a "$LVMCONF" "$LVMCONF.moavi-bak"')
     expect(s).toContain(
       `sed -i -E 's#^([[:space:]]*global_filter[[:space:]]*=[[:space:]]*\\[)#\\1 "r|/dev/nbd.*|",#' "$LVMCONF"`,
     )
-    expect(s).toContain('if lvmconfig --validate >/dev/null 2>&1; then\n    rm -f "$LVMCONF.proxcenter-bak"')
+    expect(s).toContain('if lvmconfig --validate >/dev/null 2>&1; then\n    rm -f "$LVMCONF.moavi-bak"')
   })
 
   it("restores the original config and warns if filter validation fails", () => {
     const s = script()
-    expect(s).toContain('else\n    mv "$LVMCONF.proxcenter-bak" "$LVMCONF"')
+    expect(s).toContain('else\n    mv "$LVMCONF.moavi-bak" "$LVMCONF"')
     expect(s).toContain('echo "WARN: /etc/lvm/lvm.conf left unchanged (global_filter edit failed validation); add r|/dev/nbd.*| to devices/global_filter by hand" >&2')
   })
 
@@ -161,7 +165,7 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
     expect(s).toContain("modprobe nbd max_part=0")
     expect(s).toContain("LVMCONF=/etc/lvm/lvm.conf")
     expect(s.indexOf("LVMCONF=/etc/lvm/lvm.conf")).toBeGreaterThan(s.indexOf("modprobe nbd max_part=0"))
-    expect(s.indexOf("LVMCONF=/etc/lvm/lvm.conf")).toBeGreaterThan(s.indexOf("/etc/modprobe.d/proxcenter-nbd.conf"))
+    expect(s.indexOf("LVMCONF=/etc/lvm/lvm.conf")).toBeGreaterThan(s.indexOf("/etc/modprobe.d/moavi-nbd.conf"))
   })
 })
 
@@ -218,7 +222,7 @@ describe("buildOpenVddkInstallScript (roadmap#177)", () => {
   it("links lib64 to lib unless the kit ships the link, stages next to the target and swaps the directory whole", () => {
     const script = s()
     expect(script).toContain('[ -e "$STAGE/kit/lib64" ] || ln -s lib "$STAGE/kit/lib64"')
-    expect(script).toContain('STAGE="$(mktemp -d "$PARENT/.proxcenter-openvddk.XXXXXX")"')
+    expect(script).toContain('STAGE="$(mktemp -d "$PARENT/.moavi-openvddk.XXXXXX")"')
     expect(script).toContain(`trap 'rm -rf "$STAGE"' EXIT`)
     expect(script).toContain('mv "$STAGE/kit" "$LIB"')
     expect(script).toContain('chmod 755 "$STAGE/kit"')
@@ -232,7 +236,7 @@ describe("buildOpenVddkInstallScript (roadmap#177)", () => {
 
   it("marks every fatal message so the operator reads the cause, not apt", () => {
     for (const line of s().split("\n").filter(l => l.includes(">&2") && !l.includes("WARN:"))) {
-      expect(line).toContain('echo "proxcenter: ')
+      expect(line).toContain('echo "moavi: ')
     }
   })
 })
@@ -271,7 +275,7 @@ describe("provisionWarmNode", () => {
 
   it("throws the script's own reason when it fails, not the apt noise", async () => {
     const apt = Array.from({ length: 40 }, (_, i) => `W: Target Packages (contrib) is configured multiple times ${i}`).join("\n")
-    mockSSH.mockResolvedValueOnce({ success: false, error: `${apt}\nproxcenter: /root/kit.tar.gz does not match the SHA-256 ProxCenter pins: nothing was installed.` })
+    mockSSH.mockResolvedValueOnce({ success: false, error: `${apt}\nmoavi: /root/kit.tar.gz does not match the SHA-256 ProxCenter pins: nothing was installed.` })
     const err = await provisionWarmNode("conn", "pve1").catch((e: Error) => e)
     expect((err as Error).message).toBe(
       "Warm-migration node provisioning failed on pve1 (10.0.0.7:2201): /root/kit.tar.gz does not match the SHA-256 ProxCenter pins: nothing was installed.",
@@ -286,7 +290,7 @@ describe("provisionFailureDetail", () => {
   const apt = Array.from({ length: 40 }, (_, i) => `W: Target Packages (contrib) is configured multiple times ${i}`).join("\n")
 
   it("keeps only the script's own reasons when it gave one", () => {
-    expect(provisionFailureDetail(`${apt}\nproxcenter: Bad kit: nothing was installed.\n`, "Reading package lists...")).toBe("Bad kit: nothing was installed.")
+    expect(provisionFailureDetail(`${apt}\nmoavi: Bad kit: nothing was installed.\n`, "Reading package lists...")).toBe("Bad kit: nothing was installed.")
   })
 
   it("falls back to the bounded tail of the output, apt warnings left out", () => {

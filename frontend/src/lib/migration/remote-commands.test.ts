@@ -74,7 +74,7 @@ describe("parseBackgroundPid", () => {
 describe("ESXi-side builders", () => {
   it("vmkfstools clone and delete receive the hostile paths as single arguments", () => {
     const descriptor = vmfsPath(hostileDs, hostileRel)
-    const clone = vmfsPath(hostileDs, ".proxcenter-clone-j-disk0.vmdk")
+    const clone = vmfsPath(hostileDs, ".moavi-clone-j-disk0.vmdk")
     expect(descriptor).toBe(`/vmfs/volumes/${hostileDs}/${hostileRel}`)
 
     expect(argvOf(["vmkfstools"], vmkfstoolsCloneCommand(descriptor, clone), "sh")).toEqual([["-i", descriptor, clone, "-d", "thin"]])

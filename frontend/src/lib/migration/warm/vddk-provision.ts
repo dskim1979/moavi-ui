@@ -64,30 +64,30 @@ export function buildOpenVddkInstallScript(opts: OpenVddkInstallScriptOpts = {})
     `  echo "OpenVDDK ${k.version} is already installed in $LIB"`,
     "else",
     '  if [ -e "$LIB" ] && [ -n "$(ls -A "$LIB" 2>/dev/null)" ] && ! grep -qs OpenVDDK "$LIB/NOTICE"; then',
-    '    echo "proxcenter: $LIB is not empty and does not hold OpenVDDK: refusing to replace it." >&2',
+    '    echo "moavi: $LIB is not empty and does not hold OpenVDDK: refusing to replace it." >&2',
     "    exit 1",
     "  fi",
     '  PARENT="$(dirname "$LIB")"',
     '  mkdir -p "$PARENT"',
     // Staged next to the target so the final mv stays on one filesystem.
-    '  STAGE="$(mktemp -d "$PARENT/.proxcenter-openvddk.XXXXXX")"',
+    '  STAGE="$(mktemp -d "$PARENT/.moavi-openvddk.XXXXXX")"',
     `  trap 'rm -rf "$STAGE"' EXIT`,
     '  KIT_SRC="$KIT_URL"',
     `  for f in ${OPENVDDK_LOCAL_KIT_PATHS.map(shellEscape).join(" ")}; do [ -f "$f" ] && { KIT_SRC="$f"; break; }; done`,
     '  if [ "$KIT_SRC" != "$KIT_URL" ]; then',
     '    cp "$KIT_SRC" "$STAGE/kit.tar.gz"',
     '  elif ! curl -fsSL --retry 3 -o "$STAGE/kit.tar.gz" "$KIT_URL"; then',
-    `    echo "proxcenter: Could not download OpenVDDK ${k.version} from $KIT_URL. On a node without internet access, copy ${k.file} to /root/ on the node and prepare it again." >&2`,
+    `    echo "moavi: Could not download OpenVDDK ${k.version} from $KIT_URL. On a node without internet access, copy ${k.file} to /root/ on the node and prepare it again." >&2`,
     "    exit 1",
     "  fi",
     '  if ! echo "$KIT_SHA  $STAGE/kit.tar.gz" | sha256sum -c --quiet - >/dev/null 2>&1; then',
-    `    echo "proxcenter: $KIT_SRC does not match the SHA-256 MOAVI pins for ${k.file} ($KIT_SHA): nothing was installed." >&2`,
+    `    echo "moavi: $KIT_SRC does not match the SHA-256 MOAVI pins for ${k.file} ($KIT_SHA): nothing was installed." >&2`,
     "    exit 1",
     "  fi",
     '  mkdir "$STAGE/kit"',
     '  tar xzf "$STAGE/kit.tar.gz" -C "$STAGE/kit" --strip-components=1 --no-same-owner',
     '  if ! (cd "$STAGE/kit" && sha256sum -c --quiet SHA256SUMS); then',
-    `    echo "proxcenter: A file of the OpenVDDK ${k.version} kit does not match the kit's own SHA256SUMS: nothing was installed." >&2`,
+    `    echo "moavi: A file of the OpenVDDK ${k.version} kit does not match the kit's own SHA256SUMS: nothing was installed." >&2`,
     "    exit 1",
     "  fi",
     // A plain `ln -s` onto the kit's own lib64 link would land inside lib/.
@@ -101,13 +101,17 @@ export function buildOpenVddkInstallScript(opts: OpenVddkInstallScriptOpts = {})
 }
 
 /** Debian contrib source, written only on a node that lacks contrib. */
-export const CONTRIB_LIST = "/etc/apt/sources.list.d/proxcenter-contrib.list"
+export const CONTRIB_LIST = "/etc/apt/sources.list.d/moavi-contrib.list"
+/** MOAVI: 예전(ProxCenter 이름) 버전이 쓴 contrib 소스 — 있으면 새 이름으로 옮김 (두 벌이면 apt 가 경고) */
+export const LEGACY_CONTRIB_LIST = "/etc/apt/sources.list.d/proxcenter-contrib.list"
 
 /**
  * The contrib + non-free list earlier releases wrote unconditionally. It is
  * left in place (an operator may rely on non-free since) but given mode 0644.
  */
 export const LEGACY_NONFREE_LIST = "/etc/apt/sources.list.d/proxcenter-nonfree.list"
+/** MOAVI: 위 파일을 옮겨 둘 새 이름 */
+export const NONFREE_LIST = "/etc/apt/sources.list.d/moavi-nonfree.list"
 
 /** Steps 0 to 2: OS gate, NBD tools, nbdkit's VDDK plugin. */
 function runtimeHeadSteps(): string[] {
@@ -123,7 +127,7 @@ function runtimeHeadSteps(): string[] {
     ". /etc/os-release 2>/dev/null || true",
     'DEBIAN_MAJOR="$(echo "$VERSION_ID" | cut -d. -f1)"',
     'if [ -n "$DEBIAN_MAJOR" ] && [ "$DEBIAN_MAJOR" -lt 13 ] 2>/dev/null; then',
-    '  echo "proxcenter: Warm migration needs Proxmox VE 9: this node runs Debian $DEBIAN_MAJOR (Proxmox VE $((DEBIAN_MAJOR - 4))), and nbdkit-plugin-vddk is only packaged from Debian 13 on." >&2',
+    '  echo "moavi: Warm migration needs Proxmox VE 9: this node runs Debian $DEBIAN_MAJOR (Proxmox VE $((DEBIAN_MAJOR - 4))), and nbdkit-plugin-vddk is only packaged from Debian 13 on." >&2',
     "  exit 1",
     "fi",
     // 1. NBD server + client (Debian main).
@@ -147,7 +151,10 @@ function runtimeHeadSteps(): string[] {
     // and blocks every rolling update (#1366). The list earlier releases
     // wrote is repaired the same way.
     ". /etc/os-release",
-    `if [ -f ${LEGACY_NONFREE_LIST} ]; then chmod 0644 ${LEGACY_NONFREE_LIST}; fi`,
+    // MOAVI: 노드에 ProxCenter 이름을 남기지 않음 — 예전 소스 파일은 새 이름으로 옮기고 권한을 맞춤
+    `if [ -f ${LEGACY_NONFREE_LIST} ]; then mv -f ${LEGACY_NONFREE_LIST} ${NONFREE_LIST}; fi`,
+    `if [ -f ${NONFREE_LIST} ]; then chmod 0644 ${NONFREE_LIST}; fi`,
+    `if [ -f ${LEGACY_CONTRIB_LIST} ]; then mv -f ${LEGACY_CONTRIB_LIST} ${CONTRIB_LIST}; chmod 0644 ${CONTRIB_LIST}; fi`,
     `VDDK_CANDIDATE="$(apt-cache policy nbdkit-plugin-vddk 2>/dev/null | sed -n 's/^ *Candidate: //p')" || true`,
     'if [ -z "$VDDK_CANDIDATE" ] || [ "$VDDK_CANDIDATE" = "(none)" ]; then',
     `  echo "deb http://deb.debian.org/debian \${VERSION_CODENAME} contrib" > ${CONTRIB_LIST}`,
@@ -167,7 +174,7 @@ function runtimeTailSteps(): string[] {
     "modprobe nbd max_part=0",
     "echo nbd > /etc/modules-load.d/moavi-nbd.conf; rm -f /etc/modules-load.d/proxcenter-nbd.conf",
     "printf 'options nbd max_part=0\\n' > /etc/modprobe.d/moavi-nbd.conf; rm -f /etc/modprobe.d/proxcenter-nbd.conf",
-    "chmod 0644 /etc/modules-load.d/proxcenter-nbd.conf /etc/modprobe.d/proxcenter-nbd.conf",
+    "chmod 0644 /etc/modules-load.d/moavi-nbd.conf /etc/modprobe.d/moavi-nbd.conf",
     // 5. Keep the host's LVM off the transient NBD devices (#535). Without
     // this, udev's `pvscan --cache -aay` auto-activates the GUEST volume group
     // it finds on /dev/nbdN(pM): the dm LVs pin the device until reboot, and a
@@ -180,20 +187,20 @@ function runtimeTailSteps(): string[] {
     // nbd-holders.ts still frees the device, only the prevention is skipped.
     "LVMCONF=/etc/lvm/lvm.conf",
     `if grep -qE '^[[:space:]]*global_filter[[:space:]]*=[[:space:]]*\\[' "$LVMCONF" && ! grep -qE '^[[:space:]]*global_filter[[:space:]]*=.*nbd' "$LVMCONF"; then`,
-    '  cp -a "$LVMCONF" "$LVMCONF.proxcenter-bak"',
+    '  cp -a "$LVMCONF" "$LVMCONF.moavi-bak"',
     `  sed -i -E 's#^([[:space:]]*global_filter[[:space:]]*=[[:space:]]*\\[)#\\1 "r|/dev/nbd.*|",#' "$LVMCONF"`,
     "  if lvmconfig --validate >/dev/null 2>&1; then",
-    '    rm -f "$LVMCONF.proxcenter-bak"',
+    '    rm -f "$LVMCONF.moavi-bak"',
     "  else",
-    '    mv "$LVMCONF.proxcenter-bak" "$LVMCONF"',
+    '    mv "$LVMCONF.moavi-bak" "$LVMCONF"',
     `    echo "WARN: /etc/lvm/lvm.conf left unchanged (global_filter edit failed validation); add r|/dev/nbd.*| to devices/global_filter by hand" >&2`,
     "  fi",
     "fi",
   ]
 }
 
-/** Marker of the provisioning scripts' own failure messages (see the `echo "proxcenter: ..." >&2` lines). */
-const SCRIPT_REASON = /^proxcenter: (.+)$/
+/** Marker of the provisioning scripts' own failure messages (see the `echo "moavi: ..." >&2` lines). */
+const SCRIPT_REASON = /^(?:moavi|proxcenter): (.+)$/
 
 /**
  * What the operator reads when the script fails. apt prints dozens of lines

@@ -2261,6 +2261,33 @@ if _vd.exists():
 for _lang in ("ko.json", "en.json"):
     sub_file(FE / "src/messages" / _lang, r"/etc/apt/sources\.list\.d/proxcenter-nonfree\.list", "/etc/apt/sources.list.d/moavi-nonfree.list")
 
+# 노드·원본 하이퍼바이저·게스트에 남는 이름(임시 파일, 소켓, 스냅샷, 태그, 디렉터리)은 moavi — ProxCenter 이름을 남기지 않음.
+# 예전 이름은 정리용으로만 남김 (LEGACY 상수, (moavi|proxcenter) 패턴) → 그 줄은 건드리지 않음
+_MIG_KEEP = ("LEGACY", "moavi|proxcenter", "proxcenter-${j}", "9000 nbdkit", "/tmp/proxcenter-vddk-${JOB_OLD}-*", "proxcenter-orchestrator", "adminsyspro/")
+for _f in sorted((FE / "src/lib/migration").rglob("*.ts")):
+    if _f.name.startswith(("vddk-provision", "virt-v2v-backport")):
+        continue
+    _t = _f.read_text(encoding="utf-8")
+    _n = "".join(l if any(k in l for k in _MIG_KEEP) else l.replace("proxcenter-", "moavi-").replace("/var/lib/proxcenter", "/var/lib/moavi")
+                 for l in _t.splitlines(keepends=True))
+    if _n != _t:
+        _f.write_text(_n, encoding="utf-8")
+        changed.append(str(_f.relative_to(ROOT)))
+if _vd.exists():
+    sub_file(_vd, r'echo "proxcenter: ', 'echo "moavi: ')
+    sub_file(_vd, r"\.proxcenter-openvddk\.", ".moavi-openvddk.")
+    sub_file(_vd, r"\$LVMCONF\.proxcenter-bak", "$LVMCONF.moavi-bak")
+    sub_file(_vd, r"chmod 0644 /etc/modules-load\.d/proxcenter-nbd\.conf /etc/modprobe\.d/proxcenter-nbd\.conf", "chmod 0644 /etc/modules-load.d/moavi-nbd.conf /etc/modprobe.d/moavi-nbd.conf")
+    sub_file(_vd, r"SCRIPT_REASON = /\^proxcenter: ", "SCRIPT_REASON = /^(?:moavi|proxcenter): ")
+    sub_file(_vd, r'export const CONTRIB_LIST = "/etc/apt/sources\.list\.d/proxcenter-contrib\.list"', 'export const CONTRIB_LIST = "/etc/apt/sources.list.d/moavi-contrib.list"\nexport const LEGACY_CONTRIB_LIST = "/etc/apt/sources.list.d/proxcenter-contrib.list"')
+    sub_file(_vd, r'export const LEGACY_NONFREE_LIST = "/etc/apt/sources\.list\.d/proxcenter-nonfree\.list"\n(?![\s\S]*export const NONFREE_LIST)', 'export const LEGACY_NONFREE_LIST = "/etc/apt/sources.list.d/proxcenter-nonfree.list"\nexport const NONFREE_LIST = "/etc/apt/sources.list.d/moavi-nonfree.list"\n')
+    sub_file(_vd, r"    `if \[ -f \$\{LEGACY_NONFREE_LIST\} \]; then chmod 0644 \$\{LEGACY_NONFREE_LIST\}; fi`,\n",
+             "    `if [ -f ${LEGACY_NONFREE_LIST} ]; then mv -f ${LEGACY_NONFREE_LIST} ${NONFREE_LIST}; fi`,\n"
+             "    `if [ -f ${NONFREE_LIST} ]; then chmod 0644 ${NONFREE_LIST}; fi`,\n"
+             "    `if [ -f ${LEGACY_CONTRIB_LIST} ]; then mv -f ${LEGACY_CONTRIB_LIST} ${CONTRIB_LIST}; chmod 0644 ${CONTRIB_LIST}; fi`,\n")
+for _m in sorted((FE / "src/messages").glob("*.json")):
+    sub_file(_m, r"/etc/apt/sources\.list\.d/proxcenter-contrib\.list", "/etc/apt/sources.list.d/moavi-contrib.list")
+
 # 고객이 받는 파일에 남은 옛 이름: Prometheus 설정 파일의 설명, API 문서의 서버 주소 자리
 _scrape = _pub / "integrations/prometheus-scrape-config.yml"
 if _scrape.exists():

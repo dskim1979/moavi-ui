@@ -216,7 +216,7 @@ async function sshRouter(_connId: string, _host: string, command: string) {
   if (command.startsWith("qemu-img info ")) return ok('{"virtual-size": 1073741824, "format": "qcow2"}')
   // Block target: the region hash script runs once per side and prints one
   // `R<index> <sha256>` line per sampled region; identical hashes = clean copy.
-  if (command.includes("proxcenter-integrity.")) {
+  if (command.includes("moavi-integrity.")) {
     const tags = [...command.matchAll(/echo "R(\d+) \$\(sha256sum/g)].map(m => m[1])
     return ok(tags.map(t => `R${t} ${"ab".repeat(32)}`).join("\n"))
   }
@@ -486,7 +486,7 @@ describe("runV2vMigrationPipeline direct storage write (#292)", () => {
     // virt-v2v was pointed at the staging dir ON the storage and asked for qcow2
     expect(v2vLaunches).toHaveLength(1)
     expect(v2vLaunches[0]).toContain("-of qcow2")
-    expect(v2vLaunches[0]).toContain("-os '/mnt/pve/nfs-vmstore/proxcenter-v2v/v2v-it-adopt'")
+    expect(v2vLaunches[0]).toContain("-os '/mnt/pve/nfs-vmstore/moavi-v2v/v2v-it-adopt'")
     // the whole point: the disk is never copied a second time
     const commands = sshCommands()
     expect(commands.some(c => c.startsWith("qm disk import "))).toBe(false)
@@ -494,13 +494,13 @@ describe("runV2vMigrationPipeline direct storage write (#292)", () => {
     const adoptCmd = commands.find(c => c.includes("echo ADOPT_OK")) || ""
     expect(adoptCmd).toContain("mkdir -p '/mnt/pve/nfs-vmstore/images/120'")
     expect(adoptCmd).toContain(
-      "mv -n '/mnt/pve/nfs-vmstore/proxcenter-v2v/v2v-it-adopt/testvm-sda' '/mnt/pve/nfs-vmstore/images/120/vm-120-disk-0.qcow2'",
+      "mv -n '/mnt/pve/nfs-vmstore/moavi-v2v/v2v-it-adopt/testvm-sda' '/mnt/pve/nfs-vmstore/images/120/vm-120-disk-0.qcow2'",
     )
     // the adopted volume is what got attached
     const attach = vi.mocked(pveSetVmConfig).mock.calls.find(c => c[3].has("scsi0"))
     expect(attach?.[3].get("scsi0")).toBe("local:120/vm-120-disk-0.qcow2,discard=on,iothread=1")
     // both the staging dir on the storage AND the temp dir are cleaned up
-    expect(commands).toContain("rm -rf '/mnt/pve/nfs-vmstore/proxcenter-v2v/v2v-it-adopt'")
+    expect(commands).toContain("rm -rf '/mnt/pve/nfs-vmstore/moavi-v2v/v2v-it-adopt'")
     expect(commands).toContain("rm -rf '/tmp/v2v-v2v-it-adopt'")
   })
 
@@ -513,11 +513,11 @@ describe("runV2vMigrationPipeline direct storage write (#292)", () => {
     expect(prisma.row.status).toBe("completed")
     // direct-write mode was still on (dir storage, path fallback /var/lib/vz)
     expect(v2vLaunches[0]).toContain("-of qcow2")
-    expect(v2vLaunches[0]).toContain("-os '/var/lib/vz/proxcenter-v2v/v2v-it-fallback'")
+    expect(v2vLaunches[0]).toContain("-os '/var/lib/vz/moavi-v2v/v2v-it-fallback'")
     // the fallback is the converting import, fed with the staged qcow2
     const importCmd = sshCommands().find(c => c.startsWith("qm disk import ")) || ""
     expect(importCmd).toContain(
-      "qm disk import 120 '/var/lib/vz/proxcenter-v2v/v2v-it-fallback/testvm-sda' 'local' --format qcow2",
+      "qm disk import 120 '/var/lib/vz/moavi-v2v/v2v-it-fallback/testvm-sda' 'local' --format qcow2",
     )
     expect(messages().some(m => m.includes("falling back to qm disk import"))).toBe(true)
     const attach = vi.mocked(pveSetVmConfig).mock.calls.find(c => c[3].has("scsi0"))
@@ -631,7 +631,7 @@ describe("runV2vMigrationPipeline per-disk target storage (#317, lot 2)", () => 
     expect(attached.scsi2).toBeUndefined()
     expect(logs.some(m => m.includes("Disk 3 imported and attached as scsi1"))).toBe(true)
     // the excluded file leaves with the output directory
-    expect(commands).toContain("rm -rf '/var/lib/vz/proxcenter-v2v/v2v-it-exclude'")
+    expect(commands).toContain("rm -rf '/var/lib/vz/moavi-v2v/v2v-it-exclude'")
   })
 
   it("fails before importing anything when the converted disks do not match the source disk list", { timeout: 15000 }, async () => {
@@ -677,8 +677,8 @@ describe("runV2vMigrationPipeline per-disk target storage (#317, lot 2)", () => 
 
     expect(prisma.row.status).toBe("completed")
     expect(sshCommands().filter(c => c.startsWith("qm disk import "))).toEqual([
-      "qm disk import 120 '/var/lib/vz/proxcenter-v2v/v2v-it-default/testvm-sda' 'local' --format qcow2 2>&1",
-      "qm disk import 120 '/var/lib/vz/proxcenter-v2v/v2v-it-default/testvm-sdb' 'local' --format qcow2 2>&1",
+      "qm disk import 120 '/var/lib/vz/moavi-v2v/v2v-it-default/testvm-sda' 'local' --format qcow2 2>&1",
+      "qm disk import 120 '/var/lib/vz/moavi-v2v/v2v-it-default/testvm-sdb' 'local' --format qcow2 2>&1",
     ])
     const attached = attachedSlots()
     expect(attached.scsi0).toBe("local:120/vm-120-disk-0.qcow2,discard=on,iothread=1")

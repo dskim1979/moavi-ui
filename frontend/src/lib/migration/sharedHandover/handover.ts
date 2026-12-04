@@ -76,7 +76,7 @@ export type HandoverOutcome =
       manual?: string[]
     }
 
-export const HANDOVER_ARCHIVE_DIR = '/var/lib/proxcenter/handover'
+export const HANDOVER_ARCHIVE_DIR = '/var/lib/moavi/handover'
 
 const FW_PRESENT = 'PXC_FW_PRESENT'
 const FW_ABSENT = 'PXC_FW_ABSENT'

@@ -380,14 +380,14 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
 
     // The ESXi SSH secret of this job, staged on the node once, through stdin
     // into a file only root reads, and removed when the job ends.
-    const esxiSecretFile = `/tmp/proxcenter-mig-${jobId}-esxi.secret`
+    const esxiSecretFile = `/tmp/moavi-mig-${jobId}-esxi.secret`
     let esxiSecretStaged = false
 
     // The ESXi host keys confirmed in ProxCenter, written once to a file on
     // the node that every ssh/sshfs/QEMU client of the job checks against.
     // Loaded before any ESXi credential is staged: an unconfirmed host stops
     // the job before a secret could reach an impostor.
-    const esxiKnownHostsFile = `/tmp/proxcenter-mig-${jobId}-esxi.known_hosts`
+    const esxiKnownHostsFile = `/tmp/moavi-mig-${jobId}-esxi.known_hosts`
     let esxiTrust: EsxiHostTrust | null = null
     async function ensureEsxiHostTrust(): Promise<EsxiHostTrust> {
       if (esxiTrust) return esxiTrust
@@ -479,7 +479,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       if (!sshfsCheck.success || !sshfsCheck.output?.trim()) {
         throw new Error("sshfs is not installed on the Proxmox node. Install it with: apt install sshfs")
       }
-      sshfsMountPath = `${tempBase}/proxcenter-sshfs-${jobId}`
+      sshfsMountPath = `${tempBase}/moavi-sshfs-${jobId}`
       await appendLog(jobId, `Transfer mode: SSHFS (mount ESXi datastore on PVE node)`, "success")
       if (tempBase === '/tmp') {
         await appendLog(jobId, "Using /tmp as temp base — on most Proxmox hosts this is a small tmpfs. If the VM disk is large, pick a custom Temporary Storage in the dialog to avoid filling /tmp.", "warn")
@@ -595,7 +595,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       slot, storageType: diskTarget(i).type, scsihw: pveParams.scsihw, profile: config.diskOptions, disk: diskPlan.kept[i].options,
     })
     // Temp file prefix of disk i: on its storage when file-based, in the temp base otherwise.
-    const diskTmpFile = (i: number): string => `${diskTarget(i).imagesDir || tempBase}/proxcenter-mig-${jobId}-disk${i}`
+    const diskTmpFile = (i: number): string => `${diskTarget(i).imagesDir || tempBase}/moavi-mig-${jobId}-disk${i}`
 
     // Allocate a raw volume on the block storage of disk i and return the device path
     async function allocateBlockVolume(i: number): Promise<{ volumeId: string, devicePath: string }> {
@@ -674,7 +674,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
         totalBytes: BigInt(disk.capacityBytes),
       })
 
-      const ctrlPrefix = `/tmp/proxcenter-mig-${jobId}-ctrl${i}`
+      const ctrlPrefix = `/tmp/moavi-mig-${jobId}-ctrl${i}`
       const pidFile = `${ctrlPrefix}.pid`
       const dlScript = `${ctrlPrefix}.dl.sh`
       const progressFile = `${ctrlPrefix}.progress`
@@ -796,13 +796,13 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
     // Helper: stream a disk from ESXi to a pre-allocated block device via SSH dd pipe
     async function streamDiskViaSshToBlock(i: number, disk: EsxiDiskInfo, devicePath: string, needsClone = false) {
       const diskSizeGB = (disk.capacityBytes / 1073741824).toFixed(1)
-      const ctrlPrefix = `/tmp/proxcenter-mig-${jobId}-ctrl${i}`
+      const ctrlPrefix = `/tmp/moavi-mig-${jobId}-ctrl${i}`
       const { esxiHost, esxiSshPort, esxiSshUser, setupCmd, sshPrefix, cleanupCmd } = buildEsxiSshPrefix(ctrlPrefix)
       await stageEsxiSecret()
 
       const flatPath = disk.relativePath.replace(/\.vmdk$/, "-flat.vmdk")
       const flatVmfsPath = vmfsPath(disk.datastoreName, flatPath)
-      const cloneName = `.proxcenter-clone-${jobId}-disk${i}`
+      const cloneName = `.moavi-clone-${jobId}-disk${i}`
       const cloneVmdkPath = vmfsPath(disk.datastoreName, `${cloneName}.vmdk`)
       const cloneFlatPath = vmfsPath(disk.datastoreName, `${cloneName}-flat.vmdk`)
 
@@ -821,7 +821,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
 
         try {
           const descriptorPath = vmfsPath(disk.datastoreName, disk.relativePath)
-          const cloneTmpPrefix = `/tmp/proxcenter-mig-${jobId}-clone${i}`
+          const cloneTmpPrefix = `/tmp/moavi-mig-${jobId}-clone${i}`
           const { esxiHost: clHost, esxiSshPort: clPort, esxiSshUser: clUser, setupCmd: clSetup, sshPrefix: clSshPrefix, cleanupCmd: clCleanup } = buildEsxiSshPrefix(cloneTmpPrefix)
           await stageEsxiSecret()
           const cloneScript = `${cloneTmpPrefix}.sh`
@@ -1188,7 +1188,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
 
     // Helper: execute a command on ESXi via SSH from PVE node (background + polling, no timeout issues)
     async function executeOnEsxi(command: string, timeoutMs = 3600000): Promise<string> {
-      const tmpPrefix = `/tmp/proxcenter-mig-${jobId}-esxicmd`
+      const tmpPrefix = `/tmp/moavi-mig-${jobId}-esxicmd`
       const { esxiHost, esxiSshPort, esxiSshUser, setupCmd, sshPrefix, cleanupCmd } = buildEsxiSshPrefix(tmpPrefix)
       await stageEsxiSecret()
       const script = `${tmpPrefix}.sh`
@@ -1263,7 +1263,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
     // Works with VMFS, NFS, vSAN — anything accessible under /vmfs/volumes/ on ESXi
     async function mountSshfs(datastoreName: string): Promise<string> {
       await ensureEsxiHostTrust()
-      const { esxiHost, esxiSshPort, esxiSshUser } = buildEsxiSshPrefix(`/tmp/proxcenter-sshfs-${jobId}`)
+      const { esxiHost, esxiSshPort, esxiSshUser } = buildEsxiSshPrefix(`/tmp/moavi-sshfs-${jobId}`)
       const esxiPass = esxiConn.sshPassEnc ? decryptSecret(esxiConn.sshPassEnc) : ""
       const esxiKey = (esxiConn.sshAuthMethod === "key" && esxiConn.sshKeyEnc) ? decryptSecret(esxiConn.sshKeyEnc) : ""
       const mountPath = sshfsMountPath
@@ -1288,7 +1288,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       // Resolve datastore symlink on ESXi — SFTP doesn't follow symlinks for mount root
       // /vmfs/volumes/Datastore is a symlink to /vmfs/volumes/<UUID>, we need the real path
       let remotePath = `/vmfs/volumes/${datastoreName}`
-      const { esxiHost: resolveHost, esxiSshPort: resolvePort, esxiSshUser: resolveUser, setupCmd: resolveSetup, sshPrefix: resolveSshPrefix, cleanupCmd: resolveCleanup } = buildEsxiSshPrefix(`/tmp/proxcenter-sshfs-resolve-${jobId}`)
+      const { esxiHost: resolveHost, esxiSshPort: resolvePort, esxiSshUser: resolveUser, setupCmd: resolveSetup, sshPrefix: resolveSshPrefix, cleanupCmd: resolveCleanup } = buildEsxiSshPrefix(`/tmp/moavi-sshfs-resolve-${jobId}`)
       await stageEsxiSecret()
       const resolveCmd = `${resolveSetup ? resolveSetup + ' && ' : ''}${esxiSshCommand(resolveSshPrefix, resolvePort, resolveUser, resolveHost, readlinkCommand(remotePath))} 2>/dev/null${resolveCleanup ? ' ; ' + resolveCleanup : ''}`
       const resolveResult = await executeSSH(config.targetConnectionId, nodeIp, resolveCmd)
@@ -1455,7 +1455,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
 
       // Convert directly from SSHFS mount to target format
       // qemu-img reads from SSHFS (FUSE) and writes locally — no intermediate download needed
-      const ctrlPrefix = `/tmp/proxcenter-mig-${jobId}-sshfs${i}`
+      const ctrlPrefix = `/tmp/moavi-mig-${jobId}-sshfs${i}`
       const progressFile = `${ctrlPrefix}.progress`
       const pidFile = `${ctrlPrefix}.pid`
       const exitFile = `${ctrlPrefix}.exit`
@@ -1620,7 +1620,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
         totalBytes: BigInt(disk.capacityBytes),
       })
 
-      const ctrlPrefix = `/tmp/proxcenter-mig-${jobId}-sshfsblk${i}`
+      const ctrlPrefix = `/tmp/moavi-mig-${jobId}-sshfsblk${i}`
       const progressFile = `${ctrlPrefix}.progress`
       const pidFile = `${ctrlPrefix}.pid`
       const exitFile = `${ctrlPrefix}.exit`
@@ -1756,7 +1756,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       const flatPath = disk.relativePath.replace(/\.vmdk$/, "-flat.vmdk")
       const flatVmfsPath = vmfsPath(disk.datastoreName, flatPath)
       // Clone path on ESXi datastore (temporary, cleaned up after download)
-      const cloneName = `.proxcenter-clone-${jobId}-disk${i}`
+      const cloneName = `.moavi-clone-${jobId}-disk${i}`
       const cloneVmdkPath = vmfsPath(disk.datastoreName, `${cloneName}.vmdk`)
       const cloneFlatPath = vmfsPath(disk.datastoreName, `${cloneName}-flat.vmdk`)
 
@@ -1777,7 +1777,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
           const descriptorPath = vmfsPath(disk.datastoreName, disk.relativePath)
 
           // Run vmkfstools clone in background on ESXi (via PVE → ESXi SSH)
-          const cloneTmpPrefix = `/tmp/proxcenter-mig-${jobId}-clone${i}`
+          const cloneTmpPrefix = `/tmp/moavi-mig-${jobId}-clone${i}`
           const { esxiHost: clHost, esxiSshPort: clPort, esxiSshUser: clUser, setupCmd: clSetup, sshPrefix: clSshPrefix, cleanupCmd: clCleanup } = buildEsxiSshPrefix(cloneTmpPrefix)
           await stageEsxiSecret()
           const cloneScript = `${cloneTmpPrefix}.sh`
@@ -2089,7 +2089,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       // QEMU's ssh driver and the key deployment below check the ESXi host key.
       const bootTrust = await ensureEsxiHostTrust()
 
-      const tmpKeyPath = `/tmp/proxcenter-sshfsboot-${jobId}-key`
+      const tmpKeyPath = `/tmp/moavi-sshfsboot-${jobId}-key`
       let qemuSshKeyPath = ""
       let useSshfsForBoot = false
       let ndbSocketPaths: string[] = []
@@ -2106,7 +2106,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
 
         // Generate RSA key on PVE node (best ESXi compatibility)
         const genResult = await executeSSH(config.targetConnectionId, nodeIp,
-          `ssh-keygen -t rsa -b 4096 -f "${tmpKeyPath}" -N '' -q -C 'proxcenter-sshfsboot-${jobId}' 2>&1 && echo KEYGEN_OK`)
+          `ssh-keygen -t rsa -b 4096 -f "${tmpKeyPath}" -N '' -q -C 'moavi-sshfsboot-${jobId}' 2>&1 && echo KEYGEN_OK`)
         if (!genResult.success || !genResult.output?.includes("KEYGEN_OK")) {
           throw new Error(`Failed to generate SSH key: ${genResult.error || genResult.output}`)
         }
@@ -2206,7 +2206,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
             `aa-complain /etc/apparmor.d/usr.bin.kvm 2>/dev/null; ` +
             `if [ -f /etc/apparmor.d/local/usr.bin.kvm ]; then ` +
             `echo '${firstMountPath}/** rk,' >> /etc/apparmor.d/local/usr.bin.kvm 2>/dev/null; ` +
-            `echo '/tmp/proxcenter-sshfs-*/** rk,' >> /etc/apparmor.d/local/usr.bin.kvm 2>/dev/null; ` +
+            `echo '/tmp/moavi-sshfs-*/** rk,' >> /etc/apparmor.d/local/usr.bin.kvm 2>/dev/null; ` +
             `apparmor_parser -r /etc/apparmor.d/usr.bin.kvm 2>/dev/null; fi`)
 
           bootMethod = "sshfs"
@@ -2227,7 +2227,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
             const diskFile = useVmdkFormat ? disk.relativePath : disk.relativePath.replace(/\.vmdk$/, "-flat.vmdk")
             const mp = sshfsMountedDatastores.get(disk.datastoreName) || sshfsMountPath
             const fusePath = `${mp}/${diskFile}`
-            const sockPath = `/tmp/proxcenter-nbd-${jobId}-${di}.sock`
+            const sockPath = `/tmp/moavi-nbd-${jobId}-${di}.sock`
 
             await executeSSH(config.targetConnectionId, nodeIp,
               `fuser -k "${sockPath}" 2>/dev/null; rm -f "${sockPath}"`)
@@ -2441,7 +2441,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
               const diskP = useVmdkFormat ? disk.relativePath : disk.relativePath.replace(/\.vmdk$/, "-flat.vmdk")
               const mp = sshfsMountedDatastores.get(disk.datastoreName) || sshfsMountPath
               const fusePath = `${mp}/${diskP}`
-              const sockPath = `/tmp/proxcenter-nbd-${jobId}-${di}.sock`
+              const sockPath = `/tmp/moavi-nbd-${jobId}-${di}.sock`
 
               await executeSSH(config.targetConnectionId, nodeIp, `fuser -k "${sockPath}" 2>/dev/null; rm -f "${sockPath}"`)
               const nbdStartResult = await executeSSH(config.targetConnectionId, nodeIp,
@@ -2902,7 +2902,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       // Phase 0: Create snapshot — makes base VMDK read-only so vmkfstools can clone it
       await appendLog(jobId, "Creating snapshot on ESXi (base disk becomes read-only)...", "info")
       try {
-        await soapCreateSnapshot(soapSession!, config.sourceVmId, "proxcenter-live-mig", "MOAVI live migration - do not delete manually")
+        await soapCreateSnapshot(soapSession!, config.sourceVmId, "moavi-live-mig", "MOAVI live migration - do not delete manually")
         await appendLog(jobId, "Snapshot created", "success")
       } catch (snapErr: any) {
         throw new Error(`Failed to create ESXi snapshot (required for live migration): ${snapErr.message}`)
@@ -3118,14 +3118,14 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       // Clean temp files on the storage paths (one per file-based target storage)
       for (const storageTempDir of storageTempDirs) {
         await executeSSH(config.targetConnectionId, nodeIp,
-          `rm -f ${shellEscape(storageTempDir)}/proxcenter-mig-${jobId}-disk*.vmdk ${shellEscape(storageTempDir)}/proxcenter-mig-${jobId}-disk*.qcow2 ${shellEscape(storageTempDir)}/proxcenter-mig-${jobId}-disk*.raw`)
+          `rm -f ${shellEscape(storageTempDir)}/moavi-mig-${jobId}-disk*.vmdk ${shellEscape(storageTempDir)}/moavi-mig-${jobId}-disk*.qcow2 ${shellEscape(storageTempDir)}/moavi-mig-${jobId}-disk*.raw`)
       }
       // Clean control files (always in /tmp)
       await executeSSH(config.targetConnectionId, nodeIp,
-        `rm -f /tmp/proxcenter-mig-${jobId}-disk*.pid* /tmp/proxcenter-mig-${jobId}-disk*.stats /tmp/proxcenter-mig-${jobId}-disk*.dl.sh /tmp/proxcenter-mig-${jobId}-ctrl*.pid* /tmp/proxcenter-mig-${jobId}-ctrl*.dl.sh /tmp/proxcenter-mig-${jobId}-ctrl*.progress /tmp/proxcenter-mig-${jobId}-ctrl*.stderr /tmp/proxcenter-mig-${jobId}-sshfs*.pid* /tmp/proxcenter-mig-${jobId}-sshfs*.exit /tmp/proxcenter-mig-${jobId}-sshfs*.progress /tmp/proxcenter-mig-${jobId}-sshfs*.sh /tmp/proxcenter-mig-${jobId}-sshfsblk*.pid* /tmp/proxcenter-mig-${jobId}-sshfsblk*.exit /tmp/proxcenter-mig-${jobId}-sshfsblk*.progress /tmp/proxcenter-mig-${jobId}-sshfsblk*.sh`)
+        `rm -f /tmp/moavi-mig-${jobId}-disk*.pid* /tmp/moavi-mig-${jobId}-disk*.stats /tmp/moavi-mig-${jobId}-disk*.dl.sh /tmp/moavi-mig-${jobId}-ctrl*.pid* /tmp/moavi-mig-${jobId}-ctrl*.dl.sh /tmp/moavi-mig-${jobId}-ctrl*.progress /tmp/moavi-mig-${jobId}-ctrl*.stderr /tmp/moavi-mig-${jobId}-sshfs*.pid* /tmp/moavi-mig-${jobId}-sshfs*.exit /tmp/moavi-mig-${jobId}-sshfs*.progress /tmp/moavi-mig-${jobId}-sshfs*.sh /tmp/moavi-mig-${jobId}-sshfsblk*.pid* /tmp/moavi-mig-${jobId}-sshfsblk*.exit /tmp/moavi-mig-${jobId}-sshfsblk*.progress /tmp/moavi-mig-${jobId}-sshfsblk*.sh`)
       // Unmount SSHFS if still mounted (error path)
       await executeSSH(config.targetConnectionId, nodeIp,
-        `fusermount -uz /tmp/proxcenter-sshfs-${jobId} 2>/dev/null; fusermount -uz /tmp/proxcenter-sshfs-${jobId}-* 2>/dev/null; rmdir /tmp/proxcenter-sshfs-${jobId}* 2>/dev/null; rm -f /tmp/proxcenter-sshfs-${jobId}.esxi-key 2>/dev/null`)
+        `fusermount -uz /tmp/moavi-sshfs-${jobId} 2>/dev/null; fusermount -uz /tmp/moavi-sshfs-${jobId}-* 2>/dev/null; rmdir /tmp/moavi-sshfs-${jobId}* 2>/dev/null; rm -f /tmp/moavi-sshfs-${jobId}.esxi-key 2>/dev/null`)
     } catch {
       // Best effort cleanup
     }

@@ -12,7 +12,7 @@ vi.mock("@/lib/vmware/soap", () => ({
 }))
 vi.mock("@/lib/vmware/cbt", () => ({ soapDisableCbt: vi.fn(async () => {}) }))
 vi.mock("./warm-pipeline", () => ({ sweepWarmSnapshots: vi.fn(async () => 0) }))
-vi.mock("./xcpng-warm-pipeline", () => ({ XCPNG_SNAPSHOT_PREFIX: "proxcenter-warm" }))
+vi.mock("./xcpng-warm-pipeline", () => ({ XCPNG_SNAPSHOT_PREFIX: "moavi-warm", XCPNG_LEGACY_SNAPSHOT_PREFIX: "proxcenter-warm" }))
 const xapi = vi.hoisted(() => ({
   xapiLogin: vi.fn(async () => ({ x: 1 })), xapiLogout: vi.fn(async () => {}),
   xapiVmRefByUuid: vi.fn(async () => "OpaqueRef:vm"),
@@ -94,7 +94,7 @@ beforeEach(async () => {
 
 describe("cleanupOrphanedWarmSource", () => {
   it("removes the warm snapshots, switches back off the CBT the run enabled and points at the target VM", async () => {
-    sweep.mockImplementationOnce(async (_s, _vm, log) => { await log('Removed leftover warm snapshot "proxcenter-warm-full" (snapshot-1) from the source VM'); return 1 })
+    sweep.mockImplementationOnce(async (_s, _vm, log) => { await log('Removed leftover warm snapshot "moavi-warm-full" (snapshot-1) from the source VM'); return 1 })
     const job = await seed()
 
     await cleanupOrphanedWarmSource(job.id)
@@ -106,7 +106,7 @@ describe("cleanupOrphanedWarmSource", () => {
     const logs = await logsOf(job.id)
     expect(logs).toEqual(expect.arrayContaining([
       expect.stringContaining("Target VM 111 on pve1 was left"),
-      expect.stringContaining("proxcenter-warm-full"),
+      expect.stringContaining("moavi-warm-full"),
       "CBT disabled on source again (it was off before the migration)",
     ]))
   })
@@ -240,7 +240,7 @@ describe("cleanupOrphanedWarmSource", () => {
 
       expect(readers).toHaveBeenCalled()
       expect(xapi.xapiLogin).toHaveBeenCalledWith("https://xcp.lab", "administrator@vsphere.local", "pw", true)
-      expect(xapi.xapiFindSnapshotsByPrefix).toHaveBeenCalledWith({ x: 1 }, "OpaqueRef:vm", "proxcenter-warm-")
+      expect(xapi.xapiFindSnapshotsByPrefix).toHaveBeenCalledWith({ x: 1 }, "OpaqueRef:vm", "moavi-warm-")
       expect(xapi.xapiDestroySnapshot).toHaveBeenCalledWith({ x: 1 }, "OpaqueRef:snap-1")
       expect(xapi.xapiDisableCbt.mock.calls.map(c => c[1])).toEqual(["OpaqueRef:vdi-a", "OpaqueRef:vdi-b"])
       expect(xapi.xapiLogout).toHaveBeenCalled()
@@ -284,7 +284,7 @@ describe("cleanupOrphanedWarmSource", () => {
 
       await cleanupOrphanedWarmSource(job.id)
 
-      expect(await logsOf(job.id)).toEqual(expect.arrayContaining([expect.stringContaining("remove any proxcenter-warm-* snapshot from it in the XCP-ng pool")]))
+      expect(await logsOf(job.id)).toEqual(expect.arrayContaining([expect.stringContaining("remove any moavi-warm-* snapshot from it in the XCP-ng pool")]))
     })
   })
 

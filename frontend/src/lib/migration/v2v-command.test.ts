@@ -172,7 +172,7 @@ describe("buildV2vCommand carries --root on every input path", () => {
  * block-storage path feeds that raw output to `qemu-img convert -n`.
  */
 describe("buildV2vCommand direct storage write (#292)", () => {
-  const stagingDir = "/mnt/pve/nfs-vmstore/proxcenter-v2v/job-1"
+  const stagingDir = "/mnt/pve/nfs-vmstore/moavi-v2v/job-1"
 
   it("converts to qcow2 straight into the staging dir when the override is set", () => {
     const cmd = build(vcenter, { outputDirOverride: stagingDir })
@@ -197,7 +197,7 @@ describe("buildV2vCommand direct storage write (#292)", () => {
     const cmd = build(vcenter)
     // no -of: the block-storage path expects virt-v2v's raw output
     expect(cmd).not.toContain("-of ")
-    expect(cmd).not.toContain("proxcenter-v2v")
+    expect(cmd).not.toContain("moavi-v2v")
     expect(cmd).toContain("--block-driver virtio-scsi -o local -os '/var/lib/vz/v2v-job-1' --machine-readable")
   })
 })

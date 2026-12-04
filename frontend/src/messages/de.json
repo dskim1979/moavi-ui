@@ -2786,7 +2786,7 @@
       "warmSourceUseCold": "Verwenden Sie für diese VM eine Cold-Migration: Sie liest über HTTPS und lädt das VDDK nie.",
       "warmSourceOutsideMatrix": "Die Quelle läuft mit vSphere {version} und ist damit älter als das vSphere {min}, für das das VDDK dieses Nodes unterstützt wird. Die Kopie kann bereits beim ersten Lesen fehlschlagen; eine Cold-Migration ist davon nicht betroffen.",
       "warmSetupAction": "Diesen Knoten vorbereiten",
-      "warmSetupConfirmText": "MOAVI bereitet diesen Knoten per SSH vor: Installation von nbdkit, nbd-client und dem nbdkit-VDDK-Plugin über apt, Hinzufügen der Debian-contrib-apt-Quelle, falls sie auf dem Knoten fehlt (/etc/apt/sources.list.d/proxcenter-contrib.list), dann Download von OpenVDDK {version} (Apache 2.0, {size} MB), Prüfung der SHA-256 und Installation nach {libdir} (etwa {installed} MB auf dem Hypervisor). Ein bereits vorhandenes Broadcom-VDDK bleibt unverändert.",
+      "warmSetupConfirmText": "MOAVI bereitet diesen Knoten per SSH vor: Installation von nbdkit, nbd-client und dem nbdkit-VDDK-Plugin über apt, Hinzufügen der Debian-contrib-apt-Quelle, falls sie auf dem Knoten fehlt (/etc/apt/sources.list.d/moavi-contrib.list), dann Download von OpenVDDK {version} (Apache 2.0, {size} MB), Prüfung der SHA-256 und Installation nach {libdir} (etwa {installed} MB auf dem Hypervisor). Ein bereits vorhandenes Broadcom-VDDK bleibt unverändert.",
       "warmSetupConfirm": "Knoten vorbereiten",
       "warmSetupCancel": "Abbrechen",
       "warmSetupRunning": "Knoten wird vorbereitet (apt-Pakete plus Download der VDDK-Bibliothek)... Das kann einige Minuten dauern.",

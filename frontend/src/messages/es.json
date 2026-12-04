@@ -2797,7 +2797,7 @@
       "warmSourceUseCold": "Usa una migración en frío para esta VM: lee por HTTPS y nunca carga el VDDK.",
       "warmSourceOutsideMatrix": "El origen ejecuta vSphere {version}, anterior al vSphere {min} para el que está admitido el VDDK de este nodo. La copia puede fallar en la primera lectura; una migración en frío no se ve afectada.",
       "warmSetupAction": "Preparar este nodo",
-      "warmSetupConfirmText": "MOAVI preparará este nodo por SSH: instalará nbdkit, nbd-client y el plugin nbdkit VDDK vía apt, añadirá la fuente apt Debian contrib si el nodo no la tiene (/etc/apt/sources.list.d/proxcenter-contrib.list), y después descargará OpenVDDK {version} (Apache 2.0, {size} MB), comprobará su SHA-256 y lo instalará en {libdir} (unos {installed} MB en el hipervisor). Un VDDK de Broadcom ya presente en el nodo no se toca.",
+      "warmSetupConfirmText": "MOAVI preparará este nodo por SSH: instalará nbdkit, nbd-client y el plugin nbdkit VDDK vía apt, añadirá la fuente apt Debian contrib si el nodo no la tiene (/etc/apt/sources.list.d/moavi-contrib.list), y después descargará OpenVDDK {version} (Apache 2.0, {size} MB), comprobará su SHA-256 y lo instalará en {libdir} (unos {installed} MB en el hipervisor). Un VDDK de Broadcom ya presente en el nodo no se toca.",
       "warmSetupConfirm": "Preparar el nodo",
       "warmSetupCancel": "Cancelar",
       "warmSetupRunning": "Preparando el nodo (paquetes apt más la descarga de la biblioteca VDDK)... Esto puede tardar unos minutos.",

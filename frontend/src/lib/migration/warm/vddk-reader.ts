@@ -143,7 +143,7 @@ export function buildJobReaderSweepCmd(jobId: string): string | null {
   // The id lands unquoted in a glob and a pkill pattern: accept only what a
   // cuid can contain, and sweep nothing rather than something else.
   if (!/^[A-Za-z0-9_-]+$/.test(jobId)) return null
-  const prefix = `/tmp/proxcenter-vddk-${jobId}-`
+  const prefix = `/tmp/moavi-vddk-${jobId}-`
   return `pkill -f "[n]bdkit.*${prefix}" 2>/dev/null; rm -f ${prefix}*`
 }
 

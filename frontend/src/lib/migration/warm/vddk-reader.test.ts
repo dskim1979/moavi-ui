@@ -237,7 +237,7 @@ describe("stopVddkReader", () => {
 describe("buildJobReaderSweepCmd", () => {
   it("stops every reader of the job and removes its files", () => {
     expect(buildJobReaderSweepCmd("cmul0xk1b03tr01p5nb6ps2gw")).toBe(
-      'pkill -f "[n]bdkit.*/tmp/proxcenter-vddk-cmul0xk1b03tr01p5nb6ps2gw-" 2>/dev/null; rm -f /tmp/proxcenter-vddk-cmul0xk1b03tr01p5nb6ps2gw-*',
+      'pkill -f "[n]bdkit.*/tmp/moavi-vddk-cmul0xk1b03tr01p5nb6ps2gw-" 2>/dev/null; rm -f /tmp/moavi-vddk-cmul0xk1b03tr01p5nb6ps2gw-*',
     )
   })
 

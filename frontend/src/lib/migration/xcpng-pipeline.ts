@@ -361,7 +361,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
     while (userTempStorage.endsWith('/')) userTempStorage = userTempStorage.slice(0, -1)
     if (userTempStorage) {
       // Request data that reaches every scratch-file command below: only a plain absolute path passes.
-      storageTempDir = `${assertAbsPath(userTempStorage)}/proxcenter-xcpng-migration/${targetVmid}`
+      storageTempDir = `${assertAbsPath(userTempStorage)}/moavi-xcpng-migration/${targetVmid}`
     } else if (isFileBased) {
       const storagePath = storageConfig?.path || '/var/lib/vz'
       storageTempDir = `${storagePath}/images/${targetVmid}`
@@ -436,7 +436,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
 
     // Convert VHD directly to a pre-allocated block device (no qm disk import needed)
     async function convertToBlockDevice(i: number, devicePath: string) {
-      const tmpFile = `${storageTempDir}/proxcenter-mig-${jobId}-disk${i}`
+      const tmpFile = `${storageTempDir}/moavi-mig-${jobId}-disk${i}`
       await appendLog(jobId, `[Disk ${i + 1}/${vmConfig.disks.length}] Converting VHD directly to block device...`)
       await updateJob(jobId, "transferring", { currentStep: `converting_disk_${i + 1}` })
 
@@ -468,7 +468,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
     async function downloadDisk(i: number, disk: XoDiskInfo) {
       const diskSizeGB = (disk.sizeBytes / 1073741824).toFixed(1)
       const dl = await src.diskDownload(disk, "vhd")
-      const tmpFile = `${storageTempDir}/proxcenter-mig-${jobId}-disk${i}`
+      const tmpFile = `${storageTempDir}/moavi-mig-${jobId}-disk${i}`
       const pidFile = `${tmpFile}.pid`
       const statsFile = `${tmpFile}.stats`
       const curlrcFile = `${tmpFile}.curlrc`
@@ -626,7 +626,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
 
     // Helper: convert + import + attach a single disk
     async function convertAndImportDisk(i: number) {
-      const tmpFile = `${storageTempDir}/proxcenter-mig-${jobId}-disk${i}`
+      const tmpFile = `${storageTempDir}/moavi-mig-${jobId}-disk${i}`
       // sata0 for Windows/EFI boot disks (#653), SCSI for data disks.
       const scsiSlot = pveParams.diskSlots[i] ?? (i === 0 ? pveParams.bootDiskSlot : `scsi${i}`)
 
@@ -769,7 +769,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
       if (storageTempDir) {
         await executeSSH(config.targetConnectionId, nodeIp,
           // The directory is one quoted word, the glob stays outside the quotes.
-          "rm -f " + ["vhd", "qcow2", "raw", "curlrc"].map(ext => `${shellEscape(storageTempDir)}/proxcenter-mig-${jobId}-disk*.${ext}`).join(" "))
+          "rm -f " + ["vhd", "qcow2", "raw", "curlrc"].map(ext => `${shellEscape(storageTempDir)}/moavi-mig-${jobId}-disk*.${ext}`).join(" "))
       }
     } catch {
       // Best effort cleanup

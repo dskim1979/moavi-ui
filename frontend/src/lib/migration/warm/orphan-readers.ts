@@ -2,8 +2,8 @@
 //
 // A field node still ran an idle `nbdkit` (holding its own VMware snapshot)
 // left by a migration nine days earlier. Every reader this product starts is
-// named after its job (`/tmp/proxcenter-vddk-<jobId>-…` for VMware,
-// `/tmp/proxcenter-xapi-<jobId>-…` for XCP-ng), so the owner of a process is
+// named after its job (`/tmp/moavi-vddk-<jobId>-…` for VMware,
+// `/tmp/moavi-xapi-<jobId>-…` for XCP-ng), so the owner of a process is
 // read from its socket path and the database says whether that job is still
 // running. Only a reader whose job is TERMINAL is killed: a live job on the
 // same node (another warm run, or a peer ProxCenter replica) keeps its reader,
@@ -31,13 +31,13 @@ export interface ReaderProcess {
  * teardown. No match is exit 1 for pgrep, not a failure here.
  */
 export function buildOrphanReaderListCmd(): string {
-  return `pgrep -a -f '^[n]bdkit .* -U /tmp/proxcenter-(vddk|xapi)-' 2>/dev/null || true`
+  return `pgrep -a -f '^[n]bdkit .* -U /tmp/(moavi|proxcenter)-(vddk|xapi)-' 2>/dev/null || true`
 }
 
 // pgrep -a prints the argv space-joined and unquoted (the single quotes of the
 // launch command were consumed by the shell). A job id is a cuid: letters and
 // digits only, so the first '-' after it ends it.
-const READER_LINE_RE = /^(\d+)\s+nbdkit\s.*?\s-U\s+(\/tmp\/proxcenter-(vddk|xapi)-([A-Za-z0-9_]+)-\S*)/
+const READER_LINE_RE = /^(\d+)\s+nbdkit\s.*?\s-U\s+(\/tmp\/(?:moavi|proxcenter)-(vddk|xapi)-([A-Za-z0-9_]+)-\S*)/
 
 /** Parse the list command's output; lines that do not carry a job-named socket are ignored. */
 export function parseReaderProcesses(output: string | undefined): ReaderProcess[] {
@@ -73,7 +73,7 @@ export function classifyReaders(readers: ReaderProcess[], statusByJob: Map<strin
 }
 
 /** A socket path this product creates, nothing else: it goes into a shell pattern below. */
-const READER_SOCK_RE = /^\/tmp\/proxcenter-(vddk|xapi)-[A-Za-z0-9_]+-[A-Za-z0-9_.-]+$/
+const READER_SOCK_RE = /^\/tmp\/(?:moavi|proxcenter)-(vddk|xapi)-[A-Za-z0-9_]+-[A-Za-z0-9_.-]+$/
 
 /**
  * Kill the given readers by pid and remove the temp files of their jobs.
@@ -94,7 +94,7 @@ export function buildOrphanReaderKillCmd(orphans: ReaderProcess[]): string | nul
   })
   if (targets.length === 0) return null
   const jobs = [...new Set(targets.map(o => `${o.family}-${o.jobId}`))].filter(j => /^[a-z]+-[A-Za-z0-9_]+$/.test(j))
-  const files = jobs.map(j => `/tmp/proxcenter-${j}-*`).join(" ")
+  const files = jobs.map(j => `/tmp/moavi-${j}-* /tmp/proxcenter-${j}-*`).join(" ") // MOAVI: 예전 이름으로 남은 것도
   return [
     // chk PID SOCK: the process is nbdkit and serves exactly SOCK.
     `chk() { c=$(tr '\\0' ' ' 2>/dev/null < /proc/$1/cmdline) || return 1; case "$c" in "nbdkit "*" -U $2 "*) return 0;; esac; return 1; }`,

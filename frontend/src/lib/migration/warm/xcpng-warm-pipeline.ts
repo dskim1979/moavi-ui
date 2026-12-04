@@ -56,7 +56,16 @@ import { guestNicsFromNets } from "./guest-network"
 import { neutralizeXenPvDrivers, xenPvLogLine } from "../xen-pv-drivers"
 import { vtpmCreatedLine, vtpmPreflightWarning } from "../vtpm"
 
-export const XCPNG_SNAPSHOT_PREFIX = "proxcenter-warm"
+export const XCPNG_SNAPSHOT_PREFIX = "moavi-warm"
+/** MOAVI: 예전(ProxCenter 이름) 버전이 원본에 남긴 스냅샷도 우리 것 — 정리할 때 같이 찾음 */
+export const XCPNG_LEGACY_SNAPSHOT_PREFIX = "proxcenter-warm"
+
+/** 이 제품이 원본 VM 에 만든 웜 스냅샷 전부 (지금 이름 + 예전 이름) */
+export async function findOurXcpngSnapshots(session: XapiSession, vmRef: string): Promise<string[]> {
+  const out: string[] = []
+  for (const prefix of [XCPNG_SNAPSHOT_PREFIX, XCPNG_LEGACY_SNAPSHOT_PREFIX]) out.push(...await xapiFindSnapshotsByPrefix(session, vmRef, `${prefix}-`))
+  return [...new Set(out)]
+}
 // XAPI sessions expire after 24 h of inactivity by default; ping well within that.
 const KEEPALIVE_MS = 5 * 60_000
 const POWER_POLL_MS = 5000
@@ -215,7 +224,7 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
       // MOAVI: 이어서 하는 복제 — CBT 는 지난번 그대로(꺼졌으면 다시 켬), 지난 패스가 남긴 스냅샷은 기준 것만 두고 치움
       cbtEnabledVdis.push(...(resume.cbtEnabledRefs ?? []))
       for (const d of vmConfig.disks) await xapiEnableCbt(session, d.vdiRef!).catch(() => false)
-      for (const ref of await xapiFindSnapshotsByPrefix(session, vmRef, `${XCPNG_SNAPSHOT_PREFIX}-`).catch(() => [] as string[])) {
+      for (const ref of await findOurXcpngSnapshots(session, vmRef).catch(() => [] as string[])) {
         if (ref !== replicaBaselineRef) await xapiDestroySnapshot(session, ref).catch(() => {})
       }
     } else if (useCbt) {
@@ -320,7 +329,7 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
      */
     const readerFor = async (vdiRef: string, tag: string, capped = false): Promise<XapiReaderHandle> => {
       const nbd = await xapiGetNbdInfo(session!, vdiRef)
-      const sock = `/tmp/proxcenter-xapi-${jobId}-${tag}.sock`
+      const sock = `/tmp/moavi-xapi-${jobId}-${tag}.sock`
       const governor = await openCopyRateGovernor({
         capped, jobId, connectionId: config.targetConnectionId, nodeIp, sock, log: (msg, level) => appendLog(jobId, msg, level),
       })
@@ -715,7 +724,7 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
       }
       for (const ref of [...ourSnapshots]) await xapiDestroySnapshot(session, ref).catch(e => warnNotRemoved(ref, e))
       // Belt and braces: anything with our prefix that an earlier aborted run left on the VM.
-      if (vmRef) for (const ref of await xapiFindSnapshotsByPrefix(session, vmRef, `${XCPNG_SNAPSHOT_PREFIX}-`).catch(() => [] as string[])) {
+      if (vmRef) for (const ref of await findOurXcpngSnapshots(session, vmRef).catch(() => [] as string[])) {
         if (notRemoved.has(ref)) continue
         try {
           await xapiDestroySnapshot(session, ref)

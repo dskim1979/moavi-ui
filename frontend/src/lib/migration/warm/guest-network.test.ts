@@ -41,7 +41,7 @@ describe("buildNetworkPinScript: the lab cases (#1000 follow-up, 19/10)", () => 
   it("pins a NetworkManager profile bound to ens33 (Rocky 9)", () => {
     const r = runPin([{ mac: "00:50:56:9c:c0:8f", names: ["ens33"] }], { "/etc/NetworkManager/system-connections/ens33.nmconnection": nmKeyfile("ens33") })
     expect(r.report.trim()).toBe("pinned ens33 00:50:56:9c:c0:8f")
-    expect(r.links["10-proxcenter-ens33.link"]).toContain("[Match]\nMACAddress=00:50:56:9c:c0:8f\n\n[Link]\nName=ens33\n")
+    expect(r.links["10-moavi-ens33.link"]).toContain("[Match]\nMACAddress=00:50:56:9c:c0:8f\n\n[Link]\nName=ens33\n")
   })
 
   it("pins an ifcfg file named after its device (CentOS 7)", () => {
@@ -69,7 +69,7 @@ describe("buildNetworkPinScript: matching", () => {
       "/etc/network/interfaces": "auto lo ens192\niface lo inet loopback\niface ens192 inet static\n  address 10.0.0.2/24\nallow-hotplug ens224\niface ens224.10 inet dhcp\n",
     })
     expect(r.report.split("\n").filter(Boolean).sort()).toEqual(["pinned ens192 00:50:56:00:00:01", "pinned ens224 00:50:56:00:00:02"])
-    expect(Object.keys(r.links).sort()).toEqual(["10-proxcenter-ens192.link", "10-proxcenter-ens224.link"])
+    expect(Object.keys(r.links).sort()).toEqual(["10-moavi-ens192.link", "10-moavi-ens224.link"])
   })
 
   it("pins the only interface of a single-NIC guest whatever its naming scheme", () => {

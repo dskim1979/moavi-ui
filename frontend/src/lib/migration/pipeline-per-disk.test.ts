@@ -288,7 +288,7 @@ describe("runMigrationPipeline ESXi host key", () => {
     await runPipelineToEnd(jobId, makeConfig())
 
     expect(prisma.row.status).toBe("completed")
-    const knownHosts = `/tmp/proxcenter-mig-${jobId}-esxi.known_hosts`
+    const knownHosts = `/tmp/moavi-mig-${jobId}-esxi.known_hosts`
     const calls = vi.mocked(executeSSH).mock.calls
     const stageKh = calls.findIndex(c => String(c[2]) === `umask 077; cat > '${knownHosts}'`)
     const stageSecret = calls.findIndex(c => String(c[2]).includes(`-esxi.secret`) && String(c[2]).startsWith("umask 077; cat >"))
@@ -364,10 +364,10 @@ describe("runMigrationPipeline per-disk target storage (#317 lot 2)", () => {
     // disk 1: one raw volume on the block storage, dd'd from the SSHFS mount
     const allocs = commands.filter(c => c.startsWith("pvesm alloc "))
     expect(allocs).toEqual([`pvesm alloc 'local-lvm' ${VMID} 'vm-${VMID}-disk-0' ${10 * GIB / 1024} --format raw 2>&1`])
-    expect(commands.some(c => c.includes(`dd if='/tmp/proxcenter-sshfs-${jobId}/web-01/web-01-flat.vmdk' of='/dev/pve/vm-${VMID}-disk-0'`))).toBe(true)
+    expect(commands.some(c => c.includes(`dd if='/tmp/moavi-sshfs-${jobId}/web-01/web-01-flat.vmdk' of='/dev/pve/vm-${VMID}-disk-0'`))).toBe(true)
     // disk 2: qemu-img convert to qcow2 straight into ISO's images dir, adopted by rename
-    const tmp1 = `/var/lib/vz/images/${VMID}/proxcenter-mig-${jobId}-disk1`
-    expect(commands.some(c => c.includes(`qemu-img convert -p -f raw -O qcow2 '/tmp/proxcenter-sshfs-${jobId}/web-01/web-01_1-flat.vmdk' '${tmp1}.qcow2'`))).toBe(true)
+    const tmp1 = `/var/lib/vz/images/${VMID}/moavi-mig-${jobId}-disk1`
+    expect(commands.some(c => c.includes(`qemu-img convert -p -f raw -O qcow2 '/tmp/moavi-sshfs-${jobId}/web-01/web-01_1-flat.vmdk' '${tmp1}.qcow2'`))).toBe(true)
     const adopt = commands.find(c => c.includes("echo ADOPT_OK")) || ""
     expect(adopt).toContain(`mv -n '${tmp1}.qcow2' '/var/lib/vz/images/${VMID}/vm-${VMID}-disk-1.qcow2'`)
     expect(logs).toContain('Adding disk to storage "ISO"...')
@@ -397,9 +397,9 @@ describe("runMigrationPipeline per-disk target storage (#317 lot 2)", () => {
     expect(commands.some(c => c.includes("curl -sk --fail -b 'vmware_soap_session=abc' 'https://10.42.0.21/folder/web-01/web-01-flat.vmdk?dcPath=ha-datacenter&dsName=ds1'")
       && c.includes(`| dd of='/dev/pve/vm-${VMID}-disk-0'`))).toBe(true)
     // disk 2 is downloaded onto ISO's own images dir, not into the temp base
-    const tmp1 = `/var/lib/vz/images/${VMID}/proxcenter-mig-${jobId}-disk1`
+    const tmp1 = `/var/lib/vz/images/${VMID}/moavi-mig-${jobId}-disk1`
     expect(commands.some(c => c.includes(`-o '${tmp1}.vmdk'`) && c.includes("web-01_1-flat.vmdk"))).toBe(true)
-    expect(commands.some(c => c.includes(`/tmp/proxcenter-mig-${jobId}-disk1`))).toBe(false)
+    expect(commands.some(c => c.includes(`/tmp/moavi-mig-${jobId}-disk1`))).toBe(false)
     // converted to qcow2 (the format of ISO) over the long-timeout SSH session
     expect(ssh2Commands).toEqual([`qemu-img convert -f raw -O qcow2 "${tmp1}.vmdk" "${tmp1}.qcow2" 2>&1 && echo CONVERT_OK`])
     expect(messages()).toContain("[Disk 2/2] Converting to qcow2 format...")
@@ -426,10 +426,10 @@ describe("runMigrationPipeline per-disk target storage (#317 lot 2)", () => {
     expect(commands.filter(c => c.startsWith("pvesm alloc "))).toEqual([
       `pvesm alloc 'local-lvm' ${VMID} 'vm-${VMID}-disk-0' ${10 * GIB / 1024} --format raw 2>&1`,
     ])
-    expect(commands.some(c => c.includes(`.proxcenter-clone-${jobId}-disk0-flat.vmdk'\\'' bs=4M' | dd of='/dev/pve/vm-${VMID}-disk-0'`))).toBe(true)
+    expect(commands.some(c => c.includes(`.moavi-clone-${jobId}-disk0-flat.vmdk'\\'' bs=4M' | dd of='/dev/pve/vm-${VMID}-disk-0'`))).toBe(true)
     // disk 2: downloaded onto ISO, converted and adopted in phase 3
-    const tmp1 = `/var/lib/vz/images/${VMID}/proxcenter-mig-${jobId}-disk1`
-    expect(commands.some(c => c.includes(`.proxcenter-clone-${jobId}-disk1-flat.vmdk'\\'' bs=4M' > '${tmp1}.vmdk'`))).toBe(true)
+    const tmp1 = `/var/lib/vz/images/${VMID}/moavi-mig-${jobId}-disk1`
+    expect(commands.some(c => c.includes(`.moavi-clone-${jobId}-disk1-flat.vmdk'\\'' bs=4M' > '${tmp1}.vmdk'`))).toBe(true)
     expect(ssh2Commands).toEqual([`qemu-img convert -f raw -O qcow2 "${tmp1}.vmdk" "${tmp1}.qcow2" 2>&1 && echo CONVERT_OK`])
     const logs = messages()
     expect(logs).toContain("Attaching pre-streamed volumes to VM...")
@@ -487,10 +487,10 @@ describe("runMigrationPipeline per-disk target storage (#317 lot 2)", () => {
     expect(String(prisma.row.error)).toContain("Disk import failed")
     const commands = sshCommands()
     // the import fallback targeted the disk's own storage
-    expect(commands.some(c => c.startsWith(`qm disk import ${VMID} '/var/lib/vz/images/${VMID}/proxcenter-mig-${jobId}-disk1.qcow2' 'ISO' --format qcow2`))).toBe(true)
+    expect(commands.some(c => c.startsWith(`qm disk import ${VMID} '/var/lib/vz/images/${VMID}/moavi-mig-${jobId}-disk1.qcow2' 'ISO' --format qcow2`))).toBe(true)
     // and the failure path swept that storage's images dir
     expect(commands).toContain(
-      `rm -f '/var/lib/vz/images/${VMID}'/proxcenter-mig-${jobId}-disk*.vmdk '/var/lib/vz/images/${VMID}'/proxcenter-mig-${jobId}-disk*.qcow2 '/var/lib/vz/images/${VMID}'/proxcenter-mig-${jobId}-disk*.raw`,
+      `rm -f '/var/lib/vz/images/${VMID}'/moavi-mig-${jobId}-disk*.vmdk '/var/lib/vz/images/${VMID}'/moavi-mig-${jobId}-disk*.qcow2 '/var/lib/vz/images/${VMID}'/moavi-mig-${jobId}-disk*.raw`,
     )
     expect(destroyPveVm).toHaveBeenCalledTimes(1)
   })
@@ -530,8 +530,8 @@ describe("runMigrationPipeline without per-disk choices (unchanged behaviour)", 
     expect(commands.some(c => c.startsWith("pvesm alloc "))).toBe(false)
     expect(commands.filter(c => c === `mkdir -p '/var/lib/vz/images/${VMID}'`)).toHaveLength(1)
     const dir = `/var/lib/vz/images/${VMID}`
-    expect(commands.some(c => c.includes(`-O qcow2 '/tmp/proxcenter-sshfs-${jobId}/web-01/web-01-flat.vmdk' '${dir}/proxcenter-mig-${jobId}-disk0.qcow2'`))).toBe(true)
-    expect(commands.some(c => c.includes(`-O qcow2 '/tmp/proxcenter-sshfs-${jobId}/web-01/web-01_1-flat.vmdk' '${dir}/proxcenter-mig-${jobId}-disk1.qcow2'`))).toBe(true)
+    expect(commands.some(c => c.includes(`-O qcow2 '/tmp/moavi-sshfs-${jobId}/web-01/web-01-flat.vmdk' '${dir}/moavi-mig-${jobId}-disk0.qcow2'`))).toBe(true)
+    expect(commands.some(c => c.includes(`-O qcow2 '/tmp/moavi-sshfs-${jobId}/web-01/web-01_1-flat.vmdk' '${dir}/moavi-mig-${jobId}-disk1.qcow2'`))).toBe(true)
     expect(logs.filter(m => m === 'Adding disk to storage "ISO"...')).toHaveLength(2)
     expect(slotValue("scsi0")).toBe(`ISO:${VMID}/vm-${VMID}-disk-0.qcow2,discard=on,iothread=1`)
     expect(slotValue("scsi1")).toBe(`ISO:${VMID}/vm-${VMID}-disk-1.qcow2,discard=on,iothread=1`)

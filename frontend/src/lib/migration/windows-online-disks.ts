@@ -43,8 +43,8 @@ export function windowsOnlineDisksPs1(disks: number): string {
  * user can create files).
  */
 const GUEST_DIR = "/Program Files/Guestfs/Firstboot"
-const GUEST_PATH = `${GUEST_DIR}/proxcenter-online-disks.ps1`
-const GUEST_PATH_WIN = String.raw`C:\Program Files\Guestfs\Firstboot\proxcenter-online-disks.ps1`
+const GUEST_PATH = `${GUEST_DIR}/moavi-online-disks.ps1`
+const GUEST_PATH_WIN = String.raw`C:\Program Files\Guestfs\Firstboot\moavi-online-disks.ps1`
 
 /**
  * POSIX sh lines that write the script to `localPath` and have virt-customize

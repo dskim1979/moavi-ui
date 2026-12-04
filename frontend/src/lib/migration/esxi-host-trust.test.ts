@@ -12,7 +12,7 @@ import {
   knownHostsNames, loadEsxiHostTrust, qemuHostKeyCheck, qemuHostKeyCheckOption, stageEsxiKnownHosts,
 } from "./esxi-host-trust"
 
-const FILE = "/tmp/proxcenter-mig-job1-esxi.known_hosts"
+const FILE = "/tmp/moavi-mig-job1-esxi.known_hosts"
 
 beforeEach(() => {
   trusted.value = {

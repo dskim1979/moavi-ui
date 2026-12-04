@@ -440,7 +440,7 @@ function buildSynthesizedLibvirtXml(
   vcpus: number,
   diskFilePaths: string[],
 ): string {
-  const nameEsc = xmlEscape(vmName || "proxcenter-v2v-vm")
+  const nameEsc = xmlEscape(vmName || "moavi-v2v-vm")
   // target dev letters sda, sdb, sdc, ..., sdz — beyond 26 disks we'd need
   // sdaa/sdab but no real VM ever has that many. Cap defensively.
   const maxDisks = Math.min(diskFilePaths.length, 26)
@@ -1237,7 +1237,7 @@ export async function runV2vMigrationPipeline(
       ).catch(() => null)
       const storageActive = storageStatus?.active === 1 || storageStatus?.active === true
       if (storageActive) {
-        directWriteDir = `${storagePath}/proxcenter-v2v/${jobId}`
+        directWriteDir = `${storagePath}/moavi-v2v/${jobId}`
         outputDir = directWriteDir
         await appendLog(
           jobId,
@@ -1563,7 +1563,7 @@ export async function runV2vMigrationPipeline(
         // configured password SSH don't need to switch to key auth just for v2v.
         await appendLog(jobId, "No SSH key stored — generating a one-shot keypair and deploying to ESXi...", "info")
         const genResult = await executeSSH(config.targetConnectionId, nodeIp,
-          `ssh-keygen -t rsa -b 4096 -f ${shellEscape(keyPath)} -N '' -q -C ${shellEscape(`proxcenter-v2v-${jobId}`)} 2>&1 && echo KEYGEN_OK`)
+          `ssh-keygen -t rsa -b 4096 -f ${shellEscape(keyPath)} -N '' -q -C ${shellEscape(`moavi-v2v-${jobId}`)} 2>&1 && echo KEYGEN_OK`)
         if (!genResult.success || !genResult.output?.includes("KEYGEN_OK")) {
           throw new Error(`Failed to generate temp SSH key: ${genResult.error || genResult.output}`)
         }
@@ -1721,7 +1721,7 @@ export async function runV2vMigrationPipeline(
         const disk = disks[i]
         if (isCancelled(jobId)) throw new Error("Migration cancelled")
 
-        const imageName = `proxcenter-mig-${jobId}-disk${i}`
+        const imageName = `moavi-mig-${jobId}-disk${i}`
         await appendLog(jobId, `Creating image from disk ${i + 1} (${(disk.sizeBytes / 1073741824).toFixed(1)} GB)...`)
 
         // Create image from disk via Prism API
@@ -1926,7 +1926,7 @@ export async function runV2vMigrationPipeline(
       // + remove the snapshot right before virt-v2v runs.
       const isLive = config.migrationType === "live" && config.sourceType === "vcenter"
       if (isLive && sourceVmwareConfig.powerState === "poweredOn") {
-        const snapName = `proxcenter-live-${jobId.slice(-12)}`
+        const snapName = `moavi-live-${jobId.slice(-12)}`
         const guestNameLower = (sourceVmwareConfig.guestOS || sourceVmwareConfig.guestId || "").toLowerCase()
         const isWindowsGuest = guestNameLower.includes("windows")
 

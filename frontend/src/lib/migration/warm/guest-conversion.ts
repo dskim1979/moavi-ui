@@ -61,7 +61,7 @@ export type LogLevel = "info" | "success" | "warn" | "error"
 
 /** Working directory of a job's conversion on the node (overlays, domain XML, log). */
 export function conversionDir(jobId: string): string {
-  return `/tmp/proxcenter-convert-${jobId.replaceAll(/[^A-Za-z0-9_-]/g, "")}`
+  return `/tmp/moavi-convert-${jobId.replaceAll(/[^A-Za-z0-9_-]/g, "")}`
 }
 
 function xmlEscape(value: string): string {

@@ -6,7 +6,7 @@
  * warm-pipeline.ts, the catch of xcpng-warm-pipeline.ts), but a restart kills
  * the process before that code runs:
  * the startup sweep (orphan-sweep.ts) only fails the row. The source VM keeps
- * its `proxcenter-warm-*` snapshot, whose delta grows on the production
+ * its `moavi-warm-*` snapshot, whose delta grows on the production
  * datastore for as long as nobody notices, and the CBT the run switched on.
  * Seen on the lab on 17/10 (roadmap#53): a batch survives a restart, so its
  * interrupted job must not leave this behind.
@@ -34,7 +34,7 @@ import { readTestState } from "./migration-test-state"
 import { executeSSH } from "@/lib/ssh/exec"
 import { type SshTarget } from "@/lib/ssh/node-endpoint-core"
 import type { AllocatedVolume } from "@/lib/migration/pvesm-alloc"
-import { XCPNG_SNAPSHOT_PREFIX } from "./xcpng-warm-pipeline"
+import { XCPNG_LEGACY_SNAPSHOT_PREFIX, XCPNG_SNAPSHOT_PREFIX } from "./xcpng-warm-pipeline"
 import { xapiDestroySnapshot, xapiDisableCbt, xapiFindSnapshotsByPrefix, xapiGetVmConfig, xapiLogin, xapiLogout, xapiVmRefByUuid } from "@/lib/xcpng/xapi-client"
 import { splitCreds } from "@/lib/xcpng/source"
 
@@ -160,7 +160,11 @@ async function cleanXcpngSource(job: { sourceVmId: string; logs: unknown }, conn
   const session = await xapiLogin(conn.baseUrl, user, password, conn.insecureTLS)
   try {
     const vmRef = await xapiVmRefByUuid(session, job.sourceVmId)
-    const snaps = await xapiFindSnapshotsByPrefix(session, vmRef, `${XCPNG_SNAPSHOT_PREFIX}-`)
+    // MOAVI: 예전(ProxCenter 이름) 버전이 남긴 스냅샷도
+    const snaps = [...new Set([
+      ...await xapiFindSnapshotsByPrefix(session, vmRef, `${XCPNG_SNAPSHOT_PREFIX}-`),
+      ...await xapiFindSnapshotsByPrefix(session, vmRef, `${XCPNG_LEGACY_SNAPSHOT_PREFIX}-`),
+    ])]
     for (const ref of snaps) {
       try {
         await xapiDestroySnapshot(session, ref)
@@ -239,7 +243,7 @@ export async function cleanupOrphanedWarmSource(jobId: string, deps: WarmOrphanC
       }
     }
 
-    // A newer run of the same VM owns whatever proxcenter-warm-* is there now,
+    // A newer run of the same VM owns whatever moavi-warm-* is there now,
     // and the reader on the node.
     const newer = await prisma.migrationJob.findFirst({
       where: { id: { not: job.id }, sourceConnectionId: job.sourceConnectionId, sourceVmId: job.sourceVmId, status: { notIn: [...TERMINAL_STATUSES, "queued"] } },
@@ -273,7 +277,7 @@ export async function cleanupOrphanedWarmSource(jobId: string, deps: WarmOrphanC
     if (!conn?.apiTokenEnc || conn.type !== (kind === "xcpng" ? "xcpng" : "vmware")) return
     await (kind === "xcpng" ? cleanXcpngSource(job, conn, lines) : cleanVmwareSource(job, conn, lines))
   } catch (e: any) {
-    lines.push({ msg: `Could not clean the source VM after the restart (${e?.message || e}): remove any proxcenter-warm-* snapshot from it in ${hypervisor}.`, level: "warn" })
+    lines.push({ msg: `Could not clean the source VM after the restart (${e?.message || e}): remove any moavi-warm-* snapshot from it in ${hypervisor}.`, level: "warn" })
   } finally {
     await appendLogs(prisma, jobId, lines, now).catch(() => {})
   }

@@ -30,7 +30,7 @@ function sshOn(cluster: 'src' | 'tgt', log: string[], fail?: (cmd: string) => bo
     log.push(`${cluster}: ${command}`)
     if (fail?.(command)) return { success: false, error: 'injected failure' }
     const base = join(root, cluster)
-    const local = command.replaceAll('/etc/pve', `${base}/etc/pve`).replaceAll('/var/lib/proxcenter', `${base}/var/lib/proxcenter`)
+    const local = command.replaceAll('/etc/pve', `${base}/etc/pve`).replaceAll('/var/lib/moavi', `${base}/var/lib/moavi`)
     const run = spawnSync('sh', ['-c', local], { input: opts?.stdin ?? '', encoding: 'utf8' })
 
     return run.status === 0
@@ -113,7 +113,7 @@ function fakePve(state: PveState) {
 const SOURCE_CONF = '/etc/pve/nodes/pve1/qemu-server/100.conf'
 const TARGET_CONF = '/etc/pve/nodes/pve1-dr/qemu-server/100.conf'
 const NOW = () => new Date('2026-11-27T07:29:00.123Z')
-const ARCHIVE = '/var/lib/proxcenter/handover/100-20261127T072900Z'
+const ARCHIVE = '/var/lib/moavi/handover/100-20261127T072900Z'
 
 function input(state: PveState, opts: { start?: boolean; failSrc?: (c: string) => boolean; failTgt?: (c: string) => boolean } = {}) {
   const log: string[] = []

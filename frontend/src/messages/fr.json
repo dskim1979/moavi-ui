@@ -2797,7 +2797,7 @@
       "warmSourceUseCold": "Utilisez une migration à froid pour cette VM : elle lit en HTTPS et ne charge jamais le VDDK.",
       "warmSourceOutsideMatrix": "La source est en vSphere {version}, plus ancienne que le vSphere {min} pour lequel le VDDK de ce nœud est pris en charge. La copie peut échouer dès la première lecture ; une migration à froid n'est pas concernée.",
       "warmSetupAction": "Preparer ce noeud",
-      "warmSetupConfirmText": "MOAVI va préparer ce nœud via SSH : installation de nbdkit, nbd-client et du plugin VDDK de nbdkit via apt, ajout de la source apt Debian contrib si le nœud ne l'a pas (/etc/apt/sources.list.d/proxcenter-contrib.list), puis téléchargement d'OpenVDDK {version} (Apache 2.0, {size} Mo), contrôle de son SHA-256 et installation dans {libdir} (environ {installed} Mo sur l'hyperviseur). Un VDDK Broadcom déjà présent sur le nœud n'est pas touché.",
+      "warmSetupConfirmText": "MOAVI va préparer ce nœud via SSH : installation de nbdkit, nbd-client et du plugin VDDK de nbdkit via apt, ajout de la source apt Debian contrib si le nœud ne l'a pas (/etc/apt/sources.list.d/moavi-contrib.list), puis téléchargement d'OpenVDDK {version} (Apache 2.0, {size} Mo), contrôle de son SHA-256 et installation dans {libdir} (environ {installed} Mo sur l'hyperviseur). Un VDDK Broadcom déjà présent sur le nœud n'est pas touché.",
       "warmSetupConfirm": "Preparer le noeud",
       "warmSetupCancel": "Annuler",
       "warmSetupRunning": "Préparation du nœud en cours (paquets apt et téléchargement de la bibliothèque VDDK)... Cela peut prendre quelques minutes.",

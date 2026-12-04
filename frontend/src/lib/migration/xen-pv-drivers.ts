@@ -57,7 +57,7 @@ export function xenPvScanCommand(disk: string, format: "raw" | "qcow2"): string 
     String.raw`/^"(UpperFilters|LowerFilters)"=/ { l = $0; while (l ~ /\\$/ && (getline n) > 0) { sub(/\\$/, "", l); sub(/^[ \t]+/, "", n); l = l n }; print k; print l }`,
   ].join("\n")
   return [
-    'T=$(mktemp /tmp/proxcenter-xenpv-XXXXXX.reg) || exit 1',
+    'T=$(mktemp /tmp/moavi-xenpv-XXXXXX.reg) || exit 1',
     `LIBGUESTFS_BACKEND=direct virt-win-reg --format=${format} ${shellEscape(disk)} ${shellEscape(String.raw`HKLM\SYSTEM`)} > "$T" 2>/dev/null`,
     "RC=$?",
     `awk ${shellEscape(awk)} "$T"`,
@@ -138,7 +138,7 @@ export function buildXenPvNeutralizeReg(scan: XenPvScan): string | null {
 export function xenPvMergeCommand(disk: string, format: "raw" | "qcow2", reg: string): string {
   const b64 = Buffer.from(reg).toString("base64")
   return [
-    'F=$(mktemp /tmp/proxcenter-xenpv-XXXXXX.reg) || exit 1',
+    'F=$(mktemp /tmp/moavi-xenpv-XXXXXX.reg) || exit 1',
     `echo ${shellEscape(b64)} | base64 -d > "$F"`,
     `LIBGUESTFS_BACKEND=direct virt-win-reg --merge --format=${format} ${shellEscape(disk)} "$F" 2>&1 && echo XENPV-MERGED`,
     'rm -f "$F"',

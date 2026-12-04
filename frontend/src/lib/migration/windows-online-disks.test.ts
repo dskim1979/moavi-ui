@@ -43,8 +43,8 @@ describe("windowsOnlineDisksCommand", () => {
     expect(customize).toBe(
       "LIBGUESTFS_BACKEND=direct virt-customize --no-network --format qcow2 -a \"$D/disk0.qcow2\""
       + " --mkdir '/Program Files/Guestfs/Firstboot'"
-      + " --upload \"$D/online-disks.ps1\":'/Program Files/Guestfs/Firstboot/proxcenter-online-disks.ps1'"
-      + String.raw` --firstboot-command 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Guestfs\Firstboot\proxcenter-online-disks.ps1"'`
+      + " --upload \"$D/online-disks.ps1\":'/Program Files/Guestfs/Firstboot/moavi-online-disks.ps1'"
+      + String.raw` --firstboot-command 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Guestfs\Firstboot\moavi-online-disks.ps1"'`
       + " < /dev/null > \"$D/online-disks.log\" 2>&1",
     )
   })

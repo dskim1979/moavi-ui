@@ -111,7 +111,7 @@ describe("buildConversionXml", () => {
 describe("buildConversionScript", () => {
   it("overlays every device, converts with virtio-scsi and stdin closed, and records the exit code", () => {
     const script = buildConversionScript("job-1", ["/dev/rbd3", "/dev/pve/vm-1-disk-1"], "<domain/>")
-    expect(script).toContain("D='/tmp/proxcenter-convert-job-1'")
+    expect(script).toContain("D='/tmp/moavi-convert-job-1'")
     expect(script).toContain("qemu-img create -q -f qcow2 -b '/dev/rbd3' -F raw \"$D/disk0.qcow2\"")
     expect(script).toContain("-b '/dev/pve/vm-1-disk-1' -F raw \"$D/disk1.qcow2\"")
     expect(script).toContain("echo 90 > \"$D/exit\"")
@@ -130,7 +130,7 @@ describe("buildConversionScript", () => {
     expect(pin).toBeGreaterThan(lines.findIndex(l => l.includes("disk1.qcow2")))
     expect(pin).toBeLessThan(v2v)
     expect(lines[pin]).toContain('--format=qcow2 -a "$D/disk0.qcow2" -a "$D/disk1.qcow2" -i')
-    expect(lines[pin]).toContain('sh "/bin/sh /root/.proxcenter-netpin.sh" : download /root/.proxcenter-netpin.txt "$D/netpin.txt"')
+    expect(lines[pin]).toContain('sh "/bin/sh /root/.moavi-netpin.sh" : download /root/.moavi-netpin.txt "$D/netpin.txt"')
     expect(lines[pin]).not.toMatch(/\|\||&&|exit/)
     expect(script).toContain(Buffer.from("#!/bin/sh\necho pinned\n").toString("base64"))
     expect(buildConversionScript("job-1", ["/dev/rbd3"], "<domain/>")).not.toContain("guestfish")
@@ -167,7 +167,7 @@ describe("buildConversionScript", () => {
   })
 
   it("keeps the job id out of the shell", () => {
-    expect(conversionDir("a;b$(c)")).toBe("/tmp/proxcenter-convert-abc")
+    expect(conversionDir("a;b$(c)")).toBe("/tmp/moavi-convert-abc")
   })
 })
 
@@ -191,7 +191,7 @@ describe("NBD chains and commit (#1169)", () => {
 
   it("commits the overlays in order and says which one failed", () => {
     expect(buildCommitScript("j1", 2).split("\n")).toEqual([
-      "D='/tmp/proxcenter-convert-j1'",
+      "D='/tmp/moavi-convert-j1'",
       ': > "$D/commit.log"',
       `qemu-img commit -q "$D/disk0.qcow2" >> "$D/commit.log" 2>&1 || { echo 'failed 0' > "$D/commit-exit"; exit 0; }`,
       `qemu-img commit -q "$D/disk1.qcow2" >> "$D/commit.log" 2>&1 || { echo 'failed 1' > "$D/commit-exit"; exit 0; }`,
@@ -320,7 +320,7 @@ describe("convertGuestAtCutover", () => {
     expect(launches()).toHaveLength(2)
     expect(launches()[1]).toContain('qemu-img commit -q "$D/disk0.qcow2"')
     expect(commands().filter(c => c.startsWith("cat ") && c.includes("/commit-exit"))).toHaveLength(2)
-    expect(commands().at(-1)).toBe("rm -rf '/tmp/proxcenter-convert-j1'")
+    expect(commands().at(-1)).toBe("rm -rf '/tmp/moavi-convert-j1'")
     // Both processes ended on their own: nothing to kill, no chain to take down.
     expect(commands().some(c => c.startsWith("pkill") || c.includes("nbd_chain_down"))).toBe(false)
   })
@@ -331,12 +331,12 @@ describe("convertGuestAtCutover", () => {
     expect(r.converted).toBe(true)
     const conversion = launches()[0]
     expect(conversion).toContain("nbd_chain_up 0")
-    expect(conversion).toContain(Buffer.from(buildConversionXml({ name: "r9", firmware: "efi", overlays: ["/tmp/proxcenter-convert-j1/disk0.qcow2"], viaNbd: true })).toString("base64"))
-    expect(conversion).toContain(Buffer.from(buildConversionXml({ name: "r9", firmware: "efi", overlays: ["/tmp/proxcenter-convert-j1/disk0.qcow2"] })).toString("base64"))
+    expect(conversion).toContain(Buffer.from(buildConversionXml({ name: "r9", firmware: "efi", overlays: ["/tmp/moavi-convert-j1/disk0.qcow2"], viaNbd: true })).toString("base64"))
+    expect(conversion).toContain(Buffer.from(buildConversionXml({ name: "r9", firmware: "efi", overlays: ["/tmp/moavi-convert-j1/disk0.qcow2"] })).toString("base64"))
     const down = commands().findIndex(c => c.endsWith("\nnbd_chain_down"))
     expect(down).toBeGreaterThan(-1)
-    expect(commands()[down].startsWith("D='/tmp/proxcenter-convert-j1'\n")).toBe(true)
-    expect(down).toBeLessThan(commands().indexOf("rm -rf '/tmp/proxcenter-convert-j1'"))
+    expect(commands()[down].startsWith("D='/tmp/moavi-convert-j1'\n")).toBe(true)
+    expect(down).toBeLessThan(commands().indexOf("rm -rf '/tmp/moavi-convert-j1'"))
     expect(log.mock.calls.some(c => /could not be attached through NBD/.test(String(c[0])))).toBe(false)
   })
 
@@ -432,7 +432,7 @@ describe("convertGuestAtCutover", () => {
     node({ exit: ["RUNNING"] })
     await expect(convertGuestAtCutover({ ...base, isCancelled: () => true })).rejects.toThrow("Migration cancelled")
     expect(commands()).toContain("pkill -TERM -P 4242; kill 4242")
-    expect(commands().at(-1)).toBe("rm -rf '/tmp/proxcenter-convert-j1'")
+    expect(commands().at(-1)).toBe("rm -rf '/tmp/moavi-convert-j1'")
   })
 
   it("says which disks were already written when a commit fails, and that the volumes were written", async () => {
@@ -620,6 +620,6 @@ describe("conversion on the overlays of a migration test", () => {
     expect(all).toContain(paths[1])
     const removals = ssh.mock.calls.map(c => String(c[2])).filter(c => c.startsWith("rm -rf"))
     expect(removals).toEqual([`rm -rf '${testConversionDir("j1")}'`])
-    expect(testConversionDir("j1")).toBe("/tmp/proxcenter-convert-j1-test")
+    expect(testConversionDir("j1")).toBe("/tmp/moavi-convert-j1-test")
   })
 })

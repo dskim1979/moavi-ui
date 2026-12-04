@@ -2803,7 +2803,7 @@
       "warmSourceUseCold": "이 VM은 콜드 마이그레이션 사용. HTTPS로 읽어 VDDK 미사용.",
       "warmSourceOutsideMatrix": "원본은 vSphere {version}으로, 이 노드 VDDK가 지원하는 vSphere {min}보다 오래되어 첫 읽기에서 복사가 실패할 수 있습니다. 콜드 마이그레이션은 영향 없음.",
       "warmSetupAction": "이 노드 준비",
-      "warmSetupConfirmText": "MOAVI가 SSH로 이 노드를 준비합니다: apt로 nbdkit, nbd-client, nbdkit VDDK 플러그인을 설치하고, 노드에 없으면 Debian contrib apt 소스(/etc/apt/sources.list.d/proxcenter-contrib.list)를 추가한 뒤, OpenVDDK {version}(Apache 2.0, {size} MB)을 내려받아 SHA-256을 확인하고 {libdir}에 설치합니다(하이퍼바이저에 약 {installed} MB). 노드에 이미 있는 Broadcom VDDK는 건드리지 않습니다.",
+      "warmSetupConfirmText": "MOAVI가 SSH로 이 노드를 준비합니다: apt로 nbdkit, nbd-client, nbdkit VDDK 플러그인을 설치하고, 노드에 없으면 Debian contrib apt 소스(/etc/apt/sources.list.d/moavi-contrib.list)를 추가한 뒤, OpenVDDK {version}(Apache 2.0, {size} MB)을 내려받아 SHA-256을 확인하고 {libdir}에 설치합니다(하이퍼바이저에 약 {installed} MB). 노드에 이미 있는 Broadcom VDDK는 건드리지 않습니다.",
       "warmSetupConfirm": "노드 준비 시작",
       "warmSetupCancel": "취소",
       "warmSetupRunning": "노드 준비 중(apt 패키지·VDDK 라이브러리 다운로드)... 몇 분 소요 가능.",
