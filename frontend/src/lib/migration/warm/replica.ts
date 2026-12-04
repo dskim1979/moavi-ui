@@ -25,7 +25,7 @@ import { attachDisksAndBoot, unmapTargetVolumes } from "./finish"
 import { conversionNotAppliedMessage, convertGuestAtCutover } from "./guest-conversion"
 import { guestNicsFromNets } from "./guest-network"
 import type { WarmMigrationConfig } from "./types"
-import { hasReplicaCopy, REPLICA_HISTORY_KEEP, type ReplicaRun, type ReplicaState } from "./replica-state"
+import { hasReplicaCopy, isWaitingReplica, REPLICA_HISTORY_KEEP, type ReplicaRun, type ReplicaState } from "./replica-state"
 
 export { hasReplicaCopy, isResumableReplica, type ReplicaDisk, type ReplicaRun, type ReplicaState } from "./replica-state"
 
@@ -116,7 +116,7 @@ export async function resumeReplicaJob(jobId: string, tenantId: string): Promise
   const prisma = getTenantPrisma(tenantId)
   const job = await prisma.migrationJob.findUnique({ where: { id: jobId } })
   const c = (job?.config ?? {}) as Record<string, any>
-  if (!job || !NON_TERMINAL.includes(job.status) || !hasReplicaCopy(c) || c.replicaFailover) return false
+  if (!job || !NON_TERMINAL.includes(job.status) || !(hasReplicaCopy(c) || isWaitingReplica(c)) || c.replicaFailover) return false
   // start-job 은 무거운 모듈 묶음 — 쓸 때만
   const { startMigrationJob } = await import("../start-job")
   void startMigrationJob(job as any, tenantId).catch(err => console.error(`[replica] ${jobId}:`, err))
@@ -135,7 +135,7 @@ export async function resumeReplicaJobs(prisma: Pick<PrismaClient, "migrationJob
   })
   let n = 0
   for (const r of rows as any[]) {
-    if (!hasReplicaCopy(r.config)) continue
+    if (!hasReplicaCopy(r.config) && !isWaitingReplica(r.config)) continue
     await prisma.migrationJob.update({ where: { id: r.id }, data: { ownerInstanceId: instanceId } }).catch(() => {})
     // 부팅 직후 몰리지 않게 조금씩 띄워서
     scheduleReplicaResume(r.id, r.tenantId || tenantOf(r), 30_000 + n * 20_000)

@@ -28,6 +28,7 @@ function replicaView(j: any) {
     lastError: st.lastError ?? null, lastErrorAt: st.lastErrorAt ?? null, hasCopy: Array.isArray(st.disks) && st.disks.length > 0,
     diskBytes: Array.isArray(st.disks) ? st.disks.reduce((s: number, d: any) => s + (d.capacityBytes || 0), 0) : Number(j.totalBytes ?? 0),
     schedule, nextRunAt: schedule && active && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
+    startAt: c.replicaStartAt ?? null,
     failover: c.replicaFailover ?? null, running: isReplicaRunning(j.id), retryScheduled: isReplicaResumeScheduled(j.id),
   }
 }

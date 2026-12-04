@@ -271,6 +271,20 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
 
   try {
     // ── planning ──
+    // MOAVI: 첫 복제를 예약 시각에 — 그때까지 기다림 (재시작되면 부팅 때 이어 받아 다시 기다림)
+    if (replica && !resume) {
+      const startAt = Date.parse(String((await readJobConfig(jobId).catch(() => ({} as Record<string, any>))).replicaStartAt || ""))
+      if (Number.isFinite(startAt) && startAt > Date.now()) {
+        await updateJob(jobId, "pending", { currentStep: "replica_waiting" })
+        await appendLog(jobId, `Replica: the first copy starts at ${new Date(startAt).toISOString()} (first scheduled time)`, "info")
+        while (Date.now() < startAt) {
+          if (isCancelled(jobId)) throw new Error("Migration cancelled")
+          const now = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+          if (Date.parse(String(now.replicaSyncNowAt || "")) > 0) break   // '지금 복제' 를 누르면 바로
+          await new Promise(r => setTimeout(r, Math.min(30_000, Math.max(1000, startAt - Date.now()))))
+        }
+      }
+    }
     await updateJob(jobId, "planning")
     await appendStep(jobId, "planning", "Planning")
     await appendLog(jobId, "Warm migration: planning")

@@ -25,7 +25,7 @@ import { Features } from "@/lib/license/features"
 import { TERMINAL_STATUSES } from "@/lib/tasks/sharedTask"
 import { authorizeMigrationTarget } from "@/lib/migration/authorize"
 import { isValidSourceVmId } from "@/lib/migration/source-vm-id"
-import { DEFAULT_REPLICA_SCHEDULE, parseReplicaSchedule } from "./warm/replica-schedule" // MOAVI: 복제 예약
+import { DEFAULT_REPLICA_SCHEDULE, nextReplicaRun, parseReplicaSchedule } from "./warm/replica-schedule" // MOAVI: 복제 예약
 
 /** The tenant-scoped client of the request (getSessionPrisma). */
 interface ValidationPrisma {
@@ -253,6 +253,9 @@ export async function validateMigrationRequest(
   // 복제 예약 — 백업처럼 '매일 02:00' 등 (없으면 매일 02:00, 한국 시간)
   const replicaSchedule = replica ? (isSet(body.replicaSchedule) ? parseReplicaSchedule(body.replicaSchedule) : DEFAULT_REPLICA_SCHEDULE("Asia/Seoul")) : null
   if (replica && !replicaSchedule) return bad("replicaSchedule is not valid")
+  // 첫 복제: 지금 바로(기본) 또는 첫 예약 시각에
+  const replicaStartAt = replica && replicaSchedule && body.replicaFirstRun === "schedule" && replicaSchedule.kind !== "every"
+    ? new Date(nextReplicaRun(replicaSchedule, Date.now())).toISOString() : undefined
 
   // Optional virt-v2v root filesystem (`--root`). Only used by the cold
   // virt-v2v pipelines, and only needed for a genuine multi-boot guest: the
@@ -387,7 +390,7 @@ export async function validateMigrationRequest(
       // Warm-only options (vddkLibdir, downtimeBudgetSec) are persisted here so a
       // retry — which rebuilds the config from job.config — keeps them instead of
       // silently reverting to the defaults.
-      config: { sourceConnectionId, sourceVmId, sourceVmName: body.sourceVmName, targetConnectionId, targetNode, targetStorage, networkBridge, vlanTag, startAfterMigration, convertDisksToQcow2, cpuType, migrationType, transferMode, ...(targetVmid !== undefined && { targetVmid }), ...(body.vddkLibdir && { vddkLibdir: body.vddkLibdir }), ...(downtimeBudgetSec !== undefined && { downtimeBudgetSec }), ...(cutoverMode !== undefined && { cutoverMode }), ...(syncIntervalSec !== undefined && { syncIntervalSec }), ...(replica && { replica: true, replicaSchedule }), ...(convertGuest !== undefined && { convertGuest }), ...(zeroRateLimitMBps !== undefined && { zeroRateLimitMBps }), ...(warm && copyRateLimit !== undefined && { copyRateLimit }), ...(copyVmk && { copyVmk }),
+      config: { sourceConnectionId, sourceVmId, sourceVmName: body.sourceVmName, targetConnectionId, targetNode, targetStorage, networkBridge, vlanTag, startAfterMigration, convertDisksToQcow2, cpuType, migrationType, transferMode, ...(targetVmid !== undefined && { targetVmid }), ...(body.vddkLibdir && { vddkLibdir: body.vddkLibdir }), ...(downtimeBudgetSec !== undefined && { downtimeBudgetSec }), ...(cutoverMode !== undefined && { cutoverMode }), ...(syncIntervalSec !== undefined && { syncIntervalSec }), ...(replica && { replica: true, replicaSchedule, ...(replicaStartAt && { replicaStartAt }) }), ...(convertGuest !== undefined && { convertGuest }), ...(zeroRateLimitMBps !== undefined && { zeroRateLimitMBps }), ...(warm && copyRateLimit !== undefined && { copyRateLimit }), ...(copyVmk && { copyVmk }),
         // Review-step overrides (#317), persisted so a retry keeps the same
         // hardware, NIC layout and disk placement.
         ...(hardware && { hardware }), ...(nics && { nics }), ...(disks && { disks }),

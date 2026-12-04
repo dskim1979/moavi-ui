@@ -33,5 +33,11 @@ export const hasReplicaCopy = (c: Record<string, any> | null | undefined): boole
 
 /** 복제 작업들만 골라냄 (orphan-sweep 이 실패로 만들면 안 되는 것) */
 export function isResumableReplica(config: unknown): boolean {
-  return hasReplicaCopy(config as Record<string, any>)
+  return hasReplicaCopy(config as Record<string, any>) || isWaitingReplica(config)
+}
+
+/** 첫 복제를 예약 시각까지 기다리는 복제 (아직 복사한 것 없음) */
+export function isWaitingReplica(config: unknown): boolean {
+  const c = config as Record<string, any> | null
+  return !!c && c.replica === true && !hasReplicaCopy(c) && typeof c.replicaStartAt === "string" && Number.isFinite(Date.parse(c.replicaStartAt))
 }

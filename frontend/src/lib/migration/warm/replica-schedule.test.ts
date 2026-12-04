@@ -29,3 +29,14 @@ describe("replica schedule", () => {
     expect(describeReplicaSchedule({ kind: "weekly", days: [1, 4], time: "01:30", tz: "Asia/Seoul" })).toBe("매주 월·목 01:30")
   })
 })
+
+import { isResumableReplica, isWaitingReplica } from "./replica-state"
+
+describe("replica waiting for its first scheduled time", () => {
+  it("is resumed after a restart even before any copy", () => {
+    const c = { replica: true, replicaStartAt: "2026-12-05T17:00:00Z" }
+    expect(isWaitingReplica(c)).toBe(true)
+    expect(isResumableReplica(c)).toBe(true)
+    expect(isWaitingReplica({ replica: true })).toBe(false)
+  })
+})

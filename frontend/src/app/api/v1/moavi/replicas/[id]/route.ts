@@ -34,7 +34,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   switch (body.action) {
     case 'syncNow': {
-      if (!hasReplicaCopy(c)) return NextResponse.json({ error: 'The first copy is still running' }, { status: 409 })
+      // 첫 복제를 예약 시각까지 기다리는 중이면 '지금 복제' 로 바로 시작
+      if (!hasReplicaCopy(c) && !c.replicaStartAt) return NextResponse.json({ error: 'The first copy is still running' }, { status: 409 })
       await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaSyncNowAt: new Date().toISOString() } } })
       if (!running) { cancelScheduledReplicaResume(id); await resumeReplicaJob(id, tenantId) }
       await audit('update', { what: 'sync now' })
