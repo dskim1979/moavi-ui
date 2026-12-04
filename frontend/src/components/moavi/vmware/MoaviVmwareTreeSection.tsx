@@ -110,7 +110,33 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
         </TreeItem>
       )
     }
-    const groups = hostsByCluster(m).map(([cluster, hosts]) => {
+    // MOAVI: 쓸데없는 한 단계 접기 — 단독 호스트 1대(Hyper-V·ESXi 단독)면 연결 줄이 곧 그 호스트,
+    //  클러스터가 하나뿐이면(Nutanix Prism, XCP-ng 풀, Hyper-V 장애 조치 클러스터 1개) 클러스터 단계 없이 호스트를 바로
+    const clusterGroups = hostsByCluster(m)
+    const singleHost = m.hosts.length === 1 && clusterGroups.length === 1 && (kind !== 'vmware' || !m.isVcenter) // vCenter 는 호스트 1대여도 따로 보임
+    const flatCluster = clusterGroups.length === 1 && kind !== 'vmware' // vCenter 는 클러스터를 그대로 (vSphere 와 같게)
+    const vmItems = (vms: typeof m.vms) => vms.map(v => (
+      <TreeItem key={v.mor} itemId={`extvm:${c.id}:${v.mor}`} data-testid={`vmw-tree-vm-${v.mor}`}
+        onContextMenu={e => { e.preventDefault(); e.stopPropagation(); actions.openAt(e.clientX, e.clientY, { connId: c.id, vm: v, isVcenter: m.isVcenter, url: vc?.url, kind, caps: vc?.capabilities }) }}
+        label={<VmLabel name={v.name} power={v.power} icon={meta.vmIcon} />} />
+    ))
+    if (singleHost) {
+      const h = m.hosts[0]
+      const vms = m.vms.filter(v => match(v.name) || match(h.name) || match(c.name))
+      if (q && !vms.length) return null
+      const id = `exthost:${c.id}:${h.mor}`
+      if (q) autoOpen.push(id)
+      const st = hostState(h)
+      const cpu = h.connection === 'connected' && !h.maintenance ? pct(h.cpuUsedMhz, h.cpuTotalMhz) : null
+      return (
+        <TreeItem key={c.id} itemId={id} data-testid={`vmw-tree-host-${h.mor}`} label={
+          <ConnLabel name={c.name} alarms={m.alarms.length} count={`(${m.vms.length} VMs${cpu !== null ? ` · CPU ${cpu}%` : ''})`} stateColor={HOST_STATE_COLOR[st]} />
+        }>
+          {vmItems(vms)}
+        </TreeItem>
+      )
+    }
+    const groups = clusterGroups.map(([cluster, hosts]) => {
       const hostItems = hosts.map(h => {
         const vms = m.vms.filter(v => v.host === h.mor && (match(v.name) || match(h.name) || match(c.name) || match(cluster ?? '')))
         if (q && !vms.length && !match(h.name)) return null
@@ -128,16 +154,12 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
               {cpu !== null && <span style={{ fontSize: 11, opacity: 0.5 }}>{cpu}%</span>}
             </Box>
           }>
-            {vms.map(v => (
-              <TreeItem key={v.mor} itemId={`extvm:${c.id}:${v.mor}`} data-testid={`vmw-tree-vm-${v.mor}`}
-                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); actions.openAt(e.clientX, e.clientY, { connId: c.id, vm: v, isVcenter: m.isVcenter, url: vc?.url, kind, caps: vc?.capabilities }) }}
-                label={<VmLabel name={v.name} power={v.power} icon={meta.vmIcon} />} />
-            ))}
+            {vmItems(vms)}
           </TreeItem>
         )
       }).filter(Boolean)
       if (!hostItems.length) return null
-      if (cluster === null) return hostItems
+      if (cluster === null || flatCluster) return hostItems
       const cid = `vmwcl:${c.id}:${cluster}`
       if (q) autoOpen.push(cid)
       return (
@@ -193,10 +215,13 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
   )
 }
 
-function ConnLabel({ name, vcenter, alarms, count, loading, error }: { name: string; vcenter?: boolean; alarms?: number; count: string; loading?: boolean; error?: string }) {
+function ConnLabel({ name, vcenter, alarms, count, loading, error, stateColor }: { name: string; vcenter?: boolean; alarms?: number; count: string; loading?: boolean; error?: string; stateColor?: string }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-      <i className={vcenter ? 'ri-building-2-line' : 'ri-server-line'} style={{ fontSize: 14, color: '#1668E3' }} />
+      <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 14, height: 14, flexShrink: 0 }}>
+        <i className={vcenter ? 'ri-building-2-line' : 'ri-server-line'} style={{ fontSize: 14, color: '#1668E3' }} />
+        {stateColor && dot(stateColor, stateColor === HOST_STATE_COLOR.ok)}
+      </Box>
       <span style={{ fontSize: 13 }}>{name}</span>
       {loading ? <CircularProgress size={10} thickness={5} /> : error ? (
         <Box component='span' title={error} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: '#f44336', fontSize: 11 }}><i className='ri-close-circle-fill' style={{ fontSize: 12 }} />unreachable</Box>

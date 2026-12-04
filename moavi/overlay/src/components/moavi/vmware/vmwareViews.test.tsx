@@ -75,6 +75,19 @@ describe('MoaviVmwareTreeSection', () => {
     expect(onPick).toHaveBeenCalledWith('ext:c1')
   })
 
+  // MOAVI: Hyper-V·XCP-ng 단독 호스트는 '연결 → 같은 호스트' 로 두 번 나오지 않게, 연결 줄이 곧 그 호스트
+  it('folds a single-host connection into one row that opens the host view', async () => {
+    const hv: VmwConn = { id: 'h1', name: 'HV01', ok: true, monitor: { ...conn.monitor!, isVcenter: false, hosts: [host('HV01', 'HV01', { cluster: null })] as any, vms: [vm('vm-9', 'web', 'HV01')] as any, alarms: [] } }
+    const onPick = vi.fn()
+    renderWithProviders(<SWRConfig value={{ fallback: { [VMW_ALL_URL]: { data: [hv] } } }}>
+      <MoaviVmwareTreeSection kind='hyperv' extConns={[{ id: 'h1', name: 'HV01', type: 'hyperv', vms: [] }]} selectedItemId={null} search='' onPick={onPick} />
+    </SWRConfig>)
+    await waitFor(() => expect(screen.getByText('(1 VMs · CPU 50%)')).toBeInTheDocument())
+    expect(screen.getAllByText('HV01')).toHaveLength(1)
+    fireEvent.click(screen.getByText('HV01'))
+    expect(onPick).toHaveBeenCalledWith('exthost:h1:HV01')
+  })
+
   it('shows nothing without a VMware connection', () => {
     renderWithProviders(<MoaviVmwareTreeSection extConns={[{ id: 'h', name: 'hv', type: 'hyperv' }]} selectedItemId={null} search='' onPick={() => {}} />)
     expect(screen.queryByText('VMware vSphere')).toBeNull()
