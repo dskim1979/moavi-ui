@@ -1,3 +1,5 @@
+import { hasServerFeature } from "@/lib/auth/requireEnterprise" // MOAVI
+import { Features } from "@/lib/license/features"
 import { NextResponse, after } from "next/server"
 import { getServerSession } from "next-auth"
 
@@ -23,6 +25,8 @@ async function handlePost(
   try {
     const prisma = await getSessionPrisma()
     const denied = await checkPermission(PERMISSIONS.VM_MIGRATE)
+    // MOAVI: 이관은 Standard 이상 — 다시 시도도 같음
+    if (!(await hasServerFeature(Features.VMWARE_MIGRATION))) return NextResponse.json({ error: "Migration to Proxmox needs a Standard or higher license", feature: Features.VMWARE_MIGRATION }, { status: 403 })
     if (denied) return denied
 
     const session = await getServerSession(authOptions)

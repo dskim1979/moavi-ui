@@ -188,11 +188,11 @@ describe("POST /api/v1/migrations — warm routing", () => {
     expect((await callRoute(POST, { body: { ...body, zeroRateLimitMBps: 150 } })).status).toBe(200)
     expect(h.prisma.migrationJob.create.mock.calls[0][0].data.config).toMatchObject({ zeroRateLimitMBps: 150 })
 
+    // MOAVI: 이관 기능이 없는 판(Community)은 이관 자체를 막음 (cap 만 빼는 것이 아니라)
     h.licensed = false
     try {
-      pair()
-      expect((await callRoute(POST, { body: { ...body, zeroRateLimitMBps: 0 } })).status).toBe(200)
-      expect(h.prisma.migrationJob.create.mock.calls[1][0].data.config).not.toHaveProperty("zeroRateLimitMBps")
+      expect((await callRoute(POST, { body: { ...body, zeroRateLimitMBps: 0 } })).status).toBe(403)
+      expect(h.prisma.migrationJob.create).toHaveBeenCalledTimes(1)
     } finally {
       h.licensed = true
     }
@@ -219,9 +219,8 @@ describe("POST /api/v1/migrations — warm routing", () => {
 
     h.licensed = false
     try {
-      pair()
-      expect((await callRoute(POST, { body: { ...body, copyRateLimit: cap } })).status).toBe(200)
-      expect((h.prisma.migrationJob.create as any).mock.calls[1][0].data.config).not.toHaveProperty("copyRateLimit")
+      expect((await callRoute(POST, { body: { ...body, copyRateLimit: cap } })).status).toBe(403)
+      expect(h.prisma.migrationJob.create).toHaveBeenCalledTimes(1)
     } finally {
       h.licensed = true
     }

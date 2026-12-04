@@ -1514,7 +1514,7 @@ function ConnectionsTab() {
           <Tab
             disabled={!migrationAvailable}
             label={
-              <Tooltip title={!migrationAvailable ? 'Enterprise' : ''} placement='top'>
+              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
                   <img src='/images/esxi-logo.svg' alt='' width={18} height={18} />
                   <span>VMware ESXi</span>
@@ -1530,7 +1530,7 @@ function ConnectionsTab() {
           <Tab
             disabled={!migrationAvailable}
             label={
-              <Tooltip title={!migrationAvailable ? 'Enterprise' : ''} placement='top'>
+              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
                   <img src='/images/xcpng-logo.svg' alt='' width={18} height={18} />
                   <span>XCP-ng</span>
@@ -1546,7 +1546,7 @@ function ConnectionsTab() {
           <Tab
             disabled={!migrationAvailable}
             label={
-              <Tooltip title={!migrationAvailable ? 'Enterprise' : ''} placement='top'>
+              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
                   <img src='/images/nutanix-logo.svg' alt='' width={18} height={18} />
                   <span>Nutanix</span>
@@ -1562,7 +1562,7 @@ function ConnectionsTab() {
           <Tab
             disabled={!migrationAvailable}
             label={
-              <Tooltip title={!migrationAvailable ? 'Enterprise' : ''} placement='top'>
+              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
                   <img src='/images/hyperv-logo.svg' alt='' width={18} height={18} />
                   <span>Hyper-V</span>

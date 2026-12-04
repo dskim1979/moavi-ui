@@ -11,6 +11,7 @@ import { useSWRConfig } from 'swr'
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, ListItemIcon, ListItemText, Menu, MenuItem, TextField, Typography } from '@mui/material'
 
 import { useRBAC } from '@/contexts/RBACContext'
+import { Features, useLicense } from '@/contexts/LicenseContext'
 import { useToast } from '@/contexts/ToastContext'
 
 import { useKo } from './MoaviVmwareParts'
@@ -27,7 +28,7 @@ const PERM: Record<VmwAction, string> = {
 const TXT = {
   ko: {
     powerOn: '켜기', shutdownGuest: '게스트 종료', rebootGuest: '게스트 재시작', suspend: '일시 정지', powerOff: '전원 끄기 (강제)', reset: '리셋 (강제 재시작)',
-    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', offlineOnly: '원본을 끈 채로만 (오프라인 이관)', offlineOnRunning: '원본이 켜져 있음 — 먼저 끄세요', openVsphere: 'vSphere 에서 열기',
+    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', offlineOnly: '원본을 끈 채로만 (오프라인 이관)', offlineOnRunning: '원본이 켜져 있음 — 먼저 끄세요', needStandard: 'Standard 이상 라이선스에서 사용', openVsphere: 'vSphere 에서 열기',
     vcenterOnly: 'vCenter', toProxmox: 'Proxmox 로', cancel: '취소', run: '실행', name: '이름', desc: '설명 (선택)',
     confirm: {
       powerOn: (n: string) => `${n} 을(를) 켭니다.`,
@@ -45,7 +46,7 @@ const TXT = {
   },
   en: {
     powerOn: 'Power on', shutdownGuest: 'Shut down guest', rebootGuest: 'Restart guest', suspend: 'Suspend', powerOff: 'Power off (hard)', reset: 'Reset (hard restart)',
-    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', offlineOnly: 'only with the source powered off (offline)', offlineOnRunning: 'the source is running — shut it down first', openVsphere: 'Open in vSphere',
+    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', offlineOnly: 'only with the source powered off (offline)', offlineOnRunning: 'the source is running — shut it down first', needStandard: 'needs a Standard or higher license', openVsphere: 'Open in vSphere',
     vcenterOnly: 'vCenter', toProxmox: 'To Proxmox', cancel: 'Cancel', run: 'Run', name: 'Name', desc: 'Description (optional)',
     confirm: {
       powerOn: (n: string) => `Power on ${n}.`,
@@ -93,6 +94,9 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
   const ko = useKo()
   const L = TXT[ko ? 'ko' : 'en']
   const { hasPermission } = useRBAC()
+  // MOAVI: Proxmox 로 이관·복제는 Standard 이상 (vmware_migration) — Community 는 메뉴만 보이고 잠김
+  const { hasFeature, loading: licLoading } = useLicense()
+  const migLicensed = !licLoading && hasFeature(Features.VMWARE_MIGRATION)
   const { showToast } = useToast()
   const { mutate } = useSWRConfig()
   const [menu, setMenu] = useState<{ x: number; y: number; target: VmwActionTarget } | null>(null)
@@ -157,16 +161,16 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
         {t && t.caps?.clone !== false && item('clone', t, t.kind === 'vmware' && !t.isVcenter && <Typography sx={{ fontSize: 10, color: 'text.disabled', ml: 1 }}>{L.vcenterOnly}</Typography>)}
         {t && opts.onMigrate && hasPermission('vm.migrate') && <Divider />}
         {t && opts.onMigrate && hasPermission('vm.migrate') && (
-          <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} disabled={offlineOnly(t.kind) && t.vm.power !== 'poweredOff'} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
+          <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} disabled={!migLicensed || (offlineOnly(t.kind) && t.vm.power !== 'poweredOff')} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
             <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className={ICON.migrate} style={{ fontSize: 16 }} /></ListItemIcon>
             <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondaryTypographyProps={{ fontSize: 10.5, color: '#BA7517' }}
-              secondary={offlineOnly(t.kind) ? (t.vm.power !== 'poweredOff' ? L.offlineOnRunning : L.offlineOnly) : undefined}>{L.migrate}</ListItemText>
+              secondary={!migLicensed ? L.needStandard : offlineOnly(t.kind) ? (t.vm.power !== 'poweredOff' ? L.offlineOnRunning : L.offlineOnly) : undefined}>{L.migrate}</ListItemText>
           </MenuItem>
         )}
         {t && opts.onReplica && t.caps?.replica !== false && hasPermission('vm.migrate') && (
-          <MenuItem onClick={() => { setMenu(null); opts.onReplica!(t) }} sx={{ fontSize: 13, color: '#0F6E56' }} data-testid='vmw-act-replica'>
+          <MenuItem onClick={() => { setMenu(null); opts.onReplica!(t) }} disabled={!migLicensed} sx={{ fontSize: 13, color: '#0F6E56' }} data-testid='vmw-act-replica'>
             <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className='ri-shield-check-line' style={{ fontSize: 16 }} /></ListItemIcon>
-            <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondary={L.replicaHint} secondaryTypographyProps={{ fontSize: 10.5 }}>{L.replica}</ListItemText>
+            <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondary={migLicensed ? L.replicaHint : L.needStandard} secondaryTypographyProps={{ fontSize: 10.5, color: migLicensed ? undefined : '#BA7517' }}>{L.replica}</ListItemText>
           </MenuItem>
         )}
         {openUrl && <Divider />}

@@ -75,6 +75,11 @@ export async function validateMigrationRequest(
   // raw API callers. Defaulting only `undefined` let the string "false"
   // through truthy — a caller that never asked for it got their VM started.
   // Coerce strictly: anything but true/"true" is false.
+  // MOAVI: 다른 하이퍼바이저 → Proxmox 이관·복제는 Standard 이상 (vmware_migration) — Community 는 화면만이 아니라 API 도 막음
+  if (!(await hasServerFeature(Features.VMWARE_MIGRATION))) {
+    return bad("Migration and replication to Proxmox need a Standard or higher license (vmware_migration)", 403)
+  }
+
   const startAfterMigration = body.startAfterMigration === true || body.startAfterMigration === "true"
   const convertDisksToQcow2 = body.convertDisksToQcow2 === true || body.convertDisksToQcow2 === "true"
 

@@ -6,6 +6,8 @@ import { after, NextResponse } from 'next/server'
 
 import { getCurrentTenantId, getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
+import { hasServerFeature } from '@/lib/auth/requireEnterprise'
+import { Features } from '@/lib/license/features'
 import { auditResource } from '@/lib/audit'
 import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
 import { cancelWarmMigrationJob, requestCancelRemovesTarget } from '@/lib/migration/warm/warm-pipeline'
@@ -28,6 +30,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!job || c.replica !== true) return NextResponse.json({ error: 'Replica not found' }, { status: 404 })
   if (!ACTIVE.has(job.status)) return NextResponse.json({ error: `The replica is ${job.status}` }, { status: 409 })
   const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean; schedule?: unknown }
+  // MOAVI: 복제는 Standard 이상 (vmware_migration) — 라이선스가 내려가도 '복제 끝내기' 는 됨 (원본·예비본 정리)
+  if (body.action !== 'end' && !(await hasServerFeature(Features.VMWARE_MIGRATION))) {
+    return NextResponse.json({ error: 'Replication to Proxmox needs a Standard or higher license', feature: Features.VMWARE_MIGRATION }, { status: 403 })
+  }
   const running = isReplicaRunning(id)
   const audit = (action: string, details: Record<string, unknown> = {}) =>
     auditResource(action as any, 'migration', 'replica', id, job.sourceVmName || job.sourceVmId, { action, ...details }).catch(() => {})
