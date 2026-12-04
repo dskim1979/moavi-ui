@@ -39,6 +39,7 @@ import type {
 import { formatBytes, formatUptime } from '@/utils/format'
 
 import HaNodesSection from './HaNodesSection'
+import MoaviHaPanel from '@/components/moavi/ha/MoaviHaPanel' // MOAVI: 관리 서버 이중화 (2대 액티브-스탠바이)
 import HostHistoryCharts, { HistoryRangeToggle } from './HostHistoryCharts'
 
 const STATUS_URL = '/api/v1/system/status'
@@ -479,7 +480,7 @@ function RetentionSection({ retention }: Readonly<{ retention: Record<string, nu
   )
 }
 
-type View = 'overview' | 'database' | 'orchestrator'
+type View = 'overview' | 'database' | 'orchestrator' | 'moaviHa'
 
 export default function PlatformStatusTab() {
   const t = useTranslations('platformStatus')
@@ -535,6 +536,7 @@ export default function PlatformStatusTab() {
         <Tab value='overview' label={t('views.overview')} sx={{ minHeight: 40 }} />
         <Tab value='database' label={t('views.database')} sx={{ minHeight: 40 }} />
         {enterprise && <Tab value='orchestrator' label={t('views.orchestrator')} sx={{ minHeight: 40 }} />}
+        <Tab value='moaviHa' label={locale === 'en' ? 'High availability' : '관리 서버 이중화'} sx={{ minHeight: 40 }} data-testid='platform-tab-moavi-ha' />
       </Tabs>
 
       {current === 'overview' && (
@@ -548,6 +550,7 @@ export default function PlatformStatusTab() {
       )}
       {current === 'database' && <DatabaseSection database={data.database} nowMs={nowMs} />}
       {current === 'orchestrator' && <OrchestratorSection orchestrator={data.orchestrator} nowMs={nowMs} />}
+      {current === 'moaviHa' && <MoaviHaPanel />}
     </Box>
   )
 }

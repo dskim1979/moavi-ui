@@ -103,7 +103,7 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | Proxmox 로 복제 — VMware·XCP-ng VM 을 그대로 두고 Proxmox 에 예비본(예약 복제·장애 시 켜기·이관으로 전환) | | | ✓ |
 | AI 운영 도우미·AI 정기 점검·AI 작업, 예측 경보, 승인형 VM 배포 | | | ✓ |
 | 멀티테넌트(MSP), 컴플라이언스, syslog 전달, 화이트 라벨, API 토큰·서비스 계정 | | | ✓ |
-| 관리 서버 고가용성(3노드 HA) | | | 추가 옵션 |
+| 관리 서버 이중화 — 2대 액티브-스탠바이(DB 실시간 복제·가상 IP·자동 전환) | | | 추가 옵션 |
 
 - **평가판**: 처음 설치한 날부터 **30일 동안 Enterprise 의 모든 기능**을 노드 제한 없이 씁니다. 30일이 지나고 라이선스가 없으면 **Community** 로 동작합니다 (데이터·설정은 그대로).
 - **판 바꾸기**: 화면의 **설정 > 라이선스**에서 받은 라이선스를 활성화하면 바로 Standard·Enterprise 로 바뀝니다. 다시 설치할 필요가 없습니다.
@@ -200,7 +200,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 ```
 
 - 격리망: 매커스·파트너에게 받은 **오프라인 번들**(`moavi-offline-<버전>.tar`)로 `sudo bash install-moavi.sh --offline moavi-offline-<버전>.tar` (설치 중 인터넷에 접속하지 않음)
-- 3노드 고가용성(관리 서버 HA)은 Enterprise 추가 옵션입니다 — 구성은 매커스 기술지원과 함께 진행합니다.
+- 관리 서버 이중화(2대 액티브-스탠바이)는 Enterprise 추가 옵션입니다 — 대기 서버 1대와 가상 IP 1개로 구성합니다 ([설치 안내](install/README.md#관리-서버-이중화-2대-액티브-스탠바이)).
 
 ### 공통
 

@@ -149,6 +149,31 @@ sudo bash moavi-offline-<새 버전>/install-moavi.sh --offline moavi-offline-<�
 | `SHA256SUMS` | 파일별 해시 — 설치 스크립트가 자동 확인 |
 | `README-OFFLINE.txt` | 기관 담당자용 반입·설치 안내 |
 
+## 관리 서버 이중화 (2대 액티브-스탠바이)
+
+Enterprise 추가 옵션(MOAVI HA). 주 서버가 멈추면 대기 서버가 DB 를 승격하고 MOAVI 를 켠 뒤 가상 IP 를 가져갑니다 (약 1분).
+
+- 필요한 것: 대기 서버 1대(같은 MOAVI 버전으로 먼저 설치), 같은 네트워크의 비어 있는 IP 1개(가상 IP), 두 서버 사이 TCP 5432(PostgreSQL 복제)·VRRP(IP 프로토콜 112) 허용
+- 증인: 기본 게이트웨이에 ping 이 되는 서버만 주인이 됩니다 — 두 서버 사이만 끊겼을 때 둘 다 주인이 되는 일을 막음 (`--witness` 로 바꿀 수 있음)
+- 부하: DB 복제는 평소 초당 수십 KB, 대기 서버가 처음 붙을 때 DB 전체를 한 번 복사. 대기 서버는 평소 CPU 몇 %·메모리 1 GB 안쪽 (전환 뒤를 생각하면 주 서버와 같은 사양 권장)
+
+```bash
+# 1) 두 서버 모두 — 도구 설치
+sudo curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ha/moavi-ha -o /usr/local/sbin/moavi-ha && sudo chmod 755 /usr/local/sbin/moavi-ha
+
+# 2) 주 서버 — 가상 IP 와 대기 서버 IP
+sudo moavi-ha setup-primary --vip 192.168.0.150/24 --peer 192.168.0.152
+
+# 3) /root/moavi-ha-join.tar 를 대기 서버로 옮긴 뒤(비밀값 포함 — 옮기고 지우세요) 대기 서버에서
+sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar
+```
+
+- 그 뒤 화면 주소·Proxmox 의 sFlow 수집 주소는 가상 IP 로 바꾸세요
+- 상태·수동 전환·대기 서버 다시 맞추기: 화면의 **설정 > 플랫폼 > 관리 서버 이중화**, 또는 `sudo moavi-ha status | switchover | rejoin`
+- 장애 뒤 돌아온 예전 주 서버는 자동으로 주인 자리를 되찾지 않고, 1분 뒤 새 주 서버에서 DB 를 다시 받아 대기 서버가 됩니다 (이전 DB 는 `postgres_data_before_rejoin` 볼륨에 한 벌 남음)
+- 진행 중이던 이관은 전환 때 끊기므로 다시 시도하세요 (Proxmox 로 복제는 이어집니다)
+- 해제: `sudo moavi-ha uninstall` (각 서버)
+
 ## 요구 사항
 
 - Linux (Ubuntu, Debian, Rocky, AlmaLinux, RHEL), root 권한

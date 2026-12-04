@@ -38,8 +38,8 @@ function perPbs(suffix: string, build: (id: PbsId) => any): DemoMockMap {
 const accessUsers = (id: PbsId) => [
   { userid: 'root@pam', enable: true, expire: 0, firstname: 'Super', lastname: 'User', email: 'root@demo.local', comment: 'Superuser', tokens: [] },
   {
-    userid: 'proxcenter@pbs', enable: true, expire: 0, comment: 'MOAVI integration',
-    tokens: [{ tokenid: 'proxcenter', expire: 0, comment: 'Read and backup access for MOAVI' }],
+    userid: 'moavi@pbs', enable: true, expire: 0, comment: 'MOAVI integration',
+    tokens: [{ tokenid: 'moavi', expire: 0, comment: 'Read and backup access for MOAVI' }],
   },
   {
     userid: 'pve-sync@pbs', enable: true, expire: 0, comment: 'PVE clusters backup user',
@@ -75,8 +75,8 @@ const accessAcl = (id: PbsId) => {
   const store = PBS_FACTS[id].datastore
 
   return [
-    { path: '/', ugid: 'proxcenter@pbs!proxcenter', ugid_type: 'token', roleid: 'Audit', propagate: true },
-    { path: `/datastore/${store}`, ugid: 'proxcenter@pbs!proxcenter', ugid_type: 'token', roleid: 'DatastoreReader', propagate: true },
+    { path: '/', ugid: 'moavi@pbs!moavi', ugid_type: 'token', roleid: 'Audit', propagate: true },
+    { path: `/datastore/${store}`, ugid: 'moavi@pbs!moavi', ugid_type: 'token', roleid: 'DatastoreReader', propagate: true },
     { path: `/datastore/${store}`, ugid: 'pve-sync@pbs!prod-cluster', ugid_type: 'token', roleid: 'DatastoreBackup', propagate: true },
     { path: `/datastore/${store}`, ugid: 'pve-sync@pbs!dr-cluster', ugid_type: 'token', roleid: 'DatastoreBackup', propagate: true },
     ...(id === 'demo-pbs-002'

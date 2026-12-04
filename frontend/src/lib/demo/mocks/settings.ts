@@ -679,7 +679,7 @@ const lastUsedAt = (daysAgo: number) => {
 const TLS_CERTS = [
   { id: 'demo-tls-le-3', source: 'acme', commonName: 'demo.proxcenter.io', sanNames: ['demo.proxcenter.io', 'console.demo.proxcenter.io'], issuer: "C=US, O=Let's Encrypt, CN=R11", serial: '04A1F3C9B27E5D8806F1C2A9D3E47B10', fingerprint: 'AB:3F:91:0C:5E:77:D2:48:19:A6:CB:E0:62:F4:8D:13:57:9A:2E:C1:B8:64:07:FD:3A:9E:11:C5:72:D8:4B:E6', notBefore: '2026-09-12T03:14:00.000Z', notAfter: '2026-12-11T03:13:59.000Z', isActive: true, createdAt: '2026-09-12T03:15:02.000Z' },
   { id: 'demo-tls-le-2', source: 'acme', commonName: 'demo.proxcenter.io', sanNames: ['demo.proxcenter.io', 'console.demo.proxcenter.io'], issuer: "C=US, O=Let's Encrypt, CN=R10", serial: '03F77A0D41C9B2E65810D7C3A9F2E08B', fingerprint: '5C:E2:08:A7:13:9F:44:B6:D1:2A:7E:C8:90:3B:F5:61:0D:A4:E9:27:8C:B3:16:5F:D0:72:AE:49:C3:1B:86:F0', notBefore: '2026-06-14T03:11:00.000Z', notAfter: '2026-09-12T03:10:59.000Z', isActive: false, createdAt: '2026-06-14T03:12:10.000Z' },
-  { id: 'demo-tls-self', source: 'self_signed', commonName: 'proxcenter.local', sanNames: ['proxcenter.local'], issuer: 'CN=MOAVI self-signed', serial: '01', fingerprint: 'E1:7D:4A:92:C0:3B:F8:65:21:9E:AD:07:B4:58:6C:F3:12:8A:D9:40:E7:35:BC:6F:01:A8:93:2D:C4:5E:7B:96', notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2027-01-01T00:00:00.000Z', isActive: false, createdAt: '2026-01-01T00:00:05.000Z' },
+  { id: 'demo-tls-self', source: 'self_signed', commonName: 'moavi.local', sanNames: ['moavi.local'], issuer: 'CN=MOAVI self-signed', serial: '01', fingerprint: 'E1:7D:4A:92:C0:3B:F8:65:21:9E:AD:07:B4:58:6C:F3:12:8A:D9:40:E7:35:BC:6F:01:A8:93:2D:C4:5E:7B:96', notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2027-01-01T00:00:00.000Z', isActive: false, createdAt: '2026-01-01T00:00:05.000Z' },
 ]
 
 const TLS_SETTINGS = {
@@ -766,12 +766,12 @@ export function demoPlatformStatus(nowMs = Date.now()): PlatformStatus {
     edition: 'enterprise',
     overall: 'up',
     services: [
-      { id: 'frontend', state: 'up', version: '1.5.0', uptimeSeconds: 12 * DAY / 1000, cpuPercent: 4.2, memoryBytes: 412 * MIB, memoryLimitBytes: null, reason: null },
+      { id: 'frontend', state: 'up', version: '1.1.0', uptimeSeconds: 12 * DAY / 1000, cpuPercent: 4.2, memoryBytes: 412 * MIB, memoryLimitBytes: null, reason: null },
       { id: 'database', state: 'up', version: '16.9', uptimeSeconds: 41 * DAY / 1000, cpuPercent: null, memoryBytes: null, memoryLimitBytes: null, reason: null },
-      { id: 'orchestrator', state: 'up', version: '1.5.0', uptimeSeconds: 12 * DAY / 1000, cpuPercent: 2.8, memoryBytes: 96 * MIB, memoryLimitBytes: null, reason: null },
+      { id: 'orchestrator', state: 'up', version: '1.1.0', uptimeSeconds: 12 * DAY / 1000, cpuPercent: 2.8, memoryBytes: 96 * MIB, memoryLimitBytes: null, reason: null },
       { id: 'renderer', state: 'up', version: null, uptimeSeconds: null, cpuPercent: null, memoryBytes: null, memoryLimitBytes: null, reason: null },
     ],
-    frontend: { version: '1.5.0', gitSha: '', nodeVersion: 'v26.12.1', hostname: 'proxcenter-demo', uptimeSeconds: 12 * DAY / 1000, rssBytes: 412 * MIB, heapUsedBytes: 188 * MIB, eventLoopDelayMs: 21 },
+    frontend: { version: '1.1.0', gitSha: '', nodeVersion: 'v26.12.1', hostname: 'moavi-demo', uptimeSeconds: 12 * DAY / 1000, rssBytes: 412 * MIB, heapUsedBytes: 188 * MIB, eventLoopDelayMs: 21 },
     container: { memoryBytes: 412 * MIB, memoryLimitBytes: 0, cpuPercent: 4.2, cpuLimit: 0 },
     host: { load1: 0.42, load5: 0.51, load15: 0.47, cpus: 8, memTotalBytes: 16 * GIB, memAvailableBytes: 9.5 * GIB, uptimeSeconds: 41 * DAY / 1000 },
     disks: [
@@ -793,7 +793,7 @@ export function demoPlatformStatus(nowMs = Date.now()): PlatformStatus {
       ],
     },
     orchestrator: {
-      version: '1.5.0', hostname: 'proxcenter-orchestrator', started_at: ago(12 * DAY / 1000), uptime_seconds: 12 * DAY / 1000,
+      version: '1.1.0', hostname: 'moavi-engine', started_at: ago(12 * DAY / 1000), uptime_seconds: 12 * DAY / 1000,
       runtime: { go_version: 'go1.27.3', goroutines: 64, heap_alloc_bytes: 38 * MIB, sys_bytes: 96 * MIB, gc_count: 5120 },
       container: { memory_bytes: 96 * MIB, memory_limit_bytes: 0, cpu_limit: 0, cpu_percent: 2.8 },
       disks: [{ label: 'data', path: '/app/data', total_bytes: 80 * GIB, free_bytes: 52 * GIB }],

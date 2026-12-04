@@ -1540,6 +1540,24 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
       if (vmId) return json({ data: vmId === 'vm-103' ? rep : vmId === 'vm-101' ? rep2 : null })
       return json({ data: [rep, rep2] })
     }
+    case '/api/v1/moavi/ha': {
+      // 관리 서버 이중화 — 주 moavi-01 · 대기 moavi-02, 가상 IP 10.10.10.150, 지난주 장애 전환 한 번
+      const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+      return json({
+        data: {
+          configured: true, licensed: true,
+          primary: { node: 'moavi-01', vip: '10.10.10.150', vipHeld: true, keepalived: 'MASTER', witness: '10.10.10.1', witnessOk: true, peer: '10.10.10.152', peerOk: true, localIp: '10.10.10.151', version: '1.1.0', updatedAt: ago(0.1) },
+          standby: [{ client: '10.10.10.152', state: 'streaming', syncState: 'async', replayLagSec: 0.2, lagBytes: 4096, since: ago(60 * 24 * 6) }],
+          events: [
+            { id: 6, at: ago(60 * 24 * 6), node: 'moavi-01', kind: 'master', message: en ? 'moavi-01 holds the virtual IP 10.10.10.150' : 'moavi-01 이(가) 가상 IP 10.10.10.150 을 가짐' },
+            { id: 5, at: ago(60 * 24 * 6 + 3), node: 'moavi-01', kind: 'switchover', message: en ? 'Switchover started — moavi-02 steps down and moavi-01 becomes the primary' : '수동 전환 시작 — moavi-02 을(를) 내리고 대기 서버 10.10.10.151 가 주 서버가 됨' },
+            { id: 4, at: ago(60 * 24 * 8), node: 'moavi-02', kind: 'failover', message: en ? 'moavi-02 (10.10.10.152) became the primary — database promoted, MOAVI started, took the virtual IP' : 'moavi-02 (10.10.10.152) 이(가) 주 서버가 됨 — DB 승격, MOAVI 시작, 가상 IP 10.10.10.150 가져옴' },
+            { id: 1, at: ago(60 * 24 * 30), node: 'moavi-01', kind: 'setup', message: en ? 'High availability set up — primary moavi-01 (10.10.10.151), virtual IP 10.10.10.150, standby 10.10.10.152, witness 10.10.10.1' : '이중화 구성 시작 — 주 서버 moavi-01 (10.10.10.151), 가상 IP 10.10.10.150, 대기 서버 10.10.10.152, 증인 10.10.10.1' },
+          ],
+          requests: [],
+        },
+      })
+    }
     case '/api/v1/moavi/hv': return json({ data: [vmwareDemo()] })
     case '/api/v1/moavi/hv/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, type: 'vmware', ...c.monitor } }) }
     case '/api/v1/moavi/hardware': return json(hardwareList(en))

@@ -1029,7 +1029,7 @@ function generateBlueprints(): any[] {
         vlanTag: i === 0 ? 20 : null, ostype: 'l26', agent: 1, cpu: 'host',
       },
       cloudInit: {
-        ciuser: 'proxcenter',
+        ciuser: 'moavi',
         sshKeys: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDEMOKEYdemoKEYdemoKEYdemoKEYdemo admin@demo',
         ipconfig0: 'ip=dhcp',
         nameserver: '10.10.10.1',
@@ -1254,7 +1254,7 @@ function generateReportHistory(): any[] {
       // without it stays PDF-only. The two oldest are left without one, the
       // way a report generated before the export existed would be.
       csv_size: status === 'completed' && i < 5 ? Math.round(fileSize * 0.11) : undefined,
-      file_path: status === 'completed' ? `/var/lib/proxcenter/reports/demo-report-${i + 1}.pdf` : null,
+      file_path: status === 'completed' ? `/var/lib/moavi/reports/demo-report-${i + 1}.pdf` : null,
       language: i % 3 === 0 ? 'fr' : 'en',
       date_from: new Date(created - windowDays * day).toISOString(),
       date_to: new Date(created).toISOString(),
