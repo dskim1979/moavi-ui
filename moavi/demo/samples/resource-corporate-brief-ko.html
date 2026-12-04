@@ -69,6 +69,8 @@ table.t.dense td.nm { word-break: break-all; }
 .bar i { display: block; height: 2mm; border-radius: 1mm; background: #1668e3; }
 .bar i.warn { background: #d97706; }
 .bar i.crit { background: #c1121f; }
+.chart { margin: 2mm 0 1mm; }
+.chart svg { width: 100%; height: auto; }
 .g { display: inline-block; text-indent: 0; margin: 0 0.6mm; line-height: 1.5; font-weight: 700; font-size: 8pt; padding: 0.2mm 2mm; border-radius: 3mm; }
 .g.ok { color: #1a7f37; background: #e6f4ea; }
 .g.warn { color: #b45309; background: #fdf1e2; }
@@ -104,7 +106,7 @@ table.t tbody tr:last-child td { border-bottom: 0.5pt solid #d5dbe6; }
 <div class="head">
 <div class="kicker">○○시청 정보통신과 · IT 인프라 보고서</div>
 <h1>가상화 자원 사용 현황 및 증설 검토</h1>
-<div class="info"><span><b>보고 기간</b>2026. 11. 2. ~ 2026. 12. 3.</span><span><b>작성일</b>2026. 12. 2.(수)</span><span><b>작성</b>홍길동 · ☎ 02-000-0000</span></div>
+<div class="info"><span><b>보고 기간</b>2026. 11. 4. ~ 2026. 12. 5.</span><span><b>작성일</b>2026. 12. 4.(금)</span><span><b>작성</b>홍길동 · ☎ 02-000-0000</span></div>
 </div>
 
 <table class="kpi"><tr><td class="st-warn"><div class="k">CPU 사용률(최대)</div><div class="v">81.6<small>%</small></div><div class="s">평균 30.5% · 할당률 45.3%</div></td><td class="st-warn"><div class="k">메모리 사용률(최대)</div><div class="v">87.3<small>%</small></div><div class="s">평균 57.2% · 할당률 62.9%</div></td><td class="st-warn"><div class="k">스토리지 사용률</div><div class="v">60.4<small>%</small></div><div class="s">58.0 TB / 95.9 TB</div></td><td class="st-warn"><div class="k">증설 검토</div><div class="v">필요</div><div class="s">CPU·메모리·스토리지</div></td></tr></table>
@@ -125,5 +127,5 @@ table.t tbody tr:last-child td { border-bottom: 0.5pt solid #d5dbe6; }
 <tbody><tr><td class="c">1</td><td class="c">메모리</td><td class="">pve-node-05 노드 메모리 최대 사용률 87.3%</td><td class="c"><span class="g warn">주의</span></td><td class="">미사용 가상서버 정리, 메모리 증설 검토</td></tr><tr><td class="c">2</td><td class="c">메모리</td><td class="">pve-node-07 노드 메모리 최대 사용률 83.4%</td><td class="c"><span class="g warn">주의</span></td><td class="">미사용 가상서버 정리, 메모리 증설 검토</td></tr><tr><td class="c">3</td><td class="c">CPU</td><td class="">pve-node-10 노드 CPU 최대 사용률 81.6%</td><td class="c"><span class="g warn">주의</span></td><td class="">가상서버 재배치(부하 분산) 또는 CPU 증설 검토</td></tr><tr><td class="c">4</td><td class="c">CPU</td><td class="">pve-node-11 노드 CPU 최대 사용률 81.6%</td><td class="c"><span class="g warn">주의</span></td><td class="">가상서버 재배치(부하 분산) 또는 CPU 증설 검토</td></tr><tr><td class="c">5</td><td class="c">메모리</td><td class="">pve-node-12 노드 메모리 최대 사용률 84.9%</td><td class="c"><span class="g warn">주의</span></td><td class="">미사용 가상서버 정리, 메모리 증설 검토</td></tr><tr><td class="c">6</td><td class="c">스토리지</td><td class="">local(pve-node-07) 사용률 88.7% (여유 97 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">7</td><td class="c">스토리지</td><td class="">local(pve-node-04) 사용률 86.7% (여유 114 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">8</td><td class="c">스토리지</td><td class="">local(pve-node-10) 사용률 86.0% (여유 120 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">9</td><td class="c">스토리지</td><td class="">local(pve-node-02) 사용률 85.2% (여유 127 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr><tr><td class="c">10</td><td class="c">스토리지</td><td class="">local(pve-node-09) 사용률 84.6% (여유 132 GB)</td><td class="c"><span class="g warn">주의</span></td><td class="">불필요 백업·스냅샷 정리 및 용량 증설 검토</td></tr></tbody></table>
 <p class="note">※ 요약본입니다. 노드·스토리지·가상서버별 상세 현황은 상세본을 참고하십시오.</p>
 
-<div class="footer-note">본 보고서는 MOAVI 가상화 통합 관리 플랫폼에서 2026. 12. 2. 04:33에 자동 생성되었습니다.</div>
+<div class="footer-note">본 보고서는 MOAVI 가상화 통합 관리 플랫폼에서 2026. 12. 4. 20:45에 자동 생성되었습니다.</div>
 </body></html>

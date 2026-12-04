@@ -1,0 +1,158 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>가상서버 자원 사용 분석 및 하드웨어 사이징</title>
+<style>
+@page {
+  size: A4 portrait;
+  margin: 20mm 17mm 18mm 17mm;
+  @bottom-center { content: "- " counter(page) " -"; font-family: "NanumGothic", "Nanum Gothic", "Malgun Gothic", sans-serif; font-size: 9pt; color: #333; }
+  
+}
+:root {
+  --gothic: "NanumGothic", "Nanum Gothic", "Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", sans-serif;
+  --myeongjo: "NanumMyeongjo", "Nanum Myeongjo", "Batang", "바탕", "Noto Serif CJK KR", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; color: #1d2433; }
+body { font-family: var(--myeongjo); font-size: 11pt; line-height: 1.7; word-break: keep-all; }
+h1, h2, h3, table, .gothic, .head, .kpi, .summary .ttl, .attach-ttl, .unit, .note, .end, .footer-note { font-family: var(--gothic); }
+
+/* 머리부: 남색 띠 + 제목 */
+.head { border-top: 5pt solid #1b2f5b; padding-top: 5mm; margin-bottom: 6mm; }
+.head .kicker { font-size: 9pt; font-weight: 700; color: #1668e3; letter-spacing: 1.5pt; }
+.head h1 { margin: 1.5mm 0 3mm; font-size: 21pt; font-weight: 800; letter-spacing: -0.5pt; color: #0f1d3d; line-height: 1.3; }
+.head .info { border-top: 0.6pt solid #c9d1e0; border-bottom: 0.6pt solid #c9d1e0; padding: 2mm 0; font-size: 9.5pt; color: #3c4658; }
+.head .info span { margin-right: 6mm; }
+.head .info b { color: #0f1d3d; margin-right: 1.5mm; }
+
+/* 핵심 지표 카드 */
+table.kpi { width: 100%; border-collapse: separate; border-spacing: 2.5mm 0; margin: 0 -2.5mm 5mm; }
+table.kpi td { width: 25%; background: #f3f6fb; border-top: 2.2pt solid #1668e3; padding: 3mm 3.5mm 3.2mm; vertical-align: top; }
+table.kpi td.st-ok { border-top-color: #1a7f37; }
+table.kpi td.st-warn { border-top-color: #d97706; }
+table.kpi td.st-crit { border-top-color: #c1121f; }
+.kpi .k { font-size: 8.5pt; color: #5a6477; }
+.kpi .v { font-size: 17pt; font-weight: 800; color: #0f1d3d; line-height: 1.25; margin-top: 0.8mm; }
+.kpi .v small { font-size: 9pt; font-weight: 700; color: #5a6477; margin-left: 0.8mm; }
+.kpi .s { font-size: 8pt; color: #5a6477; margin-top: 0.5mm; }
+
+/* 요약 */
+.summary { background: #f8fafd; border-left: 3pt solid #1b2f5b; padding: 3mm 5mm 3.5mm; margin: 0 0 6mm; }
+.summary .ttl { font-weight: 800; font-size: 10.5pt; color: #1b2f5b; margin-bottom: 1mm; }
+.summary p { margin: 0.8mm 0; }
+
+/* 제목 단계 */
+h2 { font-size: 13.5pt; font-weight: 800; color: #0f1d3d; margin: 8mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 0.8pt solid #1b2f5b; page-break-after: avoid; }
+h2 .no { display: inline-block; text-indent: 0; width: 7.5mm; height: 7.5mm; line-height: 7.5mm; margin-right: 2.5mm; text-align: center; background: #1b2f5b; color: #fff; font-size: 11pt; border-radius: 1.2mm; }
+p { margin: 1mm 0; }
+.l1 { padding-left: 5mm; text-indent: -5mm; margin-top: 2.2mm; }
+.l2 { padding-left: 10mm; text-indent: -5mm; }
+.l3 { padding-left: 14mm; text-indent: -3.5mm; }
+.note { padding-left: 4.5mm; text-indent: -4.5mm; font-size: 8.5pt; color: #5a6477; margin-top: 1.2mm; }
+b, strong { font-weight: 700; }
+
+/* 표 */
+.unit { text-align: right; font-size: 8pt; color: #5a6477; margin: 2.5mm 0 0.8mm; }
+table.t { width: 100%; border-collapse: collapse; font-size: 8.8pt; line-height: 1.4; }
+table.t thead { display: table-header-group; }
+table.t tr { page-break-inside: avoid; }
+table.t th, table.t td { border-bottom: 0.5pt solid #d5dbe6; padding: 1.5mm 1.8mm; vertical-align: middle; }
+table.t thead th { background: #1b2f5b; color: #fff; font-weight: 700; text-align: center; border-bottom: none; }
+table.t tbody tr:nth-child(even) td { background: #f6f8fc; }
+table.t tbody tr:last-child td { border-bottom: 1pt solid #1b2f5b; }
+table.t td.c { text-align: center; }
+table.t td.r { text-align: right; }
+table.t tr.total td { background: #e8eef8 !important; font-weight: 700; }
+/* 열이 많은 목록(가상서버 대장)을 세로 A4 에 */
+table.t.dense { font-size: 8pt; line-height: 1.35; }
+table.t.dense th, table.t.dense td { padding: 1.2mm 1.3mm; }
+table.t.dense td.nm { word-break: break-all; }
+.bar { display: inline-block; text-indent: 0; width: 16mm; height: 2mm; background: #e3e8f1; border-radius: 1mm; vertical-align: middle; margin-left: 1.5mm; }
+.bar i { display: block; height: 2mm; border-radius: 1mm; background: #1668e3; }
+.bar i.warn { background: #d97706; }
+.bar i.crit { background: #c1121f; }
+.chart { margin: 2mm 0 1mm; }
+.chart svg { width: 100%; height: auto; }
+.g { display: inline-block; text-indent: 0; margin: 0 0.6mm; line-height: 1.5; font-weight: 700; font-size: 8pt; padding: 0.2mm 2mm; border-radius: 3mm; }
+.g.ok { color: #1a7f37; background: #e6f4ea; }
+.g.warn { color: #b45309; background: #fdf1e2; }
+.g.crit { color: #c1121f; background: #fbe7e9; }
+
+.end { text-align: right; font-weight: 700; margin-top: 4mm; }
+.attach { page-break-before: always; }
+.attach-ttl { font-size: 12.5pt; font-weight: 800; color: #0f1d3d; margin: 0 0 3mm; }
+.attach-ttl .tag { display: inline-block; background: #1b2f5b; color: #fff; padding: 0.4mm 2.5mm; margin-right: 2.5mm; font-size: 9.5pt; border-radius: 1mm; }
+.footer-note { margin-top: 8mm; font-size: 7.5pt; color: #8a93a5; text-align: center; }
+
+/* 화면 미리보기: 회색 바탕 위 종이 모양 (PDF 에는 적용 안 됨) */
+@media screen {
+  html { background: #e9ecf2; padding: 16px 12px; }
+  body { max-width: 210mm; margin: 0 auto; padding: 16mm 15mm; box-shadow: 0 2px 12px rgba(15, 29, 61, 0.18); }
+  .attach { margin-top: 12mm; padding-top: 8mm; border-top: 1px dashed #c9d1e0; }
+}
+
+body { font-family: var(--gothic); font-size: 10.5pt; line-height: 1.65; }
+.head { border-top: none; padding-top: 0; }
+.head .kicker { letter-spacing: 0.5pt; }
+.head h1 { padding-bottom: 2.5mm; border-bottom: 2pt solid #1668e3; }
+.head .info { border-top: none; }
+.summary { background: #f2f6fd; border-left: none; border-radius: 2mm; }
+.summary .ttl { color: #1668e3; }
+h2 { border-bottom: 0.5pt solid #c9d1e0; }
+h2 .no { background: none; color: #1668e3; width: auto; height: auto; line-height: inherit; margin-right: 2mm; font-size: 13.5pt; border-radius: 0; }
+h2 .no::after { content: "."; }
+table.t thead th { background: #eef2f8; color: #0f1d3d; border-bottom: 1pt solid #1b2f5b; }
+table.t tbody tr:last-child td { border-bottom: 0.5pt solid #d5dbe6; }
+.attach-ttl .tag { background: #1668e3; }
+</style></head><body>
+<div class="head">
+<div class="kicker">○○시청 정보통신과 · IT 인프라 보고서</div>
+<h1>가상서버 자원 사용 분석 및 하드웨어 사이징</h1>
+<div class="info"><span><b>보고 기간</b>2026. 11. 4. ~ 2026. 12. 5.</span><span><b>작성일</b>2026. 12. 4.(금)</span><span><b>작성</b>홍길동 · ☎ 02-000-0000</span></div>
+</div>
+
+<table class="kpi"><tr><td class="st-warn"><div class="k">최대 부하 시점 CPU</div><div class="v">637.4<small>코어</small></div><div class="s">11/10(화) 07:21 · 보유 768 (83%)</div></td><td class=""><div class="k">평균 CPU</div><div class="v">248.6<small>코어</small></div><div class="s">보유의 32% · 평상시(중앙값) 197.6</div></td><td class="st-warn"><div class="k">최대 부하 / 평균</div><div class="v">2.6<small>배</small></div><div class="s">평균으로 사이징하면 이만큼 모자람</div></td><td class="st-warn"><div class="k">필요 노드 (N+1)</div><div class="v">14대</div><div class="s">현재 12대 · 대당 64코어·252 GB</div></td></tr></table>
+<div class="summary"><div class="ttl">핵심 요약</div>
+<p>■ 언제 : 11/10(화) 07:21에 가장 바빴음 — CPU 637.4코어 (83%), 주로 acme-ml-01 4.85코어, acme-web-01 3.88코어, api-gateway-03 1.78코어</p>
+<p>■ 평상시 : 평균 CPU 248.6코어 (32%), 메모리 995 GB (33%) — 최대 부하는 평균의 2.6배</p>
+<p>■ 부하가 큰 VM : acme-ml-01(p95 3.67코어), acme-web-01(p95 2.98코어), api-gateway-03(p95 1.57코어)</p>
+<p>■ 사이징 : <span class="g warn">대당 64코어·252 GB 기준 14대 필요 (현재 12대)</span></p>
+</div>
+<h2><span class="no">1</span>판단 지표</h2>
+<table class="t">
+<thead><tr><th>지표</th><th>실측</th><th>판정 기준</th><th>판정</th><th>조치</th></tr></thead>
+<tbody><tr><td class="">CPU 최대 사용률 (보유 코어 대비)</td><td class="r">83.0%</td><td class="">주의 80% · 위험 90%</td><td class="c"><span class="g warn">주의</span></td><td class="">추세 관찰·증설 검토</td></tr><tr><td class="">CPU 고부하 지속 (보유 80% 이상)</td><td class="r">37분</td><td class="">0분 양호 · 60분 미만 주의 · 60분 이상 위험</td><td class="c"><span class="g warn">주의</span></td><td class="">최대 시점 작업 분산 검토</td></tr><tr><td class="">메모리 최대 사용률 (보유 대비)</td><td class="r">41.2%</td><td class="">주의 80% · 위험 90%</td><td class="c"><span class="g ok">양호</span></td><td class="">현 메모리로 충분</td></tr><tr><td class="">노드 1대 장애 시 수용</td><td class="r">90.5%</td><td class="">남은 노드 용량 대비 실제 최대 — 100% 미만이어야 수용</td><td class="c"><span class="g warn">주의</span></td><td class="">여유 적음 — 증설 검토</td></tr><tr><td class="">vCPU 과다 할당</td><td class="r">71 vCPU</td><td class="">실측 p95 × (1+여유) 보다 2배 이상 할당</td><td class="c"><span class="g ok">확보 가능</span></td><td class="">줄여서 71 vCPU 확보</td></tr><tr><td class="">자원 부족 가상서버</td><td class="r">17대</td><td class="">p95 가 할당의 85% 이상 또는 80% 이상 1시간 넘게</td><td class="c"><span class="g warn">주의</span></td><td class="">api-gateway-03, rabbitmq-01, dev-env-02 외 14대</td></tr></tbody></table>
+<p class="note">※ 실측은 보고 기간의 1분 값 — 판정 기준은 보고서 설정(주의 80%·위험 90%)</p>
+<h2><span class="no">2</span>언제 부하가 가장 많았나</h2>
+<table class="t">
+<thead><tr><th>자원</th><th>보유</th><th>평균</th><th>평상시(중앙값)</th><th>p95</th><th>최대 부하 시점 (11/10(화) 07:21)</th></tr></thead>
+<tbody><tr><td class="c">CPU (코어)</td><td class="r">768</td><td class="r">248.6 (32%)</td><td class="r">197.6 (26%)</td><td class="r">484.5 (63%)</td><td class="r"><b>637.4 (83%)</b></td></tr><tr><td class="c">메모리</td><td class="r">2.9 TB</td><td class="r">995 GB (33%)</td><td class="r">983 GB (33%)</td><td class="r">1.1 TB (39%)</td><td class="r"><b>1.2 TB (40%)</b></td></tr><tr><td class="c">디스크 (MB/s)</td><td class="r">-</td><td class="r">500</td><td class="r">333</td><td class="r">1,167</td><td class="r"><b>879</b></td></tr><tr><td class="c">네트워크 (Mbps)</td><td class="r">-</td><td class="r">2,501</td><td class="r">1,834</td><td class="r">5,836</td><td class="r"><b>3,767</b></td></tr><tr><td class="c">IOPS</td><td class="r">-</td><td class="r">34,392</td><td class="r">-</td><td class="r">75,037</td><td class="r">104,219 <small>(5분 평균 최대)</small></td></tr></tbody></table>
+<p class="note">※ 최대 부하 시점 열은 CPU 가 가장 높았던 그 1분에 함께 쓰던 메모리·디스크·네트워크 (자원별 최대를 따로 모은 값이 아님). 괄호는 보유 대비</p>
+<p class="l1">■ 최대 부하 시점 상위 10 (실측 1분 값)</p>
+<table class="t">
+<thead><tr><th>순위</th><th>시각</th><th>CPU(코어)</th><th>보유 대비</th><th>메모리(GB)</th><th>디스크(MB/s)</th><th>네트워크(Mbps)</th></tr></thead>
+<tbody><tr><td class="c">1</td><td class="c">11/10(화) 07:21</td><td class="r">637.4</td><td class="r">83%</td><td class="r">1,207</td><td class="r">879</td><td class="r">3,767</td></tr><tr><td class="c">2</td><td class="c">11/22(일) 11:08</td><td class="r">621.5</td><td class="r">81%</td><td class="r">1,194</td><td class="r">875</td><td class="r">5,618</td></tr><tr><td class="c">3</td><td class="c">11/14(토) 07:01</td><td class="r">605.6</td><td class="r">79%</td><td class="r">1,182</td><td class="r">1,270</td><td class="r">4,794</td></tr><tr><td class="c">4</td><td class="c">11/20(금) 11:09</td><td class="r">589.6</td><td class="r">77%</td><td class="r">1,170</td><td class="r">1,355</td><td class="r">4,709</td></tr><tr><td class="c">5</td><td class="c">11/28(토) 07:13</td><td class="r">573.7</td><td class="r">75%</td><td class="r">1,157</td><td class="r">884</td><td class="r">5,143</td></tr><tr><td class="c">6</td><td class="c">12/1(화) 11:02</td><td class="r">557.8</td><td class="r">73%</td><td class="r">1,145</td><td class="r">1,356</td><td class="r">4,495</td></tr><tr><td class="c">7</td><td class="c">11/26(목) 07:34</td><td class="r">541.8</td><td class="r">71%</td><td class="r">1,132</td><td class="r">1,124</td><td class="r">7,398</td></tr><tr><td class="c">8</td><td class="c">11/19(목) 11:01</td><td class="r">525.9</td><td class="r">68%</td><td class="r">1,120</td><td class="r">1,361</td><td class="r">7,202</td></tr><tr><td class="c">9</td><td class="c">11/25(수) 06:47</td><td class="r">510.0</td><td class="r">66%</td><td class="r">1,107</td><td class="r">897</td><td class="r">7,339</td></tr><tr><td class="c">10</td><td class="c">11/21(토) 11:31</td><td class="r">494.0</td><td class="r">64%</td><td class="r">1,095</td><td class="r">1,154</td><td class="r">4,052</td></tr></tbody></table>
+<p class="l2">• 보유 코어의 80% 이상 : <b>37분</b>, 90% 이상 : <b>6분</b> / 메모리 90% 이상 : 0분</p>
+<p class="l1">■ 최대 부하 시점에 부하를 만든 가상서버</p>
+<table class="t">
+<thead><tr><th>시각</th><th>클러스터 CPU</th><th>가상서버 (그 1분의 CPU 코어 · 비중)</th></tr></thead>
+<tbody><tr><td class="c">11/10(화) 07:21</td><td class="r">637.4</td><td class="">acme-ml-01 4.85 (1%), acme-web-01 3.88 (1%), api-gateway-03 1.78 (0%), rabbitmq-01 1.72 (0%), dev-env-02 1.66 (0%)</td></tr><tr><td class="c">11/22(일) 11:08</td><td class="r">621.5</td><td class="">acme-ml-01 4.64 (1%), acme-web-01 3.71 (1%), api-gateway-03 1.70 (0%), rabbitmq-01 1.64 (0%), dev-env-02 1.58 (0%)</td></tr><tr><td class="c">11/14(토) 07:01</td><td class="r">605.6</td><td class="">acme-ml-01 4.44 (1%), acme-web-01 3.54 (1%), api-gateway-03 1.62 (0%), rabbitmq-01 1.56 (0%), dev-env-02 1.50 (0%)</td></tr></tbody></table>
+<h2><span class="no">3</span>어떤 가상서버가 부하가 많은가</h2>
+<div class="unit">(단위: 코어)</div><table class="t">
+<thead><tr><th>순위</th><th>가상서버 (노드)</th><th>vCPU</th><th>평균</th><th>p95</th><th>최대</th><th>최대 시각</th><th>80% 이상</th><th>부하 비중</th></tr></thead>
+<tbody><tr><td class="c">1</td><td class="nm">acme-ml-01 <small>(pve-node-03)</small></td><td class="r">8</td><td class="r">1.32</td><td class="r">3.67</td><td class="r">5.10 <small>64%</small></td><td class="c">11/20(금) 11:23</td><td class="r">0분</td><td class="r">2.5%</td></tr><tr><td class="c">2</td><td class="nm">acme-web-01 <small>(pve-node-03)</small></td><td class="r">8</td><td class="r">1.07</td><td class="r">2.98</td><td class="r">4.21 <small>53%</small></td><td class="c">12/3(목) 11:42</td><td class="r">0분</td><td class="r">2.1%</td></tr><tr><td class="c">3</td><td class="nm">api-gateway-03 <small>(pve-node-03)</small></td><td class="r">2</td><td class="r">0.56</td><td class="r">1.57</td><td class="r">2.00 <small>100%</small></td><td class="c">11/17(화) 09:56</td><td class="r">1시간 22분</td><td class="r">1.1%</td></tr><tr><td class="c">4</td><td class="nm">rabbitmq-01 <small>(pve-node-05)</small></td><td class="r">2</td><td class="r">0.55</td><td class="r">1.54</td><td class="r">2.00 <small>100%</small></td><td class="c">12/1(화) 10:07</td><td class="r">1시간 17분</td><td class="r">1.1%</td></tr><tr><td class="c">5</td><td class="nm">dev-env-02 <small>(pve-node-11)</small></td><td class="r">2</td><td class="r">0.55</td><td class="r">1.54</td><td class="r">2.00 <small>100%</small></td><td class="c">12/3(목) 12:37</td><td class="r">1시간 17분</td><td class="r">1.1%</td></tr><tr><td class="c">6</td><td class="nm">win-file-02 <small>(pve-node-11)</small></td><td class="r">2</td><td class="r">0.55</td><td class="r">1.54</td><td class="r">2.00 <small>100%</small></td><td class="c">12/2(수) 10:46</td><td class="r">1시간 17분</td><td class="r">1.1%</td></tr><tr><td class="c">7</td><td class="nm">keycloak-01 <small>(pve-node-05)</small></td><td class="r">2</td><td class="r">0.55</td><td class="r">1.52</td><td class="r">2.00 <small>100%</small></td><td class="c">12/2(수) 11:46</td><td class="r">1시간 14분</td><td class="r">1.1%</td></tr><tr><td class="c">8</td><td class="nm">nginx-lb-03 <small>(pve-node-04)</small></td><td class="r">2</td><td class="r">0.54</td><td class="r">1.50</td><td class="r">2.00 <small>100%</small></td><td class="c">11/6(금) 07:33</td><td class="r">1시간 10분</td><td class="r">1.0%</td></tr><tr><td class="c">9</td><td class="nm">rabbitmq-02 <small>(pve-node-03)</small></td><td class="r">2</td><td class="r">0.53</td><td class="r">1.48</td><td class="r">1.99 <small>99%</small></td><td class="c">11/14(토) 13:00</td><td class="r">1시간 6분</td><td class="r">1.0%</td></tr><tr><td class="c">10</td><td class="nm">forti-analyzer-01 <small>(pve-node-07)</small></td><td class="r">2</td><td class="r">0.53</td><td class="r">1.47</td><td class="r">1.98 <small>99%</small></td><td class="c">11/17(화) 11:19</td><td class="r">1시간 4분</td><td class="r">1.0%</td></tr></tbody></table>
+<p class="note">※ 실측 p95 코어가 큰 순. 부하 비중 = 그 가상서버의 p95 ÷ 전체 가상서버 p95 합. '80% 이상'은 할당 vCPU 의 80% 이상을 쓴 시간</p>
+
+<h2><span class="no">4</span>하드웨어 사이징</h2>
+<table class="t">
+<thead><tr><th>항목</th><th>평균일 때</th><th>근거 (최대 부하 시점 실측)</th><th>필요량 (여유 30%)</th><th>현재</th></tr></thead>
+<tbody><tr><td class="c">CPU</td><td class="r">248.6 코어</td><td class="r">637.4 코어</td><td class="r"><b>829 코어</b></td><td class="r">768 코어</td></tr><tr><td class="c">메모리</td><td class="r">995 GB</td><td class="r">1.2 TB</td><td class="r"><b>1,618 GB</b></td><td class="r">2.9 TB</td></tr><tr><td class="c">IOPS</td><td class="r">34,392</td><td class="r">104,219</td><td class="r"><b>135,485</b></td><td class="r">-</td></tr><tr><td class="c">디스크 처리량</td><td class="r">500 MB/s</td><td class="r">1,667 MB/s</td><td class="r"><b>2,168 MB/s</b></td><td class="r">-</td></tr><tr><td class="c">네트워크</td><td class="r">2,501 Mbps</td><td class="r">8,337 Mbps</td><td class="r"><b>10,839 Mbps</b></td><td class="r">-</td></tr><tr><td class="c">노드 수</td><td class="r">-</td><td class="r">대당 64코어·252 GB 기준 부하용 13대</td><td class="r"><b>14대</b> (N+1)</td><td class="r">12대</td></tr></tbody></table><p class="l2">• <b>2대 증설</b> 또는 대당 사양 상향 필요</p>
+<p class="l2">• 평균(248.6코어)으로 사이징했다면 필요량의 30%만 갖추게 됨</p>
+<p class="note">※ 필요량 = 최대 부하 시점 실측 × (1 + 여유), 노드 수 = 필요량을 담을 대수 + 장애 대비 N. 노드 한 대 사양은 지금 가장 큰 노드 기준(보고서 옵션에서 바꿀 수 있음). 코어는 Proxmox 가 보는 논리 CPU(하이퍼스레딩 포함). IOPS 는 5분 평균의 최대</p>
+<p class="l2">• 측정 방법 : MOAVI 가 1분마다 직접 잰 실측값 — p50·p95·p99·최대·최대 시각·지속 시간은 보고 기간의 모든 1분 값으로 계산(평균·추정 없음). 클러스터 값은 같은 1분의 노드 합</p>
+
+
+
+
+<p class="note">※ 요약본입니다. 노드·스토리지·가상서버별 상세 현황은 상세본을 참고하십시오.</p>
+
+<div class="footer-note">본 보고서는 MOAVI 가상화 통합 관리 플랫폼에서 2026. 12. 4. 20:46에 자동 생성되었습니다.</div>
+</body></html>

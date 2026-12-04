@@ -69,6 +69,8 @@ table.t.dense td.nm { word-break: break-all; }
 .bar i { display: block; height: 2mm; border-radius: 1mm; background: #1668e3; }
 .bar i.warn { background: #d97706; }
 .bar i.crit { background: #c1121f; }
+.chart { margin: 2mm 0 1mm; }
+.chart svg { width: 100%; height: auto; }
 .g { display: inline-block; text-indent: 0; margin: 0 0.6mm; line-height: 1.5; font-weight: 700; font-size: 8pt; padding: 0.2mm 2mm; border-radius: 3mm; }
 .g.ok { color: #1a7f37; background: #e6f4ea; }
 .g.warn { color: #b45309; background: #fdf1e2; }
@@ -90,7 +92,7 @@ table.t.dense td.nm { word-break: break-all; }
 <div class="head">
 <div class="kicker">Sample City Hall IT Division Report</div>
 <h1>Resource Usage and Capacity Review</h1>
-<div class="info"><span><b>Period</b>Nov 2, 2026 ~ Dec 3, 2026</span><span><b>Date</b>Dec 2, 2026 (Wed)</span><span><b>Prepared by</b>Gildong Hong · ☎ +82-2-000-0000</span></div>
+<div class="info"><span><b>Period</b>Nov 4, 2026 ~ Dec 5, 2026</span><span><b>Date</b>Dec 4, 2026 (Fri)</span><span><b>Prepared by</b>Gildong Hong · ☎ +82-2-000-0000</span></div>
 </div>
 
 <table class="kpi"><tr><td class="st-warn"><div class="k">CPU usage (peak)</div><div class="v">81.6<small>%</small></div><div class="s">avg 30.5% · alloc. 45.3%</div></td><td class="st-warn"><div class="k">Memory usage (peak)</div><div class="v">87.3<small>%</small></div><div class="s">avg 57.2% · alloc. 62.9%</div></td><td class="st-warn"><div class="k">Storage usage</div><div class="v">60.4<small>%</small></div><div class="s">58.0 TB / 95.9 TB</div></td><td class="st-warn"><div class="k">Expansion</div><div class="v">Needed</div><div class="s">CPU, memory, storage</div></td></tr></table>
@@ -101,7 +103,7 @@ table.t.dense td.nm { word-break: break-all; }
 <p>■ Opinion : <span class="g warn">review CPU, memory, storage expansion</span></p>
 </div>
 <h2><span class="no">Ⅰ</span>Overview</h2>
-<p class="l1">■ <b>Purpose</b> : review the operating status of the virtualization infrastructure and resource usage trends, for stable operation and capacity planning</p><p class="l1">■ <b>Scope</b> : 1 cluster(s) (○○시청 운영 클러스터), 12 physical server(s) (nodes), 165 virtual server(s)</p><p class="l1">■ <b>Period</b> : Nov 2, 2026 (Mon) ~ Dec 3, 2026 (Thu)</p><p class="l1">■ <b>Criteria</b> : usage below 80% <span class="g ok">Good</span>, 80% or more <span class="g warn">Caution</span>, 90% or more <span class="g crit">Critical</span></p>
+<p class="l1">■ <b>Purpose</b> : review the operating status of the virtualization infrastructure and resource usage trends, for stable operation and capacity planning</p><p class="l1">■ <b>Scope</b> : 1 cluster(s) (○○시청 운영 클러스터), 12 physical server(s) (nodes), 165 virtual server(s)</p><p class="l1">■ <b>Period</b> : Nov 4, 2026 (Wed) ~ Dec 5, 2026 (Sat)</p><p class="l1">■ <b>Criteria</b> : usage below 80% <span class="g ok">Good</span>, 80% or more <span class="g warn">Caution</span>, 90% or more <span class="g crit">Critical</span></p>
 <h2><span class="no">Ⅱ</span>Resource Usage Summary</h2>
 <div class="unit">(Unit: %)</div><table class="t">
 <thead><tr><th>Resource</th><th>Physical</th><th>Allocated</th><th>Alloc. (%)</th><th>Avg. usage (%)</th><th>Peak usage (%)</th><th>Status</th></tr></thead>
@@ -126,5 +128,5 @@ table.t.dense td.nm { word-break: break-all; }
 <tbody><tr><td class="c">1</td><td class="c">Memory</td><td class="">Node pve-node-05 peak memory usage 87.3%</td><td class="c"><span class="g warn">Caution</span></td><td class="">Remove unused virtual servers or consider adding memory</td></tr><tr><td class="c">2</td><td class="c">Memory</td><td class="">Node pve-node-07 peak memory usage 83.4%</td><td class="c"><span class="g warn">Caution</span></td><td class="">Remove unused virtual servers or consider adding memory</td></tr><tr><td class="c">3</td><td class="c">CPU</td><td class="">Node pve-node-10 peak CPU usage 81.6%</td><td class="c"><span class="g warn">Caution</span></td><td class="">Rebalance virtual servers or consider adding CPU</td></tr><tr><td class="c">4</td><td class="c">CPU</td><td class="">Node pve-node-11 peak CPU usage 81.6%</td><td class="c"><span class="g warn">Caution</span></td><td class="">Rebalance virtual servers or consider adding CPU</td></tr><tr><td class="c">5</td><td class="c">Memory</td><td class="">Node pve-node-12 peak memory usage 84.9%</td><td class="c"><span class="g warn">Caution</span></td><td class="">Remove unused virtual servers or consider adding memory</td></tr><tr><td class="c">6</td><td class="c">Storage</td><td class="">local (pve-node-07) usage 88.7% (97 GB free)</td><td class="c"><span class="g warn">Caution</span></td><td class="">Clean up old backups and snapshots, or consider expanding capacity</td></tr><tr><td class="c">7</td><td class="c">Storage</td><td class="">local (pve-node-04) usage 86.7% (114 GB free)</td><td class="c"><span class="g warn">Caution</span></td><td class="">Clean up old backups and snapshots, or consider expanding capacity</td></tr><tr><td class="c">8</td><td class="c">Storage</td><td class="">local (pve-node-10) usage 86.0% (120 GB free)</td><td class="c"><span class="g warn">Caution</span></td><td class="">Clean up old backups and snapshots, or consider expanding capacity</td></tr><tr><td class="c">9</td><td class="c">Storage</td><td class="">local (pve-node-02) usage 85.2% (127 GB free)</td><td class="c"><span class="g warn">Caution</span></td><td class="">Clean up old backups and snapshots, or consider expanding capacity</td></tr><tr><td class="c">10</td><td class="c">Storage</td><td class="">local (pve-node-09) usage 84.6% (132 GB free)</td><td class="c"><span class="g warn">Caution</span></td><td class="">Clean up old backups and snapshots, or consider expanding capacity</td></tr></tbody></table>
 
 
-<div class="footer-note">This report was generated automatically by the MOAVI virtualization management platform on Dec 2, 2026 04:33 (KST).</div>
+<div class="footer-note">This report was generated automatically by the MOAVI virtualization management platform on Dec 4, 2026 20:46 (KST).</div>
 </body></html>
