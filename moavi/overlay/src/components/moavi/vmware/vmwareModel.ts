@@ -1,0 +1,129 @@
+// MOAVI VMware 모니터링 — 화면 계산 (화면과 분리, 시험 대상)
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import useSWR from 'swr'
+
+import type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm } from '@/lib/moavi/vmware/monitor'
+
+export type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm }
+export type VmwConn = { id: string; name: string; ok: boolean; error?: string; monitor?: VmwMonitor }
+
+export const VMW_BLUE = '#1668E3'
+export const VMW_ALL_URL = '/api/v1/moavi/vmware'
+
+const fetchJson = async (url: string) => {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(String(r.status))
+  return r.json()
+}
+
+/** 등록된 VMware 연결 전부의 현황 (1분마다) */
+export function useVmwareAll(enabled = true) {
+  const { data, error, isLoading, mutate } = useSWR<{ data: VmwConn[] }>(enabled ? VMW_ALL_URL : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
+  return { conns: data?.data ?? [], error, loading: isLoading, reload: mutate }
+}
+
+export const pct = (used: number, total: number) => (total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0)
+
+/** 막대 색 — 85% 넘으면 빨강, 70% 넘으면 주황 */
+export const usageColor = (p: number) => (p >= 85 ? '#E24B4A' : p >= 70 ? '#EF9F27' : VMW_BLUE)
+
+export type HostState = 'ok' | 'warn' | 'crit' | 'maintenance' | 'off'
+
+export function hostState(h: VmwHost): HostState {
+  if (h.maintenance) return 'maintenance'
+  if (h.connection !== 'connected' || h.power === 'poweredOff') return h.power === 'standBy' ? 'off' : 'crit'
+  if (h.status === 'crit') return 'crit'
+  if (h.status === 'warn') return 'warn'
+  return 'ok'
+}
+export const HOST_STATE_COLOR: Record<HostState, string> = { ok: '#1D9E75', warn: '#EF9F27', crit: '#E24B4A', maintenance: '#EF9F27', off: '#9e9e9e' }
+
+/** VM CPU 사용률 — 최대(MHz)가 없으면 vCPU × 호스트 코어 속도로 어림 */
+export function vmCpuPct(v: VmwVm, host?: VmwHost) {
+  const max = v.cpuMaxMhz || (host && host.cores ? (host.cpuTotalMhz / host.cores) * v.vcpu : 0)
+  return pct(v.cpuUsedMhz, max)
+}
+export const vmMemPct = (v: VmwVm) => pct(v.memUsedMb, v.memMb)
+
+export function fmtBytes(b: number) {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+  let v = Math.max(0, b), i = 0
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
+  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+}
+
+export function fmtUptime(s: number, ko: boolean) {
+  if (!s) return '-'
+  const d = Math.floor(s / 86_400), h = Math.floor((s % 86_400) / 3600)
+  return ko ? (d ? `${d}일 ${h}시간` : `${h}시간`) : (d ? `${d}d ${h}h` : `${h}h`)
+}
+
+/** 클러스터별 호스트 (클러스터 없는 호스트는 null 묶음) */
+export function hostsByCluster(m: VmwMonitor): Array<[string | null, VmwHost[]]> {
+  const by = new Map<string | null, VmwHost[]>()
+  for (const h of m.hosts) by.set(h.cluster, [...(by.get(h.cluster) ?? []), h])
+  return [...by.entries()].sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b)))
+}
+
+export const vmsOnHost = (m: VmwMonitor, hostMor: string) => m.vms.filter(v => v.host === hostMor)
+export const datastoresOfHost = (m: VmwMonitor, hostMor: string) => m.datastores.filter(d => d.hosts.includes(hostMor))
+/** 그 호스트와 그 위 VM·데이터스토어에 걸린 경보 */
+export function alarmsOfHost(m: VmwMonitor, hostMor: string) {
+  const mine = new Set([hostMor, ...vmsOnHost(m, hostMor).map(v => v.mor)])
+  return m.alarms.filter(a => mine.has(a.entity))
+}
+
+export type VmwTotals = { conns: number; hosts: number; hostsDown: number; vms: number; vmsOn: number; cpuUsed: number; cpuTotal: number; memUsed: number; memTotal: number; dsUsed: number; dsTotal: number; alarms: number; alarmsRed: number }
+
+/** 홈 대시보드 합계용 */
+export function vmwareTotals(conns: VmwConn[]): VmwTotals {
+  const t: VmwTotals = { conns: 0, hosts: 0, hostsDown: 0, vms: 0, vmsOn: 0, cpuUsed: 0, cpuTotal: 0, memUsed: 0, memTotal: 0, dsUsed: 0, dsTotal: 0, alarms: 0, alarmsRed: 0 }
+  for (const c of conns) {
+    if (!c.monitor) continue
+    const m = c.monitor
+    t.conns++
+    t.hosts += m.hosts.length
+    t.hostsDown += m.hosts.filter(h => hostState(h) === 'crit').length
+    t.vms += m.vms.length
+    t.vmsOn += m.vms.filter(v => v.power === 'poweredOn').length
+    for (const h of m.hosts) if (!h.maintenance && h.connection === 'connected') { t.cpuUsed += h.cpuUsedMhz; t.cpuTotal += h.cpuTotalMhz; t.memUsed += h.memUsedBytes; t.memTotal += h.memTotalBytes }
+    // 여러 호스트가 같은 데이터스토어를 보므로 한 번씩만
+    for (const d of m.datastores) { t.dsUsed += d.capacity - d.free; t.dsTotal += d.capacity }
+    t.alarms += m.alarms.length
+    t.alarmsRed += m.alarms.filter(a => a.status === 'red').length
+  }
+  return t
+}
+
+/** vCenter 경보 → MOAVI 알림 표의 행 (원래 경보 화면과 같은 모양) — 확인·해결은 vCenter 에서 */
+export const VMW_ALERT_PREFIX = 'vmw-'
+export const isVmwareAlertId = (id: unknown) => typeof id === 'string' && id.startsWith(VMW_ALERT_PREFIX)
+
+export function vmwareAlertRows(conns: VmwConn[]) {
+  return conns.flatMap(c => (c.monitor?.alarms ?? []).map(a => ({
+    id: `${VMW_ALERT_PREFIX}${c.id}-${a.key}`,
+    connection_id: c.id,
+    type: 'vmware',
+    severity: a.status === 'red' ? 'critical' : 'warning',
+    status: a.acknowledged ? 'acknowledged' : 'active',
+    resource: a.entityName,
+    resource_type: a.entityType === 'HostSystem' ? 'node' : a.entityType === 'VirtualMachine' ? 'vm' : 'storage',
+    resource_name: c.name,
+    message: `${a.name} (vCenter · ${a.entityName})`,
+    current_value: 0,
+    threshold: 0,
+    unit: '',
+    occurrences: 1,
+    first_seen_at: a.time || c.monitor!.fetchedAt,
+    last_seen_at: c.monitor!.fetchedAt,
+    _moaviVmware: true,
+  })))
+}
+
+/** 홈 대시보드 숫자 카드용 — VMware 연결이 없으면 null */
+export function useVmwareTotals(): VmwTotals | null {
+  const { conns } = useVmwareAll()
+  if (!conns.some(c => c.monitor)) return null
+  return vmwareTotals(conns)
+}

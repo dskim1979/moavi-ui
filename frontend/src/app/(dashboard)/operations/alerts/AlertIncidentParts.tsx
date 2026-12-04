@@ -107,7 +107,7 @@ export function IncidentButtons({ alert, summary, canManage, onOpen, onAvailabil
   return (
     <>
       <Box sx={ACTION_SLOT_SX}>
-        {!summary && canManage && !isBmcAlertId(alert.id) && ( /* MOAVI: 하드웨어(BMC) 경보는 엔진 경보가 아니라 인시던트로 묶을 수 없음 */
+        {!summary && canManage && !isBmcAlertId(alert.id) && !String(alert.id).startsWith('vmw-') && ( /* MOAVI: 하드웨어(BMC) 경보는 엔진 경보가 아니라 인시던트로 묶을 수 없음 */
           <Tooltip title={t('open')}>
             <IconButton size='small' aria-label={t('open')} onClick={() => onOpen(null, alert.id)}>
               <i className='ri-alarm-warning-line' aria-hidden='true' />

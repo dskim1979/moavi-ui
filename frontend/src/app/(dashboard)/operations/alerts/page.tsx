@@ -55,6 +55,7 @@ import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
 
+import { isVmwareAlertId, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter 경보도 같은 표에 (읽기만)
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
 import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
 import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
@@ -333,11 +334,13 @@ return () => setPageInfo('', '', '')
 
   // Derive state from SWR data
   const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에
-  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[])]
+  const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보
+  const moaviVmwRows = useMemo(() => vmwareAlertRows(moaviVmw.conns), [moaviVmw.conns])
+  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[])]
   const orchestratorAvailable = !alertsError
   const loading = alertsLoading
 
-  const summary: AlertSummary = moaviBmcSummary(moaviBmc, summaryData) || { // MOAVI: BMC 수 포함
+  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
     total_active: 0, critical: 0, warning: 0, info: 0, acknowledged: 0, resolved_today: 0
   }
 
@@ -513,7 +516,10 @@ return true
     }
   }
 
+  // MOAVI: vCenter 경보는 MOAVI 에서 보기만 — 확인·해결·삭제는 vCenter 에서
+  const moaviVmwNote = () => showToast(moaviLocale === 'en' ? 'vCenter alarms are acknowledged and cleared in vCenter.' : 'vCenter 경보는 vCenter 에서 확인·해결합니다.', 'info')
   const handleAcknowledgeSingle = async (id: string) => {
+    if (isVmwareAlertId(id)) { moaviVmwNote(); return }
     if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인
     if (!isEnterprise) return
 
@@ -529,6 +535,7 @@ return true
   }
 
   const handleResolveSingle = async (id: string) => {
+    if (isVmwareAlertId(id)) { moaviVmwNote(); return }
     if (!isEnterprise) return
 
     try {
@@ -541,6 +548,7 @@ return true
   }
 
   const handleDeleteAlerts = async (ids: string[]) => {
+    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: vCenter 경보는 빼고
     if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)
     if (!isEnterprise || ids.length === 0) return
 
@@ -567,6 +575,7 @@ return true
   }
 
   const handleAcknowledgeSelected = async (ids: string[]) => {
+    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: vCenter 경보는 빼고
     if (ids.some(isBmcAlertId)) { await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: BMC 확인
     if (!isEnterprise || ids.length === 0) return
 

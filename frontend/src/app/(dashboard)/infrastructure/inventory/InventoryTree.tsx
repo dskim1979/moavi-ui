@@ -83,6 +83,7 @@ import PoolDialog, { type PoolDialogState, type PoolOwner } from './components/P
 import PoolMembersDialog, { type PoolMembersState } from './components/PoolMembersDialog'
 import { isVdcPool } from './components/poolMembers'
 import { InventoryLoadedContext } from './inventoryLoadedContext'
+import MoaviVmwareTreeSection from '@/components/moavi/vmware/MoaviVmwareTreeSection' // MOAVI: VMware 를 Proxmox 와 같은 트리에 (모니터링)
 
 // Re-export for external consumers (e.g. InventoryDetails.tsx)
 export { StatusIcon, NodeIcon, ClusterIcon, getVmIcon } from './components/TreeIcons'
@@ -100,6 +101,7 @@ export type InventorySelection =
   | { type: 'pbs-datastore'; id: string } // alias for datastore
   | { type: 'ext'; id: string } // id = connectionId (external hypervisor host)
   | { type: 'extvm'; id: string } // id = connectionId:vmid (external hypervisor VM)
+  | { type: 'exthost'; id: string } // MOAVI: id = connectionId:hostMor (VMware ESXi 호스트 — 모니터링 화면)
   | { type: 'storage-root'; id: 'storage-root' }
   | { type: 'storage-cluster'; id: string }
   | { type: 'storage-node'; id: string }
@@ -455,7 +457,7 @@ function selectionFromItemId(itemId: string): InventorySelection | null {
 
   if (!id) return null
 
-  if (type === 'cluster' || type === 'node' || type === 'vm' || type === 'storage' || type === 'pbs' || type === 'datastore' || type === 'ext' || type === 'ext-type' || type === 'extvm') {
+  if (type === 'cluster' || type === 'node' || type === 'vm' || type === 'storage' || type === 'pbs' || type === 'datastore' || type === 'ext' || type === 'ext-type' || type === 'extvm' || type === 'exthost') { // MOAVI: exthost
     return { type: type as any, id } as InventorySelection
   }
 
@@ -4153,6 +4155,11 @@ return (
       </>
       )}
 
+      {/* MOAVI: VMware vSphere — Proxmox VE 바로 아래 같은 모양 (원래 MIGRATIONS 묶음에 있던 VMware 를 옮김, 보기 전용 모니터링) */}
+      {viewMode === 'tree' && (
+        <MoaviVmwareTreeSection extConns={externalHypervisors as any} selectedItemId={selectedItemId} search={search} onPick={id => { const sel = selectionFromItemId(id); if (sel) onSelect(sel) }} />
+      )}
+
       {/* ── Proxmox Storage Section ── Hidden for tenants on shared clusters
           to avoid leaking other tenants' VMID metadata via shared Ceph / NFS
           / ZFS volume listings. Provider keeps full visibility. */}
@@ -4704,7 +4711,9 @@ return (
       )}
 
       {/* ── Migration Section ── */}
-      {viewMode === 'tree' && externalHypervisors.length > 0 && (() => {
+      {viewMode === 'tree' && externalHypervisors.some(h => h.type !== 'vmware') && (() => {
+        // MOAVI: VMware 는 위 'VMware vSphere' 묶음에 — 여기는 다른 하이퍼바이저(Hyper-V·XCP-ng·Nutanix)만
+        const otherHypervisors = externalHypervisors.filter(h => h.type !== 'vmware')
         const hypervisorConfig: Record<string, { label: string; icon: string; svgIcon?: string; vmIcon?: string; color: string }> = {
           vmware: { label: 'VMware ESXi', icon: 'ri-cloud-line', svgIcon: '/images/esxi-logo.svg', vmIcon: '/images/esxi-vm.svg', color: '#638C1C' },
           hyperv: { label: 'Microsoft Hyper-V', icon: 'ri-microsoft-line', svgIcon: '/images/hyperv-logo.svg', color: '#00BCF2' },
@@ -4731,7 +4740,7 @@ return (
           return (conn.vms || []).some((vm: any) => vmMatchesSearch(vm))
         }
         const filteredHypervisors = q
-          ? externalHypervisors.filter(connMatchesSearch).map(conn => ({
+          ? otherHypervisors.filter(connMatchesSearch).map(conn => ({
               ...conn,
               // Only narrow the VM list when the connection itself didn't match by name;
               // if the connection name matches, show all its VMs so the user can see
@@ -4740,7 +4749,7 @@ return (
                 ? (conn.vms || [])
                 : (conn.vms || []).filter(vmMatchesSearch),
             }))
-          : externalHypervisors
+          : otherHypervisors
 
         const grouped = filteredHypervisors.reduce<Record<string, typeof filteredHypervisors>>((acc, h) => {
           if (!acc[h.type]) acc[h.type] = []
@@ -4774,7 +4783,7 @@ return (
               <i className="ri-swap-box-line" style={{ fontSize: 14, opacity: 0.7 }} />
               <Typography variant="body2" sx={{ fontWeight: 700 }}><MT>MIGRATIONS</MT></Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({externalHypervisors.length} hosts{totalExtVms > 0 ? `, ${totalExtVms} VMs` : ''})
+                ({otherHypervisors.length} hosts{totalExtVms > 0 ? `, ${totalExtVms} VMs` : ''})
               </Typography>
             </Box>
             <Collapse in={!collapsedSections.has('migrate-ext')}>

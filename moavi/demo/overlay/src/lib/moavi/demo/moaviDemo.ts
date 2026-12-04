@@ -1288,6 +1288,49 @@ function sflowDemo(url: URL): any[] | null {
   return [...by.values()].sort((a, b) => b.bytes_in + b.bytes_out - a.bytes_in - a.bytes_out)
 }
 
+// ── VMware 모니터링 (보기 전용) — 데모의 'ESXi Datacenter' 연결(demo-esxi-001)과 같은 VM 들, 사용량은 시각에 따라 조금씩 움직임
+function vmwareDemo() {
+  const t = Date.now() / 60_000
+  const wave = (base: number, amp: number, phase: number) => Math.max(1, Math.round(base + Math.sin(t / 7 + phase) * amp))
+  const host = 'ha-host'
+  const GB = 1024 ** 3
+  const vms = [
+    { mor: 'vm-101', name: 'legacy-erp-01', power: 'poweredOn', vcpu: 4, memMb: 16384, cpu: wave(38, 8, 0), mem: wave(62, 5, 1) },
+    { mor: 'vm-102', name: 'legacy-fileserver', power: 'poweredOn', vcpu: 2, memMb: 8192, cpu: wave(12, 4, 2), mem: wave(41, 3, 3) },
+    { mor: 'vm-103', name: 'legacy-oracle-db', power: 'poweredOn', vcpu: 8, memMb: 65536, cpu: wave(71, 9, 4), mem: wave(91, 2, 5) },
+    { mor: 'vm-104', name: 'legacy-jenkins', power: 'poweredOff', vcpu: 4, memMb: 8192, cpu: 0, mem: 0 },
+    { mor: 'vm-105', name: 'legacy-sharepoint', power: 'poweredOn', vcpu: 6, memMb: 32768, cpu: wave(27, 6, 6), mem: wave(55, 4, 7) },
+    { mor: 'vm-106', name: 'legacy-monitoring', power: 'suspended', vcpu: 2, memMb: 4096, cpu: 0, mem: 0 },
+  ].map(v => ({
+    mor: v.mor, name: v.name, host, power: v.power, vcpu: v.vcpu, memMb: v.memMb,
+    cpuUsedMhz: Math.round((v.cpu / 100) * v.vcpu * 2900), cpuMaxMhz: v.vcpu * 2900,
+    memUsedMb: Math.round((v.mem / 100) * v.memMb), uptimeS: v.power === 'poweredOn' ? 41 * 86_400 + 3600 * 5 : 0,
+  }))
+  const cpuUsed = vms.reduce((s, v) => s + v.cpuUsedMhz, 0) + 1800
+  const memUsed = vms.reduce((s, v) => s + v.memUsedMb, 0) * 1024 * 1024 + 6 * GB
+  const now = new Date().toISOString()
+  const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+  const monitor = {
+    isVcenter: false, version: '8.0.3.0', fetchedAt: now,
+    hosts: [{
+      mor: host, name: 'esxi-dc01.demo.local', cluster: null, connection: 'connected', power: 'poweredOn', maintenance: false, status: 'warn',
+      cpuUsedMhz: cpuUsed, cpuTotalMhz: 24 * 2900, cores: 24, memUsedBytes: memUsed, memTotalBytes: 192 * GB, uptimeS: 87 * 86_400,
+      vendor: 'Dell Inc.', model: 'PowerEdge R740', product: 'VMware ESXi 8.0.3 build-24022510',
+    }],
+    vms,
+    datastores: [
+      { mor: 'datastore-11', name: 'ds-ssd01', type: 'VMFS', capacity: 3.6 * 1024 * GB, free: 1.5 * 1024 * GB, accessible: true, hosts: [host] },
+      { mor: 'datastore-12', name: 'ds-ssd02', type: 'VMFS', capacity: 3.6 * 1024 * GB, free: 0.43 * 1024 * GB, accessible: true, hosts: [host] },
+      { mor: 'datastore-13', name: 'nfs-archive', type: 'NFS', capacity: 20 * 1024 * GB, free: 11.8 * 1024 * GB, accessible: true, hosts: [host] },
+    ],
+    alarms: [
+      { key: 'alarm-6.vm-103', entityType: 'VirtualMachine', entity: 'vm-103', entityName: 'legacy-oracle-db', alarm: 'alarm-6', name: 'Virtual machine memory usage', status: 'red', time: ago(23), acknowledged: false },
+      { key: 'alarm-8.datastore-12', entityType: 'Datastore', entity: 'datastore-12', entityName: 'ds-ssd02', alarm: 'alarm-8', name: 'Datastore usage on disk', status: 'yellow', time: ago(140), acknowledged: false },
+    ],
+  }
+  return { id: 'demo-esxi-001', name: 'ESXi Datacenter', ok: true, monitor }
+}
+
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
   const edition = editionResponse(req, path, method)
   if (edition) return edition
@@ -1342,6 +1385,8 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   if (method !== 'GET') return DENIED(en)
 
   switch (path) {
+    case '/api/v1/moavi/vmware': return json({ data: [vmwareDemo()] })
+    case '/api/v1/moavi/vmware/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, ...c.monitor } }) }
     case '/api/v1/moavi/hardware': return json(hardwareList(en))
     case '/api/v1/moavi/hardware/alerts': return json(hardwareAlerts(en))
     case '/api/v1/moavi/vm-health': return json(vmHealth(url, en))

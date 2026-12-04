@@ -1,0 +1,180 @@
+'use client'
+
+// MOAVI 인벤토리 트리의 'VMware vSphere' 묶음 — Proxmox VE 묶음 바로 아래, 같은 모양
+//  연결(vCenter·ESXi) → 클러스터 → 호스트(상태 점 · CPU%) → VM(켜짐 점). 원래 'MIGRATIONS' 묶음에 있던 VMware 를 이리로 옮김
+//  항목 id 는 원래 트리와 같은 규칙 (ext:<연결> · exthost:<연결>:<호스트 mor> · extvm:<연결>:<VM mor>) → 같은 선택·상세 화면
+//  현황을 아직 못 읽었으면 원래 VM 목록(이관용)으로 평평하게 보임
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useEffect, useMemo, useState } from 'react'
+
+import { Box, CircularProgress, Collapse, Typography, useTheme } from '@mui/material'
+import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView'
+import { TreeItem } from '@mui/x-tree-view/TreeItem'
+
+import { HOST_STATE_COLOR, hostState, hostsByCluster, pct, useVmwareAll, type VmwConn } from './vmwareModel'
+
+type ExtConn = { id: string; name: string; type: string; vms?: Array<{ vmid: string; name: string; status: string }>; vmsLoading?: boolean; vmsLoadError?: string }
+
+const EXPANDED_KEY = 'moavi.vmwTree.expanded'
+const COLLAPSED_KEY = 'moavi.vmwTree.collapsed'
+
+const readLs = (k: string) => {
+  try { return localStorage.getItem(k) } catch { return null }
+}
+const writeLs = (k: string, v: string) => {
+  try { localStorage.setItem(k, v) } catch { /* 저장 못 해도 화면은 됨 */ }
+}
+
+const dot = (color: string, glow = false) => (
+  <Box sx={{ position: 'absolute', bottom: -2, right: -3, width: 7, height: 7, borderRadius: '50%', bgcolor: color, border: '1.5px solid', borderColor: 'background.paper', boxShadow: glow ? `0 0 4px ${color}` : 'none' }} />
+)
+const vmDot = (power: string) => (power === 'poweredOn' || power === 'running' ? '#4caf50' : power === 'suspended' || power === 'paused' ? '#ed6c02' : '#f44336')
+
+function VmLabel({ name, power }: { name: string; power: string }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+      <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 14, height: 14, flexShrink: 0 }}>
+        <img src='/images/esxi-vm.svg' alt='' width={14} height={14} style={{ opacity: 0.7 }} />
+        {dot(vmDot(power), power === 'poweredOn' || power === 'running')}
+      </Box>
+      <span style={{ fontSize: 13 }}>{name}</span>
+    </Box>
+  )
+}
+
+export default function MoaviVmwareTreeSection({ extConns, selectedItemId, search, onPick }: {
+  /** 원래 트리가 읽은 외부 하이퍼바이저 연결 (여기서는 VMware 만 씀) */
+  extConns: ExtConn[]
+  selectedItemId: string | null | undefined
+  search: string
+  onPick: (itemId: string) => void
+}) {
+  const theme = useTheme()
+  const vmwareConns = useMemo(() => extConns.filter(c => c.type === 'vmware'), [extConns])
+  const { conns } = useVmwareAll(vmwareConns.length > 0)
+  const byId = useMemo(() => new Map<string, VmwConn>(conns.map(c => [c.id, c])), [conns])
+  const [collapsed, setCollapsed] = useState(false)
+  const [expanded, setExpanded] = useState<string[]>([])
+  useEffect(() => {
+    setCollapsed(readLs(COLLAPSED_KEY) === '1')
+    try { setExpanded(JSON.parse(readLs(EXPANDED_KEY) || '[]')) } catch { setExpanded([]) }
+  }, [])
+
+  const q = search.trim().toLowerCase()
+  const match = (s: string) => !q || s.toLowerCase().includes(q)
+
+  if (!vmwareConns.length) return null
+
+  let hostCount = 0, vmCount = 0
+  for (const c of vmwareConns) {
+    const m = byId.get(c.id)?.monitor
+    hostCount += m ? m.hosts.length : 0
+    vmCount += m ? m.vms.length : c.vms?.length ?? 0
+  }
+
+  // 검색 중이면 맞는 것까지 펼침
+  const autoOpen: string[] = []
+  const items = vmwareConns.map(c => {
+    const vc = byId.get(c.id)
+    const m = vc?.monitor
+    if (!m) {
+      const vms = (c.vms ?? []).filter(v => match(v.name || v.vmid) || match(c.name))
+      if (q && !vms.length) return null
+      if (q) autoOpen.push(`ext:${c.id}`)
+      return (
+        <TreeItem key={c.id} itemId={`ext:${c.id}`} label={<ConnLabel name={c.name} loading={c.vmsLoading || (!vc && !c.vmsLoadError)} error={vc?.error || c.vmsLoadError} count={`(${c.vms?.length ?? 0})`} />}>
+          {vms.map(v => <TreeItem key={v.vmid} itemId={`extvm:${c.id}:${v.vmid}`} label={<VmLabel name={v.name || v.vmid} power={v.status} />} />)}
+        </TreeItem>
+      )
+    }
+    const groups = hostsByCluster(m).map(([cluster, hosts]) => {
+      const hostItems = hosts.map(h => {
+        const vms = m.vms.filter(v => v.host === h.mor && (match(v.name) || match(h.name) || match(c.name) || match(cluster ?? '')))
+        if (q && !vms.length && !match(h.name)) return null
+        if (q) autoOpen.push(`exthost:${c.id}:${h.mor}`)
+        const st = hostState(h)
+        const cpu = h.connection === 'connected' && !h.maintenance ? pct(h.cpuUsedMhz, h.cpuTotalMhz) : null
+        return (
+          <TreeItem key={h.mor} itemId={`exthost:${c.id}:${h.mor}`} data-testid={`vmw-tree-host-${h.mor}`} label={
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 16, height: 16, flexShrink: 0 }}>
+                <i className={h.maintenance ? 'ri-tools-line' : 'ri-server-line'} style={{ fontSize: 16, opacity: 0.6 }} />
+                {dot(HOST_STATE_COLOR[st], st === 'ok')}
+              </Box>
+              <span style={{ fontSize: 13 }}>{h.name}</span>
+              {cpu !== null && <span style={{ fontSize: 11, opacity: 0.5 }}>{cpu}%</span>}
+            </Box>
+          }>
+            {vms.map(v => <TreeItem key={v.mor} itemId={`extvm:${c.id}:${v.mor}`} label={<VmLabel name={v.name} power={v.power} />} />)}
+          </TreeItem>
+        )
+      }).filter(Boolean)
+      if (!hostItems.length) return null
+      if (cluster === null) return hostItems
+      const cid = `vmwcl:${c.id}:${cluster}`
+      if (q) autoOpen.push(cid)
+      return (
+        <TreeItem key={cid} itemId={cid} label={
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <i className='ri-stack-line' style={{ fontSize: 14, opacity: 0.7 }} />
+            <span style={{ fontSize: 13 }}>{cluster}</span>
+            <span style={{ fontSize: 11, opacity: 0.5 }}>({hosts.length})</span>
+          </Box>
+        }>{hostItems}</TreeItem>
+      )
+    }).filter(Boolean)
+    if (q && !groups.length) return null
+    if (q) autoOpen.push(`ext:${c.id}`)
+    return (
+      <TreeItem key={c.id} itemId={`ext:${c.id}`} label={<ConnLabel name={c.name} vcenter={m.isVcenter} alarms={m.alarms.length} count={`(${m.hosts.length} hosts, ${m.vms.length} VMs)`} />}>
+        {groups}
+      </TreeItem>
+    )
+  }).filter(Boolean)
+
+  if (q && !items.length) return null
+
+  return (
+    <>
+      <Box onClick={() => { const n = !collapsed; setCollapsed(n); writeLs(COLLAPSED_KEY, n ? '1' : '0') }} data-testid='vmw-tree-header' sx={{
+        display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, cursor: 'pointer',
+        bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', borderTop: '1px solid', borderBottom: '1px solid', borderColor: 'divider',
+        '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)' },
+      }}>
+        <i className={collapsed ? 'ri-add-line' : 'ri-subtract-line'} style={{ fontSize: 14, opacity: 0.7 }} />
+        <img src='/images/esxi-logo.svg' alt='' width={14} height={14} />
+        <Typography variant='body2' sx={{ fontWeight: 700 }}>VMware vSphere</Typography>
+        <Typography variant='caption' sx={{ color: 'text.secondary' }}>({hostCount} hosts, {vmCount} VMs)</Typography>
+      </Box>
+      <Collapse in={!collapsed}>
+        <SimpleTreeView
+          expansionTrigger='iconContainer'
+          slots={{ expandIcon: () => <i className='ri-add-line' style={{ fontSize: 14, opacity: 0.5 }} />, collapseIcon: () => <i className='ri-subtract-line' style={{ fontSize: 14, opacity: 0.5 }} /> }}
+          selectedItems={selectedItemId || ''}
+          expandedItems={q ? [...new Set([...expanded, ...autoOpen])] : expanded}
+          onExpandedItemsChange={(_e, ids) => { if (!q) { setExpanded(ids); writeLs(EXPANDED_KEY, JSON.stringify(ids)) } }}
+          onSelectedItemsChange={(_e, ids) => {
+            const picked = Array.isArray(ids) ? ids[0] : ids
+            if (picked && !String(picked).startsWith('vmwcl:')) onPick(String(picked))
+          }}
+        >
+          {items}
+        </SimpleTreeView>
+      </Collapse>
+    </>
+  )
+}
+
+function ConnLabel({ name, vcenter, alarms, count, loading, error }: { name: string; vcenter?: boolean; alarms?: number; count: string; loading?: boolean; error?: string }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+      <i className={vcenter ? 'ri-building-2-line' : 'ri-server-line'} style={{ fontSize: 14, color: '#1668E3' }} />
+      <span style={{ fontSize: 13 }}>{name}</span>
+      {loading ? <CircularProgress size={10} thickness={5} /> : error ? (
+        <Box component='span' title={error} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: '#f44336', fontSize: 11 }}><i className='ri-close-circle-fill' style={{ fontSize: 12 }} />unreachable</Box>
+      ) : <span style={{ fontSize: 11, opacity: 0.5 }}>{count}</span>}
+      {!!alarms && <Box component='span' sx={{ fontSize: 10, px: 0.6, borderRadius: 1, bgcolor: '#FCEBEB', color: '#791F1F', fontWeight: 700 }}>{alarms}</Box>}
+    </Box>
+  )
+}

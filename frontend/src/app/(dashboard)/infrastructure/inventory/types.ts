@@ -12,6 +12,7 @@ export type InventorySelection =
   | { type: 'ext'; id: string }      // external hypervisor host (connectionId)
   | { type: 'ext-type'; id: string } // external hypervisor category (vmware, xcpng)
   | { type: 'extvm'; id: string }    // external hypervisor VM (connectionId:vmid)
+  | { type: 'exthost'; id: string }  // MOAVI: VMware ESXi 호스트 (connectionId:hostMor) — 모니터링 화면
   | { type: 'storage-root'; id: 'storage-root' }
   | { type: 'storage-cluster'; id: string }
   | { type: 'storage-node'; id: string }

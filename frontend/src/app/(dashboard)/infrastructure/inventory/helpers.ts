@@ -1051,7 +1051,7 @@ export function parseGuestNic(id: string, netStr: unknown): Record<string, any> 
  */
 export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal): Promise<DetailsPayload | null> {
   // Root / section selections don't have details — skip fetching
-  if (sel.type === 'root' || sel.type === 'storage-root' || sel.type === 'network-root' || sel.type === 'backup-root' || sel.type === 'migration-root' || sel.type === 'net-conn' || sel.type === 'net-node' || sel.type === 'net-vlan' || sel.type === 'net-bridge' || sel.type === 'tvnet' || sel.type === 'storage-cluster' || sel.type === 'storage-node') return null
+  if (sel.type === 'root' || sel.type === 'storage-root' || sel.type === 'network-root' || sel.type === 'backup-root' || sel.type === 'migration-root' || sel.type === 'net-conn' || sel.type === 'net-node' || sel.type === 'net-vlan' || sel.type === 'net-bridge' || sel.type === 'tvnet' || sel.type === 'storage-cluster' || sel.type === 'storage-node' || sel.type === 'exthost') return null // MOAVI: exthost 는 VMware 모니터링 화면이 직접 읽음
 
   const lastUpdated = new Date().toLocaleString()
 

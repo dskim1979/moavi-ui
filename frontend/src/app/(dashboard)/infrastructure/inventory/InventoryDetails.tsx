@@ -174,6 +174,9 @@ import { countExtVmPower, filterExtVms, filteredSelectionState, toggleFilteredSe
 import { isNodeReachable } from './nodeStatusMeta'
 import { mergeVirtV2vSupport, type VirtV2vSupport } from '@/lib/migration/warm/virt-v2v-windows'
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
+import MoaviVmwareHostView from '@/components/moavi/vmware/MoaviVmwareHostView' // MOAVI: VMware 모니터링 (보기 전용)
+import MoaviVmwareConnPanel from '@/components/moavi/vmware/MoaviVmwareConnPanel'
+import MoaviVmwareVmPanel from '@/components/moavi/vmware/MoaviVmwareVmPanel'
 
 /**
  * Rang de l'onglet Sauvegardes d'une VM dans `VmDetailTabs` (Résumé, Matériel,
@@ -3064,6 +3067,15 @@ return vm?.isCluster ?? false
             onDatastoreClick={(sel) => onSelect?.(sel)}
           />
         </Box>
+      ) : selection?.type === 'exthost' ? (
+        /* MOAVI: VMware ESXi 호스트 — Proxmox 노드 요약과 같은 자리 (보기 전용) */
+        <Box sx={{ height: '100%', overflow: 'auto' }}>
+          <MoaviVmwareHostView
+            connId={selection.id.split(':')[0]}
+            hostMor={selection.id.split(':').slice(1).join(':')}
+            onOpenVm={(connId, vmMor) => onSelect?.({ type: 'extvm', id: `${connId}:${vmMor}` })}
+          />
+        </Box>
       ) : selection?.type === 'migration-root' ? (
         <Box sx={{ p: 2.5, height: '100%', overflow: 'auto' }}>
           <MigrationDashboard
@@ -4107,6 +4119,10 @@ return vm?.isCluster ?? false
 
             return (
               <>
+              {/* MOAVI: VMware 연결이면 호스트 사용량 · 데이터스토어 · vCenter 경보 (보기 전용 모니터링) */}
+              {(data.esxiHostInfo.hostType === 'vmware' || isVcenter) && selection?.type === 'ext' && (
+                <MoaviVmwareConnPanel connId={selection.id} onOpenHost={(connId, hostMor) => onSelect?.({ type: 'exthost', id: `${connId}:${hostMor}` } as any)} />
+              )}
               {/* Stats cards */}
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1.5 }}>
                 {statCards.map((s) => (
@@ -4471,6 +4487,10 @@ return vm?.isCluster ?? false
               /* The column scrolls as a whole when the fixed tasks bar (issue #582) shrinks the
                  pane below the cards' combined min-height, so every card stays reachable. */
               <Stack spacing={2} sx={{ flex: 1, minHeight: 0, overflow: 'auto', pr: 0.5 }}>
+                {/* MOAVI: VMware VM 이면 지금 사용량 · 경보 · 보기 전용 표시 */}
+                {(vm.hostType === 'vmware' || vm.hostType === 'vcenter') && selection?.type === 'extvm' && (
+                  <MoaviVmwareVmPanel connId={selection.id.split(':')[0]} vmMor={selection.id.split(':').slice(1).join(':')} />
+                )}
                 {/* VM Summary Bar + Migrate button */}
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>

@@ -12,6 +12,7 @@ import {
 
 import { widgetColors } from './themeColors'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
+import { useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: VMware 도 합쳐서
 
 function translateAlertMessage(alert, t) {
   if (alert?.i18nKey) {
@@ -228,7 +229,9 @@ function KpiAlertsWidget({ data, loading }) {
   const c = widgetColors(isDark)
   const [dialogOpen, setDialogOpen] = useState(false)
 
-  const alertsSummary = data?.alertsSummary || {}
+  const pveAlerts = data?.alertsSummary || {}
+  const vmw = useVmwareTotals() // MOAVI: vCenter 경보도 수에
+  const alertsSummary = vmw ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts
   const alerts = data?.alerts || []
   const hasCrit = alertsSummary.crit > 0
   const hasWarn = alertsSummary.warn > 0

@@ -1,0 +1,90 @@
+// MOAVI VMware 모니터링 — 계산 · 트리 묶음 · 호스트 화면 · 알림 행
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { SWRConfig } from 'swr'
+
+import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
+
+import MoaviVmwareHostView from './MoaviVmwareHostView'
+import MoaviVmwareTreeSection from './MoaviVmwareTreeSection'
+import { hostState, isVmwareAlertId, VMW_ALL_URL, vmCpuPct, vmwareAlertRows, vmwareTotals, type VmwConn } from './vmwareModel'
+
+const GB = 1024 ** 3
+const host = (mor: string, name: string, over: Record<string, unknown> = {}) => ({
+  mor, name, cluster: 'Prod', connection: 'connected', power: 'poweredOn', maintenance: false, status: 'ok', cpuUsedMhz: 20_000, cpuTotalMhz: 40_000, cores: 16,
+  memUsedBytes: 64 * GB, memTotalBytes: 128 * GB, uptimeS: 86_400 * 3, vendor: 'Dell', model: 'R750', product: 'VMware ESXi 8.0.3 build-1', ...over,
+})
+const vm = (mor: string, name: string, h: string, over: Record<string, unknown> = {}) => ({ mor, name, host: h, power: 'poweredOn', cpuUsedMhz: 1000, cpuMaxMhz: 4000, memUsedMb: 2048, memMb: 4096, vcpu: 2, uptimeS: 100, ...over })
+const conn: VmwConn = {
+  id: 'c1', name: 'HQ vCenter', ok: true,
+  monitor: {
+    isVcenter: true, version: '8.0.3', fetchedAt: '2026-12-04T00:00:00Z',
+    hosts: [host('host-1', 'esxi-01'), host('host-2', 'esxi-02', { maintenance: true })] as any,
+    vms: [vm('vm-1', 'erp-db', 'host-1'), vm('vm-2', 'web', 'host-1', { power: 'poweredOff' }), vm('vm-3', 'idle', 'host-2')] as any,
+    datastores: [{ mor: 'ds-1', name: 'ssd01', type: 'VMFS', capacity: 100 * GB, free: 10 * GB, accessible: true, hosts: ['host-1'] }],
+    alarms: [{ key: 'a.host-1', entityType: 'HostSystem', entity: 'host-1', entityName: 'esxi-01', alarm: 'a', name: 'Host CPU usage', status: 'red', time: '2026-12-04T00:00:00Z', acknowledged: false }],
+  },
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [conn] }), { status: 200 })))
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+// 화면이 읽는 '/api/v1/moavi/vmware' 응답을 미리 넣어 둠
+const withData = (ui: ReactNode) => <SWRConfig value={{ fallback: { [VMW_ALL_URL]: { data: [conn] } } }}>{ui}</SWRConfig>
+
+describe('vmwareModel', () => {
+  it('adds up hosts, VMs and alarms over the connections, once per datastore', () => {
+    const t = vmwareTotals([conn, { id: 'c2', name: 'down', ok: false, error: 'x' }])
+    expect(t).toMatchObject({ conns: 1, hosts: 2, vms: 3, vmsOn: 2, alarms: 1, alarmsRed: 1, dsTotal: 100 * GB })
+    // 유지보수 호스트는 사용량 합계에서 뺌
+    expect(t.cpuTotal).toBe(40_000)
+  })
+
+  it('tells the host state and the VM usage', () => {
+    expect(hostState(conn.monitor!.hosts[1])).toBe('maintenance')
+    expect(hostState({ ...conn.monitor!.hosts[0], connection: 'notResponding' })).toBe('crit')
+    expect(vmCpuPct(conn.monitor!.vms[0])).toBe(25)
+  })
+
+  it('turns vCenter alarms into alert rows the alerts page can show', () => {
+    const [row] = vmwareAlertRows([conn])
+    expect(row).toMatchObject({ severity: 'critical', status: 'active', resource: 'esxi-01', resource_type: 'node' })
+    expect(isVmwareAlertId(row.id)).toBe(true)
+  })
+})
+
+describe('MoaviVmwareTreeSection', () => {
+  it('puts the VMware hosts and VMs under one section and picks a host', async () => {
+    const onPick = vi.fn()
+    renderWithProviders(withData(<MoaviVmwareTreeSection extConns={[{ id: 'c1', name: 'HQ vCenter', type: 'vmware', vms: [] }, { id: 'h', name: 'hv', type: 'hyperv' }]} selectedItemId={null} search='' onPick={onPick} />))
+    expect(screen.getByText('VMware vSphere')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('(2 hosts, 3 VMs)')).toHaveLength(2))
+    fireEvent.click(screen.getByText('HQ vCenter'))
+    expect(onPick).toHaveBeenCalledWith('ext:c1')
+  })
+
+  it('shows nothing without a VMware connection', () => {
+    renderWithProviders(<MoaviVmwareTreeSection extConns={[{ id: 'h', name: 'hv', type: 'hyperv' }]} selectedItemId={null} search='' onPick={() => {}} />)
+    expect(screen.queryByText('VMware vSphere')).toBeNull()
+  })
+})
+
+describe('MoaviVmwareHostView', () => {
+  it('shows the host like a Proxmox node, view only, and opens a VM', async () => {
+    const onOpenVm = vi.fn()
+    renderWithProviders(withData(<MoaviVmwareHostView connId='c1' hostMor='host-1' onOpenVm={onOpenVm} />))
+    await waitFor(() => expect(screen.getByTestId('vmw-host-view')).toBeInTheDocument())
+    expect(screen.getAllByText('esxi-01').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('vmw-readonly')).toBeInTheDocument()
+    expect(screen.getAllByTestId('vmw-alarm')).toHaveLength(1)
+    expect(screen.getByTestId('vmw-ds-ds-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('vmw-vm-vm-3')).toBeNull()
+    fireEvent.click(screen.getByTestId('vmw-vm-vm-1'))
+    expect(onOpenVm).toHaveBeenCalledWith('c1', 'vm-1')
+  })
+})

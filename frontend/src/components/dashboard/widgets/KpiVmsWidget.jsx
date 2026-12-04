@@ -7,6 +7,7 @@ import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
+import { useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: VMware 도 합쳐서
 
 function KpiVmsWidget({ data, loading }) {
   const t = useTranslations()
@@ -14,7 +15,9 @@ function KpiVmsWidget({ data, loading }) {
   const isDark = theme.palette.mode === 'dark'
   const c = widgetColors(isDark)
   const primaryColor = theme.palette.primary.main
-  const summary = data?.summary || {}
+  const pve = data?.summary || {}
+  const vmw = useVmwareTotals() // MOAVI: VMware VM 도 합쳐서
+  const summary = vmw ? { ...pve, vmsRunning: (pve.vmsRunning || 0) + vmw.vmsOn, vmsTotal: (pve.vmsTotal || 0) + vmw.vms } : pve
 
   return (
     <Box
@@ -37,7 +40,7 @@ function KpiVmsWidget({ data, loading }) {
           {summary.vmsRunning || 0} / {summary.vmsTotal || 0}
         </Typography>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
-          CPU {summary.cpuPct || 0}% &bull; RAM {summary.ramPct || 0}%
+          {vmw ? `Proxmox ${pve.vmsRunning || 0}/${pve.vmsTotal || 0} \u2022 VMware ${vmw.vmsOn}/${vmw.vms}` : `CPU ${summary.cpuPct || 0}% \u2022 RAM ${summary.ramPct || 0}%`}
         </Typography>
       </Box>
     </Box>
