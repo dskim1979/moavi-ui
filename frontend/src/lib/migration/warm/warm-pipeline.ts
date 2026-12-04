@@ -379,7 +379,14 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     }
 
     // VDDK preflight on the PVE node — actionable error before we touch anything.
-    const pf = await checkVddkPreflight(config.targetConnectionId, nodeIp, libdir)
+    let pf = await checkVddkPreflight(config.targetConnectionId, nodeIp, libdir)
+    // MOAVI: 복제는 대상 노드에 도구가 없으면 알아서 설치하고 이어서 ('이 노드 준비' 와 같은 설치 — nbdkit VDDK 플러그인·OpenVDDK)
+    if (!pf.ok && replica && !config.vddkLibdir && !pf.osUnsupported) {
+      await appendLog(jobId, `Replica: the node ${config.targetNode} lacks ${pf.missing.join(", ")}; installing them now (same as "Prepare this node")…`, "info")
+      const { provisionWarmNode } = await import("./vddk-provision")
+      pf = await provisionWarmNode(config.targetConnectionId, config.targetNode).catch((e: any) => ({ ok: false, missing: pf.missing, error: `Automatic node preparation failed: ${e?.message || e}` }))
+      if (pf.ok) await appendLog(jobId, `Replica: node ${config.targetNode} prepared`, "success")
+    }
     if (!pf.ok) throw new Error(pf.error || "VDDK preflight failed")
     const libLabel = libdir === OPENVDDK_DEFAULT_LIBDIR ? `OpenVDDK ${OPENVDDK_KIT.version}` : "VDDK"
     await appendLog(jobId, `VDDK preflight OK on Proxmox node (${libLabel} in ${libdir})`, "success")

@@ -40,7 +40,8 @@ const TXT = {
     title: 'Proxmox 로 복제', intro: '원본 VM 은 끄지 않습니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사합니다. Proxmox 쪽 VM 은 꺼진 채 대기합니다.',
     cluster: '대상 클러스터', node: '대상 노드', storage: '대상 스토리지 (블록)', bridge: '네트워크 브리지', interval: '복제 예약', kinds: { daily: '매일', weekly: '매주', every: '몇 시간마다' } as Record<string, string>, at: '시각', addTime: '시각 추가', hoursEvery: (h: number) => `${h}시간마다`, days: ['일', '월', '화', '수', '목', '금', '토'], tzNote: (tz: string) => `시간대 ${tz}`, firstNow: '첫 복제 뒤로는 예약대로 바뀐 부분만 복사합니다.', firstRun: '첫 복제', firstRunNow: '지금 바로 시작', firstRunSchedule: '첫 예약 시각에 시작', waiting: (t: string) => `첫 복제 대기 — ${t} 에 시작`, scheduleTitle: '복제 예약 바꾸기', save: '저장', convert: '장애 시 켤 때 게스트 변환 (VirtIO 드라이버)',
     every: (s: number) => (s < 3600 ? `${s / 60}분마다` : s === 86400 ? '하루에 한 번' : `${s / 3600}시간마다`), free: (s: string) => `남은 ${s}`,
-    cancel: '취소', start: '복제 시작', needs: '원본 디스크의 변경 추적(CBT)을 씁니다 — VMware 는 ESXi·vCenter 6.5 이상·첫 복제 때 스냅샷 없음, XCP-ng 는 풀 마스터(XAPI) 연결과 NBD 사용 설정이 필요합니다.', noBlock: '이 노드에 블록 스토리지(LVM·ZFS·Ceph)가 없습니다',
+    cancel: '취소', start: '복제 시작', nodeChecking: '대상 노드 점검 중…', nodeReady: '대상 노드 준비됨', nodeNotReady: '대상 노드에 복제 도구가 없습니다', autoPrep: '복제를 시작하면 없는 도구를 자동으로 설치하고 이어서 진행합니다 (몇 분 더 걸림). 미리 설치하려면 아래 버튼.', prepare: '이 노드 준비', preparing: '설치 중… (몇 분 걸릴 수 있음)', prepareHint: 'nbdkit VDDK 플러그인과 OpenVDDK 를 이 Proxmox 노드에 설치합니다 (인터넷·Debian contrib 필요).', osOld: '이 노드는 Proxmox VE 9(Debian 13) 미만이라 자동 준비가 안 됩니다 — 노드를 업그레이드하거나 다른 노드를 고르세요.',
+    needs: '원본 디스크의 변경 추적(CBT)을 씁니다 — VMware 는 ESXi·vCenter 6.5 이상·첫 복제 때 스냅샷 없음, XCP-ng 는 풀 마스터(XAPI) 연결과 NBD 사용 설정이 필요합니다.', noBlock: '이 노드에 블록 스토리지(LVM·ZFS·Ceph)가 없습니다',
     none: '아직 Proxmox 복제본이 없습니다', noneHint: '복제를 시작하면 원본을 그대로 둔 채 Proxmox 에 예비본을 만들어 둡니다.',
     st: { waiting: '첫 복제 대기', first: '첫 복제 중', protect: '보호 중', retry: '다시 시도 대기', failing: '장애 시 켜는 중', failedOver: 'Proxmox 에서 실행 중 (장애 전환)', migrated: '이관 완료', cutover: '이관 전환 중', failed: '실패', cancelled: '끝냄' } as Record<string, string>,
     last: '마지막 복제', next: '다음 복제', copied: '마지막 복사량', target: 'Proxmox VM', ago: (s: string) => `${s} 전`, after: (s: string) => `${s} 뒤`, soon: '곧',
@@ -54,7 +55,8 @@ const TXT = {
     title: 'Replicate to Proxmox', intro: 'The source VM keeps running. The first sync copies everything, later ones only what changed. The Proxmox VM stays powered off.',
     cluster: 'Target cluster', node: 'Target node', storage: 'Target storage (block)', bridge: 'Network bridge', interval: 'Schedule', kinds: { daily: 'Daily', weekly: 'Weekly', every: 'Every few hours' } as Record<string, string>, at: 'Time', addTime: 'Add time', hoursEvery: (h: number) => `every ${h} h`, days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], tzNote: (tz: string) => `time zone ${tz}`, firstNow: 'After the first copy, only changes are copied on schedule.', firstRun: 'First copy', firstRunNow: 'Start now', firstRunSchedule: 'At the first scheduled time', waiting: (t: string) => `Waiting — first copy at ${t}`, scheduleTitle: 'Change the schedule', save: 'Save', convert: 'Convert the guest on failover (VirtIO drivers)',
     every: (s: number) => (s < 3600 ? `${s / 60} min` : s === 86400 ? 'once a day' : `${s / 3600} h`), free: (s: string) => `${s} free`,
-    cancel: 'Cancel', start: 'Start replica', needs: 'Uses changed block tracking on the source disks — VMware needs ESXi/vCenter 6.5+ and no snapshot for the first copy, XCP-ng needs a pool master (XAPI) connection with NBD enabled.', noBlock: 'No block storage (LVM, ZFS, Ceph) on this node',
+    cancel: 'Cancel', start: 'Start replica', nodeChecking: 'Checking the target node…', nodeReady: 'Target node ready', nodeNotReady: 'The target node lacks the replica tools', autoPrep: 'Starting the replica installs the missing tools first and goes on (a few more minutes). To install them now, use the button below.', prepare: 'Prepare this node', preparing: 'Installing… (can take a few minutes)', prepareHint: 'Installs the nbdkit VDDK plugin and OpenVDDK on this Proxmox node (needs internet and Debian contrib).', osOld: 'This node runs Proxmox VE below 9 (Debian 13), automatic preparation is not possible — upgrade it or pick another node.',
+    needs: 'Uses changed block tracking on the source disks — VMware needs ESXi/vCenter 6.5+ and no snapshot for the first copy, XCP-ng needs a pool master (XAPI) connection with NBD enabled.', noBlock: 'No block storage (LVM, ZFS, Ceph) on this node',
     none: 'No Proxmox replica yet', noneHint: 'A replica keeps a standby copy on Proxmox while the source keeps running.',
     st: { waiting: 'Waiting for first copy', first: 'First copy', protect: 'Protected', retry: 'Waiting to retry', failing: 'Failing over', failedOver: 'Running on Proxmox (failed over)', migrated: 'Migrated', cutover: 'Cutting over', failed: 'Failed', cancelled: 'Ended' } as Record<string, string>,
     last: 'Last sync', next: 'Next sync', copied: 'Last copied', target: 'Proxmox VM', ago: (s: string) => `${s} ago`, after: (s: string) => `in ${s}`, soon: 'soon',
@@ -153,6 +155,31 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
   const [schedule, setSchedule] = useState<ReplicaSchedule>(() => DEFAULT_REPLICA_SCHEDULE(browserTz()))
   const [convert, setConvert] = useState(true)
   const [firstRun, setFirstRun] = useState<'now' | 'schedule'>('now')
+  const [prep, setPrep] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  // 대상 노드에 복제 도구가 있는지 (기존 이관과 같은 점검 — VMware 는 VDDK, XCP-ng 는 NBD)
+  const checkKey = open && cluster && node ? ['rep-preflight', connId, vm.mor, cluster, node, storage] : null
+  const check = useSWR<any>(checkKey, async () => {
+    const r = await fetch('/api/v1/migrations/preflight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'warm-check', sourceConnectionId: connId, sourceVmId: vm.mor, targetConnectionId: cluster, targetNode: node, ...(storage && { targetStorage: storage }) }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j?.error || String(r.status))
+    return j
+  }, { revalidateOnFocus: false })
+  const nodeOk = check.data?.ok === true
+  // 도구가 없어도 자동 설치가 되는 노드면 시작 가능 (엔진이 시작할 때 설치하고 이어서)
+  const autoPrep = !!check.data && !nodeOk && !check.data.osUnsupported && !check.data.source?.blocked && (check.data.kind === 'nbd' || check.data.vddkSetupAvailable !== false)
+  const canStart = (nodeOk && !check.data?.source?.blocked) || autoPrep
+  const prepareNode = async () => {
+    setPrep({ busy: true })
+    try {
+      const r = await fetch('/api/v1/migrations/warm-node-setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetConnectionId: cluster, targetNode: node }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.ok) { setPrep({ busy: false, error: j?.error || (j?.missing?.length ? j.missing.join(', ') : String(r.status)) }); return }
+      setPrep({ busy: false })
+      void check.mutate()
+    } catch (e) {
+      setPrep({ busy: false, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const conns = useSWR<any>(open ? '/api/v1/connections?type=pve' : null, fetchJson)
@@ -221,12 +248,33 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
         </Box>
         <FormControlLabel sx={{ mt: 1.5 }} control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
         <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: '#085041' }}>{L.intro} {L.firstNow}</Alert>
+        <Box data-testid='rep-node-check' sx={{ mt: 2, p: 1.25, borderRadius: 1.5, border: 1, borderColor: nodeOk ? '#5DCAA5' : check.data || check.error ? '#EF9F27' : 'divider', bgcolor: nodeOk ? '#E1F5EE' : 'transparent' }}>
+          {!check.data && !check.error && <Typography sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1 }}><CircularProgress size={12} />{L.nodeChecking}</Typography>}
+          {check.error && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{String(check.error.message || check.error)}</Typography>}
+          {nodeOk && <Typography sx={{ fontSize: 12, color: '#085041', fontWeight: 600 }}>✓ {L.nodeReady} ({node})</Typography>}
+          {check.data && !nodeOk && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: '#854F0B' }}>{L.nodeNotReady} ({node}){check.data.missing?.length ? ` — ${check.data.missing.join(', ')}` : ''}</Typography>
+              {autoPrep && <Typography sx={{ fontSize: 12 }} data-testid='rep-autoprep'>{L.autoPrep}</Typography>}
+              {check.data.osUnsupported ? <Typography sx={{ fontSize: 12 }}>{L.osOld}</Typography> : check.data.kind === 'vddk' && check.data.vddkSetupAvailable !== false ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                  <Button size='small' variant='contained' disabled={prep.busy} onClick={prepareNode} sx={{ textTransform: 'none', bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-prepare'>
+                    {prep.busy ? <><CircularProgress size={12} color='inherit' sx={{ mr: 1 }} />{L.preparing}</> : L.prepare}
+                  </Button>
+                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{L.prepareHint}</Typography>
+                </Box>
+              ) : check.data.error ? <Typography sx={{ fontSize: 11, whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>{check.data.error}</Typography> : null}
+              {prep.error && <Alert severity='error' sx={{ fontSize: 12 }}>{prep.error}</Alert>}
+            </Box>
+          )}
+          {check.data?.source?.message && <Typography sx={{ fontSize: 11, mt: 0.75, color: check.data.source.blocked ? 'error.main' : '#854F0B' }}>{check.data.source.message}</Typography>}
+        </Box>
         <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{L.needs}</Typography>
         {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy}>{L.cancel}</Button>
-        <Button variant='contained' onClick={start} disabled={busy || !cluster || !node || !storage} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-start'>
+        <Button variant='contained' onClick={start} disabled={busy || !cluster || !node || !storage || !canStart} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-start'>
           {busy ? <CircularProgress size={16} color='inherit' /> : L.start}
         </Button>
       </DialogActions>
