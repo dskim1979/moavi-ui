@@ -1,5 +1,5 @@
 // MOAVI Proxmox 로 복제 — 작업 하나 다루기
-//  syncNow: 지금 복제 · failover: 장애 시 Proxmox 에서 켜기(원본에 손대지 않음) · cutover: 이관으로 전환(원본 끄고 마지막 차이까지) · end: 복제 끝내기
+//  syncNow: 지금 복제 · schedule: 예약 바꾸기 · failover: 장애 시 Proxmox 에서 켜기(원본에 손대지 않음) · cutover: 이관으로 전환(원본 끄고 마지막 차이까지) · end: 복제 끝내기
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/replicas/[id]/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { after, NextResponse } from 'next/server'
@@ -10,6 +10,7 @@ import { auditResource } from '@/lib/audit'
 import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
 import { cancelWarmMigrationJob, requestCancelRemovesTarget } from '@/lib/migration/warm/warm-pipeline'
 import { requestJobCutover } from '@/lib/migration/warm/request-cutover'
+import { parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
 import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, removeReplicaTarget, resumeReplicaJob, runReplicaFailover } from '@/lib/migration/warm/replica'
 
 export const runtime = 'nodejs'
@@ -26,7 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const c = (job?.config ?? {}) as Record<string, any>
   if (!job || c.replica !== true) return NextResponse.json({ error: 'Replica not found' }, { status: 404 })
   if (!ACTIVE.has(job.status)) return NextResponse.json({ error: `The replica is ${job.status}` }, { status: 409 })
-  const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean }
+  const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean; schedule?: unknown }
   const running = isReplicaRunning(id)
   const audit = (action: string, details: Record<string, unknown> = {}) =>
     auditResource(action as any, 'migration', 'replica', id, job.sourceVmName || job.sourceVmId, { action, ...details }).catch(() => {})
@@ -59,6 +60,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (!running) { cancelScheduledReplicaResume(id); await resumeReplicaJob(id, tenantId) }
       await audit('migrate', { what: 'cutover' })
       return NextResponse.json({ data: { state: 'started' } })
+    }
+    case 'schedule': {
+      // 예약 바꾸기 — 돌고 있는 복제는 30초 안에 새 예약으로 다음 시각을 다시 셈
+      const schedule = parseReplicaSchedule(body.schedule)
+      if (!schedule) return NextResponse.json({ error: 'Invalid schedule' }, { status: 400 })
+      await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaSchedule: schedule } } })
+      await audit('update', { what: 'schedule', schedule })
+      return NextResponse.json({ data: { schedule } })
     }
     case 'end': {
       const removeTarget = body.removeTarget === true

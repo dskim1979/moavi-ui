@@ -1,7 +1,7 @@
 'use client'
 
 // MOAVI Proxmox 로 복제 — VMware VM 은 그대로 운영하고 Proxmox 에 꺼진 예비본을 주기적으로 맞춰 둠
-//  ReplicaDialog: 대상 클러스터·노드·스토리지(블록)·브리지·주기 → POST /api/v1/migrations { migrationType: warm, cutoverMode: manual, replica: true }
+//  ReplicaDialog: 대상 클러스터·노드·스토리지(블록)·브리지·예약(매일 02:00 등, 백업처럼) → POST /api/v1/migrations { migrationType: warm, cutoverMode: manual, replica: true }
 //  ReplicaPanel: VM 화면의 'Proxmox 복제' 탭 — 상태 · 지금 복제 · 주기 · 장애 시 켜기 · 이관으로 전환 · 끝내기
 //  엔진은 웜 이관 그대로 (lib/migration/warm/replica.ts) — 전환 없이 차이만, 재시작돼도 이어서
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -17,11 +17,14 @@ import {
 import { useRBAC } from '@/contexts/RBACContext'
 import { useToast } from '@/contexts/ToastContext'
 
+import { DEFAULT_REPLICA_SCHEDULE, describeReplicaSchedule, type ReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
+
 import { useKo } from './MoaviVmwareParts'
 import { fmtBytes } from './vmwareModel'
 
 export const REPLICA_GREEN = '#0F6E56'
-export const REPLICA_INTERVALS = [900, 1800, 3600, 7200, 14400, 28800, 43200, 86400]
+const EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12, 24]
+const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul' } catch { return 'Asia/Seoul' } }
 const BLOCK_TYPES = new Set(['lvm', 'lvmthin', 'zfspool', 'rbd', 'iscsidirect', 'zfs'])
 
 export type Replica = {
@@ -29,37 +32,37 @@ export type Replica = {
   targetConnectionId: string; targetNode: string; targetStorage: string; targetVmid: number | null; syncIntervalSec: number | null
   startedAt: string; completedAt: string | null; firstCopyAt: string | null; lastSyncAt: string | null; lastSyncBytes: number | null; passes: number
   lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null
-  running: boolean; retryScheduled: boolean
+  running: boolean; retryScheduled: boolean; schedule: ReplicaSchedule | null; nextRunAt: string | null
 }
 
 const TXT = {
   ko: {
     title: 'Proxmox 로 복제', intro: 'VMware 의 VM 은 끄지 않습니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사합니다. Proxmox 쪽 VM 은 꺼진 채 대기합니다.',
-    cluster: '대상 클러스터', node: '대상 노드', storage: '대상 스토리지 (블록)', bridge: '네트워크 브리지', interval: '복제 주기', convert: '장애 시 켤 때 게스트 변환 (VirtIO 드라이버)',
+    cluster: '대상 클러스터', node: '대상 노드', storage: '대상 스토리지 (블록)', bridge: '네트워크 브리지', interval: '복제 예약', kinds: { daily: '매일', weekly: '매주', every: '몇 시간마다' } as Record<string, string>, at: '시각', addTime: '시각 추가', hoursEvery: (h: number) => `${h}시간마다`, days: ['일', '월', '화', '수', '목', '금', '토'], tzNote: (tz: string) => `시간대 ${tz}`, firstNow: '첫 복제는 바로 시작하고, 그 뒤로 예약대로 바뀐 부분만 복사합니다.', scheduleTitle: '복제 예약 바꾸기', save: '저장', convert: '장애 시 켤 때 게스트 변환 (VirtIO 드라이버)',
     every: (s: number) => (s < 3600 ? `${s / 60}분마다` : s === 86400 ? '하루에 한 번' : `${s / 3600}시간마다`), free: (s: string) => `남은 ${s}`,
     cancel: '취소', start: '복제 시작', needs: 'ESXi·vCenter 6.5 이상, 원본 VM 에 스냅샷이 없어야 첫 복제를 시작할 수 있습니다 (CBT 사용).', noBlock: '이 노드에 블록 스토리지(LVM·ZFS·Ceph)가 없습니다',
     none: '아직 Proxmox 복제본이 없습니다', noneHint: '복제를 시작하면 VMware 를 그대로 둔 채 Proxmox 에 예비본을 만들어 둡니다.',
     st: { first: '첫 복제 중', protect: '보호 중', retry: '다시 시도 대기', failing: '장애 시 켜는 중', failedOver: 'Proxmox 에서 실행 중 (장애 전환)', migrated: '이관 완료', cutover: '이관 전환 중', failed: '실패', cancelled: '끝냄' } as Record<string, string>,
     last: '마지막 복제', next: '다음 복제', copied: '마지막 복사량', target: 'Proxmox VM', ago: (s: string) => `${s} 전`, after: (s: string) => `${s} 뒤`, soon: '곧',
-    syncNow: '지금 복제', changeInterval: '주기', failover: '장애 시 Proxmox 에서 켜기', cutoverBtn: '이관으로 전환', end: '복제 끝내기', newReplica: '새로 복제',
+    syncNow: '지금 복제', changeInterval: '예약 바꾸기', failover: '장애 시 Proxmox 에서 켜기', cutoverBtn: '이관으로 전환', end: '복제 끝내기', newReplica: '새로 복제',
     failoverTitle: '장애 시 Proxmox 에서 켜기', failoverText: (t: string) => `VMware 에는 손대지 않고, 마지막 복제본(${t})으로 Proxmox VM 을 켭니다. 그 뒤의 변경은 들어 있지 않습니다.`,
     networkDown: '네트워크 연결을 끊은 채로 켜기 (VMware VM 이 아직 살아 있으면 같은 IP 가 둘이 됩니다)', cutoverTitle: '이관으로 전환', cutoverText: 'VMware 의 VM 을 끄고, 마지막 차이까지 복사한 뒤 Proxmox 에서 켭니다. 복제가 이관으로 끝납니다.',
     endTitle: '복제 끝내기', endText: '주기 복제를 멈춥니다.', removeTarget: 'Proxmox 쪽 예비본(VM·디스크)도 지우기', run: '실행', done: '요청했습니다',
-    err: '마지막 오류', firstCopyAt: '첫 복제', disk: '디스크',
+    err: '마지막 오류', firstCopyAt: '첫 복제', disk: '디스크', schedule: '예약',
   },
   en: {
     title: 'Replicate to Proxmox', intro: 'The VMware VM keeps running. The first sync copies everything, later ones only what changed. The Proxmox VM stays powered off.',
-    cluster: 'Target cluster', node: 'Target node', storage: 'Target storage (block)', bridge: 'Network bridge', interval: 'Sync every', convert: 'Convert the guest on failover (VirtIO drivers)',
+    cluster: 'Target cluster', node: 'Target node', storage: 'Target storage (block)', bridge: 'Network bridge', interval: 'Schedule', kinds: { daily: 'Daily', weekly: 'Weekly', every: 'Every few hours' } as Record<string, string>, at: 'Time', addTime: 'Add time', hoursEvery: (h: number) => `every ${h} h`, days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], tzNote: (tz: string) => `time zone ${tz}`, firstNow: 'The first copy starts now; after that only changes are copied on schedule.', scheduleTitle: 'Change the schedule', save: 'Save', convert: 'Convert the guest on failover (VirtIO drivers)',
     every: (s: number) => (s < 3600 ? `${s / 60} min` : s === 86400 ? 'once a day' : `${s / 3600} h`), free: (s: string) => `${s} free`,
     cancel: 'Cancel', start: 'Start replica', needs: 'Needs ESXi/vCenter 6.5 or later and no snapshot on the source VM for the first copy (CBT).', noBlock: 'No block storage (LVM, ZFS, Ceph) on this node',
     none: 'No Proxmox replica yet', noneHint: 'A replica keeps a standby copy on Proxmox while VMware keeps running.',
     st: { first: 'First copy', protect: 'Protected', retry: 'Waiting to retry', failing: 'Failing over', failedOver: 'Running on Proxmox (failed over)', migrated: 'Migrated', cutover: 'Cutting over', failed: 'Failed', cancelled: 'Ended' } as Record<string, string>,
     last: 'Last sync', next: 'Next sync', copied: 'Last copied', target: 'Proxmox VM', ago: (s: string) => `${s} ago`, after: (s: string) => `in ${s}`, soon: 'soon',
-    syncNow: 'Sync now', changeInterval: 'Interval', failover: 'Fail over to Proxmox', cutoverBtn: 'Turn into migration', end: 'End replica', newReplica: 'New replica',
+    syncNow: 'Sync now', changeInterval: 'Change schedule', failover: 'Fail over to Proxmox', cutoverBtn: 'Turn into migration', end: 'End replica', newReplica: 'New replica',
     failoverTitle: 'Fail over to Proxmox', failoverText: (t: string) => `Starts the Proxmox VM from the last replica (${t}) without touching VMware. Later changes are not in it.`,
     networkDown: 'Start with network links down (two VMs with the same IP if the VMware VM is still up)', cutoverTitle: 'Turn into migration', cutoverText: 'Powers the VMware VM off, copies the last changes and starts it on Proxmox. The replica ends as a migration.',
     endTitle: 'End replica', endText: 'Stops the periodic sync.', removeTarget: 'Also remove the copy on Proxmox (VM and disks)', run: 'Run', done: 'Requested',
-    err: 'Last error', firstCopyAt: 'First copy', disk: 'Disks',
+    err: 'Last error', firstCopyAt: 'First copy', disk: 'Disks', schedule: 'Schedule',
   },
 }
 const useL = () => TXT[useKo() ? 'ko' : 'en']
@@ -91,6 +94,54 @@ export function replicaPhase(r: Replica): { key: string; color: string } {
   return { key: 'protect', color: REPLICA_GREEN }
 }
 
+/** 복제 예약 고르기 — 매일(시각 여러 개) · 매주(요일·시각) · 몇 시간마다 */
+export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; onChange: (s: ReplicaSchedule) => void }) {
+  const L = useL()
+  const tz = value.kind === 'every' ? browserTz() : value.tz
+  const [newTime, setNewTime] = useState('14:00')
+  const kind = value.kind
+  return (
+    <Box data-testid='rep-schedule' sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+        {(['daily', 'weekly', 'every'] as const).map(k => (
+          <Button key={k} size='small' variant={kind === k ? 'contained' : 'outlined'} onClick={() => onChange(k === 'daily' ? { kind: 'daily', times: ['02:00'], tz } : k === 'weekly' ? { kind: 'weekly', days: [6], time: '02:00', tz } : { kind: 'every', hours: 4 })}
+            sx={{ textTransform: 'none', fontSize: 12, ...(kind === k && { bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }) }} data-testid={`rep-kind-${k}`}>{L.kinds[k]}</Button>
+        ))}
+      </Box>
+      {value.kind === 'daily' && (
+        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
+          {value.times.map(t => (
+            <Box key={t} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 3, bgcolor: '#E1F5EE', color: '#085041', fontSize: 12, fontWeight: 600 }}>
+              {t}
+              {value.times.length > 1 && <Box component='span' role='button' aria-label='remove' onClick={() => onChange({ ...value, times: value.times.filter(x => x !== t) })} sx={{ cursor: 'pointer', opacity: 0.7 }}>×</Box>}
+            </Box>
+          ))}
+          <TextField size='small' type='time' value={newTime} onChange={e => setNewTime(e.target.value)} sx={{ width: 120 }} inputProps={{ 'data-testid': 'rep-time' }} />
+          <Button size='small' onClick={() => newTime && onChange({ ...value, times: [...new Set([...value.times, newTime])].sort() })} sx={{ textTransform: 'none', fontSize: 12 }}>{L.addTime}</Button>
+        </Box>
+      )}
+      {value.kind === 'weekly' && (
+        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
+          {L.days.map((d, i) => {
+            const on = value.days.includes(i)
+            return (
+              <Button key={d} size='small' variant={on ? 'contained' : 'outlined'} onClick={() => { const days = on ? value.days.filter(x => x !== i) : [...value.days, i].sort(); if (days.length) onChange({ ...value, days }) }}
+                sx={{ minWidth: 36, px: 0.5, fontSize: 12, ...(on && { bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }) }}>{d}</Button>
+            )
+          })}
+          <TextField size='small' type='time' value={value.time} onChange={e => e.target.value && onChange({ ...value, time: e.target.value })} sx={{ width: 120, ml: 1 }} />
+        </Box>
+      )}
+      {value.kind === 'every' && (
+        <TextField select size='small' value={value.hours} onChange={e => onChange({ kind: 'every', hours: Number(e.target.value) })} sx={{ width: 160 }}>
+          {EVERY_HOURS.map(h => <MenuItem key={h} value={h}>{L.hoursEvery(h)}</MenuItem>)}
+        </TextField>
+      )}
+      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{value.kind === 'every' ? '' : L.tzNote(tz)}</Typography>
+    </Box>
+  )
+}
+
 /** 복제 시작 창 */
 export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: boolean; onClose: () => void; connId: string; vm: { mor: string; name: string }; onStarted?: () => void }) {
   const L = useL()
@@ -98,7 +149,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
   const [node, setNode] = useState('')
   const [storage, setStorage] = useState('')
   const [bridge, setBridge] = useState('')
-  const [interval, setIntervalSec] = useState(14400)
+  const [schedule, setSchedule] = useState<ReplicaSchedule>(() => DEFAULT_REPLICA_SCHEDULE(browserTz()))
   const [convert, setConvert] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -124,7 +175,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sourceConnectionId: connId, sourceVmId: vm.mor, sourceVmName: vm.name, targetConnectionId: cluster, targetNode: node, targetStorage: storage, networkBridge: bridge,
-          migrationType: 'warm', cutoverMode: 'manual', syncIntervalSec: interval, replica: true, startAfterMigration: true, convertGuest: convert,
+          migrationType: 'warm', cutoverMode: 'manual', syncIntervalSec: 3600, replicaSchedule: schedule, replica: true, startAfterMigration: true, convertGuest: convert,
         }),
       })
       const j = await r.json().catch(() => ({}))
@@ -156,12 +207,11 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
           <TextField {...sel} label={L.bridge} value={bridge} onChange={e => setBridge(e.target.value)} helperText=' '>
             {bridgeList.map(b => <MenuItem key={b.name} value={b.name}>{b.displayName || b.label || b.name}</MenuItem>)}
           </TextField>
-          <TextField {...sel} label={L.interval} value={interval} onChange={e => setIntervalSec(Number(e.target.value))}>
-            {REPLICA_INTERVALS.map(s => <MenuItem key={s} value={s}>{L.every(s)}</MenuItem>)}
-          </TextField>
-          <FormControlLabel control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
         </Box>
-        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 1, fontSize: 12, bgcolor: '#E1F5EE', color: '#085041' }}>{L.intro}</Alert>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 1, mb: 0.75 }}>{L.interval}</Typography>
+        <SchedulePicker value={schedule} onChange={setSchedule} />
+        <FormControlLabel sx={{ mt: 0.5 }} control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
+        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 1, fontSize: 12, bgcolor: '#E1F5EE', color: '#085041' }}>{L.intro} {L.firstNow}</Alert>
         <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1 }}>{L.needs}</Typography>
         {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
       </DialogContent>
@@ -188,6 +238,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
   const { data, mutate, isLoading } = useSWR<{ data: Replica | null }>(key, fetchJson, { refreshInterval: 10_000 })
   const [startOpen, setStartOpen] = useState(false)
   const [confirm, setConfirm] = useState<Confirm>(null)
+  const [editSchedule, setEditSchedule] = useState<ReplicaSchedule | null>(null)
   const [networkDown, setNetworkDown] = useState(true)
   const [removeTarget, setRemoveTarget] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -210,10 +261,9 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
       setBusy(false)
     }
   }
-  const changeInterval = async (sec: number) => {
-    if (!r) return
-    const res = await fetch(`/api/v1/migrations/${encodeURIComponent(r.id)}/sync-interval`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ syncIntervalSec: sec }) })
-    if (res.ok) { showToast(L.done, 'success'); void mutate() } else showToast((await res.json().catch(() => ({})))?.error || String(res.status), 'error')
+  const saveSchedule = async () => {
+    if (!editSchedule) return
+    if (await act({ action: 'schedule', schedule: editSchedule })) setEditSchedule(null)
   }
 
   if (isLoading && !data) return <Box sx={{ p: 2 }}><CircularProgress size={16} /></Box>
@@ -221,7 +271,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
   const ended = !r || ['completed', 'failed', 'cancelled'].includes(r.status)
   const ph = r ? replicaPhase(r) : null
   const lastAt = r?.lastSyncAt ? Date.parse(r.lastSyncAt) : null
-  const nextIn = r && lastAt && r.syncIntervalSec ? lastAt + r.syncIntervalSec * 1000 - Date.now() : null
+  const nextIn = r?.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : null
   const stat = (label: string, value: string, color?: string) => (
     <Box sx={{ bgcolor: 'action.hover', borderRadius: 1.5, px: 1.5, py: 1 }}>
       <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
@@ -250,7 +300,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
           </Box>
           {ph!.key === 'first' && <Box><LinearProgress variant='determinate' value={Math.min(100, Math.max(0, ((r.progress ?? 0) - 10) / 0.7))} sx={{ height: 6, borderRadius: 3 }} /><Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>{r.currentStep}</Typography></Box>}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 0.5, fontSize: 12 }}>
-            {[[L.target, `${r.targetNode} · VM ${r.targetVmid ?? '-'}`], [ko ? '스토리지' : 'Storage', r.targetStorage], [L.disk, fmtBytes(r.diskBytes)], [L.firstCopyAt, r.firstCopyAt ? new Date(r.firstCopyAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-']].map(([k, v]) => (
+            {[[L.schedule, r.schedule ? describeReplicaSchedule(r.schedule, ko) : '-'], [L.target, `${r.targetNode} · VM ${r.targetVmid ?? '-'}`], [ko ? '스토리지' : 'Storage', r.targetStorage], [L.disk, fmtBytes(r.diskBytes)], [L.firstCopyAt, r.firstCopyAt ? new Date(r.firstCopyAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-']].map(([k, v]) => (
               <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}><Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{k}</Typography><Typography sx={{ fontSize: 12 }}>{v}</Typography></Box>
             ))}
           </Box>
@@ -258,9 +308,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
           {can && !ended && (
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
               <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => act({ action: 'syncNow' })} startIcon={<i className='ri-refresh-line' />} sx={{ textTransform: 'none' }} data-testid='rep-sync'>{L.syncNow}</Button>
-              <TextField select size='small' label={L.changeInterval} value={r.syncIntervalSec ?? ''} onChange={e => changeInterval(Number(e.target.value))} sx={{ minWidth: 140 }}>
-                {REPLICA_INTERVALS.map(s => <MenuItem key={s} value={s}>{L.every(s)}</MenuItem>)}
-              </TextField>
+              <Button size='small' variant='outlined' disabled={busy} onClick={() => setEditSchedule(r.schedule ?? DEFAULT_REPLICA_SCHEDULE(browserTz()))} startIcon={<i className='ri-calendar-schedule-line' />} sx={{ textTransform: 'none' }} data-testid='rep-edit-schedule'>{L.changeInterval}</Button>
               <Box sx={{ flex: 1 }} />
               <Button size='small' variant='outlined' color='error' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'failover' })} startIcon={<i className='ri-play-line' />} sx={{ textTransform: 'none' }} data-testid='rep-failover'>{L.failover}</Button>
               <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'cutover' })} startIcon={<i className='ri-swap-box-line' />} sx={{ textTransform: 'none' }}>{L.cutoverBtn}</Button>
@@ -270,6 +318,15 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
           {ended && can && <Box><Button size='small' variant='outlined' onClick={() => setStartOpen(true)} sx={{ textTransform: 'none' }}>{L.newReplica}</Button></Box>}
         </Box>
       )}
+
+      <Dialog open={!!editSchedule} onClose={() => !busy && setEditSchedule(null)} maxWidth='xs' fullWidth>
+        <DialogTitle sx={{ fontSize: 16 }}>{L.scheduleTitle}</DialogTitle>
+        <DialogContent>{editSchedule && <Box sx={{ mt: 0.5 }}><SchedulePicker value={editSchedule} onChange={setEditSchedule} /></Box>}{error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}</DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditSchedule(null)} disabled={busy}>{L.cancel}</Button>
+          <Button variant='contained' onClick={saveSchedule} disabled={busy} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-save-schedule'>{L.save}</Button>
+        </DialogActions>
+      </Dialog>
 
       <ReplicaDialog open={startOpen} onClose={() => setStartOpen(false)} connId={connId} vm={vm} onStarted={() => { showToast(L.done, 'success'); void mutate() }} />
 

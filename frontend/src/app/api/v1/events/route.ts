@@ -268,6 +268,45 @@ export async function GET(req: Request) {
       })
     )
 
+    // MOAVI: Proxmox 로 복제의 결과 (성공·실패·장애 시 켜기) — 이벤트 화면에 작업처럼 (복제 기록 history 에서)
+    if (source !== 'logs' && !rbacScope) {
+      try {
+        const jobs = await sessionPrisma.migrationJob.findMany({ where: { startedAt: { gte: new Date(Date.now() - 31 * 86_400_000) } }, orderBy: { startedAt: 'desc' }, take: 300 })
+        const connName = new Map(connections.map((c: any) => [c.id, c.name]))
+        for (const j of jobs as any[]) {
+          const c = (j.config ?? {}) as Record<string, any>
+          if (c.replica !== true) continue
+          for (const run of (c.replicaState?.history ?? []) as any[]) {
+            const label = run.kind === 'failover' ? 'Proxmox 장애 시 켜기' : run.kind === 'full' ? 'Proxmox 복제 (첫 전체)' : 'Proxmox 복제'
+            const gb = typeof run.bytes === 'number' ? ` ${(run.bytes / 1073741824).toFixed(2)} GB` : ''
+            allEvents.push({
+              dedupKey: `replica:${j.id}:${run.at}:${run.kind}`,
+              id: `moavi-replica:${j.id}:${run.at}`,
+              ts: run.durationSec ? new Date(Date.parse(run.at) - run.durationSec * 1000).toISOString() : run.at,
+              endTs: run.at,
+              level: run.ok ? 'info' : 'error',
+              category: 'task',
+              type: 'moavi-replica',
+              typeLabel: label,
+              entity: j.sourceVmName || j.sourceVmId,
+              entityName: j.sourceVmName || null,
+              node: c.targetNode,
+              user: 'MOAVI',
+              status: run.ok ? 'OK' : `error: ${String(run.error || '').slice(0, 200)}`,
+              duration: run.durationSec ? formatTaskDuration(run.durationSec) : '',
+              durationSec: run.durationSec ?? 0,
+              message: `${label} (${j.sourceVmName || j.sourceVmId} → ${c.targetNode} VM ${j.targetVmid ?? ''}) - ${run.ok ? `OK${gb}` : `실패: ${String(run.error || '').slice(0, 160)}`}`,
+              connectionId: c.targetConnectionId,
+              connectionName: connName.get(c.targetConnectionId) || c.targetConnectionId,
+              source: 'moavi-replica',
+            })
+          }
+        }
+      } catch (e) {
+        console.error('Events replica error:', e)
+      }
+    }
+
     // Trier par date décroissante. connectionId + id break ties so the
     // order, and therefore which connection a shared cluster's event is
     // attributed to after dedup below, is deterministic instead of

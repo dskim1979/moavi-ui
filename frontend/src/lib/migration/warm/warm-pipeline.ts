@@ -44,7 +44,8 @@ import { resolveCopyPath } from "./copy-path"
 import { checkNfcReachability, describeUnreachable, NFC_PORT, API_PORT } from "./nfc-reachability"
 import { describeHeadroom, isThinHeadroom, parseVmDatastoreMors, soapGetDatastoreHeadroom } from "@/lib/vmware/datastore-headroom"
 import type { WarmMigrationConfig } from "./types"
-import { mapExistingBlockVolume, markReplicaRunning, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
+import { describeReplicaSchedule, parseReplicaSchedule } from "./replica-schedule"
+import { mapExistingBlockVolume, markReplicaRunning, recordReplicaRun, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
 import {
   registerJob, unregisterJob, acquireVmLock, releaseVmLock,
   updateJob, updateJobLive, appendLog, appendStep, readJobConfig, isCancelled, cancelRemovesTarget, isCutoverRequested,
@@ -797,6 +798,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       await appendLog(jobId, `Full copy done: ${(fullBytes / 1073741824).toFixed(2)} GB at ${(throughput / 1048576).toFixed(0)} MB/s`, "success")
       const now = new Date().toISOString()
       await saveReplica({ firstCopyAt: now, lastSyncAt: now, lastSyncBytes: fullBytes, passes: 0, copyRateBytesPerSec, lastError: null, lastErrorAt: null })
+      if (replica) await recordReplicaRun(prisma, jobId, { at: now, kind: "full", ok: true, bytes: fullBytes, durationSec: Math.round(fullSec) })
       replicaCopyDone = replica
       }
 
@@ -809,7 +811,8 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
         + (config.convertGuest === false ? 0 : GUEST_CONVERSION_ESTIMATE_SEC)
       const cfg: ConvergenceConfig = { downtimeBudgetSec: budget, maxPasses, shutdownSec: 20, bootSec: 30, verifySec, cutoverMode }
       if (replica) {
-        await appendLog(jobId, `Replica: the VMware VM keeps running; the Proxmox copy is brought up to date every ${await describeHoldInterval(config)} and stays powered off until a failover or a cutover`, "info")
+        const sched = parseReplicaSchedule((await readJobConfig(jobId).catch(() => ({} as Record<string, any>))).replicaSchedule)
+        await appendLog(jobId, `Replica: the VMware VM keeps running; the Proxmox copy is brought up to date on schedule (${sched ? describeReplicaSchedule(sched, false) : `every ${await describeHoldInterval(config)}`}) and stays powered off until a failover or a cutover`, "info")
       } else if (cutoverMode === "manual") {
         await appendLog(jobId, `Manual cutover: replication will keep running, with a sync every ${await describeHoldInterval(config)}, and the migration will wait for you. Click "Cutover now" when your window opens.`, "info")
       }
@@ -848,6 +851,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
           const msg = e?.message || String(e)
           await appendLog(jobId, `Replica sync failed: ${msg}. The Proxmox copy stays at the last good sync; retrying at the next interval`, "warn")
           await saveReplica({ lastError: msg, lastErrorAt: new Date().toISOString() })
+          await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "delta", ok: false, error: msg, durationSec: Math.round((Date.now() - tk) / 1000) })
           await updateJob(jobId, "delta_sync", { currentStep: "replica_retry" })
           try { await soapLogout(soapSession!).catch(() => {}); soapSession = await soapLogin(esxiUrl, username, password, esxiConn.insecureTLS) } catch { /* 다음 패스에서 다시 */ }
           if (!(await awaitNextHoldPass(jobId, config, undefined, migrationTest))) { operatorCutover = true; break }
@@ -855,7 +859,11 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
           continue
         }
         if (deltaBytes === null) { await appendLog(jobId, "Operator requested cutover — proceeding to final delta", "info"); operatorCutover = true; break }
-        if (replica) await saveReplica({ lastSyncAt: new Date().toISOString(), lastSyncBytes: deltaBytes, passes: pass + 1, lastError: null, lastErrorAt: null })
+        if (replica) {
+          const at = new Date().toISOString()
+          await saveReplica({ lastSyncAt: at, lastSyncBytes: deltaBytes, passes: pass + 1, lastError: null, lastErrorAt: null })
+          await recordReplicaRun(prisma, jobId, { at, kind: "delta", ok: true, bytes: deltaBytes, durationSec: Math.round((Date.now() - tk) / 1000) })
+        }
         copiedBytes += deltaBytes
         lastPassEndMs = Date.now()
         const dsec = Math.max(1, (Date.now() - tk) / 1000)
@@ -1097,10 +1105,13 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       await updateJob(jobId, "delta_sync", { currentStep: "replica_retry", error: msg }).catch(() => {})
       await appendLog(jobId, `Replica paused: ${msg}. The Proxmox copy is kept as of the last sync; retrying in ${Math.round(replicaRetryDelayMs(config) / 60000)} min`, "warn").catch(() => {})
       await saveReplica({ lastError: msg, lastErrorAt: new Date().toISOString() }).catch(() => {})
+      await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "delta", ok: false, error: msg }).catch(() => {})
       await cleanupOnFailure(jobId, config, soapSession, ourSnapshots, allocatedVolumes, activeReaders, nodeIp).catch(() => {})
       scheduleReplicaResume(jobId, tenantId, replicaRetryDelayMs(config))
       return
     }
+    // MOAVI: 첫 복제가 실패해 복제가 끝나는 경우도 기록 (취소·장애 시 켜기는 따로 남음)
+    if (replica && !isCancelled(jobId) && !replicaFailover && !replicaCopyDone) await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "full", ok: false, error: msg }).catch(() => {})
     // Terminal status first, and nothing may prevent it — a row left
     // non-terminal here would show as "in progress" forever (#608).
     await updateJob(jobId, isCancelled(jobId) ? "cancelled" : "failed", { error: String(err?.message || err) }).catch(() => {})

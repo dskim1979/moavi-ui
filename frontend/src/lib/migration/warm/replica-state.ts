@@ -19,7 +19,13 @@ export type ReplicaState = {
   passes?: number
   lastError?: string | null
   lastErrorAt?: string | null
+  /** 최근 복제 결과 (새 것이 앞, 50개) — 화면·이벤트·알림이 읽음 */
+  history?: ReplicaRun[]
 }
+
+/** 복제 한 번의 결과 */
+export type ReplicaRun = { at: string; kind: "full" | "delta" | "failover"; ok: boolean; bytes?: number; durationSec?: number; error?: string }
+export const REPLICA_HISTORY_KEEP = 50
 
 /** 예비본으로 쓸 수 있는 상태 (전체 복사가 한 번은 끝남) */
 export const hasReplicaCopy = (c: Record<string, any> | null | undefined): boolean =>

@@ -1403,9 +1403,11 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
       const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
       const rep = {
         id: 'demo-replica-103', status: 'delta_sync', currentStep: 'delta_42', error: null, progress: 90, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103', sourceVmName: 'legacy-oracle-db',
-        targetConnectionId: 'demo-pve-cluster-001', targetNode: 'pve-node-08', targetStorage: 'ceph-vm', targetVmid: 9103, syncIntervalSec: 14400, startedAt: ago(60 * 24 * 7), completedAt: null,
+        targetConnectionId: 'demo-pve-cluster-001', targetNode: 'pve-node-08', targetStorage: 'ceph-vm', targetVmid: 9103, syncIntervalSec: 3600, startedAt: ago(60 * 24 * 7), completedAt: null,
         firstCopyAt: ago(60 * 24 * 7 - 190), lastSyncAt: ago(38), lastSyncBytes: 13_314_398_208, passes: 42, lastError: null, lastErrorAt: null, hasCopy: true, diskBytes: 2148 * 1024 ** 3,
         failover: null, running: true, retryScheduled: false,
+        schedule: { kind: 'daily', times: ['02:00', '14:00'], tz: 'Asia/Seoul' },
+        nextRunAt: (() => { const t = new Date(); const kst = new Date(t.getTime() + 9 * 3_600_000); const h = kst.getUTCHours(); const next = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), h < 2 ? 2 : h < 14 ? 14 : 26, 0) - 9 * 3_600_000); return next.toISOString() })(),
       }
       if (vmId) return json({ data: vmId === 'vm-103' ? rep : null })
       return json({ data: [rep] })

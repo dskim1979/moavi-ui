@@ -15,6 +15,7 @@ import MoaviVmwareHostView from './MoaviVmwareHostView'
 import MoaviVmwareVmView from './MoaviVmwareVmView'
 import { actionEnabled } from './MoaviVmwareActions'
 import { ReplicaPanel, replicaPhase } from './MoaviVmwareReplica'
+import { isReplicaAlertId, replicaAlertRows } from './replicaAlerts'
 import MoaviVmwareTreeSection from './MoaviVmwareTreeSection'
 import { hostState, isVmwareAlertId, VMW_ALL_URL, vmCpuPct, vmwareAlertRows, vmwareTotals, type VmwConn } from './vmwareModel'
 
@@ -153,5 +154,19 @@ describe('Proxmox replica', () => {
   it('offers to start a replica when there is none', async () => {
     renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: null } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
     await waitFor(() => expect(screen.getByTestId('rep-open')).toBeInTheDocument())
+  })
+})
+
+describe('replica alerts', () => {
+  it('turns a failing, a late and a healthy replica into alert rows', () => {
+    const now = Date.parse('2026-12-04T12:00:00Z')
+    const base = { status: 'delta_sync', sourceVmId: 'vm-1', sourceVmName: 'erp', targetNode: 'pve1', targetVmid: 9, targetConnectionId: 'p', lastError: null, lastErrorAt: null, hasCopy: true, startedAt: '2026-12-01T00:00:00Z' }
+    const rows = replicaAlertRows([
+      { ...base, id: 'a', lastError: 'host unreachable', lastErrorAt: '2026-12-04T02:00:00Z', lastSyncAt: '2026-12-03T17:00:00Z', nextRunAt: '2026-12-04T17:00:00Z' },
+      { ...base, id: 'b', lastSyncAt: '2026-12-02T17:00:00Z', nextRunAt: '2026-12-03T17:00:00Z' },
+      { ...base, id: 'c', lastSyncAt: '2026-12-03T17:00:00Z', nextRunAt: '2026-12-04T17:00:00Z' },
+    ] as any, now)
+    expect(rows.map(r => [r.id, r.severity])).toEqual([['rep-a', 'critical'], ['rep-b', 'warning']])
+    expect(isReplicaAlertId(rows[0].id)).toBe(true)
   })
 })

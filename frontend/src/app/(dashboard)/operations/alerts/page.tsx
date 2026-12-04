@@ -55,7 +55,8 @@ import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
 
-import { isVmwareAlertId, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter 경보도 같은 표에 (읽기만)
+import { isVmwareAlertId as isVcenterAlertId, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter 경보도 같은 표에 (읽기만)
+import { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
 import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
 import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
@@ -336,11 +337,12 @@ return () => setPageInfo('', '', '')
   const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에
   const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보
   const moaviVmwRows = useMemo(() => vmwareAlertRows(moaviVmw.conns), [moaviVmw.conns])
-  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[])]
+  const moaviRepRows = useReplicaAlertRows(moaviLocale !== 'en') // MOAVI: Proxmox 복제
+  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[]), ...(moaviRepRows as any[])]
   const orchestratorAvailable = !alertsError
   const loading = alertsLoading
 
-  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
+  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
     total_active: 0, critical: 0, warning: 0, info: 0, acknowledged: 0, resolved_today: 0
   }
 
@@ -517,9 +519,13 @@ return true
   }
 
   // MOAVI: vCenter 경보는 MOAVI 에서 보기만 — 확인·해결·삭제는 vCenter 에서
-  const moaviVmwNote = () => showToast(moaviLocale === 'en' ? 'vCenter alarms are acknowledged and cleared in vCenter.' : 'vCenter 경보는 vCenter 에서 확인·해결합니다.', 'info')
+  // MOAVI: 복제 경보는 다음 복제가 성공하면 저절로 풀림
+  const isVmwareAlertId = (id: unknown) => isVcenterAlertId(id) || isReplicaAlertId(id)
+  const moaviVmwNote = (id?: unknown) => showToast(isReplicaAlertId(id)
+    ? (moaviLocale === 'en' ? 'Replica alerts clear by themselves on the next successful sync (VM > Proxmox replica tab).' : '복제 경보는 다음 복제가 성공하면 저절로 풀립니다 (VM 화면 > Proxmox 복제 탭).')
+    : (moaviLocale === 'en' ? 'vCenter alarms are acknowledged and cleared in vCenter.' : 'vCenter 경보는 vCenter 에서 확인·해결합니다.'), 'info')
   const handleAcknowledgeSingle = async (id: string) => {
-    if (isVmwareAlertId(id)) { moaviVmwNote(); return }
+    if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
     if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인
     if (!isEnterprise) return
 
@@ -535,7 +541,7 @@ return true
   }
 
   const handleResolveSingle = async (id: string) => {
-    if (isVmwareAlertId(id)) { moaviVmwNote(); return }
+    if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
     if (!isEnterprise) return
 
     try {

@@ -8,6 +8,7 @@ import { appendLog, clearWarmTest, readJobConfig, updateJobFields } from "./job-
 import { holdBetweenPasses } from "./hold-slot"
 import { estimateCutover, formatSyncDuration, formatSyncInterval, suggestSyncIntervalSec, type CutoverMeasure } from "./sync-interval"
 import { resolveSyncIntervalSec } from "./sync-interval-source"
+import { nextReplicaRun, parseReplicaSchedule } from "./replica-schedule" // MOAVI: 복제 예약
 
 interface HoldConfig {
   syncIntervalSec?: number
@@ -130,6 +131,12 @@ export async function awaitNextHoldPass(jobId: string, config: HoldConfig, pass?
     const row = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
     // MOAVI: 복제의 '지금 복제' — 이 대기가 시작된 뒤 눌렸으면 기다리지 않음 (30초 안에 다음 패스)
     if (Date.parse(String(row.replicaSyncNowAt || "")) > holdStarted) return 0
+    // MOAVI: 복제 예약(매일 02:00 등) — 이 대기가 시작된 때부터 다음 예약 시각까지
+    const schedule = row.replica === true ? parseReplicaSchedule(row.replicaSchedule) : null
+    if (schedule) {
+      const last = Date.parse(String(row.replicaState?.lastSyncAt || ""))
+      return Math.max(0, Math.round((nextReplicaRun(schedule, holdStarted, Number.isFinite(last) ? last : null) - holdStarted) / 1000))
+    }
     const own = row.syncIntervalSec ?? config.syncIntervalSec
     const sec = await resolveSyncIntervalSec(own, config.sourceConnectionId)
     if (known !== undefined && sec !== known) {

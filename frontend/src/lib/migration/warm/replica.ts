@@ -25,9 +25,9 @@ import { attachDisksAndBoot, unmapTargetVolumes } from "./finish"
 import { conversionNotAppliedMessage, convertGuestAtCutover } from "./guest-conversion"
 import { guestNicsFromNets } from "./guest-network"
 import type { WarmMigrationConfig } from "./types"
-import { hasReplicaCopy, type ReplicaState } from "./replica-state"
+import { hasReplicaCopy, REPLICA_HISTORY_KEEP, type ReplicaRun, type ReplicaState } from "./replica-state"
 
-export { hasReplicaCopy, isResumableReplica, type ReplicaDisk, type ReplicaState } from "./replica-state"
+export { hasReplicaCopy, isResumableReplica, type ReplicaDisk, type ReplicaRun, type ReplicaState } from "./replica-state"
 
 /** job.config.replicaState 를 고침 (다른 키는 그대로 — 주기·변환 선택은 라우트가 같은 config 에 씀) */
 export async function saveReplicaState(prisma: { migrationJob: any }, jobId: string, patch: Partial<ReplicaState>): Promise<void> {
@@ -228,10 +228,12 @@ export async function runReplicaFailover(a: {
       driveOpts: (i, slot) => diskDriveOptions({ slot, storageType: storageTypes.get(st.disks[i].storage), scsihw: bootParams.scsihw, profile: c.diskOptions, disk: st.disks[i].options }),
     })
     await updateJob(jobId, "completed", { currentStep: "failover", progress: 100 })
+    await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "failover", ok: true }).catch(() => {})
     await appendLog(jobId, `Failover complete: VM ${targetVmid} runs on ${c.targetNode} from the replica of ${st.lastSyncAt ?? st.firstCopyAt}. The VMware source was not touched.`, "success").catch(() => {})
   } catch (e: any) {
     await unmapTargetVolumes(c.targetConnectionId, nodeIp, volumes).catch(() => {})
     await updateJob(jobId, "failed", { error: `Failover failed: ${e?.message || e}` }).catch(() => {})
+    await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "failover", ok: false, error: String(e?.message || e) }).catch(() => {})
     await appendLog(jobId, `Failover failed: ${e?.message || e}. The replica volumes are kept; retry or attach them by hand.`, "error").catch(() => {})
     throw e
   } finally {
@@ -265,5 +267,61 @@ export async function removeReplicaTarget(jobId: string, tenantId: string): Prom
     }
   } finally {
     unregisterJob(jobId)
+  }
+}
+
+/**
+ * 복제 한 번의 결과를 남김 — 복제 기록(history) · 감사 기록 · (실패·회복 때) 메일
+ *  이벤트 화면과 알림 화면은 history·lastError 를 읽어 보여 줌 (api/v1/events, 알림의 복제 행)
+ *  어느 것도 복제를 멈추게 하지 않음
+ */
+export async function recordReplicaRun(prisma: { migrationJob: any }, jobId: string, run: ReplicaRun): Promise<void> {
+  let job: any = null
+  let wasFailing = false
+  try {
+    job = await prisma.migrationJob.findUnique({ where: { id: jobId } })
+    const config = (job?.config && typeof job.config === "object" ? job.config : {}) as Record<string, any>
+    const st = (config.replicaState ?? {}) as ReplicaState
+    const history = [run, ...(Array.isArray(st.history) ? st.history : [])].slice(0, REPLICA_HISTORY_KEEP)
+    wasFailing = !!(st.history?.[0] && st.history[0].ok === false)
+    await prisma.migrationJob.update({ where: { id: jobId }, data: { config: { ...config, replicaState: { ...st, history } } } })
+  } catch (e) {
+    console.error("[replica] history not saved:", e)
+  }
+  const name = job?.sourceVmName || job?.sourceVmId || jobId
+  try {
+    const { auditResource } = await import("@/lib/audit")
+    await auditResource(run.kind === "failover" ? "start" : "backup", "replication", "replica", jobId, name,
+      { kind: run.kind, bytes: run.bytes, durationSec: run.durationSec, target: job ? `${(job.config as any)?.targetNode} · VM ${job.targetVmid ?? ""}` : undefined },
+      run.ok ? "success" : "failure", run.error)
+  } catch (e) {
+    console.error("[replica] audit not written:", e)
+  }
+  // 메일: 실패하면 (연속 실패는 처음 한 번만), 다시 정상이 되면 한 번
+  if (!run.ok && !wasFailing) await replicaMail(job, name, run, "failed")
+  else if (run.ok && wasFailing && run.kind !== "failover") await replicaMail(job, name, run, "recovered")
+  else if (run.kind === "failover") await replicaMail(job, name, run, run.ok ? "failover" : "failed")
+}
+
+async function replicaMail(job: any, name: string, run: ReplicaRun, what: "failed" | "recovered" | "failover") {
+  try {
+    const { getMonitorConfig, mailSettingsFor } = await import("@/lib/moavi/bmc/monitor")
+    const { sendMail } = await import("@/lib/moavi/mail/smtp")
+    const mail = await mailSettingsFor(await getMonitorConfig())
+    if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
+    const c = (job?.config ?? {}) as Record<string, any>
+    const when = new Date(run.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
+    const title = what === "failed" ? "복제 실패" : what === "recovered" ? "복제 정상화" : "장애 시 Proxmox 에서 켬"
+    const lead = what === "failed" ? `VMware VM 의 Proxmox 복제가 실패했습니다. Proxmox 쪽 예비본은 마지막으로 성공한 복제 상태 그대로이고, 다음 예약 때 다시 시도합니다.${run.error ? `\n원인: ${run.error}` : ""}`
+      : what === "recovered" ? "실패하던 Proxmox 복제가 다시 정상으로 끝났습니다."
+      : "VMware VM 의 Proxmox 예비본을 켰습니다 (장애 시 켜기). VMware 쪽에는 손대지 않았습니다."
+    const rows: Array<[string, string]> = [["VM", name], ["대상", `${c.targetNode ?? ""} · VM ${job?.targetVmid ?? c.replicaState?.targetVmid ?? ""}`], ["시각", when]]
+    if (run.bytes != null) rows.push(["복사량", `${(run.bytes / 1073741824).toFixed(2)} GB`])
+    const subject = `[MOAVI] ${title} — ${name}`
+    const text = `${lead}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nMOAVI 인벤토리 > VMware vSphere > 그 VM > Proxmox 복제 탭에서 확인하세요.`
+    const html = `<p>${lead.replace(/\n/g, "<br>")}</p><table border="1" cellpadding="4" cellspacing="0">${rows.map(([k, v]) => `<tr><th align="left">${k}</th><td>${v}</td></tr>`).join("")}</table><p>MOAVI 인벤토리 &gt; VMware vSphere &gt; 그 VM &gt; Proxmox 복제 탭에서 확인하세요.</p>`
+    await sendMail(mail.smtp, mail.recipients, subject, html, text)
+  } catch (e: any) {
+    console.error("[replica] mail failed:", String(e?.message || e))
   }
 }
