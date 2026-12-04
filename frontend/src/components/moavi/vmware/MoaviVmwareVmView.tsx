@@ -7,16 +7,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import useSWR from 'swr'
-import { Box, Button, Card, Chip, CircularProgress, Tab, Tabs, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, Chip, CircularProgress, Tab, Tabs, Typography } from '@mui/material'
 
-import { ActionButton, actionEnabled, useVmwareVmActions, type VmwActionTarget } from './MoaviVmwareActions'
+import { ActionButton, actionEnabled, offlineOnly, useVmwareVmActions, type VmwActionTarget } from './MoaviVmwareActions'
 import { ReplicaPanel } from './MoaviVmwareReplica'
 import { AlarmList, powerLabel, SectionCard, UsageCard, useKo, useT } from './MoaviVmwareParts'
 import { fmtBytes, fmtUptime, kindOf, pct, useVmwareAll, vmCpuPct, vmMemPct, VMW_TAB_KEY } from './vmwareModel'
 
 const TXT = {
-  ko: { summary: '요약', snapshots: '스냅샷', replica: 'Proxmox 복제', migrate: 'Proxmox 이관', disk: '디스크', info: 'VM 정보', hw: '하드웨어', guestOs: '게스트 OS', ip: 'IP', tools: 'VMware Tools', host: '호스트', toolsOn: '실행 중', toolsOff: '실행 안 됨', disks: (n: number, s: string) => `${n}개 · 할당 ${s}`, nics: (n: number) => `${n}개`, dsList: '데이터스토어', more: '작업', take: '스냅샷 만들기', revert: '되돌리기', del: '지우기', noSnap: '스냅샷이 없습니다', current: '현재', start: '켜기', stop: '종료', restart: '재시작', snapCount: (n: number) => `${n}개` },
-  en: { summary: 'Summary', snapshots: 'Snapshots', replica: 'Proxmox replica', migrate: 'Migrate to Proxmox', disk: 'Disk', info: 'VM info', hw: 'Hardware', guestOs: 'Guest OS', ip: 'IP', tools: 'VMware Tools', host: 'Host', toolsOn: 'Running', toolsOff: 'Not running', disks: (n: number, s: string) => `${n} · ${s} provisioned`, nics: (n: number) => `${n}`, dsList: 'Datastores', more: 'Actions', take: 'Take snapshot', revert: 'Revert', del: 'Delete', noSnap: 'No snapshot', current: 'current', start: 'Power on', stop: 'Shut down', restart: 'Restart', snapCount: (n: number) => `${n}` },
+  ko: { summary: '요약', snapshots: '스냅샷', replica: 'Proxmox 복제', migrate: 'Proxmox 이관', disk: '디스크', info: 'VM 정보', hw: '하드웨어', guestOs: '게스트 OS', ip: 'IP', tools: 'VMware Tools', host: '호스트', toolsOn: '실행 중', toolsOff: '실행 안 됨', disks: (n: number, s: string) => `${n}개 · 할당 ${s}`, nics: (n: number) => `${n}개`, dsList: '데이터스토어', more: '작업', take: '스냅샷 만들기', revert: '되돌리기', del: '지우기', noSnap: '스냅샷이 없습니다', current: '현재', start: '켜기', stop: '종료', restart: '재시작', snapCount: (n: number) => `${n}개`, offOnTitle: '원본 VM 이 켜져 있습니다 — 먼저 끄세요', offTitle: '오프라인 이관 — 원본 VM 을 끈 채로 진행합니다', offHyperv: 'Hyper-V 는 디스크 파일(VHDX)을 그대로 복사하므로 원본 VM 을 끄고 체크포인트가 없어야 합니다. 켜져 있으면 이관이 시작 단계에서 멈춥니다. 이관하는 동안 서비스가 중단됩니다 (켜 둔 채 예비본을 두는 복제는 VMware·XCP-ng 만).', offNutanix: 'Nutanix 는 디스크를 이미지로 떠서 복사합니다. 켜진 채로 뜬 사본은 전원을 갑자기 끈 것과 같아, 원본이 켜져 있으면 이관을 시작하지 않습니다. 이관하는 동안 서비스가 중단됩니다 (켜 둔 채 예비본을 두는 복제는 VMware·XCP-ng 만).' },
+  en: { summary: 'Summary', snapshots: 'Snapshots', replica: 'Proxmox replica', migrate: 'Migrate to Proxmox', disk: 'Disk', info: 'VM info', hw: 'Hardware', guestOs: 'Guest OS', ip: 'IP', tools: 'VMware Tools', host: 'Host', toolsOn: 'Running', toolsOff: 'Not running', disks: (n: number, s: string) => `${n} · ${s} provisioned`, nics: (n: number) => `${n}`, dsList: 'Datastores', more: 'Actions', take: 'Take snapshot', revert: 'Revert', del: 'Delete', noSnap: 'No snapshot', current: 'current', start: 'Power on', stop: 'Shut down', restart: 'Restart', snapCount: (n: number) => `${n}`, offOnTitle: 'The source VM is running — shut it down first', offTitle: 'Offline migration — the source VM stays powered off', offHyperv: 'Hyper-V disks (VHDX) are copied as files, so the VM must be off with no checkpoint; a running VM stops the migration at its start. The service is down during the copy (standby replicas are VMware and XCP-ng only).', offNutanix: 'Nutanix disks are copied as images; a copy of a running VM would be crash-consistent, so a running source stops the migration at its start. The service is down during the copy (standby replicas are VMware and XCP-ng only).' },
 }
 
 const fetchJson = async (url: string) => {
@@ -148,7 +148,18 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
 
       {tab === 'replica' && canReplica && <ReplicaPanel connId={connId} vm={{ mor: v.mor, name: v.name }} />}
 
-      {tab === 'migrate' && <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>{migration}</Box>}
+      {tab === 'migrate' && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, gap: 1.5 }}>
+          {/* Hyper-V·Nutanix: 오프라인 이관만 — 원본을 꺼야 함 (켜져 있으면 엔진이 시작하지 않음) */}
+          {offlineOnly(target.kind) && (
+            <Alert severity={on ? 'warning' : 'info'} data-testid='vmw-offline-warning' sx={{ fontSize: 12 }}>
+              <Box sx={{ fontWeight: 700, mb: 0.25 }}>{on ? L.offOnTitle : L.offTitle}</Box>
+              {target.kind === 'hyperv' ? L.offHyperv : L.offNutanix}
+            </Alert>
+          )}
+          {migration}
+        </Box>
+      )}
 
       {actions.element}
     </Box>

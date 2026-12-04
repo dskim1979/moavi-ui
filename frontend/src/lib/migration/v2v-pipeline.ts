@@ -1682,12 +1682,19 @@ export async function runV2vMigrationPipeline(
     // Read once from Prism Central whatever the disk path: virt-v2v -i disk has
     // no metadata, and without this every Nutanix VM lands with 1 vCPU / 2 GB.
     if (config.sourceType === "nutanix") {
+      let ntxVm: Awaited<ReturnType<InstanceType<typeof import("@/lib/nutanix/client").NutanixClient>["getVM"]>> | null = null
       try {
         const { ntxClient } = await nutanixClientForConnection(prisma, config.sourceConnectionId)
-        sourceSizing = nutanixSourceSizing(await ntxClient.getVM(config.sourceVmId))
+        ntxVm = await ntxClient.getVM(config.sourceVmId)
+        sourceSizing = nutanixSourceSizing(ntxVm)
       } catch (sizingErr: any) {
         await appendLog(jobId, `Could not read the source VM sizing from Prism Central: ${sizingErr?.message || String(sizingErr)}`, "warn")
       }
+      // MOAVI: Hyper-V 처럼 원본이 켜져 있으면 시작하지 않음 — 켜진 채 뜬 디스크 이미지는 전원을 갑자기 끈 것과 같은 사본(crash-consistent)
+      if (ntxVm && String(ntxVm.powerState).toUpperCase() !== "OFF") {
+        throw new Error(`The source Nutanix VM is powered on (${ntxVm.powerState}). Offline migration copies its disks, so shut the VM down first (Prism or MOAVI) and start the migration again — a copy of a running VM would be crash-consistent.`)
+      }
+      if (ntxVm) await appendLog(jobId, "Source VM is powered off", "success")
     }
 
     // ── PHASE 2.5: Nutanix disk download ──

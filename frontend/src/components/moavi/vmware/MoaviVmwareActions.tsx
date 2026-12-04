@@ -27,7 +27,7 @@ const PERM: Record<VmwAction, string> = {
 const TXT = {
   ko: {
     powerOn: '켜기', shutdownGuest: '게스트 종료', rebootGuest: '게스트 재시작', suspend: '일시 정지', powerOff: '전원 끄기 (강제)', reset: '리셋 (강제 재시작)',
-    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', openVsphere: 'vSphere 에서 열기',
+    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', offlineOnly: '원본을 끈 채로만 (오프라인 이관)', offlineOnRunning: '원본이 켜져 있음 — 먼저 끄세요', openVsphere: 'vSphere 에서 열기',
     vcenterOnly: 'vCenter', toProxmox: 'Proxmox 로', cancel: '취소', run: '실행', name: '이름', desc: '설명 (선택)',
     confirm: {
       powerOn: (n: string) => `${n} 을(를) 켭니다.`,
@@ -45,7 +45,7 @@ const TXT = {
   },
   en: {
     powerOn: 'Power on', shutdownGuest: 'Shut down guest', rebootGuest: 'Restart guest', suspend: 'Suspend', powerOff: 'Power off (hard)', reset: 'Reset (hard restart)',
-    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', openVsphere: 'Open in vSphere',
+    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', offlineOnly: 'only with the source powered off (offline)', offlineOnRunning: 'the source is running — shut it down first', openVsphere: 'Open in vSphere',
     vcenterOnly: 'vCenter', toProxmox: 'To Proxmox', cancel: 'Cancel', run: 'Run', name: 'Name', desc: 'Description (optional)',
     confirm: {
       powerOn: (n: string) => `Power on ${n}.`,
@@ -68,6 +68,9 @@ const ICON: Record<string, string> = {
   snapshot: 'ri-camera-line', clone: 'ri-file-copy-line', migrate: 'ri-swap-box-line', openVsphere: 'ri-external-link-line',
 }
 const DANGER = new Set<VmwAction>(['powerOff', 'reset', 'revertSnapshot', 'removeSnapshot'])
+
+/** Hyper-V·Nutanix 는 원본을 끈 채로만 Proxmox 로 옮길 수 있음 (오프라인 이관 — 켜져 있으면 엔진이 시작하지 않음) */
+export const offlineOnly = (kind?: HvKind) => kind === 'hyperv' || kind === 'nutanix'
 
 /** 지금 상태에서 되는 작업인지 */
 export function actionEnabled(a: VmwAction, t: VmwActionTarget): boolean {
@@ -154,9 +157,10 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
         {t && t.caps?.clone !== false && item('clone', t, t.kind === 'vmware' && !t.isVcenter && <Typography sx={{ fontSize: 10, color: 'text.disabled', ml: 1 }}>{L.vcenterOnly}</Typography>)}
         {t && opts.onMigrate && hasPermission('vm.migrate') && <Divider />}
         {t && opts.onMigrate && hasPermission('vm.migrate') && (
-          <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
+          <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} disabled={offlineOnly(t.kind) && t.vm.power !== 'poweredOff'} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
             <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className={ICON.migrate} style={{ fontSize: 16 }} /></ListItemIcon>
-            <ListItemText primaryTypographyProps={{ fontSize: 13 }}>{L.migrate}</ListItemText>
+            <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondaryTypographyProps={{ fontSize: 10.5, color: '#BA7517' }}
+              secondary={offlineOnly(t.kind) ? (t.vm.power !== 'poweredOff' ? L.offlineOnRunning : L.offlineOnly) : undefined}>{L.migrate}</ListItemText>
           </MenuItem>
         )}
         {t && opts.onReplica && t.caps?.replica !== false && hasPermission('vm.migrate') && (

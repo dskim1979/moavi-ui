@@ -208,3 +208,13 @@ describe('replica failure details', () => {
     expect(screen.getByTestId('rep-log')).toHaveTextContent('node lacks vddk-plugin')
   })
 })
+
+describe('offline-only hypervisors', () => {
+  it('warns on a running Hyper-V VM before the migration and greys the menu item', async () => {
+    const hv = { ...conn, id: 'h1', type: 'hyperv' as const, capabilities: { clone: false, suspend: true, guestOps: true, replica: false } }
+    renderWithProviders(<SWRConfig value={{ fallback: { [VMW_ALL_URL]: { data: [hv] } } }}><MoaviVmwareVmView connId='h1' vmMor='vm-1' migration={<div>old</div>} /></SWRConfig>)
+    fireEvent.click(await screen.findByTestId('vmw-tab-migrate'))
+    expect(screen.getByTestId('vmw-offline-warning')).toHaveTextContent(/shut it down first|먼저 끄세요/)
+    expect(screen.queryByTestId('vmw-tab-replica')).toBeNull()
+  })
+})
