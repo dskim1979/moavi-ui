@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma"
 import { checkVddkPreflight, type VddkPreflightResult } from "./vddk-preflight"
 import { formatSshEndpoint } from "@/lib/ssh/node-endpoint-core"
 import { BROADCOM_DEFAULT_LIBDIR, libdirError, OPENVDDK_DEFAULT_LIBDIR, OPENVDDK_KIT, OPENVDDK_KIT_URL } from "./vddk-library"
+import { MOAVI_APT_FNS } from "../moavi-apt" // MOAVI: 깨진 패키지에 막히지 않는 설치
 
 // Automated warm-migration node provisioning: installs the whole warm runtime
 // (nbdkit, its VDDK plugin, nbd-client, OpenVDDK, the nbd kernel module) on a
@@ -134,8 +135,7 @@ function runtimeHeadSteps(): string[] {
     "apt-get update || true",
     // MOAVI: 노드에 다른 패키지가 반쯤 설치된 채 깨져 있으면(예: 커널과 안 맞는 nvidia-kernel-dkms) apt 는 그것까지 설정하려다
     // 실패로 끝남 → 필요한 패키지가 제대로 깔렸으면 그대로 진행, 아니면 그 패키지만 받아 dpkg 로 (다른 패키지는 건드리지 않음)
-    `moavi_pkg_ok() { dpkg-query -W -f='\${Status}' "$1" 2>/dev/null | grep -q "install ok installed"; }`,
-    `moavi_apt() { apt-get install -y "$@" && return 0; local p; for p in "$@"; do moavi_pkg_ok "$p" && continue; echo "moavi: $p not configured by apt (another package on this node is broken); installing it alone with dpkg"; (cd /tmp && rm -f "$p"_*.deb && apt-get download "$p" && dpkg -i "$p"_*.deb) || return 1; moavi_pkg_ok "$p" || return 1; done; echo "moavi: apt reported errors from other packages on this node (left as they are); the packages needed here are installed"; }`,
+    ...MOAVI_APT_FNS,
     "moavi_apt nbdkit nbd-client",
     // 2. nbdkit-plugin-vddk is in Debian contrib, which the Proxmox VE 9
     // installer already enables (debian.sources: main contrib

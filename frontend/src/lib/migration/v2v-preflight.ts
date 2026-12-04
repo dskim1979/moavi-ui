@@ -5,6 +5,7 @@ import { ntfsCompressionPluginCheckCommand, ntfsCompressionPluginInstallScript }
 import { virtV2vBackportInstallCommand, virtV2vBackportInstallScript } from "./virt-v2v-backport"
 import { virtV2vSupportCommand, virtV2vSupportOf } from "./warm/guest-conversion"
 import type { VirtV2vSupport } from "./warm/virt-v2v-windows"
+import { moaviAptInline } from "./moavi-apt"
 
 export interface TempStorageOption {
   path: string
@@ -340,7 +341,9 @@ export async function installV2vPackages(
     // package below comes from the Debian repositories, which refreshed fine.
     // The real gate stays `apt-get install`, which still fails loudly.
     "apt-get update -qq || true; " +
-    "apt-get install -y virt-v2v pv nbdkit libnbd-bin guestfs-tools ovmf rpm2cpio cpio wget; " +
+    // MOAVI: 노드의 다른 깨진 패키지(예: NVIDIA dkms)에 막히지 않게 — moavi-apt.ts
+    moaviAptInline() +
+    "moavi_apt virt-v2v pv nbdkit libnbd-bin guestfs-tools ovmf rpm2cpio cpio wget; " +
     "if [ ! -f /usr/share/virt-tools/rhsrvany.exe ] && [ ! -f /usr/share/virt-tools/pvvxsvc.exe ]; then " +
     "  TMPDIR=$(mktemp -d); " +
     "  cd \"$TMPDIR\"; " +

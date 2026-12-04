@@ -77,6 +77,7 @@ import { efiDiskValue } from "./configMapper"
 import { el10InspectionWarning } from "./el10-check"
 import { esxiHostKeyFailure, esxiHostKeyProbeCommand, esxiStrictSshConfigLines, esxiStrictSshOptions, knownHostsNames, loadEsxiHostTrust, stageEsxiKnownHosts } from "./esxi-host-trust"
 import { windowsOnlineDisksCommand, windowsOnlineDisksFailed, windowsOnlineDisksScheduled } from "./windows-online-disks"
+import { moaviAptInline } from "./moavi-apt" // MOAVI: 깨진 패키지에 막히지 않는 설치
 
 type MigrationStatus = "pending" | "preflight" | "creating_vm" | "transferring" | "configuring" | "converting_disks" | "completed" | "failed" | "cancelled"
 
@@ -1153,9 +1154,18 @@ export async function runV2vMigrationPipeline(
     await appendLog(jobId, `Target node: ${config.targetNode} (${formatSshEndpoint(nodeIp)})`)
 
     // Verify virt-v2v is installed
-    const v2vCheck = await executeSSH(config.targetConnectionId, nodeIp, "which virt-v2v")
+    let v2vCheck = await executeSSH(config.targetConnectionId, nodeIp, "which virt-v2v")
+    // MOAVI: 없으면 멈추지 않고 이관 창의 '설치' 와 같은 설치를 먼저 하고 이어서 (노드의 다른 깨진 패키지에도 막히지 않음)
     if (!v2vCheck.success || !v2vCheck.output?.trim()) {
-      throw new Error("virt-v2v is not installed on the target node. Install it with: apt-get install virt-v2v")
+      await appendLog(jobId, `virt-v2v is not installed on ${config.targetNode}; installing the conversion tools now (virt-v2v, nbdkit, guestfs-tools, ovmf…), this takes a few minutes`, "info")
+      const { installV2vPackages } = await import("./v2v-preflight")
+      const inst = await installV2vPackages(config.targetConnectionId, config.targetNode).catch((e: any) => ({ success: false, output: String(e?.message || e) }) as any)
+      for (const line of String(inst?.output || "").split("\n").filter((l: string) => /^moavi:/.test(l))) await appendLog(jobId, line, "warn")
+      v2vCheck = await executeSSH(config.targetConnectionId, nodeIp, "which virt-v2v")
+      if (!v2vCheck.success || !v2vCheck.output?.trim()) {
+        throw new Error(`virt-v2v could not be installed on the target node automatically: ${String(inst?.output || inst?.error || "").trim().split("\n").slice(-6).join(" | ")}`)
+      }
+      await appendLog(jobId, `Conversion tools installed on ${config.targetNode}`, "success")
     }
     await appendLog(jobId, "virt-v2v is available on target node", "success")
 
@@ -1362,7 +1372,7 @@ export async function runV2vMigrationPipeline(
           const cifsCheck = await executeSSH(config.targetConnectionId, nodeIp, "which mount.cifs")
           if (!cifsCheck.success || !cifsCheck.output?.trim()) {
             await appendLog(jobId, "Installing cifs-utils...")
-            await executeSSH(config.targetConnectionId, nodeIp, "apt-get update -qq || true; apt-get install -y cifs-utils")
+            await executeSSH(config.targetConnectionId, nodeIp, `apt-get update -qq || true; ${moaviAptInline()}moavi_apt cifs-utils`)
           }
 
           // Mount the share
@@ -1891,7 +1901,7 @@ export async function runV2vMigrationPipeline(
           nodeIp,
           // `|| true`: the enterprise-repo 401 of an unsubscribed node must not
           // block a package that lives in Debian main.
-          "apt-get update -qq || true; apt-get install -y nbdkit libnbd-bin",
+          `apt-get update -qq || true; ${moaviAptInline()}moavi_apt nbdkit libnbd-bin`,
         )
         if (!install.success) {
           throw new Error(

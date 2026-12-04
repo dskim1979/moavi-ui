@@ -50,6 +50,7 @@ import { checkNbdNodePreflight } from "./xcpng-node-preflight"
 import { startSessionKeepAlive } from "./session-keepalive"
 import { type SshTarget } from "@/lib/ssh/node-endpoint-core"
 import { executeSSH } from "@/lib/ssh/exec" // MOAVI: 복제의 노드 자동 준비
+import { moaviAptInline } from "../moavi-apt"
 import { conversionNotAppliedMessage, convertGuestAtCutover, GUEST_CONVERSION_ESTIMATE_SEC } from "./guest-conversion"
 import { guestNicsFromNets } from "./guest-network"
 import { neutralizeXenPvDrivers, xenPvLogLine } from "../xen-pv-drivers"
@@ -184,7 +185,7 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
     // MOAVI: 복제는 대상 노드에 NBD 도구가 없으면 알아서 설치하고 이어서
     if (!pf.ok && replica) {
       await appendLog(jobId, `Replica: the node ${config.targetNode} lacks ${pf.missing.join(", ")}; installing nbdkit, nbd-client and libnbd-bin now…`, "info")
-      const inst = await executeSSH(config.targetConnectionId, nodeIp, "DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nbdkit nbd-client libnbd-bin 2>&1 | tail -5; modprobe nbd 2>/dev/null; echo nbd > /etc/modules-load.d/moavi-nbd.conf", 15 * 60_000).catch((e: any) => ({ success: false, output: String(e?.message || e) }) as any)
+      const inst = await executeSSH(config.targetConnectionId, nodeIp, `export DEBIAN_FRONTEND=noninteractive; apt-get update -qq >/dev/null 2>&1; ${moaviAptInline()}moavi_apt nbdkit nbd-client libnbd-bin 2>&1 | tail -8; modprobe nbd 2>/dev/null; echo nbd > /etc/modules-load.d/moavi-nbd.conf`, 15 * 60_000).catch((e: any) => ({ success: false, output: String(e?.message || e) }) as any)
       pf = await checkNbdNodePreflight(config.targetConnectionId, nodeIp)
       await appendLog(jobId, pf.ok ? `Replica: node ${config.targetNode} prepared` : `Replica: automatic install did not complete (${(inst?.output || "").trim().slice(-300)})`, pf.ok ? "success" : "warn")
     }
