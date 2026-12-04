@@ -75,7 +75,8 @@ export function MoaviRootHeader({ pveNodes, pveVms, collapsed, onToggle, onOpen,
       <Box component='span' onClick={e => { e.stopPropagation(); onToggle() }} sx={{ display: 'inline-flex', p: 0.25, mr: -0.25 }}>
         <i className={collapsed ? 'ri-add-line' : 'ri-subtract-line'} style={{ fontSize: 14, opacity: 0.7 }} />
       </Box>
-      <i className='ri-hexagon-line' style={{ fontSize: 16, color: '#1668E3' }} />
+      {/* MOAVI 심볼 (rebrand 가 public/images/proxcenter-logo.svg 로 넣는 moavi-symbol.svg) */}
+      <img src='/images/proxcenter-logo.svg' alt='' width={16} height={16} style={{ flexShrink: 0 }} />
       <Typography variant='body2' sx={{ fontWeight: 800, letterSpacing: 0.5 }}>MOAVI</Typography>
       <Typography variant='caption' noWrap sx={{ color: 'text.secondary' }}>{L.kinds(kinds)} · {L.hosts(hosts)} · {L.vms(vms)}</Typography>
       {red && <Box component='span' sx={{ ml: 'auto', width: 8, height: 8, borderRadius: '50%', bgcolor: '#E24B4A', flexShrink: 0 }} />}
@@ -133,7 +134,7 @@ export function MoaviHvSummary({ pve, onOpenMigrations }: {
   return (
     <Box data-testid='moavi-hv-summary' sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2, overflow: 'auto', height: '100%' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <i className='ri-hexagon-line' style={{ fontSize: 22, color: '#1668E3' }} />
+        <img src='/images/proxcenter-logo.svg' alt='' width={26} height={26} />
         <Box>
           <Typography sx={{ fontSize: 18, fontWeight: 800 }}>{L.title}</Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.sub}</Typography>
