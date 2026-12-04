@@ -2,6 +2,8 @@
 //  GET                : 보호 그룹 · 복제 · 테스트 VM · 훈련 기록 · 요약 숫자 (?summary=1 이면 위젯용 요약만)
 //  GET ?options=<job> : 테스트 VM 만들기 창의 선택지 (브리지 · 저장소와 사본 방식 · NIC · 디스크 크기)
 //  GET ?test=<id>     : 테스트 VM 하나 (작업 기록 포함)        GET ?drill=<id> : 훈련 보고서
+//  GET ?sources=1     : 복제를 새로 시작할 원본 — VMware · XCP-ng 연결과 그 VM (보호 추가 창)
+//  전체 GET 의 dashboard: 기존 사이트 복구(SRM) 대시보드와 같은 모양 — 사이트(원본 하이퍼바이저 → Proxmox) · 작업 · 수치 · 상태별 개수 · 최근 활동
 //  POST { action }    : saveGroup · deleteGroup · drill · failover · schedule · createTest · groupTest · removeTest · keepTest · promoteTest
 //  복제는 Enterprise (moavi_replica) — 라이선스가 내려가도 보기와 테스트 VM 지우기는 됨
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -29,7 +31,10 @@ import {
 } from '@/lib/moavi/dr/store'
 import { promoteTestVm, removeTestVm, startTestVm } from '@/lib/moavi/dr/test-vm'
 import { startDrill, startGroupFailover } from '@/lib/moavi/dr/drill'
-import { replicaSummary } from '@/lib/moavi/dr/view'
+import { replicaSummary, type ReplicaSummary } from '@/lib/moavi/dr/view'
+import { HV_CONN_SELECT } from '@/lib/moavi/hv/types'
+import { hvMonitorOf } from '@/lib/moavi/hv'
+import { mapLimited } from '@/lib/moavi/bmc/status'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -54,6 +59,117 @@ const keepHoursOf = (v: any): number | null => {
 }
 const storageName = (v: any): string | null => (typeof v === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(v) ? v : null)
 
+/** 복제할 수 있는 원본 (VMware · XCP-ng) 과 그 VM — 하이퍼바이저 현황 캐시를 씀 */
+async function replicaSources(prisma: any) {
+  const conns = await prisma.connection.findMany({ where: { type: { in: ['vmware', 'xcpng'] } }, select: HV_CONN_SELECT, orderBy: { name: 'asc' } })
+  return mapLimited(conns as any[], 4, async c => {
+    try {
+      const m: any = await hvMonitorOf(c)
+      return { id: c.id, name: c.name, type: c.type, ok: true, vms: (m.vms ?? []).filter((v: any) => !v.template).map((v: any) => ({ mor: v.mor, name: v.name, power: v.power ?? null, host: v.host ?? null })).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))) }
+    } catch (e: any) {
+      return { id: c.id, name: c.name, type: c.type, ok: false, error: String(e?.message || e), vms: [] }
+    }
+  })
+}
+
+/** 복제 하나 → SRM 작업 모양 (토폴로지·보호 상태가 그대로 그림) */
+function srmJob(r: ReplicaSummary, raw: any, storageType: string) {
+  const running = /^(delta_\d+|full_copy|preparing_disks|enabling_cbt|planning)$/.test(String(r.currentStep ?? '')) || ['full_copy', 'preparing_disks', 'enabling_cbt', 'planning'].includes(r.status)
+  const status = r.failover ? 'failed_over'
+    : (r.rpo.reason === 'error' || r.currentStep === 'replica_retry') ? 'error'
+    : running ? 'syncing'
+    : !r.hasCopy ? 'pending'
+    : 'synced'
+  return {
+    id: r.id, name: r.name, vm_ids: r.targetVmid ? [r.targetVmid] : [], vm_names: [r.name], tags: [],
+    source_cluster: r.sourceConnectionId, target_cluster: r.targetConnectionId, target_pool: r.targetStorage,
+    storage_engine: storageType === 'zfspool' ? 'zfs' : storageType || 'rbd', target_node: r.targetNode, vmid_prefix: 0,
+    status, schedule: r.scheduleText ?? '', schedule_spec: null, timezone: '', rpo_target: r.intervalSec,
+    last_sync: r.lastSyncAt, next_sync: r.nextRunAt, retry_count: 0, throughput_bps: running ? Number(raw.transferSpeed ?? 0) * 8 : 0,
+    rate_limit_mbps: 0, bandwidth_windows: [], network_mapping: {}, progress_percent: running ? Number(raw.progress ?? 0) : 100,
+    error_message: r.lastError ?? undefined, created_at: raw.startedAt, updated_at: r.lastSyncAt ?? raw.startedAt,
+  }
+}
+
+async function srmDashboard(prisma: any, raws: any[], replicas: ReplicaSummary[], drills: any[], tests: any[], ko: boolean) {
+  const live = replicas.filter(r => r.active || r.failover)
+  // 대상 저장소 종류 (토폴로지의 저장소 그림) · 사이트 이름과 노드 수
+  const storageType = new Map<string, string>()
+  const pveNodes = new Map<string, number>()
+  for (const cid of new Set(live.map(r => r.targetConnectionId))) {
+    try {
+      const conn = await getConnectionById(cid)
+      const [st, nodes] = await Promise.all([pveFetch<any[]>(conn as any, '/storage').catch(() => []), pveFetch<any[]>(conn as any, '/nodes').catch(() => [])])
+      for (const x of st ?? []) storageType.set(`${cid}/${x.storage}`, String(x.type))
+      pveNodes.set(cid, (nodes ?? []).length)
+    } catch { /* 대상이 안 닿으면 그림만 기본 */ }
+  }
+  const ids = [...new Set(live.flatMap(r => [r.sourceConnectionId, r.targetConnectionId]))]
+  const conns: any[] = ids.length ? await prisma.connection.findMany({ where: { id: { in: ids } }, select: HV_CONN_SELECT }) : []
+  const mon = new Map<string, any>()
+  await mapLimited(conns.filter(c => c.type === 'vmware' || c.type === 'xcpng'), 4, async c => { mon.set(c.id, await hvMonitorOf(c).catch(() => null)) })
+  const rawById = new Map(raws.map(j => [j.id, j]))
+  const jobs = live.map(r => srmJob(r, rawById.get(r.id) ?? {}, storageType.get(`${r.targetConnectionId}/${r.targetStorage}`) ?? ''))
+  const sites = conns.map(c => {
+    const isSrc = live.some(r => r.sourceConnectionId === c.id)
+    const mine = jobs.filter(j => (isSrc ? j.source_cluster : j.target_cluster) === c.id)
+    const m = mon.get(c.id)
+    return {
+      cluster_id: c.id, name: c.name, role: isSrc ? 'primary' : 'dr',
+      status: isSrc && m === null ? 'offline' : mine.length && mine.every(j => j.status === 'error') ? 'degraded' : 'online',
+      node_count: isSrc ? (m?.hosts?.length ?? 0) : (pveNodes.get(c.id) ?? 0),
+      vm_count: isSrc ? (m?.vms?.length ?? mine.length) : mine.length,
+    }
+  })
+  // 최근 24시간 복제 기록 (복제량 · 오류) 과 최근 활동
+  const day = Date.now() - 86_400_000
+  let bytes = 0, errors = 0
+  const activity: any[] = []
+  for (const j of raws) {
+    const name = j.sourceVmName || j.sourceVmId
+    for (const h of ((j.config as any)?.replicaState?.history ?? []) as any[]) {
+      const at = Date.parse(h.at)
+      if (at >= day) { bytes += Number(h.bytes ?? 0); if (!h.ok) errors++ }
+      activity.push({
+        timestamp: h.at, type: h.kind === 'failover' ? 'failover' : h.ok ? 'sync' : 'error', severity: h.ok ? (h.kind === 'failover' ? 'warning' : 'success') : 'error',
+        message: h.kind === 'failover'
+          ? (ko ? `${name}: 장애 시 Proxmox 에서 켬${h.ok ? '' : ' — 실패'}` : `${name}: failed over to Proxmox${h.ok ? '' : ' — failed'}`)
+          : h.ok
+            ? (ko ? `${name}: ${h.kind === 'full' ? '첫 복제' : '복제'} 완료${h.bytes ? ` (${(h.bytes / 1073741824).toFixed(2)} GB)` : ''}` : `${name}: ${h.kind === 'full' ? 'first copy' : 'sync'} done${h.bytes ? ` (${(h.bytes / 1073741824).toFixed(2)} GB)` : ''}`)
+            : (ko ? `${name}: 복제 실패 — ${h.error ?? ''}` : `${name}: sync failed — ${h.error ?? ''}`),
+      })
+    }
+  }
+  for (const d of drills) {
+    if (d.state === 'running') continue
+    const p = d.results.filter((r: any) => r.ok).length
+    activity.push({ timestamp: d.finishedAt ?? d.startedAt, type: 'plan_tested', severity: d.state === 'passed' ? 'success' : 'error',
+      message: ko ? `DR 훈련 ${d.state === 'passed' ? '통과' : '실패'} — ${d.groupName} (${d.results.length}대 중 ${p}대)` : `DR drill ${d.state} — ${d.groupName} (${p} of ${d.results.length})` })
+  }
+  for (const t of tests) {
+    if (t.kind !== 'test') continue
+    activity.push({ timestamp: t.createdAt, type: 'job_created', severity: t.state === 'failed' ? 'error' : 'info',
+      message: ko ? `테스트 VM ${t.vmid ?? ''} ${t.vmName} — ${t.state === 'promoted' ? '운영으로 전환' : t.state === 'failed' ? '실패' : '만듦'}` : `Test VM ${t.vmid ?? ''} ${t.vmName} — ${t.state}` })
+  }
+  activity.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+  const protectedLive = live.filter(r => r.hasCopy && !r.failover)
+  const ages = protectedLive.map(r => r.rpo.ageSec).filter((x): x is number => typeof x === 'number')
+  const totalSrcVms = sites.filter(s => s.role === 'primary').reduce((n, s) => n + s.vm_count, 0)
+  const count = (st: string) => jobs.filter(j => j.status === st).length
+  return {
+    sites, jobs, connectivity: sites.some(s => s.status === 'offline') ? 'degraded' : 'connected',
+    kpis: {
+      protected_vms: protectedLive.length, unprotected_vms: Math.max(0, totalSrcVms - live.length),
+      avg_rpo_seconds: ages.length ? Math.round(ages.reduce((a, b) => a + b, 0) / ages.length) : 0,
+      last_sync: protectedLive.map(r => r.lastSyncAt).filter(Boolean).sort().pop() ?? '', replicated_bytes: bytes, error_count: errors,
+      total_jobs: jobs.length, rpo_compliance: protectedLive.length ? Math.round((protectedLive.filter(r => r.rpo.ok).length / protectedLive.length) * 100) : 0,
+      concurrent_jobs: count('syncing'), max_concurrent_jobs: 0,
+    },
+    summary: { synced: count('synced'), syncing: count('syncing'), pending: count('pending'), error: count('error'), paused: 0, no_match: 0, partial: 0 },
+    activity: activity.slice(0, 40),
+  }
+}
+
 export async function GET(req: Request) {
   const denied = await checkPermission(PERMISSIONS.VM_MIGRATE)
   if (denied) return denied
@@ -62,6 +178,8 @@ export async function GET(req: Request) {
   const prisma = await getSessionPrisma()
   const tenantId = await getCurrentTenantId()
   const licensed = await hasServerFeature(Features.MOAVI_REPLICA)
+
+  if (url.searchParams.get('sources')) return NextResponse.json({ data: await replicaSources(prisma) })
 
   const optionsFor = url.searchParams.get('options')
   if (optionsFor) {
@@ -124,6 +242,7 @@ export async function GET(req: Request) {
     rpoOk: live.filter(r => r.rpo.ok).length,
     lastDrill: lastDrill && { id: lastDrill.id, state: lastDrill.state, at: lastDrill.finishedAt ?? lastDrill.startedAt, group: lastDrill.groupName, vms: lastDrill.results.length, passed: lastDrill.results.filter(r => r.ok).length },
     nextDrillAt: nextDrill,
+    syncing: live.filter(r => /^(delta_\d+|full_copy|preparing_disks|enabling_cbt|planning)$/.test(String(r.currentStep ?? ''))).length,
     testsRunning: testsLive.length,
     nextExpiry: testsLive.map(t => t.expiresAt).filter(Boolean).sort()[0] ?? null,
   }
@@ -141,9 +260,10 @@ export async function GET(req: Request) {
   if (url.searchParams.get('summary')) {
     return NextResponse.json({ data: { licensed, kpis, groups: groups.map(groupView).map(g => ({ id: g.id, name: g.name, vms: g.members.length, rpoOk: g.rpoOk, lastSyncAt: g.lastSyncAt, lastDrill: g.lastDrill, drillRunning: g.drillRunning })) } })
   }
+  const dashboard = await srmDashboard(prisma, jobs, replicas, drills, tests, ko).catch((e: any) => { console.error('[dr] dashboard', e); return null })
   return NextResponse.json({
     data: {
-      licensed, kpis, groups: groups.map(groupView), replicas: replicas.filter(r => r.active || r.failover),
+      licensed, kpis, dashboard, groups: groups.map(groupView), replicas: replicas.filter(r => r.active || r.failover),
       tests: tests.map(({ log, ...t }) => ({ ...t, lastLog: log[log.length - 1] ?? null })), drills,
     },
   })

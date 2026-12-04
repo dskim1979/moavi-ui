@@ -511,6 +511,7 @@ export const WIDGET_REGISTRY = {
     defaultSize: { w: 4, h: 4 },
     minSize: { w: 3, h: 3 },
     maxSize: { w: 12, h: 20 },
+    noContainer: true,
     requiresInfraScope: true,
     component: MoaviDrWidget,
   },

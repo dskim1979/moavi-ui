@@ -1496,6 +1496,14 @@ function drDemo(url: URL, en: boolean): any {
     method: 'rbd', leftovers: [], volumes: ['ceph-vm:vm-9203-disk-0', 'ceph-vm:vm-9203-disk-1'], expiresAt: ahead(60 * 6 + 20), createdAt: ago(100), createdBy: 'admin', error: null,
     lastLog: { at: ago(97), level: 'success', msg: 'Test VM 9203 ready and started. The replica keeps syncing.' },
   }]
+  if (url.searchParams.get('sources')) {
+    return { data: [
+      { id: 'demo-esxi-001', name: 'vcenter-hq', type: 'vmware', ok: true, vms: [
+        { mor: 'vm-101', name: 'legacy-erp-01', power: 'poweredOn' }, { mor: 'vm-102', name: 'legacy-web-02', power: 'poweredOn' },
+        { mor: 'vm-103', name: 'legacy-oracle-db', power: 'poweredOn' }, { mor: 'vm-104', name: 'groupware-mail', power: 'poweredOn' }, { mor: 'vm-105', name: 'file-server', power: 'poweredOff' },
+      ] },
+    ] }
+  }
   if (url.searchParams.get('options')) {
     return { data: {
       name: 'legacy-oracle-db', isWindows: false, guestOs: 'Oracle Linux 8 (64-bit)', diskBytes: 2148 * 1024 ** 3,
@@ -1520,9 +1528,31 @@ function drDemo(url: URL, en: boolean): any {
   }
   const drillId = url.searchParams.get('drill')
   if (drillId) return { data: { ...(drills.find(d => d.id === drillId) ?? drills[0]), tests: [] } }
-  const kpis = { protected: 2, vmware: 2, xcpng: 0, rpoOk: 1, lastDrill: { id: 'demo-drill-2', state: 'passed', at: drills[0].finishedAt, group: group.name, vms: 2, passed: 2 }, nextDrillAt, testsRunning: 1, nextExpiry: tests[0].expiresAt }
+  const kpis = { protected: 2, vmware: 2, xcpng: 0, rpoOk: 1, syncing: 0, lastDrill: { id: 'demo-drill-2', state: 'passed', at: drills[0].finishedAt, group: group.name, vms: 2, passed: 2 }, nextDrillAt, testsRunning: 1, nextExpiry: tests[0].expiresAt }
   if (url.searchParams.get('summary')) return { data: { licensed: true, kpis, groups: [{ id: group.id, name: group.name, vms: 2, rpoOk: 1, lastSyncAt: group.lastSyncAt, lastDrill: group.lastDrill, drillRunning: false }] } }
-  return { data: { licensed: true, kpis, groups: [group], replicas: [r103, r101], tests, drills } }
+  // 기존 사이트 복구(SRM) 대시보드와 같은 모양 — vCenter → Proxmox 클러스터
+  const job = (r: any, status: string) => ({
+    id: r.id, name: r.name, vm_ids: [r.targetVmid], vm_names: [r.name], tags: [], source_cluster: 'demo-esxi-001', target_cluster: 'demo-pve-cluster-001', target_pool: r.targetStorage,
+    storage_engine: r.targetStorage === 'ceph-vm' ? 'rbd' : 'lvmthin', target_node: r.targetNode, vmid_prefix: 0, status, schedule: r.scheduleText, schedule_spec: null, timezone: 'Asia/Seoul',
+    rpo_target: r.intervalSec, last_sync: r.lastSyncAt, next_sync: r.nextRunAt, retry_count: 0, throughput_bps: 0, rate_limit_mbps: 0, bandwidth_windows: [], network_mapping: {},
+    progress_percent: 100, error_message: r.lastError ?? undefined, created_at: ago(60 * 24 * 7), updated_at: r.lastSyncAt,
+  })
+  const dashboard = {
+    sites: [
+      { cluster_id: 'demo-esxi-001', name: 'vcenter-hq', role: 'primary', status: 'online', node_count: 4, vm_count: 38 },
+      { cluster_id: 'demo-pve-cluster-001', name: en ? 'DC1 Production' : 'DC1 운영 클러스터', role: 'dr', status: 'online', node_count: 8, vm_count: 2 },
+    ],
+    jobs: [job(r103, 'synced'), job(r101, 'error')], connectivity: 'connected',
+    kpis: { protected_vms: 2, unprotected_vms: 36, avg_rpo_seconds: 175 * 60, last_sync: r103.lastSyncAt, replicated_bytes: 31_457_280_000, error_count: 1, total_jobs: 2, rpo_compliance: 50, concurrent_jobs: 0, max_concurrent_jobs: 0 },
+    summary: { synced: 1, syncing: 0, pending: 0, error: 1, paused: 0, no_match: 0, partial: 0 },
+    activity: [
+      { timestamp: ago(12), type: 'error', severity: 'error', message: en ? 'legacy-erp-01: sync failed — Lost the connection to ESXi port 902 (NBD) during the copy' : 'legacy-erp-01: 복제 실패 — 복사 중 ESXi 902 포트(NBD) 연결이 끊어졌습니다' },
+      { timestamp: ago(38), type: 'sync', severity: 'success', message: en ? 'legacy-oracle-db: sync done (12.40 GB)' : 'legacy-oracle-db: 복제 완료 (12.40 GB)' },
+      { timestamp: ago(100), type: 'job_created', severity: 'info', message: en ? 'Test VM 9203 legacy-oracle-db-test-1204 — ready' : '테스트 VM 9203 legacy-oracle-db-test-1204 — 만듦' },
+      { timestamp: drills[0].finishedAt, type: 'plan_tested', severity: 'success', message: en ? 'DR drill passed — ERP (2 of 2)' : 'DR 훈련 통과 — ERP 업무계 (2대 중 2대)' },
+    ],
+  }
+  return { data: { licensed: true, kpis, dashboard, groups: [group], replicas: [{ ...r103, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103' }, { ...r101, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-101' }], tests, drills } }
 }
 
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {

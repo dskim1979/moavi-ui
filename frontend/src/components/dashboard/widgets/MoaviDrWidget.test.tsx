@@ -28,21 +28,22 @@ beforeEach(() => { lic.ok = true; swr.value = { data: { data: DATA }, error: nul
 afterEach(cleanup)
 
 describe('MoaviDrWidget', () => {
-  it('small: RPO ring numbers, the whole card links to site recovery', () => {
-    renderWithProviders(<MoaviDrWidget config={{ w: 4 }} />)
-    expect(screen.getByText('11/12')).toBeInTheDocument()
-    // 카드 전체가 사이트 복구로 가는 단추 (라우터는 공통 시험 설정이 막음)
-    expect(screen.getByTitle(/사이트 복구에서 보기|Open in Site Recovery/)).toContainElement(screen.getByText('11/12'))
+  it('looks like the Site Recovery widget: score, RPO and drill cells, the whole card links to site recovery', () => {
+    renderWithProviders(<MoaviDrWidget />)
+    expect(screen.getByText(/보호 점수|Protection score/)).toBeInTheDocument()
+    expect(screen.getByText('92%')).toBeInTheDocument()       // RPO 11/12
+    expect(screen.getByText('100%')).toBeInTheDocument()      // 마지막 훈련 12/12
+    expect(screen.getByText(/주의|Attention/)).toBeInTheDocument()
+    expect(screen.getByTitle(/사이트 복구에서 보기|Open in Site Recovery/)).toContainElement(screen.getByText('92%'))
   })
-  it('wide: one row per protection group', () => {
-    renderWithProviders(<MoaviDrWidget config={{ w: 8 }} />)
-    expect(screen.getByText('ERP')).toBeInTheDocument()
-    expect(screen.getByText('Groupware')).toBeInTheDocument()
-    expect(screen.getByText('1/2')).toBeInTheDocument()
+  it('says nothing is protected when there is no replica', () => {
+    swr.value = { data: { data: { ...DATA, kpis: { ...DATA.kpis, protected: 0, rpoOk: 0 } } }, error: null, isLoading: false }
+    renderWithProviders(<MoaviDrWidget />)
+    expect(screen.getByText(/보호 중인 VM 이 없습니다|No protected VMs/)).toBeInTheDocument()
   })
-  it('without the Enterprise license only explains', () => {
+  it('without the Enterprise license only shows the Enterprise badge', () => {
     lic.ok = false
-    renderWithProviders(<MoaviDrWidget config={{ w: 4 }} />)
-    expect(screen.getByText(/Enterprise/)).toBeInTheDocument()
+    renderWithProviders(<MoaviDrWidget />)
+    expect(screen.getByText('Enterprise')).toBeInTheDocument()
   })
 })

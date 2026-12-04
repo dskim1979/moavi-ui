@@ -14,10 +14,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
 const replica = {
   id: 'r1', name: 'erp-db', engine: 'vmware', targetNode: 'pve-1', targetStorage: 'ceph-vm', targetVmid: 9101, hasCopy: true, active: true, diskBytes: 100 * 1024 ** 3,
-  storages: ['ceph-vm'], lastSyncAt: ago(30), lastError: null, scheduleText: 'daily at 02:00', nextRunAt: null, rpo: { ok: true, ageSec: 1800, reason: 'ok' }, failover: null, status: 'delta_sync', currentStep: 'replica_idle',
+  sourceConnectionId: 'vc1', sourceVmId: 'vm-9', storages: ['ceph-vm'], lastSyncAt: ago(30), lastError: null, scheduleText: 'daily at 02:00', nextRunAt: null, rpo: { ok: true, ageSec: 1800, reason: 'ok' }, failover: null, status: 'delta_sync', currentStep: 'replica_idle',
 }
 const data = {
-  licensed: true,
+  licensed: true, dashboard: null as any,
   kpis: { protected: 1, vmware: 1, xcpng: 0, rpoOk: 1, lastDrill: { id: 'd1', state: 'passed', at: ago(60), group: 'ERP', vms: 1, passed: 1 }, nextDrillAt: null, testsRunning: 1, nextExpiry: null },
   groups: [{
     id: 'g1', name: 'ERP', members: [{ jobId: 'r1', delaySec: 0, identity: null, replica }], testNetwork: { mode: 'down' }, testKeepHours: 8, copyStorage: null,
@@ -41,6 +41,8 @@ function stub() {
   const posts: any[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ data: { id: 'x' } }), { status: 200 }) }
+    if (!url.startsWith('/api/v1/moavi/dr')) return new Response(JSON.stringify({ data: [] }), { status: 200 })  // 복제 설정 창의 클러스터·노드 목록
+    if (url.includes('sources=')) return new Response(JSON.stringify({ data: [{ id: 'vc1', name: 'vcenter-01', type: 'vmware', ok: true, vms: [{ mor: 'vm-7', name: 'web-01', power: 'poweredOn' }, { mor: 'vm-9', name: 'erp-db', power: 'poweredOn' }] }] }), { status: 200 })
     if (url.includes('options=')) return new Response(JSON.stringify({ data: options }), { status: 200 })
     if (url.includes('drill=')) return new Response(JSON.stringify({ data: { ...data.drills[0], tests: [] } }), { status: 200 })
     return new Response(JSON.stringify({ data }), { status: 200 })
@@ -82,5 +84,38 @@ describe('MoaviDrTab', () => {
     expect(confirmBtn).not.toBeDisabled()
     fireEvent.click(confirmBtn)
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'promoteTest', id: 't1', confirm: '9201' }))
+  })
+
+  it('picks a source hypervisor and VM, then opens the replica settings', async () => {
+    stub()
+    renderWithProviders(wrap())
+    await screen.findByText(/erp-db-test-1204/)
+    fireEvent.click(screen.getByTestId('dr-add-vm'))
+    const src = await screen.findByTestId('dr-src')
+    fireEvent.change(src, { target: { value: 'vc1' } })
+    const rows = await screen.findAllByTestId('dr-vm')
+    // erp-db 는 이미 복제 중이라 고를 수 없음
+    expect(rows.map(r => r.textContent)).toEqual(expect.arrayContaining([expect.stringMatching(/erp-db.*(이미 복제 중|already)/)]))
+    fireEvent.click(rows.find(r => /web-01/.test(r.textContent ?? ''))!)
+    fireEvent.click(screen.getByTestId('dr-src-next'))
+    expect(await screen.findByText(/web-01/)).toBeInTheDocument()
+    expect(screen.getByTestId('rep-start')).toBeInTheDocument()
+  })
+
+  it('shows the same dashboard as site recovery when there are sites', async () => {
+    stub()
+    data.dashboard = {
+      sites: [{ cluster_id: 'vc1', name: 'vcenter-01', role: 'primary', status: 'online', node_count: 3, vm_count: 40 }, { cluster_id: 'pve', name: 'pve-dr', role: 'dr', status: 'online', node_count: 4, vm_count: 1 }],
+      jobs: [{ id: 'r1', name: 'erp-db', vm_ids: [9101], vm_names: ['erp-db'], tags: [], source_cluster: 'vc1', target_cluster: 'pve', target_pool: 'ceph-vm', storage_engine: 'rbd', status: 'synced', schedule: '', schedule_spec: null, timezone: '', rpo_target: 86400, last_sync: ago(30), retry_count: 0, throughput_bps: 0, rate_limit_mbps: 0, bandwidth_windows: [], network_mapping: {}, progress_percent: 100, created_at: ago(100), updated_at: ago(30), vmid_prefix: 0 }],
+      connectivity: 'connected',
+      kpis: { protected_vms: 1, unprotected_vms: 39, avg_rpo_seconds: 1800, last_sync: ago(30), replicated_bytes: 0, error_count: 0, total_jobs: 1, rpo_compliance: 100, concurrent_jobs: 0, max_concurrent_jobs: 0 },
+      summary: { synced: 1, syncing: 0, pending: 0, error: 0, paused: 0, no_match: 0, partial: 0 },
+      activity: [{ timestamp: ago(30), type: 'sync', severity: 'success', message: 'erp-db: 복제 완료' }],
+    }
+    renderWithProviders(wrap())
+    expect(await screen.findByText(/재해 복구 토폴로지|Disaster recovery topology/)).toBeInTheDocument()
+    expect(screen.getAllByText('vcenter-01').length).toBeGreaterThan(0)
+    expect(screen.getByText('erp-db: 복제 완료')).toBeInTheDocument()
+    data.dashboard = null
   })
 })
