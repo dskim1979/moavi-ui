@@ -183,3 +183,14 @@ describe('right click without monitoring data', () => {
     expect(screen.queryByTestId('vmw-act-replica')).toBeNull()
   })
 })
+
+describe('MOAVI tree root', () => {
+  it('adds up every hypervisor kind and shows one summary card per kind', async () => {
+    const { aggregateByKind, MoaviHvSummary } = await import('./MoaviTreeRoot')
+    const agg = aggregateByKind([conn, { id: 'h1', name: 'HV', type: 'hyperv', ok: false, error: 'x' }])
+    expect(agg.map(a => [a.kind, a.hosts, a.vms, a.failed])).toEqual([['vmware', 2, 3, 0], ['hyperv', 0, 0, 1]])
+    renderWithProviders(<SWRConfig value={{ fallback: { [VMW_ALL_URL]: { data: [conn] } } }}><MoaviHvSummary pve={{ clusters: 1, nodes: 3, nodesDown: 0, vms: 20, running: 18 }} /></SWRConfig>)
+    expect(await screen.findByTestId('moavi-summary-proxmox')).toBeInTheDocument()
+    expect(screen.getByTestId('moavi-summary-vmware')).toBeInTheDocument()
+  })
+})

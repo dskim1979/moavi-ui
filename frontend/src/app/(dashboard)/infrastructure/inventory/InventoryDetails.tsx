@@ -177,6 +177,7 @@ import { useSelectionGuard } from '@/hooks/useSelectionGuard'
 import MoaviVmwareHostView from '@/components/moavi/vmware/MoaviVmwareHostView' // MOAVI: VMware 모니터링 (보기 전용)
 import MoaviVmwareConnPanel from '@/components/moavi/vmware/MoaviVmwareConnPanel'
 import MoaviVmwareVmView from '@/components/moavi/vmware/MoaviVmwareVmView'
+import { MoaviHvSummary } from '@/components/moavi/vmware/MoaviTreeRoot'
 
 /**
  * Rang de l'onglet Sauvegardes d'une VM dans `VmDetailTabs` (Résumé, Matériel,
@@ -3067,6 +3068,15 @@ return vm?.isCluster ?? false
             onDatastoreClick={(sel) => onSelect?.(sel)}
           />
         </Box>
+      ) : selection?.type === 'moavi-root' ? (
+        /* MOAVI: 트리 뿌리 'MOAVI' — 하이퍼바이저별 전체 요약 */
+        <MoaviHvSummary
+          pve={{
+            clusters: new Set(hosts.map(h => h.connId)).size, nodes: hosts.length, nodesDown: hosts.filter(h => h.status && h.status !== 'online').length,
+            vms: allVms.filter(v => !(v as any).template).length, running: allVms.filter(v => (v as any).status === 'running').length,
+          }}
+          onOpenMigrations={() => onSelect?.({ type: 'migration-root', id: 'migration-root' })}
+        />
       ) : selection?.type === 'exthost' ? (
         /* MOAVI: VMware ESXi 호스트 — Proxmox 노드 요약과 같은 자리 (보기 전용) */
         <Box sx={{ height: '100%', overflow: 'auto' }}>

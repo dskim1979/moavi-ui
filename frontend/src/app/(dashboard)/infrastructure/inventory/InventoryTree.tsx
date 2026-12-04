@@ -84,6 +84,7 @@ import PoolMembersDialog, { type PoolMembersState } from './components/PoolMembe
 import { isVdcPool } from './components/poolMembers'
 import { InventoryLoadedContext } from './inventoryLoadedContext'
 import MoaviVmwareTreeSection from '@/components/moavi/vmware/MoaviVmwareTreeSection' // MOAVI: VMware 를 Proxmox 와 같은 트리에 (모니터링)
+import { MoaviMigrationsRow, MoaviRootHeader } from '@/components/moavi/vmware/MoaviTreeRoot' // MOAVI: 트리 뿌리 'MOAVI' 아래 하이퍼바이저
 
 // Re-export for external consumers (e.g. InventoryDetails.tsx)
 export { StatusIcon, NodeIcon, ClusterIcon, getVmIcon } from './components/TreeIcons'
@@ -102,6 +103,7 @@ export type InventorySelection =
   | { type: 'ext'; id: string } // id = connectionId (external hypervisor host)
   | { type: 'extvm'; id: string } // id = connectionId:vmid (external hypervisor VM)
   | { type: 'exthost'; id: string } // MOAVI: id = connectionId:hostMor (VMware ESXi 호스트 — 모니터링 화면)
+  | { type: 'moavi-root'; id: 'moavi-root' } // MOAVI: 트리 뿌리 'MOAVI' — 하이퍼바이저별 전체 요약
   | { type: 'storage-root'; id: 'storage-root' }
   | { type: 'storage-cluster'; id: string }
   | { type: 'storage-node'; id: string }
@@ -3781,6 +3783,18 @@ return (
           </Box>
         ) : null}
 
+        {/* MOAVI: 트리 뿌리 — 'MOAVI' 아래 Proxmox VE · VMware vSphere · XCP-ng · Hyper-V · Nutanix AHV, 그리고 이관·복제 현황 */}
+        <MoaviRootHeader
+          pveNodes={filteredClusters.reduce((acc, c) => acc + c.nodes.length, 0)}
+          pveVms={allVms.length}
+          collapsed={collapsedSections.has('moavi')}
+          onToggle={() => toggleSection('moavi')}
+          onOpen={() => onSelect({ type: 'moavi-root', id: 'moavi-root' } as any)}
+          selected={selected?.type === ('moavi-root' as any)}
+        />
+        <Collapse in={!collapsedSections.has('moavi')}>
+        <Box sx={{ pl: 1.25, borderLeft: '2px solid', borderColor: 'rgba(22,104,227,0.25)', ml: 1.25 }}>
+
         {/* ── Proxmox VE Section ── */}
         {filteredClusters.length > 0 && (
           <Box
@@ -4152,13 +4166,19 @@ return (
         })}
         </SimpleTreeView>
         </Collapse>
+
+        {/* MOAVI: 다른 하이퍼바이저 — Proxmox VE 바로 아래 같은 모양 (원래 MIGRATIONS 묶음에 있던 것을 옮김) */}
+        {(['vmware', 'xcpng', 'hyperv', 'nutanix'] as const).map(kind => (
+          <MoaviVmwareTreeSection key={kind} kind={kind} extConns={externalHypervisors as any} selectedItemId={selectedItemId} search={search} onPick={id => { const sel = selectionFromItemId(id); if (sel) onSelect(sel) }} />
+        ))}
+        {/* MOAVI: 원래 맨 아래 '이전(MIGRATIONS)' 묶음 → MOAVI 안의 한 줄 */}
+        {externalHypervisors.length > 0 && (
+          <MoaviMigrationsRow onOpen={() => onSelect({ type: 'migration-root', id: 'migration-root' })} selected={selected?.type === 'migration-root'} />
+        )}
+        </Box>
+        </Collapse>
       </>
       )}
-
-      {/* MOAVI: VMware vSphere — Proxmox VE 바로 아래 같은 모양 (원래 MIGRATIONS 묶음에 있던 VMware 를 옮김, 보기 전용 모니터링) */}
-      {viewMode === 'tree' && (['vmware', 'xcpng', 'hyperv', 'nutanix'] as const).map(kind => (
-        <MoaviVmwareTreeSection key={kind} kind={kind} extConns={externalHypervisors as any} selectedItemId={selectedItemId} search={search} onPick={id => { const sel = selectionFromItemId(id); if (sel) onSelect(sel) }} />
-      ))}
 
       {/* ── Proxmox Storage Section ── Hidden for tenants on shared clusters
           to avoid leaking other tenants' VMID metadata via shared Ceph / NFS
@@ -4711,8 +4731,8 @@ return (
       )}
 
       {/* ── Migration Section ── */}
-      {viewMode === 'tree' && externalHypervisors.length > 0 && (() => {
-        // MOAVI: VMware · XCP-ng · Hyper-V · Nutanix 는 위 하이퍼바이저 묶음에 — 여기는 이관 현황(머리줄)과 그 밖의 종류만
+      {viewMode === 'tree' && externalHypervisors.some(h => !['vmware', 'xcpng', 'hyperv', 'nutanix'].includes(h.type)) && (() => {
+        // MOAVI: VMware · XCP-ng · Hyper-V · Nutanix 는 위 'MOAVI' 아래에, 이관 현황은 'MOAVI' 안의 '이관·복제 현황' 줄로 — 여기는 그 밖의 종류가 있을 때만
         const otherHypervisors = externalHypervisors.filter(h => !['vmware', 'xcpng', 'hyperv', 'nutanix'].includes(h.type))
         const hypervisorConfig: Record<string, { label: string; icon: string; svgIcon?: string; vmIcon?: string; color: string }> = {
           vmware: { label: 'VMware ESXi', icon: 'ri-cloud-line', svgIcon: '/images/esxi-logo.svg', vmIcon: '/images/esxi-vm.svg', color: '#638C1C' },
