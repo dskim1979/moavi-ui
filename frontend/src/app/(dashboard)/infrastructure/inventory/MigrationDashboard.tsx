@@ -7,6 +7,8 @@ import { PieChart, Pie, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 import PagedRows from '@/components/ui/PagedRows'
 import MigrationVmGlyph from '@/components/migration/MigrationVmGlyph'
+import { replicaRowSummary, useReplicaMap } from '@/components/moavi/vmware/MoaviVmwareReplica' // MOAVI: 복제 작업은 보호 상태로
+import { useKo } from '@/components/moavi/vmware/MoaviVmwareParts'
 
 type ExternalHypervisor = {
   id: string
@@ -74,6 +76,9 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
       })
       .catch(() => {})
   }, [])
+  // MOAVI: Proxmox 로 복제 작업 — 이관처럼 단계·% 가 아니라 '보호 중 · 다음 복제 …'
+  const moaviKo = useKo()
+  const replicaMap = useReplicaMap(recentJobs.some(j => (j as any).config?.replica === true))
 
   const totalHypervisors = externalHypervisors.length
   const allVms = externalHypervisors.flatMap(h => h.vms ?? [])
@@ -459,6 +464,7 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                 ? Math.round((new Date(job.completedAt).getTime() - new Date(job.startedAt).getTime()) / 1000)
                 : null
               const formatDuration = (s: number) => s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`
+              const rep = (job as any).config?.replica === true && replicaMap.get(job.id) ? replicaRowSummary(replicaMap.get(job.id)!, moaviKo) : null
 
               return (
                 <Card key={job.id} variant="outlined" sx={{ borderRadius: 2, borderColor: isActive ? alpha(statusColor, 0.4) : undefined }}>
@@ -479,10 +485,13 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                             {job.targetNode}{job.targetVmid ? ` (VM ${job.targetVmid})` : ''}
                           </Typography>
                         </Stack>
-                        {isActive && (
+                        {rep?.line && (
+                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11 }} noWrap component="div">{rep.line}</Typography>
+                        )}
+                        {(rep ? rep.progress != null : isActive) && (
                           <LinearProgress
                             variant="determinate"
-                            value={job.progress}
+                            value={rep?.progress ?? job.progress}
                             sx={{
                               height: 3,
                               borderRadius: 2,
@@ -499,14 +508,14 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                       </Box>
                       <Stack alignItems="flex-end" sx={{ flexShrink: 0 }}>
                         <Chip
-                          label={job.status}
+                          label={rep?.label ?? job.status}
                           size="small"
                           sx={{
                             height: 18,
                             fontSize: 10,
                             fontWeight: 600,
-                            bgcolor: alpha(statusColor, 0.12),
-                            color: statusColor,
+                            bgcolor: alpha(rep?.color ?? statusColor, 0.12),
+                            color: rep?.color ?? statusColor,
                             border: 'none',
                           }}
                         />
@@ -515,9 +524,9 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                             {formatDuration(duration)}
                           </Typography>
                         )}
-                        {isActive && (
+                        {(rep ? rep.progress != null : isActive) && (
                           <Typography variant="caption" sx={{ color: statusColor, fontSize: 10, fontWeight: 600, mt: 0.25 }}>
-                            {job.progress}%
+                            {rep?.progress ?? job.progress}%
                           </Typography>
                         )}
                       </Stack>

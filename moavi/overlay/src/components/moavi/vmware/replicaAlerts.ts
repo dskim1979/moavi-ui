@@ -7,7 +7,7 @@ import useSWR from 'swr'
 export const REPLICA_ALERT_PREFIX = 'rep-'
 export const isReplicaAlertId = (id: unknown) => typeof id === 'string' && id.startsWith(REPLICA_ALERT_PREFIX)
 
-type ReplicaRow = { id: string; status: string; sourceVmName?: string; sourceVmId: string; targetNode: string; targetVmid: number | null; targetConnectionId: string; lastError: string | null; lastErrorAt: string | null; lastSyncAt: string | null; nextRunAt: string | null; hasCopy: boolean; startedAt: string }
+type ReplicaRow = { id: string; status: string; sourceVmName?: string; sourceConnectionId?: string; sourceVmId: string; targetNode: string; targetVmid: number | null; targetConnectionId: string; lastError: string | null; lastErrorAt: string | null; lastSyncAt: string | null; nextRunAt: string | null; hasCopy: boolean; startedAt: string }
 
 const ACTIVE = new Set(['pending', 'planning', 'enabling_cbt', 'preparing_disks', 'full_copy', 'delta_sync', 'awaiting_cutover'])
 const LATE_MS = 2 * 3_600_000
@@ -15,9 +15,16 @@ const LATE_MS = 2 * 3_600_000
 /** 복제 목록 → 알림 행 (원래 경보 화면과 같은 모양) */
 export function replicaAlertRows(list: ReplicaRow[], now = Date.now(), ko = true) {
   const rows: any[] = []
+  // 같은 VM 의 복제를 새로 시작했으면 예전 실패는 지난 일 — 그 VM 의 가장 최근 복제만 경보로
+  const vmKey = (r: ReplicaRow) => `${r.sourceConnectionId ?? ''}|${r.sourceVmId}`
+  const latest = new Map<string, ReplicaRow>()
+  for (const r of list) {
+    const cur = latest.get(vmKey(r))
+    if (!cur || Date.parse(r.startedAt) > Date.parse(cur.startedAt)) latest.set(vmKey(r), r)
+  }
   for (const r of list) {
     if (!ACTIVE.has(r.status)) {
-      if (r.status === 'failed') rows.push(row(r, 'critical', ko ? `Proxmox 복제가 멈췄습니다: ${r.lastError || ''}` : `Proxmox replica stopped: ${r.lastError || ''}`, r.lastErrorAt || r.startedAt))
+      if (r.status === 'failed' && latest.get(vmKey(r)) === r) rows.push(row(r, 'critical', ko ? `Proxmox 복제가 멈췄습니다: ${r.lastError || ''}` : `Proxmox replica stopped: ${r.lastError || ''}`, r.lastErrorAt || r.startedAt))
       continue
     }
     if (r.lastError) {

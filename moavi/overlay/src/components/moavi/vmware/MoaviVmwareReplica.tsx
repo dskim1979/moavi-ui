@@ -99,6 +99,31 @@ export function replicaPhase(r: Replica): { key: string; color: string } {
 }
 
 /** 복제 예약 고르기 — 매일(시각 여러 개) · 매주(요일·시각) · 몇 시간마다 */
+/** MOAVI: 이관 현황(최근 이관) 목록에서 복제 작업 한 줄 — 이관처럼 'delta_sync 90%' 가 아니라 보호 상태와 다음 복제 */
+export function replicaRowSummary(r: Replica, ko: boolean): { label: string; color: string; line: string; progress: number | null } {
+  const T = TXT[ko ? 'ko' : 'en']
+  const ph = replicaPhase(r)
+  const label = T.st[ph.key] ?? ph.key
+  const now = Date.now()
+  const parts: string[] = []
+  if (ph.key === 'first') return { label, color: ph.color, line: '', progress: r.progress ?? 0 }
+  if (ph.key === 'waiting' && r.startAt) parts.push(`${T.firstCopyAt} ${T.after(span(Date.parse(r.startAt) - now, ko))}`)
+  if (r.lastSyncAt) parts.push(`${T.last} ${T.ago(span(now - Date.parse(r.lastSyncAt), ko))}`)
+  if (r.nextRunAt && ['protect', 'retry'].includes(ph.key)) {
+    const d = Date.parse(r.nextRunAt) - now
+    parts.push(`${T.next} ${d <= 60_000 ? T.soon : T.after(span(d, ko))}`)
+  }
+  if (r.schedule) parts.push(describeReplicaSchedule(r.schedule, ko))
+  if (ph.key === 'retry' && r.lastError) parts.push(r.lastError.slice(0, 80))
+  return { label, color: ph.color, line: parts.join(' · '), progress: null }
+}
+
+/** 복제 작업 id → 복제 정보 (목록에 복제가 있을 때만 가져옴) */
+export function useReplicaMap(enabled: boolean): Map<string, Replica> {
+  const { data } = useSWR<{ data: Replica[] }>(enabled ? '/api/v1/moavi/replicas' : null, (u: string) => fetch(u).then(r => r.json()), { refreshInterval: 30_000 })
+  return useMemo(() => new Map((data?.data ?? []).map(r => [r.id, r])), [data])
+}
+
 export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; onChange: (s: ReplicaSchedule) => void }) {
   const L = useL()
   const tz = value.kind === 'every' ? browserTz() : value.tz
