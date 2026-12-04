@@ -41,7 +41,7 @@ services:
       # 첫 관리자 생성 화면 보호용 공유 비밀값 (비우면 사용 안 함)
       - PROXCENTER_SETUP_TOKEN=${MOAVI_SETUP_TOKEN:-}
       # 엔진(유료 기능·라이선스) — upstream Enterprise 와 같은 길
-      - ORCHESTRATOR_URL=http://engine:8080
+      - ORCHESTRATOR_URL=${ORCHESTRATOR_URL-http://engine:8080}   # MOAVI: Community(엔진 없이)는 .env 에서 비움 → 화면 혼자 Community 로
       - ORCHESTRATOR_API_KEY=${ORCHESTRATOR_API_KEY:-}
       - PROXCENTER_REPORTING_URL=http://weasyprint:5000
       # VMware 무중단(warm) 마이그레이션용 VDDK 패키지 레지스트리 토큰·위치

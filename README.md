@@ -160,26 +160,25 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 
 ## 설치
 
-모든 판이 **같은 설치 스크립트·같은 구성**을 씁니다. 화면·PDF·Pure MCP 이미지는 공개 이미지이고, 엔진(`moavi-engine`, 비공개)은 **MOAVI 포털(`partner.makussystems.co.kr`)에서 일회용 설치 코드로** 받습니다. Docker 가 없으면 함께 설치됩니다.
+모든 판이 **같은 설치 스크립트**를 씁니다. 화면·PDF·Pure MCP 이미지는 공개 이미지이고, 엔진(`moavi-engine`, 비공개)은 **MOAVI 포털(`partner.makussystems.co.kr`)에서 일회용 설치 코드로** 받습니다. Community 는 엔진 없이(`--community`) 코드 없이 설치할 수 있습니다. Docker 가 없으면 함께 설치됩니다.
 
 ### Community 에디션 (무료)
 
-1. (주)매커스시스템즈 또는 파트너에게 **Community 설치 코드**를 요청합니다 (무료 — support@makussystems.co.kr).
-2. 서버에서 한 줄로 설치합니다.
+**설치 코드 없이** 한 줄로 설치합니다. 엔진 없이 화면만 설치되어 무료 기능으로 동작합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드>
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --community
 ```
 
-3. `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다.
-4. 처음 30일은 평가판(Enterprise 모든 기능)으로 동작하고, 그 뒤 자동으로 **Community** 로 바뀝니다. 라이선스를 넣지 않으면 계속 무료로 씁니다.
+설치 후 `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다.
 
-- 격리망(인터넷 없음): 매커스·파트너에게 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`)을 받아 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-community-offline-<버전>.tar`
-- 업그레이드: 라이선스가 없는 설치는 새 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 실행합니다 (설정·데이터 유지).
+- 엔진이 없으므로 30일 평가판, 유료 기능, sFlow 수집·방화벽 로그 수신은 없습니다. 모든 계정이 관리자 권한을 가집니다 (권한 관리는 유료 기능).
+- 업그레이드: `--upgrade` 만 주면 엔진 없이 그대로 올라갑니다.
+- **Standard·Enterprise 로 바꾸기**: 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 **설정 > 라이선스**에서 활성화합니다 (설정·데이터 유지).
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade --code <설치 코드>
-```
+**평가판(30일, Enterprise 모든 기능)을 먼저 써 보려면** (주)매커스시스템즈·파트너에게 무료 설치 코드를 받아(support@makussystems.co.kr) `--code <설치 코드>` 로 설치합니다. 30일이 지나면 Community 로 바뀌고, 라이선스를 넣지 않으면 계속 무료로 씁니다.
+
+- 격리망(인터넷 없음): 매커스·파트너에게 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`)을 받아 반입한 뒤 `sudo bash install-moavi.sh --offline moavi-community-offline-<버전>.tar --community`
 
 ### Standard · Enterprise 에디션
 
@@ -214,7 +213,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 | `moavi-ui` | 화면·API | 이 저장소 `frontend/` (AGPL-3.0) |
 | `moavi-pdf` | PDF 보고서 변환 | 이 저장소 `weasyprint/` |
 | `moavi-pure-mcp` | Pure Storage Fusion MCP (선택) | 이 저장소 `moavi/fusion-mcp/` (Apache-2.0 원본 빌드) |
-| `moavi-engine` | 라이선스 판정·유료 기능 (모든 판에 들어감) | 매커스 비공개 (상용) — MOAVI 포털에서 설치 코드·라이선스로 받음 |
+| `moavi-engine` | 라이선스 판정·유료 기능 (Standard·Enterprise·평가판, 엔진 없는 Community 에는 없음) | 매커스 비공개 (상용) — MOAVI 포털에서 설치 코드·라이선스로 받음 |
 
 ## 개발
 
