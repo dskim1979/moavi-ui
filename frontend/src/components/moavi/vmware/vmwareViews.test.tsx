@@ -194,3 +194,17 @@ describe('MOAVI tree root', () => {
     expect(screen.getByTestId('moavi-summary-vmware')).toBeInTheDocument()
   })
 })
+
+describe('replica failure details', () => {
+  it('shows why a replica failed, a hint and the job log', async () => {
+    const { ReplicaPanel, failureHint } = await import('./MoaviVmwareReplica')
+    expect(failureHint('dpkg: dependency problems prevent configuration of nvidia-driver', true)).toMatch(/NVIDIA/)
+    const failed = { id: 'r9', status: 'failed', currentStep: 'planning', error: 'Automatic node preparation failed: nvidia-kernel-dkms … Errors were encountered while processing', progress: 0, targetConnectionId: 'p', targetNode: 'pve1', targetStorage: 'ceph', targetVmid: null, syncIntervalSec: 3600, startedAt: '', completedAt: '', firstCopyAt: null, lastSyncAt: null, lastSyncBytes: null, passes: 0, lastError: null, lastErrorAt: null, hasCopy: false, diskBytes: 0, failover: null, running: false, retryScheduled: false, schedule: null, nextRunAt: null }
+    renderWithProviders(<SWRConfig value={{ fallback: {
+      '/api/v1/moavi/replicas?connId=c1&vmId=vm-1': { data: failed },
+      '/api/v1/migrations/r9': { data: { logs: [{ ts: '2026-12-04T01:00:00Z', msg: 'Planning', level: 'step' }, { ts: '2026-12-04T01:00:05Z', msg: 'node lacks vddk-plugin', level: 'warn' }] } },
+    } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
+    expect(await screen.findByTestId('rep-error')).toHaveTextContent('Automatic node preparation failed')
+    expect(screen.getByTestId('rep-log')).toHaveTextContent('node lacks vddk-plugin')
+  })
+})

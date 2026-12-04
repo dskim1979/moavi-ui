@@ -21,6 +21,7 @@ function replicaView(j: any) {
   const active = !['completed', 'failed', 'cancelled'].includes(j.status)
   return {
     id: j.id, status: j.status, currentStep: j.currentStep, error: j.error, progress: j.progress,
+    bytesTransferred: j.bytesTransferred != null ? Number(j.bytesTransferred) : null, totalBytes: j.totalBytes != null ? Number(j.totalBytes) : null, transferSpeed: j.transferSpeed ?? null,
     sourceConnectionId: j.sourceConnectionId, sourceVmId: j.sourceVmId, sourceVmName: j.sourceVmName,
     targetConnectionId: c.targetConnectionId, targetNode: c.targetNode, targetStorage: c.targetStorage, targetVmid: j.targetVmid ?? st.targetVmid ?? null,
     syncIntervalSec: c.syncIntervalSec ?? null, startedAt: j.startedAt, completedAt: j.completedAt,

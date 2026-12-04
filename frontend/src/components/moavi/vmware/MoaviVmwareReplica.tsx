@@ -29,6 +29,7 @@ const BLOCK_TYPES = new Set(['lvm', 'lvmthin', 'zfspool', 'rbd', 'iscsidirect', 
 
 export type Replica = {
   id: string; status: string; currentStep: string | null; error: string | null; progress: number | null
+  bytesTransferred?: number | null; totalBytes?: number | null; transferSpeed?: string | null
   targetConnectionId: string; targetNode: string; targetStorage: string; targetVmid: number | null; syncIntervalSec: number | null
   startedAt: string; completedAt: string | null; firstCopyAt: string | null; lastSyncAt: string | null; lastSyncBytes: number | null; passes: number
   lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null
@@ -282,6 +283,60 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
   )
 }
 
+const STEP_KO: Record<string, string> = {
+  pending: '대기', replica_waiting: '첫 예약 시각 대기', planning: '준비 (원본·대상 확인)', enabling_cbt: '변경 추적(CBT) 켜기 · Proxmox VM 만들기',
+  preparing_disks: 'Proxmox 디스크 준비', full_copy: '전체 복사', delta_sync: '차이 복사', replica_retry: '다시 시도 대기', catch_up: '마지막 차이 복사',
+  cutover: '전환', verify: '확인', guest_conversion: '게스트 변환', failover: 'Proxmox 에서 켜기', converting_disks: '디스크 변환',
+}
+export const stepLabel = (step: string | null | undefined, ko: boolean) => {
+  if (!step) return ''
+  const base = step.replace(/_\d+$/, '')
+  if (!ko) return step.replace(/_/g, ' ')
+  return STEP_KO[step] ?? (STEP_KO[base] ? `${STEP_KO[base]} ${step.match(/_(\d+)$/)?.[1] ?? ''}`.trim() : step)
+}
+
+/** 알려진 실패 원인 → 무엇을 하면 되는지 */
+export function failureHint(err: string, ko: boolean): string | null {
+  const e = err || ''
+  if (/nvidia|dkms|dpkg: dependency problems|Errors were encountered while processing/i.test(e)) return ko ? '대상 Proxmox 노드의 다른 패키지(예: NVIDIA 드라이버)가 반쯤 설치된 채 깨져 있어 도구 설치가 막혔습니다. 최신 MOAVI 는 이 경우에도 필요한 도구만 따로 설치합니다 — 업데이트 뒤 다시 시작하거나, 노드에서 dpkg --configure -a 오류를 먼저 정리하세요.' : 'Another package on the target node (e.g. an NVIDIA driver) is half installed and blocked the tool install. Update MOAVI and retry, or fix dpkg --configure -a on the node first.'
+  if (/VDDK|vddk-plugin|vddk-lib|nbdkit/i.test(e)) return ko ? '대상 노드에 복제 도구(nbdkit VDDK·OpenVDDK)가 없습니다 — 복제 창의 \'이 노드 준비\' 를 누르거나 노드의 인터넷·apt 저장소를 확인하세요.' : 'The target node lacks the replica tools — use "Prepare this node" or check the node\'s internet / apt sources.'
+  if (/CBT|snapshot/i.test(e)) return ko ? '원본 VM 의 변경 추적(CBT)을 쓸 수 없습니다 — 첫 복제 전에 원본 VM 의 스냅샷을 지우고 다시 시작하세요.' : 'Changed block tracking is unavailable — remove the snapshots of the source VM and retry.'
+  if (/block-storage|file-based/i.test(e)) return ko ? '대상 스토리지가 파일 방식입니다 — LVM·ZFS·Ceph 같은 블록 스토리지를 고르세요.' : 'The target storage is file based — pick a block storage (LVM, ZFS, Ceph).'
+  if (/login|InvalidLogin|unauthori|401|certificate|ECONNREFUSED|ETIMEDOUT|unreachable/i.test(e)) return ko ? '원본(VMware·XCP-ng)에 접속하지 못했습니다 — 설정 > 연결의 주소·계정과 Proxmox 노드에서 원본으로 가는 네트워크(443·902)를 확인하세요.' : 'The source could not be reached — check the connection address and account, and the network from the Proxmox node to the source (443, 902).'
+  if (/space|No space left/i.test(e)) return ko ? '대상 스토리지 공간이 부족합니다.' : 'The target storage is out of space.'
+  return null
+}
+
+type LogLine = { ts: string; msg: string; level: string; step?: string }
+
+/** 작업 기록 — 단계와 로그 (돌고 있으면 5초마다) */
+export function ReplicaJobLog({ jobId, active }: { jobId: string; active: boolean }) {
+  const ko = useKo()
+  const { data } = useSWR<{ data: { logs: LogLine[] } }>(`/api/v1/migrations/${encodeURIComponent(jobId)}`, fetchJson, { refreshInterval: active ? 5000 : 0, revalidateOnFocus: false })
+  const logs = data?.data?.logs ?? []
+  const [all, setAll] = useState(false)
+  if (!logs.length) return null
+  const shown = all ? logs : logs.slice(-40)
+  const color = (l: string) => (l === 'error' ? '#E24B4A' : l === 'warn' ? '#BA7517' : l === 'success' ? '#1D9E75' : l === 'step' ? '#1668E3' : undefined)
+  return (
+    <Box data-testid='rep-log' sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, mt: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{ko ? '작업 기록' : 'Job log'}</Typography>
+        <Typography sx={{ fontSize: 11, color: 'text.secondary', ml: 1 }}>{logs.length}{ko ? '줄' : ' lines'}</Typography>
+        {logs.length > 40 && <Button size='small' onClick={() => setAll(!all)} sx={{ ml: 'auto', fontSize: 11, textTransform: 'none', py: 0 }}>{all ? (ko ? '최근 40줄만' : 'Last 40') : (ko ? '전체 보기' : 'Show all')}</Button>}
+      </Box>
+      <Box sx={{ maxHeight: 280, overflow: 'auto', px: 1.25, py: 0.75, fontFamily: 'monospace', fontSize: 11.5, lineHeight: 1.6 }}>
+        {shown.map((l, i) => (
+          <Box key={i} sx={{ display: 'flex', gap: 1, color: color(l.level), fontWeight: l.level === 'step' ? 700 : 400 }}>
+            <Box component='span' sx={{ color: 'text.disabled', flexShrink: 0 }}>{l.ts ? new Date(l.ts).toLocaleTimeString(ko ? 'ko-KR' : 'en-US', { hour12: false }) : ''}</Box>
+            <Box component='span' sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{l.level === 'step' ? `▶ ${l.msg}` : l.msg}</Box>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  )
+}
+
 type Confirm = { kind: 'failover' | 'cutover' | 'end' } | null
 
 /** VM 화면의 'Proxmox 복제' 탭 */
@@ -339,13 +394,23 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
   return (
     <Card variant='outlined' sx={{ borderRadius: 2, p: 1.75 }} data-testid='rep-panel'>
       {!r || (ended && r.status !== 'completed') ? (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-          <i className='ri-shield-check-line' style={{ fontSize: 28, color: REPLICA_GREEN }} />
-          <Box sx={{ flex: 1, minWidth: 200 }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{r ? `${L.st[ph!.key]}${r.error ? ` — ${r.error}` : ''}` : L.none}</Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.noneHint}</Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <i className={r?.status === 'failed' ? 'ri-error-warning-line' : 'ri-shield-check-line'} style={{ fontSize: 28, color: r?.status === 'failed' ? '#E24B4A' : REPLICA_GREEN }} />
+            <Box sx={{ flex: 1, minWidth: 200 }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{r ? `${L.st[ph!.key]}${r.currentStep && r.status === 'failed' ? ` (${stepLabel(r.currentStep, ko)} ${ko ? '단계' : 'step'})` : ''}` : L.none}</Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{r?.status === 'failed' ? (ko ? '예비본은 만들어지지 않았습니다. 원인을 고친 뒤 새로 복제하세요.' : 'No standby copy was made. Fix the cause and start a new replica.') : L.noneHint}</Typography>
+            </Box>
+            {can && <Button variant='contained' onClick={() => setStartOpen(true)} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' }, textTransform: 'none' }} data-testid='rep-open'>{r ? L.newReplica : L.start}</Button>}
           </Box>
-          {can && <Button variant='contained' onClick={() => setStartOpen(true)} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' }, textTransform: 'none' }} data-testid='rep-open'>{r ? L.newReplica : L.start}</Button>}
+          {r?.error && (
+            <Alert severity='error' sx={{ fontSize: 12 }} data-testid='rep-error'>
+              <Box sx={{ fontWeight: 700, mb: 0.5 }}>{ko ? '실패 이유' : 'Why it failed'}</Box>
+              <Box sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'monospace', fontSize: 11.5 }}>{r.error}</Box>
+              {failureHint(r.error, ko) && <Box sx={{ mt: 1 }}>→ {failureHint(r.error, ko)}</Box>}
+            </Alert>
+          )}
+          {r && <ReplicaJobLog jobId={r.id} active={false} />}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -356,7 +421,15 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
             {stat(L.copied, r.lastSyncBytes != null ? fmtBytes(r.lastSyncBytes) : '-')}
           </Box>
           {ph!.key === 'waiting' && r.startAt && <Alert severity='info' sx={{ fontSize: 12 }}>{L.waiting(new Date(r.startAt).toLocaleString(ko ? 'ko-KR' : 'en-US'))}</Alert>}
-          {ph!.key === 'first' && <Box><LinearProgress variant='determinate' value={Math.min(100, Math.max(0, ((r.progress ?? 0) - 10) / 0.7))} sx={{ height: 6, borderRadius: 3 }} /><Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>{r.currentStep}</Typography></Box>}
+          {(ph!.key === 'first' || ph!.key === 'failing' || ph!.key === 'cutover') && (
+            <Box data-testid='rep-progress'>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{stepLabel(r.currentStep || r.status, ko)}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{r.progress ?? 0}%{r.transferSpeed ? ` · ${r.transferSpeed}` : ''}{r.totalBytes ? ` · ${fmtBytes(r.bytesTransferred ?? 0)} / ${fmtBytes(r.totalBytes)}` : ''}</Typography>
+              </Box>
+              <LinearProgress variant='determinate' value={Math.min(100, Math.max(0, r.progress ?? 0))} sx={{ height: 6, borderRadius: 3 }} />
+            </Box>
+          )}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 0.5, fontSize: 12 }}>
             {[[L.schedule, r.schedule ? describeReplicaSchedule(r.schedule, ko) : '-'], [L.target, `${r.targetNode} · VM ${r.targetVmid ?? '-'}`], [ko ? '스토리지' : 'Storage', r.targetStorage], [L.disk, fmtBytes(r.diskBytes)], [L.firstCopyAt, r.firstCopyAt ? new Date(r.firstCopyAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-']].map(([k, v]) => (
               <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}><Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{k}</Typography><Typography sx={{ fontSize: 12 }}>{v}</Typography></Box>
@@ -374,6 +447,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
             </Box>
           )}
           {ended && can && <Box><Button size='small' variant='outlined' onClick={() => setStartOpen(true)} sx={{ textTransform: 'none' }}>{L.newReplica}</Button></Box>}
+          <ReplicaJobLog jobId={r.id} active={!ended} />
         </Box>
       )}
 
