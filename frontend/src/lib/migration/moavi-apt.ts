@@ -6,7 +6,10 @@
 
 export const MOAVI_APT_FNS = [
   `moavi_pkg_ok() { dpkg-query -W -f='\${Status}' "$1" 2>/dev/null | grep -q "install ok installed"; }`,
-  `moavi_apt() { apt-get install -y "$@" && return 0; local p; for p in "$@"; do moavi_pkg_ok "$p" && continue; echo "moavi: $p not configured by apt (another package on this node is broken); installing it alone with dpkg"; (cd /tmp && rm -f "$p"_*.deb && apt-get download "$p" && dpkg -i "$p"_*.deb) || return 1; moavi_pkg_ok "$p" || return 1; done; echo "moavi: apt reported errors from other packages on this node (left as they are); the packages needed here are installed"; }`,
+  // apt 가 깨진 상태 때문에 아예 거부하면(Unmet dependencies) 필요한 패키지와 아직 없는 의존 패키지만 받아 dpkg 로 한 번에
+  `moavi_deps() { apt-cache depends --recurse --no-recommends --no-suggests --no-conflicts --no-breaks --no-replaces --no-enhances "$@" 2>/dev/null | grep -v '^ ' | grep -v '^<' | sort -u; }`,
+  `moavi_dpkg_alone() { local d; d=$(mktemp -d); local need=""; local q; for q in $(moavi_deps "$@"); do moavi_pkg_ok "$q" || need="$need $q"; done; echo "moavi: installing alone with dpkg:$need"; (cd "$d" && apt-get download $need && dpkg -i ./*.deb); local rc=$?; rm -rf "$d"; return $rc; }`,
+  `moavi_apt() { apt-get install -y "$@" && return 0; local p missing=""; for p in "$@"; do moavi_pkg_ok "$p" || missing="$missing $p"; done; if [ -n "$missing" ]; then echo "moavi: apt failed on this node (another package is broken, e.g. a driver); the needed packages$missing are installed alone, other packages are left as they are"; moavi_dpkg_alone $missing || true; for p in "$@"; do moavi_pkg_ok "$p" || { echo "moavi: $p could not be installed"; return 1; }; done; fi; echo "moavi: apt reported errors from other packages on this node (left as they are); the packages needed here are installed"; }`,
 ]
 
 /** 한 줄 스크립트용 (세미콜론으로 이음) */

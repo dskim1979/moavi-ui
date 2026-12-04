@@ -56,8 +56,10 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
   // install fail; the packages needed here must not be blocked by it.
   it("is not blocked by another broken package on the node, and installs a missing one alone with dpkg", () => {
     const s = script()
-    expect(s).toContain('moavi_pkg_ok "$p" && continue')
-    expect(s).toContain('apt-get download "$p" && dpkg -i "$p"_*.deb')
+    expect(s).toContain('moavi_pkg_ok "$p" || missing="$missing $p"')
+    // apt 가 아예 거부하면 필요한 패키지와 아직 없는 의존 패키지만 받아 dpkg 로
+    expect(s).toContain('apt-cache depends --recurse')
+    expect(s).toContain('apt-get download $need && dpkg -i ./*.deb')
     expect(s).not.toContain("dpkg --configure -a")
   })
 
@@ -78,7 +80,7 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
     const installs = lines.filter((l) => /^\s*moavi_apt /.test(l))
     expect(installs).toHaveLength(2)
     for (const line of installs) expect(line).not.toContain("|| true")
-    expect(script()).toContain('moavi_pkg_ok "$p" || return 1')
+    expect(script()).toContain('moavi_pkg_ok "$p" || { echo "moavi: $p could not be installed"; return 1; }')
   })
 
   it("adds Debian contrib only when apt has no candidate for the vddk plugin, then installs it", () => {
