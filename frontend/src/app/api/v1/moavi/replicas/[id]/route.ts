@@ -30,9 +30,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!job || c.replica !== true) return NextResponse.json({ error: 'Replica not found' }, { status: 404 })
   if (!ACTIVE.has(job.status)) return NextResponse.json({ error: `The replica is ${job.status}` }, { status: 409 })
   const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean; schedule?: unknown }
-  // MOAVI: 복제는 Standard 이상 (vmware_migration) — 라이선스가 내려가도 '복제 끝내기' 는 됨 (원본·예비본 정리)
-  if (body.action !== 'end' && !(await hasServerFeature(Features.VMWARE_MIGRATION))) {
-    return NextResponse.json({ error: 'Replication to Proxmox needs a Standard or higher license', feature: Features.VMWARE_MIGRATION }, { status: 403 })
+  // MOAVI: 복제는 Enterprise 이상 (moavi_replica) — 라이선스가 내려가도 '복제 끝내기' 는 됨 (원본·예비본 정리)
+  //  '이관으로 전환' 은 서비스를 옮기는 것이라 이관 라이선스(Standard 이상)로도 됨
+  const need = body.action === 'cutover' ? Features.VMWARE_MIGRATION : Features.MOAVI_REPLICA
+  if (body.action !== 'end' && !(await hasServerFeature(need))) {
+    return NextResponse.json({ error: need === Features.MOAVI_REPLICA ? 'Replication to Proxmox needs an Enterprise license' : 'Migration to Proxmox needs a Standard or higher license', feature: need }, { status: 403 })
   }
   const running = isReplicaRunning(id)
   const audit = (action: string, details: Record<string, unknown> = {}) =>

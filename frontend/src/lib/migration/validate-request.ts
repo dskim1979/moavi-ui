@@ -79,6 +79,9 @@ export async function validateMigrationRequest(
   if (!(await hasServerFeature(Features.VMWARE_MIGRATION))) {
     return bad("Migration and replication to Proxmox need a Standard or higher license (vmware_migration)", 403)
   }
+  if ((body.replica === true || body.replica === "true") && !(await hasServerFeature(Features.MOAVI_REPLICA))) {
+    return bad("Replication to Proxmox needs an Enterprise license (moavi_replica)", 403)
+  }
 
   const startAfterMigration = body.startAfterMigration === true || body.startAfterMigration === "true"
   const convertDisksToQcow2 = body.convertDisksToQcow2 === true || body.convertDisksToQcow2 === "true"

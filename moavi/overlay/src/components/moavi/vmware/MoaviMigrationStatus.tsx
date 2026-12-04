@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react'
 
 import { Box, Button, Chip, LinearProgress, Stack, Typography } from '@mui/material'
 
+import { Features, useLicense } from '@/contexts/LicenseContext'
 import { migrationJobInventoryUrl, requestOpenMigrationJob } from '@/lib/migration/migrationJobOpen'
 import { describeReplicaSchedule, type ReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
 
@@ -36,7 +37,7 @@ const TXT = {
     kProtectSub: (late: number) => (late ? `${late}개 예약보다 늦음` : '모두 예약대로'), kActiveSub: (s: string) => s || '없음',
     kAttentionSub: (r: number, m: number) => [r && `복제 ${r}`, m && `이관 실패 ${m}`].filter(Boolean).join(' · ') || '없음',
     kDoneSub: (m: number, c: number) => `이관 ${m} · 전환 ${c}`,
-    repTitle: 'Proxmox 복제', repHint: '원본은 그대로, Proxmox 에 예비본', repNone: '복제 중인 VM 이 없습니다. VM 을 오른쪽 클릭 → Proxmox 로 복제',
+    repTitle: 'Proxmox 복제', repHint: '원본은 그대로, Proxmox 에 예비본', repNone: '복제 중인 VM 이 없습니다. VM 을 오른쪽 클릭 → Proxmox 로 복제', repLocked: 'Proxmox 로 복제(원본을 그대로 두고 예비본·장애 시 켜기)는 Enterprise 기능입니다.',
     cVm: 'VM', cTarget: '대상', cState: '상태', cRpo: '복구 시점 (마지막 복제)', cNext: '다음',
     never: '아직 없음', ago: (s: string) => `${s} 전`, after: (s: string) => `${s} 뒤`, now: '지금',
     st: { waiting: '첫 복제 대기', first: '첫 복제 중', protect: '보호 중', retry: '다시 시도 대기', failing: '장애 시 켜는 중', cutover: '이관 전환 중', syncing: '복제 중' } as Record<string, string>,
@@ -53,7 +54,7 @@ const TXT = {
     kProtectSub: (late: number) => (late ? `${late} behind schedule` : 'All on schedule'), kActiveSub: (s: string) => s || 'None',
     kAttentionSub: (r: number, m: number) => [r && `${r} replica`, m && `${m} failed`].filter(Boolean).join(' · ') || 'None',
     kDoneSub: (m: number, c: number) => `${m} migrated · ${c} cut over`,
-    repTitle: 'Replicas to Proxmox', repHint: 'Source keeps running, standby copy on Proxmox', repNone: 'No replicas. Right-click a VM → Replicate to Proxmox',
+    repTitle: 'Replicas to Proxmox', repHint: 'Source keeps running, standby copy on Proxmox', repNone: 'No replicas. Right-click a VM → Replicate to Proxmox', repLocked: 'Replication to Proxmox (standby copy with failover) is an Enterprise feature.',
     cVm: 'VM', cTarget: 'Target', cState: 'State', cRpo: 'Recovery point (last sync)', cNext: 'Next',
     never: 'none yet', ago: (s: string) => `${s} ago`, after: (s: string) => `in ${s}`, now: 'now',
     st: { waiting: 'Waiting for first run', first: 'First copy', protect: 'Protected', retry: 'Retry pending', failing: 'Failing over', cutover: 'Cutting over', syncing: 'Syncing' } as Record<string, string>,
@@ -164,6 +165,8 @@ const GRID = { display: 'grid', gridTemplateColumns: 'minmax(0,1.6fr) minmax(0,1
 export default function MoaviMigrationStatus({ jobs, hypervisors }: { jobs: StatusJob[]; hypervisors: Hv[] }) {
   const ko = useKo()
   const L = TXT[ko ? 'ko' : 'en']
+  const { hasFeature, loading: licLoading } = useLicense()
+  const repLicensed = licLoading || hasFeature(Features.MOAVI_REPLICA)
   const now = Date.now()
   const typeOf = useMemo(() => new Map(hypervisors.map(h => [h.id, h.type])), [hypervisors])
   const replicaJobs = jobs.filter(j => j.config?.replica === true)
@@ -213,7 +216,7 @@ export default function MoaviMigrationStatus({ jobs, hypervisors }: { jobs: Stat
       </Stack>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', mb: 2.5 }}>
         {activeReps.length === 0 ? (
-          <Typography variant='body2' sx={{ color: 'text.secondary', px: 1.5, py: 1.5 }}>{L.repNone}</Typography>
+          <Typography variant='body2' sx={{ color: 'text.secondary', px: 1.5, py: 1.5 }}>{repLicensed ? L.repNone : L.repLocked}</Typography>
         ) : (
           <>
             <Box sx={{ ...GRID, px: 1.5, py: 0.75, bgcolor: 'action.hover' }}>
