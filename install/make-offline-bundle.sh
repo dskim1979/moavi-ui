@@ -18,6 +18,9 @@
 #     번들 이름·안내문만 다르고 구성(이미지·compose)은 Enterprise 번들과 같음 — 모든 판에 moavi-engine 이 들어감
 #     라이선스는 엔진이 판정: 처음 30일 평가판, 그 뒤 MOAVI 라이선스를 활성화하지 않으면 커뮤니티 기능만
 #
+#   --edition community --no-engine: 엔진 없는 커뮤니티판 번들 (공개 배포용 — GitHub 릴리스에 붙음)
+#     비공개 엔진 이미지가 없어 설치 토큰이 필요 없음. 설치하면 --community 와 같음(무료 기능, 평가판 없음)
+#
 #   MOAVI 이미지 받기:
 #     --token <MOAVI 설치 토큰> 필수 — 엔진(moavi-engine)이 비공개 이미지. 화면·PDF·Pure 이미지는 공개
 #     로그인 정보는 이 실행 동안만 임시 폴더에 두고 지움 (서버의 docker 로그인에 남기지 않음)
@@ -31,6 +34,7 @@ PROXY_IMAGE="nginx:1.27-alpine"   # install-moavi.sh 의 HTTPS 프록시 이미�
 OUT_DIR="$(pwd)"
 ARCH="x86_64"
 EDITION="enterprise"              # enterprise | community (표시용 — 번들 이름·안내문)
+NO_ENGINE=false                   # --no-engine: 엔진 없는 커뮤니티판 (공개 배포용)
 
 step() { echo -e "\n\033[1;34m==> $*\033[0m"; }
 die()  { echo -e "\033[1;31m오류: $*\033[0m" >&2; exit 1; }
@@ -42,12 +46,14 @@ while [[ $# -gt 0 ]]; do
         --token)    TOKEN="$2"; shift 2 ;;
         --out)      OUT_DIR="$2"; shift 2 ;;
         --edition)  EDITION="$2"; shift 2 ;;
+        --no-engine) NO_ENGINE=true; shift ;;
         -h|--help)  sed -n '2,23p' "$0"; exit 0 ;;
         *)          die "알 수 없는 옵션: $1" ;;
     esac
 done
 
 case "$EDITION" in enterprise|community) ;; *) die "--edition 은 enterprise 또는 community" ;; esac
+[ "$NO_ENGINE" = false ] || [ "$EDITION" = community ] || die "--no-engine 은 --edition community 와 함께만 씁니다"
 [ "$(uname -m)" = "x86_64" ] || die "x86_64 서버에서 만드세요 (격리망 서버와 같은 아키텍처)"
 command -v docker > /dev/null || die "Docker 가 필요합니다"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -91,10 +97,13 @@ fi
 case "$FUSION_TAG" in ""|-*|*-) die "Fusion MCP 이미지 버전을 알 수 없습니다 (fusion-mcp/Dockerfile 또는 compose 의 FUSION_MCP_TAG 기본값)" ;; esac
 ENGINE_IMAGE="$MOAVI_REGISTRY/moavi-engine:$MOAVI_VERSION"   # 모든 판 (예전 moavi-orchestrator:<기반 버전> 자리)
 IMAGES=("$MOAVI_IMAGE" "$ENGINE_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "${PUBLIC_IMAGES[@]}" "$PROXY_IMAGE")
+# 엔진 없는 커뮤니티판: 비공개 엔진 이미지를 빼고 공개 이미지만
+[ "$NO_ENGINE" = true ] && IMAGES=("$MOAVI_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "${PUBLIC_IMAGES[@]}" "$PROXY_IMAGE")
 printf '   %s\n' "${IMAGES[@]}"
 # compose 가 쓰는 MOAVI 이미지(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp)가 모두 목록에 있는지
 #   빠지면 격리망 설치가 '번들에 없는 이미지' 로 실패하므로 여기서 미리 막음
 for _name in $(grep -E '^\s+image:' "$B/docker-compose.yml" | grep -oE 'moavi-[a-z0-9-]+:' | tr -d ':' | sort -u); do
+    [ "$NO_ENGINE" = true ] && [ "$_name" = moavi-engine ] && continue
     printf '%s\n' "${IMAGES[@]}" | grep -q "/$_name:" \
         || die "번들 이미지 목록에 $_name 이(가) 없습니다 — compose 와 이 스크립트의 이미지 목록을 맞추세요"
 done
@@ -102,10 +111,12 @@ done
 # ---------- 이미지 ----------
 step "이미지 받기"
 # 엔진 이미지는 비공개 — 설치 토큰으로 임시 로그인 (DOCKER_CONFIG 를 임시 폴더로, 끝나면 지움)
+if [ "$NO_ENGINE" = false ]; then
 [ -n "$TOKEN" ] || die "--token <MOAVI 설치 토큰> 이 필요합니다 (엔진 이미지가 비공개)"
 export DOCKER_CONFIG="$(mktemp -d)"   # cleanup() 이 지움
 echo "$TOKEN" | docker login "${MOAVI_REGISTRY%%/*}" -u "$MOAVI_REGISTRY_USER" --password-stdin > /dev/null 2>&1 \
     || die "MOAVI 레지스트리 인증 실패 — 설치 토큰을 확인하세요"
+fi
 for img in "${IMAGES[@]}"; do
     echo "   pull $img"
     # 일시 오류(예: 같은 때 CI 정리 작업과 겹쳐 'unable to lease content')는 잠시 뒤 다시 시도 — 최대 3번
@@ -135,6 +146,7 @@ chmod 755 "$B/install-moavi.sh"
 cat > "$B/bundle.env" << EOF
 BUNDLE_MOAVI_VERSION="$MOAVI_VERSION"
 BUNDLE_EDITION="$EDITION"
+BUNDLE_ENGINE="$([ "$NO_ENGINE" = true ] && echo none || echo included)"
 BUNDLE_MOAVI_REGISTRY="$MOAVI_REGISTRY"
 BUNDLE_IMAGES="${IMAGES[*]}"
 BUNDLE_CREATED="$(date +%Y-%m-%d)"
@@ -157,7 +169,18 @@ Based on ProxCenter Technology · Proxmox VE 기반
 
 포함 구성요소: MOAVI 이미지 ${#IMAGES[@]}종 (PDF 보고서 한글 글꼴 포함), Docker $DOCKER_TGZ
 EOF
-if [ "$EDITION" = "community" ]; then
+if [ "$NO_ENGINE" = true ]; then
+    cat >> "$B/README-OFFLINE.txt" << EOF
+
+[커뮤니티판 — 엔진 없음]
+- 무료 배포판입니다. MOAVI 엔진 없이 화면만 설치되어 무료 기능으로 동작합니다
+  (30일 평가판·유료 기능·sFlow 수집은 없음). 위 5) 의 평가판 안내는 해당하지 않습니다.
+- Standard·Enterprise 로 바꾸기: (주)매커스시스템즈·파트너에게 설치 코드 또는 Enterprise 오프라인 번들을 받아
+  업그레이드한 뒤 화면의 설정 > 라이선스에서 활성화 (설정·데이터는 그대로 유지)
+- 화면 소스는 GNU AGPLv3 입니다. 소스: https://github.com/dskim1979/moavi-ui
+- Proxmox® 는 Proxmox Server Solutions GmbH 의 등록 상표입니다.
+EOF
+elif [ "$EDITION" = "community" ]; then
     cat >> "$B/README-OFFLINE.txt" << EOF
 
 [커뮤니티판]

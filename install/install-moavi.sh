@@ -192,6 +192,8 @@ if [ -n "${OFFLINE_SRC:-}" ]; then
     MOAVI_VERSION="$BUNDLE_MOAVI_VERSION"
     MOAVI_REGISTRY="$BUNDLE_MOAVI_REGISTRY"
     EDITION="${BUNDLE_EDITION:-enterprise}"
+    # 엔진 없는 커뮤니티판 번들(공개 배포용): --community 를 빠뜨려도 엔진 없이 설치
+    [ "${BUNDLE_ENGINE:-}" = "none" ] && COMMUNITY=true
 fi
 
 

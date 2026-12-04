@@ -1,0 +1,75 @@
+# MOAVI Community 격리망(오프라인) 번들 — 엔진 없이 공개 이미지만 담아 GitHub 릴리스에 붙임
+#  릴리스를 발행하면(또는 수동 실행) 그 태그의 설치 파일로 moavi-community-offline-<버전>.tar 를 만들어 첨부
+#   - 비공개 엔진(moavi-engine)은 넣지 않음 → 설치 토큰·코드 없이 누구나 받아 격리망에 설치 (--community 와 같음)
+#   - Standard·Enterprise 오프라인 번들(엔진 포함)은 파트너 포털에서만 (여기서 만들지 않음)
+#   - 같은 태그의 이미지 빌드(moavi-images)가 끝날 때까지 기다린 뒤 받음 (태그를 옮긴 직후 발행해도 새 이미지가 들어가게)
+name: moavi-community-bundle
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그 (예: v1.1.0)"
+        required: true
+        default: "v1.1.0"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: moavi-community-bundle-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: 버전
+        run: |
+          VER="${TAG#moavi-}"; VER="${VER#v}"
+          echo "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "태그에서 버전을 알 수 없습니다: $TAG"; exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: 이 태그의 이미지 빌드가 끝날 때까지 기다림
+        run: |
+          SHA=$(git rev-parse HEAD)
+          st=""
+          for i in $(seq 1 60); do
+            st=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow moavi-images.yml --commit "$SHA" --json status,conclusion,headBranch \
+                  --jq "[.[] | select(.headBranch == \"$TAG\")] | map(.status + \"/\" + (.conclusion // \"\")) | join(\" \")")
+            case "$st" in
+              *in_progress*|*queued*|*waiting*|*pending*|*requested*) echo "이미지 빌드 중: $st"; sleep 30 ;;
+              "") echo "이 태그의 이미지 빌드 기록이 없음 — 이미 올라간 $VER 이미지를 씀"; break ;;
+              *) echo "이미지 빌드: $st"; break ;;
+            esac
+          done
+          case "$st" in *failure*|*cancelled*) echo "이 태그의 이미지 빌드가 실패해 번들을 만들지 않습니다"; exit 1 ;; esac
+
+      - name: 번들 만들기 (엔진 없는 Community)
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          bash install/make-offline-bundle.sh --version "$VER" --edition community --no-engine --out "$RUNNER_TEMP/out"
+          ls -lh "$RUNNER_TEMP/out"
+
+      - name: 릴리스에 붙이기
+        run: |
+          cd "$RUNNER_TEMP/out"
+          F="moavi-community-offline-$VER.tar"
+          # GitHub 릴리스 첨부는 파일당 2 GB — 넘으면 나눠서 올림 (받은 뒤 cat 으로 합침)
+          if [ "$(stat -c %s "$F")" -gt 2000000000 ]; then
+            split -b 1900M -d "$F" "$F.part"
+            rm -f "$F"
+          fi
+          gh release upload "$TAG" moavi-community-offline-"$VER".tar* --clobber --repo "$GITHUB_REPOSITORY"
+          echo "### Community 오프라인 번들 첨부" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh >> "$GITHUB_STEP_SUMMARY"
