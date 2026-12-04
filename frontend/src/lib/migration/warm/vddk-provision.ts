@@ -132,7 +132,11 @@ function runtimeHeadSteps(): string[] {
     // real gate stays `apt-get install`, which still fails loudly when a
     // package is genuinely unavailable.
     "apt-get update || true",
-    "apt-get install -y nbdkit nbd-client",
+    // MOAVI: 노드에 다른 패키지가 반쯤 설치된 채 깨져 있으면(예: 커널과 안 맞는 nvidia-kernel-dkms) apt 는 그것까지 설정하려다
+    // 실패로 끝남 → 필요한 패키지가 제대로 깔렸으면 그대로 진행, 아니면 그 패키지만 받아 dpkg 로 (다른 패키지는 건드리지 않음)
+    `moavi_pkg_ok() { dpkg-query -W -f='\${Status}' "$1" 2>/dev/null | grep -q "install ok installed"; }`,
+    `moavi_apt() { apt-get install -y "$@" && return 0; local p; for p in "$@"; do moavi_pkg_ok "$p" && continue; echo "moavi: $p not configured by apt (another package on this node is broken); installing it alone with dpkg"; (cd /tmp && rm -f "$p"_*.deb && apt-get download "$p" && dpkg -i "$p"_*.deb) || return 1; moavi_pkg_ok "$p" || return 1; done; echo "moavi: apt reported errors from other packages on this node (left as they are); the packages needed here are installed"; }`,
+    "moavi_apt nbdkit nbd-client",
     // 2. nbdkit-plugin-vddk is in Debian contrib, which the Proxmox VE 9
     // installer already enables (debian.sources: main contrib
     // non-free-firmware), so most nodes need no new source. Only a node
@@ -152,7 +156,7 @@ function runtimeHeadSteps(): string[] {
     // that the contrib component itself refreshed correctly.
     "  apt-get update || true",
     "fi",
-    "apt-get install -y nbdkit-plugin-vddk",
+    "moavi_apt nbdkit-plugin-vddk",
   ]
 }
 

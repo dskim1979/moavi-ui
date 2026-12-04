@@ -48,7 +48,17 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
   it("installs nbdkit + nbd-client from Debian main first", () => {
     const s = script()
     expect(s).toContain("apt-get update")
-    expect(s).toContain("apt-get install -y nbdkit nbd-client")
+    expect(s).toContain("moavi_apt nbdkit nbd-client")
+  })
+
+  // MOAVI: a node whose dpkg holds another half-configured package (an NVIDIA
+  // dkms module that does not build for the running kernel) made every apt
+  // install fail; the packages needed here must not be blocked by it.
+  it("is not blocked by another broken package on the node, and installs a missing one alone with dpkg", () => {
+    const s = script()
+    expect(s).toContain('moavi_pkg_ok "$p" && continue')
+    expect(s).toContain('apt-get download "$p" && dpkg -i "$p"_*.deb')
+    expect(s).not.toContain("dpkg --configure -a")
   })
 
   // Regression, found on a real PVE 9 node: a node without a Proxmox
@@ -64,9 +74,11 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
 
   it("still fails loudly when a package is genuinely unavailable", () => {
     const lines = script().split("\n")
-    const installs = lines.filter((l) => l.includes("apt-get install"))
+    // MOAVI: every install goes through moavi_apt, which returns 1 when a needed package is still not installed
+    const installs = lines.filter((l) => /^\s*moavi_apt /.test(l))
     expect(installs).toHaveLength(2)
     for (const line of installs) expect(line).not.toContain("|| true")
+    expect(script()).toContain('moavi_pkg_ok "$p" || return 1')
   })
 
   it("adds Debian contrib only when apt has no candidate for the vddk plugin, then installs it", () => {
@@ -79,7 +91,7 @@ describe("buildOpenVddkInstallScript: runtime steps", () => {
     expect(s).toContain(
       '  echo "deb http://deb.debian.org/debian ${VERSION_CODENAME} contrib" > /etc/apt/sources.list.d/proxcenter-contrib.list',
     )
-    expect(s).toContain("apt-get install -y nbdkit-plugin-vddk")
+    expect(s).toContain("moavi_apt nbdkit-plugin-vddk")
     // The plugin is in contrib: non-free was never needed (#1366).
     expect(s).not.toContain("non-free")
   })
