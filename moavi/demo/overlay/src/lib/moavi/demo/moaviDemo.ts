@@ -595,15 +595,20 @@ function sizingDemo(body: any, from: number, to: number, nodes: any[], vms: any[
       cpu: vcpu <= v.cpus / 2 && v.cpus > 1 ? 'down' : cpu.p95 >= 0.85 * v.cpus ? 'up' : 'keep',
       mem: hostView ? 'hostView' : memGiB * GiB <= v.mem / 2 && v.mem > 2 * GiB ? 'down' : mem.p95 >= 0.85 * v.mem ? 'up' : 'keep',
     }
+    const minutes = Math.round((to - from) / 60_000)
+    const over80 = cpu.max >= 0.8 * v.cpus && busy > 0.45 ? Math.round(minutes * (busy - 0.45) * 0.01) + 3 : 0
     return {
       connId: CONN, kind: 'vm', key: String(v.vmid), name: v.name, node: v.node, type: v.type, vtype: v.type, capCpu: v.cpus, capMem: v.mem,
       hours: Math.round((to - from) / H), firstAt: from, lastAt: to - H,
-      cpu, mem, disk: st(io * 6e3, io * 18e3, io * 40e3), net: st(io * 2e3, io * 7e3, io * 20e3),
+      exact: true, minutes, cpuOver80: over80, cpuOver90: Math.round(over80 * 0.2), memOver90: hostView ? minutes : 0,
+      cpu: { ...cpu, p99: Math.min(v.cpus, cpu.p95 + (cpu.max - cpu.p95) * 0.6), maxAt: from + Math.floor(rnd(i + 57) * ((to - from) / DAY)) * DAY + (10 + Math.floor(rnd(i + 67) * 8)) * H + Math.floor(rnd(i + 77) * 60) * 60_000 },
+      mem, disk: st(io * 6e3, io * 18e3, io * 40e3), net: st(io * 2e3, io * 7e3, io * 20e3),
       iops: v.type === 'lxc' ? st(null as any, null as any, null as any) : st(io * 0.35, io, io * 2.1), latMs: v.type === 'lxc' ? null : 0.6 + rnd(i + 47) * 3.5, advice,
     }
   }).sort((a, b) => (b.cpu.p95 ?? 0) - (a.cpu.p95 ?? 0))
   const sumP95 = vmRows.reduce((a, v) => a + v.cpu.p95, 0)
-  const peakCpu = Math.min(capCpu * 0.92, sumP95 * 0.82 + capCpu * 0.04)
+  // 데모는 업무 시간에 보유 코어의 80% 를 넘는 클러스터 (판단 지표에 주의·증설이 보이게) — VM 표에 없는 부하는 호스트·기타
+  const peakCpu = Math.min(capCpu * 0.92, Math.max(sumP95 * 0.82 + capCpu * 0.04, capCpu * 0.83))
   const memPeak = Math.min(capMem * 0.9, vmRows.reduce((a, v) => a + v.mem.p95, 0) * 0.95 + nodes.length * 6 * GiB)
   const iopsPeak = vmRows.reduce((a, v) => a + (v.iops.p95 || 0), 0) * 0.7
   const profile = Array.from({ length: 24 }, (_, hour) => ({
@@ -621,14 +626,27 @@ function sizingDemo(body: any, from: number, to: number, nodes: any[], vms: any[
   const diskPeak = iopsPeak * 16e3, netPeak = iopsPeak * 10e3
   const usage = {
     connId: CONN, kind: 'cluster', key: '', name: '', node: '', vtype: 'cluster', capCpu, capMem, hours: Math.round((to - from) / H), firstAt: from, lastAt: to - H,
-    cpu: st(peakCpu * 0.39, peakCpu * 0.76, peakCpu), mem: st(memPeak * 0.8, memPeak * 0.94, memPeak),
-    disk: st(diskPeak * 0.3, diskPeak * 0.7, diskPeak), net: st(netPeak * 0.3, netPeak * 0.7, netPeak), iops: st(iopsPeak * 0.33, iopsPeak * 0.72, iopsPeak), latMs: null,
+    exact: true, minutes: Math.round((to - from) / 60_000), cpuOver80: 37, cpuOver90: 6, memOver90: 0,
+    cpu: { ...st(peakCpu * 0.39, peakCpu * 0.76, peakCpu), p50: peakCpu * 0.31, p99: peakCpu * 0.88, maxAt: peakAt }, mem: { ...st(memPeak * 0.8, memPeak * 0.94, memPeak), p50: memPeak * 0.79 },
+    disk: { ...st(diskPeak * 0.3, diskPeak * 0.7, diskPeak), p50: diskPeak * 0.2 }, net: { ...st(netPeak * 0.3, netPeak * 0.7, netPeak), p50: netPeak * 0.22 }, iops: st(iopsPeak * 0.33, iopsPeak * 0.72, iopsPeak), latMs: null,
   }
   return {
     headroom, nPlus, nodeCores: 0, nodeMemGiB: 0, firstAt: from, hasData: true,
     clusters: [{
       connId: CONN, name: cluster, usage, profile, capCpu, capMem,
       peak: { connId: CONN, cpuMax: peakCpu, cpuAt: peakAt, memMax: memPeak, memAt: peakAt + 20 * 60_000, iopsMax: iopsPeak, iopsAt: from + 2 * H + 10 * 60_000 },
+      // 최대 부하 시점 상위 10 — 평일 오전·오후 업무 시간 (1시간 안에서는 하나)
+      top: Array.from({ length: 10 }, (_, k) => {
+        const dayN = Math.floor(rnd(k + 101) * Math.max(1, (to - from) / DAY - 1))
+        const t = from + dayN * DAY + (10 + (k % 2 ? 4 : 0)) * H + Math.floor(rnd(k + 111) * 50) * 60_000
+        const cpu = peakCpu * (1 - k * 0.025)
+        return { t: k === 0 ? peakAt : t, cpu, mem: memPeak * (0.97 - k * 0.01), disk: diskPeak * (0.5 + rnd(k + 121) * 0.4), net: netPeak * (0.4 + rnd(k + 131) * 0.5) }
+      }).sort((a, b) => b.cpu - a.cpu),
+      // 최대 부하 시점 상위 3 에 부하를 만든 VM (그 1분의 CPU 코어)
+      peakVms: [0, 1, 2].map(k => ({
+        t: k === 0 ? peakAt : from + Math.floor(rnd(k + 101) * Math.max(1, (to - from) / DAY - 1)) * DAY + (10 + (k % 2 ? 4 : 0)) * H + Math.floor(rnd(k + 111) * 50) * 60_000,
+        vms: vmRows.slice(0, 5).map((v, j) => ({ key: v.key, name: v.name, node: v.node, cpu: v.cpu.max * (0.95 - j * 0.03 - k * 0.04), mem: v.mem.max })),
+      })),
       vcpuAlloc: running.reduce((a, v) => a + v.cpus, 0), memAlloc: running.reduce((a, v) => a + v.mem, 0),
       plan: {
         needCores, needMemGiB, perNodeCores, perNodeMemGiB, nodesForLoad, nodesNeeded: nodesForLoad + nPlus, nodesNow: nodes.length, enough: nodes.length >= nodesForLoad + nPlus,
@@ -639,12 +657,25 @@ function sizingDemo(body: any, from: number, to: number, nodes: any[], vms: any[
       const share = (n.cpuCores || 0) / (capCpu || 1)
       return {
         connId: CONN, kind: 'node', key: n.node, name: n.node, node: n.node, vtype: 'node', capCpu: n.cpuCores, capMem: n.memTotal, hours: 0, firstAt: from, lastAt: to,
-        cpu: st(peakCpu * share * (0.3 + rnd(i + 3) * 0.2), peakCpu * share * (0.65 + rnd(i + 5) * 0.2), peakCpu * share * (0.95 + rnd(i + 9) * 0.25)),
+        exact: true, cpuOver80: 0, cpuOver90: 0, memOver90: 0,
+        cpu: { ...st(peakCpu * share * (0.3 + rnd(i + 3) * 0.2), peakCpu * share * (0.65 + rnd(i + 5) * 0.2), peakCpu * share * (0.95 + rnd(i + 9) * 0.25)), p99: peakCpu * share * 0.9, maxAt: peakAt + Math.floor(rnd(i + 13) * 40) * 60_000 },
         mem: st(memPeak * share * 0.8, memPeak * share * 0.92, memPeak * share), disk: st(null as any, null as any, null as any), net: st(null as any, null as any, null as any), iops: st(null as any, null as any, null as any), latMs: null,
       }
     }),
     vms: vmRows,
     // 일별 원자료는 엔진처럼 엑셀에만 — 견본 만들기가 엑셀용으로 daily: true 를 따로 요청
+    minutes: body?.daily === true
+      ? [{
+          connId: CONN, name: cluster,
+          rows: Array.from({ length: Math.min(7 * 1440, Math.round((to - from) / 60_000)) }, (_, m) => {
+            const t = from + m * 60_000
+            const hk = new Date(t + 9 * H).getUTCHours()
+            const wk = new Date(t + 9 * H).getUTCDay()
+            const f = (wk === 0 || wk === 6 ? 0.4 : 1) * shape(hk) * (0.9 + rnd(m) * 0.2)
+            return { t, cpu: peakCpu * Math.min(1, f), mem: memPeak * (0.8 + 0.15 * f), disk: diskPeak * f * 0.6, net: netPeak * f * 0.6 }
+          }),
+        }]
+      : null,
     daily: body?.daily === true
       ? {
           truncated: false,
