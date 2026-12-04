@@ -44,6 +44,7 @@ import { resolveCopyPath } from "./copy-path"
 import { checkNfcReachability, describeUnreachable, NFC_PORT, API_PORT } from "./nfc-reachability"
 import { describeHeadroom, isThinHeadroom, parseVmDatastoreMors, soapGetDatastoreHeadroom } from "@/lib/vmware/datastore-headroom"
 import type { WarmMigrationConfig } from "./types"
+import { mapExistingBlockVolume, markReplicaRunning, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
 import {
   registerJob, unregisterJob, acquireVmLock, releaseVmLock,
   updateJob, updateJobLive, appendLog, appendStep, readJobConfig, isCancelled, cancelRemovesTarget, isCutoverRequested,
@@ -254,6 +255,13 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
   // mid-stream. Persisted/resumable per-disk state (design §5.3/§12) is deferred.
   const targetDev = new Map<number, string>()
   const diskState = new Map<number, DiskWarmState>()
+  // MOAVI: Proxmox 로 복제 — 전환 없이 계속. 지난 상태가 있으면 전체 복사 없이 그 자리부터 이어서 (replica.ts)
+  const replica = config.replica === true
+  const resume = replica && config.replicaState && Array.isArray(config.replicaState.disks) && config.replicaState.disks.length > 0 ? config.replicaState : undefined
+  let replicaCopyDone = !!resume          // 예비본이 한 번은 다 복사됨 → 실패해도 작업을 끝내지 않고 다시 시도
+  let replicaFailover: FailoverOptions | null = null
+  let saveReplica: (extra: Partial<ReplicaState>) => Promise<void> = async () => {}
+  if (replica) markReplicaRunning(jobId, true)
 
   // Liveness signal for the orphan sweep (#608): bump updatedAt while the job
   // runs. Warm is the pipeline that motivated it — a thick pre-zero can be
@@ -350,7 +358,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     // calls reach here unchecked, and a zvol allocation that fails for space
     // would otherwise surface only as a PVE error after the node preflight
     // said "ready".
-    for (const [storage, requiredBytes] of bytesPerStorage(diskPlan, d => d.capacityBytes)) {
+    for (const [storage, requiredBytes] of resume ? [] : bytesPerStorage(diskPlan, d => d.capacityBytes)) { // MOAVI: 이어서 하는 복제는 이미 자리를 잡음
       const space = await assertTargetStorageSpace(config.targetConnectionId, config.targetNode, storage, requiredBytes)
       await appendLog(jobId, `Target storage "${storage}": ${gib(space.availableBytes)} GB free, need ${gib(space.requiredBytes)} GB`, "info")
     }
@@ -383,7 +391,9 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
 
     // CBT eligibility: the "*" baseline is VMFS-only and needs no pre-existing snapshot.
     const elig = cbtEligibility({ hwVersion: vmConfig.vmxVersion, disks: vmConfig.disks })
-    const useCbt = elig.eligible && vmConfig.snapshotCount === 0
+    const useCbt = elig.eligible && (vmConfig.snapshotCount === 0 || !!resume)
+    // MOAVI: 복제는 원본을 절대 끄지 않음 — CBT 를 못 쓰면(처음 복제인데 원본에 스냅샷이 있는 등) 끄고 비교하는 대신 멈추고 알림
+    if (replica && !useCbt) throw new Error(`Replica needs CBT on the source (${elig.reason || "the source VM has snapshots — remove them before the first replica copy"}); a replica never powers the source off`)
     if (!useCbt) {
       await appendLog(jobId, `CBT unavailable (${elig.reason || "pre-existing snapshot"}) — using checksum block-diff fallback (downtime scales with disk size)`, "warn")
     }
@@ -434,7 +444,18 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     // ── enabling_cbt: enable CBT + provision the target VM shell and raw volumes ──
     await updateJob(jobId, "enabling_cbt")
     await appendStep(jobId, "prepare", "Preparing the source and the target")
-    if (useCbt && vmConfig.changeTrackingEnabled === true) {
+    let resumeFullResync = false
+    if (resume) {
+      // MOAVI: 이어서 하는 복제 — 원본에 남았을 수 있는 지난 패스의 스냅샷부터 치움
+      await sweepWarmSnapshots(soapSession!, config.sourceVmId, msg => appendLog(jobId, msg, "warn")).catch(() => {})
+      cbtEnabledByUs = resume.cbtEnabledByUs
+      if (vmConfig.changeTrackingEnabled !== true) {
+        // 누가 CBT 를 껐음 → 지난 changeId 는 쓸 수 없음: 다시 켜고 이번 패스는 할당된 영역 전체를 다시 읽어 같은 볼륨에 씀
+        await soapEnableCbt(soapSession!, config.sourceVmId)
+        resumeFullResync = true
+        await appendLog(jobId, "Replica: CBT was switched off on the source; switched it on again, this sync re-reads every allocated block into the same replica volumes", "warn")
+      }
+    } else if (useCbt && vmConfig.changeTrackingEnabled === true) {
       // Someone else's CBT (a backup product, usually): use it, and leave it on.
       await appendLog(jobId, "CBT already enabled on source, left as is", "info")
     } else if (useCbt) {
@@ -454,7 +475,25 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     // fresh id and retry, unless the operator picked the vmid (their conflict).
     let pveParams = mapEsxiToPveConfig(vmConfig, targetVmid ?? 0, config.targetStorage, config.networkBridge, config.vlanTag, config.cpuType, overrides, { buses })
     let shellConf: Record<string, any> | undefined
-    for (let attempt = 1; shellConf === undefined; attempt++) {
+    if (resume) {
+      // MOAVI: 이어서 하는 복제 — Proxmox VM 과 볼륨은 이미 있음: 같은 디스크인지 확인하고 볼륨을 다시 장치로
+      const keys = vmConfig.disks.map(d => d.deviceKey)
+      if (keys.length !== resume.disks.length || keys.some((k, i) => k !== resume.disks[i].deviceKey)) {
+        throw new Error("REPLICA_MISMATCH: the disks of the source VM changed since the replica was made (added, removed or replaced); end this replica and start a new one")
+      }
+      targetVmid = resume.targetVmid
+      createdVmid = targetVmid
+      pveParams = mapEsxiToPveConfig(vmConfig, targetVmid, config.targetStorage, config.networkBridge, config.vlanTag, config.cpuType, overrides, { buses })
+      await updateJob(jobId, "enabling_cbt", { targetVmid })
+      for (const rd of resume.disks) {
+        const vol = await mapExistingBlockVolume(config.targetConnectionId, nodeIp, rd.volumeId)
+        allocatedVolumes.push(vol)
+        targetDev.set(rd.deviceKey, vol.devicePath)
+        diskState.set(rd.deviceKey, { ...initDiskState(rd.deviceKey), currentChangeId: resumeFullResync ? null : (rd.changeId || null) })
+      }
+      await appendLog(jobId, `Replica resumed on VM ${targetVmid}: ${resume.disks.length} disk(s) mapped, continuing from the last sync (${resume.lastSyncAt ?? resume.firstCopyAt ?? "?"}) without a full copy`, "success")
+    }
+    for (let attempt = 1; !resume && shellConf === undefined; attempt++) {
       if (targetVmid == null) targetVmid = await reserveTargetVmid(pveConn, config.targetConnectionId, jobId)
       pveParams = mapEsxiToPveConfig(vmConfig, targetVmid, config.targetStorage, config.networkBridge, config.vlanTag, config.cpuType, overrides, { buses })
       try {
@@ -466,6 +505,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
         targetVmid = null
       }
     }
+    if (!resume) {
     // From here THIS job owns the shell: failure cleanup may remove it (roadmap#57).
     createdVmid = targetVmid
     await updateJob(jobId, "enabling_cbt", { targetVmid })
@@ -482,6 +522,18 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     for (const [deviceKey, dev] of provisioned) {
       targetDev.set(deviceKey, dev)
       diskState.set(deviceKey, initDiskState(deviceKey))
+    }
+    } // MOAVI: !resume
+
+    // MOAVI: 복제 상태를 DB 에 — 볼륨 · 디스크별 changeId · 원본 구성 (이어서 하기 · 장애 시 켜기가 씀)
+    const replicaDisks = () => diskPlan.kept.map((k, i) => ({
+      deviceKey: k.disk.deviceKey, volumeId: allocatedVolumes[i]?.volumeId ?? "", storage: k.storage, ...(k.bus && { bus: k.bus }), ...(k.options && { options: k.options as any }),
+      changeId: diskState.get(k.disk.deviceKey)?.currentChangeId || "", capacityBytes: k.disk.capacityBytes,
+    }))
+    saveReplica = async (extra: Partial<ReplicaState>) => {
+      if (!replica) return
+      await saveReplicaState(prisma, jobId, { version: 1, targetVmid: targetVmid!, disks: replicaDisks(), vmConfig, cbtEnabledByUs, ...extra })
+        .catch(async (e: any) => { await appendLog(jobId, `Replica state not saved (${e?.message || e}); a restart would need a full copy`, "warn").catch(() => {}) })
     }
 
     // Copy rate cap of a reader (copy-rate.ts): a governor on every capped pass.
@@ -716,6 +768,14 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     }
 
     if (useCbt) {
+      let throughput: number
+      let copyRateBytesPerSec: number
+      if (resume) {
+        // MOAVI: 이어서 하는 복제 — 전체 복사 없음, 볼륨은 지난 복사본
+        markVolumesCopied(allocatedVolumes)
+        throughput = resume.copyRateBytesPerSec || 100 * 1048576
+        copyRateBytesPerSec = throughput
+      } else {
       // ── full_copy: pass 0 with the "*" baseline (10→80 on the locked scale) ──
       await updateJob(jobId, "full_copy", { progress: 10 })
       await appendStep(jobId, "full_copy", "Full copy")
@@ -728,13 +788,17 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       // of transfer, so failure cleanup must keep these volumes, not free them (#612).
       markVolumesCopied(allocatedVolumes)
       const fullSec = Math.max(1, (Date.now() - t0) / 1000)
-      let throughput = fullBytes / fullSec
+      throughput = fullBytes / fullSec
       // The rate of the full copy stays the reference for what a sync can copy:
       // the rate of a delta pass divides a few megabytes by a time that is
       // mostly snapshot handling, and says nothing about the copy itself.
-      const copyRateBytesPerSec = throughput
+      copyRateBytesPerSec = throughput
       await updateJob(jobId, "full_copy", { progress: 80, bytesTransferred: BigInt(fullBytes), transferSpeed: `${(throughput / 1048576).toFixed(0)} MB/s` })
       await appendLog(jobId, `Full copy done: ${(fullBytes / 1073741824).toFixed(2)} GB at ${(throughput / 1048576).toFixed(0)} MB/s`, "success")
+      const now = new Date().toISOString()
+      await saveReplica({ firstCopyAt: now, lastSyncAt: now, lastSyncBytes: fullBytes, passes: 0, copyRateBytesPerSec, lastError: null, lastErrorAt: null })
+      replicaCopyDone = replica
+      }
 
       // ── delta_sync: converge by downtime budget, or hold for the operator ──
       // The integrity check runs at cutover with the source off (roadmap#1): its
@@ -744,7 +808,9 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       const verifySec = estimateIntegritySecondsPerDisk(await resolveIntegritySettings(config.targetConnectionId)) * vmConfig.disks.length
         + (config.convertGuest === false ? 0 : GUEST_CONVERSION_ESTIMATE_SEC)
       const cfg: ConvergenceConfig = { downtimeBudgetSec: budget, maxPasses, shutdownSec: 20, bootSec: 30, verifySec, cutoverMode }
-      if (cutoverMode === "manual") {
+      if (replica) {
+        await appendLog(jobId, `Replica: the VMware VM keeps running; the Proxmox copy is brought up to date every ${await describeHoldInterval(config)} and stays powered off until a failover or a cutover`, "info")
+      } else if (cutoverMode === "manual") {
         await appendLog(jobId, `Manual cutover: replication will keep running, with a sync every ${await describeHoldInterval(config)}, and the migration will wait for you. Click "Cutover now" when your window opens.`, "info")
       }
       await appendStep(jobId, "delta", "Delta sync")
@@ -771,9 +837,25 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
           }
         // A failed pass leaves the baseline untouched, so it is retried rather
         // than thrown away with hours of replication (#1028).
-        const deltaBytes = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`,
-          () => runCbtPass(`delta-${pass + 1}`, dk => diskState.get(dk)!.currentChangeId || "*", deltaWindow))
+        let deltaBytes: number | null
+        try {
+          deltaBytes = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`,
+            () => runCbtPass(`delta-${pass + 1}`, dk => diskState.get(dk)!.currentChangeId || "*", deltaWindow),
+            replica ? { maxAttempts: 2 } : {})
+        } catch (e: any) {
+          if (!replica || isCancelled(jobId)) throw e
+          // MOAVI: 복제는 패스 하나가 실패해도 끝내지 않음 — 예비본은 지난 패스 그대로, 다음 주기에 다시 (원본 세션도 새로)
+          const msg = e?.message || String(e)
+          await appendLog(jobId, `Replica sync failed: ${msg}. The Proxmox copy stays at the last good sync; retrying at the next interval`, "warn")
+          await saveReplica({ lastError: msg, lastErrorAt: new Date().toISOString() })
+          await updateJob(jobId, "delta_sync", { currentStep: "replica_retry" })
+          try { await soapLogout(soapSession!).catch(() => {}); soapSession = await soapLogin(esxiUrl, username, password, esxiConn.insecureTLS) } catch { /* 다음 패스에서 다시 */ }
+          if (!(await awaitNextHoldPass(jobId, config, undefined, migrationTest))) { operatorCutover = true; break }
+          pass++
+          continue
+        }
         if (deltaBytes === null) { await appendLog(jobId, "Operator requested cutover — proceeding to final delta", "info"); operatorCutover = true; break }
+        if (replica) await saveReplica({ lastSyncAt: new Date().toISOString(), lastSyncBytes: deltaBytes, passes: pass + 1, lastError: null, lastErrorAt: null })
         copiedBytes += deltaBytes
         lastPassEndMs = Date.now()
         const dsec = Math.max(1, (Date.now() - tk) / 1000)
@@ -797,6 +879,17 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
           break
         }
         pass++
+      }
+
+      // MOAVI: 복제의 '장애 시 Proxmox 에서 켜기' — 원본에 손대지 않고 마지막 복제본으로
+      if (replica && operatorCutover) {
+        const latest = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+        if (latest.replicaFailover) replicaFailover = { networkDown: latest.replicaFailover.networkDown !== false }
+      }
+      if (replicaFailover) {
+        await unmapTargetVolumes(config.targetConnectionId, nodeIp, allocatedVolumes)
+        await runReplicaFailover({ jobId, tenantId, options: replicaFailover, inPipeline: true })
+        return
       }
 
       if (operatorCutover) {
@@ -997,6 +1090,17 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     // us into the catch, which would flip a completed job to "failed" (#608).
     await appendLog(jobId, "Warm migration complete", "success").catch(() => {})
   } catch (err: any) {
+    // MOAVI: 복제 — 예비본이 이미 있으면(전체 복사가 한 번은 끝남) 원본에 닿지 않는 등의 실패로 작업을 끝내지 않음:
+    //  우리 스냅샷만 치우고 볼륨·VM·CBT 는 그대로, 다음 주기에 이어서 다시 (장애 시 켜기·디스크가 바뀐 원본은 예외)
+    const msg = String(err?.message || err)
+    if (replica && replicaCopyDone && !isCancelled(jobId) && !replicaFailover && !msg.startsWith("REPLICA_MISMATCH")) {
+      await updateJob(jobId, "delta_sync", { currentStep: "replica_retry", error: msg }).catch(() => {})
+      await appendLog(jobId, `Replica paused: ${msg}. The Proxmox copy is kept as of the last sync; retrying in ${Math.round(replicaRetryDelayMs(config) / 60000)} min`, "warn").catch(() => {})
+      await saveReplica({ lastError: msg, lastErrorAt: new Date().toISOString() }).catch(() => {})
+      await cleanupOnFailure(jobId, config, soapSession, ourSnapshots, allocatedVolumes, activeReaders, nodeIp).catch(() => {})
+      scheduleReplicaResume(jobId, tenantId, replicaRetryDelayMs(config))
+      return
+    }
     // Terminal status first, and nothing may prevent it — a row left
     // non-terminal here would show as "in progress" forever (#608).
     await updateJob(jobId, isCancelled(jobId) ? "cancelled" : "failed", { error: String(err?.message || err) }).catch(() => {})
@@ -1019,6 +1123,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     stopKeepAlive?.()
     if (soapSession) await soapLogout(soapSession).catch(() => {})
     unregisterJob(jobId)
+    if (replica) markReplicaRunning(jobId, false)
     if (acquiredVmLock) releaseVmLock(vmKey)
   }
 }

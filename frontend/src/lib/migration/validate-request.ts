@@ -244,6 +244,12 @@ export async function validateMigrationRequest(
     return bad(`syncIntervalSec must be an integer between ${SYNC_INTERVAL_MIN_SEC} and ${SYNC_INTERVAL_MAX_SEC} seconds`)
   }
 
+  // MOAVI: Proxmox 로 복제 — 웜 이관을 전환 없이 계속 (VMware 는 그대로, Proxmox 에 꺼진 예비본). 웜 + 수동 전환만
+  const replica = body.replica === true
+  if (replica && (migrationType !== "warm" || cutoverMode !== "manual")) {
+    return bad('replica needs migrationType "warm" and cutoverMode "manual"')
+  }
+
   // Optional virt-v2v root filesystem (`--root`). Only used by the cold
   // virt-v2v pipelines, and only needed for a genuine multi-boot guest: the
   // pipeline resolves the common SLES/openSUSE snapper case on its own.
@@ -377,7 +383,7 @@ export async function validateMigrationRequest(
       // Warm-only options (vddkLibdir, downtimeBudgetSec) are persisted here so a
       // retry — which rebuilds the config from job.config — keeps them instead of
       // silently reverting to the defaults.
-      config: { sourceConnectionId, sourceVmId, sourceVmName: body.sourceVmName, targetConnectionId, targetNode, targetStorage, networkBridge, vlanTag, startAfterMigration, convertDisksToQcow2, cpuType, migrationType, transferMode, ...(targetVmid !== undefined && { targetVmid }), ...(body.vddkLibdir && { vddkLibdir: body.vddkLibdir }), ...(downtimeBudgetSec !== undefined && { downtimeBudgetSec }), ...(cutoverMode !== undefined && { cutoverMode }), ...(syncIntervalSec !== undefined && { syncIntervalSec }), ...(convertGuest !== undefined && { convertGuest }), ...(zeroRateLimitMBps !== undefined && { zeroRateLimitMBps }), ...(warm && copyRateLimit !== undefined && { copyRateLimit }), ...(copyVmk && { copyVmk }),
+      config: { sourceConnectionId, sourceVmId, sourceVmName: body.sourceVmName, targetConnectionId, targetNode, targetStorage, networkBridge, vlanTag, startAfterMigration, convertDisksToQcow2, cpuType, migrationType, transferMode, ...(targetVmid !== undefined && { targetVmid }), ...(body.vddkLibdir && { vddkLibdir: body.vddkLibdir }), ...(downtimeBudgetSec !== undefined && { downtimeBudgetSec }), ...(cutoverMode !== undefined && { cutoverMode }), ...(syncIntervalSec !== undefined && { syncIntervalSec }), ...(replica && { replica: true }), ...(convertGuest !== undefined && { convertGuest }), ...(zeroRateLimitMBps !== undefined && { zeroRateLimitMBps }), ...(warm && copyRateLimit !== undefined && { copyRateLimit }), ...(copyVmk && { copyVmk }),
         // Review-step overrides (#317), persisted so a retry keeps the same
         // hardware, NIC layout and disk placement.
         ...(hardware && { hardware }), ...(nics && { nics }), ...(disks && { disks }),

@@ -7,6 +7,7 @@ import os from "node:os"
 import type { PrismaClient } from "@prisma/client"
 
 import { TERMINAL_STATUSES } from "@/lib/tasks/sharedTask"
+import { isResumableReplica } from "./warm/replica-state"
 
 // A live migration can legitimately be silent for hours (#606: 2h31 spent
 // zeroing a thick warm target without emitting a single log line), so a row we
@@ -82,10 +83,13 @@ export async function sweepOrphanedMigrationJobs(deps: {
   // The ids are read first so the caller can clean up after the jobs it
   // failed (what a warm run left on its source); the update keeps the same
   // predicate, so a row that moved on in between is left alone.
-  const [ownedIds, foreignIds] = await Promise.all([
-    prisma.migrationJob.findMany({ where: ownedWhere, select: { id: true } }),
-    prisma.migrationJob.findMany({ where: foreignWhere, select: { id: true } }),
+  const [ownedAll, foreignAll] = await Promise.all([
+    prisma.migrationJob.findMany({ where: ownedWhere, select: { id: true, config: true } }),
+    prisma.migrationJob.findMany({ where: foreignWhere, select: { id: true, config: true } }),
   ])
+  // MOAVI: Proxmox 로 복제 — 예비본이 있는 복제는 실패로 만들지 않고 부팅 뒤 이어서 (lib/migration/warm/replica.ts)
+  const ownedIds = ownedAll.filter(j => !isResumableReplica(j.config))
+  const foreignIds = foreignAll.filter(j => !isResumableReplica(j.config))
   const owned = await prisma.migrationJob.updateMany({
     where: { ...ownedWhere, id: { in: ownedIds.map(j => j.id) } },
     data: failure,

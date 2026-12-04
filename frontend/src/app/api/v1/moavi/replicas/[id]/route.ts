@@ -1,0 +1,77 @@
+// MOAVI Proxmox 로 복제 — 작업 하나 다루기
+//  syncNow: 지금 복제 · failover: 장애 시 Proxmox 에서 켜기(원본에 손대지 않음) · cutover: 이관으로 전환(원본 끄고 마지막 차이까지) · end: 복제 끝내기
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/replicas/[id]/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { after, NextResponse } from 'next/server'
+
+import { getCurrentTenantId, getSessionPrisma } from '@/lib/tenant'
+import { checkPermission, PERMISSIONS } from '@/lib/rbac'
+import { auditResource } from '@/lib/audit'
+import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
+import { cancelWarmMigrationJob, requestCancelRemovesTarget } from '@/lib/migration/warm/warm-pipeline'
+import { requestJobCutover } from '@/lib/migration/warm/request-cutover'
+import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, removeReplicaTarget, resumeReplicaJob, runReplicaFailover } from '@/lib/migration/warm/replica'
+
+export const runtime = 'nodejs'
+
+const ACTIVE = new Set(['pending', 'planning', 'enabling_cbt', 'preparing_disks', 'full_copy', 'delta_sync', 'awaiting_cutover'])
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await checkPermission(PERMISSIONS.VM_MIGRATE)
+  if (denied) return denied
+  const { id } = await params
+  const prisma = await getSessionPrisma()
+  const tenantId = await getCurrentTenantId()
+  const job = await prisma.migrationJob.findFirst({ where: scopedJobWhere({ id }, await migrateScope()) as any })
+  const c = (job?.config ?? {}) as Record<string, any>
+  if (!job || c.replica !== true) return NextResponse.json({ error: 'Replica not found' }, { status: 404 })
+  if (!ACTIVE.has(job.status)) return NextResponse.json({ error: `The replica is ${job.status}` }, { status: 409 })
+  const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean }
+  const running = isReplicaRunning(id)
+  const audit = (action: string, details: Record<string, unknown> = {}) =>
+    auditResource(action as any, 'migration', 'replica', id, job.sourceVmName || job.sourceVmId, { action, ...details }).catch(() => {})
+
+  switch (body.action) {
+    case 'syncNow': {
+      if (!hasReplicaCopy(c)) return NextResponse.json({ error: 'The first copy is still running' }, { status: 409 })
+      await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaSyncNowAt: new Date().toISOString() } } })
+      if (!running) { cancelScheduledReplicaResume(id); await resumeReplicaJob(id, tenantId) }
+      await audit('update', { what: 'sync now' })
+      return NextResponse.json({ data: { state: running ? 'requested' : 'started' } })
+    }
+    case 'failover': {
+      if (!hasReplicaCopy(c)) return NextResponse.json({ error: 'No finished copy to start yet' }, { status: 409 })
+      const networkDown = body.networkDown !== false
+      await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaFailover: { at: new Date().toISOString(), networkDown } } } })
+      if (running) {
+        // 돌고 있는 복제는 '전환' 신호로 멈추고, 파이프라인이 replicaFailover 를 보고 원본 없이 켬
+        await requestJobCutover(prisma as any, id)
+      } else {
+        cancelScheduledReplicaResume(id)
+        after(() => runReplicaFailover({ jobId: id, tenantId, options: { networkDown } }).catch(err => console.error('[replica] failover', id, err)))
+      }
+      await audit('start', { what: 'failover', networkDown })
+      return NextResponse.json({ data: { state: 'started' } })
+    }
+    case 'cutover': {
+      if (!hasReplicaCopy(c)) return NextResponse.json({ error: 'The first copy is still running' }, { status: 409 })
+      await requestJobCutover(prisma as any, id)
+      if (!running) { cancelScheduledReplicaResume(id); await resumeReplicaJob(id, tenantId) }
+      await audit('migrate', { what: 'cutover' })
+      return NextResponse.json({ data: { state: 'started' } })
+    }
+    case 'end': {
+      const removeTarget = body.removeTarget === true
+      if (removeTarget) requestCancelRemovesTarget(id)
+      cancelWarmMigrationJob(id)
+      cancelScheduledReplicaResume(id)
+      await prisma.migrationJob.update({ where: { id }, data: { status: 'cancelled', currentStep: 'cancelled', completedAt: new Date(), ...(removeTarget && { cancelRemovesTarget: true }) } })
+      // 돌고 있지 않으면 파이프라인의 정리가 없으므로 여기서 예비본을 지움
+      if (!running && removeTarget) after(() => removeReplicaTarget(id, tenantId).catch(err => console.error('[replica] remove', id, err)))
+      await audit('delete', { what: 'end replica', removeTarget })
+      return NextResponse.json({ data: { state: 'cancelled' } })
+    }
+    default:
+      return NextResponse.json({ error: 'unknown action' }, { status: 400 })
+  }
+}

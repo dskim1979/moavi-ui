@@ -67,6 +67,10 @@ export interface WarmMigrationConfig {
    * (lib/migration/warm/sync-interval-source).
    */
   syncIntervalSec?: number
+  /** MOAVI: Proxmox 로 복제 — 전환 없이 차이만 계속 복사 (VMware 는 그대로) */
+  replica?: boolean
+  /** MOAVI: 복제가 지난번까지 복사한 상태 — 있으면 재시작 뒤 전체 복사 없이 이어서 (replica.ts) */
+  replicaState?: import("./replica-state").ReplicaState
   /**
    * Cap on the write rate of the thick-target zeroing, MB/s (roadmap#45). 0 is
    * unlimited; absent means the cap of the target PVE connection.

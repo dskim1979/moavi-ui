@@ -82,6 +82,15 @@ export async function registerNode(): Promise<void> {
   }
 
   try {
+    // MOAVI: Proxmox 로 복제 — 재시작 전 돌던 복제를 전체 복사 없이 이어서 (조금씩 띄워서, 원본에 닿지 않으면 다음 주기에 다시)
+    const { resumeReplicaJobs } = await import('@/lib/migration/warm/replica')
+    const n = await resumeReplicaJobs(prisma as any, resolveInstanceId())
+    if (n > 0) console.log(`[startup] replicas to resume: ${n}`)
+  } catch (err) {
+    console.error('[startup] replica resume failed (non-fatal):', err)
+  }
+
+  try {
     // Bounds how long a dead session row's ipAddress/userAgent survives for a
     // user who never signs in again. Runs on every HA replica; no leader
     // election needed since the purge is an idempotent deleteMany.

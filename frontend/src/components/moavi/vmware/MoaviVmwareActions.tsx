@@ -27,7 +27,7 @@ const PERM: Record<VmwAction, string> = {
 const TXT = {
   ko: {
     powerOn: '켜기', shutdownGuest: '게스트 종료', rebootGuest: '게스트 재시작', suspend: '일시 정지', powerOff: '전원 끄기 (강제)', reset: '리셋 (강제 재시작)',
-    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: 'VMware 안에서 복제', migrate: 'Proxmox 로 이관', openVsphere: 'vSphere 에서 열기',
+    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: 'VMware 안에서 복제', migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', openVsphere: 'vSphere 에서 열기',
     vcenterOnly: 'vCenter', toProxmox: 'Proxmox 로', cancel: '취소', run: '실행', name: '이름', desc: '설명 (선택)',
     confirm: {
       powerOn: (n: string) => `${n} 을(를) 켭니다.`,
@@ -45,7 +45,7 @@ const TXT = {
   },
   en: {
     powerOn: 'Power on', shutdownGuest: 'Shut down guest', rebootGuest: 'Restart guest', suspend: 'Suspend', powerOff: 'Power off (hard)', reset: 'Reset (hard restart)',
-    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in VMware', migrate: 'Migrate to Proxmox', openVsphere: 'Open in vSphere',
+    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in VMware', migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', openVsphere: 'Open in vSphere',
     vcenterOnly: 'vCenter', toProxmox: 'To Proxmox', cancel: 'Cancel', run: 'Run', name: 'Name', desc: 'Description (optional)',
     confirm: {
       powerOn: (n: string) => `Power on ${n}.`,
@@ -85,7 +85,7 @@ export function actionEnabled(a: VmwAction, t: VmwActionTarget): boolean {
 type Pending = { action: VmwAction; target: VmwActionTarget; snapshot?: { mor: string; name: string } }
 
 /** 메뉴 + 확인 창. open(위치, 대상) 으로 메뉴를 열고, ask(작업, 대상) 으로 바로 확인 창 */
-export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => void; onDone?: () => void } = {}) {
+export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => void; onReplica?: (t: VmwActionTarget) => void; onDone?: () => void } = {}) {
   const ko = useKo()
   const L = TXT[ko ? 'ko' : 'en']
   const { hasPermission } = useRBAC()
@@ -155,6 +155,12 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
           <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
             <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className={ICON.migrate} style={{ fontSize: 16 }} /></ListItemIcon>
             <ListItemText primaryTypographyProps={{ fontSize: 13 }}>{L.migrate}</ListItemText>
+          </MenuItem>
+        )}
+        {t && opts.onReplica && hasPermission('vm.migrate') && (
+          <MenuItem onClick={() => { setMenu(null); opts.onReplica!(t) }} sx={{ fontSize: 13, color: '#0F6E56' }} data-testid='vmw-act-replica'>
+            <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className='ri-shield-check-line' style={{ fontSize: 16 }} /></ListItemIcon>
+            <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondary={L.replicaHint} secondaryTypographyProps={{ fontSize: 10.5 }}>{L.replica}</ListItemText>
           </MenuItem>
         )}
         {t?.url && <Divider />}

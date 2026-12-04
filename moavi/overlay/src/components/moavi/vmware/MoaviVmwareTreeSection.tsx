@@ -61,6 +61,10 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
       try { sessionStorage.setItem(VMW_TAB_KEY, 'migrate') } catch { /* 저장소 없음 */ }
       onPick(`extvm:${t.connId}:${t.vm.mor}`)
     },
+    onReplica: t => {
+      try { sessionStorage.setItem(VMW_TAB_KEY, 'replica') } catch { /* 저장소 없음 */ }
+      onPick(`extvm:${t.connId}:${t.vm.mor}`)
+    },
   })
   const [collapsed, setCollapsed] = useState(false)
   const [expanded, setExpanded] = useState<string[]>([])

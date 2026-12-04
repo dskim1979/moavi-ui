@@ -14,6 +14,7 @@ vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showToast: () => 
 import MoaviVmwareHostView from './MoaviVmwareHostView'
 import MoaviVmwareVmView from './MoaviVmwareVmView'
 import { actionEnabled } from './MoaviVmwareActions'
+import { ReplicaPanel, replicaPhase } from './MoaviVmwareReplica'
 import MoaviVmwareTreeSection from './MoaviVmwareTreeSection'
 import { hostState, isVmwareAlertId, VMW_ALL_URL, vmCpuPct, vmwareAlertRows, vmwareTotals, type VmwConn } from './vmwareModel'
 
@@ -123,5 +124,34 @@ describe('VMware VM management', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/vmware/c1/vms/vm-1', expect.objectContaining({ method: 'POST' })))
     const body = JSON.parse((fetchMock.mock.calls[0] as any)[1].body)
     expect(body).toMatchObject({ action: 'shutdownGuest', vmName: 'erp-db' })
+  })
+})
+
+describe('Proxmox replica', () => {
+  const rep = { id: 'r1', status: 'delta_sync', currentStep: 'delta_3', error: null, progress: 90, targetConnectionId: 'p', targetNode: 'pve1', targetStorage: 'ceph', targetVmid: 9103, syncIntervalSec: 14400, startedAt: '', completedAt: null, firstCopyAt: '2026-12-01T00:00:00Z', lastSyncAt: new Date(Date.now() - 30 * 60_000).toISOString(), lastSyncBytes: 1024 ** 3, passes: 3, lastError: null, lastErrorAt: null, hasCopy: true, diskBytes: 100 * GB, failover: null, running: true, retryScheduled: false }
+  const replicaKey = '/api/v1/moavi/replicas?connId=c1&vmId=vm-1'
+
+  it('names the phase of a replica', () => {
+    expect(replicaPhase(rep as any).key).toBe('protect')
+    expect(replicaPhase({ ...rep, hasCopy: false } as any).key).toBe('first')
+    expect(replicaPhase({ ...rep, currentStep: 'replica_retry', lastError: 'x' } as any).key).toBe('retry')
+    expect(replicaPhase({ ...rep, status: 'completed', currentStep: 'failover' } as any).key).toBe('failedOver')
+  })
+
+  it('shows a protected replica and fails over with the network down after a confirmation', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { state: 'started' } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: rep } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
+    await waitFor(() => expect(screen.getByTestId('rep-panel')).toBeInTheDocument())
+    expect(screen.getByText('Protected')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('rep-failover'))
+    fireEvent.click(await screen.findByTestId('rep-confirm'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/replicas/r1', expect.objectContaining({ method: 'POST' })))
+    expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body)).toEqual({ action: 'failover', networkDown: true })
+  })
+
+  it('offers to start a replica when there is none', async () => {
+    renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: null } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
+    await waitFor(() => expect(screen.getByTestId('rep-open')).toBeInTheDocument())
   })
 })

@@ -1397,6 +1397,19 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   if (method !== 'GET') return DENIED(en)
 
   switch (path) {
+    case '/api/v1/moavi/replicas': {
+      // Proxmox 로 복제 — legacy-oracle-db 는 4시간마다 보호 중, 나머지는 아직 없음
+      const vmId = url.searchParams.get('vmId')
+      const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+      const rep = {
+        id: 'demo-replica-103', status: 'delta_sync', currentStep: 'delta_42', error: null, progress: 90, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103', sourceVmName: 'legacy-oracle-db',
+        targetConnectionId: 'demo-pve-cluster-001', targetNode: 'pve-node-08', targetStorage: 'ceph-vm', targetVmid: 9103, syncIntervalSec: 14400, startedAt: ago(60 * 24 * 7), completedAt: null,
+        firstCopyAt: ago(60 * 24 * 7 - 190), lastSyncAt: ago(38), lastSyncBytes: 13_314_398_208, passes: 42, lastError: null, lastErrorAt: null, hasCopy: true, diskBytes: 2148 * 1024 ** 3,
+        failover: null, running: true, retryScheduled: false,
+      }
+      if (vmId) return json({ data: vmId === 'vm-103' ? rep : null })
+      return json({ data: [rep] })
+    }
     case '/api/v1/moavi/vmware': return json({ data: [vmwareDemo()] })
     case '/api/v1/moavi/vmware/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, ...c.monitor } }) }
     case '/api/v1/moavi/hardware': return json(hardwareList(en))

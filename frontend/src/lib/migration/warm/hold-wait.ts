@@ -122,11 +122,15 @@ export interface HoldTest {
 export async function awaitNextHoldPass(jobId: string, config: HoldConfig, pass?: HoldPassStats, test?: HoldTest): Promise<boolean> {
   const state = stateOf(jobId)
   let known: number | undefined
+  const holdStarted = Date.now()
   // The row is read rather than the config the pipeline started with: the
   // operator may have changed the interval since. A read that fails keeps the
   // value the job started with.
   const readInterval = async () => {
-    const own = await readJobConfig(jobId).then(c => c.syncIntervalSec, () => config.syncIntervalSec)
+    const row = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+    // MOAVI: 복제의 '지금 복제' — 이 대기가 시작된 뒤 눌렸으면 기다리지 않음 (30초 안에 다음 패스)
+    if (Date.parse(String(row.replicaSyncNowAt || "")) > holdStarted) return 0
+    const own = row.syncIntervalSec ?? config.syncIntervalSec
     const sec = await resolveSyncIntervalSec(own, config.sourceConnectionId)
     if (known !== undefined && sec !== known) {
       await appendLog(jobId, `Interval between two syncs changed from ${formatSyncInterval(known)} to ${formatSyncInterval(sec)}.`, "info").catch(() => {})

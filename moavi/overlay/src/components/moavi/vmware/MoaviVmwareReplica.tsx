@@ -1,0 +1,300 @@
+'use client'
+
+// MOAVI Proxmox 로 복제 — VMware VM 은 그대로 운영하고 Proxmox 에 꺼진 예비본을 주기적으로 맞춰 둠
+//  ReplicaDialog: 대상 클러스터·노드·스토리지(블록)·브리지·주기 → POST /api/v1/migrations { migrationType: warm, cutoverMode: manual, replica: true }
+//  ReplicaPanel: VM 화면의 'Proxmox 복제' 탭 — 상태 · 지금 복제 · 주기 · 장애 시 켜기 · 이관으로 전환 · 끝내기
+//  엔진은 웜 이관 그대로 (lib/migration/warm/replica.ts) — 전환 없이 차이만, 재시작돼도 이어서
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useEffect, useMemo, useState } from 'react'
+
+import useSWR from 'swr'
+import {
+  Alert, Box, Button, Card, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress,
+  MenuItem, TextField, Typography,
+} from '@mui/material'
+
+import { useRBAC } from '@/contexts/RBACContext'
+import { useToast } from '@/contexts/ToastContext'
+
+import { useKo } from './MoaviVmwareParts'
+import { fmtBytes } from './vmwareModel'
+
+export const REPLICA_GREEN = '#0F6E56'
+export const REPLICA_INTERVALS = [900, 1800, 3600, 7200, 14400, 28800, 43200, 86400]
+const BLOCK_TYPES = new Set(['lvm', 'lvmthin', 'zfspool', 'rbd', 'iscsidirect', 'zfs'])
+
+export type Replica = {
+  id: string; status: string; currentStep: string | null; error: string | null; progress: number | null
+  targetConnectionId: string; targetNode: string; targetStorage: string; targetVmid: number | null; syncIntervalSec: number | null
+  startedAt: string; completedAt: string | null; firstCopyAt: string | null; lastSyncAt: string | null; lastSyncBytes: number | null; passes: number
+  lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null
+  running: boolean; retryScheduled: boolean
+}
+
+const TXT = {
+  ko: {
+    title: 'Proxmox 로 복제', intro: 'VMware 의 VM 은 끄지 않습니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사합니다. Proxmox 쪽 VM 은 꺼진 채 대기합니다.',
+    cluster: '대상 클러스터', node: '대상 노드', storage: '대상 스토리지 (블록)', bridge: '네트워크 브리지', interval: '복제 주기', convert: '장애 시 켤 때 게스트 변환 (VirtIO 드라이버)',
+    every: (s: number) => (s < 3600 ? `${s / 60}분마다` : s === 86400 ? '하루에 한 번' : `${s / 3600}시간마다`), free: (s: string) => `남은 ${s}`,
+    cancel: '취소', start: '복제 시작', needs: 'ESXi·vCenter 6.5 이상, 원본 VM 에 스냅샷이 없어야 첫 복제를 시작할 수 있습니다 (CBT 사용).', noBlock: '이 노드에 블록 스토리지(LVM·ZFS·Ceph)가 없습니다',
+    none: '아직 Proxmox 복제본이 없습니다', noneHint: '복제를 시작하면 VMware 를 그대로 둔 채 Proxmox 에 예비본을 만들어 둡니다.',
+    st: { first: '첫 복제 중', protect: '보호 중', retry: '다시 시도 대기', failing: '장애 시 켜는 중', failedOver: 'Proxmox 에서 실행 중 (장애 전환)', migrated: '이관 완료', cutover: '이관 전환 중', failed: '실패', cancelled: '끝냄' } as Record<string, string>,
+    last: '마지막 복제', next: '다음 복제', copied: '마지막 복사량', target: 'Proxmox VM', ago: (s: string) => `${s} 전`, after: (s: string) => `${s} 뒤`, soon: '곧',
+    syncNow: '지금 복제', changeInterval: '주기', failover: '장애 시 Proxmox 에서 켜기', cutoverBtn: '이관으로 전환', end: '복제 끝내기', newReplica: '새로 복제',
+    failoverTitle: '장애 시 Proxmox 에서 켜기', failoverText: (t: string) => `VMware 에는 손대지 않고, 마지막 복제본(${t})으로 Proxmox VM 을 켭니다. 그 뒤의 변경은 들어 있지 않습니다.`,
+    networkDown: '네트워크 연결을 끊은 채로 켜기 (VMware VM 이 아직 살아 있으면 같은 IP 가 둘이 됩니다)', cutoverTitle: '이관으로 전환', cutoverText: 'VMware 의 VM 을 끄고, 마지막 차이까지 복사한 뒤 Proxmox 에서 켭니다. 복제가 이관으로 끝납니다.',
+    endTitle: '복제 끝내기', endText: '주기 복제를 멈춥니다.', removeTarget: 'Proxmox 쪽 예비본(VM·디스크)도 지우기', run: '실행', done: '요청했습니다',
+    err: '마지막 오류', firstCopyAt: '첫 복제', disk: '디스크',
+  },
+  en: {
+    title: 'Replicate to Proxmox', intro: 'The VMware VM keeps running. The first sync copies everything, later ones only what changed. The Proxmox VM stays powered off.',
+    cluster: 'Target cluster', node: 'Target node', storage: 'Target storage (block)', bridge: 'Network bridge', interval: 'Sync every', convert: 'Convert the guest on failover (VirtIO drivers)',
+    every: (s: number) => (s < 3600 ? `${s / 60} min` : s === 86400 ? 'once a day' : `${s / 3600} h`), free: (s: string) => `${s} free`,
+    cancel: 'Cancel', start: 'Start replica', needs: 'Needs ESXi/vCenter 6.5 or later and no snapshot on the source VM for the first copy (CBT).', noBlock: 'No block storage (LVM, ZFS, Ceph) on this node',
+    none: 'No Proxmox replica yet', noneHint: 'A replica keeps a standby copy on Proxmox while VMware keeps running.',
+    st: { first: 'First copy', protect: 'Protected', retry: 'Waiting to retry', failing: 'Failing over', failedOver: 'Running on Proxmox (failed over)', migrated: 'Migrated', cutover: 'Cutting over', failed: 'Failed', cancelled: 'Ended' } as Record<string, string>,
+    last: 'Last sync', next: 'Next sync', copied: 'Last copied', target: 'Proxmox VM', ago: (s: string) => `${s} ago`, after: (s: string) => `in ${s}`, soon: 'soon',
+    syncNow: 'Sync now', changeInterval: 'Interval', failover: 'Fail over to Proxmox', cutoverBtn: 'Turn into migration', end: 'End replica', newReplica: 'New replica',
+    failoverTitle: 'Fail over to Proxmox', failoverText: (t: string) => `Starts the Proxmox VM from the last replica (${t}) without touching VMware. Later changes are not in it.`,
+    networkDown: 'Start with network links down (two VMs with the same IP if the VMware VM is still up)', cutoverTitle: 'Turn into migration', cutoverText: 'Powers the VMware VM off, copies the last changes and starts it on Proxmox. The replica ends as a migration.',
+    endTitle: 'End replica', endText: 'Stops the periodic sync.', removeTarget: 'Also remove the copy on Proxmox (VM and disks)', run: 'Run', done: 'Requested',
+    err: 'Last error', firstCopyAt: 'First copy', disk: 'Disks',
+  },
+}
+const useL = () => TXT[useKo() ? 'ko' : 'en']
+
+const fetchJson = async (url: string) => {
+  const r = await fetch(url)
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j?.error || String(r.status))
+  return j
+}
+
+function span(ms: number, ko: boolean) {
+  const m = Math.max(0, Math.round(ms / 60000))
+  if (m < 60) return ko ? `${m}분` : `${m} min`
+  const h = Math.floor(m / 60)
+  if (h < 48) return ko ? `${h}시간 ${m % 60}분` : `${h} h ${m % 60} min`
+  return ko ? `${Math.floor(h / 24)}일` : `${Math.floor(h / 24)} d`
+}
+
+/** 상태 → 이름 · 색 */
+export function replicaPhase(r: Replica): { key: string; color: string } {
+  if (r.status === 'completed') return { key: r.currentStep === 'failover' ? 'failedOver' : 'migrated', color: r.currentStep === 'failover' ? '#A32D2D' : '#1668E3' }
+  if (r.status === 'failed') return { key: 'failed', color: '#E24B4A' }
+  if (r.status === 'cancelled') return { key: 'cancelled', color: '#888' }
+  if (r.currentStep === 'failover' || (r.currentStep === 'guest_conversion' && r.failover)) return { key: 'failing', color: '#A32D2D' }
+  if (r.status === 'cutover' || r.status === 'verify') return { key: r.failover ? 'failing' : 'cutover', color: '#1668E3' }
+  if (!r.hasCopy) return { key: 'first', color: '#1668E3' }
+  if (r.currentStep === 'replica_retry' || r.lastError) return { key: 'retry', color: '#EF9F27' }
+  return { key: 'protect', color: REPLICA_GREEN }
+}
+
+/** 복제 시작 창 */
+export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: boolean; onClose: () => void; connId: string; vm: { mor: string; name: string }; onStarted?: () => void }) {
+  const L = useL()
+  const [cluster, setCluster] = useState('')
+  const [node, setNode] = useState('')
+  const [storage, setStorage] = useState('')
+  const [bridge, setBridge] = useState('')
+  const [interval, setIntervalSec] = useState(14400)
+  const [convert, setConvert] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const conns = useSWR<any>(open ? '/api/v1/connections?type=pve' : null, fetchJson)
+  const nodes = useSWR<any>(open && cluster ? `/api/v1/connections/${encodeURIComponent(cluster)}/nodes` : null, fetchJson)
+  const storages = useSWR<any>(open && cluster ? `/api/v1/connections/${encodeURIComponent(cluster)}/storage` : null, fetchJson)
+  const nets = useSWR<any>(open && cluster && node ? `/api/v1/connections/${encodeURIComponent(cluster)}/network-choices?node=${encodeURIComponent(node)}` : null, fetchJson)
+  const clusterList: any[] = (conns.data?.data ?? []).filter((c: any) => (c.type ?? 'pve') === 'pve')
+  const nodeList: any[] = (nodes.data?.data ?? []).filter((n: any) => n.status !== 'offline')
+  const storageList = useMemo(() => (storages.data?.data ?? []).filter((s: any) => BLOCK_TYPES.has(String(s.type)) && String(s.content ?? 'images').includes('images') && (!Array.isArray(s.nodes) || !node || s.nodes.includes(node))), [storages.data, node])
+  const bridgeList: any[] = (nets.data?.data ?? []).filter((c: any) => c.kind === 'bridge' || c.kind === 'vnet' || c.kind === 'shared')
+
+  useEffect(() => { if (open && !cluster && clusterList[0]) setCluster(clusterList[0].id) }, [open, clusterList, cluster])
+  useEffect(() => { if (nodeList.length && !nodeList.some(n => (n.node ?? n.name) === node)) setNode(nodeList[0].node ?? nodeList[0].name) }, [nodeList, node])
+  useEffect(() => { if (storageList.length && !storageList.some((s: any) => s.storage === storage)) setStorage(storageList[0].storage) }, [storageList, storage])
+  useEffect(() => { if (bridgeList.length && !bridgeList.some(b => b.name === bridge)) setBridge(bridgeList.find(b => b.name === 'vmbr0')?.name ?? bridgeList[0].name) }, [bridgeList, bridge])
+
+  const start = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await fetch('/api/v1/migrations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceConnectionId: connId, sourceVmId: vm.mor, sourceVmName: vm.name, targetConnectionId: cluster, targetNode: node, targetStorage: storage, networkBridge: bridge,
+          migrationType: 'warm', cutoverMode: 'manual', syncIntervalSec: interval, replica: true, startAfterMigration: true, convertGuest: convert,
+        }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { setError(j?.error || String(r.status)); return }
+      onStarted?.()
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sel = { size: 'small' as const, fullWidth: true, select: true }
+  return (
+    <Dialog open={open} onClose={() => !busy && onClose()} maxWidth='sm' fullWidth>
+      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{L.title} — {vm.name}</DialogTitle>
+      <DialogContent>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 0.5 }}>
+          <TextField {...sel} label={L.cluster} value={cluster} onChange={e => { setCluster(e.target.value); setNode(''); setStorage(''); setBridge('') }} inputProps={{ 'data-testid': 'rep-cluster' }}>
+            {clusterList.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+          </TextField>
+          <TextField {...sel} label={L.node} value={node} onChange={e => setNode(e.target.value)}>
+            {nodeList.map(n => <MenuItem key={n.node ?? n.name} value={n.node ?? n.name}>{n.node ?? n.name}</MenuItem>)}
+          </TextField>
+          <TextField {...sel} label={L.storage} value={storage} onChange={e => setStorage(e.target.value)} helperText={storages.data && !storageList.length ? L.noBlock : ' '}>
+            {storageList.map((s: any) => <MenuItem key={s.storage} value={s.storage}>{s.storage} · {s.type}{s.avail ? ` · ${L.free(fmtBytes(Number(s.avail)))}` : ''}</MenuItem>)}
+          </TextField>
+          <TextField {...sel} label={L.bridge} value={bridge} onChange={e => setBridge(e.target.value)} helperText=' '>
+            {bridgeList.map(b => <MenuItem key={b.name} value={b.name}>{b.displayName || b.label || b.name}</MenuItem>)}
+          </TextField>
+          <TextField {...sel} label={L.interval} value={interval} onChange={e => setIntervalSec(Number(e.target.value))}>
+            {REPLICA_INTERVALS.map(s => <MenuItem key={s} value={s}>{L.every(s)}</MenuItem>)}
+          </TextField>
+          <FormControlLabel control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
+        </Box>
+        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 1, fontSize: 12, bgcolor: '#E1F5EE', color: '#085041' }}>{L.intro}</Alert>
+        <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1 }}>{L.needs}</Typography>
+        {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={busy}>{L.cancel}</Button>
+        <Button variant='contained' onClick={start} disabled={busy || !cluster || !node || !storage} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-start'>
+          {busy ? <CircularProgress size={16} color='inherit' /> : L.start}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+type Confirm = { kind: 'failover' | 'cutover' | 'end' } | null
+
+/** VM 화면의 'Proxmox 복제' 탭 */
+export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string; name: string } }) {
+  const L = useL()
+  const ko = useKo()
+  const { hasPermission } = useRBAC()
+  const { showToast } = useToast()
+  const can = hasPermission('vm.migrate')
+  const key = `/api/v1/moavi/replicas?connId=${encodeURIComponent(connId)}&vmId=${encodeURIComponent(vm.mor)}`
+  const { data, mutate, isLoading } = useSWR<{ data: Replica | null }>(key, fetchJson, { refreshInterval: 10_000 })
+  const [startOpen, setStartOpen] = useState(false)
+  const [confirm, setConfirm] = useState<Confirm>(null)
+  const [networkDown, setNetworkDown] = useState(true)
+  const [removeTarget, setRemoveTarget] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const r = data?.data ?? null
+
+  const act = async (body: Record<string, unknown>) => {
+    if (!r) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/v1/moavi/replicas/${encodeURIComponent(r.id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) { setError(j?.error || String(res.status)); return false }
+      showToast(L.done, 'success')
+      setConfirm(null)
+      void mutate()
+      return true
+    } finally {
+      setBusy(false)
+    }
+  }
+  const changeInterval = async (sec: number) => {
+    if (!r) return
+    const res = await fetch(`/api/v1/migrations/${encodeURIComponent(r.id)}/sync-interval`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ syncIntervalSec: sec }) })
+    if (res.ok) { showToast(L.done, 'success'); void mutate() } else showToast((await res.json().catch(() => ({})))?.error || String(res.status), 'error')
+  }
+
+  if (isLoading && !data) return <Box sx={{ p: 2 }}><CircularProgress size={16} /></Box>
+
+  const ended = !r || ['completed', 'failed', 'cancelled'].includes(r.status)
+  const ph = r ? replicaPhase(r) : null
+  const lastAt = r?.lastSyncAt ? Date.parse(r.lastSyncAt) : null
+  const nextIn = r && lastAt && r.syncIntervalSec ? lastAt + r.syncIntervalSec * 1000 - Date.now() : null
+  const stat = (label: string, value: string, color?: string) => (
+    <Box sx={{ bgcolor: 'action.hover', borderRadius: 1.5, px: 1.5, py: 1 }}>
+      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
+      <Typography sx={{ fontSize: 15, fontWeight: 700, color }}>{value}</Typography>
+    </Box>
+  )
+
+  return (
+    <Card variant='outlined' sx={{ borderRadius: 2, p: 1.75 }} data-testid='rep-panel'>
+      {!r || (ended && r.status !== 'completed') ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          <i className='ri-shield-check-line' style={{ fontSize: 28, color: REPLICA_GREEN }} />
+          <Box sx={{ flex: 1, minWidth: 200 }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{r ? `${L.st[ph!.key]}${r.error ? ` — ${r.error}` : ''}` : L.none}</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.noneHint}</Typography>
+          </Box>
+          {can && <Button variant='contained' onClick={() => setStartOpen(true)} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' }, textTransform: 'none' }} data-testid='rep-open'>{r ? L.newReplica : L.start}</Button>}
+        </Box>
+      ) : (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0,1fr))' }, gap: 1 }}>
+            {stat(ko ? '상태' : 'State', L.st[ph!.key], ph!.color)}
+            {stat(L.last, lastAt ? L.ago(span(Date.now() - lastAt, ko)) : '-')}
+            {stat(L.next, ended ? '-' : nextIn === null ? '-' : nextIn <= 60_000 ? L.soon : L.after(span(nextIn, ko)))}
+            {stat(L.copied, r.lastSyncBytes != null ? fmtBytes(r.lastSyncBytes) : '-')}
+          </Box>
+          {ph!.key === 'first' && <Box><LinearProgress variant='determinate' value={Math.min(100, Math.max(0, ((r.progress ?? 0) - 10) / 0.7))} sx={{ height: 6, borderRadius: 3 }} /><Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>{r.currentStep}</Typography></Box>}
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 0.5, fontSize: 12 }}>
+            {[[L.target, `${r.targetNode} · VM ${r.targetVmid ?? '-'}`], [ko ? '스토리지' : 'Storage', r.targetStorage], [L.disk, fmtBytes(r.diskBytes)], [L.firstCopyAt, r.firstCopyAt ? new Date(r.firstCopyAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-']].map(([k, v]) => (
+              <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}><Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{k}</Typography><Typography sx={{ fontSize: 12 }}>{v}</Typography></Box>
+            ))}
+          </Box>
+          {r.lastError && !ended && <Alert severity='warning' sx={{ fontSize: 12 }}>{L.err}: {r.lastError}</Alert>}
+          {can && !ended && (
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => act({ action: 'syncNow' })} startIcon={<i className='ri-refresh-line' />} sx={{ textTransform: 'none' }} data-testid='rep-sync'>{L.syncNow}</Button>
+              <TextField select size='small' label={L.changeInterval} value={r.syncIntervalSec ?? ''} onChange={e => changeInterval(Number(e.target.value))} sx={{ minWidth: 140 }}>
+                {REPLICA_INTERVALS.map(s => <MenuItem key={s} value={s}>{L.every(s)}</MenuItem>)}
+              </TextField>
+              <Box sx={{ flex: 1 }} />
+              <Button size='small' variant='outlined' color='error' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'failover' })} startIcon={<i className='ri-play-line' />} sx={{ textTransform: 'none' }} data-testid='rep-failover'>{L.failover}</Button>
+              <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'cutover' })} startIcon={<i className='ri-swap-box-line' />} sx={{ textTransform: 'none' }}>{L.cutoverBtn}</Button>
+              <Button size='small' color='inherit' disabled={busy} onClick={() => setConfirm({ kind: 'end' })} sx={{ textTransform: 'none' }}>{L.end}</Button>
+            </Box>
+          )}
+          {ended && can && <Box><Button size='small' variant='outlined' onClick={() => setStartOpen(true)} sx={{ textTransform: 'none' }}>{L.newReplica}</Button></Box>}
+        </Box>
+      )}
+
+      <ReplicaDialog open={startOpen} onClose={() => setStartOpen(false)} connId={connId} vm={vm} onStarted={() => { showToast(L.done, 'success'); void mutate() }} />
+
+      <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)} maxWidth='xs' fullWidth>
+        {confirm && r && (
+          <>
+            <DialogTitle sx={{ fontSize: 16 }}>{confirm.kind === 'failover' ? L.failoverTitle : confirm.kind === 'cutover' ? L.cutoverTitle : L.endTitle}</DialogTitle>
+            <DialogContent>
+              <Typography sx={{ fontSize: 13 }}>
+                {confirm.kind === 'failover' ? L.failoverText(r.lastSyncAt ? new Date(r.lastSyncAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-') : confirm.kind === 'cutover' ? L.cutoverText : L.endText}
+              </Typography>
+              {confirm.kind === 'failover' && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox size='small' checked={networkDown} onChange={e => setNetworkDown(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.networkDown}</Typography>} />}
+              {confirm.kind === 'end' && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox size='small' checked={removeTarget} onChange={e => setRemoveTarget(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.removeTarget}</Typography>} />}
+              {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setConfirm(null)} disabled={busy}>{L.cancel}</Button>
+              <Button variant='contained' color={confirm.kind === 'end' ? 'inherit' : confirm.kind === 'failover' ? 'error' : 'primary'} disabled={busy} data-testid='rep-confirm'
+                onClick={() => act(confirm.kind === 'failover' ? { action: 'failover', networkDown } : confirm.kind === 'cutover' ? { action: 'cutover' } : { action: 'end', removeTarget })}>
+                {busy ? <CircularProgress size={16} color='inherit' /> : L.run}
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
+    </Card>
+  )
+}

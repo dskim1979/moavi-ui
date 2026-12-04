@@ -1,0 +1,43 @@
+// MOAVI Proxmox 로 복제 — 복제 작업 찾기 (?connId=&vmId= 이면 그 VMware VM 의 마지막 복제, 없으면 전체)
+//  복제 = 웜 이관을 전환 없이 계속 (lib/migration/warm/replica.ts). 시작은 POST /api/v1/migrations { replica: true }
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/replicas/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { NextResponse } from 'next/server'
+
+import { getSessionPrisma } from '@/lib/tenant'
+import { checkPermission, PERMISSIONS } from '@/lib/rbac'
+import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
+import { isReplicaResumeScheduled, isReplicaRunning } from '@/lib/migration/warm/replica'
+
+export const runtime = 'nodejs'
+
+/** 화면에 보낼 모양 (원본 VM 구성 같은 큰 것은 빼고) */
+function replicaView(j: any) {
+  const c = (j.config ?? {}) as Record<string, any>
+  const st = c.replicaState ?? {}
+  return {
+    id: j.id, status: j.status, currentStep: j.currentStep, error: j.error, progress: j.progress,
+    sourceConnectionId: j.sourceConnectionId, sourceVmId: j.sourceVmId, sourceVmName: j.sourceVmName,
+    targetConnectionId: c.targetConnectionId, targetNode: c.targetNode, targetStorage: c.targetStorage, targetVmid: j.targetVmid ?? st.targetVmid ?? null,
+    syncIntervalSec: c.syncIntervalSec ?? null, startedAt: j.startedAt, completedAt: j.completedAt,
+    firstCopyAt: st.firstCopyAt ?? null, lastSyncAt: st.lastSyncAt ?? null, lastSyncBytes: st.lastSyncBytes ?? null, passes: st.passes ?? 0,
+    lastError: st.lastError ?? null, lastErrorAt: st.lastErrorAt ?? null, hasCopy: Array.isArray(st.disks) && st.disks.length > 0,
+    diskBytes: Array.isArray(st.disks) ? st.disks.reduce((s: number, d: any) => s + (d.capacityBytes || 0), 0) : Number(j.totalBytes ?? 0),
+    failover: c.replicaFailover ?? null, running: isReplicaRunning(j.id), retryScheduled: isReplicaResumeScheduled(j.id),
+  }
+}
+
+export async function GET(req: Request) {
+  const denied = await checkPermission(PERMISSIONS.VM_MIGRATE)
+  if (denied) return denied
+  const prisma = await getSessionPrisma()
+  const url = new URL(req.url)
+  const connId = url.searchParams.get('connId'), vmId = url.searchParams.get('vmId')
+  const rows = await prisma.migrationJob.findMany({
+    where: scopedJobWhere({ ...(connId && { sourceConnectionId: connId }), ...(vmId && { sourceVmId: vmId }) }, await migrateScope()) as any,
+    orderBy: { startedAt: 'desc' },
+    take: connId && vmId ? 20 : 300,
+  })
+  const replicas = rows.filter(r => (r.config as any)?.replica === true).map(replicaView)
+  return NextResponse.json({ data: connId && vmId ? replicas[0] ?? null : replicas })
+}

@@ -1,0 +1,31 @@
+// MOAVI: Proxmox 로 복제 — 복제 상태의 모양과 '예비본이 있는가' (가벼운 모듈: orphan-sweep 이 씀)
+// 이 파일은 MOAVI 가 더한 것 (frontend 에 직접, overlay 아님).
+
+import type { EsxiVmConfig } from "@/lib/vmware/soap"
+
+export type ReplicaDisk = { deviceKey: number; volumeId: string; storage: string; bus?: string; options?: Record<string, any>; changeId: string; capacityBytes: number }
+
+export type ReplicaState = {
+  version: 1
+  targetVmid: number
+  disks: ReplicaDisk[]
+  /** 원본 VM 구성 (남긴 디스크만) — 장애 시 켜기가 원본 없이 Proxmox VM 을 꾸미는 데 씀 */
+  vmConfig: EsxiVmConfig
+  cbtEnabledByUs: boolean
+  copyRateBytesPerSec?: number
+  firstCopyAt?: string
+  lastSyncAt?: string
+  lastSyncBytes?: number
+  passes?: number
+  lastError?: string | null
+  lastErrorAt?: string | null
+}
+
+/** 예비본으로 쓸 수 있는 상태 (전체 복사가 한 번은 끝남) */
+export const hasReplicaCopy = (c: Record<string, any> | null | undefined): boolean =>
+  !!c && c.replica === true && !!c.replicaState && Array.isArray(c.replicaState.disks) && c.replicaState.disks.length > 0
+
+/** 복제 작업들만 골라냄 (orphan-sweep 이 실패로 만들면 안 되는 것) */
+export function isResumableReplica(config: unknown): boolean {
+  return hasReplicaCopy(config as Record<string, any>)
+}
