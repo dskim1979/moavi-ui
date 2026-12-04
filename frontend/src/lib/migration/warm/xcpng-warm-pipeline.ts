@@ -553,7 +553,7 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
         throughput = r.bytes > 0 ? r.bytes / dsec : throughput
         await appendLog(jobId, `Delta pass ${pass + 1}: ${(r.bytes / 1048576).toFixed(1)} MB`)
         const decision = decideNextPass(pass, { deltaBytes: r.bytes, throughputBytesPerSec: throughput }, cfg)
-        await updateJob(jobId, "delta_sync", { currentStep: `delta_${pass + 1}`, projectedDowntimeSec: decision.projectedDowntimeSec, progress: Math.round(deltaWindow.rangeEnd) })
+        await updateJob(jobId, "delta_sync", { currentStep: replica ? "replica_idle" : `delta_${pass + 1}`, projectedDowntimeSec: decision.projectedDowntimeSec, progress: Math.round(deltaWindow.rangeEnd) }) // MOAVI: 복제는 패스가 끝나면 다음 예약까지 쉼 (replica_idle) — 화면이 '복제 중' 과 '보호 중' 을 가름
         if (decision.action === "cutover") break
         if (decision.action === "operator-gate") { await awaitOperatorCutover(jobId, decision.projectedDowntimeSec, budget, maxPasses, { floorSec: cfg.shutdownSec + cfg.bootSec }); operatorCutover = true; break }
         if (cutoverMode === "manual" && !(await awaitNextHoldPass(jobId, config, { durationSec: dsec, deltaBytes: r.bytes, throughputBytesPerSec: copyRateBytesPerSec, budgetSec: budget, fixedDowntimeSec: cfg.shutdownSec + cfg.bootSec + verifySec }, migrationTest))) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true; break }

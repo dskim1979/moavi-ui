@@ -897,7 +897,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
         throughput = deltaBytes > 0 ? deltaBytes / dsec : throughput
         await appendLog(jobId, `Delta pass ${pass + 1}: ${(deltaBytes / 1048576).toFixed(1)} MB`)
         const decision = decideNextPass(pass, { deltaBytes, throughputBytesPerSec: throughput }, cfg)
-        await updateJob(jobId, "delta_sync", { currentStep: `delta_${pass + 1}`, projectedDowntimeSec: decision.projectedDowntimeSec, progress: Math.round(deltaWindow.rangeEnd) })
+        await updateJob(jobId, "delta_sync", { currentStep: replica ? "replica_idle" : `delta_${pass + 1}`, projectedDowntimeSec: decision.projectedDowntimeSec, progress: Math.round(deltaWindow.rangeEnd) }) // MOAVI: 복제는 패스가 끝나면 다음 예약까지 쉼 (replica_idle) — 화면이 '복제 중' 과 '보호 중' 을 가름
         if (decision.action === "cutover") break
         if (decision.action === "operator-gate") {
           await awaitOperatorCutover(jobId, decision.projectedDowntimeSec, budget, maxPasses, { floorSec: cfg.shutdownSec + cfg.bootSec + verifySec })

@@ -2,12 +2,11 @@
 
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useEffect, useState } from 'react'
-import { Box, Card, CardContent, Typography, Stack, Chip, LinearProgress, alpha, useTheme } from '@mui/material'
+import { Box, Card, CardContent, Typography, Stack, Chip, Collapse, alpha, useTheme } from '@mui/material'
 import { PieChart, Pie, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 import PagedRows from '@/components/ui/PagedRows'
-import MigrationVmGlyph from '@/components/migration/MigrationVmGlyph'
-import { replicaRowSummary, useReplicaMap } from '@/components/moavi/vmware/MoaviVmwareReplica' // MOAVI: 복제 작업은 보호 상태로
+import MoaviMigrationStatus from '@/components/moavi/vmware/MoaviMigrationStatus' // MOAVI: 이관·복제 현황 (복제 보호 · 진행 중 이관 · 기록)
 import { useKo } from '@/components/moavi/vmware/MoaviVmwareParts'
 
 type ExternalHypervisor = {
@@ -68,17 +67,21 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
   const [recentJobs, setRecentJobs] = useState<MigrationJob[]>([])
 
   useEffect(() => {
-    fetch('/api/v1/migrations')
+    // MOAVI: 진행 중 이관·복제를 보여 주므로 15초마다 다시 읽음
+    const load = () => fetch('/api/v1/migrations')
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         // Every job, paged below: an older migration stays reachable.
-        setRecentJobs(d?.data || [])
+        if (d?.data) setRecentJobs(d.data)
       })
       .catch(() => {})
+    load()
+    const t = setInterval(load, 15_000)
+    return () => clearInterval(t)
   }, [])
-  // MOAVI: Proxmox 로 복제 작업 — 이관처럼 단계·% 가 아니라 '보호 중 · 다음 복제 …'
+  // MOAVI: 원본 하이퍼바이저 집계(원래 맨 위)는 접어 둠 — 위에는 이관·복제 현황
   const moaviKo = useKo()
-  const replicaMap = useReplicaMap(recentJobs.some(j => (j as any).config?.replica === true))
+  const [showSources, setShowSources] = useState(false)
 
   const totalHypervisors = externalHypervisors.length
   const allVms = externalHypervisors.flatMap(h => h.vms ?? [])
@@ -161,6 +164,14 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
 
   return (
     <Box sx={{ p: 3 }}>
+      <MoaviMigrationStatus jobs={recentJobs as any} hypervisors={externalHypervisors} />
+      <Stack direction="row" alignItems="center" spacing={1} onClick={() => setShowSources(v => !v)} data-testid="moavi-sources-toggle"
+        sx={{ mt: 3, mb: 1.5, cursor: 'pointer', userSelect: 'none', color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+        <i className={showSources ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} style={{ fontSize: 18 }} />
+        <Typography variant="subtitle2" fontWeight={600}>{moaviKo ? '원본 하이퍼바이저' : 'Source hypervisors'}</Typography>
+        <Typography variant="caption">{moaviKo ? `${totalHypervisors}곳 · VM ${totalVms}대` : `${totalHypervisors} · ${totalVms} VMs`}</Typography>
+      </Stack>
+      <Collapse in={showSources}>
       {/* KPI row */}
       <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
         <Card variant="outlined" sx={{ flex: 1, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.04) }}>
@@ -443,101 +454,8 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
         }}</PagedRows>
       </Stack>
 
-      {/* Recent Migrations */}
-      {recentJobs.length > 0 && (
-        <>
-          <Typography variant="subtitle2" fontWeight={600} sx={{ mt: 3, mb: 1.5 }}>
-            <MT>Recent Migrations</MT>
-          </Typography>
-          <Stack spacing={1}>
-            <PagedRows items={recentJobs} testId="migration-recent-pagination">{job => {
-              const statusColor = job.status === 'completed' ? theme.palette.success.main
-                : job.status === 'failed' ? theme.palette.error.main
-                : job.status === 'cancelled' ? theme.palette.warning.main
-                : theme.palette.info.main
-              const isActive = job.status === 'transferring' || job.status === 'preflight' || job.status === 'creating_vm' || job.status === 'configuring' || job.status === 'pending'
-                // Warm migration (CBT) phases
-                || job.status === 'planning' || job.status === 'enabling_cbt' || job.status === 'preparing_disks' || job.status === 'full_copy' || job.status === 'delta_sync' || job.status === 'awaiting_cutover' || job.status === 'cutover' || job.status === 'verify'
-                // Post-migration qcow2 conversion, shared by every pipeline (#595)
-                || job.status === 'converting_disks'
-              const duration = job.startedAt && job.completedAt
-                ? Math.round((new Date(job.completedAt).getTime() - new Date(job.startedAt).getTime()) / 1000)
-                : null
-              const formatDuration = (s: number) => s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`
-              const rep = (job as any).config?.replica === true && replicaMap.get(job.id) ? replicaRowSummary(replicaMap.get(job.id)!, moaviKo) : null
-
-              return (
-                <Card key={job.id} variant="outlined" sx={{ borderRadius: 2, borderColor: isActive ? alpha(statusColor, 0.4) : undefined }}>
-                  <CardContent sx={{ py: 1.25, px: 2, '&:last-child': { pb: 1.25 } }}>
-                    <Stack direction="row" alignItems="center" spacing={1.5}>
-                      <MigrationVmGlyph hostType={externalHypervisors.find(h => h.id === job.sourceConnectionId)?.type} status={job.status} size={18} />
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.25 }}>
-                          <Typography variant="body2" fontWeight={600} noWrap>
-                            {job.sourceVmName || (job as any).sourceVmId || 'Unknown VM'}
-                          </Typography>
-                          {/* MOAVI: Proxmox 로 복제 작업은 이관과 구분 (원본은 그대로, 예비본) */}
-                          {(job as any).config?.replica === true && (
-                            <Box component="span" sx={{ fontSize: 10.5, fontWeight: 700, px: 0.75, py: 0.1, borderRadius: 1, bgcolor: '#E1F5EE', color: '#085041', flexShrink: 0 }}>Proxmox 복제</Box>
-                          )}
-                          <i className="ri-arrow-right-line" style={{ fontSize: 12, opacity: 0.3 }} />
-                          <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap>
-                            {job.targetNode}{job.targetVmid ? ` (VM ${job.targetVmid})` : ''}
-                          </Typography>
-                        </Stack>
-                        {rep?.line && (
-                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11 }} noWrap component="div">{rep.line}</Typography>
-                        )}
-                        {(rep ? rep.progress != null : isActive) && (
-                          <LinearProgress
-                            variant="determinate"
-                            value={rep?.progress ?? job.progress}
-                            sx={{
-                              height: 3,
-                              borderRadius: 2,
-                              bgcolor: alpha(statusColor, 0.12),
-                              '& .MuiLinearProgress-bar': { bgcolor: statusColor, borderRadius: 2 },
-                            }}
-                          />
-                        )}
-                        {job.status === 'failed' && job.error && (
-                          <Typography variant="caption" sx={{ color: 'error.main', fontSize: 10 }} noWrap>
-                            {job.error.substring(0, 100)}
-                          </Typography>
-                        )}
-                      </Box>
-                      <Stack alignItems="flex-end" sx={{ flexShrink: 0 }}>
-                        <Chip
-                          label={rep?.label ?? job.status}
-                          size="small"
-                          sx={{
-                            height: 18,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            bgcolor: alpha(rep?.color ?? statusColor, 0.12),
-                            color: rep?.color ?? statusColor,
-                            border: 'none',
-                          }}
-                        />
-                        {duration != null && (
-                          <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: 10, mt: 0.25 }}>
-                            {formatDuration(duration)}
-                          </Typography>
-                        )}
-                        {(rep ? rep.progress != null : isActive) && (
-                          <Typography variant="caption" sx={{ color: statusColor, fontSize: 10, fontWeight: 600, mt: 0.25 }}>
-                            {rep?.progress ?? job.progress}%
-                          </Typography>
-                        )}
-                      </Stack>
-                    </Stack>
-                  </CardContent>
-                </Card>
-              )
-            }}</PagedRows>
-          </Stack>
-        </>
-      )}
+      </Collapse>
+      {/* MOAVI: 원래 'Recent Migrations' 목록은 위 이관·복제 현황의 '최근 기록' 으로 */}
     </Box>
   )
 }

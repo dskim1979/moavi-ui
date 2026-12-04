@@ -1402,15 +1402,22 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
       const vmId = url.searchParams.get('vmId')
       const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
       const rep = {
-        id: 'demo-replica-103', status: 'delta_sync', currentStep: 'delta_42', error: null, progress: 90, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103', sourceVmName: 'legacy-oracle-db',
+        id: 'demo-replica-103', status: 'delta_sync', currentStep: 'replica_idle', error: null, progress: 90, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103', sourceVmName: 'legacy-oracle-db',
         targetConnectionId: 'demo-pve-cluster-001', targetNode: 'pve-node-08', targetStorage: 'ceph-vm', targetVmid: 9103, syncIntervalSec: 3600, startedAt: ago(60 * 24 * 7), completedAt: null,
         firstCopyAt: ago(60 * 24 * 7 - 190), lastSyncAt: ago(38), lastSyncBytes: 13_314_398_208, passes: 42, lastError: null, lastErrorAt: null, hasCopy: true, diskBytes: 2148 * 1024 ** 3,
         failover: null, running: true, retryScheduled: false,
         schedule: { kind: 'daily', times: ['02:00', '14:00'], tz: 'Asia/Seoul' },
         nextRunAt: (() => { const t = new Date(); const kst = new Date(t.getTime() + 9 * 3_600_000); const h = kst.getUTCHours(); const next = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), h < 2 ? 2 : h < 14 ? 14 : 26, 0) - 9 * 3_600_000); return next.toISOString() })(),
       }
-      if (vmId) return json({ data: vmId === 'vm-103' ? rep : null })
-      return json({ data: [rep] })
+      // legacy-erp-01 — 4시간마다, 마지막 패스가 실패해 다시 시도 대기 (예비본은 마지막 성공 그대로)
+      const rep2 = {
+        ...rep, id: 'demo-replica-101', currentStep: 'replica_retry', sourceVmId: 'vm-101', sourceVmName: 'legacy-erp-01', targetNode: 'pve-node-04', targetVmid: 9101,
+        startedAt: ago(60 * 24 * 3), firstCopyAt: ago(60 * 24 * 3 - 25), lastSyncAt: ago(60 * 5 + 12), lastSyncBytes: 2_254_857_830, passes: 17, diskBytes: 220 * 1024 ** 3,
+        lastError: en ? 'Lost the connection to ESXi port 902 (NBD) during the copy' : '복사 중 ESXi 902 포트(NBD) 연결이 끊어졌습니다', lastErrorAt: ago(12), retryScheduled: true,
+        schedule: { kind: 'every', hours: 4 }, nextRunAt: new Date(Date.now() + 18 * 60_000).toISOString(),
+      }
+      if (vmId) return json({ data: vmId === 'vm-103' ? rep : vmId === 'vm-101' ? rep2 : null })
+      return json({ data: [rep, rep2] })
     }
     case '/api/v1/moavi/hv': return json({ data: [vmwareDemo()] })
     case '/api/v1/moavi/hv/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, type: 'vmware', ...c.monitor } }) }

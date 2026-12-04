@@ -310,7 +310,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
 
 const STEP_KO: Record<string, string> = {
   pending: '대기', replica_waiting: '첫 예약 시각 대기', planning: '준비 (원본·대상 확인)', enabling_cbt: '변경 추적(CBT) 켜기 · Proxmox VM 만들기',
-  preparing_disks: 'Proxmox 디스크 준비', full_copy: '전체 복사', delta_sync: '차이 복사', replica_retry: '다시 시도 대기', catch_up: '마지막 차이 복사',
+  preparing_disks: 'Proxmox 디스크 준비', full_copy: '전체 복사', delta_sync: '차이 복사', replica_retry: '다시 시도 대기', replica_idle: '다음 예약까지 대기', delta: '차이 복사', catch_up: '마지막 차이 복사',
   cutover: '전환', verify: '확인', guest_conversion: '게스트 변환', failover: 'Proxmox 에서 켜기', converting_disks: '디스크 변환',
 }
 export const stepLabel = (step: string | null | undefined, ko: boolean) => {

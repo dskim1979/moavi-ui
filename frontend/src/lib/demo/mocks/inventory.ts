@@ -834,6 +834,23 @@ function migrationJob(def: typeof MIGRATION_DEFS[number]): any {
 
 const migrationJobs = () => MIGRATION_DEFS.map(migrationJob).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 
+// MOAVI: 데모의 Proxmox 로 복제 작업 2개 (legacy-oracle-db 보호 중, legacy-erp-01 다시 시도 대기) — /api/v1/moavi/replicas 데모와 같은 id
+function replicaJobs(): any[] {
+  const iso = (ageH: number) => new Date((hourBucket() - Math.round(ageH * HOUR)) * 1000).toISOString()
+  const base = (id: string, vm: string, name: string, node: string, vmid: number, ageH: number, step: string) => ({
+    id, tenantId: 'default', sourceConnectionId: ESXI, sourceVmId: vm, sourceVmName: name, sourceHost: 'esxi-02.demo.local',
+    targetConnectionId: PROD, targetNode: node, targetStorage: 'ceph-vm', targetVmid: vmid,
+    config: { migrationType: 'warm', sourceType: 'vmware', replica: true, cutoverMode: 'manual', targetNode: node, targetStorage: 'ceph-vm' },
+    status: 'delta_sync', currentStep: step, progress: 90, totalDisks: 2, currentDisk: 1, bytesTransferred: null, totalBytes: null, transferSpeed: null,
+    projectedDowntimeSec: null, cutoverRequestedAt: null, forcePowerOffRequestedAt: null, rootChoice: null, error: null,
+    createdAt: iso(ageH), startedAt: iso(ageH), completedAt: null,
+  })
+  return [
+    base('demo-replica-103', 'vm-103', 'legacy-oracle-db', 'pve-node-08', 9103, 7 * 24, 'replica_idle'),
+    base('demo-replica-101', 'vm-101', 'legacy-erp-01', 'pve-node-04', 9101, 3 * 24, 'replica_retry'),
+  ]
+}
+
 // Same aggregation as lib/migration/migration-stats aggregateMigrationStats.
 function migrationStats(): any {
   const stats = { completed: 0, failed: 0, cancelled: 0, queued: 0, inProgress: 0, bytesTransferred: 0 } as Record<string, number>
@@ -1167,7 +1184,8 @@ const GET_ROUTES: [RegExp, Handler][] = [
     const conn = url.searchParams.get('sourceConnectionId')
 
     return {
-      data: migrationJobs()
+      // MOAVI: Proxmox 로 복제 작업도 목록에 (이관·복제 현황 화면) — 자세한 상태는 /api/v1/moavi/replicas 데모
+      data: [...migrationJobs(), ...replicaJobs()]
         .filter(j => (!vm || j.sourceVmId === vm) && (!conn || j.sourceConnectionId === conn))
         .map(({ logs: _logs, ...job }) => job),
     }
