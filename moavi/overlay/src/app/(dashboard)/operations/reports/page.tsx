@@ -23,7 +23,7 @@ import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import { usePVEConnections } from '@/hooks/useConnections'
 import { REPORT_DETAILS, REPORT_STYLES, REPORT_TYPES, typeText } from '@/lib/moavi/reports/html'
 
-type TypeKey = 'ops' | 'resource' | 'asset'
+type TypeKey = 'ops' | 'resource' | 'asset' | 'sizing'
 type StyleKey = keyof typeof REPORT_STYLES
 type DetailKey = keyof typeof REPORT_DETAILS
 
@@ -31,6 +31,7 @@ const TYPE_ICONS: Record<TypeKey, string> = {
   ops: 'ri-file-list-3-line',
   resource: 'ri-bar-chart-box-line',
   asset: 'ri-server-line',
+  sizing: 'ri-cpu-line',
 }
 
 const META_KEY = 'moavi-report-meta'
@@ -44,6 +45,8 @@ const TEXT = {
     presets: ['이번 달', '지난 달', '최근 7일', '최근 30일', '지난 분기', '올해'],
     period: '보고 기간 및 대상', from: '시작일', to: '종료일', clusters: '대상 클러스터', allClusters: '전체 클러스터',
     assetNote: '가상서버 대장은 기간과 관계없이 생성 시점의 현황을 담습니다.',
+    sizing: '사이징 기준', headroom: '여유 (%)', nPlus: '장애 대비 노드 (N+)', nodeCores: '새 노드 코어', nodeMem: '새 노드 메모리 (GB)', nodeAuto: '비우면 지금 가장 큰 노드',
+    sizingNote: 'MOAVI 가 1분마다(IOPS 는 5분마다) 모아 둔 기록으로 만듭니다. 기록은 1시간 단위로 400일, 5분 단위로 35일 보관합니다.',
     meta: '작성 정보', metaNote: '(선택 · 이 브라우저에 기억됩니다)',
     org: '기관명', orgPh: '예: ○○시청', dept: '부서명', deptPh: '예: 정보통신과', author: '작성자', authorPh: '예: 홍길동 주무관',
     contact: '연락처', contactPh: '예: 02-000-0000', cls: '보안 등급 표시', clsNone: '표시 안 함', clsList: ['대외비', '내부용', '비공개'],
@@ -61,6 +64,8 @@ const TEXT = {
     presets: ['This month', 'Last month', 'Last 7 days', 'Last 30 days', 'Last quarter', 'This year'],
     period: 'Period and scope', from: 'From', to: 'To', clusters: 'Clusters', allClusters: 'All clusters',
     assetNote: 'The VM inventory shows the state at the time it is generated, regardless of the period.',
+    sizing: 'Sizing basis', headroom: 'Headroom (%)', nPlus: 'Spare nodes (N+)', nodeCores: 'New node cores', nodeMem: 'New node memory (GB)', nodeAuto: 'empty: the largest current node',
+    sizingNote: 'Built from what MOAVI records every minute (IOPS every 5 minutes). History is kept hourly for 400 days and at 5 minutes for 35 days.',
     meta: 'Report details', metaNote: '(optional · remembered in this browser)',
     org: 'Organization', orgPh: 'e.g. City Hall', dept: 'Department', deptPh: 'e.g. IT Division', author: 'Prepared by', authorPh: 'e.g. Jane Doe',
     contact: 'Contact', contactPh: 'e.g. +82-2-000-0000', cls: 'Classification mark', clsNone: 'None', clsList: ['Confidential', 'Internal', 'Restricted'],
@@ -139,6 +144,8 @@ export default function MoaviReportsPage() {
   const [style, setStyle] = useState<StyleKey>('public')
   const [detail, setDetail] = useState<DetailKey>('full')
   const [meta, setMeta] = useState({ org: '', dept: '', author: '', contact: '', classification: '' })
+  // 사이징 기준 (여유 %, N+, 새 노드 한 대 사양 — 비우면 지금 가장 큰 노드)
+  const [sizing, setSizing] = useState({ headroom: '30', nPlus: '1', nodeCores: '', nodeMemGiB: '' })
   const [downloading, setDownloading] = useState<'' | DownloadFormat>('')
   const [error, setError] = useState('')
   const [preview, setPreview] = useState('')
@@ -156,7 +163,7 @@ export default function MoaviReportsPage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     const tp = q.get('type')
-    if (tp === 'ops' || tp === 'resource' || tp === 'asset') setType(tp)
+    if (tp === 'ops' || tp === 'resource' || tp === 'asset' || tp === 'sizing') setType(tp)
     const f = q.get('from')
     const t = q.get('to')
     if (f && /^\d{4}-\d{2}-\d{2}$/.test(f)) setFrom(f)
@@ -195,7 +202,8 @@ export default function MoaviReportsPage() {
   }
 
   const invalid = !from || !to || from > to
-  const body = useMemo(() => ({ type, from, to, connectionIds: connIds, meta, locale, style, detail }), [type, from, to, connIds, meta, locale, style, detail])
+  const sizingBody = useMemo(() => ({ headroom: Number(sizing.headroom) || 0, nPlus: Number(sizing.nPlus) || 0, nodeCores: Number(sizing.nodeCores) || 0, nodeMemGiB: Number(sizing.nodeMemGiB) || 0 }), [sizing])
+  const body = useMemo(() => ({ type, from, to, connectionIds: connIds, meta, locale, style, detail, ...(type === 'sizing' ? { sizing: sizingBody } : {}) }), [type, from, to, connIds, meta, locale, style, detail, sizingBody])
   const ph = style === 'corporate' && locale === 'ko' ? { ...L, ...CORP_PH } : L
   const label = (o: { label: string; desc: string; en: { label: string; desc: string } }) => (locale === 'en' ? o.en : o)
 
@@ -254,7 +262,7 @@ export default function MoaviReportsPage() {
           {(Object.keys(REPORT_TYPES) as TypeKey[]).map(k => {
             const on = type === k
             return (
-              <Grid size={{ xs: 12, md: 4 }} key={k}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={k}>
                 <Card variant='outlined' sx={{ height: '100%', borderColor: on ? 'primary.main' : 'divider', borderWidth: on ? 2 : 1, bgcolor: on ? 'action.selected' : undefined }}>
                   <CardActionArea onClick={() => setType(k)} sx={{ height: '100%', p: 2, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', gap: 1.5 }}>
                     <Box sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: 1.5, display: 'grid', placeItems: 'center',
@@ -319,6 +327,22 @@ export default function MoaviReportsPage() {
                 </Grid>
                 {type === 'asset' && (
                   <Typography variant='caption' color='text.secondary'>{L.assetNote}</Typography>
+                )}
+                {type === 'sizing' && (
+                  <>
+                    <Typography variant='subtitle2' sx={{ fontWeight: 700, mt: 0.5 }}>{L.sizing}</Typography>
+                    <Grid container spacing={1.5}>
+                      {([['headroom', L.headroom, 0, 200], ['nPlus', L.nPlus, 0, 4], ['nodeCores', L.nodeCores, 0, 1024], ['nodeMemGiB', L.nodeMem, 0, 65536]] as const).map(([k, lab, min, max]) => (
+                        <Grid size={{ xs: 6 }} key={k}>
+                          <TextField fullWidth size='small' type='number' label={lab} value={sizing[k]} data-testid={`sizing-${k}`}
+                            placeholder={k === 'nodeCores' || k === 'nodeMemGiB' ? L.nodeAuto : undefined}
+                            onChange={e => setSizing(s => ({ ...s, [k]: e.target.value }))}
+                            slotProps={{ inputLabel: { shrink: true }, htmlInput: { min, max } }} />
+                        </Grid>
+                      ))}
+                    </Grid>
+                    <Typography variant='caption' color='text.secondary'>{L.sizingNote}</Typography>
+                  </>
                 )}
 
                 <Divider sx={{ my: 0.5 }} />

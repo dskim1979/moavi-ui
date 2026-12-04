@@ -26,6 +26,12 @@ export const REPORT_TYPES = {
     desc: 'CPU·메모리·스토리지 사용률과 할당률, 증설 필요 여부 검토',
     en: { title: 'Resource Usage and Capacity Review', short: 'Resource usage', desc: 'CPU, memory and storage usage and allocation, with an expansion review' },
   },
+  sizing: {
+    title: '가상서버 자원 사용 분석 및 하드웨어 사이징',
+    short: '자원 사용·사이징',
+    desc: 'VM·노드·클러스터의 실제 CPU·메모리·IOPS·대역폭(평균·p95·최대)과 동시 사용 최대로 본 권장 하드웨어 사양',
+    en: { title: 'VM Resource Usage Analysis and Hardware Sizing', short: 'Usage and sizing', desc: 'Actual CPU, memory, IOPS and bandwidth of VMs, nodes and clusters (average, p95, peak) and the hardware the concurrent peak calls for' },
+  },
   asset: {
     title: '가상서버 자원 현황(대장)',
     short: '가상서버 대장',

@@ -467,15 +467,15 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "open_report",
-    description: "한국형 보고서 화면을 조건을 채워 연다 (사용자가 보고서·보고를 요청할 때). type: ops(운영 현황 보고), resource(자원 사용 현황 및 증설 검토), asset(가상서버 대장). 날짜는 YYYY-MM-DD.",
+    description: "한국형 보고서 화면을 조건을 채워 연다 (사용자가 보고서·보고를 요청할 때). type: ops(운영 현황 보고), resource(자원 사용 현황 및 증설 검토), asset(가상서버 대장), sizing(VM 자원 사용 분석·하드웨어 사이징 — p95·동시 최대·IOPS·대역폭). 날짜는 YYYY-MM-DD.",
     parameters: {
       type: "object",
-      properties: { type: { type: "string", enum: ["ops", "resource", "asset"] }, from: { type: "string" }, to: { type: "string" } },
+      properties: { type: { type: "string", enum: ["ops", "resource", "asset", "sizing"] }, from: { type: "string" }, to: { type: "string" } },
       required: ["type"],
     },
     label: (a, en) => `${en ? "Preparing report" : "보고서 준비"} (${REPORT_TYPES[a?.type as keyof typeof REPORT_TYPES] ? typeText(a.type, en ? "en" : "ko").short : a?.type})`,
     run: async (_ctx, a) => {
-      const type = ["ops", "resource", "asset"].includes(a?.type) ? a.type : "ops"
+      const type = ["ops", "resource", "asset", "sizing"].includes(a?.type) ? a.type : "ops"
       const q = new URLSearchParams({ type })
       if (/^\d{4}-\d{2}-\d{2}$/.test(a?.from || "")) q.set("from", a.from)
       if (/^\d{4}-\d{2}-\d{2}$/.test(a?.to || "")) q.set("to", a.to)

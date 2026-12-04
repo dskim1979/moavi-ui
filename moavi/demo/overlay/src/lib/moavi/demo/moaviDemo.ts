@@ -497,7 +497,7 @@ function reportData(body: any, en: boolean) {
   const now = Date.now()
   const from = kst(body?.from) ?? now - 30 * DAY
   const to = (kst(body?.to) ?? now) + DAY
-  const type = ['ops', 'resource', 'asset'].includes(body?.type) ? body.type : 'ops'
+  const type = ['ops', 'resource', 'asset', 'sizing'].includes(body?.type) ? body.type : 'ops'
   const cluster = clusterName()
   const nodes = demoNodes().map((n: any, i: number) => {
     const cpuAvg = 12 + rnd(i + 1) * 45
@@ -561,6 +561,7 @@ function reportData(body: any, en: boolean) {
           })),
         }
       : null,
+    sizing: type === 'sizing' ? sizingDemo(body, from, to, nodes, vms, cluster) : null,
     errors: [],
     locale: en ? 'en' : 'ko',
     style: body?.style === 'corporate' ? 'corporate' : 'public',
@@ -568,6 +569,95 @@ function reportData(body: any, en: boolean) {
   }
 }
 
+
+// 자원 사용·사이징 보고서 자료 (엔진 usage/sizing.ts 와 같은 모양) — 업무 시간에 몰리는 모양, 02시 백업
+function sizingDemo(body: any, from: number, to: number, nodes: any[], vms: any[], cluster: string) {
+  const GiB = 1024 ** 3
+  const headroom = Number.isFinite(Number(body?.sizing?.headroom)) && body?.sizing?.headroom !== '' ? Math.min(200, Math.max(0, Number(body.sizing.headroom))) : 30
+  const nPlus = Number.isFinite(Number(body?.sizing?.nPlus)) && body?.sizing?.nPlus !== '' ? Math.min(4, Math.max(0, Number(body.sizing.nPlus))) : 1
+  const shape = (h: number) => (h >= 9 && h <= 18 ? 0.55 + 0.35 * Math.sin(((h - 9) / 9) * Math.PI) : h === 2 ? 0.5 : 0.18)
+  const capCpu = nodes.reduce((a, n) => a + (n.cpuCores || 0), 0)
+  const capMem = nodes.reduce((a, n) => a + (n.memTotal || 0), 0)
+  const running = vms.filter(v => v.status === 'running' && !v.template)
+  const st = (avg: number, p95: number, max: number) => ({ avg, p95, max })
+  const vmRows = running.map((v, i) => {
+    const busy = 0.08 + rnd(i + 7) * 0.55
+    const cpu = st(v.cpus * busy * 0.45, Math.min(v.cpus, v.cpus * busy * 1.25), Math.min(v.cpus, v.cpus * Math.min(1, busy * 1.6 + 0.05)))
+    const hostView = rnd(i + 17) < 0.15
+    const mfrac = hostView ? 0.985 : 0.3 + rnd(i + 27) * 0.6
+    const mem = st(v.mem * mfrac * 0.9, v.mem * mfrac, v.mem * Math.min(1, mfrac * 1.04))
+    const io = 40 + rnd(i + 37) * 1800
+    const h = 1 + headroom / 100
+    const vcpu = Math.max(1, Math.ceil(cpu.p95 * h))
+    const memGiB = Math.max(1, Math.ceil((mem.p95 * h) / GiB))
+    const advice = {
+      vcpu, memGiB,
+      cpu: vcpu <= v.cpus / 2 && v.cpus > 1 ? 'down' : cpu.p95 >= 0.85 * v.cpus ? 'up' : 'keep',
+      mem: hostView ? 'hostView' : memGiB * GiB <= v.mem / 2 && v.mem > 2 * GiB ? 'down' : mem.p95 >= 0.85 * v.mem ? 'up' : 'keep',
+    }
+    return {
+      connId: CONN, kind: 'vm', key: String(v.vmid), name: v.name, node: v.node, type: v.type, vtype: v.type, capCpu: v.cpus, capMem: v.mem,
+      hours: Math.round((to - from) / H), firstAt: from, lastAt: to - H,
+      cpu, mem, disk: st(io * 6e3, io * 18e3, io * 40e3), net: st(io * 2e3, io * 7e3, io * 20e3),
+      iops: v.type === 'lxc' ? st(null as any, null as any, null as any) : st(io * 0.35, io, io * 2.1), latMs: v.type === 'lxc' ? null : 0.6 + rnd(i + 47) * 3.5, advice,
+    }
+  }).sort((a, b) => (b.cpu.p95 ?? 0) - (a.cpu.p95 ?? 0))
+  const sumP95 = vmRows.reduce((a, v) => a + v.cpu.p95, 0)
+  const peakCpu = Math.min(capCpu * 0.92, sumP95 * 0.82 + capCpu * 0.04)
+  const memPeak = Math.min(capMem * 0.9, vmRows.reduce((a, v) => a + v.mem.p95, 0) * 0.95 + nodes.length * 6 * GiB)
+  const iopsPeak = vmRows.reduce((a, v) => a + (v.iops.p95 || 0), 0) * 0.7
+  const profile = Array.from({ length: 24 }, (_, hour) => ({
+    hour, cpuAvg: peakCpu * shape(hour) * 0.55, cpuP95: peakCpu * shape(hour) * 0.86, cpuMax: peakCpu * Math.min(1, shape(hour) * 1.05 + (hour === 10 ? 0.06 : 0)),
+    memP95: memPeak * (0.82 + 0.15 * shape(hour)), iopsP95: iopsPeak * (hour === 2 ? 1 : shape(hour) * 0.8),
+  }))
+  // 기간 안의 화요일 10:35 (KST) — 동시 최대 시각
+  let peakAt = from + 10 * H + 35 * 60_000
+  for (let t = peakAt; t < to; t += DAY) if (new Date(t + 9 * H).getUTCDay() === 2) { peakAt = t; break }
+  const perNodeCores = Math.max(...nodes.map(n => n.cpuCores || 0))
+  const perNodeMemGiB = Math.round(Math.max(...nodes.map(n => n.memTotal || 0)) / GiB)
+  const h = 1 + headroom / 100
+  const needCores = Math.ceil(peakCpu * h), needMemGiB = Math.ceil((memPeak * h) / GiB)
+  const nodesForLoad = Math.max(1, Math.ceil(needCores / perNodeCores), Math.ceil(needMemGiB / perNodeMemGiB))
+  const diskPeak = iopsPeak * 16e3, netPeak = iopsPeak * 10e3
+  const usage = {
+    connId: CONN, kind: 'cluster', key: '', name: '', node: '', vtype: 'cluster', capCpu, capMem, hours: Math.round((to - from) / H), firstAt: from, lastAt: to - H,
+    cpu: st(peakCpu * 0.39, peakCpu * 0.76, peakCpu), mem: st(memPeak * 0.8, memPeak * 0.94, memPeak),
+    disk: st(diskPeak * 0.3, diskPeak * 0.7, diskPeak), net: st(netPeak * 0.3, netPeak * 0.7, netPeak), iops: st(iopsPeak * 0.33, iopsPeak * 0.72, iopsPeak), latMs: null,
+  }
+  return {
+    headroom, nPlus, nodeCores: 0, nodeMemGiB: 0, firstAt: from, hasData: true,
+    clusters: [{
+      connId: CONN, name: cluster, usage, profile, capCpu, capMem,
+      peak: { connId: CONN, cpuMax: peakCpu, cpuAt: peakAt, memMax: memPeak, memAt: peakAt + 20 * 60_000, iopsMax: iopsPeak, iopsAt: from + 2 * H + 10 * 60_000 },
+      vcpuAlloc: running.reduce((a, v) => a + v.cpus, 0), memAlloc: running.reduce((a, v) => a + v.mem, 0),
+      plan: {
+        needCores, needMemGiB, perNodeCores, perNodeMemGiB, nodesForLoad, nodesNeeded: nodesForLoad + nPlus, nodesNow: nodes.length, enough: nodes.length >= nodesForLoad + nPlus,
+        needIops: Math.ceil(iopsPeak * h), needDiskMBps: Math.ceil((diskPeak * h) / 1e6), needNetMbps: Math.ceil((netPeak * h * 8) / 1e6),
+      },
+    }],
+    nodes: nodes.map((n, i) => {
+      const share = (n.cpuCores || 0) / (capCpu || 1)
+      return {
+        connId: CONN, kind: 'node', key: n.node, name: n.node, node: n.node, vtype: 'node', capCpu: n.cpuCores, capMem: n.memTotal, hours: 0, firstAt: from, lastAt: to,
+        cpu: st(peakCpu * share * (0.3 + rnd(i + 3) * 0.2), peakCpu * share * (0.65 + rnd(i + 5) * 0.2), peakCpu * share * (0.95 + rnd(i + 9) * 0.25)),
+        mem: st(memPeak * share * 0.8, memPeak * share * 0.92, memPeak * share), disk: st(null as any, null as any, null as any), net: st(null as any, null as any, null as any), iops: st(null as any, null as any, null as any), latMs: null,
+      }
+    }),
+    vms: vmRows,
+    // 일별 원자료는 엔진처럼 엑셀에만 — 견본 만들기가 엑셀용으로 daily: true 를 따로 요청
+    daily: body?.daily === true
+      ? {
+          truncated: false,
+          rows: vmRows.slice(0, 40).flatMap((v, i) => Array.from({ length: Math.min(31, Math.max(1, Math.round((to - from) / DAY))) }, (_, d) => {
+            const day = new Date(from + d * DAY + 9 * H).toISOString().slice(0, 10)
+            const wk = new Date(from + d * DAY + 9 * H).getUTCDay()
+            const f = wk === 0 || wk === 6 ? 0.35 : 0.8 + rnd(i * 31 + d) * 0.3
+            return { connId: CONN, key: v.key, name: v.name, day, cpuAvg: v.cpu.avg * f, cpuP95: v.cpu.p95 * f, cpuMax: Math.min(v.capCpu, v.cpu.max * f * 1.1), memAvg: v.mem.avg, memMax: v.mem.max, iopsAvg: v.iops.avg ? v.iops.avg * f : null, iopsMax: v.iops.max ? v.iops.max * f : null, diskMax: v.disk.max * f, netMax: v.net.max * f }
+          })),
+        }
+      : null,
+  }
+}
 
 const SAMPLE_TYPES: Record<string, string> = {
   html: 'text/html; charset=utf-8',
@@ -593,7 +683,7 @@ async function reports(req: Request) {
   const en = (body?.locale || (isEn(req) ? 'en' : 'ko')) === 'en'
   // 견본 만들기용: 데모의 보고서 자료 그대로 (moavi-backend 의 demo-report-samples 작업이 읽음)
   if (body?.format === 'data') return json(reportData(body, en))
-  const type = ['ops', 'resource', 'asset'].includes(body?.type) ? body.type : 'ops'
+  const type = ['ops', 'resource', 'asset', 'sizing'].includes(body?.type) ? body.type : 'ops'
   const style = body?.style === 'corporate' ? 'corporate' : 'public'
   const detail = body?.detail === 'brief' ? 'brief' : 'full'
   const locale = en ? 'en' : 'ko'
