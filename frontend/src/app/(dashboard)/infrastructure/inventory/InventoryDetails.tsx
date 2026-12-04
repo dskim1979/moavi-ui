@@ -176,7 +176,7 @@ import { mergeVirtV2vSupport, type VirtV2vSupport } from '@/lib/migration/warm/v
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
 import MoaviVmwareHostView from '@/components/moavi/vmware/MoaviVmwareHostView' // MOAVI: VMware 모니터링 (보기 전용)
 import MoaviVmwareConnPanel from '@/components/moavi/vmware/MoaviVmwareConnPanel'
-import MoaviVmwareVmPanel from '@/components/moavi/vmware/MoaviVmwareVmPanel'
+import MoaviVmwareVmView from '@/components/moavi/vmware/MoaviVmwareVmView'
 
 /**
  * Rang de l'onglet Sauvegardes d'une VM dans `VmDetailTabs` (Résumé, Matériel,
@@ -4483,14 +4483,10 @@ return vm?.isCluster ?? false
             // for every known state, raw step text otherwise.
             const migChipLabel = statusChipLabelKey(vmMigJob)
 
-            return (
+            const moaviMigrationView = (
               /* The column scrolls as a whole when the fixed tasks bar (issue #582) shrinks the
                  pane below the cards' combined min-height, so every card stays reachable. */
               <Stack spacing={2} sx={{ flex: 1, minHeight: 0, overflow: 'auto', pr: 0.5 }}>
-                {/* MOAVI: VMware VM 이면 지금 사용량 · 경보 · 보기 전용 표시 */}
-                {(vm.hostType === 'vmware' || vm.hostType === 'vcenter') && selection?.type === 'extvm' && (
-                  <MoaviVmwareVmPanel connId={selection.id.split(':')[0]} vmMor={selection.id.split(':').slice(1).join(':')} />
-                )}
                 {/* VM Summary Bar + Migrate button */}
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
@@ -4914,6 +4910,15 @@ return vm?.isCluster ?? false
                 />
               </Stack>
             )
+            // MOAVI: VMware VM 은 VMware 처럼 상태가 먼저 — 요약 · 스냅샷 · Proxmox 이관(위 원래 화면) 탭
+            return (vm.hostType === 'vmware' || vm.hostType === 'vcenter') && selection?.type === 'extvm' ? (
+              <MoaviVmwareVmView
+                connId={selection.id.split(':')[0]}
+                vmMor={selection.id.split(':').slice(1).join(':')}
+                migration={moaviMigrationView}
+                onOpenHost={(connId, hostMor) => onSelect?.({ type: 'exthost', id: `${connId}:${hostMor}` })}
+              />
+            ) : moaviMigrationView
           })()}
 
         </Stack>

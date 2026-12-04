@@ -17,9 +17,9 @@ export async function GET() {
   const conns = await prisma.connection.findMany({ where: { type: 'vmware' }, select: VMW_CONN_SELECT, orderBy: { name: 'asc' } })
   const data = await mapLimited(conns, 4, async c => {
     try {
-      return { id: c.id, name: c.name, ok: true, monitor: await vmwareMonitorOf(c) }
+      return { id: c.id, name: c.name, url: c.baseUrl, ok: true, monitor: await vmwareMonitorOf(c) }
     } catch (e) {
-      return { id: c.id, name: c.name, ok: false, error: e instanceof Error ? e.message : String(e) }
+      return { id: c.id, name: c.name, url: c.baseUrl, ok: false, error: e instanceof Error ? e.message : String(e) }
     }
   })
   return NextResponse.json({ data })

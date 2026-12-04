@@ -4,6 +4,7 @@
 //  연결(vCenter·ESXi) → 클러스터 → 호스트(상태 점 · CPU%) → VM(켜짐 점). 원래 'MIGRATIONS' 묶음에 있던 VMware 를 이리로 옮김
 //  항목 id 는 원래 트리와 같은 규칙 (ext:<연결> · exthost:<연결>:<호스트 mor> · extvm:<연결>:<VM mor>) → 같은 선택·상세 화면
 //  현황을 아직 못 읽었으면 원래 VM 목록(이관용)으로 평평하게 보임
+//  VM 을 오른쪽 클릭하면 작업 메뉴 (전원·스냅샷·복제·Proxmox 로 이관·vSphere 에서 열기)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useEffect, useMemo, useState } from 'react'
@@ -12,7 +13,8 @@ import { Box, CircularProgress, Collapse, Typography, useTheme } from '@mui/mate
 import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView'
 import { TreeItem } from '@mui/x-tree-view/TreeItem'
 
-import { HOST_STATE_COLOR, hostState, hostsByCluster, pct, useVmwareAll, type VmwConn } from './vmwareModel'
+import { useVmwareVmActions } from './MoaviVmwareActions'
+import { VMW_TAB_KEY, HOST_STATE_COLOR, hostState, hostsByCluster, pct, useVmwareAll, type VmwConn } from './vmwareModel'
 
 type ExtConn = { id: string; name: string; type: string; vms?: Array<{ vmid: string; name: string; status: string }>; vmsLoading?: boolean; vmsLoadError?: string }
 
@@ -54,6 +56,12 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
   const vmwareConns = useMemo(() => extConns.filter(c => c.type === 'vmware'), [extConns])
   const { conns } = useVmwareAll(vmwareConns.length > 0)
   const byId = useMemo(() => new Map<string, VmwConn>(conns.map(c => [c.id, c])), [conns])
+  const actions = useVmwareVmActions({
+    onMigrate: t => {
+      try { sessionStorage.setItem(VMW_TAB_KEY, 'migrate') } catch { /* 저장소 없음 */ }
+      onPick(`extvm:${t.connId}:${t.vm.mor}`)
+    },
+  })
   const [collapsed, setCollapsed] = useState(false)
   const [expanded, setExpanded] = useState<string[]>([])
   useEffect(() => {
@@ -106,7 +114,11 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
               {cpu !== null && <span style={{ fontSize: 11, opacity: 0.5 }}>{cpu}%</span>}
             </Box>
           }>
-            {vms.map(v => <TreeItem key={v.mor} itemId={`extvm:${c.id}:${v.mor}`} label={<VmLabel name={v.name} power={v.power} />} />)}
+            {vms.map(v => (
+              <TreeItem key={v.mor} itemId={`extvm:${c.id}:${v.mor}`} data-testid={`vmw-tree-vm-${v.mor}`}
+                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); actions.openAt(e.clientX, e.clientY, { connId: c.id, vm: v, isVcenter: m.isVcenter, url: vc?.url }) }}
+                label={<VmLabel name={v.name} power={v.power} />} />
+            ))}
           </TreeItem>
         )
       }).filter(Boolean)
@@ -162,6 +174,7 @@ export default function MoaviVmwareTreeSection({ extConns, selectedItemId, searc
           {items}
         </SimpleTreeView>
       </Collapse>
+      {actions.element}
     </>
   )
 }

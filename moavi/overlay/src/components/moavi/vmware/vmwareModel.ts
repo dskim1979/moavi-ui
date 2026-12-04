@@ -6,10 +6,12 @@ import useSWR from 'swr'
 import type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm } from '@/lib/moavi/vmware/monitor'
 
 export type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm }
-export type VmwConn = { id: string; name: string; ok: boolean; error?: string; monitor?: VmwMonitor }
+export type VmwConn = { id: string; name: string; url?: string; ok: boolean; error?: string; monitor?: VmwMonitor }
 
 export const VMW_BLUE = '#1668E3'
 export const VMW_ALL_URL = '/api/v1/moavi/vmware'
+/** 'Proxmox 로 이관' 메뉴 → VM 화면이 이관 탭으로 열리게 */
+export const VMW_TAB_KEY = 'moavi.vmw.tab'
 
 const fetchJson = async (url: string) => {
   const r = await fetch(url)
@@ -20,7 +22,7 @@ const fetchJson = async (url: string) => {
 /** 등록된 VMware 연결 전부의 현황 (1분마다) */
 export function useVmwareAll(enabled = true) {
   const { data, error, isLoading, mutate } = useSWR<{ data: VmwConn[] }>(enabled ? VMW_ALL_URL : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
-  return { conns: data?.data ?? [], error, loading: isLoading, reload: mutate }
+  return { conns: Array.isArray(data?.data) ? data.data : [], error, loading: isLoading, reload: mutate }
 }
 
 export const pct = (used: number, total: number) => (total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0)

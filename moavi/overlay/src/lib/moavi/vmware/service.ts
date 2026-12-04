@@ -46,3 +46,20 @@ export async function vmwareMonitorOf(conn: VmwConnRow, force = false): Promise<
     throw new Error(error)
   }
 }
+
+/** 작업 뒤 — 다음 조회 때 새로 읽게 */
+export function forgetVmwareMonitor(connId: string) {
+  cache.delete(connId)
+}
+
+/** 로그인해서 fn 을 하고 로그아웃 (VM 작업용) */
+export async function withVmwareSession<T>(conn: VmwConnRow, fn: (session: Awaited<ReturnType<typeof soapLogin>>) => Promise<T>): Promise<T> {
+  const creds = decryptSecret(conn.apiTokenEnc)
+  const i = creds.indexOf(':')
+  const session = await soapLogin(conn.baseUrl.replace(/\/$/, ''), i > 0 ? creds.slice(0, i) : 'root', i > 0 ? creds.slice(i + 1) : creds, conn.insecureTLS)
+  try {
+    return await fn(session)
+  } finally {
+    await soapLogout(session)
+  }
+}

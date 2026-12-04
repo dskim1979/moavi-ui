@@ -8,7 +8,12 @@ import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
+vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: () => true }) }))
+vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showToast: () => {} }) }))
+
 import MoaviVmwareHostView from './MoaviVmwareHostView'
+import MoaviVmwareVmView from './MoaviVmwareVmView'
+import { actionEnabled } from './MoaviVmwareActions'
 import MoaviVmwareTreeSection from './MoaviVmwareTreeSection'
 import { hostState, isVmwareAlertId, VMW_ALL_URL, vmCpuPct, vmwareAlertRows, vmwareTotals, type VmwConn } from './vmwareModel'
 
@@ -17,7 +22,7 @@ const host = (mor: string, name: string, over: Record<string, unknown> = {}) => 
   mor, name, cluster: 'Prod', connection: 'connected', power: 'poweredOn', maintenance: false, status: 'ok', cpuUsedMhz: 20_000, cpuTotalMhz: 40_000, cores: 16,
   memUsedBytes: 64 * GB, memTotalBytes: 128 * GB, uptimeS: 86_400 * 3, vendor: 'Dell', model: 'R750', product: 'VMware ESXi 8.0.3 build-1', ...over,
 })
-const vm = (mor: string, name: string, h: string, over: Record<string, unknown> = {}) => ({ mor, name, host: h, power: 'poweredOn', cpuUsedMhz: 1000, cpuMaxMhz: 4000, memUsedMb: 2048, memMb: 4096, vcpu: 2, uptimeS: 100, ...over })
+const vm = (mor: string, name: string, h: string, over: Record<string, unknown> = {}) => ({ mor, name, host: h, power: 'poweredOn', cpuUsedMhz: 1000, cpuMaxMhz: 4000, memUsedMb: 2048, memMb: 4096, vcpu: 2, uptimeS: 100, guestOs: 'Oracle Linux 8', ip: '10.0.0.5', tools: 'guestToolsRunning', committed: 50 * GB, provisioned: 100 * GB, disks: 2, nics: 1, datastores: ['ds-1'], ...over })
 const conn: VmwConn = {
   id: 'c1', name: 'HQ vCenter', ok: true,
   monitor: {
@@ -86,5 +91,37 @@ describe('MoaviVmwareHostView', () => {
     expect(screen.queryByTestId('vmw-vm-vm-3')).toBeNull()
     fireEvent.click(screen.getByTestId('vmw-vm-vm-1'))
     expect(onOpenVm).toHaveBeenCalledWith('c1', 'vm-1')
+  })
+})
+
+describe('VMware VM management', () => {
+  it('allows only what the power state permits', () => {
+    const t = (power: string, tools = 'guestToolsRunning') => ({ connId: 'c1', vm: { mor: 'vm-1', name: 'x', power, tools }, isVcenter: false })
+    expect(actionEnabled('powerOn', t('poweredOn'))).toBe(false)
+    expect(actionEnabled('shutdownGuest', t('poweredOn', 'guestToolsNotRunning'))).toBe(false)
+    expect(actionEnabled('powerOff', t('suspended'))).toBe(true)
+    expect(actionEnabled('clone', t('poweredOn'))).toBe(false)
+  })
+
+  it('shows a VMware VM like VMware: state, summary, snapshots and the migration tab', async () => {
+    renderWithProviders(withData(<MoaviVmwareVmView connId='c1' vmMor='vm-1' migration={<div data-testid='old-migration'>migration</div>} />))
+    await waitFor(() => expect(screen.getByTestId('vmw-vm-view')).toBeInTheDocument())
+    expect(screen.getByText('Oracle Linux 8')).toBeInTheDocument()
+    expect(screen.getByText('10.0.0.5')).toBeInTheDocument()
+    expect(screen.queryByTestId('old-migration')).toBeNull()
+    fireEvent.click(screen.getByTestId('vmw-tab-migrate'))
+    expect(screen.getByTestId('old-migration')).toBeInTheDocument()
+  })
+
+  it('asks before powering a VM off and posts the action', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { state: 'done' } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(withData(<MoaviVmwareVmView connId='c1' vmMor='vm-1' migration={null} />))
+    await waitFor(() => expect(screen.getByTestId('vmw-btn-stop')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('vmw-btn-stop'))
+    fireEvent.click(await screen.findByTestId('vmw-act-run'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/vmware/c1/vms/vm-1', expect.objectContaining({ method: 'POST' })))
+    const body = JSON.parse((fetchMock.mock.calls[0] as any)[1].body)
+    expect(body).toMatchObject({ action: 'shutdownGuest', vmName: 'erp-db' })
   })
 })

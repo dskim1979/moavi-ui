@@ -1301,8 +1301,12 @@ function vmwareDemo() {
     { mor: 'vm-104', name: 'legacy-jenkins', power: 'poweredOff', vcpu: 4, memMb: 8192, cpu: 0, mem: 0 },
     { mor: 'vm-105', name: 'legacy-sharepoint', power: 'poweredOn', vcpu: 6, memMb: 32768, cpu: wave(27, 6, 6), mem: wave(55, 4, 7) },
     { mor: 'vm-106', name: 'legacy-monitoring', power: 'suspended', vcpu: 2, memMb: 4096, cpu: 0, mem: 0 },
-  ].map(v => ({
+  ].map((v, i) => ({
     mor: v.mor, name: v.name, host, power: v.power, vcpu: v.vcpu, memMb: v.memMb,
+    guestOs: ['Microsoft Windows Server 2019 (64-bit)', 'Microsoft Windows Server 2016 (64-bit)', 'Oracle Linux 8 (64-bit)', 'Ubuntu Linux (64-bit)', 'Microsoft Windows Server 2019 (64-bit)', 'CentOS 8 (64-bit)'][i],
+    ip: v.power === 'poweredOn' ? `10.10.60.${101 + i}` : '', tools: v.power === 'poweredOn' ? 'guestToolsRunning' : 'guestToolsNotRunning',
+    committed: [175, 1024, 2048, 200, 700, 100][i] * GB, provisioned: [205, 1024, 2148, 200, 750, 100][i] * GB,
+    disks: [2, 3, 4, 1, 2, 1][i], nics: 1, datastores: [i === 2 ? 'datastore-12' : 'datastore-11'],
     cpuUsedMhz: Math.round((v.cpu / 100) * v.vcpu * 2900), cpuMaxMhz: v.vcpu * 2900,
     memUsedMb: Math.round((v.mem / 100) * v.memMb), uptimeS: v.power === 'poweredOn' ? 41 * 86_400 + 3600 * 5 : 0,
   }))
@@ -1376,6 +1380,14 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
     if (sf) return json(sf)
   }
   if (!path.startsWith('/api/v1/moavi/')) return null
+  // VMware VM 스냅샷 목록 (데모 — 만들기·지우기 같은 작업은 아래에서 막힘)
+  if (method === 'GET' && /^\/api\/v1\/moavi\/vmware\/demo-esxi-001\/vms\/vm-\d+$/.test(path)) {
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+    return json({ data: { snapshots: path.endsWith('vm-103') ? [
+      { mor: 'snapshot-31', name: 'before-patch-2026-11', description: 'Oracle 19.21 패치 전', created: ago(24 * 18), current: false, depth: 0 },
+      { mor: 'snapshot-32', name: 'after-patch', description: '', created: ago(24 * 17), current: true, depth: 1 },
+    ] : [] } })
+  }
   const en = isEn(req)
   const url = new URL(req.url)
 

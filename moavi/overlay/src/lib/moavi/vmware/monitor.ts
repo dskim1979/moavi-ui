@@ -35,6 +35,14 @@ export type VmwVm = {
   memMb: number
   vcpu: number
   uptimeS: number
+  guestOs: string
+  ip: string
+  tools: string // guestToolsRunning | guestToolsNotRunning | ''
+  committed: number
+  provisioned: number
+  disks: number
+  nics: number
+  datastores: string[] // Datastore mor
 }
 export type VmwDatastore = { mor: string; name: string; type: string; capacity: number; free: number; accessible: boolean; hosts: string[] }
 export type VmwAlarm = { key: string; entityType: string; entity: string; entityName: string; alarm: string; name: string; status: 'red' | 'yellow'; time: string; acknowledged: boolean }
@@ -122,6 +130,14 @@ export function toVm(o: RawObject): VmwVm {
     memMb: num(p['config.hardware.memoryMB']),
     vcpu: num(p['config.hardware.numCPU']),
     uptimeS: num(p['summary.quickStats.uptimeSeconds']),
+    guestOs: text(p['config.guestFullName']),
+    ip: text(p['guest.ipAddress']),
+    tools: text(p['guest.toolsRunningStatus']),
+    committed: num(p['summary.storage.committed']),
+    provisioned: num(p['summary.storage.committed']) + num(p['summary.storage.uncommitted']),
+    disks: num(p['summary.config.numVirtualDisks']),
+    nics: num(p['summary.config.numEthernetCards']),
+    datastores: [...(p.datastore ?? '').matchAll(/<ManagedObjectReference[^>]*type="Datastore"[^>]*>([^<]+)<\/ManagedObjectReference>/g)].map(m => m[1]),
   }
 }
 
@@ -176,7 +192,9 @@ const HOST_PATHS = ['name', 'parent', 'runtime.connectionState', 'runtime.powerS
   'summary.quickStats.overallCpuUsage', 'summary.quickStats.overallMemoryUsage', 'summary.quickStats.uptime', 'summary.hardware.cpuMhz',
   'summary.hardware.numCpuCores', 'summary.hardware.memorySize', 'summary.hardware.vendor', 'summary.hardware.model', 'summary.config.product.fullName', 'triggeredAlarmState']
 const VM_PATHS = ['name', 'runtime.host', 'runtime.powerState', 'summary.quickStats.overallCpuUsage', 'summary.runtime.maxCpuUsage',
-  'summary.quickStats.guestMemoryUsage', 'summary.quickStats.uptimeSeconds', 'config.hardware.memoryMB', 'config.hardware.numCPU', 'config.template', 'triggeredAlarmState']
+  'summary.quickStats.guestMemoryUsage', 'summary.quickStats.uptimeSeconds', 'config.hardware.memoryMB', 'config.hardware.numCPU', 'config.template', 'triggeredAlarmState',
+  'config.guestFullName', 'guest.ipAddress', 'guest.toolsRunningStatus', 'summary.storage.committed', 'summary.storage.uncommitted',
+  'summary.config.numVirtualDisks', 'summary.config.numEthernetCards', 'datastore']
 const DS_PATHS = ['summary.name', 'summary.type', 'summary.capacity', 'summary.freeSpace', 'summary.accessible', 'host', 'triggeredAlarmState']
 
 /** 연결 하나의 현황 전체 */
