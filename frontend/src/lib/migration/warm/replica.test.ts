@@ -9,9 +9,15 @@ vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
 vi.mock("@/lib/auth/config", () => ({ authOptions: {} }))
 const ssh = vi.hoisted(() => ({ executeSSH: vi.fn() }))
 vi.mock("@/lib/ssh/exec", () => ({ executeSSH: ssh.executeSSH, shellEscape: (s: string) => `'${s}'` }))
+// 이어 받은 복제가 어느 테넌트로 시작됐나 (요청 밖이라 백그라운드 테넌트가 있어야 headers() 를 부르지 않음)
+const started = vi.hoisted(() => ({ tenants: [] as Array<string | undefined> }))
+vi.mock("../start-job", async () => {
+  const { backgroundTenantId } = await import("@/lib/tenant/background")
+  return { startMigrationJob: vi.fn(async () => { started.tenants.push(backgroundTenantId()) }) }
+})
 
 import { sweepOrphanedMigrationJobs } from "../orphan-sweep"
-import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaResumeScheduled, mapExistingBlockVolume, resumeReplicaJobs, saveReplicaState } from "./replica"
+import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaResumeScheduled, mapExistingBlockVolume, resumeReplicaJob, resumeReplicaJobs, saveReplicaState } from "./replica"
 
 const state = { version: 1, targetVmid: 9103, disks: [{ deviceKey: 2000, volumeId: "ceph:vm-9103-disk-0", storage: "ceph", changeId: "52 aa/7", capacityBytes: 1 << 30 }], vmConfig: { name: "erp" }, cbtEnabledByUs: true }
 
@@ -50,6 +56,14 @@ describe("replica", () => {
     expect(isReplicaResumeScheduled(rep.id)).toBe(true)
     expect((await prismaTest.migrationJob.findUniqueOrThrow({ where: { id: rep.id } })).ownerInstanceId).toBe("new-container")
     cancelScheduledReplicaResume(rep.id)
+  })
+
+  it("starts a resumed replica under a background tenant, outside any request", async () => {
+    const job = await seed({ config: { replica: true, replicaState: state } })
+    started.tenants.length = 0
+    expect(await resumeReplicaJob(job.id, "default")).toBe(true)
+    await new Promise(r => setTimeout(r, 0))
+    expect(started.tenants).toEqual(["default"])
   })
 
   it("saves its state without losing the rest of the config", async () => {

@@ -12,6 +12,7 @@
 import type { PrismaClient } from "@prisma/client"
 
 import { getTenantPrisma } from "@/lib/tenant"
+import { runWithBackgroundTenant } from "@/lib/tenant/background"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { pveFetch } from "@/lib/proxmox/client"
 import { executeSSH, shellEscape } from "@/lib/ssh/exec"
@@ -121,7 +122,9 @@ export async function resumeReplicaJob(jobId: string, tenantId: string): Promise
   if (!job || !NON_TERMINAL.includes(job.status) || !(hasReplicaCopy(c) || isWaitingReplica(c)) || c.replicaFailover) return false
   // start-job 은 무거운 모듈 묶음 — 쓸 때만
   const { startMigrationJob } = await import("../start-job")
-  void startMigrationJob(job as any, tenantId).catch(err => console.error(`[replica] ${jobId}:`, err))
+  // 요청 밖(부팅 뒤 이어 받기·다시 시도 예약)에서 시작하므로 테넌트를 백그라운드로 — 없으면 연결을 읽다가
+  //  getCurrentTenantId → headers() 가 "called outside a request scope" 로 실패해 패스가 '다시 시도 대기'가 됨 (묶음 이관 스케줄러와 같은 방식)
+  void runWithBackgroundTenant(tenantId, () => startMigrationJob(job as any, tenantId)).catch(err => console.error(`[replica] ${jobId}:`, err))
   return true
 }
 
