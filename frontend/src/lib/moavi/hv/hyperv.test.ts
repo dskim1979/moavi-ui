@@ -84,3 +84,20 @@ describe('hyperv provider', () => {
     ])
   })
 })
+
+describe('long PowerShell scripts', () => {
+  it('packs the monitor script under the Windows command line limit and leaves short ones alone', async () => {
+    const { packPs, MONITOR_PS, PS_ENCODED_LIMIT } = await import('./hyperv')
+    const encoded = (s: string) => Buffer.from(s, 'utf16le').toString('base64').length
+    expect(encoded(MONITOR_PS)).toBeGreaterThan(PS_ENCODED_LIMIT)
+    const packed = packPs(MONITOR_PS)
+    expect(encoded(packed)).toBeLessThan(8000)
+    expect(packed).toMatch(/^iex .*GZipStream/)
+    // 풀면 원래 스크립트(공백·주석 정리)와 같음
+    const b64 = /FromBase64String\('([^']+)'\)/.exec(packed)![1]
+    const { gunzipSync } = await import('zlib')
+    const back = gunzipSync(Buffer.from(b64, 'base64')).toString('utf8')
+    expect(back).toContain('ConvertTo-Json')
+    expect(packPs('Get-VM')).toBe('Get-VM')
+  })
+})

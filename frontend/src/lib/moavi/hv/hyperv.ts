@@ -8,6 +8,7 @@ import { WinRMClient, type WinRMConnection } from '@/lib/hyperv/winrm'
 import type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm } from '../vmware/monitor'
 import { VmwareActionError, type ActionInput, type VmSnapshot } from '../vmware/actions'
 import { credsOf, type HvConnRow, type HvProvider } from './types'
+import { gzipSync } from 'zlib'
 
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
 
@@ -48,6 +49,20 @@ const str = (v: unknown) => (v == null ? '' : String(v))
 // ---------------------------------------------------------------------------
 
 /** 현황 스크립트 — 조각마다 실패해도 나머지는 나오게 */
+/**
+ * 긴 스크립트 보내기 — WinRM 은 스크립트를 -EncodedCommand(UTF-16 base64, 원문의 약 2.7배)로 명령줄에 실어 보내는데
+ *  Windows 명령줄은 8191 자까지라 긴 스크립트는 'The command line is too long' 으로 실패함
+ *  → 길면 줄 앞뒤 공백·주석을 걷고 gzip 으로 줄여, 호스트에서 풀어 실행하는 짧은 스크립트로 바꿈 (PowerShell 5.1 에서도 됨)
+ */
+export const PS_ENCODED_LIMIT = 7000
+export function packPs(script: string): string {
+  const encodedLen = (s: string) => Math.ceil((s.length * 2) / 3) * 4
+  if (encodedLen(script) <= PS_ENCODED_LIMIT) return script
+  const mini = script.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).join('\n')
+  const b64 = gzipSync(Buffer.from(mini, 'utf8')).toString('base64')
+  return `iex (New-Object IO.StreamReader(New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String('${b64}'))),[IO.Compression.CompressionMode]::Decompress))).ReadToEnd()`
+}
+
 export const MONITOR_PS = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 $cs = Get-CimInstance Win32_ComputerSystem
@@ -255,7 +270,7 @@ export function psError(r: { err?: string; id?: string; cat?: string }, en: bool
 async function run(conn: HvConnRow, body: string, en: boolean): Promise<any> {
   let raw: string
   try {
-    raw = await new WinRMClient(winrmOf(conn)).execute(wrap(body))
+    raw = await new WinRMClient(winrmOf(conn)).execute(packPs(wrap(body)))
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     if ((e as Error)?.name === 'AbortError' || /timed? ?out|abort/i.test(msg)) throw new VmwareActionError(en ? 'The Hyper-V host did not answer in time — the task may still be running there.' : 'Hyper-V 호스트가 제때 답하지 않았습니다 — 호스트에서 작업이 아직 진행 중일 수 있습니다.', 'timeout')
@@ -342,7 +357,7 @@ export const hypervProvider: HvProvider = {
   label: 'Hyper-V',
   capabilities: { clone: false, suspend: true, guestOps: true, replica: false },
   async monitor(conn) {
-    const raw = await new WinRMClient(winrmOf(conn)).execute(MONITOR_PS)
+    const raw = await new WinRMClient(winrmOf(conn)).execute(packPs(MONITOR_PS))
     return toMonitor(parseJson(raw))
   },
   async snapshots(conn, vmId) {

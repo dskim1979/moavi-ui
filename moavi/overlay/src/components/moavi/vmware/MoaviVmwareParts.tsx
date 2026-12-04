@@ -19,14 +19,14 @@ export const T = {
     cpu: 'CPU', mem: '메모리', ds: '데이터스토어', vms: 'VM', name: '이름', state: '상태', host: '호스트', running: '실행 중', stopped: '중지됨', suspended: '일시 정지',
     alarms: '경보', noAlarms: '걸린 경보가 없습니다', alarmsHint: '알림 화면에도 같이 표시', free: (s: string) => `남은 ${s}`, noDs: '데이터스토어가 없습니다', noVms: 'VM 이 없습니다',
     info: '정보', status: '상태', model: '모델', uptime: '가동 시간', belongs: '소속', product: '버전', connected: '연결됨', disconnected: '연결 끊김', notResponding: '응답 없음', maintenance: '유지보수 모드', cores: (n: number, ghz: string) => `${n} 코어 · ${ghz} GHz`,
-    updated: (s: string) => `${s} 갱신`, loading: 'VMware 에서 읽는 중…', failed: 'VMware 에서 읽지 못했습니다', hosts: '호스트', usage: '호스트 사용량', standalone: '단독 호스트',
+    updated: (s: string) => `${s} 갱신`, loading: '하이퍼바이저에서 읽는 중…', failed: '하이퍼바이저에서 읽지 못했습니다', hosts: '호스트', usage: '호스트 사용량', standalone: '단독 호스트',
   },
   en: {
     readOnly: 'View only', readOnlyHint: 'VMware host and connection settings stay in vCenter. VMs can be powered and snapshotted from their right-click menu.',
     cpu: 'CPU', mem: 'Memory', ds: 'Datastores', vms: 'VMs', name: 'Name', state: 'State', host: 'Host', running: 'Running', stopped: 'Stopped', suspended: 'Suspended',
     alarms: 'Alarms', noAlarms: 'No triggered alarm', alarmsHint: 'Also shown on the Alerts page', free: (s: string) => `${s} free`, noDs: 'No datastore', noVms: 'No VM',
     info: 'Info', status: 'Status', model: 'Model', uptime: 'Uptime', belongs: 'Member of', product: 'Version', connected: 'Connected', disconnected: 'Disconnected', notResponding: 'Not responding', maintenance: 'Maintenance mode', cores: (n: number, ghz: string) => `${n} cores · ${ghz} GHz`,
-    updated: (s: string) => `updated ${s}`, loading: 'Reading from VMware…', failed: 'Could not read from VMware', hosts: 'Hosts', usage: 'Host usage', standalone: 'Standalone host',
+    updated: (s: string) => `updated ${s}`, loading: 'Reading from the hypervisor…', failed: 'Could not read from the hypervisor', hosts: 'Hosts', usage: 'Host usage', standalone: 'Standalone host',
   },
 }
 export const useT = () => T[useKo() ? 'ko' : 'en']
