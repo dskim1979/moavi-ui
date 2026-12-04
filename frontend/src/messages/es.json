@@ -6765,7 +6765,11 @@
       "creating_vm": "Creando la VM",
       "configuring": "Configurando la VM",
       "pending": "Pendiente",
-      "guest_conversion": "Convirtiendo el invitado"
+      "guest_conversion": "Convirtiendo el invitado",
+      "replica_idle": "Waiting for the next scheduled sync",
+      "replica_retry": "Waiting to retry",
+      "replica_waiting": "Waiting for the first scheduled time",
+      "failover": "Starting on Proxmox"
     },
     "shared": {
       "waitingForCutover": "Esperando el cutover",

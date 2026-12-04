@@ -6778,7 +6778,11 @@
       "creating_vm": "Création de la VM",
       "configuring": "Configuration de la VM",
       "pending": "En attente",
-      "guest_conversion": "Conversion de l'invité"
+      "guest_conversion": "Conversion de l'invité",
+      "replica_idle": "Waiting for the next scheduled sync",
+      "replica_retry": "Waiting to retry",
+      "replica_waiting": "Waiting for the first scheduled time",
+      "failover": "Starting on Proxmox"
     },
     "shared": {
       "waitingForCutover": "En attente de cutover",

@@ -2,13 +2,14 @@
 
 import { useCallback, useMemo, useState, useEffect } from 'react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Box,
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   FormControl,
   IconButton,
@@ -85,6 +86,28 @@ const CONTROL_ICON_BUTTON_SX = {
 -------------------------------- */
 
 
+// MOAVI: Proxmox 로 복제 작업 — 이관과 나눠 보이고, 진행률이 아니라 보호 상태로 (첫 복제 중일 때만 진행률)
+const isReplicaRow = row => row?.type === 'migration' && row?.metadata?.replica === true
+const REPLICA_STATE = {
+  ko: { replica_idle: '보호 중', replica_retry: '다시 시도 대기', replica_waiting: '첫 복제 대기', full_copy: '첫 복제 중', copying: '복제 중', failover: '장애 시 켜는 중' },
+  en: { replica_idle: 'Protected', replica_retry: 'Waiting to retry', replica_waiting: 'Waiting for first copy', full_copy: 'First copy', copying: 'Syncing', failover: 'Failing over' },
+}
+function replicaStateKey(row) {
+  const step = row?.metadata?.currentStep || ''
+  if (step in REPLICA_STATE.ko && step !== 'copying') return step
+  if (row?.metadata?.migrationStatus === 'full_copy' || step === 'full_copy') return 'full_copy'
+  return 'copying'
+}
+const REPLICA_COLOR = { replica_idle: '#0F6E56', replica_retry: '#EF9F27', replica_waiting: '#888', full_copy: '#1668E3', copying: '#1668E3', failover: '#A32D2D' }
+function ReplicaTypeChip({ ko }) {
+  return <Chip size='small' label={ko ? 'Proxmox 복제' : 'Proxmox replica'} sx={{ height: 22, fontSize: 12, fontWeight: 600, bgcolor: '#E1F5EE', color: '#085041' }} />
+}
+function ReplicaStateChip({ row, ko }) {
+  const k = replicaStateKey(row)
+  const c = REPLICA_COLOR[k]
+  return <Chip size='small' label={REPLICA_STATE[ko ? 'ko' : 'en'][k]} sx={{ height: 22, fontSize: 12, fontWeight: 600, bgcolor: `${c}1F`, color: c }} />
+}
+
 function ProgressCell({ value, status }) {
   if (status === 'queued' || status === 'pending') {
     return <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
@@ -113,6 +136,7 @@ function ProgressCell({ value, status }) {
 
 export default function JobsPage() {
   const t = useTranslations()
+  const moaviKo = useLocale() !== 'en' // MOAVI: 복제 표시 문구
   const { isEnterprise: licensedEnterprise, hasFeature } = useLicense()
   const isEnterprise = licensedEnterprise === true || hasFeature?.('task_center') === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)
   const [q, setQ] = useState('')
@@ -229,7 +253,9 @@ export default function JobsPage() {
         job.detail?.toLowerCase().includes(qq) ||
         job.target?.toLowerCase().includes(qq)
 
-      const matchType = typeFilter === 'all' || job.type === typeFilter
+      // MOAVI: '복제' 걸러 보기 — 이관(migration)에서 복제는 빼고 따로
+      const matchType = typeFilter === 'all'
+        || (typeFilter === 'replica' ? isReplicaRow(job) : typeFilter === 'migration' ? job.type === 'migration' && !isReplicaRow(job) : job.type === typeFilter)
 
       // Handle status filter with aliases
       let matchStatus = statusFilter === 'all'
@@ -270,19 +296,21 @@ export default function JobsPage() {
         field: 'type',
         headerName: 'Type',
         width: 150,
-        renderCell: params => <TypeChip type={params.row.type} t={t} />
+        renderCell: params => (isReplicaRow(params.row) ? <ReplicaTypeChip ko={moaviKo} /> : <TypeChip type={params.row.type} t={t} />)
       },
       {
         field: 'status',
         headerName: t('jobsPage.columnStatus'),
         width: 110,
-        renderCell: params => <StatusChip status={params.row.status} t={t} />
+        renderCell: params => (isReplicaRow(params.row) && params.row.status === 'running' ? <ReplicaStateChip row={params.row} ko={moaviKo} /> : <StatusChip status={params.row.status} t={t} />)
       },
       {
         field: 'progress',
         headerName: t('jobsPage.columnProgress'),
         width: 150,
-        renderCell: params => <ProgressCell value={params.row.progress} status={params.row.status} />
+        renderCell: params => (isReplicaRow(params.row) && params.row.status === 'running' && replicaStateKey(params.row) !== 'full_copy'
+          ? <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
+          : <ProgressCell value={params.row.progress} status={params.row.status} />)
       },
       {
         field: 'startedAt',
@@ -343,7 +371,7 @@ export default function JobsPage() {
         }
       }
     ],
-    [timeAgo, t, askStop, isStopping, stopTargetForJob]
+    [timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo]
   )
 
   return (
@@ -510,6 +538,7 @@ export default function JobsPage() {
                 <MenuItem value='replication'>{t('jobsPage.typeReplication')}</MenuItem>
                 <MenuItem value='drs'>{t('jobsPage.typeDrs')}</MenuItem>
                 <MenuItem value='migration'>{t('jobsPage.typeMigration')}</MenuItem>
+                <MenuItem value='replica'>{moaviKo ? 'Proxmox 복제' : 'Proxmox replica'}</MenuItem>
                 <MenuItem value='site_recovery'>{t('jobsPage.typeSiteRecovery')}</MenuItem>
                 <MenuItem value='host_drain'>{t('jobsPage.typeHostDrain')}</MenuItem>
               </Select>

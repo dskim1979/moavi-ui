@@ -58,6 +58,8 @@ export interface SharedTask {
   migrationType: string | null
   /** Guest conversion default of a VMware warm job (#1000); null when the job has no such choice. */
   convertGuest: boolean | null
+  /** MOAVI: Proxmox 로 복제 작업 (이관이 아님 — 누르면 그 VM 의 'Proxmox 복제' 탭) */
+  replica: boolean
   isMine: boolean
   createdByName: string
   createdAt: string
@@ -121,7 +123,7 @@ export function toSharedTask(
   return {
     id: job.id,
     kind: "migration",
-    label: `${vm} (${srcType} -> Proxmox)`,
+    label: (job.config as any)?.replica === true ? `Proxmox 복제 - ${vm}` : `${vm} (${srcType} -> Proxmox)`,
     sourceVmName: job.sourceVmName ?? null,
     sourceConnectionId: job.sourceConnectionId,
     sourceVmId: job.sourceVmId,
@@ -141,6 +143,7 @@ export function toSharedTask(
     cutoverMode: (job.config as any)?.cutoverMode ?? null,
     migrationType: (job.config as any)?.migrationType ?? null,
     convertGuest: typeof (job.config as any)?.convertGuest === "boolean" ? (job.config as any).convertGuest : null,
+    replica: (job.config as any)?.replica === true,
     isMine: opts.isMine,
     createdByName: opts.createdByName,
     createdAt: job.createdAt.toISOString(),

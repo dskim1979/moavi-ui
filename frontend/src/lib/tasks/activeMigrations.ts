@@ -6,10 +6,19 @@ import { stepLabelKey } from "./taskProgressDisplay"
 /** Same list as TERMINAL_STATUSES in sharedTask.ts (a test keeps them equal). */
 export const ENDED_MIGRATION_STATUSES = ["completed", "failed", "cancelled"] as const
 
+/**
+ * MOAVI: Proxmox 로 복제가 다음 예약을 기다리는 중(복사하지 않음) — '실행 중' 목록(상단 메뉴·아래 작업 표시줄)에 두지 않음.
+ *  실제로 복사하는 동안(첫 복제·차이 복사)만 보임
+ */
+export const REPLICA_IDLE_STEPS = ["replica_idle", "replica_retry", "replica_waiting"]
+export function isIdleReplica(t: { replica?: boolean | null; currentStep?: string | null }): boolean {
+  return t.replica === true && REPLICA_IDLE_STEPS.includes(t.currentStep ?? "")
+}
+
 /** Migrations that have not ended, oldest first: the order they were started in. */
 export function activeMigrations(tasks: SharedTask[]): SharedTask[] {
   return tasks
-    .filter(t => !(ENDED_MIGRATION_STATUSES as readonly string[]).includes(t.status))
+    .filter(t => !(ENDED_MIGRATION_STATUSES as readonly string[]).includes(t.status) && !isIdleReplica(t))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
 }
 

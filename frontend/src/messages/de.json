@@ -6759,7 +6759,11 @@
       "creating_vm": "VM wird erstellt",
       "configuring": "VM wird konfiguriert",
       "pending": "Ausstehend",
-      "guest_conversion": "Gast wird konvertiert"
+      "guest_conversion": "Gast wird konvertiert",
+      "replica_idle": "Waiting for the next scheduled sync",
+      "replica_retry": "Waiting to retry",
+      "replica_waiting": "Waiting for the first scheduled time",
+      "failover": "Starting on Proxmox"
     },
     "shared": {
       "waitingForCutover": "Wartet auf Cutover",

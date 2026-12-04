@@ -48,6 +48,8 @@ const KNOWN_STEPS = new Set([
   "awaiting_cutover", "cutover", "verify", "guest_conversion", "converting_disks",
   "preflight", "transferring", "creating_vm", "configuring", "pending",
   "awaiting_root_choice",
+  // MOAVI: Proxmox 로 복제
+  "replica_idle", "replica_retry", "replica_waiting", "failover",
 ])
 
 /**

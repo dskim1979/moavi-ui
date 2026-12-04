@@ -1191,6 +1191,12 @@ const GET_ROUTES: [RegExp, Handler][] = [
     }
   }],
   [/^\/api\/v1\/migrations\/stats$/, () => migrationStats()],
+  // MOAVI: 복제 작업 하나 — 작업 센터·이관 현황에서 누르면 화면이 읽고 그 VM 의 'Proxmox 복제' 탭으로 감
+  [/^\/api\/v1\/migrations\/(demo-replica-\d+)$/, m => {
+    const job = replicaJobs().find(j => j.id === m[1])
+
+    return job ? { data: { ...job, logs: [], logOffset: 0, logCount: 0 } } : null
+  }],
   [/^\/api\/v1\/migrations\/(demo-mig-\d+)$/, (m, url) => {
     const job = migrationJobs().find(j => j.id === m[1])
 

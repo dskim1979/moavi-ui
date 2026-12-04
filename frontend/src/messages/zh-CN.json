@@ -6765,7 +6765,11 @@
       "creating_vm": "正在创建虚拟机",
       "configuring": "正在配置虚拟机",
       "pending": "等待中",
-      "guest_conversion": "正在转换客户机"
+      "guest_conversion": "正在转换客户机",
+      "replica_idle": "Waiting for the next scheduled sync",
+      "replica_retry": "Waiting to retry",
+      "replica_waiting": "Waiting for the first scheduled time",
+      "failover": "Starting on Proxmox"
     },
     "shared": {
       "waitingForCutover": "等待切换",

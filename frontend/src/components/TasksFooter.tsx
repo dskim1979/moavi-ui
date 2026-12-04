@@ -472,6 +472,7 @@ export default function TasksFooter({
         id: jobId,
         sourceConnectionId: task.sourceConnectionId ?? known?.sourceConnectionId ?? listed?.sourceConnectionId,
         batchId: task.batchId ?? known?.batchId ?? listed?.batchId,
+        replica: task.replica ?? known?.replica ?? listed?.replica, // MOAVI: 복제는 복제 탭으로
       },
       { restore: restoreTask, navigate: url => router.push(url) },
     )

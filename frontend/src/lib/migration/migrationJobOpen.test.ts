@@ -85,15 +85,30 @@ describe('migrationJobOpen', () => {
       expect(batch.seen[0]).toMatchObject({ batchId: 'b1', sourceConnectionId: 'vc1' })
       expect(navigate).not.toHaveBeenCalled()
     })
+
+    // MOAVI: 복제 작업은 이관 팝업을 되살리지 않고, 인벤토리가 그 VM 의 'Proxmox 복제' 탭을 엶
+    it('never restores a migrate dialog for a replica and asks the inventory instead', () => {
+      const navigate = vi.fn()
+      const restore = vi.fn(() => true)
+      const store = new Map<string, string>()
+      vi.stubGlobal('sessionStorage', { setItem: (k: string, v: string) => store.set(k, v), getItem: (k: string) => store.get(k) ?? null })
+      openMigration({ id: 'r1', sourceConnectionId: 'vc1', replica: true }, { restore, navigate })
+      expect(restore).not.toHaveBeenCalled()
+      expect(navigate).toHaveBeenCalledWith('/infrastructure/inventory?selectType=ext&selectId=vc1&openMigration=r1')
+      expect(store.get('moavi.vmw.tab')).toBe('replica')
+      vi.unstubAllGlobals()
+    })
   })
 })
 
 describe('migrationFromTaskCenterJob', () => {
   it('reads a migration of the Task Center as the run to reopen', () => {
     expect(migrationFromTaskCenterJob({ id: 'j1', type: 'migration', metadata: { sourceConnectionId: 'vc1', batchId: 'b1' } }))
-      .toEqual({ id: 'j1', sourceConnectionId: 'vc1', batchId: 'b1' })
+      .toEqual({ id: 'j1', sourceConnectionId: 'vc1', batchId: 'b1', replica: false })
     // a row from a feed without the source still reopens the run, without its host
-    expect(migrationFromTaskCenterJob({ id: 'j2', type: 'migration' })).toEqual({ id: 'j2', sourceConnectionId: null, batchId: null })
+    expect(migrationFromTaskCenterJob({ id: 'j2', type: 'migration' })).toEqual({ id: 'j2', sourceConnectionId: null, batchId: null, replica: false })
+    // MOAVI: Proxmox 로 복제 작업은 복제로 표시
+    expect(migrationFromTaskCenterJob({ id: 'j3', type: 'migration', metadata: { replica: true } })?.replica).toBe(true)
   })
 
   it('leaves the other jobs to their own dialog', () => {

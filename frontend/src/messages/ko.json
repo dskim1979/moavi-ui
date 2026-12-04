@@ -6775,7 +6775,11 @@
       "creating_vm": "VM 생성 중",
       "configuring": "VM 구성 중",
       "pending": "대기 중",
-      "guest_conversion": "게스트 변환 중"
+      "guest_conversion": "게스트 변환 중",
+      "replica_idle": "다음 예약까지 대기",
+      "replica_retry": "다시 시도 대기",
+      "replica_waiting": "첫 예약 시각 대기",
+      "failover": "Proxmox 에서 켜기"
     },
     "shared": {
       "waitingForCutover": "컷오버 대기 중",

@@ -1,5 +1,5 @@
 import type { PCTask, PCTaskStatus } from "@/contexts/ProxCenterTasksContext"
-import type { MigrationStepInput } from "./activeMigrations"
+import { isIdleReplica, type MigrationStepInput } from "./activeMigrations"
 import type { SharedTask } from "./sharedTask"
 
 export interface MergedPCTask extends PCTask {
@@ -20,6 +20,9 @@ export interface MergedPCTask extends PCTask {
   /** What the cancel confirmation of a shared migration row offers (remove the copy of a warm run). */
   migrationType?: string | null
   targetVmid?: number | null
+  /** MOAVI: Proxmox 로 복제 작업 — 누르면 이관 팝업이 아니라 그 VM 의 'Proxmox 복제' 탭 */
+  replica?: boolean
+  sourceVmId?: string
 }
 
 function statusFor(raw: string): PCTaskStatus {
@@ -48,6 +51,8 @@ function mapServerTask(st: SharedTask): MergedPCTask {
     migrationStep: { status: st.status, currentStep: st.currentStep, cutoverMode: st.cutoverMode, projectedDowntimeSec: st.projectedDowntimeSec },
     migrationType: st.migrationType,
     targetVmid: st.targetVmid,
+    replica: st.replica === true,
+    sourceVmId: st.sourceVmId,
   }
 }
 
@@ -62,6 +67,7 @@ export function mergeSharedTasks(localTasks: PCTask[], serverTasks: SharedTask[]
   const byId = new Map<string, MergedPCTask>()
 
   for (const st of serverTasks) {
+    if (isIdleReplica(st)) continue // MOAVI: 다음 예약을 기다리는 복제는 '실행 중'이 아님
     const row = mapServerTask(st)
     byId.set(row.id, row)
   }

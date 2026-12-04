@@ -60,9 +60,16 @@ export function migrationDialogVm(job: {
 
 /** Open the dialog a run was started from, wherever the operator is. */
 export function openMigration(
-  job: { id: string; sourceConnectionId?: string | null; batchId?: string | null },
+  job: { id: string; sourceConnectionId?: string | null; batchId?: string | null; replica?: boolean | null },
   how: { restore: (taskId: string) => boolean; navigate: (url: string) => void },
 ): void {
+  // MOAVI: Proxmox 로 복제는 이관 팝업을 되살리지 않고 그 VM 의 'Proxmox 복제' 탭으로
+  //  (인벤토리의 useOpenMigrationJob 이 작업을 읽어 복제면 그 VM 을 고르고 복제 탭을 엶)
+  if (job.replica) {
+    try { sessionStorage.setItem('moavi.vmw.tab', 'replica') } catch { /* 저장소 없음 */ }
+    if (!requestOpenMigrationJob(job.id)) how.navigate(migrationJobInventoryUrl(job.id, job.sourceConnectionId))
+    return
+  }
   if (job.batchId && job.sourceConnectionId) {
     if (!requestOpenBulkBatch(job.batchId, job.sourceConnectionId)) how.navigate(bulkBatchInventoryUrl(job.batchId, job.sourceConnectionId))
     return
@@ -76,7 +83,7 @@ export function openMigration(
  * for any other job, which keeps its own dialog. The feed carries the source
  * host and the batch in the job's metadata.
  */
-export function migrationFromTaskCenterJob(job: { id?: string; type?: string; metadata?: Record<string, any> | null } | null | undefined): { id: string; sourceConnectionId: string | null; batchId: string | null } | null {
+export function migrationFromTaskCenterJob(job: { id?: string; type?: string; metadata?: Record<string, any> | null } | null | undefined): { id: string; sourceConnectionId: string | null; batchId: string | null; replica: boolean } | null {
   if (!job?.id || job.type !== 'migration') return null
-  return { id: job.id, sourceConnectionId: job.metadata?.sourceConnectionId ?? null, batchId: job.metadata?.batchId ?? null }
+  return { id: job.id, sourceConnectionId: job.metadata?.sourceConnectionId ?? null, batchId: job.metadata?.batchId ?? null, replica: job.metadata?.replica === true }
 }
