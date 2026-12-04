@@ -170,3 +170,16 @@ describe('replica alerts', () => {
     expect(isReplicaAlertId(rows[0].id)).toBe(true)
   })
 })
+
+describe('right click without monitoring data', () => {
+  it('still opens the action menu on a VM of the plain list', async () => {
+    renderWithProviders(<SWRConfig value={{ fallback: { [VMW_ALL_URL]: { data: [{ id: 'h1', name: 'HV', type: 'hyperv', ok: false, error: 'boom', capabilities: { clone: false, suspend: true, guestOps: true, replica: false } }] } } }}>
+      <MoaviVmwareTreeSection kind='hyperv' extConns={[{ id: 'h1', name: 'HV', type: 'hyperv', vms: [{ vmid: '1b4e28ba-2fa1-11d2-883f-0016d3cca427', name: 'web', status: 'running' }] }]} selectedItemId={null} search='web' onPick={() => {}} />
+    </SWRConfig>)
+    // 검색하면 맞는 VM 까지 펼쳐짐
+    fireEvent.contextMenu(await screen.findByText('web'))
+    expect(await screen.findByTestId('vmw-act-shutdownGuest')).toBeInTheDocument()
+    expect(screen.queryByTestId('vmw-act-clone')).toBeNull()
+    expect(screen.queryByTestId('vmw-act-replica')).toBeNull()
+  })
+})

@@ -97,7 +97,16 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
       if (q) autoOpen.push(`ext:${c.id}`)
       return (
         <TreeItem key={c.id} itemId={`ext:${c.id}`} label={<ConnLabel name={c.name} loading={c.vmsLoading || (!vc && !c.vmsLoadError)} error={vc?.error || c.vmsLoadError} count={`(${c.vms?.length ?? 0})`} />}>
-          {vms.map(v => <TreeItem key={v.vmid} itemId={`extvm:${c.id}:${v.vmid}`} label={<VmLabel name={v.name || v.vmid} power={v.status} icon={meta.vmIcon} />} />)}
+          {vms.map(v => (
+            // 현황을 못 읽어도 오른쪽 클릭 메뉴 — 켜짐 상태는 원래 목록 값, 게스트 도구는 모름(게스트 종료는 시도해 보고 안 되면 알림)
+            <TreeItem key={v.vmid} itemId={`extvm:${c.id}:${v.vmid}`} data-testid={`vmw-tree-vm-${v.vmid}`}
+              onContextMenu={e => {
+                e.preventDefault(); e.stopPropagation()
+                const power = v.status === 'running' ? 'poweredOn' : v.status === 'suspended' || v.status === 'paused' ? 'suspended' : 'poweredOff'
+                actions.openAt(e.clientX, e.clientY, { connId: c.id, vm: { mor: v.vmid, name: v.name || v.vmid, power, tools: '' }, isVcenter: false, url: vc?.url, kind, caps: vc?.capabilities })
+              }}
+              label={<VmLabel name={v.name || v.vmid} power={v.status} icon={meta.vmIcon} />} />
+          ))}
         </TreeItem>
       )
     }
