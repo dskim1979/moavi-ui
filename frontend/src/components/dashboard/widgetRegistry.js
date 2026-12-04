@@ -17,6 +17,7 @@ const GuestsSummaryWidget = dynamic(() => import('./widgets/GuestsSummaryWidget'
 const AlertsListWidget = dynamic(() => import('./widgets/AlertsListWidget'), { ssr: false })
 const CephStatusWidget = dynamic(() => import('./widgets/CephStatusWidget'), { ssr: false })
 const MoaviGpuWidget = dynamic(() => import('./widgets/MoaviGpuWidget'), { ssr: false }) // MOAVI
+const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI
 const MoaviHardwareWidget = dynamic(() => import('./widgets/MoaviHardwareWidget'), { ssr: false }) // MOAVI
 const MoaviVmHealthWidget = dynamic(() => import('./widgets/MoaviVmHealthWidget'), { ssr: false }) // MOAVI
 const StorageLatencyWidget = dynamic(() => import('./widgets/StorageLatencyWidget'), { ssr: false })
@@ -499,6 +500,19 @@ export const WIDGET_REGISTRY = {
     noContainer: true,
     requiresInfraScope: true,
     component: DrsStatusWidget,
+  },
+  // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)
+  'moavi-dr': {
+    type: 'moavi-dr',
+    name: 'Hypervisor DR',
+    description: 'Protection of VMware and XCP-ng VMs replicated to Proxmox: RPO, drills, test VMs',
+    icon: 'ri-shield-flash-line',
+    category: 'automation',
+    defaultSize: { w: 4, h: 4 },
+    minSize: { w: 3, h: 3 },
+    maxSize: { w: 12, h: 20 },
+    requiresInfraScope: true,
+    component: MoaviDrWidget,
   },
   'site-recovery': {
     type: 'site-recovery',

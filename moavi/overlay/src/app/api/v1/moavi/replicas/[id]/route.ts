@@ -80,6 +80,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     case 'end': {
       const removeTarget = body.removeTarget === true
+      // MOAVI: 사이트 복구의 테스트 VM 이 이 예비본의 스냅샷에서 떠 있으면(ZFS·Ceph) 예비본을 지울 수 없음 — 먼저 지우거나 운영으로 전환
+      if (removeTarget) {
+        const { activeTestsOfJob } = await import('@/lib/moavi/dr/drill')
+        const tests = (await activeTestsOfJob(id)).filter(t => t.leftovers.some(Boolean))
+        if (tests.length) return NextResponse.json({ error: `Remove the site recovery test VMs of this replica first: ${tests.map(t => t.vmid ?? t.vmName).join(', ')}` }, { status: 409 })
+      }
       if (removeTarget) requestCancelRemovesTarget(id)
       cancelWarmMigrationJob(id)
       cancelScheduledReplicaResume(id)

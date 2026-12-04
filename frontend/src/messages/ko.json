@@ -725,6 +725,7 @@
       "other": "기타"
     },
     "widgetNames": {
+      "moaviDr": "다른 하이퍼바이저 DR",
       "moaviVmHealth": "VM 상태 현황",
       "moaviHardware": "하드웨어 상태",
       "moaviGpu": "GPU 모니터링",
@@ -765,6 +766,7 @@
       "gpuCapacity": "GPU 용량"
     },
     "widgetDescs": {
+      "moaviDr": "VMware·XCP-ng 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM",
       "moaviVmHealth": "정상 운영·비정상(예기치 않은 종료·응답 없음)·주의·관리자 종료·점검 중을 신호등 숫자와 노드별 상태 지도, 이상 VM 표(경과 시간)로",
       "moaviHardware": "서버 BMC(iDRAC·iLO·XCC 등)의 종합 상태·온도·팬·전원",
       "moaviGpu": "GPU 탐지·할당 현황과 사용률 (VM 게스트 에이전트의 nvidia-smi)",

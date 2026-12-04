@@ -975,6 +975,25 @@ for lang, name, desc in (("ko.json", "하드웨어 상태", "서버 BMC(iDRAC·i
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviHardware": "{desc}",\n\2', '"moaviHardware": "' + desc),
     ])
 
+# 다른 하이퍼바이저 DR 위젯 (VMware·XCP-ng → Proxmox 복제의 보호 상태) — widgets/MoaviDrWidget.jsx, api/v1/moavi/dr
+patch(FE / "src/components/dashboard/widgetRegistry.js", [
+    (r"(const MoaviGpuWidget = dynamic\([^\n]*\n)",
+     r"\1const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI\n",
+     "const MoaviDrWidget"),
+    (r"(  'site-recovery': \{\n)",
+     r"  // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)\n  'moavi-dr': {\n    type: 'moavi-dr',\n    name: 'Hypervisor DR',\n"
+     r"    description: 'Protection of VMware and XCP-ng VMs replicated to Proxmox: RPO, drills, test VMs',\n    icon: 'ri-shield-flash-line',\n    category: 'automation',\n"
+     r"    defaultSize: { w: 4, h: 4 },\n    minSize: { w: 3, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
+     r"    requiresInfraScope: true,\n    component: MoaviDrWidget,\n  },\n\1",
+     "'moavi-dr': {"),
+])
+for lang, name, desc in (("ko.json", "다른 하이퍼바이저 DR", "VMware·XCP-ng 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM"),
+                         ("en.json", "Hypervisor DR", "VMware and XCP-ng VMs replicated to Proxmox: RPO, DR drills and test VMs")):
+    patch(FE / "src/messages" / lang, [
+        (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviDr": "{name}",\n\2', '"moaviDr": "' + name),
+        (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviDr": "{desc}",\n\2', '"moaviDr": "' + desc),
+    ])
+
 # VM 상태 현황 위젯 (VM 상태 감시 — widgets/MoaviVmHealthWidget.jsx, api/v1/moavi/vm-health) — 신호등 숫자·노드별 상태 지도·이상 VM 표
 _wr = FE / "src/components/dashboard/widgetRegistry.js"
 sub_file(_wr, r"  // MOAVI: 이상 VM \(예기치 않은 종료·응답 없음\)\n", "  // MOAVI: VM 상태 현황 (관리자 종료·예기치 않은 종료·응답 없음·점검 중)\n")  # 예전 이름

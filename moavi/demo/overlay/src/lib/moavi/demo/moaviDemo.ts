@@ -1456,6 +1456,75 @@ function vmwareDemo() {
   return { id: 'demo-esxi-001', name: 'ESXi Datacenter', type: 'vmware', label: 'VMware vSphere', url: 'https://10.10.10.60', capabilities: { clone: false, suspend: true, guestOps: true, replica: true }, ok: true, monitor }
 }
 
+/** 사이트 복구 · 다른 하이퍼바이저 보호 (GET /api/v1/moavi/dr) — 보호 그룹 1개 · 테스트 VM 1대 · 훈련 기록 */
+function drDemo(url: URL, en: boolean): any {
+  const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+  const ahead = (m: number) => new Date(Date.now() + m * 60_000).toISOString()
+  const rpo = (ageMin: number, ok: boolean, reason = ok ? 'ok' : 'late') => ({ ok, ageSec: ageMin * 60, reason })
+  const r103 = {
+    id: 'demo-replica-103', status: 'delta_sync', currentStep: 'replica_idle', active: true, name: 'legacy-oracle-db', sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103', engine: 'vmware',
+    targetConnectionId: 'demo-pve-cluster-001', targetNode: 'pve-node-08', targetStorage: 'ceph-vm', targetVmid: 9103, hasCopy: true, diskBytes: 2148 * 1024 ** 3, storages: ['ceph-vm'],
+    lastSyncAt: ago(38), lastError: null, lastErrorAt: null, schedule: { kind: 'daily', times: ['02:00', '14:00'], tz: 'Asia/Seoul' }, scheduleText: en ? 'daily at 02:00, 14:00' : '매일 02:00, 14:00',
+    nextRunAt: ahead(300), rpo: rpo(38, true), intervalSec: 43200, failover: null,
+  }
+  const r101 = {
+    ...r103, id: 'demo-replica-101', currentStep: 'replica_retry', name: 'legacy-erp-01', sourceVmId: 'vm-101', targetNode: 'pve-node-04', targetStorage: 'local-lvm', storages: ['local-lvm'], targetVmid: 9101, diskBytes: 220 * 1024 ** 3,
+    lastSyncAt: ago(312), lastError: en ? 'Lost the connection to ESXi port 902 (NBD) during the copy' : '복사 중 ESXi 902 포트(NBD) 연결이 끊어졌습니다', lastErrorAt: ago(12),
+    schedule: { kind: 'every', hours: 4 }, scheduleText: en ? 'every 4 h' : '4시간마다', nextRunAt: ahead(18), rpo: rpo(312, false, 'error'), intervalSec: 14400,
+  }
+  const results = [
+    { jobId: 'demo-replica-103', vmName: 'legacy-oracle-db', testId: 'demo-test-1', vmid: 9301, ok: true, bootSec: 74, agent: true, note: null },
+    { jobId: 'demo-replica-101', vmName: 'legacy-erp-01', testId: 'demo-test-2', vmid: 9302, ok: true, bootSec: 52, agent: true, note: null },
+  ]
+  const drills = [
+    { id: 'demo-drill-2', groupId: 'demo-group-erp', groupName: en ? 'ERP' : 'ERP 업무계', trigger: 'schedule', state: 'passed', startedAt: ago(60 * 24 * 4 + 40), finishedAt: ago(60 * 24 * 4 + 22), results, createdBy: null, error: null },
+    { id: 'demo-drill-1', groupId: 'demo-group-erp', groupName: en ? 'ERP' : 'ERP 업무계', trigger: 'manual', state: 'failed', startedAt: ago(60 * 24 * 35), finishedAt: ago(60 * 24 * 35 - 25), createdBy: 'admin', error: null,
+      results: [results[0], { ...results[1], ok: false, bootSec: null, agent: false, note: en ? 'Guest agent did not answer within 10 min' : '10분 안에 게스트 에이전트가 응답하지 않음' }] },
+  ]
+  const nextDrillAt = (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 0); while (d.getDay() !== 0) d.setDate(d.getDate() - 1); d.setHours(3, 0, 0, 0); return (d.getTime() > Date.now() ? d : new Date(d.getTime() + 28 * 86_400_000)).toISOString() })()
+  const group = {
+    id: 'demo-group-erp', tenantId: 'default', name: en ? 'ERP' : 'ERP 업무계',
+    members: [{ jobId: 'demo-replica-103', delaySec: 120, identity: null, replica: r103 }, { jobId: 'demo-replica-101', delaySec: 0, identity: { hostname: 'erp-01-dr', nics: [{ index: 0, address: '10.99.0.21', prefix: 24, gateway: '10.99.0.1', dns: ['10.99.0.10'] }] }, replica: r101 }],
+    testNetwork: { mode: 'bridge', bridge: 'vmbr9', vlan: 999 }, testKeepHours: 8, copyStorage: null,
+    drill: { enabled: true, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz: 'Asia/Seoul' }, network: { mode: 'bridge', bridge: 'vmbr9', vlan: 999 }, keepMinutes: 0, bootTimeoutMin: 10, useIdentity: true },
+    nextDrillAt, createdAt: ago(60 * 24 * 40), updatedAt: ago(60 * 24 * 4), rpoOk: 1, lastSyncAt: r101.lastSyncAt,
+    lastDrill: { id: 'demo-drill-2', state: 'passed', at: drills[0].finishedAt }, drillRunning: false,
+  }
+  const tests = [{
+    id: 'demo-test-9', tenantId: 'default', jobId: 'demo-replica-103', groupId: 'demo-group-erp', drillId: null, kind: 'test', vmName: 'legacy-oracle-db-test-1204', connectionId: 'demo-pve-cluster-001',
+    node: 'pve-node-08', vmid: 9203, state: 'ready', phase: 'running', progress: null, network: { mode: 'bridge', bridge: 'vmbr9', vlan: 999 }, identity: { hostname: 'oradb-dev' }, macs: ['BC:24:11:5E:20:9A'],
+    method: 'rbd', leftovers: [], volumes: ['ceph-vm:vm-9203-disk-0', 'ceph-vm:vm-9203-disk-1'], expiresAt: ahead(60 * 6 + 20), createdAt: ago(100), createdBy: 'admin', error: null,
+    lastLog: { at: ago(97), level: 'success', msg: 'Test VM 9203 ready and started. The replica keeps syncing.' },
+  }]
+  if (url.searchParams.get('options')) {
+    return { data: {
+      name: 'legacy-oracle-db', isWindows: false, guestOs: 'Oracle Linux 8 (64-bit)', diskBytes: 2148 * 1024 ** 3,
+      replicaStorages: [{ id: 'ceph-vm', type: 'rbd', method: 'rbd' }],
+      storages: [
+        { id: 'ceph-vm', type: 'rbd', shared: true, availBytes: 41 * 1024 ** 4, volumeChain: false },
+        { id: 'san-lvm', type: 'lvm', shared: true, availBytes: 18 * 1024 ** 4, volumeChain: true },
+        { id: 'local-lvm', type: 'lvmthin', shared: false, availBytes: 1.6 * 1024 ** 4, volumeChain: false },
+      ],
+      bridges: ['vmbr0', 'vmbr1', 'vmbr9'], nics: [{ index: 0, mac: '00:50:56:A1:3C:07', bridge: 'vmbr0', vlan: 120 }, { index: 1, mac: '00:50:56:A1:3C:08', bridge: 'vmbr1', vlan: null }],
+    } }
+  }
+  if (url.searchParams.get('test')) {
+    return { data: { ...tests[0], log: [
+      { at: ago(100), level: 'success', msg: 'VM 9203 (legacy-oracle-db-test-1204) created on pve-node-08 with new MAC addresses BC:24:11:5E:20:9A, BC:24:11:5E:20:9B' },
+      { at: ago(100), level: 'success', msg: 'ceph-vm:vm-9103-disk-0 → ceph-vm:vm-9203-disk-0 (RBD clone)' },
+      { at: ago(100), level: 'success', msg: 'ceph-vm:vm-9103-disk-1 → ceph-vm:vm-9203-disk-1 (RBD clone)' },
+      { at: ago(98), level: 'success', msg: 'Guest converted (Oracle Linux 8): VirtIO drivers installed' },
+      { at: ago(98), level: 'success', msg: 'Guest identity set for the first boot: host name oradb-dev' },
+      { at: ago(97), level: 'success', msg: 'Test VM 9203 ready and started. The replica keeps syncing.' },
+    ] } }
+  }
+  const drillId = url.searchParams.get('drill')
+  if (drillId) return { data: { ...(drills.find(d => d.id === drillId) ?? drills[0]), tests: [] } }
+  const kpis = { protected: 2, vmware: 2, xcpng: 0, rpoOk: 1, lastDrill: { id: 'demo-drill-2', state: 'passed', at: drills[0].finishedAt, group: group.name, vms: 2, passed: 2 }, nextDrillAt, testsRunning: 1, nextExpiry: tests[0].expiresAt }
+  if (url.searchParams.get('summary')) return { data: { licensed: true, kpis, groups: [{ id: group.id, name: group.name, vms: 2, rpoOk: 1, lastSyncAt: group.lastSyncAt, lastDrill: group.lastDrill, drillRunning: false }] } }
+  return { data: { licensed: true, kpis, groups: [group], replicas: [r103, r101], tests, drills } }
+}
+
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
   const edition = editionResponse(req, path, method)
   if (edition) return edition
@@ -1540,6 +1609,7 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
       if (vmId) return json({ data: vmId === 'vm-103' ? rep : vmId === 'vm-101' ? rep2 : null })
       return json({ data: [rep, rep2] })
     }
+    case '/api/v1/moavi/dr': return json(drDemo(url, en))
     case '/api/v1/moavi/ha': {
       // 관리 서버 이중화 — 주 moavi-01 · 대기 moavi-02, 가상 IP 10.10.10.150, 지난주 장애 전환 한 번
       const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()

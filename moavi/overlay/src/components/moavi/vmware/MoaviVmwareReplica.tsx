@@ -465,6 +465,8 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
               <Button size='small' variant='outlined' disabled={busy || (!r.hasCopy && ph!.key !== 'waiting')} onClick={() => act({ action: 'syncNow' })} startIcon={<i className='ri-refresh-line' />} sx={{ textTransform: 'none' }} data-testid='rep-sync'>{L.syncNow}</Button>
               <Button size='small' variant='outlined' disabled={busy} onClick={() => setEditSchedule(r.schedule ?? DEFAULT_REPLICA_SCHEDULE(browserTz()))} startIcon={<i className='ri-calendar-schedule-line' />} sx={{ textTransform: 'none' }} data-testid='rep-edit-schedule'>{L.changeInterval}</Button>
+              {/* MOAVI: 테스트 VM · 보호 그룹 · DR 훈련은 사이트 복구에서 */}
+              <Button size='small' variant='text' href='/automation/site-recovery?tab=hypervisor' disabled={!r.hasCopy} startIcon={<i className='ri-shield-flash-line' />} sx={{ textTransform: 'none' }} data-testid='rep-site-recovery'>{ko ? '테스트 VM · DR 훈련' : 'Test VM · DR drill'}</Button>
               <Box sx={{ flex: 1 }} />
               <Button size='small' variant='outlined' color='error' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'failover' })} startIcon={<i className='ri-play-line' />} sx={{ textTransform: 'none' }} data-testid='rep-failover'>{L.failover}</Button>
               <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'cutover' })} startIcon={<i className='ri-swap-box-line' />} sx={{ textTransform: 'none' }}>{L.cutoverBtn}</Button>

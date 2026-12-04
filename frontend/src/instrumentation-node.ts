@@ -91,6 +91,14 @@ export async function registerNode(): Promise<void> {
   }
 
   try {
+    // MOAVI: 사이트 복구 · 다른 하이퍼바이저 보호 — 테스트 VM 자동 삭제 · 예약 DR 훈련 (1분마다)
+    const { startDrScheduler } = await import('@/lib/moavi/dr/drill')
+    await startDrScheduler()
+  } catch (err) {
+    console.error('[startup] site recovery scheduler failed (non-fatal):', err)
+  }
+
+  try {
     // Bounds how long a dead session row's ipAddress/userAgent survives for a
     // user who never signs in again. Runs on every HA replica; no leader
     // election needed since the purge is an idempotent deleteMany.

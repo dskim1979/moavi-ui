@@ -12,6 +12,7 @@ import { Typography } from '@mui/material'
 
 import ReplicationStorageDiscovery, { type StorageDiscoveryState } from '@/components/automation/site-recovery/ReplicationStorageDiscovery'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
+import MoaviDrTab from '@/components/moavi/dr/MoaviDrTab' // MOAVI: VMware·XCP-ng → Proxmox 복제의 DR
 import MoaviEnterpriseModule, { type MoaviModuleGroup, type MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
@@ -69,12 +70,12 @@ const fetcher = (url: string) => fetch(url).then(res => {
 // MOAVI: 엔터프라이즈 모듈 셸의 업무 묶음·상태 문구
 const MOAVI_SR_TEXT = {
   ko: {
-    protect: '보호', recover: '복구', verify: '검증',
+    protect: '보호', recover: '복구', verify: '검증', hypervisor: '다른 하이퍼바이저 보호',
     ok: '보호 정상', none: '보호 대상 없음', degraded: '사이트 연결 불안정', down: '사이트 연결 끊김',
     errors: (n: number) => `복제 오류 ${n}건`,
   },
   en: {
-    protect: 'Protect', recover: 'Recover', verify: 'Validate',
+    protect: 'Protect', recover: 'Recover', verify: 'Validate', hypervisor: 'Other hypervisors',
     ok: 'Protected', none: 'Nothing protected yet', degraded: 'Site link degraded', down: 'Sites disconnected',
     errors: (n: number) => `${n} replication ${n === 1 ? 'error' : 'errors'}`,
   },
@@ -181,7 +182,10 @@ export default function SiteRecoveryPage() {
 
   useEffect(() => {
     if (!discoveryLoading && !jobsLoading && !plansLoading && !healthLoading && !tabInitialized) {
-      if (!canAccessRecovery) setTab(5)
+      // MOAVI: ?tab=hypervisor (대시보드 위젯·인벤토리의 복제 탭에서) 이면 다른 하이퍼바이저 보호부터
+      const wantHv = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'hypervisor'
+      if (wantHv) setTab(6)
+      else if (!canAccessRecovery) setTab(5)
       setTabInitialized(true)
     }
   }, [discoveryLoading, jobsLoading, plansLoading, healthLoading, canAccessRecovery, tabInitialized])
@@ -203,6 +207,11 @@ export default function SiteRecoveryPage() {
         },
         { value: 2, icon: 'ri-camera-line', label: t('siteRecovery.tabs.snapshots'), disabled: !canAccessRecovery },
       ],
+    },
+    // MOAVI: VMware · XCP-ng 에서 Proxmox 로 복제한 VM — Ceph 사이트 없이도 씀 (따로 묶음: 위 보호·복구가 막혀도 열림)
+    {
+      key: 'hypervisor', label: M.hypervisor, icon: 'ri-shield-flash-line',
+      tabs: [{ value: 6, icon: 'ri-shield-flash-line', label: M.hypervisor }],
     },
     {
       key: 'recover', label: M.recover, icon: 'ri-first-aid-kit-line',
@@ -820,10 +829,10 @@ export default function SiteRecoveryPage() {
           value={tab}
           onChange={v => {
             // Recovery remains usable during a site outage.
-            if (!canAccessRecovery && v !== 5) return
+            if (!canAccessRecovery && v !== 5 && v !== 6) return
             setTab(v)
           }}
-          actions={canAccessRecovery ? (
+          actions={canAccessRecovery && tab !== 6 ? (
             <>
             <Button
               variant='outlined'
@@ -846,10 +855,10 @@ export default function SiteRecoveryPage() {
             </>
           ) : undefined}
         >
-        {discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
+        {tab !== 6 && discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
         {operationError && <Alert severity='error' onClose={() => setOperationError(null)}>{operationError}</Alert>}
-        {discoveryError && <Alert severity='warning'>{t('siteRecovery.discoveryError')}</Alert>}
-        {!discoveryLoading && !discoveryError && !canCreateProtection && (
+        {tab !== 6 && discoveryError && <Alert severity='warning'>{t('siteRecovery.discoveryError')}</Alert>}
+        {tab !== 6 && !discoveryLoading && !discoveryError && !canCreateProtection && (
           <Alert severity='info'>
             <Typography variant='subtitle2'>{t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCeph' : 'siteRecovery.noCeph')}</Typography>
             {t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCephDesc' : 'siteRecovery.noCephDesc')}
@@ -924,6 +933,8 @@ export default function SiteRecoveryPage() {
         {tab === 5 && (
           <SimulationTab connections={connections} isEnterprise={isEnterprise} />
         )}
+
+        {tab === 6 && <MoaviDrTab />}
 
         </MoaviEnterpriseModule>
 

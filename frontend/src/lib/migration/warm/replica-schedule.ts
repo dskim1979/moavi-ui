@@ -31,7 +31,7 @@ export function parseReplicaSchedule(v: unknown): ReplicaSchedule | null {
 }
 
 /** 그 시간대에서 instant 의 (연, 월, 일, 요일) */
-function localParts(instant: number, tz: string) {
+export function localParts(instant: number, tz: string) {
   const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(instant))
   const get = (t: string) => p.find(x => x.type === t)?.value ?? ''
   const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'))
@@ -39,7 +39,7 @@ function localParts(instant: number, tz: string) {
 }
 
 /** 그 시간대의 벽시계 y-m-d H:M 이 가리키는 순간 (UTC ms) */
-function zonedInstant(y: number, m: number, d: number, h: number, min: number, tz: string): number {
+export function zonedInstant(y: number, m: number, d: number, h: number, min: number, tz: string): number {
   const guess = Date.UTC(y, m - 1, d, h, min)
   // 두 번 맞추면 서머타임 경계에서도 맞음
   let t = guess

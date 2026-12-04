@@ -149,6 +149,39 @@ export async function resumeReplicaJobs(prisma: Pick<PrismaClient, "migrationJob
   return n
 }
 
+/**
+ * 복제본으로 켤 Proxmox VM 의 구성 — 장애 시 켜기와 사이트 복구의 테스트 VM 이 같이 씀
+ *  vmid 만 바꿔 부르면 같은 원본 구성으로 다른 VM (테스트 VM) 을 꾸밀 수 있음
+ */
+export function replicaVmPlan(c: Record<string, any>, st: ReplicaState, vmid: number) {
+  const vmConfig = st.vmConfig
+  const xcp = st.engine === "xcpng"
+  const overrides = { hardware: c.hardware, nics: c.nics, networkMap: c.networkMap, macPolicy: c.macPolicy }
+  const buses = st.disks.map(d => d.bus) as any[]
+  // 엔진마다 원본 구성 → Proxmox VM 구성
+  const paramsFor = (converted: boolean): PveVmCreateParams => xcp
+    ? mapXoToPveConfig(vmConfig, vmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, { ...(converted && { guestConverted: true }), macPolicy: c.macPolicy })
+    : mapEsxiToPveConfig(vmConfig, vmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, overrides, { buses, ...(converted && { guestConverted: true }) })
+  const isWindows = xcp ? isWindowsXoVm(vmConfig) : isWindowsVm(vmConfig)
+  /** 게스트 변환에 넘길 NIC (Linux 는 원본 이름을 고정) */
+  const guestNics = (nets: Record<string, string>) => guestNicsFromNets(nets, i => {
+    if (xcp) {
+      const device = [...(vmConfig.networks ?? [])].sort((a: any, b: any) => Number(a.device) - Number(b.device))[i]?.device
+      return /^\d+$/.test(device ?? "") ? [`eth${device}`, `enX${device}`] : []
+    }
+    const slot = vmConfig.nics?.[i]?.pciSlot
+    return slot ? [`ens${slot}`] : []
+  })
+  /** 변환이 안 된 Windows: VirtIO 를 뺀 하드웨어 (VMware 만) */
+  const inboxFallback = (): PveVmCreateParams | null => {
+    if (!isWindows || xcp) return null
+    const inbox = withoutVirtioChoices(overrides, buses)
+    const fallback = mapEsxiToPveConfig(vmConfig, vmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, inbox.overrides, { buses: inbox.buses })
+    return describeHardwareChanges(paramsFor(false), fallback).length > 0 ? fallback : null
+  }
+  return { vmConfig, xcp, overrides, buses, paramsFor, isWindows, guestNics, inboxFallback }
+}
+
 export type FailoverOptions = { networkDown: boolean }
 
 /**
@@ -178,15 +211,8 @@ export async function runReplicaFailover(a: {
 
     const pveConn = await getConnectionById(c.targetConnectionId)
     nodeIp = await getNodeSshEndpointForMigration(prisma as any, c.targetConnectionId, c.targetNode, (pveConn as any).baseUrl)
-    const vmConfig = st.vmConfig
     const targetVmid = st.targetVmid
-    const xcp = st.engine === "xcpng"
-    const overrides = { hardware: c.hardware, nics: c.nics, networkMap: c.networkMap, macPolicy: c.macPolicy }
-    const buses = st.disks.map(d => d.bus) as any[]
-    // 엔진마다 원본 구성 → Proxmox VM 구성
-    const paramsFor = (converted: boolean): PveVmCreateParams => xcp
-      ? mapXoToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, { ...(converted && { guestConverted: true }), macPolicy: c.macPolicy })
-      : mapEsxiToPveConfig(vmConfig, targetVmid, c.targetStorage, c.networkBridge, c.vlanTag, c.cpuType, overrides, { buses, ...(converted && { guestConverted: true }) })
+    const { vmConfig, xcp, overrides, buses, paramsFor } = replicaVmPlan(c, st, targetVmid)
     const pveParams = paramsFor(false)
 
     // 볼륨 → 장치
@@ -199,6 +225,7 @@ export async function runReplicaFailover(a: {
 
     // 게스트 변환 (원본이 없으니 고정 IP 는 읽지 못함)
     const isWindows = xcp ? isWindowsXoVm(vmConfig) : isWindowsVm(vmConfig)
+    void overrides; void buses
     let bootParams: PveVmCreateParams = pveParams
     let converted = false
     if (c.convertGuest !== false) {

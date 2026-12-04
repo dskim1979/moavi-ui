@@ -1,0 +1,772 @@
+'use client'
+
+// MOAVI 사이트 복구 > '다른 하이퍼바이저 보호' 탭 — VMware · XCP-ng 에서 Proxmox 로 복제한 VM 의 DR
+//  ① 보호 그룹: VM 을 묶어 같은 예약 · 켜는 순서 · 훈련 설정 / 그룹 없는 복제도 보임
+//  ② 테스트 VM: 복제본에서 사본을 떠 켬 (새 MAC · 격리망 · 자동 삭제 · IP·호스트 이름 바꾸기) — 복제는 계속
+//     운영으로 전환: 테스트 VM 을 복제본에서 떼어 운영 VM 으로
+//  ③ 복구 계획 · 예약 DR 훈련: 순서대로 켜기 / 매주·매월 자동 훈련 → 부팅·에이전트 확인 → 보고서 → 삭제
+//  자료: GET/POST /api/v1/moavi/dr
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useEffect, useMemo, useState } from 'react'
+
+import useSWR from 'swr'
+import {
+  Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
+  FormControlLabel, IconButton, LinearProgress, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+} from '@mui/material'
+import { useLocale } from 'next-intl'
+
+import { useToast } from '@/contexts/ToastContext'
+
+const API = '/api/v1/moavi/dr'
+
+const fetcher = async (u: string) => {
+  const r = await fetch(u)
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
+  return j
+}
+async function post(body: Record<string, unknown>) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
+  return j.data
+}
+
+type Net = { mode: 'down' | 'bridge'; bridge?: string | null; vlan?: number | null }
+type NicId = { index: number; address: string; prefix: number | string; gateway?: string | null; dns?: string[] | string }
+type Identity = { hostname?: string | null; nics?: NicId[] } | null
+type Replica = {
+  id: string; name: string; engine: 'vmware' | 'xcpng'; targetNode: string; targetStorage: string; targetVmid: number | null; hasCopy: boolean; active: boolean
+  diskBytes: number; storages: string[]; lastSyncAt: string | null; lastError: string | null; scheduleText: string | null; nextRunAt: string | null
+  rpo: { ok: boolean; ageSec: number | null; reason: string }; failover: any; status: string; currentStep: string | null
+}
+type Member = { jobId: string; delaySec: number; identity?: Identity; replica: Replica | null }
+type Drill = { enabled: boolean; schedule: any; network: Net; keepMinutes: number; bootTimeoutMin: number; useIdentity: boolean }
+type Group = {
+  id: string; name: string; members: Member[]; testNetwork: Net; testKeepHours: number | null; copyStorage: string | null; drill: Drill
+  nextDrillAt: string | null; rpoOk: number; lastSyncAt: string | null; lastDrill: { id: string; state: string; at: string } | null; drillRunning: boolean
+}
+type Test = {
+  id: string; jobId: string; groupId: string | null; drillId: string | null; kind: string; vmName: string; node: string; vmid: number | null
+  state: string; phase: string | null; progress: number | null; network: Net; method: string | null; expiresAt: string | null; createdAt: string
+  createdBy: string | null; error: string | null; lastLog: { at: string; level: string; msg: string } | null
+}
+type DrillRec = { id: string; groupId: string; groupName: string; trigger: string; state: string; startedAt: string; finishedAt: string | null; results: any[]; error: string | null }
+type Data = {
+  licensed: boolean; groups: Group[]; replicas: Replica[]; tests: Test[]; drills: DrillRec[]
+  kpis: { protected: number; vmware: number; xcpng: number; rpoOk: number; lastDrill: any; nextDrillAt: string | null; testsRunning: number; nextExpiry: string | null }
+}
+type Options = {
+  name: string; isWindows: boolean; guestOs: string | null; diskBytes: number
+  replicaStorages: { id: string; type: string; method: string }[]
+  storages: { id: string; type: string; shared: boolean; availBytes: number; volumeChain: boolean }[]
+  bridges: string[]; nics: { index: number; mac: string | null; bridge: string | null; vlan: number | null }[]
+}
+
+const TXT = {
+  ko: {
+    protectedVms: '보호 중인 VM', rpo: '복구 시점(RPO) 준수', lastDrill: '마지막 DR 훈련', nextDrill: '다음 훈련', none: '없음',
+    late: (n: number) => `${n}대 예약보다 늦음`, allOk: '모두 예약대로', passed: '통과', failed: '실패', running: '진행 중', vmsChecked: (n: number, m: number) => `${m}/${n}대 부팅 확인`,
+    groups: '① 보호 그룹', groupsSub: 'VM 을 묶어 같은 예약 · 켜는 순서 · 훈련으로', newGroup: '보호 그룹 만들기', ungrouped: '그룹 없는 복제',
+    colGroup: '그룹 / VM', colRoute: '원본 → 대상', colSched: '복제 예약', colLast: '마지막 복제', colDrill: '훈련', colAct: '작업',
+    testVm: '테스트 VM', drillNow: '훈련 지금', recover: '복구', edit: '편집', del: '삭제', protecting: '보호 중', lateChip: '늦음', errChip: '오류', noCopy: '첫 복사 중',
+    tests: '② 테스트 VM', testsSub: '복제본에서 뜬 사본 — 복제는 계속 진행', noTests: '테스트 VM 이 없습니다',
+    colVm: 'VM', colSrc: '원본', colState: '상태', colNet: '네트워크', colExpire: '자동 삭제', keep: '유지', extend: '연장', promote: '운영으로 전환', remove: '삭제', log: '기록',
+    drills: '③ DR 훈련 기록', noDrills: '훈련 기록이 없습니다', colWhen: '시각', colTrig: '방식', colResult: '결과', report: '보고서', scheduled: '예약', manual: '수동',
+    netDown: '끊음', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: '유지',
+    state: { creating: '만드는 중', ready: '준비됨', promoting: '운영 전환 중', promoted: '운영 VM', removing: '지우는 중', removed: '지워짐', failed: '실패' } as Record<string, string>,
+    phase: { queued: '대기', create: 'VM 만들기', wait_replica: '복제 끝나길 기다림', clone: '사본 뜨기', convert: '게스트 변환', identity: 'IP·이름 넣기', attach: '디스크 연결', start: '켜기', running: '켜짐', stopped: '꺼짐', remove: '지우기', detach: '복제본에서 떼기', configure: '구성', qcow2: 'qcow2 로 옮기기' } as Record<string, string>,
+    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '인벤토리에서 VMware 나 XCP-ng VM 을 고른 뒤 \'Proxmox 복제\' 탭에서 복제를 시작하면 여기에 나타납니다.',
+    needLicense: '다른 하이퍼바이저 보호(복제 · 테스트 VM · DR 훈련)는 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
+    cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
+    // 테스트 VM 창
+    tTitle: (n: string) => `테스트 VM 만들기 — ${n}`, tGroupTitle: (n: string) => `테스트 VM 만들기 — ${n} (그룹 전체)`,
+    tLead: '복제본에서 사본을 떠 새 VM 으로 켭니다. 복제본은 건드리지 않고 복제도 계속됩니다. MAC 주소는 항상 새로 만듭니다.',
+    method: '사본 방식', fast: (t: string) => `저장소 스냅샷 (${t}) — 몇 초`, full: (gb: string) => `전체 복사 ${gb} — 복사하는 동안 다음 복제는 기다림`,
+    copyTo: '사본 저장소', sameStorage: '복제본과 같은 저장소', vchain: '볼륨 체인', shared: '공유',
+    network: '네트워크', mNone: '끊음 (링크 내림)', mBridge: '브리지 · VLAN', bridge: '브리지', vlan: 'VLAN (없으면 비움)',
+    autoDel: '자동 삭제', hours: (h: number) => `${h}시간 뒤`, days: (d: number) => `${d}일 뒤`, keepForever: '삭제 안 함 (개발용)',
+    startNow: '만든 뒤 켜기', identity: 'IP · 호스트 이름 바꾸기 (선택)', hostname: '호스트 이름', nic: (i: number, mac: string | null) => `NIC ${i}${mac ? ` (원래 ${mac})` : ''}`,
+    ip: 'IP', prefix: '프리픽스', gw: '게이트웨이', dns: 'DNS (쉼표)',
+    idHint: '첫 부팅 때 적용 — Linux: NetworkManager · netplan · ifupdown · ifcfg, Windows: PowerShell. IPv4 만. 도메인 가입 Windows 는 로컬 이름만 바뀝니다.',
+    useMemberId: '그룹에 정한 VM 별 IP·이름 쓰기',
+    // 그룹 창
+    gTitle: (e: boolean) => (e ? '보호 그룹 편집' : '보호 그룹 만들기'), gName: '이름', gMembers: 'VM 과 켜는 순서', gDelay: '다음 VM 까지 (초)', gAdd: 'VM 추가',
+    gTestDefaults: '테스트 VM 기본값', gDrill: '예약 DR 훈련', gDrillOn: '예약 훈련 켜기', weekly: '매주', monthly: '매월', week: { 1: '첫째', 2: '둘째', 3: '셋째', 4: '넷째', last: '마지막' } as Record<string, string>,
+    day: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'], time: '시각', keepAfter: '훈련 뒤 남겨 둘 시간 (분, 0 = 바로 삭제)', bootWait: 'VM 마다 부팅 기다림 (분)',
+    drillNet: '훈련 네트워크', useId: '훈련 때 VM 별 IP·이름 쓰기', memberId: 'IP·이름', applySched: '복제 예약 한꺼번에 바꾸기', applyBtn: '그룹의 복제에 적용',
+    daily: '매일', every: (h: number) => `${h}시간마다`,
+    // 복구 · 운영 전환
+    fTitle: (n: string) => `복구 — ${n}`, fLead: '그룹의 VM 을 정한 순서대로 Proxmox 에서 켭니다 (장애 시 켜기). 원본 하이퍼바이저에는 손대지 않습니다. 켠 복제는 그 자리에서 끝나고 운영 VM 이 됩니다.',
+    fNetDown: '네트워크 끊은 채로 켜기 (원본이 아직 살아 있을 수 있을 때)', fConfirm: (n: string) => `확인하려면 그룹 이름 '${n}' 을 입력하세요`,
+    pTitle: (n: string) => `운영으로 전환 — ${n}`, pLead: '이 테스트 VM 을 그동안 쓴 데이터 그대로 운영 VM 으로 바꿉니다: 복제본에서 떼고(ZFS promote · Ceph flatten), 테스트 표시와 자동 삭제를 풀고, 운영망에 연결합니다.',
+    pWarn: '원본 VM 이 아직 켜져 있으면 IP 가 겹칩니다. 원본을 끄거나, 다른 IP 로 바꾼 테스트 VM 만 운영으로 쓰세요. 복제는 그대로 계속되며, 필요 없으면 인벤토리의 복제 탭에서 끝내세요.',
+    pName: 'VM 이름', pBridge: '운영 브리지', pRestoreMac: '원본 VM 의 MAC 으로 되돌리기 (원본이 꺼져 있을 때만)', pQcow2: 'PVE 스냅샷이 되게 디스크를 qcow2 로 옮기기 (볼륨 체인 LVM · 디렉터리 등)', pOnboot: '노드 부팅 때 자동 시작',
+    pConfirm: (v: number | null) => `확인하려면 VM 번호 ${v ?? ''} 를 입력하세요`,
+    rTitle: (n: string) => `DR 훈련 보고서 — ${n}`, rVm: 'VM', rTest: '훈련 VM', rBoot: '부팅', rAgent: '게스트 에이전트', rNote: '메모', yes: '응답', no: '없음', sec: (s: number) => `${s}초`,
+    rSummary: (p: number, n: number) => `${n}대 중 ${p}대 통과`, started: '시작', finished: '끝', trigger: '방식',
+    done: '요청했습니다', confirmDel: (n: string) => `'${n}' 을(를) 지울까요?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`,
+    manageHint: '복제 시작·예약·끝내기는 인벤토리의 VM 화면 \'Proxmox 복제\' 탭에서도 할 수 있습니다.',
+  },
+  en: {
+    protectedVms: 'Protected VMs', rpo: 'RPO compliance', lastDrill: 'Last DR drill', nextDrill: 'Next drill', none: 'none',
+    late: (n: number) => `${n} behind schedule`, allOk: 'all on schedule', passed: 'Passed', failed: 'Failed', running: 'Running', vmsChecked: (n: number, m: number) => `${m}/${n} booted`,
+    groups: '① Protection groups', groupsSub: 'Group VMs to share a schedule, boot order and drills', newGroup: 'New group', ungrouped: 'Replicas without a group',
+    colGroup: 'Group / VM', colRoute: 'Source → target', colSched: 'Replica schedule', colLast: 'Last sync', colDrill: 'Drill', colAct: 'Actions',
+    testVm: 'Test VM', drillNow: 'Drill now', recover: 'Recover', edit: 'Edit', del: 'Delete', protecting: 'protected', lateChip: 'late', errChip: 'error', noCopy: 'first copy',
+    tests: '② Test VMs', testsSub: 'Copies of the replicas — replication keeps running', noTests: 'No test VMs',
+    colVm: 'VM', colSrc: 'Source', colState: 'State', colNet: 'Network', colExpire: 'Auto-delete', keep: 'Keep', extend: 'Extend', promote: 'Promote to production', remove: 'Remove', log: 'Log',
+    drills: '③ DR drill history', noDrills: 'No drills yet', colWhen: 'When', colTrig: 'Trigger', colResult: 'Result', report: 'Report', scheduled: 'scheduled', manual: 'manual',
+    netDown: 'down', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: 'kept',
+    state: { creating: 'creating', ready: 'ready', promoting: 'promoting', promoted: 'production VM', removing: 'removing', removed: 'removed', failed: 'failed' } as Record<string, string>,
+    phase: { queued: 'queued', create: 'creating VM', wait_replica: 'waiting for the replica sync', clone: 'copying', convert: 'converting guest', identity: 'setting IP/name', attach: 'attaching disks', start: 'starting', running: 'running', stopped: 'stopped', remove: 'removing', detach: 'detaching', configure: 'configuring', qcow2: 'moving to qcow2' } as Record<string, string>,
+    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "Pick a VMware or XCP-ng VM in the inventory and start a replica from its 'Replication to Proxmox' tab.",
+    needLicense: 'Site recovery for other hypervisors (replication, test VMs, DR drills) is an Enterprise feature. Existing test VMs can still be removed.',
+    cancel: 'Cancel', save: 'Save', create: 'Create', run: 'Run', close: 'Close', print: 'Print / PDF',
+    tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole group)`,
+    tLead: 'Copies the replica into a new VM and starts it. The replica is not touched and keeps syncing. MAC addresses are always new.',
+    method: 'Copy method', fast: (t: string) => `storage snapshot (${t}) — seconds`, full: (gb: string) => `full copy of ${gb} — the next sync waits for it`,
+    copyTo: 'Copy to storage', sameStorage: 'same storage as the replica', vchain: 'volume chain', shared: 'shared',
+    network: 'Network', mNone: 'down (link off)', mBridge: 'bridge / VLAN', bridge: 'Bridge', vlan: 'VLAN (optional)',
+    autoDel: 'Auto-delete', hours: (h: number) => `after ${h} h`, days: (d: number) => `after ${d} days`, keepForever: 'never (development)',
+    startNow: 'Start it', identity: 'Change IP / host name (optional)', hostname: 'Host name', nic: (i: number, mac: string | null) => `NIC ${i}${mac ? ` (was ${mac})` : ''}`,
+    ip: 'IP', prefix: 'Prefix', gw: 'Gateway', dns: 'DNS (comma)',
+    idHint: 'Applied at first boot — Linux: NetworkManager, netplan, ifupdown, ifcfg; Windows: PowerShell. IPv4 only. A domain-joined Windows only gets its local name changed.',
+    useMemberId: "Use each VM's IP/name set in the group",
+    gTitle: (e: boolean) => (e ? 'Edit protection group' : 'New protection group'), gName: 'Name', gMembers: 'VMs and boot order', gDelay: 'wait before next (s)', gAdd: 'Add VM',
+    gTestDefaults: 'Test VM defaults', gDrill: 'Scheduled DR drill', gDrillOn: 'Run scheduled drills', weekly: 'Weekly', monthly: 'Monthly', week: { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', last: 'last' } as Record<string, string>,
+    day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], time: 'Time', keepAfter: 'Keep after the drill (min, 0 = remove at once)', bootWait: 'Boot wait per VM (min)',
+    drillNet: 'Drill network', useId: "Use each VM's IP/name during drills", memberId: 'IP/name', applySched: 'Change the replica schedule of every VM', applyBtn: 'Apply to the group',
+    daily: 'Daily', every: (h: number) => `every ${h} h`,
+    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Starts the VMs of the group on Proxmox in their order (failover). The source hypervisor is not touched. Each replica ends there and becomes a production VM.',
+    fNetDown: 'Start with the network down (when the source may still be alive)', fConfirm: (n: string) => `Type the group name '${n}' to confirm`,
+    pTitle: (n: string) => `Promote to production — ${n}`, pLead: 'Turns this test VM, with the data it has written, into a production VM: detaches it from the replica (ZFS promote, Ceph flatten), clears the test tag and auto-delete, and connects it to production.',
+    pWarn: 'If the source VM still runs, the IPs collide. Stop the source, or only promote a test VM with a different IP. Replication keeps running; end it from the inventory replica tab if it is no longer needed.',
+    pName: 'VM name', pBridge: 'Production bridge', pRestoreMac: 'Restore the source MAC addresses (only when the source is off)', pQcow2: 'Move the disks to qcow2 for PVE snapshots (volume-chain LVM, directory…)', pOnboot: 'Start at node boot',
+    pConfirm: (v: number | null) => `Type the VM id ${v ?? ''} to confirm`,
+    rTitle: (n: string) => `DR drill report — ${n}`, rVm: 'VM', rTest: 'Drill VM', rBoot: 'Boot', rAgent: 'Guest agent', rNote: 'Note', yes: 'answered', no: 'none', sec: (s: number) => `${s} s`,
+    rSummary: (p: number, n: number) => `${p} of ${n} passed`, started: 'Started', finished: 'Finished', trigger: 'Trigger',
+    done: 'Requested', confirmDel: (n: string) => `Remove '${n}'?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`,
+    manageHint: "Start, schedule or end a replica from the VM's 'Replication to Proxmox' tab in the inventory as well.",
+  },
+}
+type L = typeof TXT.ko
+
+const fmtTime = (iso: string | null | undefined, ko: boolean) => (iso ? new Date(iso).toLocaleString(ko ? 'ko-KR' : 'en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
+const gib = (b: number) => `${(b / 1024 ** 3).toFixed(b > 100 * 1024 ** 3 ? 0 : 1)} GiB`
+const netLabel = (n: Net | null | undefined, L: L) => (!n || n.mode === 'down' ? L.netDown : L.isolated(n.bridge || '', n.vlan))
+
+function Kpi({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: 'ok' | 'warn' | 'error' }) {
+  return (
+    <Card variant='outlined' sx={{ flex: '1 1 160px' }}>
+      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+        <Typography variant='caption' color='text.secondary'>{label}</Typography>
+        <Typography variant='h5' sx={{ fontWeight: 600, color: tone === 'ok' ? 'success.main' : tone === 'warn' ? 'warning.main' : tone === 'error' ? 'error.main' : undefined }}>{value}</Typography>
+        {sub && <Typography variant='caption' color='text.secondary'>{sub}</Typography>}
+      </CardContent>
+    </Card>
+  )
+}
+
+function RpoChip({ r, L }: { r: Replica | null; L: L }) {
+  if (!r) return <Chip size='small' label='?' />
+  if (!r.hasCopy) return <Chip size='small' label={L.noCopy} />
+  const age = r.rpo.ageSec != null ? L.ago(r.rpo.ageSec) : '—'
+  const label = `${age} · ${r.rpo.ok ? L.protecting : r.rpo.reason === 'error' ? L.errChip : L.lateChip}`
+  return <Tooltip title={r.lastError || ''}><Chip size='small' variant='outlined' color={r.rpo.ok ? 'success' : r.rpo.reason === 'error' ? 'error' : 'warning'} label={label} /></Tooltip>
+}
+
+/** 네트워크 고르기 */
+function NetPicker({ value, onChange, bridges, L }: { value: Net; onChange: (n: Net) => void; bridges: string[]; L: L }) {
+  return (
+    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+      <TextField select size='small' label={L.network} value={value.mode} onChange={e => onChange({ ...value, mode: e.target.value as Net['mode'], bridge: value.bridge || bridges[0] || null })} sx={{ minWidth: 170 }}>
+        <MenuItem value='down'>{L.mNone}</MenuItem>
+        <MenuItem value='bridge'>{L.mBridge}</MenuItem>
+      </TextField>
+      {value.mode === 'bridge' && (
+        <>
+          {bridges.length > 0
+            ? <TextField select size='small' label={L.bridge} value={value.bridge || ''} onChange={e => onChange({ ...value, bridge: e.target.value })} sx={{ minWidth: 120 }}>{bridges.map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}</TextField>
+            : <TextField size='small' label={L.bridge} value={value.bridge || ''} onChange={e => onChange({ ...value, bridge: e.target.value })} sx={{ width: 120 }} />}
+          <TextField size='small' label={L.vlan} type='number' value={value.vlan ?? ''} onChange={e => onChange({ ...value, vlan: e.target.value ? Number(e.target.value) : null })} sx={{ width: 140 }} />
+        </>
+      )}
+    </Box>
+  )
+}
+
+const KEEP_CHOICES = [2, 4, 8, 24, 72, 168]
+function KeepPicker({ value, onChange, L, label }: { value: number | null; onChange: (h: number | null) => void; L: L; label?: string }) {
+  return (
+    <TextField select size='small' label={label ?? L.autoDel} value={value ?? 0} onChange={e => onChange(Number(e.target.value) || null)} sx={{ minWidth: 160 }}>
+      {KEEP_CHOICES.map(h => <MenuItem key={h} value={h}>{h >= 24 ? L.days(h / 24) : L.hours(h)}</MenuItem>)}
+      <MenuItem value={0}>{L.keepForever}</MenuItem>
+    </TextField>
+  )
+}
+
+/** IP·호스트 이름 — NIC 은 그 복제의 선택지에서 */
+function IdentityEditor({ value, onChange, nics, L }: { value: Identity; onChange: (v: Identity) => void; nics: Options['nics']; L: L }) {
+  const v = value ?? {}
+  const nicOf = (i: number) => v.nics?.find(n => n.index === i) ?? { index: i, address: '', prefix: 24, gateway: '', dns: '' }
+  const setNic = (i: number, patch: Partial<NicId>) => {
+    const others = (v.nics ?? []).filter(n => n.index !== i)
+    onChange({ ...v, nics: [...others, { ...nicOf(i), ...patch }].sort((a, b) => a.index - b.index) })
+  }
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <TextField size='small' label={L.hostname} value={v.hostname ?? ''} onChange={e => onChange({ ...v, hostname: e.target.value })} sx={{ maxWidth: 260 }} />
+      {nics.map(n => {
+        const cur = nicOf(n.index)
+        return (
+          <Box key={n.index} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Typography variant='caption' sx={{ width: 170 }}>{L.nic(n.index, n.mac)}</Typography>
+            <TextField size='small' label={L.ip} value={cur.address} onChange={e => setNic(n.index, { address: e.target.value })} sx={{ width: 150 }} />
+            <TextField size='small' label={L.prefix} type='number' value={cur.prefix} onChange={e => setNic(n.index, { prefix: e.target.value })} sx={{ width: 90 }} />
+            <TextField size='small' label={L.gw} value={cur.gateway ?? ''} onChange={e => setNic(n.index, { gateway: e.target.value })} sx={{ width: 150 }} />
+            <TextField size='small' label={L.dns} value={Array.isArray(cur.dns) ? cur.dns.join(', ') : cur.dns ?? ''} onChange={e => setNic(n.index, { dns: e.target.value })} sx={{ width: 180 }} />
+          </Box>
+        )
+      })}
+      <Typography variant='caption' color='text.secondary'>{L.idHint}</Typography>
+    </Box>
+  )
+}
+
+function useOptions(jobId: string | null) {
+  return useSWR<{ data: Options }>(jobId ? `${API}?options=${encodeURIComponent(jobId)}` : null, fetcher, { revalidateOnFocus: false })
+}
+
+/** 테스트 VM 만들기 (VM 하나 또는 그룹 전체) */
+function TestDialog({ target, onClose, onDone, L }: { target: { replica?: Replica; group?: Group } | null; onClose: () => void; onDone: () => void; L: L }) {
+  const toast = useToast()
+  const jobId = target?.replica?.id ?? target?.group?.members.find(m => m.replica?.hasCopy)?.jobId ?? null
+  const { data: opt } = useOptions(jobId)
+  const o = opt?.data
+  const g = target?.group
+  const [net, setNet] = useState<Net>({ mode: 'down' })
+  const [keep, setKeep] = useState<number | null>(8)
+  const [start, setStart] = useState(true)
+  const [copyStorage, setCopyStorage] = useState('')
+  const [idOn, setIdOn] = useState(false)
+  const [identity, setIdentity] = useState<Identity>(null)
+  const [useMemberId, setUseMemberId] = useState(true)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!target) return
+    setNet(g?.testNetwork ?? { mode: 'down' }); setKeep(g ? g.testKeepHours : 8); setStart(true); setCopyStorage(g?.copyStorage ?? ''); setIdOn(false); setIdentity(null); setBusy(false)
+  }, [target, g])
+  if (!target) return null
+  const rs = o?.replicaStorages ?? []
+  const fast = !copyStorage && rs.length > 0 && rs.every(s => s.method !== 'copy')
+  const submit = async () => {
+    setBusy(true)
+    try {
+      if (g) await post({ action: 'groupTest', groupId: g.id, network: net, keepHours: keep, start, useIdentity: useMemberId })
+      else await post({ action: 'createTest', jobId, network: net, keepHours: keep, start, copyStorage: copyStorage || null, identity: idOn ? identity : null })
+      toast.success(L.done)
+      onDone(); onClose()
+    } catch (e: any) {
+      toast.error(String(e?.message || e)); setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
+      <DialogTitle>{g ? L.tGroupTitle(g.name) : L.tTitle(target.replica!.name)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+        <Typography variant='body2' color='text.secondary'>{L.tLead}</Typography>
+        {!o ? <CircularProgress size={22} /> : (
+          <>
+            {!g && (
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                <TextField select size='small' label={L.copyTo} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 260 }}>
+                  <MenuItem value=''>{L.sameStorage} ({rs.map(s => s.id).join(', ')})</MenuItem>
+                  {o.storages.map(s => <MenuItem key={s.id} value={s.id}>{s.id} · {s.type}{s.shared ? ` · ${L.shared}` : ''}{s.volumeChain ? ` · ${L.vchain}` : ''} · {gib(s.availBytes)}</MenuItem>)}
+                </TextField>
+                <Chip size='small' color={fast ? 'success' : 'warning'} variant='outlined' label={`${L.method}: ${fast ? L.fast(rs.map(s => s.type).join('·')) : L.full(gib(o.diskBytes))}`} />
+              </Box>
+            )}
+            <NetPicker value={net} onChange={setNet} bridges={o.bridges} L={L} />
+            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+              <KeepPicker value={keep} onChange={setKeep} L={L} />
+              <FormControlLabel control={<Switch checked={start} onChange={e => setStart(e.target.checked)} />} label={L.startNow} />
+            </Box>
+            {g
+              ? <FormControlLabel control={<Checkbox checked={useMemberId} onChange={e => setUseMemberId(e.target.checked)} />} label={L.useMemberId} />
+              : (
+                <>
+                  <FormControlLabel control={<Switch checked={idOn} onChange={e => setIdOn(e.target.checked)} />} label={L.identity} />
+                  {idOn && <IdentityEditor value={identity} onChange={setIdentity} nics={o.nics} L={L} />}
+                </>
+              )}
+          </>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{L.cancel}</Button>
+        <Button variant='contained' disabled={busy || !o} onClick={submit}>{L.create}</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+/** 그룹 멤버 한 줄의 IP·이름 (그 복제의 NIC 을 읽어 옴) */
+function MemberIdentity({ jobId, value, onChange, L }: { jobId: string; value: Identity; onChange: (v: Identity) => void; L: L }) {
+  const { data } = useOptions(jobId)
+  if (!data?.data) return <CircularProgress size={18} />
+  return <IdentityEditor value={value} onChange={onChange} nics={data.data.nics} L={L} />
+}
+
+function GroupDialog({ open, group, replicas, onClose, onDone, L }: { open: boolean; group: Group | null; replicas: Replica[]; onClose: () => void; onDone: () => void; L: L }) {
+  const toast = useToast()
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'
+  const [name, setName] = useState('')
+  const [members, setMembers] = useState<{ jobId: string; delaySec: number; identity: Identity }[]>([])
+  const [testNet, setTestNet] = useState<Net>({ mode: 'down' })
+  const [testKeep, setTestKeep] = useState<number | null>(8)
+  const [drill, setDrill] = useState<Drill>({ enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: { mode: 'down' }, keepMinutes: 0, bootTimeoutMin: 10, useIdentity: true })
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const firstJob = members[0]?.jobId ?? replicas[0]?.id ?? null
+  const { data: opt } = useOptions(open ? firstJob : null)
+  useEffect(() => {
+    if (!open) return
+    setName(group?.name ?? '')
+    setMembers(group?.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })) ?? [])
+    setTestNet(group?.testNetwork ?? { mode: 'down' }); setTestKeep(group ? group.testKeepHours : 8)
+    setDrill(group?.drill?.schedule ? group.drill : { enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: group?.drill?.network ?? { mode: 'down' }, keepMinutes: group?.drill?.keepMinutes ?? 0, bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10, useIdentity: group?.drill?.useIdentity ?? true })
+    setOpenId(null); setBusy(false)
+  }, [open, group, tz])
+  if (!open) return null
+  const nameOf = (id: string) => replicas.find(r => r.id === id)?.name ?? id
+  const free = replicas.filter(r => !members.some(m => m.jobId === r.id))
+  const move = (i: number, d: number) => setMembers(ms => { const a = [...ms]; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); return a })
+  const s = drill.schedule ?? { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }
+  const setS = (patch: any) => setDrill(d => ({ ...d, schedule: { ...s, ...patch, tz } }))
+  const submit = async () => {
+    setBusy(true)
+    try {
+      await post({ action: 'saveGroup', id: group?.id, name, members, testNetwork: testNet, testKeepHours: testKeep, drill })
+      toast.success(L.done); onDone(); onClose()
+    } catch (e: any) {
+      toast.error(String(e?.message || e)); setBusy(false)
+    }
+  }
+  const bridges = opt?.data?.bridges ?? []
+  return (
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
+      <DialogTitle>{L.gTitle(!!group)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+        <TextField size='small' label={L.gName} value={name} onChange={e => setName(e.target.value)} sx={{ maxWidth: 360 }} />
+        <Typography variant='subtitle2'>{L.gMembers}</Typography>
+        {members.map((m, i) => (
+          <Box key={m.jobId} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1 }}>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Typography sx={{ minWidth: 24 }}>{i + 1}.</Typography>
+              <Typography sx={{ flex: 1, fontWeight: 500 }}>{nameOf(m.jobId)}</Typography>
+              {i < members.length - 1 && <TextField size='small' type='number' label={L.gDelay} value={m.delaySec} onChange={e => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, delaySec: Number(e.target.value) || 0 } : x))} sx={{ width: 150 }} />}
+              <Button size='small' onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>{L.memberId}{m.identity ? ' ✓' : ''}</Button>
+              <IconButton size='small' disabled={i === 0} onClick={() => move(i, -1)}><i className='ri-arrow-up-line' /></IconButton>
+              <IconButton size='small' disabled={i === members.length - 1} onClick={() => move(i, 1)}><i className='ri-arrow-down-line' /></IconButton>
+              <IconButton size='small' onClick={() => setMembers(ms => ms.filter(x => x.jobId !== m.jobId))}><i className='ri-close-line' /></IconButton>
+            </Box>
+            {openId === m.jobId && <Box sx={{ mt: 1 }}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, identity: v } : x))} L={L} /></Box>}
+          </Box>
+        ))}
+        {free.length > 0 && (
+          <TextField select size='small' label={L.gAdd} value='' onChange={e => setMembers(ms => [...ms, { jobId: e.target.value, delaySec: 120, identity: null }])} sx={{ maxWidth: 360 }}>
+            {free.map(r => <MenuItem key={r.id} value={r.id}>{r.name} · {r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → {r.targetNode}</MenuItem>)}
+          </TextField>
+        )}
+        <Divider />
+        <Typography variant='subtitle2'>{L.gTestDefaults}</Typography>
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+          <NetPicker value={testNet} onChange={setTestNet} bridges={bridges} L={L} />
+          <KeepPicker value={testKeep} onChange={setTestKeep} L={L} />
+        </Box>
+        <Divider />
+        <FormControlLabel control={<Switch checked={drill.enabled} onChange={e => setDrill(d => ({ ...d, enabled: e.target.checked }))} />} label={<Typography variant='subtitle2'>{L.gDrill}</Typography>} />
+        {drill.enabled && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <TextField select size='small' value={s.kind} onChange={e => setS({ kind: e.target.value })} sx={{ width: 110 }}>
+                <MenuItem value='weekly'>{L.weekly}</MenuItem><MenuItem value='monthly'>{L.monthly}</MenuItem>
+              </TextField>
+              {s.kind === 'monthly' && (
+                <TextField select size='small' value={String(s.week)} onChange={e => setS({ week: e.target.value === 'last' ? 'last' : Number(e.target.value) })} sx={{ width: 110 }}>
+                  {['1', '2', '3', '4', 'last'].map(w => <MenuItem key={w} value={w}>{L.week[w]}</MenuItem>)}
+                </TextField>
+              )}
+              <TextField select size='small' value={s.day} onChange={e => setS({ day: Number(e.target.value) })} sx={{ width: 120 }}>
+                {L.day.map((d, i) => <MenuItem key={i} value={i}>{d}</MenuItem>)}
+              </TextField>
+              <TextField size='small' type='time' label={L.time} value={s.time} onChange={e => setS({ time: e.target.value })} sx={{ width: 130 }} InputLabelProps={{ shrink: true }} />
+            </Box>
+            <NetPicker value={drill.network} onChange={n => setDrill(d => ({ ...d, network: n }))} bridges={bridges} L={{ ...L, network: L.drillNet } as L} />
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <TextField size='small' type='number' label={L.bootWait} value={drill.bootTimeoutMin} onChange={e => setDrill(d => ({ ...d, bootTimeoutMin: Number(e.target.value) || 10 }))} sx={{ width: 200 }} />
+              <TextField size='small' type='number' label={L.keepAfter} value={drill.keepMinutes} onChange={e => setDrill(d => ({ ...d, keepMinutes: Number(e.target.value) || 0 }))} sx={{ width: 300 }} />
+            </Box>
+            <FormControlLabel control={<Checkbox checked={drill.useIdentity} onChange={e => setDrill(d => ({ ...d, useIdentity: e.target.checked }))} />} label={L.useId} />
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{L.cancel}</Button>
+        <Button variant='contained' disabled={busy || !name.trim() || members.length === 0} onClick={submit}>{L.save}</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function ScheduleApply({ group, onDone, L }: { group: Group; onDone: () => void; L: L }) {
+  const toast = useToast()
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'
+  const [kind, setKind] = useState<'daily' | 'every'>('daily')
+  const [time, setTime] = useState('02:00')
+  const [hours, setHours] = useState(4)
+  const apply = async () => {
+    try {
+      await post({ action: 'schedule', groupId: group.id, schedule: kind === 'daily' ? { kind: 'daily', times: [time], tz } : { kind: 'every', hours } })
+      toast.success(L.done); onDone()
+    } catch (e: any) { toast.error(String(e?.message || e)) }
+  }
+  return (
+    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Typography variant='caption' color='text.secondary'>{L.applySched}</Typography>
+      <TextField select size='small' value={kind} onChange={e => setKind(e.target.value as any)} sx={{ width: 110 }}>
+        <MenuItem value='daily'>{L.daily}</MenuItem><MenuItem value='every'>{L.every(hours)}</MenuItem>
+      </TextField>
+      {kind === 'daily'
+        ? <TextField size='small' type='time' value={time} onChange={e => setTime(e.target.value)} sx={{ width: 120 }} />
+        : <TextField size='small' type='number' value={hours} onChange={e => setHours(Math.min(24, Math.max(1, Number(e.target.value) || 1)))} sx={{ width: 90 }} />}
+      <Button size='small' onClick={apply}>{L.applyBtn}</Button>
+    </Box>
+  )
+}
+
+function FailoverDialog({ group, onClose, onDone, L }: { group: Group | null; onClose: () => void; onDone: () => void; L: L }) {
+  const toast = useToast()
+  const [down, setDown] = useState(true)
+  const [confirm, setConfirm] = useState('')
+  useEffect(() => { setDown(true); setConfirm('') }, [group])
+  if (!group) return null
+  return (
+    <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
+      <DialogTitle>{L.fTitle(group.name)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+        <Alert severity='warning'>{L.fLead}</Alert>
+        <Box component='ol' sx={{ m: 0, pl: 3 }}>{group.members.map((m, i) => <li key={m.jobId}><Typography variant='body2'>{m.replica?.name ?? m.jobId}{i < group.members.length - 1 && m.delaySec ? ` → ${m.delaySec}s` : ''}</Typography></li>)}</Box>
+        <FormControlLabel control={<Checkbox checked={down} onChange={e => setDown(e.target.checked)} />} label={L.fNetDown} />
+        <TextField size='small' label={L.fConfirm(group.name)} value={confirm} onChange={e => setConfirm(e.target.value)} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{L.cancel}</Button>
+        <Button color='error' variant='contained' disabled={confirm !== group.name} onClick={async () => {
+          try { await post({ action: 'failover', groupId: group.id, networkDown: down, confirm }); toast.success(L.done); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)) }
+        }}>{L.run}</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClose: () => void; onDone: () => void; L: L }) {
+  const toast = useToast()
+  const { data: opt } = useOptions(test?.jobId ?? null)
+  const [name, setName] = useState('')
+  const [bridge, setBridge] = useState('')
+  const [vlan, setVlan] = useState<number | ''>('')
+  const [restoreMac, setRestoreMac] = useState(false)
+  const [qcow2, setQcow2] = useState(false)
+  const [onboot, setOnboot] = useState(true)
+  const [confirm, setConfirm] = useState('')
+  useEffect(() => {
+    const n = opt?.data?.nics?.[0]
+    setName(opt?.data?.name ?? ''); setBridge(n?.bridge ?? ''); setVlan(n?.vlan ?? ''); setRestoreMac(false); setQcow2(false); setOnboot(true); setConfirm('')
+  }, [test, opt])
+  if (!test) return null
+  return (
+    <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
+      <DialogTitle>{L.pTitle(test.vmName)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+        <Typography variant='body2'>{L.pLead}</Typography>
+        <Alert severity='warning'>{L.pWarn}</Alert>
+        <TextField size='small' label={L.pName} value={name} onChange={e => setName(e.target.value)} />
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <TextField select={!!opt?.data?.bridges.length} size='small' label={L.pBridge} value={bridge} onChange={e => setBridge(e.target.value)} sx={{ minWidth: 140 }}>
+            {(opt?.data?.bridges ?? []).map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
+          </TextField>
+          <TextField size='small' type='number' label={L.vlan} value={vlan} onChange={e => setVlan(e.target.value ? Number(e.target.value) : '')} sx={{ width: 150 }} />
+        </Box>
+        <FormControlLabel control={<Checkbox checked={restoreMac} onChange={e => setRestoreMac(e.target.checked)} />} label={L.pRestoreMac} />
+        <FormControlLabel control={<Checkbox checked={qcow2} onChange={e => setQcow2(e.target.checked)} />} label={L.pQcow2} />
+        <FormControlLabel control={<Checkbox checked={onboot} onChange={e => setOnboot(e.target.checked)} />} label={L.pOnboot} />
+        <TextField size='small' label={L.pConfirm(test.vmid)} value={confirm} onChange={e => setConfirm(e.target.value)} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{L.cancel}</Button>
+        <Button color='warning' variant='contained' disabled={confirm !== String(test.vmid)} onClick={async () => {
+          try {
+            await post({ action: 'promoteTest', id: test.id, name, bridge: bridge || null, vlan: vlan || null, restoreMac, qcow2, onboot, confirm })
+            toast.success(L.done); onDone(); onClose()
+          } catch (e: any) { toast.error(String(e?.message || e)) }
+        }}>{L.promote}</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onClose: () => void; L: L; ko: boolean }) {
+  const { data } = useSWR<{ data: DrillRec & { tests: any[] } }>(drillId ? `${API}?drill=${drillId}` : null, fetcher, { refreshInterval: 5000 })
+  if (!drillId) return null
+  const d = data?.data
+  const passed = d?.results.filter(r => r.ok).length ?? 0
+  const printIt = () => {
+    const el = document.getElementById('moavi-dr-report')
+    if (!el) return
+    const w = window.open('', '_blank', 'width=900,height=1000')
+    if (!w) return
+    w.document.write(`<html><head><title>${L.rTitle(d?.groupName ?? '')}</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;font-size:13px;text-align:left}</style></head><body>${el.innerHTML}</body></html>`)
+    w.document.close(); w.focus(); w.print()
+  }
+  return (
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
+      <DialogTitle>{L.rTitle(d?.groupName ?? '')}</DialogTitle>
+      <DialogContent>
+        {!d ? <CircularProgress size={22} /> : (
+          <Box id='moavi-dr-report'>
+            <h3 style={{ margin: '0 0 8px' }}>{L.rTitle(d.groupName)}</h3>
+            <p style={{ margin: '0 0 12px' }}>
+              {L.started}: {fmtTime(d.startedAt, ko)} · {L.finished}: {fmtTime(d.finishedAt, ko)} · {L.trigger}: {d.trigger === 'schedule' ? L.scheduled : L.manual} ·{' '}
+              <b>{d.state === 'running' ? L.running : L.rSummary(passed, d.results.length)}</b>{d.error ? ` · ${d.error}` : ''}
+            </p>
+            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+              <thead><tr>{[L.rVm, L.rTest, L.colResult, L.rBoot, L.rAgent, L.rNote].map(h => <th key={h} style={{ border: '1px solid #999', padding: 6, textAlign: 'left' }}>{h}</th>)}</tr></thead>
+              <tbody>
+                {d.results.map((r: any) => (
+                  <tr key={r.jobId}>
+                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.vmName}</td>
+                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.vmid ?? '—'}</td>
+                    <td style={{ border: '1px solid #999', padding: 6, color: r.ok ? '#16A34A' : '#DC2626' }}>{r.ok ? L.passed : L.failed}</td>
+                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.bootSec != null ? L.sec(r.bootSec) : '—'}</td>
+                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.agent == null ? '—' : r.agent ? L.yes : L.no}</td>
+                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.note ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={printIt} disabled={!d} startIcon={<i className='ri-printer-line' />}>{L.print}</Button>
+        <Button onClick={onClose}>{L.close}</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose: () => void; L: L; ko: boolean }) {
+  const { data } = useSWR<{ data: { vmName: string; log: { at: string; level: string; msg: string }[] } }>(testId ? `${API}?test=${testId}` : null, fetcher, { refreshInterval: 4000 })
+  if (!testId) return null
+  return (
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
+      <DialogTitle>{L.log} — {data?.data?.vmName ?? ''}</DialogTitle>
+      <DialogContent>
+        {(data?.data?.log ?? []).map((l, i) => (
+          <Typography key={i} variant='body2' sx={{ fontFamily: 'monospace', fontSize: 12, color: l.level === 'error' ? 'error.main' : l.level === 'warn' ? 'warning.main' : l.level === 'success' ? 'success.main' : undefined }}>
+            {fmtTime(l.at, ko)}  {l.msg}
+          </Typography>
+        ))}
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>{L.close}</Button></DialogActions>
+    </Dialog>
+  )
+}
+
+export default function MoaviDrTab() {
+  const ko = useLocale() !== 'en'
+  const L: L = ko ? TXT.ko : (TXT.en as unknown as L)
+  const toast = useToast()
+  const { data, error, isLoading, mutate } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, { refreshInterval: 10_000 })
+  const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
+  const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null }>({ open: false, group: null })
+  const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
+  const [promote, setPromote] = useState<Test | null>(null)
+  const [report, setReport] = useState<string | null>(null)
+  const [logOf, setLogOf] = useState<string | null>(null)
+  const d = data?.data
+  const grouped = useMemo(() => new Set((d?.groups ?? []).flatMap(g => g.members.map(m => m.jobId))), [d])
+  const ungrouped = (d?.replicas ?? []).filter(r => !grouped.has(r.id) && r.active)
+  const nameOfJob = (id: string) => d?.replicas.find(r => r.id === id)?.name ?? id
+
+  if (isLoading) return <Box sx={{ p: 3 }}><CircularProgress size={24} /></Box>
+  if (error || !d) return <Alert severity='error'>{String(error?.message || error || 'error')}</Alert>
+  const act = async (body: Record<string, unknown>) => {
+    try { await post(body); toast.success(L.done); void mutate() } catch (e: any) { toast.error(String(e?.message || e)) }
+  }
+  const k = d.kpis
+  const lateN = k.protected - k.rpoOk
+  const disabled = !d.licensed
+  const liveTests = d.tests.filter(t => t.state !== 'removed')
+
+  const replicaRow = (r: Replica | null, jobId: string, indent = false) => (
+    <TableRow key={jobId}>
+      <TableCell sx={{ pl: indent ? 4 : 2 }}>{r?.name ?? jobId}</TableCell>
+      <TableCell>{r ? `${r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${r.targetNode}` : '—'}</TableCell>
+      <TableCell>{r?.scheduleText ?? '—'}</TableCell>
+      <TableCell><RpoChip r={r} L={L} /></TableCell>
+      <TableCell />
+      <TableCell>{r?.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}</TableCell>
+    </TableRow>
+  )
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+      {!d.licensed && <Alert severity='info'>{L.needLicense}</Alert>}
+      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+        <Kpi label={L.protectedVms} value={k.protected} sub={`VMware ${k.vmware} · XCP-ng ${k.xcpng}`} />
+        <Kpi label={L.rpo} value={`${k.rpoOk}/${k.protected}`} sub={lateN > 0 ? L.late(lateN) : L.allOk} tone={k.protected === 0 ? undefined : lateN > 0 ? 'warn' : 'ok'} />
+        <Kpi label={L.lastDrill} value={k.lastDrill ? (k.lastDrill.state === 'passed' ? L.passed : L.failed) : L.none}
+          sub={k.lastDrill ? `${fmtTime(k.lastDrill.at, ko)} · ${L.vmsChecked(k.lastDrill.vms, k.lastDrill.passed)}` : undefined}
+          tone={k.lastDrill ? (k.lastDrill.state === 'passed' ? 'ok' : 'error') : undefined} />
+        <Kpi label={L.nextDrill} value={k.nextDrillAt ? fmtTime(k.nextDrillAt, ko) : L.none} sub={k.testsRunning ? `${L.testVm} ${k.testsRunning}` : undefined} />
+      </Box>
+
+      {d.replicas.length === 0 && (
+        <Alert severity='info'><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
+      )}
+
+      {/* ① 보호 그룹 */}
+      <Card variant='outlined'>
+        <CardContent>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+            <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.groups}</Typography>
+            <Typography variant='body2' color='text.secondary'>{L.groupsSub}</Typography>
+            <Box sx={{ flex: 1 }} />
+            <Button size='small' variant='contained' disabled={disabled || d.replicas.length === 0} startIcon={<i className='ri-add-line' />} onClick={() => setGroupEdit({ open: true, group: null })}>{L.newGroup}</Button>
+          </Box>
+          <Table size='small'>
+            <TableHead><TableRow>{[L.colGroup, L.colRoute, L.colSched, L.colLast, L.colDrill, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+            <TableBody>
+              {d.groups.map(g => {
+                const scheds = [...new Set(g.members.map(m => m.replica?.scheduleText).filter(Boolean))]
+                const late = g.members.length - g.rpoOk
+                return [
+                  <TableRow key={g.id} sx={{ '& td': { borderBottom: 0 } }}>
+                    <TableCell><b>{g.name}</b><Typography variant='caption' display='block' color='text.secondary'>{g.members.map(m => m.replica?.name ?? m.jobId).join(' → ')}</Typography></TableCell>
+                    <TableCell>{[...new Set(g.members.map(m => m.replica ? `${m.replica.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${m.replica.targetNode}` : ''))].filter(Boolean).join(', ')}</TableCell>
+                    <TableCell>{scheds.join(', ') || '—'}</TableCell>
+                    <TableCell><Chip size='small' variant='outlined' color={late === 0 ? 'success' : 'warning'} label={`${g.rpoOk}/${g.members.length} · ${late === 0 ? L.protecting : L.lateChip}`} /></TableCell>
+                    <TableCell>
+                      {g.drillRunning ? <Chip size='small' color='info' label={L.running} />
+                        : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
+                        : '—'}
+                      {g.drill.enabled && g.nextDrillAt && <Typography variant='caption' display='block' color='text.secondary'>{L.nextDrill}: {fmtTime(g.nextDrillAt, ko)}</Typography>}
+                    </TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                        <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
+                        <Button size='small' disabled={disabled || g.drillRunning} onClick={() => act({ action: 'drill', groupId: g.id })}>{L.drillNow}</Button>
+                        <Button size='small' color='error' disabled={disabled} onClick={() => setFailoverGroup(g)}>{L.recover}</Button>
+                        <IconButton size='small' disabled={disabled} onClick={() => setGroupEdit({ open: true, group: g })}><i className='ri-pencil-line' /></IconButton>
+                        <IconButton size='small' onClick={() => { if (confirm(L.confirmDel(g.name))) void act({ action: 'deleteGroup', id: g.id }) }}><i className='ri-delete-bin-line' /></IconButton>
+                      </Box>
+                    </TableCell>
+                  </TableRow>,
+                  <TableRow key={`${g.id}-s`}><TableCell colSpan={6} sx={{ pt: 0 }}>{!disabled && <ScheduleApply group={g} onDone={() => void mutate()} L={L} />}</TableCell></TableRow>,
+                ]
+              })}
+              {ungrouped.length > 0 && <TableRow><TableCell colSpan={6}><Typography variant='caption' color='text.secondary'>{L.ungrouped}</Typography></TableCell></TableRow>}
+              {ungrouped.map(r => replicaRow(r, r.id, true))}
+            </TableBody>
+          </Table>
+          <Typography variant='caption' color='text.secondary'>{L.manageHint}</Typography>
+        </CardContent>
+      </Card>
+
+      {/* ② 테스트 VM */}
+      <Card variant='outlined'>
+        <CardContent>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+            <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.tests}</Typography>
+            <Typography variant='body2' color='text.secondary'>{L.testsSub}</Typography>
+          </Box>
+          {liveTests.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noTests}</Typography> : (
+            <Table size='small'>
+              <TableHead><TableRow>{[L.colVm, L.colSrc, L.colState, L.colNet, L.colExpire, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+              <TableBody>
+                {liveTests.map(t => (
+                  <TableRow key={t.id}>
+                    <TableCell>{t.vmid ? `${t.vmid} · ` : ''}{t.vmName}<Typography variant='caption' display='block' color='text.secondary'>{t.node}{t.kind === 'drill' ? ' · drill' : ''}</Typography></TableCell>
+                    <TableCell>{nameOfJob(t.jobId)}</TableCell>
+                    <TableCell sx={{ minWidth: 180 }}>
+                      <Chip size='small' variant='outlined' color={t.state === 'ready' ? 'success' : t.state === 'failed' ? 'error' : t.state === 'promoted' ? 'primary' : 'info'} label={L.state[t.state] ?? t.state} />
+                      {t.phase && !['running', 'stopped'].includes(t.phase) && <Typography variant='caption' sx={{ ml: 1 }}>{L.phase[t.phase] ?? t.phase}</Typography>}
+                      {t.phase && ['running', 'stopped'].includes(t.phase) && <Typography variant='caption' sx={{ ml: 1 }} color='text.secondary'>{L.phase[t.phase]}</Typography>}
+                      {t.progress != null && <LinearProgress variant='determinate' value={t.progress} sx={{ mt: 0.5 }} />}
+                      {t.error && <Typography variant='caption' color='error' display='block'>{t.error}</Typography>}
+                    </TableCell>
+                    <TableCell>{netLabel(t.network, L)}</TableCell>
+                    <TableCell>{t.state === 'promoted' ? '—' : t.expiresAt ? fmtTime(t.expiresAt, ko) : L.never}</TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                        {t.state === 'ready' && (
+                          <>
+                            <TextField select size='small' value='' label={L.extend} onChange={e => act({ action: 'keepTest', id: t.id, keepHours: Number(e.target.value) || null })} sx={{ width: 100 }} disabled={disabled}>
+                              {KEEP_CHOICES.map(h => <MenuItem key={h} value={h}>{h >= 24 ? L.days(h / 24) : L.hours(h)}</MenuItem>)}
+                              <MenuItem value={0}>{L.keepForever}</MenuItem>
+                            </TextField>
+                            <Button size='small' color='warning' disabled={disabled} onClick={() => setPromote(t)}>{L.promote}</Button>
+                          </>
+                        )}
+                        {['ready', 'failed'].includes(t.state) && <Button size='small' color='error' onClick={() => { if (confirm(L.confirmDel(t.vmName))) void act({ action: 'removeTest', id: t.id }) }}>{L.remove}</Button>}
+                        <Button size='small' onClick={() => setLogOf(t.id)}>{L.log}</Button>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ③ 훈련 기록 */}
+      <Card variant='outlined'>
+        <CardContent>
+          <Typography variant='subtitle1' sx={{ fontWeight: 600, mb: 1 }}>{L.drills}</Typography>
+          {d.drills.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noDrills}</Typography> : (
+            <Table size='small'>
+              <TableHead><TableRow>{[L.colWhen, L.colGroup, L.colTrig, L.colResult, ''].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
+              <TableBody>
+                {d.drills.map(x => (
+                  <TableRow key={x.id}>
+                    <TableCell>{fmtTime(x.startedAt, ko)}</TableCell>
+                    <TableCell>{x.groupName}</TableCell>
+                    <TableCell>{x.trigger === 'schedule' ? L.scheduled : L.manual}</TableCell>
+                    <TableCell>
+                      <Chip size='small' variant='outlined' color={x.state === 'passed' ? 'success' : x.state === 'failed' ? 'error' : 'info'}
+                        label={x.state === 'running' ? L.running : `${x.state === 'passed' ? L.passed : L.failed} · ${L.rSummary(x.results.filter(r => r.ok).length, x.results.length)}`} />
+                    </TableCell>
+                    <TableCell><Button size='small' onClick={() => setReport(x.id)}>{L.report}</Button></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
+      <GroupDialog open={groupEdit.open} group={groupEdit.group} replicas={d.replicas.filter(r => r.active)} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
+      <FailoverDialog group={failoverGroup} onClose={() => setFailoverGroup(null)} onDone={() => void mutate()} L={L} />
+      <PromoteDialog test={promote} onClose={() => setPromote(null)} onDone={() => void mutate()} L={L} />
+      <ReportDialog drillId={report} onClose={() => setReport(null)} L={L} ko={ko} />
+      <LogDialog testId={logOf} onClose={() => setLogOf(null)} L={L} ko={ko} />
+    </Box>
+  )
+}

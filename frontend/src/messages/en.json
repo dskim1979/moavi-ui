@@ -725,6 +725,7 @@
       "other": "Other"
     },
     "widgetNames": {
+      "moaviDr": "Hypervisor DR",
       "moaviVmHealth": "VM Status",
       "moaviHardware": "Hardware Health",
       "moaviGpu": "GPU Monitoring",
@@ -765,6 +766,7 @@
       "gpuCapacity": "GPU Capacity"
     },
     "widgetDescs": {
+      "moaviDr": "VMware and XCP-ng VMs replicated to Proxmox: RPO, DR drills and test VMs",
       "moaviVmHealth": "Traffic-light counts, per-node status map and problem VM table (admin stop, unexpected stop, not responding, maintenance)",
       "moaviHardware": "Server health, temperatures, fans and power from BMC (iDRAC, iLO, XCC)",
       "moaviGpu": "GPU inventory, assignment and utilization (nvidia-smi via guest agent)",

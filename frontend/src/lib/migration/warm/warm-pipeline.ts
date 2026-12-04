@@ -45,6 +45,7 @@ import { checkNfcReachability, describeUnreachable, NFC_PORT, API_PORT } from ".
 import { describeHeadroom, isThinHeadroom, parseVmDatastoreMors, soapGetDatastoreHeadroom } from "@/lib/vmware/datastore-headroom"
 import type { WarmMigrationConfig } from "./types"
 import { describeReplicaSchedule, parseReplicaSchedule } from "./replica-schedule"
+import { withReplicaVolumes } from "./replica-lock" // MOAVI: 복제본 볼륨 잠금 (사이트 복구 테스트 VM)
 import { mapExistingBlockVolume, markReplicaRunning, recordReplicaRun, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
 import {
   registerJob, unregisterJob, acquireVmLock, releaseVmLock,
@@ -870,7 +871,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
         let deltaBytes: number | null
         try {
           deltaBytes = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`,
-            () => runCbtPass(`delta-${pass + 1}`, dk => diskState.get(dk)!.currentChangeId || "*", deltaWindow),
+            () => withReplicaVolumes(jobId, () => runCbtPass(`delta-${pass + 1}`, dk => diskState.get(dk)!.currentChangeId || "*", deltaWindow)), // MOAVI: 테스트 VM 사본과 겹치지 않게
             replica ? { maxAttempts: 2 } : {})
         } catch (e: any) {
           if (!replica || isCancelled(jobId)) throw e

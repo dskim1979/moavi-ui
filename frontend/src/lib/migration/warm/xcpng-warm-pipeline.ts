@@ -1,4 +1,5 @@
 import { getTenantPrisma } from "@/lib/tenant"
+import { withReplicaVolumes } from "./replica-lock" // MOAVI: 복제본 볼륨 잠금 (사이트 복구 테스트 VM)
 import { decryptSecret } from "@/lib/crypto/secret"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { pveFetch } from "@/lib/proxmox/client"
@@ -526,7 +527,7 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
         // than thrown away with hours of replication (#1028).
         let r: Awaited<ReturnType<typeof runPass>> | null
         try {
-          r = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`, () => runPass(`delta-${pass + 1}`, baseline, deltaWindow), replica ? { maxAttempts: 2 } : {})
+          r = await runDeltaPassWithRetry(jobId, `Delta pass ${pass + 1}`, () => withReplicaVolumes(jobId, () => runPass(`delta-${pass + 1}`, baseline, deltaWindow)), replica ? { maxAttempts: 2 } : {})
         } catch (e: any) {
           if (!replica || isCancelled(jobId)) throw e
           // MOAVI: 복제는 패스 하나가 실패해도 끝내지 않음 — 기준 스냅샷·예비본은 그대로, 다음 예약 때 다시
