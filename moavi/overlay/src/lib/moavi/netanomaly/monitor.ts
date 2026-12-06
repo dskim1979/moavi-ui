@@ -9,7 +9,7 @@ import { prisma } from '@/lib/db/prisma'
 import { orchestratorFetch } from '@/lib/orchestrator/client'
 import { hasServerFeature } from '@/lib/auth/requireEnterprise'
 import { Features } from '@/lib/license/features'
-import { DEFAULT_THRESHOLDS, WEEK_S, detectAnomalies, parseThresholds, serviceNameOf, type Anomaly, type Pair, type Talker, type Thresholds } from '@/components/moavi/enterprise/network/traffic/anomalyModel'
+import { DEFAULT_RULES, DEFAULT_THRESHOLDS, WEEK_S, parseRules, type Rules, detectAnomalies, parseThresholds, serviceNameOf, type Anomaly, type Pair, type Talker, type Thresholds } from '@/components/moavi/enterprise/network/traffic/anomalyModel'
 import { adviceOf } from '@/components/moavi/enterprise/network/traffic/anomalyAdvice'
 
 const db = prisma as any
@@ -17,11 +17,14 @@ const db = prisma as any
 export type AlertLevel = 'danger' | 'warn' | 'info'
 export type NetAnomalySettings = {
   thresholds: Thresholds
+  /** 탐지 정책 — 볼 이상 종류 · 주의 포트 · 예외 */
+  rules: Rules
   alerts: { enabled: boolean; windowS: 3600 | 21600 | 86400; minLevel: AlertLevel; mail: boolean }
   updatedAt?: string; updatedBy?: string
 }
 export const DEFAULT_SETTINGS: NetAnomalySettings = {
   thresholds: DEFAULT_THRESHOLDS,
+  rules: DEFAULT_RULES,
   alerts: { enabled: true, windowS: 3600, minLevel: 'warn', mail: true },
 }
 const WINDOWS = [3600, 21600, 86400]
@@ -32,6 +35,7 @@ export function parseSettings(v: unknown): NetAnomalySettings {
   const a = o.alerts ?? {}
   return {
     thresholds: parseThresholds(o.thresholds),
+    rules: parseRules(o.rules),
     alerts: {
       enabled: a.enabled !== false,
       windowS: WINDOWS.includes(Number(a.windowS)) ? Number(a.windowS) as any : 3600,
@@ -64,7 +68,11 @@ export async function getSettings(): Promise<NetAnomalySettings> {
 
 export async function saveSettings(input: unknown, by: string | null): Promise<NetAnomalySettings> {
   await ensureTables()
-  const s = { ...parseSettings(input), updatedAt: new Date().toISOString(), ...(by && { updatedBy: by }) }
+  // 보낸 칸만 바꿈 (예: 정책 없이 기준만 보내도 정책은 그대로)
+  const cur = await getSettings()
+  const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const merged = { thresholds: o.thresholds ?? cur.thresholds, rules: o.rules ?? cur.rules, alerts: o.alerts ?? cur.alerts }
+  const s = { ...parseSettings(merged), updatedAt: new Date().toISOString(), ...(by && { updatedBy: by }) }
   await db.$executeRawUnsafe(`INSERT INTO moavi_netanomaly_settings (id, settings) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET settings = $1::jsonb, updated_at = now()`, JSON.stringify(s))
   return s
 }
@@ -137,7 +145,7 @@ async function detectFor(connId: string, s: NetAnomalySettings): Promise<Anomaly
   const acked = new Set([...asList<any>(acksConn), ...asList<any>(acksAll)].map(a => a.id))
   const found = detectAnomalies({
     talkersNow: asList<Talker>(tNow), talkersWeek: asList<Talker>(tWeek), pairsNow: asList<Pair>(pNow), pairsWeek: asList<Pair>(pWeek),
-    windowS: w, service: serviceNameOf, thresholds: s.thresholds,
+    windowS: w, service: serviceNameOf, thresholds: s.thresholds, rules: s.rules,
   })
   return found.filter(a => !acked.has(a.id) && LEVEL_RANK[a.level] <= LEVEL_RANK[s.alerts.minLevel])
 }

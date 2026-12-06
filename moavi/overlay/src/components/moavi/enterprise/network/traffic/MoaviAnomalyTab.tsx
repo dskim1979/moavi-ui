@@ -22,7 +22,7 @@ import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 import {
   WEEK_S, dayBand, destinationsOf, detectAnomalies, rrdSeries, serviceNameOf, splitDays, vmRows,
   type Anomaly, type AnomalyKind, type Direction, type Pair, type Talker, type VmRow,
-  DEFAULT_THRESHOLDS, type Thresholds,
+  DEFAULT_RULES, DEFAULT_THRESHOLDS, type Rules, type Thresholds,
 } from './anomalyModel'
 
 const RED = '#E24B4A'
@@ -37,7 +37,7 @@ const TEXT = {
   ko: {
     range: { '1h': '최근 1시간', '6h': '6시간', '24h': '24시간' } as Record<Range, string>,
     kinds: { exfil: '유출 의심', scan: '스캔 의심', risky: '주의 포트', new: '새 연결', spike: '급증', drop: '급감' } as Record<AnomalyKind, string>,
-    none: '없음',
+    none: '없음', kindOff: '탐지 꺼짐 (정책)',
     exfil: (a: Anomaly) => `${a.who} → ${a.target} ${size(a.bytes ?? 0)}`,
     scan: (a: Anomaly) => `${a.who} · 대상 ${a.count}곳${a.service ? ` · ${a.service}` : ''}`,
     risky: (a: Anomaly) => `외부 → ${a.who} ${a.service}`,
@@ -58,7 +58,7 @@ const TEXT = {
   en: {
     range: { '1h': 'Last hour', '6h': '6 hours', '24h': '24 hours' } as Record<Range, string>,
     kinds: { exfil: 'Possible exfiltration', scan: 'Possible scan', risky: 'Risky port', new: 'New links', spike: 'Spike', drop: 'Drop' } as Record<AnomalyKind, string>,
-    none: 'none',
+    none: 'none', kindOff: 'detection off (policy)',
     exfil: (a: Anomaly) => `${a.who} → ${a.target} ${size(a.bytes ?? 0)}`,
     scan: (a: Anomaly) => `${a.who} · ${a.count} targets${a.service ? ` · ${a.service}` : ''}`,
     risky: (a: Anomaly) => `outside → ${a.who} ${a.service}`,
@@ -133,18 +133,19 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   // MOAVI: 탐지 기준 — 서버 알림과 같은 값 (설정이 없거나 읽지 못하면 기본값)
   const settings = useSWR<any>(enabled ? '/api/v1/moavi/net-anomaly' : null, json, { revalidateOnFocus: false })
   const thresholds: Thresholds = settings.data?.data?.settings?.thresholds ?? DEFAULT_THRESHOLDS
+  const rules: Rules = settings.data?.data?.settings?.rules ?? DEFAULT_RULES
   const data = useMemo(() => {
     if (!tNow.data || !tWeek.data || !pNow.data || !pWeek.data) return null
     const talkersNow = asList<Talker>(tNow.data), talkersWeek = asList<Talker>(tWeek.data)
     const pairsNow = asList<Pair>(pNow.data), pairsWeek = asList<Pair>(pWeek.data)
     const ackList = asList<AckRow>(acks.data)
     const acked = new Map(ackList.map(a => [a.id, a]))
-    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName, thresholds })
+    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName, thresholds, rules })
     return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: found.filter(a => !acked.has(a.id)), ackedAnomalies: found.filter(a => acked.has(a.id)), acked }
-  }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS, thresholds])
+  }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS, thresholds, rules])
   return {
     data, loading: !data && !(tNow.error || pNow.error), error: tNow.error || pNow.error, reloadAcks: () => acks.mutate(),
-    thresholds, settings: (settings.data?.data?.settings ?? null) as NetSettings | null, reloadSettings: () => settings.mutate(),
+    thresholds, rules, settings: (settings.data?.data?.settings ?? null) as NetSettings | null, reloadSettings: () => settings.mutate(),
   }
 }
 
@@ -183,7 +184,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
   const [blockBusy, setBlockBusy] = useState(false)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const windowS = RANGES[range]
-  const { data, loading, reloadAcks, thresholds, settings, reloadSettings } = useAnomalies(connectionId, windowS)
+  const { data, loading, reloadAcks, thresholds, rules, settings, reloadSettings } = useAnomalies(connectionId, windowS)
   const IT = useAnomalyText()
   const rbac = useRBAC()
   const canEdit = rbac?.hasPermission?.('automation.manage') ?? false
@@ -279,7 +280,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
               </Box>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{L.kinds[c.kind]} {loading ? '' : hot ? list.length : ''}</Typography>
-                <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }} noWrap>{loading ? '…' : top ? c.text(top) : L.none}</Typography>
+                <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }} noWrap>{loading ? '…' : top ? c.text(top) : rules.kinds[c.kind] === false ? L.kindOff : L.none}</Typography>
               </Box>
             </ButtonBase>
           )

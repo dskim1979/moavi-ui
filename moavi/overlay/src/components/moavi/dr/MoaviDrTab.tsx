@@ -21,6 +21,7 @@ import { useToast } from '@/contexts/ToastContext'
 import MoaviDrTopology from '@/components/moavi/enterprise/MoaviDrTopology'
 import { MoaviSrActivity, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 import { ReplicaDialog } from '@/components/moavi/vmware/MoaviVmwareReplica'
+import { describeDrillSchedule, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
 
 const API = '/api/v1/moavi/dr'
 
@@ -120,6 +121,11 @@ const TXT = {
     gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
     endProtect: '보호 해제', endTitle: (n: string) => `'${n}' 보호 해제`, endText: 'Proxmox 로 복제를 끝냅니다. 원본 VM 은 그대로 운영됩니다.', endRemove: 'Proxmox 쪽 예비본(VM·디스크)도 지우기',
     alsoEnd: '그 VM 의 복제도 끝내기 (보호 해제)', powerOn: '켜기', powerOff: '끄기', stopDrill: '훈련 멈추기',
+    drGroupsT: '그룹별 DR 훈련', drGroupsSub: '훈련은 보호 그룹 단위 — 그룹의 VM 을 켜는 순서대로 격리망에서 켜 보고 부팅·게스트 에이전트를 확인한 뒤 정리합니다',
+    colVms: 'VM', colDrillSched: '예약', colNext: '다음 훈련', colLastRes: '마지막 결과', noSched: '예약 없음 (수동만)', setSched: '예약 설정', setSchedOff: '예약 끄기',
+    noGroupsDrill: 'DR 훈련은 보호 그룹 단위로 합니다. 먼저 보호 그룹을 만들고 VM 을 넣으세요.', makeGroup: '보호 그룹 만들기', emptyGroup: 'VM 없음',
+    noDrillsHow: '훈련 기록은 위 그룹에서 [훈련 지금] 을 누르거나, 그룹에 예약한 시각이 되면 생깁니다. 테스트 VM 탭에서 하나씩 만든 테스트 VM 은 여기 기록되지 않습니다.',
+    drillConfirm: (n: string, c: number) => `'${n}' 의 VM ${c}대를 격리망에서 켜 보는 DR 훈련을 지금 시작할까요?\n복제는 계속되고 운영 VM 에는 영향이 없습니다. 끝나면 테스트 VM 은 정리됩니다.`,
     addMember: 'VM', goneVm: '끝낸 복제', removeMember: '빼기', removeMemberTitle: (vm: string, g: string) => `'${vm}' 을(를) '${g}' 에서 뺄까요?`,
     removeMemberText: '그룹에서만 뺍니다. 그 VM 의 Proxmox 복제와 예비본은 그대로 계속되고, 그룹 없는 복제 목록에 나옵니다.',
     delTitle: (n: string) => `보호 그룹 '${n}' 삭제`, delText: '그룹 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 그룹에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
@@ -170,6 +176,11 @@ const TXT = {
     gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
     endProtect: 'Unprotect', endTitle: (n: string) => `Unprotect '${n}'`, endText: 'Ends the replication to Proxmox. The source VM keeps running.', endRemove: 'Also remove the Proxmox standby copy (VM and disks)',
     alsoEnd: "Also end that VM's replica (unprotect)", powerOn: 'Start', powerOff: 'Shut down', stopDrill: 'Stop drill',
+    drGroupsT: 'Drills by group', drGroupsSub: "Drills run per protection group — its VMs boot in order on an isolated network, boot and guest agent are checked, then everything is cleaned up",
+    colVms: 'VMs', colDrillSched: 'Schedule', colNext: 'Next drill', colLastRes: 'Last result', noSched: 'not scheduled (manual only)', setSched: 'Schedule', setSchedOff: 'Turn schedule off',
+    noGroupsDrill: 'Drills run per protection group. Create a protection group with VMs first.', makeGroup: 'Create a protection group', emptyGroup: 'no VMs',
+    noDrillsHow: "Drill records appear when you press [Drill now] on a group above, or when a group's scheduled time comes. Test VMs created one by one in the Test VMs tab are not recorded here.",
+    drillConfirm: (n: string, c: number) => `Start a DR drill now that boots the ${c} VMs of '${n}' on an isolated network?\nReplication continues and production VMs are not affected. Test VMs are cleaned up afterwards.`,
     addMember: 'VM', goneVm: 'ended replica', removeMember: 'Remove', removeMemberTitle: (vm: string, g: string) => `Remove '${vm}' from '${g}'?`,
     removeMemberText: 'Only removed from the group. The replica of that VM keeps running and shows under replicas without a group.',
     delTitle: (n: string) => `Delete protection group '${n}'`, delText: 'Only the group settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
@@ -834,7 +845,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                     <TableCell>
                       <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                         <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
-                        <Button size='small' disabled={disabled || g.drillRunning} onClick={() => act({ action: 'drill', groupId: g.id })}>{L.drillNow}</Button>
+                        <Button size='small' disabled={disabled || g.drillRunning} onClick={() => { if (confirm(L.drillConfirm(g.name, g.members.length))) void act({ action: 'drill', groupId: g.id }) }}>{L.drillNow}</Button>
                         <Button size='small' color='error' disabled={disabled} onClick={() => setFailoverGroup(g)}>{L.recover}</Button>
                         <Button size='small' disabled={disabled} startIcon={<i className='ri-pencil-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid='dr-group-edit'>{L.edit}</Button>
                         <Button size='small' color='inherit' startIcon={<i className='ri-delete-bin-line' />} onClick={() => setDelGroup(g)} data-testid='dr-group-del'>{L.del}</Button>
@@ -906,10 +917,60 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       </Card>}
 
       {/* DR 훈련 기록 */}
+      {/* 그룹별 훈련 — 이 탭에서 바로 훈련·예약 (훈련은 그룹 단위) */}
+      {view === 'drills' && <Card variant='outlined' data-testid='dr-drill-groups'>
+        <CardContent>
+          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.drGroupsT}</Typography>
+          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{L.drGroupsSub}</Typography>
+          {d.groups.length === 0 ? (
+            <Alert severity='info' action={<Button size='small' disabled={disabled} onClick={() => setGroupEdit({ open: true, group: null })} data-testid='dr-drill-make-group'>{L.makeGroup}</Button>}>{L.noGroupsDrill}</Alert>
+          ) : (
+            <Box sx={{ overflowX: 'auto' }}>
+            <Table size='small' sx={{ minWidth: 760 }}>
+              <TableHead><TableRow>{[L.colGroup, L.colVms, L.colDrillSched, L.colNext, L.colLastRes, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+              <TableBody>
+                {d.groups.map(g => {
+                  const sch = g.drill?.enabled ? parseDrillSchedule(g.drill.schedule) : null
+                  const running = d.drills.find(x => x.groupId === g.id && x.state === 'running')
+                  return (
+                    <TableRow key={g.id} data-testid={`dr-drill-group-${g.id}`}>
+                      <TableCell><b>{g.name}</b></TableCell>
+                      <TableCell>{g.members.length || L.emptyGroup}</TableCell>
+                      <TableCell>{sch ? describeDrillSchedule(sch, ko) : <Typography variant='body2' color='text.secondary'>{L.noSched}</Typography>}</TableCell>
+                      <TableCell>{sch && g.nextDrillAt ? fmtTime(g.nextDrillAt, ko) : '—'}</TableCell>
+                      <TableCell>
+                        {running ? <Chip size='small' color='info' label={L.running} />
+                          : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
+                          : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {running
+                            ? <Button size='small' color='inherit' onClick={() => void act({ action: 'cancelDrill', id: running.id })}>{L.stopDrill}</Button>
+                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={() => { if (confirm(L.drillConfirm(g.name, g.members.length))) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
+                          <Button size='small' disabled={disabled} startIcon={<i className='ri-calendar-schedule-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid={`dr-drill-sched-${g.id}`}>{L.setSched}</Button>
+                          {sch && <Button size='small' color='inherit' disabled={disabled} onClick={() => void act({ action: 'saveGroup', id: g.id, name: g.name, members: g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity })), testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: { ...g.drill, enabled: false } })} data-testid={`dr-drill-off-${g.id}`}>{L.setSchedOff}</Button>}
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+            </Box>
+          )}
+        </CardContent>
+      </Card>}
+
       {show('drills') && <Card variant='outlined'>
         <CardContent>
           <Typography variant='subtitle1' sx={{ fontWeight: 600, mb: 1 }}>{L.drills}</Typography>
-          {d.drills.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noDrills}</Typography> : (
+          {d.drills.length === 0 ? (
+            <Box data-testid='dr-drills-empty'>
+              <Typography variant='body2' sx={{ fontWeight: 600 }}>{L.noDrills}</Typography>
+              <Typography variant='body2' color='text.secondary'>{L.noDrillsHow}</Typography>
+            </Box>
+          ) : (
             <Table size='small'>
               <TableHead><TableRow>{[L.colWhen, L.colGroup, L.colTrig, L.colResult, ''].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
               <TableBody>

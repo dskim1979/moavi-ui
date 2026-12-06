@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayBand, destinationsOf, detectAnomalies, levelOf, newPairKeys, pairKey, restWindows, rrdSeries, splitDays, vmRows, WEEK_S } from './anomalyModel'
+import { DEFAULT_RULES, dayBand, destinationsOf, detectAnomalies, excludeMatcher, parseRules, validExclude, levelOf, newPairKeys, pairKey, restWindows, rrdSeries, splitDays, vmRows, WEEK_S } from './anomalyModel'
 
 const MB = 1024 * 1024
 const H = 3600
@@ -57,9 +57,45 @@ describe('anomalyModel', () => {
     })
     expect(found[0]).toMatchObject({ kind: 'exfil', who: 'db-01', target: '198.51.100.23', level: 'danger' })
     expect(found.find(a => a.kind === 'scan')).toMatchObject({ who: 'web-02', count: 12, service: 'tcp/22' })
-    expect(found.find(a => a.kind === 'risky')).toMatchObject({ who: 'app-03', service: 'tcp/3389' })
+    expect(found.find(a => a.kind === 'risky')).toMatchObject({ who: 'app-03', service: 'RDP' })
     expect(found.find(a => a.kind === 'new')!.count).toBeGreaterThan(0)
     expect(found.some(a => a.kind === 'spike' && a.vmid === 1)).toBe(false)
+  })
+
+  it('policy: kinds off, own risky ports, exceptions by address, range or VM', () => {
+    const pairsNow = [
+      p('10.0.0.1', '198.51.100.23', 4000 * MB, 443, 1),
+      ...Array.from({ length: 12 }, (_, i) => p('10.0.0.2', `10.0.1.${i}`, 1000, 22, 2, 100 + i)),
+      p('203.0.113.8', '10.0.0.3', 600 * MB, 3389, undefined, 3),
+      p('203.0.113.9', '10.0.0.4', 10 * MB, 8443, undefined, 4),
+    ]
+    const base = { talkersNow: [t(1, 4000 * MB)], talkersWeek: [t(1, 4000 * MB)], pairsNow, pairsWeek: [], windowS: H, service: svc }
+    const kinds = (r: any) => detectAnomalies({ ...base, rules: parseRules(r) }).map(a => a.kind)
+    expect(kinds({})).toEqual(expect.arrayContaining(['exfil', 'scan', 'risky']))
+    expect(kinds({ kinds: { scan: false, new: false } })).not.toContain('scan')
+    // 내 주의 포트 — 3389 를 빼고 8443 을 넣음
+    const own = detectAnomalies({ ...base, rules: parseRules({ riskyPorts: [{ port: 8443, name: 'Admin UI' }] }) }).filter(a => a.kind === 'risky')
+    expect(own).toEqual([expect.objectContaining({ vmid: 4, service: 'Admin UI' })])
+    // 예외 — 점검 서버(10.0.0.2), 바깥 대역, VM 3
+    const ex = kinds({ exclude: ['10.0.0.2', '198.51.100.0/24', 'vm:3'] })
+    expect(ex).not.toContain('scan'); expect(ex).not.toContain('exfil')
+    expect(detectAnomalies({ ...base, rules: parseRules({ exclude: ['vm:3'] }) }).some(a => a.vmid === 3)).toBe(false)
+  })
+
+  it('policy input is checked', () => {
+    expect(validExclude('10.0.0.5')).toBe(true)
+    expect(validExclude('10.0.0.0/24')).toBe(true)
+    expect(validExclude('vm:101')).toBe(true)
+    expect(validExclude('10.0.0.300')).toBe(false)
+    expect(validExclude('10.0.0.0/40')).toBe(false)
+    expect(validExclude('db-01')).toBe(false)
+    const r = parseRules({ kinds: { drop: false, bogus: true }, riskyPorts: [{ port: 22, name: 'SSH' }, { port: 22, name: 'dup' }, { port: 70000 }], exclude: ['bad', '10.1.0.0/16', '10.1.0.0/16'] })
+    expect(r.kinds).toMatchObject({ drop: false, exfil: true }); expect(r.kinds).not.toHaveProperty('bogus')
+    expect(r.riskyPorts).toEqual([{ port: 22, name: 'SSH' }])
+    expect(r.exclude).toEqual(['10.1.0.0/16'])
+    expect(parseRules(undefined)).toEqual(DEFAULT_RULES)
+    expect(excludeMatcher(['0.0.0.0/0'])('8.8.8.8')).toBe(true)
+    expect(excludeMatcher(['10.1.0.0/16'])('10.2.0.1')).toBe(false)
   })
 
   it('RRD: series by direction, split into days, and the usual band', () => {

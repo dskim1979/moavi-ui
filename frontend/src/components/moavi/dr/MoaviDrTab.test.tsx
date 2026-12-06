@@ -212,8 +212,34 @@ describe('MoaviDrTab', () => {
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'powerTest', id: 't1', op: 'shutdown' }))
     cleanup()
     renderWithProviders(wrap('drills'))
-    fireEvent.click(await screen.findByRole('button', { name: /훈련 멈추기|Stop drill/ }))
+    fireEvent.click((await screen.findAllByRole('button', { name: /훈련 멈추기|Stop drill/ }))[0])
     await waitFor(() => expect(posts.some(p => p.action === 'cancelDrill' && p.id === 'd2')).toBe(true))
     data.drills = drills
+  })
+
+  it('drills tab: explains when records appear, runs a drill and schedules it per group', async () => {
+    const posts = stub()
+    const keep = { drills: data.drills, g: data.groups[0] }
+    data.drills = []
+    data.groups = [{ ...keep.g, lastDrill: null, drill: { ...keep.g.drill, enabled: true, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz: 'Asia/Seoul' } }, nextDrillAt: ago(-600) }] as any
+    vi.stubGlobal('confirm', () => true)
+    renderWithProviders(wrap('drills'))
+    expect(await screen.findByTestId('dr-drills-empty')).toHaveTextContent(/훈련 지금|Drill now/)
+    const row = screen.getByTestId('dr-drill-group-g1')
+    expect(row).toHaveTextContent(/마지막 일요일 03:00|last Sunday of each month at 03:00/)
+    fireEvent.click(within(row).getByTestId('dr-drill-now-g1'))
+    await waitFor(() => expect(posts.some(p => p.action === 'drill' && p.groupId === 'g1')).toBe(true))
+    fireEvent.click(within(row).getByTestId('dr-drill-off-g1'))
+    await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({ id: 'g1', name: 'ERP', members: [{ jobId: 'r1' }], drill: { enabled: false } }))
+    data.drills = keep.drills; data.groups = [keep.g]
+  })
+
+  it('drills tab without groups asks to create one first', async () => {
+    stub()
+    const keep = data.groups
+    data.groups = []
+    renderWithProviders(wrap('drills'))
+    expect(await screen.findByTestId('dr-drill-make-group')).toBeInTheDocument()
+    data.groups = keep
   })
 })

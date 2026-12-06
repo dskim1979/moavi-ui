@@ -99,4 +99,31 @@ describe('MoaviAnomalyTab', () => {
     const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u) === '/api/v1/moavi/net-anomaly' && (init as RequestInit)?.method === 'PUT')!
     expect(JSON.parse(String((put[1] as RequestInit).body))).toMatchObject({ thresholds: { exfilMB: 250, scanTargets: 10 }, alerts: { enabled: true, minLevel: 'warn' } })
   })
+
+  it('edits the detection policy — kinds, risky ports, exceptions — and saves it', async () => {
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    fireEvent.click(await screen.findByTestId('anomaly-criteria'))
+    fireEvent.click(within(await screen.findByTestId('kind-new')).getByRole('switch'))
+    expect(screen.getByTestId('th-exfilMB')).not.toBeDisabled()
+    fireEvent.change(screen.getByTestId('port-in'), { target: { value: '8443' } })
+    fireEvent.click(screen.getByTestId('port-add'))
+    expect(screen.getByTestId('risky-ports')).toHaveTextContent('8443')
+    fireEvent.change(screen.getByTestId('ex-in'), { target: { value: 'backup-01' } })
+    fireEvent.click(screen.getByTestId('ex-add'))
+    expect(screen.getByTestId('exclude-list')).not.toHaveTextContent('backup-01')
+    fireEvent.change(screen.getByTestId('ex-in'), { target: { value: '10.0.9.0/24' } })
+    fireEvent.click(screen.getByTestId('ex-add'))
+    expect(screen.getByTestId('exclude-list')).toHaveTextContent('10.0.9.0/24')
+    fireEvent.click(screen.getByTestId('criteria-save'))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u) === '/api/v1/moavi/net-anomaly' && (init as RequestInit)?.method === 'PUT')).toBe(true))
+    const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u) === '/api/v1/moavi/net-anomaly' && (init as RequestInit)?.method === 'PUT')!
+    const body = JSON.parse(String((put[1] as RequestInit).body))
+    expect(body.rules.kinds).toMatchObject({ new: false, exfil: true })
+    expect(body.rules.riskyPorts).toEqual(expect.arrayContaining([{ port: 8443, name: '8443' }, { port: 3389, name: 'RDP' }]))
+    expect(body.rules.exclude).toEqual(['10.0.9.0/24'])
+  })
 })

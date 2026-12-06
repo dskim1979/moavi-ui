@@ -45,6 +45,68 @@ export function parseThresholds(v: unknown): Thresholds {
   return out
 }
 
+/** 탐지 정책 — 어떤 이상을 볼지 · 주의 포트 · 예외(탐지에서 뺄 주소·VM). 설정 창에서 편집 */
+export type Rules = {
+  kinds: Record<AnomalyKind, boolean>
+  riskyPorts: { port: number; name: string }[]
+  /** IPv4 주소 · IPv4 대역(CIDR) · 'vm:VMID' */
+  exclude: string[]
+}
+export const ANOMALY_KINDS: AnomalyKind[] = ['exfil', 'scan', 'risky', 'spike', 'drop', 'new']
+export const DEFAULT_RULES: Rules = {
+  kinds: { exfil: true, scan: true, risky: true, spike: true, drop: true, new: true },
+  riskyPorts: Object.entries(RISKY_PORTS).map(([p, name]) => ({ port: Number(p), name })),
+  exclude: [],
+}
+const ipNum = (ip: string): number | null => {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip.trim())
+  if (!m) return null
+  const o = m.slice(1).map(Number)
+  return o.some(x => x > 255) ? null : ((o[0] << 24) >>> 0) + (o[1] << 16) + (o[2] << 8) + o[3]
+}
+/** 예외 한 줄이 올바른지 — IPv4 · IPv4/0~32 · vm:숫자 */
+export function validExclude(e: string): boolean {
+  const v = e.trim()
+  if (/^vm:\d{1,9}$/i.test(v)) return true
+  const [ip, bits, extra] = v.split('/')
+  if (extra !== undefined || ipNum(ip) === null) return false
+  return bits === undefined || (/^\d{1,2}$/.test(bits) && Number(bits) <= 32)
+}
+/** 들어온 정책 검사 — 잘못된 칸은 기본값 · 잘못된 줄은 버림 */
+export function parseRules(v: unknown): Rules {
+  const o = (v && typeof v === 'object' ? v : {}) as any
+  const kinds = { ...DEFAULT_RULES.kinds }
+  for (const k of ANOMALY_KINDS) if (typeof o.kinds?.[k] === 'boolean') kinds[k] = o.kinds[k]
+  const seen = new Set<number>()
+  const riskyPorts = Array.isArray(o.riskyPorts)
+    ? o.riskyPorts
+        .map((x: any) => ({ port: Number(x?.port), name: String(x?.name ?? '').trim().slice(0, 40) }))
+        .filter((x: { port: number }) => Number.isInteger(x.port) && x.port > 0 && x.port < 65536 && !seen.has(x.port) && seen.add(x.port))
+        .map((x: { port: number; name: string }) => ({ port: x.port, name: x.name || `${x.port}` }))
+        .slice(0, 200)
+    : DEFAULT_RULES.riskyPorts
+  const exclude = Array.isArray(o.exclude) ? [...new Set<string>(o.exclude.map((x: unknown) => String(x).trim()).filter(validExclude))].slice(0, 500) : []
+  return { kinds, riskyPorts, exclude }
+}
+/** 예외에 걸리는지 (주소 또는 VM) */
+export function excludeMatcher(list: string[]): (ip?: string, vmid?: number) => boolean {
+  const vms = new Set<number>(), nets: Array<[number, number]> = []
+  for (const e of list) {
+    const v = e.trim()
+    if (/^vm:/i.test(v)) { vms.add(Number(v.slice(3))); continue }
+    const [ip, b] = v.split('/')
+    const n = ipNum(ip); if (n === null) continue
+    const bits = b === undefined ? 32 : Number(b)
+    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0
+    nets.push([(n & mask) >>> 0, mask])
+  }
+  return (ip, vmid) => {
+    if (vmid && vms.has(vmid)) return true
+    const n = ip ? ipNum(ip) : null
+    return n !== null && nets.some(([net, mask]) => ((n & mask) >>> 0) === net)
+  }
+}
+
 const SERVICE_NAMES: Record<number, string> = { 53: 'DNS', 80: 'HTTP', 443: 'HTTPS', 8006: 'PVE API', 9100: 'Node Exp', 9090: 'Prometheus', 8080: 'HTTP-Alt' }
 /** 포트 → 서비스 이름 (주의 포트 포함 — 차단 권고가 이 이름으로 판단) */
 export const serviceNameOf = (port: number, proto: string) => SERVICE_NAMES[port] ?? RISKY_PORTS[port] ?? `${proto}/${port}`
@@ -149,9 +211,18 @@ export function detectAnomalies(input: {
   talkersNow: Talker[]; talkersWeek: Talker[]; pairsNow: Pair[]; pairsWeek: Pair[]; windowS: number
   service: (port: number, proto: string) => string
   thresholds?: Thresholds
+  rules?: Rules
 }): Anomaly[] {
-  const { talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service } = input
+  const { windowS, service } = input
   const th = input.thresholds ?? DEFAULT_THRESHOLDS
+  const rules = input.rules ?? DEFAULT_RULES
+  // 예외 — 그 주소·VM 이 낀 흐름과 그 VM 의 사용량을 판정에서 뺌
+  const skip = excludeMatcher(rules.exclude)
+  const keepPair = (p: Pair) => !skip(p.src_ip, p.src_vmid) && !skip(p.dst_ip, p.dst_vmid)
+  const keepTalker = (t: Talker) => !skip(undefined, t.vmid)
+  const pairsNow = input.pairsNow.filter(keepPair), pairsWeek = input.pairsWeek.filter(keepPair)
+  const talkersNow = input.talkersNow.filter(keepTalker), talkersWeek = input.talkersWeek.filter(keepTalker)
+  const riskyName = new Map(rules.riskyPorts.map(r => [r.port, r.name]))
   const names = new Map<number, string>()
   for (const t of [...talkersWeek, ...talkersNow]) if (t.vm_name) names.set(t.vmid, t.vm_name)
   const nameOf = (vmid?: number, ip?: string) => (vmid && names.get(vmid)) || (vmid ? `VM ${vmid}` : ip || '')
@@ -199,7 +270,7 @@ export function detectAnomalies(input: {
   // 주의 포트 — 바깥에서 VM 의 주의 포트로
   const risky = new Map<string, { vmid: number; port: number; proto: string; bytes: number; keys: string[]; from: Set<string> }>()
   for (const p of pairsNow) {
-    if (p.src_vmid || !p.dst_vmid || !(p.dst_port in RISKY_PORTS)) continue
+    if (p.src_vmid || !p.dst_vmid || !riskyName.has(p.dst_port)) continue
     const k = `${p.dst_vmid}|${p.dst_port}`
     const x = risky.get(k) ?? { vmid: p.dst_vmid, port: p.dst_port, proto: p.protocol, bytes: 0, keys: [], from: new Set<string>() }
     x.bytes += p.bytes
@@ -208,7 +279,7 @@ export function detectAnomalies(input: {
     risky.set(k, x)
   }
   for (const x of risky.values()) {
-    found.push({ id: `risky:${x.vmid}:${x.port}`, kind: 'risky', level: 'warn', vmid: x.vmid, who: nameOf(x.vmid), service: service(x.port, x.proto), count: x.from.size, bytes: x.bytes, pairKeys: x.keys })
+    found.push({ id: `risky:${x.vmid}:${x.port}`, kind: 'risky', level: 'warn', vmid: x.vmid, who: nameOf(x.vmid), service: riskyName.get(x.port) || service(x.port, x.proto), count: x.from.size, bytes: x.bytes, pairKeys: x.keys })
   }
 
   // 급증·급감 (유출로 이미 잡은 VM 은 빼고)
@@ -226,7 +297,7 @@ export function detectAnomalies(input: {
   }
 
   const rank = { danger: 0, warn: 1, info: 2 }
-  return found.sort((a, b) => rank[a.level] - rank[b.level] || (b.bytes ?? 0) - (a.bytes ?? 0))
+  return found.filter(a => rules.kinds[a.kind] !== false).sort((a, b) => rank[a.level] - rank[b.level] || (b.bytes ?? 0) - (a.bytes ?? 0))
 }
 
 // ── Proxmox RRD (VM 네트워크 기록) ──

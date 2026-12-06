@@ -42,8 +42,14 @@ export async function PUT(req: Request) {
   if (!(await hasServerFeature(Features.SFLOW_MONITORING))) return NextResponse.json({ error: 'Traffic analysis needs an Enterprise license', feature: Features.SFLOW_MONITORING }, { status: 403 })
   const body = await req.json().catch(() => ({}))
   const by = await who()
+  const before = await getSettings()
   const settings = await saveSettings(body, by)
-  await auditResource('update', 'settings', 'net_anomaly', 'settings', 'network anomaly detection', { thresholds: settings.thresholds, alerts: settings.alerts }).catch(() => {})
+  // 감사 — 무엇이 바뀌었는지 (전·후)
+  const changed: Record<string, { before: unknown; after: unknown }> = {}
+  for (const k of ['thresholds', 'rules', 'alerts'] as const) {
+    if (JSON.stringify(before[k]) !== JSON.stringify(settings[k])) changed[k] = { before: before[k], after: settings[k] }
+  }
+  await auditResource('update', 'settings', 'net_anomaly', 'settings', 'network anomaly detection', { changed: Object.keys(changed), ...changed }).catch(() => {})
   return NextResponse.json({ data: settings })
 }
 

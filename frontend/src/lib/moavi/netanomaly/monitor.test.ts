@@ -81,4 +81,16 @@ describe('network anomaly monitor', () => {
     expect(s).toMatchObject({ thresholds: { exfilMB: 300, scanTargets: 10 }, alerts: { enabled: true, windowS: 86400, minLevel: 'warn', mail: false }, updatedBy: 'kim' })
     expect((await getSettings()).thresholds.exfilMB).toBe(300)
   })
+
+  it('policy: an exception or a kind turned off stops the alert, and saving only thresholds keeps the policy', async () => {
+    engine.pairs = [{ src_ip: '198.51.100.7', dst_ip: '10.0.0.5', dst_vmid: 101, bytes: 5 * MB, protocol: 'tcp', dst_port: 445 }]
+    await saveSettings({ rules: { exclude: ['198.51.100.0/24'] } }, 'kim')
+    expect(await runNetAnomalyCheck()).toMatchObject({ created: 0 })
+    await saveSettings({ thresholds: { exfilMB: 200 } }, 'kim')
+    expect((await getSettings()).rules.exclude).toEqual(['198.51.100.0/24'])
+    await saveSettings({ rules: { kinds: { risky: false } } }, 'kim')
+    expect(await runNetAnomalyCheck()).toMatchObject({ created: 0 })
+    await saveSettings({ rules: {} }, 'kim')
+    expect(await runNetAnomalyCheck()).toMatchObject({ created: 1 })
+  })
 })

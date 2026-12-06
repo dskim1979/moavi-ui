@@ -24,7 +24,7 @@ import { parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
 import { hasReplicaCopy, replicaVmPlan } from '@/lib/migration/warm/replica'
 import { cloneMethodFor } from '@/lib/moavi/dr/clone'
 import { macOf, parseGuestIdentity, type TestNetwork } from '@/lib/moavi/dr/guest-identity'
-import { nextDrillRun, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
+import { describeDrillSchedule, nextDrillRun, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
 import {
   DEFAULT_DRILL, deleteGroup, getDrill, getGroup, getTest, listDrills, listGroups, listTests, saveGroup, testsOfDrill, updateTest,
   type DrGroup, type DrillSettings, type GroupMember,
@@ -40,6 +40,11 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
+/** 감사 기록용 예약 훈련 글 — '매월 마지막 일요일 03:00' / '꺼짐' */
+const drillText = (d: { enabled?: boolean; schedule?: unknown } | null | undefined) => {
+  const s = d?.enabled ? parseDrillSchedule(d.schedule) : null
+  return s ? describeDrillSchedule(s, true) : '꺼짐'
+}
 
 async function replicaJobs(prisma: any) {
   const rows = await prisma.migrationJob.findMany({ where: scopedJobWhere({}, await migrateScope()) as any, orderBy: { startedAt: 'desc' }, take: 500 })
@@ -313,7 +318,7 @@ export async function POST(req: Request) {
         if (body.id && !old) return bad('Group not found', 404)
         const id = await saveGroup({
           id: old?.id, tenantId, name, members, testNetwork: parseNetwork(body.testNetwork), testKeepHours: keepHoursOf(body.testKeepHours),
-          copyStorage: storageName(body.copyStorage), drill, nextDrillAt: drill.enabled && schedule ? new Date(nextDrillRun(schedule, Date.now())).toISOString() : null,
+          copyStorage: 'copyStorage' in body ? storageName(body.copyStorage) : old?.copyStorage ?? null, drill, nextDrillAt: drill.enabled && schedule ? new Date(nextDrillRun(schedule, Date.now())).toISOString() : null,
         })
         // 어떤 VM 을 넣고 뺐는지 감사 기록에 (이름으로)
         const nameOfJob = async (jobId: string) => { const j = await scoped(jobId); return j?.sourceVmName || j?.sourceVmId || jobId }
@@ -323,6 +328,9 @@ export async function POST(req: Request) {
         await audit(old ? 'update' : 'create', 'dr_group', id, name, {
           vms: members.length, drill: drill.enabled, ...(added.length && { addedVms: added }), ...(removed.length && { removedVms: removed }),
           ...(old && old.name !== name && { renamedFrom: old.name }),
+          // 예약 훈련을 켜고 끄거나 바꾼 것 (전·후)
+          ...(old && drillText(old.drill) !== drillText(drill) && { drillSchedule: { before: drillText(old.drill), after: drillText(drill) } }),
+          ...(!old && drill.enabled && { drillSchedule: drillText(drill) }),
         })
         return NextResponse.json({ data: { id } })
       }
