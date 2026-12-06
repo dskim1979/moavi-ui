@@ -115,9 +115,9 @@ const TXT = {
     rSummary: (p: number, n: number) => `${n}대 중 ${p}대 통과`, started: '시작', finished: '끝', trigger: '방식',
     done: '요청했습니다', confirmDel: (n: string) => `'${n}' 을(를) 지울까요?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`,
     manageHint: '복제 예약 바꾸기·끝내기는 인벤토리의 VM 화면 \'Proxmox 복제\' 탭에서도 할 수 있습니다.',
-    addVm: 'VM 보호 추가', addVmTitle: 'VM 보호 추가 — 원본 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면 복제 설정 창이 열립니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
+    addVm: 'VM 보호 추가', addVmTitle: 'VM 보호 추가 — 원본 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면(여러 대 가능) 복제 설정 창이 열립니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
     source: '원본 하이퍼바이저', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 나 XCP-ng 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
-    gAddNew: '새 VM 을 복제해서 추가', gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
+    gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
     delTitle: (n: string) => `보호 그룹 '${n}' 삭제`, delText: '그룹 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 그룹에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
     drillCard: 'DR 훈련 · 테스트 VM', testsLive: '켜져 있는 테스트 VM', nextExpiry: '다음 자동 삭제',
   },
@@ -163,7 +163,7 @@ const TXT = {
     manageHint: "Change the schedule or end a replica from the VM's 'Replication to Proxmox' tab in the inventory as well.",
     addVm: 'Protect a VM', addVmTitle: 'Protect a VM — pick the source', addVmLead: 'Pick the source hypervisor (VMware or XCP-ng) and the VM to replicate to Proxmox; the replica settings open next. Once the first copy is done, the VM can be tested, drilled and recovered.',
     source: 'Source hypervisor', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware or XCP-ng connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
-    gAddNew: 'Replicate a new VM and add it', gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
+    gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
     delTitle: (n: string) => `Delete protection group '${n}'`, delText: 'Only the group settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
     drillCard: 'DR drills · test VMs', testsLive: 'Test VMs running', nextExpiry: 'Next auto-delete',
   },
@@ -337,25 +337,24 @@ function MemberIdentity({ jobId, value, onChange, L }: { jobId: string; value: I
 }
 
 /** 원본 하이퍼바이저 · VM 고르기 → 기존 복제 설정 창 (인벤토리의 Proxmox 복제 탭과 같은 것) → 시작된 복제의 id */
-function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; onClose: () => void; onAdded: (jobId: string | null) => void; taken: Set<string>; L: L }) {
+function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; onClose: () => void; onAdded: (jobIds: string[]) => void; taken: Set<string>; L: L }) {
   const { data, isLoading } = useSWR<{ data: Source[] }>(open ? `${API}?sources=1` : null, fetcher, { revalidateOnFocus: false })
   const [connId, setConnId] = useState('')
   const [q, setQ] = useState('')
-  const [vm, setVm] = useState<{ mor: string; name: string } | null>(null)
+  // 여러 대를 한꺼번에 — 고른 VM (mor → 이름)
+  const [picked, setPicked] = useState<Map<string, string>>(new Map())
   const [step, setStep] = useState<'pick' | 'replica'>('pick')
   const sources = data?.data ?? []
   const src = sources.find(x => x.id === connId) ?? null
   const vms = (src?.vms ?? []).filter(v => !q || v.name.toLowerCase().includes(q.toLowerCase()))
-  const close = () => { setStep('pick'); setVm(null); setQ(''); onClose() }
+  const close = () => { setStep('pick'); setPicked(new Map()); setQ(''); onClose() }
+  const toggle = (mor: string, name: string) => setPicked(m => { const n = new Map(m); if (n.has(mor)) n.delete(mor); else n.set(mor, name); return n })
+  const free = vms.filter(v => !taken.has(`${src?.id}/${v.mor}`))
+  const allOn = free.length > 0 && free.every(v => picked.has(v.mor))
   if (!open) return null
-  if (step === 'replica' && src && vm) {
-    return (
-      <ReplicaDialog open connId={src.id} vm={vm} onClose={close} onStarted={async () => {
-        // 방금 시작한 복제의 id (그 VM 의 마지막 복제)
-        const r = await fetch(`/api/v1/moavi/replicas?connId=${encodeURIComponent(src.id)}&vmId=${encodeURIComponent(vm.mor)}`).then(x => x.json()).catch(() => null)
-        onAdded(r?.data?.id ?? null)
-      }} />
-    )
+  const list = [...picked].map(([mor, name]) => ({ mor, name }))
+  if (step === 'replica' && src && list.length) {
+    return <ReplicaDialog open connId={src.id} vm={list[0]} vms={list} onClose={close} onStarted={ids => onAdded(ids)} />
   }
   return (
     <Dialog open onClose={close} maxWidth='sm' fullWidth>
@@ -364,19 +363,24 @@ function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; on
         <Typography variant='body2' color='text.secondary'>{L.addVmLead}</Typography>
         {isLoading ? <CircularProgress size={22} /> : sources.length === 0 ? <Alert severity='info'>{L.noSources}</Alert> : (
           <>
-            <TextField select size='small' label={L.source} value={connId} onChange={e => { setConnId(e.target.value); setVm(null) }} inputProps={{ 'data-testid': 'dr-src' }}>
+            <TextField select size='small' label={L.source} value={connId} onChange={e => { setConnId(e.target.value); setPicked(new Map()) }} inputProps={{ 'data-testid': 'dr-src' }}>
               {sources.map(x => <MenuItem key={x.id} value={x.id} disabled={!x.ok}>{x.name} · {x.type === 'xcpng' ? 'XCP-ng' : 'VMware'}{x.ok ? ` · VM ${x.vms.length}` : ` · ${L.srcErr}`}</MenuItem>)}
             </TextField>
             {src && (
               <>
-                <TextField size='small' label={L.search} value={q} onChange={e => setQ(e.target.value)} />
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <TextField size='small' label={L.search} value={q} onChange={e => setQ(e.target.value)} sx={{ flex: 1 }} />
+                  <FormControlLabel control={<Checkbox size='small' checked={allOn} onChange={() => setPicked(m => { const n = new Map(m); for (const v of free) { if (allOn) n.delete(v.mor); else n.set(v.mor, v.name) } return n })} />} label={L.selectAll} data-testid='dr-vm-all' />
+                </Box>
                 <Box sx={{ maxHeight: 300, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
                   {vms.map(v => {
                     const used = taken.has(`${src.id}/${v.mor}`)
+                    const on = picked.has(v.mor)
                     return (
-                      <Box key={v.mor} onClick={() => !used && setVm({ mor: v.mor, name: v.name })} data-testid='dr-vm'
-                        sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, cursor: used ? 'default' : 'pointer', opacity: used ? 0.5 : 1,
-                          bgcolor: vm?.mor === v.mor ? 'action.selected' : undefined, '&:hover': { bgcolor: used ? undefined : 'action.hover' } }}>
+                      <Box key={v.mor} onClick={() => !used && toggle(v.mor, v.name)} data-testid='dr-vm'
+                        sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.5, cursor: used ? 'default' : 'pointer', opacity: used ? 0.5 : 1,
+                          bgcolor: on ? 'action.selected' : undefined, '&:hover': { bgcolor: used ? undefined : 'action.hover' } }}>
+                        <Checkbox size='small' checked={on} disabled={used} sx={{ p: 0.25 }} tabIndex={-1} />
                         <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: /on|running/i.test(v.power ?? '') ? 'success.main' : 'text.disabled' }} />
                         <Typography variant='body2' sx={{ flex: 1 }}>{v.name}</Typography>
                         {used && <Typography variant='caption' color='text.secondary'>{L.already}</Typography>}
@@ -391,7 +395,7 @@ function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; on
       </DialogContent>
       <DialogActions>
         <Button onClick={close}>{L.cancel}</Button>
-        <Button variant='contained' disabled={!vm} onClick={() => setStep('replica')} data-testid='dr-src-next'>{L.next}</Button>
+        <Button variant='contained' disabled={!picked.size} onClick={() => setStep('replica')} data-testid='dr-src-next'>{picked.size ? L.nextN(picked.size) : L.next}</Button>
       </DialogActions>
     </Dialog>
   )
@@ -408,6 +412,8 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [pickOpen, setPickOpen] = useState(false)
+  const [pickIds, setPickIds] = useState<Set<string>>(new Set())
   const firstJob = members[0]?.jobId ?? replicas[0]?.id ?? null
   const { data: opt } = useOptions(open ? firstJob : null)
   useEffect(() => {
@@ -456,15 +462,27 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
         ))}
         {replicas.length === 0 && members.length === 0 && <Alert severity='info'>{L.gNoReplicas}</Alert>}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-          {free.length > 0 && (
-            <TextField select size='small' label={L.gAdd} value='' onChange={e => setMembers(ms => [...ms, { jobId: e.target.value, delaySec: 120, identity: null }])} sx={{ minWidth: 300 }}>
-              {free.map(r => <MenuItem key={r.id} value={r.id}>{r.name} · {r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → {r.targetNode}</MenuItem>)}
-            </TextField>
-          )}
+          {free.length > 0 && <Button size='small' variant='outlined' startIcon={<i className='ri-checkbox-multiple-line' />} onClick={() => setPickOpen(v => !v)} data-testid='dr-group-pick'>{L.gPick} ({free.length})</Button>}
           <Button size='small' variant='outlined' startIcon={<i className='ri-add-line' />} onClick={() => setAddOpen(true)} data-testid='dr-group-addnew'>{L.gAddNew}</Button>
         </Box>
+        {pickOpen && free.length > 0 && (
+          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, maxHeight: 260, overflowY: 'auto' }}>
+            {free.map(r => (
+              <FormControlLabel key={r.id} sx={{ display: 'flex', mx: 0, px: 1, '&:hover': { bgcolor: 'action.hover' } }}
+                control={<Checkbox size='small' checked={pickIds.has(r.id)} onChange={() => setPickIds(s => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n })} />}
+                label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· {r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → {r.targetNode}</Typography></Typography>} />
+            ))}
+            <Box sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', p: 1, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 1 }}>
+              <Button size='small' onClick={() => setPickIds(new Set(free.map(r => r.id)))}>{L.selectAll}</Button>
+              <Button size='small' variant='contained' disabled={!pickIds.size} data-testid='dr-group-pick-add'
+                onClick={() => { setMembers(ms => [...ms, ...[...pickIds].filter(id => !ms.some(m => m.jobId === id)).map(id => ({ jobId: id, delaySec: 120, identity: null }))]); setPickIds(new Set()); setPickOpen(false) }}>
+                {L.gAddN(pickIds.size)}
+              </Button>
+            </Box>
+          </Box>
+        )}
         <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L}
-          onAdded={id => { onDone(); if (id) setMembers(ms => ms.some(m => m.jobId === id) ? ms : [...ms, { jobId: id, delaySec: 120, identity: null }]) }} />
+          onAdded={ids => { onDone(); if (ids.length) setMembers(ms => [...ms, ...ids.filter(id => !ms.some(m => m.jobId === id)).map(id => ({ jobId: id, delaySec: 120, identity: null }))]) }} />
         <Divider />
         <Typography variant='subtitle2'>{L.gTestDefaults}</Typography>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>

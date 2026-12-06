@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import useSWR from 'swr'
 import {
-  Alert, Box, Button, Card, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress,
+  Alert, Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress,
   MenuItem, TextField, Typography,
 } from '@mui/material'
 
@@ -38,7 +38,7 @@ export type Replica = {
 
 const TXT = {
   ko: {
-    title: 'Proxmox 로 복제', intro: '원본 VM 은 끄지 않습니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사합니다. Proxmox 쪽 VM 은 꺼진 채 대기합니다.',
+    title: 'Proxmox 로 복제', manyVms: (n: number) => `VM ${n}대 (같은 설정)`, intro: '원본 VM 은 끄지 않습니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사합니다. Proxmox 쪽 VM 은 꺼진 채 대기합니다.',
     cluster: '대상 클러스터', node: '대상 노드', storage: '대상 스토리지 (블록)', bridge: '네트워크 브리지', interval: '복제 예약', kinds: { daily: '매일', weekly: '매주', every: '몇 시간마다' } as Record<string, string>, at: '시각', addTime: '시각 추가', hoursEvery: (h: number) => `${h}시간마다`, days: ['일', '월', '화', '수', '목', '금', '토'], tzNote: (tz: string) => `시간대 ${tz}`, firstNow: '첫 복제 뒤로는 예약대로 바뀐 부분만 복사합니다.', firstRun: '첫 복제', firstRunNow: '지금 바로 시작', firstRunSchedule: '첫 예약 시각에 시작', waiting: (t: string) => `첫 복제 대기 — ${t} 에 시작`, scheduleTitle: '복제 예약 바꾸기', save: '저장', convert: '장애 시 켤 때 게스트 변환 (VirtIO 드라이버)',
     every: (s: number) => (s < 3600 ? `${s / 60}분마다` : s === 86400 ? '하루에 한 번' : `${s / 3600}시간마다`), free: (s: string) => `남은 ${s}`,
     cancel: '취소', start: '복제 시작', nodeChecking: '대상 노드 점검 중…', nodeReady: '대상 노드 준비됨', nodeNotReady: '대상 노드에 복제 도구가 없습니다', autoPrep: '복제를 시작하면 없는 도구를 자동으로 설치하고 이어서 진행합니다 (몇 분 더 걸림). 미리 설치하려면 아래 버튼.', prepare: '이 노드 준비', preparing: '설치 중… (몇 분 걸릴 수 있음)', prepareHint: 'nbdkit VDDK 플러그인과 OpenVDDK 를 이 Proxmox 노드에 설치합니다 (인터넷·Debian contrib 필요).', osOld: '이 노드는 Proxmox VE 9(Debian 13) 미만이라 자동 준비가 안 됩니다 — 노드를 업그레이드하거나 다른 노드를 고르세요.',
@@ -53,7 +53,7 @@ const TXT = {
     err: '마지막 오류', firstCopyAt: '첫 복제', disk: '디스크', schedule: '예약',
   },
   en: {
-    title: 'Replicate to Proxmox', intro: 'The source VM keeps running. The first sync copies everything, later ones only what changed. The Proxmox VM stays powered off.',
+    title: 'Replicate to Proxmox', manyVms: (n: number) => `${n} VMs (same settings)`, intro: 'The source VM keeps running. The first sync copies everything, later ones only what changed. The Proxmox VM stays powered off.',
     cluster: 'Target cluster', node: 'Target node', storage: 'Target storage (block)', bridge: 'Network bridge', interval: 'Schedule', kinds: { daily: 'Daily', weekly: 'Weekly', every: 'Every few hours' } as Record<string, string>, at: 'Time', addTime: 'Add time', hoursEvery: (h: number) => `every ${h} h`, days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], tzNote: (tz: string) => `time zone ${tz}`, firstNow: 'After the first copy, only changes are copied on schedule.', firstRun: 'First copy', firstRunNow: 'Start now', firstRunSchedule: 'At the first scheduled time', waiting: (t: string) => `Waiting — first copy at ${t}`, scheduleTitle: 'Change the schedule', save: 'Save', convert: 'Convert the guest on failover (VirtIO drivers)',
     every: (s: number) => (s < 3600 ? `${s / 60} min` : s === 86400 ? 'once a day' : `${s / 3600} h`), free: (s: string) => `${s} free`,
     cancel: 'Cancel', start: 'Start replica', nodeChecking: 'Checking the target node…', nodeReady: 'Target node ready', nodeNotReady: 'The target node lacks the replica tools', autoPrep: 'Starting the replica installs the missing tools first and goes on (a few more minutes). To install them now, use the button below.', prepare: 'Prepare this node', preparing: 'Installing… (can take a few minutes)', prepareHint: 'Installs the nbdkit VDDK plugin and OpenVDDK on this Proxmox node (needs internet and Debian contrib).', osOld: 'This node runs Proxmox VE below 9 (Debian 13), automatic preparation is not possible — upgrade it or pick another node.',
@@ -172,8 +172,15 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
 }
 
 /** 복제 시작 창 */
-export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: boolean; onClose: () => void; connId: string; vm: { mor: string; name: string }; onStarted?: () => void }) {
+export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted }: {
+  open: boolean; onClose: () => void; connId: string; vm: { mor: string; name: string }
+  /** MOAVI: 여러 VM 을 같은 설정으로 한꺼번에 (사이트 복구의 보호 추가) — 주면 vm 대신 */
+  vms?: Array<{ mor: string; name: string }>
+  /** 시작한 복제 작업 id (여러 대면 시작된 것 전부) */
+  onStarted?: (jobIds: string[]) => void
+}) {
   const L = useL()
+  const list = vms?.length ? vms : [vm]
   const [cluster, setCluster] = useState('')
   const [node, setNode] = useState('')
   const [storage, setStorage] = useState('')
@@ -183,9 +190,9 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
   const [firstRun, setFirstRun] = useState<'now' | 'schedule'>('now')
   const [prep, setPrep] = useState<{ busy: boolean; error?: string }>({ busy: false })
   // 대상 노드에 복제 도구가 있는지 (기존 이관과 같은 점검 — VMware 는 VDDK, XCP-ng 는 NBD)
-  const checkKey = open && cluster && node ? ['rep-preflight', connId, vm.mor, cluster, node, storage] : null
+  const checkKey = open && cluster && node ? ['rep-preflight', connId, list[0].mor, cluster, node, storage] : null
   const check = useSWR<any>(checkKey, async () => {
-    const r = await fetch('/api/v1/migrations/preflight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'warm-check', sourceConnectionId: connId, sourceVmId: vm.mor, targetConnectionId: cluster, targetNode: node, ...(storage && { targetStorage: storage }) }) })
+    const r = await fetch('/api/v1/migrations/preflight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'warm-check', sourceConnectionId: connId, sourceVmId: list[0].mor, targetConnectionId: cluster, targetNode: node, ...(storage && { targetStorage: storage }) }) })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) throw new Error(j?.error || String(r.status))
     return j
@@ -225,30 +232,41 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
   const start = async () => {
     setBusy(true)
     setError(null)
-    try {
-      const r = await fetch('/api/v1/migrations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sourceConnectionId: connId, sourceVmId: vm.mor, sourceVmName: vm.name, targetConnectionId: cluster, targetNode: node, targetStorage: storage, networkBridge: bridge,
-          migrationType: 'warm', cutoverMode: 'manual', syncIntervalSec: 3600, replicaSchedule: schedule, replicaFirstRun: firstRun, replica: true, startAfterMigration: true, convertGuest: convert,
-        }),
-      })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) { setError(j?.error || String(r.status)); return }
-      onStarted?.()
-      onClose()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
+    // 여러 대면 하나씩 시작 — 실패한 것만 남겨 이유를 보여 줌
+    const started: string[] = []
+    const failed: string[] = []
+    for (const v of list) {
+      try {
+        const r = await fetch('/api/v1/migrations', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sourceConnectionId: connId, sourceVmId: v.mor, sourceVmName: v.name, targetConnectionId: cluster, targetNode: node, targetStorage: storage, networkBridge: bridge,
+            migrationType: 'warm', cutoverMode: 'manual', syncIntervalSec: 3600, replicaSchedule: schedule, replicaFirstRun: firstRun, replica: true, startAfterMigration: true, convertGuest: convert,
+          }),
+        })
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) failed.push(`${v.name}: ${j?.error || r.status}`)
+        else if (j?.data?.jobId) started.push(String(j.data.jobId))
+      } catch (e) {
+        failed.push(`${v.name}: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
+    setBusy(false)
+    if (started.length) onStarted?.(started)
+    if (failed.length) { setError(failed.join('\n')); return }
+    onClose()
   }
 
   const sel = { size: 'small' as const, fullWidth: true, select: true }
   return (
     <Dialog open={open} onClose={() => !busy && onClose()} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{L.title} — {vm.name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{L.title} — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</DialogTitle>
       <DialogContent>
+        {list.length > 1 && (
+          <Box data-testid='rep-many' sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
+            {list.map(v => <Chip key={v.mor} size='small' label={v.name} />)}
+          </Box>
+        )}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2, rowGap: 2.5, pt: 1.5 }}>
           <TextField {...sel} label={L.cluster} value={cluster} onChange={e => { setCluster(e.target.value); setNode(''); setStorage(''); setBridge('') }} inputProps={{ 'data-testid': 'rep-cluster' }}>
             {clusterList.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
@@ -296,7 +314,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, onStarted }: { open: 
           {check.data?.source?.message && <Typography sx={{ fontSize: 11, mt: 0.75, color: check.data.source.blocked ? 'error.main' : '#854F0B' }}>{check.data.source.message}</Typography>}
         </Box>
         <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{L.needs}</Typography>
-        {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
+        {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12, whiteSpace: 'pre-line' }}>{error}</Alert>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy}>{L.cancel}</Button>

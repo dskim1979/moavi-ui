@@ -1,5 +1,5 @@
 // MOAVI 사이트 복구 > 다른 하이퍼바이저 보호 — 그려지는지 · 테스트 VM 만들기 · 운영으로 전환 확인 입력
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { SWRConfig } from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -144,5 +144,32 @@ describe('MoaviDrTab', () => {
     renderWithProviders(wrap('groups'))
     expect(await screen.findByTestId('dr-group-edit')).toBeInTheDocument()
     expect(screen.queryByText(/erp-db-test-1204/)).toBeNull()
+  })
+
+  it('protects several VMs at once with the same replica settings', async () => {
+    stub()
+    renderWithProviders(wrap('groups'))
+    fireEvent.click(await screen.findByTestId('dr-add-vm'))
+    fireEvent.change(await screen.findByTestId('dr-src'), { target: { value: 'vc1' } })
+    await screen.findAllByTestId('dr-vm')
+    // erp-db 는 이미 복제 중 → '모두' 는 나머지(web-01)만
+    fireEvent.click(screen.getByLabelText(/^(모두|All)$/))
+    expect(screen.getByTestId('dr-src-next')).toHaveTextContent(/1/)
+    fireEvent.click(screen.getByTestId('dr-src-next'))
+    expect(await screen.findByTestId('rep-start')).toBeInTheDocument()
+  })
+
+  it('adds several replicated VMs to a group in one go', async () => {
+    stub()
+    data.replicas = [replica, { ...replica, id: 'r2', name: 'web-01', sourceVmId: 'vm-7' }, { ...replica, id: 'r3', name: 'app-01', sourceVmId: 'vm-8' }] as any
+    renderWithProviders(wrap('groups'))
+    fireEvent.click(await screen.findByRole('button', { name: /보호 그룹 만들기|New group/ }))
+    fireEvent.click(await screen.findByTestId('dr-group-pick'))
+    fireEvent.click(screen.getByRole('button', { name: /^(모두|All)$/ }))
+    fireEvent.click(screen.getByTestId('dr-group-pick-add'))
+    const dlg = screen.getByRole('dialog')
+    await waitFor(() => expect(within(dlg).getByText('web-01')).toBeInTheDocument())
+    expect(within(dlg).getByText('app-01')).toBeInTheDocument()
+    data.replicas = [replica] as any
   })
 })
