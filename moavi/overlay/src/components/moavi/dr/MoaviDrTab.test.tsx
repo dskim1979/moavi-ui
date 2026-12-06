@@ -118,4 +118,17 @@ describe('MoaviDrTab', () => {
     expect(screen.getByText('erp-db: 복제 완료')).toBeInTheDocument()
     data.dashboard = null
   })
+
+  it('edits and deletes a protection group with labelled buttons', async () => {
+    const posts = stub()
+    renderWithProviders(wrap())
+    await screen.findByText(/erp-db-test-1204/)
+    fireEvent.click(screen.getByTestId('dr-group-edit'))
+    expect(await screen.findByText(/보호 그룹 편집|Edit protection group/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^(저장|Save)$/ }))
+    await waitFor(() => expect(posts[0]).toMatchObject({ action: 'saveGroup', id: 'g1', name: 'ERP', members: [{ jobId: 'r1' }] }))
+    fireEvent.click(screen.getByTestId('dr-group-del'))
+    fireEvent.click(await screen.findByTestId('dr-group-del-confirm'))
+    await waitFor(() => expect(posts[1]).toMatchObject({ action: 'deleteGroup', id: 'g1' }))
+  })
 })

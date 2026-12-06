@@ -118,6 +118,7 @@ const TXT = {
     addVm: 'VM 보호 추가', addVmTitle: 'VM 보호 추가 — 원본 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면 복제 설정 창이 열립니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
     source: '원본 하이퍼바이저', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 나 XCP-ng 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
     gAddNew: '새 VM 을 복제해서 추가', gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
+    delTitle: (n: string) => `보호 그룹 '${n}' 삭제`, delText: '그룹 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 그룹에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
     drillCard: 'DR 훈련 · 테스트 VM', testsLive: '켜져 있는 테스트 VM', nextExpiry: '다음 자동 삭제',
   },
   en: {
@@ -163,6 +164,7 @@ const TXT = {
     addVm: 'Protect a VM', addVmTitle: 'Protect a VM — pick the source', addVmLead: 'Pick the source hypervisor (VMware or XCP-ng) and the VM to replicate to Proxmox; the replica settings open next. Once the first copy is done, the VM can be tested, drilled and recovered.',
     source: 'Source hypervisor', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware or XCP-ng connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
     gAddNew: 'Replicate a new VM and add it', gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
+    delTitle: (n: string) => `Delete protection group '${n}'`, delText: 'Only the group settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
     drillCard: 'DR drills · test VMs', testsLive: 'Test VMs running', nextExpiry: 'Next auto-delete',
   },
 }
@@ -447,7 +449,7 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
               <Button size='small' onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>{L.memberId}{m.identity ? ' ✓' : ''}</Button>
               <IconButton size='small' disabled={i === 0} onClick={() => move(i, -1)}><i className='ri-arrow-up-line' /></IconButton>
               <IconButton size='small' disabled={i === members.length - 1} onClick={() => move(i, 1)}><i className='ri-arrow-down-line' /></IconButton>
-              <IconButton size='small' onClick={() => setMembers(ms => ms.filter(x => x.jobId !== m.jobId))}><i className='ri-close-line' /></IconButton>
+              <Tooltip title={L.remove}><IconButton size='small' aria-label={L.remove} onClick={() => setMembers(ms => ms.filter(x => x.jobId !== m.jobId))}><i className='ri-close-line' /></IconButton></Tooltip>
             </Box>
             {openId === m.jobId && <Box sx={{ mt: 1 }}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, identity: v } : x))} L={L} /></Box>}
           </Box>
@@ -681,6 +683,7 @@ export default function MoaviDrTab() {
   const [report, setReport] = useState<string | null>(null)
   const [logOf, setLogOf] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [delGroup, setDelGroup] = useState<Group | null>(null)
   const d = data?.data
   const taken = useMemo(() => new Set((d?.replicas ?? []).filter(r => r.active).map(r => `${r.sourceConnectionId}/${r.sourceVmId}`)), [d])
   const grouped = useMemo(() => new Set((d?.groups ?? []).flatMap(g => g.members.map(m => m.jobId))), [d])
@@ -750,7 +753,8 @@ export default function MoaviDrTab() {
             <Button size='small' variant='outlined' disabled={disabled} startIcon={<i className='ri-shield-check-line' />} onClick={() => setAddOpen(true)} data-testid='dr-add-vm'>{L.addVm}</Button>
             <Button size='small' variant='contained' disabled={disabled} startIcon={<i className='ri-add-line' />} onClick={() => setGroupEdit({ open: true, group: null })}>{L.newGroup}</Button>
           </Box>
-          <Table size='small'>
+          <Box sx={{ overflowX: 'auto' }}>
+          <Table size='small' sx={{ minWidth: 900 }}>
             <TableHead><TableRow>{[L.colGroup, L.colRoute, L.colSched, L.colLast, L.colDrill, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
             <TableBody>
               {d.groups.map(g => {
@@ -773,8 +777,8 @@ export default function MoaviDrTab() {
                         <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
                         <Button size='small' disabled={disabled || g.drillRunning} onClick={() => act({ action: 'drill', groupId: g.id })}>{L.drillNow}</Button>
                         <Button size='small' color='error' disabled={disabled} onClick={() => setFailoverGroup(g)}>{L.recover}</Button>
-                        <IconButton size='small' disabled={disabled} onClick={() => setGroupEdit({ open: true, group: g })}><i className='ri-pencil-line' /></IconButton>
-                        <IconButton size='small' onClick={() => { if (confirm(L.confirmDel(g.name))) void act({ action: 'deleteGroup', id: g.id }) }}><i className='ri-delete-bin-line' /></IconButton>
+                        <Button size='small' disabled={disabled} startIcon={<i className='ri-pencil-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid='dr-group-edit'>{L.edit}</Button>
+                        <Button size='small' color='inherit' startIcon={<i className='ri-delete-bin-line' />} onClick={() => setDelGroup(g)} data-testid='dr-group-del'>{L.del}</Button>
                       </Box>
                     </TableCell>
                   </TableRow>,
@@ -785,6 +789,7 @@ export default function MoaviDrTab() {
               {ungrouped.map(r => replicaRow(r, r.id, true))}
             </TableBody>
           </Table>
+          </Box>
           <Typography variant='caption' color='text.secondary'>{L.manageHint}</Typography>
         </CardContent>
       </Card>
@@ -797,7 +802,8 @@ export default function MoaviDrTab() {
             <Typography variant='body2' color='text.secondary'>{L.testsSub}</Typography>
           </Box>
           {liveTests.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noTests}</Typography> : (
-            <Table size='small'>
+            <Box sx={{ overflowX: 'auto' }}>
+            <Table size='small' sx={{ minWidth: 900 }}>
               <TableHead><TableRow>{[L.colVm, L.colSrc, L.colState, L.colNet, L.colExpire, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
               <TableBody>
                 {liveTests.map(t => (
@@ -832,6 +838,7 @@ export default function MoaviDrTab() {
                 ))}
               </TableBody>
             </Table>
+            </Box>
           )}
         </CardContent>
       </Card>
@@ -863,6 +870,16 @@ export default function MoaviDrTab() {
       </Card>
 
       <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} onAdded={() => void mutate()} />
+      {delGroup && (
+        <Dialog open onClose={() => setDelGroup(null)} maxWidth='xs' fullWidth>
+          <DialogTitle>{L.delTitle(delGroup.name)}</DialogTitle>
+          <DialogContent><Typography variant='body2'>{L.delText}</Typography></DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDelGroup(null)}>{L.cancel}</Button>
+            <Button color='error' variant='contained' data-testid='dr-group-del-confirm' onClick={async () => { const g = delGroup; setDelGroup(null); await act({ action: 'deleteGroup', id: g.id }) }}>{L.del}</Button>
+          </DialogActions>
+        </Dialog>
+      )}
       <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
       <GroupDialog open={groupEdit.open} group={groupEdit.group} replicas={d.replicas.filter(r => r.active)} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
       <FailoverDialog group={failoverGroup} onClose={() => setFailoverGroup(null)} onDone={() => void mutate()} L={L} />

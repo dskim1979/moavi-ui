@@ -296,7 +296,8 @@ export async function POST(req: Request) {
         if (!name) return bad('Name the group')
         const members: GroupMember[] = []
         for (const m of Array.isArray(body.members) ? body.members : []) {
-          if (!(await scoped(String(m?.jobId)))) return bad(`Replica ${m?.jobId} not found`, 404)
+          // 끝낸(지운) 복제는 조용히 뺌 — 남아 있으면 그룹을 고칠 수 없게 되므로
+          if (!(await scoped(String(m?.jobId)))) continue
           if (members.some(x => x.jobId === m.jobId)) continue
           members.push({ jobId: String(m.jobId), delaySec: Math.min(3600, Math.max(0, Math.round(Number(m.delaySec) || 0))), identity: parseGuestIdentity(m.identity) })
         }
