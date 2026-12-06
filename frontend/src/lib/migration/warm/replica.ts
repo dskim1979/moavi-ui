@@ -384,13 +384,21 @@ async function replicaMail(job: any, name: string, run: ReplicaRun, what: "faile
  */
 export async function endReplicasOfDeletedTarget(a: { tenantId: string; connectionId: string; vmid: number; how: "moavi" | "proxmox" }): Promise<string[]> {
   const prisma = getTenantPrisma(a.tenantId)
-  const rows = await prisma.migrationJob.findMany({ where: { status: { in: NON_TERMINAL } } })
+  const rows = await prisma.migrationJob.findMany({ where: { status: { in: [...NON_TERMINAL, "completed"] } } })
   const ended: string[] = []
   for (const j of rows as any[]) {
     const c = (j.config ?? {}) as Record<string, any>
-    if (c.replica !== true || c.replicaFailover || c.targetConnectionId !== a.connectionId) continue
+    if (c.replica !== true || c.replicaTargetDeleted || c.targetConnectionId !== a.connectionId) continue
     const vmid = Number(j.targetVmid ?? c.replicaState?.targetVmid)
     if (vmid !== a.vmid) continue
+    // 장애 시 켜기로 이미 Proxmox 에서 돌던 VM 을 지운 것 — 작업은 그대로(기록) 두고 '지워짐' 만 표시해 VM 의 복제 탭에서 사라지게
+    if (j.status === "completed" || c.replicaFailover) {
+      if (j.status !== "completed" && j.status !== "failed") continue // 켜는 중이면 건드리지 않음
+      await prisma.migrationJob.update({ where: { id: j.id }, data: { config: { ...c, replicaTargetDeleted: { at: new Date().toISOString(), how: a.how } } } }).catch(() => {})
+      await appendLog(j.id, `The Proxmox VM ${vmid} started from this replica was deleted${a.how === "moavi" ? " in MOAVI" : " in Proxmox"}`, "info").catch(() => {})
+      ended.push(j.id)
+      continue
+    }
     const { cancelWarmMigrationJob } = await import("./job-control")
     cancelWarmMigrationJob(j.id)
     cancelScheduledReplicaResume(j.id)
@@ -417,11 +425,16 @@ export async function endReplicasOfDeletedTarget(a: { tenantId: string; connecti
 const MISSING = ((globalThis as any).__moaviReplicaMissing ??= new Map<string, number>()) as Map<string, number>
 export async function sweepDeletedReplicaTargets(tenantOf: (job: any) => string = j => j.tenantId || "default"): Promise<number> {
   const { prisma } = await import("@/lib/db/prisma")
-  const rows = await (prisma as any).migrationJob.findMany({ where: { status: { in: NON_TERMINAL } }, select: { id: true, config: true, targetVmid: true, tenantId: true } })
+  const rows = await (prisma as any).migrationJob.findMany({
+    where: { OR: [{ status: { in: NON_TERMINAL } }, { status: "completed", completedAt: { gte: new Date(Date.now() - 180 * 86_400_000) } }] },
+    select: { id: true, status: true, config: true, targetVmid: true, tenantId: true },
+  })
   const byConn = new Map<string, any[]>()
   for (const j of rows as any[]) {
     const c = (j.config ?? {}) as Record<string, any>
-    if (c.replica !== true || c.replicaFailover || !hasReplicaCopy(c)) continue
+    if (c.replica !== true || c.replicaTargetDeleted || !hasReplicaCopy(c)) continue
+    // 켜는 중인 장애 전환은 빼고, 끝난 장애 전환(Proxmox 에서 돌던 VM)은 봄
+    if (c.replicaFailover && j.status !== "completed") continue
     const list = byConn.get(c.targetConnectionId) ?? []
     list.push(j)
     byConn.set(c.targetConnectionId, list)

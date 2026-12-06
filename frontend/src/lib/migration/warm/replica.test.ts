@@ -125,4 +125,22 @@ describe("replica", () => {
     await sweepDeletedReplicaTargets(); await sweepDeletedReplicaTargets()
     expect((await prismaTest.migrationJob.findUnique({ where: { id: a.id } }))?.status).toBe("delta_sync")
   })
+
+  it("marks a failed-over replica whose Proxmox VM was deleted, without changing its record", async () => {
+    const a = await seed({ status: "completed", currentStep: "failover", targetVmid: 109, completedAt: new Date(), config: { replica: true, targetConnectionId: "pve", replicaFailover: { at: "x", networkDown: true }, replicaState: { ...state, targetVmid: 109 } } })
+    expect(await endReplicasOfDeletedTarget({ tenantId: "default", connectionId: "pve", vmid: 109, how: "moavi" })).toEqual([a.id])
+    const r = await prismaTest.migrationJob.findUnique({ where: { id: a.id } })
+    expect(r?.status).toBe("completed")
+    expect((r?.config as any).replicaTargetDeleted.how).toBe("moavi")
+    // 두 번 표시하지 않음
+    expect(await endReplicasOfDeletedTarget({ tenantId: "default", connectionId: "pve", vmid: 109, how: "moavi" })).toEqual([])
+  })
+
+  it("the sweep also notices a deleted failed-over VM", async () => {
+    const a = await seed({ status: "completed", currentStep: "failover", targetVmid: 109, completedAt: new Date(), config: { replica: true, targetConnectionId: "pve", replicaFailover: { at: "x", networkDown: true }, replicaState: { ...state, targetVmid: 109 } } })
+    pve.resources = [{ vmid: 100 }]
+    await sweepDeletedReplicaTargets()
+    expect(await sweepDeletedReplicaTargets()).toBe(1)
+    expect(((await prismaTest.migrationJob.findUnique({ where: { id: a.id } }))?.config as any).replicaTargetDeleted.how).toBe("proxmox")
+  })
 })

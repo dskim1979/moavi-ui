@@ -46,5 +46,7 @@ export function replicaSummary(j: any, ko = true) {
     nextRunAt: schedule && active && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
     rpo: rpoOf({ lastSyncAt, lastErrorAt: st.lastErrorAt ?? null, intervalSec }),
     intervalSec, failover: c.replicaFailover ?? null,
+    /** Proxmox 쪽 VM(예비본 또는 장애 시 켠 VM)이 지워짐 — 사이트 복구 화면에서 뺌 */
+    targetDeleted: !!c.replicaTargetDeleted,
   }
 }

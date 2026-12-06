@@ -47,6 +47,8 @@ export async function GET(req: Request) {
   })
   const replicas = rows.filter(r => (r.config as any)?.replica === true).map(replicaView)
   // MOAVI: 한 VM 의 복제 탭 — 끝낸 복제(복제 끝내기 · 예비본 VM 삭제)는 보이지 않고 새로 복제할 수 있게
-  if (connId && vmId) return NextResponse.json({ data: replicas[0] && replicas[0].status !== 'cancelled' ? replicas[0] : null })
+  // (장애 전환으로 켠 Proxmox VM 을 지운 것도 — replicaTargetDeleted)
+  const latest = rows.find(r => (r.config as any)?.replica === true) as any
+  if (connId && vmId) return NextResponse.json({ data: latest && latest.status !== 'cancelled' && !(latest.config as any)?.replicaTargetDeleted ? replicas[0] : null })
   return NextResponse.json({ data: replicas })
 }

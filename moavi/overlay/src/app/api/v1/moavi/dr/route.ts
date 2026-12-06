@@ -229,7 +229,8 @@ export async function GET(req: Request) {
   }
 
   const [jobs, groups, tests, drills] = await Promise.all([replicaJobs(prisma), listGroups(tenantId), listTests(tenantId), listDrills(tenantId, url.searchParams.get('summary') ? 5 : 50)])
-  const replicas = jobs.map(j => replicaSummary(j, ko))
+  // 지워진 VM(예비본·장애 시 켠 VM)의 복제는 대시보드·목록에서 뺌
+  const replicas = jobs.map(j => replicaSummary(j, ko)).filter(r => !r.targetDeleted)
   const byId = new Map(replicas.map(r => [r.id, r]))
   const live = replicas.filter(r => r.active && r.hasCopy && !r.failover)
   const lastDrill = drills.find(d => d.state !== 'running') ?? null
