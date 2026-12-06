@@ -362,6 +362,22 @@ export async function promoteTestVm(t: DrTest, o: PromoteOptions, by: string | n
   })
 }
 
+/** 테스트 VM 켜기 · 끄기(정상 종료) · 강제로 끄기 — 우리 표시가 있는 VM 만 */
+export async function powerTestVm(t: DrTest, op: 'start' | 'shutdown' | 'stop'): Promise<void> {
+  if (t.state !== 'ready' || !t.vmid) throw new Error('Only a ready test VM can be powered on or off')
+  await runWithBackgroundTenant(t.tenantId, async () => {
+    const pveConn = await getConnectionById(t.connectionId)
+    const vm = `/nodes/${encodeURIComponent(t.node)}/qemu/${t.vmid}`
+    const config = await pveFetch<any>(pveConn, `${vm}/config`)
+    if (!String(config?.description ?? '').includes(drTestMarker(t.id))) throw new Error(`VM ${t.vmid} is not this test VM any more`)
+    const task = await pveFetch<any>(pveConn, `${vm}/status/${op}`, { method: 'POST' })
+    if (task) await waitForPveTask(pveConn, t.node, String(task), 180_000).catch(() => {})
+    const cur = await pveFetch<any>(pveConn, `${vm}/status/current`).catch(() => null)
+    await updateTest(t.id, { phase: cur?.status === 'running' ? 'running' : 'stopped' })
+    await appendTestLog(t.id, `${op === 'start' ? 'Started' : op === 'shutdown' ? 'Shut down' : 'Stopped'} — now ${cur?.status ?? 'unknown'}`, 'info')
+  })
+}
+
 /** 운영 전환된 사본이 남긴 ZFS 스냅샷 — 복제본을 지운 뒤에만 지워짐 (복제본이 그 스냅샷의 클론이 됨) */
 export async function cleanupPromotedLeftovers(t: DrTest): Promise<void> {
   if (t.state !== 'promoted' || !t.leftovers.some(Boolean)) return

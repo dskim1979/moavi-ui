@@ -29,8 +29,8 @@ import {
   DEFAULT_DRILL, deleteGroup, getDrill, getGroup, getTest, listDrills, listGroups, listTests, saveGroup, testsOfDrill, updateTest,
   type DrGroup, type DrillSettings, type GroupMember,
 } from '@/lib/moavi/dr/store'
-import { promoteTestVm, removeTestVm, startTestVm } from '@/lib/moavi/dr/test-vm'
-import { startDrill, startGroupFailover } from '@/lib/moavi/dr/drill'
+import { powerTestVm, promoteTestVm, removeTestVm, startTestVm } from '@/lib/moavi/dr/test-vm'
+import { requestDrillCancel, startDrill, startGroupFailover } from '@/lib/moavi/dr/drill'
 import { replicaSummary, type ReplicaSummary } from '@/lib/moavi/dr/view'
 import { HV_CONN_SELECT } from '@/lib/moavi/hv/types'
 import { hvMonitorOf } from '@/lib/moavi/hv'
@@ -276,7 +276,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Record<string, any>
   const action = String(body.action || '')
   // 지우기는 라이선스와 상관없이 (정리)
-  if (action !== 'removeTest' && action !== 'deleteGroup' && !(await hasServerFeature(Features.MOAVI_REPLICA))) {
+  if (!['removeTest', 'deleteGroup', 'cancelDrill', 'powerTest'].includes(action) && !(await hasServerFeature(Features.MOAVI_REPLICA))) {
     return NextResponse.json({ error: 'Site recovery for other hypervisors needs an Enterprise license', feature: Features.MOAVI_REPLICA }, { status: 403 })
   }
   const prisma = await getSessionPrisma()
@@ -387,6 +387,23 @@ export async function POST(req: Request) {
         void removeTestVm(t, `removed by ${by ?? 'a user'}`)
         await audit('delete', 'dr_test', t.id, t.vmName)
         return NextResponse.json({ data: { state: 'removing' } })
+      }
+      case 'powerTest': {
+        const t = await getTest(tenantId, String(body.id))
+        if (!t) return bad('Not found', 404)
+        const op = ['start', 'shutdown', 'stop'].includes(body.op) ? body.op : null
+        if (!op) return bad('Unknown power action')
+        await powerTestVm(t, op)
+        await audit(op === 'start' ? 'start' : 'stop', 'dr_test', t.id, t.vmName, { op })
+        return NextResponse.json({ data: { ok: true } })
+      }
+      case 'cancelDrill': {
+        const d = await getDrill(tenantId, String(body.id))
+        if (!d) return bad('Not found', 404)
+        if (d.state !== 'running') return bad('The drill is not running', 409)
+        requestDrillCancel(d.id, by ?? 'a user')
+        await audit('stop', 'dr_drill', d.id, d.groupName, { what: 'stop drill' })
+        return NextResponse.json({ data: { state: 'stopping' } })
       }
       case 'keepTest': {
         const t = await getTest(tenantId, String(body.id))

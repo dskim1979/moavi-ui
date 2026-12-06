@@ -21,23 +21,29 @@ import { cleanupPromotedLeftovers, removeTestVm, startTestVm } from './test-vm'
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
+// 진행 중인 훈련 멈추기 요청 (프로세스 공용)
+const CANCELS = ((globalThis as any).__moaviDrillCancel ??= new Map<string, string>()) as Map<string, string>
+export function requestDrillCancel(drillId: string, by: string): void { CANCELS.set(drillId, by) }
+const cancelledBy = (drillId: string) => CANCELS.get(drillId) ?? null
+
 /** 테스트 VM 이 다 만들어질 때까지 (또는 실패) */
-async function waitTestReady(tenantId: string, testId: string, timeoutMs: number) {
+async function waitTestReady(tenantId: string, testId: string, timeoutMs: number, drillId?: string) {
   const until = Date.now() + timeoutMs
   for (;;) {
     const t = await getTest(tenantId, testId)
-    if (!t || t.state === 'ready' || t.state === 'failed' || Date.now() > until) return t
+    if (!t || t.state === 'ready' || t.state === 'failed' || Date.now() > until || (drillId && cancelledBy(drillId))) return t
     await sleep(5_000)
   }
 }
 
 /** 켜진 VM 이 부팅했는지 — 게스트 에이전트가 답하면 확실, 에이전트가 없으면 2분 넘게 켜져 있으면 부팅으로 봄 */
-async function waitBoot(pveConn: any, node: string, vmid: number, timeoutMin: number): Promise<{ ok: boolean; bootSec: number | null; agent: boolean | null; note: string | null }> {
+async function waitBoot(pveConn: any, node: string, vmid: number, timeoutMin: number, drillId?: string): Promise<{ ok: boolean; bootSec: number | null; agent: boolean | null; note: string | null }> {
   const vm = `/nodes/${encodeURIComponent(node)}/qemu/${vmid}`
   const t0 = Date.now()
   const config = await pveFetch<any>(pveConn, `${vm}/config`).catch(() => ({}))
   const hasAgent = /^(1|enabled=1)/.test(String(config?.agent ?? ''))
   while (Date.now() - t0 < timeoutMin * 60_000) {
+    if (drillId && cancelledBy(drillId)) return { ok: false, bootSec: null, agent: null, note: 'Drill stopped' }
     const cur = await pveFetch<any>(pveConn, `${vm}/status/current`).catch(() => null)
     if (cur && cur.status !== 'running') return { ok: false, bootSec: null, agent: null, note: `VM is ${cur.status}` }
     if (hasAgent) {
@@ -69,6 +75,7 @@ async function runDrill(group: DrGroup, drillId: string): Promise<void> {
   let error: string | null = null
   try {
     for (const m of group.members) {
+      if (cancelledBy(drillId)) break
       const job = await prisma.migrationJob.findUnique({ where: { id: m.jobId } })
       const vmName = job?.sourceVmName || job?.sourceVmId || m.jobId
       const r: DrillResult = { jobId: m.jobId, vmName, testId: null, vmid: null, ok: false, bootSec: null, agent: null, note: null }
@@ -80,25 +87,28 @@ async function runDrill(group: DrGroup, drillId: string): Promise<void> {
           identity: d.useIdentity ? m.identity ?? null : null, keepHours: null, start: true, copyStorage: group.copyStorage, createdBy: 'drill',
         })
         // 전체 복사가 필요한 저장소면 오래 걸릴 수 있음
-        const t = await waitTestReady(group.tenantId, r.testId, 12 * 3_600_000)
+        const t = await waitTestReady(group.tenantId, r.testId, 12 * 3_600_000, drillId)
         r.vmid = t?.vmid ?? null
         if (!t || t.state !== 'ready' || !t.vmid) { r.note = t?.error || 'Test VM not made'; await updateDrillResults(drillId, results); continue }
         const pveConn = await getConnectionById(t.connectionId)
-        const boot = await waitBoot(pveConn, t.node, t.vmid, d.bootTimeoutMin || 10)
+        const boot = await waitBoot(pveConn, t.node, t.vmid, d.bootTimeoutMin || 10, drillId)
         Object.assign(r, boot)
       } catch (e: any) {
         r.note = String(e?.message || e)
       }
       await updateDrillResults(drillId, results)
-      if (m.delaySec > 0) await sleep(m.delaySec * 1000)
+      if (m.delaySec > 0 && !cancelledBy(drillId)) await sleep(m.delaySec * 1000)
     }
   } catch (e: any) {
     error = String(e?.message || e)
   }
+  const stoppedBy = cancelledBy(drillId)
+  CANCELS.delete(drillId)
+  if (stoppedBy) error = `Drill stopped by ${stoppedBy}`
   const passed = !error && results.length > 0 && results.every(r => r.ok)
   await finishDrill(drillId, passed ? 'passed' : 'failed', results, error)
   await auditDrill(group, drillId, passed, results, error)
-  if (!passed) await drillMail(group, results, error)
+  if (!passed && !stoppedBy) await drillMail(group, results, error)
   // 남겨 둘 시간이 지나면 훈련 VM 지움
   const keep = Math.max(0, group.drill.keepMinutes || 0)
   const tests = await testsOfDrill(drillId)

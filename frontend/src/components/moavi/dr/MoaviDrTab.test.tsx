@@ -172,4 +172,48 @@ describe('MoaviDrTab', () => {
     expect(within(dlg).getByText('app-01')).toBeInTheDocument()
     data.replicas = [replica] as any
   })
+
+  it('removes a VM from a group right on its row, keeping the rest of the group', async () => {
+    const posts = stub()
+    renderWithProviders(wrap('groups'))
+    const chip = await screen.findByTestId('dr-member-r1')
+    fireEvent.click(within(chip).getByTestId('CancelIcon'))
+    fireEvent.click(await screen.findByTestId('dr-member-remove-confirm'))
+    await waitFor(() => expect(posts[0]).toMatchObject({ action: 'saveGroup', id: 'g1', name: 'ERP', members: [], testKeepHours: 8 }))
+    // + VM 은 그룹 창을 엶
+    fireEvent.click(screen.getByTestId('dr-member-add-g1'))
+    expect(await screen.findByText(/보호 그룹 편집|Edit protection group/)).toBeInTheDocument()
+  })
+
+  it('unprotects a replica (end it, optionally removing the Proxmox copy)', async () => {
+    const posts: any[] = []
+    stub()
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (url: any, init?: any) => {
+      if (String(url).startsWith('/api/v1/moavi/replicas/')) { posts.push({ url: String(url), body: JSON.parse(String(init.body)) }); return new Response(JSON.stringify({ data: {} }), { status: 200 }) }
+      return base(url, init)
+    })
+    const groups = data.groups
+    data.groups = []
+    renderWithProviders(wrap('groups'))
+    fireEvent.click(await screen.findByTestId('dr-end-r1'))
+    fireEvent.click(await screen.findByLabelText(/예비본|standby copy/))
+    fireEvent.click(screen.getByTestId('dr-end-confirm'))
+    await waitFor(() => expect(posts[0]).toEqual({ url: '/api/v1/moavi/replicas/r1', body: { action: 'end', removeTarget: true } }))
+    data.groups = groups
+  })
+
+  it('powers a test VM off and on, and stops a running drill', async () => {
+    const posts = stub()
+    const drills = data.drills
+    data.drills = [{ ...data.drills[0], id: 'd2', state: 'running', finishedAt: null }]
+    renderWithProviders(wrap('tests'))
+    fireEvent.click(await screen.findByTestId('dr-test-off-t1'))
+    await waitFor(() => expect(posts[0]).toMatchObject({ action: 'powerTest', id: 't1', op: 'shutdown' }))
+    cleanup()
+    renderWithProviders(wrap('drills'))
+    fireEvent.click(await screen.findByRole('button', { name: /훈련 멈추기|Stop drill/ }))
+    await waitFor(() => expect(posts.some(p => p.action === 'cancelDrill' && p.id === 'd2')).toBe(true))
+    data.drills = drills
+  })
 })

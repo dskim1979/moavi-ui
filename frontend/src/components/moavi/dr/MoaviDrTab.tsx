@@ -118,6 +118,10 @@ const TXT = {
     addVm: 'VM 보호 추가', addVmTitle: 'VM 보호 추가 — 원본 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면(여러 대 가능) 복제 설정 창이 열립니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
     source: '원본 하이퍼바이저', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 나 XCP-ng 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
     gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
+    endProtect: '보호 해제', endTitle: (n: string) => `'${n}' 보호 해제`, endText: 'Proxmox 로 복제를 끝냅니다. 원본 VM 은 그대로 운영됩니다.', endRemove: 'Proxmox 쪽 예비본(VM·디스크)도 지우기',
+    alsoEnd: '그 VM 의 복제도 끝내기 (보호 해제)', powerOn: '켜기', powerOff: '끄기', stopDrill: '훈련 멈추기',
+    addMember: 'VM', goneVm: '끝낸 복제', removeMember: '빼기', removeMemberTitle: (vm: string, g: string) => `'${vm}' 을(를) '${g}' 에서 뺄까요?`,
+    removeMemberText: '그룹에서만 뺍니다. 그 VM 의 Proxmox 복제와 예비본은 그대로 계속되고, 그룹 없는 복제 목록에 나옵니다.',
     delTitle: (n: string) => `보호 그룹 '${n}' 삭제`, delText: '그룹 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 그룹에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
     drillCard: 'DR 훈련 · 테스트 VM', testsLive: '켜져 있는 테스트 VM', nextExpiry: '다음 자동 삭제',
   },
@@ -164,6 +168,10 @@ const TXT = {
     addVm: 'Protect a VM', addVmTitle: 'Protect a VM — pick the source', addVmLead: 'Pick the source hypervisor (VMware or XCP-ng) and the VM to replicate to Proxmox; the replica settings open next. Once the first copy is done, the VM can be tested, drilled and recovered.',
     source: 'Source hypervisor', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware or XCP-ng connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
     gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
+    endProtect: 'Unprotect', endTitle: (n: string) => `Unprotect '${n}'`, endText: 'Ends the replication to Proxmox. The source VM keeps running.', endRemove: 'Also remove the Proxmox standby copy (VM and disks)',
+    alsoEnd: "Also end that VM's replica (unprotect)", powerOn: 'Start', powerOff: 'Shut down', stopDrill: 'Stop drill',
+    addMember: 'VM', goneVm: 'ended replica', removeMember: 'Remove', removeMemberTitle: (vm: string, g: string) => `Remove '${vm}' from '${g}'?`,
+    removeMemberText: 'Only removed from the group. The replica of that VM keeps running and shows under replicas without a group.',
     delTitle: (n: string) => `Delete protection group '${n}'`, delText: 'Only the group settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
     drillCard: 'DR drills · test VMs', testsLive: 'Test VMs running', nextExpiry: 'Next auto-delete',
   },
@@ -706,6 +714,18 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const [logOf, setLogOf] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [delGroup, setDelGroup] = useState<Group | null>(null)
+  const [removeMember, setRemoveMember] = useState<{ group: Group; jobId: string; name: string } | null>(null)
+  const [alsoEnd, setAlsoEnd] = useState(false)
+  const [endTarget, setEndTarget] = useState<{ id: string; name: string } | null>(null)
+  const [endRemove, setEndRemove] = useState(false)
+  const endReplica = async (id: string, removeTarget: boolean) => {
+    try {
+      const r = await fetch(`/api/v1/moavi/replicas/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'end', removeTarget }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || String(r.status))
+      toast.success(L.done); void mutate()
+    } catch (e: any) { toast.error(String(e?.message || e)) }
+  }
   const d = data?.data
   const taken = useMemo(() => new Set((d?.replicas ?? []).filter(r => r.active).map(r => `${r.sourceConnectionId}/${r.sourceVmId}`)), [d])
   const grouped = useMemo(() => new Set((d?.groups ?? []).flatMap(g => g.members.map(m => m.jobId))), [d])
@@ -729,7 +749,12 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       <TableCell>{r?.scheduleText ?? '—'}</TableCell>
       <TableCell><RpoChip r={r} L={L} /></TableCell>
       <TableCell />
-      <TableCell>{r?.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}</TableCell>
+      <TableCell>
+        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+          {r?.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}
+          {r && <Button size='small' color='inherit' startIcon={<i className='ri-shield-cross-line' />} onClick={() => setEndTarget({ id: r.id, name: r.name })} data-testid={`dr-end-${r.id}`}>{L.endProtect}</Button>}
+        </Box>
+      </TableCell>
     </TableRow>
   )
 
@@ -785,12 +810,23 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                 const late = g.members.length - g.rpoOk
                 return [
                   <TableRow key={g.id} sx={{ '& td': { borderBottom: 0 } }}>
-                    <TableCell><b>{g.name}</b><Typography variant='caption' display='block' color='text.secondary'>{g.members.map(m => m.replica?.name ?? m.jobId).join(' → ')}</Typography></TableCell>
+                    <TableCell sx={{ minWidth: 260 }}>
+                      <b>{g.name}</b>
+                      {/* 그룹에 든 VM — × 로 바로 빼기, + VM 으로 넣기 (켜는 순서대로) */}
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
+                        {g.members.map((m, i) => (
+                          <Chip key={m.jobId} size='small' variant='outlined' data-testid={`dr-member-${m.jobId}`}
+                            label={`${i + 1}. ${m.replica?.name ?? L.goneVm}`}
+                            onDelete={disabled ? undefined : () => setRemoveMember({ group: g, jobId: m.jobId, name: m.replica?.name ?? L.goneVm })} />
+                        ))}
+                        {!disabled && <Chip size='small' color='primary' variant='outlined' icon={<i className='ri-add-line' />} label={L.addMember} onClick={() => setGroupEdit({ open: true, group: g })} data-testid={`dr-member-add-${g.id}`} />}
+                      </Box>
+                    </TableCell>
                     <TableCell>{[...new Set(g.members.map(m => m.replica ? `${m.replica.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${m.replica.targetNode}` : ''))].filter(Boolean).join(', ')}</TableCell>
                     <TableCell>{scheds.join(', ') || '—'}</TableCell>
                     <TableCell><Chip size='small' variant='outlined' color={late === 0 ? 'success' : 'warning'} label={`${g.rpoOk}/${g.members.length} · ${late === 0 ? L.protecting : L.lateChip}`} /></TableCell>
                     <TableCell>
-                      {g.drillRunning ? <Chip size='small' color='info' label={L.running} />
+                      {g.drillRunning ? <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}><Chip size='small' color='info' label={L.running} /><Button size='small' color='inherit' onClick={() => { const dr = d.drills.find(x => x.groupId === g.id && x.state === 'running'); if (dr) void act({ action: 'cancelDrill', id: dr.id }) }} data-testid={`dr-drill-stop-${g.id}`}>{L.stopDrill}</Button></Box>
                         : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
                         : '—'}
                       {g.drill.enabled && g.nextDrillAt && <Typography variant='caption' display='block' color='text.secondary'>{L.nextDrill}: {fmtTime(g.nextDrillAt, ko)}</Typography>}
@@ -846,6 +882,9 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                       <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                         {t.state === 'ready' && (
                           <>
+                            {t.phase === 'running'
+                              ? <Button size='small' startIcon={<i className='ri-shut-down-line' />} onClick={() => act({ action: 'powerTest', id: t.id, op: 'shutdown' })} data-testid={`dr-test-off-${t.id}`}>{L.powerOff}</Button>
+                              : <Button size='small' startIcon={<i className='ri-play-line' />} onClick={() => act({ action: 'powerTest', id: t.id, op: 'start' })} data-testid={`dr-test-on-${t.id}`}>{L.powerOn}</Button>}
                             <TextField select size='small' value='' label={L.extend} onChange={e => act({ action: 'keepTest', id: t.id, keepHours: Number(e.target.value) || null })} sx={{ width: 100 }} disabled={disabled}>
                               {KEEP_CHOICES.map(h => <MenuItem key={h} value={h}>{h >= 24 ? L.days(h / 24) : L.hours(h)}</MenuItem>)}
                               <MenuItem value={0}>{L.keepForever}</MenuItem>
@@ -883,7 +922,10 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                       <Chip size='small' variant='outlined' color={x.state === 'passed' ? 'success' : x.state === 'failed' ? 'error' : 'info'}
                         label={x.state === 'running' ? L.running : `${x.state === 'passed' ? L.passed : L.failed} · ${L.rSummary(x.results.filter(r => r.ok).length, x.results.length)}`} />
                     </TableCell>
-                    <TableCell><Button size='small' onClick={() => setReport(x.id)}>{L.report}</Button></TableCell>
+                    <TableCell>
+                      <Button size='small' onClick={() => setReport(x.id)}>{L.report}</Button>
+                      {x.state === 'running' && <Button size='small' color='inherit' onClick={() => act({ action: 'cancelDrill', id: x.id })}>{L.stopDrill}</Button>}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -893,6 +935,41 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       </Card>}
 
       <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} onAdded={() => void mutate()} />
+      {endTarget && (
+        <Dialog open onClose={() => setEndTarget(null)} maxWidth='xs' fullWidth>
+          <DialogTitle>{L.endTitle(endTarget.name)}</DialogTitle>
+          <DialogContent>
+            <Typography variant='body2'>{L.endText}</Typography>
+            <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={endRemove} onChange={e => setEndRemove(e.target.checked)} />} label={L.endRemove} />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setEndTarget(null)}>{L.cancel}</Button>
+            <Button color='error' variant='contained' data-testid='dr-end-confirm' onClick={async () => { const t = endTarget; const rm = endRemove; setEndTarget(null); setEndRemove(false); await endReplica(t.id, rm) }}>{L.endProtect}</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+      {removeMember && (
+        <Dialog open onClose={() => setRemoveMember(null)} maxWidth='xs' fullWidth>
+          <DialogTitle>{L.removeMemberTitle(removeMember.name, removeMember.group.name)}</DialogTitle>
+          <DialogContent>
+            <Typography variant='body2'>{L.removeMemberText}</Typography>
+            <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={alsoEnd} onChange={e => setAlsoEnd(e.target.checked)} />} label={L.alsoEnd} />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setRemoveMember(null)}>{L.cancel}</Button>
+            <Button color='error' variant='contained' data-testid='dr-member-remove-confirm' onClick={async () => {
+              const { group: g, jobId } = removeMember
+              const end = alsoEnd
+              setRemoveMember(null); setAlsoEnd(false)
+              if (end) await endReplica(jobId, false)
+              await act({
+                action: 'saveGroup', id: g.id, name: g.name, members: g.members.filter(m => m.jobId !== jobId).map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })),
+                testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: g.drill,
+              })
+            }}>{L.removeMember}</Button>
+          </DialogActions>
+        </Dialog>
+      )}
       {delGroup && (
         <Dialog open onClose={() => setDelGroup(null)} maxWidth='xs' fullWidth>
           <DialogTitle>{L.delTitle(delGroup.name)}</DialogTitle>
