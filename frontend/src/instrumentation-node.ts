@@ -99,6 +99,14 @@ export async function registerNode(): Promise<void> {
   }
 
   try {
+    // MOAVI: 네트워크 보안 이상 트래픽 — 5분마다 판정해 알림·메일 (화면을 열지 않아도)
+    const { startNetAnomalyMonitor } = await import('@/lib/moavi/netanomaly/monitor')
+    startNetAnomalyMonitor()
+  } catch (err) {
+    console.error('[startup] network anomaly monitor failed (non-fatal):', err)
+  }
+
+  try {
     // Bounds how long a dead session row's ipAddress/userAgent survives for a
     // user who never signs in again. Runs on every HA replica; no leader
     // election needed since the purge is an idempotent deleteMany.

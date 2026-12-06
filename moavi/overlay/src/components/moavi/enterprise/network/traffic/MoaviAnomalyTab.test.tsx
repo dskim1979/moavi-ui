@@ -7,6 +7,8 @@ import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
+vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: () => true }) }))
+
 import MoaviAnomalyTab from './MoaviAnomalyTab'
 
 const MB = 1024 * 1024
@@ -67,5 +69,34 @@ describe('MoaviAnomalyTab', () => {
     const post = vi.mocked(fetch).mock.calls.find(([u]) => String(u) === '/api/v1/firewall/vms/c/pve2/qemu/1')!
     expect(JSON.parse(String((post[1] as RequestInit).body))).toMatchObject({ type: 'out', action: 'DROP', dest: '198.51.100.23', proto: 'tcp', dport: '443' })
     expect(await screen.findByText('Block rule added')).toBeInTheDocument()
+  })
+
+  it('advises to block the large send to a never-seen outside address, with the reasons', async () => {
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    const row = await screen.findByTestId('advice-exfil:1:198.51.100.23')
+    expect(row).toHaveAttribute('data-verdict', 'block')
+    expect(row).toHaveTextContent('Block recommended')
+    expect(row).toHaveTextContent('never contacted in the last 7 days')
+    expect(within(row).getByRole('button', { name: 'Block' })).toBeInTheDocument()
+  })
+
+  it('shows the criteria and saves new thresholds and alert settings', async () => {
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    fireEvent.click(await screen.findByTestId('anomaly-criteria'))
+    const exfil = await screen.findByTestId('th-exfilMB')
+    expect(exfil).toHaveValue(100)
+    fireEvent.change(exfil, { target: { value: '250' } })
+    fireEvent.click(screen.getByTestId('criteria-save'))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u) === '/api/v1/moavi/net-anomaly' && (init as RequestInit)?.method === 'PUT')).toBe(true))
+    const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u) === '/api/v1/moavi/net-anomaly' && (init as RequestInit)?.method === 'PUT')!
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toMatchObject({ thresholds: { exfilMB: 250, scanTargets: 10 }, alerts: { enabled: true, minLevel: 'warn' } })
   })
 })

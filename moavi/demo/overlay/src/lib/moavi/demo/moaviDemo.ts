@@ -1640,6 +1640,23 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
       return json({ data: [rep, rep2] })
     }
     case '/api/v1/moavi/dr': return json(drDemo(url, en))
+    case '/api/v1/moavi/net-anomaly': {
+      // 이상 트래픽 알림 — 기본 기준 · 알림 켜짐, 바깥에서 RDP · 처음 보는 주소로 대량 전송
+      const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+      const adv = (ko: any, en: any) => ({ ko, en })
+      return json({ data: {
+        licensed: true,
+        settings: { thresholds: { exfilMB: 100, exfilRatio: 5, spikeDangerMB: 50, spikeDangerRatio: 10, spikeWarnMB: 10, spikeWarnRatio: 3, dropBaseMB: 50, dropRatio: 0.2, scanTargets: 10, scanPorts: 20 }, alerts: { enabled: true, windowS: 3600, minLevel: 'warn', mail: true } },
+        alerts: [
+          { id: 'demo-pve-cluster-001:exfil:105:203.0.113.77', connectionId: 'demo-pve-cluster-001', anomalyId: 'exfil:105:203.0.113.77', kind: 'exfil', level: 'danger', vmid: 105, who: 'file-server',
+            messageKo: '유출 의심: file-server → 바깥 203.0.113.77 2.4 GB', messageEn: 'Possible exfiltration: file-server → outside 203.0.113.77 2.4 GB',
+            advice: adv({ verdict: 'block', title: '차단 권함' }, { verdict: 'block', title: 'Block recommended' }), status: 'active', firstSeen: ago(14), lastSeen: ago(4), resolvedAt: null, ackedBy: null, ackedAt: null },
+          { id: 'demo-pve-cluster-001:risky:112:3389', connectionId: 'demo-pve-cluster-001', anomalyId: 'risky:112:3389', kind: 'risky', level: 'warn', vmid: 112, who: 'jump-host',
+            messageKo: '주의 포트: 바깥 9곳 → jump-host RDP', messageEn: 'Risky port: 9 outside sources → jump-host RDP',
+            advice: adv({ verdict: 'restrict', title: '출처 제한 권함' }, { verdict: 'restrict', title: 'Restrict the source' }), status: 'active', firstSeen: ago(95), lastSeen: ago(4), resolvedAt: null, ackedBy: null, ackedAt: null },
+        ],
+      } })
+    }
     case '/api/v1/moavi/ha': {
       // 관리 서버 이중화 — 주 moavi-01 · 대기 moavi-02, 가상 IP 10.10.10.150, 지난주 장애 전환 한 번
       const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()

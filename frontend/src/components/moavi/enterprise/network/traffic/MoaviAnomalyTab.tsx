@@ -14,12 +14,15 @@ import useSWR from 'swr'
 import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogContent, Skeleton, ToggleButton, ToggleButtonGroup, Typography, alpha, useTheme } from '@mui/material'
 
 import { addVMRule } from '@/lib/api/firewall'
+import { useRBAC } from '@/contexts/RBACContext'
+import { AnomalyAdviceList, AnomalyCriteriaDialog, useAnomalyText, type NetSettings } from './AnomalyInsights'
 import { MoaviDialogHead } from '../../MoaviDialogParts'
 
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 import {
-  WEEK_S, dayBand, destinationsOf, detectAnomalies, rrdSeries, splitDays, vmRows,
+  WEEK_S, dayBand, destinationsOf, detectAnomalies, rrdSeries, serviceNameOf, splitDays, vmRows,
   type Anomaly, type AnomalyKind, type Direction, type Pair, type Talker, type VmRow,
+  DEFAULT_THRESHOLDS, type Thresholds,
 } from './anomalyModel'
 
 const RED = '#E24B4A'
@@ -82,8 +85,7 @@ function size(b: number) {
   return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
 }
 
-const SERVICES: Record<number, string> = { 22: 'SSH', 53: 'DNS', 80: 'HTTP', 443: 'HTTPS', 3306: 'MySQL', 5432: 'PostgreSQL', 6379: 'Redis', 3389: 'RDP', 445: 'SMB', 8006: 'PVE API', 9100: 'Node Exp', 9090: 'Prometheus', 8080: 'HTTP-Alt' }
-export const serviceName = (port: number, proto: string) => (SERVICES[port] ? `${SERVICES[port]}` : `${proto}/${port}`)
+export const serviceName = serviceNameOf
 
 const json = async (url: string) => {
   const r = await fetch(url)
@@ -128,16 +130,22 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   const pWeek = useSWR<unknown>(key('ip-pairs', '1000', WEEK_S), json, opts)
   // 팀이 "정상으로 표시"한 것 (엔진에 저장, 기간이 지나면 다시 알림)
   const acks = useSWR<unknown>(enabled ? `/api/v1/moavi/sflow-acks?${new URLSearchParams({ connection_id: connectionId || '' })}` : null, json, opts)
+  // MOAVI: 탐지 기준 — 서버 알림과 같은 값 (설정이 없거나 읽지 못하면 기본값)
+  const settings = useSWR<any>(enabled ? '/api/v1/moavi/net-anomaly' : null, json, { revalidateOnFocus: false })
+  const thresholds: Thresholds = settings.data?.data?.settings?.thresholds ?? DEFAULT_THRESHOLDS
   const data = useMemo(() => {
     if (!tNow.data || !tWeek.data || !pNow.data || !pWeek.data) return null
     const talkersNow = asList<Talker>(tNow.data), talkersWeek = asList<Talker>(tWeek.data)
     const pairsNow = asList<Pair>(pNow.data), pairsWeek = asList<Pair>(pWeek.data)
     const ackList = asList<AckRow>(acks.data)
     const acked = new Map(ackList.map(a => [a.id, a]))
-    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName })
+    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName, thresholds })
     return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: found.filter(a => !acked.has(a.id)), ackedAnomalies: found.filter(a => acked.has(a.id)), acked }
-  }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS])
-  return { data, loading: !data && !(tNow.error || pNow.error), error: tNow.error || pNow.error, reloadAcks: () => acks.mutate() }
+  }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS, thresholds])
+  return {
+    data, loading: !data && !(tNow.error || pNow.error), error: tNow.error || pNow.error, reloadAcks: () => acks.mutate(),
+    thresholds, settings: (settings.data?.data?.settings ?? null) as NetSettings | null, reloadSettings: () => settings.mutate(),
+  }
 }
 
 function Spark({ series, band, color }: { series: Array<{ s: number; v: number }>; band: Array<{ lo: number; hi: number }>; color: string }) {
@@ -156,9 +164,11 @@ function Spark({ series, band, color }: { series: Array<{ s: number; v: number }
   )
 }
 
-export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMap }: {
+export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMap, onOpenMicroseg }: {
   connectionId?: string
   onOpenFirewall?: () => void
+  /** 스캔 의심 VM 격리 — 마이크로세그멘테이션으로 */
+  onOpenMicroseg?: () => void
   /** 흐름 지도로 — 이 연결들을 빨갛게 */
   onOpenMap?: (pairKeys: string[]) => void
 }) {
@@ -173,7 +183,11 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
   const [blockBusy, setBlockBusy] = useState(false)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const windowS = RANGES[range]
-  const { data, loading, reloadAcks } = useAnomalies(connectionId, windowS)
+  const { data, loading, reloadAcks, thresholds, settings, reloadSettings } = useAnomalies(connectionId, windowS)
+  const IT = useAnomalyText()
+  const rbac = useRBAC()
+  const canEdit = rbac?.hasPermission?.('automation.manage') ?? false
+  const [critOpen, setCritOpen] = useState(false)
   const nodeOf = useMemo(() => new Map((data?.talkersWeek ?? []).concat(data?.talkersNow ?? []).map(t => [t.vmid, { node: t.node || '', conn: t.connection_id || connectionId || '' }])), [data, connectionId])
   const ack = async (a: Anomaly) => {
     const r = await fetch('/api/v1/moavi/sflow-acks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, connection_id: connectionId || '', days: 7 }) })
@@ -199,7 +213,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
     setNotice({ ok, text: ok ? L.blocked : L.blockFail })
   }
 
-  const rows = useMemo(() => (data ? vmRows(data.talkersNow, data.talkersWeek, windowS, dir, sort).filter(r => r.now > 0 || r.base > 0).slice(0, ROWS) : []), [data, windowS, dir, sort])
+  const rows = useMemo(() => (data ? vmRows(data.talkersNow, data.talkersWeek, windowS, dir, sort, thresholds).filter(r => r.now > 0 || r.base > 0).slice(0, ROWS) : []), [data, windowS, dir, sort, thresholds])
   const names = useMemo(() => new Map((data?.talkersWeek ?? []).map(t => [t.vmid, t.vm_name || `VM ${t.vmid}`])), [data])
 
   // 추이선 — 위 SPARK_ROWS 대의 일주일 기록 (한 번에 묶어 읽음)
@@ -237,6 +251,9 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
     <Box data-testid='anomaly-tab' sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
       {/* 기간 */}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1.5 }}>
+        <Button size='small' variant='outlined' color='inherit' startIcon={<i className='ri-equalizer-line' />} onClick={() => setCritOpen(true)} data-testid='anomaly-criteria' sx={{ textTransform: 'none', mr: 'auto' }}>
+          {IT.criteria}{settings ? ` · ${settings.alerts.enabled ? IT.alertsOnShort : IT.alertsOffShort}` : ''}
+        </Button>
         {!!data?.ackedAnomalies.length && <Typography data-testid='anomaly-acked-count' sx={{ fontSize: '0.72rem', color: GREEN, fontWeight: 600 }}><i className='ri-checkbox-circle-line' /> {L.acked(data.ackedAnomalies.length)}</Typography>}
         <ToggleButtonGroup size='small' exclusive value={range} onChange={(_, v) => v && setRange(v)} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5, py: 0.4 }, '& .Mui-selected': { color: `${MOAVI_BLUE} !important`, bgcolor: `${alpha(MOAVI_BLUE, 0.1)} !important`, fontWeight: 600 } }}>
           {(Object.keys(RANGES) as Range[]).map(r => <ToggleButton key={r} value={r}>{L.range[r]}</ToggleButton>)}
@@ -268,6 +285,21 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
           )
         })}
       </Box>
+
+      {/* MOAVI: 탐지마다 권고 — 막을지 · 확인 후 판단 · 지켜보기 */}
+      {!loading && (
+        <AnomalyAdviceList
+          anomalies={anomalies}
+          kindLabel={a => L.kinds[a.kind]}
+          describe={a => L.kindText(a)}
+          canBlock={a => !!blockRuleOf(a) && !!nodeOf.get(blockRuleOf(a)!.vmid)?.node}
+          onBlock={a => setBlocking(a)}
+          onAck={a => void ack(a)}
+          onPick={vmid => setPicked(vmid)}
+          onFirewall={onOpenFirewall}
+          onIsolate={onOpenMicroseg}
+        />
+      )}
 
       {/* VM 별 표 */}
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
@@ -405,6 +437,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
           </Box>
         )}
       </Box>
+      <AnomalyCriteriaDialog open={critOpen} onClose={() => setCritOpen(false)} settings={settings} canEdit={canEdit} onSaved={() => void reloadSettings()} />
       {/* 막기 확인 창 */}
       <Dialog open={!!blocking} onClose={() => !blockBusy && setBlocking(null)} maxWidth='xs' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <MoaviDialogHead icon='ri-shield-flash-line' accent={RED} title={L.blockTitle} subtitle={L.blockSub} />

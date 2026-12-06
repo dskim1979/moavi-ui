@@ -57,6 +57,7 @@ import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetch
 
 import { isVmwareAlertId as isVcenterAlertId, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter 경보도 같은 표에 (읽기만)
 import { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
+import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
 import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
 import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
@@ -338,11 +339,12 @@ return () => setPageInfo('', '', '')
   const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보
   const moaviVmwRows = useMemo(() => vmwareAlertRows(moaviVmw.conns), [moaviVmw.conns])
   const moaviRepRows = useReplicaAlertRows(moaviLocale !== 'en') // MOAVI: Proxmox 복제
-  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[]), ...(moaviRepRows as any[])]
+  const moaviNet = useNetAnomalyAlertRows(moaviLocale !== 'en') // MOAVI: 이상 트래픽
+  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[]), ...(moaviRepRows as any[]), ...(moaviNet.rows as any[])]
   const orchestratorAvailable = !alertsError
   const loading = alertsLoading
 
-  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
+  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
     total_active: 0, critical: 0, warning: 0, info: 0, acknowledged: 0, resolved_today: 0
   }
 
@@ -527,6 +529,7 @@ return true
   const handleAcknowledgeSingle = async (id: string) => {
     if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
     if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인
+    if (isNetAnomalyAlertId(id)) { try { await ackNetAnomalyAlerts([id]); void moaviNet.mutate(); showToast(t('common.success'), 'success') } catch (e) { showToast(errorText(e), 'error') } return } // MOAVI: 이상 트래픽 확인 = 7일 정상으로 표시
     if (!isEnterprise) return
 
     try {
@@ -542,6 +545,7 @@ return true
 
   const handleResolveSingle = async (id: string) => {
     if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
+    if (isNetAnomalyAlertId(id)) { try { await deleteNetAnomalyAlerts([id]); void moaviNet.mutate(); showToast(t('common.success'), 'success') } catch (e) { showToast(errorText(e), 'error') } return } // MOAVI: 이상 트래픽 해결 처리
     if (!isEnterprise) return
 
     try {
@@ -556,6 +560,7 @@ return true
   const handleDeleteAlerts = async (ids: string[]) => {
     if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: vCenter 경보는 빼고
     if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)
+    if (ids.some(isNetAnomalyAlertId)) { await deleteNetAnomalyAlerts(ids).catch(() => {}); void moaviNet.mutate(); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 이상 트래픽 삭제
     if (!isEnterprise || ids.length === 0) return
 
     try {
@@ -583,6 +588,7 @@ return true
   const handleAcknowledgeSelected = async (ids: string[]) => {
     if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: vCenter 경보는 빼고
     if (ids.some(isBmcAlertId)) { await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: BMC 확인
+    if (ids.some(isNetAnomalyAlertId)) { await ackNetAnomalyAlerts(ids).catch(() => {}); void moaviNet.mutate(); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: 이상 트래픽 확인
     if (!isEnterprise || ids.length === 0) return
 
     const userId = session?.user?.name || 'unknown'

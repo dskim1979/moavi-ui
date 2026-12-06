@@ -452,6 +452,7 @@ export default function NetworkAutomationPage() {
               connectionId={selectedConnection || undefined}
               onOpenFirewall={() => onShellChange(TAB.firewalling)}
               onOpenMap={() => { setMapAnomalyOnly(true); setFlowSub(1) }}
+              onOpenMicroseg={() => onShellChange(msValue('overview'))} // MOAVI: 스캔 의심 VM 격리
             />
           )}
           {activeTab === TAB.flows && flowSub !== 2 && (

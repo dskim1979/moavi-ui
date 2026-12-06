@@ -18,6 +18,37 @@ export const RISKY_PORTS: Record<number, string> = {
   5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 9200: 'Elasticsearch', 27017: 'MongoDB', 22: 'SSH',
 }
 
+/** 탐지 기준 — 설정 > 네트워크 보안 이상 탐지에서 바꿀 수 있음 (MB 는 지금 기간의 양) */
+export type Thresholds = {
+  exfilMB: number; exfilRatio: number
+  spikeDangerMB: number; spikeDangerRatio: number
+  spikeWarnMB: number; spikeWarnRatio: number
+  dropBaseMB: number; dropRatio: number
+  scanTargets: number; scanPorts: number
+}
+export const DEFAULT_THRESHOLDS: Thresholds = {
+  exfilMB: 100, exfilRatio: 5,
+  spikeDangerMB: 50, spikeDangerRatio: 10,
+  spikeWarnMB: 10, spikeWarnRatio: 3,
+  dropBaseMB: 50, dropRatio: 0.2,
+  scanTargets: 10, scanPorts: 20,
+}
+/** 들어온 값 검사 — 범위를 벗어나면 기본값 */
+export function parseThresholds(v: unknown): Thresholds {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const out = { ...DEFAULT_THRESHOLDS }
+  for (const k of Object.keys(DEFAULT_THRESHOLDS) as (keyof Thresholds)[]) {
+    const n = Number(o[k])
+    if (Number.isFinite(n) && n > 0 && n <= 1_000_000) out[k] = n
+  }
+  if (out.dropRatio >= 1) out.dropRatio = DEFAULT_THRESHOLDS.dropRatio
+  return out
+}
+
+const SERVICE_NAMES: Record<number, string> = { 53: 'DNS', 80: 'HTTP', 443: 'HTTPS', 8006: 'PVE API', 9100: 'Node Exp', 9090: 'Prometheus', 8080: 'HTTP-Alt' }
+/** 포트 → 서비스 이름 (주의 포트 포함 — 차단 권고가 이 이름으로 판단) */
+export const serviceNameOf = (port: number, proto: string) => SERVICE_NAMES[port] ?? RISKY_PORTS[port] ?? `${proto}/${port}`
+
 export const pairKey = (p: Pick<Pair, 'src_ip' | 'dst_ip' | 'protocol' | 'dst_port'>) => `${p.src_ip}|${p.dst_ip}|${p.protocol}|${p.dst_port}`
 
 /** 7일 안에 지금 기간과 같은 길이 기간이 몇 개 더 있나 (평소 = 나머지 ÷ 이 수) */
@@ -37,18 +68,18 @@ export type VmRow = {
   level: Level
 }
 
-export function levelOf(now: number, base: number): Level {
+export function levelOf(now: number, base: number, th: Thresholds = DEFAULT_THRESHOLDS): Level {
   const ratio = base > 0 ? now / base : now > 0 ? Infinity : 1
-  if (now >= 50 * MB && ratio >= 10) return 'danger'
-  if (now >= 10 * MB && ratio >= 3) return 'warn'
-  if (base >= 50 * MB && ratio <= 0.2) return 'drop'
+  if (now >= th.spikeDangerMB * MB && ratio >= th.spikeDangerRatio) return 'danger'
+  if (now >= th.spikeWarnMB * MB && ratio >= th.spikeWarnRatio) return 'warn'
+  if (base >= th.dropBaseMB * MB && ratio <= th.dropRatio) return 'drop'
   return 'normal'
 }
 
 const LEVEL_RANK: Record<Level, number> = { danger: 0, warn: 1, drop: 2, normal: 3 }
 
 /** VM 마다 지금·평소·배수 — 변화 큰 순 (단계 → 배수가 1 에서 먼 순) */
-export function vmRows(now: Talker[], week: Talker[], windowS: number, dir: Direction, sort: 'change' | 'volume' = 'change'): VmRow[] {
+export function vmRows(now: Talker[], week: Talker[], windowS: number, dir: Direction, sort: 'change' | 'volume' = 'change', th: Thresholds = DEFAULT_THRESHOLDS): VmRow[] {
   const weekBy = new Map(week.map(t => [t.vmid, t]))
   const ids = new Set([...now.map(t => t.vmid), ...week.map(t => t.vmid)])
   const nowBy = new Map(now.map(t => [t.vmid, t]))
@@ -60,7 +91,7 @@ export function vmRows(now: Talker[], week: Talker[], windowS: number, dir: Dire
     const base = Math.max(0, total - cur) / restWindows(windowS)
     const ratio = base > 0 ? cur / base : cur > 0 ? Infinity : 1
     const info = n ?? w!
-    rows.push({ vmid: id, name: info.vm_name || `VM ${id}`, node: info.node || '', connectionId: info.connection_id || '', now: cur, base, ratio, level: levelOf(cur, base) })
+    rows.push({ vmid: id, name: info.vm_name || `VM ${id}`, node: info.node || '', connectionId: info.connection_id || '', now: cur, base, ratio, level: levelOf(cur, base, th) })
   }
   const away = (r: VmRow) => (r.ratio === Infinity ? 1e9 : Math.abs(Math.log((r.ratio || 1e-6))))
   return rows.sort((a, b) => sort === 'volume'
@@ -109,19 +140,23 @@ export type Anomaly = {
   service?: string
   /** 흐름 지도에서 빨갛게 칠할 연결 */
   pairKeys: string[]
+  /** 스캔: 출발지 주소 · 바깥 주소인지 · 대상 수 / 유출: 7일 동안 처음 보는 주소인지 */
+  srcIp?: string; external?: boolean; targets?: number; isNew?: boolean
 }
 
 /** 이상 찾기 — 심한 순 */
 export function detectAnomalies(input: {
   talkersNow: Talker[]; talkersWeek: Talker[]; pairsNow: Pair[]; pairsWeek: Pair[]; windowS: number
   service: (port: number, proto: string) => string
+  thresholds?: Thresholds
 }): Anomaly[] {
   const { talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service } = input
+  const th = input.thresholds ?? DEFAULT_THRESHOLDS
   const names = new Map<number, string>()
   for (const t of [...talkersWeek, ...talkersNow]) if (t.vm_name) names.set(t.vmid, t.vm_name)
   const nameOf = (vmid?: number, ip?: string) => (vmid && names.get(vmid)) || (vmid ? `VM ${vmid}` : ip || '')
   const fresh = newPairKeys(pairsNow, pairsWeek)
-  const out = vmRows(talkersNow, talkersWeek, windowS, 'out')
+  const out = vmRows(talkersNow, talkersWeek, windowS, 'out', 'change', th)
   const outBy = new Map(out.map(r => [r.vmid, r]))
   const found: Anomaly[] = []
   const covered = new Set<number>()
@@ -139,9 +174,9 @@ export function detectAnomalies(input: {
   }
   for (const x of toOutside.values()) {
     const row = outBy.get(x.vmid)
-    const hot = x.isNew || (row && (row.ratio >= 5))
-    if (x.bytes >= 100 * MB && hot) {
-      found.push({ id: `exfil:${x.vmid}:${x.ip}`, kind: 'exfil', level: 'danger', vmid: x.vmid, who: nameOf(x.vmid), target: x.ip, bytes: x.bytes, ratio: row?.ratio, service: x.svc, pairKeys: x.keys })
+    const hot = x.isNew || (row && (row.ratio >= th.exfilRatio))
+    if (x.bytes >= th.exfilMB * MB && hot) {
+      found.push({ id: `exfil:${x.vmid}:${x.ip}`, kind: 'exfil', level: 'danger', vmid: x.vmid, who: nameOf(x.vmid), target: x.ip, bytes: x.bytes, ratio: row?.ratio, service: x.svc, pairKeys: x.keys, isNew: x.isNew })
       covered.add(x.vmid)
     }
   }
@@ -156,8 +191,8 @@ export function detectAnomalies(input: {
     bySrc.set(p.src_ip, x)
   }
   for (const [ip, x] of bySrc) {
-    if (x.dst.size >= 10 || x.ports.size >= 20) {
-      found.push({ id: `scan:${ip}`, kind: 'scan', level: 'warn', vmid: x.vmid, who: nameOf(x.vmid, ip), count: x.dst.size >= 10 ? x.dst.size : x.ports.size, service: x.ports.size === 1 ? service(x.port, x.proto) : undefined, pairKeys: x.keys })
+    if (x.dst.size >= th.scanTargets || x.ports.size >= th.scanPorts) {
+      found.push({ id: `scan:${ip}`, kind: 'scan', level: 'warn', vmid: x.vmid, who: nameOf(x.vmid, ip), count: x.dst.size >= th.scanTargets ? x.dst.size : x.ports.size, srcIp: ip, external: !x.vmid, targets: x.dst.size, service: x.ports.size === 1 ? service(x.port, x.proto) : undefined, pairKeys: x.keys })
     }
   }
 
