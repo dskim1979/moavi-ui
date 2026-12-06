@@ -207,8 +207,16 @@ export function FlowLine({ state, height = 34, compact = false }: { state: LinkS
   )
 }
 
+/** MOAVI: 다른 하이퍼바이저 보호(사이트 복구)는 사이트에 플랫폼을 붙임 — VMware·XCP-ng 에서 Proxmox 로 넘어가는 것이 한눈에 보이게 로고로 */
+export type SitePlatform = 'vmware' | 'xcpng' | 'proxmox'
+const PLATFORM: Record<SitePlatform, { title: string; logo: (dark: boolean) => string }> = {
+  vmware: { title: 'VMware vSphere', logo: () => '/images/esxi-logo.svg' },
+  xcpng: { title: 'XCP-ng', logo: () => '/images/xcpng-logo.svg' },
+  proxmox: { title: 'Proxmox VE', logo: dark => (dark ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg') },
+}
+
 function SiteCard({ site, id, name, side, jobs, L }: {
-  site: SiteInfo | undefined
+  site: (SiteInfo & { platform?: SitePlatform }) | undefined
   id: string
   name: string
   side: 'source' | 'target'
@@ -220,16 +228,29 @@ function SiteCard({ site, id, name, side, jobs, L }: {
   const accent = role === 'primary' ? MOAVI_BLUE : DR_TEAL
   const statusKey = site?.status ?? 'unknown'
   const zfs = side === 'target' ? zfsTargets(jobs) : ''
+  const theme = useTheme()
+  const platform = site?.platform ? PLATFORM[site.platform] : null
   return (
     <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 10px 10px', px: 1.75, py: 1.5, minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
         <i className={role === 'primary' ? 'ri-building-2-line' : 'ri-safe-2-line'} style={{ fontSize: 17, color: accent }} aria-hidden='true' />
         <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color: accent }}>{roleLabel}</Typography>
         <Box sx={{ ml: 'auto', display: 'inline-flex', gap: 0.5 }}>
-          {enginesOf(jobs).map(engine => <EngineGlyph key={engine} engine={engine} size={16} />)}
+          {/* 원본 하이퍼바이저에는 저장소 그림 없음 (복제 대상 저장소는 Proxmox 쪽에) */}
+          {!(platform && site?.platform !== 'proxmox') && enginesOf(jobs).map(engine => <EngineGlyph key={engine} engine={engine} size={16} />)}
         </Box>
       </Box>
-      <Typography title={id} sx={{ fontSize: '0.98rem', fontWeight: 600, mt: 0.75, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+      {platform ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mt: 0.75, minWidth: 0 }}>
+          <Box component='img' src={platform.logo(theme.palette.mode === 'dark')} alt='' sx={{ width: 34, height: 34, flexShrink: 0 }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'text.secondary', lineHeight: 1.2 }} data-testid='dr-site-platform'>{platform.title}</Typography>
+            <Typography title={id} sx={{ fontSize: '0.98rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+          </Box>
+        </Box>
+      ) : (
+        <Typography title={id} sx={{ fontSize: '0.98rem', fontWeight: 600, mt: 0.75, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+      )}
       {site && (
         <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
           {site.node_count} {L.nodes} · {site.vm_count} {L.vms}

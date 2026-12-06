@@ -105,7 +105,7 @@ describe('MoaviDrTab', () => {
   it('shows the same dashboard as site recovery when there are sites', async () => {
     stub()
     data.dashboard = {
-      sites: [{ cluster_id: 'vc1', name: 'vcenter-01', role: 'primary', status: 'online', node_count: 3, vm_count: 40 }, { cluster_id: 'pve', name: 'pve-dr', role: 'dr', status: 'online', node_count: 4, vm_count: 1 }],
+      sites: [{ cluster_id: 'vc1', name: 'vcenter-01', platform: 'vmware', role: 'primary', status: 'online', node_count: 3, vm_count: 40 }, { cluster_id: 'pve', name: 'pve-dr', platform: 'proxmox', role: 'dr', status: 'online', node_count: 4, vm_count: 1 }],
       jobs: [{ id: 'r1', name: 'erp-db', vm_ids: [9101], vm_names: ['erp-db'], tags: [], source_cluster: 'vc1', target_cluster: 'pve', target_pool: 'ceph-vm', storage_engine: 'rbd', status: 'synced', schedule: '', schedule_spec: null, timezone: '', rpo_target: 86400, last_sync: ago(30), retry_count: 0, throughput_bps: 0, rate_limit_mbps: 0, bandwidth_windows: [], network_mapping: {}, progress_percent: 100, created_at: ago(100), updated_at: ago(30), vmid_prefix: 0 }],
       connectivity: 'connected',
       kpis: { protected_vms: 1, unprotected_vms: 39, avg_rpo_seconds: 1800, last_sync: ago(30), replicated_bytes: 0, error_count: 0, total_jobs: 1, rpo_compliance: 100, concurrent_jobs: 0, max_concurrent_jobs: 0 },
@@ -115,6 +115,8 @@ describe('MoaviDrTab', () => {
     renderWithProviders(wrap())
     expect(await screen.findByText(/재해 복구 토폴로지|Disaster recovery topology/)).toBeInTheDocument()
     expect(screen.getAllByText('vcenter-01').length).toBeGreaterThan(0)
+    // VMware 에서 Proxmox 로 — 사이트 카드에 플랫폼 로고·이름
+    expect(screen.getAllByTestId('dr-site-platform').map(e => e.textContent)).toEqual(['VMware vSphere', 'Proxmox VE'])
     expect(screen.getByText('erp-db: 복제 완료')).toBeInTheDocument()
     data.dashboard = null
   })

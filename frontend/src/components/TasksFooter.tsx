@@ -1,5 +1,6 @@
 'use client'
 
+import { ackErrors, readAckedErrors, resolvedFailureIds } from '@/lib/tasks/resolvedFailures' // MOAVI: 해결된 실패·확인한 실패는 오류로 세지 않음
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -693,7 +694,11 @@ export default function TasksFooter({
 
   // Count running tasks
   const runningCount = tasks.filter(t => t.status === 'running').length
-  const errorCount = tasks.filter(t => isFailedStatus(t.status)).length
+  // MOAVI: 같은 VM 에서 뒤에 같은 일이 성공한 실패(해결됨)와 사용자가 확인한 실패는 오류 개수·빨간 줄에서 뺌 (기록 줄은 그대로)
+  const resolvedIds = useMemo(() => resolvedFailureIds(tasks), [tasks])
+  const [ackedIds, setAckedIds] = useState<Set<string>>(() => (typeof window === 'undefined' ? new Set<string>() : readAckedErrors()))
+  const openErrors = tasks.filter(t => isFailedStatus(t.status) && !resolvedIds.has(t.id) && !ackedIds.has(t.id))
+  const errorCount = openErrors.length
 
   // Always-dark theme for the taskbar (must stay dark even in light mode)
   // Inherit typography from the current theme so fonts match the rest of the app
@@ -1133,6 +1138,9 @@ export default function TasksFooter({
                     size="small"
                     label={`${errorCount} ${errorCount > 1 ? t('tasks.errors') : t('tasks.error')}`}
                     color="error"
+                    // MOAVI: 눌러서 지금 오류를 확인(표시 지우기) — 작업 기록은 그대로
+                    title={locale === 'en' ? 'Click to acknowledge these errors (the task history stays)' : '눌러서 오류 확인 (표시만 지우고 작업 기록은 그대로)'}
+                    onClick={(e) => { e.stopPropagation(); setAckedIds(ackErrors(openErrors.map(x => x.id))) }}
                     sx={{
                       height: 18,
                       fontSize: '0.7rem',
@@ -1327,7 +1335,7 @@ export default function TasksFooter({
                 onRowDoubleClick={handleRowDoubleClick}
                 getRowClassName={(params) => {
                   if (params.row.status === 'running') return 'row-running'
-                  if (isFailedStatus(params.row.status)) return 'row-error'
+                  if (isFailedStatus(params.row.status) && !resolvedIds.has(params.row.id) && !ackedIds.has(params.row.id)) return 'row-error'
 
 return ''
                 }}

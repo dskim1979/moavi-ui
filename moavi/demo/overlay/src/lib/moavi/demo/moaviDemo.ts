@@ -1539,8 +1539,8 @@ function drDemo(url: URL, en: boolean): any {
   })
   const dashboard = {
     sites: [
-      { cluster_id: 'demo-esxi-001', name: 'vcenter-hq', role: 'primary', status: 'online', node_count: 4, vm_count: 38 },
-      { cluster_id: 'demo-pve-cluster-001', name: en ? 'DC1 Production' : 'DC1 운영 클러스터', role: 'dr', status: 'online', node_count: 8, vm_count: 2 },
+      { cluster_id: 'demo-esxi-001', name: 'vcenter-hq', platform: 'vmware', role: 'primary', status: 'online', node_count: 4, vm_count: 38 },
+      { cluster_id: 'demo-pve-cluster-001', name: en ? 'DC1 Production' : 'DC1 운영 클러스터', platform: 'proxmox', role: 'dr', status: 'online', node_count: 8, vm_count: 2 },
     ],
     jobs: [job(r103, 'synced'), job(r101, 'error')], connectivity: 'connected',
     kpis: { protected_vms: 2, unprotected_vms: 36, avg_rpo_seconds: 175 * 60, last_sync: r103.lastSyncAt, replicated_bytes: 31_457_280_000, error_count: 1, total_jobs: 2, rpo_compliance: 50, concurrent_jobs: 0, max_concurrent_jobs: 0 },

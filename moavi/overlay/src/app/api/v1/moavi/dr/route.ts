@@ -115,7 +115,7 @@ async function srmDashboard(prisma: any, raws: any[], replicas: ReplicaSummary[]
     const mine = jobs.filter(j => (isSrc ? j.source_cluster : j.target_cluster) === c.id)
     const m = mon.get(c.id)
     return {
-      cluster_id: c.id, name: c.name, role: isSrc ? 'primary' : 'dr',
+      cluster_id: c.id, name: c.name, role: isSrc ? 'primary' : 'dr', platform: c.type === 'xcpng' ? 'xcpng' : c.type === 'vmware' ? 'vmware' : 'proxmox',
       status: isSrc && m === null ? 'offline' : mine.length && mine.every(j => j.status === 'error') ? 'degraded' : 'online',
       node_count: isSrc ? (m?.hosts?.length ?? 0) : (pveNodes.get(c.id) ?? 0),
       vm_count: isSrc ? (m?.vms?.length ?? mine.length) : mine.length,
