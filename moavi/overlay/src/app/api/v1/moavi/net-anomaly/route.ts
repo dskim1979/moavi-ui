@@ -54,10 +54,16 @@ export async function POST(req: Request) {
   if (denied) return denied
   const body = (await req.json().catch(() => ({}))) as { action?: string; ids?: unknown }
   const ids = Array.isArray(body.ids) ? body.ids.map(String).slice(0, 500) : []
+  const record = (action: string, details: Record<string, unknown>) =>
+    auditResource(action as any, 'firewall', 'net_anomaly', ids.join(',').slice(0, 200) || 'check', 'network anomaly alerts', details).catch(() => {})
   switch (body.action) {
-    case 'ack': return NextResponse.json({ data: { acked: await ackAlerts(ids, await who()) } })
-    case 'delete': await deleteAlerts(ids); return NextResponse.json({ data: { ok: true } })
-    case 'check': return NextResponse.json({ data: await runNetAnomalyCheck() })
+    case 'ack': {
+      const acked = await ackAlerts(ids, await who())
+      await record('update', { what: 'acknowledge (marked normal for 7 days)', alerts: ids, acked })
+      return NextResponse.json({ data: { acked } })
+    }
+    case 'delete': await deleteAlerts(ids); await record('delete', { what: 'remove from the alert list', alerts: ids }); return NextResponse.json({ data: { ok: true } })
+    case 'check': { const r = await runNetAnomalyCheck(); await record('read', { what: 'check now', result: r }); return NextResponse.json({ data: r }) }
     default: return NextResponse.json({ error: 'unknown action' }, { status: 400 })
   }
 }

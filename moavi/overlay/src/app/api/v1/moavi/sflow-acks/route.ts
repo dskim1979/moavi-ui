@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 
 import { authOptions } from "@/lib/auth/config"
+import { auditResource } from "@/lib/audit"
 import { orchestratorFetch } from "@/lib/orchestrator"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { requireProviderTenant } from "@/lib/tenant"
@@ -45,6 +46,8 @@ export async function PUT(request: NextRequest) {
       method: "PUT",
       body: { id: String(body?.id || ""), connection_id: String(body?.connection_id || ""), note: String(body?.note || ""), days: Number(body?.days) || 7, by },
     })
+    // MOAVI: 이상 트래픽 '정상으로 표시' 도 감사 기록에
+    await auditResource("update", "firewall", "net_anomaly", String(body?.id || ""), "network anomaly", { what: "mark as normal", connectionId: String(body?.connection_id || ""), days: Number(body?.days) || 7 }).catch(() => {})
     return NextResponse.json(data)
   } catch (e: any) {
     return fail(e)
@@ -58,7 +61,9 @@ export async function DELETE(request: NextRequest) {
     const denied = await checkPermission(PERMISSIONS.AUTOMATION_MANAGE)
     if (denied) return denied
     const q = new URL(request.url).searchParams
-    return NextResponse.json(await orchestratorFetch(`/sflow/acks?${new URLSearchParams({ id: q.get("id") || "", connection_id: q.get("connection_id") || "" })}`, { method: "DELETE" }))
+    const out = await orchestratorFetch(`/sflow/acks?${new URLSearchParams({ id: q.get("id") || "", connection_id: q.get("connection_id") || "" })}`, { method: "DELETE" })
+    await auditResource("update", "firewall", "net_anomaly", q.get("id") || "", "network anomaly", { what: "undo mark as normal", connectionId: q.get("connection_id") || "" }).catch(() => {})
+    return NextResponse.json(out)
   } catch (e: any) {
     return fail(e)
   }

@@ -315,7 +315,15 @@ export async function POST(req: Request) {
           id: old?.id, tenantId, name, members, testNetwork: parseNetwork(body.testNetwork), testKeepHours: keepHoursOf(body.testKeepHours),
           copyStorage: storageName(body.copyStorage), drill, nextDrillAt: drill.enabled && schedule ? new Date(nextDrillRun(schedule, Date.now())).toISOString() : null,
         })
-        await audit(old ? 'update' : 'create', 'dr_group', id, name, { vms: members.length, drill: drill.enabled })
+        // 어떤 VM 을 넣고 뺐는지 감사 기록에 (이름으로)
+        const nameOfJob = async (jobId: string) => { const j = await scoped(jobId); return j?.sourceVmName || j?.sourceVmId || jobId }
+        const before = new Set((old?.members ?? []).map(m => m.jobId)), after = new Set(members.map(m => m.jobId))
+        const added = await Promise.all([...after].filter(x => !before.has(x)).map(nameOfJob))
+        const removed = await Promise.all([...before].filter(x => !after.has(x)).map(nameOfJob))
+        await audit(old ? 'update' : 'create', 'dr_group', id, name, {
+          vms: members.length, drill: drill.enabled, ...(added.length && { addedVms: added }), ...(removed.length && { removedVms: removed }),
+          ...(old && old.name !== name && { renamedFrom: old.name }),
+        })
         return NextResponse.json({ data: { id } })
       }
       case 'deleteGroup': {

@@ -267,6 +267,11 @@ export async function removeTestVm(t: DrTest, reason: string): Promise<void> {
       if (problems.length) await appendTestLog(t.id, `Replica snapshots not removed: ${problems.join('; ')}`, 'warn')
       await updateTest(t.id, { state: 'removed', phase: null, leftovers: problems.length ? t.leftovers : [] })
       await appendTestLog(t.id, 'Test VM removed', 'success')
+      // 감사 기록 — 사람이 지운 것은 요청 라우트도 남기지만, 자동 삭제·훈련 정리·재시작 정리는 여기서만 남음
+      try {
+        const { auditResource } = await import('@/lib/audit')
+        await auditResource('delete', 'replication', 'dr_test', t.id, t.vmName, { vmid: t.vmid, node: t.node, reason }, 'success')
+      } catch { /* 감사 기록이 없어도 지움 */ }
     } catch (e: any) {
       await updateTest(t.id, { state: 'failed', phase: null, error: `Remove failed: ${e?.message || e}` })
       await appendTestLog(t.id, `Remove failed: ${e?.message || e}`, 'error')
