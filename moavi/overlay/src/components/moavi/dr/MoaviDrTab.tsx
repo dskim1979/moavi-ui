@@ -8,7 +8,7 @@
 //  자료: GET/POST /api/v1/moavi/dr
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ComponentProps } from 'react'
 
 import useSWR from 'swr'
 import {
@@ -43,6 +43,7 @@ type NicId = { index: number; address: string; prefix: number | string; gateway?
 type Identity = { hostname?: string | null; nics?: NicId[] } | null
 type Replica = {
   id: string; name: string; engine: 'vmware' | 'xcpng'; targetNode: string; targetStorage: string; targetVmid: number | null; hasCopy: boolean; active: boolean
+  targetConnectionId?: string
   diskBytes: number; storages: string[]; lastSyncAt: string | null; lastError: string | null; scheduleText: string | null; nextRunAt: string | null
   rpo: { ok: boolean; ageSec: number | null; reason: string }; failover: any; status: string; currentStep: string | null
   sourceConnectionId: string; sourceVmId: string
@@ -80,7 +81,7 @@ const TXT = {
   ko: {
     protectedVms: '보호 중인 VM', rpo: '복구 시점(RPO) 준수', lastDrill: '마지막 DR 훈련', nextDrill: '다음 훈련', none: '없음',
     late: (n: number) => `${n}대 예약보다 늦음`, allOk: '모두 예약대로', passed: '통과', failed: '실패', running: '진행 중', vmsChecked: (n: number, m: number) => `${m}/${n}대 부팅 확인`,
-    groups: '복제 작업', groupsSub: '행을 누르면 보호 대상(VM)과 정책을 고칩니다 — VM 을 묶어 같은 복제 주기 · 켜는 순서 · 훈련으로', newGroup: '복제 작업 만들기', ungrouped: '복제 작업에 안 든 VM',
+    groups: '복제 작업', groupsSub: '행을 누르면 복제 대상(VM)과 복제 정책을 고칩니다 — VM 을 묶어 같은 복제 주기 · 켜는 순서 · 훈련으로', newGroup: '복제 작업 만들기', ungrouped: '복제 작업에 안 든 VM',
     colGroup: '복제 작업 / VM', colRoute: '원본 → 대상', colSched: '복제 예약', colLast: '마지막 복제', colDrill: '훈련', colAct: '동작',
     testVm: '테스트 VM', drillNow: '훈련 지금', recover: '복구', edit: '편집', del: '삭제', protecting: '보호 중', lateChip: '늦음', errChip: '오류', noCopy: '첫 복사 중',
     tests: '테스트 VM', testsSub: '복제본에서 뜬 사본 — 복제는 계속 진행', noTests: '테스트 VM 이 없습니다',
@@ -104,7 +105,7 @@ const TXT = {
     idHint: '첫 부팅 때 적용 — Linux: NetworkManager · netplan · ifupdown · ifcfg, Windows: PowerShell. IPv4 만. 도메인 가입 Windows 는 로컬 이름만 바뀝니다.',
     useMemberId: '작업에 정한 VM 별 IP·이름 쓰기',
     // 그룹 창
-    gTitle: (e: boolean) => (e ? '복제 작업 편집 — 보호 대상 · 정책' : '복제 작업 만들기 — 보호 대상 · 정책'), gName: '작업 이름', gMembers: '보호 대상 — VM 과 켜는 순서', gDelay: '다음 VM 까지 (초)', gAdd: 'VM 추가',
+    gTitle: (e: boolean) => (e ? '복제 작업 편집 — 복제 대상 · 복제 정책' : '복제 작업 만들기 — 복제 대상 · 복제 정책'), gName: '작업 이름', gMembers: '복제 대상 — VM 과 켜는 순서', thisJob: '이 작업', gDelay: '다음 VM 까지 (초)', gAdd: 'VM 추가',
     gTestDefaults: '테스트 VM 기본값', gDrill: '예약 DR 훈련', gDrillOn: '예약 훈련 켜기', weekly: '매주', monthly: '매월', week: { 1: '첫째', 2: '둘째', 3: '셋째', 4: '넷째', last: '마지막' } as Record<string, string>,
     day: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'], time: '시각', keepAfter: '훈련 뒤 남겨 둘 시간 (분, 0 = 바로 삭제)', bootWait: 'VM 마다 부팅 기다림 (분)',
     drillNet: '훈련 네트워크', useId: '훈련 때 VM 별 IP·이름 쓰기', memberId: 'IP·이름', applySched: '복제 예약 한꺼번에 바꾸기', applyBtn: '작업의 모든 VM 에 적용',
@@ -125,7 +126,7 @@ const TXT = {
     gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
     endProtect: '보호 해제', endTitle: (n: string) => `'${n}' 보호 해제`, endText: 'Proxmox 로 복제를 끝냅니다. 원본 VM 은 그대로 운영됩니다.', endRemove: 'Proxmox 쪽 예비본(VM·디스크)도 지우기',
     alsoEnd: '그 VM 의 복제도 끝내기 (보호 해제)', powerOn: '켜기', powerOff: '끄기', stopDrill: '훈련 멈추기',
-    gPolicy: '보호 정책', gPolicyLead: '작업의 모든 VM 에 같이 쓰는 값입니다. 저장하면 복제 주기는 작업의 모든 VM(새로 넣은 VM 포함)에 바로 적용됩니다.',
+    gPolicy: '복제 정책', gPolicyLead: '작업의 모든 VM 에 같이 쓰는 값입니다. 저장하면 복제 주기는 작업의 모든 VM(새로 넣은 VM 포함)에 바로 적용됩니다. VM 을 새로 복제해서 넣을 때는 이 정책을 쓰고, 보낼 노드·저장소만 묻습니다.',
     pSched: '복제 주기', pSchedNone: 'VM 마다 따로 (작업에서 정하지 않음)', pDaily: '매일 정해진 시각', pEvery: '몇 시간마다', pKeepOther: (t: string) => `지금 값 유지 — ${t}`, pHours: '시간마다', pTime: '시각',
     pRpo: '복구 시점 목표 (RPO)', pRpoAuto: '복제 주기 + 1시간 (자동)', pRpoMin: (m: number) => m < 60 ? `${m}분` : m % 1440 === 0 ? `${m / 1440}일` : `${m / 60}시간`,
     pCopy: '테스트 VM · 훈련 사본 저장소', pCopySame: '복제본과 같은 저장소 (가장 빠름)', pMail: 'DR 훈련 결과 메일', pMailFail: '실패할 때만', pMailAlways: '항상 (통과도)', pMailOff: '보내지 않음',
@@ -146,7 +147,7 @@ const TXT = {
   en: {
     protectedVms: 'Protected VMs', rpo: 'RPO compliance', lastDrill: 'Last DR drill', nextDrill: 'Next drill', none: 'none',
     late: (n: number) => `${n} behind schedule`, allOk: 'all on schedule', passed: 'Passed', failed: 'Failed', running: 'Running', vmsChecked: (n: number, m: number) => `${m}/${n} booted`,
-    groups: 'Replication jobs', groupsSub: 'Click a row to edit its protected VMs and policy — VMs share a schedule, boot order and drills', newGroup: 'New replication job', ungrouped: 'VMs in no replication job',
+    groups: 'Replication jobs', groupsSub: 'Click a row to edit its VMs and replication policy — VMs share a schedule, boot order and drills', newGroup: 'New replication job', ungrouped: 'VMs in no replication job',
     colGroup: 'Job / VM', colRoute: 'Source → target', colSched: 'Replica schedule', colLast: 'Last sync', colDrill: 'Drill', colAct: 'Actions',
     testVm: 'Test VM', drillNow: 'Drill now', recover: 'Recover', edit: 'Edit', del: 'Delete', protecting: 'protected', lateChip: 'late', errChip: 'error', noCopy: 'first copy',
     tests: 'Test VMs', testsSub: 'Copies of the replicas — replication keeps running', noTests: 'No test VMs',
@@ -168,7 +169,7 @@ const TXT = {
     ip: 'IP', prefix: 'Prefix', gw: 'Gateway', dns: 'DNS (comma)',
     idHint: 'Applied at first boot — Linux: NetworkManager, netplan, ifupdown, ifcfg; Windows: PowerShell. IPv4 only. A domain-joined Windows only gets its local name changed.',
     useMemberId: "Use each VM's IP/name set in the job",
-    gTitle: (e: boolean) => (e ? 'Edit replication job — protected VMs · policy' : 'New replication job — protected VMs · policy'), gName: 'Job name', gMembers: 'Protected VMs — boot order', gDelay: 'wait before next (s)', gAdd: 'Add VM',
+    gTitle: (e: boolean) => (e ? 'Edit replication job — VMs · replication policy' : 'New replication job — VMs · replication policy'), gName: 'Job name', gMembers: 'VMs to replicate — boot order', thisJob: 'this job', gDelay: 'wait before next (s)', gAdd: 'Add VM',
     gTestDefaults: 'Test VM defaults', gDrill: 'Scheduled DR drill', gDrillOn: 'Run scheduled drills', weekly: 'Weekly', monthly: 'Monthly', week: { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', last: 'last' } as Record<string, string>,
     day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], time: 'Time', keepAfter: 'Keep after the drill (min, 0 = remove at once)', bootWait: 'Boot wait per VM (min)',
     drillNet: 'Drill network', useId: "Use each VM's IP/name during drills", memberId: 'IP/name', applySched: 'Change the replica schedule of every VM', applyBtn: 'Apply to the job',
@@ -188,7 +189,7 @@ const TXT = {
     gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
     endProtect: 'Unprotect', endTitle: (n: string) => `Unprotect '${n}'`, endText: 'Ends the replication to Proxmox. The source VM keeps running.', endRemove: 'Also remove the Proxmox standby copy (VM and disks)',
     alsoEnd: "Also end that VM's replica (unprotect)", powerOn: 'Start', powerOff: 'Shut down', stopDrill: 'Stop drill',
-    gPolicy: 'Protection policy', gPolicyLead: 'Values shared by every VM of the job. On save the replica schedule is applied to all its VMs, new ones included.',
+    gPolicy: 'Replication policy', gPolicyLead: 'Values shared by every VM of the job. On save the schedule is applied to all its VMs, new ones included. VMs replicated into the job use this policy; only the target node and storage are asked.',
     pSched: 'Replica schedule', pSchedNone: 'Per VM (not set by the job)', pDaily: 'Daily at set times', pEvery: 'Every few hours', pKeepOther: (t: string) => `Keep current — ${t}`, pHours: 'hours', pTime: 'Time',
     pRpo: 'Recovery point objective (RPO)', pRpoAuto: 'Schedule + 1 hour (auto)', pRpoMin: (m: number) => m < 60 ? `${m} min` : m % 1440 === 0 ? `${m / 1440} d` : `${m / 60} h`,
     pCopy: 'Storage for test and drill copies', pCopySame: 'Same storage as the replica (fastest)', pMail: 'DR drill result mail', pMailFail: 'Only on failure', pMailAlways: 'Always (passes too)', pMailOff: 'Never',
@@ -376,7 +377,7 @@ function MemberIdentity({ jobId, value, onChange, L }: { jobId: string; value: I
 }
 
 /** 원본 하이퍼바이저 · VM 고르기 → 기존 복제 설정 창 (인벤토리의 Proxmox 복제 탭과 같은 것) → 시작된 복제의 id */
-function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; onClose: () => void; onAdded: (jobIds: string[]) => void; taken: Set<string>; L: L }) {
+function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolean; onClose: () => void; onAdded: (jobIds: string[]) => void; taken: Set<string>; L: L; job?: ComponentProps<typeof ReplicaDialog>['job'] }) {
   const { data, isLoading } = useSWR<{ data: Source[] }>(open ? `${API}?sources=1` : null, fetcher, { revalidateOnFocus: false })
   const [connId, setConnId] = useState('')
   const [q, setQ] = useState('')
@@ -393,7 +394,7 @@ function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; on
   if (!open) return null
   const list = [...picked].map(([mor, name]) => ({ mor, name }))
   if (step === 'replica' && src && list.length) {
-    return <ReplicaDialog open connId={src.id} vm={list[0]} vms={list} onClose={close} onStarted={ids => onAdded(ids)} />
+    return <ReplicaDialog open connId={src.id} vm={list[0]} vms={list} job={job} onClose={close} onStarted={ids => onAdded(ids)} />
   }
   return (
     <Dialog open onClose={close} maxWidth='sm' fullWidth>
@@ -463,7 +464,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
     setName(group?.name ?? '')
     setMembers(group?.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })) ?? (preset ?? []).map(id => ({ jobId: id, delaySec: 120, identity: null })))
     setTestNet(group?.testNetwork ?? { mode: 'down' }); setTestKeep(group ? group.testKeepHours : 8)
-    setPolicy(group?.policy ?? DEFAULT_POLICY); setCopyStorage(group?.copyStorage ?? ''); setCopiedFrom(null)
+    setPolicy(group?.policy ?? { ...DEFAULT_POLICY, replicaSchedule: { kind: 'daily', times: ['02:00'], tz } }); setCopyStorage(group?.copyStorage ?? ''); setCopiedFrom(null)
     setDrill(group?.drill?.schedule ? group.drill : { enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: group?.drill?.network ?? { mode: 'down' }, keepMinutes: group?.drill?.keepMinutes ?? 0, bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10, useIdentity: group?.drill?.useIdentity ?? true })
     setOpenId(null); setBusy(false)
   }, [open, group, preset, tz])
@@ -474,6 +475,9 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
   for (const g of groups) if (g.id !== group?.id) for (const m of g.members) otherGroupOf.set(m.jobId, g.name)
   const free = replicas.filter(r => !members.some(m => m.jobId === r.id) && !otherGroupOf.has(r.id))
   const inOthers = replicas.filter(r => !members.some(m => m.jobId === r.id) && otherGroupOf.has(r.id))
+  // 새로 복제해서 넣는 VM 의 대상 — 작업에 이미 든 VM 과 같은 클러스터·노드·저장소
+  const firstRep = members.map(m => replicas.find(r => r.id === m.jobId)).find(Boolean)
+  const firstTarget = firstRep?.targetConnectionId ? { cluster: firstRep.targetConnectionId, node: firstRep.targetNode, storage: firstRep.targetStorage ?? '' } : null
   const sched = policy.replicaSchedule
   const schedMode: 'none' | 'daily' | 'every' | 'other' = !sched ? 'none' : sched.kind === 'daily' ? 'daily' : sched.kind === 'every' ? 'every' : 'other'
   const setSchedMode = (m: string) => setPolicy(p => ({ ...p, replicaSchedule: m === 'none' ? null : m === 'daily' ? { kind: 'daily', times: [p.replicaSchedule?.times?.[0] ?? '02:00'], tz } : m === 'every' ? { kind: 'every', hours: p.replicaSchedule?.hours ?? 4 } : p.replicaSchedule }))
@@ -510,7 +514,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
           )}
         </Box>
         {copiedFrom && <Alert severity='info' sx={{ py: 0 }} onClose={() => setCopiedFrom(null)}>{L.pCopied(copiedFrom)}</Alert>}
-        {/* 보호 정책 — 그룹의 모든 VM 에 같이 */}
+        {/* ① 복제 정책 먼저 — 작업의 모든 VM 에 같이. VM 을 새로 복제해 넣을 때는 이 정책을 쓰고 대상 노드만 물음 */}
         <Box data-testid='dr-group-policy' sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Box>
             <Typography variant='subtitle2'>{L.gPolicy}</Typography>
@@ -586,7 +590,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
             </Box>
           </Box>
         )}
-        <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L}
+        <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} job={{ name: name.trim() || L.thisJob, schedule: policy.replicaSchedule, target: firstTarget }}
           onAdded={ids => { onDone(); if (ids.length) setMembers(ms => [...ms, ...ids.filter(id => !ms.some(m => m.jobId === id)).map(id => ({ jobId: id, delaySec: 120, identity: null }))]) }} />
         <Divider />
         <Typography variant='subtitle2'>{L.gTestDefaults}</Typography>

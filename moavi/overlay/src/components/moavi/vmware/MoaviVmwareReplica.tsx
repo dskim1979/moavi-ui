@@ -172,20 +172,23 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
 }
 
 /** 복제 시작 창 */
-export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted }: {
+export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }: {
   open: boolean; onClose: () => void; connId: string; vm: { mor: string; name: string }
   /** MOAVI: 여러 VM 을 같은 설정으로 한꺼번에 (사이트 복구의 보호 추가) — 주면 vm 대신 */
   vms?: Array<{ mor: string; name: string }>
   /** 시작한 복제 작업 id (여러 대면 시작된 것 전부) */
   onStarted?: (jobIds: string[]) => void
+  /** MOAVI: 복제 작업에 넣으려고 여는 경우 — 작업의 복제 정책(주기)을 그대로 쓰고 다시 묻지 않음, 대상은 작업의 다른 VM 과 같게 */
+  job?: { name: string; schedule: ReplicaSchedule | null; target?: { cluster: string; node: string; storage: string } | null }
 }) {
   const L = useL()
+  const ko = useKo()
   const list = vms?.length ? vms : [vm]
-  const [cluster, setCluster] = useState('')
-  const [node, setNode] = useState('')
-  const [storage, setStorage] = useState('')
+  const [cluster, setCluster] = useState(job?.target?.cluster ?? '')
+  const [node, setNode] = useState(job?.target?.node ?? '')
+  const [storage, setStorage] = useState(job?.target?.storage ?? '')
   const [bridge, setBridge] = useState('')
-  const [schedule, setSchedule] = useState<ReplicaSchedule>(() => DEFAULT_REPLICA_SCHEDULE(browserTz()))
+  const [schedule, setSchedule] = useState<ReplicaSchedule>(() => job?.schedule ?? DEFAULT_REPLICA_SCHEDULE(browserTz()))
   const [convert, setConvert] = useState(true)
   const [firstRun, setFirstRun] = useState<'now' | 'schedule'>('now')
   const [prep, setPrep] = useState<{ busy: boolean; error?: string }>({ busy: false })
@@ -260,7 +263,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted }: {
   const sel = { size: 'small' as const, fullWidth: true, select: true }
   return (
     <Dialog open={open} onClose={() => !busy && onClose()} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{L.title} — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{job ? (ko ? `보낼 노드 정하기 — 복제 작업 '${job.name}'` : `Choose the target — job '${job.name}'`) : L.title} — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</DialogTitle>
       <DialogContent>
         {list.length > 1 && (
           <Box data-testid='rep-many' sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
@@ -282,7 +285,9 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted }: {
           </TextField>
         </Box>
         <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 2.5, mb: 1 }}>{L.interval}</Typography>
-        <SchedulePicker value={schedule} onChange={setSchedule} />
+        {job?.schedule
+          ? <Alert severity='info' sx={{ py: 0 }} data-testid='rep-job-policy'>{ko ? `복제 작업 '${job.name}' 의 복제 정책을 따릅니다 — ${describeReplicaSchedule(job.schedule, true)}` : `Follows the replication policy of job '${job.name}' — ${describeReplicaSchedule(job.schedule, false)}`}</Alert>
+          : <SchedulePicker value={schedule} onChange={setSchedule} />}
         <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 2.5, mb: 1 }}>{L.firstRun}</Typography>
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
           {(['now', 'schedule'] as const).map(k => (
