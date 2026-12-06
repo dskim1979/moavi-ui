@@ -17,6 +17,7 @@ const GuestsSummaryWidget = dynamic(() => import('./widgets/GuestsSummaryWidget'
 const AlertsListWidget = dynamic(() => import('./widgets/AlertsListWidget'), { ssr: false })
 const CephStatusWidget = dynamic(() => import('./widgets/CephStatusWidget'), { ssr: false })
 const MoaviGpuWidget = dynamic(() => import('./widgets/MoaviGpuWidget'), { ssr: false }) // MOAVI
+const MoaviHvWidget = dynamic(() => import('./widgets/MoaviHvWidget'), { ssr: false }) // MOAVI
 const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI
 const MoaviHardwareWidget = dynamic(() => import('./widgets/MoaviHardwareWidget'), { ssr: false }) // MOAVI
 const MoaviVmHealthWidget = dynamic(() => import('./widgets/MoaviVmHealthWidget'), { ssr: false }) // MOAVI
@@ -90,6 +91,19 @@ export const WIDGET_REGISTRY = {
     minSize: { w: 4, h: 3 },
     maxSize: { w: 12, h: 20 },
     component: MoaviHardwareWidget,
+  },
+  // MOAVI: 다른 하이퍼바이저 현황 (VMware · Hyper-V · Nutanix · XCP-ng)
+  'moavi-hv': {
+    type: 'moavi-hv',
+    name: 'Hypervisors',
+    description: 'VMware, Hyper-V, Nutanix and XCP-ng: hosts, VMs, usage and alarms per connection',
+    icon: 'ri-server-line',
+    category: 'monitoring',
+    defaultSize: { w: 6, h: 5 },
+    minSize: { w: 4, h: 3 },
+    maxSize: { w: 12, h: 20 },
+    requiresInfraScope: true,
+    component: MoaviHvWidget,
   },
   // MOAVI: GPU 탐지·할당·사용률
   'moavi-gpu': {

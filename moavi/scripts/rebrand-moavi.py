@@ -994,6 +994,25 @@ for lang, name, desc in (("ko.json", "VMware → Proxmox DR", "VMware·XCP-ng �
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviDr": "{desc}",\n\2', '"moaviDr": "' + desc),
     ])
 
+# 하이퍼바이저 현황 위젯 (VMware·Hyper-V·Nutanix·XCP-ng 연결마다 호스트·VM·사용률·경보) — widgets/MoaviHvWidget.jsx, api/v1/moavi/hv
+patch(FE / "src/components/dashboard/widgetRegistry.js", [
+    (r"(const MoaviGpuWidget = dynamic\([^\n]*\n)",
+     r"\1const MoaviHvWidget = dynamic(() => import('./widgets/MoaviHvWidget'), { ssr: false }) // MOAVI\n",
+     "const MoaviHvWidget"),
+    (r"(  // MOAVI: GPU 탐지·할당·사용률\n)",
+     r"  // MOAVI: 다른 하이퍼바이저 현황 (VMware · Hyper-V · Nutanix · XCP-ng)\n  'moavi-hv': {\n    type: 'moavi-hv',\n    name: 'Hypervisors',\n"
+     r"    description: 'VMware, Hyper-V, Nutanix and XCP-ng: hosts, VMs, usage and alarms per connection',\n    icon: 'ri-server-line',\n    category: 'monitoring',\n"
+     r"    defaultSize: { w: 6, h: 5 },\n    minSize: { w: 4, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
+     r"    requiresInfraScope: true,\n    component: MoaviHvWidget,\n  },\n\1",
+     "'moavi-hv': {"),
+])
+for lang, name, desc in (("ko.json", "하이퍼바이저 현황", "VMware · Hyper-V · Nutanix · XCP-ng 연결마다 호스트·VM·CPU·메모리·스토리지·경보 (모두 또는 한 종류)"),
+                         ("en.json", "Hypervisors", "VMware, Hyper-V, Nutanix and XCP-ng: hosts, VMs, CPU, memory, storage and alarms per connection")):
+    patch(FE / "src/messages" / lang, [
+        (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviHv": "{name}",\n\2', '"moaviHv": "' + name),
+        (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviHv": "{desc}",\n\2', '"moaviHv": "' + desc),
+    ])
+
 # VM 상태 현황 위젯 (VM 상태 감시 — widgets/MoaviVmHealthWidget.jsx, api/v1/moavi/vm-health) — 신호등 숫자·노드별 상태 지도·이상 VM 표
 _wr = FE / "src/components/dashboard/widgetRegistry.js"
 sub_file(_wr, r"  // MOAVI: 이상 VM \(예기치 않은 종료·응답 없음\)\n", "  // MOAVI: VM 상태 현황 (관리자 종료·예기치 않은 종료·응답 없음·점검 중)\n")  # 예전 이름
