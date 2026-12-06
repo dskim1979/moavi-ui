@@ -90,7 +90,7 @@ const TXT = {
     netDown: '끊음', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: '유지',
     state: { creating: '만드는 중', ready: '준비됨', promoting: '운영 전환 중', promoted: '운영 VM', removing: '지우는 중', removed: '지워짐', failed: '실패' } as Record<string, string>,
     phase: { queued: '대기', create: 'VM 만들기', wait_replica: '복제 끝나길 기다림', clone: '사본 뜨기', convert: '게스트 변환', identity: 'IP·이름 넣기', attach: '디스크 연결', start: '켜기', running: '켜짐', stopped: '꺼짐', remove: '지우기', detach: '복제본에서 떼기', configure: '구성', qcow2: 'qcow2 로 옮기기' } as Record<string, string>,
-    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '\'VM 보호 추가\' 로 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 골라 복제를 시작하세요.',
+    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '[복제 작업 만들기] 에서 복제 정책을 정하고, 원본 하이퍼바이저(VMware · XCP-ng)의 VM 을 고른 뒤 보낼 노드를 정하세요.',
     needLicense: 'VMware → Proxmox DR(복제 · 테스트 VM · DR 훈련)은 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
     cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
     // 테스트 VM 창
@@ -121,7 +121,7 @@ const TXT = {
     rSummary: (p: number, n: number) => `${n}대 중 ${p}대 통과`, started: '시작', finished: '끝', trigger: '방식',
     done: '요청했습니다', confirmDel: (n: string) => `'${n}' 을(를) 지울까요?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`,
     manageHint: '복제 예약 바꾸기·끝내기는 인벤토리의 VM 화면 \'Proxmox 복제\' 탭에서도 할 수 있습니다.',
-    addVm: 'VM 보호 추가', addVmTitle: 'VM 보호 추가 — 원본 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면(여러 대 가능) 복제 설정 창이 열립니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
+    addVm: 'VM 보호 추가', addVmTitle: '복제할 VM 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면(여러 대 가능) 다음에서 보낼 노드를 정합니다. 복제 주기는 복제 작업의 복제 정책을 따릅니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
     source: '원본 하이퍼바이저', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 나 XCP-ng 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
     gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
     endProtect: '보호 해제', endTitle: (n: string) => `'${n}' 보호 해제`, endText: 'Proxmox 로 복제를 끝냅니다. 원본 VM 은 그대로 운영됩니다.', endRemove: 'Proxmox 쪽 예비본(VM·디스크)도 지우기',
@@ -156,7 +156,7 @@ const TXT = {
     netDown: 'down', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: 'kept',
     state: { creating: 'creating', ready: 'ready', promoting: 'promoting', promoted: 'production VM', removing: 'removing', removed: 'removed', failed: 'failed' } as Record<string, string>,
     phase: { queued: 'queued', create: 'creating VM', wait_replica: 'waiting for the replica sync', clone: 'copying', convert: 'converting guest', identity: 'setting IP/name', attach: 'attaching disks', start: 'starting', running: 'running', stopped: 'stopped', remove: 'removing', detach: 'detaching', configure: 'configuring', qcow2: 'moving to qcow2' } as Record<string, string>,
-    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "Use 'Protect a VM' to pick a source hypervisor (VMware or XCP-ng) and a VM to replicate.",
+    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "In [New replication job], set the replication policy, pick VMs from a source hypervisor (VMware or XCP-ng), then choose the target node.",
     needLicense: 'Site recovery for other hypervisors (replication, test VMs, DR drills) is an Enterprise feature. Existing test VMs can still be removed.',
     cancel: 'Cancel', save: 'Save', create: 'Create', run: 'Run', close: 'Close', print: 'Print / PDF',
     tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole job)`,
@@ -184,7 +184,7 @@ const TXT = {
     rSummary: (p: number, n: number) => `${p} of ${n} passed`, started: 'Started', finished: 'Finished', trigger: 'Trigger',
     done: 'Requested', confirmDel: (n: string) => `Remove '${n}'?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`,
     manageHint: "Change the schedule or end a replica from the VM's 'Replication to Proxmox' tab in the inventory as well.",
-    addVm: 'Protect a VM', addVmTitle: 'Protect a VM — pick the source', addVmLead: 'Pick the source hypervisor (VMware or XCP-ng) and the VM to replicate to Proxmox; the replica settings open next. Once the first copy is done, the VM can be tested, drilled and recovered.',
+    addVm: 'Protect a VM', addVmTitle: 'Pick VMs to replicate', addVmLead: 'Pick the source hypervisor (VMware or XCP-ng) and the VMs to replicate to Proxmox; next you choose the target node. The schedule follows the replication policy of the job. Once the first copy is done, the VM can be tested, drilled and recovered.',
     source: 'Source hypervisor', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware or XCP-ng connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
     gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
     endProtect: 'Unprotect', endTitle: (n: string) => `Unprotect '${n}'`, endText: 'Ends the replication to Proxmox. The source VM keeps running.', endRemove: 'Also remove the Proxmox standby copy (VM and disks)',
@@ -787,7 +787,6 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const [promote, setPromote] = useState<Test | null>(null)
   const [report, setReport] = useState<string | null>(null)
   const [logOf, setLogOf] = useState<string | null>(null)
-  const [addOpen, setAddOpen] = useState(false)
   const [delGroup, setDelGroup] = useState<Group | null>(null)
   const [removeMember, setRemoveMember] = useState<{ group: Group; jobId: string; name: string } | null>(null)
   const [alsoEnd, setAlsoEnd] = useState(false)
@@ -865,7 +864,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       )}
 
       {(show('dashboard') || show('groups')) && d.replicas.length === 0 && (
-        <Alert severity='info' action={!disabled && <Button size='small' onClick={() => setAddOpen(true)}>{L.addVm}</Button>}><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
+        <Alert severity='info' action={!disabled && <Button size='small' onClick={() => setGroupEdit({ open: true, group: null })} data-testid='dr-empty-new-job'>{L.newGroup}</Button>}><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
       )}
 
       {/* 보호 그룹 */}
@@ -875,7 +874,6 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
             <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.groups}</Typography>
             <Typography variant='body2' color='text.secondary'>{L.groupsSub}</Typography>
             <Box sx={{ flex: 1 }} />
-            <Button size='small' variant='outlined' disabled={disabled} startIcon={<i className='ri-shield-check-line' />} onClick={() => setAddOpen(true)} data-testid='dr-add-vm'>{L.addVm}</Button>
             <Button size='small' variant='contained' disabled={disabled} startIcon={<i className='ri-add-line' />} onClick={() => setGroupEdit({ open: true, group: null })}>{L.newGroup}</Button>
           </Box>
           <Box sx={{ overflowX: 'auto' }}>
@@ -1067,7 +1065,6 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
         </CardContent>
       </Card>}
 
-      <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} onAdded={() => void mutate()} />
       {/* 작업에 안 든 VM → 기존 복제 작업에 넣기 또는 새 복제 작업 */}
       <Menu anchorEl={joinMenu?.el ?? null} open={!!joinMenu} onClose={() => setJoinMenu(null)}>
         {d.groups.map(g => (

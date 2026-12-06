@@ -86,11 +86,19 @@ describe('MoaviDrTab', () => {
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'promoteTest', id: 't1', confirm: '9201' }))
   })
 
-  it('picks a source hypervisor and VM, then opens the replica settings', async () => {
+  it('there is no separate "protect a VM" button — VMs are added in a replication job', async () => {
     stub()
-    renderWithProviders(wrap())
-    await screen.findByText(/erp-db-test-1204/)
-    fireEvent.click(screen.getByTestId('dr-add-vm'))
+    renderWithProviders(wrap('groups'))
+    await screen.findByTestId('dr-job-row-g1')
+    expect(screen.queryByTestId('dr-add-vm')).toBeNull()
+    expect(screen.queryByText(/VM 보호 추가|Protect a VM/)).toBeNull()
+  })
+
+  it('in a replication job: picks a source hypervisor and VM, then asks for the target', async () => {
+    stub()
+    renderWithProviders(wrap('groups'))
+    fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
+    fireEvent.click(await screen.findByTestId('dr-group-addnew'))
     const src = await screen.findByTestId('dr-src')
     fireEvent.change(src, { target: { value: 'vc1' } })
     const rows = await screen.findAllByTestId('dr-vm')
@@ -149,7 +157,8 @@ describe('MoaviDrTab', () => {
   it('protects several VMs at once with the same replica settings', async () => {
     stub()
     renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByTestId('dr-add-vm'))
+    fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
+    fireEvent.click(await screen.findByTestId('dr-group-addnew'))
     fireEvent.change(await screen.findByTestId('dr-src'), { target: { value: 'vc1' } })
     await screen.findAllByTestId('dr-vm')
     // erp-db 는 이미 복제 중 → '모두' 는 나머지(web-01)만
