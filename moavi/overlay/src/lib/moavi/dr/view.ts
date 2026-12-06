@@ -22,9 +22,35 @@ export function rpoOf(a: { lastSyncAt: string | null; lastErrorAt: string | null
   return ageSec <= (a.targetSec ?? a.intervalSec + 3600) ? { ok: true, ageSec, reason: 'ok' } : { ok: false, ageSec, reason: 'late' }
 }
 
+/** 'N MB/s' → 초당 바이트 (엔진이 남기는 글, 1 MB = 1 MiB) */
+export function speedBps(v: unknown): number | null {
+  const m = /([\d.]+)\s*(KB|MB|GB)\/s/i.exec(String(v ?? ''))
+  if (!m) return null
+  const n = Number(m[1]) * (m[2].toUpperCase() === 'GB' ? 1024 ** 3 : m[2].toUpperCase() === 'MB' ? 1024 ** 2 : 1024)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** 지금 복사 중인 회차 — 몇 % · 얼마 복사 · 얼마 남음 · 속도 · 남은 시간 (복사 중이 아니면 null) */
+export function transferOf(j: any, running: boolean) {
+  const step = String(j.currentStep ?? '')
+  const full = j.status === 'full_copy'
+  const delta = j.status === 'delta_sync' && /^delta_\d+$/.test(step)
+  if (!running || (!full && !delta)) return null
+  const total = Number(j.totalBytes ?? 0) || 0
+  const done = Math.min(Number(j.bytesTransferred ?? 0) || 0, total || Infinity)
+  const bps = speedBps(j.transferSpeed)
+  const pct = total > 0 ? Math.min(99, Math.floor((done / total) * 100)) : (full ? Math.min(99, Number(j.progress) || 0) : null)
+  const remaining = total > 0 ? Math.max(0, total - done) : null
+  return {
+    phase: (full ? 'full' : 'delta') as 'full' | 'delta',
+    pct, doneBytes: total > 0 ? done : null, totalBytes: total || null, remainingBytes: remaining,
+    bps, etaSec: remaining !== null && bps ? Math.round(remaining / bps) : null,
+  }
+}
+
 export type ReplicaSummary = ReturnType<typeof replicaSummary>
 
-export function replicaSummary(j: any, ko = true, rpoTargetSec?: number) {
+export function replicaSummary(j: any, ko = true, rpoTargetSec?: number, running = false) {
   const c = (j.config ?? {}) as Record<string, any>
   const st = c.replicaState ?? {}
   const schedule = parseReplicaSchedule(c.replicaSchedule)
@@ -49,5 +75,12 @@ export function replicaSummary(j: any, ko = true, rpoTargetSec?: number) {
     intervalSec, failover: c.replicaFailover ?? null,
     /** Proxmox 쪽 VM(예비본 또는 장애 시 켠 VM)이 지워짐 — 사이트 복구 화면에서 뺌 */
     targetDeleted: !!c.replicaTargetDeleted,
+    /** 지금 복사 중이면 진행 (몇 % · 복사한 양 · 남은 양 · 속도 · 남은 시간) */
+    transfer: transferOf(j, running),
+    /** 최근 복제 회차 (새것부터 12번) — 양 · 걸린 시간 · 평균 속도 */
+    recent: (Array.isArray(st.history) ? st.history : []).slice(0, 12).map((h: any) => ({
+      at: String(h.at), kind: h.kind as string, ok: !!h.ok, bytes: Number(h.bytes) || 0, durationSec: Number(h.durationSec) || 0,
+      bps: h.ok && Number(h.durationSec) > 0 ? Math.round((Number(h.bytes) || 0) / Number(h.durationSec)) : null,
+    })),
   }
 }

@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState, type ComponentProps } from 'react'
 import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
-  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, alpha,
 } from '@mui/material'
 import { useLocale } from 'next-intl'
 
@@ -44,6 +44,9 @@ type Identity = { hostname?: string | null; nics?: NicId[] } | null
 type Replica = {
   id: string; name: string; engine: 'vmware' | 'xcpng'; targetNode: string; targetStorage: string; targetVmid: number | null; hasCopy: boolean; active: boolean
   targetConnectionId?: string
+  /** 지금 복사 중이면 진행 — 몇 % · 복사한 양 · 남은 양 · 속도 · 남은 시간 */
+  transfer?: { phase: 'full' | 'delta'; pct: number | null; doneBytes: number | null; totalBytes: number | null; remainingBytes: number | null; bps: number | null; etaSec: number | null } | null
+  recent?: Array<{ at: string; kind: string; ok: boolean; bytes: number; durationSec: number; bps: number | null }>
   diskBytes: number; storages: string[]; lastSyncAt: string | null; lastError: string | null; scheduleText: string | null; nextRunAt: string | null
   rpo: { ok: boolean; ageSec: number | null; reason: string }; failover: any; status: string; currentStep: string | null
   sourceConnectionId: string; sourceVmId: string
@@ -209,6 +212,46 @@ const TXT = {
   },
 }
 type L = typeof TXT.ko
+
+const GiB = 1024 ** 3
+const fmtSize = (b: number | null | undefined) => (b == null ? '—' : b >= GiB ? `${(b / GiB).toFixed(1)} GB` : b >= 1024 ** 2 ? `${Math.round(b / 1024 ** 2)} MB` : `${Math.round(b / 1024)} KB`)
+const fmtRate = (bps: number | null | undefined) => (bps ? `${bps >= GiB ? (bps / GiB).toFixed(1) + ' GB' : Math.round(bps / 1024 ** 2) + ' MB'}/s` : '—')
+const fmtDur = (sec: number | null | undefined, ko: boolean) => {
+  if (sec == null || !Number.isFinite(sec)) return '—'
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60)
+  return ko ? (h ? `${h}시간 ${m}분` : m ? `${m}분 ${s}초` : `${s}초`) : (h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`)
+}
+
+/** VM 하나의 복제 상태 — 복사 중이면 막대·% · 복사한 양/전체 · 남은 양 · 속도 · 남은 시간, 아니면 마지막 회차 */
+function ReplicaTransfer({ r, ko, compact }: { r: Replica; ko: boolean; compact?: boolean }) {
+  const t = r.transfer
+  if (t) {
+    const head = ko ? (t.phase === 'full' ? '첫 전체 복사' : '변경분 복사') : (t.phase === 'full' ? 'Full copy' : 'Changes')
+    return (
+      <Box data-testid={`dr-transfer-${r.id}`} sx={{ minWidth: compact ? 200 : 260 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+          <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#1668E3' }}>{head} {t.pct != null ? `${t.pct}%` : ''}</Typography>
+          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{fmtRate(t.bps)}</Typography>
+        </Box>
+        <LinearProgress variant={t.pct != null ? 'determinate' : 'indeterminate'} value={t.pct ?? 0} sx={{ my: 0.4, height: 6, borderRadius: 3 }} />
+        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+          {t.totalBytes != null ? (ko ? `${fmtSize(t.doneBytes)} / ${fmtSize(t.totalBytes)} · 남은 ${fmtSize(t.remainingBytes)}` : `${fmtSize(t.doneBytes)} / ${fmtSize(t.totalBytes)} · ${fmtSize(t.remainingBytes)} left`) : ''}
+          {t.etaSec != null ? (ko ? ` · 약 ${fmtDur(t.etaSec, ko)} 남음` : ` · about ${fmtDur(t.etaSec, ko)} left`) : ''}
+        </Typography>
+      </Box>
+    )
+  }
+  const last = r.recent?.find(x => x.ok)
+  if (!last) return <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{r.hasCopy ? '—' : (ko ? '첫 복사 대기' : 'waiting for the first copy')}</Typography>
+  return (
+    <Box data-testid={`dr-lastrun-${r.id}`}>
+      <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+        {ko ? `마지막 ${last.kind === 'full' ? '전체' : '변경분'} ${fmtSize(last.bytes)} · ${fmtDur(last.durationSec, ko)} · 평균 ${fmtRate(last.bps)}` : `last ${last.kind === 'full' ? 'full' : 'changes'} ${fmtSize(last.bytes)} · ${fmtDur(last.durationSec, ko)} · avg ${fmtRate(last.bps)}`}
+      </Typography>
+      {!compact && r.nextRunAt && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{ko ? '다음 복제' : 'next'} {fmtTime(r.nextRunAt, ko)}</Typography>}
+    </Box>
+  )
+}
 
 const fmtTime = (iso: string | null | undefined, ko: boolean) => (iso ? new Date(iso).toLocaleString(ko ? 'ko-KR' : 'en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
 const gib = (b: number) => `${(b / 1024 ** 3).toFixed(b > 100 * 1024 ** 3 ? 0 : 1)} GiB`
@@ -780,7 +823,8 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const ko = useLocale() !== 'en'
   const L: L = ko ? TXT.ko : (TXT.en as unknown as L)
   const toast = useToast()
-  const { data, error, isLoading, mutate } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, { refreshInterval: 15_000 })
+  // 복사 중인 VM 이 있으면 5초마다 (진행률·속도), 아니면 15초
+  const { data, error, isLoading, mutate } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, { refreshInterval: d => (d?.data?.replicas?.some(r => r.transfer) ? 5000 : 15_000) })
   const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
   const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[] }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
@@ -822,7 +866,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       <TableCell sx={{ pl: indent ? 4 : 2 }}>{r?.name ?? jobId}</TableCell>
       <TableCell>{r ? `${r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${r.targetNode}` : '—'}</TableCell>
       <TableCell>{r?.scheduleText ?? '—'}</TableCell>
-      <TableCell><RpoChip r={r} L={L} /></TableCell>
+      <TableCell><RpoChip r={r} L={L} />{r && <Box sx={{ mt: 0.5 }}><ReplicaTransfer r={r} ko={ko} compact /></Box>}</TableCell>
       <TableCell />
       <TableCell>
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
@@ -884,7 +928,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                 const scheds = [...new Set(g.members.map(m => m.replica?.scheduleText).filter(Boolean))]
                 const late = g.members.length - g.rpoOk
                 return [
-                  <TableRow key={g.id} hover data-testid={`dr-job-row-${g.id}`} onClick={() => { if (!disabled) setGroupEdit({ open: true, group: g }) }}
+                  <TableRow key={g.id} hover data-testid={`dr-job-row-${g.id}`} style={{ borderBottom: 0 }} onClick={() => { if (!disabled) setGroupEdit({ open: true, group: g }) }}
                     sx={{ cursor: disabled ? 'default' : 'pointer', '& button, & .MuiChip-root': { cursor: 'pointer' } }}>
                     <TableCell sx={{ minWidth: 260 }}>
                       <b>{g.name}</b>
@@ -920,6 +964,22 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                         <Button size='small' color='error' disabled={disabled} onClick={() => setFailoverGroup(g)}>{L.recover}</Button>
                         <Button size='small' disabled={disabled} startIcon={<i className='ri-pencil-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid='dr-group-edit'>{L.policyEdit}</Button>
                         <Button size='small' color='inherit' startIcon={<i className='ri-delete-bin-line' />} onClick={() => setDelGroup(g)} data-testid='dr-group-del'>{L.del}</Button>
+                      </Box>
+                    </TableCell>
+                  </TableRow>,
+                  // VM 별 복제 상태 — 복사 중이면 % · 복사한 양 · 남은 양 · 속도 · 남은 시간
+                  <TableRow key={`${g.id}-vms`} data-testid={`dr-job-vms-${g.id}`}>
+                    <TableCell colSpan={6} sx={{ pt: 0, pb: 1.25 }}>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(auto-fill, minmax(320px, 1fr))' }, gap: 0.75 }}>
+                        {g.members.map(m => m.replica && (
+                          <Box key={m.jobId} sx={{ display: 'flex', gap: 1.25, alignItems: 'center', border: 1, borderColor: m.replica.transfer ? alpha('#1668E3', 0.4) : 'divider', borderRadius: 1.5, px: 1.25, py: 0.75 }}>
+                            <Box sx={{ minWidth: 110, maxWidth: 160 }}>
+                              <Typography noWrap sx={{ fontSize: '0.8rem', fontWeight: 600 }}>{m.replica.name}</Typography>
+                              <Typography noWrap sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{m.replica.lastSyncAt ? `${L.colLast} ${fmtTime(m.replica.lastSyncAt, ko)}` : '—'}</Typography>
+                            </Box>
+                            <Box sx={{ flex: 1, minWidth: 0 }}><ReplicaTransfer r={m.replica} ko={ko} compact /></Box>
+                          </Box>
+                        ))}
                       </Box>
                     </TableCell>
                   </TableRow>,

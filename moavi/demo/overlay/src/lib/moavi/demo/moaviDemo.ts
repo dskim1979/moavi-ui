@@ -1466,11 +1466,15 @@ function drDemo(url: URL, en: boolean): any {
     targetConnectionId: 'demo-pve-cluster-001', targetNode: 'pve-node-08', targetStorage: 'ceph-vm', targetVmid: 9103, hasCopy: true, diskBytes: 2148 * 1024 ** 3, storages: ['ceph-vm'],
     lastSyncAt: ago(38), lastError: null, lastErrorAt: null, schedule: { kind: 'daily', times: ['02:00', '14:00'], tz: 'Asia/Seoul' }, scheduleText: en ? 'daily at 02:00, 14:00' : '매일 02:00, 14:00',
     nextRunAt: ahead(300), rpo: rpo(38, true), intervalSec: 43200, failover: null,
+    // 지금 변경분 복사 중 (진행률·남은 양·속도·남은 시간 예시)
+    currentStep: 'delta_7', transfer: { phase: 'delta', pct: 62, doneBytes: 23.4 * 1024 ** 3, totalBytes: 37.8 * 1024 ** 3, remainingBytes: 14.4 * 1024 ** 3, bps: 186 * 1024 ** 2, etaSec: 79 },
+    recent: [{ at: ago(38), kind: 'delta', ok: true, bytes: 31.2 * 1024 ** 3, durationSec: 182, bps: Math.round(31.2 * 1024 ** 3 / 182) }],
   }
   const r101 = {
     ...r103, id: 'demo-replica-101', currentStep: 'replica_retry', name: 'legacy-erp-01', sourceVmId: 'vm-101', targetNode: 'pve-node-04', targetStorage: 'local-lvm', storages: ['local-lvm'], targetVmid: 9101, diskBytes: 220 * 1024 ** 3,
     lastSyncAt: ago(312), lastError: en ? 'Lost the connection to ESXi port 902 (NBD) during the copy' : '복사 중 ESXi 902 포트(NBD) 연결이 끊어졌습니다', lastErrorAt: ago(12),
     schedule: { kind: 'every', hours: 4 }, scheduleText: en ? 'every 4 h' : '4시간마다', nextRunAt: ahead(18), rpo: rpo(312, false, 'error'), intervalSec: 14400,
+    transfer: null, recent: [{ at: ago(312), kind: 'delta', ok: true, bytes: 4.1 * 1024 ** 3, durationSec: 96, bps: Math.round(4.1 * 1024 ** 3 / 96) }],
   }
   const results = [
     { jobId: 'demo-replica-103', vmName: 'legacy-oracle-db', testId: 'demo-test-1', vmid: 9301, ok: true, bootSec: 74, agent: true, note: null },

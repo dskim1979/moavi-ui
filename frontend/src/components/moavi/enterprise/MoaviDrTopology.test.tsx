@@ -63,14 +63,14 @@ describe('MoaviDrTopology', () => {
     vi.setSystemTime(new Date('2026-12-02T00:04:00Z'))
     renderWithProviders(
       <MoaviDrTopology sites={SITES} connectivity='connected' latencyMs={1.24}
-        jobs={[job({ status: 'syncing', throughput_bps: 5 * 1024 * 1024, last_sync: '2026-12-02T00:00:00Z' })]} connections={[]} />,
+        jobs={[job({ status: 'syncing', throughput_bps: 5 * 1024 * 1024, progress_percent: 45, last_sync: '2026-12-02T00:00:00Z' })]} connections={[]} />,
       { locale: 'ko' },
     )
     expect(screen.getByText('prod')).toBeInTheDocument()
     expect(screen.getByText('dr-center')).toBeInTheDocument()
     expect(screen.getByText('주 사이트')).toBeInTheDocument()
     expect(screen.getByText('DR 사이트')).toBeInTheDocument()
-    expect(screen.getByText(/복제 중 · 마지막 동기화 4분 전/)).toBeInTheDocument()
+    expect(screen.getByText(/복제 중 · 1대 · 45% · 마지막 동기화 4분 전/)).toBeInTheDocument()
     expect(screen.getByText(/RPO 목표 5분 · 작업 1개 · 5.0 MB\/s · 지연 1.2ms/)).toBeInTheDocument()
     expect(screen.getByText('사이트 간 연결 정상 · 1.2ms')).toBeInTheDocument()
   })

@@ -307,4 +307,22 @@ describe('MoaviDrTab', () => {
     expect(await screen.findByText(/보낼 노드 정하기 — 복제 작업 'WEB'|Choose the target — job 'WEB'/)).toBeInTheDocument()
     expect(screen.getByTestId('rep-job-policy')).toHaveTextContent(/02:00/)
   })
+
+  it('shows each VM of a job: % · copied / total · left · speed · time left while copying, the last run otherwise', async () => {
+    stub()
+    const keep = { g: data.groups, r: data.replicas }
+    const copying = { ...replica, transfer: { phase: 'delta', pct: 45, doneBytes: 9 * 1024 ** 3, totalBytes: 20 * 1024 ** 3, remainingBytes: 11 * 1024 ** 3, bps: 100 * 1024 ** 2, etaSec: 113 } }
+    const idle = { ...replica, id: 'r2', name: 'web-01', transfer: null, recent: [{ at: ago(30), kind: 'delta', ok: true, bytes: 1.5 * 1024 ** 3, durationSec: 40, bps: Math.round(1.5 * 1024 ** 3 / 40) }] }
+    data.replicas = [copying, idle] as any
+    data.groups = [{ ...keep.g[0], members: [{ jobId: 'r1', delaySec: 0, identity: null, replica: copying }, { jobId: 'r2', delaySec: 0, identity: null, replica: idle }] }] as any
+    renderWithProviders(wrap('groups'))
+    const t = await screen.findByTestId('dr-transfer-r1')
+    expect(t).toHaveTextContent(/45%/)
+    expect(t).toHaveTextContent(/9\.0 GB \/ 20\.0 GB/)
+    expect(t).toHaveTextContent(/(남은|left).*11\.0 GB|11\.0 GB left/)
+    expect(t).toHaveTextContent(/100 MB\/s/)
+    expect(t).toHaveTextContent(/1(분| min) 53(초| s)/)
+    expect(screen.getByTestId('dr-lastrun-r2')).toHaveTextContent(/1\.5 GB · 40(초| s) · (평균|avg) 38 MB\/s/)
+    data.groups = keep.g; data.replicas = keep.r
+  })
 })

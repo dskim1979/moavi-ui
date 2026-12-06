@@ -469,15 +469,25 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
             {stat(L.copied, r.lastSyncBytes != null ? fmtBytes(r.lastSyncBytes) : '-')}
           </Box>
           {ph!.key === 'waiting' && r.startAt && <Alert severity='info' sx={{ fontSize: 12 }}>{L.waiting(new Date(r.startAt).toLocaleString(ko ? 'ko-KR' : 'en-US'))}</Alert>}
-          {(ph!.key === 'first' || ph!.key === 'failing' || ph!.key === 'cutover') && (
-            <Box data-testid='rep-progress'>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{stepLabel(r.currentStep || r.status, ko)}</Typography>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{r.progress ?? 0}%{r.transferSpeed ? ` · ${r.transferSpeed}` : ''}{r.totalBytes ? ` · ${fmtBytes(r.bytesTransferred ?? 0)} / ${fmtBytes(r.totalBytes)}` : ''}</Typography>
+          {(ph!.key === 'first' || ph!.key === 'failing' || ph!.key === 'cutover' || (r.hasCopy && (r.status === 'full_copy' || (r.status === 'delta_sync' && /^delta_\d+$/.test(r.currentStep ?? '') && r.running)))) && (() => {
+            // 이번 회차: 복사한 양 ÷ 이번에 복사할 양 · 남은 양 · 속도 · 남은 시간
+            const total = r.totalBytes ?? 0, done = Math.min(r.bytesTransferred ?? 0, total || Infinity)
+            const pct = total > 0 ? Math.min(99, Math.floor((done / total) * 100)) : Math.min(100, Math.max(0, r.progress ?? 0))
+            const m = /([\d.]+)\s*MB\/s/i.exec(r.transferSpeed ?? ''), bps = m ? Number(m[1]) * 1048576 : 0
+            const left = total > 0 ? total - done : null, eta = left !== null && bps > 0 ? Math.round(left / bps) : null
+            const etaText = eta === null ? '' : eta >= 3600 ? `${Math.floor(eta / 3600)}${ko ? '시간 ' : ' h '}${Math.floor((eta % 3600) / 60)}${ko ? '분' : ' min'}` : eta >= 60 ? `${Math.floor(eta / 60)}${ko ? '분' : ' min'}` : `${eta}${ko ? '초' : ' s'}`
+            return (
+              <Box data-testid='rep-progress'>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5, gap: 1 }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{stepLabel(r.currentStep || r.status, ko)} {pct}%</Typography>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary', textAlign: 'right' }}>
+                    {[r.transferSpeed, total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : null, left !== null ? (ko ? `남은 ${fmtBytes(left)}` : `${fmtBytes(left)} left`) : null, eta !== null ? (ko ? `약 ${etaText} 남음` : `about ${etaText} left`) : null].filter(Boolean).join(' · ')}
+                  </Typography>
+                </Box>
+                <LinearProgress variant='determinate' value={pct} sx={{ height: 6, borderRadius: 3 }} />
               </Box>
-              <LinearProgress variant='determinate' value={Math.min(100, Math.max(0, r.progress ?? 0))} sx={{ height: 6, borderRadius: 3 }} />
-            </Box>
-          )}
+            )
+          })()}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 0.5, fontSize: 12 }}>
             {[[L.schedule, r.schedule ? describeReplicaSchedule(r.schedule, ko) : '-'], [L.target, `${r.targetNode} · VM ${r.targetVmid ?? '-'}`], [ko ? '스토리지' : 'Storage', r.targetStorage], [L.disk, fmtBytes(r.diskBytes)], [L.firstCopyAt, r.firstCopyAt ? new Date(r.firstCopyAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-']].map(([k, v]) => (
               <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}><Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{k}</Typography><Typography sx={{ fontSize: 12 }}>{v}</Typography></Box>

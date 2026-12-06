@@ -21,7 +21,7 @@ import { getConnectionById } from '@/lib/connections/getConnection'
 import { pveFetch } from '@/lib/proxmox/client'
 import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
 import { describeReplicaSchedule, parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
-import { hasReplicaCopy, replicaVmPlan } from '@/lib/migration/warm/replica'
+import { hasReplicaCopy, isReplicaRunning, replicaVmPlan } from '@/lib/migration/warm/replica'
 import { cloneMethodFor } from '@/lib/moavi/dr/clone'
 import { macOf, parseGuestIdentity, type TestNetwork } from '@/lib/moavi/dr/guest-identity'
 import { describeDrillSchedule, nextDrillRun, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
@@ -95,8 +95,8 @@ function srmJob(r: ReplicaSummary, raw: any, storageType: string) {
     source_cluster: r.sourceConnectionId, target_cluster: r.targetConnectionId, target_pool: r.targetStorage,
     storage_engine: storageType === 'zfspool' ? 'zfs' : storageType || 'rbd', target_node: r.targetNode, vmid_prefix: 0,
     status, schedule: r.scheduleText ?? '', schedule_spec: null, timezone: '', rpo_target: r.intervalSec,
-    last_sync: r.lastSyncAt, next_sync: r.nextRunAt, retry_count: 0, throughput_bps: running ? Number(raw.transferSpeed ?? 0) * 8 : 0,
-    rate_limit_mbps: 0, bandwidth_windows: [], network_mapping: {}, progress_percent: running ? Number(raw.progress ?? 0) : 100,
+    last_sync: r.lastSyncAt, next_sync: r.nextRunAt, retry_count: 0, throughput_bps: r.transfer?.bps ? r.transfer.bps * 8 : 0,
+    rate_limit_mbps: 0, bandwidth_windows: [], network_mapping: {}, progress_percent: running ? (r.transfer?.pct ?? Number(raw.progress ?? 0)) : 100,
     error_message: r.lastError ?? undefined, created_at: raw.startedAt, updated_at: r.lastSyncAt ?? raw.startedAt,
   }
 }
@@ -243,7 +243,7 @@ export async function GET(req: Request) {
   // 그룹 정책의 복구 시점 목표(RPO)가 있으면 그 VM 은 그 목표로 판정
   const rpoTarget = new Map<string, number>()
   for (const g of groups) if (g.policy.rpoTargetMin) for (const m of g.members) rpoTarget.set(m.jobId, g.policy.rpoTargetMin * 60)
-  const replicas = jobs.map(j => replicaSummary(j, ko, rpoTarget.get(j.id))).filter(r => !r.targetDeleted)
+  const replicas = jobs.map(j => replicaSummary(j, ko, rpoTarget.get(j.id), isReplicaRunning(j.id))).filter(r => !r.targetDeleted)
   const byId = new Map(replicas.map(r => [r.id, r]))
   const live = replicas.filter(r => r.active && r.hasCopy && !r.failover)
   const lastDrill = drills.find(d => d.state !== 'running') ?? null

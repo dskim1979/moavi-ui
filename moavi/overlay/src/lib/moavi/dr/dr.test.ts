@@ -6,7 +6,7 @@ import { withReplicaVolumes, replicaVolumesBusy } from '@/lib/migration/warm/rep
 import { cloneMethodFor, detachCommand, leftoverCleanupCommand, lvmOf, rbdSpecOf, snapshotCloneCommand, zfsDatasetOf } from './clone'
 import { identityCommand, linuxIdentityScript, macOf, newMac, parseGuestIdentity, testNet, windowsIdentityPs1, withMac } from './guest-identity'
 import { describeDrillSchedule, nextDrillRun, parseDrillSchedule } from './schedule'
-import { expectedIntervalSec, rpoOf } from './view'
+import { expectedIntervalSec, rpoOf, speedBps, transferOf } from './view'
 
 describe('drill schedule', () => {
   it('parses and rejects', () => {
@@ -157,6 +157,18 @@ describe('replication job policy', () => {
     expect(parseGroupPolicy(undefined)).toEqual(DEFAULT_POLICY)
     expect(parseGroupPolicy({ replicaSchedule: { kind: 'every', hours: 4 }, rpoTargetMin: 60, mail: 'always' })).toEqual({ replicaSchedule: { kind: 'every', hours: 4 }, rpoTargetMin: 60, mail: 'always' })
     expect(parseGroupPolicy({ replicaSchedule: { kind: 'every', hours: 99 }, rpoTargetMin: 1, mail: 'x' })).toEqual(DEFAULT_POLICY)
+  })
+})
+
+describe('replica transfer', () => {
+  it('reads the copy of this pass: %, copied, left, speed and time left — only while it runs', () => {
+    const j = { status: 'delta_sync', currentStep: 'delta_3', totalBytes: 20 * 1024 ** 3, bytesTransferred: 5 * 1024 ** 3, transferSpeed: '128 MB/s', progress: 61 }
+    expect(transferOf(j, true)).toEqual({ phase: 'delta', pct: 25, doneBytes: 5 * 1024 ** 3, totalBytes: 20 * 1024 ** 3, remainingBytes: 15 * 1024 ** 3, bps: 128 * 1024 ** 2, etaSec: 120 })
+    expect(transferOf(j, false)).toBeNull()
+    expect(transferOf({ ...j, currentStep: 'replica_idle' }, true)).toBeNull()
+    expect(transferOf({ status: 'full_copy', currentStep: 'full_copy', progress: 40, transferSpeed: null }, true)).toMatchObject({ phase: 'full', pct: 40, etaSec: null })
+    expect(speedBps('1.5 GB/s')).toBe(1.5 * 1024 ** 3)
+    expect(speedBps(null)).toBeNull()
   })
 })
 

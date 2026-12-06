@@ -72,6 +72,13 @@ export function strictestRpo(jobs: ReplicationJob[]): number | null {
   return targets.length ? Math.min(...targets) : null
 }
 
+/** 복제 중인 작업 수와 평균 진행률 (진행률을 모르면 null) */
+export function syncingProgress(jobs: ReplicationJob[]): { n: number; pct: number | null } {
+  const s = jobs.filter(job => job.status === 'syncing')
+  const known = s.map(job => job.progress_percent).filter((p): p is number => typeof p === 'number' && Number.isFinite(p))
+  return { n: s.length, pct: known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null }
+}
+
 export function syncingBps(jobs: ReplicationJob[]): number {
   return jobs.filter(job => job.status === 'syncing').reduce((sum, job) => sum + (job.throughput_bps || 0), 0)
 }
@@ -88,6 +95,7 @@ const TEXT = {
     primary: '주 사이트', dr: 'DR 사이트', source: '원본', target: '대상',
     nodes: '노드', vms: 'VM',
     status: { online: '운영 중', degraded: '일부 장애', offline: '오프라인', unknown: '확인 불가' },
+    vmsN: (n: number) => `${n}대`,
     link: { syncing: '복제 중', ok: '동기화됨', degraded: '연결 불안정', error: '복제 오류', down: '연결 끊김', paused: '일시 중지' },
     conn: { connected: '사이트 간 연결 정상', degraded: '사이트 간 연결 불안정', disconnected: '사이트 간 연결 끊김' } as Record<string, string>,
     lastSync: (ago: string) => `마지막 동기화 ${ago}`,
@@ -111,6 +119,7 @@ const TEXT = {
     primary: 'Primary site', dr: 'DR site', source: 'Source', target: 'Target',
     nodes: 'nodes', vms: 'VMs',
     status: { online: 'Online', degraded: 'Degraded', offline: 'Offline', unknown: 'Unknown' },
+    vmsN: (n: number) => `${n} VM${n === 1 ? '' : 's'}`,
     link: { syncing: 'Replicating', ok: 'In sync', degraded: 'Degraded link', error: 'Replication error', down: 'Link down', paused: 'Paused' },
     conn: { connected: 'Sites connected', degraded: 'Site link degraded', disconnected: 'Sites disconnected' } as Record<string, string>,
     lastSync: (ago: string) => `Last sync ${ago}`,
@@ -265,6 +274,9 @@ function SiteCard({ site, id, name, side, jobs, L }: {
   )
 }
 
+/** ' · 2대 · 45%' */
+const progressText = (p: { n: number; pct: number | null }, L: Text) => `${p.n ? ` · ${L.vmsN(p.n)}` : ''}${p.pct !== null ? ` · ${p.pct}%` : ''}`
+
 function LinkInfo({ pair, state, latencyMs, L }: { pair: DrPair; state: LinkState; latencyMs: number; L: Text }) {
   const color = LINK_COLOR[state]
   const last = latestSyncMs(pair.jobs)
@@ -284,7 +296,7 @@ function LinkInfo({ pair, state, latencyMs, L }: { pair: DrPair; state: LinkStat
           <Box component='i' className='ri-loader-4-line' aria-hidden='true' sx={{ '@keyframes moaviSpin': { to: { transform: 'rotate(360deg)' } }, animation: 'moaviSpin 1.4s linear infinite', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
         )}
         <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {L.link[state]}{last !== null ? ` · ${L.lastSync(ago(last, L))}` : pair.jobs.length ? ` · ${L.neverSynced}` : ''}
+          {L.link[state]}{state === 'syncing' ? progressText(syncingProgress(pair.jobs), L) : ''}{last !== null ? ` · ${L.lastSync(ago(last, L))}` : pair.jobs.length ? ` · ${L.neverSynced}` : ''}
         </Box>
       </Box>
       <FlowLine state={state} />
@@ -328,7 +340,7 @@ function PairRow({ pair, sitesMap, nameOf, connectivity, L }: {
       <FlowLine state={state} height={22} compact />
       {end(pair.target, tgt, (tgt?.role ?? 'dr') === 'primary' ? MOAVI_BLUE : DR_TEAL, zfs)}
       <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, justifyContent: 'flex-end' }}>
-        <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color }}>{L.link[state]}</Typography>
+        <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color }}>{L.link[state]}{state === 'syncing' ? progressText(syncingProgress(pair.jobs), L) : ''}</Typography>
         <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
           {[L.jobs(pair.jobs.length), state === 'syncing' && bps > 0 ? rate(bps) : null, last !== null ? ago(last, L) : null].filter(Boolean).join(' · ')}
         </Typography>
