@@ -11,20 +11,20 @@ export function expectedIntervalSec(s: ReplicaSchedule | null, syncIntervalSec?:
   return Math.round((7 * 86400) / Math.max(1, s.days.length))
 }
 
-/** 복구 시점 판정 — 마지막 성공 복제가 예약 간격 + 1시간(복제 시간 여유) 안이면 지킴 */
-export function rpoOf(a: { lastSyncAt: string | null; lastErrorAt: string | null; intervalSec: number; now?: number }): { ok: boolean; ageSec: number | null; reason: 'ok' | 'late' | 'error' | 'none' } {
+/** 복구 시점 판정 — 마지막 성공 복제가 예약 간격 + 1시간(복제 시간 여유) 안이면 지킴. 그룹 정책의 목표(targetSec)가 있으면 그 안 */
+export function rpoOf(a: { lastSyncAt: string | null; lastErrorAt: string | null; intervalSec: number; now?: number; targetSec?: number }): { ok: boolean; ageSec: number | null; reason: 'ok' | 'late' | 'error' | 'none' } {
   const now = a.now ?? Date.now()
   const last = Date.parse(a.lastSyncAt || '')
   if (!Number.isFinite(last)) return { ok: false, ageSec: null, reason: 'none' }
   const ageSec = Math.round((now - last) / 1000)
   const err = Date.parse(a.lastErrorAt || '')
   if (Number.isFinite(err) && err > last && ageSec > a.intervalSec) return { ok: false, ageSec, reason: 'error' }
-  return ageSec <= a.intervalSec + 3600 ? { ok: true, ageSec, reason: 'ok' } : { ok: false, ageSec, reason: 'late' }
+  return ageSec <= (a.targetSec ?? a.intervalSec + 3600) ? { ok: true, ageSec, reason: 'ok' } : { ok: false, ageSec, reason: 'late' }
 }
 
 export type ReplicaSummary = ReturnType<typeof replicaSummary>
 
-export function replicaSummary(j: any, ko = true) {
+export function replicaSummary(j: any, ko = true, rpoTargetSec?: number) {
   const c = (j.config ?? {}) as Record<string, any>
   const st = c.replicaState ?? {}
   const schedule = parseReplicaSchedule(c.replicaSchedule)
@@ -44,7 +44,8 @@ export function replicaSummary(j: any, ko = true) {
     lastSyncAt, lastError: st.lastError ?? null, lastErrorAt: st.lastErrorAt ?? null,
     schedule, scheduleText: schedule ? describeReplicaSchedule(schedule, ko) : null,
     nextRunAt: schedule && active && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
-    rpo: rpoOf({ lastSyncAt, lastErrorAt: st.lastErrorAt ?? null, intervalSec }),
+    rpo: rpoOf({ lastSyncAt, lastErrorAt: st.lastErrorAt ?? null, intervalSec, targetSec: rpoTargetSec }),
+    rpoTargetSec: rpoTargetSec ?? null,
     intervalSec, failover: c.replicaFailover ?? null,
     /** Proxmox 쪽 VM(예비본 또는 장애 시 켠 VM)이 지워짐 — 사이트 복구 화면에서 뺌 */
     targetDeleted: !!c.replicaTargetDeleted,

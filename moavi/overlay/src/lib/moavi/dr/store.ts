@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 
 import { prisma } from '@/lib/db/prisma'
 
+import { parseReplicaSchedule, type ReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
+
 import type { DrillSchedule } from './schedule'
 import type { GuestIdentity, TestNetwork } from './guest-identity'
 import type { CloneLeftover, CloneMethod } from './clone'
@@ -24,9 +26,30 @@ export type DrillSettings = {
   /** 훈련 VM 에 바꿔 넣을 IP·호스트 이름 (멤버의 identity) 을 쓸지 */
   useIdentity: boolean
 }
+/** 보호 그룹 정책 — 그룹의 모든 VM 에 같이 쓰는 값 */
+export type GroupPolicy = {
+  /** 복제 주기 — 저장하면 그룹의 모든 VM 복제에 적용 (null = VM 마다 따로) */
+  replicaSchedule: ReplicaSchedule | null
+  /** 복구 시점 목표(분) — 마지막 복제가 이보다 오래되면 '늦음' (null = 복제 주기 + 1시간) */
+  rpoTargetMin: number | null
+  /** DR 훈련 결과 메일 */
+  mail: 'fail' | 'always' | 'off'
+}
+export const DEFAULT_POLICY: GroupPolicy = { replicaSchedule: null, rpoTargetMin: null, mail: 'fail' }
+export function parseGroupPolicy(v: unknown): GroupPolicy {
+  const o = (v && typeof v === 'object' ? v : {}) as any
+  const rpo = Math.round(Number(o.rpoTargetMin))
+  return {
+    replicaSchedule: parseReplicaSchedule(o.replicaSchedule),
+    rpoTargetMin: Number.isFinite(rpo) && rpo >= 5 && rpo <= 7 * 1440 ? rpo : null,
+    mail: ['fail', 'always', 'off'].includes(o.mail) ? o.mail : 'fail',
+  }
+}
+
 export type DrGroup = {
   id: string; tenantId: string; name: string; members: GroupMember[]
   testNetwork: TestNetwork; testKeepHours: number | null; copyStorage: string | null
+  policy: GroupPolicy
   drill: DrillSettings; nextDrillAt: string | null; createdAt: string; updatedAt: string
 }
 export type DrTestState = 'creating' | 'ready' | 'promoting' | 'promoted' | 'removing' | 'removed' | 'failed'
@@ -51,6 +74,7 @@ export function ensureDrTables(): Promise<void> {
       id text PRIMARY KEY, tenant_id text NOT NULL, name text NOT NULL, members jsonb NOT NULL DEFAULT '[]',
       test_network jsonb NOT NULL DEFAULT '{"mode":"down"}', test_keep_hours int, copy_storage text,
       drill jsonb NOT NULL DEFAULT '{}', next_drill_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`)
+    await db.$executeRawUnsafe(`ALTER TABLE moavi_dr_groups ADD COLUMN IF NOT EXISTS policy jsonb NOT NULL DEFAULT '{}'`)
     await db.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS moavi_dr_tests (
       id text PRIMARY KEY, tenant_id text NOT NULL, job_id text NOT NULL, group_id text, drill_id text, kind text NOT NULL DEFAULT 'test',
       vm_name text NOT NULL, connection_id text NOT NULL, node text NOT NULL, vmid int, state text NOT NULL, phase text, progress real,
@@ -69,7 +93,7 @@ const iso = (v: any) => (v ? new Date(v).toISOString() : null)
 function groupRow(r: any): DrGroup {
   return {
     id: r.id, tenantId: r.tenant_id, name: r.name, members: r.members ?? [], testNetwork: r.test_network ?? { mode: 'down' },
-    testKeepHours: r.test_keep_hours ?? null, copyStorage: r.copy_storage ?? null, drill: { ...DEFAULT_DRILL, ...(r.drill ?? {}) },
+    testKeepHours: r.test_keep_hours ?? null, copyStorage: r.copy_storage ?? null, policy: parseGroupPolicy(r.policy), drill: { ...DEFAULT_DRILL, ...(r.drill ?? {}) },
     nextDrillAt: iso(r.next_drill_at), createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at)!,
   }
 }
@@ -100,15 +124,16 @@ export async function getGroup(tenantId: string, id: string): Promise<DrGroup | 
   const rows: any[] = await db.$queryRawUnsafe(`SELECT * FROM moavi_dr_groups WHERE tenant_id = $1 AND id = $2`, tenantId, id)
   return rows[0] ? groupRow(rows[0]) : null
 }
-export async function saveGroup(g: Omit<DrGroup, 'createdAt' | 'updatedAt' | 'id'> & { id?: string }): Promise<string> {
+export async function saveGroup(g: Omit<DrGroup, 'createdAt' | 'updatedAt' | 'id' | 'policy'> & { id?: string; policy?: GroupPolicy }): Promise<string> {
   await ensureDrTables()
   const id = g.id ?? randomUUID()
   await db.$executeRawUnsafe(
-    `INSERT INTO moavi_dr_groups (id, tenant_id, name, members, test_network, test_keep_hours, copy_storage, drill, next_drill_at)
-     VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::jsonb, $9::timestamptz)
+    `INSERT INTO moavi_dr_groups (id, tenant_id, name, members, test_network, test_keep_hours, copy_storage, drill, next_drill_at, policy)
+     VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::jsonb, $9::timestamptz, $10::jsonb)
      ON CONFLICT (id) DO UPDATE SET name = $3, members = $4::jsonb, test_network = $5::jsonb, test_keep_hours = $6, copy_storage = $7,
-       drill = $8::jsonb, next_drill_at = $9::timestamptz, updated_at = now() WHERE moavi_dr_groups.tenant_id = $2`,
+       drill = $8::jsonb, next_drill_at = $9::timestamptz, policy = $10::jsonb, updated_at = now() WHERE moavi_dr_groups.tenant_id = $2`,
     id, g.tenantId, g.name, JSON.stringify(g.members), JSON.stringify(g.testNetwork), g.testKeepHours, g.copyStorage, JSON.stringify(g.drill), g.nextDrillAt,
+    JSON.stringify(g.policy ?? DEFAULT_POLICY),
   )
   return id
 }

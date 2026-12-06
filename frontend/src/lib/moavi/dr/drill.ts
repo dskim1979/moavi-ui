@@ -108,7 +108,9 @@ async function runDrill(group: DrGroup, drillId: string): Promise<void> {
   const passed = !error && results.length > 0 && results.every(r => r.ok)
   await finishDrill(drillId, passed ? 'passed' : 'failed', results, error)
   await auditDrill(group, drillId, passed, results, error)
-  if (!passed && !stoppedBy) await drillMail(group, results, error)
+  // 그룹 정책의 훈련 결과 메일 — 실패할 때만(기본) · 항상 · 보내지 않음. 사용자가 멈춘 훈련은 보내지 않음
+  const mailWhen = group.policy?.mail ?? 'fail'
+  if (!stoppedBy && (mailWhen === 'always' || (mailWhen === 'fail' && !passed))) await drillMail(group, results, error, passed)
   // 남겨 둘 시간이 지나면 훈련 VM 지움
   const keep = Math.max(0, group.drill.keepMinutes || 0)
   const tests = await testsOfDrill(drillId)
@@ -130,15 +132,17 @@ async function auditDrill(group: DrGroup, drillId: string, ok: boolean, results:
   }
 }
 
-async function drillMail(group: DrGroup, results: DrillResult[], error: string | null) {
+async function drillMail(group: DrGroup, results: DrillResult[], error: string | null, passed = false) {
   try {
     const { getMonitorConfig, mailSettingsFor } = await import('@/lib/moavi/bmc/monitor')
     const { sendMail } = await import('@/lib/moavi/mail/smtp')
     const mail = await mailSettingsFor(await getMonitorConfig())
     if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
     const rows = results.map(r => `<tr><td>${r.vmName}</td><td>${r.ok ? '통과' : '실패'}</td><td>${r.note ?? ''}</td></tr>`).join('')
-    const subject = `[MOAVI] DR 훈련 실패 — ${group.name}`
-    const lead = `보호 그룹 '${group.name}' 의 DR 훈련이 실패했습니다.${error ? ` 원인: ${error}` : ''} 복제본은 그대로이며 복제는 계속됩니다.`
+    const subject = passed ? `[MOAVI] DR 훈련 통과 — ${group.name}` : `[MOAVI] DR 훈련 실패 — ${group.name}`
+    const lead = passed
+      ? `복제 작업 '${group.name}' 의 DR 훈련이 통과했습니다. VM ${results.length}대 모두 부팅을 확인했고 훈련 VM 은 정리됩니다.`
+      : `복제 작업 '${group.name}' 의 DR 훈련이 실패했습니다.${error ? ` 원인: ${error}` : ''} 복제본은 그대로이며 복제는 계속됩니다.`
     await sendMail(mail.smtp, mail.recipients, subject,
       `<p>${lead}</p><table border="1" cellpadding="4" cellspacing="0"><tr><th>VM</th><th>결과</th><th>메모</th></tr>${rows}</table><p>MOAVI 사이트 복구 &gt; VMware → Proxmox DR 에서 확인하세요.</p>`,
       `${lead}\n\n${results.map(r => `${r.vmName}: ${r.ok ? '통과' : '실패'} ${r.note ?? ''}`).join('\n')}`)

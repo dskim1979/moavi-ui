@@ -1486,6 +1486,7 @@ function drDemo(url: URL, en: boolean): any {
     id: 'demo-group-erp', tenantId: 'default', name: en ? 'ERP' : 'ERP 업무계',
     members: [{ jobId: 'demo-replica-103', delaySec: 120, identity: null, replica: r103 }, { jobId: 'demo-replica-101', delaySec: 0, identity: { hostname: 'erp-01-dr', nics: [{ index: 0, address: '10.99.0.21', prefix: 24, gateway: '10.99.0.1', dns: ['10.99.0.10'] }] }, replica: r101 }],
     testNetwork: { mode: 'bridge', bridge: 'vmbr9', vlan: 999 }, testKeepHours: 8, copyStorage: null,
+    policy: { replicaSchedule: { kind: 'daily', times: ['02:00'], tz: 'Asia/Seoul' }, rpoTargetMin: 1440, mail: 'fail' }, scheduleDiffers: 0, policyText: { replicaSchedule: en ? 'daily at 02:00' : '매일 02:00' },
     drill: { enabled: true, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz: 'Asia/Seoul' }, network: { mode: 'bridge', bridge: 'vmbr9', vlan: 999 }, keepMinutes: 0, bootTimeoutMin: 10, useIdentity: true },
     nextDrillAt, createdAt: ago(60 * 24 * 40), updatedAt: ago(60 * 24 * 4), rpoOk: 1, lastSyncAt: r101.lastSyncAt,
     lastDrill: { id: 'demo-drill-2', state: 'passed', at: drills[0].finishedAt }, drillRunning: false,

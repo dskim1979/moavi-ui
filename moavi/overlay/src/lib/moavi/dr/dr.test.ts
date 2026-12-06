@@ -144,6 +144,22 @@ describe('rpo', () => {
   })
 })
 
+describe('replication job policy', () => {
+  it('a job RPO objective replaces schedule + 1 h', () => {
+    const now = Date.parse('2026-12-06T12:00:00Z')
+    const at = (m: number) => new Date(now - m * 60_000).toISOString()
+    expect(rpoOf({ lastSyncAt: at(50), lastErrorAt: null, intervalSec: 86400, now }).ok).toBe(true)
+    expect(rpoOf({ lastSyncAt: at(50), lastErrorAt: null, intervalSec: 86400, now, targetSec: 30 * 60 })).toMatchObject({ ok: false, reason: 'late' })
+    expect(rpoOf({ lastSyncAt: at(20), lastErrorAt: null, intervalSec: 86400, now, targetSec: 30 * 60 }).ok).toBe(true)
+  })
+  it('checks the policy input', async () => {
+    const { parseGroupPolicy, DEFAULT_POLICY } = await import('./store')
+    expect(parseGroupPolicy(undefined)).toEqual(DEFAULT_POLICY)
+    expect(parseGroupPolicy({ replicaSchedule: { kind: 'every', hours: 4 }, rpoTargetMin: 60, mail: 'always' })).toEqual({ replicaSchedule: { kind: 'every', hours: 4 }, rpoTargetMin: 60, mail: 'always' })
+    expect(parseGroupPolicy({ replicaSchedule: { kind: 'every', hours: 99 }, rpoTargetMin: 1, mail: 'x' })).toEqual(DEFAULT_POLICY)
+  })
+})
+
 describe('replica volume lock', () => {
   it('runs one user at a time, in order, and says who holds it', async () => {
     const order: string[] = []

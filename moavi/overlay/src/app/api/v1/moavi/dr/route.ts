@@ -20,14 +20,14 @@ import { getCurrentTenantId, getSessionPrisma } from '@/lib/tenant'
 import { getConnectionById } from '@/lib/connections/getConnection'
 import { pveFetch } from '@/lib/proxmox/client'
 import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
-import { parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
+import { describeReplicaSchedule, parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
 import { hasReplicaCopy, replicaVmPlan } from '@/lib/migration/warm/replica'
 import { cloneMethodFor } from '@/lib/moavi/dr/clone'
 import { macOf, parseGuestIdentity, type TestNetwork } from '@/lib/moavi/dr/guest-identity'
 import { describeDrillSchedule, nextDrillRun, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
 import {
   DEFAULT_DRILL, deleteGroup, getDrill, getGroup, getTest, listDrills, listGroups, listTests, saveGroup, testsOfDrill, updateTest,
-  type DrGroup, type DrillSettings, type GroupMember,
+  type DrGroup, type DrillSettings, type GroupMember, DEFAULT_POLICY, parseGroupPolicy, type GroupPolicy,
 } from '@/lib/moavi/dr/store'
 import { powerTestVm, promoteTestVm, removeTestVm, startTestVm } from '@/lib/moavi/dr/test-vm'
 import { requestDrillCancel, startDrill, startGroupFailover } from '@/lib/moavi/dr/drill'
@@ -41,6 +41,11 @@ export const dynamic = 'force-dynamic'
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
 /** 감사 기록용 예약 훈련 글 — '매월 마지막 일요일 03:00' / '꺼짐' */
+/** 감사 기록용 그룹 정책 글 */
+const policyText = (p: GroupPolicy) => ({
+  replicaSchedule: p.replicaSchedule ? describeReplicaSchedule(p.replicaSchedule, true) : 'VM 마다 따로',
+  rpoTargetMin: p.rpoTargetMin ?? '복제 주기 기준', mail: p.mail,
+})
 const drillText = (d: { enabled?: boolean; schedule?: unknown } | null | undefined) => {
   const s = d?.enabled ? parseDrillSchedule(d.schedule) : null
   return s ? describeDrillSchedule(s, true) : '꺼짐'
@@ -235,7 +240,10 @@ export async function GET(req: Request) {
 
   const [jobs, groups, tests, drills] = await Promise.all([replicaJobs(prisma), listGroups(tenantId), listTests(tenantId), listDrills(tenantId, url.searchParams.get('summary') ? 5 : 50)])
   // 지워진 VM(예비본·장애 시 켠 VM)의 복제는 대시보드·목록에서 뺌
-  const replicas = jobs.map(j => replicaSummary(j, ko)).filter(r => !r.targetDeleted)
+  // 그룹 정책의 복구 시점 목표(RPO)가 있으면 그 VM 은 그 목표로 판정
+  const rpoTarget = new Map<string, number>()
+  for (const g of groups) if (g.policy.rpoTargetMin) for (const m of g.members) rpoTarget.set(m.jobId, g.policy.rpoTargetMin * 60)
+  const replicas = jobs.map(j => replicaSummary(j, ko, rpoTarget.get(j.id))).filter(r => !r.targetDeleted)
   const byId = new Map(replicas.map(r => [r.id, r]))
   const live = replicas.filter(r => r.active && r.hasCopy && !r.failover)
   const lastDrill = drills.find(d => d.state !== 'running') ?? null
@@ -261,6 +269,9 @@ export async function GET(req: Request) {
       lastSyncAt: members.map(m => m.replica?.lastSyncAt).filter(Boolean).sort()[0] ?? null,
       lastDrill: lastOfGroup && { id: lastOfGroup.id, state: lastOfGroup.state, at: lastOfGroup.finishedAt ?? lastOfGroup.startedAt },
       drillRunning: drills.some(d => d.groupId === g.id && d.state === 'running'),
+      /** 그룹 복제 주기와 다른 주기로 도는 VM 수 (VM 화면에서 따로 바꾼 경우) */
+      scheduleDiffers: g.policy.replicaSchedule ? members.filter(m => m.replica && JSON.stringify(m.replica.schedule) !== JSON.stringify(g.policy.replicaSchedule)).length : 0,
+      policyText: { replicaSchedule: g.policy.replicaSchedule ? describeReplicaSchedule(g.policy.replicaSchedule, ko) : null },
     }
   }
   if (url.searchParams.get('summary')) {
@@ -316,7 +327,28 @@ export async function POST(req: Request) {
         }
         const old = body.id ? await getGroup(tenantId, String(body.id)) : null
         if (body.id && !old) return bad('Group not found', 404)
-        const id = await saveGroup({
+        // 한 VM 은 한 그룹에만 — 그룹마다 복제 주기·훈련이 달라 겹치면 서로 덮어씀
+        const others = (await listGroups(tenantId)).filter(g => g.id !== old?.id)
+        for (const m of members) {
+          const other = others.find(g => g.members.some(x => x.jobId === m.jobId))
+          if (other) {
+            const j = await scoped(m.jobId)
+            return bad(`'${j?.sourceVmName || m.jobId}' is already in the replication job '${other.name}'. A VM can be in one job only — remove it there first.`, 409)
+          }
+        }
+        const policy: GroupPolicy = 'policy' in body ? parseGroupPolicy(body.policy) : old?.policy ?? DEFAULT_POLICY
+        // 그룹 복제 주기 — 그룹의 모든 VM 복제에 적용 (새로 넣은 VM 포함)
+        let scheduleApplied = 0
+        if (policy.replicaSchedule) {
+          for (const m of members) {
+            const job = await scoped(m.jobId)
+            if (job && JSON.stringify((job.config as any)?.replicaSchedule ?? null) !== JSON.stringify(policy.replicaSchedule)) {
+              await prisma.migrationJob.update({ where: { id: job.id }, data: { config: { ...(job.config as any), replicaSchedule: policy.replicaSchedule } } })
+              scheduleApplied++
+            }
+          }
+        }
+        const id = await saveGroup({ policy,
           id: old?.id, tenantId, name, members, testNetwork: parseNetwork(body.testNetwork), testKeepHours: keepHoursOf(body.testKeepHours),
           copyStorage: 'copyStorage' in body ? storageName(body.copyStorage) : old?.copyStorage ?? null, drill, nextDrillAt: drill.enabled && schedule ? new Date(nextDrillRun(schedule, Date.now())).toISOString() : null,
         })
@@ -331,6 +363,10 @@ export async function POST(req: Request) {
           // 예약 훈련을 켜고 끄거나 바꾼 것 (전·후)
           ...(old && drillText(old.drill) !== drillText(drill) && { drillSchedule: { before: drillText(old.drill), after: drillText(drill) } }),
           ...(!old && drill.enabled && { drillSchedule: drillText(drill) }),
+          // 그룹 정책 (전·후) · 복제 주기를 바꾼 VM 수
+          ...(old && JSON.stringify(old.policy) !== JSON.stringify(policy) && { policy: { before: policyText(old.policy), after: policyText(policy) } }),
+          ...(!old && { policy: policyText(policy) }),
+          ...(scheduleApplied && { scheduleAppliedVms: scheduleApplied }),
         })
         return NextResponse.json({ data: { id } })
       }
@@ -366,7 +402,8 @@ export async function POST(req: Request) {
           const job = await scoped(m.jobId)
           if (job) await prisma.migrationJob.update({ where: { id: job.id }, data: { config: { ...(job.config as any), replicaSchedule: schedule } } })
         }
-        await audit('update', 'dr_group', g.id, g.name, { what: 'replica schedule', schedule })
+        await saveGroup({ ...g, policy: { ...g.policy, replicaSchedule: schedule } })
+        await audit('update', 'dr_group', g.id, g.name, { what: 'replica schedule', schedule: describeReplicaSchedule(schedule, true) })
         return NextResponse.json({ data: { schedule } })
       }
       case 'createTest': {

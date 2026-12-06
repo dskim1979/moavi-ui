@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
-  FormControlLabel, IconButton, LinearProgress, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material'
 import { useLocale } from 'next-intl'
 
@@ -48,9 +48,13 @@ type Replica = {
   sourceConnectionId: string; sourceVmId: string
 }
 type Member = { jobId: string; delaySec: number; identity?: Identity; replica: Replica | null }
+/** 보호 그룹 정책 — 복제 주기 · 복구 시점 목표 · 훈련 결과 메일 */
+type Policy = { replicaSchedule: any; rpoTargetMin: number | null; mail: 'fail' | 'always' | 'off' }
+const DEFAULT_POLICY: Policy = { replicaSchedule: null, rpoTargetMin: null, mail: 'fail' }
 type Drill = { enabled: boolean; schedule: any; network: Net; keepMinutes: number; bootTimeoutMin: number; useIdentity: boolean }
 type Group = {
   id: string; name: string; members: Member[]; testNetwork: Net; testKeepHours: number | null; copyStorage: string | null; drill: Drill
+  policy?: Policy; scheduleDiffers?: number; policyText?: { replicaSchedule: string | null }
   nextDrillAt: string | null; rpoOk: number; lastSyncAt: string | null; lastDrill: { id: string; state: string; at: string } | null; drillRunning: boolean
 }
 type Test = {
@@ -76,8 +80,8 @@ const TXT = {
   ko: {
     protectedVms: '보호 중인 VM', rpo: '복구 시점(RPO) 준수', lastDrill: '마지막 DR 훈련', nextDrill: '다음 훈련', none: '없음',
     late: (n: number) => `${n}대 예약보다 늦음`, allOk: '모두 예약대로', passed: '통과', failed: '실패', running: '진행 중', vmsChecked: (n: number, m: number) => `${m}/${n}대 부팅 확인`,
-    groups: '보호 그룹', groupsSub: 'VM 을 묶어 같은 예약 · 켜는 순서 · 훈련으로', newGroup: '보호 그룹 만들기', ungrouped: '그룹 없는 복제',
-    colGroup: '그룹 / VM', colRoute: '원본 → 대상', colSched: '복제 예약', colLast: '마지막 복제', colDrill: '훈련', colAct: '작업',
+    groups: '복제 작업', groupsSub: '행을 누르면 보호 대상(VM)과 정책을 고칩니다 — VM 을 묶어 같은 복제 주기 · 켜는 순서 · 훈련으로', newGroup: '복제 작업 만들기', ungrouped: '복제 작업에 안 든 VM',
+    colGroup: '복제 작업 / VM', colRoute: '원본 → 대상', colSched: '복제 예약', colLast: '마지막 복제', colDrill: '훈련', colAct: '동작',
     testVm: '테스트 VM', drillNow: '훈련 지금', recover: '복구', edit: '편집', del: '삭제', protecting: '보호 중', lateChip: '늦음', errChip: '오류', noCopy: '첫 복사 중',
     tests: '테스트 VM', testsSub: '복제본에서 뜬 사본 — 복제는 계속 진행', noTests: '테스트 VM 이 없습니다',
     colVm: 'VM', colSrc: '원본', colState: '상태', colNet: '네트워크', colExpire: '자동 삭제', keep: '유지', extend: '연장', promote: '운영으로 전환', remove: '삭제', log: '기록',
@@ -89,7 +93,7 @@ const TXT = {
     needLicense: 'VMware → Proxmox DR(복제 · 테스트 VM · DR 훈련)은 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
     cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
     // 테스트 VM 창
-    tTitle: (n: string) => `테스트 VM 만들기 — ${n}`, tGroupTitle: (n: string) => `테스트 VM 만들기 — ${n} (그룹 전체)`,
+    tTitle: (n: string) => `테스트 VM 만들기 — ${n}`, tGroupTitle: (n: string) => `테스트 VM 만들기 — ${n} (작업 전체)`,
     tLead: '복제본에서 사본을 떠 새 VM 으로 켭니다. 복제본은 건드리지 않고 복제도 계속됩니다. MAC 주소는 항상 새로 만듭니다.',
     method: '사본 방식', fast: (t: string) => `저장소 스냅샷 (${t}) — 몇 초`, full: (gb: string) => `전체 복사 ${gb} — 복사하는 동안 다음 복제는 기다림`,
     copyTo: '사본 저장소', sameStorage: '복제본과 같은 저장소', vchain: '볼륨 체인', shared: '공유',
@@ -98,16 +102,16 @@ const TXT = {
     startNow: '만든 뒤 켜기', identity: 'IP · 호스트 이름 바꾸기 (선택)', hostname: '호스트 이름', nic: (i: number, mac: string | null) => `NIC ${i}${mac ? ` (원래 ${mac})` : ''}`,
     ip: 'IP', prefix: '프리픽스', gw: '게이트웨이', dns: 'DNS (쉼표)',
     idHint: '첫 부팅 때 적용 — Linux: NetworkManager · netplan · ifupdown · ifcfg, Windows: PowerShell. IPv4 만. 도메인 가입 Windows 는 로컬 이름만 바뀝니다.',
-    useMemberId: '그룹에 정한 VM 별 IP·이름 쓰기',
+    useMemberId: '작업에 정한 VM 별 IP·이름 쓰기',
     // 그룹 창
-    gTitle: (e: boolean) => (e ? '보호 그룹 편집' : '보호 그룹 만들기'), gName: '이름', gMembers: 'VM 과 켜는 순서', gDelay: '다음 VM 까지 (초)', gAdd: 'VM 추가',
+    gTitle: (e: boolean) => (e ? '복제 작업 편집 — 보호 대상 · 정책' : '복제 작업 만들기 — 보호 대상 · 정책'), gName: '작업 이름', gMembers: '보호 대상 — VM 과 켜는 순서', gDelay: '다음 VM 까지 (초)', gAdd: 'VM 추가',
     gTestDefaults: '테스트 VM 기본값', gDrill: '예약 DR 훈련', gDrillOn: '예약 훈련 켜기', weekly: '매주', monthly: '매월', week: { 1: '첫째', 2: '둘째', 3: '셋째', 4: '넷째', last: '마지막' } as Record<string, string>,
     day: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'], time: '시각', keepAfter: '훈련 뒤 남겨 둘 시간 (분, 0 = 바로 삭제)', bootWait: 'VM 마다 부팅 기다림 (분)',
-    drillNet: '훈련 네트워크', useId: '훈련 때 VM 별 IP·이름 쓰기', memberId: 'IP·이름', applySched: '복제 예약 한꺼번에 바꾸기', applyBtn: '그룹의 복제에 적용',
+    drillNet: '훈련 네트워크', useId: '훈련 때 VM 별 IP·이름 쓰기', memberId: 'IP·이름', applySched: '복제 예약 한꺼번에 바꾸기', applyBtn: '작업의 모든 VM 에 적용',
     daily: '매일', every: (h: number) => `${h}시간마다`,
     // 복구 · 운영 전환
-    fTitle: (n: string) => `복구 — ${n}`, fLead: '그룹의 VM 을 정한 순서대로 Proxmox 에서 켭니다 (장애 시 켜기). 원본 하이퍼바이저에는 손대지 않습니다. 켠 복제는 그 자리에서 끝나고 운영 VM 이 됩니다.',
-    fNetDown: '네트워크 끊은 채로 켜기 (원본이 아직 살아 있을 수 있을 때)', fConfirm: (n: string) => `확인하려면 그룹 이름 '${n}' 을 입력하세요`,
+    fTitle: (n: string) => `복구 — ${n}`, fLead: '작업의 VM 을 정한 순서대로 Proxmox 에서 켭니다 (장애 시 켜기). 원본 하이퍼바이저에는 손대지 않습니다. 켠 복제는 그 자리에서 끝나고 운영 VM 이 됩니다.',
+    fNetDown: '네트워크 끊은 채로 켜기 (원본이 아직 살아 있을 수 있을 때)', fConfirm: (n: string) => `확인하려면 작업 이름 '${n}' 을 입력하세요`,
     pTitle: (n: string) => `운영으로 전환 — ${n}`, pLead: '이 테스트 VM 을 그동안 쓴 데이터 그대로 운영 VM 으로 바꿉니다: 복제본에서 떼고(ZFS promote · Ceph flatten), 테스트 표시와 자동 삭제를 풀고, 운영망에 연결합니다.',
     pWarn: '원본 VM 이 아직 켜져 있으면 IP 가 겹칩니다. 원본을 끄거나, 다른 IP 로 바꾼 테스트 VM 만 운영으로 쓰세요. 복제는 그대로 계속되며, 필요 없으면 인벤토리의 복제 탭에서 끝내세요.',
     pName: 'VM 이름', pBridge: '운영 브리지', pRestoreMac: '원본 VM 의 MAC 으로 되돌리기 (원본이 꺼져 있을 때만)', pQcow2: 'PVE 스냅샷이 되게 디스크를 qcow2 로 옮기기 (볼륨 체인 LVM · 디렉터리 등)', pOnboot: '노드 부팅 때 자동 시작',
@@ -121,21 +125,29 @@ const TXT = {
     gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
     endProtect: '보호 해제', endTitle: (n: string) => `'${n}' 보호 해제`, endText: 'Proxmox 로 복제를 끝냅니다. 원본 VM 은 그대로 운영됩니다.', endRemove: 'Proxmox 쪽 예비본(VM·디스크)도 지우기',
     alsoEnd: '그 VM 의 복제도 끝내기 (보호 해제)', powerOn: '켜기', powerOff: '끄기', stopDrill: '훈련 멈추기',
-    drGroupsT: '그룹별 DR 훈련', drGroupsSub: '훈련은 보호 그룹 단위 — 그룹의 VM 을 켜는 순서대로 격리망에서 켜 보고 부팅·게스트 에이전트를 확인한 뒤 정리합니다',
+    gPolicy: '보호 정책', gPolicyLead: '작업의 모든 VM 에 같이 쓰는 값입니다. 저장하면 복제 주기는 작업의 모든 VM(새로 넣은 VM 포함)에 바로 적용됩니다.',
+    pSched: '복제 주기', pSchedNone: 'VM 마다 따로 (작업에서 정하지 않음)', pDaily: '매일 정해진 시각', pEvery: '몇 시간마다', pKeepOther: (t: string) => `지금 값 유지 — ${t}`, pHours: '시간마다', pTime: '시각',
+    pRpo: '복구 시점 목표 (RPO)', pRpoAuto: '복제 주기 + 1시간 (자동)', pRpoMin: (m: number) => m < 60 ? `${m}분` : m % 1440 === 0 ? `${m / 1440}일` : `${m / 60}시간`,
+    pCopy: '테스트 VM · 훈련 사본 저장소', pCopySame: '복제본과 같은 저장소 (가장 빠름)', pMail: 'DR 훈련 결과 메일', pMailFail: '실패할 때만', pMailAlways: '항상 (통과도)', pMailOff: '보내지 않음',
+    pCopyFrom: '다른 복제 작업 정책 가져오기', pCopied: (n: string) => `'${n}' 의 정책을 가져왔습니다 (저장해야 적용)`,
+    inOther: (n: string) => `다른 복제 작업 '${n}' 에 있음`, oneGroup: '한 VM 은 한 복제 작업에만 넣을 수 있습니다 (작업마다 복제 주기·훈련이 달라서)',
+    joinJob: '복제 작업에 넣기', joinTo: (n: string) => `'${n}' 에 넣기 (그 작업의 정책 적용)`, joinNew: '새 복제 작업 만들어 넣기',
+    policyEdit: '정책 · 편집', diffChip: (n: number) => `VM ${n}대 주기 다름`, rpoChip: (t: string) => `RPO ${t}`,
+    drGroupsT: '복제 작업별 DR 훈련', drGroupsSub: '훈련은 복제 작업 단위 — 작업의 VM 을 켜는 순서대로 격리망에서 켜 보고 부팅·게스트 에이전트를 확인한 뒤 정리합니다',
     colVms: 'VM', colDrillSched: '예약', colNext: '다음 훈련', colLastRes: '마지막 결과', noSched: '예약 없음 (수동만)', setSched: '예약 설정', setSchedOff: '예약 끄기',
-    noGroupsDrill: 'DR 훈련은 보호 그룹 단위로 합니다. 먼저 보호 그룹을 만들고 VM 을 넣으세요.', makeGroup: '보호 그룹 만들기', emptyGroup: 'VM 없음',
-    noDrillsHow: '훈련 기록은 위 그룹에서 [훈련 지금] 을 누르거나, 그룹에 예약한 시각이 되면 생깁니다. 테스트 VM 탭에서 하나씩 만든 테스트 VM 은 여기 기록되지 않습니다.',
+    noGroupsDrill: 'DR 훈련은 복제 작업 단위로 합니다. 먼저 복제 작업을 만들고 VM 을 넣으세요.', makeGroup: '복제 작업 만들기', emptyGroup: 'VM 없음',
+    noDrillsHow: '훈련 기록은 위 복제 작업에서 [훈련 지금] 을 누르거나, 작업에 예약한 시각이 되면 생깁니다. 테스트 VM 탭에서 하나씩 만든 테스트 VM 은 여기 기록되지 않습니다.',
     drillConfirm: (n: string, c: number) => `'${n}' 의 VM ${c}대를 격리망에서 켜 보는 DR 훈련을 지금 시작할까요?\n복제는 계속되고 운영 VM 에는 영향이 없습니다. 끝나면 테스트 VM 은 정리됩니다.`,
     addMember: 'VM', goneVm: '끝낸 복제', removeMember: '빼기', removeMemberTitle: (vm: string, g: string) => `'${vm}' 을(를) '${g}' 에서 뺄까요?`,
-    removeMemberText: '그룹에서만 뺍니다. 그 VM 의 Proxmox 복제와 예비본은 그대로 계속되고, 그룹 없는 복제 목록에 나옵니다.',
-    delTitle: (n: string) => `보호 그룹 '${n}' 삭제`, delText: '그룹 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 그룹에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
+    removeMemberText: '이 복제 작업에서만 뺍니다. 그 VM 의 Proxmox 복제와 예비본은 그대로 계속되고, 작업에 안 든 VM 목록에 나옵니다.',
+    delTitle: (n: string) => `복제 작업 '${n}' 삭제`, delText: '작업 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 작업에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
     drillCard: 'DR 훈련 · 테스트 VM', testsLive: '켜져 있는 테스트 VM', nextExpiry: '다음 자동 삭제',
   },
   en: {
     protectedVms: 'Protected VMs', rpo: 'RPO compliance', lastDrill: 'Last DR drill', nextDrill: 'Next drill', none: 'none',
     late: (n: number) => `${n} behind schedule`, allOk: 'all on schedule', passed: 'Passed', failed: 'Failed', running: 'Running', vmsChecked: (n: number, m: number) => `${m}/${n} booted`,
-    groups: 'Protection groups', groupsSub: 'Group VMs to share a schedule, boot order and drills', newGroup: 'New group', ungrouped: 'Replicas without a group',
-    colGroup: 'Group / VM', colRoute: 'Source → target', colSched: 'Replica schedule', colLast: 'Last sync', colDrill: 'Drill', colAct: 'Actions',
+    groups: 'Replication jobs', groupsSub: 'Click a row to edit its protected VMs and policy — VMs share a schedule, boot order and drills', newGroup: 'New replication job', ungrouped: 'VMs in no replication job',
+    colGroup: 'Job / VM', colRoute: 'Source → target', colSched: 'Replica schedule', colLast: 'Last sync', colDrill: 'Drill', colAct: 'Actions',
     testVm: 'Test VM', drillNow: 'Drill now', recover: 'Recover', edit: 'Edit', del: 'Delete', protecting: 'protected', lateChip: 'late', errChip: 'error', noCopy: 'first copy',
     tests: 'Test VMs', testsSub: 'Copies of the replicas — replication keeps running', noTests: 'No test VMs',
     colVm: 'VM', colSrc: 'Source', colState: 'State', colNet: 'Network', colExpire: 'Auto-delete', keep: 'Keep', extend: 'Extend', promote: 'Promote to production', remove: 'Remove', log: 'Log',
@@ -146,7 +158,7 @@ const TXT = {
     noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "Use 'Protect a VM' to pick a source hypervisor (VMware or XCP-ng) and a VM to replicate.",
     needLicense: 'Site recovery for other hypervisors (replication, test VMs, DR drills) is an Enterprise feature. Existing test VMs can still be removed.',
     cancel: 'Cancel', save: 'Save', create: 'Create', run: 'Run', close: 'Close', print: 'Print / PDF',
-    tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole group)`,
+    tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole job)`,
     tLead: 'Copies the replica into a new VM and starts it. The replica is not touched and keeps syncing. MAC addresses are always new.',
     method: 'Copy method', fast: (t: string) => `storage snapshot (${t}) — seconds`, full: (gb: string) => `full copy of ${gb} — the next sync waits for it`,
     copyTo: 'Copy to storage', sameStorage: 'same storage as the replica', vchain: 'volume chain', shared: 'shared',
@@ -155,14 +167,14 @@ const TXT = {
     startNow: 'Start it', identity: 'Change IP / host name (optional)', hostname: 'Host name', nic: (i: number, mac: string | null) => `NIC ${i}${mac ? ` (was ${mac})` : ''}`,
     ip: 'IP', prefix: 'Prefix', gw: 'Gateway', dns: 'DNS (comma)',
     idHint: 'Applied at first boot — Linux: NetworkManager, netplan, ifupdown, ifcfg; Windows: PowerShell. IPv4 only. A domain-joined Windows only gets its local name changed.',
-    useMemberId: "Use each VM's IP/name set in the group",
-    gTitle: (e: boolean) => (e ? 'Edit protection group' : 'New protection group'), gName: 'Name', gMembers: 'VMs and boot order', gDelay: 'wait before next (s)', gAdd: 'Add VM',
+    useMemberId: "Use each VM's IP/name set in the job",
+    gTitle: (e: boolean) => (e ? 'Edit replication job — protected VMs · policy' : 'New replication job — protected VMs · policy'), gName: 'Job name', gMembers: 'Protected VMs — boot order', gDelay: 'wait before next (s)', gAdd: 'Add VM',
     gTestDefaults: 'Test VM defaults', gDrill: 'Scheduled DR drill', gDrillOn: 'Run scheduled drills', weekly: 'Weekly', monthly: 'Monthly', week: { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', last: 'last' } as Record<string, string>,
     day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], time: 'Time', keepAfter: 'Keep after the drill (min, 0 = remove at once)', bootWait: 'Boot wait per VM (min)',
-    drillNet: 'Drill network', useId: "Use each VM's IP/name during drills", memberId: 'IP/name', applySched: 'Change the replica schedule of every VM', applyBtn: 'Apply to the group',
+    drillNet: 'Drill network', useId: "Use each VM's IP/name during drills", memberId: 'IP/name', applySched: 'Change the replica schedule of every VM', applyBtn: 'Apply to the job',
     daily: 'Daily', every: (h: number) => `every ${h} h`,
-    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Starts the VMs of the group on Proxmox in their order (failover). The source hypervisor is not touched. Each replica ends there and becomes a production VM.',
-    fNetDown: 'Start with the network down (when the source may still be alive)', fConfirm: (n: string) => `Type the group name '${n}' to confirm`,
+    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Starts the VMs of the job on Proxmox in their order (failover). The source hypervisor is not touched. Each replica ends there and becomes a production VM.',
+    fNetDown: 'Start with the network down (when the source may still be alive)', fConfirm: (n: string) => `Type the job name '${n}' to confirm`,
     pTitle: (n: string) => `Promote to production — ${n}`, pLead: 'Turns this test VM, with the data it has written, into a production VM: detaches it from the replica (ZFS promote, Ceph flatten), clears the test tag and auto-delete, and connects it to production.',
     pWarn: 'If the source VM still runs, the IPs collide. Stop the source, or only promote a test VM with a different IP. Replication keeps running; end it from the inventory replica tab if it is no longer needed.',
     pName: 'VM name', pBridge: 'Production bridge', pRestoreMac: 'Restore the source MAC addresses (only when the source is off)', pQcow2: 'Move the disks to qcow2 for PVE snapshots (volume-chain LVM, directory…)', pOnboot: 'Start at node boot',
@@ -176,14 +188,22 @@ const TXT = {
     gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
     endProtect: 'Unprotect', endTitle: (n: string) => `Unprotect '${n}'`, endText: 'Ends the replication to Proxmox. The source VM keeps running.', endRemove: 'Also remove the Proxmox standby copy (VM and disks)',
     alsoEnd: "Also end that VM's replica (unprotect)", powerOn: 'Start', powerOff: 'Shut down', stopDrill: 'Stop drill',
-    drGroupsT: 'Drills by group', drGroupsSub: "Drills run per protection group — its VMs boot in order on an isolated network, boot and guest agent are checked, then everything is cleaned up",
+    gPolicy: 'Protection policy', gPolicyLead: 'Values shared by every VM of the job. On save the replica schedule is applied to all its VMs, new ones included.',
+    pSched: 'Replica schedule', pSchedNone: 'Per VM (not set by the job)', pDaily: 'Daily at set times', pEvery: 'Every few hours', pKeepOther: (t: string) => `Keep current — ${t}`, pHours: 'hours', pTime: 'Time',
+    pRpo: 'Recovery point objective (RPO)', pRpoAuto: 'Schedule + 1 hour (auto)', pRpoMin: (m: number) => m < 60 ? `${m} min` : m % 1440 === 0 ? `${m / 1440} d` : `${m / 60} h`,
+    pCopy: 'Storage for test and drill copies', pCopySame: 'Same storage as the replica (fastest)', pMail: 'DR drill result mail', pMailFail: 'Only on failure', pMailAlways: 'Always (passes too)', pMailOff: 'Never',
+    pCopyFrom: 'Copy the policy of another job', pCopied: (n: string) => `Copied the policy of '${n}' (save to apply)`,
+    inOther: (n: string) => `in job '${n}'`, oneGroup: 'A VM can be in one replication job only (jobs differ in schedule and drills)',
+    joinJob: 'Add to a job', joinTo: (n: string) => `Add to '${n}' (its policy applies)`, joinNew: 'Create a new job with it',
+    policyEdit: 'Policy · edit', diffChip: (n: number) => `${n} VMs on another schedule`, rpoChip: (t: string) => `RPO ${t}`,
+    drGroupsT: 'Drills by replication job', drGroupsSub: "Drills run per replication job — its VMs boot in order on an isolated network, boot and guest agent are checked, then everything is cleaned up",
     colVms: 'VMs', colDrillSched: 'Schedule', colNext: 'Next drill', colLastRes: 'Last result', noSched: 'not scheduled (manual only)', setSched: 'Schedule', setSchedOff: 'Turn schedule off',
-    noGroupsDrill: 'Drills run per protection group. Create a protection group with VMs first.', makeGroup: 'Create a protection group', emptyGroup: 'no VMs',
-    noDrillsHow: "Drill records appear when you press [Drill now] on a group above, or when a group's scheduled time comes. Test VMs created one by one in the Test VMs tab are not recorded here.",
+    noGroupsDrill: 'Drills run per replication job. Create a replication job with VMs first.', makeGroup: 'Create a replication job', emptyGroup: 'no VMs',
+    noDrillsHow: "Drill records appear when you press [Drill now] on a job above, or when a job's scheduled time comes. Test VMs created one by one in the Test VMs tab are not recorded here.",
     drillConfirm: (n: string, c: number) => `Start a DR drill now that boots the ${c} VMs of '${n}' on an isolated network?\nReplication continues and production VMs are not affected. Test VMs are cleaned up afterwards.`,
     addMember: 'VM', goneVm: 'ended replica', removeMember: 'Remove', removeMemberTitle: (vm: string, g: string) => `Remove '${vm}' from '${g}'?`,
-    removeMemberText: 'Only removed from the group. The replica of that VM keeps running and shows under replicas without a group.',
-    delTitle: (n: string) => `Delete protection group '${n}'`, delText: 'Only the group settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
+    removeMemberText: 'Only removed from the job. The replica of that VM keeps running and shows under replicas without a job.',
+    delTitle: (n: string) => `Delete replication job '${n}'`, delText: 'Only the job settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
     drillCard: 'DR drills · test VMs', testsLive: 'Test VMs running', nextExpiry: 'Next auto-delete',
   },
 }
@@ -420,13 +440,16 @@ function AddProtection({ open, onClose, onAdded, taken, L }: { open: boolean; on
   )
 }
 
-function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { open: boolean; group: Group | null; replicas: Replica[]; taken: Set<string>; onClose: () => void; onDone: () => void; L: L }) {
+function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClose, onDone, L }: { open: boolean; group: Group | null; groups?: Group[]; preset?: string[]; replicas: Replica[]; taken: Set<string>; onClose: () => void; onDone: () => void; L: L }) {
   const toast = useToast()
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'
   const [name, setName] = useState('')
   const [members, setMembers] = useState<{ jobId: string; delaySec: number; identity: Identity }[]>([])
   const [testNet, setTestNet] = useState<Net>({ mode: 'down' })
   const [testKeep, setTestKeep] = useState<number | null>(8)
+  const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY)
+  const [copyStorage, setCopyStorage] = useState('')
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null)
   const [drill, setDrill] = useState<Drill>({ enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: { mode: 'down' }, keepMinutes: 0, bootTimeoutMin: 10, useIdentity: true })
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -438,21 +461,35 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
   useEffect(() => {
     if (!open) return
     setName(group?.name ?? '')
-    setMembers(group?.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })) ?? [])
+    setMembers(group?.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })) ?? (preset ?? []).map(id => ({ jobId: id, delaySec: 120, identity: null })))
     setTestNet(group?.testNetwork ?? { mode: 'down' }); setTestKeep(group ? group.testKeepHours : 8)
+    setPolicy(group?.policy ?? DEFAULT_POLICY); setCopyStorage(group?.copyStorage ?? ''); setCopiedFrom(null)
     setDrill(group?.drill?.schedule ? group.drill : { enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: group?.drill?.network ?? { mode: 'down' }, keepMinutes: group?.drill?.keepMinutes ?? 0, bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10, useIdentity: group?.drill?.useIdentity ?? true })
     setOpenId(null); setBusy(false)
-  }, [open, group, tz])
+  }, [open, group, preset, tz])
   if (!open) return null
   const nameOf = (id: string) => replicas.find(r => r.id === id)?.name ?? id
-  const free = replicas.filter(r => !members.some(m => m.jobId === r.id))
+  // 다른 그룹에 든 VM — 한 VM 은 한 그룹에만
+  const otherGroupOf = new Map<string, string>()
+  for (const g of groups) if (g.id !== group?.id) for (const m of g.members) otherGroupOf.set(m.jobId, g.name)
+  const free = replicas.filter(r => !members.some(m => m.jobId === r.id) && !otherGroupOf.has(r.id))
+  const inOthers = replicas.filter(r => !members.some(m => m.jobId === r.id) && otherGroupOf.has(r.id))
+  const sched = policy.replicaSchedule
+  const schedMode: 'none' | 'daily' | 'every' | 'other' = !sched ? 'none' : sched.kind === 'daily' ? 'daily' : sched.kind === 'every' ? 'every' : 'other'
+  const setSchedMode = (m: string) => setPolicy(p => ({ ...p, replicaSchedule: m === 'none' ? null : m === 'daily' ? { kind: 'daily', times: [p.replicaSchedule?.times?.[0] ?? '02:00'], tz } : m === 'every' ? { kind: 'every', hours: p.replicaSchedule?.hours ?? 4 } : p.replicaSchedule }))
+  const copyFrom = (id: string) => {
+    const g = groups.find(x => x.id === id); if (!g) return
+    setPolicy(g.policy ?? DEFAULT_POLICY); setCopyStorage(g.copyStorage ?? ''); setTestNet(g.testNetwork); setTestKeep(g.testKeepHours)
+    setDrill(d => ({ ...(g.drill?.schedule ? g.drill : d) }))
+    setCopiedFrom(g.name)
+  }
   const move = (i: number, d: number) => setMembers(ms => { const a = [...ms]; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); return a })
   const s = drill.schedule ?? { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }
   const setS = (patch: any) => setDrill(d => ({ ...d, schedule: { ...s, ...patch, tz } }))
   const submit = async () => {
     setBusy(true)
     try {
-      await post({ action: 'saveGroup', id: group?.id, name, members, testNetwork: testNet, testKeepHours: testKeep, drill })
+      await post({ action: 'saveGroup', id: group?.id, name, members, testNetwork: testNet, testKeepHours: testKeep, drill, policy, copyStorage: copyStorage || null })
       toast.success(L.done); onDone(); onClose()
     } catch (e: any) {
       toast.error(String(e?.message || e)); setBusy(false)
@@ -463,7 +500,51 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle>{L.gTitle(!!group)}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        <TextField size='small' label={L.gName} value={name} onChange={e => setName(e.target.value)} sx={{ maxWidth: 360 }} />
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+          <TextField size='small' label={L.gName} value={name} onChange={e => setName(e.target.value)} sx={{ width: 360, maxWidth: '100%' }} />
+          <Box sx={{ flex: 1 }} />
+          {groups.some(g => g.id !== group?.id) && (
+            <TextField select size='small' label={L.pCopyFrom} value='' onChange={e => copyFrom(e.target.value)} sx={{ minWidth: 240 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-copy' } }}>
+              {groups.filter(g => g.id !== group?.id).map(g => <MenuItem key={g.id} value={g.id}>{g.name}</MenuItem>)}
+            </TextField>
+          )}
+        </Box>
+        {copiedFrom && <Alert severity='info' sx={{ py: 0 }} onClose={() => setCopiedFrom(null)}>{L.pCopied(copiedFrom)}</Alert>}
+        {/* 보호 정책 — 그룹의 모든 VM 에 같이 */}
+        <Box data-testid='dr-group-policy' sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box>
+            <Typography variant='subtitle2'>{L.gPolicy}</Typography>
+            <Typography variant='caption' color='text.secondary'>{L.gPolicyLead}</Typography>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <TextField select size='small' label={L.pSched} value={schedMode} onChange={e => setSchedMode(e.target.value)} sx={{ minWidth: 280 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-sched' } }}>
+              <MenuItem value='none'>{L.pSchedNone}</MenuItem>
+              <MenuItem value='daily'>{L.pDaily}</MenuItem>
+              <MenuItem value='every'>{L.pEvery}</MenuItem>
+              {schedMode === 'other' && <MenuItem value='other'>{L.pKeepOther(group?.policyText?.replicaSchedule ?? '')}</MenuItem>}
+            </TextField>
+            {schedMode === 'daily' && <TextField size='small' type='time' label={L.pTime} value={sched.times[0]} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'daily', times: [e.target.value || '02:00'], tz } }))} sx={{ width: 140 }} InputLabelProps={{ shrink: true }} inputProps={{ 'data-testid': 'dr-policy-time' }} />}
+            {schedMode === 'every' && (
+              <TextField select size='small' label={L.pHours} value={sched.hours} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'every', hours: Number(e.target.value) } }))} sx={{ width: 140 }}>
+                {[1, 2, 3, 4, 6, 8, 12, 24].map(h => <MenuItem key={h} value={h}>{h}</MenuItem>)}
+              </TextField>
+            )}
+            <TextField select size='small' label={L.pRpo} value={policy.rpoTargetMin ?? 0} onChange={e => setPolicy(p => ({ ...p, rpoTargetMin: Number(e.target.value) || null }))} sx={{ minWidth: 220 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-rpo' } }}>
+              <MenuItem value={0}>{L.pRpoAuto}</MenuItem>
+              {[15, 30, 60, 120, 240, 480, 720, 1440, 2880].map(m => <MenuItem key={m} value={m}>{L.pRpoMin(m)}</MenuItem>)}
+            </TextField>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 280 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+              <MenuItem value=''>{L.pCopySame}</MenuItem>
+              {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
+              {(opt?.data?.storages ?? []).map(x => <MenuItem key={x.id} value={x.id}>{x.id} · {x.type}</MenuItem>)}
+            </TextField>
+            <TextField select size='small' label={L.pMail} value={policy.mail} onChange={e => setPolicy(p => ({ ...p, mail: e.target.value as Policy['mail'] }))} sx={{ minWidth: 200 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-mail' } }}>
+              <MenuItem value='fail'>{L.pMailFail}</MenuItem><MenuItem value='always'>{L.pMailAlways}</MenuItem><MenuItem value='off'>{L.pMailOff}</MenuItem>
+            </TextField>
+          </Box>
+        </Box>
         <Typography variant='subtitle2'>{L.gMembers}</Typography>
         {members.map((m, i) => (
           <Box key={m.jobId} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1 }}>
@@ -481,15 +562,20 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
         ))}
         {replicas.length === 0 && members.length === 0 && <Alert severity='info'>{L.gNoReplicas}</Alert>}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-          {free.length > 0 && <Button size='small' variant='outlined' startIcon={<i className='ri-checkbox-multiple-line' />} onClick={() => setPickOpen(v => !v)} data-testid='dr-group-pick'>{L.gPick} ({free.length})</Button>}
+          {(free.length > 0 || inOthers.length > 0) && <Button size='small' variant='outlined' startIcon={<i className='ri-checkbox-multiple-line' />} onClick={() => setPickOpen(v => !v)} data-testid='dr-group-pick'>{L.gPick} ({free.length})</Button>}
+          {inOthers.length > 0 && <Typography variant='caption' color='text.secondary'>{L.oneGroup}</Typography>}
           <Button size='small' variant='outlined' startIcon={<i className='ri-add-line' />} onClick={() => setAddOpen(true)} data-testid='dr-group-addnew'>{L.gAddNew}</Button>
         </Box>
-        {pickOpen && free.length > 0 && (
+        {pickOpen && (free.length > 0 || inOthers.length > 0) && (
           <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, maxHeight: 260, overflowY: 'auto' }}>
             {free.map(r => (
               <FormControlLabel key={r.id} sx={{ display: 'flex', mx: 0, px: 1, '&:hover': { bgcolor: 'action.hover' } }}
                 control={<Checkbox size='small' checked={pickIds.has(r.id)} onChange={() => setPickIds(s => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n })} />}
                 label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· {r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → {r.targetNode}</Typography></Typography>} />
+            ))}
+            {inOthers.map(r => (
+              <FormControlLabel key={r.id} disabled sx={{ display: 'flex', mx: 0, px: 1 }} control={<Checkbox size='small' checked={false} />}
+                label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· {L.inOther(otherGroupOf.get(r.id)!)}</Typography></Typography>} />
             ))}
             <Box sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', p: 1, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 1 }}>
               <Button size='small' onClick={() => setPickIds(new Set(free.map(r => r.id)))}>{L.selectAll}</Button>
@@ -540,32 +626,6 @@ function GroupDialog({ open, group, replicas, taken, onClose, onDone, L }: { ope
         <Button variant='contained' disabled={busy || !name.trim() || members.length === 0} onClick={submit}>{L.save}</Button>
       </DialogActions>
     </Dialog>
-  )
-}
-
-function ScheduleApply({ group, onDone, L }: { group: Group; onDone: () => void; L: L }) {
-  const toast = useToast()
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'
-  const [kind, setKind] = useState<'daily' | 'every'>('daily')
-  const [time, setTime] = useState('02:00')
-  const [hours, setHours] = useState(4)
-  const apply = async () => {
-    try {
-      await post({ action: 'schedule', groupId: group.id, schedule: kind === 'daily' ? { kind: 'daily', times: [time], tz } : { kind: 'every', hours } })
-      toast.success(L.done); onDone()
-    } catch (e: any) { toast.error(String(e?.message || e)) }
-  }
-  return (
-    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-      <Typography variant='caption' color='text.secondary'>{L.applySched}</Typography>
-      <TextField select size='small' value={kind} onChange={e => setKind(e.target.value as any)} sx={{ width: 110 }}>
-        <MenuItem value='daily'>{L.daily}</MenuItem><MenuItem value='every'>{L.every(hours)}</MenuItem>
-      </TextField>
-      {kind === 'daily'
-        ? <TextField size='small' type='time' value={time} onChange={e => setTime(e.target.value)} sx={{ width: 120 }} />
-        : <TextField size='small' type='number' value={hours} onChange={e => setHours(Math.min(24, Math.max(1, Number(e.target.value) || 1)))} sx={{ width: 90 }} />}
-      <Button size='small' onClick={apply}>{L.applyBtn}</Button>
-    </Box>
   )
 }
 
@@ -718,7 +778,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const toast = useToast()
   const { data, error, isLoading, mutate } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, { refreshInterval: 15_000 })
   const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
-  const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null }>({ open: false, group: null })
+  const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[] }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
   const [promote, setPromote] = useState<Test | null>(null)
   const [report, setReport] = useState<string | null>(null)
@@ -727,6 +787,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const [delGroup, setDelGroup] = useState<Group | null>(null)
   const [removeMember, setRemoveMember] = useState<{ group: Group; jobId: string; name: string } | null>(null)
   const [alsoEnd, setAlsoEnd] = useState(false)
+  const [joinMenu, setJoinMenu] = useState<{ el: HTMLElement; jobId: string } | null>(null)
   const [endTarget, setEndTarget] = useState<{ id: string; name: string } | null>(null)
   const [endRemove, setEndRemove] = useState(false)
   const endReplica = async (id: string, removeTarget: boolean) => {
@@ -763,6 +824,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       <TableCell>
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
           {r?.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}
+          {r && !disabled && <Button size='small' startIcon={<i className='ri-folder-add-line' />} onClick={e => setJoinMenu({ el: e.currentTarget, jobId: r.id })} data-testid={`dr-join-${r.id}`}>{L.joinJob}</Button>}
           {r && <Button size='small' color='inherit' startIcon={<i className='ri-shield-cross-line' />} onClick={() => setEndTarget({ id: r.id, name: r.name })} data-testid={`dr-end-${r.id}`}>{L.endProtect}</Button>}
         </Box>
       </TableCell>
@@ -820,11 +882,12 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                 const scheds = [...new Set(g.members.map(m => m.replica?.scheduleText).filter(Boolean))]
                 const late = g.members.length - g.rpoOk
                 return [
-                  <TableRow key={g.id} sx={{ '& td': { borderBottom: 0 } }}>
+                  <TableRow key={g.id} hover data-testid={`dr-job-row-${g.id}`} onClick={() => { if (!disabled) setGroupEdit({ open: true, group: g }) }}
+                    sx={{ cursor: disabled ? 'default' : 'pointer', '& button, & .MuiChip-root': { cursor: 'pointer' } }}>
                     <TableCell sx={{ minWidth: 260 }}>
                       <b>{g.name}</b>
                       {/* 그룹에 든 VM — × 로 바로 빼기, + VM 으로 넣기 (켜는 순서대로) */}
-                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }} onClick={e => e.stopPropagation()}>
                         {g.members.map((m, i) => (
                           <Chip key={m.jobId} size='small' variant='outlined' data-testid={`dr-member-${m.jobId}`}
                             label={`${i + 1}. ${m.replica?.name ?? L.goneVm}`}
@@ -834,25 +897,30 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
                       </Box>
                     </TableCell>
                     <TableCell>{[...new Set(g.members.map(m => m.replica ? `${m.replica.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${m.replica.targetNode}` : ''))].filter(Boolean).join(', ')}</TableCell>
-                    <TableCell>{scheds.join(', ') || '—'}</TableCell>
-                    <TableCell><Chip size='small' variant='outlined' color={late === 0 ? 'success' : 'warning'} label={`${g.rpoOk}/${g.members.length} · ${late === 0 ? L.protecting : L.lateChip}`} /></TableCell>
                     <TableCell>
+                      {g.policyText?.replicaSchedule ?? (scheds.join(', ') || '—')}
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.25 }}>
+                        {!!g.scheduleDiffers && <Chip size='small' color='warning' variant='outlined' label={L.diffChip(g.scheduleDiffers)} />}
+                        {g.policy?.rpoTargetMin && <Chip size='small' variant='outlined' label={L.rpoChip(L.pRpoMin(g.policy.rpoTargetMin))} />}
+                      </Box>
+                    </TableCell>
+                    <TableCell><Chip size='small' variant='outlined' color={late === 0 ? 'success' : 'warning'} label={`${g.rpoOk}/${g.members.length} · ${late === 0 ? L.protecting : L.lateChip}`} /></TableCell>
+                    <TableCell onClick={e => e.stopPropagation()}>
                       {g.drillRunning ? <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}><Chip size='small' color='info' label={L.running} /><Button size='small' color='inherit' onClick={() => { const dr = d.drills.find(x => x.groupId === g.id && x.state === 'running'); if (dr) void act({ action: 'cancelDrill', id: dr.id }) }} data-testid={`dr-drill-stop-${g.id}`}>{L.stopDrill}</Button></Box>
                         : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
                         : '—'}
                       {g.drill.enabled && g.nextDrillAt && <Typography variant='caption' display='block' color='text.secondary'>{L.nextDrill}: {fmtTime(g.nextDrillAt, ko)}</Typography>}
                     </TableCell>
-                    <TableCell>
+                    <TableCell onClick={e => e.stopPropagation()}>
                       <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                         <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
                         <Button size='small' disabled={disabled || g.drillRunning} onClick={() => { if (confirm(L.drillConfirm(g.name, g.members.length))) void act({ action: 'drill', groupId: g.id }) }}>{L.drillNow}</Button>
                         <Button size='small' color='error' disabled={disabled} onClick={() => setFailoverGroup(g)}>{L.recover}</Button>
-                        <Button size='small' disabled={disabled} startIcon={<i className='ri-pencil-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid='dr-group-edit'>{L.edit}</Button>
+                        <Button size='small' disabled={disabled} startIcon={<i className='ri-pencil-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid='dr-group-edit'>{L.policyEdit}</Button>
                         <Button size='small' color='inherit' startIcon={<i className='ri-delete-bin-line' />} onClick={() => setDelGroup(g)} data-testid='dr-group-del'>{L.del}</Button>
                       </Box>
                     </TableCell>
                   </TableRow>,
-                  <TableRow key={`${g.id}-s`}><TableCell colSpan={6} sx={{ pt: 0 }}>{!disabled && <ScheduleApply group={g} onDone={() => void mutate()} L={L} />}</TableCell></TableRow>,
                 ]
               })}
               {ungrouped.length > 0 && <TableRow><TableCell colSpan={6}><Typography variant='caption' color='text.secondary'>{L.ungrouped}</Typography></TableCell></TableRow>}
@@ -996,6 +1064,18 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       </Card>}
 
       <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} onAdded={() => void mutate()} />
+      {/* 작업에 안 든 VM → 기존 복제 작업에 넣기 또는 새 복제 작업 */}
+      <Menu anchorEl={joinMenu?.el ?? null} open={!!joinMenu} onClose={() => setJoinMenu(null)}>
+        {d.groups.map(g => (
+          <MenuItem key={g.id} data-testid={`dr-join-to-${g.id}`} onClick={() => {
+            const id = joinMenu!.jobId; setJoinMenu(null)
+            void act({ action: 'saveGroup', id: g.id, name: g.name, members: [...g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })), { jobId: id, delaySec: 120, identity: null }],
+              testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: g.drill, policy: g.policy })
+          }}>{L.joinTo(g.name)}</MenuItem>
+        ))}
+        {d.groups.length > 0 && <Divider />}
+        <MenuItem data-testid='dr-join-new' onClick={() => { const id = joinMenu!.jobId; setJoinMenu(null); setGroupEdit({ open: true, group: null, preset: [id] }) }}>{L.joinNew}</MenuItem>
+      </Menu>
       {endTarget && (
         <Dialog open onClose={() => setEndTarget(null)} maxWidth='xs' fullWidth>
           <DialogTitle>{L.endTitle(endTarget.name)}</DialogTitle>
@@ -1042,7 +1122,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
         </Dialog>
       )}
       <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
-      <GroupDialog open={groupEdit.open} group={groupEdit.group} replicas={d.replicas.filter(r => r.active)} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
+      <GroupDialog open={groupEdit.open} group={groupEdit.group} preset={groupEdit.preset} groups={d.groups} replicas={d.replicas.filter(r => r.active)} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
       <FailoverDialog group={failoverGroup} onClose={() => setFailoverGroup(null)} onDone={() => void mutate()} L={L} />
       <PromoteDialog test={promote} onClose={() => setPromote(null)} onDone={() => void mutate()} L={L} />
       <ReportDialog drillId={report} onClose={() => setReport(null)} L={L} ko={ko} />

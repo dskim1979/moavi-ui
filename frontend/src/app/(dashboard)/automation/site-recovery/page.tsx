@@ -72,14 +72,14 @@ const MOAVI_SR_TEXT = {
   ko: {
     clusterDr: 'Proxmox 클러스터 간 DR', hypervisor: 'VMware → Proxmox DR', subtitle: 'Proxmox 클러스터 간 복제와 VMware → Proxmox 재해 복구',
     overview: '현황', jobs: '복제 작업', points: '복원 지점', plans: '복구 계획', emergency: '긴급 복구', simulation: '장애 시뮬레이션',
-    hvGroups: '보호 대상', hvTests: '테스트 VM', hvDrills: 'DR 훈련',
+    hvGroups: '복제 작업', hvTests: '테스트 VM', hvDrills: 'DR 훈련',
     ok: '보호 정상', none: '보호 대상 없음', degraded: '사이트 연결 불안정', down: '사이트 연결 끊김',
     errors: (n: number) => `복제 오류 ${n}건`,
   },
   en: {
     clusterDr: 'Cluster-to-cluster DR', hypervisor: 'VMware → Proxmox DR', subtitle: 'Replication between Proxmox clusters and VMware → Proxmox disaster recovery',
     overview: 'Overview', jobs: 'Replication jobs', points: 'Restore points', plans: 'Recovery plans', emergency: 'Emergency recovery', simulation: 'Failure simulation',
-    hvGroups: 'Protected VMs', hvTests: 'Test VMs', hvDrills: 'DR drills',
+    hvGroups: 'Replication jobs', hvTests: 'Test VMs', hvDrills: 'DR drills',
     ok: 'Protected', none: 'Nothing protected yet', degraded: 'Site link degraded', down: 'Sites disconnected',
     errors: (n: number) => `${n} replication ${n === 1 ? 'error' : 'errors'}`,
   },
