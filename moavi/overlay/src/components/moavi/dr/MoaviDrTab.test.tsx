@@ -49,7 +49,7 @@ function stub() {
   }))
   return posts
 }
-const wrap = () => <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab /></SWRConfig>
+const wrap = (view?: any) => <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab view={view} /></SWRConfig>
 
 describe('MoaviDrTab', () => {
   it('shows groups, test VMs and drills, and opens the drill report', async () => {
@@ -132,5 +132,17 @@ describe('MoaviDrTab', () => {
     fireEvent.click(screen.getByTestId('dr-group-del'))
     fireEvent.click(await screen.findByTestId('dr-group-del-confirm'))
     await waitFor(() => expect(posts[1]).toMatchObject({ action: 'deleteGroup', id: 'g1' }))
+  })
+
+  it('shows one part per tab, like the other protection tabs', async () => {
+    stub()
+    renderWithProviders(wrap('tests'))
+    expect(await screen.findByText(/erp-db-test-1204/)).toBeInTheDocument()
+    expect(screen.queryByTestId('dr-group-edit')).toBeNull()
+    expect(screen.queryByText(/DR 훈련 기록|DR drill history/)).toBeNull()
+    cleanup()
+    renderWithProviders(wrap('groups'))
+    expect(await screen.findByTestId('dr-group-edit')).toBeInTheDocument()
+    expect(screen.queryByText(/erp-db-test-1204/)).toBeNull()
   })
 })

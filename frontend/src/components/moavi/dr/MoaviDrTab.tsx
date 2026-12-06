@@ -75,12 +75,12 @@ const TXT = {
   ko: {
     protectedVms: '보호 중인 VM', rpo: '복구 시점(RPO) 준수', lastDrill: '마지막 DR 훈련', nextDrill: '다음 훈련', none: '없음',
     late: (n: number) => `${n}대 예약보다 늦음`, allOk: '모두 예약대로', passed: '통과', failed: '실패', running: '진행 중', vmsChecked: (n: number, m: number) => `${m}/${n}대 부팅 확인`,
-    groups: '① 보호 그룹', groupsSub: 'VM 을 묶어 같은 예약 · 켜는 순서 · 훈련으로', newGroup: '보호 그룹 만들기', ungrouped: '그룹 없는 복제',
+    groups: '보호 그룹', groupsSub: 'VM 을 묶어 같은 예약 · 켜는 순서 · 훈련으로', newGroup: '보호 그룹 만들기', ungrouped: '그룹 없는 복제',
     colGroup: '그룹 / VM', colRoute: '원본 → 대상', colSched: '복제 예약', colLast: '마지막 복제', colDrill: '훈련', colAct: '작업',
     testVm: '테스트 VM', drillNow: '훈련 지금', recover: '복구', edit: '편집', del: '삭제', protecting: '보호 중', lateChip: '늦음', errChip: '오류', noCopy: '첫 복사 중',
-    tests: '② 테스트 VM', testsSub: '복제본에서 뜬 사본 — 복제는 계속 진행', noTests: '테스트 VM 이 없습니다',
+    tests: '테스트 VM', testsSub: '복제본에서 뜬 사본 — 복제는 계속 진행', noTests: '테스트 VM 이 없습니다',
     colVm: 'VM', colSrc: '원본', colState: '상태', colNet: '네트워크', colExpire: '자동 삭제', keep: '유지', extend: '연장', promote: '운영으로 전환', remove: '삭제', log: '기록',
-    drills: '③ DR 훈련 기록', noDrills: '훈련 기록이 없습니다', colWhen: '시각', colTrig: '방식', colResult: '결과', report: '보고서', scheduled: '예약', manual: '수동',
+    drills: 'DR 훈련 기록', noDrills: '훈련 기록이 없습니다', colWhen: '시각', colTrig: '방식', colResult: '결과', report: '보고서', scheduled: '예약', manual: '수동',
     netDown: '끊음', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: '유지',
     state: { creating: '만드는 중', ready: '준비됨', promoting: '운영 전환 중', promoted: '운영 VM', removing: '지우는 중', removed: '지워짐', failed: '실패' } as Record<string, string>,
     phase: { queued: '대기', create: 'VM 만들기', wait_replica: '복제 끝나길 기다림', clone: '사본 뜨기', convert: '게스트 변환', identity: 'IP·이름 넣기', attach: '디스크 연결', start: '켜기', running: '켜짐', stopped: '꺼짐', remove: '지우기', detach: '복제본에서 떼기', configure: '구성', qcow2: 'qcow2 로 옮기기' } as Record<string, string>,
@@ -124,12 +124,12 @@ const TXT = {
   en: {
     protectedVms: 'Protected VMs', rpo: 'RPO compliance', lastDrill: 'Last DR drill', nextDrill: 'Next drill', none: 'none',
     late: (n: number) => `${n} behind schedule`, allOk: 'all on schedule', passed: 'Passed', failed: 'Failed', running: 'Running', vmsChecked: (n: number, m: number) => `${m}/${n} booted`,
-    groups: '① Protection groups', groupsSub: 'Group VMs to share a schedule, boot order and drills', newGroup: 'New group', ungrouped: 'Replicas without a group',
+    groups: 'Protection groups', groupsSub: 'Group VMs to share a schedule, boot order and drills', newGroup: 'New group', ungrouped: 'Replicas without a group',
     colGroup: 'Group / VM', colRoute: 'Source → target', colSched: 'Replica schedule', colLast: 'Last sync', colDrill: 'Drill', colAct: 'Actions',
     testVm: 'Test VM', drillNow: 'Drill now', recover: 'Recover', edit: 'Edit', del: 'Delete', protecting: 'protected', lateChip: 'late', errChip: 'error', noCopy: 'first copy',
-    tests: '② Test VMs', testsSub: 'Copies of the replicas — replication keeps running', noTests: 'No test VMs',
+    tests: 'Test VMs', testsSub: 'Copies of the replicas — replication keeps running', noTests: 'No test VMs',
     colVm: 'VM', colSrc: 'Source', colState: 'State', colNet: 'Network', colExpire: 'Auto-delete', keep: 'Keep', extend: 'Extend', promote: 'Promote to production', remove: 'Remove', log: 'Log',
-    drills: '③ DR drill history', noDrills: 'No drills yet', colWhen: 'When', colTrig: 'Trigger', colResult: 'Result', report: 'Report', scheduled: 'scheduled', manual: 'manual',
+    drills: 'DR drill history', noDrills: 'No drills yet', colWhen: 'When', colTrig: 'Trigger', colResult: 'Result', report: 'Report', scheduled: 'scheduled', manual: 'manual',
     netDown: 'down', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: 'kept',
     state: { creating: 'creating', ready: 'ready', promoting: 'promoting', promoted: 'production VM', removing: 'removing', removed: 'removed', failed: 'failed' } as Record<string, string>,
     phase: { queued: 'queued', create: 'creating VM', wait_replica: 'waiting for the replica sync', clone: 'copying', convert: 'converting guest', identity: 'setting IP/name', attach: 'attaching disks', start: 'starting', running: 'running', stopped: 'stopped', remove: 'removing', detach: 'detaching', configure: 'configuring', qcow2: 'moving to qcow2' } as Record<string, string>,
@@ -671,7 +671,11 @@ function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose:
   )
 }
 
-export default function MoaviDrTab() {
+export type DrView = 'dashboard' | 'groups' | 'tests' | 'drills' | 'all'
+
+/** 사이트 복구의 '다른 하이퍼바이저 보호' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
+export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
+  const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const ko = useLocale() !== 'en'
   const L: L = ko ? TXT.ko : (TXT.en as unknown as L)
   const toast = useToast()
@@ -715,7 +719,7 @@ export default function MoaviDrTab() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       {!d.licensed && <Alert severity='info'>{L.needLicense}</Alert>}
       {/* 기존 사이트 복구(SRM) 대시보드와 같은 구성: 재해 복구 토폴로지 + 수치 띠 → 보호 상태 · DR 훈련 → 최근 활동 */}
-      {dash && (
+      {show('dashboard') && dash && (
         <>
           <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
             connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
@@ -735,16 +739,17 @@ export default function MoaviDrTab() {
               </Box>
             </Box>
           </Box>
+          {/* 최근 활동은 맨 아래 */}
           <MoaviSrActivity activity={dash.activity} />
         </>
       )}
 
-      {d.replicas.length === 0 && (
+      {(show('dashboard') || show('groups')) && d.replicas.length === 0 && (
         <Alert severity='info' action={!disabled && <Button size='small' onClick={() => setAddOpen(true)}>{L.addVm}</Button>}><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
       )}
 
-      {/* ① 보호 그룹 */}
-      <Card variant='outlined'>
+      {/* 보호 그룹 */}
+      {show('groups') && <Card variant='outlined'>
         <CardContent>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
             <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.groups}</Typography>
@@ -792,10 +797,10 @@ export default function MoaviDrTab() {
           </Box>
           <Typography variant='caption' color='text.secondary'>{L.manageHint}</Typography>
         </CardContent>
-      </Card>
+      </Card>}
 
-      {/* ② 테스트 VM */}
-      <Card variant='outlined'>
+      {/* 테스트 VM */}
+      {show('tests') && <Card variant='outlined'>
         <CardContent>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.tests}</Typography>
@@ -841,10 +846,10 @@ export default function MoaviDrTab() {
             </Box>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
-      {/* ③ 훈련 기록 */}
-      <Card variant='outlined'>
+      {/* DR 훈련 기록 */}
+      {show('drills') && <Card variant='outlined'>
         <CardContent>
           <Typography variant='subtitle1' sx={{ fontWeight: 600, mb: 1 }}>{L.drills}</Typography>
           {d.drills.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noDrills}</Typography> : (
@@ -867,7 +872,7 @@ export default function MoaviDrTab() {
             </Table>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} onAdded={() => void mutate()} />
       {delGroup && (

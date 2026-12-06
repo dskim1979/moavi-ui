@@ -71,11 +71,13 @@ const fetcher = (url: string) => fetch(url).then(res => {
 const MOAVI_SR_TEXT = {
   ko: {
     protect: '보호', recover: '복구', verify: '검증', hypervisor: '다른 하이퍼바이저 보호',
+    hvDashboard: '대시보드', hvGroups: '보호 그룹 · 복제', hvTests: '테스트 VM', hvDrills: 'DR 훈련',
     ok: '보호 정상', none: '보호 대상 없음', degraded: '사이트 연결 불안정', down: '사이트 연결 끊김',
     errors: (n: number) => `복제 오류 ${n}건`,
   },
   en: {
     protect: 'Protect', recover: 'Recover', verify: 'Validate', hypervisor: 'Other hypervisors',
+    hvDashboard: 'Dashboard', hvGroups: 'Groups · replicas', hvTests: 'Test VMs', hvDrills: 'DR drills',
     ok: 'Protected', none: 'Nothing protected yet', degraded: 'Site link degraded', down: 'Sites disconnected',
     errors: (n: number) => `${n} replication ${n === 1 ? 'error' : 'errors'}`,
   },
@@ -211,7 +213,13 @@ export default function SiteRecoveryPage() {
     // MOAVI: VMware · XCP-ng 에서 Proxmox 로 복제한 VM — Ceph 사이트 없이도 씀 (따로 묶음: 위 보호·복구가 막혀도 열림)
     {
       key: 'hypervisor', label: M.hypervisor, icon: 'ri-shield-flash-line',
-      tabs: [{ value: 6, icon: 'ri-shield-flash-line', label: M.hypervisor }],
+      // 기존 보호(대시보드 · 복제 · 스냅샷)처럼 나눔
+      tabs: [
+        { value: 6, icon: 'ri-dashboard-line', label: M.hvDashboard },
+        { value: 7, icon: 'ri-shield-check-line', label: M.hvGroups },
+        { value: 8, icon: 'ri-flask-line', label: M.hvTests },
+        { value: 9, icon: 'ri-calendar-check-line', label: M.hvDrills },
+      ],
     },
     {
       key: 'recover', label: M.recover, icon: 'ri-first-aid-kit-line',
@@ -829,10 +837,10 @@ export default function SiteRecoveryPage() {
           value={tab}
           onChange={v => {
             // Recovery remains usable during a site outage.
-            if (!canAccessRecovery && v !== 5 && v !== 6) return
+            if (!canAccessRecovery && v !== 5 && v < 6) return
             setTab(v)
           }}
-          actions={canAccessRecovery && tab !== 6 ? (
+          actions={canAccessRecovery && tab < 6 ? (
             <>
             <Button
               variant='outlined'
@@ -855,10 +863,10 @@ export default function SiteRecoveryPage() {
             </>
           ) : undefined}
         >
-        {tab !== 6 && discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
+        {tab < 6 && discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
         {operationError && <Alert severity='error' onClose={() => setOperationError(null)}>{operationError}</Alert>}
-        {tab !== 6 && discoveryError && <Alert severity='warning'>{t('siteRecovery.discoveryError')}</Alert>}
-        {tab !== 6 && !discoveryLoading && !discoveryError && !canCreateProtection && (
+        {tab < 6 && discoveryError && <Alert severity='warning'>{t('siteRecovery.discoveryError')}</Alert>}
+        {tab < 6 && !discoveryLoading && !discoveryError && !canCreateProtection && (
           <Alert severity='info'>
             <Typography variant='subtitle2'>{t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCeph' : 'siteRecovery.noCeph')}</Typography>
             {t(connections.some(connection => connection.engines.length) ? 'siteRecovery.oneCephDesc' : 'siteRecovery.noCephDesc')}
@@ -934,7 +942,7 @@ export default function SiteRecoveryPage() {
           <SimulationTab connections={connections} isEnterprise={isEnterprise} />
         )}
 
-        {tab === 6 && <MoaviDrTab />}
+        {tab >= 6 && tab <= 9 && <MoaviDrTab view={(['dashboard', 'groups', 'tests', 'drills'] as const)[tab - 6]} />}
 
         </MoaviEnterpriseModule>
 
