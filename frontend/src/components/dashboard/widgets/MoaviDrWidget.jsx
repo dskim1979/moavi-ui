@@ -2,7 +2,7 @@
 
 // MOAVI '다른 하이퍼바이저 DR' 위젯 — 기존 '사이트 복구'(SRM) 위젯과 같은 모양
 //  머리: 이름 · 상태 칩 → 보호 점수 링(RPO 준수 50% · 마지막 훈련 30% · 오류 20%) → RPO 준수 · 훈련 통과 → 복제 · 복제 중 · 오류
-//  자료: /api/v1/moavi/dr?summary=1 (VMware · XCP-ng 에서 Proxmox 로 복제한 VM). 누르면 사이트 복구 > 다른 하이퍼바이저 보호로. Enterprise 전용
+//  자료: /api/v1/moavi/dr?summary=1 (VMware · XCP-ng 에서 Proxmox 로 복제한 VM). 누르면 사이트 복구 > VMware → Proxmox DR 로. Enterprise 전용
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/dashboard/widgets/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import React from 'react'
@@ -19,12 +19,12 @@ import { widgetColors } from './themeColors'
 
 const TEXT = {
   ko: {
-    title: '다른 하이퍼바이저 DR', score: '보호 점수', healthy: '정상', attention: '주의 필요', critical: '위험',
+    title: 'VMware → Proxmox DR', score: '보호 점수', healthy: '정상', attention: '주의 필요', critical: '위험',
     rpo: 'RPO 준수', drill: '훈련', replicas: '복제', syncing: '복제 중', errors: '오류',
     ok: '정상', warn: '주의', bad: '오류', noJobs: '보호 중인 VM 이 없습니다', open: '사이트 복구에서 보기',
   },
   en: {
-    title: 'Hypervisor DR', score: 'Protection score', healthy: 'Healthy', attention: 'Needs attention', critical: 'Critical',
+    title: 'VMware → Proxmox DR', score: 'Protection score', healthy: 'Healthy', attention: 'Needs attention', critical: 'Critical',
     rpo: 'RPO', drill: 'Drill', replicas: 'Replicas', syncing: 'Syncing', errors: 'Errors',
     ok: 'Healthy', warn: 'Attention', bad: 'Error', noJobs: 'No protected VMs', open: 'Open in Site Recovery',
   },

@@ -725,7 +725,7 @@
       "other": "기타"
     },
     "widgetNames": {
-      "moaviDr": "다른 하이퍼바이저 DR",
+      "moaviDr": "VMware → Proxmox DR",
       "moaviVmHealth": "VM 상태 현황",
       "moaviHardware": "하드웨어 상태",
       "moaviGpu": "GPU 모니터링",

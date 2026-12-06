@@ -70,14 +70,16 @@ const fetcher = (url: string) => fetch(url).then(res => {
 // MOAVI: 엔터프라이즈 모듈 셸의 업무 묶음·상태 문구
 const MOAVI_SR_TEXT = {
   ko: {
-    protect: '보호', recover: '복구', verify: '검증', hypervisor: '다른 하이퍼바이저 보호',
-    hvDashboard: '대시보드', hvGroups: '보호 그룹 · 복제', hvTests: '테스트 VM', hvDrills: 'DR 훈련',
+    clusterDr: 'Proxmox 클러스터 간 DR', hypervisor: 'VMware → Proxmox DR', subtitle: 'Proxmox 클러스터 간 복제와 VMware → Proxmox 재해 복구',
+    overview: '현황', jobs: '복제 작업', points: '복원 지점', plans: '복구 계획', emergency: '긴급 복구', simulation: '장애 시뮬레이션',
+    hvGroups: '보호 대상', hvTests: '테스트 VM', hvDrills: 'DR 훈련',
     ok: '보호 정상', none: '보호 대상 없음', degraded: '사이트 연결 불안정', down: '사이트 연결 끊김',
     errors: (n: number) => `복제 오류 ${n}건`,
   },
   en: {
-    protect: 'Protect', recover: 'Recover', verify: 'Validate', hypervisor: 'Other hypervisors',
-    hvDashboard: 'Dashboard', hvGroups: 'Groups · replicas', hvTests: 'Test VMs', hvDrills: 'DR drills',
+    clusterDr: 'Cluster-to-cluster DR', hypervisor: 'VMware → Proxmox DR', subtitle: 'Replication between Proxmox clusters and VMware → Proxmox disaster recovery',
+    overview: 'Overview', jobs: 'Replication jobs', points: 'Restore points', plans: 'Recovery plans', emergency: 'Emergency recovery', simulation: 'Failure simulation',
+    hvGroups: 'Protected VMs', hvTests: 'Test VMs', hvDrills: 'DR drills',
     ok: 'Protected', none: 'Nothing protected yet', degraded: 'Site link degraded', down: 'Sites disconnected',
     errors: (n: number) => `${n} replication ${n === 1 ? 'error' : 'errors'}`,
   },
@@ -157,10 +159,10 @@ export default function SiteRecoveryPage() {
 
   // Page title (MOAVI: 다른 화면과 같이 앱 바 — 엔터프라이즈 셸은 제목을 다시 그리지 않음)
   useEffect(() => {
-    setPageInfo(t('siteRecovery.title'), t('siteRecovery.subtitle'), 'ri-shield-star-line')
+    setPageInfo(t('siteRecovery.title'), M.subtitle, 'ri-shield-star-line') // MOAVI: 클러스터 간 · VMware → Proxmox 두 가지
 
     return () => setPageInfo('', '', '')
-  }, [setPageInfo, t])
+  }, [setPageInfo, t, M.subtitle])
 
   // Error count for badge
   const errorCount = useMemo(() =>
@@ -184,7 +186,7 @@ export default function SiteRecoveryPage() {
 
   useEffect(() => {
     if (!discoveryLoading && !jobsLoading && !plansLoading && !healthLoading && !tabInitialized) {
-      // MOAVI: ?tab=hypervisor (대시보드 위젯·인벤토리의 복제 탭에서) 이면 다른 하이퍼바이저 보호부터
+      // MOAVI: ?tab=hypervisor (대시보드 위젯·인벤토리의 복제 탭에서) 이면 VMware → Proxmox DR 부터
       const wantHv = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'hypervisor'
       if (wantHv) setTab(6)
       else if (!canAccessRecovery) setTab(5)
@@ -192,45 +194,37 @@ export default function SiteRecoveryPage() {
     }
   }, [discoveryLoading, jobsLoading, plansLoading, healthLoading, canAccessRecovery, tabInitialized])
 
-  // MOAVI: 보호(대시보드·복제·스냅샷) · 복구(복구 계획·긴급 DR) · 검증(시뮬레이션) — 탭 번호는 원래 그대로
+  // MOAVI: 복제하는 쪽에 따라 두 묶음 — 'Proxmox 클러스터 간 DR'(Ceph·ZFS, 원래의 보호·복구·검증) · 'VMware → Proxmox DR'(다른 하이퍼바이저)
+  //  탭 번호는 원래 그대로 (0~5 클러스터 간, 6~9 VMware 등 → Proxmox)
   const moduleGroups: MoaviModuleGroup[] = [
     {
-      key: 'protect', label: M.protect, icon: 'ri-shield-check-line',
+      key: 'cluster', label: M.clusterDr, icon: 'ri-git-repository-line',
       tabs: [
-        { value: 0, icon: 'ri-dashboard-line', label: t('siteRecovery.tabs.dashboard'), disabled: !canAccessRecovery },
+        { value: 0, icon: 'ri-dashboard-line', label: M.overview, disabled: !canAccessRecovery },
         {
           value: 1, icon: 'ri-refresh-line', disabled: !canAccessRecovery,
           label: (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              {t('siteRecovery.tabs.replication')}
+              {M.jobs}
               {errorCount > 0 && <Chip size='small' label={errorCount} color='error' sx={{ height: 18, fontSize: '0.65rem' }} />}
             </Box>
           ),
         },
-        { value: 2, icon: 'ri-camera-line', label: t('siteRecovery.tabs.snapshots'), disabled: !canAccessRecovery },
+        { value: 2, icon: 'ri-history-line', label: M.points, disabled: !canAccessRecovery },
+        { value: 3, icon: 'ri-file-shield-2-line', label: M.plans, disabled: !canAccessRecovery },
+        { value: 4, icon: 'ri-alarm-warning-line', label: M.emergency, disabled: !canAccessRecovery },
+        { value: 5, icon: 'ri-flask-line', label: M.simulation },
       ],
     },
-    // MOAVI: VMware · XCP-ng 에서 Proxmox 로 복제한 VM — Ceph 사이트 없이도 씀 (따로 묶음: 위 보호·복구가 막혀도 열림)
+    // VMware(·XCP-ng) 에서 Proxmox 로 복제한 VM — Ceph 사이트 없이도 씀
     {
       key: 'hypervisor', label: M.hypervisor, icon: 'ri-shield-flash-line',
-      // 기존 보호(대시보드 · 복제 · 스냅샷)처럼 나눔
       tabs: [
-        { value: 6, icon: 'ri-dashboard-line', label: M.hvDashboard },
+        { value: 6, icon: 'ri-dashboard-line', label: M.overview },
         { value: 7, icon: 'ri-shield-check-line', label: M.hvGroups },
-        { value: 8, icon: 'ri-flask-line', label: M.hvTests },
+        { value: 8, icon: 'ri-test-tube-line', label: M.hvTests },
         { value: 9, icon: 'ri-calendar-check-line', label: M.hvDrills },
       ],
-    },
-    {
-      key: 'recover', label: M.recover, icon: 'ri-first-aid-kit-line',
-      tabs: [
-        { value: 3, icon: 'ri-file-shield-2-line', label: t('siteRecovery.tabs.recoveryPlans'), disabled: !canAccessRecovery },
-        { value: 4, icon: 'ri-alarm-warning-line', label: t('siteRecovery.tabs.emergencyDR'), disabled: !canAccessRecovery },
-      ],
-    },
-    {
-      key: 'verify', label: M.verify, icon: 'ri-test-tube-line',
-      tabs: [{ value: 5, icon: 'ri-flask-line', label: t('siteRecovery.tabs.simulation') }],
     },
   ]
 
@@ -832,7 +826,7 @@ export default function SiteRecoveryPage() {
         ))}
         <MoaviEnterpriseModule
           title={t('siteRecovery.title')}
-          status={moduleStatus}
+          status={tab < 6 ? moduleStatus : undefined} // MOAVI: 상태 칩은 클러스터 간 DR 묶음에서만
           groups={moduleGroups}
           value={tab}
           onChange={v => {

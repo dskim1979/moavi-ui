@@ -725,7 +725,7 @@
       "other": "Other"
     },
     "widgetNames": {
-      "moaviDr": "Hypervisor DR",
+      "moaviDr": "VMware → Proxmox DR",
       "moaviVmHealth": "VM Status",
       "moaviHardware": "Hardware Health",
       "moaviGpu": "GPU Monitoring",

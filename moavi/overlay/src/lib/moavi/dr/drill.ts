@@ -130,7 +130,7 @@ async function drillMail(group: DrGroup, results: DrillResult[], error: string |
     const subject = `[MOAVI] DR 훈련 실패 — ${group.name}`
     const lead = `보호 그룹 '${group.name}' 의 DR 훈련이 실패했습니다.${error ? ` 원인: ${error}` : ''} 복제본은 그대로이며 복제는 계속됩니다.`
     await sendMail(mail.smtp, mail.recipients, subject,
-      `<p>${lead}</p><table border="1" cellpadding="4" cellspacing="0"><tr><th>VM</th><th>결과</th><th>메모</th></tr>${rows}</table><p>MOAVI 사이트 복구 &gt; 다른 하이퍼바이저 보호에서 확인하세요.</p>`,
+      `<p>${lead}</p><table border="1" cellpadding="4" cellspacing="0"><tr><th>VM</th><th>결과</th><th>메모</th></tr>${rows}</table><p>MOAVI 사이트 복구 &gt; VMware → Proxmox DR 에서 확인하세요.</p>`,
       `${lead}\n\n${results.map(r => `${r.vmName}: ${r.ok ? '통과' : '실패'} ${r.note ?? ''}`).join('\n')}`)
   } catch (e: any) {
     console.error('[dr] mail failed:', String(e?.message || e))

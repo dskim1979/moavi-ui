@@ -981,14 +981,14 @@ patch(FE / "src/components/dashboard/widgetRegistry.js", [
      r"\1const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI\n",
      "const MoaviDrWidget"),
     (r"(  'site-recovery': \{\n)",
-     r"  // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)\n  'moavi-dr': {\n    type: 'moavi-dr',\n    name: 'Hypervisor DR',\n"
+     r"  // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)\n  'moavi-dr': {\n    type: 'moavi-dr',\n    name: 'VMware → Proxmox DR',\n"
      r"    description: 'Protection of VMware and XCP-ng VMs replicated to Proxmox: RPO, drills, test VMs',\n    icon: 'ri-shield-flash-line',\n    category: 'automation',\n"
      r"    defaultSize: { w: 4, h: 4 },\n    minSize: { w: 3, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
      r"    noContainer: true,\n    requiresInfraScope: true,\n    component: MoaviDrWidget,\n  },\n\1",
      "'moavi-dr': {"),
 ])
-for lang, name, desc in (("ko.json", "다른 하이퍼바이저 DR", "VMware·XCP-ng 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM"),
-                         ("en.json", "Hypervisor DR", "VMware and XCP-ng VMs replicated to Proxmox: RPO, DR drills and test VMs")):
+for lang, name, desc in (("ko.json", "VMware → Proxmox DR", "VMware·XCP-ng 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM"),
+                         ("en.json", "VMware → Proxmox DR", "VMware and XCP-ng VMs replicated to Proxmox: RPO, DR drills and test VMs")):
     patch(FE / "src/messages" / lang, [
         (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviDr": "{name}",\n\2', '"moaviDr": "' + name),
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviDr": "{desc}",\n\2', '"moaviDr": "' + desc),

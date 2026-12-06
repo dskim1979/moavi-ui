@@ -1,6 +1,6 @@
 'use client'
 
-// MOAVI 사이트 복구 > '다른 하이퍼바이저 보호' 탭 — VMware · XCP-ng 에서 Proxmox 로 복제한 VM 의 DR
+// MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware · XCP-ng 에서 Proxmox 로 복제한 VM 의 DR
 //  ① 보호 그룹: VM 을 묶어 같은 예약 · 켜는 순서 · 훈련 설정 / 그룹 없는 복제도 보임
 //  ② 테스트 VM: 복제본에서 사본을 떠 켬 (새 MAC · 격리망 · 자동 삭제 · IP·호스트 이름 바꾸기) — 복제는 계속
 //     운영으로 전환: 테스트 VM 을 복제본에서 떼어 운영 VM 으로
@@ -85,7 +85,7 @@ const TXT = {
     state: { creating: '만드는 중', ready: '준비됨', promoting: '운영 전환 중', promoted: '운영 VM', removing: '지우는 중', removed: '지워짐', failed: '실패' } as Record<string, string>,
     phase: { queued: '대기', create: 'VM 만들기', wait_replica: '복제 끝나길 기다림', clone: '사본 뜨기', convert: '게스트 변환', identity: 'IP·이름 넣기', attach: '디스크 연결', start: '켜기', running: '켜짐', stopped: '꺼짐', remove: '지우기', detach: '복제본에서 떼기', configure: '구성', qcow2: 'qcow2 로 옮기기' } as Record<string, string>,
     noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '\'VM 보호 추가\' 로 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 골라 복제를 시작하세요.',
-    needLicense: '다른 하이퍼바이저 보호(복제 · 테스트 VM · DR 훈련)는 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
+    needLicense: 'VMware → Proxmox DR(복제 · 테스트 VM · DR 훈련)은 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
     cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
     // 테스트 VM 창
     tTitle: (n: string) => `테스트 VM 만들기 — ${n}`, tGroupTitle: (n: string) => `테스트 VM 만들기 — ${n} (그룹 전체)`,
@@ -673,7 +673,7 @@ function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose:
 
 export type DrView = 'dashboard' | 'groups' | 'tests' | 'drills' | 'all'
 
-/** 사이트 복구의 '다른 하이퍼바이저 보호' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
+/** 사이트 복구의 'VMware → Proxmox DR' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
 export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const ko = useLocale() !== 'en'

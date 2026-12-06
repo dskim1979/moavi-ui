@@ -504,7 +504,7 @@ export const WIDGET_REGISTRY = {
   // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)
   'moavi-dr': {
     type: 'moavi-dr',
-    name: 'Hypervisor DR',
+    name: 'VMware → Proxmox DR',
     description: 'Protection of VMware and XCP-ng VMs replicated to Proxmox: RPO, drills, test VMs',
     icon: 'ri-shield-flash-line',
     category: 'automation',
