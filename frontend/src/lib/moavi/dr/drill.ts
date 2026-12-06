@@ -218,7 +218,9 @@ export async function startDrScheduler(): Promise<void> {
   let n = 0
   G.__moaviDrTimer = setInterval(() => {
     void drTick()
-    if (++n % 10 === 0) void promotedSweep()
+    // Proxmox 화면에서 예비본 VM 을 지운 복제 — 2분마다 확인해 끝냄 (VMware VM 의 복제 탭에서 사라지게)
+    if (++n % 2 === 0) void import('@/lib/migration/warm/replica').then(m => m.sweepDeletedReplicaTargets()).catch(e => console.error('[dr] deleted replica sweep failed:', e))
+    if (n % 10 === 0) void promotedSweep()
   }, 60_000)
   G.__moaviDrTimer.unref?.()
 }

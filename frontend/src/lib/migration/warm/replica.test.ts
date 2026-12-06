@@ -16,7 +16,12 @@ vi.mock("../start-job", async () => {
   return { startMigrationJob: vi.fn(async () => { started.tenants.push(backgroundTenantId()) }) }
 })
 
+const pve = vi.hoisted(() => ({ resources: [] as any[] | Error }))
+vi.mock("@/lib/connections/getConnection", () => ({ getConnectionById: vi.fn(async (id: string) => ({ id, baseUrl: "https://pve:8006" })) }))
+vi.mock("@/lib/proxmox/client", () => ({ pveFetch: vi.fn(async () => { if (pve.resources instanceof Error) throw pve.resources; return pve.resources }) }))
+
 import { sweepOrphanedMigrationJobs } from "../orphan-sweep"
+import { endReplicasOfDeletedTarget, sweepDeletedReplicaTargets } from "./replica"
 import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaResumeScheduled, mapExistingBlockVolume, resumeReplicaJob, resumeReplicaJobs, saveReplicaState } from "./replica"
 
 const state = { version: 1, targetVmid: 9103, disks: [{ deviceKey: 2000, volumeId: "ceph:vm-9103-disk-0", storage: "ceph", changeId: "52 aa/7", capacityBytes: 1 << 30 }], vmConfig: { name: "erp" }, cbtEnabledByUs: true }
@@ -88,5 +93,36 @@ describe("replica", () => {
   it("refuses a volume that is gone", async () => {
     ssh.executeSSH.mockResolvedValue({ success: false, output: "no such volume" })
     await expect(mapExistingBlockVolume("pve", "10.0.0.1", "lvm:vm-9103-disk-0")).rejects.toThrow(/not found/)
+  })
+
+  it("ends the replica whose Proxmox replica VM was deleted, and only that one", async () => {
+    const cfg = (vmid: number) => ({ replica: true, targetConnectionId: "pve", replicaState: { ...state, targetVmid: vmid } })
+    const a = await seed({ targetVmid: 9103, config: cfg(9103) })
+    const b = await seed({ sourceVmId: "vm-2", targetVmid: 9104, config: cfg(9104) })
+    expect(await endReplicasOfDeletedTarget({ tenantId: "default", connectionId: "pve", vmid: 9103, how: "moavi" })).toEqual([a.id])
+    const ra = await prismaTest.migrationJob.findUnique({ where: { id: a.id } })
+    expect(ra?.status).toBe("cancelled")
+    expect((ra?.config as any).replicaTargetDeleted.how).toBe("moavi")
+    expect((await prismaTest.migrationJob.findUnique({ where: { id: b.id } }))?.status).toBe("delta_sync")
+    // 다른 클러스터의 같은 번호는 건드리지 않음
+    expect(await endReplicasOfDeletedTarget({ tenantId: "default", connectionId: "other", vmid: 9104, how: "moavi" })).toEqual([])
+  })
+
+  it("ends a replica whose VM is gone from Proxmox only after two checks in a row, never when Proxmox is unreachable", async () => {
+    const a = await seed({ targetVmid: 9103, config: { replica: true, targetConnectionId: "pve", replicaState: state } })
+    pve.resources = new Error("unreachable")
+    expect(await sweepDeletedReplicaTargets()).toBe(0)
+    pve.resources = [{ vmid: 100 }]
+    expect(await sweepDeletedReplicaTargets()).toBe(0)       // 첫 번째: 아직 끝내지 않음
+    expect((await prismaTest.migrationJob.findUnique({ where: { id: a.id } }))?.status).toBe("delta_sync")
+    expect(await sweepDeletedReplicaTargets()).toBe(1)       // 두 번째 잇달아 없음 → 끝냄
+    expect((await prismaTest.migrationJob.findUnique({ where: { id: a.id } }))?.status).toBe("cancelled")
+  })
+
+  it("keeps a replica whose VM is still there", async () => {
+    const a = await seed({ targetVmid: 9103, config: { replica: true, targetConnectionId: "pve", replicaState: state } })
+    pve.resources = [{ vmid: 9103 }]
+    await sweepDeletedReplicaTargets(); await sweepDeletedReplicaTargets()
+    expect((await prismaTest.migrationJob.findUnique({ where: { id: a.id } }))?.status).toBe("delta_sync")
   })
 })

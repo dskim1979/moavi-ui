@@ -108,6 +108,17 @@ async function handler(
     // A guest created later with the same vmid must not inherit these addresses.
     deleteGuestIpEntry(id, guestKey(type, vmid))
 
+    // MOAVI: Proxmox 로 복제의 예비본 VM(또는 사이트 복구 테스트 VM)을 지웠으면 그 복제를 끝냄 — VMware VM 의 복제 탭에서 사라지게
+    if (type === 'qemu') {
+      try {
+        const { endReplicasOfDeletedTarget } = await import('@/lib/migration/warm/replica')
+        const { getCurrentTenantId } = await import('@/lib/tenant')
+        await endReplicasOfDeletedTarget({ tenantId: await getCurrentTenantId(), connectionId: id, vmid: Number(vmid), how: 'moavi' })
+      } catch (err: any) {
+        console.warn(`[vm-delete] replica end failed for ${vmid}: ${err?.message || err}`)
+      }
+    }
+
     // roadmap#192: out of every cached inventory now, so a reload during or
     // after the destroy task never brings it back. No Proxmox call.
     forgetCachedGuest(id, type, vmid)

@@ -377,6 +377,80 @@ async function replicaMail(job: any, name: string, run: ReplicaRun, what: "faile
 }
 
 /**
+ * Proxmox 쪽 예비본 VM 이 지워진 복제를 끝냄 (MOAVI 에서 지웠든 Proxmox 화면에서 지웠든)
+ *  지워진 예비본으로는 장애 시 켜기도 다음 복제도 할 수 없으므로 '다시 시도 대기' 로 남겨 두지 않음
+ *  볼륨은 건드리지 않음 (VM 번호가 이미 다른 VM 에 쓰였을 수 있음). XCP-ng 는 원본 풀의 기준 스냅샷·CBT 정리
+ *  사이트 복구의 테스트 VM 이 지워진 것이면 그 기록도 '지워짐' 으로
+ */
+export async function endReplicasOfDeletedTarget(a: { tenantId: string; connectionId: string; vmid: number; how: "moavi" | "proxmox" }): Promise<string[]> {
+  const prisma = getTenantPrisma(a.tenantId)
+  const rows = await prisma.migrationJob.findMany({ where: { status: { in: NON_TERMINAL } } })
+  const ended: string[] = []
+  for (const j of rows as any[]) {
+    const c = (j.config ?? {}) as Record<string, any>
+    if (c.replica !== true || c.replicaFailover || c.targetConnectionId !== a.connectionId) continue
+    const vmid = Number(j.targetVmid ?? c.replicaState?.targetVmid)
+    if (vmid !== a.vmid) continue
+    const { cancelWarmMigrationJob } = await import("./job-control")
+    cancelWarmMigrationJob(j.id)
+    cancelScheduledReplicaResume(j.id)
+    const msg = a.how === "moavi" ? `The Proxmox replica VM ${vmid} was deleted in MOAVI; the replica ended` : `The Proxmox replica VM ${vmid} no longer exists (deleted in Proxmox); the replica ended`
+    await prisma.migrationJob.update({ where: { id: j.id }, data: { status: "cancelled", currentStep: "cancelled", completedAt: new Date(), config: { ...c, replicaTargetDeleted: { at: new Date().toISOString(), how: a.how } } } }).catch(() => {})
+    await appendLog(j.id, msg, "warn").catch(() => {})
+    try {
+      const { auditResource } = await import("@/lib/audit")
+      await auditResource("delete", "replication", "replica", j.id, j.sourceVmName || j.sourceVmId, { what: "replica VM deleted", vmid, how: a.how }, "success")
+    } catch { /* 감사 기록이 없어도 끝냄 */ }
+    void releaseReplicaSource(j.id, a.tenantId).catch(() => {})
+    ended.push(j.id)
+  }
+  // 사이트 복구 테스트 VM 이 지워진 것
+  try {
+    const { prisma: base } = await import("@/lib/db/prisma")
+    await (base as any).$executeRawUnsafe(`UPDATE moavi_dr_tests SET state = 'removed', phase = NULL, error = $3 WHERE connection_id = $1 AND vmid = $2 AND state IN ('ready', 'failed')`,
+      a.connectionId, a.vmid, a.how === "moavi" ? "Deleted in MOAVI" : "Deleted in Proxmox")
+  } catch { /* 표가 아직 없으면 할 일 없음 */ }
+  return ended
+}
+
+// 예비본 VM 이 있는지 주기적으로 (Proxmox 화면에서 지운 것) — 연결마다 한 번 /cluster/resources, 두 번 잇달아 없을 때만 끝냄
+const MISSING = ((globalThis as any).__moaviReplicaMissing ??= new Map<string, number>()) as Map<string, number>
+export async function sweepDeletedReplicaTargets(tenantOf: (job: any) => string = j => j.tenantId || "default"): Promise<number> {
+  const { prisma } = await import("@/lib/db/prisma")
+  const rows = await (prisma as any).migrationJob.findMany({ where: { status: { in: NON_TERMINAL } }, select: { id: true, config: true, targetVmid: true, tenantId: true } })
+  const byConn = new Map<string, any[]>()
+  for (const j of rows as any[]) {
+    const c = (j.config ?? {}) as Record<string, any>
+    if (c.replica !== true || c.replicaFailover || !hasReplicaCopy(c)) continue
+    const list = byConn.get(c.targetConnectionId) ?? []
+    list.push(j)
+    byConn.set(c.targetConnectionId, list)
+  }
+  let n = 0
+  for (const [connId, jobs] of byConn) {
+    let vmids: Set<number>
+    try {
+      // 요청 밖(예약 작업)에서 부르므로 테넌트를 백그라운드로
+      const res = await runWithBackgroundTenant(tenantOf(jobs[0]), async () => pveFetch<any[]>(await getConnectionById(connId) as any, "/cluster/resources?type=vm"))
+      if (!Array.isArray(res)) continue
+      vmids = new Set(res.map(r => Number(r.vmid)))
+    } catch {
+      continue // 대상에 닿지 않으면 판단하지 않음
+    }
+    for (const j of jobs) {
+      const vmid = Number(j.targetVmid ?? (j.config as any)?.replicaState?.targetVmid)
+      if (!vmid || vmids.has(vmid)) { MISSING.delete(j.id); continue }
+      const misses = (MISSING.get(j.id) ?? 0) + 1
+      MISSING.set(j.id, misses)
+      if (misses < 2) continue
+      MISSING.delete(j.id)
+      n += (await endReplicasOfDeletedTarget({ tenantId: tenantOf(j), connectionId: connId, vmid, how: "proxmox" })).length
+    }
+  }
+  return n
+}
+
+/**
  * 돌고 있지 않은 XCP-ng 복제를 끝낼 때 원본 풀에 남긴 기준 스냅샷을 지우고, 우리가 켠 CBT 를 끔 (최선을 다해, 실패는 기록만)
  *  VMware 복제는 패스 사이에 스냅샷을 남기지 않으므로 할 일 없음
  */
