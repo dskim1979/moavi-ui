@@ -1,0 +1,43 @@
+# MOAVI 온라인 매뉴얼 — moavi/docs 를 MkDocs(Material)로 만들어 GitHub Pages 에 올림
+#  주소: https://dskim1979.github.io/moavi-ui/  (main 에 매뉴얼이 바뀌면 자동, 또는 손으로 실행)
+name: moavi-manual
+
+on:
+  push:
+    branches: [main]
+    paths: ['moavi/docs/**', 'mkdocs.yml', '.github/workflows/moavi-manual.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: moavi-manual
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install mkdocs-material==9.5.49
+      - run: mkdocs build --site-dir _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

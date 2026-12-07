@@ -1,0 +1,89 @@
+# MOAVI 온라인 매뉴얼 — MkDocs(Material) 로 GitHub Pages 에 올림 (.github/workflows/moavi-manual.yml)
+# 원고: moavi/docs/ (매뉴얼은 moavi/docs/manual/, 기존 기능 문서도 함께)
+site_name: MOAVI 사용자 매뉴얼
+site_description: MOAVI — Proxmox VE 통합 관리 (주)매커스시스템즈
+site_url: https://dskim1979.github.io/moavi-ui/
+repo_url: https://github.com/dskim1979/moavi-ui
+repo_name: dskim1979/moavi-ui
+edit_uri: edit/main/moavi/docs/
+docs_dir: moavi/docs
+copyright: © MAKUS SYSTEMS Co., Ltd. — 화면 코드는 AGPL-3.0 (Based on ProxCenter)
+
+theme:
+  name: material
+  language: ko
+  logo: assets/manual/logo.svg
+  favicon: assets/manual/logo.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle: { icon: material/weather-night, name: 어두운 화면 }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle: { icon: material/weather-sunny, name: 밝은 화면 }
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+plugins:
+  - search:
+      lang: [ko, en]
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      # 한글 제목도 앵커가 생기게 (예: install.md#인증서와-접속-주소)
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - 처음: index.md
+  - 시작하기:
+      - 설치: manual/install.md
+      - 첫 설정: manual/getting-started.md
+      - 판과 라이선스: manual/editions.md
+      - 설치 요구 사항 · 방화벽 포트: requirements.md
+  - 화면별 사용법:
+      - 대시보드: manual/dashboard.md
+      - 자원 관리: manual/resources.md
+      - 다른 하이퍼바이저: manual/hypervisors.md
+      - 이관: manual/migration.md
+      - 백업: manual/backup.md
+      - 사이트 복구 · DR: manual/site-recovery.md
+      - 모니터링 · 알림: manual/monitoring.md
+      - 보고서: manual/reports.md
+      - 자동화 · 최적화: manual/automation.md
+      - AI 운영 도우미: manual/ai.md
+      - 보안 · 계정: manual/security.md
+      - 설정: manual/settings.md
+  - 기능 안내서:
+      - GPU 관리: gpu-management.md
+      - GPU 호스트 준비: gpu-setup-guide.md
+      - 하드웨어 감시: hardware-monitoring.md
+      - VM 상태 점검: vm-health.md
+      - 공유 스토리지 마법사: shared-storage-wizard.md
+      - Pure Storage 연동: pure-storage-mcp.md
+      - 지원 번들: support-bundle.md
+  - 문제 해결: manual/troubleshooting.md
+  - MOAVI 와 ProxCenter: about-moavi.md
