@@ -47,6 +47,11 @@ VMware·Hyper-V·Nutanix·XCP-ng 의 VM 을 Proxmox VE 로 옮기고(이관), Pr
 
 ## VM 하나 이관하기
 
+<figure markdown="span">
+  ![Proxmox 이관 창 — 원본 VM, 대상 노드·스토리지·네트워크, 이관 방식](../assets/manual/screens/migration.webp){ loading=lazy }
+  <figcaption>Proxmox 이관 창 — 원본 VM, 대상 노드·스토리지·네트워크, 이관 방식</figcaption>
+</figure>
+
 1. **자원 관리** > **인벤토리** 트리에서 원본 VM 을 마우스 오른쪽 버튼으로 누르고 **Proxmox 로 이관 (서비스 옮김)** 을 고릅니다. VM 화면의 **Proxmox 이관** 탭이 열립니다.
 2. **Proxmox로 마이그레이션**을 누릅니다.
 3. 창에서 다음을 고릅니다.

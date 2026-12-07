@@ -19,6 +19,11 @@
 
 ## 하드웨어 상태 {#하드웨어-상태}
 
+<figure markdown="span">
+  ![하드웨어 상태 — BMC 서버, UPS, 디스크 수명, 지난 기록](../assets/manual/screens/hardware.webp){ loading=lazy }
+  <figcaption>하드웨어 상태 — BMC 서버, UPS, 디스크 수명, 지난 기록</figcaption>
+</figure>
+
 **모니터링·보고 > 하드웨어 상태** 화면은 Proxmox 가 알려 주지 않는 서버 하드웨어 상태를 한곳에 보여 줍니다.
 
 - **서버 BMC**: 서버 관리 포트(BMC)의 표준 Redfish 로 읽은 온도·팬·전원공급장치·저장 장치·네트워크 링크 상태와 소비 전력
@@ -46,6 +51,11 @@ BMC·UPS 등록과 감시 켜기는 **설정 > 인프라 > 하드웨어(BMC)** �
 - 네트워크 보안의 이상 트래픽 (Enterprise)
 
 ### 알림 화면 구성 {#알림-화면-구성}
+
+<figure markdown="span">
+  ![알림 — 발생 추이 그림과 알림 목록(확인·해결·삭제 단추)](../assets/manual/screens/alerts.webp){ loading=lazy }
+  <figcaption>알림 — 발생 추이 그림과 알림 목록(확인·해결·삭제 단추)</figcaption>
+</figure>
 
 맨 위 제목 옆에 지금 상태(**긴급 n** / **주의 n** / **조용함**)가 표시되고, 아래에 세 묶음이 있습니다.
 
@@ -143,6 +153,11 @@ BMC·UPS 등록과 감시 켜기는 **설정 > 인프라 > 하드웨어(BMC)** �
 
 ### 통지 채널 연결 (메일·Slack·Teams 등) {#통지-채널-연결-메일SlackTeams-등}
 
+<figure markdown="span">
+  ![설정 > 모니터링 > 알림 — 메일(SMTP)과 통지 채널](../assets/manual/screens/settings-notifications.webp){ loading=lazy }
+  <figcaption>설정 > 모니터링 > 알림 — 메일(SMTP)과 통지 채널</figcaption>
+</figure>
+
 알림을 화면 밖으로 보내려면 **설정 > 모니터링 > 알림**에서 설정합니다.
 
 1. **SMTP 구성**에서 메일 서버(**SMTP 서버**·**SMTP 포트**·**연결 보안**·**발신자 이메일** 등)를 넣고 **연결 테스트**로 확인합니다.
@@ -154,6 +169,11 @@ BMC·UPS 등록과 감시 켜기는 **설정 > 인프라 > 하드웨어(BMC)** �
 
 ## 이벤트 {#이벤트}
 
+<figure markdown="span">
+  ![이벤트 — Proxmox 작업과 로그](../assets/manual/screens/events.webp){ loading=lazy }
+  <figcaption>이벤트 — Proxmox 작업과 로그</figcaption>
+</figure>
+
 **모니터링·보고 > 이벤트** 화면은 연결한 Proxmox 의 작업(시작·종료·마이그레이션·백업 등)과 로그를 시간순으로 보여 줍니다.
 
 - 위쪽의 **최근** / **보관** 단추로 보기를 바꿉니다.
@@ -164,6 +184,11 @@ BMC·UPS 등록과 감시 켜기는 **설정 > 인프라 > 하드웨어(BMC)** �
 특정 이벤트로 알림을 받고 싶으면 [알림의 규칙](#규칙-만들기)을 만드세요.
 
 ## 변경 추적 {#변경-추적}
+
+<figure markdown="span">
+  ![변경 추적 — 시간대별 변경 수와 변경 기록](../assets/manual/screens/changes.webp){ loading=lazy }
+  <figcaption>변경 추적 — 시간대별 변경 수와 변경 기록</figcaption>
+</figure>
 
 **모니터링·보고 > 변경 추적** 화면은 Proxmox 인프라에서 생긴 구성 변경을 기록합니다. 무엇이, 언제, 누구에 의해 바뀌었는지 확인할 때 씁니다.
 
@@ -179,6 +204,11 @@ BMC·UPS 등록과 감시 켜기는 **설정 > 인프라 > 하드웨어(BMC)** �
 3. 같은 창의 **모든 변경 기록 삭제**는 기록 전체를 지웁니다. 되돌릴 수 없으니 주의하세요.
 
 ## 작업 센터 {#작업-센터}
+
+<figure markdown="span">
+  ![작업 센터 — 이관·복제·DRS·롤링 업데이트 같은 오래 걸리는 작업](../assets/manual/screens/task-center.webp){ loading=lazy }
+  <figcaption>작업 센터 — 이관·복제·DRS·롤링 업데이트 같은 오래 걸리는 작업</figcaption>
+</figure>
 
 **모니터링·보고 > 작업 센터**는 MOAVI 가 실행하는 오래 걸리는 작업을 한곳에서 지켜보는 화면입니다.
 

@@ -38,6 +38,13 @@ theme:
 plugins:
   - search:
       lang: [ko, en]
+  # 화면 그림을 누르면 크게 보기
+  - glightbox:
+      zoomable: true
+      skip_classes: [no-lightbox]
+
+extra_css:
+  - assets/manual/extra.css
 
 markdown_extensions:
   - admonition

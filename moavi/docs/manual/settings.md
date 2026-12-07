@@ -7,6 +7,11 @@ MOAVI 가 관리할 Proxmox 연결, 라이선스, 알림, 하드웨어 감시, �
 
 ## 화면 구성
 
+<figure markdown="span">
+  ![설정 — 위쪽 묶음(인프라·액세스 및 보안·모니터링·인사이트·개인 설정·시스템)과 그 아래 탭](../assets/manual/screens/settings-connections.webp){ loading=lazy }
+  <figcaption>설정 — 위쪽 묶음(인프라·액세스 및 보안·모니터링·인사이트·개인 설정·시스템)과 그 아래 탭</figcaption>
+</figure>
+
 설정 화면 위쪽에 두 줄의 탭이 있습니다. 윗줄에서 묶음(**인프라**·**액세스 및 보안**·**모니터링**·**인사이트**·**개인 설정**·**시스템**)을 고르면, 아랫줄에 그 묶음의 탭이 나옵니다. 대부분의 탭은 관리자(기본 테넌트의 super admin)에게만 보입니다.
 
 ### 인프라
@@ -137,9 +142,19 @@ MOAVI 는 Proxmox VE API 토큰으로 클러스터에 연결합니다. Proxmox �
 
 ### 알림 임계값
 
+<figure markdown="span">
+  ![설정 > 모니터링 > 알림 임계값](../assets/manual/screens/settings-thresholds.webp){ loading=lazy }
+  <figcaption>설정 > 모니터링 > 알림 임계값</figcaption>
+</figure>
+
 **설정 > 모니터링 > 알림 임계값** 에서 **리소스 사용량**(CPU·메모리·스토리지), **성능 및 복제**, **스냅샷**, **수집 및 정상 복귀**, **네트워크 플로우** 구역별로 **경고**·**심각** 기준을 정하고 **저장** 합니다.
 
 ## 하드웨어(BMC·UPS) {#hardware}
+
+<figure markdown="span">
+  ![설정 > 인프라 > 하드웨어(BMC)](../assets/manual/screens/settings-hardware.webp){ loading=lazy }
+  <figcaption>설정 > 인프라 > 하드웨어(BMC)</figcaption>
+</figure>
 
 ### BMC 등록
 
@@ -241,6 +256,11 @@ MOAVI 관리 서버 2대를 액티브-스탠바이로 둡니다. 주 서버가 �
 **설정 > 시스템 > 플랫폼 상태** (Standard 이상) 에서 MOAVI 자체의 상태를 봅니다. **개요**, **데이터베이스** 보기와 데이터 보존 기간, 그리고 **관리 서버 이중화** 보기가 있습니다.
 
 ## 지원 번들
+
+<figure markdown="span">
+  ![설정 > 시스템 > 지원 번들](../assets/manual/screens/settings-support.webp){ loading=lazy }
+  <figcaption>설정 > 시스템 > 지원 번들</figcaption>
+</figure>
 
 문제가 생겼을 때 기술 지원이 원인을 분석할 수 있도록 MOAVI 상태 정보를 ZIP 하나로 모읍니다. 비밀번호·토큰·키는 모두 가려집니다.
 

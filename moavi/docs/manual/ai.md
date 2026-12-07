@@ -16,6 +16,11 @@
 
 ## AI 서버(LLM) 연결 {#llm}
 
+<figure markdown="span">
+  ![설정 > 인사이트 > 인공지능](../assets/manual/screens/settings-ai.webp){ loading=lazy }
+  <figcaption>설정 > 인사이트 > 인공지능</figcaption>
+</figure>
+
 관리자가 한 번 설정하면 모든 사용자가 AI 운영 도우미를 쓸 수 있습니다.
 
 1. **설정 > 인사이트 > 인공지능** 의 **모델** 하위 탭을 엽니다.
@@ -39,6 +44,11 @@
     OpenAI·Anthropic 같은 클라우드 공급자를 쓰면 노드·클러스터 이름과 상태, VM 이름·ID·사용량, 활성 알림, 채팅 내용이 요청마다 그 회사로 전송됩니다. 보안이 중요한 망에서는 Ollama 같은 사내 LLM 을 쓰세요. 화면의 **AI 공급자에게 전송되는 데이터** 상자에 같은 안내가 나옵니다.
 
 ## AI 운영 도우미 쓰기
+
+<figure markdown="span">
+  ![오른쪽 아래 단추로 여는 AI 운영 도우미 — 추천 질문과 입력 칸](../assets/manual/screens/ai-panel.webp){ loading=lazy }
+  <figcaption>오른쪽 아래 단추로 여는 AI 운영 도우미 — 추천 질문과 입력 칸</figcaption>
+</figure>
 
 1. 화면 오른쪽 아래 ✨ 버튼을 누르면 오른쪽에 **AI 운영 도우미** 패널이 열립니다. 패널을 열어 둔 채 화면을 계속 쓸 수 있습니다.
 2. 질문을 입력하고 Enter 를 누릅니다 (줄바꿈은 Shift+Enter). 처음에는 "지금 인프라에 이상 있는 곳 있어?", "어젯밤 백업 실패한 거 있어?", "사용률 80% 넘는 스토리지 알려줘" 같은 추천 질문이 보입니다.
@@ -66,6 +76,11 @@
 - AI 작업을 모두 막으려면 **MCP 연동 > MOAVI MCP 서버** 의 **보안** 에서 **AI 변경 작업 허용** 을 끄고 **보안 설정 저장** 을 누릅니다. 화면의 AI 운영 도우미와 외부 AI 연결 모두에 적용됩니다.
 
 ## MCP 연동 {#mcp}
+
+<figure markdown="span">
+  ![설정 > 인사이트 > MCP 연동 — Pure Storage 어레이, AI 정기 점검](../assets/manual/screens/settings-mcp.webp){ loading=lazy }
+  <figcaption>설정 > 인사이트 > MCP 연동 — Pure Storage 어레이, AI 정기 점검</figcaption>
+</figure>
 
 기관의 다른 시스템(모니터링·로그·자산관리 등, 예: Zabbix·Grafana·Elasticsearch·NetBox)이 MCP 서버를 제공하면, AI 운영 도우미가 그 시스템도 함께 조회해 원인을 분석합니다.
 

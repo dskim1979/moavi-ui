@@ -26,6 +26,11 @@
 
 ### DRS 화면 구성 {#drs-화면-구성}
 
+<figure markdown="span">
+  ![DRS — 클러스터 균형 점수, 노드별 부하, 이동 권고](../assets/manual/screens/drs.webp){ loading=lazy }
+  <figcaption>DRS — 클러스터 균형 점수, 노드별 부하, 이동 권고</figcaption>
+</figure>
+
 맨 위 제목 옆에 지금 상태(**권고 n건**, **이동 n건 진행 중**, **균형 유지 중**, **DRS 꺼짐**)가 나오고, 오른쪽의 **지금 평가** 단추로 바로 다시 계산합니다. 아래에는 세 묶음이 있습니다.
 
 | 묶음 | 탭 | 내용 |
@@ -112,6 +117,11 @@
 **자동화·최적화 > 네트워크 보안**은 Proxmox 방화벽과 마이크로세그멘테이션(가상서버를 영역으로 나누어 영역 사이 통신을 규칙으로 제한)을 다루고, sFlow 로 모은 트래픽을 분석합니다.
 
 ### 네트워크 보안 화면 구성 {#네트워크-보안-화면-구성}
+
+<figure markdown="span">
+  ![네트워크 보안 — 보안 점수와 영역별 트래픽](../assets/manual/screens/network.webp){ loading=lazy }
+  <figcaption>네트워크 보안 — 보안 점수와 영역별 트래픽</figcaption>
+</figure>
 
 맨 위에 연결(클러스터)을 고르는 목록과 방화벽 상태(예: **방화벽 켜짐 · 들어오기 막음**)가 나옵니다. 아래 네 묶음과 **더보기**가 있습니다.
 
@@ -200,6 +210,11 @@ sFlow 라이선스가 없으면 **트래픽** 묶음에는 **막힌 흐름**만 
 기록이 쌓이기 전에는 이상 트래픽 화면에 "sFlow 기록이 아직 없습니다"가 나옵니다. 평소와 비교하려면 며칠치 기록이 필요합니다.
 
 ## 리소스 {#리소스}
+
+<figure markdown="span">
+  ![리소스 — 인프라 상태 점수와 사용 추세](../assets/manual/screens/resource-analysis.webp){ loading=lazy }
+  <figcaption>리소스 — 인프라 상태 점수와 사용 추세</figcaption>
+</figure>
 
 **자동화·최적화 > 리소스**는 클러스터 자원을 얼마나 쓰고 있고 얼마나 남았는지, 어디를 줄이거나 늘릴지 보는 화면입니다.
 

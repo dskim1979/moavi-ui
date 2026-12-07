@@ -42,6 +42,11 @@ MOAVI 는 **설치본 하나**로 세 가지 판을 제공합니다. 판은 설�
 
 ## 라이선스 활성화
 
+<figure markdown="span">
+  ![설정 > 시스템 > 라이선스 — 판, 노드 수, 기간, 설치 지문](../assets/manual/screens/settings-license.webp){ loading=lazy }
+  <figcaption>설정 > 시스템 > 라이선스 — 판, 노드 수, 기간, 설치 지문</figcaption>
+</figure>
+
 1. **설정 > 라이선스**로 갑니다.
 2. 받은 라이선스 키를 붙여 넣고 활성화합니다. 인터넷 연결이 없어도 됩니다.
 3. 화면에서 판, 노드 수, 기간을 확인합니다.

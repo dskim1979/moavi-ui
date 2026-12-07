@@ -44,6 +44,11 @@ Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM �
 
 ### 등록 절차
 
+<figure markdown="span">
+  ![설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·XCP-ng·Nutanix·Hyper-V 를 골라 등록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
+  <figcaption>설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·XCP-ng·Nutanix·Hyper-V 를 골라 등록</figcaption>
+</figure>
+
 1. **설정** > **인프라** > **연결**로 갑니다.
 2. 위쪽 탭에서 **VMware ESXi**, **XCP-ng**, **Nutanix**, **Hyper-V** 중 하나를 고릅니다.
 3. **추가 ESXi**(또는 **추가 XCP-ng**, **추가 Nutanix**, **추가 Hyper-V**)를 누릅니다.

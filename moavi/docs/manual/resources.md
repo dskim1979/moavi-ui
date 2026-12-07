@@ -13,6 +13,11 @@
 
 ### 화면 구성
 
+<figure markdown="span">
+  ![인벤토리 — 왼쪽 트리에서 클러스터를 고르면 오른쪽에 요약과 성능 그래프](../assets/manual/screens/inventory-cluster.webp){ loading=lazy }
+  <figcaption>인벤토리 — 왼쪽 트리에서 클러스터를 고르면 오른쪽에 요약과 성능 그래프</figcaption>
+</figure>
+
 | 위치 | 내용 |
 |---|---|
 | 왼쪽 트리 | 맨 위 **MOAVI** 줄 아래에 **Proxmox VE** 묶음(클러스터 → 노드 → VM·컨테이너)이 있고, 다른 하이퍼바이저를 등록했으면 그 묶음이 이어집니다. **MOAVI** 안에는 **이관·복제 현황** 줄도 있습니다. |
@@ -22,6 +27,11 @@
 트리의 **MOAVI** 줄을 누르면 Proxmox VE 와 등록한 하이퍼바이저별 요약 카드(호스트·VM·경보 수, CPU·메모리 사용률)가 나옵니다.
 
 ### VM 상세 탭
+
+<figure markdown="span">
+  ![VM 상세 — 위쪽 자원 사용량·콘솔 미리보기, 아래쪽 요약·하드웨어·옵션·이력·백업·스냅샷 탭](../assets/manual/screens/vm-detail.webp){ loading=lazy }
+  <figcaption>VM 상세 — 위쪽 자원 사용량·콘솔 미리보기, 아래쪽 요약·하드웨어·옵션·이력·백업·스냅샷 탭</figcaption>
+</figure>
 
 VM 을 고르면 다음 탭이 보입니다. 권한·VM 종류에 따라 일부 탭은 보이지 않습니다.
 
@@ -40,6 +50,11 @@ VM 을 고르면 다음 탭이 보입니다. 권한·VM 종류에 따라 일부 
 클라우드 이미지(cloud-init)로 바로 만들려면 아래 [템플릿](#템플릿)의 **이미지 카탈로그**를 씁니다.
 
 ### 켜기·끄기 등 전원 작업
+
+<figure markdown="span">
+  ![게스트 목록 보기 — 줄마다 CPU·RAM 사용률과 시작·종료·중지 단추](../assets/manual/screens/inventory-vms.webp){ loading=lazy }
+  <figcaption>게스트 목록 보기 — 줄마다 CPU·RAM 사용률과 시작·종료·중지 단추</figcaption>
+</figure>
 
 1. 트리에서 VM 을 마우스 오른쪽 버튼으로 누릅니다.
 2. 필요한 작업을 고릅니다.
@@ -111,6 +126,11 @@ VM 을 고르면 다음 탭이 보입니다. 권한·VM 종류에 따라 일부 
 
 ## 토폴로지
 
+<figure markdown="span">
+  ![토폴로지 — MOAVI → 클러스터 → 노드 → VM 연결 구조](../assets/manual/screens/topology.webp){ loading=lazy }
+  <figcaption>토폴로지 — MOAVI → 클러스터 → 노드 → VM 연결 구조</figcaption>
+</figure>
+
 클러스터 → 호스트 → VM 의 연결을 그림으로 봅니다.
 
 - 보기: **인프라**, **네트워크 (VLAN)**, **지리적 보기**
@@ -121,6 +141,11 @@ VM 을 고르면 다음 탭이 보입니다. 권한·VM 종류에 따라 일부 
 **지리적 보기**에 아무것도 없으면 **설정** > **인프라** > **연결**에서 연결마다 위치(좌표)를 넣습니다.
 
 ## GPU
+
+<figure markdown="span">
+  ![GPU — 노드별 GPU 와 패스스루·vGPU 할당, 사용률·온도·전력](../assets/manual/screens/gpu.webp){ loading=lazy }
+  <figcaption>GPU — 노드별 GPU 와 패스스루·vGPU 할당, 사용률·온도·전력</figcaption>
+</figure>
 
 클러스터 전체의 GPU 현황과 패스스루·vGPU 할당·해제, vGPU 호스트 준비를 합니다. Enterprise 판에서만 메뉴가 보입니다.
 
@@ -143,6 +168,11 @@ VM 을 고르면 다음 탭이 보입니다. 권한·VM 종류에 따라 일부 
 
 ## Ceph
 
+<figure markdown="span">
+  ![Ceph — 클러스터 상태와 OSD 배치](../assets/manual/screens/ceph.webp){ loading=lazy }
+  <figcaption>Ceph — 클러스터 상태와 OSD 배치</figcaption>
+</figure>
+
 Proxmox VE 의 Ceph 클러스터 상태를 봅니다.
 
 - 탭: **개요**, **OSD**, **풀**, **CRUSH**, **서비스**, **성능**, **로그**
@@ -150,6 +180,11 @@ Proxmox VE 의 Ceph 클러스터 상태를 봅니다.
 - **클러스터 상태**에 오류·경고 내용이 나오고 **세부 정보 표시**로 펼쳐 봅니다.
 
 ## 템플릿
+
+<figure markdown="span">
+  ![템플릿 — 클라우드 이미지 카탈로그](../assets/manual/screens/templates.webp){ loading=lazy }
+  <figcaption>템플릿 — 클라우드 이미지 카탈로그</figcaption>
+</figure>
 
 VM 을 이미지로 빠르게 만드는 화면입니다. 탭은 세 가지입니다.
 

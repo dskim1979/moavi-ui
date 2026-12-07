@@ -22,6 +22,11 @@ MOAVI 에 누가 들어올 수 있고, 들어와서 무엇을 할 수 있는지 
 
 ## 사용자
 
+<figure markdown="span">
+  ![보안 및 액세스 > 사용자](../assets/manual/screens/users.webp){ loading=lazy }
+  <figcaption>보안 및 액세스 > 사용자</figcaption>
+</figure>
+
 **보안 및 액세스 > 사용자** 화면에는 **사용자** 탭과 **전체 세션** 탭이 있습니다. 목록에는 이름, 이메일, 역할, 인증 방식(**로컬**·**LDAP**·**OIDC**), 2FA, 상태, 세션 수 등이 나옵니다.
 
 ### 사용자 만들기
@@ -74,6 +79,11 @@ MOAVI 에 누가 들어올 수 있고, 들어와서 무엇을 할 수 있는지 
 
 ## RBAC / 역할
 
+<figure markdown="span">
+  ![보안 및 액세스 > RBAC / 역할](../assets/manual/screens/rbac.webp){ loading=lazy }
+  <figcaption>보안 및 액세스 > RBAC / 역할</figcaption>
+</figure>
+
 !!! note "판"
     Standard 이상
 
@@ -115,6 +125,11 @@ MOAVI 에 누가 들어올 수 있고, 들어와서 무엇을 할 수 있는지 
 할당을 바꾸려면 **할당 수정**, 없애려면 **할당 회수** 를 씁니다. LDAP·OIDC 그룹 매핑으로 받은 역할은 로그인할 때마다 다시 계산됩니다.
 
 ## 감사 및 로그
+
+<figure markdown="span">
+  ![보안 및 액세스 > 감사 및 로그](../assets/manual/screens/audit.webp){ loading=lazy }
+  <figcaption>보안 및 액세스 > 감사 및 로그</figcaption>
+</figure>
 
 **보안 및 액세스 > 감사 및 로그** 에는 로그인, 설정 변경, VM·노드·스토리지 작업 등 MOAVI 에서 일어난 일이 기록됩니다. AI 운영 도우미 대화, MOAVI MCP 서버 호출, 지원 번들 만들기도 여기에 남습니다.
 
@@ -161,6 +176,11 @@ MOAVI 에 누가 들어올 수 있고, 들어와서 무엇을 할 수 있는지 
     로컬 로그인을 숨기거나 자동 리디렉션을 켜도, 관리자는 `https://<서버>/access` 에서 로컬 계정으로 로그인할 수 있습니다. 이 주소를 북마크해 두세요.
 
 ## 보안 정책 {#security-policy}
+
+<figure markdown="span">
+  ![설정 > 액세스 및 보안 > 보안 정책](../assets/manual/screens/settings-security-policy.webp){ loading=lazy }
+  <figcaption>설정 > 액세스 및 보안 > 보안 정책</figcaption>
+</figure>
 
 **설정 > 액세스 및 보안 > 보안 정책** (모든 판, 관리자). **저장** 하면 바로 모든 사용자에게 적용됩니다.
 

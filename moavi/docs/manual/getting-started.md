@@ -15,6 +15,11 @@
 
 ## 2. 라이선스 활성화 (유료 판)
 
+<figure markdown="span">
+  ![설정 > 시스템 > 라이선스](../assets/manual/screens/settings-license.webp){ loading=lazy }
+  <figcaption>설정 > 시스템 > 라이선스</figcaption>
+</figure>
+
 Community 로 쓰거나 평가판 기간이라면 이 단계를 건너뜁니다.
 
 1. 왼쪽 아래 **설정**을 누르고 **라이선스**로 갑니다.
@@ -42,6 +47,11 @@ pveum aclmod / -user moavi@pve -role MOAVI
 두 번째 명령이 보여 주는 토큰 값(secret)은 다시 볼 수 없으니 바로 적어 둡니다. 마지막 두 줄의 권한은 롤링 업데이트, 노드 재부팅·종료, 클러스터 간 이관에 필요합니다.
 
 ### MOAVI 에 등록하기
+
+<figure markdown="span">
+  ![설정 > 인프라 > 연결 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
+  <figcaption>설정 > 인프라 > 연결 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록</figcaption>
+</figure>
 
 1. **설정 > 연결**로 가서 **연결 추가**를 누릅니다.
 2. **기본 URL**에 `https://<Proxmox 노드 IP>:8006` 을 넣습니다.

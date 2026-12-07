@@ -1,0 +1,11 @@
+/* 매뉴얼 화면 그림: 테두리와 그림자로 본문과 구분 */
+.md-typeset figure img {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+}
+.md-typeset figure figcaption {
+  font-size: .72rem;
+  color: var(--md-default-fg-color--light);
+  max-width: 100%;
+}

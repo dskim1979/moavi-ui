@@ -32,6 +32,11 @@
 
 ## 가. Proxmox 클러스터 간 DR
 
+<figure markdown="span">
+  ![Proxmox 클러스터 간 DR 현황 — 주 사이트·DR 사이트, RPO 준수, 복제 대역폭](../assets/manual/screens/site-recovery.webp){ loading=lazy }
+  <figcaption>Proxmox 클러스터 간 DR 현황 — 주 사이트·DR 사이트, RPO 준수, 복제 대역폭</figcaption>
+</figure>
+
 ### 준비
 
 - Proxmox 연결이 두 개 이상 있고, 두 연결이 같은 복제 엔진(**Ceph RBD** 또는 **ZFS**) 저장소를 가지고 있어야 합니다. 없으면 "복제 스토리지를 찾을 수 없음" 또는 "공통 복제 엔진 없음" 안내가 나옵니다.
@@ -99,6 +104,11 @@
 ---
 
 ## 나. VMware → Proxmox DR (다른 하이퍼바이저 보호)
+
+<figure markdown="span">
+  ![VMware → Proxmox DR 현황 — 보호 VM, RPO, DR 훈련·테스트 VM](../assets/manual/screens/site-recovery-vmware.webp){ loading=lazy }
+  <figcaption>VMware → Proxmox DR 현황 — 보호 VM, RPO, DR 훈련·테스트 VM</figcaption>
+</figure>
 
 VMware·XCP-ng 의 VM 을 끄지 않고 Proxmox 에 예비본(복제본)을 만들어 둡니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사하며, Proxmox 쪽 VM 은 꺼진 채 대기합니다.
 
