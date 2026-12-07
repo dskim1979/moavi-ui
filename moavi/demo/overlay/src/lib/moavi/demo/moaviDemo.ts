@@ -1593,6 +1593,7 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   if (method === 'POST' && /^\/api\/v1\/orchestrator\/drs\/recommendations\/[^/]+\/reject$/.test(path)) return json({ success: true })
   // 이벤트 화면이 30초마다 이벤트를 알림 분석용으로 보냄 / 인벤토리가 작업 뒤 새로 고침을 요청 → 조용히 성공
   if (method === 'POST' && (path === '/api/v1/orchestrator/alerts/events' || path === '/api/v1/inventory/poll')) return json({ success: true })
+  if (method === 'POST' && path === '/api/v1/moavi/hv/alarms') return json({ ok: true, count: 0 }) // 하이퍼바이저 경보 확인·삭제 (데모는 기록 안 함)
   if (method === 'POST' && /^\/api\/v1\/connections\/[^/]+\/nodes\/trends$/.test(path)) return nodeTrends(req)
   // 홈 대시보드: 원래 데모 배치 대신 MOAVI 기본 배치(관제 순서 — VM 상태 현황·하드웨어 상태·경보 …), 실제 설치의 처음 화면과 같음
   if (method === 'GET' && path === '/api/v1/dashboard/layout' && !new URL(req.url).searchParams.get('list'))

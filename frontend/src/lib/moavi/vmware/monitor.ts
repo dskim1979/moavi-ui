@@ -45,7 +45,7 @@ export type VmwVm = {
   datastores: string[] // Datastore mor
 }
 export type VmwDatastore = { mor: string; name: string; type: string; capacity: number; free: number; accessible: boolean; hosts: string[] }
-export type VmwAlarm = { key: string; entityType: string; entity: string; entityName: string; alarm: string; name: string; status: 'red' | 'yellow'; time: string; acknowledged: boolean }
+export type VmwAlarm = { key: string; entityType: string; entity: string; entityName: string; alarm: string; name: string; status: 'red' | 'yellow'; time: string; acknowledged: boolean; moaviAck?: { by: string; at: string } | null; moaviDeleted?: { by: string; at: string } | null }
 export type VmwMonitor = { isVcenter: boolean; version: string; hosts: VmwHost[]; vms: VmwVm[]; datastores: VmwDatastore[]; alarms: VmwAlarm[]; fetchedAt: string }
 
 const ENV = (inner: string) => `<?xml version="1.0" encoding="UTF-8"?>

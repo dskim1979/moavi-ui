@@ -110,17 +110,39 @@ export function vmwareTotals(conns: VmwConn[]): VmwTotals {
   return t
 }
 
-/** vCenter 경보 → MOAVI 알림 표의 행 (원래 경보 화면과 같은 모양) — 확인·해결은 vCenter 에서 */
+/** vCenter·Hyper-V·Nutanix·XCP-ng 경보 → MOAVI 알림 표의 행 (원래 경보 화면과 같은 모양)
+ *  확인·삭제는 MOAVI 안에서만 기록 (api/v1/moavi/hv/alarms) — 관리 서버의 경보는 그대로. 삭제한 경보는 행에서 빠짐 */
 export const VMW_ALERT_PREFIX = 'vmw-'
 export const isVmwareAlertId = (id: unknown) => typeof id === 'string' && id.startsWith(VMW_ALERT_PREFIX)
+export const HV_ALARMS_URL = '/api/v1/moavi/hv/alarms'
 
-export function vmwareAlertRows(conns: VmwConn[]) {
-  return conns.flatMap(c => (c.monitor?.alarms ?? []).map(a => ({
+/** 확인·삭제 요청에 보낼 내용 — rows: vmwareAlertRows(…, true) 의 행 */
+export function hvAlarmItems(rows: any[], ids: unknown[]) {
+  const want = new Set(ids.map(String))
+  return rows.filter(r => want.has(r.id)).map(r => ({ id: r.id, since: r._moaviSince, connectionId: r.connection_id, name: r.resource, severity: r.severity, message: r.message }))
+}
+
+/** 확인(ack)·확인 취소(unack)·삭제(delete)·삭제 되돌리기(restore) — 바뀐 건수, 실패면 오류 */
+export async function postHvAlarmAction(action: 'ack' | 'unack' | 'delete' | 'restore', items: ReturnType<typeof hvAlarmItems>) {
+  if (!items.length) return 0
+  const res = await fetch(`${HV_ALARMS_URL}?action=${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
+  const j = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`)
+  return Number(j?.count) || 0
+}
+
+export function vmwareAlertRows(conns: VmwConn[], withDeleted = false) {
+  return conns.flatMap(c => (c.monitor?.alarms ?? []).filter(a => withDeleted || !a.moaviDeleted).map(a => ({
     id: `${VMW_ALERT_PREFIX}${c.id}-${a.key}`,
+    _moaviSince: a.time || '',
+    _moaviDeleted: a.moaviDeleted ?? null,
+    _moaviKind: kindOf(c),
+    acknowledged_by: a.moaviAck?.by,
+    acknowledged_at: a.moaviAck?.at,
     connection_id: c.id,
     type: 'vmware',
     severity: a.status === 'red' ? 'critical' : 'warning',
-    status: a.acknowledged ? 'acknowledged' : 'active',
+    status: a.acknowledged || a.moaviAck ? 'acknowledged' : 'active',
     resource: a.entityName,
     resource_type: a.entityType === 'HostSystem' ? 'node' : a.entityType === 'VirtualMachine' ? 'vm' : 'storage',
     resource_name: c.name,

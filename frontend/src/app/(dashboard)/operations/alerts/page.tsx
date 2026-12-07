@@ -55,7 +55,7 @@ import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
 
-import { isVmwareAlertId as isVcenterAlertId, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter 경보도 같은 표에 (읽기만)
+import { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·XCP-ng 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)
 import { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
 import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
@@ -337,7 +337,9 @@ return () => setPageInfo('', '', '')
   // Derive state from SWR data
   const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에
   const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보
-  const moaviVmwRows = useMemo(() => vmwareAlertRows(moaviVmw.conns), [moaviVmw.conns])
+  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])
+  const moaviVmwRows = useMemo(() => moaviVmwAll.filter(r => !r._moaviDeleted), [moaviVmwAll])
+  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])
   const moaviRepRows = useReplicaAlertRows(moaviLocale !== 'en') // MOAVI: Proxmox 복제
   const moaviNet = useNetAnomalyAlertRows(moaviLocale !== 'en') // MOAVI: 이상 트래픽
   const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[]), ...(moaviRepRows as any[]), ...(moaviNet.rows as any[])]
@@ -520,13 +522,19 @@ return true
     }
   }
 
-  // MOAVI: vCenter 경보는 MOAVI 에서 보기만 — 확인·해결·삭제는 vCenter 에서
+  // MOAVI: vCenter·Hyper-V·Nutanix·XCP-ng 경보 — 확인·삭제는 MOAVI 안에서만 기록 (관리 서버의 경보는 그대로)
   // MOAVI: 복제 경보는 다음 복제가 성공하면 저절로 풀림
-  const isVmwareAlertId = (id: unknown) => isVcenterAlertId(id) || isReplicaAlertId(id)
-  const moaviVmwNote = (id?: unknown) => showToast(isReplicaAlertId(id)
-    ? (moaviLocale === 'en' ? 'Replica alerts clear by themselves on the next successful sync (VM > Proxmox replica tab).' : '복제 경보는 다음 복제가 성공하면 저절로 풀립니다 (VM 화면 > Proxmox 복제 탭).')
-    : (moaviLocale === 'en' ? 'vCenter alarms are acknowledged and cleared in vCenter.' : 'vCenter 경보는 vCenter 에서 확인·해결합니다.'), 'info')
+  const isVmwareAlertId = (id: unknown) => isReplicaAlertId(id)
+  const moaviVmwNote = (_id?: unknown) => showToast(moaviLocale === 'en' ? 'Replica alerts clear by themselves on the next successful sync (VM > Proxmox replica tab).' : '복제 경보는 다음 복제가 성공하면 저절로 풀립니다 (VM 화면 > Proxmox 복제 탭).', 'info')
+  const moaviHv = async (action: 'ack' | 'unack' | 'delete' | 'restore', ids: unknown[], quiet = false) => {
+    try {
+      await postHvAlarmAction(action, hvAlarmItems(moaviVmwAll, ids))
+      await moaviVmw.reload()
+      if (!quiet) showToast(t('common.success'), 'success')
+    } catch (e) { showToast(errorText(e), 'error') }
+  }
   const handleAcknowledgeSingle = async (id: string) => {
+    if (isVcenterAlertId(id)) { await moaviHv('ack', [id]); return } // MOAVI: 하이퍼바이저 경보 확인 (MOAVI 안에서)
     if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
     if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인
     if (isNetAnomalyAlertId(id)) { try { await ackNetAnomalyAlerts([id]); void moaviNet.mutate(); showToast(t('common.success'), 'success') } catch (e) { showToast(errorText(e), 'error') } return } // MOAVI: 이상 트래픽 확인 = 7일 정상으로 표시
@@ -544,6 +552,7 @@ return true
   }
 
   const handleResolveSingle = async (id: string) => {
+    if (isVcenterAlertId(id)) { await moaviHv('delete', [id]); return } // MOAVI: 하이퍼바이저 경보 해결 = MOAVI 목록에서 지움 (다시 생기면 새 경보)
     if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
     if (isNetAnomalyAlertId(id)) { try { await deleteNetAnomalyAlerts([id]); void moaviNet.mutate(); showToast(t('common.success'), 'success') } catch (e) { showToast(errorText(e), 'error') } return } // MOAVI: 이상 트래픽 해결 처리
     if (!isEnterprise) return
@@ -558,7 +567,8 @@ return true
   }
 
   const handleDeleteAlerts = async (ids: string[]) => {
-    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: vCenter 경보는 빼고
+    if (ids.some(isVcenterAlertId)) { await moaviHv('delete', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 삭제 (MOAVI 목록에서만)
+    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
     if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)
     if (ids.some(isNetAnomalyAlertId)) { await deleteNetAnomalyAlerts(ids).catch(() => {}); void moaviNet.mutate(); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 이상 트래픽 삭제
     if (!isEnterprise || ids.length === 0) return
@@ -586,7 +596,8 @@ return true
   }
 
   const handleAcknowledgeSelected = async (ids: string[]) => {
-    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: vCenter 경보는 빼고
+    if (ids.some(isVcenterAlertId)) { await moaviHv('ack', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 확인
+    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
     if (ids.some(isBmcAlertId)) { await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: BMC 확인
     if (ids.some(isNetAnomalyAlertId)) { await ackNetAnomalyAlerts(ids).catch(() => {}); void moaviNet.mutate(); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: 이상 트래픽 확인
     if (!isEnterprise || ids.length === 0) return
@@ -900,8 +911,21 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 </Select>
               </FormControl>
               <Box sx={{ flex: 1 }} />
+              {moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
+                <Button size="small" variant="text" data-testid="hv-restore" onClick={() => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))}>
+                  <i className="ri-arrow-go-back-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? `Restore removed hypervisor alarms (${moaviVmwDeleted.length})` : `지운 하이퍼바이저 경보 되돌리기 (${moaviVmwDeleted.length})`}
+                </Button>
+              )}
               {selectedAlertIds.length > 0 && (
                 <Stack direction="row" spacing={1}>
+                  {(() => { // MOAVI: 하이퍼바이저 경보 확인 취소 (MOAVI 에서 확인한 것만)
+                    const un = moaviVmwRows.filter(r => r.acknowledged_at && selectedAlertIds.includes(r.id)).map(r => r.id)
+                    return un.length > 0 ? (
+                      <Button size="small" variant="outlined" data-testid="hv-unack" onClick={() => { void moaviHv('unack', un); setSelectionModel({ type: 'include', ids: new Set() }) }}>
+                        <i className="ri-close-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? 'Unacknowledge' : '확인 취소'} ({un.length})
+                      </Button>
+                    ) : null
+                  })()}
                   <Button size="small" variant="outlined" color="warning" onClick={() => handleAcknowledgeSelected(selectedAlertIds)}>
                     <i className="ri-check-line" style={{ marginRight: 4 }} /> {t('alerts.acknowledgeSelected')} ({selectedAlertIds.length})
                   </Button>
