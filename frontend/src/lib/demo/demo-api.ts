@@ -1599,34 +1599,40 @@ function demoLocked(): Response {
 // ---------------------------------------------------------------------------
 
 const DEMO_PERMISSIONS: any[] = [
-  { id: 'perm-infra-view', name: 'infrastructure.view', category: 'Infrastructure', description: 'View infrastructure connections and overview', is_dangerous: false },
-  { id: 'perm-infra-manage', name: 'infrastructure.manage', category: 'Infrastructure', description: 'Add, edit and remove infrastructure connections', is_dangerous: true },
-  { id: 'perm-infra-nodes', name: 'infrastructure.nodes.view', category: 'Infrastructure', description: 'View node details and metrics', is_dangerous: false },
-  { id: 'perm-vm-view', name: 'vms.view', category: 'VMs', description: 'View virtual machines list and details', is_dangerous: false },
-  { id: 'perm-vm-start', name: 'vms.start', category: 'VMs', description: 'Start virtual machines', is_dangerous: false },
-  { id: 'perm-vm-stop', name: 'vms.stop', category: 'VMs', description: 'Stop virtual machines', is_dangerous: true },
-  { id: 'perm-vm-migrate', name: 'vms.migrate', category: 'VMs', description: 'Migrate virtual machines between nodes', is_dangerous: true },
-  { id: 'perm-vm-snapshot', name: 'vms.snapshot', category: 'VMs', description: 'Create and manage VM snapshots', is_dangerous: false },
-  { id: 'perm-vm-console', name: 'vms.console', category: 'VMs', description: 'Access VM console (noVNC / xterm)', is_dangerous: false },
-  { id: 'perm-storage-view', name: 'storage.view', category: 'Storage', description: 'View storage pools and usage', is_dangerous: false },
-  { id: 'perm-storage-manage', name: 'storage.manage', category: 'Storage', description: 'Create and configure storage pools', is_dangerous: true },
-  { id: 'perm-storage-ceph', name: 'storage.ceph.manage', category: 'Storage', description: 'Manage Ceph cluster and replication', is_dangerous: true },
-  { id: 'perm-backup-view', name: 'backups.view', category: 'Backups', description: 'View backup jobs and history', is_dangerous: false },
-  { id: 'perm-backup-create', name: 'backups.create', category: 'Backups', description: 'Create backup jobs', is_dangerous: false },
-  { id: 'perm-backup-restore', name: 'backups.restore', category: 'Backups', description: 'Restore from backups', is_dangerous: true },
-  { id: 'perm-backup-pbs', name: 'backups.pbs.manage', category: 'Backups', description: 'Manage PBS connections and settings', is_dangerous: false },
-  { id: 'perm-auto-playbooks', name: 'automation.playbooks', category: 'Automation', description: 'Create and run automation playbooks', is_dangerous: false },
-  { id: 'perm-auto-schedules', name: 'automation.schedules', category: 'Automation', description: 'Manage scheduled tasks', is_dangerous: false },
-  { id: 'perm-auto-drs', name: 'automation.drs', category: 'Automation', description: 'Configure Dynamic Resource Scheduling', is_dangerous: false },
-  { id: 'perm-sec-audit', name: 'security.audit', category: 'Security', description: 'View audit logs', is_dangerous: false },
-  { id: 'perm-sec-compliance', name: 'security.compliance', category: 'Security', description: 'Run compliance scans and view reports', is_dangerous: false },
-  { id: 'perm-sec-cve', name: 'security.cve', category: 'Security', description: 'View CVE scanning results', is_dangerous: false },
-  { id: 'perm-settings-general', name: 'settings.general', category: 'Settings', description: 'Manage general application settings', is_dangerous: false },
-  { id: 'perm-settings-users', name: 'settings.users', category: 'Settings', description: 'Manage users and roles', is_dangerous: true },
-  { id: 'perm-settings-branding', name: 'settings.branding', category: 'Settings', description: 'Configure white-label branding', is_dangerous: false },
-  { id: 'perm-settings-auth', name: 'settings.auth', category: 'Settings', description: 'Configure SSO, LDAP and OIDC providers', is_dangerous: true },
-  { id: 'perm-settings-notifications', name: 'settings.notifications', category: 'Settings', description: 'Configure notification channels and templates', is_dangerous: false },
+  { id: 'perm-infra-view', name: 'infrastructure.view', category: 'connection', description: 'View infrastructure connections and overview', is_dangerous: false },
+  { id: 'perm-infra-manage', name: 'infrastructure.manage', category: 'connection', description: 'Add, edit and remove infrastructure connections', is_dangerous: true },
+  { id: 'perm-infra-nodes', name: 'infrastructure.nodes.view', category: 'connection', description: 'View node details and metrics', is_dangerous: false },
+  { id: 'perm-vm-view', name: 'vms.view', category: 'vm', description: 'View virtual machines list and details', is_dangerous: false },
+  { id: 'perm-vm-start', name: 'vms.start', category: 'vm', description: 'Start virtual machines', is_dangerous: false },
+  { id: 'perm-vm-stop', name: 'vms.stop', category: 'vm', description: 'Stop virtual machines', is_dangerous: true },
+  { id: 'perm-vm-migrate', name: 'vms.migrate', category: 'vm', description: 'Migrate virtual machines between nodes', is_dangerous: true },
+  { id: 'perm-vm-snapshot', name: 'vms.snapshot', category: 'vm', description: 'Create and manage VM snapshots', is_dangerous: false },
+  { id: 'perm-vm-console', name: 'vms.console', category: 'vm', description: 'Access VM console (noVNC / xterm)', is_dangerous: false },
+  { id: 'perm-storage-view', name: 'storage.view', category: 'storage', description: 'View storage pools and usage', is_dangerous: false },
+  { id: 'perm-storage-manage', name: 'storage.manage', category: 'storage', description: 'Create and configure storage pools', is_dangerous: true },
+  { id: 'perm-storage-ceph', name: 'storage.ceph.manage', category: 'storage', description: 'Manage Ceph cluster and replication', is_dangerous: true },
+  { id: 'perm-backup-view', name: 'backups.view', category: 'backup', description: 'View backup jobs and history', is_dangerous: false },
+  { id: 'perm-backup-create', name: 'backups.create', category: 'backup', description: 'Create backup jobs', is_dangerous: false },
+  { id: 'perm-backup-restore', name: 'backups.restore', category: 'backup', description: 'Restore from backups', is_dangerous: true },
+  { id: 'perm-backup-pbs', name: 'backups.pbs.manage', category: 'backup', description: 'Manage PBS connections and settings', is_dangerous: false },
+  { id: 'perm-auto-playbooks', name: 'automation.playbooks', category: 'automation', description: 'Create and run automation playbooks', is_dangerous: false },
+  { id: 'perm-auto-schedules', name: 'automation.schedules', category: 'automation', description: 'Manage scheduled tasks', is_dangerous: false },
+  { id: 'perm-auto-drs', name: 'automation.drs', category: 'automation', description: 'Configure Dynamic Resource Scheduling', is_dangerous: false },
+  { id: 'perm-sec-audit', name: 'security.audit', category: 'admin', description: 'View audit logs', is_dangerous: false },
+  { id: 'perm-sec-compliance', name: 'security.compliance', category: 'admin', description: 'Run compliance scans and view reports', is_dangerous: false },
+  { id: 'perm-sec-cve', name: 'security.cve', category: 'admin', description: 'View CVE scanning results', is_dangerous: false },
+  { id: 'perm-settings-general', name: 'settings.general', category: 'admin', description: 'Manage general application settings', is_dangerous: false },
+  { id: 'perm-settings-users', name: 'settings.users', category: 'admin', description: 'Manage users and roles', is_dangerous: true },
+  { id: 'perm-settings-branding', name: 'settings.branding', category: 'admin', description: 'Configure white-label branding', is_dangerous: false },
+  { id: 'perm-settings-auth', name: 'settings.auth', category: 'admin', description: 'Configure SSO, LDAP and OIDC providers', is_dangerous: true },
+  { id: 'perm-settings-notifications', name: 'settings.notifications', category: 'admin', description: 'Configure notification channels and templates', is_dangerous: false },
 ]
+
+// Same shape as the real /api/v1/rbac/permissions: the Permissions tab and the
+// role dialog list categories, not the flat data (without them: "0 categories").
+const DEMO_PERMISSION_CATEGORIES = Object.entries(
+  DEMO_PERMISSIONS.reduce((acc: Record<string, any[]>, p) => { (acc[p.category] ||= []).push(p); return acc }, {})
+).map(([id, permissions]) => ({ id, label: id, permissions }))
 
 function demoRole(id: string, name: string, description: string, color: string,
                   isSystem: boolean, permNames: string[] | '*', userCount: number): any {
@@ -1887,7 +1893,7 @@ export const EXTRA_MOCKS: MockDataMap = {
   },
 
   // --- RBAC Permissions ---
-  'GET:/api/v1/rbac/permissions': { data: DEMO_PERMISSIONS },
+  'GET:/api/v1/rbac/permissions': { data: DEMO_PERMISSIONS, categories: DEMO_PERMISSION_CATEGORIES, meta: { total: DEMO_PERMISSIONS.length } },
 
   // --- Compliance ---
   get 'GET:/api/v1/compliance/hardening/demo-pve-cluster-001'() {
