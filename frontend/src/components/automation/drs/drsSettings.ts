@@ -82,3 +82,12 @@ export const defaultDRSSettings: DRSSettings = {
   rebalance_interval: '1h',
   rebalance_time: '10:00',
 }
+
+/** Every field present: the ones missing or null in `s` take the default. */
+export function withDrsDefaults(s: Partial<DRSSettings> | null | undefined): DRSSettings {
+  const out: any = { ...defaultDRSSettings }
+
+  for (const [k, v] of Object.entries(s || {})) if (v !== undefined && v !== null) out[k] = v
+
+  return out
+}

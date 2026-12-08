@@ -217,14 +217,14 @@ const PlacementConstraintsCard = ({
   }
 
   const exclusionShort = (guest: ExcludedGuest) => {
-    if (guest.reason === 'tag') return t('drsPage.excludedTagShort', { tag: guest.detail || 'pxc_ignore' })
+    if (guest.reason === 'tag') return t('drsPage.excludedTagShort', { tag: guest.detail || 'moavi_ignore' })
     if (guest.reason === 'local_disks') return t('drsPage.excludedLocalDisksShort', { storages: guest.detail || '' })
 
     return t('drsPage.excludedGuestTypeShort')
   }
 
   const exclusionText = (guest: ExcludedGuest) => {
-    if (guest.reason === 'tag') return t('drsPage.excludedByTag', { tag: guest.detail || 'pxc_ignore' })
+    if (guest.reason === 'tag') return t('drsPage.excludedByTag', { tag: guest.detail || 'moavi_ignore' })
     if (guest.reason === 'local_disks') return t('drsPage.excludedLocalDisks', { storages: guest.detail || '' })
 
     return t('drsPage.excludedGuestType')

@@ -1128,7 +1128,7 @@
     "pbsRestoreTargetNode": "Target node",
     "pbsRestoreOverrideName": "Override name",
     "pbsRestoreTags": "Tags wiederherstellen",
-    "pbsRestoreTagsKeepHelp": "Der Gast erhält die Tags der Sicherung zurück. Tags steuern Automatisierung: tagbasierte Site-Recovery-Jobs, DRS-Regeln (pxc_-Tags), Ausnahmen der Backup-Abdeckung und die Markierung proxcenter-replica.",
+    "pbsRestoreTagsKeepHelp": "Der Gast erhält die Tags der Sicherung zurück. Tags steuern Automatisierung: tagbasierte Site-Recovery-Jobs, DRS-Regeln (moavi_-Tags), Ausnahmen der Backup-Abdeckung und die Markierung proxcenter-replica.",
     "pbsRestoreTagsOmitHelp": "Der Gast wird ohne Tags wiederhergestellt, bevor er starten kann, sodass ihn kein tagbasierter Replikationsjob, keine DRS-Regel und keine Abdeckungsausnahme erfasst.",
     "pbsRestoreTagsKept": "die Tags wurden nicht entfernt, der Gast trägt noch: {tags}",
     "pbsRestoreTagsUnverified": "der Gast wurde wiederhergestellt, aber seine Tags konnten nicht geprüft werden: {error}",

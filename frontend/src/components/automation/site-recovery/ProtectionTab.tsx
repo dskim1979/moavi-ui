@@ -770,7 +770,7 @@ export default function ProtectionTab({
                     the same wording the create dialog uses, rather than a second
                     hard-coded spelling of "Ceph RBD". */}
                 <Box component='span' sx={{ flexShrink: 0, color: 'text.secondary', fontWeight: 400 }}>
-                  - {t(`siteRecovery.engine.${selected.storage_engine}`)} {t('siteRecovery.tabs.replication')}
+                  - {t(`siteRecovery.engine.${selected.storage_engine || 'rbd'}`)} {t('siteRecovery.tabs.replication')}
                 </Box>
               </Box>
             </AppDialogTitle>

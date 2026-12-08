@@ -3119,6 +3119,7 @@ export const EXTRA_MOCKS: MockDataMap = {
     max_concurrent_migrations_per_cluster: 0,
     max_target_inflow_per_cycle: 0,
     migration_cooldown: '5m',
+    max_pending_recommendations: 10,
     balance_larger_first: false,
     prevent_overprovisioning: true,
     enable_affinity_rules: true,

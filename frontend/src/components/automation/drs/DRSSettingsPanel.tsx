@@ -147,7 +147,7 @@ const LabeledSlider = ({ label, help, value, onChange, min, max, step = 1, marks
 // Types (shared with the API route — see ./drsSettings)
 // ============================================
 
-import { type DRSSettings, type ClusterVersionInfo, defaultDRSSettings } from './drsSettings'
+import { type DRSSettings, type ClusterVersionInfo, defaultDRSSettings, withDrsDefaults } from './drsSettings'
 import { toggleBalanceType } from './balanceTypes'
 import { ClusterIcon, NodeIcon } from '@/app/(dashboard)/infrastructure/inventory/components/TreeIcons'
 // Re-export so existing consumers of DRSSettingsPanel keep working.
@@ -208,7 +208,9 @@ export default function DRSSettingsPanel({
   const lang = useLocale() === 'en' ? 'en' : 'ko'
   const muiTheme = useTheme()
   const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'))
-  const [settings, setSettings] = useState<DRSSettings>(initialSettings)
+  // A field the answer leaves out (older engine, demo) takes its default:
+  // a slider fed undefined shows "undefined" and saves nothing sensible.
+  const [settings, setSettings] = useState<DRSSettings>(() => withDrsDefaults(initialSettings))
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionKey>('general')
   const [hasChanges, setHasChanges] = useState(false)
@@ -218,7 +220,7 @@ export default function DRSSettingsPanel({
     // expose. Sub-1h was once clamped here but is now a first-class choice;
     // this guard now only catches genuinely unknown values (typos, removed
     // options) so the Select doesn't render with an empty/uncontrolled value.
-    const normalized = { ...initialSettings }
+    const normalized = withDrsDefaults(initialSettings)
     if (!validIntervalOptions.includes(normalized.rebalance_interval)) {
       normalized.rebalance_interval = '1h'
     }
@@ -748,10 +750,10 @@ export default function DRSSettingsPanel({
             {t('drsPage.supportedProxmoxTags')}
           </Typography>
           <Box component="ul" sx={{ m: 0, pl: 2 }}>
-            <li><code>pxc_ignore_*</code> — {t('drsPage.tagIgnore')}</li>
-            <li><code>pxc_pin_nodename</code> — {t('drsPage.tagPin')}</li>
-            <li><code>pxc_affinity_groupname</code> — {t('drsPage.tagAffinity')}</li>
-            <li><code>pxc_anti_affinity_groupname</code> — {t('drsPage.tagAntiAffinity')}</li>
+            <li><code>moavi_ignore_*</code> — {t('drsPage.tagIgnore')}</li>
+            <li><code>moavi_pin_nodename</code> — {t('drsPage.tagPin')}</li>
+            <li><code>moavi_affinity_groupname</code> — {t('drsPage.tagAffinity')}</li>
+            <li><code>moavi_anti_affinity_groupname</code> — {t('drsPage.tagAntiAffinity')}</li>
           </Box>
         </Alert>
       </Grid>
