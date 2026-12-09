@@ -63,6 +63,7 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 | 외부 MCP 서버 | 설정한 주소·포트 | TCP | 모니터링·자산관리 등 연동 | MCP 를 등록할 때 |
 | Pure Storage FlashArray·FlashBlade | 443 | TCP (HTTPS) | 스토리지 연동 (Fusion MCP) | 어레이를 등록할 때 |
 | VMware vCenter / ESXi | 443 | TCP (HTTPS) | VM 가져오기(마이그레이션) — 조회 | VMware 이전 시 |
+| VMware ESXi 호스트 (각 호스트) | 443 | TCP (HTTPS·WebSocket) | VMware VM 콘솔 (vCenter 로 등록해도 호스트로 직접) | VMware 콘솔을 쓸 때 (ESXi 6.5 이상) |
 | Hyper-V (WinRM) | 5985 / 5986 | TCP | VM 가져오기 | Hyper-V 이전 시 |
 | Nutanix Prism | 9440 | TCP (HTTPS) | VM 가져오기 | Nutanix 이전 시 |
 | XCP-ng / XenServer | 443 | TCP (HTTPS) | VM 가져오기 | XCP-ng 이전 시 |
@@ -101,6 +102,6 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 
 **Inbound to MOAVI**: 443/TCP from user PCs (required — web, API, noVNC console); 80/TCP redirect (optional); 6343/UDP sFlow from Proxmox nodes (only for flow monitoring); 6344/TCP firewall log forwarder from Proxmox nodes (only in forwarder mode; the default API mode needs no port); 22/TCP admin SSH. Do not open 3000, 5432 or backend ports.
 
-**Outbound from MOAVI**: Proxmox VE 8006 (required), PBS 8007, node SSH 22, BMC Redfish 443, SMTP 25/465/587, LDAP 389/636, OIDC 443, syslog 514/6514, LLM (Ollama 11434, OpenAI/Anthropic 443), MCP servers, Pure Storage 443, VMware 443, Hyper-V WinRM 5985/5986, Nutanix 9440, XCP-ng 443, DNS 53, NTP 123, and ghcr.io / raw.githubusercontent.com 443 for online install and upgrade.
+**Outbound from MOAVI**: Proxmox VE 8006 (required), PBS 8007, node SSH 22, BMC Redfish 443, SMTP 25/465/587, LDAP 389/636, OIDC 443, syslog 514/6514, LLM (Ollama 11434, OpenAI/Anthropic 443), MCP servers, Pure Storage 443, VMware 443 (vCenter/ESXi, plus each ESXi host for the VM console), Hyper-V WinRM 5985/5986, Nutanix 9440, XCP-ng 443, DNS 53, NTP 123, and ghcr.io / raw.githubusercontent.com 443 for online install and upgrade.
 
 **Not through MOAVI**: user PC → Proxmox node 3128/TCP for SPICE; Proxmox node → ESXi 443/902 for VMware disk copy.

@@ -557,14 +557,108 @@ async function handleWsConnection(clientWs, req) {
     return
   }
 
+  // Route: /ws/vmconsole/{sessionId} — MOAVI VMware VM 콘솔 (ESXi WebMKS = 표준 VNC, 인증 단계 없음)
+  // 세션 번호를 내부 경로로 ESXi 웹소켓 주소(티켓 포함)·인증서 지문과 바꾼 뒤 그대로 중계. 티켓은 브라우저로 나가지 않음
+  if (pathParts[1] === 'ws' && pathParts[2] === 'vmconsole' && pathParts[3]) {
+    relayVmwareConsole(clientWs, pathParts[3])
+    return
+  }
+
   // Route inconnue
   console.error('[WS] Unknown route:', url.pathname)
   clientWs.close(4000, 'Invalid path')
 }
 
+/** 인증서 지문 비교용 — 대문자 16진수만 (vSphere 는 "AB:CD:…" SHA-1, 최근 버전은 SHA-256 일 수 있음) */
+function normalizeThumbprint(s) {
+  return String(s || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase()
+}
+
+/** 티켓의 지문과 ESXi 가 내민 인증서가 같은지 (지문 길이로 SHA-1·SHA-256 구분) */
+function certMatchesThumbprint(cert, thumbprint) {
+  const want = normalizeThumbprint(thumbprint)
+  if (!want || !cert) return false
+  const got = normalizeThumbprint(want.length > 40 ? cert.fingerprint256 : cert.fingerprint)
+  return got.length > 0 && got === want
+}
+
+/** MOAVI VMware 콘솔 중계 — 브라우저(noVNC) ⇄ MOAVI ⇄ ESXi wss://<호스트>/ticket/<티켓> */
+async function relayVmwareConsole(clientWs, sessionId) {
+  let session
+  try {
+    const r = await fetch(`${INTERNAL_API_URL}/api/internal/vmconsole/consume`, {
+      method: 'POST',
+      headers: INTERNAL_HEADERS,
+      body: JSON.stringify({ sessionId }),
+    })
+    if (!r.ok) {
+      console.error(`[WS] VMware console session not found or expired: ${sessionId}`)
+      clientWs.close(4001, 'Session not found or expired')
+      return
+    }
+    session = await r.json()
+  } catch (err) {
+    console.error('[WS] VMware console consume error:', err.message)
+    clientWs.close(4004, 'Internal error')
+    return
+  }
+
+  const { wsUrl, thumbprint, insecure } = session || {}
+  let target
+  try { target = new URL(wsUrl) } catch { target = null }
+  if (!target || target.protocol !== 'wss:') {
+    console.error('[WS] Invalid VMware console session')
+    clientWs.close(4002, 'Invalid session data')
+    return
+  }
+
+  // 지문이 있으면 그 인증서로 고정 확인 (ESXi 자체 서명 인증서도 안전하게), 없으면 연결 설정(인증서 확인 안 함)을 따름
+  const pinned = Boolean(normalizeThumbprint(thumbprint))
+  const rejectUnauthorized = pinned ? false : insecure === false
+  console.log(`[WS] VMware console → ${target.host} (pinned: ${pinned}, tls_verify: ${rejectUnauthorized})`)
+
+  const esx = new WebSocket(wsUrl, ['binary'], {
+    rejectUnauthorized,
+    headers: { Origin: `https://${target.host}` },
+  })
+  let trusted = !pinned
+
+  esx.on('upgrade', (res) => {
+    if (!pinned) return
+    const cert = res.socket && typeof res.socket.getPeerCertificate === 'function' ? res.socket.getPeerCertificate() : null
+    if (certMatchesThumbprint(cert, thumbprint)) {
+      trusted = true
+    } else {
+      console.error(`[WS] VMware console: certificate of ${target.host} does not match the ticket thumbprint`)
+      esx.terminate()
+      if (clientWs.readyState === WebSocket.OPEN) clientWs.close(4003, 'ESXi certificate mismatch')
+    }
+  })
+
+  esx.on('message', (data) => {
+    if (trusted && clientWs.readyState === WebSocket.OPEN) clientWs.send(data)
+  })
+  esx.on('close', (code) => {
+    console.log(`[WS] VMware console closed by ESXi: ${code}`)
+    if (clientWs.readyState === WebSocket.OPEN) clientWs.close()
+  })
+  esx.on('error', (err) => {
+    console.error('[WS] VMware console ESXi error:', err.message)
+    if (clientWs.readyState === WebSocket.OPEN) clientWs.close(4003, 'ESXi connection error')
+  })
+
+  clientWs.on('message', (data) => {
+    if (trusted && esx.readyState === WebSocket.OPEN) esx.send(data)
+  })
+  clientWs.on('close', () => {
+    if (esx.readyState === WebSocket.OPEN || esx.readyState === WebSocket.CONNECTING) esx.terminate()
+  })
+}
+
 // Export for use by start.js; the guards are exported for their unit tests.
 module.exports = {
   handleWsConnection,
+  certMatchesThumbprint,
   WS_MAX_PAYLOAD_BYTES,
   SPICE_PREAUTH_BUFFER_MAX_BYTES,
   redactSession,

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<!-- MOAVI VMware VM 콘솔 — noVNC 로 ESXi WebMKS(표준 VNC) 표시. 세션은 /api/v1/moavi/hv/<연결>/vms/<VM>/console, 화면은 /ws/vmconsole/<세션> 중계
+     텍스트 입력(타이핑 방식: 로그인 화면·텍스트 콘솔용), Ctrl+Alt+Del(확인 창), 특수 키, 화면 맞춤, 전체 화면
+     moavi/scripts/rebrand-moavi.py 가 frontend/public/novnc/ 로 복사합니다. 수정은 moavi/overlay 에서. -->
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VMware 콘솔</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif; }
+    #app { display: flex; flex-direction: column; height: 100vh; }
+    #toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; background: #111; border-bottom: 1px solid #333; flex-shrink: 0; flex-wrap: nowrap; }
+    #toolbar .info { display: flex; align-items: center; gap: 12px; min-width: 120px; flex: 1 100 auto; overflow: hidden; }
+    #status-dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; flex-shrink: 0; }
+    #status-dot.connected { background: #22c55e; }
+    #status-dot.connecting { background: #f59e0b; }
+    #status-dot.error { background: #ef4444; }
+    #vm-info { color: #fff; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    #status-text { color: #999; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 100; }
+    #toolbar .buttons { display: flex; gap: 6px; align-items: center; min-width: 0; }
+    #toolbar .buttons > * { flex-shrink: 0; }
+    button { padding: 6px 12px; font-size: 12px; background: #333; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #444; }
+    button:disabled { background: #222; color: #777; cursor: not-allowed; }
+    button.primary { background: #1d4ed8; border-color: #3b82f6; }
+    button.primary:hover { background: #2563eb; }
+    button.danger { background: #7f1d1d; border-color: #b91c1c; }
+    button.danger:hover { background: #991b1b; }
+    #toolbar select { padding: 5px 8px; font-size: 12px; background: #333; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer; max-width: 150px; min-width: 0; }
+    #toolbar select:disabled { background: #222; color: #777; cursor: not-allowed; }
+    #sendkey { max-width: 120px; }
+    #toolbar button.icon { padding: 6px 9px; font-size: 14px; line-height: 1; }
+    #toolbar button.active { background: #1e3a8a; border-color: #3b82f6; }
+    body.fs #toolbar { position: fixed; top: 0; left: 0; right: 0; z-index: 20; opacity: 0.97; transform: translateY(-100%); transition: transform 0.18s ease; }
+    body.fs #toolbar.peek, body.fs #toolbar:hover { transform: none; }
+    #error-bar { padding: 12px 16px; background: #7f1d1d; color: #fecaca; font-size: 13px; display: none; }
+    #error-bar.visible { display: block; }
+    #note-bar { padding: 8px 16px; background: #422006; color: #fde68a; font-size: 12px; display: none; }
+    #note-bar.visible { display: block; }
+    #screen { flex: 1; width: 100%; background: #000; position: relative; }
+    #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #999; max-width: 80%; }
+    #loading .text { font-size: 14px; }
+    #loading .subtext { font-size: 12px; margin-top: 8px; color: #888; white-space: pre-line; }
+    .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 50; }
+    .modal-back.open { display: flex; }
+    .modal { width: min(560px, calc(100vw - 32px)); background: #1f1f1f; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .modal h3 { font-size: 15px; }
+    .modal p { font-size: 12px; color: #bbb; line-height: 1.5; }
+    .modal textarea { width: 100%; height: 160px; resize: vertical; background: #111; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 8px; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .modal .row { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+    .modal .row .grow { flex: 1; font-size: 12px; color: #fbbf24; }
+    .modal label { font-size: 12px; color: #bbb; display: flex; gap: 6px; align-items: center; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="toolbar">
+      <div class="info">
+        <span id="status-dot"></span>
+        <span id="vm-info">VMware</span>
+        <span id="status-text"></span>
+      </div>
+      <div class="buttons">
+        <select id="scaling"></select>
+        <select id="sendkey" disabled></select>
+        <button id="btn-type" disabled></button>
+        <button id="btn-cad" disabled>Ctrl+Alt+Del</button>
+        <button id="btn-fullscreen" class="icon">&#9974;</button>
+        <button id="btn-reconnect"></button>
+        <button id="btn-close"></button>
+      </div>
+    </div>
+    <div id="error-bar"></div>
+    <div id="note-bar"></div>
+    <div id="screen">
+      <div id="loading"><div class="text" id="loading-text"></div><div class="subtext" id="loading-subtext"></div></div>
+    </div>
+  </div>
+
+  <!-- 텍스트 입력 -->
+  <div class="modal-back" id="type-modal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3 id="type-title"></h3>
+      <p id="type-help"></p>
+      <textarea id="type-text" spellcheck="false"></textarea>
+      <label><input type="checkbox" id="type-enter"> <span id="type-enter-label"></span></label>
+      <div class="row">
+        <span class="grow" id="type-warn"></span>
+        <button id="type-cancel"></button>
+        <button id="type-send" class="primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ctrl+Alt+Del 확인 -->
+  <div class="modal-back" id="cad-modal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3 id="cad-title"></h3>
+      <p id="cad-help"></p>
+      <div class="row">
+        <button id="cad-cancel"></button>
+        <button id="cad-send" class="danger">Ctrl+Alt+Del</button>
+      </div>
+    </div>
+  </div>
+
+  <link rel="modulepreload" href="/novnc/rfb.bundle.js">
+  <script src="/console/console-ui.bundle.js"></script>
+  <script src="/novnc/moavi-typetext.js"></script>
+  <script>
+    const EN = /(?:^|;\s*)NEXT_LOCALE=en(?:;|$)/.test(document.cookie)
+    const T = EN ? {
+      title: 'VMware console', init: 'Loading…', creating: 'Requesting a console ticket…', connecting: 'Connecting to ESXi…', connected: 'Connected', disconnected: 'Disconnected',
+      reconnect: 'Reconnect', close: 'Close', typeBtn: 'Type text', sendKey: 'Send key', fit: 'Fit to window', remote: 'Resize guest', off: 'No scaling (1:1)', fullscreen: 'Fullscreen', leaveFs: 'Leave fullscreen',
+      typeTitle: 'Type text into the guest', typeHelp: 'The text is sent as key presses, one character at a time — it works on login screens and text consoles where clipboard paste does not. US keyboard layout; characters outside it (e.g. Korean) are skipped. Click where the text should go in the guest first.',
+      typeEnter: 'Press Enter at the end', typeSend: 'Type', typing: (a, b) => `Typing ${a}/${b}…`, typeStop: 'Stop', cancel: 'Cancel', tooLong: n => `Up to ${n} characters at a time.`, skipped: n => `${n} character(s) cannot be typed and will be skipped.`,
+      cadTitle: 'Send Ctrl+Alt+Del?', cadHelp: 'The guest receives Ctrl+Alt+Del. On Windows this opens the security screen (login/lock); on many Linux consoles it reboots the VM immediately.',
+      lost: 'Connection lost', lostSub: 'Click Reconnect to try again.', retry: (a, b, s) => `Reconnecting (${a}/${b}) in ${s}s…`,
+      notVerified: v => `ESXi ${v}: the MOAVI console is verified on ESXi 7.0 U3 and supported on 6.7 / 7.0 / 8.0. This version has not been verified yet.`,
+      sessionErr: 'Could not open the console', noNovnc: 'noVNC is not available on this server.',
+    } : {
+      title: 'VMware 콘솔', init: '불러오는 중…', creating: '콘솔 티켓을 받는 중…', connecting: 'ESXi 에 연결하는 중…', connected: '연결됨', disconnected: '연결 끊김',
+      reconnect: '다시 연결', close: '닫기', typeBtn: '텍스트 입력', sendKey: '특수 키', fit: '창에 맞춤', remote: '게스트 해상도 맞춤', off: '원래 크기(1:1)', fullscreen: '전체 화면', leaveFs: '전체 화면 끝내기',
+      typeTitle: '게스트에 텍스트 입력', typeHelp: '글자를 하나씩 키 입력으로 보냅니다. 클립보드 붙여넣기가 안 되는 로그인 화면·텍스트 콘솔에서도 됩니다. 미국 자판 기준이라 한글 등 자판에 없는 글자는 건너뜁니다. 먼저 게스트 화면에서 입력할 곳을 눌러 두세요.',
+      typeEnter: '끝에 Enter 누르기', typeSend: '입력', typing: (a, b) => `입력 중 ${a}/${b}…`, typeStop: '멈춤', cancel: '취소', tooLong: n => `한 번에 ${n}자까지 보낼 수 있습니다.`, skipped: n => `입력할 수 없는 글자 ${n}개는 건너뜁니다.`,
+      cadTitle: 'Ctrl+Alt+Del 을 보낼까요?', cadHelp: '게스트에 Ctrl+Alt+Del 이 전달됩니다. Windows 는 보안 화면(로그인·잠금)이 뜨고, 많은 Linux 텍스트 콘솔은 VM 이 바로 재시작됩니다.',
+      lost: '연결이 끊겼습니다', lostSub: '「다시 연결」을 눌러 주세요.', retry: (a, b, s) => `다시 연결 중 (${a}/${b}) — ${s}초 뒤`,
+      notVerified: v => `ESXi ${v}: MOAVI 콘솔은 ESXi 7.0 U3 에서 검증했고 6.7·7.0·8.0 을 지원합니다. 이 버전은 아직 확인 전입니다.`,
+      sessionErr: '콘솔을 열 수 없습니다', noNovnc: '이 서버에 noVNC 가 없습니다.',
+    }
+    document.documentElement.lang = EN ? 'en' : 'ko'
+
+    const $ = id => document.getElementById(id)
+    const toolbar = $('toolbar'), statusDot = $('status-dot'), vmInfo = $('vm-info'), statusText = $('status-text')
+    const errorBar = $('error-bar'), noteBar = $('note-bar'), screen = $('screen'), loading = $('loading'), loadingText = $('loading-text'), loadingSubtext = $('loading-subtext')
+    const scalingSelect = $('scaling'), sendKeySelect = $('sendkey'), btnType = $('btn-type'), btnCad = $('btn-cad'), btnFullscreen = $('btn-fullscreen'), btnReconnect = $('btn-reconnect'), btnClose = $('btn-close')
+    const typeModal = $('type-modal'), typeText = $('type-text'), typeEnter = $('type-enter'), typeWarn = $('type-warn'), typeSend = $('type-send'), typeCancel = $('type-cancel')
+    const cadModal = $('cad-modal'), cadSend = $('cad-send'), cadCancel = $('cad-cancel')
+
+    const params = new URLSearchParams(location.search)
+    const connId = params.get('connId') || ''
+    const vmid = params.get('vm') || ''
+    let vmName = params.get('name') || vmid
+
+    // 글자 채우기
+    btnType.textContent = T.typeBtn; btnReconnect.textContent = T.reconnect; btnClose.textContent = T.close
+    $('type-title').textContent = T.typeTitle; $('type-help').textContent = T.typeHelp; $('type-enter-label').textContent = T.typeEnter
+    typeSend.textContent = T.typeSend; typeCancel.textContent = T.cancel; $('cad-title').textContent = T.cadTitle; $('cad-help').textContent = T.cadHelp; cadCancel.textContent = T.cancel
+    btnFullscreen.title = T.fullscreen
+    ;[['scale', T.fit], ['remote', T.remote], ['off', T.off]].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; scalingSelect.appendChild(o) })
+    { const o = document.createElement('option'); o.value = ''; o.textContent = T.sendKey; sendKeySelect.appendChild(o) }
+    ConsoleUI.KEY_COMBOS.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.label; sendKeySelect.appendChild(o) })
+
+    function renderLabel() { const l = `${vmName} • VMware`; document.title = l; vmInfo.textContent = l }
+    renderLabel()
+
+    let RFB, rfb = null, attempt = 0, reconnectAttempts = 0, reconnectTimer = null, userClosed = false, typing = null
+    const MAX_RECONNECT = 5
+
+    function focusCanvas() { const c = screen.querySelector('canvas'); if (!c) return; c.setAttribute('tabindex', '0'); c.style.outline = 'none'; c.focus({ preventScroll: true }) }
+    function setStatus(cls, text) { statusDot.className = cls; statusText.textContent = text ? `• ${text}` : '' }
+    function showError(msg) { errorBar.textContent = msg; errorBar.classList.add('visible') }
+    function hideError() { errorBar.classList.remove('visible') }
+    function setLoading(text, sub) { loading.style.display = text ? 'block' : 'none'; loadingText.textContent = text || ''; loadingSubtext.textContent = sub || '' }
+    function setInputs(on) { btnType.disabled = !on; btnCad.disabled = !on; sendKeySelect.disabled = !on }
+
+    // 화면 맞춤
+    let scalingMode = ConsoleUI.loadScalingMode(localStorage, 'novnc')
+    scalingSelect.value = scalingMode
+    function applyScaling() { if (!rfb) return; const f = ConsoleUI.rfbFlagsForScalingMode(scalingMode); rfb.scaleViewport = f.scaleViewport; rfb.clipViewport = f.clipViewport; rfb.resizeSession = f.resizeSession }
+    scalingSelect.addEventListener('change', () => { scalingMode = ConsoleUI.parseScalingMode(scalingSelect.value); scalingSelect.value = scalingMode; ConsoleUI.saveScalingMode(localStorage, 'novnc', scalingMode); applyScaling(); focusCanvas() })
+
+    // 전체 화면
+    function syncFs() { const on = ConsoleUI.isFullscreen(document); document.body.classList.toggle('fs', on); btnFullscreen.classList.toggle('active', on); btnFullscreen.title = on ? T.leaveFs : T.fullscreen; if (!on) toolbar.classList.remove('peek'); focusCanvas() }
+    if (!ConsoleUI.fullscreenSupported(document.documentElement)) btnFullscreen.style.display = 'none'
+    btnFullscreen.addEventListener('click', () => ConsoleUI.toggleFullscreen(document, document.documentElement))
+    ;['fullscreenchange', 'webkitfullscreenchange'].forEach(e => document.addEventListener(e, syncFs))
+    document.addEventListener('mousemove', e => { if (document.body.classList.contains('fs')) toolbar.classList.toggle('peek', e.clientY <= 4) })
+
+    // 특수 키
+    sendKeySelect.addEventListener('change', () => {
+      const id = sendKeySelect.value; sendKeySelect.value = ''
+      if (!id || !rfb) return
+      ConsoleUI.keyComboSequence(id).forEach(s => rfb.sendKey(s.keysym, s.code, s.down))
+      focusCanvas()
+    })
+
+    // 텍스트 입력 (타이핑 방식)
+    function openModal(m) { m.classList.add('open') }
+    function closeModal(m) { m.classList.remove('open'); focusCanvas() }
+    function checkTypeText() {
+      const text = typeText.value
+      const max = MoaviTypeText.MAX_CHARS
+      if (text.length > max) { typeWarn.textContent = T.tooLong(max); typeSend.disabled = true; return }
+      const p = MoaviTypeText.plan(text)
+      typeWarn.textContent = p.skipped ? T.skipped(p.skipped) : ''
+      typeSend.disabled = p.groups.length === 0 && !typeEnter.checked
+    }
+    // 입력 중에는 같은 버튼이 '멈춤'
+    btnType.addEventListener('click', () => {
+      if (typing) { typing.cancel(); return }
+      if (!rfb) return
+      typeWarn.textContent = ''; openModal(typeModal); checkTypeText(); setTimeout(() => typeText.focus(), 0)
+    })
+    typeText.addEventListener('input', checkTypeText)
+    typeEnter.addEventListener('change', checkTypeText)
+    typeCancel.addEventListener('click', () => closeModal(typeModal))
+    typeSend.addEventListener('click', async () => {
+      if (!rfb || typing) return
+      const text = typeText.value + (typeEnter.checked ? '\n' : '')
+      closeModal(typeModal)
+      typing = MoaviTypeText.type(rfb, text, { onProgress: (a, b) => setStatus('connected', T.typing(a, b)) })
+      btnType.textContent = T.typeStop
+      await typing.done
+      typing = null
+      btnType.textContent = T.typeBtn
+      setStatus('connected', T.connected)
+      typeText.value = ''
+    })
+
+    // Ctrl+Alt+Del (확인 창)
+    btnCad.addEventListener('click', () => { if (rfb) openModal(cadModal) })
+    cadCancel.addEventListener('click', () => closeModal(cadModal))
+    cadSend.addEventListener('click', () => { closeModal(cadModal); if (rfb) rfb.sendCtrlAltDel(); setTimeout(focusCanvas, 50) })
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (typeModal.classList.contains('open')) closeModal(typeModal); if (cadModal.classList.contains('open')) closeModal(cadModal) } })
+
+    function scheduleReconnect() {
+      if (userClosed || reconnectTimer) return
+      setInputs(false)
+      if (reconnectAttempts >= MAX_RECONNECT) { setStatus('error', T.lost); setLoading(T.lost, T.lostSub); return }
+      const delay = Math.min(2000 * Math.pow(2, reconnectAttempts), 30000)
+      reconnectAttempts++
+      setStatus('connecting', T.retry(reconnectAttempts, MAX_RECONNECT, Math.round(delay / 1000)))
+      setLoading(T.retry(reconnectAttempts, MAX_RECONNECT, Math.round(delay / 1000)))
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connect() }, delay)
+    }
+
+    async function connect() {
+      if (userClosed) return
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
+      const my = ++attempt
+      if (rfb) { try { rfb.disconnect() } catch {} rfb = null }
+      hideError(); setStatus('connecting', T.creating); setLoading(T.creating)
+      try {
+        const res = await fetch(`/api/v1/moavi/hv/${encodeURIComponent(connId)}/vms/${encodeURIComponent(vmid)}/console`, { method: 'POST' })
+        const json = await res.json().catch(() => ({}))
+        if (userClosed || my !== attempt) return
+        if (!res.ok) {
+          const msg = json.error || `HTTP ${res.status}`
+          // 권한·상태·버전 문제는 다시 해도 같음 — 재시도하지 않음
+          if (res.status === 400 || res.status === 403 || res.status === 404 || res.status === 409) { showError(msg); setStatus('error', T.sessionErr); setLoading(T.sessionErr, msg); return }
+          throw new Error(msg)
+        }
+        const d = json.data || {}
+        if (d.vmName && d.vmName !== vmName) { vmName = d.vmName; renderLabel() }
+        if (d.support === 'unverified' && d.esxiVersion) { noteBar.textContent = T.notVerified(d.esxiVersion); noteBar.classList.add('visible') }
+        if (!d.wsUrl) throw new Error('Invalid session')
+        setStatus('connecting', T.connecting); setLoading(T.connecting)
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
+        const isDev = location.port === '3000' && location.hostname === 'localhost'
+        const wsHost = isDev ? 'localhost:3001' : location.host
+        rfb = new RFB(screen, `${proto}//${wsHost}/api/internal${d.wsUrl}`)
+        rfb.viewOnly = false; rfb.focusOnClick = true; rfb.qualityLevel = 6; rfb.compressionLevel = 2; rfb.background = '#000'
+        applyScaling()
+        rfb.addEventListener('connect', () => {
+          if (my !== attempt || userClosed) return
+          setLoading(''); setStatus('connected', T.connected); reconnectAttempts = 0; setInputs(true)
+          focusCanvas(); setTimeout(focusCanvas, 200)
+        })
+        rfb.addEventListener('disconnect', () => {
+          if (my !== attempt) return
+          setInputs(false)
+          if (typing) { typing.cancel() }
+          if (userClosed) { setStatus('', T.disconnected); setLoading(T.disconnected); return }
+          scheduleReconnect()
+        })
+        rfb.addEventListener('securityfailure', e => showError(`Security: ${e.detail.reason}`))
+      } catch (err) {
+        if (userClosed || my !== attempt) return
+        showError(err.message); setStatus('error', T.sessionErr); setLoading(T.sessionErr, err.message)
+        scheduleReconnect()
+      }
+    }
+
+    btnReconnect.addEventListener('click', () => { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null } reconnectAttempts = 0; userClosed = false; connect() })
+    btnClose.addEventListener('click', () => { userClosed = true; attempt++; if (typing) typing.cancel(); if (rfb) rfb.disconnect(); if (reconnectTimer) clearTimeout(reconnectTimer); setInputs(false); window.close() })
+    screen.addEventListener('mousedown', () => focusCanvas())
+
+    setLoading(T.init); setStatus('connecting', T.init)
+    import('/novnc/rfb.bundle.js').then(m => m.default, () => undefined).then(loaded => {
+      RFB = loaded
+      if (typeof RFB === 'function') connect()
+      else { setStatus('error', T.noNovnc); setLoading(T.noNovnc) }
+    })
+  </script>
+</body>
+</html>

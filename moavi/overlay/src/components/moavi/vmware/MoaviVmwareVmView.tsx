@@ -11,6 +11,8 @@ import { Alert, Box, Button, Card, Chip, CircularProgress, Tab, Tabs, Typography
 
 import { ActionButton, actionEnabled, offlineOnly, useVmwareVmActions, type VmwActionTarget } from './MoaviVmwareActions'
 import { ReplicaPanel } from './MoaviVmwareReplica'
+import MoaviVmwareConsolePreview, { openVmwareConsole } from './MoaviVmwareConsolePreview'
+import { useRBAC } from '@/contexts/RBACContext'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import { AlarmList, powerLabel, SectionCard, UsageCard, useKo, useT } from './MoaviVmwareParts'
 import { fmtBytes, fmtUptime, kindOf, pct, useVmwareAll, vmCpuPct, vmMemPct, VMW_TAB_KEY } from './vmwareModel'
@@ -61,6 +63,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
   const repKey = conn?.capabilities?.replica !== false ? `/api/v1/moavi/replicas?connId=${encodeURIComponent(connId)}&vmId=${encodeURIComponent(vmMor)}` : null
   const rep = useSWR<{ data: { id: string; status: string } | null }>(repKey, fetchJson, { refreshInterval: 30_000, revalidateOnFocus: false })
   const activeReplica = rep.data?.data && !['completed', 'failed', 'cancelled'].includes(rep.data.data.status) ? rep.data.data : null
+  const { hasPermission } = useRBAC()
   const actions = useVmwareVmActions({ onMigrate: () => setTab('migrate'), onReplica: () => setTab('replica') })
   // MOAVI: Proxmox 로 복제·이관은 Standard 이상 (vmware_migration)
   const { hasFeature, loading: licLoading } = useLicense()
@@ -92,6 +95,8 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
   const dsNames = v.datastores.map(d => m.datastores.find(x => x.mor === d)?.name ?? d)
   const target: VmwActionTarget = { connId, vm: v, isVcenter: m.isVcenter, url: conn?.url, kind: kindOf(conn), caps: conn?.capabilities }
   const canReplica = conn?.capabilities?.replica !== false
+  // 콘솔 미리보기: VMware 만 (ESXi WebMKS), 콘솔 권한이 있을 때
+  const showConsole = kindOf(conn) === 'vmware' && hasPermission('vm.console')
   const kv = (k: string, val: ReactNode) => (
     <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.4 }}>
       <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0 }}>{k}</Typography>
@@ -109,6 +114,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
         {actions.can('powerOn') && !on && <ActionButton icon='ri-play-line' label={L.start} onClick={() => actions.ask('powerOn', target)} testId='vmw-btn-start' />}
         {actions.can('shutdownGuest') && on && <ActionButton icon='ri-shut-down-line' label={L.stop} disabled={!actionEnabled('shutdownGuest', target)} onClick={() => actions.ask('shutdownGuest', target)} testId='vmw-btn-stop' />}
         {actions.can('rebootGuest') && on && <ActionButton icon='ri-restart-line' label={L.restart} disabled={!actionEnabled('rebootGuest', target)} onClick={() => actions.ask('rebootGuest', target)} />}
+        {showConsole && on && <ActionButton icon='ri-computer-line' label={ko ? '콘솔' : 'Console'} onClick={() => openVmwareConsole(connId, v.mor, v.name)} testId='vmw-btn-console' />}
         <ActionButton icon='ri-more-2-line' label={L.more} onClick={() => { const el = document.querySelector('[data-testid="vmw-btn-more"]')?.getBoundingClientRect(); actions.openAt(el ? el.left : 200, el ? el.bottom + 4 : 200, target) }} testId='vmw-btn-more' />
       </Box>
 
@@ -126,7 +132,8 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
             <UsageCard icon='ri-ram-line' label={P.mem} value={on ? vmMemPct(v) : 0} sub={`${fmtBytes(v.memUsedMb * 1024 * 1024)} / ${fmtBytes(v.memMb * 1024 * 1024)}`} />
             <UsageCard icon='ri-hard-drive-2-line' label={L.disk} value={pct(v.committed, v.provisioned)} sub={`${fmtBytes(v.committed)} / ${fmtBytes(v.provisioned)}`} />
           </Box>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) minmax(0,1fr)' }, gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: showConsole ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0,1fr) minmax(0,1fr)' }, gap: 1.5 }}>
+            {showConsole && <MoaviVmwareConsolePreview connId={connId} vmMor={v.mor} vmName={v.name} on={on} />}
             <Card variant='outlined' sx={{ borderRadius: 2, p: 1.5 }}>
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.75 }}>{L.info}</Typography>
               {kv(L.guestOs, v.guestOs || '-')}
