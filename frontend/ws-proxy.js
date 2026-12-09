@@ -643,7 +643,9 @@ async function relayVmwareConsole(clientWs, sessionId) {
     if (clientWs.readyState === WebSocket.OPEN) clientWs.close()
   })
   esx.on('error', (err) => {
-    console.error('[WS] VMware console ESXi error:', err.message)
+    // 연결 실패는 message 가 비는 경우가 있어(AggregateError 등) 코드·주소까지
+    const detail = [err && err.code, err && err.message, err && err.errors && err.errors.map(e => e.code || e.message).join(',')].filter(Boolean).join(' ')
+    console.error(`[WS] VMware console ESXi error (${target.host}):`, detail || String(err))
     if (clientWs.readyState === WebSocket.OPEN) clientWs.close(4003, 'ESXi connection error')
   })
 
