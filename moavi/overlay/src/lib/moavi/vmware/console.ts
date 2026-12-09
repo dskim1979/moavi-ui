@@ -109,12 +109,15 @@ export async function acquireConsoleTarget(conn: VmwConnRow, vmMor: string, en: 
     if (f) throw f
     const t = parseWebmksTicket(res.text)
     if (!t) throw new VmwareActionError(en ? 'vSphere returned no console ticket.' : 'vSphere 가 콘솔 티켓을 주지 않았습니다.', 'fault')
-    const fallback = session.isVcenter ? hostName : new URL(session.baseUrl).hostname
-    const wsUrl = webmksUrl(t, fallback)
+    // ESXi 단독 등록: 티켓의 host·url 은 ESXi 가 스스로 부르는 이름(localhost.localdomain 등)이라 MOAVI 에서 찾지 못할 수 있음 → 등록한 주소로
+    const direct = !session.isVcenter
+    const wsUrl = direct
+      ? webmksUrl({ ...t, host: new URL(session.baseUrl).hostname, url: '' }, '')
+      : webmksUrl(t, hostName)
     keep = true
     // 티켓을 쓰기 전에 세션을 끊지 않도록 잠시 뒤 로그아웃
     setTimeout(() => { soapLogout(session).catch(() => {}) }, TICKET_SESSION_GRACE_MS).unref?.()
-    return { wsUrl, thumbprint: t.sslThumbprint, insecure: conn.insecureTLS, hostName: t.host || hostName, version, support, vmName }
+    return { wsUrl, thumbprint: t.sslThumbprint, insecure: conn.insecureTLS, hostName: direct ? new URL(session.baseUrl).hostname : (t.host || hostName), version, support, vmName }
   } finally {
     if (!keep) await soapLogout(session).catch(() => {})
   }
