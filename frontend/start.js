@@ -370,8 +370,8 @@ async function main() {
 }
 
 function printBanner() {
-  let appVersion = 'latest'
-  try { appVersion = require('./package.json').version } catch {}
+  // MOAVI: package.json 은 ProxCenter 버전이라 쓰지 않음
+  let appVersion = process.env.MOAVI_APP_VERSION || 'dev'
 
   const gitSha = process.env.GIT_SHA
   if (gitSha) appVersion += `-${gitSha.substring(0, 7)}`
@@ -398,12 +398,12 @@ function printBanner() {
   }
 
   console.log(`
-${c.orange}${c.bold} ██████╗ ██╗  ██╗ ██████╗
- ██╔══██╗╚██╗██╔╝██╔════╝
- ██████╔╝ ╚███╔╝ ██║
- ██╔═══╝  ██╔██╗ ██║
- ██║     ██╔╝ ██╗╚██████╗
- ╚═╝     ╚═╝  ╚═╝ ╚═════╝${c.reset}
+${c.orange}${c.bold} ███╗   ███╗ ██████╗  █████╗ ██╗   ██╗██╗
+ ████╗ ████║██╔═══██╗██╔══██╗██║   ██║██║
+ ██╔████╔██║██║   ██║███████║██║   ██║██║
+ ██║╚██╔╝██║██║   ██║██╔══██║╚██╗ ██╔╝██║
+ ██║ ╚═╝ ██║╚██████╔╝██║  ██║ ╚████╔╝ ██║
+ ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝  ╚═══╝  ╚═╝${c.reset}
  ${c.bold}MOAVI${c.reset} ${c.dim}v${appVersion}${c.reset} ${c.dim}—${c.reset} ${c.white}${edition} Edition${c.reset}
 
  ${c.dim}Unified server on port ${PORT}${c.reset}

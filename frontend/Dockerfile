@@ -121,6 +121,9 @@ RUN rm -rf /usr/local/lib/node_modules/npm \
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV GIT_SHA=${GIT_SHA}
+# MOAVI: 시작 배너의 버전 (CI 가 태그 빌드에 X.Y.Z, 그 밖엔 dev)
+ARG APP_VERSION=dev
+ENV MOAVI_APP_VERSION=${APP_VERSION}
 
 # Demo mode (runtime — middleware checks this)
 ARG DEMO_MODE=""

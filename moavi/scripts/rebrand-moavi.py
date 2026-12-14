@@ -3787,6 +3787,27 @@ patch(FE / _SHOT, [
 ])
 # ==== MOAVI-SCREENSHOT-NOFRAME-END ====
 
+# ==== MOAVI-BANNER ====
+# 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자
+#   · runner 단계에 APP_VERSION 을 MOAVI_APP_VERSION 으로 넘김 (빌드 단계의 NEXT_PUBLIC_APP_VERSION 은 화면용이라 runner 에 없음)
+patch(FE / "Dockerfile", [
+    (r"(\nENV GIT_SHA=\$\{GIT_SHA\}\n)",
+     r"\1# MOAVI: 시작 배너의 버전 (CI 가 태그 빌드에 X.Y.Z, 그 밖엔 dev)\nARG APP_VERSION=dev\nENV MOAVI_APP_VERSION=${APP_VERSION}\n",
+     "ENV MOAVI_APP_VERSION="),
+])
+_PXC_ART = (" ██████╗ ██╗  ██╗ ██████╗\n ██╔══██╗╚██╗██╔╝██╔════╝\n ██████╔╝ ╚███╔╝ ██║\n"
+            " ██╔═══╝  ██╔██╗ ██║\n ██║     ██╔╝ ██╗╚██████╗\n ╚═╝     ╚═╝  ╚═╝ ╚═════╝")
+_MOAVI_ART = (" ███╗   ███╗ ██████╗  █████╗ ██╗   ██╗██╗\n ████╗ ████║██╔═══██╗██╔══██╗██║   ██║██║\n"
+              " ██╔████╔██║██║   ██║███████║██║   ██║██║\n ██║╚██╔╝██║██║   ██║██╔══██║╚██╗ ██╔╝██║\n"
+              " ██║ ╚═╝ ██║╚██████╔╝██║  ██║ ╚████╔╝ ██║\n ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝  ╚═══╝  ╚═╝")
+patch(FE / "start.js", [
+    (re.escape(_PXC_ART), _MOAVI_ART.replace("\\", "\\\\"), "███╗   ███╗ ██████╗  █████╗"),
+    (r"  let appVersion = 'latest'\n  try \{ appVersion = require\('\./package\.json'\)\.version \} catch \{\}\n",
+     "  // MOAVI: package.json 은 ProxCenter 버전이라 쓰지 않음\n  let appVersion = process.env.MOAVI_APP_VERSION || 'dev'\n",
+     "process.env.MOAVI_APP_VERSION"),
+])
+# ==== MOAVI-BANNER-END ====
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
