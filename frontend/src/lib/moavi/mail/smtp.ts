@@ -193,8 +193,9 @@ function buildMessage(c: SmtpConfig, to: string[], subject: string, html: string
 }
 
 /** 메일 한 통 보내기 */
-export async function sendMail(c: SmtpConfig, to: string[], subject: string, html: string, text: string): Promise<void> {
-  if (!c.host) throw bi("SMTP 서버가 설정되지 않았습니다 (설정 > 알림)", "No SMTP server is configured (Settings > Notifications)")
+export async function sendMail(c: SmtpConfig | null | undefined, to: string[], subject: string, html: string, text: string): Promise<void> {
+  // 설정 > 알림 에 SMTP 서버가 비어 있으면 readMailSettings 가 smtp: null 을 줌 → 여기서 안내로 (null.host 오류 막음)
+  if (!c?.host) throw bi("SMTP 서버가 설정되지 않았습니다 (설정 > 알림)", "No SMTP server is configured (Settings > Notifications)")
   if (!c.from) throw bi("보내는 사람 주소가 없습니다 (설정 > 알림)", "No sender address (Settings > Notifications)")
   if (!to.length) throw bi("받는 사람이 없습니다", "No recipients")
   if (c.user && !c.password) {

@@ -422,7 +422,7 @@ async function doRun(): Promise<MonitorState> {
         if (!mail.available) throw new Error(config.locale === "en" ? "Could not read the notification settings (backend)" : "알림 설정(백엔드)을 읽지 못했습니다")
         if (!mail.enabled) throw new Error(config.locale === "en" ? "Email notifications are off (Settings > Notifications)" : "메일 알림이 꺼져 있습니다 (설정 > 알림)")
         const { subject, html, text } = renderMail(config.locale === "en", items)
-        await sendMail(mail.smtp!, to, subject, html, text)
+        await sendMail(mail.smtp, to, subject, html, text)
         for (const it of items) {
           const a = nextServers[it.serverId]?.active[it.key]
           if (a && it.kind !== "recovered") { a.notifiedAt = now; a.notifiedSeverity = a.severity }

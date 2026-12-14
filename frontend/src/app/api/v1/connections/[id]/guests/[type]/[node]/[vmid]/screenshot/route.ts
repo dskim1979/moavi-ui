@@ -27,6 +27,18 @@ const CACHE_TTL = 5_000 // 5 seconds
 const hasFramebufferCache = new Map<string, { value: boolean; timestamp: number }>()
 const FRAMEBUFFER_TTL = 60_000 // 60 seconds
 
+// MOAVI: GPU passthrough as the primary display (hostpciN: ...,x-vga=1) leaves no QEMU console even
+// when vga is unset, and screendump then writes no file (its monitor error is only output, exit 0).
+export function moaviHasFramebuffer(cfg: Record<string, unknown> | null | undefined): boolean {
+  const vga = String(cfg?.vga || "").toLowerCase().trim()
+  if (vga.startsWith("serial") || vga === "none") return false
+  if (vga) return true
+  return !Object.entries(cfg || {}).some(([k, v]) => /^hostpci\d+$/.test(k) && /(^|,)x-vga=(1|on|true|yes)(,|$)/i.test(String(v)))
+}
+
+/** MOAVI: the node ran screendump but no frame file came back — the VM has no graphical console */
+export const moaviNoFrame = (error: unknown) => /pxc-screen-\d+\.ppm: No such file/.test(String(error || ""))
+
 // Drop cache entries older than twice their TTL. Exported so the periodic
 // cleanup below can be exercised deterministically in tests (the 30s interval
 // itself never fires under Vitest). `now` is injectable for the same reason.
@@ -159,12 +171,11 @@ export async function GET(
     if (!fbCached.value) return NextResponse.json({ data: null, reason: "no_display" })
   } else {
     try {
-      const cfg = await pveFetch<{ vga?: string }>(
+      const cfg = await pveFetch<Record<string, unknown>>(
         conn,
         `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(vmid)}/config`
       )
-      const vga = String(cfg?.vga || "").toLowerCase().trim()
-      const hasFramebuffer = !(vga.startsWith("serial") || vga === "none")
+      const hasFramebuffer = moaviHasFramebuffer(cfg)
       hasFramebufferCache.set(fbKey, { value: hasFramebuffer, timestamp: Date.now() })
       if (!hasFramebuffer) return NextResponse.json({ data: null, reason: "no_display" })
     } catch {
@@ -194,6 +205,12 @@ export async function GET(
     const { ssh: sshResult, node: resolvedNode, movedTo } = capture
 
     if (!sshResult.success || !sshResult.output) {
+      if (moaviNoFrame(sshResult.error)) {
+        // MOAVI: remembered like a serial-only VM, so the 10s poll stops and the log says it once
+        hasFramebufferCache.set(fbKey, { value: false, timestamp: Date.now() })
+        console.warn(`[screenshot] no frame from VM ${safeVmid} on ${safeLog(resolvedNode)}: screendump wrote no file (no graphical console)`)
+        return NextResponse.json({ data: null, reason: "no_display" })
+      }
       // The SSH error names the host and port the connection reaches: it
       // stays in the server log, the caller gets the reason code (roadmap#99).
       if (sshResult.error) console.error(`[screenshot] SSH failed on ${safeLog(resolvedNode)}:`, safeLog(sshResult.error))

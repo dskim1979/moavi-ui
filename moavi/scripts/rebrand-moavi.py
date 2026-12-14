@@ -3751,6 +3751,42 @@ patch(FE / f"{_CONN}/cluster/route.ts", [
 ])
 # ==== MOAVI-NODEVIEW-END ====
 
+# ==== MOAVI-SCREENSHOT-NOFRAME ====
+# 콘솔 미리보기(screenshot): 노드에서 screendump 가 종료 0 인데 파일을 쓰지 않으면 (화면 없는 VM — GPU 패스스루 x-vga 등,
+#   모니터 오류는 출력으로만 오고 > /dev/null 로 버려짐) base64 가 "No such file" 로 실패 → 10초 폴링마다 SSH·오류 기록이 계속됨
+#   · 설정에 hostpciN: ...x-vga=1|on 이 있으면 vga 가 비어 있어도 화면 없음 (no_display) 으로 미리 판단
+#   · 그래도 파일이 없으면 화면 없음으로 60초 기억하고 no_display 로 답함 → 화면은 폴링을 멈추고 오류 기록은 한 번만
+_SHOT = f"{_CONN}/guests/[type]/[node]/[vmid]/screenshot/route.ts"
+patch(FE / _SHOT, [
+    (r"(const FRAMEBUFFER_TTL = 60_000 // 60 seconds\n)",
+     r"\1\n// MOAVI: GPU passthrough as the primary display (hostpciN: ...,x-vga=1) leaves no QEMU console even\n"
+     r"// when vga is unset, and screendump then writes no file (its monitor error is only output, exit 0).\n"
+     r"export function moaviHasFramebuffer(cfg: Record<string, unknown> | null | undefined): boolean {\n"
+     r'  const vga = String(cfg?.vga || "").toLowerCase().trim()\n'
+     r'  if (vga.startsWith("serial") || vga === "none") return false\n'
+     r"  if (vga) return true\n"
+     r"  return !Object.entries(cfg || {}).some(([k, v]) => /^hostpci\\d+$/.test(k) && /(^|,)x-vga=(1|on|true|yes)(,|$)/i.test(String(v)))\n"
+     r"}\n\n"
+     r"/** MOAVI: the node ran screendump but no frame file came back — the VM has no graphical console */\n"
+     r'export const moaviNoFrame = (error: unknown) => /pxc-screen-\\d+\\.ppm: No such file/.test(String(error || ""))\n',
+     "moaviHasFramebuffer"),
+    (r"      const cfg = await pveFetch<\{ vga\?: string \}>\(\n",
+     "      const cfg = await pveFetch<Record<string, unknown>>(\n",
+     "pveFetch<Record<string, unknown>>("),
+    (r'      const vga = String\(cfg\?\.vga \|\| ""\)\.toLowerCase\(\)\.trim\(\)\n      const hasFramebuffer = !\(vga\.startsWith\("serial"\) \|\| vga === "none"\)\n',
+     "      const hasFramebuffer = moaviHasFramebuffer(cfg)\n",
+     "const hasFramebuffer = moaviHasFramebuffer(cfg)"),
+    (r"(    if \(!sshResult\.success \|\| !sshResult\.output\) \{\n)",
+     r"\1      if (moaviNoFrame(sshResult.error)) {\n"
+     r"        // MOAVI: remembered like a serial-only VM, so the 10s poll stops and the log says it once\n"
+     r"        hasFramebufferCache.set(fbKey, { value: false, timestamp: Date.now() })\n"
+     r"        console.warn(`[screenshot] no frame from VM ${safeVmid} on ${safeLog(resolvedNode)}: screendump wrote no file (no graphical console)`)\n"
+     r'        return NextResponse.json({ data: null, reason: "no_display" })\n'
+     r"      }\n",
+     "moaviNoFrame(sshResult.error)"),
+])
+# ==== MOAVI-SCREENSHOT-NOFRAME-END ====
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
