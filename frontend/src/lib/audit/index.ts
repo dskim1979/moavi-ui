@@ -368,6 +368,13 @@ export async function audit(entry: AuditLogEntry, tx?: Prisma.TransactionClient)
     },
   })
 
+  // MOAVI: 로그인 잠금 → 관리자에게 메일 (설정 > 알림의 받는 사람, 국가용 보안요구사항 '인증 실패 통보')
+  if (entry.action === "login_locked") {
+    void import("@/lib/moavi/auth/national")
+      .then(m => m.notifyLoginLocked({ ...entry, ipAddress: ipAddress || null, details }))
+      .catch(() => {})
+  }
+
   // Syslog / SIEM fan-out (#184), fire-and-forget: the row is in the database
   // before a collector hears of it, and a slow or dead collector can never fail
   // or delay the action the user just performed. When `tx` is set the row is

@@ -4,6 +4,8 @@ import { NextResponse } from "next/server"
 import { getActingSession, getTokenCaller } from "@/lib/auth/actingUser"
 import { prisma } from "@/lib/db/prisma"
 import { hashPassword } from "@/lib/auth/password"
+import { newPasswordError, rememberCurrentPassword, verifyCurrentPassword } from "@/lib/moavi/auth/national" // MOAVI: 국가용 비밀번호 규칙
+import { requestIsEnglish } from "@/lib/moavi/i18n"
 import { safeLog } from "@/lib/log/sanitize"
 import { checkPermission, isUserSuperAdmin, PERMISSIONS, PROTECTED_ROLE_IDS } from "@/lib/rbac"
 import { isExternalProvider } from "@/lib/auth/localLogin"
@@ -95,7 +97,7 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
     }
 
     const isSelf = session?.user?.id === id
-    const selfServiceFields = new Set(["name", "password"])
+    const selfServiceFields = new Set(["name", "password", "currentPassword"]) // MOAVI: 현재 비밀번호 확인
     const hasAdminFields = Object.keys(body).some(k => !selfServiceFields.has(k))
 
     // Self-service: users can change their own name/password without admin.users
@@ -189,12 +191,20 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
       )
     }
     if (password) {
-      if (password.length < 8) {
+      const moaviEn = requestIsEnglish(req)
+      // MOAVI: 본인 비밀번호 변경은 현재 비밀번호를 확인
+      if (isSelf && !(await verifyCurrentPassword(id, body.currentPassword))) {
         return NextResponse.json(
-          { error: "Password must be at least 8 characters" },
+          { error: moaviEn ? "The current password is incorrect" : "현재 비밀번호가 맞지 않습니다", code: "E_CURRENT_PASSWORD" },
           { status: 400 }
         )
       }
+      // MOAVI: 국가용 비밀번호 규칙 + 지금·최근 비밀번호 재사용 금지
+      const moaviPwError = await newPasswordError({ password: String(password), identifiers: [], userId: id, en: moaviEn })
+      if (moaviPwError) {
+        return NextResponse.json({ error: moaviPwError }, { status: 400 })
+      }
+      await rememberCurrentPassword(id)
       data.password = await hashPassword(password)
     }
 

@@ -28,6 +28,7 @@ describe('authOptions.logger.error', () => {
     'Session not valid: missing',
     'Session not valid: revoked',
     'Session not valid: idle',
+    'Session not valid: ip', // MOAVI: 접속 허용 IP
     'Session not valid: absolute',
     'Account disabled',
     'Tenant disabled',

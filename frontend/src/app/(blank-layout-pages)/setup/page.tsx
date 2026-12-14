@@ -66,7 +66,7 @@ export default function SetupPage() {
 return
     }
 
-    if (password.length < 8) {
+    if (password.length < 9) { // MOAVI: 국가용 9자
       setError(t('setup.passwordMinLength'))
 
 return

@@ -1446,6 +1446,233 @@ for lang, helper in (
         (r'"sessionTimeoutHelper": "[^"]*"', f'"sessionTimeoutHelper": "{helper}"', f'"sessionTimeoutHelper": "{helper}"'),
     ])
 
+# >>> MOAVI 국가용 보안요구사항 1단계 (보안기능 확인서) — 공통 모듈 overlay lib/moavi/auth/national.ts
+#   ① 비밀번호 조합(9자 이상·3종류 이상·아이디·반복·순서 금지)을 비밀번호를 정하는 모든 곳에 적용
+#      (원래는 보안 정책의 검사 함수 validatePassword 를 아무 곳에서도 부르지 않아 '8자 이상'만 확인했음)
+#   ② 직전 비밀번호 재사용 금지, 본인 변경 때 현재 비밀번호 확인
+#   ③ 동시 접속 제한 적용 (원래는 '최대 동시 세션'이 저장만 됨) — 로그인하면 넘는 이전 세션 종료
+#   ④ 접속 허용 IP — 로그인과 로그인 뒤 요청마다 확인
+#   ⑤ 로그인 실패 이유를 알리지 않음 (계정 비활성·다른 인증 방식·LDAP 그룹 — 계정이 있다는 것이 드러났음)
+#   ⑥ 로그인 잠금이 걸리면 관리자에게 메일, ⑦ 새 설치의 보안 정책은 국가용 기본값
+NATIONAL_IMPORT = 'import { checkLoginIp, enforceConcurrentSessions, IP_DENIED_MESSAGE, requestIpAllowed } from "@/lib/moavi/auth/national" // MOAVI: 국가용 보안요구사항\n'
+patch(FE / "src/lib/auth/config.ts", [
+    (r'(import \{ isPastPolicyTimeout \} from "@/lib/moavi/auth/session"[^\n]*\n)', r"\1" + NATIONAL_IMPORT.replace("\\", "\\\\"),
+     "import { checkLoginIp, enforceConcurrentSessions"),
+    # ④ 아이디·비밀번호 로그인: 접속 허용 IP 가 아니면 비밀번호를 확인하기 전에 거절
+    (r"(        const email = credentials\.email\.toLowerCase\(\)\.trim\(\)\n)",
+     r"\1\n        // MOAVI: 접속 허용 IP (설정 > 보안 정책) — 목록에 없는 IP 는 비밀번호를 확인하기 전에 거절\n"
+     r'        if (!(await checkLoginIp(req, email, "credentials"))) throw new Error(IP_DENIED_MESSAGE)' "\n",
+     'checkLoginIp(req, email, "credentials")'),
+    # ⑤ 실패 이유를 알리지 않음
+    (r'(await logFailure\("Account disabled", user\.password \? "account" : "ip"\)\n\s*)throw new Error\("Account disabled"\)',
+     r'\1throw new Error("Invalid credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음',
+     "실패 이유(비활성 계정)를 알리지 않음"),
+    (r'throw new Error\("This account uses another authentication method"\)',
+     'throw new Error("Invalid credentials") // MOAVI: 실패 이유(다른 인증 방식)를 알리지 않음',
+     "실패 이유(다른 인증 방식)를 알리지 않음"),
+    # ④ LDAP 로그인
+    (r'(          throw new Error\("LDAP authentication is not configured"\)\n        \}\n)',
+     r"\1\n        // MOAVI: 접속 허용 IP (설정 > 보안 정책)\n"
+     r'        if (!(await checkLoginIp(req, credentials.username, "ldap"))) throw new Error(IP_DENIED_MESSAGE)' "\n",
+     'checkLoginIp(req, credentials.username, "ldap")'),
+    (r'throw new Error\("Access denied: your LDAP account is not in an authorized group"\)',
+     'throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(LDAP 그룹)를 알리지 않음 — 원인은 감사 기록에',
+     "실패 이유(LDAP 그룹)를 알리지 않음"),
+    (r'(          if \(!user\.enabled\) \{\n            )throw new Error\("Account disabled"\)(\n          \}\n\n          // The directory now owns)',
+     r'\1throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음\2',
+     'throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(비활성 계정)'),
+    # ③ 동시 접속 제한: 새 세션을 만든 직후 이전 세션 정리 (로그인 경로는 예외를 밖으로 내면 안 됨)
+    (r"(\n          token\.authAt = Date\.now\(\)\n)",
+     r"\1          // MOAVI: 동시 접속 제한 — 보안 정책의 최대 동시 세션을 넘으면 이전 세션부터 종료 (감사 기록)\n"
+     r"          try {\n"
+     r"            if (token.sid) await enforceConcurrentSessions(user.id, token.sid)\n"
+     r"          } catch (e: any) {\n"
+     r"            console.warn('[moavi-session] concurrent session limit failed:', e?.message ?? e)\n"
+     r"          }\n",
+     "await enforceConcurrentSessions(user.id, token.sid)"),
+    # ④ 로그인 뒤 요청마다: 허용되지 않은 IP 에서 같은 세션을 쓰면 거절 (조용히 로그인 화면으로)
+    (r"(      if \(moaviTimedOut\) throw new Error\('Session not valid: idle'\)\n)",
+     r"\1\n      // MOAVI: 접속 허용 IP — 로그인 뒤 다른 IP 에서 같은 세션을 쓰면 거절\n"
+     r"      let moaviIpDenied = false\n"
+     r"      try {\n"
+     r"        moaviIpDenied = !(await requestIpAllowed())\n"
+     r"      } catch {}\n"
+     r"      if (moaviIpDenied) throw new Error('Session not valid: ip')\n",
+     "moaviIpDenied = !(await requestIpAllowed())"),
+    (r"(\n  'Session not valid: idle',\n)", r"\1  'Session not valid: ip', // MOAVI: 접속 허용 IP\n", "'Session not valid: ip', // MOAVI"),
+])
+# ④ SSO(OIDC) 로그인
+patch(FE / "src/lib/auth/config.ts", [
+    (r"(    async signIn\(\{ user, account, profile \}\) \{\n)",
+     r"\1      // MOAVI: 접속 허용 IP (설정 > 보안 정책) — SSO 로그인도 같은 목록\n"
+     r"      try {\n"
+     r"        const { headers } = await import('next/headers')\n"
+     r"        if (!(await checkLoginIp(await headers(), (user as any)?.email || '', account?.provider || 'oidc'))) return false\n"
+     r"      } catch {}\n",
+     "checkLoginIp(await headers()"),
+])
+
+# ① 비밀번호를 정하는 곳: 첫 관리자(설치), 사용자 추가, 사용자 수정·본인 변경
+NEWPW = 'import { newPasswordError } from "@/lib/moavi/auth/national" // MOAVI: 국가용 비밀번호 규칙\n'
+patch(FE / "src/app/api/v1/auth/setup/route.ts", [
+    (r'(import \{ hashPassword \} from "@/lib/auth/password"\n)',
+     r'\1import { applyNationalDefaults, newPasswordError } from "@/lib/moavi/auth/national" // MOAVI: 국가용 보안요구사항' "\n",
+     "import { applyNationalDefaults, newPasswordError }"),
+    (r'    // Valider le mot de passe \(min 8 caractères\)\n    if \(password\.length < 8\) \{\n      return NextResponse\.json\(\n        \{ error: "Password must be at least 8 characters" \},\n        \{ status: 400 \}\n      \)\n    \}\n',
+     "    // MOAVI: 국가용 비밀번호 규칙 (9자 이상, 영문 대·소문자·숫자·특수문자 중 3종류 이상, 아이디·반복·순서 금지)\n"
+     "    const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email], en: requestIsEnglish(req) })\n"
+     "    if (moaviPwError) {\n"
+     "      return NextResponse.json({ error: moaviPwError }, { status: 400 })\n"
+     "    }\n",
+     "const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email]"),
+    (r'(import \{ applyNationalDefaults, newPasswordError \}[^\n]*\n)',
+     r'\1import { requestIsEnglish } from "@/lib/moavi/i18n"' "\n",
+     'import { requestIsEnglish } from "@/lib/moavi/i18n"'),
+    # ⑦ 새 설치: 보안 정책을 국가용 기본값으로 (첫 관리자를 만든 뒤 한 번)
+    (r'(      \{ isolationLevel: "Serializable" \}\n    \)\n)',
+     r"\1\n    // MOAVI: 새 설치의 보안 정책은 국가용 기본값 (비밀번호 9자·4종류, 세션 10분·1개, 로그인 5회 실패 시 잠금)\n"
+     r"    try {\n"
+     r"      await applyNationalDefaults()\n"
+     r"    } catch (e: any) {\n"
+     r"      console.warn('[moavi-setup] national security defaults not applied:', e?.message ?? e)\n"
+     r"    }\n",
+     "await applyNationalDefaults()"),
+])
+patch(FE / "src/app/api/v1/users/route.ts", [
+    (r'(import \{ hashPassword \} from "@/lib/auth/password"\n)', r"\1" + NEWPW + 'import { requestIsEnglish } from "@/lib/moavi/i18n"\n',
+     "import { newPasswordError }"),
+    (r'    // Valider le mot de passe\n    if \(password\.length < 8\) \{\n      return NextResponse\.json\(\n        \{ error: "Password must be at least 8 characters" \},\n        \{ status: 400 \}\n      \)\n    \}\n',
+     "    // MOAVI: 국가용 비밀번호 규칙\n"
+     "    const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email], en: requestIsEnglish(req) })\n"
+     "    if (moaviPwError) {\n"
+     "      return NextResponse.json({ error: moaviPwError }, { status: 400 })\n"
+     "    }\n",
+     "const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email]"),
+])
+patch(FE / "src/app/api/v1/users/[id]/route.ts", [
+    (r'(import \{ hashPassword \} from "@/lib/auth/password"\n)',
+     r'\1import { newPasswordError, rememberCurrentPassword, verifyCurrentPassword } from "@/lib/moavi/auth/national" // MOAVI: 국가용 비밀번호 규칙' "\n"
+     r'import { requestIsEnglish } from "@/lib/moavi/i18n"' "\n",
+     "import { newPasswordError, rememberCurrentPassword"),
+    # 본인 변경의 '현재 비밀번호'는 관리자 항목이 아님
+    (r'const selfServiceFields = new Set\(\["name", "password"\]\)',
+     'const selfServiceFields = new Set(["name", "password", "currentPassword"]) // MOAVI: 현재 비밀번호 확인',
+     '"currentPassword"]) // MOAVI'),
+    (r'    if \(password\) \{\n      if \(password\.length < 8\) \{\n        return NextResponse\.json\(\n          \{ error: "Password must be at least 8 characters" \},\n          \{ status: 400 \}\n        \)\n      \}\n      data\.password = await hashPassword\(password\)\n',
+     "    if (password) {\n"
+     "      const moaviEn = requestIsEnglish(req)\n"
+     "      // MOAVI: 본인 비밀번호 변경은 현재 비밀번호를 확인\n"
+     "      if (isSelf && !(await verifyCurrentPassword(id, body.currentPassword))) {\n"
+     "        return NextResponse.json(\n"
+     "          { error: moaviEn ? \"The current password is incorrect\" : \"현재 비밀번호가 맞지 않습니다\", code: \"E_CURRENT_PASSWORD\" },\n"
+     "          { status: 400 }\n"
+     "        )\n"
+     "      }\n"
+     "      // MOAVI: 국가용 비밀번호 규칙 + 지금·최근 비밀번호 재사용 금지\n"
+     "      const moaviPwError = await newPasswordError({ password: String(password), identifiers: [], userId: id, en: moaviEn })\n"
+     "      if (moaviPwError) {\n"
+     "        return NextResponse.json({ error: moaviPwError }, { status: 400 })\n"
+     "      }\n"
+     "      await rememberCurrentPassword(id)\n"
+     "      data.password = await hashPassword(password)\n",
+     "await rememberCurrentPassword(id)"),
+])
+
+# 화면: 미리 걸러 내는 길이 8 → 9 (자세한 규칙은 서버가 문구로 알려 줌), 본인 변경에 '현재 비밀번호' 칸
+patch(FE / "src/app/(blank-layout-pages)/setup/page.tsx", [
+    (r"if \(password\.length < 8\) \{", "if (password.length < 9) { // MOAVI: 국가용 9자", "password.length < 9) { // MOAVI"),
+])
+patch(FE / "src/app/(dashboard)/security/users/page.jsx", [
+    (r"if \(password && password\.length < 8\) \{", "if (password && password.length < 9) { // MOAVI: 국가용 9자", "password.length < 9) { // MOAVI"),
+])
+patch(FE / "src/app/(dashboard)/profile/page.jsx", [
+    (r"(  const \[newPassword, setNewPassword\] = useState\(''\)\n)",
+     r"  const [currentPassword, setCurrentPassword] = useState('') // MOAVI: 현재 비밀번호 확인\n\1",
+     "const [currentPassword, setCurrentPassword]"),
+    (r"if \(newPassword\.length < 8\) \{", "if (newPassword.length < 9) { // MOAVI: 국가용 9자", "newPassword.length < 9) { // MOAVI"),
+    (r"body: JSON\.stringify\(\{ password: newPassword \}\)",
+     "body: JSON.stringify({ password: newPassword, currentPassword })", "currentPassword })"),
+    (r"(\n(\s*)<TextField\n\s*fullWidth\n\s*label=\{t\('profilePage\.newPassword'\)\})",
+     r"\n\2<TextField\n\2  fullWidth\n\2  label={t('profilePage.currentPassword')}\n\2  type='password'\n"
+     r"\2  autoComplete='current-password'\n\2  value={currentPassword}\n\2  onChange={e => setCurrentPassword(e.target.value)}\n"
+     r"\2  size='small'\n\2/>\1",
+     "label={t('profilePage.currentPassword')}"),
+    (r"disabled=\{savingPassword \|\| !newPassword \|\| !confirmPassword\}",
+     "disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}", "|| !currentPassword ||"),
+])
+for lang, cur, minc, minlen in (
+    ("ko.json", "현재 비밀번호", "9자 이상, 영문 대·소문자·숫자·특수문자 중 3종류 이상", "비밀번호는 9자 이상이어야 합니다"),
+    ("en.json", "Current password", "9+ characters, at least 3 of upper case, lower case, digits and symbols", "Password must be at least 9 characters"),
+):
+    patch(FE / "src/messages" / lang, [
+        (r'("profilePage": \{\n)', r'\1    "currentPassword": "' + cur + '",\n', '"currentPassword": "' + cur + '"'),
+    ])
+    sub_file(FE / "src/messages" / lang, r'"minChars": "[^"]*"', f'"minChars": "{minc}"')
+    sub_file(FE / "src/messages" / lang, r'"passwordMinLength": "[^"]*8[^"]*"', f'"passwordMinLength": "{minlen}"')
+
+# ⑥ 로그인 잠금이 걸리면 관리자에게 메일 (감사 기록을 남긴 뒤, 기다리지 않음)
+patch(FE / "src/lib/audit/index.ts", [
+    (r"(\n  // Syslog / SIEM fan-out \(#184\), fire-and-forget)",
+     "\n  // MOAVI: 로그인 잠금 → 관리자에게 메일 (설정 > 알림의 받는 사람, 국가용 보안요구사항 '인증 실패 통보')\n"
+     "  if (entry.action === \"login_locked\") {\n"
+     "    void import(\"@/lib/moavi/auth/national\")\n"
+     "      .then(m => m.notifyLoginLocked({ ...entry, ipAddress: ipAddress || null, details }))\n"
+     "      .catch(() => {})\n"
+     "  }\n\\1",
+     "m.notifyLoginLocked("),
+])
+# 보안 정책 화면 안내: 동시 세션이 이제 실제로 적용됨
+for lang, helper in (
+    ("ko.json", "넘으면 새로 로그인할 때 이전 세션부터 종료 · 0 = 무제한"),
+    ("en.json", "Signing in beyond this ends the oldest sessions · 0 = unlimited"),
+):
+    patch(FE / "src/messages" / lang, [
+        (r'"maxConcurrentHelper": "[^"]*"', f'"maxConcurrentHelper": "{helper}"', f'"maxConcurrentHelper": "{helper}"'),
+    ])
+# 원래 시험: 실패 이유를 알리던 문구 → 같은 실패 문구 (MOAVI ⑤)
+patch(FE / "src/lib/auth/config.messages.test.ts", [
+    (r'(  it\("refuses a disabled account", async \(\) => \{\n.*?rejects\.toThrow\(\n\s*)/\^Account disabled\$/',
+     r"\1/^Invalid credentials$/, // MOAVI: 실패 이유를 알리지 않음", "/^Invalid credentials$/, // MOAVI"),
+    (r"/\^This account uses another authentication method\$/",
+     "/^Invalid credentials$/, // MOAVI: 다른 인증 방식도 같은 문구", "다른 인증 방식도 같은 문구"),
+    (r'(enabled: false \}\)\n    await expect\(authorizeOf\("ldap"\)\(\{ username: "jdoe", password: "x" \}, REQ\)\)\.rejects\.toThrow\()/\^Account disabled\$/\)',
+     r"\1/^Invalid LDAP credentials$/) // MOAVI: 실패 이유를 알리지 않음", "/^Invalid LDAP credentials$/) // MOAVI"),
+], flags=re.S)
+patch(FE / "src/lib/auth/config.lockout.test.ts", [
+    (r'rejects\.toThrow\(/not in an authorized group/\)',
+     'rejects.toThrow(/^Invalid LDAP credentials$/) // MOAVI: 실패 이유(LDAP 그룹)를 알리지 않음', "실패 이유(LDAP 그룹)를 알리지 않음"),
+])
+patch(FE / "src/lib/auth/config.logger.test.ts", [
+    (r"(    'Session not valid: idle',\n)", r"\1    'Session not valid: ip', // MOAVI: 접속 허용 IP\n", "'Session not valid: ip', // MOAVI"),
+])
+# 원래 경로 시험: 국가용 비밀번호 규칙(DB 이력 포함)은 가짜로 — 규칙 자체는 overlay lib/moavi/auth/national.test.ts 에서 시험
+NATIONAL_MOCK = (
+    '// MOAVI: 국가용 비밀번호 규칙은 lib/moavi/auth/national.test.ts 에서 시험 — 여기서는 9자 미만만 거절\n'
+    'vi.mock("@/lib/moavi/auth/national", () => ({\n'
+    '  newPasswordError: async ({ password }: any) => (String(password).length < 9 ? "비밀번호 규칙: 9자 이상" : null),\n'
+    '  rememberCurrentPassword: async () => {},\n'
+    '  verifyCurrentPassword: async () => true,\n'
+    '  applyNationalDefaults: async () => {},\n'
+    '}))\n'
+)
+for _t in ("src/app/api/v1/auth/setup/route.test.ts", "src/app/api/v1/users/route.test.ts",
+           "src/app/api/v1/users/[id]/__tests__/emergency-access.test.ts", "src/app/api/v1/users/[id]/__tests__/route-messages.test.ts",
+           "src/app/api/v1/users/[id]/__tests__/sessions-revoke.test.ts", "src/app/api/v1/users/[id]/__tests__/shared-account-guard.test.ts"):
+    patch(FE / _t, [
+        (r"""(vi\.mock\(["']@/lib/auth/password["'][^\n]*\n)""", lambda m: m.group(1) + NATIONAL_MOCK, 'vi.mock("@/lib/moavi/auth/national"'),
+    ])
+patch(FE / "src/app/api/v1/users/[id]/__tests__/route-messages.test.ts", [
+    (r"""it\('400 "Password must be at least 8 characters"', async \(\) => \{\n(\s*)await expectError\(await call\('u2', \{ password: 'short' \}\), 400, 'Password must be at least 8 characters'\)""",
+     r"""it('400 국가용 비밀번호 규칙 (MOAVI)', async () => {\n\1await expectError(await call('u2', { password: 'short' }), 400, '비밀번호 규칙: 9자 이상')""",
+     "400 국가용 비밀번호 규칙 (MOAVI)"),
+])
+patch(FE / "src/app/api/v1/users/route.test.ts", [
+    (r"""it\("POST 400 'Password must be at least 8 characters'", async \(\) => \{\n(\s*)await expectError\(await createUser\(\{ password: "short" \}\), 400, "Password must be at least 8 characters"\)""",
+     r"""it("POST 400 국가용 비밀번호 규칙 (MOAVI)", async () => {\n\1await expectError(await createUser({ password: "short" }), 400, "비밀번호 규칙: 9자 이상")""",
+     "POST 400 국가용 비밀번호 규칙 (MOAVI)"),
+])
+# <<< MOAVI 국가용 보안요구사항 1단계
+
 # 사이드바 메뉴 숨김: Ctrl+Alt+Shift+M → 관리 키 → 메뉴별 표시/숨김 (모든 사용자에게 적용)
 #   overlay components/moavi/MoaviMenuVisibility.jsx (창·목록), app/api/v1/moavi/menu-visibility (저장·관리 키 확인)
 patch(FE / "src/components/layout/vertical/NavbarContent.jsx", [

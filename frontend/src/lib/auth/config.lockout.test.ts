@@ -356,7 +356,7 @@ describe("LDAP authorize records why a sign-in was refused", () => {
     })
     ;(getLdapConfig as any).mockResolvedValueOnce({ requireGroup: true, allowedGroups: ["dcvCenter Admins"] })
 
-    await expect(authorizeOf("ldap")({ username: "carol", password: "x" }, REQ)).rejects.toThrow(/not in an authorized group/)
+    await expect(authorizeOf("ldap")({ username: "carol", password: "x" }, REQ)).rejects.toThrow(/^Invalid LDAP credentials$/) // MOAVI: 실패 이유(LDAP 그룹)를 알리지 않음
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({
       details: expect.objectContaining({ reason: "not_in_allowed_group", provider: "ldap" }),
     }))

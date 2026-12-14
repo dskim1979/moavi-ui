@@ -6,6 +6,8 @@ import { nanoid } from "nanoid"
 import { prisma } from "@/lib/db/prisma"
 import { isServiceAccountEmail } from "@/lib/service-accounts"
 import { hashPassword } from "@/lib/auth/password"
+import { newPasswordError } from "@/lib/moavi/auth/national" // MOAVI: 국가용 비밀번호 규칙
+import { requestIsEnglish } from "@/lib/moavi/i18n"
 import { getActingSession } from "@/lib/auth/actingUser"
 import { checkPermission, PERMISSIONS, isUserSuperAdmin, PROTECTED_ROLE_IDS } from "@/lib/rbac"
 import { DEFAULT_TENANT_ID, getCurrentTenantId } from "@/lib/tenant"
@@ -183,12 +185,10 @@ async function handlePost(req: Request) {
       return NextResponse.json({ error: "Invalid email format" }, { status: 400 })
     }
 
-    // Valider le mot de passe
-    if (password.length < 8) {
-      return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
-        { status: 400 }
-      )
+    // MOAVI: 국가용 비밀번호 규칙
+    const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email], en: requestIsEnglish(req) })
+    if (moaviPwError) {
+      return NextResponse.json({ error: moaviPwError }, { status: 400 })
     }
 
     const normalisedEmail = email.toLowerCase().trim()

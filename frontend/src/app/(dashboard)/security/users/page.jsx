@@ -449,7 +449,7 @@ return
 return
     }
 
-    if (password && password.length < 8) {
+    if (password && password.length < 9) { // MOAVI: 국가용 9자
       setError(t ? t('usersPage.passwordMinLength') : 'Password must be at least 8 characters')
 
 return

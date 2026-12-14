@@ -7,6 +7,8 @@ import { nanoid } from "nanoid"
 
 import { prisma } from "@/lib/db/prisma"
 import { hashPassword } from "@/lib/auth/password"
+import { applyNationalDefaults, newPasswordError } from "@/lib/moavi/auth/national" // MOAVI: 국가용 보안요구사항
+import { requestIsEnglish } from "@/lib/moavi/i18n"
 import { consumeRateLimit } from "@/lib/api-tokens/rateLimit"
 import { withAudit } from "@/lib/audit/withAudit"
 
@@ -102,12 +104,10 @@ async function handlePost(req: Request) {
       )
     }
 
-    // Valider le mot de passe (min 8 caractères)
-    if (password.length < 8) {
-      return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
-        { status: 400 }
-      )
+    // MOAVI: 국가용 비밀번호 규칙 (9자 이상, 영문 대·소문자·숫자·특수문자 중 3종류 이상, 아이디·반복·순서 금지)
+    const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email], en: requestIsEnglish(req) })
+    if (moaviPwError) {
+      return NextResponse.json({ error: moaviPwError }, { status: 400 })
     }
 
     // Hasher le mot de passe (hors transaction : le hash est coûteux et n'a
@@ -158,6 +158,13 @@ async function handlePost(req: Request) {
       },
       { isolationLevel: "Serializable" }
     )
+
+    // MOAVI: 새 설치의 보안 정책은 국가용 기본값 (비밀번호 9자·4종류, 세션 10분·1개, 로그인 5회 실패 시 잠금)
+    try {
+      await applyNationalDefaults()
+    } catch (e: any) {
+      console.warn('[moavi-setup] national security defaults not applied:', e?.message ?? e)
+    }
 
     return NextResponse.json({
       success: true,

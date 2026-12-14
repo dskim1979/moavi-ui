@@ -67,6 +67,7 @@ return () => setPageInfo('', '', '')
   const user = session?.user
 
   const [name, setName] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('') // MOAVI: 현재 비밀번호 확인
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
@@ -127,7 +128,7 @@ return
 return
     }
 
-    if (newPassword.length < 8) {
+    if (newPassword.length < 9) { // MOAVI: 국가용 9자
       setPasswordError(t('profilePage.passwordMinLength'))
 
 return
@@ -139,7 +140,7 @@ return
       const res = await fetch(`/api/v1/users/${user?.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: newPassword }),
+        body: JSON.stringify({ password: newPassword, currentPassword }),
       })
 
       const data = await res.json()
@@ -286,6 +287,15 @@ return
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <TextField
                   fullWidth
+                  label={t('profilePage.currentPassword')}
+                  type='password'
+                  autoComplete='current-password'
+                  value={currentPassword}
+                  onChange={e => setCurrentPassword(e.target.value)}
+                  size='small'
+                />
+                <TextField
+                  fullWidth
                   label={t('profilePage.newPassword')}
                   type={showNewPassword ? 'text' : 'password'}
                   value={newPassword}
@@ -315,7 +325,7 @@ return
                   variant='contained'
                   color='warning'
                   onClick={handleChangePassword}
-                  disabled={savingPassword || !newPassword || !confirmPassword}
+                  disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}
                   fullWidth
                 >
                   {savingPassword ? t('common.saving') : t('profile.changePassword')}

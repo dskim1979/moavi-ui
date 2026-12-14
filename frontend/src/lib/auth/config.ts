@@ -19,6 +19,7 @@ import { isSessionTenantDisabled, loadJwtContext } from "./jwtContext"
 import { createSession, evaluateSession, revokeSession, touchSession } from "./sessions"
 import { sessionDurations } from "./durations"
 import { isPastPolicyTimeout } from "@/lib/moavi/auth/session" // MOAVI: 보안 정책 세션 시간 제한
+import { checkLoginIp, enforceConcurrentSessions, IP_DENIED_MESSAGE, requestIpAllowed } from "@/lib/moavi/auth/national" // MOAVI: 국가용 보안요구사항
 import { beginLoginAttempt } from "./loginLockout"
 import { withTotpThrottle } from "./totpThrottle"
 import { isServiceAccountEmail } from "@/lib/service-accounts"
@@ -134,6 +135,7 @@ const OUR_SESSION_REFUSAL_MESSAGES = new Set<string>([
   'Session not valid: missing',
   'Session not valid: revoked',
   'Session not valid: idle',
+  'Session not valid: ip', // MOAVI: 접속 허용 IP
   'Session not valid: absolute',
   'Account disabled',
   'Tenant disabled',
@@ -189,6 +191,9 @@ export const authOptions: NextAuthOptions = {
 
         const email = credentials.email.toLowerCase().trim()
 
+        // MOAVI: 접속 허용 IP (설정 > 보안 정책) — 목록에 없는 IP 는 비밀번호를 확인하기 전에 거절
+        if (!(await checkLoginIp(req, email, "credentials"))) throw new Error(IP_DENIED_MESSAGE)
+
         // Lockout policy: a locked account or IP gets the same answer as a
         // wrong password, checked before the password so a correct guess
         // reveals nothing either.
@@ -240,14 +245,14 @@ export const authOptions: NextAuthOptions = {
 
         if (!user.enabled) {
           await logFailure("Account disabled", user.password ? "account" : "ip")
-          throw new Error("Account disabled")
+          throw new Error("Invalid credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음
         }
 
         // Vérifier le mot de passe
         if (!user.password) {
           await burnPasswordCheck(credentials.password)
           await logFailure("No local password", "ip")
-          throw new Error("This account uses another authentication method")
+          throw new Error("Invalid credentials") // MOAVI: 실패 이유(다른 인증 방식)를 알리지 않음
         }
 
         // An OIDC or LDAP account signs in through its provider: the local
@@ -372,6 +377,9 @@ export const authOptions: NextAuthOptions = {
           throw new Error("LDAP authentication is not configured")
         }
 
+        // MOAVI: 접속 허용 IP (설정 > 보안 정책)
+        if (!(await checkLoginIp(req, credentials.username, "ldap"))) throw new Error(IP_DENIED_MESSAGE)
+
         // Lockout policy, checked before the LDAP bind (see credentials above).
         const attempt = await beginLoginAttempt(credentials.username, req, "ldap")
         if (attempt.locked) {
@@ -401,7 +409,7 @@ export const authOptions: NextAuthOptions = {
         if (ldapConfigForRestriction?.requireGroup && ldapConfigForRestriction.allowedGroups.length > 0) {
           if (!isLdapGroupAllowed(ldapUser.groups, ldapConfigForRestriction.allowedGroups)) {
             await logLdapRefusal(credentials.username, "not_in_allowed_group", `${ldapUser.dn} holds ${ldapUser.groups.length} group(s), none of them allowed`)
-            throw new Error("Access denied: your LDAP account is not in an authorized group")
+            throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(LDAP 그룹)를 알리지 않음 — 원인은 감사 기록에
           }
         }
 
@@ -458,7 +466,7 @@ export const authOptions: NextAuthOptions = {
           user = { id, email, name: ldapUser.name, role: "viewer", enabled: true, password: null, localLoginAllowed: false, oidcConnectionId: null }
         } else {
           if (!user.enabled) {
-            throw new Error("Account disabled")
+            throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음
           }
 
           // The directory now owns the account: it becomes an LDAP account and
@@ -565,6 +573,11 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async signIn({ user, account, profile }) {
+      // MOAVI: 접속 허용 IP (설정 > 보안 정책) — SSO 로그인도 같은 목록
+      try {
+        const { headers } = await import('next/headers')
+        if (!(await checkLoginIp(await headers(), (user as any)?.email || '', account?.provider || 'oidc'))) return false
+      } catch {}
       // OIDC sign-in: the provider IdP ("oidc") or a tenant's own ("oidc-<tenant>", issue #1289).
       const oidcConnectionId = connectionIdFromProvider(account?.provider)
       if (oidcConnectionId && oidcConnectionId !== PROVIDER_CONNECTION_ID) {
@@ -822,6 +835,12 @@ export const authOptions: NextAuthOptions = {
             idToken: viaOidc ? (account?.id_token ?? null) : null,
           })
           token.authAt = Date.now()
+          // MOAVI: 동시 접속 제한 — 보안 정책의 최대 동시 세션을 넘으면 이전 세션부터 종료 (감사 기록)
+          try {
+            if (token.sid) await enforceConcurrentSessions(user.id, token.sid)
+          } catch (e: any) {
+            console.warn('[moavi-session] concurrent session limit failed:', e?.message ?? e)
+          }
         } catch (e: any) {
           // No sid means the next read-path evaluation refuses this token, so
           // the user is asked to sign in again. That is the safe outcome; a
@@ -896,6 +915,13 @@ export const authOptions: NextAuthOptions = {
         moaviTimedOut = await isPastPolicyTimeout(ctx.session?.lastSeenAt, ctx.tenantId)
       } catch {}
       if (moaviTimedOut) throw new Error('Session not valid: idle')
+
+      // MOAVI: 접속 허용 IP — 로그인 뒤 다른 IP 에서 같은 세션을 쓰면 거절
+      let moaviIpDenied = false
+      try {
+        moaviIpDenied = !(await requestIpAllowed())
+      } catch {}
+      if (moaviIpDenied) throw new Error('Session not valid: ip')
 
       // A 2FA requirement that appeared during this session (per-user flag,
       // super_admin policy switched on or super_admin role granted, TOTP

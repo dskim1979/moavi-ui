@@ -60,14 +60,14 @@ describe("credentials authorize English messages", () => {
   it("refuses a disabled account", async () => {
     ;(prisma.user.findUnique as any).mockResolvedValue({ id: "u1", email: "a@b.com", password: "h", enabled: false })
     await expect(authorizeOf("credentials")({ email: "a@b.com", password: "x" }, REQ)).rejects.toThrow(
-      /^Account disabled$/,
+      /^Invalid credentials$/, // MOAVI: 실패 이유를 알리지 않음,
     )
   })
 
   it("refuses an account without a local password", async () => {
     ;(prisma.user.findUnique as any).mockResolvedValue({ id: "u1", email: "a@b.com", password: null, enabled: true })
     await expect(authorizeOf("credentials")({ email: "a@b.com", password: "x" }, REQ)).rejects.toThrow(
-      /^This account uses another authentication method$/,
+      /^Invalid credentials$/, // MOAVI: 다른 인증 방식도 같은 문구,
     )
   })
 })
@@ -89,7 +89,7 @@ describe("LDAP authorize English messages", () => {
   it("refuses a disabled local account", async () => {
     ;(authenticateLdapDetailed as any).mockResolvedValue({ user: LDAP_USER, failure: null })
     ;(prisma.user.findUnique as any).mockResolvedValue({ id: "u2", email: "j@d.io", name: "J", role: "viewer", enabled: false })
-    await expect(authorizeOf("ldap")({ username: "jdoe", password: "x" }, REQ)).rejects.toThrow(/^Account disabled$/)
+    await expect(authorizeOf("ldap")({ username: "jdoe", password: "x" }, REQ)).rejects.toThrow(/^Invalid LDAP credentials$/) // MOAVI: 실패 이유를 알리지 않음
   })
 
   it("refuses an account with no tenant", async () => {

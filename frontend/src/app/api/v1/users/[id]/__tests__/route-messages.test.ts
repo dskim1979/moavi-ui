@@ -25,6 +25,13 @@ vi.mock("@/lib/auth/actingUser", async () => (await import("@/__tests__/fixtures
 vi.mock('next-auth', () => ({ getServerSession: getServerSessionMock }))
 vi.mock('@/lib/auth/config', () => ({ authOptions: {} }))
 vi.mock('@/lib/auth/password', () => ({ hashPassword: vi.fn(async () => 'hashed') }))
+// MOAVI: 국가용 비밀번호 규칙은 lib/moavi/auth/national.test.ts 에서 시험 — 여기서는 9자 미만만 거절
+vi.mock("@/lib/moavi/auth/national", () => ({
+  newPasswordError: async ({ password }: any) => (String(password).length < 9 ? "비밀번호 규칙: 9자 이상" : null),
+  rememberCurrentPassword: async () => {},
+  verifyCurrentPassword: async () => true,
+  applyNationalDefaults: async () => {},
+}))
 vi.mock('@/lib/audit', () => ({ audit: vi.fn() }))
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
@@ -111,8 +118,8 @@ describe('PATCH /api/v1/users/[id] messages', () => {
     )
   })
 
-  it('400 "Password must be at least 8 characters"', async () => {
-    await expectError(await call('u2', { password: 'short' }), 400, 'Password must be at least 8 characters')
+  it('400 국가용 비밀번호 규칙 (MOAVI)', async () => {
+    await expectError(await call('u2', { password: 'short' }), 400, '비밀번호 규칙: 9자 이상')
   })
 
   it('400 when a provider-only role would reach a tenant membership', async () => {
