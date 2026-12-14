@@ -4,6 +4,7 @@ import type { InventorySelection, DetailsPayload } from '../types'
 import { fetchDetails, parseVmId, parseNodeId, cpuPct, pct } from '../helpers'
 import type { VmRow, TrendPoint } from '@/components/VmsTable'
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
+import { moaviAwaitLate, moaviSignal, LIVE_POLL_TIMEOUT_MS } from '@/lib/moavi/inventory/nodeAux'
 
 /**
  * Custom hook that encapsulates the detail/data fetching logic
@@ -52,6 +53,7 @@ export function useDetailData(selection: InventorySelection | null) {
         }
         setData(payload)
         setLocalTags(payload.tags || [])
+        moaviAwaitLate(payload, req.isCurrent, setData) // MOAVI: 늦게 온 노드 부가 정보 채움 (nodeAux.ts)
       } catch (e: any) {
         if (!req.isCurrent()) return
         setError(e?.message || String(e))
@@ -90,7 +92,7 @@ export function useDetailData(selection: InventorySelection | null) {
           const { connId, node, type, vmid } = parseVmId(selection.id)
           const res = await fetch(
             `/api/v1/connections/${encodeURIComponent(connId)}/guests/${encodeURIComponent(type)}/${encodeURIComponent(node)}/${encodeURIComponent(vmid)}/status`,
-            { cache: 'no-store', signal }
+            { cache: 'no-store', signal: moaviSignal(signal, LIVE_POLL_TIMEOUT_MS) }
           )
           const json = await res.json()
           const g = json?.data
@@ -107,7 +109,7 @@ export function useDetailData(selection: InventorySelection | null) {
           const { connId, node } = parseNodeId(selection.id)
           const res = await fetch(
             `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/status`,
-            { cache: 'no-store', signal }
+            { cache: 'no-store', signal: moaviSignal(signal, LIVE_POLL_TIMEOUT_MS) }
           )
           const json = await res.json()
           const n = json?.data
@@ -171,6 +173,7 @@ export function useDetailData(selection: InventorySelection | null) {
       if (payload && req.isCurrent()) {
         setData(payload)
         setLocalTags(payload.tags || [])
+        moaviAwaitLate(payload, req.isCurrent, setData) // MOAVI: 새로 고침도 같음
       }
     } catch (e: any) {
       if (req.isCurrent()) console.error('Refresh error:', e)

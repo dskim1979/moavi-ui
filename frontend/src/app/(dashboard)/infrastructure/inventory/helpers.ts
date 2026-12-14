@@ -1,4 +1,5 @@
 import { mt } from '@/components/moavi/MT'
+import { fetchNodeAux, moaviNodeLate, moaviSignal, withinGrace, NODE_AUX_GRACE_MS, NODE_ESSENTIAL_TIMEOUT_MS, NODE_LIST_TIMEOUT_MS } from '@/lib/moavi/inventory/nodeAux'
 import { sumMigrationStats } from '@/lib/migration/migration-stats'
 import { QEMU_NIC_MODELS } from '@/lib/rbac/nicPermissions'
 import { parseMemoryProperty } from '@/lib/proxmox/memoryProperty'
@@ -1217,11 +1218,13 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
     const { connId, node } = parseNodeId(sel.id)
 
     // First: fetch nodes list to check if node is online
-    const nodesR = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes`, { cache: 'no-store', signal })
+    // MOAVI: 노드 목록도 시간 제한 — 못 받으면 로딩 대신 다시 시도 안내 (nodeAux.ts)
+    const nodesR = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes`, { cache: 'no-store', signal: moaviSignal(signal, NODE_LIST_TIMEOUT_MS) }).catch(() => null)
     let nodes: any[]
     try {
-      nodes = asArray<any>(safeJson(await nodesR.json()))
+      nodes = asArray<any>(safeJson(await nodesR!.json()))
     } catch {
+      if (signal?.aborted) throw signal.reason ?? new Error('aborted')
       throw new Error('Failed to load node data — please retry')
     }
     const n = nodes.find((x: any) => String(x.node) === String(node))
@@ -1250,15 +1253,18 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       } satisfies DetailsPayload
     }
 
-    // Node is online — fetch all details in parallel
-    const [statusR, resourcesR, versionR, subscriptionR, updatesR, maintenanceR] = await Promise.all([
-      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/status`, { cache: 'no-store', signal }).catch(() => null),
-      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/resources`, { cache: 'no-store', signal }).catch(() => null),
-      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/version`, { cache: 'no-store', signal }).catch(() => null),
-      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/subscription`, { cache: 'no-store', signal }).catch(() => null),
-      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/apt`, { cache: 'no-store', signal }).catch(() => null),
-      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/maintenance`, { cache: 'no-store', signal }).catch(() => null),
+    // MOAVI: 꼭 필요한 답(status·resources)과 부가 정보를 나눔 — 요청마다 시간 제한, 부가 정보는 늦으면 먼저 그린 뒤 채움
+    //        (TTA GS 2026-12-14 노드 뷰 멈춤, lib/moavi/inventory/nodeAux.ts)
+    const moaviAux = fetchNodeAux(connId, node, signal, nodes.length > 1)
+    const [statusR, resourcesR] = await Promise.all([
+      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/status`, { cache: 'no-store', signal: moaviSignal(signal, NODE_ESSENTIAL_TIMEOUT_MS) }).catch(() => null),
+      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/resources`, { cache: 'no-store', signal: moaviSignal(signal, NODE_ESSENTIAL_TIMEOUT_MS) }).catch(() => null),
     ])
+    const moaviAuxNow = await withinGrace(moaviAux, NODE_AUX_GRACE_MS)
+    const versionR = null as Response | null
+    const subscriptionR = null as Response | null
+    const updatesR = null as Response | null
+    const maintenanceR = null as Response | null
 
     let vmsData: DetailsPayload['vmsData'] = []
 
@@ -1303,7 +1309,7 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       } catch {}
     }
 
-    let versionData: any = null
+    let versionData: any = moaviAuxNow ? moaviAuxNow.versionData : null
 
     if (versionR && versionR.ok) {
       try {
@@ -1311,7 +1317,7 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       } catch {}
     }
 
-    let subscriptionData: any = null
+    let subscriptionData: any = moaviAuxNow ? moaviAuxNow.subscriptionData : null
 
     if (subscriptionR && subscriptionR.ok) {
       try {
@@ -1320,7 +1326,7 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       } catch {}
     }
 
-    let updatesData: any[] = []
+    let updatesData: any[] = moaviAuxNow ? moaviAuxNow.updatesData : []
 
     if (updatesR && updatesR.ok) {
       try {
@@ -1329,7 +1335,7 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       } catch {}
     }
 
-    let maintenanceValue: string | undefined
+    let maintenanceValue: string | undefined = moaviAuxNow?.maintenanceValue
 
     if (maintenanceR && maintenanceR.ok) {
       try {
@@ -1397,19 +1403,10 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
     const isPartOfCluster = nodes.length > 1
     let clusterName: string | null = null
 
-    if (isPartOfCluster) {
-      try {
-        const clusterStatusR = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/cluster`, { cache: 'no-store', signal })
-        if (clusterStatusR.ok) {
-          const clusterData = await clusterStatusR.json()
-          clusterName = clusterData?.data?.name || 'Cluster'
-        }
-      } catch {
-        clusterName = 'Cluster'
-      }
-    }
+    // MOAVI: 클러스터 이름은 부가 정보와 같이 (예전에는 무거운 /cluster 라우트를 차례로 기다렸음) — 늦으면 나중에 채움
+    if (isPartOfCluster && moaviAuxNow) clusterName = moaviAuxNow.clusterName
 
-    return {
+    return moaviNodeLate(moaviAuxNow ? null : moaviAux, {
       kindLabel: 'HOST',
       title: node,
       subtitle: undefined,
@@ -1445,7 +1442,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
       clusterName,
       isCluster,
       nodeIp: n.ip ?? null,
-    }
+    })
   }
 
   if (sel.type === 'vm') {

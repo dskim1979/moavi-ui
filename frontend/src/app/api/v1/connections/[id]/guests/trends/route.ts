@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { sessionGuestVisibility } from "@/lib/vdc/guestGuard"
@@ -162,11 +163,12 @@ return { key, data: [], entry }
       // 1) rrddata
       try {
         const base = `/nodes/${encodeURIComponent(node)}/${encodeURIComponent(type)}/${encodeURIComponent(vmid)}`
-        let rrd = await pveFetch<any[]>(
+        // MOAVI: 여러 화면이 같이 씀 (lib/moavi/pve/sharedRead.ts)
+        let rrd = await sharedPveRead(`${id}${base}/rrddata?timeframe=${timeframe}`, SHARE_TTL.rrd, () => pveFetch<any[]>(
           conn,
           `${base}/rrddata?timeframe=${encodeURIComponent(timeframe)}&cf=AVERAGE`,
           { method: "GET" }
-        )
+        ))
 
         if (timeframe === "hour" && (!rrd || rrd.length === 0)) {
           rrd = await pveFetch<any[]>(

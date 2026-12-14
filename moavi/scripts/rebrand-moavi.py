@@ -3594,6 +3594,163 @@ patch(FE / "src/lib/ssh/ssh-call-sites.json", [
     (r'(\n(\s*)"files": \{\n)', r'\1\2  "lib/moavi/support/proxmox.ts": 1,' + "\n", '"lib/moavi/support/proxmox.ts"'),
 ])
 
+# ==== MOAVI-NODEVIEW-START: 노드 뷰 멈춤 (TTA GS 2026-12-14 11:08~11:14, GS-DC) ====
+#   노드 상세는 응답 7개 + 무거운 /cluster 라우트(PVE 호출 5~6개를 차례로)를 모두 받아야 그려졌고 화면 쪽 시간 제한이 없었음.
+#   PVE 가 바쁠 때 느린 답 하나(apt·Ceph 등)가 화면 전체를 붙잡음 → 각 요청에 시간 제한, 꼭 필요한 답만 기다리고
+#   부가 정보(버전·구독·업데이트·유지보수·클러스터 이름)는 늦으면 먼저 그린 뒤 채움 (lib/moavi/inventory/nodeAux.ts)
+#   여러 브라우저가 열려도 PVE 호출이 배로 늘지 않게 서버에서 같은 읽기를 합치고 짧게 캐시 (lib/moavi/pve/sharedRead.ts)
+_INV = "src/app/(dashboard)/infrastructure/inventory"
+patch(FE / f"{_INV}/helpers.ts", [
+    (r"(import \{ mt \} from '@/components/moavi/MT'\n)",
+     r"\1import { fetchNodeAux, moaviNodeLate, moaviSignal, withinGrace, NODE_AUX_GRACE_MS, NODE_ESSENTIAL_TIMEOUT_MS, NODE_LIST_TIMEOUT_MS } from '@/lib/moavi/inventory/nodeAux'\n",
+     "@/lib/moavi/inventory/nodeAux"),
+    (r"    const nodesR = await fetch\(`/api/v1/connections/\$\{encodeURIComponent\(connId\)\}/nodes`, \{ cache: 'no-store', signal \}\)\n"
+     r"    let nodes: any\[\]\n    try \{\n      nodes = asArray<any>\(safeJson\(await nodesR\.json\(\)\)\)\n    \} catch \{\n      throw new Error\('Failed to load node data",
+     "    // MOAVI: 노드 목록도 시간 제한 — 못 받으면 로딩 대신 다시 시도 안내 (nodeAux.ts)\n"
+     "    const nodesR = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes`, { cache: 'no-store', signal: moaviSignal(signal, NODE_LIST_TIMEOUT_MS) }).catch(() => null)\n"
+     "    let nodes: any[]\n    try {\n      nodes = asArray<any>(safeJson(await nodesR!.json()))\n    } catch {\n"
+     "      if (signal?.aborted) throw signal.reason ?? new Error('aborted')\n"
+     "      throw new Error('Failed to load node data",
+     "moaviSignal(signal, NODE_LIST_TIMEOUT_MS)"),
+    (r"    // Node is online — fetch all details in parallel\n"
+     r"    const \[statusR, resourcesR, versionR, subscriptionR, updatesR, maintenanceR\] = await Promise\.all\(\[\n(?:.*\n){6}    \]\)\n",
+     "    // MOAVI: 꼭 필요한 답(status·resources)과 부가 정보를 나눔 — 요청마다 시간 제한, 부가 정보는 늦으면 먼저 그린 뒤 채움\n"
+     "    //        (TTA GS 2026-12-14 노드 뷰 멈춤, lib/moavi/inventory/nodeAux.ts)\n"
+     "    const moaviAux = fetchNodeAux(connId, node, signal, nodes.length > 1)\n"
+     "    const [statusR, resourcesR] = await Promise.all([\n"
+     "      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/status`, { cache: 'no-store', signal: moaviSignal(signal, NODE_ESSENTIAL_TIMEOUT_MS) }).catch(() => null),\n"
+     "      fetch(`/api/v1/connections/${encodeURIComponent(connId)}/resources`, { cache: 'no-store', signal: moaviSignal(signal, NODE_ESSENTIAL_TIMEOUT_MS) }).catch(() => null),\n"
+     "    ])\n"
+     "    const moaviAuxNow = await withinGrace(moaviAux, NODE_AUX_GRACE_MS)\n"
+     "    const versionR = null as Response | null\n"
+     "    const subscriptionR = null as Response | null\n"
+     "    const updatesR = null as Response | null\n"
+     "    const maintenanceR = null as Response | null\n",
+     "const moaviAux = fetchNodeAux("),
+    (r"    let versionData: any = null\n", "    let versionData: any = moaviAuxNow ? moaviAuxNow.versionData : null\n", "moaviAuxNow.versionData"),
+    (r"    let subscriptionData: any = null\n", "    let subscriptionData: any = moaviAuxNow ? moaviAuxNow.subscriptionData : null\n", "moaviAuxNow.subscriptionData"),
+    (r"    let updatesData: any\[\] = \[\]\n", "    let updatesData: any[] = moaviAuxNow ? moaviAuxNow.updatesData : []\n", "moaviAuxNow.updatesData"),
+    (r"    let maintenanceValue: string \| undefined\n", "    let maintenanceValue: string | undefined = moaviAuxNow?.maintenanceValue\n", "moaviAuxNow?.maintenanceValue"),
+    (r"    if \(isPartOfCluster\) \{\n      try \{\n        const clusterStatusR = await fetch\(.*\n(?:.*\n){7}    \}\n",
+     "    // MOAVI: 클러스터 이름은 부가 정보와 같이 (예전에는 무거운 /cluster 라우트를 차례로 기다렸음) — 늦으면 나중에 채움\n"
+     "    if (isPartOfCluster && moaviAuxNow) clusterName = moaviAuxNow.clusterName\n",
+     "isPartOfCluster && moaviAuxNow"),
+    (r"    return \{\n      kindLabel: 'HOST',\n      title: node,\n      subtitle: undefined,",
+     "    return moaviNodeLate(moaviAuxNow ? null : moaviAux, {\n      kindLabel: 'HOST',\n      title: node,\n      subtitle: undefined,",
+     "moaviNodeLate(moaviAuxNow"),
+    (r"      nodeIp: n\.ip \?\? null,\n    \}\n  \}\n",
+     "      nodeIp: n.ip ?? null,\n    })\n  }\n",
+     "nodeIp: n.ip ?? null,\n    })"),
+])
+patch(FE / f"{_INV}/hooks/useDetailData.ts", [
+    (r"(import \{ useSelectionGuard \} from '@/hooks/useSelectionGuard'\n)",
+     r"\1import { moaviAwaitLate, moaviSignal, LIVE_POLL_TIMEOUT_MS } from '@/lib/moavi/inventory/nodeAux'\n",
+     "@/lib/moavi/inventory/nodeAux"),
+    (r"(        setData\(payload\)\n        setLocalTags\(payload\.tags \|\| \[\]\)\n)(      \} catch \(e: any\) \{\n        if \(!req\.isCurrent\(\)\) return\n)",
+     r"\1        moaviAwaitLate(payload, req.isCurrent, setData) // MOAVI: 늦게 온 노드 부가 정보 채움 (nodeAux.ts)\n\2",
+     "moaviAwaitLate(payload, req.isCurrent, setData) // MOAVI: 늦게 온"),
+    (r"(        setData\(payload\)\n        setLocalTags\(payload\.tags \|\| \[\]\)\n)(      \}\n    \} catch \(e: any\) \{\n      if \(req\.isCurrent\(\)\) console\.error\('Refresh error:')",
+     r"\1        moaviAwaitLate(payload, req.isCurrent, setData) // MOAVI: 새로 고침도 같음\n\2",
+     "moaviAwaitLate(payload, req.isCurrent, setData) // MOAVI: 새로 고침도"),
+    # 5초 실시간 폴링: 한 번에 4.5초까지만 기다려 느릴 때 요청이 쌓이지 않게
+    (r"\{ cache: 'no-store', signal \}(\n          \)\n          const json = await res\.json\(\)\n          const g = json\?\.data)",
+     r"{ cache: 'no-store', signal: moaviSignal(signal, LIVE_POLL_TIMEOUT_MS) }\1",
+     "signal: moaviSignal(signal, LIVE_POLL_TIMEOUT_MS) }\n          )\n          const json = await res.json()\n          const g ="),
+    (r"\{ cache: 'no-store', signal \}(\n          \)\n          const json = await res\.json\(\)\n          const n = json\?\.data)",
+     r"{ cache: 'no-store', signal: moaviSignal(signal, LIVE_POLL_TIMEOUT_MS) }\1",
+     "signal: moaviSignal(signal, LIVE_POLL_TIMEOUT_MS) }\n          )\n          const json = await res.json()\n          const n ="),
+])
+_CONN = "src/app/api/v1/connections/[id]"
+_SHARED_IMPORT = 'import { invalidatingNodeRead, sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"\n'
+#   노드 status (화면이 5초마다): 여러 화면이 같이 씀
+patch(FE / f"{_CONN}/nodes/[node]/status/route.ts", [
+    (r'(import \{ pveFetch \} from "@/lib/proxmox/client"\n)', r"\1" + _SHARED_IMPORT, "@/lib/moavi/pve/sharedRead"),
+    (r"    const status = await pveFetch<any>\(\n      conn,\n      `/nodes/\$\{encodeURIComponent\(node\)\}/status`,\n      \{ method: \"GET\" \}\n    \)\n",
+     "    // MOAVI: 여러 화면이 5초마다 읽어도 PVE 에는 한 번 (lib/moavi/pve/sharedRead.ts)\n"
+     "    const status = await sharedPveRead(`${id}/nodes/${node}/status`, SHARE_TTL.liveStatus, () => pveFetch<any>(\n"
+     "      conn,\n      `/nodes/${encodeURIComponent(node)}/status`,\n      { method: \"GET\" }\n    ))\n",
+     "SHARE_TTL.liveStatus, () => pveFetch<any>("),
+])
+#   노드 업데이트 목록 (apt/update 는 pvedaemon): 공유, 새로 고침(POST) 뒤 지움
+patch(FE / f"{_CONN}/nodes/[node]/apt/route.ts", [
+    (r'(import \{ pveFetch \} from "@/lib/proxmox/client"\n)', r"\1" + _SHARED_IMPORT, "@/lib/moavi/pve/sharedRead"),
+    (r"      pveFetch<any\[\]>\(conn, `/nodes/\$\{encodeURIComponent\(node\)\}/apt/update`, \{ method: \"GET\" \}\),\n"
+     r"      pveFetch<any>\(conn, `/nodes/\$\{encodeURIComponent\(node\)\}/status`, \{ method: \"GET\" \}\),\n",
+     "      // MOAVI: 여러 화면이 같이 씀 (lib/moavi/pve/sharedRead.ts)\n"
+     "      sharedPveRead(`${id}/nodes/${node}/apt/update`, SHARE_TTL.apt, () => pveFetch<any[]>(conn, `/nodes/${encodeURIComponent(node)}/apt/update`, { method: \"GET\" })),\n"
+     "      sharedPveRead(`${id}/nodes/${node}/status`, SHARE_TTL.liveStatus, () => pveFetch<any>(conn, `/nodes/${encodeURIComponent(node)}/status`, { method: \"GET\" })),\n",
+     "SHARE_TTL.apt"),
+    (r"(export const POST = withAudit\(\{ category: \"nodes\", action: \"sync\", resourceType: \"node\", resourceParam: \"node\" \}, )handlePost\)",
+     r'\1invalidatingNodeRead("apt/", handlePost))',
+     'invalidatingNodeRead("apt/", handlePost)'),
+])
+#   노드 구독 정보: 공유, 바꾸면 지움
+patch(FE / f"{_CONN}/nodes/[node]/subscription/route.ts", [
+    (r'(import \{ pveFetch \} from "@/lib/proxmox/client"\n)', r"\1" + _SHARED_IMPORT, "@/lib/moavi/pve/sharedRead"),
+    (r"    // Proxmox: GET /nodes/\{node\}/subscription\n    const subscription = await pveFetch<any>\(\n      conn,\n      `/nodes/\$\{encodeURIComponent\(node\)\}/subscription`,\n      \{ method: \"GET\" \}\n    \)\n",
+     "    // Proxmox: GET /nodes/{node}/subscription — MOAVI: 여러 화면이 같이 씀 (lib/moavi/pve/sharedRead.ts)\n"
+     "    const subscription = await sharedPveRead(`${id}/nodes/${node}/subscription`, SHARE_TTL.subscription, () => pveFetch<any>(\n"
+     "      conn,\n      `/nodes/${encodeURIComponent(node)}/subscription`,\n      { method: \"GET\" }\n    ))\n",
+     "SHARE_TTL.subscription"),
+    (r"(export const POST = withAudit\(\{ category: \"nodes\", resourceType: \"node\", resourceParam: \"node\" \}, )handlePost\)",
+     r'\1invalidatingNodeRead("subscription", handlePost))', 'invalidatingNodeRead("subscription", handlePost)'),
+    (r"(export const PUT = withAudit\(\{ category: \"nodes\", resourceType: \"node\", resourceParam: \"node\" \}, )handlePut\)",
+     r'\1invalidatingNodeRead("subscription", handlePut))', 'invalidatingNodeRead("subscription", handlePut)'),
+    (r"(export const DELETE = withAudit\(\{ category: \"nodes\", resourceType: \"node\", resourceParam: \"node\" \}, )handleDelete\)",
+     r'\1invalidatingNodeRead("subscription", handleDelete))', 'invalidatingNodeRead("subscription", handleDelete)'),
+])
+#   VM·CT status (화면이 5초마다, pvedaemon 호출): 공유 + 노드당 pvedaemon 슬롯 안에서만
+patch(FE / f"{_CONN}/guests/[type]/[node]/[vmid]/status/route.ts", [
+    (r'(import \{ pveFetch \} from "@/lib/proxmox/client"\n)',
+     r'\1import { readGuestStatusShared } from "@/lib/moavi/pve/sharedGuestStatus"' + "\n", "sharedGuestStatus"),
+    (r"      statusData = await pveFetch<any>\(\n        conn,\n        `/nodes/\$\{encodeURIComponent\(node\)\}/\$\{encodeURIComponent\(type\)\}/\$\{encodeURIComponent\(vmid\)\}/status/current`\n      \)\n",
+     "      statusData = await readGuestStatusShared(conn, id, node, type, vmid) // MOAVI: 공유 + pvedaemon 슬롯 (sharedGuestStatus.ts)\n",
+     "readGuestStatusShared(conn, id, node, type, vmid)"),
+    (r"      statusData = await pveFetch<any>\(\n        conn,\n        `/nodes/\$\{encodeURIComponent\(resolvedNode\)\}/\$\{encodeURIComponent\(type\)\}/\$\{encodeURIComponent\(vmid\)\}/status/current`\n      \)\n",
+     "      statusData = await readGuestStatusShared(conn, id, resolvedNode, type, vmid)\n",
+     "readGuestStatusShared(conn, id, resolvedNode, type, vmid)"),
+])
+#   VM 추세(rrddata, 노드 뷰의 VM 표가 노드의 VM 전부를 한 번에): 1분 공유
+patch(FE / f"{_CONN}/guests/trends/route.ts", [
+    (r'(import \{ pveFetch \} from "@/lib/proxmox/client"\n)', r"\1" + 'import { sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"\n', "@/lib/moavi/pve/sharedRead"),
+    (r"        let rrd = await pveFetch<any\[\]>\(\n          conn,\n          `\$\{base\}/rrddata\?timeframe=\$\{encodeURIComponent\(timeframe\)\}&cf=AVERAGE`,\n          \{ method: \"GET\" \}\n        \)\n",
+     "        // MOAVI: 여러 화면이 같이 씀 (lib/moavi/pve/sharedRead.ts)\n"
+     "        let rrd = await sharedPveRead(`${id}${base}/rrddata?timeframe=${timeframe}`, SHARE_TTL.rrd, () => pveFetch<any[]>(\n"
+     "          conn,\n          `${base}/rrddata?timeframe=${encodeURIComponent(timeframe)}&cf=AVERAGE`,\n          { method: \"GET\" }\n        ))\n",
+     "SHARE_TTL.rrd"),
+])
+#   클러스터 요약 (/cluster: PVE 호출 5~6개를 차례로, Ceph 상태 포함): 권한 확인은 호출마다, 결과는 15초 공유
+patch(FE / f"{_CONN}/cluster/route.ts", [
+    (r'(import \{ pveFetch \} from "@/lib/proxmox/client"\n)', r"\1" + 'import { sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"\n', "@/lib/moavi/pve/sharedRead"),
+    (r"export async function GET\(_req: Request, ctx: \{ params: Promise<\{ id: string \}> \| \{ id: string \} \}\) \{\n",
+     "async function moaviClusterGET(_req: Request, ctx: { params: Promise<{ id: string }> | { id: string } }) {\n",
+     "async function moaviClusterGET("),
+    (r"\Z",
+     "\n// MOAVI: 노드 뷰·클러스터 화면이 여러 브라우저에서 열려도 PVE 호출 5~6개를 매번 하지 않게 15초 공유 (TTA GS 2026-12-14)\n"
+     "//        권한(IaaS·연결 보기)과 Ceph 공개 여부는 호출마다 확인하고, Ceph 여부는 공유 키에 넣음\n"
+     "class MoaviClusterNotShared extends Error {\n"
+     "  constructor(readonly status: number, readonly body: unknown) {\n    super(`cluster summary ${status}`)\n  }\n}\n\n"
+     "export async function GET(req: Request, ctx: { params: Promise<{ id: string }> | { id: string } }) {\n"
+     "  const iaasDenied = await denyIaasTenant()\n  if (iaasDenied) return iaasDenied\n"
+     "  const id = ((await Promise.resolve(ctx.params)) as any)?.id\n"
+     "  if (!id) return moaviClusterGET(req, ctx)\n"
+     "  const denied = await checkPermission(PERMISSIONS.CONNECTION_VIEW, \"connection\", id)\n  if (denied) return denied\n"
+     "  const ceph = await cephAllowedForCaller()\n\n"
+     "  try {\n"
+     "    const body = await sharedPveRead(`${id}/moavi:cluster-summary:${ceph ? \"ceph\" : \"noceph\"}`, SHARE_TTL.cluster, async () => {\n"
+     "      const res = await moaviClusterGET(req, ctx)\n"
+     "      const json = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))\n\n"
+     "      if (!res.ok) throw new MoaviClusterNotShared(res.status, json)\n\n"
+     "      return json\n"
+     "    })\n\n"
+     "    return NextResponse.json(body)\n"
+     "  } catch (e) {\n"
+     "    if (e instanceof MoaviClusterNotShared) return NextResponse.json(e.body, { status: e.status })\n"
+     "    throw e\n  }\n}\n",
+     "class MoaviClusterNotShared"),
+])
+# ==== MOAVI-NODEVIEW-END ====
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

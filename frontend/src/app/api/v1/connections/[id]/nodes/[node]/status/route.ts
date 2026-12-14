@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { invalidatingNodeRead, sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { checkPermission, buildNodeResourceId, PERMISSIONS } from "@/lib/rbac"
 import { withAudit } from "@/lib/audit/withAudit"
@@ -35,11 +36,12 @@ export async function GET(
     const conn = await getConnectionById(id)
 
     // Proxmox: GET /nodes/{node}/status
-    const status = await pveFetch<any>(
+    // MOAVI: 여러 화면이 5초마다 읽어도 PVE 에는 한 번 (lib/moavi/pve/sharedRead.ts)
+    const status = await sharedPveRead(`${id}/nodes/${node}/status`, SHARE_TTL.liveStatus, () => pveFetch<any>(
       conn,
       `/nodes/${encodeURIComponent(node)}/status`,
       { method: "GET" }
-    )
+    ))
 
     return NextResponse.json({ data: vdcScope ? iaasNodeStatusView(status) : status })
   } catch (e: any) {

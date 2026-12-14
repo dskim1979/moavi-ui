@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { invalidatingNodeRead, sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { checkPermission, buildNodeResourceId, PERMISSIONS } from "@/lib/rbac"
 import { withAudit } from "@/lib/audit/withAudit"
@@ -61,12 +62,12 @@ export async function GET(
 
     const conn = await getConnectionById(id)
 
-    // Proxmox: GET /nodes/{node}/subscription
-    const subscription = await pveFetch<any>(
+    // Proxmox: GET /nodes/{node}/subscription — MOAVI: 여러 화면이 같이 씀 (lib/moavi/pve/sharedRead.ts)
+    const subscription = await sharedPveRead(`${id}/nodes/${node}/subscription`, SHARE_TTL.subscription, () => pveFetch<any>(
       conn,
       `/nodes/${encodeURIComponent(node)}/subscription`,
       { method: "GET" }
-    )
+    ))
 
     return NextResponse.json({ data: formatSubscriptionData(subscription) })
   } catch (e: any) {
@@ -221,6 +222,6 @@ async function handleDelete(
   }
 }
 
-export const POST = withAudit({ category: "nodes", resourceType: "node", resourceParam: "node" }, handlePost)
-export const PUT = withAudit({ category: "nodes", resourceType: "node", resourceParam: "node" }, handlePut)
-export const DELETE = withAudit({ category: "nodes", resourceType: "node", resourceParam: "node" }, handleDelete)
+export const POST = withAudit({ category: "nodes", resourceType: "node", resourceParam: "node" }, invalidatingNodeRead("subscription", handlePost))
+export const PUT = withAudit({ category: "nodes", resourceType: "node", resourceParam: "node" }, invalidatingNodeRead("subscription", handlePut))
+export const DELETE = withAudit({ category: "nodes", resourceType: "node", resourceParam: "node" }, invalidatingNodeRead("subscription", handleDelete))

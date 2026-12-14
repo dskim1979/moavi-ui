@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { readGuestStatusShared } from "@/lib/moavi/pve/sharedGuestStatus"
 import { isVmConfigNotFoundError, locateVmOrMissing, type GuestType } from "@/lib/proxmox/locateVm"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { checkPermission, buildVmResourceId, PERMISSIONS } from "@/lib/rbac"
@@ -49,10 +50,7 @@ async function handler(_req: Request, ctx: RouteContext) {
     let movedTo: string | null = null
     let statusData: any
     try {
-      statusData = await pveFetch<any>(
-        conn,
-        `/nodes/${encodeURIComponent(node)}/${encodeURIComponent(type)}/${encodeURIComponent(vmid)}/status/current`
-      )
+      statusData = await readGuestStatusShared(conn, id, node, type, vmid) // MOAVI: 공유 + pvedaemon 슬롯 (sharedGuestStatus.ts)
     } catch (err: any) {
       if (!isVmConfigNotFoundError(err)) throw err
       const located = await locateVmOrMissing(conn, vmid, type as GuestType).catch(() => null)
@@ -64,10 +62,7 @@ async function handler(_req: Request, ctx: RouteContext) {
       if (destinationDenied) return destinationDenied
       resolvedNode = located.node
       movedTo = located.node
-      statusData = await pveFetch<any>(
-        conn,
-        `/nodes/${encodeURIComponent(resolvedNode)}/${encodeURIComponent(type)}/${encodeURIComponent(vmid)}/status/current`
-      )
+      statusData = await readGuestStatusShared(conn, id, resolvedNode, type, vmid)
     }
 
     return NextResponse.json({

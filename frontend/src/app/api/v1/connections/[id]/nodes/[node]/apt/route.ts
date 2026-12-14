@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { invalidatingNodeRead, sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { checkPermission, buildNodeResourceId, PERMISSIONS } from "@/lib/rbac"
 import { withAudit } from "@/lib/audit/withAudit"
@@ -37,8 +38,9 @@ export async function GET(
     // Node status gives us pveversion (always available with Sys.Audit), so the
     // Version column stays populated even when no updates are pending.
     const [updatesRes, statusRes] = await Promise.allSettled([
-      pveFetch<any[]>(conn, `/nodes/${encodeURIComponent(node)}/apt/update`, { method: "GET" }),
-      pveFetch<any>(conn, `/nodes/${encodeURIComponent(node)}/status`, { method: "GET" }),
+      // MOAVI: 여러 화면이 같이 씀 (lib/moavi/pve/sharedRead.ts)
+      sharedPveRead(`${id}/nodes/${node}/apt/update`, SHARE_TTL.apt, () => pveFetch<any[]>(conn, `/nodes/${encodeURIComponent(node)}/apt/update`, { method: "GET" })),
+      sharedPveRead(`${id}/nodes/${node}/status`, SHARE_TTL.liveStatus, () => pveFetch<any>(conn, `/nodes/${encodeURIComponent(node)}/status`, { method: "GET" })),
     ])
 
     let nodeVersion: string | null = null
@@ -164,4 +166,4 @@ async function handlePost(
   }
 }
 
-export const POST = withAudit({ category: "nodes", action: "sync", resourceType: "node", resourceParam: "node" }, handlePost)
+export const POST = withAudit({ category: "nodes", action: "sync", resourceType: "node", resourceParam: "node" }, invalidatingNodeRead("apt/", handlePost))

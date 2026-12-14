@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { sharedPveRead, SHARE_TTL } from "@/lib/moavi/pve/sharedRead"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { formatBytes } from "@/utils/format"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
@@ -13,7 +14,7 @@ function round1(n: number) {
   return Math.round((n + Number.EPSILON) * 10) / 10
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> | { id: string } }) {
+async function moaviClusterGET(_req: Request, ctx: { params: Promise<{ id: string }> | { id: string } }) {
   const iaasDenied = await denyIaasTenant()
   if (iaasDenied) return iaasDenied
 
@@ -283,3 +284,37 @@ return acc + (cores * sockets)
   }
 }
 
+
+// MOAVI: 노드 뷰·클러스터 화면이 여러 브라우저에서 열려도 PVE 호출 5~6개를 매번 하지 않게 15초 공유 (TTA GS 2026-12-14)
+//        권한(IaaS·연결 보기)과 Ceph 공개 여부는 호출마다 확인하고, Ceph 여부는 공유 키에 넣음
+class MoaviClusterNotShared extends Error {
+  constructor(readonly status: number, readonly body: unknown) {
+    super(`cluster summary ${status}`)
+  }
+}
+
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> | { id: string } }) {
+  const iaasDenied = await denyIaasTenant()
+  if (iaasDenied) return iaasDenied
+  const id = ((await Promise.resolve(ctx.params)) as any)?.id
+  if (!id) return moaviClusterGET(req, ctx)
+  const denied = await checkPermission(PERMISSIONS.CONNECTION_VIEW, "connection", id)
+  if (denied) return denied
+  const ceph = await cephAllowedForCaller()
+
+  try {
+    const body = await sharedPveRead(`${id}/moavi:cluster-summary:${ceph ? "ceph" : "noceph"}`, SHARE_TTL.cluster, async () => {
+      const res = await moaviClusterGET(req, ctx)
+      const json = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
+
+      if (!res.ok) throw new MoaviClusterNotShared(res.status, json)
+
+      return json
+    })
+
+    return NextResponse.json(body)
+  } catch (e) {
+    if (e instanceof MoaviClusterNotShared) return NextResponse.json(e.body, { status: e.status })
+    throw e
+  }
+}
