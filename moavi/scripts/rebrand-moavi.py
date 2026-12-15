@@ -4382,7 +4382,7 @@ patch(FE / "src/lib/tenant/iaasGuard.routes.test.ts", [
 # 1) 빌드 번호 (5.1.2): Dockerfile 이 빌드 일시를 화면에 넣고, 로그인·플랫폼 상태에 버전 + 빌드 번호 표시
 patch(FE / "Dockerfile", [
     (r"(ARG GIT_SHA=\"\"\nENV NEXT_PUBLIC_GIT_SHA=\$\{GIT_SHA\}\n)",
-     r"\1# MOAVI: 빌드 번호의 빌드 일시 (CI 가 UTC YYYYMMDD.HHMM 으로 넣음, 국가용 5.1.2)\nARG BUILD_DATE=\"\"\nENV NEXT_PUBLIC_BUILD_DATE=${BUILD_DATE}\n",
+     r"\1# MOAVI: 빌드 번호의 빌드 일시 (CI 가 UTC YYYYMMDD.HHMM 으로 넣음, 국가용 5.1.2)\nARG BUILD_DATE=\nENV NEXT_PUBLIC_BUILD_DATE=${BUILD_DATE}\n",
      "ENV NEXT_PUBLIC_BUILD_DATE"),
 ])
 patch(FE / "src/components/login/LoginFormPanel.tsx", [
