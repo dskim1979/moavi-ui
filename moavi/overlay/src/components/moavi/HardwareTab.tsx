@@ -10,8 +10,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 import {
-  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  Grid, IconButton, ListSubheader, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
+  Grid, IconButton, ListSubheader, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material'
 
 import { usePVEConnections } from '@/hooks/useConnections'
@@ -22,11 +22,11 @@ import MoaviDiskCard from './MoaviDiskCard'
 import TlsTrustPrompt, { type TlsPrompt } from './TlsTrustPrompt' // 국가용 ③ BMC 인증서 지문 확인
 
 type Server = {
-  id: string; name: string; host: string; username: string; insecureTLS?: boolean
+  id: string; name: string; host: string; username: string; insecureTLS: boolean
   connId?: string | null; node?: string | null; hasPassword: boolean
 }
 
-const EMPTY = { id: '', name: '', host: '', username: '', password: '', connId: '', node: '' }
+const EMPTY = { id: '', name: '', host: '', username: '', password: '', insecureTLS: true, connId: '', node: '' }
 const API = '/api/v1/moavi/hardware/servers'
 
 const TEXT = {
@@ -165,11 +165,11 @@ export default function HardwareTab() {
   }
   const set = (k: keyof typeof EMPTY, v: any) => { setForm(f => (f ? { ...f, [k]: v } : f)); setNeedForce(false) }
 
-  // 국가용 ③ — '인증서 검증 안 함' 없음: 자체 서명 BMC 는 시험할 때 지문을 확인해 고정 (설정 > 보안 정책 > 서버 인증서)
+  // 국가용 ③ — '인증서 검증 안 함'을 켜면 예전처럼 바로 쓰고 안에서 자동 고정(확인 필요 알림), 끈 채로 자체 서명이면 시험할 때 지문을 확인해 고정
   const [tlsPrompt, setTlsPrompt] = useState<TlsPrompt | null>(null)
   const payload = (tlsFingerprint?: string) => ({
     id: form!.id || undefined, name: form!.name, host: form!.host, username: form!.username,
-    password: form!.password, connId: form!.connId || null, node: form!.node || null,
+    password: form!.password, insecureTLS: form!.insecureTLS, connId: form!.connId || null, node: form!.node || null,
     ...(tlsFingerprint ? { tlsFingerprint } : {}),
   })
 
@@ -343,7 +343,7 @@ export default function HardwareTab() {
                     </Tooltip>
                   )}
                 </TableCell>
-                <TableCell><Chip size='small' color='success' label={L.certOn} variant='outlined' /></TableCell>
+                <TableCell>{s.insecureTLS ? <Chip size='small' label={L.certOff} variant='outlined' /> : <Chip size='small' color='success' label={L.certOn} variant='outlined' />}</TableCell>
                 <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
                   <Tooltip title={L.editTip}><IconButton size='small' onClick={() => open(s)}><i className='ri-edit-line' /></IconButton></Tooltip>
                   <Tooltip title={L.deleteTip}><IconButton size='small' color='error' onClick={() => remove(s)}><i className='ri-delete-bin-line' /></IconButton></Tooltip>
@@ -397,6 +397,10 @@ export default function HardwareTab() {
                 </TextField>
               </Grid>
             </Grid>
+            <FormControlLabel
+              control={<Switch checked={form.insecureTLS} onChange={e => set('insecureTLS', e.target.checked)} />}
+              label={<Box><Typography variant='body2'>{L.insecure}</Typography><Typography variant='caption' color='text.secondary'>{L.insecureHelp}</Typography></Box>}
+            />
             {tlsPrompt && <TlsTrustPrompt tls={tlsPrompt} busy={testing} onTrust={() => test(tlsPrompt.fingerprint)} onCancel={() => setTlsPrompt(null)} />}
             {testResult && <Alert severity={testResult.ok ? 'success' : 'error'}>{testResult.text}</Alert>}
             {autoMsg && <Alert severity={autoMsg.ok ? 'success' : 'info'} icon={<i className={autoMsg.ok ? 'ri-links-line' : 'ri-information-line'} />}>{autoMsg.text}</Alert>}

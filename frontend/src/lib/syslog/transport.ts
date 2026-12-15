@@ -13,7 +13,7 @@ import net from 'node:net'
 import tls from 'node:tls'
 
 import { emptySyslogStatus, type SyslogDestination, type SyslogDestinationStatus } from './types'
-import { SYSLOG_POLICY, syslogDestinationRefusal } from './types' // MOAVI: 국가용 ③
+import { syslogNoteTransport, syslogPeerReady } from '@/lib/moavi/peertls/syslogTrust' // MOAVI: 국가용 ③
 
 export interface SenderOptions {
   /** Lines kept while a stream transport is not connected. */
@@ -56,7 +56,7 @@ export function tlsOptionsFor(dest: SyslogDestination): tls.ConnectionOptions {
     host: dest.host,
     port: dest.port,
     servername,
-    rejectUnauthorized: SYSLOG_POLICY.nationalTlsOnly ? true : dest.tls.verify, // MOAVI: 국가용 ③ 검증 끄기 없음
+    rejectUnauthorized: dest.tls.verify,
     ca: dest.tls.ca ? [dest.tls.ca] : undefined,
   }
 }
@@ -83,12 +83,8 @@ export class SyslogSender {
   /** Enqueue one rendered line. Never throws, never returns a promise. */
   send(message: string): void {
     if (this.closed) return
+    syslogNoteTransport(this.dest) // MOAVI: 국가용 ③ 평문이면 알림 종에 경고만
     try {
-      const refusal = syslogDestinationRefusal(this.dest) // MOAVI: 국가용 ③ — UDP·TCP 평문 전송 안 함
-      if (refusal) {
-        this.recordFailure(new Error(refusal))
-        return
-      }
       if (this.dest.transport === 'udp') {
         this.sendUdp(message)
       } else {
@@ -211,7 +207,10 @@ export class SyslogSender {
       this.backoffMs = this.opts.reconnectMinMs
       this.flush(socket)
     }
-    socket.once(this.dest.transport === 'tls' ? 'secureConnect' : 'connect', onReady)
+    socket.once(this.dest.transport === 'tls' ? 'secureConnect' : 'connect', () => { // MOAVI: 국가용 ③ 확인을 끈 TLS 는 자동 고정 확인 뒤에 보냄
+      if (this.dest.transport !== 'tls') return onReady()
+      syslogPeerReady(this.dest, socket as tls.TLSSocket).then(onReady, err => socket.destroy(err))
+    })
     socket.on('timeout', () => {
       if (!this.status.connected) socket.destroy(new Error('connection timed out'))
     })
@@ -271,8 +270,6 @@ export type SendOnceResult = { ok: true } | { ok: false; error: string }
  * only confirms the datagram left this host.
  */
 export function sendOnce(dest: SyslogDestination, message: string, timeoutMs = 5000): Promise<SendOnceResult> {
-  const refusal = syslogDestinationRefusal(dest) // MOAVI: 국가용 ③
-  if (refusal) return Promise.resolve({ ok: false, error: refusal })
   return new Promise(resolve => {
     let settled = false
     const finish = (result: SendOnceResult) => {
@@ -318,7 +315,8 @@ export function sendOnce(dest: SyslogDestination, message: string, timeoutMs = 5
       return
     }
     cleanup = () => socket.destroy()
-    socket.once(dest.transport === 'tls' ? 'secureConnect' : 'connect', () => {
+    socket.once(dest.transport === 'tls' ? 'secureConnect' : 'connect', async () => {
+      try { if (dest.transport === 'tls') await syslogPeerReady(dest, socket as tls.TLSSocket) } catch (err) { finish({ ok: false, error: errorText(err) }); cleanup(); return } // MOAVI: 국가용 ③ 전송 시험도 같은 확인
       socket.write(frameMessage(dest, message), err => {
         if (err) {
           finish({ ok: false, error: errorText(err) })

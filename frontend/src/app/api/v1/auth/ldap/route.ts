@@ -114,13 +114,6 @@ async function handlePut(req: Request) {
       if (!base_dn) {
         return NextResponse.json({ error: "Base DN is required" }, { status: 400 })
       }
-      // MOAVI: 국가용 ③ — LDAP 은 ldaps:// 와 인증서 확인만 (자체 서명 디렉터리는 CA 인증서 칸에 그 CA 를 넣음)
-      if (!/^ldaps:\/\//i.test(String(url))) {
-        return NextResponse.json({ error: "LDAP 은 ldaps:// 로만 연결할 수 있습니다 (평문 전송 금지) / Only ldaps:// is allowed", code: "LDAP_TLS_ONLY" }, { status: 400 })
-      }
-      if (tls_insecure) {
-        return NextResponse.json({ error: "LDAP 인증서 확인은 끌 수 없습니다 — CA 인증서 칸에 디렉터리의 CA 를 넣으세요 / Certificate verification cannot be turned off", code: "LDAP_TLS_ONLY" }, { status: 400 })
-      }
     }
 
     // Reject anything that is not a PEM certificate bundle before it reaches

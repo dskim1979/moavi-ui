@@ -624,7 +624,7 @@ export default function ConnectionDialog({
     // answers on https, so that mode is prefixed and normalized to https.
     const xapiTarget = isXcpng && finalForm.subType === 'xapi'
     if (isExternalHypervisor && finalForm.baseUrl && !finalForm.baseUrl.match(/^https?:\/\//)) {
-      finalForm.baseUrl = `https://${finalForm.baseUrl}` // MOAVI: 국가용 ③ — XO 도 https (평문 금지)
+      finalForm.baseUrl = isXcpng && !xapiTarget ? `http://${finalForm.baseUrl}` : `https://${finalForm.baseUrl}`
     }
     if (xapiTarget && finalForm.baseUrl) {
       finalForm.baseUrl = finalForm.baseUrl.replace(/^http:\/\//i, 'https://')
@@ -983,7 +983,16 @@ export default function ConnectionDialog({
           />
         )}
 
-        {/* MOAVI: 국가용 ③ — 'TLS 인증서 오류 무시' 없음. 자체 서명 인증서는 저장할 때 지문을 확인해 고정 */}
+        <FormControlLabel
+          sx={{ mt: 2 }}
+          control={
+            <Switch
+              checked={form.insecureTLS}
+              onChange={e => handleChange('insecureTLS', e.target.checked)}
+            />
+          }
+          label={t('settings.ignoreTlsErrors')}
+        />
 
         {!isExternalHypervisor && (
           <FormControlLabel

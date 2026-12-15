@@ -57,7 +57,6 @@ import {
   SYSLOG_FORMATS,
   SYSLOG_FRAMINGS,
   SYSLOG_TRANSPORTS,
-  SYSLOG_POLICY, // MOAVI: 국가용 ③
   defaultSyslogPort,
   type SyslogDestination,
   type SyslogDestinationStatus,
@@ -84,8 +83,8 @@ function newDestination(): SyslogDestination {
     name: '',
     enabled: true,
     host: '',
-    port: defaultSyslogPort(SYSLOG_POLICY.nationalTlsOnly ? 'tls' : 'udp'), // MOAVI: 국가용 ③ TLS 만
-    transport: SYSLOG_POLICY.nationalTlsOnly ? 'tls' : 'udp',
+    port: defaultSyslogPort('udp'),
+    transport: 'udp',
     format: 'rfc5424',
     framing: 'newline',
     facility: 13,
@@ -416,7 +415,7 @@ function DestinationDialog({ initial, saving, onCancel, onSave, categoryLabel }:
                 label={t('fields.transport')}
                 onChange={e => setTransport(e.target.value as SyslogTransport)}
               >
-                {SYSLOG_TRANSPORTS.filter(tr => !SYSLOG_POLICY.nationalTlsOnly || tr === 'tls' || tr === form.transport).map(tr => ( // MOAVI: 국가용 ③
+                {SYSLOG_TRANSPORTS.map(tr => (
                   <MenuItem key={tr} value={tr}>
                     {tr.toUpperCase()}
                   </MenuItem>
@@ -513,8 +512,7 @@ function DestinationDialog({ initial, saving, onCancel, onSave, categoryLabel }:
                 <FormControlLabel
                   control={
                     <Switch
-                      disabled={SYSLOG_POLICY.nationalTlsOnly} // MOAVI: 국가용 ③ 인증서 확인은 끌 수 없음
-                      checked={SYSLOG_POLICY.nationalTlsOnly || form.tls.verify}
+                      checked={form.tls.verify}
                       onChange={e => patch({ tls: { ...form.tls, verify: e.target.checked } })}
                     />
                   }

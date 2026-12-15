@@ -1,8 +1,7 @@
 import dgram from 'node:dgram'
 import net from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SYSLOG_POLICY } from '@/lib/syslog/types' // MOAVI: 국가용 ③
-SYSLOG_POLICY.nationalTlsOnly = false // MOAVI: 원래 동작 시험 (TLS 전용 확인은 syslog/national.test.ts)
+vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {} })) // MOAVI: 국가용 ③ 시험용
 
 vi.mock('@/lib/db/settings', () => ({ getSetting: vi.fn(), setSetting: vi.fn() }))
 

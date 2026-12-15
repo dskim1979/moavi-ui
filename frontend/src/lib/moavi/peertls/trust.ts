@@ -69,6 +69,8 @@ export type TrustTarget = {
   ca?: string | string[] | null
   /** 인증서 체인 확인 때 쓸 서버 이름 (기본: host) */
   servername?: string | null
+  /** 설정에서 '인증서 확인 안 함'을 켠 기능(LDAP·syslog·메일 등) — 고정 지문이 없으면 처음 본 인증서로 자동 고정 + 확인 필요 알림 */
+  autoPin?: boolean
 }
 
 export class TlsTrustError extends Error {
@@ -216,6 +218,15 @@ export function ensureTlsTables(): Promise<void> {
       await ddl(`CREATE TABLE IF NOT EXISTS moavi_tls_autopin (
         connection_id text PRIMARY KEY,
         created_at timestamptz NOT NULL DEFAULT now()
+      )`)
+      // 암호화하지 않고 보내는 곳 (기능은 그대로 두고 알림 종에 경고) — 엔진도 같은 표에 씀
+      await ddl(`CREATE TABLE IF NOT EXISTS moavi_tls_plain (
+        kind text NOT NULL,
+        target text NOT NULL,
+        label text,
+        first_seen_at timestamptz NOT NULL DEFAULT now(),
+        last_seen_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (kind, target)
       )`)
       await ddl(`CREATE TABLE IF NOT EXISTS moavi_tls_state (
         key text PRIMARY KEY,
@@ -414,7 +425,7 @@ export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Prom
   const caVerified = sock.authorized === true && tls.checkServerIdentity(name, cert) === undefined
   const c = await load()
   const pin = c.pins.get(hostKey(target.host, target.port)) ?? null
-  const autoPin = (!!target.connectionId && c.autopin.has(target.connectionId)) || c.autopin.has(`h:${hostKey(target.host, target.port)}`)
+  const autoPin = !!target.autoPin || (!!target.connectionId && c.autopin.has(target.connectionId)) || c.autopin.has(`h:${hostKey(target.host, target.port)}`)
   const d = decide({
     raw: (cert as any).raw,
     caVerified,
@@ -683,12 +694,75 @@ export async function removeCa(id: string, by: string): Promise<void> {
   }
 }
 
+/** '인증서 확인 안 함'을 켠 대상 — 처음 본 인증서로 자동 고정해도 되는 목록에 넣음 (키: 연결 id, "h:<host>:<port>") */
+export async function allowAutoPin(key: string): Promise<void> {
+  try {
+    await ensureTlsTables()
+    await prisma.$executeRawUnsafe(`INSERT INTO moavi_tls_autopin (connection_id) VALUES ($1) ON CONFLICT DO NOTHING`, key)
+    invalidateTlsCache()
+  } catch { /* 기록 실패로 저장을 막지 않음 */ }
+}
+
+// ─────────────────────────────── 평문 경고 ───────────────────────────────
+
+export type PlainKind = "ldap" | "syslog" | "smtp" | "webhook" | "ai" | "connection"
+const plainSeen = new Map<string, number>()
+
+/**
+ * 암호화하지 않고 보냄 — 동작은 그대로, 알림 종에 경고 (같은 대상은 10분에 한 번만 기록)
+ *  target 은 화면에 보일 주소(host:port 또는 URL 의 host), label 은 이름
+ */
+export async function notePlaintext(kind: PlainKind, target: string, label?: string | null): Promise<void> {
+  const k = `${kind}|${target}`
+  if (Date.now() - (plainSeen.get(k) ?? 0) < 10 * 60_000) return
+  plainSeen.set(k, Date.now())
+  try {
+    await ensureTlsTables()
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO moavi_tls_plain (kind, target, label) VALUES ($1, $2, $3)
+       ON CONFLICT (kind, target) DO UPDATE SET last_seen_at = now(), label = COALESCE(EXCLUDED.label, moavi_tls_plain.label)`,
+      kind, target, label ?? null,
+    )
+  } catch { /* 경고 기록 실패로 기능을 멈추지 않음 */ }
+}
+
+/** 같은 대상이 암호화로 바뀌면 경고를 지움 */
+export async function clearPlaintext(kind: PlainKind, target: string): Promise<void> {
+  const k = `${kind}|${target}`
+  if (plainSeen.get(k) === -1) return
+  plainSeen.set(k, -1)
+  try {
+    await ensureTlsTables()
+    await prisma.$executeRawUnsafe(`DELETE FROM moavi_tls_plain WHERE kind = $1 AND target = $2`, kind, target)
+  } catch { /* 무시 */ }
+}
+
+const PLAIN_NAME: Record<string, [string, string]> = {
+  ldap: ["LDAP", "LDAP"], syslog: ["syslog 전달", "syslog forwarding"], smtp: ["메일(SMTP)", "Mail (SMTP)"],
+  webhook: ["알림 채널", "Notification channel"], ai: ["AI", "AI"], connection: ["연결", "Connection"],
+}
+
 // ─────────────────────────────── 상단 알림 ───────────────────────────────
 
 /** 상단 알림(종)에 보일 것 — 승인 대기(거부된 인증서)와 확인 필요(자동 고정) */
 export async function tlsTrustAlerts(en = false): Promise<any[]> {
   const pins = await listPins()
   const out: any[] = []
+  // 최근 7일 안에 암호화 없이 보낸 곳
+  const plain = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT kind, target, label, last_seen_at FROM moavi_tls_plain WHERE last_seen_at > now() - interval '7 days'`,
+  ).catch(() => [] as any[])
+  for (const r of plain) {
+    const what = PLAIN_NAME[r.kind] ?? [r.kind, r.kind]
+    const name = r.label ? `${r.label} (${r.target})` : r.target
+    out.push({
+      bmcId: "tls", metric: `plain:${r.kind}:${r.target}`, severity: "warn",
+      message: en ? `[Security] Unencrypted communication — ${what[1]} ${name}: the server does not support encryption, data is sent in plain text`
+        : `[보안] 암호화되지 않은 통신 — ${what[0]} ${name}: 상대 서버가 암호화를 지원하지 않아 그대로 보내고 있습니다`,
+      source: en ? "Security" : "보안", sourceType: "security", entityType: "security", entityId: name,
+      time: new Date(r.last_seen_at).toISOString(),
+    })
+  }
   for (const p of pins) {
     const name = p.label ? `${p.label} (${p.host}:${p.port})` : `${p.host}:${p.port}`
     if (p.pendingFingerprint) {

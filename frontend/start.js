@@ -391,7 +391,7 @@ function printBanner() {
     : 'Unset'
 
   const c = {
-    orange: '\x1b[38;5;208m',
+    orange: '\x1b[38;5;26m', // MOAVI 파랑 (#1668E3)
     green: '\x1b[32m',
     dim: '\x1b[90m',
     bold: '\x1b[1m',

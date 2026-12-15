@@ -41,7 +41,8 @@ async function bmcTlsGate(req: Request, body: any): Promise<Response | null> {
   const host = String(body?.host || "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "")
   if (!host) return null
   const { connectionTlsGate } = await import("@/lib/moavi/peertls/gate")
-  return connectionTlsGate({ url: `https://${host}`, type: "bmc", fingerprint: body?.tlsFingerprint, label: String(body?.name || "") || `BMC ${host}`, en: requestIsEnglish(req) })
+  // '인증서 검증 안 함'(기본 켜짐)이면 예전처럼 바로 — 안에서 처음 본 인증서를 자동 고정 + 확인 필요 알림
+  return connectionTlsGate({ url: `https://${host}`, type: "bmc", fingerprint: body?.tlsFingerprint, label: String(body?.name || "") || `BMC ${host}`, en: requestIsEnglish(req), insecure: body?.insecureTLS !== false })
 }
 
 const bad = (e: any, req: Request) => NextResponse.json({ error: errText(e, requestIsEnglish(req)) }, { status: 400 })

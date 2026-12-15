@@ -6,11 +6,11 @@
 //   · 아니면 409 { code: "TLS_UNTRUSTED", tls: 인증서 정보 } — 등록 창이 지문·주체·유효기간을 보여 주고
 //     관리자가 "이 인증서를 신뢰"를 누르면 같은 요청을 tlsFingerprint 와 함께 다시 보냄 → 지문이 같으면 고정(confirmed)하고 통과
 //  인증서를 읽지 못하면(주소·네트워크 문제) 통과시켜 원래 등록 검사가 오류를 알리게 함
-//  http:// 주소는 400 (평문 금지)
+//  http:// 주소는 그대로 저장하고 알림 종에 '암호화되지 않은 통신' 경고 (기능은 바꾸지 않음)
 
 import { NextResponse } from "next/server"
 
-import { confirmPin, getPin, hostKey, probeCertificate, targetOfUrl, type CertInfo } from "./trust"
+import { allowAutoPin, confirmPin, getPin, hostKey, notePlaintext, probeCertificate, targetOfUrl, type CertInfo } from "./trust"
 
 /** 연결 종류별 기본 포트 (주소에 포트가 없을 때) */
 export function defaultTlsPort(type: string | null | undefined): number {
@@ -56,19 +56,27 @@ export async function connectionTlsGate(args: {
   connectionId?: string | null
   label?: string | null
   en?: boolean
+  /** 설정의 '인증서 확인 안 함'이 켜짐 — 예전처럼 바로 저장, 안에서 처음 본 인증서를 자동 고정 + 확인 필요 알림 */
+  insecure?: boolean
 }): Promise<Response | null> {
-  // http:// 연결 주소는 저장하지 않음 (평문으로 토큰·비밀번호가 감) — XCP-ng XO 도 https
+  // http:// 연결 주소: 동작은 그대로, 경고만 (XCP-ng XO 처럼 http 로만 되는 곳)
   if (args.url && /^http:\/\//i.test(args.url)) {
-    return NextResponse.json({
-      error: args.en ? "Only https:// connection addresses are allowed (no plaintext)" : "연결 주소는 https:// 만 쓸 수 있습니다 (평문 전송 금지)",
-      code: "PLAINTEXT_URL",
-    }, { status: 400 })
+    try {
+      const u = new URL(args.url)
+      await notePlaintext("connection", u.host, args.label ?? null)
+    } catch { /* 주소 오류는 원래 검사가 알림 */ }
+    return null
   }
   if (!args.url || !/^https:\/\//i.test(args.url)) return null
   let host: string, port: number
   try {
     ;({ host, port } = targetOfUrl(args.url, defaultTlsPort(args.type)))
   } catch {
+    return null
+  }
+  if (args.insecure) {
+    await allowAutoPin(`h:${hostKey(host, port)}`)
+    if (args.connectionId) await allowAutoPin(args.connectionId)
     return null
   }
   let probe: Awaited<ReturnType<typeof probeCertificate>>

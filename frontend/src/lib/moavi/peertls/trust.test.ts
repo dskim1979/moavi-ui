@@ -179,11 +179,9 @@ describe("등록 관문 (gate.ts)", () => {
     // 고정한 뒤에는 묻지 않음
     expect(await connectionTlsGate({ url, type: "pve" })).toBeNull()
   })
-  it("http 주소는 400 (평문 금지), 읽을 수 없는 서버는 관문에서 막지 않음 (원래 등록 검사가 처리)", async () => {
+  it("http 주소는 막지 않음(경고만 기록), 읽을 수 없는 서버도 관문에서 막지 않음 (원래 등록 검사가 처리)", async () => {
     const { connectionTlsGate } = await import("./gate")
-    const plain = await connectionTlsGate({ url: "http://127.0.0.1:1", type: "xcpng" })
-    expect(plain?.status).toBe(400)
-    expect((await plain!.json()).code).toBe("PLAINTEXT_URL")
+    expect(await connectionTlsGate({ url: "http://127.0.0.1:1", type: "xcpng" })).toBeNull()
     expect(await connectionTlsGate({ url: "https://127.0.0.1:1", type: "pve" })).toBeNull()
   })
 })

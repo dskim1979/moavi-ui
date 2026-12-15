@@ -15,12 +15,6 @@ export const SYSLOG_SETTING_KEY = 'syslog_destinations'
 export const MAX_SYSLOG_DESTINATIONS = 20
 
 export const SYSLOG_TRANSPORTS = ['udp', 'tcp', 'tls'] as const
-/** MOAVI: 국가용 ③ — 감사 기록은 TLS(인증서 확인)로만 전달. 끄는 설정 없음 (원래 전송 계층 시험만 false 로 바꿔 돌림) */
-export const SYSLOG_POLICY = { nationalTlsOnly: true }
-export function syslogDestinationRefusal(d: { transport: string; tls?: { verify?: boolean } }): string | null {
-  if (!SYSLOG_POLICY.nationalTlsOnly) return null
-  return d.transport !== 'tls' || d.tls?.verify === false ? 'syslog 전달은 TLS(6514)와 인증서 확인만 쓸 수 있습니다 (평문 전송 금지) / plaintext syslog is disabled — use TLS (6514) with certificate verification' : null
-}
 export type SyslogTransport = (typeof SYSLOG_TRANSPORTS)[number]
 
 export const SYSLOG_FORMATS = ['rfc5424', 'rfc3164', 'cef'] as const

@@ -409,7 +409,7 @@ async function handlePost(req: Request) {
     // MOAVI: 국가용 ③ — 저장 전에 서버 인증서 확인 (공인·등록 CA 아니면 관리자가 지문을 확인해 고정)
     {
       const tlsGate = await (await import("@/lib/moavi/peertls/gate")).connectionTlsGate({
-        url: data.baseUrl || baseUrl, type, fingerprint: (rawBody as any)?.tlsFingerprint, label: name,
+        url: data.baseUrl || baseUrl, type, fingerprint: (rawBody as any)?.tlsFingerprint, label: name, insecure: !!insecureTLS,
         en: (await import("@/lib/moavi/i18n")).requestIsEnglish(req),
       })
       if (tlsGate) return tlsGate

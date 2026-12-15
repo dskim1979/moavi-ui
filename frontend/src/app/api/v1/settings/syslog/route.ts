@@ -6,7 +6,6 @@
 // is public), so nothing is redacted on the way out.
 
 import { NextResponse } from 'next/server'
-import { syslogDestinationRefusal } from '@/lib/syslog/types' // MOAVI: 국가용 ③
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 
@@ -83,12 +82,6 @@ async function handlePut(request: Request) {
       },
       { status: 400 },
     )
-  }
-
-  // MOAVI: 국가용 ③ — 평문(UDP·TCP)·인증서 확인 끄기는 저장하지 않음
-  {
-    const refusal = parsed.data.destinations.map(d => (d.enabled === false ? null : syslogDestinationRefusal(d))).find(Boolean)
-    if (refusal) return NextResponse.json({ error: refusal, code: 'SYSLOG_TLS_ONLY' }, { status: 400 })
   }
 
   const seen = new Set<string>()

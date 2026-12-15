@@ -139,8 +139,10 @@ class SmtpConn {
   }
 }
 
-// 국가용 ③ — 메일 서버 인증서도 공용 확인(공인·등록 CA 또는 설정 > 보안 정책 > 서버 인증서의 고정 지문), '인증서 확인 안 함'(skip_verify)은 쓰지 않음
-const smtpTarget = (c: SmtpConfig) => ({ host: c.host, port: c.port, label: "SMTP" })
+// 국가용 ③ — 설정은 그대로, 안에서만 강화:
+//  · 메일 서버 인증서는 공용 확인(공인·등록 CA 또는 고정 지문). '인증서 확인 안 함'이면 처음 본 인증서로 자동 고정 + 확인 필요 알림
+//  · 서버가 STARTTLS 를 지원하면 늘 암호화로 올림. 지원하지 않으면 지금처럼 보내고 알림 종에 경고
+const smtpTarget = (c: SmtpConfig) => ({ host: c.host, port: c.port, label: "SMTP", autoPin: c.skipVerify || (!c.useTLS && !c.useSTARTTLS) })
 
 function connect(c: SmtpConfig): Promise<net.Socket | tls.TLSSocket> {
   return new Promise((resolve, reject) => {
@@ -233,16 +235,14 @@ export async function sendMail(c: SmtpConfig | null | undefined, to: string[], s
   try {
     await conn.cmd(null, [220])
     let ehlo = await conn.cmd(`EHLO ${host}`, [250])
-    if (!c.useTLS) {
-      // 국가용 ③ — 평문으로는 보내지 않음: TLS(465) 가 아니면 STARTTLS 가 반드시 되어야 함
-      if (!/STARTTLS/i.test(ehlo.text)) {
-        throw bi("메일 서버가 STARTTLS 를 지원하지 않아 보내지 않았습니다 (평문 전송 금지) — TLS(465) 또는 STARTTLS 를 쓰는 서버로 바꾸세요",
-          "The mail server does not offer STARTTLS, so nothing was sent (no plaintext) — use a server with TLS (465) or STARTTLS")
-      }
+    const { notePlaintext, clearPlaintext } = await import("@/lib/moavi/peertls/trust")
+    if (!c.useTLS && /STARTTLS/i.test(ehlo.text)) {
       await conn.cmd("STARTTLS", [220])
       conn.attach(await upgrade(conn.sock as net.Socket, c))
       ehlo = await conn.cmd(`EHLO ${host}`, [250])
     }
+    if (!c.useTLS && !(conn.sock instanceof tls.TLSSocket)) void notePlaintext("smtp", `${c.host}:${c.port}`, null)
+    else void clearPlaintext("smtp", `${c.host}:${c.port}`)
     if (c.user) {
       const auth = /AUTH[ =]([^\n]*)/i.exec(ehlo.text)?.[1] || ""
       if (/PLAIN/i.test(auth) || !/LOGIN/i.test(auth)) {

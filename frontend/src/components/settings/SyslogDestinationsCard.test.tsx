@@ -5,8 +5,6 @@
  * back from the fetch mock, never from component state.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SYSLOG_POLICY } from '@/lib/syslog/types' // MOAVI: 국가용 ③
-SYSLOG_POLICY.nationalTlsOnly = false // MOAVI: 원래 동작 시험 (TLS 전용 확인은 syslog/national.test.ts)
 import { cleanup } from '@testing-library/react'
 import { SWRConfig } from 'swr'
 

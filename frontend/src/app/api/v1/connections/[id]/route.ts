@@ -284,10 +284,11 @@ async function handlePatch(req: Request, ctx: { params: Promise<{ id: string }> 
 
     // Re-detect Ceph when connection details change (baseUrl, apiToken, insecureTLS)
     // MOAVI: 국가용 ③ — 주소를 저장할 때 서버 인증서 확인 (등록과 같은 관문)
-    if (data.baseUrl !== undefined) {
-      const cur = await prisma.connection.findUnique({ where: { id }, select: { type: true, name: true } })
+    if (data.baseUrl !== undefined || data.insecureTLS === true) {
+      const cur = await prisma.connection.findUnique({ where: { id }, select: { type: true, name: true, baseUrl: true, insecureTLS: true } })
       const tlsGate = await (await import("@/lib/moavi/peertls/gate")).connectionTlsGate({
-        url: data.baseUrl, type: cur?.type, fingerprint: (rawBody as any)?.tlsFingerprint, connectionId: id, label: data.name ?? cur?.name ?? null,
+        url: data.baseUrl ?? cur?.baseUrl, type: cur?.type, fingerprint: (rawBody as any)?.tlsFingerprint, connectionId: id, label: data.name ?? cur?.name ?? null,
+        insecure: !!(data.insecureTLS ?? cur?.insecureTLS),
         en: (await import("@/lib/moavi/i18n")).requestIsEnglish(req),
       })
       if (tlsGate) return tlsGate
