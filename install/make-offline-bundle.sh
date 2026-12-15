@@ -8,6 +8,7 @@
 #   만드는 것: moavi-offline-<버전>.tar
 #     install-moavi.sh      설치 스크립트 (격리망에서는 --offline 으로 실행)
 #     moavi-keys            키 관리 명령 (설치 스크립트가 /usr/local/bin 에 설치)
+#     moavi-ha              관리 서버 이중화 도구 (설치 스크립트가 /usr/local/sbin 에 설치)
 #     bundle.env            번들 버전 정보
 #     docker-compose.yml    MOAVI compose (moavi/installer/docker-compose.yml)
 #     images.tar.gz         컨테이너 이미지 (MOAVI moavi-ui, moavi-engine, moavi-pdf, moavi-pure-mcp, postgres, nginx)
@@ -157,6 +158,9 @@ chmod 755 "$B/install-moavi.sh"
 # 키 관리 명령 (설치 스크립트가 /usr/local/bin/moavi-keys 로)
 cp "$SCRIPT_DIR/moavi-keys" "$B/moavi-keys" || die "moavi-keys 를 찾을 수 없습니다 ($SCRIPT_DIR)"
 chmod 755 "$B/moavi-keys"
+# 관리 서버 이중화 도구 (설치 스크립트가 서명 확인 뒤 /usr/local/sbin/moavi-ha 로)
+cp "$SCRIPT_DIR/ha/moavi-ha" "$B/moavi-ha" || die "ha/moavi-ha 를 찾을 수 없습니다 ($SCRIPT_DIR)"
+chmod 755 "$B/moavi-ha"
 cat > "$B/bundle.env" << EOF
 BUNDLE_MOAVI_VERSION="$MOAVI_VERSION"
 BUNDLE_EDITION="$EDITION"
@@ -221,7 +225,7 @@ release_matches() {
         [ -n "$want" ] && [ -n "$got" ] && { [ "$want" = "$got" ] || [ "$got" = "$(awk -v k="$key" '$1=="image" && $2==k {print $4}' "$d/moavi-release.txt")" ]; } \
             || { echo "   이미지가 서명 목록과 다름: $key"; return 1; }
     done
-    for f in install-moavi.sh docker-compose.yml moavi-keys; do
+    for f in install-moavi.sh docker-compose.yml moavi-keys moavi-ha; do
         want=$(awk -v n="$f" '$1=="file" && $2==n {print $3}' "$d/moavi-release.txt")
         [ "$want" = "$(sha256sum "$B/$f" | awk '{print $1}')" ] || { echo "   $f 가 서명 목록과 다름"; return 1; }
     done

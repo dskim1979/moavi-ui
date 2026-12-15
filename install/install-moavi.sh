@@ -1430,9 +1430,24 @@ install_keys_tool() {
     log_success "키 관리 명령 설치: sudo moavi-keys status"
 }
 
+# 관리 서버 이중화 도구 — 서명된 릴리스 목록의 해시와 같을 때만 /usr/local/sbin/moavi-ha 로 (국가용 3.1.1·5.1.1, 인터넷에서 따로 받지 않음)
+install_ha_tool() {
+    local tmp
+    tmp=$(mktemp)
+    if [ "$OFFLINE" = "true" ]; then
+        [ -f "$OFFLINE_DIR/moavi-ha" ] && cp "$OFFLINE_DIR/moavi-ha" "$tmp" || { rm -f "$tmp"; return 1; }
+    elif ! curl -fsSL "$MOAVI_INSTALL_BASE/ha/moavi-ha" -o "$tmp" 2>/dev/null; then
+        rm -f "$tmp"; return 1
+    fi
+    bash -n "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    release_file_ok moavi-ha "$tmp" || { rm -f "$tmp"; log_warning "moavi-ha 가 서명된 것과 달라 설치하지 않았습니다"; return 1; }
+    install -m 0755 "$tmp" /usr/local/sbin/moavi-ha && rm -f "$tmp"
+    log_success "이중화 도구 설치: sudo moavi-ha status"
+}
+
 # ============================================
 # 업데이트 파일 서명 확인 (국가용 5.1.1)
-#  릴리스 목록(moavi-release.txt): 이미지마다 digest·이미지 ID, 설치 파일(설치 스크립트·compose·moavi-keys) SHA-256
+#  릴리스 목록(moavi-release.txt): 이미지마다 digest·이미지 ID, 설치 파일(설치 스크립트·compose·moavi-keys·moavi-ha) SHA-256
 #  서명(moavi-release.sig): ECDSA P-256 + SHA-256, 서명 인증서(moavi-release.crt): MOAVI 릴리스 루트가 발급한 1년짜리 코드서명 인증서
 #  확인 순서: 인증서(발급자·유효기간·코드서명 용도) → 서명 → 버전 → 설치 파일 해시 → 이미지(digest 로 받고 이미지 ID 대조)
 #  하나라도 틀리면 설치·업그레이드를 멈춤 (바뀐 것 없음). 결과는 설치 로그와 감사 로그(update_verify)
@@ -1828,6 +1843,7 @@ main() {
     [ "$UPGRADE_MODE" != "true" ] || upgrade_succeeded
     install_support_tool || log_warning "지원 번들 명령(moavi-support)을 설치하지 못했습니다"
     install_keys_tool || log_warning "키 관리 명령(moavi-keys)을 설치하지 못했습니다"
+    install_ha_tool || log_warning "이중화 도구(moavi-ha)를 설치하지 못했습니다"
     rm -rf "$REL_DIR"
     print_summary
 }

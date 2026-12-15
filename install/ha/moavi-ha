@@ -28,6 +28,10 @@ INSTALL_DIR=${MOAVI_DIR:-/opt/moavi}
 SELF=/usr/local/sbin/moavi-ha
 LOG_TAG=moavi-ha
 REPL_USER=moavi_repl
+# 두 서버 사이 DB 복제는 TLS(1.2 이상) + 서버 인증서 확인(verify-full) — 국가용 3.1.1
+#  setup-primary 가 이 쌍 전용 CA 를 만들어 두 서버 인증서(서버 IP)를 발급하고 CA 개인키는 바로 지움
+TLS_DIR=$INSTALL_DIR/ha-tls      # ca.crt · server.crt · server.key (이 서버 몫)
+PG_TLS=/etc/moavi-ha-tls          # postgres 컨테이너 안 경로 (읽기 전용으로 붙임)
 PG_CONTAINER=moavi-postgres
 PG_IMAGE=postgres:16-alpine
 
@@ -106,6 +110,18 @@ services:
       - hot_standby=on
       - -c
       - listen_addresses=*
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=$PG_TLS/server.crt
+      - -c
+      - ssl_key_file=$PG_TLS/server.key
+      - -c
+      - ssl_ca_file=$PG_TLS/ca.crt
+    volumes:
+      - ./ha-tls:$PG_TLS:ro
     ports:
       - "${LOCAL_IP}:5432:5432"
 EOF
@@ -122,9 +138,9 @@ EOF
   fi
 }
 
-allow_replication() { # pg_hba: 상대 서버에서 오는 복제 연결만 허용
-  local line="host replication $REPL_USER $PEER/32 scram-sha-256"
-  docker exec "$PG_CONTAINER" sh -c "grep -qxF '$line' \"\$PGDATA/pg_hba.conf\" || echo '$line' >> \"\$PGDATA/pg_hba.conf\""
+allow_replication() { # pg_hba: 상대 서버에서 오는 복제 연결만, TLS 로만 허용 (예전 평문 줄은 지움)
+  local line="hostssl replication $REPL_USER $PEER/32 scram-sha-256"
+  docker exec "$PG_CONTAINER" sh -c "sed -i '/^host replication $REPL_USER /d' \"\$PGDATA/pg_hba.conf\"; grep -qxF '$line' \"\$PGDATA/pg_hba.conf\" || echo '$line' >> \"\$PGDATA/pg_hba.conf\""
   psql_q "SELECT pg_reload_conf()" >/dev/null
 }
 
@@ -223,6 +239,40 @@ EOF
   chmod 600 "$CONF"
 }
 
+# 이 쌍 전용 CA 로 두 서버 인증서 발급: 이 서버 몫은 $TLS_DIR, 상대 몫은 $1 폴더에 (CA 개인키는 지움)
+issue_ha_tls() {
+  local out=$1 w ip who
+  command -v openssl >/dev/null || die "openssl 이 필요합니다"
+  w=$(mktemp -d)
+  ( umask 077
+    openssl ecparam -name prime256v1 -genkey -noout -out "$w/ca.key"
+    openssl req -x509 -new -key "$w/ca.key" -sha256 -days 3650 -subj "/O=MOAVI/CN=MOAVI HA CA $LOCAL_IP-$PEER" \
+      -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" -out "$w/ca.crt"
+    for who in self peer; do
+      if [ "$who" = self ]; then ip=$LOCAL_IP; else ip=$PEER; fi
+      openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$w/$who.key" -subj "/O=MOAVI/CN=$ip" -out "$w/$who.csr" 2>/dev/null
+      printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth,clientAuth\nsubjectAltName=IP:%s\n' "$ip" > "$w/$who.ext"
+      openssl x509 -req -in "$w/$who.csr" -CA "$w/ca.crt" -CAkey "$w/ca.key" -CAcreateserial -days 3650 -sha256 -extfile "$w/$who.ext" -out "$w/$who.crt" 2>/dev/null
+    done
+  ) || { rm -rf "$w"; die "복제용 인증서를 만들지 못했습니다"; }
+  shred -u "$w/ca.key" 2>/dev/null || rm -f "$w/ca.key"
+  install_ha_tls "$w/ca.crt" "$w/self.crt" "$w/self.key"
+  mkdir -p "$out"
+  cp "$w/ca.crt" "$out/ca.crt"; cp "$w/peer.crt" "$out/server.crt"; (umask 077 && cp "$w/peer.key" "$out/server.key")
+  shred -u "$w/self.key" "$w/peer.key" 2>/dev/null || true
+  rm -rf "$w"
+}
+
+# 복제 인증서를 $TLS_DIR 에 — 개인키는 postgres 컨테이너 사용자만 읽게
+install_ha_tls() { # ca.crt server.crt server.key
+  local uid
+  uid=$(docker run --rm --entrypoint id "$PG_IMAGE" -u postgres 2>/dev/null || echo 70)
+  install -d -m 0755 "$TLS_DIR"
+  install -m 0644 "$1" "$TLS_DIR/ca.crt"
+  install -m 0644 "$2" "$TLS_DIR/server.crt"
+  install -m 0600 -o "$uid" -g "$uid" "$3" "$TLS_DIR/server.key"
+}
+
 # 새 주 서버(PEER)에서 DB 를 통째로 다시 받아 대기 서버가 됨 — 지금 데이터는 한 벌만 남겨 둠 (postgres_data_before_rejoin)
 base_backup_from_peer() {
   log "주 서버 $PEER 에서 DB 를 받는 중…"
@@ -230,8 +280,10 @@ base_backup_from_peer() {
   docker volume create postgres_data_before_rejoin >/dev/null
   docker run --rm -v postgres_data:/from -v postgres_data_before_rejoin:/to "$PG_IMAGE" \
     sh -c 'rm -rf /to/* /to/.[!.]* 2>/dev/null; cp -a /from/. /to/ 2>/dev/null; rm -rf /from/* /from/.[!.]* 2>/dev/null; true'
-  docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data "$PG_IMAGE" \
-    sh -c "pg_basebackup -h $PEER -p 5432 -U $REPL_USER -D /var/lib/postgresql/data -R -X stream -c fast && chown -R postgres:postgres /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data" \
+  [ -s "$TLS_DIR/ca.crt" ] || die "복제용 인증서가 없습니다 ($TLS_DIR) — 이중화를 다시 구성하세요"
+  # TLS + 주 서버 인증서 확인(verify-full). -R 이 이 접속 정보(sslmode·sslrootcert)를 그대로 primary_conninfo 에 적음
+  docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data -v "$TLS_DIR:$PG_TLS:ro" "$PG_IMAGE" \
+    sh -c "pg_basebackup -d 'host=$PEER port=5432 user=$REPL_USER sslmode=verify-full sslrootcert=$PG_TLS/ca.crt' -D /var/lib/postgresql/data -R -X stream -c fast && chown -R postgres:postgres /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data" \
     || die "DB 를 받지 못했습니다 — 주 서버($PEER) 5432 포트와 복제 계정을 확인하세요 (이전 데이터: postgres_data_before_rejoin 볼륨)"
   compose up -d postgres >/dev/null
   wait_pg 120 || die "받은 DB 로 PostgreSQL 이 뜨지 않았습니다"
@@ -267,7 +319,10 @@ cmd_setup_primary() {
   REPL_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
   save_conf
 
-  log "1/5 PostgreSQL 복제 설정"
+  log "1/5 PostgreSQL 복제 설정 (TLS, 서버 인증서 확인)"
+  local tls_peer
+  tls_peer=$(mktemp -d)
+  issue_ha_tls "$tls_peer"
   write_compose_ha
   compose up -d postgres >/dev/null
   wait_pg 120 || die "PostgreSQL 이 뜨지 않았습니다"
@@ -293,7 +348,9 @@ cmd_setup_primary() {
   # 최종 키(KEK) — 대기 서버도 같은 키여야 .env 의 봉인 값과 DB 의 비밀값을 풂 (국가용 8.3.1)
   [ ! -f "$INSTALL_DIR/keys/kek" ] || cp -p "$INSTALL_DIR/keys/kek" "$tmp/kek"
   sed -e "s/^ROLE_INITIAL=.*/ROLE_INITIAL=standby/" -e "s/^PEER=.*/PEER=$LOCAL_IP/" -e "s/^LOCAL_IP=.*/LOCAL_IP=/" -e "s/^IFACE=.*/IFACE=/" "$CONF" > "$tmp/ha.conf"
+  mv "$tls_peer" "$tmp/tls"   # 대기 서버 몫 복제 인증서·개인키
   (umask 077 && tar -C "$tmp" -cf /root/moavi-ha-join.tar .)
+  shred -u "$tmp/tls/server.key" "$tmp/kek" 2>/dev/null || true
   rm -rf "$tmp"
 
   event setup "이중화 구성 시작 — 주 서버 $(hostname) ($LOCAL_IP), 가상 IP ${VIP%/*}, 대기 서버 $PEER, 증인 ${WITNESS:-없음}"
@@ -331,6 +388,9 @@ cmd_setup_standby() {
     install -d -m 0750 -o root -g 1990 "$INSTALL_DIR/keys"
     install -m 0440 -o root -g 1990 "$tmp/kek" "$INSTALL_DIR/keys/kek"
   fi
+  [ -s "$tmp/tls/server.key" ] || { rm -rf "$tmp"; die "묶음에 복제용 인증서가 없습니다 — 주 서버를 이 버전의 moavi-ha 로 다시 구성하세요"; }
+  install_ha_tls "$tmp/tls/ca.crt" "$tmp/tls/server.crt" "$tmp/tls/server.key"
+  shred -u "$tmp/tls/server.key" "$tmp/kek" "$tmp/.env" 2>/dev/null || true
   rm -rf "$tmp"
   write_compose_ha   # 이 서버 IP 로 5432 공개 (전환되면 상대가 여기서 복제받음)
 
@@ -346,7 +406,9 @@ cmd_setup_standby() {
 
   log "4/4 감시 타이머"
   write_units
-  log "완료. 대기 서버는 DB 복제본만 돌리고, 주 서버가 멈추면 MOAVI 를 켜고 가상 IP ${VIP%/*} 를 가져갑니다"
+  # 묶음에는 비밀값(.env·KEK·복제 인증서 개인키)이 들어 있으므로 다 쓰면 덮어써 지움
+  shred -u "$bundle" 2>/dev/null || rm -f "$bundle"
+  log "완료. 묶음 파일($bundle)은 덮어써 지웠습니다. 대기 서버는 DB 복제본만 돌리고, 주 서버가 멈추면 MOAVI 를 켜고 가상 IP ${VIP%/*} 를 가져갑니다"
 }
 
 # ---------------------------------------------------------------- keepalived 가 부름
@@ -511,7 +573,8 @@ cmd_uninstall() {
     sed -i 's|:docker-compose.ha.yml||' "$INSTALL_DIR/.env"
   fi
   rm -f "$INSTALL_DIR/docker-compose.ha.yml"
-  rm -rf "$STATE_DIR" "$RUN_DIR"
+  [ ! -f "$TLS_DIR/server.key" ] || shred -u "$TLS_DIR/server.key" 2>/dev/null || true
+  rm -rf "$TLS_DIR" "$STATE_DIR" "$RUN_DIR"
   mv "$CONF" "$CONF.removed"
   log "이중화를 해제했습니다 — 이 서버는 단독으로 동작합니다 (DB 는 그대로, 대기 서버였다면 'docker exec $PG_CONTAINER psql -U $(pg_user) -c \"SELECT pg_promote()\"' 로 승격)"
 }

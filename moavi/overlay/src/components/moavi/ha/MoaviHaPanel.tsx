@@ -24,7 +24,6 @@ type Ha = {
 }
 
 const URL_ = '/api/v1/moavi/ha'
-const BASE = 'https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ha/moavi-ha'
 
 const TXT = {
   ko: {
@@ -38,7 +37,7 @@ const TXT = {
     rsTitle: '대기 서버 다시 맞추기', rsText: '대기 서버가 지금 DB 를 버리고 주 서버에서 처음부터 다시 받습니다 (주 서버는 계속 동작). 복제가 끊겼거나 많이 밀렸을 때 씁니다.',
     cancel: '취소', run: '실행', requested: '요청했습니다 — 서버 도구가 10초 안에 처리합니다', needLicense: '전환·다시 맞추기는 Enterprise 추가 옵션(MOAVI HA) 라이선스가 필요합니다. 상태는 라이선스와 관계없이 보입니다.',
     setupTitle: '이중화 구성하기', need: '필요한 것: 대기 서버 1대(같은 MOAVI 버전 설치), 같은 네트워크의 비어 있는 IP 1개(가상 IP), 두 서버 사이 5432(PostgreSQL)·VRRP 허용',
-    step1: '1. 두 서버에 도구 설치', step2: '2. 주 서버(지금 이 서버)에서', step3: '3. 만들어진 /root/moavi-ha-join.tar 를 대기 서버로 옮긴 뒤 대기 서버에서',
+    step1: '1. 두 서버 모두 MOAVI 를 같은 버전으로 설치 — 이중화 도구(moavi-ha)는 설치 때 서명을 확인한 뒤 함께 설치됩니다. 확인:', step2: '2. 주 서버(지금 이 서버)에서', step3: '3. 만들어진 /root/moavi-ha-join.tar 를 대기 서버로 옮긴 뒤 대기 서버에서',
     after: '그 뒤 사용자·Proxmox·sFlow 는 가상 IP 로 접속하도록 바꾸세요. 증인은 기본 게이트웨이가 자동으로 쓰입니다 (--witness 로 바꿀 수 있음).',
     load: '부하: DB 복제는 평소 초당 수십 KB, 처음 연결 때 DB 전체를 한 번 복사. 대기 서버는 평소 CPU 몇 %·메모리 1 GB 안쪽 (전환 대비 주 서버와 같은 사양 권장).',
     req: { pending: '대기', running: '처리 중', done: '완료', failed: '실패' } as Record<string, string>,
@@ -55,7 +54,7 @@ const TXT = {
     rsTitle: 'Resync the standby', rsText: 'The standby discards its database and copies it again from the primary (the primary keeps running). Use it when replication broke or fell far behind.',
     cancel: 'Cancel', run: 'Run', requested: 'Requested — the server tool handles it within 10 seconds', needLicense: 'Switching and resyncing need the MOAVI HA option (Enterprise). The status shows regardless of the license.',
     setupTitle: 'Set up high availability', need: 'You need: one standby server with the same MOAVI version installed, one free IP on the same network (virtual IP), and port 5432 (PostgreSQL) plus VRRP allowed between the two servers',
-    step1: '1. Install the tool on both servers', step2: '2. On the primary (this server)', step3: '3. Copy /root/moavi-ha-join.tar to the standby, then on the standby',
+    step1: '1. Install MOAVI (same version) on both servers — the HA tool (moavi-ha) is installed with it after signature verification. Check:', step2: '2. On the primary (this server)', step3: '3. Copy /root/moavi-ha-join.tar to the standby, then on the standby',
     after: 'Then point users, Proxmox and sFlow at the virtual IP. The default gateway is used as the witness (change it with --witness).',
     load: 'Load: replication is usually tens of KB/s, plus one full copy of the database when the standby joins. The standby uses a few % CPU and under 1 GB RAM (same size as the primary recommended for failover).',
     req: { pending: 'pending', running: 'running', done: 'done', failed: 'failed' } as Record<string, string>,
@@ -109,7 +108,7 @@ export default function MoaviHaPanel() {
           <Typography variant='body2'>{L.need}</Typography>
           {!ha?.licensed && <Alert severity='info' sx={{ py: 0 }}>{L.needLicense}</Alert>}
           <Typography variant='body2' fontWeight={600}>{L.step1}</Typography>
-          <Code>{`sudo curl -fsSL ${BASE} -o /usr/local/sbin/moavi-ha && sudo chmod 755 /usr/local/sbin/moavi-ha`}</Code>
+          <Code>{'sudo moavi-ha version'}</Code>
           <Typography variant='body2' fontWeight={600}>{L.step2}</Typography>
           <Code>{'sudo moavi-ha setup-primary --vip <가상 IP>/24 --peer <대기 서버 IP>'}</Code>
           <Typography variant='body2' fontWeight={600}>{L.step3}</Typography>

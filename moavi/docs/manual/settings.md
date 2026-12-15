@@ -213,14 +213,11 @@ MOAVI 관리 서버 2대를 액티브-스탠바이로 둡니다. 주 서버가 �
 **구성** — 서버에서 `moavi-ha` 도구로 합니다. **설정 > 시스템 > 플랫폼 상태 > 관리 서버 이중화** 에 구성 전 안내(**이중화 구성하기**)와 명령이 나옵니다.
 
 1. 필요한 것: 대기 서버 1대(같은 MOAVI 버전으로 먼저 설치), 같은 네트워크의 비어 있는 IP 1개(가상 IP), 두 서버 사이 TCP 5432·VRRP(IP 프로토콜 112) 허용
-2. 두 서버 모두 도구를 설치합니다.
-
-    ```bash
-    sudo curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ha/moavi-ha -o /usr/local/sbin/moavi-ha && sudo chmod 755 /usr/local/sbin/moavi-ha
-    ```
+2. 이중화 도구(`moavi-ha`)는 MOAVI 를 설치할 때 서명을 확인한 뒤 함께 설치됩니다. 두 서버에서 `sudo moavi-ha version` 으로 확인합니다.
 
 3. 주 서버에서 `sudo moavi-ha setup-primary --vip <가상 IP>/<접두사> --peer <대기 서버 IP>` 를 실행합니다.
-4. 만들어진 `/root/moavi-ha-join.tar` 를 대기 서버로 옮기고(비밀값 포함 — 옮긴 뒤 지우세요), 대기 서버에서 `sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar` 를 실행합니다.
+4. 만들어진 `/root/moavi-ha-join.tar` 를 대기 서버로 옮기고(비밀값 포함 — 주 서버의 파일은 옮긴 뒤 지우세요), 대기 서버에서 `sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar` 를 실행합니다. 대기 서버의 묶음 파일은 다 쓰면 자동으로 덮어써 지워집니다.
+   두 서버 사이 DB 복제는 TLS 로 암호화되고, 대기 서버가 주 서버의 인증서를 확인합니다(이 두 서버 전용 인증서를 구성 때 만듦).
 5. 사용자 접속 주소와 Proxmox 의 sFlow 수집 주소를 가상 IP 로 바꿉니다.
 
 **운영** — 같은 화면에서 상태(**보호 중**·**대기 서버 없음** 등, 가상 IP, DB 복제 지연, 증인)를 보고, **대기 서버로 전환**(계획된 전환) 또는 **대기 서버 다시 맞추기**(복제가 끊겼을 때)를 할 수 있습니다. 서버에서는 `sudo moavi-ha status | switchover | rejoin` 으로도 됩니다.
