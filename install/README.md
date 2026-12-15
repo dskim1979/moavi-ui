@@ -39,7 +39,6 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 | (기본) | 자체 서명 인증서를 자동 생성 — 브라우저에 보안 경고가 표시됩니다 |
 | `--cert <인증서> --key <개인키>` | 기관 인증서 사용 (설치 후 교체도 `--upgrade --cert … --key …`) |
 | `--domain <이름>` | 접속 주소로 쓸 도메인 (기본: 서버 IP) |
-| `--no-https` | HTTPS 없이 `http://<서버>:3000` 으로 운영 |
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key

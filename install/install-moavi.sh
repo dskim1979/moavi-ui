@@ -119,8 +119,6 @@ show_usage() {
   --upgrade              기존 설치 업그레이드 (.env·데이터 유지)
   --domain <이름>        접속 주소로 쓸 도메인 (기본: 서버 IP)
   --cert <파일> --key <파일>  HTTPS 인증서·개인키 (기본: 자체 서명 인증서 자동 생성)
-  --no-https             HTTPS 없이 3000 포트(HTTP)로 운영
-  --https                (업그레이드) HTTP 로 운영하던 설치를 HTTPS 로 전환
   --rollback [폴더]      업그레이드 전 상태로 수동 복구 (설정·이미지·DB·볼륨, 기본은 가장 최근 백업)
   --uninstall            제품 제거 — 컨테이너·데이터(DB 포함)를 지우고 키·.env·인증서 키는 덮어써 지움 (되돌릴 수 없음)
   --offline <번들>       격리망(인터넷 없음) 설치 — make-offline-bundle.sh 로 만든 번들(.tar 또는 풀어 둔 폴더)
@@ -141,7 +139,7 @@ STORED_TOKEN=""               # 업그레이드: .env 에 남아 있던 예전 �
 MOAVI_VERSION="$MOAVI_VERSION_DEFAULT"
 VERSION_GIVEN=false           # 업그레이드에서 --version 이 없으면 설치된 버전(.env) 유지
 UPGRADE_MODE=false
-HTTPS=""                      # 비우면: 신규 설치는 HTTPS, 업그레이드는 기존 설정 유지
+HTTPS=true                    # 관리 접속은 항상 HTTPS (국가용 3.1.2 — HTTP 운영 선택지 없음)
 DOMAIN=""
 CERT_FILE=""
 KEY_FILE=""
@@ -156,8 +154,8 @@ while [[ $# -gt 0 ]]; do
         --version)     MOAVI_VERSION="$2"; VERSION_GIVEN=true; shift 2 ;;
         --upstream)    shift 2 ;;   # 예전 명령줄 호환 — 쓰지 않음 (엔진은 MOAVI 버전을 따름)
         --upgrade)     UPGRADE_MODE=true; shift ;;
-        --https)       HTTPS=true; shift ;;
-        --no-https)    HTTPS=false; shift ;;
+        --https)       shift ;;   # 예전 명령줄 호환 — 이제 항상 HTTPS
+        --no-https)    log_error "--no-https 는 더 이상 쓸 수 없습니다 — 관리 접속은 항상 HTTPS 입니다 (80·443 포트를 비워 주세요)" ;;
         --domain)      DOMAIN="$2"; shift 2 ;;
         --cert)        CERT_FILE="$2"; shift 2 ;;
         --key)         KEY_FILE="$2"; shift 2 ;;
@@ -733,11 +731,11 @@ EOF
     log_success "compose 구성 저장"
 }
 
-# HTTPS 사용 여부·접속 주소 결정 (신규: 기본 HTTPS / 업그레이드: .env 의 MOAVI_HTTPS, 없으면 HTTPS 로 전환)
+# 접속 주소 결정 — 항상 HTTPS (예전에 --no-https 로 설치한 서버는 업그레이드 때 HTTPS 로 바꿈)
 resolve_access() {
-    if [ -z "$HTTPS" ]; then
-        HTTPS=$(get_env MOAVI_HTTPS)
-        [ -n "$HTTPS" ] || HTTPS=true
+    HTTPS=true
+    if [ "$(get_env MOAVI_HTTPS)" = "false" ]; then
+        log_warning "HTTP(3000) 로 운영하던 설치를 HTTPS(443) 로 바꿉니다 — 이제 https://<서버> 로 접속합니다"
     fi
     PUBLIC_HOST=${DOMAIN:-$(get_env MOAVI_PUBLIC_HOST)}
     [ -n "$PUBLIC_HOST" ] || PUBLIC_HOST=$(hostname -I | awk '{print $1}' | head -1)
@@ -753,7 +751,7 @@ setup_https() {
 
     if [ -z "$(docker ps -q -f name=^moavi-proxy$ 2>/dev/null)" ] && \
        ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE '(^|:)(80|443)$'; then
-        log_error "80 또는 443 포트를 다른 프로그램이 쓰고 있습니다. 비우거나 --no-https 로 설치하세요."
+        log_error "80 또는 443 포트를 다른 프로그램이 쓰고 있습니다. 해당 프로그램을 멈추거나 옮긴 뒤 다시 실행하세요."
     fi
 
     if [ -n "$CERT_FILE$KEY_FILE" ]; then

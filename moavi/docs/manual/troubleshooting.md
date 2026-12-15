@@ -19,7 +19,7 @@ docker compose logs -f     # 로그
 1. 주소가 `https://<서버 주소>` 인지 확인합니다. 기본 설치는 HTTPS(443)이며, HTTP(80) 로 들어오면 HTTPS 로 넘어갑니다.
 2. 사용자 PC 에서 MOAVI 서버로 **443/TCP** 가 열려 있어야 합니다. 3000 포트는 서버 안에서만 쓰므로 열지 않습니다.
 3. `docker compose ps` 로 컨테이너가 모두 실행 중인지 봅니다. 계속 다시 시작되는 컨테이너가 있으면 `docker compose logs` 로 오류를 확인하고 서버 번들(`sudo moavi-support`)을 만들어 보내 주세요.
-4. `--no-https` 로 설치한 경우에만 `http://<서버>:3000` 으로 접속합니다.
+4. 관리 접속은 항상 HTTPS 입니다. 예전에 HTTP(3000) 로 설치한 서버도 업그레이드하면 `https://<서버>` 로 바뀝니다.
 
 자세한 포트는 [설치 요구 사항 · 방화벽 포트](../requirements.md) 를 보세요.
 

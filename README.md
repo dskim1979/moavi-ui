@@ -229,7 +229,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 - 설치 코드는 **한 번만** 쓸 수 있고 사용 기한이 있습니다. 설치 중 실패하면 30분 안에 같은 명령을 다시 실행해 이어서 받을 수 있으며, 서버에는 코드·토큰이 남지 않습니다.
 - 서버에서 `https://partner.makussystems.co.kr`(MOAVI 포털)과 `ghcr.io` 에 접속할 수 있어야 합니다. 프록시 환경은 `sudo -E` 로 실행합니다.
-- 기본은 HTTPS(자체 서명 인증서)이고 HTTP(80) 는 HTTPS 로 넘어갑니다. `--no-https` 로 끌 수 있습니다.
+- 기본은 HTTPS(자체 서명 인증서)이고 HTTP(80) 는 HTTPS 로 넘어갑니다. HTTP 로만 운영하는 선택지는 없습니다.
 - 자세히: [설치 안내](install/README.md) · [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md)
 
 | 이미지 (ghcr.io/dskim1979) | 내용 | 소스 |
