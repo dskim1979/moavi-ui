@@ -110,3 +110,16 @@ describe("보안 정책 범위 (국가용 2.1.1)", () => {
       .toEqual({ session_timeout_minutes: { before: 10, after: 5 } })
   })
 })
+
+describe("로그인 IP 읽기", () => {
+  it("Headers 를 바로 받아도, req.headers(객체·Headers)로 받아도 같은 IP", async () => {
+    const { clientIpOf } = await import("./national")
+    const { resolveClientIp } = await import("@/lib/net/clientIp") as any
+    resolveClientIp.mockImplementation((xff: string) => xff.split(",").pop()!.trim())
+    const h = new Headers({ "x-forwarded-for": "1.2.3.4, 192.168.0.20" })
+    expect(await clientIpOf(h)).toBe("192.168.0.20")
+    expect(await clientIpOf({ headers: h })).toBe("192.168.0.20")
+    expect(await clientIpOf({ headers: { "x-forwarded-for": "192.168.0.20" } })).toBe("192.168.0.20")
+    expect(await clientIpOf(new Headers({ "x-moavi-peer": "::ffff:10.0.0.5" }))).toBe("10.0.0.5")
+  })
+})

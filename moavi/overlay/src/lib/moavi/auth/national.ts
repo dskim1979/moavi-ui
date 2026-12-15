@@ -520,7 +520,8 @@ export async function isAccessAllowed(ip: string | null | undefined): Promise<bo
 }
 
 function headerOf(req: any, name: string): string | null {
-  const h = req?.headers
+  // Headers 를 바로 받은 경우(signIn 콜백의 next/headers)와 req.headers 를 가진 요청 둘 다
+  const h = typeof req?.get === "function" ? req : req?.headers
   if (!h) return null
   if (typeof h.get === "function") return h.get(name)
   const v = h[name] ?? h[name.toLowerCase()]
