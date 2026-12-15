@@ -4062,15 +4062,21 @@ patch(FE / "package.json", [
      '\n    "cross-spawn": "^7.1.1",\n    "exceljs": {\n      "unzipper": "^0.12.5"\n    },' r'\1',
      '"cross-spawn": "^7.1.1"'),
 ])
+patch(FE / "next.config.mjs", [
+    (r"(\n    turbopack: \{\n        root: resolveTurbopackRoot\(\),\n)",
+     r"\1        // MOAVI: unzipper 0.12 의 'S3 에서 열기'용 모듈은 쓰지 않음 → 빈 모듈 (src/lib/moavi/empty-module.js)" "\n"
+     r"        resolveAlias: { '@aws-sdk/client-s3': './src/lib/moavi/empty-module.js' }," "\n",
+     "resolveAlias: { '@aws-sdk/client-s3'"),
+])
 # 국가용 9.2.1 PDF 변환 이미지 — Debian 에 수정판이 없는 고위험 취약점 중 실행에 필요 없는 패키지를 뺌
 #  (login·mount·util-linux·bsdutils·lastlog2·smartcols·ncurses-bin·perl-base·sqlite3 — gunicorn·WeasyPrint 는 쓰지 않음)
 #  빠지고 나서도 PDF 가 만들어지는지 빌드 중에 한 장 만들어 확인 (한글 포함). 남는 것은 Pango·fontconfig 가 쓰는 라이브러리
 patch(ROOT / "weasyprint/Dockerfile", [
     (r"(\nUSER weasy\n)",
      "\n# MOAVI: 실행에 필요 없는 기본 패키지 제거 (수정판 없는 취약점, 국가용 9.2.1) → PDF 한 장 만들어 확인\n"
-     "RUN dpkg --purge --force-remove-essential --force-depends \\\n"
+     "RUN dpkg --purge --force-remove-essential --force-remove-protected --force-depends \\\n"
      "        login mount util-linux bsdutils liblastlog2-2 libsmartcols1 ncurses-bin libsqlite3-0 \\\n"
-     "    && dpkg --purge --force-remove-essential --force-depends perl-base \\\n"
+     "    && dpkg --purge --force-remove-essential --force-remove-protected --force-depends perl-base \\\n"
      "    && rm -rf /var/lib/apt/lists/* /var/cache/debconf/* \\\n"
      "    && python -c \"import weasyprint, sys; pdf = weasyprint.HTML(string='<p style=\\\\\"font-family:NanumGothic\\\\\">MOAVI 보고서 확인</p>').write_pdf(); sys.exit(0 if pdf[:4] == b'%PDF' and len(pdf) > 1000 else 1)\"\n"
      r"\1",

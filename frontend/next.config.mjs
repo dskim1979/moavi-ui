@@ -55,6 +55,8 @@ const nextConfig = {
     },
     turbopack: {
         root: resolveTurbopackRoot(),
+        // MOAVI: unzipper 0.12 의 'S3 에서 열기'용 모듈은 쓰지 않음 → 빈 모듈 (src/lib/moavi/empty-module.js)
+        resolveAlias: { '@aws-sdk/client-s3': './src/lib/moavi/empty-module.js' },
     },
     headers: async () => [
         {

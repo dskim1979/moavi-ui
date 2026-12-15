@@ -63,9 +63,9 @@ COPY server.py ./
 RUN groupadd --system --gid 1001 weasy && \
     useradd  --system --uid 1001 --gid weasy weasy
 # MOAVI: 실행에 필요 없는 기본 패키지 제거 (수정판 없는 취약점, 국가용 9.2.1) → PDF 한 장 만들어 확인
-RUN dpkg --purge --force-remove-essential --force-depends \
+RUN dpkg --purge --force-remove-essential --force-remove-protected --force-depends \
         login mount util-linux bsdutils liblastlog2-2 libsmartcols1 ncurses-bin libsqlite3-0 \
-    && dpkg --purge --force-remove-essential --force-depends perl-base \
+    && dpkg --purge --force-remove-essential --force-remove-protected --force-depends perl-base \
     && rm -rf /var/lib/apt/lists/* /var/cache/debconf/* \
     && python -c "import weasyprint, sys; pdf = weasyprint.HTML(string='<p style=\"font-family:NanumGothic\">MOAVI 보고서 확인</p>').write_pdf(); sys.exit(0 if pdf[:4] == b'%PDF' and len(pdf) > 1000 else 1)"
 
