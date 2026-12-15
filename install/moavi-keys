@@ -48,7 +48,7 @@ restart_apps() {
 cmd_status() {
     echo "MOAVI 키 상태 ($INSTALL_DIR)"
     if [ -f "$KEYS_DIR/kek" ]; then
-        info "최종 키(KEK): $KEYS_DIR/kek  $(stat -c '%U:%G %a' "$KEYS_DIR/kek")  만든 때 $(stat -c '%y' "$KEYS_DIR/kek" | cut -d. -f1)"
+        info "최종 키(KEK): $KEYS_DIR/kek  $(stat -c '%U:%g %a' "$KEYS_DIR/kek")  만든 때 $(stat -c '%y' "$KEYS_DIR/kek" | cut -d. -f1)"
     else
         info "최종 키(KEK): 없음"
     fi
