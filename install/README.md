@@ -180,7 +180,7 @@ sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar
 - Linux (Ubuntu, Debian, Rocky, AlmaLinux, RHEL), root 권한
 - 메모리 2 GB, 디스크 10 GB 이상
 - 포트: 443·80 인바운드 / Proxmox VE 8006, PBS 8007 아웃바운드
-  (sFlow·방화벽 로그 전달을 쓰면 Proxmox 노드 → MOAVI 6343/udp·6344/tcp 인바운드 — `moavi-engine` 이 받음)
+  (sFlow·방화벽 로그 전달을 쓰면 Proxmox 노드 → MOAVI 6343/udp·6344/tcp 인바운드 — `moavi-engine` 이 받음. 6344 는 TLS-PSK 로만, sFlow 는 평문 UDP 라 `.env` 에 `MOAVI_SFLOW=on` 을 넣어야 받음)
 - Proxmox VE 8.x / 9.x
 
 Docker가 없으면 설치 스크립트가 함께 설치합니다.
