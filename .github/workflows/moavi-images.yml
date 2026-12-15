@@ -85,6 +85,30 @@ jobs:
             org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
+      - name: SBOM·취약점 검사 (국가용 9.2.1 — SBOM·고위험 목록은 아티팩트, 건수는 실행 요약)
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push == 'true')
+        continue-on-error: true
+        run: |
+          set -e
+          REF="$REGISTRY/${{ matrix.name }}:sha-${GITHUB_SHA::12}"
+          docker pull -q "$REF" > /dev/null
+          mkdir -p scan
+          T="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v $PWD/scan:/out -v trivy-cache:/root/.cache aquasec/trivy:latest"
+          $T image --quiet --format cyclonedx --output /out/sbom-${{ matrix.name }}.cdx.json "$REF"
+          $T image --quiet --severity HIGH,CRITICAL --format json --output /out/vuln-${{ matrix.name }}.json "$REF"
+          $T image --quiet --severity HIGH,CRITICAL --format table --output /out/vuln-${{ matrix.name }}.txt "$REF"
+          {
+            echo "### ${{ matrix.name }} 취약점 (HIGH·CRITICAL)"
+            jq -r '[.Results[]?.Vulnerabilities[]?.Severity] | group_by(.) | map("- \(.[0]): \(length)건") | if length == 0 then ["- 없음"] else . end | .[]' "scan/vuln-${{ matrix.name }}.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push == 'true')
+        continue-on-error: true
+        with:
+          name: scan-${{ matrix.name }}
+          path: scan/
+          retention-days: 90
+
   pure-mcp:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request'

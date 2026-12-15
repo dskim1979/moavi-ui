@@ -665,7 +665,7 @@ EOF
     ports: !override
       - "127.0.0.1:3000:3000"
   proxy:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine   # 지원 중인 nginx 안정판(국가용 9.2.1) — make-offline-bundle.sh 의 PROXY_IMAGE 와 같게
     container_name: moavi-proxy
     restart: unless-stopped
     depends_on:
@@ -739,6 +739,7 @@ map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 server {
     listen 80;
     server_name _;
+    server_tokens off;
     return 301 https://$host$request_uri;
 }
 
@@ -749,12 +750,18 @@ server {
 
     ssl_certificate     /etc/nginx/ssl/moavi.crt;
     ssl_certificate_key /etc/nginx/ssl/moavi.key;
+    # 국가용 3.1.2·8.1.1 — 키 교환 ECDHE(P-384·P-256), 암호 AES-GCM 만 (CBC·CHACHA20·CAMELLIA·ARIA·RSA 키 교환 없음)
     ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers off;
+    ssl_ciphers ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
+    ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256;
+    ssl_ecdh_curve secp384r1:prime256v1;
+    ssl_prefer_server_ciphers on;
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
