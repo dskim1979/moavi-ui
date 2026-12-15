@@ -217,7 +217,9 @@ release_matches() {
         key=${img##*/}
         want=$(awk -v k="$key" '$1=="image" && $2==k {print $5}' "$d/moavi-release.txt")
         got=$(docker image inspect -f '{{.Id}}' "$img")
-        [ -n "$want" ] && [ "$want" = "$got" ] || { echo "   이미지가 서명 목록과 다름: $key"; return 1; }
+        # 보통 Docker 는 .Id 가 설정 digest(5번째 칸), containerd 저장소는 목록 digest(4번째 칸)
+        [ -n "$want" ] && [ -n "$got" ] && { [ "$want" = "$got" ] || [ "$got" = "$(awk -v k="$key" '$1=="image" && $2==k {print $4}' "$d/moavi-release.txt")" ]; } \
+            || { echo "   이미지가 서명 목록과 다름: $key"; return 1; }
     done
     for f in install-moavi.sh docker-compose.yml moavi-keys; do
         want=$(awk -v n="$f" '$1=="file" && $2==n {print $3}' "$d/moavi-release.txt")

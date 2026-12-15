@@ -1565,7 +1565,9 @@ verify_image_ids() {
         want=$(awk -v k="$key" '$1=="image" && $2==k {print $5}' "$REL_DIR/moavi-release.txt")
         [ -n "$want" ] || release_fail "서명된 릴리스 목록에 없는 이미지입니다: $img"
         got=$(docker image inspect -f '{{.Id}}' "$img" 2>/dev/null || true)
-        [ "$got" = "$want" ] || release_fail "이미지가 서명된 것과 다릅니다: $img"
+        # 보통 Docker 는 .Id 가 이미지 설정 digest(5번째 칸), containerd 저장소를 쓰는 Docker 는 받은 목록 digest(4번째 칸)
+        [ -n "$got" ] && { [ "$got" = "$want" ] || [ "$got" = "$(awk -v k="$key" '$1=="image" && $2==k {print $4}' "$REL_DIR/moavi-release.txt")" ]; } \
+            || release_fail "이미지가 서명된 것과 다릅니다: $img"
         n=$((n + 1))
     done
     REL_INFO="${REL_INFO%\}},\"images\":$n}"
