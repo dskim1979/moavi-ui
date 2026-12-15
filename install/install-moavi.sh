@@ -906,7 +906,7 @@ upgrade_moavi() {
 
     # 구버전 설치에 없던 필수 값 보충
     grep -q '^POSTGRES_PASSWORD=' .env || set_env POSTGRES_PASSWORD "$(openssl rand -hex 24)"
-    if ! grep -q '^ORCHESTRATOR_API_KEY=' .env || grep -q '^ORCHESTRATOR_API_KEY=your-orchestrator-api-key-change-me' .env; then
+    if { ! grep -q '^ORCHESTRATOR_API_KEY=' .env && ! grep -q '^ORCHESTRATOR_API_KEY_SEALED=.' .env; } || grep -q '^ORCHESTRATOR_API_KEY=your-orchestrator-api-key-change-me' .env; then
         set_env ORCHESTRATOR_API_KEY "$(openssl rand -hex 32)"
     fi
     # orchestrator → moavi-engine: 화면이 부르는 주소 (예전 값 http://orchestrator:8080 을 바꿈)
@@ -927,6 +927,77 @@ upgrade_moavi() {
     chmod 600 .env
     setup_https
     log_success "MOAVI $MOAVI_VERSION 로 설정"
+}
+
+# ============================================
+# 키 관리 (국가용 3.2.1·8.3.1): 최종 키(KEK)를 만들고 .env 의 내부 비밀값을 KEK 로 봉인
+#  KEK: $INSTALL_DIR/keys/kek (난수 32바이트, root:1990 0440 — 컨테이너는 그룹 1990 으로 /run/moavi/kek 를 읽기만)
+#       .env·DB 백업과 따로 보관해야 함 (둘 다 있어야 비밀값이 풀림)
+#  .env: APP_SECRET·NEXTAUTH_SECRET·ORCHESTRATOR_API_KEY 평문 → …_SEALED, 데이터 키(DEK) MOAVI_DEK_SEALED 새로 만듦
+#  기존 DB 의 비밀값은 화면이 시작할 때 DEK 로 다시 암호화 (감사 로그 'key_reencrypted')
+#  평문이 남은 .env 백업(.env.bak.*·.env.before-ha)은 덮어써 지움
+# ============================================
+KEYS_DIR="$INSTALL_DIR/keys"
+KEYS_GID=1990
+keytool() {
+    docker compose run --rm --no-deps -T --entrypoint "" frontend node scripts/moavi-keytool.mjs "$@" 2>> "$LOG_FILE"
+}
+
+wipe_file() { shred -u -n 3 "$1" 2>/dev/null || rm -f "$1"; }
+
+seal_secrets() {
+    cd "$INSTALL_DIR"
+    if ! docker compose run --rm --no-deps -T --entrypoint "" frontend test -f scripts/moavi-keytool.mjs >> "$LOG_FILE" 2>&1; then
+        log_warning "이 버전의 화면 이미지에는 키 봉인 도구가 없어 내부 비밀값을 봉인하지 않았습니다"
+        return 0
+    fi
+    install -d -m 0750 -o root -g "$KEYS_GID" "$KEYS_DIR"
+    local sealed_any=false n v sealed
+    for n in APP_SECRET_SEALED NEXTAUTH_SECRET_SEALED ORCHESTRATOR_API_KEY_SEALED MOAVI_DEK_SEALED; do
+        [ -z "$(get_env "$n")" ] || sealed_any=true
+    done
+    if [ ! -s "$KEYS_DIR/kek" ]; then
+        # 봉인 값이 이미 있는데 KEK 가 없으면 새로 만들면 안 됨 — 그 값들을 영영 못 풂
+        [ "$sealed_any" != "true" ] || log_error "최종 키(KEK) $KEYS_DIR/kek 가 없습니다 — 따로 보관한 KEK 파일을 그 자리에 되살린 뒤 다시 실행하세요"
+        (umask 0337 && openssl rand -hex 32 > "$KEYS_DIR/kek.new") || log_error "최종 키(KEK)를 만들지 못했습니다"
+        mv "$KEYS_DIR/kek.new" "$KEYS_DIR/kek"
+        log_success "최종 키(KEK) 생성: $KEYS_DIR/kek"
+    fi
+    chown root:"$KEYS_GID" "$KEYS_DIR/kek" && chmod 0440 "$KEYS_DIR/kek"
+
+    for n in APP_SECRET NEXTAUTH_SECRET ORCHESTRATOR_API_KEY; do
+        v=$(get_env "$n")
+        if [ -n "$v" ] && [ -z "$(get_env "${n}_SEALED")" ]; then
+            sealed=$(printf '%s' "$v" | keytool seal "$n") && [ -n "$sealed" ] \
+                || log_error "$n 를 봉인하지 못했습니다 (로그: $LOG_FILE)"
+            set_env "${n}_SEALED" "$sealed"
+        fi
+        # 봉인 값이 있으면 평문 줄은 지움 (빈 값 줄 포함)
+        [ -z "$(get_env "${n}_SEALED")" ] || sed -i "/^$n=/d" .env
+    done
+    v=""
+    if [ -z "$(get_env MOAVI_DEK_SEALED)" ]; then
+        sealed=$(keytool new-dek) && [ -n "$sealed" ] || log_error "데이터 키(DEK)를 만들지 못했습니다 (로그: $LOG_FILE)"
+        set_env MOAVI_DEK_SEALED "$sealed"
+        log_info "데이터 키(DEK)를 만들었습니다 — 기존 비밀값은 화면이 시작할 때 새 키로 다시 암호화합니다"
+    fi
+    sed -i 's/^# 보안 키$/# 보안 키 — 최종 키(KEK, keys\/kek)로 봉인한 값 (국가용 8.3.1)/' .env
+    chmod 600 .env
+    keytool check > /dev/null || log_error "봉인 값을 최종 키(KEK)로 풀지 못했습니다 — $KEYS_DIR/kek 가 이 설치의 것인지 확인하세요 (로그: $LOG_FILE)"
+
+    # 평문 비밀값이 남은 예전 백업은 지움 (국가용 2.4.2·8.4.1)
+    local f removed=0
+    for f in .env.bak.* .env.before-ha; do
+        [ -f "$f" ] || continue
+        if grep -qE '^(APP_SECRET|NEXTAUTH_SECRET|ORCHESTRATOR_API_KEY)=.' "$f"; then
+            wipe_file "$f"
+            removed=$((removed + 1))
+        fi
+    done
+    [ "$removed" -eq 0 ] || log_info "평문 비밀값이 든 .env 백업 ${removed}개를 지웠습니다"
+    # 업그레이드: 봉인한 뒤의 .env 를 백업 (되돌릴 때 이것을 씀)
+    [ "$UPGRADE_MODE" != "true" ] || cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)-sealed"
+    log_success "내부 비밀값 봉인 (KEK: $KEYS_DIR/kek — .env·DB 백업과 따로 보관하세요)"
 }
 
 # ============================================
@@ -1103,6 +1174,11 @@ print_summary() {
     echo -e "    ${BOLD}소요 시간${NC}   $(format_duration $duration)"
     echo -e "    ${BOLD}설치 로그${NC}   $LOG_FILE"
     echo ""
+    if [ -f "$KEYS_DIR/kek" ]; then
+        echo -e "    ${YELLOW}${BOLD}!${NC} ${YELLOW}최종 키(KEK) $KEYS_DIR/kek 를 별도 매체에 따로 보관하세요${NC}"
+        echo -e "      .env·DB 백업만으로는 저장된 비밀값을 풀 수 없습니다 — 서버를 다시 만들 때 이 파일이 있어야 합니다"
+        echo ""
+    fi
 
     if [ "$HTTPS" = "true" ] && [ -z "$CERT_FILE" ] && openssl x509 -in "$INSTALL_DIR/proxy/ssl/moavi.crt" -noout -subject 2>/dev/null | grep -q "O = MOAVI"; then
         echo -e "    ${YELLOW}${BOLD}!${NC} ${YELLOW}자체 서명 인증서 사용 중 — 브라우저에 보안 경고가 표시됩니다${NC}"
@@ -1305,6 +1381,7 @@ main() {
     authenticate_registry
     if [ "$UPGRADE_MODE" = "true" ]; then upgrade_moavi; else setup_moavi; fi
     pull_and_init
+    seal_secrets
     start_and_wait
     install_support_tool || log_warning "지원 번들 명령(moavi-support)을 설치하지 못했습니다"
     print_summary

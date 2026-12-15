@@ -6270,6 +6270,7 @@
       "moaviStorageRecovered": "Storage back to normal",
       "moaviAuditRotated": "Oldest audit records rotated",
       "moaviAuditWriteRetry": "Audit records re-saved",
+      "moaviKeyReencrypted": "Secrets re-encrypted with new key",
       "loginUnlocked": "Sign-in unlocked",
       "passwordChange": "Password change",
       "create": "Create",

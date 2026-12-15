@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 import { NextResponse } from "next/server"
 import { getToken, encode } from "next-auth/jwt"
 import { getServerSession } from "next-auth"
@@ -28,7 +29,7 @@ async function handlePost(req: Request) {
 
   let payload
   try {
-    payload = await verifyEnrollToken(enrollToken, process.env.NEXTAUTH_SECRET || "")
+    payload = await verifyEnrollToken(enrollToken, moaviSecretOptional("NEXTAUTH_SECRET"))
   } catch {
     return NextResponse.json({ error: "enroll_token_expired" }, { status: 400 })
   }
@@ -89,7 +90,7 @@ async function handlePost(req: Request) {
 
   const token = await getToken({
     req: req as any,
-    secret: process.env.NEXTAUTH_SECRET || "",
+    secret: moaviSecretOptional("NEXTAUTH_SECRET"),
     raw: false,
     cookieName: sessionCookieName(),
   })
@@ -104,7 +105,7 @@ async function handlePost(req: Request) {
 
     const newJwt = await encode({
       token: refreshed,
-      secret: process.env.NEXTAUTH_SECRET || "",
+      secret: moaviSecretOptional("NEXTAUTH_SECRET"),
       // Without this, next-auth's encode() defaults maxAge to 30 days, so
       // this re-issued cookie would outlive the absolute cap that every
       // other session cookie is now held to.

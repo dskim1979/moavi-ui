@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 
@@ -120,7 +121,7 @@ function coerceThresholds(raw: unknown): Thresholds {
  * pin alerting to a frozen state.
  */
 export async function GET(req: Request) {
-  const expectedKey = process.env.ORCHESTRATOR_API_KEY
+  const expectedKey = moaviSecretOptional("ORCHESTRATOR_API_KEY")
   const providedKey = req.headers.get('X-API-Key')
 
   if (!expectedKey || !providedKey || !constantTimeStringEqual(providedKey, expectedKey)) {

@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 import { NextRequest, NextResponse } from "next/server"
 
 import { checkExecutionTenantScope } from "@/lib/orchestrator/executionScope"
@@ -25,7 +26,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     // the bytes through untouched.
     const headers: Record<string, string> = {}
 
-    if (process.env.ORCHESTRATOR_API_KEY) headers["X-API-Key"] = process.env.ORCHESTRATOR_API_KEY
+    if (moaviSecretOptional("ORCHESTRATOR_API_KEY")) headers["X-API-Key"] = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
     const upstream = await fetch(
       `${process.env.ORCHESTRATOR_URL || "http://localhost:8080"}/api/v1/replication/executions/${encodeURIComponent(id)}/screenshots/${vmid}`,

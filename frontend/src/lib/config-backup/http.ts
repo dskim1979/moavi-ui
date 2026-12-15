@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // Shared plumbing of the /api/v1/admin/config-backup routes.
 
 import { createHmac } from 'node:crypto'
@@ -42,7 +43,7 @@ export async function requireBackupOperator(): Promise<Response | null> {
  * without the token, so a restore onto another key must say they are dead.
  */
 export function installKeyCheck(): string {
-  return createHmac('sha256', process.env.APP_SECRET ?? '').update('proxcenter-config-backup/key-check').digest('hex').slice(0, 16)
+  return createHmac('sha256', moaviSecretOptional("APP_SECRET")).update('proxcenter-config-backup/key-check').digest('hex').slice(0, 16)
 }
 
 /**

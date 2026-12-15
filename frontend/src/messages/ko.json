@@ -6257,6 +6257,7 @@
       "moaviStorageRecovered": "저장 공간 정상",
       "moaviAuditRotated": "오래된 감사기록 삭제(용량)",
       "moaviAuditWriteRetry": "감사기록 다시 저장",
+      "moaviKeyReencrypted": "비밀값 새 키로 다시 암호화",
       "loginUnlocked": "로그인 잠금 해제",
       "passwordChange": "비밀번호 변경",
       "create": "생성",

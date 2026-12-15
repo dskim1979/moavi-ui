@@ -99,6 +99,14 @@ export async function registerNode(): Promise<void> {
   }
 
   try {
+    // MOAVI: 키 관리 (국가용 8.3.1) — 예전 키(SHA-256(APP_SECRET))로 잠긴 비밀값을 데이터 키(DEK)로 다시 암호화
+    const { startKeyringMaintenance } = await import('@/lib/moavi/keys/reencrypt')
+    startKeyringMaintenance()
+  } catch (err) {
+    console.error('[startup] keyring maintenance failed (non-fatal):', err)
+  }
+
+  try {
     // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1) — 5분마다 디스크 80/90% 통보, 95% 오래된 감사기록 회전
     const { startMoaviStorageMonitor } = await import('@/lib/moavi/audit/storage')
     startMoaviStorageMonitor()

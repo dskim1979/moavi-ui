@@ -4084,6 +4084,120 @@ patch(ROOT / "weasyprint/Dockerfile", [
 ])
 # ==== MOAVI-NATIONAL-3-END ====
 
+# ==== MOAVI-NATIONAL-4 ====
+# 국가용 3.2.1·8.2.1·8.3.1·8.4.1 키 관리 — KEK/DEK 계층 (src/lib/moavi/keys/keyring.ts 설명 참고)
+#  최종 KEK 는 서버의 /opt/moavi/keys/kek (설치 스크립트가 만듦, .env·백업과 분리). .env 에는 KEK 로 봉인한 값(…_SEALED)만
+# 1) 저장 비밀값 암호화 키: SHA-256(APP_SECRET) 직접 사용 → 키 관리 모듈의 데이터 키(DEK). 풀 때는 현재 키 → 교체 중 키 → 예전 키
+patch(FE / "src/lib/crypto/secret.ts", [
+    (r'import crypto from "crypto"\n\nfunction getKey\(\) \{\n.*?\n\}\n',
+     'import crypto from "crypto"\n\n'
+     'import { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"\n\n'
+     'function getKey() {\n'
+     '  // MOAVI: KEK 로 봉인된 데이터 키(DEK) (국가용 8.3.1). 예전 설치는 SHA-256(APP_SECRET) — src/lib/moavi/keys/keyring.ts\n'
+     '  return activeDataKey()\n'
+     '}\n',
+     "return activeDataKey()"),
+    (r'export function decryptSecret\(payload: string\) \{\n.*\Z',
+     'export function decryptSecret(payload: string) {\n'
+     '  const [ivB64, tagB64, dataB64] = payload.split(".")\n\n'
+     '  if (!ivB64 || !tagB64 || !dataB64) throw new Error("Invalid secret payload")\n\n'
+     '  const iv = Buffer.from(ivB64, "base64")\n'
+     '  const tag = Buffer.from(tagB64, "base64")\n'
+     '  const data = Buffer.from(dataB64, "base64")\n'
+     '  // MOAVI: 현재 키 → 교체 중인 키 → (다시 암호화가 끝나기 전) 예전 키. GCM 인증 태그가 맞는 키가 그 값의 키\n'
+     '  let lastErr: unknown = new Error("No data encryption key")\n\n'
+     '  for (const key of dataKeysForDecrypt()) {\n'
+     '    try {\n'
+     '      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv)\n\n'
+     '      decipher.setAuthTag(tag)\n\n'
+     '      return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8")\n'
+     '    } catch (e) {\n'
+     '      lastErr = e\n'
+     '    }\n'
+     '  }\n'
+     '  throw lastErr\n'
+     '}\n',
+     "lastErr: unknown = new Error(\"No data encryption key\")"),
+], flags=re.S)
+# 2) 내부 비밀값(APP_SECRET·NEXTAUTH_SECRET·ORCHESTRATOR_API_KEY)은 환경변수 대신 키 관리 모듈에서 (봉인 값을 KEK 로 풂)
+#    하드코딩 대체값 "build-time-placeholder" 제거 — 빌드 중에는 그때만 쓰는 난수, 실행 중 값이 없으면 오류
+MOAVI_SECRET_READ_FILES = [
+    "src/proxy.ts", "src/lib/orchestrator/client.ts", "src/lib/orchestrator/headers.ts", "src/lib/ai/actions/token.ts",
+    "src/lib/api-tokens/tokenCrypto.ts", "src/lib/auth/ldap.ts", "src/lib/auth/config.ts", "src/lib/auth/enforce-2fa.ts",
+    "src/lib/config-backup/http.ts", "src/lib/internal-auth.ts",
+    "src/app/api/v1/orchestrator/reports/preview/route.ts", "src/app/api/v1/orchestrator/reports/[id]/download/route.ts",
+    "src/app/api/v1/orchestrator/replication/executions/[id]/screenshots/[vmid]/route.ts",
+    "src/app/api/v1/auth/ldap/diagnose/route.ts", "src/app/api/v1/auth/ldap/test/route.ts",
+    "src/app/api/v1/auth/2fa/enroll/start/route.ts", "src/app/api/v1/auth/2fa/enroll/verify/route.ts",
+    "src/app/api/v1/auth/oidc/logout-url/route.ts", "src/app/api/v1/auth/sessions/route.ts",
+    "src/app/api/v1/moavi/session-policy/route.ts", "src/app/api/v1/admin/sessions/route.ts",
+    "src/app/api/internal/alert-config/route.ts",
+]
+_SECRET_READ = re.compile(r'process\.env\.(APP_SECRET|NEXTAUTH_SECRET|ORCHESTRATOR_API_KEY)\b(\s*(?:\|\||\?\?)\s*(?:""|\'\'|"build-time-placeholder"))?')
+for rel in MOAVI_SECRET_READ_FILES:
+    f = FE / rel
+    if not f.exists():
+        print(f"  ! 키 관리: {rel} 없음 (upstream 변경 확인)")
+        continue
+    txt = f.read_text(encoding="utf-8")
+    if "@/lib/moavi/keys/keyring" in txt:
+        continue
+    used = set()
+    def _rep(m):
+        req = m.group(2) and "build-time-placeholder" in m.group(2)
+        fn = "moaviSecret" if req else "moaviSecretOptional"
+        used.add(fn)
+        return f'{fn}("{m.group(1)}")'
+    lines = []
+    for line in txt.split("\n"):
+        st = line.lstrip()
+        lines.append(line if st.startswith(("*", "//", "/*")) else _SECRET_READ.sub(_rep, line))
+    if not used:
+        print(f"  ! 키 관리: {rel} 에 바꿀 곳 없음 (upstream 변경 확인)")
+        continue
+    imp = f'import {{ {", ".join(sorted(used))} }} from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)'
+    at = 0
+    while at < len(lines) and re.match(r"""^\s*(['"]use [a-z]+['"];?\s*)?$""", lines[at]) and lines[at].strip():
+        at += 1
+    lines.insert(at, imp)
+    f.write_text("\n".join(lines), encoding="utf-8")
+    changed.append(str(f.relative_to(ROOT)))
+# 3) 시작할 때 예전 키로 잠긴 DB 비밀값을 DEK 로 다시 암호화 (끝나면 예전 키 은퇴)
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(\n  try \{\n    // MOAVI: 저장 공간 감시 \(국가용 7\.4\.1·7\.5\.1\))",
+     "\n  try {\n"
+     "    // MOAVI: 키 관리 (국가용 8.3.1) — 예전 키(SHA-256(APP_SECRET))로 잠긴 비밀값을 데이터 키(DEK)로 다시 암호화\n"
+     "    const { startKeyringMaintenance } = await import('@/lib/moavi/keys/reencrypt')\n"
+     "    startKeyringMaintenance()\n"
+     "  } catch (err) {\n"
+     "    console.error('[startup] keyring maintenance failed (non-fatal):', err)\n"
+     "  }\n" r"\1",
+     "startKeyringMaintenance()"),
+])
+# 4) 설치 스크립트가 쓰는 봉인 도구를 실행 이미지에
+patch(FE / "Dockerfile", [
+    (r"(COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/scripts/migrate-with-lock\.js \./scripts/migrate-with-lock\.js\n)",
+     r"\1" "\n# MOAVI: 키 봉인 도구 (설치 스크립트가 컨테이너 안에서 부름, 국가용 8.3.1)\n"
+     "COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/scripts/moavi-keytool.mjs ./scripts/moavi-keytool.mjs\n",
+     "moavi-keytool.mjs"),
+])
+# 5) 감사 로그 이름
+MOAVI_AUDIT_ACTIONS_4 = [
+    ("key_reencrypted", "moaviKeyReencrypted", "비밀값 새 키로 다시 암호화", "Secrets re-encrypted with new key"),
+]
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(  // MOAVI: 국가용 보안 사건\n)",
+     r"\1" + "".join(f"  {a}: 'audit.actions.{k}',\n" for a, k, _, _ in MOAVI_AUDIT_ACTIONS_4),
+     "audit.actions.moaviKeyReencrypted"),
+])
+for lang, idx in (("ko.json", 2), ("en.json", 3)):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"moaviAuditWriteRetry": "[^"]*",\n)',
+         r"\1" + "".join(f'\\2"{row[1]}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS_4),
+         '"moaviKeyReencrypted"'),
+    ])
+# ==== MOAVI-NATIONAL-4-END ====
+
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자
 #   · runner 단계에 APP_VERSION 을 MOAVI_APP_VERSION 으로 넘김 (빌드 단계의 NEXT_PUBLIC_APP_VERSION 은 화면용이라 runner 에 없음)

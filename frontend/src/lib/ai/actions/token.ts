@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // Server only (node:crypto). Signs the action cards the assistant proposes so
 // the execute route can tell a card this server issued, to this user, in this
 // conversation, unaltered and unexpired, from anything the browser forged.
@@ -22,7 +23,7 @@ let cachedKey: Buffer | null = null
 // Derived once per APP_SECRET value. Fail closed: without a secret nothing is
 // signed and nothing verifies. NEXTAUTH_SECRET is deliberately not used.
 function getKey(): Buffer {
-  const secret = process.env.APP_SECRET
+  const secret = moaviSecretOptional("APP_SECRET")
   if (!secret) throw new Error('APP_SECRET is not set: action cards cannot be signed or verified')
   if (cachedKey && cachedFor === secret) return cachedKey
   cachedKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), 'proxcenter-ai-actions/card', 32))

@@ -160,6 +160,9 @@ COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/prisma.config.ts ./p
 # Migration script with advisory lock (serializes Prisma migrate deploy across HA nodes).
 COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/scripts/migrate-with-lock.js ./scripts/migrate-with-lock.js
 
+# MOAVI: 키 봉인 도구 (설치 스크립트가 컨테이너 안에서 부름, 국가용 8.3.1)
+COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/scripts/moavi-keytool.mjs ./scripts/moavi-keytool.mjs
+
 # DATABASE_URL to per-consumer TLS settings, shared by prisma.config.ts (Prisma
 # CLI) and migrate-with-lock.js (loaded through Node type stripping). The app
 # bundle and seed.js carry their own compiled copy.

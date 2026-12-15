@@ -290,6 +290,8 @@ cmd_setup_primary() {
   local tmp
   tmp=$(mktemp -d)
   cp "$INSTALL_DIR/.env" "$INSTALL_DIR"/docker-compose*.yml "$tmp/"
+  # 최종 키(KEK) — 대기 서버도 같은 키여야 .env 의 봉인 값과 DB 의 비밀값을 풂 (국가용 8.3.1)
+  [ ! -f "$INSTALL_DIR/keys/kek" ] || cp -p "$INSTALL_DIR/keys/kek" "$tmp/kek"
   sed -e "s/^ROLE_INITIAL=.*/ROLE_INITIAL=standby/" -e "s/^PEER=.*/PEER=$LOCAL_IP/" -e "s/^LOCAL_IP=.*/LOCAL_IP=/" -e "s/^IFACE=.*/IFACE=/" "$CONF" > "$tmp/ha.conf"
   (umask 077 && tar -C "$tmp" -cf /root/moavi-ha-join.tar .)
   rm -rf "$tmp"
@@ -325,6 +327,10 @@ cmd_setup_standby() {
   compose down >/dev/null 2>&1 || true
   [ -f "$INSTALL_DIR/.env" ] && cp -p "$INSTALL_DIR/.env" "$INSTALL_DIR/.env.before-ha"
   cp "$tmp/.env" "$tmp"/docker-compose*.yml "$INSTALL_DIR/"
+  if [ -f "$tmp/kek" ]; then
+    install -d -m 0750 -o root -g 1990 "$INSTALL_DIR/keys"
+    install -m 0440 -o root -g 1990 "$tmp/kek" "$INSTALL_DIR/keys/kek"
+  fi
   rm -rf "$tmp"
   write_compose_ha   # 이 서버 IP 로 5432 공개 (전환되면 상대가 여기서 복제받음)
 

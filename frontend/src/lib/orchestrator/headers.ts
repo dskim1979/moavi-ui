@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // Lightweight header helper for Next.js API routes that proxy directly
 // to the orchestrator via raw fetch() (instead of the orchestratorFetch
 // client). These routes still need to send X-API-Key, otherwise the
@@ -11,7 +12,7 @@
 
 import { actorHeaders } from './actor'
 
-const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ''
+const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
 /**
  * Server identity only, no actor: for a read the orchestrator does not audit

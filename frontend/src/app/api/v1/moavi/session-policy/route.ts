@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // MOAVI 세션 시간 제한 조회 — 화면의 자동 로그아웃(MoaviIdleLogout)이 씀. 로그인한 모든 사용자
 // (보안 정책 API 는 관리자 전용이라 시간 제한 값만 따로 제공)
 // POST — 화면에서 키보드·마우스 입력이 있었음(1분에 한 번). 서버 쪽 무활동 판정의 기준 (lib/moavi/auth/national.ts ⑦)
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
   }
   const { getToken } = await import("next-auth/jwt")
   const { sessionCookieName } = await import("@/lib/auth/cookies")
-  const token: any = await getToken({ req: req as any, secret: process.env.NEXTAUTH_SECRET || "", cookieName: sessionCookieName() })
+  const token: any = await getToken({ req: req as any, secret: moaviSecretOptional("NEXTAUTH_SECRET"), cookieName: sessionCookieName() })
   if (token?.sid) {
     const { recordSessionActivity } = await import("@/lib/moavi/auth/national")
     await recordSessionActivity(String(token.sid))

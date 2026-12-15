@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 import type { Drill, DrillEvent, DrillRequest, DrillSettings, Preflight, Schedule, ScheduleInput, ScheduleRun } from '@/lib/backups/restoreDrills/types'
 import type { CleanupStarted, RecoveryExecutionEvent, ReplicationJob, ReplicationCheckRequest, ReplicationHealthStatus, SnapshotIdentity, SSHConnectivityResult } from './site-recovery.types'
 import { actorHeaders } from './actor'
@@ -14,7 +15,7 @@ const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || 'http://localhost:8080'
 // not always the leader — ui#803, defect 2). Outside HA it is unset and falls
 // back to the local orchestrator, so behaviour is unchanged.
 const ORCHESTRATOR_LEADER_URL = process.env.ORCHESTRATOR_LEADER_URL || ORCHESTRATOR_URL
-const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ''
+const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
 // Leader-only endpoints: DRS (/drs/*), metrics (/metrics/*), availability
 // (/availability/*, which reads the latest metrics sample), the GPU readings

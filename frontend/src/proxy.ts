@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/proxy.ts
 //
 // Was `src/middleware.ts`: Next 16 deprecated the `middleware` filename and
@@ -17,7 +18,7 @@ import { sessionCookieName } from "@/lib/auth/cookies"
 import { isPastAbsoluteCap } from "@/lib/auth/durations"
 import { declaresBodyOver } from "@/lib/http/requestBodyLimit"
 
-const AUTH_SECRET = process.env.NEXTAUTH_SECRET || ""
+const AUTH_SECRET = moaviSecretOptional("NEXTAUTH_SECRET")
 
 // HA VIP redirect configuration
 const HA_ENABLED = process.env.HA_ENABLED === 'true'

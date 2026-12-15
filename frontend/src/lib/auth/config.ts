@@ -1,3 +1,4 @@
+import { moaviSecret } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/lib/auth/config.ts
 import { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
@@ -1094,7 +1095,7 @@ export const authOptions: NextAuthOptions = {
     // strategy "jwt" it did nothing. lastSeenAt throttling is ours.
     maxAge: Math.ceil(sessionDurations().absoluteMs / 1000),
   },
-  secret: process.env.NEXTAUTH_SECRET || "build-time-placeholder",
+  secret: moaviSecret("NEXTAUTH_SECRET"),
 }
 
 /**

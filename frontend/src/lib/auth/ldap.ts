@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/lib/auth/ldap.ts
 // LDAP authentication helpers. The actual LDAP bind happens in the Go
 // orchestrator; this module owns the local config state (read/decrypt) and
@@ -36,7 +37,7 @@ export interface LdapConfig {
 }
 
 const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
-const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ""
+const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
 /**
  * Cheap "is LDAP turned on" probe used by the login UI / NextAuth provider

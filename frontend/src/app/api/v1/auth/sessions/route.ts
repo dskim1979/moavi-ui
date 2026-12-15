@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/app/api/v1/auth/sessions/route.ts
 //
 // Self-service session listing and bulk revocation. Scoped entirely to the
@@ -22,7 +23,7 @@ import { withAudit } from "@/lib/audit/withAudit"
 async function currentSid(req: Request): Promise<string | null> {
   const token = await getToken({
     req: req as any,
-    secret: process.env.NEXTAUTH_SECRET || "",
+    secret: moaviSecretOptional("NEXTAUTH_SECRET"),
     cookieName: sessionCookieName(),
   })
 

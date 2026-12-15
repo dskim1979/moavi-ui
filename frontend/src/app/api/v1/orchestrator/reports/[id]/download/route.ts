@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/app/api/v1/orchestrator/reports/[id]/download/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -6,7 +7,7 @@ import { DEFAULT_TENANT_ID, getCurrentTenantId } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
 
 const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || 'http://localhost:8080'
-const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ''
+const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
 export const runtime = 'nodejs'
 

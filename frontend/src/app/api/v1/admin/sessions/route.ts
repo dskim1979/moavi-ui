@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/app/api/v1/admin/sessions/route.ts
 //
 // Super-admin view of every live session in the installation, across every
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
   // pattern as /api/v1/auth/sessions/route.ts's currentSid().
   const token = await getToken({
     req: req as any,
-    secret: process.env.NEXTAUTH_SECRET || "",
+    secret: moaviSecretOptional("NEXTAUTH_SECRET"),
     cookieName: sessionCookieName(),
   })
   const callerSid = token?.sid ?? null

@@ -1,3 +1,4 @@
+import { moaviSecret } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // GET /api/v1/auth/oidc/logout-url
 //
 // Hands the caller the IdP end-session URL to jump to after the local
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   try {
     const token = await getToken({
       req,
-      secret: process.env.NEXTAUTH_SECRET || "build-time-placeholder",
+      secret: moaviSecret("NEXTAUTH_SECRET"),
     })
     if (!token || token.authProvider !== "oidc") return noLogout()
 

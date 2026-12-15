@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 import { NextResponse } from "next/server"
 import QRCode from "qrcode"
 import { getServerSession } from "next-auth"
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
 
   const enrollToken = await signEnrollToken(
     { userId: session.user.id, secretEnc: encryptTotpSecret(secret) },
-    process.env.NEXTAUTH_SECRET || "",
+    moaviSecretOptional("NEXTAUTH_SECRET"),
   )
 
   return NextResponse.json(

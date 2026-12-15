@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/app/api/v1/auth/ldap/diagnose/route.ts
 import { NextResponse } from "next/server"
 
@@ -11,7 +12,7 @@ import { evaluateLdapLookup, type LdapLookupResult } from "@/lib/auth/ldapDiagno
 export const runtime = "nodejs"
 
 const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
-const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ""
+const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
 /**
  * POST /api/v1/auth/ldap/diagnose

@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 import { prisma } from "@/lib/db/prisma"
 import { encode } from "next-auth/jwt"
 
@@ -56,7 +57,7 @@ export async function needsEnrollment(userId: string): Promise<boolean> {
  * Caller is responsible for writing the cookie on the response.
  */
 export async function mintClearedEnrollmentJwt(token: any): Promise<string> {
-  const secret = process.env.NEXTAUTH_SECRET
+  const secret = moaviSecretOptional("NEXTAUTH_SECRET")
   if (!secret) throw new Error("NEXTAUTH_SECRET missing")
   const refreshed = { ...token, mustEnroll2fa: false }
   delete refreshed.iat

@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // src/app/api/v1/orchestrator/reports/preview/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -10,7 +11,7 @@ import {
 } from '@/lib/reports/templateSettings'
 
 const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || 'http://localhost:8080'
-const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ''
+const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 
 // WeasyPrint takes a few seconds on a sample report; leave headroom over the
 // orchestrator's own renderer timeout (60 s by default).

@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 // Pure token crypto primitives (no DB). Secret format (spec D5):
 // pxc_ + 32 random bytes base64url. Prefix = pxc_ + first 8 chars of the
 // random part (lookup key + only value ever displayed). Hash = HMAC-SHA-256
@@ -18,7 +19,7 @@ export function extractTokenPrefix(secret: string): string | null {
 }
 
 export function hashApiToken(secret: string): string {
-  const pepper = process.env.APP_SECRET || ""
+  const pepper = moaviSecretOptional("APP_SECRET")
   if (!pepper) throw new Error("APP_SECRET is required to hash API tokens")
   return createHmac("sha256", pepper).update(secret, "utf8").digest("hex")
 }

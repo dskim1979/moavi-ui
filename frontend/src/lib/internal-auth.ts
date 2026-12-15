@@ -1,3 +1,4 @@
+import { moaviSecretOptional } from "@/lib/moavi/keys/keyring" // MOAVI: 키 관리 (국가용 8.3.1)
 import { NextResponse } from "next/server"
 
 import { constantTimeStringEqual } from "@/lib/crypto/constantTime"
@@ -23,7 +24,7 @@ export function requireInternalCaller(req: Request): NextResponse | null {
   if (caller !== EXPECTED_CALLER) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
-  const expected = process.env.APP_SECRET || ""
+  const expected = moaviSecretOptional("APP_SECRET")
   if (!expected) {
     return NextResponse.json({ error: "Server misconfigured: APP_SECRET unset" }, { status: 500 })
   }

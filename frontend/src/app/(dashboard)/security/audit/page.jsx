@@ -56,6 +56,7 @@ const CATEGORIES = {
 
 const ACTION_KEYS = {
   // MOAVI: 국가용 보안 사건
+  key_reencrypted: 'audit.actions.moaviKeyReencrypted',
   password_reset: 'audit.actions.passwordReset',
   session_timeout: 'audit.actions.moaviSessionTimeout',
   session_duplicate: 'audit.actions.moaviSessionDuplicate',

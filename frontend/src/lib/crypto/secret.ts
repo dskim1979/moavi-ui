@@ -1,12 +1,10 @@
 import crypto from "crypto"
 
+import { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"
+
 function getKey() {
-  const secret = process.env.APP_SECRET
-
-  if (!secret) throw new Error("APP_SECRET is missing in .env")
-
-  // 32 bytes key (sha256)
-  return crypto.createHash("sha256").update(secret).digest()
+  // MOAVI: KEK 로 봉인된 데이터 키(DEK) (국가용 8.3.1). 예전 설치는 SHA-256(APP_SECRET) — src/lib/moavi/keys/keyring.ts
+  return activeDataKey()
 }
 
 /**
@@ -25,7 +23,6 @@ export function encryptSecret(plain: string) {
 }
 
 export function decryptSecret(payload: string) {
-  const key = getKey()
   const [ivB64, tagB64, dataB64] = payload.split(".")
 
   if (!ivB64 || !tagB64 || !dataB64) throw new Error("Invalid secret payload")
@@ -33,14 +30,19 @@ export function decryptSecret(payload: string) {
   const iv = Buffer.from(ivB64, "base64")
   const tag = Buffer.from(tagB64, "base64")
   const data = Buffer.from(dataB64, "base64")
+  // MOAVI: 현재 키 → 교체 중인 키 → (다시 암호화가 끝나기 전) 예전 키. GCM 인증 태그가 맞는 키가 그 값의 키
+  let lastErr: unknown = new Error("No data encryption key")
 
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv)
+  for (const key of dataKeysForDecrypt()) {
+    try {
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv)
 
-  decipher.setAuthTag(tag)
+      decipher.setAuthTag(tag)
 
-  const dec = Buffer.concat([decipher.update(data), decipher.final()])
-
-  
-return dec.toString("utf8")
+      return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8")
+    } catch (e) {
+      lastErr = e
+    }
+  }
+  throw lastErr
 }
-
