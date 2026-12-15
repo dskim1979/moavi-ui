@@ -6,6 +6,7 @@
 // 열린 화면은 1분마다 세션을 확인하므로 서버 쪽 시간 제한(lib/moavi/auth/session.ts)은 화면을 닫아 둔 경우만 걸림
 // → 화면을 열어 둔 채 쓰지 않는 경우는 여기서: 마우스·키보드·스크롤·터치가 없으면 1분 전에 알리고 로그아웃
 // 마지막 사용 시각은 localStorage 로 탭끼리 공유 (다른 탭에서 쓰고 있으면 로그아웃하지 않음)
+// 서버 쪽 무활동 판정(6.1.1)은 자동 새로 고침 요청을 활동으로 치지 않으므로, 입력이 있으면 1분에 한 번 POST /api/v1/moavi/session-policy 로 알림
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -19,6 +20,7 @@ const WARN_MS = 60_000 // 로그아웃 1분 전 알림
 const CHECK_MS = 1_000
 const WRITE_THROTTLE_MS = 5_000
 const POLICY_REFRESH_MS = 5 * 60_000
+const PING_MS = 60_000 // 서버에 '사용 중' 알림 간격
 const EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'scroll', 'touchstart', 'pointerdown']
 
 const TEXT = {
@@ -51,6 +53,7 @@ export default function MoaviIdleLogout() {
   const [remain, setRemain] = useState(null) // 알림 중이면 남은 초
   const lastRef = useRef(Date.now())
   const leavingRef = useRef(false)
+  const pingRef = useRef(0)
 
   // 보안 정책의 세션 시간 제한 (관리자가 바꾸면 몇 분 안에 반영)
   useEffect(() => {
@@ -69,6 +72,10 @@ export default function MoaviIdleLogout() {
     if (now - lastRef.current < WRITE_THROTTLE_MS) return
     lastRef.current = now
     writeLast(now)
+    if (now - pingRef.current >= PING_MS) {
+      pingRef.current = now
+      fetch('/api/v1/moavi/session-policy', { method: 'POST' }).catch(() => {})
+    }
   }, [])
 
   const stay = useCallback(() => {

@@ -57,6 +57,11 @@ async function handlePut(req: Request) {
 
     const body = await req.json()
     const tenantId = await getCurrentTenantId()
+    // MOAVI: 국가용 보안요구사항 범위(2.1.1) — 범위 밖이면 저장하지 않음, 감사에는 바뀐 항목의 전·후 값(7.1.1)
+    const moaviNational = await import('@/lib/moavi/auth/national')
+    const moaviRangeError = moaviNational.nationalPolicyError(body, (await import('@/lib/moavi/i18n')).requestIsEnglish(req))
+    if (moaviRangeError) return NextResponse.json({ error: moaviRangeError, code: 'E_POLICY_RANGE' }, { status: 400 })
+    const moaviBefore = await getSecurityPolicies(tenantId).catch(() => null)
     // Checked before anything is written: a refused value saves nothing.
     const collectionPatch = parseCollectionSettingsPatch(body)
     const updated = await updateSecurityPolicies(body, session.user.id, tenantId)
@@ -70,7 +75,7 @@ async function handlePut(req: Request) {
       resourceType: 'security_policies',
       resourceId: 'default',
       resourceName: 'Security Policies',
-      details: body,
+      details: { changes: moaviNational.policyChanges((moaviBefore || {}) as any, updated as any) }, // MOAVI: 바뀐 항목의 전·후 값
     })
 
     return NextResponse.json({ data: { ...updated, ...collectionSettingsToPolicyFields(collection) } })

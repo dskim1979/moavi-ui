@@ -1447,7 +1447,7 @@ for lang, helper in (
     ])
 
 # >>> MOAVI 국가용 보안요구사항 1단계 (보안기능 확인서) — 공통 모듈 overlay lib/moavi/auth/national.ts
-#   ① 비밀번호 조합(9자 이상·3종류 이상·아이디·반복·순서 금지)을 비밀번호를 정하는 모든 곳에 적용
+#   ① 비밀번호 조합(9자 이상·4종류 모두·아이디·반복·순서 금지)을 비밀번호를 정하는 모든 곳에 적용
 #      (원래는 보안 정책의 검사 함수 validatePassword 를 아무 곳에서도 부르지 않아 '8자 이상'만 확인했음)
 #   ② 직전 비밀번호 재사용 금지, 본인 변경 때 현재 비밀번호 확인
 #   ③ 동시 접속 제한 적용 (원래는 '최대 동시 세션'이 저장만 됨) — 로그인하면 넘는 이전 세션 종료
@@ -1519,7 +1519,7 @@ patch(FE / "src/app/api/v1/auth/setup/route.ts", [
      r'\1import { applyNationalDefaults, newPasswordError } from "@/lib/moavi/auth/national" // MOAVI: 국가용 보안요구사항' "\n",
      "import { applyNationalDefaults, newPasswordError }"),
     (r'    // Valider le mot de passe \(min 8 caractères\)\n    if \(password\.length < 8\) \{\n      return NextResponse\.json\(\n        \{ error: "Password must be at least 8 characters" \},\n        \{ status: 400 \}\n      \)\n    \}\n',
-     "    // MOAVI: 국가용 비밀번호 규칙 (9자 이상, 영문 대·소문자·숫자·특수문자 중 3종류 이상, 아이디·반복·순서 금지)\n"
+     "    // MOAVI: 국가용 비밀번호 규칙 (9자 이상, 영문 대·소문자·숫자·특수문자 모두, 아이디·반복·순서 금지)\n"
      "    const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email], en: requestIsEnglish(req) })\n"
      "    if (moaviPwError) {\n"
      "      return NextResponse.json({ error: moaviPwError }, { status: 400 })\n"
@@ -1601,8 +1601,8 @@ patch(FE / "src/app/(dashboard)/profile/page.jsx", [
      "disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}", "|| !currentPassword ||"),
 ])
 for lang, cur, minc, minlen in (
-    ("ko.json", "현재 비밀번호", "9자 이상, 영문 대·소문자·숫자·특수문자 중 3종류 이상", "비밀번호는 9자 이상이어야 합니다"),
-    ("en.json", "Current password", "9+ characters, at least 3 of upper case, lower case, digits and symbols", "Password must be at least 9 characters"),
+    ("ko.json", "현재 비밀번호", "9자 이상, 영문 대·소문자·숫자·특수문자 모두 포함", "비밀번호는 9자 이상이어야 합니다"),
+    ("en.json", "Current password", "9+ characters with upper case, lower case, digits and symbols", "Password must be at least 9 characters"),
 ):
     patch(FE / "src/messages" / lang, [
         (r'("profilePage": \{\n)', r'\1    "currentPassword": "' + cur + '",\n', '"currentPassword": "' + cur + '"'),
@@ -3786,6 +3786,96 @@ patch(FE / _SHOT, [
      "moaviNoFrame(sshResult.error)"),
 ])
 # ==== MOAVI-SCREENSHOT-NOFRAME-END ====
+
+# ==== MOAVI-NATIONAL-2 ====
+# 국가용 공통보안요구사항(서버) — 「14. 적합 조사 결과」 기준 보완 (공통 모듈 overlay lib/moavi/auth/national.ts)
+#  2.3.1 접속 허용 IP: 모든 요청을 proxy.ts 관문에서 확인 + start.js 가 소켓 상대 주소(x-moavi-peer)를 넣음 (프록시 없는 설치)
+#  6.1.1 무활동: 사용자 입력 기준(sessionIdleExpired, 세션당 한 번 session_timeout) · 1.4.1 끊긴 세션 쿠키 재사용 감사
+#  1.2.1 실패 누적: 잠금 시간이 아니라 하루 안의 연속 실패(로그인 성공하면 지움)
+#  2.1.1·7.1.1 보안 정책: 범위 밖 저장 400, 감사에 바뀐 항목의 전·후 값 · 7.1.1 비밀번호 변경 감사 password_changed/password_reset
+#  1.5.2 비활성 계정도 비밀번호를 확인한 뒤 같은 문구로 (응답 시간으로 계정 상태를 알 수 없게)
+patch(FE / "src/proxy.ts", [
+    (r"(\n  // === NORMAL MODE \(existing behavior\) ===\n)",
+     "\n  // MOAVI: 접속 허용 IP (국가용 2.3.1) — 등록한 관리용 단말기 IP 에서만 모든 요청 (lib/moavi/auth/national.ts)\n"
+     "  {\n    const { accessGate } = await import('@/lib/moavi/auth/national')\n"
+     "    const moaviDenied = await accessGate(request)\n    if (moaviDenied) return moaviDenied as any\n  }\n" r"\1",
+     "accessGate(request)"),
+])
+patch(FE / "start.js", [
+    (r"(      const pathname = \(req\.url \|\| '/'\)\.split\('\?'\)\[0\]\n)",
+     r"\1      // MOAVI: 소켓 상대 주소 — 접속 허용 IP(국가용 2.3.1)가 앞단 프록시 없이도 클라이언트 IP 를 알게. 클라이언트가 보낸 값은 덮어씀" "\n"
+     "      req.headers['x-moavi-peer'] = req.socket?.remoteAddress || ''\n",
+     "req.headers['x-moavi-peer']"),
+])
+patch(FE / "src/lib/auth/loginLockout.ts", [
+    (r"  const windowStart = new Date\(now\.getTime\(\) - policy\.durationMs\)\n",
+     "  // MOAVI: 실패는 로그인에 성공하기 전까지 누적 (국가용 1.2.1) — 잠금 시간이 아니라 하루 안의 연속 실패\n"
+     "  const windowStart = new Date(now.getTime() - Math.max(STALE_ROW_MS, policy.durationMs))\n",
+     "실패는 로그인에 성공하기 전까지 누적"),
+])
+patch(FE / "src/lib/auth/config.ts", [
+    (r'(import \{ checkLoginIp, enforceConcurrentSessions[^\n]*\n)',
+     r"\1" 'import { auditSessionReuse, sessionIdleExpired } from "@/lib/moavi/auth/national" // MOAVI: 국가용 6.1.1·1.4.1\n',
+     "import { auditSessionReuse, sessionIdleExpired }"),
+    (r"(      if \(moaviTimedOut\) throw new Error\('Session not valid: idle'\)\n)",
+     "      // MOAVI: 국가용 6.1.1 — 사용자 입력(화면 알림) 기준 무활동, 세션당 한 번 감사 session_timeout\n"
+     "      if (!moaviTimedOut) {\n"
+     "        try { moaviTimedOut = await sessionIdleExpired(sid, ctx.session, ctx.tenantId) } catch {}\n"
+     "      }\n" r"\1",
+     "await sessionIdleExpired(sid, ctx.session"),
+    (r"(        const \{ reason \} = verdict as \{ alive: false; reason: string \}\n)",
+     r"\1" "        if (reason === 'revoked') await auditSessionReuse(sid, token.id as string) // MOAVI: 끊긴 세션 재사용 감사 (국가용 1.4.1)\n",
+     "await auditSessionReuse(sid"),
+    (r'(\n(\s*)await logFailure\("Account disabled", user\.password \? "account" : "ip"\)\n)',
+     r"\n\2// MOAVI: 비활성 계정도 비밀번호를 확인한 뒤 같은 문구로 (응답 시간으로 계정 상태를 알 수 없게, 국가용 1.5.2)"
+     r"\n\2if (user.password) await verifyPassword(credentials.password, user.password)"
+     r"\n\2else await burnPasswordCheck(credentials.password)\1",
+     "비활성 계정도 비밀번호를 확인한 뒤"),
+])
+patch(FE / "src/app/api/v1/compliance/policies/route.ts", [
+    (r"(    const body = await req\.json\(\)\n    const tenantId = await getCurrentTenantId\(\)\n)",
+     r"\1"
+     "    // MOAVI: 국가용 보안요구사항 범위(2.1.1) — 범위 밖이면 저장하지 않음, 감사에는 바뀐 항목의 전·후 값(7.1.1)\n"
+     "    const moaviNational = await import('@/lib/moavi/auth/national')\n"
+     "    const moaviRangeError = moaviNational.nationalPolicyError(body, (await import('@/lib/moavi/i18n')).requestIsEnglish(req))\n"
+     "    if (moaviRangeError) return NextResponse.json({ error: moaviRangeError, code: 'E_POLICY_RANGE' }, { status: 400 })\n"
+     "    const moaviBefore = await getSecurityPolicies(tenantId).catch(() => null)\n",
+     "moaviNational.nationalPolicyError(body"),
+    (r"(      resourceName: 'Security Policies',\n)      details: body,\n",
+     r"\1" "      details: { changes: moaviNational.policyChanges((moaviBefore || {}) as any, updated as any) }, // MOAVI: 바뀐 항목의 전·후 값\n",
+     "moaviNational.policyChanges("),
+])
+patch(FE / "src/app/api/v1/users/[id]/route.ts", [
+    (r'(\n    await audit\(\{\n      action: "update",\n      category: "users",\n      resourceType: "user",\n      resourceId: id,\n      resourceName: updated\.email,\n      details: changes,\n      status: "success",\n    \}\)\n)',
+     r"\1"
+     "    // MOAVI: 비밀번호 변경은 따로 감사 (국가용 7.1.1) — 본인 password_changed, 관리자가 바꿈 password_reset\n"
+     "    if (password) {\n"
+     '      await audit({ action: (isSelf ? "password_changed" : "password_reset") as any, category: "users", resourceType: "user", resourceId: id, resourceName: updated.email, details: { self: isSelf }, status: "success" })\n'
+     "    }\n",
+     '"password_changed" : "password_reset"'),
+])
+# 콘솔 창(상단 바 없음)에서도 입력이 있으면 서버에 '사용 중' 알림 (overlay components/moavi/MoaviActivityPing.jsx)
+patch(FE / "src/app/(fullscreen)/layout.tsx", [
+    (r"(import type \{ ReactNode \} from 'react'\n)",
+     r"\1\nimport MoaviActivityPing from '@/components/moavi/MoaviActivityPing' // MOAVI: 무활동 판정(국가용 6.1.1)\n",
+     "import MoaviActivityPing"),
+    (r"(\n(\s*)\{children\}\n)", r"\n\2<MoaviActivityPing />\1", "<MoaviActivityPing />"),
+])
+# 시험: 보안 정책 감사는 바뀐 항목, 범위 밖은 400
+patch(FE / "src/app/api/v1/compliance/policies/route.test.ts", [
+    (r"details: \{ audit_retention_days: 45 \} \}\)\)\n  \}\)\n",
+     "details: { changes: expect.any(Object) } }))\n  })\n\n"
+     "  // MOAVI: 국가용 보안요구사항 범위 (2.1.1)\n"
+     "  it('answers 400 E_POLICY_RANGE when a value is outside the national range, without saving', async () => {\n"
+     "    const res = await callRoute(PUT, { method: 'PUT', body: { session_timeout_minutes: 0 } })\n\n"
+     "    expect(res.status).toBe(400)\n"
+     "    expect(((await readJson(res)) as any).code).toBe('E_POLICY_RANGE')\n"
+     "    expect(updateMock).not.toHaveBeenCalled()\n"
+     "    expect(auditMock).not.toHaveBeenCalled()\n"
+     "  })\n",
+     "E_POLICY_RANGE"),
+])
+# ==== MOAVI-NATIONAL-2-END ====
 
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자

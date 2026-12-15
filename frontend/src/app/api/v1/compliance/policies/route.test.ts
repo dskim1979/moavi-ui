@@ -61,7 +61,17 @@ describe('PUT /api/v1/compliance/policies', () => {
     expect(await readJson(res)).toEqual({ data: { ...saved, ...collection } })
     expect(updateMock).toHaveBeenCalledWith({ audit_retention_days: 45 }, 'u1', 'default')
     expect(saveCollectionMock).not.toHaveBeenCalled()
-    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'update', category: 'security', details: { audit_retention_days: 45 } }))
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'update', category: 'security', details: { changes: expect.any(Object) } }))
+  })
+
+  // MOAVI: 국가용 보안요구사항 범위 (2.1.1)
+  it('answers 400 E_POLICY_RANGE when a value is outside the national range, without saving', async () => {
+    const res = await callRoute(PUT, { method: 'PUT', body: { session_timeout_minutes: 0 } })
+
+    expect(res.status).toBe(400)
+    expect(((await readJson(res)) as any).code).toBe('E_POLICY_RANGE')
+    expect(updateMock).not.toHaveBeenCalled()
+    expect(auditMock).not.toHaveBeenCalled()
   })
 
   it('answers 400 with a code when the retention is under the floor, without auditing', async () => {

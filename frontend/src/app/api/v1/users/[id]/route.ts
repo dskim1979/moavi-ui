@@ -487,6 +487,10 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
       details: changes,
       status: "success",
     })
+    // MOAVI: 비밀번호 변경은 따로 감사 (국가용 7.1.1) — 본인 password_changed, 관리자가 바꿈 password_reset
+    if (password) {
+      await audit({ action: (isSelf ? "password_changed" : "password_reset") as any, category: "users", resourceType: "user", resourceId: id, resourceName: updated.email, details: { self: isSelf }, status: "success" })
+    }
 
     return NextResponse.json({
       success: true,

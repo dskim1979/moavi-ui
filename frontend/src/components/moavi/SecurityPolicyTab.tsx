@@ -3,7 +3,7 @@
 // MOAVI: 설정 > 보안 정책 — 컴플라이언스 화면(한국형에서 제외)의 '정책' 탭을 옮겨 옴
 //  비밀번호·세션·로그인 잠금·감사 로그 보관·2단계 인증 (저장: /api/v1/compliance/policies, 실제 적용은 기존 로직)
 //  국가용 보안요구사항(보안기능 확인서): '국가용 기준 적용' 버튼, 기준에 못 미치는 값 안내, 접속 허용 IP(/api/v1/moavi/access-ips)
-//  비밀번호 9자·3종류는 이 값과 상관없이 서버가 항상 지킴 (lib/moavi/auth/national.ts)
+//  비밀번호 9자·4종류는 이 값과 상관없이 서버가 항상 지킴, 각 값은 국가용 범위 안에서만 저장됨 (lib/moavi/auth/national.ts)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useCallback, useEffect, useState } from 'react'
@@ -143,29 +143,32 @@ function PoliciesTab() {
                   onChange={(v) => handleChange('password_min_length', v)}
                   fallback={9}
                   min={9}
-                  max={128}
+                  max={64}
                   size="small"
                   helperText={en
-                    ? 'Always at least 9 characters with 3 of upper/lower case, digits and symbols; no user ID, repeats (aaa), sequences (1234, qwer) or the last 3 passwords'
-                    : '항상 9자 이상·영문 대·소문자·숫자·특수문자 중 3종류 이상, 아이디·같은 문자 3번 연속·연속 문자(1234, qwer)·최근 비밀번호 3개는 쓸 수 없음'}
-                  inputProps={{ min: 9, max: 128 }}
+                    ? '9–64. Always upper and lower case, digits and symbols; no user ID, repeats (aaa), sequences (1234, qwer) or the last 3 passwords'
+                    : '9~64자. 영문 대·소문자·숫자·특수문자 모두 포함, 아이디·같은 문자 3번 연속·연속 문자(1234, qwer)·최근 비밀번호 3개는 쓸 수 없음'}
+                  inputProps={{ min: 9, max: 64 }}
                 />
                 <FormControlLabel
-                  control={<Switch checked={form.password_require_uppercase} onChange={(e) => handleChange('password_require_uppercase', e.target.checked)} />}
+                  control={<Switch checked disabled />}
                   label={t('compliance.requireUppercase')}
                 />
                 <FormControlLabel
-                  control={<Switch checked={form.password_require_lowercase} onChange={(e) => handleChange('password_require_lowercase', e.target.checked)} />}
+                  control={<Switch checked disabled />}
                   label={t('compliance.requireLowercase')}
                 />
                 <FormControlLabel
-                  control={<Switch checked={form.password_require_numbers} onChange={(e) => handleChange('password_require_numbers', e.target.checked)} />}
+                  control={<Switch checked disabled />}
                   label={t('compliance.requireNumbers')}
                 />
                 <FormControlLabel
-                  control={<Switch checked={form.password_require_special} onChange={(e) => handleChange('password_require_special', e.target.checked)} />}
+                  control={<Switch checked disabled />}
                   label={t('compliance.requireSpecial')}
                 />
+                <Typography variant='caption' color='text.secondary'>
+                  {en ? 'Always on (national security requirements)' : '네 가지 모두 항상 켜짐 (국가용 보안요구사항)'}
+                </Typography>
               </Box>
             </CardContent>
           </Card>
@@ -186,22 +189,24 @@ function PoliciesTab() {
                   label={t('compliance.sessionTimeout')}
                   value={form.session_timeout_minutes}
                   onChange={(v) => handleChange('session_timeout_minutes', v)}
-                  fallback={0}
-                  min={0}
+                  fallback={10}
+                  min={1}
+                  max={10}
                   size="small"
-                  helperText={t('compliance.sessionTimeoutHelper')}
-                  inputProps={{ min: 0 }}
+                  helperText={en ? '1–10 minutes without keyboard or mouse input ends the session' : '1~10분 — 키보드·마우스 입력이 없으면 세션 종료'}
+                  inputProps={{ min: 1, max: 10 }}
                 />
                 <NumericTextField
                   type="number"
                   label={t('compliance.maxConcurrentSessions')}
                   value={form.session_max_concurrent}
                   onChange={(v) => handleChange('session_max_concurrent', v)}
-                  fallback={0}
-                  min={0}
+                  fallback={1}
+                  min={1}
+                  max={10}
                   size="small"
-                  helperText={t('compliance.maxConcurrentHelper')}
-                  inputProps={{ min: 0 }}
+                  helperText={en ? '1–10. A new sign-in ends the oldest sessions past it; read-only roles are exempt' : '1~10 — 넘으면 새로 로그인할 때 이전 세션부터 종료, 읽기 전용 역할은 예외'}
+                  inputProps={{ min: 1, max: 10 }}
                 />
               </Box>
             </CardContent>
@@ -223,22 +228,24 @@ function PoliciesTab() {
                   label={t('compliance.maxFailedAttempts')}
                   value={form.login_max_failed_attempts}
                   onChange={(v) => handleChange('login_max_failed_attempts', v)}
-                  fallback={0}
-                  min={0}
+                  fallback={5}
+                  min={1}
+                  max={5}
                   size="small"
-                  helperText={t('compliance.maxFailedHelper')}
-                  inputProps={{ min: 0 }}
+                  helperText={en ? '1–5 failures in a row lock the account' : '1~5회 — 연속으로 틀리면 계정 잠금 (성공하기 전까지 누적)'}
+                  inputProps={{ min: 1, max: 5 }}
                 />
                 <NumericTextField
                   type="number"
                   label={t('compliance.lockoutDuration')}
                   value={form.login_lockout_duration_minutes}
                   onChange={(v) => handleChange('login_lockout_duration_minutes', v)}
-                  fallback={0}
-                  min={0}
+                  fallback={15}
+                  min={5}
+                  max={1440}
                   size="small"
-                  helperText={t('compliance.lockoutHelper')}
-                  inputProps={{ min: 0 }}
+                  helperText={en ? '5–1440 minutes' : '5~1440분'}
+                  inputProps={{ min: 5, max: 1440 }}
                 />
                 {/* ProxCenter v1.4.12: IP 별 실패 제한, 앞단 프록시 수(클라이언트 IP 판별) */}
                 <NumericTextField
@@ -384,6 +391,7 @@ function AccessIpsCard({ en }: { en: boolean }) {
   const [rows, setRows] = useState<AccessIp[] | null>(null)
   const [yourIp, setYourIp] = useState<string | null>(null)
   const [max, setMax] = useState(20)
+  const [enforced, setEnforced] = useState(true)
   const [ip, setIp] = useState('')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
@@ -397,6 +405,7 @@ function AccessIpsCard({ en }: { en: boolean }) {
       setRows(j.data.ips || [])
       setYourIp(j.data.yourIp || null)
       setMax(j.data.max || 20)
+      setEnforced(j.data.enforced !== false)
     } catch (e: any) {
       setMsg({ type: 'error', text: e?.message || 'Error' })
       setRows([])
@@ -447,8 +456,8 @@ function AccessIpsCard({ en }: { en: boolean }) {
         <Divider sx={{ mb: 2 }} />
         <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
           {en
-            ? `When the list is not empty, sign-in (password, LDAP, SSO) and every request are only accepted from these addresses. Single IP addresses only (no range or wildcard), up to ${max}. Saved on its own, separately from the Save button below.`
-            : `목록이 있으면 이 IP 에서만 로그인(아이디·비밀번호, LDAP, SSO)과 접속을 받습니다. 비어 있으면 제한 없음. IP 주소 하나씩만(범위·대역·와일드카드 안 됨), 최대 ${max}개. 아래 저장 버튼과 따로 바로 저장됩니다.`}
+            ? `Only these administrator terminals can reach MOAVI (sign-in page, screens and API). At least one must stay registered. Single IP addresses only (no range, wildcard or 0.0.0.0), up to ${max}. Saved on its own, separately from the Save button below.`
+            : `이 관리용 단말기 IP 에서만 MOAVI 에 접속할 수 있습니다 (로그인 화면·모든 화면·API). 최소 1개는 남아 있어야 합니다. IP 주소 하나씩만(범위·대역·와일드카드·0.0.0.0 안 됨), 최대 ${max}개. 아래 저장 버튼과 따로 바로 저장됩니다.`}
         </Typography>
         {msg && <Alert severity={msg.type} onClose={() => setMsg(null)} sx={{ mb: 2 }}>{msg.text}</Alert>}
         {rows === null ? (
@@ -457,7 +466,9 @@ function AccessIpsCard({ en }: { en: boolean }) {
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {rows.length === 0 && (
               <Typography variant='body2' color='text.secondary'>
-                {en ? 'No restriction — every address can sign in.' : '등록된 IP 없음 — 모든 IP 에서 로그인할 수 있습니다.'}
+                {enforced
+                  ? (en ? 'Nothing registered — every access is blocked.' : '등록된 IP 없음 — 모든 접속이 차단됩니다.')
+                  : (en ? 'Not started yet — the IP of the next administrator sign-in is registered automatically.' : '아직 시작 전 — 다음 관리자 로그인의 IP 가 자동으로 등록됩니다.')}
               </Typography>
             )}
             {rows.map((r) => (
@@ -466,7 +477,7 @@ function AccessIpsCard({ en }: { en: boolean }) {
                 <Typography variant='body2' color='text.secondary' sx={{ flex: 1 }}>{r.note}</Typography>
                 <IconButton
                   size='small'
-                  disabled={saving}
+                  disabled={saving || rows.length <= 1}
                   aria-label={en ? 'Remove' : '빼기'}
                   title={en ? 'Remove' : '빼기'}
                   onClick={() => save(rows.filter((x) => x.ip !== r.ip))}

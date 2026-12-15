@@ -292,6 +292,13 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  // MOAVI: 접속 허용 IP (국가용 2.3.1) — 등록한 관리용 단말기 IP 에서만 모든 요청 (lib/moavi/auth/national.ts)
+  {
+    const { accessGate } = await import('@/lib/moavi/auth/national')
+    const moaviDenied = await accessGate(request)
+    if (moaviDenied) return moaviDenied as any
+  }
+
   // === NORMAL MODE (existing behavior) ===
 
   const isApiPath = pathname.startsWith('/api/')

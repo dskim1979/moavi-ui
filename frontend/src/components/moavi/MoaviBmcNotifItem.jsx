@@ -19,7 +19,7 @@ export function moaviBmcNotifications(resp) {
     id: a.id,
     message: a.message,
     severity: a.severity === 'crit' ? 'crit' : 'warn',
-    source: a.kind === 'vm' ? 'VM' : a.kind === 'disk' ? 'DISK' : 'BMC',   // 출처 — VM 상태 감시 'VM', 노드 디스크(SMART) 'DISK'
+    source: a.kind === 'vm' ? 'VM' : a.kind === 'disk' ? 'DISK' : a.kind === 'security' ? 'SEC' : 'BMC',   // 출처 — VM 상태 감시 'VM', 노드 디스크(SMART) 'DISK', 로그인 잠금 'SEC'
     server: a.server,
     node: a.node,
     connId: a.connId,
@@ -42,6 +42,7 @@ export default function MoaviBmcNotifItem({ notif, timeAgo, onOpen }) {
   // 등록한 노드가 클러스터에 없으면(이름 오타 등) 노드 화면 대신 BMC 설정으로
   const isVm = notif.kind === 'vm'
   const isDisk = notif.kind === 'disk'
+  const isSec = notif.kind === 'security'
   const href = notif.href ? notif.href : notif.node && notif.connId && notif.nodeOk
     ? `/infrastructure/inventory?selectType=node&selectId=${notif.connId}:${notif.node}`
     : '/settings?tab=hardware'
@@ -51,7 +52,7 @@ export default function MoaviBmcNotifItem({ notif, timeAgo, onOpen }) {
       <Box sx={{ whiteSpace: 'pre-line' }}>
         {`${notif.message}
 
-${isVm ? (en ? 'VM monitoring — stopped without an administrator action; clears when the VM is started again' : 'VM 상태 감시 — 관리자 작업 없이 꺼짐. 다시 켜면 자동으로 사라집니다') : isDisk ? (en ? 'Disk monitoring (SMART, life left) — clears automatically when back to normal' : '디스크 감시 (SMART·남은 수명) — 정상으로 돌아오면 자동으로 사라집니다') : (en ? 'Hardware (BMC) monitoring — clears automatically when back to normal' : '하드웨어(BMC) 감시 — 정상으로 돌아오면 자동으로 사라집니다')}${notif.ack ? `\n${ackText(notif.ack, en)}` : ''}`}
+${isSec ? (en ? 'Sign-in lockout — stays until acknowledged; unlock or check under Settings > Security policy' : '로그인 잠금 — 확인할 때까지 남습니다. 설정 > 보안 정책에서 잠금 해제·감사 로그 확인') : isVm ? (en ? 'VM monitoring — stopped without an administrator action; clears when the VM is started again' : 'VM 상태 감시 — 관리자 작업 없이 꺼짐. 다시 켜면 자동으로 사라집니다') : isDisk ? (en ? 'Disk monitoring (SMART, life left) — clears automatically when back to normal' : '디스크 감시 (SMART·남은 수명) — 정상으로 돌아오면 자동으로 사라집니다') : (en ? 'Hardware (BMC) monitoring — clears automatically when back to normal' : '하드웨어(BMC) 감시 — 정상으로 돌아오면 자동으로 사라집니다')}${notif.ack ? `\n${ackText(notif.ack, en)}` : ''}`}
       </Box>
     }>
       <Box
@@ -62,7 +63,7 @@ ${isVm ? (en ? 'VM monitoring — stopped without an administrator action; clear
         onClick={() => onOpen(href)}
       >
         <ListItemIcon sx={{ minWidth: 36 }}>
-          <i className={isVm ? 'ri-computer-line' : isDisk ? 'ri-hard-drive-2-line' : 'ri-server-line'} style={{ color: `var(--mui-palette-${color}-main)`, fontSize: 20 }} />
+          <i className={isSec ? 'ri-shield-keyhole-line' : isVm ? 'ri-computer-line' : isDisk ? 'ri-hard-drive-2-line' : 'ri-server-line'} style={{ color: `var(--mui-palette-${color}-main)`, fontSize: 20 }} />
         </ListItemIcon>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant='body2' sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.8rem' }}>

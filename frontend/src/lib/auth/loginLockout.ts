@@ -148,7 +148,8 @@ export async function recordLoginFailure(
   provider: LockoutProvider,
   now = new Date(),
 ): Promise<LockoutKind[]> {
-  const windowStart = new Date(now.getTime() - policy.durationMs)
+  // MOAVI: 실패는 로그인에 성공하기 전까지 누적 (국가용 1.2.1) — 잠금 시간이 아니라 하루 안의 연속 실패
+  const windowStart = new Date(now.getTime() - Math.max(STALE_ROW_MS, policy.durationMs))
   const locked: LockoutKind[] = []
 
   for (const { kind, key } of subjects(account, ip, policy)) {

@@ -1,7 +1,9 @@
-// MOAVI 접속 허용 IP (설정 > 보안 정책) — 국가용 보안요구사항 '관리용 단말 IP 제한'
-//  목록이 있으면 목록의 IP 에서만 로그인·접속 (아이디·비밀번호, LDAP, SSO 모두). 비어 있으면 제한 없음
-//  단일 IP 만(범위·대역·와일드카드 안 됨). 저장하는 사람의 지금 IP 가 목록에 없으면 저장 거절(스스로 잠기지 않게)
-//  잘못 막혔을 때: cd /opt/moavi && docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c "DELETE FROM moavi_access_ips"'
+// MOAVI 접속 허용 IP (설정 > 보안 정책) — 국가용 공통보안요구사항 2.3.1 '관리용 단말기 IP 제한'
+//  등록한 IP 에서만 모든 요청 (proxy.ts 관문 — 로그인 화면·API 포함). 등록이 없으면 모두 차단이라 빈 목록은 저장할 수 없음
+//  새 설치는 설치 마법사 접속 IP, 업그레이드한 설치는 첫 관리자 로그인 IP 가 자동 등록됨 (lib/moavi/auth/national.ts)
+//  단일 IP 만(범위·대역·와일드카드·0.0.0.0 안 됨). 저장하는 사람의 지금 IP 가 목록에 없으면 저장 거절(스스로 잠기지 않게)
+//  잘못 막혔을 때(서버 콘솔): cd /opt/moavi && docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c "DELETE FROM moavi_access_ip_state"'
+//   → 30초 안에 제한이 풀리고, 다음 관리자 로그인의 IP 가 자동 등록되면서 다시 시행
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/access-ips/ 로 복사합니다.
 
 import { NextResponse } from "next/server"
@@ -11,7 +13,7 @@ import { audit } from "@/lib/audit"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { pick, requestIsEnglish } from "@/lib/moavi/i18n"
 import {
-  ACCESS_IP_MAX, clientIpOf, listAccessIps, normalizeIp, saveAccessIps, validateAccessIps, type AccessIp,
+  ACCESS_IP_MAX, accessIpEnforced, clientIpOf, listAccessIps, normalizeIp, saveAccessIps, validateAccessIps, type AccessIp,
 } from "@/lib/moavi/auth/national"
 
 export const runtime = "nodejs"
@@ -20,7 +22,7 @@ export const dynamic = "force-dynamic"
 export async function GET(req: Request) {
   const denied = await checkPermission(PERMISSIONS.ADMIN_COMPLIANCE)
   if (denied) return denied
-  return NextResponse.json({ data: { ips: await listAccessIps(), yourIp: await clientIpOf(req), max: ACCESS_IP_MAX } })
+  return NextResponse.json({ data: { ips: await listAccessIps(), yourIp: await clientIpOf(req), max: ACCESS_IP_MAX, enforced: await accessIpEnforced() } })
 }
 
 async function handlePut(req: Request) {
@@ -45,7 +47,13 @@ async function handlePut(req: Request) {
     return true
   })
 
-  if (unique.length) {
+  if (!unique.length) {
+    return NextResponse.json({
+      error: t("최소 1개는 등록해야 합니다 (등록이 없으면 모든 접속이 차단됩니다)", "Keep at least one address (with none, every access is blocked)"),
+      code: "E_EMPTY",
+    }, { status: 400 })
+  }
+  {
     const mine = normalizeIp(await clientIpOf(req))
     if (!mine) {
       return NextResponse.json({
@@ -66,7 +74,7 @@ async function handlePut(req: Request) {
   }
 
   const before = await listAccessIps()
-  await saveAccessIps(unique)
+  await saveAccessIps(unique, String((await (await import("next-auth")).getServerSession((await import("@/lib/auth/config")).authOptions))?.user?.email || ""))
   await audit({
     action: "update",
     category: "security",

@@ -20,6 +20,7 @@ import { createSession, evaluateSession, revokeSession, touchSession } from "./s
 import { sessionDurations } from "./durations"
 import { isPastPolicyTimeout } from "@/lib/moavi/auth/session" // MOAVI: 보안 정책 세션 시간 제한
 import { checkLoginIp, enforceConcurrentSessions, IP_DENIED_MESSAGE, requestIpAllowed } from "@/lib/moavi/auth/national" // MOAVI: 국가용 보안요구사항
+import { auditSessionReuse, sessionIdleExpired } from "@/lib/moavi/auth/national" // MOAVI: 국가용 6.1.1·1.4.1
 import { beginLoginAttempt } from "./loginLockout"
 import { withTotpThrottle } from "./totpThrottle"
 import { isServiceAccountEmail } from "@/lib/service-accounts"
@@ -244,6 +245,9 @@ export const authOptions: NextAuthOptions = {
         }
 
         if (!user.enabled) {
+          // MOAVI: 비활성 계정도 비밀번호를 확인한 뒤 같은 문구로 (응답 시간으로 계정 상태를 알 수 없게, 국가용 1.5.2)
+          if (user.password) await verifyPassword(credentials.password, user.password)
+          else await burnPasswordCheck(credentials.password)
           await logFailure("Account disabled", user.password ? "account" : "ip")
           throw new Error("Invalid credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음
         }
@@ -906,6 +910,7 @@ export const authOptions: NextAuthOptions = {
         // Cast: tsconfig has strict:false, which disables discriminated-union
         // narrowing, so `verdict.reason` does not typecheck on its own.
         const { reason } = verdict as { alive: false; reason: string }
+        if (reason === 'revoked') await auditSessionReuse(sid, token.id as string) // MOAVI: 끊긴 세션 재사용 감사 (국가용 1.4.1)
         throw new Error(`Session not valid: ${reason}`)
       }
 
@@ -914,6 +919,10 @@ export const authOptions: NextAuthOptions = {
       try {
         moaviTimedOut = await isPastPolicyTimeout(ctx.session?.lastSeenAt, ctx.tenantId)
       } catch {}
+      // MOAVI: 국가용 6.1.1 — 사용자 입력(화면 알림) 기준 무활동, 세션당 한 번 감사 session_timeout
+      if (!moaviTimedOut) {
+        try { moaviTimedOut = await sessionIdleExpired(sid, ctx.session, ctx.tenantId) } catch {}
+      }
       if (moaviTimedOut) throw new Error('Session not valid: idle')
 
       // MOAVI: 접속 허용 IP — 로그인 뒤 다른 IP 에서 같은 세션을 쓰면 거절

@@ -104,7 +104,7 @@ async function handlePost(req: Request) {
       )
     }
 
-    // MOAVI: 국가용 비밀번호 규칙 (9자 이상, 영문 대·소문자·숫자·특수문자 중 3종류 이상, 아이디·반복·순서 금지)
+    // MOAVI: 국가용 비밀번호 규칙 (9자 이상, 영문 대·소문자·숫자·특수문자 모두, 아이디·반복·순서 금지)
     const moaviPwError = await newPasswordError({ password: String(password), identifiers: [email], en: requestIsEnglish(req) })
     if (moaviPwError) {
       return NextResponse.json({ error: moaviPwError }, { status: 400 })

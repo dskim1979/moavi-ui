@@ -156,6 +156,8 @@ async function main() {
   const makeRequestListener = (secure) => async (req, res) => {
     try {
       const pathname = (req.url || '/').split('?')[0]
+      // MOAVI: 소켓 상대 주소 — 접속 허용 IP(국가용 2.3.1)가 앞단 프록시 없이도 클라이언트 IP 를 알게. 클라이언트가 보낸 값은 덮어씀
+      req.headers['x-moavi-peer'] = req.socket?.remoteAddress || ''
 
       const isExempt =
         pathname.startsWith(ACME_PREFIX) ||
