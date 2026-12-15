@@ -115,16 +115,28 @@ export function passwordProblemText(problems: PasswordProblem[], en = false): st
 
 // ─────────────────────────────── ② 비밀번호 이력 ───────────────────────────────
 
+/** 표 만들기 — proxy 와 API 경로가 모듈을 따로 가져 같은 표를 동시에 만들 수 있음.
+ *  그때 나는 중복 오류(23505 pg_type, 42P07)는 다른 쪽이 먼저 만든 것이므로 한 번 더 확인하고 넘어감 */
+async function ddl(sql: string): Promise<void> {
+  try {
+    await prisma.$executeRawUnsafe(sql)
+  } catch (e: any) {
+    const msg = String(e?.message ?? e)
+    if (!/23505|42P07|already exists|duplicate key/.test(msg)) throw e
+    await prisma.$executeRawUnsafe(sql)
+  }
+}
+
 let historyReady: Promise<void> | null = null
 function ensureHistoryTable(): Promise<void> {
   if (!historyReady) {
     historyReady = (async () => {
-      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS moavi_password_history (
+      await ddl(`CREATE TABLE IF NOT EXISTS moavi_password_history (
         user_id text NOT NULL,
         hash text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now()
       )`)
-      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS moavi_password_history_user ON moavi_password_history (user_id, created_at DESC)`)
+      await ddl(`CREATE INDEX IF NOT EXISTS moavi_password_history_user ON moavi_password_history (user_id, created_at DESC)`)
     })().catch((e) => { historyReady = null; throw e })
   }
   return historyReady
@@ -199,7 +211,7 @@ async function auditSafe(entry: Record<string, any>): Promise<void> {
 let eventsReady: Promise<void> | null = null
 function ensureEventsTable(): Promise<void> {
   if (!eventsReady) {
-    eventsReady = prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS moavi_session_events (
+    eventsReady = ddl(`CREATE TABLE IF NOT EXISTS moavi_session_events (
       sid text NOT NULL,
       kind text NOT NULL,
       at timestamptz NOT NULL DEFAULT now(),
@@ -305,7 +317,7 @@ export async function auditSessionReuse(sid: string | null | undefined, userId: 
 let activityReady: Promise<void> | null = null
 function ensureActivityTable(): Promise<void> {
   if (!activityReady) {
-    activityReady = prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS moavi_session_activity (
+    activityReady = ddl(`CREATE TABLE IF NOT EXISTS moavi_session_activity (
       sid text PRIMARY KEY,
       at timestamptz NOT NULL DEFAULT now()
     )`).then(() => undefined).catch((e) => { activityReady = null; throw e })
@@ -371,13 +383,13 @@ let accessReady: Promise<void> | null = null
 function ensureAccessTable(): Promise<void> {
   if (!accessReady) {
     accessReady = (async () => {
-      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS moavi_access_ips (
+      await ddl(`CREATE TABLE IF NOT EXISTS moavi_access_ips (
         ip text PRIMARY KEY,
         note text NOT NULL DEFAULT '',
         created_at timestamptz NOT NULL DEFAULT now()
       )`)
       // 행이 있으면 '시행 중' — 없으면 아직 시작 전(업그레이드한 설치): 첫 관리자 로그인 IP 를 등록하면서 시작
-      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS moavi_access_ip_state (
+      await ddl(`CREATE TABLE IF NOT EXISTS moavi_access_ip_state (
         id int PRIMARY KEY CHECK (id = 1),
         started_at timestamptz NOT NULL DEFAULT now(),
         started_by text NOT NULL DEFAULT ''
