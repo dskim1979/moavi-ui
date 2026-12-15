@@ -283,6 +283,16 @@ async function handlePatch(req: Request, ctx: { params: Promise<{ id: string }> 
     }
 
     // Re-detect Ceph when connection details change (baseUrl, apiToken, insecureTLS)
+    // MOAVI: 국가용 ③ — 주소를 저장할 때 서버 인증서 확인 (등록과 같은 관문)
+    if (data.baseUrl !== undefined) {
+      const cur = await prisma.connection.findUnique({ where: { id }, select: { type: true, name: true } })
+      const tlsGate = await (await import("@/lib/moavi/peertls/gate")).connectionTlsGate({
+        url: data.baseUrl, type: cur?.type, fingerprint: (rawBody as any)?.tlsFingerprint, connectionId: id, label: data.name ?? cur?.name ?? null,
+        en: (await import("@/lib/moavi/i18n")).requestIsEnglish(req),
+      })
+      if (tlsGate) return tlsGate
+    }
+
     if (data.baseUrl !== undefined || data.apiTokenEnc !== undefined || data.insecureTLS !== undefined) {
       const existing = await prisma.connection.findUnique({
         where: { id },
@@ -438,6 +448,9 @@ async function handleDelete(_req: Request, ctx: { params: Promise<{ id: string }
     await forgetHostKeysOf(hostKeyHosts).catch((e: any) => {
       console.error(`[connections] host key cleanup after deleting ${id} failed:`, e?.message || e)
     })
+
+    // MOAVI: 국가용 ③ — 이 연결의 고정 서버 인증서도 지움 (다시 등록하면 다시 확인)
+    await (async () => { const g = await import("@/lib/moavi/peertls/gate"); await (await import("@/lib/moavi/peertls/trust")).forgetConnection(id, await g.sessionEmail() || "unknown") })().catch(() => {})
 
     // Invalidate caches after deletion
     invalidateConnectionCache(id)

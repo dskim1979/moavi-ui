@@ -2,7 +2,8 @@
 
 // MOAVI: 설정 > 보안 정책 — 컴플라이언스 화면(한국형에서 제외)의 '정책' 탭을 옮겨 옴
 //  비밀번호·세션·로그인 잠금·감사 로그 보관·2단계 인증 (저장: /api/v1/compliance/policies, 실제 적용은 기존 로직)
-//  국가용 보안요구사항(보안기능 확인서): '국가용 기준 적용' 버튼, 기준에 못 미치는 값 안내, 접속 허용 IP(/api/v1/moavi/access-ips)
+//  국가용 보안요구사항(보안기능 확인서): '국가용 기준 적용' 버튼, 기준에 못 미치는 값 안내, 접속 허용 IP(/api/v1/moavi/access-ips),
+//  서버 인증서(/api/v1/moavi/peer-tls — 외부 서버 지문 고정·승인, 기관 CA 등록)
 //  비밀번호 9자·4종류는 이 값과 상관없이 서버가 항상 지킴, 각 값은 국가용 범위 안에서만 저장됨 (lib/moavi/auth/national.ts)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -18,6 +19,7 @@ import { CardsSkeleton } from '@/components/skeletons'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { useSecurityPolicies } from '@/hooks/useHardeningChecks'
 import LoginLockoutsCard from '@/components/compliance/LoginLockoutsCard' // ProxCenter v1.4.12: 잠긴 계정·IP
+import PeerTlsCard from '@/components/moavi/PeerTlsCard'
 
 export default function SecurityPolicyTab() {
   const en = useLocale() === 'en'
@@ -341,6 +343,7 @@ function PoliciesTab() {
 
       {/* MOAVI: 접속 허용 IP (따로 저장) */}
       <AccessIpsCard en={en} />
+      <PeerTlsCard en={en} />{/* 국가용 ③ 외부 서버 인증서 (components/moavi/PeerTlsCard) */}
 
       {/* Save button */}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>

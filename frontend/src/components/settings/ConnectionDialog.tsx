@@ -59,6 +59,7 @@ import LogCollectionTab from './connection/LogCollectionTab'
 import { isZeroRateLimitValid, ZERO_RATE_LIMIT_MAX_MBPS } from '@/lib/migration/warm/zero-rate'
 import ZeroRateSlider from '@/components/migration/ZeroRateSlider'
 import CopyRateLimitField from '@/components/migration/CopyRateLimitField'
+import TlsTrustPrompt, { type TlsPrompt } from '@/components/moavi/TlsTrustPrompt' // MOAVI: 국가용 ③
 import { DEFAULT_INTEGRITY_SETTINGS, INTEGRITY_REGION_COUNT_MAX, INTEGRITY_REGION_SIZE_MIB_MAX, estimateIntegritySecondsPerDisk, integritySettingsFromConnection } from '@/lib/migration/integrity-settings'
 import { MIGRATION_LIMIT_MAX, MIGRATION_PARALLEL_DEFAULT, MIGRATION_PER_NODE_DEFAULT, MIGRATION_PER_SOURCE_HOST_DEFAULT } from '@/lib/migration/migration-limits'
 import { SYNC_INTERVAL_DEFAULT_SEC, SYNC_INTERVAL_STEPS_SEC, formatSyncInterval, syncIntervalStepIndex } from '@/lib/migration/warm/sync-interval'
@@ -241,6 +242,7 @@ export default function ConnectionDialog({
   const [mspTenants, setMspTenants] = useState<{ id: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tlsPrompt, setTlsPrompt] = useState<TlsPrompt | null>(null) // MOAVI: 국가용 ③ 서버 인증서 확인
   const [showSshKey, setShowSshKey] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [tokenId, setTokenId] = useState('')
@@ -549,7 +551,7 @@ export default function ConnectionDialog({
     }
   }
 
-  const handleSave = async () => {
+  const handleSave = async (trustFp?: unknown) => { // MOAVI: 국가용 ③ trustFp = 관리자가 확인한 서버 인증서 지문
     // Validation
     if (!form.name.trim()) {
       setError(t('settings.errorNameRequired'))
@@ -659,10 +661,12 @@ export default function ConnectionDialog({
     setError(null)
 
     try {
-      await onSave(finalForm)
+      await onSave(typeof trustFp === 'string' ? ({ ...finalForm, tlsFingerprint: trustFp } as any) : finalForm) // MOAVI: 국가용 ③
+      setTlsPrompt(null)
       onClose()
     } catch (e: any) {
-      setError(e.message || 'Error saving connection')
+      if (e?.body?.code === 'TLS_UNTRUSTED' && e.body.tls) { setTlsPrompt(e.body.tls); setError(null) } // MOAVI: 국가용 ③
+      else setError(e.message || 'Error saving connection')
     } finally {
       setSaving(false)
     }
@@ -753,6 +757,7 @@ export default function ConnectionDialog({
             {error}
           </Alert>
         )}
+        {tlsPrompt && <TlsTrustPrompt tls={tlsPrompt} busy={saving} onTrust={() => handleSave(tlsPrompt.fingerprint)} onCancel={() => setTlsPrompt(null)} />}{/* MOAVI: 국가용 ③ */}
 
         <Box role="tabpanel" hidden={currentTab !== 'general'} sx={{ pt: 1 }}>
 
@@ -978,16 +983,7 @@ export default function ConnectionDialog({
           />
         )}
 
-        <FormControlLabel
-          sx={{ mt: 2 }}
-          control={
-            <Switch
-              checked={form.insecureTLS}
-              onChange={e => handleChange('insecureTLS', e.target.checked)}
-            />
-          }
-          label={t('settings.ignoreTlsErrors')}
-        />
+        {/* MOAVI: 국가용 ③ — 'TLS 인증서 오류 무시' 없음. 자체 서명 인증서는 저장할 때 지문을 확인해 고정 */}
 
         {!isExternalHypervisor && (
           <FormControlLabel

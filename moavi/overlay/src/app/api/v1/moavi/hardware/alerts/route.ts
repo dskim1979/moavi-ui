@@ -64,6 +64,8 @@ async function visibleAlerts(req: Request) {
     security = await (await import("@/lib/moavi/auth/national")).securityLockAlerts(en).catch(() => [])
     // 저장 공간 경고·감사기록 저장 실패 (국가용 7.4.1·7.5.1, lib/moavi/audit/storage)
     security = security.concat((await import("@/lib/moavi/audit/storage")).storageAlerts(en))
+    // 신뢰할 수 없는 서버 인증서(연결 거부)·자동 고정 확인 필요 (국가용 ③, lib/moavi/peertls)
+    security = security.concat(await (await import("@/lib/moavi/peertls/trust")).tlsTrustAlerts(en).catch(() => []))
   }
   const withIds = (list: any[]) => list.map(a => ({ ...a, id: `bmc-${a.bmcId}-${a.metric}`, fingerprint: `moavi-sec-${a.metric}`, silenced: false, silencedUntil: null }))
   // 하드웨어·VM 상태 화면은 모든 판 무료, 알림 종으로 알려 주는 것은 스탠다드부터 (MOAVI 라이선스 기능 alerts)

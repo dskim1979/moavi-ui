@@ -157,3 +157,31 @@ describe("실제 TLS 서버", () => {
     })
   })
 })
+
+describe("등록 관문 (gate.ts)", () => {
+  it("신뢰 안 된 인증서면 409 TLS_UNTRUSTED 와 인증서 정보, 지문을 확인해 다시 보내면 고정하고 통과", async () => {
+    const { connectionTlsGate } = await import("./gate")
+    const url = `https://127.0.0.1:${port}`
+    const first = await connectionTlsGate({ url, type: "pve", label: "새 PVE" })
+    expect(first?.status).toBe(409)
+    const body = await first!.json()
+    expect(body.code).toBe("TLS_UNTRUSTED")
+    expect(body.tls.fingerprint).toBe(certInfoFromPem(certPem).fingerprint)
+    expect(body.tls.pinned).toBeNull()
+
+    const wrong = await connectionTlsGate({ url, type: "pve", fingerprint: "AB".repeat(32) })
+    expect(wrong?.status).toBe(409)
+    expect(db.pins.size).toBe(0)
+
+    expect(await connectionTlsGate({ url, type: "pve", fingerprint: body.tls.fingerprint, label: "새 PVE" })).toBeNull()
+    expect(db.pins.get(`127.0.0.1:${port}`)?.fingerprint).toBe(body.tls.fingerprint)
+    expect(db.audits.some((a) => a.action === "tls_pin_confirm")).toBe(true)
+    // 고정한 뒤에는 묻지 않음
+    expect(await connectionTlsGate({ url, type: "pve" })).toBeNull()
+  })
+  it("http 주소·읽을 수 없는 서버는 관문에서 막지 않음 (원래 등록 검사가 처리)", async () => {
+    const { connectionTlsGate } = await import("./gate")
+    expect(await connectionTlsGate({ url: "http://127.0.0.1:1", type: "xcpng" })).toBeNull()
+    expect(await connectionTlsGate({ url: "https://127.0.0.1:1", type: "pve" })).toBeNull()
+  })
+})

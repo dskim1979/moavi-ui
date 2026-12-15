@@ -4537,6 +4537,58 @@ n6("src/app/api/v1/hyperv/[id]/vms/[vmid]/route.test.ts", [
     ("    ['https://hv01.lab.local/', 'hv01.lab.local', false, true],",
      "    ['https://hv01.lab.local/', 'hv01.lab.local', true, true], // MOAVI: 국가용 ③ — 검증 설정이 있어도 HTTPS 그대로"),
 ])
+# 등록·수정 때 서버 인증서 확인 (lib/moavi/peertls/gate.ts) — 신뢰 안 된 인증서면 409 TLS_UNTRUSTED, 등록 창이 지문을 보여 주고 확인받음
+n6("src/app/api/v1/connections/route.ts", [
+    ("    // Validate PVE credentials before saving + auto-detect Ceph\n",
+     "    // MOAVI: 국가용 ③ — 저장 전에 서버 인증서 확인 (공인·등록 CA 아니면 관리자가 지문을 확인해 고정)\n"
+     "    {\n"
+     "      const tlsGate = await (await import(\"@/lib/moavi/peertls/gate\")).connectionTlsGate({\n"
+     "        url: data.baseUrl || baseUrl, type, fingerprint: (rawBody as any)?.tlsFingerprint, label: name,\n"
+     "        en: (await import(\"@/lib/moavi/i18n\")).requestIsEnglish(req),\n"
+     "      })\n"
+     "      if (tlsGate) return tlsGate\n"
+     "    }\n\n"
+     "    // Validate PVE credentials before saving + auto-detect Ceph\n"),
+    ("    // Notify orchestrator to reload connections immediately\n    if (type === 'pve') {\n      orchestratorFetch",
+     "    // MOAVI: 국가용 ③ — 고정한 지문에 이 연결을 붙임 (연결 삭제 때 같이 지움)\n"
+     "    await (await import(\"@/lib/moavi/peertls/gate\")).attachPinToConnection((created as any).baseUrl || baseUrl, type, created.id, created.name)\n\n"
+     "    // Notify orchestrator to reload connections immediately\n    if (type === 'pve') {\n      orchestratorFetch"),
+])
+n6("src/app/api/v1/connections/[id]/route.ts", [
+    ("    if (data.baseUrl !== undefined || data.apiTokenEnc !== undefined || data.insecureTLS !== undefined) {\n      const existing = await prisma.connection.findUnique({",
+     "    // MOAVI: 국가용 ③ — 주소를 저장할 때 서버 인증서 확인 (등록과 같은 관문)\n"
+     "    if (data.baseUrl !== undefined) {\n"
+     "      const cur = await prisma.connection.findUnique({ where: { id }, select: { type: true, name: true } })\n"
+     "      const tlsGate = await (await import(\"@/lib/moavi/peertls/gate\")).connectionTlsGate({\n"
+     "        url: data.baseUrl, type: cur?.type, fingerprint: (rawBody as any)?.tlsFingerprint, connectionId: id, label: data.name ?? cur?.name ?? null,\n"
+     "        en: (await import(\"@/lib/moavi/i18n\")).requestIsEnglish(req),\n"
+     "      })\n"
+     "      if (tlsGate) return tlsGate\n"
+     "    }\n\n"
+     "    if (data.baseUrl !== undefined || data.apiTokenEnc !== undefined || data.insecureTLS !== undefined) {\n      const existing = await prisma.connection.findUnique({"),
+    ("    // Invalidate caches after deletion\n",
+     "    // MOAVI: 국가용 ③ — 이 연결의 고정 서버 인증서도 지움 (다시 등록하면 다시 확인)\n"
+     "    await (async () => { const g = await import(\"@/lib/moavi/peertls/gate\"); await (await import(\"@/lib/moavi/peertls/trust\")).forgetConnection(id, await g.sessionEmail() || \"unknown\") })().catch(() => {})\n\n"
+     "    // Invalidate caches after deletion\n"),
+])
+# 등록 창: 'TLS 인증서 오류 무시' 스위치 없앰, 409 TLS_UNTRUSTED 면 인증서 확인 상자
+n6("src/components/settings/ConnectionDialog.tsx", [
+    ("  const [error, setError] = useState<string | null>(null)\n",
+     "  const [error, setError] = useState<string | null>(null)\n  const [tlsPrompt, setTlsPrompt] = useState<TlsPrompt | null>(null) // MOAVI: 국가용 ③ 서버 인증서 확인\n"),
+    ("  const handleSave = async () => {\n",
+     "  const handleSave = async (trustFp?: unknown) => { // MOAVI: 국가용 ③ trustFp = 관리자가 확인한 서버 인증서 지문\n"),
+    ("    try {\n      await onSave(finalForm)\n      onClose()\n    } catch (e: any) {\n      setError(e.message || 'Error saving connection')\n    } finally {",
+     "    try {\n      await onSave(typeof trustFp === 'string' ? ({ ...finalForm, tlsFingerprint: trustFp } as any) : finalForm) // MOAVI: 국가용 ③\n      setTlsPrompt(null)\n      onClose()\n    } catch (e: any) {\n      if (e?.body?.code === 'TLS_UNTRUSTED' && e.body.tls) { setTlsPrompt(e.body.tls); setError(null) } // MOAVI: 국가용 ③\n      else setError(e.message || 'Error saving connection')\n    } finally {"),
+    ("            {error}\n          </Alert>\n        )}\n",
+     "            {error}\n          </Alert>\n        )}\n        {tlsPrompt && <TlsTrustPrompt tls={tlsPrompt} busy={saving} onTrust={() => handleSave(tlsPrompt.fingerprint)} onCancel={() => setTlsPrompt(null)} />}{/* MOAVI: 국가용 ③ */}\n"),
+    ("        <FormControlLabel\n          sx={{ mt: 2 }}\n          control={\n            <Switch\n              checked={form.insecureTLS}\n              onChange={e => handleChange('insecureTLS', e.target.checked)}\n            />\n          }\n          label={t('settings.ignoreTlsErrors')}\n        />\n",
+     "        {/* MOAVI: 국가용 ③ — 'TLS 인증서 오류 무시' 없음. 자체 서명 인증서는 저장할 때 지문을 확인해 고정 */}\n"),
+], import_after="import CopyRateLimitField from '@/components/migration/CopyRateLimitField'\n",
+   imp="import TlsTrustPrompt, { type TlsPrompt } from '@/components/moavi/TlsTrustPrompt' // MOAVI: 국가용 ③\n")
+n6("src/app/(dashboard)/settings/page.jsx", [
+    ("      ...(!editingConn?.id && formData.ownerTenantId && { ownerTenantId: formData.ownerTenantId }),\n",
+     "      ...(!editingConn?.id && formData.ownerTenantId && { ownerTenantId: formData.ownerTenantId }),\n      ...(formData.tlsFingerprint && { tlsFingerprint: formData.tlsFingerprint }), // MOAVI: 국가용 ③ 등록 창에서 확인한 서버 인증서 지문\n"),
+])
 # ==== MOAVI-NATIONAL-6-END ====
 
 # ==== MOAVI-BANNER ====

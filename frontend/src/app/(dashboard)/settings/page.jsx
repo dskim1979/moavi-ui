@@ -599,6 +599,7 @@ function ConnectionsTab() {
       ...((addConnType === 'vmware' || addConnType === 'xcpng') && migrationAvailable && { migrationCopyRateLimitPerHostMBps: formData.migrationCopyRateLimitPerHostMBps }),
       // Provider-only create-with-owner: own the connection by an MSP tenant
       ...(!editingConn?.id && formData.ownerTenantId && { ownerTenantId: formData.ownerTenantId }),
+      ...(formData.tlsFingerprint && { tlsFingerprint: formData.tlsFingerprint }), // MOAVI: 국가용 ③ 등록 창에서 확인한 서버 인증서 지문
     }
 
     if (editingConn?.id) {
