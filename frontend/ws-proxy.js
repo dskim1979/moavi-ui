@@ -36,11 +36,35 @@ const INTERNAL_API_URL = `http://localhost:${APP_PORT}`
 // /api/internal/* routes. process.env.APP_SECRET is set by the same
 // .env that backs the rest of the app; without it the consume routes
 // return 500 and no proxy session can be established.
-const INTERNAL_SECRET = process.env.APP_SECRET || ''
-const INTERNAL_HEADERS = {
-  'Content-Type': 'application/json',
-  'X-Internal-Caller': 'proxcenter-ws-proxy',
-  ...(INTERNAL_SECRET ? { 'X-Internal-Secret': INTERNAL_SECRET } : {}),
+// MOAVI: 봉인 값(APP_SECRET_SEALED)을 최종 키(KEK)로 풂 — 형식은 src/lib/moavi/keys/keyring.ts 와 같음 (국가용 8.3.1)
+let moaviInternalSecret = null
+function internalSecret() {
+  if (moaviInternalSecret !== null) return moaviInternalSecret
+  const sealed = process.env.APP_SECRET_SEALED || ''
+  if (!sealed) return (moaviInternalSecret = process.env.APP_SECRET || '')
+  const crypto = require('node:crypto')
+  const src = process.env.MOAVI_KEK_SOURCE || 'file:/run/moavi/kek'
+  const kek = Buffer.from(require('node:fs').readFileSync(src.replace(/^file:/, ''), 'utf8').trim(), 'hex')
+  try {
+    const [iv, tag, data] = sealed.slice(4).split('.').map(p => Buffer.from(p, 'base64'))
+    const d = crypto.createDecipheriv('aes-256-gcm', kek, iv)
+    d.setAAD(Buffer.from('APP_SECRET', 'utf8'))
+    d.setAuthTag(tag)
+    const plain = Buffer.concat([d.update(data), d.final()])
+    moaviInternalSecret = plain.toString('utf8')
+    plain.fill(0)
+  } finally {
+    kek.fill(0)
+  }
+  return moaviInternalSecret
+}
+function internalHeaders() {
+  const secret = internalSecret()
+  return {
+    'Content-Type': 'application/json',
+    'X-Internal-Caller': 'proxcenter-ws-proxy',
+    ...(secret ? { 'X-Internal-Secret': secret } : {}),
+  }
 }
 
 /**
@@ -165,7 +189,7 @@ async function handleWsConnection(clientWs, req) {
     try {
       const sessionRes = await fetch(`${INTERNAL_API_URL}/api/internal/shell/consume`, {
         method: 'POST',
-        headers: INTERNAL_HEADERS,
+        headers: internalHeaders(),
         body: JSON.stringify({ sessionId })
       })
       if (!sessionRes.ok) {
@@ -335,7 +359,7 @@ async function handleWsConnection(clientWs, req) {
     try {
       const r = await fetch(`${INTERNAL_API_URL}/api/internal/spice/consume`, {
         method: 'POST',
-        headers: INTERNAL_HEADERS,
+        headers: internalHeaders(),
         body: JSON.stringify({ sessionId }),
       })
       if (!r.ok) {
@@ -454,7 +478,7 @@ async function handleWsConnection(clientWs, req) {
       // Récupérer les infos de session depuis l'API (internal call via localhost)
       const sessionRes = await fetch(`${INTERNAL_API_URL}/api/internal/console/consume`, {
         method: 'POST',
-        headers: INTERNAL_HEADERS,
+        headers: internalHeaders(),
         body: JSON.stringify({ sessionId })
       })
 
@@ -588,7 +612,7 @@ async function relayVmwareConsole(clientWs, sessionId) {
   try {
     const r = await fetch(`${INTERNAL_API_URL}/api/internal/vmconsole/consume`, {
       method: 'POST',
-      headers: INTERNAL_HEADERS,
+      headers: internalHeaders(),
       body: JSON.stringify({ sessionId }),
     })
     if (!r.ok) {

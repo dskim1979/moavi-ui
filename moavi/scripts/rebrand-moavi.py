@@ -4216,6 +4216,42 @@ patch(FE / "docker-entrypoint.sh", [
      'if [ -z "$ORCHESTRATOR_API_KEY" ] && [ -z "$ORCHESTRATOR_API_KEY_SEALED" ] && [ -f /app/orchestrator_data/.api_key ]; then',
      '[ -z "$ORCHESTRATOR_API_KEY_SEALED" ]'),
 ])
+# 7) ws-proxy.js(콘솔·셸 연결)의 내부 호출 비밀값 — 봉인된 APP_SECRET 을 KEK 로 풀어서 (Next 번들 밖이라 keyring.ts 를 못 씀, 같은 형식)
+patch(FE / "ws-proxy.js", [
+    (r"const INTERNAL_SECRET = process\.env\.APP_SECRET \|\| ''\nconst INTERNAL_HEADERS = \{\n  'Content-Type': 'application/json',\n  'X-Internal-Caller': 'proxcenter-ws-proxy',\n  \.\.\.\(INTERNAL_SECRET \? \{ 'X-Internal-Secret': INTERNAL_SECRET \} : \{\}\),\n\}\n",
+     "// MOAVI: 봉인 값(APP_SECRET_SEALED)을 최종 키(KEK)로 풂 — 형식은 src/lib/moavi/keys/keyring.ts 와 같음 (국가용 8.3.1)\n"
+     "let moaviInternalSecret = null\n"
+     "function internalSecret() {\n"
+     "  if (moaviInternalSecret !== null) return moaviInternalSecret\n"
+     "  const sealed = process.env.APP_SECRET_SEALED || ''\n"
+     "  if (!sealed) return (moaviInternalSecret = process.env.APP_SECRET || '')\n"
+     "  const crypto = require('node:crypto')\n"
+     "  const src = process.env.MOAVI_KEK_SOURCE || 'file:/run/moavi/kek'\n"
+     "  const kek = Buffer.from(require('node:fs').readFileSync(src.replace(/^file:/, ''), 'utf8').trim(), 'hex')\n"
+     "  try {\n"
+     "    const [iv, tag, data] = sealed.slice(4).split('.').map(p => Buffer.from(p, 'base64'))\n"
+     "    const d = crypto.createDecipheriv('aes-256-gcm', kek, iv)\n"
+     "    d.setAAD(Buffer.from('APP_SECRET', 'utf8'))\n"
+     "    d.setAuthTag(tag)\n"
+     "    const plain = Buffer.concat([d.update(data), d.final()])\n"
+     "    moaviInternalSecret = plain.toString('utf8')\n"
+     "    plain.fill(0)\n"
+     "  } finally {\n"
+     "    kek.fill(0)\n"
+     "  }\n"
+     "  return moaviInternalSecret\n"
+     "}\n"
+     "function internalHeaders() {\n"
+     "  const secret = internalSecret()\n"
+     "  return {\n"
+     "    'Content-Type': 'application/json',\n"
+     "    'X-Internal-Caller': 'proxcenter-ws-proxy',\n"
+     "    ...(secret ? { 'X-Internal-Secret': secret } : {}),\n"
+     "  }\n"
+     "}\n",
+     "function internalHeaders()"),
+])
+sub_file(FE / "ws-proxy.js", r"headers: INTERNAL_HEADERS,", "headers: internalHeaders(),")
 # ==== MOAVI-NATIONAL-4-END ====
 
 # ==== MOAVI-BANNER ====
