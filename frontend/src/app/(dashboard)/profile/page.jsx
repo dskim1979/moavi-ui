@@ -297,18 +297,12 @@ return
                 <TextField
                   fullWidth
                   label={t('profilePage.newPassword')}
-                  type={showNewPassword ? 'text' : 'password'}
+                  type='password'
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
                   size='small'
                   InputProps={{
-                    endAdornment: (
-                      <InputAdornment position='end'>
-                        <IconButton size='small' onClick={() => setShowNewPassword(!showNewPassword)}>
-                          <i className={showNewPassword ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                        </IconButton>
-                      </InputAdornment>
-                    ),
+                    endAdornment: undefined, // MOAVI: 비밀번호 보기 버튼 없음 (국가용 1.5.1)
                   }}
                 />
                 <TextField

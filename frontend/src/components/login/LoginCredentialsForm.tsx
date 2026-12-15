@@ -37,6 +37,7 @@ export default function LoginCredentialsForm({
           fullWidth
           label={mt('Email')}
           type='email'
+          inputProps={{ maxLength: 254 }} // MOAVI: 입력 길이 상한
           value={email}
           onChange={e => setEmail(e.target.value)}
           sx={{ mb: 2 }}
@@ -60,7 +61,8 @@ export default function LoginCredentialsForm({
       <TextField
         fullWidth
         label={t('auth.password')}
-        type={isPasswordShown ? 'text' : 'password'}
+        type='password'
+        inputProps={{ maxLength: 128 }} // MOAVI: 입력 길이 상한 (국가용 1.1.1)
         value={password}
         onChange={e => setPassword(e.target.value)}
         onKeyDown={onPasswordKey}
@@ -71,18 +73,7 @@ export default function LoginCredentialsForm({
         required
         disabled={loading}
         InputProps={{
-          endAdornment: (
-            <InputAdornment position='end'>
-              <IconButton
-                size='small'
-                edge='end'
-                onClick={() => setIsPasswordShown(!isPasswordShown)}
-                aria-label={isPasswordShown ? 'Hide password' : 'Show password'}
-              >
-                <i className={isPasswordShown ? 'ri-eye-off-line' : 'ri-eye-line'} />
-              </IconButton>
-            </InputAdornment>
-          ),
+          endAdornment: undefined, // MOAVI: 비밀번호 보기 버튼 없음 (국가용 1.5.1)
         }}
       />
       {capsLock && (

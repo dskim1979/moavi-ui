@@ -29,6 +29,7 @@ import { usePageTitle } from '@/contexts/PageTitleContext'
 import AuditActorCell, { auditActorText, auditActorValueGetter } from '@/components/security/AuditActorCell'
 
 import { toCsv } from './csv'
+import MoaviAuditFilters, { MOAVI_AUDIT_EMPTY, moaviAuditParams } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2
 
 /* --------------------------------
    Constants
@@ -54,6 +55,19 @@ const CATEGORIES = {
 }
 
 const ACTION_KEYS = {
+  // MOAVI: 국가용 보안 사건
+  password_reset: 'audit.actions.passwordReset',
+  session_timeout: 'audit.actions.moaviSessionTimeout',
+  session_duplicate: 'audit.actions.moaviSessionDuplicate',
+  session_reuse_denied: 'audit.actions.moaviSessionReuseDenied',
+  access_denied: 'audit.actions.moaviAccessDenied',
+  access_ip_registered: 'audit.actions.moaviAccessIpRegistered',
+  lock_notification: 'audit.actions.moaviLockNotification',
+  security_policy_migrated: 'audit.actions.moaviPolicyMigrated',
+  storage_threshold: 'audit.actions.moaviStorageThreshold',
+  storage_recovered: 'audit.actions.moaviStorageRecovered',
+  audit_rotated: 'audit.actions.moaviAuditRotated',
+  audit_write_retry: 'audit.actions.moaviAuditWriteRetry',
   // Auth
   login: 'audit.actions.login',
   logout: 'audit.actions.logout',
@@ -357,6 +371,8 @@ return () => setPageInfo('', '', '')
   const [category, setCategory] = useState('all')
   const [status, setStatus] = useState('all')
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 })
+  const [moaviF, setMoaviF] = useState(MOAVI_AUDIT_EMPTY) // MOAVI: 기간·사용자·IP·작업·대상, AND/OR
+  const [sortModel, setSortModel] = useState([{ field: 'timestamp', sort: 'desc' }]) // MOAVI: 서버 정렬
 
   const loadLogs = async () => {
     try {
@@ -370,6 +386,7 @@ return () => setPageInfo('', '', '')
       if (search) params.set('search', search)
       if (category !== 'all') params.set('category', category)
       if (status !== 'all') params.set('status', status)
+      moaviAuditParams(params, moaviF, sortModel)
 
       const res = await fetch(`/api/v1/audit?${params}`)
       const data = await res.json()
@@ -391,7 +408,16 @@ return
 
   useEffect(() => {
     loadLogs()
-  }, [paginationModel, category, status])
+  }, [paginationModel, category, status, sortModel]) // MOAVI: 정렬 바꾸면 다시 읽음
+
+  // MOAVI: 글자 조건은 입력이 멈추면(0.4초) 첫 쪽부터 다시 읽음
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (paginationModel.page === 0) loadLogs()
+      else setPaginationModel(prev => ({ ...prev, page: 0 }))
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [moaviF])
 
   // Recherche avec debounce
   useEffect(() => {
@@ -411,6 +437,8 @@ return () => clearTimeout(timer)
     setSearch('')
     setCategory('all')
     setStatus('all')
+    setMoaviF(MOAVI_AUDIT_EMPTY)
+    setSortModel([{ field: 'timestamp', sort: 'desc' }])
     setPaginationModel({ page: 0, pageSize: 25 })
   }
 
@@ -618,6 +646,9 @@ return () => clearTimeout(timer)
               </Select>
             </FormControl>
 
+            <MoaviAuditFilters value={moaviF} onChange={setMoaviF} />
+
+
             <Button variant='outlined' size='small' onClick={handleReset}>
               {t('common.reset')}
             </Button>
@@ -642,6 +673,9 @@ return () => clearTimeout(timer)
               onPaginationModelChange={setPaginationModel}
               pageSizeOptions={[25, 50, 100]}
               paginationMode='server'
+              sortingMode='server' // MOAVI: 서버 정렬 (국가용 7.2.2)
+              sortModel={sortModel}
+              onSortModelChange={m => setSortModel(m.length ? m : [{ field: 'timestamp', sort: 'desc' }])}
               rowCount={total}
               disableRowSelectionOnClick
               density='compact'

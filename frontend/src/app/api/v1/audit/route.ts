@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { getAuditLogs, type AuditCategory, type AuditAction, type AuditStatus } from "@/lib/audit"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { getCurrentTenantId } from "@/lib/tenant"
+import { textParam } from "@/lib/moavi/audit/query" // MOAVI: 국가용 7.2.2
 
 export const runtime = "nodejs"
 
@@ -50,6 +51,14 @@ export async function GET(req: Request) {
       startDate: searchParams.get("startDate") || undefined,
       endDate: searchParams.get("endDate") || undefined,
       search: searchParams.get("search") || undefined,
+      // MOAVI: 국가용 7.2.2 — 사용자·IP·작업·대상(부분 일치), 결합 방식, 정렬
+      userText: textParam(searchParams.get("user")),
+      ipText: textParam(searchParams.get("ip"), 64),
+      actionText: textParam(searchParams.get("actionText")),
+      resourceText: textParam(searchParams.get("resource")),
+      match: searchParams.get("match") === "any" ? ("any" as const) : undefined,
+      sort: textParam(searchParams.get("sort"), 40),
+      order: searchParams.get("order") === "asc" ? "asc" : undefined,
     }
 
     // Nettoyer les undefined

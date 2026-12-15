@@ -172,30 +172,20 @@ return
             <TextField
               fullWidth
               label={t('setup.signInLabel')}
-              type={isPasswordShown ? 'text' : 'password'}
+              type='password'
               value={password}
               onChange={e => setPassword(e.target.value)}
               sx={{ mb: 2 }}
               required
               helperText={t('setup.passwordHelper')}
               InputProps={{
-                endAdornment: (
-                  <InputAdornment position='end'>
-                    <IconButton
-                      size='small'
-                      edge='end'
-                      onClick={() => setIsPasswordShown(!isPasswordShown)}
-                    >
-                      <i className={isPasswordShown ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                    </IconButton>
-                  </InputAdornment>
-                ),
+                endAdornment: undefined, // MOAVI: 비밀번호 보기 버튼 없음 (국가용 1.5.1)
               }}
             />
             <TextField
               fullWidth
               label={t('setup.confirmPasswordLabel')}
-              type={isPasswordShown ? 'text' : 'password'}
+              type='password'
               value={confirmPassword}
               onChange={e => setConfirmPassword(e.target.value)}
               sx={{ mb: 3 }}

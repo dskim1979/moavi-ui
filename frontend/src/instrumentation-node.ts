@@ -99,6 +99,14 @@ export async function registerNode(): Promise<void> {
   }
 
   try {
+    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1) — 5분마다 디스크 80/90% 통보, 95% 오래된 감사기록 회전
+    const { startMoaviStorageMonitor } = await import('@/lib/moavi/audit/storage')
+    startMoaviStorageMonitor()
+  } catch (err) {
+    console.error('[startup] storage monitor failed (non-fatal):', err)
+  }
+
+  try {
     // MOAVI: 네트워크 보안 이상 트래픽 — 5분마다 판정해 알림·메일 (화면을 열지 않아도)
     const { startNetAnomalyMonitor } = await import('@/lib/moavi/netanomaly/monitor')
     startNetAnomalyMonitor()

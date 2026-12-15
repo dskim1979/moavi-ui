@@ -3877,6 +3877,184 @@ patch(FE / "src/app/api/v1/compliance/policies/route.test.ts", [
 ])
 # ==== MOAVI-NATIONAL-2-END ====
 
+# ==== MOAVI-NATIONAL-3 ====
+# 국가용 1.5.1 인증 정보 표시 금지 — 비밀번호 '보기' 버튼 없앰(로그인·처음 설치·내 정보·사용자 추가), OTP 입력란 가림
+# 국가용 1.1.1(권고) 입력 길이 상한 — 로그인 아이디 254자·비밀번호 128자
+MOAVI_NOREVEAL = "endAdornment: undefined, // MOAVI: 비밀번호 보기 버튼 없음 (국가용 1.5.1)"
+for f, var in (
+    ("src/components/login/LoginCredentialsForm.tsx", "isPasswordShown"),
+    ("src/app/(blank-layout-pages)/setup/page.tsx", "isPasswordShown"),
+    ("src/app/(dashboard)/profile/page.jsx", "showNewPassword"),
+    ("src/app/(dashboard)/security/users/page.jsx", "showPassword"),
+):
+    sub_file(FE / f, r"type=\{" + var + r" \? 'text' : 'password'\}", "type='password'")
+    sub_file(FE / f, r"endAdornment: (?:passwordLocked \? undefined : )?\(\n\s*<InputAdornment position='end'>\n\s*<IconButton[\s\S]*?</InputAdornment>\n\s*\),", MOAVI_NOREVEAL)
+patch(FE / "src/components/login/LoginCredentialsForm.tsx", [
+    (r"(        label=\{t\('auth\.password'\)\}\n        type='password'\n)",
+     r"\1        inputProps={{ maxLength: 128 }} // MOAVI: 입력 길이 상한 (국가용 1.1.1)" "\n",
+     "inputProps={{ maxLength: 128 }} // MOAVI"),
+    (r"(\n(\s*)type='email'\n)", r"\1\2inputProps={{ maxLength: 254 }} // MOAVI: 입력 길이 상한" "\n", "inputProps={{ maxLength: 254 }} // MOAVI"),
+])
+patch(FE / "src/views/Login.tsx", [
+    (r"(              placeholder='123456'\n)",
+     r"\1              type='password' // MOAVI: OTP·복구 코드 가림 (국가용 1.5.1)" "\n",
+     "OTP·복구 코드 가림"),
+])
+# 국가용 7.2.2 감사기록 검색 — 여러 조건(사용자·IP·작업·대상·기간), 모든 조건(AND)/하나라도(OR), 서버 정렬 (overlay lib/moavi/audit/query.ts, components/moavi/MoaviAuditFilters.jsx)
+patch(FE / "src/lib/audit/index.ts", [
+    (r"(  endDate\?: string\n  search\?: string\n)(\}\): Promise<\{)",
+     r"\1  // MOAVI: 국가용 7.2.2 — 글자 조건(부분 일치), 결합 방식, 정렬" "\n"
+     r'  userText?: string\n  ipText?: string\n  actionText?: string\n  resourceText?: string\n  match?: "all" | "any"\n  sort?: string\n  order?: string\n\2',
+     "userText?: string"),
+    (r"(  const where: Prisma\.AuditLogWhereInput = \{ tenantId: options\.tenantId \}\n)"
+     r"(  if \(options\.category\) where\.category = options\.category\n  if \(options\.action\) where\.action = options\.action\n  if \(options\.userId\) where\.userId = options\.userId\n  if \(options\.resourceType\) where\.resourceType = options\.resourceType\n  if \(options\.resourceId\) where\.resourceId = options\.resourceId\n  if \(options\.status\) where\.status = options\.status\n)",
+     r"\1"
+     "  // MOAVI: 국가용 7.2.2 — 조건을 모아 모든 조건(AND)/하나라도(OR)로 묶음. 기간·검색어는 따로 항상 AND\n"
+     "  const moaviConds: Prisma.AuditLogWhereInput[] = []\n"
+     "  if (options.category) moaviConds.push({ category: options.category })\n"
+     "  if (options.action) moaviConds.push({ action: options.action })\n"
+     "  if (options.userId) moaviConds.push({ userId: options.userId })\n"
+     "  if (options.resourceType) moaviConds.push({ resourceType: options.resourceType })\n"
+     "  if (options.resourceId) moaviConds.push({ resourceId: options.resourceId })\n"
+     "  if (options.status) moaviConds.push({ status: options.status })\n"
+     "  if (options.userText) moaviConds.push({ userEmail: { contains: options.userText, mode: \"insensitive\" } })\n"
+     "  if (options.ipText) moaviConds.push({ ipAddress: { contains: options.ipText } })\n"
+     "  if (options.actionText) moaviConds.push({ action: { contains: options.actionText, mode: \"insensitive\" } })\n"
+     "  if (options.resourceText) moaviConds.push({ OR: [{ resourceName: { contains: options.resourceText, mode: \"insensitive\" } }, { resourceId: { contains: options.resourceText } }, { resourceType: { contains: options.resourceText } }] })\n"
+     "  const moaviCombined = combineConditions(moaviConds as Record<string, unknown>[], options.match) as Prisma.AuditLogWhereInput | null\n"
+     "  const moaviAnd: Prisma.AuditLogWhereInput[] = moaviCombined ? [moaviCombined] : []\n",
+     "const moaviConds: Prisma.AuditLogWhereInput[] = []"),
+    (r"(    const term = options\.search\n)    where\.OR = \[\n      \{ userEmail: \{ contains: term \} \},\n      \{ resourceName: \{ contains: term \} \},\n      \{ action: \{ contains: term \} \},\n    \]\n  \}\n",
+     r"\1    moaviAnd.push({ OR: [\n      { userEmail: { contains: term } },\n      { resourceName: { contains: term } },\n      { action: { contains: term } },\n    ] })\n  }\n  if (moaviAnd.length) where.AND = moaviAnd\n",
+     "if (moaviAnd.length) where.AND = moaviAnd"),
+    (r"(    prisma\.auditLog\.findMany\(\{\n      where,\n)      orderBy: \{ timestamp: \"desc\" \},\n",
+     r"\1      orderBy: auditOrderBy(options.sort, options.order) as Prisma.AuditLogOrderByWithRelationInput[], // MOAVI: 서버 정렬 (국가용 7.2.2)" "\n",
+     "orderBy: auditOrderBy(options.sort"),
+    (r"(\nimport [^\n]*\n)(?!import)",
+     r'\1import { auditOrderBy, combineConditions } from "@/lib/moavi/audit/query" // MOAVI: 국가용 7.2.2' "\n",
+     "import { auditOrderBy, combineConditions }"),
+])
+patch(FE / "src/app/api/v1/audit/route.ts", [
+    (r"(      search: searchParams\.get\(\"search\"\) \|\| undefined,\n)",
+     r"\1"
+     "      // MOAVI: 국가용 7.2.2 — 사용자·IP·작업·대상(부분 일치), 결합 방식, 정렬\n"
+     "      userText: textParam(searchParams.get(\"user\")),\n"
+     "      ipText: textParam(searchParams.get(\"ip\"), 64),\n"
+     "      actionText: textParam(searchParams.get(\"actionText\")),\n"
+     "      resourceText: textParam(searchParams.get(\"resource\")),\n"
+     "      match: searchParams.get(\"match\") === \"any\" ? (\"any\" as const) : undefined,\n"
+     "      sort: textParam(searchParams.get(\"sort\"), 40),\n"
+     "      order: searchParams.get(\"order\") === \"asc\" ? \"asc\" : undefined,\n",
+     "userText: textParam(searchParams.get(\"user\"))"),
+    (r"(import \{ getCurrentTenantId \} from \"@/lib/tenant\"\n)",
+     r'\1import { textParam } from "@/lib/moavi/audit/query" // MOAVI: 국가용 7.2.2' "\n", "import { textParam }"),
+])
+AUD = FE / "src/app/(dashboard)/security/audit/page.jsx"
+patch(AUD, [
+    (r"(import \{ toCsv \} from './csv'\n)",
+     r"\1import MoaviAuditFilters, { MOAVI_AUDIT_EMPTY, moaviAuditParams } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2" "\n",
+     "import MoaviAuditFilters"),
+    (r"(  const \[paginationModel, setPaginationModel\] = useState\(\{ page: 0, pageSize: 25 \}\)\n)",
+     r"\1  const [moaviF, setMoaviF] = useState(MOAVI_AUDIT_EMPTY) // MOAVI: 기간·사용자·IP·작업·대상, AND/OR" "\n"
+     r"  const [sortModel, setSortModel] = useState([{ field: 'timestamp', sort: 'desc' }]) // MOAVI: 서버 정렬" "\n",
+     "const [moaviF, setMoaviF]"),
+    (r"(      if \(status !== 'all'\) params\.set\('status', status\)\n)",
+     r"\1      moaviAuditParams(params, moaviF, sortModel)" "\n", "moaviAuditParams(params, moaviF, sortModel)"),
+    (r"  \}, \[paginationModel, category, status\]\)\n",
+     "  }, [paginationModel, category, status, sortModel]) // MOAVI: 정렬 바꾸면 다시 읽음\n\n"
+     "  // MOAVI: 글자 조건은 입력이 멈추면(0.4초) 첫 쪽부터 다시 읽음\n"
+     "  useEffect(() => {\n"
+     "    const timer = setTimeout(() => {\n"
+     "      if (paginationModel.page === 0) loadLogs()\n"
+     "      else setPaginationModel(prev => ({ ...prev, page: 0 }))\n"
+     "    }, 400)\n"
+     "    return () => clearTimeout(timer)\n"
+     "  }, [moaviF])\n",
+     "}, [moaviF])"),
+    (r"(    setStatus\('all'\)\n)", r"\1    setMoaviF(MOAVI_AUDIT_EMPTY)\n    setSortModel([{ field: 'timestamp', sort: 'desc' }])\n", "setMoaviF(MOAVI_AUDIT_EMPTY)"),
+    (r"(\n(\s*)<Button variant='outlined' size='small' onClick=\{handleReset\}>\n)",
+     r"\n\2<MoaviAuditFilters value={moaviF} onChange={setMoaviF} />\n\1", "<MoaviAuditFilters value={moaviF}"),
+    (r"(              paginationMode='server'\n)",
+     r"\1              sortingMode='server' // MOAVI: 서버 정렬 (국가용 7.2.2)" "\n"
+     r"              sortModel={sortModel}" "\n"
+     r"              onSortModelChange={m => setSortModel(m.length ? m : [{ field: 'timestamp', sort: 'desc' }])}" "\n",
+     "sortingMode='server' // MOAVI"),
+])
+# 국가용 7.1.2 감사기록 주체 — 요청 밖(예약·시스템 작업)에서 쓴 기록은 system:<분류>, 처음 설치 기록은 만든 관리자 계정
+patch(FE / "src/lib/audit/index.ts", [
+    (r"(\n  if \(!ipAddress \|\| !userAgent\) \{\n    try \{\n      const headersList = await headers\(\)\n)",
+     "\n  let moaviNoRequest = false // MOAVI: 요청 밖(예약·시스템 작업)에서 쓴 기록인지" r"\1",
+     "let moaviNoRequest = false"),
+    (r"(    \} catch \{\n      // Headers non disponibles\n)",
+     r"\1      moaviNoRequest = true" "\n",
+     "      moaviNoRequest = true\n"),
+    (r"(\n  // Get tenant ID for scoping\n)",
+     "\n  // MOAVI: 국가용 7.1.2 — 주체 없는 시스템 작업 기록에 주체 이름 (예: system:replication)\n"
+     "  if (!userId && !userEmail && moaviNoRequest) userEmail = `system:${entry.category || \"system\"}`\n" r"\1",
+     "userEmail = `system:${entry.category"),
+])
+patch(FE / "src/app/api/v1/auth/setup/route.ts", [
+    (r"(\n    return NextResponse\.json\(\{\n      success: true,\n      message: \"Administrator account created\",\n)",
+     "\n    // MOAVI: 국가용 7.1.2 — 처음 설치 기록의 주체는 만든 관리자 계정 (withAudit 의 주체 없는 기록 대신)\n"
+     "    await (await import(\"@/lib/audit\")).audit({\n"
+     "      action: \"create\", category: \"auth\", resourceType: \"setup\", resourceId: id, resourceName: normalisedEmail,\n"
+     "      userId: id, userEmail: normalisedEmail, details: { role: \"super_admin\" }, status: \"success\",\n"
+     "    }).catch(() => {})\n" r"\1",
+     "처음 설치 기록의 주체는 만든 관리자 계정"),
+])
+# 국가용 7.4.1·7.5.1 저장 공간 — 디스크 80/90% 통보, 95% 오래된 감사기록 회전, 감사기록 저장 실패 재시도 (overlay lib/moavi/audit/storage.ts)
+patch(FE / "src/lib/audit/index.ts", [
+    (r"\n  await client\.auditLog\.create\(\{\n    data: \{\n([\s\S]*?)\n    \},\n  \}\)\n",
+     "\n  // MOAVI: 국가용 7.5.1 — 저장 실패는 잠시 보관했다가 다시 저장(트랜잭션 안이면 그대로 실패)\n"
+     "  const moaviRow = {\n\\1\n  }\n"
+     "  try {\n"
+     "    await client.auditLog.create({ data: moaviRow })\n"
+     "  } catch (moaviErr) {\n"
+     "    if (tx) throw moaviErr\n"
+     "    ;(await import(\"@/lib/moavi/audit/storage\")).queueFailedAudit(moaviRow, moaviErr)\n"
+     "    return\n"
+     "  }\n",
+     "queueFailedAudit(moaviRow, moaviErr)"),
+])
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(\n  try \{\n    // MOAVI: 네트워크 보안 이상 트래픽)",
+     "\n  try {\n"
+     "    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1) — 5분마다 디스크 80/90% 통보, 95% 오래된 감사기록 회전\n"
+     "    const { startMoaviStorageMonitor } = await import('@/lib/moavi/audit/storage')\n"
+     "    startMoaviStorageMonitor()\n"
+     "  } catch (err) {\n"
+     "    console.error('[startup] storage monitor failed (non-fatal):', err)\n"
+     "  }\n" r"\1",
+     "startMoaviStorageMonitor()"),
+])
+# 감사 로그 화면: 국가용 보안 사건 이름 (한·영)
+MOAVI_AUDIT_ACTIONS = [
+    ("password_reset", "passwordReset", "비밀번호 재설정(관리자)", "Password reset (admin)"),
+    ("session_timeout", "moaviSessionTimeout", "세션 무활동 종료", "Session idle timeout"),
+    ("session_duplicate", "moaviSessionDuplicate", "중복 로그인으로 세션 종료", "Session ended by another sign-in"),
+    ("session_reuse_denied", "moaviSessionReuseDenied", "끊긴 세션 재사용 거부", "Ended session reuse denied"),
+    ("access_denied", "moaviAccessDenied", "허용되지 않은 IP 접속 차단", "Access from unlisted IP blocked"),
+    ("access_ip_registered", "moaviAccessIpRegistered", "접속 허용 IP 자동 등록", "Allowed IP registered"),
+    ("lock_notification", "moaviLockNotification", "로그인 잠금 통보", "Lockout notification"),
+    ("security_policy_migrated", "moaviPolicyMigrated", "보안 정책 국가용 범위로 이전", "Security policy migrated"),
+    ("storage_threshold", "moaviStorageThreshold", "저장 공간 경고", "Storage threshold reached"),
+    ("storage_recovered", "moaviStorageRecovered", "저장 공간 정상", "Storage back to normal"),
+    ("audit_rotated", "moaviAuditRotated", "오래된 감사기록 삭제(용량)", "Oldest audit records rotated"),
+    ("audit_write_retry", "moaviAuditWriteRetry", "감사기록 다시 저장", "Audit records re-saved"),
+]
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(const ACTION_KEYS = \{\n)",
+     r"\1  // MOAVI: 국가용 보안 사건" "\n" + "".join(f"  {a}: 'audit.actions.{k}',\n" for a, k, _, _ in MOAVI_AUDIT_ACTIONS),
+     "// MOAVI: 국가용 보안 사건"),
+])
+for lang, anchor, idx in (("ko.json", '"loginLocked": "로그인 잠김",', 2), ("en.json", '"loginLocked": "Sign-in locked",', 3)):
+    patch(FE / "src/messages" / lang, [
+        (r"(\n(\s*)" + re.escape(anchor) + r"\n)",
+         r"\1" + "".join(f'\\2"{k}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS for k in [row[1]]),
+         f'"{MOAVI_AUDIT_ACTIONS[-1][1]}"'),
+    ])
+# ==== MOAVI-NATIONAL-3-END ====
+
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자
 #   · runner 단계에 APP_VERSION 을 MOAVI_APP_VERSION 으로 넘김 (빌드 단계의 NEXT_PUBLIC_APP_VERSION 은 화면용이라 runner 에 없음)

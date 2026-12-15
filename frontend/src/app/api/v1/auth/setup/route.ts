@@ -166,6 +166,12 @@ async function handlePost(req: Request) {
       console.warn('[moavi-setup] national security defaults not applied:', e?.message ?? e)
     }
 
+    // MOAVI: 국가용 7.1.2 — 처음 설치 기록의 주체는 만든 관리자 계정 (withAudit 의 주체 없는 기록 대신)
+    await (await import("@/lib/audit")).audit({
+      action: "create", category: "auth", resourceType: "setup", resourceId: id, resourceName: normalisedEmail,
+      userId: id, userEmail: normalisedEmail, details: { role: "super_admin" }, status: "success",
+    }).catch(() => {})
+
     return NextResponse.json({
       success: true,
       message: "Administrator account created",

@@ -631,7 +631,7 @@ return
         <TextField
           fullWidth
           label={isEdit ? (t ? t('usersPage.newPassword') : 'New password (leave empty to keep current)') : (t ? t('auth.password') : 'Password')}
-          type={showPassword ? 'text' : 'password'}
+          type='password'
           value={passwordLocked ? '' : password}
           onChange={e => setPassword(e.target.value)}
           sx={{ mb: showEmergencyAccess ? 1 : 2 }}
@@ -639,13 +639,7 @@ return
           disabled={passwordLocked}
           helperText={passwordHelper}
           InputProps={{
-            endAdornment: passwordLocked ? undefined : (
-              <InputAdornment position='end'>
-                <IconButton size='small' onClick={() => setShowPassword(!showPassword)}>
-                  <i className={showPassword ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                </IconButton>
-              </InputAdornment>
-            ),
+            endAdornment: undefined, // MOAVI: 비밀번호 보기 버튼 없음 (국가용 1.5.1)
           }}
         />
 

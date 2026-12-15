@@ -259,6 +259,7 @@ export default function LoginPage({ forceLocal = false, tenantSlug = null }: Log
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value)}
               placeholder='123456'
+              type='password' // MOAVI: OTP·복구 코드 가림 (국가용 1.5.1)
               inputProps={{ maxLength: 11, autoComplete: 'one-time-code' }}
               error={!!totpError}
               helperText={totpError || t('twoFactor.loginRecoveryHint')}

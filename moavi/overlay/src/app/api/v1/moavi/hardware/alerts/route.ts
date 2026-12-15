@@ -3,7 +3,7 @@
 //  볼 수 있는 범위: 하드웨어 상태 API 와 같음 (provider 테넌트, 연결 노드 조회 권한 / 연결 안 된 BMC 는 관리자)
 //  음소거(경보 화면과 같은 지문)한 항목은 종 메뉴·알림음에서 빠지고 경보 화면에는 '음소거'로. 문구는 화면 언어(NEXT_LOCALE)
 //  VM 예기치 않은 종료(lib/moavi/vmhealth)도 같은 목록에 — kind 'vm', href 는 인벤토리의 그 VM
-//  로그인 잠금(국가용 1.2.2 관리자 즉시 통보)도 — kind 'security', 보안 정책 관리 권한, 모든 판. 확인하면 종에서 빠짐(경보 화면에는 남음)
+//  로그인 잠금(국가용 1.2.2 관리자 즉시 통보)·저장 공간(7.4.1)도 — kind 'security', 보안 정책 관리 권한, 모든 판. 확인하면 종에서 빠짐(경보 화면에는 남음)
 //  ack: 확인 기록(누가·언제, lib/moavi/bmc/acks.ts) — 확인해도 경보는 남고, 복구되면 자동으로 사라짐
 //  POST ?action=ack|delete { ids } — 확인 / 삭제(이번 발생을 목록에서 지움, 다시 생기면 새 경보) · 종 메뉴·알림음·모니터링 > 경보 화면이 씀
 //  nodeOk: 등록한 연결 노드가 클러스터에 실제로 있는 것을 확인했는지 (아니면 화면이 노드 대신 설정 > 하드웨어(BMC) 로 이동) — 클러스터별 5분 캐시
@@ -62,6 +62,8 @@ async function visibleAlerts(req: Request) {
   let security: any[] = []
   if (!(await checkPermission(PERMISSIONS.ADMIN_COMPLIANCE))) {
     security = await (await import("@/lib/moavi/auth/national")).securityLockAlerts(en).catch(() => [])
+    // 저장 공간 경고·감사기록 저장 실패 (국가용 7.4.1·7.5.1, lib/moavi/audit/storage)
+    security = security.concat((await import("@/lib/moavi/audit/storage")).storageAlerts(en))
   }
   const withIds = (list: any[]) => list.map(a => ({ ...a, id: `bmc-${a.bmcId}-${a.metric}`, fingerprint: `moavi-sec-${a.metric}`, silenced: false, silencedUntil: null }))
   // 하드웨어·VM 상태 화면은 모든 판 무료, 알림 종으로 알려 주는 것은 스탠다드부터 (MOAVI 라이선스 기능 alerts)

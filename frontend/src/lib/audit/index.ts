@@ -1,5 +1,6 @@
 // src/lib/audit/index.ts
 import { headers } from "next/headers"
+import { auditOrderBy, combineConditions } from "@/lib/moavi/audit/query" // MOAVI: 국가용 7.2.2
 
 import { nanoid } from "nanoid"
 import type { Prisma } from "@prisma/client"
@@ -319,6 +320,7 @@ export async function audit(entry: AuditLogEntry, tx?: Prisma.TransactionClient)
     }
   }
 
+  let moaviNoRequest = false // MOAVI: 요청 밖(예약·시스템 작업)에서 쓴 기록인지
   if (!ipAddress || !userAgent) {
     try {
       const headersList = await headers()
@@ -329,8 +331,12 @@ export async function audit(entry: AuditLogEntry, tx?: Prisma.TransactionClient)
       userAgent = userAgent || headersList.get("user-agent") || "unknown"
     } catch {
       // Headers non disponibles
+      moaviNoRequest = true
     }
   }
+
+  // MOAVI: 국가용 7.1.2 — 주체 없는 시스템 작업 기록에 주체 이름 (예: system:replication)
+  if (!userId && !userEmail && moaviNoRequest) userEmail = `system:${entry.category || "system"}`
 
   // Get tenant ID for scoping
   let tenantId = entry.tenantId || "default"
@@ -343,8 +349,8 @@ export async function audit(entry: AuditLogEntry, tx?: Prisma.TransactionClient)
   }
 
   const client = tx ?? prisma
-  await client.auditLog.create({
-    data: {
+  // MOAVI: 국가용 7.5.1 — 저장 실패는 잠시 보관했다가 다시 저장(트랜잭션 안이면 그대로 실패)
+  const moaviRow = {
       id,
       tenantId,
       timestamp,
@@ -365,8 +371,14 @@ export async function audit(entry: AuditLogEntry, tx?: Prisma.TransactionClient)
       // reach syslog through lib/syslog/orchestratorRelay.ts; everything
       // written here is forwarded below and must never be relayed twice.
       source: "app",
-    },
-  })
+  }
+  try {
+    await client.auditLog.create({ data: moaviRow })
+  } catch (moaviErr) {
+    if (tx) throw moaviErr
+    ;(await import("@/lib/moavi/audit/storage")).queueFailedAudit(moaviRow, moaviErr)
+    return
+  }
 
   // MOAVI: 로그인 잠금 → 관리자에게 메일 (설정 > 알림의 받는 사람, 국가용 보안요구사항 '인증 실패 통보')
   if (entry.action === "login_locked") {
@@ -469,6 +481,14 @@ export async function getAuditLogs(options: {
   startDate?: string
   endDate?: string
   search?: string
+  // MOAVI: 국가용 7.2.2 — 글자 조건(부분 일치), 결합 방식, 정렬
+  userText?: string
+  ipText?: string
+  actionText?: string
+  resourceText?: string
+  match?: "all" | "any"
+  sort?: string
+  order?: string
 }): Promise<{
   data: Array<Record<string, unknown>>
   meta: { total: number; limit: number; offset: number }
@@ -477,12 +497,20 @@ export async function getAuditLogs(options: {
   const offset = options.offset ?? 0
 
   const where: Prisma.AuditLogWhereInput = { tenantId: options.tenantId }
-  if (options.category) where.category = options.category
-  if (options.action) where.action = options.action
-  if (options.userId) where.userId = options.userId
-  if (options.resourceType) where.resourceType = options.resourceType
-  if (options.resourceId) where.resourceId = options.resourceId
-  if (options.status) where.status = options.status
+  // MOAVI: 국가용 7.2.2 — 조건을 모아 모든 조건(AND)/하나라도(OR)로 묶음. 기간·검색어는 따로 항상 AND
+  const moaviConds: Prisma.AuditLogWhereInput[] = []
+  if (options.category) moaviConds.push({ category: options.category })
+  if (options.action) moaviConds.push({ action: options.action })
+  if (options.userId) moaviConds.push({ userId: options.userId })
+  if (options.resourceType) moaviConds.push({ resourceType: options.resourceType })
+  if (options.resourceId) moaviConds.push({ resourceId: options.resourceId })
+  if (options.status) moaviConds.push({ status: options.status })
+  if (options.userText) moaviConds.push({ userEmail: { contains: options.userText, mode: "insensitive" } })
+  if (options.ipText) moaviConds.push({ ipAddress: { contains: options.ipText } })
+  if (options.actionText) moaviConds.push({ action: { contains: options.actionText, mode: "insensitive" } })
+  if (options.resourceText) moaviConds.push({ OR: [{ resourceName: { contains: options.resourceText, mode: "insensitive" } }, { resourceId: { contains: options.resourceText } }, { resourceType: { contains: options.resourceText } }] })
+  const moaviCombined = combineConditions(moaviConds as Record<string, unknown>[], options.match) as Prisma.AuditLogWhereInput | null
+  const moaviAnd: Prisma.AuditLogWhereInput[] = moaviCombined ? [moaviCombined] : []
 
   if (options.startDate || options.endDate) {
     const ts: Prisma.DateTimeFilter = {}
@@ -497,18 +525,19 @@ export async function getAuditLogs(options: {
     // to stay byte-for-byte compatible with the SQLite behaviour. Flip the
     // mode flag once the consumer is confirmed insensitive-friendly.
     const term = options.search
-    where.OR = [
+    moaviAnd.push({ OR: [
       { userEmail: { contains: term } },
       { resourceName: { contains: term } },
       { action: { contains: term } },
-    ]
+    ] })
   }
+  if (moaviAnd.length) where.AND = moaviAnd
 
   const [total, rows] = await Promise.all([
     prisma.auditLog.count({ where }),
     prisma.auditLog.findMany({
       where,
-      orderBy: { timestamp: "desc" },
+      orderBy: auditOrderBy(options.sort, options.order) as Prisma.AuditLogOrderByWithRelationInput[], // MOAVI: 서버 정렬 (국가용 7.2.2)
       take: limit,
       skip: offset,
     }),
