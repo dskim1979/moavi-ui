@@ -1332,7 +1332,7 @@ export async function runV2vMigrationPipeline(
             host: smbHost,
             username: smbUser,
             password: smbPass,
-            useSSL: sourceConn.insecureTLS ? false : (sourceConn.baseUrl || "").startsWith("https"),
+            useSSL: (sourceConn.baseUrl || "").startsWith("https") /* MOAVI: 국가용 ③ — 검증 끄기가 HTTP 평문으로 내려가지 않게 */,
           })
           const readiness = await hyperv.getVmReadiness(config.sourceVmId)
           if (readiness.state !== "Off") {

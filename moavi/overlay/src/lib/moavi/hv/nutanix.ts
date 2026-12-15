@@ -37,7 +37,7 @@ function prismMessage(text: string): string {
   }
 }
 
-/** REST 한 번 — Basic 인증, 압축 끔, 인증서 확인 끔(연결 설정), 30초 */
+/** REST 한 번 — Basic 인증, 압축 끔, 공용 TLS 확인(등록 CA·고정 지문), 30초 */
 async function req(c: Ctx, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<any> {
   const opts: Record<string, any> = {
     method,
@@ -45,7 +45,7 @@ async function req(c: Ctx, method: 'GET' | 'POST' | 'DELETE', path: string, body
     signal: AbortSignal.timeout(30_000),
   }
   if (body !== undefined) opts.body = JSON.stringify(body)
-  if (c.insecureTLS) opts.dispatcher = new (await import('undici')).Agent({ connect: { rejectUnauthorized: false }, allowH2: false })
+  opts.dispatcher = (await import('@/lib/moavi/peertls/agents')).trustAgent() // 국가용 ③ — 공용 TLS 확인 (등록 CA·고정 지문)
   const res = await fetch(`${c.base}${path}`, opts)
   const text = await res.text().catch(() => '')
   if (!res.ok) {

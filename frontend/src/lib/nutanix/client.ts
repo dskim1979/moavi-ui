@@ -73,12 +73,8 @@ export class NutanixClient {
       signal: AbortSignal.timeout(30_000),
     }
 
-    if (this.insecureTLS) {
-      opts.dispatcher = new (await import("undici")).Agent({
-        connect: { rejectUnauthorized: false },
-        allowH2: false,
-      })
-    }
+    // MOAVI: 국가용 ③ — 인증서 검증을 끄지 않고 공용 확인 (등록 CA·고정 지문)
+    opts.dispatcher = (await import("@/lib/moavi/peertls/agents")).trustAgent()
 
     return opts
   }

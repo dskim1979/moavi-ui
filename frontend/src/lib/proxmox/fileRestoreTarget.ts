@@ -28,9 +28,7 @@ export async function resolveFileRestoreTarget(
 
   const conn = await getConnectionById(connId)
 
-  const dispatcher = conn.insecureDev
-    ? getInsecureAgent()
-    : undefined
+  const dispatcher = getInsecureAgent() // MOAVI: 국가용 ③ — 공용 TLS 확인 Agent (검증 끄기 아님)
 
   // Un node qui a accès au storage (important pour PBS avec encryption key)
   const resourcesUrl = `${conn.baseUrl.replace(/\/$/, "")}/api2/json/cluster/resources`

@@ -124,9 +124,7 @@ export async function soapRequest(
     headers,
     body,
     signal: AbortSignal.timeout(timeoutMs),
-    dispatcher: insecureTLS
-      ? new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })
-      : undefined,
+    dispatcher: (void insecureTLS, void Agent, (await import("@/lib/moavi/peertls/agents")).trustAgent()), // MOAVI: 국가용 ③ 공용 TLS 확인
   })
   const text = await res.body.text()
   if (res.statusCode >= 400 && !text.includes("returnval")) {

@@ -405,8 +405,8 @@ export class WinRMClient {
     // For HTTPS with self-signed certs, disable TLS verification
     if (this.conn.useSSL) {
       try {
-        const { Agent } = await import("undici")
-        fetchOpts.dispatcher = new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })
+        // MOAVI: 국가용 ③ — 공용 TLS 확인 (등록 CA·고정 지문)
+        fetchOpts.dispatcher = (await import("@/lib/moavi/peertls/agents")).trustAgent()
       } catch {
         // undici not available; proceed without custom dispatcher
       }

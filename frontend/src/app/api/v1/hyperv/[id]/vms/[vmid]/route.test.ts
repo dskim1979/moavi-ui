@@ -35,7 +35,7 @@ beforeEach(() => {
 describe('GET /api/v1/hyperv/[id]/vms/[vmid]', () => {
   it.each([
     ['https://hv01.lab.local:5986//', 'hv01.lab.local', true, false],
-    ['https://hv01.lab.local/', 'hv01.lab.local', false, true],
+    ['https://hv01.lab.local/', 'hv01.lab.local', true, true], // MOAVI: 국가용 ③ — 검증 설정이 있어도 HTTPS 그대로
     ['10.42.0.190', '10.42.0.190', false, false],
   ])('derives host from %s and maps the VM', async (baseUrl, host, useSSL, insecureTLS) => {
     h.prisma.connection.findUnique.mockResolvedValue({ id: 'c1', name: 'hv-lab', baseUrl, apiTokenEnc: 'e', insecureTLS, type: 'hyperv', hypervShareName: null })

@@ -1,5 +1,6 @@
 // src/lib/proxmox/client.ts
 import { Agent, request } from "undici"
+import { trustAgent } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③ 공용 TLS 확인
 
 import { extractHostFromUrl, extractPortFromUrl, replaceHostInUrl } from "./urlUtils"
 import { getNodeIps, setNodeIps, getFailoverLock, setFailoverLock, incrementFailures, resetFailures, getFailureCount, FAILURE_THRESHOLD } from "../cache/nodeIpCache"
@@ -38,7 +39,7 @@ const PVE_PROBE_TIMEOUT_MS = 5_000
 let defaultAgent: Agent | null = null
 export function getDefaultAgent(): Agent {
   if (!defaultAgent) {
-    defaultAgent = new Agent({ connect: { timeout: CONNECT_TIMEOUT }, allowH2: false })
+    defaultAgent = trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ — CA 또는 고정 지문
   }
   return defaultAgent
 }
@@ -46,7 +47,7 @@ export function getDefaultAgent(): Agent {
 let insecureAgent: Agent | null = null
 export function getInsecureAgent(): Agent {
   if (!insecureAgent) {
-    insecureAgent = new Agent({ connect: { rejectUnauthorized: false, timeout: CONNECT_TIMEOUT }, allowH2: false })
+    insecureAgent = trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ — 검증 끄기 없음, 자체 서명은 지문 고정
   }
   return insecureAgent
 }
@@ -358,9 +359,7 @@ export async function pveFetch<T>(
   const isUnreachableEvidence = (err: unknown) =>
     isFailoverWorthy(classifyPveError(err), hasLongBudget, replaySafe)
 
-  const dispatcher = opts.insecureDev
-    ? getInsecureAgent()
-    : getDefaultAgent()
+  const dispatcher = trustAgent({ connectionId: opts.id, timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ (연결별 — 장애 조치 노드도 같은 확인)
 
   // Headers
   const headers: Record<string, string> = {

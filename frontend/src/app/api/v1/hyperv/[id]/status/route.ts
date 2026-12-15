@@ -38,7 +38,7 @@ export async function GET(
     const password = colonIdx > 0 ? creds.substring(colonIdx + 1) : creds
 
     const host = conn.baseUrl.replace(/^https?:\/\//, "").replace(/(?<!\/)\/+$/, "").split(":")[0]
-    const useSSL = conn.insecureTLS ? false : conn.baseUrl.startsWith("https")
+    const useSSL = conn.baseUrl.startsWith("https") /* MOAVI: 국가용 ③ — 검증 끄기가 HTTP 평문으로 내려가지 않게 */
 
     const client = new HyperVClient({ host, username, password, useSSL })
 

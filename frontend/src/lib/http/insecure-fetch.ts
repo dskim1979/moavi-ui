@@ -23,8 +23,9 @@ export const INSECURE_FETCH_HEADERS = {
 } as const
 
 export async function makeInsecureDispatcher(): Promise<unknown> {
-  const { Agent } = await import("undici")
-  return new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })
+  // MOAVI: 국가용 ③ — 인증서 검증을 끄지 않음. 공인·등록 CA 또는 고정 지문으로 확인 (자체 서명 인증서는 지문 고정)
+  const { trustAgent } = await import("@/lib/moavi/peertls/agents")
+  return trustAgent()
 }
 
 export type InsecureFetchInit = RequestInit & {
@@ -45,7 +46,9 @@ export async function fetchWithInsecureTLS(
 
   if (dispatcher) {
     finalOpts.dispatcher = dispatcher
-  } else if (insecureTLS) {
+  } else {
+    // MOAVI: 국가용 ③ — 검증 설정과 상관없이 항상 공용 확인 (등록 CA·고정 지문)
+    void insecureTLS
     finalOpts.dispatcher = await makeInsecureDispatcher()
   }
 

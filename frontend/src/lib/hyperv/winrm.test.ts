@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { Agent } from "undici"
+import { trustInfo } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③
 
 import { WinRMClient, cleanPowerShellStderr } from "./winrm"
 
@@ -26,8 +27,7 @@ describe("WinRMClient HTTP transport", () => {
     expect(init.headers["Accept-Encoding"]).toBe("identity")
     expect(init.dispatcher).toBeInstanceOf(Agent)
     expect(agentOptions(init.dispatcher).allowH2).toBe(false)
-    expect(agentOptions(init.dispatcher).connect.rejectUnauthorized).toBe(false)
-    await init.dispatcher.destroy()
+    expect(trustInfo(init.dispatcher)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent
   })
 
   it("posts over plain HTTP without a dispatcher and surfaces SOAP faults", async () => {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { trustInfo } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③
 import { Agent } from "undici"
 
 import {
@@ -60,18 +61,18 @@ describe("insecure-fetch", () => {
       expect((opts as any).headers["Accept-Encoding"]).toBe("gzip")
     })
 
-    it("does not attach a dispatcher when insecureTLS is omitted", async () => {
+    it("always attaches the shared TLS trust Agent when insecureTLS is omitted (MOAVI 국가용 ③)", async () => {
       await fetchWithInsecureTLS("https://example.test")
 
       const [, opts] = fetchMock.mock.calls[0]
-      expect((opts as any).dispatcher).toBeUndefined()
+      expect(trustInfo((opts as any).dispatcher)).toBeTruthy()
     })
 
-    it("does not attach a dispatcher when insecureTLS is false", async () => {
+    it("always attaches the shared TLS trust Agent when insecureTLS is false (MOAVI 국가용 ③)", async () => {
       await fetchWithInsecureTLS("https://example.test", { insecureTLS: false })
 
       const [, opts] = fetchMock.mock.calls[0]
-      expect((opts as any).dispatcher).toBeUndefined()
+      expect(trustInfo((opts as any).dispatcher)).toBeTruthy()
     })
 
     it("attaches an undici Agent when insecureTLS is true", async () => {

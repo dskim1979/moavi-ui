@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest"
 import { Agent } from "undici"
+import { trustInfo } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③
 
 // client.ts pulls the connection cache at module load; stub it to keep this
 // suite DB-free, exactly like client.test.ts does.
@@ -18,17 +19,16 @@ describe("PVE undici agents", () => {
     expect(agent).toBeInstanceOf(Agent)
     expect(getDefaultAgent()).toBe(agent)
     expect(agentOptions(agent).allowH2).toBe(false)
-    expect(agentOptions(agent).connect.rejectUnauthorized).toBeUndefined()
-    expect(agentOptions(agent).connect.timeout).toBeGreaterThan(0)
+    expect(trustInfo(agent)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent
+    expect(trustInfo(agent)!.timeout).toBeGreaterThan(0)
   })
 
   it("caches one insecure Agent that only relaxes certificate validation", () => {
     const agent = getInsecureAgent()
     expect(agent).toBeInstanceOf(Agent)
     expect(getInsecureAgent()).toBe(agent)
-    expect(agent).not.toBe(getDefaultAgent())
+    expect(agent).toBe(getDefaultAgent()) // MOAVI: 국가용 ③ — 검증 끄기 Agent 는 없음, 둘 다 같은 공용 확인 Agent
     expect(agentOptions(agent).allowH2).toBe(false)
-    expect(agentOptions(agent).connect.rejectUnauthorized).toBe(false)
-    expect(agentOptions(agent).connect.timeout).toBe(agentOptions(getDefaultAgent()).connect.timeout)
+    expect(trustInfo(agent)).toBeTruthy()
   })
 })

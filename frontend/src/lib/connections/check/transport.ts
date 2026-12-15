@@ -29,7 +29,7 @@ export async function directGet(ctx: CheckContext, baseUrl: string, path: string
   const res = await request(url, {
     method: 'GET',
     headers: { Authorization: `PVEAPIToken=${ctx.conn.apiToken}` },
-    dispatcher: ctx.conn.insecureDev ? getInsecureAgent() : getDefaultAgent(),
+    dispatcher: (void getInsecureAgent, getDefaultAgent()), // MOAVI: 국가용 ③ — 둘 다 공용 TLS 확인 Agent
     signal: AbortSignal.timeout(timeoutMs),
   })
   const text = await res.body.text()

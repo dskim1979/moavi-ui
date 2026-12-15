@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { trustInfo } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③
 
 const { requestMock } = vi.hoisted(() => ({ requestMock: vi.fn() }))
 
@@ -48,7 +49,7 @@ describe("pbsFetch transport", () => {
     expect(init.headers.Authorization).toBe("PBSAPIToken=backup@pbs!ui:secret")
     expect(init.dispatcher).toBeInstanceOf(Agent)
     expect(agentOptions(init.dispatcher).allowH2).toBe(false)
-    expect(agentOptions(init.dispatcher).connect.rejectUnauthorized).toBe(false)
+    expect(trustInfo(init.dispatcher)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent
     expect(requestMock.mock.calls[1][1].dispatcher).toBe(init.dispatcher)
   })
 
@@ -60,14 +61,14 @@ describe("pbsFetch transport", () => {
     expect(out).toEqual({ version: "4.0" })
     const dispatcher = requestMock.mock.calls[0][1].dispatcher
     expect(dispatcher).toBe(getPbsAgent(false))
-    expect(dispatcher).not.toBe(getPbsAgent(true))
+    expect(dispatcher).toBe(getPbsAgent(true)) // MOAVI: 국가용 ③ — 검증 끄기 Agent 는 없음
     expect(agentOptions(dispatcher).allowH2).toBe(false)
-    expect(agentOptions(dispatcher).connect.rejectUnauthorized).toBeUndefined()
+    expect(trustInfo(dispatcher)).toBeTruthy()
   })
 
   it("bounds the TCP and TLS handshake on both agents", () => {
     for (const insecure of [false, true]) {
-      expect(agentOptions(getPbsAgent(insecure)).connect.timeout).toBe(5_000)
+      expect(trustInfo(getPbsAgent(insecure))!.timeout).toBe(5_000) // MOAVI: 국가용 ③
     }
   })
 

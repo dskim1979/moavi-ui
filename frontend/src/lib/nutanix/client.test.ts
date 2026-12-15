@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { Agent } from "undici"
+import { trustInfo } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③
 
 import { NutanixClient } from "./client"
 
@@ -19,13 +20,12 @@ describe("NutanixClient fetch options", () => {
     expect(opts.headers["Accept-Encoding"]).toBe("identity")
     expect(opts.dispatcher).toBeInstanceOf(Agent)
     expect(agentOptions(opts.dispatcher).allowH2).toBe(false)
-    expect(agentOptions(opts.dispatcher).connect.rejectUnauthorized).toBe(false)
-    await opts.dispatcher.destroy()
+    expect(trustInfo(opts.dispatcher)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent
   })
 
-  it("passes no dispatcher when the certificate is validated", async () => {
+  it("uses the same shared TLS trust Agent when the certificate is CA-validated (MOAVI 국가용 ③)", async () => {
     const opts = await (new NutanixClient(conn) as any).fetchOpts()
-    expect(opts.dispatcher).toBeUndefined()
+    expect(trustInfo(opts.dispatcher)).toBeTruthy()
   })
 })
 

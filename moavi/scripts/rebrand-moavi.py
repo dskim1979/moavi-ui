@@ -4424,6 +4424,121 @@ sub_file(FE / "src/components/dialogs/WhatsNewDialog.test.tsx",
          "sudo bash install-moavi.sh --upgrade")
 # ==== MOAVI-NATIONAL-5-END ====
 
+# ==== MOAVI-NATIONAL-6 ====
+# 국가용 ③ 통신 암호화·인증서 검증 (1.1.3·3.1.3) — 외부 서버 HTTPS 의 "인증서 검증 끄기"를 공용 확인(lib/moavi/peertls)으로
+#  연결 객체를 만드는 곳(rejectUnauthorized: false)을 모두 trustAgent()/trustHttpsAgent() 로 바꿈:
+#  공인·등록 CA 로 확인되거나 고정한 지문과 같을 때만 연결 (자체 서명 인증서는 지문 고정으로 그대로 동작)
+N6_IMPORT_UNDICI = "import { trustAgent } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③ 공용 TLS 확인\n"
+def n6(path, pairs, import_after=None, imp=N6_IMPORT_UNDICI):
+    """pairs: (찾을 글자 그대로, 바꿀 글자) — 정규식이 아니라 글자 그대로 찾음"""
+    def mark(b):  # 이미 바뀌었는지 볼 글자: 바꾼 글의 MOAVI 주석이 있는 줄 (없으면 바꾼 글 전체)
+        ls = [l.strip() for l in b.splitlines() if "MOAVI" in l or "국가용 ③" in l]
+        return ls[0] if ls else (b.strip() or None)
+    pp = [(re.escape(a), b.replace("\\", "\\\\"), mark(b)) for a, b in pairs]
+    if import_after:
+        pp.append((re.escape(import_after), (import_after + imp).replace("\\", "\\\\"), imp.strip()))
+    patch(FE / path, pp)
+
+# PVE
+n6("src/lib/proxmox/client.ts", [
+    ("    defaultAgent = new Agent({ connect: { timeout: CONNECT_TIMEOUT }, allowH2: false })",
+     "    defaultAgent = trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ — CA 또는 고정 지문"),
+    ("    insecureAgent = new Agent({ connect: { rejectUnauthorized: false, timeout: CONNECT_TIMEOUT }, allowH2: false })",
+     "    insecureAgent = trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ — 검증 끄기 없음, 자체 서명은 지문 고정"),
+    ("  const dispatcher = opts.insecureDev\n    ? getInsecureAgent()\n    : getDefaultAgent()",
+     "  const dispatcher = trustAgent({ connectionId: opts.id, timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ (연결별 — 장애 조치 노드도 같은 확인)"),
+], import_after='import { Agent, request } from "undici"\n')
+# PBS
+n6("src/lib/proxmox/pbs-client.ts", [
+    ("    insecureAgent ??= new Agent({ connect: { rejectUnauthorized: false, timeout: CONNECT_TIMEOUT }, allowH2: false })",
+     "    insecureAgent ??= trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ — 검증 끄기 없음, 자체 서명은 지문 고정"),
+    ("  defaultAgent ??= new Agent({ connect: { timeout: CONNECT_TIMEOUT }, allowH2: false })",
+     "  defaultAgent ??= trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③"),
+], import_after='import { Agent, request } from "undici"\n')
+# XCP-ng·BMC 등 공용 fetch
+n6("src/lib/http/insecure-fetch.ts", [
+    ('export async function makeInsecureDispatcher(): Promise<unknown> {\n  const { Agent } = await import("undici")\n  return new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })\n}',
+     'export async function makeInsecureDispatcher(): Promise<unknown> {\n  // MOAVI: 국가용 ③ — 인증서 검증을 끄지 않음. 공인·등록 CA 또는 고정 지문으로 확인 (자체 서명 인증서는 지문 고정)\n  const { trustAgent } = await import("@/lib/moavi/peertls/agents")\n  return trustAgent()\n}'),
+    ("  } else if (insecureTLS) {\n    finalOpts.dispatcher = await makeInsecureDispatcher()\n  }",
+     "  } else {\n    // MOAVI: 국가용 ③ — 검증 설정과 상관없이 항상 공용 확인 (등록 CA·고정 지문)\n    void insecureTLS\n    finalOpts.dispatcher = await makeInsecureDispatcher()\n  }"),
+])
+# VMware SOAP
+n6("src/lib/vmware/soap.ts", [
+    ("    dispatcher: insecureTLS\n      ? new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })\n      : undefined,",
+     "    dispatcher: (void insecureTLS, void Agent, (await import(\"@/lib/moavi/peertls/agents\")).trustAgent()), // MOAVI: 국가용 ③ 공용 TLS 확인"),
+])
+# Nutanix
+n6("src/lib/nutanix/client.ts", [
+    ('    if (this.insecureTLS) {\n      opts.dispatcher = new (await import("undici")).Agent({\n        connect: { rejectUnauthorized: false },\n        allowH2: false,\n      })\n    }',
+     '    // MOAVI: 국가용 ③ — 인증서 검증을 끄지 않고 공용 확인 (등록 CA·고정 지문)\n    opts.dispatcher = (await import("@/lib/moavi/peertls/agents")).trustAgent()'),
+])
+# Hyper-V WinRM: 검증 끄기 제거 + insecureTLS 가 HTTP(5985) 평문으로 내려가던 것 제거
+n6("src/lib/hyperv/winrm.ts", [
+    ('        const { Agent } = await import("undici")\n        fetchOpts.dispatcher = new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })',
+     '        // MOAVI: 국가용 ③ — 공용 TLS 확인 (등록 CA·고정 지문)\n        fetchOpts.dispatcher = (await import("@/lib/moavi/peertls/agents")).trustAgent()'),
+])
+for f in ["src/lib/migration/v2v-pipeline.ts", "src/app/api/v1/hyperv/[id]/status/route.ts", "src/app/api/v1/hyperv/[id]/vms/[vmid]/route.ts", "src/app/api/v1/hyperv/[id]/vms/route.ts"]:
+    patch(FE / f, [
+        (r'(\w+)\.insecureTLS \? false : (\(?\1\.baseUrl[^\n]*?\.startsWith\("https"\))',
+         r'\2 /* MOAVI: 국가용 ③ — 검증 끄기가 HTTP 평문으로 내려가지 않게 */', "국가용 ③ — 검증 끄기가 HTTP"),
+    ])
+# ESXi 등록 전 도달 확인
+n6("src/app/api/v1/connections/route.ts", [
+    ("        if (insecureTLS) {\n          fetchOpts.dispatcher = new (await import('undici')).Agent({ connect: { rejectUnauthorized: false }, allowH2: false })\n        }",
+     "        // MOAVI: 국가용 ③ — 도달 확인도 공용 TLS 확인 (인증서를 아직 승인하지 않았으면 오류 응답도 도달로 봄)\n        fetchOpts.dispatcher = (await import('@/lib/moavi/peertls/agents')).trustAgent()"),
+])
+# PVE 업로드 (node:https)
+n6("src/app/api/v1/connections/[id]/nodes/[node]/storage/[storage]/upload/route.ts", [
+    ("      const agent = isHttps && conn.insecureDev\n        ? new https.Agent({ rejectUnauthorized: false })\n        : undefined",
+     "      // MOAVI: 국가용 ③ — 공용 TLS 확인 (CA·고정 지문), 확인 전에는 파일을 보내지 않음\n      const agent = isHttps\n        ? (await import(\"@/lib/moavi/peertls/agents\")).trustHttpsAgent({ connectionId: conn.id })\n        : undefined"),
+])
+# 파일 복원·연결 점검
+n6("src/lib/proxmox/fileRestoreTarget.ts", [
+    ("  const dispatcher = conn.insecureDev\n    ? getInsecureAgent()\n    : undefined",
+     "  const dispatcher = getInsecureAgent() // MOAVI: 국가용 ③ — 공용 TLS 확인 Agent (검증 끄기 아님)"),
+])
+n6("src/lib/connections/check/transport.ts", [
+    ("    dispatcher: ctx.conn.insecureDev ? getInsecureAgent() : getDefaultAgent(),",
+     "    dispatcher: (void getInsecureAgent, getDefaultAgent()), // MOAVI: 국가용 ③ — 둘 다 공용 TLS 확인 Agent"),
+])
+# 시험: 예전 동작("검증 끄기 Agent")을 확인하던 곳을 공용 확인 Agent 로
+N6_TI = "import { trustInfo } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③\n"
+n6("src/lib/proxmox/client.agents.test.ts", [
+    ("    expect(agentOptions(agent).connect.rejectUnauthorized).toBeUndefined()\n    expect(agentOptions(agent).connect.timeout).toBeGreaterThan(0)",
+     "    expect(trustInfo(agent)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent\n    expect(trustInfo(agent)!.timeout).toBeGreaterThan(0)"),
+    ("    expect(agent).not.toBe(getDefaultAgent())\n    expect(agentOptions(agent).allowH2).toBe(false)\n    expect(agentOptions(agent).connect.rejectUnauthorized).toBe(false)\n    expect(agentOptions(agent).connect.timeout).toBe(agentOptions(getDefaultAgent()).connect.timeout)",
+     "    expect(agent).toBe(getDefaultAgent()) // MOAVI: 국가용 ③ — 검증 끄기 Agent 는 없음, 둘 다 같은 공용 확인 Agent\n    expect(agentOptions(agent).allowH2).toBe(false)\n    expect(trustInfo(agent)).toBeTruthy()"),
+], import_after='import { Agent } from "undici"\n', imp=N6_TI)
+n6("src/lib/proxmox/pbs-client.test.ts", [
+    ("    expect(agentOptions(init.dispatcher).connect.rejectUnauthorized).toBe(false)\n",
+     "    expect(trustInfo(init.dispatcher)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent\n"),
+    ("    expect(dispatcher).not.toBe(getPbsAgent(true))\n    expect(agentOptions(dispatcher).allowH2).toBe(false)\n    expect(agentOptions(dispatcher).connect.rejectUnauthorized).toBeUndefined()",
+     "    expect(dispatcher).toBe(getPbsAgent(true)) // MOAVI: 국가용 ③ — 검증 끄기 Agent 는 없음\n    expect(agentOptions(dispatcher).allowH2).toBe(false)\n    expect(trustInfo(dispatcher)).toBeTruthy()"),
+    ("      expect(agentOptions(getPbsAgent(insecure)).connect.timeout).toBe(5_000)",
+     "      expect(trustInfo(getPbsAgent(insecure))!.timeout).toBe(5_000) // MOAVI: 국가용 ③"),
+], import_after='import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"\n', imp=N6_TI)
+n6("src/lib/http/insecure-fetch.test.ts", [
+    ('    it("does not attach a dispatcher when insecureTLS is omitted", async () => {\n      await fetchWithInsecureTLS("https://example.test")\n\n      const [, opts] = fetchMock.mock.calls[0]\n      expect((opts as any).dispatcher).toBeUndefined()',
+     '    it("always attaches the shared TLS trust Agent when insecureTLS is omitted (MOAVI 국가용 ③)", async () => {\n      await fetchWithInsecureTLS("https://example.test")\n\n      const [, opts] = fetchMock.mock.calls[0]\n      expect(trustInfo((opts as any).dispatcher)).toBeTruthy()'),
+    ('    it("does not attach a dispatcher when insecureTLS is false", async () => {\n      await fetchWithInsecureTLS("https://example.test", { insecureTLS: false })\n\n      const [, opts] = fetchMock.mock.calls[0]\n      expect((opts as any).dispatcher).toBeUndefined()',
+     '    it("always attaches the shared TLS trust Agent when insecureTLS is false (MOAVI 국가용 ③)", async () => {\n      await fetchWithInsecureTLS("https://example.test", { insecureTLS: false })\n\n      const [, opts] = fetchMock.mock.calls[0]\n      expect(trustInfo((opts as any).dispatcher)).toBeTruthy()'),
+], import_after='import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"\n', imp=N6_TI)
+n6("src/lib/nutanix/client.test.ts", [
+    ("    expect(agentOptions(opts.dispatcher).connect.rejectUnauthorized).toBe(false)\n    await opts.dispatcher.destroy()",
+     "    expect(trustInfo(opts.dispatcher)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent"),
+    ('  it("passes no dispatcher when the certificate is validated", async () => {\n    const opts = await (new NutanixClient(conn) as any).fetchOpts()\n    expect(opts.dispatcher).toBeUndefined()',
+     '  it("uses the same shared TLS trust Agent when the certificate is CA-validated (MOAVI 국가용 ③)", async () => {\n    const opts = await (new NutanixClient(conn) as any).fetchOpts()\n    expect(trustInfo(opts.dispatcher)).toBeTruthy()'),
+], import_after='import { Agent } from "undici"\n', imp=N6_TI)
+n6("src/lib/hyperv/winrm.test.ts", [
+    ("    expect(agentOptions(init.dispatcher).connect.rejectUnauthorized).toBe(false)\n    await init.dispatcher.destroy()",
+     "    expect(trustInfo(init.dispatcher)).toBeTruthy() // MOAVI: 국가용 ③ 공용 TLS 확인 Agent"),
+], import_after='import { Agent } from "undici"\n', imp=N6_TI)
+n6("src/app/api/v1/hyperv/[id]/vms/[vmid]/route.test.ts", [
+    ("    ['https://hv01.lab.local/', 'hv01.lab.local', false, true],",
+     "    ['https://hv01.lab.local/', 'hv01.lab.local', true, true], // MOAVI: 국가용 ③ — 검증 설정이 있어도 HTTPS 그대로"),
+])
+# ==== MOAVI-NATIONAL-6-END ====
+
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자
 #   · runner 단계에 APP_VERSION 을 MOAVI_APP_VERSION 으로 넘김 (빌드 단계의 NEXT_PUBLIC_APP_VERSION 은 화면용이라 runner 에 없음)

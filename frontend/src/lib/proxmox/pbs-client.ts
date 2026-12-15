@@ -1,5 +1,6 @@
 // src/lib/proxmox/pbs-client.ts
 import { Agent, request } from "undici"
+import { trustAgent } from '@/lib/moavi/peertls/agents' // MOAVI: 국가용 ③ 공용 TLS 확인
 
 import { readTimeoutEnv } from "../http/timeoutEnv"
 
@@ -29,10 +30,10 @@ let insecureAgent: Agent | null = null
 /** The dispatcher of a PBS connection, shared by every request to it. */
 export function getPbsAgent(insecureDev?: boolean): Agent {
   if (insecureDev) {
-    insecureAgent ??= new Agent({ connect: { rejectUnauthorized: false, timeout: CONNECT_TIMEOUT }, allowH2: false })
+    insecureAgent ??= trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③ — 검증 끄기 없음, 자체 서명은 지문 고정
     return insecureAgent
   }
-  defaultAgent ??= new Agent({ connect: { timeout: CONNECT_TIMEOUT }, allowH2: false })
+  defaultAgent ??= trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③
   return defaultAgent
 }
 

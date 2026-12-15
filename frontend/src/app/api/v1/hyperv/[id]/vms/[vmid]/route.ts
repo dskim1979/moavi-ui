@@ -39,7 +39,7 @@ export async function GET(
     let host = conn.baseUrl.replace(/^https?:\/\//, "")
     while (host.endsWith("/")) host = host.slice(0, -1)
     host = host.split(":")[0]
-    const useSSL = conn.insecureTLS ? false : conn.baseUrl.startsWith("https")
+    const useSSL = conn.baseUrl.startsWith("https") /* MOAVI: 국가용 ③ — 검증 끄기가 HTTP 평문으로 내려가지 않게 */
 
     const client = new HyperVClient({ host, username, password, useSSL })
     const vm = await withHypervLog(`VM lookup ${vmid}`, conn.name, host, () => client.getVM(vmid, { shareName: conn.hypervShareName }))

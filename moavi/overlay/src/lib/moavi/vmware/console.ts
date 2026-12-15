@@ -128,12 +128,12 @@ export async function vmScreenshot(conn: VmwConnRow, vmMor: string): Promise<{ b
   if (!MOR.test(vmMor)) throw new VmwareActionError('invalid VM id', 'input')
   const session = await login(conn)
   try {
-    const { request, Agent } = await import('undici')
+    const { request } = await import('undici')
     const res = await request(`${session.baseUrl}/screen?id=${encodeURIComponent(vmMor)}`, {
       method: 'GET',
       headers: { Cookie: session.cookie, 'Accept-Encoding': 'identity' },
       signal: AbortSignal.timeout(15_000),
-      dispatcher: session.insecureTLS ? new Agent({ connect: { rejectUnauthorized: false }, allowH2: false }) : undefined,
+      dispatcher: (await import('@/lib/moavi/peertls/agents')).trustAgent(), // 국가용 ③ — 공용 TLS 확인
     })
     const type = String(res.headers['content-type'] || '')
     const body = Buffer.from(await res.body.arrayBuffer())

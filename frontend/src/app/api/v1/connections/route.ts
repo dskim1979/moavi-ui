@@ -463,9 +463,8 @@ async function handlePost(req: Request) {
           signal: AbortSignal.timeout(10000),
         }
         // ESXi almost always uses self-signed certs — use undici Agent to bypass TLS
-        if (insecureTLS) {
-          fetchOpts.dispatcher = new (await import('undici')).Agent({ connect: { rejectUnauthorized: false }, allowH2: false })
-        }
+        // MOAVI: 국가용 ③ — 도달 확인도 공용 TLS 확인 (인증서를 아직 승인하지 않았으면 오류 응답도 도달로 봄)
+        fetchOpts.dispatcher = (await import('@/lib/moavi/peertls/agents')).trustAgent()
         // Try /sdk/vimServiceVersions.xml first, fallback to / — accept any response (even 4xx) as proof of reachability
         const res = await fetch(`${esxiUrl}/sdk/vimServiceVersions.xml`, fetchOpts).catch(() => null)
           || await fetch(`${esxiUrl}/`, { ...fetchOpts, signal: AbortSignal.timeout(10000) }).catch(() => null)

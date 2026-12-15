@@ -283,8 +283,9 @@ async function handleChunk(
 
       const isHttps = targetUrl.protocol === "https:"
       const transport = isHttps ? https : http
-      const agent = isHttps && conn.insecureDev
-        ? new https.Agent({ rejectUnauthorized: false })
+      // MOAVI: 국가용 ③ — 공용 TLS 확인 (CA·고정 지문), 확인 전에는 파일을 보내지 않음
+      const agent = isHttps
+        ? (await import("@/lib/moavi/peertls/agents")).trustHttpsAgent({ connectionId: conn.id })
         : undefined
 
       // Stamp the owner on the entry the first chunk creates: the progress
