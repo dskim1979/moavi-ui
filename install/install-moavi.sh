@@ -30,7 +30,7 @@ set -e
 MOAVI_VERSION_DEFAULT="1.1.0"       # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미지 받기 전용 읽기 토큰)
-MOAVI_INSTALL_BASE="${MOAVI_INSTALL_BASE:-https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install}"   # 시험: 다른 브랜치의 compose 로
+MOAVI_INSTALL_BASE="${MOAVI_INSTALL_BASE:-}"   # compose·moavi-keys 를 받는 곳 — 비면 릴리스 태그 v<버전> 의 install/ (서명된 것과 같은 파일, 국가용 5.1.1)
 # MOAVI 포털 (일회용 설치 코드·라이선스로 엔진 이미지를 내려줌) — 비어 있으면 포털 방식을 쓰지 않음 (예전 설치 토큰만)
 #   시험할 때는 환경변수 MOAVI_PORTAL_URL 이나 --portal <주소> 로 바꿀 수 있음
 MOAVI_PORTAL_URL="${MOAVI_PORTAL_URL:-https://partner.makussystems.co.kr}"
@@ -56,7 +56,7 @@ step()        { echo ""; echo -e "${BOLD}${BLUE}[$1/$TOTAL_STEPS]${NC} ${BOLD}$2
 log_info()    { echo -e "    ${DIM}$1${NC}"; }
 log_success() { echo -e "    ${GREEN}✓${NC} $1"; }
 log_warning() { echo -e "    ${YELLOW}!${NC} $1"; }
-log_error()   { echo -e "\n    ${RED}✗ $1${NC}"; exit 1; }
+log_error()   { echo -e "\n    ${RED}✗ $1${NC}"; echo "ERROR: $1" >> "${LOG_FILE:-/dev/null}" 2>/dev/null || true; exit 1; }
 
 spinner() {
     local pid=$1 msg=${2:-"잠시 기다려 주세요"} chars="⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" i=0
@@ -121,6 +121,7 @@ show_usage() {
   --cert <파일> --key <파일>  HTTPS 인증서·개인키 (기본: 자체 서명 인증서 자동 생성)
   --no-https             HTTPS 없이 3000 포트(HTTP)로 운영
   --https                (업그레이드) HTTP 로 운영하던 설치를 HTTPS 로 전환
+  --rollback [폴더]      업그레이드 전 상태로 수동 복구 (설정·이미지·DB·볼륨, 기본은 가장 최근 백업)
   --uninstall            제품 제거 — 컨테이너·데이터(DB 포함)를 지우고 키·.env·인증서 키는 덮어써 지움 (되돌릴 수 없음)
   --offline <번들>       격리망(인터넷 없음) 설치 — make-offline-bundle.sh 로 만든 번들(.tar 또는 풀어 둔 폴더)
                          예: sudo bash install-moavi.sh --offline moavi-offline-1.0.1.tar
@@ -162,6 +163,9 @@ while [[ $# -gt 0 ]]; do
         --key)         KEY_FILE="$2"; shift 2 ;;
         --offline)     OFFLINE_SRC="$2"; shift 2 ;;
         --uninstall)   UNINSTALL=true; shift ;;
+        --rollback)    ROLLBACK=true
+                       if [ -n "${2:-}" ] && [ "${2#-}" = "$2" ]; then ROLLBACK_DIR=$2; shift; fi
+                       shift ;;
         --yes)         ASSUME_YES=true; shift ;;
         --help|-h)     show_usage ;;
         *)             log_error "알 수 없는 옵션: $1" ;;
@@ -228,6 +232,9 @@ if [ -n "${OFFLINE_SRC:-}" ]; then
     # 엔진 없는 커뮤니티판 번들(공개 배포용): --community 를 빠뜨려도 엔진 없이 설치
     [ "${BUNDLE_ENGINE:-}" = "none" ] && COMMUNITY=true
 fi
+
+# 온라인 설치 파일(compose·moavi-keys)은 이 버전의 릴리스 태그에서 (서명된 릴리스 목록의 해시와 같은 파일)
+[ -n "$MOAVI_INSTALL_BASE" ] || MOAVI_INSTALL_BASE="https://raw.githubusercontent.com/dskim1979/moavi-ui/v$MOAVI_VERSION/install"
 
 
 # .env 의 KEY=VALUE 를 추가하거나 교체
@@ -678,6 +685,9 @@ write_compose() {
         rm -f docker-compose.yml.new
         log_error "compose 파일을 받지 못했습니다"
     fi
+    # 국가용 5.1.1: 서명된 릴리스 목록의 해시와 같아야 씀
+    release_file_ok docker-compose.yml docker-compose.yml.new \
+        || { rm -f docker-compose.yml.new; release_fail "받은 compose 파일이 서명된 것과 다릅니다"; }
     if [ -f docker-compose.yml ] && ! diff -q docker-compose.yml docker-compose.yml.new > /dev/null 2>&1; then
         cp -p docker-compose.yml "docker-compose.yml.bak.$(date +%Y%m%d-%H%M%S)"
     fi
@@ -1042,6 +1052,7 @@ pull_and_init() {
 
     if [ "$OFFLINE" = "true" ]; then
         load_images_offline
+        verify_image_ids
         init_volumes
         return 0
     fi
@@ -1065,11 +1076,11 @@ pull_and_init() {
     log_info "이미지 받는 중 (몇 분 걸릴 수 있습니다)..."
     # 일시적 오류(네트워크 끊김, 같은 서버의 이미지 정리와 겹친 압축 해제 실패 등)는 한 번 다시 시도
     # shellcheck disable=SC2086  # services 는 서비스 이름 목록 (비면 전체)
-    if ! docker compose pull --quiet $services >> "$LOG_FILE" 2>&1; then
+    # 국가용 5.1.1: 태그가 아니라 서명된 릴리스 목록의 digest 로 받음
+    if ! pull_signed_images; then
         log_warning "이미지 받기 실패 — 10초 후 다시 시도합니다"
         sleep 10
-        # shellcheck disable=SC2086
-        if ! docker compose pull --quiet $services >> "$LOG_FILE" 2>&1; then
+        if ! pull_signed_images; then
             local reason
             reason=$(tail -n 20 "$LOG_FILE" | grep -iE 'error|denied|unauthorized|not found|unknown|failed|no space' | tail -n 2 | cut -c1-240)
             [ -z "$reason" ] || echo "$reason" | sed 's/^/    | /'
@@ -1085,6 +1096,7 @@ pull_and_init() {
         fi
     fi
     log_success "이미지 받기 완료"
+    verify_image_ids
     [ "$ENGINE_MODE" = "token" ] || forget_registry_token
     init_volumes
 }
@@ -1123,14 +1135,15 @@ load_images_offline() {
 start_and_wait() {
     step 6 "MOAVI 기동"
     cd "$INSTALL_DIR"
-    local pull_opt=""
-    [ "$OFFLINE" = "true" ] && pull_opt="--pull never"   # 격리망: 레지스트리 접속 시도 안 함
+    # 이미지는 서명 확인을 마친 것만 씀 — 기동할 때 레지스트리에서 다시 받지 않음 (국가용 5.1.1)
+    local pull_opt="--pull never"
     # 업그레이드: 예전 orchestrator 컨테이너는 moavi-engine 으로 바뀜 — 같은 포트(6343/udp·6344)를 쓰므로 먼저 지움
     #   (--remove-orphans 로도 지워지지만 순서를 확실히). orchestrator_data 볼륨은 유지 (frontend 가 읽기 전용으로 씀)
     if docker ps -a --format '{{.Names}}' | grep -qx moavi-orchestrator; then
         docker rm -f moavi-orchestrator >> "$LOG_FILE" 2>&1 || true
         log_info "예전 orchestrator 컨테이너를 지웠습니다 (moavi-engine 으로 바뀜, 데이터 볼륨 유지)"
     fi
+    [ "$UPGRADE_MODE" != "true" ] || UPG_STAGE=started   # 여기부터는 새 버전이 DB 를 바꿀 수 있음 → 원복 때 DB 도
     if ! docker compose up -d --remove-orphans $pull_opt >> "$LOG_FILE" 2>&1; then
         # 느린 서버에서 frontend 가 정상 판정을 받기 전에 기다리던 proxy·engine 기동이 실패할 수 있음
         #   → frontend 가 떠 있으면 정상이 될 때까지(최대 5분) 기다렸다가 한 번 더 올림
@@ -1414,11 +1427,367 @@ install_keys_tool() {
         rm -f "$tmp"; return 1
     fi
     bash -n "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    release_file_ok moavi-keys "$tmp" || { rm -f "$tmp"; log_warning "moavi-keys 가 서명된 것과 달라 설치하지 않았습니다"; return 1; }
     install -m 0755 "$tmp" /usr/local/bin/moavi-keys && rm -f "$tmp"
     log_success "키 관리 명령 설치: sudo moavi-keys status"
 }
 
+# ============================================
+# 업데이트 파일 서명 확인 (국가용 5.1.1)
+#  릴리스 목록(moavi-release.txt): 이미지마다 digest·이미지 ID, 설치 파일(설치 스크립트·compose·moavi-keys) SHA-256
+#  서명(moavi-release.sig): ECDSA P-256 + SHA-256, 서명 인증서(moavi-release.crt): MOAVI 릴리스 루트가 발급한 1년짜리 코드서명 인증서
+#  확인 순서: 인증서(발급자·유효기간·코드서명 용도) → 서명 → 버전 → 설치 파일 해시 → 이미지(digest 로 받고 이미지 ID 대조)
+#  하나라도 틀리면 설치·업그레이드를 멈춤 (바뀐 것 없음). 결과는 설치 로그와 감사 로그(update_verify)
+#  루트 인증서: 처음 설치 때 $INSTALL_DIR/trust/ 에 두고, 그 뒤 업그레이드는 그 파일로 확인
+#  온라인: GitHub 릴리스(v<버전>)의 서명 파일 / 격리망: 번들 안의 서명 파일
+# ============================================
+MOAVI_RELEASE_ROOT_PEM='__MOAVI_RELEASE_ROOT_PEM__'
+RELEASE_TRUST_DIR="$INSTALL_DIR/trust"
+REL_DIR=""
+REL_INFO=""
+
+release_fail() {
+    if [ "$UPGRADE_MODE" = "true" ] && [ -f "$INSTALL_DIR/.env" ]; then
+        (cd "$INSTALL_DIR" && audit_row update_verify failure "{\"version\":\"$(json_str "$MOAVI_VERSION")\",\"offline\":$OFFLINE}" "$1")
+    fi
+    log_error "$1 — 설치·업그레이드를 멈춥니다 (바뀐 것 없음)"
+}
+
+# 릴리스 목록의 파일 해시와 같은지: release_file_ok <이름> <경로>
+release_file_ok() {
+    local want
+    want=$(awk -v n="$1" '$1=="file" && $2==n {print $3}' "$REL_DIR/moavi-release.txt")
+    [ -n "$want" ] && [ "$(sha256sum "$2" | awk '{print $1}')" = "$want" ]
+}
+
+verify_release() {
+    log_info "업데이트 파일 서명 확인 중..."
+    REL_DIR=$(mktemp -d /var/tmp/moavi-release.XXXXXX)
+    local f base
+    if [ "$OFFLINE" = "true" ]; then
+        for f in moavi-release.txt moavi-release.sig moavi-release.crt; do
+            [ -f "$OFFLINE_DIR/$f" ] || release_fail "번들에 서명 파일($f)이 없습니다 — 서명된 MOAVI 번들만 설치할 수 있습니다"
+            cp "$OFFLINE_DIR/$f" "$REL_DIR/"
+        done
+    else
+        base="${MOAVI_RELEASE_BASE:-https://github.com/dskim1979/moavi-ui/releases/download/v$MOAVI_VERSION}"
+        for f in moavi-release.txt moavi-release.sig moavi-release.crt; do
+            curl -fsSL --connect-timeout 15 --retry 2 "$base/$f" -o "$REL_DIR/$f" 2>> "$LOG_FILE" \
+                || release_fail "MOAVI $MOAVI_VERSION 의 서명 파일을 받지 못했습니다 ($base/$f)"
+        done
+    fi
+
+    # 1) 루트 인증서: 이미 설치된 서버는 설치 때 둔 것, 처음이면 이 스크립트에 든 것
+    local root="$REL_DIR/root.pem" crt="$REL_DIR/moavi-release.crt"
+    if [ -s "$RELEASE_TRUST_DIR/moavi-release-root.pem" ]; then
+        cp "$RELEASE_TRUST_DIR/moavi-release-root.pem" "$root"
+    else
+        printf '%s\n' "$MOAVI_RELEASE_ROOT_PEM" > "$root"
+    fi
+    grep -q 'BEGIN CERTIFICATE' "$root" || release_fail "릴리스 루트 인증서가 없습니다 (이 설치 스크립트로는 서명을 확인할 수 없음)"
+
+    # 2) 서명 인증서: 루트가 발급했는지, 지금 유효기간 안인지, 코드서명 용도인지
+    if ! openssl verify -x509_strict -purpose any -CAfile "$root" "$crt" >> "$LOG_FILE" 2>&1; then
+        local why
+        why=$(openssl verify -CAfile "$root" "$crt" 2>&1 | grep -oiE 'certificate has expired|certificate is not yet valid|unable to get local issuer certificate|certificate signature failure' | head -1)
+        release_fail "서명 인증서를 확인하지 못했습니다 (${why:-발급자·유효기간})"
+    fi
+    openssl x509 -in "$crt" -noout -ext extendedKeyUsage 2>/dev/null | grep -q 'Code Signing' \
+        || release_fail "서명 인증서가 코드서명 용도가 아닙니다"
+
+    # 3) 서명
+    openssl x509 -in "$crt" -noout -pubkey > "$REL_DIR/pub.pem" 2>> "$LOG_FILE" || release_fail "서명 인증서를 읽지 못했습니다"
+    openssl dgst -sha256 -verify "$REL_DIR/pub.pem" -signature "$REL_DIR/moavi-release.sig" "$REL_DIR/moavi-release.txt" >> "$LOG_FILE" 2>&1 \
+        || release_fail "릴리스 목록의 서명이 맞지 않습니다 — 파일이 바뀌었을 수 있습니다"
+
+    # 4) 내용: 형식·버전
+    [ "$(head -1 "$REL_DIR/moavi-release.txt")" = "MOAVI-RELEASE 1" ] || release_fail "릴리스 목록 형식이 아닙니다"
+    [ "$(awk '$1=="version" {print $2}' "$REL_DIR/moavi-release.txt")" = "$MOAVI_VERSION" ] \
+        || release_fail "릴리스 목록의 버전이 $MOAVI_VERSION 이 아닙니다"
+
+    # 5) 격리망 번들: 설치 파일이 서명된 것과 같은지 (온라인은 compose·moavi-keys 를 받을 때 확인)
+    if [ "$OFFLINE" = "true" ]; then
+        for f in install-moavi.sh docker-compose.yml moavi-keys; do
+            release_file_ok "$f" "$OFFLINE_DIR/$f" || release_fail "번들의 $f 가 서명된 것과 다릅니다"
+        done
+    fi
+
+    local cn until
+    cn=$(openssl x509 -in "$crt" -noout -subject -nameopt multiline 2>/dev/null | sed -n 's/^ *commonName *= *//p')
+    until=$(openssl x509 -in "$crt" -noout -enddate | cut -d= -f2)
+    REL_INFO="{\"version\":\"$(json_str "$MOAVI_VERSION")\",\"signer\":\"$(json_str "$cn")\",\"certNotAfter\":\"$(json_str "$until")\",\"offline\":$OFFLINE,\"created\":\"$(awk '$1=="created" {print $2}' "$REL_DIR/moavi-release.txt")\"}"
+    echo "release verified: $cn (~ $until)" >> "$LOG_FILE"
+    log_success "서명 확인: $cn (인증서 유효기간 ~ $until)"
+}
+
+# 온라인: 릴리스 목록의 digest 로 이미지를 받고 compose 이름을 붙임 (태그만 보고 받지 않음)
+pull_signed_images() {
+    local img key line repo digest src try ok
+    for img in $(docker compose config --images 2>/dev/null); do
+        key=${img##*/}
+        case "$key" in moavi-engine:*) [ "$ENGINE_MODE" = "token" ] || continue ;; esac   # 포털에서 받거나(code·license) 없음(none)
+        line=$(awk -v k="$key" '$1=="image" && $2==k {print $3, $4}' "$REL_DIR/moavi-release.txt")
+        [ -n "$line" ] || release_fail "서명된 릴리스 목록에 없는 이미지입니다: $img"
+        read -r repo digest <<< "$line"
+        src="$repo"
+        case "$repo" in ghcr.io/dskim1979/*) src="$MOAVI_REGISTRY/${repo##*/}" ;; esac
+        ok=""
+        for try in 1 2 3; do
+            docker pull -q "$src@$digest" >> "$LOG_FILE" 2>&1 && { ok=1; break; }
+            sleep $((try * 5))
+        done
+        [ -n "$ok" ] || return 1
+        docker tag "$src@$digest" "$img"
+    done
+}
+
+# 받은(또는 번들에서 불러온) 이미지가 서명된 이미지 ID 와 같은지
+verify_image_ids() {
+    local img key want got n=0
+    for img in $(docker compose config --images 2>/dev/null); do
+        key=${img##*/}
+        if [ "$ENGINE_MODE" = "none" ] && [ "${key%%:*}" = moavi-engine ]; then continue; fi
+        want=$(awk -v k="$key" '$1=="image" && $2==k {print $5}' "$REL_DIR/moavi-release.txt")
+        [ -n "$want" ] || release_fail "서명된 릴리스 목록에 없는 이미지입니다: $img"
+        got=$(docker image inspect -f '{{.Id}}' "$img" 2>/dev/null || true)
+        [ "$got" = "$want" ] || release_fail "이미지가 서명된 것과 다릅니다: $img"
+        n=$((n + 1))
+    done
+    REL_INFO="${REL_INFO%\}},\"images\":$n}"
+    log_success "이미지 ${n}개가 서명된 것과 같음 (이미지 ID)"
+}
+
+# 처음 설치: 루트 인증서를 서버에 둠 (이후 업그레이드는 이것으로 확인). 확인 결과를 감사 로그에
+release_done() {
+    install -d -m 0755 "$RELEASE_TRUST_DIR"
+    [ -s "$RELEASE_TRUST_DIR/moavi-release-root.pem" ] || install -m 0644 "$REL_DIR/root.pem" "$RELEASE_TRUST_DIR/moavi-release-root.pem"
+    install -m 0644 "$REL_DIR/moavi-release.txt" "$RELEASE_TRUST_DIR/installed-release.txt"
+    (cd "$INSTALL_DIR" && audit_row update_verify success "$REL_INFO")
+    rm -rf "$REL_DIR"
+}
+
+# ============================================
+# 업그레이드 백업·자동 원복·기록 (국가용 5.1.3)
+#  순서: 백업(설정·이미지·DB·볼륨) → 검증 → 교체 → 기동 확인 → (실패하면) 원복 → 기록
+#  백업: $INSTALL_DIR/backups/upgrade-<시각>/ (폴더 0700, 파일 0600) — 최근 2세트 유지
+#  원복: 실패한 단계에 따라 설정만, 또는 설정·이미지·DB·볼륨까지 되돌린 뒤 이전 버전 기동을 확인
+#  기록: 설치 로그($LOG_FILE), 백업 폴더의 result.txt, 감사 로그(update_install, 주체 system:installer)
+#  수동 복구: sudo bash install-moavi.sh --rollback [백업 폴더]
+# ============================================
+BACKUP_ROOT="$INSTALL_DIR/backups"
+UPG_BACKUP=""
+UPG_STAGE=""       # backup → config → started → done
+UPG_FROM=""
+UPG_TS=""
+
+pg_names() { PGU=$(get_env POSTGRES_USER || true); PGD=$(get_env POSTGRES_DB || true); PGU=${PGU:-proxcenter}; PGD=${PGD:-proxcenter}; }
+
+running_version() {
+    local v s
+    v=$(docker exec moavi-frontend printenv MOAVI_APP_VERSION 2>/dev/null || true)
+    s=$(docker exec moavi-frontend printenv GIT_SHA 2>/dev/null || true)
+    echo "${v:-$(get_env MOAVI_VERSION || true)}${s:+ (${s:0:7})}"
+}
+
+wait_postgres() {
+    local i
+    for i in $(seq 60); do
+        docker compose exec -T postgres pg_isready -q >> "$LOG_FILE" 2>&1 && return 0
+        sleep 2
+    done
+    return 1
+}
+
+# 감사 로그 한 줄 (DB 가 떠 있을 때만 — 실패해도 업그레이드 결과에는 영향 없음, 설치 로그에는 남음)
+#  audit_row <action> <status> <details json> [오류 문구]
+audit_row() {
+    pg_names
+    local who="root${SUDO_USER:+ (sudo: $SUDO_USER)}" err=${4:-}
+    who=${who//\'/}; err=${err//\'/}
+    docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -v ON_ERROR_STOP=1 -q -c \
+        "INSERT INTO audit_logs (id, tenant_id, timestamp, user_email, action, category, resource_type, resource_id, resource_name, details, status, error_message, source)
+         VALUES (gen_random_uuid()::text, 'default', now(), 'system:installer', '$1', 'system', 'product', 'moavi', '$who', '$3'::jsonb, '$2', NULLIF('$err',''), 'app')" \
+        >> "$LOG_FILE" 2>&1 || log_warning "감사 로그에 업데이트 결과를 남기지 못했습니다 (설치 로그에는 남음: $LOG_FILE)"
+}
+
+json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/'//g" | tr -d '\n\r'; }
+
+backup_before_upgrade() {
+    cd "$INSTALL_DIR"
+    UPG_TS=$(date +%Y%m%d-%H%M%S)
+    UPG_BACKUP="$BACKUP_ROOT/upgrade-$UPG_TS"
+    UPG_FROM=$(running_version)
+    log_info "업그레이드 전 백업: $UPG_BACKUP (지금 버전 ${UPG_FROM:-알 수 없음})"
+    install -d -m 0700 "$BACKUP_ROOT" "$UPG_BACKUP"
+
+    # 디스크 여유: DB 크기의 3배 + 1GB 는 있어야 백업과 새 이미지를 둘 수 있음
+    local avail need dbsize
+    pg_names
+    docker compose up -d postgres >> "$LOG_FILE" 2>&1 || true
+    wait_postgres || log_error "DB 가 응답하지 않아 백업할 수 없습니다 — 업그레이드를 멈춥니다 (바뀐 것 없음)"
+    dbsize=$(docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -At -c "SELECT pg_database_size(current_database())" 2>/dev/null | tr -dc 0-9)
+    avail=$(df -Pk "$BACKUP_ROOT" | awk 'NR==2 {print $4 * 1024}')
+    need=$(( ${dbsize:-0} * 3 + 1073741824 ))
+    [ "${avail:-0}" -ge "$need" ] || log_error "디스크 여유 공간이 부족합니다 ($(( avail / 1048576 ))MB, 필요 $(( need / 1048576 ))MB) — 업그레이드를 멈춥니다 (바뀐 것 없음)"
+
+    # 1) 설정 (.env 는 봉인 값이지만 그대로 0600)
+    cp -p .env "$UPG_BACKUP/env"
+    local f
+    for f in docker-compose*.yml; do [ -f "$f" ] && cp -p "$f" "$UPG_BACKUP/"; done
+    [ -d proxy ] && cp -rp proxy "$UPG_BACKUP/proxy"
+
+    # 2) 이미지: 지금 컨테이너가 쓰는 이미지 ID 를 적고, 새 이미지가 같은 이름을 덮어써도 지워지지 않게 따로 이름을 붙임
+    : > "$UPG_BACKUP/images.txt"
+    local cid svc ref id
+    for cid in $(docker compose ps -a -q 2>/dev/null); do
+        svc=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$cid")
+        ref=$(docker inspect -f '{{.Config.Image}}' "$cid")
+        id=$(docker inspect -f '{{.Image}}' "$cid")
+        echo "$svc $ref $id" >> "$UPG_BACKUP/images.txt"
+        docker tag "$id" "moavi-rollback:$svc-$UPG_TS" >> "$LOG_FILE" 2>&1 || true
+    done
+
+    # 3) DB (없으면 마이그레이션 전에 멈춤)
+    docker compose exec -T postgres pg_dump -U "$PGU" -d "$PGD" -Fc > "$UPG_BACKUP/db.dump" 2>> "$LOG_FILE" && [ -s "$UPG_BACKUP/db.dump" ] \
+        || log_error "DB 를 백업하지 못했습니다 — 업그레이드를 멈춥니다 (바뀐 것 없음, 로그: $LOG_FILE)"
+
+    # 4) 볼륨 (DB 볼륨은 위의 덤프로 대신) — 지금 화면 이미지의 tar 로
+    local vol fe_img
+    fe_img=$(awk '$1=="frontend" {print $3}' "$UPG_BACKUP/images.txt" | head -1)
+    if [ -n "$fe_img" ]; then
+        for vol in $(docker compose config 2>/dev/null | sed -n '/^volumes:/,/^[a-z]/ s/^    name: //p' | grep -v postgres); do
+            docker volume inspect "$vol" > /dev/null 2>&1 || continue
+            docker run --rm --user root --entrypoint tar -v "$vol:/v:ro" -v "$UPG_BACKUP:/b" "$fe_img" czf "/b/vol-$vol.tgz" -C /v . >> "$LOG_FILE" 2>&1 \
+                || log_error "볼륨 $vol 을 백업하지 못했습니다 — 업그레이드를 멈춥니다 (바뀐 것 없음)"
+        done
+    fi
+    find "$UPG_BACKUP" -type f -exec chmod 600 {} + 2>/dev/null || true
+    echo "from=$UPG_FROM" > "$UPG_BACKUP/result.txt"; chmod 600 "$UPG_BACKUP/result.txt"
+
+    # 오래된 업그레이드 백업 정리 (최근 2세트 유지) — 비밀이 든 파일은 덮어써 지움
+    local old
+    for old in $(ls -1dt "$BACKUP_ROOT"/upgrade-* 2>/dev/null | tail -n +3); do
+        for f in "$old"/env "$old"/db.dump; do [ -f "$f" ] && wipe_file "$f"; done
+        rm -rf "$old"
+        docker images --format '{{.Repository}}:{{.Tag}}' | grep -x "moavi-rollback:.*-$(basename "$old" | sed 's/^upgrade-//')" | xargs -r docker rmi >> "$LOG_FILE" 2>&1 || true
+    done
+    UPG_STAGE=config
+    log_success "업그레이드 전 백업 완료 (설정·이미지·DB·볼륨)"
+}
+
+# 원복: 설정 → 이미지 → (새 버전이 기동됐으면) DB·볼륨 → 이전 버전 기동 확인
+rollback_upgrade() {
+    local dir=$1 full=$2 reason=$3
+    cd "$INSTALL_DIR"
+    echo -e "\n    ${YELLOW}⚠ 이전 버전으로 되돌리는 중... ($(json_str "$reason"))${NC}"
+    echo "===== 원복 시작 $(date -Iseconds): $reason (백업 $dir)" >> "$LOG_FILE"
+    docker compose down --remove-orphans >> "$LOG_FILE" 2>&1 || true
+
+    cp -p "$dir/env" .env
+    local f
+    for f in "$dir"/docker-compose*.yml; do [ -f "$f" ] && cp -p "$f" .; done
+    if [ -d "$dir/proxy" ]; then rm -rf proxy && cp -rp "$dir/proxy" proxy; fi
+
+    local svc ref id
+    while read -r svc ref id; do
+        [ -n "$id" ] && docker tag "$id" "$ref" >> "$LOG_FILE" 2>&1 || true
+    done < "$dir/images.txt"
+
+    if [ "$full" = "true" ]; then
+        pg_names
+        docker compose up -d --pull never postgres >> "$LOG_FILE" 2>&1 || true
+        if wait_postgres \
+            && docker compose exec -T postgres psql -U "$PGU" -d postgres -v ON_ERROR_STOP=1 -q \
+                -c "DROP DATABASE IF EXISTS \"$PGD\" WITH (FORCE)" -c "CREATE DATABASE \"$PGD\" OWNER \"$PGU\"" >> "$LOG_FILE" 2>&1 \
+            && docker compose exec -T postgres pg_restore -U "$PGU" -d "$PGD" --no-owner < "$dir/db.dump" >> "$LOG_FILE" 2>&1; then
+            echo "    DB 를 업그레이드 전 상태로 되돌렸습니다"
+        else
+            echo -e "    ${RED}DB 를 되돌리지 못했습니다 — 백업: $dir/db.dump (수동 복구 절차: 설명서 '업데이트 실패 시 복구')${NC}"
+        fi
+        local fe_img vol t
+        fe_img=$(awk '$1=="frontend" {print $3}' "$dir/images.txt" | head -1)
+        for t in "$dir"/vol-*.tgz; do
+            [ -f "$t" ] && [ -n "$fe_img" ] || continue
+            vol=$(basename "$t" .tgz); vol=${vol#vol-}
+            docker run --rm --user root --entrypoint sh -v "$vol:/v" -v "$dir:/b:ro" "$fe_img" \
+                -c "find /v -mindepth 1 -delete && tar xzf /b/$(basename "$t") -C /v" >> "$LOG_FILE" 2>&1 \
+                || echo -e "    ${RED}볼륨 $vol 을 되돌리지 못했습니다 — 백업: $t${NC}"
+        done
+    fi
+
+    docker compose up -d --remove-orphans --pull never >> "$LOG_FILE" 2>&1 || true
+    local ok=false i
+    for i in $(seq 150); do
+        curl -s -f http://localhost:3000/api/health > /dev/null 2>&1 && { ok=true; break; }
+        sleep 2
+    done
+    if [ "$ok" = "true" ]; then
+        echo -e "    ${GREEN}✓ 이전 버전($(sed -n 's/^from=//p' "$dir/result.txt" 2>/dev/null))으로 되돌렸습니다${NC}"
+        echo "rollback=ok $(date -Iseconds) $reason" >> "$dir/result.txt"
+    else
+        echo -e "    ${RED}✗ 이전 버전도 기동하지 않았습니다 — 수동 복구: sudo bash install-moavi.sh --rollback $dir${NC}"
+        echo "rollback=failed $(date -Iseconds) $reason" >> "$dir/result.txt"
+    fi
+    local status=failure
+    [ "${ROLLBACK_ACTION:-update_install}" = update_install ] || { [ "$ok" = true ] && status=success; }
+    audit_row "${ROLLBACK_ACTION:-update_install}" "$status" "{\"from\":\"$(json_str "$UPG_FROM")\",\"to\":\"$(json_str "$MOAVI_VERSION")\",\"backup\":\"$dir\",\"rolledBack\":$ok,\"dbRestored\":$full}" "$reason"
+    echo "===== 원복 끝 $(date -Iseconds): ok=$ok" >> "$LOG_FILE"
+}
+
+# 업그레이드 중 어디서든 멈추면(log_error·오류·Ctrl+C) 여기로 옴
+upgrade_exit() {
+    local rc=$1
+    trap - EXIT ERR INT TERM
+    set +e +u
+    [ -n "${OFFLINE_TMP:-}" ] && rm -rf "$OFFLINE_TMP"
+    [ -n "${REL_DIR:-}" ] && rm -rf "$REL_DIR"
+    if [ "$rc" -ne 0 ] && [ "$UPG_STAGE" = config -o "$UPG_STAGE" = started ]; then
+        local full=false
+        [ "$UPG_STAGE" = started ] && full=true   # 새 버전이 기동해 DB 를 바꿨을 수 있음
+        rollback_upgrade "$UPG_BACKUP" "$full" "$(tail -n 20 "$LOG_FILE" | grep -iE 'error|fail|denied|space|timeout' | tail -1 | sed 's/^ERROR: //' | cut -c1-200)"
+        echo "단계 $UPG_STAGE 에서 실패 (exit $rc)" >> "$UPG_BACKUP/result.txt"
+    fi
+    tput cnorm 2>/dev/null || true
+    exit "$rc"
+}
+
+upgrade_succeeded() {
+    UPG_STAGE=done
+    local to
+    to=$(running_version)
+    echo "to=$to ok $(date -Iseconds)" >> "$UPG_BACKUP/result.txt"
+    audit_row update_install success "{\"from\":\"$(json_str "$UPG_FROM")\",\"to\":\"$(json_str "$to")\",\"backup\":\"$UPG_BACKUP\"}"
+    # 봉인 전 버전에서 올라온 경우, 백업의 .env 에는 평문 비밀값이 있음 → 덮어써 지움 (국가용 8.4.1)
+    if grep -qE '^(APP_SECRET|NEXTAUTH_SECRET|ORCHESTRATOR_API_KEY)=.' "$UPG_BACKUP/env" 2>/dev/null; then
+        wipe_file "$UPG_BACKUP/env"
+        log_info "평문 비밀값이 든 업그레이드 전 설정 백업을 지웠습니다 (이 백업으로는 수동 복구할 수 없음)"
+    fi
+    log_success "업그레이드 기록: ${UPG_FROM:-?} → $to (백업 $UPG_BACKUP)"
+}
+
+# 수동 복구: sudo bash install-moavi.sh --rollback [백업 폴더] — 기본은 가장 최근 업그레이드 백업
+manual_rollback() {
+    [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다 (sudo)"
+    local dir=${ROLLBACK_DIR:-}
+    [ -n "$dir" ] || dir=$(ls -1dt "$BACKUP_ROOT"/upgrade-* 2>/dev/null | head -1)
+    [ -n "$dir" ] && [ -f "$dir/env" ] && [ -f "$dir/images.txt" ] && [ -f "$dir/db.dump" ] \
+        || log_error "업그레이드 백업을 찾지 못했습니다 (${dir:-$BACKUP_ROOT/upgrade-*})"
+    mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null && touch "$LOG_FILE" 2>/dev/null || LOG_FILE="/tmp/moavi-install.log"
+    echo -e "${BOLD}업그레이드 전 상태로 되돌립니다: $dir ($(sed -n 's/^from=//p' "$dir/result.txt" 2>/dev/null))${NC}"
+    echo "  설정·이미지·DB·볼륨을 백업 시점으로 되돌립니다. 그 뒤에 바뀐 데이터는 없어집니다."
+    if [ "${ASSUME_YES:-false}" != "true" ]; then
+        printf '  계속하려면 "되돌리기" 를 입력하세요: '
+        read -r answer < /dev/tty || answer=""
+        [ "$answer" = "되돌리기" ] || { echo "  취소했습니다"; exit 1; }
+    fi
+    UPG_FROM=$(running_version)
+    MOAVI_VERSION=$(sed -n 's/^from=//p' "$dir/result.txt" 2>/dev/null)
+    ROLLBACK_ACTION=update_rollback
+    rollback_upgrade "$dir" true "관리자 수동 복구"
+}
+
 main() {
+    if [ "${ROLLBACK:-false}" = "true" ]; then manual_rollback; exit 0; fi
     print_banner
     mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null && touch "$LOG_FILE" 2>/dev/null || LOG_FILE="/tmp/moavi-install.log"
     echo "===== MOAVI 설치 $(date -Iseconds) =====" >> "$LOG_FILE"; chmod 600 "$LOG_FILE" 2>/dev/null || true
@@ -1427,12 +1796,24 @@ main() {
     install_docker
     configure_docker_proxy
     authenticate_registry
-    if [ "$UPGRADE_MODE" = "true" ]; then upgrade_moavi; else setup_moavi; fi
+    verify_release   # 국가용 5.1.1: 서명이 맞지 않으면 여기서 멈춤 (바뀐 것 없음)
+    if [ "$UPGRADE_MODE" = "true" ]; then
+        # 국가용 5.1.3: 백업한 뒤부터는 어디서 멈추든 자동 원복
+        trap 'upgrade_exit $?' EXIT
+        trap 'exit 130' INT TERM
+        backup_before_upgrade
+        upgrade_moavi
+    else
+        setup_moavi
+    fi
     pull_and_init
     seal_secrets
     start_and_wait
+    release_done
+    [ "$UPGRADE_MODE" != "true" ] || upgrade_succeeded
     install_support_tool || log_warning "지원 번들 명령(moavi-support)을 설치하지 못했습니다"
     install_keys_tool || log_warning "키 관리 명령(moavi-keys)을 설치하지 못했습니다"
+    rm -rf "$REL_DIR"
     print_summary
 }
 

@@ -8,7 +8,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 
-import { APP_VERSION, GIT_SHA } from '@/config/version'
+import { GIT_SHA } from '@/config/version'
+import { MOAVI_VERSION_FULL } from '@/lib/moavi/version' // MOAVI: 국가용 5.1.2 (버전 · 빌드 번호)
 import { isOrchestratorConfigured } from '@/lib/auth/communitySuperAdmin'
 import { orchestratorFetch } from '@/lib/orchestrator/client'
 
@@ -53,7 +54,7 @@ function readFrontend(): FrontendInfo {
   const mem = process.memoryUsage()
 
   return {
-    version: APP_VERSION,
+    version: MOAVI_VERSION_FULL,
     gitSha: GIT_SHA,
     nodeVersion: process.version,
     hostname: os.hostname(),

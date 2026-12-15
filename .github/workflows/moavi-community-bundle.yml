@@ -58,7 +58,7 @@ jobs:
       - name: 번들 만들기 (엔진 없는 Community)
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          bash install/make-offline-bundle.sh --version "$VER" --edition community --no-engine --out "$RUNNER_TEMP/out"
+          bash install/make-offline-bundle.sh --version "$VER" --edition community --no-engine --wait-signature 45 --out "$RUNNER_TEMP/out"
           ls -lh "$RUNNER_TEMP/out"
 
       - name: 릴리스에 붙이기

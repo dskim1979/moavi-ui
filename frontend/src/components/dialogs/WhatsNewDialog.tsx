@@ -33,7 +33,7 @@ const STORAGE_KEY = 'proxcenter_whats_new_seen'
 const RELEASES_URL = 'https://github.com/adminsyspro/proxcenter-ui/releases'
 // Older releases stay one click away through the GitHub link in the footer.
 const PREVIOUS_RELEASES_SHOWN = 5
-const UPGRADE_COMMAND = 'docker compose pull && docker compose up -d'
+const UPGRADE_COMMAND = 'sudo bash install-moavi.sh --upgrade' // MOAVI: 국가용 5.1.1·5.1.3 (서명 확인·백업·자동 원복)
 
 type ItemType = 'new' | 'improved' | 'fix' | 'removed'
 

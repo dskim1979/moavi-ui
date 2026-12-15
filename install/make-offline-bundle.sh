@@ -12,6 +12,7 @@
 #     docker-compose.yml    MOAVI compose (moavi/installer/docker-compose.yml)
 #     images.tar.gz         컨테이너 이미지 (MOAVI moavi-ui, moavi-engine, moavi-pdf, moavi-pure-mcp, postgres, nginx)
 #     docker/               Docker 정적 바이너리 + compose 플러그인 (격리망 서버에 Docker 가 없을 때)
+#     moavi-release.*       서명된 릴리스 목록·서명·서명 인증서 (설치 시 서명·이미지 ID 확인, 국가용 5.1.1)
 #     SHA256SUMS            무결성 확인용 (설치 시 자동 검증)
 #     README-OFFLINE.txt    반입·설치 안내
 #
@@ -21,6 +22,11 @@
 #
 #   --edition community --no-engine: 엔진 없는 커뮤니티판 번들 (공개 배포용 — GitHub 릴리스에 붙음)
 #     비공개 엔진 이미지가 없어 설치 토큰이 필요 없음. 설치하면 --community 와 같음(무료 기능, 평가판 없음)
+#
+#   릴리스 서명 (국가용 5.1.1): 서명 워크플로(moavi-release-sign)가 GitHub 릴리스 v<버전> 에 올린
+#     moavi-release.txt·.sig·.crt 를 번들에 넣음. 번들의 이미지 ID·설치 파일이 서명된 목록과 다르면 번들을 만들지 않음
+#     --release-dir <폴더>      서명 파일을 그 폴더에서 (기본: GitHub 릴리스에서 받음)
+#     --wait-signature <분>     목록이 맞지 않으면 그 시간 동안 1분마다 다시 받아 봄 (태그를 옮긴 직후 — 서명은 15분마다)
 #
 #   MOAVI 이미지 받기:
 #     --token <MOAVI 설치 토큰> 필수 — 엔진(moavi-engine)이 비공개 이미지. 화면·PDF·Pure 이미지는 공개
@@ -36,6 +42,8 @@ OUT_DIR="$(pwd)"
 ARCH="x86_64"
 EDITION="enterprise"              # enterprise | community (표시용 — 번들 이름·안내문)
 NO_ENGINE=false                   # --no-engine: 엔진 없는 커뮤니티판 (공개 배포용)
+RELEASE_DIR=""                    # 서명 파일 폴더 (비면 GitHub 릴리스에서)
+WAIT_SIGNATURE=0                  # 분
 
 step() { echo -e "\n\033[1;34m==> $*\033[0m"; }
 die()  { echo -e "\033[1;31m오류: $*\033[0m" >&2; exit 1; }
@@ -48,6 +56,8 @@ while [[ $# -gt 0 ]]; do
         --out)      OUT_DIR="$2"; shift 2 ;;
         --edition)  EDITION="$2"; shift 2 ;;
         --no-engine) NO_ENGINE=true; shift ;;
+        --release-dir) RELEASE_DIR="$2"; shift 2 ;;
+        --wait-signature) WAIT_SIGNATURE="$2"; shift 2 ;;
         -h|--help)  sed -n '2,23p' "$0"; exit 0 ;;
         *)          die "알 수 없는 옵션: $1" ;;
     esac
@@ -196,6 +206,42 @@ elif [ "$EDITION" = "community" ]; then
 - Proxmox® 는 Proxmox Server Solutions GmbH 의 등록 상표입니다.
 EOF
 fi
+# ---------- 릴리스 서명 (국가용 5.1.1) ----------
+step "릴리스 서명 파일 넣기"
+# 번들의 이미지·설치 파일이 서명된 목록과 같은지 (서명 자체는 설치 스크립트가 루트 인증서로 확인)
+release_matches() {
+    local d=$1 img key want got f
+    [ "$(head -1 "$d/moavi-release.txt" 2>/dev/null)" = "MOAVI-RELEASE 1" ] || { echo "   서명 목록 없음"; return 1; }
+    [ "$(awk '$1=="version" {print $2}' "$d/moavi-release.txt")" = "$MOAVI_VERSION" ] || { echo "   서명 목록의 버전이 다름"; return 1; }
+    for img in "${IMAGES[@]}"; do
+        key=${img##*/}
+        want=$(awk -v k="$key" '$1=="image" && $2==k {print $5}' "$d/moavi-release.txt")
+        got=$(docker image inspect -f '{{.Id}}' "$img")
+        [ -n "$want" ] && [ "$want" = "$got" ] || { echo "   이미지가 서명 목록과 다름: $key"; return 1; }
+    done
+    for f in install-moavi.sh docker-compose.yml moavi-keys; do
+        want=$(awk -v n="$f" '$1=="file" && $2==n {print $3}' "$d/moavi-release.txt")
+        [ "$want" = "$(sha256sum "$B/$f" | awk '{print $1}')" ] || { echo "   $f 가 서명 목록과 다름"; return 1; }
+    done
+    for f in moavi-release.sig moavi-release.crt; do [ -s "$d/$f" ] || { echo "   $f 없음"; return 1; }; done
+}
+SIG_DIR="$WORK/sig"; mkdir -p "$SIG_DIR"
+deadline=$(( $(date +%s) + WAIT_SIGNATURE * 60 ))
+while :; do
+    if [ -n "$RELEASE_DIR" ]; then
+        cp "$RELEASE_DIR"/moavi-release.txt "$RELEASE_DIR"/moavi-release.sig "$RELEASE_DIR"/moavi-release.crt "$SIG_DIR/" 2>/dev/null || true
+    else
+        for f in moavi-release.txt moavi-release.sig moavi-release.crt; do
+            curl -fsSL "https://github.com/dskim1979/moavi-ui/releases/download/v$MOAVI_VERSION/$f" -o "$SIG_DIR/$f" 2>/dev/null || rm -f "$SIG_DIR/$f"
+        done
+    fi
+    release_matches "$SIG_DIR" && break
+    [ "$(date +%s)" -lt "$deadline" ] || die "서명된 릴리스 목록이 이 번들과 맞지 않습니다 — 서명 워크플로(moavi-release-sign)가 새 이미지·설치 파일에 서명한 뒤 다시 만드세요"
+    echo "   1분 뒤 다시 확인 (서명 대기)"; sleep 60
+done
+cp "$SIG_DIR"/moavi-release.txt "$SIG_DIR"/moavi-release.sig "$SIG_DIR"/moavi-release.crt "$B/"
+echo "   서명: $(openssl x509 -in "$B/moavi-release.crt" -noout -subject 2>/dev/null | sed 's/.*CN *= *//') ($(awk '$1=="created" {print $2}' "$B/moavi-release.txt"))"
+
 (cd "$B" && find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS)
 
 # ---------- 묶기 ----------

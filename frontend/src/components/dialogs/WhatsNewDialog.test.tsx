@@ -189,7 +189,7 @@ describe('WhatsNewDialog component', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     renderWithProviders(<WhatsNewDialog open={true} onClose={vi.fn()} canUpgrade />)
 
-    const command = 'docker compose pull && docker compose up -d'
+    const command = 'sudo bash install-moavi.sh --upgrade'
     expect(screen.getByText(command)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Copy' }))
@@ -200,7 +200,7 @@ describe('WhatsNewDialog component', () => {
   it('hides the upgrade command from viewers who cannot upgrade the instance', () => {
     renderWithProviders(<WhatsNewDialog open={true} onClose={vi.fn()} />)
 
-    expect(screen.queryByText('docker compose pull && docker compose up -d')).toBeNull()
+    expect(screen.queryByText('sudo bash install-moavi.sh --upgrade')).toBeNull()
   })
 
   it('announces a newer version and marks the shown release as installed', () => {
@@ -226,7 +226,7 @@ describe('WhatsNewDialog component', () => {
     renderWithProviders(<WhatsNewDialog open={true} onClose={vi.fn()} canUpgrade updateInfo={updateInfo} />)
 
     expect(screen.getByText(/disabled on this air-gapped instance/)).toBeInTheDocument()
-    expect(screen.queryByText('docker compose pull && docker compose up -d')).toBeNull()
+    expect(screen.queryByText('sudo bash install-moavi.sh --upgrade')).toBeNull()
   })
 
   it('points a white-labelled instance at its own changelog', () => {

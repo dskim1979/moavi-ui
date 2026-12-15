@@ -4377,6 +4377,53 @@ patch(FE / "src/lib/tenant/iaasGuard.routes.test.ts", [
 ])
 # ==== MOAVI-NATIONAL-4-END ====
 
+# ==== MOAVI-NATIONAL-5 ====
+# 국가용 ⑤ 업데이트 서명·복구 (5.1.1·5.1.2·5.1.3)
+# 1) 빌드 번호 (5.1.2): Dockerfile 이 빌드 일시를 화면에 넣고, 로그인·플랫폼 상태에 버전 + 빌드 번호 표시
+patch(FE / "Dockerfile", [
+    (r"(ARG GIT_SHA=\"\"\nENV NEXT_PUBLIC_GIT_SHA=\$\{GIT_SHA\}\n)",
+     r"\1# MOAVI: 빌드 번호의 빌드 일시 (CI 가 UTC YYYYMMDD.HHMM 으로 넣음, 국가용 5.1.2)\nARG BUILD_DATE=\"\"\nENV NEXT_PUBLIC_BUILD_DATE=${BUILD_DATE}\n",
+     "ENV NEXT_PUBLIC_BUILD_DATE"),
+])
+patch(FE / "src/components/login/LoginFormPanel.tsx", [
+    (r"import \{ MOAVI_VERSION as APP_VERSION \} from '@/lib/moavi/version'",
+     "import { MOAVI_VERSION_FULL as APP_VERSION } from '@/lib/moavi/version' // 국가용 5.1.2: 버전 · 빌드 번호",
+     "MOAVI_VERSION_FULL as APP_VERSION"),
+])
+patch(FE / "src/lib/platform/status.ts", [
+    (r"import \{ APP_VERSION, GIT_SHA \} from '@/config/version'\n",
+     "import { GIT_SHA } from '@/config/version'\nimport { MOAVI_VERSION_FULL } from '@/lib/moavi/version' // MOAVI: 국가용 5.1.2 (버전 · 빌드 번호)\n",
+     "import { MOAVI_VERSION_FULL }"),
+    (r"    version: APP_VERSION,\n    gitSha: GIT_SHA,",
+     "    version: MOAVI_VERSION_FULL,\n    gitSha: GIT_SHA,",
+     "version: MOAVI_VERSION_FULL,"),
+])
+# 2) 감사 로그 이름 (설치 스크립트가 DB 에 직접 남김, 주체 system:installer)
+MOAVI_AUDIT_ACTIONS_5 = [
+    ("update_verify", "moaviUpdateVerify", "업데이트 파일 서명 확인", "Update package signature verified"),
+    ("update_install", "moaviUpdateInstall", "업데이트 설치", "Update installed"),
+    ("update_rollback", "moaviUpdateRollback", "업데이트 수동 복구", "Update rolled back by administrator"),
+]
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(  // MOAVI: 국가용 보안 사건\n)",
+     r"\1" + "".join(f"  {a}: 'audit.actions.{k}',\n" for a, k, _, _ in MOAVI_AUDIT_ACTIONS_5),
+     "audit.actions.moaviUpdateInstall"),
+])
+for lang, idx in (("ko.json", 2), ("en.json", 3)):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"moaviAuditWriteRetry": "[^"]*",\n)',
+         r"\1" + "".join(f'\\2"{row[1]}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS_5),
+         '"moaviUpdateInstall"'),
+    ])
+# 3) 화면의 업데이트 명령 안내: docker compose pull(검증 없이 이미지를 받음) → 서명 확인·백업·원복을 하는 설치 스크립트
+sub_file(FE / "src/components/dialogs/WhatsNewDialog.tsx",
+         r"const UPGRADE_COMMAND = 'docker compose pull && docker compose up -d'",
+         "const UPGRADE_COMMAND = 'sudo bash install-moavi.sh --upgrade' // MOAVI: 국가용 5.1.1·5.1.3 (서명 확인·백업·자동 원복)")
+sub_file(FE / "src/components/dialogs/WhatsNewDialog.test.tsx",
+         r"docker compose pull && docker compose up -d",
+         "sudo bash install-moavi.sh --upgrade")
+# ==== MOAVI-NATIONAL-5-END ====
+
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자
 #   · runner 단계에 APP_VERSION 을 MOAVI_APP_VERSION 으로 넘김 (빌드 단계의 NEXT_PUBLIC_APP_VERSION 은 화면용이라 runner 에 없음)

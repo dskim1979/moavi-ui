@@ -15,3 +15,18 @@ export const MOAVI_VERSION = IS_RELEASE ? BUILD : MOAVI_RELEASE_VERSION
 
 /** 정식 릴리스가 아닌 빌드의 이름 (시험 빌드 'test-…', main 'dev') — 정식이면 빈 문자열 */
 export const MOAVI_BUILD_NAME = IS_RELEASE ? '' : BUILD
+
+// 국가용 5.1.2 — 제품의 유일한 식별 정보: 버전 + 빌드 번호(빌드 일시 UTC + 짧은 커밋)
+//  같은 버전 번호로 다시 빌드해도 빌드 번호가 달라 서로 다른 빌드가 같은 값으로 보이지 않음.
+//  CI 가 이미지에 넣는 값이라 화면·설정에서 바꿀 수 없음 (Dockerfile ARG BUILD_DATE·GIT_SHA)
+const BUILD_DATE = process.env.NEXT_PUBLIC_BUILD_DATE || ''
+const BUILD_SHA = (process.env.NEXT_PUBLIC_GIT_SHA || '').slice(0, 7)
+
+/** 빌드 번호 (예: '20261215.0905-bb38470') — CI 밖에서 만든 이미지는 'local' */
+export const MOAVI_BUILD_ID = [BUILD_DATE, BUILD_SHA].filter(Boolean).join('-') || 'local'
+
+/** 정식이 아닌 빌드는 정식 번호를 빌려 쓰지 않음 (예: '1.1.0', '1.1.0-dev', '1.1.0-test-vmware') */
+export const MOAVI_VERSION_LABEL = IS_RELEASE ? BUILD : `${MOAVI_RELEASE_VERSION}-${BUILD || 'dev'}`
+
+/** 화면에 보이는 식별 정보 (예: '1.1.0 · 20261215.0905-bb38470') */
+export const MOAVI_VERSION_FULL = `${MOAVI_VERSION_LABEL} · ${MOAVI_BUILD_ID}`

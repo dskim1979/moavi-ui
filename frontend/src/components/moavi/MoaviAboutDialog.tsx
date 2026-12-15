@@ -12,7 +12,7 @@ import { useLocale } from 'next-intl'
 import { Box, Chip, Dialog, DialogContent, DialogTitle, Divider, IconButton, Link, Typography } from '@mui/material'
 
 import { moaviLegalNotice } from '@/lib/moavi/attribution'
-import { MOAVI_BUILD_NAME, MOAVI_VERSION } from '@/lib/moavi/version'
+import { MOAVI_BUILD_ID, MOAVI_VERSION, MOAVI_VERSION_LABEL } from '@/lib/moavi/version'
 import MoaviWordmark from '@components/moavi/MoaviWordmark'
 
 type Release = { tag_name: string; published_at: string; html_url: string; body: string }
@@ -50,8 +50,10 @@ export default function MoaviAboutDialog({ open, onClose }: { open: boolean; onC
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
           <Typography variant='body2' sx={{ fontWeight: 600 }}>{en ? 'Version' : '버전'}</Typography>
-          {/* 정식 릴리스가 아닌 빌드(main·시험 태그)는 마지막 정식 번호 — 빌드 이름은 마우스를 올리면 */}
-          <Chip size='small' label={`v${shown(version)}`} title={MOAVI_BUILD_NAME ? `${en ? 'Build' : '빌드'}: ${MOAVI_BUILD_NAME}` : undefined} />
+          {/* 국가용 5.1.2: 버전(정식이 아니면 '-dev' 등) + 빌드 번호(빌드 일시·커밋) */}
+          <Chip size='small' label={`v${MOAVI_VERSION_LABEL}`} data-testid='moavi-about-version' />
+          <Typography variant='body2' sx={{ fontWeight: 600, ml: 1 }}>{en ? 'Build' : '빌드'}</Typography>
+          <Chip size='small' variant='outlined' label={MOAVI_BUILD_ID} data-testid='moavi-about-build' sx={{ fontFamily: 'monospace' }} />
         </Box>
 
         <Divider sx={{ my: 2 }} />

@@ -14,7 +14,7 @@ import packageJson from '../../../package.json'
 import type { LoginFormPanelProps } from './types'
 
 // MOAVI: 제품 버전 — 정식 릴리스 번호(NEXT_PUBLIC_APP_VERSION), main·시험 빌드는 마지막 정식 번호 (overlay lib/moavi/version.ts)
-import { MOAVI_VERSION as APP_VERSION } from '@/lib/moavi/version'
+import { MOAVI_VERSION_FULL as APP_VERSION } from '@/lib/moavi/version' // 국가용 5.1.2: 버전 · 빌드 번호
 
 export default function LoginFormPanel({
   branding,

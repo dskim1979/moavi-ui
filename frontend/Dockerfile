@@ -41,6 +41,9 @@ ENV NODE_ENV=production
 # Git commit SHA for version display (injected by CI)
 ARG GIT_SHA=""
 ENV NEXT_PUBLIC_GIT_SHA=${GIT_SHA}
+# MOAVI: 빌드 번호의 빌드 일시 (CI 가 UTC YYYYMMDD.HHMM 으로 넣음, 국가용 5.1.2)
+ARG BUILD_DATE=\"\"
+ENV NEXT_PUBLIC_BUILD_DATE=${BUILD_DATE}
 
 # App version for display (injected by CI on tagged releases)
 ARG APP_VERSION=dev
