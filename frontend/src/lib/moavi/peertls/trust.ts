@@ -439,14 +439,15 @@ export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Prom
     }
     return
   }
-  await recordRejected(target, d.cert, d.reason, pin)
+  const bad = d as Extract<Decision, { ok: false }> // strict 꺼진 빌드에서도 좁혀지게
+  await recordRejected(target, bad.cert, bad.reason, pin)
   const what = target.label ? `${target.label} (${target.host}:${target.port})` : `${target.host}:${target.port}`
   throw new TlsTrustError(
-    d.reason === "mismatch"
-      ? `${what} 의 인증서가 고정된 인증서와 다릅니다 — 인증서를 바꿨다면 설정 > 보안 > 서버 인증서에서 새 인증서를 승인하세요 (지문 ${d.cert.fingerprint})`
-      : `${what} 의 인증서를 신뢰할 수 없습니다 — 설정 > 보안 > 서버 인증서에서 인증서를 확인·승인하거나 CA 인증서를 등록하세요 (지문 ${d.cert.fingerprint})`,
+    bad.reason === "mismatch"
+      ? `${what} 의 인증서가 고정된 인증서와 다릅니다 — 인증서를 바꿨다면 설정 > 보안 > 서버 인증서에서 새 인증서를 승인하세요 (지문 ${bad.cert.fingerprint})`
+      : `${what} 의 인증서를 신뢰할 수 없습니다 — 설정 > 보안 > 서버 인증서에서 인증서를 확인·승인하거나 CA 인증서를 등록하세요 (지문 ${bad.cert.fingerprint})`,
     target,
-    d.cert.fingerprint,
+    bad.cert.fingerprint,
   )
 }
 
