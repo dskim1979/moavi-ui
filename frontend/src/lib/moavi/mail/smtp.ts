@@ -139,25 +139,50 @@ class SmtpConn {
   }
 }
 
+// 국가용 ③ — 메일 서버 인증서도 공용 확인(공인·등록 CA 또는 설정 > 보안 정책 > 서버 인증서의 고정 지문), '인증서 확인 안 함'(skip_verify)은 쓰지 않음
+const smtpTarget = (c: SmtpConfig) => ({ host: c.host, port: c.port, label: "SMTP" })
+
 function connect(c: SmtpConfig): Promise<net.Socket | tls.TLSSocket> {
   return new Promise((resolve, reject) => {
     const onErr = (e: any) => reject(bi(`메일 서버에 연결하지 못했습니다: ${e?.message || e}`, `Could not connect to the mail server: ${e?.message || e}`))
-    const s: net.Socket = c.useTLS
-      ? tls.connect({ host: c.host, port: c.port, servername: net.isIP(c.host) ? undefined : c.host, rejectUnauthorized: !c.skipVerify }, () => resolve(s))
-      : net.connect({ host: c.host, port: c.port }, () => resolve(s))
+    if (c.useTLS) {
+      let late = false
+      const timer = setTimeout(() => { late = true; onErr(new Error("timeout")) }, TIMEOUT_MS)
+      import("@/lib/moavi/peertls/trust").then(({ connectVerified }) => connectVerified(smtpTarget(c)))
+        .then((s) => {
+          clearTimeout(timer)
+          if (late) { s.destroy(); return }
+          s.setTimeout(TIMEOUT_MS, () => { s.destroy(); onErr(new Error("timeout")) })
+          resolve(s)
+        }, (e) => { clearTimeout(timer); onErr(e) })
+      return
+    }
+    const s: net.Socket = net.connect({ host: c.host, port: c.port }, () => resolve(s))
     s.once("error", onErr)
     s.setTimeout(TIMEOUT_MS, () => { s.destroy(); onErr(new Error("timeout")) })
   })
 }
 
-function upgrade(sock: net.Socket, c: SmtpConfig): Promise<tls.TLSSocket> {
-  return new Promise((resolve, reject) => {
-    sock.removeAllListeners("data")
-    sock.removeAllListeners("timeout")
-    sock.removeAllListeners("error")
-    const t: tls.TLSSocket = tls.connect({ socket: sock, servername: net.isIP(c.host) ? undefined : c.host, rejectUnauthorized: !c.skipVerify }, () => resolve(t))
+async function upgrade(sock: net.Socket, c: SmtpConfig): Promise<tls.TLSSocket> {
+  sock.removeAllListeners("data")
+  sock.removeAllListeners("timeout")
+  sock.removeAllListeners("error")
+  const { tlsOptionsFor, verifyPeer } = await import("@/lib/moavi/peertls/trust")
+  const opts = { ...(await tlsOptionsFor(smtpTarget(c))), socket: sock, rejectUnauthorized: false }
+  delete (opts as any).host
+  delete (opts as any).port
+  const t = await new Promise<tls.TLSSocket>((resolve, reject) => {
+    const t: tls.TLSSocket = tls.connect(opts, () => resolve(t))
     t.once("error", e => reject(bi(`메일 서버 TLS 연결 실패: ${e.message}`, `Mail server TLS failed: ${e.message}`)))
   })
+  try {
+    await verifyPeer(t, smtpTarget(c)) // 확인 전에는 AUTH·본문을 보내지 않음
+  } catch (e: any) {
+    t.destroy()
+    throw bi(`메일 서버 인증서를 신뢰할 수 없습니다 — 설정 > 보안 정책 > 서버 인증서에서 확인하세요 (${e?.message ?? e})`,
+      `The mail server certificate is not trusted — review it in Settings > Security policy > Server certificates (${e?.message ?? e})`)
+  }
+  return t
 }
 
 const clean = (s: string) => String(s).replace(/[\r\n]+/g, " ").trim()
@@ -208,7 +233,12 @@ export async function sendMail(c: SmtpConfig | null | undefined, to: string[], s
   try {
     await conn.cmd(null, [220])
     let ehlo = await conn.cmd(`EHLO ${host}`, [250])
-    if (!c.useTLS && c.useSTARTTLS && /STARTTLS/i.test(ehlo.text)) {
+    if (!c.useTLS) {
+      // 국가용 ③ — 평문으로는 보내지 않음: TLS(465) 가 아니면 STARTTLS 가 반드시 되어야 함
+      if (!/STARTTLS/i.test(ehlo.text)) {
+        throw bi("메일 서버가 STARTTLS 를 지원하지 않아 보내지 않았습니다 (평문 전송 금지) — TLS(465) 또는 STARTTLS 를 쓰는 서버로 바꾸세요",
+          "The mail server does not offer STARTTLS, so nothing was sent (no plaintext) — use a server with TLS (465) or STARTTLS")
+      }
       await conn.cmd("STARTTLS", [220])
       conn.attach(await upgrade(conn.sock as net.Socket, c))
       ehlo = await conn.cmd(`EHLO ${host}`, [250])

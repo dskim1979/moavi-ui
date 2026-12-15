@@ -4729,6 +4729,100 @@ n6("src/app/api/v1/pbs/[id]/remote-link/route.test.ts", [
      "vi.mock('@/lib/proxmox/pbsFingerprint', () => ({ captureFingerprint: captureMock, parseHostPort: () => ({ host: 'pbs', port: 8007 }) }))\n"
      "vi.mock('@/lib/moavi/peertls/trust', () => ({ verifiedFingerprint: () => captureMock() })) // MOAVI: 국가용 ③ 시험용\n"),
 ])
+# syslog(SIEM 전달): TLS(6514)만, 인증서는 항상 확인 (자체 서명 수집기는 그 인증서를 CA 칸에 넣음)
+#  정책 값 SYSLOG_POLICY.nationalTlsOnly(types.ts, 화면·서버 공용) — 환경 변수로 끌 수 없음, 전송 계층 자체 시험만 false 로 돌림
+N6_SYSLOG_MSG_EN = "plaintext syslog is disabled — use TLS (6514) with certificate verification"
+N6_SYSLOG_MSG = "syslog 전달은 TLS(6514)와 인증서 확인만 쓸 수 있습니다 (평문 전송 금지) / " + N6_SYSLOG_MSG_EN
+n6("src/lib/syslog/types.ts", [
+    ("export const SYSLOG_TRANSPORTS = ['udp', 'tcp', 'tls'] as const\n",
+     "export const SYSLOG_TRANSPORTS = ['udp', 'tcp', 'tls'] as const\n"
+     "/** MOAVI: 국가용 ③ — 감사 기록은 TLS(인증서 확인)로만 전달. 끄는 설정 없음 (원래 전송 계층 시험만 false 로 바꿔 돌림) */\n"
+     "export const SYSLOG_POLICY = { nationalTlsOnly: true }\n"
+     "export function syslogDestinationRefusal(d: { transport: string; tls?: { verify?: boolean } }): string | null {\n"
+     "  if (!SYSLOG_POLICY.nationalTlsOnly) return null\n"
+     "  return d.transport !== 'tls' || d.tls?.verify === false ? '" + N6_SYSLOG_MSG + "' : null\n"
+     "}\n"),
+])
+n6("src/lib/syslog/transport.ts", [
+    ("    rejectUnauthorized: dest.tls.verify,\n",
+     "    rejectUnauthorized: SYSLOG_POLICY.nationalTlsOnly ? true : dest.tls.verify, // MOAVI: 국가용 ③ 검증 끄기 없음\n"),
+    ("      if (this.dest.transport === 'udp') {\n        this.sendUdp(message)\n      } else {",
+     "      const refusal = syslogDestinationRefusal(this.dest) // MOAVI: 국가용 ③ — UDP·TCP 평문 전송 안 함\n"
+     "      if (refusal) {\n        this.recordFailure(new Error(refusal))\n        return\n      }\n"
+     "      if (this.dest.transport === 'udp') {\n        this.sendUdp(message)\n      } else {"),
+    ("export function sendOnce(dest: SyslogDestination, message: string, timeoutMs = 5000): Promise<SendOnceResult> {\n",
+     "export function sendOnce(dest: SyslogDestination, message: string, timeoutMs = 5000): Promise<SendOnceResult> {\n"
+     "  const refusal = syslogDestinationRefusal(dest) // MOAVI: 국가용 ③\n"
+     "  if (refusal) return Promise.resolve({ ok: false, error: refusal })\n"),
+], import_after="import { emptySyslogStatus, type SyslogDestination, type SyslogDestinationStatus } from './types'\n",
+   imp="import { SYSLOG_POLICY, syslogDestinationRefusal } from './types' // MOAVI: 국가용 ③\n")
+n6("src/app/api/v1/settings/syslog/route.ts", [
+    ("  const seen = new Set<string>()\n  const destinations: SyslogDestination[] = parsed.data.destinations.map(d => {",
+     "  // MOAVI: 국가용 ③ — 평문(UDP·TCP)·인증서 확인 끄기는 저장하지 않음\n"
+     "  {\n    const refusal = parsed.data.destinations.map(d => (d.enabled === false ? null : syslogDestinationRefusal(d))).find(Boolean)\n"
+     "    if (refusal) return NextResponse.json({ error: refusal, code: 'SYSLOG_TLS_ONLY' }, { status: 400 })\n  }\n\n"
+     "  const seen = new Set<string>()\n  const destinations: SyslogDestination[] = parsed.data.destinations.map(d => {"),
+], import_after="import { NextResponse } from 'next/server'\n",
+   imp="import { syslogDestinationRefusal } from '@/lib/syslog/types' // MOAVI: 국가용 ③\n")
+n6("src/components/settings/SyslogDestinationsCard.tsx", [
+    ("    port: defaultSyslogPort('udp'),\n    transport: 'udp',\n",
+     "    port: defaultSyslogPort(SYSLOG_POLICY.nationalTlsOnly ? 'tls' : 'udp'), // MOAVI: 국가용 ③ TLS 만\n    transport: SYSLOG_POLICY.nationalTlsOnly ? 'tls' : 'udp',\n"),
+    ("                {SYSLOG_TRANSPORTS.map(tr => (\n",
+     "                {SYSLOG_TRANSPORTS.filter(tr => !SYSLOG_POLICY.nationalTlsOnly || tr === 'tls' || tr === form.transport).map(tr => ( // MOAVI: 국가용 ③\n"),
+    ("                    <Switch\n                      checked={form.tls.verify}\n",
+     "                    <Switch\n                      disabled={SYSLOG_POLICY.nationalTlsOnly} // MOAVI: 국가용 ③ 인증서 확인은 끌 수 없음\n                      checked={SYSLOG_POLICY.nationalTlsOnly || form.tls.verify}\n"),
+    ("  SYSLOG_TRANSPORTS,\n  defaultSyslogPort,\n",
+     "  SYSLOG_TRANSPORTS,\n  SYSLOG_POLICY, // MOAVI: 국가용 ③\n  defaultSyslogPort,\n"),
+])
+# 원래 전송 계층·화면 시험(UDP·TCP·검증 끄기 동작)은 정책을 끄고 돌림 — TLS 전용은 아래 national 시험
+N6_SYSLOG_OFF = "import { SYSLOG_POLICY } from '@/lib/syslog/types' // MOAVI: 국가용 ③\nSYSLOG_POLICY.nationalTlsOnly = false // MOAVI: 원래 동작 시험 (TLS 전용 확인은 syslog/national.test.ts)\n"
+n6("src/lib/syslog/transport.test.ts", [], import_after="import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'\n", imp=N6_SYSLOG_OFF)
+n6("src/lib/syslog/forwarder.test.ts", [], import_after="import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\n", imp=N6_SYSLOG_OFF)
+n6("src/app/api/v1/settings/syslog/route.test.ts", [], import_after="import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\n", imp=N6_SYSLOG_OFF)
+n6("src/components/settings/SyslogDestinationsCard.test.tsx", [], import_after="import { afterEach, describe, expect, it, vi } from 'vitest'\n", imp=N6_SYSLOG_OFF)
+# LDAP: ldaps:// 만, 인증서 확인 끄기 저장 안 함 (바인드 비밀번호·사용자 비밀번호가 평문으로 가지 않게)
+n6("src/app/api/v1/auth/ldap/route.ts", [
+    ("      if (!base_dn) {\n        return NextResponse.json({ error: \"Base DN is required\" }, { status: 400 })\n      }\n",
+     "      if (!base_dn) {\n        return NextResponse.json({ error: \"Base DN is required\" }, { status: 400 })\n      }\n"
+     "      // MOAVI: 국가용 ③ — LDAP 은 ldaps:// 와 인증서 확인만 (자체 서명 디렉터리는 CA 인증서 칸에 그 CA 를 넣음)\n"
+     "      if (!/^ldaps:\\/\\//i.test(String(url))) {\n"
+     "        return NextResponse.json({ error: \"LDAP 은 ldaps:// 로만 연결할 수 있습니다 (평문 전송 금지) / Only ldaps:// is allowed\", code: \"LDAP_TLS_ONLY\" }, { status: 400 })\n"
+     "      }\n"
+     "      if (tls_insecure) {\n"
+     "        return NextResponse.json({ error: \"LDAP 인증서 확인은 끌 수 없습니다 — CA 인증서 칸에 디렉터리의 CA 를 넣으세요 / Certificate verification cannot be turned off\", code: \"LDAP_TLS_ONLY\" }, { status: 400 })\n"
+     "      }\n"),
+])
+# 알림 채널(웹훅 등)·AI 주소: https 만 (lib/moavi/peertls/url.ts), AI 는 같은 서버 안 http(Ollama 127.0.0.1)만 예외
+N6_CH = ("    const body = await request.json()\n",
+         "    const body = await request.json()\n"
+         "    { // MOAVI: 국가용 ③ — 알림 채널 주소는 https 만\n"
+         "      const refusal = (await import('@/lib/moavi/peertls/url')).plaintextUrlInObject(body, '알림 채널 주소')\n"
+         "      if (refusal) return NextResponse.json({ error: refusal, code: 'PLAINTEXT_URL' }, { status: 400 })\n"
+         "    }\n")
+n6("src/app/api/v1/orchestrator/notifications/channels/route.ts", [N6_CH])
+n6("src/app/api/v1/orchestrator/notifications/channels/[id]/route.ts", [N6_CH])
+n6("src/lib/ai/url-guard.ts", [
+    ("    throw new Error('Only http and https URLs are allowed')\n  }\n",
+     "    throw new Error('Only http and https URLs are allowed')\n  }\n"
+     "  { // MOAVI: 국가용 ③ — 다른 서버의 AI 는 https 만 (같은 서버 안 Ollama 127.0.0.1·localhost 만 http)\n"
+     "    const refusal = (await import('@/lib/moavi/peertls/url')).plaintextUrlRefusal(input, { allowLoopback: true, what: 'AI 주소' })\n"
+     "    if (refusal) throw new Error(refusal)\n"
+     "  }\n"),
+])
+# 등록 창: 주소에 방식이 없으면 XO 도 https:// 로 (http:// 는 서버가 거절 — gate.ts)
+n6("src/components/settings/ConnectionDialog.tsx", [
+    ("      finalForm.baseUrl = isXcpng && !xapiTarget ? `http://${finalForm.baseUrl}` : `https://${finalForm.baseUrl}`\n",
+     "      finalForm.baseUrl = `https://${finalForm.baseUrl}` // MOAVI: 국가용 ③ — XO 도 https (평문 금지)\n"),
+])
+# 시험: 다른 서버의 AI 는 https (국가용 ③) — 시험 주소를 https 로
+n6("src/app/api/v1/ai/chat/route.test.ts", [
+    ("openaiBaseUrl: 'http://10.0.0.5:8000/v1' }", "openaiBaseUrl: 'https://10.0.0.5:8000/v1' } // MOAVI: 국가용 ③ https"),
+    ("      expect(fetchMock.mock.calls[0][0]).toBe('http://10.0.0.5:8000/v1/chat/completions')",
+     "      expect(fetchMock.mock.calls[0][0]).toBe('https://10.0.0.5:8000/v1/chat/completions') // MOAVI: 국가용 ③"),
+])
+n6("src/lib/ai/iaasTenantAi.test.ts", [
+    ('ollamaUrl: "http://llm:11434", ollamaModel: "m" })', 'ollamaUrl: "https://llm:11434", ollamaModel: "m" }) // MOAVI: 국가용 ③ https'),
+])
 # ==== MOAVI-NATIONAL-6-END ====
 
 # ==== MOAVI-BANNER ====

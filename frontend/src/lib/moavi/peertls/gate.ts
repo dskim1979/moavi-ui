@@ -6,6 +6,7 @@
 //   · 아니면 409 { code: "TLS_UNTRUSTED", tls: 인증서 정보 } — 등록 창이 지문·주체·유효기간을 보여 주고
 //     관리자가 "이 인증서를 신뢰"를 누르면 같은 요청을 tlsFingerprint 와 함께 다시 보냄 → 지문이 같으면 고정(confirmed)하고 통과
 //  인증서를 읽지 못하면(주소·네트워크 문제) 통과시켜 원래 등록 검사가 오류를 알리게 함
+//  http:// 주소는 400 (평문 금지)
 
 import { NextResponse } from "next/server"
 
@@ -56,6 +57,13 @@ export async function connectionTlsGate(args: {
   label?: string | null
   en?: boolean
 }): Promise<Response | null> {
+  // http:// 연결 주소는 저장하지 않음 (평문으로 토큰·비밀번호가 감) — XCP-ng XO 도 https
+  if (args.url && /^http:\/\//i.test(args.url)) {
+    return NextResponse.json({
+      error: args.en ? "Only https:// connection addresses are allowed (no plaintext)" : "연결 주소는 https:// 만 쓸 수 있습니다 (평문 전송 금지)",
+      code: "PLAINTEXT_URL",
+    }, { status: 400 })
+  }
   if (!args.url || !/^https:\/\//i.test(args.url)) return null
   let host: string, port: number
   try {

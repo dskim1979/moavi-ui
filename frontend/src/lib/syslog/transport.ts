@@ -13,6 +13,7 @@ import net from 'node:net'
 import tls from 'node:tls'
 
 import { emptySyslogStatus, type SyslogDestination, type SyslogDestinationStatus } from './types'
+import { SYSLOG_POLICY, syslogDestinationRefusal } from './types' // MOAVI: 국가용 ③
 
 export interface SenderOptions {
   /** Lines kept while a stream transport is not connected. */
@@ -55,7 +56,7 @@ export function tlsOptionsFor(dest: SyslogDestination): tls.ConnectionOptions {
     host: dest.host,
     port: dest.port,
     servername,
-    rejectUnauthorized: dest.tls.verify,
+    rejectUnauthorized: SYSLOG_POLICY.nationalTlsOnly ? true : dest.tls.verify, // MOAVI: 국가용 ③ 검증 끄기 없음
     ca: dest.tls.ca ? [dest.tls.ca] : undefined,
   }
 }
@@ -83,6 +84,11 @@ export class SyslogSender {
   send(message: string): void {
     if (this.closed) return
     try {
+      const refusal = syslogDestinationRefusal(this.dest) // MOAVI: 국가용 ③ — UDP·TCP 평문 전송 안 함
+      if (refusal) {
+        this.recordFailure(new Error(refusal))
+        return
+      }
       if (this.dest.transport === 'udp') {
         this.sendUdp(message)
       } else {
@@ -265,6 +271,8 @@ export type SendOnceResult = { ok: true } | { ok: false; error: string }
  * only confirms the datagram left this host.
  */
 export function sendOnce(dest: SyslogDestination, message: string, timeoutMs = 5000): Promise<SendOnceResult> {
+  const refusal = syslogDestinationRefusal(dest) // MOAVI: 국가용 ③
+  if (refusal) return Promise.resolve({ ok: false, error: refusal })
   return new Promise(resolve => {
     let settled = false
     const finish = (result: SendOnceResult) => {

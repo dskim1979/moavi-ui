@@ -624,7 +624,7 @@ export default function ConnectionDialog({
     // answers on https, so that mode is prefixed and normalized to https.
     const xapiTarget = isXcpng && finalForm.subType === 'xapi'
     if (isExternalHypervisor && finalForm.baseUrl && !finalForm.baseUrl.match(/^https?:\/\//)) {
-      finalForm.baseUrl = isXcpng && !xapiTarget ? `http://${finalForm.baseUrl}` : `https://${finalForm.baseUrl}`
+      finalForm.baseUrl = `https://${finalForm.baseUrl}` // MOAVI: 국가용 ③ — XO 도 https (평문 금지)
     }
     if (xapiTarget && finalForm.baseUrl) {
       finalForm.baseUrl = finalForm.baseUrl.replace(/^http:\/\//i, 'https://')

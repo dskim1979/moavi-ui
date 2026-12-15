@@ -544,12 +544,12 @@ describe('POST /api/v1/ai/chat', () => {
     })
 
     it('keeps a base URL without trailing slash unchanged', async () => {
-      aiSettings = { enabled: true, provider: 'openai', openaiKey: 'k', openaiModel: 'm', openaiBaseUrl: 'http://10.0.0.5:8000/v1' }
+      aiSettings = { enabled: true, provider: 'openai', openaiKey: 'k', openaiModel: 'm', openaiBaseUrl: 'https://10.0.0.5:8000/v1' } // MOAVI: 국가용 ③ https
       fetchMock.mockResolvedValueOnce(openaiReply())
 
       await ask()
 
-      expect(fetchMock.mock.calls[0][0]).toBe('http://10.0.0.5:8000/v1/chat/completions')
+      expect(fetchMock.mock.calls[0][0]).toBe('https://10.0.0.5:8000/v1/chat/completions') // MOAVI: 국가용 ③
     })
 
     it('uses the public OpenAI endpoint when no base URL is configured', async () => {

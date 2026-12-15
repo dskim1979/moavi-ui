@@ -22,6 +22,10 @@ async function handlePut(request: NextRequest, { params }: Params) {
 
   try {
     const body = await request.json()
+    { // MOAVI: 국가용 ③ — 알림 채널 주소는 https 만
+      const refusal = (await import('@/lib/moavi/peertls/url')).plaintextUrlInObject(body, '알림 채널 주소')
+      if (refusal) return NextResponse.json({ error: refusal, code: 'PLAINTEXT_URL' }, { status: 400 })
+    }
 
     const data = await orchestratorFetch(`/notifications/channels/${encodeURIComponent(id)}`, {
       method: 'PUT',

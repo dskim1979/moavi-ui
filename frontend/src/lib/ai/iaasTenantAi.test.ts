@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", h.fetch)
   h.getPrincipal.mockResolvedValue(IAAS)
   h.scope.mockResolvedValue(IAAS_SCOPE)
-  h.getSetting.mockResolvedValue({ enabled: true, provider: "ollama", ollamaUrl: "http://llm:11434", ollamaModel: "m" })
+  h.getSetting.mockResolvedValue({ enabled: true, provider: "ollama", ollamaUrl: "https://llm:11434", ollamaModel: "m" }) // MOAVI: 국가용 ③ https
 })
 
 describe("AI routes for an IaaS tenant", () => {

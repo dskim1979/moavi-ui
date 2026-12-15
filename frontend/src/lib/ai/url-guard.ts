@@ -57,6 +57,10 @@ export async function validateAIUrl(input: string): Promise<string> {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Only http and https URLs are allowed')
   }
+  { // MOAVI: 국가용 ③ — 다른 서버의 AI 는 https 만 (같은 서버 안 Ollama 127.0.0.1·localhost 만 http)
+    const refusal = (await import('@/lib/moavi/peertls/url')).plaintextUrlRefusal(input, { allowLoopback: true, what: 'AI 주소' })
+    if (refusal) throw new Error(refusal)
+  }
 
   // Step 1 — literal host. Catches `http://169.254.169.254/...` and
   // `http://[fd00:ec2::254]/...` even before any DNS round-trip.

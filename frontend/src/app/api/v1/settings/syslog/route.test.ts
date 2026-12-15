@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SYSLOG_POLICY } from '@/lib/syslog/types' // MOAVI: 국가용 ③
+SYSLOG_POLICY.nationalTlsOnly = false // MOAVI: 원래 동작 시험 (TLS 전용 확인은 syslog/national.test.ts)
 
 const { auditMock } = vi.hoisted(() => ({ auditMock: vi.fn<(...a: any[]) => Promise<string>>() }))
 

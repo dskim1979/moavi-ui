@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import tls from 'node:tls'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { SYSLOG_POLICY } from '@/lib/syslog/types' // MOAVI: 국가용 ③
+SYSLOG_POLICY.nationalTlsOnly = false // MOAVI: 원래 동작 시험 (TLS 전용 확인은 syslog/national.test.ts)
 
 import { SyslogSender, frameMessage, sendOnce, tlsOptionsFor } from './transport'
 import type { SyslogDestination } from './types'
