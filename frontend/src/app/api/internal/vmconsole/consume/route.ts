@@ -15,5 +15,8 @@ export async function POST(req: Request) {
   if (!sessionId) return NextResponse.json({ error: 'Missing sessionId' }, { status: 400 })
   const s = consumeVmwareConsoleSession(String(sessionId))
   if (!s) return NextResponse.json({ error: 'Session not found/expired' }, { status: 404 })
-  return NextResponse.json(s)
+  // 국가용 ③ — 티켓에 지문이 없으면(드묾) MOAVI 가 ESXi 인증서를 확인해 그 지문을 넘김, 확인 못 하면 ws-proxy 는 일반 CA 확인으로 거부
+  const tlsFingerprint = s.thumbprint ? null
+    : await (await import('@/lib/moavi/peertls/trust')).consoleFingerprintOfUrl(s.wsUrl.replace(/^wss:/i, 'https:'), 443)
+  return NextResponse.json({ ...s, tlsFingerprint })
 }

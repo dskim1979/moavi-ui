@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+vi.mock("@/lib/moavi/peertls/trust", () => ({ // MOAVI: 국가용 ③ 시험용 — 확인된 연결로 읽은 지문 = 가짜 tls 가 내미는 지문
+  verifiedFingerprint: async () => { if (!tlsState.fingerprint) throw new Error("no cert"); return tlsState.fingerprint },
+}))
 
 // The API token guard is covered by routeGuard.test.ts and writeContract.test.ts:
 // pass-through so this file keeps testing the handler, as for a session caller.

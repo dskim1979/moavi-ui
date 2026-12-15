@@ -474,6 +474,54 @@ export async function connectVerified(target: TrustTarget, extra: tls.Connection
 }
 
 /**
+ * 확인된 연결로만 서버 인증서 지문(SHA-256, AA:BB:..)을 읽음 — PBS 저장소 등록·원격 이관처럼 지문을 다른 곳에 넘길 때
+ *  (검증 없이 읽은 지문을 넘기면 가운데 끼어든 서버의 인증서를 믿게 됨). 신뢰 안 되면 TlsTrustError (승인 대기로 남음)
+ */
+export async function verifiedFingerprint(target: TrustTarget, timeoutMs = 10_000): Promise<string> {
+  return (await verifiedCert(target, timeoutMs)).fingerprint
+}
+
+/** 콘솔·셸 중계(ws-proxy, 별도 프로세스)에 넘길 지문 — 확인되면 SHA-256 지문, 신뢰 안 되면 null (ws-proxy 는 일반 CA 확인으로 거부) */
+export async function consoleFingerprint(host: string, port: number | string, connectionId?: string | null): Promise<string | null> {
+  try {
+    return await verifiedFingerprint({ host: String(host).replace(/^\[|\]$/g, ""), port: Number(port), connectionId: connectionId ?? null })
+  } catch {
+    return null
+  }
+}
+
+export async function consoleFingerprintOfUrl(url: string, defaultPort: number, connectionId?: string | null): Promise<string | null> {
+  try {
+    const { host, port } = targetOfUrl(url, defaultPort)
+    return await consoleFingerprint(host, port, connectionId)
+  } catch {
+    return null
+  }
+}
+
+/** 확인된 연결로 읽은 서버 인증서 정보 (지문·SHA-1·SPKI 등) */
+export async function verifiedCert(target: TrustTarget, timeoutMs = 10_000): Promise<CertInfo> {
+  let timer: NodeJS.Timeout | undefined
+  const conn = connectVerified(target)
+  const s = await Promise.race([
+    conn,
+    new Promise<never>((_, rej) => {
+      timer = setTimeout(() => {
+        conn.then((late) => late.destroy(), () => {}) // 늦게 붙은 연결은 닫음
+        rej(new Error(`TLS 연결 시간 초과 (${timeoutMs}ms)`))
+      }, timeoutMs)
+    }),
+  ]).finally(() => clearTimeout(timer))
+  try {
+    const raw = (s.getPeerCertificate(false) as any)?.raw as Buffer | undefined
+    if (!raw) throw new Error("서버가 인증서를 보내지 않았습니다")
+    return certInfoFromRaw(raw)
+  } finally {
+    s.end()
+  }
+}
+
+/**
  * undici Agent 의 connect — 모든 HTTPS 요청이 같은 확인을 거침
  *  new Agent({ connect: trustedConnector(target), allowH2: false })
  */

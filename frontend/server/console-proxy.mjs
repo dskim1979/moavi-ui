@@ -41,7 +41,7 @@ wss.on("connection", (clientWs, session) => {
     `/vncwebsocket?port=${encodeURIComponent(port)}&vncticket=${encodeURIComponent(ticket)}`
 
   const upstreamWs = new WebSocket(upstreamUrl, {
-    rejectUnauthorized: conn.insecureDev ? false : true,
+    rejectUnauthorized: true, // MOAVI: 국가용 ③ — 검증 끄기 없음
     headers: { Authorization: `PVEAPIToken=${conn.apiToken}` },
   })
 

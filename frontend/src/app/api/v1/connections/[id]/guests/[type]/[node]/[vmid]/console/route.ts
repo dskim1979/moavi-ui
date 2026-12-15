@@ -88,6 +88,7 @@ async function handlePost(
     vmid,
     port: data.port,
     ticket: data.ticket,
+    tlsFingerprint: await (await import('@/lib/moavi/peertls/trust')).consoleFingerprintOfUrl(responseBaseUrl, 8006, id), // MOAVI: 국가용 ③
     expiresAt,
   })
 

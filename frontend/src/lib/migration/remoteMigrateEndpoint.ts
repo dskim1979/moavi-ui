@@ -84,7 +84,9 @@ export async function buildRemoteMigrateEndpoint(targetConn: any, node: string):
   const targetHost = await getNodeIp(targetConn, node)
 
   const apiFingerprint = await fetchTargetNodeFingerprint(targetConn, node)
-  const capturedFingerprint = await captureTlsFingerprint(targetHost, Number.parseInt(targetPort, 10))
+  // MOAVI: 국가용 ③ — 확인된 연결(CA·고정 지문·클러스터가 알려 준 지문)에서만 읽음, 신뢰 안 되면 '' (API 지문만 씀)
+  const capturedFingerprint = await (await import("@/lib/moavi/peertls/trust")).verifiedFingerprint({ host: targetHost, port: Number.parseInt(targetPort, 10), connectionId: targetConn.id }).catch(() => '')
+  void captureTlsFingerprint
   if (apiFingerprint && capturedFingerprint && apiFingerprint.toUpperCase() !== capturedFingerprint.toUpperCase()) {
     return {
       ok: false,

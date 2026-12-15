@@ -467,6 +467,8 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     const tp = await executeSSH(config.targetConnectionId, nodeIp, buildThumbprintCmd(copy.server), (THUMBPRINT_TIMEOUT_SEC + 15) * 1000)
     if (!tp.success && !tp.output) throw new Error(`Could not read the TLS certificate of ${copy.server} from the Proxmox node ${config.targetNode}: ${tp.error || "SSH command failed"}`)
     const thumbprint = parseThumbprintProbe(tp.output, copy.server, config.targetNode)
+    // MOAVI: 국가용 ③ — 노드가 읽은 지문이 MOAVI 가 확인한 인증서(vCenter 가 알려 준 호스트 지문·고정 지문·CA)와 같아야 복사
+    await (await import("@/lib/moavi/peertls/vmware")).assertVddkThumbprint({ host: copy.server, thumbprint, connectionId: config.sourceConnectionId, session: soapSession, vmMor: config.sourceVmId })
 
     if (isCancelled(jobId)) throw new Error("Migration cancelled")
 

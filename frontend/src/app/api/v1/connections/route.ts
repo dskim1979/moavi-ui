@@ -17,7 +17,7 @@ import { pbsFetch } from "@/lib/proxmox/pbs-client"
 import { pveFetch } from "@/lib/proxmox/client"
 import { orchestratorFetch } from "@/lib/orchestrator/client"
 import { discoverNodeIps } from "@/lib/proxmox/discoverNodeIps"
-import { captureFingerprint } from "@/lib/proxmox/pbsFingerprint"
+import { captureFingerprint, parseHostPort } from "@/lib/proxmox/pbsFingerprint" // MOAVI: 국가용 ③
 import { testXcpngConnection, xcpngDefaultUser, xcpngSubTypeOf, type XcpngSubType } from "@/lib/xcpng/source"
 import { normalizeXapiBaseUrl } from "@/lib/xcpng/xapi-client"
 import { hasServerFeature } from "@/lib/auth/requireEnterprise"
@@ -522,7 +522,8 @@ async function handlePost(req: Request) {
     // ConnectionDialog → "Capture fingerprint".
     if (type === 'pbs') {
       try {
-        data.fingerprint = await captureFingerprint(baseUrl)
+        data.fingerprint = await (await import('@/lib/moavi/peertls/trust')).verifiedFingerprint(parseHostPort(baseUrl)) // MOAVI: 국가용 ③ 확인된 연결에서만 지문
+        void captureFingerprint
       } catch (e: any) {
         console.warn(`[connections] PBS fingerprint capture failed for ${baseUrl}: ${e?.message ?? e}`)
       }

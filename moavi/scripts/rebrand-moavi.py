@@ -4589,6 +4589,146 @@ n6("src/app/(dashboard)/settings/page.jsx", [
     ("      ...(!editingConn?.id && formData.ownerTenantId && { ownerTenantId: formData.ownerTenantId }),\n",
      "      ...(!editingConn?.id && formData.ownerTenantId && { ownerTenantId: formData.ownerTenantId }),\n      ...(formData.tlsFingerprint && { tlsFingerprint: formData.tlsFingerprint }), // MOAVI: 국가용 ③ 등록 창에서 확인한 서버 인증서 지문\n"),
 ])
+# 다른 곳(PVE 저장소 설정·원격 이관·PBS 원격)에 넘기는 지문은 확인된 연결(CA·고정 지문)에서만 읽음
+n6("src/app/api/v1/connections/route.ts", [
+    ("        data.fingerprint = await captureFingerprint(baseUrl)\n",
+     "        data.fingerprint = await (await import('@/lib/moavi/peertls/trust')).verifiedFingerprint(parseHostPort(baseUrl)) // MOAVI: 국가용 ③ 확인된 연결에서만 지문\n        void captureFingerprint\n"),
+    ('import { captureFingerprint } from "@/lib/proxmox/pbsFingerprint"\n',
+     'import { captureFingerprint, parseHostPort } from "@/lib/proxmox/pbsFingerprint" // MOAVI: 국가용 ③\n'),
+])
+n6("src/app/api/v1/admin/pbs-connections/[id]/fingerprint/route.ts", [
+    ("    const fingerprint = await captureFingerprint(conn.baseUrl)\n",
+     "    const fingerprint = await (await import('@/lib/moavi/peertls/trust')).verifiedFingerprint({ ...parseHostPort(conn.baseUrl), connectionId: id }) // MOAVI: 국가용 ③ 확인된 연결에서만 지문\n    void captureFingerprint\n"),
+    ("import { captureFingerprint } from '@/lib/proxmox/pbsFingerprint'\n",
+     "import { captureFingerprint, parseHostPort } from '@/lib/proxmox/pbsFingerprint' // MOAVI: 국가용 ③\n"),
+])
+n6("src/app/api/v1/pbs/[id]/remote-link/route.ts", [
+    ("      fingerprint = row?.fingerprint || await captureFingerprint(source.baseUrl)\n",
+     "      fingerprint = row?.fingerprint || await (await import('@/lib/moavi/peertls/trust')).verifiedFingerprint({ ...parseHostPort(source.baseUrl), connectionId: sourceId }) // MOAVI: 국가용 ③ 확인된 연결에서만 지문\n      void captureFingerprint\n"),
+    ('import { captureFingerprint } from "@/lib/proxmox/pbsFingerprint"\n',
+     'import { captureFingerprint, parseHostPort } from "@/lib/proxmox/pbsFingerprint" // MOAVI: 국가용 ③\n'),
+])
+n6("src/lib/migration/remoteMigrateEndpoint.ts", [
+    ("  const capturedFingerprint = await captureTlsFingerprint(targetHost, Number.parseInt(targetPort, 10))\n",
+     "  // MOAVI: 국가용 ③ — 확인된 연결(CA·고정 지문·클러스터가 알려 준 지문)에서만 읽음, 신뢰 안 되면 '' (API 지문만 씀)\n"
+     "  const capturedFingerprint = await (await import(\"@/lib/moavi/peertls/trust\")).verifiedFingerprint({ host: targetHost, port: Number.parseInt(targetPort, 10), connectionId: targetConn.id }).catch(() => '')\n"
+     "  void captureTlsFingerprint\n"),
+])
+# 노드에서 도는 curl·VDDK: MOAVI 가 확인한 인증서의 공개키·SHA-1 을 넘겨 고정 (lib/moavi/peertls/vmware.ts)
+n6("src/lib/migration/nfc-export.ts", [
+    ("  probeScriptPath: string | null\n  tracker: NfcProgressTracker\n",
+     "  probeScriptPath: string | null\n  /** MOAVI: 국가용 ③ — vCenter 가 알려 주는 ESXi 호스트 지문으로 lease 주소의 인증서를 확인 */\n  sourceVmId?: string\n  tracker: NfcProgressTracker\n"),
+    ("          probeScriptPath,\n          tracker,\n",
+     "          probeScriptPath,\n          sourceVmId: p.sourceVmId, // MOAVI: 국가용 ③\n          tracker,\n"),
+    ("  const cookieEsc = curlConfigQuoted(`Cookie: ${session.cookie || \"\"}`)\n",
+     "  const cookieEsc = curlConfigQuoted(`Cookie: ${session.cookie || \"\"}`)\n"
+     "  // MOAVI: 국가용 ③ — 쿠키를 보내기 전에 lease 주소의 인증서를 MOAVI 가 확인하고, 노드의 curl 은 그 공개키에만 붙게 함\n"
+     "  const tlsLines = await (await import(\"@/lib/moavi/peertls/vmware\")).curlTrustLines(device.url, { session, vmMor: d.sourceVmId })\n"),
+    ("    session.insecureTLS ? \"insecure\" : \"\",\n  ].filter(Boolean).join(\"\\n\")",
+     "    ...tlsLines, // MOAVI: 국가용 ③ (검증 끄기 대신 공개키 고정)\n  ].filter(Boolean).join(\"\\n\")"),
+])
+n6("src/lib/migration/warm/warm-pipeline.ts", [
+    ("    const thumbprint = parseThumbprintProbe(tp.output, copy.server, config.targetNode)\n",
+     "    const thumbprint = parseThumbprintProbe(tp.output, copy.server, config.targetNode)\n"
+     "    // MOAVI: 국가용 ③ — 노드가 읽은 지문이 MOAVI 가 확인한 인증서(vCenter 가 알려 준 호스트 지문·고정 지문·CA)와 같아야 복사\n"
+     "    await (await import(\"@/lib/moavi/peertls/vmware\")).assertVddkThumbprint({ host: copy.server, thumbprint, connectionId: config.sourceConnectionId, session: soapSession, vmMor: config.sourceVmId })\n"),
+])
+n6("src/lib/migration/v2v-pipeline.ts", [
+    ("        const insecureFlag = insecureTLS ? \"-k\" : \"\"\n",
+     "        // MOAVI: 국가용 ③ — 노드의 curl 은 MOAVI 가 확인한 Prism 인증서 공개키에만 붙음 (검증 끄기 없음)\n"
+     "        const tlsLines = await (await import(\"@/lib/moavi/peertls/vmware\")).curlTrustLines(downloadUrl, { connectionId: config.sourceConnectionId, defaultPort: 9440 })\n"
+     "        void insecureTLS\n"),
+    ("\\nsilent\\n${insecureTLS ? \"insecure\" : \"\"}`\n",
+     "\\nsilent\\n${tlsLines.join(\"\\n\")}` // MOAVI: 국가용 ③\n"),
+])
+# 콘솔·셸 중계(ws-proxy): 세션을 만들 때 대상 서버 인증서를 확인해 지문을 세션에 넣고, ws-proxy 는 그 지문에만 붙음 (확인 뒤에만 티켓을 보냄)
+N6_CFP = "(await import('@/lib/moavi/peertls/trust'))"
+n6("src/app/api/v1/connections/[id]/nodes/[node]/terminal/route.ts", [
+    ("  upid: string\n  expiresAt: number\n",
+     "  upid: string\n  /** MOAVI: 국가용 ③ — 확인한 서버 인증서 지문 (ws-proxy 가 이 지문에만 붙음) */\n  tlsFingerprint?: string | null\n  expiresAt: number\n"),
+    ("      upid: termproxy.upid,\n      expiresAt,\n",
+     "      upid: termproxy.upid,\n      tlsFingerprint: await " + N6_CFP + ".consoleFingerprint(host, pvePort, id), // MOAVI: 국가용 ③\n      expiresAt,\n"),
+])
+n6("src/app/api/v1/connections/[id]/guests/[type]/[node]/[vmid]/console/route.ts", [
+    ("    port: data.port,\n    ticket: data.ticket,\n    expiresAt,\n",
+     "    port: data.port,\n    ticket: data.ticket,\n    tlsFingerprint: await " + N6_CFP + ".consoleFingerprintOfUrl(responseBaseUrl, 8006, id), // MOAVI: 국가용 ③\n    expiresAt,\n"),
+])
+n6("src/app/api/internal/shell/consume/route.ts", [
+    ("    upid: s.upid,\n  })",
+     "    upid: s.upid,\n    tlsFingerprint: (s as any).tlsFingerprint ?? null, // MOAVI: 국가용 ③\n  })"),
+])
+n6("src/app/api/internal/console/consume/route.ts", [
+    ("    type: s.type,\n    vmid: s.vmid,\n  })",
+     "    type: s.type,\n    vmid: s.vmid,\n    tlsFingerprint: (s as any).tlsFingerprint ?? null, // MOAVI: 국가용 ③\n  })"),
+])
+n6("ws-proxy.js", [
+    ("const tls = require('node:tls')\n",
+     "const tls = require('node:tls')\n"
+     "const https = require('node:https')\n"
+     "// MOAVI: 국가용 ③ — Next 가 확인한 서버 인증서 지문(SHA-256, 또는 vCenter 티켓의 SHA-1)에만 붙는 Agent.\n"
+     "//  TLS 연결을 맺고 지문이 맞을 때만 소켓을 넘김 → 지문이 다르면 티켓·토큰이 담긴 요청을 보내지 않음\n"
+     "function moaviPinnedAgent(fp) {\n"
+     "  const want = String(fp || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase()\n"
+     "  if (!want) return null\n"
+     "  const agent = new https.Agent({ keepAlive: false })\n"
+     "  agent.createConnection = (options, cb) => {\n"
+     "    let done = false\n"
+     "    const finish = (err, sock) => { if (!done) { done = true; cb(err, sock) } }\n"
+     "    const s = tls.connect({ ...options, rejectUnauthorized: false })\n"
+     "    s.once('secureConnect', () => {\n"
+     "      const c = s.getPeerCertificate()\n"
+     "      const got = String((want.length > 40 ? c && c.fingerprint256 : c && c.fingerprint) || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase()\n"
+     "      if (got && got === want) return finish(null, s)\n"
+     "      const e = new Error(`server certificate does not match the confirmed fingerprint (${options.host})`)\n"
+     "      s.destroy(e)\n"
+     "      finish(e)\n"
+     "    })\n"
+     "    s.once('error', (e) => finish(e))\n"
+     "  }\n"
+     "  return agent\n"
+     "}\n"),
+    ("    // Mirror the connection's insecureTLS flag instead of accepting\n    // every certificate unconditionally. Default missing/undefined to\n    // the legacy permissive behaviour so an in-flight rolling deploy\n    // where an old session predates the field does not lock anyone out.\n    const rejectUnauthorized = insecure === false\n",
+     "    // MOAVI: 국가용 ③ — Next 가 확인한 지문(tlsFingerprint)에 고정, 없으면 일반 CA 확인 (검증 끄기 없음)\n    void insecure\n    const rejectUnauthorized = true\n    const pinAgent = moaviPinnedAgent(session.tlsFingerprint)\n"),
+    ("      // Mirror the connection's insecureTLS flag rather than blanket-\n      // accepting every cert. False means strict TLS verification.\n      // Default to permissive on missing field to survive rolling\n      // deploys where the consume route predates the change.\n      const rejectUnauthorized = insecure === false\n",
+     "      // MOAVI: 국가용 ③ (VM 콘솔) — Next 가 확인한 지문(tlsFingerprint)에 고정, 없으면 일반 CA 확인 (검증 끄기 없음)\n      void insecure\n      const rejectUnauthorized = true\n      const pinAgent = moaviPinnedAgent(session.tlsFingerprint)\n"),
+    ("      const pveWs = new WebSocket(pveWsUrl, ['binary'], {\n        rejectUnauthorized,\n        headers: wsHeaders\n      })",
+     "      const pveWs = new WebSocket(pveWsUrl, ['binary'], {\n        ...(pinAgent ? { agent: pinAgent } : { rejectUnauthorized }), // MOAVI: 국가용 ③\n        headers: wsHeaders\n      })"),
+    ("      const verifyTls = insecure !== true\n",
+     "      const verifyTls = true // MOAVI: 국가용 ③ — PVE 가 준 CA·host-subject 로 항상 확인\n      void insecure\n"),
+    ("  const pinned = Boolean(normalizeThumbprint(thumbprint))\n  const rejectUnauthorized = pinned ? false : insecure === false\n",
+     "  // MOAVI: 국가용 ③ — 티켓의 지문(vCenter 가 알려 줌)이나 Next 가 확인한 지문에 고정, 확인이 끝난 뒤에만 티켓 주소로 요청\n"
+     "  const pinFp = normalizeThumbprint(thumbprint) || normalizeThumbprint(session.tlsFingerprint)\n"
+     "  const pinned = false\n  const rejectUnauthorized = true\n  void insecure\n"),
+    ("  const esx = new WebSocket(wsUrl, ['binary'], {\n    rejectUnauthorized,\n",
+     "  const esx = new WebSocket(wsUrl, ['binary'], {\n    ...(pinFp ? { agent: moaviPinnedAgent(pinFp) } : { rejectUnauthorized }), // MOAVI: 국가용 ③\n"),
+])
+n6("ws-proxy.js", [  # 같은 글이 셸·VM 콘솔 두 곳 — 남은 VM 콘솔 쪽
+    ("      const pveWs = new WebSocket(pveWsUrl, ['binary'], {\n        rejectUnauthorized,\n        headers: wsHeaders\n      })",
+     "      const pveWs = new WebSocket(pveWsUrl, ['binary'], {\n        ...(pinAgent ? { agent: pinAgent } : { rejectUnauthorized }), // MOAVI: 국가용 ③ (VM 콘솔 연결)\n        headers: wsHeaders\n      })"),
+])
+n6("server/console-proxy.mjs", [
+    ("    rejectUnauthorized: conn.insecureDev ? false : true,\n",
+     "    rejectUnauthorized: true, // MOAVI: 국가용 ③ — 검증 끄기 없음\n"),
+])
+# 시험: 가짜 주소를 쓰는 이관·원격 시험은 인증서 확인 모듈을 가짜로
+N6_VMW_MOCK = ('vi.mock("@/lib/moavi/peertls/vmware", () => ({ // MOAVI: 국가용 ③ 시험용 — 인증서 확인은 lib/moavi/peertls 시험에서\n'
+               '  curlTrustLines: async () => ["insecure", \'pinnedpubkey = "sha256//TEST"\'],\n'
+               '  assertVddkThumbprint: async () => {},\n'
+               '}))\n')
+n6("src/lib/migration/nfc-export.test.ts", [],
+   import_after='import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"\n', imp=N6_VMW_MOCK)
+n6("src/lib/migration/warm/warm-pipeline.disks.test.ts", [],
+   import_after='import { describe, it, expect, vi, beforeEach } from "vitest"\n', imp=N6_VMW_MOCK)
+n6("src/app/api/v1/connections/[id]/guests/[type]/[node]/[vmid]/remote-migrate/remoteMigrateScope.test.ts", [],
+   import_after='import { beforeEach, describe, expect, it, vi } from "vitest"\n',
+   imp='vi.mock("@/lib/moavi/peertls/trust", () => ({ // MOAVI: 국가용 ③ 시험용 — 확인된 연결로 읽은 지문 = 가짜 tls 가 내미는 지문\n'
+       '  verifiedFingerprint: async () => { if (!tlsState.fingerprint) throw new Error("no cert"); return tlsState.fingerprint },\n'
+       '}))\n')
+n6("src/app/api/v1/pbs/[id]/remote-link/route.test.ts", [
+    ("vi.mock('@/lib/proxmox/pbsFingerprint', () => ({ captureFingerprint: captureMock }))\n",
+     "vi.mock('@/lib/proxmox/pbsFingerprint', () => ({ captureFingerprint: captureMock, parseHostPort: () => ({ host: 'pbs', port: 8007 }) }))\n"
+     "vi.mock('@/lib/moavi/peertls/trust', () => ({ verifiedFingerprint: () => captureMock() })) // MOAVI: 국가용 ③ 시험용\n"),
+])
 # ==== MOAVI-NATIONAL-6-END ====
 
 # ==== MOAVI-BANNER ====

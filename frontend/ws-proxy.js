@@ -27,6 +27,29 @@ try {
 const { WebSocket } = require('ws')
 const net = require('node:net')
 const tls = require('node:tls')
+const https = require('node:https')
+// MOAVI: 국가용 ③ — Next 가 확인한 서버 인증서 지문(SHA-256, 또는 vCenter 티켓의 SHA-1)에만 붙는 Agent.
+//  TLS 연결을 맺고 지문이 맞을 때만 소켓을 넘김 → 지문이 다르면 티켓·토큰이 담긴 요청을 보내지 않음
+function moaviPinnedAgent(fp) {
+  const want = String(fp || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase()
+  if (!want) return null
+  const agent = new https.Agent({ keepAlive: false })
+  agent.createConnection = (options, cb) => {
+    let done = false
+    const finish = (err, sock) => { if (!done) { done = true; cb(err, sock) } }
+    const s = tls.connect({ ...options, rejectUnauthorized: false })
+    s.once('secureConnect', () => {
+      const c = s.getPeerCertificate()
+      const got = String((want.length > 40 ? c && c.fingerprint256 : c && c.fingerprint) || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase()
+      if (got && got === want) return finish(null, s)
+      const e = new Error(`server certificate does not match the confirmed fingerprint (${options.host})`)
+      s.destroy(e)
+      finish(e)
+    })
+    s.once('error', (e) => finish(e))
+  }
+  return agent
+}
 
 // Always use localhost for internal API calls (ws-proxy runs in same container as frontend)
 const APP_PORT = process.env.PORT || 3000
@@ -212,11 +235,10 @@ async function handleWsConnection(clientWs, req) {
       return
     }
 
-    // Mirror the connection's insecureTLS flag instead of accepting
-    // every certificate unconditionally. Default missing/undefined to
-    // the legacy permissive behaviour so an in-flight rolling deploy
-    // where an old session predates the field does not lock anyone out.
-    const rejectUnauthorized = insecure === false
+    // MOAVI: 국가용 ③ — Next 가 확인한 지문(tlsFingerprint)에 고정, 없으면 일반 CA 확인 (검증 끄기 없음)
+    void insecure
+    const rejectUnauthorized = true
+    const pinAgent = moaviPinnedAgent(session.tlsFingerprint)
 
     console.log(`[WS] Shell connection to ${host}:${pvePort} (VNC port: ${port}, user: ${user}, tls_verify: ${rejectUnauthorized})`)
 
@@ -234,7 +256,7 @@ async function handleWsConnection(clientWs, req) {
       }
 
       const pveWs = new WebSocket(pveWsUrl, ['binary'], {
-        rejectUnauthorized,
+        ...(pinAgent ? { agent: pinAgent } : { rejectUnauthorized }), // MOAVI: 국가용 ③
         headers: wsHeaders
       })
 
@@ -418,7 +440,8 @@ async function handleWsConnection(clientWs, req) {
       // flagged insecure (self-signed PVE certs) opts out of verification,
       // mirroring the VNC/shell relay; the flag is computed (not a literal
       // false) so it tracks the connection setting rather than hard-coding it.
-      const verifyTls = insecure !== true
+      const verifyTls = true // MOAVI: 국가용 ③ — PVE 가 준 CA·host-subject 로 항상 확인
+      void insecure
       const tlsOpts = { socket: tcp, servername: undefined, rejectUnauthorized: verifyTls }
       if (verifyTls) {
         if (!ca || !hostSubject) {
@@ -503,11 +526,10 @@ async function handleWsConnection(clientWs, req) {
       const wsProtocol = pveUrl.protocol === 'https:' ? 'wss:' : 'ws:'
       const pveWsUrl = `${wsProtocol}//${pveUrl.host}/api2/json/nodes/${encodeURIComponent(node)}/${session.type}/${session.vmid}/vncwebsocket?port=${port}&vncticket=${encodeURIComponent(ticket)}`
 
-      // Mirror the connection's insecureTLS flag rather than blanket-
-      // accepting every cert. False means strict TLS verification.
-      // Default to permissive on missing field to survive rolling
-      // deploys where the consume route predates the change.
-      const rejectUnauthorized = insecure === false
+      // MOAVI: 국가용 ③ (VM 콘솔) — Next 가 확인한 지문(tlsFingerprint)에 고정, 없으면 일반 CA 확인 (검증 끄기 없음)
+      void insecure
+      const rejectUnauthorized = true
+      const pinAgent = moaviPinnedAgent(session.tlsFingerprint)
 
       console.log(`[WS] Connecting to Proxmox: ${pveWsUrl.replace(/vncticket=[^&]+/, 'vncticket=***')} (tls_verify: ${rejectUnauthorized})`)
 
@@ -523,7 +545,7 @@ async function handleWsConnection(clientWs, req) {
 
       // Se connecter à Proxmox
       const pveWs = new WebSocket(pveWsUrl, ['binary'], {
-        rejectUnauthorized,
+        ...(pinAgent ? { agent: pinAgent } : { rejectUnauthorized }), // MOAVI: 국가용 ③ (VM 콘솔 연결)
         headers: wsHeaders
       })
 
@@ -637,12 +659,15 @@ async function relayVmwareConsole(clientWs, sessionId) {
   }
 
   // 지문이 있으면 그 인증서로 고정 확인 (ESXi 자체 서명 인증서도 안전하게), 없으면 연결 설정(인증서 확인 안 함)을 따름
-  const pinned = Boolean(normalizeThumbprint(thumbprint))
-  const rejectUnauthorized = pinned ? false : insecure === false
+  // MOAVI: 국가용 ③ — 티켓의 지문(vCenter 가 알려 줌)이나 Next 가 확인한 지문에 고정, 확인이 끝난 뒤에만 티켓 주소로 요청
+  const pinFp = normalizeThumbprint(thumbprint) || normalizeThumbprint(session.tlsFingerprint)
+  const pinned = false
+  const rejectUnauthorized = true
+  void insecure
   console.log(`[WS] VMware console → ${target.host} (pinned: ${pinned}, tls_verify: ${rejectUnauthorized})`)
 
   const esx = new WebSocket(wsUrl, ['binary'], {
-    rejectUnauthorized,
+    ...(pinFp ? { agent: moaviPinnedAgent(pinFp) } : { rejectUnauthorized }), // MOAVI: 국가용 ③
     headers: { Origin: `https://${target.host}` },
   })
   let trusted = !pinned

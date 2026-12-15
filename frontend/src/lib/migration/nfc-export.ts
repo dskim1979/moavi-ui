@@ -196,6 +196,7 @@ export async function runVcenterNfcExport(p: NfcExportParams, io: NfcJobIo): Pro
           totalDisks: diskCount,
           capacityHint: capacities[i],
           probeScriptPath,
+          sourceVmId: p.sourceVmId, // MOAVI: 국가용 ③
           tracker,
           abort,
           io,
@@ -245,6 +246,8 @@ interface DiskDownload {
   /** Capacity from the source VM inspection, 0 when unknown; the stream header overrides it. */
   capacityHint: number
   probeScriptPath: string | null
+  /** MOAVI: 국가용 ③ — vCenter 가 알려 주는 ESXi 호스트 지문으로 lease 주소의 인증서를 확인 */
+  sourceVmId?: string
   tracker: NfcProgressTracker
   abort: { aborted: boolean }
   io: NfcJobIo
@@ -282,6 +285,8 @@ async function downloadDiskViaNfc(d: DiskDownload): Promise<void> {
   // quoted the same way: a quote or line break in a value vCenter hands out must
   // not add a directive (an `output` elsewhere is a root file write on the node).
   const cookieEsc = curlConfigQuoted(`Cookie: ${session.cookie || ""}`)
+  // MOAVI: 국가용 ③ — 쿠키를 보내기 전에 lease 주소의 인증서를 MOAVI 가 확인하고, 노드의 curl 은 그 공개키에만 붙게 함
+  const tlsLines = await (await import("@/lib/moavi/peertls/vmware")).curlTrustLines(device.url, { session, vmMor: d.sourceVmId })
 
   const ctrlPrefix = `${localPath}.ctrl`
   const pidFile = `${ctrlPrefix}.pid`
@@ -302,7 +307,7 @@ async function downloadDiskViaNfc(d: DiskDownload): Promise<void> {
     "silent",
     "show-error",
     "fail",
-    session.insecureTLS ? "insecure" : "",
+    ...tlsLines, // MOAVI: 국가용 ③ (검증 끄기 대신 공개키 고정)
   ].filter(Boolean).join("\n")
 
   const writeCfg = await ssh(`printf '%s' ${shellEscape(cfgContent)} > ${shellEscape(curlCfg)} && chmod 600 ${shellEscape(curlCfg)}`)

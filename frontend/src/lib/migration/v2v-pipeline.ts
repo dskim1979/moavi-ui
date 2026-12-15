@@ -1744,7 +1744,9 @@ export async function runV2vMigrationPipeline(
         const downloadUrl = ntxClient.getDiskDownloadUrl(imageUuid)
         const authHeader = ntxClient.getAuthHeader()
         const diskPath = `${downloadDir}/disk-${i}.raw`
-        const insecureFlag = insecureTLS ? "-k" : ""
+        // MOAVI: 국가용 ③ — 노드의 curl 은 MOAVI 가 확인한 Prism 인증서 공개키에만 붙음 (검증 끄기 없음)
+        const tlsLines = await (await import("@/lib/moavi/peertls/vmware")).curlTrustLines(downloadUrl, { connectionId: config.sourceConnectionId, defaultPort: 9440 })
+        void insecureTLS
 
         // Launch curl in background via nohup
         // Credentials stored in a curl config file (chmod 600), deleted after download
@@ -1755,7 +1757,7 @@ export async function runV2vMigrationPipeline(
         // Write curl config file with auth header (restricted permissions)
         // Quoted for curl's own config syntax: a quote or line break in a value from
         // Prism must not add a directive (an `output` elsewhere is a root file write).
-        const cfgContent = `header = ${curlConfigQuoted(`Authorization: ${authHeader}`)}\noutput = ${curlConfigQuoted(diskPath)}\nurl = ${curlConfigQuoted(downloadUrl)}\nsilent\n${insecureTLS ? "insecure" : ""}`
+        const cfgContent = `header = ${curlConfigQuoted(`Authorization: ${authHeader}`)}\noutput = ${curlConfigQuoted(diskPath)}\nurl = ${curlConfigQuoted(downloadUrl)}\nsilent\n${tlsLines.join("\n")}` // MOAVI: 국가용 ③
         const writeCfg = await executeSSH(config.targetConnectionId, nodeIp,
           `printf '%s' ${shellEscape(cfgContent)} > ${shellEscape(curlCfg)} && chmod 600 ${shellEscape(curlCfg)}`)
         if (!writeCfg.success) {

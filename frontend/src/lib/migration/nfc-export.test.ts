@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+vi.mock("@/lib/moavi/peertls/vmware", () => ({ // MOAVI: 국가용 ③ 시험용 — 인증서 확인은 lib/moavi/peertls 시험에서
+  curlTrustLines: async () => ["insecure", 'pinnedpubkey = "sha256//TEST"'],
+  assertVddkThumbprint: async () => {},
+}))
 
 /**
  * The NFC export phase of the cold vCenter path (#807), driven end to end with

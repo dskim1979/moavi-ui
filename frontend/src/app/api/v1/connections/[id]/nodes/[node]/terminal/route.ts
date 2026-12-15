@@ -32,6 +32,8 @@ type TerminalSession = {
   ticket: string
   user: string
   upid: string
+  /** MOAVI: 국가용 ③ — 확인한 서버 인증서 지문 (ws-proxy 가 이 지문에만 붙음) */
+  tlsFingerprint?: string | null
   expiresAt: number
 }
 
@@ -112,6 +114,7 @@ async function handlePost(
       ticket: termproxy.ticket,
       user: termproxy.user,
       upid: termproxy.upid,
+      tlsFingerprint: await (await import('@/lib/moavi/peertls/trust')).consoleFingerprint(host, pvePort, id), // MOAVI: 국가용 ③
       expiresAt,
     } as TerminalSession)
 

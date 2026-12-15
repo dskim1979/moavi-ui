@@ -15,7 +15,8 @@ vi.mock('@/lib/rbac', () => ({ checkPermission: checkPermissionMock, PERMISSIONS
 vi.mock('@/lib/vdc/scope', () => ({ assertVdcPbsAccess: accessMock }))
 vi.mock('@/lib/connections/getConnection', () => ({ getPbsConnectionById: connMock, isConnectionNotFoundError: (e: any) => /not found/i.test(e?.message || '') }))
 vi.mock('@/lib/proxmox/pbs-client', () => ({ pbsFetch: pbsFetchMock }))
-vi.mock('@/lib/proxmox/pbsFingerprint', () => ({ captureFingerprint: captureMock }))
+vi.mock('@/lib/proxmox/pbsFingerprint', () => ({ captureFingerprint: captureMock, parseHostPort: () => ({ host: 'pbs', port: 8007 }) }))
+vi.mock('@/lib/moavi/peertls/trust', () => ({ verifiedFingerprint: () => captureMock() })) // MOAVI: 국가용 ③ 시험용
 vi.mock('@/lib/db/prisma', () => ({ prisma: { connection: { findUnique: findUniqueMock } } }))
 
 import { GET, POST } from './route'

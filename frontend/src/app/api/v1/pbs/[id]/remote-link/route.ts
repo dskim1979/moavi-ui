@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db/prisma"
 import { demoResponse } from "@/lib/demo/demo-api"
 import { findRemoteFor, isValidAuthId, isValidRemoteName, pbsEndpoint, splitPbsToken } from "@/lib/moavi/pbsAdmin"
 import { pbsFetch } from "@/lib/proxmox/pbs-client"
-import { captureFingerprint } from "@/lib/proxmox/pbsFingerprint"
+import { captureFingerprint, parseHostPort } from "@/lib/proxmox/pbsFingerprint" // MOAVI: 국가용 ③
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { assertVdcPbsAccess } from "@/lib/vdc/scope"
 
@@ -134,7 +134,8 @@ async function postHandler(req: Request, ctx: RouteContext) {
     if (source.insecureDev) {
       const row = await prisma.connection.findUnique({ where: { id: sourceId }, select: { fingerprint: true } })
 
-      fingerprint = row?.fingerprint || await captureFingerprint(source.baseUrl)
+      fingerprint = row?.fingerprint || await (await import('@/lib/moavi/peertls/trust')).verifiedFingerprint({ ...parseHostPort(source.baseUrl), connectionId: sourceId }) // MOAVI: 국가용 ③ 확인된 연결에서만 지문
+      void captureFingerprint
     }
 
     const address = { host: endpoint.host, port: endpoint.port, ...(fingerprint ? { fingerprint } : {}) }

@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+vi.mock("@/lib/moavi/peertls/vmware", () => ({ // MOAVI: 국가용 ③ 시험용 — 인증서 확인은 lib/moavi/peertls 시험에서
+  curlTrustLines: async () => ["insecure", 'pinnedpubkey = "sha256//TEST"'],
+  assertVddkThumbprint: async () => {},
+}))
 
 /**
  * Run harness for the per-disk choices of runWarmMigration (#317, lot 2).
