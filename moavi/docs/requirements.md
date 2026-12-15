@@ -39,8 +39,8 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 |---|---|---|---|---|
 | **443** | TCP | 사용자 PC | 웹 화면·API·VM 콘솔(noVNC, 웹소켓) | **필수** |
 | 80 | TCP | 사용자 PC | 443 으로 전환 | 선택 |
-| 6343 | UDP | Proxmox 노드 | sFlow 네트워크 흐름 수집 (OVS) | 흐름 모니터링을 쓸 때. 평문 UDP 라 기본 꺼짐 — `.env` 에 `MOAVI_SFLOW=on`, 관리망 안에서만 |
-| 6344 | TCP | Proxmox 노드 | 방화벽 로그 수집 (포워더 방식, TLS 1.2 PSK 암호화) | Proxmox VE 연결의 로그 탭에서 포워더 방식을 쓸 때 (기본 API 방식은 불필요) |
+| 6343 | UDP | Proxmox 노드 | sFlow 네트워크 흐름 수집 (OVS) | 흐름 모니터링을 쓸 때 |
+| 6344 | TCP | Proxmox 노드 | 방화벽 로그 수집 (포워더 방식, 암호화) | Proxmox VE 연결의 로그 탭에서 포워더 방식을 쓸 때 (기본 API 방식은 불필요) |
 | 22 | TCP | 관리자 PC | MOAVI 서버 관리(SSH) | 운영 관리용 |
 
 - 3000(웹 내부 포트)은 서버 안(127.0.0.1)에서만 쓰므로 **열지 않습니다**. DB(5432)·백엔드 포트도 컨테이너 내부망 전용입니다.
@@ -76,7 +76,7 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 |---|---|---|---|
 | 사용자 PC → Proxmox 노드 | 3128/TCP | SPICE 콘솔 (remote-viewer) | SPICE 콘솔을 쓸 때 (noVNC 콘솔은 MOAVI 443 으로 중계) |
 | Proxmox 노드 → VMware ESXi | 443 · 902/TCP | VM 디스크 복사 (VDDK·NFC) | VMware 이전 시 |
-| Proxmox 노드 → MOAVI 서버 | 6343/UDP | sFlow (3.1 과 같음) | 흐름 모니터링을 쓸 때 (`MOAVI_SFLOW=on`) |
+| Proxmox 노드 → MOAVI 서버 | 6343/UDP | sFlow (3.1 과 같음) | 흐름 모니터링을 쓸 때 |
 | Proxmox 노드 → MOAVI 서버 | 6344/TCP | 방화벽 로그 포워더 (3.1 과 같음) | 포워더 방식을 쓸 때. 노드가 NAT 뒤에 있으면 `.env` 의 `LOGFWD_EXTRA_SOURCES` 에 보이는 주소·대역 |
 
 ### 3.4 최소 구성 예 (Proxmox 만 관리)
@@ -100,7 +100,7 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 
 **Server** (one host or VM): minimum 2 vCPU · 4 GB RAM · 40 GB disk (≤10 nodes / 200 VMs); recommended 4 vCPU · 8 GB · 100 GB (≤50 nodes / 1,000 VMs); large 8 vCPU · 16 GB · 200 GB+. SSD recommended. A local LLM should run on a separate GPU server. Linux x86_64 (Ubuntu 22.04/24.04, Debian 12/13, RHEL-family 8/9) with Docker Engine + Compose, NTP required. Manages Proxmox VE 8.x/9.x and PBS 3.x/4.x. Latest Chrome or Edge.
 
-**Inbound to MOAVI**: 443/TCP from user PCs (required — web, API, noVNC console); 80/TCP redirect (optional); 6343/UDP sFlow from Proxmox nodes (only for flow monitoring; off by default because it is unencrypted — set `MOAVI_SFLOW=on`); 6344/TCP firewall log forwarder from Proxmox nodes (TLS 1.2 PSK; only in forwarder mode, the default API mode needs no port); 22/TCP admin SSH. Do not open 3000, 5432 or backend ports.
+**Inbound to MOAVI**: 443/TCP from user PCs (required — web, API, noVNC console); 80/TCP redirect (optional); 6343/UDP sFlow from Proxmox nodes (only for flow monitoring); 6344/TCP firewall log forwarder from Proxmox nodes (encrypted; only in forwarder mode, the default API mode needs no port); 22/TCP admin SSH. Do not open 3000, 5432 or backend ports.
 
 **Outbound from MOAVI**: Proxmox VE 8006 (required), PBS 8007, node SSH 22, BMC Redfish 443, SMTP 25/465/587, LDAP 389/636, OIDC 443, syslog 514/6514, LLM (Ollama 11434, OpenAI/Anthropic 443), MCP servers, Pure Storage 443, VMware 443 (vCenter/ESXi, plus each ESXi host for the VM console), Hyper-V WinRM 5985/5986, Nutanix 9440, XCP-ng 443, DNS 53, NTP 123, and ghcr.io / raw.githubusercontent.com 443 for online install and upgrade.
 

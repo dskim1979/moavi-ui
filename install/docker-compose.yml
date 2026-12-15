@@ -112,9 +112,8 @@ services:
     container_name: moavi-engine
     restart: unless-stopped
     ports:
-      # sFlow 수집 (OVS 에이전트) — 국가용 ③: 암호화할 수 없는 UDP 라 엔진은 .env 에 MOAVI_SFLOW=on 일 때만 받음 (기본 꺼짐)
-      - "6343:6343/udp"
-      # 방화벽 로그 전달기 (Proxmox 노드 → MOAVI) — TLS 1.2 PSK 로만 받음 (평문 없음), 전달기 방식으로 바꾸기 전에는 응답하지 않음
+      - "6343:6343/udp"   # sFlow 수집 (OVS 에이전트)
+      # 방화벽 로그 전달기 (Proxmox 노드 → MOAVI) — 암호화해서만 받음, 전달기 방식으로 바꾸기 전에는 응답하지 않음
       - "6344:6344"
     environment:
       - NODE_ENV=production
@@ -132,8 +131,6 @@ services:
       - TZ=${TZ:-Asia/Seoul}
       # 방화벽 로그 전달기: 노드가 보낼 MOAVI 서버 주소 (설치 스크립트가 .env 에 씀, 비우면 sFlow 수집 주소)
       - MOAVI_HOST_IPS=${MOAVI_HOST_IPS:-}
-      # sFlow 수신 (평문 UDP) — 관리망 안에서만, 켤 때 .env 에 MOAVI_SFLOW=on
-      - MOAVI_SFLOW=${MOAVI_SFLOW:-off}
     group_add:
       - "1990"
     volumes:
