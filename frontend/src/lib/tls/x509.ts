@@ -15,8 +15,8 @@ import * as x509 from '@peculiar/x509'
 
 x509.cryptoProvider.set(webcrypto as unknown as Crypto)
 
-/** RSA 2048 with SHA-256: what every TLS client accepts, old ones included. */
-const RSA_ALGORITHM = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', publicExponent: new Uint8Array([1, 0, 1]), modulusLength: 2048 }
+/** MOAVI: RSA 3072 with SHA-256 (국가용 8.2.1 — 112비트 이상 보안 강도 권고, 모든 TLS 클라이언트가 받음) */
+const RSA_ALGORITHM = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', publicExponent: new Uint8Array([1, 0, 1]), modulusLength: 3072 }
 
 /** The signature that goes with those keys, for certificates and CSRs. */
 export const RSA_SIGNING = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as Algorithm

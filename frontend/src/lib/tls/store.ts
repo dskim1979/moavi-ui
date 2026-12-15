@@ -100,12 +100,35 @@ export async function saveCertificate(input: {
   const row = input.activate
     ? await prisma.$transaction(async tx => {
         await tx.tlsCertificate.updateMany({ where: { isActive: true }, data: { isActive: false } })
+        const created = await tx.tlsCertificate.create({ data })
 
-        return tx.tlsCertificate.create({ data })
+        await purgeReplacedCertificates(tx) // MOAVI: 국가용 8.4.1
+
+        return created
       })
     : await prisma.tlsCertificate.create({ data })
 
   return toSummary(row)
+}
+
+/**
+ * MOAVI: 교체된 인증서의 개인키 정리 (국가용 8.4.1). 켜져 있지 않은 인증서 중 만료된 것과, 최근 것 하나(되돌리기용)를
+ * 넘는 것을 지움. 지우기 전에 암호문 자리를 난수로 덮어씀 (DB 행 삭제만으로 남는 사본을 줄임)
+ */
+async function purgeReplacedCertificates(tx: any): Promise<number> {
+  const inactive: { id: string; notAfter: Date }[] = (await tx.tlsCertificate.findMany({
+    where: { isActive: false }, orderBy: { createdAt: 'desc' }, select: { id: true, notAfter: true },
+  })) || []
+  const now = Date.now()
+  const drop = inactive.filter((r, i) => i >= 1 || new Date(r.notAfter).getTime() < now).map(r => r.id)
+
+  if (!drop.length) return 0
+  const { randomBytes } = await import('node:crypto')
+
+  for (const id of drop) await tx.tlsCertificate.update({ where: { id }, data: { keyEncrypted: randomBytes(64).toString('base64') } })
+  await tx.tlsCertificate.deleteMany({ where: { id: { in: drop } } })
+
+  return drop.length
 }
 
 export async function getActiveSummary(): Promise<CertificateSummary | null> {
@@ -138,8 +161,11 @@ export async function activateCertificate(id: string): Promise<CertificateSummar
   // hard backstop against two rows ending up active at once.
   const updated = await prisma.$transaction(async tx => {
     await tx.tlsCertificate.updateMany({ where: { isActive: true }, data: { isActive: false } })
+    const activated = await tx.tlsCertificate.update({ where: { id }, data: { isActive: true } })
 
-    return tx.tlsCertificate.update({ where: { id }, data: { isActive: true } })
+    await purgeReplacedCertificates(tx) // MOAVI: 국가용 8.4.1
+
+    return activated
   })
 
   return toSummary(updated)

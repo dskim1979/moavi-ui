@@ -1,7 +1,7 @@
 // src/lib/tls/selfSigned.ts
 //
 // The self-signed certificate: generated on first boot, and on demand from the
-// settings page. RSA 2048 so that any client can talk to it.
+// settings page. RSA 3072 (MOAVI, national 8.2.1) — any client can still talk to it.
 
 import { hostname as osHostname } from 'node:os'
 

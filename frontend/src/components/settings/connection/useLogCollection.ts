@@ -99,6 +99,8 @@ export function useLogCollection(connectionId: string | undefined, active: boole
   const apply = useCallback((settings: LogCollectionSettings) => write('PUT', '', settings), [write])
   const retry = useCallback((node: string) => write('POST', `/nodes/${encodeURIComponent(node)}/retry`), [write])
   const check = useCallback(() => write('POST', '/check'), [write])
+  // MOAVI: 전달기 토큰 재발급 (국가용 1.3.3)
+  const rotateToken = useCallback(() => write('POST', '/token/rotate'), [write])
 
-  return { state, loadError, pending, reload, apply, retry, check }
+  return { state, loadError, pending, reload, apply, retry, check, rotateToken }
 }

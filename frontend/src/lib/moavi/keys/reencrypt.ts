@@ -6,11 +6,13 @@
 //  행은 ctid 로 찾고, 그 사이 값이 바뀐 행은 건너뜀(앱이 이미 DEK 로 다시 저장한 것)
 //  다 끝나고 남은 것이 없으면 moavi_key_state 에 현재 DEK 지문을 적고 예전 키를 은퇴시킴 — 엔진도 이 표를 봄
 //  예전 DB 백업을 되살리면 표의 지문이 없어지므로 다음 시작 때 다시 돔
+//  DEK 교체(moavi-keys rotate-dek)도 같은 길: 새 DEK 가 맨 앞, 교체 전 DEK 가 뒤 → 교체 전 DEK 로 잠긴 값을 새 DEK 로
+//  끝나면 표에 새 DEK 지문 → moavi-keys 가 .env 에서 교체 전 DEK 를 뺌
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/keys/ 로 복사합니다. 수정은 moavi/overlay 에서.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 
 import { prisma } from "@/lib/db/prisma"
-import { activeDataKey, legacyDataKeyForMigration, retireLegacyDataKey } from "./keyring"
+import { activeDataKey, previousDataKeys, retireLegacyDataKey } from "./keyring"
 
 export const CT_RE_SRC = "[A-Za-z0-9+/]{16}\\.[A-Za-z0-9+/]{22}==\\.[A-Za-z0-9+/]*={0,2}"
 const STATE_NAME = "legacy_data_key_reencrypted"
@@ -43,18 +45,28 @@ export function seal(plain: string, key: Buffer): string {
 }
 
 /** 문자열 안의 예전 키 암호문을 모두 새 키로 바꿈. 바뀐 개수와 결과 */
-export function rewrapText(text: string, oldKey: Buffer, newKey: Buffer, anchored: boolean): { out: string; n: number } {
+export function rewrapText(text: string, oldKeys: Buffer | Buffer[], newKey: Buffer, anchored: boolean): { out: string; n: number } {
   let n = 0
+  const olds = Array.isArray(oldKeys) ? oldKeys : [oldKeys]
+  const openAny = (ct: string) => {
+    for (const k of olds) {
+      const p = tryOpen(ct, k)
+
+      if (p !== null) return p
+    }
+
+    return null
+  }
 
   if (anchored) {
     if (!new RegExp(`^${CT_RE_SRC}$`).test(text)) return { out: text, n }
-    const p = tryOpen(text, oldKey)
+    const p = openAny(text)
 
     return p === null ? { out: text, n } : { out: seal(p, newKey), n: 1 }
   }
 
   const out = text.replace(new RegExp(`(?<![A-Za-z0-9+/=.])${CT_RE_SRC}(?![A-Za-z0-9+/=.])`, "g"), m => {
-    const p = tryOpen(m, oldKey)
+    const p = openAny(m)
 
     if (p === null) return m
     n++
@@ -81,7 +93,7 @@ async function ensureStateTable() {
   }
 }
 
-async function pass(db: any, oldKey: Buffer, newKey: Buffer, dryRun: boolean): Promise<{ found: number; changed: number; tables: Record<string, number> }> {
+async function pass(db: any, oldKey: Buffer[], newKey: Buffer, dryRun: boolean): Promise<{ found: number; changed: number; tables: Record<string, number> }> {
   const cols: { table_name: string; column_name: string; data_type: string }[] = await db.$queryRawUnsafe(
     `SELECT c.table_name, c.column_name, c.data_type FROM information_schema.columns c
        JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
@@ -136,9 +148,9 @@ async function auditSafe(entry: any) {
 
 /** 시작할 때 한 번. 할 일이 없으면 바로 끝. 실패해도 예전 키를 은퇴시키지 않을 뿐 서비스는 계속 */
 export async function reencryptLegacySecrets(): Promise<void> {
-  const oldKey = legacyDataKeyForMigration()
+  const oldKey = previousDataKeys()
 
-  if (!oldKey) return
+  if (!oldKey.length) return
   const newKey = activeDataKey()
   const fp = dekFingerprint(newKey)
 
@@ -192,7 +204,7 @@ export function startKeyringMaintenance(): void {
   if (G.__moaviKeyringMaint) return
   const run = async () => {
     try {
-      if (!legacyDataKeyForMigration() || G.__moaviLegacyDataKeyRetired === true) {
+      if (!previousDataKeys().length || G.__moaviLegacyDataKeyRetired === true) {
         clearInterval(G.__moaviKeyringMaint)
 
         return

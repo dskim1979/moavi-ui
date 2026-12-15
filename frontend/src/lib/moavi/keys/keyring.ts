@@ -234,6 +234,15 @@ export function legacyDataKeyForMigration(): Buffer | null {
   return s.dek.length && s.legacy ? s.legacy : null
 }
 
+/** 새 키로 옮겨야 할 예전 데이터 키: 교체 전 DEK(두 번째부터) + 예전 키 SHA-256(APP_SECRET). DEK 가 없으면 없음 */
+export function previousDataKeys(): Buffer[] {
+  const s = load()
+
+  if (!s.dek.length) return []
+
+  return [...s.dek.slice(1), ...(s.legacy ? [s.legacy] : [])]
+}
+
 export function keyringStatus() {
   const s = load()
 

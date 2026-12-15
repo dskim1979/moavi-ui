@@ -7,8 +7,9 @@
 //  new-dek                새 데이터 키(32바이트 난수)를 봉인해 출력
 //  reseal <옛 KEK 파일>   표준입력의 '이름=봉인값' 줄들을 옛 KEK 로 풀어 지금 KEK 로 다시 봉인 (KEK 교체)
 //  check                  환경변수의 봉인 값이 모두 풀리는지 확인 (값은 출력하지 않음)
+//  dek-fingerprint        현재 데이터 키(MOAVI_DEK_SEALED 첫 번째)의 지문 — 화면이 다시 암호화를 끝내면 moavi_key_state 에 같은 값
 // moavi/scripts/rebrand-moavi.py 가 frontend/scripts/ 로 복사합니다. 수정은 moavi/overlay 에서.
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
 
 const PREFIX = "mk1."
@@ -128,8 +129,18 @@ try {
     }
     wipe(kek)
     process.stdout.write(`ok ${n}\n`)
+  } else if (cmd === "dek-fingerprint") {
+    const kek = readKek()
+    const first = (process.env.MOAVI_DEK_SEALED || "").split(",")[0]
+
+    if (!first) throw new Error("MOAVI_DEK_SEALED 가 없습니다")
+    const d = unseal(first.trim(), kek, "MOAVI_DEK_SEALED")
+
+    process.stdout.write(createHash("sha256").update(d).digest("hex").slice(0, 16) + "\n")
+    wipe(d)
+    wipe(kek)
   } else {
-    process.stderr.write("사용법: moavi-keytool.mjs seal <이름> | new-dek | reseal <옛 KEK 파일> | check\n")
+    process.stderr.write("사용법: moavi-keytool.mjs seal <이름> | new-dek | reseal <옛 KEK 파일> | check | dek-fingerprint\n")
     process.exit(2)
   }
 } catch (e) {

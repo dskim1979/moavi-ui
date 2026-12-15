@@ -5832,6 +5832,11 @@
       "apply": "적용",
       "check": "노드 확인",
       "checked": "노드를 확인했습니다.",
+      "rotateToken": "토큰 재발급",
+      "rotateTokenTitle": "전달기 토큰을 재발급할까요?",
+      "rotateTokenBody": "새 토큰을 만들고 설치된 노드에 새 설정을 다시 깝니다. 옛 토큰으로 붙어 있던 전달기는 끊기고 새 토큰으로 다시 붙습니다.",
+      "rotateTokenDone": "토큰을 재발급했습니다.",
+      "tokenRotatedAt": "마지막 재발급: {at}",
       "loadFailed": "이 클러스터의 로그 수집을 읽을 수 없습니다.",
       "applied": "설정을 적용했습니다.",
       "invalid": {

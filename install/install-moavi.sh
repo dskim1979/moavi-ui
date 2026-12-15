@@ -121,6 +121,7 @@ show_usage() {
   --cert <파일> --key <파일>  HTTPS 인증서·개인키 (기본: 자체 서명 인증서 자동 생성)
   --no-https             HTTPS 없이 3000 포트(HTTP)로 운영
   --https                (업그레이드) HTTP 로 운영하던 설치를 HTTPS 로 전환
+  --uninstall            제품 제거 — 컨테이너·데이터(DB 포함)를 지우고 키·.env·인증서 키는 덮어써 지움 (되돌릴 수 없음)
   --offline <번들>       격리망(인터넷 없음) 설치 — make-offline-bundle.sh 로 만든 번들(.tar 또는 풀어 둔 폴더)
                          예: sudo bash install-moavi.sh --offline moavi-offline-1.0.1.tar
   --help                 도움말
@@ -160,10 +161,42 @@ while [[ $# -gt 0 ]]; do
         --cert)        CERT_FILE="$2"; shift 2 ;;
         --key)         KEY_FILE="$2"; shift 2 ;;
         --offline)     OFFLINE_SRC="$2"; shift 2 ;;
+        --uninstall)   UNINSTALL=true; shift ;;
+        --yes)         ASSUME_YES=true; shift ;;
         --help|-h)     show_usage ;;
         *)             log_error "알 수 없는 옵션: $1" ;;
     esac
 done
+
+# ---- 제품 제거 (국가용 8.4.1): 데이터와 키를 지우고 비밀이 든 파일은 3회 덮어쓴 뒤 삭제 ----
+if [ "${UNINSTALL:-false}" = "true" ]; then
+    [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다 (sudo)"
+    INSTALL_DIR="${INSTALL_DIR:-/opt/moavi}"
+    [ -f "$INSTALL_DIR/.env" ] || log_error "MOAVI 설치를 찾지 못했습니다 ($INSTALL_DIR/.env)"
+    [ ! -f "$INSTALL_DIR/docker-compose.ha.yml" ] || log_error "이중화(HA) 구성입니다 — 먼저 'sudo moavi-ha remove' 로 이중화를 해제하세요"
+    echo -e "${RED}${BOLD}MOAVI 를 제거합니다 ($INSTALL_DIR)${NC}"
+    echo "  · 컨테이너와 데이터 볼륨(DB·감사 로그·설정)을 지웁니다 — 되돌릴 수 없습니다"
+    echo "  · 최종 키(KEK)·.env(봉인 값)·.env 백업·HTTPS 개인키는 3회 덮어쓴 뒤 지웁니다"
+    echo "  · 필요한 데이터는 먼저 백업하세요 (설정 > 설정 백업, DB 백업)"
+    if [ "${ASSUME_YES:-false}" != "true" ]; then
+        printf '  계속하려면 "MOAVI 제거" 를 입력하세요: '
+        read -r answer < /dev/tty || answer=""
+        [ "$answer" = "MOAVI 제거" ] || { echo "  취소했습니다"; exit 1; }
+    fi
+    cd "$INSTALL_DIR"
+    docker compose down -v --remove-orphans 2>&1 | tail -3 || true
+    for f in keys/kek keys/kek.* .env .env.bak.* .env.before-ha proxy/ssl/*.key; do
+        [ -f "$f" ] || continue
+        shred -u -n 3 "$f" 2>/dev/null || rm -f "$f"
+        echo "  덮어써 지움: $f"
+    done
+    cd /
+    rm -rf "$INSTALL_DIR"
+    rm -f /usr/local/bin/moavi-keys /usr/local/bin/moavi-support
+    echo -e "${GREEN}  MOAVI 를 제거했습니다.${NC} 이미지는 남아 있습니다 (지우려면: docker image prune -a)"
+    echo "  메모리의 키가 스왑으로 넘어갔을 수 있으면 스왑도 비우세요: sudo swapoff -a && sudo swapon -a"
+    exit 0
+fi
 
 # ---- 격리망 설치: 번들 풀기·검증, 번들에 적힌 버전 사용 ----
 OFFLINE=false
@@ -1177,6 +1210,7 @@ print_summary() {
     if [ -f "$KEYS_DIR/kek" ]; then
         echo -e "    ${YELLOW}${BOLD}!${NC} ${YELLOW}최종 키(KEK) $KEYS_DIR/kek 를 별도 매체에 따로 보관하세요${NC}"
         echo -e "      .env·DB 백업만으로는 저장된 비밀값을 풀 수 없습니다 — 서버를 다시 만들 때 이 파일이 있어야 합니다"
+        echo -e "      ${DIM}sudo moavi-keys backup-kek <USB 등의 파일>   # 복사 · status 상태 · rotate-kek/rotate-dek 키 교체${NC}"
         echo ""
     fi
 
@@ -1370,6 +1404,20 @@ SUPPORT_EOF
     log_success "지원 번들 명령 설치: sudo moavi-support"
 }
 
+# 키 관리 명령 (국가용 8.3.1): sudo moavi-keys status | backup-kek | rotate-kek | rotate-dek
+install_keys_tool() {
+    local tmp
+    tmp=$(mktemp)
+    if [ "$OFFLINE" = "true" ]; then
+        [ -f "$OFFLINE_DIR/moavi-keys" ] && cp "$OFFLINE_DIR/moavi-keys" "$tmp" || { rm -f "$tmp"; return 1; }
+    elif ! curl -fsSL "$MOAVI_INSTALL_BASE/moavi-keys" -o "$tmp" 2>/dev/null; then
+        rm -f "$tmp"; return 1
+    fi
+    bash -n "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    install -m 0755 "$tmp" /usr/local/bin/moavi-keys && rm -f "$tmp"
+    log_success "키 관리 명령 설치: sudo moavi-keys status"
+}
+
 main() {
     print_banner
     mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null && touch "$LOG_FILE" 2>/dev/null || LOG_FILE="/tmp/moavi-install.log"
@@ -1384,6 +1432,7 @@ main() {
     seal_secrets
     start_and_wait
     install_support_tool || log_warning "지원 번들 명령(moavi-support)을 설치하지 못했습니다"
+    install_keys_tool || log_warning "키 관리 명령(moavi-keys)을 설치하지 못했습니다"
     print_summary
 }
 

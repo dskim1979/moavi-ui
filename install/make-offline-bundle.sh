@@ -7,6 +7,7 @@
 #
 #   만드는 것: moavi-offline-<버전>.tar
 #     install-moavi.sh      설치 스크립트 (격리망에서는 --offline 으로 실행)
+#     moavi-keys            키 관리 명령 (설치 스크립트가 /usr/local/bin 에 설치)
 #     bundle.env            번들 버전 정보
 #     docker-compose.yml    MOAVI compose (moavi/installer/docker-compose.yml)
 #     images.tar.gz         컨테이너 이미지 (MOAVI moavi-ui, moavi-engine, moavi-pdf, moavi-pure-mcp, postgres, nginx)
@@ -143,6 +144,9 @@ echo "   $DOCKER_TGZ, compose $("$B/docker/docker-compose" version --short 2>/de
 # ---------- 설치 스크립트·정보 ----------
 cp "$SCRIPT_DIR/install-moavi.sh" "$B/install-moavi.sh"
 chmod 755 "$B/install-moavi.sh"
+# 키 관리 명령 (설치 스크립트가 /usr/local/bin/moavi-keys 로)
+cp "$SCRIPT_DIR/moavi-keys" "$B/moavi-keys" || die "moavi-keys 를 찾을 수 없습니다 ($SCRIPT_DIR)"
+chmod 755 "$B/moavi-keys"
 cat > "$B/bundle.env" << EOF
 BUNDLE_MOAVI_VERSION="$MOAVI_VERSION"
 BUNDLE_EDITION="$EDITION"

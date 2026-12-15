@@ -13,13 +13,14 @@ import {
   keyringStatus,
   legacyDataKeyForMigration,
   moaviSecret,
+  previousDataKeys,
   moaviSecretOptional,
   retireLegacyDataKey,
   sealValue,
   unsealValue,
   wipe,
 } from "./keyring"
-import { CT_RE_SRC, rewrapText, seal, tryOpen } from "./reencrypt"
+import { CT_RE_SRC, dekFingerprint, rewrapText, seal, tryOpen } from "./reencrypt"
 
 const NAMES = ["APP_SECRET", "NEXTAUTH_SECRET", "ORCHESTRATOR_API_KEY", "MOAVI_DEK_SEALED", "MOAVI_KEK_SOURCE",
   "APP_SECRET_SEALED", "NEXTAUTH_SECRET_SEALED", "ORCHESTRATOR_API_KEY_SEALED"]
@@ -116,6 +117,24 @@ describe("봉인 설치", () => {
     expect(activeDataKey().equals(d1)).toBe(true)
   })
 
+  it("DEK 교체 중: 옮겨야 할 키는 교체 전 DEK 와 예전 키", () => {
+    const d1 = randomBytes(32)
+    const d2 = randomBytes(32)
+
+    process.env.APP_SECRET_SEALED = sealValue("root", kek, "APP_SECRET")
+    process.env.MOAVI_DEK_SEALED = [sealValue(d1, kek, "MOAVI_DEK_SEALED"), sealValue(d2, kek, "MOAVI_DEK_SEALED")].join(",")
+    const prev = previousDataKeys()
+
+    expect(prev).toHaveLength(2)
+    expect(prev[0].equals(d2)).toBe(true)
+    expect(prev[1].equals(createHash("sha256").update("root").digest())).toBe(true)
+    const ct = seal("v", d2)
+    const { out, n } = rewrapText(ct, prev, d1, true)
+
+    expect(n).toBe(1)
+    expect(tryOpen(out, d1)).toBe("v")
+  })
+
   it("KEK 파일이 다르면 기동 실패 (값을 추측해 쓰지 않음)", () => {
     process.env.APP_SECRET_SEALED = sealValue("a", kek, "APP_SECRET")
     process.env.MOAVI_KEK_SOURCE = `file:${kekFile(randomBytes(32), "other")}`
@@ -157,6 +176,9 @@ describe("설치 스크립트의 봉인 도구와 같은 형식", () => {
 
     expect(unsealValue(dek, kek, "MOAVI_DEK_SEALED")).toHaveLength(32)
     expect(execFileSync("node", [tool, "check"], { env: { ...env, APP_SECRET_SEALED: sealed, MOAVI_DEK_SEALED: dek } }).toString()).toBe("ok 2\n")
+    const fp = execFileSync("node", [tool, "dek-fingerprint"], { env: { ...env, MOAVI_DEK_SEALED: dek } }).toString().trim()
+
+    expect(fp).toBe(dekFingerprint(unsealValue(dek, kek, "MOAVI_DEK_SEALED")))
 
     // KEK 교체: 옛 KEK 로 풀어 새 KEK 로
     const oldFile = kekFile(kek, "old")

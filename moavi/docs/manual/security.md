@@ -284,6 +284,32 @@ MOAVI 는 Proxmox VE·PBS 토큰, BMC·LDAP·메일 비밀번호, SSO 클라이�
 - 이중화(HA) 구성에서는 대기 서버용 묶음(`moavi-ha-join.tar`)에 KEK 가 함께 들어갑니다. 옮긴 뒤 묶음 파일은 지우세요.
 - KEK 를 잃어버리면 `.env` 의 봉인 값을 풀 수 없어 MOAVI 가 시작하지 않습니다. 이때는 보관해 둔 KEK 를 같은 자리에 되살린 뒤 `sudo bash install-moavi.sh --upgrade` 를 실행하세요.
 
+### 키 관리 명령 {#moavi-keys}
+
+설치 스크립트가 서버에 `moavi-keys` 명령을 설치합니다. 모두 root 로 실행합니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `sudo moavi-keys status` | KEK 파일 권한, 봉인 상태, 데이터 키 수, DB 다시 암호화 완료 여부 (값은 보이지 않음) |
+| `sudo moavi-keys backup-kek <파일>` | KEK 를 USB 등 별도 매체로 복사 (읽기 전용 0400) |
+| `sudo moavi-keys rotate-kek` | 새 KEK 를 만들어 `.env` 의 봉인 값을 다시 봉인하고, 옛 KEK 는 3회 덮어써 지움 |
+| `sudo moavi-keys rotate-dek` | 새 데이터 키를 만들고, 화면이 DB 의 비밀값을 새 키로 다시 암호화한 뒤 옛 데이터 키를 `.env` 에서 뺌 |
+
+- 교체 중 문제가 생기면 바꾸기 전 상태로 되돌립니다. 교체가 끝나면 옛 키로 봉인된 `.env` 백업도 덮어써 지웁니다.
+- KEK 를 바꾼 뒤에는 새 KEK 를 다시 따로 보관하세요 (`backup-kek`).
+- 화면·엔진을 다시 시작하므로 잠깐(1분 안팎) 접속이 끊깁니다.
+
+### 키 파기 {#key-destruction}
+
+- 메모리: 키는 쓰고 난 뒤 버퍼를 3회(0, 1, 난수) 덮어씁니다. KEK 는 값을 다 푼 직후 지웁니다.
+- HTTPS 인증서: 새 인증서를 켜면 되돌리기용 직전 인증서 1개만 남기고, 그보다 오래된 것과 만료된 것은 개인키 자리를 덮어쓴 뒤 지웁니다.
+- 스왑: 메모리의 키가 디스크로 넘어가지 않게, MOAVI 서버는 스왑을 끄거나(`sudo swapoff -a`, `/etc/fstab` 의 swap 줄 주석) 암호화된 스왑을 쓰는 것을 권장합니다.
+- 제품 제거: `sudo bash install-moavi.sh --uninstall` — 컨테이너와 데이터(DB 포함)를 지우고, KEK·`.env`·`.env` 백업·HTTPS 개인키는 3회 덮어쓴 뒤 지웁니다. "MOAVI 제거" 를 입력해야 진행됩니다. 되돌릴 수 없으니 필요한 데이터는 먼저 백업하세요.
+
+### 방화벽 로그 전달기 토큰 {#forwarder-token}
+
+노드의 방화벽 로그 전달기가 MOAVI 에 붙을 때 쓰는 토큰은 데이터 키로 암호화해 저장합니다. **연결 설정 > 로그 수집 > 토큰 재발급** 으로 새 토큰을 만들면, 설치된 노드에 새 설정을 다시 깔고 옛 토큰으로 붙어 있던 연결은 끊습니다. 재발급은 감사 로그에 연결 변경으로 남습니다.
+
 ## API 토큰
 
 - 외부 AI 도구(Claude, Codex, Gemini CLI, 사내 LLM 챗봇 등)가 MOAVI 를 조회하게 하는 토큰은 **설정 > 인사이트 > MCP 연동** 의 **MOAVI MCP 서버** 에서 발급합니다. [AI 운영 도우미 · MCP](ai.md#moavi-mcp-server) 를 보세요.

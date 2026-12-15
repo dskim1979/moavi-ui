@@ -211,12 +211,13 @@ export default function LogCollectionTab({ connectionId, active, pollMs }: { con
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
-  const { state, loadError, pending, apply, retry, check } = useLogCollection(connectionId, active, pollMs)
+  const { state, loadError, pending, apply, retry, check, rotateToken } = useLogCollection(connectionId, active, pollMs)
   // What the administrator edited, with the saved settings it was edited
   // from: once those change (a run that ends, another administrator), the
   // edit no longer applies and the form shows what is saved.
   const [draft, setDraft] = useState<{ from: string; form: LogCollectionSettings } | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [rotating, setRotating] = useState(false) // MOAVI: 토큰 재발급 확인 창
   const [refusal, setRefusal] = useState<LogCollectionRefusal | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [page, setPage] = useState(0)
@@ -267,6 +268,16 @@ export default function LogCollectionTab({ connectionId, active, pollMs }: { con
   const onRetry = async (node: string) => {
     setNotice(null)
     setRefusal(refusalOfResult(await retry(node)))
+  }
+  // MOAVI: 전달기 토큰 재발급 (국가용 1.3.3)
+  const onRotate = async () => {
+    setRotating(false)
+    setNotice(null)
+    const result = await rotateToken()
+    const refused = refusalOfResult(result)
+
+    setRefusal(refused)
+    setNotice(refused || (result.ok && result.run) ? null : t('settings.logCollection.rotateTokenDone'))
   }
   const onCheck = async () => {
     const refused = refusalOfResult(await check())
@@ -396,6 +407,11 @@ export default function LogCollectionTab({ connectionId, active, pollMs }: { con
             {t('settings.logCollection.check')}
           </Button>
         )}
+        {state.mode === 'forwarder' && (
+          <Button variant='outlined' size='small' onClick={() => setRotating(true)} disabled={locked} data-testid='log-collection-rotate-token'>
+            {t('settings.logCollection.rotateToken')}
+          </Button>
+        )}
         {pending && <CircularProgress size={16} />}
         {notice && !refusal && <Typography variant='caption' sx={{ color: 'text.secondary' }}>{notice}</Typography>}
       </Box>
@@ -449,6 +465,22 @@ export default function LogCollectionTab({ connectionId, active, pollMs }: { con
           )}
         </Box>
       )}
+
+      <Dialog open={rotating} onClose={() => setRotating(false)} maxWidth='xs' fullWidth>
+        <DialogTitle>{t('settings.logCollection.rotateTokenTitle')}</DialogTitle>
+        <DialogContent>
+          <Typography variant='body2'>{t('settings.logCollection.rotateTokenBody')}</Typography>
+          {state.token_rotated_at && (
+            <Typography variant='caption' sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
+              {t('settings.logCollection.tokenRotatedAt', { at: new Date(state.token_rotated_at).toLocaleString() })}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRotating(false)}>{t('settings.logCollection.confirm.cancel')}</Button>
+          <Button variant='contained' onClick={() => void onRotate()}>{t('settings.logCollection.rotateToken')}</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={confirming} onClose={() => setConfirming(false)} maxWidth='xs' fullWidth>
         <DialogTitle>{t(`settings.logCollection.confirm.${kind}Title`)}</DialogTitle>

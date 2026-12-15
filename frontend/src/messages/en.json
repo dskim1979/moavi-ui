@@ -5845,6 +5845,11 @@
       "apply": "Apply",
       "check": "Check the nodes",
       "checked": "Nodes checked.",
+      "rotateToken": "Reissue token",
+      "rotateTokenTitle": "Reissue the forwarder token?",
+      "rotateTokenBody": "A new token is made and the nodes that have the forwarder get a new configuration. Forwarders connected with the old token are dropped and reconnect with the new one.",
+      "rotateTokenDone": "Token reissued.",
+      "tokenRotatedAt": "Last reissued: {at}",
       "loadFailed": "The log collection of this cluster could not be read.",
       "applied": "Settings applied.",
       "invalid": {

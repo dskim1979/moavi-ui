@@ -1,0 +1,169 @@
+#!/bin/bash
+# MOAVI 키 관리 명령 (국가용 8.3.1·8.4.1) — install-moavi.sh 가 /usr/local/bin/moavi-keys 로 설치
+#
+#  sudo moavi-keys status        KEK 파일·봉인 값·데이터 키·다시 암호화 상태 (값은 출력하지 않음)
+#  sudo moavi-keys backup-kek <파일>   KEK 를 별도 매체로 복사 (0400) — .env·DB 백업과 따로 보관
+#  sudo moavi-keys rotate-kek    새 KEK 를 만들어 .env 의 봉인 값을 다시 봉인, 옛 KEK 는 덮어써 지움
+#  sudo moavi-keys rotate-dek    새 데이터 키를 만들고, 화면이 DB 의 비밀값을 새 키로 다시 암호화한 뒤 옛 데이터 키를 .env 에서 뺌
+#
+#  KEK: /opt/moavi/keys/kek (root:1990 0440). 컨테이너는 ./keys 를 /run/moavi 로 읽기만
+#  교체 전 .env 는 /opt/moavi/.env.bak.<시각>-before-rotate 로 남겼다가, 교체가 끝나면 덮어써 지움 (옛 키로 봉인된 값이므로)
+set -euo pipefail
+INSTALL_DIR=${MOAVI_INSTALL_DIR:-/opt/moavi}
+KEYS_DIR="$INSTALL_DIR/keys"
+KEYS_GID=1990
+ENV_FILE="$INSTALL_DIR/.env"
+
+die() { echo "오류: $*" >&2; exit 1; }
+info() { echo "  $*"; }
+[ "$(id -u)" -eq 0 ] || die "root 로 실행하세요 (sudo moavi-keys ...)"
+[ -f "$ENV_FILE" ] || die "MOAVI 설치를 찾지 못했습니다 ($ENV_FILE)"
+cd "$INSTALL_DIR"
+
+get_env() { grep "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
+set_env() { if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"; fi; }
+wipe_file() { shred -u -n 3 "$1" 2>/dev/null || rm -f "$1"; }
+keytool() { docker compose run --rm --no-deps -T --entrypoint "" "$@"; }
+kt() { keytool frontend node scripts/moavi-keytool.mjs "$@"; }
+pg() {
+    local u d
+    u=$(get_env POSTGRES_USER); d=$(get_env POSTGRES_DB)
+    docker compose exec -T postgres psql -U "${u:-proxcenter}" -d "${d:-proxcenter}" -At -c "$1"
+}
+need_sealed() { [ -n "$(get_env MOAVI_DEK_SEALED)" ] || die "아직 봉인되지 않은 설치입니다 — 먼저 'sudo bash install-moavi.sh --upgrade' 를 실행하세요"; }
+wait_healthy() {
+    local i s
+    for i in $(seq 1 60); do
+        s=$(docker inspect -f '{{.State.Health.Status}}' moavi-frontend 2>/dev/null || echo none)
+        [ "$s" = healthy ] && return 0
+        sleep 5
+    done
+    return 1
+}
+restart_apps() {
+    docker compose up -d --force-recreate frontend engine > /dev/null 2>&1 || true
+    wait_healthy
+}
+
+cmd_status() {
+    echo "MOAVI 키 상태 ($INSTALL_DIR)"
+    if [ -f "$KEYS_DIR/kek" ]; then
+        info "최종 키(KEK): $KEYS_DIR/kek  $(stat -c '%U:%G %a' "$KEYS_DIR/kek")  만든 때 $(stat -c '%y' "$KEYS_DIR/kek" | cut -d. -f1)"
+    else
+        info "최종 키(KEK): 없음"
+    fi
+    local n
+    for n in APP_SECRET NEXTAUTH_SECRET ORCHESTRATOR_API_KEY; do
+        if [ -n "$(get_env ${n}_SEALED)" ]; then info "$n: 봉인됨"
+        elif [ -n "$(get_env $n)" ]; then info "$n: 평문 (install-moavi.sh --upgrade 로 봉인)"
+        else info "$n: 없음"; fi
+    done
+    local deks
+    deks=$(get_env MOAVI_DEK_SEALED | tr ',' '\n' | grep -c . || true)
+    info "데이터 키(DEK): ${deks}개 $([ "$deks" -gt 1 ] && echo '(교체 중 — 다시 암호화가 끝나면 옛 키를 뺌)')"
+    if [ "$deks" -gt 0 ]; then
+        local fp done_fp
+        fp=$(kt dek-fingerprint 2>/dev/null || echo "?")
+        done_fp=$(pg "SELECT value FROM moavi_key_state WHERE name='legacy_data_key_reencrypted'" 2>/dev/null || true)
+        info "현재 데이터 키 지문: $fp / DB 다시 암호화 완료 표시: ${done_fp:-없음} $([ "$fp" = "$done_fp" ] && echo '(일치)' || echo '(아직)')"
+    fi
+    info "봉인 확인: $(kt check 2>&1 | tail -1)"
+}
+
+cmd_backup_kek() {
+    local dst=${1:-}
+    [ -n "$dst" ] || die "사용법: sudo moavi-keys backup-kek <복사할 파일 — USB 등 별도 매체>"
+    [ -f "$KEYS_DIR/kek" ] || die "KEK 가 없습니다"
+    [ ! -e "$dst" ] || die "$dst 가 이미 있습니다"
+    install -m 0400 "$KEYS_DIR/kek" "$dst"
+    echo "KEK 를 $dst 로 복사했습니다 (0400). DB 백업과 다른 곳에 잠금 보관하세요."
+}
+
+cmd_rotate_kek() {
+    need_sealed
+    [ -f "$KEYS_DIR/kek" ] || die "KEK 가 없습니다"
+    local ts bak lines out
+    ts=$(date +%Y%m%d-%H%M%S)
+    bak="$ENV_FILE.bak.$ts-before-rotate"
+    cp -p "$ENV_FILE" "$bak"
+    echo "1/4 새 KEK 만들기"
+    (umask 0337 && openssl rand -hex 32 > "$KEYS_DIR/kek.new")
+    chown root:"$KEYS_GID" "$KEYS_DIR/kek.new"; chmod 0440 "$KEYS_DIR/kek.new"
+    echo "2/4 봉인 값을 새 KEK 로 다시 봉인"
+    lines=$(grep -E '^(APP_SECRET|NEXTAUTH_SECRET|ORCHESTRATOR_API_KEY|MOAVI_DEK)_SEALED=' "$ENV_FILE")
+    out=$(printf '%s\n' "$lines" | keytool -e MOAVI_KEK_SOURCE=file:/run/moavi/kek.new frontend node scripts/moavi-keytool.mjs reseal /run/moavi/kek) \
+        || { wipe_file "$KEYS_DIR/kek.new"; wipe_file "$bak"; die "다시 봉인하지 못했습니다 — 바뀐 것은 없습니다"; }
+    [ "$(printf '%s\n' "$out" | grep -c '_SEALED=')" -eq "$(printf '%s\n' "$lines" | grep -c '_SEALED=')" ] \
+        || { wipe_file "$KEYS_DIR/kek.new"; wipe_file "$bak"; die "다시 봉인한 값의 개수가 맞지 않습니다 — 바뀐 것은 없습니다"; }
+    echo "3/4 .env 와 KEK 바꾸기"
+    local line
+    while IFS= read -r line; do set_env "${line%%=*}" "${line#*=}"; done <<< "$out"
+    keytool -e MOAVI_KEK_SOURCE=file:/run/moavi/kek.new frontend node scripts/moavi-keytool.mjs check > /dev/null \
+        || { cp -p "$bak" "$ENV_FILE"; wipe_file "$KEYS_DIR/kek.new"; wipe_file "$bak"; die "새 KEK 로 풀리지 않아 되돌렸습니다"; }
+    mv "$KEYS_DIR/kek" "$KEYS_DIR/kek.old"
+    mv "$KEYS_DIR/kek.new" "$KEYS_DIR/kek"
+    echo "4/4 화면·엔진 다시 시작"
+    if ! restart_apps; then
+        mv "$KEYS_DIR/kek" "$KEYS_DIR/kek.new"; mv "$KEYS_DIR/kek.old" "$KEYS_DIR/kek"; cp -p "$bak" "$ENV_FILE"
+        restart_apps || true
+        die "새 KEK 로 시작하지 못해 되돌렸습니다"
+    fi
+    # 옛 KEK 와 옛 KEK 로 봉인된 .env 백업은 덮어써 지움 (국가용 8.4.1)
+    wipe_file "$KEYS_DIR/kek.old"
+    local f
+    for f in "$ENV_FILE".bak.*; do [ -f "$f" ] && grep -q '_SEALED=' "$f" && wipe_file "$f"; done
+    cp -p "$ENV_FILE" "$ENV_FILE.bak.$ts-sealed"
+    echo "완료: 새 KEK 로 바꿨습니다. 옛 KEK 는 지웠습니다."
+    echo "      새 KEK 를 다시 따로 보관하세요: sudo moavi-keys backup-kek <파일>"
+}
+
+cmd_rotate_dek() {
+    need_sealed
+    local ts bak new fp i done_fp
+    ts=$(date +%Y%m%d-%H%M%S)
+    bak="$ENV_FILE.bak.$ts-before-rotate"
+    cp -p "$ENV_FILE" "$bak"
+    echo "1/4 새 데이터 키 만들기"
+    new=$(kt new-dek) && [ -n "$new" ] || die "데이터 키를 만들지 못했습니다"
+    set_env MOAVI_DEK_SEALED "$new,$(get_env MOAVI_DEK_SEALED)"
+    fp=$(kt dek-fingerprint)
+    echo "2/4 화면·엔진 다시 시작 (새 키로 잠그고, 옛 키로 잠긴 값은 새 키로 다시 암호화)"
+    if ! restart_apps; then
+        cp -p "$bak" "$ENV_FILE"; restart_apps || true; wipe_file "$bak"
+        die "새 데이터 키로 시작하지 못해 되돌렸습니다 ('docker compose logs frontend')"
+    fi
+    echo "3/4 다시 암호화 기다림 (최대 10분)"
+    for i in $(seq 1 120); do
+        done_fp=$(pg "SELECT value FROM moavi_key_state WHERE name='legacy_data_key_reencrypted'" 2>/dev/null || true)
+        [ "$done_fp" = "$fp" ] && break
+        sleep 5
+    done
+    [ "$done_fp" = "$fp" ] || die "다시 암호화가 끝나지 않았습니다 — 옛 데이터 키는 .env 에 그대로 둡니다 (나중에 다시: sudo moavi-keys rotate-dek-finish)"
+    cmd_rotate_dek_finish
+    wipe_file "$bak"
+}
+
+# 다시 암호화가 끝났으면 옛 데이터 키를 .env 에서 빼고 다시 시작
+cmd_rotate_dek_finish() {
+    need_sealed
+    local fp done_fp
+    fp=$(kt dek-fingerprint)
+    done_fp=$(pg "SELECT value FROM moavi_key_state WHERE name='legacy_data_key_reencrypted'" 2>/dev/null || true)
+    [ "$done_fp" = "$fp" ] || die "아직 다시 암호화가 끝나지 않았습니다 (현재 $fp, DB ${done_fp:-없음})"
+    echo "4/4 옛 데이터 키를 .env 에서 빼고 다시 시작"
+    set_env MOAVI_DEK_SEALED "$(get_env MOAVI_DEK_SEALED | cut -d, -f1)"
+    restart_apps || die "화면이 정상으로 뜨지 않았습니다 — 'docker compose logs frontend' 를 확인하세요"
+    local f
+    for f in "$ENV_FILE".bak.*; do [ -f "$f" ] && grep -q '_SEALED=' "$f" && wipe_file "$f"; done
+    cp -p "$ENV_FILE" "$ENV_FILE.bak.$(date +%Y%m%d-%H%M%S)-sealed"
+    echo "완료: 데이터 키를 바꿨습니다 (지문 $fp). 옛 데이터 키는 더 남아 있지 않습니다."
+}
+
+case "${1:-}" in
+    status) cmd_status ;;
+    backup-kek) shift; cmd_backup_kek "$@" ;;
+    rotate-kek) cmd_rotate_kek ;;
+    rotate-dek) cmd_rotate_dek ;;
+    rotate-dek-finish) cmd_rotate_dek_finish ;;
+    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

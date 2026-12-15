@@ -135,6 +135,7 @@ const DENIED_FILES = [
   "[id]/log-collection/preflight/route.ts",
   "[id]/log-collection/check/route.ts",
   "[id]/log-collection/nodes/[node]/retry/route.ts",
+  "[id]/log-collection/token/rotate/route.ts", // MOAVI: 전달기 토큰 재발급
   "[id]/test-ssh/route.ts",
   "[id]/version/route.ts",
 ]

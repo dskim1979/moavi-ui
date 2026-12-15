@@ -4252,6 +4252,129 @@ patch(FE / "ws-proxy.js", [
      "function internalHeaders()"),
 ])
 sub_file(FE / "ws-proxy.js", r"headers: INTERNAL_HEADERS,", "headers: internalHeaders(),")
+# 8) 방화벽 로그 전달기 토큰 재발급 (국가용 1.3.3) — 엔진이 토큰을 암호화 저장, 연결 설정 > 로그 수집에 '토큰 재발급'
+#    라우트: src/app/api/v1/connections/[id]/log-collection/token/rotate (overlay)
+patch(FE / "src/lib/logCollection/types.ts", [
+    (r"(  run: LogCollectionRun \| null\n  busy: boolean\n)(\})",
+     r"\1  /** MOAVI: 전달기 토큰을 마지막으로 재발급한 때 (없으면 null) */" "\n  token_rotated_at?: string | null\n" r"\2",
+     "token_rotated_at?: string | null"),
+])
+patch(FE / "src/components/settings/connection/useLogCollection.ts", [
+    (r"(  const check = useCallback\(\(\) => write\('POST', '/check'\), \[write\]\)\n)\n  return \{ state, loadError, pending, reload, apply, retry, check \}",
+     r"\1  // MOAVI: 전달기 토큰 재발급 (국가용 1.3.3)" "\n"
+     r"  const rotateToken = useCallback(() => write('POST', '/token/rotate'), [write])" "\n\n"
+     r"  return { state, loadError, pending, reload, apply, retry, check, rotateToken }",
+     "rotateToken = useCallback"),
+])
+patch(FE / "src/components/settings/connection/LogCollectionTab.tsx", [
+    (r"const \{ state, loadError, pending, apply, retry, check \} = useLogCollection\(",
+     "const { state, loadError, pending, apply, retry, check, rotateToken } = useLogCollection(",
+     "check, rotateToken }"),
+    (r"(  const \[confirming, setConfirming\] = useState\(false\)\n)",
+     r"\1  const [rotating, setRotating] = useState(false) // MOAVI: 토큰 재발급 확인 창" "\n",
+     "const [rotating, setRotating]"),
+    (r"(  const onCheck = async \(\) => \{\n)",
+     "  // MOAVI: 전달기 토큰 재발급 (국가용 1.3.3)\n"
+     "  const onRotate = async () => {\n"
+     "    setRotating(false)\n"
+     "    setNotice(null)\n"
+     "    const result = await rotateToken()\n"
+     "    const refused = refusalOfResult(result)\n\n"
+     "    setRefusal(refused)\n"
+     "    setNotice(refused || (result.ok && result.run) ? null : t('settings.logCollection.rotateTokenDone'))\n"
+     "  }\n"
+     r"\1",
+     "const onRotate = async"),
+    (r"(            \{t\('settings\.logCollection\.check'\)\}\n          </Button>\n)(        \)\})",
+     r"\1"
+     "        )}\n"
+     "        {state.mode === 'forwarder' && (\n"
+     "          <Button variant='outlined' size='small' onClick={() => setRotating(true)} disabled={locked} data-testid='log-collection-rotate-token'>\n"
+     "            {t('settings.logCollection.rotateToken')}\n"
+     "          </Button>\n"
+     r"\2",
+     "data-testid='log-collection-rotate-token'"),
+    (r"(      <Dialog open=\{confirming\} onClose=\{\(\) => setConfirming\(false\)\} maxWidth='xs' fullWidth>)",
+     "      <Dialog open={rotating} onClose={() => setRotating(false)} maxWidth='xs' fullWidth>\n"
+     "        <DialogTitle>{t('settings.logCollection.rotateTokenTitle')}</DialogTitle>\n"
+     "        <DialogContent>\n"
+     "          <Typography variant='body2'>{t('settings.logCollection.rotateTokenBody')}</Typography>\n"
+     "          {state.token_rotated_at && (\n"
+     "            <Typography variant='caption' sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>\n"
+     "              {t('settings.logCollection.tokenRotatedAt', { at: new Date(state.token_rotated_at).toLocaleString() })}\n"
+     "            </Typography>\n"
+     "          )}\n"
+     "        </DialogContent>\n"
+     "        <DialogActions>\n"
+     "          <Button onClick={() => setRotating(false)}>{t('settings.logCollection.confirm.cancel')}</Button>\n"
+     "          <Button variant='contained' onClick={() => void onRotate()}>{t('settings.logCollection.rotateToken')}</Button>\n"
+     "        </DialogActions>\n"
+     "      </Dialog>\n\n"
+     r"\1",
+     "<Dialog open={rotating}"),
+])
+for lang, texts in (
+    ("ko.json", ("토큰 재발급", "전달기 토큰을 재발급할까요?",
+                 "새 토큰을 만들고 설치된 노드에 새 설정을 다시 깝니다. 옛 토큰으로 붙어 있던 전달기는 끊기고 새 토큰으로 다시 붙습니다.",
+                 "토큰을 재발급했습니다.", "마지막 재발급: {at}")),
+    ("en.json", ("Reissue token", "Reissue the forwarder token?",
+                 "A new token is made and the nodes that have the forwarder get a new configuration. Forwarders connected with the old token are dropped and reconnect with the new one.",
+                 "Token reissued.", "Last reissued: {at}")),
+):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"checked": "[^"]*",\n)(\s*"loadFailed")',
+         r"\1" + "".join(f'\\2"{k}": "{v}",\n' for k, v in zip(
+             ("rotateToken", "rotateTokenTitle", "rotateTokenBody", "rotateTokenDone", "tokenRotatedAt"), texts)) + r"\3",
+         '"rotateTokenTitle"'),
+    ])
+# 9) 화면 자체 서명 인증서 키 RSA 2048 → 3072 (국가용 8.2.1 권고, 설치 스크립트의 프록시 인증서와 같은 길이)
+patch(FE / "src/lib/tls/x509.ts", [
+    (r"/\*\* RSA 2048 with SHA-256: what every TLS client accepts, old ones included\. \*/\nconst RSA_ALGORITHM = \{ name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', publicExponent: new Uint8Array\(\[1, 0, 1\]\), modulusLength: 2048 \}",
+     "/** MOAVI: RSA 3072 with SHA-256 (국가용 8.2.1 — 112비트 이상 보안 강도 권고, 모든 TLS 클라이언트가 받음) */\n"
+     "const RSA_ALGORITHM = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', publicExponent: new Uint8Array([1, 0, 1]), modulusLength: 3072 }",
+     "modulusLength: 3072"),
+])
+sub_file(FE / "src/lib/tls/selfSigned.ts", r"settings page\. RSA 2048 so that any client can talk to it\.", "settings page. RSA 3072 (MOAVI, national 8.2.1) — any client can still talk to it.")
+# 10) 교체된 HTTPS 인증서 키 정리 (국가용 8.4.1) — 새 인증서를 켤 때 만료된 옛 인증서와, 되돌리기용 직전 1개를 넘는 옛 인증서를 지움
+patch(FE / "src/lib/tls/store.ts", [
+    (r"(export async function getActiveSummary\(\))",
+     "/**\n"
+     " * MOAVI: 교체된 인증서의 개인키 정리 (국가용 8.4.1). 켜져 있지 않은 인증서 중 만료된 것과, 최근 것 하나(되돌리기용)를\n"
+     " * 넘는 것을 지움. 지우기 전에 암호문 자리를 난수로 덮어씀 (DB 행 삭제만으로 남는 사본을 줄임)\n"
+     " */\n"
+     "async function purgeReplacedCertificates(tx: any): Promise<number> {\n"
+     "  const inactive: { id: string; notAfter: Date }[] = (await tx.tlsCertificate.findMany({\n"
+     "    where: { isActive: false }, orderBy: { createdAt: 'desc' }, select: { id: true, notAfter: true },\n"
+     "  })) || []\n"
+     "  const now = Date.now()\n"
+     "  const drop = inactive.filter((r, i) => i >= 1 || new Date(r.notAfter).getTime() < now).map(r => r.id)\n\n"
+     "  if (!drop.length) return 0\n"
+     "  const { randomBytes } = await import('node:crypto')\n\n"
+     "  for (const id of drop) await tx.tlsCertificate.update({ where: { id }, data: { keyEncrypted: randomBytes(64).toString('base64') } })\n"
+     "  await tx.tlsCertificate.deleteMany({ where: { id: { in: drop } } })\n\n"
+     "  return drop.length\n"
+     "}\n\n"
+     r"\1",
+     "async function purgeReplacedCertificates"),
+    (r"(        await tx\.tlsCertificate\.updateMany\(\{ where: \{ isActive: true \}, data: \{ isActive: false \} \}\)\n\n)(        return tx\.tlsCertificate\.create\(\{ data \}\))",
+     "        await tx.tlsCertificate.updateMany({ where: { isActive: true }, data: { isActive: false } })\n"
+     "        const created = await tx.tlsCertificate.create({ data })\n\n"
+     "        await purgeReplacedCertificates(tx) // MOAVI: 국가용 8.4.1\n\n"
+     "        return created",
+     "const created = await tx.tlsCertificate.create({ data })"),
+    (r"(    await tx\.tlsCertificate\.updateMany\(\{ where: \{ isActive: true \}, data: \{ isActive: false \} \}\)\n\n)(    return tx\.tlsCertificate\.update\(\{ where: \{ id \}, data: \{ isActive: true \} \}\))",
+     "    await tx.tlsCertificate.updateMany({ where: { isActive: true }, data: { isActive: false } })\n"
+     "    const activated = await tx.tlsCertificate.update({ where: { id }, data: { isActive: true } })\n\n"
+     "    await purgeReplacedCertificates(tx) // MOAVI: 국가용 8.4.1\n\n"
+     "    return activated",
+     "const activated = await tx.tlsCertificate.update"),
+])
+# 11) 전달기 토큰 재발급 경로도 IaaS 테넌트 거부 목록에 (경로 분류 시험)
+patch(FE / "src/lib/tenant/iaasGuard.routes.test.ts", [
+    (r'(  "\[id\]/log-collection/nodes/\[node\]/retry/route\.ts",\n)',
+     r'\1  "[id]/log-collection/token/rotate/route.ts", // MOAVI: 전달기 토큰 재발급\n',
+     "log-collection/token/rotate/route.ts"),
+])
 # ==== MOAVI-NATIONAL-4-END ====
 
 # ==== MOAVI-BANNER ====

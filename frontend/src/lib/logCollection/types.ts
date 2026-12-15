@@ -64,6 +64,8 @@ export interface LogCollectionState {
   nodes: LogCollectionNode[]
   run: LogCollectionRun | null
   busy: boolean
+  /** MOAVI: 전달기 토큰을 마지막으로 재발급한 때 (없으면 null) */
+  token_rotated_at?: string | null
 }
 
 export interface LogCollectionSettings {
