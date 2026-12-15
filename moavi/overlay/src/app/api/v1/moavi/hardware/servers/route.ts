@@ -36,6 +36,14 @@ async function guard(req: Request) {
   return null
 }
 
+/** 국가용 ③ — BMC 주소의 인증서 확인 관문 (lib/moavi/peertls/gate.ts, 409 TLS_UNTRUSTED 면 화면이 지문을 보여 줌) */
+async function bmcTlsGate(req: Request, body: any): Promise<Response | null> {
+  const host = String(body?.host || "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "")
+  if (!host) return null
+  const { connectionTlsGate } = await import("@/lib/moavi/peertls/gate")
+  return connectionTlsGate({ url: `https://${host}`, type: "bmc", fingerprint: body?.tlsFingerprint, label: String(body?.name || "") || `BMC ${host}`, en: requestIsEnglish(req) })
+}
+
 const bad = (e: any, req: Request) => NextResponse.json({ error: errText(e, requestIsEnglish(req)) }, { status: 400 })
 
 export async function GET(req: NextRequest) {
@@ -49,6 +57,17 @@ async function handlePost(req: NextRequest) {
   if (denied) return denied
   const body = await req.json().catch(() => ({}))
   const action = req.nextUrl.searchParams.get("action")
+  // 국가용 ③ — BMC 인증서: 공인·등록 CA 가 아니면 지문을 확인받아 고정 (시험·저장 모두, 자동 연결은 제외)
+  if (action !== "automatch") {
+    const gate = await bmcTlsGate(req, body)
+    if (gate) {
+      if (action === "test" || action === "diagnose") {
+        const j = await gate.json()
+        return NextResponse.json({ ok: false, ...j }, { status: 200 })
+      }
+      return gate
+    }
+  }
   try {
     if (action === "diagnose") {
       const en = requestIsEnglish(req)
@@ -87,7 +106,7 @@ async function handlePost(req: NextRequest) {
       const t = pick(requestIsEnglish(req))
       const msg = e?.name === "TimeoutError" ? t("BMC 응답 시간 초과 (주소·방화벽 443 확인)", "BMC timed out (check the address and firewall port 443)")
         : e?.cause?.code === "ECONNREFUSED" ? t("BMC 연결 거부 (주소·포트 확인)", "BMC refused the connection (check the address and port)")
-        : /certificate|self.signed|CERT/i.test(String(e?.cause?.code || e?.message)) ? t("BMC 인증서 검증 실패 — '인증서 검증 안 함'을 켜거나 신뢰할 수 있는 인증서를 설치하세요", "BMC certificate check failed — turn on 'Skip certificate check' or install a trusted certificate")
+        : /certificate|self.signed|CERT|TLS_UNTRUSTED|인증서/i.test(String(e?.cause?.code || e?.code || e?.message)) ? t("BMC 인증서를 신뢰할 수 없습니다 — 설정 > 보안 정책 > 서버 인증서에서 확인하세요", "The BMC certificate is not trusted — review it in Settings > Security policy > Server certificates")
         : errText(e, requestIsEnglish(req))
       return NextResponse.json({ ok: false, error: msg }, { status: 200 })
     }
@@ -100,7 +119,12 @@ async function handlePut(req: NextRequest) {
   if (denied) return denied
   const id = req.nextUrl.searchParams.get("id") || ""
   try {
-    const s = await updateServer(id, await req.json().catch(() => ({})))
+    const body = await req.json().catch(() => ({}))
+    if (body?.host !== undefined) { // 국가용 ③ 주소가 바뀌면 인증서 다시 확인
+      const gate = await bmcTlsGate(req, body)
+      if (gate) return gate
+    }
+    const s = await updateServer(id, body)
     await audit({ action: "update", category: "settings", resourceType: "moavi_bmc", resourceId: s.id, resourceName: s.name, details: { host: s.host, username: s.username } })
     return NextResponse.json({ server: toPublic(s) })
   } catch (e: any) {
@@ -114,6 +138,13 @@ async function handleDelete(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id") || ""
   const s = (await listServers()).find(x => x.id === id)
   await removeServer(id)
+  // 국가용 ③ — 이 BMC 주소의 고정 인증서도 지움 (다시 등록하면 다시 확인)
+  if (s) await (async () => {
+    const { removePin, targetOfUrl } = await import("@/lib/moavi/peertls/trust")
+    const { sessionEmail } = await import("@/lib/moavi/peertls/gate")
+    const t = targetOfUrl(`https://${s.host.replace(/^https?:\/\//i, "")}`, 443)
+    await removePin(t.host, t.port, (await sessionEmail()) || "unknown")
+  })().catch(() => {})
   if (s) await audit({ action: "delete", category: "settings", resourceType: "moavi_bmc", resourceId: id, resourceName: s.name })
   return NextResponse.json({ ok: true })
 }

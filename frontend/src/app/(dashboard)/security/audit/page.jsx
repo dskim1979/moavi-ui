@@ -56,6 +56,12 @@ const CATEGORIES = {
 
 const ACTION_KEYS = {
   // MOAVI: 국가용 보안 사건
+  tls_peer_rejected: 'audit.actions.moaviTlsPeerRejected',
+  tls_pin_auto: 'audit.actions.moaviTlsPinAuto',
+  tls_pin_confirm: 'audit.actions.moaviTlsPinConfirm',
+  tls_pin_remove: 'audit.actions.moaviTlsPinRemove',
+  tls_ca_add: 'audit.actions.moaviTlsCaAdd',
+  tls_ca_remove: 'audit.actions.moaviTlsCaRemove',
   update_verify: 'audit.actions.moaviUpdateVerify',
   update_install: 'audit.actions.moaviUpdateInstall',
   update_rollback: 'audit.actions.moaviUpdateRollback',

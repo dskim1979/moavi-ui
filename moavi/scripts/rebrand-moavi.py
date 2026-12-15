@@ -4823,6 +4823,26 @@ n6("src/app/api/v1/ai/chat/route.test.ts", [
 n6("src/lib/ai/iaasTenantAi.test.ts", [
     ('ollamaUrl: "http://llm:11434", ollamaModel: "m" })', 'ollamaUrl: "https://llm:11434", ollamaModel: "m" }) // MOAVI: 국가용 ③ https'),
 ])
+# 감사 로그 이름 (서버 인증서·CA)
+MOAVI_AUDIT_ACTIONS_6 = [
+    ("tls_peer_rejected", "moaviTlsPeerRejected", "신뢰할 수 없는 서버 인증서 연결 거부", "Untrusted server certificate refused"),
+    ("tls_pin_auto", "moaviTlsPinAuto", "서버 인증서 자동 고정 (확인 필요)", "Server certificate pinned automatically"),
+    ("tls_pin_confirm", "moaviTlsPinConfirm", "서버 인증서 지문 확인·고정", "Server certificate fingerprint confirmed"),
+    ("tls_pin_remove", "moaviTlsPinRemove", "서버 인증서 고정 지움", "Server certificate pin removed"),
+    ("tls_ca_add", "moaviTlsCaAdd", "기관 CA 인증서 등록", "CA certificate registered"),
+    ("tls_ca_remove", "moaviTlsCaRemove", "기관 CA 인증서 지움", "CA certificate removed"),
+]
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(  // MOAVI: 국가용 보안 사건\n)",
+     r"\1" + "".join(f"  {a}: 'audit.actions.{k}',\n" for a, k, _, _ in MOAVI_AUDIT_ACTIONS_6),
+     "audit.actions.moaviTlsPeerRejected"),
+])
+for lang, idx in (("ko.json", 2), ("en.json", 3)):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"moaviAuditWriteRetry": "[^"]*",\n)',
+         r"\1" + "".join(f'\\2"{row[1]}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS_6),
+         '"moaviTlsPeerRejected"'),
+    ])
 # ==== MOAVI-NATIONAL-6-END ====
 
 # ==== MOAVI-BANNER ====
