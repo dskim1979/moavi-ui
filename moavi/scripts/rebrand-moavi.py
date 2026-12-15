@@ -4196,6 +4196,26 @@ for lang, idx in (("ko.json", 2), ("en.json", 3)):
          r"\1" + "".join(f'\\2"{row[1]}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS_4),
          '"moaviKeyReencrypted"'),
     ])
+# 6) 시작 스크립트: 봉인 값(…_SEALED)이 있으면 평문이 비어 있어도 됨 — KEK 를 못 읽으면 알아보기 쉽게 멈춤
+patch(FE / "docker-entrypoint.sh", [
+    (r'(check_secret\(\) \{\n  var_name=\$1\n)',
+     r'\1'
+     '  # MOAVI: KEK 로 봉인한 값이 있으면 평문은 없음 (국가용 8.3.1, src/lib/moavi/keys/keyring.ts)\n'
+     '  eval sealed="\\$${var_name}_SEALED"\n'
+     '  if [ -n "$sealed" ]; then\n'
+     '    kek_file=${MOAVI_KEK_SOURCE:-file:/run/moavi/kek}; kek_file=${kek_file#file:}\n'
+     '    if [ ! -r "$kek_file" ]; then\n'
+     '      echo "[entrypoint] ERROR: $var_name is sealed but the KEK ($kek_file) is not readable." >&2\n'
+     '      echo "[entrypoint]   Check /opt/moavi/keys/kek (root:1990, 0440) and the ./keys:/run/moavi mount." >&2\n'
+     '      exit 1\n'
+     '    fi\n'
+     '    return 0\n'
+     '  fi\n',
+     "봉인한 값이 있으면 평문은 없음"),
+    (r'if \[ -z "\$ORCHESTRATOR_API_KEY" \] && \[ -f /app/orchestrator_data/\.api_key \]; then',
+     'if [ -z "$ORCHESTRATOR_API_KEY" ] && [ -z "$ORCHESTRATOR_API_KEY_SEALED" ] && [ -f /app/orchestrator_data/.api_key ]; then',
+     '[ -z "$ORCHESTRATOR_API_KEY_SEALED" ]'),
+])
 # ==== MOAVI-NATIONAL-4-END ====
 
 # ==== MOAVI-BANNER ====
