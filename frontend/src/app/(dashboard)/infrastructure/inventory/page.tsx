@@ -64,6 +64,36 @@ export default function InventoryPage() {
   // Favorites via shared SWR (dedup with InventoryTree/useFavorites)
   const { data: favoritesData, mutate: mutateFavorites } = useSWRFetch('/api/v1/favorites', { revalidateOnFocus: false })
   const [selection, setSelection] = useState<InventorySelection | null>({ type: 'root', id: 'root' })
+
+  // MOAVI: 뒤로가기는 직전 화면으로 (예전: 선택 해제 → 빈 화면, TTA GS 2026-12-15 결함 7).
+  // 선택이 바뀔 때마다 직전 선택을 쌓고 뒤로가기는 하나씩 꺼냄. 이력이 없으면 맨 위 화면으로. 선택을 바꾸는 곳은 그대로 둠
+  const selHistoryRef = useRef<InventorySelection[]>([])
+  const prevSelRef = useRef<InventorySelection | null>(selection)
+  const goingBackRef = useRef(false)
+
+  useEffect(() => {
+    const prev = prevSelRef.current
+
+    if (goingBackRef.current) {
+      goingBackRef.current = false
+    } else if (prev && (!selection || prev.type !== selection.type || prev.id !== selection.id)) {
+      selHistoryRef.current.push(prev)
+      if (selHistoryRef.current.length > 50) selHistoryRef.current.shift()
+    }
+    prevSelRef.current = selection
+  }, [selection])
+
+  const goBack = useCallback(() => {
+    const cur = prevSelRef.current
+    let prev = selHistoryRef.current.pop() ?? null
+
+    while (prev && cur && prev.type === cur.type && prev.id === cur.id) prev = selHistoryRef.current.pop() ?? null
+    const next: InventorySelection = prev ?? { type: 'root', id: 'root' }
+
+    if (cur && next.type === cur.type && next.id === cur.id) return
+    goingBackRef.current = true
+    setSelection(next)
+  }, [])
   const [refreshTree, setRefreshTree] = useState<(() => void) | null>(null)
 
   // RBAC scope profile — determines default view & allowed view modes
@@ -734,7 +764,7 @@ return () => setPageInfo('', '', '')
           <InventoryDetails
             selection={selection}
             onSelect={(sel: any) => setSelection(sel)}
-            onBack={() => setSelection(null)}
+            onBack={goBack}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             allVms={allVms}
