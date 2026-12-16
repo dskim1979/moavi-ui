@@ -273,6 +273,8 @@ export async function GET(req: Request) {
               if (seenShared.has(s.storage)) continue
               seenShared.add(s.storage)
             }
+            // MOAVI: an NFS share reporting "no limit" (2^56 bytes) is not 64 PiB of capacity
+            if (Number(s.maxdisk || 0) >= 2 ** 55) continue
             connStorageUsed += Number(s.disk || 0)
             connStorageMax += Number(s.maxdisk || 0)
           }
