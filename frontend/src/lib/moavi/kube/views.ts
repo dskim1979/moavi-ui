@@ -120,12 +120,17 @@ async function history(k: Kube, q: Query) {
 
 // ---------- 성능 ----------
 
-export async function findService(k: Kube, test: (s: any) => boolean, ports: (number | string)[]) {
-  const hit = (await items(k, "Service")).filter(test).flatMap(s => { const p = (s.spec?.ports ?? []).find((x: any) => ports.includes(x.port) || ports.includes(x.name)); return p ? [{ ns: s.metadata.namespace, name: s.metadata.name, port: p.port }] : [] })[0]
+async function findServices(k: Kube, test: (s: any) => boolean, ports: (number | string)[]) {
+  return (await items(k, "Service")).filter(test).flatMap(s => {
+    const p = (s.spec?.ports ?? []).find((x: any) => ports.includes(x.port) || ports.includes(x.name))
 
-  return hit ? `/api/v1/namespaces/${hit.ns}/services/${/https/.test(String(hit.port)) ? "https:" : "http:"}${hit.name}:${hit.port}/proxy` : null
+    return p ? [{ ns: s.metadata.namespace as string, name: s.metadata.name as string, path: `/api/v1/namespaces/${s.metadata.namespace}/services/${/https/.test(String(p.port)) ? "https:" : "http:"}${s.metadata.name}:${p.port}/proxy` }] : []
+  })
 }
+export const findService = async (k: Kube, test: (s: any) => boolean, ports: (number | string)[]) => (await findServices(k, test, ports))[0]?.path ?? null
 const isProm = (s: any) => s.metadata.labels?.["app.kubernetes.io/name"] === "prometheus" || /(^|-)prometheus(-server|-k8s|-prometheus)?$/.test(s.metadata.name) || s.metadata.name === "prometheus-operated"
+/** Thanos 의 조회 창구 (아코디언은 acc-system/thanos-querier). 여러 클러스터의 값이 섞여 있을 수 있어 Prometheus 다음으로 씀 */
+const isThanos = (s: any) => /(^|-)thanos-quer(y|ier)$/.test(s.metadata.name)
 
 const RANGES: Record<string, [number, number]> = { "1h": [3600, 60], "6h": [21600, 300], "24h": [86400, 900], "7d": [604800, 7200] }
 const PROM = (ns: string | null) => {
@@ -142,7 +147,7 @@ const PROM = (ns: string | null) => {
 
 async function metrics(k: Kube, q: Query) {
   const ns = nsOf(q)
-  const [now, pods, prom] = await Promise.all([usage(k, "pods", ns), items(k, "Pod", ns), findService(k, isProm, [9090, 80, "http-web", "web", "http"])])
+  const [now, pods, sources] = await Promise.all([usage(k, "pods", ns), items(k, "Pod", ns), findServices(k, s => isProm(s) || isThanos(s), [9090, 80, "http-web", "web", "http"])])
   const spec = new Map(pods.map(p => [`${p.metadata.namespace}/${p.metadata.name}`, p]))
   const rows = now.items.map(m => {
     const p = spec.get(`${m.metadata.namespace}/${m.metadata.name}`)
@@ -152,15 +157,22 @@ async function metrics(k: Kube, q: Query) {
     return { namespace: m.metadata.namespace, name: m.metadata.name, owner: p ? podOwner(p)?.name ?? null : null, cpu: sum("cpu"), memory: sum("memory"), asked: p ? podRequests(p) : { cpu: 0, memory: 0 }, limit: { cpu: limit("cpu"), memory: limit("memory") } }
   }).sort((a, b) => b.memory - a.memory)
   let series: Record<string, { name: string; points: [number, number][] }[]> | null = null
-  if (prom) {
-    const [span, step] = RANGES[q.get("range") ?? "6h"] ?? RANGES["6h"]
-    const end = Math.floor(Date.now() / 1000 / step) * step
-    const asked = Object.entries(PROM(ns))
-    const got = await Promise.all(asked.map(([, query]) => kube<any>(k, `${prom}/api/v1/query_range?${new URLSearchParams({ query, start: String(end - span), end: String(end), step: String(step) })}`).catch(() => null)))
-    if (got.some(Boolean)) series = Object.fromEntries(asked.map(([key], i) => [key, (got[i]?.data?.result ?? []).map((r: any) => ({ name: r.metric.pod ?? r.metric.namespace ?? "", points: (r.values ?? []).map(([t, v]: [number, string]) => [t * 1000, Number(v)]) }))]))
+  let source: { name: string; thanos: boolean } | null = null
+  const [span, step] = RANGES[q.get("range") ?? "6h"] ?? RANGES["6h"]
+  const end = Math.floor(Date.now() / 1000 / step) * step
+  const asked = Object.entries(PROM(ns))
+  const thanos = (x: { name: string }) => isThanos({ metadata: x })
+  // 이름이 맞아도 답하지 않거나 컨테이너 지표가 없을 수 있음(앱 전용 Prometheus 등): 값이 있는 첫 곳을 씀
+  for (const at of sources.sort((a, b) => Number(thanos(a)) - Number(thanos(b))).slice(0, 4)) {
+    const got = await Promise.all(asked.map(([, query]) => kube<any>(k, `${at.path}/api/v1/query_range?${new URLSearchParams({ query, start: String(end - span), end: String(end), step: String(step) })}`).catch(() => null)))
+    const found = got.some(g => g?.data?.result?.length)
+    if (!found && (series || !got.some(Boolean))) continue
+    source = { name: `${at.ns}/${at.name}`, thanos: thanos(at) }
+    series = Object.fromEntries(asked.map(([key], i) => [key, (got[i]?.data?.result ?? []).map((r: any) => ({ name: r.metric.pod ?? r.metric.namespace ?? "", points: (r.values ?? []).map(([t, v]: [number, string]) => [t * 1000, Number(v)]) }))]))
+    if (found) break
   }
 
-  return { live: now.state === "ok", pods: rows.slice(0, 500), series }
+  return { live: now.state === "ok", pods: rows.slice(0, 500), series, source }
 }
 
 // ---------- 비용 ----------

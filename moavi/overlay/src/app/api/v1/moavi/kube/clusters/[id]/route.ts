@@ -1,7 +1,7 @@
 // MOAVI 쿠버네티스 — 클러스터 하나
 //  GET    ?view=<보기>&…            : lib/moavi/kube/views.ts 의 보기, costs(비용), access(개인 접속 목록)   [k8s.view / access 는 k8s.manage]
 //  POST   { action, input }          : lib/moavi/kube/actions.ts 의 작업                                       [k8s.manage]
-//  PATCH  { name?, connectionIds?, podAccess?, rates?, kubeconfig?, context? } · DELETE                        [k8s.manage]
+//  PATCH  { name?, connectionIds?, podAccess?, readOnly?, rates?, kubeconfig?, context? } · DELETE                        [k8s.manage]
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { z } from "zod"
@@ -12,7 +12,7 @@ import { authOptions } from "@/lib/auth/config"
 import { ACTIONS, listAccess, type ActionName } from "@/lib/moavi/kube/actions"
 import { forgetAgent, kube } from "@/lib/moavi/kube/client"
 import { parseKubeconfig } from "@/lib/moavi/kube/kubeconfig"
-import { fail, failWith, ok, openCluster } from "@/lib/moavi/kube/server"
+import { fail, failWith, ok, openCluster, readOnlyDenied } from "@/lib/moavi/kube/server"
 import { DEFAULT_RATES, publicCluster, removeCluster, updateCluster } from "@/lib/moavi/kube/store"
 import { costs, VIEWS } from "@/lib/moavi/kube/views"
 import { getTenantConnectionIds } from "@/lib/tenant"
@@ -43,6 +43,12 @@ export async function POST(req: Request, ctx: Ctx) {
   const body = await req.json().catch(() => null)
   if (typeof body?.action !== "string" || !Object.hasOwn(ACTIONS, body.action)) return fail("Unknown action", 404)
   const action = body.action as ActionName
+  // 조회 전용: 미리 보기(dryRun)도 클러스터에 쓰기 요청을 보내므로 함께 막음. 나간 접속을 회수하는 것만 남겨 둠
+  if (o.cluster.readOnly && action !== "accessRevoke") {
+    await audit({ action: "update", category: "kubernetes", resourceType: `kube_${action}`, resourceId: o.cluster.id, resourceName: o.cluster.name, status: "failure", errorMessage: "View only" })
+
+    return readOnlyDenied()
+  }
   const def = ACTIONS[action] as any
   const parsed = def.input.safeParse(body.input)
   if (!parsed.success) return fail("Invalid value", 400, { fields: [...new Set(parsed.error.issues.map((i: any) => i.path.join(".")))] })
@@ -71,7 +77,7 @@ export async function POST(req: Request, ctx: Ctx) {
 
 const rate = z.number().min(0).max(1_000_000_000)
 const patchBody = z.object({
-  name: z.string().trim().min(1).max(60).optional(), connectionIds: z.array(z.string().max(64)).max(100).optional(), podAccess: z.boolean().optional(),
+  name: z.string().trim().min(1).max(60).optional(), connectionIds: z.array(z.string().max(64)).max(100).optional(), podAccess: z.boolean().optional(), readOnly: z.boolean().optional(),
   rates: z.object({ cpuHour: rate, memGbHour: rate, storageGbMonth: rate, currency: z.string().max(5) }).optional(), kubeconfig: z.string().max(512 * 1024).optional(), context: z.string().max(253).optional(),
 })
 

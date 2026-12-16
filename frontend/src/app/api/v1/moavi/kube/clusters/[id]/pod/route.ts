@@ -1,6 +1,6 @@
 // MOAVI 쿠버네티스 — 파드 안 보기 (모두 k8s.exec)
 //  GET  ?do=logs&ns&pod&container&tail&previous&since      : 로그
-//  GET  ?do=files&ns&pod&container&path · ?do=download&…   : 폴더 목록 · 파일 받기      [클러스터에서 '파드 접속'을 켠 경우만]
+//  GET  ?do=files&ns&pod&container&path · ?do=download&…   : 폴더 목록 · 파일 받기      [클러스터에서 '파드 접속'을 켜고 조회 전용이 아닌 경우만]
 //  POST { do: 'shell', ns, pod, container }                 : 터미널 한 번 쓰는 번호     [〃]
 //  POST { do: 'upload', ns, pod, container, path, data }    : 파일 올리기 (base64)       [〃]
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -10,7 +10,7 @@ import { putSingleUse } from "@/lib/console/session"
 import { authHeader, kube } from "@/lib/moavi/kube/client"
 import { checkFilePath, execOnce, execPath, parseLs, PROTOCOLS, type ExecTarget } from "@/lib/moavi/kube/exec"
 import { checkName } from "@/lib/moavi/kube/kinds"
-import { fail, failWith, ok, openCluster } from "@/lib/moavi/kube/server"
+import { fail, failWith, ok, openCluster, readOnlyDenied } from "@/lib/moavi/kube/server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -40,6 +40,7 @@ export async function GET(req: Request, ctx: Ctx) {
 
       return ok({ text: await kube<string>(o.k, `/api/v1/namespaces/${t.ns}/pods/${t.pod}/log?${p}`, { raw: true, maxBytes: 4 * 1024 * 1024, timeoutMs: 30_000 }) })
     }
+    if (o.cluster.readOnly) return readOnlyDenied()
     if (!o.cluster.podAccess) return off()
     const path = checkFilePath(q.get("path") ?? "/")
     if (what === "files") return ok({ path, rows: parseLs((await execOnce(o.k, t, ["ls", "-la", "--", path.endsWith("/") ? path : `${path}/`])).out.toString("utf8")) })
@@ -60,6 +61,7 @@ export async function GET(req: Request, ctx: Ctx) {
 export async function POST(req: Request, ctx: Ctx) {
   const o = await openCluster((await ctx.params).id, "k8s.exec")
   if ("denied" in o) return o.denied
+  if (o.cluster.readOnly) return readOnlyDenied()
   if (!o.cluster.podAccess) return off()
   const body = await req.json().catch(() => null)
   try {

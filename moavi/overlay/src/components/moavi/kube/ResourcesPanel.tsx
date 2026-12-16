@@ -160,7 +160,7 @@ function Detail({ cluster, target, canManage, canExec, onClose, onChanged, onOpe
   const at = { kind: target.kind, ns: target.ns, name: target.name }
   const done = async () => { await mutate(); onChanged() }
   const c = container || d?.containers?.[0] || ''
-  const tabs = [['info', t('정보', 'Details')], ['yaml', 'YAML'], ...(rolls ? [['history', t('배포 이력', 'History')]] : []), ...(kind === 'Pod' && canExec ? [['logs', t('로그', 'Logs')], ['shell', t('터미널', 'Terminal')], ['files', t('파일', 'Files')]] : [])]
+  const tabs = [['info', t('정보', 'Details')], ['yaml', 'YAML'], ...(rolls ? [['history', t('배포 이력', 'History')]] : []), ...(kind === 'Pod' && canExec ? [['logs', t('로그', 'Logs')], ...(cluster.readOnly ? [] : [['shell', t('터미널', 'Terminal')], ['files', t('파일', 'Files')]])] : [])]
 
   return (
     <Drawer anchor='right' open onClose={onClose} slotProps={{ paper: { sx: { width: { xs: '100%', md: '70vw' }, maxWidth: 1200, p: 3 } } }}>

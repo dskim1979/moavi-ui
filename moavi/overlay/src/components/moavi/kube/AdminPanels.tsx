@@ -14,7 +14,7 @@ import { api, BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, 
 
 const patch = (id: string, body: object) => api(`${BASE}/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
-export function CostPanel({ cluster, canManage }: PanelProps) {
+export function CostPanel({ cluster, canConfigure }: PanelProps) {
   const t = useT()
   const { data: d, error, isLoading, mutate } = useView(cluster.id, 'costs')
   const [edit, setEdit] = useState<any>(null)
@@ -22,7 +22,7 @@ export function CostPanel({ cluster, canManage }: PanelProps) {
   const unset = d && !d.rates.cpuHour && !d.rates.memGbHour && !d.rates.storageGbMonth
 
   return (
-    <Section title={t('네임스페이스별 비용', 'Cost by namespace')} action={canManage && d && <Button size='small' onClick={() => setEdit({ ...d.rates })}>{t('단가 정하기', 'Set rates')}</Button>}>
+    <Section title={t('네임스페이스별 비용', 'Cost by namespace')} action={canConfigure && d && <Button size='small' onClick={() => setEdit({ ...d.rates })}>{t('단가 정하기', 'Set rates')}</Button>}>
       <Loading on={isLoading} />
       <Problem error={error} />
       {unset && <Alert severity='info' sx={{ mb: 1 }}>{t('단가를 정하면 한 달 비용을 계산합니다. 지금은 예약한 자원만 보여 줍니다.', 'Set the rates to see monthly costs. Only the reserved resources are shown now.')}</Alert>}
@@ -35,7 +35,7 @@ export function CostPanel({ cluster, canManage }: PanelProps) {
   )
 }
 
-export function AccessPanel({ cluster }: PanelProps) {
+export function AccessPanel({ cluster, canManage }: PanelProps) {
   const t = useT()
   const { data: d, error, isLoading, mutate } = useView(cluster.id, 'access')
   const [form, setForm] = useState<any>(null)
@@ -45,7 +45,7 @@ export function AccessPanel({ cluster }: PanelProps) {
   const blank = { name: '', role: 'view', ns: '', hours: '8' }
 
   return (
-    <Section title={t('개인별 kubectl 접속', 'Personal kubectl access')} action={<Button size='small' variant='contained' onClick={() => setForm(blank)}>{t('접속 발급', 'Issue access')}</Button>}>
+    <Section title={t('개인별 kubectl 접속', 'Personal kubectl access')} action={canManage && <Button size='small' variant='contained' onClick={() => setForm(blank)}>{t('접속 발급', 'Issue access')}</Button>}>
       <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{t('사람마다 따로, 정한 범위와 시간 동안만 쓰는 kubeconfig 를 만듭니다. 회수하면 이미 나간 파일도 바로 쓸 수 없습니다.', 'Makes a kubeconfig for one person, limited in scope and time. Once revoked, the file stops working at once.')}</Typography>
       <Loading on={isLoading} />
       <Problem error={error} />
@@ -94,8 +94,12 @@ export function SettingsPanel({ cluster, reloadClusters }: PanelProps) {
           <TextField select size='small' label={t('노드 VM 이 있는 Proxmox (고르지 않으면 모두에서 찾음)', 'Proxmox that runs the node VMs (none: search all)')} value={ids} onChange={e => setIds(e.target.value as unknown as string[])} slotProps={{ select: { multiple: true } }}>{(pve.data ?? []).map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}</TextField>
         </Box>
       </Section>
+      <Section title={t('조회 전용', 'View only')}>
+        <FormControlLabel control={<Switch checked={!!cluster.readOnly} onChange={e => save({ readOnly: e.target.checked })} />} label={t('MOAVI 에서 이 클러스터를 바꾸지 못하게 하기', 'Do not let MOAVI change this cluster')} />
+        <Typography variant='body2' color='text.secondary'>{t('켜면 권한이 있는 사용자도 배포 변경·삭제, YAML 적용, 노드 비우기, 파드 터미널·파일을 쓸 수 없습니다. 보기와 로그는 그대로이고, 이미 발급한 개인 접속은 회수만 할 수 있습니다.', 'Even users with the permission cannot change or delete workloads, apply YAML, drain nodes or open pod terminals and files. Viewing and logs still work, and personal access already issued can only be revoked.')}{cluster.health.accordion && t(' 아코디언이 관리하는 클러스터이므로 켜 두는 것을 권합니다.', ' This cluster is managed by Accordion, so keeping this on is recommended.')}</Typography>
+      </Section>
       <Section title={t('파드 접속', 'Pod access')}>
-        <FormControlLabel control={<Switch checked={cluster.podAccess} onChange={e => save({ podAccess: e.target.checked })} />} label={t('파드 터미널과 파일 보기·올리기 허용', 'Allow pod terminals and file access')} />
+        <FormControlLabel control={<Switch checked={cluster.podAccess} disabled={!!cluster.readOnly} onChange={e => save({ podAccess: e.target.checked })} />} label={t('파드 터미널과 파일 보기·올리기 허용', 'Allow pod terminals and file access')} />
         <Typography variant='body2' color='text.secondary'>{t('켜도 쿠버네티스 접속 권한이 있는 사용자만 쓸 수 있고, 쓸 때마다 감사 로그에 남습니다.', 'Only users with the Kubernetes access permission can use it, and each use is in the audit log.')}</Typography>
       </Section>
       <Section title={t('접속 정보 바꾸기', 'Replace the credentials')} action={<Button size='small' disabled={!kubeconfig.trim()} onClick={() => save({ kubeconfig, ...(context ? { context } : {}) })}>{t('확인하고 바꾸기', 'Check and replace')}</Button>}>

@@ -23,6 +23,9 @@ export type KubePermission = "k8s.view" | "k8s.manage" | "k8s.exec"
 export const ok = (data: unknown, status = 200) => NextResponse.json({ data }, { status })
 export const fail = (error: string, status: number, extra: object = {}) => NextResponse.json({ error, ...extra }, { status })
 
+/** 조회 전용 클러스터에서 막힌 요청 */
+export const readOnlyDenied = () => fail("This cluster is set to view only in MOAVI", 403, { code: "readOnly" })
+
 export function failWith(e: unknown) {
   if (e instanceof KubeconfigError) return fail(e.message, 400, { code: `kubeconfig.${e.code}` })
   if (e instanceof KubeStoreError) return fail(e.message, e.code === "missing" ? 404 : 409, { code: `store.${e.code}` })

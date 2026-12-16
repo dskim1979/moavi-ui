@@ -21,6 +21,8 @@ export interface KubeCluster {
   connectionIds: string[]
   /** 파드 터미널·파일 허용 (끄면 권한이 있어도 못 엶) */
   podAccess: boolean
+  /** 조회 전용: 권한이 있어도 MOAVI 에서 클러스터를 바꾸거나 파드 안에 들어가지 못함 */
+  readOnly?: boolean
   rates?: Rates
   secret: string
   createdAt: string
@@ -59,20 +61,20 @@ export class KubeStoreError extends Error {
   constructor(public code: "name" | "limit" | "missing") { super(code) }
 }
 
-export async function addCluster(tenantId: string, input: { name: string; connectionIds?: string[] }, target: KubeTarget): Promise<KubeCluster> {
+export async function addCluster(tenantId: string, input: { name: string; connectionIds?: string[]; readOnly?: boolean }, target: KubeTarget): Promise<KubeCluster> {
   return change(tenantId, list => {
     if (list.length >= MAX_CLUSTERS) throw new KubeStoreError("limit")
     if (list.some(c => c.name === input.name)) throw new KubeStoreError("name")
     const c: KubeCluster = {
       id: crypto.randomUUID(), name: input.name, server: target.server, connectionIds: input.connectionIds ?? [],
-      podAccess: false, secret: encryptSecret(JSON.stringify(target)), createdAt: new Date().toISOString(),
+      podAccess: false, readOnly: input.readOnly ?? false, secret: encryptSecret(JSON.stringify(target)), createdAt: new Date().toISOString(),
     }
 
     return { list: [...list, c], result: c }
   })
 }
 
-export async function updateCluster(tenantId: string, id: string, patch: Partial<Pick<KubeCluster, "name" | "connectionIds" | "podAccess" | "rates">>, target?: KubeTarget): Promise<KubeCluster> {
+export async function updateCluster(tenantId: string, id: string, patch: Partial<Pick<KubeCluster, "name" | "connectionIds" | "podAccess" | "readOnly" | "rates">>, target?: KubeTarget): Promise<KubeCluster> {
   return change(tenantId, list => {
     const cur = list.find(c => c.id === id)
     if (!cur) throw new KubeStoreError("missing")

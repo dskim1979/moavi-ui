@@ -50,6 +50,7 @@ export function explain(e: unknown, t: (ko: string, en: string) => string): stri
     dns: ['서버 이름을 찾을 수 없습니다.', 'The server name cannot be resolved.'],
     timeout: ['클러스터가 응답하지 않습니다. 네트워크와 방화벽을 확인하세요.', 'The cluster does not answer. Check the network and the firewall.'],
     BlockedAddress: ['이 주소는 클러스터로 등록할 수 없습니다.', 'This address is not allowed for a cluster.'],
+    readOnly: ["이 클러스터는 MOAVI 에서 조회 전용입니다. '설정'에서 바꿀 수 있습니다.", 'This cluster is view only in MOAVI. Change it under Settings.'],
     podAccessOff: ["이 클러스터는 파드 접속이 꺼져 있습니다. '설정'에서 켤 수 있습니다.", 'Pod access is off for this cluster. Turn it on under Settings.'],
   }
   if (code && known[code]) return t(...known[code])

@@ -54,8 +54,9 @@ export function MetricsPanel({ cluster, go }: PanelProps) {
       </Box>
       <Loading on={isLoading} />
       <Problem error={error} />
-      {d && !d.series && <Alert severity='info' sx={{ mb: 2 }}>{t('클러스터에서 Prometheus 를 찾지 못해 지난 추이는 보여 줄 수 없습니다.', 'No Prometheus was found in the cluster, so there are no past trends.')}</Alert>}
+      {d && !d.series && <Alert severity='info' sx={{ mb: 2 }}>{t('클러스터에서 Prometheus·Thanos 를 찾지 못했거나 답을 받지 못해 지난 추이는 보여 줄 수 없습니다.', 'No Prometheus or Thanos answered in the cluster, so there are no past trends.')}</Alert>}
       {d?.series && <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' } }}><Chart title='CPU' series={d.series.cpu} format={cores} /><Chart title={t('메모리', 'Memory')} series={d.series.memory} format={size} /><Chart title={t('네트워크 받음 (초당)', 'Network received (per second)')} series={d.series.received} format={size} /><Chart title={t('네트워크 보냄 (초당)', 'Network sent (per second)')} series={d.series.sent} format={size} /></Box>}
+      {d?.source && <Typography variant='caption' color='text.secondary' component='p' sx={{ mt: 1, mb: 2 }}>{t('지난 추이를 가져온 곳', 'Trends from')}: {d.source.name}{d.source.thanos && t(' · Thanos 가 여러 클러스터의 지표를 모으고 있으면 다른 클러스터의 값이 섞여 보일 수 있습니다.', ' · If this Thanos collects several clusters, values of other clusters may be mixed in.')}</Typography>}
       {d && !d.live && <Alert severity='info'>{t('metrics-server 가 없어 지금 사용량을 볼 수 없습니다.', 'There is no metrics-server, so current use is not known.')}</Alert>}
       {d?.live && <Section title={t('지금 사용량', 'Current use')}><Rows rows={d.pods as any[]} keyOf={r => `${r.namespace}/${r.name}`} empty='—' onPick={r => go('resources', { kind: 'Pod', ns: r.namespace, name: r.name })} columns={[
         { head: t('파드', 'Pod'), cell: r => `${r.namespace}/${r.name}` }, { head: 'CPU', cell: r => `${cores(r.cpu)}${part(r.cpu, r.asked.cpu)}` }, { head: t('CPU 예약', 'CPU requested'), cell: r => (r.asked.cpu ? cores(r.asked.cpu) : '—') },

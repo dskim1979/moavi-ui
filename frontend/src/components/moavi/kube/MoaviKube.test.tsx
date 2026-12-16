@@ -45,17 +45,19 @@ import { costs, VIEWS } from '@/lib/moavi/kube/views'
 
 import MoaviKube from './MoaviKube'
 
-const row = { id: 'k1', name: '운영', server: 'https://10.0.0.1:6443', connectionIds: [], podAccess: false, health: { up: true, version: 'v1.33.1', nodes: 1, ready: 1, cpu: 4, memory: 8 * 1024 ** 3 } }
+const row: any = { id: 'k1', name: '운영', server: 'https://10.0.0.1:6443', connectionIds: [], podAccess: false, health: { up: true, version: 'v1.33.1', nodes: 1, ready: 1, cpu: 4, memory: 8 * 1024 ** 3 } }
 const k = { id: 'k1', target: { server: row.server, auth: {} } } as any
 let posts: any[] = []
 beforeEach(() => {
   posts = []
+  row.readOnly = false
+  delete row.health.accordion
   nav.can = true
   nav.push.mockReset()
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const ok = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 })
     const u = new URL(url, 'http://x')
-    if (init?.method) { posts.push({ url: u.pathname, ...JSON.parse(String(init.body)) }); return ok(posts[posts.length - 1].input?.dryRun ? { results: [{ target: 'ConfigMap/app/a', result: 'changed', diff: [{ op: '+', text: 'x: 2' }] }] } : { ok: true }) }
+    if (init?.method) { posts.push({ url: u.pathname, ...JSON.parse(String(init.body)) }); return ok(posts[posts.length - 1].check ? { contexts: [{ name: 'a' }], server: 'https://acc:6443', version: 'v1.33.1', nodes: 3, accordion: true, rights: { read: true, write: true, exec: true, nodes: true } } : posts[posts.length - 1].input?.dryRun ? { results: [{ target: 'ConfigMap/app/a', result: 'changed', diff: [{ op: '+', text: 'x: 2' }] }] } : { ok: true }) }
     if (u.pathname === '/api/v1/moavi/kube/clusters') return ok([row])
     if (u.pathname.endsWith('/placement')) return ok({ places: [{ node: 'n1', controlPlane: true, ready: true, pods: 1, vm: { connectionId: 'c', cluster: 'pve', host: 'host1', vmid: 101, name: 'n1', status: 'running', sure: false } }], risks: [{ level: 'bad', code: 'single-host', host: 'pve / host1', names: ['n1'] }], unreadable: [] })
     const view = u.searchParams.get('view')!
@@ -86,6 +88,29 @@ describe('MoaviKube', () => {
     await screen.findByText(/확인이 필요한 것/)
     expect(screen.queryByRole('tab', { name: '설정' })).toBeNull()
     expect(screen.queryByRole('tab', { name: '개인 접속' })).toBeNull()
+  })
+  it('a view only cluster offers no change, and can be switched back', async () => {
+    row.readOnly = true
+    row.health.accordion = true
+    const { unmount } = open('cluster=k1&tab=resources&kind=Pod&ns=app&name=web-1')
+    await screen.findByRole('tab', { name: '로그' })
+    expect(screen.getByText('조회 전용')).toBeTruthy()
+    expect(screen.getByText('아코디언')).toBeTruthy()
+    for (const name of ['삭제', 'YAML 적용']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByRole('tab', { name: '터미널' })).toBeNull()
+    unmount()
+    open('cluster=k1&tab=settings')
+    fireEvent.click(await screen.findByRole('switch', { name: /바꾸지 못하게/ }))
+    await waitFor(() => expect(posts).toMatchObject([{ readOnly: false }]))
+  })
+  it('an Accordion cluster is added view only unless the user says otherwise', async () => {
+    open('')
+    fireEvent.click(await screen.findByRole('button', { name: '클러스터 등록' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'kubeconfig' }), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: '연결 확인' }))
+    await screen.findByText(/아코디언\(Accordion\)이 관리하는/)
+    fireEvent.click(screen.getByRole('button', { name: '등록' }))
+    await waitFor(() => expect(posts[1]).toMatchObject({ readOnly: true, name: 'kubernetes' }))
   })
   it('a Deployment is deleted only after its name is typed', async () => {
     open('cluster=k1&tab=resources&kind=Deployment&ns=app&name=web')
