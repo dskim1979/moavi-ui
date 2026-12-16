@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
 import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
-import { isReplicaResumeScheduled, isReplicaRunning } from '@/lib/migration/warm/replica'
+import { isReplicaResumeScheduled, isReplicaRunning, replicaHoldsSource } from '@/lib/migration/warm/replica'
 import { nextReplicaRun, parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
 
 export const runtime = 'nodejs'
@@ -30,7 +30,7 @@ function replicaView(j: any) {
     diskBytes: Array.isArray(st.disks) ? st.disks.reduce((s: number, d: any) => s + (d.capacityBytes || 0), 0) : Number(j.totalBytes ?? 0),
     schedule, nextRunAt: schedule && active && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
     startAt: c.replicaStartAt ?? null,
-    failover: c.replicaFailover ?? null, running: isReplicaRunning(j.id), retryScheduled: isReplicaResumeScheduled(j.id),
+    failover: c.replicaFailover ?? null, sourceHeld: replicaHoldsSource(c), running: isReplicaRunning(j.id), retryScheduled: isReplicaResumeScheduled(j.id),
   }
 }
 
