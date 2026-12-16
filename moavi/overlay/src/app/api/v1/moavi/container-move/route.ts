@@ -10,6 +10,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { audit } from "@/lib/audit"
+import { withAudit } from "@/lib/audit/withAudit"
 import { refreshCachedGuests } from "@/lib/cache/guestSetRefresh"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { captureReplicationJobs } from "@/lib/migration/ccm-prereqs"
@@ -128,7 +129,7 @@ async function refreshWhenDone(conn: any, v: z.infer<typeof moveSchema>, upid: s
   }
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const parsed = moveSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return fail("Invalid request", 400)
   const v = parsed.data
@@ -168,3 +169,5 @@ export async function POST(req: Request) {
     return fail(message(e), 502)
   }
 }
+
+export const POST = withAudit({ category: "migration", resourceType: "moavi_container_move" }, handlePost)

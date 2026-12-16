@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server"
 
 import { audit } from "@/lib/audit"
+import { withAudit } from "@/lib/audit/withAudit"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { prisma } from "@/lib/db/prisma"
 import { createParams, effective, sdnItemSchema, sdnRemoveSchema, updateParams, type SdnItem } from "@/lib/moavi/sdnEdit"
@@ -86,7 +87,7 @@ async function run(id: string, action: "create" | "update" | "delete", resourceI
 
 const busyWithVdc = () => fail("This network belongs to a customer vDC. Change it on the vDC page.", 409, { code: "vdc" })
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const body = await req.json().catch(() => null)
   const o = await open(body?.connectionId, PERMISSIONS.CONNECTION_MANAGE)
   if ("res" in o) return o.res
@@ -113,7 +114,7 @@ export async function POST(req: Request) {
   }
 }
 
-export async function DELETE(req: Request) {
+async function handleDelete(req: Request) {
   const body = await req.json().catch(() => null)
   const o = await open(body?.connectionId, PERMISSIONS.CONNECTION_MANAGE)
   if ("res" in o) return o.res
@@ -139,10 +140,14 @@ export async function DELETE(req: Request) {
   }
 }
 
-export async function PATCH(req: Request) {
+async function handlePatch(req: Request) {
   const body = await req.json().catch(() => null)
   const o = await open(body?.connectionId, PERMISSIONS.CONNECTION_MANAGE)
   if ("res" in o) return o.res
 
   return run(o.id, "update", "pending-discarded", "config", () => pveFetch(o.conn, "/cluster/sdn/rollback", { method: "POST" }))
 }
+
+export const POST = withAudit({ category: "sdn", resourceType: "moavi_sdn" }, handlePost)
+export const DELETE = withAudit({ category: "sdn", resourceType: "moavi_sdn" }, handleDelete)
+export const PATCH = withAudit({ category: "sdn", resourceType: "moavi_sdn" }, handlePatch)

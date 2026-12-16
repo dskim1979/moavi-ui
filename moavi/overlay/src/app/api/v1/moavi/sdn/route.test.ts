@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({ pveFetch: vi.fn<(c: any, p: string, o?: any) => Promise<any>>(), checkPermission: vi.fn<(...a: any[]) => Promise<any>>(), own: { value: null as Set<string> | null }, audit: vi.fn<(e: any) => Promise<void>>(), guests: { value: 0 } }))
 vi.mock('@/lib/proxmox/client', () => ({ pveFetch: h.pveFetch }))
 vi.mock('@/lib/rbac', () => ({ checkPermission: h.checkPermission, PERMISSIONS: { CONNECTION_VIEW: 'connection.view', CONNECTION_MANAGE: 'connection.manage' } }))
+vi.mock('@/lib/audit/withAudit', () => ({ withAudit: (_s: unknown, h: unknown) => h }))
 vi.mock('@/lib/audit', () => ({ audit: h.audit }))
 vi.mock('@/lib/connections/getConnection', () => ({ getConnectionById: async (id: string) => ({ id }) }))
 vi.mock('@/lib/vdc/sdnReadScope', () => ({ sdnOwnVnets: async () => h.own.value }))
