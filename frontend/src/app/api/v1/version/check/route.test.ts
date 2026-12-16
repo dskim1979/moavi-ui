@@ -21,10 +21,16 @@ describe('GET /api/v1/version/check in air-gapped mode', () => {
     expect(typeof body.currentVersion).toBe('string')
   })
 
-  it('asks GitHub for the latest release when the instance is not air-gapped', async () => {
+  it('asks GitHub for the releases when the instance is not air-gapped', async () => {
+    vi.resetModules()
+    vi.stubEnv('NEXT_PUBLIC_APP_VERSION', '1.2.0')
+    const { GET } = await import('./route')
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
-        JSON.stringify({ tag_name: 'v99.0.0', html_url: 'https://example.test/v99', body: 'notes', published_at: '2026-09-01T00:00:00Z' }),
+        JSON.stringify([
+          { tag_name: 'v1.1.9', html_url: 'https://example.test/gs' },
+          { tag_name: 'v1.2.9', html_url: 'https://example.test/v129', body: 'notes', published_at: '2026-09-01T00:00:00Z', prerelease: true },
+        ]),
         { status: 200 },
       ),
     )
@@ -33,8 +39,8 @@ describe('GET /api/v1/version/check in air-gapped mode', () => {
     const body = await (await GET()).json()
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(String(fetchMock.mock.calls[0][0])).toContain('/releases/latest')
-    expect(body).toMatchObject({ latestVersion: '99.0.0', updateAvailable: true, releaseUrl: 'https://example.test/v99', error: null })
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/releases?per_page=')
+    expect(body).toMatchObject({ latestVersion: '1.2.9', updateAvailable: true, releaseUrl: 'https://example.test/v129', error: null })
   })
 
   it('reports a failed check, not an offline one, when GitHub is unreachable', async () => {
@@ -49,7 +55,7 @@ describe('GET /api/v1/version/check in air-gapped mode', () => {
 
 describe('GET /api/v1/version/check on a build that is not a release', () => {
   const latestRelease = (tag: string) =>
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ tag_name: tag, html_url: 'https://example.test/r' }), { status: 200 }))
+    vi.fn().mockResolvedValue(new Response(JSON.stringify([{ tag_name: tag, html_url: 'https://example.test/r' }]), { status: 200 }))
 
   const getWithVersion = async (version: string) => {
     vi.resetModules()
@@ -81,7 +87,15 @@ describe('GET /api/v1/version/check on a build that is not a release', () => {
     vi.stubGlobal('fetch', latestRelease('v1.4.12'))
     expect(await getWithVersion('1.4.13')).toMatchObject({ updateAvailable: false })
 
-    vi.stubGlobal('fetch', latestRelease('v1.10.0'))
+    vi.stubGlobal('fetch', latestRelease('v1.9.10'))
     expect(await getWithVersion('1.9.3')).toMatchObject({ updateAvailable: true })
+  })
+
+  it('never announces a release of the other line (1.1.x GS, 1.2.x private sector)', async () => {
+    vi.stubGlobal('fetch', latestRelease('v1.2.0'))
+    expect(await getWithVersion('1.1.0')).toMatchObject({ latestVersion: null, updateAvailable: false, error: null })
+
+    vi.stubGlobal('fetch', latestRelease('v1.1.9'))
+    expect(await getWithVersion('1.2.0')).toMatchObject({ latestVersion: null, updateAvailable: false, error: null })
   })
 })

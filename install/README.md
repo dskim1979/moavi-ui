@@ -72,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 번들에는 설치 스크립트, 컨테이너 이미지(PDF 보고서 한글 글꼴 포함), Docker 가 모두 들어 있어 설치 중 인터넷에 접속하지 않습니다.
 
 ```
-[인터넷 되는 PC·서버]  번들 만들기 ── moavi-offline-1.1.0.tar + .sha256
+[인터넷 되는 PC·서버]  번들 만들기 ── moavi-offline-1.2.0.tar + .sha256
         │  기관 반입 절차 (망연계 자료전송·백신 검사) — 반입 신청서에 SHA256 기재
         ▼
 [격리망 설치 서버]      SHA256 확인 → 압축 풀기 → 설치
@@ -89,11 +89,11 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 ```bash
 mkdir moavi-bundle && cd moavi-bundle
 for f in install-moavi.sh make-offline-bundle.sh docker-compose.yml; do curl -fsSLO https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/$f; done
-sudo bash make-offline-bundle.sh --token <설치 토큰> --version 1.1.0 --out /var/tmp
+sudo bash make-offline-bundle.sh --token <설치 토큰> --version 1.2.0 --out /var/tmp
 ```
 
 - 저장소 전체를 받아도 됩니다: `git clone https://github.com/dskim1979/moavi-ui.git && cd moavi-ui/install` 후 세 번째 줄 실행
-- 결과: `/var/tmp/moavi-offline-1.1.0.tar` (약 0.6~1GB) 와 `/var/tmp/moavi-offline-1.1.0.tar.sha256`
+- 결과: `/var/tmp/moavi-offline-1.2.0.tar` (약 0.6~1GB) 와 `/var/tmp/moavi-offline-1.2.0.tar.sha256`
 - `--version` 에는 설치할 MOAVI 버전을 넣습니다 — 버전 목록: [Releases](https://github.com/dskim1979/moavi-ui/releases)
 
 **방법 B — 매커스에 요청**
@@ -106,18 +106,18 @@ support@makussystems.co.kr 로 기관명·설치할 버전·전달 방법(다운
 번들과 `.sha256` 파일이 같은 폴더에 있을 때:
 
 ```bash
-sha256sum -c moavi-offline-1.1.0.tar.sha256
+sha256sum -c moavi-offline-1.2.0.tar.sha256
 ```
 
-`moavi-offline-1.1.0.tar: OK` 가 나와야 합니다. Windows PC 에서는 `certutil -hashfile moavi-offline-1.1.0.tar SHA256` 의 값이 `.sha256` 파일의 값과 같은지 봅니다.
+`moavi-offline-1.2.0.tar: OK` 가 나와야 합니다. Windows PC 에서는 `certutil -hashfile moavi-offline-1.2.0.tar SHA256` 의 값이 `.sha256` 파일의 값과 같은지 봅니다.
 
 ### 3. 설치 (격리망 서버)
 
 번들과 SHA256 값을 기관 반입 절차로 반입한 뒤, 설치 서버(디스크 여유 15GB 이상)에서:
 
 ```bash
-tar -xf moavi-offline-1.1.0.tar
-sudo bash moavi-offline-1.1.0/install-moavi.sh --offline moavi-offline-1.1.0
+tar -xf moavi-offline-1.2.0.tar
+sudo bash moavi-offline-1.2.0/install-moavi.sh --offline moavi-offline-1.2.0
 ```
 
 - 설치 스크립트가 번들 안의 파일 SHA256 을 다시 확인하고, Docker 가 없으면 번들의 Docker 를 설치합니다.

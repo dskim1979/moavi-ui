@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { APP_VERSION, GIT_SHA, GITHUB_REPO } from '@/config/version'
+import { releasesOnLine } from '@/lib/moavi/releaseLine'
 import { isOfflineMode } from '@/lib/offline'
 
 export const dynamic = 'force-dynamic'
@@ -68,7 +69,7 @@ export async function GET() {
 
   try {
     const releaseRes = await fetch(
-      `${GITHUB_API}/repos/${GITHUB_REPO}/releases/latest`,
+      `${GITHUB_API}/repos/${GITHUB_REPO}/releases?per_page=50`,
       { headers: HEADERS, next: { revalidate: 3600 } }
     )
 
@@ -76,7 +77,11 @@ export async function GET() {
       throw new Error(`GitHub API error: ${releaseRes.status}`)
     }
 
-    const release = await releaseRes.json()
+    // MOAVI: 같은 줄의 새 릴리스만 — 다른 줄(GS 인증용 ↔ 민간용)은 업데이트로 알리지 않음
+    const [release] = releasesOnLine<any>(await releaseRes.json(), APP_VERSION)
+
+    if (!release) return NextResponse.json(base)
+
     const latestTag: string = (release.tag_name || '').replace(/^v/, '')
 
     base.latestVersion = latestTag

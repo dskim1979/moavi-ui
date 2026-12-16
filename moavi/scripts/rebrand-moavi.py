@@ -5062,6 +5062,16 @@ _lit("src/lib/license/features.ts", [
      "    description: 'Kubernetes clusters on your servers and VMs: resources, operations, security, cost and backup.',\n"
      "    docsUrl: 'mailto:support@makussystems.co.kr?subject=MOAVI%20Kubernetes',\n  },\n", "name: 'MOAVI Kubernetes'"),
 ])
+# 업데이트 알림: 설치된 버전과 같은 줄(1.1.x = GS 인증용, 1.2.x = 민간용)의 릴리스만 (moavi/docs/release-lines.md)
+_lit("src/app/api/v1/version/check/route.ts", [
+    ("import { isOfflineMode } from '@/lib/offline'\n",
+     "import { releasesOnLine } from '@/lib/moavi/releaseLine'\nimport { isOfflineMode } from '@/lib/offline'\n", "releasesOnLine } from"),
+    ("/releases/latest`", "/releases?per_page=50`", "/releases?per_page=50`"),
+    ("    const release = await releaseRes.json()\n",
+     "    // MOAVI: 같은 줄의 새 릴리스만 — 다른 줄(GS 인증용 ↔ 민간용)은 업데이트로 알리지 않음\n"
+     "    const [release] = releasesOnLine<any>(await releaseRes.json(), APP_VERSION)\n\n"
+     "    if (!release) return NextResponse.json(base)\n\n", "const [release] = releasesOnLine"),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

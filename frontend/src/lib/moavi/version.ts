@@ -5,7 +5,7 @@
 //  기반(ProxCenter) 버전·빌드 이름은 화면에 내지 않음 — 지원 번들·버전 확인 API 는 원래 값(APP_VERSION)을 그대로 씀
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-export const MOAVI_RELEASE_VERSION = '1.1.0'
+export const MOAVI_RELEASE_VERSION = '1.2.0' // 민간용 1.2.x (GS 인증용은 1.1.x — moavi/docs/release-lines.md)
 
 const BUILD = process.env.NEXT_PUBLIC_APP_VERSION || ''
 const IS_RELEASE = /^\d+\.\d+\.\d+$/.test(BUILD)

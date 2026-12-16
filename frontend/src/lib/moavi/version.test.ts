@@ -20,8 +20,8 @@ describe('버전·빌드 번호', () => {
   })
 
   it('정식이 아닌 빌드는 정식 번호를 빌려 쓰지 않음', async () => {
-    expect((await load({ NEXT_PUBLIC_APP_VERSION: 'dev', NEXT_PUBLIC_BUILD_DATE: '', NEXT_PUBLIC_GIT_SHA: '' })).MOAVI_VERSION_FULL).toBe('1.1.0-dev · local')
-    expect((await load({ NEXT_PUBLIC_APP_VERSION: 'test-vmware', NEXT_PUBLIC_BUILD_DATE: '20261215.0905', NEXT_PUBLIC_GIT_SHA: '1234567890' })).MOAVI_VERSION_LABEL).toBe('1.1.0-test-vmware')
+    expect((await load({ NEXT_PUBLIC_APP_VERSION: 'dev', NEXT_PUBLIC_BUILD_DATE: '', NEXT_PUBLIC_GIT_SHA: '' })).MOAVI_VERSION_FULL).toBe('1.2.0-dev · local')
+    expect((await load({ NEXT_PUBLIC_APP_VERSION: 'test-vmware', NEXT_PUBLIC_BUILD_DATE: '20261215.0905', NEXT_PUBLIC_GIT_SHA: '1234567890' })).MOAVI_VERSION_LABEL).toBe('1.2.0-test-vmware')
   })
 
   it('같은 번호라도 다른 빌드는 다른 값', async () => {
