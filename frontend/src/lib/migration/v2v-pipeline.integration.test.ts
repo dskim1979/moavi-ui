@@ -59,6 +59,9 @@ vi.mock("@/lib/vmware/soap", async importOriginal => {
   return { ...actual, soapLogin: vi.fn(), soapLogout: vi.fn(), soapGetVmConfig: vi.fn(), parseVmConfig: vi.fn() }
 })
 vi.mock("@/lib/crypto/secret", () => ({ decryptSecret: vi.fn(() => "root:pw") }))
+vi.mock("@/lib/moavi/peertls/vmware", async importOriginal => ({ // MOAVI: 국가용 ③ 시험용 — 인증서 확인은 lib/moavi/peertls 시험에서
+  ...(await importOriginal<object>()), curlTrustLines: vi.fn(async () => ['pinnedpubkey = "sha256//test"']),
+}))
 vi.mock("./nfc-export", () => ({ runVcenterNfcExport: vi.fn() }))
 // Hyper-V source with credentials (#1255): the WinRM client answers from these fakes.
 const hypervFake = vi.hoisted(() => ({

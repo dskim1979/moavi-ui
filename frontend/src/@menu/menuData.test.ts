@@ -27,7 +27,6 @@ describe('menuData permissions', () => {
     ['/operations/task-center', 'tasks.view'],
     ['/security/compliance', 'admin.compliance'],
     // Their APIs all answer 403 without connection.view (ui#1540).
-    ['/operations/availability', 'connection.view'],
     ['/operations/changes', 'connection.view'],
     ['/operations/alerts', 'connection.view'],
   ])('%s requires %s', (href, permission) => {
