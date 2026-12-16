@@ -104,7 +104,9 @@ export function toHost(o: RawObject, clusterOf: Map<string, string | null>): Vmw
     connection: text(p['runtime.connectionState']) || 'unknown',
     power: text(p['runtime.powerState']) || 'unknown',
     maintenance: text(p['runtime.inMaintenanceMode']) === 'true',
-    status: STATUS[text(p['summary.overallStatus'])] ?? 'unknown',
+    // 단독 ESXi 는 상태를 계산하지 않아 늘 gray — 연결돼 켜져 있으면 정상으로 (vCenter 의 red/yellow 는 그대로)
+    status: STATUS[text(p['summary.overallStatus'])]
+      ?? (text(p['runtime.connectionState']) === 'connected' && text(p['runtime.powerState']) === 'poweredOn' ? 'ok' : 'unknown'),
     cpuUsedMhz: num(p['summary.quickStats.overallCpuUsage']),
     cpuTotalMhz: mhz * cores,
     cores,

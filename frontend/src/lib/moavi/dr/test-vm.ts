@@ -24,7 +24,7 @@ import { nextFreeDiskName } from '@/lib/migration/pvesm-alloc'
 import { pveSetVmConfig } from '@/lib/migration/pve-vm-config'
 import { diskDriveOptions } from '@/lib/migration/target-overrides'
 import { convertDisksToQcow2 } from '@/lib/migration/qcow2-convert'
-import { neutralizeXenPvDrivers, xenPvLogLine } from '@/lib/migration/xen-pv-drivers'
+import { neutralizeXenPvDrivers, unlockLogLine, unlockWindowsVolume, xenPvLogLine } from '@/lib/migration/xen-pv-drivers'
 import { conversionNotAppliedMessage, convertGuestAtCutover } from '@/lib/migration/warm/guest-conversion'
 import { unmapTargetVolumes } from '@/lib/migration/warm/finish'
 import { hasReplicaCopy, mapExistingBlockVolume, replicaVmPlan, type ReplicaState } from '@/lib/migration/warm/replica'
@@ -150,6 +150,11 @@ async function buildTestVm(id: string, o: StartTestOptions, job: any, c: Record<
     const devices = mapped.map(m => m.devicePath)
     let bootParams = base
     try {
+      // 켜져 있는 Windows 를 복제한 사본은 NTFS 가 늘 '정상 종료 안 됨' — 사본에서만 풀어 변환·IP 바꾸기가 쓸 수 있게
+      if (plan.isWindows && devices[0] && (c.convertGuest !== false || o.identity)) {
+        const line = unlockLogLine(await unlockWindowsVolume({ connectionId: c.targetConnectionId, nodeIp, disk: devices[0], format: 'raw' }))
+        if (line) await log(line.msg, line.level as Level)
+      }
       if (c.convertGuest !== false) {
         await updateTest(id, { phase: 'convert' })
         const result = await convertGuestAtCutover({

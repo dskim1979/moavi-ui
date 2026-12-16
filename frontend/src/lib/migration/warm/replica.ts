@@ -19,7 +19,7 @@ import { executeSSH, shellEscape } from "@/lib/ssh/exec"
 import type { SshTarget } from "@/lib/ssh/node-endpoint-core"
 import { describeHardwareChanges, isWindowsVm, mapEsxiToPveConfig, withoutVirtioChoices, type PveVmCreateParams } from "../configMapper"
 import { isWindowsXoVm, mapXoToPveConfig } from "../xcpngConfigMapper"
-import { neutralizeXenPvDrivers, xenPvLogLine } from "../xen-pv-drivers"
+import { neutralizeXenPvDrivers, unlockLogLine, unlockWindowsVolume, xenPvLogLine } from "../xen-pv-drivers"
 import { diskDriveOptions } from "../target-overrides"
 import type { AllocatedVolume } from "../pvesm-alloc"
 import { getNodeSshEndpointForMigration } from "../pve-tasks"
@@ -228,6 +228,11 @@ export async function runReplicaFailover(a: {
     void overrides; void buses
     let bootParams: PveVmCreateParams = pveParams
     let converted = false
+    // MOAVI: 켜진 Windows 에서 복제한 디스크는 NTFS 가 '정상 종료 안 됨' — 전환하는 이 디스크가 이제 운영 디스크이므로 풀고 변환
+    if (c.convertGuest !== false && isWindows && volumes[0]) {
+      const line = unlockLogLine(await unlockWindowsVolume({ connectionId: c.targetConnectionId, nodeIp, disk: volumes[0].devicePath, format: "raw" }))
+      if (line) await appendLog(jobId, line.msg, line.level)
+    }
     if (c.convertGuest !== false) {
       await updateJob(jobId, "cutover", { currentStep: "guest_conversion", progress: 96 })
       const result = await convertGuestAtCutover({

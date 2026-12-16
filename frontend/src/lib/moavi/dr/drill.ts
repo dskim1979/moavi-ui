@@ -74,7 +74,7 @@ async function runDrill(group: DrGroup, drillId: string): Promise<void> {
   const results: DrillResult[] = []
   let error: string | null = null
   try {
-    for (const m of group.members) {
+    for (const [i, m] of group.members.entries()) {
       if (cancelledBy(drillId)) break
       const job = await prisma.migrationJob.findUnique({ where: { id: m.jobId } })
       const vmName = job?.sourceVmName || job?.sourceVmId || m.jobId
@@ -97,7 +97,8 @@ async function runDrill(group: DrGroup, drillId: string): Promise<void> {
         r.note = String(e?.message || e)
       }
       await updateDrillResults(drillId, results)
-      if (m.delaySec > 0 && !cancelledBy(drillId)) await sleep(m.delaySec * 1000)
+      // 다음 VM 을 켜기 전 대기 — 마지막 VM 뒤에는 기다릴 것이 없음
+      if (m.delaySec > 0 && i < group.members.length - 1 && !cancelledBy(drillId)) await sleep(m.delaySec * 1000)
     }
   } catch (e: any) {
     error = String(e?.message || e)

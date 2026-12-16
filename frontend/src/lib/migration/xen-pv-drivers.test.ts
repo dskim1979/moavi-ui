@@ -4,7 +4,7 @@ vi.mock("@/lib/ssh/exec", async (importActual) => ({ ...(await importActual<type
 
 import { executeSSH } from "@/lib/ssh/exec"
 import {
-  buildXenPvNeutralizeReg, neutralizeXenPvDrivers, parseXenPvScan, xenPvLogLine, xenPvMergeCommand, xenPvScanCommand, xenPvUnlockCommand,
+  buildXenPvNeutralizeReg, neutralizeXenPvDrivers, parseXenPvScan, xenPvLogLine, xenPvMergeCommand, xenPvScanCommand, xenPvUnlockCommand, unlockLogLine, unlockWindowsVolume,
 } from "./xen-pv-drivers"
 
 const ssh = vi.mocked(executeSSH)
@@ -180,5 +180,26 @@ describe("neutralizeXenPvDrivers", () => {
   it("turns an SSH exception into a returned error", async () => {
     ssh.mockRejectedValueOnce(new Error("orchestrator connection lost"))
     expect((await neutralizeXenPvDrivers(args)).error).toBe("orchestrator connection lost")
+  })
+})
+
+describe('unlockLogLine (MOAVI)', () => {
+  it('says nothing when the volume was already writable', () => {
+    expect(unlockLogLine({ steps: [], writable: true })).toBeNull()
+  })
+  it('reports the steps taken and whether the volume became writable', () => {
+    expect(unlockLogLine({ steps: ['ntfsfix'], writable: true })).toMatchObject({ level: 'info', msg: expect.stringContaining('NTFS journal reset') })
+    expect(unlockLogLine({ steps: ['hiberfile', 'ntfsfix'], writable: false })).toMatchObject({ level: 'warn' })
+  })
+})
+
+describe('unlockWindowsVolume (MOAVI)', () => {
+  it('returns the steps and whether ntfs-3g can now write the volume', async () => {
+    vi.mocked(executeSSH).mockResolvedValueOnce({ success: true, output: 'XENPV-UNLOCK= hiberfile ntfsfix\nXENPV-PROBE=0' } as any)
+    expect(await unlockWindowsVolume({ connectionId: 'c', nodeIp: '10.0.0.1' as any, disk: '/dev/dm-1', format: 'raw' })).toEqual({ steps: ['hiberfile', 'ntfsfix'], writable: true })
+  })
+  it('leaves a disk without Windows alone', async () => {
+    vi.mocked(executeSSH).mockResolvedValueOnce({ success: true, output: 'XENPV-NOROOT' } as any)
+    expect(await unlockWindowsVolume({ connectionId: 'c', nodeIp: '10.0.0.1' as any, disk: '/dev/dm-1', format: 'raw' })).toEqual({ steps: [], writable: null })
   })
 })
