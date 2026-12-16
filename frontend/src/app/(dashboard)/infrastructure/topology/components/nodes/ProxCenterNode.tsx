@@ -14,7 +14,7 @@ function LogoIcon({ size = 28, accentColor = '#1668E3' }: { size?: number; accen
   const height = (size * 170) / 220
 
   return (
-    <svg width={size} height={height} viewBox='0 0 220 170' fill='none' xmlns='http://www.w3.org/2000/svg'>
+    <svg aria-hidden='true' width={size} height={height} viewBox='0 0 220 170' fill='none' xmlns='http://www.w3.org/2000/svg'>
       <path
         d='M 20 160 L 20 12 L 48 12 L 110 92 L 172 12 L 200 12 L 200 160 L 172 160 L 172 58 L 110 138 L 48 58 L 48 160 Z'
         fill={accentColor}

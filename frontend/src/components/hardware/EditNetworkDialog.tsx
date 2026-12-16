@@ -37,6 +37,7 @@ import { FALLBACK_BRIDGES, bridgeEntryOption, toBridgeEntries, type BridgeEntry 
 import { QEMU_NIC_MODELS } from '@/lib/rbac/nicPermissions'
 import { normalizeVlanTrunks, trunksHelper } from './vlanTrunks'
 import VlanTrunksPicker from './VlanTrunksPicker'
+import NicFirewallControl from './NicFirewallControl'
 
 // ==================== EDIT NETWORK DIALOG ====================
 /** A checkbox row of the NIC dialogs: the box sits on the left edge of its column. */
@@ -488,11 +489,21 @@ export function EditNetworkDialog({ open, onClose, onSave, onDelete, connId, nod
               left edge of its column (no MUI negative margin, the Stack resets
               it on some children only). */}
           <Box sx={{ display: 'grid', gridTemplateColumns: isLxc ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))', columnGap: 2, rowGap: 0.5 }}>
+<<<<<<< HEAD
             <FormControlLabel
               sx={CHECKBOX_ROW_SX}
               control={<Checkbox checked={firewall} onChange={(e) => setFirewall(e.target.checked)} size="small" />}
               label={mt('Firewall')}
             />
+||||||| parent of 7d95ecf55 (vDC tenants no longer switch the firewall of a NIC or a VNet (#1542))
+            <FormControlLabel
+              sx={CHECKBOX_ROW_SX}
+              control={<Checkbox checked={firewall} onChange={(e) => setFirewall(e.target.checked)} size="small" />}
+              label="Firewall"
+            />
+=======
+            <NicFirewallControl sx={CHECKBOX_ROW_SX} checked={firewall} onChange={setFirewall} label="Firewall" />
+>>>>>>> 7d95ecf55 (vDC tenants no longer switch the firewall of a NIC or a VNet (#1542))
             <FormControlLabel
               sx={CHECKBOX_ROW_SX}
               control={<Checkbox checked={disconnect} onChange={(e) => setDisconnect(e.target.checked)} size="small" />}
