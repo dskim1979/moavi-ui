@@ -177,8 +177,8 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
                 {review.state === 'pending'
                   ? (en ? 'The server presented a different certificate and the connection was refused. Approve only if you replaced the certificate yourself; compare the fingerprint with the one shown on the server.'
                     : '서버가 다른 인증서를 보내 연결을 거부했습니다. 직접 인증서를 바꾼 경우에만 승인하세요. 서버에서 보이는 지문과 아래 지문이 같은지 비교하세요.')
-                  : (en ? 'This certificate was pinned automatically when MOAVI was upgraded. Compare the fingerprint with the one shown on the server.'
-                    : '업그레이드 때 그 서버가 쓰던 인증서를 자동으로 고정했습니다. 서버에서 보이는 지문과 같은지 비교한 뒤 확인하세요.')}
+                  : (en ? 'This certificate was pinned automatically on first use (upgrade, or "skip certificate check" turned on). Compare the fingerprint with the one shown on the server.'
+                    : '처음 연결할 때 그 서버가 쓰던 인증서를 자동으로 고정했습니다 (업그레이드 또는 \'인증서 오류 무시\' 켜짐). 서버에서 보이는 지문과 같은지 비교한 뒤 확인하세요.')}
               </Alert>
               <Typography variant='body2'><b>{en ? 'Server' : '서버'}</b>: {review.label ? `${review.label} — ` : ''}{review.host}:{review.port}</Typography>
               <Typography variant='body2'><b>{en ? 'Subject' : '주체'}</b>: {review.state === 'pending' ? review.pending?.subject : review.subject}</Typography>

@@ -309,6 +309,7 @@ portal_call() {
 
 # 다운로드 티켓 보관 (설치가 중간에 실패해 다시 실행하면, 코드를 다시 쓰지 않고 30분 안에는 같은 티켓으로 받음)
 ENGINE_TICKET_FILE="/var/tmp/moavi-engine-ticket.env"
+ENGINE_VERIFIED_ID=""   # 포털에서 받은 엔진 파일을 불러오기 전에 서명과 대조했으면, 불러온 이미지 ID
 ENGINE_DOWNLOAD_DIR="/var/tmp/moavi-engine-download"
 
 # 포털에서 엔진 이미지를 받아 docker load. 성공 0
@@ -398,6 +399,19 @@ fetch_engine_from_portal() {
         fi
     fi
 
+    # 서명 확인: 불러오기 전에 파일 안의 이미지 설정 digest 를 서명된 릴리스 목록과 비교
+    #  (containerd 저장소를 쓰는 Docker 는 파일로 불러온 이미지의 ID 가 레지스트리 값과 달라 불러온 뒤에는 비교할 수 없음)
+    local signed_cfg="" file_cfg=""
+    if [ -n "$REL_DIR" ] && [ -f "$REL_DIR/moavi-release.txt" ]; then
+        signed_cfg=$(awk -v k="moavi-engine:$MOAVI_VERSION" '$1=="image" && $2==k {print $5}' "$REL_DIR/moavi-release.txt")
+        file_cfg=$(tar -xzOf "$file" manifest.json 2>/dev/null | grep -o '"Config":"[^"]*"' | head -1 | grep -oE '[0-9a-f]{64}' | head -1)
+        if [ -n "$signed_cfg" ] && [ "sha256:$file_cfg" != "$signed_cfg" ]; then
+            echo "engine file config sha256:$file_cfg signed $signed_cfg" >> "$LOG_FILE"
+            rm -f "$file" "$ENGINE_TICKET_FILE"
+            release_fail "MOAVI 포털에서 받은 엔진 파일이 서명된 $MOAVI_VERSION 엔진과 다릅니다 (포털이 새 빌드로 바뀌는 중일 수 있습니다 — 10분쯤 뒤 다시 실행하세요)"
+        fi
+    fi
+
     (docker load -i "$file" >> "$LOG_FILE" 2>&1) &
     local lpid=$!
     spinner $lpid "엔진 이미지 불러오는 중..."
@@ -409,6 +423,8 @@ fetch_engine_from_portal() {
         docker tag "$image" "$want"
     fi
     docker image inspect "$want" > /dev/null 2>&1 || log_error "받은 파일에 엔진 이미지($want)가 없습니다 — (주)매커스시스템즈에 문의하세요"
+    # 불러오기 전에 서명과 대조한 파일 → 불러온 이미지 ID 를 기억 (verify_image_ids 가 이것도 인정)
+    [ -z "$signed_cfg" ] || ENGINE_VERIFIED_ID=$(docker image inspect -f '{{.Id}}' "$want" 2>/dev/null || true)
 
     rm -f "$file" "$ENGINE_TICKET_FILE"
     rmdir "$ENGINE_DOWNLOAD_DIR" 2>/dev/null || true
@@ -1578,6 +1594,8 @@ verify_image_ids() {
         want=$(awk -v k="$key" '$1=="image" && $2==k {print $5}' "$REL_DIR/moavi-release.txt")
         [ -n "$want" ] || release_fail "서명된 릴리스 목록에 없는 이미지입니다: $img"
         got=$(docker image inspect -f '{{.Id}}' "$img" 2>/dev/null || true)
+        # 포털에서 받은 엔진: 불러오기 전에 파일의 설정 digest 를 서명과 대조했음 (containerd 저장소는 불러온 ID 가 달라짐)
+        if [ "${key%%:*}" = moavi-engine ] && [ -n "${ENGINE_VERIFIED_ID:-}" ] && [ "$got" = "$ENGINE_VERIFIED_ID" ]; then n=$((n + 1)); continue; fi
         # 보통 Docker 는 .Id 가 이미지 설정 digest(5번째 칸), containerd 저장소를 쓰는 Docker 는 받은 목록 digest(4번째 칸)
         [ -n "$got" ] && { [ "$got" = "$want" ] || [ "$got" = "$(awk -v k="$key" '$1=="image" && $2==k {print $4}' "$REL_DIR/moavi-release.txt")" ]; } \
             || release_fail "이미지가 서명된 것과 다릅니다: $img"
@@ -1593,7 +1611,7 @@ release_done() {
     [ -s "$RELEASE_TRUST_DIR/moavi-release-root.pem" ] || install -m 0644 "$REL_DIR/root.pem" "$RELEASE_TRUST_DIR/moavi-release-root.pem"
     install -m 0644 "$REL_DIR/moavi-release.txt" "$RELEASE_TRUST_DIR/installed-release.txt"
     (cd "$INSTALL_DIR" && audit_row update_verify success "$REL_INFO")
-    rm -rf "$REL_DIR"
+    # 임시 폴더는 main 끝에서 지움 — 뒤의 moavi-keys·moavi-ha 설치가 이 목록으로 해시를 확인함
 }
 
 # ============================================
