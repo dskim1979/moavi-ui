@@ -61,15 +61,6 @@ import { formatBytes } from '@/utils/format'
 import { AllVmItem } from './InventoryTree'
 import CpuFlagsSelector, { cpuWithFlags, type CpuFlags } from './components/CpuFlagsSelector'
 import type { QemuMachineVersion } from '@/lib/inventory/qemuMachines'
-<<<<<<< HEAD
-||||||| parent of c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
-import { tenantStorageLabel, unnamedStorageIds } from '@/lib/vdc/tenantStorageLabel'
-import { isPlacementUnavailable } from '@/lib/vdc/placementCode'
-=======
-import { tenantStorageLabel, unnamedStorageIds } from '@/lib/vdc/tenantStorageLabel'
-import { isPlacementUnavailable } from '@/lib/vdc/placementCode'
-import { startEffectLoad } from '@/lib/effectLoad'
->>>>>>> c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
 
 type DiskConfig = {
   bus: string
@@ -184,7 +175,6 @@ export function guestOsSummaryLabel(type: string, version: string, presetId: str
   return preset && preset.type === type && preset.version === version ? `${preset.label} · ${versionLabel}` : versionLabel
 }
 
-<<<<<<< HEAD
 // Least-loaded online node. Score = cpuPct + 1.5*memPct, RAM weighted higher
 // because it's the harder constraint at provisioning time. Falls back to the
 // first online node, then to the first node.
@@ -212,15 +202,10 @@ export function vdcNodePool(vdc: any, nodes: any[]): any[] {
  *  the vDC (the cluster route drops the shared primary storage), and its iso
  *  listing adds the ISO libraries, kept out of the disk pickers. */
 export async function loadTenantNodeStorages(connId: string, node: string): Promise<any[]> {
-||||||| parent of c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
-export async function loadTenantNodeStorages(connId: string, node: string): Promise<any[]> {
-=======
-export async function loadTenantNodeStorages(connId: string, node: string, signal?: AbortSignal): Promise<any[]> {
->>>>>>> c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
   const base = `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/storages`
   const read = async (url: string): Promise<any[]> => {
     try {
-      const res = await fetch(url, { signal })
+      const res = await fetch(url)
       if (!res.ok) return []
       const json = await res.json()
       return Array.isArray(json?.data) ? json.data : []
@@ -386,21 +371,11 @@ function CreateVmDialog({
     setVmidError(null)
   }
 
-  // Loads the dialog starts from a handler (node or vDC picked, VM ID
-  // regenerated) hang on the open dialog's signal: closing it aborts them.
-  const dialogSignal = React.useRef<AbortSignal | undefined>(undefined)
-  const nextVmidAsk = React.useRef(0)
-
-  // Load next VMID from the Proxmox cluster API. Only the answer to the
-  // latest ask counts: a cluster left behind must not set its VM ID.
+  // Load next VMID from the Proxmox cluster API
   const loadNextVmid = async (connId: string) => {
-    const signal = dialogSignal.current
-    const ask = ++nextVmidAsk.current
-    const stale = () => signal?.aborted || ask !== nextVmidAsk.current
     try {
-      const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/cluster/nextid`, { signal })
+      const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/cluster/nextid`)
       const json = await res.json().catch(() => null)
-      if (stale()) return
       if (res.ok && json?.data) {
         setVmid(String(json.data))
         setVmidError(null)
@@ -414,23 +389,19 @@ function CreateVmDialog({
         return
       }
     } catch (e) {
-      if (stale()) return
       console.error('Error loading next VMID from API:', e)
     }
     fallbackNextVmid()
   }
 
   // Load bridges from node via network-choices endpoint
-  const loadBridges = async (connId: string, node: string, signal?: AbortSignal) => {
+  const loadBridges = async (connId: string, node: string) => {
     try {
       const res = await fetch(
-        `/api/v1/connections/${encodeURIComponent(connId)}/network-choices?node=${encodeURIComponent(node)}`,
-        { signal },
+        `/api/v1/connections/${encodeURIComponent(connId)}/network-choices?node=${encodeURIComponent(node)}`
       )
-      if (signal?.aborted) return
       if (res.ok) {
         const json = await res.json()
-        if (signal?.aborted) return
         // Natural order, bridges then VNets then shared bridges (#195).
         const choices = sortNetworkChoices(Array.isArray(json.data) ? json.data : [])
         const bridgeList = choices.map((c: any) => ({
@@ -455,7 +426,6 @@ function CreateVmDialog({
         ))
       }
     } catch (e) {
-      if (signal?.aborted) return
       console.error('Error loading bridges:', e)
       setBridges([])
     }
@@ -463,16 +433,13 @@ function CreateVmDialog({
 
   // Charge les modèles CPU custom du cluster (cpu-models.conf) pour le Select
   // CPU Type, sinon impossible de créer une VM avec un modèle custom (#665)
-  const loadCustomCpuModels = async (connId: string, node: string, signal?: AbortSignal) => {
+  const loadCustomCpuModels = async (connId: string, node: string) => {
     try {
       const res = await fetch(
-        `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/cpu-models`,
-        { signal },
+        `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/cpu-models`
       )
-      if (signal?.aborted) return
       if (res.ok) {
         const json = await res.json()
-        if (signal?.aborted) return
         setCustomCpuModels(extractCustomCpuModels(json?.data))
         const p = json?.policy
         setCpuPolicy(p && typeof p === 'object'
@@ -487,7 +454,6 @@ function CreateVmDialog({
       setCustomCpuModels([])
       setCpuPolicy(null)
     } catch {
-      if (signal?.aborted) return
       setCustomCpuModels([])
       setCpuPolicy(null)
     }
@@ -495,17 +461,14 @@ function CreateVmDialog({
   const cpuAdvancedHidden = cpuPolicy?.advanced === false
 
   // Versioned machine types of the node's QEMU build, to pin one (#1194)
-  const loadMachineVersions = async (connId: string, node: string, signal?: AbortSignal) => {
+  const loadMachineVersions = async (connId: string, node: string) => {
     try {
       const res = await fetch(
-        `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/machines`,
-        { signal },
+        `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/machines`
       )
       const json = res.ok ? await res.json() : null
-      if (signal?.aborted) return
       setMachineVersions(Array.isArray(json?.data) ? json.data : [])
     } catch {
-      if (signal?.aborted) return
       setMachineVersions([])
     }
   }
@@ -630,26 +593,23 @@ function CreateVmDialog({
     })
   }
 
-  // Reset form when dialog opens. Its signal is the dialog's: closing the
-  // dialog aborts every load still running for it.
+  // Reset form when dialog opens
   useEffect(() => {
-    if (!open) return
-    setActiveTab(0)
-    setError(null)
-    setSelectedNodeValue('')
-    setResolvedNode('')
-    setSelectedConnection('')
-    setPendingClusterSelect(null)
-    setDisks([createDefaultDisk()])
-    setNics([createDefaultNic()])
-    setExpandedNics(new Set([0]))
-    setNoNetwork(false)
-    setBlankVdcs([])
-    setTenantVdcId('')
-    return startEffectLoad(signal => {
-      dialogSignal.current = signal
-      return loadAllData(signal)
-    })
+    if (open) {
+      setActiveTab(0)
+      setError(null)
+      setSelectedNodeValue('')
+      setResolvedNode('')
+      setSelectedConnection('')
+      setPendingClusterSelect(null)
+      setDisks([createDefaultDisk()])
+      setNics([createDefaultNic()])
+      setExpandedNics(new Set([0]))
+      setNoNetwork(false)
+      setBlankVdcs([])
+      setTenantVdcId('')
+      void loadAllData()
+    }
   }, [open])
 
   // Clear a stale server-side error (e.g. previous 409 "Quota exceeded") as
@@ -660,29 +620,27 @@ function CreateVmDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cpuSockets, cpuCores, memorySize, disks, nics])
 
-  // Charger les storages quand un node est sélectionné. Each node load drops
-  // its answer once the node changes or the dialog closes (startEffectLoad).
+  // Charger les storages quand un node est sélectionné
   useEffect(() => {
-    if (!open || !selectedConnection || !resolvedNode) return
-    return startEffectLoad(signal => loadStorages(selectedConnection, signal))
-  }, [open, selectedConnection, resolvedNode])
+    if (selectedConnection && resolvedNode) {
+      void loadStorages(selectedConnection)
+    }
+  }, [selectedConnection, resolvedNode])
 
   // Charger les bridges quand un node est sélectionné
   useEffect(() => {
-    if (!open || !selectedConnection || !resolvedNode) return
-    return startEffectLoad(signal => loadBridges(selectedConnection, resolvedNode, signal))
-  }, [open, selectedConnection, resolvedNode])
+    if (selectedConnection && resolvedNode) {
+      void loadBridges(selectedConnection, resolvedNode)
+    }
+  }, [selectedConnection, resolvedNode])
 
   // Charger les modèles CPU custom quand un node est sélectionné
   useEffect(() => {
-    if (!open || !selectedConnection || !resolvedNode) return
-    return startEffectLoad(async signal => {
-      await Promise.all([
-        loadCustomCpuModels(selectedConnection, resolvedNode, signal),
-        loadMachineVersions(selectedConnection, resolvedNode, signal),
-      ])
-    })
-  }, [open, selectedConnection, resolvedNode])
+    if (selectedConnection && resolvedNode) {
+      void loadCustomCpuModels(selectedConnection, resolvedNode)
+      void loadMachineVersions(selectedConnection, resolvedNode)
+    }
+  }, [selectedConnection, resolvedNode])
 
   // Charger le quota+usage du vDC du tenant pour la connexion sélectionnée.
   // Super admin → /api/v1/vdcs renvoie [] (pas de vDC sur le provider tenant),
@@ -693,17 +651,17 @@ function CreateVmDialog({
       setVdcUsage(null)
       return
     }
-    return startEffectLoad(async signal => {
+    let cancelled = false
+    void (async () => {
       try {
-        const res = await fetch('/api/v1/vdcs', { signal })
-        if (signal.aborted) return
-        if (!res.ok) { setVdcQuota(null); setVdcUsage(null); return }
+        const res = await fetch('/api/v1/vdcs')
+        if (!res.ok) { if (!cancelled) { setVdcQuota(null); setVdcUsage(null) } ; return }
         const json = await res.json()
         const vdcs: any[] = Array.isArray(json?.data) ? json.data : []
         const match = tenantVdcId
           ? vdcs.find(v => v.id === tenantVdcId)
           : vdcs.find(v => v.connectionId === selectedConnection || v.connection_id === selectedConnection)
-        if (signal.aborted) return
+        if (cancelled) return
         if (match?.quota) {
           setVdcQuota({
             maxVcpus: match.quota.maxVcpus ?? null,
@@ -722,9 +680,10 @@ function CreateVmDialog({
           setVdcUsage(null)
         }
       } catch {
-        if (!signal.aborted) { setVdcQuota(null); setVdcUsage(null) }
+        if (!cancelled) { setVdcQuota(null); setVdcUsage(null) }
       }
-    })
+    })()
+    return () => { cancelled = true }
   }, [open, selectedConnection, tenantVdcId])
 
   // Charger les pools de ressources quand la connexion change
@@ -735,11 +694,10 @@ function CreateVmDialog({
       return
     }
 
-    const loadPools = async (signal: AbortSignal) => {
+    const loadPools = async () => {
       try {
-        const res = await fetch(`/api/v1/connections/${encodeURIComponent(selectedConnection)}/pools`, { signal })
+        const res = await fetch(`/api/v1/connections/${encodeURIComponent(selectedConnection)}/pools`)
         const json = await res.json()
-        if (signal.aborted) return
 
         if (json.data && Array.isArray(json.data)) {
           setPools(json.data.map((p: any) => ({ poolid: p.poolid, comment: p.comment })))
@@ -751,21 +709,21 @@ function CreateVmDialog({
           if (json.restricted && json.data.length === 1) setResourcePool(json.data[0].poolid)
         }
       } catch (e) {
-        if (signal.aborted) return
         console.error('Error loading pools:', e)
         setPools([])
         setPoolsRestricted(false)
       }
     }
 
-    return startEffectLoad(loadPools)
+    void loadPools()
   }, [open, selectedConnection])
 
   // Charger les ISOs quand un storage ISO est sélectionné
   useEffect(() => {
-    if (!open || !selectedConnection || !isoStorage || !resolvedNode) return
-    return startEffectLoad(signal => loadIsoImages(selectedConnection, resolvedNode, isoStorage, signal))
-  }, [open, selectedConnection, resolvedNode, isoStorage])
+    if (selectedConnection && isoStorage && resolvedNode) {
+      void loadIsoImages(selectedConnection, resolvedNode, isoStorage)
+    }
+  }, [selectedConnection, resolvedNode, isoStorage])
 
   // Valider le VMID quand il change
   const handleVmidChange = (value: string) => {
@@ -824,9 +782,7 @@ return
   }
 
   // Charger toutes les connexions et tous leurs nodes
-  // Effect loaders take the effect's `signal` (startEffectLoad): once the
-  // dialog closes or the selection changes, a late answer writes nothing.
-  const loadAllData = async (signal?: AbortSignal) => {
+  const loadAllData = async () => {
     setLoadingData(true)
 
     try {
@@ -834,9 +790,8 @@ return
       // includeGuestScoped: a tag/pool scoped user is absent from the plain
       // connection list, which would leave the Node picker empty and block the
       // wizard on its first tab (issue #262).
-      const connRes = await fetch('/api/v1/connections?type=pve&includeGuestScoped=1', { signal })
+      const connRes = await fetch('/api/v1/connections?type=pve&includeGuestScoped=1')
       const connJson = await connRes.json()
-      if (signal?.aborted) return
       const connectionsList = connJson.data || []
 
       setConnections(connectionsList)
@@ -847,7 +802,7 @@ return
       await Promise.all(
         connectionsList.map(async (conn: any) => {
           try {
-            const nodesRes = await fetch(`/api/v1/connections/${encodeURIComponent(conn.id)}/nodes`, { signal })
+            const nodesRes = await fetch(`/api/v1/connections/${encodeURIComponent(conn.id)}/nodes`)
             const nodesJson = await nodesRes.json()
             const nodesList = nodesJson.data || []
 
@@ -869,7 +824,6 @@ return
         })
       )
 
-      if (signal?.aborted) return
       setNodes(allNodes)
 
       // 3. Sélectionner le node par défaut. For tenants we always go through
@@ -880,9 +834,8 @@ return
           // Tenant: the VM goes in one of its vDCs open to blank VMs (#1171),
           // the context vDC or the hinted cluster's first, on its least-loaded
           // node. No such vDC leaves the wizard without a target.
-          const vdcsRes = await fetch('/api/v1/vdcs', { signal })
+          const vdcsRes = await fetch('/api/v1/vdcs')
           const vdcsJson = vdcsRes.ok ? await vdcsRes.json() : null
-          if (signal?.aborted) return
           const eligible = blankVmVdcs(Array.isArray(vdcsJson?.data) ? vdcsJson.data : [], readVdcContextCookie())
           setBlankVdcs(eligible)
           const target = (defaultConnId && eligible.find(v => (v.connectionId ?? v.connection_id) === defaultConnId)) || eligible[0]
@@ -915,81 +868,26 @@ return
       }
 
     } catch (e) {
-      if (!signal?.aborted) console.error('Error loading data:', e)
+      console.error('Error loading data:', e)
     } finally {
-      if (!signal?.aborted) setLoadingData(false)
+      setLoadingData(false)
     }
   }
 
-<<<<<<< HEAD
   // vDC tenant (#1171): the VM goes in the picked vDC, on its least-loaded node.
   const placeInVdc = (vdc: any, pool: any[]) => {
-||||||| parent of c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
-  const placementAsk = React.useRef(0)
-  // vDC tenant (#1171): the VM goes in the picked vDC, on the host the server
-  // picks for it (lib/vdc/placement). No host available leaves the wizard
-  // without a node, which the warning below explains.
-  const placeInVdc = async (vdc: any) => {
-    const connId = vdc.connectionId ?? vdc.connection_id ?? ''
-    // Only the answer to the latest ask counts: a vDC left behind must not
-    // put its host under the vDC shown.
-    const ask = ++placementAsk.current
-=======
-  const placementAsk = React.useRef(0)
-  // vDC tenant (#1171): the VM goes in the picked vDC, on the host the server
-  // picks for it (lib/vdc/placement). No host available leaves the wizard
-  // without a node, which the warning below explains.
-  const placeInVdc = async (vdc: any) => {
-    const connId = vdc.connectionId ?? vdc.connection_id ?? ''
-    // Only the answer to the latest ask counts: a vDC left behind must not
-    // put its host under the vDC shown.
-    const ask = ++placementAsk.current
-    const signal = dialogSignal.current
->>>>>>> c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
     setTenantVdcId(vdc.id)
-<<<<<<< HEAD
     const target = pickBestNode(vdcNodePool(vdc, pool))
     if (!target) {
       setSelectedNodeValue('')
       setResolvedNode('')
       setSelectedConnection(vdc.connectionId ?? vdc.connection_id ?? '')
       return
-||||||| parent of c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
-    setSelectedConnection(connId)
-    let node = ''
-    try {
-      const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/vdc-placement`)
-      const json = res.ok ? await res.json() : null
-      node = typeof json?.data?.node === 'string' ? json.data.node : ''
-    } catch {
-      node = ''
-=======
-    setSelectedConnection(connId)
-    let node = ''
-    try {
-      const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/vdc-placement`, { signal })
-      const json = res.ok ? await res.json() : null
-      node = typeof json?.data?.node === 'string' ? json.data.node : ''
-    } catch {
-      node = ''
->>>>>>> c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
     }
-<<<<<<< HEAD
     setSelectedNodeValue(target.node)
     setResolvedNode(target.node)
     setSelectedConnection(target.connId)
     void loadNextVmid(target.connId)
-||||||| parent of c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
-    if (ask !== placementAsk.current) return
-    setSelectedNodeValue(node)
-    setResolvedNode(node)
-    if (node) void loadNextVmid(connId)
-=======
-    if (signal?.aborted || ask !== placementAsk.current) return
-    setSelectedNodeValue(node)
-    setResolvedNode(node)
-    if (node) void loadNextVmid(connId)
->>>>>>> c7ed5ff9d (Create VM dialog: closing it cancels its loads, and test dates carry a time zone (#1543))
   }
 
   const handleTenantVdcChange = (vdcId: string) => {
@@ -1102,17 +1000,16 @@ return
     }
   }
 
-  const loadStorages = async (connId: string, signal?: AbortSignal) => {
+  const loadStorages = async (connId: string) => {
     try {
       let allStorages: any[]
       if (hideNodePicker) {
-        allStorages = await loadTenantNodeStorages(connId, resolvedNode, signal)
+        allStorages = await loadTenantNodeStorages(connId, resolvedNode)
       } else {
-        const storagesRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/storage`, { signal })
+        const storagesRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/storage`)
         const storagesJson = await storagesRes.json()
         allStorages = storagesJson.data || []
       }
-      if (signal?.aborted) return
       setStorages(allStorages)
 
       // Auto-select defaults from filtered storages (only shared + local for resolvedNode)
@@ -1144,25 +1041,22 @@ return
         })
       }
     } catch (e) {
-      if (!signal?.aborted) console.error('Error loading storages:', e)
+      console.error('Error loading storages:', e)
     }
   }
 
-  const loadIsoImages = async (connId: string, node: string, storage: string, signal?: AbortSignal) => {
+  const loadIsoImages = async (connId: string, node: string, storage: string) => {
     try {
       const res = await fetch(
-        `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/storage/${encodeURIComponent(storage)}/content?content=iso`,
-        { signal },
+        `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/storage/${encodeURIComponent(storage)}/content?content=iso`
       )
 
       if (res.ok) {
         const json = await res.json()
-        if (signal?.aborted) return
 
         setIsoImages(json.data || [])
       }
     } catch (e) {
-      if (signal?.aborted) return
       // API might not exist, fallback to empty
       setIsoImages([])
     }

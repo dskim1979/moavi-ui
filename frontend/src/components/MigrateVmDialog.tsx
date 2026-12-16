@@ -718,111 +718,11 @@ export function MigrateVmDialog({
       // Load source node storages to determine which are shared
       const sharedStorages = new Set<string>()
       try {
-<<<<<<< HEAD
-        let configRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/guests/${vmType}/${encodeURIComponent(currentNode)}/${encodeURIComponent(vmid)}/config`)
-        
-        if (!configRes.ok) {
-          setVmDisks([])
-          return
-        }
-        
-        const configJson = await configRes.json()
-        const config = configJson.data || {}
-        
-        const foundDisks: LocalDiskInfo[] = []
-        const diskPatterns = vmType === 'qemu' 
-          ? /^(scsi|virtio|ide|sata|efidisk|tpmstate)\d+$/
-          : /^(rootfs|mp\d+)$/
-        
-        // Load source node storages to determine which are shared
-        const sharedStorages = new Set<string>()
-        try {
-          const storagesRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(currentNode)}/storages`)
-          if (storagesRes.ok) {
-            const storagesJson = await storagesRes.json()
-            for (const s of (storagesJson.data || [])) {
-              if (isSharedStorage(s)) sharedStorages.add(s.storage)
-            }
-          }
-        } catch {}
-
-        for (const [key, value] of Object.entries(config)) {
-          // A CD-ROM drive (ISO or empty) holds no guest disk: never offer to move it.
-          if (diskPatterns.test(key) && typeof value === 'string' && !/(^|,)media=cdrom(,|$)/.test(value)) {
-            const diskStr = value as string
-            const storageMatch = diskStr.match(/^([^:]+):/)
-
-            if (storageMatch) {
-              const storageName = storageMatch[1]
-              const sizeGB = pveDriveSize(diskStr) / GIB
-
-              const formatMatch = diskStr.match(/\.(qcow2|raw|vmdk)/)
-              const isLocal = !sharedStorages.has(storageName)
-
-              foundDisks.push({
-                id: key,
-                storage: storageName,
-                size: sizeGB,
-                format: formatMatch ? formatMatch[1] : undefined,
-                isLocal
-              })
-            }
-||||||| parent of 9b151815f (Migrate dialog: a late answer no longer replaces the target node's storages (#1538))
-        let configRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/guests/${vmType}/${encodeURIComponent(currentNode)}/${encodeURIComponent(vmid)}/config`)
-        
-        if (!configRes.ok) {
-          setVmDisks([])
-          return
-        }
-        
-        const configJson = await configRes.json()
-        const config = configJson.data || {}
-        
-        const foundDisks: LocalDiskInfo[] = []
-        const diskPatterns = vmType === 'qemu' 
-          ? /^(scsi|virtio|ide|sata|efidisk|tpmstate)\d+$/
-          : /^(rootfs|mp\d+)$/
-        
-        // Load source node storages to determine which are shared
-        const sharedStorages = new Set<string>()
-        try {
-          const storagesRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(currentNode)}/storages`)
-          if (storagesRes.ok) {
-            const storagesJson = await storagesRes.json()
-            for (const s of (storagesJson.data || [])) {
-              if (isSharedStorage(s)) sharedStorages.add(s.storage)
-            }
-          }
-        } catch {}
-
-        for (const [key, value] of Object.entries(config)) {
-          // A CD-ROM drive (ISO or empty) holds no guest disk: never offer to move it.
-          if (diskPatterns.test(key) && typeof value === 'string' && !/(^|,)media=cdrom(,|$)/.test(value)) {
-            const diskStr = value as string
-            const storageMatch = /^([^:]+):/.exec(diskStr)
-
-            if (storageMatch) {
-              const storageName = storageMatch[1]
-              const sizeGB = pveDriveSize(diskStr) / GIB
-
-              const formatMatch = /\.(qcow2|raw|vmdk)/.exec(diskStr)
-              const isLocal = !sharedStorages.has(storageName)
-
-              foundDisks.push({
-                id: key,
-                storage: storageName,
-                size: sizeGB,
-                format: formatMatch ? formatMatch[1] : undefined,
-                isLocal
-              })
-            }
-=======
         const storagesRes = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(currentNode)}/storages`, { signal })
         if (storagesRes.ok) {
           const storagesJson = await storagesRes.json()
           for (const s of (storagesJson.data || [])) {
             if (isSharedStorage(s)) sharedStorages.add(s.storage)
->>>>>>> 9b151815f (Migrate dialog: a late answer no longer replaces the target node's storages (#1538))
           }
         }
       } catch {}

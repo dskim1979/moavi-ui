@@ -125,3 +125,36 @@ describe('GET /api/v1/license/status hides the pairing secrets from non-admins',
     expect(checkPermissionMock).not.toHaveBeenCalled()
   })
 })
+
+// 고객 테넌트에게 고객명·사용량·설치본 정보가 나가지 않는지 (MOAVI)
+describe('GET /api/v1/license/status for a customer tenant', () => {
+  const answer = {
+    licensed: true, edition: 'enterprise', features: ['drs'], options: [], expired: false, expires_at: '2027-01-01',
+    moavi_engine: true, customer_name: '고객사', instance_id: 'inst-1', license_id: 'lic-1', usage: { nodes: 4 },
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 })))
+  })
+
+  it('answers only what the interface needs', async () => {
+    requireProviderTenantMock.mockResolvedValue(new Response(null, { status: 403 }))
+    const body = await (await GET()).json()
+    expect(body).toEqual({
+      licensed: true, edition: 'enterprise', features: ['drs'], options: [], expired: false, expires_at: '2027-01-01',
+      moavi_engine: true, connection: null, offline: false,
+    })
+  })
+
+  it('hides them too when the tenant cannot be told', async () => {
+    requireProviderTenantMock.mockRejectedValue(new Error('no session'))
+    const body = await (await GET()).json()
+    expect(body.customer_name).toBeUndefined()
+    expect(body.licensed).toBe(true)
+  })
+
+  it('leaves the provider side whole', async () => {
+    const body = await (await GET()).json()
+    expect(body).toMatchObject({ customer_name: '고객사', usage: { nodes: 4 } })
+  })
+})

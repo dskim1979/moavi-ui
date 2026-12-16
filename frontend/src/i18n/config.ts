@@ -18,7 +18,7 @@ const leaked = locales.filter(loc => UNREBRANDED_LOCALES.includes(loc))
 if (leaked.length > 0) {
   throw new Error(
     `[i18n] 리브랜드되지 않은 언어가 활성 목록에 있습니다: ${leaked.join(', ')}. ` +
-      `src/messages/ 의 해당 파일에서 ProxCenter 문구(특히 proxcenter.io, /opt/proxcenter)를 ` +
+      `src/messages/ 의 해당 파일에서 원제작자 제품 문구(특히 proxcenter.io, /opt/proxcenter)를 ` +
       `MOAVI 로 교체한 뒤 src/i18n/config.ts 의 UNREBRANDED_LOCALES 에서 제거하세요.`,
   )
 }

@@ -45,6 +45,20 @@ async function withVisibleConnection(data: any): Promise<any> {
   return { ...data, connection: visible }
 }
 
+// MOAVI: 고객 테넌트에게는 화면이 쓰는 값만 — 고객명·사용량·설치본 ID·라이선스 ID 는 관리(provider) 쪽만 봄
+//  (ProxCenter v1.6.0 의 같은 보안 수정을 MOAVI 엔진 응답에 맞춰 반영)
+const TENANT_FIELDS = [
+  "licensed", "edition", "features", "options", "expired", "expires_at", "days_remaining", "expiration_warn", "is_nfr", "moavi_engine",
+]
+
+async function forCaller(data: any): Promise<any> {
+  if (!data || typeof data !== "object") return data
+  const refused = await requireProviderTenant().catch(() => true)
+  if (!refused) return data
+
+  return Object.fromEntries(TENANT_FIELDS.filter(key => key in data).map(key => [key, data[key]]))
+}
+
 export async function GET() {
   const offline = isOfflineMode()
 
@@ -66,7 +80,7 @@ export async function GET() {
     // MOAVI: 원제작자 포털 연결 정보는 화면에 주지 않음 → 연결 버튼·상태·파트너 숨김 (MOAVI_LICENSE_PORTAL=1 이면 원래대로)
     //  엔진 응답의 moavi_engine(true = MOAVI 엔진)은 data 를 그대로 펼쳐 화면(LicenseContext)까지 감
     const moaviConnection = process.env.MOAVI_LICENSE_PORTAL === "1" ? {} : { connection: null }
-    return NextResponse.json({ ...(await withVisibleConnection(data)), ...moaviConnection, offline })
+    return NextResponse.json({ ...(await forCaller(await withVisibleConnection(data))), ...moaviConnection, offline })
   } catch (e: any) {
     // Return default community license when orchestrator is unavailable (silent)
     if (e?.message?.includes('ECONNREFUSED') ||

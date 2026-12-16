@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/UI-AGPL--3.0-1668E3" alt="UI License: AGPL-3.0">
   <img src="https://img.shields.io/badge/Engine-Commercial-0A2A66" alt="Engine License: Commercial">
   <a href="https://github.com/dskim1979/moavi-ui/actions/workflows/moavi-images.yml"><img src="https://github.com/dskim1979/moavi-ui/actions/workflows/moavi-images.yml/badge.svg" alt="MOAVI images"></a>
+  <a href="https://dskim1979.github.io/moavi-ui/"><img src="https://img.shields.io/badge/%EB%A7%A4%EB%89%B4%EC%96%BC-Online-1668E3" alt="온라인 매뉴얼"></a>
 </p>
 
 ---
@@ -51,7 +52,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등) 상태, UPS(SNMP), 노드 디스크 수명·SMART, VM 상태 점검(예기치 않은 종료 감지) |
 | 스토리지 | SAN 공유 스토리지 마법사, Pure Storage(FlashArray·FlashBlade) 연동 |
 | 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 통합 인벤토리(호스트·VM 사용량, 전원·스냅샷, vCenter 경보), 이관·복제 현황 |
-| Proxmox 로 복제·DR | VMware·XCP-ng VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 장애 시 켜기·이관으로 전환, 사이트 복구의 보호 그룹·테스트 VM·예약 DR 훈련·운영으로 전환, 대시보드 위젯 |
+| Proxmox 로 복제·DR | VMware·XCP-ng VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 장애 시 켜기·이관으로 전환, 사이트 복구의 복제 작업·테스트 VM·예약 DR 훈련·운영으로 전환, 대시보드 위젯 |
 | 관리 서버 이중화 | 2대 액티브-스탠바이 — DB 실시간 복제·가상 IP·자동 전환 (설정 > 플랫폼, `install/ha`) |
 | 백업 | 백업 콘솔(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 미리 읽기 |
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 |
@@ -77,7 +78,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | **다른 하이퍼바이저 통합** | VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 를 Proxmox VE 와 같은 인벤토리 트리에서 — 호스트·VM 사용량, 전원·스냅샷 관리, vCenter 경보를 MOAVI 알림으로 |
 | 마이그레이션 | VMware·Hyper-V·Nutanix·XCP-ng → Proxmox VE 이관 (웜 마이그레이션 포함), **이관·복제 현황** 화면(진행 단계·확인 필요·최근 기록), 작업 센터에서 복제 따로 표시 |
 | **Proxmox 로 복제 · DR** | VMware·XCP-ng VM 은 그대로 운영하고 Proxmox 에 예비본을 예약 복제(매일·매주·N시간마다, 변경분만) — 장애 시 원본 없이 켜기, 그대로 이관으로 전환. 별도 백업·복제 솔루션 없이 DR·개발·테스트 환경 |
-| **사이트 복구 · DR 훈련** | 사이트 복구 > 다른 하이퍼바이저 보호 — 보호 그룹(켜는 순서·간격), **테스트 VM**(복제는 계속, 새 MAC, 격리망·VLAN, IP·호스트 이름 바꾸기, 자동 삭제), **운영으로 전환**, **예약 DR 훈련**(매주·매월 → 부팅·게스트 에이전트 확인 → 보고서 → 정리), 그룹 복구. ZFS·LVM-thin·Ceph 는 저장소 스냅샷으로 즉시, thick·공유 LVM 은 전체 복사. 대시보드 '다른 하이퍼바이저 DR' 위젯 |
+| **사이트 복구 · DR 훈련** | 사이트 복구 > VMware → Proxmox DR — **복제 작업**(복제 정책: 예약·RPO 목표·메일, 복제 대상: VM 과 켜는 순서·간격, VM 별 진행률·속도·남은 시간), **테스트 VM**(복제는 계속, 새 MAC, 격리망·VLAN, IP·호스트 이름 바꾸기, 자동 삭제), **운영으로 전환**, **예약 DR 훈련**(매주·매월 → 부팅·게스트 에이전트 확인 → 보고서 → 정리), 그룹 복구. ZFS·LVM-thin·Ceph 는 저장소 스냅샷으로 즉시, thick·공유 LVM 은 전체 복사. 대시보드 '다른 하이퍼바이저 DR' 위젯 |
 | **자원 분석 · 사이징 보고서** | 1분 단위 실측으로 평균에 묻히는 최대 부하까지 — 언제 가장 바빴는지, 그때 부하를 만든 VM, 평균·중앙값·p95·최대 비교, 필요한 CPU·메모리·노드 수(N+1)를 판단 지표와 함께. 한글·PDF·워드·엑셀 |
 | 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구(Ceph 클러스터 간 복제) |
 | **관리 서버 이중화** | MOAVI 관리 서버 2대 액티브-스탠바이 — 대기 서버 1대와 가상 IP 1개, DB 실시간 복제, 주 서버가 멈추면 약 1분 안에 자동 전환 |
@@ -113,7 +114,7 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | 네트워크 보안 — 마이크로세그멘테이션·방화벽, sFlow 트래픽 분석, 방화벽 로그 전달 | | | ✓ |
 | 재해 복구 — 사이트 복구(클러스터 간 Ceph 복제·장애 조치) | | | ✓ |
 | Proxmox 로 복제 — VMware·XCP-ng VM 을 그대로 두고 Proxmox 에 예비본(예약 복제·장애 시 켜기·이관으로 전환) | | | ✓ |
-| 다른 하이퍼바이저 DR — 보호 그룹·테스트 VM·운영으로 전환·예약 DR 훈련·그룹 복구, 대시보드 위젯 | | | ✓ |
+| 다른 하이퍼바이저 DR — 복제 작업·테스트 VM·운영으로 전환·예약 DR 훈련·그룹 복구, 대시보드 위젯 | | | ✓ |
 | AI 운영 도우미·AI 정기 점검·AI 작업, 예측 경보, 승인형 VM 배포 | | | ✓ |
 | 멀티테넌트(MSP), 컴플라이언스, syslog 전달, 화이트 라벨, API 토큰·서비스 계정 | | | ✓ |
 | 관리 서버 이중화 — 2대 액티브-스탠바이(DB 실시간 복제·가상 IP·자동 전환) | | | 추가 옵션 |
@@ -256,8 +257,11 @@ npx vitest run            # 테스트
 
 ## 문서
 
+**온라인 매뉴얼: https://dskim1979.github.io/moavi-ui/** — 설치부터 화면별 사용법·문제 해결까지 (원고는 [`moavi/docs`](moavi/docs/index.md), 인터넷이 없으면 이 Markdown 을 그대로 읽어도 됩니다)
+
 | 문서 | 내용 |
 |---|---|
+| [MOAVI 사용자 매뉴얼](moavi/docs/index.md) | 설치·첫 설정·판과 라이선스·화면별 사용법·문제 해결 |
 | [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 자체 개발 기능, 구성과 라이선스 |
 | [설치 안내](install/README.md) | 설치·업그레이드·HTTPS·프록시·격리망 |
 | [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md) | 서버 사양, 인바운드·아웃바운드 포트 |

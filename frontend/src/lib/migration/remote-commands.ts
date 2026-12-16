@@ -253,7 +253,7 @@ export function detachedScriptCommand(scriptPath: string): string {
 /** File name prefix of the vmkfstools clones a migration job creates on an ESXi datastore. */
 export function esxiCloneNamePrefix(jobId: string): string {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) throw new Error(`Invalid job id: ${JSON.stringify(jobId)}`)
-  return `.proxcenter-clone-${jobId}-`
+  return `.moavi-clone-${jobId}-`
 }
 
 /**

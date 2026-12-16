@@ -5,12 +5,8 @@ import { prisma } from "@/lib/db/prisma"
 import { checkVddkPreflight, type VddkPreflightResult } from "./vddk-preflight"
 import { formatSshEndpoint } from "@/lib/ssh/node-endpoint-core"
 import { BROADCOM_DEFAULT_LIBDIR, libdirError, OPENVDDK_DEFAULT_LIBDIR, OPENVDDK_KIT, OPENVDDK_KIT_URL } from "./vddk-library"
-<<<<<<< HEAD
 import { MOAVI_APT_FNS } from "../moavi-apt" // MOAVI: 깨진 패키지에 막히지 않는 설치
-||||||| parent of e84910b25 (Sonar: clear the security, reliability and blocker issues (#1479))
-=======
 import { stripTrailing } from "@/utils/string"
->>>>>>> e84910b25 (Sonar: clear the security, reliability and blocker issues (#1479))
 
 // Automated warm-migration node provisioning: installs the whole warm runtime
 // (nbdkit, its VDDK plugin, nbd-client, OpenVDDK, the nbd kernel module) on a
