@@ -96,7 +96,7 @@ export default function FirewallDialogs({
 }: FirewallDialogsProps) {
   const theme = useTheme()
   const t = useTranslations()
-  const typeLabel = directionLabel || 'Type'
+  const typeLabel = directionLabel || t('firewall.direction')
 
   // PVE refuses a port without a protocol that has ports ("'dport' requires this property")
   const portWithoutProto = (r: Partial<FirewallRule> | null | undefined) =>

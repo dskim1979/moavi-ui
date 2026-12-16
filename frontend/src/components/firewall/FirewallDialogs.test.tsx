@@ -247,9 +247,9 @@ describe('FirewallDialogs — add rule dialog', () => {
     expect(screen.getAllByText('Direction').length).toBeGreaterThan(0)
   })
 
-  it('defaults the direction label to Type', () => {
+  it('defaults the direction label to the translated "direction"', () => {
     renderHarness({ addRuleOpen: true })
-    expect(screen.getAllByText('Type').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Dir').length).toBeGreaterThan(0)
   })
 
   it('submits through onAddRule and disables the button while saving', () => {
