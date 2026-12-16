@@ -33,6 +33,10 @@ import FirewallDialogs from './FirewallDialogs'
 import type { FirewallRule, SecurityGroup } from './types'
 
 const LOG_LABEL = 'Log level'
+// MOAVI: Source/Destination are wrapped in mt(), which follows the app
+// LocaleContext (absent here) and falls back to Korean.
+const SOURCE_LABEL = '출발지'
+const DEST_LABEL = '목적지'
 
 const GROUPS: SecurityGroup[] = [
   { group: 'webserver', comment: 'HTTP + HTTPS' },
@@ -216,19 +220,19 @@ describe('FirewallDialogs — add rule dialog', () => {
   it('renders plain Source/Destination text fields when no autocomplete catalogue is given', () => {
     const state = renderHarness({ addRuleOpen: true })
 
-    const source = screen.getByLabelText('Source')
+    const source = screen.getByLabelText(SOURCE_LABEL)
 
     fireEvent.change(source, { target: { value: '10.0.0.0/8' } })
     expect(state().newRule.source).toBe('10.0.0.0/8')
 
-    fireEvent.change(screen.getByLabelText('Destination'), { target: { value: 'web-front' } })
+    fireEvent.change(screen.getByLabelText(DEST_LABEL), { target: { value: 'web-front' } })
     expect(state().newRule.dest).toBe('web-front')
   })
 
   it('renders alias/ipset autocompletes when a catalogue is given, and keeps the Log level picker', () => {
     const state = renderHarness({ addRuleOpen: true, autocompleteOptions: AUTOCOMPLETE_OPTIONS })
 
-    const source = screen.getByLabelText('Source')
+    const source = screen.getByLabelText(SOURCE_LABEL)
 
     fireEvent.change(source, { target: { value: 'web' } })
     expect(state().newRule.source).toBe('web')

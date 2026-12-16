@@ -10,7 +10,7 @@ describe('licenseExcludedResponse', () => {
 
     expect(res.status).toBe(403)
     expect(await res.json()).toEqual({
-      error: 'This cluster is outside the license: ProxCenter refuses any change on it.',
+      error: 'This cluster is outside the license: MOAVI refuses any change on it.',
       code: 'CONNECTION_LICENSE_EXCLUDED',
     })
   })

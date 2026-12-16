@@ -474,7 +474,12 @@ export async function runGuestFileRestoreJob(jobId: string, ctx: RunContext): Pr
     const { body, tar } = stream
     // A stalled source must not outlive a cancel: tearing the body down
     // fails the decoding pipeline, which wakes the entry reader.
-    const onAbort = () => body.destroy(new JobCancelled())
+    // MOAVI: a body nobody reads any more (cancel during a write) would turn
+    // this error into an uncaught exception; the pipeline still sees it.
+    const onAbort = () => {
+      body.on('error', () => {})
+      body.destroy(new JobCancelled())
+    }
     signal.addEventListener('abort', onAbort, { once: true })
     try {
       const entries = readRestoreEntries(body, leaf, {

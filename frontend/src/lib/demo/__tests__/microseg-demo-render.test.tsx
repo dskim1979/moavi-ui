@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, within } from '@testing-library/react'
 import { SWRConfig } from 'swr'
 
-import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
+import { fireEvent, renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
 import DashboardTab from '@/app/(dashboard)/automation/network/components/DashboardTab'
 import MicrosegTab from '@/app/(dashboard)/automation/network/components/microseg/MicrosegTab'
 
@@ -85,6 +85,9 @@ describe('Dashboard of the network page on the demo data', () => {
     await waitFor(() => expect(screen.getByTestId('tile-would-block-value').textContent).toBe('13 flows'))
     expect(screen.getByTestId('tile-blocked-value').textContent).toBe('4 flows')
     expect(screen.getByTestId('tile-blocked').textContent).toContain('outbound from db')
+    // MOAVI: the former dashboard blocks sit in the collapsed "details" accordion; open it first.
+    fireEvent.click(within(screen.getByTestId('net-details')).getAllByRole('button')[0])
+    await waitFor(() => expect(within(screen.getByTestId('net-details')).getAllByRole('button')[0]).toHaveAttribute('aria-expanded', 'true'))
     const services = within(await screen.findByTestId('services-table')).getAllByRole('row').slice(1)
 
     expect(services.length).toBeGreaterThanOrEqual(6)

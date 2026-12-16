@@ -327,7 +327,7 @@ describe('forwardAuditEvent', () => {
     await forwardAuditEvent(evt())
 
     expect((await a.next()).toString('utf8').startsWith('<110>1 ')).toBe(true)
-    expect((await b.next()).toString('utf8')).toContain(' CEF:0|ProxCenter|')
+    expect((await b.next()).toString('utf8')).toContain(' CEF:0|MOAVI|MOAVI|')
     await waitUntil(() => getSyslogStatus().a?.sent === 1 && getSyslogStatus().b?.sent === 1, 'both counters')
     expect(Object.keys(getSyslogStatus()).sort()).toEqual(['a', 'b'])
   })

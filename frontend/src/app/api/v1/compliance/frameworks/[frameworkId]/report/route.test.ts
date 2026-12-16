@@ -19,6 +19,11 @@ const getAssetMock = vi.fn<(tenantId: string, kind: string, slot: string) => Pro
 
 // roadmap#224: the IaaS gate is covered by lib/tenant/iaasGuard.complianceRoutes.test.ts;
 // here the caller is a provider or MSP tenant.
+// MOAVI: accepted risks come from Postgres; none here
+vi.mock('@/lib/compliance/riskAcceptance', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compliance/riskAcceptance')>()),
+  listRiskAcceptances: vi.fn(async () => []),
+}))
 vi.mock('@/lib/tenant/iaasGuard', () => ({ denyIaasTenant: vi.fn(async () => null) }))
 vi.mock('@/lib/tenant', () => ({
   getSessionPrisma: async () => ({
@@ -370,10 +375,10 @@ describe('GET /api/v1/compliance/frameworks/[frameworkId]/report', () => {
       expect(html).toContain('<div class="cover-app-name">ACME Cloud</div>')
       expect(html).toContain('content: "ACME Cloud  |  Compliance Report"')
       expect(html).toContain('<title>ACME Cloud - ')
-      expect(html).not.toContain('ProxCenter')
+      expect(html).not.toContain('MOAVI')
     })
 
-    it('keeps ProxCenter when white label is off, even with a name saved', async () => {
+    it('keeps MOAVI when white label is off, even with a name saved', async () => {
       // The toggle is the master switch, as it already was for the colour.
       getSettingMock.mockResolvedValue({
         enabled: false,
@@ -383,14 +388,14 @@ describe('GET /api/v1/compliance/frameworks/[frameworkId]/report', () => {
 
       const html = await renderedHtml()
 
-      expect(html).toContain('<div class="cover-app-name">ProxCenter</div>')
+      expect(html).toContain('<div class="cover-app-name">MOAVI</div>')
       expect(html).not.toContain('ACME Cloud')
     })
 
-    it('keeps ProxCenter when branding carries no name', async () => {
+    it('keeps MOAVI when branding carries no name', async () => {
       getSettingMock.mockResolvedValue({ enabled: true, primaryColor: '#123456' })
 
-      expect(await renderedHtml()).toContain('<div class="cover-app-name">ProxCenter</div>')
+      expect(await renderedHtml()).toContain('<div class="cover-app-name">MOAVI</div>')
     })
 
     it('cannot break the stylesheet out of an operator-supplied name', async () => {

@@ -224,7 +224,7 @@ describe('allowlist contract: two assertions per route (spec D2)', () => {
       expect(RESPONSE_SCHEMAS[entry.responseSchemaRef]).toBeDefined()
     }
     const { buildOpenApiDocument } = await import('./openapi')
-    const onDisk = JSON.parse(readFileSync('public/openapi/proxcenter-public-api.json', 'utf8'))
+    const onDisk = JSON.parse(readFileSync('public/openapi/moavi-public-api.json', 'utf8'))
     expect(onDisk).toEqual(buildOpenApiDocument())
   })
 })

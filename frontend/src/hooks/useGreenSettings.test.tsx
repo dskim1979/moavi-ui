@@ -22,6 +22,6 @@ describe('useGreenSettings', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/v1/settings/green')
     expect(result.current.settings.pue).toBe(1.6)
     expect(result.current.settings.currency).toBe('USD')
-    expect(result.current.settings.co2Country).toBe('france')
+    expect(result.current.settings.co2Country).toBe('korea_ets')
   })
 })

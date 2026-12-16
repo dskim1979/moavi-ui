@@ -54,8 +54,9 @@ describe('AutoHaCard', () => {
     expect(screen.getByRole('switch')).toBeDisabled()
     expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /Sync Now/ })).toBeDisabled()
-    expect(screen.getByLabelText('Max Restart')).toBeDisabled()
-    expect(screen.getByLabelText('Max Relocate')).toBeDisabled()
+    // MOAVI: mt() 라벨은 LocaleContext 없는 시험에서 한국어로 그려짐
+    expect(screen.getByLabelText('최대 재시작')).toBeDisabled()
+    expect(screen.getByLabelText('최대 재배치')).toBeDisabled()
   })
 
   it('is editable with node.manage on the connection', async () => {
@@ -64,7 +65,7 @@ describe('AutoHaCard', () => {
     await waitFor(() => expect(screen.getByRole('switch')).toBeInTheDocument())
     expect(screen.getByRole('switch')).not.toBeDisabled()
     expect(screen.getByRole('button', { name: /Save/ })).not.toBeDisabled()
-    expect(screen.getByLabelText('Max Restart')).not.toBeDisabled()
+    expect(screen.getByLabelText('최대 재시작')).not.toBeDisabled()
   })
 
   it('a refused save keeps the stored settings on screen and toasts the reason', async () => {

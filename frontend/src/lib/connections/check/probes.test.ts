@@ -287,7 +287,7 @@ describe('probePrivileges', () => {
       status: 'warn',
       params: { privileges: 'VM.Console', path: '/vms', features: ['console'], user: 'proxcenter@pve' },
     })
-    expect(byId(items, 'privileges.node-power')?.params.command).toContain('pveum role add ProxCenter -privs "Sys.PowerMgmt"')
+    expect(byId(items, 'privileges.node-power')?.params.command).toContain('pveum role add MOAVI -privs "Sys.PowerMgmt"')
 
     // VM.Audit only at /vms, nothing at /: cluster audit fails, guest audit passes.
     const vmOnly = { '/vms': { 'VM.Audit': 1 } }

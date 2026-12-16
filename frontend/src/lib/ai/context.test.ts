@@ -75,24 +75,37 @@ function render(opts: Parameters<typeof renderAiSystemPrompt>[4] = {}, locale = 
 }
 
 describe('answer language (#686)', () => {
-  it.each([
-    ['de', 'German'],
-    ['es', 'Spanish'],
-    ['ko', 'Korean'],
-    ['zh-CN', 'Simplified Chinese'],
-  ])('asks for the answer in the caller language (%s) on the English body', (locale, language) => {
-    const prompt = render({}, locale)
+  // MOAVI offers ko and en only (i18n/config.ts `locales`); ko is the default.
+  it('asks for the answer in Korean (ko) on the English body', () => {
+    const prompt = render({}, 'ko')
 
-    expect(prompt).toContain(`Respond in ${language} concisely`)
-    expect(prompt).toContain(`written in ${language}`)
+    expect(prompt).toContain('Respond in Korean concisely')
+    expect(prompt).toContain('written in Korean')
     expect(prompt).not.toContain('Respond in English concisely')
   })
 
-  it('keeps the French body coherent for a French caller', () => {
+  it('answers in English for an English caller', () => {
+    const prompt = render({}, 'en')
+
+    expect(prompt).toContain('Respond in English concisely')
+    expect(prompt).toContain('written in English')
+  })
+
+  // A locale MOAVI does not offer (de, es, zh-CN, fr) degrades to the default
+  // locale, Korean, rather than to a language the UI never shows.
+  it.each(['de', 'es', 'zh-CN'])('falls back to Korean for a locale MOAVI does not offer (%s)', (locale) => {
+    const prompt = render({}, locale)
+
+    expect(prompt).toContain('Respond in Korean concisely')
+    expect(prompt).toContain('written in Korean')
+    expect(prompt).not.toContain('Respond in English concisely')
+  })
+
+  it('keeps the French body when asked for it, with the closing instruction on the default language', () => {
     const prompt = render({}, 'fr', 'fr')
 
     expect(prompt).toContain('Réponds en français de manière concise')
-    expect(prompt).toContain('written in French')
+    expect(prompt).toContain('written in Korean')
     expect(prompt).not.toContain('Respond in')
   })
 

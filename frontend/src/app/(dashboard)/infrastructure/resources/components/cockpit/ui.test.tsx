@@ -215,10 +215,15 @@ describe('AiPending', () => {
 })
 
 describe('Conclusion', () => {
-  it('joins the explanation and the action', () => {
-    const { container } = renderWithProviders(<Conclusion explanation="Because." action="Do this" />)
+  // MOAVI: the action sits on its own line under the explanation.
+  it('shows the explanation, then the action on its own line', () => {
+    const { container, getByText } = renderWithProviders(<Conclusion explanation="Because." action="Do this" />)
 
-    expect(container.textContent).toBe('Because. Do this')
+    expect(container.textContent).toBe('Because.Do this')
+    const action = getByText('Do this')
+
+    expect(action.tagName).toBe('DIV')
+    expect(action.textContent).toBe('Do this')
   })
 
   it('shows either part alone', () => {

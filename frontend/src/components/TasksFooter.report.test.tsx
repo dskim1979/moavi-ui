@@ -1,5 +1,5 @@
 /**
- * A background compliance report in the ProxCenter tab: a PDF icon, and once
+ * A background compliance report in the MOAVI tab: a PDF icon, and once
  * the report is ready a download button on the row (and the row itself
  * downloads on click). While it runs, nothing to download.
  */
@@ -74,7 +74,7 @@ function report(status: 'running' | 'done' | 'error') {
 function open(status: 'running' | 'done' | 'error') {
   state.tasks = [report(status)]
   const view = render(<TasksFooter defaultExpanded />)
-  fireEvent.click(screen.getByText('ProxCenter'))
+  fireEvent.click(screen.getByText('MOAVI'))
   return view
 }
 

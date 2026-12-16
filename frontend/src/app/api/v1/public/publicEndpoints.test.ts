@@ -94,7 +94,7 @@ const VIEW = {
  * "serves every registered family" loop skips them rather than being
  * weakened: the fixture's single cluster carries no `cephHealth`.
  */
-const EMPTY_ON_THIS_FIXTURE = ['proxcenter_cluster_ceph_health']
+const EMPTY_ON_THIS_FIXTURE = ['moavi_cluster_ceph_health']
 
 function tokenPrincipal(scopes: string[]) {
   return { kind: 'token', tokenId: 't', tenantId: 'default', connectionIds: null, scopes }
@@ -132,17 +132,17 @@ describe('GET /api/v1/public/metrics', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('text/plain; version=0.0.4; charset=utf-8')
     const body = await res.text()
-    expect(body).toContain('# TYPE proxcenter_node_online gauge')
-    expect(body).toContain('proxcenter_node_online{connection="PVE One",node="n1"} 1')
-    expect(body).toContain('proxcenter_node_online{connection="PVE One",node="n2"} 0')
-    expect(body).toContain('proxcenter_node_cpu_usage_ratio{connection="PVE One",node="n1"} 0.25')
-    expect(body).toContain('proxcenter_node_mem_usage_ratio{connection="PVE One",node="n1"} 0.25')
-    expect(body).toContain('proxcenter_vm_status{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu"} 1')
-    expect(body).toContain('proxcenter_vm_cpu_usage_ratio{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu"} 0.5')
-    expect(body).toContain('proxcenter_vm_agent_enabled{connection="PVE One",node="n1",vmid="100",name="web-01"} 1')
+    expect(body).toContain('# TYPE moavi_node_online gauge')
+    expect(body).toContain('moavi_node_online{connection="PVE One",node="n1"} 1')
+    expect(body).toContain('moavi_node_online{connection="PVE One",node="n2"} 0')
+    expect(body).toContain('moavi_node_cpu_usage_ratio{connection="PVE One",node="n1"} 0.25')
+    expect(body).toContain('moavi_node_mem_usage_ratio{connection="PVE One",node="n1"} 0.25')
+    expect(body).toContain('moavi_vm_status{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu"} 1')
+    expect(body).toContain('moavi_vm_cpu_usage_ratio{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu"} 0.5')
+    expect(body).toContain('moavi_vm_agent_enabled{connection="PVE One",node="n1",vmid="100",name="web-01"} 1')
     // #925: the ONE authorised label break. node, name and type are added so
     // the offenders table can name a guest without a group_left join.
-    expect(body).toContain('proxcenter_backup_age_seconds{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu",datastore="ds"} 3600')
+    expect(body).toContain('moavi_backup_age_seconds{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu",datastore="ds"} 3600')
     // D12: the backup family, once allowed, must still forward nonBlocking
     // so a scrape never blocks on a cold PBS cache.
     expect(buildFleetBackupFreshnessMock).toHaveBeenCalledWith(expect.objectContaining({ nonBlocking: true }))
@@ -152,9 +152,9 @@ describe('GET /api/v1/public/metrics', () => {
     currentPrincipal.value = tokenPrincipal(['vms:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_vm_status')
-    expect(body).not.toContain('proxcenter_node_online')
-    expect(body).not.toContain('proxcenter_backup_age_seconds')
+    expect(body).toContain('moavi_vm_status')
+    expect(body).not.toContain('moavi_node_online')
+    expect(body).not.toContain('moavi_backup_age_seconds')
     expect(buildFleetBackupFreshnessMock).not.toHaveBeenCalled()
   })
 
@@ -166,7 +166,7 @@ describe('GET /api/v1/public/metrics', () => {
     expect(body).not.toContain('vmid="999"')
   })
 
-  it('omits proxcenter_vm_agent_enabled entirely for a guest with an unknown (null) agent flag, never emitting 0', async () => {
+  it('omits moavi_vm_agent_enabled entirely for a guest with an unknown (null) agent flag, never emitting 0', async () => {
     currentPrincipal.value = tokenPrincipal(['vms:read'])
     loadPublicFleetViewMock.mockResolvedValue({
       ...VIEW,
@@ -178,13 +178,13 @@ describe('GET /api/v1/public/metrics', () => {
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
     // The known-true guest is present...
-    expect(body).toContain('proxcenter_vm_agent_enabled{connection="PVE One",node="n1",vmid="100",name="web-01"} 1')
+    expect(body).toContain('moavi_vm_agent_enabled{connection="PVE One",node="n1",vmid="100",name="web-01"} 1')
     // ...but the unknown guest has NO agent_enabled line at all (not even a
     // 0) — checked as a prefix (not the full label set) so the proof holds
     // regardless of what other labels the line carries.
-    expect(body).not.toContain('proxcenter_vm_agent_enabled{connection="PVE One",node="n1",vmid="200"')
+    expect(body).not.toContain('moavi_vm_agent_enabled{connection="PVE One",node="n1",vmid="200"')
     // It still appears in the unaffected VM families (proves it wasn't dropped from the view).
-    expect(body).toContain('proxcenter_vm_status{connection="PVE One",node="n1",vmid="200"')
+    expect(body).toContain('moavi_vm_status{connection="PVE One",node="n1",vmid="200"')
   })
 
   it('emits 0 for agentEnabled: false, a real known answer, distinct from the null/unknown case', async () => {
@@ -195,10 +195,10 @@ describe('GET /api/v1/public/metrics', () => {
     })
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_vm_agent_enabled{connection="PVE One",node="n1",vmid="300",name="web-01"} 0')
+    expect(body).toContain('moavi_vm_agent_enabled{connection="PVE One",node="n1",vmid="300",name="web-01"} 0')
   })
 
-  it('reports 0 for a stopped guest in proxcenter_vm_status', async () => {
+  it('reports 0 for a stopped guest in moavi_vm_status', async () => {
     currentPrincipal.value = tokenPrincipal(['vms:read'])
     loadPublicFleetViewMock.mockResolvedValue({
       ...VIEW,
@@ -206,16 +206,16 @@ describe('GET /api/v1/public/metrics', () => {
     })
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_vm_status{connection="PVE One",node="n1",vmid="400",name="web-01",type="qemu"} 0')
+    expect(body).toContain('moavi_vm_status{connection="PVE One",node="n1",vmid="400",name="web-01",type="qemu"} 0')
   })
 
   it('treats a token principal with no scopes array as having no relevant scope (defensive fallback)', async () => {
     currentPrincipal.value = { kind: 'token', tokenId: 't', tenantId: 'default', connectionIds: null }
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).not.toContain('proxcenter_node_online')
-    expect(body).not.toContain('proxcenter_vm_status')
-    expect(body).not.toContain('proxcenter_backup_age_seconds')
+    expect(body).not.toContain('moavi_node_online')
+    expect(body).not.toContain('moavi_vm_status')
+    expect(body).not.toContain('moavi_backup_age_seconds')
   })
 
   it('applies checkPermission(node.view) for a session caller', async () => {
@@ -309,13 +309,13 @@ describe('GET /api/v1/public/metrics after the family extraction (#925)', () => 
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
     for (const [name, help] of [
-      ['proxcenter_node_online', 'Node online state (1 online, 0 otherwise)'],
-      ['proxcenter_node_cpu_usage_ratio', 'Node CPU usage ratio (0 to 1)'],
-      ['proxcenter_node_mem_usage_ratio', 'Node memory usage ratio (0 to 1)'],
-      ['proxcenter_vm_status', 'Guest running state (1 running, 0 otherwise)'],
-      ['proxcenter_vm_cpu_usage_ratio', 'Guest CPU usage ratio (0 to 1)'],
-      ['proxcenter_vm_agent_enabled', 'Guest agent config flag (1 enabled, 0 otherwise)'],
-      ['proxcenter_backup_age_seconds', 'Seconds since the most recent backup of this guest'],
+      ['moavi_node_online', 'Node online state (1 online, 0 otherwise)'],
+      ['moavi_node_cpu_usage_ratio', 'Node CPU usage ratio (0 to 1)'],
+      ['moavi_node_mem_usage_ratio', 'Node memory usage ratio (0 to 1)'],
+      ['moavi_vm_status', 'Guest running state (1 running, 0 otherwise)'],
+      ['moavi_vm_cpu_usage_ratio', 'Guest CPU usage ratio (0 to 1)'],
+      ['moavi_vm_agent_enabled', 'Guest agent config flag (1 enabled, 0 otherwise)'],
+      ['moavi_backup_age_seconds', 'Seconds since the most recent backup of this guest'],
     ]) {
       expect(body).toContain(`# HELP ${name} ${help}`)
       expect(body).toContain(`# TYPE ${name} gauge`)
@@ -348,30 +348,30 @@ describe('GET /api/v1/public/metrics after the family extraction (#925)', () => 
     const res = await callRoute(GET)
     const body = await res.text()
     expect(res.status).toBe(200)
-    expect(body).toContain('proxcenter_cluster_up{')
-    expect(body).toContain('proxcenter_node_mem_bytes{')
-    expect(body).toContain('proxcenter_node_rootfs_usage_ratio{')
-    expect(body).not.toContain('proxcenter_vm_mem_bytes{')
-    expect(body).not.toContain('proxcenter_pbs_up{')
-    expect(body).not.toContain('proxcenter_backup_protected{')
+    expect(body).toContain('moavi_cluster_up{')
+    expect(body).toContain('moavi_node_mem_bytes{')
+    expect(body).toContain('moavi_node_rootfs_usage_ratio{')
+    expect(body).not.toContain('moavi_vm_mem_bytes{')
+    expect(body).not.toContain('moavi_pbs_up{')
+    expect(body).not.toContain('moavi_backup_protected{')
   })
 
   it('serves the PBS and backup families to a backups:read token, and no node series', async () => {
     currentPrincipal.value = tokenPrincipal(['backups:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_pbs_up{connection="PBS Main"} 1')
-    expect(body).toContain('proxcenter_pbs_datastore_usage_ratio{connection="PBS Main",datastore="ds"} 0.25')
-    expect(body).toContain('proxcenter_backup_protected{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu"} 1')
-    expect(body).not.toContain('proxcenter_node_online{')
-    expect(body).not.toContain('proxcenter_cluster_up{')
+    expect(body).toContain('moavi_pbs_up{connection="PBS Main"} 1')
+    expect(body).toContain('moavi_pbs_datastore_usage_ratio{connection="PBS Main",datastore="ds"} 0.25')
+    expect(body).toContain('moavi_backup_protected{connection="PVE One",node="n1",vmid="100",name="web-01",type="qemu"} 1')
+    expect(body).not.toContain('moavi_node_online{')
+    expect(body).not.toContain('moavi_cluster_up{')
   })
 
   it('always serves the build info, whatever the token holds', async () => {
     currentPrincipal.value = tokenPrincipal(['nodes:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toMatch(/proxcenter_build_info\{version="[0-9]+\.[0-9]+\.[0-9]+"\} 1/)
+    expect(body).toMatch(/moavi_build_info\{version="[0-9]+\.[0-9]+\.[0-9]+"\} 1/)
   })
 
   /**
@@ -390,8 +390,8 @@ describe('GET /api/v1/public/metrics after the family extraction (#925)', () => 
     currentPrincipal.value = tokenPrincipal(['nodes:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_node_maintenance{connection="PVE One",node="n1"} 0')
-    expect(body).toContain('proxcenter_node_maintenance{connection="PVE One",node="n2"} 1')
+    expect(body).toContain('moavi_node_maintenance{connection="PVE One",node="n1"} 0')
+    expect(body).toContain('moavi_node_maintenance{connection="PVE One",node="n2"} 1')
   })
 
   /**
@@ -412,9 +412,9 @@ describe('GET /api/v1/public/metrics after the family extraction (#925)', () => 
     const res = await callRoute(GET)
     expect(res.status).toBe(200)
     const body = await res.text()
-    expect(body).toContain('proxcenter_node_online{connection="PVE One",node="n1"} 1')
-    expect(body).not.toContain('proxcenter_pbs_up')
-    expect(body).not.toContain('proxcenter_vm_ha_state')
+    expect(body).toContain('moavi_node_online{connection="PVE One",node="n1"} 1')
+    expect(body).not.toContain('moavi_pbs_up')
+    expect(body).not.toContain('moavi_vm_ha_state')
     expect(body).not.toContain('NaN')
   })
 })
@@ -424,10 +424,10 @@ describe('GET /api/v1/public/metrics, the storage and counter families (#925)', 
     currentPrincipal.value = tokenPrincipal(['storage:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_storage_total_bytes{connection="PVE One",storage="CephPool",type="rbd",shared="true"} 1000')
-    expect(body).toContain('proxcenter_storage_usage_ratio{connection="PVE One",storage="local",type="dir",shared="false"} 0.3333')
-    expect(body).not.toContain('proxcenter_node_online{')
-    expect(body).not.toContain('proxcenter_vm_status{')
+    expect(body).toContain('moavi_storage_total_bytes{connection="PVE One",storage="CephPool",type="rbd",shared="true"} 1000')
+    expect(body).toContain('moavi_storage_usage_ratio{connection="PVE One",storage="local",type="dir",shared="false"} 0.3333')
+    expect(body).not.toContain('moavi_node_online{')
+    expect(body).not.toContain('moavi_vm_status{')
   })
 
   /**
@@ -439,7 +439,7 @@ describe('GET /api/v1/public/metrics, the storage and counter families (#925)', 
     currentPrincipal.value = tokenPrincipal(['storage:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_storage_node_used_bytes{connection="PVE One",storage="local",node="n1"} 10')
+    expect(body).toContain('moavi_storage_node_used_bytes{connection="PVE One",storage="local",node="n1"} 10')
     expect(body).not.toContain('storage="CephPool",node=')
   })
 
@@ -453,22 +453,22 @@ describe('GET /api/v1/public/metrics, the storage and counter families (#925)', 
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
     for (const name of [
-      'proxcenter_vm_network_receive_bytes_total',
-      'proxcenter_vm_network_transmit_bytes_total',
-      'proxcenter_vm_disk_read_bytes_total',
-      'proxcenter_vm_disk_written_bytes_total',
+      'moavi_vm_network_receive_bytes_total',
+      'moavi_vm_network_transmit_bytes_total',
+      'moavi_vm_disk_read_bytes_total',
+      'moavi_vm_disk_written_bytes_total',
     ]) {
       expect(body).toContain(`# TYPE ${name} counter`)
     }
-    expect(body).toContain('# TYPE proxcenter_vm_cpu_cores gauge')
+    expect(body).toContain('# TYPE moavi_vm_cpu_cores gauge')
   })
 
   it('serves the node load average and root filesystem bytes', async () => {
     currentPrincipal.value = tokenPrincipal(['nodes:read'])
     const { GET } = await import('./metrics/route')
     const body = await (await callRoute(GET)).text()
-    expect(body).toContain('proxcenter_node_load1{connection="PVE One",node="n1"} 1.3')
-    expect(body).toContain('proxcenter_node_rootfs_total_bytes{connection="PVE One",node="n1"} 17983504384')
-    expect(body).toContain('proxcenter_node_info{connection="PVE One",node="n1",pve_version="9.2.11",kernel="7.0.2-6-pve"} 1')
+    expect(body).toContain('moavi_node_load1{connection="PVE One",node="n1"} 1.3')
+    expect(body).toContain('moavi_node_rootfs_total_bytes{connection="PVE One",node="n1"} 17983504384')
+    expect(body).toContain('moavi_node_info{connection="PVE One",node="n1",pve_version="9.2.11",kernel="7.0.2-6-pve"} 1')
   })
 })

@@ -82,6 +82,20 @@ describe('GET /api/v1/license/status hides the pairing secrets from non-admins',
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(upstream), { status: 200 })))
   }
 
+  // MOAVI hides the upstream portal connection unless MOAVI_LICENSE_PORTAL=1;
+  // the secret stripping below only matters in that opt-in mode.
+  beforeEach(() => {
+    vi.stubEnv('MOAVI_LICENSE_PORTAL', '1')
+  })
+
+  it('hands no portal connection at all by default (MOAVI)', async () => {
+    vi.stubEnv('MOAVI_LICENSE_PORTAL', '')
+    stubUpstream()
+    const res = await GET()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ...upstream, connection: null, offline: false })
+  })
+
   function stripped() {
     const { user_code: _u, verification_url: _v, pairing_expires_at: _p, customer_name: _c, instance_id: _i, ...rest } = connection
     return rest

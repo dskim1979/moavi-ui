@@ -62,7 +62,7 @@ describe('parseCatalogPayload', () => {
   it('rejects a newer schema version with a dedicated message', () => {
     const res = parseCatalogPayload({ ...catalog(), schemaVersion: 2 })
     expect(res.ok).toBe(false)
-    if (!res.ok) expect(res.error).toMatch(/newer ProxCenter/)
+    if (!res.ok) expect(res.error).toMatch(/newer MOAVI/)
   })
 
   it('rejects an invalid updatedAt', () => {

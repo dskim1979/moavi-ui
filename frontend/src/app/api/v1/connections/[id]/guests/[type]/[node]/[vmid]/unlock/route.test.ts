@@ -116,7 +116,7 @@ describe('POST .../unlock — happy path', () => {
     expect(res.status).toBe(403)
     const body = await readJson<any>(res)
     expect(body).toMatchObject({ code: 'CONNECTION_LICENSE_EXCLUDED' })
-    expect(body.error).toBe('This cluster is outside the license: ProxCenter refuses any change on it.')
+    expect(body.error).toBe('This cluster is outside the license: MOAVI refuses any change on it.')
   })
 })
 

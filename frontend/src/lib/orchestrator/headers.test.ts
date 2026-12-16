@@ -91,8 +91,8 @@ describe('orchestratorHeaders', () => {
       const orchestratorHeaders = await loadHelper()
       expect(await orchestratorHeaders({ 'Content-Type': 'application/json' })).toEqual({
         'Content-Type': 'application/json',
-        'X-ProxCenter-Actor-Id': 'u1',
-        'X-ProxCenter-Actor-Email': 'alice@example.org',
+        'X-MOAVI-Actor-Id': 'u1',
+        'X-MOAVI-Actor-Email': 'alice@example.org',
       })
     })
 
@@ -102,7 +102,7 @@ describe('orchestratorHeaders', () => {
         principal: { kind: 'token', tokenId: 'tok_1', tenantId: 'default', connectionIds: null },
       })
       const orchestratorHeaders = await loadHelper()
-      expect(await orchestratorHeaders()).toEqual({ 'X-ProxCenter-Actor-Email': 'token:tok_1' })
+      expect(await orchestratorHeaders()).toEqual({ 'X-MOAVI-Actor-Email': 'token:tok_1' })
     })
 
     it('sends nothing without a principal', async () => {
@@ -123,8 +123,8 @@ describe('orchestratorHeaders', () => {
       })
       const orchestratorHeaders = await loadHelper()
       const out = await orchestratorHeaders()
-      expect(out['X-ProxCenter-Actor-Id']).toBe('u1X-Injected: 1')
-      expect(out['X-ProxCenter-Actor-Email']).toBe('lodie@exmple.org')
+      expect(out['X-MOAVI-Actor-Id']).toBe('u1X-Injected: 1')
+      expect(out['X-MOAVI-Actor-Email']).toBe('lodie@exmple.org')
 
       getPrincipalMock.mockResolvedValue({
         ok: true,
@@ -139,8 +139,8 @@ describe('orchestratorHeaders', () => {
         principal: { kind: 'session', userId: 'u1', userEmail: 'alice@example.org', tenantId: 'default', connectionIds: null },
       })
       const orchestratorHeaders = await loadHelper()
-      const out = await orchestratorHeaders({ 'X-ProxCenter-Actor-Email': 'mallory@example.org' })
-      expect(out['X-ProxCenter-Actor-Email']).toBe('alice@example.org')
+      const out = await orchestratorHeaders({ 'X-MOAVI-Actor-Email': 'mallory@example.org' })
+      expect(out['X-MOAVI-Actor-Email']).toBe('alice@example.org')
     })
   })
 })

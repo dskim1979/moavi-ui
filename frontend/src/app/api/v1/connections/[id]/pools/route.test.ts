@@ -223,7 +223,7 @@ describe('POST /api/v1/connections/[id]/pools', () => {
 
     expect(res.status).toBe(403)
     expect(body).toMatchObject({ code: 'CONNECTION_LICENSE_EXCLUDED' })
-    expect(body.error).toBe('This cluster is outside the license: ProxCenter refuses any change on it.')
+    expect(body.error).toBe('This cluster is outside the license: MOAVI refuses any change on it.')
     expect(invalidateInventoryCache).not.toHaveBeenCalled()
   })
 })

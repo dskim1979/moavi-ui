@@ -41,15 +41,15 @@ describe('incidentReportHtml', () => {
   })
 
   it('names who validated a closed incident, in the reader language', async () => {
-    const t = await evidenceTranslator('fr')
+    const t = await evidenceTranslator('ko')
     const html = incidentReportHtml(makeIncident({
       status: 'closed', root_cause: 'Disque', impact: 'Aucun', postmortem_by: 'bob', postmortem_at: '2026-10-28T09:00:00.000Z',
       actions: [{ id: 'x1', incident_id: 'i1', text: 'Remplacer le disque', done: true, position: 0 }],
-    }), { ...meta, locale: 'fr' }, t)
+    }), { ...meta, locale: 'ko' }, t)
 
-    expect(html).toContain('Validé par bob le 2026-10-28 09:00:00 UTC')
-    expect(html).toContain('Rapport d&#39;incident')
+    expect(html).toContain('bob님이 2026-10-28 09:00:00 UTC에 검증함')
+    expect(html).toContain('인시던트 보고서')
     expect(html).toContain('Remplacer le disque')
-    expect(html).not.toContain('Brouillon')
+    expect(html).not.toContain('초안')
   })
 })

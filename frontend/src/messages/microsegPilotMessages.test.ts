@@ -1,6 +1,6 @@
 /**
- * The Micro-segmentation tab (microsegPilot namespace) must exist in the 6
- * served locales, with the same keys and the same ICU placeholders, and every
+ * The Micro-segmentation tab (microsegPilot namespace) must exist in the
+ * served locales (ko, en), with the same keys and the same ICU placeholders, and every
  * error code the API client can raise must have a message.
  */
 
@@ -8,14 +8,11 @@ import { describe, expect, it } from 'vitest'
 
 import { KNOWN_CODES } from '@/lib/microseg/api'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+// MOAVI serves ko and en only (i18n/config); the other upstream files are not shipped to users.
+const locales: Record<string, any> = { en, ko }
 
 // Every code the client maps to a message of its own, and the fallback.
 const ERROR_CODES = [...KNOWN_CODES, 'generic']
@@ -33,7 +30,7 @@ const placeholders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\s*[,}]/g
 
 const reference = flatten(en.microsegPilot)
 
-describe('microsegPilot i18n parity across the 6 served locales', () => {
+describe('microsegPilot i18n parity across the served locales', () => {
   it('declares the namespace in English', () => {
     expect(Object.keys(reference).length).toBeGreaterThan(40)
   })
@@ -73,7 +70,7 @@ describe('microsegPilot i18n parity across the 6 served locales', () => {
     // "Clusters" of its list, and "{name}, zone" read out for a zone option, the same words in both languages.
     // And one more with the "Volume" figure of the tooltip of an edge of the map (sFlow): the same word in both languages.
     // And one more with the "Service" column of the observed flows of that tooltip, for the same reason.
-    const ceilings: Record<string, number> = { fr: 32, de: 18, es: 5, ko: 3, 'zh-CN': 3 }
+    const ceilings: Record<string, number> = { ko: 3 }
     for (const [locale, ceiling] of Object.entries(ceilings)) {
       const flat = flatten(locales[locale].microsegPilot)
       // The names of the gateway services (DNS, NTP, Ping) are protocol names, the same everywhere.
@@ -82,31 +79,8 @@ describe('microsegPilot i18n parity across the 6 served locales', () => {
     }
   })
 
-  it('words the state rows, the Outbound section and the tooltips of the zone dialog as agreed in French and English', () => {
+  it('words the state rows, the Outbound section and the tooltips of the zone dialog as agreed in English', () => {
     const wanted: Record<string, Record<string, string>> = {
-      fr: {
-        egressSection: 'Sortie',
-        inboundSection: 'Entrée',
-        'inboundStates.disabled': 'Désactivée',
-        'inboundStates.observe': 'Observation',
-        'inboundStates.enforce': 'Blocage',
-        'outboundStates.off': 'Non contrôlée',
-        'outboundStates.observe': 'Observation',
-        'outboundStates.enforce': 'Blocage',
-        'tips.isolate': 'Les VM de cette zone ne se joignent entre elles que par un flux déclaré ou une exception, qui autorise des VM choisies à joindre des membres choisis. Décochée, elles communiquent librement.',
-        'tips.inbound.disabled': 'La zone n\'est pas appliquée sur Proxmox.',
-        'tips.inbound.observe': 'Rien n\'est bloqué : le trafic entrant hors politique est journalisé et proposé en suggestions.',
-        'tips.inbound.enforce': 'Seuls les flux de la politique entrent ; le reste est bloqué et visible dans Bloqués.',
-        'tips.outbound.off': 'Les VM de la zone sortent librement, rien n\'est journalisé.',
-        'tips.outbound.observe': 'Rien n\'est bloqué : les sorties hors politique sont journalisées et proposées en suggestions.',
-        'tips.outbound.enforce': 'Seules les sorties autorisées par un flux passent ; le reste est bloqué et visible dans Bloqués.',
-        'tips.local': 'Filtre les sorties vers les sous-réseaux des VM en zone, VM sans zone comprises. Internet reste ouvert.',
-        'tips.all': 'Filtre toute sortie, Internet compris : seuls les flux de la politique passent.',
-        egressFilter: 'Filtrer la sortie vers :',
-        egressLocal: 'Le réseau local',
-        egressAll: 'Le réseau local et Internet',
-        egressAllWarning: 'Filtrage par adresse IP seulement : un service derrière un nom de domaine peut changer d\'adresse.',
-      },
       en: {
         egressSection: 'Outbound',
         inboundSection: 'Inbound',

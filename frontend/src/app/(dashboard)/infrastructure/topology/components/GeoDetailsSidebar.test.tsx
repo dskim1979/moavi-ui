@@ -4,6 +4,9 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWi
 import { server, http, HttpResponse } from '@/__tests__/setup/msw-server'
 
 vi.mock('@/components/ChartContainer', () => ({ default: () => null }))
+// MOAVI: the hardware (BMC) badge reads the refresh interval from the app
+// SettingsProvider; no hardware alert in these tests.
+vi.mock('@/hooks/useMoaviBmcAlerts', () => ({ useMoaviBmcAlerts: () => ({ data: null }) }))
 
 import GeoDetailsSidebar from './GeoDetailsSidebar'
 import type { InventoryCluster } from '../types'

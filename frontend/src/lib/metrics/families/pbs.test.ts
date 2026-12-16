@@ -19,28 +19,28 @@ const view = {
 describe('buildPbsFamilies', () => {
   it('reports reachability per server', () => {
     const text = renderExposition(buildPbsFamilies(view))
-    expect(text).toContain('proxcenter_pbs_up{connection="PBS One"} 1')
-    expect(text).toContain('proxcenter_pbs_up{connection="PBS Two"} 0')
+    expect(text).toContain('moavi_pbs_up{connection="PBS One"} 1')
+    expect(text).toContain('moavi_pbs_up{connection="PBS Two"} 0')
   })
 
   /**
    * renderLabels drops null and empty label values, so an unreachable
-   * server with no version would render as a bare `proxcenter_pbs_info 1`
+   * server with no version would render as a bare `moavi_pbs_info 1`
    * with no labels at all, colliding with every other version-less server
    * on one series. Omit the sample instead.
    */
   it('omits the info sample for a server whose version is unknown', () => {
     const text = renderExposition(buildPbsFamilies(view))
-    expect(text).toContain('proxcenter_pbs_info{connection="PBS One",version="4.2.1"} 1')
-    const infoLines = text.split(String.fromCharCode(10)).filter(line => line.startsWith('proxcenter_pbs_info'))
+    expect(text).toContain('moavi_pbs_info{connection="PBS One",version="4.2.1"} 1')
+    const infoLines = text.split(String.fromCharCode(10)).filter(line => line.startsWith('moavi_pbs_info'))
     expect(infoLines).toHaveLength(1)
   })
 
   it('publishes datastore capacity in bytes', () => {
     const text = renderExposition(buildPbsFamilies(view))
-    expect(text).toContain('proxcenter_pbs_datastore_total_bytes{connection="PBS One",datastore="local"} 1000')
-    expect(text).toContain('proxcenter_pbs_datastore_used_bytes{connection="PBS One",datastore="local"} 250')
-    expect(text).toContain('proxcenter_pbs_datastore_available_bytes{connection="PBS One",datastore="local"} 750')
+    expect(text).toContain('moavi_pbs_datastore_total_bytes{connection="PBS One",datastore="local"} 1000')
+    expect(text).toContain('moavi_pbs_datastore_used_bytes{connection="PBS One",datastore="local"} 250')
+    expect(text).toContain('moavi_pbs_datastore_available_bytes{connection="PBS One",datastore="local"} 750')
   })
 
   /**
@@ -50,18 +50,18 @@ describe('buildPbsFamilies', () => {
    */
   it('serves the usage ratio pre-computed, so an S3 datastore reporting no capacity still charts', () => {
     const text = renderExposition(buildPbsFamilies(view))
-    expect(text).toContain('proxcenter_pbs_datastore_usage_ratio{connection="PBS One",datastore="S3manu"} 0.125')
-    expect(text).toContain('proxcenter_pbs_datastore_total_bytes{connection="PBS One",datastore="S3manu"} 0')
+    expect(text).toContain('moavi_pbs_datastore_usage_ratio{connection="PBS One",datastore="S3manu"} 0.125')
+    expect(text).toContain('moavi_pbs_datastore_total_bytes{connection="PBS One",datastore="S3manu"} 0')
     expect(text).not.toContain('Infinity')
     expect(text).not.toContain('NaN')
   })
 
   it('counts snapshots and backup sources by kind', () => {
     const text = renderExposition(buildPbsFamilies(view))
-    expect(text).toContain('proxcenter_pbs_datastore_snapshots{connection="PBS One",datastore="S3manu"} 7')
-    expect(text).toContain('proxcenter_pbs_datastore_guests{connection="PBS One",datastore="S3manu",kind="vm"} 3')
-    expect(text).toContain('proxcenter_pbs_datastore_guests{connection="PBS One",datastore="S3manu",kind="ct"} 1')
-    expect(text).toContain('proxcenter_pbs_datastore_guests{connection="PBS One",datastore="S3manu",kind="host"} 0')
+    expect(text).toContain('moavi_pbs_datastore_snapshots{connection="PBS One",datastore="S3manu"} 7')
+    expect(text).toContain('moavi_pbs_datastore_guests{connection="PBS One",datastore="S3manu",kind="vm"} 3')
+    expect(text).toContain('moavi_pbs_datastore_guests{connection="PBS One",datastore="S3manu",kind="ct"} 1')
+    expect(text).toContain('moavi_pbs_datastore_guests{connection="PBS One",datastore="S3manu",kind="host"} 0')
   })
 
   it('emits no datastore sample at all for an unreachable server', () => {

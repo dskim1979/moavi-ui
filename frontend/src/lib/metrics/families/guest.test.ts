@@ -14,9 +14,9 @@ const LABELS_DB = 'connection="Alpha",node="n1",vmid="101",name="db",type="lxc"'
 describe('buildGuestFamilies', () => {
   it('keeps the three pre-existing families byte-identical', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_status{${LABELS}} 1`)
-    expect(text).toContain(`proxcenter_vm_cpu_usage_ratio{${LABELS}} 0.5`)
-    expect(text).toContain('proxcenter_vm_agent_enabled{connection="Alpha",node="n1",vmid="100",name="web"} 1')
+    expect(text).toContain(`moavi_vm_status{${LABELS}} 1`)
+    expect(text).toContain(`moavi_vm_cpu_usage_ratio{${LABELS}} 0.5`)
+    expect(text).toContain('moavi_vm_agent_enabled{connection="Alpha",node="n1",vmid="100",name="web"} 1')
   })
 
   /**
@@ -25,7 +25,7 @@ describe('buildGuestFamilies', () => {
    * OMITTED, never published as a misleading 0.
    *
    * The plan's original assertion here was a brittle multi-line
-   * `not.toContain('vmid="101",name="db"} 0\nproxcenter_vm_agent')`: it
+   * `not.toContain('vmid="101",name="db"} 0\nmoavi_vm_agent')`: it
    * assumed a line ending in `name="db"} 0` sits immediately before an
    * agent_enabled line, but every other vm family also carries a `type`
    * label, so no such adjacent substring can ever occur regardless of
@@ -36,15 +36,15 @@ describe('buildGuestFamilies', () => {
    */
   it('still omits the agent sample when the flag is unknown', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    const agentLines = text.split('\n').filter(line => line.startsWith('proxcenter_vm_agent_enabled{'))
+    const agentLines = text.split('\n').filter(line => line.startsWith('moavi_vm_agent_enabled{'))
     expect(agentLines).toHaveLength(1)
   })
 
   it('publishes guest memory as a ratio and in bytes', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_mem_usage_ratio{${LABELS}} 0.25`)
-    expect(text).toContain(`proxcenter_vm_mem_bytes{${LABELS}} 500`)
-    expect(text).toContain(`proxcenter_vm_mem_total_bytes{${LABELS}} 2000`)
+    expect(text).toContain(`moavi_vm_mem_usage_ratio{${LABELS}} 0.25`)
+    expect(text).toContain(`moavi_vm_mem_bytes{${LABELS}} 500`)
+    expect(text).toContain(`moavi_vm_mem_total_bytes{${LABELS}} 2000`)
   })
 
   it('never emits NaN for a stopped guest with no memory allocation reported', () => {
@@ -54,13 +54,13 @@ describe('buildGuestFamilies', () => {
 
   it('reports uptime', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_uptime_seconds{${LABELS}} 3600`)
+    expect(text).toContain(`moavi_vm_uptime_seconds{${LABELS}} 3600`)
   })
 
   it('emits HA state as a state set only for guests HA actually manages', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_ha_state{${LABELS},state="started"} 1`)
-    expect(text).toContain(`proxcenter_vm_ha_state{${LABELS},state="error"} 0`)
+    expect(text).toContain(`moavi_vm_ha_state{${LABELS},state="started"} 1`)
+    expect(text).toContain(`moavi_vm_ha_state{${LABELS},state="error"} 0`)
     expect(text).not.toContain('vmid="101",name="db",type="lxc",state=')
   })
 
@@ -70,13 +70,13 @@ describe('buildGuestFamilies', () => {
    */
   it('folds an unrecognised HA state into other rather than inventing a label value', () => {
     const text = renderExposition(buildGuestFamilies({ guests: [{ ...GUESTS[0], hastate: 'freshly_invented' }] } as any))
-    expect(text).toContain(`proxcenter_vm_ha_state{${LABELS},state="other"} 1`)
+    expect(text).toContain(`moavi_vm_ha_state{${LABELS},state="other"} 1`)
   })
 
   it('publishes vCPU cores and host-side memory as gauges', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_cpu_cores{${LABELS}} 4`)
-    expect(text).toContain(`proxcenter_vm_mem_host_bytes{${LABELS}} 1024`)
+    expect(text).toContain(`moavi_vm_cpu_cores{${LABELS}} 4`)
+    expect(text).toContain(`moavi_vm_mem_host_bytes{${LABELS}} 1024`)
   })
 
   /**
@@ -87,7 +87,7 @@ describe('buildGuestFamilies', () => {
    */
   it('still renders a container reporting zero host memory rather than omitting the sample', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_mem_host_bytes{${LABELS_DB}} 0`)
+    expect(text).toContain(`moavi_vm_mem_host_bytes{${LABELS_DB}} 0`)
   })
 
   /**
@@ -98,10 +98,10 @@ describe('buildGuestFamilies', () => {
    */
   it('publishes the four network/disk counters at their raw cumulative value, never a delta', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain(`proxcenter_vm_network_receive_bytes_total{${LABELS}} 12345`)
-    expect(text).toContain(`proxcenter_vm_network_transmit_bytes_total{${LABELS}} 6789`)
-    expect(text).toContain(`proxcenter_vm_disk_read_bytes_total{${LABELS}} 111`)
-    expect(text).toContain(`proxcenter_vm_disk_written_bytes_total{${LABELS}} 222`)
+    expect(text).toContain(`moavi_vm_network_receive_bytes_total{${LABELS}} 12345`)
+    expect(text).toContain(`moavi_vm_network_transmit_bytes_total{${LABELS}} 6789`)
+    expect(text).toContain(`moavi_vm_disk_read_bytes_total{${LABELS}} 111`)
+    expect(text).toContain(`moavi_vm_disk_written_bytes_total{${LABELS}} 222`)
   })
 
   /**
@@ -111,9 +111,9 @@ describe('buildGuestFamilies', () => {
    */
   it('declares the four byte counters as Prometheus counters, not gauges', () => {
     const text = renderExposition(buildGuestFamilies(view))
-    expect(text).toContain('# TYPE proxcenter_vm_network_receive_bytes_total counter')
-    expect(text).toContain('# TYPE proxcenter_vm_network_transmit_bytes_total counter')
-    expect(text).toContain('# TYPE proxcenter_vm_disk_read_bytes_total counter')
-    expect(text).toContain('# TYPE proxcenter_vm_disk_written_bytes_total counter')
+    expect(text).toContain('# TYPE moavi_vm_network_receive_bytes_total counter')
+    expect(text).toContain('# TYPE moavi_vm_network_transmit_bytes_total counter')
+    expect(text).toContain('# TYPE moavi_vm_disk_read_bytes_total counter')
+    expect(text).toContain('# TYPE moavi_vm_disk_written_bytes_total counter')
   })
 })

@@ -80,7 +80,7 @@ describe('GuestFileRestoreTab', () => {
 
   it('keeps the field help in tooltips and the units beside the values', async () => {
     await renderLoaded()
-    const help = 'Folder on the ProxCenter server where each file is downloaded before the guest agent writes it, one file at a time. Leave empty for the system temporary folder. SSH restores never stage, they stream.'
+    const help = 'Folder on the MOAVI server where each file is downloaded before the guest agent writes it, one file at a time. Leave empty for the system temporary folder. SSH restores never stage, they stream.'
     expect(screen.queryByText(help)).not.toBeInTheDocument()
     expect(screen.getByLabelText(help)).toBeInTheDocument()
     expect(screen.getAllByText('MiB')).toHaveLength(2)

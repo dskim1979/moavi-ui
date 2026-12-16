@@ -114,7 +114,7 @@ describe('DeployWizard firmware and display (#181)', () => {
     renderWithProviders(<DeployWizard open image={linuxImage} onClose={() => {}} />)
     await toHardware()
     await choose('Display', 'Serial console')
-    expect(screen.getByText('A serial display leaves the ProxCenter console black.')).toBeInTheDocument()
+    expect(screen.getByText('A serial display leaves the MOAVI console black.')).toBeInTheDocument()
     await choose('Disk bus', 'VirtIO Block')
     await choose('Machine', 'q35')
     await choose('BIOS', /UEFI/)

@@ -1,18 +1,14 @@
 /**
  * The firewall log collection of a cluster (micro-segmentation: the Proxmox
- * API or a forwarder on the nodes): every label exists in the six served
- * locales, with the same placeholders as the English one.
+ * API or a forwarder on the nodes): every label exists in the locales MOAVI
+ * serves (ko, en; see i18n/config), with the same placeholders as the English one.
  */
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 function get(messages: any, path: string): unknown {
   return path.split('.').reduce((node, key) => (node ? node[key] : undefined), messages)
@@ -51,7 +47,7 @@ const roots = [
 
 const keys = roots.flatMap(root => leaves(get(en, root), root))
 
-describe('Firewall log collection i18n parity across the 6 served locales', () => {
+describe('Firewall log collection i18n parity across the served locales', () => {
   it('has labels to compare', () => {
     expect(keys.length).toBeGreaterThan(100)
   })
@@ -76,11 +72,4 @@ describe('Firewall log collection i18n parity across the 6 served locales', () =
       expect(keys.filter(key => (get(messages, key) as string).includes('—'))).toEqual([])
     })
   }
-
-  it('says pare-feu, nœud and transfert in French, never firewall, node or forwarder', () => {
-    const french = keys.map(key => [key, get(fr, key) as string] as const)
-    const english = french.filter(([, value]) => /\bfirewall\b|\bforwarder\b|\bnodes?\b/i.test(value.replace(/\{node\}|\{nodes\}/g, ''))).map(([key]) => key)
-
-    expect(english).toEqual([])
-  })
 })

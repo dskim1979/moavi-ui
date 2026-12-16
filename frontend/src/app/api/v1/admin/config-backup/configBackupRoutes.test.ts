@@ -92,7 +92,7 @@ describe('POST export', () => {
     const res = await callRoute(exportPost, { method: 'POST', body: { passphrase: PASSPHRASE } })
 
     expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="proxcenter-config-\d{8}-\d{6}\.json"/)
+    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="moavi-config-\d{8}-\d{6}\.json"/)
     const file = await res.text()
     expect(JSON.parse(file)).toMatchObject({ format: 'proxcenter-config-backup', appVersion: '9.9.9' })
     expect(file).not.toContain(installKeyCheck())

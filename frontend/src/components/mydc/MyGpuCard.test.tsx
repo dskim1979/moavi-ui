@@ -324,7 +324,8 @@ describe('MyGpuCard, hours rows', () => {
   it('pages the hours with a translated label, each row led by the VM glyph of the card', async () => {
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (/\/gpu\/hours/.test(url)) {
-        return reply(200, { data: { ...hoursBody('2026-11'), byVm: Array.from({ length: 12 }, (_, i) => ({ vmid: String(300 + i), vmName: `h-${String(i).padStart(2, '0')}`, label: 'RTXA5000-12Q', runningHours: 1, reservedHours: 2 })) } })
+        // 화면은 현재 달을 묻는다: 고정된 달(2026-11)로 답하면 달이 바뀐 뒤 표가 안 그려짐
+        return reply(200, { data: { ...hoursBody(new URL(url, 'http://x').searchParams.get('month') ?? ''), byVm: Array.from({ length: 12 }, (_, i) => ({ vmid: String(300 + i), vmName: `h-${String(i).padStart(2, '0')}`, label: 'RTXA5000-12Q', runningHours: 1, reservedHours: 2 })) } })
       }
       if (!init?.method) return reply(getStatus, getStatus === 200 ? { data: view } : { error: 'not_found' })
       return reply(500, {})

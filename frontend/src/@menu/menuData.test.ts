@@ -25,11 +25,15 @@ describe('menuData permissions', () => {
   it.each([
     ['/operations/reports', 'reports.view'],
     ['/operations/task-center', 'tasks.view'],
-    ['/security/compliance', 'admin.compliance'],
   ])('%s requires %s', (href, permission) => {
     const item = findByHref(menuData(), href)
 
     expect(item).not.toBeNull()
     expect(item?.permissions).toContain(permission)
+  })
+
+  // MOAVI removed the compliance entry from the menu (menuData.ts).
+  it('does not list /security/compliance', () => {
+    expect(findByHref(menuData(), '/security/compliance')).toBeNull()
   })
 })

@@ -61,4 +61,16 @@ export const READ_ONLY_MUTATION_ROUTES: Readonly<Record<string, string>> = {
   'v1/firewall/microseg/[connectionId]/[...path]': 'Not read-only, audited without withAudit(): the lifecycle actions are audited by the orchestrator, the draft writes (and lifecycle calls refused before the orchestrator) inline by the relay through audit(), per the audit flag of lib/microseg/proxyRoutes.ts',
   'v1/vms/ips': 'Bulk read of guest IP addresses (POST for a large body)',
   'v1/vms/networks': 'Bulk read of guest network config (POST for a large body)',
+  // MOAVI routes that write their own audit rows
+  'internal/vmconsole/consume': 'One-time VMware console ticket redeemed by the WebSocket proxy; opening the console is audited (v1/moavi/hv/[id]/vms/[vmid]/console)',
+  'v1/moavi/session-policy': 'POST is the once-a-minute activity heartbeat of the idle logout, changes no setting',
+  'v1/moavi/dr': 'MOAVI: not read-only, audited without withAudit(): every DR action calls audit() itself with its own action name',
+  'v1/moavi/ha': 'MOAVI: not read-only, audited without withAudit(): switchover/resync call auditResource() themselves',
+  'v1/moavi/hv/[id]/vms/[vmid]/console': 'MOAVI: opening a VMware console is audited by the route itself (auditResource console.open)',
+  'v1/moavi/hv/[id]/vms/[vmid]': 'MOAVI: not read-only, audited without withAudit(): power actions on VMware/Hyper-V guests call auditResource() with success and failure',
+  'v1/moavi/hv/alarms': 'MOAVI: not read-only, audited without withAudit(): vCenter alarm acknowledgements call audit() themselves',
+  'v1/moavi/net-anomaly': 'MOAVI: not read-only, audited without withAudit(): settings and alert actions call auditResource() themselves',
+  'v1/moavi/peer-tls': 'MOAVI: not read-only, audited without withAudit(): pin and CA changes are audited in lib/moavi/peertls/trust.ts (tls_pin_*, tls_ca_*)',
+  'v1/moavi/replicas/[id]': 'MOAVI: not read-only, audited without withAudit(): replica actions call audit() themselves',
+  'v1/moavi/sflow-acks': 'MOAVI: not read-only, audited without withAudit(): marking traffic as normal and undoing it call auditResource() themselves',
 }

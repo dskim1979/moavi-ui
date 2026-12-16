@@ -84,14 +84,14 @@ describe('orchestratorFetch', () => {
     const { orchestratorFetch } = await import('./client')
     await orchestratorFetch('/drs/recommendations/r1/execute', { method: 'POST' })
 
-    expect(fetchMock.mock.calls[0][1].headers['X-ProxCenter-Actor-Id']).toBe('u1')
-    expect(fetchMock.mock.calls[0][1].headers['X-ProxCenter-Actor-Email']).toBe('alice@example.org')
+    expect(fetchMock.mock.calls[0][1].headers['X-MOAVI-Actor-Id']).toBe('u1')
+    expect(fetchMock.mock.calls[0][1].headers['X-MOAVI-Actor-Email']).toBe('alice@example.org')
 
     getPrincipalMock.mockRejectedValueOnce(new Error('headers() was called outside a request scope'))
     await orchestratorFetch('/drs/status')
 
-    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('X-ProxCenter-Actor-Id')
-    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('X-ProxCenter-Actor-Email')
+    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('X-MOAVI-Actor-Id')
+    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('X-MOAVI-Actor-Email')
   })
 
   it('forwards the tenant header when the current tenant is not the default', async () => {
@@ -693,8 +693,8 @@ describe('orchestratorRelay', () => {
     expect(init.body).toBe('{"version":3}')
     expect(init.headers['Content-Type']).toBe('application/json')
     expect(init.headers['X-Tenant-ID']).toBe('t-1')
-    expect(init.headers['X-ProxCenter-Actor-Id']).toBe('u1')
-    expect(init.headers['X-ProxCenter-Actor-Email']).toBe('a@b.c')
+    expect(init.headers['X-MOAVI-Actor-Id']).toBe('u1')
+    expect(init.headers['X-MOAVI-Actor-Email']).toBe('a@b.c')
   })
 
   it('refuses a path that would be re-interpreted, before any call', async () => {

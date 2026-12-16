@@ -78,7 +78,7 @@ describe('OsdIoCell', () => {
     expect(label()).toBe('Nothing listens on port 9100 of pve2: the ceph-exporter package is not installed or its service is stopped.')
     cleanup()
     renderCell({ ...down, reason: 'timeout' })
-    expect(label()).toBe('pve2 does not answer on port 9100: open this port from ProxCenter in the firewall.')
+    expect(label()).toBe('pve2 does not answer on port 9100: open this port from MOAVI in the firewall.')
     cleanup()
     renderCell({ ...down, reason: 'invalid' })
     expect(label()).toBe('Port 9100 of pve2 does not return ceph-exporter metrics: check the port set on the connection.')

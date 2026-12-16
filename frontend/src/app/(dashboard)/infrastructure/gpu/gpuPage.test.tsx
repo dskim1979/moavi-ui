@@ -343,7 +343,7 @@ describe('GPU actions dialogs', () => {
     renderWithProviders(<AttachDialog device={device} onClose={vi.fn()} onDone={onDone} />)
     const rows = await screen.findAllByTestId('gpu-attach-candidate')
     expect(rows).toHaveLength(1)
-    expect(screen.getByText(/ProxCenter creates one/)).toBeTruthy()
+    expect(screen.getByText(/MOAVI creates one/)).toBeTruthy()
     fireEvent.click(rows[0])
     fireEvent.click(screen.getByRole('button', { name: 'Attach' }))
     expect((await screen.findByTestId('gpu-attach-done')).textContent).toContain('Mapping gpu-n1-03-00 created')

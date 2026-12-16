@@ -81,7 +81,7 @@ describe('ColdSourceReachAlert', () => {
     expect(text).toContain('vc-proxy.example.com:8443')
     expect(text).toContain('nope.example.com (name not resolved on the node)')
     expect(text).not.toContain('10.42.0.22')
-    expect(text).toContain('not on ProxCenter')
+    expect(text).toContain('not on MOAVI')
   })
 
   it('warns without blocking when the test could not run, and shows nothing when skipped', () => {

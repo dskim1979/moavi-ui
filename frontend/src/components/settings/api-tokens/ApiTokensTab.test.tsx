@@ -302,7 +302,7 @@ describe('ApiTokensTab', () => {
     // satisfy an absence-only assertion.
     expect(await screen.findByText('Add-on required')).toBeInTheDocument()
     expect(screen.getByText('Add-on')).toBeInTheDocument()
-    expect(screen.getByText(/ProxCenter API Access/)).toBeInTheDocument()
+    expect(screen.getByText(/MOAVI API Access/)).toBeInTheDocument()
     expect(screen.queryByText('pxc_Ab12Cd34')).not.toBeInTheDocument()
   })
 

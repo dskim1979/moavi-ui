@@ -16,7 +16,10 @@ describe("copyToClipboard", () => {
     vi.stubGlobal("navigator", {}) // no .clipboard
     const exec = vi.fn(() => true)
     vi.stubGlobal("document", {
-      createElement: () => ({ style: {}, focus() {}, select() {}, setAttribute() {}, value: "" }),
+      // MOAVI: the textarea is selected with setSelectionRange, removed with remove(),
+      // and hosted in the focused dialog when there is one (document.body otherwise).
+      createElement: () => ({ style: {}, focus() {}, select() {}, setSelectionRange() {}, remove() {}, setAttribute() {}, value: "" }),
+      activeElement: null,
       body: { appendChild() {}, removeChild() {} },
       execCommand: exec,
     })

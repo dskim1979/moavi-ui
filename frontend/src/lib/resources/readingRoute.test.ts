@@ -31,7 +31,7 @@ const get = (query = '') => new Request(`http://test.local/api/v1/resources/x${q
 beforeEach(() => {
   requireFeatureMock.mockReset().mockResolvedValue(null)
   checkPermissionMock.mockReset().mockResolvedValue(null)
-  cookieMock.mockReset().mockReturnValue({ value: 'fr' })
+  cookieMock.mockReset().mockReturnValue({ value: 'en' })
   forecastMock.mockReset()
   planMock.mockReset()
 })
@@ -46,7 +46,7 @@ describe('readingRoute', () => {
     expect(load.mock.calls[0][0]).toMatchObject({
       tenantId: 'tenant-1',
       filterConnectionId: 'c1',
-      locale: 'fr',
+      locale: 'en',
       scopeAll: 'all clusters',
       refresh: true,
     })

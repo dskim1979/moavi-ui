@@ -9,9 +9,9 @@ describe('family registry', () => {
     expect(FAMILY_REGISTRY).toHaveLength(53)
   })
 
-  it('uses only Prometheus-legal names under the proxcenter namespace', () => {
+  it('uses only Prometheus-legal names under the moavi namespace', () => {
     for (const entry of FAMILY_REGISTRY) {
-      expect(entry.name).toMatch(/^proxcenter_[a-z0-9_]+$/)
+      expect(entry.name).toMatch(/^moavi_[a-z0-9_]+$/)
     }
   })
 
@@ -40,7 +40,7 @@ describe('family registry', () => {
 
   it('exposes exactly one unscoped family, the build info', () => {
     expect(FAMILY_REGISTRY.filter(entry => entry.scope === null).map(entry => entry.name))
-      .toEqual(['proxcenter_build_info'])
+      .toEqual(['moavi_build_info'])
   })
 
   /**
@@ -49,13 +49,13 @@ describe('family registry', () => {
    */
   it('still declares the seven families shipped on 3 August', () => {
     for (const name of [
-      'proxcenter_node_online',
-      'proxcenter_node_cpu_usage_ratio',
-      'proxcenter_node_mem_usage_ratio',
-      'proxcenter_vm_status',
-      'proxcenter_vm_cpu_usage_ratio',
-      'proxcenter_vm_agent_enabled',
-      'proxcenter_backup_age_seconds',
+      'moavi_node_online',
+      'moavi_node_cpu_usage_ratio',
+      'moavi_node_mem_usage_ratio',
+      'moavi_vm_status',
+      'moavi_vm_cpu_usage_ratio',
+      'moavi_vm_agent_enabled',
+      'moavi_backup_age_seconds',
     ]) {
       expect(REGISTERED_NAMES).toContain(name)
     }
@@ -64,8 +64,8 @@ describe('family registry', () => {
 
 describe('family()', () => {
   it('takes the help text from the declaration, so it is written once', () => {
-    expect(family('proxcenter_pbs_up', [])).toEqual({
-      name: 'proxcenter_pbs_up',
+    expect(family('moavi_pbs_up', [])).toEqual({
+      name: 'moavi_pbs_up',
       help: 'PBS server reachability (1 online, 0 otherwise)',
       type: 'gauge',
       samples: [],
@@ -77,7 +77,7 @@ describe('family()', () => {
    * can chart and no scope can filter.
    */
   it('refuses an unregistered name rather than emitting it', () => {
-    expect(() => family('proxcenter_typo_here', [])).toThrow('Unregistered metric family: proxcenter_typo_here')
+    expect(() => family('moavi_typo_here', [])).toThrow('Unregistered metric family: moavi_typo_here')
   })
 })
 
@@ -96,10 +96,10 @@ describe('counters (#925)', () => {
 
   it('declares nothing as a counter that is not cumulative', () => {
     expect(counters.map(entry => entry.name).sort()).toEqual([
-      'proxcenter_vm_disk_read_bytes_total',
-      'proxcenter_vm_disk_written_bytes_total',
-      'proxcenter_vm_network_receive_bytes_total',
-      'proxcenter_vm_network_transmit_bytes_total',
+      'moavi_vm_disk_read_bytes_total',
+      'moavi_vm_disk_written_bytes_total',
+      'moavi_vm_network_receive_bytes_total',
+      'moavi_vm_network_transmit_bytes_total',
     ])
   })
 
@@ -115,7 +115,7 @@ describe('counters (#925)', () => {
    * a reset rather than read it as a huge negative rate.
    */
   it('carries the declared type through family() into the rendered TYPE line', () => {
-    expect(family('proxcenter_vm_disk_read_bytes_total', []).type).toBe('counter')
-    expect(family('proxcenter_node_load1', []).type).toBe('gauge')
+    expect(family('moavi_vm_disk_read_bytes_total', []).type).toBe('counter')
+    expect(family('moavi_node_load1', []).type).toBe('gauge')
   })
 })

@@ -32,9 +32,20 @@ describe('LocaleProvider', () => {
 
   it('stores a valid locale in the cookie and refreshes the page', () => {
     const { result } = render('en')
-    act(() => result.current.changeLocale('zh-CN'))
-    expect(document.cookie).toContain('NEXT_LOCALE=zh-CN')
+    // MOAVI offers ko and en only (i18n/config.ts `locales`).
+    act(() => result.current.changeLocale('ko'))
+    expect(document.cookie).toContain('NEXT_LOCALE=ko')
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a locale MOAVI does not offer', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { result } = render('en')
+    act(() => result.current.changeLocale('zh-CN'))
+    expect(error).toHaveBeenCalledWith('Invalid locale: zh-CN')
+    expect(document.cookie).not.toContain('NEXT_LOCALE=zh-CN')
+    expect(refresh).not.toHaveBeenCalled()
+    error.mockRestore()
   })
 
   it('refuses an unknown locale', () => {

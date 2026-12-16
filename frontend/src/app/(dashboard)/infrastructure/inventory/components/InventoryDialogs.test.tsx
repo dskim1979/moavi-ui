@@ -454,9 +454,9 @@ describe('InventoryDialogs', () => {
       return { guestShutdowns, nodeCommands }
     }
 
-    const SELF_HOSTED = /if ProxCenter runs in one of these guests/i
+    const SELF_HOSTED = /if MOAVI runs in one of these guests/i
 
-    it('warns that ProxCenter goes down with the guests of a standalone node', () => {
+    it('warns that MOAVI goes down with the guests of a standalone node', () => {
       renderWithProviders(<InventoryDialogs {...makeProps({
         nodeActionDialog: { action: 'shutdown', nodeName: NODE_NAME, connId: CONN_ID, node: NODE_NAME },
         allVms: [runningVm('100')],
@@ -1643,6 +1643,9 @@ describe('migration dialog options', () => {
     tempStorages: [{ path: '/tmp', availableBytes: 150 * GIB, totalBytes: 200 * GIB, filesystem: 'ext4' }],
   }
 
+  // MOAVI: the selector label goes through mt() and renders as 임시 스토리지 (lib/moavi/uiKo.ts).
+  const TEMP_STORAGE = '임시 스토리지'
+
   it('hides the Temporary Storage selector and its space error in warm mode (single VM)', () => {
     const { unmount } = renderWithProviders(
       <InventoryDialogs
@@ -1654,7 +1657,7 @@ describe('migration dialog options', () => {
         })}
       />,
     )
-    expect(screen.getAllByText('Temporary Storage').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(TEMP_STORAGE).length).toBeGreaterThan(0)
     expect(screen.getByText(/Insufficient space/)).toBeInTheDocument()
     unmount()
 
@@ -1668,7 +1671,7 @@ describe('migration dialog options', () => {
         })}
       />,
     )
-    expect(screen.queryByText('Temporary Storage')).not.toBeInTheDocument()
+    expect(screen.queryByText(TEMP_STORAGE)).not.toBeInTheDocument()
     expect(screen.queryByText(/Insufficient space/)).not.toBeInTheDocument()
   })
 
@@ -1688,12 +1691,12 @@ describe('migration dialog options', () => {
         vcenterPreflight: PREFLIGHT_TEMP_TOO_SMALL,
       })
     const { unmount } = renderWithProviders(<InventoryDialogs {...bulkProps('cold')} />)
-    expect(screen.getAllByText('Temporary Storage').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(TEMP_STORAGE).length).toBeGreaterThan(0)
     expect(screen.getByText(/Insufficient space/)).toBeInTheDocument()
     unmount()
 
     renderWithProviders(<InventoryDialogs {...bulkProps('warm')} />)
-    expect(screen.queryByText('Temporary Storage')).not.toBeInTheDocument()
+    expect(screen.queryByText(TEMP_STORAGE)).not.toBeInTheDocument()
     expect(screen.queryByText(/Insufficient space/)).not.toBeInTheDocument()
   })
 

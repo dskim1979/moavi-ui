@@ -116,30 +116,30 @@ describe('PveLicenseExcludedError', () => {
     expect(err.statusCode).toBe(403)
     expect(err.code).toBe('CONNECTION_LICENSE_EXCLUDED')
     expect(err.connectionId).toBe('c-1')
-    expect(err.message).toBe('This cluster is outside the license: ProxCenter refuses any change on it.')
+    expect(err.message).toBe('This cluster is outside the license: MOAVI refuses any change on it.')
     expect(err.message).not.toMatch(/^PVE \d{3}/)
   })
 })
 
 describe('licenseExcludedError', () => {
   it('speaks the language of the request, since routes answer with its message', async () => {
-    cookieLocale.mockReturnValue('fr')
+    cookieLocale.mockReturnValue('ko')
 
     const e = await licenseExcludedError('c-1')
 
     expect(e).toBeInstanceOf(PveLicenseExcludedError)
     expect(e.connectionId).toBe('c-1')
     expect(e.code).toBe('CONNECTION_LICENSE_EXCLUDED')
-    expect(e.message).toBe('Ce cluster est hors licence : ProxCenter refuse toute modification dessus.')
+    expect(e.message).toBe('라이선스 범위 밖 클러스터. MOAVI가 모든 변경을 거부합니다.')
   })
 
-  it('falls back to English without a locale cookie, with an unknown one, or outside a request', async () => {
-    for (const value of [undefined, 'xx', 'throw']) {
+  it('falls back to English without a locale cookie, with an unknown or unselectable one, or outside a request', async () => {
+    for (const value of [undefined, 'xx', 'fr', 'throw']) {
       cookieLocale.mockReturnValue(value)
 
       const e = await licenseExcludedError('c-1')
 
-      expect(e.message).toBe('This cluster is outside the license: ProxCenter refuses any change on it.')
+      expect(e.message).toBe('This cluster is outside the license: MOAVI refuses any change on it.')
     }
   })
 })

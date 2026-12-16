@@ -44,38 +44,38 @@ const VALIDATED_GRAFANA_FLOOR = '11.0.0'
 /**
  * Five focused dashboards rather than one of forty-five panels. Each answers
  * one question and stands on its own as a hub listing; they navigate to each
- * other through a dashboard link on the shared `proxcenter` tag.
+ * other through a dashboard link on the shared `moavi` tag.
  */
 const DASHBOARDS = [
   {
     label: 'Fleet Overview',
-    file: 'public/integrations/grafana-dashboard-proxcenter.json',
-    uid: 'proxcenter-fleet',
-    title: 'ProxCenter Fleet Overview',
+    file: 'public/integrations/grafana-dashboard-moavi.json',
+    uid: 'moavi-fleet',
+    title: 'MOAVI Fleet Overview',
   },
   {
     label: 'Node Performance',
-    file: 'public/integrations/grafana-dashboard-proxcenter-nodes.json',
-    uid: 'proxcenter-nodes',
-    title: 'ProxCenter Node Performance',
+    file: 'public/integrations/grafana-dashboard-moavi-nodes.json',
+    uid: 'moavi-nodes',
+    title: 'MOAVI Node Performance',
   },
   {
     label: 'Guest Workload',
-    file: 'public/integrations/grafana-dashboard-proxcenter-guests.json',
-    uid: 'proxcenter-guests',
-    title: 'ProxCenter Guest Workload',
+    file: 'public/integrations/grafana-dashboard-moavi-guests.json',
+    uid: 'moavi-guests',
+    title: 'MOAVI Guest Workload',
   },
   {
     label: 'Storage',
-    file: 'public/integrations/grafana-dashboard-proxcenter-storage.json',
-    uid: 'proxcenter-storage',
-    title: 'ProxCenter Storage',
+    file: 'public/integrations/grafana-dashboard-moavi-storage.json',
+    uid: 'moavi-storage',
+    title: 'MOAVI Storage',
   },
   {
     label: 'Backup Compliance',
-    file: 'public/integrations/grafana-dashboard-proxcenter-backups.json',
-    uid: 'proxcenter-backups',
-    title: 'ProxCenter Backup Compliance',
+    file: 'public/integrations/grafana-dashboard-moavi-backups.json',
+    uid: 'moavi-backups',
+    title: 'MOAVI Backup Compliance',
   },
 ].map(entry => ({ ...entry, json: JSON.parse(readFileSync(entry.file, 'utf8')) }))
 
@@ -99,7 +99,7 @@ function allExpressions(dashboard: any): string[] {
 function referencedMetrics(dashboard: any): Set<string> {
   return new Set(
     allExpressions(dashboard).flatMap(expr =>
-      Array.from(expr.matchAll(/proxcenter_[a-z0-9_]+/g)).map(match => match[0]),
+      Array.from(expr.matchAll(/moavi_[a-z0-9_]+/g)).map(match => match[0]),
     ),
   )
 }
@@ -225,7 +225,7 @@ describe('the five dashboards together', () => {
     for (const entry of DASHBOARDS) {
       const link = (entry.json.links ?? []).find((l: any) => l.type === 'dashboards')
       expect(link, `${entry.label} has no dashboard link`).toBeDefined()
-      expect(link.tags).toContain('proxcenter')
+      expect(link.tags).toContain('moavi')
       expect(link.keepTime).toBe(true)
     }
   })
@@ -256,16 +256,16 @@ describe('the five dashboards together', () => {
   it('tags both for Proxmox discovery on the hub', () => {
     for (const entry of DASHBOARDS) {
       expect(entry.json.tags).toContain('proxmox')
-      expect(entry.json.tags).toContain('proxcenter')
+      expect(entry.json.tags).toContain('moavi')
     }
   })
 })
 
 describe('Guest Workload, the guest agent disclosure', () => {
-  const guests = DASHBOARDS.find(entry => entry.uid === 'proxcenter-guests')!.json
+  const guests = DASHBOARDS.find(entry => entry.uid === 'moavi-guests')!.json
 
   /**
-   * `proxcenter_vm_agent_enabled` is deliberately omitted whenever the agent
+   * `moavi_vm_agent_enabled` is deliberately omitted whenever the agent
    * flag is unknown, and it is unknown for every guest today: the inventory
    * cache is built from /cluster/resources, which carries no agent config
    * flag. The panel for this use case therefore ships permanently empty on
@@ -317,7 +317,7 @@ describe('Prometheus scrape config snippet', () => {
   })
 
   it('points the operator at both published dashboards', () => {
-    expect(scrapeConfig).toContain('proxcenter-fleet')
-    expect(scrapeConfig).toContain('proxcenter-backups')
+    expect(scrapeConfig).toContain('moavi-fleet')
+    expect(scrapeConfig).toContain('moavi-backups')
   })
 })

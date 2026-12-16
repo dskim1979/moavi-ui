@@ -65,7 +65,7 @@ describe('tokenIdOf and aclCommand', () => {
 
   it('creates a custom role when PVEAdmin lacks the privilege', () => {
     expect(aclCommand('/nodes', 'u@pve!t', ['Sys.PowerMgmt'], true)).toBe(
-      "pveum role add ProxCenter -privs \"Sys.PowerMgmt\" ; pveum aclmod /nodes -user u@pve -role ProxCenter ; pveum aclmod /nodes -token 'u@pve!t' -role ProxCenter",
+      "pveum role add MOAVI -privs \"Sys.PowerMgmt\" ; pveum aclmod /nodes -user u@pve -role MOAVI ; pveum aclmod /nodes -token 'u@pve!t' -role MOAVI",
     )
   })
 })

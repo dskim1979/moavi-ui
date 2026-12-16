@@ -89,9 +89,10 @@ describe('LicenseTab situations', () => {
     expect(img?.getAttribute('src')).toBe(`/api/v1/license/partner-logo?v=${'b'.repeat(64)}`)
   })
 
-  it('keeps proxcenter.io as the source of a direct customer', async () => {
+  it('names MOAVI as the source of a direct customer', async () => {
     const { container } = await mountTab()
-    expect(container.textContent).toContain('proxcenter.io')
+    // MOAVI: 직접 고객의 출처는 proxcenter.io 대신 MOAVI 로 표시
+    expect(container.textContent).toContain('settings.licenseTab.summary.receivedFromMOAVI')
     expect(container.textContent).not.toContain('settings.licenseTab.summary.viaPortal')
   })
 

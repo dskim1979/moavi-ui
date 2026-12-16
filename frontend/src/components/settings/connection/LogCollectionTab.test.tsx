@@ -174,7 +174,7 @@ describe('LogCollectionTab', () => {
 
     expect(within(alert).getByText('Nothing was changed: 1 node is not ready.')).toBeInTheDocument()
     expect(within(alert).getByText(/pve2/)).toBeInTheDocument()
-    expect(within(alert).getByText(/its SSH host key is not confirmed \(Settings, SSH Commands, /)).toBeInTheDocument()
+    expect(within(alert).getByText(/its SSH host key is not confirmed \(SSH tab of this dialog, Test SSH connection, Trust this key\)/)).toBeInTheDocument()
     expect(within(alert).getByText(/logfwd-install/)).toBeInTheDocument()
     expect(within(alert).queryByText(/pve1/)).not.toBeInTheDocument()
   })

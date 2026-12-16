@@ -102,7 +102,7 @@ describe('ApiReferenceViewer', () => {
     renderWithProviders(<ApiReferenceViewer />)
     await screen.findByTestId('scalar')
     const config = configurations.at(-1)
-    expect(config.servers).toEqual([{ url: window.location.origin, description: 'This ProxCenter instance' }])
+    expect(config.servers).toEqual([{ url: window.location.origin, description: 'This MOAVI instance' }])
     expect(config.authentication).toEqual({ preferredSecurityScheme: 'bearerAuth' })
     expect(config.persistAuth).toBe(false)
     expect(config.proxyUrl).toBe('')

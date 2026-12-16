@@ -154,8 +154,9 @@ describe('VmFirewallTab', () => {
     await openAddRuleDialog()
 
     // Source/dest are Autocompletes here (aliases + ipsets are loaded)
-    fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'any' } })
-    fireEvent.change(screen.getByLabelText('Destination'), { target: { value: '10.0.0.9' } })
+    // MOAVI: mt() 라벨은 LocaleContext 없는 시험에서 한국어로 그려짐
+    fireEvent.change(screen.getByLabelText('출발지'), { target: { value: 'any' } })
+    fireEvent.change(screen.getByLabelText('목적지'), { target: { value: '10.0.0.9' } })
 
     fireEvent.mouseDown(logLevel())
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'info' }))

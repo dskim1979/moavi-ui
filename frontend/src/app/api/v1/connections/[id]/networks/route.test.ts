@@ -28,6 +28,13 @@ vi.mock('@/lib/vdc/scope', () => ({
   getVdcScope: getVdcScopeMock,
 }))
 
+// MOAVI: the route reads the scope through lib/tenant/infraScope; a vDC scope
+// masks, provider/msp (getVdcScope → null) see the whole cluster.
+vi.mock('@/lib/tenant/infraScope', () => ({
+  getTenantInfrastructureScope: (tenantId?: string) => getVdcScopeMock(tenantId),
+  maskingScope: (scope: any) => scope ?? null,
+}))
+
 // DRO34's node network (discussion #389): one bridge per VLAN over bond
 // sub-interfaces, plus a raw-trunk bridge that must stay Untagged.
 const HOST_NETWORK = [

@@ -145,7 +145,7 @@ describe('refreshRemoteCatalog', () => {
 
     const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit]
     expect(url).toBe(DEFAULT_CATALOG_URL)
-    expect((init.headers as Record<string, string>)['User-Agent']).toMatch(/^ProxCenter\//)
+    expect((init.headers as Record<string, string>)['User-Agent']).toMatch(/^MOAVI\//)
     expect((init.headers as Record<string, string>)['If-None-Match']).toBeUndefined()
     expect(init.cache).toBe('no-store')
   })

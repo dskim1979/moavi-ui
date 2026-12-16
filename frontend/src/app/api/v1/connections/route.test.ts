@@ -29,6 +29,7 @@ const pbsFetchMock = vi.fn<(...args: any[]) => Promise<any>>()
 const orchestratorFetchMock = vi.fn<(...args: any[]) => Promise<any>>()
 const discoverNodeIpsMock = vi.fn<(...args: any[]) => Promise<any>>()
 const captureFingerprintMock = vi.fn<(baseUrl: string) => Promise<string | null>>()
+const verifiedFingerprintMock = vi.fn<(target: { host: string; port: number }) => Promise<string>>()
 const auditMock = vi.fn<(...args: any[]) => Promise<void>>()
 const getTenantInfrastructureScopeMock = vi.fn<(tenantId?: string) => Promise<any>>()
 const getRBACContextMock = vi.fn<() => Promise<any>>()
@@ -116,8 +117,16 @@ vi.mock('@/lib/proxmox/discoverNodeIps', () => ({
   discoverNodeIps: discoverNodeIpsMock,
 }))
 
-vi.mock('@/lib/proxmox/pbsFingerprint', () => ({
+vi.mock('@/lib/proxmox/pbsFingerprint', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/proxmox/pbsFingerprint')>()),
   captureFingerprint: captureFingerprintMock,
+}))
+
+// MOAVI (national ③): the PBS fingerprint is taken from the verified TLS trust
+// store, not from an unauthenticated probe.
+vi.mock('@/lib/moavi/peertls/trust', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/moavi/peertls/trust')>()),
+  verifiedFingerprint: (target: { host: string; port: number }) => verifiedFingerprintMock(target),
 }))
 
 vi.mock('@/lib/audit', () => ({
@@ -137,6 +146,7 @@ beforeEach(() => {
   orchestratorFetchMock.mockReset().mockResolvedValue({})
   discoverNodeIpsMock.mockReset().mockResolvedValue(undefined)
   captureFingerprintMock.mockReset().mockResolvedValue(null)
+  verifiedFingerprintMock.mockReset().mockRejectedValue(new Error('not verified'))
   auditMock.mockReset().mockResolvedValue(undefined)
   getTenantInfrastructureScopeMock.mockReset().mockResolvedValue({ kind: 'provider' })
   getRBACContextMock.mockReset().mockResolvedValue({ isAdmin: true, userId: 'u1', tenantId: 'default' })
@@ -438,9 +448,9 @@ describe('POST /api/v1/connections - PBS path', () => {
     insecureTLS: true,
   }
 
-  it('validates PBS credentials via /version and captures the fingerprint', async () => {
+  it('validates PBS credentials via /version and keeps the verified fingerprint', async () => {
     pbsFetchMock.mockResolvedValueOnce({ version: '3.2' })
-    captureFingerprintMock.mockResolvedValueOnce('AA:BB:CC:DD')
+    verifiedFingerprintMock.mockResolvedValueOnce('AA:BB:CC:DD')
 
     const POST = await importPOST()
     const res = await callRoute(POST, { body: basePbsBody })
@@ -450,14 +460,14 @@ describe('POST /api/v1/connections - PBS path', () => {
       expect.objectContaining({ baseUrl: basePbsBody.baseUrl }),
       '/version',
     )
-    expect(captureFingerprintMock).toHaveBeenCalledWith(basePbsBody.baseUrl)
+    expect(verifiedFingerprintMock).toHaveBeenCalledWith({ host: '10.0.0.2', port: 8007 })
     expect(connectionCreateMock.mock.calls[0][0].data.fingerprint).toBe('AA:BB:CC:DD')
     expect(orchestratorFetchMock).not.toHaveBeenCalled()  // PBS doesn't trigger reload
   })
 
   it('still saves the connection (without fingerprint) when fingerprint capture fails', async () => {
     pbsFetchMock.mockResolvedValueOnce({ version: '3.2' })
-    captureFingerprintMock.mockRejectedValueOnce(new Error('TLS handshake failed'))
+    verifiedFingerprintMock.mockRejectedValueOnce(new Error('TLS handshake failed'))
 
     const POST = await importPOST()
     const res = await callRoute(POST, { body: basePbsBody })

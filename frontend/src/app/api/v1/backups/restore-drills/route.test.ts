@@ -409,7 +409,8 @@ describe('evidence', () => {
   }
 
   it('renders one PDF in the reader language, named after the drill', async () => {
-    m.locale.mockReturnValue('fr')
+    // MOAVI offers ko (default) and en: English proves the reader language is honoured.
+    m.locale.mockReturnValue('en')
     m.findUnique.mockResolvedValue({ name: 'PVE-PROD' })
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(EVIDENCE), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -421,8 +422,8 @@ describe('evidence', () => {
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 drill')
     expect(fetchMock.mock.calls[0][0]).toMatch(new RegExp(`/api/v1/restore-drills/${ID}/evidence$`))
     const html = m.renderPdf.mock.calls[0][0] as string
-    expect(html).toContain('<html lang="fr">')
-    expect(html).toContain('Preuve d&#39;exercice de restauration')
+    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('Restore drill evidence')
     expect(html).toContain('web&lt;01&gt;')
     expect(html).toContain('PVE-PROD')
     expect(html).not.toContain('web<01>')

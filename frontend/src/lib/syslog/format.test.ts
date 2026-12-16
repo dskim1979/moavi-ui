@@ -124,7 +124,7 @@ describe('headerToken', () => {
 describe('formatRfc5424', () => {
   it('renders header, structured data and human message in one line', () => {
     expect(formatRfc5424(evt(), dest(), ctx)).toBe(
-      '<110>1 2026-09-17T09:36:16.000Z pxc-01 proxcenter 4242 login ' +
+      '<110>1 2026-09-17T09:36:16.000Z pxc-01 moavi 4242 login ' +
         `[${SYSLOG_SD_ID} event_id="evt_01" tenant="default" user="alice@example.org" user_id="u1" token_id="-" ` +
         'category="auth" action="login" status="success" ip="10.0.0.5"] ' +
         'alice@example.org login from 10.0.0.5: success',
@@ -136,7 +136,7 @@ describe('formatRfc5424', () => {
     expect(tokens[0]).toBe('<110>1')
     expect(tokens[1]).toBe('2026-09-17T09:36:16.000Z')
     expect(tokens[2]).toBe('h')
-    expect(tokens[3]).toBe('proxcenter')
+    expect(tokens[3]).toBe('moavi')
     expect(tokens[4]).toBe('77')
     expect(tokens[5]).toBe('vm.start')
     expect(tokens[6]).toBe(`[${SYSLOG_SD_ID}`)
@@ -326,9 +326,9 @@ describe('formatRfc3164', () => {
     expect(rfc3164Timestamp(new Date('2026-12-31T23:59:59.000Z'))).toBe('Dec 31 23:59:59')
   })
 
-  it('renders header, proxcenter[pid] tag, human message and key="value" tail', () => {
+  it('renders header, moavi[pid] tag, human message and key="value" tail', () => {
     expect(formatRfc3164(evt(), dest({ format: 'rfc3164' }), ctx)).toBe(
-      '<110>Sep 17 09:36:16 pxc-01 proxcenter[4242]: alice@example.org login from 10.0.0.5: success ' +
+      '<110>Sep 17 09:36:16 pxc-01 moavi[4242]: alice@example.org login from 10.0.0.5: success ' +
         'event_id="evt_01" tenant="default" user="alice@example.org" user_id="u1" token_id="-" ' +
         'category="auth" action="login" status="success" ip="10.0.0.5"',
     )
@@ -349,7 +349,7 @@ describe('formatRfc3164', () => {
 
   it('sanitises the hostname like RFC 5424 does', () => {
     const line = formatRfc3164(evt(), dest({ format: 'rfc3164' }), { hostname: 'my host', pid: 9 })
-    expect(line.startsWith('<110>Sep 17 09:36:16 my_host proxcenter[9]: ')).toBe(true)
+    expect(line.startsWith('<110>Sep 17 09:36:16 my_host moavi[9]: ')).toBe(true)
   })
 })
 
@@ -359,7 +359,7 @@ describe('formatCef', () => {
   it('renders the CEF header after a BSD header and the extension in a fixed order', () => {
     const line = formatCef(rich, dest({ format: 'cef' }), { ...ctx, version: '1.4.10' })
     expect(line).toBe(
-      '<110>Sep 17 09:36:16 pxc-01 CEF:0|ProxCenter|ProxCenter|1.4.10|vms.start|vms start|3|' +
+      '<110>Sep 17 09:36:16 pxc-01 CEF:0|MOAVI|MOAVI|1.4.10|vms.start|vms start|3|' +
         `rt=${TS.getTime()} externalId=evt_01 act=start cat=vms outcome=success suser=alice@example.org dvchost=pxc-01 ` +
         'suid=u1 src=10.0.0.5 cs1Label=tenant cs1=default cs2Label=resourceType cs2=vm cs3Label=resourceId cs3=100 ' +
         'cs4Label=resourceName cs4=web-01 msg=alice@example.org start vm 100 (web-01) from 10.0.0.5: success',

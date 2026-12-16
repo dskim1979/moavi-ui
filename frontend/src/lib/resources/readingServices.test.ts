@@ -96,7 +96,7 @@ describe('getForecastInsights', () => {
     expect(reading).toMatchObject({ provider: 'ollama', model: 'llama3.1:8b', summary: 'PVE-PROD does not survive losing pve1.', historyDays: 40 })
     expect(reading.aiFailed).toBeUndefined()
     expect(reading.outlook[0]).toMatchObject({ ref: 'c1', name: 'PVE-PROD', resource: 'ram', risk: 'high' })
-    expect(completeMock.mock.calls[0][1]).toMatchObject({ maxTokens: 1500, timeoutMs: 45_000 })
+    expect(completeMock.mock.calls[0][1]).toMatchObject({ maxTokens: 4096, timeoutMs: 120_000 })
   })
 
   it('falls back to the rules, flagged, when the model fails or answers nonsense', async () => {

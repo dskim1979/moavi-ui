@@ -210,7 +210,7 @@ describe('runGuestFileRestoreJob', () => {
     writer.homeDir = async () => '/home/alice/'
     serve({ '/root.pxar.didx/etc/hosts': Buffer.from('x'), '/root.pxar.didx/etc/motd': Buffer.from('y') })
     await runGuestFileRestoreJob('job-home', context({ items: [{ path: '/root.pxar.didx/etc/hosts', directory: false }], destination: { mode: 'custom' } }))
-    expect([...writer.files.keys()]).toEqual(['/home/alice/proxcenter-restore/hosts'])
+    expect([...writer.files.keys()]).toEqual(['/home/alice/moavi-restore/hosts'])
     await runGuestFileRestoreJob('job-home2', context({ items: [{ path: '/root.pxar.didx/etc/motd', directory: false }], destination: { mode: 'custom', path: '~/restored' } }))
     expect(writer.files.has('/home/alice/restored/motd')).toBe(true)
   })
@@ -228,8 +228,8 @@ describe('runGuestFileRestoreJob', () => {
     writer = new FakeWriter('windows')
     serve({ '/root.pxar.didx/etc/hosts': Buffer.from('x') })
     await runGuestFileRestoreJob('job2', context({ items: [{ path: '/root.pxar.didx/etc/hosts', directory: false }], destination: { mode: 'custom' } }))
-    expect([...writer.files.keys()]).toEqual(['C:\\ProxCenter-Restore\\hosts'])
-    expect(writer.dirs.has('C:\\ProxCenter-Restore')).toBe(true)
+    expect([...writer.files.keys()]).toEqual(['C:\\MOAVI-Restore\\hosts'])
+    expect(writer.dirs.has('C:\\MOAVI-Restore')).toBe(true)
     expect(lastUpdate()).toMatchObject({ status: 'completed', guestOs: 'windows' })
   })
 
