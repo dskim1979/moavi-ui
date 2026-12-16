@@ -87,9 +87,10 @@ export function withAudit<H extends RouteHandler>(spec: AuditRouteSpec, handler:
       // MOAVI: what changed through MOAVI goes to the change journal now (lib/changes/poke.ts)
       if (res.status >= 200 && res.status < 300 && req.method !== "GET") {
         try {
-          pokeChanges(new URL(req.url).pathname, captured.params, spec.category)
-        } catch {
+          await pokeChanges(new URL(req.url).pathname, captured.params, spec.category)
+        } catch (e) {
           // never in the way of the response
+          console.warn("[changes] poke:", String((e as Error)?.message || e).slice(0, 200))
         }
       }
 

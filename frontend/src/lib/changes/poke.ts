@@ -26,9 +26,23 @@ export function changePokeFor(path: string, params: Params, category: string): {
   return { connectionId, ...(vmid ? { vmid } : {}), ...(firewall ? { firewall: true as const } : {}) }
 }
 
-export function pokeChanges(path: string, params: Params, category: string): void {
+let lastWarnAt = 0
+
+/**
+ * Awaited by the route (at most 2 s, the engine answers at once and reads
+ * afterwards) so the call is made inside the request it belongs to. A failure
+ * is logged — at most once a minute — and never reaches the response.
+ */
+export async function pokeChanges(path: string, params: Params, category: string): Promise<void> {
   const body = changePokeFor(path, params, category)
 
   if (!body) return
-  void orchestratorFetch('/changes/poke', { method: 'POST', body, timeout: 5000 }).catch(() => {})
+  try {
+    await orchestratorFetch('/changes/poke', { method: 'POST', body, timeout: 2000 })
+  } catch (e: any) {
+    if (Date.now() - lastWarnAt > 60_000) {
+      lastWarnAt = Date.now()
+      console.warn('[changes] poke failed:', String(e?.message || e).replace(/[\r\n]/g, ' ').slice(0, 300))
+    }
+  }
 }
