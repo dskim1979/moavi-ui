@@ -5054,6 +5054,14 @@ _lit("src/lib/audit/readOnlyRoutes.ts", [
 _lit("src/lib/rbac/routeAuthz.ts", [
     ("  'internal/alert-config':", "  'internal/kube/consume': 'Internal: authenticated by the shared secret of ws-proxy (requireInternalCaller)',\n  'internal/alert-config':", "'internal/kube/consume':"),
 ])
+# 쿠버네티스는 별도 라이선스 (엔터프라이즈에 더하는 옵션 — 엔진 license/core.ts OPTIONS 와 같은 이름). 판 목록(EDITION_FEATURES)에는 넣지 않음
+_lit("src/lib/license/features.ts", [
+    ("  API_ACCESS: 'api_access',\n} as const", "  API_ACCESS: 'api_access',\n  // MOAVI: 쿠버네티스 — 별도 라이선스\n  KUBERNETES: 'kubernetes',\n} as const", "KUBERNETES: 'kubernetes'"),
+    ("export const OPTION_REGISTRY: Record<string, OptionInfo> = {\n",
+     "export const OPTION_REGISTRY: Record<string, OptionInfo> = {\n  kubernetes: {\n    name: 'MOAVI Kubernetes',\n"
+     "    description: 'Kubernetes clusters on your servers and VMs: resources, operations, security, cost and backup.',\n"
+     "    docsUrl: 'mailto:support@makussystems.co.kr?subject=MOAVI%20Kubernetes',\n  },\n", "name: 'MOAVI Kubernetes'"),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

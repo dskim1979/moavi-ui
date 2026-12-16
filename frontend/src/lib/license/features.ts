@@ -67,6 +67,8 @@ export const Features = {
   // spec 2026-07-28). Enforcement lives in getPrincipal(), UI gate in the
   // Settings API tab FeatureGuard.
   API_ACCESS: 'api_access',
+  // MOAVI: 쿠버네티스 — 별도 라이선스
+  KUBERNETES: 'kubernetes',
 } as const
 
 export type FeatureId = (typeof Features)[keyof typeof Features]
@@ -185,6 +187,11 @@ export interface OptionInfo {
 // = one entry here + gating its UI (FeatureGuard), routes (requireFeature)
 // and engine. Unknown ids coming from the backend are displayed raw.
 export const OPTION_REGISTRY: Record<string, OptionInfo> = {
+  kubernetes: {
+    name: 'MOAVI Kubernetes',
+    description: 'Kubernetes clusters on your servers and VMs: resources, operations, security, cost and backup.',
+    docsUrl: 'mailto:support@makussystems.co.kr?subject=MOAVI%20Kubernetes',
+  },
   control_plane_ha: {
     name: 'MOAVI HA',
     description: 'High availability for the MOAVI control plane itself: multi-node conversion, virtual IP failover and cluster health.',

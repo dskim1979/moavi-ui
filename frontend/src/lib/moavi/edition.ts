@@ -9,3 +9,6 @@
 // MOAVI 로컬 엔진(lib/moavi/drs)이 켜져 있으면 'drs'·'gpu_management' 는 라이선스 없이도 켜짐(lib/license/features.ts
 // effectiveHasFeature) → 이 판정을 쓰는 MOAVI GPU 기능도 커뮤니티판에서 열림. MOAVI_DRS_ENGINE=off 면 원래대로 Enterprise 전용
 export const MOAVI_ENTERPRISE_FEATURE = "gpu_management"
+
+// 쿠버네티스: 어느 판에도 들어 있지 않은 별도 라이선스 (엔터프라이즈에 더하는 옵션). 메뉴는 moaviMenu.js 에 값을 그대로 씀
+export const MOAVI_KUBERNETES_FEATURE = "kubernetes"

@@ -37,6 +37,7 @@ const extraItems = t => ({
     icon: 'ri-ship-2-line',
     href: '/infrastructure/kubernetes',
     permissions: ['k8s.view'],
+    requiredFeature: 'kubernetes', // 별도 라이선스 (lib/moavi/edition.ts 의 MOAVI_KUBERNETES_FEATURE)
     requires: { isProviderTenant: true, infraScope: true },
   },
   '/infrastructure/hardware': {

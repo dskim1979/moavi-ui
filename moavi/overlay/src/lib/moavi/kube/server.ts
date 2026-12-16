@@ -1,12 +1,14 @@
-// MOAVI 쿠버네티스 — API route 들이 함께 쓰는 것: 권한 확인, 클러스터 열기, 오류 응답, 노드가 도는 VM 찾기
+// MOAVI 쿠버네티스 — API route 들이 함께 쓰는 것: 라이선스·권한 확인, 클러스터 열기, 오류 응답, 노드가 도는 VM 찾기
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from "next/server"
 
 import { audit } from "@/lib/audit"
+import { requireFeature } from "@/lib/auth/requireEnterprise"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { checkPermission } from "@/lib/rbac"
 import { pveFetch } from "@/lib/proxmox/client"
+import { MOAVI_KUBERNETES_FEATURE } from "@/lib/moavi/edition"
 import { getCurrentTenantId, getTenantConnectionIds } from "@/lib/tenant"
 import { denyIaasTenant } from "@/lib/tenant/iaasGuard"
 import { prisma } from "@/lib/db/prisma"
@@ -31,6 +33,8 @@ export function failWith(e: unknown) {
 }
 
 export async function guard(permission: KubePermission): Promise<{ denied: Response } | { tenantId: string }> {
+  const unlicensed = await requireFeature(MOAVI_KUBERNETES_FEATURE)
+  if (unlicensed) return { denied: unlicensed }
   const denied = (await denyIaasTenant()) ?? (await checkPermission(permission, "global", "*"))
   if (!denied) return { tenantId: await getCurrentTenantId() }
   // 요청 내용은 남기지 않음: kubeconfig·시크릿 값이 들어 있을 수 있음 (withAudit 를 쓰지 않는 이유)

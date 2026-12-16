@@ -5,9 +5,11 @@
 
 import { useEffect } from 'react'
 
+import FeatureGuard from '@/components/guards/FeatureGuard'
 import MoaviKube from '@/components/moavi/kube/MoaviKube'
 import { useT } from '@/components/moavi/kube/shared'
 import { usePageTitle } from '@/contexts/PageTitleContext'
+import { MOAVI_KUBERNETES_FEATURE } from '@/lib/moavi/edition'
 
 export default function KubernetesPage() {
   const t = useT()
@@ -20,5 +22,5 @@ export default function KubernetesPage() {
     return () => setPageInfo('', '', '')
   }, [setPageInfo, title, sub])
 
-  return <MoaviKube />
+  return <FeatureGuard feature={MOAVI_KUBERNETES_FEATURE} featureName={title}><MoaviKube /></FeatureGuard>
 }
