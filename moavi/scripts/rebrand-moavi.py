@@ -4933,6 +4933,31 @@ _lit("src/app/(dashboard)/automation/network/components/microseg/MicrosegTab.tsx
     ("import ZoneMap from './ZoneMap'\n", "import ZoneMap from './ZoneMap'\nimport MoaviAutoAssign from '@/components/moavi/enterprise/network/rules/MoaviAutoAssign' // MOAVI: 자동 할당\n", "import MoaviAutoAssign"),
     ("          <CheckNowButton\n", "          <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />\n          <CheckNowButton\n", "<MoaviAutoAssign "),
 ])
+# 컨테이너(LXC) 복제·재해 복구: 고를 수 있는 게스트에 컨테이너도, 콘솔은 그 종류로 (복제하는 것은 엔진)
+_lit("src/lib/proxmox/replicationDiscovery.ts", [
+    ("    if (!/^(virtio|scsi|sata|ide|efidisk|tpmstate)\\d+$/.test(device)) continue\n",
+     "    // MOAVI: rootfs·mpN 은 컨테이너의 디스크 (서버 폴더를 그대로 붙인 mpN 은 아래에서 '지원 안 함')\n"
+     "    if (!/^(?:rootfs|(?:mp|virtio|scsi|sata|ide|efidisk|tpmstate)\\d+)$/.test(device)) continue\n", "rootfs|(?:mp|virtio"),
+    ("resources.filter(vm => vm.type === 'qemu' && vm.template !== 1", "resources.filter(vm => (vm.type === 'qemu' || vm.type === 'lxc') && vm.template !== 1", "vm.type === 'lxc') && vm.template"),
+    ("/nodes/${encodeURIComponent(vm.node)}/qemu/${vm.vmid}/config", "/nodes/${encodeURIComponent(vm.node)}/${vm.type}/${vm.vmid}/config", "/${vm.type}/${vm.vmid}/config"),
+])
+_lit("src/lib/orchestrator/site-recovery.types.ts", [
+    ("export interface CreateReplicationJobRequest {\n  name?: string\n  vm_ids: number[]\n  tags?: string[]\n",
+     "export interface CreateReplicationJobRequest {\n  name?: string\n  vm_ids: number[]\n  tags?: string[]\n  // MOAVI: 태그 작업이 컨테이너도 고름\n  include_containers?: boolean\n", "include_containers?: boolean"),
+    ("  target_node?: string\n  target_vmid?: number\n  // Fine-grained", "  target_node?: string\n  target_vmid?: number\n  // MOAVI: DR 쪽 게스트의 종류\n  guest_type?: 'qemu' | 'lxc'\n  // Fine-grained", "guest_type?: 'qemu'"),
+])
+_lit("src/components/automation/site-recovery/CreateJobDialog.tsx", [
+    ("      vm.type === 'qemu' &&\n", "      (vm.type === 'qemu' || vm.type === 'lxc') && // MOAVI: 컨테이너도\n", "vm.type === 'lxc') &&"),
+    ("      tags: selectionMode === 'tags' ? selectedTags : [],\n      source_cluster: sourceCluster,\n",
+     "      tags: selectionMode === 'tags' ? selectedTags : [],\n      ...(selectionMode === 'tags' ? { include_containers: true } : {}), // MOAVI\n      source_cluster: sourceCluster,\n", "include_containers: true"),
+])
+_lit("src/components/automation/site-recovery/EditJobDialog.tsx", [
+    ("vm.connId === job.source_cluster && vm.type === 'qemu')", "vm.connId === job.source_cluster && (vm.type === 'qemu' || vm.type === 'lxc'))", "vm.type === 'lxc'))"),
+])
+_lit("src/components/automation/site-recovery/FailoverDialog.tsx", [
+    ("(targetConnId!)}&type=qemu&node=", "(targetConnId!)}&type=${res!.guest_type ?? 'qemu'}&node=", "type=${res!.guest_type"),
+    ("(targetConnId)}&type=qemu&node=", "(targetConnId)}&type=${vm.guest_type ?? 'qemu'}&node=", "type=${vm.guest_type"),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

@@ -103,6 +103,8 @@ export interface CreateReplicationJobRequest {
   name?: string
   vm_ids: number[]
   tags?: string[]
+  // MOAVI: 태그 작업이 컨테이너도 고름
+  include_containers?: boolean
   source_cluster: string
   target_cluster: string
   target_pool: string
@@ -281,6 +283,8 @@ export interface RecoveryVMResult {
   error?: string
   target_node?: string
   target_vmid?: number
+  // MOAVI: DR 쪽 게스트의 종류
+  guest_type?: 'qemu' | 'lxc'
   // Fine-grained machine code for where a REAL failover or an in-progress
   // failback currently stands for this VM: 'fencing', 'restoring', 'starting'
   // (failover), or a reverse-sync/cutover step code (failback). Cleared ("")

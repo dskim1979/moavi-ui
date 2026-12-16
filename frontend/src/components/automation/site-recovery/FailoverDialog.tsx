@@ -341,7 +341,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                               onClick={(e) => {
                                 e.stopPropagation()
                                 window.open(
-                                  `/novnc/console.html?connId=${encodeURIComponent(targetConnId!)}&type=qemu&node=${encodeURIComponent(res!.target_node!)}&vmid=${res!.target_vmid}`,
+                                  `/novnc/console.html?connId=${encodeURIComponent(targetConnId!)}&type=${res!.guest_type ?? 'qemu'}&node=${encodeURIComponent(res!.target_node!)}&vmid=${res!.target_vmid}`,
                                   `console-dr-${res!.target_vmid}`,
                                   'width=1024,height=768,menubar=no,toolbar=no,location=no,status=no'
                                 )
@@ -709,7 +709,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                           onClick={(e) => {
                             e.stopPropagation()
                             window.open(
-                              `/novnc/console.html?connId=${encodeURIComponent(targetConnId)}&type=qemu&node=${encodeURIComponent(vm.target_node!)}&vmid=${vm.target_vmid}`,
+                              `/novnc/console.html?connId=${encodeURIComponent(targetConnId)}&type=${vm.guest_type ?? 'qemu'}&node=${encodeURIComponent(vm.target_node!)}&vmid=${vm.target_vmid}`,
                               `console-dr-${vm.target_vmid}`,
                               'width=1024,height=768,menubar=no,toolbar=no,location=no,status=no'
                             )

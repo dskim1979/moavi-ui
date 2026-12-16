@@ -151,7 +151,7 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
   const engine = job.storage_engine || 'rbd'
   const search = guestSearch.trim().toLowerCase()
   const selectableGuests = allVMs
-    .filter(vm => vm.connId === job.source_cluster && vm.type === 'qemu')
+    .filter(vm => vm.connId === job.source_cluster && (vm.type === 'qemu' || vm.type === 'lxc'))
     // A guest the storage cannot replicate is hidden, unless the job already
     // carries it: then it stays visible so it can be taken back out.
     .filter(vm => replicable.has(vm.vmid) || vmIds.includes(vm.vmid))

@@ -79,3 +79,12 @@ it('does not advertise a configured ZFS pool without eligible node resources', (
     { storage: 'local-zfs', type: 'storage', plugintype: 'zfspool', node: 'pve1' },
   ])).toEqual({ engines: [], rbd: [], zfs: [] })
 })
+
+describe('containers (MOAVI)', () => {
+  it('measures rootfs and mount points, and marks a host directory as not replicable', () => {
+    const storages = new Set(['tank'])
+
+    expect(classifyReplicationVM({ rootfs: 'tank:subvol-100-disk-0,size=8G', mp0: 'tank:subvol-100-disk-1,mp=/d,size=2G' }, storages)).toEqual({ diskGb: 10, mixed: false, unsupported: false })
+    expect(classifyReplicationVM({ rootfs: 'tank:subvol-100-disk-0,size=8G', mp1: '/srv/x,mp=/x' }, storages)).toMatchObject({ unsupported: true })
+  })
+})

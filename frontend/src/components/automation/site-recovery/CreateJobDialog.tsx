@@ -182,7 +182,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
   const sourceVMs = useMemo(() =>
     allVMs.filter(vm =>
       vm.connId === sourceCluster &&
-      vm.type === 'qemu' &&
+      (vm.type === 'qemu' || vm.type === 'lxc') && // MOAVI: 컨테이너도
       cephVMMap.has(vm.vmid)
     )
   , [allVMs, sourceCluster, cephVMMap])
@@ -351,6 +351,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
       name: name.trim() || undefined,
       vm_ids: selectionMode === 'vms' ? selectedVMs : [],
       tags: selectionMode === 'tags' ? selectedTags : [],
+      ...(selectionMode === 'tags' ? { include_containers: true } : {}), // MOAVI
       source_cluster: sourceCluster,
       target_cluster: targetCluster,
       target_pool: targetPool,

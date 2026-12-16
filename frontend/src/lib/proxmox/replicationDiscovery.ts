@@ -105,7 +105,8 @@ export function classifyReplicationVM(config: Record<string, unknown>, storages:
   let unsupported = false
 
   for (const [device, value] of Object.entries(config)) {
-    if (!/^(virtio|scsi|sata|ide|efidisk|tpmstate)\d+$/.test(device)) continue
+    // MOAVI: rootfs·mpN 은 컨테이너의 디스크 (서버 폴더를 그대로 붙인 mpN 은 아래에서 '지원 안 함')
+    if (!/^(?:rootfs|(?:mp|virtio|scsi|sata|ide|efidisk|tpmstate)\d+)$/.test(device)) continue
     const line = String(value)
     const kind = classifyReplicationDisk(line, storages)
 
@@ -124,10 +125,10 @@ export async function discoverReplicableVMs({ conn, configs, resources }: Discov
   const storages = new Set(configs.filter(config => config.type === (engine === 'zfs' ? 'zfspool' : 'rbd')).map(config => config.storage))
 
   if (!storages.size) return []
-  const guests = resources.filter(vm => vm.type === 'qemu' && vm.template !== 1 && vm.vmid !== undefined)
+  const guests = resources.filter(vm => (vm.type === 'qemu' || vm.type === 'lxc') && vm.template !== 1 && vm.vmid !== undefined)
   const results = await Promise.all(guests.map(async vm => {
     try {
-      const config = await pveFetch<Record<string, unknown>>(conn, `/nodes/${encodeURIComponent(vm.node)}/qemu/${vm.vmid}/config`)
+      const config = await pveFetch<Record<string, unknown>>(conn, `/nodes/${encodeURIComponent(vm.node)}/${vm.type}/${vm.vmid}/config`)
       const disks = classifyReplicationVM(config, storages)
 
       return disks ? { vmid: vm.vmid!, node: vm.node, ...disks } : null
