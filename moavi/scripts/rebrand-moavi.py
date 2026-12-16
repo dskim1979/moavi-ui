@@ -4920,6 +4920,19 @@ _lit("src/components/cluster-sdn/ClusterSdnTab.tsx", [
     ("{t('sdn.subtab.fabrics')}</Box>} />\n", "{t('sdn.subtab.fabrics')}</Box>} />\n          <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><i className=\"ri-edit-box-line\" style={{ fontSize: 16 }} />{moaviEdit}</Box>} />\n", "{moaviEdit}</Box>"),
     ("        {sdnTab === 5 && <ClusterSdnFabricsPanel connId={connId} />}\n", "        {sdnTab === 5 && <ClusterSdnFabricsPanel connId={connId} />}\n        {sdnTab === 6 && <MoaviSdnEditor connId={connId} onChanged={refreshStatus} />}\n", "<MoaviSdnEditor "),
 ])
+# 마이크로세그 자동 할당: 중계 허용 경로 + 탭의 버튼 (규칙을 돌리는 것은 엔진)
+_lit("src/lib/microseg/proxyRoutes.ts", [
+    ("  // A dry run: it computes the plan and changes nothing.\n",
+     "  // MOAVI: 자동 할당 규칙 (클러스터마다, 엔진이 1분마다 돌림). preview 는 읽기만 하지만 본문이 있어 POST\n"
+     "  read(/^auto-assign$/, 'cluster'),\n"
+     "  { method: 'PUT', pattern: /^auto-assign$/, write: true, audit: 'relay', auditAction: 'microseg.policy.update', scope: 'cluster' },\n"
+     "  { method: 'POST', pattern: /^auto-assign\\/preview$/, write: true, audit: 'none', scope: 'cluster' },\n"
+     "  // A dry run: it computes the plan and changes nothing.\n", "/^auto-assign$/, 'cluster'"),
+])
+_lit("src/app/(dashboard)/automation/network/components/microseg/MicrosegTab.tsx", [
+    ("import ZoneMap from './ZoneMap'\n", "import ZoneMap from './ZoneMap'\nimport MoaviAutoAssign from '@/components/moavi/enterprise/network/rules/MoaviAutoAssign' // MOAVI: 자동 할당\n", "import MoaviAutoAssign"),
+    ("          <CheckNowButton\n", "          <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />\n          <CheckNowButton\n", "<MoaviAutoAssign "),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

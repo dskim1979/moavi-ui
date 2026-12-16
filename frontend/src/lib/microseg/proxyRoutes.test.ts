@@ -13,7 +13,7 @@ describe('matchMicrosegRoute', () => {
   it('knows the exact route table of the orchestrator', () => {
     const table = MICROSEG_ROUTES.map(r => `${r.method} ${r.pattern.source}`).sort()
 
-    expect(MICROSEG_ROUTES).toHaveLength(38)
+    expect(MICROSEG_ROUTES).toHaveLength(41) // MOAVI: 자동 할당 3개 포함
     expect(table).toHaveLength(new Set(table).size)
 
     const cases: Array<[string, string[], boolean]> = [
@@ -29,6 +29,9 @@ describe('matchMicrosegRoute', () => {
       ['PUT', ['exceptions', 'e1'], true],
       ['DELETE', ['exceptions', 'e1'], true],
       ['POST', ['members'], true],
+      ['GET', ['auto-assign'], false],
+      ['PUT', ['auto-assign'], true],
+      ['POST', ['auto-assign', 'preview'], true],
       ['POST', ['plan'], true],
       ['POST', ['apply'], true],
       ['POST', ['zones', 'z1', 'state'], true],
@@ -160,6 +163,9 @@ describe('matchMicrosegRoute', () => {
     const scope = (method: string, path: string[]) => matchMicrosegRoute(method, path)?.scope
 
     const cluster: Array<[string, string[]]> = [
+      ['GET', ['auto-assign']],
+      ['PUT', ['auto-assign']],
+      ['POST', ['auto-assign', 'preview']],
       ['GET', ['runs']],
       // A run of the URL's cluster: the relay hands back no run of another cluster.
       ['GET', ['runs', 'r-1']],

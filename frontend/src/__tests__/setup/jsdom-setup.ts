@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
 import { vi, beforeAll, afterEach, afterAll } from 'vitest'
 import { server } from './msw-server'
 
@@ -46,7 +47,5 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 // 시험마다 그린 화면을 지움: 다음 시험이 앞 화면의 요소를 찾지 않게
-import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
 
-afterEach(cleanup)
+afterEach(() => cleanup())

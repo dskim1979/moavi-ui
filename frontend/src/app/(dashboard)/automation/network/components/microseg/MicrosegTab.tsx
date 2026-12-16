@@ -33,6 +33,7 @@ import { useResumeRuns } from './useResumeRuns'
 import { CHECK_STATUS_POLL_MS } from './useMicrosegCheck'
 import { MicrosegAccessProvider, MicrosegActionsSlot, useMicrosegAccess } from './microsegAccess'
 import ZoneMap from './ZoneMap'
+import MoaviAutoAssign from '@/components/moavi/enterprise/network/rules/MoaviAutoAssign' // MOAVI: 자동 할당
 import {
   MICROSEG_SUBTABS, MICROSEG_SUBTAB_KEY, isMicrosegSubTab, readStoredSubTab, type FirewallWizardData, type MicrosegSubTab, type MicrosegSubTabProps, type ObservationFocus,
 } from './microsegTabTypes'
@@ -250,6 +251,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
         {/* The actions of the row as one group: it wraps whole, to the right, when the row is too narrow. */}
         <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0, flex: '1 1 auto' }}>
           <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />
+          <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />
           <CheckNowButton
             connectionId={connectionId}
             deployed={!!policy.last_revision}

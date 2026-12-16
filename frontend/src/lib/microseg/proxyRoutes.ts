@@ -70,6 +70,10 @@ export const MICROSEG_ROUTES: MicrosegRoute[] = [
   { method: 'PUT', pattern: /^exceptions\/[^/]+$/, write: true, audit: 'relay', auditAction: 'microseg.exception.update', scope: 'cluster' },
   { method: 'DELETE', pattern: /^exceptions\/[^/]+$/, write: true, audit: 'relay', auditAction: 'microseg.exception.delete', scope: 'cluster' },
   { method: 'POST', pattern: /^members$/, write: true, audit: 'relay', auditAction: 'microseg.members.set', scope: 'cluster' },
+  // MOAVI: 자동 할당 규칙 (클러스터마다, 엔진이 1분마다 돌림). preview 는 읽기만 하지만 본문이 있어 POST
+  read(/^auto-assign$/, 'cluster'),
+  { method: 'PUT', pattern: /^auto-assign$/, write: true, audit: 'relay', auditAction: 'microseg.policy.update', scope: 'cluster' },
+  { method: 'POST', pattern: /^auto-assign\/preview$/, write: true, audit: 'none', scope: 'cluster' },
   // A dry run: it computes the plan and changes nothing.
   { method: 'POST', pattern: /^plan$/, write: true, audit: 'none', scope: 'policy' },
   { method: 'POST', pattern: /^apply$/, write: true, audit: 'orchestrator', auditAction: 'microseg.apply', scope: 'policy' },
