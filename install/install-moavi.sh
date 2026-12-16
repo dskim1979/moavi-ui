@@ -1611,7 +1611,7 @@ release_done() {
     [ -s "$RELEASE_TRUST_DIR/moavi-release-root.pem" ] || install -m 0644 "$REL_DIR/root.pem" "$RELEASE_TRUST_DIR/moavi-release-root.pem"
     install -m 0644 "$REL_DIR/moavi-release.txt" "$RELEASE_TRUST_DIR/installed-release.txt"
     (cd "$INSTALL_DIR" && audit_row update_verify success "$REL_INFO")
-    rm -rf "$REL_DIR"
+    # 임시 폴더는 main 끝에서 지움 — 뒤의 moavi-keys·moavi-ha 설치가 이 목록으로 해시를 확인함
 }
 
 # ============================================
