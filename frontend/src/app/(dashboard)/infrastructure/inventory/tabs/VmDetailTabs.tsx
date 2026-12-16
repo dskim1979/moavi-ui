@@ -69,6 +69,7 @@ import { formatDateTime } from '@/lib/i18n/date'
 import VmFirewallTab from '@/components/VmFirewallTab'
 import RestoreVmDialog from '@/components/backup/RestoreVmDialog'
 import RestoreToGuestDialog from '@/components/backups/RestoreToGuestDialog'
+import MoaviBackupCleanupButton from '@/components/moavi/backup/MoaviBackupCleanup' // MOAVI: 복구 지점 정리
 import { isRestorableItemPath } from '@/lib/guestFileRestore/paths'
 import ChangeTrackingTab from './ChangeTrackingTab'
 import ReplicationJobDialog, { type ReplicationJobDialogState } from '../components/ReplicationJobDialog'
@@ -292,6 +293,7 @@ export default function VmDetailTabs(props: any) {
     haState,
     loadBackupContent,
     loadBackupContentViaPbs,
+    loadBackups, // MOAVI: 복구 지점 정리 뒤 새로 읽기
     loadHaConfig,
     loadNotes,
     loadTasks,
@@ -2849,6 +2851,11 @@ return (
                             </Select>
                           </FormControl>
                         )}
+                        {/* MOAVI: 복구 지점 정리 */}
+                        {selection?.type === 'vm' && backups.length > 0 && (() => {
+                          const g = parseVmId(selection.id)
+                          return <MoaviBackupCleanupButton guest={{ connId: g.connId, node: g.node, type: g.type, vmid: g.vmid, name: data?.name || data?.title }} onDeleted={() => void loadBackups(g.vmid, g.type, g.connId, { node: g.node, scanVzdump: true })} />
+                        })()}
                         {canBackup && (
                         <Button
                           variant="contained"

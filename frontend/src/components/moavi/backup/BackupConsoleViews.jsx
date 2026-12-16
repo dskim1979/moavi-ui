@@ -18,6 +18,7 @@ import { formatDateTime } from '@/lib/i18n/date'
 import { storeEfficiency, vmLatestBackup } from '@/lib/moavi/backupConsole'
 import { formatBytes } from '@/utils/format'
 
+import MoaviBackupCleanupButton from './MoaviBackupCleanup'
 import { dedupLabel, useBackupText } from './text'
 
 const STATUS_COLOR = { ok: 'success', warning: 'warning', failed: 'error', running: 'info' }
@@ -363,6 +364,7 @@ export function ProtectedTable({ rows, loading, jobs, overview = [], pve = {}, l
                 <TableCell>{tx('colLast')}</TableCell>
                 <TableCell>{tx('colBackupSize')}</TableCell>
                 <TableCell>{tx('colDedup')}</TableCell>
+                <TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -380,11 +382,12 @@ export function ProtectedTable({ rows, loading, jobs, overview = [], pve = {}, l
                     <TableCell><StatusChip status={worst?.lastStatus ?? null} reason={worst?.lastReason} /></TableCell>
                     <TableCell sx={CELL_NOWRAP}>{backup ? formatBytes(backup.size) : '—'}</TableCell>
                     <TableCell sx={CELL_NOWRAP} title={tx('dsDedupHint')}>{dedupLabel(backup?.efficiency, tx)}</TableCell>
+                    <TableCell align='right'><MoaviBackupCleanupButton guest={{ connId: r.connId, node: r.node, type: r.type, vmid: String(r.vmid), name: r.name }} /></TableCell>
                   </TableRow>
                 )
               })}
               {!loading && shown.length === 0 && (
-                <TableRow><TableCell colSpan={7} sx={{ textAlign: 'center', py: 4, color: 'text.secondary' }}>{tx('noProtected')}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} sx={{ textAlign: 'center', py: 4, color: 'text.secondary' }}>{tx('noProtected')}</TableCell></TableRow>
               )}
             </TableBody>
           </Table>

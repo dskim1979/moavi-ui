@@ -4803,6 +4803,28 @@ patch(FE / "start.js", [
 ])
 # ==== MOAVI-BANNER-END ====
 
+# ==== MOAVI-FEATURES-2026-12 ====
+# 복구 지점 정리: 인벤토리 VM > 백업 탭 머리글의 '새 백업' 옆 (창은 overlay components/moavi/backup/MoaviBackupCleanup.tsx)
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/tabs/VmDetailTabs.tsx", [
+    (r"(import RestoreToGuestDialog from '@/components/backups/RestoreToGuestDialog'\n)",
+     r"\1import MoaviBackupCleanupButton from '@/components/moavi/backup/MoaviBackupCleanup' // MOAVI: 복구 지점 정리" + "\n",
+     "import MoaviBackupCleanupButton"),
+    (r"(\n([ \t]*)\{canBackup && \(\n[ \t]*<Button\n[ \t]*variant=\"contained\"\n[ \t]*size=\"small\"\n[ \t]*startIcon=\{<AddIcon />\})",
+     lambda m: "\n" + m.group(2) + "{/* MOAVI: 복구 지점 정리 */}\n" + m.group(2)
+     + "{selection?.type === 'vm' && backups.length > 0 && (() => {\n" + m.group(2)
+     + "  const g = parseVmId(selection.id)\n" + m.group(2)
+     + "  return <MoaviBackupCleanupButton guest={{ connId: g.connId, node: g.node, type: g.type, vmid: g.vmid, name: data?.name || data?.title }} onDeleted={() => void loadBackups(g.vmid, g.type, g.connId, { node: g.node, scanVzdump: true })} />\n" + m.group(2)
+     + "})()}" + m.group(1),
+     "<MoaviBackupCleanupButton guest="),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/tabs/VmDetailTabs.tsx", [
+    (r"(\n    loadBackupContentViaPbs,\n)", r"\1    loadBackups, // MOAVI: 복구 지점 정리 뒤 새로 읽기" + "\n", "    loadBackups, // MOAVI"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx", [
+    (r"loadBackupContent, loadBackupContentViaPbs, loadHaConfig,", "loadBackupContent, loadBackupContentViaPbs, loadBackups, loadHaConfig,", "loadBackupContentViaPbs, loadBackups, loadHaConfig,"),
+])
+# ==== MOAVI-FEATURES-2026-12-END ====
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
