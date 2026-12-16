@@ -15,7 +15,7 @@ import Snackbar from '@mui/material/Snackbar'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Tooltip from '@mui/material/Tooltip'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { useRBAC } from '@/contexts/RBACContext'
 
@@ -25,6 +25,7 @@ import ClusterSdnOptionsPanel from './ClusterSdnOptionsPanel'
 import ClusterSdnIpamPanel from './ClusterSdnIpamPanel'
 import ClusterSdnVNetFirewallPanel from './ClusterSdnVNetFirewallPanel'
 import ClusterSdnFabricsPanel from './ClusterSdnFabricsPanel'
+import MoaviSdnEditor from '@/components/moavi/sdn/MoaviSdnEditor' // MOAVI: SDN 편집
 import type { SdnStatusResponse } from './types'
 
 interface Props {
@@ -37,6 +38,7 @@ const TASK_POLL_MAX_MS = 5 * 60_000
 
 export default function ClusterSdnTab({ connId }: Props) {
   const t = useTranslations()
+  const moaviEdit = useLocale() === 'en' ? 'Edit' : '구성 편집' // MOAVI
   const rbac = useRBAC()
   const canManage = rbac?.hasPermission?.('connection.manage') ?? false
 
@@ -141,6 +143,7 @@ export default function ClusterSdnTab({ connId }: Props) {
           <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><i className="ri-router-line" style={{ fontSize: 16 }} />{t('sdn.subtab.ipam')}</Box>} />
           <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><i className="ri-shield-keyhole-line" style={{ fontSize: 16 }} />{t('sdn.subtab.vnetFirewall')}</Box>} />
           <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><i className="ri-node-tree" style={{ fontSize: 16 }} />{t('sdn.subtab.fabrics')}</Box>} />
+          <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><i className="ri-edit-box-line" style={{ fontSize: 16 }} />{moaviEdit}</Box>} />
         </Tabs>
         <Tooltip title={applyTooltip} arrow disableHoverListener={!applyTooltip}>
           <span>
@@ -172,6 +175,7 @@ export default function ClusterSdnTab({ connId }: Props) {
         {sdnTab === 3 && <ClusterSdnIpamPanel connId={connId} />}
         {sdnTab === 4 && <ClusterSdnVNetFirewallPanel connId={connId} />}
         {sdnTab === 5 && <ClusterSdnFabricsPanel connId={connId} />}
+        {sdnTab === 6 && <MoaviSdnEditor connId={connId} onChanged={refreshStatus} />}
       </Box>
 
       <Dialog open={applyDialogOpen} onClose={() => !applying && setApplyDialogOpen(false)}>

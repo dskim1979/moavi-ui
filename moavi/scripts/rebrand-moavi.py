@@ -4912,6 +4912,14 @@ _lit("src/components/MigrateVmDialog.tsx", [
               </Alert>
 """, "              <MoaviContainerMove connId={connId} node={currentNode} vmid={vmid} onStarted={onClose} />\n", "<MoaviContainerMove "),
 ])
+# SDN 편집: SDN 화면에 '구성 편집' 탭 (존·VNet·서브넷 만들기·고치기·지우기)
+_lit("src/components/cluster-sdn/ClusterSdnTab.tsx", [
+    ("import { useTranslations } from 'next-intl'\n", "import { useLocale, useTranslations } from 'next-intl'\n", "useLocale, useTranslations"),
+    ("import ClusterSdnFabricsPanel from './ClusterSdnFabricsPanel'\n", "import ClusterSdnFabricsPanel from './ClusterSdnFabricsPanel'\nimport MoaviSdnEditor from '@/components/moavi/sdn/MoaviSdnEditor' // MOAVI: SDN 편집\n", "import MoaviSdnEditor"),
+    ("  const t = useTranslations()\n  const rbac = useRBAC()\n", "  const t = useTranslations()\n  const moaviEdit = useLocale() === 'en' ? 'Edit' : '구성 편집' // MOAVI\n  const rbac = useRBAC()\n", "const moaviEdit ="),
+    ("{t('sdn.subtab.fabrics')}</Box>} />\n", "{t('sdn.subtab.fabrics')}</Box>} />\n          <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><i className=\"ri-edit-box-line\" style={{ fontSize: 16 }} />{moaviEdit}</Box>} />\n", "{moaviEdit}</Box>"),
+    ("        {sdnTab === 5 && <ClusterSdnFabricsPanel connId={connId} />}\n", "        {sdnTab === 5 && <ClusterSdnFabricsPanel connId={connId} />}\n        {sdnTab === 6 && <MoaviSdnEditor connId={connId} onChanged={refreshStatus} />}\n", "<MoaviSdnEditor "),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
