@@ -85,8 +85,8 @@ describe('registry and edition mapping invariants', () => {
     expect(isEnterpriseEdition(undefined)).toBe(false)
   })
   it('every registered option has display info; unknown ids fall back to the raw id', () => {
-    expect(OPTION_REGISTRY.control_plane_ha.name).toBe('ProxCenter HA')
-    expect(optionDisplayName('control_plane_ha')).toBe('ProxCenter HA')
+    expect(OPTION_REGISTRY.control_plane_ha.name).toBe('MOAVI HA')
+    expect(optionDisplayName('control_plane_ha')).toBe('MOAVI HA')
     expect(optionDisplayName('mystery_cap')).toBe('mystery_cap')
   })
   it('describes the API Access option as covering reads and writes', () => {

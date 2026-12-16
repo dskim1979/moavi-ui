@@ -23,7 +23,7 @@ const freshness = {
 describe('buildBackupFamilies', () => {
   it('labels the age series with the node, name and guest type recovered from the fleet view', () => {
     const text = renderExposition(buildBackupFamilies(view, freshness))
-    expect(text).toContain('proxcenter_backup_age_seconds{connection="Alpha",node="n1",vmid="100",name="web",type="qemu",datastore="S3manu"} 3600')
+    expect(text).toContain('moavi_backup_age_seconds{connection="Alpha",node="n1",vmid="100",name="web",type="qemu",datastore="S3manu"} 3600')
   })
 
   it('uses the guest type, not the PBS backup type, so the label means the same thing everywhere', () => {
@@ -34,7 +34,7 @@ describe('buildBackupFamilies', () => {
 
   it('still omits an age sample for a guest that has never been backed up', () => {
     const text = renderExposition(buildBackupFamilies(view, freshness))
-    const ageLines = text.split(String.fromCharCode(10)).filter(line => line.startsWith('proxcenter_backup_age_seconds{'))
+    const ageLines = text.split(String.fromCharCode(10)).filter(line => line.startsWith('moavi_backup_age_seconds{'))
     expect(ageLines).toHaveLength(2)
   })
 
@@ -46,13 +46,13 @@ describe('buildBackupFamilies', () => {
    */
   it('publishes a zero for a guest with no backup, so it can be counted', () => {
     const text = renderExposition(buildBackupFamilies(view, freshness))
-    expect(text).toContain('proxcenter_backup_protected{connection="Alpha",node="n2",vmid="102",name="orphan",type="qemu"} 0')
-    expect(text).toContain('proxcenter_backup_protected{connection="Alpha",node="n1",vmid="100",name="web",type="qemu"} 1')
+    expect(text).toContain('moavi_backup_protected{connection="Alpha",node="n2",vmid="102",name="orphan",type="qemu"} 0')
+    expect(text).toContain('moavi_backup_protected{connection="Alpha",node="n1",vmid="100",name="web",type="qemu"} 1')
   })
 
   it('covers every guest in the fleet view, protected or not', () => {
     const text = renderExposition(buildBackupFamilies(view, freshness))
-    const lines = text.split(String.fromCharCode(10)).filter(line => line.startsWith('proxcenter_backup_protected{'))
+    const lines = text.split(String.fromCharCode(10)).filter(line => line.startsWith('moavi_backup_protected{'))
     expect(lines).toHaveLength(3)
   })
 

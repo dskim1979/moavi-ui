@@ -103,7 +103,7 @@ describe('HostHistoryCharts', () => {
     mockHistory(range => json(history(range as HostHistoryRange, 1)))
     renderCharts()
 
-    expect(await screen.findByText(/The history starts when ProxCenter starts/)).toBeInTheDocument()
+    expect(await screen.findByText(/The history starts when MOAVI starts/)).toBeInTheDocument()
     expect(screen.queryByText('Load average')).not.toBeInTheDocument()
   })
 

@@ -41,31 +41,31 @@ const view = {
 describe('buildStorageFamilies', () => {
   it('publishes cluster-level capacity and usage with connection/storage/type/shared labels', () => {
     const text = renderExposition(buildStorageFamilies(view))
-    expect(text).toContain('proxcenter_storage_total_bytes{connection="Cluster One",storage="ceph-rbd",type="rbd",shared="true"} 8192')
-    expect(text).toContain('proxcenter_storage_used_bytes{connection="Cluster One",storage="ceph-rbd",type="rbd",shared="true"} 4096')
-    expect(text).toContain('proxcenter_storage_usage_ratio{connection="Cluster One",storage="ceph-rbd",type="rbd",shared="true"} 0.5')
-    expect(text).toContain('proxcenter_storage_total_bytes{connection="Cluster One",storage="local",type="dir",shared="false"} 1000')
-    expect(text).toContain('proxcenter_storage_used_bytes{connection="Cluster One",storage="local",type="dir",shared="false"} 300')
-    expect(text).toContain('proxcenter_storage_usage_ratio{connection="Cluster One",storage="local",type="dir",shared="false"} 0.3')
+    expect(text).toContain('moavi_storage_total_bytes{connection="Cluster One",storage="ceph-rbd",type="rbd",shared="true"} 8192')
+    expect(text).toContain('moavi_storage_used_bytes{connection="Cluster One",storage="ceph-rbd",type="rbd",shared="true"} 4096')
+    expect(text).toContain('moavi_storage_usage_ratio{connection="Cluster One",storage="ceph-rbd",type="rbd",shared="true"} 0.5')
+    expect(text).toContain('moavi_storage_total_bytes{connection="Cluster One",storage="local",type="dir",shared="false"} 1000')
+    expect(text).toContain('moavi_storage_used_bytes{connection="Cluster One",storage="local",type="dir",shared="false"} 300')
+    expect(text).toContain('moavi_storage_usage_ratio{connection="Cluster One",storage="local",type="dir",shared="false"} 0.3')
   })
 
   it('reports enabled state with connection and storage labels only', () => {
     const text = renderExposition(buildStorageFamilies(view))
-    expect(text).toContain('proxcenter_storage_enabled{connection="Cluster One",storage="ceph-rbd"} 1')
-    expect(text).toContain('proxcenter_storage_enabled{connection="Cluster One",storage="local"} 1')
-    expect(text).toContain('proxcenter_storage_enabled{connection="Cluster One",storage="backup-nfs"} 0')
+    expect(text).toContain('moavi_storage_enabled{connection="Cluster One",storage="ceph-rbd"} 1')
+    expect(text).toContain('moavi_storage_enabled{connection="Cluster One",storage="local"} 1')
+    expect(text).toContain('moavi_storage_enabled{connection="Cluster One",storage="backup-nfs"} 0')
     // No type or shared label leaks onto this family.
-    expect(text).not.toContain('proxcenter_storage_enabled{connection="Cluster One",storage="ceph-rbd",type=')
+    expect(text).not.toContain('moavi_storage_enabled{connection="Cluster One",storage="ceph-rbd",type=')
   })
 
   it('publishes per-node figures for a non-shared storage, which genuinely differ per node', () => {
     const text = renderExposition(buildStorageFamilies(view))
-    expect(text).toContain('proxcenter_storage_node_total_bytes{connection="Cluster One",storage="local",node="pve1"} 1000')
-    expect(text).toContain('proxcenter_storage_node_used_bytes{connection="Cluster One",storage="local",node="pve1"} 100')
-    expect(text).toContain('proxcenter_storage_node_usage_ratio{connection="Cluster One",storage="local",node="pve1"} 0.1')
-    expect(text).toContain('proxcenter_storage_node_total_bytes{connection="Cluster One",storage="local",node="pve2"} 500')
-    expect(text).toContain('proxcenter_storage_node_used_bytes{connection="Cluster One",storage="local",node="pve2"} 300')
-    expect(text).toContain('proxcenter_storage_node_usage_ratio{connection="Cluster One",storage="local",node="pve2"} 0.6')
+    expect(text).toContain('moavi_storage_node_total_bytes{connection="Cluster One",storage="local",node="pve1"} 1000')
+    expect(text).toContain('moavi_storage_node_used_bytes{connection="Cluster One",storage="local",node="pve1"} 100')
+    expect(text).toContain('moavi_storage_node_usage_ratio{connection="Cluster One",storage="local",node="pve1"} 0.1')
+    expect(text).toContain('moavi_storage_node_total_bytes{connection="Cluster One",storage="local",node="pve2"} 500')
+    expect(text).toContain('moavi_storage_node_used_bytes{connection="Cluster One",storage="local",node="pve2"} 300')
+    expect(text).toContain('moavi_storage_node_usage_ratio{connection="Cluster One",storage="local",node="pve2"} 0.6')
   })
 
   /**
@@ -80,14 +80,14 @@ describe('buildStorageFamilies', () => {
     expect(text).not.toContain('storage="backup-nfs",node=')
     const nodeLines = text
       .split(String.fromCharCode(10))
-      .filter(line => line.startsWith('proxcenter_storage_node_'))
+      .filter(line => line.startsWith('moavi_storage_node_'))
     expect(nodeLines.every(line => line.includes('storage="local"'))).toBe(true)
     expect(nodeLines).toHaveLength(6)
   })
 
   it('serves the ratio pre-computed, so a storage reporting zero capacity never renders NaN', () => {
     const text = renderExposition(buildStorageFamilies(view))
-    expect(text).toContain('proxcenter_storage_usage_ratio{connection="Cluster One",storage="backup-nfs",type="nfs",shared="true"} 0')
+    expect(text).toContain('moavi_storage_usage_ratio{connection="Cluster One",storage="backup-nfs",type="nfs",shared="true"} 0')
     expect(text).not.toContain('NaN')
     expect(text).not.toContain('Infinity')
   })

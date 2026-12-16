@@ -376,4 +376,4 @@ async function handlePost(req: NextRequest) {
   return bad(t, "알 수 없는 요청입니다", "Unknown action")
 }
 
-export const POST = withAudit({ category: "storage", resourceType: "moavi_san" }, handlePost)
+export const POST = withAudit({ category: "storage", resourceType: "moavi_san", readOnlyActions: ["multipath-preview", "multipath-current", "lvm-remove-check"] }, handlePost)

@@ -22,6 +22,9 @@ import {
 
 import { EditDiskDialog } from './EditDiskDialog'
 
+// MOAVI: the tab and field labels below go through mt(), which falls back to
+// Korean without the app LocaleContext (대역폭 = Bandwidth, 이동 = Move, 크기 변경 = Resize).
+
 const unusedDisk = {
   id: 'unused0',
   size: '8G',
@@ -135,8 +138,8 @@ describe('EditDiskDialog, storage policy locks QoS fields (regular disk)', () =>
     rawValue: 'local:vm-100-disk-0,size=32G',
   }
 
-  const bandwidthTab = () => screen.getByRole('tab', { name: 'Bandwidth' })
-  const mbpsReadField = () => screen.getByLabelText('Read limit (MB/s)') as HTMLInputElement
+  const bandwidthTab = () => screen.getByRole('tab', { name: '대역폭' })
+  const mbpsReadField = () => screen.getByLabelText('읽기 제한 (MB/s)') as HTMLInputElement
   const saveButton = () => screen.getByRole('button', { name: 'Save' })
 
   it('locks the Bandwidth fields to the policy caps and shows the Alert', async () => {
@@ -309,7 +312,7 @@ describe('EditDiskDialog — node-backed lists', () => {
     )
 
     await waitFor(() => expect(seen).toContain('images'))
-    await userEvent.click(screen.getByRole('tab', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('tab', { name: '이동' }))
 
     const label = await waitFor(() => {
       const el = screen.getAllByText('Target storage').find(e => e.tagName === 'LABEL')
@@ -351,22 +354,22 @@ describe('EditDiskDialog — resize in the unit PVE wrote (#1036)', () => {
 
     renderWithProviders(<EditDiskDialog {...resizeProps(efi)} />)
 
-    expect(screen.queryByRole('tab', { name: 'Resize' })).toBeNull()
-    await userEvent.click(screen.getByRole('tab', { name: 'Move' }))
-    expect(screen.getByRole('tab', { name: 'Move' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: '크기 변경' })).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: '이동' }))
+    expect(screen.getByRole('tab', { name: '이동' })).toHaveAttribute('aria-selected', 'true')
 
     cleanup()
     const tpm = { id: 'tpmstate0', size: '4M', storage: 'local-lvm', isTpm: true, rawValue: 'local-lvm:vm-100-disk-2,size=4M,version=v2.0' }
 
     renderWithProviders(<EditDiskDialog {...resizeProps(tpm)} />)
-    expect(screen.queryByRole('tab', { name: 'Resize' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: '크기 변경' })).toBeNull()
   })
 
   it('disables Move on the TPM state of a running VM and says why (roadmap#193)', async () => {
     const tpm = { id: 'tpmstate0', size: '4M', storage: 'ceph', isTpm: true, rawValue: 'ceph:vm-100-disk-2,size=4M,version=v2.0' }
 
     renderWithProviders(<EditDiskDialog {...resizeProps(tpm)} guestRunning />)
-    const move = screen.getByRole('tab', { name: 'Move' })
+    const move = screen.getByRole('tab', { name: '이동' })
     expect(move).toBeDisabled()
 
     await userEvent.hover(move.parentElement!)
@@ -375,18 +378,18 @@ describe('EditDiskDialog — resize in the unit PVE wrote (#1036)', () => {
     cleanup()
     // Stopped VM, or any other disk of a running one: Move stays offered.
     renderWithProviders(<EditDiskDialog {...resizeProps(tpm)} />)
-    expect(screen.getByRole('tab', { name: 'Move' })).not.toBeDisabled()
+    expect(screen.getByRole('tab', { name: '이동' })).not.toBeDisabled()
     cleanup()
     const efi = { id: 'efidisk0', size: '528K', storage: 'ceph', isEfi: true, rawValue: 'ceph:vm-100-disk-1,efitype=4m,size=528K' }
     renderWithProviders(<EditDiskDialog {...resizeProps(efi)} guestRunning />)
-    expect(screen.getByRole('tab', { name: 'Move' })).not.toBeDisabled()
+    expect(screen.getByRole('tab', { name: '이동' })).not.toBeDisabled()
   })
 
   it('starts a 512M disk at 512 MB and sends the increase in megabytes', async () => {
     const props = resizeProps({ id: 'scsi1', size: '512M', storage: 'local-lvm', rawValue: 'local-lvm:vm-100-disk-3,size=512M' })
 
     renderWithProviders(<EditDiskDialog {...props} />)
-    await userEvent.click(screen.getByRole('tab', { name: 'Resize' }))
+    await userEvent.click(screen.getByRole('tab', { name: '크기 변경' }))
 
     const field = screen.getByRole('spinbutton') as HTMLInputElement
 
@@ -402,7 +405,7 @@ describe('EditDiskDialog — resize in the unit PVE wrote (#1036)', () => {
     const props = resizeProps({ id: 'scsi0', size: '32G', storage: 'local-lvm', rawValue: 'local-lvm:vm-100-disk-0,size=32G' })
 
     renderWithProviders(<EditDiskDialog {...props} />)
-    await userEvent.click(screen.getByRole('tab', { name: 'Resize' }))
+    await userEvent.click(screen.getByRole('tab', { name: '크기 변경' }))
 
     const field = screen.getByRole('spinbutton') as HTMLInputElement
 

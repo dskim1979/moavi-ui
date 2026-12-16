@@ -56,7 +56,7 @@ afterEach(() => {
 
 const openStop = () => {
   render(<TasksFooter defaultExpanded />)
-  fireEvent.click(screen.getByText('ProxCenter'))
+  fireEvent.click(screen.getByText('MOAVI'))
   fireEvent.click(screen.getByRole('button', { name: 'tasks.stop.action' }))
 }
 const confirmStop = () => fireEvent.click(screen.getByRole('button', { name: 'inventoryPage.esxiMigration.cancelMigration' }))

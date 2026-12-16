@@ -258,7 +258,7 @@ describe('EvpnZonesSection', () => {
     // An adopted zone stays in place: the confirmation says so.
     fireEvent.click(within(screen.getByText('Shared').closest('tr')!).getByText('paris'))
     fireEvent.click(await screen.findByText('Detach this cluster'))
-    expect(within(dialog()).getByText(/existed before ProxCenter and stays in place/)).toBeInTheDocument()
+    expect(within(dialog()).getByText(/existed before MOAVI and stays in place/)).toBeInTheDocument()
   })
 
   it('deletes a zone after a confirmation', async () => {
@@ -276,13 +276,13 @@ describe('EvpnZonesSection', () => {
     expect(screen.getByRole('button', { name: 'Delete the EVPN zone' })).toBeDisabled()
   })
 
-  it('lists the shared VNIs and moves the ProxCenter network to a free one', async () => {
+  it('lists the shared VNIs and moves the MOAVI network to a free one', async () => {
     await renderLoaded()
     expect(await screen.findByText('Bridged')).toBeInTheDocument()
-    expect(screen.getByText(/lyon · zb · vhand · not created by ProxCenter/)).toBeInTheDocument()
+    expect(screen.getByText(/lyon · zb · vhand · not created by MOAVI/)).toBeInTheDocument()
     expect(screen.getByText(/paris · za · dmz \(vlan1\) · Acme \/ Acme prod/)).toBeInTheDocument()
     expect(screen.getByText('Not checked, cluster unreachable: nice.')).toBeInTheDocument()
-    // Only the ProxCenter network can move.
+    // Only the MOAVI network can move.
     expect(screen.getAllByRole('button', { name: 'Change VNI' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Change VNI' }))
     expect(within(dialog()).getByText(/Move "dmz" on "paris" from VNI 10001 to a free one/)).toBeInTheDocument()

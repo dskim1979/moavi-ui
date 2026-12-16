@@ -176,13 +176,14 @@ describe('appearance persistence', () => {
 
     act(() => {
       result.current.updateSettings({ primaryColor: '#FFD200' })
-      result.current.updateSettings({ mode: 'dark' })
+      // MOAVI ships dark by default, so the moved key is a switch to light.
+      result.current.updateSettings({ mode: 'light' })
     })
     act(() => vi.advanceTimersByTime(600))
 
     expect(saveAppearance).toHaveBeenCalledOnce()
     expect(saveAppearance).toHaveBeenCalledWith(
-      { primaryColor: '#FFD200', mode: 'dark' },
+      { primaryColor: '#FFD200', mode: 'light' },
       { keepalive: false },
     )
   })

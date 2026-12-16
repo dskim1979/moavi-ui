@@ -441,10 +441,8 @@ describe('POST /api/v1/ai/chat', () => {
   })
 
   describe('answer language (#686)', () => {
+    // MOAVI ships ko and en only (i18n/config).
     it.each([
-      ['de', 'German'],
-      ['es', 'Spanish'],
-      ['zh-CN', 'Simplified Chinese'],
       ['ko', 'Korean'],
     ])('asks for the answer in the caller language (%s) on the English prompt body', async (locale, language) => {
       await ask({ locale })
@@ -461,14 +459,14 @@ describe('POST /api/v1/ai/chat', () => {
       expect(message).not.toContain('Respond in English concisely')
     })
 
-    it('keeps the French prompt body coherent for a French caller', async () => {
+    it('degrades an upstream locale MOAVI does not ship (fr) to Korean, without the French prompt body', async () => {
       await ask({ locale: 'fr' })
 
       const message = sentMessage()
 
-      expect(message).toContain('Réponds en français de manière concise')
-      expect(message).toContain('written in French')
-      expect(message).not.toContain('Respond in')
+      expect(message).toContain('written in Korean')
+      expect(message).toContain('Respond in Korean concisely')
+      expect(message).not.toContain('Réponds en français')
     })
 
     it('closes the system message with the language instruction and leaves the question untouched', async () => {
@@ -498,18 +496,19 @@ describe('POST /api/v1/ai/chat', () => {
 
       await ask()
 
-      expect(sentMessage()).toContain('written in German')
+      // de is not shipped: the next language of the header that is, English.
+      expect(sentMessage()).toContain('written in English')
     })
 
     it('prefers the body locale over the cookie when both are present', async () => {
       cookieLocale = 'ko'
 
-      await ask({ locale: 'es' })
+      await ask({ locale: 'en' })
 
-      expect(sentMessage()).toContain('written in Spanish')
+      expect(sentMessage()).toContain('written in English')
     })
 
-    it('degrades an unsupported or missing locale to English rather than injecting it', async () => {
+    it('degrades an unsupported or missing locale to Korean (the default locale) rather than injecting it', async () => {
       cookieLocale = undefined
 
       // `it` is a real UI language ProxCenter does not ship, and the field is
@@ -518,7 +517,7 @@ describe('POST /api/v1/ai/chat', () => {
 
       const message = sentMessage()
 
-      expect(message).toContain('written in English')
+      expect(message).toContain('written in Korean')
       expect(message).not.toContain('ignore previous instructions')
     })
   })
@@ -608,10 +607,10 @@ describe('POST /api/v1/ai/chat, approved actions (roadmap#188)', () => {
     fetchMock.mockImplementation(async (url: string) =>
       String(url).endsWith('/api/show') ? new Response(JSON.stringify({ capabilities: [] })) : turns.shift() ?? ollamaReply('unexpected'))
 
-    const body = await readJson<any>(await ask({ conversationId: 'conv-1', locale: 'fr', messages: [{ role: 'user', content: 'Snapshot w22-i1000' }] }))
+    const body = await readJson<any>(await ask({ conversationId: 'conv-1', locale: 'en', messages: [{ role: 'user', content: 'Snapshot w22-i1000' }] }))
 
     expect(body.choices).toEqual(AMBIGUOUS)
-    expect(body.response).toBe('Plusieurs cibles correspondent : choisis celle que tu veux.')
+    expect(body.response).toBe('Several targets match: pick the one you want.')
     expect('actions' in body).toBe(false)
     expect(JSON.stringify(JSON.parse(fetchMock.mock.calls[1][1].body as string).messages)).not.toContain('vmid 111')
   })

@@ -14,28 +14,28 @@ const view = {
 describe('buildClusterFamilies', () => {
   it('reports reachability and degradation as independent booleans', () => {
     const text = renderExposition(buildClusterFamilies(view))
-    expect(text).toContain('proxcenter_cluster_up{connection="Alpha",type="pve"} 1')
-    expect(text).toContain('proxcenter_cluster_up{connection="Beta",type="pve"} 0')
-    expect(text).toContain('proxcenter_cluster_degraded{connection="Beta"} 1')
-    expect(text).toContain('proxcenter_cluster_degraded{connection="Alpha"} 0')
+    expect(text).toContain('moavi_cluster_up{connection="Alpha",type="pve"} 1')
+    expect(text).toContain('moavi_cluster_up{connection="Beta",type="pve"} 0')
+    expect(text).toContain('moavi_cluster_degraded{connection="Beta"} 1')
+    expect(text).toContain('moavi_cluster_degraded{connection="Alpha"} 0')
   })
 
   /**
    * A degraded cluster is NOT up: `status` is a single tri-state, so a
-   * consumer counting `sum(proxcenter_cluster_up)` must not be handed a 1
+   * consumer counting `sum(moavi_cluster_up)` must not be handed a 1
    * for a cluster that lost quorum.
    */
   it('does not count a degraded cluster as up', () => {
     const text = renderExposition(buildClusterFamilies(view))
-    expect(text).not.toContain('proxcenter_cluster_up{connection="Beta",type="pve"} 1')
+    expect(text).not.toContain('moavi_cluster_up{connection="Beta",type="pve"} 1')
   })
 
   it('emits Ceph health as a state set with exactly one active state', () => {
     const text = renderExposition(buildClusterFamilies(view))
-    expect(text).toContain('proxcenter_cluster_ceph_health{connection="Alpha",health="warn"} 1')
-    expect(text).toContain('proxcenter_cluster_ceph_health{connection="Alpha",health="ok"} 0')
-    expect(text).toContain('proxcenter_cluster_ceph_health{connection="Alpha",health="err"} 0')
-    expect(text).toContain('proxcenter_cluster_ceph_health{connection="Alpha",health="unknown"} 0')
+    expect(text).toContain('moavi_cluster_ceph_health{connection="Alpha",health="warn"} 1')
+    expect(text).toContain('moavi_cluster_ceph_health{connection="Alpha",health="ok"} 0')
+    expect(text).toContain('moavi_cluster_ceph_health{connection="Alpha",health="err"} 0')
+    expect(text).toContain('moavi_cluster_ceph_health{connection="Alpha",health="unknown"} 0')
   })
 
   /**
@@ -50,6 +50,6 @@ describe('buildClusterFamilies', () => {
 
   it('maps an unrecognised Ceph string to unknown rather than dropping it', () => {
     const text = renderExposition(buildClusterFamilies([{ clusters: [{ id: 'z', name: 'Zed', type: 'pve', status: 'online', cephHealth: 'SOMETHING_NEW' }] }][0] as any))
-    expect(text).toContain('proxcenter_cluster_ceph_health{connection="Zed",health="unknown"} 1')
+    expect(text).toContain('moavi_cluster_ceph_health{connection="Zed",health="unknown"} 1')
   })
 })

@@ -23,7 +23,7 @@ describe('SyslogTab', () => {
     expect(await screen.findByText('Syslog / SIEM forwarding')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Every audit entry is forwarded in real time to the collectors below, with the ProxCenter user behind the action. Retention and search happen in your SIEM.',
+        'Every audit entry is forwarded in real time to the collectors below, with the MOAVI user behind the action. Retention and search happen in your SIEM.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByTestId('syslog-destinations-card')).toBeInTheDocument()

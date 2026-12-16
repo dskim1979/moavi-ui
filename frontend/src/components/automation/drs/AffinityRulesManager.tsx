@@ -621,6 +621,7 @@ export default function AffinityRulesManager({
 
             <Autocomplete
               multiple
+              disableCloseOnSelect
               options={vms.filter(v => v.connectionId === connectionId)}
               getOptionLabel={(vm) => `${vm.name} (${vm.vmid})`}
               value={vms.filter(vm => formData.vmids.includes(vm.vmid))}
@@ -655,6 +656,7 @@ export default function AffinityRulesManager({
             {formData.type === 'node-affinity' && (
               <Autocomplete
                 multiple
+                disableCloseOnSelect
                 options={nodes}
                 value={formData.nodes}
                 onChange={(_, newValue) => setFormData({ ...formData, nodes: newValue })}

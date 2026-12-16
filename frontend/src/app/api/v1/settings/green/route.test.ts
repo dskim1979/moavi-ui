@@ -33,14 +33,18 @@ describe('GET /api/v1/settings/green', () => {
     const body = await res.json()
     expect(body.data.co2Factors.south_korea).toBe(0.415)
     expect(body.data.co2Factors.france).toBe(0.052)
-    expect(body.data.currency).toBe('EUR')
+    // MOAVI defaults: Korean won and the Korean national grid factor.
+    expect(body.data.co2Factors.korea_ets).toBe(0.4594)
+    expect(body.data.co2Country).toBe('korea_ets')
+    expect(body.data.currency).toBe('KRW')
   })
 
   it('merges saved settings over defaults', async () => {
-    getSettingMock.mockResolvedValue({ currency: 'KRW', co2Country: 'south_korea' })
+    // Values that differ from the MOAVI defaults (KRW, korea_ets), so the merge is visible.
+    getSettingMock.mockResolvedValue({ currency: 'EUR', co2Country: 'south_korea' })
     const res = await callRoute(GET as any)
     const body = await res.json()
-    expect(body.data.currency).toBe('KRW')
+    expect(body.data.currency).toBe('EUR')
     expect(body.data.co2Country).toBe('south_korea')
     expect(body.data.co2Factors.south_korea).toBe(0.415)
   })

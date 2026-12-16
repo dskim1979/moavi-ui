@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const checkPermissionMock = vi.fn<(...a: any[]) => Promise<Response | null>>()
 const fetchMock = vi.fn()
@@ -23,6 +23,12 @@ beforeEach(() => {
   fetchMock.mockReset()
   auditMock.mockReset().mockResolvedValue('audit-id')
   vi.stubGlobal('fetch', fetchMock)
+  // MOAVI: POST(포털 연결)는 MOAVI_LICENSE_PORTAL=1 일 때만 열림. 아래 원래 시험들은 그 경로를 시험.
+  vi.stubEnv('MOAVI_LICENSE_PORTAL', '1')
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe('/api/v1/license/connect', () => {
@@ -88,5 +94,18 @@ describe('/api/v1/license/connect', () => {
     const res = await POST()
     expect(res.status).toBe(503)
     expect((await res.json()).code).toBe('ORCHESTRATOR_UNAVAILABLE')
+  })
+
+  // MOAVI: 원제작자 포털 연결 안 함 — 라이선스는 발급받은 파일·키로 등록. 연결 끊기(DELETE)는 그대로 전달.
+  it('refuses POST without contacting the orchestrator unless MOAVI_LICENSE_PORTAL=1, while DELETE still forwards', async () => {
+    vi.stubEnv('MOAVI_LICENSE_PORTAL', '')
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true, connection: { status: 'none' } }), { status: 200 }))
+    const { POST, DELETE } = await routes()
+    const res = await POST()
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: '라이선스는 (주)매커스시스템즈가 발급한 라이선스 파일 또는 키로 등록합니다' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect((await DELETE()).status).toBe(200)
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
   })
 })

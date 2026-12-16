@@ -59,7 +59,7 @@ describe('DetachPbsStorageDialog', () => {
     },
     {
       token: 'kept-unmanaged', severity: 'Info', usedBy: [],
-      message: 'Storage detached. Its credentials were not created by ProxCenter, so they were left untouched.',
+      message: 'Storage detached. Its credentials were not created by MOAVI, so they were left untouched.',
     },
     {
       token: 'kept-unknown-pbs', severity: 'Info', usedBy: [],

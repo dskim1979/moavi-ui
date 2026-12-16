@@ -117,7 +117,7 @@ describe('upgrade script — apt outcome (discussion #928)', () => {
 
   it('writes RUNNING before the background job, outside the tmpfs /tmp', async () => {
     const script = await launch()
-    expect(script.indexOf('echo RUNNING | tee /var/log/proxcenter-upgrade.status > /dev/null')).toBe(0)
+    expect(script.indexOf('echo RUNNING | tee /var/log/moavi-upgrade.status > /dev/null')).toBe(0)
     expect(script.indexOf('nohup')).toBeGreaterThan(0)
     expect(script).not.toContain('/tmp/')
   })
@@ -128,7 +128,7 @@ describe('upgrade script — apt outcome (discussion #928)', () => {
     expect(verifySudo(resolved, FRONTEND_SUDO_RULES)).toEqual([])
     expect(resolved).toContain('sudo -n env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get -y')
     expect(resolved).not.toMatch(/sudo -n DEBIAN_FRONTEND/)
-    expect(resolved).toContain('| sudo -n tee -a /var/log/proxcenter-upgrade.log')
+    expect(resolved).toContain('| sudo -n tee -a /var/log/moavi-upgrade.log')
     expect(resolved).not.toMatch(/sudo (-n )?sh -c/)
   })
 
@@ -173,8 +173,8 @@ describe('upgrade script — run in bash against stubbed apt-get and reboot', ()
     stub('apt-get', `exit ${opts.aptExit}`)
     stub('reboot', `echo called >> ${join(dir, 'reboot-calls')}; exit ${opts.rebootExit ?? 0}`)
     const local = inner
-      .replaceAll('tee /var/log/proxcenter-upgrade.status', `tee -a ${join(dir, 'status')}`)
-      .replaceAll('/var/log/proxcenter-upgrade.log', join(dir, 'log'))
+      .replaceAll('tee /var/log/moavi-upgrade.status', `tee -a ${join(dir, 'status')}`)
+      .replaceAll('/var/log/moavi-upgrade.log', join(dir, 'log'))
       .replaceAll('/var/run/reboot-required', flag)
       .replaceAll('/boot/vmlinuz-', join(dir, 'no-kernel-'))
       .replaceAll('sleep 2', 'true')
@@ -216,7 +216,7 @@ describe('GET upgrade poll — reboot detection', () => {
     const command = executeSSHMock.mock.calls[0][2] as string
     // The poll only reads, so it still answers on a cluster outside the license (roadmap#58).
     expect(executeSSHMock.mock.calls[0][4]).toEqual({ readOnly: true, asAccount: true })
-    expect(command).toContain('cat /var/log/proxcenter-upgrade.status')
+    expect(command).toContain('cat /var/log/moavi-upgrade.status')
     expect(command).toContain('uname -r')
     // an auto-reboot run ends on REBOOTING: once booted after it, it reads as COMPLETED
     expect(command).toContain('[ "$S" = REBOOTING ]')

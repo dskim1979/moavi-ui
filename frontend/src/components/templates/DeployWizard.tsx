@@ -1666,7 +1666,8 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
                 {t('templates.deploy.hardware.diskSize')}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                {diskGiB} GB
+                {/* MOAVI: the size that will be deployed, not the slider's 10 GB floor */}
+                {diskGiBTyped} GB
               </Typography>
             </Stack>
             <Stack direction="row" alignItems="center" spacing={5}>
@@ -1680,7 +1681,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
                   onChange={(_, v) => setDiskSize(`${sliderToDiskGiB(v as number)}G`)}
                   marks={diskMarks.map((m, i) => ({ value: i, label: `${m} GB` }))}
                   valueLabelDisplay="auto"
-                  valueLabelFormat={() => `${diskGiB} GB`}
+                  valueLabelFormat={() => `${diskGiBTyped} GB`}
                   sx={{ '& .MuiSlider-markLabel': { fontSize: '0.65rem' } }}
                 />
               </Box>

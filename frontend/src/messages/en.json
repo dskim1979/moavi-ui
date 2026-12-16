@@ -2616,7 +2616,8 @@
         "pbs_datastore_offline": "Datastore {datastore} is offline for maintenance and is left as it is."
       }
     },
-    "pbsUpdatesUpgradeSshHint": "Enable SSH on this connection (Settings > Connections) to install the updates from MOAVI."
+    "pbsUpdatesUpgradeSshHint": "Enable SSH on this connection (Settings > Connections) to install the updates from MOAVI.",
+    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost."
   },
   "inventoryPage": {
     "newTag": "New tag...",

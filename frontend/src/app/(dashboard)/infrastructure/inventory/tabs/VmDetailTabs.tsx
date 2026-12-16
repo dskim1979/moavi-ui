@@ -3961,8 +3961,8 @@ return (
                         <Alert severity="warning" sx={{ mb: 2 }}>{notesError}</Alert>
                       )}
 
-                      {/* Contenu des notes */}
-                      {!notesLoading && !notesError && (
+                      {/* Contenu des notes — a failed save keeps the editor and what was typed */}
+                      {!notesLoading && (!notesError || notesEditing) && (
                         <>
                           {notesEditing ? (
                             <Box>

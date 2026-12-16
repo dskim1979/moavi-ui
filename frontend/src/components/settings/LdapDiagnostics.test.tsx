@@ -107,7 +107,7 @@ describe('LdapUserLookupDiagnostic', () => {
     expect(screen.getByText('Role at sign-in, if the user were admitted')).toBeInTheDocument()
     expect(screen.getByTestId('ldap-diag-role')).toHaveTextContent('A new account gets the default role: Viewer')
     expect(screen.getByText(/therefore ignored: dcvCenter Admins/)).toBeInTheDocument()
-    expect(screen.getByText(/No ProxCenter account for carol@r38.lab yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No MOAVI account for carol@r38.lab yet/)).toBeInTheDocument()
     expect(screen.getByTestId('ldap-diag-hint-nested_membership')).toHaveTextContent('1.2.840.113556.1.4.1941')
     expect(screen.getByText(/The password is not checked/)).toBeInTheDocument()
   })

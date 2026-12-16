@@ -58,15 +58,15 @@ describe('frameworkReportHtml', () => {
       expect(html).toContain('<div class="cover-app-name">ACME Cloud</div>')
       expect(html).toContain('content: "ACME Cloud  |  Compliance Report"')
       expect(html).toContain('<title>ACME Cloud - ')
-      expect(html).not.toContain('ProxCenter')
+      expect(html).not.toContain('MOAVI')
     })
 
-    it('keeps ProxCenter when no name is configured, or when it is blank', () => {
+    it('keeps MOAVI when no name is configured, or when it is blank', () => {
       for (const appName of [undefined, '', '   ']) {
         const html = frameworkReportHtml(a, getFramework('nist-800-171-r3'), { ...meta, appName }, t)
 
-        expect(html).toContain('<div class="cover-app-name">ProxCenter</div>')
-        expect(html).toContain('content: "ProxCenter  |  Compliance Report"')
+        expect(html).toContain('<div class="cover-app-name">MOAVI</div>')
+        expect(html).toContain('content: "MOAVI  |  Compliance Report"')
       }
     })
 

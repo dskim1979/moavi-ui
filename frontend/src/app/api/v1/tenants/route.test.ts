@@ -11,6 +11,9 @@ const { createTenantMock, requireProviderTenantMock, checkPermissionMock, findVm
 
 // API token guard: pass-through, these tests drive the session path (token
 // paths: routeGuard.test.ts, tenancyTokenScope.test.ts).
+// MOAVI: a new tenant also syncs the service-desk role (DB), not what these tests check
+vi.mock('@/lib/rbac/serviceDesk', () => ({ syncServiceDeskForNewTenant: async () => {} }))
+
 vi.mock("@/lib/api-tokens/routeGuard", () => ({ withPublicApiGuard: (_entryId: string, handler: any) => handler }))
 vi.mock("@/lib/auth/actingUser", async () => (await import("@/__tests__/fixtures/actingUserFromNextAuth")).actingUserFromNextAuth())
 vi.mock('@/lib/tenant', () => ({

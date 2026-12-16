@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { InventorySelection } from '../types'
 import { parseVmId } from '../helpers'
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
+import { friendlyPveError } from '@/lib/proxmox/friendlyError'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -93,12 +94,12 @@ export function useNotes({ selection, detailTab, t }: UseNotesParams) {
       if (!req.isCurrent()) return
 
       if (json.error) {
-        setNotesError(json.error)
+        setNotesError(friendlyPveError(json.error))
       } else {
         setNotesEditing(false)
       }
     } catch (e: any) {
-      if (req.isCurrent()) setNotesError(e.message || t('errors.updateError'))
+      if (req.isCurrent()) setNotesError(friendlyPveError(e.message || t('errors.updateError')))
     } finally {
       if (req.isCurrent()) setNotesSaving(false)
     }

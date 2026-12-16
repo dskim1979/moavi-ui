@@ -16,12 +16,12 @@ describe('buildProfileSudoersTemplate', () => {
   it('writes one Cmnd_Alias per restricted profile and a rule granting it', () => {
     const body = buildProfileSudoersTemplate(rules, ['node-ops', 'site-recovery'])
 
-    expect(body).toContain('Defaults:proxcenter !requiretty')
+    expect(body).toContain('Defaults:moavi !requiretty')
     // debconf evaluates DEBIAN_FRONTEND as code: never kept from the caller.
     expect(body).not.toMatch(/env_keep/)
     expect(body).toContain('Cmnd_Alias PXC_NODE_OPS = /usr/bin/apt-get ^update -qq$, \\\n')
-    expect(body).toContain('proxcenter ALL=(root) NOPASSWD: PXC_NODE_OPS')
-    expect(body).toContain('proxcenter ALL=(root) NOPASSWD: PXC_SITE_RECOVERY')
+    expect(body).toContain('moavi ALL=(root) NOPASSWD: PXC_NODE_OPS')
+    expect(body).toContain('moavi ALL=(root) NOPASSWD: PXC_SITE_RECOVERY')
     expect(body).not.toContain('NOPASSWD: ALL')
     expect(body).not.toContain('/bin/sh')
   })
@@ -43,7 +43,7 @@ describe('buildProfileSudoersTemplate', () => {
   it('grants everything for the migrations profile, and says it is equivalent to root', () => {
     const body = buildProfileSudoersTemplate(rules, ['migrations'])
 
-    expect(body).toContain('proxcenter ALL=(ALL) NOPASSWD: ALL')
+    expect(body).toContain('moavi ALL=(ALL) NOPASSWD: ALL')
     expect(body).toContain('equivalent to root')
     expect(body).not.toContain('Cmnd_Alias')
   })
@@ -59,15 +59,15 @@ describe('buildInstallCommand', () => {
   it('wraps the body in a heredoc, fixes the mode and validates it', () => {
     const cmd = buildInstallCommand('X')
 
-    expect(cmd).toContain("cat > /etc/sudoers.d/proxcenter <<'EOF'\nX\nEOF")
-    expect(cmd).toContain('chmod 440 /etc/sudoers.d/proxcenter')
-    expect(cmd).toContain('visudo -c -f /etc/sudoers.d/proxcenter')
+    expect(cmd).toContain("cat > /etc/sudoers.d/moavi <<'EOF'\nX\nEOF")
+    expect(cmd).toContain('chmod 440 /etc/sudoers.d/moavi')
+    expect(cmd).toContain('visudo -c -f /etc/sudoers.d/moavi')
   })
 })
 
 describe('SETUP_BASH', () => {
   it('creates the account with a home directory and no longer touches the openvswitch group', () => {
-    expect(SETUP_BASH).toContain('adduser --system --home /home/proxcenter')
+    expect(SETUP_BASH).toContain('adduser --system --home /home/moavi')
     expect(SETUP_BASH).not.toContain('openvswitch')
   })
 })
@@ -84,7 +84,7 @@ describe('backup server profile', () => {
 
     expect(template).toContain('Cmnd_Alias PXC_PBS_OPS = ')
     expect(template).toContain('/usr/sbin/proxmox-backup-manager ^(versions|task list|datastore list) --output-format json$')
-    expect(template).toContain('proxcenter ALL=(root) NOPASSWD: PXC_PBS_OPS')
+    expect(template).toContain('moavi ALL=(root) NOPASSWD: PXC_PBS_OPS')
     expect(template).not.toContain('PXC_NODE_OPS')
   })
 
@@ -110,7 +110,7 @@ describe('the log forwarder profile', () => {
 
     expect(template).toContain('Cmnd_Alias PXC_LOG_FORWARDER = ')
     expect(template).toContain('/usr/bin/systemctl ^(daemon-reload|(enable|restart|disable --now) proxcenter-logfwd\\.service)$')
-    expect(template).toContain('proxcenter ALL=(root) NOPASSWD: PXC_LOG_FORWARDER')
+    expect(template).toContain('moavi ALL=(root) NOPASSWD: PXC_LOG_FORWARDER')
     expect(template).not.toContain('PXC_NODE_OPS')
   })
 
@@ -129,7 +129,7 @@ describe('the ceph-provisioning profile', () => {
 
     expect(template).toContain('Cmnd_Alias PXC_CEPH_PROVISIONING = /usr/bin/pveceph ^install --version (squid|tentacle) --repository (enterprise|no-subscription|manual)$')
     expect(template).toContain('/usr/bin/pveceph ^osd destroy [0-9]+( --cleanup 1)?$')
-    expect(template).toContain('proxcenter ALL=(root) NOPASSWD: PXC_CEPH_PROVISIONING')
+    expect(template).toContain('moavi ALL=(root) NOPASSWD: PXC_CEPH_PROVISIONING')
     expect(template).not.toContain('PXC_NODE_OPS')
   })
 

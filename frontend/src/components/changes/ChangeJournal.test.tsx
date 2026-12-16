@@ -272,7 +272,7 @@ describe('ChangeJournal', () => {
 
     toggleRow('audited')
     expect(screen.getByText('Author · Verified')).toBeInTheDocument()
-    expect(screen.getByText('ProxCenter audit log')).toBeInTheDocument()
+    expect(screen.getByText('MOAVI audit log')).toBeInTheDocument()
   })
 
   it('reads an infrastructure row by its object, its summary and its family', () => {

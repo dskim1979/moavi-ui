@@ -6,6 +6,8 @@ import { EditNetworkDialog } from './EditNetworkDialog'
 
 vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ loading: false, permissions: ['vm.config.nic'], isAdmin: false }) }))
 vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ loading: false, currentTenant: { id: 'tenant-a' }, isProvider: false }) }))
+// MOAVI: the NIC field labels go through mt(), which falls back to Korean
+// without the app LocaleContext.
 afterEach(cleanup)
 
 describe('tenant NIC edit', () => {
@@ -16,10 +18,10 @@ describe('tenant NIC edit', () => {
       id: 'net0', model: 'virtio', bridge: 'vmbr0', macaddr: 'AA:BB:CC:DD:EE:FF', tag: 42,
       rawValue: 'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=42,trunks=10;20,queues=4', queues: 4,
     }} />)
-    expect(screen.getByLabelText('MAC address')).toBeDisabled()
-    expect(screen.getByLabelText('VLAN Tag')).toBeDisabled()
-    expect(screen.getByLabelText('VLAN Tag')).toHaveValue(42)
-    await userEvent.click(screen.getByLabelText('Disconnect'))
+    expect(screen.getByLabelText('MAC 주소')).toBeDisabled()
+    expect(screen.getByLabelText('VLAN 태그')).toBeDisabled()
+    expect(screen.getByLabelText('VLAN 태그')).toHaveValue(42)
+    await userEvent.click(screen.getByLabelText('연결 해제'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ net0: 'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=42,trunks=10;20,queues=4,link_down=1' }))
   })

@@ -12,7 +12,7 @@ const doc = buildOpenApiDocument() as any
 describe('buildOpenApiDocument', () => {
   it('declares OpenAPI 3.1 and the bearer security scheme', () => {
     expect(doc.openapi).toBe('3.1.0')
-    expect(doc.info.title).toBe('ProxCenter public API')
+    expect(doc.info.title).toBe('MOAVI public API')
     expect(doc.components.securitySchemes.bearerAuth).toEqual({
       type: 'http', scheme: 'bearer', description: expect.stringContaining('pxc_'),
     })
@@ -44,10 +44,10 @@ describe('buildOpenApiDocument', () => {
     expect(doc.paths['/api/v1/public/health'].get.description).toMatch(/Required scope: any valid token$/)
   })
 
-  it('documents the ProxCenter-Version header on every success (roadmap#265)', () => {
+  it('documents the MOAVI-Version header on every success (roadmap#265)', () => {
     const op = doc.paths['/api/v1/vms'].get
-    expect(op.responses['200'].headers['ProxCenter-Version']).toEqual({
-      description: expect.stringContaining('ProxCenter version'), schema: { type: 'string' },
+    expect(op.responses['200'].headers['MOAVI-Version']).toEqual({
+      description: expect.stringContaining('MOAVI version'), schema: { type: 'string' },
     })
   })
 
@@ -188,8 +188,8 @@ describe('buildOpenApiDocument', () => {
   // builder. `generate:openapi` is a manual step, so without this check a new
   // allowlist entry merged without regenerating ships a reference that silently
   // disagrees with the API while CI stays green.
-  it('matches the committed public/openapi/proxcenter-public-api.json (run `npm run generate:openapi` to refresh it)', () => {
-    const file = path.resolve(__dirname, '..', '..', '..', 'public', 'openapi', 'proxcenter-public-api.json')
+  it('matches the committed public/openapi/moavi-public-api.json (run `npm run generate:openapi` to refresh it)', () => {
+    const file = path.resolve(__dirname, '..', '..', '..', 'public', 'openapi', 'moavi-public-api.json')
     const committed = JSON.parse(readFileSync(file, 'utf8'))
     expect(committed).toEqual(JSON.parse(JSON.stringify(doc)))
   })

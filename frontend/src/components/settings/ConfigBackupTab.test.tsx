@@ -155,7 +155,7 @@ describe('ConfigBackupTab import', () => {
     typeIn(/^Passphrase$/, PASSPHRASE, 1)
     fireEvent.click(screen.getByRole('button', { name: /Check the file/ }))
 
-    expect(await screen.findByText(/older ProxCenter version/)).toBeInTheDocument()
+    expect(await screen.findByText(/older MOAVI version/)).toBeInTheDocument()
     expect(screen.getByText('Not restored on this version: tls_certificates.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('checkbox'))
@@ -173,7 +173,7 @@ describe('ConfigBackupTab import', () => {
     typeIn(/^Passphrase$/, PASSPHRASE, 1)
     fireEvent.click(screen.getByRole('button', { name: /Check the file/ }))
 
-    expect(await screen.findByText('This file is too large to be a ProxCenter backup.')).toBeInTheDocument()
+    expect(await screen.findByText('This file is too large to be a MOAVI backup.')).toBeInTheDocument()
   })
 
   it('offers no restore for a backup from a newer version', async () => {
@@ -183,7 +183,7 @@ describe('ConfigBackupTab import', () => {
     typeIn(/^Passphrase$/, PASSPHRASE, 1)
     fireEvent.click(screen.getByRole('button', { name: /Check the file/ }))
 
-    expect(await screen.findByText(/newer ProxCenter version/)).toBeInTheDocument()
+    expect(await screen.findByText(/newer MOAVI version/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Restore this configuration/ })).not.toBeInTheDocument()
   })
 

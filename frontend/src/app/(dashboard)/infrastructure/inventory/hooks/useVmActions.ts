@@ -566,7 +566,7 @@ export function useVmActions({
     if (['shutdown', 'stop', 'suspend', 'reboot'].includes(action)) {
       const actionLabels: Record<string, { title: string; message: string; icon: string }> = {
         shutdown: { title: t('audit.actions.stop'), message: 'ACPI shutdown', icon: '⏻' },
-        stop: { title: t('audit.actions.stop'), message: t('common.warning'), icon: '⛔' },
+        stop: { title: t('audit.actions.stop'), message: t('bulkPower.stopWarning'), icon: '⛔' },
         suspend: { title: t('audit.actions.suspend'), message: t('audit.actions.suspend'), icon: '⏸️' },
         reboot: { title: t('audit.actions.restart'), message: 'ACPI reboot', icon: '🔄' },
       }
@@ -753,7 +753,7 @@ export function useVmActions({
     if (['shutdown', 'stop', 'suspend', 'reboot'].includes(apiAction)) {
       const actionLabels: Record<string, { title: string; message: string }> = {
         shutdown: { title: t('audit.actions.stop'), message: 'ACPI shutdown' },
-        stop: { title: t('audit.actions.stop'), message: t('common.warning') },
+        stop: { title: t('audit.actions.stop'), message: t('bulkPower.stopWarning') },
         suspend: { title: t('audit.actions.suspend'), message: t('audit.actions.suspend') },
         reboot: { title: t('audit.actions.restart'), message: 'ACPI reboot' },
       }

@@ -16,6 +16,7 @@ const TEXT = {
     warning: (n: number) => `주의 ${n}건이 있어요`,
     info: (n: number) => `정보 알림 ${n}건`,
     quiet: '지금은 조용해요 — 확인할 알림이 없습니다',
+    loading: '알림을 불러오는 중…',
     sub: (w: number, i: number, a: number) => `주의 ${w} · 정보 ${i} · 확인함 ${a}`,
     last24: '지난 24시간',
     hour: (h: string, n: number) => `${h} — ${n}건`,
@@ -25,6 +26,7 @@ const TEXT = {
     warning: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
     info: (n: number) => `${n} info alert${n === 1 ? '' : 's'}`,
     quiet: 'All quiet — nothing to check',
+    loading: 'Loading alerts…',
     sub: (w: number, i: number, a: number) => `Warning ${w} · Info ${i} · Acknowledged ${a}`,
     last24: 'Last 24 hours',
     hour: (h: string, n: number) => `${h} — ${n}`,
@@ -34,7 +36,7 @@ const TEXT = {
 export interface AlertsSummaryNumbers { total_active: number; critical: number; warning: number; info: number; acknowledged: number }
 
 /** 알림 화면 맨 위 — 한 줄 상태, 등급 비율 막대, 지난 24시간 막대 */
-export default function MoaviAlertsSummary({ summary, alerts, now }: { summary: AlertsSummaryNumbers; alerts: InboxAlert[]; now?: number }) {
+export default function MoaviAlertsSummary({ summary, alerts, now, loading = false }: { summary: AlertsSummaryNumbers; alerts: InboxAlert[]; now?: number; loading?: boolean }) {
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
@@ -45,6 +47,8 @@ export default function MoaviAlertsSummary({ summary, alerts, now }: { summary: 
   const [title, dot] = critical > 0 ? [L.critical(critical), SEV_COLOR.critical]
     : warning > 0 ? [L.warning(warning), SEV_COLOR.warning]
     : info > 0 ? [L.info(info), SEV_COLOR.info]
+    // still loading: no count yet, so not "all quiet" either
+    : loading ? [L.loading, '#9E9E9E']
     : [L.quiet, '#1D9E75']
 
   return (

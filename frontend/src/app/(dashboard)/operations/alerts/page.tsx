@@ -893,7 +893,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
         value={tab}
         onChange={setTab}
       >
-      {tab === 0 && <MoaviAlertsSummary summary={summary} alerts={alerts as any} />}
+      {tab === 0 && <MoaviAlertsSummary summary={summary} alerts={alerts as any} loading={loading && !alertsData} />}
 
       <Card variant="outlined" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: tab === 2 || (tab === 0 ? alertView : ruleView) === 'table' ? 560 : 0, borderRadius: 3 }}>
         {tab === 0 && (

@@ -20,6 +20,9 @@ import {
   userEvent,
 } from '@/__tests__/setup/renderWithProviders'
 import { server, http, HttpResponse } from '@/__tests__/setup/msw-server'
+// MOAVI: labels wrapped in mt() render in Korean here (no LocaleContext, no NEXT_LOCALE cookie),
+// so they are looked up in the dictionary that mt() reads.
+import { UI_KO } from '@/lib/moavi/uiKo'
 
 import { AddOtherHardwareDialog } from './AddOtherHardwareDialog'
 
@@ -57,8 +60,8 @@ async function selectRngType() {
   fireEvent.click(await screen.findByRole('option', { name: /VirtIO RNG/i }))
 }
 
-const maxBytesField = () => screen.getByLabelText('Max Bytes per Period') as HTMLInputElement
-const periodField = () => screen.getByLabelText('Period (ms)') as HTMLInputElement
+const maxBytesField = () => screen.getByLabelText(UI_KO['Max Bytes per Period']) as HTMLInputElement
+const periodField = () => screen.getByLabelText(UI_KO['Period (ms)']) as HTMLInputElement
 
 describe('AddOtherHardwareDialog — clearable RNG fields', () => {
   // This suite renders repeatedly; RTL is not auto-cleaned up in this repo.

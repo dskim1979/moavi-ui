@@ -34,8 +34,8 @@ describe('sudoSegments', () => {
     expect(sudoSegments(`for br in $(sudo -n ovs-vsctl list-br); do sudo -n ovs-vsctl -- set Bridge $br x; done`))
       .toEqual([['ovs-vsctl', 'list-br'], ['ovs-vsctl', '--', 'set', 'Bridge', '$br', 'x']])
     expect(sudoSegments(`nohup bash -c 'sleep 1 && sudo -n reboot' > /dev/null 2>&1 &`)).toEqual([['reboot']])
-    expect(sudoSegments(`echo X | sudo -n tee /var/log/proxcenter-upgrade.status > /dev/null`))
-      .toEqual([['tee', '/var/log/proxcenter-upgrade.status']])
+    expect(sudoSegments(`echo X | sudo -n tee /var/log/moavi-upgrade.status > /dev/null`))
+      .toEqual([['tee', '/var/log/moavi-upgrade.status']])
   })
 })
 
@@ -75,7 +75,7 @@ describe('FRONTEND_SUDO_RULES', () => {
       'sudo -n sh -c id',
       "sudo -n pvesh create /nodes/localhost/qemu/100/monitor --command 'screendump /etc/shadow'",
       'sudo -n tee /etc/sudoers.d/x',
-      'sudo -n rm -f /var/log/proxcenter-upgrade.log /etc/shadow',
+      'sudo -n rm -f /var/log/moavi-upgrade.log /etc/shadow',
       "sudo -n grep -H ^net /etc/shadow",
       'sudo -n apt-get install foo',
       'sudo -n LD_PRELOAD=/tmp/x.so apt-get update',
@@ -106,7 +106,7 @@ describe('frontend privileged commands match the sudo rules', () => {
     groupFlagOff: asRoot(groupFlagCommand('noin', 'pve3', false)),
     okToStop: okToStopCommand([0, 3, 7]),
     reboot: `nohup bash -c 'sleep 1 && ${asRoot('reboot')}' > /dev/null 2>&1 &`,
-    upgrade: `${asRoot('apt-get update')} && ${asRoot(APT_DIST_UPGRADE)} 2>&1 | ${asRoot('tee -a /var/log/proxcenter-upgrade.log')} > /dev/null`,
+    upgrade: `${asRoot('apt-get update')} && ${asRoot(APT_DIST_UPGRADE)} 2>&1 | ${asRoot('tee -a /var/log/moavi-upgrade.log')} > /dev/null`,
     screenshot: `trap '${asRoot('rm -f /tmp/pxc-screen-100.ppm')}' EXIT; ${asRoot("pvesh create /nodes/localhost/qemu/100/monitor --command 'screendump /tmp/pxc-screen-100.ppm'")} > /dev/null 2>&1 && ${asRoot('base64 -w0 /tmp/pxc-screen-100.ppm')}`,
     sflowConfigure: buildSFlowConfigureCommand({ collectorTarget: '10.42.0.250:6343', samplingRate: 512, pollingInterval: 30 } as any, '10.42.0.101'),
     sflowProbe: SFLOW_PROBE_COMMAND,

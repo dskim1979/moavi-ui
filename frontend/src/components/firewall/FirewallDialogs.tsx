@@ -96,7 +96,12 @@ export default function FirewallDialogs({
 }: FirewallDialogsProps) {
   const theme = useTheme()
   const t = useTranslations()
-  const typeLabel = directionLabel || 'Type'
+  const typeLabel = directionLabel || t('firewall.direction')
+
+  // PVE refuses a port without a protocol that has ports ("'dport' requires this property")
+  const portWithoutProto = (r: Partial<FirewallRule> | null | undefined) =>
+    !!r && !!(String(r.dport || '').trim() || String((r as any).sport || '').trim()) && !['tcp', 'udp', 'udplite', 'sctp', 'dccp'].includes(String(r.proto || '').toLowerCase())
+  const portProtoHint = '포트를 지정하려면 프로토콜(TCP 또는 UDP)을 선택하세요'
 
   const renderAutocompleteOption = (props: React.HTMLAttributes<HTMLLIElement>, opt: string | AutocompleteOption) => (
     <li {...props} key={typeof opt === 'string' ? opt : opt.label}>
@@ -251,6 +256,8 @@ export default function FirewallDialogs({
                 placeholder="22, 80:443"
                 fullWidth
                 size="small"
+                error={portWithoutProto(newRule)}
+                helperText={portWithoutProto(newRule) ? portProtoHint : undefined}
 
               />
             </Grid>
@@ -279,7 +286,7 @@ export default function FirewallDialogs({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAddRuleOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={onAddRule} disabled={saving}>{t('common.add')}</Button>
+          <Button variant="contained" onClick={onAddRule} disabled={saving || portWithoutProto(newRule)}>{t('common.add')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -415,6 +422,8 @@ export default function FirewallDialogs({
                   onChange={(e) => setEditingRule((prev: FirewallRule | null) => prev ? { ...prev, dport: e.target.value } : null)}
                   fullWidth
                   size="small"
+                  error={portWithoutProto(editingRule)}
+                  helperText={portWithoutProto(editingRule) ? portProtoHint : undefined}
 
                 />
               </Grid>
@@ -444,7 +453,7 @@ export default function FirewallDialogs({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setEditRuleOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={onUpdateRule} disabled={saving}>{t('common.save')}</Button>
+          <Button variant="contained" onClick={onUpdateRule} disabled={saving || portWithoutProto(editingRule)}>{t('common.save')}</Button>
         </DialogActions>
       </Dialog>
 

@@ -461,12 +461,10 @@ describe('POST /api/v1/ai/test', () => {
       expect(prompt).toContain('written in English')
     })
 
+    // MOAVI ships ko and en only (i18n/config).
     it.each([
-      ['de', 'German'],
-      ['es', 'Spanish'],
-      ['zh-CN', 'Simplified Chinese'],
       ['ko', 'Korean'],
-      ['fr', 'French'],
+      ['en', 'English'],
     ])('asks for the answer in the NEXT_LOCALE language (%s)', async (locale, language) => {
       cookieLocale = locale
       fetchMock.mockResolvedValueOnce(ollamaReply('ok'))
@@ -480,8 +478,8 @@ describe('POST /api/v1/ai/test', () => {
       expect(sentPrompt()).toContain(`written in ${language}`)
     })
 
-    it('falls back to English when the cookie is absent or unsupported', async () => {
-      for (const value of [undefined, 'it']) {
+    it('falls back to Korean (the default locale) when the cookie is absent or unsupported', async () => {
+      for (const value of [undefined, 'it', 'fr']) {
         cookieLocale = value
         fetchMock.mockResolvedValueOnce(ollamaReply('ok'))
 
@@ -491,7 +489,7 @@ describe('POST /api/v1/ai/test', () => {
           body: { provider: 'ollama', ollamaUrl: 'http://localhost:11434', ollamaModel: 'mistral:7b' },
         })
 
-        expect(sentPrompt(probeCalls().length - 1)).toContain('written in English')
+        expect(sentPrompt(probeCalls().length - 1)).toContain('written in Korean')
       }
     })
   })

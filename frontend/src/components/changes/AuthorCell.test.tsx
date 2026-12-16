@@ -60,9 +60,9 @@ describe('AuthorCell', () => {
 
     fireEvent.mouseOver(screen.getByText('ops@example.com'))
 
-    expect(await screen.findByText("Recorded by ProxCenter's audit log")).toBeInTheDocument()
-    expect(screen.getByText('ops@example.com · ProxCenter audit log')).toBeInTheDocument()
-    expect(screen.getByText("root@pam!px · Journal of node pve1 · ProxCenter's API token")).toBeInTheDocument()
+    expect(await screen.findByText("Recorded by MOAVI's audit log")).toBeInTheDocument()
+    expect(screen.getByText('ops@example.com · MOAVI audit log')).toBeInTheDocument()
+    expect(screen.getByText("root@pam!px · Journal of node pve1 · MOAVI's API token")).toBeInTheDocument()
   })
 
   it('says unknown when nothing names the author', () => {

@@ -120,8 +120,8 @@ describe('VnetCreateDialog: vDC without VLAN pools', () => {
     expect(queryField('VLAN ID')).toBeNull()
     // External addressing is a VLAN-only escape hatch: on a VXLAN overlay
     // ProxCenter's IPAM is the only allocator that works.
-    expect(queryField('Addressing managed outside ProxCenter')).toBeNull()
-    expect(screen.getByText('VNI is auto-allocated by ProxCenter.')).toBeTruthy()
+    expect(queryField('Addressing managed outside MOAVI')).toBeNull()
+    expect(screen.getByText('VNI is auto-allocated by MOAVI.')).toBeTruthy()
   })
 
   it('posts the legacy body: no type, bridge, vlanTag or externalAddressing key', async () => {
@@ -172,7 +172,7 @@ describe('VnetCreateDialog: pure L2 network (roadmap#18) and L3 edge (#904)', ()
   it('offers no VNI field on a shared transport without a range', () => {
     renderDialog([VDC_PLAIN])
     expect(queryField('VNI')).toBeNull()
-    expect(screen.getByText('VNI is auto-allocated by ProxCenter.')).toBeTruthy()
+    expect(screen.getByText('VNI is auto-allocated by MOAVI.')).toBeTruthy()
   })
 
   it('shared transport with a range: VNI field gated to the range, posted as a number', async () => {
@@ -212,13 +212,13 @@ describe('VnetCreateDialog: vDC with VLAN pools', () => {
     // and no external-addressing checkbox either.
     expect(queryField('Bridge')).toBeNull()
     expect(queryField('VLAN ID')).toBeNull()
-    expect(queryField('Addressing managed outside ProxCenter')).toBeNull()
+    expect(queryField('Addressing managed outside MOAVI')).toBeNull()
 
     await pickOption('Network type', 'VLAN')
 
     expect(field('Bridge')).toBeTruthy()
     expect(field('VLAN ID')).toBeTruthy()
-    expect(field('Addressing managed outside ProxCenter')).toBeTruthy()
+    expect(field('Addressing managed outside MOAVI')).toBeTruthy()
     expect(screen.getByText('The VLAN ID is allocated from the pools dedicated to your vDC.')).toBeTruthy()
     // The hint spells out the pool ranges the tenant may pick from.
     expect(screen.getByText(/100-199/)).toBeTruthy()
@@ -286,7 +286,7 @@ describe('VnetCreateDialog: vDC with VLAN pools', () => {
     renderDialog([VDC_POOLED])
     fillRequired()
     await pickOption('Network type', 'VLAN')
-    fireEvent.click(field('Addressing managed outside ProxCenter'))
+    fireEvent.click(field('Addressing managed outside MOAVI'))
 
     await waitFor(() => expect(createButton().disabled).toBe(false))
     fireEvent.click(createButton())
@@ -299,11 +299,11 @@ describe('VnetCreateDialog: vDC with VLAN pools', () => {
     renderDialog([VDC_POOLED])
     fillRequired()
     await pickOption('Network type', 'VLAN')
-    fireEvent.click(field('Addressing managed outside ProxCenter'))
-    expect((field('Addressing managed outside ProxCenter') as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(field('Addressing managed outside MOAVI'))
+    expect((field('Addressing managed outside MOAVI') as HTMLInputElement).checked).toBe(true)
 
     await pickOption('Network type', /^VXLAN/)
-    expect(queryField('Addressing managed outside ProxCenter')).toBeNull()
+    expect(queryField('Addressing managed outside MOAVI')).toBeNull()
 
     await waitFor(() => expect(createButton().disabled).toBe(false))
     fireEvent.click(createButton())

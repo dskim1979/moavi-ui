@@ -5,6 +5,10 @@ import { useTranslations } from 'next-intl'
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 import { VmItem, type VmItemProps } from './VmItem'
 
+// MOAVI: the node caption carries the hardware (BMC) alert dot, whose SWR hook
+// reads the refresh interval from the app SettingsProvider. No alert here.
+vi.mock('@/hooks/useMoaviBmcAlerts', () => ({ useMoaviBmcAlerts: () => ({ data: null }) }))
+
 // The jsdom lane has no RTL auto-cleanup; without this, the negative
 // assertions below would match leftovers from the previous render.
 afterEach(cleanup)

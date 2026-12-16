@@ -120,7 +120,7 @@ describe('PlatformStatusTab', () => {
     renderTab()
 
     expect(await screen.findByText('Degraded', { selector: '.MuiChip-label' })).toBeInTheDocument()
-    expect(screen.getByText(/ProxCenter 1\.5\.0 on pxc-1, updated at/)).toBeInTheDocument()
+    expect(screen.getByText(/MOAVI 1\.5\.0 on pxc-1, updated at/)).toBeInTheDocument()
 
     const db = within(rowOf('PostgreSQL database'))
 

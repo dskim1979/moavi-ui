@@ -53,7 +53,7 @@ vi.mock('@/components/tasks/JobDetailDialog', () => ({ default: () => null }))
 
 function clickRow() {
   render(<TasksFooter defaultExpanded />)
-  fireEvent.click(screen.getByText('ProxCenter'))
+  fireEvent.click(screen.getByText('MOAVI'))
   fireEvent.click(screen.getByText('Migrating DHCP01 (vCenter → Proxmox)'))
 }
 
@@ -109,7 +109,7 @@ describe('TasksFooter shared migration row', () => {
   })
   const clickShared = () => {
     render(<TasksFooter defaultExpanded />)
-    fireEvent.click(screen.getByText('ProxCenter'))
+    fireEvent.click(screen.getByText('MOAVI'))
     fireEvent.click(screen.getByText('APP01 (vCenter -> Proxmox)'))
   }
 
@@ -137,7 +137,7 @@ describe('TasksFooter shared migration row', () => {
     state.restoreTask = () => false
     state.jobs = [{ id: 'job-7', type: 'migration', name: 'Migration - OLD01', status: 'completed', progress: 100, createdAt: '2026-11-14T09:00:00.000Z', metadata: { sourceConnectionId: 'vc2', batchId: null } }]
     render(<TasksFooter defaultExpanded />)
-    fireEvent.click(screen.getByText('ProxCenter'))
+    fireEvent.click(screen.getByText('MOAVI'))
     fireEvent.click(screen.getByText('Migration - OLD01'))
 
     expect(state.pushed).toEqual(['/infrastructure/inventory?selectType=ext&selectId=vc2&openMigration=job-7'])
@@ -146,7 +146,7 @@ describe('TasksFooter shared migration row', () => {
   it('names the step of the run instead of showing the raw delta_19', () => {
     state.shared = [shared({ status: 'delta_sync', currentStep: 'delta_19' })]
     render(<TasksFooter defaultExpanded />)
-    fireEvent.click(screen.getByText('ProxCenter'))
+    fireEvent.click(screen.getByText('MOAVI'))
 
     expect(screen.getByText('tasks.steps.delta')).toBeInTheDocument()
     expect(screen.queryByText('delta_19')).toBeNull()
@@ -155,7 +155,7 @@ describe('TasksFooter shared migration row', () => {
   it('says a manual cutover run waits for its cutover, as the running-tasks menu does', () => {
     state.shared = [shared({ status: 'delta_sync', currentStep: 'delta_4', cutoverMode: 'manual', projectedDowntimeSec: 112 })]
     render(<TasksFooter defaultExpanded />)
-    fireEvent.click(screen.getByText('ProxCenter'))
+    fireEvent.click(screen.getByText('MOAVI'))
 
     expect(screen.getByText('tasks.shared.waitingForCutover')).toBeInTheDocument()
   })

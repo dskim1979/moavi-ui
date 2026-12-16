@@ -49,6 +49,8 @@ vi.mock('@/contexts/RBACContext', () => ({
   }),
 }))
 
+// MOAVI: the hard-coded English titles and labels go through mt() (lib/moavi/uiKo.ts), which shows
+// them in Korean outside an English LocaleContext: 삭제 (Delete), 업로드 (Upload), 파일 이름 (Filename).
 import StorageContentBrowser from './StorageContentBrowser'
 
 const CONN = 'conn-1'
@@ -123,7 +125,7 @@ describe('StorageContentBrowser', () => {
     const onDelete = renderBrowser()
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    fireEvent.click(screen.getAllByTitle('Delete')[0])
+    fireEvent.click(screen.getAllByTitle('삭제')[0])
 
     const dialog = await screen.findByRole('dialog')
 
@@ -141,7 +143,7 @@ describe('StorageContentBrowser', () => {
     renderBrowser()
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    fireEvent.click(screen.getByTitle('Upload'))
+    fireEvent.click(screen.getByTitle('업로드'))
 
     const dialog = await screen.findByRole('dialog')
     const file = new File(['iso-bytes'], 'alpine-virt-3.22.1-x86_64.iso', { type: 'application/octet-stream' })
@@ -172,7 +174,7 @@ describe('StorageContentBrowser', () => {
     )
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    fireEvent.click(screen.getByTitle('Upload'))
+    fireEvent.click(screen.getByTitle('업로드'))
 
     const dialog = await screen.findByRole('dialog')
     const file = new File(['iso-bytes'], 'alpine.iso', { type: 'application/octet-stream' })
@@ -197,14 +199,14 @@ describe('StorageContentBrowser', () => {
     const onDelete = renderBrowser()
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    fireEvent.click(screen.getByTitle('Upload'))
+    fireEvent.click(screen.getByTitle('업로드'))
 
     const dialog = await screen.findByRole('dialog')
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Download from URL/ }))
     fireEvent.change(within(dialog).getByLabelText('URL'), { target: { value: ISO_URL } })
 
-    await waitFor(() => expect(within(dialog).getByLabelText('Filename')).toHaveValue('debian-13.1.0-amd64-netinst.iso'))
+    await waitFor(() => expect(within(dialog).getByLabelText('파일 이름')).toHaveValue('debian-13.1.0-amd64-netinst.iso'))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Download' }))
 
     await waitFor(() => expect(body).not.toBeNull())
@@ -220,7 +222,7 @@ describe('StorageContentBrowser', () => {
     renderBrowser()
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    fireEvent.click(screen.getByTitle('Upload'))
+    fireEvent.click(screen.getByTitle('업로드'))
 
     const dialog = await screen.findByRole('dialog')
 
@@ -235,8 +237,8 @@ describe('StorageContentBrowser', () => {
     renderBrowser()
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    expect(screen.queryAllByTitle('Delete')).toHaveLength(0)
-    expect(screen.getByTitle('Upload')).toBeInTheDocument()
+    expect(screen.queryAllByTitle('삭제')).toHaveLength(0)
+    expect(screen.getByTitle('업로드')).toBeInTheDocument()
   })
 
   it('hides the upload button without storage.upload', async () => {
@@ -244,8 +246,8 @@ describe('StorageContentBrowser', () => {
     renderBrowser()
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    expect(screen.queryByTitle('Upload')).toBeNull()
-    expect(screen.getAllByTitle('Delete').length).toBeGreaterThan(0)
+    expect(screen.queryByTitle('업로드')).toBeNull()
+    expect(screen.getAllByTitle('삭제').length).toBeGreaterThan(0)
   })
 
   it('readOnly still hides every write control, whatever the rights', async () => {
@@ -254,7 +256,7 @@ describe('StorageContentBrowser', () => {
     )
 
     await waitFor(() => expect(screen.getByText('virtio-win-0.1.271.iso')).toBeInTheDocument())
-    expect(screen.queryByTitle('Upload')).toBeNull()
-    expect(screen.queryAllByTitle('Delete')).toHaveLength(0)
+    expect(screen.queryByTitle('업로드')).toBeNull()
+    expect(screen.queryAllByTitle('삭제')).toHaveLength(0)
   })
 })

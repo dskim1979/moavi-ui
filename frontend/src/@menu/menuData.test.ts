@@ -25,7 +25,6 @@ describe('menuData permissions', () => {
   it.each([
     ['/operations/reports', 'reports.view'],
     ['/operations/task-center', 'tasks.view'],
-    ['/security/compliance', 'admin.compliance'],
     // Their APIs all answer 403 without connection.view (ui#1540).
     ['/operations/changes', 'connection.view'],
     ['/operations/alerts', 'connection.view'],
@@ -34,5 +33,10 @@ describe('menuData permissions', () => {
 
     expect(item).not.toBeNull()
     expect(item?.permissions).toContain(permission)
+  })
+
+  // MOAVI removed the compliance entry from the menu (menuData.ts).
+  it('does not list /security/compliance', () => {
+    expect(findByHref(menuData(), '/security/compliance')).toBeNull()
   })
 })

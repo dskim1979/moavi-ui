@@ -2610,7 +2610,8 @@
         "pbs_datastore_offline": "数据存储 {datastore} 因维护而离线，保持不变。"
       }
     },
-    "pbsUpdatesUpgradeSshHint": "在此连接上启用 SSH（设置 > 连接），即可从 MOAVI 安装更新。"
+    "pbsUpdatesUpgradeSshHint": "在此连接上启用 SSH（设置 > 连接），即可从 MOAVI 安装更新。",
+    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost."
   },
   "inventoryPage": {
     "newTag": "新标签...",

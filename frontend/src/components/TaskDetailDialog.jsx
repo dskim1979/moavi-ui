@@ -150,9 +150,6 @@ function MigrationStagesBar({ stages, t }) {
 export default function TaskDetailDialog({ open, task, onClose }) {
   const t = useTranslations()
   const theme = useTheme()
-  const [details, setDetails] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
   const [autoScroll, setAutoScroll] = useState(true)
   const [snackbar, setSnackbar] = useState({ open: false, message: '' })
   const [stopping, setStopping] = useState(false)
@@ -161,34 +158,41 @@ export default function TaskDetailDialog({ open, task, onClose }) {
   const logsEndRef = useRef(null)
   const prevLogsLengthRef = useRef(0)
 
+  // Only a Proxmox task (UPID) has a log to fetch. Events MOAVI writes itself
+  // (replica runs) are shown with their own message — fetching them failed and
+  // left the dialog on "Loading logs..." forever.
+  const isPveTask = typeof task?.id === 'string' && task.id.startsWith('UPID:')
+
   // SWR hook for task details
   const isRunningInput = task?.status === 'running' || !task?.status
-  const { data: fetchedDetails } = useTaskDetail(
+  const { data: fetchedDetails, error: fetchError } = useTaskDetail(
     open ? task?.connectionId : undefined,
     open ? task?.node : undefined,
-    open ? task?.id : undefined,
+    open && isPveTask ? task?.id : undefined,
     isRunningInput
   )
 
-  // Sync fetched details to local state
+  // Derived, not copied into state: a cached response (the same task opened
+  // again) no longer leaves the dialog waiting for an update that never comes.
+  const details = isPveTask
+    ? fetchedDetails ?? null
+    : task
+      ? { message: task.message, logs: task.message ? [{ n: 1, t: String(task.message) }] : [], totalLogLines: task.message ? 1 : 0 }
+      : null
+  const loading = isPveTask && !details && !fetchError
+  const error = isPveTask && !details && fetchError ? `${t('common.error')}: ${fetchError.message || ''}` : null
+  const logCount = details?.logs?.length || 0
+
   useEffect(() => {
-    if (fetchedDetails) {
-      setDetails(fetchedDetails)
-      setLoading(false)
-      setError(null)
-      if (fetchedDetails.logs?.length > prevLogsLengthRef.current) {
-        prevLogsLengthRef.current = fetchedDetails.logs.length
-        setTimeout(scrollToBottom, 100)
-      }
+    if (logCount > prevLogsLengthRef.current) {
+      prevLogsLengthRef.current = logCount
+      setTimeout(scrollToBottom, 100)
     }
-  }, [fetchedDetails])
+  }, [logCount])
 
   // Reset state when dialog opens
   useEffect(() => {
     if (open && task) {
-      setLoading(true)
-      setDetails(null)
-      setError(null)
       setAutoScroll(true)
       setStopping(false)
       prevLogsLengthRef.current = 0

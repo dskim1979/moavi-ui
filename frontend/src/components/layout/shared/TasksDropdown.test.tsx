@@ -62,13 +62,29 @@ const shell = (id: string, node: string): Task => ({
   connectionName: 'PVE-PROD',
 })
 
+// MOAVI: an open console (vncshell, termproxy...) no longer marks the tab
+// (lib/tasks/tabTitle isConsoleTask), so the title tests run a real job.
+const backup = (id: string, node: string): Task => ({
+  id,
+  startTime: new Date().toISOString(),
+  type: 'vzdump',
+  typeLabel: 'Backup',
+  icon: 'ri-save-line',
+  entity: null,
+  node,
+  user: 'root@pam',
+  durationSec: 12,
+  connectionId: 'conn-1',
+  connectionName: 'PVE-PROD',
+})
+
 beforeEach(() => {
   h.tasks = []
   h.shared = { data: { data: [] } }
   h.pushed = []
   h.restoreTask = () => false
   h.branding = { browserTitle: '' }
-  document.title = 'PROXCENTER'
+  document.title = 'MOAVI'
 })
 
 afterEach(cleanup)
@@ -77,32 +93,40 @@ describe('TasksDropdown tab title', () => {
   it('leaves the tab title alone when nothing is running', async () => {
     render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('MOAVI'))
   })
 
-  it('names the job when a single one is running', async () => {
-    h.tasks = [{ ...shell('upid:1', 'pve1'), entity: 'pve1' }]
+  it('leaves the tab title alone when only consoles are open', async () => {
+    h.tasks = [shell('upid:1', 'pve1'), shell('upid:2', 'pve2')]
 
     render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ Shell Console (pve1) · PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('MOAVI'))
+  })
+
+  it('names the job when a single one is running', async () => {
+    h.tasks = [{ ...backup('upid:1', 'pve1'), entity: 'pve1' }]
+
+    render(<TasksDropdown />)
+
+    await waitFor(() => expect(document.title).toBe('⏳ Backup (pve1) · MOAVI'))
   })
 
   // The reported bug: PVE keeps a vncshell task open for as long as its
   // console is, and the title used to join them all into
   // "vncshell • vncshell • vncshell".
   it('counts the jobs instead of listing them once there is more than one', async () => {
-    h.tasks = [shell('upid:1', 'pve1'), shell('upid:2', 'pve2'), shell('upid:3', 'pve3')]
+    h.tasks = [backup('upid:1', 'pve1'), backup('upid:2', 'pve2'), backup('upid:3', 'pve3')]
 
     render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ 3 running · PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('⏳ 3 running · MOAVI'))
     expect(document.title).not.toContain('•')
   })
 
   it('decorates the white-label browser title, not the product name', async () => {
     h.branding = { browserTitle: 'MSP Cloud' }
-    h.tasks = [shell('upid:1', 'pve1'), shell('upid:2', 'pve2')]
+    h.tasks = [backup('upid:1', 'pve1'), backup('upid:2', 'pve2')]
 
     render(<TasksDropdown />)
 
@@ -111,14 +135,14 @@ describe('TasksDropdown tab title', () => {
 
   // The base title used to be snapshotted at module load, before the
   // white-label title reaches document.title, so unmounting restored
-  // "PROXCENTER" over the tenant's own title.
+  // "MOAVI" over the tenant's own title.
   it('restores the white-label title, not the stock one, when unmounted', async () => {
     h.branding = { browserTitle: 'MSP Cloud' }
-    h.tasks = [shell('upid:1', 'pve1')]
+    h.tasks = [backup('upid:1', 'pve1')]
 
     const { unmount } = render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ Shell Console · MSP Cloud'))
+    await waitFor(() => expect(document.title).toBe('⏳ Backup · MSP Cloud'))
 
     unmount()
 
@@ -128,26 +152,26 @@ describe('TasksDropdown tab title', () => {
   // Both stop the blink and re-assert the title; neither may leave a stale or
   // doubly decorated one behind.
   it('re-asserts the title when the window regains focus', async () => {
-    h.tasks = [shell('upid:1', 'pve1'), shell('upid:2', 'pve2')]
+    h.tasks = [backup('upid:1', 'pve1'), backup('upid:2', 'pve2')]
 
     render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ 2 running · PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('⏳ 2 running · MOAVI'))
 
     document.title = 'something else wrote here'
     act(() => {
       window.dispatchEvent(new Event('focus'))
     })
 
-    expect(document.title).toBe('⏳ 2 running · PROXCENTER')
+    expect(document.title).toBe('⏳ 2 running · MOAVI')
   })
 
   it('re-asserts the title when the menu is opened', async () => {
-    h.tasks = [shell('upid:1', 'pve1')]
+    h.tasks = [backup('upid:1', 'pve1')]
 
     const { container } = render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ Shell Console · PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('⏳ Backup · MOAVI'))
 
     document.title = 'something else wrote here'
 
@@ -156,23 +180,23 @@ describe('TasksDropdown tab title', () => {
     expect(button).not.toBeNull()
     fireEvent.click(button as HTMLElement)
 
-    expect(document.title).toBe('⏳ Shell Console · PROXCENTER')
+    expect(document.title).toBe('⏳ Backup · MOAVI')
   })
 
   it('does not stack a second marker when it remounts while a job runs', async () => {
-    h.tasks = [shell('upid:1', 'pve1'), shell('upid:2', 'pve2')]
+    h.tasks = [backup('upid:1', 'pve1'), backup('upid:2', 'pve2')]
 
     const first = render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ 2 running · PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('⏳ 2 running · MOAVI'))
 
     // A remount reads document.title back as its base title; without the
     // decoration being stripped it would read "⏳ 2 running · ⏳ 2 running · …".
     first.unmount()
-    document.title = '⏳ 2 running · PROXCENTER'
+    document.title = '⏳ 2 running · MOAVI'
     render(<TasksDropdown />)
 
-    await waitFor(() => expect(document.title).toBe('⏳ 2 running · PROXCENTER'))
+    await waitFor(() => expect(document.title).toBe('⏳ 2 running · MOAVI'))
   })
 })
 

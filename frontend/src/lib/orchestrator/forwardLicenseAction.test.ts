@@ -84,7 +84,7 @@ describe('forwardLicenseAction compatibility', () => {
     const res = await GET()
     expect(res.status).toBe(200)
     expect(await res.text()).toBe(body)
-    expect(res.headers.get('content-disposition')).toBe('attachment; filename="proxcenter-license-request.json"')
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="moavi-license-request.json"')
     expect(res.headers.get('content-type')).toBe('application/json')
     expect(res.headers.get('cache-control')).toBe('no-store')
   })
@@ -104,7 +104,7 @@ describe('forwardLicenseAction compatibility', () => {
     fetchMock.mockRejectedValue(new Error(message))
     const res = await forwardLicenseAction('/api/v1/license/connect', 'DELETE', 'disconnect')
     expect(res.status).toBe(503)
-    expect(await res.json()).toEqual({ success: false, error: 'The ProxCenter backend (orchestrator) is not reachable.', code: 'ORCHESTRATOR_UNAVAILABLE' })
+    expect(await res.json()).toEqual({ success: false, error: 'The MOAVI backend (orchestrator) is not reachable.', code: 'ORCHESTRATOR_UNAVAILABLE' })
   })
 
   it.each(['permission failed', ''])('keeps permission exceptions inside the proxy catch (%s)', async (message) => {

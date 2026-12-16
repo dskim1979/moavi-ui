@@ -16,6 +16,9 @@ export default defineConfig({
   // Root resolve applies to every project below.
   resolve: { alias },
   test: {
+    // MOAVI: lib/auth/config reads NEXTAUTH_SECRET through the keyring at import and refuses to start
+    // without it. Tests get a fixed placeholder (no real secret) unless the shell provides one.
+    env: { NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'vitest-placeholder-not-a-secret' },
     // Coverage is configured once at the root; running `vitest run --coverage`
     // executes all projects and emits ONE merged coverage/lcov.info that the
     // SonarCloud workflow already consumes. No external lcov merge needed.

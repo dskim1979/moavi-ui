@@ -335,8 +335,11 @@ return Array.from(types).sort((a, b) => a.localeCompare(b))
     const allLocal = storages.filter(s => !s.shared)
     
     // Stats sur les filtrés
-    const totalUsed = filtered.reduce((acc, s) => acc + (s.used || 0), 0)
-    const totalCapacity = filtered.reduce((acc, s) => acc + (s.total || 0), 0)
+    // MOAVI: some NFS servers report "no limit" as 2^56 bytes (~64 PiB) — leave those out of the capacity
+    // total, or one share turns the fleet into 64 PiB at 0 % used
+    const sized = filtered.filter(s => !((s.total || 0) >= 2 ** 55))
+    const totalUsed = sized.reduce((acc, s) => acc + (s.used || 0), 0)
+    const totalCapacity = sized.reduce((acc, s) => acc + (s.total || 0), 0)
 
     const avgUsedPct = filtered.length > 0 
       ? Math.round(filtered.reduce((acc, s) => acc + (s.usedPct || 0), 0) / filtered.length)

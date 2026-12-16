@@ -11,6 +11,8 @@ vi.mock('@/contexts/ToastContext', () => ({
 
 import MetricServerTab from './MetricServerTab'
 
+// MOAVI: the OpenTelemetry field labels go through mt() (lib/moavi/uiKo.ts) and render in Korean
+// outside an English LocaleContext (경로, 제한 시간 (초), HTTP 헤더 (JSON), SSL 검증...).
 describe('MetricServerTab', () => {
   afterEach(() => {
     cleanup()
@@ -57,7 +59,7 @@ describe('MetricServerTab', () => {
     const textboxes = within(dialog).getAllByRole('textbox')
     fireEvent.change(textboxes[0], { target: { value: 'otel' } })
     fireEvent.change(textboxes[1], { target: { value: '10.0.0.5' } })
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /HTTP Headers/ }), { target: { value: '{"Authorization": "Bearer é"}' } })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /HTTP 헤더/ }), { target: { value: '{"Authorization": "Bearer é"}' } })
     await user.click(within(dialog).getByRole('button', { name: /create/i }))
 
     await waitFor(() => expect(posted).not.toBeNull())
@@ -97,7 +99,7 @@ describe('MetricServerTab', () => {
 
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(within(dialog).getByDisplayValue('/custom')).toBeInTheDocument())
-    const headers = within(dialog).getByRole('textbox', { name: /HTTP Headers/ })
+    const headers = within(dialog).getByRole('textbox', { name: /HTTP 헤더/ })
     expect(headers).toHaveValue('{"X-A":"1"}')
     fireEvent.change(headers, { target: { value: '' } })
     await user.click(within(dialog).getByRole('button', { name: /save/i }))
@@ -124,11 +126,11 @@ describe('MetricServerTab', () => {
     const textboxes = within(dialog).getAllByRole('textbox')
     fireEvent.change(textboxes[0], { target: { value: 'otel' } })
     fireEvent.change(textboxes[1], { target: { value: '10.0.0.5' } })
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Path' }), { target: { value: '/otlp/v1/metrics' } })
-    fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Timeout (s)' }), { target: { value: '8' } })
-    fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Max Body Size (bytes)' }), { target: { value: '2048' } })
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /Resource Attributes/ }), { target: { value: '{"env": "lab"}' } })
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Verify SSL' }))
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '경로' }), { target: { value: '/otlp/v1/metrics' } })
+    fireEvent.change(within(dialog).getByRole('spinbutton', { name: '제한 시간 (초)' }), { target: { value: '8' } })
+    fireEvent.change(within(dialog).getByRole('spinbutton', { name: '최대 본문 크기 (바이트)' }), { target: { value: '2048' } })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /리소스 속성/ }), { target: { value: '{"env": "lab"}' } })
+    await user.click(within(dialog).getByRole('checkbox', { name: 'SSL 검증' }))
     const [protocol, compression] = within(dialog).getAllByRole('combobox')
     await user.click(protocol)
     await user.click(screen.getByRole('option', { name: 'HTTP' }))
@@ -159,7 +161,7 @@ describe('MetricServerTab', () => {
     const textboxes = within(dialog).getAllByRole('textbox')
     fireEvent.change(textboxes[0], { target: { value: 'otel' } })
     fireEvent.change(textboxes[1], { target: { value: '10.0.0.5' } })
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /HTTP Headers/ }), { target: { value: '{"Authorization": ' } })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /HTTP 헤더/ }), { target: { value: '{"Authorization": ' } })
 
     expect(within(dialog).getByText('Invalid JSON')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /create/i })).toBeDisabled()
@@ -178,7 +180,7 @@ describe('MetricServerTab', () => {
     await user.click(within(row).getAllByRole('button')[0])
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('textbox', { name: /HTTP Headers/ })).toHaveValue('not base64!')
+    expect(within(dialog).getByRole('textbox', { name: /HTTP 헤더/ })).toHaveValue('not base64!')
   })
 
   it('does not open the edit dialog when the full config cannot be read', async () => {

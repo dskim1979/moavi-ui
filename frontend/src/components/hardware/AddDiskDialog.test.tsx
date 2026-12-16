@@ -59,7 +59,8 @@ function makeProps(overrides: Record<string, unknown> = {}) {
   }
 }
 
-const sizeField = () => screen.getByLabelText('Disk size (GiB)') as HTMLInputElement
+// MOAVI: mt() 문구는 LocaleContext 가 없는 시험에서 한국어로 그려짐(<MT> 와 버튼 Add 는 next-intl 의 en 을 따름).
+const sizeField = () => screen.getByLabelText('디스크 크기 (GiB)') as HTMLInputElement
 
 // The bus-index field carries no label. Both numeric inputs are type="number",
 // so they expose the spinbutton role; bus index comes first in the DOM.
@@ -182,10 +183,10 @@ describe('AddDiskDialog, storage policy locks QoS fields', () => {
     return within(el.parentElement).getByRole('combobox')
   }
 
-  const diskTab = () => screen.getByRole('tab', { name: 'Disk' })
-  const bandwidthTab = () => screen.getByRole('tab', { name: 'Bandwidth' })
-  const mbpsReadField = () => screen.getByLabelText('Read limit (MB/s)') as HTMLInputElement
-  const iopsReadField = () => screen.getByLabelText('Read limit (IOPS)') as HTMLInputElement
+  const diskTab = () => screen.getByRole('tab', { name: '디스크' })
+  const bandwidthTab = () => screen.getByRole('tab', { name: '대역폭' })
+  const mbpsReadField = () => screen.getByLabelText('읽기 제한 (MB/s)') as HTMLInputElement
+  const iopsReadField = () => screen.getByLabelText('읽기 제한 (IOPS)') as HTMLInputElement
 
   async function selectPoliciedStorage() {
     await waitFor(() => expect(addButton()).not.toBeDisabled())

@@ -27,6 +27,9 @@ import {
   fireEvent,
 } from '@/__tests__/setup/renderWithProviders'
 import { server, http, HttpResponse } from '@/__tests__/setup/msw-server'
+// MOAVI: labels wrapped in mt() render in Korean here (no LocaleContext, no NEXT_LOCALE cookie),
+// so they are looked up in the dictionary that mt() reads.
+import { UI_KO } from '@/lib/moavi/uiKo'
 
 import { nodes, pools } from '@/__tests__/fixtures/pveProvisioning'
 import type { ComponentProps } from 'react'
@@ -507,7 +510,7 @@ describe('CloneVmDialog - Clone success', () => {
     setVmid('150')
 
     // Set a name to verify it flows through to onClone
-    const nameInput = screen.getByLabelText('Name') as HTMLInputElement
+    const nameInput = screen.getByLabelText(UI_KO['Name']) as HTMLInputElement
     fireEvent.change(nameInput, { target: { value: 'web-clone' } })
 
     await waitFor(() => {

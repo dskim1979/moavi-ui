@@ -40,7 +40,7 @@ describe('SecurityRecommendationsCard', () => {
 
     expect(screen.getByText(/only lets the nodes send to 10\.42\.0\.250:6343/)).toBeTruthy()
     expect(screen.queryByText(/a stolen key could still misuse them/)).toBeNull()
-    expect(screen.getByText(/proxcenter ALL=\(root\) NOPASSWD: PXC_NODE_OPS/)).toBeTruthy()
+    expect(screen.getByText(/moavi ALL=\(root\) NOPASSWD: PXC_NODE_OPS/)).toBeTruthy()
   })
 
   it('warns that the migrations profile grants everything when it is picked', () => {

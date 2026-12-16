@@ -38,7 +38,7 @@ const iconHrefs = () =>
 
 beforeEach(() => {
   h.session = { data: null, status: 'unauthenticated' }
-  h.payload = { enabled: false, appName: 'ProxCenter', faviconUrl: '', browserTitle: '' }
+  h.payload = { enabled: false, appName: 'MOAVI', faviconUrl: '', browserTitle: '' }
   document.head.replaceChildren()
   document.title = 'PROXCENTER'
   appendIcon({ href: '/favicon.ico?hash.ico', sizes: '48x48', type: 'image/x-icon' })
@@ -113,7 +113,7 @@ describe('BrandingProvider', () => {
 
     const { getByTestId } = renderProvider()
 
-    await waitFor(() => expect(getByTestId('probe')).toHaveTextContent('ProxCenter'))
+    await waitFor(() => expect(getByTestId('probe')).toHaveTextContent('MOAVI'))
     expect(iconHrefs()).toEqual(['/favicon.ico?hash.ico', '/icon.svg?hash.svg'])
   })
 
@@ -122,7 +122,7 @@ describe('BrandingProvider', () => {
 
     const { getByTestId } = renderProvider()
 
-    await waitFor(() => expect(getByTestId('probe')).toHaveTextContent('ProxCenter'))
+    await waitFor(() => expect(getByTestId('probe')).toHaveTextContent('MOAVI'))
   })
 })
 
@@ -150,7 +150,7 @@ describe('branding session changes', () => {
     h.session = { data: { user: { id: 'user-b', tenantId: 'tenant-b' } }, status: 'authenticated' }
     vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500 } as Response)
     view.rerender(<BrandingProvider><Probe /></BrandingProvider>)
-    await waitFor(() => expect(view.getByTestId('probe')).toHaveTextContent('ProxCenter'))
+    await waitFor(() => expect(view.getByTestId('probe')).toHaveTextContent('MOAVI'))
     expect(iconHrefs()).toEqual(['/favicon.ico?hash.ico', '/icon.svg?hash.svg'])
     expect(document.title).toBe('PROXCENTER')
   })

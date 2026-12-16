@@ -437,7 +437,7 @@ describe('NotificationChannelsCard dialog', () => {
     const url = within(dialog).getByLabelText(/^URL/) as HTMLInputElement
     const token = within(dialog).getByLabelText(/^Access token/) as HTMLInputElement
 
-    expect(url.placeholder).toBe('https://ntfy.sh/proxcenter-alerts')
+    expect(url.placeholder).toBe('https://ntfy.sh/moavi-alerts')
     expect(within(dialog).getByText('Full topic URL, on ntfy.sh or your own server.')).toBeInTheDocument()
     expect(within(dialog).getByText('Optional. Sent as a Bearer token to the ntfy server.')).toBeInTheDocument()
     expect(url.type).toBe('password')
@@ -517,9 +517,9 @@ describe('NotificationChannelsCard dialog', () => {
     // The angle brackets are escaped in the catalogue: unescaped, next-intl
     // reads them as a tag and the field shows the key path instead.
     expect(
-      within(dialog).getByText('Optional. Each request then carries X-ProxCenter-Signature: sha256=<HMAC-SHA256 of the body>.'),
+      within(dialog).getByText('Optional. Each request then carries X-MOAVI-Signature: sha256=<HMAC-SHA256 of the body>.'),
     ).toBeInTheDocument()
-    expect((within(dialog).getByLabelText(/^URL/) as HTMLInputElement).placeholder).toBe('https://relay.example.com/proxcenter')
+    expect((within(dialog).getByLabelText(/^URL/) as HTMLInputElement).placeholder).toBe('https://relay.example.com/moavi')
     expect(within(dialog).queryByLabelText('Remove the stored signing secret')).not.toBeInTheDocument()
   })
 

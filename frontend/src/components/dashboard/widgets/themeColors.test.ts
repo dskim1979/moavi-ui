@@ -6,7 +6,7 @@ describe('NODE_COLORS', () => {
   it('holds 16 distinct hex colours', () => {
     expect(NODE_COLORS).toHaveLength(16)
     expect(new Set(NODE_COLORS).size).toBe(16)
-    for (const c of NODE_COLORS) expect(c).toMatch(/^#[0-9a-f]{6}$/)
+    for (const c of NODE_COLORS) expect(c).toMatch(/^#[0-9A-F]{6}$/) // MOAVI brand palette, upper-case hex
   })
 })
 
@@ -15,9 +15,10 @@ describe('widgetColors', () => {
     const dark = widgetColors(true)
     const light = widgetColors(false)
     expect(Object.keys(dark)).toEqual(Object.keys(light))
-    expect(dark.textPrimary).toBe('rgba(255,255,255,0.85)')
-    expect(light.textPrimary).toBe('rgba(0,0,0,0.55)')
-    expect(dark.tooltipBg).toBe('#1e1e2d')
+    // MOAVI: opaque text colours and the brand navy tooltip.
+    expect(dark.textPrimary).toBe('#E6EAF2')
+    expect(light.textPrimary).toBe('#0F172A')
+    expect(dark.tooltipBg).toBe('#0E1E42')
     expect(light.tooltipBg).toBe('#fff')
     expect(dark.dotBorder).toBe(dark.tooltipBg)
     expect(light.dotBorder).toBe(light.tooltipBg)

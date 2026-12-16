@@ -30,40 +30,39 @@ beforeEach(() => {
 
 describe('normalizeLocale', () => {
   it('keeps every supported locale as-is', () => {
-    for (const loc of ['fr', 'en', 'de', 'zh-CN', 'ko', 'es']) {
+    // MOAVI ships ko and en only (i18n/config).
+    for (const loc of ['ko', 'en']) {
       expect(normalizeLocale(loc)).toBe(loc)
     }
   })
 
-  it('falls back to "en" for unsupported, empty or missing values', () => {
-    // `it` (the Italian customer of #686) has no catalogue: English, not a crash.
-    expect(normalizeLocale('it')).toBe('en')
-    expect(normalizeLocale('zh')).toBe('en')
-    expect(normalizeLocale('')).toBe('en')
-    expect(normalizeLocale(undefined)).toBe('en')
-    expect(normalizeLocale(null)).toBe('en')
+  it('falls back to the default locale "ko" for unsupported, empty or missing values', () => {
+    // `it` (the Italian customer of #686) has no catalogue: the default locale, not a crash.
+    // The upstream locales MOAVI does not ship degrade the same way.
+    expect(normalizeLocale('it')).toBe('ko')
+    expect(normalizeLocale('fr')).toBe('ko')
+    expect(normalizeLocale('zh')).toBe('ko')
+    expect(normalizeLocale('')).toBe('ko')
+    expect(normalizeLocale(undefined)).toBe('ko')
+    expect(normalizeLocale(null)).toBe('ko')
   })
 })
 
 describe('localeToLanguageName', () => {
-  it('maps all six supported locales to an English language name', () => {
-    expect(localeToLanguageName('fr')).toBe('French')
+  it('maps the supported locales to an English language name', () => {
     expect(localeToLanguageName('en')).toBe('English')
-    expect(localeToLanguageName('de')).toBe('German')
-    expect(localeToLanguageName('zh-CN')).toBe('Simplified Chinese')
     expect(localeToLanguageName('ko')).toBe('Korean')
-    expect(localeToLanguageName('es')).toBe('Spanish')
   })
 
-  it('falls back to English for an unknown locale', () => {
-    expect(localeToLanguageName('it')).toBe('English')
-    expect(localeToLanguageName(undefined)).toBe('English')
+  it('falls back to Korean (the default locale) for an unknown locale', () => {
+    expect(localeToLanguageName('it')).toBe('Korean')
+    expect(localeToLanguageName(undefined)).toBe('Korean')
   })
 })
 
 describe('languageInstruction', () => {
   it('names the target language', () => {
-    expect(languageInstruction('de')).toContain('German')
+    expect(languageInstruction('en')).toContain('English')
     expect(languageInstruction('ko')).toContain('Korean')
   })
 
@@ -79,22 +78,22 @@ describe('languageInstruction', () => {
     }
   })
 
-  it('falls back to English for an unknown locale', () => {
-    expect(languageInstruction('it')).toContain('English')
+  it('falls back to Korean (the default locale) for an unknown locale', () => {
+    expect(languageInstruction('it')).toContain('Korean')
   })
 })
 
 describe('jsonLanguageInstruction', () => {
   it('translates values only and keeps the keys in English', () => {
-    const instruction = jsonLanguageInstruction('fr')
+    const instruction = jsonLanguageInstruction('ko')
 
     expect(instruction).toMatch(/keep every JSON key/i)
     expect(instruction).toMatch(/in English/)
-    expect(instruction).toMatch(/value in French/)
+    expect(instruction).toMatch(/value in Korean/)
   })
 
-  it('falls back to English for an unknown locale', () => {
-    expect(jsonLanguageInstruction('it')).toMatch(/value in English/)
+  it('falls back to Korean (the default locale) for an unknown locale', () => {
+    expect(jsonLanguageInstruction('it')).toMatch(/value in Korean/)
   })
 })
 
@@ -111,38 +110,38 @@ describe('getRequestLocale', () => {
   })
 
   it('falls back to Accept-Language when the cookie is missing', async () => {
-    acceptLanguage = 'de-DE,de;q=0.9,en;q=0.8'
+    acceptLanguage = 'en-US,en;q=0.9,ko;q=0.8'
 
-    await expect(getRequestLocale()).resolves.toBe('de')
+    await expect(getRequestLocale()).resolves.toBe('en')
   })
 
   it('falls back to Accept-Language when the cookie holds an unsupported locale', async () => {
     cookieLocale = 'it'
-    acceptLanguage = 'es-ES,es;q=0.9'
+    acceptLanguage = 'en-GB,en;q=0.9'
 
-    await expect(getRequestLocale()).resolves.toBe('es')
+    await expect(getRequestLocale()).resolves.toBe('en')
   })
 
-  it('matches a regional tag exactly before trying its prefix', async () => {
-    acceptLanguage = 'zh-CN,zh;q=0.9'
+  it('matches a regional tag on its two-letter prefix', async () => {
+    acceptLanguage = 'ko-KR,ko;q=0.9'
 
-    await expect(getRequestLocale()).resolves.toBe('zh-CN')
+    await expect(getRequestLocale()).resolves.toBe('ko')
   })
 
-  it('skips languages ProxCenter does not ship', async () => {
-    acceptLanguage = 'it-IT,it;q=0.9,fr;q=0.7'
+  it('skips languages MOAVI does not ship', async () => {
+    acceptLanguage = 'it-IT,it;q=0.9,fr;q=0.8,en;q=0.7'
 
-    await expect(getRequestLocale()).resolves.toBe('fr')
+    await expect(getRequestLocale()).resolves.toBe('en')
   })
 
-  it('falls back to English when nothing matches', async () => {
+  it('falls back to Korean (the default locale) when nothing matches', async () => {
     acceptLanguage = 'it-IT,it;q=0.9'
 
-    await expect(getRequestLocale()).resolves.toBe('en')
+    await expect(getRequestLocale()).resolves.toBe('ko')
   })
 
-  it('falls back to English with neither cookie nor header', async () => {
-    await expect(getRequestLocale()).resolves.toBe('en')
+  it('falls back to Korean (the default locale) with neither cookie nor header', async () => {
+    await expect(getRequestLocale()).resolves.toBe('ko')
   })
 })
 

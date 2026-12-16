@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   resolveReportBranding: vi.fn(),
   requireEnterprise: vi.fn(),
   checkPermission: vi.fn(),
+  listRiskAcceptances: vi.fn(),
   backgroundTenants: [] as string[],
 }))
 
@@ -19,6 +20,7 @@ vi.mock('@/lib/auth/principal', () => ({
   rejectionToResponse: (r: any) => new Response(JSON.stringify(r?.body ?? {}), { status: r?.status ?? 401 }),
 }))
 vi.mock('@/lib/compliance/collectionCache', () => ({ getHardeningData: h.getHardeningData }))
+vi.mock('@/lib/compliance/riskAcceptance', () => ({ listRiskAcceptances: h.listRiskAcceptances }))
 vi.mock('@/lib/compliance/report/buildFrameworkReport', () => ({ buildFrameworkReportPdf: h.buildFrameworkReportPdf }))
 vi.mock('@/lib/reporting/reportBranding', () => ({ resolveReportBranding: h.resolveReportBranding }))
 vi.mock('@/lib/tenant/background', () => ({
@@ -54,6 +56,7 @@ beforeEach(() => {
   h.buildFrameworkReportPdf.mockResolvedValue({ ok: true, pdf: PDF, filename: 'cmmc-l2-PVE-PROD-2026-11-20.pdf' })
   h.requireEnterprise.mockResolvedValue(null)
   h.checkPermission.mockResolvedValue(null)
+  h.listRiskAcceptances.mockResolvedValue([])
 })
 
 async function startedJobId(): Promise<string> {
@@ -79,7 +82,8 @@ describe('POST /api/v1/compliance/report-jobs', () => {
     await vi.waitFor(async () => expect((await readJson<{ data: any }>(await getJob(id)))?.data.status).toBe('done'))
     expect(h.backgroundTenants).toEqual(['t1'])
     expect(h.getHardeningData).toHaveBeenCalledWith({ tenantId: 't1', connectionId: 'c1', conn: CONN, sshEnabled: true })
-    expect(h.buildFrameworkReportPdf).toHaveBeenCalledWith(expect.objectContaining({ frameworkId: 'cmmc-l2', connectionName: 'PVE-PROD', branding: BRANDING }))
+    expect(h.listRiskAcceptances).toHaveBeenCalledWith('t1', 'c1')
+    expect(h.buildFrameworkReportPdf).toHaveBeenCalledWith(expect.objectContaining({ frameworkId: 'cmmc-l2', connectionName: 'PVE-PROD', branding: BRANDING, acceptances: [] }))
   })
 
   it('hands back the refusal of a guard and starts nothing', async () => {

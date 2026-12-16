@@ -138,7 +138,7 @@ describe('OsdActivity', () => {
       port.mockReturnValue(9100)
       renderActivity()
       expect(screen.getByTestId('osd-activity-info')).toHaveTextContent(
-        'To see more precise metrics (IOPS and throughput per OSD), install the ceph-exporter package on the Ceph nodes and open port 9100 to ProxCenter.',
+        'To see more precise metrics (IOPS and throughput per OSD), install the ceph-exporter package on the Ceph nodes and open port 9100 to MOAVI.',
       )
       expect(port).toHaveBeenCalledWith('c1', true)
       expect(screen.queryByTestId('osd-activity-steps')).toBeNull()
@@ -157,7 +157,7 @@ describe('OsdActivity', () => {
       live.mockReturnValue({ status: 'unreachable', reason: 'timeout', points: [] })
       port.mockReturnValue(9100)
       renderActivity()
-      expect(screen.getByTestId('osd-activity-info')).toHaveTextContent('pve1 does not answer on port 9100: open this port from ProxCenter in the firewall.')
+      expect(screen.getByTestId('osd-activity-info')).toHaveTextContent('pve1 does not answer on port 9100: open this port from MOAVI in the firewall.')
       expect(screen.queryByRole('button', { name: 'Show the installation procedure' })).toBeNull()
       expect(screen.queryByTestId('osd-activity-steps')).toBeNull()
     })

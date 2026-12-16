@@ -69,6 +69,7 @@ import {
   type ChannelType,
   type NotificationChannel,
 } from '@/lib/notifications/channels'
+import { friendlyNetworkError } from '@/lib/proxmox/friendlyError'
 
 const API = '/api/v1/orchestrator/notifications/channels'
 
@@ -170,7 +171,9 @@ export default function NotificationChannelsCard() {
     if (health === 'error') {
       const error = ch.last_error || ''
 
-      return t('lastError', { error: error.length > 80 ? `${error.slice(0, 79)}…` : error })
+      const shown = friendlyNetworkError(error)
+
+      return t('lastError', { error: shown.length > 80 ? `${shown.slice(0, 79)}…` : shown })
     }
 
     return t('lastSent', { time: ch.last_sent_at ? new Date(ch.last_sent_at).toLocaleString() : '' })
@@ -545,7 +548,7 @@ function ChannelDialog({ channel, initial, saving, onCancel, onSave }: DialogPro
             <TestResultAlert
               ok={testResult.success}
               text={testResult.success ? t('testOk') : t('testFailed')}
-              details={testResult.success ? undefined : testResult.error}
+              details={testResult.success ? undefined : friendlyNetworkError(testResult.error)}
               onClose={() => setTestResult(null)}
             />
           )}

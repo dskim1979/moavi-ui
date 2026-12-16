@@ -130,6 +130,13 @@ export function budgetFallbackText(locale: string, trace: ToolTraceEntry[]): str
   const lastFailure = last && !last.ok ? last : undefined
   const fr = locale === 'fr'
 
+  // MOAVI: 한국어 화면이 기본이라 ko 문구를 먼저 둠
+  if (locale === 'ko') {
+    return lastFailure?.detail
+      ? `그 정보를 가져오지 못했습니다. 마지막 오류: ${lastFailure.detail}`
+      : '허용된 조회 횟수 안에 답을 내지 못했습니다. 질문을 바꾸거나 클러스터를 지정해 주세요.'
+  }
+
   if (lastFailure?.detail) {
     return fr
       ? `Je n'ai pas pu obtenir cette donnée. Dernière erreur : ${lastFailure.detail}`
@@ -147,6 +154,8 @@ export function budgetFallbackText(locale: string, trace: ToolTraceEntry[]): str
  * instead of reporting a failure above a perfectly valid card.
  */
 export function proposedActionText(locale: string): string {
+  if (locale === 'ko') return '아래에 작업을 제안했습니다. 확인한 뒤 카드에서 승인해 주세요.'
+
   return locale === 'fr'
     ? 'J\'ai proposé l\'action ci-dessous. Vérifie-la, puis approuve-la sur la carte.'
     : 'I proposed the action below. Check it, then approve it on the card.'
@@ -157,6 +166,8 @@ export function proposedActionText(locale: string): string {
  * an empty turn: the rows are the answer, so the line points at them.
  */
 export function ambiguousTargetText(locale: string): string {
+  if (locale === 'ko') return '해당하는 대상이 여러 개입니다. 원하는 것을 골라 주세요.'
+
   return locale === 'fr'
     ? 'Plusieurs cibles correspondent : choisis celle que tu veux.'
     : 'Several targets match: pick the one you want.'
@@ -188,6 +199,8 @@ export function emptyClosingText(
  * loops retry such a turn once; a blank chat bubble is never shown.
  */
 export function emptyAnswerText(locale: string): string {
+  if (locale === 'ko') return '모델이 답을 보내지 않았습니다. 다시 질문해 주세요.'
+
   return locale === 'fr'
     ? 'Le modèle n\'a renvoyé aucune réponse. Repose la question.'
     : 'The model returned no answer. Ask the question again.'

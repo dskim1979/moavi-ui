@@ -139,7 +139,7 @@ describe('GET /api/v1/firewall/logs/[connectionId]', () => {
     const cooled = await readJson<any>(await read())
 
     expect(orchestrator.get.mock.calls.filter(([path]) => rotated(path))).toHaveLength(1)
-    expect(cooled.warnings).toEqual([expect.objectContaining({ node: 'pve2', kind: 'partial', message: expect.stringMatching(/waits 15 min/) })])
+    expect(cooled.warnings).toEqual([expect.objectContaining({ node: 'pve2', kind: 'partial', message: expect.stringMatching(/MOAVI waits 120 min/) })])
   })
 
   it('reads every node for a group, and falls back to PVE without an orchestrator', async () => {

@@ -121,7 +121,7 @@ describe("describeColdUnreachable", () => {
     ])
     expect(msg).toContain("The Proxmox node pve3 cannot reach vc-proxy.example.com:8443, nope.example.com (name not resolved on the node)")
     expect(msg).not.toContain("10.42.0.22")
-    expect(msg).toContain("runs on the Proxmox node, not on ProxCenter")
+    expect(msg).toContain("runs on the Proxmox node, not on MOAVI")
   })
 })
 

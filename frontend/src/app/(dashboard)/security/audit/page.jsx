@@ -226,9 +226,13 @@ function DetailsCell({ details, errorMessage }) {
   try {
     const parsed = typeof details === 'string' ? JSON.parse(details) : details
 
+    // nested values (e.g. query: {…}) as compact JSON, not "[object Object]"
+    const show = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v))
+
     const preview = Object.entries(parsed)
+      .filter(([, v]) => !(v !== null && typeof v === 'object' && Object.keys(v).length === 0))
       .slice(0, 2)
-      .map(([k, v]) => `${k}: ${v}`)
+      .map(([k, v]) => `${k}: ${show(v)}`)
       .join(', ')
     
     return (

@@ -91,6 +91,7 @@ describe('branding primary colour reaching the palette (#754)', () => {
     h.settings = { mode: 'light', skin: 'default', primaryColor: 'not-a-colour' }
 
     expect(() => renderWithBrandingColor('')).not.toThrow()
-    expect(resolvedPrimary()).toBe('#E57000')
+    // Falls back to the product default primary (MOAVI blue, primaryColorConfig[0]).
+    expect(resolvedPrimary()).toBe('#1668E3')
   })
 })

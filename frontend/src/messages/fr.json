@@ -2606,7 +2606,8 @@
         "pbs_datastore_offline": "Le datastore {datastore} est hors ligne pour maintenance et reste tel quel."
       }
     },
-    "pbsUpdatesUpgradeSshHint": "Activez SSH sur cette connexion (Paramètres > Connexions) pour installer les mises à jour depuis MOAVI."
+    "pbsUpdatesUpgradeSshHint": "Activez SSH sur cette connexion (Paramètres > Connexions) pour installer les mises à jour depuis MOAVI.",
+    "rollbackSnapshotConfirm": "Revenir au snapshot « {name} » ? Les modifications faites depuis seront perdues."
   },
   "inventoryPage": {
     "newTag": "Nouveau tag...",

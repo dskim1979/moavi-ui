@@ -52,7 +52,7 @@ describe('SudoCheckLines', () => {
         check={{ status: 'ok', version: 'Sudo version 1.9.16p2', profiles: { 'node-ops': FULL }, tooOpen: [{ id: 'ui-sflow-configure', usedBy: 'Network Flows > Configure sFlow' }] }}
       />,
     )
-    expect(screen.getByText(/still allows more than ProxCenter needs \(Network Flows > Configure sFlow\)/)).toBeTruthy()
+    expect(screen.getByText(/still allows more than MOAVI needs \(Network Flows > Configure sFlow\)/)).toBeTruthy()
   })
 })
 
