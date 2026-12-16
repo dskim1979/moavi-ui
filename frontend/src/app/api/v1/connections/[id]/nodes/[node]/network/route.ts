@@ -60,16 +60,42 @@ async function postHandler(
     params.append('iface', body.iface)
     params.append('type', body.type)
 
+    // MOAVI: 만들기도 수정(PUT)과 같은 규칙으로 보냄 (TTA GS 2026-12-15 결함 1)
+    //  - CIDR 표기(10.0.0.1/24)는 PVE 의 cidr/cidr6 로
+    //  - PVE 이름: bond-primary(하이픈), bond_xmit_hash_policy(밑줄). 예전 이름으로 와도 받아 줌
+    //  - bridge_stp·bridge_fd 는 PVE API 에 없어 보내지 않음
+    //  - 참·거짓 값은 PVE 가 0/1 만 받음 ('true' 를 보내면 400 type check failed)
+    if (typeof body.address === 'string' && body.address.includes('/')) {
+      body.cidr = body.address
+      delete body.address
+      delete body.netmask
+    }
+    if (typeof body.address6 === 'string' && body.address6.includes('/')) {
+      body.cidr6 = body.address6
+      delete body.address6
+      delete body.netmask6
+    }
+    if (body['bond-primary'] === undefined && body.bond_primary !== undefined) body['bond-primary'] = body.bond_primary
+    if (body.bond_xmit_hash_policy === undefined && body['bond-xmit-hash-policy'] !== undefined) body.bond_xmit_hash_policy = body['bond-xmit-hash-policy']
+
     const fields = [
       'address', 'netmask', 'gateway', 'address6', 'netmask6', 'gateway6',
       'cidr', 'cidr6', 'autostart', 'mtu', 'comments',
-      'bridge_ports', 'bridge_stp', 'bridge_fd', 'bridge_vlan_aware',
-      'bond_mode', 'bond_primary', 'bond-xmit-hash-policy', 'slaves',
+      'bridge_ports', 'bridge_vlan_aware',
+      'bond_mode', 'bond-primary', 'bond_xmit_hash_policy', 'slaves',
       'vlan-id', 'vlan-raw-device',
       'ovs_bridge', 'ovs_options', 'ovs_tag', 'ovs_bonds', 'ovs_ports',
     ]
+    const booleanFields = ['autostart', 'bridge_vlan_aware']
+
     for (const f of fields) {
-      if (body[f] !== undefined && body[f] !== '') {
+      if (body[f] === undefined || body[f] === null || body[f] === '') continue
+      if (booleanFields.includes(f)) {
+        const v = body[f]
+        const on = v === true || v === 1 || v === '1' || v === 'true' || v === 'on'
+
+        params.append(f, on ? '1' : '0')
+      } else {
         params.append(f, String(body[f]))
       }
     }
