@@ -7,7 +7,7 @@
 
 // 섹션: [번역 키, 아이콘, 넣을 주소들(순서대로)]
 const SECTIONS = [
-  ['navigation.moaviResources', 'ri-server-line', ['/infrastructure/inventory', '/infrastructure/topology', '/infrastructure/gpu', '/storage/overview', '/storage/ceph', '/automation/templates']],
+  ['navigation.moaviResources', 'ri-server-line', ['/infrastructure/inventory', '/infrastructure/topology', '/infrastructure/kubernetes', '/infrastructure/gpu', '/storage/overview', '/storage/ceph', '/automation/templates']],
   ['navigation.moaviProtection', 'ri-shield-check-line', ['/operations/backups', '/automation/site-recovery']],
   ['navigation.moaviMonitoring', 'ri-pulse-line', ['/infrastructure/hardware', '/operations/alerts', '/operations/events', '/operations/changes', '/operations/task-center', '/operations/reports']],
   ['navigation.moaviAutomation', 'ri-robot-line', ['/automation/drs', '/automation/network', '/operations/network-flows', '/infrastructure/resources']],
@@ -30,6 +30,13 @@ const extraItems = t => ({
     icon: 'ri-rocket-2-line',
     href: '/automation/deploy',
     permissions: ['vm.create'],
+    requires: { isProviderTenant: true, infraScope: true },
+  },
+  '/infrastructure/kubernetes': {
+    label: t('navigation.moaviKubernetes'),
+    icon: 'ri-ship-2-line',
+    href: '/infrastructure/kubernetes',
+    permissions: ['k8s.view'],
     requires: { isProviderTenant: true, infraScope: true },
   },
   '/infrastructure/hardware': {

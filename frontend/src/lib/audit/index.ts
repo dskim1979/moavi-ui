@@ -31,6 +31,7 @@ export type AuditCategory =
   | "migration"      // Migration ESXi → Proxmox
   | "admin"          // Admin actions (tenants, etc.)
   | "sdn"            // SDN (zones, vnets, apply)
+  | "kubernetes"     // MOAVI: 쿠버네티스
   | "api_tokens"    // Tokens API (creation, revocation, refus)
   // Route-wrapper categories (issue #1105): every mutating route lands in one
   // of these when it has no explicit audit call of its own.

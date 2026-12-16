@@ -4958,6 +4958,102 @@ _lit("src/components/automation/site-recovery/FailoverDialog.tsx", [
     ("(targetConnId!)}&type=qemu&node=", "(targetConnId!)}&type=${res!.guest_type ?? 'qemu'}&node=", "type=${res!.guest_type"),
     ("(targetConnId)}&type=qemu&node=", "(targetConnId)}&type=${vm.guest_type ?? 'qemu'}&node=", "type=${vm.guest_type"),
 ])
+# 쿠버네티스 (화면·API 는 overlay components/moavi/kube, lib/moavi/kube, api/v1/moavi/kube)
+#   권한 3개(보기·관리·파드 접속), 감사 로그 분류, 파드 터미널 중계. DB 권한은 prisma/migrations/20261216120000_kubernetes_permissions
+_lit("src/lib/rbac/index.ts", [
+    ('  REPORTS_MANAGE: "reports.manage",\n', '  REPORTS_MANAGE: "reports.manage",\n\n  // MOAVI: 쿠버네티스\n  K8S_VIEW: "k8s.view",\n  K8S_MANAGE: "k8s.manage",\n  K8S_EXEC: "k8s.exec",\n', 'K8S_VIEW: "k8s.view"'),
+])
+_lit("prisma/roleCatalogue.ts", [
+    ("\n  // Storage admin\n", '\n  // MOAVI: Kubernetes (관리자 역할 "*" 만 처음부터 가짐 — 다른 역할에는 관리자가 줌)\n'
+     '  { id: "k8s.view", name: "k8s.view", category: "kubernetes", description: "View Kubernetes clusters and their resources" },\n'
+     '  { id: "k8s.manage", name: "k8s.manage", category: "kubernetes", description: "Add Kubernetes clusters and change their resources", isDangerous: true },\n'
+     '  { id: "k8s.exec", name: "k8s.exec", category: "kubernetes", description: "Read pod logs, open pod terminals and files", isDangerous: true },\n'
+     "\n  // Storage admin\n", 'id: "k8s.view"'),
+])
+_lit("src/lib/audit/index.ts", [
+    ('  | "sdn"            // SDN (zones, vnets, apply)\n', '  | "sdn"            // SDN (zones, vnets, apply)\n  | "kubernetes"     // MOAVI: 쿠버네티스\n', '| "kubernetes"'),
+])
+_K8S_TEXT = {
+    "ko.json": ("쿠버네티스", "클러스터와 자원 보기", "클러스터 등록과 자원 변경", "파드 로그·터미널·파일"),
+    "en.json": ("Kubernetes", "View clusters and their resources", "Add clusters and change their resources", "Pod logs, terminals and files"),
+}
+for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+    _k = _K8S_TEXT.get(_lang, _K8S_TEXT["en.json"])
+    patch(FE / "src/messages" / _lang, [
+        (r'(\n  "navigation": \{\n)(\s*)', r"\1\2" + f'"moaviKubernetes": "{_k[0]}",' + r"\n\2", '"moaviKubernetes": "'),
+        # 역할 화면: 권한 분류 이름과 설명
+        (r'(\n      "operations": "[^"\n]*",\n)(      "sdn": "SDN"\n)', r"\1" + f'      "kubernetes": "{_k[0]}",\n' + r"\2", f'\n      "kubernetes": "{_k[0]}",\n'),
+        (r'(\n      "sdn": \{\n        "vnet": \{)', f'\n      "k8s": {{\n        "view": "{_k[1]}",\n        "manage": "{_k[2]}",\n        "exec": "{_k[3]}"\n      }},' + r"\1", f'"exec": "{_k[3]}"'),
+        # 감사 로그의 분류
+        (r'(\n        "sdn": "SDN",\n)(        "api_tokens":)', r"\1" + f'        "kubernetes": "{_k[0]}",\n' + r"\2", f'\n        "kubernetes": "{_k[0]}",\n'),
+    ])
+_lit("ws-proxy.js", [
+    ("  // Route inconnue\n",
+     "  // Route: /ws/kube/{sessionId} — MOAVI 쿠버네티스 파드 터미널\n"
+     "  if (pathParts[1] === 'ws' && pathParts[2] === 'kube' && pathParts[3]) {\n"
+     "    relayKubeShell(clientWs, pathParts[3])\n"
+     "    return\n"
+     "  }\n\n"
+     "  // Route inconnue\n", "relayKubeShell(clientWs, pathParts[3])"),
+    ("// Export for use by start.js; the guards are exported for their unit tests.\n",
+     """/** MOAVI 쿠버네티스 파드 터미널 — 브라우저(xterm) ⇄ MOAVI ⇄ 클러스터 exec. 접속 정보는 브라우저로 나가지 않음
+ *  클러스터 쪽은 첫 바이트가 통로 번호 (0 입력, 1 출력, 2 오류, 3 결과, 4 창 크기). 브라우저는 입력을 바이너리, 창 크기를 글자(JSON)로 보냄 */
+async function relayKubeShell(clientWs, sessionId) {
+  const waiting = [] // 클러스터에 붙기 전에 온 입력 (창 크기 등) — 조금만 모아 둠
+  let pod = null
+  const forward = (data, isBinary) => {
+    if (isBinary) return pod.send(Buffer.concat([Buffer.from([0]), Buffer.from(data)]))
+    let size
+    try { size = JSON.parse(data.toString()).resize } catch { return }
+    const ok = n => Number.isInteger(n) && n > 0 && n < 2000
+    if (size && ok(size.cols) && ok(size.rows)) pod.send(Buffer.concat([Buffer.from([4]), Buffer.from(JSON.stringify({ Width: size.cols, Height: size.rows }))]))
+  }
+  clientWs.on('message', (data, isBinary) => {
+    if (pod && pod.readyState === WebSocket.OPEN) forward(data, isBinary)
+    else if (waiting.length < 64 && frameByteLength(data) < 4096) waiting.push([data, isBinary])
+  })
+  clientWs.on('close', () => { if (pod && pod.readyState <= WebSocket.OPEN) pod.terminate() })
+
+  let session
+  try {
+    const r = await fetch(`${INTERNAL_API_URL}/api/internal/kube/consume`, { method: 'POST', headers: internalHeaders(), body: JSON.stringify({ sessionId }) })
+    if (!r.ok) return clientWs.close(4001, 'Session not found or expired')
+    session = await r.json()
+  } catch (err) {
+    console.error('[WS] Kubernetes consume error:', err.message)
+    return clientWs.close(4004, 'Internal error')
+  }
+  if (clientWs.readyState !== WebSocket.OPEN) return
+  if (!String(session.url).startsWith('wss://')) return clientWs.close(4002, 'Invalid session data')
+
+  pod = new WebSocket(session.url, session.protocols, { ca: session.ca, cert: session.cert, key: session.key, servername: session.servername, headers: session.headers, rejectUnauthorized: true, handshakeTimeout: 10000 })
+  const end = (code, reason) => { if (clientWs.readyState === WebSocket.OPEN) clientWs.close(code, reason) }
+  pod.on('open', () => { for (const [d, b] of waiting.splice(0)) forward(d, b) })
+  pod.on('message', data => {
+    if (clientWs.readyState !== WebSocket.OPEN || !data.length) return
+    if (data[0] === 1 || data[0] === 2) clientWs.send(data.subarray(1), { binary: true })
+    else if (data[0] === 3) end(1000, 'Shell ended')
+  })
+  pod.on('close', () => end(1000, 'Shell ended'))
+  pod.on('error', err => {
+    console.error('[WS] Kubernetes shell error:', err.code || err.message)
+    end(4003, 'Cluster connection error')
+  })
+}
+
+// Export for use by start.js; the guards are exported for their unit tests.
+""", "async function relayKubeShell("),
+])
+# 점검 목록(시험이 읽음): 요청 내용에 비밀값이 있어 감사 기록을 직접 쓰는 길, 내부 경로
+_lit("src/lib/audit/readOnlyRoutes.ts", [
+    ("  'v1/vms/ips':",
+     "".join(f"  '{r}': 'Not read-only, audited without withAudit(): the body can hold a kubeconfig, Secret values or a file, so the route writes its own audit row without it',\n"
+             for r in ("v1/moavi/kube/clusters", "v1/moavi/kube/clusters/[id]", "v1/moavi/kube/clusters/[id]/pod"))
+     + "  'internal/kube/consume': 'Trades a single-use terminal session for its parameters (ws-proxy only), changes nothing',\n  'v1/vms/ips':", "'internal/kube/consume':"),
+])
+_lit("src/lib/rbac/routeAuthz.ts", [
+    ("  'internal/alert-config':", "  'internal/kube/consume': 'Internal: authenticated by the shared secret of ws-proxy (requireInternalCaller)',\n  'internal/alert-config':", "'internal/kube/consume':"),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

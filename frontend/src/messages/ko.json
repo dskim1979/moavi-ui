@@ -370,6 +370,7 @@
     "defaultHighlightWhiteLabel": "MSP 화이트 라벨"
   },
   "navigation": {
+    "moaviKubernetes": "쿠버네티스",
     "moaviDeploy": "VM 배포",
     "moaviResources": "자원 관리",
     "moaviProtection": "보호·복구",
@@ -5618,6 +5619,7 @@
         "migration": "마이그레이션",
         "admin": "관리",
         "sdn": "SDN",
+        "kubernetes": "쿠버네티스",
         "api_tokens": "API 토큰",
         "firewall": "방화벽",
         "ha": "고가용성",
@@ -6348,6 +6350,7 @@
       "admin": "관리",
       "automation": "자동화",
       "operations": "운영",
+      "kubernetes": "쿠버네티스",
       "sdn": "SDN"
     },
     "permDesc": {
@@ -6422,6 +6425,11 @@
         "compliance": "컴플라이언스 및 보안 정책 관리",
         "tenants": "테넌트 관리 (멀티 테넌시)",
         "apitokens": "API 토큰 관리(생성, 취소)"
+      },
+      "k8s": {
+        "view": "클러스터와 자원 보기",
+        "manage": "클러스터 등록과 자원 변경",
+        "exec": "파드 로그·터미널·파일"
       },
       "sdn": {
         "vnet": {

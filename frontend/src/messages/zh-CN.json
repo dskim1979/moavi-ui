@@ -370,6 +370,7 @@
     "defaultHighlightWhiteLabel": "MSP 白标"
   },
   "navigation": {
+    "moaviKubernetes": "Kubernetes",
     "moaviDeploy": "VM Deployment",
     "moaviResources": "Resources",
     "moaviProtection": "Protection & Recovery",
@@ -5604,6 +5605,7 @@
         "migration": "迁移",
         "admin": "管理",
         "sdn": "SDN",
+        "kubernetes": "Kubernetes",
         "api_tokens": "API 令牌",
         "firewall": "防火墙",
         "ha": "高可用",
@@ -6306,6 +6308,7 @@
       "admin": "管理",
       "automation": "自动化",
       "operations": "运维",
+      "kubernetes": "Kubernetes",
       "sdn": "SDN"
     },
     "permDesc": {
@@ -6380,6 +6383,11 @@
         "compliance": "管理合规与安全策略",
         "tenants": "管理租户（多租户）",
         "apitokens": "管理 API 令牌（创建、撤销）"
+      },
+      "k8s": {
+        "view": "View clusters and their resources",
+        "manage": "Add clusters and change their resources",
+        "exec": "Pod logs, terminals and files"
       },
       "sdn": {
         "vnet": {

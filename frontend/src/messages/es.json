@@ -370,6 +370,7 @@
     "defaultHighlightWhiteLabel": "Marca blanca MSP"
   },
   "navigation": {
+    "moaviKubernetes": "Kubernetes",
     "moaviDeploy": "VM Deployment",
     "moaviResources": "Resources",
     "moaviProtection": "Protection & Recovery",
@@ -5604,6 +5605,7 @@
         "migration": "Migración",
         "admin": "Administración",
         "sdn": "SDN",
+        "kubernetes": "Kubernetes",
         "api_tokens": "Tokens de API",
         "firewall": "Firewall",
         "ha": "Alta disponibilidad",
@@ -6306,6 +6308,7 @@
       "admin": "Administración",
       "automation": "Automatización",
       "operations": "Operaciones",
+      "kubernetes": "Kubernetes",
       "sdn": "SDN"
     },
     "permDesc": {
@@ -6380,6 +6383,11 @@
         "compliance": "Gestionar cumplimiento y políticas de seguridad",
         "tenants": "Gestionar tenants (multi-tenancy)",
         "apitokens": "Gestionar los tokens de API (crear, revocar)"
+      },
+      "k8s": {
+        "view": "View clusters and their resources",
+        "manage": "Add clusters and change their resources",
+        "exec": "Pod logs, terminals and files"
       },
       "sdn": {
         "vnet": {

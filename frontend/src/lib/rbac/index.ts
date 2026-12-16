@@ -592,6 +592,11 @@ export const PERMISSIONS = {
   REPORTS_VIEW: "reports.view",
   REPORTS_MANAGE: "reports.manage",
 
+  // MOAVI: 쿠버네티스
+  K8S_VIEW: "k8s.view",
+  K8S_MANAGE: "k8s.manage",
+  K8S_EXEC: "k8s.exec",
+
   // Storage Admin
   STORAGE_ADMIN: "storage.admin",
 

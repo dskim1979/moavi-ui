@@ -41,6 +41,7 @@ export const ROUTES_WITHOUT_PERMISSION_CHECK: Readonly<Record<string, string>> =
   'auth/[...nextauth]': 'Public: the NextAuth sign-in handler',
   health: 'Public: readiness probe',
   'health/live': 'Public: liveness probe',
+  'internal/kube/consume': 'Internal: authenticated by the shared secret of ws-proxy (requireInternalCaller)',
   'internal/alert-config': 'Internal: authenticated by the orchestrator API key, compared in constant time',
   'v1/app/status': PUBLIC_SIGN_IN,
   'v1/auth/providers': PUBLIC_SIGN_IN,

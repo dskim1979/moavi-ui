@@ -82,6 +82,11 @@ export const ALL_PERMISSIONS: Permission[] = [
   { id: "reports.view", name: "reports.view", category: "operations", description: "View reports" },
   { id: "reports.manage", name: "reports.manage", category: "operations", description: "Generate and delete reports, manage report schedules and their recipients", isDangerous: true },
 
+  // MOAVI: Kubernetes (관리자 역할 "*" 만 처음부터 가짐 — 다른 역할에는 관리자가 줌)
+  { id: "k8s.view", name: "k8s.view", category: "kubernetes", description: "View Kubernetes clusters and their resources" },
+  { id: "k8s.manage", name: "k8s.manage", category: "kubernetes", description: "Add Kubernetes clusters and change their resources", isDangerous: true },
+  { id: "k8s.exec", name: "k8s.exec", category: "kubernetes", description: "Read pod logs, open pod terminals and files", isDangerous: true },
+
   // Storage admin
   { id: "storage.admin", name: "storage.admin", category: "storage", description: "Access Storage Overview and Ceph pages", isDangerous: true },
 

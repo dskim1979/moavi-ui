@@ -1,0 +1,133 @@
+'use client'
+
+// MOAVI 쿠버네티스 — 클러스터 목록·등록과, 고른 클러스터의 화면
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useState, type ComponentType } from 'react'
+
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import useSWR from 'swr'
+import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogActions, DialogContent, MenuItem, Tab, Tabs, TextField, Typography } from '@mui/material'
+
+import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { useRBAC } from '@/contexts/RBACContext'
+
+import { AccessPanel, CostPanel, SettingsPanel } from './AdminPanels'
+import { AppsPanel, NamespacesPanel, OverviewPanel, PlacementPanel } from './CorePanels'
+import { BackupPanel, DeployPanel, MetricsPanel, SecurityPanel } from './InsightPanels'
+import ResourcesPanel from './ResourcesPanel'
+import { api, BASE, Dot, Loading, Problem, size, State, useT, type ApiError } from './shared'
+
+export interface Cluster { id: string; name: string; server: string; connectionIds: string[]; podAccess: boolean; rates?: any; health: { up: boolean; error?: string; version?: string; nodes?: number; ready?: number; cpu?: number; memory?: number } }
+export interface PanelProps { cluster: Cluster; canManage: boolean; canExec: boolean; reloadClusters: () => void; go: (tab: string, params?: Record<string, string>) => void }
+
+const PANELS: [string, string, string, ComponentType<PanelProps>, boolean?][] = [
+  ['overview', '개요', 'Overview', OverviewPanel], ['placement', '서버 연결', 'Servers', PlacementPanel], ['apps', '앱', 'Apps', AppsPanel], ['resources', '자원', 'Resources', ResourcesPanel],
+  ['namespaces', '네임스페이스', 'Namespaces', NamespacesPanel], ['metrics', '성능', 'Metrics', MetricsPanel], ['security', '보안', 'Security', SecurityPanel], ['deploy', '배포', 'Deployments', DeployPanel],
+  ['backup', '백업', 'Backup', BackupPanel], ['cost', '비용', 'Cost', CostPanel], ['access', '개인 접속', 'Personal access', AccessPanel, true], ['settings', '설정', 'Settings', SettingsPanel, true],
+]
+
+function AddDialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+  const t = useT()
+  const [kubeconfig, setKubeconfig] = useState('')
+  const [context, setContext] = useState('')
+  const [name, setName] = useState('')
+  const [found, setFound] = useState<any>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+  const send = async (check: boolean, ctx = context) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api<any>(BASE, { method: 'POST', body: JSON.stringify({ kubeconfig, context: ctx || undefined, name: check ? undefined : name.trim(), check }) })
+      if (!check) return onAdded()
+      setFound(r)
+      if (r.server && !name) setName(String(ctx || r.current || 'kubernetes').slice(0, 60))
+    } catch (e) { setError(e) } finally { setBusy(false) }
+  }
+  const missing = found?.rights ? [!found.rights.read && t('자원 보기', 'reading'), !found.rights.write && t('배포 변경', 'changing deployments'), !found.rights.nodes && t('노드 관리', 'managing nodes'), !found.rights.exec && t('파드 접속', 'pod access')].filter(Boolean) : []
+
+  return (
+    <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
+      <AppDialogTitle onClose={busy ? undefined : onClose} icon={<i className='ri-add-circle-line' />}>{t('쿠버네티스 클러스터 등록', 'Add a Kubernetes cluster')}</AppDialogTitle>
+      <DialogContent>
+        <Loading on={busy} />
+        <Problem error={error} />
+        <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{t('kubeconfig 내용을 붙여 넣으세요. 접속 정보는 암호화해 저장하고 다시 보여 주지 않습니다.', 'Paste the kubeconfig. The credentials are stored encrypted and never shown again.')}</Typography>
+        <TextField fullWidth multiline minRows={8} maxRows={16} label='kubeconfig' value={kubeconfig} onChange={e => { setKubeconfig(e.target.value); setFound(null); setContext('') }} slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off', style: { fontFamily: 'monospace', fontSize: 12 } } }} />
+        {found?.contexts?.length > 1 && (
+          <TextField select fullWidth size='small' sx={{ mt: 2 }} label={t('접속 대상 (context)', 'Context')} value={context} onChange={e => { setContext(e.target.value); void send(true, e.target.value) }}>
+            {found.contexts.map((c: any) => <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>)}
+          </TextField>
+        )}
+        {found?.server && (
+          <>
+            <Alert severity='success' sx={{ mt: 2 }}>{t(`연결했습니다. ${found.version}, 노드 ${found.nodes}개`, `Connected. ${found.version}, ${found.nodes} node(s)`)} · {found.server}</Alert>
+            {missing.length > 0 && <Alert severity='warning' sx={{ mt: 1 }}>{t('이 접속 정보로 할 수 없는 일', 'These credentials do not allow')}: {missing.join(', ')}</Alert>}
+            <TextField fullWidth size='small' sx={{ mt: 2 }} label={t('표시할 이름', 'Name')} value={name} onChange={e => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 60 } }} />
+          </>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={busy}>{t('취소', 'Cancel')}</Button>
+        {found?.server ? <Button variant='contained' disabled={busy || !name.trim()} onClick={() => send(false)}>{t('등록', 'Add')}</Button>
+          : <Button variant='contained' disabled={busy || !kubeconfig.trim() || (found?.contexts && !context)} onClick={() => send(true)}>{t('연결 확인', 'Check connection')}</Button>}
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+export default function MoaviKube() {
+  const t = useT()
+  const router = useRouter()
+  const pathname = usePathname()
+  const q = useSearchParams()
+  const { hasPermission } = useRBAC()
+  const [adding, setAdding] = useState(false)
+  const { data, error, isLoading, mutate } = useSWR<Cluster[], ApiError>(BASE, (url: string) => api<Cluster[]>(url), { refreshInterval: 60_000 })
+  const canManage = hasPermission('k8s.manage')
+  const cluster = data?.find(c => c.id === q.get('cluster'))
+  const panels = PANELS.filter(p => !p[4] || canManage)
+  const tab = panels.find(p => p[0] === q.get('tab')) ?? panels[0]
+  const go = (id: string | null, next = 'overview', params: Record<string, string> = {}) => router.push(id ? `${pathname}?${new URLSearchParams({ cluster: id, tab: next, ...params })}` : pathname)
+
+  if (!cluster) {
+    return (
+      <Box>
+        <Box sx={{ display: 'flex', mb: 2 }}><Box sx={{ flex: 1 }} />{canManage && <Button variant='contained' startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}</Box>
+        <Loading on={isLoading} />
+        <Problem error={error} />
+        {data?.length === 0 && <Alert severity='info'>{t('등록한 쿠버네티스 클러스터가 없습니다.', 'No Kubernetes cluster has been added.')}</Alert>}
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+          {data?.map(c => (
+            <Card key={c.id} variant='outlined'>
+              <CardActionArea onClick={() => go(c.id)}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Dot level={!c.health.up ? 'bad' : c.health.ready === c.health.nodes ? 'ok' : 'warn'} /><Typography fontWeight={700} noWrap sx={{ flex: 1 }}>{c.name}</Typography>{c.health.version && <Chip size='small' label={c.health.version} />}</Box>
+                  <Typography variant='caption' color='text.secondary' noWrap component='p'>{c.server}</Typography>
+                  <Typography variant='body2' sx={{ mt: 1 }} color={c.health.up ? 'text.primary' : 'error'}>{c.health.up ? t(`노드 ${c.health.ready}/${c.health.nodes} 준비 · CPU ${Math.round(c.health.cpu ?? 0)} · 메모리 ${size(c.health.memory ?? 0)}`, `Nodes ${c.health.ready}/${c.health.nodes} ready · CPU ${Math.round(c.health.cpu ?? 0)} · Memory ${size(c.health.memory ?? 0)}`) : t('연결할 수 없음', 'Not reachable')}</Typography>
+                </CardContent>
+              </CardActionArea>
+            </Card>
+          ))}
+        </Box>
+        {adding && <AddDialog onClose={() => setAdding(false)} onAdded={() => { setAdding(false); void mutate() }} />}
+      </Box>
+    )
+  }
+  const Panel = tab[3]
+
+  return (
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+        <Button size='small' startIcon={<i className='ri-arrow-left-line' />} onClick={() => go(null)}>{t('모든 클러스터', 'All clusters')}</Button>
+        <TextField select size='small' value={cluster.id} onChange={e => go(e.target.value, tab[0])} sx={{ minWidth: 200 }} slotProps={{ htmlInput: { 'aria-label': t('클러스터', 'Cluster') } }}>{data!.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}</TextField>
+        <State level={cluster.health.up ? 'ok' : 'bad'}>{cluster.health.up ? cluster.health.version : t('연결할 수 없음', 'Not reachable')}</State>
+      </Box>
+      <Tabs value={tab[0]} onChange={(_, v) => go(cluster.id, v)} variant='scrollable' scrollButtons='auto' sx={{ my: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+        {panels.map(p => <Tab key={p[0]} value={p[0]} label={t(p[1], p[2])} />)}
+      </Tabs>
+      <Panel key={cluster.id} cluster={cluster} canManage={canManage} canExec={hasPermission('k8s.exec')} reloadClusters={() => void mutate()} go={(next, params) => go(cluster.id, next, params)} />
+    </Box>
+  )
+}

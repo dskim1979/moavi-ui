@@ -610,6 +610,12 @@ async function handleWsConnection(clientWs, req) {
     return
   }
 
+  // Route: /ws/kube/{sessionId} — MOAVI 쿠버네티스 파드 터미널
+  if (pathParts[1] === 'ws' && pathParts[2] === 'kube' && pathParts[3]) {
+    relayKubeShell(clientWs, pathParts[3])
+    return
+  }
+
   // Route inconnue
   console.error('[WS] Unknown route:', url.pathname)
   clientWs.close(4000, 'Invalid path')
@@ -703,6 +709,51 @@ async function relayVmwareConsole(clientWs, sessionId) {
   })
   clientWs.on('close', () => {
     if (esx.readyState === WebSocket.OPEN || esx.readyState === WebSocket.CONNECTING) esx.terminate()
+  })
+}
+
+/** MOAVI 쿠버네티스 파드 터미널 — 브라우저(xterm) ⇄ MOAVI ⇄ 클러스터 exec. 접속 정보는 브라우저로 나가지 않음
+ *  클러스터 쪽은 첫 바이트가 통로 번호 (0 입력, 1 출력, 2 오류, 3 결과, 4 창 크기). 브라우저는 입력을 바이너리, 창 크기를 글자(JSON)로 보냄 */
+async function relayKubeShell(clientWs, sessionId) {
+  const waiting = [] // 클러스터에 붙기 전에 온 입력 (창 크기 등) — 조금만 모아 둠
+  let pod = null
+  const forward = (data, isBinary) => {
+    if (isBinary) return pod.send(Buffer.concat([Buffer.from([0]), Buffer.from(data)]))
+    let size
+    try { size = JSON.parse(data.toString()).resize } catch { return }
+    const ok = n => Number.isInteger(n) && n > 0 && n < 2000
+    if (size && ok(size.cols) && ok(size.rows)) pod.send(Buffer.concat([Buffer.from([4]), Buffer.from(JSON.stringify({ Width: size.cols, Height: size.rows }))]))
+  }
+  clientWs.on('message', (data, isBinary) => {
+    if (pod && pod.readyState === WebSocket.OPEN) forward(data, isBinary)
+    else if (waiting.length < 64 && frameByteLength(data) < 4096) waiting.push([data, isBinary])
+  })
+  clientWs.on('close', () => { if (pod && pod.readyState <= WebSocket.OPEN) pod.terminate() })
+
+  let session
+  try {
+    const r = await fetch(`${INTERNAL_API_URL}/api/internal/kube/consume`, { method: 'POST', headers: internalHeaders(), body: JSON.stringify({ sessionId }) })
+    if (!r.ok) return clientWs.close(4001, 'Session not found or expired')
+    session = await r.json()
+  } catch (err) {
+    console.error('[WS] Kubernetes consume error:', err.message)
+    return clientWs.close(4004, 'Internal error')
+  }
+  if (clientWs.readyState !== WebSocket.OPEN) return
+  if (!String(session.url).startsWith('wss://')) return clientWs.close(4002, 'Invalid session data')
+
+  pod = new WebSocket(session.url, session.protocols, { ca: session.ca, cert: session.cert, key: session.key, servername: session.servername, headers: session.headers, rejectUnauthorized: true, handshakeTimeout: 10000 })
+  const end = (code, reason) => { if (clientWs.readyState === WebSocket.OPEN) clientWs.close(code, reason) }
+  pod.on('open', () => { for (const [d, b] of waiting.splice(0)) forward(d, b) })
+  pod.on('message', data => {
+    if (clientWs.readyState !== WebSocket.OPEN || !data.length) return
+    if (data[0] === 1 || data[0] === 2) clientWs.send(data.subarray(1), { binary: true })
+    else if (data[0] === 3) end(1000, 'Shell ended')
+  })
+  pod.on('close', () => end(1000, 'Shell ended'))
+  pod.on('error', err => {
+    console.error('[WS] Kubernetes shell error:', err.code || err.message)
+    end(4003, 'Cluster connection error')
   })
 }
 
