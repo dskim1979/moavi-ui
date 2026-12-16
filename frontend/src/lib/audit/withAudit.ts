@@ -14,6 +14,7 @@ import { redactReplacer } from "@/lib/syslog/format"
 
 import { audit, type AuditAction, type AuditCategory, type AuditStatus } from "./index"
 import { auditScope, type AuditScope } from "./scope"
+import { pokeChanges } from "@/lib/changes/poke"
 
 export interface AuditRouteSpec {
   category: AuditCategory
@@ -81,6 +82,15 @@ export function withAudit<H extends RouteHandler>(spec: AuditRouteSpec, handler:
           await writeRow(captured, { status: "failure", httpStatus: 500, errorMessage: errorText(err) })
         }
         throw err
+      }
+
+      // MOAVI: what changed through MOAVI goes to the change journal now (lib/changes/poke.ts)
+      if (res.status >= 200 && res.status < 300 && req.method !== "GET") {
+        try {
+          pokeChanges(new URL(req.url).pathname, captured.params, spec.category)
+        } catch {
+          // never in the way of the response
+        }
       }
 
       // No actor behind a 401, and a redirect is not an outcome.
