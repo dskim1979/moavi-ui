@@ -73,3 +73,21 @@ describe('undecorateTabTitle', () => {
     }
   })
 })
+
+describe('console sessions do not mark the tab', () => {
+  it('an open console alone leaves the base title', () => {
+    expect(buildTabTitle([{ type: 'vncproxy', typeLabel: 'VNC', entity: '102' }], 'MOAVI', 'running')).toBe('MOAVI')
+    expect(buildTabTitle([{ type: 'termproxy', typeLabel: 'Shell', entity: null }], 'MOAVI', 'running')).toBe('MOAVI')
+  })
+
+  it('a real job next to a console is named alone', () => {
+    const title = buildTabTitle(
+      [{ type: 'vncproxy', typeLabel: 'VNC', entity: '102' }, { type: 'qmigrate', typeLabel: 'Migrate', entity: '103' }],
+      'MOAVI',
+      'running'
+    )
+
+    expect(title).toContain('Migrate (103)')
+    expect(title).not.toContain('VNC')
+  })
+})

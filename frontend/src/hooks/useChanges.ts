@@ -1,5 +1,18 @@
+import { useEffect } from 'react'
+
+import { onChangesSaved, watchSaves } from '@/lib/changes/refreshAfterSave'
+
 import { useSWRFetch } from './useSWRFetch'
 import { useRefreshInterval } from './useRefreshInterval'
+
+/** Fetch again as soon as something is saved through MOAVI — the engine has recorded it by then */
+function useRefreshOnSave(mutate: () => unknown) {
+  useEffect(() => {
+    watchSaves()
+
+    return onChangesSaved(() => void mutate())
+  }, [mutate])
+}
 
 export function useChanges(params?: {
   limit?: number
@@ -27,11 +40,19 @@ export function useChanges(params?: {
 
   const query = searchParams.toString()
 
-  return useSWRFetch(`/api/v1/changes${query ? `?${query}` : ''}`, { refreshInterval })
+  const res = useSWRFetch(`/api/v1/changes${query ? `?${query}` : ''}`, { refreshInterval })
+
+  useRefreshOnSave(res.mutate)
+
+  return res
 }
 
 export function useRecentChanges(limit = 10) {
   const refreshInterval = useRefreshInterval(60000)
 
-  return useSWRFetch(`/api/v1/changes/recent?limit=${limit}`, { refreshInterval })
+  const res = useSWRFetch(`/api/v1/changes/recent?limit=${limit}`, { refreshInterval })
+
+  useRefreshOnSave(res.mutate)
+
+  return res
 }

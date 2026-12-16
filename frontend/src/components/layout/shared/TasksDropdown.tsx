@@ -26,7 +26,7 @@ import { useRunningTasks } from '@/hooks/useRunningTasks'
 import { useRecentChanges } from '@/hooks/useChanges'
 import { useRollingUpdates } from '@/contexts/RollingUpdateContext'
 import { useBranding } from '@/contexts/BrandingContext'
-import { buildTabAlertTitle, buildTabTitle, undecorateTabTitle } from '@/lib/tasks/tabTitle'
+import { buildTabAlertTitle, buildTabTitle, isConsoleTask, undecorateTabTitle } from '@/lib/tasks/tabTitle'
 import { INFRA_TYPES } from '@/lib/changes/infra'
 import { useTenant } from '@/contexts/TenantContext'
 import { useActiveDeployments } from '@/hooks/useNavbarNotifications'
@@ -247,7 +247,7 @@ export default function TasksDropdown() {
     if (!isFirstLoadRef.current && notificationsEnabled) {
       // Détecter les nouvelles tâches
       for (const task of newTasks) {
-        if (!previousTaskIds.has(task.id)) {
+        if (!previousTaskIds.has(task.id) && !isConsoleTask(task)) {
           // Nouvelle tâche - notification système
           sendNotification(`🚀 ${task.typeLabel}`, {
             body: `${task.entity || task.node} - ${task.connectionName}`,
@@ -261,7 +261,7 @@ export default function TasksDropdown() {
 
       // Détecter les tâches terminées
       for (const prevTask of previousTasksRef.current) {
-        if (!currentTaskIds.has(prevTask.id)) {
+        if (!currentTaskIds.has(prevTask.id) && !isConsoleTask(prevTask)) {
           // Tâche terminée - notification système
           sendNotification(`✅ ${t('tasks.notifications.taskCompleted', { type: prevTask.typeLabel })}`, {
             body: `${prevTask.entity || prevTask.node} - ${prevTask.connectionName}`,

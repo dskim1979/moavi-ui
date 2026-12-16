@@ -7,8 +7,19 @@ export const TAB_TITLE_SEPARATOR = ' · '
 export const TAB_TITLE_MARKERS = ['⏳', '🔔']
 
 export interface TabTitleTask {
+  type?: string
   typeLabel: string
   entity: string | null
+}
+
+/**
+ * Console sessions (noVNC, xterm.js, SPICE): PVE keeps their task running for
+ * as long as the console stays open. They are not jobs, so they do not mark the tab.
+ */
+const CONSOLE_TASKS = new Set(['vncproxy', 'vncshell', 'termproxy', 'spiceproxy', 'spiceshell', 'vncwebsocket'])
+
+export function isConsoleTask(task: { type?: string }): boolean {
+  return CONSOLE_TASKS.has(String(task.type || '').toLowerCase())
 }
 
 /**
@@ -17,7 +28,9 @@ export interface TabTitleTask {
  * into "vncshell • vncshell • vncshell". Name the job only when there is
  * exactly one of them, and count beyond that.
  */
-export function buildTabTitle(tasks: TabTitleTask[], baseTitle: string, runningLabel: string): string {
+export function buildTabTitle(allTasks: TabTitleTask[], baseTitle: string, runningLabel: string): string {
+  const tasks = allTasks.filter(t => !isConsoleTask(t))
+
   if (tasks.length === 0) return baseTitle
 
   if (tasks.length === 1) {
