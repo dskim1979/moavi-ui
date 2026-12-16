@@ -525,10 +525,17 @@ export async function getAuditLogs(options: {
     // to stay byte-for-byte compatible with the SQLite behaviour. Flip the
     // mode flag once the consumer is confirmed insensitive-friendly.
     const term = options.search
+    // MOAVI: everything the table shows is searchable — a node name sits in resourceId
+    // (e.g. a firewall rule on "mkspve03"), and typing in lower case still finds it.
+    const like = { contains: term, mode: 'insensitive' as const }
     moaviAnd.push({ OR: [
-      { userEmail: { contains: term } },
-      { resourceName: { contains: term } },
-      { action: { contains: term } },
+      { userEmail: like },
+      { resourceName: like },
+      { resourceId: like },
+      { resourceType: like },
+      { action: like },
+      { ipAddress: like },
+      { errorMessage: like },
     ] })
   }
   if (moaviAnd.length) where.AND = moaviAnd
