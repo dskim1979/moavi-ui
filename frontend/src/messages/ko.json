@@ -2615,7 +2615,8 @@
         "pbs_datastore_offline": "데이터스토어 {datastore}은(는) 유지보수로 오프라인이며 그대로 둡니다."
       }
     },
-    "pbsUpdatesUpgradeSshHint": "MOAVI에서 업데이트를 설치하려면 이 연결에 SSH를 활성화하세요(설정 > 연결)."
+    "pbsUpdatesUpgradeSshHint": "MOAVI에서 업데이트를 설치하려면 이 연결에 SSH를 활성화하세요(설정 > 연결).",
+    "rollbackSnapshotConfirm": "스냅샷 \"{name}\" 시점으로 되돌립니다. 그 뒤에 바뀐 내용은 사라집니다."
   },
   "inventoryPage": {
     "newTag": "새 태그...",

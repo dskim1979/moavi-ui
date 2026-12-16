@@ -433,7 +433,7 @@ export function useSnapshots({
     setConfirmAction({
       action: 'restore-snapshot',
       title: t('audit.actions.restore'),
-      message: `${t('audit.actions.restore')} "${snapname}"?`,
+      message: t('inventory.rollbackSnapshotConfirm', { name: snapname }),
       vmName: data?.title || `VM ${vmid}`,
       onConfirm: async () => {
         setConfirmActionLoading(true)

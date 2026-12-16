@@ -352,7 +352,7 @@ export default function VmFirewallTab({ connectionId, node, vmType, vmid, vmName
         ruleToDelete={fw.ruleToDelete}
         onDeleteRule={fw.handleDeleteRule}
         autocompleteOptions={autocompleteOptions}
-        directionLabel="Direction"
+        directionLabel={t('firewall.direction')}
       />
 
       {/* Firewall Log Dialog */}
