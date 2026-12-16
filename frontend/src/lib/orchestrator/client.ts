@@ -26,7 +26,8 @@ const ORCHESTRATOR_API_KEY = moaviSecretOptional("ORCHESTRATOR_API_KEY")
 // the leader holds. Everything else stays on the local orchestrator
 // (ORCHESTRATOR_URL).
 function orchestratorBaseUrlForPath(path: string): string {
-  return /^\/(metrics|drs|availability|gpu|microseg|logfwd)(\/|$|\?)/.test(path) ? ORCHESTRATOR_LEADER_URL : ORCHESTRATOR_URL
+  // MOAVI: /changes/poke too — the change tracker (and its state cache) runs on the leader only
+  return /^\/(metrics|drs|availability|gpu|microseg|logfwd)(\/|$|\?)|^\/changes\/poke$/.test(path) ? ORCHESTRATOR_LEADER_URL : ORCHESTRATOR_URL
 }
 
 export interface OrchestratorRequestOptions {
