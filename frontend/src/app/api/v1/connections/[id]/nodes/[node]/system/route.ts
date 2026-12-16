@@ -7,6 +7,23 @@ import { denyIaasTenant } from "@/lib/tenant/iaasGuard"
 
 export const runtime = "nodejs"
 
+/** IANA 시간대 목록 — PVE API 에는 목록 경로가 없어(PVE 웹 화면도 자체 목록을 씀) 서버가 직접 줌. UTC 와 노드의 지금 값은 꼭 넣음 */
+function timezoneList(current?: string | null): string[] {
+  let zones: string[] = []
+
+  try {
+    zones = (Intl as any).supportedValuesOf?.('timeZone') ?? []
+  } catch {
+    zones = []
+  }
+  const set = new Set<string>(zones)
+
+  set.add('UTC')
+  if (current) set.add(String(current))
+
+  return [...set].sort()
+}
+
 /**
  * GET /api/v1/connections/[id]/nodes/[node]/system
  * 
@@ -152,8 +169,8 @@ export async function GET(
       // Liste des timezones disponibles
       // On ne les charge que si demandé spécifiquement pour éviter une grosse réponse
       if (section === 'time') {
-        const timezones = await fetchSafe<string[]>(`/nodes/${encodeURIComponent(node)}/time/timezones`)
-        result.timezones = Array.isArray(timezones) ? timezones : []
+        // MOAVI: PVE 에 /nodes/{node}/time/timezones 가 없어 늘 빈 목록 → 화면이 '불러오는 중'에서 멈췄음 (TTA GS 2026-12-15 결함 5)
+        result.timezones = timezoneList(result.time?.timezone)
       }
     }
 
