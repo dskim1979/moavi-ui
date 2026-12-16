@@ -106,7 +106,7 @@ export default function MoaviVmPickDialog({ open, vms, value, onClose, onSave })
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, fontSize: '0.8rem' }}>
                                 <Box title={moaviStatusText(s, en)} sx={{ width: 8, height: 8, borderRadius: '2px', flexShrink: 0, bgcolor: MOAVI_VM_COLORS[s] || MOAVI_VM_COLORS.stopped }} />
                                 <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</Box>
-                                <Box component='span' sx={{ opacity: 0.6, flexShrink: 0 }}>({v.vmid})</Box>
+                                <Box component='span' sx={{ color: 'text.secondary', flexShrink: 0 }}>({v.vmid})</Box>
                               </Box>
                             }
                           />

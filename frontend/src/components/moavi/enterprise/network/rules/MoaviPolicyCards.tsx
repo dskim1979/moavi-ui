@@ -178,7 +178,7 @@ export default function MoaviPolicyCards(p: Props) {
               sx={{ display: 'flex', alignItems: 'center', gap: 0.9, px: 1.5, py: 0.9, borderRadius: 3.5, flexShrink: 0, fontSize: '0.78rem', fontWeight: on ? 700 : 500, bgcolor: on ? color(z) : alpha(color(z), 0.1), color: on ? '#fff' : 'text.primary', transition: 'background-color .15s' }}>
               {!on && <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: color(z) }} />}
               {z.name}
-              <Box component='span' sx={{ opacity: 0.75, fontSize: '0.72rem' }}>{p.membersOf(z) ?? ''}</Box>
+              <Box component='span' sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>{p.membersOf(z) ?? ''}</Box>
               {z.state === 'observe' && <Box component='span' sx={{ px: 0.75, borderRadius: 2, fontSize: '0.64rem', fontWeight: 700, bgcolor: on ? 'rgba(255,255,255,.25)' : alpha(MOAVI_BLUE, 0.13), color: on ? '#fff' : MOAVI_BLUE }}>{L.observe}</Box>}
               {changed && <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: AMBER }} />}
             </ButtonBase>

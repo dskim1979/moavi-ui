@@ -379,7 +379,7 @@ describe("cold pipeline stop and cleanup builders (roadmap#217)", () => {
   })
 
   it("esxiCloneNamePrefix carries the job id and refuses anything a shell or grep would read", () => {
-    expect(esxiCloneNamePrefix("cmx1g9nqm00057ase734sejh4")).toBe(".proxcenter-clone-cmx1g9nqm00057ase734sejh4-")
+    expect(esxiCloneNamePrefix("cmx1g9nqm00057ase734sejh4")).toBe(".moavi-clone-cmx1g9nqm00057ase734sejh4-")
     for (const bad of ["", "a b", "a;b", "a'b", "a/b", "x".repeat(65)]) {
       expect(() => esxiCloneNamePrefix(bad)).toThrow(/job id/)
     }
@@ -400,9 +400,9 @@ describe("cold pipeline stop and cleanup builders (roadmap#217)", () => {
     const esxiPs = `ps() { /bin/ps -eo pid=,pid=,comm=,args=; }`
 
     it("kills the workers of this job's clones only", () => {
-      const own = worker("/vmfs/volumes/ds1/.proxcenter-clone-jobA-disk0-flat.vmdk")
-      const ownDd = worker("/vmfs/volumes/ds1/.proxcenter-clone-jobA-disk1.vmdk")
-      const other = worker("/vmfs/volumes/ds1/.proxcenter-clone-jobAB-disk0.vmdk")
+      const own = worker("/vmfs/volumes/ds1/.moavi-clone-jobA-disk0-flat.vmdk")
+      const ownDd = worker("/vmfs/volumes/ds1/.moavi-clone-jobA-disk1.vmdk")
+      const other = worker("/vmfs/volumes/ds1/.moavi-clone-jobAB-disk0.vmdk")
       const unrelated = worker("/vmfs/volumes/ds1/web-01/web-01-flat.vmdk")
       expect(waitUntil(() => [own, ownDd, other, unrelated].every(alive))).toBe(true)
 

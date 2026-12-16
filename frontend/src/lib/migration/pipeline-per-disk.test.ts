@@ -374,7 +374,7 @@ describe("runMigrationPipeline stops each copy's whole process group (roadmap#21
     }) as any)
   }
   /** Commands the ESXi cleanup scripts (executeOnEsxi cleanup mode) were written with. */
-  const esxiCleanupScripts = (jobId: string) => sshCommands().filter(c => c.startsWith(`cat > "/tmp/proxcenter-mig-${jobId}-esxiclean.sh"`))
+  const esxiCleanupScripts = (jobId: string) => sshCommands().filter(c => c.startsWith(`cat > "/tmp/moavi-mig-${jobId}-esxiclean.sh"`))
 
   const cases: Array<{ name: string; config: Partial<ColdConfig>; script: RegExp; block: boolean; clone: boolean }> = [
     { name: "SSHFS to a block volume (dd)", config: {}, script: /-sshfsblk0\.sh/, block: true, clone: false },
@@ -420,7 +420,7 @@ describe("runMigrationPipeline stops each copy's whole process group (roadmap#21
         expect(cleanup[0]).toContain(`kill -9 "$w"`)
         expect(cleanup[0].indexOf("ps -c")).toBeLessThan(cleanup[0].indexOf("vmkfstools -U"))
         expect(cleanup[0]).toContain(`vmkfstools -U`)
-        expect(cleanup[0]).toContain(`.proxcenter-clone-${jobId}-disk0.vmdk`)
+        expect(cleanup[0]).toContain(`.moavi-clone-${jobId}-disk0.vmdk`)
       }
     })
   }
@@ -439,12 +439,12 @@ describe("runMigrationPipeline stops each copy's whole process group (roadmap#21
 
     expect(prisma.row.status).toBe("cancelled")
     const commands = sshCommands()
-    const stopAt = commands.findIndex(x => x.startsWith(`${STOP}; rm -f "/tmp/proxcenter-mig-${jobId}-clone0.sh"`))
+    const stopAt = commands.findIndex(x => x.startsWith(`${STOP}; rm -f "/tmp/moavi-mig-${jobId}-clone0.sh"`))
     expect(stopAt).toBeGreaterThan(-1)
     const cleanup = esxiCleanupScripts(jobId)
     expect(cleanup).toHaveLength(1)
     expect(commands.indexOf(cleanup[0])).toBeGreaterThan(stopAt)
-    expect(cleanup[0]).toContain(`.proxcenter-clone-${jobId}-disk0.vmdk`)
+    expect(cleanup[0]).toContain(`.moavi-clone-${jobId}-disk0.vmdk`)
     // nothing was streamed from the partial clone
     expect(launches().some(l => /-ctrl0\.dl\.sh/.test(l))).toBe(false)
     expect(messages()).toContain("Migration cancelled")
@@ -491,8 +491,8 @@ describe("runMigrationPipeline stops each copy's whole process group (roadmap#21
     expect(prisma.row.status).toBe("completed")
     const cleanup = esxiCleanupScripts(jobId)
     expect(cleanup).toHaveLength(2)
-    expect(cleanup[0]).toContain(`.proxcenter-clone-${jobId}-disk0.vmdk`)
-    expect(cleanup[1]).toContain(`.proxcenter-clone-${jobId}-disk1.vmdk`)
+    expect(cleanup[0]).toContain(`.moavi-clone-${jobId}-disk0.vmdk`)
+    expect(cleanup[1]).toContain(`.moavi-clone-${jobId}-disk1.vmdk`)
   })
 })
 

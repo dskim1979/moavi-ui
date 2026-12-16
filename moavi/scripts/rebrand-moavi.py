@@ -3226,7 +3226,7 @@ patch(FE / "src/components/login/LoginFormPanel.jsx", [
      # 주석에 NEXT_PUBLIC_APP_VERSION 을 남김 — 위(로그인 화면 로고·버전) 패치의 완료 표시라, 지우면 다시 돌릴 때 경고
      "// MOAVI: 제품 버전 — 정식 릴리스 번호(NEXT_PUBLIC_APP_VERSION), main·시험 빌드는 마지막 정식 번호 (overlay lib/moavi/version.ts)\n"
      "import { MOAVI_VERSION as APP_VERSION } from '@/lib/moavi/version'\n",
-     "MOAVI_VERSION as APP_VERSION"),
+     "as APP_VERSION } from '@/lib/moavi/version'"),
 ])
 # v1.5.1 에서 쓰지 않던 vertical Footer·FooterContent 삭제 → 파일이 있을 때만
 if fe_path(FE / "src/components/layout/vertical/FooterContent.jsx").exists():
@@ -3268,7 +3268,7 @@ if alerts_page.exists():
          "const moaviBmc = useMoaviBmcAlertRows()"),
         (r"  const summary: AlertSummary = summaryData \|\| \{",
          "  const summary: AlertSummary = moaviBmcSummary(moaviBmc, summaryData) || { // MOAVI: BMC 수 포함",
-         "moaviBmcSummary(moaviBmc, summaryData)"),
+         "const summary: AlertSummary = moaviBmcSummary("),
         (r"(  const handleAcknowledgeSingle = async \(id: string\) => \{\n)",
          r"\1    if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인" + "\n",
          "if (isBmcAlertId(id)) { await ackBmcAlerts([id])"),
@@ -4054,10 +4054,10 @@ for lang, anchor, idx in (("ko.json", '"loginLocked": "로그인 잠김",', 2), 
          f'"{MOAVI_AUDIT_ACTIONS[-1][1]}"'),
     ])
 # 국가용 9.2.1 알려진 취약점 — 실행 이미지에 들어가는 패키지 판 올림 (CI Trivy 검사 HIGH/CRITICAL)
-#  cross-spawn ≥7.1.1, dompurify ≥3.5.0, exceljs 의 unzipper 0.10 → 0.12.5(예전 fstream·rimraf·glob·minimatch 경로도 빠짐)
+#  cross-spawn ≥7.1.1, dompurify ≥3.5.1, exceljs 의 unzipper 0.10 → 0.12.5(예전 fstream·rimraf·glob·minimatch 경로도 빠짐)
 #  upstream 동기화 뒤에는 frontend 에서 'npm install --package-lock-only --legacy-peer-deps --ignore-scripts' 로 잠금 파일을 다시 만들 것
 patch(FE / "package.json", [
-    (r'"dompurify": "\^3\.4\.\d+"', '"dompurify": "^3.5.0"', '"dompurify": "^3.5.0"'),
+    (r'"dompurify": "\^3\.(?:4\.\d+|5\.0)"', '"dompurify": "^3.5.1"', '"dompurify": "^3.5.1"'),
     (r'(\n    "@typescript-eslint/typescript-estree": \{)',
      '\n    "cross-spawn": "^7.1.1",\n    "exceljs": {\n      "unzipper": "^0.12.5"\n    },' r'\1',
      '"cross-spawn": "^7.1.1"'),

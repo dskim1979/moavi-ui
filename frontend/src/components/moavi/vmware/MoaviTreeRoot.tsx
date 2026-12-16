@@ -97,7 +97,7 @@ export function MoaviMigrationsRow({ onOpen, selected }: { onOpen: () => void; s
     }}>
       <i className='ri-swap-box-line' style={{ fontSize: 14, color: '#1668E3' }} />
       <Typography sx={{ fontSize: 13 }}>{L.migrations}</Typography>
-      <Typography sx={{ fontSize: 11, opacity: 0.6 }}>{L.inProgress(Math.max(0, inProgress - activeReps))} · {L.replicas(activeReps)}</Typography>
+      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{L.inProgress(Math.max(0, inProgress - activeReps))} · {L.replicas(activeReps)}</Typography>
     </Box>
   )
 }
