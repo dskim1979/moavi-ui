@@ -50,6 +50,7 @@ import {
 import { useLicense, Features } from '@/contexts/LicenseContext'
 
 import { formatBytes } from '@/utils/format'
+import MoaviContainerMove from '@/components/moavi/move/MoaviContainerMove' // MOAVI: 컨테이너 클러스터 간 이동
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 
 // Types
@@ -2083,14 +2084,7 @@ export function MigrateVmDialog({
           <Stack spacing={2.5}>
             {/* Warning for LXC containers: only the move without copy takes them. */}
             {vmType === 'lxc' && !handoverEligible && (
-              <Alert severity="warning" icon={<i className="ri-alert-line" />}>
-                <Typography variant="body2" fontWeight={600}>
-                  {t('hardware.crossCluster.lxcNotSupported')}
-                </Typography>
-                <Typography variant="caption">
-                  {t('hardware.crossCluster.lxcNotSupportedDesc')}
-                </Typography>
-              </Alert>
+              <MoaviContainerMove connId={connId} node={currentNode} vmid={vmid} onStarted={onClose} />
             )}
 
             {/* Warning: SSH not enabled on source — VM will stay locked */}

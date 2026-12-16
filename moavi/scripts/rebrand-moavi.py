@@ -4899,6 +4899,19 @@ _lit("src/lib/templates/blueprintImages.ts", [
     ("  searchdomain: string\n}\n", "  searchdomain: string\n  initFile?: string // MOAVI: 초기 설정 파일\n}\n", "initFile?: string"),
     ("  if (ci.searchdomain.trim()) return true\n", "  if (ci.searchdomain.trim()) return true\n  if (ci.initFile?.trim()) return true // MOAVI\n", "ci.initFile?.trim()"),
 ])
+# 컨테이너(LXC) 다른 클러스터로 옮기기: 마이그레이션 창의 '지원 안 함' 안내 대신 MOAVI 창을 여는 버튼
+_lit("src/components/MigrateVmDialog.tsx", [
+    ("import { formatBytes } from '@/utils/format'\n", "import { formatBytes } from '@/utils/format'\nimport MoaviContainerMove from '@/components/moavi/move/MoaviContainerMove' // MOAVI: 컨테이너 클러스터 간 이동\n", "import MoaviContainerMove"),
+    ("""              <Alert severity="warning" icon={<i className="ri-alert-line" />}>
+                <Typography variant="body2" fontWeight={600}>
+                  {t('hardware.crossCluster.lxcNotSupported')}
+                </Typography>
+                <Typography variant="caption">
+                  {t('hardware.crossCluster.lxcNotSupportedDesc')}
+                </Typography>
+              </Alert>
+""", "              <MoaviContainerMove connId={connId} node={currentNode} vmid={vmid} onStarted={onClose} />\n", "<MoaviContainerMove "),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
