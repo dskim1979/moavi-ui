@@ -21,3 +21,18 @@ describe('friendlyPveError', () => {
     expect(friendlyPveError(new Error('네트워크 오류'))).toBe('네트워크 오류')
   })
 })
+
+describe('friendlyNetworkError', () => {
+  it('a name that does not resolve says so, keeping the code', async () => {
+    const { friendlyNetworkError } = await import('./friendlyError')
+
+    expect(friendlyNetworkError('getaddrinfo ENOTFOUND example.invalid'))
+      .toBe('주소를 찾을 수 없습니다 (example.invalid) — 호스트 이름과 DNS를 확인하세요. [getaddrinfo ENOTFOUND example.invalid]')
+  })
+
+  it('an unknown error is left as it is', async () => {
+    const { friendlyNetworkError } = await import('./friendlyError')
+
+    expect(friendlyNetworkError('HTTP 404')).toBe('HTTP 404')
+  })
+})

@@ -37,7 +37,7 @@ export function friendlyPveError(raw: unknown): string {
   }
 
   // `PVE 500 /nodes/x/qemu/1/config: {"message":"...","data":null}` → the message alone
-  const wrapped = text.match(/^PVE \d+ [^:]+: (\{.*\})$/s)
+  const wrapped = text.match(/^PVE \d+ [^:]+: (\{[\s\S]*\})$/)
 
   if (wrapped) {
     try {
@@ -50,6 +50,23 @@ export function friendlyPveError(raw: unknown): string {
       // not JSON after all: fall through
     }
   }
+
+  return text
+}
+
+/**
+ * Node's network errors as a sentence, keeping the code in brackets for
+ * whoever needs to look it up ("getaddrinfo ENOTFOUND example.invalid").
+ */
+export function friendlyNetworkError(raw: unknown): string {
+  const text = String((raw as any)?.message ?? raw ?? '')
+  const host = (re: RegExp) => text.match(re)?.[1] || ''
+
+  if (/ENOTFOUND|EAI_AGAIN/.test(text)) return `주소를 찾을 수 없습니다${host(/(?:ENOTFOUND|EAI_AGAIN) (\S+)/) ? ` (${host(/(?:ENOTFOUND|EAI_AGAIN) (\S+)/)})` : ''} — 호스트 이름과 DNS를 확인하세요. [${text}]`
+  if (/ECONNREFUSED/.test(text)) return `연결이 거부되었습니다 — 주소와 포트, 받는 쪽 서비스가 켜져 있는지 확인하세요. [${text}]`
+  if (/ETIMEDOUT|ESOCKETTIMEDOUT|timed? ?out/i.test(text)) return `응답이 없어 시간이 초과되었습니다 — 방화벽과 네트워크 경로를 확인하세요. [${text}]`
+  if (/EHOSTUNREACH|ENETUNREACH/.test(text)) return `네트워크에서 그 주소에 닿을 수 없습니다 — 경로와 방화벽을 확인하세요. [${text}]`
+  if (/CERT|self[- ]signed|unable to verify/i.test(text)) return `받는 쪽 인증서를 신뢰할 수 없습니다. [${text}]`
 
   return text
 }
