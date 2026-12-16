@@ -41,6 +41,22 @@ import RevokeAssignmentsDialog, { type RevokedTenant } from '@/components/rbac/R
 import ServiceDeskTargetEditor from '@/components/rbac/ServiceDeskTargetEditor'
 import ServiceDeskEditDialog, { type ServiceDeskAssignmentWire } from '@/components/rbac/ServiceDeskEditDialog'
 
+/**
+ * A permission's description in the screen language. "vm.config" is a sentence in the
+ * message files, so "vm.config.boot" can't sit under it — those deeper ids live in
+ * rbac.permDescFlat with "_" for ".". Anything not translated shows the catalogue's English.
+ */
+function permDescText(t: any, p: { id: string; description?: string }): string {
+  const nested = `rbac.permDesc.${p.id}`
+  const flat = `rbac.permDescFlat.${p.id.replace(/\./g, '_')}`
+  try {
+    if (t.has?.(nested) && typeof t.raw?.(nested) === 'string') return t(nested)
+    if (t.has?.(flat)) return t(flat)
+  } catch { /* fall through */ }
+  return p.description || p.id
+}
+
+
 
 // Types
 interface Permission { id: string; name: string; category: string; description: string; is_dangerous: boolean }
@@ -319,7 +335,7 @@ return n })}>
                       return (
                         <ListItem key={perm.id} sx={{ pl: 6, borderBottom: '1px solid', borderColor: 'divider', opacity: reserved ? 0.5 : 1 }}>
                           <ListItemIcon sx={{ minWidth: 32 }}>{permissionIcon(perm, reserved, t)}</ListItemIcon>
-                          <ListItemText primary={<code style={{ fontSize: '0.85rem' }}>{perm.name}</code>} secondary={t(`rbac.permDesc.${perm.id}`, { defaultValue: perm.description })} />
+                          <ListItemText primary={<code style={{ fontSize: '0.85rem' }}>{perm.name}</code>} secondary={permDescText(t, perm)} />
                           <ListItemSecondaryAction><Checkbox checked={selectedPerms.has(perm.id)} onChange={() => togglePerm(perm.id)} size='small' disabled={role?.is_system || reserved} /></ListItemSecondaryAction>
                         </ListItem>
                       )
@@ -2333,7 +2349,7 @@ return () => setPageInfo('', '', '')
                       <Divider />
                       <Box sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                         {cat.permissions.map(p => (
-                          <Tooltip key={p.id} title={t(`rbac.permDesc.${p.id}`, { defaultValue: p.description })}>
+                          <Tooltip key={p.id} title={permDescText(t, p)}>
                             <Chip label={p.name} size='small' variant='outlined' color={p.is_dangerous ? 'warning' : 'default'} icon={p.is_dangerous ? <i className='ri-alert-line' style={{ fontSize: 14 }} /> : undefined} />
                           </Tooltip>
                         ))}

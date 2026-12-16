@@ -29,6 +29,12 @@ export interface AuditRouteSpec {
   resourceBodyField?: string
   /** JSON body field holding a human name (e.g. 'name'). */
   resourceNameBodyField?: string
+  /**
+   * MOAVI: values of the body's `action` field that only read (a POST used as a query, e.g.
+   * `multipath-current`). Such a call changes nothing, so it is neither journalled nor logged
+   * as a "create".
+   */
+  readOnlyActions?: readonly string[]
 }
 
 // Loose on purpose: routes take NextRequest, a required ctx, and a few return synchronously.
@@ -83,6 +89,10 @@ export function withAudit<H extends RouteHandler>(spec: AuditRouteSpec, handler:
         }
         throw err
       }
+
+      // MOAVI: a read dressed as a POST changed nothing — no change poke, no "create" row
+      const bodyAction = bodyField(captured.body, "action")
+      if (typeof bodyAction === "string" && spec.readOnlyActions?.includes(bodyAction)) return res
 
       // MOAVI: what changed through MOAVI goes to the change journal now (lib/changes/poke.ts)
       if (res.status >= 200 && res.status < 300 && req.method !== "GET") {
