@@ -4823,6 +4823,82 @@ patch(FE / "src/app/(dashboard)/infrastructure/inventory/tabs/VmDetailTabs.tsx",
 patch(FE / "src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx", [
     (r"loadBackupContent, loadBackupContentViaPbs, loadHaConfig,", "loadBackupContent, loadBackupContentViaPbs, loadBackups, loadHaConfig,", "loadBackupContentViaPbs, loadBackups, loadHaConfig,"),
 ])
+# 초기 설정 파일(cloud-init): 배포 마법사·블루프린트에서 스니펫 파일을 vendor 데이터로 덧붙임 (규칙은 overlay lib/moavi/cloudInitFile.ts)
+def _lit(path, pairs):
+    """(찾을 글자, 바꿀 글자, 완료 표시) — 글자 그대로"""
+    patch(FE / path, [(re.escape(x), (lambda m, r=y: r), z) for x, y, z in pairs])
+
+
+_schemas = FE / "src/lib/schemas.ts"
+_st = _schemas.read_text(encoding="utf-8")
+if "initFile: z.string()" not in _st:
+    _sn, _n = re.subn(r"(    searchdomain: z\.string\(\)\.optional\(\),\n)(  \}\)\.nullable\(\)\.optional\(\),\n)",
+                      r"\1    initFile: z.string().max(320).optional(), // MOAVI: 초기 설정 파일 (lib/moavi/cloudInitFile.ts)" + "\n" + r"\2", _st)
+    if _n != 2:
+        print(f"::warning::frontend/src/lib/schemas.ts: cloudInit 항목이 2곳이 아님 ({_n}곳) — 초기 설정 파일")
+    _schemas.write_text(_sn, encoding="utf-8")
+    changed.append("frontend/src/lib/schemas.ts")
+_lit("src/app/api/v1/templates/deploy/route.ts", [
+    ('import { withoutCloudInitSecrets } from "@/lib/templates/blueprintSecrets"\n',
+     'import { withoutCloudInitSecrets } from "@/lib/templates/blueprintSecrets"\n'
+     'import { cicustomFor, decideInitFile, listInitFiles, parseInitFile } from "@/lib/moavi/cloudInitFile" // MOAVI: 초기 설정 파일\n',
+     'from "@/lib/moavi/cloudInitFile"'),
+    ("    const conn = await getConnectionById(body.connectionId)\n",
+     "    const conn = await getConnectionById(body.connectionId)\n\n"
+     "    // MOAVI: 초기 설정 파일 — 아무것도 만들기 전에 권한과 파일이 이 노드에 있는지 확인\n"
+     "    const moaviInitFile = decideInitFile({\n"
+     "      requested: body.cloudInit?.initFile,\n"
+     "      callerIsProvider: callerTenantId === DEFAULT_TENANT_ID,\n"
+     "      blueprint: blueprintRow ? { providerOwned: blueprintRow.tenantId === DEFAULT_TENANT_ID, cloudInit: blueprintRow.cloudInit } : null,\n"
+     "    })\n"
+     "    if (moaviInitFile.ok === false) {\n"
+     "      return NextResponse.json(\n"
+     "        { error: moaviInitFile.reason === \"format\" ? \"Invalid cloud-init file name\" : \"This cloud-init file is not part of the selected template\" },\n"
+     "        { status: moaviInitFile.reason === \"format\" ? 400 : 403 },\n"
+     "      )\n"
+     "    }\n"
+     "    if (moaviInitFile.volid) {\n"
+     "      const initStorage = parseInitFile(moaviInitFile.volid)!.storage\n"
+     "      if (callerTenantId === DEFAULT_TENANT_ID) {\n"
+     "        const initDenied = await checkPermission(PERMISSIONS.STORAGE_VIEW, \"storage\", `${body.connectionId}:${initStorage}`)\n"
+     "        if (initDenied) return initDenied\n"
+     "      }\n"
+     "      const found = (await listInitFiles(conn, body.node, initStorage)).files.some(f => f.volid === moaviInitFile.volid)\n"
+     "      if (!found) return NextResponse.json({ error: `Cloud-init file ${moaviInitFile.volid} is not on node ${body.node}` }, { status: 400 })\n"
+     "    }\n",
+     "const moaviInitFile = decideInitFile("),
+    ("          if (ci.searchdomain) ciParts.push(`searchdomain=${encodeURIComponent(ci.searchdomain)}`)\n",
+     "          if (ci.searchdomain) ciParts.push(`searchdomain=${encodeURIComponent(ci.searchdomain)}`)\n"
+     "          if (moaviInitFile.volid) ciParts.push(`cicustom=${encodeURIComponent(cicustomFor(moaviInitFile.volid))}`) // MOAVI: 초기 설정 파일\n",
+     "cicustomFor(moaviInitFile.volid)"),
+])
+_lit("src/components/templates/DeployWizard.tsx", [
+    ("import VendorLogo from './VendorLogo'\n",
+     "import VendorLogo from './VendorLogo'\nimport { MoaviInitFilePicker } from '@/components/moavi/deploy/MoaviInitFileField' // MOAVI: 초기 설정 파일\n", "MoaviInitFilePicker }"),
+    ("  const [searchdomain, setSearchdomain] = useState('')\n",
+     "  const [searchdomain, setSearchdomain] = useState('')\n  const [moaviInitFile, setMoaviInitFile] = useState('') // MOAVI: 초기 설정 파일\n", "const [moaviInitFile,"),
+    ("          setSearchdomain(ci.searchdomain || '')\n",
+     "          setSearchdomain(ci.searchdomain || '')\n          setMoaviInitFile(typeof ci.initFile === 'string' ? ci.initFile : '') // MOAVI\n", "setMoaviInitFile(typeof ci.initFile"),
+    ("            searchdomain: searchdomain || undefined,\n          }\n",
+     "            searchdomain: searchdomain || undefined,\n            initFile: moaviInitFile || undefined, // MOAVI\n          }\n", "initFile: moaviInitFile || undefined"),
+    ("    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain,\n    bridges,\n",
+     "    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain, moaviInitFile,\n    bridges,\n", "searchdomain, moaviInitFile,"),
+    ("          placeholder=\"local.lan\"\n        />\n      </Box>\n    </Stack>\n",
+     "          placeholder=\"local.lan\"\n        />\n      </Box>\n"
+     "      <MoaviInitFilePicker connectionId={connectionId} node={node} canPick={isProvider} value={moaviInitFile} onChange={setMoaviInitFile} />\n    </Stack>\n", "<MoaviInitFilePicker "),
+])
+_lit("src/components/templates/CreateBlueprintDialog.tsx", [
+    ("import VendorLogo from './VendorLogo'\n",
+     "import VendorLogo from './VendorLogo'\nimport { MoaviInitFileText } from '@/components/moavi/deploy/MoaviInitFileField' // MOAVI: 초기 설정 파일\n", "MoaviInitFileText }"),
+    ("  nameserver: '',\n  searchdomain: '',\n}\n", "  nameserver: '',\n  searchdomain: '',\n  initFile: '', // MOAVI\n}\n", "  initFile: '', // MOAVI"),
+    ("                onChange={e => setCloudInit(ci => ({ ...ci, searchdomain: e.target.value }))}\n                size=\"small\"\n                fullWidth\n              />\n",
+     "                onChange={e => setCloudInit(ci => ({ ...ci, searchdomain: e.target.value }))}\n                size=\"small\"\n                fullWidth\n              />\n"
+     "              {isProvider && <MoaviInitFileText value={cloudInit.initFile} onChange={initFile => setCloudInit(ci => ({ ...ci, initFile }))} />}\n", "<MoaviInitFileText "),
+])
+_lit("src/lib/templates/blueprintImages.ts", [
+    ("  searchdomain: string\n}\n", "  searchdomain: string\n  initFile?: string // MOAVI: 초기 설정 파일\n}\n", "initFile?: string"),
+    ("  if (ci.searchdomain.trim()) return true\n", "  if (ci.searchdomain.trim()) return true\n  if (ci.initFile?.trim()) return true // MOAVI\n", "ci.initFile?.trim()"),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

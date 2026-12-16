@@ -426,6 +426,7 @@ export const createBlueprintSchema = z.object({
     ipconfig0: z.string().default('ip=dhcp'),
     nameserver: z.string().optional(),
     searchdomain: z.string().optional(),
+    initFile: z.string().max(320).optional(), // MOAVI: 초기 설정 파일 (lib/moavi/cloudInitFile.ts)
   }).nullable().optional(),
   tags: z.string().max(200).nullable().optional(),
   isPublic: z.boolean().default(true),
@@ -480,6 +481,7 @@ export const deploySchema = z.object({
     ipconfig0: z.string().default('ip=dhcp'),
     nameserver: z.string().optional(),
     searchdomain: z.string().optional(),
+    initFile: z.string().max(320).optional(), // MOAVI: 초기 설정 파일 (lib/moavi/cloudInitFile.ts)
   }).nullable().optional(),
   // ISO-mode network reservation: tenant pre-declares the IP/MAC the OS
   // installer will configure manually (no cloud-init = PVE can't push

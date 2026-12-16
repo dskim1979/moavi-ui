@@ -33,6 +33,7 @@ import NumericTextField from '@/components/ui/NumericTextField'
 import { useToast } from '@/contexts/ToastContext'
 import { useTenant } from '@/contexts/TenantContext'
 import VendorLogo from './VendorLogo'
+import { MoaviInitFileText } from '@/components/moavi/deploy/MoaviInitFileField' // MOAVI: 초기 설정 파일
 import CatalogVisibilityField from './CatalogVisibilityField'
 
 function safeJsonParse(s: string): any {
@@ -78,6 +79,7 @@ const defaultCloudInit = {
   ipconfig0: 'ip=dhcp',
   nameserver: '',
   searchdomain: '',
+  initFile: '', // MOAVI
 }
 
 export default function CreateBlueprintDialog({ open, onClose, blueprint }: CreateBlueprintDialogProps) {
@@ -566,6 +568,7 @@ export default function CreateBlueprintDialog({ open, onClose, blueprint }: Crea
                 size="small"
                 fullWidth
               />
+              {isProvider && <MoaviInitFileText value={cloudInit.initFile} onChange={initFile => setCloudInit(ci => ({ ...ci, initFile }))} />}
             </Stack>
           </Box>
 

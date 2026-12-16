@@ -10,6 +10,7 @@ import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
 import { runWithBackgroundTenant } from "@/lib/tenant/background"
 import { deploySchema } from "@/lib/schemas"
 import { withoutCloudInitSecrets } from "@/lib/templates/blueprintSecrets"
+import { cicustomFor, decideInitFile, listInitFiles, parseInitFile } from "@/lib/moavi/cloudInitFile" // MOAVI: 초기 설정 파일
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { refreshCachedGuests } from "@/lib/cache/guestSetRefresh"
 import { pveFetch } from "@/lib/proxmox/client"
@@ -387,6 +388,28 @@ async function handlePost(req: Request, ctx?: { principal?: Principal }) {
 
     const conn = await getConnectionById(body.connectionId)
 
+    // MOAVI: 초기 설정 파일 — 아무것도 만들기 전에 권한과 파일이 이 노드에 있는지 확인
+    const moaviInitFile = decideInitFile({
+      requested: body.cloudInit?.initFile,
+      callerIsProvider: callerTenantId === DEFAULT_TENANT_ID,
+      blueprint: blueprintRow ? { providerOwned: blueprintRow.tenantId === DEFAULT_TENANT_ID, cloudInit: blueprintRow.cloudInit } : null,
+    })
+    if (moaviInitFile.ok === false) {
+      return NextResponse.json(
+        { error: moaviInitFile.reason === "format" ? "Invalid cloud-init file name" : "This cloud-init file is not part of the selected template" },
+        { status: moaviInitFile.reason === "format" ? 400 : 403 },
+      )
+    }
+    if (moaviInitFile.volid) {
+      const initStorage = parseInitFile(moaviInitFile.volid)!.storage
+      if (callerTenantId === DEFAULT_TENANT_ID) {
+        const initDenied = await checkPermission(PERMISSIONS.STORAGE_VIEW, "storage", `${body.connectionId}:${initStorage}`)
+        if (initDenied) return initDenied
+      }
+      const found = (await listInitFiles(conn, body.node, initStorage)).files.some(f => f.volid === moaviInitFile.volid)
+      if (!found) return NextResponse.json({ error: `Cloud-init file ${moaviInitFile.volid} is not on node ${body.node}` }, { status: 400 })
+    }
+
     // HA at creation (#181): same rights as the HA tab, and only on shared
     // storage, checked before anything is created.
     if (body.ha) {
@@ -752,6 +775,7 @@ async function handlePost(req: Request, ctx?: { principal?: Principal }) {
           const effectiveNameserver = ci.nameserver || (ipamDns.length > 0 ? ipamDns.join(' ') : '')
           if (effectiveNameserver) ciParts.push(`nameserver=${encodeURIComponent(effectiveNameserver)}`)
           if (ci.searchdomain) ciParts.push(`searchdomain=${encodeURIComponent(ci.searchdomain)}`)
+          if (moaviInitFile.volid) ciParts.push(`cicustom=${encodeURIComponent(cicustomFor(moaviInitFile.volid))}`) // MOAVI: 초기 설정 파일
 
           if (ciParts.length > 0) {
             await pveFetch<any>(

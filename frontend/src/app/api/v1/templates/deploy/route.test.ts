@@ -1513,3 +1513,43 @@ describe('POST templates/deploy: API tokens (roadmap#265)', () => {
     expect(blueprintCreateMock.mock.calls[0][0].data.createdBy).toBe('u1')
   })
 })
+
+// MOAVI: 초기 설정 파일 (lib/moavi/cloudInitFile.ts)
+describe('POST templates/deploy: MOAVI cloud-init file', () => {
+  const FILE = 'cephfs:snippets/base.yaml'
+  const body = { ...baseBody, cloudInit: { ciuser: 'ops', initFile: FILE } }
+
+  beforeEach(() => {
+    stubPveFetchForDeploy()
+    const deploy = pveFetchMock.getMockImplementation()!
+    pveFetchMock.mockImplementation(async (conn: any, path: string, opts?: any) => {
+      if (path.endsWith('/storage?content=snippets&enabled=1')) return [{ storage: 'cephfs', shared: 1, active: 1 }]
+      if (path.endsWith('/content?content=snippets')) return [{ volid: FILE }]
+      return deploy(conn, path, opts)
+    })
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', downloadUrl: 'https://img.test/u.qcow2' })
+  })
+
+  it('adds the file as vendor data next to the account of the wizard', async () => {
+    getCurrentTenantIdMock.mockResolvedValue('default')
+    const res = await callRoute(await loadPost(), { body })
+    expect(res.status).toBe(200)
+    await runAfters()
+    const sent = pveFetchMock.mock.calls.map(([, , o]: any) => String(o?.body ?? '')).find(b => b.includes('cicustom='))
+    expect(new URLSearchParams(sent).get('cicustom')).toBe(`vendor=${FILE}`)
+    expect(new URLSearchParams(sent).get('ciuser')).toBe('ops')
+  })
+
+  it('403: a tenant cannot name a file itself, and nothing is created', async () => {
+    const res = await callRoute(await loadPost(), { body })
+    expect(res.status).toBe(403)
+    expect(deploymentCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('400: a file that is not on the node is refused before anything is created', async () => {
+    getCurrentTenantIdMock.mockResolvedValue('default')
+    const res = await callRoute(await loadPost(), { body: { ...body, cloudInit: { initFile: 'cephfs:snippets/gone.yaml' } } })
+    expect(res.status).toBe(400)
+    expect(deploymentCreateMock).not.toHaveBeenCalled()
+  })
+})

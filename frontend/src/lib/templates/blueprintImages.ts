@@ -44,6 +44,7 @@ export interface BlueprintCloudInit {
   ipconfig0: string
   nameserver: string
   searchdomain: string
+  initFile?: string // MOAVI: 초기 설정 파일
 }
 
 /**
@@ -61,6 +62,7 @@ export function hasMeaningfulCloudInit(ci: BlueprintCloudInit): boolean {
   if (ci.sshKeys.trim()) return true
   if (ci.nameserver.trim()) return true
   if (ci.searchdomain.trim()) return true
+  if (ci.initFile?.trim()) return true // MOAVI
   const ip = ci.ipconfig0.trim()
   if (ip && ip !== 'ip=dhcp') return true
   return false

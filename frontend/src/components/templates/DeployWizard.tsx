@@ -56,6 +56,7 @@ import NumericTextField from '@/components/ui/NumericTextField'
 import StorageTypeIcon from '@/components/storage/StorageTypeIcon'
 import DeploymentProgress from './DeploymentProgress'
 import VendorLogo from './VendorLogo'
+import { MoaviInitFilePicker } from '@/components/moavi/deploy/MoaviInitFileField' // MOAVI: 초기 설정 파일
 import IsoNetworkReservation from './IsoNetworkReservation'
 import { useTenant } from '@/contexts/TenantContext'
 import { useNicIdentityPermissions } from '@/hooks/useNicIdentityPermissions'
@@ -273,6 +274,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
   const [useDhcp, setUseDhcp] = useState(false)
   const [nameserver, setNameserver] = useState('')
   const [searchdomain, setSearchdomain] = useState('')
+  const [moaviInitFile, setMoaviInitFile] = useState('') // MOAVI: 초기 설정 파일
 
   // ISO-mode network reservation. Cloud-init can't push ipconfigN to a
   // raw OS installer, so for IPAM-managed VNets we pre-allocate an
@@ -483,6 +485,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
           setIpOverride(parsed.host)
           setNameserver(ci.nameserver || '')
           setSearchdomain(ci.searchdomain || '')
+          setMoaviInitFile(typeof ci.initFile === 'string' ? ci.initFile : '') // MOAVI
         }
       } catch { /* ignore */ }
 
@@ -997,6 +1000,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
             ipconfig0,
             nameserver: nameserver || undefined,
             searchdomain: searchdomain || undefined,
+            initFile: moaviInitFile || undefined, // MOAVI
           }
         })(),
         saveAsBlueprint,
@@ -1042,7 +1046,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
     image, connectionId, node, storage, storageSelectionReady, quotaBlocked, isoStorage, vmid, vmName, cores, sockets, memory,
     diskSize, scsihw, networkModel, networkBridge, vlanTag, fullClusterNet, canEditVlan, cpu, agent,
     bios, machine, tpm, diskBus, vga, ha, canManageHa, haStorageShared, ostypeOverride, isIsoMode, isoNeedsReservation, staticIp, staticMac,
-    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain,
+    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain, moaviInitFile,
     bridges,
     saveAsBlueprint, blueprintName, prefillBlueprint, targetVdcId,
   ])
@@ -2082,6 +2086,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
           placeholder="local.lan"
         />
       </Box>
+      <MoaviInitFilePicker connectionId={connectionId} node={node} canPick={isProvider} value={moaviInitFile} onChange={setMoaviInitFile} />
     </Stack>
     )
   }
