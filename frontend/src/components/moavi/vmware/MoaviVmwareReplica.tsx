@@ -32,7 +32,7 @@ export type Replica = {
   bytesTransferred?: number | null; totalBytes?: number | null; transferSpeed?: string | null
   targetConnectionId: string; targetNode: string; targetStorage: string; targetVmid: number | null; syncIntervalSec: number | null
   startedAt: string; completedAt: string | null; firstCopyAt: string | null; lastSyncAt: string | null; lastSyncBytes: number | null; passes: number
-  lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null
+  lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null; sourceHeld?: boolean
   running: boolean; retryScheduled: boolean; schedule: ReplicaSchedule | null; nextRunAt: string | null; startAt?: string | null
 }
 
@@ -505,6 +505,13 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
               <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'cutover' })} startIcon={<i className='ri-swap-box-line' />} sx={{ textTransform: 'none' }}>{L.cutoverBtn}</Button>
               <Button size='small' color='inherit' disabled={busy} onClick={() => setConfirm({ kind: 'end' })} sx={{ textTransform: 'none' }}>{L.end}</Button>
             </Box>
+          )}
+          {/* MOAVI: 장애 전환은 원본에 손대지 않아 XCP-ng 원본 풀에 기준 스냅샷이 남음 — 원본이 살아나면 풂 */}
+          {ended && can && r.status === 'completed' && r.failover && r.sourceHeld && (
+            <Alert severity='info' sx={{ fontSize: 12 }} data-testid='rep-source-held'
+              action={<Button size='small' color='inherit' disabled={busy} onClick={() => act({ action: 'releaseSource' })} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }} data-testid='rep-release-source'>{ko ? '원본 스냅샷 지우기' : 'Remove source snapshot'}</Button>}>
+              {ko ? '장애 전환은 원본에 손대지 않아, 원본 풀에 복제용 기준 스냅샷이 남아 있습니다. 원본이 다시 연결되면 지우세요.' : 'Failover does not touch the source, so the replication baseline snapshot is still on the source pool. Remove it once the source is reachable again.'}
+            </Alert>
           )}
           {ended && can && <Box><Button size='small' variant='outlined' onClick={() => setStartOpen(true)} sx={{ textTransform: 'none' }}>{L.newReplica}</Button></Box>}
           <ReplicaJobLog jobId={r.id} active={!ended} />

@@ -19,7 +19,7 @@ import { executeSSH, shellEscape } from "@/lib/ssh/exec"
 import type { SshTarget } from "@/lib/ssh/node-endpoint-core"
 import { describeHardwareChanges, isWindowsVm, mapEsxiToPveConfig, withoutVirtioChoices, type PveVmCreateParams } from "../configMapper"
 import { isWindowsXoVm, mapXoToPveConfig } from "../xcpngConfigMapper"
-import { neutralizeXenPvDrivers, xenPvLogLine } from "../xen-pv-drivers"
+import { neutralizeXenPvDrivers, unlockLogLine, unlockWindowsVolume, xenPvLogLine } from "../xen-pv-drivers"
 import { diskDriveOptions } from "../target-overrides"
 import type { AllocatedVolume } from "../pvesm-alloc"
 import { getNodeSshEndpointForMigration } from "../pve-tasks"
@@ -28,9 +28,9 @@ import { attachDisksAndBoot, unmapTargetVolumes } from "./finish"
 import { conversionNotAppliedMessage, convertGuestAtCutover } from "./guest-conversion"
 import { guestNicsFromNets } from "./guest-network"
 import type { WarmMigrationConfig } from "./types"
-import { hasReplicaCopy, isWaitingReplica, REPLICA_HISTORY_KEEP, type ReplicaRun, type ReplicaState } from "./replica-state"
+import { hasReplicaCopy, isWaitingReplica, replicaHoldsSource, REPLICA_HISTORY_KEEP, type ReplicaRun, type ReplicaState } from "./replica-state"
 
-export { hasReplicaCopy, isResumableReplica, type ReplicaDisk, type ReplicaRun, type ReplicaState } from "./replica-state"
+export { hasReplicaCopy, isResumableReplica, replicaHoldsSource, type ReplicaDisk, type ReplicaRun, type ReplicaState } from "./replica-state"
 
 /** job.config.replicaState 를 고침 (다른 키는 그대로 — 주기·변환 선택은 라우트가 같은 config 에 씀) */
 export async function saveReplicaState(prisma: { migrationJob: any }, jobId: string, patch: Partial<ReplicaState>): Promise<void> {
@@ -228,6 +228,11 @@ export async function runReplicaFailover(a: {
     void overrides; void buses
     let bootParams: PveVmCreateParams = pveParams
     let converted = false
+    // MOAVI: 켜진 Windows 에서 복제한 디스크는 NTFS 가 '정상 종료 안 됨' — 전환하는 이 디스크가 이제 운영 디스크이므로 풀고 변환
+    if (c.convertGuest !== false && isWindows && volumes[0]) {
+      const line = unlockLogLine(await unlockWindowsVolume({ connectionId: c.targetConnectionId, nodeIp, disk: volumes[0].devicePath, format: "raw" }))
+      if (line) await appendLog(jobId, line.msg, line.level)
+    }
     if (c.convertGuest !== false) {
       await updateJob(jobId, "cutover", { currentStep: "guest_conversion", progress: 96 })
       const result = await convertGuestAtCutover({
@@ -467,33 +472,42 @@ export async function sweepDeletedReplicaTargets(tenantOf: (job: any) => string 
  * 돌고 있지 않은 XCP-ng 복제를 끝낼 때 원본 풀에 남긴 기준 스냅샷을 지우고, 우리가 켠 CBT 를 끔 (최선을 다해, 실패는 기록만)
  *  VMware 복제는 패스 사이에 스냅샷을 남기지 않으므로 할 일 없음
  */
-export async function releaseReplicaSource(jobId: string, tenantId: string): Promise<void> {
+/** 원본 풀의 기준 스냅샷·CBT 정리 — 다 풀었으면 true (상태에서도 지워 다시 묻지 않음) */
+export async function releaseReplicaSource(jobId: string, tenantId: string): Promise<boolean> {
   const prisma = getTenantPrisma(tenantId)
   const job = await prisma.migrationJob.findUnique({ where: { id: jobId } })
   const c = (job?.config ?? {}) as Record<string, any>
   const st = c.replicaState as ReplicaState | undefined
-  if (!job || st?.engine !== "xcpng" || (!st.baselineSnapshotRef && !st.cbtEnabledRefs?.length)) return
+  if (!job || !st || !replicaHoldsSource(c)) return true
   await registerJob(jobId, prisma)
   try {
     const conn = await prisma.connection.findUnique({ where: { id: c.sourceConnectionId }, select: { baseUrl: true, apiTokenEnc: true, insecureTLS: true } })
-    if (!conn) return
+    if (!conn) return false
     const { xapiLogin, xapiLogout, xapiDestroySnapshot, xapiDisableCbt } = await import("@/lib/xcpng/xapi-client")
     const { splitCreds } = await import("@/lib/xcpng/source")
     const { decryptSecret } = await import("@/lib/crypto/secret")
     const { user, password } = splitCreds(decryptSecret(conn.apiTokenEnc), "root")
     const session = await xapiLogin(conn.baseUrl, user, password, conn.insecureTLS)
+    let snapshotGone = !st.baselineSnapshotRef
     try {
       if (st.baselineSnapshotRef) {
-        await xapiDestroySnapshot(session, st.baselineSnapshotRef)
-          .then(() => appendLog(jobId, "Replica ended: its baseline snapshot was removed from the source pool", "info"))
-          .catch((e: any) => appendLog(jobId, `Replica ended, but its baseline snapshot ${st.baselineSnapshotRef} was not removed (${e?.message || e}); delete it on the pool`, "warn"))
+        snapshotGone = await xapiDestroySnapshot(session, st.baselineSnapshotRef)
+          .then(() => appendLog(jobId, "Replica ended: its baseline snapshot was removed from the source pool", "info")).then(() => true)
+          .catch((e: any) => appendLog(jobId, `Replica ended, but its baseline snapshot ${st.baselineSnapshotRef} was not removed (${e?.message || e}); delete it on the pool`, "warn").then(() => false))
       }
       for (const ref of st.cbtEnabledRefs ?? []) await xapiDisableCbt(session, ref).catch(() => {})
     } finally {
       await xapiLogout(session).catch(() => {})
     }
+    if (snapshotGone) {
+      const fresh = await prisma.migrationJob.findUnique({ where: { id: jobId } })
+      const fc = (fresh?.config ?? {}) as Record<string, any>
+      if (fc.replicaState) await prisma.migrationJob.update({ where: { id: jobId }, data: { config: { ...fc, replicaState: { ...fc.replicaState, baselineSnapshotRef: undefined, cbtEnabledRefs: [] } } } })
+    }
+    return snapshotGone
   } catch (e: any) {
     await appendLog(jobId, `Replica ended, but the source pool was not reached to remove its baseline snapshot (${e?.message || e})`, "warn").catch(() => {})
+    return false
   } finally {
     unregisterJob(jobId)
   }

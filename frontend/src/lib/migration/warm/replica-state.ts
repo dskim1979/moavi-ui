@@ -46,3 +46,9 @@ export function isWaitingReplica(config: unknown): boolean {
   const c = config as Record<string, any> | null
   return !!c && c.replica === true && !hasReplicaCopy(c) && typeof c.replicaStartAt === "string" && Number.isFinite(Date.parse(c.replicaStartAt))
 }
+
+/** XCP-ng 복제가 원본 풀에 기준 스냅샷이나 우리가 켠 CBT 를 아직 남겨 두었는지 (장애 전환 뒤 '원본 스냅샷 지우기') */
+export function replicaHoldsSource(config: unknown): boolean {
+  const st = (config as Record<string, any> | null | undefined)?.replicaState as ReplicaState | undefined
+  return st?.engine === "xcpng" && (!!st.baselineSnapshotRef || !!st.cbtEnabledRefs?.length)
+}

@@ -47,7 +47,7 @@
     "lib/migration/warm/xcpng-node-preflight.ts": 1,
     "lib/migration/warm/xcpng-warm-pipeline.ts": 1,
     "lib/migration/xcpng-pipeline.ts": 20,
-    "lib/migration/xen-pv-drivers.ts": 4,
+    "lib/migration/xen-pv-drivers.ts": 5,
     "lib/moavi/bmc/match.ts": 1,
     "lib/moavi/dr/clone.ts": 9,
     "lib/moavi/dr/test-vm.ts": 6,

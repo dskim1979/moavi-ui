@@ -167,6 +167,35 @@ export function xenPvUnlockCommand(disk: string, format: "raw" | "qcow2"): strin
   ].join("; ")
 }
 
+/**
+ * MOAVI: make the Windows volume of a disk writable before the guest conversion
+ * and the identity step. A replica is copied from a running Windows, so its NTFS
+ * is always marked unclean and virt-v2v / virt-customize refuse to write it
+ * ("Read-only file system"). Only for a disk that becomes the guest's own (a DR
+ * test copy, a failed-over replica): Windows checks the disk at its first boot.
+ * Never throws; returns the steps taken (empty when the volume was writable).
+ */
+export async function unlockWindowsVolume(a: { connectionId: string; nodeIp: SshTarget; disk: string; format: "raw" | "qcow2" }): Promise<{ steps: ("hiberfile" | "ntfsfix")[]; writable: boolean | null }> {
+  try {
+    const u = await executeSSH(a.connectionId, a.nodeIp, xenPvUnlockCommand(a.disk, a.format), XEN_PV_TIMEOUT_MS)
+    const out = u.output || ""
+    if (out.includes("XENPV-NOROOT")) return { steps: [], writable: null }
+    const steps = (/XENPV-UNLOCK=(.*)/.exec(out)?.[1] || "").split(/\s+/).filter((s): s is "hiberfile" | "ntfsfix" => s === "hiberfile" || s === "ntfsfix")
+    return { steps, writable: /XENPV-PROBE=0\b/.test(out) }
+  } catch {
+    return { steps: [], writable: null }
+  }
+}
+
+/** Log line for unlockWindowsVolume, null when there is nothing to say. */
+export function unlockLogLine(r: { steps: string[]; writable: boolean | null }): { msg: string; level: "info" | "warn" } | null {
+  if (!r.steps.length) return null
+  const what = r.steps.map(s => (s === "hiberfile" ? "hibernation file removed" : "NTFS journal reset")).join(", ")
+  return r.writable
+    ? { msg: `Windows volume made writable for the conversion (${what}); Windows checks the disk at its first boot`, level: "info" }
+    : { msg: `Windows volume still read-only after ${what}`, level: "warn" }
+}
+
 export interface XenPvNeutralizeResult {
   /** True when the registry was changed. */
   changed: boolean

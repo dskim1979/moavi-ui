@@ -1,5 +1,5 @@
 // MOAVI Proxmox 로 복제 — 작업 하나 다루기
-//  syncNow: 지금 복제 · schedule: 예약 바꾸기 · failover: 장애 시 Proxmox 에서 켜기(원본에 손대지 않음) · cutover: 이관으로 전환(원본 끄고 마지막 차이까지) · end: 복제 끝내기
+//  syncNow: 지금 복제 · schedule: 예약 바꾸기 · failover: 장애 시 Proxmox 에서 켜기(원본에 손대지 않음) · cutover: 이관으로 전환(원본 끄고 마지막 차이까지) · end: 복제 끝내기 · releaseSource: 장애 전환 뒤 원본 기준 스냅샷 풀기
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/replicas/[id]/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { after, NextResponse } from 'next/server'
@@ -13,7 +13,7 @@ import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
 import { cancelWarmMigrationJob, requestCancelRemovesTarget } from '@/lib/migration/warm/warm-pipeline'
 import { requestJobCutover } from '@/lib/migration/warm/request-cutover'
 import { parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
-import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, releaseReplicaSource, removeReplicaTarget, resumeReplicaJob, runReplicaFailover } from '@/lib/migration/warm/replica'
+import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, releaseReplicaSource, replicaHoldsSource, removeReplicaTarget, resumeReplicaJob, runReplicaFailover } from '@/lib/migration/warm/replica'
 
 export const runtime = 'nodejs'
 
@@ -28,8 +28,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const job = await prisma.migrationJob.findFirst({ where: scopedJobWhere({ id }, await migrateScope()) as any })
   const c = (job?.config ?? {}) as Record<string, any>
   if (!job || c.replica !== true) return NextResponse.json({ error: 'Replica not found' }, { status: 404 })
-  if (!ACTIVE.has(job.status)) return NextResponse.json({ error: `The replica is ${job.status}` }, { status: 409 })
   const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean; schedule?: unknown }
+  // MOAVI: 장애 전환은 원본에 손대지 않으므로 XCP-ng 원본 풀에 기준 스냅샷·CBT 가 남음 — 원본이 살아난 뒤 여기서 풂 (Proxmox 쪽 VM 은 이제 운영이라 건드리지 않음)
+  if (body.action === 'releaseSource') {
+    if (job.status !== 'completed' || !c.replicaFailover) return NextResponse.json({ error: 'Only a replica that was failed over can release its source' }, { status: 409 })
+    if (!replicaHoldsSource(c)) return NextResponse.json({ data: { state: 'released' } })
+    const ok = await releaseReplicaSource(id, tenantId)
+    await auditResource('delete' as any, 'migration', 'replica', id, job.sourceVmName || job.sourceVmId, { action: 'releaseSource', what: 'release source snapshot after failover', ok }).catch(() => {})
+    return ok ? NextResponse.json({ data: { state: 'released' } }) : NextResponse.json({ error: 'The source pool was not reached or the snapshot was not removed — see the replica log' }, { status: 502 })
+  }
+  if (!ACTIVE.has(job.status)) return NextResponse.json({ error: `The replica is ${job.status}` }, { status: 409 })
   // MOAVI: 복제는 Enterprise 이상 (moavi_replica) — 라이선스가 내려가도 '복제 끝내기' 는 됨 (원본·예비본 정리)
   //  '이관으로 전환' 은 서비스를 옮기는 것이라 이관 라이선스(Standard 이상)로도 됨
   const need = body.action === 'cutover' ? Features.VMWARE_MIGRATION : Features.MOAVI_REPLICA

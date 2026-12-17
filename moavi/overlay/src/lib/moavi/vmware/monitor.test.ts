@@ -15,6 +15,12 @@ describe('vmware monitor parsing', () => {
     expect(h).toMatchObject({ mor: 'host-10', name: 'esxi-01', cluster: 'Prod', status: 'warn', cpuUsedMhz: 20000, cpuTotalMhz: 40000, memUsedBytes: 1024 ** 3, memTotalBytes: 4 * 1024 ** 3, maintenance: false })
   })
 
+  it('shows a standalone ESXi (gray) that is connected and on as ok, a disconnected one as unknown', () => {
+    const host = (conn: string) => toHost(parseObjects(`<objects><obj type="HostSystem">ha-host</obj>${prop('name', 'esxi')}${prop('runtime.connectionState', conn)}${prop('runtime.powerState', 'poweredOn')}${prop('summary.overallStatus', 'gray')}</objects>`)[0], new Map())
+    expect(host('connected').status).toBe('ok')
+    expect(host('disconnected').status).toBe('unknown')
+  })
+
   it('reads a vm and a datastore with its hosts', () => {
     const vm = toVm(parseObjects(`<objects><obj type="VirtualMachine">vm-1</obj>${prop('name', 'a &amp; b')}${prop('runtime.host', 'host-10')}${prop('summary.quickStats.overallCpuUsage', '500')}${prop('summary.runtime.maxCpuUsage', '2000')}</objects>`)[0])
     expect(vm).toMatchObject({ name: 'a & b', host: 'host-10', cpuUsedMhz: 500, cpuMaxMhz: 2000 })
