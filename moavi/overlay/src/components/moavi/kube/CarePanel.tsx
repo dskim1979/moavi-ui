@@ -100,8 +100,8 @@ export default function CarePanel({ cluster, canManage }: PanelProps) {
   const b = builds.data?.find(x => x.clusterId === cluster.id)
   const url = b ? `${BUILDS}/${b.id}` : null
   const idle = b?.status === 'done'
-  // 일이 끝날 때마다 새로 읽음
-  const care = useSWR<Care, ApiError>(url && idle ? [url, b?.startedAt] : null, ([u]: [string]) => api<Care>(u), once)
+  // 일이 도는 동안에는 노드가 하나씩 바뀌는 것이 보이게 10초마다, 끝나면 한 번 더 읽음
+  const care = useSWR<Care, ApiError>(url ? [url, b?.startedAt, idle] : null, ([u]: [string]) => api<Care>(u), { ...once, keepPreviousData: true, refreshInterval: b?.status === 'running' ? 10_000 : 0 })
   const shots = useSWR<Snapshot[], ApiError>(url && idle ? [url, 'snapshots', b?.startedAt] : null, ([u]: [string]) => api<Snapshot[]>(`${u}?snapshots=1`), once)
   const [to, setTo] = useState('')
   const [open, setOpen] = useState<null | { what: 'upgrade' | 'backup' | 'now' } | { what: 'remove' | 'restore' | 'get'; name: string }>(null)
