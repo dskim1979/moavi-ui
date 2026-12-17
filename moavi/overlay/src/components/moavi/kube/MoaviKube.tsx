@@ -40,6 +40,9 @@ const GROUPS: [string, string, string[]][] = [
   ['현황', 'Status', ['overview', 'topology', 'placement', 'metrics']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['backup', 'cost', 'access']], ['보안', 'Security', ['security']], ['설정', 'Settings', ['settings']],
 ]
 
+/** 어두운 화면: 바탕 없는 단추의 파란 글씨를 읽을 수 있게 */
+const LINKS = { '[data-dark] & .MuiButton-text.MuiButton-colorPrimary, [data-dark] & .MuiButton-outlined.MuiButton-colorPrimary': { color: '#7DB4FF' } }
+
 function Marks({ c }: { c: Cluster }) {
   const t = useT()
 
@@ -129,7 +132,7 @@ export default function MoaviKube() {
 
   if (!cluster) {
     return (
-      <Box>
+      <Box sx={LINKS}>
         <Box sx={{ display: 'flex', mb: 4, alignItems: 'center' }}><Box sx={{ flex: 1 }}>{!!data?.length && <Tabs value={screen} onChange={(_, v) => setScreen(v)}><Tab value='dashboard' label={t('대시보드', 'Dashboard')} /><Tab value='clusters' label={t('클러스터', 'Clusters')} /><Tab value='apps' label={t('앱 현황', 'Apps')} /></Tabs>}</Box>{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
         <BuildProgress builds={builds.data ?? []} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} />
         <Loading on={isLoading} />
@@ -159,7 +162,7 @@ export default function MoaviKube() {
   const build = builds.data?.find(b => b.clusterId === cluster.id)
 
   return (
-    <Box>
+    <Box sx={LINKS}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
         <Button size='small' startIcon={<i className='ri-arrow-left-line' />} onClick={() => go(null)}>{t('모든 클러스터', 'All clusters')}</Button>
         <TextField select size='small' value={cluster.id} onChange={e => go(e.target.value, tab[0])} sx={{ minWidth: 200 }} slotProps={{ htmlInput: { 'aria-label': t('클러스터', 'Cluster') } }}>{data!.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}</TextField>

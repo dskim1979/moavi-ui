@@ -35,7 +35,7 @@ function Kpi({ icon, from, to, label, value, of, note, alarm }: { icon: string; 
       <Box sx={{ minWidth: 0 }}>
         <Typography variant='body2' color='text.secondary' noWrap>{label}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}><Box component='span' sx={{ fontSize: 28, lineHeight: 1.15, fontWeight: 700, color: 'text.primary' }}>{value.toLocaleString()}</Box>{of !== undefined && <Typography component='span' color='text.secondary'>/ {of.toLocaleString()}</Typography>}</Box>
-        {note && <Typography variant='caption' noWrap component='div' sx={alarm ? BAD_TEXT : { color: 'text.secondary' }}>{note}</Typography>}
+        {note && <Typography variant='caption' noWrap component='div' sx={{ display: 'block', ...(alarm ? BAD_TEXT : { color: 'text.secondary' }) }}>{note}</Typography>}
       </Box>
     </Box>
   )
@@ -52,7 +52,7 @@ function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean
         <AreaChart data={points.map(([at, v]) => ({ at, v }))} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
           <defs><linearGradient id={`moavi-kube-${color.slice(1)}`} x1='0' y1='0' x2='0' y2='1'><stop offset='0' stopColor={color} stopOpacity={0.45} /><stop offset='1' stopColor={color} stopOpacity={0.02} /></linearGradient></defs>
           <CartesianGrid vertical={false} strokeOpacity={0.18} />
-          <XAxis dataKey='at' type='number' domain={['dataMin', 'dataMax']} tickFormatter={v => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} minTickGap={50} fontSize={11} tick={{ fill: '#8a98b3' }} tickLine={false} axisLine={false} />
+          <XAxis dataKey='at' type='number' domain={['dataMin', 'dataMax']} tickFormatter={v => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false, ...(points[points.length - 1][0] - points[0][0] < 600_000 ? { second: '2-digit' } : {}) })} minTickGap={50} fontSize={11} tick={{ fill: '#8a98b3' }} tickLine={false} axisLine={false} />
           <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={v => `${v}%`} width={42} fontSize={11} tick={{ fill: '#8a98b3' }} tickLine={false} axisLine={false} />
           <ChartTooltip labelFormatter={v => new Date(Number(v)).toLocaleString()} formatter={(v: any) => [`${Number(v).toFixed(1)}%`, label]} contentStyle={{ background: 'var(--mui-palette-background-paper, #fff)', color: 'inherit', borderRadius: 8 }} />
           <Area type='monotone' dataKey='v' stroke={color} strokeWidth={2} fill={`url(#moavi-kube-${color.slice(1)})`} isAnimationActive={false} />
@@ -87,7 +87,7 @@ function AppMap({ c, s, go, max }: { c: DashCluster; s: DashState; go: Go; max: 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3, maxHeight: max, overflow: 'auto' }}>
         {[...spaces].map(([ns, apps]) => (
           <Box key={ns} sx={{ flex: '1 1 auto', maxWidth: '100%', borderRadius: 2, p: 3, bgcolor: 'action.hover' }}>
-            <Typography variant='caption' fontWeight={700} component='h3' sx={{ mb: 2, color: 'text.secondary' }}>{ns}</Typography>
+            <Typography variant='caption' fontWeight={700} component='h3' sx={{ display: 'block', mb: 2, color: 'text.secondary' }}>{ns}</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
               {apps.map(a => {
                 const cells = [...Array(a.bad).fill(false), ...Array(a.ok).fill(true)] as boolean[]
@@ -116,7 +116,7 @@ function AppMap({ c, s, go, max }: { c: DashCluster; s: DashState; go: Go; max: 
 
 const Line = ({ level, title, sub, right, onClick }: { level: string; title: string; sub: ReactNode; right?: string; onClick: () => void }) => (
   <Box component='button' type='button' onClick={onClick} sx={{ display: 'flex', gap: 3, alignItems: 'center', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', bgcolor: 'transparent', border: 0, borderLeft: 3, borderColor: level === 'bad' ? 'error.main' : 'warning.main', borderRadius: 1, px: 3, py: 2, cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}>
-    <Box sx={{ minWidth: 0, flex: 1 }}><Typography variant='body2' fontWeight={600} noWrap color='text.primary'>{title}</Typography><Typography variant='caption' color='text.secondary' noWrap component='div'>{sub}</Typography></Box>
+    <Box sx={{ minWidth: 0, flex: 1 }}><Typography variant='body2' fontWeight={600} noWrap color='text.primary'>{title}</Typography><Typography variant='caption' color='text.secondary' noWrap component='div' sx={{ display: 'block' }}>{sub}</Typography></Box>
     {right && <Typography variant='caption' color='text.secondary' sx={{ flexShrink: 0 }}>{right}</Typography>}
   </Box>
 )

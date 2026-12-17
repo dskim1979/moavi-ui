@@ -57,7 +57,7 @@ export default function FleetApps({ canManage, onOpen }: { canManage: boolean; o
                 return (
                   <TableCell key={c.id} sx={{ minWidth: 170, verticalAlign: 'top' }}>
                     <Button size='small' sx={{ p: 0, minWidth: 0, fontWeight: 700, textTransform: 'none' }} onClick={() => onOpen(c.id)}>{c.name}</Button>
-                    <Typography variant='caption' color='text.secondary' component='div'>{c.state === 'down' ? t('연결할 수 없음', 'Not reachable') : c.state === 'denied' ? t('앱을 볼 권한이 없음', 'Apps may not be read') : missing.length ? t(`운영 기본 ${SETS[0].charts.length - missing.length}/${SETS[0].charts.length}`, `Operations ${SETS[0].charts.length - missing.length}/${SETS[0].charts.length}`) : t('운영 기본을 갖춤', 'Operations complete')}</Typography>
+                    <Typography variant='caption' color='text.secondary' component='div' sx={{ display: 'block' }}>{c.state === 'down' ? t('연결할 수 없음', 'Not reachable') : c.state === 'denied' ? t('앱을 볼 권한이 없음', 'Apps may not be read') : missing.length ? t(`운영 기본 ${SETS[0].charts.length - missing.length}/${SETS[0].charts.length}`, `Operations ${SETS[0].charts.length - missing.length}/${SETS[0].charts.length}`) : t('운영 기본을 갖춤', 'Operations complete')}</Typography>
                     {canManage && !c.readOnly && c.state === 'ok' && missing.length > 0 && <Button size='small' variant='outlined' sx={{ mt: 1 }} aria-label={t(`${c.name} 빠진 앱 설치`, `Install what ${c.name} lacks`)} onClick={() => setFix({ id: c.id, installed: c.apps.filter(a => a.status === 'deployed').map(a => a.chart), start: missing })}>{t('빠진 앱 설치', 'Install missing')}</Button>}
                   </TableCell>
                 )

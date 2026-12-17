@@ -105,7 +105,7 @@ export function SetPicker({ value: c, installed, onChange }: { value: Choice; in
                   {has ? <Chip size='small' color='success' label={t('설치됨', 'Installed')} /> : <Typography variant='caption' color='text.secondary'>{a.version}</Typography>}
                 </Box>
                 {on && !has && (a.needs || asksOf(a).length > 0) && <Box sx={{ ml: { xs: 0, sm: 22 }, mt: 2, display: 'grid', gap: 3 }}>
-                  {a.needs && <Typography variant='body2' color='text.secondary'><i className='ri-information-line' aria-hidden /> {t(...a.needs)}</Typography>}
+                  {a.needs && <Typography variant='body2' color='text.secondary'><i className='ri-information-line' aria-hidden style={{ fontSize: 15, verticalAlign: 'text-bottom' }} /> {t(...a.needs)}</Typography>}
                   <AskFields app={a} asks={asksOf(a)} answers={c.answers[a.chart] ?? {}} onChange={v => onChange({ ...c, answers: { ...c.answers, [a.chart]: v } })} />
                 </Box>}
               </Box>
@@ -166,7 +166,7 @@ export default function AppSetDialog({ id, installed, start, onClose, onStarted 
               </Box>)}
             </Box>
             {sum.warns.length > 0 && <Alert severity='warning'><Typography variant='subtitle2'>{t('알고 설치하세요', 'Know before you install')}</Typography>{sum.warns.map(w => <Typography key={w} variant='body2'>{w}</Typography>)}</Alert>}
-            {rows.some(r => r.checked === false) && <Alert severity='info'>{t('새 자원 종류를 함께 가져오는 앱은, 클러스터가 모두 받아들이는지 설치할 때 확인됩니다', 'For apps that bring their own resource kinds, whether the cluster accepts everything is known when they are installed')}: {rows.filter(r => r.checked === false).map(r => appOf(r.chart)?.product).join(', ')}</Alert>}
+            {rows.some(r => r.checked === false) && <Alert severity='info' sx={{ '& .MuiAlert-message': { color: 'text.primary' } }}>{t('새 자원 종류를 함께 가져오는 앱은, 클러스터가 모두 받아들이는지 설치할 때 확인됩니다', 'For apps that bring their own resource kinds, whether the cluster accepts everything is known when they are installed')}: {rows.filter(r => r.checked === false).map(r => appOf(r.chart)?.product).join(', ')}</Alert>}
             <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>{list(t('밖에서 들어오는 길', 'Open to the outside'), sum.open)}{list(t('저장 공간', 'Storage'), sum.disks)}</Box>
             <Typography variant='body2' color='text.secondary'>{t(`이미지 ${sum.images}개를 내려받습니다. 창을 닫아도 계속 진행됩니다.`, `${sum.images} images will be fetched. It goes on if you close this window.`)}</Typography>
           </Box>
