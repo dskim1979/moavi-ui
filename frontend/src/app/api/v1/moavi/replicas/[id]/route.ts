@@ -3,6 +3,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/replicas/[id]/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { after, NextResponse } from 'next/server'
+import { withAudit } from '@/lib/audit/withAudit'
 
 import { getCurrentTenantId, getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
@@ -19,7 +20,7 @@ export const runtime = 'nodejs'
 
 const ACTIVE = new Set(['pending', 'planning', 'enabling_cbt', 'preparing_disks', 'full_copy', 'delta_sync', 'awaiting_cutover'])
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePost(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const denied = await checkPermission(PERMISSIONS.VM_MIGRATE)
   if (denied) return denied
   const { id } = await params
@@ -109,3 +110,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ error: 'unknown action' }, { status: 400 })
   }
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const POST = withAudit({ category: 'migration', resourceType: 'replica', resourceParam: 'id' }, handlePost)

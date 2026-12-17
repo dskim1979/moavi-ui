@@ -9,6 +9,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from 'next/server'
+import { withAudit } from '@/lib/audit/withAudit'
 import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth/config'
@@ -286,7 +287,7 @@ export async function GET(req: Request) {
   })
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const denied = await checkPermission(PERMISSIONS.VM_MIGRATE)
   if (denied) return denied
   const body = (await req.json().catch(() => ({}))) as Record<string, any>
@@ -486,3 +487,6 @@ export async function POST(req: Request) {
     return bad(String(e?.message || e), 409)
   }
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const POST = withAudit({ category: 'replication', resourceType: 'moavi_dr' }, handlePost)
