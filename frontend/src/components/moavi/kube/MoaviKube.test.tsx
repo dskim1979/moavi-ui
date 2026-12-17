@@ -185,6 +185,6 @@ describe('MoaviKube', () => {
   it('groups the screens, and opens the first one of a group', async () => {
     open('cluster=k1&tab=overview')
     fireEvent.click(await screen.findByRole('tab', { name: '운영' }))
-    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('tab=backup'))
+    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('tab=storage'))
   })
 })

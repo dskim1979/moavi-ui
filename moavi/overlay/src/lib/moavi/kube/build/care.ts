@@ -23,6 +23,9 @@ export const snapshotName = (why: string) => `moavi-${why}`.replace(/[^A-Za-z0-9
 export interface LiveNode { name: string; ready: boolean; version: string }
 export const liveNodes = async (k: Kube): Promise<LiveNode[]> => ((await kube<any>(k, "/api/v1/nodes?limit=500")).items ?? []).map((n: any) => ({ name: n.metadata.name, ready: (n.status?.conditions ?? []).some((c: any) => c.type === "Ready" && c.status === "True"), version: String(n.status?.nodeInfo?.kubeletVersion ?? "") }))
 
+/** 아직 이 노드에 붙어 있는 디스크: 떼기 전에 VM 을 지우면 다른 노드에서 한참 쓸 수 없음 */
+const attachedTo = async (k: Kube, node: string): Promise<string[]> => ((await kube<any>(k, "/apis/storage.k8s.io/v1/volumeattachments?limit=500")).items ?? []).filter((a: any) => a.spec?.nodeName === node).map((a: any) => String(a.spec.source?.persistentVolumeName ?? a.metadata.name))
+
 /** 올려도 되는지. 문제가 없으면 null */
 export function upgradeProblem(nodes: LiveNode[], to: string): BuildError | null {
   const down = nodes.find(n => !n.ready)
@@ -130,9 +133,10 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
           const r = await drain(k, { name: n.name, force: job.force })
           if (r.needsForce) throw new BuildError("drainForce", r.blocked.map(x => x.pod).slice(0, 8).join(", "), n.name)
           // 꺼진 노드는 파드가 지워졌다고 알려 줄 수 없음: 노드를 빼면 쿠버네티스가 치움
-          if (r.done || !live.ready) return
+          const attached = live.ready && r.done ? await attachedTo(k, n.name) : []
+          if ((r.done && !attached.length) || !live.ready) return
           if (takenOver) throw new BuildError("takenOver")
-          if (Date.now() > until) throw new BuildError("drain", r.waiting.map(w => `${w.pod} (${w.why})`).slice(0, 8).join(", "), n.name)
+          if (Date.now() > until) throw new BuildError("drain", [...r.waiting.map(w => `${w.pod} (${w.why})`), ...attached].slice(0, 8).join(", "), n.name)
           await sleep(6000)
         }
       })

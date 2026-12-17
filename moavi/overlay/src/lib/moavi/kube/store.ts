@@ -13,6 +13,23 @@ import type { Rates } from "./views"
 const KEY = "moavi_kube_clusters"
 export const MAX_CLUSTERS = 100
 
+/** 앱의 데이터를 Proxmox 저장소에 두는 연결 (storage.ts). 토큰은 여기에 없음 */
+export interface StorageLink {
+  connectionId: string
+  url: string
+  region: string
+  user: string
+  /** 디스크 이름에 붙는 VM 번호 */
+  owner: number
+  doing: "setup" | "sync" | "remove"
+  status: "running" | "done" | "failed"
+  step: string
+  error?: { code: string; text: string }
+  want?: { classes: { name: string; storage: string; fs: "ext4" | "xfs"; keep: boolean }[]; makeDefault: string | null }
+  startedAt: string
+  runId: string
+  beat: number
+}
 export interface KubeCluster {
   id: string
   name: string
@@ -28,14 +45,15 @@ export interface KubeCluster {
   notify?: { mail: boolean; event: boolean }
   /** MOAVI 로 설치한 Helm 앱('네임스페이스/이름')의 차트를 가져온 곳: 버전을 올릴 때 다시 씀. 파일로 올린 것은 빈 값 */
   charts?: Record<string, { url: string; chart?: string }>
+  storage?: StorageLink
   secret: string
   createdAt: string
 }
 /** 단가를 정하지 않으면 0: 실제와 다른 금액을 지어내지 않음 */
 export const DEFAULT_RATES: Rates = { cpuHour: 0, memGbHour: 0, storageGbMonth: 0, currency: "KRW" }
-export type KubeClusterPublic = Omit<KubeCluster, "secret">
+export type KubeClusterPublic = Omit<KubeCluster, "secret" | "storage">
 
-export const publicCluster = ({ secret: _secret, ...rest }: KubeCluster): KubeClusterPublic => rest
+export const publicCluster = ({ secret: _secret, storage: _storage, ...rest }: KubeCluster): KubeClusterPublic => rest
 
 async function read(tenantId: string, db: Pick<typeof prisma, "setting"> = prisma): Promise<KubeCluster[]> {
   // getSetting 은 없으면 기본 테넌트 값을 물려줌: 고객에게 제공자 클러스터가 보이면 안 되므로 직접 읽음
@@ -94,6 +112,18 @@ export async function rememberChart(tenantId: string, id: string, release: strin
   await change(tenantId, list => ({
     list: list.map(c => { if (c.id !== id) return c; const { [release]: _old, ...rest } = c.charts ?? {}; return { ...c, charts: source ? { ...rest, [release]: source } : rest } }), result: null,
   }))
+}
+
+/** 저장소 연결의 기록을 고침. null 이면 지움 */
+export async function editStorage(tenantId: string, id: string, edit: (l: StorageLink | undefined) => StorageLink | null): Promise<void> {
+  await change(tenantId, list => {
+    const cur = list.find(c => c.id === id)
+    if (!cur) throw new KubeStoreError("missing")
+    const { storage: old, ...rest } = cur
+    const next = edit(old)
+
+    return { list: list.map(c => (c.id === id ? { ...rest, ...(next ? { storage: next } : {}) } : c)), result: null }
+  })
 }
 
 export async function removeCluster(tenantId: string, id: string): Promise<KubeCluster | null> {

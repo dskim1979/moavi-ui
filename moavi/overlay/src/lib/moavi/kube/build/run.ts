@@ -173,6 +173,8 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
       if (r) apps = () => runSet(tenantId, r.clusterId, r.runId)
     }
     await save(x => ({ ...x, status: "done", clusterId, ...(wanted ? { secret: sealSecret(kept) } : {}) }))
+    // 새 노드에도 저장소를 쓸 수 있게. 안 되더라도 노드는 다 더한 것: 저장소 화면에서 다시 맞출 수 있음
+    if (registered) await import("../storage").then(m => m.syncAfterNodes(tenantId, clusterId!)).catch(() => undefined)
     await audit({ action: registered ? "update" : "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: clusterId, resourceName: v.name, details: { built: true, version: b.version, nodes: v.nodes.length }, status: "success" })
   } catch (e) {
     if (e instanceof BuildError && e.code === "takenOver") return
