@@ -159,10 +159,10 @@ export async function verifyHostKey(host: string, port: number, key: Uint8Array)
 /** Human-readable refusal, the text every SSH caller surfaces. */
 export function hostKeyRefusalMessage(r: HostKeyRefusal): string {
   if (r.state === "mismatch") {
-    return `SSH host key of ${r.endpoint} changed: it presented ${r.keyType} ${r.fingerprint}, which is not the trusted key. Refusing to connect. If the host was reinstalled, confirm the new key in Settings > SSH commands > Host keys, or from the SSH test of the connection.`
+    return `${r.endpoint} 의 SSH 호스트 키가 신뢰한 키와 달라 접속을 막았습니다 (${r.keyType} ${r.fingerprint}). 서버를 다시 설치했다면 지문을 서버에서 확인한 뒤 연결 편집 > SSH 탭 > 'SSH 연결 테스트' 에서 새 키를 신뢰하세요. / SSH host key of ${r.endpoint} changed: if the host was reinstalled, trust the new key in the SSH tab of the connection (Test SSH Connection).`
   }
 
-  return `SSH host key of ${r.endpoint} is not confirmed: it presented ${r.keyType} ${r.fingerprint}. Confirm this fingerprint from the SSH test of the connection, or in Settings > SSH commands > Host keys, and retry.`
+  return `${r.endpoint} 의 SSH 호스트 키를 아직 확인하지 않았습니다 (${r.keyType} ${r.fingerprint}). 연결 편집 > SSH 탭 > 'SSH 연결 테스트' 에서 지문을 확인하고 '이 키 신뢰' 를 누른 뒤 다시 하세요. / SSH host key of ${r.endpoint} is not confirmed: trust it in the SSH tab of the connection (Test SSH Connection), then retry.`
 }
 
 // Offered when no key is trusted for the endpoint yet. The orchestrator offers

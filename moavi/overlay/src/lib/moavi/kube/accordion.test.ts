@@ -87,3 +87,11 @@ describe("trends", () => {
     expect(await metrics()).toMatchObject({ series: null, source: null })
   })
 })
+
+describe("overview", () => {
+  it("leaves finished job pods out of the pod count", async () => {
+    const pod = (name: string, phase: string, ready: boolean) => ({ metadata: { name, namespace: "a" }, spec: { containers: [{ name: "c" }] }, status: { phase, containerStatuses: [{ name: "c", ready, state: phase === "Succeeded" ? { terminated: { exitCode: 0, reason: "Completed" } } : { running: {} } }] } })
+    h.answer = p => (p === "/version" ? { gitVersion: "v1" } : p.startsWith("/api/v1/pods") ? { items: [pod("web", "Running", true), pod("slow", "Running", false), pod("job", "Succeeded", false)] } : { items: [] })
+    expect(await VIEWS.overview({ id: "k1", target: { auth: {} } } as any, new URLSearchParams())).toMatchObject({ counts: { pods: 2, running: 1 } })
+  })
+})

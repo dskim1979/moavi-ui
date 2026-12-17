@@ -66,7 +66,7 @@ async function overview(k: Kube) {
   return {
     version: version?.gitVersion ?? "", platform: version?.platform ?? "", metrics: nodeUse.state === "ok" && nodeUse.items.length > 0,
     nodes: nodes.map(n => { const v = nodeView(n); const u = use.get(v.name); return { ...v, asked: asked.get(v.name) ?? { cpu: 0, memory: 0, pods: 0 }, used: u ? { cpu: quantity(u.cpu), memory: quantity(u.memory) } : null } }),
-    counts: { namespaces: namespaces.length, pods: pods.length, running: pods.filter(p => podView(p).level === "ok").length, workloads: work.filter(w => w.kind !== "Job").length, volumes: pvcs.length },
+    counts: { namespaces: namespaces.length, pods: pods.filter(p => podView(p).level !== "idle").length, running: pods.filter(p => podView(p).level === "ok").length, workloads: work.filter(w => w.kind !== "Job").length, volumes: pvcs.length },
     problems: findProblems({ nodes, pods, workloads: work, pvcs }).slice(0, 200), accessExpires: clientCert?.notAfter ?? null,
   }
 }

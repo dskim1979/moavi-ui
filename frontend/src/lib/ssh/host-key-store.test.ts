@@ -357,7 +357,7 @@ describe('makeHostVerifier', () => {
 describe('hostKeyRefusalMessage', () => {
   it('tells a changed key from an unconfirmed one and names the way out', () => {
     const base = { endpoint: 'pve1:22', keyType: 'ssh-ed25519', fingerprint: 'SHA256:x' }
-    expect(hostKeyRefusalMessage({ ...base, state: 'mismatch' })).toMatch(/changed.*Host keys/)
-    expect(hostKeyRefusalMessage({ ...base, state: 'unconfirmed' })).toMatch(/not confirmed.*SSH test/)
+    expect(hostKeyRefusalMessage({ ...base, state: 'mismatch' })).toMatch(/SSH 연결 테스트.*host key of pve1:22 changed/)
+    expect(hostKeyRefusalMessage({ ...base, state: 'unconfirmed' })).toMatch(/SSH 연결 테스트.*host key of pve1:22 is not confirmed/)
   })
 })

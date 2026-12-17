@@ -186,7 +186,15 @@ if [ "${UNINSTALL:-false}" = "true" ]; then
         [ "$answer" = "MOAVI 제거" ] || { echo "  취소했습니다"; exit 1; }
     fi
     cd "$INSTALL_DIR"
-    docker compose down -v --remove-orphans 2>&1 | tail -3 || true
+    # 볼륨은 external 이라 down -v 로 지워지지 않음 — 이름을 먼저 얻어 두고 직접 지움
+    volumes=$(docker compose config 2>/dev/null | sed -n '/^volumes:/,/^[a-z]/ s/^    name: //p')
+    [ -n "$volumes" ] || log_error "지울 데이터 볼륨을 알아내지 못했습니다 — 아무것도 지우지 않았습니다 (확인: cd $INSTALL_DIR && docker compose config)"
+    docker compose down --remove-orphans 2>&1 | tail -3 || true
+    left=""
+    for vol in $volumes; do
+        docker volume inspect "$vol" > /dev/null 2>&1 || continue
+        if docker volume rm "$vol" > /dev/null 2>&1; then echo "  볼륨 지움: $vol"; else left="$left $vol"; fi
+    done
     for f in keys/kek keys/kek.* .env .env.bak.* .env.before-ha proxy/ssl/*.key; do
         [ -f "$f" ] || continue
         shred -u -n 3 "$f" 2>/dev/null || rm -f "$f"
@@ -195,6 +203,11 @@ if [ "${UNINSTALL:-false}" = "true" ]; then
     cd /
     rm -rf "$INSTALL_DIR"
     rm -f /usr/local/bin/moavi-keys /usr/local/bin/moavi-support
+    if [ -n "$left" ]; then
+        echo -e "${RED}${BOLD}  지우지 못한 데이터 볼륨이 남아 있습니다:${NC}$left"
+        echo "  쓰는 컨테이너를 멈춘 뒤 지우세요: sudo docker volume rm$left"
+        exit 1
+    fi
     echo -e "${GREEN}  MOAVI 를 제거했습니다.${NC} 이미지는 남아 있습니다 (지우려면: docker image prune -a)"
     echo "  메모리의 키가 스왑으로 넘어갔을 수 있으면 스왑도 비우세요: sudo swapoff -a && sudo swapon -a"
     exit 0

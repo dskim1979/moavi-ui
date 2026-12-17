@@ -402,6 +402,17 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
     setVlanTag('')
     // Provider-owned by default; a retry restores its vDC below.
     setTargetVdcId('')
+    // MOAVI: 앞 VM 의 초기 설정을 물려받지 않게 비움 (청사진 값은 아래에서 채움)
+    setCiuser('')
+    setCipassword('')
+    setSshKeys('')
+    setIpOverride('')
+    setManualIpCidr('')
+    setManualGateway('')
+    setUseDhcp(false)
+    setNameserver('')
+    setSearchdomain('')
+    setMoaviInitFile('')
 
     if (image) {
       setCores(image.recommendedCores)
@@ -1046,7 +1057,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
     image, connectionId, node, storage, storageSelectionReady, quotaBlocked, isoStorage, vmid, vmName, cores, sockets, memory,
     diskSize, scsihw, networkModel, networkBridge, vlanTag, fullClusterNet, canEditVlan, cpu, agent,
     bios, machine, tpm, diskBus, vga, ha, canManageHa, haStorageShared, ostypeOverride, isIsoMode, isoNeedsReservation, staticIp, staticMac,
-    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain, moaviInitFile,
+    ciuser, cipassword, sshKeys, ipOverride, manualIpCidr, manualGateway, useDhcp, nameserver, searchdomain, moaviInitFile,
     bridges,
     saveAsBlueprint, blueprintName, prefillBlueprint, targetVdcId,
   ])

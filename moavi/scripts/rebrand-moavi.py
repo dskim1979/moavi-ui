@@ -4883,9 +4883,31 @@ _lit("src/components/templates/DeployWizard.tsx", [
      "            searchdomain: searchdomain || undefined,\n            initFile: moaviInitFile || undefined, // MOAVI\n          }\n", "initFile: moaviInitFile || undefined"),
     ("    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain,\n    bridges,\n",
      "    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain, moaviInitFile,\n    bridges,\n", "searchdomain, moaviInitFile,"),
+    # 마지막에 고친 IP·게이트웨이·DHCP 가 빠진 채 배포되던 것 (다른 VM 과 주소가 겹침)
+    ("ipOverride, nameserver, searchdomain, moaviInitFile,\n",
+     "ipOverride, manualIpCidr, manualGateway, useDhcp, nameserver, searchdomain, moaviInitFile,\n", "ipOverride, manualIpCidr, manualGateway, useDhcp, nameserver"),
+    # 창을 다시 열면 앞 VM 의 계정·비밀번호·키·주소가 남아 있던 것
+    ("    setTargetVdcId('')\n\n    if (image) {\n",
+     "    setTargetVdcId('')\n"
+     "    // MOAVI: 앞 VM 의 초기 설정을 물려받지 않게 비움 (청사진 값은 아래에서 채움)\n"
+     "    setCiuser('')\n    setCipassword('')\n    setSshKeys('')\n    setIpOverride('')\n    setManualIpCidr('')\n    setManualGateway('')\n    setUseDhcp(false)\n"
+     "    setNameserver('')\n    setSearchdomain('')\n    setMoaviInitFile('')\n"
+     "\n    if (image) {\n", "앞 VM 의 초기 설정을 물려받지 않게"),
     ("          placeholder=\"local.lan\"\n        />\n      </Box>\n    </Stack>\n",
      "          placeholder=\"local.lan\"\n        />\n      </Box>\n"
      "      <MoaviInitFilePicker connectionId={connectionId} node={node} canPick={isProvider} value={moaviInitFile} onChange={setMoaviInitFile} />\n    </Stack>\n", "<MoaviInitFilePicker "),
+])
+# SSH 호스트 키 안내: 숨긴 메뉴(Settings > SSH commands) 대신 실제 화면을 한국어로.
+# 영어 문장의 "host key of … changed / is not confirmed" 는 화면이 알아보는 말이라 그대로 둠 (hostKeyMismatch.ts)
+_lit("src/lib/ssh/host-key-store.ts", [
+    ("    return `SSH host key of ${r.endpoint} changed: it presented ${r.keyType} ${r.fingerprint}, which is not the trusted key. Refusing to connect. If the host was reinstalled, confirm the new key in Settings > SSH commands > Host keys, or from the SSH test of the connection.`\n",
+     "    return `${r.endpoint} 의 SSH 호스트 키가 신뢰한 키와 달라 접속을 막았습니다 (${r.keyType} ${r.fingerprint}). 서버를 다시 설치했다면 지문을 서버에서 확인한 뒤 연결 편집 > SSH 탭 > 'SSH 연결 테스트' 에서 새 키를 신뢰하세요. / SSH host key of ${r.endpoint} changed: if the host was reinstalled, trust the new key in the SSH tab of the connection (Test SSH Connection).`\n", "신뢰한 키와 달라 접속을"),
+    ("  return `SSH host key of ${r.endpoint} is not confirmed: it presented ${r.keyType} ${r.fingerprint}. Confirm this fingerprint from the SSH test of the connection, or in Settings > SSH commands > Host keys, and retry.`\n",
+     "  return `${r.endpoint} 의 SSH 호스트 키를 아직 확인하지 않았습니다 (${r.keyType} ${r.fingerprint}). 연결 편집 > SSH 탭 > 'SSH 연결 테스트' 에서 지문을 확인하고 '이 키 신뢰' 를 누른 뒤 다시 하세요. / SSH host key of ${r.endpoint} is not confirmed: trust it in the SSH tab of the connection (Test SSH Connection), then retry.`\n", "SSH 호스트 키를 아직"),
+])
+_lit("src/lib/ssh/host-key-store.test.ts", [
+    ("toMatch(/changed.*Host keys/)", "toMatch(/SSH 연결 테스트.*host key of pve1:22 changed/)", "host key of pve1:22 changed"),
+    ("toMatch(/not confirmed.*SSH test/)", "toMatch(/SSH 연결 테스트.*host key of pve1:22 is not confirmed/)", "host key of pve1:22 is not confirmed"),
 ])
 _lit("src/components/templates/CreateBlueprintDialog.tsx", [
     ("import VendorLogo from './VendorLogo'\n",
