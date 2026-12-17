@@ -4803,6 +4803,23 @@ patch(FE / "start.js", [
 ])
 # ==== MOAVI-BANNER-END ====
 
+# ==== MOAVI-FIX-FROM-1.2 ====
+# VM 배포 창: 마지막에 고친 IP·게이트웨이·DHCP 가 빠진 채 배포되던 것, 창을 다시 열면 앞 VM 의 계정·비밀번호·키·주소가 남던 것 (1.2.x 0d3aa78a2 에서)
+patch(FE / "src/components/templates/DeployWizard.tsx", [
+    (re.escape("    setTargetVdcId('')\n\n    if (image) {\n"), "    setTargetVdcId('')\n    // MOAVI: 앞 VM 의 초기 설정을 물려받지 않게 비움 (청사진 값은 아래에서 채움)\n    setCiuser('')\n    setCipassword('')\n    setSshKeys('')\n    setIpOverride('')\n    setManualIpCidr('')\n    setManualGateway('')\n    setUseDhcp(false)\n    setNameserver('')\n    setSearchdomain('')\n\n    if (image) {\n", "앞 VM 의 초기 설정을 물려받지 않게"),
+    (re.escape('    ciuser, cipassword, sshKeys, ipOverride, nameserver, searchdomain,\n'), '    ciuser, cipassword, sshKeys, ipOverride, manualIpCidr, manualGateway, useDhcp, nameserver, searchdomain,\n', "ipOverride, manualIpCidr, manualGateway, useDhcp, nameserver"),
+])
+# SSH 호스트 키 안내: 숨긴 메뉴(Settings > SSH commands) 대신 연결 편집 > SSH 탭을 한국어로 (영어 "host key of … changed / is not confirmed" 는 화면이 알아보는 말이라 남김)
+patch(FE / "src/lib/ssh/host-key-store.ts", [
+    (re.escape('    return `SSH host key of ${r.endpoint} changed: it presented ${r.keyType} ${r.fingerprint}, which is not the trusted key. Refusing to connect. If the host was reinstalled, confirm the new key in Settings > SSH commands > Host keys, or from the SSH test of the connection.`'), lambda m: "    return `${r.endpoint} 의 SSH 호스트 키가 신뢰한 키와 달라 접속을 막았습니다 (${r.keyType} ${r.fingerprint}). 서버를 다시 설치했다면 지문을 서버에서 확인한 뒤 연결 편집 > SSH 탭 > 'SSH 연결 테스트' 에서 새 키를 신뢰하세요. / SSH host key of ${r.endpoint} changed: if the host was reinstalled, trust the new key in the SSH tab of the connection (Test SSH Connection).`", '신뢰한 키와 달라 접속을'),
+    (re.escape('  return `SSH host key of ${r.endpoint} is not confirmed: it presented ${r.keyType} ${r.fingerprint}. Confirm this fingerprint from the SSH test of the connection, or in Settings > SSH commands > Host keys, and retry.`'), lambda m: "  return `${r.endpoint} 의 SSH 호스트 키를 아직 확인하지 않았습니다 (${r.keyType} ${r.fingerprint}). 연결 편집 > SSH 탭 > 'SSH 연결 테스트' 에서 지문을 확인하고 '이 키 신뢰' 를 누른 뒤 다시 하세요. / SSH host key of ${r.endpoint} is not confirmed: trust it in the SSH tab of the connection (Test SSH Connection), then retry.`", 'SSH 호스트 키를 아직'),
+])
+patch(FE / "src/lib/ssh/host-key-store.test.ts", [
+    (re.escape("    expect(hostKeyRefusalMessage({ ...base, state: 'mismatch' })).toMatch(/changed.*Host keys/)"), lambda m: "    expect(hostKeyRefusalMessage({ ...base, state: 'mismatch' })).toMatch(/SSH 연결 테스트.*host key of pve1:22 changed/)", "expect(hostKeyRefusalMessage({ ...base, state: 'mi"),
+    (re.escape("    expect(hostKeyRefusalMessage({ ...base, state: 'unconfirmed' })).toMatch(/not confirmed.*SSH test/)"), lambda m: "    expect(hostKeyRefusalMessage({ ...base, state: 'unconfirmed' })).toMatch(/SSH 연결 테스트.*host key of pve1:22 is not confirmed/)", "expect(hostKeyRefusalMessage({ ...base, state: 'un"),
+])
+# ==== MOAVI-FIX-FROM-1.2-END ====
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
