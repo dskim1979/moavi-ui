@@ -78,7 +78,7 @@ describe("what the nodes get", () => {
   })
   it("every script is valid bash", () => {
     const config = nodeConfig(three[0], "10.0.0.50", tokens)
-    for (const s of [prepareScript(), installScript("server", config, "stable", vipManifest("10.0.0.50")), installScript("worker", config, "v1.37.3+k3s1"), READY_SCRIPT, ACCOUNT_SCRIPT]) execFileSync("bash", ["-n"], { input: s })
+    for (const s of [prepareScript(), installScript("server", config, "stable", { manifest: vipManifest("10.0.0.50") }), installScript("worker", config, "v1.37.3+k3s1"), READY_SCRIPT, ACCOUNT_SCRIPT]) execFileSync("bash", ["-n"], { input: s })
     const account = /<<'MOAVI_EOF'\n([\s\S]*?)MOAVI_EOF/.exec(ACCOUNT_SCRIPT)![1]
     expect((yaml.loadAll(account) as any[]).map(d => d.kind)).toEqual(["ServiceAccount", "ClusterRoleBinding", "Secret"])
     expect(ACCOUNT_SCRIPT).toContain("{.data.ca\\.crt}")

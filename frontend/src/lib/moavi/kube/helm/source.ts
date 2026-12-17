@@ -29,17 +29,34 @@ export const chartRef = z.discriminatedUnion("from", [
 export type ChartRef = z.infer<typeof chartRef>
 export const chartSource = z.union([z.object({ url: repoUrl, chart: chartName.optional() }), z.object({ url: ociUrl })])
 
+/** 저장한 계정 (repos.ts). ca: 사내 인증 기관 */
+export interface Login { id: string; username: string; password: string; ca?: string }
+const basic = (l?: Login): Record<string, string> => (l?.username || l?.password ? { authorization: `Basic ${Buffer.from(`${l.username}:${l.password}`).toString("base64")}` } : {})
+
 const agent = new Agent({ connect: { timeout: 10_000, lookup: guardedLookup } as any, connections: 8 })
+const agents = new Map<string, Agent>()
+function agentFor(ca?: string): Agent {
+  if (!ca) return agent
+  const key = sha(Buffer.from(ca))
+  let a = agents.get(key)
+  if (!a) {
+    agents.set(key, a = new Agent({ connect: { timeout: 10_000, lookup: guardedLookup, ca } as any, connections: 8 }))
+    if (agents.size > 20) { const old = agents.keys().next().value!; void agents.get(old)!.close(); agents.delete(old) }
+  }
+
+  return a
+}
 
 /** https 로만. 다른 곳으로 넘기면 따라가되 매번 주소를 다시 확인하고, 다른 서버로는 인증 값을 보내지 않음 */
-async function get(url: string, max: number, headers: Record<string, string> = {}): Promise<{ status: number; headers: Record<string, any>; body: Buffer }> {
+async function get(url: string, max: number, headers: Record<string, string> = {}, ca?: string): Promise<{ status: number; headers: Record<string, any>; body: Buffer }> {
   let at = new URL(url)
+  const home = at.origin
   for (let hop = 0; hop < 6; hop++) {
     if (at.protocol !== "https:") throw new HelmError("https", at.host)
     assertServerAllowed(at.origin)
     let res
     try {
-      res = await request(at, { dispatcher: agent, headersTimeout: 20_000, bodyTimeout: 60_000, headers: { "user-agent": "moavi", ...headers } })
+      res = await request(at, { dispatcher: agentFor(at.origin === home ? ca : undefined), headersTimeout: 20_000, bodyTimeout: 60_000, headers: { "user-agent": "moavi", ...headers } })
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         await res.body.dump()
         const next = new URL(String(res.headers.location), at)
@@ -84,9 +101,12 @@ class Recent<T> {
 const indexes = new Recent<Index>(12)
 const charts = new Recent<Buffer>(12)
 
-const loadIndex = (url: string) => indexes.get(url, async () => {
+/** 계정마다 따로 기억: 로그인해서 받은 것을 로그인하지 않은 사람에게 주지 않게 */
+const whose = (l?: Login) => (l ? sha(Buffer.from(JSON.stringify([l.id, l.username, l.password, l.ca]))) : "")
+const loadIndex = (url: string, l?: Login) => indexes.get(`${whose(l)} ${url}`, async () => {
   const base = url.replace(/\/+$/, "")
-  const r = await get(`${base}/index.yaml`, 24 * 1024 * 1024)
+  const r = await get(`${base}/index.yaml`, 24 * 1024 * 1024, basic(l), l?.ca)
+  if (r.status === 401 || r.status === 403) throw new HelmError(l ? "badLogin" : "login")
   if (r.status !== 200) throw new HelmError("notRepo", `HTTP ${r.status}`)
   let doc: any
   try { doc = yaml.load(r.body.toString("utf8"), { schema: yaml.JSON_SCHEMA }) } catch { throw new HelmError("notRepo") }
@@ -104,23 +124,32 @@ const loadIndex = (url: string) => indexes.get(url, async () => {
 
 const ociParts = (url: string) => { const [, host, path] = /^oci:\/\/([^/]+)\/(.+)$/.exec(url)!; return { api: `https://${host === "docker.io" ? "registry-1.docker.io" : host}/v2/${path}`, path } }
 
-/** 로그인 없이 받을 수 있는 레지스트리: 401 이면 익명 토큰을 받아 한 번 더 */
-async function oci(url: string, rest: string, max: number, accept?: string) {
+/** 401 이면 레지스트리가 알려 준 곳에서 토큰을 받아 한 번 더 (계정이 없으면 익명으로) */
+async function oci(url: string, rest: string, max: number, accept?: string, l?: Login) {
+  const refused = l ? "badLogin" : "login"
   const { api, path } = ociParts(url)
   const headers: Record<string, string> = accept ? { accept } : {}
-  const first = await get(`${api}${rest}`, max, headers)
+  const first = await get(`${api}${rest}`, max, headers, l?.ca)
   if (first.status !== 401) return first
-  const ask = Object.fromEntries([...String(first.headers["www-authenticate"] ?? "").matchAll(/(realm|service|scope)="([^"]*)"/g)].map(m => [m[1], m[2]]))
-  if (!ask.realm?.startsWith("https://")) throw new HelmError("login")
+  const says = String(first.headers["www-authenticate"] ?? "")
+  // 토큰 서버가 없는 레지스트리는 계정을 바로 받음
+  if (/^basic/i.test(says) && l) {
+    const direct = await get(`${api}${rest}`, max, { ...headers, ...basic(l) }, l.ca)
+    if (direct.status === 401 || direct.status === 403) throw new HelmError(refused)
+
+    return direct
+  }
+  const ask = Object.fromEntries([...says.matchAll(/(realm|service|scope)="([^"]*)"/g)].map(m => [m[1], m[2]]))
+  if (!ask.realm?.startsWith("https://")) throw new HelmError(refused)
   const u = new URL(ask.realm)
   if (ask.service) u.searchParams.set("service", ask.service)
   u.searchParams.set("scope", ask.scope || `repository:${path}:pull`)
-  const t = await get(u.toString(), 256 * 1024)
+  const t = await get(u.toString(), 256 * 1024, basic(l), l?.ca)
   let token = ""
   try { const j = JSON.parse(t.body.toString("utf8")); token = j.token || j.access_token || "" } catch { /* 아래에서 login 으로 */ }
-  if (!token) throw new HelmError("login")
-  const again = await get(`${api}${rest}`, max, { ...headers, authorization: `Bearer ${token}` })
-  if (again.status === 401 || again.status === 403) throw new HelmError("login")
+  if (!token) throw new HelmError(refused)
+  const again = await get(`${api}${rest}`, max, { ...headers, authorization: `Bearer ${token}` }, l?.ca)
+  if (again.status === 401 || again.status === 403) throw new HelmError(refused)
 
   return again
 }
@@ -129,12 +158,12 @@ const json = (r: { status: number; body: Buffer }, missing: string) => {
   try { return JSON.parse(r.body.toString("utf8")) } catch { throw new HelmError(missing) }
 }
 
-async function ociChart(url: string, v: string): Promise<Buffer> {
+async function ociChart(url: string, v: string, l?: Login): Promise<Buffer> {
   // OCI 태그에는 '+' 를 쓸 수 없어 helm 이 '_' 로 바꿔 올림
-  const m = json(await oci(url, `/manifests/${v.replace("+", "_")}`, 1024 * 1024, "application/vnd.oci.image.manifest.v1+json"), "noVersion")
+  const m = json(await oci(url, `/manifests/${v.replace("+", "_")}`, 1024 * 1024, "application/vnd.oci.image.manifest.v1+json", l), "noVersion")
   const layer = (m.layers ?? []).find((l: any) => l.mediaType === "application/vnd.cncf.helm.chart.content.v1.tar+gzip")
   if (!/^sha256:[0-9a-f]{64}$/.test(layer?.digest ?? "")) throw new HelmError("notChart")
-  const b = await oci(url, `/blobs/${layer.digest}`, MAX_CHART)
+  const b = await oci(url, `/blobs/${layer.digest}`, MAX_CHART, undefined, l)
   if (b.status !== 200) throw new HelmError("noVersion", `HTTP ${b.status}`)
   if (`sha256:${sha(b.body)}` !== layer.digest) throw new HelmError("digest")
 
@@ -146,13 +175,13 @@ async function ociChart(url: string, v: string): Promise<Buffer> {
 export interface Listing { charts?: { name: string; version: string; description: string }[]; versions?: { version: string; appVersion: string }[] }
 
 /** 저장소의 차트 목록, 또는 차트 하나의 버전들 */
-export async function listing(v: z.infer<typeof chartSource>): Promise<Listing> {
+export async function listing(v: z.infer<typeof chartSource>, l?: Login): Promise<Listing> {
   if (v.url.startsWith("oci://")) {
-    const tags: string[] = json(await oci(v.url, "/tags/list?n=1000", 2 * 1024 * 1024), "notRepo").tags ?? []
+    const tags: string[] = json(await oci(v.url, "/tags/list?n=1000", 2 * 1024 * 1024, undefined, l), "notRepo").tags ?? []
 
     return { versions: tags.map(t => t.replace("_", "+")).filter(t => VERSION.test(t)).sort(byVersion).slice(0, 200).map(x => ({ version: x, appVersion: "" })) }
   }
-  const index = await loadIndex(v.url)
+  const index = await loadIndex(v.url, l)
   const chart = "chart" in v ? v.chart : undefined
   if (!chart) return { charts: [...index].map(([name, e]) => ({ name, version: e[0].version, description: e[0].description })).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 2000) }
   const e = index.get(chart)
@@ -161,21 +190,30 @@ export async function listing(v: z.infer<typeof chartSource>): Promise<Listing> 
   return { versions: e.slice(0, 200).map(x => ({ version: x.version, appVersion: x.appVersion })) }
 }
 
-export async function chartFile(ref: ChartRef): Promise<{ data: Buffer; sha: string }> {
+export async function chartFile(ref: ChartRef, l?: Login): Promise<{ data: Buffer; sha: string }> {
   const load = async () => {
-    if (ref.from === "oci") return ociChart(ref.url, ref.version)
+    if (ref.from === "oci") return ociChart(ref.url, ref.version, l)
     if (ref.from === "file") return Buffer.from(ref.data, "base64")
-    const e = (await loadIndex(ref.url)).get(ref.chart)?.find(x => x.version === ref.version)
+    const e = (await loadIndex(ref.url, l)).get(ref.chart)?.find(x => x.version === ref.version)
     if (!e) throw new HelmError("noVersion", `${ref.chart} ${ref.version}`)
     if (e.url.startsWith("oci://")) return ociChart(e.url.replace(/:[^:/]+$/, ""), ref.version)
-    const r = await get(new URL(e.url, `${ref.url.replace(/\/+$/, "")}/`).toString(), MAX_CHART)
+    const at = new URL(e.url, `${ref.url.replace(/\/+$/, "")}/`)
+    // 목록이 다른 서버를 가리키면 계정을 보내지 않음
+    const own = at.origin === new URL(ref.url).origin ? l : undefined
+    const r = await get(at.toString(), MAX_CHART, basic(own), own?.ca)
+    if (r.status === 401 || r.status === 403) throw new HelmError(l ? "badLogin" : "login")
     if (r.status !== 200) throw new HelmError("noVersion", `HTTP ${r.status}`)
     if (e.digest && sha(r.body) !== e.digest) throw new HelmError("digest")
 
     return r.body
   }
-  const data = ref.from === "file" ? await load() : await charts.get(JSON.stringify(ref), load)
+  const data = ref.from === "file" ? await load() : await charts.get(`${whose(l)} ${JSON.stringify(ref)}`, load)
   if (data[0] !== 0x1f || data[1] !== 0x8b) throw new HelmError("notChart")
 
   return { data, sha: sha(data) }
+}
+
+/** 공개된 작은 JSON 하나 (버전 목록) */
+export async function fetchJson(url: string): Promise<any> {
+  return json(await get(url, 2 * 1024 * 1024), "unreachable")
 }

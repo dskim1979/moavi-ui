@@ -63,6 +63,7 @@ beforeEach(() => {
     if (u.pathname === '/api/v1/moavi/kube/clusters') return ok([row])
     if (u.pathname.endsWith('/dashboard')) return ok(u.searchParams.get('trend') ? { from: 'seen', cpu: [], memory: [] } : [{ id: 'k1', name: '운영', readOnly: false, state: condense(await VIEWS.overview(k, u.searchParams), []) }, { id: 'k2', name: '지점', readOnly: false, state: null }])
     if (u.pathname.endsWith('/apps')) return ok(u.pathname.includes('/clusters/') ? null : [{ id: 'k1', name: '운영', readOnly: false, state: 'ok', apps: [{ name: 'cm', namespace: 'x', chart: 'cert-manager', version: 'v1.0.0', status: 'deployed' }] }])
+    if (u.pathname.endsWith('/outages')) return ok({ open: null, past: [] })
     if (u.pathname.endsWith('/placement')) return ok({ places: [{ node: 'n1', controlPlane: true, ready: true, pods: 1, vm: { connectionId: 'c', cluster: 'pve', host: 'host1', vmid: 101, name: 'n1', status: 'running', sure: false } }], risks: [{ level: 'bad', code: 'single-host', host: 'pve / host1', names: ['n1'] }], unreadable: [], apps: [{ kind: 'Deployment', namespace: 'app', name: 'shop', want: 0, at: [{ node: 'n1', ok: 2, bad: 0 }] }] })
     const view = u.searchParams.get('view')!
     if (view === 'access') return ok({ rows: [] })

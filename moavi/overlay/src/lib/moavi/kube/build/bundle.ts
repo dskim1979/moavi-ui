@@ -1,0 +1,110 @@
+// MOAVI 쿠버네티스 만들기 — 인터넷이 없는 곳에서 쓰는 설치 묶음 (moavi/scripts/kube-offline-bundle.py 로 만듦)
+//  브라우저가 나눠 올린 것을 이 서버의 자료 폴더에 테넌트마다 따로 두고, 노드에는 SSH 로 보냄
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
+import { createReadStream } from "node:fs"
+import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import path from "node:path"
+
+import { BUNDLE_FILES, DROP, VERSION, type Role } from "./plan"
+import { sendFile, type NodeLogin } from "./ssh"
+import { BuildError } from "./store"
+
+const ROOT = () => process.env.MOAVI_KUBE_BUNDLES || "/app/data/moavi-kube"
+export const MAX_BUNDLE = 2 * 1024 ** 3
+export const CHUNK = 16 * 1024 ** 2
+const NAMES = [...BUNDLE_FILES, "bundle.json"]
+export interface Bundle { version: string; size: number; kubeVip: string; addedAt: string }
+interface Kept extends Bundle { sums: Record<string, string> }
+
+const dirOf = (tenantId: string) => {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(tenantId)) throw new BuildError("bundle")
+
+  return path.join(ROOT(), tenantId)
+}
+const at = (tenantId: string, version: string) => {
+  if (!VERSION.test(version)) throw new BuildError("bundleMissing", version)
+
+  return path.join(dirOf(tenantId), version)
+}
+
+const kept = async (dir: string): Promise<Kept> => JSON.parse(await readFile(path.join(dir, "kept.json"), "utf8"))
+export async function listBundles(tenantId: string): Promise<Bundle[]> {
+  const names = await readdir(dirOf(tenantId)).catch(() => [] as string[])
+  const rows = await Promise.all(names.filter(n => VERSION.test(n)).map(n => kept(path.join(dirOf(tenantId), n)).then(({ sums: _s, ...b }) => b, () => null)))
+
+  return rows.filter(r => r !== null).sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))
+}
+export const hasBundle = async (tenantId: string, version: string) => (await listBundles(tenantId)).some(b => b.version === version)
+export const dropBundle = (tenantId: string, version: string) => rm(at(tenantId, version), { recursive: true, force: true })
+
+const sha = (file: string) => new Promise<string>((resolve, reject) => {
+  const h = createHash("sha256")
+  createReadStream(file).on("data", d => h.update(d as any)).on("error", reject).on("end", () => resolve(h.digest("hex")))
+})
+const untar = (file: string, to: string) => new Promise<void>((resolve, reject) => {
+  // 이름을 정해 꺼내므로 묶음에 다른 것이 들어 있어도 풀지 않음
+  const p = spawn("tar", ["-xf", file, "-C", to, ...NAMES], { stdio: "ignore", env: { PATH: "/usr/bin:/bin" } as any })
+  p.on("error", reject)
+  p.on("close", code => (code === 0 ? resolve() : reject(new BuildError("bundle"))))
+})
+
+/** 조각은 순서대로만. 같은 자리를 다시 보내면 그 자리부터 덮어씀 (답을 잃고 다시 보낸 경우) */
+export async function addChunk(tenantId: string, upload: string, offset: number, data: Uint8Array): Promise<number> {
+  if (!/^[0-9a-f-]{36}$/.test(upload) || data.length > CHUNK || offset + data.length > MAX_BUNDLE) throw new BuildError("bundle")
+  const dir = dirOf(tenantId)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const file = path.join(dir, `${upload}.part`)
+  if (offset === 0) {
+    // 올리다 만 지난 것 치우기
+    for (const n of await readdir(dir)) if (/\.(part|new)$/.test(n) && n !== `${upload}.part` && Date.now() - (await stat(path.join(dir, n))).mtimeMs > 6 * 3600_000) await rm(path.join(dir, n), { recursive: true, force: true })
+  }
+  const f = await open(file, offset === 0 ? "w" : "r+").catch(() => { throw new BuildError("bundleLost") })
+  try {
+    if ((await f.stat()).size < offset) throw new BuildError("bundleLost")
+    await f.truncate(offset)
+    await f.write(data as any, 0, data.length, offset)
+
+    return offset + data.length
+  } finally { await f.close() }
+}
+
+/** 다 올린 것을 풀어 해시를 확인하고 제자리에 */
+export async function finishBundle(tenantId: string, upload: string): Promise<Bundle> {
+  if (!/^[0-9a-f-]{36}$/.test(upload)) throw new BuildError("bundle")
+  const dir = dirOf(tenantId)
+  const [file, fresh] = [path.join(dir, `${upload}.part`), path.join(dir, `${upload}.new`)]
+  try {
+    await mkdir(fresh, { recursive: true, mode: 0o700 })
+    await untar(file, fresh)
+    // 링크가 들어 있으면 이 서버의 다른 파일을 노드로 보내게 됨
+    for (const n of NAMES) if (!(await lstat(path.join(fresh, n))).isFile()) throw new BuildError("bundle")
+    const raw = await readFile(path.join(fresh, "bundle.json"), "utf8")
+    let info: any
+    try { info = JSON.parse(raw) } catch { throw new BuildError("bundle") }
+    if (!VERSION.test(String(info?.version)) || info.arch !== "amd64") throw new BuildError("bundle")
+    const sums: Record<string, string> = {}
+    let size = 0
+    for (const n of BUNDLE_FILES) {
+      sums[n] = await sha(path.join(fresh, n))
+      if (sums[n] !== info.sha256?.[n]) throw new BuildError("bundleSum", n)
+      size += (await stat(path.join(fresh, n))).size
+    }
+    const row: Kept = { version: info.version, size, kubeVip: String(info.kubeVip ?? "").slice(0, 40), addedAt: new Date().toISOString(), sums }
+    await writeFile(path.join(fresh, "kept.json"), JSON.stringify(row), { mode: 0o600 })
+    const to = at(tenantId, row.version)
+    await rm(to, { recursive: true, force: true })
+    await rename(fresh, to)
+    const { sums: _s, ...b } = row
+
+    return b
+  } finally { await Promise.all([rm(file, { force: true }), rm(fresh, { recursive: true, force: true })]) }
+}
+
+export async function sendBundle(tenantId: string, version: string, node: NodeLogin, role: Role): Promise<void> {
+  const dir = at(tenantId, version)
+  const b = await kept(dir).catch(() => { throw new BuildError("bundleMissing", version) })
+  for (const n of BUNDLE_FILES) if (n !== "kube-vip.tar" || role === "server") await sendFile(node, path.join(dir, n), `${DROP}/${n}`, b.sums[n])
+}

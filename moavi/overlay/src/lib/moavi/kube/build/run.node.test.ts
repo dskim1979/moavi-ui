@@ -17,7 +17,7 @@ vi.mock("@/lib/connections/getConnection", () => ({ getConnectionById: async () 
 vi.mock("../client", () => ({ kube: async (_k: any, p: string) => { h.calls.push(`api ${p}`) }, forgetAgent: () => undefined }))
 vi.mock("../store", () => ({ KubeStoreError: class extends Error { code = "name" }, getCluster: async (_t: string, id: string) => h.clusters.find(c => c.id === id) ?? null, addCluster: async (_t: string, i: any, target: any) => { const c = { id: `k${h.clusters.length + 1}`, ...i, target }; h.clusters.push(c); return c } }))
 vi.mock("../helm/sets", () => ({ newRun: async (_t: string, clusterId: string, wanted: any) => { h.sets.push({ clusterId, wanted }); return { clusterId, runId: "a1" } }, runSet: async (_t: string, clusterId: string) => { const b = h.rows.moavi_kube_builds.builds[0]; h.calls.push(`apps ${clusterId} after ${b.status}`) } }))
-vi.mock("./pve", () => ({ ensureImage: async (_c: any, host: string) => { h.calls.push(`image ${host}`); return `${host}:img` }, ensureVm: async (_c: any, _b: string, _v: any, n: any) => { h.calls.push(`vm ${n.name}`); const made = !h.existing.has(n.name); h.existing.add(n.name); return made } }))
+vi.mock("./pve", () => ({ ensureImage: async (_c: any, host: string) => { h.calls.push(`image ${host}`); return `${host}:img` }, ensureVm: async (_c: any, _b: string, _v: any, n: any) => { h.calls.push(`vm ${n.name}`); const made = !h.existing.has(n.name); h.existing.add(n.name); return made }, removeVm: async () => true }))
 vi.mock("./ssh", () => ({
   NODE_USER: "moavi", SshError: class extends Error { constructor(public code: string, m: string) { super(m) } },
   runScript: async (o: any, script: string) => {
@@ -31,8 +31,8 @@ vi.mock("./ssh", () => ({
   },
 }))
 
-import { clean, runBuild, startBuild } from "./run"
-import { addBuild, dropBuild, getBuild, isStalled, publicBuild, sealSecret, STALL_MS, type Build } from "./store"
+import { runBuild, startBuild } from "./run"
+import { addBuild, clean, dropBuild, getBuild, isStalled, publicBuild, sealSecret, STALL_MS, type Build } from "./store"
 
 const size = { cores: 2, memory: 4096, disk: 40 }
 const n = (name: string, role: "server" | "worker", host: string, i: number) => ({ name, role, host, vmid: 200 + i, ip: `10.0.0.${i}` })
@@ -114,6 +114,22 @@ describe("building a cluster", () => {
     for (const s of ["KEY", "SERVERTOKEN", "AGENTTOKEN", "account-token", "enc:", "fp-"]) expect(seen).not.toContain(s)
     expect(JSON.stringify(h.rows)).not.toContain("SERVERTOKEN")
     expect(clean("x -----BEGIN OPENSSH PRIVATE KEY-----\nabc", [])).toBe("x ***")
+  })
+})
+
+describe("servers for Accordion", () => {
+  it("stops once the VMs run: nothing is installed, and the network device is noted", async () => {
+    h.rows = {}
+    await addBuild("t", { ...build(), input: { ...build().input, image: "rocky-9", purpose: "accordion" } })
+    h.fail = (_ip, s) => s.includes("MOAVI_NIC") && { code: 0, out: "MOAVI_NIC=eth0" }
+    await runBuild("t", "b1", "r1")
+    const b = await now()
+    expect([b.status, b.clusterId, b.nodes.w1.nic]).toEqual(["done", undefined, "eth0"])
+    expect(installs()).toEqual([])
+    expect(h.clusters).toEqual([])
+    // 다른 클러스터를 만들어도 이 목록은 남음
+    await addBuild("t", { ...build(), id: "b2", input: { ...build().input, name: "other" } })
+    expect(await getBuild("t", "b1")).not.toBeNull()
   })
 })
 

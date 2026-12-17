@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""MOAVI 쿠버네티스 — 인터넷이 없는 곳에 설치할 묶음 만들기
+
+인터넷이 되는 PC 에서 실행합니다 (Python 3.8 이상이면 되고, 따로 설치할 것은 없습니다).
+  python3 kube-offline-bundle.py                  # 안정판(stable)
+  python3 kube-offline-bundle.py v1.37.4+k3s1     # 버전을 정해서
+
+받는 것 (amd64):
+  - k3s 실행 파일과 이미지 묶음, 설치 스크립트 : github.com/k3s-io/k3s (Apache-2.0)
+  - kube-vip 이미지                            : ghcr.io/kube-vip/kube-vip (Apache-2.0)
+공식 해시와 비교한 뒤 moavi-k3s-<버전>.tar 하나로 묶습니다. 이 파일을 MOAVI 화면
+(쿠버네티스 > 새로 만들기 > 인터넷이 없는 곳에 설치)에서 올리세요.
+"""
+import hashlib, json, os, re, shutil, sys, tarfile, tempfile, time, urllib.parse, urllib.request
+
+KUBE_VIP = "v1.3.2"  # moavi/overlay/src/lib/moavi/kube/build/plan.ts 의 KUBE_VIP 와 같아야 함
+CHANNELS = "https://update.k3s.io/v1-release/channels"
+RELEASE = "https://github.com/k3s-io/k3s/releases/download/{v}/{name}"
+SCRIPT = "https://raw.githubusercontent.com/k3s-io/k3s/{v}/install.sh"
+REGISTRY = "https://ghcr.io"
+IMAGE = "kube-vip/kube-vip"
+VERSION = re.compile(r"^v1\.\d{1,3}\.\d{1,3}\+k3s\d{1,2}$")
+INDEX = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
+MANIFEST = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
+
+
+class KeepLoginHome(urllib.request.HTTPRedirectHandler):
+    """레지스트리 토큰을 넘겨받은 저장소(S3 등)로 보내지 않음"""
+
+    def redirect_request(self, req, *a):
+        new = super().redirect_request(req, *a)
+        if new and urllib.parse.urlsplit(new.full_url).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.headers.pop("Authorization", None)
+        return new
+
+
+opener = urllib.request.build_opener(KeepLoginHome)
+
+
+def get(url, headers=None):
+    return opener.open(urllib.request.Request(url, headers={"User-Agent": "moavi-offline-bundle", **(headers or {})}), timeout=60)
+
+
+def read(url, headers=None):
+    with get(url, headers) as r:
+        return r.read()
+
+
+def download(url, path, label, headers=None):
+    """받으면서 해시를 계산"""
+    h, done, shown = hashlib.sha256(), 0, 0.0
+    with get(url, headers) as r, open(path, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        while True:
+            b = r.read(1 << 20)
+            if not b:
+                break
+            f.write(b)
+            h.update(b)
+            done += len(b)
+            if sys.stdout.isatty() and time.time() - shown > 0.5:
+                shown = time.time()
+                print(f"\r  {label}: {done >> 20}/{total >> 20} MB", end="", flush=True)
+    if total and done != total:
+        raise SystemExit(f"\n{label}: 받다가 끊겼습니다. 다시 실행하세요.")
+    print(f"\r  {label}: {done >> 20} MB 받음          ")
+    return h.hexdigest()
+
+
+def digest(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def image_tar(tag, out, work):
+    """레지스트리에서 amd64 이미지를 받아 OCI 묶음으로"""
+    token = json.loads(read(f"{REGISTRY}/token?service=ghcr.io&scope=repository:{IMAGE}:pull"))["token"]
+    api, auth = f"{REGISTRY}/v2/{IMAGE}", {"Authorization": f"Bearer {token}"}
+    raw = read(f"{api}/manifests/{tag}", {**auth, "Accept": f"{INDEX}, {MANIFEST}"})
+    m = json.loads(raw)
+    if "manifests" in m:
+        one = next((x for x in m["manifests"] if x.get("platform", {}).get("architecture") == "amd64" and x["platform"].get("os") == "linux"), None)
+        if not one:
+            raise SystemExit("kube-vip: amd64 이미지가 없습니다.")
+        raw = read(f"{api}/manifests/{one['digest']}", {**auth, "Accept": MANIFEST})
+        if digest(raw) != one["digest"]:
+            raise SystemExit("kube-vip: 이미지 해시가 다릅니다.")
+        m = json.loads(raw)
+    blobs = os.path.join(work, "blobs")
+    os.makedirs(blobs)
+    files = {}
+    for i, b in enumerate([m["config"], *m["layers"]]):
+        path = os.path.join(blobs, str(i))
+        if "sha256:" + download(f"{api}/blobs/{b['digest']}", path, f"kube-vip {i + 1}/{len(m['layers']) + 1}", auth) != b["digest"]:
+            raise SystemExit("kube-vip: 이미지 해시가 다릅니다.")
+        files[b["digest"]] = path
+    name = f"ghcr.io/{IMAGE}:{tag}"
+    texts = {
+        "oci-layout": json.dumps({"imageLayoutVersion": "1.0.0"}).encode(),
+        "index.json": json.dumps({"schemaVersion": 2, "manifests": [{"mediaType": m.get("mediaType", "application/vnd.oci.image.manifest.v1+json"), "digest": digest(raw), "size": len(raw),
+                                                                    "annotations": {"io.containerd.image.name": name, "org.opencontainers.image.ref.name": tag}}]}).encode(),
+        "blobs/sha256/" + digest(raw)[7:]: raw,
+    }
+    with tarfile.open(out, "w") as t:
+        for n, data in texts.items():
+            path = os.path.join(work, "text")
+            with open(path, "wb") as f:
+                f.write(data)
+            t.add(path, n, filter=plain)
+        for d, path in files.items():
+            t.add(path, "blobs/sha256/" + d[7:], filter=plain)
+    shutil.rmtree(blobs)
+
+
+def plain(info):
+    info.uid = info.gid = 0
+    info.uname = info.gname = "root"
+    info.mode = 0o644
+    return info
+
+
+def main():
+    want = sys.argv[1] if len(sys.argv) > 1 else "stable"
+    if want in ("-h", "--help"):
+        raise SystemExit(__doc__)
+    if want == "stable":
+        want = next(c["latest"] for c in json.loads(read(CHANNELS))["data"] if c["name"] == "stable")
+    if not VERSION.match(want):
+        raise SystemExit("버전은 v1.37.4+k3s1 처럼 적으세요.")
+    v = urllib.parse.quote(want, safe="")
+    out = f"moavi-k3s-{want}.tar"
+    print(f"k3s {want} 설치 묶음을 만듭니다.")
+    work = tempfile.mkdtemp(prefix="moavi-bundle-", dir=".")
+    try:
+        sums = {}
+        for line in read(RELEASE.format(v=v, name="sha256sum-amd64.txt")).decode().splitlines():
+            p = line.split()
+            if len(p) == 2:
+                sums[p[1].lstrip("*")] = p[0]
+        got = {}
+        for name, theirs in (("k3s", "k3s"), ("images.tar.zst", "k3s-airgap-images-amd64.tar.zst")):
+            got[name] = download(RELEASE.format(v=v, name=theirs), os.path.join(work, name), name)
+            if got[name] != sums.get(theirs):
+                raise SystemExit(f"{theirs}: 공식 해시와 다릅니다. 다시 실행하세요.")
+        got["install.sh"] = download(SCRIPT.format(v=v), os.path.join(work, "install.sh"), "install.sh")
+        image_tar(KUBE_VIP, os.path.join(work, "kube-vip.tar"), work)
+        h = hashlib.sha256()
+        with open(os.path.join(work, "kube-vip.tar"), "rb") as f:
+            for b in iter(lambda: f.read(1 << 20), b""):
+                h.update(b)
+        got["kube-vip.tar"] = h.hexdigest()
+        with open(os.path.join(work, "bundle.json"), "w") as f:
+            json.dump({"version": want, "arch": "amd64", "kubeVip": KUBE_VIP, "sha256": got}, f, indent=1)
+        with tarfile.open(out + ".part", "w") as t:
+            for name in ("bundle.json", "install.sh", "k3s", "images.tar.zst", "kube-vip.tar"):
+                t.add(os.path.join(work, name), name, filter=plain)
+        os.replace(out + ".part", out)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print(f"\n{out} ({os.path.getsize(out) >> 20} MB) 을 만들었습니다. MOAVI 화면에서 올리세요.")
+    print("노드의 운영체제 이미지(예: Ubuntu 24.04 클라우드 이미지)는 따로 받아 Proxmox 의 '가져오기(Import)' 저장소에 올려야 합니다.")
+
+
+if __name__ == "__main__":
+    main()

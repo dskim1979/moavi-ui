@@ -17,7 +17,9 @@ import { AppsPanel, NamespacesPanel } from './CorePanels'
 import { BackupPanel, DeployPanel, MetricsPanel, SecurityPanel } from './InsightPanels'
 import BuildProgress, { useBuilds } from './BuildProgress'
 import BuildWizard, { AddWorkers } from './BuildWizard'
+import AccordionPanel, { AccordionServers } from './AccordionPanel'
 import { AppRunCard } from './AppSets'
+import CarePanel from './CarePanel'
 import Dashboard from './Dashboard'
 import FleetApps from './FleetApps'
 import ResourcesPanel from './ResourcesPanel'
@@ -25,19 +27,19 @@ import { OverviewPanel, PlacementPanel, useToCheck } from './StatusPanels'
 import TopologyPanel from './TopologyPanel'
 import { api, BASE, Dot, Loading, Problem, size, State, useT, type ApiError } from './shared'
 
-export interface Cluster { id: string; name: string; server: string; connectionIds: string[]; podAccess: boolean; readOnly?: boolean; rates?: any; health: { up: boolean; accordion?: boolean; error?: string; version?: string; nodes?: number; ready?: number; cpu?: number; memory?: number } }
+export interface Cluster { id: string; name: string; server: string; connectionIds: string[]; podAccess: boolean; readOnly?: boolean; rates?: any; notify?: { mail: boolean; event: boolean }; health: { up: boolean; accordion?: boolean; error?: string; version?: string; nodes?: number; ready?: number; cpu?: number; memory?: number } }
 /** canManage: 클러스터 안을 바꿀 수 있음 (조회 전용이면 아님). 설정·단가처럼 MOAVI 안의 것은 canConfigure */
 export interface PanelProps { cluster: Cluster; canConfigure: boolean; canManage: boolean; canExec: boolean; reloadClusters: () => void; go: (tab: string, params?: Record<string, string>) => void }
 
 const PANELS: [string, string, string, ComponentType<PanelProps>, boolean?][] = [
   ['overview', '개요', 'Overview', OverviewPanel], ['topology', '구성도', 'Map', TopologyPanel], ['placement', '서버 연결', 'Servers', PlacementPanel], ['apps', '앱 목록', 'App list', AppsPanel], ['resources', '자원', 'Resources', ResourcesPanel],
   ['namespaces', '네임스페이스', 'Namespaces', NamespacesPanel], ['metrics', '성능', 'Metrics', MetricsPanel], ['security', '보안', 'Security', SecurityPanel], ['deploy', '배포', 'Deployments', DeployPanel],
-  ['backup', '백업', 'Backup', BackupPanel], ['cost', '비용', 'Cost', CostPanel], ['access', '개인 접속', 'Personal access', AccessPanel, true], ['settings', '설정', 'Settings', SettingsPanel, true],
+  ['care', '클러스터 관리', 'Cluster care', CarePanel], ['backup', '백업', 'Backup', BackupPanel], ['cost', '비용', 'Cost', CostPanel], ['access', '개인 접속', 'Personal access', AccessPanel, true], ['settings', '설정', 'Settings', SettingsPanel, true], ['accordion', '아코디언 연동', 'Accordion', AccordionPanel],
 ]
 
 /** 위 메뉴 → 그 안의 화면 */
 const GROUPS: [string, string, string[]][] = [
-  ['현황', 'Status', ['overview', 'topology', 'placement', 'metrics']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['backup', 'cost', 'access']], ['보안', 'Security', ['security']], ['설정', 'Settings', ['settings']],
+  ['현황', 'Status', ['overview', 'topology', 'placement', 'metrics', 'accordion']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['care', 'backup', 'cost', 'access']], ['보안', 'Security', ['security']], ['설정', 'Settings', ['settings']],
 ]
 
 /** 어두운 화면: 바탕 없는 단추의 파란 글씨를 읽을 수 있게 */
@@ -110,7 +112,7 @@ export default function MoaviKube() {
   const q = useSearchParams()
   const { hasPermission } = useRBAC()
   const [adding, setAdding] = useState(false)
-  const [building, setBuilding] = useState(false)
+  const [building, setBuilding] = useState<false | 'own' | 'accordion'>(false)
   const [growing, setGrowing] = useState(false)
   const [screen, setScreen] = useState('dashboard')
   const { data, error, isLoading, mutate } = useSWR<Cluster[], ApiError>(BASE, (url: string) => api<Cluster[]>(url), { refreshInterval: 60_000 })
@@ -123,7 +125,9 @@ export default function MoaviKube() {
   /** 노드를 더한 뒤: 열어 둔 화면도 바로 새로 읽음 */
   const reloadAll = useCallback(() => void mutateAny(k => typeof k === 'string' && k.startsWith(BASE)), [mutateAny])
   const cluster = data?.find(c => c.id === q.get('cluster'))
-  const panels = PANELS.filter(p => !p[4] || canManage)
+  const build = builds.data?.find(b => b.clusterId && b.clusterId === cluster?.id)
+  // 노드 관리는 MOAVI 가 만든 클러스터에만, 아코디언 연동은 아코디언이 있는 클러스터에만
+  const panels = PANELS.filter(p => (!p[4] || canManage) && (p[0] !== 'care' || (!!build && canManage)) && (p[0] !== 'accordion' || cluster?.health.accordion))
   const tab = panels.find(p => p[0] === q.get('tab')) ?? panels[0]
   const groups = GROUPS.flatMap(([ko, en, ids]) => { const own = panels.filter(p => ids.includes(p[0])); return own.length ? [{ ko, en, own }] : [] })
   const group = groups.find(g => g.own.includes(tab))!
@@ -133,13 +137,14 @@ export default function MoaviKube() {
   if (!cluster) {
     return (
       <Box sx={LINKS}>
-        <Box sx={{ display: 'flex', mb: 4, alignItems: 'center' }}><Box sx={{ flex: 1 }}>{!!data?.length && <Tabs value={screen} onChange={(_, v) => setScreen(v)}><Tab value='dashboard' label={t('대시보드', 'Dashboard')} /><Tab value='clusters' label={t('클러스터', 'Clusters')} /><Tab value='apps' label={t('앱 현황', 'Apps')} /></Tabs>}</Box>{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
+        <Box sx={{ display: 'flex', mb: 4, alignItems: 'center' }}><Box sx={{ flex: 1 }}>{!!data?.length && <Tabs value={screen} onChange={(_, v) => setScreen(v)}><Tab value='dashboard' label={t('대시보드', 'Dashboard')} /><Tab value='clusters' label={t('클러스터', 'Clusters')} /><Tab value='apps' label={t('앱 현황', 'Apps')} /></Tabs>}</Box>{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding('own')} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
         <BuildProgress builds={builds.data ?? []} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} />
         <Loading on={isLoading} />
         <Problem error={error} />
         {data?.length === 0 && <Alert severity='info'>{t('등록한 쿠버네티스 클러스터가 없습니다.', 'No Kubernetes cluster has been added.')}</Alert>}
         {!!data?.length && screen === 'dashboard' && <Dashboard canManage={canManage} go={go} />}
         {screen === 'apps' && !!data?.length && <FleetApps canManage={canManage} onOpen={id => go(id, 'deploy')} />}
+        {(screen === 'clusters' || data?.length === 0) && <AccordionServers builds={builds.data ?? []} canManage={canManage} onPrepare={canBuild ? () => setBuilding('accordion') : undefined} onAdd={() => setAdding(true)} reload={reloadBuilds} />}
         {screen === 'clusters' && <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
           {data?.map(c => (
             <Card key={c.id} variant='outlined'>
@@ -153,13 +158,12 @@ export default function MoaviKube() {
             </Card>
           ))}
         </Box>}
-        {building && <BuildWizard onClose={() => setBuilding(false)} onStarted={() => { setBuilding(false); reloadBuilds() }} />}
+        {building && <BuildWizard forAccordion={building === 'accordion'} onClose={() => setBuilding(false)} onStarted={() => { setBuilding(false); reloadBuilds() }} />}
         {adding && <AddDialog onClose={() => setAdding(false)} onAdded={() => { setAdding(false); void mutate() }} />}
       </Box>
     )
   }
   const Panel = tab[3]
-  const build = builds.data?.find(b => b.clusterId === cluster.id)
 
   return (
     <Box sx={LINKS}>

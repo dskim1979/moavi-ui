@@ -11,23 +11,17 @@ import { forgetAgent, kube } from "../client"
 import type { KubeTarget } from "../kubeconfig"
 import { newRun, runSet } from "../helm/sets"
 import { addCluster, getCluster, KubeStoreError } from "../store"
-import { ACCOUNT_SCRIPT, installScript, NO_INTERNET, nodeConfig, outputs, prepareScript, READY_SCRIPT, VERSION, vipManifest, type PlanNode } from "./plan"
+import { sendBundle } from "./bundle"
+import { runCare } from "./care"
+import { ACCOUNT_SCRIPT, installScript, NIC_SCRIPT, NO_INTERNET, nodeConfig, outputs, prepareScript, READY_SCRIPT, VERSION, vipManifest, type PlanNode } from "./plan"
 import { ensureImage, ensureVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
-import { BuildError, claimBuild, saveBuild, sealSecret, secretOf, type Build, type NodeState, type Step } from "./store"
+import { BuildError, claimBuild, clean, saveBuild, sealSecret, secretOf, type Build, type NodeState, type Step } from "./store"
 
 const MIN = 60_000
 const ORDER: NodeState[] = ["wait", "vm", "boot", "joined", "ready"]
 const past = (b: Build, n: PlanNode, s: NodeState) => ORDER.indexOf(b.nodes[n.name]?.state ?? "wait") >= ORDER.indexOf(s)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-
-/** 오류 문구에 토큰·키가 섞여 나가지 않게 가리고, 끝부분만 */
-export function clean(text: string, secrets: string[]): string {
-  let t = text
-  for (const s of secrets) if (s) t = t.split(s).join("***")
-
-  return t.replace(/-----BEGIN[\s\S]*?(-----END[^\n]*|$)/g, "***").trim().slice(-600)
-}
 
 export async function runBuild(tenantId: string, id: string, runId: string): Promise<void> {
   let b: Build
@@ -35,7 +29,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
   try { b = await touch() } catch { return }
   const { input: v } = b
   const secret = secretOf(b)
-  const secrets = [secret.key, secret.tokens.server, secret.tokens.agent]
+  const secrets = [secret.key, secret.tokens.server, secret.tokens.agent, secret.mirror?.password ?? ""]
   const servers = v.nodes.filter(n => n.role === "server")
   const first = servers[0]
   let takenOver = false
@@ -79,7 +73,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
     await step("image")
     const images = new Map<string, string>()
     // 차례로: 공유 저장소면 같은 파일을 두 번 받지 않게
-    for (const host of new Set(v.nodes.filter(n => !past(b, n, "vm")).map(n => n.host))) images.set(host, await ensureImage(conn, host, v.image, v.storage))
+    for (const host of new Set(v.nodes.filter(n => !past(b, n, "vm")).map(n => n.host))) images.set(host, await ensureImage(conn, host, v.image, v.storage, v.offline))
 
     await step("vms")
     for (const [host, image] of images) for (const n of v.nodes.filter(x => x.host === host && !past(b, x, "vm"))) {
@@ -98,14 +92,26 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
           await sleep(8000)
         }
       }
-      await must(n, prepareScript(), 20 * MIN, "prepare")
+      if (v.purpose) {
+        const nic = outputs((await must(n, NIC_SCRIPT, 20 * MIN, "prepare")).out, "NIC")[0] ?? ""
+        await save(x => ({ ...x, nodes: { ...x.nodes, [n.name]: { ...x.nodes[n.name], ...(/^[A-Za-z0-9._-]{1,15}$/.test(nic) ? { nic } : {}) } } }))
+      } else await must(n, prepareScript(v.offline), 20 * MIN, "prepare")
       await mark(n, "boot")
     })
+
+    if (v.purpose) {
+      await save(x => ({ ...x, status: "done", nodes: Object.fromEntries(Object.entries(x.nodes).map(([k, n]) => [k, { ...n, state: "ready" as const }])) }))
+      await audit({ action: "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: id, resourceName: v.name, details: { purpose: v.purpose, nodes: v.nodes.length }, status: "success" })
+
+      return
+    }
 
     const install = async (n: PlanNode) => {
       const isFirst = n === first
       const config = nodeConfig(n, v.vip, secret.tokens, isFirst ? undefined : first.ip)
-      const r = await must(n, installScript(n.role, config, isFirst ? (b.version ?? v.version) : b.version!, isFirst && v.vip ? vipManifest(v.vip) : undefined), 15 * MIN, "install")
+      const want = isFirst ? (b.version ?? v.version) : b.version!
+      if (v.offline) await sendBundle(tenantId, want, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
+      const r = await must(n, installScript(n.role, config, want, { manifest: isFirst && v.vip ? vipManifest(v.vip) : undefined, mirror: secret.mirror, offline: v.offline }), 15 * MIN, "install")
       const version = outputs(r.out, "VERSION")[0]
       if (isFirst) {
         if (!VERSION.test(version ?? "")) throw new BuildError("install", `Unexpected version: ${version}`, n.name)
@@ -186,7 +192,7 @@ export async function startBuild(tenantId: string, id: string, after: (fn: () =>
   // 설치 전인 노드는 VM 부터 다시 확인: 그사이 VM 을 지우고 이어서 하는 경우
   const again = (b: Build): Build => ({ ...b, nodes: Object.fromEntries(Object.entries(b.nodes).map(([k, n]) => [k, n.state === "vm" || n.state === "boot" ? { ...n, state: "wait" as const } : n])) })
   const b = await claimBuild(tenantId, id, runId, x => again(edit ? edit(x) : x))
-  after(() => runWithBackgroundTenant(tenantId, () => runBuild(tenantId, id, runId)))
+  after(() => runWithBackgroundTenant(tenantId, () => (b.job ? runCare : runBuild)(tenantId, id, runId)))
 
   return b
 }

@@ -70,7 +70,7 @@ export function choiceProblem(v: Pick<BuildInput, "nodes" | "storage" | "bridge"
 }
 
 /** 이 서버에서 쓸 운영체제 이미지 (없으면 받음) */
-export async function ensureImage(conn: Conn, host: string, slug: string, target: string): Promise<string> {
+export async function ensureImage(conn: Conn, host: string, slug: string, target: string, offline = false): Promise<string> {
   const image = await resolveBuiltInImage(slug)
   if (!image) throw new BuildError("image", slug)
   const storage = selectDownloadStorage((await pveFetch<any[]>(conn, `${nodePath(host)}/storage`)) ?? [], target, null)
@@ -79,6 +79,7 @@ export async function ensureImage(conn: Conn, host: string, slug: string, target
   const volid = `${storage}:import/${file}`
   const list = (await pveFetch<any[]>(conn, `${nodePath(host)}/storage/${encodeURIComponent(storage)}/content?content=import`)) ?? []
   if (!list.some(i => i.volid === volid)) {
+    if (offline) throw new BuildError("imageOffline", `${host}: ${storage}/import/${file} ← ${image.downloadUrl}`)
     const upid = await downloadToStorage(conn, host, storage, new URLSearchParams({ url: image.downloadUrl, content: "import", filename: file, node: host, storage, "verify-certificates": "1" }))
     if (upid) await waitForTask(conn, host, String(upid), { timeoutMs: 30 * 60_000 })
   }
@@ -122,4 +123,23 @@ export async function ensureVm(conn: Conn, buildId: string, v: BuildInput, n: Pl
   if (start) await waitForTask(conn, host, String(start), { acceptWarnings: true })
 
   return !there
+}
+
+/** 우리가 만든 노드 VM 을 끄고 지움. 이미 없으면 그대로 끝 */
+export async function removeVm(conn: Conn, buildId: string, v: BuildInput, n: PlanNode): Promise<boolean> {
+  const there = ((await pveFetch<any[]>(conn, "/cluster/resources?type=vm")) ?? []).find(g => Number(g.vmid) === n.vmid)
+  if (!there) return false
+  const host = String(there.node)
+  const vm = `${nodePath(host)}/qemu/${n.vmid}`
+  const cfg = await pveFetch<any>(conn, `${vm}/config`)
+  if (!String(cfg?.description ?? "").includes(ownMark(buildId))) throw new BuildError("notOurs", String(n.vmid), n.name)
+  if ((await pveFetch<any>(conn, `${vm}/status/current`))?.status === "running") {
+    const stop = await pveFetch<any>(conn, `${vm}/status/stop`, { method: "POST" })
+    if (stop) await waitForTask(conn, host, String(stop), { acceptWarnings: true })
+  }
+  const upid = await pveFetch<any>(conn, `${vm}?purge=1&destroy-unreferenced-disks=1`, { method: "DELETE" })
+  if (upid) await waitForTask(conn, host, String(upid), { acceptWarnings: true })
+  await refreshCachedGuests(conn.id ?? v.connectionId, conn)
+
+  return true
 }

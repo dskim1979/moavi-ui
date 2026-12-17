@@ -15,6 +15,7 @@ import { audit } from "@/lib/audit"
 import { releaseView } from "@/lib/moavi/kube/addons"
 import { assertOurs, current, inProgress, parseValues, previewOf, scrub, upgradeArgs } from "@/lib/moavi/kube/helm/ops"
 import { maskValues, removalOf, secretsIn } from "@/lib/moavi/kube/helm/plan"
+import { loginFor } from "@/lib/moavi/kube/helm/repos"
 import { helm } from "@/lib/moavi/kube/helm/run"
 import { chartFile, chartRef, chartSource, HelmError, listing } from "@/lib/moavi/kube/helm/source"
 import { fail, failWith, ok, openCluster, readOnlyDenied } from "@/lib/moavi/kube/server"
@@ -72,14 +73,16 @@ export async function POST(req: Request, ctx: Ctx) {
     return first ? helmFail(first) : ok({ running: false })
   }
 
+  const loginOf = (ref: z.infer<typeof chartRef>) => (ref.from === "file" ? undefined : loginFor(tenantId, ref.url))
+
   try {
     if (v.op === "list") {
       const src = chartSource.safeParse({ url: v.url.trim(), chart: v.chart })
 
-      return src.success ? ok(await listing(src.data)) : fail("Invalid value", 400, { code: "helm.address" })
+      return src.success ? ok(await listing(src.data, await loginFor(tenantId, src.data.url))) : fail("Invalid value", 400, { code: "helm.address" })
     }
     if (v.op === "chart") {
-      const { data } = await chartFile(v.ref)
+      const { data } = await chartFile(v.ref, await loginOf(v.ref))
       const [meta, values] = await Promise.all([helm(null, ["show", "chart", "{chart}"], { chart: data }), helm(null, ["show", "values", "{chart}"], { chart: data })])
       const m = yaml.load(meta) as any
 
@@ -108,7 +111,7 @@ export async function POST(req: Request, ctx: Ctx) {
 
     const values = parseValues(v.values, now?.config)
     secrets = [...new Set([...values.secrets, ...secrets])]
-    const { data, sha } = await chartFile(v.ref)
+    const { data, sha } = await chartFile(v.ref, await loginOf(v.ref))
     const files = { chart: data, values: values.text }
     if (v.op === "preview") return ok({ sha, ...(await previewOf(k, { ns: v.ns, release: v.release, upgrade: v.upgrade, now, chart: data, values: values.text })) })
     if (sha !== v.sha) throw new HelmError("changed")

@@ -1,7 +1,7 @@
 // MOAVI 쿠버네티스 — 클러스터 하나
 //  GET    ?view=<보기>&…            : lib/moavi/kube/views.ts 의 보기, costs(비용), access(개인 접속 목록)   [k8s.view / access 는 k8s.manage]
 //  POST   { action, input }          : lib/moavi/kube/actions.ts 의 작업                                       [k8s.manage]
-//  PATCH  { name?, connectionIds?, podAccess?, readOnly?, rates?, kubeconfig?, context? } · DELETE                        [k8s.manage]
+//  PATCH  { name?, connectionIds?, podAccess?, readOnly?, rates?, notify?, kubeconfig?, context? } · DELETE                        [k8s.manage]
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { z } from "zod"
@@ -78,6 +78,7 @@ export async function POST(req: Request, ctx: Ctx) {
 const rate = z.number().min(0).max(1_000_000_000)
 const patchBody = z.object({
   name: z.string().trim().min(1).max(60).optional(), connectionIds: z.array(z.string().max(64)).max(100).optional(), podAccess: z.boolean().optional(), readOnly: z.boolean().optional(),
+  notify: z.object({ mail: z.boolean(), event: z.boolean() }).optional(),
   rates: z.object({ cpuHour: rate, memGbHour: rate, storageGbMonth: rate, currency: z.string().max(5) }).optional(), kubeconfig: z.string().max(512 * 1024).optional(), context: z.string().max(253).optional(),
 })
 

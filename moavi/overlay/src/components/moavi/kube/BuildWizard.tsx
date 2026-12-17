@@ -7,13 +7,14 @@
 import { useMemo, useState } from 'react'
 
 import useSWR from 'swr'
-import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, LinearProgress, MenuItem, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, FormControlLabel, LinearProgress, MenuItem, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
-import { IMAGES, inSubnet, ipNum, ipRun, losses, MAX_NODES, planProblem, SSH_KEY, spread, VERSION, type BuildInput, type NodeSize, type PlanNode, type Role } from '@/lib/moavi/kube/build/plan'
+import { ACCORDION_IMAGES, IMAGES, inSubnet, ipNum, ipRun, losses, MAX_NODES, mirrorInput, planProblem, SSH_KEY, spread, VERSION, type BuildInput, type NodeSize, type PlanNode, type Role } from '@/lib/moavi/kube/build/plan'
 import type { Options } from '@/lib/moavi/kube/build/pve'
 import type { BuildPublic } from '@/lib/moavi/kube/build/store'
 
+import Bundles, { useBundles } from './Bundles'
 import { choiceReady, SetPicker, startChoice, wantedOf, type Choice } from './AppSets'
 import { buildText } from './buildText'
 import { helmError } from './helmText'
@@ -109,7 +110,8 @@ const Failure = ({ error }: { error: unknown }) => {
   return own ? <Alert severity='error' sx={{ my: 2 }}>{e.body?.node && `${e.body.node}: `}{own}{e.body?.detail && e.body.detail !== e.code!.split('.')[1] ? ` (${e.body.detail})` : ''}</Alert> : <Alert severity='error' sx={{ my: 2 }}>{explain(e, t)}</Alert>
 }
 
-export default function BuildWizard({ onClose, onStarted }: { onClose: () => void; onStarted: () => void }) {
+/** forAccordion: VM 까지만 만들고, 쿠버네티스는 아코디언 설치 화면이 깖 */
+export default function BuildWizard({ onClose, onStarted, forAccordion = false }: { onClose: () => void; onStarted: () => void; forAccordion?: boolean }) {
   const t = useT()
   const [at, setAt] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -117,14 +119,19 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
   const [name, setName] = useState('')
   const [connection, setConnection] = useState('')
   const [shape, setShape] = useState<Shape>({ servers: 3, workers: 2 })
-  const [serverSize, setServerSize] = useState<NodeSize>({ cores: 2, memory: 4096, disk: 40 })
-  const [workerSize, setWorkerSize] = useState<NodeSize>({ cores: 4, memory: 8192, disk: 60 })
+  const [serverSize, setServerSize] = useState<NodeSize>(forAccordion ? { cores: 8, memory: 16384, disk: 200 } : { cores: 2, memory: 4096, disk: 40 })
+  const [workerSize, setWorkerSize] = useState<NodeSize>(forAccordion ? { cores: 8, memory: 16384, disk: 200 } : { cores: 4, memory: 8192, disk: 60 })
   const [net, setNet] = useState({ storage: '', bridge: '', vlan: '', first: '', prefix: '24', gateway: '', dns: '', vip: '' })
-  const [image, setImage] = useState(IMAGES[0][0])
+  const [image, setImage] = useState((forAccordion ? ACCORDION_IMAGES : IMAGES)[0][0])
   const [version, setVersion] = useState('')
   const [sshKey, setSshKey] = useState('')
   const [moved, setMoved] = useState<Record<string, string>>({})
   const [apps, setApps] = useState<Choice>(() => startChoice())
+  const [offline, setOffline] = useState(false)
+  const [mirror, setMirror] = useState({ url: '', username: '', password: '', ca: '' })
+  const bundles = useBundles(offline)
+  const bundle = bundles.data?.some(b => b.version === version) ? version : bundles.data?.[0]?.version ?? ''
+  const mirrorOf = mirror.url ? { ...mirror, ca: mirror.ca.trim() || null } : null
   const { data: connections } = useSWR<{ id: string; name: string }[], ApiError>('/api/v1/connections?type=pve', (url: string) => api(url), { revalidateOnFocus: false })
   const picked = connection || (connections?.length === 1 ? connections[0].id : '')
   const { data: o, error: oError, isLoading } = useOptions(picked)
@@ -163,7 +170,7 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
   const noHosts = !!usable && !usable.hosts.some(h => h.online && h.image)
   const ready = [
     NAME.test(name) && !!picked && !!o,
-    sizeOk && netOk && !!net.first && !!storage && !!bridge && !problem && (shape.servers === 1 || !!vip) && !noHosts && (!version || VERSION.test(version)) && (!sshKey || SSH_KEY.test(sshKey)),
+    sizeOk && netOk && !!net.first && !!storage && !!bridge && !problem && (shape.servers === 1 || !!vip) && !noHosts && (offline ? !!bundle : !version || VERSION.test(version)) && (!mirrorOf || mirrorInput.safeParse(mirrorOf).success) && (sshKey ? SSH_KEY.test(sshKey) : !forAccordion),
     nodes.every(n => n.host),
     choiceReady(apps, []),
   ]
@@ -171,26 +178,28 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
   const send = async () => {
     setBusy(true)
     setError(null)
-    const wanted = wantedOf(apps, [])
-    const body: BuildInput & { apps?: typeof wanted } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: version || 'stable', sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}) }
+    const wanted = offline || forAccordion ? [] : wantedOf(apps, [])
+    const body: BuildInput & { apps?: typeof wanted; mirror?: typeof mirrorOf } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: offline ? bundle : version || 'stable', ...(offline ? { offline } : {}), ...(forAccordion ? { purpose: 'accordion' as const } : {}), ...(mirrorOf ? { mirror: mirrorOf } : {}), sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}) }
     try { await api(BUILDS, { method: 'POST', body: JSON.stringify(body) }); onStarted() } catch (e) { setError(e) } finally { setBusy(false) }
   }
   const shapes: [Shape, string, string][] = [
     [{ servers: 3, workers: 2 }, t('운영용', 'Production'), t('관리 노드 3 · 작업 노드 2. 물리 서버가 3대 이상이면 한 대가 멈춰도 이어집니다.', '3 management, 2 workers. Goes on when one of three servers stops.')],
     [{ servers: 1, workers: 2 }, t('시험용', 'Test'), t('관리 노드 1 · 작업 노드 2. 관리 노드가 멈추면 배포와 자동 복구가 멈춥니다.', '1 management, 2 workers. Deployments stop with the management node.')],
-    [{ servers: 1, workers: 0 }, t('최소', 'Minimal'), t('노드 1대가 관리와 앱을 함께 맡습니다.', 'One node does everything.')],
+    ...(forAccordion ? [] : [[{ servers: 1, workers: 0 }, t('최소', 'Minimal'), t('노드 1대가 관리와 앱을 함께 맡습니다.', 'One node does everything.')]] as [Shape, string, string][]),
   ]
+  const last = forAccordion ? 2 : 3
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
-      <AppDialogTitle onClose={busy ? undefined : onClose} icon={<i className='ri-magic-line' />}>{t('쿠버네티스 클러스터 만들기', 'Create a Kubernetes cluster')}</AppDialogTitle>
+      <AppDialogTitle onClose={busy ? undefined : onClose} icon={<i className='ri-magic-line' />}>{forAccordion ? t('아코디언용 서버 준비', 'Prepare servers for Accordion') : t('쿠버네티스 클러스터 만들기', 'Create a Kubernetes cluster')}</AppDialogTitle>
       <DialogContent>
-        <Stepper activeStep={at} sx={{ my: 4 }}>{[t('구성', 'Layout'), t('노드와 네트워크', 'Nodes and network'), t('배치 확인', 'Placement'), t('앱 (선택)', 'Apps (optional)')].map(x => <Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
+        <Stepper activeStep={at} sx={{ my: 4 }}>{[t('구성', 'Layout'), t('노드와 네트워크', 'Nodes and network'), t('배치 확인', 'Placement'), t('앱 (선택)', 'Apps (optional)')].slice(0, last + 1).map(x => <Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
         <Loading on={busy || isLoading} />
         <Failure error={error} />
         {at === 0 && (
           <Box sx={{ display: 'grid', gap: 4 }}>
-            <Typography variant='body2' color='text.secondary'>{t('MOAVI 가 Proxmox 에 VM 을 만들고 k3s 쿠버네티스를 설치한 뒤 바로 등록합니다. VM 과 Proxmox 서버는 인터넷에 연결되어 있어야 합니다.', 'MOAVI creates the VMs on Proxmox, installs k3s Kubernetes and adds the cluster. The VMs and the Proxmox servers need internet access.')}</Typography>
+            <Typography variant='body2' color='text.secondary'>{forAccordion ? t('맨텍 아코디언을 설치할 VM 을 물리 서버에 나누어 만들고, 설치 화면에 적을 호스트 이름·주소·네트워크 장치 이름을 정리해 드립니다. 쿠버네티스와 아코디언은 아코디언 설치 화면에서 설치합니다.', 'MOAVI creates the VMs for Mantech Accordion, spread over the servers, and lists the host names, addresses and network devices its installer asks for. Kubernetes and Accordion are installed by the Accordion installer.')
+              : t('MOAVI 가 Proxmox 에 VM 을 만들고 k3s 쿠버네티스를 설치한 뒤 바로 등록합니다.', 'MOAVI creates the VMs on Proxmox, installs k3s Kubernetes and adds the cluster.')}</Typography>
             <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               <Field width={280} label={t('클러스터 이름', 'Cluster name')} value={name} onChange={v => setName(v.toLowerCase())} error={!!name && !NAME.test(name)} help={t('영문 소문자·숫자·-', 'a-z, 0-9 and -')} />
               <TextField select size='small' sx={{ width: 280 }} label={t('Proxmox 연결', 'Proxmox connection')} value={connections ? picked : ''} onChange={e => { setConnection(e.target.value); setMoved({}) }}>{(connections ?? []).map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}</TextField>
@@ -207,9 +216,14 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
                 )
               })}
             </Box>
+            {!forAccordion && <Box>
+              <FormControlLabel control={<Switch checked={offline} onChange={e => setOffline(e.target.checked)} />} label={t('인터넷이 없는 곳에 설치', 'No internet access')} />
+              <Typography variant='body2' color='text.secondary'>{offline ? t('올려 둔 설치 묶음으로 설치합니다. 노드의 운영체제 이미지는 Proxmox 저장소에 미리 올려 두세요. 앱 이미지는 사내 이미지 저장소에서 받습니다.', 'Installs from an uploaded bundle. Put the system image in the Proxmox storage first. App images come from your own registry.') : t('끄면 VM 과 Proxmox 서버가 인터넷에 연결되어 있어야 합니다.', 'When off, the VMs and the Proxmox servers need internet access.')}</Typography>
+              {offline && <Box sx={{ mt: 3 }}><Bundles /></Box>}
+            </Box>}
             <Box sx={{ display: 'flex', gap: 4 }}>
               <TextField select size='small' sx={{ width: 180 }} label={t('관리 노드 수', 'Management nodes')} value={shape.servers} onChange={e => setShape(s => ({ ...s, servers: Number(e.target.value) as 1 | 3 }))}>{[1, 3].map(x => <MenuItem key={x} value={x}>{x}</MenuItem>)}</TextField>
-              <TextField select size='small' sx={{ width: 180 }} label={t('작업 노드 수', 'Workers')} value={shape.workers} onChange={e => setShape(s => ({ ...s, workers: Number(e.target.value) }))}>{Array.from({ length: MAX_NODES - 2 }, (_, i) => i).map(x => <MenuItem key={x} value={x}>{x}</MenuItem>)}</TextField>
+              <TextField select size='small' sx={{ width: 180 }} label={t('작업 노드 수', 'Workers')} value={shape.workers} onChange={e => setShape(s => ({ ...s, workers: Number(e.target.value) }))}>{Array.from({ length: MAX_NODES - 2 }, (_, i) => i).slice(forAccordion ? 1 : 0).map(x => <MenuItem key={x} value={x}>{x}</MenuItem>)}</TextField>
             </Box>
           </Box>
         )}
@@ -233,19 +247,30 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
             {problem && <Alert severity='error'>{buildText(problem, t)}</Alert>}
             {noHosts && <Alert severity='error'>{t('쓸 수 있는 서버가 없습니다. 고른 저장소와 네트워크가 있고, 가져오기(Import)를 켠 파일 저장소가 있는 서버가 필요합니다.', 'No server fits. It needs the storage and network you picked, and a file storage with Import content.')}</Alert>}
             <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              <TextField select size='small' sx={{ width: 200 }} label={t('노드 운영체제', 'Node system')} value={image} onChange={e => setImage(e.target.value)}>{IMAGES.map(([id, label]) => <MenuItem key={id} value={id}>{label}</MenuItem>)}</TextField>
-              <Field width={240} label={t('k3s 버전 (선택)', 'k3s version (optional)')} value={version} onChange={setVersion} error={!!version && !VERSION.test(version)} help={t('비우면 최신 안정판', 'Empty: latest stable')} />
-              <TextField size='small' sx={{ flex: 1, minWidth: 260 }} label={t('내 SSH 공개키 (선택)', 'My SSH public key (optional)')} value={sshKey} onChange={e => setSshKey(e.target.value.trim())} error={!!sshKey && !SSH_KEY.test(sshKey)} helperText={t("노드에 'moavi' 사용자로 직접 접속할 때", "To log in to the nodes as 'moavi'")} slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off' } }} />
+              <TextField select size='small' sx={{ width: 200 }} label={t('노드 운영체제', 'Node system')} value={image} onChange={e => setImage(e.target.value)} helperText={forAccordion ? t('지원 여부는 맨텍에 확인', 'Confirm support with Mantech') : undefined}>{(forAccordion ? ACCORDION_IMAGES : IMAGES).map(([id, label]) => <MenuItem key={id} value={id}>{label}</MenuItem>)}</TextField>
+              {forAccordion ? null : offline ? <TextField select size='small' sx={{ width: 240 }} label={t('k3s 버전 (설치 묶음)', 'k3s version (bundle)')} value={bundle} error={!bundle} helperText={bundle ? undefined : t('앞 단계에서 설치 묶음을 올리세요', 'Upload a bundle in the first step')} onChange={e => setVersion(e.target.value)}>{(bundles.data ?? []).map(b => <MenuItem key={b.version} value={b.version}>{b.version}</MenuItem>)}</TextField>
+                : <Field width={240} label={t('k3s 버전 (선택)', 'k3s version (optional)')} value={version} onChange={setVersion} error={!!version && !VERSION.test(version)} help={t('비우면 최신 안정판', 'Empty: latest stable')} />}
+              <TextField size='small' sx={{ flex: 1, minWidth: 260 }} label={forAccordion ? t('내 SSH 공개키', 'My SSH public key') : t('내 SSH 공개키 (선택)', 'My SSH public key (optional)')} value={sshKey} onChange={e => setSshKey(e.target.value.trim())} error={!!sshKey && !SSH_KEY.test(sshKey)} helperText={forAccordion ? t("아코디언 설치 화면에는 사용자 'moavi' 와 이 키의 개인키를 적습니다", "The Accordion installer logs in as 'moavi' with the private key of this one") : t("노드에 'moavi' 사용자로 직접 접속할 때", "To log in to the nodes as 'moavi'")} slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off' } }} />
             </Box>
+            {!forAccordion && <Box>
+              <Typography variant='subtitle2' sx={{ mb: 2 }}>{t('사내 이미지 저장소 (선택)', 'Own image registry (optional)')}</Typography>
+              <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                <TextField size='small' sx={{ flex: 1, minWidth: 260 }} label={t('저장소 주소', 'Registry address')} placeholder='https://harbor.example.com/proxy' value={mirror.url} error={!!mirror.url && !mirrorInput.shape.url.safeParse(mirror.url).success} helperText={t('노드가 docker.io·ghcr.io·quay.io 대신 여기서 이미지를 받습니다', 'Nodes pull from here instead of docker.io, ghcr.io or quay.io')} onChange={e => setMirror(m => ({ ...m, url: e.target.value.trim() }))} slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off' } }} />
+                <TextField size='small' sx={{ width: 170 }} label={t('저장소 사용자', 'Registry user')} value={mirror.username} onChange={e => setMirror(m => ({ ...m, username: e.target.value.trim() }))} slotProps={{ htmlInput: { autoComplete: 'off' } }} />
+                <TextField size='small' sx={{ width: 170 }} type='password' label={t('저장소 비밀번호', 'Registry password')} value={mirror.password} onChange={e => setMirror(m => ({ ...m, password: e.target.value }))} slotProps={{ htmlInput: { autoComplete: 'new-password' } }} />
+              </Box>
+              {mirror.url && <TextField fullWidth multiline minRows={2} maxRows={5} size='small' sx={{ mt: 3 }} label={t('인증 기관 인증서 (사설 인증서일 때)', 'CA certificate (for a private one)')} value={mirror.ca} onChange={e => setMirror(m => ({ ...m, ca: e.target.value }))} slotProps={{ htmlInput: { spellCheck: false } }} />}
+            </Box>}
           </Box>
         )}
         {at === 2 && usable && (
           <>
             <Placement nodes={nodes} o={usable} sizes={{ server: serverSize, worker: workerSize }} onHost={(i, h) => setMoved(m => ({ ...m, [nodes[i].name]: h }))} />
-            <Typography variant='body2' color='text.secondary' sx={{ mt: 4 }}>{t(`VM ${nodes.length}대를 만듭니다. 창을 닫아도 계속 진행되고, 작업 노드를 더할 때 쓰도록 노드 접속 키를 암호화해 보관합니다.`, `${nodes.length} VMs will be created. It goes on if you close this window. The key to the nodes is kept encrypted, to add workers later.`)}</Typography>
+            <Typography variant='body2' color='text.secondary' sx={{ mt: 4 }}>{forAccordion ? t(`VM ${nodes.length}대를 만듭니다. 대표 주소는 아코디언의 부하 분산(LB) 주소로 비워 둡니다. CPU·메모리·디스크의 최소 크기는 맨텍에 확인하세요.`, `${nodes.length} VMs will be created. The shared address is kept free for the load balancer of Accordion. Confirm the minimum sizes with Mantech.`) : t(`VM ${nodes.length}대를 만듭니다. 창을 닫아도 계속 진행되고, 작업 노드를 더할 때 쓰도록 노드 접속 키를 암호화해 보관합니다.`, `${nodes.length} VMs will be created. It goes on if you close this window. The key to the nodes is kept encrypted, to add workers later.`)}</Typography>
           </>
         )}
-        {at === 3 && (
+        {at === 3 && offline && <Alert severity='info'>{t('인터넷이 없는 곳에서는 앱을 함께 설치하지 않습니다. 클러스터를 만든 뒤 배포 화면에서 차트 파일이나 사내 저장소로 설치하세요.', 'Without internet access, apps are not installed together. Install them later from a chart file or your own repository.')}</Alert>}
+        {at === 3 && !offline && (
           <>
             <Typography variant='body2' color='text.secondary' sx={{ mb: 4 }}>{t('클러스터를 만든 뒤 이어서 설치할 앱을 고르세요. 고르지 않고 나중에 설치해도 됩니다.', 'Choose apps to install once the cluster is there. You can also leave this and install them later.')}</Typography>
             <SetPicker value={apps} installed={[]} onChange={setApps} />
@@ -254,7 +279,7 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
       </DialogContent>
       <DialogActions>
         <Button onClick={at ? () => { setError(null); setAt(at - 1) } : onClose} disabled={busy}>{at ? t('이전', 'Back') : t('취소', 'Cancel')}</Button>
-        {at < 3 ? <Button variant='contained' disabled={!ready[at]} onClick={() => setAt(at + 1)}>{t('다음', 'Next')}</Button> : <Button variant='contained' disabled={busy || !ready.every(Boolean)} onClick={send}>{t('만들기', 'Create')}</Button>}
+        {at < last ? <Button variant='contained' disabled={!ready[at]} onClick={() => setAt(at + 1)}>{t('다음', 'Next')}</Button> : <Button variant='contained' disabled={busy || !ready.slice(0, last + 1).every((x, i) => x || (i === 3 && offline))} onClick={send}>{t('만들기', 'Create')}</Button>}
       </DialogActions>
       {busy && <LinearProgress />}
     </Dialog>

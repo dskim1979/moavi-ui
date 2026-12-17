@@ -5,7 +5,8 @@
 import { decryptSecret, encryptSecret } from "@/lib/crypto/secret"
 import { prisma } from "@/lib/db/prisma"
 
-import type { BuildInput, Tokens } from "./plan"
+import type { BackupPlan, PublicPlan } from "./care-plan"
+import type { BuildInput, Mirror, Tokens } from "./plan"
 
 const KEY = "moavi_kube_builds"
 /** 이만큼 소식이 없으면 멈춘 것으로 봄 (MOAVI 를 다시 시작한 경우) */
@@ -17,18 +18,29 @@ export type Step = (typeof STEPS)[number]
 /** vm: VM 을 켬 · boot: 접속됨 · joined: k3s 설치됨 · ready: 클러스터가 정상으로 봄 */
 export type NodeState = "wait" | "vm" | "boot" | "joined" | "ready"
 /** apps: 다 만든 뒤 설치할 앱과 설정값 (비밀번호가 들어 있음). 설치를 시작하면 지움 */
-export interface BuildSecret { key: string; publicKey: string; tokens: Tokens; apps?: { chart: string; values: string }[] }
+export interface BuildSecret { key: string; publicKey: string; tokens: Tokens; apps?: { chart: string; values: string }[]; mirror?: Mirror; plan?: BackupPlan }
+/** 다 만든 클러스터를 손보는 일. done 은 끝난 부분 (이어서 할 때 건너뜀) */
+export type Job = { done: string[] } & (
+  | { kind: "remove"; node: string; force: boolean; deleteVm: boolean }
+  | { kind: "upgrade"; to: string }
+  | { kind: "backup" }
+  | { kind: "restore"; snapshot: string }
+)
 export interface Build {
   id: string
   input: BuildInput
   status: "running" | "failed" | "done"
   step: Step
-  nodes: Record<string, { state: NodeState; hostKey?: string }>
+  /** nic: 네트워크 장치 이름 (아코디언용 서버만) */
+  nodes: Record<string, { state: NodeState; hostKey?: string; nic?: string }>
   log: { at: string; step: Step; node?: string; text?: string }[]
   error?: { code: string; node?: string; text: string }
   /** 첫 관리 노드에 깔린 버전: 나머지 노드도 같은 것으로 */
   version?: string
   clusterId?: string
+  job?: Job
+  /** 정해 둔 etcd 자동 백업 (정하지 않았으면 k3s 기본값: 12시간마다 5개) */
+  backup?: PublicPlan
   secret: string
   createdAt: string
   /** 이번 실행을 시작한 때 (이어서 하기·노드 더하기마다 새로) */
@@ -47,7 +59,14 @@ export const isStalled = (b: Build, now = Date.now()) => b.status === "running" 
 export function publicBuild(b: Build): BuildPublic {
   const { secret: _s, beat: _b, runId: _r, ...rest } = b
 
-  return { ...rest, nodes: Object.fromEntries(Object.entries(b.nodes).map(([k, v]) => [k, { state: v.state }])), stalled: isStalled(b) }
+  return { ...rest, nodes: Object.fromEntries(Object.entries(b.nodes).map(([k, v]) => [k, { state: v.state, ...(v.nic ? { nic: v.nic } : {}) }])), stalled: isStalled(b) }
+}
+/** 오류 문구에 토큰·키가 섞여 나가지 않게 가리고, 끝부분만 */
+export function clean(text: string, secrets: string[]): string {
+  let t = text
+  for (const s of secrets) if (s) t = t.split(s).join("***")
+
+  return t.replace(/-----BEGIN[\s\S]*?(-----END[^\n]*|$)/g, "***").trim().slice(-600)
 }
 export const sealSecret = (s: BuildSecret) => encryptSecret(JSON.stringify(s))
 export const secretOf = (b: Build): BuildSecret => JSON.parse(decryptSecret(b.secret))
@@ -76,7 +95,7 @@ export const getBuild = async (tenantId: string, id: string) => (await read(tena
 /** live: 지금 등록된 클러스터. 등록을 지운 클러스터의 끝난 기록은 이름을 붙잡고 있지 않게 함께 치움 */
 export async function addBuild(tenantId: string, b: Build, live: string[] = []): Promise<Build> {
   return change(tenantId, all => {
-    const list = all.filter(x => x.status !== "done" || (x.clusterId && live.includes(x.clusterId)))
+    const list = all.filter(x => x.status !== "done" || !!x.input.purpose || (x.clusterId && live.includes(x.clusterId)))
     if (list.some(x => x.input.name === b.input.name)) throw new BuildError("name")
     const taken = new Set(list.filter(x => x.status !== "done" && x.input.connectionId === b.input.connectionId).flatMap(x => x.input.nodes.map(n => n.vmid)))
     if (b.input.nodes.some(n => taken.has(n.vmid))) throw new BuildError("vmidUsed")
@@ -105,6 +124,20 @@ export async function saveBuild(tenantId: string, id: string, runId: string, edi
     if (!cur || cur.runId !== runId) throw new BuildError("takenOver")
     const next = { ...edit(cur), beat: Date.now() }
     next.log = next.log.slice(-MAX_LOG)
+
+    return { list: list.map(b => (b.id === id ? next : b)), result: next }
+  })
+}
+
+/** 하다 만 일을 그만둠: 클러스터와 기록은 남김 */
+export async function dismissJob(tenantId: string, id: string): Promise<Build> {
+  return change(tenantId, list => {
+    const cur = list.find(b => b.id === id)
+    if (!cur?.job) throw new BuildError("missing")
+    if (cur.status === "running" && !isStalled(cur)) throw new BuildError("busy")
+    const { job: _j, error: _e, ...kept } = cur
+    const { plan: _p, ...secret } = secretOf(cur)
+    const next: Build = { ...kept, status: "done", runId: crypto.randomUUID(), secret: sealSecret(secret) }
 
     return { list: list.map(b => (b.id === id ? next : b)), result: next }
   })

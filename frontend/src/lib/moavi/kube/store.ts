@@ -24,6 +24,8 @@ export interface KubeCluster {
   /** 조회 전용: 권한이 있어도 MOAVI 에서 클러스터를 바꾸거나 파드 안에 들어가지 못함 */
   readOnly?: boolean
   rates?: Rates
+  /** 서버가 멈춰 앱이 영향을 받으면: 메일, 클러스터의 이벤트로 남기기 (아코디언의 이벤트 화면에도 보임) */
+  notify?: { mail: boolean; event: boolean }
   /** MOAVI 로 설치한 Helm 앱('네임스페이스/이름')의 차트를 가져온 곳: 버전을 올릴 때 다시 씀. 파일로 올린 것은 빈 값 */
   charts?: Record<string, { url: string; chart?: string }>
   secret: string
@@ -76,7 +78,7 @@ export async function addCluster(tenantId: string, input: { name: string; connec
   })
 }
 
-export async function updateCluster(tenantId: string, id: string, patch: Partial<Pick<KubeCluster, "name" | "connectionIds" | "podAccess" | "readOnly" | "rates">>, target?: KubeTarget): Promise<KubeCluster> {
+export async function updateCluster(tenantId: string, id: string, patch: Partial<Pick<KubeCluster, "name" | "connectionIds" | "podAccess" | "readOnly" | "rates" | "notify">>, target?: KubeTarget): Promise<KubeCluster> {
   return change(tenantId, list => {
     const cur = list.find(c => c.id === id)
     if (!cur) throw new KubeStoreError("missing")

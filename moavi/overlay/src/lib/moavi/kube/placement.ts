@@ -73,8 +73,9 @@ export interface Affected { kind: string; namespace: string; name: string; left:
 export interface Impact { manage: "ok" | "lost" | "unknown"; left: number; total: number; stopped: Affected[]; reduced: Affected[]; same: number }
 
 /** 서버 하나가 멈추면: 관리(과반수)가 이어지는지, 앱마다 정상 파드가 몇 개 남는지. 노드마다 하나씩 도는 것(DaemonSet·정적 파드)은 세지 않음 */
-export function whatIf(places: NodePlace[], apps: AppUse[], host: string): Impact {
-  const gone = new Set(places.filter(p => hostOf(p) === host).map(p => p.node))
+export const whatIf = (places: NodePlace[], apps: AppUse[], host: string): Impact => lossOf(places, apps, new Set(places.filter(p => hostOf(p) === host).map(p => p.node)))
+/** 이 노드들이 멈추면 */
+export function lossOf(places: NodePlace[], apps: AppUse[], gone: Set<string>): Impact {
   const cps = places.filter(p => p.controlPlane)
   const left = cps.filter(p => p.ready && !gone.has(p.node)).length
   const manage = !cps.length ? "unknown" : left >= Math.floor(cps.length / 2) + 1 ? "ok" : "lost"

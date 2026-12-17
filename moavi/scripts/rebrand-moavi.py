@@ -5090,6 +5090,22 @@ _lit("src/lib/audit/readOnlyRoutes.ts", [
      "  'v1/moavi/kube/clusters/[id]/apps': 'Not read-only, audited without withAudit(): the body can hold passwords in the values, so the route writes its own audit row without them',\n  'v1/vms/ips':",
      "'v1/moavi/kube/clusters/[id]/apps':"),
 ])
+_lit("src/lib/audit/readOnlyRoutes.ts", [
+    ("  'v1/vms/ips':",
+     "  'v1/moavi/kube/repos': 'Not read-only, audited without withAudit(): the body holds a password, so the route writes its own audit row without it',\n"
+     "  'v1/moavi/kube/bundles': 'Not read-only, audited without withAudit(): the body is a part of a large file, so the route writes one audit row per bundle',\n  'v1/vms/ips':",
+     "'v1/moavi/kube/repos':"),
+])
+# 서버가 멈추면 영향을 받는 쿠버네티스 앱을 알림 (overlay lib/moavi/kube/outage.ts)
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ startMoaviVmHealthMonitor \} from '@/lib/moavi/vmhealth/monitor'[^\n]*\n)",
+     r"\1import { startKubeOutageWatch } from '@/lib/moavi/kube/outage' // MOAVI: 서버가 멈추면 영향을 받는 앱 알림" + "\n",
+     "import { startKubeOutageWatch }"),
+    (r"(console\.error\('\[startup\] MOAVI VM health monitor failed to start \(non-fatal\):', err\)\n  \}\n)",
+     r"\1\n  try {\n    // MOAVI: 물리 서버·노드 VM 이 멈추면 영향을 받는 쿠버네티스 앱을 알림\n    startKubeOutageWatch()\n  } catch (err) {\n    console.error('[startup] MOAVI Kubernetes outage watch failed to start (non-fatal):', err)\n  }\n",
+     "startKubeOutageWatch()"),
+])
+
 # 앱 설치(쿠버네티스)에 쓰는 공식 Helm: 해시를 적어 두고 맞을 때만 넣음. 라이선스(Apache-2.0)도 함께
 _lit("Dockerfile", [
     ("# ========================================\n# Stage 3: Runner\n",

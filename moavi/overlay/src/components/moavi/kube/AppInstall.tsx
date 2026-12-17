@@ -16,6 +16,7 @@ import { older } from '@/lib/moavi/kube/helm/version'
 
 import AppLogo from './AppLogo'
 import { AskFields, SetCard } from './AppSets'
+import RepoLogins from './RepoLogins'
 import { helmError, releaseState, warnText } from './helmText'
 import { api, ApiError, BASE, Confirm, DiffView, Dot, explain, Loading, Problem, Rows, Section, State, useAgo, useT, useView } from './shared'
 
@@ -96,8 +97,9 @@ function Pick({ id, installed, onTogether, onPick }: { id: string; installed: st
   const [charts, setCharts] = useState<{ name: string; version: string; description: string }[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const open = async () => {
-    const at = url.trim()
+  const open = async (pick?: string) => {
+    const at = (pick ?? url).trim()
+    if (pick) setUrl(pick)
     if (at.startsWith('oci://')) return onPick({ url: at })
     setBusy(true)
     setError(null)
@@ -137,6 +139,7 @@ function Pick({ id, installed, onTogether, onPick }: { id: string; installed: st
             <TextField fullWidth size='small' label={t('저장소 주소', 'Repository address')} placeholder='https://charts.example.com' value={url} onChange={e => setUrl(e.target.value)} helperText={t('https:// 저장소나 oci:// 로 시작하는 차트 주소', 'An https:// repository, or the oci:// address of a chart')} slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off' } }} />
             <Button type='submit' variant='contained' disabled={busy || !url.trim()}>{t('열기', 'Open')}</Button>
           </Box>
+          <RepoLogins busy={busy} onOpen={u => void open(u)} />
           {charts && <Box sx={{ mt: 4 }}><Autocomplete options={charts} getOptionLabel={c => c.name} isOptionEqualToValue={(a, b) => a.name === b.name} onChange={(_, c) => c && onPick({ url: url.trim(), chart: c.name })} noOptionsText={t('차트가 없습니다.', 'No charts.')}
             renderOption={({ key, ...p }, c) => <li key={key} {...p}><AppLogo chart={c.name} size={32} /><Box sx={{ ml: 3, minWidth: 0 }}><Typography variant='body2'>{c.name} <Typography component='span' variant='caption' color='text.secondary'>{c.version}</Typography></Typography><Typography variant='caption' color='text.secondary'>{c.description}</Typography></Box></li>}
             renderInput={p => <TextField {...p} size='small' autoFocus label={t(`차트 고르기 (${charts.length}개)`, `Choose a chart (${charts.length})`)} />} /></Box>}

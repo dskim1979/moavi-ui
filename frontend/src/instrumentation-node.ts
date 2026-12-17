@@ -27,6 +27,7 @@ import { isCatalogAutoUpdateEnabled } from '@/lib/templates/catalogStore'
 import { startMoaviLogRing } from '@/lib/moavi/support/logRing' // MOAVI: 지원 번들용 로그 보관
 import { startMoaviBmcMonitor } from '@/lib/moavi/bmc/monitor' // MOAVI: 하드웨어(BMC) 감시
 import { startMoaviVmHealthMonitor } from '@/lib/moavi/vmhealth/monitor' // MOAVI: VM 상태 감시
+import { startKubeOutageWatch } from '@/lib/moavi/kube/outage' // MOAVI: 서버가 멈추면 영향을 받는 앱 알림
 import { startMoaviBackupPrewarm } from '@/lib/moavi/backupPrewarm' // MOAVI: 백업 화면 미리 읽기
 import { startVdcUsageSampler } from '@/lib/vdc/usageHistory/sampler'
 import { startGpuUsageSampler } from '@/lib/gpu/billing/sampler'
@@ -244,6 +245,13 @@ export async function registerNode(): Promise<void> {
     startMoaviVmHealthMonitor()
   } catch (err) {
     console.error('[startup] MOAVI VM health monitor failed to start (non-fatal):', err)
+  }
+
+  try {
+    // MOAVI: 물리 서버·노드 VM 이 멈추면 영향을 받는 쿠버네티스 앱을 알림
+    startKubeOutageWatch()
+  } catch (err) {
+    console.error('[startup] MOAVI Kubernetes outage watch failed to start (non-fatal):', err)
   }
 
   try {

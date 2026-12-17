@@ -43,7 +43,7 @@ export function drainPlan(pods: any[]): { evict: any[]; blocked: { pod: string; 
 }
 
 /** 한 번의 시도. 남은 파드를 돌려주므로 화면이 다 빌 때까지 다시 부름 (오래 걸리는 요청·서버 재시작에 매이지 않게) */
-async function drain(k: Kube, v: { name: string; force?: boolean }) {
+export async function drain(k: Kube, v: { name: string; force?: boolean }) {
   await patch(k, path("Node", null, v.name), { spec: { unschedulable: true } })
   const pods = (await kubeList(k, `/api/v1/pods?fieldSelector=${encodeURIComponent(`spec.nodeName=${v.name}`)}`)).items
   const plan = drainPlan(pods)

@@ -18,9 +18,9 @@ export function buildFail(e: unknown) {
 }
 
 /** k8s.manage 에 더해 VM 을 만들고 켤 권한 (고른 서버마다) */
-export async function mayBuild(connectionId: string, hosts: string[]): Promise<Response | null> {
+export async function mayBuild(connectionId: string, hosts: string[], wants: string[] = [PERMISSIONS.VM_CREATE, PERMISSIONS.VM_START]): Promise<Response | null> {
   if (!(await getTenantConnectionIds()).has(connectionId)) return fail("Connection not found", 404)
-  for (const host of new Set(hosts)) for (const p of [PERMISSIONS.VM_CREATE, PERMISSIONS.VM_START]) {
+  for (const host of new Set(hosts)) for (const p of wants) {
     const denied = await checkPermission(p, "node", buildNodeResourceId(connectionId, host))
     if (!denied) continue
     await audit({ action: "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: p, status: "failure", errorMessage: "Permission denied" })

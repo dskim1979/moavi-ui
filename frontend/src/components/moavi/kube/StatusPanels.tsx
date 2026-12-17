@@ -13,6 +13,7 @@ import type { AppUse } from '@/lib/moavi/kube/model'
 import { hostOf, splitExample, whatIf, type Impact, type NodePlace } from '@/lib/moavi/kube/placement'
 
 import type { Cluster, PanelProps } from './MoaviKube'
+import OutageAlerts from './OutageAlerts'
 import { api, BAD_TEXT, BASE, cores, Dot, Loading, Meter, Problem, Rows, Section, size, State, useAgo, useT, useView, type ApiError } from './shared'
 
 type T = (ko: string, en: string) => string
@@ -248,7 +249,7 @@ function Result({ host, impact }: { host: string; impact: Impact }) {
   )
 }
 
-export function PlacementPanel({ cluster }: PanelProps) {
+export function PlacementPanel({ cluster, canConfigure, reloadClusters }: PanelProps) {
   const t = useT()
   const [down, setDown] = useState<string | null>(null)
   const [split, setSplit] = useState(false)
@@ -308,6 +309,7 @@ export function PlacementPanel({ cluster }: PanelProps) {
       </Box>
       {off && <Result host={off} impact={whatIf(places, apps, off)} />}
       {example && <Alert severity='info'>{t('이름이 예시인 서버는 실제로 없는 서버입니다. 서버 한 대가 멈춰도 관리가 이어지려면 관리 노드도 3대로 늘려 서로 다른 서버에 두어야 합니다.', 'The example servers do not exist. To keep management going when one server stops, run 3 control plane nodes on different servers.')}</Alert>}
+      {!example && <OutageAlerts cluster={cluster} canConfigure={canConfigure} reload={reloadClusters} />}
     </Box>
   )
 }

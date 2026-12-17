@@ -22,6 +22,7 @@ import { generateFingerprint } from "@/lib/alerts/fingerprint"
 import { BMC_TENANT } from "@/lib/moavi/bmc/store"
 import { moaviBmcDashboardAlerts } from "@/lib/moavi/bmc/monitor"
 import { moaviVmHealthAlerts } from "@/lib/moavi/vmhealth/monitor"
+import { kubeOutageAlerts } from "@/lib/moavi/kube/outage"
 import { requestIsEnglish } from "@/lib/moavi/i18n"
 import { pveFetch } from "@/lib/proxmox/client"
 import { getConnectionById } from "@/lib/connections/getConnection"
@@ -72,7 +73,7 @@ async function visibleAlerts(req: Request) {
   if (!(await (await import("@/lib/auth/requireEnterprise")).hasServerFeature("alerts").catch(() => false))) return { list: withIds(security), user: session.user }
 
   // 하드웨어(BMC) 경보 + VM 예기치 않은 종료 경보 (lib/moavi/vmhealth — 같은 길로 종 메뉴·알림음·경보 화면에)
-  let alerts: any[] = [...await moaviBmcDashboardAlerts(en, true), ...await moaviVmHealthAlerts(en).catch(() => [])]
+  let alerts: any[] = [...await moaviBmcDashboardAlerts(en, true), ...await moaviVmHealthAlerts(en).catch(() => []), ...await kubeOutageAlerts(en).catch(() => [])]
   const isAdmin = !(await checkPermission(PERMISSIONS.ADMIN_SETTINGS))
   const linked = alerts.filter(a => a.entityType === "node" && a.connId)
   const allowed = new Set(
