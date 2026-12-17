@@ -5076,6 +5076,12 @@ _lit("src/lib/audit/readOnlyRoutes.ts", [
 _lit("src/lib/rbac/routeAuthz.ts", [
     ("  'internal/alert-config':", "  'internal/kube/consume': 'Internal: authenticated by the shared secret of ws-proxy (requireInternalCaller)',\n  'internal/alert-config':", "'internal/kube/consume':"),
 ])
+_lit("src/lib/audit/readOnlyRoutes.ts", [
+    ("  'v1/vms/ips':",
+     "".join(f"  '{r}': 'Not read-only, audited without withAudit(): the route and the background build write one audit row for each thing they create',\n"
+             for r in ("v1/moavi/kube/builds", "v1/moavi/kube/builds/[id]"))
+     + "  'v1/vms/ips':", "'v1/moavi/kube/builds':"),
+])
 # 쿠버네티스는 별도 라이선스 (엔터프라이즈에 더하는 옵션 — 엔진 license/core.ts OPTIONS 와 같은 이름). 판 목록(EDITION_FEATURES)에는 넣지 않음
 _lit("src/lib/license/features.ts", [
     ("  API_ACCESS: 'api_access',\n} as const", "  API_ACCESS: 'api_access',\n  // MOAVI: 쿠버네티스 — 별도 라이선스\n  KUBERNETES: 'kubernetes',\n} as const", "KUBERNETES: 'kubernetes'"),

@@ -3,7 +3,7 @@
 // MOAVI 쿠버네티스 — 클러스터 목록·등록과, 고른 클러스터의 화면
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useState, type ComponentType } from 'react'
+import { useCallback, useState, type ComponentType } from 'react'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
@@ -15,6 +15,8 @@ import { useRBAC } from '@/contexts/RBACContext'
 import { AccessPanel, CostPanel, SettingsPanel } from './AdminPanels'
 import { AppsPanel, NamespacesPanel } from './CorePanels'
 import { BackupPanel, DeployPanel, MetricsPanel, SecurityPanel } from './InsightPanels'
+import BuildProgress, { useBuilds } from './BuildProgress'
+import BuildWizard, { AddWorkers } from './BuildWizard'
 import ResourcesPanel from './ResourcesPanel'
 import { OverviewPanel, PlacementPanel, useToCheck } from './StatusPanels'
 import { api, BASE, Dot, Loading, Problem, size, State, useT, type ApiError } from './shared'
@@ -101,8 +103,14 @@ export default function MoaviKube() {
   const q = useSearchParams()
   const { hasPermission } = useRBAC()
   const [adding, setAdding] = useState(false)
+  const [building, setBuilding] = useState(false)
+  const [growing, setGrowing] = useState(false)
   const { data, error, isLoading, mutate } = useSWR<Cluster[], ApiError>(BASE, (url: string) => api<Cluster[]>(url), { refreshInterval: 60_000 })
   const canManage = hasPermission('k8s.manage')
+  const canBuild = canManage && hasPermission('vm.create')
+  const builds = useBuilds(!!data)
+  const reloadBuilds = () => void builds.mutate()
+  const reloadClusters = useCallback(() => void mutate(), [mutate])
   const cluster = data?.find(c => c.id === q.get('cluster'))
   const panels = PANELS.filter(p => !p[4] || canManage)
   const tab = panels.find(p => p[0] === q.get('tab')) ?? panels[0]
@@ -114,7 +122,8 @@ export default function MoaviKube() {
   if (!cluster) {
     return (
       <Box>
-        <Box sx={{ display: 'flex', mb: 4 }}><Box sx={{ flex: 1 }} />{canManage && <Button variant='contained' startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}</Box>
+        <Box sx={{ display: 'flex', mb: 4 }}><Box sx={{ flex: 1 }} />{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
+        <BuildProgress builds={builds.data ?? []} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} />
         <Loading on={isLoading} />
         <Problem error={error} />
         {data?.length === 0 && <Alert severity='info'>{t('등록한 쿠버네티스 클러스터가 없습니다.', 'No Kubernetes cluster has been added.')}</Alert>}
@@ -131,11 +140,13 @@ export default function MoaviKube() {
             </Card>
           ))}
         </Box>
+        {building && <BuildWizard onClose={() => setBuilding(false)} onStarted={() => { setBuilding(false); reloadBuilds() }} />}
         {adding && <AddDialog onClose={() => setAdding(false)} onAdded={() => { setAdding(false); void mutate() }} />}
       </Box>
     )
   }
   const Panel = tab[3]
+  const build = builds.data?.find(b => b.clusterId === cluster.id)
 
   return (
     <Box>
@@ -145,7 +156,10 @@ export default function MoaviKube() {
         <State level={cluster.health.up ? 'ok' : 'bad'}>{cluster.health.up ? cluster.health.version : t('연결할 수 없음', 'Not reachable')}</State>
         <Marks c={cluster} />
         {!!toCheck && <Chip size='small' color='warning' label={t(`확인할 것 ${toCheck}개`, `${toCheck} to check`)} />}
+        {build?.status === 'done' && canBuild && !cluster.readOnly && <Button size='small' sx={{ ml: 'auto' }} startIcon={<i className='ri-add-line' />} onClick={() => setGrowing(true)}>{t('작업 노드 더하기', 'Add workers')}</Button>}
       </Box>
+      {build && build.status !== 'done' && <Box sx={{ mt: 4 }}><BuildProgress builds={[build]} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} /></Box>}
+      {growing && build && <AddWorkers build={build} onClose={() => setGrowing(false)} onStarted={() => { setGrowing(false); reloadBuilds() }} />}
       <Tabs textColor='inherit' value={group.ko} onChange={(_, v) => go(cluster.id, groups.find(g => g.ko === v)!.own[0][0])} variant='scrollable' scrollButtons='auto' sx={{ mt: 3, borderBottom: 1, borderColor: 'divider' }}>
         {groups.map(g => <Tab key={g.ko} value={g.ko} label={t(g.ko, g.en)} />)}
       </Tabs>

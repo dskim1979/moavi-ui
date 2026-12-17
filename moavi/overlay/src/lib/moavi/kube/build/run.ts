@@ -1,0 +1,181 @@
+// MOAVI 쿠버네티스 만들기 — 실행: 이미지 → VM → 접속 → 첫 관리 노드 → 나머지 → 확인 → 등록
+//  브라우저와 상관없이 서버에서 돎. 단계마다 기록하고 모두 다시 돌려도 되므로, 끊기거나 실패하면 이어서 할 수 있음
+//  작업 노드 더하기도 같은 실행: 이미 들어온 노드는 건너뜀
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { audit } from "@/lib/audit"
+import { getConnectionById } from "@/lib/connections/getConnection"
+import { runWithBackgroundTenant } from "@/lib/tenant/background"
+
+import { forgetAgent, kube } from "../client"
+import type { KubeTarget } from "../kubeconfig"
+import { addCluster, getCluster, KubeStoreError } from "../store"
+import { ACCOUNT_SCRIPT, installScript, NO_INTERNET, nodeConfig, outputs, prepareScript, READY_SCRIPT, VERSION, vipManifest, type PlanNode } from "./plan"
+import { ensureImage, ensureVm } from "./pve"
+import { runScript, SshError, type SshResult } from "./ssh"
+import { BuildError, claimBuild, saveBuild, secretOf, type Build, type NodeState, type Step } from "./store"
+
+const MIN = 60_000
+const ORDER: NodeState[] = ["wait", "vm", "boot", "joined", "ready"]
+const past = (b: Build, n: PlanNode, s: NodeState) => ORDER.indexOf(b.nodes[n.name]?.state ?? "wait") >= ORDER.indexOf(s)
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+/** 오류 문구에 토큰·키가 섞여 나가지 않게 가리고, 끝부분만 */
+export function clean(text: string, secrets: string[]): string {
+  let t = text
+  for (const s of secrets) if (s) t = t.split(s).join("***")
+
+  return t.replace(/-----BEGIN[\s\S]*?(-----END[^\n]*|$)/g, "***").trim().slice(-600)
+}
+
+export async function runBuild(tenantId: string, id: string, runId: string): Promise<void> {
+  let b: Build
+  const touch = (edit: (b: Build) => Build = x => x) => saveBuild(tenantId, id, runId, edit)
+  try { b = await touch() } catch { return }
+  const { input: v } = b
+  const secret = secretOf(b)
+  const secrets = [secret.key, secret.tokens.server, secret.tokens.agent]
+  const servers = v.nodes.filter(n => n.role === "server")
+  const first = servers[0]
+  let takenOver = false
+  const beat = setInterval(() => { touch().catch(e => { if (e instanceof BuildError) takenOver = true }) }, 20_000)
+
+  // 노드 여럿이 함께 기록하므로, 늦게 도착한 옛 값으로 되돌아가지 않게
+  const save = async (edit: (b: Build) => Build) => { const next = await touch(edit); if (next.beat >= b.beat) b = next }
+  const step = async (s: Step) => { if (takenOver) throw new BuildError("takenOver"); await save(x => ({ ...x, step: s, log: [...x.log, { at: new Date().toISOString(), step: s }] })) }
+  /** hostKey 가 null 이면 기억한 것을 지움 (VM 을 새로 만든 경우) */
+  const mark = (n: PlanNode, state: NodeState, hostKey?: string | null) => save(x => ({
+    ...x, nodes: { ...x.nodes, [n.name]: { ...x.nodes[n.name], state, ...(hostKey === undefined ? {} : { hostKey: hostKey ?? undefined }) } }, log: [...x.log, { at: new Date().toISOString(), step: x.step, node: n.name, text: state }],
+  }))
+  /** 노드마다 따로. 하나가 실패해도 나머지가 끝나기를 기다린 뒤 멈춤 (반쯤 된 상태로 남지 않게) */
+  const each = async (nodes: PlanNode[], fn: (n: PlanNode) => Promise<void>) => {
+    const r = await Promise.allSettled(nodes.map(fn))
+    const bad = r.findIndex(x => x.status === "rejected")
+    if (bad < 0) return
+    const e = (r[bad] as PromiseRejectedResult).reason
+    throw e instanceof BuildError && !e.node && e.code !== "takenOver" ? new BuildError(e.code, e.message, nodes[bad].name) : e instanceof BuildError ? e : new BuildError("failed", (e as Error).message, nodes[bad].name)
+  }
+  const ssh = async (n: PlanNode, script: string, timeoutMs: number): Promise<SshResult> => {
+    try {
+      return await runScript({ host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey, timeoutMs }, script)
+    } catch (e) {
+      throw e instanceof SshError && e.code === "hostKey" ? new BuildError("hostKey", e.message, n.name) : e
+    }
+  }
+  const must = async (n: PlanNode, script: string, timeoutMs: number, code: string) => {
+    const r = await ssh(n, script, timeoutMs).catch(e => { throw e instanceof BuildError ? e : new BuildError(code, (e as Error).message, n.name) })
+    if (r.code !== 0) throw new BuildError(r.code === NO_INTERNET ? "internet" : code, r.err || r.out, n.name)
+
+    return r
+  }
+  const ready = async () => new Set(outputs((await ssh(first, READY_SCRIPT, 30_000).catch(() => null))?.out ?? "", "READY"))
+
+  try {
+    const conn = await getConnectionById(v.connectionId)
+
+    await step("image")
+    const images = new Map<string, string>()
+    // 차례로: 공유 저장소면 같은 파일을 두 번 받지 않게
+    for (const host of new Set(v.nodes.filter(n => !past(b, n, "vm")).map(n => n.host))) images.set(host, await ensureImage(conn, host, v.image, v.storage))
+
+    await step("vms")
+    for (const [host, image] of images) for (const n of v.nodes.filter(x => x.host === host && !past(b, x, "vm"))) {
+      const made = await ensureVm(conn, b.id, v, n, image, secret.publicKey).catch(e => { throw e instanceof BuildError ? e : new BuildError("vm", (e as Error).message, n.name) })
+      await mark(n, "vm", made ? null : undefined)
+      if (made) await audit({ action: "create", category: "kubernetes", resourceType: "vm", resourceId: String(n.vmid), resourceName: n.name, details: { cluster: v.name, node: n.host, connectionId: v.connectionId, role: n.role }, status: "success" })
+    }
+
+    await step("boot")
+    await each(v.nodes.filter(n => !past(b, n, "boot")), async n => {
+      const until = Date.now() + 10 * MIN
+      for (;;) {
+        try { await mark(n, "vm", (await ssh(n, "exit 0\n", 30_000)).hostKey); break } catch (e) {
+          if (e instanceof BuildError) throw e
+          if (Date.now() > until || takenOver) throw new BuildError("ssh", (e as Error).message, n.name)
+          await sleep(8000)
+        }
+      }
+      await must(n, prepareScript(), 20 * MIN, "prepare")
+      await mark(n, "boot")
+    })
+
+    const install = async (n: PlanNode) => {
+      const isFirst = n === first
+      const config = nodeConfig(n, v.vip, secret.tokens, isFirst ? undefined : first.ip)
+      const r = await must(n, installScript(n.role, config, isFirst ? (b.version ?? v.version) : b.version!, isFirst && v.vip ? vipManifest(v.vip) : undefined), 15 * MIN, "install")
+      const version = outputs(r.out, "VERSION")[0]
+      if (isFirst) {
+        if (!VERSION.test(version ?? "")) throw new BuildError("install", `Unexpected version: ${version}`, n.name)
+        await save(x => ({ ...x, version }))
+      }
+      await mark(n, "joined")
+    }
+    await step("first")
+    if (!past(b, first, "joined")) await install(first)
+
+    // 관리 노드는 하나씩: etcd 구성원이 한 번에 둘 늘면 과반수를 잃을 수 있음
+    await step("servers")
+    for (const n of servers.slice(1).filter(x => !past(b, x, "joined"))) await install(n)
+
+    await step("workers")
+    await each(v.nodes.filter(n => n.role === "worker" && !past(b, n, "joined")), install)
+
+    await step("ready")
+    for (const until = Date.now() + 10 * MIN; ;) {
+      const now = await ready()
+      for (const n of v.nodes) if (now.has(n.name) && !past(b, n, "ready")) await mark(n, "ready")
+      const left = v.nodes.filter(n => !now.has(n.name))
+      if (!left.length) break
+      if (Date.now() > until || takenOver) throw new BuildError("notReady", left.map(n => n.name).join(", "), left[0].name)
+      await sleep(8000)
+    }
+
+    await step("register")
+    let clusterId = b.clusterId && (await getCluster(tenantId, b.clusterId)) ? b.clusterId : undefined
+    if (!clusterId) {
+      const r = await must(first, ACCOUNT_SCRIPT, 2 * MIN, "register")
+      const [token, ca] = ["TOKEN", "CA"].map(k => Buffer.from(outputs(r.out, k)[0] ?? "", "base64").toString("utf8"))
+      if (!token || !ca.includes("-----BEGIN CERTIFICATE")) throw new BuildError("register", "No account token", first.name)
+      const target: KubeTarget = { server: `https://${v.vip || first.ip}:6443`, ca, auth: { token } }
+      const probe = { id: `check-${runId}`, target }
+      try {
+        // 대표 주소는 늦게 올라올 수 있음
+        for (const until = Date.now() + 3 * MIN; ;) {
+          try { await kube(probe, "/api/v1/namespaces?limit=1", { timeoutMs: 8000 }); break } catch (e) {
+            if (Date.now() > until || takenOver) throw new BuildError("api", `${target.server}: ${(e as Error).message}`)
+            await sleep(5000)
+          }
+        }
+      } finally { forgetAgent(probe.id) }
+      let name = v.name
+      for (let i = 2; !clusterId; i++) {
+        try { clusterId = (await addCluster(tenantId, { name, connectionIds: [v.connectionId] }, target)).id } catch (e) {
+          // 그사이 같은 이름으로 등록한 것이 있으면 번호를 붙임
+          if (!(e instanceof KubeStoreError && e.code === "name") || i > 20) throw e
+          name = `${v.name}-${i}`
+        }
+      }
+    }
+    await save(x => ({ ...x, status: "done", clusterId }))
+    await audit({ action: "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: clusterId, resourceName: v.name, details: { built: true, version: b.version, nodes: v.nodes.length }, status: "success" })
+  } catch (e) {
+    if (e instanceof BuildError && e.code === "takenOver") return
+    const x = e instanceof BuildError ? e : new BuildError("failed", (e as Error)?.message || String(e))
+    const error = { code: x.code, ...(x.node ? { node: x.node } : {}), text: clean(x.message, secrets) }
+    await touch(y => ({ ...y, status: "failed", error, log: [...y.log, { at: new Date().toISOString(), step: y.step, ...(x.node ? { node: x.node } : {}), text: `failed:${x.code}` }] })).catch(() => undefined)
+    await audit({ action: "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: id, resourceName: v.name, details: { built: true, step: b.step, code: x.code, node: x.node }, status: "failure", errorMessage: error.text.slice(0, 500) })
+  } finally {
+    clearInterval(beat)
+  }
+}
+
+/** 맡고 나서 뒤에서 실행 (요청이 끝난 뒤에도 요청한 고객 안에서) */
+export async function startBuild(tenantId: string, id: string, after: (fn: () => Promise<void>) => void, edit?: (b: Build) => Build): Promise<Build> {
+  const runId = crypto.randomUUID()
+  // 설치 전인 노드는 VM 부터 다시 확인: 그사이 VM 을 지우고 이어서 하는 경우
+  const again = (b: Build): Build => ({ ...b, nodes: Object.fromEntries(Object.entries(b.nodes).map(([k, n]) => [k, n.state === "vm" || n.state === "boot" ? { ...n, state: "wait" as const } : n])) })
+  const b = await claimBuild(tenantId, id, runId, x => again(edit ? edit(x) : x))
+  after(() => runWithBackgroundTenant(tenantId, () => runBuild(tenantId, id, runId)))
+
+  return b
+}

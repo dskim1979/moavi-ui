@@ -1,0 +1,36 @@
+// MOAVI 쿠버네티스 만들기 — 오류 코드를 할 일로 바꿔 말함
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+const TEXT: Record<string, [string, string]> = {
+  servers: ['관리 노드는 1대 또는 3대여야 합니다.', 'There must be one or three management nodes.'],
+  vip: ['관리 노드가 3대면 대표 주소가 필요합니다.', 'Three management nodes need a shared address.'],
+  subnet: ['게이트웨이와 같은 대역의 주소가 아닙니다.', 'The address is not in the network of the gateway.'],
+  ipTwice: ['같은 주소를 두 번 씁니다. 게이트웨이·대표 주소와도 달라야 합니다.', 'An address is used twice. It must also differ from the gateway and the shared address.'],
+  nameTwice: ['같은 이름의 노드가 있습니다.', 'Two nodes have the same name.'],
+  vmidTwice: ['같은 VM 번호를 두 번 씁니다.', 'A VM ID is used twice.'],
+  vmidUsed: ['이 VM 번호는 이미 쓰고 있습니다. 창을 다시 열면 빈 번호를 새로 고릅니다.', 'This VM ID is in use. Open the window again to get free ones.'],
+  ipUsed: ['이 주소에서 이미 다른 장치가 답합니다. 빈 주소를 적으세요.', 'Something already answers at this address. Use a free one.'],
+  name: ['같은 이름으로 만든 기록이 있습니다. 다른 이름을 쓰거나 그 기록을 지우세요.', 'A build with this name exists. Use another name or remove it.'],
+  busy: ['이미 진행 중입니다.', 'It is already running.'],
+  notDone: ['만들기가 끝난 클러스터에만 노드를 더할 수 있습니다.', 'Workers can be added once the cluster is built.'],
+  tooMany: ['노드는 30대까지입니다.', 'The limit is 30 nodes.'],
+  missing: ['만들기 기록이 없습니다.', 'This build no longer exists.'],
+  pve: ['Proxmox 에 연결할 수 없습니다.', 'Proxmox cannot be reached.'],
+  host: ['물리 서버가 꺼져 있거나 없습니다.', 'The server is off or does not exist.'],
+  storage: ['이 서버에는 고른 저장소가 없습니다.', 'The storage is not on this server.'],
+  bridge: ['이 서버에는 고른 네트워크가 없습니다.', 'The network is not on this server.'],
+  image: ['운영체제 이미지를 찾을 수 없습니다.', 'The system image was not found.'],
+  imageStorage: ["운영체제 이미지를 둘 곳이 없습니다. Proxmox 의 파일 저장소 하나에 '가져오기(Import)' 콘텐츠를 켜세요.", 'There is nowhere to put the system image. Turn on Import content for a file storage in Proxmox.'],
+  vm: ['VM 을 만들지 못했습니다.', 'The VM could not be created.'],
+  vmBroken: ['VM 이 만들다 만 상태입니다. 인벤토리에서 이 VM 을 지우고 이어서 하세요.', 'This VM is half made. Delete it in the inventory, then continue.'],
+  ssh: ['VM 에 접속할 수 없습니다. MOAVI 서버에서 이 주소의 22번 포트로 갈 수 있는지, 주소·게이트웨이·VLAN 이 맞는지 확인하세요.', 'The VM cannot be reached. Check that MOAVI can reach port 22 at this address, and the address, gateway and VLAN.'],
+  hostKey: ['이 주소의 장치가 처음 만든 VM 과 다릅니다. 같은 주소를 쓰는 다른 장치가 있는지 확인하세요.', 'This is not the VM that was made. Check whether another device uses the address.'],
+  internet: ['노드에서 인터넷(get.k3s.io)에 연결할 수 없습니다. 게이트웨이·DNS·방화벽을 확인하세요.', 'The node cannot reach the internet (get.k3s.io). Check the gateway, DNS and firewall.'],
+  prepare: ['노드를 준비하지 못했습니다.', 'The node could not be prepared.'],
+  install: ['쿠버네티스를 설치하지 못했습니다.', 'Kubernetes could not be installed.'],
+  notReady: ['노드가 시간 안에 준비되지 않았습니다.', 'Nodes were not ready in time.'],
+  register: ['MOAVI 가 쓸 계정을 만들지 못했습니다.', 'The account for MOAVI could not be created.'],
+  api: ['MOAVI 서버에서 클러스터 API(6443번 포트)에 연결할 수 없습니다. 방화벽과 대표 주소를 확인하세요.', 'MOAVI cannot reach the cluster API (port 6443). Check the firewall and the shared address.'],
+  failed: ['진행하지 못했습니다.', 'It could not go on.'],
+}
+export const buildText = (code: string, t: (ko: string, en: string) => string): string => t(...(TEXT[code] ?? TEXT.failed))

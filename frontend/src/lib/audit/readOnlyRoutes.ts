@@ -63,6 +63,8 @@ export const READ_ONLY_MUTATION_ROUTES: Readonly<Record<string, string>> = {
   'v1/moavi/kube/clusters/[id]': 'Not read-only, audited without withAudit(): the body can hold a kubeconfig, Secret values or a file, so the route writes its own audit row without it',
   'v1/moavi/kube/clusters/[id]/pod': 'Not read-only, audited without withAudit(): the body can hold a kubeconfig, Secret values or a file, so the route writes its own audit row without it',
   'internal/kube/consume': 'Trades a single-use terminal session for its parameters (ws-proxy only), changes nothing',
+  'v1/moavi/kube/builds': 'Not read-only, audited without withAudit(): the route and the background build write one audit row for each thing they create',
+  'v1/moavi/kube/builds/[id]': 'Not read-only, audited without withAudit(): the route and the background build write one audit row for each thing they create',
   'v1/vms/ips': 'Bulk read of guest IP addresses (POST for a large body)',
   'v1/vms/networks': 'Bulk read of guest network config (POST for a large body)',
   // MOAVI routes that write their own audit rows

@@ -18,6 +18,8 @@ vi.mock("./store", () => ({ getCluster: h.getCluster, listClusters: h.listCluste
 import * as one from "@/app/api/v1/moavi/kube/clusters/[id]/route"
 import * as placement from "@/app/api/v1/moavi/kube/clusters/[id]/placement/route"
 import * as pod from "@/app/api/v1/moavi/kube/clusters/[id]/pod/route"
+import * as build from "@/app/api/v1/moavi/kube/builds/[id]/route"
+import * as builds from "@/app/api/v1/moavi/kube/builds/route"
 import * as all from "@/app/api/v1/moavi/kube/clusters/route"
 
 const ctx = { params: Promise.resolve({ id: "k1" }) }
@@ -36,7 +38,7 @@ describe("Kubernetes license", () => {
     ["Community", { licensed: false, edition: "community" }],
   ])("is closed on every route: %s", async (_n, license) => {
     h.license = license
-    const calls = [all.GET(), all.POST(req("POST")), one.GET(req("GET"), ctx), one.POST(req("POST"), ctx), one.PATCH(req("PATCH"), ctx), one.DELETE(req("DELETE"), ctx), placement.GET(req("GET"), ctx), pod.GET(req("GET"), ctx), pod.POST(req("POST"), ctx)]
+    const calls = [all.GET(), all.POST(req("POST")), one.GET(req("GET"), ctx), one.POST(req("POST"), ctx), one.PATCH(req("PATCH"), ctx), one.DELETE(req("DELETE"), ctx), placement.GET(req("GET"), ctx), pod.GET(req("GET"), ctx), pod.POST(req("POST"), ctx), builds.GET(req("GET")), builds.POST(req("POST")), build.POST(req("POST"), ctx), build.DELETE(req("DELETE"), ctx)]
     for (const r of await Promise.all(calls)) {
       expect(r.status).toBe(403)
       expect(await r.json()).toMatchObject({ feature: "kubernetes" })
