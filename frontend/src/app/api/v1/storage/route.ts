@@ -7,6 +7,7 @@ import { getSessionPrisma } from "@/lib/tenant"
 import { prisma as globalPrisma } from "@/lib/db/prisma"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { aggregateStorage } from "@/lib/proxmox/storage"
+import { isUnlimited } from "@/lib/moavi/storage/unlimited" // MOAVI
 import { canReadFleetStorage } from "@/lib/storage/fleetScope"
 import { buildTenantFacets, selectableTenants } from "@/lib/storage/tenantFacets"
 import { withPublicApiGuard, type GuardedRouteContext } from "@/lib/api-tokens/routeGuard"
@@ -224,6 +225,7 @@ async function handler(req: Request, ctx: GuardedRouteContext) {
 
     for (const s of result) {
       stats.byType[s.type] = (stats.byType[s.type] || 0) + 1
+      if (isUnlimited(s.total)) continue // MOAVI
       stats.totalCapacity += s.total || 0
       stats.usedCapacity += s.used || 0
     }

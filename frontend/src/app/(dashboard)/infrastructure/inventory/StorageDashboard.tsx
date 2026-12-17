@@ -18,6 +18,7 @@ import {
 import { PieChart, Pie, Cell, Tooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
+import { isUnlimited, sized } from '@/lib/moavi/storage/unlimited' // MOAVI
 import { formatBytes } from '@/utils/format'
 import type { TreeClusterStorage, TreeStorageItem } from './InventoryTree'
 
@@ -112,15 +113,15 @@ export default function StorageDashboard({ clusterStorages, onStorageClick }: St
   }, [clusterStorages])
 
   // KPIs
-  const totalBytes = allStorages.reduce((acc, s) => acc + (s.total || 0), 0)
-  const usedBytes = allStorages.reduce((acc, s) => acc + (s.used || 0), 0)
+  const totalBytes = sized(allStorages).reduce((acc, s) => acc + (s.total || 0), 0)
+  const usedBytes = sized(allStorages).reduce((acc, s) => acc + (s.used || 0), 0)
   const freeBytes = totalBytes - usedBytes
   const usedPct = totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 100) : 0
 
   // Donut chart data: group by type, sum total capacity
   const chartData = useMemo(() => {
     const grouped = new Map<string, number>()
-    for (const s of allStorages) {
+    for (const s of sized(allStorages)) {
       const typeKey = s.type.toLowerCase()
       grouped.set(typeKey, (grouped.get(typeKey) ?? 0) + (s.total || 0))
     }
@@ -407,7 +408,7 @@ export default function StorageDashboard({ clusterStorages, onStorageClick }: St
                       {/* Usage text; an iSCSI storage has no capacity of its own (#1436) */}
                       <MuiTooltip title={s.type === 'iscsi' && !(s.total > 0) ? t('storage.clusterStorage.iscsiZeroHint') : ''}>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.6rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                          {formatBytes(s.used)}/{formatBytes(s.total)}
+                          {formatBytes(s.used)}/{isUnlimited(s.total) ? t('common.unlimited') : formatBytes(s.total)}
                         </Typography>
                       </MuiTooltip>
 

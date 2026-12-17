@@ -341,9 +341,8 @@ return Array.from(types).sort((a, b) => a.localeCompare(b))
     const totalUsed = sized.reduce((acc, s) => acc + (s.used || 0), 0)
     const totalCapacity = sized.reduce((acc, s) => acc + (s.total || 0), 0)
 
-    const avgUsedPct = filtered.length > 0 
-      ? Math.round(filtered.reduce((acc, s) => acc + (s.usedPct || 0), 0) / filtered.length)
-      : 0
+    // MOAVI: used over capacity, the same figure as the inventory and the dashboard
+    const avgUsedPct = totalCapacity > 0 ? Math.round((totalUsed / totalCapacity) * 100) : 0
 
     const critical = filtered.filter(s => s.usedPct >= 90).length
     const warning = filtered.filter(s => s.usedPct >= 75 && s.usedPct < 90).length

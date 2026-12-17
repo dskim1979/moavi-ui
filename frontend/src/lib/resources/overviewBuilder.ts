@@ -1,6 +1,7 @@
 import { pveFetch } from "@/lib/proxmox/client"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { prisma } from "@/lib/db/prisma"
+import { isUnlimited } from "@/lib/moavi/storage/unlimited" // MOAVI
 import { calculateImprovedPredictions } from "@/app/(dashboard)/infrastructure/resources/algorithms/improvedPrediction"
 import { calculateHealthScoreWithDetails } from "@/app/(dashboard)/infrastructure/resources/algorithms/healthScore"
 import { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"
@@ -1030,7 +1031,7 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
           }
           
           // Agréger le stockage (données synchrones) et préparer les requêtes RRD
-          const availableStorages = storages.filter(s => s.status === 'available')
+          const availableStorages = storages.filter(s => s.status === 'available' && !isUnlimited(s.maxdisk))
 
           // Identifier les storages qui ont besoin de requêtes RRD
           // A shared storage reports the same history on every node: read it once

@@ -122,7 +122,7 @@ export function capacityReportHtml(input: CapacityReportInput, t: ReportTranslat
       <td>${e(p.connectionName)}</td>
       <td>${e(p.node ?? t('shared'))}</td>
       <td class="${level(p.pct, th.storage.warning, th.storage.critical)}">${e(pct(p.pct))}</td>
-      <td>${e(`${formatBytes(p.used)} / ${formatBytes(p.total)}`)}</td>
+      <td>${e(`${formatBytes(p.used)} / ${p.unlimited ? '∞' : formatBytes(p.total)}`)}</td>
       <td>${e(days(p.daysToThreshold))}</td>
     </tr>`).join('')
 

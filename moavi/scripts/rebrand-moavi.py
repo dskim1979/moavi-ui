@@ -5094,6 +5094,40 @@ _lit("src/app/api/v1/version/check/route.ts", [
      "    const [release] = releasesOnLine<any>(await releaseRes.json(), APP_VERSION)\n\n"
      "    if (!release) return NextResponse.json(base)\n\n", "const [release] = releasesOnLine"),
 ])
+# 용량을 '무제한'(약 2^56 바이트)으로 알려 온 NFS 저장소는 합계·평균·추이에서 빼고 표에는 '무제한' (lib/moavi/storage/unlimited.ts)
+_UNL = "import { isUnlimited, sized } from '@/lib/moavi/storage/unlimited' // MOAVI\n"
+_lit("src/lib/resources/capacity.ts", [
+    ("import { findThresholdDayLinear, linearRegression }", _UNL + "import { findThresholdDayLinear, linearRegression }", "moavi/storage/unlimited"),
+    ("  return pools.reduce((acc, pool)", "  return sized(pools).reduce((acc, pool)", "sized(pools).reduce"),
+    ("export type StoragePoolCapacity = {\n", "export type StoragePoolCapacity = {\n  unlimited?: boolean // MOAVI: '무제한'으로 알려 온 저장소\n", "  unlimited?: boolean // MOAVI"),
+    ("        total,\n        pct: round1((used / total) * 100),\n", "        total,\n        ...(isUnlimited(total) && { unlimited: true }),\n        pct: round1((used / total) * 100),\n", "{ unlimited: true }"),
+])
+_lit("src/lib/resources/overviewBuilder.ts", [
+    ('import { prisma } from "@/lib/db/prisma"\n', 'import { prisma } from "@/lib/db/prisma"\nimport { isUnlimited } from "@/lib/moavi/storage/unlimited" // MOAVI\n', "moavi/storage/unlimited"),
+    ("storages.filter(s => s.status === 'available')", "storages.filter(s => s.status === 'available' && !isUnlimited(s.maxdisk))", "!isUnlimited(s.maxdisk)"),
+])
+_lit("src/lib/resources/capacityReportHtml.ts", [
+    ("${formatBytes(p.used)} / ${formatBytes(p.total)}", "${formatBytes(p.used)} / ${p.unlimited ? '∞' : formatBytes(p.total)}", "p.unlimited ?"),
+])
+_lit("src/app/(dashboard)/infrastructure/resources/components/cockpit/StoragePoolsTable.tsx", [
+    ("{formatBytes(pool.used)} / {formatBytes(pool.total)}", "{formatBytes(pool.used)} / {pool.unlimited ? t('common.unlimited') : formatBytes(pool.total)}", "pool.unlimited ?"),
+])
+_lit("src/app/api/v1/storage/route.ts", [
+    ('import { aggregateStorage } from "@/lib/proxmox/storage"\n', 'import { aggregateStorage } from "@/lib/proxmox/storage"\nimport { isUnlimited } from "@/lib/moavi/storage/unlimited" // MOAVI\n', "moavi/storage/unlimited"),
+    ("      stats.totalCapacity += s.total || 0\n", "      if (isUnlimited(s.total)) continue // MOAVI\n      stats.totalCapacity += s.total || 0\n", "if (isUnlimited(s.total)) continue"),
+])
+_lit("src/app/(dashboard)/infrastructure/inventory/StorageDashboard.tsx", [
+    ("import { formatBytes } from '@/utils/format'\n", _UNL + "import { formatBytes } from '@/utils/format'\n", "moavi/storage/unlimited"),
+    ("  const totalBytes = allStorages.reduce(", "  const totalBytes = sized(allStorages).reduce(", "sized(allStorages).reduce((acc, s) => acc + (s.total"),
+    ("  const usedBytes = allStorages.reduce(", "  const usedBytes = sized(allStorages).reduce(", "sized(allStorages).reduce((acc, s) => acc + (s.used"),
+    ("    for (const s of allStorages) {\n      const typeKey", "    for (const s of sized(allStorages)) {\n      const typeKey", "of sized(allStorages)"),
+    ("{formatBytes(s.used)}/{formatBytes(s.total)}", "{formatBytes(s.used)}/{isUnlimited(s.total) ? t('common.unlimited') : formatBytes(s.total)}", "isUnlimited(s.total) ?"),
+])
+# 스토리지 화면의 사용률: 저장소별 %의 단순 평균이 아니라 용량 합계로 (인벤토리·대시보드와 같은 값)
+_lit("src/app/(dashboard)/storage/overview/page.jsx", [
+    ("    const avgUsedPct = filtered.length > 0 \n      ? Math.round(filtered.reduce((acc, s) => acc + (s.usedPct || 0), 0) / filtered.length)\n      : 0\n",
+     "    // MOAVI: used over capacity, the same figure as the inventory and the dashboard\n    const avgUsedPct = totalCapacity > 0 ? Math.round((totalUsed / totalCapacity) * 100) : 0\n", "totalUsed / totalCapacity"),
+])
 # ==== MOAVI-FEATURES-2026-12-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

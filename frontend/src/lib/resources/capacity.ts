@@ -2,6 +2,7 @@
 // overview already reads from Proxmox (/nodes, /cluster/resources, node and
 // storage RRD): no function in this file calls Proxmox.
 
+import { isUnlimited, sized } from '@/lib/moavi/storage/unlimited' // MOAVI
 import { findThresholdDayLinear, linearRegression } from '@/app/(dashboard)/infrastructure/resources/algorithms/linearRegression'
 
 export type Thresholds = {
@@ -93,6 +94,7 @@ export type ClusterCapacity = {
 }
 
 export type StoragePoolCapacity = {
+  unlimited?: boolean // MOAVI: '무제한'으로 알려 온 저장소
   key: string
   name: string
   type: string
@@ -255,6 +257,7 @@ export function buildStoragePools(
         node: shared ? null : storage.node,
         used,
         total,
+        ...(isUnlimited(total) && { unlimited: true }),
         pct: round1((used / total) * 100),
         growthPctPerDay: null,
         daysToThreshold: null,
@@ -269,7 +272,7 @@ export function buildStoragePools(
 }
 
 export function sumPools(pools: StoragePoolCapacity[]): { used: number; total: number } {
-  return pools.reduce((acc, pool) => ({ used: acc.used + pool.used, total: acc.total + pool.total }), { used: 0, total: 0 })
+  return sized(pools).reduce((acc, pool) => ({ used: acc.used + pool.used, total: acc.total + pool.total }), { used: 0, total: 0 })
 }
 
 export function buildClusterCapacity(

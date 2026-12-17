@@ -59,7 +59,7 @@ export default function StoragePoolsTable({ pools, nodes, thresholds, showCluste
                       </TableCell>
                       <TableCell>{pool.type}</TableCell>
                       <TableCell><UsageBar pct={pool.pct} warning={thresholds.storage.warning} critical={thresholds.storage.critical} /></TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatBytes(pool.used)} / {formatBytes(pool.total)}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatBytes(pool.used)} / {pool.unlimited ? t('common.unlimited') : formatBytes(pool.total)}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {pool.growthPctPerDay === null ? '-' : t('resources.cockpit.growthValue', { points: (pool.growthPctPerDay * 30).toFixed(1) })}
                       </TableCell>
