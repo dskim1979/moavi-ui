@@ -52,6 +52,8 @@ describe('wizard', () => {
     await toPlacement()
     expect(await screen.findByText('서버 한 대가 멈추면')).toBeTruthy()
     expect(screen.getAllByText(/관리 기능이 이어짐/)).toHaveLength(3)
+    await next()
+    expect(screen.getByText(/나중에 설치해도 됩니다/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '만들기' }))
     await waitFor(() => expect(onStarted).toHaveBeenCalled())
     const { url, body } = posts[0]
@@ -61,6 +63,21 @@ describe('wizard', () => {
     expect(body.nodes.map((n: any) => [n.name, n.ip, n.vmid])).toEqual([['prod-m1', '10.0.0.21', 200], ['prod-m2', '10.0.0.22', 202], ['prod-m3', '10.0.0.24', 203], ['prod-w1', '10.0.0.25', 204], ['prod-w2', '10.0.0.26', 205]])
     expect(new Set(body.nodes.slice(0, 3).map((n: any) => n.host)).size).toBe(3)
     expect(body.dns).toEqual(['10.0.0.1'])
+    expect(body.apps).toBeUndefined()
+  })
+  it('sends the apps that were picked, with what they need', async () => {
+    const onStarted = vi.fn()
+    show(<BuildWizard onClose={vi.fn()} onStarted={onStarted} />)
+    await toPlacement()
+    await next()
+    fireEvent.click(screen.getByRole('button', { name: /운영 기본/ }))
+    // 백업은 저장소 주소를 물으므로 답하거나 빼야 함
+    expect((screen.getByRole('button', { name: '만들기' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Velero' }))
+    fireEvent.click(screen.getByRole('button', { name: '만들기' }))
+    await waitFor(() => expect(onStarted).toHaveBeenCalled())
+    expect(posts[0].body.apps.map((a: any) => a.chart)).toEqual(['cert-manager', 'kube-prometheus-stack', 'loki', 'fluent-bit'])
+    expect(JSON.stringify(posts[0].body.apps)).not.toContain('{{')
   })
   it('does not go on with an address outside the network', async () => {
     show(<BuildWizard onClose={vi.fn()} onStarted={vi.fn()} />)
@@ -76,6 +93,7 @@ describe('wizard', () => {
     answer = () => new Response(JSON.stringify({ error: '10.0.0.21', code: 'build.ipUsed', node: 'prod-m1', detail: '10.0.0.21' }), { status: 400 })
     show(<BuildWizard onClose={vi.fn()} onStarted={vi.fn()} />)
     await toPlacement()
+    await next()
     fireEvent.click(await screen.findByRole('button', { name: '만들기' }))
     expect(await screen.findByText(/prod-m1: 이 주소에서 이미 다른 장치가 답합니다.*10\.0\.0\.21/)).toBeTruthy()
   })

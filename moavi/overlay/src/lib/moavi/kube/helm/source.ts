@@ -9,6 +9,7 @@ import { Agent, request } from "undici"
 import { z } from "zod"
 
 import { assertServerAllowed, guardedLookup } from "../client"
+import { byVersion } from "./version"
 
 export class HelmError extends Error {
   constructor(public code: string, message?: string) { super(message ?? code) }
@@ -60,16 +61,6 @@ async function get(url: string, max: number, headers: Record<string, string> = {
 }
 
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex")
-
-/** 큰 것부터. 앞선 버전(-rc 등)은 같은 번호의 정식 버전보다 뒤 */
-export function byVersion(a: string, b: string): number {
-  const cut = (v: string) => { const [, core, pre] = /^v?(\d+\.\d+\.\d+)(?:-([^+]+))?/.exec(v) ?? [, "0.0.0", ""]; return { n: core!.split(".").map(Number), pre: pre ?? "" } }
-  const [x, y] = [cut(a), cut(b)]
-  for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return y.n[i] - x.n[i]
-  if (!x.pre !== !y.pre) return x.pre ? 1 : -1
-
-  return y.pre.localeCompare(x.pre, undefined, { numeric: true })
-}
 
 interface Entry { version: string; appVersion: string; description: string; url: string; digest: string }
 type Index = Map<string, Entry[]>
@@ -159,7 +150,7 @@ export async function listing(v: z.infer<typeof chartSource>): Promise<Listing> 
   if (v.url.startsWith("oci://")) {
     const tags: string[] = json(await oci(v.url, "/tags/list?n=1000", 2 * 1024 * 1024), "notRepo").tags ?? []
 
-    return { versions: tags.map(t => t.replace("_", "+")).filter(t => VERSION.test(t)).sort(byVersion).slice(0, 60).map(x => ({ version: x, appVersion: "" })) }
+    return { versions: tags.map(t => t.replace("_", "+")).filter(t => VERSION.test(t)).sort(byVersion).slice(0, 200).map(x => ({ version: x, appVersion: "" })) }
   }
   const index = await loadIndex(v.url)
   const chart = "chart" in v ? v.chart : undefined
@@ -167,7 +158,7 @@ export async function listing(v: z.infer<typeof chartSource>): Promise<Listing> 
   const e = index.get(chart)
   if (!e) throw new HelmError("noChart", chart)
 
-  return { versions: e.slice(0, 60).map(x => ({ version: x.version, appVersion: x.appVersion })) }
+  return { versions: e.slice(0, 200).map(x => ({ version: x.version, appVersion: x.appVersion })) }
 }
 
 export async function chartFile(ref: ChartRef): Promise<{ data: Buffer; sha: string }> {

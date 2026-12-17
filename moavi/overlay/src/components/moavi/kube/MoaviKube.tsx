@@ -17,6 +17,8 @@ import { AppsPanel, NamespacesPanel } from './CorePanels'
 import { BackupPanel, DeployPanel, MetricsPanel, SecurityPanel } from './InsightPanels'
 import BuildProgress, { useBuilds } from './BuildProgress'
 import BuildWizard, { AddWorkers } from './BuildWizard'
+import { AppRunCard } from './AppSets'
+import FleetApps from './FleetApps'
 import ResourcesPanel from './ResourcesPanel'
 import { OverviewPanel, PlacementPanel, useToCheck } from './StatusPanels'
 import TopologyPanel from './TopologyPanel'
@@ -106,6 +108,7 @@ export default function MoaviKube() {
   const [adding, setAdding] = useState(false)
   const [building, setBuilding] = useState(false)
   const [growing, setGrowing] = useState(false)
+  const [fleet, setFleet] = useState(false)
   const { data, error, isLoading, mutate } = useSWR<Cluster[], ApiError>(BASE, (url: string) => api<Cluster[]>(url), { refreshInterval: 60_000 })
   const canManage = hasPermission('k8s.manage')
   const canBuild = canManage && hasPermission('vm.create')
@@ -126,12 +129,13 @@ export default function MoaviKube() {
   if (!cluster) {
     return (
       <Box>
-        <Box sx={{ display: 'flex', mb: 4 }}><Box sx={{ flex: 1 }} />{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
+        <Box sx={{ display: 'flex', mb: 4, alignItems: 'center' }}><Box sx={{ flex: 1 }}>{!!data?.length && <Tabs value={fleet ? 'apps' : 'clusters'} onChange={(_, v) => setFleet(v === 'apps')}><Tab value='clusters' label={t('클러스터', 'Clusters')} /><Tab value='apps' label={t('앱 현황', 'Apps')} /></Tabs>}</Box>{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
         <BuildProgress builds={builds.data ?? []} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} />
         <Loading on={isLoading} />
         <Problem error={error} />
         {data?.length === 0 && <Alert severity='info'>{t('등록한 쿠버네티스 클러스터가 없습니다.', 'No Kubernetes cluster has been added.')}</Alert>}
-        <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+        {fleet && <FleetApps canManage={canManage} onOpen={id => go(id, 'deploy')} />}
+        <Box sx={{ display: fleet ? 'none' : 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
           {data?.map(c => (
             <Card key={c.id} variant='outlined'>
               <CardActionArea onClick={() => go(c.id)}>
@@ -163,6 +167,7 @@ export default function MoaviKube() {
         {build?.status === 'done' && canBuild && !cluster.readOnly && <Button size='small' sx={{ ml: 'auto' }} startIcon={<i className='ri-add-line' />} onClick={() => setGrowing(true)}>{t('작업 노드 더하기', 'Add workers')}</Button>}
       </Box>
       {build && <Box sx={{ mt: build.status === 'done' ? 0 : 4 }}><BuildProgress builds={[build]} canManage={canManage} reload={reloadBuilds} onDone={reloadAll} /></Box>}
+      <Box sx={{ mt: 4, '&:empty': { display: 'none' } }}><AppRunCard key={cluster.id} id={cluster.id} canManage={canManage && !cluster.readOnly} onChanged={reloadAll} /></Box>
       {growing && build && <AddWorkers build={build} onClose={() => setGrowing(false)} onStarted={() => { setGrowing(false); reloadBuilds() }} />}
       <Tabs textColor='inherit' value={group.ko} onChange={(_, v) => go(cluster.id, groups.find(g => g.ko === v)!.own[0][0])} variant='scrollable' scrollButtons='auto' sx={{ mt: 3, borderBottom: 1, borderColor: 'divider' }}>
         {groups.map(g => <Tab key={g.ko} value={g.ko} label={t(g.ko, g.en)} />)}

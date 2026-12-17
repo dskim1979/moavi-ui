@@ -14,7 +14,9 @@ import { IMAGES, inSubnet, ipNum, ipRun, losses, MAX_NODES, planProblem, SSH_KEY
 import type { Options } from '@/lib/moavi/kube/build/pve'
 import type { BuildPublic } from '@/lib/moavi/kube/build/store'
 
+import { choiceReady, SetPicker, startChoice, wantedOf, type Choice } from './AppSets'
 import { buildText } from './buildText'
+import { helmError } from './helmText'
 import { api, ApiError, Dot, explain, Loading, Problem, useT } from './shared'
 
 export const BUILDS = '/api/v1/moavi/kube/builds'
@@ -102,9 +104,9 @@ const Failure = ({ error }: { error: unknown }) => {
   const t = useT()
   const e = error as ApiError | null
   if (!e) return null
-  const own = e.code?.startsWith('build.') ? buildText(e.code.slice(6), t) : null
+  const own = e.code?.startsWith('build.') ? buildText(e.code.slice(6), t) : e.code?.startsWith('helm.') ? helmError(e.code.slice(5), t)?.text : null
 
-  return own ? <Alert severity='error' sx={{ my: 2 }}>{e.body?.node && `${e.body.node}: `}{own}{e.body?.detail && e.body.detail !== e.code!.slice(6) ? ` (${e.body.detail})` : ''}</Alert> : <Alert severity='error' sx={{ my: 2 }}>{explain(e, t)}</Alert>
+  return own ? <Alert severity='error' sx={{ my: 2 }}>{e.body?.node && `${e.body.node}: `}{own}{e.body?.detail && e.body.detail !== e.code!.split('.')[1] ? ` (${e.body.detail})` : ''}</Alert> : <Alert severity='error' sx={{ my: 2 }}>{explain(e, t)}</Alert>
 }
 
 export default function BuildWizard({ onClose, onStarted }: { onClose: () => void; onStarted: () => void }) {
@@ -122,6 +124,7 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
   const [version, setVersion] = useState('')
   const [sshKey, setSshKey] = useState('')
   const [moved, setMoved] = useState<Record<string, string>>({})
+  const [apps, setApps] = useState<Choice>(() => startChoice())
   const { data: connections } = useSWR<{ id: string; name: string }[], ApiError>('/api/v1/connections?type=pve', (url: string) => api(url), { revalidateOnFocus: false })
   const picked = connection || (connections?.length === 1 ? connections[0].id : '')
   const { data: o, error: oError, isLoading } = useOptions(picked)
@@ -162,12 +165,14 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
     NAME.test(name) && !!picked && !!o,
     sizeOk && netOk && !!net.first && !!storage && !!bridge && !problem && (shape.servers === 1 || !!vip) && !noHosts && (!version || VERSION.test(version)) && (!sshKey || SSH_KEY.test(sshKey)),
     nodes.every(n => n.host),
+    choiceReady(apps, []),
   ]
   const set = (k: keyof typeof net) => (v: string) => setNet(x => ({ ...x, [k]: v }))
   const send = async () => {
     setBusy(true)
     setError(null)
-    const body: BuildInput = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: version || 'stable', sshKey: sshKey || null, serverSize, workerSize, nodes }
+    const wanted = wantedOf(apps, [])
+    const body: BuildInput & { apps?: typeof wanted } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: version || 'stable', sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}) }
     try { await api(BUILDS, { method: 'POST', body: JSON.stringify(body) }); onStarted() } catch (e) { setError(e) } finally { setBusy(false) }
   }
   const shapes: [Shape, string, string][] = [
@@ -180,7 +185,7 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
     <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
       <AppDialogTitle onClose={busy ? undefined : onClose} icon={<i className='ri-magic-line' />}>{t('쿠버네티스 클러스터 만들기', 'Create a Kubernetes cluster')}</AppDialogTitle>
       <DialogContent>
-        <Stepper activeStep={at} sx={{ my: 4 }}>{[t('구성', 'Layout'), t('노드와 네트워크', 'Nodes and network'), t('배치 확인', 'Placement')].map(x => <Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
+        <Stepper activeStep={at} sx={{ my: 4 }}>{[t('구성', 'Layout'), t('노드와 네트워크', 'Nodes and network'), t('배치 확인', 'Placement'), t('앱 (선택)', 'Apps (optional)')].map(x => <Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
         <Loading on={busy || isLoading} />
         <Failure error={error} />
         {at === 0 && (
@@ -240,10 +245,16 @@ export default function BuildWizard({ onClose, onStarted }: { onClose: () => voi
             <Typography variant='body2' color='text.secondary' sx={{ mt: 4 }}>{t(`VM ${nodes.length}대를 만듭니다. 창을 닫아도 계속 진행되고, 작업 노드를 더할 때 쓰도록 노드 접속 키를 암호화해 보관합니다.`, `${nodes.length} VMs will be created. It goes on if you close this window. The key to the nodes is kept encrypted, to add workers later.`)}</Typography>
           </>
         )}
+        {at === 3 && (
+          <>
+            <Typography variant='body2' color='text.secondary' sx={{ mb: 4 }}>{t('클러스터를 만든 뒤 이어서 설치할 앱을 고르세요. 고르지 않고 나중에 설치해도 됩니다.', 'Choose apps to install once the cluster is there. You can also leave this and install them later.')}</Typography>
+            <SetPicker value={apps} installed={[]} onChange={setApps} />
+          </>
+        )}
       </DialogContent>
       <DialogActions>
         <Button onClick={at ? () => { setError(null); setAt(at - 1) } : onClose} disabled={busy}>{at ? t('이전', 'Back') : t('취소', 'Cancel')}</Button>
-        {at < 2 ? <Button variant='contained' disabled={!ready[at]} onClick={() => setAt(at + 1)}>{t('다음', 'Next')}</Button> : <Button variant='contained' disabled={busy || !ready.every(Boolean)} onClick={send}>{t('만들기', 'Create')}</Button>}
+        {at < 3 ? <Button variant='contained' disabled={!ready[at]} onClick={() => setAt(at + 1)}>{t('다음', 'Next')}</Button> : <Button variant='contained' disabled={busy || !ready.every(Boolean)} onClick={send}>{t('만들기', 'Create')}</Button>}
       </DialogActions>
       {busy && <LinearProgress />}
     </Dialog>

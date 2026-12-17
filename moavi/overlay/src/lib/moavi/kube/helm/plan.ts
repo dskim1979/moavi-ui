@@ -11,14 +11,16 @@ import { lineDiff, toYaml, type DiffLine } from "../relations"
 
 const SECRET_KEY = /(pass(word|wd|phrase)?|secret|token|credentials?|(api|private|access|secret|encryption|license)_?-?key)$/i
 const NOT_SECRET = /^(existing|use|create|enable|auto|mount)/i
-const hidden = (key: string, v: unknown) => typeof v === "string" && v !== "" && SECRET_KEY.test(key) && !NOT_SECRET.test(key)
+/** 이름과 상관없이 안의 글이 모두 비밀인 묶음 (velero 의 credentials.secretContents 등) */
+const SECRET_BOX = /^(secretContents|stringData)$/
+const hidden = (key: string, v: unknown, box: boolean) => typeof v === "string" && v !== "" && (box || (SECRET_KEY.test(key) && !NOT_SECRET.test(key)))
 
 /** 화면에 보낼 때 비밀로 보이는 값을 가림 */
-export function maskValues(v: any, key = ""): any {
-  if (Array.isArray(v)) return v.map(x => maskValues(x, key))
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskValues(x, k)]))
+export function maskValues(v: any, key = "", box = false): any {
+  if (Array.isArray(v)) return v.map(x => maskValues(x, key, box))
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskValues(x, k, box || SECRET_BOX.test(key))]))
 
-  return hidden(key, v) ? MASK : v
+  return hidden(key, v, box || SECRET_BOX.test(key)) ? MASK : v
 }
 /** 가린 채로 돌아온 값은 지금 쓰는 값으로 되살림 */
 export function unmaskValues(v: any, old: any): any {
@@ -28,12 +30,13 @@ export function unmaskValues(v: any, old: any): any {
 
   return v
 }
-/** 오류 문구에서 지울 비밀값들 */
-export function secretsIn(v: any, key = ""): string[] {
-  if (Array.isArray(v)) return v.flatMap(x => secretsIn(x, key))
-  if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => secretsIn(x, k))
+/** 오류 문구에서 지울 비밀값들. 여러 줄짜리는 줄마다의 값도 */
+export function secretsIn(v: any, key = "", box = false): string[] {
+  if (Array.isArray(v)) return v.flatMap(x => secretsIn(x, key, box))
+  if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => secretsIn(x, k, box || SECRET_BOX.test(key)))
+  if (!hidden(key, v, box || SECRET_BOX.test(key)) || v.length <= 3) return []
 
-  return hidden(key, v) && v.length > 3 ? [v] : []
+  return v.includes("\n") ? [v, ...v.split("\n").map((l: string) => l.slice(l.indexOf("=") + 1).trim()).filter((x: string) => x.length > 7)] : [v]
 }
 
 // ---------- 미리 보기 ----------

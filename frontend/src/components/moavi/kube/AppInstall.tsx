@@ -10,10 +10,12 @@ import useSWR from 'swr'
 import { Alert, Autocomplete, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, Link as MuiLink, MenuItem, Step, StepLabel, Stepper, Tab, Tabs, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
-import { CATALOG, startValues, type AppArea, type CatalogApp } from '@/lib/moavi/kube/helm/catalog'
+import { asksOf, CATALOG, fill, SETS, startAnswers, unanswered, type Answers, type AppArea, type CatalogApp } from '@/lib/moavi/kube/helm/catalog'
 import type { Change, Plan, PlanRow } from '@/lib/moavi/kube/helm/plan'
+import { older } from '@/lib/moavi/kube/helm/version'
 
 import AppLogo from './AppLogo'
+import { AskFields, SetCard } from './AppSets'
 import { helmError, releaseState, warnText } from './helmText'
 import { api, ApiError, BASE, Confirm, DiffView, Dot, explain, Loading, Problem, Rows, Section, State, useAgo, useT, useView } from './shared'
 
@@ -83,13 +85,13 @@ function AppCard({ app: a, has, onPick }: { app: CatalogApp; has: boolean; onPic
   )
 }
 
-function Pick({ id, installed, onPick }: { id: string; installed: string[]; onPick: (s: Source, app?: CatalogApp) => void }) {
+function Pick({ id, installed, onTogether, onPick }: { id: string; installed: string[]; onTogether?: (charts: string[]) => void; onPick: (s: Source, app?: CatalogApp) => void }) {
   const t = useT()
   const [tab, setTab] = useState('catalog')
   const [area, setArea] = useState<AppArea | ''>('')
   const [find, setFind] = useState('')
   const word = find.trim().toLowerCase()
-  const shown = CATALOG.filter(a => (!area || a.area === area) && (!word || [a.product, a.chart, ...a.title, ...a.what].some(x => x.toLowerCase().includes(word))))
+  const shown = CATALOG.filter(a => !a.part && (!area || a.area === area) && (!word || [a.product, a.chart, ...a.title, ...a.what].some(x => x.toLowerCase().includes(word))))
   const [url, setUrl] = useState('')
   const [charts, setCharts] = useState<{ name: string; version: string; description: string }[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -122,10 +124,11 @@ function Pick({ id, installed, onPick }: { id: string; installed: string[]; onPi
             <TextField size='small' value={find} onChange={e => setFind(e.target.value)} placeholder={t('앱 찾기', 'Find an app')} sx={{ width: 240, mr: 2 }} slotProps={{ htmlInput: { 'aria-label': t('앱 찾기', 'Find an app') }, input: { startAdornment: <i className='ri-search-line' aria-hidden style={{ marginRight: 8, opacity: 0.6 }} /> } }} />
             {AREAS.map(([a, icon, ko, en]) => <Chip key={a} icon={<i className={icon} aria-hidden />} label={t(ko, en)} color={area === a ? 'primary' : 'default'} variant={area === a ? 'filled' : 'outlined'} aria-pressed={area === a} onClick={() => setArea(a)} />)}
           </Box>
+          {onTogether && !area && !word && <Shelf title={t('한 번에 설치', 'Install together')} note={t('함께 쓰는 앱을 순서대로 설치합니다', 'Apps that belong together, in the right order')}>{SETS.map(s => <SetCard key={s.id} set={s} note={`${s.charts.filter(c => installed.includes(c)).length}/${s.charts.length}`} onClick={() => onTogether(s.charts)} />)}</Shelf>}
           {shown.some(a => a.gain) && <Shelf title={t('MOAVI 와 함께 쓰면 좋은 앱', 'Works with MOAVI')} note={t('설치하면 MOAVI 화면에 바로 이어집니다', 'Connected to the MOAVI screens once installed')}>{shown.filter(a => a.gain).map(a => <AppCard key={a.chart} app={a} has={installed.includes(a.chart)} onPick={onPick} />)}</Shelf>}
           {shown.some(a => !a.gain) && <Shelf title={t('더 많은 앱', 'More apps')}>{shown.filter(a => !a.gain).map(a => <AppCard key={a.chart} app={a} has={installed.includes(a.chart)} onPick={onPick} />)}</Shelf>}
           {!shown.length && <Typography color='text.secondary' sx={{ py: 10, textAlign: 'center' }}>{t("찾는 앱이 없습니다. '저장소 주소'에서 다른 차트를 설치할 수 있습니다.", "No such app here. Other charts can be installed from 'Repository'.")}</Typography>}
-          <Typography variant='caption' color='text.secondary' component='p'>{t('앱은 만든 곳이 직접 내는 차트로 설치합니다. 로고는 각 프로젝트의 상표입니다.', 'Apps are installed from the charts of their makers. Logos are trademarks of their projects.')}</Typography>
+          <Typography variant='caption' color='text.secondary' component='p'>{t(`앱은 만든 곳이 직접 내는 차트로 설치합니다. 공식 차트가 없는 ${CATALOG.filter(a => a.by).map(a => `${a.product}(${a.by})`).join(', ')}는 괄호 안의 곳이 낸 차트를 씁니다. 로고는 각 프로젝트의 상표입니다.`, `Apps are installed from the charts of their makers. ${CATALOG.filter(a => a.by).map(a => `${a.product} (${a.by})`).join(', ')} have no official chart and use the one named in brackets. Logos are trademarks of their projects.`)}</Typography>
         </>
       )}
       {tab === 'repo' && (
@@ -194,13 +197,14 @@ function PlanView({ plan }: { plan: Plan }) {
 
 // ---------- 설치·바꾸기 ----------
 
-export default function AppInstall({ id, installed, app, onClose, onDone }: { id: string; installed: string[]; app?: AppRef; onClose: () => void; onDone: (a: AppRef) => void }) {
+export default function AppInstall({ id, installed, app, onTogether, onClose, onDone }: { id: string; installed: string[]; app?: AppRef; onTogether?: (charts: string[]) => void; onClose: () => void; onDone: (a: AppRef) => void }) {
   const t = useT()
   const [at, setAt] = useState(0)
   const [busy, setBusy] = useState(!!app)
   const [error, setError] = useState<unknown>(null)
   const [source, setSource] = useState<Source | null>(null)
   const [picked, setPicked] = useState<CatalogApp>()
+  const [answers, setAnswers] = useState<Answers>({})
   const [versions, setVersions] = useState<{ version: string; appVersion: string }[]>([])
   const [info, setInfo] = useState<ChartInfo | null>(null)
   const [now, setNow] = useState<Current | null>(null)
@@ -213,26 +217,34 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
     setError(null)
     try { await run() } catch (e) { setError(e) } finally { setBusy(false) }
   }
-  const load = async (s: Source, version?: string) => {
+  const load = async (s: Source, version?: string, cur = now) => {
     let pick = version ?? ''
     if (!version && !s.data) {
       const list = (await helmApi<{ versions: { version: string; appVersion: string }[] }>(id, 'list', { url: s.url, chart: s.chart })).versions
       if (!list.length) throw new ApiError('', 400, 'helm.noVersion')
       setVersions(list)
       // 미리 내놓은 버전(-rc 등)은 직접 고를 때만
-      pick = (list.find(x => !x.version.includes('-')) ?? list[0]).version
+      const best = CATALOG.find(x => x.chart === s.chart && x.repo === s.url)?.version ?? CATALOG.find(x => x.repo === s.url && s.url.startsWith('oci://'))?.version
+      const has = (v?: string) => !!v && list.some(x => x.version === v)
+      // 권하는 버전 먼저. 이미 그보다 새 것을 쓰면 낮추지 않음
+      pick = has(best) && !(cur && older(best!, cur.chartVersion)) ? best! : has(cur?.chartVersion) && best ? cur!.chartVersion : (list.find(x => !x.version.includes('-')) ?? list[0]).version
     } else if (s.data) setVersions([])
     const c = await helmApi<ChartInfo>(id, 'chart', { ref: refOf(s, pick) })
     if (app && now && c.name !== now.chart) throw new ApiError('', 400, 'helm.otherChart', { detail: `${now.chart} ≠ ${c.name}` })
     setInfo(c)
     setSource(s)
   }
-  const choose = (s: Source, a?: CatalogApp) => work(async () => {
-    await load(s)
-    setPicked(a)
-    if (!app) setV(x => ({ ns: a?.namespace ?? x.ns, release: a?.release ?? '', values: a ? startValues(a) : '' }))
-    setAt(1)
-  })
+  const choose = (s: Source, a?: CatalogApp) => {
+    // 먼저 있어야 하는 앱이 없으면 함께 설치
+    if (!app && onTogether && a?.with?.some(c => !installed.includes(c))) return onTogether([a.chart])
+    void work(async () => {
+      await load(s)
+      setPicked(a)
+      if (!app) setV(x => ({ ns: a?.namespace ?? x.ns, release: a?.release ?? '', values: a?.values ?? '' }))
+      setAnswers(a ? startAnswers(a) : {})
+      setAt(1)
+    })
+  }
   useEffect(() => {
     if (!app) return
     let live = true
@@ -243,7 +255,7 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
         setNow(c)
         setV({ ns: app.namespace, release: app.name, values: c.values })
         // 출처를 모르면(파일로 올렸거나 다른 곳에서 설치) 고르기부터
-        if (c.source?.url) { await load(c.source); if (live) setAt(1) }
+        if (c.source?.url) { await load(c.source, undefined, c); if (live) setAt(1) }
       } catch (e) { if (live) setError(e) } finally { if (live) setBusy(false) }
     })()
 
@@ -253,10 +265,10 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
 
   /** 추천 앱이면 우리 설명으로 (설정을 바꿀 때도) */
   const about = picked ?? CATALOG.find(a => a.chart === info?.name && a.repo === source?.url)
-  const body = () => ({ ref: refOf(source!, info!.version), ns: v.ns, release: v.release, values: v.values, upgrade: !!app })
+  const body = () => ({ ref: refOf(source!, info!.version), ns: v.ns, release: v.release, values: fill(picked, v.values, answers), upgrade: !!app })
   const look = () => work(async () => { setPreview(await helmApi(id, 'preview', body())); setAt(2) })
   const go = () => work(async () => { await helmApi(id, 'apply', { ...body(), sha: preview!.sha }); onDone({ namespace: v.ns, name: v.release }) })
-  const ready = !!info && !info.library && NAME.test(v.release) && NAME.test(v.ns)
+  const ready = !!info && !info.library && NAME.test(v.release) && NAME.test(v.ns) && !unanswered(picked, v.values, answers).length
   const back = () => { setError(null); setPreview(null); setAt(at - 1) }
 
   return (
@@ -269,7 +281,7 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
         {at === 0 && (
           <>
             {app && now && !now.source?.url && <Alert severity='info' sx={{ mb: 4 }}>{t(`'${now.chart}' 차트를 어디서 받는지 모릅니다. 저장소 주소를 적거나 새 버전의 차트 파일을 올리세요.`, `MOAVI does not know where the '${now.chart}' chart comes from. Give its repository, or upload the file of the new version.`)}</Alert>}
-            {(!app || now) && <Box inert={busy}><Pick id={id} installed={installed} onPick={choose} /></Box>}
+            {(!app || now) && <Box inert={busy}><Pick id={id} installed={installed} onTogether={app ? undefined : onTogether} onPick={choose} /></Box>}
           </>
         )}
         {at === 1 && info && (
@@ -279,10 +291,10 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
               <Typography variant='body2' color='text.secondary'>{about ? t(...about.what) : info.description} {info.home && <MuiLink href={info.home} target='_blank' rel='noreferrer noopener'>{t('홈페이지', 'Website')}</MuiLink>}</Typography>
             </Box></Box>
             {picked?.needs && <Alert severity='info'>{t(...picked.needs)}</Alert>}
-            {picked?.values.includes('{{password}}') && <Alert severity='warning'>{t('관리자 비밀번호를 새로 만들어 아래 설정값에 넣었습니다. 설치 뒤에는 가려져 보이지 않으니 지금 적어 두거나 원하는 것으로 바꾸세요.', 'A new admin password is in the values below. It is hidden after the installation: note it down now, or type your own.')}</Alert>}
+            {picked && !app && <AskFields app={picked} asks={asksOf(picked).filter(q => v.values.includes(`{{${q.key}}}`))} answers={answers} onChange={setAnswers} />}
             {info.library && <Alert severity='error'>{t('다른 차트가 쓰는 부품이라 혼자 설치할 수 없습니다.', 'This is a library for other charts and cannot be installed.')}</Alert>}
             <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {versions.length ? <TextField select size='small' sx={{ width: 240 }} label={t('차트 버전', 'Chart version')} value={info.version} disabled={busy} onChange={e => void work(() => load(source!, e.target.value))}>{(versions.some(x => x.version === info.version) ? versions : [{ version: info.version, appVersion: info.appVersion }, ...versions]).map(x => <MenuItem key={x.version} value={x.version}>{x.version}{x.appVersion && ` · ${t('앱', 'app')} ${x.appVersion}`}{now?.chartVersion === x.version && ` · ${t('지금', 'current')}`}</MenuItem>)}</TextField>
+              {versions.length ? <TextField select size='small' sx={{ width: 240 }} label={t('차트 버전', 'Chart version')} value={info.version} disabled={busy} onChange={e => void work(() => load(source!, e.target.value))}>{(versions.some(x => x.version === info.version) ? versions : [{ version: info.version, appVersion: info.appVersion }, ...versions]).map(x => <MenuItem key={x.version} value={x.version}>{x.version}{x.appVersion && ` · ${t('앱', 'app')} ${x.appVersion}`}{now?.chartVersion === x.version && ` · ${t('지금', 'current')}`}{about?.version === x.version && ` · ${t('권장', 'advised')}`}</MenuItem>)}</TextField>
                 : <TextField size='small' sx={{ width: 240 }} label={t('차트 버전', 'Chart version')} value={`${info.version} (${source?.file ?? ''})`} disabled />}
               <TextField size='small' sx={{ width: 220 }} label={t('앱 이름', 'App name')} value={v.release} disabled={!!app} error={!!v.release && !NAME.test(v.release)} helperText={app ? undefined : t('영문 소문자·숫자·-', 'a-z, 0-9 and -')} onChange={e => setV({ ...v, release: e.target.value.trim() })} />
               <TextField size='small' sx={{ width: 220 }} label={t('네임스페이스', 'Namespace')} value={v.ns} disabled={!!app} error={!!v.ns && !NAME.test(v.ns)} helperText={app ? undefined : t('없으면 새로 만듭니다', 'Created if missing')} onChange={e => setV({ ...v, ns: e.target.value.trim() })} />

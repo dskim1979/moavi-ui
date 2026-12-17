@@ -5086,6 +5086,9 @@ _lit("src/lib/audit/readOnlyRoutes.ts", [
     ("  'v1/vms/ips':",
      "  'v1/moavi/kube/clusters/[id]/helm': 'Not read-only, audited without withAudit(): the body can hold passwords in the values, so the route writes its own audit row without them',\n  'v1/vms/ips':",
      "'v1/moavi/kube/clusters/[id]/helm':"),
+    ("  'v1/vms/ips':",
+     "  'v1/moavi/kube/clusters/[id]/apps': 'Not read-only, audited without withAudit(): the body can hold passwords in the values, so the route writes its own audit row without them',\n  'v1/vms/ips':",
+     "'v1/moavi/kube/clusters/[id]/apps':"),
 ])
 # 앱 설치(쿠버네티스)에 쓰는 공식 Helm: 해시를 적어 두고 맞을 때만 넣음. 라이선스(Apache-2.0)도 함께
 _lit("Dockerfile", [

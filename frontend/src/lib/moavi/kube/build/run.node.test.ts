@@ -3,7 +3,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const h = vi.hoisted(() => ({ rows: {} as Record<string, any>, calls: [] as string[], scripts: [] as { ip: string; script: string; hostKey?: string }[], fail: null as null | ((ip: string, script: string) => any), clusters: [] as any[], audit: vi.fn(), existing: new Set<string>() }))
+const h = vi.hoisted(() => ({ rows: {} as Record<string, any>, calls: [] as string[], scripts: [] as { ip: string; script: string; hostKey?: string }[], fail: null as null | ((ip: string, script: string) => any), clusters: [] as any[], audit: vi.fn(), sets: [] as any[], existing: new Set<string>() }))
 vi.mock("@/lib/db/prisma", () => {
   // 실제로는 DB 잠금이 한 줄로 세움
   let line: Promise<any> = Promise.resolve()
@@ -16,6 +16,7 @@ vi.mock("@/lib/audit", () => ({ audit: h.audit }))
 vi.mock("@/lib/connections/getConnection", () => ({ getConnectionById: async () => ({ id: "c" }) }))
 vi.mock("../client", () => ({ kube: async (_k: any, p: string) => { h.calls.push(`api ${p}`) }, forgetAgent: () => undefined }))
 vi.mock("../store", () => ({ KubeStoreError: class extends Error { code = "name" }, getCluster: async (_t: string, id: string) => h.clusters.find(c => c.id === id) ?? null, addCluster: async (_t: string, i: any, target: any) => { const c = { id: `k${h.clusters.length + 1}`, ...i, target }; h.clusters.push(c); return c } }))
+vi.mock("../helm/sets", () => ({ newRun: async (_t: string, clusterId: string, wanted: any) => { h.sets.push({ clusterId, wanted }); return { clusterId, runId: "a1" } }, runSet: async (_t: string, clusterId: string) => { const b = h.rows.moavi_kube_builds.builds[0]; h.calls.push(`apps ${clusterId} after ${b.status}`) } }))
 vi.mock("./pve", () => ({ ensureImage: async (_c: any, host: string) => { h.calls.push(`image ${host}`); return `${host}:img` }, ensureVm: async (_c: any, _b: string, _v: any, n: any) => { h.calls.push(`vm ${n.name}`); const made = !h.existing.has(n.name); h.existing.add(n.name); return made } }))
 vi.mock("./ssh", () => ({
   NODE_USER: "moavi", SshError: class extends Error { constructor(public code: string, m: string) { super(m) } },
@@ -44,7 +45,7 @@ const build = (): Build => ({
 const installs = () => h.scripts.filter(s => s.script.includes("k3s --version"))
 const now = async () => (await getBuild("t", "b1"))!
 beforeEach(async () => {
-  Object.assign(h, { rows: {}, calls: [], scripts: [], fail: null, clusters: [], existing: new Set() })
+  Object.assign(h, { rows: {}, calls: [], scripts: [], fail: null, clusters: [], sets: [], existing: new Set() })
   h.audit.mockClear()
   await addBuild("t", build())
 })
@@ -113,5 +114,18 @@ describe("building a cluster", () => {
     for (const s of ["KEY", "SERVERTOKEN", "AGENTTOKEN", "account-token", "enc:", "fp-"]) expect(seen).not.toContain(s)
     expect(JSON.stringify(h.rows)).not.toContain("SERVERTOKEN")
     expect(clean("x -----BEGIN OPENSSH PRIVATE KEY-----\nabc", [])).toBe("x ***")
+  })
+})
+
+describe("apps picked in the wizard", () => {
+  it("are installed once, after the cluster is done, and their passwords are not kept", async () => {
+    const wanted = [{ chart: "harbor", values: "harborAdminPassword: Geheim123" }]
+    h.rows = {}
+    await addBuild("t", { ...build(), secret: sealSecret({ key: "KEY", publicKey: "PUB", tokens: TOKENS, apps: wanted }) })
+    await runBuild("t", "b1", "r1")
+    expect(h.sets).toEqual([{ clusterId: "k1", wanted }])
+    expect(h.calls.at(-1)).toBe("apps k1 after done")
+    expect(Buffer.from((await now()).secret.slice(4), "base64").toString()).not.toContain("Geheim123")
+    expect(Buffer.from((await now()).secret.slice(4), "base64").toString()).toContain("SERVERTOKEN")
   })
 })

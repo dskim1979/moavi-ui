@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
 
-import { CATALOG, startValues } from '@/lib/moavi/kube/helm/catalog'
+import { appOf, asksOf, CATALOG, fill, inOrder, SETS, startAnswers, unanswered } from '@/lib/moavi/kube/helm/catalog'
 
 import { LOGOS, logoOf } from './AppLogo'
 import AppInstall, { AppDetail } from './AppInstall'
@@ -48,10 +48,24 @@ describe('logos', () => {
     expect(CATALOG.filter(a => !logoOf(a.chart)).map(a => a.chart)).toEqual([])
   })
   it('never starts with the public default password of a chart', () => {
-    const [a, b] = [1, 2].map(() => startValues(CATALOG.find(x => x.chart === 'harbor')!))
+    const [a, b] = [1, 2].map(() => fill(appOf('harbor'), appOf('harbor')!.values, startAnswers(appOf('harbor')!)))
     expect(a).toMatch(/harborAdminPassword: [A-Za-z0-9]{20}\n/)
     expect(a).not.toBe(b)
-    for (const x of CATALOG) expect(startValues(x)).not.toContain('{{')
+  })
+  it('every place in the values of an app is asked for, and only once', () => {
+    for (const a of CATALOG) expect([...new Set([...a.values.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]))].sort(), a.chart).toEqual(asksOf(a).map(q => q.key).sort())
+  })
+  it('an answer cannot change the rest of the values', () => {
+    const v = appOf('velero')!
+    const good = { s3: 'https://s3.example.com:9000', bucket: 'b', access: 'AK', secret: 'a/b+c=' }
+    expect(unanswered(v, v.values, good).map(q => q.key)).toEqual(['access'])
+    for (const bad of ['x\nevil: 1', 'a b', '{{s3}}', "'", '#']) expect(unanswered(v, v.values, { ...good, access: 'AKI', secret: bad })).toHaveLength(1)
+    expect(fill(v, v.values, { ...good, access: 'AKI' })).not.toMatch(/\{\{/)
+  })
+  it('what an app needs comes before it, and sets name only known apps', () => {
+    expect(inOrder(['fluent-bit', 'keycloakx', 'opencost', 'istiod']).map(a => a.chart)).toEqual(['loki', 'fluent-bit', 'cloudnative-pg', 'keycloakx', 'kube-prometheus-stack', 'opencost', 'base', 'istiod'])
+    for (const s of SETS) expect(s.charts.every(c => appOf(c)), s.id).toBe(true)
+    for (const a of CATALOG) for (const c of a.with ?? []) expect(appOf(c), c).toBeTruthy()
   })
   it('the list narrows to a category', () => {
     show(<AppInstall id='k' installed={[]} onClose={() => {}} onDone={() => {}} />)

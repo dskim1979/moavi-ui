@@ -29,7 +29,10 @@ export function helmError(code: string, t: T): { text: string; detail: boolean }
     blocked: ['이 클러스터 주소는 쓸 수 없습니다.', 'This cluster address is not allowed.'], timeout: ['시간 안에 끝나지 않았습니다. 앱의 상태를 확인하세요.', 'It did not finish in time. Check the state of the app.', true],
     notInstalled: ['이 MOAVI 서버에 Helm 이 없습니다. 1.2.x 최신 화면 이미지로 올려 주세요.', 'This MOAVI server has no Helm. Update the UI image.'], unreadable: ['설치 기록을 읽을 수 없습니다.', 'The release record cannot be read.'],
     gitops: ['Git 으로 맞추는 앱입니다. 여기서 바꿔도 되돌아가므로 Git 에서 바꾸세요.', 'This app is kept in line with Git. Change it there.'],
-    system: ['쿠버네티스 배포판이 관리하는 앱이라 여기서는 바꾸지 않습니다.', 'This app is managed by the Kubernetes distribution and is not changed here.'], failed: ['Helm 이 실패했습니다.', 'Helm failed.', true],
+    system: ['쿠버네티스 배포판이 관리하는 앱이라 여기서는 바꾸지 않습니다.', 'This app is managed by the Kubernetes distribution and is not changed here.'], setBusy: ['이 클러스터에 앱을 설치하는 중입니다. 끝난 뒤에 하세요.', 'Apps are being installed on this cluster. Wait until it is done.'], noRun: ['이어서 할 설치가 없습니다.', 'There is no installation to continue.'],
+    unanswered: ['채우지 않은 값이 있습니다.', 'A value has not been filled in.', true], needed: ['먼저 있어야 하는 앱을 설치하지 못해 건너뛰었습니다.', 'Skipped, because an app it needs could not be installed.', true],
+    readOnly: ['조회 전용 클러스터입니다.', 'This cluster is view only.'], takenOver: ['설치가 중단되었습니다.', 'The installation was stopped.'],
+    failed: ['Helm 이 실패했습니다.', 'Helm failed.', true],
   }
   const x = m[code]
 

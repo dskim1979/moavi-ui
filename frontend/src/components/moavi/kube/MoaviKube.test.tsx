@@ -59,6 +59,7 @@ beforeEach(() => {
     const u = new URL(url, 'http://x')
     if (init?.method) { posts.push({ url: u.pathname, ...JSON.parse(String(init.body)) }); return ok(posts[posts.length - 1].check ? { contexts: [{ name: 'a' }], server: 'https://acc:6443', version: 'v1.33.1', nodes: 3, accordion: true, rights: { read: true, write: true, exec: true, nodes: true } } : posts[posts.length - 1].input?.dryRun ? { results: [{ target: 'ConfigMap/app/a', result: 'changed', diff: [{ op: '+', text: 'x: 2' }] }] } : { ok: true }) }
     if (u.pathname === '/api/v1/moavi/kube/clusters') return ok([row])
+    if (u.pathname.endsWith('/apps')) return ok(u.pathname.includes('/clusters/') ? null : [{ id: 'k1', name: '운영', readOnly: false, state: 'ok', apps: [{ name: 'cm', namespace: 'x', chart: 'cert-manager', version: 'v1.0.0', status: 'deployed' }] }])
     if (u.pathname.endsWith('/placement')) return ok({ places: [{ node: 'n1', controlPlane: true, ready: true, pods: 1, vm: { connectionId: 'c', cluster: 'pve', host: 'host1', vmid: 101, name: 'n1', status: 'running', sure: false } }], risks: [{ level: 'bad', code: 'single-host', host: 'pve / host1', names: ['n1'] }], unreadable: [], apps: [{ kind: 'Deployment', namespace: 'app', name: 'shop', want: 0, at: [{ node: 'n1', ok: 2, bad: 0 }] }] })
     const view = u.searchParams.get('view')!
     if (view === 'access') return ok({ rows: [] })

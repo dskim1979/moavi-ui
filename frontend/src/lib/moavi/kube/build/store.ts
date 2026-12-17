@@ -16,7 +16,8 @@ export const STEPS = ["image", "vms", "boot", "first", "servers", "workers", "re
 export type Step = (typeof STEPS)[number]
 /** vm: VM 을 켬 · boot: 접속됨 · joined: k3s 설치됨 · ready: 클러스터가 정상으로 봄 */
 export type NodeState = "wait" | "vm" | "boot" | "joined" | "ready"
-export interface BuildSecret { key: string; publicKey: string; tokens: Tokens }
+/** apps: 다 만든 뒤 설치할 앱과 설정값 (비밀번호가 들어 있음). 설치를 시작하면 지움 */
+export interface BuildSecret { key: string; publicKey: string; tokens: Tokens; apps?: { chart: string; values: string }[] }
 export interface Build {
   id: string
   input: BuildInput

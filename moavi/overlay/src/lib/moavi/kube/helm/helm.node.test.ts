@@ -11,7 +11,8 @@ import { MASK } from "../mask"
 import { CATALOG } from "./catalog"
 import { broughtBy, docs, maskValues, planOf, removalOf, secretsIn, unmaskValues } from "./plan"
 import { helm, helmSays, kubeconfigOf } from "./run"
-import { byVersion, chartFile, chartRef, chartSource } from "./source"
+import { chartFile, chartRef, chartSource } from "./source"
+import { byVersion } from "./version"
 
 const deploy = (image: string, extra = "") => `---\n# Source: x\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  template:\n    spec:\n      containers:\n        - name: web\n          image: ${image}\n${extra}`
 const secret = (v: string) => `---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: s\ndata:\n  password: ${v}\n`

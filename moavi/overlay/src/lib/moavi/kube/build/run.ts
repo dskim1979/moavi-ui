@@ -9,11 +9,12 @@ import { runWithBackgroundTenant } from "@/lib/tenant/background"
 
 import { forgetAgent, kube } from "../client"
 import type { KubeTarget } from "../kubeconfig"
+import { newRun, runSet } from "../helm/sets"
 import { addCluster, getCluster, KubeStoreError } from "../store"
 import { ACCOUNT_SCRIPT, installScript, NO_INTERNET, nodeConfig, outputs, prepareScript, READY_SCRIPT, VERSION, vipManifest, type PlanNode } from "./plan"
 import { ensureImage, ensureVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
-import { BuildError, claimBuild, saveBuild, secretOf, type Build, type NodeState, type Step } from "./store"
+import { BuildError, claimBuild, saveBuild, sealSecret, secretOf, type Build, type NodeState, type Step } from "./store"
 
 const MIN = 60_000
 const ORDER: NodeState[] = ["wait", "vm", "boot", "joined", "ready"]
@@ -38,6 +39,8 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
   const servers = v.nodes.filter(n => n.role === "server")
   const first = servers[0]
   let takenOver = false
+  /** 다 만들면 이어서 할 앱 설치 */
+  let apps: (() => Promise<void>) | undefined
   const beat = setInterval(() => { touch().catch(e => { if (e instanceof BuildError) takenOver = true }) }, 20_000)
 
   // 노드 여럿이 함께 기록하므로, 늦게 도착한 옛 값으로 되돌아가지 않게
@@ -157,7 +160,13 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
         }
       }
     }
-    await save(x => ({ ...x, status: "done", clusterId }))
+    const { apps: wanted, ...kept } = secret
+    if (wanted?.length) {
+      // 앱 설치를 시작하지 못해도 클러스터는 다 만든 것: 화면에서 따로 설치할 수 있음
+      const r = await newRun(tenantId, clusterId, wanted).catch(async e => { await audit({ action: "create", category: "kubernetes", resourceType: "kube_app_set", resourceId: clusterId!, resourceName: v.name, status: "failure", errorMessage: clean((e as Error).message, secrets) }); return null })
+      if (r) apps = () => runSet(tenantId, r.clusterId, r.runId)
+    }
+    await save(x => ({ ...x, status: "done", clusterId, ...(wanted ? { secret: sealSecret(kept) } : {}) }))
     await audit({ action: registered ? "update" : "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: clusterId, resourceName: v.name, details: { built: true, version: b.version, nodes: v.nodes.length }, status: "success" })
   } catch (e) {
     if (e instanceof BuildError && e.code === "takenOver") return
@@ -168,6 +177,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
   } finally {
     clearInterval(beat)
   }
+  await apps?.()
 }
 
 /** 맡고 나서 뒤에서 실행 (요청이 끝난 뒤에도 요청한 고객 안에서) */

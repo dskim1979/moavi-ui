@@ -6,9 +6,9 @@
 import { Box } from '@mui/material'
 
 /** public/images/moavi-apps 의 파일 이름들 */
-export const LOGOS = ['argo', 'cert-manager', 'cilium', 'cloudnativepg', 'elasticsearch', 'falco', 'flux', 'gitea', 'gitlab', 'grafana', 'harbor', 'helm', 'istio', 'jaeger', 'jenkins', 'kafka', 'keda', 'keycloak', 'kubernetes', 'kyverno', 'longhorn', 'mariadb', 'metallb', 'minio', 'mongodb', 'mysql', 'nats', 'nextcloud', 'nginx', 'opencost', 'postgresql', 'prometheus', 'rabbitmq', 'redis', 'rook', 'strimzi', 'traefik', 'trivy', 'velero', 'wordpress']
+export const LOGOS = ['argo', 'cert-manager', 'cilium', 'cloudnativepg', 'elasticsearch', 'external-secrets', 'falco', 'fluent-bit', 'flux', 'gitea', 'gitlab', 'grafana', 'harbor', 'helm', 'istio', 'jaeger', 'jenkins', 'kafka', 'keda', 'keycloak', 'kubernetes', 'kyverno', 'longhorn', 'mariadb', 'metallb', 'minio', 'mongodb', 'mysql', 'nats', 'nextcloud', 'nginx', 'opencost', 'postgresql', 'prometheus', 'rabbitmq', 'redis', 'rook', 'strimzi', 'traefik', 'trivy', 'valkey', 'velero', 'wordpress']
 const RULES: [RegExp, string][] = [
-  [/prometheus/, 'prometheus'], [/grafana|^loki|^tempo$|^alloy$/, 'grafana'], [/^argo/, 'argo'], [/cloudnative-pg/, 'cloudnativepg'], [/postgres/, 'postgresql'], [/metrics-server|^gateway-api/, 'kubernetes'], [/elastic/, 'elasticsearch'], [/strimzi/, 'strimzi'],
+  [/prometheus/, 'prometheus'], [/grafana|^loki|^tempo$|^alloy$/, 'grafana'], [/^argo/, 'argo'], [/cloudnative-pg/, 'cloudnativepg'], [/postgres/, 'postgresql'], [/metrics-server|^gateway-api|^csi-|^external-dns$/, 'kubernetes'], [/^keycloak/, 'keycloak'], [/^(base|istiod|ztunnel)$/, 'istio'], [/elastic/, 'elasticsearch'], [/strimzi/, 'strimzi'],
   ...LOGOS.map((k): [RegExp, string] => [new RegExp(`(^|-)${k}(-|$)`), k]),
 ]
 export const logoOf = (chart: string) => RULES.find(([re]) => re.test(chart))?.[1] ?? null
