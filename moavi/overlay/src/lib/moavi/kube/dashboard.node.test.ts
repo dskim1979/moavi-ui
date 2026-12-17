@@ -53,10 +53,13 @@ it("asks a cluster once for everyone who looks", async () => {
   await dashboard([c])
   expect(h.asked.filter(p => p === "/version")).toHaveLength(1)
 })
-it("the trend comes from Prometheus, else from what was seen here", async () => {
+it("the trend comes from Prometheus once it reaches farther back than what was seen here", async () => {
   const c = cluster()
   await dashboard([c])
-  expect(await trendOf(c, "6h")).toMatchObject({ past: false, cpu: [[expect.any(Number), 25]], memory: [[expect.any(Number), 50]] })
+  const own = { cpu: [[expect.any(Number), 25]], memory: [[expect.any(Number), 50]] }
+  expect(await trendOf(c, "6h")).toEqual({ from: "seen", ...own })
+  h.prom = [[100, "10"]]
+  expect(await trendOf(c, "6h")).toEqual({ from: "starting", ...own })
   h.prom = [[100, "10"], [200, "NaN"], [300, "12.5"]]
-  expect(await trendOf(c, "6h")).toEqual({ past: true, cpu: [[100000, 10], [300000, 12.5]], memory: [[100000, 10], [300000, 12.5]] })
+  expect(await trendOf(c, "6h")).toEqual({ from: "prometheus", cpu: [[100000, 10], [300000, 12.5]], memory: [[100000, 10], [300000, 12.5]] })
 })

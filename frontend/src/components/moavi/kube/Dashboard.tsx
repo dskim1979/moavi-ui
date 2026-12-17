@@ -44,7 +44,7 @@ function Kpi({ icon, from, to, label, value, of, note, alarm }: { icon: string; 
 function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean; go: Go; full: boolean }) {
   const t = useT()
   const [range, setRange] = useState('6h')
-  const { data: d, error, isLoading } = useSWR<{ past: boolean; cpu: [number, number][]; memory: [number, number][] }, ApiError>(`${URL_}?trend=${c.id}&range=${range}`, (url: string) => api(url), { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
+  const { data: d, error, isLoading } = useSWR<{ from: 'prometheus' | 'seen' | 'starting'; cpu: [number, number][]; memory: [number, number][] }, ApiError>(`${URL_}?trend=${c.id}&range=${range}`, (url: string) => api(url), { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
   const chart = (label: string, points: [number, number][], color: string) => (
     <Box sx={{ minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2, mb: 1 }}><Typography variant='body2' fontWeight={600}>{label}</Typography>{points.length > 0 && <Typography variant='body2' color='text.secondary'>{t('지금', 'now')} {Math.round(points[points.length - 1][1])}%</Typography>}</Box>
@@ -68,7 +68,8 @@ function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean
       <Problem error={error} />
       {some && <Box sx={{ display: 'grid', gap: 5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>{chart('CPU', d.cpu, '#2f9bf0')}{chart(t('메모리', 'Memory'), d.memory, '#00a888')}</Box>}
       {d && !some && <Typography color='text.secondary' sx={{ py: 6, textAlign: 'center' }}>{c.state?.metrics ? t('지금부터 기록합니다. 잠시 뒤 선이 나타납니다.', 'Recording from now on. A line appears shortly.') : t('이 클러스터는 사용량을 알려 주지 않습니다.', 'This cluster does not report its use.')}</Typography>}
-      {d && !d.past && <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mt: 2 }}><Typography variant='caption' color='text.secondary'>{t('대시보드를 열어 둔 동안의 기록입니다. 모니터링 앱(Prometheus)을 설치하면 지난 추이도 나옵니다.', 'Only what was seen while a dashboard was open. Install the monitoring app (Prometheus) to see the past too.')}</Typography>{canManage && !c.readOnly && c.state && <Button size='small' onClick={() => go(c.id, 'deploy')}>{t('앱 설치로', 'Install apps')}</Button>}</Box>}
+      {d?.from === 'starting' && <Typography variant='caption' component='p' color='text.secondary' sx={{ display: 'block', mt: 2 }}>{t('모니터링 앱이 자료를 모으기 시작했습니다. 쌓일 때까지는 대시보드를 열어 둔 동안의 기록을 보여 줍니다.', 'The monitoring app has just started collecting. Until it has enough, this shows what was seen while a dashboard was open.')}</Typography>}
+      {d?.from === 'seen' && <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mt: 2 }}><Typography variant='caption' color='text.secondary'>{t('대시보드를 열어 둔 동안의 기록입니다. 모니터링 앱(Prometheus)을 설치하면 지난 추이도 나옵니다.', 'Only what was seen while a dashboard was open. Install the monitoring app (Prometheus) to see the past too.')}</Typography>{canManage && !c.readOnly && c.state && <Button size='small' onClick={() => go(c.id, 'deploy')}>{t('앱 설치로', 'Install apps')}</Button>}</Box>}
     </Section>
   )
 }

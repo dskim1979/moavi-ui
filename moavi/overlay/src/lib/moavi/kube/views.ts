@@ -193,7 +193,7 @@ export async function trend(k: Kube, range: string): Promise<Trend | null> {
   const end = Math.floor(Date.now() / 1000 / step) * step
   for (const at of (await findServices(k, isProm, [9090, 80, "http-web", "web", "http"])).slice(0, 4)) {
     const [cpu, memory] = await Promise.all(Object.values(TREND).map(query => kube<any>(k, `${at.path}/api/v1/query_range?${new URLSearchParams({ query, start: String(end - span), end: String(end), step: String(step) })}`).then(r => (r?.data?.result?.[0]?.values ?? []).map(([t, v]: [number, string]) => [t * 1000, Number(v)] as [number, number]).filter((x: [number, number]) => Number.isFinite(x[1])), () => [])))
-    if (cpu.length > 1 || memory.length > 1) return { cpu, memory }
+    if (cpu.length || memory.length) return { cpu, memory }
   }
 
   return null

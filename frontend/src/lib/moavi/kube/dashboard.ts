@@ -79,11 +79,13 @@ export async function dashboard(clusters: KubeCluster[]): Promise<DashCluster[]>
 }
 
 const SPAN: Record<string, number> = { "1h": 3600e3, "6h": 21600e3, "24h": 86400e3 }
-/** past: 클러스터의 Prometheus 에서, 아니면 이 서버가 보고 적어 둔 것 */
-export async function trendOf(c: KubeCluster, range: string): Promise<Trend & { past: boolean }> {
+const reach = (t: Trend) => Math.max(...[t.cpu, t.memory].map(p => (p.length > 1 ? p[p.length - 1][0] - p[0][0] : 0)))
+/** from: prometheus = 클러스터의 모니터링 앱, seen = 이 서버가 보고 적어 둔 것, starting = 모니터링 앱이 막 모으기 시작해 아직은 적어 둔 것이 더 긺 */
+export async function trendOf(c: KubeCluster, range: string): Promise<Trend & { from: "prometheus" | "seen" | "starting" }> {
   const got = await soon(trend({ id: c.id, target: targetOf(c) }, range)).catch(() => null)
-  if (got) return { ...got, past: true }
-  const own = (samples.get(c.id) ?? []).filter(x => Date.now() - x.at < (SPAN[range] ?? SPAN["6h"]))
+  const rows = (samples.get(c.id) ?? []).filter(x => Date.now() - x.at < (SPAN[range] ?? SPAN["6h"]))
+  const own: Trend = { cpu: rows.map(x => [x.at, x.cpu]), memory: rows.map(x => [x.at, x.memory]) }
+  if (got && reach(got) > 0 && reach(got) >= reach(own)) return { ...got, from: "prometheus" }
 
-  return { past: false, cpu: own.map(x => [x.at, x.cpu]), memory: own.map(x => [x.at, x.memory]) }
+  return { ...own, from: got ? "starting" : "seen" }
 }
