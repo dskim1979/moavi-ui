@@ -18,6 +18,7 @@ import { BackupPanel, DeployPanel, MetricsPanel, SecurityPanel } from './Insight
 import BuildProgress, { useBuilds } from './BuildProgress'
 import BuildWizard, { AddWorkers } from './BuildWizard'
 import { AppRunCard } from './AppSets'
+import Dashboard from './Dashboard'
 import FleetApps from './FleetApps'
 import ResourcesPanel from './ResourcesPanel'
 import { OverviewPanel, PlacementPanel, useToCheck } from './StatusPanels'
@@ -108,7 +109,7 @@ export default function MoaviKube() {
   const [adding, setAdding] = useState(false)
   const [building, setBuilding] = useState(false)
   const [growing, setGrowing] = useState(false)
-  const [fleet, setFleet] = useState(false)
+  const [screen, setScreen] = useState('dashboard')
   const { data, error, isLoading, mutate } = useSWR<Cluster[], ApiError>(BASE, (url: string) => api<Cluster[]>(url), { refreshInterval: 60_000 })
   const canManage = hasPermission('k8s.manage')
   const canBuild = canManage && hasPermission('vm.create')
@@ -129,13 +130,14 @@ export default function MoaviKube() {
   if (!cluster) {
     return (
       <Box>
-        <Box sx={{ display: 'flex', mb: 4, alignItems: 'center' }}><Box sx={{ flex: 1 }}>{!!data?.length && <Tabs value={fleet ? 'apps' : 'clusters'} onChange={(_, v) => setFleet(v === 'apps')}><Tab value='clusters' label={t('클러스터', 'Clusters')} /><Tab value='apps' label={t('앱 현황', 'Apps')} /></Tabs>}</Box>{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
+        <Box sx={{ display: 'flex', mb: 4, alignItems: 'center' }}><Box sx={{ flex: 1 }}>{!!data?.length && <Tabs value={screen} onChange={(_, v) => setScreen(v)}><Tab value='dashboard' label={t('대시보드', 'Dashboard')} /><Tab value='clusters' label={t('클러스터', 'Clusters')} /><Tab value='apps' label={t('앱 현황', 'Apps')} /></Tabs>}</Box>{canManage && <Button variant={canBuild ? 'outlined' : 'contained'} startIcon={<i className='ri-add-line' />} onClick={() => setAdding(true)}>{t('클러스터 등록', 'Add cluster')}</Button>}{canBuild && <Button variant='contained' startIcon={<i className='ri-magic-line' />} onClick={() => setBuilding(true)} sx={{ ml: 3 }}>{t('새로 만들기', 'Create')}</Button>}</Box>
         <BuildProgress builds={builds.data ?? []} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} />
         <Loading on={isLoading} />
         <Problem error={error} />
         {data?.length === 0 && <Alert severity='info'>{t('등록한 쿠버네티스 클러스터가 없습니다.', 'No Kubernetes cluster has been added.')}</Alert>}
-        {fleet && <FleetApps canManage={canManage} onOpen={id => go(id, 'deploy')} />}
-        <Box sx={{ display: fleet ? 'none' : 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+        {!!data?.length && screen === 'dashboard' && <Dashboard canManage={canManage} go={go} />}
+        {screen === 'apps' && !!data?.length && <FleetApps canManage={canManage} onOpen={id => go(id, 'deploy')} />}
+        {screen === 'clusters' && <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
           {data?.map(c => (
             <Card key={c.id} variant='outlined'>
               <CardActionArea onClick={() => go(c.id)}>
@@ -147,7 +149,7 @@ export default function MoaviKube() {
               </CardActionArea>
             </Card>
           ))}
-        </Box>
+        </Box>}
         {building && <BuildWizard onClose={() => setBuilding(false)} onStarted={() => { setBuilding(false); reloadBuilds() }} />}
         {adding && <AddDialog onClose={() => setAdding(false)} onAdded={() => { setAdding(false); void mutate() }} />}
       </Box>

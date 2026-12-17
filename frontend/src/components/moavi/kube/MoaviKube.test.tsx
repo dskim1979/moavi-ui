@@ -43,6 +43,8 @@ vi.mock('@/lib/moavi/kube/client', () => {
 
 import { costs, VIEWS } from '@/lib/moavi/kube/views'
 
+import { condense } from '@/lib/moavi/kube/dashboard'
+
 import MoaviKube from './MoaviKube'
 
 const row: any = { id: 'k1', name: '운영', server: 'https://10.0.0.1:6443', connectionIds: [], podAccess: false, health: { up: true, version: 'v1.33.1', nodes: 1, ready: 1, cpu: 4, memory: 8 * 1024 ** 3 } }
@@ -59,6 +61,7 @@ beforeEach(() => {
     const u = new URL(url, 'http://x')
     if (init?.method) { posts.push({ url: u.pathname, ...JSON.parse(String(init.body)) }); return ok(posts[posts.length - 1].check ? { contexts: [{ name: 'a' }], server: 'https://acc:6443', version: 'v1.33.1', nodes: 3, accordion: true, rights: { read: true, write: true, exec: true, nodes: true } } : posts[posts.length - 1].input?.dryRun ? { results: [{ target: 'ConfigMap/app/a', result: 'changed', diff: [{ op: '+', text: 'x: 2' }] }] } : { ok: true }) }
     if (u.pathname === '/api/v1/moavi/kube/clusters') return ok([row])
+    if (u.pathname.endsWith('/dashboard')) return ok(u.searchParams.get('trend') ? { past: false, cpu: [], memory: [] } : [{ id: 'k1', name: '운영', readOnly: false, state: condense(await VIEWS.overview(k, u.searchParams), []) }, { id: 'k2', name: '지점', readOnly: false, state: null }])
     if (u.pathname.endsWith('/apps')) return ok(u.pathname.includes('/clusters/') ? null : [{ id: 'k1', name: '운영', readOnly: false, state: 'ok', apps: [{ name: 'cm', namespace: 'x', chart: 'cert-manager', version: 'v1.0.0', status: 'deployed' }] }])
     if (u.pathname.endsWith('/placement')) return ok({ places: [{ node: 'n1', controlPlane: true, ready: true, pods: 1, vm: { connectionId: 'c', cluster: 'pve', host: 'host1', vmid: 101, name: 'n1', status: 'running', sure: false } }], risks: [{ level: 'bad', code: 'single-host', host: 'pve / host1', names: ['n1'] }], unreadable: [], apps: [{ kind: 'Deployment', namespace: 'app', name: 'shop', want: 0, at: [{ node: 'n1', ok: 2, bad: 0 }] }] })
     const view = u.searchParams.get('view')!
@@ -72,8 +75,23 @@ const open = (query: string) => { nav.query = query; return render(<SWRConfig va
 describe('MoaviKube', () => {
   it('lists the clusters and opens one', async () => {
     open('')
+    fireEvent.click(await screen.findByRole('tab', { name: '클러스터' }))
     fireEvent.click(await screen.findByText('운영'))
     expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('cluster=k1'))
+  })
+  it('starts with the dashboard: the worst first, and one press from the cause', async () => {
+    open('')
+    expect(await screen.findByText('지점 클러스터에 연결할 수 없습니다')).toBeTruthy()
+    // 닿는 클러스터 가운데 급한 것이 먼저 골라져 있음
+    expect(screen.getByRole('button', { name: '운영: 문제 있음, 노드 1대, 파드 0/1' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('img', { name: '정상 파드 0%' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'web: 정상 0, 문제 1' }))
+    expect(nav.push).toHaveBeenLastCalledWith(expect.stringMatching(/cluster=k1&tab=resources&kind=Deployment&ns=app&name=web/))
+    fireEvent.click(screen.getByText('web 앱이 실행되지 않습니다'))
+    expect(nav.push).toHaveBeenLastCalledWith(expect.stringMatching(/cluster=k1&tab=resources&kind=Pod&name=web-1&ns=app/))
+    fireEvent.click(screen.getByRole('button', { name: '지점: 연결할 수 없음' }))
+    expect(screen.getByText(/클러스터가 답하지 않습니다/)).toBeTruthy()
+    expect(screen.queryByText('앱 지도')).toBeNull()
   })
   it.each([
     ['overview', /CrashLoopBackOff/], ['topology', /VM 101/], ['placement', /VM 101/], ['apps', /nginx|web/], ['resources', /web-1/], ['namespaces', /정하지 않음/], ['metrics', /metrics-server 가 없어/], ['security', /네트워크 정책 없음/],

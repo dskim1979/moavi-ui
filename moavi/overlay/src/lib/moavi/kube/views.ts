@@ -86,7 +86,7 @@ async function list(k: Kube, q: Query) {
   return { kind: r.kind, namespaced: r.namespaced, columns, rows, next: t.metadata?.continue || null, more: t.metadata?.remainingItemCount ?? 0 }
 }
 
-const eventView = (e: any) => ({ type: e.type, reason: e.reason, message: e.message ?? e.note, count: e.count ?? e.series?.count ?? 1, at: e.lastTimestamp ?? e.eventTime ?? e.series?.lastObservedTime ?? e.metadata.creationTimestamp, kind: e.involvedObject?.kind, name: e.involvedObject?.name, namespace: e.involvedObject?.namespace ?? e.metadata.namespace })
+export const eventView = (e: any) => ({ type: e.type, reason: e.reason, message: e.message ?? e.note, count: e.count ?? e.series?.count ?? 1, at: e.lastTimestamp ?? e.eventTime ?? e.series?.lastObservedTime ?? e.metadata.creationTimestamp, kind: e.involvedObject?.kind, name: e.involvedObject?.name, namespace: e.involvedObject?.namespace ?? e.metadata.namespace })
 const newest = (a: { at: string }, b: { at: string }) => String(b.at).localeCompare(String(a.at))
 
 async function object(k: Kube, q: Query) {
@@ -183,6 +183,20 @@ async function metrics(k: Kube, q: Query) {
   }
 
   return { live: now.state === "ok", pods: rows.slice(0, 500), series, source }
+}
+
+/** 클러스터 전체 CPU·메모리 사용률의 지난 추이(%). 클러스터 안의 Prometheus 만 씀: Thanos 는 다른 클러스터가 섞일 수 있음 */
+const TREND = { cpu: '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))', memory: "100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))" }
+export type Trend = Record<keyof typeof TREND, [number, number][]>
+export async function trend(k: Kube, range: string): Promise<Trend | null> {
+  const [span, step] = RANGES[range] ?? RANGES["6h"]
+  const end = Math.floor(Date.now() / 1000 / step) * step
+  for (const at of (await findServices(k, isProm, [9090, 80, "http-web", "web", "http"])).slice(0, 4)) {
+    const [cpu, memory] = await Promise.all(Object.values(TREND).map(query => kube<any>(k, `${at.path}/api/v1/query_range?${new URLSearchParams({ query, start: String(end - span), end: String(end), step: String(step) })}`).then(r => (r?.data?.result?.[0]?.values ?? []).map(([t, v]: [number, string]) => [t * 1000, Number(v)] as [number, number]).filter((x: [number, number]) => Number.isFinite(x[1])), () => [])))
+    if (cpu.length > 1 || memory.length > 1) return { cpu, memory }
+  }
+
+  return null
 }
 
 // ---------- 비용 ----------

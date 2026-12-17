@@ -46,7 +46,7 @@ const WHY: [RegExp, string, string][] = [
 const PRESSURE: Record<string, [string, string]> = { MemoryPressure: ['의 메모리가 모자랍니다', ' is short of memory'], DiskPressure: ['의 디스크가 모자랍니다', ' is short of disk'], PIDPressure: ['의 프로세스 수가 한도에 가깝습니다', ' is short of process IDs'], NetworkUnavailable: ['의 네트워크가 준비되지 않았습니다', ' has no network'] }
 
 /** 쿠버네티스의 말을 사람이 읽을 한 문장으로. 모르는 것은 원래 말을 아래 줄에 그대로 보여 줌 */
-function say(p: any, t: T): { title: string; text: string } {
+export function say(p: any, t: T): { title: string; text: string } {
   if (p.kind === 'Node') return { title: PRESSURE[p.reason] ? t(`${p.name} 노드${PRESSURE[p.reason][0]}`, `Node ${p.name}${PRESSURE[p.reason][1]}`) : t(`${p.name} 노드가 응답하지 않습니다`, `Node ${p.name} does not answer`), text: '' }
   if (p.kind === 'PersistentVolumeClaim') return { title: t(`${p.name} 디스크를 쓸 수 없습니다`, `Volume ${p.name} cannot be used`), text: p.reason === 'Lost' ? t('연결된 디스크가 사라졌습니다.', 'The volume behind it is gone.') : t('디스크가 아직 만들어지지 않았습니다.', 'The volume has not been created yet.') }
   if (p.kind !== 'Pod') return { title: p.level === 'bad' ? t(`${p.name} 앱이 실행되지 않습니다`, `${p.name} is not running`) : t(`${p.name} 앱이 일부만 실행 중입니다`, `${p.name} runs only in part`), text: p.reason === 'ProgressDeadlineExceeded' ? t('배포가 제시간에 끝나지 않았습니다.', 'The rollout did not finish in time.') : '' }
