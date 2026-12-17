@@ -5082,6 +5082,30 @@ _lit("src/lib/audit/readOnlyRoutes.ts", [
              for r in ("v1/moavi/kube/builds", "v1/moavi/kube/builds/[id]"))
      + "  'v1/vms/ips':", "'v1/moavi/kube/builds':"),
 ])
+_lit("src/lib/audit/readOnlyRoutes.ts", [
+    ("  'v1/vms/ips':",
+     "  'v1/moavi/kube/clusters/[id]/helm': 'Not read-only, audited without withAudit(): the body can hold passwords in the values, so the route writes its own audit row without them',\n  'v1/vms/ips':",
+     "'v1/moavi/kube/clusters/[id]/helm':"),
+])
+# 앱 설치(쿠버네티스)에 쓰는 공식 Helm: 해시를 적어 두고 맞을 때만 넣음. 라이선스(Apache-2.0)도 함께
+_lit("Dockerfile", [
+    ("# ========================================\n# Stage 3: Runner\n",
+     "# ========================================\n# MOAVI: Helm (Kubernetes app install)\n# ========================================\n"
+     "FROM node:26-alpine AS helm\nARG TARGETARCH\nARG HELM_VERSION=v4.3.3\n"
+     "RUN set -eu; arch=\"${TARGETARCH:-amd64}\"; \\\n"
+     "    case \"$arch\" in \\\n"
+     "      amd64) sum=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 ;; \\\n"
+     "      arm64) sum=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637 ;; \\\n"
+     "      *) echo \"no Helm checksum for $arch\"; exit 1 ;; \\\n"
+     "    esac; \\\n"
+     "    wget -q -O /tmp/helm.tgz \"https://get.helm.sh/helm-${HELM_VERSION}-linux-${arch}.tar.gz\"; \\\n"
+     "    echo \"$sum  /tmp/helm.tgz\" | sha256sum -c -; \\\n"
+     "    mkdir /out; tar -xzf /tmp/helm.tgz -C /out --strip-components=1\n\n"
+     "# ========================================\n# Stage 3: Runner\n", "AS helm\n"),
+    ("# Switch to non-root user\nUSER nextjs\n",
+     "# MOAVI: 앱 설치에 쓰는 Helm\nCOPY --from=helm --chmod=0555 /out/helm /usr/local/bin/helm\nCOPY --from=helm --chmod=0444 /out/LICENSE /usr/share/licenses/helm/LICENSE\n\n# Switch to non-root user\nUSER nextjs\n",
+     "COPY --from=helm"),
+])
 # 쿠버네티스는 별도 라이선스 (엔터프라이즈에 더하는 옵션 — 엔진 license/core.ts OPTIONS 와 같은 이름). 판 목록(EDITION_FEATURES)에는 넣지 않음
 _lit("src/lib/license/features.ts", [
     ("  API_ACCESS: 'api_access',\n} as const", "  API_ACCESS: 'api_access',\n  // MOAVI: 쿠버네티스 — 별도 라이선스\n  KUBERNETES: 'kubernetes',\n} as const", "KUBERNETES: 'kubernetes'"),

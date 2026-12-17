@@ -3,9 +3,10 @@
 
 import { argoItem, certView, decodeRelease, fluxItem, latestSecrets, releaseView, veleroBackup, type CertView } from "./addons"
 import { kube, KubeError, kubeList, type Kube } from "./client"
+import { docs } from "./helm/plan"
 import { basePath, checkName, KINDS, known, refFromKey, resourcePath, type KindRef } from "./kinds"
 import { cleanObject } from "./mask"
-import { appUse, condition, findProblems, nodeView, podOwner, podRequests, podView, quantity } from "./model"
+import { appUse, condition, findProblems, nodeView, podOwner, podRequests, podView, quantity, workloadView } from "./model"
 import { accessRows, auditCluster, auditPods, bySeverity, vulnsByImage } from "./posture"
 import { appsOf, graphOf, revisionsOf, toYaml, type Objects } from "./relations"
 import { topologyOf } from "./topology"
@@ -250,7 +251,16 @@ async function helm(k: Kube, q: Query) {
     const rows = (await kubeList(k, `/api/v1/namespaces/${ns}/secrets?${sel}%2Cname%3D${encodeURIComponent(checkName(name))}`)).items.map(decodeRelease).filter(Boolean).sort((a, b) => b.version - a.version)
     if (!rows.length) throw new KubeError("Release not found", 404)
 
-    return { release: releaseView(rows[0]), notes: String(rows[0].info?.notes ?? "").slice(0, 20_000), history: rows.map(releaseView), resources: [...String(rows[0].manifest ?? "").matchAll(/^kind: *(\S+)/gm)].map(m => m[1]) }
+    const made = docs(String(rows[0].manifest ?? ""))
+    const running = made.filter(x => ["Deployment", "StatefulSet", "DaemonSet"].includes(x.kind)).slice(0, 40)
+    const workloads = (await inBatches(running, 8, async x => {
+      const o = await kube<any>(k, resourcePath(ref(x.kind), x.metadata.namespace ?? ns, x.metadata.name)).catch(() => null)
+      const v = workloadView(x.kind, o ?? { spec: x.spec })
+
+      return { kind: x.kind as string, name: x.metadata.name as string, want: v.want, ready: v.ready, level: v.level }
+    }))
+
+    return { release: releaseView(rows[0]), workloads, notes: String(rows[0].info?.notes ?? "").slice(0, 20_000), history: rows.map(releaseView), resources: made.map(x => String(x.kind)) }
   }
   const meta = await optional(k, `/api/v1${ns ? `/namespaces/${ns}` : ""}/secrets?${sel}`, { accept: META })
   const latest = latestSecrets(meta.items).slice(0, 300)

@@ -90,6 +90,22 @@ RUN npm prune --omit=dev --legacy-peer-deps --ignore-scripts && \
     rm -rf node_modules/next node_modules/@next node_modules/@swc
 
 # ========================================
+# MOAVI: Helm (Kubernetes app install)
+# ========================================
+FROM node:26-alpine AS helm
+ARG TARGETARCH
+ARG HELM_VERSION=v4.3.3
+RUN set -eu; arch="${TARGETARCH:-amd64}"; \
+    case "$arch" in \
+      amd64) sum=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 ;; \
+      arm64) sum=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637 ;; \
+      *) echo "no Helm checksum for $arch"; exit 1 ;; \
+    esac; \
+    wget -q -O /tmp/helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-${arch}.tar.gz"; \
+    echo "$sum  /tmp/helm.tgz" | sha256sum -c -; \
+    mkdir /out; tar -xzf /tmp/helm.tgz -C /out --strip-components=1
+
+# ========================================
 # Stage 3: Runner
 # ========================================
 FROM node:26-alpine AS runner
@@ -177,6 +193,10 @@ COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/package.json ./packa
 # "EACCES: permission denied, mkdir '/app/.next/cache'" and serves every
 # route uncached (re-rendered on each request).
 RUN mkdir -p /app/.next/cache && chown -R nextjs:nodejs /app/.next/cache
+
+# MOAVI: 앱 설치에 쓰는 Helm
+COPY --from=helm --chmod=0555 /out/helm /usr/local/bin/helm
+COPY --from=helm --chmod=0444 /out/LICENSE /usr/share/licenses/helm/LICENSE
 
 # Switch to non-root user
 USER nextjs

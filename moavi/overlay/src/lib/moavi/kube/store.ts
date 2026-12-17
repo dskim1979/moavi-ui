@@ -24,6 +24,8 @@ export interface KubeCluster {
   /** 조회 전용: 권한이 있어도 MOAVI 에서 클러스터를 바꾸거나 파드 안에 들어가지 못함 */
   readOnly?: boolean
   rates?: Rates
+  /** MOAVI 로 설치한 Helm 앱('네임스페이스/이름')의 차트를 가져온 곳: 버전을 올릴 때 다시 씀. 파일로 올린 것은 빈 값 */
+  charts?: Record<string, { url: string; chart?: string }>
   secret: string
   createdAt: string
 }
@@ -83,6 +85,13 @@ export async function updateCluster(tenantId: string, id: string, patch: Partial
 
     return { list: list.map(c => (c.id === id ? next : c)), result: next }
   })
+}
+
+/** 설치한 Helm 앱의 출처를 적거나(source) 지움(null) */
+export async function rememberChart(tenantId: string, id: string, release: string, source: { url: string; chart?: string } | null): Promise<void> {
+  await change(tenantId, list => ({
+    list: list.map(c => { if (c.id !== id) return c; const { [release]: _old, ...rest } = c.charts ?? {}; return { ...c, charts: source ? { ...rest, [release]: source } : rest } }), result: null,
+  }))
 }
 
 export async function removeCluster(tenantId: string, id: string): Promise<KubeCluster | null> {

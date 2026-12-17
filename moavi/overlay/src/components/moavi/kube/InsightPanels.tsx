@@ -10,7 +10,9 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 
+import AppInstall, { AppDetail, type AppRef } from './AppInstall'
 import { NamespacePick, useNamespaces } from './CorePanels'
+import { releaseState } from './helmText'
 import type { PanelProps } from './MoaviKube'
 import { Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
 
@@ -115,32 +117,32 @@ export function SecurityPanel({ cluster, go }: PanelProps) {
   )
 }
 
-export function DeployPanel({ cluster, canManage }: PanelProps) {
+export function DeployPanel({ cluster, canManage, go }: PanelProps) {
   const t = useT()
   const ago = useAgo()
   const [tab, setTab] = useState('helm')
-  const [open, setOpen] = useState<any>(null)
+  const [open, setOpen] = useState<AppRef | null>(null)
+  /** 설치·바꾸기 창. 이름이 비면 새로 설치 */
+  const [change, setChange] = useState<AppRef | null>(null)
   const [sync, setSync] = useState<any>(null)
   const [suspend, setSuspend] = useState<any>(null)
-  const helm = useView(cluster.id, tab === 'helm' ? 'helm' : null)
-  const one = useView(cluster.id, open ? 'helm' : null, { ns: open?.namespace, name: open?.name })
+  const helm = useView(cluster.id, tab === 'helm' ? 'helm' : null, {}, 30_000)
   const git = useView(cluster.id, tab === 'git' ? 'gitops' : null, {}, 30_000)
-  const status = (s: string) => <State level={s === 'deployed' ? 'ok' : s === 'failed' ? 'bad' : s.startsWith('pending') ? 'warn' : 'idle'}>{s}</State>
+  const status = (s: string) => { const [level, text] = releaseState(s, t); return <State level={level}>{text}</State> }
 
   return (
     <Box>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 4 }}><Tab value='helm' label='Helm' /><Tab value='git' label='GitOps' /></Tabs>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 4 }}><Tab value='helm' label={t('설치한 앱', 'Installed apps')} /><Tab value='git' label='GitOps' /></Tabs>
+      {tab === 'helm' && canManage && <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}><Button variant='contained' startIcon={<i className='ri-add-line' />} onClick={() => setChange({ namespace: '', name: '' })}>{t('앱 설치', 'Install an app')}</Button></Box>}
       <Loading on={helm.isLoading || git.isLoading} />
       <Problem error={tab === 'helm' ? helm.error : git.error} />
       {tab === 'helm' && helm.data && (helm.data.denied ? <Alert severity='warning'>{t('시크릿을 읽을 권한이 없어 Helm 릴리스를 볼 수 없습니다.', 'These credentials may not read Secrets, where Helm keeps its releases.')}</Alert>
-        : <Rows rows={helm.data.releases as any[]} keyOf={r => `${r.namespace}/${r.name}`} empty={t('Helm 릴리스가 없습니다.', 'No Helm releases.')} max='65vh' onPick={setOpen} columns={[{ head: t('이름', 'Name'), cell: r => r.name }, { head: t('네임스페이스', 'Namespace'), cell: r => r.namespace }, { head: t('상태', 'State'), cell: r => status(r.status) }, { head: t('차트', 'Chart'), cell: r => `${r.chart} ${r.chartVersion}` }, { head: t('앱 버전', 'App version'), cell: r => r.appVersion }, { head: t('개정', 'Revision'), cell: r => r.revision }, { head: t('바뀐 때', 'Updated'), cell: r => ago(r.updated) }]} />)}
+        : <Rows rows={helm.data.releases as any[]} keyOf={r => `${r.namespace}/${r.name}`} empty={t('설치한 앱이 없습니다. Helm 으로 설치한 앱이 여기에 나옵니다.', 'No apps yet. Apps installed with Helm are listed here.')} max='65vh' onPick={setOpen} columns={[{ head: t('이름', 'Name'), cell: r => r.name }, { head: t('네임스페이스', 'Namespace'), cell: r => r.namespace }, { head: t('상태', 'State'), cell: r => status(r.status) }, { head: t('차트', 'Chart'), cell: r => `${r.chart} ${r.chartVersion}` }, { head: t('앱 버전', 'App version'), cell: r => r.appVersion }, { head: t('개정', 'Revision'), cell: r => r.revision }, { head: t('바뀐 때', 'Updated'), cell: r => ago(r.updated) }]} />)}
       {tab === 'git' && git.data && (!git.data.argo && !git.data.flux ? <Alert severity='info'>{t('이 클러스터에는 Argo CD 나 Flux 가 없습니다.', 'This cluster has neither Argo CD nor Flux.')}</Alert>
         : <Rows rows={git.data.items as any[]} keyOf={r => `${r.kind}/${r.namespace}/${r.name}`} empty={t('동기화 대상이 없습니다.', 'Nothing is synchronised.')} max='65vh' columns={[{ head: t('이름', 'Name'), cell: r => <><State level={r.level}>{r.name}</State><Typography variant='caption' color='text.secondary' component='div'>{r.tool} · {r.kind} · {r.namespace}</Typography></> }, { head: t('상태', 'State'), cell: r => `${r.health} · ${r.sync}` }, { head: t('출처', 'Source'), cell: r => <>{r.source}<Typography variant='caption' color='text.secondary' component='div'>{r.revision}</Typography></> }, { head: t('오류', 'Error'), cell: r => <span title={r.message}>{r.message}</span> }, { head: t('바뀐 때', 'Updated'), cell: r => ago(r.updated) },
           ...(canManage ? [{ head: '', cell: (r: any) => <Box sx={{ whiteSpace: 'nowrap' }}><Button size='small' disabled={r.tool === 'Flux' && r.suspended} onClick={() => setSync(r)}>{t('지금 동기화', 'Sync now')}</Button>{r.tool === 'Flux' && <Button size='small' onClick={() => setSuspend(r)}>{r.suspended ? t('다시 켜기', 'Resume') : t('멈추기', 'Suspend')}</Button>}</Box> }] : [])]} />)}
-      {open && <Dialog open onClose={() => setOpen(null)} maxWidth='md' fullWidth><AppDialogTitle onClose={() => setOpen(null)}>{open.name} · {open.namespace}</AppDialogTitle><DialogContent><Loading on={one.isLoading} /><Problem error={one.error} />{one.data && <>
-        <Rows rows={one.data.history as any[]} keyOf={r => String(r.revision)} empty='' columns={[{ head: t('개정', 'Revision'), cell: r => r.revision }, { head: t('상태', 'State'), cell: r => status(r.status) }, { head: t('차트', 'Chart'), cell: r => `${r.chart} ${r.chartVersion}` }, { head: t('바뀐 때', 'Updated'), cell: r => ago(r.updated) }, { head: t('내용', 'Description'), cell: r => r.description }]} />
-        <Typography variant='subtitle2' sx={{ mt: 4 }}>{t('만든 자원', 'Resources')}</Typography><Typography variant='body2'>{[...new Set(one.data.resources as string[])].map(k => `${k} ${(one.data.resources as string[]).filter(x => x === k).length}`).join(' · ')}</Typography>
-        {one.data.notes && <><Typography variant='subtitle2' sx={{ mt: 4 }}>{t('안내', 'Notes')}</Typography><Box component='pre' sx={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{one.data.notes}</Box></>}</>}</DialogContent></Dialog>}
+      {open && !change && <AppDetail key={`${open.namespace}/${open.name}`} id={cluster.id} app={open} canManage={canManage} onChange={() => setChange(open)} onClose={() => { setOpen(null); void helm.mutate() }} onGone={() => { setOpen(null); void helm.mutate() }} onShow={(kind, name) => go('resources', { kind, name, ns: open.namespace })} />}
+      {change && <AppInstall id={cluster.id} installed={((helm.data?.releases ?? []) as any[]).map(r => r.chart)} app={change.name ? change : undefined} onClose={() => setChange(null)} onDone={a => { setChange(null); setOpen(a); void helm.mutate() }} />}
       {sync && <Confirm title={t('지금 동기화', 'Sync now')} text={t('Git 에 있는 내용대로 클러스터를 맞춥니다. 손으로 바꾼 것은 되돌아갈 수 있습니다.', 'Brings the cluster in line with Git. Manual changes may be reverted.')} button={t('동기화', 'Sync')} onClose={() => setSync(null)} onRun={async () => { await runAction(cluster.id, 'gitSync', { tool: sync.tool, kind: sync.kind, ns: sync.namespace, name: sync.name }); await git.mutate() }} />}
       {suspend && <Confirm title={suspend.suspended ? t('동기화 다시 켜기', 'Resume') : t('동기화 멈추기', 'Suspend')} button={t('적용', 'Apply')} onClose={() => setSuspend(null)} onRun={async () => { await runAction(cluster.id, 'gitSuspend', { kind: suspend.kind, ns: suspend.namespace, name: suspend.name, on: !suspend.suspended }); await git.mutate() }} />}
     </Box>

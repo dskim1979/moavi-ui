@@ -76,7 +76,7 @@ describe('MoaviKube', () => {
   })
   it.each([
     ['overview', /CrashLoopBackOff/], ['topology', /VM 101/], ['placement', /VM 101/], ['apps', /nginx|web/], ['resources', /web-1/], ['namespaces', /정하지 않음/], ['metrics', /metrics-server 가 없어/], ['security', /네트워크 정책 없음/],
-    ['deploy', /Helm 릴리스가 없습니다/], ['backup', /Completed/], ['cost', /4,380 KRW/], ['access', /발급한 접속이 없습니다/], ['settings', /파드 터미널과 파일/],
+    ['deploy', /설치한 앱이 없습니다/], ['backup', /Completed/], ['cost', /4,380 KRW/], ['access', /발급한 접속이 없습니다/], ['settings', /파드 터미널과 파일/],
   ])('draws %s from what the cluster answers', async (tab, text) => {
     open(`cluster=k1&tab=${tab}`)
     expect((await screen.findAllByText(text)).length).toBeGreaterThan(0)
