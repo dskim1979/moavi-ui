@@ -19,7 +19,7 @@ type T = (ko: string, en: string) => string
 const wrap = (min: number) => ({ display: 'grid', gap: 3, gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))` })
 const tile = { bgcolor: 'action.hover', borderRadius: 2, p: 4, minWidth: 0 }
 
-const usePlacement = (id: string | null) => useSWR<any, ApiError>(id ? `${BASE}/${id}/placement` : null, (url: string) => api(url), { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
+export const usePlacement = (id: string | null) => useSWR<any, ApiError>(id ? `${BASE}/${id}/placement` : null, (url: string) => api(url), { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
 
 /** 머리글의 '확인할 것' 개수. 화면이 부르는 것과 같은 요청이라 한 번만 나감 */
 export function useToCheck(cluster: Cluster | undefined, on: boolean): number | null {

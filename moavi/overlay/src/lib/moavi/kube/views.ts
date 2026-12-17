@@ -8,6 +8,7 @@ import { cleanObject } from "./mask"
 import { appUse, condition, findProblems, nodeView, podOwner, podRequests, podView, quantity } from "./model"
 import { accessRows, auditCluster, auditPods, bySeverity, vulnsByImage } from "./posture"
 import { appsOf, graphOf, revisionsOf, toYaml, type Objects } from "./relations"
+import { topologyOf } from "./topology"
 
 export type Query = URLSearchParams
 const TABLE = "application/json;as=Table;v=v1;g=meta.k8s.io,application/json"
@@ -107,6 +108,13 @@ async function gather(k: Kube, ns: string | null): Promise<Objects> {
   const [work, pods, services, ingresses, pvcs] = await Promise.all([workloads(k, ns), items(k, "Pod", ns), items(k, "Service", ns), soft(k, "Ingress", ns), soft(k, "PersistentVolumeClaim", ns)])
 
   return { workloads: work, pods, services, ingresses, pvcs }
+}
+
+async function topology(k: Kube) {
+  const kinds = ["Deployment", "StatefulSet", "DaemonSet"]
+  const [nodes, pods, services, ingresses, routes, ...work] = await Promise.all([items(k, "Node"), items(k, "Pod"), items(k, "Service"), soft(k, "Ingress"), optional(k, "/apis/gateway.networking.k8s.io/v1/httproutes").then(r => r.items), ...kinds.map(x => soft(k, x))])
+
+  return topologyOf({ nodes, pods, services, ingresses, routes, workloads: kinds.flatMap((kind, i) => work[i].map(item => ({ kind, item }))) })
 }
 
 async function history(k: Kube, q: Query) {
@@ -294,7 +302,7 @@ async function kinds(k: Kube) {
 }
 
 export const VIEWS: Record<string, (k: Kube, q: Query) => Promise<unknown>> = {
-  overview, list, object, history, metrics, security, vulnerabilities, certificates, helm, gitops, backups, namespaces, kinds,
+  overview, list, object, history, metrics, security, vulnerabilities, certificates, helm, gitops, backups, namespaces, kinds, topology,
   apps: async (k, q) => ({ apps: appsOf(await gather(k, nsOf(q))) }),
   graph: async (k, q) => { const ns = nsOf(q); if (!ns) throw new KubeError("Choose a namespace", 400); return graphOf(await gather(k, ns)) },
   events: async (k, q) => { const r = await kubeList(k, resourcePath(ref("Event"), nsOf(q)), 2000); return { events: r.items.map(eventView).sort(newest).slice(0, 1000) } },

@@ -75,7 +75,7 @@ describe('MoaviKube', () => {
     expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('cluster=k1'))
   })
   it.each([
-    ['overview', /CrashLoopBackOff/], ['placement', /VM 101/], ['apps', /nginx|web/], ['resources', /web-1/], ['namespaces', /정하지 않음/], ['metrics', /metrics-server 가 없어/], ['security', /네트워크 정책 없음/],
+    ['overview', /CrashLoopBackOff/], ['topology', /VM 101/], ['placement', /VM 101/], ['apps', /nginx|web/], ['resources', /web-1/], ['namespaces', /정하지 않음/], ['metrics', /metrics-server 가 없어/], ['security', /네트워크 정책 없음/],
     ['deploy', /Helm 릴리스가 없습니다/], ['backup', /Completed/], ['cost', /4,380 KRW/], ['access', /발급한 접속이 없습니다/], ['settings', /파드 터미널과 파일/],
   ])('draws %s from what the cluster answers', async (tab, text) => {
     open(`cluster=k1&tab=${tab}`)
@@ -148,6 +148,19 @@ describe('MoaviKube', () => {
     expect(posts).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
     expect(screen.queryByText('pve / host1 서버가 멈추면')).toBeNull()
+  })
+  it('the map keeps only what hangs on the thing that is pressed', async () => {
+    open('cluster=k1&tab=topology')
+    fireEvent.click(await screen.findByRole('button', { name: /^pve \/ host1/ }))
+    const said = await screen.findByRole('status')
+    expect(said.textContent).toMatch(/앱 1 · web/)
+    expect(said.textContent).toMatch(/서비스 1 · web/)
+    expect(screen.getAllByText('연결된 파드가 모두 비정상입니다').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /^web\s*파드 0\/1/ }))
+    fireEvent.click(screen.getByRole('button', { name: '자세히' }))
+    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('tab=resources&kind=Deployment&name=web&ns=app'))
+    fireEvent.click(screen.getByRole('button', { name: '모두 보기' }))
+    expect(screen.queryByRole('status')).toBeNull()
   })
   it('groups the screens, and opens the first one of a group', async () => {
     open('cluster=k1&tab=overview')

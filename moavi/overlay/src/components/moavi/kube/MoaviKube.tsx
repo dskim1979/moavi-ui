@@ -19,6 +19,7 @@ import BuildProgress, { useBuilds } from './BuildProgress'
 import BuildWizard, { AddWorkers } from './BuildWizard'
 import ResourcesPanel from './ResourcesPanel'
 import { OverviewPanel, PlacementPanel, useToCheck } from './StatusPanels'
+import TopologyPanel from './TopologyPanel'
 import { api, BASE, Dot, Loading, Problem, size, State, useT, type ApiError } from './shared'
 
 export interface Cluster { id: string; name: string; server: string; connectionIds: string[]; podAccess: boolean; readOnly?: boolean; rates?: any; health: { up: boolean; accordion?: boolean; error?: string; version?: string; nodes?: number; ready?: number; cpu?: number; memory?: number } }
@@ -26,14 +27,14 @@ export interface Cluster { id: string; name: string; server: string; connectionI
 export interface PanelProps { cluster: Cluster; canConfigure: boolean; canManage: boolean; canExec: boolean; reloadClusters: () => void; go: (tab: string, params?: Record<string, string>) => void }
 
 const PANELS: [string, string, string, ComponentType<PanelProps>, boolean?][] = [
-  ['overview', '개요', 'Overview', OverviewPanel], ['placement', '서버 연결', 'Servers', PlacementPanel], ['apps', '앱 목록', 'App list', AppsPanel], ['resources', '자원', 'Resources', ResourcesPanel],
+  ['overview', '개요', 'Overview', OverviewPanel], ['topology', '구성도', 'Map', TopologyPanel], ['placement', '서버 연결', 'Servers', PlacementPanel], ['apps', '앱 목록', 'App list', AppsPanel], ['resources', '자원', 'Resources', ResourcesPanel],
   ['namespaces', '네임스페이스', 'Namespaces', NamespacesPanel], ['metrics', '성능', 'Metrics', MetricsPanel], ['security', '보안', 'Security', SecurityPanel], ['deploy', '배포', 'Deployments', DeployPanel],
   ['backup', '백업', 'Backup', BackupPanel], ['cost', '비용', 'Cost', CostPanel], ['access', '개인 접속', 'Personal access', AccessPanel, true], ['settings', '설정', 'Settings', SettingsPanel, true],
 ]
 
 /** 위 메뉴 → 그 안의 화면 */
 const GROUPS: [string, string, string[]][] = [
-  ['현황', 'Status', ['overview', 'placement', 'metrics']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['backup', 'cost', 'access']], ['보안', 'Security', ['security']], ['설정', 'Settings', ['settings']],
+  ['현황', 'Status', ['overview', 'topology', 'placement', 'metrics']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['backup', 'cost', 'access']], ['보안', 'Security', ['security']], ['설정', 'Settings', ['settings']],
 ]
 
 function Marks({ c }: { c: Cluster }) {
