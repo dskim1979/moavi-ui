@@ -6,7 +6,7 @@
 import { useCallback, useState, type ComponentType } from 'react'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import useSWR from 'swr'
+import useSWR, { useSWRConfig } from 'swr'
 import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogActions, DialogContent, FormControlLabel, MenuItem, Switch, Tab, Tabs, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
@@ -110,7 +110,10 @@ export default function MoaviKube() {
   const canBuild = canManage && hasPermission('vm.create')
   const builds = useBuilds(!!data)
   const reloadBuilds = () => void builds.mutate()
+  const { mutate: mutateAny } = useSWRConfig()
   const reloadClusters = useCallback(() => void mutate(), [mutate])
+  /** 노드를 더한 뒤: 열어 둔 화면도 바로 새로 읽음 */
+  const reloadAll = useCallback(() => void mutateAny(k => typeof k === 'string' && k.startsWith(BASE)), [mutateAny])
   const cluster = data?.find(c => c.id === q.get('cluster'))
   const panels = PANELS.filter(p => !p[4] || canManage)
   const tab = panels.find(p => p[0] === q.get('tab')) ?? panels[0]
@@ -158,7 +161,7 @@ export default function MoaviKube() {
         {!!toCheck && <Chip size='small' color='warning' label={t(`확인할 것 ${toCheck}개`, `${toCheck} to check`)} />}
         {build?.status === 'done' && canBuild && !cluster.readOnly && <Button size='small' sx={{ ml: 'auto' }} startIcon={<i className='ri-add-line' />} onClick={() => setGrowing(true)}>{t('작업 노드 더하기', 'Add workers')}</Button>}
       </Box>
-      {build && build.status !== 'done' && <Box sx={{ mt: 4 }}><BuildProgress builds={[build]} canManage={canManage} reload={reloadBuilds} onDone={reloadClusters} /></Box>}
+      {build && <Box sx={{ mt: build.status === 'done' ? 0 : 4 }}><BuildProgress builds={[build]} canManage={canManage} reload={reloadBuilds} onDone={reloadAll} /></Box>}
       {growing && build && <AddWorkers build={build} onClose={() => setGrowing(false)} onStarted={() => { setGrowing(false); reloadBuilds() }} />}
       <Tabs textColor='inherit' value={group.ko} onChange={(_, v) => go(cluster.id, groups.find(g => g.ko === v)!.own[0][0])} variant='scrollable' scrollButtons='auto' sx={{ mt: 3, borderBottom: 1, borderColor: 'divider' }}>
         {groups.map(g => <Tab key={g.ko} value={g.ko} label={t(g.ko, g.en)} />)}

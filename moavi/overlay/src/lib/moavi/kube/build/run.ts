@@ -132,6 +132,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
 
     await step("register")
     let clusterId = b.clusterId && (await getCluster(tenantId, b.clusterId)) ? b.clusterId : undefined
+    const registered = !!clusterId
     if (!clusterId) {
       const r = await must(first, ACCOUNT_SCRIPT, 2 * MIN, "register")
       const [token, ca] = ["TOKEN", "CA"].map(k => Buffer.from(outputs(r.out, k)[0] ?? "", "base64").toString("utf8"))
@@ -157,7 +158,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
       }
     }
     await save(x => ({ ...x, status: "done", clusterId }))
-    await audit({ action: "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: clusterId, resourceName: v.name, details: { built: true, version: b.version, nodes: v.nodes.length }, status: "success" })
+    await audit({ action: registered ? "update" : "create", category: "kubernetes", resourceType: "kube_cluster", resourceId: clusterId, resourceName: v.name, details: { built: true, version: b.version, nodes: v.nodes.length }, status: "success" })
   } catch (e) {
     if (e instanceof BuildError && e.code === "takenOver") return
     const x = e instanceof BuildError ? e : new BuildError("failed", (e as Error)?.message || String(e))

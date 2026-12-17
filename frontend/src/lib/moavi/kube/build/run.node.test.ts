@@ -94,6 +94,8 @@ describe("building a cluster", () => {
     expect(installs().map(s => s.ip)).toEqual(["10.0.0.5"])
     expect(h.calls).toEqual(["image b", "vm w2"])
     expect(h.clusters).toHaveLength(1)
+    // 이미 있는 클러스터에 더한 것은 "만듦"으로 남기지 않음
+    expect(h.audit.mock.calls.filter(([a]) => a.resourceType === "kube_cluster").map(([a]) => a.action)).toEqual(["create", "update"])
   })
   it("is run by one at a time; a stalled one can be taken over, and the old one stops", async () => {
     await expect(startBuild("t", "b1", () => undefined)).rejects.toMatchObject({ code: "busy" })

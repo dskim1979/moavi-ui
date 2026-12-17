@@ -29,7 +29,7 @@ function One({ b, canManage, reload }: { b: BuildPublic; canManage: boolean; rel
   const growing = !!b.clusterId
 
   return (
-    <Section title={growing ? t(`${b.input.name} 에 노드 더하는 중`, `Adding nodes to ${b.input.name}`) : t(`${b.input.name} 만드는 중`, `Creating ${b.input.name}`)} note={`${t('시작', 'Started')} ${ago(b.createdAt)}`}
+    <Section title={growing ? t(`${b.input.name} 에 노드 더하는 중`, `Adding nodes to ${b.input.name}`) : t(`${b.input.name} 만드는 중`, `Creating ${b.input.name}`)} note={`${t('시작', 'Started')} ${ago(b.startedAt ?? b.createdAt)}`}
       action={stopped && canManage ? <Box sx={{ display: 'flex', gap: 2 }}><Button size='small' onClick={() => setRemoving(true)}>{t('기록 지우기', 'Remove record')}</Button><Button size='small' variant='contained' onClick={resume}>{t('이어서 하기', 'Continue')}</Button></Box> : undefined}>
       {stopped ? null : <LinearProgress variant='determinate' value={Math.max(4, (at / STEP_LIST.length) * 100)} aria-label={t('진행률', 'Progress')} sx={{ mb: 3 }} />}
       <Problem error={error} />

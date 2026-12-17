@@ -30,6 +30,8 @@ export interface Build {
   clusterId?: string
   secret: string
   createdAt: string
+  /** 이번 실행을 시작한 때 (이어서 하기·노드 더하기마다 새로) */
+  startedAt?: string
   beat: number
   /** 지금 진행하는 실행. 다른 실행이 이어받으면 앞의 것은 스스로 그만둠 */
   runId: string
@@ -89,7 +91,7 @@ export async function claimBuild(tenantId: string, id: string, runId: string, ed
     if (!cur) throw new BuildError("missing")
     if (cur.status === "running" && !isStalled(cur)) throw new BuildError("busy")
     const { error: _e, ...kept } = edit ? edit(cur) : cur
-    const next: Build = { ...kept, status: "running", runId, beat: Date.now() }
+    const next: Build = { ...kept, status: "running", runId, startedAt: new Date().toISOString(), beat: Date.now() }
 
     return { list: list.map(b => (b.id === id ? next : b)), result: next }
   })

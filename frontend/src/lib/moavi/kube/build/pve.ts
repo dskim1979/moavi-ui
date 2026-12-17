@@ -48,8 +48,9 @@ export async function options(conn: Conn): Promise<Options> {
   }))
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true })
 
+  // 처음 고르는 것: 여러 서버에 있는 저장소, 그다음 공유, 그다음 빈 곳이 많은 것
   return {
-    hosts: hosts.sort(byName), storages: [...storages.values()].sort((a, b) => Number(b.shared) - Number(a.shared) || byName(a, b)), bridges: [...bridges.values()].sort(byName),
+    hosts: hosts.sort(byName), storages: [...storages.values()].sort((a, b) => b.hosts.length - a.hosts.length || Number(b.shared) - Number(a.shared) || b.free - a.free || byName(a, b)), bridges: [...bridges.values()].sort(byName),
     nextVmid: Number(next) || 100, usedVmids: (rows ?? []).filter(r => r.vmid).map(r => Number(r.vmid)), unread,
   }
 }

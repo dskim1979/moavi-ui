@@ -96,6 +96,15 @@ describe('progress', () => {
     fireEvent.click(screen.getByRole('button', { name: '이어서 하기' }))
     await waitFor(() => expect(posts[0]).toMatchObject({ url: '/api/v1/moavi/kube/builds/b1', body: { action: 'resume' } }))
   })
+  it('tells the page when it is finished, so that new nodes show at once', () => {
+    const onDone = vi.fn()
+    const ui = (b: any) => <BuildProgress builds={[b]} canManage reload={vi.fn()} onDone={onDone} />
+    const { rerender, container } = render(ui(build()))
+    expect(onDone).not.toHaveBeenCalled()
+    rerender(ui(build({ status: 'done' })))
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toBe('')
+  })
   it('offers nothing to someone who may only look', () => {
     card(build({ stalled: true }), false)
     expect(screen.getByText(/진행이 멈췄습니다/)).toBeTruthy()
