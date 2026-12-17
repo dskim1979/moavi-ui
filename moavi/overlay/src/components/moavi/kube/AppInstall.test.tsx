@@ -1,11 +1,17 @@
 // MOAVI 쿠버네티스 — 앱 설치 화면: 미리 보기 전에는 설치할 수 없고, 본 것과 같은 차트만 설치
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SWRConfig } from 'swr'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
 
+import { CATALOG, startValues } from '@/lib/moavi/kube/helm/catalog'
+
+import { LOGOS, logoOf } from './AppLogo'
 import AppInstall, { AppDetail } from './AppInstall'
 
 const sha = 'a'.repeat(64)
@@ -32,12 +38,37 @@ beforeEach(() => {
 })
 const show = (ui: any) => render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{ui}</SWRConfig>)
 
+describe('logos', () => {
+  it('known apps have theirs, and a lookalike name does not', () => {
+    expect(['kube-prometheus-stack', 'argo-cd', 'cloudnative-pg', 'trivy-operator', 'traefik-crd', 'redis'].map(logoOf)).toEqual(['prometheus', 'argo', 'cloudnativepg', 'trivy', 'traefik', 'redis'])
+    expect(['predis', 'web'].map(logoOf)).toEqual([null, null])
+  })
+  it('every logo is in the product, and every suggested app has one', () => {
+    for (const l of LOGOS) expect(existsSync(path.join(process.cwd(), `public/images/moavi-apps/${l}.svg`)), l).toBe(true)
+    expect(CATALOG.filter(a => !logoOf(a.chart)).map(a => a.chart)).toEqual([])
+  })
+  it('never starts with the public default password of a chart', () => {
+    const [a, b] = [1, 2].map(() => startValues(CATALOG.find(x => x.chart === 'harbor')!))
+    expect(a).toMatch(/harborAdminPassword: [A-Za-z0-9]{20}\n/)
+    expect(a).not.toBe(b)
+    for (const x of CATALOG) expect(startValues(x)).not.toContain('{{')
+  })
+  it('the list narrows to a category', () => {
+    show(<AppInstall id='k' installed={[]} onClose={() => {}} onDone={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '보안' }))
+    fireEvent.change(screen.getByLabelText('앱 찾기'), { target: { value: 'cert' } })
+    expect(screen.queryByText('Falco')).toBeNull()
+    expect(screen.getByText('인증서 자동 발급')).toBeTruthy()
+    expect(screen.queryByText('분산 저장소')).toBeNull()
+  })
+})
+
 describe('install', () => {
   it('goes from a suggested app through a preview to the same chart', async () => {
     const done = vi.fn()
     show(<AppInstall id='k' installed={['trivy-operator']} onClose={() => {}} onDone={done} />)
-    expect(screen.getAllByText('이 클러스터에 있음')).toHaveLength(1)
-    fireEvent.click(screen.getByText('인증서 자동 발급 (cert-manager)'))
+    expect(screen.getAllByText('설치됨')).toHaveLength(1)
+    fireEvent.click(screen.getByText('인증서 자동 발급'))
     await screen.findByText('바꿀 설정값만 적기')
     expect(posts.find(p => p.op === 'chart').ref.version).toBe('1.2.3')
     expect((screen.getByLabelText('설정값 (YAML)') as HTMLTextAreaElement).value).toContain('crds:')
@@ -53,7 +84,7 @@ describe('install', () => {
   it('says what to do when the repository cannot be reached', async () => {
     reply.list = () => new Response(JSON.stringify({ error: 'x', code: 'helm.unreachable', detail: 'charts: ENOTFOUND' }), { status: 400 })
     show(<AppInstall id='k' installed={[]} onClose={() => {}} onDone={() => {}} />)
-    fireEvent.click(screen.getByText('분산 저장소 (Longhorn)'))
+    fireEvent.click(screen.getByText('분산 저장소'))
     expect(await screen.findByText(/차트 파일을 올려 설치하세요/)).toBeTruthy()
     expect(screen.getByText('charts: ENOTFOUND')).toBeTruthy()
   })

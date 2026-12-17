@@ -7,12 +7,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import useSWR from 'swr'
-import { Alert, Autocomplete, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, Link as MuiLink, MenuItem, Step, StepLabel, Stepper, Tab, Tabs, TextField, Typography } from '@mui/material'
+import { Alert, Autocomplete, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, Link as MuiLink, MenuItem, Step, StepLabel, Stepper, Tab, Tabs, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
-import { CATALOG, type CatalogApp } from '@/lib/moavi/kube/helm/catalog'
+import { CATALOG, startValues, type AppArea, type CatalogApp } from '@/lib/moavi/kube/helm/catalog'
 import type { Change, Plan, PlanRow } from '@/lib/moavi/kube/helm/plan'
 
+import AppLogo from './AppLogo'
 import { helmError, releaseState, warnText } from './helmText'
 import { api, ApiError, BASE, Confirm, DiffView, Dot, explain, Loading, Problem, Rows, Section, State, useAgo, useT, useView } from './shared'
 
@@ -50,9 +51,45 @@ const spoken = async (run: Promise<unknown>, t: ReturnType<typeof useT>) => {
 
 // ---------- 고르기 ----------
 
+const AREAS: [AppArea | '', string, string, string][] = [
+  ['', 'ri-apps-2-line', '전체', 'All'], ['watch', 'ri-line-chart-line', '모니터링·비용', 'Monitoring and cost'], ['secure', 'ri-shield-check-line', '보안', 'Security'], ['dev', 'ri-git-branch-line', '개발·배포', 'Development'],
+  ['data', 'ri-database-2-line', '데이터·저장소', 'Data and storage'], ['net', 'ri-node-tree', '네트워크·확장', 'Network and scaling'], ['work', 'ri-team-line', '업무', 'Work'],
+]
+
+const Shelf = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => (
+  <Box component='section' sx={{ mb: 6 }}>
+    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 3, mb: 3, flexWrap: 'wrap' }}><Typography variant='subtitle1' component='h3' fontWeight={700}>{title}</Typography>{note && <Typography variant='caption' color='text.secondary'>{note}</Typography>}</Box>
+    <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))' }}>{children}</Box>
+  </Box>
+)
+
+function AppCard({ app: a, has, onPick }: { app: CatalogApp; has: boolean; onPick: (s: Source, app: CatalogApp) => void }) {
+  const t = useT()
+
+  return (
+    <ButtonBase onClick={() => onPick({ url: a.repo, chart: a.chart }, a)} sx={{
+      display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', textAlign: 'left', gap: 3, p: 4, borderRadius: 2, border: 1, borderColor: 'divider',
+      background: `linear-gradient(160deg, ${a.color}33, transparent 60%)`, transition: 'transform .15s, box-shadow .15s, border-color .15s',
+      '&:hover, &:focus-visible': { borderColor: a.color, transform: 'translateY(-2px)', boxShadow: `0 8px 24px ${a.color}40` }, '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover, &:focus-visible': { transform: 'none' } },
+    }}>
+      <Box sx={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+        <AppLogo chart={a.chart} size={48} />
+        <Box sx={{ minWidth: 0 }}><Typography fontWeight={700} lineHeight={1.3}>{a.product}</Typography><Typography variant='body2' color='text.secondary'>{t(...a.title)}</Typography></Box>
+        {has && <Chip size='small' color='success' label={t('설치됨', 'Installed')} sx={{ ml: 'auto' }} />}
+      </Box>
+      <Typography variant='body2'>{t(...a.what)}</Typography>
+      {a.gain && <Typography variant='body2' color='primary.main' sx={{ display: 'flex', gap: 1.5 }}><i className='ri-links-line' aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />{t(...a.gain)}</Typography>}
+    </ButtonBase>
+  )
+}
+
 function Pick({ id, installed, onPick }: { id: string; installed: string[]; onPick: (s: Source, app?: CatalogApp) => void }) {
   const t = useT()
   const [tab, setTab] = useState('catalog')
+  const [area, setArea] = useState<AppArea | ''>('')
+  const [find, setFind] = useState('')
+  const word = find.trim().toLowerCase()
+  const shown = CATALOG.filter(a => (!area || a.area === area) && (!word || [a.product, a.chart, ...a.title, ...a.what].some(x => x.toLowerCase().includes(word))))
   const [url, setUrl] = useState('')
   const [charts, setCharts] = useState<{ name: string; version: string; description: string }[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -80,21 +117,16 @@ function Pick({ id, installed, onPick }: { id: string; installed: string[]; onPi
       <Loading on={busy} />
       <HelmProblem error={error} />
       {tab === 'catalog' && (
-        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-          {CATALOG.map(a => {
-            const has = installed.includes(a.chart)
-
-            return (
-              <ButtonBase key={a.chart} onClick={() => onPick({ url: a.repo, chart: a.chart }, a)} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', textAlign: 'left', gap: 2, p: 4, borderRadius: 1, border: 1, borderColor: 'divider', '&:hover, &:focus-visible': { borderColor: 'primary.main' } }}>
-                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}><i className={a.icon} aria-hidden style={{ fontSize: 20 }} /><Typography fontWeight={700}>{t(...a.title)}</Typography></Box>
-                {has && <Typography variant='caption'><State level='ok'>{t('이 클러스터에 있음', 'Installed here')}</State></Typography>}
-                <Typography variant='body2'>{t(...a.what)}</Typography>
-                {a.gain && <Typography variant='body2' color='primary.main'>{t(...a.gain)}</Typography>}
-                {a.needs && <Typography variant='caption' color='text.secondary'>{t(...a.needs)}</Typography>}
-              </ButtonBase>
-            )
-          })}
-        </Box>
+        <>
+          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', mb: 5 }}>
+            <TextField size='small' value={find} onChange={e => setFind(e.target.value)} placeholder={t('앱 찾기', 'Find an app')} sx={{ width: 240, mr: 2 }} slotProps={{ htmlInput: { 'aria-label': t('앱 찾기', 'Find an app') }, input: { startAdornment: <i className='ri-search-line' aria-hidden style={{ marginRight: 8, opacity: 0.6 }} /> } }} />
+            {AREAS.map(([a, icon, ko, en]) => <Chip key={a} icon={<i className={icon} aria-hidden />} label={t(ko, en)} color={area === a ? 'primary' : 'default'} variant={area === a ? 'filled' : 'outlined'} aria-pressed={area === a} onClick={() => setArea(a)} />)}
+          </Box>
+          {shown.some(a => a.gain) && <Shelf title={t('MOAVI 와 함께 쓰면 좋은 앱', 'Works with MOAVI')} note={t('설치하면 MOAVI 화면에 바로 이어집니다', 'Connected to the MOAVI screens once installed')}>{shown.filter(a => a.gain).map(a => <AppCard key={a.chart} app={a} has={installed.includes(a.chart)} onPick={onPick} />)}</Shelf>}
+          {shown.some(a => !a.gain) && <Shelf title={t('더 많은 앱', 'More apps')}>{shown.filter(a => !a.gain).map(a => <AppCard key={a.chart} app={a} has={installed.includes(a.chart)} onPick={onPick} />)}</Shelf>}
+          {!shown.length && <Typography color='text.secondary' sx={{ py: 10, textAlign: 'center' }}>{t("찾는 앱이 없습니다. '저장소 주소'에서 다른 차트를 설치할 수 있습니다.", "No such app here. Other charts can be installed from 'Repository'.")}</Typography>}
+          <Typography variant='caption' color='text.secondary' component='p'>{t('앱은 만든 곳이 직접 내는 차트로 설치합니다. 로고는 각 프로젝트의 상표입니다.', 'Apps are installed from the charts of their makers. Logos are trademarks of their projects.')}</Typography>
+        </>
       )}
       {tab === 'repo' && (
         <Box component='form' onSubmit={e => { e.preventDefault(); void open() }}>
@@ -103,7 +135,7 @@ function Pick({ id, installed, onPick }: { id: string; installed: string[]; onPi
             <Button type='submit' variant='contained' disabled={busy || !url.trim()}>{t('열기', 'Open')}</Button>
           </Box>
           {charts && <Box sx={{ mt: 4 }}><Autocomplete options={charts} getOptionLabel={c => c.name} isOptionEqualToValue={(a, b) => a.name === b.name} onChange={(_, c) => c && onPick({ url: url.trim(), chart: c.name })} noOptionsText={t('차트가 없습니다.', 'No charts.')}
-            renderOption={({ key, ...p }, c) => <li key={key} {...p}><Box><Typography variant='body2'>{c.name} <Typography component='span' variant='caption' color='text.secondary'>{c.version}</Typography></Typography><Typography variant='caption' color='text.secondary'>{c.description}</Typography></Box></li>}
+            renderOption={({ key, ...p }, c) => <li key={key} {...p}><AppLogo chart={c.name} size={32} /><Box sx={{ ml: 3, minWidth: 0 }}><Typography variant='body2'>{c.name} <Typography component='span' variant='caption' color='text.secondary'>{c.version}</Typography></Typography><Typography variant='caption' color='text.secondary'>{c.description}</Typography></Box></li>}
             renderInput={p => <TextField {...p} size='small' autoFocus label={t(`차트 고르기 (${charts.length}개)`, `Choose a chart (${charts.length})`)} />} /></Box>}
         </Box>
       )}
@@ -198,7 +230,7 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
   const choose = (s: Source, a?: CatalogApp) => work(async () => {
     await load(s)
     setPicked(a)
-    if (!app) setV(x => ({ ns: a?.namespace ?? x.ns, release: a?.release ?? '', values: a?.values ?? '' }))
+    if (!app) setV(x => ({ ns: a?.namespace ?? x.ns, release: a?.release ?? '', values: a ? startValues(a) : '' }))
     setAt(1)
   })
   useEffect(() => {
@@ -226,7 +258,7 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
   const back = () => { setError(null); setPreview(null); setAt(at - 1) }
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
+    <Dialog open onClose={busy ? undefined : onClose} maxWidth={at ? 'md' : 'lg'} fullWidth>
       <AppDialogTitle onClose={busy ? undefined : onClose} icon={<i className='ri-apps-2-add-line' />}>{app ? t(`${app.name} 설정·버전 바꾸기`, `Change ${app.name}`) : t('앱 설치', 'Install an app')}</AppDialogTitle>
       <DialogContent>
         <Stepper activeStep={at} sx={{ my: 4 }}>{[t('앱 고르기', 'App'), t('설정', 'Settings'), t('미리 보기', 'Preview')].map(x => <Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
@@ -240,11 +272,12 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
         )}
         {at === 1 && info && (
           <Box sx={{ display: 'grid', gap: 4 }}>
-            <Box>
-              <Typography fontWeight={700}>{picked ? t(...picked.title) : info.name}</Typography>
+            <Box sx={{ display: 'flex', gap: 3, alignItems: 'center' }}><AppLogo chart={info.name} size={48} /><Box>
+              <Typography fontWeight={700}>{picked?.product ?? info.name}</Typography>
               <Typography variant='body2' color='text.secondary'>{picked ? t(...picked.what) : info.description} {info.home && <MuiLink href={info.home} target='_blank' rel='noreferrer noopener'>{t('홈페이지', 'Website')}</MuiLink>}</Typography>
-            </Box>
+            </Box></Box>
             {picked?.needs && <Alert severity='info'>{t(...picked.needs)}</Alert>}
+            {picked?.values.includes('{{password}}') && <Alert severity='warning'>{t('관리자 비밀번호를 새로 만들어 아래 설정값에 넣었습니다. 설치 뒤에는 가려져 보이지 않으니 지금 적어 두거나 원하는 것으로 바꾸세요.', 'A new admin password is in the values below. It is hidden after the installation: note it down now, or type your own.')}</Alert>}
             {info.library && <Alert severity='error'>{t('다른 차트가 쓰는 부품이라 혼자 설치할 수 없습니다.', 'This is a library for other charts and cannot be installed.')}</Alert>}
             <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {versions.length ? <TextField select size='small' sx={{ width: 240 }} label={t('차트 버전', 'Chart version')} value={info.version} disabled={busy} onChange={e => void work(() => load(source!, e.target.value))}>{(versions.some(x => x.version === info.version) ? versions : [{ version: info.version, appVersion: info.appVersion }, ...versions]).map(x => <MenuItem key={x.version} value={x.version}>{x.version}{x.appVersion && ` · ${t('앱', 'app')} ${x.appVersion}`}{now?.chartVersion === x.version && ` · ${t('지금', 'current')}`}</MenuItem>)}</TextField>
@@ -312,7 +345,7 @@ export function AppDetail({ id, app, canManage, onChange, onClose, onGone, onSho
         {d && last && (
           <>
             <Box sx={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', mb: 4 }}>
-              {state(last.status)}<Typography variant='body2'>{last.chart} {last.chartVersion}</Typography>
+              <AppLogo chart={last.chart} size={40} />{state(last.status)}<Typography variant='body2'>{last.chart} {last.chartVersion}</Typography>
               {canManage && own.data && !own.data.blocked && <Box sx={{ ml: 'auto', display: 'flex', gap: 2 }}><Button size='small' variant='outlined' disabled={!can || pending} onClick={onChange}>{t('설정·버전 바꾸기', 'Change')}</Button><Button size='small' color='error' disabled={!can} onClick={() => setRemove(true)}>{t('삭제', 'Remove')}</Button></Box>}
             </Box>
             {last.status === 'failed' && <Alert severity='error' sx={{ mb: 4, wordBreak: 'break-word' }}>{last.description}</Alert>}
