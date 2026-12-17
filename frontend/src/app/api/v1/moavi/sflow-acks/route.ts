@@ -4,6 +4,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/sflow-acks/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextRequest, NextResponse } from "next/server"
+import { withAudit } from '@/lib/audit/withAudit'
 
 import { getServerSession } from "next-auth"
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePut(request: NextRequest) {
   try {
     const gate = await requireProviderTenant()
     if (gate) return gate
@@ -54,7 +55,7 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDelete(request: NextRequest) {
   try {
     const gate = await requireProviderTenant()
     if (gate) return gate
@@ -68,3 +69,7 @@ export async function DELETE(request: NextRequest) {
     return fail(e)
   }
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const PUT = withAudit({ category: 'firewall', resourceType: 'net_anomaly' }, handlePut)
+export const DELETE = withAudit({ category: 'firewall', resourceType: 'net_anomaly' }, handleDelete)

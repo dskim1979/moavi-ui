@@ -8,6 +8,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/peer-tls/ 로 복사합니다.
 
 import { NextResponse } from "next/server"
+import { withAudit } from '@/lib/audit/withAudit'
 
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { pick, requestIsEnglish } from "@/lib/moavi/i18n"
@@ -46,7 +47,7 @@ export async function GET() {
   })
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const denied = await checkPermission(PERMISSIONS.ADMIN_COMPLIANCE)
   if (denied) return denied
   const en = requestIsEnglish(req)
@@ -93,3 +94,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: String(e?.message ?? e) }, { status: 400 })
   }
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const POST = withAudit({ category: 'security', resourceType: 'peer_tls' }, handlePost)

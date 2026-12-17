@@ -6,6 +6,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/net-anomaly/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from 'next/server'
+import { withAudit } from '@/lib/audit/withAudit'
 import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth/config'
@@ -34,7 +35,7 @@ export async function GET() {
   return NextResponse.json({ data: { licensed, settings, alerts } })
 }
 
-export async function PUT(req: Request) {
+async function handlePut(req: Request) {
   const gate = await requireProviderTenant()
   if (gate) return gate
   const denied = await checkPermission(PERMISSIONS.AUTOMATION_MANAGE)
@@ -53,7 +54,7 @@ export async function PUT(req: Request) {
   return NextResponse.json({ data: settings })
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const gate = await requireProviderTenant()
   if (gate) return gate
   const denied = await checkPermission(PERMISSIONS.AUTOMATION_MANAGE)
@@ -73,3 +74,7 @@ export async function POST(req: Request) {
     default: return NextResponse.json({ error: 'unknown action' }, { status: 400 })
   }
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const PUT = withAudit({ category: 'firewall', resourceType: 'net_anomaly' }, handlePut)
+export const POST = withAudit({ category: 'firewall', resourceType: 'net_anomaly' }, handlePost)

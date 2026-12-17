@@ -2,6 +2,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/hv/[id]/vms/[vmid]/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from 'next/server'
+import { withAudit } from '@/lib/audit/withAudit'
 
 import { getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
@@ -40,7 +41,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 }
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string; vmid: string }> }) {
+async function handlePost(req: Request, { params }: { params: Promise<{ id: string; vmid: string }> }) {
   const en = requestIsEnglish(req)
   const body = (await req.json().catch(() => null)) as { action?: string; name?: string; snapshot?: string; description?: string; vmName?: string } | null
   const action = body?.action as VmAction | undefined
@@ -65,3 +66,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: msg, code }, { status: code === 'input' ? 400 : code === 'restricted' || code === 'state' ? 409 : 502 })
   }
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const POST = withAudit({ category: 'vms', resourceType: 'hv_vm', resourceParam: 'vmid' }, handlePost)

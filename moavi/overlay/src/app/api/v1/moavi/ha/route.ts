@@ -6,6 +6,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/ha/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from 'next/server'
+import { withAudit } from '@/lib/audit/withAudit'
 import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth/config'
@@ -62,7 +63,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const guard = await haWriteGuard()
   if (guard) return guard
   const body = (await req.json().catch(() => ({}))) as { action?: string }
@@ -77,3 +78,6 @@ export async function POST(req: Request) {
   await auditResource('update', 'settings' as any, 'ha', 'moavi-ha', body.action === 'switchover' ? 'switchover' : 'resync', { action: body.action }).catch(() => {})
   return NextResponse.json({ data: { id: Number(rows[0].id), state: 'pending' } })
 }
+
+// MOAVI: 성공한 작업은 위에서 스스로 감사 기록을 남김 — 권한 거절·검사 실패·오류처럼 그 전에 끝난 요청은 withAudit 이 실패로 남김
+export const POST = withAudit({ category: 'ha', resourceType: 'moavi_ha' }, handlePost)
