@@ -78,7 +78,7 @@ function AppCard({ app: a, has, onPick }: { app: CatalogApp; has: boolean; onPic
         {has && <Chip size='small' color='success' label={t('설치됨', 'Installed')} sx={{ ml: 'auto' }} />}
       </Box>
       <Typography variant='body2'>{t(...a.what)}</Typography>
-      {a.gain && <Typography variant='body2' color='primary.main' sx={{ display: 'flex', gap: 1.5 }}><i className='ri-links-line' aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />{t(...a.gain)}</Typography>}
+      {a.gain && <Typography variant='body2' sx={{ display: 'flex', gap: 1.5, color: 'primary.main', '[data-dark] &': { color: '#7DB4FF' } }}><i className='ri-links-line' aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />{t(...a.gain)}</Typography>}
     </ButtonBase>
   )
 }
@@ -251,6 +251,8 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  /** 추천 앱이면 우리 설명으로 (설정을 바꿀 때도) */
+  const about = picked ?? CATALOG.find(a => a.chart === info?.name && a.repo === source?.url)
   const body = () => ({ ref: refOf(source!, info!.version), ns: v.ns, release: v.release, values: v.values, upgrade: !!app })
   const look = () => work(async () => { setPreview(await helmApi(id, 'preview', body())); setAt(2) })
   const go = () => work(async () => { await helmApi(id, 'apply', { ...body(), sha: preview!.sha }); onDone({ namespace: v.ns, name: v.release }) })
@@ -273,8 +275,8 @@ export default function AppInstall({ id, installed, app, onClose, onDone }: { id
         {at === 1 && info && (
           <Box sx={{ display: 'grid', gap: 4 }}>
             <Box sx={{ display: 'flex', gap: 3, alignItems: 'center' }}><AppLogo chart={info.name} size={48} /><Box>
-              <Typography fontWeight={700}>{picked?.product ?? info.name}</Typography>
-              <Typography variant='body2' color='text.secondary'>{picked ? t(...picked.what) : info.description} {info.home && <MuiLink href={info.home} target='_blank' rel='noreferrer noopener'>{t('홈페이지', 'Website')}</MuiLink>}</Typography>
+              <Typography fontWeight={700}>{about?.product ?? info.name}</Typography>
+              <Typography variant='body2' color='text.secondary'>{about ? t(...about.what) : info.description} {info.home && <MuiLink href={info.home} target='_blank' rel='noreferrer noopener'>{t('홈페이지', 'Website')}</MuiLink>}</Typography>
             </Box></Box>
             {picked?.needs && <Alert severity='info'>{t(...picked.needs)}</Alert>}
             {picked?.values.includes('{{password}}') && <Alert severity='warning'>{t('관리자 비밀번호를 새로 만들어 아래 설정값에 넣었습니다. 설치 뒤에는 가려져 보이지 않으니 지금 적어 두거나 원하는 것으로 바꾸세요.', 'A new admin password is in the values below. It is hidden after the installation: note it down now, or type your own.')}</Alert>}
