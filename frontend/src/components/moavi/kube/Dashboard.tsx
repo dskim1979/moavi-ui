@@ -45,9 +45,11 @@ function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean
   const t = useT()
   const [range, setRange] = useState('6h')
   const { data: d, error, isLoading } = useSWR<{ from: 'prometheus' | 'seen' | 'starting'; cpu: [number, number][]; memory: [number, number][] }, ApiError>(`${URL_}?trend=${c.id}&range=${range}`, (url: string) => api(url), { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
-  const chart = (label: string, points: [number, number][], color: string) => (
+  // '지금'은 위의 원형과 같은 값으로: 모니터링 앱은 재는 방법이 달라 몇 % 차이가 남
+  const now = (use: { used: number; of: number } | undefined, points: [number, number][]) => (c.state?.metrics && use?.of ? (use.used / use.of) * 100 : points[points.length - 1]?.[1])
+  const chart = (label: string, points: [number, number][], color: string, at?: number) => (
     <Box sx={{ minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2, mb: 1 }}><Typography variant='body2' fontWeight={600}>{label}</Typography>{points.length > 0 && <Typography variant='body2' color='text.secondary'>{t('지금', 'now')} {Math.round(points[points.length - 1][1])}%</Typography>}</Box>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2, mb: 1 }}><Typography variant='body2' fontWeight={600}>{label}</Typography>{at !== undefined && <Typography variant='body2' color='text.secondary'>{t('지금', 'now')} {Math.round(at)}%</Typography>}</Box>
       <ResponsiveContainer width='100%' height={full ? 190 : 150}>
         <AreaChart data={points.map(([at, v]) => ({ at, v }))} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
           <defs><linearGradient id={`moavi-kube-${color.slice(1)}`} x1='0' y1='0' x2='0' y2='1'><stop offset='0' stopColor={color} stopOpacity={0.45} /><stop offset='1' stopColor={color} stopOpacity={0.02} /></linearGradient></defs>
@@ -66,8 +68,9 @@ function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean
     <Section title={t('사용률 추이', 'Use over time')} note={c.name} action={<ToggleButtonGroup exclusive size='small' value={range} onChange={(_, v) => v && setRange(v)} aria-label={t('기간', 'Range')}>{[['1h', t('1시간', '1h')], ['6h', t('6시간', '6h')], ['24h', t('하루', '24h')]].map(([v, l]) => <ToggleButton key={v} value={v}>{l}</ToggleButton>)}</ToggleButtonGroup>}>
       <Loading on={isLoading} />
       <Problem error={error} />
-      {some && <Box sx={{ display: 'grid', gap: 5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>{chart('CPU', d.cpu, '#2f9bf0')}{chart(t('메모리', 'Memory'), d.memory, '#00a888')}</Box>}
+      {some && <Box sx={{ display: 'grid', gap: 5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>{chart('CPU', d.cpu, '#2f9bf0', now(c.state?.cpu, d.cpu))}{chart(t('메모리', 'Memory'), d.memory, '#00a888', now(c.state?.memory, d.memory))}</Box>}
       {d && !some && <Typography color='text.secondary' sx={{ py: 6, textAlign: 'center' }}>{c.state?.metrics ? t('지금부터 기록합니다. 잠시 뒤 선이 나타납니다.', 'Recording from now on. A line appears shortly.') : t('이 클러스터는 사용량을 알려 주지 않습니다.', 'This cluster does not report its use.')}</Typography>}
+      {some && d.from === 'prometheus' && c.state?.metrics && <Typography variant='caption' component='p' color='text.secondary' sx={{ display: 'block', mt: 2 }}>{t('선은 모니터링 앱(Prometheus)이 서버 전체를 잰 값입니다. 재는 방법이 달라 지금 사용률과 몇 % 다를 수 있습니다.', 'The line is what the monitoring app (Prometheus) measured for the whole server. It is measured differently, so it can be a few % off the use shown as now.')}</Typography>}
       {d?.from === 'starting' && <Typography variant='caption' component='p' color='text.secondary' sx={{ display: 'block', mt: 2 }}>{t('모니터링 앱이 자료를 모으기 시작했습니다. 쌓일 때까지는 대시보드를 열어 둔 동안의 기록을 보여 줍니다.', 'The monitoring app has just started collecting. Until it has enough, this shows what was seen while a dashboard was open.')}</Typography>}
       {d?.from === 'seen' && <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mt: 2 }}><Typography variant='caption' color='text.secondary'>{t('대시보드를 열어 둔 동안의 기록입니다. 모니터링 앱(Prometheus)을 설치하면 지난 추이도 나옵니다.', 'Only what was seen while a dashboard was open. Install the monitoring app (Prometheus) to see the past too.')}</Typography>{canManage && !c.readOnly && c.state && <Button size='small' onClick={() => go(c.id, 'deploy')}>{t('앱 설치로', 'Install apps')}</Button>}</Box>}
     </Section>
