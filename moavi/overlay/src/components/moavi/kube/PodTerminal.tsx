@@ -50,8 +50,8 @@ export default function PodTerminal({ clusterId, ns, pod, container }: { cluster
   return (
     <Box>
       <Problem error={error} />
-      <Box ref={box} sx={{ height: '60vh', bgcolor: '#0c0c0c', p: 0.5, borderRadius: 1, display: error ? 'none' : 'block' }} />
-      {(ended || !!error) && <Button sx={{ mt: 1 }} onClick={() => { setEnded(false); setError(null); setRound(n => n + 1) }}>{t('다시 연결', 'Connect again')}</Button>}
+      <Box ref={box} sx={{ height: '60vh', bgcolor: '#0c0c0c', p: 1, borderRadius: 1, display: error ? 'none' : 'block' }} />
+      {(ended || !!error) && <Button sx={{ mt: 2 }} onClick={() => { setEnded(false); setError(null); setRound(n => n + 1) }}>{t('다시 연결', 'Connect again')}</Button>}
     </Box>
   )
 }

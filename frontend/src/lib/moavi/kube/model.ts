@@ -109,7 +109,7 @@ export function podRequests(p: any): { cpu: number; memory: number } {
   return { cpu: Math.max(sum(p?.spec?.containers, "cpu") + side("cpu"), peak("cpu")), memory: Math.max(sum(p?.spec?.containers, "memory") + side("memory"), peak("memory")) }
 }
 
-export interface Problem { level: "warn" | "bad"; kind: string; namespace?: string; name: string; reason: string; message?: string; since?: string; count?: number }
+export interface Problem { level: "warn" | "bad"; kind: string; namespace?: string; name: string; reason: string; message?: string; since?: string; count?: number; node?: string; container?: string; restarts?: number; owner?: { kind: string; name: string } }
 
 /** 지금 손봐야 할 것: 노드 → 워크로드 → 주인이 멀쩡한 파드는 빼고 → 디스크. 같은 워크로드의 파드는 한 줄로 */
 export function findProblems(d: { nodes: any[]; pods: any[]; workloads: { kind: string; item: any }[]; pvcs: any[]; now?: number }): Problem[] {
@@ -138,14 +138,47 @@ export function findProblems(d: { nodes: any[]; pods: any[]; workloads: { kind: 
     else {
       const c = (p.status?.containerStatuses ?? []).find((x: any) => x.state?.waiting?.message || x.lastState?.terminated)
       groups.set(key, {
-        level: v.level === "bad" ? "bad" : "warn", kind: "Pod", namespace: p.metadata?.namespace, name: p.metadata?.name, reason: v.phase, count: 1, since: p.status?.startTime,
+        level: v.level === "bad" ? "bad" : "warn", kind: "Pod", namespace: p.metadata?.namespace, name: p.metadata?.name, reason: v.phase, count: 1, since: p.status?.startTime, node: p.spec?.nodeName, restarts: v.restarts, ...(owner ? { owner } : {}),
+        container: ((p.status?.containerStatuses ?? []).find((x: any) => !x.ready) ?? p.spec?.containers?.[0])?.name,
         message: c?.state?.waiting?.message || (c?.lastState?.terminated ? `${c.lastState.terminated.reason ?? "Exit"} (${c.lastState.terminated.exitCode})` : condition(p, "PodScheduled")?.message),
       })
     }
   }
-  out.push(...groups.values())
+  // 파드가 이유를 말해 주면 그 워크로드의 '0/1' 은 같은 문제라 뺌
+  const told = new Set([...groups.values()].flatMap(g => (g.owner ? [`${g.owner.kind}/${g.namespace}/${g.owner.name}`] : [])))
+  const kept = out.filter(o => !told.has(`${o.kind}/${o.namespace}/${o.name}`))
+  out.splice(0, out.length, ...kept, ...groups.values())
   for (const c of d.pvcs) if (c.status?.phase === "Lost" || (c.status?.phase === "Pending" && old(c.metadata?.creationTimestamp)))
     out.push({ level: c.status.phase === "Lost" ? "bad" : "warn", kind: "PersistentVolumeClaim", namespace: c.metadata?.namespace, name: c.metadata?.name, reason: c.status.phase, since: c.metadata?.creationTimestamp })
 
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1))
+}
+
+export interface AppUse { kind: string; namespace: string; name: string; want: number; at: { node: string; ok: number; bad: number }[] }
+
+/** 앱(파드의 주인)마다 어느 노드에서 몇 개가 정상·문제인지. 끝난 파드는 빼고, workloads 를 주면 파드가 하나도 없는 것도 넣음 */
+export function appUse(pods: any[], workloads: { kind: string; item: any }[] = []): AppUse[] {
+  const apps = new Map<string, AppUse>()
+  const app = (kind: string, namespace: string, name: string) => {
+    const key = `${kind}/${namespace}/${name}`
+    const hit = apps.get(key) ?? { kind, namespace, name, want: 0, at: [] }
+    apps.set(key, hit)
+
+    return hit
+  }
+  for (const { kind, item } of workloads) if (["Deployment", "StatefulSet", "DaemonSet"].includes(kind)) { const { want } = workloadView(kind, item); if (want > 0) app(kind, item.metadata?.namespace ?? "", item.metadata?.name ?? "").want = want }
+  for (const p of pods) {
+    const { level } = podView(p)
+    if (level === "idle") continue
+    const node = p.spec?.nodeName ?? ""
+    const name = p.metadata?.name ?? ""
+    const o = podOwner(p)
+    // 노드가 직접 띄우는 파드(kube-apiserver-<노드>)는 노드 이름을 떼어 하나로
+    const a = o?.kind === "Node" ? app("Static", p.metadata?.namespace ?? "", name.endsWith(`-${node}`) ? name.slice(0, -node.length - 1) : name) : app(o?.kind ?? "Pod", p.metadata?.namespace ?? "", o?.name ?? name)
+    let at = a.at.find(x => x.node === node)
+    if (!at) a.at.push(at = { node, ok: 0, bad: 0 })
+    at[level === "ok" ? "ok" : "bad"]++
+  }
+
+  return [...apps.values()]
 }

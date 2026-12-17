@@ -25,6 +25,8 @@ import * as one from "@/app/api/v1/moavi/kube/clusters/[id]/route"
 import * as pod from "@/app/api/v1/moavi/kube/clusters/[id]/pod/route"
 
 import { isAccordion } from "./accordion"
+import { appUse, findProblems } from "./model"
+import { splitExample, whatIf, type NodePlace } from "./placement"
 import { VIEWS } from "./views"
 
 const k = { id: "k1", target: {} } as any
@@ -93,5 +95,44 @@ describe("overview", () => {
     const pod = (name: string, phase: string, ready: boolean) => ({ metadata: { name, namespace: "a" }, spec: { containers: [{ name: "c" }] }, status: { phase, containerStatuses: [{ name: "c", ready, state: phase === "Succeeded" ? { terminated: { exitCode: 0, reason: "Completed" } } : { running: {} } }] } })
     h.answer = p => (p === "/version" ? { gitVersion: "v1" } : p.startsWith("/api/v1/pods") ? { items: [pod("web", "Running", true), pod("slow", "Running", false), pod("job", "Succeeded", false)] } : { items: [] })
     expect(await VIEWS.overview({ id: "k1", target: { auth: {} } } as any, new URLSearchParams())).toMatchObject({ counts: { pods: 2, running: 1 } })
+  })
+})
+
+describe("what if a server stops", () => {
+  const place = (node: string, host: string, controlPlane = false): NodePlace => ({ node, controlPlane, ready: true, pods: 1, vm: { connectionId: "c", cluster: "pve", host, vmid: 1, name: node, status: "running", sure: true } })
+  const app = (name: string, at: Record<string, number>, kind = "Deployment") => ({ kind, namespace: "a", name, want: 0, at: Object.entries(at).map(([node, ok]) => ({ node, ok, bad: 0 })) })
+  const apps = [app("web", { c1: 1, w1: 2 }), app("one", { c1: 1 }), app("db", { c1: 1 }, "StatefulSet"), app("bare", { c1: 1 }, "Pod"), app("far", { w1: 1 }), app("agent", { c1: 1, w1: 1 }, "DaemonSet")]
+  const names = (l: { name: string; after: string }[]) => l.map(x => `${x.name}:${x.after}`)
+
+  it("all on one server: everything stops and nothing can move", () => {
+    const r = whatIf([place("c1", "h1", true), place("w1", "h1")], apps, "pve / h1")
+    expect(r).toMatchObject({ manage: "lost", left: 0, same: 0, reduced: [] })
+    expect(names(r.stopped)).toEqual(["bare:gone", "db:none", "far:none", "one:none", "web:none"])
+  })
+  it("with the majority left, single pods come back elsewhere and replicated apps go on", () => {
+    const r = whatIf([place("c1", "h1", true), place("w1", "h2", true), place("c3", "h3", true)], apps, "pve / h1")
+    expect(r).toMatchObject({ manage: "ok", left: 2, total: 3, same: 1 })
+    expect(names(r.stopped)).toEqual(["bare:gone", "db:stays", "one:moves"])
+    expect(r.reduced).toMatchObject([{ name: "web", left: 2, total: 3 }])
+  })
+  it("the example spreads the nodes over three servers and leaves unmatched nodes alone", () => {
+    const r = splitExample([place("w1", "h"), place("c1", "h", true), { ...place("x", "h"), vm: null }], i => `s${i}`)
+    expect(r.map(p => [p.node, p.vm?.host])).toEqual([["c1", "s0"], ["w1", "s1"], ["x", undefined]])
+  })
+})
+
+describe("apps and problems", () => {
+  const pod = (name: string, owner: { kind: string; name: string }, good: boolean, labels = {}) => ({ metadata: { name, namespace: "a", labels, creationTimestamp: "2026-01-01T00:00:00Z", ownerReferences: [{ ...owner, controller: true }] }, spec: { nodeName: "n1", containers: [{ name: "c" }] }, status: { phase: "Running", containerStatuses: [{ name: "c", ready: good, restartCount: 3, state: good ? { running: {} } : { waiting: { reason: "CrashLoopBackOff" } } }] } })
+  const deploy = (name: string, ready: number) => ({ kind: "Deployment", item: { metadata: { name, namespace: "a", creationTimestamp: "2026-01-01T00:00:00Z" }, spec: { replicas: 2 }, status: { readyReplicas: ready } } })
+  const bad = pod("web-5d-1", { kind: "ReplicaSet", name: "web-5d" }, false, { "pod-template-hash": "5d" })
+
+  it("counts pods by their owner, keeps an app without pods, and folds static pods", () => {
+    const r = appUse([bad, pod("kube-apiserver-n1", { kind: "Node", name: "n1" }, true)], [deploy("web", 0), deploy("empty", 0)])
+    expect(r).toEqual([{ kind: "Deployment", namespace: "a", name: "web", want: 2, at: [{ node: "n1", ok: 0, bad: 1 }] }, { kind: "Deployment", namespace: "a", name: "empty", want: 2, at: [] }, { kind: "Static", namespace: "a", name: "kube-apiserver", want: 0, at: [{ node: "n1", ok: 1, bad: 0 }] }])
+  })
+  it("tells a failing app once: the pod's reason, not also the 0/2 of its Deployment", () => {
+    const r = findProblems({ nodes: [], pods: [bad], workloads: [deploy("web", 0), deploy("empty", 0)], pvcs: [] })
+    expect(r.map(p => `${p.kind} ${p.name}`)).toEqual(["Deployment empty", "Pod web-5d-1"])
+    expect(r[1]).toMatchObject({ owner: { kind: "Deployment", name: "web" }, container: "c", restarts: 3, node: "n1" })
   })
 })

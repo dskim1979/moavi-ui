@@ -3,6 +3,7 @@
 
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { kubeList } from "@/lib/moavi/kube/client"
+import { appUse } from "@/lib/moavi/kube/model"
 import { findRisks, matchNodes } from "@/lib/moavi/kube/placement"
 import { failWith, findVms, ok, openCluster } from "@/lib/moavi/kube/server"
 
@@ -19,7 +20,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     const { vms, unreadable } = await findVms(o.cluster, nodes.items)
     const places = matchNodes(nodes.items, pods.items, vms)
 
-    return ok({ places, risks: findRisks(places, pods.items), unreadable })
+    return ok({ places, risks: findRisks(places, pods.items), unreadable, apps: appUse(pods.items) })
   } catch (e) {
     return failWith(e)
   }

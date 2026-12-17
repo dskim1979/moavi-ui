@@ -16,7 +16,7 @@ const cluster = vi.hoisted(() => {
   const lists: Record<string, any[]> = {
     '/api/v1/nodes': [{ metadata: { name: 'n1', labels: { 'node-role.kubernetes.io/control-plane': '' } }, spec: {}, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { cpu: '4', memory: '8Gi', pods: '110' }, nodeInfo: { kubeletVersion: 'v1.33.1', systemUUID: '' }, addresses: [{ type: 'InternalIP', address: '10.0.0.1' }] } }],
     '/api/v1/namespaces': [{ metadata: { name: 'app', creationTimestamp: at, labels: {} }, status: { phase: 'Active' } }],
-    '/api/v1/pods': [{ metadata: meta('web-1', { labels, ownerReferences: [{ kind: 'ReplicaSet', name: 'web-5d', controller: true }] }), spec: { nodeName: 'n1', containers: [{ name: 'web', image: 'nginx', resources: { requests: { cpu: '500m', memory: '1Gi' } } }] }, status: { phase: 'Running', containerStatuses: [{ name: 'web', ready: false, restartCount: 7, state: { waiting: { reason: 'CrashLoopBackOff', message: 'back-off' } } }] } }],
+    '/api/v1/pods': [{ metadata: meta('web-1', { labels: { ...labels, 'pod-template-hash': '5d' }, ownerReferences: [{ kind: 'ReplicaSet', name: 'web-5d', controller: true }] }), spec: { nodeName: 'n1', containers: [{ name: 'web', image: 'nginx', resources: { requests: { cpu: '500m', memory: '1Gi' } } }] }, status: { phase: 'Running', containerStatuses: [{ name: 'web', ready: false, restartCount: 7, state: { waiting: { reason: 'CrashLoopBackOff', message: 'back-off' } } }] } }],
     '/apis/apps/v1/deployments': [{ metadata: meta('web', { labels }), spec: { replicas: 1, selector: { matchLabels: labels }, template: { metadata: { labels }, spec: { containers: [{ name: 'web', image: 'nginx' }] } } }, status: { replicas: 1, readyReplicas: 0 } }],
     '/api/v1/services': [{ metadata: meta('web', { labels }), spec: { selector: labels, ports: [{ port: 80 }] } }],
     '/apis/velero.io/v1/backups': [{ metadata: meta('b1', { namespace: 'velero' }), spec: { includedNamespaces: ['app'] }, status: { phase: 'Completed', startTimestamp: at } }],
@@ -59,7 +59,7 @@ beforeEach(() => {
     const u = new URL(url, 'http://x')
     if (init?.method) { posts.push({ url: u.pathname, ...JSON.parse(String(init.body)) }); return ok(posts[posts.length - 1].check ? { contexts: [{ name: 'a' }], server: 'https://acc:6443', version: 'v1.33.1', nodes: 3, accordion: true, rights: { read: true, write: true, exec: true, nodes: true } } : posts[posts.length - 1].input?.dryRun ? { results: [{ target: 'ConfigMap/app/a', result: 'changed', diff: [{ op: '+', text: 'x: 2' }] }] } : { ok: true }) }
     if (u.pathname === '/api/v1/moavi/kube/clusters') return ok([row])
-    if (u.pathname.endsWith('/placement')) return ok({ places: [{ node: 'n1', controlPlane: true, ready: true, pods: 1, vm: { connectionId: 'c', cluster: 'pve', host: 'host1', vmid: 101, name: 'n1', status: 'running', sure: false } }], risks: [{ level: 'bad', code: 'single-host', host: 'pve / host1', names: ['n1'] }], unreadable: [] })
+    if (u.pathname.endsWith('/placement')) return ok({ places: [{ node: 'n1', controlPlane: true, ready: true, pods: 1, vm: { connectionId: 'c', cluster: 'pve', host: 'host1', vmid: 101, name: 'n1', status: 'running', sure: false } }], risks: [{ level: 'bad', code: 'single-host', host: 'pve / host1', names: ['n1'] }], unreadable: [], apps: [{ kind: 'Deployment', namespace: 'app', name: 'shop', want: 0, at: [{ node: 'n1', ok: 2, bad: 0 }] }] })
     const view = u.searchParams.get('view')!
     if (view === 'access') return ok({ rows: [] })
     if (!view) return ok([])
@@ -85,7 +85,7 @@ describe('MoaviKube', () => {
   it('hides what a viewer may not do', async () => {
     nav.can = false
     open('cluster=k1&tab=settings')
-    await screen.findByText(/확인이 필요한 것/)
+    await screen.findByText('클러스터 사용률')
     expect(screen.queryByRole('tab', { name: '설정' })).toBeNull()
     expect(screen.queryByRole('tab', { name: '개인 접속' })).toBeNull()
   })
@@ -130,5 +130,28 @@ describe('MoaviKube', () => {
     fireEvent.click(screen.getByRole('button', { name: '바뀌는 것 보기' }))
     fireEvent.click(await screen.findByRole('button', { name: '적용' }))
     await waitFor(() => expect(posts.map(p => p.input.dryRun)).toEqual([true, false]))
+  })
+  it('says what is wrong first, and opens the log of that pod', async () => {
+    open('cluster=k1&tab=overview')
+    expect(await screen.findByText('web 앱이 실행되지 않습니다')).toBeTruthy()
+    expect(await screen.findByText('서버 한 대가 멈추면 전체가 멈춥니다')).toBeTruthy()
+    expect(screen.getByText('확인할 것 2개')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '로그 보기' }))
+    expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/tab=resources&kind=Pod&ns=app&name=web-1&show=logs/))
+  })
+  it('works out what stops with a server, without sending anything', async () => {
+    open('cluster=k1&tab=placement')
+    fireEvent.click(await screen.findByRole('button', { name: '멈추면?' }))
+    expect(await screen.findByText('pve / host1 서버가 멈추면')).toBeTruthy()
+    expect(screen.getByText('배포와 자동 복구를 할 수 없음')).toBeTruthy()
+    expect(screen.getByText(/옮겨 갈 수 없음/)).toBeTruthy()
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    expect(screen.queryByText('pve / host1 서버가 멈추면')).toBeNull()
+  })
+  it('groups the screens, and opens the first one of a group', async () => {
+    open('cluster=k1&tab=overview')
+    fireEvent.click(await screen.findByRole('tab', { name: '운영' }))
+    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('tab=backup'))
   })
 })

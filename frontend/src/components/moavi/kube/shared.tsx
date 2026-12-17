@@ -73,7 +73,7 @@ export const Dot = ({ level, label }: { level: string; label?: string }) => (
   <Box component='span' role={label ? 'img' : undefined} aria-label={label} sx={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', bgcolor: COLORS[level] ?? COLORS.idle, flexShrink: 0 }} />
 )
 export const State = ({ level, children }: { level: string; children: ReactNode }) => (
-  <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Dot level={level} />{children}</Box>
+  <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}><Dot level={level} />{children}</Box>
 )
 
 export function size(n: number): string {
@@ -103,12 +103,12 @@ export const Loading = ({ on }: { on: boolean }) => <Box sx={{ height: 4 }}>{on 
 export function Problem({ error }: { error: unknown }) {
   const t = useT()
 
-  return error ? <Alert severity='error' sx={{ my: 1 }}>{explain(error, t)}</Alert> : null
+  return error ? <Alert severity='error' sx={{ my: 2 }}>{explain(error, t)}</Alert> : null
 }
 
 export interface Column<R> { head: string; cell: (r: R) => ReactNode; width?: number | string }
 export function Rows<R>({ rows, columns, empty, onPick, keyOf, max = 600 }: { rows: R[]; columns: Column<R>[]; empty: string; onPick?: (r: R) => void; keyOf: (r: R, i: number) => string; max?: number | string }) {
-  if (!rows.length) return <Typography color='text.secondary' sx={{ py: 4, textAlign: 'center' }}>{empty}</Typography>
+  if (!rows.length) return <Typography color='text.secondary' sx={{ py: 8, textAlign: 'center' }}>{empty}</Typography>
 
   return (
     <TableContainer sx={{ maxHeight: max }}>
@@ -126,9 +126,12 @@ export function Rows<R>({ rows, columns, empty, onPick, keyOf, max = 600 }: { ro
   )
 }
 
-export const Section = ({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) => (
-  <Box component='section' sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2, mb: 2, minWidth: 0, bgcolor: 'background.paper' }}>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}><Typography variant='subtitle1' fontWeight={700} sx={{ flex: 1 }}>{title}</Typography>{action}</Box>
+/** 작은 빨간 글씨: 어두운 화면에서는 밝은 빨강이라야 읽힘 */
+export const BAD_TEXT = { color: 'error.main', '[data-dark] &': { color: '#FF8A8A' } }
+
+export const Section = ({ title, note, action, children }: { title: ReactNode; note?: ReactNode; action?: ReactNode; children: ReactNode }) => (
+  <Box component='section' sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 5, mb: 5, minWidth: 0, bgcolor: 'background.paper' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 4, flexWrap: 'wrap' }}><Typography variant='subtitle1' component='h2' fontWeight={700} color='text.primary'>{title}</Typography>{note && <Typography variant='body2' color='text.secondary'>{note}</Typography>}{action && <Box sx={{ ml: 'auto' }}>{action}</Box>}</Box>
     {children}
   </Box>
 )
@@ -139,7 +142,7 @@ export const Meter = ({ value, of, text }: { value: number; of: number; text: st
   return <Box sx={{ minWidth: 110 }}><Typography variant='caption'>{text}</Typography><LinearProgress variant='determinate' value={p} color={p > 90 ? 'error' : p > 75 ? 'warning' : 'primary'} aria-label={text} /></Box>
 }
 
-export const Tags = ({ items }: { items: string[] }) => <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>{items.map(x => <Chip key={x} size='small' label={x} />)}</Box>
+export const Tags = ({ items }: { items: string[] }) => <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{items.map(x => <Chip key={x} size='small' label={x} />)}</Box>
 
 /** 확인하고 실행. typed 를 주면 그 글자를 적어야 누를 수 있음 (되돌릴 수 없는 작업) */
 export function Confirm({ title, text, typed, button, danger, children, onRun, onClose }: { title: string; text?: ReactNode; typed?: string; button: string; danger?: boolean; children?: ReactNode; onRun: () => Promise<unknown>; onClose: () => void }) {
@@ -157,11 +160,11 @@ export function Confirm({ title, text, typed, button, danger, children, onRun, o
     <Dialog open onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth>
       <AppDialogTitle onClose={busy ? undefined : onClose}>{title}</AppDialogTitle>
       <DialogContent>
-        {busy && <LinearProgress sx={{ mb: 1 }} />}
+        {busy && <LinearProgress sx={{ mb: 2 }} />}
         <Problem error={error} />
-        {text && <Typography variant='body2' sx={{ mb: 1.5, whiteSpace: 'pre-line' }}>{text}</Typography>}
+        {text && <Typography variant='body2' sx={{ mb: 3, whiteSpace: 'pre-line' }}>{text}</Typography>}
         {children}
-        {typed && <TextField fullWidth size='small' sx={{ mt: 1 }} label={t(`확인을 위해 '${typed}' 입력`, `Type '${typed}' to confirm`)} value={value} onChange={e => setValue(e.target.value)} />}
+        {typed && <TextField fullWidth size='small' sx={{ mt: 2 }} label={t(`확인을 위해 '${typed}' 입력`, `Type '${typed}' to confirm`)} value={value} onChange={e => setValue(e.target.value)} />}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy}>{t('취소', 'Cancel')}</Button>
@@ -172,7 +175,7 @@ export function Confirm({ title, text, typed, button, danger, children, onRun, o
 }
 
 export const DiffView = ({ lines }: { lines: { op: string; text: string }[] }) => (
-  <Box component='pre' sx={{ m: 0, p: 1, fontSize: 12, fontFamily: 'monospace', overflow: 'auto', maxHeight: 360, bgcolor: 'action.hover', borderRadius: 1 }}>
+  <Box component='pre' sx={{ m: 0, p: 2, fontSize: 12, fontFamily: 'monospace', overflow: 'auto', maxHeight: 360, bgcolor: 'action.hover', borderRadius: 1 }}>
     {lines.map((l, i) => <Box key={i} component='div' sx={{ color: l.op === '+' ? 'success.main' : l.op === '-' ? 'error.main' : 'text.secondary', whiteSpace: 'pre' }}>{l.op} {l.text}</Box>)}
   </Box>
 )

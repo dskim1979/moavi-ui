@@ -48,15 +48,15 @@ export function MetricsPanel({ cluster, go }: PanelProps) {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', gap: 1.5, mb: 1 }}>
+      <Box sx={{ display: 'flex', gap: 3, mb: 2 }}>
         <NamespacePick id={cluster.id} value={ns} onChange={setNs} />
         <ToggleButtonGroup exclusive size='small' value={range} onChange={(_, v) => v && setRange(v)} aria-label={t('기간', 'Range')}>{[['1h', t('1시간', '1h')], ['6h', t('6시간', '6h')], ['24h', t('하루', '24h')], ['7d', t('7일', '7d')]].map(([v, l]) => <ToggleButton key={v} value={v}>{l}</ToggleButton>)}</ToggleButtonGroup>
       </Box>
       <Loading on={isLoading} />
       <Problem error={error} />
-      {d && !d.series && <Alert severity='info' sx={{ mb: 2 }}>{t('클러스터에서 Prometheus·Thanos 를 찾지 못했거나 답을 받지 못해 지난 추이는 보여 줄 수 없습니다.', 'No Prometheus or Thanos answered in the cluster, so there are no past trends.')}</Alert>}
-      {d?.series && <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' } }}><Chart title='CPU' series={d.series.cpu} format={cores} /><Chart title={t('메모리', 'Memory')} series={d.series.memory} format={size} /><Chart title={t('네트워크 받음 (초당)', 'Network received (per second)')} series={d.series.received} format={size} /><Chart title={t('네트워크 보냄 (초당)', 'Network sent (per second)')} series={d.series.sent} format={size} /></Box>}
-      {d?.source && <Typography variant='caption' color='text.secondary' component='p' sx={{ mt: 1, mb: 2 }}>{t('지난 추이를 가져온 곳', 'Trends from')}: {d.source.name}{d.source.thanos && t(' · Thanos 가 여러 클러스터의 지표를 모으고 있으면 다른 클러스터의 값이 섞여 보일 수 있습니다.', ' · If this Thanos collects several clusters, values of other clusters may be mixed in.')}</Typography>}
+      {d && !d.series && <Alert severity='info' sx={{ mb: 4 }}>{t('클러스터에서 Prometheus·Thanos 를 찾지 못했거나 답을 받지 못해 지난 추이는 보여 줄 수 없습니다.', 'No Prometheus or Thanos answered in the cluster, so there are no past trends.')}</Alert>}
+      {d?.series && <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' } }}><Chart title='CPU' series={d.series.cpu} format={cores} /><Chart title={t('메모리', 'Memory')} series={d.series.memory} format={size} /><Chart title={t('네트워크 받음 (초당)', 'Network received (per second)')} series={d.series.received} format={size} /><Chart title={t('네트워크 보냄 (초당)', 'Network sent (per second)')} series={d.series.sent} format={size} /></Box>}
+      {d?.source && <Typography variant='caption' color='text.secondary' component='p' sx={{ mt: 2, mb: 4 }}>{t('지난 추이를 가져온 곳', 'Trends from')}: {d.source.name}{d.source.thanos && t(' · Thanos 가 여러 클러스터의 지표를 모으고 있으면 다른 클러스터의 값이 섞여 보일 수 있습니다.', ' · If this Thanos collects several clusters, values of other clusters may be mixed in.')}</Typography>}
       {d && !d.live && <Alert severity='info'>{t('metrics-server 가 없어 지금 사용량을 볼 수 없습니다.', 'There is no metrics-server, so current use is not known.')}</Alert>}
       {d?.live && <Section title={t('지금 사용량', 'Current use')}><Rows rows={d.pods as any[]} keyOf={r => `${r.namespace}/${r.name}`} empty='—' onPick={r => go('resources', { kind: 'Pod', ns: r.namespace, name: r.name })} columns={[
         { head: t('파드', 'Pod'), cell: r => `${r.namespace}/${r.name}` }, { head: 'CPU', cell: r => `${cores(r.cpu)}${part(r.cpu, r.asked.cpu)}` }, { head: t('CPU 예약', 'CPU requested'), cell: r => (r.asked.cpu ? cores(r.asked.cpu) : '—') },
@@ -89,13 +89,13 @@ export function SecurityPanel({ cluster, go }: PanelProps) {
 
   return (
     <Box>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}><Tab value='audit' label={t('설정 점검', 'Configuration')} /><Tab value='vulns' label={t('취약점', 'Vulnerabilities')} /><Tab value='rbac' label={t('누가 무엇을', 'Who can do what')} /><Tab value='certs' label={t('인증서', 'Certificates')} /></Tabs>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 4 }}><Tab value='audit' label={t('설정 점검', 'Configuration')} /><Tab value='vulns' label={t('취약점', 'Vulnerabilities')} /><Tab value='rbac' label={t('누가 무엇을', 'Who can do what')} /><Tab value='certs' label={t('인증서', 'Certificates')} /></Tabs>
       <Loading on={audit.isLoading || vulns.isLoading || certs.isLoading} />
       <Problem error={tab === 'vulns' ? vulns.error : tab === 'certs' ? certs.error : audit.error} />
       {tab === 'audit' && audit.data && (
         <>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{t('파드 보안 표준과 NSA/CISA 강화 지침 가운데 API 로 확인할 수 있는 항목입니다. 노드 안의 파일 설정(CIS 노드 점검)은 포함하지 않습니다.', 'The items of the Pod Security Standards and the NSA/CISA guide that the API can show. File settings inside the nodes (the CIS node checks) are not included.')}</Typography>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}><Chip label={`${t('전체', 'All')} ${audit.data.total}`} color={check ? 'default' : 'primary'} onClick={() => setCheck('')} />{[...counts].map(([c, n]) => <Chip key={c} label={`${t(...CHECK[c])} ${n}`} color={check === c ? 'primary' : 'default'} onClick={() => setCheck(c)} />)}</Box>
+          <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>{t('파드 보안 표준과 NSA/CISA 강화 지침 가운데 API 로 확인할 수 있는 항목입니다. 노드 안의 파일 설정(CIS 노드 점검)은 포함하지 않습니다.', 'The items of the Pod Security Standards and the NSA/CISA guide that the API can show. File settings inside the nodes (the CIS node checks) are not included.')}</Typography>
+          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 4 }}><Chip label={`${t('전체', 'All')} ${audit.data.total}`} color={check ? 'default' : 'primary'} onClick={() => setCheck('')} />{[...counts].map(([c, n]) => <Chip key={c} label={`${t(...CHECK[c])} ${n}`} color={check === c ? 'primary' : 'default'} onClick={() => setCheck(c)} />)}</Box>
           <Rows rows={findings.filter(f => !check || f.check === check)} keyOf={(_, i) => String(i)} empty={t('걸린 항목이 없습니다.', 'Nothing was found.')} onPick={r => { const [kind, name] = r.target.split('/'); go('resources', { kind, name, ...(r.namespace && kind !== 'Namespace' ? { ns: r.namespace } : {}) }) }}
             columns={[{ head: t('위험', 'Severity'), cell: sev }, { head: t('항목', 'Check'), cell: r => t(...CHECK[r.check]) }, { head: t('대상', 'Object'), cell: r => `${r.namespace ? `${r.namespace}/` : ''}${r.target}` }, { head: t('내용', 'Detail'), cell: r => r.detail }]} />
         </>
@@ -106,7 +106,7 @@ export function SecurityPanel({ cluster, go }: PanelProps) {
       {tab === 'certs' && certs.data && (
         <>
           {certs.data.denied && <Alert severity='warning'>{t('시크릿을 읽을 권한이 없어 인증서를 확인할 수 없습니다.', 'These credentials may not read Secrets, so certificates cannot be checked.')}</Alert>}
-          {certs.data.failing.map((c: any) => <Alert key={`${c.namespace}/${c.name}`} severity='error' sx={{ mb: 1 }}><b>{c.namespace}/{c.name}</b> — {c.message}</Alert>)}
+          {certs.data.failing.map((c: any) => <Alert key={`${c.namespace}/${c.name}`} severity='error' sx={{ mb: 2 }}><b>{c.namespace}/{c.name}</b> — {c.message}</Alert>)}
           <Rows rows={certs.data.rows as any[]} keyOf={r => `${r.namespace}/${r.name}`} empty={t('인증서가 없습니다.', 'No certificates.')} max='65vh' columns={[{ head: t('남은 날', 'Days left'), cell: r => <State level={r.level}>{r.daysLeft}</State> }, { head: t('이름', 'Name'), cell: r => `${r.namespace}/${r.name}` }, { head: t('주소', 'Addresses'), cell: r => r.names.join(', ') || r.subject }, { head: t('발급', 'Issuer'), cell: r => r.issuer }, { head: t('자동 갱신', 'Renewal'), cell: r => (r.auto ? 'cert-manager' : t('직접', 'manual')) }]} />
         </>
       )}
@@ -129,7 +129,7 @@ export function DeployPanel({ cluster, canManage }: PanelProps) {
 
   return (
     <Box>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}><Tab value='helm' label='Helm' /><Tab value='git' label='GitOps' /></Tabs>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 4 }}><Tab value='helm' label='Helm' /><Tab value='git' label='GitOps' /></Tabs>
       <Loading on={helm.isLoading || git.isLoading} />
       <Problem error={tab === 'helm' ? helm.error : git.error} />
       {tab === 'helm' && helm.data && (helm.data.denied ? <Alert severity='warning'>{t('시크릿을 읽을 권한이 없어 Helm 릴리스를 볼 수 없습니다.', 'These credentials may not read Secrets, where Helm keeps its releases.')}</Alert>
@@ -139,8 +139,8 @@ export function DeployPanel({ cluster, canManage }: PanelProps) {
           ...(canManage ? [{ head: '', cell: (r: any) => <Box sx={{ whiteSpace: 'nowrap' }}><Button size='small' disabled={r.tool === 'Flux' && r.suspended} onClick={() => setSync(r)}>{t('지금 동기화', 'Sync now')}</Button>{r.tool === 'Flux' && <Button size='small' onClick={() => setSuspend(r)}>{r.suspended ? t('다시 켜기', 'Resume') : t('멈추기', 'Suspend')}</Button>}</Box> }] : [])]} />)}
       {open && <Dialog open onClose={() => setOpen(null)} maxWidth='md' fullWidth><AppDialogTitle onClose={() => setOpen(null)}>{open.name} · {open.namespace}</AppDialogTitle><DialogContent><Loading on={one.isLoading} /><Problem error={one.error} />{one.data && <>
         <Rows rows={one.data.history as any[]} keyOf={r => String(r.revision)} empty='' columns={[{ head: t('개정', 'Revision'), cell: r => r.revision }, { head: t('상태', 'State'), cell: r => status(r.status) }, { head: t('차트', 'Chart'), cell: r => `${r.chart} ${r.chartVersion}` }, { head: t('바뀐 때', 'Updated'), cell: r => ago(r.updated) }, { head: t('내용', 'Description'), cell: r => r.description }]} />
-        <Typography variant='subtitle2' sx={{ mt: 2 }}>{t('만든 자원', 'Resources')}</Typography><Typography variant='body2'>{[...new Set(one.data.resources as string[])].map(k => `${k} ${(one.data.resources as string[]).filter(x => x === k).length}`).join(' · ')}</Typography>
-        {one.data.notes && <><Typography variant='subtitle2' sx={{ mt: 2 }}>{t('안내', 'Notes')}</Typography><Box component='pre' sx={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{one.data.notes}</Box></>}</>}</DialogContent></Dialog>}
+        <Typography variant='subtitle2' sx={{ mt: 4 }}>{t('만든 자원', 'Resources')}</Typography><Typography variant='body2'>{[...new Set(one.data.resources as string[])].map(k => `${k} ${(one.data.resources as string[]).filter(x => x === k).length}`).join(' · ')}</Typography>
+        {one.data.notes && <><Typography variant='subtitle2' sx={{ mt: 4 }}>{t('안내', 'Notes')}</Typography><Box component='pre' sx={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{one.data.notes}</Box></>}</>}</DialogContent></Dialog>}
       {sync && <Confirm title={t('지금 동기화', 'Sync now')} text={t('Git 에 있는 내용대로 클러스터를 맞춥니다. 손으로 바꾼 것은 되돌아갈 수 있습니다.', 'Brings the cluster in line with Git. Manual changes may be reverted.')} button={t('동기화', 'Sync')} onClose={() => setSync(null)} onRun={async () => { await runAction(cluster.id, 'gitSync', { tool: sync.tool, kind: sync.kind, ns: sync.namespace, name: sync.name }); await git.mutate() }} />}
       {suspend && <Confirm title={suspend.suspended ? t('동기화 다시 켜기', 'Resume') : t('동기화 멈추기', 'Suspend')} button={t('적용', 'Apply')} onClose={() => setSuspend(null)} onRun={async () => { await runAction(cluster.id, 'gitSuspend', { kind: suspend.kind, ns: suspend.namespace, name: suspend.name, on: !suspend.suspended }); await git.mutate() }} />}
     </Box>
@@ -160,7 +160,7 @@ function BackupDialog({ id, home, onClose }: { id: string; home: string; onClose
 
   return (
     <Confirm title={t('백업 만들기', 'Create a backup')} button={repeat ? t('일정 만들기', 'Create schedule') : t('지금 백업', 'Back up now')} onClose={() => onClose(false)} onRun={async () => { await runAction(id, 'backup', { home, name, namespaces: picked, days: Number(days), ...(cron ? { cron } : {}) }); onClose(true) }}>
-      <Box sx={{ display: 'grid', gap: 2, mt: 1 }}>
+      <Box sx={{ display: 'grid', gap: 4, mt: 2 }}>
         <TextField size='small' label={t('이름 (영문 소문자·숫자·-)', 'Name (a-z, 0-9, -)')} value={name} onChange={e => setName(e.target.value)} />
         <TextField select size='small' label={t('네임스페이스 (고르지 않으면 전체)', 'Namespaces (none: all)')} value={picked} onChange={e => setPicked(e.target.value as unknown as string[])} slotProps={{ select: { multiple: true } }}>{names.map((n: string) => <MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField>
         <TextField size='small' type='number' label={t('보관 일수', 'Days to keep')} value={days} onChange={e => setDays(e.target.value)} />
@@ -187,8 +187,8 @@ export function BackupPanel({ cluster, canManage }: PanelProps) {
       <Loading on={isLoading} />
       <Problem error={error} />
       {d && <>
-        {d.denied && <Alert severity='warning' sx={{ mb: 2 }}>{t('백업을 읽을 권한이 없습니다.', 'These credentials may not read the backups.')}</Alert>}
-        {d.locations.filter((l: any) => l.phase !== 'Available').map((l: any) => <Alert key={l.name} severity='error' sx={{ mb: 1 }}>{t(`저장 위치 ${l.name} 을(를) 쓸 수 없습니다.`, `Storage location ${l.name} is not available.`)} {l.message}</Alert>)}
+        {d.denied && <Alert severity='warning' sx={{ mb: 4 }}>{t('백업을 읽을 권한이 없습니다.', 'These credentials may not read the backups.')}</Alert>}
+        {d.locations.filter((l: any) => l.phase !== 'Available').map((l: any) => <Alert key={l.name} severity='error' sx={{ mb: 2 }}>{t(`저장 위치 ${l.name} 을(를) 쓸 수 없습니다.`, `Storage location ${l.name} is not available.`)} {l.message}</Alert>)}
         <Section title={t('백업', 'Backups')} action={canManage && <Button size='small' variant='contained' disabled={!d.locations.length} onClick={() => setAdd(true)}>{t('백업 만들기', 'Create a backup')}</Button>}>
           <Rows rows={d.backups as any[]} keyOf={r => r.name} empty={t('백업이 없습니다.', 'No backups.')} max={420} columns={[{ head: t('이름', 'Name'), cell: r => r.name }, { head: t('상태', 'State'), cell: r => <State level={r.level}>{r.phase}{r.errors ? t(` · 오류 ${r.errors}`, ` · ${r.errors} error(s)`) : ''}{r.warnings ? t(` · 경고 ${r.warnings}`, ` · ${r.warnings} warning(s)`) : ''}</State> }, { head: t('네임스페이스', 'Namespaces'), cell: r => r.namespaces.join(', ') }, { head: t('시작', 'Started'), cell: r => ago(r.started) }, { head: t('보관 기한', 'Expires'), cell: r => (r.expires ? new Date(r.expires).toLocaleDateString() : '—') },
             ...(canManage ? [{ head: '', cell: (r: any) => <Box sx={{ whiteSpace: 'nowrap' }}><Button size='small' disabled={!/Completed|PartiallyFailed/.test(r.phase)} onClick={() => { setFrom(''); setInto(''); setRestore(r) }}>{t('복원', 'Restore')}</Button><Button size='small' color='error' onClick={() => setRemove(r)}>{t('삭제', 'Delete')}</Button></Box> }] : [])]} />
@@ -199,7 +199,7 @@ export function BackupPanel({ cluster, canManage }: PanelProps) {
       {add && <BackupDialog id={cluster.id} home={d.namespace} onClose={changed => { setAdd(false); if (changed) void mutate() }} />}
       {remove && <Confirm danger typed={remove.name} title={remove.schedule ? t('일정 삭제', 'Delete the schedule') : t('백업 삭제', 'Delete the backup')} text={remove.schedule ? t('앞으로 이 일정으로 백업하지 않습니다. 이미 만든 백업은 남습니다.', 'No more backups run on this schedule. Existing backups stay.') : t('저장 위치의 백업 파일까지 지웁니다. 되돌릴 수 없습니다.', 'The files in the storage location are deleted too. This cannot be undone.')} button={t('삭제', 'Delete')} onClose={() => setRemove(null)} onRun={async () => { await runAction(cluster.id, 'backupDelete', { home: d.namespace, name: remove.name, schedule: !!remove.schedule }); await mutate() }} />}
       {restore && <Confirm title={t(`${restore.name} 복원`, `Restore ${restore.name}`)} text={t('이미 있는 자원은 덮어쓰지 않고 건너뜁니다. 지금 것을 두고 옆에 되살리려면 네임스페이스 하나를 적고 새 이름을 정하세요.', 'Objects that exist are skipped, not overwritten. To bring a copy up next to the current one, give one namespace and a new name.')} button={t('복원', 'Restore')} onClose={() => setRestore(null)} onRun={async () => { await runAction(cluster.id, 'restore', { home: d.namespace, backup: restore.name, namespaces: from ? [from] : [], ...(into ? { into } : {}) }); await mutate() }}>
-        <Box sx={{ display: 'grid', gap: 1.5, mt: 1 }}><TextField size='small' label={t('되살릴 네임스페이스 (비우면 전체)', 'Namespace to restore (empty: all)')} value={from} onChange={e => setFrom(e.target.value.trim())} /><TextField size='small' disabled={!from} label={t('새 이름으로 (선택)', 'Into a new name (optional)')} value={into} onChange={e => setInto(e.target.value.trim())} /></Box>
+        <Box sx={{ display: 'grid', gap: 3, mt: 2 }}><TextField size='small' label={t('되살릴 네임스페이스 (비우면 전체)', 'Namespace to restore (empty: all)')} value={from} onChange={e => setFrom(e.target.value.trim())} /><TextField size='small' disabled={!from} label={t('새 이름으로 (선택)', 'Into a new name (optional)')} value={into} onChange={e => setInto(e.target.value.trim())} /></Box>
       </Confirm>}
     </Box>
   )

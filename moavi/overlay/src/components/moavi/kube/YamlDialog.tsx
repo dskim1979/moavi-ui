@@ -38,11 +38,11 @@ export default function YamlDialog({ clusterId, initial = '', ns = '', onClose }
       <DialogContent>
         <Loading on={busy} />
         <Problem error={error} />
-        <TextField multiline fullWidth minRows={12} maxRows={22} label='YAML' value={yaml} disabled={applied} onChange={e => { setYaml(e.target.value); setResults(null) }} sx={{ mt: 1 }} slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }} />
+        <TextField multiline fullWidth minRows={12} maxRows={22} label='YAML' value={yaml} disabled={applied} onChange={e => { setYaml(e.target.value); setResults(null) }} sx={{ mt: 2 }} slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }} />
         {results?.map(r => (
-          <Box key={r.target} sx={{ mt: 1.5 }}>
+          <Box key={r.target} sx={{ mt: 3 }}>
             <Typography variant='body2'><State level={WORD[r.result][0]}><b>{r.target}</b> {t(WORD[r.result][1], WORD[r.result][2])}</State></Typography>
-            {r.error && <Alert severity='error' sx={{ mt: 0.5 }}>{r.error}</Alert>}
+            {r.error && <Alert severity='error' sx={{ mt: 1 }}>{r.error}</Alert>}
             {r.diff.length > 0 && <DiffView lines={r.diff} />}
           </Box>
         ))}
