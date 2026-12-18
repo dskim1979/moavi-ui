@@ -9,19 +9,22 @@ import { Box, Button } from '@mui/material'
 
 import { api, BASE, Problem, useT } from './shared'
 
-export default function PodTerminal({ clusterId, ns, pod, container }: { clusterId: string; ns: string; pod: string; container: string }) {
+/** open: 세션 번호를 받는 다른 방법 (브라우저 kubectl). 없으면 이 파드의 셸 */
+export default function PodTerminal({ clusterId, ns, pod, container, open }: { clusterId: string; ns?: string; pod?: string; container?: string; open?: () => Promise<{ sessionId: string }> }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [round, setRound] = useState(0)
   const [ended, setEnded] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  // 여는 방법은 처음 것을 씀: 매번 새 함수가 와도 다시 연결하지 않게
+  const opener = useRef(open)
 
   useEffect(() => {
     let live = true
     let cleanup = () => {}
     void (async () => {
       try {
-        const { sessionId } = await api<{ sessionId: string }>(`${BASE}/${clusterId}/pod`, { method: 'POST', body: JSON.stringify({ do: 'shell', ns, pod, container }) })
+        const { sessionId } = opener.current ? await opener.current() : await api<{ sessionId: string }>(`${BASE}/${clusterId}/pod`, { method: 'POST', body: JSON.stringify({ do: 'shell', ns, pod, container }) })
         const [{ Terminal }, { FitAddon }] = await Promise.all([import('xterm'), import('@xterm/addon-fit'), import('xterm/css/xterm.css')])
         if (!live || !box.current) return
         const term = new Terminal({ cursorBlink: true, fontSize: 13, scrollback: 5000, theme: { background: '#0c0c0c' } })

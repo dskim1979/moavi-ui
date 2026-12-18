@@ -128,3 +128,9 @@ Proxmox 위에서 돌아가는 쿠버네티스를 MOAVI 한 곳에서 만들고 
 - 네임스페이스마다 dockerconfigjson 시크릿 `moavi-registry-<이름>` 을 두고, 고르면 default 서비스 계정의 imagePullSecrets 에 붙여 앱을 고치지 않아도 받게 함. 다른 pull secret 은 그대로 둠.
 - 비밀번호는 클러스터 시크릿에만 있고 MOAVI DB·감사 기록에는 남기지 않음. 목록은 메타데이터만 읽음(값을 읽지 않음).
 - 정책의 “허용한 저장소의 이미지만” 과 함께 쓰면 회사 Harbor 만 쓰게 할 수 있음.
+
+### 브라우저 kubectl
+
+- 운영 → kubectl. 사용자마다 moavi-access 에 파드 `moavi-kubectl-<이메일 해시>` 하나(docker.io/alpine/k8s, 클러스터와 같은 부 버전). 터미널은 파드 셸과 같은 한 번 쓰는 번호·ws-proxy 를 씀.
+- 권한은 MOAVI 역할을 따름: k8s.manage → ClusterRole admin, 아니면 view. 둘 다 노드·네임스페이스·PV·저장소 종류·CRD 는 읽기만(moavi-kubectl-cluster-read).
+- k8s.exec·파드 접속 켬·조회 전용 아님일 때만 (kubectl exec 로 파드 접속 끔을 우회하지 않게). restricted 파드 보안, 4시간 뒤 스스로 끝남, 열고 닫음은 감사 기록.
