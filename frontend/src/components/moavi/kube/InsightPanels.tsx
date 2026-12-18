@@ -5,7 +5,7 @@
 
 import { useState } from 'react'
 
-import { useSWRConfig } from 'swr'
+import useSWR, { useSWRConfig } from 'swr'
 import { Alert, Box, Button, Chip, Dialog, DialogContent, Link as MuiLink, MenuItem, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts'
 
@@ -18,7 +18,7 @@ import { NamespacePick, useNamespaces } from './CorePanels'
 import { releaseState } from './helmText'
 import CisTab from './CisPanel'
 import type { PanelProps } from './MoaviKube'
-import { BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
+import { api, type ApiError, BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
 
 const LINES = ['#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#e53935', '#00897b', '#6d4c41', '#3949ab', '#c0ca33', '#546e7a']
 
@@ -182,6 +182,34 @@ function BackupDialog({ id, home, onClose }: { id: string; home: string; onClose
   )
 }
 
+const VM_WHY: Record<string, [string, string]> = { ok: ['최근 백업 있음', 'Backed up recently'], old: ['마지막 백업이 오래됨', 'Last backup is old'], none: ['백업 파일 없음', 'No backup found'], nojob: ['백업 작업에 없음', 'In no backup job'], novm: ['VM 을 찾지 못함', 'VM not found'] }
+
+/** 노드 VM 자체의 백업 (Proxmox 백업 작업). Velero 와 따로 봄 */
+function NodeVmBackups({ id }: { id: string }) {
+  const t = useT()
+  const ago = useAgo()
+  const { data, error, isLoading } = useSWR<{ rows: any[]; unreadable: string[] }, ApiError>(`/api/v1/moavi/kube/clusters/${id}/vmbackup`, (u: string) => api(u), { revalidateOnFocus: false, shouldRetryOnError: false })
+  const rows: any[] = Array.isArray(data?.rows) ? data.rows : []
+  const bad = rows.filter(r => r.level === 'bad')
+
+  return (
+    <Section title={t('노드 VM 백업', 'Node VM backups')}>
+      <Loading on={isLoading} />
+      <Problem error={error} />
+      {data && <>
+        {!!data.unreadable?.length && <Alert severity='warning' sx={{ mb: 2 }}>{t(`읽지 못한 Proxmox 연결: ${data.unreadable.join(', ')}`, `Proxmox connections not read: ${data.unreadable.join(', ')}`)}</Alert>}
+        {bad.length ? <Alert severity='error' sx={{ mb: 2 }}>{t(`노드 ${bad.length}대의 VM 이 백업으로 지켜지지 않습니다. 앱 데이터는 Velero 로, 노드 VM 은 백업 메뉴의 작업으로 지키세요.`, `${bad.length} node VM(s) are not protected by a backup. Protect app data with Velero and the node VMs with a job in the Backup menu.`)}</Alert>
+          : rows.length ? <Alert severity='success' sx={{ mb: 2 }}>{t('모든 노드 VM 이 최근에 백업되었습니다.', 'Every node VM was backed up recently.')}</Alert> : null}
+        <Rows rows={rows} keyOf={r => r.node} empty={t('노드가 없습니다.', 'No nodes.')} columns={[
+          { head: t('노드', 'Node'), cell: r => <State level={r.level}>{r.node}{r.controlPlane ? ' ★' : ''}</State> }, { head: 'VM', cell: r => (r.vmid ? `${r.vmid} · ${r.host}` : '—') },
+          { head: t('백업 작업', 'Backup job'), cell: r => (r.inJob === null ? '—' : r.inJob ? t('들어 있음', 'Included') : t('없음', 'None')) },
+          { head: t('마지막 백업', 'Last backup'), cell: r => (r.last ? `${ago(r.last)} · ${r.storage}` : '—') }, { head: t('판단', 'Verdict'), cell: r => t(...VM_WHY[r.why]) },
+        ]} />
+      </>}
+    </Section>
+  )
+}
+
 export function BackupPanel({ cluster, canManage }: PanelProps) {
   const t = useT()
   const ago = useAgo()
@@ -191,12 +219,14 @@ export function BackupPanel({ cluster, canManage }: PanelProps) {
   const [from, setFrom] = useState('')
   const [into, setInto] = useState('')
   const [remove, setRemove] = useState<any>(null)
-  if (d && !d.installed) return <Alert severity='info'>{t('이 클러스터에는 Velero 가 없습니다. 설치하면 앱 단위 백업과 복원을 여기서 할 수 있습니다. 노드 VM 자체의 백업은 보호·복구 메뉴에서 합니다.', 'This cluster has no Velero. With it installed, apps can be backed up and restored here. The node VMs themselves are backed up from the Protection menu.')}</Alert>
+  const vmPart = <NodeVmBackups id={cluster.id} />
+  if (d && !d.installed) return <Box>{vmPart}<Alert severity='info'>{t('이 클러스터에는 Velero 가 없습니다. 설치하면 앱 단위 백업과 복원을 여기서 할 수 있습니다. 노드 VM 자체의 백업은 보호·복구 메뉴에서 합니다.', 'This cluster has no Velero. With it installed, apps can be backed up and restored here. The node VMs themselves are backed up from the Protection menu.')}</Alert></Box>
 
   return (
     <Box>
       <Loading on={isLoading} />
       <Problem error={error} />
+      {vmPart}
       {d && <>
         {d.denied && <Alert severity='warning' sx={{ mb: 4 }}>{t('백업을 읽을 권한이 없습니다.', 'These credentials may not read the backups.')}</Alert>}
         {d.locations.filter((l: any) => l.phase !== 'Available').map((l: any) => <Alert key={l.name} severity='error' sx={{ mb: 2 }}>{t(`저장 위치 ${l.name} 을(를) 쓸 수 없습니다.`, `Storage location ${l.name} is not available.`)} {l.message}</Alert>)}
