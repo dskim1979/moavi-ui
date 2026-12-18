@@ -275,19 +275,19 @@ function GroupTip({ g, L, pal }: { g: MapGroup; L: Text; pal: Pal }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
         <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[st] }} />
         <Typography sx={{ fontWeight: 600, fontSize: '13.5px' }}>{g.name}</Typography>
-        <Typography sx={{ ml: 'auto', fontSize: '12px', opacity: 0.75 }}>{L.vms(g.vms.length)} · {L.state[st]}</Typography>
+        <Typography sx={{ ml: 'auto', fontSize: '12px', color: 'text.secondary' }}>{L.vms(g.vms.length)} · {L.state[st]}</Typography>
       </Box>
       {g.vms.slice(0, MAX).map(v => (
         <Box key={v.id} sx={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto auto', gap: 1, alignItems: 'center', py: 0.3, borderTop: '1px solid', borderColor: alpha('#fff', 0.08), fontSize: '12.5px' }}>
           <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[v.state] }} />
           <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</Box>
-          <Box component='span' sx={{ opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{gb(v.bytes)}</Box>
+          <Box component='span' sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{gb(v.bytes)}</Box>
           <Box component='span' sx={{ fontVariantNumeric: 'tabular-nums', color: v.state === 'ok' || v.state === 'idle' ? 'inherit' : pal.state[v.state], opacity: v.state === 'ok' ? 0.75 : 1 }}>
             {v.state === 'sync' ? L.state.sync : agoText(v.lastSyncAt, L)}
           </Box>
         </Box>
       ))}
-      {g.vms.length > MAX && <Typography sx={{ fontSize: '12px', opacity: 0.7, pt: 0.3 }}>{L.andMore(g.vms.length - MAX)}</Typography>}
+      {g.vms.length > MAX && <Typography sx={{ fontSize: '12px', color: 'text.secondary', pt: 0.3 }}>{L.andMore(g.vms.length - MAX)}</Typography>}
     </Box>
   )
 }
