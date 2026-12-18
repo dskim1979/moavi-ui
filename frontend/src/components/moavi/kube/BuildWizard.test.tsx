@@ -65,6 +65,21 @@ describe('wizard', () => {
     expect(body.dns).toEqual(['10.0.0.1'])
     expect(body.apps).toBeUndefined()
   })
+  it('makes an RKE2 cluster when it is picked: online only, with bigger management nodes', async () => {
+    const onStarted = vi.fn()
+    show(<BuildWizard onClose={vi.fn()} onStarted={onStarted} />)
+    fireEvent.click(screen.getByRole('button', { name: /^RKE2/ }))
+    expect((screen.getByRole('switch', { name: '인터넷이 없는 곳에 설치' }) as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByText(/RKE2 쿠버네티스를 설치한 뒤/)).toBeTruthy()
+    await toPlacement()
+    await next()
+    fireEvent.click(screen.getByRole('button', { name: '만들기' }))
+    await waitFor(() => expect(onStarted).toHaveBeenCalled())
+    const { body } = posts[0]
+    expect(buildInput.safeParse(body).success).toBe(true)
+    expect(body).toMatchObject({ distro: 'rke2', version: 'stable', serverSize: { cores: 4, memory: 8192 } })
+    expect(body.offline).toBeUndefined()
+  })
   it('sends the apps that were picked, with what they need', async () => {
     const onStarted = vi.fn()
     show(<BuildWizard onClose={vi.fn()} onStarted={onStarted} />)
@@ -110,7 +125,7 @@ describe('progress', () => {
   })
   it('explains a failure and goes on from there', async () => {
     card(build({ status: 'failed', error: { code: 'internet', node: 'prod-m1', text: 'x' } }))
-    expect(screen.getByText(/인터넷\(get\.k3s\.io\)에 연결할 수 없습니다/)).toBeTruthy()
+    expect(screen.getByText(/인터넷\(설치 주소 get\.k3s\.io·get\.rke2\.io\)에 연결할 수 없습니다/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '이어서 하기' }))
     await waitFor(() => expect(posts[0]).toMatchObject({ url: '/api/v1/moavi/kube/builds/b1', body: { action: 'resume' } }))
   })

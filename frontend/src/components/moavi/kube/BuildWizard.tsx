@@ -10,7 +10,8 @@ import useSWR from 'swr'
 import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, FormControlLabel, LinearProgress, MenuItem, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
-import { ACCORDION_IMAGES, IMAGES, inSubnet, ipNum, ipRun, losses, MAX_NODES, mirrorInput, planProblem, SSH_KEY, spread, VERSION, type BuildInput, type NodeSize, type PlanNode, type Role } from '@/lib/moavi/kube/build/plan'
+import { DIST, type Distro } from '@/lib/moavi/kube/build/distro'
+import { ACCORDION_IMAGES, IMAGES, inSubnet, ipNum, ipRun, losses, MAX_NODES, mirrorInput, planProblem, SSH_KEY, spread, type BuildInput, type NodeSize, type PlanNode, type Role } from '@/lib/moavi/kube/build/plan'
 import type { Options } from '@/lib/moavi/kube/build/pve'
 import type { BuildPublic } from '@/lib/moavi/kube/build/store'
 
@@ -128,6 +129,8 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
   const [moved, setMoved] = useState<Record<string, string>>({})
   const [apps, setApps] = useState<Choice>(() => startChoice())
   const [offline, setOffline] = useState(false)
+  const [distro, setDistro] = useState<Distro>('k3s')
+  const dist = DIST[distro]
   const [mirror, setMirror] = useState({ url: '', username: '', password: '', ca: '' })
   const bundles = useBundles(offline)
   const bundle = bundles.data?.some(b => b.version === version) ? version : bundles.data?.[0]?.version ?? ''
@@ -170,7 +173,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
   const noHosts = !!usable && !usable.hosts.some(h => h.online && h.image)
   const ready = [
     NAME.test(name) && !!picked && !!o,
-    sizeOk && netOk && !!net.first && !!storage && !!bridge && !problem && (shape.servers === 1 || !!vip) && !noHosts && (offline ? !!bundle : !version || VERSION.test(version)) && (!mirrorOf || mirrorInput.safeParse(mirrorOf).success) && (sshKey ? SSH_KEY.test(sshKey) : !forAccordion),
+    sizeOk && netOk && !!net.first && !!storage && !!bridge && !problem && (shape.servers === 1 || !!vip) && !noHosts && (offline ? !!bundle : !version || dist.version.test(version)) && (!mirrorOf || mirrorInput.safeParse(mirrorOf).success) && (sshKey ? SSH_KEY.test(sshKey) : !forAccordion),
     nodes.every(n => n.host),
     choiceReady(apps, []),
   ]
@@ -179,7 +182,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
     setBusy(true)
     setError(null)
     const wanted = offline || forAccordion ? [] : wantedOf(apps, [])
-    const body: BuildInput & { apps?: typeof wanted; mirror?: typeof mirrorOf } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: offline ? bundle : version || 'stable', ...(offline ? { offline } : {}), ...(forAccordion ? { purpose: 'accordion' as const } : {}), ...(mirrorOf ? { mirror: mirrorOf } : {}), sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}) }
+    const body: BuildInput & { apps?: typeof wanted; mirror?: typeof mirrorOf } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: offline ? bundle : version || 'stable', ...(offline ? { offline } : {}), ...(!forAccordion && distro !== 'k3s' ? { distro } : {}), ...(forAccordion ? { purpose: 'accordion' as const } : {}), ...(mirrorOf ? { mirror: mirrorOf } : {}), sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}) }
     try { await api(BUILDS, { method: 'POST', body: JSON.stringify(body) }); onStarted() } catch (e) { setError(e) } finally { setBusy(false) }
   }
   const shapes: [Shape, string, string][] = [
@@ -188,6 +191,18 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
     ...(forAccordion ? [] : [[{ servers: 1, workers: 0 }, t('최소', 'Minimal'), t('노드 1대가 관리와 앱을 함께 맡습니다.', 'One node does everything.')]] as [Shape, string, string][]),
   ]
   const last = forAccordion ? 2 : 3
+  const distros: [Distro, string, string, string][] = [
+    ['k3s', 'ri-feather-line', 'k3s', t('가볍고 빠르게 뜹니다. 노드 자원을 적게 쓰고, 인터넷이 없는 곳에도 설치할 수 있습니다.', 'Light and quick to start. Uses few node resources and can be installed without internet access.')],
+    ['rke2', 'ri-shield-check-line', 'RKE2', t('보안을 앞세운 배포판입니다. 관리 부품을 컨테이너로 돌리고 FIPS 140-2 인증 암호 모듈로 빌드되어, 공공·금융처럼 보안 심사가 있는 곳에 맞습니다. 관리 노드는 메모리 8GB 이상을 권장합니다.', 'Security-focused. Runs the control plane as containers and is built with a FIPS 140-2 validated crypto module, for audited sites such as government and finance. 8 GB memory or more per management node is advised.')],
+  ]
+  const pickDistro = (d: Distro) => {
+    setDistro(d)
+    if (d !== 'k3s') {
+      setOffline(false)
+      // RKE2 관리 노드는 etcd·API 서버를 컨테이너로 함께 돌려 k3s 보다 무거움
+      setServerSize(s => ({ ...s, cores: Math.max(s.cores, 4), memory: Math.max(s.memory, 8192) }))
+    }
+  }
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
@@ -199,7 +214,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
         {at === 0 && (
           <Box sx={{ display: 'grid', gap: 4 }}>
             <Typography variant='body2' color='text.secondary'>{forAccordion ? t('맨텍 아코디언을 설치할 VM 을 물리 서버에 나누어 만들고, 설치 화면에 적을 호스트 이름·주소·네트워크 장치 이름을 정리해 드립니다. 쿠버네티스와 아코디언은 아코디언 설치 화면에서 설치합니다.', 'MOAVI creates the VMs for Mantech Accordion, spread over the servers, and lists the host names, addresses and network devices its installer asks for. Kubernetes and Accordion are installed by the Accordion installer.')
-              : t('MOAVI 가 Proxmox 에 VM 을 만들고 k3s 쿠버네티스를 설치한 뒤 바로 등록합니다.', 'MOAVI creates the VMs on Proxmox, installs k3s Kubernetes and adds the cluster.')}</Typography>
+              : t(`MOAVI 가 Proxmox 에 VM 을 만들고 ${dist.label} 쿠버네티스를 설치한 뒤 바로 등록합니다.`, `MOAVI creates the VMs on Proxmox, installs ${dist.label} Kubernetes and adds the cluster.`)}</Typography>
             <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               <Field width={280} label={t('클러스터 이름', 'Cluster name')} value={name} onChange={v => setName(v.toLowerCase())} error={!!name && !NAME.test(name)} help={t('영문 소문자·숫자·-', 'a-z, 0-9 and -')} />
               <TextField select size='small' sx={{ width: 280 }} label={t('Proxmox 연결', 'Proxmox connection')} value={connections ? picked : ''} onChange={e => { setConnection(e.target.value); setMoved({}) }}>{(connections ?? []).map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}</TextField>
@@ -217,8 +232,24 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
               })}
             </Box>
             {!forAccordion && <Box>
-              <FormControlLabel control={<Switch checked={offline} onChange={e => setOffline(e.target.checked)} />} label={t('인터넷이 없는 곳에 설치', 'No internet access')} />
-              <Typography variant='body2' color='text.secondary'>{offline ? t('올려 둔 설치 묶음으로 설치합니다. 노드의 운영체제 이미지는 Proxmox 저장소에 미리 올려 두세요. 앱 이미지는 사내 이미지 저장소에서 받습니다.', 'Installs from an uploaded bundle. Put the system image in the Proxmox storage first. App images come from your own registry.') : t('끄면 VM 과 Proxmox 서버가 인터넷에 연결되어 있어야 합니다.', 'When off, the VMs and the Proxmox servers need internet access.')}</Typography>
+              <Typography variant='subtitle2' sx={{ mb: 2 }}>{t('쿠버네티스 배포판', 'Kubernetes distribution')}</Typography>
+              <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+                {distros.map(([id, icon, title, text]) => {
+                  const on = id === distro
+
+                  return (
+                    <ButtonBase key={id} aria-pressed={on} onClick={() => pickDistro(id)} sx={{ display: 'flex', gap: 3, alignItems: 'flex-start', textAlign: 'left', p: 4, borderRadius: 1, border: 2, borderColor: on ? 'primary.main' : 'divider' }}>
+                      <Box component='i' className={icon} sx={{ fontSize: 26, color: on ? 'primary.main' : 'text.secondary', mt: 0.5 }} />
+                      <Box><Typography fontWeight={700}>{title}</Typography><Typography variant='body2' color='text.secondary' sx={{ mt: 1 }}>{text}</Typography></Box>
+                    </ButtonBase>
+                  )
+                })}
+              </Box>
+            </Box>}
+            {!forAccordion && <Box>
+              <FormControlLabel control={<Switch checked={offline} disabled={distro !== 'k3s'} onChange={e => setOffline(e.target.checked)} />} label={t('인터넷이 없는 곳에 설치', 'No internet access')} />
+              {distro !== 'k3s' && <Typography variant='body2' color='text.secondary'>{t('설치 묶음은 k3s 만 있습니다. RKE2 는 노드가 인터넷(get.rke2.io·github.com)에 나갈 수 있어야 합니다. 이미지는 사내 이미지 저장소에서 받게 할 수 있습니다.', 'Offline bundles are k3s only. RKE2 nodes need internet access (get.rke2.io, github.com). Images can still come from your own registry.')}</Typography>}
+              {distro === 'k3s' && <Typography variant='body2' color='text.secondary'>{offline ? t('올려 둔 설치 묶음으로 설치합니다. 노드의 운영체제 이미지는 Proxmox 저장소에 미리 올려 두세요. 앱 이미지는 사내 이미지 저장소에서 받습니다.', 'Installs from an uploaded bundle. Put the system image in the Proxmox storage first. App images come from your own registry.') : t('끄면 VM 과 Proxmox 서버가 인터넷에 연결되어 있어야 합니다.', 'When off, the VMs and the Proxmox servers need internet access.')}</Typography>}
               {offline && <Box sx={{ mt: 3 }}><Bundles /></Box>}
             </Box>}
             <Box sx={{ display: 'flex', gap: 4 }}>
@@ -249,7 +280,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
             <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               <TextField select size='small' sx={{ width: 200 }} label={t('노드 운영체제', 'Node system')} value={image} onChange={e => setImage(e.target.value)} helperText={forAccordion ? t('지원 여부는 맨텍에 확인', 'Confirm support with Mantech') : undefined}>{(forAccordion ? ACCORDION_IMAGES : IMAGES).map(([id, label]) => <MenuItem key={id} value={id}>{label}</MenuItem>)}</TextField>
               {forAccordion ? null : offline ? <TextField select size='small' sx={{ width: 240 }} label={t('k3s 버전 (설치 묶음)', 'k3s version (bundle)')} value={bundle} error={!bundle} helperText={bundle ? undefined : t('앞 단계에서 설치 묶음을 올리세요', 'Upload a bundle in the first step')} onChange={e => setVersion(e.target.value)}>{(bundles.data ?? []).map(b => <MenuItem key={b.version} value={b.version}>{b.version}</MenuItem>)}</TextField>
-                : <Field width={240} label={t('k3s 버전 (선택)', 'k3s version (optional)')} value={version} onChange={setVersion} error={!!version && !VERSION.test(version)} help={t('비우면 최신 안정판', 'Empty: latest stable')} />}
+                : <Field width={240} label={t(`${dist.label} 버전 (선택)`, `${dist.label} version (optional)`)} value={version} onChange={setVersion} error={!!version && !dist.version.test(version)} help={version && !dist.version.test(version) ? t(`예: ${distro === 'k3s' ? 'v1.33.5+k3s1' : 'v1.33.5+rke2r1'}`, `e.g. ${distro === 'k3s' ? 'v1.33.5+k3s1' : 'v1.33.5+rke2r1'}`) : t('비우면 최신 안정판', 'Empty: latest stable')} />}
               <TextField size='small' sx={{ flex: 1, minWidth: 260 }} label={forAccordion ? t('내 SSH 공개키', 'My SSH public key') : t('내 SSH 공개키 (선택)', 'My SSH public key (optional)')} value={sshKey} onChange={e => setSshKey(e.target.value.trim())} error={!!sshKey && !SSH_KEY.test(sshKey)} helperText={forAccordion ? t("아코디언 설치 화면에는 사용자 'moavi' 와 이 키의 개인키를 적습니다", "The Accordion installer logs in as 'moavi' with the private key of this one") : t("노드에 'moavi' 사용자로 직접 접속할 때", "To log in to the nodes as 'moavi'")} slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off' } }} />
             </Box>
             {!forAccordion && <Box>

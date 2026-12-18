@@ -28,8 +28,9 @@ import { drainPlan } from "@/lib/moavi/kube/actions"
 import { addressProblem, buildFail, mayBuild } from "@/lib/moavi/kube/build/access"
 import { hasBundle, listBundles } from "@/lib/moavi/kube/build/bundle"
 import { liveNodes, snapshotName, upgradeProblem } from "@/lib/moavi/kube/build/care"
-import { backupPlan, choices, LIST_SCRIPT, SNAPSHOT, SNAPSHOTS, snapshotScript, snapshotsOf } from "@/lib/moavi/kube/build/care-plan"
-import { MAX_NODES, nodeInput, outputs, planProblem, VERSION } from "@/lib/moavi/kube/build/plan"
+import { backupPlan, choices, listScript, SNAPSHOT, snapshotsDir, snapshotScript, snapshotsOf } from "@/lib/moavi/kube/build/care-plan"
+import { distOf } from "@/lib/moavi/kube/build/distro"
+import { ANY_VERSION, MAX_NODES, nodeInput, outputs, planProblem } from "@/lib/moavi/kube/build/plan"
 import { lbInput, lbProblem } from "@/lib/moavi/kube/build/lb"
 import { choiceProblem, options } from "@/lib/moavi/kube/build/pve"
 import { startBuild } from "@/lib/moavi/kube/build/run"
@@ -51,7 +52,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resume") }),
   z.object({ action: z.literal("add"), nodes: z.array(nodeInput.extend({ role: z.literal("worker") })).min(1).max(10) }),
   z.object({ action: z.literal("remove"), node: z.string().max(50), force: z.boolean(), deleteVm: z.boolean() }),
-  z.object({ action: z.literal("upgrade"), to: z.string().regex(VERSION) }),
+  z.object({ action: z.literal("upgrade"), to: z.string().regex(ANY_VERSION) }),
   z.object({ action: z.literal("snapshot") }),
   z.object({ action: z.literal("backup"), plan: backupPlan }),
   z.object({ action: z.literal("restore"), snapshot }),
@@ -88,14 +89,14 @@ export async function GET(req: Request, ctx: Ctx) {
   try {
     const b = await getBuild(g.tenantId, (await ctx.params).id)
     if (!b) throw new BuildError("missing")
-    if (q.get("snapshots")) return ok(snapshotsOf(outputs((await onFirst(b, LIST_SCRIPT, 30_000)).out, "SNAP")))
+    if (q.get("snapshots")) return ok(snapshotsOf(outputs((await onFirst(b, listScript(distOf(b.input)), 30_000)).out, "SNAP")))
     const file = q.get("download")
     if (file) {
       if (!SNAPSHOT.test(file)) return fail("Invalid value", 400)
       const row = (status: "success" | "failure", errorMessage?: string) => audit({ action: "export", category: "kubernetes", resourceType: "kube_etcd_snapshot", resourceId: b.id, resourceName: `${b.input.name}: ${file}`, status, ...(errorMessage ? { errorMessage } : {}) })
       const { name, ...login } = firstOf(b)
       let s: Readable
-      try { s = await openFile(login, `${SNAPSHOTS}/${file}`) } catch (e) { await row("failure", (e as Error).message.slice(0, 300)); throw new BuildError("ssh", (e as Error).message, name) }
+      try { s = await openFile(login, `${snapshotsDir(distOf(b.input))}/${file}`) } catch (e) { await row("failure", (e as Error).message.slice(0, 300)); throw new BuildError("ssh", (e as Error).message, name) }
       await row("success")
 
       return new Response(Readable.toWeb(s) as ReadableStream, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${b.input.name}-${file}"`, "cache-control": "no-store", "x-content-type-options": "nosniff" } })
@@ -117,7 +118,7 @@ export async function GET(req: Request, ctx: Ctx) {
     const nodes = await liveNodes(k)
     const lowest = nodes.map(n => n.version).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }))[0] ?? ""
     const bundles = await listBundles(g.tenantId)
-    const released = b.input.offline ? [] : await releasedVersions()
+    const released = b.input.offline ? [] : await releasedVersions(distOf(b.input))
 
     return ok({ nodes, version: lowest, versions: choices(lowest, b.input.offline ? bundles.map(x => x.version) : released ?? []), unread: released === null, offline: !!b.input.offline, backup: b.backup ?? null })
   } catch (e) {
@@ -160,7 +161,7 @@ export async function POST(req: Request, ctx: Ctx) {
       if (cluster.readOnly) { await row({}, "View only"); return readOnlyDenied() }
       if (b.status !== "done") throw new BuildError(b.status === "running" ? "busy" : "notDone")
       if (v.action === "snapshot") {
-        try { await onFirst(b, snapshotScript(snapshotName("manual")), 50_000) } catch (e) { await row({}, (e as Error).message); throw e }
+        try { await onFirst(b, snapshotScript(snapshotName("manual"), distOf(b.input)), 50_000) } catch (e) { await row({}, (e as Error).message); throw e }
         await row()
 
         return ok({ ok: true })
@@ -178,7 +179,7 @@ export async function POST(req: Request, ctx: Ctx) {
         if (b.input.offline && !(await hasBundle(g.tenantId, v.to))) throw new BuildError("bundleMissing", v.to)
         job = { kind: "upgrade", to: v.to, done: [] }
       } else if (v.action === "restore") {
-        if (!snapshotsOf(outputs((await onFirst(b, LIST_SCRIPT, 30_000)).out, "SNAP")).some(s => s.name === v.snapshot)) throw new BuildError("noSnapshot", v.snapshot)
+        if (!snapshotsOf(outputs((await onFirst(b, listScript(distOf(b.input)), 30_000)).out, "SNAP")).some(s => s.name === v.snapshot)) throw new BuildError("noSnapshot", v.snapshot)
         job = { kind: "restore", snapshot: v.snapshot, done: [] }
       } else if (v.action === "lb") {
         const p = lbProblem(v, b.input)

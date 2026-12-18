@@ -3,7 +3,8 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { z } from "zod"
-import { AUDIT_FILES, HARDEN_ARGS, KUBELET_ARGS } from "./harden"
+import { distOf, DISTROS, K3S, type Dist } from "./distro"
+import { auditFiles, KUBELET_ARGS, serverConfig } from "./harden"
 
 export type Role = "server" | "worker"
 export interface PlanNode { name: string; role: Role; host: string; vmid: number; ip: string }
@@ -54,7 +55,10 @@ const label = z.string().max(50).regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/)
 const pve = z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
 const sizeOf = z.object({ cores: z.number().int().min(2).max(64), memory: z.number().int().min(2048).max(1048576), disk: z.number().int().min(20).max(4096) })
 export const nodeInput = z.object({ name: label, role: z.enum(["server", "worker"]), host: pve, vmid: z.number().int().min(100).max(999_999_999), ip })
-export const VERSION = /^v1\.\d{1,3}\.\d{1,3}\+k3s\d{1,2}$/
+/** k3s 버전 (설치 묶음은 k3s 만) */
+export const VERSION = K3S.version
+/** 어느 배포판이든 */
+export const ANY_VERSION = /^v1\.\d{1,3}\.\d{1,3}\+(k3s|rke2r)\d{1,2}$/
 export const SSH_KEY = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/]{40,2000}={0,3}( [\w.@-]{1,100})?$/
 
 /** 사내 이미지 저장소: 노드가 바깥 레지스트리 대신 여기서 받음. 주소 뒤에 경로를 적으면 이미지 이름 앞에 붙임 (Harbor 프로젝트) */
@@ -68,7 +72,9 @@ export type Mirror = z.infer<typeof mirrorInput>
 const base = z.object({
   name: label, connectionId: z.string().min(1).max(64), image: z.enum([...new Set([...IMAGES, ...ACCORDION_IMAGES].map(i => i[0]))] as [string, ...string[]]), storage: pve, bridge: pve,
   vlan: z.number().int().min(1).max(4094).nullish(), gateway: ip, prefix: z.number().int().min(8).max(30), dns: z.array(ip).min(1).max(3),
-  vip: ip.nullish(), version: z.union([z.literal("stable"), z.string().regex(VERSION)]), sshKey: z.string().regex(SSH_KEY).nullish(),
+  vip: ip.nullish(), version: z.union([z.literal("stable"), z.string().regex(ANY_VERSION)]),
+  /** 없으면 k3s */
+  distro: z.enum(DISTROS).optional(), sshKey: z.string().regex(SSH_KEY).nullish(),
   /** 노드가 인터넷에 나갈 수 없음: MOAVI 에 올려 둔 설치 묶음을 보내 설치 */
   offline: z.boolean().optional(),
   /** VM 만 만들고 쿠버네티스는 맨텍 아코디언의 설치 화면이 깖 */
@@ -94,6 +100,9 @@ export const buildInput = base.superRefine((v, ctx) => {
   const p = planProblem(v)
   if (p) ctx.addIssue({ code: "custom", message: p })
   if (v.offline && v.version === "stable") ctx.addIssue({ code: "custom", message: "offlineVersion" })
+  // 설치 묶음(kube-offline-bundle.py)은 k3s 만 만듦
+  if (v.offline && v.distro === "rke2") ctx.addIssue({ code: "custom", message: "offlineDistro" })
+  if (v.version !== "stable" && !distOf(v).version.test(v.version)) ctx.addIssue({ code: "custom", message: "versionDistro" })
   if (v.purpose === "accordion") {
     // 설치 화면이 접속할 사용자의 키. MOAVI 의 키는 밖으로 내보내지 않음
     if (!v.sshKey) ctx.addIssue({ code: "custom", message: "needKey" })
@@ -189,14 +198,14 @@ spec:
           securityContext: { capabilities: { add: ["NET_ADMIN", "NET_RAW"] } }
 `
 
-/** /etc/rancher/k3s/config.yaml. join 이 없으면 첫 관리 노드 */
-export function nodeConfig(n: PlanNode, vip: string | null | undefined, tokens: Tokens, join?: string): string {
+/** /etc/rancher/<배포판>/config.yaml. join 이 없으면 첫 관리 노드 (RKE2 는 처음부터 etcd 라 cluster-init 이 없음) */
+export function nodeConfig(n: PlanNode, vip: string | null | undefined, tokens: Tokens, join?: string, d: Dist = K3S): string {
   const sans = n.role === "server" ? [n.ip, ...(vip ? [vip] : [])] : []
 
   return [
-    join ? `server: ${q(`https://${join}:6443`)}` : "cluster-init: true",
+    ...(join ? [`server: ${q(`https://${join}:${d.join}`)}`] : d.id === "k3s" ? ["cluster-init: true"] : []),
     `token: ${q(n.role === "server" ? tokens.server : tokens.agent)}`,
-    ...(n.role === "server" ? [`agent-token: ${q(tokens.agent)}`, "tls-san:", ...sans.map(s => `  - ${q(s)}`), "kube-apiserver-arg:", ...HARDEN_ARGS.map(a => `  - ${q(a)}`), "secrets-encryption: true"] : []),
+    ...(n.role === "server" ? [`agent-token: ${q(tokens.agent)}`, "tls-san:", ...sans.map(s => `  - ${q(s)}`), ...serverConfig(d)] : []),
     `node-name: ${q(n.name)}`, `node-ip: ${q(n.ip)}`,
     "kubelet-arg:", ...KUBELET_ARGS.map(a => `  - ${q(a)}`),
   ].join("\n") + "\n"
@@ -213,40 +222,48 @@ install -m 0755 k3s /usr/local/bin/k3s
 mv -f images.tar.zst /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst
 ${vip ? "mv -f kube-vip.tar /var/lib/rancher/k3s/agent/images/kube-vip.tar\n" : ""}rm -f k3s
 `
-/** 받아 온 설치 스크립트로 설치하거나 올림. 묶음에서 설치하면 내려받지 않음 */
-const install = (role: Role, version: string, offline: boolean, vip: boolean) => offline ? `${place(vip)}INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_FORCE_RESTART=true INSTALL_K3S_EXEC=${role === "server" ? "server" : "agent"} sh ${DROP}/install.sh >&2
+/** 받아 온 설치 스크립트로 설치하거나 올림. 묶음에서 설치하면 내려받지 않음
+ *  RKE2 의 설치 스크립트는 파일만 놓고 서비스를 켜지 않음: 켜고 다시 시작 (올릴 때도 새 파일로 다시 뜨게) */
+const install = (role: Role, version: string, offline: boolean, vip: boolean, d: Dist = K3S) => d.id === "rke2" ? `f=$(mktemp)
+curl -fsSL --retry 3 --max-time 60 -o "$f" ${d.get}
+${version === "stable" ? "INSTALL_RKE2_CHANNEL=stable" : `INSTALL_RKE2_VERSION='${version}'`} INSTALL_RKE2_TYPE=${role === "server" ? "server" : "agent"} sh "$f" >&2
+rm -f "$f"
+systemctl enable ${d.unit[role]} >&2
+systemctl restart ${d.unit[role]}
+` : offline ? `${place(vip)}INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_FORCE_RESTART=true INSTALL_K3S_EXEC=${role === "server" ? "server" : "agent"} sh ${DROP}/install.sh >&2
 ` : `f=$(mktemp)
 curl -fsSL --retry 3 --max-time 60 -o "$f" https://get.k3s.io
 ${version === "stable" ? "INSTALL_K3S_CHANNEL=stable" : `INSTALL_K3S_VERSION='${version}'`} INSTALL_K3S_EXEC=${role === "server" ? "server" : "agent"} sh "$f" >&2
 rm -f "$f"
 `
-const SAY_VERSION = `echo "MOAVI_VERSION=$(/usr/local/bin/k3s --version | awk 'NR==1{print $3}')"\n`
-const checked = (version: string, offline: boolean) => { if (!VERSION.test(version) && (offline || version !== "stable")) throw new Error("version") }
+const sayVersion = (d: Dist) => `echo "MOAVI_VERSION=$(${d.bin} --version | awk 'NR==1{print $3}')"\n`
+/** pin: 정한 버전이어야 함 (묶음·올리기). 설치 묶음은 k3s 만 */
+const checked = (version: string, pin: boolean, d: Dist, offline = false) => { if ((offline && d.id !== "k3s") || (!d.version.test(version) && (pin || version !== "stable"))) throw new Error("version") }
 
 const REGISTRIES = ["docker.io", "ghcr.io", "quay.io", "registry.k8s.io", "gcr.io", "public.ecr.aws"]
-/** /etc/rancher/k3s/registries.yaml */
-export function registriesConfig(m: Mirror): string {
+/** /etc/rancher/<배포판>/registries.yaml (k3s·RKE2 같은 형식) */
+export function registriesConfig(m: Mirror, d: Dist = K3S): string {
   const u = new URL(m.url)
   const path = u.pathname.replace(/^\/|\/$/g, "")
   const auth = m.username ? { auth: { username: m.username, password: m.password } } : {}
-  const tls = m.ca ? { tls: { ca_file: MIRROR_CA } } : {}
+  const tls = m.ca ? { tls: { ca_file: mirrorCa(d) } } : {}
 
   // JSON 은 YAML 이기도 함
   return JSON.stringify({ mirrors: Object.fromEntries(REGISTRIES.map(r => [r, { endpoint: [u.origin], ...(path ? { rewrite: { "^(.*)$": `${path}/$1` } } : {}) }])), ...(m.username || m.ca ? { configs: { [u.host]: { ...auth, ...tls } } } : {}) }, null, 1) + "\n"
 }
-const MIRROR_CA = "/etc/rancher/k3s/moavi-registry-ca.crt"
-const registries = (m: Mirror) => `${m.ca ? `cat > ${MIRROR_CA} <<'MOAVI_EOF'\n${m.ca.trim()}\nMOAVI_EOF\n` : ""}cat > /etc/rancher/k3s/registries.yaml <<'MOAVI_EOF'
-${registriesConfig(m)}MOAVI_EOF
+const mirrorCa = (d: Dist) => `${d.etc}/moavi-registry-ca.crt`
+const registries = (m: Mirror, d: Dist) => `${m.ca ? `cat > ${mirrorCa(d)} <<'MOAVI_EOF'\n${m.ca.trim()}\nMOAVI_EOF\n` : ""}cat > ${d.etc}/registries.yaml <<'MOAVI_EOF'
+${registriesConfig(m, d)}MOAVI_EOF
 `
 
 /** 설치 전 준비: 첫 부팅 설정이 끝나기를 기다리고, 바깥에서 설치 파일을 받을 수 있는지 봄 */
-export const prepareScript = (offline = false) => offline ? `set -u
+export const prepareScript = (offline = false, d: Dist = K3S) => offline ? `set -u
 timeout 600 cloud-init status --wait >/dev/null 2>&1 || true
 mkdir -p ${DROP} && chmod 700 ${DROP}
 ` : `set -u
 timeout 600 cloud-init status --wait >/dev/null 2>&1 || true
 command -v curl >/dev/null || apt-get -o DPkg::Lock::Timeout=300 update -qq >&2 && command -v curl >/dev/null || apt-get -o DPkg::Lock::Timeout=300 install -y -qq curl >&2
-ok=0; for i in 1 2 3 4 5 6; do if curl -fsSL --max-time 15 -o /dev/null https://get.k3s.io; then ok=1; break; fi; sleep 5; done
+ok=0; for i in 1 2 3 4 5 6; do if curl -fsSL --max-time 15 -o /dev/null ${d.get}; then ok=1; break; fi; sleep 5; done
 [ $ok = 1 ] || exit ${NO_INTERNET}
 export DEBIAN_FRONTEND=noninteractive
 { apt-get -o DPkg::Lock::Timeout=300 update -qq && apt-get -o DPkg::Lock::Timeout=300 install -y -qq qemu-guest-agent && systemctl start qemu-guest-agent; } >/dev/null 2>&1 || true
@@ -260,36 +277,38 @@ timeout 600 cloud-init status --wait >/dev/null 2>&1 || true
 echo "MOAVI_NIC=$(ip -o -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1)}' | head -n 1)"
 `
 
-/** k3s 설치. 설치 스크립트가 받은 파일의 해시를 확인함. 다시 돌려도 같은 결과 */
-export function installScript(role: Role, config: string, version: string, o: { manifest?: string; mirror?: Mirror; offline?: boolean } = {}): string {
-  checked(version, !!o.offline)
+/** k3s·RKE2 설치. 설치 스크립트가 받은 파일의 해시를 확인함. 다시 돌려도 같은 결과 */
+export function installScript(role: Role, config: string, version: string, o: { manifest?: string; mirror?: Mirror; offline?: boolean; distro?: Dist } = {}): string {
+  const d = o.distro ?? K3S
+  checked(version, !!o.offline, d, !!o.offline)
 
   return `set -euo pipefail
 umask 077
-mkdir -p /etc/rancher/k3s
-cat > /etc/rancher/k3s/config.yaml <<'MOAVI_EOF'
+mkdir -p ${d.etc}
+cat > ${d.etc}/config.yaml <<'MOAVI_EOF'
 ${config}MOAVI_EOF
-${role === "server" ? AUDIT_FILES : ""}${o.mirror ? registries(o.mirror) : ""}${o.manifest ? `mkdir -p /var/lib/rancher/k3s/server/manifests
-cat > /var/lib/rancher/k3s/server/manifests/moavi-kube-vip.yaml <<'MOAVI_EOF'
+${role === "server" ? auditFiles(d) : ""}${o.mirror ? registries(o.mirror, d) : ""}${o.manifest ? `mkdir -p ${d.data}/server/manifests
+cat > ${d.data}/server/manifests/moavi-kube-vip.yaml <<'MOAVI_EOF'
 ${o.manifest}MOAVI_EOF
-` : ""}${install(role, version, !!o.offline, role === "server")}${SAY_VERSION}`
+` : ""}${install(role, version, !!o.offline, role === "server", d)}${sayVersion(d)}`
 }
 
 /** 설정은 그대로 두고 k3s 만 새 버전으로. 서비스가 다시 시작하는 동안에도 앱의 컨테이너는 계속 돎 */
-export function upgradeScript(role: Role, version: string, offline: boolean): string {
-  checked(version, true)
+export function upgradeScript(role: Role, version: string, offline: boolean, d: Dist = K3S): string {
+  checked(version, true, d, offline)
 
   return `set -euo pipefail
 umask 077
-${install(role, version, offline, role === "server")}${SAY_VERSION}`
+${install(role, version, offline, role === "server", d)}${sayVersion(d)}`
 }
 
 /** Ready 인 노드 이름 */
-export const READY_SCRIPT = `/usr/local/bin/k3s kubectl get nodes --no-headers 2>/dev/null | awk '$2 ~ /^Ready/ {print "MOAVI_READY=" $1}'\n`
+export const readyScript = (d: Dist) => `${d.kubectl} get nodes --no-headers 2>/dev/null | awk '$2 ~ /^Ready/ {print "MOAVI_READY=" $1}'\n`
+export const READY_SCRIPT = readyScript(K3S)
 
-/** MOAVI 가 쓸 계정: 만료되지 않는 서비스 계정 토큰 (k3s 관리자 인증서는 1년 뒤 만료됨) */
-export const ACCOUNT_SCRIPT = `set -euo pipefail
-k="/usr/local/bin/k3s kubectl"
+/** MOAVI 가 쓸 계정: 만료되지 않는 서비스 계정 토큰 (k3s·RKE2 관리자 인증서는 1년 뒤 만료됨) */
+export const accountScript = (d: Dist) => `set -euo pipefail
+k="${d.kubectl}"
 $k apply -f - >&2 <<'MOAVI_EOF'
 apiVersion: v1
 kind: ServiceAccount
@@ -311,6 +330,7 @@ for i in $(seq 30); do t=$($k -n kube-system get secret moavi-token -o jsonpath=
 echo "MOAVI_TOKEN=$t"
 echo "MOAVI_CA=$($k -n kube-system get secret moavi-token -o jsonpath='{.data.ca\\.crt}')"
 `
+export const ACCOUNT_SCRIPT = accountScript(K3S)
 
 /** 스크립트가 MOAVI_이름=값 으로 내보낸 것 */
 export const outputs = (out: string, key: string): string[] => [...out.matchAll(/^MOAVI_([A-Z]+)=(.*)$/gm)].filter(m => m[1] === key).map(m => m[2].trim())

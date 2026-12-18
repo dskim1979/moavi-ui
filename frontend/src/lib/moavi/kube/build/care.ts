@@ -10,9 +10,10 @@ import { drain } from "../actions"
 import { kube, KubeError, type Kube } from "../client"
 import { getCluster, rememberChart, targetOf } from "../store"
 import { sendBundle } from "./bundle"
-import { AGENT_SCRIPT, backupScript, LEAVE_SCRIPT, publicPlan, REJOIN_SCRIPT, restoreScript, s3Script, snapshotScript, stepTo, STOP_SCRIPT } from "./care-plan"
+import { agentScript, backupScript, leaveScript, publicPlan, rejoinScript, restoreScript, s3Script, snapshotScript, stepTo, stopScript } from "./care-plan"
+import { distOf } from "./distro"
 import { DROP, outputs, upgradeScript, type PlanNode } from "./plan"
-import { ENC_ENABLE_SCRIPT, ENC_ROTATE_SCRIPT, ENC_STATUS_SCRIPT, encDone, encState, HARDEN_SCRIPT, RESTART_SCRIPT, WORKER_HARDEN_SCRIPT } from "./harden"
+import { encDone, encEnableScript, encRotateScript, encState, encStatusScript, hardenScript, restartScript, workerHardenScript } from "./harden"
 import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_RELEASE, lbAddresses, lbObjects, pingScript } from "./lb"
 import { removeVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
@@ -46,6 +47,7 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
   try { b = await touch() } catch { return }
   const job = b.job!
   const { input: v } = b
+  const d = distOf(v)
   const secret = secretOf(b)
   const secrets = [secret.key, secret.tokens.server, secret.tokens.agent, secret.mirror?.password ?? "", secret.plan?.s3?.secretKey ?? "", secret.plan?.s3?.accessKey ?? ""]
   const servers = v.nodes.filter(n => n.role === "server")
@@ -112,7 +114,7 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     if (job.kind === "upgrade") {
       // 중간에 실패해 이어서 하는 때는 그 노드가 정상이 아닐 수 있음
       if (!job.done.length) { const p = upgradeProblem(await liveNodes(k), job.to); if (p) throw p }
-      await part("snapshot", () => ssh(first, snapshotScript(snapshotName(`before-${job.to}`)), 5 * MIN, "snapshot"))
+      await part("snapshot", () => ssh(first, snapshotScript(snapshotName(`before-${job.to}`), d), 5 * MIN, "snapshot"))
       for (const n of [...servers, ...v.nodes.filter(x => x.role === "worker")]) {
         await part(`node:${n.name}`, async () => {
           await note("start", n.name)
@@ -120,7 +122,7 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
             await ssh(n, `mkdir -p ${DROP} && chmod 700 ${DROP}\n`, MIN, "bundleSend")
             await sendBundle(tenantId, job.to, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
           }
-          await ssh(n, upgradeScript(n.role, job.to, !!v.offline), 15 * MIN, "upgrade")
+          await ssh(n, upgradeScript(n.role, job.to, !!v.offline, d), 15 * MIN, "upgrade")
           await back(n, job.to)
         })
       }
@@ -147,7 +149,7 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
         }
       })
       await part("leave", async () => {
-        await ssh(n, LEAVE_SCRIPT, 5 * MIN, "leave").catch(async e => {
+        await ssh(n, leaveScript(d), 5 * MIN, "leave").catch(async e => {
           // 응답하지 않는 노드는 VM 을 지우거나 이미 꺼져 있을 때만 넘어감
           const live = (await liveNodes(k)).find(x => x.name === n.name)
           if (!deleteVm && live?.ready) throw e
@@ -175,8 +177,8 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
         const used = outputs((await ssh(first, pingScript(lbAddresses(range).filter(x => !before.has(x))), 3 * MIN, "lbCheck")).out, "USED")
         if (used.length) throw new BuildError("lbUsed", used.slice(0, 10).join(", "))
       })
-      // 처음 한 번만: 관리 노드마다 servicelb 를 끄고 다시 시작 (하나씩)
-      if (!b.lb) for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, LB_OFF_SCRIPT, 5 * MIN, "lbOff"); await back(n) })
+      // 처음 한 번만: 관리 노드마다 servicelb 를 끄고 다시 시작 (하나씩). RKE2 에는 servicelb 가 없음
+      if (!b.lb && d.id === "k3s") for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, LB_OFF_SCRIPT, 5 * MIN, "lbOff"); await back(n) })
       await part("metallb", async () => {
         // 필요할 때만 불러옴 (helm 쪽은 무거움)
         const [{ current, upgradeArgs }, { helm }, { chartFile }] = await Promise.all([import("../helm/ops"), import("../helm/run"), import("../helm/source")])
@@ -201,15 +203,15 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     }
 
     if (job.kind === "harden") {
-      const status = async () => { const o = (await ssh(first, ENC_STATUS_SCRIPT, MIN, "encrypt")).out; return encState(key => outputs(o, key)[0]) }
+      const status = async () => { const o = (await ssh(first, encStatusScript(d), MIN, "encrypt")).out; return encState(key => outputs(o, key)[0]) }
       // 이미 다 켜진 클러스터: 감사 로그 등 설정만 다시 쓰고, 암호화 쪽은 건너뜀
-      const already = encDone(await status())
-      await part("enable", () => (already ? Promise.resolve() : ssh(first, ENC_ENABLE_SCRIPT, 2 * MIN, "encrypt")))
-      for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, HARDEN_SCRIPT, 5 * MIN, "harden"); await back(n) })
+      const already = encDone(await status(), d)
+      await part("enable", () => (already ? Promise.resolve() : ssh(first, encEnableScript(d), 2 * MIN, "encrypt")))
+      for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, hardenScript(d), 5 * MIN, "harden"); await back(n) })
       await part("rotate", async () => {
         // 이어서 할 때: 다시 암호화까지 끝났으면 다시 돌리지 않음 (다시 시작 전이라 키 비교는 아직 다를 수 있음)
         if (already || (await status()).stage === "reencrypt_finished") return
-        await ssh(first, ENC_ROTATE_SCRIPT, 3 * MIN, "encrypt")
+        await ssh(first, encRotateScript(d), 3 * MIN, "encrypt")
         // 이미 있는 Secret 을 다시 암호화 (초당 5개쯤): 끝날 때까지
         for (const until = Date.now() + 20 * MIN; ;) {
           const s = await status()
@@ -220,12 +222,12 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
         }
       })
       // 모든 관리 노드가 새 키로 다시 뜨게
-      for (const n of servers) await part(`again:${n.name}`, async () => { if (already) return; await ssh(n, RESTART_SCRIPT, 5 * MIN, "harden"); await back(n) })
+      for (const n of servers) await part(`again:${n.name}`, async () => { if (already) return; await ssh(n, restartScript(d), 5 * MIN, "harden"); await back(n) })
       // 작업 노드의 kubelet: 하나씩
-      for (const n of v.nodes.filter(x => x.role === "worker")) await part(`worker:${n.name}`, async () => { await ssh(n, WORKER_HARDEN_SCRIPT, 3 * MIN, "harden"); await back(n) })
+      for (const n of v.nodes.filter(x => x.role === "worker")) await part(`worker:${n.name}`, async () => { await ssh(n, workerHardenScript(d), 3 * MIN, "harden"); await back(n) })
       await part("check", async () => {
         const s = await status()
-        if (!encDone(s)) throw new BuildError("encrypt", `${s.enabled ? "Enabled" : "Disabled"} · ${s.stage || "?"} · ${s.match ? "hashes match" : "hashes differ"}`, first.name)
+        if (!encDone(s, d)) throw new BuildError("encrypt", `${s.enabled ? "Enabled" : "Disabled"} · ${s.stage || "?"} · ${s.match ? "hashes match" : "hashes differ"}`, first.name)
       })
       await note("done")
     }
@@ -233,11 +235,11 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     if (job.kind === "backup") {
       const plan = secret.plan
       if (!plan) throw new BuildError("missing")
-      for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, backupScript(plan, servers.length), 5 * MIN, "backupSet"); await back(n) })
+      for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, backupScript(plan, servers.length, d), 5 * MIN, "backupSet"); await back(n) })
       if (plan.s3) await part("s3", async () => {
         const name = snapshotName("s3-check")
-        const r = await ssh(first, snapshotScript(name), 8 * MIN, "s3")
-        if (outputs((await ssh(first, s3Script(name), 2 * MIN, "s3")).out, "UPLOADED")[0] !== "yes") throw new BuildError("s3", r.err, first.name)
+        const r = await ssh(first, snapshotScript(name, d), 8 * MIN, "s3")
+        if (outputs((await ssh(first, s3Script(name, d), 2 * MIN, "s3")).out, "UPLOADED")[0] !== "yes") throw new BuildError("s3", r.err, first.name)
       })
       const { plan: _used, ...rest } = secret
       await note("done", undefined, x => ({ ...x, backup: publicPlan(plan), secret: sealSecret(rest) }))
@@ -246,12 +248,12 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     if (job.kind === "restore") {
       const others = servers.slice(1)
       // 되돌리기를 되돌릴 수 있게. 클러스터가 이미 고장 났으면 남길 수 없음
-      await part("snapshot", () => ssh(first, snapshotScript(snapshotName("before-restore")), 5 * MIN, "snapshot").catch(() => undefined))
-      for (const n of others) await part(`stop:${n.name}`, () => ssh(n, STOP_SCRIPT, 5 * MIN, "restore"))
-      await part("reset", () => ssh(first, restoreScript(job.snapshot), 15 * MIN, "restore"))
+      await part("snapshot", () => ssh(first, snapshotScript(snapshotName("before-restore"), d), 5 * MIN, "snapshot").catch(() => undefined))
+      for (const n of others) await part(`stop:${n.name}`, () => ssh(n, stopScript(d), 5 * MIN, "restore"))
+      await part("reset", () => ssh(first, restoreScript(job.snapshot, d), 15 * MIN, "restore"))
       await api()
-      for (const n of others) await part(`node:${n.name}`, async () => { await ssh(n, REJOIN_SCRIPT, 10 * MIN, "restore"); await back(n) })
-      for (const n of v.nodes.filter(x => x.role === "worker")) await part(`node:${n.name}`, async () => { await ssh(n, AGENT_SCRIPT, 5 * MIN, "restore"); await back(n) })
+      for (const n of others) await part(`node:${n.name}`, async () => { await ssh(n, rejoinScript(d), 10 * MIN, "restore"); await back(n) })
+      for (const n of v.nodes.filter(x => x.role === "worker")) await part(`node:${n.name}`, async () => { await ssh(n, agentScript(d), 5 * MIN, "restore"); await back(n) })
       await back(first)
       await note("done")
     }

@@ -13,7 +13,8 @@ import { newRun, runSet } from "../helm/sets"
 import { addCluster, getCluster, KubeStoreError } from "../store"
 import { sendBundle } from "./bundle"
 import { runCare } from "./care"
-import { ACCOUNT_SCRIPT, installScript, NIC_SCRIPT, NO_INTERNET, nodeConfig, outputs, prepareScript, READY_SCRIPT, VERSION, vipManifest, type PlanNode } from "./plan"
+import { distOf } from "./distro"
+import { accountScript, installScript, NIC_SCRIPT, NO_INTERNET, nodeConfig, outputs, prepareScript, readyScript, vipManifest, type PlanNode } from "./plan"
 import { ensureImage, ensureVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
 import { BuildError, claimBuild, clean, saveBuild, sealSecret, secretOf, type Build, type NodeState, type Step } from "./store"
@@ -28,6 +29,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
   const touch = (edit: (b: Build) => Build = x => x) => saveBuild(tenantId, id, runId, edit)
   try { b = await touch() } catch { return }
   const { input: v } = b
+  const d = distOf(v)
   const secret = secretOf(b)
   const secrets = [secret.key, secret.tokens.server, secret.tokens.agent, secret.mirror?.password ?? ""]
   const servers = v.nodes.filter(n => n.role === "server")
@@ -65,7 +67,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
 
     return r
   }
-  const ready = async () => new Set(outputs((await ssh(first, READY_SCRIPT, 30_000).catch(() => null))?.out ?? "", "READY"))
+  const ready = async () => new Set(outputs((await ssh(first, readyScript(d), 30_000).catch(() => null))?.out ?? "", "READY"))
 
   try {
     const conn = await getConnectionById(v.connectionId)
@@ -95,7 +97,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
       if (v.purpose) {
         const nic = outputs((await must(n, NIC_SCRIPT, 20 * MIN, "prepare")).out, "NIC")[0] ?? ""
         await save(x => ({ ...x, nodes: { ...x.nodes, [n.name]: { ...x.nodes[n.name], ...(/^[A-Za-z0-9._-]{1,15}$/.test(nic) ? { nic } : {}) } } }))
-      } else await must(n, prepareScript(v.offline), 20 * MIN, "prepare")
+      } else await must(n, prepareScript(v.offline, d), 20 * MIN, "prepare")
       await mark(n, "boot")
     })
 
@@ -108,13 +110,13 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
 
     const install = async (n: PlanNode) => {
       const isFirst = n === first
-      const config = nodeConfig(n, v.vip, secret.tokens, isFirst ? undefined : first.ip)
+      const config = nodeConfig(n, v.vip, secret.tokens, isFirst ? undefined : first.ip, d)
       const want = isFirst ? (b.version ?? v.version) : b.version!
       if (v.offline) await sendBundle(tenantId, want, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
-      const r = await must(n, installScript(n.role, config, want, { manifest: isFirst && v.vip ? vipManifest(v.vip) : undefined, mirror: secret.mirror, offline: v.offline }), 15 * MIN, "install")
+      const r = await must(n, installScript(n.role, config, want, { manifest: isFirst && v.vip ? vipManifest(v.vip) : undefined, mirror: secret.mirror, offline: v.offline, distro: d }), 15 * MIN, "install")
       const version = outputs(r.out, "VERSION")[0]
       if (isFirst) {
-        if (!VERSION.test(version ?? "")) throw new BuildError("install", `Unexpected version: ${version}`, n.name)
+        if (!d.version.test(version ?? "")) throw new BuildError("install", `Unexpected version: ${version}`, n.name)
         await save(x => ({ ...x, version }))
       }
       await mark(n, "joined")
@@ -143,7 +145,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
     let clusterId = b.clusterId && (await getCluster(tenantId, b.clusterId)) ? b.clusterId : undefined
     const registered = !!clusterId
     if (!clusterId) {
-      const r = await must(first, ACCOUNT_SCRIPT, 2 * MIN, "register")
+      const r = await must(first, accountScript(d), 2 * MIN, "register")
       const [token, ca] = ["TOKEN", "CA"].map(k => Buffer.from(outputs(r.out, k)[0] ?? "", "base64").toString("utf8"))
       if (!token || !ca.includes("-----BEGIN CERTIFICATE")) throw new BuildError("register", "No account token", first.name)
       const target: KubeTarget = { server: `https://${v.vip || first.ip}:6443`, ca, auth: { token } }

@@ -18,17 +18,17 @@ describe("cis", () => {
     expect(parseBench("no json here")).toBeNull()
   })
   it("runs read-only on one node, with the k3s benchmark, and cleans up after itself", () => {
-    const j = cisJob("w1", false, true)
+    const j = cisJob("w1", false, "k3s-cis-1.11")
     const spec = j.spec.template.spec
     expect(spec.nodeName).toBe("w1")
     expect(spec.containers[0].image).toBe(CIS_IMAGE)
     expect(spec.containers[0].args).toEqual(["run", "--json", "--benchmark", "k3s-cis-1.11", "--targets", "node"])
     expect(spec.containers[0].volumeMounts.every(m => m.readOnly)).toBe(true)
     expect(j.spec.ttlSecondsAfterFinished).toBe(7 * 86400)
-    expect(cisJob("s1", true, false).spec.template.spec.containers[0].args).toEqual(["run", "--json"])
+    expect(cisJob("s1", true, null).spec.template.spec.containers[0].args).toEqual(["run", "--json"])
   })
   it("lets the k3s checks read the node journal and the CNI files, still read-only", () => {
-    const spec = cisJob("s1", true, true).spec.template.spec
+    const spec = cisJob("s1", true, "k3s-cis-1.11").spec.template.spec
     const at = (p: string) => spec.containers[0].volumeMounts.find(m => m.mountPath === p)
     expect(at("/host")?.readOnly).toBe(true)
     expect(at("/var/lib/cni")?.readOnly).toBe(true)

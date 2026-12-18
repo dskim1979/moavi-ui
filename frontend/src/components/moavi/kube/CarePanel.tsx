@@ -9,6 +9,7 @@ import useSWR from 'swr'
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { distOf } from '@/lib/moavi/kube/build/distro'
 import { backupPlan, type BackupPlan, type PublicPlan, type Snapshot } from '@/lib/moavi/kube/build/care-plan'
 import type { LiveNode } from '@/lib/moavi/kube/build/care'
 
@@ -59,7 +60,7 @@ function Heal({ heal, can, onRun }: { heal?: { on: boolean; minutes: number; las
 }
 
 /** 서비스에 나눠 줄 외부 주소 (MetalLB) */
-function Lb({ lb, offline, can, onRun }: { lb?: { from: string; to: string }; offline: boolean; can: boolean; onRun: (body: object) => Promise<unknown> }) {
+function Lb({ lb, offline, k3s, can, onRun }: { lb?: { from: string; to: string }; offline: boolean; k3s: boolean; can: boolean; onRun: (body: object) => Promise<unknown> }) {
   const t = useT()
   const [edit, setEdit] = useState(false)
   const [from, setFrom] = useState(lb?.from ?? '')
@@ -67,11 +68,11 @@ function Lb({ lb, offline, can, onRun }: { lb?: { from: string; to: string }; of
 
   return (
     <Section title={t('외부 주소 (로드밸런서)', 'External addresses (load balancer)')} action={can && !offline && <Button size='small' variant={lb ? 'text' : 'contained'} onClick={() => setEdit(true)}>{lb ? t('범위 바꾸기', 'Change the range') : t('정하기', 'Set up')}</Button>}>
-      <Typography variant='body2' color='text.secondary' sx={{ mb: 3, maxWidth: 860 }}>{t('LoadBalancer 서비스마다 이 범위에서 주소를 하나씩 줍니다. k3s 에 들어 있는 servicelb 는 노드 주소를 함께 써서 서비스마다 주소를 줄 수 없으므로, 처음 정할 때 끄고 MetalLB 로 바꿉니다 (관리 노드를 하나씩 다시 시작, 앱은 멈추지 않음).', 'Each LoadBalancer service gets its own address from this range. The servicelb of k3s shares the node addresses, so the first time it is turned off and MetalLB takes over (management nodes restart one at a time; apps keep running).')}</Typography>
+      <Typography variant='body2' color='text.secondary' sx={{ mb: 3, maxWidth: 860 }}>{k3s ? t('LoadBalancer 서비스마다 이 범위에서 주소를 하나씩 줍니다. k3s 에 들어 있는 servicelb 는 노드 주소를 함께 써서 서비스마다 주소를 줄 수 없으므로, 처음 정할 때 끄고 MetalLB 로 바꿉니다 (관리 노드를 하나씩 다시 시작, 앱은 멈추지 않음).', 'Each LoadBalancer service gets its own address from this range. The servicelb of k3s shares the node addresses, so the first time it is turned off and MetalLB takes over (management nodes restart one at a time; apps keep running).') : t('LoadBalancer 서비스마다 이 범위에서 주소를 하나씩 줍니다 (MetalLB). RKE2 에는 따로 끌 기본 로드밸런서가 없어 노드를 다시 시작하지 않습니다.', 'Each LoadBalancer service gets its own address from this range (MetalLB). RKE2 has no built-in load balancer to turn off, so no node restarts.')}</Typography>
       {offline ? <Alert severity='info'>{t('인터넷 없이 설치한 클러스터에서는 아직 쓸 수 없습니다.', 'Not yet available for clusters installed without internet.')}</Alert>
         : <State level={lb ? 'ok' : 'idle'}>{lb ? `MetalLB · ${lb.from} – ${lb.to}` : t('정하지 않음 (노드 주소를 함께 씀)', 'Not set (services share the node addresses)')}</State>}
       {edit && <Confirm title={t('외부 주소 범위', 'External address range')} button={t('적용', 'Apply')} onClose={() => setEdit(false)} onRun={() => onRun({ action: 'lb', from: from.trim(), to: to.trim() })}
-        text={t(`노드와 같은 네트워크에서 다른 장비가 쓰지 않는 범위를 고르세요 (64개까지). 적용하기 전에 범위의 주소마다 ping 으로 비어 있는지 봅니다.${lb ? '' : '\n처음이라 servicelb 를 끄고 관리 노드를 하나씩 다시 시작합니다. 이미 노드 주소로 받은 서비스는 이 범위의 주소로 바뀝니다.'}`, `Choose addresses in the network of the nodes that nothing else uses (up to 64). Each is pinged before it is used.${lb ? '' : '\nThe first time servicelb is turned off and the management nodes restart one at a time. Services that had node addresses get addresses from this range.'}`)}>
+        text={t(`노드와 같은 네트워크에서 다른 장비가 쓰지 않는 범위를 고르세요 (64개까지). 적용하기 전에 범위의 주소마다 ping 으로 비어 있는지 봅니다.${lb || !k3s ? '' : '\n처음이라 servicelb 를 끄고 관리 노드를 하나씩 다시 시작합니다. 이미 노드 주소로 받은 서비스는 이 범위의 주소로 바뀝니다.'}`, `Choose addresses in the network of the nodes that nothing else uses (up to 64). Each is pinged before it is used.${lb || !k3s ? '' : '\nThe first time servicelb is turned off and the management nodes restart one at a time. Services that had node addresses get addresses from this range.'}`)}>
         <Box sx={{ display: 'flex', gap: 3 }}><TextField size='small' label={t('시작 주소', 'First address')} placeholder='192.168.0.240' value={from} onChange={e => setFrom(e.target.value)} /><TextField size='small' label={t('끝 주소', 'Last address')} placeholder='192.168.0.249' value={to} onChange={e => setTo(e.target.value)} /></Box>
       </Confirm>}
     </Section>
@@ -162,6 +163,7 @@ export default function CarePanel({ cluster, canManage }: PanelProps) {
   const run = (body: object) => post(body).catch(e => { throw new Error(said(e, t)) })
   if (!b) return builds.data ? <Alert severity='info'>{t('MOAVI 에서 만든 클러스터만 여기서 관리할 수 있습니다.', 'Only clusters created in MOAVI can be managed here.')}</Alert> : <Loading on />
   const d = care.data
+  const host = new URL(distOf(b?.input).channels).host
   const can = canManage && idle
   const next = d?.versions.includes(to) ? to : d?.versions.at(-1) ?? ''
   const live = new Map(d?.nodes.map(n => [n.name, n]))
@@ -178,7 +180,7 @@ export default function CarePanel({ cluster, canManage }: PanelProps) {
             <TextField select size='small' sx={{ width: 240 }} label={t('올릴 버전', 'Upgrade to')} value={next} onChange={e => setTo(e.target.value)}>{d.versions.map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField>
             <Button variant='contained' disabled={!can} onClick={() => setOpen({ what: 'upgrade' })}>{t('올리기', 'Upgrade')}</Button>
           </Box>
-        ) : <Typography variant='body2' color='text.secondary'>{d.unread ? t('새 버전 목록을 읽지 못했습니다. MOAVI 서버가 인터넷(update.k3s.io)에 나갈 수 있는지 확인하세요.', 'The list of versions could not be read. Check that MOAVI can reach update.k3s.io.') : d.offline ? t('더 새로운 버전의 설치 묶음이 없습니다.', 'There is no bundle of a newer version.') : t('지금이 최신입니다.', 'This is the latest.')}</Typography>}
+        ) : <Typography variant='body2' color='text.secondary'>{d.unread ? t(`새 버전 목록을 읽지 못했습니다. MOAVI 서버가 인터넷(${host})에 나갈 수 있는지 확인하세요.`, `The list of versions could not be read. Check that MOAVI can reach ${host}.`) : d.offline ? t('더 새로운 버전의 설치 묶음이 없습니다.', 'There is no bundle of a newer version.') : t('지금이 최신입니다.', 'This is the latest.')}</Typography>}
         {d?.offline && <Box sx={{ mt: 3 }}>{bundles ? <Bundles /> : <Button size='small' onClick={() => setBundles(true)}>{t('설치 묶음 관리', 'Manage bundles')}</Button>}</Box>}
       </Section>
       <Section title={t('노드', 'Nodes')} note={t('관리 노드는 뺄 수 없습니다', 'Management nodes cannot be removed')}>
@@ -190,7 +192,7 @@ export default function CarePanel({ cluster, canManage }: PanelProps) {
         ]} />
       </Section>
       <Heal heal={b.heal} can={!!canManage} onRun={post} />
-      <Lb lb={b.lb} offline={!!b.input.offline} can={!!can} onRun={run} />
+      <Lb lb={b.lb} offline={!!b.input.offline} k3s={distOf(b.input).id === 'k3s'} can={!!can} onRun={run} />
       <Section title={t('etcd 백업', 'etcd backup')} action={canManage && <Box sx={{ display: 'flex', gap: 2 }}><Button size='small' disabled={!can} onClick={() => setOpen({ what: 'backup' })}>{t('자동 백업 설정', 'Schedule')}</Button><Button size='small' variant='contained' disabled={!can} onClick={() => setOpen({ what: 'now' })}>{t('지금 백업', 'Back up now')}</Button></Box>}>
         <Typography variant='body2' color='text.secondary' sx={{ mb: 3 }}>{t('클러스터의 모든 설정(배포, 시크릿, 권한)을 담습니다. 앱의 데이터는 들어 있지 않으므로 VM 백업이나 Velero 로 따로 보호하세요.', 'Holds all settings of the cluster (workloads, secrets, rights), not the data of the apps: protect those with VM backups or Velero.')}</Typography>
         {d && <Typography variant='body2' sx={{ mb: 3 }}><State level={d.backup?.s3 ? 'ok' : 'warn'}>{d.backup ? t(...(EVERY.find(x => x[0] === d.backup!.every)!.slice(1) as [string, string])) : t('12시간마다 (기본값)', 'Every 12 hours (default)')} · {t(`${d.backup?.keep ?? 5}개 보관`, `keep ${d.backup?.keep ?? 5}`)} · {d.backup?.s3 ? `S3 ${d.backup.s3.endpoint}/${d.backup.s3.bucket}` : t('관리 노드에만 있음', 'only on the management nodes')}</State></Typography>}

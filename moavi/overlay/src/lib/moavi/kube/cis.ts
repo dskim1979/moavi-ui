@@ -11,6 +11,8 @@ export const CIS_NS = "moavi-cis"
 export const CIS_IMAGE = "docker.io/aquasec/kube-bench:v0.17.0"
 const LABEL = "moavi.io/cis"
 const K3S_BENCHMARK = "k3s-cis-1.11"
+/** kube-bench v0.17 에 든 RKE2 기준 가운데 가장 새것. RKE2 는 관리 부품이 정적 파드라 /var/lib/rancher/rke2/agent/pod-manifests 를 읽음 */
+const RKE2_BENCHMARK = "rke2-cis-1.9"
 const missing = (e: unknown) => { if (e instanceof KubeError && e.status === 404) return null; throw e }
 
 export interface CisItem { id: string; text: string; status: "FAIL" | "WARN"; fix: string; scored: boolean; actual?: string }
@@ -30,6 +32,9 @@ exit 1
 `
 const TOOLS = "moavi-cis-tools"
 const isK3s = (n: any) => /k3s/.test(String(n.status?.nodeInfo?.kubeletVersion ?? ""))
+const isRke2 = (n: any) => /rke2/.test(String(n.status?.nodeInfo?.kubeletVersion ?? ""))
+/** 노드의 배포판에 맞는 기준. 모르면 kube-bench 가 버전으로 고름 */
+const benchmarkOf = (n: any): string | null => (isK3s(n) ? K3S_BENCHMARK : isRke2(n) ? RKE2_BENCHMARK : null)
 
 /** kube-bench 의 JSON 결과에서 고칠 것만 (FAIL·WARN) */
 export function parseBench(out: string): { pass: number; fail: number; warn: number; items: CisItem[] } | null {
@@ -46,9 +51,9 @@ export function parseBench(out: string): { pass: number; fail: number; warn: num
   return { pass: Number(t.total_pass ?? 0), fail: Number(t.total_fail ?? 0), warn: Number(t.total_warn ?? 0), items }
 }
 
-export function cisJob(node: string, server: boolean, k3s: boolean) {
+export function cisJob(node: string, server: boolean, benchmark: string | null) {
   const mounts: [string, string][] = [["/var/lib/rancher", "/var/lib/rancher"], ["/etc/rancher", "/etc/rancher"], ["/var/lib/kubelet", "/var/lib/kubelet"], ["/etc/kubernetes", "/etc/kubernetes"], ["/var/lib/etcd", "/var/lib/etcd"], ["/etc/systemd", "/etc/systemd"], ["/lib/systemd", "/lib/systemd"], ["/etc/cni/net.d", "/etc/cni/net.d"], ["/opt/cni/bin", "/opt/cni/bin"], ["/var/lib/cni", "/var/lib/cni"], ["/usr/local/bin", "/usr/local/mount-from-host/bin"], ["/", "/host"]]
-  const args = ["run", "--json", ...(k3s ? ["--benchmark", K3S_BENCHMARK] : []), ...(server ? [] : ["--targets", "node"])]
+  const args = ["run", "--json", ...(benchmark ? ["--benchmark", benchmark] : []), ...(server ? [] : ["--targets", "node"])]
   const name = jobName(node)
 
   return {
@@ -78,7 +83,7 @@ export async function runCis(k: Kube): Promise<number> {
     if (!(await kubeList(k, `/apis/batch/v1/namespaces/${CIS_NS}/jobs?labelSelector=${encodeURIComponent(LABEL)}`)).items.length) break
     await new Promise(r => setTimeout(r, 1000))
   }
-  for (const n of nodes) await kube(k, `/apis/batch/v1/namespaces/${CIS_NS}/jobs`, { method: "POST", body: cisJob(n.metadata.name, isServer(n), isK3s(n)) })
+  for (const n of nodes) await kube(k, `/apis/batch/v1/namespaces/${CIS_NS}/jobs`, { method: "POST", body: cisJob(n.metadata.name, isServer(n), benchmarkOf(n)) })
 
   return nodes.length
 }
@@ -89,7 +94,7 @@ export async function cisView(k: Kube): Promise<CisView> {
     kubeList(k, `/apis/batch/v1/namespaces/${CIS_NS}/jobs?labelSelector=${encodeURIComponent(LABEL)}`).catch(missing),
     kubeList(k, `/api/v1/namespaces/${CIS_NS}/pods?labelSelector=${encodeURIComponent(LABEL)}`).catch(missing),
   ])
-  const k3s = nodes.items.some(isK3s)
+  const benchmark = nodes.items.map(benchmarkOf).find(Boolean) ?? "auto"
   const out: CisNode[] = []
   for (const j of jobs?.items ?? []) {
     const node = String(j.metadata.annotations?.["moavi.io/node"] ?? "")
@@ -112,5 +117,5 @@ export async function cisView(k: Kube): Promise<CisView> {
   }
   out.sort((a, b) => (a.role === b.role ? a.node.localeCompare(b.node) : a.role === "server" ? -1 : 1))
 
-  return { benchmark: k3s ? K3S_BENCHMARK : "auto", nodes: out, running: out.some(n => n.state === "running") }
+  return { benchmark, nodes: out, running: out.some(n => n.state === "running") }
 }
