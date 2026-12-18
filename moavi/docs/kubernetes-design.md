@@ -134,3 +134,9 @@ Proxmox 위에서 돌아가는 쿠버네티스를 MOAVI 한 곳에서 만들고 
 - 운영 → kubectl. 사용자마다 moavi-access 에 파드 `moavi-kubectl-<이메일 해시>` 하나(docker.io/alpine/k8s, 클러스터와 같은 부 버전). 터미널은 파드 셸과 같은 한 번 쓰는 번호·ws-proxy 를 씀.
 - 권한은 MOAVI 역할을 따름: k8s.manage → ClusterRole admin, 아니면 view. 둘 다 노드·네임스페이스·PV·저장소 종류·CRD 는 읽기만(moavi-kubectl-cluster-read).
 - k8s.exec·파드 접속 켬·조회 전용 아님일 때만 (kubectl exec 로 파드 접속 끔을 우회하지 않게). restricted 파드 보안, 4시간 뒤 스스로 끝남, 열고 닫음은 감사 기록.
+
+### 실제 클러스터 확인 (2026-12-18, 205 · wizard-test, 화면 sha-7634badeb4b9)
+
+- 데이터 옮기기: Loki(logging/storage-loki-0, 10Gi)를 local-path → proxmox-local-lvm 로 옮김. 멈추기·복사·바꿔 끼우기·다시 켜기 모두 성공, 약 1분 30초. loki-0 2/2 Running, 재시작 0. 예전 디스크는 '옮기고 남겨 둔 예전 디스크' 에 남음.
+- 화면만 확인(읽기): 모든 클러스터에서 찾기(loki → 9개), 클러스터 비교(차이 31개), 네임스페이스 구성원 창, 노드 VM 백업(노드 VM 3대 모두 백업 작업 없음으로 정확히 표시), 이미지 저장소(비어 있음), kubectl(파드 접속 꺼짐 안내).
+- 아직 실제로 해 보지 않은 것: 구성원 더하기, 저장소 로그인 추가, kubectl 열기, 정책·자동 복구·외부 주소·CIS 점검 적용.
