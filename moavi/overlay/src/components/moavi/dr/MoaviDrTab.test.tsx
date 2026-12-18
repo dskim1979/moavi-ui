@@ -121,10 +121,11 @@ describe('MoaviDrTab', () => {
       activity: [{ timestamp: ago(30), type: 'sync', severity: 'success', message: 'erp-db: 복제 완료' }],
     }
     renderWithProviders(wrap())
-    expect(await screen.findByText(/재해 복구 토폴로지|Disaster recovery topology/)).toBeInTheDocument()
-    expect(screen.getAllByText('vcenter-01').length).toBeGreaterThan(0)
-    // VMware 에서 Proxmox 로 — 사이트 카드에 플랫폼 로고·이름
-    expect(screen.getAllByTestId('dr-site-platform').map(e => e.textContent)).toEqual(['VMware vSphere', 'Proxmox VE'])
+    // 사이트 복구 구성도 — VMware 에서 Proxmox 로 (위치가 없으면 연결 이름이 제목)
+    expect(await screen.findByTestId('drmap')).toBeInTheDocument()
+    expect(screen.getByTestId('drmap-site-a').textContent).toBe('vcenter-01')
+    expect(screen.getAllByText(/VMware vSphere/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Proxmox VE/).length).toBeGreaterThan(0)
     expect(screen.getByText('erp-db: 복제 완료')).toBeInTheDocument()
     data.dashboard = null
   })

@@ -123,16 +123,23 @@ async function srmDashboard(prisma: any, raws: any[], replicas: ReplicaSummary[]
   // 대상 저장소 종류 (토폴로지의 저장소 그림) · 사이트 이름과 노드 수
   const storageType = new Map<string, string>()
   const pveNodes = new Map<string, number>()
+  // 사이트 복구 구성도(MoaviDrMap): 대상 저장소 사용률(노드/저장소) · 대상 API 응답 시간(ms, /nodes 한 번 걸린 시간)
+  const storeUse = new Map<string, number>()
+  const latency: Record<string, number> = {}
   for (const cid of new Set(live.map(r => r.targetConnectionId))) {
     try {
       const conn = await getConnectionById(cid)
-      const [st, nodes] = await Promise.all([pveFetch<any[]>(conn as any, '/storage').catch(() => []), pveFetch<any[]>(conn as any, '/nodes').catch(() => [])])
+      const t0 = Date.now()
+      const nodes = await pveFetch<any[]>(conn as any, '/nodes').catch(() => null)
+      if (nodes) latency[cid] = Date.now() - t0
+      const [st, res] = await Promise.all([pveFetch<any[]>(conn as any, '/storage').catch(() => []), pveFetch<any[]>(conn as any, '/cluster/resources?type=storage').catch(() => [])])
       for (const x of st ?? []) storageType.set(`${cid}/${x.storage}`, String(x.type))
+      for (const x of res ?? []) if (Number(x.maxdisk) > 0) storeUse.set(`${cid}/${x.node}/${x.storage}`, (Number(x.disk) / Number(x.maxdisk)) * 100)
       pveNodes.set(cid, (nodes ?? []).length)
     } catch { /* 대상이 안 닿으면 그림만 기본 */ }
   }
   const ids = [...new Set(live.flatMap(r => [r.sourceConnectionId, r.targetConnectionId]))]
-  const conns: any[] = ids.length ? await prisma.connection.findMany({ where: { id: { in: ids } }, select: HV_CONN_SELECT }) : []
+  const conns: any[] = ids.length ? await prisma.connection.findMany({ where: { id: { in: ids } }, select: { ...HV_CONN_SELECT, locationLabel: true } }) : []
   const mon = new Map<string, any>()
   await mapLimited(conns.filter(c => c.type === 'vmware' || c.type === 'xcpng'), 4, async c => { mon.set(c.id, await hvMonitorOf(c).catch(() => null)) })
   const rawById = new Map(raws.map(j => [j.id, j]))
@@ -183,7 +190,23 @@ async function srmDashboard(prisma: any, raws: any[], replicas: ReplicaSummary[]
   const ages = protectedLive.map(r => r.rpo.ageSec).filter((x): x is number => typeof x === 'number')
   const totalSrcVms = sites.filter(s => s.role === 'primary').reduce((n, s) => n + s.vm_count, 0)
   const count = (st: string) => jobs.filter(j => j.status === st).length
+  // 구성도용: 연결 위치 · 주소, VM 마다 원본 데이터스토어와 대상 저장소(사용률)
+  const hostOf = (u: string) => { try { return new URL(u).hostname } catch { return '' } }
+  const map = {
+    sites: Object.fromEntries(conns.map(c => [c.id, { location: c.locationLabel ?? null, host: hostOf(String(c.baseUrl ?? '')), hosts: mon.get(c.id)?.hosts?.length ?? null }])),
+    stores: Object.fromEntries(live.map(r => {
+      const m = mon.get(r.sourceConnectionId)
+      const vm = m?.vms?.find((v: any) => v.mor === r.sourceVmId)
+      const source = (vm?.datastores ?? []).map((mor: string) => m.datastores.find((d: any) => d.mor === mor)).filter(Boolean)
+        .map((d: any) => ({ name: d.name, type: d.type, usedPct: d.capacity > 0 ? ((d.capacity - d.free) / d.capacity) * 100 : null }))
+      const target = (r.storages.length ? r.storages : [r.targetStorage]).filter(Boolean)
+        .map(id => ({ name: id, type: storageType.get(`${r.targetConnectionId}/${id}`) ?? '', usedPct: storeUse.get(`${r.targetConnectionId}/${r.targetNode}/${id}`) ?? null }))
+      return [r.id, { source, target }]
+    })),
+    latencyMs: latency,
+  }
   return {
+    map,
     sites, jobs, connectivity: sites.some(s => s.status === 'offline') ? 'degraded' : 'connected',
     kpis: {
       protected_vms: protectedLive.length, unprotected_vms: Math.max(0, totalSrcVms - live.length),

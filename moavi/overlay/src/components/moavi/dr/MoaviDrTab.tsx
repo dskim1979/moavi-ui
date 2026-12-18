@@ -18,7 +18,9 @@ import {
 import { useLocale } from 'next-intl'
 
 import { useToast } from '@/contexts/ToastContext'
-import MoaviDrTopology from '@/components/moavi/enterprise/MoaviDrTopology'
+import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
+import MoaviDrMap from '@/components/moavi/enterprise/MoaviDrMap'
+import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 import { ReplicaDialog } from '@/components/moavi/vmware/MoaviVmwareReplica'
 import { describeDrillSchedule, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
@@ -83,7 +85,7 @@ type Test = {
   createdBy: string | null; error: string | null; lastLog: { at: string; level: string; msg: string } | null
 }
 type DrillRec = { id: string; groupId: string; groupName: string; trigger: string; state: string; startedAt: string; finishedAt: string | null; results: any[]; error: string | null }
-type Dashboard = { sites: any[]; jobs: any[]; connectivity: 'connected' | 'degraded' | 'disconnected'; kpis: any; summary: any; activity: any[] }
+type Dashboard = { sites: any[]; jobs: any[]; connectivity: 'connected' | 'degraded' | 'disconnected'; kpis: any; summary: any; activity: any[]; map?: any }
 type Source = { id: string; name: string; type: string; ok: boolean; error?: string; vms: { mor: string; name: string; power: string | null }[] }
 type Data = {
   licensed: boolean; groups: Group[]; replicas: Replica[]; tests: Test[]; drills: DrillRec[]; dashboard: Dashboard | null
@@ -1203,6 +1205,10 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const k = d.kpis
   const dash = d.dashboard && d.dashboard.sites.length > 0 ? d.dashboard : null
   const disabled = !d.licensed
+  const mapModels = dash ? vmwareMapModels({
+    groups: d.groups, replicas: d.replicas, sites: dash.sites, map: dash.map, ko, ungroupedName: L.ungrouped,
+    onOpenGroup: id => { const g = d.groups.find(x => x.id === id); if (g && !disabled) setGroupEdit({ open: true, group: g }) },
+  }) : []
   const liveTests = d.tests.filter(t => t.state !== 'removed')
 
   const replicaRow = (r: Replica | null, jobId: string, indent = false) => (
@@ -1228,8 +1234,13 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       {/* 기존 사이트 복구(SRM) 대시보드와 같은 구성: 재해 복구 토폴로지 + 수치 띠 → 보호 상태 · DR 훈련 → 최근 활동 */}
       {show('dashboard') && dash && (
         <>
-          <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
-            connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
+          {/* 사이트 복구 구성도 — 구성도 · 랙 보기 (원본 → Proxmox 연결 쌍마다 하나). 쌍이 없으면 예전 토폴로지 */}
+          {mapModels.length ? mapModels.map((m, i) => (
+            <MoaviDrMap key={`${m.a.name}-${m.b.name}-${i}`} model={m} footer={i === mapModels.length - 1 ? <MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} /> : undefined} />
+          )) : (
+            <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
+              connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
+          )}
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1.4fr)' } }}>
             <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />
             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0 }}>
