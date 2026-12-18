@@ -13,7 +13,7 @@ const MANAGED = "moavi.io/policy"
 const SETTING = "moavi.io/policy-setting"
 const PREFIX = "moavi-"
 /** 처음부터 빼 두는 네임스페이스: 쿠버네티스 자신과 노드를 다루는 드라이버들 */
-export const SYSTEM = ["kube-system", "kube-public", "kube-node-lease", "csi-proxmox", "metallb-system", "longhorn-system", "tigera-operator", "calico-system", "cilium-system", "cattle-system"]
+export const SYSTEM = ["kube-system", "kube-public", "kube-node-lease", "csi-proxmox", "metallb-system", "moavi-cis", "longhorn-system", "tigera-operator", "calico-system", "cilium-system", "cattle-system"]
 
 export type RuleId = "registries" | "noLatest" | "limits" | "privileged" | "label"
 export const RULE_IDS: RuleId[] = ["registries", "noLatest", "limits", "privileged", "label"]

@@ -16,6 +16,7 @@ import AppLogo from './AppLogo'
 import AppSetDialog from './AppSets'
 import { NamespacePick, useNamespaces } from './CorePanels'
 import { releaseState } from './helmText'
+import CisTab from './CisPanel'
 import type { PanelProps } from './MoaviKube'
 import { BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
 
@@ -78,7 +79,7 @@ const CHECK: Record<string, [string, string]> = {
   'no-limits': ['메모리 한도 없음', 'No memory limit'], 'latest-tag': ['버전이 정해지지 않은 이미지', 'Image without a fixed version'], 'writable-root': ['파일 시스템 쓰기 가능', 'Writable root file system'],
 }
 
-export function SecurityPanel({ cluster, go }: PanelProps) {
+export function SecurityPanel({ cluster, go, canManage }: PanelProps) {
   const t = useT()
   const [tab, setTab] = useState('audit')
   const [check, setCheck] = useState('')
@@ -94,12 +95,13 @@ export function SecurityPanel({ cluster, go }: PanelProps) {
 
   return (
     <Box>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 4 }}><Tab value='audit' label={t('설정 점검', 'Configuration')} /><Tab value='vulns' label={t('취약점', 'Vulnerabilities')} /><Tab value='rbac' label={t('누가 무엇을', 'Who can do what')} /><Tab value='certs' label={t('인증서', 'Certificates')} /></Tabs>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 4 }}><Tab value='audit' label={t('설정 점검', 'Configuration')} /><Tab value='vulns' label={t('취약점', 'Vulnerabilities')} /><Tab value='rbac' label={t('누가 무엇을', 'Who can do what')} /><Tab value='certs' label={t('인증서', 'Certificates')} /><Tab value='cis' label={t('CIS 노드 점검', 'CIS node check')} /></Tabs>
+      {tab === 'cis' && <CisTab clusterId={cluster.id} canManage={!!canManage} />}
       <Loading on={audit.isLoading || vulns.isLoading || certs.isLoading} />
       <Problem error={tab === 'vulns' ? vulns.error : tab === 'certs' ? certs.error : audit.error} />
       {tab === 'audit' && audit.data && (
         <>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>{t('파드 보안 표준과 NSA/CISA 강화 지침 가운데 API 로 확인할 수 있는 항목입니다. 노드 안의 파일 설정(CIS 노드 점검)은 포함하지 않습니다.', 'The items of the Pod Security Standards and the NSA/CISA guide that the API can show. File settings inside the nodes (the CIS node checks) are not included.')}</Typography>
+          <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>{t('파드 보안 표준과 NSA/CISA 강화 지침 가운데 API 로 확인할 수 있는 항목입니다. 노드 안의 파일 설정은 CIS 노드 점검 탭에서 봅니다.', 'The items of the Pod Security Standards and the NSA/CISA guide that the API can show. File settings inside the nodes are on the CIS node check tab.')}</Typography>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 4 }}><Chip label={`${t('전체', 'All')} ${audit.data.total}`} color={check ? 'default' : 'primary'} onClick={() => setCheck('')} />{[...counts].map(([c, n]) => <Chip key={c} label={`${t(...CHECK[c])} ${n}`} color={check === c ? 'primary' : 'default'} onClick={() => setCheck(c)} />)}</Box>
           <Rows rows={findings.filter(f => !check || f.check === check)} keyOf={(_, i) => String(i)} empty={t('걸린 항목이 없습니다.', 'Nothing was found.')} onPick={r => { const [kind, name] = r.target.split('/'); go('resources', { kind, name, ...(r.namespace && kind !== 'Namespace' ? { ns: r.namespace } : {}) }) }}
             columns={[{ head: t('위험', 'Severity'), cell: sev }, { head: t('항목', 'Check'), cell: r => t(...CHECK[r.check]) }, { head: t('대상', 'Object'), cell: r => `${r.namespace ? `${r.namespace}/` : ''}${r.target}` }, { head: t('내용', 'Detail'), cell: r => r.detail }]} />

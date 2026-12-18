@@ -1,0 +1,27 @@
+// MOAVI 쿠버네티스 CIS 노드 점검 — kube-bench 결과 읽기, 노드마다 돌릴 Job
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("./client", () => ({ kube: vi.fn(), kubeList: vi.fn(), KubeError: class extends Error {} }))
+
+import { CIS_IMAGE, cisJob, parseBench } from "./cis"
+
+const out = `some log line
+{"Controls":[{"id":"1","tests":[{"section":"1.1","results":[{"test_number":"1.1.1","test_desc":"API server pod file permissions","status":"PASS"},{"test_number":"1.1.2","test_desc":"Ownership","status":"FAIL","remediation":"chown root:root x","scored":true},{"test_number":"1.2.1","test_desc":"Anonymous auth","status":"WARN","remediation":"check"}]}]}],"Totals":{"total_pass":40,"total_fail":1,"total_warn":1}}`
+
+describe("cis", () => {
+  it("keeps what needs fixing and the totals", () => {
+    expect(parseBench(out)).toEqual({ pass: 40, fail: 1, warn: 1, items: [{ id: "1.1.2", text: "Ownership", status: "FAIL", fix: "chown root:root x", scored: true }, { id: "1.2.1", text: "Anonymous auth", status: "WARN", fix: "check", scored: false }] })
+    expect(parseBench("no json here")).toBeNull()
+  })
+  it("runs read-only on one node, with the k3s benchmark, and cleans up after itself", () => {
+    const j = cisJob("w1", false, true)
+    const spec = j.spec.template.spec
+    expect(spec.nodeName).toBe("w1")
+    expect(spec.containers[0].image).toBe(CIS_IMAGE)
+    expect(spec.containers[0].args).toEqual(["run", "--json", "--benchmark", "k3s-cis-1.11", "--targets", "node"])
+    expect(spec.containers[0].volumeMounts.every(m => m.readOnly)).toBe(true)
+    expect(j.spec.ttlSecondsAfterFinished).toBe(7 * 86400)
+    expect(cisJob("s1", true, false).spec.template.spec.containers[0].args).toEqual(["run", "--json"])
+  })
+})
