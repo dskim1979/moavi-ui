@@ -9,11 +9,11 @@ import { execFileSync } from "node:child_process"
 import { CIS_IMAGE, cisJob, JOURNAL_SHIM, parseBench } from "./cis"
 
 const out = `some log line
-{"Controls":[{"id":"1","tests":[{"section":"1.1","results":[{"test_number":"1.1.1","test_desc":"API server pod file permissions","status":"PASS"},{"test_number":"1.1.2","test_desc":"Ownership","status":"FAIL","remediation":"chown root:root x","scored":true},{"test_number":"1.2.1","test_desc":"Anonymous auth","status":"WARN","remediation":"check"}]}]}],"Totals":{"total_pass":40,"total_fail":1,"total_warn":1}}`
+{"Controls":[{"id":"1","tests":[{"section":"1.1","results":[{"test_number":"1.1.1","test_desc":"API server pod file permissions","status":"PASS"},{"test_number":"1.1.2","test_desc":"Ownership","status":"FAIL","remediation":"chown root:root x","scored":true,"actual_value":"permissions=644"},{"test_number":"1.2.1","test_desc":"Anonymous auth","status":"WARN","remediation":"check"}]}]}],"Totals":{"total_pass":40,"total_fail":1,"total_warn":1}}`
 
 describe("cis", () => {
   it("keeps what needs fixing and the totals", () => {
-    expect(parseBench(out)).toEqual({ pass: 40, fail: 1, warn: 1, items: [{ id: "1.1.2", text: "Ownership", status: "FAIL", fix: "chown root:root x", scored: true }, { id: "1.2.1", text: "Anonymous auth", status: "WARN", fix: "check", scored: false }] })
+    expect(parseBench(out)).toEqual({ pass: 40, fail: 1, warn: 1, items: [{ id: "1.1.2", text: "Ownership", status: "FAIL", fix: "chown root:root x", scored: true, actual: "permissions=644" }, { id: "1.2.1", text: "Anonymous auth", status: "WARN", fix: "check", scored: false }] })
     expect(parseBench("no json here")).toBeNull()
   })
   it("runs read-only on one node, with the k3s benchmark, and cleans up after itself", () => {
@@ -33,7 +33,10 @@ describe("cis", () => {
     expect(at("/var/lib/cni")?.readOnly).toBe(true)
     expect(at("/usr/local/sbin")).toBeTruthy()
     expect(spec.volumes.find(v => v.name === "tools")).toEqual({ name: "tools", configMap: { name: "moavi-cis-tools", defaultMode: 0o755 } })
-    expect(JOURNAL_SHIM).toContain('exec chroot /host "$b" "$@"')
+    expect(JOURNAL_SHIM).toContain('chroot /host "$b" "$@"')
     execFileSync("sh", ["-n", "-c", JOURNAL_SHIM])
+    // 줄 끝의 " 만 뗌: --read-only-port=0" → --read-only-port=0
+    const sed = JOURNAL_SHIM.match(/sed -e '([^']+)'/)![1]
+    expect(execFileSync("sed", ["-e", sed], { input: 'level=info msg="Running kubelet --a=1 --read-only-port=0"\nplain line\n' }).toString()).toBe('level=info msg="Running kubelet --a=1 --read-only-port=0\nplain line\n')
   })
 })

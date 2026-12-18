@@ -17,6 +17,8 @@ export const SYSTEM_NS = /^(kube-system|kube-public|kube-node-lease)$/
 export function auditPods(pods: any[]): Finding[] {
   const seen = new Map<string, Finding>()
   for (const p of pods) {
+    // MOAVI 가 돌린 CIS 점검(노드 파일을 읽기 전용으로 봄)은 일부러 노드를 보는 것이라 빼 둠
+    if (p.metadata?.labels?.["moavi.io/cis"]) continue
     const owner = podOwner(p) ?? { kind: "Pod", name: p.metadata.name }
     const s = p.spec ?? {}
     const pod = s.securityContext ?? {}

@@ -15,8 +15,13 @@ import { api, ApiError, BASE, Confirm, explain, Loading, Rows, State, useAgo, us
 
 /** 같은 항목을 노드별로 묶음 */
 const grouped = (v: CisView) => {
-  const m = new Map<string, CisItem & { nodes: string[] }>()
-  for (const n of v.nodes) for (const i of n.items) { const x = m.get(`${i.id}|${i.status}`); if (x) x.nodes.push(n.node); else m.set(`${i.id}|${i.status}`, { ...i, nodes: [n.node] }) }
+  const m = new Map<string, CisItem & { nodes: string[]; actuals: { node: string; value: string }[] }>()
+  for (const n of v.nodes) for (const i of n.items) {
+    const x = m.get(`${i.id}|${i.status}`) ?? { ...i, nodes: [], actuals: [] }
+    x.nodes.push(n.node)
+    if (i.actual) x.actuals.push({ node: n.node, value: i.actual })
+    m.set(`${i.id}|${i.status}`, x)
+  }
 
   return [...m.values()].sort((a, b) => (a.status === b.status ? a.id.localeCompare(b.id, undefined, { numeric: true }) : a.status === 'FAIL' ? -1 : 1))
 }
@@ -27,7 +32,7 @@ export default function CisTab({ clusterId, canManage }: { clusterId: string; ca
   const url = `${BASE}/${clusterId}/cis`
   const { data: d, error, isLoading, mutate } = useSWR<CisView, ApiError>(url, (u: string) => api<CisView>(u), { revalidateOnFocus: false, shouldRetryOnError: false, refreshInterval: x => (x?.running ? 5000 : 0) })
   const [ask, setAsk] = useState(false)
-  const [pick, setPick] = useState<(CisItem & { nodes: string[] }) | null>(null)
+  const [pick, setPick] = useState<(CisItem & { nodes: string[]; actuals: { node: string; value: string }[] }) | null>(null)
   const [only, setOnly] = useState<'' | 'FAIL' | 'WARN'>('')
   const rows = d ? grouped(d) : []
 
@@ -66,6 +71,10 @@ export default function CisTab({ clusterId, canManage }: { clusterId: string; ca
         <AppDialogTitle onClose={() => setPick(null)}>{`${pick.id} ${pick.text}`}</AppDialogTitle>
         <DialogContent>
           <Typography variant='body2' sx={{ mb: 2 }}>{t(`노드: ${pick.nodes.join(', ')}`, `Nodes: ${pick.nodes.join(', ')}`)}</Typography>
+          {!!pick.actuals.length && <>
+            <Typography variant='subtitle2' sx={{ mb: 1 }}>{t('점검 도구가 본 실제 값', 'What the check saw')}</Typography>
+            <Box component='pre' sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 12, m: 0, mb: 3, p: 3, bgcolor: 'action.hover', borderRadius: 1 }}>{pick.actuals.map((a: { node: string; value: string }) => `${a.node}: ${a.value}`).join('\n')}</Box>
+          </>}
           <Typography variant='subtitle2' sx={{ mb: 1 }}>{t('고치는 방법', 'How to fix')}</Typography>
           <Box component='pre' sx={{ whiteSpace: 'pre-wrap', fontSize: 13, m: 0, p: 3, bgcolor: 'action.hover', borderRadius: 1 }}>{pick.fix || '—'}</Box>
         </DialogContent>

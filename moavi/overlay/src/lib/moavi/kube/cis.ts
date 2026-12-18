@@ -13,16 +13,17 @@ const LABEL = "moavi.io/cis"
 const K3S_BENCHMARK = "k3s-cis-1.11"
 const missing = (e: unknown) => { if (e instanceof KubeError && e.status === 404) return null; throw e }
 
-export interface CisItem { id: string; text: string; status: "FAIL" | "WARN"; fix: string; scored: boolean }
+export interface CisItem { id: string; text: string; status: "FAIL" | "WARN"; fix: string; scored: boolean; actual?: string }
 export interface CisNode { node: string; role: "server" | "worker"; state: "running" | "done" | "failed"; at: string; why?: string; pass: number; fail: number; warn: number; items: CisItem[] }
 export interface CisView { benchmark: string; nodes: CisNode[]; running: boolean }
 
 const jobName = (node: string) => `moavi-cis-${createHash("sha256").update(node).digest("hex").slice(0, 10)}`
 const isServer = (n: any) => Object.keys(n.metadata?.labels ?? {}).some(l => l === "node-role.kubernetes.io/control-plane" || l === "node-role.kubernetes.io/master")
 /** kube-bench 이미지에는 journalctl 이 없음: k3s 는 API 서버·스케줄러 설정을 저널에만 남기므로, 노드의 journalctl 을 읽기 전용 /host 로 실행 */
+//  k3s 는 설정 줄을 msg="Running kubelet --a=1 --b=0" 처럼 남겨 마지막 값에 " 가 붙음 (0" 로 읽혀 틀린 실패가 남) → 줄 끝의 " 를 뗌
 export const JOURNAL_SHIM = `#!/bin/sh
 for b in /usr/bin/journalctl /bin/journalctl; do
-  if [ -x "/host$b" ]; then exec chroot /host "$b" "$@"; fi
+  if [ -x "/host$b" ]; then chroot /host "$b" "$@" | sed -e 's/"$//'; exit 0; fi
 done
 echo "journalctl not found on the node" >&2
 exit 1
@@ -38,7 +39,7 @@ export function parseBench(out: string): { pass: number; fail: number; warn: num
   try { j = JSON.parse(line) } catch { return null }
   const items: CisItem[] = []
   for (const c of j.Controls ?? []) for (const t of c.tests ?? []) for (const r of t.results ?? []) {
-    if (r.status === "FAIL" || r.status === "WARN") items.push({ id: String(r.test_number ?? ""), text: String(r.test_desc ?? ""), status: r.status, fix: String(r.remediation ?? "").slice(0, 1500), scored: !!r.scored })
+    if (r.status === "FAIL" || r.status === "WARN") items.push({ id: String(r.test_number ?? ""), text: String(r.test_desc ?? ""), status: r.status, fix: String(r.remediation ?? "").slice(0, 1500), scored: !!r.scored, ...(r.actual_value ? { actual: String(r.actual_value).slice(0, 600) } : {}) })
   }
   const t = j.Totals ?? {}
 

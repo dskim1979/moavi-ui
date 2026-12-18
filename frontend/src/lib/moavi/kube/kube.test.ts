@@ -97,3 +97,8 @@ describe("manifests", () => {
 })
 
 it("posture finds a privileged pod", () => expect(auditPods([pod("p", "n", undefined, { containers: [{ name: "c", image: "nginx", securityContext: { privileged: true } }] })]).map(f => f.check)).toEqual(expect.arrayContaining(["privileged", "latest-tag", "no-limits"])))
+it("posture leaves out the CIS check pods MOAVI runs on purpose", () => {
+  const p = { metadata: { name: "moavi-cis-x", namespace: "moavi-cis", labels: { "moavi.io/cis": "true" } }, spec: { hostPID: true, volumes: [{ name: "h", hostPath: { path: "/" } }], containers: [{ name: "kube-bench", image: "aquasec/kube-bench:v0.17.0" }] } }
+  expect(auditPods([p])).toEqual([])
+  expect(auditPods([{ ...p, metadata: { ...p.metadata, labels: {} } }]).some(f => f.check === "host-namespace")).toBe(true)
+})
