@@ -5,7 +5,7 @@
 //  - 1.2.27~1.2.28: etcd 에 저장하는 Secret 암호화 (k3s secrets-encryption, AES-CBC)
 //  - 4.2.12~4.2.14: 모든 노드의 kubelet — 강한 TLS 암호 방식만, 파드당 프로세스 수 상한(4096), 기본 seccomp(RuntimeDefault)
 //    새로 만들어지는 파드부터 적용 (이미 도는 파드는 그대로)
-//  - 5.2.1: 파드 보안 기본 수준 (k3s pod-security-admission-config-file). 수준을 정하지 않은 네임스페이스에
+//  - 5.2.1: 파드 보안 기본 수준 (k3s 강화 지침대로 kube-apiserver 의 admission-control-config-file. pod-security-admission-config-file 은 RKE2 설정이라 k3s 는 조용히 무시함). 수준을 정하지 않은 네임스페이스에
 //    baseline 위반을 경고(kubectl 에 보임)·감사 로그로만 남기고 막지는 않음 — 이미 도는 앱이 멈추지 않게.
 //    막으려면 네임스페이스마다 enforce 라벨로 (설정 점검 '파드 보안 수준 미설정' 이 알려 줌)
 //  새로 만드는 클러스터는 처음부터 이 값으로 만들고(plan.ts), 이미 만든 클러스터는 관리 작업 harden (care.ts)
@@ -23,6 +23,7 @@ export const PSA_FILE = "/var/lib/rancher/k3s/server/moavi-psa.yaml"
 export const HARDEN_ARGS = [
   "service-account-extend-token-expiration=false",
   `audit-log-path=${LOGS}/audit.log`, `audit-policy-file=${POLICY}`, "audit-log-maxage=30", "audit-log-maxbackup=10", "audit-log-maxsize=100",
+  `admission-control-config-file=${PSA_FILE}`,
 ]
 /** 모든 노드의 kubelet 에 더하는 값 (CIS 4.2.12 의 권장 암호 방식 목록) */
 export const KUBELET_ARGS = [
@@ -74,7 +75,6 @@ ${PSA_CONFIG}MOAVI_EOF
 const dropIn = `kube-apiserver-arg+:
 ${HARDEN_ARGS.map(a => `  - "${a}"`).join("\n")}
 secrets-encryption: true
-pod-security-admission-config-file: ${PSA_FILE}
 `
 /** 관리 노드마다: 설정을 덧붙이고(다른 설정은 그대로) 다시 시작. 여러 번 해도 같음 */
 export const HARDEN_SCRIPT = `set -euo pipefail

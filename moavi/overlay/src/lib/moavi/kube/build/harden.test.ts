@@ -24,9 +24,8 @@ describe("security defaults MOAVI puts on the management nodes", () => {
     expect(KUBELET_ARGS[0]).not.toMatch(/CBC|RC4|3DES/)
     expect(yaml.load(policy)).toEqual({ apiVersion: "audit.k8s.io/v1", kind: "Policy", omitStages: ["RequestReceived"], rules: [{ level: "Metadata" }] })
     expect(yaml.load(dropIn)).toEqual({
-      "kube-apiserver-arg+": ["service-account-extend-token-expiration=false", "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log", "audit-policy-file=/var/lib/rancher/k3s/server/moavi-audit.yaml", "audit-log-maxage=30", "audit-log-maxbackup=10", "audit-log-maxsize=100"],
+      "kube-apiserver-arg+": ["service-account-extend-token-expiration=false", "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log", "audit-policy-file=/var/lib/rancher/k3s/server/moavi-audit.yaml", "audit-log-maxage=30", "audit-log-maxbackup=10", "audit-log-maxsize=100", "admission-control-config-file=/var/lib/rancher/k3s/server/moavi-psa.yaml"],
       "secrets-encryption": true,
-      "pod-security-admission-config-file": "/var/lib/rancher/k3s/server/moavi-psa.yaml",
     })
     expect(HARDEN_SCRIPT.indexOf("moavi-audit.yaml")).toBeLessThan(HARDEN_SCRIPT.indexOf("systemctl restart k3s"))
     expect(AUDIT_FILES).toContain("mkdir -p -m 700 /var/lib/rancher/k3s/server/logs")
