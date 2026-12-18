@@ -212,11 +212,11 @@ function GroupTip({ g, L, pal }: { g: MapGroup; L: Text; pal: Pal }) {
     <Box sx={{ minWidth: 230, maxWidth: 320 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
         <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[st] }} />
-        <Typography sx={{ fontWeight: 600, fontSize: '0.8rem' }}>{g.name}</Typography>
-        <Typography sx={{ ml: 'auto', fontSize: '0.72rem', opacity: 0.75 }}>{L.vms(g.vms.length)} · {L.state[st]}</Typography>
+        <Typography sx={{ fontWeight: 600, fontSize: '13.5px' }}>{g.name}</Typography>
+        <Typography sx={{ ml: 'auto', fontSize: '12px', opacity: 0.75 }}>{L.vms(g.vms.length)} · {L.state[st]}</Typography>
       </Box>
       {g.vms.slice(0, MAX).map(v => (
-        <Box key={v.id} sx={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto auto', gap: 1, alignItems: 'center', py: 0.3, borderTop: '1px solid', borderColor: alpha('#fff', 0.08), fontSize: '0.74rem' }}>
+        <Box key={v.id} sx={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto auto', gap: 1, alignItems: 'center', py: 0.3, borderTop: '1px solid', borderColor: alpha('#fff', 0.08), fontSize: '12.5px' }}>
           <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[v.state] }} />
           <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</Box>
           <Box component='span' sx={{ opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{gb(v.bytes)}</Box>
@@ -225,7 +225,7 @@ function GroupTip({ g, L, pal }: { g: MapGroup; L: Text; pal: Pal }) {
           </Box>
         </Box>
       ))}
-      {g.vms.length > MAX && <Typography sx={{ fontSize: '0.72rem', opacity: 0.7, pt: 0.3 }}>{L.andMore(g.vms.length - MAX)}</Typography>}
+      {g.vms.length > MAX && <Typography sx={{ fontSize: '12px', opacity: 0.7, pt: 0.3 }}>{L.andMore(g.vms.length - MAX)}</Typography>}
     </Box>
   )
 }
@@ -267,42 +267,42 @@ function GroupCard({ g, mine, many, L, pal }: { g: MapGroup; mine: boolean; many
   const st = groupState(g)
   const late = st === 'bad' || st === 'warn'
   const card = mine ? (
-    <Box data-testid={`drmap-group-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.6, p: 1.1, borderRadius: 1.5, border: '1px solid', borderColor: alpha(pal.text, 0.14), bgcolor: alpha(pal.site, pal.dark ? 0.1 : 0.05), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
+    <Box data-testid={`drmap-group-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, p: 1.4, borderRadius: 1.5, border: '1px solid', borderColor: alpha(pal.text, 0.14), bgcolor: alpha(pal.site, pal.dark ? 0.1 : 0.05), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
         <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[st], flexShrink: 0 }} />
-        <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.8rem', minWidth: 0 }}>{g.name}</Typography>
-        <Box component='span' sx={{ ml: 'auto', flexShrink: 0, fontSize: '0.66rem', px: 0.75, borderRadius: 0.75, border: '1px solid', borderColor: alpha(pal.site, 0.5), bgcolor: alpha(pal.site, 0.22), color: pal.dark ? '#cfe0ff' : pal.site }}>{L.running}</Box>
+        <Typography noWrap sx={{ fontWeight: 600, fontSize: '13.5px', minWidth: 0 }}>{g.name}</Typography>
+        <Box component='span' sx={{ ml: 'auto', flexShrink: 0, fontSize: '11px', px: 0.75, borderRadius: 0.75, border: '1px solid', borderColor: alpha(pal.site, 0.5), bgcolor: alpha(pal.site, 0.22), color: pal.dark ? '#cfe0ff' : pal.site }}>{L.running}</Box>
       </Box>
       {many ? (
         <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '2px' }}>
             {g.vms.slice(0, 60).map(v => <Box key={v.id} sx={{ width: 7, height: 7, borderRadius: '1.5px', bgcolor: pal.state[v.state] }} />)}
           </Box>
-          <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>
             {L.vms(g.vms.length)}{st !== 'ok' && <Box component='b' sx={{ color: pal.state[st], fontWeight: 600 }}>{` · ${L.state[st]} ${g.vms.filter(v => v.state === st).length}`}</Box>}
           </Typography>
         </>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
           {g.vms.slice(0, 6).map(v => (
-            <Typography key={v.id} noWrap sx={{ fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Typography key={v.id} noWrap sx={{ fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: 0.75 }}>
               <Box component='span' sx={{ width: 5, height: 5, borderRadius: '1px', bgcolor: v.state === 'ok' ? 'text.secondary' : pal.state[v.state], flexShrink: 0 }} />{v.name}
             </Typography>
           ))}
-          {g.vms.length > 6 && <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{L.andMore(g.vms.length - 6)}</Typography>}
+          {g.vms.length > 6 && <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.andMore(g.vms.length - 6)}</Typography>}
         </Box>
       )}
     </Box>
   ) : (
-    <Box data-testid={`drmap-standby-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.4, p: 1.1, borderRadius: 1.5, border: '1px dashed', borderColor: alpha(pal.text, 0.22), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
+    <Box data-testid={`drmap-standby-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.4, borderRadius: 1.5, border: '1px dashed', borderColor: alpha(pal.text, 0.22), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <Typography noWrap sx={{ fontSize: '0.8rem', color: 'text.secondary', minWidth: 0 }}>{g.name}</Typography>
-        <Box component='span' sx={{ ml: 'auto', flexShrink: 0, fontSize: '0.66rem', px: 0.75, borderRadius: 0.75, border: '1px solid', borderColor: 'divider', color: 'text.secondary' }}>{L.standby}</Box>
+        <Typography noWrap sx={{ fontSize: '13.5px', color: 'text.secondary', minWidth: 0 }}>{g.name}</Typography>
+        <Box component='span' sx={{ ml: 'auto', flexShrink: 0, fontSize: '11px', px: 0.75, borderRadius: 0.75, border: '1px solid', borderColor: 'divider', color: 'text.secondary' }}>{L.standby}</Box>
       </Box>
-      <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>
         {L.replicas(g.vms.length)} · <Box component='span' sx={{ color: late ? pal.state[st] : 'inherit', fontWeight: late ? 600 : 400 }}>{st === 'sync' ? L.receiving : agoText(g.lastSyncAt, L)}</Box>
       </Typography>
-      <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.failoverHere}</Typography>
+      <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.failoverHere}</Typography>
     </Box>
   )
   return <Tip g={g} L={L} pal={pal}>{card}</Tip>
@@ -314,27 +314,27 @@ function SitePanel({ s, side, groups, many, L, pal }: { s: MapSite; side: MapSid
     <Box component='section' sx={{ border: '1px solid', borderColor: alpha(pal.site, 0.45), borderRadius: 2.5, bgcolor: 'background.paper', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 1.75, py: 1.25, bgcolor: alpha(pal.site, pal.dark ? 0.13 : 0.06), borderBottom: '1px solid', borderColor: alpha(pal.site, 0.45), minWidth: 0 }}>
         <Box component='i' className={side === 'a' ? 'ri-cloud-line' : 'ri-server-line'} sx={{ color: pal.site, fontSize: 16, alignSelf: 'center' }} aria-hidden='true' />
-        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }} data-testid={`drmap-site-${side}`}>{siteTitle(s)}</Typography>
-        <Typography noWrap sx={{ fontSize: '0.8rem', color: 'text.secondary', minWidth: 0 }}>{s.location?.trim() ? `${s.product} · ${s.name}` : s.product}</Typography>
-        <Typography noWrap sx={{ ml: 'auto', fontSize: '0.72rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{side === 'a' ? L.siteA : L.siteB}{s.host ? ` · ${s.host}` : ''}</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: '15.5px' }} data-testid={`drmap-site-${side}`}>{siteTitle(s)}</Typography>
+        <Typography noWrap sx={{ fontSize: '13.5px', color: 'text.secondary', minWidth: 0 }}>{s.location?.trim() ? `${s.product} · ${s.name}` : s.product}</Typography>
+        <Typography noWrap sx={{ ml: 'auto', fontSize: '12px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{side === 'a' ? L.siteA : L.siteB}{s.host ? ` · ${s.host}` : ''}</Typography>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mx: 1.75, mt: 1.5, px: 1.25, py: 0.75, border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
         <Box component='i' className='ri-settings-5-line' sx={{ fontSize: 14, color: 'text.secondary' }} aria-hidden='true' />
-        <Typography sx={{ fontSize: '0.78rem' }}>{L.engine}</Typography>
-        <Typography noWrap sx={{ ml: 'auto', fontSize: '0.74rem', color: 'text.secondary' }}>{s.engine}</Typography>
+        <Typography sx={{ fontSize: '13px' }}>{L.engine}</Typography>
+        <Typography noWrap sx={{ ml: 'auto', fontSize: '12.5px', color: 'text.secondary' }}>{s.engine}</Typography>
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 1, p: 1.75, flex: 1, alignContent: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 1.25, p: 1.75, flex: 1, alignContent: 'start' }}>
         {lists.mine.map(g => <GroupCard key={g.id} g={g} mine many={many} L={L} pal={pal} />)}
         {lists.other.map(g => <GroupCard key={g.id} g={g} mine={false} many={many} L={L} pal={pal} />)}
         {lists.hidden > 0 && (
           <Box sx={{ display: 'grid', placeItems: 'center', p: 1.1, borderRadius: 1.5, border: '1px dashed', borderColor: 'divider' }}>
-            <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>{L.more(lists.hidden, lists.hiddenAllOk)}</Typography>
+            <Typography sx={{ fontSize: '12.5px', color: 'text.secondary' }}>{L.more(lists.hidden, lists.hiddenAllOk)}</Typography>
           </Box>
         )}
       </Box>
       {s.facts.length > 0 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', px: 1.75, py: 1, borderTop: '1px solid', borderColor: 'divider', bgcolor: alpha(pal.text, 0.02) }}>
-          {s.facts.map(f => <Typography key={f} sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{f}</Typography>)}
+          {s.facts.map(f => <Typography key={f} sx={{ fontSize: '12px', color: 'text.secondary' }}>{f}</Typography>)}
         </Box>
       )}
     </Box>
@@ -347,14 +347,14 @@ function StorePanel({ stores, side, groups, many, L, pal }: { stores: MapStore[]
     <>
       {list.slice(0, lim).map(g => (
         <Tip key={g.id} g={g} L={L} pal={pal}>
-          <Box component='span' sx={{ fontSize: '0.72rem', px: 0.9, py: 0.2, borderRadius: 0.75, border: '1px solid', borderColor: 'divider', bgcolor: alpha(pal.text, 0.04) }}>
+          <Box component='span' sx={{ fontSize: '12px', px: 0.9, py: 0.2, borderRadius: 0.75, border: '1px solid', borderColor: 'divider', bgcolor: alpha(pal.text, 0.04) }}>
             {g.name}{many && <Box component='span' sx={{ color: 'text.secondary', ml: 0.5 }}>{g.vms.length}</Box>}
           </Box>
         </Tip>
       ))}
-      {list.length > lim && <Typography component='span' sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.others(list.length - lim)}</Typography>}
+      {list.length > lim && <Typography component='span' sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.others(list.length - lim)}</Typography>}
     </>
-  ) : <Typography component='span' sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.none}</Typography>
+  ) : <Typography component='span' sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.none}</Typography>
   const sorted = byUrgency(groups)
   return (
     <Box component='section' sx={{ border: '1px solid', borderColor: alpha(pal.store, 0.4), borderRadius: 2.5, bgcolor: pal.dark ? alpha('#000', 0.18) : alpha(pal.store, 0.03), overflow: 'hidden', minWidth: 0 }}>
@@ -362,26 +362,26 @@ function StorePanel({ stores, side, groups, many, L, pal }: { stores: MapStore[]
         {(stores.length ? stores : [{ name: L.none, usedPct: null }]).slice(0, 3).map(st => (
           <Box key={st.name} sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
             {st.engine ? <EngineGlyph engine={st.engine} size={15} /> : <Box component='i' className='ri-database-2-line' sx={{ color: pal.store, fontSize: 15 }} aria-hidden='true' />}
-            <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.84rem', minWidth: 0 }}>{st.name}</Typography>
+            <Typography noWrap sx={{ fontWeight: 600, fontSize: '14px', minWidth: 0 }}>{st.name}</Typography>
             {typeof st.usedPct === 'number' && (
               <>
-                <Box sx={{ flex: 1, minWidth: 40, height: 4, borderRadius: 2, bgcolor: 'divider', overflow: 'hidden' }}>
-                  <Box sx={{ width: `${Math.min(100, st.usedPct)}%`, height: '100%', bgcolor: st.usedPct > 90 ? pal.state.bad : alpha(pal.text, 0.45) }} />
+                <Box sx={{ flex: 1, minWidth: 40, maxWidth: 220, height: 4, borderRadius: 2, bgcolor: 'divider', overflow: 'hidden' }}>
+                  <Box sx={{ width: `${Math.min(100, st.usedPct)}%`, height: '100%', bgcolor: st.usedPct > 90 ? pal.state.warn : pal.store }} />
                 </Box>
-                <Typography sx={{ fontSize: '0.74rem', color: st.usedPct > 90 ? pal.state.bad : 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{L.used(Math.round(st.usedPct))}</Typography>
+                <Typography sx={{ fontSize: '12.5px', color: st.usedPct > 90 ? pal.state.warn : 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{L.used(Math.round(st.usedPct))}</Typography>
               </>
             )}
           </Box>
         ))}
-        {stores.length > 3 && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.others(stores.length - 3)}</Typography>}
+        {stores.length > 3 && <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.others(stores.length - 3)}</Typography>}
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25, p: 1.5 }}>
         <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.75 }}>{L.srcDisks}</Typography>
+          <Typography sx={{ fontSize: '12px', color: 'text.secondary', mb: 0.75 }}>{L.srcDisks}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>{names(sorted.filter(g => g.home === side))}</Box>
         </Box>
         <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1.5, p: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.75 }}>{L.received}</Typography>
+          <Typography sx={{ fontSize: '12px', color: 'text.secondary', mb: 0.75 }}>{L.received}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>{names(sorted.filter(g => g.home !== side))}</Box>
         </Box>
       </Box>
@@ -393,7 +393,7 @@ function Wire({ label, pal }: { label: string; pal: Pal }) {
   return (
     <Box sx={{ position: 'relative', height: 28, display: { xs: 'none', md: 'flex' }, justifyContent: 'center' }}>
       <Box sx={{ borderLeft: '1px dashed', borderColor: alpha(pal.store, 0.5), height: '100%' }} />
-      <Typography sx={{ position: 'absolute', left: 'calc(50% + 8px)', top: 6, fontSize: '0.7rem', color: 'text.secondary' }}>{label}</Typography>
+      <Typography sx={{ position: 'absolute', left: 'calc(50% + 8px)', top: 6, fontSize: '12px', color: 'text.secondary' }}>{label}</Typography>
     </Box>
   )
 }
@@ -404,12 +404,12 @@ function TopologyView({ m, many, L, pal }: { m: DrMapModel; many: boolean; L: Te
   const okN = sorted.length - shown.length
   const speed = [m.latencyMs ? L.latency(Math.round(m.latencyMs)) : null, m.bps ? rate(m.bps) : null].filter(Boolean).join(' · ')
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) minmax(150px,210px) minmax(0,1fr)' }, alignItems: 'stretch' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) minmax(180px,260px) minmax(0,1fr)' }, alignItems: 'stretch' }}>
       <SitePanel s={m.a} side='a' groups={m.groups} many={many} L={L} pal={pal} />
       <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', px: 1.25, py: { xs: 1.5, md: 0 } }}>
-        <Typography sx={{ fontSize: '0.72rem', textAlign: 'center' }}>{L.sync}</Typography>
+        <Typography sx={{ fontSize: '12px', textAlign: 'center' }}>{L.sync}</Typography>
         <LinkLine color={pal.sub} dir='both' dashed />
-        <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>{L.syncWhat}</Typography>
+        <Typography sx={{ fontSize: '11.5px', color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>{L.syncWhat}</Typography>
       </Box>
       <SitePanel s={m.b} side='b' groups={m.groups} many={many} L={L} pal={pal} />
       <Wire label={m.linkA} pal={pal} />
@@ -423,7 +423,7 @@ function TopologyView({ m, many, L, pal }: { m: DrMapModel; many: boolean; L: Te
           return (
             <Tip key={g.id} g={g} L={L} pal={pal}>
               <Box data-testid={`drmap-link-${g.id}`}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: '0.72rem', mb: '2px' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: '12px', mb: '2px' }}>
                   <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name} {g.home === 'a' ? '→' : '←'}</Box>
                   <Box component='span' sx={{ color: st === 'ok' ? 'text.secondary' : c, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{st === 'sync' ? L.state.sync : agoText(g.lastSyncAt, L)}</Box>
                 </Box>
@@ -434,15 +434,15 @@ function TopologyView({ m, many, L, pal }: { m: DrMapModel; many: boolean; L: Te
         })}
         {okN > 0 && (
           <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', mb: '2px', color: 'text.secondary' }}><span>{L.okN(okN)}</span></Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', mb: '2px', color: 'text.secondary' }}><span>{L.okN(okN)}</span></Box>
             <LinkLine color={pal.muted} dir='right' />
           </Box>
         )}
         {(m.method.length > 0 || speed) && (
           <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 1, textAlign: 'center' }}>
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 600 }}>{L.method}</Typography>
-            {m.method.map(x => <Typography key={x} sx={{ fontSize: '0.7rem', color: 'text.secondary', lineHeight: 1.6 }}>{x}</Typography>)}
-            {speed && <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{speed}</Typography>}
+            <Typography sx={{ fontSize: '12.5px', fontWeight: 600 }}>{L.method}</Typography>
+            {m.method.map(x => <Typography key={x} sx={{ fontSize: '12px', color: 'text.secondary', lineHeight: 1.6 }}>{x}</Typography>)}
+            {speed && <Typography sx={{ fontSize: '12px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{speed}</Typography>}
           </Box>
         )}
       </Box>
@@ -526,7 +526,7 @@ function RackView({ m, many, L, pal }: { m: DrMapModel; many: boolean; L: Text; 
   return (
     <Box sx={{ overflowX: 'auto' }}>
       <Box component='svg' viewBox={`0 0 ${W} ${H}`} role='img' aria-label={`${siteTitle(m.a)} → ${siteTitle(m.b)}`}
-        sx={{ display: 'block', width: '100%', minWidth: 720, height: 'auto', '@keyframes moaviMapFlow': { to: { strokeDashoffset: -14 } }, '& .mv': { animation: 'moaviMapFlow 0.9s linear infinite' }, '@media (prefers-reduced-motion: reduce)': { '& .mv': { animation: 'none' } } }}>
+        sx={{ display: 'block', width: '100%', maxWidth: 1100, mx: 'auto', minWidth: 720, height: 'auto', '@keyframes moaviMapFlow': { to: { strokeDashoffset: -14 } }, '& .mv': { animation: 'moaviMapFlow 0.9s linear infinite' }, '@media (prefers-reduced-motion: reduce)': { '& .mv': { animation: 'none' } } }}>
         {rack(ax, 'a')}
         {rack(bx, 'b')}
         <path d={`M${c1} ${ty} H${c2}`} stroke={frame.trunk} strokeWidth={many ? 22 : 18} strokeLinecap='round' />
@@ -595,7 +595,7 @@ export default function MoaviDrMap({ model, extra, footer }: MoaviDrMapProps) {
     <Box role='group' aria-label={L.viewLabel} sx={{ display: 'flex', border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden', flexShrink: 0 }}>
       {([['topology', L.viewTopo, 'ri-layout-grid-line'], ['rack', L.viewRack, 'ri-server-line']] as const).map(([v, label, icon], i) => (
         <ButtonBase key={v} onClick={() => choose(v)} aria-pressed={view === v} data-testid={`drmap-view-${v}`}
-          sx={{ gap: 0.75, px: 1.5, py: 0.6, fontSize: '0.78rem', color: view === v ? 'text.primary' : 'text.secondary', bgcolor: view === v ? alpha(pal.site, 0.22) : 'transparent', borderLeft: i ? '1px solid' : 0, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${pal.site}`, outlineOffset: -2 } }}>
+          sx={{ gap: 0.75, px: 1.5, py: 0.6, fontSize: '13px', color: view === v ? 'text.primary' : 'text.secondary', bgcolor: view === v ? alpha(pal.site, 0.22) : 'transparent', borderLeft: i ? '1px solid' : 0, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${pal.site}`, outlineOffset: -2 } }}>
           <i className={icon} style={{ fontSize: 15 }} aria-hidden='true' />{label}
         </ButtonBase>
       ))}
@@ -605,10 +605,10 @@ export default function MoaviDrMap({ model, extra, footer }: MoaviDrMapProps) {
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: { xs: 1.75, sm: 2.25 }, bgcolor: 'background.paper' }} data-testid='drmap'>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: c.bad ? pal.state.bad : c.warn ? pal.state.warn : 'text.primary' }} data-testid='drmap-summary'>
+        <Typography sx={{ fontWeight: 700, fontSize: '16px', color: c.bad ? pal.state.bad : c.warn ? pal.state.warn : 'text.primary' }} data-testid='drmap-summary'>
           {c.bad ? L.bad(c.bad) : c.warn ? L.warn(c.warn) : L.allOk}
         </Typography>
-        <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: '13.5px', color: 'text.secondary' }}>
           {[L.vms(total), last ? L.lastSync(agoText(last, L)) : null].filter(Boolean).join(' · ')}
         </Typography>
         <Box sx={{ flex: 1 }} />
