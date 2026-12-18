@@ -442,6 +442,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
 
   // 사이트 상자 안쪽 여백 (랙은 상자 안에 랙 틀이 한 겹 더 — 틀 10px + 레일 22px)
   const pad = rack ? '32px' : '16px'
+  const BAND = 46
   const cell = (side: MapSide | 'm', gridRow: number, h: number, children: ReactNode, key: string, extra: object = {}) => (
     <Box key={key} sx={{ gridColumn: side === 'a' ? 1 : side === 'm' ? 2 : 3, gridRow, height: h, minWidth: 0, position: 'relative', zIndex: 1, px: side === 'm' ? 1 : pad, ...extra }}>{children}</Box>
   )
@@ -453,11 +454,18 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
     const z = zc(s)
     const role = roles[s]
     const out: ReactNode[] = []
-    // 사이트 상자 — 이름표부터 맨 아래까지, 역할 색 테두리와 옅은 배경으로 운영 · 재해 복구 사이트를 나눔
+    // 사이트 상자 — 역할 색 테두리 · 옅은 배경, 맨 위 진한 띠(건물 · 역할 · 지역)로 운영 · 재해 복구 사이트를 나눔
     out.push(
       <Box key={`site${s}`} component='section' aria-label={`${roleText(role, L)} ${siteTitle(site)}`}
-        sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `1 / ${lastRow}`, alignSelf: 'stretch', mt: '-12px', mb: '-12px', zIndex: 0, borderRadius: 3,
-          border: '1.5px solid', borderColor: alpha(z, pal.dark ? 0.55 : 0.45), bgcolor: alpha(z, pal.dark ? 0.09 : 0.05) }} />,
+        sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `1 / ${lastRow}`, alignSelf: 'stretch', mb: '-12px', zIndex: 0, borderRadius: 3, overflow: 'hidden',
+          border: '1.5px solid', borderColor: alpha(z, pal.dark ? 0.6 : 0.5), bgcolor: alpha(z, pal.dark ? 0.09 : 0.05) }}>
+        <Box sx={{ height: BAND, display: 'flex', alignItems: 'center', gap: 1, px: 1.75, minWidth: 0, bgcolor: alpha(z, pal.dark ? 0.24 : 0.14), borderBottom: '1px solid', borderColor: alpha(z, 0.5) }}>
+          <Box component='i' className='ri-building-2-line' sx={{ color: z, fontSize: 19, flexShrink: 0 }} aria-hidden='true' />
+          <Box component='span' sx={{ flexShrink: 0, bgcolor: z, color: '#fff', fontWeight: 700, fontSize: '12px', px: 1.25, py: '3px', borderRadius: 999 }}>{roleText(role, L)}</Box>
+          <Box component='i' className='ri-map-pin-2-fill' sx={{ color: z, fontSize: 15 }} aria-hidden='true' />
+          <Typography noWrap sx={{ fontWeight: 700, fontSize: '16px', minWidth: 0 }} data-testid={`drmap-site-${s}`}>{siteTitle(site)}</Typography>
+        </Box>
+      </Box>,
     )
     // 랙 틀 (랙 보기만)
     if (rack) {
@@ -468,14 +476,8 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
             '&::before, &::after': { content: '""', position: 'absolute', top: 6, bottom: 6, width: 8, background: `repeating-linear-gradient(${frame.rail} 0 3px, transparent 3px 8px)` }, '&::before': { left: 6 }, '&::after': { right: 6 } }} />,
       )
     }
-    // 역할 이름표 · 지역
-    out.push(cell(s, 1, 30, (
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, height: '100%' }}>
-        <Box component='span' sx={{ flexShrink: 0, bgcolor: z, color: '#fff', fontWeight: 700, fontSize: '12px', px: 1.25, py: '3px', borderRadius: 999 }}>{roleText(role, L)}</Box>
-        <Box component='i' className='ri-map-pin-2-fill' sx={{ color: z, fontSize: 15 }} aria-hidden='true' />
-        <Typography noWrap sx={{ fontWeight: 700, fontSize: '15.5px', minWidth: 0 }} data-testid={`drmap-site-${s}`}>{siteTitle(site)}</Typography>
-      </Box>
-    ), `role${s}`, { mb: '14px' }))
+    // 띠 자리 (띠는 사이트 상자 안에 그림)
+    out.push(cell(s, 1, BAND, null, `band${s}`, { mb: '8px' }))
     // 서버 머리 (구성도만)
     if (!rack) {
       const hv = !/proxmox/i.test(site.product)
@@ -641,7 +643,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
 
   return (
     <Box sx={{ overflowX: 'auto', overflowY: 'hidden', pb: 0.5 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(170px,230px) minmax(0,1fr)', columnGap: 0, rowGap: `${GAP}px`, alignItems: 'start', minWidth: 820, pt: '14px', pb: '14px' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(170px,230px) minmax(0,1fr)', columnGap: 0, rowGap: `${GAP}px`, alignItems: 'start', minWidth: 820, pb: '14px' }}>
         {side('a')}
         {mid}
         {side('b')}
