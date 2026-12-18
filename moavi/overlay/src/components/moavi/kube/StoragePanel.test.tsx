@@ -59,6 +59,29 @@ describe('storage', () => {
     fireEvent.click(screen.getByRole('button', { name: '연결 끊기' }))
     expect((dialog().getByRole('button', { name: '끊기' }) as HTMLButtonElement).disabled).toBe(true)
   })
+  it('moves the data of an app, shows the steps, and continues a failed swap', async () => {
+    view = { ...view, link, classes: [local, { ...ceph, isDefault: true }], nodes: [{ name: 'm1', ready: true, uses: true, zone: 'pve1' }], claims: [{ ns: 'logging', name: 'storage-loki-0', size: '10Gi', class: 'local-path' }], old: [], move: null }
+    const { unmount } = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'logging/storage-loki-0 옮기기' }))
+    expect(dialog().getByText(/옮길 곳: proxmox-ceph/)).toBeTruthy()
+    fireEvent.click(dialog().getByRole('button', { name: '옮기기' }))
+    await waitFor(() => expect(posts[0]).toEqual({ op: 'move', ns: 'logging', claim: 'storage-loki-0', to: 'proxmox-ceph' }))
+    unmount()
+    view.move = { ns: 'logging', claim: 'storage-loki-0', to: 'proxmox-ceph', status: 'running', step: 'copy', owners: [], startedAt: '', stalled: false }
+    const second = show()
+    expect(await screen.findByText(/proxmox-ceph 로 옮기는 중/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'logging/storage-loki-0 옮기기' }) as HTMLButtonElement).disabled).toBe(true)
+    second.unmount()
+    view.move = { ...view.move, status: 'failed', step: 'swap', newPv: 'pvc-new', error: { code: 'swap', text: 'x' } }
+    view.old = [{ name: 'pvc-old', from: 'logging/storage-loki-0', size: '10Gi', class: 'local-path', state: 'Released' }]
+    show()
+    expect(await screen.findByText(/앱은 멈춰 있습니다/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '이어서 하기' }))
+    await waitFor(() => expect(posts[1]).toEqual({ op: 'moveRetry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'pvc-old 지우기' }))
+    fireEvent.click(dialog().getByRole('button', { name: '지우기' }))
+    await waitFor(() => expect(posts[2]).toEqual({ op: 'dropOld', name: 'pvc-old' }))
+  })
   it('lets a viewer only look', async () => {
     show({ canManage: false })
     expect(await screen.findByText('local-path')).toBeTruthy()

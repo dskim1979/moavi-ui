@@ -6,6 +6,9 @@
 //       { op: 'retry' }                                            : 실패한 일을 같은 내용으로 다시
 //       { op: 'default' | 'drop', name }                           : 기본으로 · 종류 지우기
 //       { op: 'remove' }                                           : 연결 끊기 (디스크가 있으면 안 됨)  [k8s.manage + 연결 관리]
+//       { op: 'move', ns, claim, to }                              : 앱의 디스크를 이 저장소로 옮김 (move.ts)
+//       { op: 'moveRetry' }                                        : 실패한 옮기기를 이어서
+//       { op: 'dropOld', name }                                    : 옮기고 남긴 예전 디스크 지우기
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { after } from "next/server"
@@ -14,7 +17,8 @@ import { z } from "zod"
 import { audit } from "@/lib/audit"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { fail, failWith, ok, openCluster, readOnlyDenied } from "@/lib/moavi/kube/server"
-import { assertUnused, dropClass, linkStalled, makeDefault, setupInput, setupProblem, startStorage, StorageError, storageOptions, storageView } from "@/lib/moavi/kube/storage"
+import { dropOld, MoveError, moveInput, moveProblem, moveView, startMove } from "@/lib/moavi/kube/move"
+import { assertUnused, DRIVER, dropClass, linkStalled, makeDefault, setupInput, setupProblem, startStorage, StorageError, storageOptions, storageView } from "@/lib/moavi/kube/storage"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { getTenantConnectionIds } from "@/lib/tenant"
 
@@ -23,8 +27,8 @@ export const dynamic = "force-dynamic"
 type Ctx = { params: Promise<{ id: string }> }
 
 const name = z.string().max(253).regex(/^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/)
-const body = z.union([setupInput.and(z.object({ op: z.literal("setup") })), z.object({ op: z.enum(["default", "drop"]), name }), z.object({ op: z.enum(["sync", "remove", "retry"]) })])
-const storageFail = (e: unknown) => (e instanceof StorageError ? fail(e.message, e.code === "busy" ? 409 : 400, { code: `storage.${e.code}`, detail: e.message === e.code ? "" : e.message }) : failWith(e))
+const body = z.union([setupInput.and(z.object({ op: z.literal("setup") })), z.object({ op: z.enum(["default", "drop"]), name }), z.object({ op: z.enum(["sync", "remove", "retry", "moveRetry"]) }), moveInput.and(z.object({ op: z.literal("move") })), z.object({ op: z.literal("dropOld"), name })])
+const storageFail = (e: unknown) => (e instanceof StorageError || e instanceof MoveError ? fail(e.message, e.code === "busy" ? 409 : 400, { code: `${e instanceof MoveError ? "move" : "storage"}.${e.code}`, detail: e.message === e.code ? "" : e.message }) : failWith(e))
 
 /** Proxmox 에 계정을 만들고 권한을 주는 일이라 그 연결을 관리할 수 있어야 함 */
 async function mayUse(connectionId: string): Promise<Response | null> {
@@ -38,7 +42,7 @@ export async function GET(req: Request, ctx: Ctx) {
   const o = await openCluster((await ctx.params).id, from ? "k8s.manage" : "k8s.view")
   if ("denied" in o) return o.denied
   try {
-    if (!from) return ok(await storageView(o.cluster, o.k))
+    if (!from) { const [a, b] = await Promise.all([storageView(o.cluster, o.k), moveView(o.cluster, o.k, DRIVER)]); return ok({ ...a, ...b }) }
 
     return (await mayUse(from)) ?? ok(await storageOptions(await getConnectionById(from)))
   } catch (e) { return storageFail(e) }
@@ -57,8 +61,11 @@ export async function POST(req: Request, ctx: Ctx) {
     if (v.op !== "setup" && !l) throw new StorageError("noLink")
     const denied = await mayUse(v.op === "setup" ? v.connectionId : l!.connectionId)
     if (denied) { await row({ op: v.op }, "Permission denied"); return denied }
-    if (l?.status === "running" && !linkStalled(l)) throw new StorageError("busy")
-    if (v.op === "default") await makeDefault(o.k, v.name)
+    if (v.op === "move") await startMove(o.tenantId, o.cluster, { ns: v.ns, claim: v.claim, to: v.to }, after, await moveProblem(o.cluster, o.k, v))
+    else if (v.op === "moveRetry") await startMove(o.tenantId, o.cluster, null, after)
+    else if (v.op === "dropOld") await dropOld(o.cluster, o.k, v.name)
+    else if (l?.status === "running" && !linkStalled(l)) throw new StorageError("busy")
+    else if (v.op === "default") await makeDefault(o.k, v.name)
     else if (v.op === "drop") await dropClass(o.cluster, o.k, v.name)
     else {
       // 끝내지 못한 일이 있으면 맞추기도 그 일부터

@@ -30,6 +30,24 @@ export interface StorageLink {
   runId: string
   beat: number
 }
+/** 앱의 데이터를 다른 저장소로 옮기는 일 (move.ts). 한 클러스터에 한 번에 하나 */
+export interface MoveJob {
+  ns: string
+  claim: string
+  to: string
+  status: "running" | "done" | "failed"
+  step: string
+  error?: { code: string; text: string }
+  /** 복사를 마친 뒤에 적음: 이것이 있으면 다시 할 때 바꿔 끼우기부터 */
+  oldPv?: string
+  newPv?: string
+  /** 지우기 전의 디스크 요청: 같은 이름으로 다시 만들 때 씀 (Helm 표시 등) */
+  like?: { labels: Record<string, string>; annotations: Record<string, string>; accessModes: string[]; storage: string }
+  owners: { kind: "Deployment" | "StatefulSet"; name: string; replicas: number }[]
+  startedAt: string
+  runId: string
+  beat: number
+}
 export interface KubeCluster {
   id: string
   name: string
@@ -46,14 +64,15 @@ export interface KubeCluster {
   /** MOAVI 로 설치한 Helm 앱('네임스페이스/이름')의 차트를 가져온 곳: 버전을 올릴 때 다시 씀. 파일로 올린 것은 빈 값 */
   charts?: Record<string, { url: string; chart?: string }>
   storage?: StorageLink
+  move?: MoveJob
   secret: string
   createdAt: string
 }
 /** 단가를 정하지 않으면 0: 실제와 다른 금액을 지어내지 않음 */
 export const DEFAULT_RATES: Rates = { cpuHour: 0, memGbHour: 0, storageGbMonth: 0, currency: "KRW" }
-export type KubeClusterPublic = Omit<KubeCluster, "secret" | "storage">
+export type KubeClusterPublic = Omit<KubeCluster, "secret" | "storage" | "move">
 
-export const publicCluster = ({ secret: _secret, storage: _storage, ...rest }: KubeCluster): KubeClusterPublic => rest
+export const publicCluster = ({ secret: _secret, storage: _storage, move: _move, ...rest }: KubeCluster): KubeClusterPublic => rest
 
 async function read(tenantId: string, db: Pick<typeof prisma, "setting"> = prisma): Promise<KubeCluster[]> {
   // getSetting 은 없으면 기본 테넌트 값을 물려줌: 고객에게 제공자 클러스터가 보이면 안 되므로 직접 읽음
@@ -123,6 +142,18 @@ export async function editStorage(tenantId: string, id: string, edit: (l: Storag
     const next = edit(old)
 
     return { list: list.map(c => (c.id === id ? { ...rest, ...(next ? { storage: next } : {}) } : c)), result: null }
+  })
+}
+
+/** 옮기기의 기록을 고침. null 이면 지움 */
+export async function editMove(tenantId: string, id: string, edit: (m: MoveJob | undefined) => MoveJob | null): Promise<void> {
+  await change(tenantId, list => {
+    const cur = list.find(c => c.id === id)
+    if (!cur) throw new KubeStoreError("missing")
+    const { move: old, ...rest } = cur
+    const next = edit(old)
+
+    return { list: list.map(c => (c.id === id ? { ...rest, ...(next ? { move: next } : {}) } : c)), result: null }
   })
 }
 
