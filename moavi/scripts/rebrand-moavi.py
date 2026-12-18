@@ -204,7 +204,7 @@ body = """# 오픈소스 고지 (Open Source Notices)
 MOAVI 화면(moavi-frontend)은 오픈소스 ProxCenter(https://github.com/adminsyspro/proxcenter-ui, AGPL-3.0)를 포크해
 (주)매커스시스템즈 MAKUS SYSTEMS Co., Ltd. 가 수정한 것으로, **GNU Affero General Public License v3.0 이상(AGPL-3.0-or-later)** 을 따릅니다 — [LICENSE](LICENSE).
 
-- ProxCenter 에서 온 부분: 저작권은 ProxCenter 원저작자
+- ProxCenter 에서 온 부분: Copyright (C) 2026 AdminSysPro (ProxCenter Community Edition, https://github.com/adminsyspro/proxcenter-ui) — 원본의 저작권 표시와 라이선스를 그대로 유지합니다
 - 수정·추가한 부분(한국어화, MOAVI 화면 등): Copyright (c) 2026 (주)매커스시스템즈 — 변경 내용은 moavi/docs/about-moavi.md
 - 소스: https://github.com/dskim1979/moavi-ui
 
