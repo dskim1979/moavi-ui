@@ -48,6 +48,7 @@ const TEXT: Record<string, [string, string]> = {
   lbTaken: ['노드·대표 주소·게이트웨이가 쓰는 주소입니다.', 'Used by a node, the shared address or the gateway.'],
   lbUsed: ['이미 응답하는 장비가 있는 주소입니다. 다른 범위를 고르세요.', 'Something already answers at these addresses. Choose another range.'],
   lbCheck: ['주소가 비어 있는지 확인하지 못했습니다.', 'Could not check that the addresses are free.'],
+  harden: ['관리 노드의 보안 설정을 바꾸지 못했습니다.', 'Could not change the settings of the management node.'],
   lbOff: ['k3s 의 servicelb 를 끄지 못했습니다.', 'Could not turn off servicelb of k3s.'],
   lbChart: ['MetalLB 를 받지 못했습니다. MOAVI 서버가 metallb.github.io 에 나갈 수 있는지 확인하세요.', 'Could not download MetalLB. Check that MOAVI can reach metallb.github.io.'],
   lbInstall: ['MetalLB 를 설치하지 못했습니다. 노드가 quay.io 에서 이미지를 받을 수 있는지 확인하세요.', 'Could not install MetalLB. Check that the nodes can pull images from quay.io.'],

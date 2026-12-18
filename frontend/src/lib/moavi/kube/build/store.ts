@@ -29,6 +29,8 @@ export type Job = { done: string[] } & (
   | { kind: "replace"; node: string }
   /** 외부 주소 풀 (MetalLB). 처음이면 servicelb 를 끔 */
   | { kind: "lb"; from: string; to: string }
+  /** CIS 점검에서 실패한 관리 노드 설정 고치기 (harden.ts) */
+  | { kind: "harden" }
 )
 /** 자동 복구 (Tanzu 의 MachineHealthCheck 와 같은 일). 작업 노드만 */
 export interface Heal {

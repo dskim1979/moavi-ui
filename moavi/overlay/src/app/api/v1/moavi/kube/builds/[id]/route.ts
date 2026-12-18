@@ -57,6 +57,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restore"), snapshot }),
   z.object({ action: z.literal("dismiss") }),
   lbInput.extend({ action: z.literal("lb") }),
+  z.object({ action: z.literal("harden") }),
   z.object({ action: z.literal("heal"), on: z.boolean(), minutes: z.number().int().min(5).max(120) }),
 ])
 
@@ -183,6 +184,8 @@ export async function POST(req: Request, ctx: Ctx) {
         const p = lbProblem(v, b.input)
         if (p) throw new BuildError(p.code, p.detail)
         job = { kind: "lb", from: v.from, to: v.to, done: [] }
+      } else if (v.action === "harden") {
+        job = { kind: "harden", done: [] }
       } else job = { kind: "backup", done: [] }
       const next = await startBuild(g.tenantId, b.id, after, x => {
         if (x.status !== "done") throw new BuildError("busy")

@@ -9,7 +9,11 @@ import useSWR from 'swr'
 import { Alert, Box, Button, Chip, Dialog, DialogContent, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { canHarden } from '@/lib/moavi/kube/build/harden'
 import type { CisItem, CisView } from '@/lib/moavi/kube/cis'
+
+import { useBuilds } from './BuildProgress'
+import { BUILDS } from './BuildWizard'
 
 import { api, ApiError, BASE, Confirm, explain, Loading, Rows, State, useAgo, useT } from './shared'
 
@@ -34,6 +38,10 @@ export default function CisTab({ clusterId, canManage }: { clusterId: string; ca
   const [ask, setAsk] = useState(false)
   const [pick, setPick] = useState<(CisItem & { nodes: string[]; actuals: { node: string; value: string }[] }) | null>(null)
   const [only, setOnly] = useState<'' | 'FAIL' | 'WARN'>('')
+  const [fix, setFix] = useState(false)
+  // MOAVI 가 만든 클러스터면 일부 항목은 MOAVI 가 고칠 수 있음
+  const builds = useBuilds(canManage)
+  const b = builds.data?.find(x => x.clusterId === clusterId)
   const rows = d ? grouped(d) : []
 
   return (
@@ -77,8 +85,14 @@ export default function CisTab({ clusterId, canManage }: { clusterId: string; ca
           </>}
           <Typography variant='subtitle2' sx={{ mb: 1 }}>{t('고치는 방법', 'How to fix')}</Typography>
           <Box component='pre' sx={{ whiteSpace: 'pre-wrap', fontSize: 13, m: 0, p: 3, bgcolor: 'action.hover', borderRadius: 1 }}>{pick.fix || '—'}</Box>
+          {canManage && pick.status === 'FAIL' && canHarden(pick.id) && (b ? <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 3, mt: 3 }}>
+            <Typography variant='body2' color='text.secondary'>{t('MOAVI 가 만든 클러스터라 MOAVI 가 대신 고칠 수 있습니다.', 'MOAVI created this cluster, so MOAVI can fix it for you.')}</Typography>
+            <Button variant='contained' size='small' disabled={b.status !== 'done'} onClick={() => setFix(true)}>{t('MOAVI 가 고치기', 'Let MOAVI fix it')}</Button>
+          </Box> : <Typography variant='body2' color='text.secondary' sx={{ mt: 3 }}>{t('MOAVI 에서 만든 클러스터는 MOAVI 가 대신 고칠 수 있습니다. 이 클러스터는 위 방법대로 노드에서 직접 고치세요.', 'MOAVI can fix this on clusters it created. Fix this one on the nodes as above.')}</Typography>)}
         </DialogContent>
       </Dialog>}
+      {fix && b && <Confirm title={t('관리 노드 설정 고치기', 'Fix the management node settings')} button={t('고치기', 'Fix')} onClose={() => setFix(false)} onRun={async () => { await api(`${BUILDS}/${b.id}`, { method: 'POST', body: JSON.stringify({ action: 'harden' }) }); await builds.mutate(); setPick(null) }}
+        text={t('관리 노드마다 API 서버 설정을 덧붙이고 k3s 를 다시 시작합니다 (하나씩, 앞의 노드가 정상으로 돌아온 뒤 다음으로). 앱의 컨테이너는 멈추지 않습니다. 관리 노드가 1대면 다시 시작하는 1분쯤은 배포를 바꿀 수 없습니다.\n끝나면 다시 점검해 결과를 확인하세요.', 'Adds the API server setting on each management node and restarts k3s, one node at a time. App containers keep running. With one management node, deployments cannot be changed for about a minute.\nCheck again when it is done.')} />}
       {ask && <Confirm title={t('CIS 노드 점검', 'CIS node check')} button={t('점검', 'Check')} onClose={() => setAsk(false)} onRun={async () => { await api(url, { method: 'POST' }); await mutate() }}
         text={t('모든 노드에서 kube-bench 를 한 번 돌립니다 (노드마다 1분쯤, 앱에는 영향이 없음). 노드가 docker.io 에서 이미지를 받을 수 있어야 합니다. 앞의 결과는 지워집니다.', 'Runs kube-bench once on every node (about a minute each; apps are not affected). The nodes must be able to pull from docker.io. The previous results are replaced.')} />}
     </Box>

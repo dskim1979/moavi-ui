@@ -69,7 +69,7 @@ describe("what the nodes get", () => {
   it("workers never see the token that joins a management node", () => {
     const w = nodeConfig(node("w", "worker", "a", 4), "10.0.0.50", tokens, "10.0.0.21")
     expect(yaml.load(w)).toEqual({ server: "https://10.0.0.21:6443", token: tokens.agent, "node-name": "w", "node-ip": "10.0.0.24" })
-    expect(yaml.load(nodeConfig(three[0], "10.0.0.50", tokens))).toMatchObject({ "cluster-init": true, token: tokens.server, "agent-token": tokens.agent, "tls-san": ["10.0.0.21", "10.0.0.50"] })
+    expect(yaml.load(nodeConfig(three[0], "10.0.0.50", tokens))).toMatchObject({ "cluster-init": true, token: tokens.server, "agent-token": tokens.agent, "tls-san": ["10.0.0.21", "10.0.0.50"], "kube-apiserver-arg": ["service-account-extend-token-expiration=false"] })
   })
   it("the shared address is valid YAML", () => {
     const docs = yaml.loadAll(vipManifest("10.0.0.50")) as any[]

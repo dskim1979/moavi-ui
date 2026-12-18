@@ -38,7 +38,7 @@ vi.mock("./ssh", () => ({
   SshError: class extends Error { constructor(public code: string, m: string) { super(m) } },
   sendFile: async (o: any, from: string, to: string, sha: string) => { h.sent.push(`${o.host} ${to} ${sha === createHash("sha256").update(readFileSync(from)).digest("hex")}`) },
   runScript: async (o: any, s: string) => {
-    const what = /etcd-snapshot save --name (\S+)/.exec(s)?.[0].slice(14) ?? (/INSTALL_K3S/.test(s) ? "install" : /cluster-reset/.test(s) ? "reset" : /rm -rf/.test(s) ? "rejoin" : /uninstall/.test(s) ? "leave" : /moavi-backup/.test(s) ? "config" : /servicelb/.test(s) ? "lb-off" : /ping -c 1/.test(s) ? "ping" : /etcd-snapshot ls/.test(s) ? "ls" : s.trim().split("\n").pop())
+    const what = /etcd-snapshot save --name (\S+)/.exec(s)?.[0].slice(14) ?? (/INSTALL_K3S/.test(s) ? "install" : /cluster-reset/.test(s) ? "reset" : /rm -rf/.test(s) ? "rejoin" : /uninstall/.test(s) ? "leave" : /moavi-backup/.test(s) ? "config" : /moavi-cis/.test(s) ? "harden" : /servicelb/.test(s) ? "lb-off" : /ping -c 1/.test(s) ? "ping" : /etcd-snapshot ls/.test(s) ? "ls" : s.trim().split("\n").pop())
     h.log.push(`${o.host.split(".").pop()} ${what}`)
     const bad = h.fail?.(o.host, s)
     if (bad) return { out: "", err: "", hostKey: "", ...bad }
@@ -149,6 +149,11 @@ describe("jobs", () => {
     h.rows = {}; h.log = []; h.pingUsed = "10.0.0.241"
     expect((await start({ kind: "lb", from: "10.0.0.240", to: "10.0.0.245", done: [] })).error).toMatchObject({ code: "lbUsed", text: "10.0.0.241" })
     expect(h.log).toEqual(["1 ping"])
+  })
+  it("fixes the CIS settings on the management nodes one at a time and leaves the workers alone", async () => {
+    const b = await start({ kind: "harden", done: [] })
+    expect(h.log).toEqual(["1 harden", "2 harden", "3 harden"])
+    expect(b.status).toBe("done")
   })
   it("never removes a management node, nor one with pods that would be lost unless told to", async () => {
     expect((await start({ kind: "remove", node: "s2", force: true, deleteVm: true, done: [] })).error?.code).toBe("notWorker")

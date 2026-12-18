@@ -12,6 +12,7 @@ import { getCluster, rememberChart, targetOf } from "../store"
 import { sendBundle } from "./bundle"
 import { AGENT_SCRIPT, backupScript, LEAVE_SCRIPT, publicPlan, REJOIN_SCRIPT, restoreScript, s3Script, snapshotScript, stepTo, STOP_SCRIPT } from "./care-plan"
 import { DROP, outputs, upgradeScript, type PlanNode } from "./plan"
+import { HARDEN_SCRIPT } from "./harden"
 import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_RELEASE, lbAddresses, lbObjects, pingScript } from "./lb"
 import { removeVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
@@ -197,6 +198,11 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
         }
       })
       await note("done", undefined, x => ({ ...x, lb: range }))
+    }
+
+    if (job.kind === "harden") {
+      for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, HARDEN_SCRIPT, 5 * MIN, "harden"); await back(n) })
+      await note("done")
     }
 
     if (job.kind === "backup") {
