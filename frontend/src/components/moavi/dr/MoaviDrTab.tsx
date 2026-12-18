@@ -21,11 +21,13 @@ import { useToast } from '@/contexts/ToastContext'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import MoaviDrMap from '@/components/moavi/enterprise/MoaviDrMap'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
-import { MoaviSrActivity, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
+import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 import { ReplicaDialog } from '@/components/moavi/vmware/MoaviVmwareReplica'
 import { describeDrillSchedule, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
 
 const API = '/api/v1/moavi/dr'
+/** 복제 하나의 대역폭 기록 (Proxmox 사이트 복구의 작업 throughput 과 같은 모양) */
+const replicaThroughputUrl = (id: string, win: string) => `/api/v1/moavi/replicas/${encodeURIComponent(id)}/throughput?window=${win}`
 
 const fetcher = async (u: string) => {
   const r = await fetch(u)
@@ -1240,8 +1242,13 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
             <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
               connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
           )}
+          {/* Proxmox 사이트 복구와 같은 줄: 보호 상태 · 복제 대역폭 (서버 기록, 24시간 · 7일 · 30일) */}
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1.4fr)' } }}>
             <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />
+            <MoaviSrBandwidth jobs={dash.jobs} connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} throughputUrl={replicaThroughputUrl} />
+          </Box>
+          {/* DR 훈련 · 테스트 VM (VMware → Proxmox DR 에만 있는 칸) */}
+          <Box>
             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <i className='ri-flask-line' style={{ fontSize: 18, color: '#1D9E75' }} />
