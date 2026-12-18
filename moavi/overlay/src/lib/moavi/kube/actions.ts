@@ -226,6 +226,18 @@ export const ACTIONS = {
 
     return { ok: true }
   }),
+  /** 구성원 더하기·빼기: 역할마다 RoleBinding 하나 (moavi-member-view·edit·admin) */
+  member: def(z.object({ ns, kind: z.enum(["User", "Group", "Access"]), who: z.string().min(1).max(200).regex(/^[A-Za-z0-9@._:-]+$/), role: z.enum(["view", "edit", "admin"]), on: z.boolean() }), v => `Namespace/${v.ns} ${v.on ? "+" : "-"}${v.kind} ${v.who} (${v.role})`, async (k, v) => {
+    const p = `${path("RoleBinding", v.ns)}/moavi-member-${v.role}`
+    const subject = v.kind === "Access" ? { kind: "ServiceAccount", name: `u-${v.who}`, namespace: ACCESS_NS } : { kind: v.kind, name: v.who, apiGroup: "rbac.authorization.k8s.io" }
+    const same = (s: any) => s.kind === subject.kind && s.name === subject.name && (s.namespace ?? "") === ((subject as { namespace?: string }).namespace ?? "")
+    const now = await kube<any>(k, p).catch(e => { if (e instanceof KubeError && e.status === 404) return null; throw e })
+    const subjects = [...(now?.subjects ?? []).filter((s: any) => !same(s)), ...(v.on ? [subject] : [])]
+    if (!subjects.length) return now ? kube(k, p, { method: "DELETE" }) : { ok: true }
+    const body = { apiVersion: "rbac.authorization.k8s.io/v1", kind: "RoleBinding", metadata: { name: `moavi-member-${v.role}`, namespace: v.ns, labels: MANAGED }, roleRef: { apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: v.role }, subjects }
+    // resourceVersion 을 함께 보내 그사이 다른 사람이 바꾼 것을 덮지 않음
+    return now ? kube(k, p, { method: "PUT", body: { ...body, metadata: { ...body.metadata, resourceVersion: now.metadata.resourceVersion } } }) : kube(k, path("RoleBinding", v.ns), { method: "POST", body })
+  }),
   isolate: def(z.object({ ns, on: z.boolean() }), v => `Namespace/${v.ns} ${v.on ? "isolate" : "open"}`, async (k, v) => {
     const p = `${path("NetworkPolicy", v.ns)}/moavi-isolate`
     if (!v.on) return kube(k, p, { method: "DELETE" })

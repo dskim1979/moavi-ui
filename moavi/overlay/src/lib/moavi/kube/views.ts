@@ -318,6 +318,18 @@ async function namespaces(k: Kube) {
   })) }
 }
 
+/** 네임스페이스(프로젝트) 구성원: 이 네임스페이스의 RoleBinding. MOAVI 가 만든 것만 고칠 수 있음 */
+async function members(k: Kube, q: Query) {
+  const n = nsOf(q)
+  if (!n) throw new KubeError("namespace", 400)
+  const [rb, sa] = await Promise.all([optional(k, `/apis/rbac.authorization.k8s.io/v1/namespaces/${n}/rolebindings`), optional(k, "/api/v1/namespaces/moavi-access/serviceaccounts")])
+
+  return {
+    rows: rb.items.flatMap(b => (b.subjects ?? []).map((s: any) => ({ kind: s.kind, name: s.kind === "ServiceAccount" && s.namespace === "moavi-access" ? String(s.name).replace(/^u-/, "") : s.kind === "ServiceAccount" ? `${s.namespace}/${s.name}` : s.name, access: s.kind === "ServiceAccount" && s.namespace === "moavi-access", role: b.roleRef?.name ?? "", binding: b.metadata.name, ours: /^moavi-member-(view|edit|admin)$/.test(b.metadata.name) }))),
+    accounts: sa.items.filter(s => s.metadata.labels?.["app.kubernetes.io/managed-by"] === "moavi").map(s => String(s.metadata.name).replace(/^u-/, "")),
+  }
+}
+
 async function kinds(k: Kube) {
   const crds = await optional(k, resourcePath(ref("CustomResourceDefinition")))
   const custom = crds.items.map(c => { const v = (c.spec?.versions ?? []).find((x: any) => x.storage && x.served) ?? (c.spec?.versions ?? []).find((x: any) => x.served); return { key: `${c.spec.names.kind}.${v?.name}.${c.spec.group}`, kind: c.spec.names.kind, group: c.spec.group, namespaced: c.spec.scope === "Namespaced" } }).sort((a, b) => a.group.localeCompare(b.group) || a.kind.localeCompare(b.kind))
@@ -326,7 +338,7 @@ async function kinds(k: Kube) {
 }
 
 export const VIEWS: Record<string, (k: Kube, q: Query) => Promise<unknown>> = {
-  overview, list, object, history, metrics, security, vulnerabilities, certificates, helm, gitops, backups, namespaces, kinds, topology,
+  overview, list, object, history, metrics, security, vulnerabilities, certificates, helm, gitops, backups, namespaces, members, kinds, topology,
   apps: async (k, q) => ({ apps: appsOf(await gather(k, nsOf(q))) }),
   graph: async (k, q) => { const ns = nsOf(q); if (!ns) throw new KubeError("Choose a namespace", 400); return graphOf(await gather(k, ns)) },
   events: async (k, q) => { const r = await kubeList(k, resourcePath(ref("Event"), nsOf(q)), 2000); return { events: r.items.map(eventView).sort(newest).slice(0, 1000) } },

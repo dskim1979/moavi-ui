@@ -95,6 +95,20 @@ describe("actions", () => {
     expect(s.results[0].result).toBe("failed")
     expect(seen.filter(x => x.method !== "GET")).toHaveLength(0)
   })
+  it("adds a member to the role binding of that role, keeps the others, and removes the binding with the last one", async () => {
+    const rb = "/apis/rbac.authorization.k8s.io/v1/namespaces/app/rolebindings"
+    reply = (m, u) => (m === "GET" && u === `${rb}/moavi-member-edit` ? { body: { metadata: { name: "moavi-member-edit", resourceVersion: "7" }, subjects: [{ kind: "Group", name: "devs", apiGroup: "rbac.authorization.k8s.io" }] } } : { body: {} })
+    await run("member", { ns: "app", kind: "Access", who: "kim", role: "edit", on: true })
+    expect(seen[1]).toMatchObject({ method: "PUT", url: `${rb}/moavi-member-edit`, body: { metadata: { resourceVersion: "7" }, roleRef: { name: "edit" }, subjects: [{ kind: "Group", name: "devs" }, { kind: "ServiceAccount", name: "u-kim", namespace: "moavi-access" }] } })
+    seen = []
+    await run("member", { ns: "app", kind: "Group", who: "devs", role: "edit", on: false })
+    expect(seen[1]).toMatchObject({ method: "DELETE", url: `${rb}/moavi-member-edit` })
+    seen = []
+    reply = () => ({ status: 404, body: {} })
+    await run("member", { ns: "app", kind: "User", who: "lee@corp", role: "view", on: true }).catch(() => undefined)
+    expect(seen[1]).toMatchObject({ method: "POST", url: rb, body: { metadata: { name: "moavi-member-view" }, subjects: [{ kind: "User", name: "lee@corp" }] } })
+    expect(() => (ACTIONS.member as any).input.parse({ ns: "app", kind: "User", who: "a b", role: "view", on: true })).toThrow()
+  })
   it("issues an access with its own account and removes it again when that fails", async () => {
     reply = (_m, u) => (u.endsWith("/token") ? { body: { status: { token: "person", expirationTimestamp: "2030-01-01T00:00:00Z" } } } : { body: {} })
     const a = await run("accessIssue", { name: "kim", role: "view", ns: "app", hours: 8 })

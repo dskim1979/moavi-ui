@@ -109,6 +109,49 @@ function NamespaceDialog({ id, row, onClose }: { id: string; row: any | null; on
   )
 }
 
+const ROLES: Record<string, [string, string]> = { view: ['보기', 'View'], edit: ['개발', 'Develop'], admin: ['관리', 'Manage'] }
+const WHO: Record<string, [string, string]> = { User: ['사용자', 'User'], Group: ['그룹', 'Group'], Access: ['개인 접속 계정', 'Personal access'], ServiceAccount: ['서비스 계정', 'Service account'] }
+
+/** 프로젝트(네임스페이스) 구성원: 누가 어떤 역할로 이 안을 다루는지 */
+function Members({ id, ns, canManage, onClose }: { id: string; ns: string; canManage: boolean; onClose: () => void }) {
+  const t = useT()
+  const { data, error, isLoading, mutate } = useView(id, 'members', { ns })
+  const [kind, setKind] = useState('User')
+  const [who, setWho] = useState('')
+  const [role, setRole] = useState('edit')
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState<unknown>(null)
+  const change = async (v: { kind: string; who: string; role: string; on: boolean }) => {
+    setBusy(true); setFail(null)
+    try { await runAction(id, 'member', { ns, ...v }); if (v.on) setWho(''); await mutate() } catch (e) { setFail(e) } finally { setBusy(false) }
+  }
+  const rows = (data?.rows ?? []) as any[]
+  const accounts = (data?.accounts ?? []) as string[]
+
+  return (
+    <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
+      <AppDialogTitle onClose={busy ? undefined : onClose} icon={<i className='ri-team-line' />}>{t(`${ns} 구성원`, `Members of ${ns}`)}</AppDialogTitle>
+      <DialogContent>
+        <Loading on={isLoading || busy} />
+        <Problem error={error ?? fail} />
+        <Typography variant='body2' color='text.secondary' sx={{ mb: 3 }}>{t('보기는 읽기만, 개발은 앱을 배포·수정, 관리는 이 네임스페이스 안의 권한까지 다룹니다. 사용자·그룹 이름은 클러스터의 로그인(OIDC 등)이 알려 주는 이름입니다.', 'View reads only, Develop deploys and changes apps, Manage also handles rights inside this namespace. User and group names are the ones the cluster login (OIDC etc.) reports.')}</Typography>
+        <Rows rows={rows} keyOf={(r, i) => `${r.binding}/${r.kind}/${r.name}/${i}`} empty={t('아직 구성원이 없습니다.', 'No members yet.')} columns={[
+          { head: t('구성원', 'Member'), cell: r => r.name }, { head: t('종류', 'Kind'), cell: r => t(...(WHO[r.access ? 'Access' : r.kind] ?? [r.kind, r.kind])) },
+          { head: t('역할', 'Role'), cell: r => (ROLES[r.role] ? t(...ROLES[r.role]) : r.role) }, { head: t('연결 이름', 'Binding'), cell: r => r.binding },
+          { head: '', cell: r => canManage && r.ours && (r.kind !== 'ServiceAccount' || r.access) ? <Button size='small' color='error' disabled={busy} aria-label={t(`${r.name} 빼기`, `Remove ${r.name}`)} onClick={() => void change({ kind: r.access ? 'Access' : r.kind, who: r.name, role: r.role, on: false })}>{t('빼기', 'Remove')}</Button> : null },
+        ]} />
+        {canManage && <Box sx={{ display: 'flex', gap: 3, mt: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+          <TextField select size='small' sx={{ width: 170 }} label={t('종류', 'Kind')} value={kind} onChange={e => { setKind(e.target.value); setWho('') }}>{['User', 'Group', 'Access'].map(x => <MenuItem key={x} value={x} disabled={x === 'Access' && !accounts.length}>{t(...WHO[x])}</MenuItem>)}</TextField>
+          {kind === 'Access' ? <TextField select size='small' sx={{ width: 240 }} label={t('계정', 'Account')} value={who} onChange={e => setWho(e.target.value)}>{accounts.map(a => <MenuItem key={a} value={a}>{a}</MenuItem>)}</TextField>
+            : <TextField size='small' sx={{ width: 240 }} label={kind === 'User' ? t('사용자 이름', 'User name') : t('그룹 이름', 'Group name')} value={who} onChange={e => setWho(e.target.value)} />}
+          <TextField select size='small' sx={{ width: 130 }} label={t('역할', 'Role')} value={role} onChange={e => setRole(e.target.value)}>{Object.entries(ROLES).map(([k, v]) => <MenuItem key={k} value={k}>{t(...v)}</MenuItem>)}</TextField>
+          <Button variant='contained' disabled={busy || !who.trim()} onClick={() => void change({ kind, who: who.trim(), role, on: true })}>{t('더하기', 'Add')}</Button>
+        </Box>}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function NamespacesPanel({ cluster, canManage }: PanelProps) {
   const t = useT()
   const ago = useAgo()
@@ -116,6 +159,7 @@ export function NamespacesPanel({ cluster, canManage }: PanelProps) {
   const [edit, setEdit] = useState<any>(undefined)
   const [remove, setRemove] = useState<any>(null)
   const [isolate, setIsolate] = useState<any>(null)
+  const [people, setPeople] = useState<string | null>(null)
   const [on, setOn] = useState(true)
   const own = /^(default|kube-system|kube-public|kube-node-lease)$/
 
@@ -126,8 +170,9 @@ export function NamespacesPanel({ cluster, canManage }: PanelProps) {
       {data && <Rows rows={data.rows as any[]} keyOf={r => r.name} empty='—' max='70vh' columns={[
         { head: t('이름', 'Name'), cell: r => <State level={r.phase === 'Active' ? 'ok' : 'warn'}>{r.name}</State> }, { head: t('파드', 'Pods'), cell: r => r.pods }, { head: t('파드 보안', 'Pod security'), cell: r => r.level || t('정하지 않음', 'Not set') },
         { head: t('할당량 사용', 'Quota use'), cell: r => <Tags items={r.quotas.flatMap((q: any) => Object.entries(q.hard).map(([k, v]) => `${k.replace('requests.', '')} ${q.used[k] ?? 0}/${v}`))} /> }, { head: t('만든 때', 'Created'), cell: r => ago(r.createdAt) },
-        ...(canManage ? [{ head: '', cell: (r: any) => <Box sx={{ whiteSpace: 'nowrap' }}><Button size='small' onClick={() => setEdit(r)}>{t('설정', 'Settings')}</Button><Button size='small' onClick={() => { setOn(true); setIsolate(r) }}>{t('접근 제한', 'Isolation')}</Button><Button size='small' color='error' disabled={own.test(r.name)} onClick={() => setRemove(r)}>{t('삭제', 'Delete')}</Button></Box> }] : []),
+        ...(canManage ? [{ head: '', cell: (r: any) => <Box sx={{ whiteSpace: 'nowrap' }}><Button size='small' onClick={() => setPeople(r.name)}>{t('구성원', 'Members')}</Button><Button size='small' onClick={() => setEdit(r)}>{t('설정', 'Settings')}</Button><Button size='small' onClick={() => { setOn(true); setIsolate(r) }}>{t('접근 제한', 'Isolation')}</Button><Button size='small' color='error' disabled={own.test(r.name)} onClick={() => setRemove(r)}>{t('삭제', 'Delete')}</Button></Box> }] : []),
       ]} />}
+      {people && <Members id={cluster.id} ns={people} canManage={canManage} onClose={() => setPeople(null)} />}
       {edit !== undefined && <NamespaceDialog id={cluster.id} row={edit} onClose={changed => { setEdit(undefined); if (changed) void mutate() }} />}
       {remove && <Confirm danger typed={remove.name} title={t('네임스페이스 삭제', 'Delete the namespace')} text={t(`${remove.name} 안의 파드 ${remove.pods}개와 설정, 시크릿, 볼륨 요청이 모두 지워집니다. 되돌릴 수 없습니다.`, `The ${remove.pods} pod(s), configuration, secrets and volume claims of ${remove.name} are all deleted. This cannot be undone.`)} button={t('삭제', 'Delete')} onClose={() => setRemove(null)} onRun={async () => { await runAction(cluster.id, 'remove', { kind: 'Namespace', name: remove.name }); await mutate() }} />}
       {isolate && <Confirm title={t(`${isolate.name} 접근 제한`, `Isolate ${isolate.name}`)} button={t('적용', 'Apply')} onClose={() => setIsolate(null)} onRun={() => runAction(cluster.id, 'isolate', { ns: isolate.name, on })}
