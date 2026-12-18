@@ -61,7 +61,15 @@ export function vmwareMapModels(a: {
 }): DrMapModel[] {
   const { ko } = a
   const live = a.replicas.filter(r => r.active || r.failover)
-  const vmOf = (r: VmwReplicaIn): MapVm => ({ id: r.id, name: r.name, state: replicaState(r), bytes: r.diskBytes, lastSyncAt: r.lastSyncAt })
+  const tgtName = (x: { name: string; type: string }) => `${x.name}${STORAGE_NAME[x.type] ? ` · ${STORAGE_NAME[x.type]}` : ''}`
+  // VM 마다 원본 데이터스토어 → 대상 저장소 (구성도의 저장소끼리 선)
+  const vmOf = (r: VmwReplicaIn): MapVm => {
+    const st = a.map?.stores?.[r.id]
+    return {
+      id: r.id, name: r.name, state: replicaState(r), bytes: r.diskBytes, lastSyncAt: r.lastSyncAt,
+      storeA: st?.source?.[0]?.name ?? null, storeB: st?.target?.[0] ? tgtName(st.target[0]) : (r.targetStorage || null),
+    }
+  }
   const pairKey = (r: VmwReplicaIn) => `${r.sourceConnectionId}::${r.targetConnectionId ?? ''}`
   const pairs = [...new Set(live.map(pairKey))]
   return pairs.map(key => {
@@ -94,7 +102,7 @@ export function vmwareMapModels(a: {
         : [ko ? 'vCenter · ESXi' : 'vCenter · ESXi', hosts ? (ko ? `ESXi ${hosts}대` : `${hosts} ESXi hosts`) : null, ko ? 'VMFS 데이터스토어' : 'VMFS datastores', 'VMware Tools'].filter((x): x is string => !!x),
     }
     const targetStores = uniqStores(inPair.flatMap(r => (a.map?.stores?.[r.id]?.target ?? [{ name: r.targetStorage, type: '', usedPct: null }])
-      .map(x => ({ name: `${x.name}${STORAGE_NAME[x.type] ? ` · ${STORAGE_NAME[x.type]}` : ''}`, usedPct: x.usedPct, engine: ENGINE_OF[x.type] ?? null }))))
+      .map(x => ({ name: tgtName(x), usedPct: x.usedPct, engine: ENGINE_OF[x.type] ?? null }))))
     const nodes = [...new Set(inPair.map(r => r.targetNode))]
     const siteB: MapSite = {
       name: t?.name ?? tgt, location: ms[tgt]?.location ?? null, product: 'Proxmox VE', host: ms[tgt]?.host || null,
@@ -158,9 +166,13 @@ export function pveMapModels(a: {
     const groups: MapGroup[] = jobs.map(j => {
       const st = pveJobState(j)
       const names = a.vmNamesByConn?.[j.source_cluster] ?? {}
+      // 보내는 쪽은 엔진 이름, 받는 쪽은 대상 풀 · 노드 — 아래 stores() 와 같은 이름
+      const srcStore = ENGINE_NAME[j.storage_engine] ?? j.storage_engine
+      const dstStore = [j.target_pool, j.target_node].filter(Boolean).join(' · ')
+      const onA = j.source_cluster === ca
       return {
         id: j.id, name: j.name, home: j.source_cluster === ca ? 'a' : 'b', state: st, lastSyncAt: j.last_sync ?? null,
-        vms: j.vm_ids.map((id, i) => ({ id: `${j.id}/${id}`, name: names[id] ?? j.vm_names?.[i] ?? `VM ${id}`, state: st, lastSyncAt: j.last_sync ?? null })),
+        vms: j.vm_ids.map((id, i) => ({ id: `${j.id}/${id}`, name: names[id] ?? j.vm_names?.[i] ?? `VM ${id}`, state: st, lastSyncAt: j.last_sync ?? null, storeA: onA ? srcStore : dstStore, storeB: onA ? dstStore : srcStore })),
         onOpen: a.onOpenJob ? () => a.onOpenJob!(j.id) : undefined,
       }
     })

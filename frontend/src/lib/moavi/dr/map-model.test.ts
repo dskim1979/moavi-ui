@@ -62,6 +62,8 @@ describe('VMware → Proxmox 모델', () => {
     expect(m.groups[0].vms.map(v => v.state)).toEqual(['ok', 'sync'])
     expect(m.storesA).toEqual([{ name: 'datastore1', usedPct: 64 }])
     expect(m.storesB[0]).toEqual({ name: 'thin · LVM-thin', usedPct: 38, engine: 'lvmthin' })
+    // VM 마다 양쪽 저장소 이름 — 저장소 목록 이름과 같아야 선이 이어짐
+    expect(m.groups[0].vms[0]).toMatchObject({ storeA: 'datastore1', storeB: 'thin · LVM-thin' })
     expect(m.method.join(' / ')).toContain('4시간마다')
     expect(m.method.join(' / ')).toContain('복구 지점 4개')
     expect(m.latencyMs).toBe(4)
@@ -98,5 +100,7 @@ describe('Proxmox ↔ Proxmox 모델', () => {
     expect(ms[0].groups.find(g => g.id === 'k')!.home).toBe('b')
     expect(ms[0].groups[0].vms[0].name).toBe('web-01')
     expect(ms[0].storesB[0]).toMatchObject({ name: 'tank', engine: 'zfs' })
+    expect(ms[0].groups.find(g => g.id === 'j')!.vms[0]).toMatchObject({ storeA: 'ZFS', storeB: 'tank' })
+    expect(ms[0].groups.find(g => g.id === 'k')!.vms[0]).toMatchObject({ storeA: 'tank', storeB: 'ZFS' })
   })
 })
