@@ -53,7 +53,14 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 설정과 데이터는 유지되고, 설치된 버전의 최신 이미지로 갱신됩니다. 특정 버전으로 바꾸려면 `--version 1.0.1` 처럼 지정합니다.
 - **라이선스를 활성화한 설치**는 라이선스로 MOAVI 포털에 인증해 엔진을 받습니다 (코드 필요 없음).
 - **라이선스가 없는 설치**(평가판·커뮤니티)는 새 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 실행합니다.
-- 예전에 설치 토큰으로 설치한 서버는 포털 방식으로 한 번 업그레이드하면 저장돼 있던 토큰이 지워집니다.
+- 예전에 설치 토큰으로 설치한 서버는 포털 방식으로 한 번 업그레이드하면 저장돼 있던 토큰이 지워집니다. 설치 코드가 없으면 `--upgrade --token <설치 토큰>` 으로도 됩니다.
+
+업그레이드는 이렇게 진행됩니다.
+
+1. **서명 확인** — GitHub 릴리스의 서명된 릴리스 목록(`moavi-release.txt`·`.sig`·`.crt`)을 받아 (주)매커스시스템즈 루트 인증서로 확인하고, 설치 파일·이미지가 목록과 같은지 봅니다. 다르면 아무것도 바꾸지 않고 멈춥니다.
+2. **백업** — 설정·이미지·DB·볼륨을 `/opt/moavi/backups/upgrade-<시각>/` 에 저장합니다 (최근 2세트 보관, root 만 읽기).
+3. **교체·기동 확인** — 새 이미지로 바꾸고 정상 기동을 확인합니다.
+4. 도중에 실패하면 **자동으로 이전 버전으로 되돌리고**, 결과를 설치 로그와 감사 로그에 남깁니다.
 예전 버전의 `moavi-orchestrator` 컨테이너는 업그레이드 때 지워지고 `moavi-engine` 으로 바뀝니다 (데이터 볼륨은 유지).
 
 ## 프록시 환경
@@ -185,6 +192,29 @@ sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar
 
 Docker가 없으면 설치 스크립트가 함께 설치합니다.
 PDF 보고서용 한글 글꼴은 MOAVI 이미지(`moavi-pdf`)에 포함되어 있습니다.
+
+## 되돌리기
+
+업그레이드 뒤 문제가 있으면 업그레이드 전 상태로 직접 되돌릴 수 있습니다 (설정·이미지·DB·볼륨을 백업 시점으로 — 그 뒤에 바뀐 데이터는 없어집니다).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --rollback
+```
+
+특정 백업으로 되돌리려면 `--rollback /opt/moavi/backups/upgrade-<시각>` 처럼 폴더를 줍니다.
+
+확인 문구("되돌리기")를 입력해야 진행됩니다.
+
+## 제거
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --uninstall
+```
+
+- 컨테이너와 **데이터 볼륨(DB·감사 로그·설정)을 모두 지웁니다 — 되돌릴 수 없습니다.** 필요한 데이터는 먼저 백업하세요 (설정 › 설정 백업).
+- 최종 키·`.env`·`.env` 백업·HTTPS 개인키는 3회 덮어쓴 뒤 지웁니다.
+- 확인 문구("MOAVI 제거")를 입력해야 진행됩니다. 지우지 못한 볼륨이 있으면 이름을 알려 주고 실패로 끝납니다.
+- 관리 서버 이중화 구성은 먼저 각 서버에서 `sudo moavi-ha uninstall` 로 해제합니다.
 
 ## 관리
 
