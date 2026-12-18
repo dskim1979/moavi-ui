@@ -140,6 +140,8 @@ const TEXT = {
     state: { ok: '정상', sync: '복사 중', warn: '늦음', bad: '오류', idle: '멈춤' } as Record<MapState, string>,
     ago: { now: '방금', m: (n: number) => `${n}분 전`, h: (n: number) => `${n}시간 전`, d: (n: number) => `${n}일 전` },
     never: '아직 없음', andMore: (n: number) => `외 ${n}대`,
+    roleSrc: '운영 사이트 · 원본', roleDr: '재해 복구 사이트 · DR', roleBoth: '운영 · DR 사이트',
+    kindSrcHv: '원본 하이퍼바이저', kindSrc: '원본 클러스터', kindDr: '복구 클러스터', apart: '떨어진 사이트', storage: '저장소',
   },
   en: {
     allOk: 'All protected', bad: (n: number) => `${n} failing`, warn: (n: number) => `${n} late`,
@@ -155,6 +157,8 @@ const TEXT = {
     state: { ok: 'Healthy', sync: 'Copying', warn: 'Late', bad: 'Failing', idle: 'Paused' } as Record<MapState, string>,
     ago: { now: 'just now', m: (n: number) => `${n}m ago`, h: (n: number) => `${n}h ago`, d: (n: number) => `${n}d ago` },
     never: 'not yet', andMore: (n: number) => `+${n} more`,
+    roleSrc: 'Production site · source', roleDr: 'Disaster recovery site · DR', roleBoth: 'Production · DR site',
+    kindSrcHv: 'source hypervisor', kindSrc: 'source cluster', kindDr: 'recovery cluster', apart: 'separate sites', storage: 'storage',
   },
 }
 type Text = typeof TEXT.ko
@@ -193,9 +197,11 @@ function usePalette() {
     dark,
     state: { ok: p.success.main, sync: p.primary.main, warn: p.warning.main, bad: p.error.main, idle: p.text.disabled } as Record<MapState, string>,
     site: p.primary.main,
+    /** 재해 복구 사이트 — 운영(파랑)과 구분되는 주황 */
+    dr: '#F08A24',
     store: p.info.main,
     paper: p.background.paper,
-    line: p.divider,
+    line: alpha(p.text.primary, dark ? 0.22 : 0.16),
     text: p.text.primary,
     sub: p.text.secondary,
     muted: alpha(p.text.primary, dark ? 0.24 : 0.28),
@@ -267,7 +273,7 @@ function GroupCard({ g, mine, many, L, pal }: { g: MapGroup; mine: boolean; many
   const st = groupState(g)
   const late = st === 'bad' || st === 'warn'
   const card = mine ? (
-    <Box data-testid={`drmap-group-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, p: 1.4, borderRadius: 1.5, border: '1px solid', borderColor: alpha(pal.text, 0.14), bgcolor: alpha(pal.site, pal.dark ? 0.1 : 0.05), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
+    <Box data-testid={`drmap-group-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, p: 1.4, borderRadius: 1.5, border: '1px solid', borderColor: alpha(pal.text, 0.24), bgcolor: alpha(pal.site, pal.dark ? 0.1 : 0.05), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
         <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[st], flexShrink: 0 }} />
         <Typography noWrap sx={{ fontWeight: 600, fontSize: '13.5px', minWidth: 0 }}>{g.name}</Typography>
@@ -294,10 +300,10 @@ function GroupCard({ g, mine, many, L, pal }: { g: MapGroup; mine: boolean; many
       )}
     </Box>
   ) : (
-    <Box data-testid={`drmap-standby-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.4, borderRadius: 1.5, border: '1px dashed', borderColor: alpha(pal.text, 0.22), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
+    <Box data-testid={`drmap-standby-${g.id}`} onClick={g.onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.4, borderRadius: 1.5, border: '1px dashed', borderColor: alpha(pal.text, 0.3), cursor: g.onOpen ? 'pointer' : 'default', minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
         <Typography noWrap sx={{ fontSize: '13.5px', color: 'text.secondary', minWidth: 0 }}>{g.name}</Typography>
-        <Box component='span' sx={{ ml: 'auto', flexShrink: 0, fontSize: '11px', px: 0.75, borderRadius: 0.75, border: '1px solid', borderColor: 'divider', color: 'text.secondary' }}>{L.standby}</Box>
+        <Box component='span' sx={{ ml: 'auto', flexShrink: 0, fontSize: '11px', px: 0.75, borderRadius: 0.75, border: '1px solid', borderColor: pal.line, color: 'text.secondary' }}>{L.standby}</Box>
       </Box>
       <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>
         {L.replicas(g.vms.length)} · <Box component='span' sx={{ color: late ? pal.state[st] : 'inherit', fontWeight: late ? 600 : 400 }}>{st === 'sync' ? L.receiving : agoText(g.lastSyncAt, L)}</Box>
@@ -308,17 +314,26 @@ function GroupCard({ g, mine, many, L, pal }: { g: MapGroup; mine: boolean; many
   return <Tip g={g} L={L} pal={pal}>{card}</Tip>
 }
 
-function SitePanel({ s, side, groups, many, L, pal }: { s: MapSite; side: MapSide; groups: MapGroup[]; many: boolean; L: Text; pal: Pal }) {
+/** 사이트 역할 — A 는 운영(원본), B 는 재해 복구(DR). 양쪽에 운영 그룹이 있으면 겸용 */
+function roleOf(side: MapSide, groups: MapGroup[]): 'src' | 'dr' | 'both' {
+  const home = groups.some(g => g.home === side)
+  const away = groups.some(g => g.home !== side)
+  return home && away ? 'both' : side === 'a' ? (away && !home ? 'dr' : 'src') : (home && !away ? 'src' : 'dr')
+}
+
+function ServerPanel({ s, side, role, groups, many, L, pal, zc }: { s: MapSite; side: MapSide; role: 'src' | 'dr' | 'both'; groups: MapGroup[]; many: boolean; L: Text; pal: Pal; zc: string }) {
   const lists = sideLists(groups, side, many ? 6 : 9)
+  const hv = !/proxmox/i.test(s.product)
+  const kind = role === 'dr' ? L.kindDr : hv ? L.kindSrcHv : L.kindSrc
   return (
-    <Box component='section' sx={{ border: '1px solid', borderColor: alpha(pal.site, 0.45), borderRadius: 2.5, bgcolor: 'background.paper', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 1.75, py: 1.25, bgcolor: alpha(pal.site, pal.dark ? 0.13 : 0.06), borderBottom: '1px solid', borderColor: alpha(pal.site, 0.45), minWidth: 0 }}>
-        <Box component='i' className={side === 'a' ? 'ri-cloud-line' : 'ri-server-line'} sx={{ color: pal.site, fontSize: 16, alignSelf: 'center' }} aria-hidden='true' />
-        <Typography sx={{ fontWeight: 700, fontSize: '15.5px' }} data-testid={`drmap-site-${side}`}>{siteTitle(s)}</Typography>
-        <Typography noWrap sx={{ fontSize: '13.5px', color: 'text.secondary', minWidth: 0 }}>{s.location?.trim() ? `${s.product} · ${s.name}` : s.product}</Typography>
-        <Typography noWrap sx={{ ml: 'auto', fontSize: '12px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{side === 'a' ? L.siteA : L.siteB}{s.host ? ` · ${s.host}` : ''}</Typography>
+    <Box sx={{ border: '1px solid', borderColor: alpha(zc, pal.dark ? 0.75 : 0.55), borderRadius: 2.5, bgcolor: pal.dark ? '#12264f' : alpha(zc, 0.03), display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.75, py: 1.1, bgcolor: alpha(zc, pal.dark ? 0.18 : 0.07), borderBottom: '1px solid', borderColor: alpha(zc, pal.dark ? 0.5 : 0.4), minWidth: 0 }}>
+        <Box component='i' className='ri-server-line' sx={{ color: zc, fontSize: 16 }} aria-hidden='true' />
+        <Typography noWrap sx={{ fontWeight: 700, fontSize: '14.5px', minWidth: 0 }}>{s.product}</Typography>
+        <Box component='span' sx={{ flexShrink: 0, fontSize: '11px', px: 0.9, py: '1px', borderRadius: 0.75, border: '1px solid', borderColor: alpha(zc, 0.6), color: 'text.primary' }}>{kind}</Box>
+        <Typography noWrap sx={{ ml: 'auto', fontSize: '12px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{s.host || (s.location?.trim() ? s.name : '')}</Typography>
       </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mx: 1.75, mt: 1.5, px: 1.25, py: 0.75, border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mx: 1.75, mt: 1.5, px: 1.25, py: 0.75, border: '1px solid', borderColor: pal.line, borderRadius: 1.5 }}>
         <Box component='i' className='ri-settings-5-line' sx={{ fontSize: 14, color: 'text.secondary' }} aria-hidden='true' />
         <Typography sx={{ fontSize: '13px' }}>{L.engine}</Typography>
         <Typography noWrap sx={{ ml: 'auto', fontSize: '12.5px', color: 'text.secondary' }}>{s.engine}</Typography>
@@ -327,16 +342,54 @@ function SitePanel({ s, side, groups, many, L, pal }: { s: MapSite; side: MapSid
         {lists.mine.map(g => <GroupCard key={g.id} g={g} mine many={many} L={L} pal={pal} />)}
         {lists.other.map(g => <GroupCard key={g.id} g={g} mine={false} many={many} L={L} pal={pal} />)}
         {lists.hidden > 0 && (
-          <Box sx={{ display: 'grid', placeItems: 'center', p: 1.1, borderRadius: 1.5, border: '1px dashed', borderColor: 'divider' }}>
+          <Box sx={{ display: 'grid', placeItems: 'center', p: 1.1, borderRadius: 1.5, border: '1px dashed', borderColor: pal.line }}>
             <Typography sx={{ fontSize: '12.5px', color: 'text.secondary' }}>{L.more(lists.hidden, lists.hiddenAllOk)}</Typography>
           </Box>
         )}
       </Box>
       {s.facts.length > 0 && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', px: 1.75, py: 1, borderTop: '1px solid', borderColor: 'divider', bgcolor: alpha(pal.text, 0.02) }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', px: 1.75, py: 1, borderTop: '1px solid', borderColor: pal.line, bgcolor: alpha(pal.text, 0.02) }}>
           {s.facts.map(f => <Typography key={f} sx={{ fontSize: '12px', color: 'text.secondary' }}>{f}</Typography>)}
         </Box>
       )}
+    </Box>
+  )
+}
+
+/** 스토리지 장비 한 대 — 양옆 랙 귀, 앞면 디스크 12칸 (사용률만큼 참) */
+const BAYS = 12
+function StorageArray({ st, L, pal }: { st: MapStore; L: Text; pal: Pal }) {
+  const pct = typeof st.usedPct === 'number' ? Math.min(100, Math.max(0, st.usedPct)) : null
+  const hi = pct !== null && pct > 90
+  const fill = hi ? pal.state.warn : pal.store
+  const on = pct === null ? BAYS : Math.round((pct / 100) * BAYS)
+  const metal = pal.dark ? { ear: '#1a2c52', edge: '#2a4170', face: '#10213f', bay: '#0a1530', slat: '#22355f', hole: '#081530' } : { ear: '#dfe6f1', edge: '#b9c6dc', face: '#eef3f9', bay: '#ffffff', slat: '#c9d4e5', hole: '#f5f7fb' }
+  const ear = (left: boolean) => (
+    <Box sx={{ width: 14, bgcolor: metal.ear, border: `1px solid ${metal.edge}`, borderRadius: left ? '4px 0 0 4px' : '0 4px 4px 0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'center', py: 0.75 }}>
+      {[0, 1].map(i => <Box key={i} sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: metal.hole, border: `1px solid ${metal.edge}` }} />)}
+    </Box>
+  )
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
+      {ear(true)}
+      <Box sx={{ flex: 1, minWidth: 0, bgcolor: metal.face, borderTop: `1px solid ${metal.edge}`, borderBottom: `1px solid ${metal.edge}`, px: 1.25, py: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.9, minWidth: 0 }}>
+          {st.engine ? <EngineGlyph engine={st.engine} size={15} /> : <Box component='i' className='ri-database-2-line' sx={{ color: pal.store, fontSize: 15 }} aria-hidden='true' />}
+          <Typography noWrap sx={{ fontWeight: 600, fontSize: '13.5px', minWidth: 0 }}>{st.name}</Typography>
+          <Typography sx={{ ml: 'auto', flexShrink: 0, fontSize: '12px', color: hi ? pal.state.warn : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{pct !== null ? L.used(Math.round(pct)) : L.storage}</Typography>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${BAYS}, 1fr)`, gap: '4px' }} title={pct !== null ? L.used(Math.round(pct)) : undefined}>
+          {Array.from({ length: BAYS }, (_, i) => {
+            const full = i < on
+            return (
+              <Box key={i} sx={{ position: 'relative', height: 28, borderRadius: '2px', bgcolor: metal.bay, border: '1px solid', borderColor: full ? alpha(fill, 0.7) : metal.edge,
+                '&::before': { content: '""', position: 'absolute', left: 3, right: 3, top: 5, bottom: 5, background: `repeating-linear-gradient(${full ? alpha(fill, 0.55) : metal.slat} 0 2px, transparent 2px 4px)` },
+                '&::after': { content: '""', position: 'absolute', right: 2, top: 2, width: 3, height: 3, borderRadius: '50%', bgcolor: full ? pal.state.ok : metal.edge } }} />
+            )
+          })}
+        </Box>
+      </Box>
+      {ear(false)}
     </Box>
   )
 }
@@ -347,7 +400,7 @@ function StorePanel({ stores, side, groups, many, L, pal }: { stores: MapStore[]
     <>
       {list.slice(0, lim).map(g => (
         <Tip key={g.id} g={g} L={L} pal={pal}>
-          <Box component='span' sx={{ fontSize: '12px', px: 0.9, py: 0.2, borderRadius: 0.75, border: '1px solid', borderColor: 'divider', bgcolor: alpha(pal.text, 0.04) }}>
+          <Box component='span' sx={{ fontSize: '12px', px: 0.9, py: 0.2, borderRadius: 0.75, border: '1px solid', borderColor: pal.line, bgcolor: alpha(pal.text, 0.04) }}>
             {g.name}{many && <Box component='span' sx={{ color: 'text.secondary', ml: 0.5 }}>{g.vms.length}</Box>}
           </Box>
         </Tip>
@@ -356,31 +409,17 @@ function StorePanel({ stores, side, groups, many, L, pal }: { stores: MapStore[]
     </>
   ) : <Typography component='span' sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.none}</Typography>
   const sorted = byUrgency(groups)
+  const list = stores.length ? stores : [{ name: L.none, usedPct: null }]
   return (
-    <Box component='section' sx={{ border: '1px solid', borderColor: alpha(pal.store, 0.4), borderRadius: 2.5, bgcolor: pal.dark ? alpha('#000', 0.18) : alpha(pal.store, 0.03), overflow: 'hidden', minWidth: 0 }}>
-      <Box sx={{ px: 1.75, py: 1, bgcolor: alpha(pal.store, pal.dark ? 0.09 : 0.06), borderBottom: '1px solid', borderColor: alpha(pal.store, 0.4), display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-        {(stores.length ? stores : [{ name: L.none, usedPct: null }]).slice(0, 3).map(st => (
-          <Box key={st.name} sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-            {st.engine ? <EngineGlyph engine={st.engine} size={15} /> : <Box component='i' className='ri-database-2-line' sx={{ color: pal.store, fontSize: 15 }} aria-hidden='true' />}
-            <Typography noWrap sx={{ fontWeight: 600, fontSize: '14px', minWidth: 0 }}>{st.name}</Typography>
-            {typeof st.usedPct === 'number' && (
-              <>
-                <Box sx={{ flex: 1, minWidth: 40, maxWidth: 220, height: 4, borderRadius: 2, bgcolor: 'divider', overflow: 'hidden' }}>
-                  <Box sx={{ width: `${Math.min(100, st.usedPct)}%`, height: '100%', bgcolor: st.usedPct > 90 ? pal.state.warn : pal.store }} />
-                </Box>
-                <Typography sx={{ fontSize: '12.5px', color: st.usedPct > 90 ? pal.state.warn : 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{L.used(Math.round(st.usedPct))}</Typography>
-              </>
-            )}
-          </Box>
-        ))}
-        {stores.length > 3 && <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.others(stores.length - 3)}</Typography>}
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25, p: 1.5 }}>
-        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 1, minWidth: 0 }}>
+    <Box sx={{ border: '1px solid', borderColor: alpha(pal.store, pal.dark ? 0.45 : 0.4), borderRadius: 1.5, p: 1.25, bgcolor: alpha(pal.store, 0.04), minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+      {list.slice(0, 2).map(st => <StorageArray key={st.name} st={st} L={L} pal={pal} />)}
+      {list.length > 2 && <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.others(list.length - 2)}</Typography>}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25 }}>
+        <Box sx={{ border: '1px solid', borderColor: pal.line, borderRadius: 1, p: 1, minWidth: 0 }}>
           <Typography sx={{ fontSize: '12px', color: 'text.secondary', mb: 0.75 }}>{L.srcDisks}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>{names(sorted.filter(g => g.home === side))}</Box>
         </Box>
-        <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1.5, p: 1, minWidth: 0 }}>
+        <Box sx={{ border: '1px dashed', borderColor: pal.line, borderRadius: 1, p: 1, minWidth: 0 }}>
           <Typography sx={{ fontSize: '12px', color: 'text.secondary', mb: 0.75 }}>{L.received}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>{names(sorted.filter(g => g.home !== side))}</Box>
         </Box>
@@ -391,9 +430,31 @@ function StorePanel({ stores, side, groups, many, L, pal }: { stores: MapStore[]
 
 function Wire({ label, pal }: { label: string; pal: Pal }) {
   return (
-    <Box sx={{ position: 'relative', height: 28, display: { xs: 'none', md: 'flex' }, justifyContent: 'center' }}>
+    <Box sx={{ position: 'relative', height: 28, display: 'flex', justifyContent: 'center' }}>
       <Box sx={{ borderLeft: '1px dashed', borderColor: alpha(pal.store, 0.5), height: '100%' }} />
       <Typography sx={{ position: 'absolute', left: 'calc(50% + 8px)', top: 6, fontSize: '12px', color: 'text.secondary' }}>{label}</Typography>
+    </Box>
+  )
+}
+
+/** 사이트 하나 = 점선 구역 (역할 이름표 · 지역) 안에 서버 판과 스토리지 */
+function SiteZone({ m, side, many, L, pal }: { m: DrMapModel; side: MapSide; many: boolean; L: Text; pal: Pal }) {
+  const s = side === 'a' ? m.a : m.b
+  const role = roleOf(side, m.groups)
+  const zc = role === 'dr' ? pal.dr : pal.site
+  return (
+    <Box component='section' aria-label={`${role === 'dr' ? L.roleDr : role === 'both' ? L.roleBoth : L.roleSrc} ${siteTitle(s)}`}
+      sx={{ position: 'relative', border: '1.5px dashed', borderColor: alpha(zc, 0.7), borderRadius: 3, p: { xs: 1.25, sm: 2 }, pt: { xs: 3.5, sm: 4 }, bgcolor: alpha(zc, 0.04), minWidth: 0 }}>
+      <Box sx={{ position: 'absolute', top: -13, left: 14, display: 'flex', alignItems: 'center', gap: 1, px: 1, bgcolor: 'background.paper', maxWidth: 'calc(100% - 28px)' }}>
+        <Box component='span' sx={{ flexShrink: 0, bgcolor: zc, color: '#fff', fontWeight: 700, fontSize: '12px', px: 1.25, py: '3px', borderRadius: 999 }}>
+          {role === 'dr' ? L.roleDr : role === 'both' ? L.roleBoth : L.roleSrc}
+        </Box>
+        <Box component='i' className='ri-map-pin-2-fill' sx={{ color: zc, fontSize: 15 }} aria-hidden='true' />
+        <Typography noWrap sx={{ fontWeight: 700, fontSize: '15.5px', minWidth: 0 }} data-testid={`drmap-site-${side}`}>{siteTitle(s)}</Typography>
+      </Box>
+      <ServerPanel s={s} side={side} role={role} groups={m.groups} many={many} L={L} pal={pal} zc={zc} />
+      <Wire label={side === 'a' ? m.linkA : m.linkB} pal={pal} />
+      <StorePanel stores={side === 'a' ? m.storesA : m.storesB} side={side} groups={m.groups} many={many} L={L} pal={pal} />
     </Box>
   )
 }
@@ -404,27 +465,29 @@ function TopologyView({ m, many, L, pal }: { m: DrMapModel; many: boolean; L: Te
   const okN = sorted.length - shown.length
   const speed = [m.latencyMs ? L.latency(Math.round(m.latencyMs)) : null, m.bps ? rate(m.bps) : null].filter(Boolean).join(' · ')
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) minmax(180px,260px) minmax(0,1fr)' }, alignItems: 'stretch' }}>
-      <SitePanel s={m.a} side='a' groups={m.groups} many={many} L={L} pal={pal} />
-      <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', px: 1.25, py: { xs: 1.5, md: 0 } }}>
-        <Typography sx={{ fontSize: '12px', textAlign: 'center' }}>{L.sync}</Typography>
-        <LinkLine color={pal.sub} dir='both' dashed />
-        <Typography sx={{ fontSize: '11.5px', color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>{L.syncWhat}</Typography>
-      </Box>
-      <SitePanel s={m.b} side='b' groups={m.groups} many={many} L={L} pal={pal} />
-      <Wire label={m.linkA} pal={pal} />
-      <Box sx={{ display: { xs: 'none', md: 'block' } }} />
-      <Wire label={m.linkB} pal={pal} />
-      <StorePanel stores={m.storesA} side='a' groups={m.groups} many={many} L={L} pal={pal} />
-      <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1.25, px: 1.25, py: { xs: 1.5, md: 0 } }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) minmax(180px,230px) minmax(0,1fr)' }, alignItems: 'stretch', rowGap: 3 }}>
+      <SiteZone m={m} side='a' many={many} L={L} pal={pal} />
+      {/* 가운데: 떨어진 두 사이트를 잇는 것만 */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1.75, px: { xs: 0, md: 1.75 } }}>
+        <Box>
+          <Typography sx={{ fontSize: '12px', textAlign: 'center' }}>{L.sync}</Typography>
+          <LinkLine color={pal.sub} dir='both' dashed />
+          <Typography sx={{ fontSize: '11.5px', color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>{L.syncWhat}</Typography>
+        </Box>
+        <Box sx={{ textAlign: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, '&::before, &::after': { content: '""', flex: 1, borderTop: '1px dashed', borderColor: pal.line } }}>
+            <Typography sx={{ fontSize: '12px', color: 'text.secondary' }}>{L.apart}</Typography>
+          </Box>
+          <Typography noWrap sx={{ fontSize: '12px', color: 'text.secondary' }}>{siteTitle(m.a)} ↔ {siteTitle(m.b)}</Typography>
+        </Box>
         {shown.map(g => {
           const st = groupState(g)
-          const c = st === 'ok' ? pal.muted : pal.state[st]
+          const c = st === 'ok' ? pal.state.ok : pal.state[st]
           return (
             <Tip key={g.id} g={g} L={L} pal={pal}>
               <Box data-testid={`drmap-link-${g.id}`}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: '12px', mb: '2px' }}>
-                  <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name} {g.home === 'a' ? '→' : '←'}</Box>
+                  <Box component='span' sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name} {g.home === 'a' ? '→' : '←'}</Box>
                   <Box component='span' sx={{ color: st === 'ok' ? 'text.secondary' : c, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{st === 'sync' ? L.state.sync : agoText(g.lastSyncAt, L)}</Box>
                 </Box>
                 <LinkLine color={c} dir={g.home === 'a' ? 'right' : 'left'} moving={st === 'sync'} />
@@ -435,18 +498,18 @@ function TopologyView({ m, many, L, pal }: { m: DrMapModel; many: boolean; L: Te
         {okN > 0 && (
           <Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', mb: '2px', color: 'text.secondary' }}><span>{L.okN(okN)}</span></Box>
-            <LinkLine color={pal.muted} dir='right' />
+            <LinkLine color={pal.state.ok} dir='right' />
           </Box>
         )}
         {(m.method.length > 0 || speed) && (
-          <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 1, textAlign: 'center' }}>
+          <Box sx={{ border: '1px solid', borderColor: pal.line, borderRadius: 1.5, p: 1, textAlign: 'center', bgcolor: alpha(pal.text, 0.02) }}>
             <Typography sx={{ fontSize: '12.5px', fontWeight: 600 }}>{L.method}</Typography>
             {m.method.map(x => <Typography key={x} sx={{ fontSize: '12px', color: 'text.secondary', lineHeight: 1.6 }}>{x}</Typography>)}
             {speed && <Typography sx={{ fontSize: '12px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{speed}</Typography>}
           </Box>
         )}
       </Box>
-      <StorePanel stores={m.storesB} side='b' groups={m.groups} many={many} L={L} pal={pal} />
+      <SiteZone m={m} side='b' many={many} L={L} pal={pal} />
     </Box>
   )
 }
@@ -592,10 +655,10 @@ export default function MoaviDrMap({ model, extra, footer }: MoaviDrMapProps) {
   const last = model.groups.map(g => g.lastSyncAt).filter((x): x is string => !!x).sort().pop() ?? null
 
   const toggle = (
-    <Box role='group' aria-label={L.viewLabel} sx={{ display: 'flex', border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden', flexShrink: 0 }}>
+    <Box role='group' aria-label={L.viewLabel} sx={{ display: 'flex', border: '1px solid', borderColor: pal.line, borderRadius: 1.5, overflow: 'hidden', flexShrink: 0 }}>
       {([['topology', L.viewTopo, 'ri-layout-grid-line'], ['rack', L.viewRack, 'ri-server-line']] as const).map(([v, label, icon], i) => (
         <ButtonBase key={v} onClick={() => choose(v)} aria-pressed={view === v} data-testid={`drmap-view-${v}`}
-          sx={{ gap: 0.75, px: 1.5, py: 0.6, fontSize: '13px', color: view === v ? 'text.primary' : 'text.secondary', bgcolor: view === v ? alpha(pal.site, 0.22) : 'transparent', borderLeft: i ? '1px solid' : 0, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${pal.site}`, outlineOffset: -2 } }}>
+          sx={{ gap: 0.75, px: 1.5, py: 0.6, fontSize: '13px', color: view === v ? 'text.primary' : 'text.secondary', bgcolor: view === v ? alpha(pal.site, 0.22) : 'transparent', borderLeft: i ? '1px solid' : 0, borderColor: pal.line, '&:focus-visible': { outline: `2px solid ${pal.site}`, outlineOffset: -2 } }}>
           <i className={icon} style={{ fontSize: 15 }} aria-hidden='true' />{label}
         </ButtonBase>
       ))}
@@ -603,7 +666,7 @@ export default function MoaviDrMap({ model, extra, footer }: MoaviDrMapProps) {
   )
 
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: { xs: 1.75, sm: 2.25 }, bgcolor: 'background.paper' }} data-testid='drmap'>
+    <Box sx={{ border: 1, borderColor: pal.line, borderRadius: 3, px: { xs: 1.75, sm: 3, lg: 4 }, py: { xs: 1.75, sm: 2.5 }, bgcolor: 'background.paper' }} data-testid='drmap'>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2 }}>
         <Typography sx={{ fontWeight: 700, fontSize: '16px', color: c.bad ? pal.state.bad : c.warn ? pal.state.warn : 'text.primary' }} data-testid='drmap-summary'>
           {c.bad ? L.bad(c.bad) : c.warn ? L.warn(c.warn) : L.allOk}
@@ -615,7 +678,10 @@ export default function MoaviDrMap({ model, extra, footer }: MoaviDrMapProps) {
         {extra}
         {toggle}
       </Box>
-      {view === 'rack' ? <RackView m={model} many={many} L={L} pal={pal} /> : <TopologyView m={model} many={many} L={L} pal={pal} />}
+      {/* 아주 넓은 화면에서 양 끝까지 늘어나지 않게 */}
+      <Box sx={{ maxWidth: 1320, mx: 'auto', mt: 1 }}>
+        {view === 'rack' ? <RackView m={model} many={many} L={L} pal={pal} /> : <TopologyView m={model} many={many} L={L} pal={pal} />}
+      </Box>
       {footer}
     </Box>
   )

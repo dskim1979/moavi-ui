@@ -33,6 +33,14 @@ describe('사이트 복구 구성도', () => {
     expect(screen.getByTestId('drmap-standby-g1')).toBeTruthy()
     expect(screen.getByText('응답 4 ms · 180 MB/s')).toBeTruthy()
   })
+  it('운영 사이트와 재해 복구 사이트를 이름표로 구분, 양쪽에 운영 그룹이 있으면 겸용', () => {
+    show(model())
+    expect(screen.getByText('운영 사이트 · 원본')).toBeTruthy()
+    expect(screen.getByText('재해 복구 사이트 · DR')).toBeTruthy()
+    cleanup()
+    show(model({ groups: [...model().groups, { id: 'g3', name: '메일', home: 'b', lastSyncAt: null, vms: [{ id: 'v9', name: 'mail', state: 'ok' }] }] }))
+    expect(screen.getAllByText('운영 · DR 사이트')).toHaveLength(2)
+  })
   it('위치가 없으면 연결 이름', () => {
     show(model({ a: { ...model().a, location: null } }))
     expect(screen.getByTestId('drmap-site-a').textContent).toBe('vcenter-01')
