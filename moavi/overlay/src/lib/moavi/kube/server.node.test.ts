@@ -19,7 +19,7 @@ import { execOnce, PROTOCOLS } from "./exec"
 const dir = mkdtempSync(path.join(tmpdir(), "moavi-kube-"))
 let api: https.Server, ca: string, k: Kube
 let seen: { method: string; url: string; type?: string; auth?: string; body: any }[] = []
-let reply: (method: string, url: string) => { status?: number; body: any }
+let reply: (method: string, url: string) => { status?: number; body: any; warning?: string }
 let shellInput: Buffer[] = []
 
 beforeAll(async () => {
@@ -32,7 +32,7 @@ beforeAll(async () => {
       const raw = Buffer.concat(chunks).toString()
       seen.push({ method: req.method!, url: req.url!, type: req.headers["content-type"], auth: req.headers.authorization, body: raw ? JSON.parse(raw) : null })
       const r = reply(req.method!, req.url!)
-      res.writeHead(r.status ?? 200, { "content-type": "application/json" }).end(JSON.stringify(r.body))
+      res.writeHead(r.status ?? 200, { "content-type": "application/json", ...(r.warning ? { warning: r.warning } : {}) }).end(JSON.stringify(r.body))
     })
   })
   const wss = new WebSocketServer({ server: api, handleProtocols: p => [...p][0] })
@@ -86,9 +86,11 @@ describe("actions", () => {
     expect(await run("drain", { name: "n1", force: true })).toMatchObject({ done: false, waiting: [{ pod: "app/bare", why: "PodDisruptionBudget" }] })
   })
   it("a preview asks the cluster with dryRun and shows the difference, a masked Secret is refused", async () => {
-    reply = (m, u) => (u === "/api/v1" ? { body: { resources: [] } } : { body: { metadata: { name: "a", namespace: "app" }, data: { x: m === "GET" ? "1" : "2" } } })
+    const warn = '299 - "would violate PodSecurity \\"baseline:latest\\": privileged (container \\"c\\" must not set securityContext.privileged=true)"'
+    reply = (m, u) => (u === "/api/v1" ? { body: { resources: [] } } : { body: { metadata: { name: "a", namespace: "app" }, data: { x: m === "GET" ? "1" : "2" } }, warning: m === "PATCH" ? warn : undefined })
     const r = await run("apply", { yaml: "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: a}\ndata: {x: '2'}", ns: "app", dryRun: true })
-    expect(r.results[0]).toMatchObject({ target: "ConfigMap/app/a", result: "changed" })
+    // 쿠버네티스 경고(파드 보안 기준 위반 등)를 미리 보기에 같이 보여 줌
+    expect(r.results[0]).toMatchObject({ target: "ConfigMap/app/a", result: "changed", warnings: ['would violate PodSecurity "baseline:latest": privileged (container "c" must not set securityContext.privileged=true)'] })
     expect(seen.find(s => s.method === "PATCH")?.url).toContain("dryRun=All")
     seen = []
     const s = await run("apply", { yaml: "apiVersion: v1\nkind: Secret\nmetadata: {name: a}\ndata: {x: ••••••}", ns: "app", dryRun: false })

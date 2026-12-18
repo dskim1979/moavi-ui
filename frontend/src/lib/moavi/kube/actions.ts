@@ -67,7 +67,7 @@ export async function drain(k: Kube, v: { name: string; force?: boolean }) {
 
 // ---------- YAML 적용 ----------
 
-export interface Applied { target: string; result: "created" | "changed" | "unchanged" | "failed"; diff: DiffLine[]; error?: string; conflict?: boolean }
+export interface Applied { target: string; result: "created" | "changed" | "unchanged" | "failed"; diff: DiffLine[]; error?: string; conflict?: boolean; warnings?: string[] }
 
 export function parseManifests(text: string): any[] {
   let docs: any[]
@@ -99,13 +99,15 @@ async function applyOne(k: Kube, d: any, defaultNs: string, dryRun: boolean, for
     const params = new URLSearchParams({ fieldManager: "moavi", ...(dryRun ? { dryRun: "All" } : {}) })
     const replace = !!d.metadata.resourceVersion
     if (!replace && force) params.set("force", "true")
+    const warnings: string[] = []
+    const onWarning = (w: string[]) => warnings.push(...w)
     const after = replace
-      ? await kube<any>(k, `${p}?${params}`, { method: "PUT", body: doc })
-      : await kube<any>(k, `${p}?${params}`, { method: "PATCH", body: doc, contentType: "application/apply-patch+yaml" })
+      ? await kube<any>(k, `${p}?${params}`, { method: "PUT", body: doc, onWarning })
+      : await kube<any>(k, `${p}?${params}`, { method: "PATCH", body: doc, contentType: "application/apply-patch+yaml", onWarning })
     const view = (o: any) => { const { status: _s, ...c } = cleanObject(o); const { resourceVersion: _r, generation: _g, uid: _u, creationTimestamp: _t, ...metadata } = c.metadata; return toYaml({ ...c, metadata }) }
     const diff = lineDiff(before ? view({ kind: d.kind, ...before }) : "", view({ kind: d.kind, ...after }))
 
-    return { target, result: !before ? "created" : diff.length || (d.kind === "Secret" && before.metadata.resourceVersion !== after.metadata.resourceVersion) ? "changed" : "unchanged", diff }
+    return { target, result: !before ? "created" : diff.length || (d.kind === "Secret" && before.metadata.resourceVersion !== after.metadata.resourceVersion) ? "changed" : "unchanged", diff, ...(warnings.length ? { warnings } : {}) }
   } catch (e) {
     return { target, result: "failed", diff: [], error: (e as Error).message, ...(e instanceof KubeError && e.status === 409 ? { conflict: true } : {}) }
   }

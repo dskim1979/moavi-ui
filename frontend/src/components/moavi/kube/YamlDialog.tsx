@@ -43,6 +43,7 @@ export default function YamlDialog({ clusterId, initial = '', ns = '', onClose }
           <Box key={r.target} sx={{ mt: 3 }}>
             <Typography variant='body2'><State level={WORD[r.result][0]}><b>{r.target}</b> {t(WORD[r.result][1], WORD[r.result][2])}</State></Typography>
             {r.error && <Alert severity='error' sx={{ mt: 1 }}>{r.error}</Alert>}
+            {r.warnings?.length > 0 && <Alert severity='warning' sx={{ mt: 1, wordBreak: 'break-word' }}>{t('쿠버네티스 경고', 'Kubernetes warning')}: {r.warnings.join(' · ')}</Alert>}
             {r.diff.length > 0 && <DiffView lines={r.diff} />}
           </Box>
         ))}

@@ -88,10 +88,15 @@ export function assertServerAllowed(server: string) {
   if (net.isIP(host) && blockedAddress(host) && !allowLoopback()) throw new KubeError("This address is not allowed for a cluster", 400, "BlockedAddress")
 }
 
-export interface KubeRequest { method?: string; body?: unknown; contentType?: string; accept?: string; timeoutMs?: number; maxBytes?: number; raw?: boolean; signal?: AbortSignal }
+export interface KubeRequest { method?: string; body?: unknown; contentType?: string; accept?: string; timeoutMs?: number; maxBytes?: number; raw?: boolean; signal?: AbortSignal; onWarning?: (w: string[]) => void }
 export interface Kube { id: string; target: KubeTarget }
 
 const CODES: Record<string, string> = { ECONNREFUSED: "refused", ENOTFOUND: "dns", EAI_AGAIN: "dns", UND_ERR_CONNECT_TIMEOUT: "timeout", UND_ERR_HEADERS_TIMEOUT: "timeout", UND_ERR_BODY_TIMEOUT: "timeout" }
+
+/** 쿠버네티스가 Warning 헤더로 보내는 경고 (예: 파드 보안 기준 위반). '299 - "글"' 에서 글만 */
+export function warningsOf(h: string | string[] | undefined): string[] {
+  return (Array.isArray(h) ? h : h ? [h] : []).flatMap(x => [...x.matchAll(/\d{3} \S+ "((?:[^"\\]|\\.)*)"/g)].map(m => m[1].replace(/\\(.)/g, "$1"))).slice(0, 20)
+}
 
 export async function kube<T = any>(k: Kube, path: string, o: KubeRequest = {}): Promise<T> {
   if (!path.startsWith("/") || path.includes("..") || path.startsWith("//")) throw new KubeError("Invalid path", 400)
@@ -124,6 +129,7 @@ export async function kube<T = any>(k: Kube, path: string, o: KubeRequest = {}):
     const kind = CODES[code] ?? (/CERT|SIGNED|TLS|SSL|ALTNAME/.test(code) ? "certificate" : "unreachable")
     throw new KubeError(`Cannot reach the cluster (${code || String(e?.message || e).slice(0, 120)})`, 502, kind)
   }
+  if (o.onWarning) { const w = warningsOf(res.headers.warning as any); if (w.length) o.onWarning(w) }
   if (res.statusCode >= 300) {
     let msg = ""
     let reason = ""
