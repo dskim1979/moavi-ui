@@ -384,6 +384,13 @@ export async function recordReplicaRun(prisma: { migrationJob: any }, jobId: str
   } catch (e) {
     console.error("[replica] history not saved:", e)
   }
+  // MOAVI: 회차 기록 — 사이트 복구 현황의 복제 대역폭 그래프 (Proxmox 사이트 복구의 작업 기록과 같은 구조)
+  try {
+    const { addReplicaRun } = await import("@/lib/moavi/dr/runs")
+    await addReplicaRun(job?.tenantId || "default", jobId, run)
+  } catch (e) {
+    console.error("[replica] run not recorded:", e)
+  }
   const name = job?.sourceVmName || job?.sourceVmId || jobId
   try {
     const { auditResource } = await import("@/lib/audit")

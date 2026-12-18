@@ -129,18 +129,22 @@ export function MoaviSrProtection({ kpis, summary }: { kpis: ReplicationHealthKP
   )
 }
 
-/** 복제 대역폭 — 서버의 동기화 기록으로 과거까지 */
-export function MoaviSrBandwidth({ jobs, connections }: { jobs: ReplicationJob[]; connections?: { id: string; name: string }[] }) {
+/** Proxmox 사이트 복구 작업의 대역폭 기록 주소 (엔진) */
+const SR_THROUGHPUT = (id: string, win: string) => `/api/v1/orchestrator/replication/jobs/${encodeURIComponent(id)}/throughput?window=${win}`
+
+/** 복제 대역폭 — 서버의 동기화 기록으로 과거까지
+ *  throughputUrl: 작업 하나의 기록 주소 — 기본은 Proxmox 사이트 복구, VMware → Proxmox DR 은 /api/v1/moavi/replicas/{id}/throughput (같은 모양) */
+export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGHPUT }: { jobs: ReplicationJob[]; connections?: { id: string; name: string }[]; throughputUrl?: (id: string, win: string) => string }) {
   const L = useText()
   const en = useLocale() === 'en'
   const theme = useTheme()
   const [win, setWin] = useState<BwWindow>('24h')
   const nameOf = useMemo(() => new Map((connections || []).map(c => [c.id, c.name])), [connections])
   const ids = (jobs || []).map(j => j.id).sort()
-  const { data, isLoading } = useSWR(ids.length ? ['moavi-sr-bw', win, ids.join(',')] : null, async () => {
+  const { data, isLoading } = useSWR(ids.length ? ['moavi-sr-bw', throughputUrl('', win), ids.join(',')] : null, async () => {
     const out: Record<string, BwSample[]> = {}
     await Promise.all((jobs || []).map(async j => {
-      const res = await fetch(`/api/v1/orchestrator/replication/jobs/${encodeURIComponent(j.id)}/throughput?window=${win}`, { cache: 'no-store' }).catch(() => null)
+      const res = await fetch(throughputUrl(j.id, win), { cache: 'no-store' }).catch(() => null)
       const list = res && res.ok ? await res.json().catch(() => []) : []
       const pair = `${nameOf.get(j.source_cluster) || j.source_cluster} → ${nameOf.get(j.target_cluster) || j.target_cluster}`
       out[pair] = [...(out[pair] || []), ...(Array.isArray(list) ? list : [])]
