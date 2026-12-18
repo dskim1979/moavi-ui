@@ -576,7 +576,17 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       if (!replica) return
       const latest = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
       const policy = parsePointPolicy(latest.replicaPoints)
-      if (!policy) return
+      if (!policy) {
+        // 정책을 껐으면 남은 복구 지점(대상 저장소 스냅샷)을 지움 — 지우지 못한 것은 다음 복제 때 다시
+        const left = (latest.replicaState?.points ?? []) as RecoveryPoint[]
+        if (!left.length) return
+        await withReplicaVolumes(jobId, async () => {
+          const points = await prunePoints({ connectionId: config.targetConnectionId, nodeIp, points: left, policy: { keep: 0 } })
+          await saveReplicaState(prisma, jobId, { points })
+          await appendLog(jobId, `Recovery points turned off: ${left.length - points.length} removed${points.length ? `, ${points.length} left to retry` : ""}`, "info")
+        }, "recovery point").catch(async (e: any) => { await appendLog(jobId, `Recovery points not removed: ${e?.message || e}`, "warn").catch(() => {}) })
+        return
+      }
       try {
         await withReplicaVolumes(jobId, async () => {
           const point = await takeRecoveryPoint({ connectionId: config.targetConnectionId, nodeIp, disks: replicaDisks(), quiesced: lastPassQuiesced })

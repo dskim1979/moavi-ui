@@ -251,13 +251,13 @@ const WZ = {
     ipHint: "예: 10.10.30. → 10.20.30. 이면 10.10.30.11 은 10.20.30.11 이 됩니다. 적용한 뒤 VM 마다 고칠 수 있습니다. 장애 전환 · 훈련에서 'IP 바꾸기' 를 고르면 이 값으로 켭니다.",
     ipPerVm: 'VM 마다 복구 사이트 IP', srcIp: (s: string) => `원본 ${s}`, noSrcIp: '원본 고정 IP 없음 (DHCP 이거나 VMware Tools 없음)',
     protect: '보호', pointsKeep: '복구 지점', pointsLast: '마지막 복제본만 (1개)', pointsN: (n: number) => `최근 ${n}개`, daily: '하루 1개 더 남기기', days: (d: number) => `${d}일`,
-    pointsHint: '복제가 끝날 때마다 대상 저장소 스냅샷으로 시점을 남깁니다. 장애 전환 · 테스트 VM 에서 시점을 고를 수 있습니다 (랜섬웨어 · 잘못된 변경 대비).',
+    pointsHint: '복제가 끝날 때마다 대상 저장소 스냅샷으로 시점을 남깁니다. 장애 전환 · 테스트 VM 에서 시점을 고를 수 있습니다 (랜섬웨어 · 잘못된 변경 대비). 스냅샷은 바뀐 블록만 차지합니다 — 대략 한 번 복제의 변경량 × 개수. 1개로 줄이면 다음 복제 때 남은 지점을 지웁니다.',
     quiesce: '앱 일관성 (VMware Tools quiesce)', quiesceHint: '복제 스냅샷 때 게스트 파일 시스템 · DB 를 멈춰 일관된 시점을 만듭니다. 실패하면 일반 스냅샷으로 계속합니다.',
     rate: '복사 대역폭 상한', rpoMail: 'RPO 목표를 넘으면 메일',
     cMissing: '복제를 찾을 수 없습니다', cCopy: '복제본 있음', cNoCopy: '첫 복제가 아직 끝나지 않았습니다', cErr: (e: string) => `마지막 복제 오류: ${e}`, cFailed: '이미 장애 전환된 VM 입니다',
     cCbt: 'CBT 기준점이 없어 다음 복제는 전체 복사가 됩니다', cSpace: (f: string) => `대상 저장소 여유 공간이 적습니다 (${f})`, cSpaceOk: (s: string) => `대상 저장소 ${s}`,
     cPoints: '복구 지점을 남길 수 있는 저장소', cNoPoints: '이 저장소는 스냅샷을 못 써서 마지막 복제본만 남습니다 (ZFS · LVM-thin · Ceph RBD 필요)',
-    cUnmapped: (s: string) => `대응을 정하지 않은 포트그룹: ${s}`, cQuiesceXcp: 'XCP-ng 원본은 앱 일관성을 쓰지 않습니다',
+    cUnmapped: (s: string) => `복제 시작 때 정한 브리지를 그대로 쓰는 포트그룹: ${s}`, cQuiesceXcp: 'XCP-ng 원본은 앱 일관성을 쓰지 않습니다',
     pfOk: '모두 통과', pfWarns: (n: number) => `주의 ${n}건`, pfErrors: (n: number) => `오류 ${n}건`, recheck: '다시 점검',
     idCount: (n: number, t: number) => `${t}대 중 ${n}대 IP 정함`, back: '이전', create: '만들기',
   },
@@ -281,13 +281,13 @@ const WZ = {
     ipHint: "e.g. 10.10.30. → 10.20.30. turns 10.10.30.11 into 10.20.30.11. You can edit each VM afterwards. Failover and drills use these values when 'Re-IP' is chosen.",
     ipPerVm: 'Recovery site IP per VM', srcIp: (s: string) => `source ${s}`, noSrcIp: 'no static IP on the source (DHCP, or no VMware Tools)',
     protect: 'Protection', pointsKeep: 'Recovery points', pointsLast: 'Latest replica only (1)', pointsN: (n: number) => `Last ${n}`, daily: 'Also keep one a day for', days: (d: number) => `${d} days`,
-    pointsHint: 'A target storage snapshot is kept after every sync. Failover and test VMs can pick a point in time (ransomware, bad changes).',
+    pointsHint: 'A target storage snapshot is kept after every sync. Failover and test VMs can pick a point in time (ransomware, bad changes). Snapshots only hold changed blocks — roughly the changes of one sync × the count. Set back to 1 and the next sync removes the points left.',
     quiesce: 'Application consistency (VMware Tools quiesce)', quiesceHint: 'Quiesces the guest file systems and databases for the replication snapshot. Falls back to a normal snapshot if it fails.',
     rate: 'Copy bandwidth cap', rpoMail: 'Mail when the RPO target is missed',
     cMissing: 'Replica not found', cCopy: 'Replica present', cNoCopy: 'The first copy has not finished', cErr: (e: string) => `Last sync error: ${e}`, cFailed: 'Already failed over',
     cCbt: 'No CBT baseline: the next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
     cPoints: 'Storage can keep recovery points', cNoPoints: 'This storage has no snapshots: only the latest replica is kept (needs ZFS, LVM-thin or Ceph RBD)',
-    cUnmapped: (s: string) => `Port groups without a mapping: ${s}`, cQuiesceXcp: 'XCP-ng sources do not use application consistency',
+    cUnmapped: (s: string) => `Port groups on the bridge chosen at replication start: ${s}`, cQuiesceXcp: 'XCP-ng sources do not use application consistency',
     pfOk: 'All passed', pfWarns: (n: number) => `${n} warnings`, pfErrors: (n: number) => `${n} errors`, recheck: 'Check again',
     idCount: (n: number, t: number) => `IP set for ${n} of ${t}`, back: 'Back', create: 'Create',
   },
@@ -673,7 +673,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
   }))
   const checks = members.map(m => {
     const p = pfOf(m.jobId)
-    const items: Array<{ sev: 'ok' | 'warn' | 'error'; text: string }> = []
+    const items: Array<{ sev: 'ok' | 'info' | 'warn' | 'error'; text: string }> = []
     if (!p || !p.found) { items.push({ sev: 'error', text: W.cMissing }); return { m, p, items } }
     items.push(p.hasCopy ? { sev: 'ok', text: W.cCopy } : { sev: 'warn', text: W.cNoCopy })
     if (p.lastError) items.push({ sev: 'error', text: W.cErr(p.lastError) })
@@ -684,7 +684,8 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
     else if (p.storages?.length) items.push({ sev: 'ok', text: W.cSpaceOk(p.storages.map(x => `${x.id}(${x.type})`).join(', ')) })
     if (policy.points?.keep && policy.points.keep > 1) items.push(p.pointsSupported ? { sev: 'ok', text: W.cPoints } : { sev: 'warn', text: W.cNoPoints })
     const unmapped = (p.networks ?? []).filter(n => !failMap[n]?.bridge)
-    if (unmapped.length) items.push({ sev: 'warn', text: W.cUnmapped(unmapped.join(', ')) })
+    // 정하지 않은 포트그룹은 복제 시작 때 브리지 그대로 — 주의가 아니라 알림
+    if (unmapped.length) items.push({ sev: 'info', text: W.cUnmapped(unmapped.join(', ')) })
     if (policy.quiesce && p.engine === 'xcpng') items.push({ sev: 'warn', text: W.cQuiesceXcp })
     return { m, p, items }
   })
@@ -697,7 +698,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle sx={{ pb: 1 }}>{L.gTitle(!!group)}</DialogTitle>
-      <Box sx={{ px: 3, pb: 1 }}>
+      <Box sx={{ px: 3, pt: 1, pb: 1.5, overflow: 'visible' }}>
         <Stepper activeStep={step} alternativeLabel nonLinear>
           {steps.map((t, i) => (
             <Step key={t} completed={i < step}>
@@ -967,7 +968,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
                 <Typography variant='body2' sx={{ fontWeight: 500, mb: 0.5 }}>{nameOf(m.jobId)}</Typography>
                 {items.map((it, k) => (
                   <Box key={k} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                    <Box component='i' className={it.sev === 'ok' ? 'ri-checkbox-circle-line' : it.sev === 'warn' ? 'ri-error-warning-line' : 'ri-close-circle-line'} sx={{ color: `${it.sev === 'ok' ? 'success' : it.sev === 'warn' ? 'warning' : 'error'}.main`, mt: '2px' }} />
+                    <Box component='i' className={it.sev === 'ok' ? 'ri-checkbox-circle-line' : it.sev === 'info' ? 'ri-information-line' : it.sev === 'warn' ? 'ri-error-warning-line' : 'ri-close-circle-line'} sx={{ color: `${it.sev === 'ok' ? 'success' : it.sev === 'info' ? 'info' : it.sev === 'warn' ? 'warning' : 'error'}.main`, mt: '2px' }} />
                     <Typography variant='body2'>{it.text}</Typography>
                   </Box>
                 ))}
@@ -982,7 +983,7 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
               <TableRow><TableCell>{W.steps[0]}</TableCell><TableCell>{members.map((m, i) => `${i + 1}. ${nameOf(m.jobId)}${i < members.length - 1 && m.delaySec ? ` (+${m.delaySec}s)` : ''}`).join('  ')}</TableCell></TableRow>
               <TableRow><TableCell>{W.steps[2]}</TableCell><TableCell>{portgroups.length ? portgroups.map(pg => `${pg} → ${failMap[pg]?.bridge ? `${failMap[pg].bridge}${failMap[pg].vlan ? `.${failMap[pg].vlan}` : ''}` : W.nDefault} / ${W.test} ${testMap[pg]?.mode === 'bridge' ? testMap[pg].bridge : L.mNone}`).join(' · ') : '—'}</TableCell></TableRow>
               <TableRow><TableCell>{W.steps[3]}</TableCell><TableCell>{W.idCount(members.filter(m => m.identity).length, members.length)}{ipRules.filter(r => r.from && r.to).length ? ` · ${ipRules.filter(r => r.from && r.to).map(r => `${r.from}* → ${r.to}*`).join(', ')}` : ''}</TableCell></TableRow>
-              <TableRow><TableCell>{L.pSched}</TableCell><TableCell>{!sched ? L.pSchedNone : sched.kind === 'daily' ? `${L.pDaily} ${sched.times?.[0]}` : sched.kind === 'every' ? `${sched.hours} ${L.pHours}` : group?.policyText?.replicaSchedule ?? ''}</TableCell></TableRow>
+              <TableRow><TableCell>{L.pSched}</TableCell><TableCell>{!sched ? L.pSchedNone : sched.kind === 'daily' ? `${L.pDaily} ${sched.times?.[0]}` : sched.kind === 'every' ? `${sched.hours}${locale === 'en' ? ' ' : ''}${L.pHours}` : group?.policyText?.replicaSchedule ?? ''}</TableCell></TableRow>
               <TableRow><TableCell>{L.pRpo}</TableCell><TableCell>{policy.rpoTargetMin ? L.pRpoMin(policy.rpoTargetMin) : L.pRpoAuto}{policy.rpoMail !== false ? ` · ${W.rpoMail}` : ''}</TableCell></TableRow>
               <TableRow><TableCell>{W.pointsKeep}</TableCell><TableCell>{pts ? `${W.pointsN(pts.keep)}${pts.dailyDays ? ` + ${W.days(pts.dailyDays)}` : ''}` : W.pointsLast}</TableCell></TableRow>
               <TableRow><TableCell>{W.quiesce}</TableCell><TableCell>{policy.quiesce ? W.yes : W.no}</TableCell></TableRow>
