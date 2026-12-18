@@ -71,7 +71,7 @@ describe('사이트 복구 구성도', () => {
     expect(storeRows(m.storesA).show.map(s => s.name)).toEqual(['ssd', 'ds1', 'nfs'])
     expect(storeRows(m.storesA).restMax).toBe(12)
     show(m)
-    expect(screen.getAllByTestId('drmap-flow').map(e => e.textContent).sort()).toEqual(['← 메일', '웹 →', '회계 · ERP →'])
+    expect(screen.getAllByTestId('drmap-flow').map(e => e.textContent).sort()).toEqual(['←메일복제 중', '웹복제 중→', '회계 · ERP늦음→'])
     expect(screen.getByText('외 1개 · 가장 많이 쓴 곳 12%')).toBeTruthy()
   })
   it('운영 그룹이 많은 쪽이 운영 사이트', () => {
