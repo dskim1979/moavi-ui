@@ -454,7 +454,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
     // 사이트 구역
     out.push(
       <Box key={`zone${s}`} component='section' aria-label={`${roleText(role, L)} ${siteTitle(site)}`}
-        sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `${rack ? row.eng : row.head} / ${zoneEnd}`, mt: '-12px', mb: '-12px', zIndex: 0, position: 'relative', borderRadius: rack ? '6px' : 3,
+        sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `${rack ? row.eng : row.head} / ${zoneEnd}`, alignSelf: 'stretch', mt: '-12px', mb: '-12px', zIndex: 0, position: 'relative', borderRadius: rack ? '6px' : 3,
           ...(rack
             ? { bgcolor: frame.rack, border: `2px solid ${alpha(z, 0.85)}`, borderTopWidth: 4, '&::before, &::after': { content: '""', position: 'absolute', top: 6, bottom: 6, width: 8, background: `repeating-linear-gradient(${frame.rail} 0 3px, transparent 3px 8px)` }, '&::before': { left: 6 }, '&::after': { right: 6 } }
             : { border: '1.5px dashed', borderColor: alpha(z, 0.7), bgcolor: alpha(z, 0.04) }) }} />,
