@@ -6,7 +6,7 @@
 import { useState } from 'react'
 
 import useSWR, { useSWRConfig } from 'swr'
-import { Alert, Box, Button, Chip, Dialog, DialogContent, Link as MuiLink, MenuItem, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, Dialog, DialogContent, Link as MuiLink, MenuItem, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
@@ -24,6 +24,7 @@ const LINES = ['#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#e53935', '#00897b',
 
 function Chart({ title, series, format }: { title: string; series: { name: string; points: [number, number][] }[]; format: (n: number) => string }) {
   const t = useT()
+  const theme = useTheme()
   const rows = new Map<number, Record<string, number>>()
   series.forEach((s, i) => { for (const [at, v] of s.points) rows.set(at, { ...(rows.get(at) ?? { at }), [`s${i}`]: v }) })
 
@@ -35,7 +36,10 @@ function Chart({ title, series, format }: { title: string; series: { name: strin
             <CartesianGrid strokeDasharray='3 3' opacity={0.3} />
             <XAxis dataKey='at' tickFormatter={v => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} minTickGap={40} fontSize={11} />
             <YAxis tickFormatter={format} width={70} fontSize={11} />
-            <ChartTooltip labelFormatter={v => new Date(Number(v)).toLocaleString()} formatter={(v: any) => format(Number(v))} />
+            <ChartTooltip labelFormatter={v => new Date(Number(v)).toLocaleString()} formatter={(v: any) => format(Number(v))}
+              // 기본은 흰 바탕이라 어두운 테마에서 글자가 보이지 않음: 테마의 바탕·글자색으로
+              contentStyle={{ background: theme.palette.background.paper, color: theme.palette.text.primary, border: `1px solid ${theme.palette.divider}`, borderRadius: 8, fontSize: 12 }}
+              labelStyle={{ color: theme.palette.text.primary }} itemStyle={{ color: theme.palette.text.primary }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             {series.map((s, i) => <Line key={s.name} type='monotone' dataKey={`s${i}`} name={s.name} stroke={LINES[i % LINES.length]} dot={false} isAnimationActive={false} />)}
           </LineChart>

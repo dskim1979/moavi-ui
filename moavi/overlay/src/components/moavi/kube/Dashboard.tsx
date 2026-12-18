@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import useSWR from 'swr'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts'
-import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme } from '@mui/material'
 
 import type { DashApp, DashCluster, DashState, Use } from '@/lib/moavi/kube/dashboard'
 
@@ -45,6 +45,7 @@ function Kpi({ icon, from, to, label, value, of, note, alarm }: { icon: string; 
 
 function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean; go: Go; full: boolean }) {
   const t = useT()
+  const theme = useTheme()
   const [range, setRange] = useState('6h')
   const { data: d, error, isLoading } = useSWR<{ from: 'prometheus' | 'seen' | 'starting'; cpu: [number, number][]; memory: [number, number][] }, ApiError>(`${URL_}?trend=${c.id}&range=${range}`, (url: string) => api(url), { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
   // '지금'은 위의 원형과 같은 값으로: 모니터링 앱은 재는 방법이 달라 몇 % 차이가 남
@@ -58,7 +59,7 @@ function Trends({ c, canManage, go, full }: { c: DashCluster; canManage: boolean
           <CartesianGrid vertical={false} strokeOpacity={0.18} />
           <XAxis dataKey='at' type='number' domain={['dataMin', 'dataMax']} tickFormatter={v => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false, ...(points[points.length - 1][0] - points[0][0] < 600_000 ? { second: '2-digit' } : {}) })} minTickGap={50} fontSize={11} tick={{ fill: '#8a98b3' }} tickLine={false} axisLine={false} />
           <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={v => `${v}%`} width={42} fontSize={11} tick={{ fill: '#8a98b3' }} tickLine={false} axisLine={false} />
-          <ChartTooltip labelFormatter={v => new Date(Number(v)).toLocaleString()} formatter={(v: any) => [`${Number(v).toFixed(1)}%`, label]} contentStyle={{ background: 'var(--mui-palette-background-paper, #fff)', color: 'inherit', borderRadius: 8 }} />
+          <ChartTooltip labelFormatter={v => new Date(Number(v)).toLocaleString()} formatter={(v: any) => [`${Number(v).toFixed(1)}%`, label]} contentStyle={{ background: theme.palette.background.paper, color: theme.palette.text.primary, border: `1px solid ${theme.palette.divider}`, borderRadius: 8, fontSize: 12 }} labelStyle={{ color: theme.palette.text.primary }} itemStyle={{ color: theme.palette.text.primary }} />
           <Area type='monotone' dataKey='v' stroke={color} strokeWidth={2} fill={`url(#moavi-kube-${color.slice(1)})`} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
