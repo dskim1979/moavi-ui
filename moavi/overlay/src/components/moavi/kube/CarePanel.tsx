@@ -1,6 +1,6 @@
 'use client'
 
-// MOAVI 쿠버네티스 — MOAVI 가 만든 클러스터의 관리: 버전 올리기, 노드 빼기, etcd 백업과 되돌리기
+// MOAVI 쿠버네티스 — MOAVI 가 만든 클러스터의 관리: 버전 올리기, 노드 빼기, 자동 복구, etcd 백업과 되돌리기
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useState } from 'react'
@@ -32,6 +32,32 @@ const said = (e: unknown, t: ReturnType<typeof useT>) => {
   return `${x.body?.node ? `${x.body.node}: ` : ''}${buildText(code, t)}${x.body?.detail && x.body.detail !== code ? ` (${x.body.detail})` : ''}`
 }
 const Said = ({ error }: { error: unknown }) => { const t = useT(); return error ? <Alert severity='error' sx={{ my: 2 }}>{said(error, t)}</Alert> : null }
+const HEAL_MINUTES = [5, 10, 15, 30, 60]
+
+/** 자동 복구 켜기·끄기와 마지막으로 한 일 */
+function Heal({ heal, can, onRun }: { heal?: { on: boolean; minutes: number; last?: { at: string; node: string; did: string; why?: string } }; can: boolean; onRun: (body: object) => Promise<unknown> }) {
+  const t = useT()
+  const ago = useAgo()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const on = !!heal?.on
+  const minutes = heal?.minutes ?? 10
+  const set = async (next: { on: boolean; minutes: number }) => { setBusy(true); setError(null); try { await onRun({ action: 'heal', ...next }) } catch (e) { setError(e) } finally { setBusy(false) } }
+  const last = heal?.last
+
+  return (
+    <Section title={t('자동 복구', 'Auto repair')} note={t('작업 노드만', 'Workers only')}>
+      <Typography variant='body2' color='text.secondary' sx={{ mb: 3, maxWidth: 860 }}>{t(`작업 노드가 ${minutes}분 넘게 응답하지 않으면 VM 을 다시 시작하고, 그 뒤 ${minutes}분이 더 지나도 그대로면 VM 을 지우고 같은 이름·주소로 새로 만듭니다. 작업 노드의 40% 넘게 한꺼번에 멈추면 서버나 네트워크 문제로 보고 기다립니다. 관리 노드는 손대지 않습니다.`, `When a worker does not answer for ${minutes} minutes its VM is restarted. If it still does not answer ${minutes} minutes later, the VM is deleted and made again with the same name and address. If more than 40% of the workers stop at once, MOAVI waits: that looks like a server or network problem. Management nodes are never touched.`)}</Typography>
+      <Said error={error} />
+      <Box sx={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+        <FormControlLabel control={<Switch checked={on} disabled={!can || busy} onChange={e => void set({ on: e.target.checked, minutes })} />} label={on ? t('켜짐', 'On') : t('꺼짐', 'Off')} />
+        <TextField select size='small' sx={{ width: 200 }} disabled={!can || busy} label={t('기다리는 시간', 'Wait')} value={minutes} onChange={e => void set({ on, minutes: Number(e.target.value) })}>{HEAL_MINUTES.map(m => <MenuItem key={m} value={m}>{t(`${m}분`, `${m} minutes`)}</MenuItem>)}</TextField>
+        {last && <State level={last.did === 'hold' ? 'warn' : 'ok'}>{last.did === 'restart' ? t(`${last.node} VM 을 다시 시작함`, `Restarted the VM of ${last.node}`) : last.did === 'replace' ? t(`${last.node} 를 새 VM 으로 바꿈`, `Replaced ${last.node} with a new VM`) : t(`여러 노드가 한꺼번에 멈춰 기다림 (${last.why})`, `Waiting: several nodes stopped at once (${last.why})`)} · {ago(last.at)}</State>}
+      </Box>
+    </Section>
+  )
+}
+
 const EVERY: [BackupPlan['every'], string, string][] = [['6h', '6시간마다', 'Every 6 hours'], ['12h', '12시간마다', 'Every 12 hours'], ['24h', '하루 한 번 (새벽 3시)', 'Once a day (18:00 UTC)']]
 
 function RemoveNode({ url, node, vm, onRun, onClose }: { url: string; node: string; vm: number; onRun: (body: object) => Promise<unknown>; onClose: () => void }) {
@@ -143,6 +169,7 @@ export default function CarePanel({ cluster, canManage }: PanelProps) {
           { head: '', cell: n => n.role === 'worker' && canManage && <Button size='small' color='error' disabled={!can} aria-label={t(`${n.name} 빼기`, `Remove ${n.name}`)} onClick={() => setOpen({ what: 'remove', name: n.name })}>{t('빼기', 'Remove')}</Button> },
         ]} />
       </Section>
+      <Heal heal={b.heal} can={!!canManage} onRun={post} />
       <Section title={t('etcd 백업', 'etcd backup')} action={canManage && <Box sx={{ display: 'flex', gap: 2 }}><Button size='small' disabled={!can} onClick={() => setOpen({ what: 'backup' })}>{t('자동 백업 설정', 'Schedule')}</Button><Button size='small' variant='contained' disabled={!can} onClick={() => setOpen({ what: 'now' })}>{t('지금 백업', 'Back up now')}</Button></Box>}>
         <Typography variant='body2' color='text.secondary' sx={{ mb: 3 }}>{t('클러스터의 모든 설정(배포, 시크릿, 권한)을 담습니다. 앱의 데이터는 들어 있지 않으므로 VM 백업이나 Velero 로 따로 보호하세요.', 'Holds all settings of the cluster (workloads, secrets, rights), not the data of the apps: protect those with VM backups or Velero.')}</Typography>
         {d && <Typography variant='body2' sx={{ mb: 3 }}><State level={d.backup?.s3 ? 'ok' : 'warn'}>{d.backup ? t(...(EVERY.find(x => x[0] === d.backup!.every)!.slice(1) as [string, string])) : t('12시간마다 (기본값)', 'Every 12 hours (default)')} · {t(`${d.backup?.keep ?? 5}개 보관`, `keep ${d.backup?.keep ?? 5}`)} · {d.backup?.s3 ? `S3 ${d.backup.s3.endpoint}/${d.backup.s3.bucket}` : t('관리 노드에만 있음', 'only on the management nodes')}</State></Typography>}

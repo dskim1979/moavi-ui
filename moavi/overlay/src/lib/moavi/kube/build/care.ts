@@ -1,4 +1,4 @@
-// MOAVI 쿠버네티스 관리 — 다 만든 클러스터를 손봄: 작업 노드 빼기, 버전 올리기, 자동 백업 정하기, 백업 시점으로 되돌리기
+// MOAVI 쿠버네티스 관리 — 다 만든 클러스터를 손봄: 작업 노드 빼기·바꾸기, 버전 올리기, 자동 백업 정하기, 백업 시점으로 되돌리기
 //  만들기와 같은 기록·잠금을 씀. 끝난 부분(done)을 적어 두므로 끊기면 이어서 할 수 있음
 //  노드는 하나씩: 앞의 노드가 정상으로 돌아온 것을 보고 다음으로
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -50,6 +50,8 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
   const first = servers[0]
   const started = Date.now()
   let takenOver = false
+  /** 바꾸기: VM 을 지운 뒤 같은 실행으로 노드 만들기를 이어 감 */
+  let rebuild = false
   const beat = setInterval(() => { touch().catch(e => { if (e instanceof BuildError) takenOver = true }) }, 20_000)
   const note = async (text: string, node?: string, edit: (b: Build) => Build = x => x) => {
     if (takenOver) throw new BuildError("takenOver")
@@ -123,14 +125,16 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
       await note("done", undefined, x => ({ ...x, version: job.to }))
     }
 
-    if (job.kind === "remove") {
+    if (job.kind === "remove" || job.kind === "replace") {
       const n = v.nodes.find(x => x.name === job.node)
       if (!n || n.role !== "worker") throw new BuildError("notWorker", job.node)
+      const force = job.kind === "replace" || job.force
+      const deleteVm = job.kind === "replace" || job.deleteVm
       await part("drain", async () => {
         for (const until = Date.now() + 15 * MIN; ;) {
           const live = (await liveNodes(k)).find(x => x.name === n.name)
           if (!live) return
-          const r = await drain(k, { name: n.name, force: job.force })
+          const r = await drain(k, { name: n.name, force })
           if (r.needsForce) throw new BuildError("drainForce", r.blocked.map(x => x.pod).slice(0, 8).join(", "), n.name)
           // 꺼진 노드는 파드가 지워졌다고 알려 줄 수 없음: 노드를 빼면 쿠버네티스가 치움
           const attached = live.ready && r.done ? await attachedTo(k, n.name) : []
@@ -144,16 +148,22 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
         await ssh(n, LEAVE_SCRIPT, 5 * MIN, "leave").catch(async e => {
           // 응답하지 않는 노드는 VM 을 지우거나 이미 꺼져 있을 때만 넘어감
           const live = (await liveNodes(k)).find(x => x.name === n.name)
-          if (!job.deleteVm && live?.ready) throw e
+          if (!deleteVm && live?.ready) throw e
         })
       })
-      if (job.deleteVm) await part("vm", async () => {
+      if (deleteVm) await part("vm", async () => {
         const gone = await removeVm(await getConnectionById(v.connectionId), b.id, v, n).catch(e => { throw e instanceof BuildError ? e : new BuildError("vmDelete", (e as Error).message, n.name) })
         if (gone) await audit({ action: "delete", category: "kubernetes", resourceType: "vm", resourceId: String(n.vmid), resourceName: n.name, details: { cluster: v.name, node: n.host, connectionId: v.connectionId }, status: "success" })
       })
       await part("node", () => kube(k, `/api/v1/nodes/${n.name}`, { method: "DELETE" }).catch(e => { if (!(e instanceof KubeError && e.status === 404)) throw e }))
-      await note("done", undefined, x => { const { [n.name]: _gone, ...nodes } = x.nodes; return { ...x, nodes, input: { ...x.input, nodes: x.input.nodes.filter(y => y.name !== n.name) } } })
+      if (job.kind === "replace") {
+        // 같은 이름·주소·VM 번호로 다시 만듦: 노드 더하기와 같은 길
+        await note("rebuild", n.name, ({ job: _j, ...x }) => ({ ...x, nodes: { ...x.nodes, [n.name]: { state: "wait" as const } } }))
+        await audit({ action: "update", category: "kubernetes", resourceType: "kube_cluster", resourceId: cluster.id, resourceName: v.name, details: { job: "replace", node: n.name, vmid: n.vmid }, status: "success" })
+        rebuild = true
+      } else await note("done", undefined, x => { const { [n.name]: _gone, ...nodes } = x.nodes; return { ...x, nodes, input: { ...x.input, nodes: x.input.nodes.filter(y => y.name !== n.name) } } })
     }
+    if (rebuild) return
 
     if (job.kind === "backup") {
       const plan = secret.plan
@@ -182,12 +192,15 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     }
 
     await touch(({ job: _j, ...x }) => ({ ...x, status: "done" }))
-    await audit({ action: "update", category: "kubernetes", resourceType: "kube_cluster", resourceId: cluster.id, resourceName: v.name, details: { job: job.kind, ...(job.kind === "upgrade" ? { to: job.to } : job.kind === "remove" ? { node: job.node, deleteVm: job.deleteVm } : job.kind === "restore" ? { snapshot: job.snapshot } : {}), seconds: Math.round((Date.now() - started) / 1000) }, status: "success" })
+    await audit({ action: "update", category: "kubernetes", resourceType: "kube_cluster", resourceId: cluster.id, resourceName: v.name, details: { job: job.kind, ...(job.kind === "upgrade" ? { to: job.to } : job.kind === "remove" ? { node: job.node, deleteVm: job.deleteVm } : job.kind === "replace" ? { node: job.node } : job.kind === "restore" ? { snapshot: job.snapshot } : {}), seconds: Math.round((Date.now() - started) / 1000) }, status: "success" })
   } catch (e) {
     if (e instanceof BuildError && e.code === "takenOver") return
     const x = e instanceof BuildError ? e : new BuildError("failed", (e as Error)?.message || String(e))
     const error = { code: x.code, ...(x.node ? { node: x.node } : {}), text: clean(x.message, secrets) }
     await touch(y => ({ ...y, status: "failed", error, log: [...y.log, { at: new Date().toISOString(), step: y.step, ...(x.node ? { node: x.node } : {}), text: `failed:${x.code}` }] })).catch(() => undefined)
     await audit({ action: "update", category: "kubernetes", resourceType: "kube_cluster", resourceId: b.clusterId ?? id, resourceName: v.name, details: { job: job.kind, code: x.code, node: x.node }, status: "failure", errorMessage: error.text.slice(0, 500) })
-  } finally { clearInterval(beat) }
+  } finally {
+    clearInterval(beat)
+    if (rebuild && !takenOver) await (await import("./run")).runBuild(tenantId, id, runId)
+  }
 }

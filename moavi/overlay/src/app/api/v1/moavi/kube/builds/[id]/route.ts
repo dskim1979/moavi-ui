@@ -11,6 +11,7 @@
 //       { action: 'backup', plan }                     : 자동 백업 정하기 (주기·개수·S3)
 //       { action: 'restore', snapshot }                : 백업 시점으로 되돌리기
 //       { action: 'dismiss' }                          : 실패한 관리 작업을 그만둠 (클러스터와 기록은 그대로)
+//       { action: 'heal', on, minutes }                : 자동 복구 (응답 없는 작업 노드의 VM 을 다시 시작하고, 그래도 안 되면 다시 만듦). 켜려면 VM 끄기·지우기 권한도
 //  DELETE                                             : 기록 지우기 (VM·클러스터는 그대로. 이 뒤로는 위의 일을 할 수 없음)
 //  모두 k8s.manage. 노드를 더하거나 지우면 VM 권한도
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -31,7 +32,7 @@ import { MAX_NODES, nodeInput, outputs, planProblem, VERSION } from "@/lib/moavi
 import { choiceProblem, options } from "@/lib/moavi/kube/build/pve"
 import { startBuild } from "@/lib/moavi/kube/build/run"
 import { openFile, runScript } from "@/lib/moavi/kube/build/ssh"
-import { BuildError, clean, dismissJob, dropBuild, getBuild, publicBuild, sealSecret, secretOf, type Build, type Job } from "@/lib/moavi/kube/build/store"
+import { BuildError, clean, dismissJob, editHeal, dropBuild, getBuild, publicBuild, sealSecret, secretOf, type Build, type Job } from "@/lib/moavi/kube/build/store"
 import { releasedVersions } from "@/lib/moavi/kube/build/versions"
 import { kubeList, type Kube } from "@/lib/moavi/kube/client"
 import { fail, guard, ok, readOnlyDenied } from "@/lib/moavi/kube/server"
@@ -53,6 +54,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("backup"), plan: backupPlan }),
   z.object({ action: z.literal("restore"), snapshot }),
   z.object({ action: z.literal("dismiss") }),
+  z.object({ action: z.literal("heal"), on: z.boolean(), minutes: z.number().int().min(5).max(120) }),
 ])
 
 const firstOf = (b: Build) => {
@@ -132,6 +134,17 @@ export async function POST(req: Request, ctx: Ctx) {
     if (v.action === "dismiss") {
       const next = await dismissJob(g.tenantId, b.id)
       await row({ job: b.job?.kind })
+
+      return ok(publicBuild(next))
+    }
+    if (v.action === "heal") {
+      const { cluster } = await clusterOf(g.tenantId, b)
+      if (cluster.readOnly) { await row({}, "View only"); return readOnlyDenied() }
+      // 켜면 MOAVI 가 사람 대신 VM 을 다시 시작하고 지움: 그 권한이 있는 사람만 켬
+      const denied = v.on ? await mayBuild(b.input.connectionId, [...new Set(b.input.nodes.filter(n => n.role === "worker").map(n => n.host))], [PERMISSIONS.VM_STOP, PERMISSIONS.VM_DELETE]) : null
+      if (denied) { await row({ on: v.on }, "Permission denied"); return denied }
+      const next = await editHeal(g.tenantId, b.id, h => ({ ...h, on: v.on, minutes: v.minutes, ...(v.on ? {} : { restarted: {} }) }))
+      await row({ on: v.on, minutes: v.minutes })
 
       return ok(publicBuild(next))
     }

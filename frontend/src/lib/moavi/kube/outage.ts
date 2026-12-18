@@ -160,7 +160,9 @@ export function startKubeOutageWatch() {
   g.__moaviKubeOutage = setInterval(async () => {
     if (busy) return
     busy = true
-    try { await checkOutages() } catch (e) { console.error("[moavi-kube] outage watch failed:", String((e as Error)?.message || e).slice(0, 300)) } finally { busy = false }
+    try { await checkOutages() } catch (e) { console.error("[moavi-kube] outage watch failed:", String((e as Error)?.message || e).slice(0, 300)) }
+    // 자동 복구도 같은 주기로 (켜 둔 클러스터만)
+    try { if (await hasServerFeature(MOAVI_KUBERNETES_FEATURE).catch(() => false)) await (await import("./build/heal")).checkHeal() } catch (e) { console.error("[moavi-kube] heal watch failed:", String((e as Error)?.message || e).slice(0, 300)) } finally { busy = false }
   }, MIN)
   g.__moaviKubeOutage.unref?.()
 }

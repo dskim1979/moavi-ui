@@ -25,7 +25,18 @@ export type Job = { done: string[] } & (
   | { kind: "upgrade"; to: string }
   | { kind: "backup" }
   | { kind: "restore"; snapshot: string }
+  /** 자동 복구: 응답하지 않는 작업 노드의 VM 을 지우고 같은 설정으로 다시 만듦 */
+  | { kind: "replace"; node: string }
 )
+/** 자동 복구 (Tanzu 의 MachineHealthCheck 와 같은 일). 작업 노드만 */
+export interface Heal {
+  on: boolean
+  /** 이만큼(분) 계속 응답이 없으면 VM 을 다시 시작하고, 다시 이만큼 지나도 그러면 바꿈 */
+  minutes: number
+  /** 노드마다 VM 을 다시 시작한 때 (ms) */
+  restarted?: Record<string, number>
+  last?: { at: string; node: string; did: "restart" | "replace" | "hold"; why?: string }
+}
 export interface Build {
   id: string
   input: BuildInput
@@ -41,6 +52,7 @@ export interface Build {
   job?: Job
   /** 정해 둔 etcd 자동 백업 (정하지 않았으면 k3s 기본값: 12시간마다 5개) */
   backup?: PublicPlan
+  heal?: Heal
   secret: string
   createdAt: string
   /** 이번 실행을 시작한 때 (이어서 하기·노드 더하기마다 새로) */
@@ -124,6 +136,17 @@ export async function saveBuild(tenantId: string, id: string, runId: string, edi
     if (!cur || cur.runId !== runId) throw new BuildError("takenOver")
     const next = { ...edit(cur), beat: Date.now() }
     next.log = next.log.slice(-MAX_LOG)
+
+    return { list: list.map(b => (b.id === id ? next : b)), result: next }
+  })
+}
+
+/** 진행 중인 일과 상관없는 부분(자동 복구 설정·기록)만 고침 */
+export async function editHeal(tenantId: string, id: string, edit: (h: Heal | undefined, b: Build) => Heal | undefined): Promise<Build> {
+  return change(tenantId, list => {
+    const cur = list.find(b => b.id === id)
+    if (!cur) throw new BuildError("missing")
+    const next = { ...cur, heal: edit(cur.heal, cur) }
 
     return { list: list.map(b => (b.id === id ? next : b)), result: next }
   })

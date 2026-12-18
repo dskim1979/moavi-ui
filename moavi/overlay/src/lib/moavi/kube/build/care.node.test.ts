@@ -28,6 +28,7 @@ vi.mock("../client", () => ({ KubeError: class extends Error { constructor(m: st
 
   return { items: Object.entries(h.live).map(([name, n]) => ({ metadata: { name }, status: { conditions: [{ type: "Ready", status: n.ready ? "True" : "False" }], nodeInfo: { kubeletVersion: n.version } } })) }
 } }))
+vi.mock("./run", () => ({ runBuild: async (_t: string, _id: string, runId: string) => { h.log.push(`rebuild ${runId}`) } }))
 vi.mock("./pve", () => ({ removeVm: async (_c: any, _b: string, _v: any, n: any) => { h.log.push(`vm ${n.name}`); return true } }))
 vi.mock("./ssh", () => ({
   SshError: class extends Error { constructor(public code: string, m: string) { super(m) } },
@@ -122,6 +123,17 @@ describe("jobs", () => {
     expect(h.log).toEqual(["drain w1", "4 leave", "vm w1", "delete w1"])
     expect(b.status).toBe("done")
     expect([b.input.nodes.map(x => x.name), Object.keys(b.nodes)]).toEqual([["s1", "s2", "s3"], ["s1", "s2", "s3"]])
+  })
+  it("replaces a broken worker: forced drain, VM deleted, then made again under the same name", async () => {
+    h.live.w1.ready = false
+    const b = await start({ kind: "replace", node: "w1", done: [] })
+    expect(h.log).toEqual(["drain w1 force", "4 leave", "vm w1", "delete w1", "rebuild r1"])
+    expect(b.job).toBeUndefined()
+    expect(b.status).toBe("running")
+    expect(b.input.nodes.map(x => x.name)).toEqual(["s1", "s2", "s3", "w1"])
+    expect(b.nodes.w1).toEqual({ state: "wait" })
+    h.rows = {}
+    expect((await start({ kind: "replace", node: "s1", done: [] })).error?.code).toBe("notWorker")
   })
   it("never removes a management node, nor one with pods that would be lost unless told to", async () => {
     expect((await start({ kind: "remove", node: "s2", force: true, deleteVm: true, done: [] })).error?.code).toBe("notWorker")
