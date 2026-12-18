@@ -12,6 +12,7 @@ import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typo
 import type { DashApp, DashCluster, DashState, Use } from '@/lib/moavi/kube/dashboard'
 
 import { ClusterScene, Ring, TONES } from './ClusterScene'
+import FleetCompare from './FleetCompare'
 import FleetSearch from './FleetSearch'
 import { api, BAD_TEXT, cores, Dot, Loading, Problem, Section, size, useAgo, useT, type ApiError } from './shared'
 import { say } from './StatusPanels'
@@ -134,6 +135,7 @@ export default function Dashboard({ canManage, go }: { canManage: boolean; go: G
   const box = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
+  const [compare, setCompare] = useState(false)
   const { data, error, isLoading } = useSWR<DashCluster[], ApiError>(URL_, (url: string) => api<DashCluster[]>(url), { refreshInterval: 30_000, keepPreviousData: true })
   useEffect(() => {
     const on = () => setFull(!!box.current && document.fullscreenElement === box.current)
@@ -163,7 +165,8 @@ export default function Dashboard({ canManage, go }: { canManage: boolean; go: G
     <Box ref={box} sx={full ? { bgcolor: 'background.default', p: 6, overflow: 'auto', height: '100%' } : undefined}>
       <Loading on={isLoading} />
       <Problem error={error} />
-      {!full && <FleetSearch go={go} />}
+      {!full && <Box sx={{ display: 'flex', gap: 3, alignItems: 'flex-start' }}><Box sx={{ flex: 1 }}><FleetSearch go={go} /></Box>{many && <Button variant='outlined' startIcon={<i className='ri-git-compare-line' />} onClick={() => setCompare(true)} sx={{ flexShrink: 0, height: 40 }}>{t('클러스터 비교', 'Compare')}</Button>}</Box>}
+      {compare && <FleetCompare clusters={data.map(x => ({ id: x.id, name: x.name }))} onClose={() => setCompare(false)} />}
       <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', mb: 4 }}>
         <Kpi icon='ri-box-3-line' from='#2f9bf0' to='#1a5fc0' label={t('클러스터', 'Clusters')} value={up.length} of={data.length} note={down ? t(`${down}개 연결할 수 없음`, `${down} not reachable`) : t('모두 연결됨', 'All reachable')} alarm={down > 0} />
         <Kpi icon='ri-server-line' from='#00a888' to='#00695f' label={t('노드', 'Nodes')} value={ready} of={nodes} note={ready < nodes ? t(`${nodes - ready}대 응답 없음`, `${nodes - ready} not ready`) : t('모두 준비됨', 'All ready')} alarm={ready < nodes} />
