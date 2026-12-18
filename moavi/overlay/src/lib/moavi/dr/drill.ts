@@ -14,10 +14,13 @@ import { cancelScheduledReplicaResume, hasReplicaCopy, isReplicaRunning, runRepl
 
 import { nextDrillRun } from './schedule'
 import {
-  dueDrillGroups, expiredTests, failInterruptedDrills, finishDrill, getGroup, getTest, insertDrill, interruptedTests, listTests,
+  allGroups, dueDrillGroups, expiredTests, failInterruptedDrills, finishDrill, getGroup, getTest, insertDrill, interruptedTests, listTests,
   runningDrillOf, setNextDrill, testsOfDrill, updateDrillResults, updateTest, type DrGroup, type DrillResult,
 } from './store'
 import { cleanupPromotedLeftovers, removeTestVm, startTestVm } from './test-vm'
+import { expectedIntervalSec, rpoOf } from './view'
+import { parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
+import { saveReplicaState } from '@/lib/migration/warm/replica'
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -156,19 +159,37 @@ async function drillMail(group: DrGroup, results: DrillResult[], error: string |
  * 그룹 복구 — 순서대로 장애 시 켜기 (원본에 손대지 않음)
  *  앞 VM 의 켜기가 끝나야(또는 실패) 간격을 두고 다음 VM. 진행은 각 복제 작업의 상태·기록으로 보임
  */
-export async function startGroupFailover(group: DrGroup, networkDown: boolean): Promise<void> {
+export type GroupFailoverOptions = {
+  /** 이 시각 이전의 가장 늦은 복구 지점으로 (null = 마지막 복제본) */
+  at?: string | null
+  /** VM 마다 정해 둔 복구 사이트 IP·호스트 이름을 넣고 켬 */
+  useIdentity?: boolean
+}
+
+/** 그 시각 이전의 가장 늦은 복구 지점 id (없으면 null) */
+export function pointBefore(config: any, at: string | null | undefined): string | null {
+  const t = at ? Date.parse(at) : NaN
+  if (!Number.isFinite(t)) return null
+  const pts: any[] = (config?.replicaState?.points ?? []).filter((p: any) => Date.parse(p.at) <= t)
+  pts.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  return pts[0]?.id ?? null
+}
+
+export async function startGroupFailover(group: DrGroup, networkDown: boolean, opts: GroupFailoverOptions = {}): Promise<void> {
   void runWithBackgroundTenant(group.tenantId, async () => {
     const prisma = getTenantPrisma(group.tenantId)
     for (const m of group.members) {
       const job = await prisma.migrationJob.findUnique({ where: { id: m.jobId } })
       const c = (job?.config ?? {}) as Record<string, any>
       if (!job || !hasReplicaCopy(c) || c.replicaFailover || ['completed', 'failed', 'cancelled'].includes(job.status)) continue
-      await prisma.migrationJob.update({ where: { id: m.jobId }, data: { config: { ...c, replicaFailover: { at: new Date().toISOString(), networkDown, group: group.id } } } })
+      const pointId = pointBefore(c, opts.at)
+      const identity = opts.useIdentity && m.identity ? m.identity : null
+      await prisma.migrationJob.update({ where: { id: m.jobId }, data: { config: { ...c, replicaFailover: { at: new Date().toISOString(), networkDown, group: group.id, ...(pointId && { pointId }), ...(identity && { identity }) } } } })
       if (isReplicaRunning(m.jobId)) {
         await requestJobCutover(prisma as any, m.jobId)
       } else {
         cancelScheduledReplicaResume(m.jobId)
-        void runReplicaFailover({ jobId: m.jobId, tenantId: group.tenantId, options: { networkDown } }).catch(err => console.error('[dr] failover', m.jobId, err))
+        void runReplicaFailover({ jobId: m.jobId, tenantId: group.tenantId, options: { networkDown, pointId, identity } }).catch(err => console.error('[dr] failover', m.jobId, err))
       }
       // 켜기가 끝날 때까지 (최대 1시간)
       const until = Date.now() + 3_600_000
@@ -189,6 +210,7 @@ export async function drTick(now = new Date()): Promise<void> {
   ticking = true
   try {
     for (const t of await expiredTests(now)) await removeTestVm(t, 'auto-delete time reached')
+    await checkRpo(now).catch(err => console.error('[dr] rpo check', err))
     for (const g of await dueDrillGroups(now)) {
       const next = g.drill.schedule ? new Date(nextDrillRun(g.drill.schedule, now.getTime())).toISOString() : null
       await setNextDrill(g.id, next)
@@ -199,6 +221,59 @@ export async function drTick(now = new Date()): Promise<void> {
     console.error('[dr] tick failed:', e)
   } finally {
     ticking = false
+  }
+}
+
+/**
+ * RPO 경보 — 그룹의 복제가 RPO 목표보다 오래 맞춰지지 않으면 메일 한 번, 다시 맞으면 한 번 (그룹 정책 rpoMail)
+ *  목표가 없으면 복제 주기 + 1시간 (화면의 '늦음' 과 같은 기준)
+ */
+let lastRpoCheck = 0
+async function checkRpo(now: Date): Promise<void> {
+  if (now.getTime() - lastRpoCheck < 5 * 60_000) return
+  lastRpoCheck = now.getTime()
+  for (const g of await allGroups()) {
+    if (g.policy.rpoMail === false) continue
+    const prisma = getTenantPrisma(g.tenantId)
+    for (const m of g.members) {
+      const job = await prisma.migrationJob.findUnique({ where: { id: m.jobId } }).catch(() => null)
+      const c = (job?.config ?? {}) as Record<string, any>
+      const st = c.replicaState
+      if (!job || !st || c.replicaFailover || ['completed', 'failed', 'cancelled'].includes(job.status)) continue
+      const intervalSec = expectedIntervalSec(parseReplicaSchedule(c.replicaSchedule), c.syncIntervalSec)
+      const rpo = rpoOf({ lastSyncAt: st.lastSyncAt ?? st.firstCopyAt ?? null, lastErrorAt: st.lastErrorAt ?? null, intervalSec, now: now.getTime(), targetSec: g.policy.rpoTargetMin ? g.policy.rpoTargetMin * 60 : undefined })
+      if (rpo.reason === 'none') continue
+      const late = !rpo.ok
+      if (late && !st.rpoAlertAt) {
+        await saveReplicaState(prisma as any, m.jobId, { rpoAlertAt: now.toISOString() })
+        await rpoMail(g, job, rpo.ageSec, true)
+      } else if (!late && st.rpoAlertAt) {
+        await saveReplicaState(prisma as any, m.jobId, { rpoAlertAt: null })
+        await rpoMail(g, job, rpo.ageSec, false)
+      }
+    }
+  }
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!)
+
+async function rpoMail(g: DrGroup, job: any, ageSec: number | null, late: boolean) {
+  try {
+    const { getMonitorConfig, mailSettingsFor } = await import('@/lib/moavi/bmc/monitor')
+    const { sendMail } = await import('@/lib/moavi/mail/smtp')
+    const mail = await mailSettingsFor(await getMonitorConfig())
+    if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
+    const vm = String(job.sourceVmName || job.sourceVmId)
+    const age = ageSec == null ? '' : ageSec >= 3600 ? `${Math.floor(ageSec / 3600)}시간 ${Math.round((ageSec % 3600) / 60)}분` : `${Math.round(ageSec / 60)}분`
+    const target = g.policy.rpoTargetMin ? `${g.policy.rpoTargetMin}분` : '복제 주기 + 1시간'
+    const subject = late ? `[MOAVI] RPO 목표 초과 — ${vm} (${g.name})` : `[MOAVI] RPO 정상화 — ${vm} (${g.name})`
+    const lead = late
+      ? `복제 작업 '${g.name}' 의 VM '${vm}' 이 RPO 목표(${target})보다 오래 복제되지 않았습니다. 마지막 복제 뒤 ${age} 지났습니다. 지금 장애가 나면 그만큼의 변경을 잃습니다.`
+      : `복제 작업 '${g.name}' 의 VM '${vm}' 의 복제가 다시 RPO 목표(${target}) 안으로 들어왔습니다.`
+    await sendMail(mail.smtp, mail.recipients, subject,
+      `<p>${esc(lead)}</p><p>MOAVI 사이트 복구 &gt; VMware → Proxmox DR 에서 확인하세요.</p>`, `${lead}\n\nMOAVI 사이트 복구 > VMware → Proxmox DR 에서 확인하세요.`)
+  } catch (e: any) {
+    console.error('[dr] rpo mail failed:', String(e?.message || e))
   }
 }
 

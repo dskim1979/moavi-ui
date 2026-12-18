@@ -157,6 +157,24 @@ describe('replication job policy', () => {
     expect(parseGroupPolicy(undefined)).toEqual(DEFAULT_POLICY)
     expect(parseGroupPolicy({ replicaSchedule: { kind: 'every', hours: 4 }, rpoTargetMin: 60, mail: 'always' })).toEqual({ replicaSchedule: { kind: 'every', hours: 4 }, rpoTargetMin: 60, mail: 'always' })
     expect(parseGroupPolicy({ replicaSchedule: { kind: 'every', hours: 99 }, rpoTargetMin: 1, mail: 'x' })).toEqual(DEFAULT_POLICY)
+    // 복구 지점 · 앱 일관성 · 대역폭 · 네트워크 대응 · IP 규칙
+    const p = parseGroupPolicy({
+      points: { keep: 24, dailyDays: 7 }, quiesce: true, copyRateLimit: { mbps: 200 }, rpoMail: false,
+      networkMap: [{ source: 'PG-DB', bridge: 'vmbr0', vlanTag: 30 }], ipRules: [{ from: '10.10.30.', to: '10.20.30.', gateway: '10.20.30.1' }, { from: 'x', to: 'y' }],
+    })
+    expect(p).toMatchObject({ points: { keep: 24, dailyDays: 7 }, quiesce: true, copyRateLimit: { mbps: 200 }, rpoMail: false, networkMap: [{ source: 'PG-DB', bridge: 'vmbr0', vlanTag: 30 }] })
+    expect(p.ipRules).toEqual([{ from: '10.10.30.', to: '10.20.30.', gateway: '10.20.30.1' }])
+  })
+
+  it('applies an IP rule and maps the test network per NIC', async () => {
+    const { applyIpRules } = await import('./store')
+    const { testNetworkFor } = await import('./guest-identity')
+    expect(applyIpRules('10.10.30.11', [{ from: '10.10.30.', to: '10.20.30.', gateway: '10.20.30.1' }])).toEqual({ address: '10.20.30.11', gateway: '10.20.30.1', dns: undefined })
+    expect(applyIpRules('192.168.0.5', [{ from: '10.10.30.', to: '10.20.30.' }])).toBeNull()
+    const net = { mode: 'map' as const, map: [{ source: 'PG-DB', mode: 'bridge' as const, bridge: 'vmbr9', vlan: 930 }] }
+    expect(testNetworkFor(net, 'PG-DB')).toEqual({ mode: 'bridge', bridge: 'vmbr9', vlan: 930 })
+    expect(testNetworkFor(net, 'PG-WEB')).toEqual({ mode: 'down' })
+    expect(testNetworkFor({ mode: 'down' }, 'PG-DB')).toEqual({ mode: 'down' })
   })
 })
 

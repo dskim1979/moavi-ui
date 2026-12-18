@@ -275,6 +275,8 @@ describe('MoaviDrTab', () => {
     data.groups = [keep.g[0], { ...keep.g[0], id: 'g2', name: 'WEB', members: [{ jobId: 'r2', delaySec: 0, identity: null, replica: r2 }], lastDrill: null }] as any
     renderWithProviders(wrap('groups'))
     fireEvent.click(await screen.findByTestId('dr-job-row-g1'))
+    // 편집은 보호 정책 단계로 열림 → 첫 단계(VM · 순서)로
+    fireEvent.click(await screen.findByTestId('dr-wz-step-0'))
     fireEvent.click(await screen.findByTestId('dr-group-pick'))
     expect(screen.getByText(/다른 복제 작업 'WEB'|in job 'WEB'/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /취소|Cancel/ }))
@@ -290,14 +292,14 @@ describe('MoaviDrTab', () => {
     data.groups = keep.g; data.replicas = keep.r
   })
 
-  it('new job: policy first (daily 02:00 by default), then VMs; a new VM asks only for the target, using the job policy', async () => {
+  it('new job: wizard starts with VMs (policy daily 02:00 by default); a new VM asks only for the target, using the job policy', async () => {
     stub()
     renderWithProviders(wrap('groups'))
     fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
     const dlg = await screen.findByRole('dialog')
-    // 정책 칸이 VM 고르기보다 위
-    expect(within(dlg).getByTestId('dr-group-policy').compareDocumentPosition(within(dlg).getByTestId('dr-group-addnew')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(dlg).getByTestId('dr-policy-time')).toHaveValue('02:00')
+    // 7단계 마법사 — 첫 단계는 VM · 순서, 다음은 이름과 VM 이 있어야
+    expect(within(dlg).getAllByTestId(/^dr-wz-step-/)).toHaveLength(7)
+    expect(within(dlg).getByTestId('dr-wz-next')).toBeDisabled()
     fireEvent.change(within(dlg).getByLabelText(/작업 이름|Job name/), { target: { value: 'WEB' } })
     fireEvent.click(within(dlg).getByTestId('dr-group-addnew'))
     fireEvent.mouseDown((await screen.findAllByRole('combobox')).at(-1)!)
@@ -306,6 +308,53 @@ describe('MoaviDrTab', () => {
     fireEvent.click(screen.getByTestId('dr-src-next'))
     expect(await screen.findByText(/보낼 노드 정하기 — 복제 작업 'WEB'|Choose the target — job 'WEB'/)).toBeInTheDocument()
     expect(screen.getByTestId('rep-job-policy')).toHaveTextContent(/02:00/)
+  })
+
+  it('wizard: per port group network, IP rules from the source IPs, recovery points and quiesce are saved with the job', async () => {
+    const posts = stub()
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (u: any, init?: any) => {
+      if (String(u).includes('preflight=')) return new Response(JSON.stringify({ data: { bridges: ['vmbr0', 'vmbr9'], members: [{
+        jobId: 'r1', found: true, name: 'erp-db', engine: 'vmware', hasCopy: true, failedOver: false, lastError: null, cbt: true,
+        networks: ['PG-DB'], storages: [{ id: 'local-zfs', type: 'zfspool', availBytes: 500 * 1024 ** 3, points: true }], diskBytes: 40 * 1024 ** 3, pointsSupported: true,
+        guestIps: [{ index: 0, mac: '00:50:56:00:00:01', address: '10.10.30.11', prefix: 24, gateway: '10.10.30.1', dns: ['10.10.30.2'] }],
+      }] } }), { status: 200 })
+      return base(u, init)
+    })
+    renderWithProviders(wrap('groups'))
+    fireEvent.click(await screen.findByTestId('dr-job-row-g1'))
+    // ③ 네트워크
+    fireEvent.click(await screen.findByTestId('dr-wz-step-2'))
+    const nm = await screen.findByTestId('dr-wz-netmap')
+    expect(within(nm).getByText('PG-DB')).toBeInTheDocument()
+    fireEvent.mouseDown(within(nm).getAllByRole('combobox')[0])
+    fireEvent.click(await screen.findByRole('option', { name: 'vmbr0' }))
+    fireEvent.mouseDown(within(nm).getAllByRole('combobox')[1])
+    fireEvent.click(await screen.findByRole('option', { name: 'vmbr9' }))
+    // ④ IP 바꾸기 — 규칙을 원본 IP 에 적용
+    fireEvent.click(screen.getByTestId('dr-wz-step-3'))
+    fireEvent.click(await screen.findByRole('button', { name: /규칙 추가|Add rule/ }))
+    fireEvent.change(screen.getByLabelText(/원본 앞자리|Source prefix/), { target: { value: '10.10.30.' } })
+    fireEvent.change(screen.getByLabelText(/복구 사이트 앞자리|Recovery prefix/), { target: { value: '10.20.30.' } })
+    fireEvent.click(screen.getByTestId('dr-wz-apply-ip'))
+    // ⑤ 보호 정책 — 복구 지점 24개, 앱 일관성
+    fireEvent.click(screen.getByTestId('dr-wz-step-4'))
+    const prot = await screen.findByTestId('dr-wz-protect')
+    fireEvent.mouseDown(within(prot).getAllByRole('combobox')[0])
+    fireEvent.click(await screen.findByRole('option', { name: /최근 24개|Last 24/ }))
+    fireEvent.click(within(prot).getByLabelText(/앱 일관성|Application consistency/))
+    // ⑥ 사전 점검
+    fireEvent.click(screen.getByTestId('dr-wz-step-5'))
+    expect(await screen.findByText(/복구 지점을 남길 수 있는 저장소|Storage can keep recovery points/)).toBeInTheDocument()
+    // ⑦ 요약 → 저장
+    fireEvent.click(screen.getByTestId('dr-wz-step-6'))
+    fireEvent.click(await screen.findByTestId('dr-wz-save'))
+    await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({
+      id: 'g1',
+      members: [{ jobId: 'r1', identity: { nics: [{ index: 0, address: '10.20.30.11', prefix: 24, gateway: '10.10.30.1' }] } }],
+      testNetwork: { mode: 'map', map: [{ source: 'PG-DB', mode: 'bridge', bridge: 'vmbr9' }] },
+      policy: { points: { keep: 24 }, quiesce: true, networkMap: [{ source: 'PG-DB', bridge: 'vmbr0' }], ipRules: [{ from: '10.10.30.', to: '10.20.30.' }] },
+    }))
   })
 
   it('shows each VM of a job: % · copied / total · left · speed · time left while copying, the last run otherwise', async () => {

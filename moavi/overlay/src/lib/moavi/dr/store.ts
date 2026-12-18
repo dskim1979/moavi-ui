@@ -14,6 +14,10 @@ import type { CloneLeftover, CloneMethod } from './clone'
 
 const db = prisma as any
 
+import { parsePointPolicy, type PointPolicy } from '@/lib/migration/warm/recovery-points'
+import { parseCopyRateLimit, type CopyRateLimit } from '@/lib/migration/warm/copy-rate'
+import { parseNetworkMap } from '@/lib/migration/target-overrides'
+
 export type GroupMember = { jobId: string; delaySec: number; identity?: GuestIdentity | null }
 export type DrillSettings = {
   enabled: boolean
@@ -34,16 +38,62 @@ export type GroupPolicy = {
   rpoTargetMin: number | null
   /** DR 훈련 결과 메일 */
   mail: 'fail' | 'always' | 'off'
+  /** 복구 지점 — 그룹의 모든 VM 복제에 적용 (null = 마지막 복제본만) */
+  points?: PointPolicy | null
+  /** 앱 일관성 스냅샷 (VMware Tools quiesce) */
+  quiesce?: boolean
+  /** 복제 대역폭 (VM 마다, 업무 시간 따로 가능) — null = 제한 없음 */
+  copyRateLimit?: CopyRateLimit | null
+  /** RPO 목표를 넘으면 메일 (기본 켬) */
+  rpoMail?: boolean
+  /** 장애 전환 때 원본 포트그룹 → 복구 사이트 브리지 (그룹 VM 복제의 networkMap 으로 적용) */
+  networkMap?: Array<{ source: string; bridge: string; vlanTag?: number }> | null
+  /** 복구 사이트 IP 규칙 — 화면이 VM 별 IP 를 채울 때 씀 (예: 10.10.30. → 10.20.30.) */
+  ipRules?: Array<{ from: string; to: string; gateway?: string | null; dns?: string[] }> | null
 }
 export const DEFAULT_POLICY: GroupPolicy = { replicaSchedule: null, rpoTargetMin: null, mail: 'fail' }
 export function parseGroupPolicy(v: unknown): GroupPolicy {
   const o = (v && typeof v === 'object' ? v : {}) as any
   const rpo = Math.round(Number(o.rpoTargetMin))
+  const points = parsePointPolicy(o.points)
+  const copyRateLimit = parseCopyRateLimit(o.copyRateLimit)
+  const nm = parseNetworkMap(o.networkMap)
+  const networkMap = nm.ok ? nm.value : undefined
+  const ipRules = parseIpRules(o.ipRules)
   return {
     replicaSchedule: parseReplicaSchedule(o.replicaSchedule),
     rpoTargetMin: Number.isFinite(rpo) && rpo >= 5 && rpo <= 7 * 1440 ? rpo : null,
     mail: ['fail', 'always', 'off'].includes(o.mail) ? o.mail : 'fail',
+    // 새 항목은 정해졌을 때만 (예전 그룹의 정책 모양 그대로 — 감사 기록의 전·후 비교가 흔들리지 않게)
+    ...(points && { points }),
+    ...(o.quiesce === true && { quiesce: true }),
+    ...(copyRateLimit?.mbps && { copyRateLimit }),
+    ...(o.rpoMail === false && { rpoMail: false }),
+    ...(networkMap?.length && { networkMap }),
+    ...(ipRules && { ipRules }),
   }
+}
+
+const IP_PREFIX = /^(\d{1,3}\.){1,3}$/
+const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/
+/** IP 규칙 — 앞부분 바꾸기 ('10.10.30.' → '10.20.30.') */
+export function parseIpRules(v: unknown): GroupPolicy['ipRules'] {
+  if (!Array.isArray(v)) return null
+  const out: NonNullable<GroupPolicy['ipRules']> = []
+  for (const r of v.slice(0, 32)) {
+    const from = String(r?.from ?? '').trim(), to = String(r?.to ?? '').trim()
+    if (!IP_PREFIX.test(from) || !IP_PREFIX.test(to) || from.split('.').length !== to.split('.').length) continue
+    const gateway = typeof r?.gateway === 'string' && IPV4.test(r.gateway) ? r.gateway : null
+    const dns = Array.isArray(r?.dns) ? r.dns.filter((d: any) => typeof d === 'string' && IPV4.test(d)).slice(0, 3) : []
+    out.push({ from, to, gateway, ...(dns.length && { dns }) })
+  }
+  return out.length ? out : null
+}
+
+/** IP 규칙을 주소 하나에 (맞는 규칙이 없으면 null) */
+export function applyIpRules(address: string, rules: GroupPolicy['ipRules']): { address: string; gateway?: string | null; dns?: string[] } | null {
+  for (const r of rules ?? []) if (address.startsWith(r.from)) return { address: r.to + address.slice(r.from.length), gateway: r.gateway, dns: r.dns }
+  return null
 }
 
 export type DrGroup = {
@@ -117,6 +167,12 @@ function drillRow(r: any): DrDrill {
 export async function listGroups(tenantId: string): Promise<DrGroup[]> {
   await ensureDrTables()
   const rows: any[] = await db.$queryRawUnsafe(`SELECT * FROM moavi_dr_groups WHERE tenant_id = $1 ORDER BY name`, tenantId)
+  return rows.map(groupRow)
+}
+/** 모든 테넌트의 보호 그룹 (예약 확인 — RPO 경보) */
+export async function allGroups(): Promise<DrGroup[]> {
+  await ensureDrTables()
+  const rows: any[] = await db.$queryRawUnsafe(`SELECT * FROM moavi_dr_groups ORDER BY name`)
   return rows.map(groupRow)
 }
 export async function getGroup(tenantId: string, id: string): Promise<DrGroup | null> {

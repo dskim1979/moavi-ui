@@ -29,7 +29,7 @@ async function handlePost(req: Request, { params }: { params: Promise<{ id: stri
   const job = await prisma.migrationJob.findFirst({ where: scopedJobWhere({ id }, await migrateScope()) as any })
   const c = (job?.config ?? {}) as Record<string, any>
   if (!job || c.replica !== true) return NextResponse.json({ error: 'Replica not found' }, { status: 404 })
-  const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean; schedule?: unknown }
+  const body = (await req.json().catch(() => ({}))) as { action?: string; networkDown?: boolean; removeTarget?: boolean; schedule?: unknown; pointId?: string }
   // MOAVI: 장애 전환은 원본에 손대지 않으므로 XCP-ng 원본 풀에 기준 스냅샷·CBT 가 남음 — 원본이 살아난 뒤 여기서 풂 (Proxmox 쪽 VM 은 이제 운영이라 건드리지 않음)
   if (body.action === 'releaseSource') {
     if (job.status !== 'completed' || !c.replicaFailover) return NextResponse.json({ error: 'Only a replica that was failed over can release its source' }, { status: 409 })
@@ -61,15 +61,18 @@ async function handlePost(req: Request, { params }: { params: Promise<{ id: stri
     case 'failover': {
       if (!hasReplicaCopy(c)) return NextResponse.json({ error: 'No finished copy to start yet' }, { status: 409 })
       const networkDown = body.networkDown !== false
-      await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaFailover: { at: new Date().toISOString(), networkDown } } } })
+      // 복구 지점 (없으면 마지막 복제본)
+      const pointId = typeof body.pointId === 'string' && body.pointId ? body.pointId : null
+      if (pointId && !(c.replicaState?.points ?? []).some((p: any) => p.id === pointId)) return NextResponse.json({ error: 'Recovery point not found' }, { status: 404 })
+      await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaFailover: { at: new Date().toISOString(), networkDown, ...(pointId && { pointId }) } } } })
       if (running) {
         // 돌고 있는 복제는 '전환' 신호로 멈추고, 파이프라인이 replicaFailover 를 보고 원본 없이 켬
         await requestJobCutover(prisma as any, id)
       } else {
         cancelScheduledReplicaResume(id)
-        after(() => runReplicaFailover({ jobId: id, tenantId, options: { networkDown } }).catch(err => console.error('[replica] failover', id, err)))
+        after(() => runReplicaFailover({ jobId: id, tenantId, options: { networkDown, pointId } }).catch(err => console.error('[replica] failover', id, err)))
       }
-      await audit('start', { what: 'failover', networkDown })
+      await audit('start', { what: 'failover', networkDown, ...(pointId && { recoveryPoint: pointId }) })
       return NextResponse.json({ data: { state: 'started' } })
     }
     case 'cutover': {

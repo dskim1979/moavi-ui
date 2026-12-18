@@ -73,6 +73,10 @@ export function replicaSummary(j: any, ko = true, rpoTargetSec?: number, running
     rpo: rpoOf({ lastSyncAt, lastErrorAt: st.lastErrorAt ?? null, intervalSec, targetSec: rpoTargetSec }),
     rpoTargetSec: rpoTargetSec ?? null,
     intervalSec, failover: c.replicaFailover ?? null,
+    /** 복구 지점 (새 것이 앞) · 정책 · 앱 일관성 */
+    points: (Array.isArray(st.points) ? st.points : []).map((p: any) => ({ id: String(p.id), at: String(p.at), quiesced: !!p.quiesced, method: String(p.method) })),
+    pointPolicy: (c.replicaPoints ?? null) as { keep: number; dailyDays?: number } | null,
+    quiesce: c.replicaQuiesce === true,
     /** Proxmox 쪽 VM(예비본 또는 장애 시 켠 VM)이 지워짐 — 사이트 복구 화면에서 뺌 */
     targetDeleted: !!c.replicaTargetDeleted,
     /** 지금 복사 중이면 진행 (몇 % · 복사한 양 · 남은 양 · 속도 · 남은 시간) */

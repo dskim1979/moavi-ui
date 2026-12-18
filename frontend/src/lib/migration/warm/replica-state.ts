@@ -2,6 +2,7 @@
 // 이 파일은 MOAVI 가 더한 것 (frontend 에 직접, overlay 아님).
 
 import type { EsxiVmConfig } from "@/lib/vmware/soap"
+import type { RecoveryPoint } from "./recovery-points"
 
 export type ReplicaDisk = { deviceKey: number; volumeId: string; storage: string; bus?: string; options?: Record<string, any>; changeId: string; capacityBytes: number }
 
@@ -26,6 +27,10 @@ export type ReplicaState = {
   lastErrorAt?: string | null
   /** 최근 복제 결과 (새 것이 앞, 50개) — 화면·이벤트·알림이 읽음 */
   history?: ReplicaRun[]
+  /** 복구 지점 (새 것이 앞) — 대상 저장소 스냅샷 (recovery-points.ts) */
+  points?: RecoveryPoint[]
+  /** RPO 목표를 넘겨 메일을 보낸 때 (다시 맞으면 지움) */
+  rpoAlertAt?: string | null
 }
 
 /** 복제 한 번의 결과 */

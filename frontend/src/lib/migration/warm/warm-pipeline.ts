@@ -46,7 +46,8 @@ import { describeHeadroom, isThinHeadroom, parseVmDatastoreMors, soapGetDatastor
 import type { WarmMigrationConfig } from "./types"
 import { describeReplicaSchedule, parseReplicaSchedule } from "./replica-schedule"
 import { withReplicaVolumes } from "./replica-lock" // MOAVI: 복제본 볼륨 잠금 (사이트 복구 테스트 VM)
-import { mapExistingBlockVolume, markReplicaRunning, recordReplicaRun, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
+import { parsePointPolicy, prunePoints, takeRecoveryPoint, type RecoveryPoint } from "./recovery-points" // MOAVI: 복구 지점
+import { failoverOptionsOf, mapExistingBlockVolume, markReplicaRunning, recordReplicaRun, replicaRetryDelayMs, runReplicaFailover, saveReplicaState, scheduleReplicaResume, type FailoverOptions, type ReplicaState } from "./replica" // MOAVI: Proxmox 로 복제
 import {
   registerJob, unregisterJob, acquireVmLock, releaseVmLock,
   updateJob, updateJobLive, appendLog, appendStep, readJobConfig, isCancelled, cancelRemovesTarget, isCutoverRequested,
@@ -163,6 +164,7 @@ export async function createWarmSnapshot(
   ourSnapshots: string[],
   onRecovered?: (mor: string) => Promise<void> | void,
   createTimeoutMs?: number,
+  quiesce = false, // MOAVI: 복제의 앱 일관성(VMware Tools quiesce) 선택
 ): Promise<string> {
   const recover = async () => {
     try {
@@ -176,7 +178,7 @@ export async function createWarmSnapshot(
 
   let snapMor: string
   try {
-    snapMor = await soapCreateSnapshot(session, vmid, snapName, "warm migration", false, { timeoutMs: createTimeoutMs })
+    snapMor = await soapCreateSnapshot(session, vmid, snapName, "warm migration", quiesce, { timeoutMs: createTimeoutMs })
   } catch (err) {
     await recover()
     throw err
@@ -567,6 +569,32 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
         .catch(async (e: any) => { await appendLog(jobId, `Replica state not saved (${e?.message || e}); a restart would need a full copy`, "warn").catch(() => {}) })
     }
 
+    // MOAVI: 복구 지점 — 성공한 패스 뒤 복제본 볼륨에 저장소 스냅샷 (recovery-points.ts). 실패해도 복제는 계속
+    let lastPassQuiesced = false
+    let pointsUnsupportedLogged = false
+    const keepRecoveryPoint = async () => {
+      if (!replica) return
+      const latest = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+      const policy = parsePointPolicy(latest.replicaPoints)
+      if (!policy) return
+      try {
+        await withReplicaVolumes(jobId, async () => {
+          const point = await takeRecoveryPoint({ connectionId: config.targetConnectionId, nodeIp, disks: replicaDisks(), quiesced: lastPassQuiesced })
+          if (!point) {
+            if (!pointsUnsupportedLogged) await appendLog(jobId, "Recovery points: the target storage has no instant snapshots (thick or shared LVM, directory); only the latest copy is kept", "info")
+            pointsUnsupportedLogged = true
+            return
+          }
+          const prev = ((await readJobConfig(jobId).catch(() => ({} as Record<string, any>))).replicaState?.points ?? []) as RecoveryPoint[]
+          const points = await prunePoints({ connectionId: config.targetConnectionId, nodeIp, points: [point, ...prev], policy })
+          await saveReplicaState(prisma, jobId, { points })
+          await appendLog(jobId, `Recovery point ${point.id}${point.quiesced ? " (application-consistent)" : ""} kept, ${points.length} in total`, "info")
+        }, "recovery point")
+      } catch (e: any) {
+        await appendLog(jobId, `Recovery point not kept: ${e?.message || e}. The replica itself is up to date`, "warn").catch(() => {})
+      }
+    }
+
     // Copy rate cap of a reader (copy-rate.ts): a governor on every capped pass.
     const openCappedReaderGovernor = (sock: string, capped: boolean) => openCopyRateGovernor({
       capped, jobId, connectionId: config.targetConnectionId, nodeIp, sock, log: (msg, level) => appendLog(jobId, msg, level),
@@ -669,9 +697,22 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       passOpts: { removeTimeoutMs?: number; createTimeoutMs?: number; consolidationTimeoutMs?: number } = {},
     ): Promise<number> {
       if (await waitOutSourceConsolidation(label, passOpts.consolidationTimeoutMs)) await refreshSourceDiskPaths()
-      const snapMor = await createWarmSnapshot(soapSession!, config.sourceVmId, `${SNAPSHOT_PREFIX}-${label}`, ourSnapshots,
-        mor => appendLog(jobId, `CreateSnapshot (${label}) failed, but the snapshot ${mor} exists on the source — it is now tracked and will be cleaned up`, "warn"),
-        passOpts.createTimeoutMs)
+      // MOAVI: 복제에서 앱 일관성을 골랐으면 quiesce 스냅샷부터 — 안 되면(Tools 없음·VSS 실패) 일반 스냅샷으로 이어서
+      const onRecovered = (mor: string) => appendLog(jobId, `CreateSnapshot (${label}) failed, but the snapshot ${mor} exists on the source — it is now tracked and will be cleaned up`, "warn")
+      let snapMor: string
+      lastPassQuiesced = false
+      if (replica && (await readJobConfig(jobId).catch(() => ({} as Record<string, any>))).replicaQuiesce === true) {
+        try {
+          snapMor = await createWarmSnapshot(soapSession!, config.sourceVmId, `${SNAPSHOT_PREFIX}-${label}-q`, ourSnapshots, onRecovered, passOpts.createTimeoutMs, true)
+          lastPassQuiesced = true
+        } catch (e: any) {
+          if (isCancelled(jobId)) throw e
+          await appendLog(jobId, `Application-consistent (quiesced) snapshot failed: ${e?.message || e}. This sync uses a crash-consistent snapshot instead`, "warn")
+          snapMor = await createWarmSnapshot(soapSession!, config.sourceVmId, `${SNAPSHOT_PREFIX}-${label}`, ourSnapshots, onRecovered, passOpts.createTimeoutMs)
+        }
+      } else {
+        snapMor = await createWarmSnapshot(soapSession!, config.sourceVmId, `${SNAPSHOT_PREFIX}-${label}`, ourSnapshots, onRecovered, passOpts.createTimeoutMs)
+      }
       let bytes = 0
       try {
         // Query every disk's changed areas up front so the pass has its byte
@@ -829,6 +870,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       const now = new Date().toISOString()
       await saveReplica({ firstCopyAt: now, lastSyncAt: now, lastSyncBytes: fullBytes, passes: 0, copyRateBytesPerSec, lastError: null, lastErrorAt: null })
       if (replica) await recordReplicaRun(prisma, jobId, { at: now, kind: "full", ok: true, bytes: fullBytes, durationSec: Math.round(fullSec) })
+      await keepRecoveryPoint()
       replicaCopyDone = replica
       }
 
@@ -893,6 +935,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
           const at = new Date().toISOString()
           await saveReplica({ lastSyncAt: at, lastSyncBytes: deltaBytes, passes: pass + 1, lastError: null, lastErrorAt: null })
           await recordReplicaRun(prisma, jobId, { at, kind: "delta", ok: true, bytes: deltaBytes, durationSec: Math.round((Date.now() - tk) / 1000) })
+          await keepRecoveryPoint()
         }
         copiedBytes += deltaBytes
         lastPassEndMs = Date.now()
@@ -922,7 +965,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       // MOAVI: 복제의 '장애 시 Proxmox 에서 켜기' — 원본에 손대지 않고 마지막 복제본으로
       if (replica && operatorCutover) {
         const latest = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
-        if (latest.replicaFailover) replicaFailover = { networkDown: latest.replicaFailover.networkDown !== false }
+        if (latest.replicaFailover) replicaFailover = failoverOptionsOf(latest.replicaFailover)
       }
       if (replicaFailover) {
         await unmapTargetVolumes(config.targetConnectionId, nodeIp, allocatedVolumes)

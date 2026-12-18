@@ -30,6 +30,8 @@ function replicaView(j: any) {
     diskBytes: Array.isArray(st.disks) ? st.disks.reduce((s: number, d: any) => s + (d.capacityBytes || 0), 0) : Number(j.totalBytes ?? 0),
     schedule, nextRunAt: schedule && active && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
     startAt: c.replicaStartAt ?? null,
+    points: (Array.isArray(st.points) ? st.points : []).map((p: any) => ({ id: String(p.id), at: String(p.at), quiesced: !!p.quiesced })),
+    pointPolicy: c.replicaPoints ?? null, quiesce: c.replicaQuiesce === true,
     failover: c.replicaFailover ?? null, sourceHeld: replicaHoldsSource(c), running: isReplicaRunning(j.id), retryScheduled: isReplicaResumeScheduled(j.id),
   }
 }

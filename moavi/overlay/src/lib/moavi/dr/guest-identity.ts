@@ -52,18 +52,36 @@ export function newMac(): string {
 
 /** NIC 값의 MAC 바꾸기 ("virtio=AA:..,bridge=vmbr0" → "virtio=<mac>,bridge=vmbr0") */
 export function withMac(net: string, mac: string): string {
-  const [model, ...rest] = net.split(',')
-  const name = model.split('=')[0]
+  // PVE 는 'virtio=MAC,…' 와 'model=virtio,macaddr=MAC,…' (또는 'virtio,macaddr=…') 둘 다 씀 — 복제본 VM 은 뒤의 꼴.
+  // 모델 자리에 MAC 을 넣고 macaddr 를 남겨 두면 PVE 가 'duplicate key … macaddr' 로 거절함
+  const parts = net.split(',').filter(Boolean)
+  const modelPart = parts.find(p => p.startsWith('model='))
+  // 모델 자리: 'model=virtio' 가 있으면 그것, 없으면 첫 칸 ('virtio=MAC' 또는 'virtio')
+  const head = modelPart ?? parts[0]
+  const name = modelPart ? modelPart.slice('model='.length) : parts[0].split('=')[0]
+  const rest = parts.filter(p => p !== head && !p.startsWith('macaddr='))
   return [`${name}=${mac}`, ...rest].join(',')
 }
 
 /** NIC 값의 MAC */
 export function macOf(net: string): string | null {
-  const m = net.split(',')[0].match(/=([0-9A-Fa-f:]{17})$/)
+  const parts = net.split(',')
+  const m = parts.find(p => p.startsWith('macaddr='))?.match(/=([0-9A-Fa-f:]{17})$/) ?? parts[0].match(/=([0-9A-Fa-f:]{17})$/)
   return m ? m[1].toUpperCase() : null
 }
 
-export type TestNetwork = { mode: 'down' | 'bridge'; bridge?: string | null; vlan?: number | null }
+export type TestNetwork = {
+  mode: 'down' | 'bridge' | 'map'; bridge?: string | null; vlan?: number | null
+  /** mode 'map': 원본 포트그룹마다 테스트용 브리지 (없는 포트그룹은 끊음) */
+  map?: Array<{ source: string; mode: 'down' | 'bridge'; bridge?: string | null; vlan?: number | null }>
+}
+
+/** NIC 하나에 쓸 테스트 네트워크 — 대응표면 그 NIC 의 원본 포트그룹으로 찾음 */
+export function testNetworkFor(network: TestNetwork, sourceNetwork?: string | null): TestNetwork {
+  if (network.mode !== 'map') return network
+  const row = sourceNetwork ? network.map?.find(r => r.source === sourceNetwork) : undefined
+  return row && row.mode === 'bridge' && row.bridge ? { mode: 'bridge', bridge: row.bridge, vlan: row.vlan ?? null } : { mode: 'down' }
+}
 
 /** 테스트 VM 의 NIC 값 — 새 MAC, 고른 브리지·VLAN (없으면 원래 것), 끊음이면 link_down, 방화벽 끔 */
 export function testNet(net: string, mac: string, network: TestNetwork): string {

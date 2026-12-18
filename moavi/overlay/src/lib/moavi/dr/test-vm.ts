@@ -31,7 +31,7 @@ import { hasReplicaCopy, mapExistingBlockVolume, replicaVmPlan, type ReplicaStat
 import { replicaVolumesBusy, withReplicaVolumes } from '@/lib/migration/warm/replica-lock'
 
 import { cleanupLeftovers, cloneReplicaDisk, detachCommand, type CloneLeftover, type CloneMethod } from './clone'
-import { identityCommand, linuxIdentityScript, macOf, newMac, testNet, windowsIdentityPs1, withMac, type GuestIdentity, type TestNetwork } from './guest-identity'
+import { identityCommand, linuxIdentityScript, macOf, newMac, testNet, testNetworkFor, windowsIdentityPs1, withMac, type GuestIdentity, type TestNetwork } from './guest-identity'
 import { appendTestLog, getTest, insertTest, updateTest, type DrTest } from './store'
 
 export const DR_TEST_TAG = 'moavi-test'
@@ -52,6 +52,8 @@ export type StartTestOptions = {
   tenantId: string; jobId: string; groupId?: string | null; drillId?: string | null; kind?: 'test' | 'drill'
   network: TestNetwork; identity?: GuestIdentity | null; keepHours?: number | null; start?: boolean
   copyStorage?: string | null; createdBy?: string | null
+  /** 복구 지점에서 (없으면 지금 복제본에서) */
+  pointId?: string | null
 }
 
 /** 테스트 VM 만들기를 시작하고 그 id 를 돌려줌 (만드는 일은 뒤에서) */
@@ -97,7 +99,12 @@ async function buildTestVm(id: string, o: StartTestOptions, job: any, c: Record<
     const keys = Object.keys(base.nets).sort((a, b) => netIndex(a) - netIndex(b))
     const macs: string[] = []
     for (const k of keys) macs[netIndex(k)] = newMac()
-    const netsOf = (nets: Record<string, string>) => Object.fromEntries(Object.entries(nets).map(([k, v]) => [k, testNet(v, macs[netIndex(k)] ?? newMac(), o.network)]))
+    // NIC 마다 원본 포트그룹 → 테스트 네트워크 (대응표가 아니면 모두 같은 것)
+    const srcNet = (i: number): string | null => plan.xcp ? null : (plan.vmConfig?.nics?.[i]?.network ?? null)
+    const netsOf = (nets: Record<string, string>) => Object.fromEntries(Object.entries(nets).map(([k, v]) => [k, testNet(v, macs[netIndex(k)] ?? newMac(), testNetworkFor(o.network, srcNet(netIndex(k))))]))
+    const point = o.pointId ? (st.points ?? []).find(p => p.id === o.pointId) ?? null : null
+    if (o.pointId && !point) throw new Error(`Recovery point ${o.pointId} not found (it may have been pruned)`)
+    if (point) await log(`From the recovery point of ${point.at}${point.quiesced ? ' (application-consistent)' : ''}`, 'info')
     const name = testVmName(job.sourceVmName || job.sourceVmId, o.kind ?? 'test')
 
     // 1) VM 껍데기
@@ -133,7 +140,8 @@ async function buildTestVm(id: string, o: StartTestOptions, job: any, c: Record<
         let last = 0
         const r = await cloneReplicaDisk({
           connectionId: c.targetConnectionId, nodeIp, srcVolumeId: d.volumeId, srcStorage: d.storage, srcStorageType: storageTypes.get(d.storage) || '',
-          copyStorage: o.copyStorage, vmid: vmid!, newName, snapName, sizeBytes: d.capacityBytes, log,
+          copyStorage: point ? null : o.copyStorage, vmid: vmid!, newName, snapName, sizeBytes: d.capacityBytes, log,
+          fromPoint: point ? { method: point.method, disk: point.disks.find(x => x.volumeId === d.volumeId)!, at: point.at } : null,
           onProgress: pct => { if (Date.now() - last > 15_000) { last = Date.now(); void updateTest(id, { progress: Math.round(pct) }) } },
         })
         volumes.push(r.volumeId)

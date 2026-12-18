@@ -33,6 +33,8 @@ export type Replica = {
   targetConnectionId: string; targetNode: string; targetStorage: string; targetVmid: number | null; syncIntervalSec: number | null
   startedAt: string; completedAt: string | null; firstCopyAt: string | null; lastSyncAt: string | null; lastSyncBytes: number | null; passes: number
   lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null; sourceHeld?: boolean
+  /** 복구 지점 (새 것이 앞) — 대상 저장소가 ZFS · LVM-thin · Ceph RBD 이고 작업 정책이 여러 개를 남길 때 */
+  points?: { id: string; at: string; quiesced: boolean }[]
   running: boolean; retryScheduled: boolean; schedule: ReplicaSchedule | null; nextRunAt: string | null; startAt?: string | null
 }
 
@@ -400,6 +402,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [editSchedule, setEditSchedule] = useState<ReplicaSchedule | null>(null)
   const [networkDown, setNetworkDown] = useState(true)
+  const [pointId, setPointId] = useState('')
   const [removeTarget, setRemoveTarget] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -501,7 +504,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
               {/* MOAVI: 테스트 VM · 보호 그룹 · DR 훈련은 사이트 복구에서 */}
               <Button size='small' variant='text' href='/automation/site-recovery?tab=hypervisor' disabled={!r.hasCopy} startIcon={<i className='ri-shield-flash-line' />} sx={{ textTransform: 'none' }} data-testid='rep-site-recovery'>{ko ? '테스트 VM · DR 훈련' : 'Test VM · DR drill'}</Button>
               <Box sx={{ flex: 1 }} />
-              <Button size='small' variant='outlined' color='error' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'failover' })} startIcon={<i className='ri-play-line' />} sx={{ textTransform: 'none' }} data-testid='rep-failover'>{L.failover}</Button>
+              <Button size='small' variant='outlined' color='error' disabled={busy || !r.hasCopy} onClick={() => { setPointId(''); setConfirm({ kind: 'failover' }) }} startIcon={<i className='ri-play-line' />} sx={{ textTransform: 'none' }} data-testid='rep-failover'>{L.failover}</Button>
               <Button size='small' variant='outlined' disabled={busy || !r.hasCopy} onClick={() => setConfirm({ kind: 'cutover' })} startIcon={<i className='ri-swap-box-line' />} sx={{ textTransform: 'none' }}>{L.cutoverBtn}</Button>
               <Button size='small' color='inherit' disabled={busy} onClick={() => setConfirm({ kind: 'end' })} sx={{ textTransform: 'none' }}>{L.end}</Button>
             </Box>
@@ -537,6 +540,13 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
               <Typography sx={{ fontSize: 13 }}>
                 {confirm.kind === 'failover' ? L.failoverText(r.lastSyncAt ? new Date(r.lastSyncAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-') : confirm.kind === 'cutover' ? L.cutoverText : L.endText}
               </Typography>
+              {confirm.kind === 'failover' && (r.points?.length ?? 0) > 0 && (
+                <TextField select fullWidth size='small' sx={{ mt: 1.5 }} label={ko ? '복구 시점' : 'Recovery point'} value={pointId} onChange={e => setPointId(e.target.value)} SelectProps={{ displayEmpty: true, inputProps: { 'data-testid': 'rep-point' } }} InputLabelProps={{ shrink: true }}>
+                  <MenuItem value=''>{ko ? '마지막 복제본 (가장 최근)' : 'Latest replica'}</MenuItem>
+                  {r.points!.map(p => <MenuItem key={p.id} value={p.id}>{new Date(p.at).toLocaleString(ko ? 'ko-KR' : 'en-US')}{p.quiesced ? (ko ? ' · 앱 일관성' : ' · app-consistent') : ''}</MenuItem>)}
+                </TextField>
+              )}
+              {confirm.kind === 'failover' && pointId && <Typography sx={{ fontSize: 12, mt: 0.5 }} color='text.secondary'>{ko ? '이 시점으로 되돌린 뒤 켭니다. 그보다 새 복구 지점은 지워집니다.' : 'Rolled back to this point, then started. Newer points are removed.'}</Typography>}
               {confirm.kind === 'failover' && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox size='small' checked={networkDown} onChange={e => setNetworkDown(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.networkDown}</Typography>} />}
               {confirm.kind === 'end' && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox size='small' checked={removeTarget} onChange={e => setRemoveTarget(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.removeTarget}</Typography>} />}
               {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
@@ -544,7 +554,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
             <DialogActions>
               <Button onClick={() => setConfirm(null)} disabled={busy}>{L.cancel}</Button>
               <Button variant='contained' color={confirm.kind === 'end' ? 'inherit' : confirm.kind === 'failover' ? 'error' : 'primary'} disabled={busy} data-testid='rep-confirm'
-                onClick={() => act(confirm.kind === 'failover' ? { action: 'failover', networkDown } : confirm.kind === 'cutover' ? { action: 'cutover' } : { action: 'end', removeTarget })}>
+                onClick={() => act(confirm.kind === 'failover' ? { action: 'failover', networkDown, ...(pointId && { pointId }) } : confirm.kind === 'cutover' ? { action: 'cutover' } : { action: 'end', removeTarget })}>
                 {busy ? <CircularProgress size={16} color='inherit' /> : L.run}
               </Button>
             </DialogActions>
