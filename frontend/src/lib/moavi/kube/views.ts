@@ -8,6 +8,7 @@ import { basePath, checkName, KINDS, known, refFromKey, resourcePath, type KindR
 import { cleanObject } from "./mask"
 import { appUse, condition, findProblems, nodeView, podOwner, podRequests, podView, quantity, workloadView } from "./model"
 import { accessRows, auditCluster, auditPods, bySeverity, vulnsByImage } from "./posture"
+import { rbacCis } from "./rbac-cis"
 import { appsOf, graphOf, revisionsOf, toYaml, type Objects } from "./relations"
 import { topologyOf } from "./topology"
 
@@ -233,6 +234,13 @@ async function security(k: Kube) {
   return { findings: findings.slice(0, 2000), total: findings.length, access: accessRows([...crb, ...rb]).filter(r => !/^system:/.test(r.binding) && !/^system:/.test(r.role)) }
 }
 
+/** 권한 정책 (CIS 5.1): 사용자가 넣은 권한 가운데 기준에 걸리는 것과 기본 서비스 계정 */
+async function rbac(k: Kube) {
+  const [clusterRoles, roles, clusterBindings, bindings, accounts, pods] = await Promise.all([soft(k, "ClusterRole"), soft(k, "Role"), soft(k, "ClusterRoleBinding"), soft(k, "RoleBinding"), soft(k, "ServiceAccount"), items(k, "Pod")])
+
+  return rbacCis({ clusterRoles, roles, clusterBindings, bindings, accounts, pods })
+}
+
 async function vulnerabilities(k: Kube) {
   const r = await optional(k, "/apis/aquasecurity.github.io/v1alpha1/vulnerabilityreports")
 
@@ -338,7 +346,7 @@ async function kinds(k: Kube) {
 }
 
 export const VIEWS: Record<string, (k: Kube, q: Query) => Promise<unknown>> = {
-  overview, list, object, history, metrics, security, vulnerabilities, certificates, helm, gitops, backups, namespaces, members, kinds, topology,
+  overview, list, object, history, metrics, security, rbac, vulnerabilities, certificates, helm, gitops, backups, namespaces, members, kinds, topology,
   apps: async (k, q) => ({ apps: appsOf(await gather(k, nsOf(q))) }),
   graph: async (k, q) => { const ns = nsOf(q); if (!ns) throw new KubeError("Choose a namespace", 400); return graphOf(await gather(k, ns)) },
   events: async (k, q) => { const r = await kubeList(k, resourcePath(ref("Event"), nsOf(q)), 2000); return { events: r.items.map(eventView).sort(newest).slice(0, 1000) } },

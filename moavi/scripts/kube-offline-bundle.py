@@ -2,24 +2,42 @@
 """MOAVI 쿠버네티스 — 인터넷이 없는 곳에 설치할 묶음 만들기
 
 인터넷이 되는 PC 에서 실행합니다 (Python 3.8 이상이면 되고, 따로 설치할 것은 없습니다).
-  python3 kube-offline-bundle.py                  # 안정판(stable)
-  python3 kube-offline-bundle.py v1.37.4+k3s1     # 버전을 정해서
+  python3 kube-offline-bundle.py                    # k3s 안정판(stable)
+  python3 kube-offline-bundle.py v1.37.4+k3s1       # k3s 버전을 정해서
+  python3 kube-offline-bundle.py rke2               # RKE2 안정판
+  python3 kube-offline-bundle.py v1.37.4+rke2r1     # RKE2 버전을 정해서
 
 받는 것 (amd64):
-  - k3s 실행 파일과 이미지 묶음, 설치 스크립트 : github.com/k3s-io/k3s (Apache-2.0)
-  - kube-vip 이미지                            : ghcr.io/kube-vip/kube-vip (Apache-2.0)
-공식 해시와 비교한 뒤 moavi-k3s-<버전>.tar 하나로 묶습니다. 이 파일을 MOAVI 화면
+  - k3s  : 실행 파일·이미지 묶음·설치 스크립트          github.com/k3s-io/k3s (Apache-2.0)
+  - RKE2 : 설치 파일·해시 목록·기본 부품과 네트워크(canal) 이미지·설치 스크립트
+                                                       github.com/rancher/rke2 (Apache-2.0)
+  - kube-vip 이미지                                    ghcr.io/kube-vip/kube-vip (Apache-2.0)
+공식 해시와 비교한 뒤 moavi-<k3s|rke2>-<버전>.tar 하나로 묶습니다. 이 파일을 MOAVI 화면
 (쿠버네티스 > 새로 만들기 > 인터넷이 없는 곳에 설치)에서 올리세요.
 """
 import hashlib, json, os, re, shutil, sys, tarfile, tempfile, time, urllib.parse, urllib.request
 
 KUBE_VIP = "v1.3.2"  # moavi/overlay/src/lib/moavi/kube/build/plan.ts 의 KUBE_VIP 와 같아야 함
-CHANNELS = "https://update.k3s.io/v1-release/channels"
-RELEASE = "https://github.com/k3s-io/k3s/releases/download/{v}/{name}"
-SCRIPT = "https://raw.githubusercontent.com/k3s-io/k3s/{v}/install.sh"
+# 배포판마다: 버전 채널, 내려받는 곳, 설치 스크립트, 버전 모양, 묶음에 넣을 것 (묶음 안 이름 → 공식 파일 이름)
+#  moavi/overlay/src/lib/moavi/kube/build/plan.ts 의 BUNDLE_FILES · RKE2_BUNDLE_FILES 와 같아야 함
+DISTROS = {
+    "k3s": {
+        "channels": "https://update.k3s.io/v1-release/channels",
+        "release": "https://github.com/k3s-io/k3s/releases/download/{v}/{name}",
+        "script": "https://raw.githubusercontent.com/k3s-io/k3s/{v}/install.sh",
+        "version": re.compile(r"^v1\.\d{1,3}\.\d{1,3}\+k3s\d{1,2}$"),
+        "files": (("k3s", "k3s"), ("images.tar.zst", "k3s-airgap-images-amd64.tar.zst")),
+    },
+    "rke2": {
+        "channels": "https://update.rke2.io/v1-release/channels",
+        "release": "https://github.com/rancher/rke2/releases/download/{v}/{name}",
+        "script": "https://raw.githubusercontent.com/rancher/rke2/{v}/install.sh",
+        "version": re.compile(r"^v1\.\d{1,3}\.\d{1,3}\+rke2r\d{1,2}$"),
+        "files": tuple((n, n) for n in ("rke2.linux-amd64.tar.gz", "rke2-images-core.linux-amd64.tar.zst", "rke2-images-canal.linux-amd64.tar.zst")),
+    },
+}
 REGISTRY = "https://ghcr.io"
 IMAGE = "kube-vip/kube-vip"
-VERSION = re.compile(r"^v1\.\d{1,3}\.\d{1,3}\+k3s\d{1,2}$")
 INDEX = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
 
@@ -122,26 +140,34 @@ def main():
     want = sys.argv[1] if len(sys.argv) > 1 else "stable"
     if want in ("-h", "--help"):
         raise SystemExit(__doc__)
-    if want == "stable":
-        want = next(c["latest"] for c in json.loads(read(CHANNELS))["data"] if c["name"] == "stable")
-    if not VERSION.match(want):
-        raise SystemExit("버전은 v1.37.4+k3s1 처럼 적으세요.")
+    distro = "rke2" if want == "rke2" or "+rke2r" in want else "k3s"
+    d = DISTROS[distro]
+    if want in ("stable", "rke2"):
+        want = next(c["latest"] for c in json.loads(read(d["channels"]))["data"] if c["name"] == "stable")
+    if not d["version"].match(want):
+        raise SystemExit("버전은 v1.37.4+k3s1 또는 v1.37.4+rke2r1 처럼 적으세요.")
     v = urllib.parse.quote(want, safe="")
-    out = f"moavi-k3s-{want}.tar"
-    print(f"k3s {want} 설치 묶음을 만듭니다.")
+    out = f"moavi-{distro}-{want}.tar"
+    print(f"{'RKE2' if distro == 'rke2' else 'k3s'} {want} 설치 묶음을 만듭니다.")
     work = tempfile.mkdtemp(prefix="moavi-bundle-", dir=".")
     try:
         sums = {}
-        for line in read(RELEASE.format(v=v, name="sha256sum-amd64.txt")).decode().splitlines():
+        sum_text = read(d["release"].format(v=v, name="sha256sum-amd64.txt"))
+        for line in sum_text.decode().splitlines():
             p = line.split()
             if len(p) == 2:
                 sums[p[1].lstrip("*")] = p[0]
         got = {}
-        for name, theirs in (("k3s", "k3s"), ("images.tar.zst", "k3s-airgap-images-amd64.tar.zst")):
-            got[name] = download(RELEASE.format(v=v, name=theirs), os.path.join(work, name), name)
+        for name, theirs in d["files"]:
+            got[name] = download(d["release"].format(v=v, name=theirs), os.path.join(work, name), name)
             if got[name] != sums.get(theirs):
                 raise SystemExit(f"{theirs}: 공식 해시와 다릅니다. 다시 실행하세요.")
-        got["install.sh"] = download(SCRIPT.format(v=v), os.path.join(work, "install.sh"), "install.sh")
+        if distro == "rke2":
+            # RKE2 설치 스크립트가 노드에서 이 목록으로 설치 파일을 다시 확인함
+            with open(os.path.join(work, "sha256sum-amd64.txt"), "wb") as f:
+                f.write(sum_text)
+            got["sha256sum-amd64.txt"] = hashlib.sha256(sum_text).hexdigest()
+        got["install.sh"] = download(d["script"].format(v=v), os.path.join(work, "install.sh"), "install.sh")
         image_tar(KUBE_VIP, os.path.join(work, "kube-vip.tar"), work)
         h = hashlib.sha256()
         with open(os.path.join(work, "kube-vip.tar"), "rb") as f:
@@ -149,9 +175,9 @@ def main():
                 h.update(b)
         got["kube-vip.tar"] = h.hexdigest()
         with open(os.path.join(work, "bundle.json"), "w") as f:
-            json.dump({"version": want, "arch": "amd64", "kubeVip": KUBE_VIP, "sha256": got}, f, indent=1)
+            json.dump({"version": want, "distro": distro, "arch": "amd64", "kubeVip": KUBE_VIP, "sha256": got}, f, indent=1)
         with tarfile.open(out + ".part", "w") as t:
-            for name in ("bundle.json", "install.sh", "k3s", "images.tar.zst", "kube-vip.tar"):
+            for name in ("bundle.json", *got):
                 t.add(os.path.join(work, name), name, filter=plain)
         os.replace(out + ".part", out)
     finally:

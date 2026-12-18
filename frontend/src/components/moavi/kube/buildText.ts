@@ -69,7 +69,6 @@ const TEXT: Record<string, [string, string]> = {
   bundleSum: ['파일이 깨졌습니다 (해시가 다름). 다시 올려 주세요.', 'The file is damaged (checksum mismatch). Upload it again.'],
   bundleSend: ['노드로 설치 파일을 보내지 못했습니다.', 'The files could not be sent to the node.'],
   imageOffline: ["Proxmox 저장소에 운영체제 이미지가 없습니다. 인터넷이 되는 곳에서 받아 '가져오기(Import)' 저장소에 올려 주세요.", 'The system image is not in the Proxmox storage. Download it elsewhere and upload it to the Import storage.'],
-  offlineDistro: ['인터넷이 없는 곳에서는 k3s 만 설치할 수 있습니다 (설치 묶음은 k3s 만).', 'Without internet access only k3s can be installed (bundles are k3s only).'],
   versionDistro: ['버전이 고른 배포판과 맞지 않습니다 (k3s 는 v1.33.5+k3s1, RKE2 는 v1.33.5+rke2r1 모양).', 'The version does not match the distribution (k3s: v1.33.5+k3s1, RKE2: v1.33.5+rke2r1).'],
   offlineVersion: ['인터넷이 없는 곳에서는 올려 둔 묶음의 버전을 골라야 합니다.', 'Without internet access, choose the version of an uploaded bundle.'],
   needKey: ['아코디언 설치 화면이 접속할 SSH 공개키가 필요합니다.', 'The Accordion installer needs your SSH public key.'],

@@ -201,13 +201,13 @@ describe("jobs", () => {
 
 describe("offline bundle", () => {
   const FILES = ["install.sh", "k3s", "images.tar.zst", "kube-vip.tar"]
-  const pack = (edit: (dir: string) => void = () => undefined, info: object = {}) => {
+  const pack = (edit: (dir: string) => void = () => undefined, info: object = {}, files = FILES, version = TO) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "bundle-"))
-    for (const f of FILES) writeFileSync(path.join(dir, f), `data of ${f}`)
-    writeFileSync(path.join(dir, "bundle.json"), JSON.stringify({ version: TO, arch: "amd64", kubeVip: "v1", sha256: Object.fromEntries(FILES.map(f => [f, createHash("sha256").update(readFileSync(path.join(dir, f))).digest("hex")])), ...info }))
+    for (const f of files) writeFileSync(path.join(dir, f), `data of ${f}`)
+    writeFileSync(path.join(dir, "bundle.json"), JSON.stringify({ version, arch: "amd64", kubeVip: "v1", sha256: Object.fromEntries(files.map(f => [f, createHash("sha256").update(readFileSync(path.join(dir, f))).digest("hex")])), ...info }))
     edit(dir)
 
-    return execFileSync("tar", ["-cf", "-", "-C", dir, ...FILES, "bundle.json"])
+    return execFileSync("tar", ["-cf", "-", "-C", dir, ...files, "bundle.json"])
   }
   const up = async (data: Buffer, id = crypto.randomUUID()) => { for (let at = 0; at < data.length;) at = await addChunk("t", id, at, data.subarray(at, at + 4000)); return finishBundle("t", id) }
   beforeEach(() => { vi.stubEnv("MOAVI_KUBE_BUNDLES", mkdtempSync(path.join(os.tmpdir(), "bundles-"))) })
@@ -225,6 +225,18 @@ describe("offline bundle", () => {
     await expect(up(pack(undefined, { version: "../../x" }))).rejects.toMatchObject({ code: "bundle" })
     await expect(up(Buffer.from("not a tar"))).rejects.toMatchObject({ code: "bundle" })
     expect(await listBundles("t")).toEqual([])
+  })
+  it("takes an RKE2 bundle next to a k3s one, and sends its own files", async () => {
+    const RKE2 = ["install.sh", "rke2.linux-amd64.tar.gz", "sha256sum-amd64.txt", "rke2-images-core.linux-amd64.tar.zst", "rke2-images-canal.linux-amd64.tar.zst", "kube-vip.tar"]
+    const V = "v1.37.4+rke2r1"
+    await up(pack())
+    expect(await up(pack(undefined, { distro: "rke2" }, RKE2, V))).toMatchObject({ version: V, distro: "rke2" })
+    expect((await listBundles("t")).map(b => [b.distro, b.version])).toEqual([["rke2", V], ["k3s", TO]])
+    await sendBundle("t", V, { host: "10.0.0.4", key: "K" }, "server")
+    expect(h.sent).toEqual(RKE2.map(f => `10.0.0.4 /var/lib/moavi/${f} true`))
+    // 설명과 버전의 배포판이 다르거나, 배포판의 파일이 빠졌으면 받지 않음
+    await expect(up(pack(undefined, { distro: "k3s" }, RKE2, V))).rejects.toMatchObject({ code: "bundle" })
+    await expect(up(pack(undefined, { distro: "rke2" }, RKE2.slice(1), V))).rejects.toMatchObject({ code: "bundle" })
   })
   it("takes parts only in order", async () => { await expect(addChunk("t", crypto.randomUUID(), 10, Buffer.from("x"))).rejects.toMatchObject({ code: "bundleLost" }) })
 })

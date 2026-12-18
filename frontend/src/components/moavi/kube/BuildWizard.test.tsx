@@ -65,11 +65,10 @@ describe('wizard', () => {
     expect(body.dns).toEqual(['10.0.0.1'])
     expect(body.apps).toBeUndefined()
   })
-  it('makes an RKE2 cluster when it is picked: online only, with bigger management nodes', async () => {
+  it('makes an RKE2 cluster when it is picked, with bigger management nodes', async () => {
     const onStarted = vi.fn()
     show(<BuildWizard onClose={vi.fn()} onStarted={onStarted} />)
     fireEvent.click(screen.getByRole('button', { name: /^RKE2/ }))
-    expect((screen.getByRole('switch', { name: '인터넷이 없는 곳에 설치' }) as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByText(/RKE2 쿠버네티스를 설치한 뒤/)).toBeTruthy()
     await toPlacement()
     await next()

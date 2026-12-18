@@ -206,6 +206,12 @@ export const ACTIONS = {
 
     return kube(k, resourcePath(r, v.ns, v.name), { method: "DELETE", body: { apiVersion: "v1", kind: "DeleteOptions", propagationPolicy: "Background" } })
   }),
+  /** CIS 5.1.5: 네임스페이스의 기본 서비스 계정에 토큰이 저절로 붙지 않게. 이미 도는 파드는 그대로, 새로 뜨는 파드부터 */
+  defaultToken: def(z.object({ namespaces: z.array(ns).min(1).max(200) }), v => `ServiceAccount/default automount off: ${v.namespaces.join(", ")}`.slice(0, 300), async (k, v) => {
+    for (const n of v.namespaces) await patch(k, path("ServiceAccount", n, "default"), { automountServiceAccountToken: false })
+
+    return { ok: true }
+  }),
   cordon: def(z.object({ name, on: z.boolean() }), v => `Node/${v.name} ${v.on ? "cordon" : "uncordon"}`, (k, v) => patch(k, path("Node", null, v.name), { spec: { unschedulable: v.on ? true : null } })),
   drain: def(z.object({ name, force: z.boolean().optional() }), v => `Node/${v.name} drain`, drain),
   apply: def(z.object({ yaml: z.string().min(1).max(1024 * 1024), ns: ns.nullish(), dryRun: z.boolean(), force: z.boolean().optional() }), () => "YAML", async (k, v) => {

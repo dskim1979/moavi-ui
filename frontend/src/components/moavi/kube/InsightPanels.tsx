@@ -17,6 +17,7 @@ import AppSetDialog from './AppSets'
 import { NamespacePick, useNamespaces } from './CorePanels'
 import { releaseState } from './helmText'
 import CisTab from './CisPanel'
+import RbacPanel from './RbacPanel'
 import type { PanelProps } from './MoaviKube'
 import { api, type ApiError, BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
 
@@ -111,6 +112,8 @@ export function SecurityPanel({ cluster, go, canManage }: PanelProps) {
             columns={[{ head: t('위험', 'Severity'), cell: sev }, { head: t('항목', 'Check'), cell: r => t(...CHECK[r.check]) }, { head: t('대상', 'Object'), cell: r => `${r.namespace ? `${r.namespace}/` : ''}${r.target}` }, { head: t('내용', 'Detail'), cell: r => r.detail }]} />
         </>
       )}
+      {tab === 'rbac' && <RbacPanel clusterId={cluster.id} canManage={!!canManage} />}
+      {tab === 'rbac' && audit.data && <Typography variant='subtitle2' sx={{ mb: 2 }}>{t('사용자가 넣은 권한 연결 모두', 'Every binding added by users')}</Typography>}
       {tab === 'rbac' && audit.data && <Rows rows={audit.data.access as any[]} keyOf={(_, i) => String(i)} empty='—' max='65vh' columns={[{ head: t('누가', 'Who'), cell: r => `${r.kind} ${r.who}` }, { head: t('역할', 'Role'), cell: r => <State level={r.role === 'cluster-admin' ? 'bad' : 'idle'}>{r.role}</State> }, { head: t('범위', 'Scope'), cell: r => (r.scope === '*' ? t('클러스터 전체', 'Whole cluster') : r.scope) }, { head: t('연결 이름', 'Binding'), cell: r => r.binding }]} />}
       {tab === 'vulns' && vulns.data && (!vulns.data.installed ? <Alert severity='info'>{t('이 클러스터에는 Trivy Operator 가 없습니다. 설치하면 이미지 취약점을 여기서 볼 수 있습니다.', 'This cluster has no Trivy Operator. With it installed, image vulnerabilities show up here.')}</Alert> : vulns.data.denied ? <Alert severity='warning'>{t('취약점 보고를 읽을 권한이 없습니다.', 'These credentials may not read the vulnerability reports.')}</Alert>
         : <Rows rows={vulns.data.images as any[]} keyOf={r => r.image} empty={t('보고가 없습니다.', 'No reports yet.')} max='65vh' onPick={setImage} columns={[{ head: t('이미지', 'Image'), cell: r => r.image }, { head: t('심각', 'Critical'), cell: r => <State level={r.critical ? 'bad' : 'ok'}>{r.critical}</State> }, { head: t('높음', 'High'), cell: r => r.high }, { head: t('중간', 'Medium'), cell: r => r.medium }, { head: t('낮음', 'Low'), cell: r => r.low }, { head: t('쓰는 곳', 'Used by'), cell: r => r.workloads.join(', ') }]} />)}

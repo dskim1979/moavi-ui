@@ -1,4 +1,4 @@
-// MOAVI 쿠버네티스 만들기 — 인터넷이 없는 곳에서 쓰는 설치 묶음 (moavi/scripts/kube-offline-bundle.py 로 만듦)
+// MOAVI 쿠버네티스 만들기 — 인터넷이 없는 곳에서 쓰는 설치 묶음 (moavi/scripts/kube-offline-bundle.py 로 만듦, k3s·RKE2)
 //  브라우저가 나눠 올린 것을 이 서버의 자료 폴더에 테넌트마다 따로 두고, 노드에는 SSH 로 보냄
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -8,15 +8,18 @@ import { createReadStream } from "node:fs"
 import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-import { BUNDLE_FILES, DROP, VERSION, type Role } from "./plan"
+import { DIST, distOfVersion, type Distro } from "./distro"
+import { ANY_VERSION, bundleFiles, DROP, type Role } from "./plan"
 import { sendFile, type NodeLogin } from "./ssh"
 import { BuildError } from "./store"
 
 const ROOT = () => process.env.MOAVI_KUBE_BUNDLES || "/app/data/moavi-kube"
 export const MAX_BUNDLE = 2 * 1024 ** 3
 export const CHUNK = 16 * 1024 ** 2
-const NAMES = [...BUNDLE_FILES, "bundle.json"]
-export interface Bundle { version: string; size: number; kubeVip: string; addedAt: string }
+/** 버전 모양으로 배포판을 앎 (v1.37.4+k3s1 · v1.37.4+rke2r1) */
+const distroOf = (version: string): Distro => distOfVersion(version) ?? "k3s"
+const filesOf = (version: string) => bundleFiles(DIST[distroOf(version)])
+export interface Bundle { version: string; size: number; kubeVip: string; addedAt: string; distro?: Distro }
 interface Kept extends Bundle { sums: Record<string, string> }
 
 const dirOf = (tenantId: string) => {
@@ -25,7 +28,7 @@ const dirOf = (tenantId: string) => {
   return path.join(ROOT(), tenantId)
 }
 const at = (tenantId: string, version: string) => {
-  if (!VERSION.test(version)) throw new BuildError("bundleMissing", version)
+  if (!ANY_VERSION.test(version)) throw new BuildError("bundleMissing", version)
 
   return path.join(dirOf(tenantId), version)
 }
@@ -33,7 +36,7 @@ const at = (tenantId: string, version: string) => {
 const kept = async (dir: string): Promise<Kept> => JSON.parse(await readFile(path.join(dir, "kept.json"), "utf8"))
 export async function listBundles(tenantId: string): Promise<Bundle[]> {
   const names = await readdir(dirOf(tenantId)).catch(() => [] as string[])
-  const rows = await Promise.all(names.filter(n => VERSION.test(n)).map(n => kept(path.join(dirOf(tenantId), n)).then(({ sums: _s, ...b }) => b, () => null)))
+  const rows = await Promise.all(names.filter(n => ANY_VERSION.test(n)).map(n => kept(path.join(dirOf(tenantId), n)).then(({ sums: _s, ...b }) => ({ ...b, distro: distroOf(b.version) }), () => null)))
 
   return rows.filter(r => r !== null).sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))
 }
@@ -44,9 +47,9 @@ const sha = (file: string) => new Promise<string>((resolve, reject) => {
   const h = createHash("sha256")
   createReadStream(file).on("data", d => h.update(d as any)).on("error", reject).on("end", () => resolve(h.digest("hex")))
 })
-const untar = (file: string, to: string) => new Promise<void>((resolve, reject) => {
+const untar = (file: string, to: string, names: readonly string[]) => new Promise<void>((resolve, reject) => {
   // 이름을 정해 꺼내므로 묶음에 다른 것이 들어 있어도 풀지 않음
-  const p = spawn("tar", ["-xf", file, "-C", to, ...NAMES], { stdio: "ignore", env: { PATH: "/usr/bin:/bin" } as any })
+  const p = spawn("tar", ["-xf", file, "-C", to, ...names], { stdio: "ignore", env: { PATH: "/usr/bin:/bin" } as any })
   p.on("error", reject)
   p.on("close", code => (code === 0 ? resolve() : reject(new BuildError("bundle"))))
 })
@@ -78,16 +81,20 @@ export async function finishBundle(tenantId: string, upload: string): Promise<Bu
   const [file, fresh] = [path.join(dir, `${upload}.part`), path.join(dir, `${upload}.new`)]
   try {
     await mkdir(fresh, { recursive: true, mode: 0o700 })
-    await untar(file, fresh)
-    // 링크가 들어 있으면 이 서버의 다른 파일을 노드로 보내게 됨
-    for (const n of NAMES) if (!(await lstat(path.join(fresh, n))).isFile()) throw new BuildError("bundle")
+    // 먼저 설명만 꺼내 어느 배포판의 묶음인지 보고, 그 배포판의 파일만 꺼냄
+    await untar(file, fresh, ["bundle.json"])
+    if (!(await lstat(path.join(fresh, "bundle.json"))).isFile()) throw new BuildError("bundle")
     const raw = await readFile(path.join(fresh, "bundle.json"), "utf8")
     let info: any
     try { info = JSON.parse(raw) } catch { throw new BuildError("bundle") }
-    if (!VERSION.test(String(info?.version)) || info.arch !== "amd64") throw new BuildError("bundle")
+    if (!ANY_VERSION.test(String(info?.version)) || info.arch !== "amd64" || (info.distro ?? "k3s") !== distroOf(info.version)) throw new BuildError("bundle")
+    const files = filesOf(info.version)
+    await untar(file, fresh, files)
+    // 링크가 들어 있으면 이 서버의 다른 파일을 노드로 보내게 됨
+    for (const n of files) if (!(await lstat(path.join(fresh, n))).isFile()) throw new BuildError("bundle")
     const sums: Record<string, string> = {}
     let size = 0
-    for (const n of BUNDLE_FILES) {
+    for (const n of files) {
       sums[n] = await sha(path.join(fresh, n))
       if (sums[n] !== info.sha256?.[n]) throw new BuildError("bundleSum", n)
       size += (await stat(path.join(fresh, n))).size
@@ -99,12 +106,12 @@ export async function finishBundle(tenantId: string, upload: string): Promise<Bu
     await rename(fresh, to)
     const { sums: _s, ...b } = row
 
-    return b
+    return { ...b, distro: distroOf(b.version) }
   } finally { await Promise.all([rm(file, { force: true }), rm(fresh, { recursive: true, force: true })]) }
 }
 
 export async function sendBundle(tenantId: string, version: string, node: NodeLogin, role: Role): Promise<void> {
   const dir = at(tenantId, version)
   const b = await kept(dir).catch(() => { throw new BuildError("bundleMissing", version) })
-  for (const n of BUNDLE_FILES) if (n !== "kube-vip.tar" || role === "server") await sendFile(node, path.join(dir, n), `${DROP}/${n}`, b.sums[n])
+  for (const n of filesOf(version)) if (n !== "kube-vip.tar" || role === "server") await sendFile(node, path.join(dir, n), `${DROP}/${n}`, b.sums[n])
 }
