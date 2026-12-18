@@ -4,7 +4,7 @@
 
 import { z } from "zod"
 import { distOf, DISTROS, K3S, type Dist } from "./distro"
-import { auditFiles, KUBELET_ARGS, serverConfig } from "./harden"
+import { auditFiles, KUBELET_ARGS, manifestPerms, serverConfig } from "./harden"
 
 export type Role = "server" | "worker"
 export interface PlanNode { name: string; role: Role; host: string; vmid: number; ip: string }
@@ -228,7 +228,7 @@ const install = (role: Role, version: string, offline: boolean, vip: boolean, d:
 curl -fsSL --retry 3 --max-time 60 -o "$f" ${d.get}
 ${version === "stable" ? "INSTALL_RKE2_CHANNEL=stable" : `INSTALL_RKE2_VERSION='${version}'`} INSTALL_RKE2_TYPE=${role === "server" ? "server" : "agent"} sh "$f" >&2
 rm -f "$f"
-systemctl enable ${d.unit[role]} >&2
+${role === "server" ? manifestPerms(d) : ""}systemctl enable ${d.unit[role]} >&2
 systemctl restart ${d.unit[role]}
 ` : offline ? `${place(vip)}INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_FORCE_RESTART=true INSTALL_K3S_EXEC=${role === "server" ? "server" : "agent"} sh ${DROP}/install.sh >&2
 ` : `f=$(mktemp)

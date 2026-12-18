@@ -16,7 +16,7 @@
 import { K3S, type Dist } from "./distro"
 
 /** MOAVI 가 고칠 수 있는 CIS 항목 (실패든 확인 필요든) */
-export const HARDEN_ITEMS = ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14", "5.2.1"] as const
+export const HARDEN_ITEMS = ["1.1.1", "1.1.3", "1.1.5", "1.1.7", "1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14", "5.2.1"] as const
 export const canHarden = (id: string) => (HARDEN_ITEMS as readonly string[]).includes(id)
 
 const LOGS = (d: Dist) => `${d.data}/server/logs`
@@ -85,6 +85,16 @@ ${PSA_CONFIG}MOAVI_EOF
 `
 export const AUDIT_FILES = auditFiles(K3S)
 
+/** RKE2 관리 노드: 관리 부품(정적 파드) 명세 파일을 600 으로 (CIS 1.1.1·1.1.3·1.1.5·1.1.7)
+ *  RKE2 는 CIS 모드가 아니면 644 로 쓰고, 내용이 같으면 다시 쓰지 않음 → 서비스가 뜰 때마다(올리기·설정 바꾸기로 다시 쓴 뒤) 600 으로 되돌림
+ *  RKE2 의 CIS 모드(profile: cis)는 kube-system·default 등에 기본 네트워크 정책을 걸어 바깥에서 들어오는 연결을 막으므로 쓰지 않음 */
+export const manifestPerms = (d: Dist) => d.id !== "rke2" ? "" : `mkdir -p /etc/systemd/system/${d.unit.server}.service.d
+cat > /etc/systemd/system/${d.unit.server}.service.d/moavi-cis.conf <<'MOAVI_EOF'
+[Service]
+ExecStartPost=-/bin/sh -c 'chmod 600 ${d.data}/agent/pod-manifests/*.yaml'
+MOAVI_EOF
+systemctl daemon-reload
+`
 /** 관리 노드마다: 설정을 덧붙이고(다른 설정은 그대로) 다시 시작. 여러 번 해도 같음 */
 export const hardenScript = (d: Dist) => `set -euo pipefail
 umask 077
@@ -92,7 +102,7 @@ ${auditFiles(d)}mkdir -p ${d.etc}/config.yaml.d
 cat > ${d.etc}/config.yaml.d/moavi-cis.yaml <<'MOAVI_EOF'
 ${serverConfig(d, true).join("\n")}
 MOAVI_EOF
-${kubeletFile(d)}systemctl restart ${d.unit.server} || true
+${kubeletFile(d)}${manifestPerms(d)}systemctl restart ${d.unit.server} || true
 # API 서버가 다시 뜨는지 봄. 2분 안에 뜨지 않으면 덧붙인 설정을 빼고 되돌림 (클러스터를 멈춘 채 두지 않게)
 for i in $(seq 1 40); do ${d.kubectl} get --raw /readyz >/dev/null 2>&1 && exit 0; sleep 3; done
 echo "API server did not come back with the MOAVI security settings; they were taken out again" >&2

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 
 import { backupScript, leaveScript, LEAVE_SCRIPT, listScript, rejoinScript, restoreScript, snapshotScript, stepTo, stopScript, STOP_SCRIPT } from "./care-plan"
 import { distOf, distOfVersion, K3S, RKE2 } from "./distro"
-import { encDone, encStatusScript, hardenScript, HARDEN_SCRIPT, workerHardenScript } from "./harden"
+import { canHarden, encDone, encStatusScript, hardenScript, HARDEN_SCRIPT, workerHardenScript } from "./harden"
 import { accountScript, buildInput, installScript, nodeConfig, prepareScript, readyScript, upgradeScript, vipManifest, type PlanNode } from "./plan"
 
 const tokens = { server: "S", agent: "A" }
@@ -69,6 +69,11 @@ describe("RKE2 node settings", () => {
     expect(w).toContain("INSTALL_RKE2_VERSION='v1.37.4+rke2r1' INSTALL_RKE2_TYPE=agent")
     expect(w).toContain("systemctl restart rke2-agent")
     expect(w).not.toContain("moavi-audit.yaml")
+    // 관리 부품 명세 파일은 서비스가 뜰 때마다 600 으로 (작업 노드는 해당 없음)
+    expect(s).toContain("ExecStartPost=-/bin/sh -c 'chmod 600 /var/lib/rancher/rke2/agent/pod-manifests/*.yaml'")
+    expect(s.indexOf("moavi-cis.conf")).toBeLessThan(s.indexOf("systemctl enable rke2-server"))
+    expect(w).not.toContain("pod-manifests")
+    expect(upgradeScript("server", "v1.37.5+rke2r1", false, RKE2)).toContain("pod-manifests/*.yaml")
     expect(() => installScript("server", "", "v1.37.4+k3s1", { distro: RKE2 })).toThrow()
     expect(() => installScript("server", "", "v1.37.4+rke2r1", { distro: RKE2, offline: true })).toThrow()
     expect(upgradeScript("worker", "v1.37.5+rke2r1", false, RKE2)).toContain("systemctl restart rke2-agent")
@@ -89,6 +94,9 @@ describe("RKE2 care", () => {
     expect(h).toContain("/var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get --raw /readyz")
     expect(workerHardenScript(RKE2)).toContain("systemctl is-active --quiet rke2-agent")
     expect(encStatusScript(RKE2)).toContain("/usr/local/bin/rke2 secrets-encrypt status")
+    expect(h).toContain("/etc/systemd/system/rke2-server.service.d/moavi-cis.conf")
+    expect(HARDEN_SCRIPT).not.toContain("systemd/system")
+    expect(canHarden("1.1.1")).toBe(true)
     expect(HARDEN_SCRIPT).toBe(hardenScript(K3S))
     for (const x of [h, workerHardenScript(RKE2), encStatusScript(RKE2)]) syntax(x)
   })
