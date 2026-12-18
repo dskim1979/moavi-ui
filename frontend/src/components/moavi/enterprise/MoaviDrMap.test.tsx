@@ -4,7 +4,7 @@ import { ThemeProvider, createTheme } from '@mui/material'
 
 vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
 
-import MoaviDrMap, { type DrMapModel } from './MoaviDrMap'
+import MoaviDrMap, { roleOf, storeFlows, storeGroups, storeRows, type DrMapModel } from './MoaviDrMap'
 
 const model = (over: Partial<DrMapModel> = {}): DrMapModel => ({
   a: { name: 'vcenter-01', location: '서울', product: 'VMware vSphere', host: '10.0.0.5', engine: 'CBT 읽기 · VDDK', facts: ['ESXi 3대'] },
@@ -39,7 +39,8 @@ describe('사이트 복구 구성도', () => {
     expect(screen.getByText('재해 복구 사이트 · DR')).toBeTruthy()
     cleanup()
     show(model({ groups: [...model().groups, { id: 'g3', name: '메일', home: 'b', lastSyncAt: null, vms: [{ id: 'v9', name: 'mail', state: 'ok' }] }] }))
-    expect(screen.getAllByText('운영 · DR 사이트')).toHaveLength(2)
+    expect(screen.getByText('운영 사이트 · DR 겸용')).toBeTruthy()
+    expect(screen.getByText('재해 복구 사이트 · 운영 겸용')).toBeTruthy()
   })
   it('위치가 없으면 연결 이름', () => {
     show(model({ a: { ...model().a, location: null } }))
@@ -50,6 +51,35 @@ describe('사이트 복구 구성도', () => {
     fireEvent.mouseOver(screen.getByTestId('drmap-group-g2'))
     await waitFor(() => expect(screen.getByRole('tooltip').textContent).toContain('erp-web'))
     expect(screen.getByRole('tooltip').textContent).toContain('erp-db')
+  })
+  it('저장소 → 저장소 복제 경로: 같은 경로는 묶고 그룹 이름을 붙임, 많이 쓴 저장소 3개만', () => {
+    const vm = (id: string, sa: string, sb: string, state: 'ok' | 'warn' = 'ok') => ({ id, name: id, state, storeA: sa, storeB: sb })
+    const m = model({
+      groups: [
+        { id: 'g1', name: '회계', home: 'a', lastSyncAt: null, vms: [vm('v1', 'ds1', 'thin', 'warn')] },
+        { id: 'g2', name: 'ERP', home: 'a', lastSyncAt: null, vms: [vm('v2', 'ds1', 'thin')] },
+        { id: 'g3', name: '웹', home: 'a', lastSyncAt: null, vms: [vm('v3', 'ssd', 'zfs')] },
+        { id: 'g4', name: '메일', home: 'b', lastSyncAt: null, vms: [vm('v4', 'ds1', 'zfs')] },
+      ],
+      storesA: [{ name: 'ds1', usedPct: 64 }, { name: 'ssd', usedPct: 93 }, { name: 'nfs', usedPct: 41 }, { name: 'old', usedPct: 12 }],
+      storesB: [{ name: 'thin', usedPct: 38 }, { name: 'zfs', usedPct: 57 }],
+    })
+    const fl = storeFlows(m.groups)
+    expect(fl.map(f => `${f.from}:${f.fromStore}>${f.toStore}:${f.groups.map(g => g.name).join(',')}:${f.state}`).sort())
+      .toEqual(['a:ds1>thin:회계,ERP:warn', 'a:ssd>zfs:웹:ok', 'b:zfs>ds1:메일:ok'])
+    expect(storeGroups(m.groups, 'b', 'zfs')).toEqual(['메일', '웹'])
+    expect(storeRows(m.storesA).show.map(s => s.name)).toEqual(['ssd', 'ds1', 'nfs'])
+    expect(storeRows(m.storesA).restMax).toBe(12)
+    show(m)
+    expect(screen.getAllByTestId('drmap-flow').map(e => e.textContent).sort()).toEqual(['← 메일', '웹 →', '회계 · ERP →'])
+    expect(screen.getByText('외 1개 · 가장 많이 쓴 곳 12%')).toBeTruthy()
+  })
+  it('운영 그룹이 많은 쪽이 운영 사이트', () => {
+    const g = (id: string, home: 'a' | 'b') => ({ id, name: id, home, lastSyncAt: null, vms: [] })
+    expect(roleOf('a', [g('1', 'b'), g('2', 'b')])).toBe('dr')
+    expect(roleOf('b', [g('1', 'b'), g('2', 'b')])).toBe('src')
+    expect(roleOf('b', [g('1', 'b'), g('2', 'b'), g('3', 'a')])).toBe('srcPlus')
+    expect(roleOf('a', [g('1', 'b'), g('2', 'b'), g('3', 'a')])).toBe('drPlus')
   })
   it('랙 보기로 바꾸면 기억', () => {
     localStorage.removeItem('moavi.drMap.view')
