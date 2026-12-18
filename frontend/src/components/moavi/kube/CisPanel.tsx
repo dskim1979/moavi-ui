@@ -59,7 +59,7 @@ export default function CisTab({ clusterId, canManage }: { clusterId: string; ca
             <Box key={n.node} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 3 }}>
               <Typography variant='subtitle2' noWrap>{n.node}</Typography>
               <Typography variant='caption' color='text.secondary'>{n.role === 'server' ? t('관리 노드', 'Management') : t('작업 노드', 'Worker')}{n.at ? ` · ${ago(n.at)}` : ''}</Typography>
-              <Box sx={{ mt: 2 }}>{n.state === 'running' ? <State level='warn'>{t('점검 중', 'Checking')}</State> : n.state === 'failed' ? <State level='bad'>{n.why === 'ErrImagePull' || n.why === 'ImagePullBackOff' ? t('kube-bench 이미지를 받지 못함', 'Could not pull kube-bench') : t(`실패 (${n.why})`, `Failed (${n.why})`)}</State>
+              <Box sx={{ mt: 2 }}>{n.state === 'running' ? <State level='warn'>{t('점검 중', 'Checking')}</State> : n.state === 'failed' ? <State level={n.why === 'gone' ? 'idle' : 'bad'}>{n.why === 'gone' ? t('결과가 없음 (노드가 바뀜) · 다시 점검하세요', 'No result (the node changed) · check again') : n.why === 'ErrImagePull' || n.why === 'ImagePullBackOff' ? t('kube-bench 이미지를 받지 못함', 'Could not pull kube-bench') : t(`실패 (${n.why})`, `Failed (${n.why})`)}</State>
                 : <Box sx={{ display: 'flex', gap: 2 }}><State level={n.fail ? 'bad' : 'ok'}>{t(`실패 ${n.fail}`, `Fail ${n.fail}`)}</State><State level={n.warn ? 'warn' : 'ok'}>{t(`확인 ${n.warn}`, `Warn ${n.warn}`)}</State><State level='ok'>{t(`통과 ${n.pass}`, `Pass ${n.pass}`)}</State></Box>}</Box>
             </Box>
           ))}

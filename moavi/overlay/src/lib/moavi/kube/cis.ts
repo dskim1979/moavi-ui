@@ -102,6 +102,8 @@ export async function cisView(k: Kube): Promise<CisView> {
       const r = parseBench(String(log))
       out.push(r ? { ...base, state: "done", ...r } : { ...base, state: "failed", why: "output" })
     } else if (phase === "Failed" || (j.status?.failed ?? 0) > 0) out.push({ ...base, state: "failed", why: String(pod?.status?.containerStatuses?.[0]?.state?.terminated?.reason ?? j.status?.conditions?.find((c: any) => c.type === "Failed")?.reason ?? "Failed") })
+    // 끝났는데 파드가 없음: 노드를 바꾸거나 지워 결과(파드 기록)가 함께 사라짐. 점검 중으로 두면 다시 점검을 누를 수 없음
+    else if (!pod && ((j.status?.succeeded ?? 0) > 0 || j.status?.completionTime || Date.now() - Date.parse(String(j.metadata.creationTimestamp ?? "")) > 20 * 60_000)) out.push({ ...base, state: "failed", why: "gone" })
     else {
       // 이미지를 받지 못하는 것은 실패로 보임 (인터넷 없는 곳 등)
       const wait = pod?.status?.containerStatuses?.[0]?.state?.waiting?.reason
