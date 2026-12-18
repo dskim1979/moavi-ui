@@ -14,6 +14,7 @@ import type { SshTarget } from '@/lib/ssh/node-endpoint-core'
 import { allocateAndMapBlockVolume } from '@/lib/migration/pvesm-alloc'
 import { mapExistingBlockVolume } from '@/lib/migration/warm/replica'
 import { unmapTargetVolumes } from '@/lib/migration/warm/finish'
+import { cloneFromPointCommand, type PointDisk, type PointMethod } from '@/lib/migration/warm/recovery-points'
 
 export type CloneMethod = 'zfs' | 'lvmthin' | 'rbd' | 'copy'
 
@@ -119,7 +120,18 @@ export async function cloneReplicaDisk(a: {
   vmid: number; newName: string; snapName: string; sizeBytes: number
   log: (msg: string, level?: 'info' | 'success' | 'warn' | 'error') => Promise<unknown>
   onProgress?: (pct: number) => void
+  /** 복구 지점에서 뜸 (그 지점의 이 디스크 스냅샷) — 같은 저장소에만 */
+  fromPoint?: { method: PointMethod; disk: PointDisk; at: string } | null
 }): Promise<ClonedDisk> {
+  if (a.fromPoint) {
+    const path = await pvesmPath(a.connectionId, a.nodeIp, a.srcVolumeId)
+    const r = await executeSSH(a.connectionId, a.nodeIp, cloneFromPointCommand(a.fromPoint.method, a.fromPoint.disk.ref, path, a.newName), 120_000)
+    if (!r.success) throw new Error(`Copy of ${a.srcVolumeId} from the recovery point of ${a.fromPoint.at} failed: ${(r.output || r.error || '').trim()}`)
+    await a.log(`${a.srcVolumeId} @ ${a.fromPoint.at} → ${a.srcStorage}:${a.newName} (recovery point)`, 'success')
+    const method: CloneMethod = a.fromPoint.method === 'zfs' ? 'zfs' : a.fromPoint.method === 'rbd' ? 'rbd' : 'lvmthin'
+    // 지점 스냅샷은 복구 지점이 가진 것 — 테스트 VM 을 지워도 남김 (leftover 없음)
+    return { volumeId: `${a.srcStorage}:${a.newName}`, method, leftover: null }
+  }
   const sameStorage = !a.copyStorage || a.copyStorage === a.srcStorage
   const method: CloneMethod = sameStorage ? cloneMethodFor(a.srcStorageType) : 'copy'
   if (method !== 'copy') {

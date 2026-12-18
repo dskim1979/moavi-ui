@@ -70,7 +70,18 @@ export function macOf(net: string): string | null {
   return m ? m[1].toUpperCase() : null
 }
 
-export type TestNetwork = { mode: 'down' | 'bridge'; bridge?: string | null; vlan?: number | null }
+export type TestNetwork = {
+  mode: 'down' | 'bridge' | 'map'; bridge?: string | null; vlan?: number | null
+  /** mode 'map': 원본 포트그룹마다 테스트용 브리지 (없는 포트그룹은 끊음) */
+  map?: Array<{ source: string; mode: 'down' | 'bridge'; bridge?: string | null; vlan?: number | null }>
+}
+
+/** NIC 하나에 쓸 테스트 네트워크 — 대응표면 그 NIC 의 원본 포트그룹으로 찾음 */
+export function testNetworkFor(network: TestNetwork, sourceNetwork?: string | null): TestNetwork {
+  if (network.mode !== 'map') return network
+  const row = sourceNetwork ? network.map?.find(r => r.source === sourceNetwork) : undefined
+  return row && row.mode === 'bridge' && row.bridge ? { mode: 'bridge', bridge: row.bridge, vlan: row.vlan ?? null } : { mode: 'down' }
+}
 
 /** 테스트 VM 의 NIC 값 — 새 MAC, 고른 브리지·VLAN (없으면 원래 것), 끊음이면 link_down, 방화벽 끔 */
 export function testNet(net: string, mac: string, network: TestNetwork): string {

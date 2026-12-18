@@ -3,6 +3,7 @@
 //  GET ?options=<job> : 테스트 VM 만들기 창의 선택지 (브리지 · 저장소와 사본 방식 · NIC · 디스크 크기)
 //  GET ?test=<id>     : 테스트 VM 하나 (작업 기록 포함)        GET ?drill=<id> : 훈련 보고서
 //  GET ?sources=1     : 복제를 새로 시작할 원본 — VMware · XCP-ng 연결과 그 VM (보호 추가 창)
+//  GET ?preflight=a,b : 마법사 — VM 마다 원본 포트그룹 · 복구 지점 가능 · 대상 여유 공간 · 상태
 //  전체 GET 의 dashboard: 기존 사이트 복구(SRM) 대시보드와 같은 모양 — 사이트(원본 하이퍼바이저 → Proxmox) · 작업 · 수치 · 상태별 개수 · 최근 활동
 //  POST { action }    : saveGroup · deleteGroup · drill · failover · schedule · createTest · groupTest · removeTest · keepTest · promoteTest
 //  복제는 Enterprise (moavi_replica) — 라이선스가 내려가도 보기와 테스트 VM 지우기는 됨
@@ -31,11 +32,13 @@ import {
   type DrGroup, type DrillSettings, type GroupMember, DEFAULT_POLICY, parseGroupPolicy, type GroupPolicy,
 } from '@/lib/moavi/dr/store'
 import { powerTestVm, promoteTestVm, removeTestVm, startTestVm } from '@/lib/moavi/dr/test-vm'
-import { requestDrillCancel, startDrill, startGroupFailover } from '@/lib/moavi/dr/drill'
+import { pointBefore, requestDrillCancel, startDrill, startGroupFailover } from '@/lib/moavi/dr/drill'
 import { replicaSummary, type ReplicaSummary } from '@/lib/moavi/dr/view'
 import { HV_CONN_SELECT } from '@/lib/moavi/hv/types'
 import { hvMonitorOf } from '@/lib/moavi/hv'
 import { mapLimited } from '@/lib/moavi/bmc/status'
+import { decryptSecret } from '@/lib/crypto/secret'
+import { soapGetGuestStaticIpv4, soapLogin, soapLogout, type SoapSession } from '@/lib/vmware/soap'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -46,6 +49,9 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 const policyText = (p: GroupPolicy) => ({
   replicaSchedule: p.replicaSchedule ? describeReplicaSchedule(p.replicaSchedule, true) : 'VM 마다 따로',
   rpoTargetMin: p.rpoTargetMin ?? '복제 주기 기준', mail: p.mail,
+  points: p.points ? `${p.points.keep}개${p.points.dailyDays ? ` + 하루 1개 ${p.points.dailyDays}일` : ''}` : '마지막 복제본만',
+  quiesce: p.quiesce ? '앱 일관성' : '일반', copyRate: p.copyRateLimit?.mbps ? `${p.copyRateLimit.mbps} MB/s` : '제한 없음',
+  networkMap: p.networkMap?.length ?? 0, ipRules: p.ipRules?.length ?? 0, rpoMail: p.rpoMail !== false,
 })
 const drillText = (d: { enabled?: boolean; schedule?: unknown } | null | undefined) => {
   const s = d?.enabled ? parseDrillSchedule(d.schedule) : null
@@ -57,7 +63,17 @@ async function replicaJobs(prisma: any) {
   return (rows as any[]).filter(r => (r.config as any)?.replica === true)
 }
 
+const BRIDGE_RE = /^[A-Za-z0-9._-]{1,32}$/
 function parseNetwork(v: any): TestNetwork {
+  if (v?.mode === 'map' && Array.isArray(v.map)) {
+    const map = (v.map as any[]).slice(0, 64).filter(r => typeof r?.source === 'string' && r.source.length <= 128).map(r => {
+      const vlan = Number(r.vlan)
+      return r.mode === 'bridge' && typeof r.bridge === 'string' && BRIDGE_RE.test(r.bridge)
+        ? { source: r.source as string, mode: 'bridge' as const, bridge: r.bridge as string, vlan: Number.isInteger(vlan) && vlan >= 1 && vlan <= 4094 ? vlan : null }
+        : { source: r.source as string, mode: 'down' as const }
+    })
+    return { mode: 'map', map }
+  }
   if (v?.mode === 'bridge' && typeof v.bridge === 'string' && /^[A-Za-z0-9._-]{1,32}$/.test(v.bridge)) {
     const vlan = Number(v.vlan)
     return { mode: 'bridge', bridge: v.bridge, vlan: Number.isInteger(vlan) && vlan >= 1 && vlan <= 4094 ? vlan : null }
@@ -191,6 +207,79 @@ export async function GET(req: Request) {
   const licensed = await hasServerFeature(Features.MOAVI_REPLICA)
 
   if (url.searchParams.get('sources')) return NextResponse.json({ data: await replicaSources(prisma) })
+
+  // 마법사의 사전 점검 · 네트워크 단계 — VM 마다 원본 포트그룹 · 복구 지점 가능 여부 · 대상 여유 공간 · 상태
+  const preflightFor = url.searchParams.get('preflight')
+  if (preflightFor) {
+    const ids = preflightFor.split(',').filter(Boolean).slice(0, 200)
+    const scope = await migrateScope()
+    const jobs = await prisma.migrationJob.findMany({ where: scopedJobWhere({ id: { in: ids } }, scope) as any })
+    const storageCache = new Map<string, any[]>()
+    const storagesOf = async (connId: string, node: string) => {
+      const k = `${connId}/${node}`
+      if (!storageCache.has(k)) {
+        const conn = await getConnectionById(connId).catch(() => null)
+        storageCache.set(k, conn ? await pveFetch<any[]>(conn as any, `/nodes/${encodeURIComponent(node)}/storage?content=images&enabled=1`).catch(() => []) ?? [] : [])
+      }
+      return storageCache.get(k)!
+    }
+    const POINT_TYPES = new Set(['zfspool', 'lvmthin', 'rbd'])
+    // 원본 VM 의 고정 IP (VMware Tools) — IP 규칙으로 복구 사이트 IP 를 미리 채움. 원본 연결마다 한 번 로그인
+    const sessions = new Map<string, Promise<SoapSession | null>>()
+    const sessionOf = (connId: string) => {
+      if (!sessions.has(connId)) sessions.set(connId, (async () => {
+        const conn: any = await prisma.connection.findUnique({ where: { id: connId }, select: { baseUrl: true, apiTokenEnc: true, insecureTLS: true, type: true } }).catch(() => null)
+        if (!conn || conn.type !== 'vmware' || !conn.apiTokenEnc) return null
+        const creds = decryptSecret(conn.apiTokenEnc)
+        const i = creds.indexOf(':')
+        return soapLogin(conn.baseUrl.replace(/\/$/, ''), i > 0 ? creds.slice(0, i) : 'root', i > 0 ? creds.slice(i + 1) : creds, conn.insecureTLS).catch(() => null)
+      })())
+      return sessions.get(connId)!
+    }
+    const out = await mapLimited(ids, 4, async id => {
+      const job: any = jobs.find((j: any) => j.id === id)
+      if (!job) return { jobId: id, found: false }
+      const c = (job.config ?? {}) as Record<string, any>
+      const st = c.replicaState ?? {}
+      const nics: any[] = Array.isArray(st.vmConfig?.nics) ? st.vmConfig.nics : Array.isArray(c.vmConfig?.nics) ? c.vmConfig.nics : []
+      const disks: any[] = Array.isArray(st.disks) ? st.disks : []
+      const used = [...new Set<string>(disks.map(d => String(d.storage)).filter(Boolean))]
+      const all = c.targetConnectionId && c.targetNode ? await storagesOf(c.targetConnectionId, c.targetNode) : []
+      const info = used.map(sid => {
+        const s = all.find(x => x.storage === sid)
+        return { id: sid, type: String(s?.type ?? ''), availBytes: Number(s?.avail) || 0, points: POINT_TYPES.has(String(s?.type ?? '')) }
+      })
+      const diskBytes = disks.reduce((n, d) => n + (Number(d.capacityBytes) || 0), 0)
+      let guestIps: Array<{ index: number; mac: string; address: string; prefix: number; gateway: string | null; dns: string[] }> = []
+      if (st.engine !== 'xcpng' && job.sourceConnectionId && job.sourceVmId) {
+        const ses = await sessionOf(job.sourceConnectionId)
+        const ips = ses ? await soapGetGuestStaticIpv4(ses, job.sourceVmId).catch(() => []) : []
+        const macIdx = (mac: string) => nics.findIndex(n => String(n?.macAddress ?? n?.mac ?? '').toLowerCase() === mac.toLowerCase())
+        guestIps = ips.map(ip => ({ index: Math.max(0, macIdx(ip.mac)), mac: ip.mac, address: ip.address, prefix: ip.prefixLength, gateway: ip.gateway ?? null, dns: ip.dns }))
+      }
+      return {
+        jobId: id, found: true, name: job.sourceVmName, engine: st.engine === 'xcpng' ? 'xcpng' : 'vmware',
+        status: job.status, hasCopy: hasReplicaCopy(c), failedOver: !!c.replicaFailover, lastError: st.lastError ?? null,
+        // CBT 기준점 — 디스크마다 changeId 가 있으면 다음 복제는 바뀐 블록만
+        cbt: disks.length ? disks.every(d => d.changeId && d.changeId !== '*') : null,
+        networks: [...new Set(nics.map(n => String(n?.network ?? '')).filter(Boolean))],
+        storages: info, diskBytes, guestIps,
+        pointsSupported: info.length > 0 && info.every(x => x.points) && new Set(info.map(x => x.type)).size === 1,
+        targetConnectionId: c.targetConnectionId ?? null, targetNode: c.targetNode ?? null,
+        isWindows: /windows/i.test(String(st.vmConfig?.guestOS ?? c.vmConfig?.guestOS ?? '')),
+      }
+    })
+    // 대상 노드의 브리지 (네트워크 단계 선택지)
+    const first: any = out.find((x: any) => x.found && x.targetConnectionId)
+    let bridges: string[] = []
+    if (first) {
+      const conn = await getConnectionById(first.targetConnectionId).catch(() => null)
+      const bs = conn ? await pveFetch<any[]>(conn as any, `/nodes/${encodeURIComponent(first.targetNode)}/network?type=any_bridge`).catch(() => []) : []
+      bridges = (bs ?? []).map(b => String(b?.iface || '')).filter(Boolean).sort()
+    }
+    for (const p of sessions.values()) void p.then(x => x && soapLogout(x).catch(() => {}))
+    return NextResponse.json({ data: { members: out, bridges } })
+  }
 
   const optionsFor = url.searchParams.get('options')
   if (optionsFor) {
@@ -339,15 +428,25 @@ async function handlePost(req: Request) {
         }
         const policy: GroupPolicy = 'policy' in body ? parseGroupPolicy(body.policy) : old?.policy ?? DEFAULT_POLICY
         // 그룹 복제 주기 — 그룹의 모든 VM 복제에 적용 (새로 넣은 VM 포함)
+        // 그룹 정책을 VM 복제마다 — 주기 · 복구 지점 · 앱 일관성 · 대역폭 · 복구 사이트 네트워크 (다음 패스부터)
         let scheduleApplied = 0
-        if (policy.replicaSchedule) {
-          for (const m of members) {
-            const job = await scoped(m.jobId)
-            if (job && JSON.stringify((job.config as any)?.replicaSchedule ?? null) !== JSON.stringify(policy.replicaSchedule)) {
-              await prisma.migrationJob.update({ where: { id: job.id }, data: { config: { ...(job.config as any), replicaSchedule: policy.replicaSchedule } } })
-              scheduleApplied++
-            }
+        for (const m of members) {
+          const job = await scoped(m.jobId)
+          if (!job) continue
+          const c = (job.config ?? {}) as Record<string, any>
+          const patch: Record<string, any> = {}
+          if (policy.replicaSchedule && JSON.stringify(c.replicaSchedule ?? null) !== JSON.stringify(policy.replicaSchedule)) { patch.replicaSchedule = policy.replicaSchedule; scheduleApplied++ }
+          if ('policy' in body) {
+            patch.replicaPoints = policy.points ?? null
+            patch.replicaQuiesce = policy.quiesce === true
+            // 대역폭 · 네트워크 대응은 작업이 정했을 때만 덮어씀 (VM 마다 복제 시작 때 정한 값은 작업이 그 값을 거둘 때만 지움)
+            if (policy.copyRateLimit) patch.copyRateLimit = policy.copyRateLimit
+            else if (old?.policy?.copyRateLimit) patch.copyRateLimit = undefined
+            if (policy.networkMap?.length) patch.networkMap = policy.networkMap
+            else if (old?.policy?.networkMap?.length) patch.networkMap = undefined
           }
+          const next = { ...c, ...patch }
+          if (JSON.stringify(next) !== JSON.stringify(c)) await prisma.migrationJob.update({ where: { id: job.id }, data: { config: next } })
         }
         const id = await saveGroup({ policy,
           id: old?.id, tenantId, name, members, testNetwork: parseNetwork(body.testNetwork), testKeepHours: keepHoursOf(body.testKeepHours),
@@ -389,8 +488,9 @@ async function handlePost(req: Request) {
         const g = await getGroup(tenantId, String(body.groupId))
         if (!g) return bad('Group not found', 404)
         if (String(body.confirm ?? '') !== g.name) return bad('Type the group name to confirm')
-        await startGroupFailover(g, body.networkDown !== false)
-        await audit('start', 'dr_group', g.id, g.name, { what: 'failover', networkDown: body.networkDown !== false })
+        const at = typeof body.at === 'string' && Number.isFinite(Date.parse(body.at)) ? new Date(body.at).toISOString() : null
+        await startGroupFailover(g, body.networkDown !== false, { at, useIdentity: body.useIdentity === true })
+        await audit('start', 'dr_group', g.id, g.name, { what: 'failover', networkDown: body.networkDown !== false, ...(at && { recoveryPoint: at }), useIdentity: body.useIdentity === true })
         return NextResponse.json({ data: { state: 'started' } })
       }
       case 'schedule': {
@@ -413,7 +513,7 @@ async function handlePost(req: Request) {
         const id = await startTestVm({
           tenantId, jobId: job.id, groupId: body.groupId ? String(body.groupId) : null, network: parseNetwork(body.network),
           identity: parseGuestIdentity(body.identity), keepHours: keepHoursOf(body.keepHours), start: body.start !== false,
-          copyStorage: storageName(body.copyStorage), createdBy: by,
+          copyStorage: storageName(body.copyStorage), createdBy: by, pointId: typeof body.pointId === 'string' ? body.pointId : null,
         })
         await audit('clone', 'dr_test', id, job.sourceVmName || job.sourceVmId, { network: body.network?.mode, keepHours: keepHoursOf(body.keepHours) })
         return NextResponse.json({ data: { id } })
@@ -428,7 +528,7 @@ async function handlePost(req: Request) {
           ids.push(await startTestVm({
             tenantId, jobId: job.id, groupId: g.id, network: body.network ? parseNetwork(body.network) : g.testNetwork,
             identity: body.useIdentity === false ? null : m.identity ?? null, keepHours: body.keepHours !== undefined ? keepHoursOf(body.keepHours) : g.testKeepHours,
-            start: body.start !== false, copyStorage: g.copyStorage, createdBy: by,
+            start: body.start !== false, copyStorage: g.copyStorage, createdBy: by, pointId: pointBefore(job.config, typeof body.at === 'string' ? body.at : null),
           }))
         }
         await audit('clone', 'dr_group', g.id, g.name, { what: 'test VMs', count: ids.length })

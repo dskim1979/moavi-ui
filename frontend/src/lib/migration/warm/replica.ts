@@ -29,6 +29,8 @@ import { conversionNotAppliedMessage, convertGuestAtCutover } from "./guest-conv
 import { guestNicsFromNets } from "./guest-network"
 import type { WarmMigrationConfig } from "./types"
 import { hasReplicaCopy, isWaitingReplica, replicaHoldsSource, REPLICA_HISTORY_KEEP, type ReplicaRun, type ReplicaState } from "./replica-state"
+import { deleteRecoveryPoint, rollbackToPoint } from "./recovery-points"
+import { identityCommand, linuxIdentityScript, macOf, parseGuestIdentity, windowsIdentityPs1, type GuestIdentity } from "@/lib/moavi/dr/guest-identity"
 
 export { hasReplicaCopy, isResumableReplica, replicaHoldsSource, type ReplicaDisk, type ReplicaRun, type ReplicaState } from "./replica-state"
 
@@ -182,7 +184,22 @@ export function replicaVmPlan(c: Record<string, any>, st: ReplicaState, vmid: nu
   return { vmConfig, xcp, overrides, buses, paramsFor, isWindows, guestNics, inboxFallback }
 }
 
-export type FailoverOptions = { networkDown: boolean }
+export type FailoverOptions = {
+  networkDown: boolean
+  /** 복구 지점 (없으면 마지막 복제본) — recovery-points.ts */
+  pointId?: string | null
+  /** 켜기 전에 넣을 IP·호스트 이름 (사이트 복구 그룹의 VM 별 값) */
+  identity?: GuestIdentity | null
+}
+
+/** job.config.replicaFailover → 옵션 (파이프라인이 읽음) */
+export function failoverOptionsOf(v: any): FailoverOptions {
+  return {
+    networkDown: v?.networkDown !== false,
+    ...(typeof v?.pointId === "string" && v.pointId && { pointId: v.pointId }),
+    ...(v?.identity && { identity: parseGuestIdentity(v.identity) }),
+  }
+}
 
 /**
  * 장애 시 Proxmox 에서 켜기 — 원본(VMware · XCP-ng)에 한 번도 닿지 않음
@@ -214,6 +231,16 @@ export async function runReplicaFailover(a: {
     const targetVmid = st.targetVmid
     const { vmConfig, xcp, overrides, buses, paramsFor } = replicaVmPlan(c, st, targetVmid)
     const pveParams = paramsFor(false)
+
+    // 고른 복구 지점으로 되돌림 (볼륨이 매핑되기 전에) — 그보다 새 지점은 없어짐
+    if (a.options.pointId) {
+      const point = (st.points ?? []).find(p => p.id === a.options.pointId)
+      if (!point) throw new Error(`Recovery point ${a.options.pointId} not found`)
+      await appendLog(jobId, `Rolling the replica back to the recovery point of ${point.at}${point.method === "rbd" ? " (Ceph rewrites the whole image, this can take a while)" : ""}`, "info")
+      const left = await rollbackToPoint({ connectionId: c.targetConnectionId, nodeIp, points: st.points ?? [], pointId: point.id, disks: st.disks })
+      await saveReplicaState(prisma, jobId, { points: left })
+      await appendLog(jobId, `Replica rolled back to ${point.at}`, "success")
+    }
 
     // 볼륨 → 장치
     for (const d of st.disks) volumes.push(await mapExistingBlockVolume(c.targetConnectionId, nodeIp, d.volumeId))
@@ -271,6 +298,18 @@ export async function runReplicaFailover(a: {
       await appendLog(jobId, line.msg, line.level)
     }
 
+    // 사이트 복구 그룹의 IP·호스트 이름 — 켜기 전에 디스크에 넣음 (변환한 Linux·Windows)
+    const idn = a.options.identity
+    if (idn && (idn.hostname || idn.nics?.length) && volumes.length) {
+      const keys = Object.keys(bootParams.nets).sort((x, y) => Number(x.slice(3)) - Number(y.slice(3)))
+      const macs: string[] = []
+      for (const k of keys) macs[Number(k.slice(3))] = macOf(bootParams.nets[k]) ?? ""
+      const script = isWindows ? windowsIdentityPs1(idn, macs) : linuxIdentityScript(idn, macs)
+      const r = await executeSSH(c.targetConnectionId, nodeIp, identityCommand({ devices: volumes.map(v => v.devicePath), windows: isWindows, script, workDir: `/tmp/moavi-fo-${jobId.slice(0, 8)}` }), 15 * 60_000)
+      const what = [idn.hostname && `host name ${idn.hostname}`, ...(idn.nics ?? []).map(n => `NIC ${n.index}: ${n.address}/${n.prefix}`)].filter(Boolean).join(", ")
+      await appendLog(jobId, r.success ? `Recovery site address set: ${what}` : `Recovery site address not set (${(r.output || r.error || "").trim().slice(-300)}); set it from the console after the start`, r.success ? "success" : "warn")
+    }
+
     // 네트워크 끊은 채로 (원본이 아직 살아 있으면 같은 IP 두 대 — 확인 뒤 Proxmox 화면에서 연결)
     const nets: Record<string, string> = {}
     for (const [k, v] of Object.entries(bootParams.nets)) nets[k] = a.options.networkDown && !/link_down=/.test(v) ? `${v},link_down=1` : v
@@ -310,6 +349,8 @@ export async function removeReplicaTarget(jobId: string, tenantId: string): Prom
     const st = c.replicaState as ReplicaState
     const pveConn = await getConnectionById(c.targetConnectionId)
     const nodeIp = await getNodeSshEndpointForMigration(prisma as any, c.targetConnectionId, c.targetNode, (pveConn as any).baseUrl)
+    // 복구 지점 먼저 (LVM-thin 스냅샷은 원본 LV 를 지워도 남을 수 있음)
+    for (const p of st.points ?? []) await deleteRecoveryPoint({ connectionId: c.targetConnectionId, nodeIp, point: p }).catch(() => false)
     for (const d of st.disks) {
       const r = await executeSSH(c.targetConnectionId, nodeIp, `pvesm free ${shellEscape(d.volumeId)} 2>&1`).catch(() => null)
       await appendLog(jobId, r?.success ? `Replica volume ${d.volumeId} removed` : `Replica volume ${d.volumeId} not removed: ${(r?.output || r?.error || "").trim()}`, r?.success ? "info" : "warn").catch(() => {})
