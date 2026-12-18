@@ -79,6 +79,12 @@ describe("recovery points", () => {
     expect(left.map(p => p.id)).toEqual(["a", "c"])
   })
 
+  it("removes every point when the policy is turned off (keep 0)", async () => {
+    const points = [pt("2026-12-18T03:00:00Z", "a"), pt("2026-12-18T02:00:00Z", "b")]
+    const run = async () => ({ success: true, output: "" })
+    expect(await prunePoints({ connectionId: "c", nodeIp: "n" as any, points, policy: { keep: 0 }, run })).toEqual([])
+  })
+
   it("rolls back and drops newer points", async () => {
     const points = [pt("2026-12-18T03:00:00Z", "a"), pt("2026-12-18T02:00:00Z", "b"), pt("2026-12-18T01:00:00Z", "c")]
     const cmds: string[] = []
