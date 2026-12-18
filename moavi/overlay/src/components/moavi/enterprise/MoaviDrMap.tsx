@@ -569,7 +569,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
       ) : null, `rest${s}`))
     }
     if (rack) {
-      out.push(cell(s, row.foot, 24, (
+      out.push(cell(s, row.foot, 40, (
         <Typography noWrap sx={{ textAlign: 'center', fontSize: '12px', color: 'text.secondary', mt: '14px' }}>{[site.product, site.location?.trim() ? site.name : null, site.host].filter(Boolean).join(' · ')}</Typography>
       ), `foot${s}`, { px: 0 }))
     }
@@ -631,7 +631,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
   }
 
   return (
-    <Box sx={{ overflowX: 'auto', pb: 0.5 }}>
+    <Box sx={{ overflowX: 'auto', overflowY: 'hidden', pb: 0.5 }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(170px,230px) minmax(0,1fr)', columnGap: 0, rowGap: `${GAP}px`, alignItems: 'start', minWidth: 820, pt: 0.5, pb: rack ? 0 : '14px' }}>
         {side('a')}
         {mid}
