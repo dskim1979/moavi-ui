@@ -3,7 +3,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { z } from "zod"
-import { AUDIT_FILES, HARDEN_ARGS } from "./harden"
+import { AUDIT_FILES, HARDEN_ARGS, KUBELET_ARGS } from "./harden"
 
 export type Role = "server" | "worker"
 export interface PlanNode { name: string; role: Role; host: string; vmid: number; ip: string }
@@ -198,6 +198,7 @@ export function nodeConfig(n: PlanNode, vip: string | null | undefined, tokens: 
     `token: ${q(n.role === "server" ? tokens.server : tokens.agent)}`,
     ...(n.role === "server" ? [`agent-token: ${q(tokens.agent)}`, "tls-san:", ...sans.map(s => `  - ${q(s)}`), "kube-apiserver-arg:", ...HARDEN_ARGS.map(a => `  - ${q(a)}`), "secrets-encryption: true"] : []),
     `node-name: ${q(n.name)}`, `node-ip: ${q(n.ip)}`,
+    "kubelet-arg:", ...KUBELET_ARGS.map(a => `  - ${q(a)}`),
   ].join("\n") + "\n"
 }
 

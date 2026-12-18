@@ -12,7 +12,7 @@ import { getCluster, rememberChart, targetOf } from "../store"
 import { sendBundle } from "./bundle"
 import { AGENT_SCRIPT, backupScript, LEAVE_SCRIPT, publicPlan, REJOIN_SCRIPT, restoreScript, s3Script, snapshotScript, stepTo, STOP_SCRIPT } from "./care-plan"
 import { DROP, outputs, upgradeScript, type PlanNode } from "./plan"
-import { ENC_ENABLE_SCRIPT, ENC_ROTATE_SCRIPT, ENC_STATUS_SCRIPT, encDone, encState, HARDEN_SCRIPT, RESTART_SCRIPT } from "./harden"
+import { ENC_ENABLE_SCRIPT, ENC_ROTATE_SCRIPT, ENC_STATUS_SCRIPT, encDone, encState, HARDEN_SCRIPT, RESTART_SCRIPT, WORKER_HARDEN_SCRIPT } from "./harden"
 import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_RELEASE, lbAddresses, lbObjects, pingScript } from "./lb"
 import { removeVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
@@ -221,6 +221,8 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
       })
       // 모든 관리 노드가 새 키로 다시 뜨게
       for (const n of servers) await part(`again:${n.name}`, async () => { if (already) return; await ssh(n, RESTART_SCRIPT, 5 * MIN, "harden"); await back(n) })
+      // 작업 노드의 kubelet: 하나씩
+      for (const n of v.nodes.filter(x => x.role === "worker")) await part(`worker:${n.name}`, async () => { await ssh(n, WORKER_HARDEN_SCRIPT, 3 * MIN, "harden"); await back(n) })
       await part("check", async () => {
         const s = await status()
         if (!encDone(s)) throw new BuildError("encrypt", `${s.enabled ? "Enabled" : "Disabled"} · ${s.stage || "?"} · ${s.match ? "hashes match" : "hashes differ"}`, first.name)

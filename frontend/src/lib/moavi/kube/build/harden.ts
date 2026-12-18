@@ -3,12 +3,14 @@
 //           토큰은 정해진 기간(보통 1시간)마다 kubelet 이 새로 받아 넣으므로 요즘 클라이언트는 그대로 동작
 //  - 1.2.16~1.2.19: API 감사 로그 (누가 무엇을 바꿨는지. 메타데이터만 — Secret 내용은 남기지 않음, 100MB × 10개, 30일)
 //  - 1.2.27~1.2.28: etcd 에 저장하는 Secret 암호화 (k3s secrets-encryption, AES-CBC)
+//  - 4.2.12~4.2.14: 모든 노드의 kubelet — 강한 TLS 암호 방식만, 파드당 프로세스 수 상한(4096), 기본 seccomp(RuntimeDefault)
+//    새로 만들어지는 파드부터 적용 (이미 도는 파드는 그대로)
 //  새로 만드는 클러스터는 처음부터 이 값으로 만들고(plan.ts), 이미 만든 클러스터는 관리 작업 harden (care.ts)
 //   암호화는 k3s 문서의 "이미 있는 클러스터에서 켜기" 순서: enable → 설정 넣고 관리 노드 다시 시작 → rotate-keys(기존 Secret 다시 암호화) → 다시 시작 → 상태 확인
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 /** MOAVI 가 고칠 수 있는 CIS 항목 (실패든 확인 필요든) */
-export const HARDEN_ITEMS = ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30"] as const
+export const HARDEN_ITEMS = ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14"] as const
 export const canHarden = (id: string) => (HARDEN_ITEMS as readonly string[]).includes(id)
 
 const LOGS = "/var/lib/rancher/k3s/server/logs"
@@ -18,6 +20,18 @@ export const HARDEN_ARGS = [
   "service-account-extend-token-expiration=false",
   `audit-log-path=${LOGS}/audit.log`, `audit-policy-file=${POLICY}`, "audit-log-maxage=30", "audit-log-maxbackup=10", "audit-log-maxsize=100",
 ]
+/** 모든 노드의 kubelet 에 더하는 값 (CIS 4.2.12 의 권장 암호 방식 목록) */
+export const KUBELET_ARGS = [
+  "tls-cipher-suites=TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+  "pod-max-pids=4096",
+  "seccomp-default=true",
+]
+const KUBELET_DROP_IN = "/etc/rancher/k3s/config.yaml.d/moavi-kubelet.yaml"
+const kubeletFile = `cat > ${KUBELET_DROP_IN} <<'MOAVI_EOF'
+kubelet-arg+:
+${KUBELET_ARGS.map(a => `  - "${a}"`).join("\n")}
+MOAVI_EOF
+`
 /** 감사 정책: 모든 요청을 메타데이터(누가·언제·무엇을)로. 본문은 남기지 않으므로 Secret 값이 로그에 들어가지 않음 */
 export const AUDIT_POLICY = `apiVersion: audit.k8s.io/v1
 kind: Policy
@@ -41,12 +55,23 @@ umask 077
 ${AUDIT_FILES}mkdir -p /etc/rancher/k3s/config.yaml.d
 cat > /etc/rancher/k3s/config.yaml.d/moavi-cis.yaml <<'MOAVI_EOF'
 ${dropIn}MOAVI_EOF
-systemctl restart k3s || true
+${kubeletFile}systemctl restart k3s || true
 # API 서버가 다시 뜨는지 봄. 2분 안에 뜨지 않으면 덧붙인 설정을 빼고 되돌림 (클러스터를 멈춘 채 두지 않게)
 for i in $(seq 1 40); do /usr/local/bin/k3s kubectl get --raw /readyz >/dev/null 2>&1 && exit 0; sleep 3; done
 echo "API server did not come back with the MOAVI security settings; they were taken out again" >&2
-rm -f /etc/rancher/k3s/config.yaml.d/moavi-cis.yaml
+rm -f /etc/rancher/k3s/config.yaml.d/moavi-cis.yaml ${KUBELET_DROP_IN}
 systemctl restart k3s || true
+exit 1
+`
+/** 작업 노드마다: kubelet 설정만 덧붙이고 다시 시작. 1분 안에 다시 돌지 않으면 빼고 되돌림 */
+export const WORKER_HARDEN_SCRIPT = `set -euo pipefail
+umask 077
+mkdir -p /etc/rancher/k3s/config.yaml.d
+${kubeletFile}systemctl restart k3s-agent || true
+for i in $(seq 1 20); do systemctl is-active --quiet k3s-agent && exit 0; sleep 3; done
+echo "k3s-agent did not come back with the MOAVI kubelet settings; they were taken out again" >&2
+rm -f ${KUBELET_DROP_IN}
+systemctl restart k3s-agent || true
 exit 1
 `
 /** 다시 시작만 (다시 암호화한 뒤 모든 관리 노드가 새 키를 읽게) */

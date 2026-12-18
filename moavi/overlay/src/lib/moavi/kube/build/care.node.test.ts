@@ -38,7 +38,7 @@ vi.mock("./ssh", () => ({
   SshError: class extends Error { constructor(public code: string, m: string) { super(m) } },
   sendFile: async (o: any, from: string, to: string, sha: string) => { h.sent.push(`${o.host} ${to} ${sha === createHash("sha256").update(readFileSync(from)).digest("hex")}`) },
   runScript: async (o: any, s: string) => {
-    const what = /etcd-snapshot save --name (\S+)/.exec(s)?.[0].slice(14) ?? (/INSTALL_K3S/.test(s) ? "install" : /cluster-reset/.test(s) ? "reset" : /rm -rf/.test(s) ? "rejoin" : /uninstall/.test(s) ? "leave" : /moavi-backup/.test(s) ? "config" : /secrets-encrypt enable/.test(s) ? "enc-enable" : /rotate-keys/.test(s) ? "rotate" : /MOAVI_ENC/.test(s) ? "enc-status" : /moavi-cis/.test(s) ? "harden" : /^set -euo pipefail\nsystemctl restart k3s\n$/.test(s) ? "restart" : /servicelb/.test(s) ? "lb-off" : /ping -c 1/.test(s) ? "ping" : /etcd-snapshot ls/.test(s) ? "ls" : s.trim().split("\n").pop())
+    const what = /etcd-snapshot save --name (\S+)/.exec(s)?.[0].slice(14) ?? (/INSTALL_K3S/.test(s) ? "install" : /cluster-reset/.test(s) ? "reset" : /rm -rf/.test(s) ? "rejoin" : /uninstall/.test(s) ? "leave" : /moavi-backup/.test(s) ? "config" : /secrets-encrypt enable/.test(s) ? "enc-enable" : /rotate-keys/.test(s) ? "rotate" : /MOAVI_ENC/.test(s) ? "enc-status" : /moavi-cis/.test(s) ? "harden" : /moavi-kubelet/.test(s) ? "kubelet" : /^set -euo pipefail\nsystemctl restart k3s\n$/.test(s) ? "restart" : /servicelb/.test(s) ? "lb-off" : /ping -c 1/.test(s) ? "ping" : /etcd-snapshot ls/.test(s) ? "ls" : s.trim().split("\n").pop())
     h.log.push(`${o.host.split(".").pop()} ${what}`)
     const bad = h.fail?.(o.host, s)
     if (bad) return { out: "", err: "", hostKey: "", ...bad }
@@ -153,14 +153,14 @@ describe("jobs", () => {
     expect((await start({ kind: "lb", from: "10.0.0.240", to: "10.0.0.245", done: [] })).error).toMatchObject({ code: "lbUsed", text: "10.0.0.241" })
     expect(h.log).toEqual(["1 ping"])
   })
-  it("puts in the security defaults on the management nodes one at a time, encrypts the secrets, and leaves the workers alone", async () => {
+  it("puts in the security defaults one node at a time: management nodes and their secrets first, then the kubelet of each worker", async () => {
     const b = await start({ kind: "harden", done: [] })
-    expect(h.log.filter(x => !x.endsWith("enc-status"))).toEqual(["1 enc-enable", "1 harden", "2 harden", "3 harden", "1 rotate", "1 restart", "2 restart", "3 restart"])
+    expect(h.log.filter(x => !x.endsWith("enc-status"))).toEqual(["1 enc-enable", "1 harden", "2 harden", "3 harden", "1 rotate", "1 restart", "2 restart", "3 restart", "4 kubelet"])
     expect(b.status).toBe("done")
     // 이미 다 켜진 클러스터: 설정만 다시 쓰고 암호화·두 번째 다시 시작은 하지 않음
     h.rows = {}; h.log = []
     expect((await start({ kind: "harden", done: [] })).status).toBe("done")
-    expect(h.log.filter(x => !x.endsWith("enc-status"))).toEqual(["1 harden", "2 harden", "3 harden"])
+    expect(h.log.filter(x => !x.endsWith("enc-status"))).toEqual(["1 harden", "2 harden", "3 harden", "4 kubelet"])
   })
   it("stops when the secrets did not end up encrypted", async () => {
     // 다시 암호화는 끝났다고 하는데 켜지지 않은 채
