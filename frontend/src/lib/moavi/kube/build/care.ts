@@ -8,10 +8,11 @@ import { getConnectionById } from "@/lib/connections/getConnection"
 
 import { drain } from "../actions"
 import { kube, KubeError, type Kube } from "../client"
-import { getCluster, targetOf } from "../store"
+import { getCluster, rememberChart, targetOf } from "../store"
 import { sendBundle } from "./bundle"
 import { AGENT_SCRIPT, backupScript, LEAVE_SCRIPT, publicPlan, REJOIN_SCRIPT, restoreScript, s3Script, snapshotScript, stepTo, STOP_SCRIPT } from "./care-plan"
 import { DROP, outputs, upgradeScript, type PlanNode } from "./plan"
+import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_RELEASE, lbAddresses, lbObjects, pingScript } from "./lb"
 import { removeVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
 import { BuildError, clean, saveBuild, sealSecret, secretOf, type Build } from "./store"
@@ -165,6 +166,39 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     }
     if (rebuild) return
 
+    if (job.kind === "lb") {
+      const range = { from: job.from, to: job.to }
+      await part("check", async () => {
+        // 지금 쓰는 범위 안의 주소는 MetalLB 가 내준 것일 수 있음
+        const before = new Set(b.lb ? lbAddresses(b.lb) : [])
+        const used = outputs((await ssh(first, pingScript(lbAddresses(range).filter(x => !before.has(x))), 3 * MIN, "lbCheck")).out, "USED")
+        if (used.length) throw new BuildError("lbUsed", used.slice(0, 10).join(", "))
+      })
+      // 처음 한 번만: 관리 노드마다 servicelb 를 끄고 다시 시작 (하나씩)
+      if (!b.lb) for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, LB_OFF_SCRIPT, 5 * MIN, "lbOff"); await back(n) })
+      await part("metallb", async () => {
+        // 필요할 때만 불러옴 (helm 쪽은 무거움)
+        const [{ current, upgradeArgs }, { helm }, { chartFile }] = await Promise.all([import("../helm/ops"), import("../helm/run"), import("../helm/source")])
+        await kube(k, `/api/v1/namespaces/${LB_NS}?fieldManager=moavi&force=true`, { method: "PATCH", contentType: "application/apply-patch+yaml", body: { apiVersion: "v1", kind: "Namespace", metadata: { name: LB_NS, labels: { "pod-security.kubernetes.io/enforce": "privileged", "moavi.io/managed": "true" } } } })
+        const { data } = await chartFile({ from: "repo", url: LB_CHART.url, chart: LB_CHART.chart, version: LB_CHART.version }).catch(e => { throw new BuildError("lbChart", (e as Error).message) })
+        await rememberChart(tenantId, cluster.id, `${LB_NS}/${LB_RELEASE}`, { url: LB_CHART.url, chart: LB_CHART.chart })
+        await helm(k, [...upgradeArgs({ ns: LB_NS, release: LB_RELEASE, upgrade: !!(await current(k, LB_NS, LB_RELEASE)) }), "--wait", "--timeout", "8m", "--history-max", "5", "-o", "json", "--hide-notes"], { chart: data, values: "" }, 10 * MIN).catch(e => { throw new BuildError("lbInstall", (e as Error).message) })
+      })
+      await part("pool", async () => {
+        // 막 설치한 MetalLB 의 검사(webhook)가 뜨기까지 조금 걸림
+        for (const until = Date.now() + 3 * MIN; ;) {
+          try {
+            for (const o of lbObjects(range)) await kube(k, `${o.path}?fieldManager=moavi&force=true`, { method: "PATCH", contentType: "application/apply-patch+yaml", body: o.body })
+            break
+          } catch (e) {
+            if (Date.now() > until || takenOver) throw new BuildError("lbPool", (e as Error).message)
+            await sleep(6000)
+          }
+        }
+      })
+      await note("done", undefined, x => ({ ...x, lb: range }))
+    }
+
     if (job.kind === "backup") {
       const plan = secret.plan
       if (!plan) throw new BuildError("missing")
@@ -192,7 +226,7 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     }
 
     await touch(({ job: _j, ...x }) => ({ ...x, status: "done" }))
-    await audit({ action: "update", category: "kubernetes", resourceType: "kube_cluster", resourceId: cluster.id, resourceName: v.name, details: { job: job.kind, ...(job.kind === "upgrade" ? { to: job.to } : job.kind === "remove" ? { node: job.node, deleteVm: job.deleteVm } : job.kind === "replace" ? { node: job.node } : job.kind === "restore" ? { snapshot: job.snapshot } : {}), seconds: Math.round((Date.now() - started) / 1000) }, status: "success" })
+    await audit({ action: "update", category: "kubernetes", resourceType: "kube_cluster", resourceId: cluster.id, resourceName: v.name, details: { job: job.kind, ...(job.kind === "upgrade" ? { to: job.to } : job.kind === "remove" ? { node: job.node, deleteVm: job.deleteVm } : job.kind === "replace" ? { node: job.node } : job.kind === "lb" ? { from: job.from, to: job.to } : job.kind === "restore" ? { snapshot: job.snapshot } : {}), seconds: Math.round((Date.now() - started) / 1000) }, status: "success" })
   } catch (e) {
     if (e instanceof BuildError && e.code === "takenOver") return
     const x = e instanceof BuildError ? e : new BuildError("failed", (e as Error)?.message || String(e))

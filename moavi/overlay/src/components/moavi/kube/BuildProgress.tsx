@@ -30,7 +30,7 @@ function One({ b, canManage, reload }: { b: BuildPublic; canManage: boolean; rel
   const stopped = b.status === 'failed' || b.stalled
   const post = async (action: string) => { setError(null); try { await api(`${BUILDS}/${b.id}`, { method: 'POST', body: JSON.stringify({ action }) }); reload() } catch (e) { setError(e) } }
   const name = b.input.name
-  const title = job?.kind === 'upgrade' ? t(`${name} 을(를) ${job.to} 로 올리는 중`, `Upgrading ${name} to ${job.to}`) : job?.kind === 'remove' ? t(`${name} 에서 ${job.node} 빼는 중`, `Removing ${job.node} from ${name}`) : job?.kind === 'replace' ? t(`${name} 의 ${job.node} 를 새 VM 으로 바꾸는 중 (자동 복구)`, `Replacing ${job.node} of ${name} with a new VM (auto repair)`) : job?.kind === 'backup' ? t(`${name} 의 자동 백업을 정하는 중`, `Setting the backup of ${name}`)
+  const title = job?.kind === 'upgrade' ? t(`${name} 을(를) ${job.to} 로 올리는 중`, `Upgrading ${name} to ${job.to}`) : job?.kind === 'remove' ? t(`${name} 에서 ${job.node} 빼는 중`, `Removing ${job.node} from ${name}`) : job?.kind === 'lb' ? t(`${name} 의 외부 주소를 정하는 중`, `Setting the external addresses of ${name}`) : job?.kind === 'replace' ? t(`${name} 의 ${job.node} 를 새 VM 으로 바꾸는 중 (자동 복구)`, `Replacing ${job.node} of ${name} with a new VM (auto repair)`) : job?.kind === 'backup' ? t(`${name} 의 자동 백업을 정하는 중`, `Setting the backup of ${name}`)
     : job?.kind === 'restore' ? t(`${name} 을(를) 백업 시점으로 되돌리는 중`, `Restoring ${name}`) : b.input.purpose ? t(`아코디언용 서버 ${name} 준비 중`, `Preparing servers for Accordion: ${name}`) : b.clusterId ? t(`${name} 에 노드 더하는 중`, `Adding nodes to ${name}`) : t(`${name} 만드는 중`, `Creating ${name}`)
 
   return (

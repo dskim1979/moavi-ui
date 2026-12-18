@@ -27,6 +27,8 @@ export type Job = { done: string[] } & (
   | { kind: "restore"; snapshot: string }
   /** 자동 복구: 응답하지 않는 작업 노드의 VM 을 지우고 같은 설정으로 다시 만듦 */
   | { kind: "replace"; node: string }
+  /** 외부 주소 풀 (MetalLB). 처음이면 servicelb 를 끔 */
+  | { kind: "lb"; from: string; to: string }
 )
 /** 자동 복구 (Tanzu 의 MachineHealthCheck 와 같은 일). 작업 노드만 */
 export interface Heal {
@@ -53,6 +55,8 @@ export interface Build {
   /** 정해 둔 etcd 자동 백업 (정하지 않았으면 k3s 기본값: 12시간마다 5개) */
   backup?: PublicPlan
   heal?: Heal
+  /** 서비스에 나눠 줄 외부 주소 범위 */
+  lb?: { from: string; to: string }
   secret: string
   createdAt: string
   /** 이번 실행을 시작한 때 (이어서 하기·노드 더하기마다 새로) */

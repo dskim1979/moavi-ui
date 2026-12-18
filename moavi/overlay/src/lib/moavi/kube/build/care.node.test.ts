@@ -10,7 +10,7 @@ import path from "node:path"
 import yaml from "js-yaml"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const h = vi.hoisted(() => ({ rows: {} as Record<string, any>, log: [] as string[], fail: null as null | ((ip: string, script: string) => any), live: {} as Record<string, { ready: boolean; version: string }>, drain: null as any, renew: 0, audit: vi.fn(), sent: [] as string[] }))
+const h = vi.hoisted(() => ({ rows: {} as Record<string, any>, log: [] as string[], fail: null as null | ((ip: string, script: string) => any), live: {} as Record<string, { ready: boolean; version: string }>, drain: null as any, renew: 0, audit: vi.fn(), sent: [] as string[], pingUsed: "" }))
 vi.mock("@/lib/db/prisma", () => {
   const setting = { findUnique: async ({ where }: any) => h.rows[where.key_tenantId.key] && { value: structuredClone(h.rows[where.key_tenantId.key]) }, upsert: async ({ where, update }: any) => { h.rows[where.key_tenantId.key] = structuredClone(update.value) } }
   let line: Promise<any> = Promise.resolve()
@@ -20,10 +20,14 @@ vi.mock("@/lib/db/prisma", () => {
 vi.mock("@/lib/crypto/secret", () => ({ encryptSecret: (s: string) => Buffer.from(s).toString("base64"), decryptSecret: (s: string) => Buffer.from(s, "base64").toString() }))
 vi.mock("@/lib/audit", () => ({ audit: h.audit }))
 vi.mock("@/lib/connections/getConnection", () => ({ getConnectionById: async () => ({ id: "c" }) }))
-vi.mock("../store", () => ({ getCluster: async () => ({ id: "k1", server: "https://10.0.0.1:6443" }), targetOf: () => ({}) }))
+vi.mock("../store", () => ({ getCluster: async () => ({ id: "k1", server: "https://10.0.0.1:6443" }), targetOf: () => ({}), rememberChart: async () => undefined }))
+vi.mock("../helm/ops", () => ({ current: async () => null, upgradeArgs: (o: any) => ["upgrade", o.release] }))
+vi.mock("../helm/run", () => ({ helm: async (_k: any, args: string[]) => { h.log.push(`helm ${args.join(" ")}`); return "{}" } }))
+vi.mock("../helm/source", () => ({ chartFile: async () => ({ data: Buffer.from("x"), sha: "s" }) }))
 vi.mock("../actions", () => ({ drain: async (_k: any, v: any) => { h.log.push(`drain ${v.name}${v.force ? " force" : ""}`); return h.drain ?? { done: true, needsForce: false, blocked: [], remaining: 0, waiting: [] } } }))
 vi.mock("../client", () => ({ KubeError: class extends Error { constructor(m: string, public status: number) { super(m) } }, kube: async (_k: any, p: string, o: any) => {
   if (o?.method === "DELETE") { h.log.push(`delete ${p.split("/").pop()}`); return {} }
+  if (o?.method === "PATCH") { h.log.push(`apply ${p.split("?")[0].split("/").pop()}`); return {} }
   if (p.includes("/leases/")) return { spec: { renewTime: String(++h.renew) } }
 
   return { items: Object.entries(h.live).map(([name, n]) => ({ metadata: { name }, status: { conditions: [{ type: "Ready", status: n.ready ? "True" : "False" }], nodeInfo: { kubeletVersion: n.version } } })) }
@@ -34,7 +38,7 @@ vi.mock("./ssh", () => ({
   SshError: class extends Error { constructor(public code: string, m: string) { super(m) } },
   sendFile: async (o: any, from: string, to: string, sha: string) => { h.sent.push(`${o.host} ${to} ${sha === createHash("sha256").update(readFileSync(from)).digest("hex")}`) },
   runScript: async (o: any, s: string) => {
-    const what = /etcd-snapshot save --name (\S+)/.exec(s)?.[0].slice(14) ?? (/INSTALL_K3S/.test(s) ? "install" : /cluster-reset/.test(s) ? "reset" : /rm -rf/.test(s) ? "rejoin" : /uninstall/.test(s) ? "leave" : /moavi-backup/.test(s) ? "config" : /etcd-snapshot ls/.test(s) ? "ls" : s.trim().split("\n").pop())
+    const what = /etcd-snapshot save --name (\S+)/.exec(s)?.[0].slice(14) ?? (/INSTALL_K3S/.test(s) ? "install" : /cluster-reset/.test(s) ? "reset" : /rm -rf/.test(s) ? "rejoin" : /uninstall/.test(s) ? "leave" : /moavi-backup/.test(s) ? "config" : /servicelb/.test(s) ? "lb-off" : /ping -c 1/.test(s) ? "ping" : /etcd-snapshot ls/.test(s) ? "ls" : s.trim().split("\n").pop())
     h.log.push(`${o.host.split(".").pop()} ${what}`)
     const bad = h.fail?.(o.host, s)
     if (bad) return { out: "", err: "", hostKey: "", ...bad }
@@ -42,7 +46,7 @@ vi.mock("./ssh", () => ({
     const to = /INSTALL_K3S_VERSION='?([^' ]+)/.exec(s)?.[1] ?? (what === "install" ? "v1.37.4+k3s1" : undefined)
     if (to) h.live[name].version = to
 
-    return { code: 0, out: what === "ls" ? "MOAVI_UPLOADED=yes" : "", err: "", hostKey: "" }
+    return { code: 0, out: what === "ls" ? "MOAVI_UPLOADED=yes" : what === "ping" && h.pingUsed ? `MOAVI_USED=${h.pingUsed}` : "", err: "", hostKey: "" }
   },
 }))
 const real = setTimeout
@@ -67,7 +71,7 @@ async function start(job: Job, more: Partial<Build> = {}, plan?: BackupPlan) {
   return (await getBuild("t", "b1"))!
 }
 beforeEach(() => {
-  Object.assign(h, { rows: {}, log: [], fail: null, drain: null, sent: [], live: Object.fromEntries(["s1", "s2", "s3", "w1"].map(x => [x, { ready: true, version: FROM }])) })
+  Object.assign(h, { rows: {}, log: [], fail: null, drain: null, sent: [], pingUsed: "", live: Object.fromEntries(["s1", "s2", "s3", "w1"].map(x => [x, { ready: true, version: FROM }])) })
   h.audit.mockClear()
   // 기다리는 시간만 줄임
   vi.stubGlobal("setTimeout", (fn: any, ms: number, ...a: any[]) => real(fn, Math.min(ms, 1), ...a))
@@ -134,6 +138,17 @@ describe("jobs", () => {
     expect(b.nodes.w1).toEqual({ state: "wait" })
     h.rows = {}
     expect((await start({ kind: "replace", node: "s1", done: [] })).error?.code).toBe("notWorker")
+  })
+  it("sets up external addresses: checks they are free, turns servicelb off once, installs MetalLB and the pool", async () => {
+    const b = await start({ kind: "lb", from: "10.0.0.240", to: "10.0.0.245", done: [] })
+    expect(h.log).toEqual(["1 ping", "1 lb-off", "2 lb-off", "3 lb-off", "apply metallb-system", "helm upgrade metallb --wait --timeout 8m --history-max 5 -o json --hide-notes", "apply moavi-pool", "apply moavi-l2"])
+    expect([b.status, b.lb]).toEqual(["done", { from: "10.0.0.240", to: "10.0.0.245" }])
+    h.rows = {}; h.log = []
+    await start({ kind: "lb", from: "10.0.0.240", to: "10.0.0.250", done: [] }, { lb: { from: "10.0.0.240", to: "10.0.0.245" } })
+    expect(h.log.some(x => x.includes("lb-off"))).toBe(false)
+    h.rows = {}; h.log = []; h.pingUsed = "10.0.0.241"
+    expect((await start({ kind: "lb", from: "10.0.0.240", to: "10.0.0.245", done: [] })).error).toMatchObject({ code: "lbUsed", text: "10.0.0.241" })
+    expect(h.log).toEqual(["1 ping"])
   })
   it("never removes a management node, nor one with pods that would be lost unless told to", async () => {
     expect((await start({ kind: "remove", node: "s2", force: true, deleteVm: true, done: [] })).error?.code).toBe("notWorker")

@@ -11,6 +11,7 @@
 //       { action: 'backup', plan }                     : 자동 백업 정하기 (주기·개수·S3)
 //       { action: 'restore', snapshot }                : 백업 시점으로 되돌리기
 //       { action: 'dismiss' }                          : 실패한 관리 작업을 그만둠 (클러스터와 기록은 그대로)
+//       { action: 'lb', from, to }                     : 외부 주소 풀 (MetalLB). 처음이면 k3s 의 servicelb 를 끄고 관리 노드를 하나씩 다시 시작
 //       { action: 'heal', on, minutes }                : 자동 복구 (응답 없는 작업 노드의 VM 을 다시 시작하고, 그래도 안 되면 다시 만듦). 켜려면 VM 끄기·지우기 권한도
 //  DELETE                                             : 기록 지우기 (VM·클러스터는 그대로. 이 뒤로는 위의 일을 할 수 없음)
 //  모두 k8s.manage. 노드를 더하거나 지우면 VM 권한도
@@ -29,6 +30,7 @@ import { hasBundle, listBundles } from "@/lib/moavi/kube/build/bundle"
 import { liveNodes, snapshotName, upgradeProblem } from "@/lib/moavi/kube/build/care"
 import { backupPlan, choices, LIST_SCRIPT, SNAPSHOT, SNAPSHOTS, snapshotScript, snapshotsOf } from "@/lib/moavi/kube/build/care-plan"
 import { MAX_NODES, nodeInput, outputs, planProblem, VERSION } from "@/lib/moavi/kube/build/plan"
+import { lbInput, lbProblem } from "@/lib/moavi/kube/build/lb"
 import { choiceProblem, options } from "@/lib/moavi/kube/build/pve"
 import { startBuild } from "@/lib/moavi/kube/build/run"
 import { openFile, runScript } from "@/lib/moavi/kube/build/ssh"
@@ -54,6 +56,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("backup"), plan: backupPlan }),
   z.object({ action: z.literal("restore"), snapshot }),
   z.object({ action: z.literal("dismiss") }),
+  lbInput.extend({ action: z.literal("lb") }),
   z.object({ action: z.literal("heal"), on: z.boolean(), minutes: z.number().int().min(5).max(120) }),
 ])
 
@@ -176,6 +179,10 @@ export async function POST(req: Request, ctx: Ctx) {
       } else if (v.action === "restore") {
         if (!snapshotsOf(outputs((await onFirst(b, LIST_SCRIPT, 30_000)).out, "SNAP")).some(s => s.name === v.snapshot)) throw new BuildError("noSnapshot", v.snapshot)
         job = { kind: "restore", snapshot: v.snapshot, done: [] }
+      } else if (v.action === "lb") {
+        const p = lbProblem(v, b.input)
+        if (p) throw new BuildError(p.code, p.detail)
+        job = { kind: "lb", from: v.from, to: v.to, done: [] }
       } else job = { kind: "backup", done: [] }
       const next = await startBuild(g.tenantId, b.id, after, x => {
         if (x.status !== "done") throw new BuildError("busy")

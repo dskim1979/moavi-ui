@@ -58,6 +58,26 @@ function Heal({ heal, can, onRun }: { heal?: { on: boolean; minutes: number; las
   )
 }
 
+/** 서비스에 나눠 줄 외부 주소 (MetalLB) */
+function Lb({ lb, offline, can, onRun }: { lb?: { from: string; to: string }; offline: boolean; can: boolean; onRun: (body: object) => Promise<unknown> }) {
+  const t = useT()
+  const [edit, setEdit] = useState(false)
+  const [from, setFrom] = useState(lb?.from ?? '')
+  const [to, setTo] = useState(lb?.to ?? '')
+
+  return (
+    <Section title={t('외부 주소 (로드밸런서)', 'External addresses (load balancer)')} action={can && !offline && <Button size='small' variant={lb ? 'text' : 'contained'} onClick={() => setEdit(true)}>{lb ? t('범위 바꾸기', 'Change the range') : t('정하기', 'Set up')}</Button>}>
+      <Typography variant='body2' color='text.secondary' sx={{ mb: 3, maxWidth: 860 }}>{t('LoadBalancer 서비스마다 이 범위에서 주소를 하나씩 줍니다. k3s 에 들어 있는 servicelb 는 노드 주소를 함께 써서 서비스마다 주소를 줄 수 없으므로, 처음 정할 때 끄고 MetalLB 로 바꿉니다 (관리 노드를 하나씩 다시 시작, 앱은 멈추지 않음).', 'Each LoadBalancer service gets its own address from this range. The servicelb of k3s shares the node addresses, so the first time it is turned off and MetalLB takes over (management nodes restart one at a time; apps keep running).')}</Typography>
+      {offline ? <Alert severity='info'>{t('인터넷 없이 설치한 클러스터에서는 아직 쓸 수 없습니다.', 'Not yet available for clusters installed without internet.')}</Alert>
+        : <State level={lb ? 'ok' : 'idle'}>{lb ? `MetalLB · ${lb.from} – ${lb.to}` : t('정하지 않음 (노드 주소를 함께 씀)', 'Not set (services share the node addresses)')}</State>}
+      {edit && <Confirm title={t('외부 주소 범위', 'External address range')} button={t('적용', 'Apply')} onClose={() => setEdit(false)} onRun={() => onRun({ action: 'lb', from: from.trim(), to: to.trim() })}
+        text={t(`노드와 같은 네트워크에서 다른 장비가 쓰지 않는 범위를 고르세요 (64개까지). 적용하기 전에 범위의 주소마다 ping 으로 비어 있는지 봅니다.${lb ? '' : '\n처음이라 servicelb 를 끄고 관리 노드를 하나씩 다시 시작합니다. 이미 노드 주소로 받은 서비스는 이 범위의 주소로 바뀝니다.'}`, `Choose addresses in the network of the nodes that nothing else uses (up to 64). Each is pinged before it is used.${lb ? '' : '\nThe first time servicelb is turned off and the management nodes restart one at a time. Services that had node addresses get addresses from this range.'}`)}>
+        <Box sx={{ display: 'flex', gap: 3 }}><TextField size='small' label={t('시작 주소', 'First address')} placeholder='192.168.0.240' value={from} onChange={e => setFrom(e.target.value)} /><TextField size='small' label={t('끝 주소', 'Last address')} placeholder='192.168.0.249' value={to} onChange={e => setTo(e.target.value)} /></Box>
+      </Confirm>}
+    </Section>
+  )
+}
+
 const EVERY: [BackupPlan['every'], string, string][] = [['6h', '6시간마다', 'Every 6 hours'], ['12h', '12시간마다', 'Every 12 hours'], ['24h', '하루 한 번 (새벽 3시)', 'Once a day (18:00 UTC)']]
 
 function RemoveNode({ url, node, vm, onRun, onClose }: { url: string; node: string; vm: number; onRun: (body: object) => Promise<unknown>; onClose: () => void }) {
@@ -170,6 +190,7 @@ export default function CarePanel({ cluster, canManage }: PanelProps) {
         ]} />
       </Section>
       <Heal heal={b.heal} can={!!canManage} onRun={post} />
+      <Lb lb={b.lb} offline={!!b.input.offline} can={!!can} onRun={run} />
       <Section title={t('etcd 백업', 'etcd backup')} action={canManage && <Box sx={{ display: 'flex', gap: 2 }}><Button size='small' disabled={!can} onClick={() => setOpen({ what: 'backup' })}>{t('자동 백업 설정', 'Schedule')}</Button><Button size='small' variant='contained' disabled={!can} onClick={() => setOpen({ what: 'now' })}>{t('지금 백업', 'Back up now')}</Button></Box>}>
         <Typography variant='body2' color='text.secondary' sx={{ mb: 3 }}>{t('클러스터의 모든 설정(배포, 시크릿, 권한)을 담습니다. 앱의 데이터는 들어 있지 않으므로 VM 백업이나 Velero 로 따로 보호하세요.', 'Holds all settings of the cluster (workloads, secrets, rights), not the data of the apps: protect those with VM backups or Velero.')}</Typography>
         {d && <Typography variant='body2' sx={{ mb: 3 }}><State level={d.backup?.s3 ? 'ok' : 'warn'}>{d.backup ? t(...(EVERY.find(x => x[0] === d.backup!.every)!.slice(1) as [string, string])) : t('12시간마다 (기본값)', 'Every 12 hours (default)')} · {t(`${d.backup?.keep ?? 5}개 보관`, `keep ${d.backup?.keep ?? 5}`)} · {d.backup?.s3 ? `S3 ${d.backup.s3.endpoint}/${d.backup.s3.bucket}` : t('관리 노드에만 있음', 'only on the management nodes')}</State></Typography>}

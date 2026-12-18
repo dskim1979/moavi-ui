@@ -6,13 +6,14 @@ export const STEP_LIST: [string, string, string][] = [
 ]
 
 /** 클러스터를 손보는 일의 부분들. 서버(care.ts)가 끝낸 부분에 붙이는 이름과 같음 */
-type Job = { kind: 'remove'; node: string; deleteVm: boolean } | { kind: 'replace'; node: string } | { kind: 'upgrade' } | { kind: 'backup' } | { kind: 'restore' }
+type Job = { kind: 'remove'; node: string; deleteVm: boolean } | { kind: 'replace'; node: string } | { kind: 'lb' } | { kind: 'upgrade' } | { kind: 'backup' } | { kind: 'restore' }
 export function jobParts(job: Job, nodes: { name: string; role: string }[], t: (ko: string, en: string) => string): [string, string][] {
   const servers = nodes.filter(n => n.role === 'server')
   const each = (list: { name: string }[]): [string, string][] => list.map(n => [`node:${n.name}`, n.name])
   if (job.kind === 'upgrade') return [['snapshot', t('etcd 백업', 'etcd backup')], ...each(servers), ...each(nodes.filter(n => n.role === 'worker'))]
   if (job.kind === 'remove') return [['drain', t('파드 옮기기', 'Move pods')], ['leave', t('쿠버네티스 지우기', 'Remove Kubernetes')], ...(job.deleteVm ? [['vm', t('VM 지우기', 'Delete the VM')] as [string, string]] : []), ['node', t('목록에서 빼기', 'Take off the list')]]
   if (job.kind === 'replace') return [['drain', t('파드 옮기기', 'Move pods')], ['leave', t('쿠버네티스 지우기', 'Remove Kubernetes')], ['vm', t('고장 난 VM 지우기', 'Delete the broken VM')], ['node', t('목록에서 빼기', 'Take off the list')]]
+  if (job.kind === 'lb') return [['check', t('주소가 비어 있는지 확인', 'Check the addresses are free')], ...each(servers), ['metallb', t('MetalLB 설치', 'Install MetalLB')], ['pool', t('주소 풀 만들기', 'Create the pool')]]
   if (job.kind === 'backup') return each(servers)
 
   return [['snapshot', t('지금 상태 백업', 'Back up the present')], ...servers.slice(1).map(n => [`stop:${n.name}`, t(`${n.name} 멈추기`, `Stop ${n.name}`)] as [string, string]), ['reset', t('되돌리기', 'Restore')], ...each(servers.slice(1)), ...each(nodes.filter(n => n.role === 'worker'))]
