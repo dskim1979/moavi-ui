@@ -145,3 +145,21 @@ jobs:
             org.opencontainers.image.title=moavi-pure-mcp
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  # 정식 태그(v*) 이미지가 올라가면 릴리스 서명을 바로 요청 — GitHub 예약 실행은 몇 시간씩 늦어
+  #  번들러(.207)가 '서명 대기'로 번들을 못 만드는 일을 막음. 예약 서명(moavi-backend)은 그대로 둠
+  #  비밀값 MOAVI_SIGN_DISPATCH_TOKEN: moavi-backend 만, Actions 읽기·쓰기 권한의 세분화 토큰. 없으면 건너뜀
+  release-sign:
+    needs: images
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: 릴리스 서명 바로 요청 (moavi-backend moavi-release-sign)
+        env:
+          GH_TOKEN: ${{ secrets.MOAVI_SIGN_DISPATCH_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::MOAVI_SIGN_DISPATCH_TOKEN 이 없어 건너뜁니다 — 예약 서명이 나중에 처리합니다"; exit 0; fi
+          gh workflow run moavi-release-sign.yml -R dskim1979/moavi-backend -f version="${TAG#v}" -f publish=true
+          echo "서명 요청: ${TAG#v}" >> "$GITHUB_STEP_SUMMARY"
