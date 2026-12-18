@@ -144,4 +144,6 @@ Proxmox 위에서 돌아가는 쿠버네티스를 MOAVI 한 곳에서 만들고 
 - CIS 점검: 처음에는 관리 노드에서 실패 23개가 나왔으나 대부분 틀린 실패였음. k3s 는 API 서버 등 설정을 저널에만 남기는데 kube-bench 이미지에 journalctl 이 없었음 → 노드의 journalctl 을 읽기 전용 /host 로 실행하는 작은 스크립트를 넣고 /var/lib/cni 를 붙임. 다시 점검하니 관리 노드 실패 2개(1.2.30 service-account-extend-token-expiration 이 k3s 기본값 true — 실제 항목, 4.2.4)·작업 노드 각 1개(4.2.4). 4.2.4 는 k3s 로그 끝의 " 가 값에 붙어 0" 로 읽힌 틀린 실패라 스크립트에서 줄 끝 " 를 뗌. 고치는 방법 창에 점검 도구가 본 실제 값을 함께 보이고, 보안 설정 점검에서 MOAVI 의 CIS 점검 파드는 뺌.
 - CIS 점검 (sha-6157e8b3df1a 로 다시): 관리 노드 실패 1(1.2.30, 진짜 항목)·확인 54·통과 63, 작업 노드 각 실패 0·확인 3·통과 17. 설정 점검의 CIS 파드 '높음' 경고는 사라짐 (moavi-cis 네임스페이스의 '중간' 경고 2개 — 네트워크 정책 없음, 파드 보안 수준 — 는 남음).
 - 외부 주소: 처음 고른 192.168.0.230~235 는 적용 전 ping 확인에서 230~233 이 응답해 멈춤 (아무것도 바꾸지 않음, 그만두기로 정리). 192.168.0.234~235 로 다시 하니 주소 확인 → 관리 노드 servicelb 끄기(k3s 다시 시작, 그동안 'apiserver not ready' 잠깐) → MetalLB 설치 → 주소 풀 순서로 약 2분에 끝남. traefik 서비스가 192.168.0.234 를 받았고 http·https 로 응답(404, 경로 없음). 노드는 모두 정상. 이 설정은 그대로 둠.
-- 아직 실제로 해 보지 않은 것: 구성원 더하기, 저장소 로그인 추가, kubectl 열기, 자동 복구의 새로 만들기 단계.
+- 구성원: logging 네임스페이스에 사용자 moavi-test-user 를 개발로 더하니 RoleBinding moavi-member-edit(ClusterRole/edit, 사용자 moavi-test-user)가 생김. 빼기 하니 RoleBinding 이 지워져 목록이 비었음.
+- kubectl: 파드 접속을 켜고 kubectl 열기 → moavi-access 에 moavi-kubectl-04a9a0ce9a 파드가 w1 에 뜸 (첫 이미지 받기 약 1분). kubectl get nodes 로 노드 3개, auth whoami 는 moavi-kubectl-admin, can-i delete nodes = no, can-i create deployments -n logging = yes (클러스터는 읽기만, 네임스페이스 안은 관리 — 뜻대로), helm v4.3.3 으로 릴리스 목록 보임. 끝내기로 파드가 지워졌고, 파드 접속은 다시 끔.
+- 아직 실제로 해 보지 않은 것: 저장소 로그인 추가(실제 저장소·계정 필요), 자동 복구의 새로 만들기 단계.
