@@ -185,7 +185,7 @@ for p in sorted(targets):
         rebrand_text(p)
 
 # 6) 라이선스: 화면은 AGPL-3.0 (ProxCenter 포크), 엔진은 매커스 상용 (engine/LICENSE — 이 스크립트 대상 아님)
-#    - LICENSE → moavi/legal/LICENSE (AGPL-3.0 원문), EULA.md → 엔진·라이선스 키에만 적용되는 사용권 계약
+#    - LICENSE → moavi/legal/LICENSE (원저작자 AdminSysPro·매커스 저작권 표시 + AGPL-3.0 원문), EULA.md → 엔진·라이선스 키에만 적용되는 사용권 계약
 #    - NOTICE.md → 출처(Based on ProxCenter)·저작권·소스 위치 + 오픈소스 구성요소 고지 (구 NOTICE-MOAVI.md 는 삭제)
 #    - package.json(·lock) 의 license → AGPL-3.0-or-later
 #    - 오픈소스 라이브러리 고지(THIRD_PARTY_LICENSES.txt)와 vendor 소스는 각 라이선스 조건이라 유지
