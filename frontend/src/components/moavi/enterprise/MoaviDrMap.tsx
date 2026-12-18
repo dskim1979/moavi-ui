@@ -438,8 +438,10 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
   if (restRow) row.rest = r++
   const zoneEnd = r
   if (rack) row.foot = r++
+  const lastRow = r
 
-  const pad = rack ? '22px' : '12px'
+  // 사이트 상자 안쪽 여백 (랙은 상자 안에 랙 틀이 한 겹 더 — 틀 10px + 레일 22px)
+  const pad = rack ? '32px' : '16px'
   const cell = (side: MapSide | 'm', gridRow: number, h: number, children: ReactNode, key: string, extra: object = {}) => (
     <Box key={key} sx={{ gridColumn: side === 'a' ? 1 : side === 'm' ? 2 : 3, gridRow, height: h, minWidth: 0, position: 'relative', zIndex: 1, px: side === 'm' ? 1 : pad, ...extra }}>{children}</Box>
   )
@@ -451,14 +453,21 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
     const z = zc(s)
     const role = roles[s]
     const out: ReactNode[] = []
-    // 사이트 구역
+    // 사이트 상자 — 이름표부터 맨 아래까지, 역할 색 테두리와 옅은 배경으로 운영 · 재해 복구 사이트를 나눔
     out.push(
-      <Box key={`zone${s}`} component='section' aria-label={`${roleText(role, L)} ${siteTitle(site)}`}
-        sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `${rack ? row.eng : row.head} / ${zoneEnd}`, alignSelf: 'stretch', mt: '-12px', mb: '-12px', zIndex: 0, position: 'relative', borderRadius: rack ? '6px' : 3,
-          ...(rack
-            ? { bgcolor: frame.rack, border: `2px solid ${alpha(z, 0.85)}`, borderTopWidth: 4, '&::before, &::after': { content: '""', position: 'absolute', top: 6, bottom: 6, width: 8, background: `repeating-linear-gradient(${frame.rail} 0 3px, transparent 3px 8px)` }, '&::before': { left: 6 }, '&::after': { right: 6 } }
-            : { border: '1.5px dashed', borderColor: alpha(z, 0.7), bgcolor: alpha(z, 0.04) }) }} />,
+      <Box key={`site${s}`} component='section' aria-label={`${roleText(role, L)} ${siteTitle(site)}`}
+        sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `1 / ${lastRow}`, alignSelf: 'stretch', mt: '-12px', mb: '-12px', zIndex: 0, borderRadius: 3,
+          border: '1.5px solid', borderColor: alpha(z, pal.dark ? 0.55 : 0.45), bgcolor: alpha(z, pal.dark ? 0.09 : 0.05) }} />,
     )
+    // 랙 틀 (랙 보기만)
+    if (rack) {
+      out.push(
+        <Box key={`rack${s}`} aria-hidden='true'
+          sx={{ gridColumn: s === 'a' ? 1 : 3, gridRow: `${row.eng} / ${zoneEnd}`, alignSelf: 'stretch', mt: '-10px', mb: '-10px', mx: '10px', zIndex: 0, position: 'relative', borderRadius: '6px',
+            bgcolor: frame.rack, border: `2px solid ${alpha(z, 0.85)}`, borderTopWidth: 4,
+            '&::before, &::after': { content: '""', position: 'absolute', top: 6, bottom: 6, width: 8, background: `repeating-linear-gradient(${frame.rail} 0 3px, transparent 3px 8px)` }, '&::before': { left: 6 }, '&::after': { right: 6 } }} />,
+      )
+    }
     // 역할 이름표 · 지역
     out.push(cell(s, 1, 30, (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, height: '100%' }}>
@@ -466,7 +475,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
         <Box component='i' className='ri-map-pin-2-fill' sx={{ color: z, fontSize: 15 }} aria-hidden='true' />
         <Typography noWrap sx={{ fontWeight: 700, fontSize: '15.5px', minWidth: 0 }} data-testid={`drmap-site-${s}`}>{siteTitle(site)}</Typography>
       </Box>
-    ), `role${s}`, { px: 0, mb: '14px' }))
+    ), `role${s}`, { mb: '14px' }))
     // 서버 머리 (구성도만)
     if (!rack) {
       const hv = !/proxmox/i.test(site.product)
@@ -570,8 +579,8 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
     }
     if (rack) {
       out.push(cell(s, row.foot, 40, (
-        <Typography noWrap sx={{ textAlign: 'center', fontSize: '12px', color: 'text.secondary', mt: '14px' }}>{[site.product, site.location?.trim() ? site.name : null, site.host].filter(Boolean).join(' · ')}</Typography>
-      ), `foot${s}`, { px: 0 }))
+        <Typography noWrap sx={{ textAlign: 'center', fontSize: '12px', color: 'text.secondary', mt: '12px' }}>{[site.product, site.location?.trim() ? site.name : null, site.host].filter(Boolean).join(' · ')}</Typography>
+      ), `foot${s}`))
     }
     return out
   }
@@ -624,7 +633,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
   }
   if (flows.length) {
     mid.push(
-      <Box key='mflows' sx={{ gridColumn: 2, gridRow: `${row.st0} / span ${nStore + (restRow ? 1 : 0)}`, position: 'relative', zIndex: 2, mx: rack ? '-22px' : '-12px', height: stH }}>
+      <Box key='mflows' sx={{ gridColumn: 2, gridRow: `${row.st0} / span ${nStore + (restRow ? 1 : 0)}`, position: 'relative', zIndex: 2, mx: rack ? '-32px' : '-16px', height: stH }}>
         <FlowCables flows={flows} yA={yOf(sr.a)} yB={yOf(sr.b)} height={stH} pal={pal} />
       </Box>,
     )
@@ -632,7 +641,7 @@ function Board({ m, rack, L, pal }: { m: DrMapModel; rack: boolean; L: Text; pal
 
   return (
     <Box sx={{ overflowX: 'auto', overflowY: 'hidden', pb: 0.5 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(170px,230px) minmax(0,1fr)', columnGap: 0, rowGap: `${GAP}px`, alignItems: 'start', minWidth: 820, pt: 0.5, pb: rack ? 0 : '14px' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(170px,230px) minmax(0,1fr)', columnGap: 0, rowGap: `${GAP}px`, alignItems: 'start', minWidth: 820, pt: '14px', pb: '14px' }}>
         {side('a')}
         {mid}
         {side('b')}
