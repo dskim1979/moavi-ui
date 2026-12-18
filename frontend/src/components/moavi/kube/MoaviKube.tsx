@@ -24,6 +24,7 @@ import Dashboard from './Dashboard'
 import FleetApps from './FleetApps'
 import ResourcesPanel from './ResourcesPanel'
 import { OverviewPanel, PlacementPanel, useToCheck } from './StatusPanels'
+import PolicyPanel from './PolicyPanel'
 import StoragePanel from './StoragePanel'
 import TopologyPanel from './TopologyPanel'
 import { api, BASE, Dot, Loading, Problem, size, State, useT, type ApiError } from './shared'
@@ -35,12 +36,12 @@ export interface PanelProps { cluster: Cluster; canConfigure: boolean; canManage
 const PANELS: [string, string, string, ComponentType<PanelProps>, boolean?][] = [
   ['overview', '개요', 'Overview', OverviewPanel], ['topology', '구성도', 'Map', TopologyPanel], ['placement', '서버 연결', 'Servers', PlacementPanel], ['apps', '앱 목록', 'App list', AppsPanel], ['resources', '자원', 'Resources', ResourcesPanel],
   ['namespaces', '네임스페이스', 'Namespaces', NamespacesPanel], ['metrics', '성능', 'Metrics', MetricsPanel], ['security', '보안', 'Security', SecurityPanel], ['deploy', '배포', 'Deployments', DeployPanel],
-  ['care', '클러스터 관리', 'Cluster care', CarePanel], ['storage', '저장소', 'Storage', StoragePanel], ['backup', '백업', 'Backup', BackupPanel], ['cost', '비용', 'Cost', CostPanel], ['access', '개인 접속', 'Personal access', AccessPanel, true], ['settings', '설정', 'Settings', SettingsPanel, true], ['accordion', '아코디언 연동', 'Accordion', AccordionPanel],
+  ['care', '클러스터 관리', 'Cluster care', CarePanel], ['storage', '저장소', 'Storage', StoragePanel], ['policy', '정책', 'Policies', PolicyPanel], ['backup', '백업', 'Backup', BackupPanel], ['cost', '비용', 'Cost', CostPanel], ['access', '개인 접속', 'Personal access', AccessPanel, true], ['settings', '설정', 'Settings', SettingsPanel, true], ['accordion', '아코디언 연동', 'Accordion', AccordionPanel],
 ]
 
 /** 위 메뉴 → 그 안의 화면 */
 const GROUPS: [string, string, string[]][] = [
-  ['현황', 'Status', ['overview', 'topology', 'placement', 'metrics', 'accordion']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['care', 'storage', 'backup', 'cost', 'access']], ['보안', 'Security', ['security']], ['설정', 'Settings', ['settings']],
+  ['현황', 'Status', ['overview', 'topology', 'placement', 'metrics', 'accordion']], ['앱', 'Apps', ['apps', 'resources', 'namespaces', 'deploy']], ['운영', 'Operations', ['care', 'storage', 'backup', 'cost', 'access']], ['보안', 'Security', ['security', 'policy']], ['설정', 'Settings', ['settings']],
 ]
 
 /** 어두운 화면: 바탕 없는 단추의 파란 글씨를 읽을 수 있게 */
