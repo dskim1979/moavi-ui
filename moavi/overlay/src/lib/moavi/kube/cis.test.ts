@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest"
 
 vi.mock("./client", () => ({ kube: vi.fn(), kubeList: vi.fn(), KubeError: class extends Error {} }))
 
-import { CIS_IMAGE, cisJob, parseBench } from "./cis"
+import { execFileSync } from "node:child_process"
+
+import { CIS_IMAGE, cisJob, JOURNAL_SHIM, parseBench } from "./cis"
 
 const out = `some log line
 {"Controls":[{"id":"1","tests":[{"section":"1.1","results":[{"test_number":"1.1.1","test_desc":"API server pod file permissions","status":"PASS"},{"test_number":"1.1.2","test_desc":"Ownership","status":"FAIL","remediation":"chown root:root x","scored":true},{"test_number":"1.2.1","test_desc":"Anonymous auth","status":"WARN","remediation":"check"}]}]}],"Totals":{"total_pass":40,"total_fail":1,"total_warn":1}}`
@@ -23,5 +25,15 @@ describe("cis", () => {
     expect(spec.containers[0].volumeMounts.every(m => m.readOnly)).toBe(true)
     expect(j.spec.ttlSecondsAfterFinished).toBe(7 * 86400)
     expect(cisJob("s1", true, false).spec.template.spec.containers[0].args).toEqual(["run", "--json"])
+  })
+  it("lets the k3s checks read the node journal and the CNI files, still read-only", () => {
+    const spec = cisJob("s1", true, true).spec.template.spec
+    const at = (p: string) => spec.containers[0].volumeMounts.find(m => m.mountPath === p)
+    expect(at("/host")?.readOnly).toBe(true)
+    expect(at("/var/lib/cni")?.readOnly).toBe(true)
+    expect(at("/usr/local/sbin")).toBeTruthy()
+    expect(spec.volumes.find(v => v.name === "tools")).toEqual({ name: "tools", configMap: { name: "moavi-cis-tools", defaultMode: 0o755 } })
+    expect(JOURNAL_SHIM).toContain('exec chroot /host "$b" "$@"')
+    execFileSync("sh", ["-n", "-c", JOURNAL_SHIM])
   })
 })

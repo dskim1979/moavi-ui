@@ -19,6 +19,15 @@ export interface CisView { benchmark: string; nodes: CisNode[]; running: boolean
 
 const jobName = (node: string) => `moavi-cis-${createHash("sha256").update(node).digest("hex").slice(0, 10)}`
 const isServer = (n: any) => Object.keys(n.metadata?.labels ?? {}).some(l => l === "node-role.kubernetes.io/control-plane" || l === "node-role.kubernetes.io/master")
+/** kube-bench 이미지에는 journalctl 이 없음: k3s 는 API 서버·스케줄러 설정을 저널에만 남기므로, 노드의 journalctl 을 읽기 전용 /host 로 실행 */
+export const JOURNAL_SHIM = `#!/bin/sh
+for b in /usr/bin/journalctl /bin/journalctl; do
+  if [ -x "/host$b" ]; then exec chroot /host "$b" "$@"; fi
+done
+echo "journalctl not found on the node" >&2
+exit 1
+`
+const TOOLS = "moavi-cis-tools"
 const isK3s = (n: any) => /k3s/.test(String(n.status?.nodeInfo?.kubeletVersion ?? ""))
 
 /** kube-bench 의 JSON 결과에서 고칠 것만 (FAIL·WARN) */
@@ -37,7 +46,7 @@ export function parseBench(out: string): { pass: number; fail: number; warn: num
 }
 
 export function cisJob(node: string, server: boolean, k3s: boolean) {
-  const mounts: [string, string][] = [["/var/lib/rancher", "/var/lib/rancher"], ["/etc/rancher", "/etc/rancher"], ["/var/lib/kubelet", "/var/lib/kubelet"], ["/etc/kubernetes", "/etc/kubernetes"], ["/var/lib/etcd", "/var/lib/etcd"], ["/etc/systemd", "/etc/systemd"], ["/lib/systemd", "/lib/systemd"], ["/etc/cni/net.d", "/etc/cni/net.d"], ["/opt/cni/bin", "/opt/cni/bin"], ["/usr/local/bin", "/usr/local/mount-from-host/bin"]]
+  const mounts: [string, string][] = [["/var/lib/rancher", "/var/lib/rancher"], ["/etc/rancher", "/etc/rancher"], ["/var/lib/kubelet", "/var/lib/kubelet"], ["/etc/kubernetes", "/etc/kubernetes"], ["/var/lib/etcd", "/var/lib/etcd"], ["/etc/systemd", "/etc/systemd"], ["/lib/systemd", "/lib/systemd"], ["/etc/cni/net.d", "/etc/cni/net.d"], ["/opt/cni/bin", "/opt/cni/bin"], ["/var/lib/cni", "/var/lib/cni"], ["/usr/local/bin", "/usr/local/mount-from-host/bin"], ["/", "/host"]]
   const args = ["run", "--json", ...(k3s ? ["--benchmark", K3S_BENCHMARK] : []), ...(server ? [] : ["--targets", "node"])]
   const name = jobName(node)
 
@@ -49,8 +58,8 @@ export function cisJob(node: string, server: boolean, k3s: boolean) {
         metadata: { labels: { [LABEL]: "true" } },
         spec: {
           nodeName: node, hostPID: true, restartPolicy: "Never", tolerations: [{ operator: "Exists" }], automountServiceAccountToken: false,
-          containers: [{ name: "kube-bench", image: CIS_IMAGE, command: ["kube-bench"], args, resources: { requests: { cpu: "50m", memory: "64Mi" }, limits: { memory: "256Mi" } }, volumeMounts: mounts.map(([, at], i) => ({ name: `h${i}`, mountPath: at, readOnly: true })) }],
-          volumes: mounts.map(([from], i) => ({ name: `h${i}`, hostPath: { path: from } })),
+          containers: [{ name: "kube-bench", image: CIS_IMAGE, command: ["kube-bench"], args, resources: { requests: { cpu: "50m", memory: "64Mi" }, limits: { memory: "256Mi" } }, volumeMounts: [...mounts.map(([, at], i) => ({ name: `h${i}`, mountPath: at, readOnly: true })), { name: "tools", mountPath: "/usr/local/sbin", readOnly: true }] }],
+          volumes: [...mounts.map(([from], i) => ({ name: `h${i}`, hostPath: { path: from } })), { name: "tools", configMap: { name: TOOLS, defaultMode: 0o755 } }],
         },
       },
     },
@@ -61,6 +70,7 @@ export function cisJob(node: string, server: boolean, k3s: boolean) {
 export async function runCis(k: Kube): Promise<number> {
   const nodes = (await kubeList(k, "/api/v1/nodes")).items
   await kube(k, `/api/v1/namespaces/${CIS_NS}?fieldManager=moavi&force=true`, { method: "PATCH", contentType: "application/apply-patch+yaml", body: { apiVersion: "v1", kind: "Namespace", metadata: { name: CIS_NS, labels: { "pod-security.kubernetes.io/enforce": "privileged", "moavi.io/managed": "true" } } } })
+  await kube(k, `/api/v1/namespaces/${CIS_NS}/configmaps/${TOOLS}?fieldManager=moavi&force=true`, { method: "PATCH", contentType: "application/apply-patch+yaml", body: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: TOOLS, namespace: CIS_NS, labels: { "moavi.io/managed": "true" } }, data: { journalctl: JOURNAL_SHIM } } })
   for (const j of (await kubeList(k, `/apis/batch/v1/namespaces/${CIS_NS}/jobs?labelSelector=${encodeURIComponent(LABEL)}`)).items) await kube(k, `/apis/batch/v1/namespaces/${CIS_NS}/jobs/${j.metadata.name}?propagationPolicy=Background`, { method: "DELETE" }).catch(missing)
   // 지운 Job 이 사라질 때까지 (같은 이름으로 다시 만듦)
   for (let i = 0; i < 30; i++) {
