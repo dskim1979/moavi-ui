@@ -382,6 +382,12 @@ function KpiStrip({ kpis, jobs, L, en }: { kpis: ReplicationHealthKPIs; jobs: Re
   )
 }
 
+/** 수치 띠만 (사이트 복구 구성도 MoaviDrMap 아래에 붙임) */
+export function MoaviDrKpiStrip({ kpis, jobs }: { kpis: ReplicationHealthKPIs; jobs?: ReplicationJob[] }) {
+  const en = useLocale() === 'en'
+  return <KpiStrip kpis={kpis} jobs={jobs || []} L={TEXT[en ? 'en' : 'ko']} en={en} />
+}
+
 export default function MoaviDrTopology({ sites, connectivity, latencyMs, jobs, connections, kpis }: MoaviDrTopologyProps) {
   const en = useLocale() === 'en'
   const L = TEXT[en ? 'en' : 'ko']
