@@ -2,7 +2,7 @@
 //  GET                : 보호 그룹 · 복제 · 테스트 VM · 훈련 기록 · 요약 숫자 (?summary=1 이면 위젯용 요약만)
 //  GET ?options=<job> : 테스트 VM 만들기 창의 선택지 (브리지 · 저장소와 사본 방식 · NIC · 디스크 크기)
 //  GET ?test=<id>     : 테스트 VM 하나 (작업 기록 포함)        GET ?drill=<id> : 훈련 보고서
-//  GET ?sources=1     : 복제를 새로 시작할 원본 — VMware · XCP-ng 연결과 그 VM (보호 추가 창)
+//  GET ?sources=1     : 복제를 새로 시작할 원본 — VMware 연결과 그 VM (보호 추가 창). XCP-ng 원본 DR 은 v1.2.x 에서
 //  GET ?preflight=a,b : 마법사 — VM 마다 원본 포트그룹 · 복구 지점 가능 · 대상 여유 공간 · 상태
 //  전체 GET 의 dashboard: 기존 사이트 복구(SRM) 대시보드와 같은 모양 — 사이트(원본 하이퍼바이저 → Proxmox) · 작업 · 수치 · 상태별 개수 · 최근 활동
 //  POST { action }    : saveGroup · deleteGroup · drill · failover · schedule · createTest · groupTest · removeTest · keepTest · promoteTest
@@ -86,9 +86,9 @@ const keepHoursOf = (v: any): number | null => {
 }
 const storageName = (v: any): string | null => (typeof v === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(v) ? v : null)
 
-/** 복제할 수 있는 원본 (VMware · XCP-ng) 과 그 VM — 하이퍼바이저 현황 캐시를 씀 */
+/** 복제할 수 있는 원본 (VMware) 과 그 VM — 하이퍼바이저 현황 캐시를 씀. XCP-ng 원본 DR 은 v1.2.x 에서 (엔진은 이미 지원) */
 async function replicaSources(prisma: any) {
-  const conns = await prisma.connection.findMany({ where: { type: { in: ['vmware', 'xcpng'] } }, select: HV_CONN_SELECT, orderBy: { name: 'asc' } })
+  const conns = await prisma.connection.findMany({ where: { type: 'vmware' }, select: HV_CONN_SELECT, orderBy: { name: 'asc' } })
   return mapLimited(conns as any[], 4, async c => {
     try {
       const m: any = await hvMonitorOf(c)
@@ -429,6 +429,13 @@ async function handlePost(req: Request) {
           // 끝낸(지운) 복제는 조용히 뺌 — 남아 있으면 그룹을 고칠 수 없게 되므로
           if (!(await scoped(String(m?.jobId)))) continue
           if (members.some(x => x.jobId === m.jobId)) continue
+          // 이 탭은 VMware → Proxmox DR — 새로 넣는 VM 은 VMware 원본만 (XCP-ng 원본 DR 은 v1.2.x 에서)
+          const had = body.id ? (await getGroup(tenantId, String(body.id)))?.members.some(x => x.jobId === String(m.jobId)) : false
+          if (!had) {
+            const job = await scoped(String(m.jobId))
+            const src = job?.sourceConnectionId ? await prisma.connection.findUnique({ where: { id: job.sourceConnectionId }, select: { type: true } }) : null
+            if (src && src.type !== 'vmware') return bad(`'${job?.sourceVmName || m.jobId}' is not replicated from VMware. VMware → Proxmox DR takes VMware VMs only.`, 400)
+          }
           members.push({ jobId: String(m.jobId), delaySec: Math.min(3600, Math.max(0, Math.round(Number(m.delaySec) || 0))), identity: parseGuestIdentity(m.identity) })
         }
         const d = body.drill ?? {}

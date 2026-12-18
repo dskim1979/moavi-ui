@@ -1,12 +1,12 @@
 // 사이트 복구 구성도(MoaviDrMap) 모델 만들기 — 화면 없이 테스트할 수 있게 순수 함수로
-//  vmwareMapModels: VMware·XCP-ng → Proxmox 복제 (DR API 의 groups · replicas · dashboard)
+//  vmwareMapModels: VMware → Proxmox 복제 (DR API 의 groups · replicas · dashboard). XCP-ng 원본 그림은 v1.2.x 용으로 남겨 둠
 //  pveMapModels   : Proxmox ↔ Proxmox 사이트 복구 (복제 상태 health.sites · 작업 jobs)
 //  원본 → 대상 연결 쌍마다 모델 하나. Proxmox ↔ Proxmox 는 방향 상관없이 두 클러스터를 한 쌍으로 (양방향 그림)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import type { DrMapModel, MapGroup, MapSite, MapState, MapStore, MapVm } from '@/components/moavi/enterprise/MoaviDrMap'
 
-// ── VMware · XCP-ng → Proxmox ─────────────────────────────────────────
+// ── VMware → Proxmox ─────────────────────────────────────────
 
 export type VmwReplicaIn = {
   id: string; name: string; engine: 'vmware' | 'xcpng'; hasCopy: boolean; active: boolean

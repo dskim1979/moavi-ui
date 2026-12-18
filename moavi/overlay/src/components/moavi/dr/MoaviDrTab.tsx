@@ -1,6 +1,6 @@
 'use client'
 
-// MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware · XCP-ng 에서 Proxmox 로 복제한 VM 의 DR
+// MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware 에서 Proxmox 로 복제한 VM 의 DR (XCP-ng 원본은 v1.2.x 에서)
 //  ① 보호 그룹: VM 을 묶어 같은 예약 · 켜는 순서 · 훈련 설정 / 그룹 없는 복제도 보임
 //  ② 테스트 VM: 복제본에서 사본을 떠 켬 (새 MAC · 격리망 · 자동 삭제 · IP·호스트 이름 바꾸기) — 복제는 계속
 //     운영으로 전환: 테스트 VM 을 복제본에서 떼어 운영 VM 으로
@@ -111,7 +111,7 @@ const TXT = {
     netDown: '끊음', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: '유지',
     state: { creating: '만드는 중', ready: '준비됨', promoting: '운영 전환 중', promoted: '운영 VM', removing: '지우는 중', removed: '지워짐', failed: '실패' } as Record<string, string>,
     phase: { queued: '대기', create: 'VM 만들기', wait_replica: '복제 끝나길 기다림', clone: '사본 뜨기', convert: '게스트 변환', identity: 'IP·이름 넣기', attach: '디스크 연결', start: '켜기', running: '켜짐', stopped: '꺼짐', remove: '지우기', detach: '복제본에서 떼기', configure: '구성', qcow2: 'qcow2 로 옮기기' } as Record<string, string>,
-    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '[복제 작업 만들기] 에서 복제 정책을 정하고, 원본 하이퍼바이저(VMware · XCP-ng)의 VM 을 고른 뒤 보낼 노드를 정하세요.',
+    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '[복제 작업 만들기] 에서 복제 정책을 정하고, VMware 의 VM 을 고른 뒤 보낼 노드를 정하세요.',
     needLicense: 'VMware → Proxmox DR(복제 · 테스트 VM · DR 훈련)은 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
     cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
     // 테스트 VM 창
@@ -132,7 +132,7 @@ const TXT = {
     drillNet: '훈련 네트워크', useId: '훈련 때 VM 별 IP·이름 쓰기', memberId: 'IP·이름', applySched: '복제 예약 한꺼번에 바꾸기', applyBtn: '작업의 모든 VM 에 적용',
     daily: '매일', every: (h: number) => `${h}시간마다`,
     // 복구 · 운영 전환
-    fTitle: (n: string) => `복구 — ${n}`, fLead: '작업의 VM 을 정한 순서대로 Proxmox 에서 켭니다 (장애 시 켜기). 원본 하이퍼바이저에는 손대지 않습니다. 켠 복제는 그 자리에서 끝나고 운영 VM 이 됩니다.',
+    fTitle: (n: string) => `복구 — ${n}`, fLead: '작업의 VM 을 정한 순서대로 Proxmox 에서 켭니다 (장애 시 켜기). 원본 VMware 에는 손대지 않습니다. 켠 복제는 그 자리에서 끝나고 운영 VM 이 됩니다.',
     fNetDown: '네트워크 끊은 채로 켜기 (원본이 아직 살아 있을 수 있을 때)', fConfirm: (n: string) => `확인하려면 작업 이름 '${n}' 을 입력하세요`,
     pTitle: (n: string) => `운영으로 전환 — ${n}`, pLead: '이 테스트 VM 을 그동안 쓴 데이터 그대로 운영 VM 으로 바꿉니다: 복제본에서 떼고(ZFS promote · Ceph flatten), 테스트 표시와 자동 삭제를 풀고, 운영망에 연결합니다.',
     pWarn: '원본 VM 이 아직 켜져 있으면 IP 가 겹칩니다. 원본을 끄거나, 다른 IP 로 바꾼 테스트 VM 만 운영으로 쓰세요. 복제는 그대로 계속되며, 필요 없으면 인벤토리의 복제 탭에서 끝내세요.',
@@ -142,9 +142,9 @@ const TXT = {
     rSummary: (p: number, n: number) => `${n}대 중 ${p}대 통과`, started: '시작', finished: '끝', trigger: '방식',
     done: '요청했습니다', confirmDel: (n: string) => `'${n}' 을(를) 지울까요?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`,
     manageHint: '복제 예약 바꾸기·끝내기는 인벤토리의 VM 화면 \'Proxmox 복제\' 탭에서도 할 수 있습니다.',
-    addVm: 'VM 보호 추가', addVmTitle: '복제할 VM 고르기', addVmLead: 'Proxmox 로 복제할 원본 하이퍼바이저(VMware · XCP-ng)와 VM 을 고르면(여러 대 가능) 다음에서 보낼 노드를 정합니다. 복제 주기는 복제 작업의 복제 정책을 따릅니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
-    source: '원본 하이퍼바이저', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 나 XCP-ng 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
-    gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 원본 하이퍼바이저와 VM 을 고르세요.',
+    addVm: 'VM 보호 추가', addVmTitle: '복제할 VM 고르기', addVmLead: 'Proxmox 로 복제할 VMware 연결과 VM 을 고르면(여러 대 가능) 다음에서 보낼 노드를 정합니다. 복제 주기는 복제 작업의 복제 정책을 따릅니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
+    source: '원본 VMware', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
+    gAddNew: '새 VM 을 복제해서 추가', selectAll: '모두', nextN: (n: number) => `다음 (${n}대)`, gPick: '복제 중인 VM 에서 고르기', gAddN: (n: number) => `고른 ${n}대 추가`, gNoReplicas: '아직 복제 중인 VM 이 없습니다. \'새 VM 을 복제해서 추가\' 로 VMware 와 VM 을 고르세요.',
     endProtect: '보호 해제', endTitle: (n: string) => `'${n}' 보호 해제`, endText: 'Proxmox 로 복제를 끝냅니다. 원본 VM 은 그대로 운영됩니다.', endRemove: 'Proxmox 쪽 예비본(VM·디스크)도 지우기',
     alsoEnd: '그 VM 의 복제도 끝내기 (보호 해제)', powerOn: '켜기', powerOff: '끄기', stopDrill: '훈련 멈추기',
     gPolicy: '복제 정책', gPolicyLead: '작업의 모든 VM 에 같이 쓰는 값입니다. 저장하면 복제 주기는 작업의 모든 VM(새로 넣은 VM 포함)에 바로 적용됩니다. VM 을 새로 복제해서 넣을 때는 이 정책을 쓰고, 보낼 노드·저장소만 묻습니다.',
@@ -177,7 +177,7 @@ const TXT = {
     netDown: 'down', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: 'kept',
     state: { creating: 'creating', ready: 'ready', promoting: 'promoting', promoted: 'production VM', removing: 'removing', removed: 'removed', failed: 'failed' } as Record<string, string>,
     phase: { queued: 'queued', create: 'creating VM', wait_replica: 'waiting for the replica sync', clone: 'copying', convert: 'converting guest', identity: 'setting IP/name', attach: 'attaching disks', start: 'starting', running: 'running', stopped: 'stopped', remove: 'removing', detach: 'detaching', configure: 'configuring', qcow2: 'moving to qcow2' } as Record<string, string>,
-    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "In [New replication job], set the replication policy, pick VMs from a source hypervisor (VMware or XCP-ng), then choose the target node.",
+    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "In [New replication job], set the replication policy, pick VMware VMs, then choose the target node.",
     needLicense: 'Site recovery for other hypervisors (replication, test VMs, DR drills) is an Enterprise feature. Existing test VMs can still be removed.',
     cancel: 'Cancel', save: 'Save', create: 'Create', run: 'Run', close: 'Close', print: 'Print / PDF',
     tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole job)`,
@@ -195,7 +195,7 @@ const TXT = {
     day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], time: 'Time', keepAfter: 'Keep after the drill (min, 0 = remove at once)', bootWait: 'Boot wait per VM (min)',
     drillNet: 'Drill network', useId: "Use each VM's IP/name during drills", memberId: 'IP/name', applySched: 'Change the replica schedule of every VM', applyBtn: 'Apply to the job',
     daily: 'Daily', every: (h: number) => `every ${h} h`,
-    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Starts the VMs of the job on Proxmox in their order (failover). The source hypervisor is not touched. Each replica ends there and becomes a production VM.',
+    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Starts the VMs of the job on Proxmox in their order (failover). The source VMware is not touched. Each replica ends there and becomes a production VM.',
     fNetDown: 'Start with the network down (when the source may still be alive)', fConfirm: (n: string) => `Type the job name '${n}' to confirm`,
     pTitle: (n: string) => `Promote to production — ${n}`, pLead: 'Turns this test VM, with the data it has written, into a production VM: detaches it from the replica (ZFS promote, Ceph flatten), clears the test tag and auto-delete, and connects it to production.',
     pWarn: 'If the source VM still runs, the IPs collide. Stop the source, or only promote a test VM with a different IP. Replication keeps running; end it from the inventory replica tab if it is no longer needed.',
@@ -205,9 +205,9 @@ const TXT = {
     rSummary: (p: number, n: number) => `${p} of ${n} passed`, started: 'Started', finished: 'Finished', trigger: 'Trigger',
     done: 'Requested', confirmDel: (n: string) => `Remove '${n}'?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`,
     manageHint: "Change the schedule or end a replica from the VM's 'Replication to Proxmox' tab in the inventory as well.",
-    addVm: 'Protect a VM', addVmTitle: 'Pick VMs to replicate', addVmLead: 'Pick the source hypervisor (VMware or XCP-ng) and the VMs to replicate to Proxmox; next you choose the target node. The schedule follows the replication policy of the job. Once the first copy is done, the VM can be tested, drilled and recovered.',
-    source: 'Source hypervisor', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware or XCP-ng connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
-    gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a source hypervisor and VM.",
+    addVm: 'Protect a VM', addVmTitle: 'Pick VMs to replicate', addVmLead: 'Pick the VMware connection and the VMs to replicate to Proxmox; next you choose the target node. The schedule follows the replication policy of the job. Once the first copy is done, the VM can be tested, drilled and recovered.',
+    source: 'Source VMware', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
+    gAddNew: 'Replicate new VMs and add them', selectAll: 'All', nextN: (n: number) => `Next (${n})`, gPick: 'Pick from replicated VMs', gAddN: (n: number) => `Add ${n} selected`, gNoReplicas: "No VM is replicated yet. Use 'Replicate a new VM and add it' to pick a VMware VM.",
     endProtect: 'Unprotect', endTitle: (n: string) => `Unprotect '${n}'`, endText: 'Ends the replication to Proxmox. The source VM keeps running.', endRemove: 'Also remove the Proxmox standby copy (VM and disks)',
     alsoEnd: "Also end that VM's replica (unprotect)", powerOn: 'Start', powerOff: 'Shut down', stopDrill: 'Stop drill',
     gPolicy: 'Replication policy', gPolicyLead: 'Values shared by every VM of the job. On save the schedule is applied to all its VMs, new ones included. VMs replicated into the job use this policy; only the target node and storage are asked.',
@@ -259,7 +259,7 @@ const WZ = {
     cMissing: '복제를 찾을 수 없습니다', cCopy: '복제본 있음', cNoCopy: '첫 복제가 아직 끝나지 않았습니다', cErr: (e: string) => `마지막 복제 오류: ${e}`, cFailed: '이미 장애 전환된 VM 입니다',
     cCbt: 'CBT 기준점이 없어 다음 복제는 전체 복사가 됩니다', cSpace: (f: string) => `대상 저장소 여유 공간이 적습니다 (${f})`, cSpaceOk: (s: string) => `대상 저장소 ${s}`,
     cPoints: '복구 지점을 남길 수 있는 저장소', cNoPoints: '이 저장소는 스냅샷을 못 써서 마지막 복제본만 남습니다 (ZFS · LVM-thin · Ceph RBD 필요)',
-    cUnmapped: (s: string) => `복제 시작 때 정한 브리지를 그대로 쓰는 포트그룹: ${s}`, cQuiesceXcp: 'XCP-ng 원본은 앱 일관성을 쓰지 않습니다',
+    cUnmapped: (s: string) => `복제 시작 때 정한 브리지를 그대로 쓰는 포트그룹: ${s}`,
     pfOk: '모두 통과', pfWarns: (n: number) => `주의 ${n}건`, pfErrors: (n: number) => `오류 ${n}건`, recheck: '다시 점검',
     idCount: (n: number, t: number) => `${t}대 중 ${n}대 IP 정함`, back: '이전', create: '만들기',
   },
@@ -289,7 +289,7 @@ const WZ = {
     cMissing: 'Replica not found', cCopy: 'Replica present', cNoCopy: 'The first copy has not finished', cErr: (e: string) => `Last sync error: ${e}`, cFailed: 'Already failed over',
     cCbt: 'No CBT baseline: the next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
     cPoints: 'Storage can keep recovery points', cNoPoints: 'This storage has no snapshots: only the latest replica is kept (needs ZFS, LVM-thin or Ceph RBD)',
-    cUnmapped: (s: string) => `Port groups on the bridge chosen at replication start: ${s}`, cQuiesceXcp: 'XCP-ng sources do not use application consistency',
+    cUnmapped: (s: string) => `Port groups on the bridge chosen at replication start: ${s}`,
     pfOk: 'All passed', pfWarns: (n: number) => `${n} warnings`, pfErrors: (n: number) => `${n} errors`, recheck: 'Check again',
     idCount: (n: number, t: number) => `IP set for ${n} of ${t}`, back: 'Back', create: 'Create',
   },
@@ -519,7 +519,7 @@ function MemberIdentity({ jobId, value, onChange, L }: { jobId: string; value: I
   return <IdentityEditor value={value} onChange={onChange} nics={data.data.nics} L={L} />
 }
 
-/** 원본 하이퍼바이저 · VM 고르기 → 기존 복제 설정 창 (인벤토리의 Proxmox 복제 탭과 같은 것) → 시작된 복제의 id */
+/** 원본 VMware · VM 고르기 → 기존 복제 설정 창 (인벤토리의 Proxmox 복제 탭과 같은 것) → 시작된 복제의 id */
 function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolean; onClose: () => void; onAdded: (jobIds: string[]) => void; taken: Set<string>; L: L; job?: ComponentProps<typeof ReplicaDialog>['job'] }) {
   const { data, isLoading } = useSWR<{ data: Source[] }>(open ? `${API}?sources=1` : null, fetcher, { revalidateOnFocus: false })
   const [connId, setConnId] = useState('')
@@ -547,7 +547,7 @@ function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolea
         {isLoading ? <CircularProgress size={22} /> : sources.length === 0 ? <Alert severity='info'>{L.noSources}</Alert> : (
           <>
             <TextField select size='small' label={L.source} value={connId} onChange={e => { setConnId(e.target.value); setPicked(new Map()) }} inputProps={{ 'data-testid': 'dr-src' }}>
-              {sources.map(x => <MenuItem key={x.id} value={x.id} disabled={!x.ok}>{x.name} · {x.type === 'xcpng' ? 'XCP-ng' : 'VMware'}{x.ok ? ` · VM ${x.vms.length}` : ` · ${L.srcErr}`}</MenuItem>)}
+              {sources.map(x => <MenuItem key={x.id} value={x.id} disabled={!x.ok}>{x.name}{x.ok ? ` · VM ${x.vms.length}` : ` · ${L.srcErr}`}</MenuItem>)}
             </TextField>
             {src && (
               <>
@@ -688,7 +688,6 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
     const unmapped = (p.networks ?? []).filter(n => !failMap[n]?.bridge)
     // 정하지 않은 포트그룹은 복제 시작 때 브리지 그대로 — 주의가 아니라 알림
     if (unmapped.length) items.push({ sev: 'info', text: W.cUnmapped(unmapped.join(', ')) })
-    if (policy.quiesce && p.engine === 'xcpng') items.push({ sev: 'warn', text: W.cQuiesceXcp })
     return { m, p, items }
   })
   const errors = checks.reduce((n, c) => n + c.items.filter(i => i.sev === 'error').length, 0)
