@@ -54,6 +54,12 @@ describe('guest identity', () => {
     expect(newMac()).not.toBe(m)
     expect(withMac('virtio=00:50:56:A1:3C:07,bridge=vmbr0,tag=120,firewall=1', m)).toBe(`virtio=${m},bridge=vmbr0,tag=120,firewall=1`)
     expect(macOf('e1000=00:50:56:a1:3c:07,bridge=vmbr0')).toBe('00:50:56:A1:3C:07')
+    // 복제본 VM 의 NIC 꼴 — macaddr 가 두 번 들어가면 PVE 400 (duplicate key … macaddr)
+    expect(withMac('model=virtio,macaddr=00:50:56:A1:3C:07,bridge=vmbr0,tag=120', m)).toBe(`virtio=${m},bridge=vmbr0,tag=120`)
+    expect(withMac('e1000,macaddr=00:50:56:A1:3C:07,bridge=vmbr0', m)).toBe(`e1000=${m},bridge=vmbr0`)
+    expect(withMac('bridge=vmbr0,model=vmxnet3,macaddr=00:50:56:A1:3C:07', m)).toBe(`vmxnet3=${m},bridge=vmbr0`)
+    expect(macOf('model=virtio,macaddr=00:50:56:a1:3c:07,bridge=vmbr0')).toBe('00:50:56:A1:3C:07')
+    expect(testNet('model=virtio,macaddr=00:50:56:A1:3C:07,bridge=vmbr0,firewall=1', 'BC:24:11:00:00:01', { mode: 'down' })).toBe('virtio=BC:24:11:00:00:01,bridge=vmbr0,link_down=1')
   })
   it('builds the test VM NIC: new MAC, chosen bridge/VLAN or link down, no firewall', () => {
     const net = 'virtio=00:50:56:A1:3C:07,bridge=vmbr0,tag=120,firewall=1'
