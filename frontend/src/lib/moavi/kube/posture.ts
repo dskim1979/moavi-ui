@@ -51,7 +51,8 @@ export function auditCluster(d: { namespaces: any[]; pods: any[]; policies: any[
   const out: Finding[] = []
   const add = (check: string, namespace: string, target: string, detail: string) => out.push({ check, severity: CHECKS[check], namespace, target, detail })
   const covered = new Set(d.policies.map(p => p.metadata.namespace))
-  const busy = new Set(d.pods.map(p => p.metadata.namespace))
+  // MOAVI 가 일부러 돌리는 CIS 점검 파드만 있는 공간은 빼고 (그 공간은 노드를 읽느라 privileged)
+  const busy = new Set(d.pods.filter(p => !p.metadata?.labels?.["moavi.io/cis"]).map(p => p.metadata.namespace))
   for (const n of d.namespaces) {
     const name = n.metadata.name
     if (SYSTEM_NS.test(name) || !busy.has(name)) continue

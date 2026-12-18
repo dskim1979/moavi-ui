@@ -10,7 +10,7 @@ import { parseKubeconfig } from "./kubeconfig"
 import { cleanObject, hasMask, MASK } from "./mask"
 import { podView, quantity } from "./model"
 import { findRisks, matchNodes, swapUuid, type Vm } from "./placement"
-import { auditPods } from "./posture"
+import { auditCluster, auditPods } from "./posture"
 import { lineDiff } from "./relations"
 
 const config = (cluster: object, user: object, more: object = {}) => JSON.stringify({ "current-context": "a", contexts: [{ name: "a", context: { cluster: "c", user: "u" } }], clusters: [{ name: "c", cluster }], users: [{ name: "u", user }], ...more })
@@ -101,4 +101,9 @@ it("posture leaves out the CIS check pods MOAVI runs on purpose", () => {
   const p = { metadata: { name: "moavi-cis-x", namespace: "moavi-cis", labels: { "moavi.io/cis": "true" } }, spec: { hostPID: true, volumes: [{ name: "h", hostPath: { path: "/" } }], containers: [{ name: "kube-bench", image: "aquasec/kube-bench:v0.17.0" }] } }
   expect(auditPods([p])).toEqual([])
   expect(auditPods([{ ...p, metadata: { ...p.metadata, labels: {} } }]).some(f => f.check === "host-namespace")).toBe(true)
+  // 점검 파드만 있는 공간은 네트워크 정책·파드 보안 경고에서도 뺌, 다른 파드가 있으면 그대로 알림
+  const ns = { metadata: { name: "moavi-cis", labels: { "pod-security.kubernetes.io/enforce": "privileged" } } }
+  const cluster = (pods: any[]) => auditCluster({ namespaces: [ns], pods, policies: [], bindings: [], roles: [] }).map(f => f.check)
+  expect(cluster([p])).toEqual([])
+  expect(cluster([{ ...p, metadata: { ...p.metadata, labels: {} } }])).toEqual(["no-network-policy", "pod-security-off"])
 })

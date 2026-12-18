@@ -5,16 +5,20 @@
 //  - 1.2.27~1.2.28: etcd 에 저장하는 Secret 암호화 (k3s secrets-encryption, AES-CBC)
 //  - 4.2.12~4.2.14: 모든 노드의 kubelet — 강한 TLS 암호 방식만, 파드당 프로세스 수 상한(4096), 기본 seccomp(RuntimeDefault)
 //    새로 만들어지는 파드부터 적용 (이미 도는 파드는 그대로)
+//  - 5.2.1: 파드 보안 기본 수준 (k3s pod-security-admission-config-file). 수준을 정하지 않은 네임스페이스에
+//    baseline 위반을 경고(kubectl 에 보임)·감사 로그로만 남기고 막지는 않음 — 이미 도는 앱이 멈추지 않게.
+//    막으려면 네임스페이스마다 enforce 라벨로 (설정 점검 '파드 보안 수준 미설정' 이 알려 줌)
 //  새로 만드는 클러스터는 처음부터 이 값으로 만들고(plan.ts), 이미 만든 클러스터는 관리 작업 harden (care.ts)
 //   암호화는 k3s 문서의 "이미 있는 클러스터에서 켜기" 순서: enable → 설정 넣고 관리 노드 다시 시작 → rotate-keys(기존 Secret 다시 암호화) → 다시 시작 → 상태 확인
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 /** MOAVI 가 고칠 수 있는 CIS 항목 (실패든 확인 필요든) */
-export const HARDEN_ITEMS = ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14"] as const
+export const HARDEN_ITEMS = ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14", "5.2.1"] as const
 export const canHarden = (id: string) => (HARDEN_ITEMS as readonly string[]).includes(id)
 
 const LOGS = "/var/lib/rancher/k3s/server/logs"
 const POLICY = "/var/lib/rancher/k3s/server/moavi-audit.yaml"
+export const PSA_FILE = "/var/lib/rancher/k3s/server/moavi-psa.yaml"
 /** 관리 노드의 API 서버에 더하는 값 */
 export const HARDEN_ARGS = [
   "service-account-extend-token-expiration=false",
@@ -39,15 +43,38 @@ omitStages: ["RequestReceived"]
 rules:
   - level: Metadata
 `
+/** 파드 보안 기본 수준: 막지 않고(privileged) baseline 위반만 경고·감사. 시스템 공간과 MOAVI 점검 공간은 뺌 */
+export const PSA_CONFIG = `apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+  - name: PodSecurity
+    configuration:
+      apiVersion: pod-security.admission.config.k8s.io/v1
+      kind: PodSecurityConfiguration
+      defaults:
+        enforce: privileged
+        enforce-version: latest
+        audit: baseline
+        audit-version: latest
+        warn: baseline
+        warn-version: latest
+      exemptions:
+        usernames: []
+        runtimeClasses: []
+        namespaces: [kube-system, moavi-cis]
+`
 /** k3s 가 뜨기 전에 있어야 하는 파일 (없으면 API 서버가 뜨지 못함) */
 export const AUDIT_FILES = `mkdir -p -m 700 ${LOGS}
 cat > ${POLICY} <<'MOAVI_EOF'
 ${AUDIT_POLICY}MOAVI_EOF
+cat > ${PSA_FILE} <<'MOAVI_EOF'
+${PSA_CONFIG}MOAVI_EOF
 `
 
 const dropIn = `kube-apiserver-arg+:
 ${HARDEN_ARGS.map(a => `  - "${a}"`).join("\n")}
 secrets-encryption: true
+pod-security-admission-config-file: ${PSA_FILE}
 `
 /** 관리 노드마다: 설정을 덧붙이고(다른 설정은 그대로) 다시 시작. 여러 번 해도 같음 */
 export const HARDEN_SCRIPT = `set -euo pipefail

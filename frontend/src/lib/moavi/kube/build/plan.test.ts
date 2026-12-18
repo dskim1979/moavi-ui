@@ -69,7 +69,7 @@ describe("what the nodes get", () => {
   it("workers never see the token that joins a management node", () => {
     const w = nodeConfig(node("w", "worker", "a", 4), "10.0.0.50", tokens, "10.0.0.21")
     expect(yaml.load(w)).toEqual({ server: "https://10.0.0.21:6443", token: tokens.agent, "node-name": "w", "node-ip": "10.0.0.24", "kubelet-arg": expect.arrayContaining(["seccomp-default=true", "pod-max-pids=4096"]) })
-    expect(yaml.load(nodeConfig(three[0], "10.0.0.50", tokens))).toMatchObject({ "cluster-init": true, token: tokens.server, "agent-token": tokens.agent, "tls-san": ["10.0.0.21", "10.0.0.50"], "kube-apiserver-arg": expect.arrayContaining(["service-account-extend-token-expiration=false", "audit-policy-file=/var/lib/rancher/k3s/server/moavi-audit.yaml"]), "secrets-encryption": true })
+    expect(yaml.load(nodeConfig(three[0], "10.0.0.50", tokens))).toMatchObject({ "cluster-init": true, token: tokens.server, "agent-token": tokens.agent, "tls-san": ["10.0.0.21", "10.0.0.50"], "kube-apiserver-arg": expect.arrayContaining(["service-account-extend-token-expiration=false", "audit-policy-file=/var/lib/rancher/k3s/server/moavi-audit.yaml"]), "secrets-encryption": true, "pod-security-admission-config-file": "/var/lib/rancher/k3s/server/moavi-psa.yaml" })
     expect(installScript("server", "x: 1\n", "stable")).toContain("moavi-audit.yaml")
     expect(installScript("worker", "x: 1\n", "stable")).not.toContain("moavi-audit.yaml")
   })

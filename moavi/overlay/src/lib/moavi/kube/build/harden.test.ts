@@ -16,7 +16,8 @@ const heredocs = (s: string) => [...s.matchAll(/<<'MOAVI_EOF'\n([\s\S]*?)MOAVI_E
 describe("security defaults MOAVI puts on the management nodes", () => {
   it("adds to the settings without replacing others, writes the audit policy first, and is valid bash", () => {
     for (const s of [HARDEN_SCRIPT, WORKER_HARDEN_SCRIPT, RESTART_SCRIPT, ENC_STATUS_SCRIPT, ENC_ENABLE_SCRIPT, ENC_ROTATE_SCRIPT]) execFileSync("bash", ["-n"], { input: s })
-    const [policy, dropIn, kubelet] = heredocs(HARDEN_SCRIPT)
+    const [policy, psa, dropIn, kubelet] = heredocs(HARDEN_SCRIPT)
+    expect(yaml.load(psa)).toMatchObject({ kind: "AdmissionConfiguration", plugins: [{ name: "PodSecurity", configuration: { kind: "PodSecurityConfiguration", defaults: { enforce: "privileged", warn: "baseline", audit: "baseline" }, exemptions: { namespaces: ["kube-system", "moavi-cis"] } } }] })
     expect(yaml.load(kubelet)).toEqual({ "kubelet-arg+": KUBELET_ARGS })
     expect(heredocs(WORKER_HARDEN_SCRIPT).map(x => yaml.load(x))).toEqual([{ "kubelet-arg+": KUBELET_ARGS }])
     expect(KUBELET_ARGS).toEqual(expect.arrayContaining(["pod-max-pids=4096", "seccomp-default=true"]))
@@ -25,9 +26,11 @@ describe("security defaults MOAVI puts on the management nodes", () => {
     expect(yaml.load(dropIn)).toEqual({
       "kube-apiserver-arg+": ["service-account-extend-token-expiration=false", "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log", "audit-policy-file=/var/lib/rancher/k3s/server/moavi-audit.yaml", "audit-log-maxage=30", "audit-log-maxbackup=10", "audit-log-maxsize=100"],
       "secrets-encryption": true,
+      "pod-security-admission-config-file": "/var/lib/rancher/k3s/server/moavi-psa.yaml",
     })
     expect(HARDEN_SCRIPT.indexOf("moavi-audit.yaml")).toBeLessThan(HARDEN_SCRIPT.indexOf("systemctl restart k3s"))
     expect(AUDIT_FILES).toContain("mkdir -p -m 700 /var/lib/rancher/k3s/server/logs")
+    expect(AUDIT_FILES).toContain("moavi-psa.yaml")
   })
   it("takes its settings out again when the node does not come back", () => {
     const tail = HARDEN_SCRIPT.slice(HARDEN_SCRIPT.indexOf("systemctl restart k3s"))
@@ -50,7 +53,7 @@ describe("security defaults MOAVI puts on the management nodes", () => {
     expect(encDone({ ...done, match: false })).toBe(false)
   })
   it("offers the items it knows how to fix", () => {
-    for (const id of ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14"]) expect(canHarden(id)).toBe(true)
+    for (const id of ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30", "4.2.12", "4.2.13", "4.2.14", "5.2.1"]) expect(canHarden(id)).toBe(true)
     expect(canHarden("1.2.3")).toBe(false)
   })
 })
