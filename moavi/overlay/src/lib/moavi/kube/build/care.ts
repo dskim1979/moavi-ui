@@ -12,7 +12,7 @@ import { getCluster, rememberChart, targetOf } from "../store"
 import { sendBundle } from "./bundle"
 import { AGENT_SCRIPT, backupScript, LEAVE_SCRIPT, publicPlan, REJOIN_SCRIPT, restoreScript, s3Script, snapshotScript, stepTo, STOP_SCRIPT } from "./care-plan"
 import { DROP, outputs, upgradeScript, type PlanNode } from "./plan"
-import { HARDEN_SCRIPT } from "./harden"
+import { ENC_ENABLE_SCRIPT, ENC_ROTATE_SCRIPT, ENC_STATUS_SCRIPT, encDone, encState, HARDEN_SCRIPT, RESTART_SCRIPT } from "./harden"
 import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_RELEASE, lbAddresses, lbObjects, pingScript } from "./lb"
 import { removeVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
@@ -201,7 +201,30 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
     }
 
     if (job.kind === "harden") {
+      const status = async () => { const o = (await ssh(first, ENC_STATUS_SCRIPT, MIN, "encrypt")).out; return encState(key => outputs(o, key)[0]) }
+      // 이미 다 켜진 클러스터: 감사 로그 등 설정만 다시 쓰고, 암호화 쪽은 건너뜀
+      const already = encDone(await status())
+      await part("enable", () => (already ? Promise.resolve() : ssh(first, ENC_ENABLE_SCRIPT, 2 * MIN, "encrypt")))
       for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, HARDEN_SCRIPT, 5 * MIN, "harden"); await back(n) })
+      await part("rotate", async () => {
+        // 이어서 할 때: 다시 암호화까지 끝났으면 다시 돌리지 않음 (다시 시작 전이라 키 비교는 아직 다를 수 있음)
+        if (already || (await status()).stage === "reencrypt_finished") return
+        await ssh(first, ENC_ROTATE_SCRIPT, 3 * MIN, "encrypt")
+        // 이미 있는 Secret 을 다시 암호화 (초당 5개쯤): 끝날 때까지
+        for (const until = Date.now() + 20 * MIN; ;) {
+          const s = await status()
+          if (s.stage === "reencrypt_finished") return
+          if (takenOver) throw new BuildError("takenOver")
+          if (Date.now() > until) throw new BuildError("encrypt", `stage ${s.stage || "?"}`, first.name)
+          await sleep(10_000)
+        }
+      })
+      // 모든 관리 노드가 새 키로 다시 뜨게
+      for (const n of servers) await part(`again:${n.name}`, async () => { if (already) return; await ssh(n, RESTART_SCRIPT, 5 * MIN, "harden"); await back(n) })
+      await part("check", async () => {
+        const s = await status()
+        if (!encDone(s)) throw new BuildError("encrypt", `${s.enabled ? "Enabled" : "Disabled"} · ${s.stage || "?"} · ${s.match ? "hashes match" : "hashes differ"}`, first.name)
+      })
       await note("done")
     }
 

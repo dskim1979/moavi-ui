@@ -1,22 +1,72 @@
-// MOAVI 쿠버네티스 — CIS 노드 점검에서 실패한 관리 노드 설정을 MOAVI 가 고침 (MOAVI 가 만든 클러스터만)
-//  1.2.30: k3s 의 API 서버는 파드에 넣어 주는 서비스 계정 토큰의 기간을 1년으로 늘려 줌(기본 켜짐) → 끔.
-//          토큰은 정해진 기간(보통 1시간)마다 kubelet 이 새로 받아 넣으므로 요즘 클라이언트는 그대로 동작함
-//  새로 만드는 클러스터는 처음부터 같은 값으로 만들고(plan.ts nodeConfig), 이미 만든 클러스터는 관리 노드를 하나씩 바꿔 다시 시작
+// MOAVI 쿠버네티스 — 관리 노드 보안 기본값 (k3s CIS 강화 지침). MOAVI 가 만든 클러스터만
+//  - 1.2.30: 파드에 넣어 주는 서비스 계정 토큰의 기간을 1년으로 늘려 주는 설정(k3s 기본 켜짐)을 끔
+//           토큰은 정해진 기간(보통 1시간)마다 kubelet 이 새로 받아 넣으므로 요즘 클라이언트는 그대로 동작
+//  - 1.2.16~1.2.19: API 감사 로그 (누가 무엇을 바꿨는지. 메타데이터만 — Secret 내용은 남기지 않음, 100MB × 10개, 30일)
+//  - 1.2.27~1.2.28: etcd 에 저장하는 Secret 암호화 (k3s secrets-encryption, AES-CBC)
+//  새로 만드는 클러스터는 처음부터 이 값으로 만들고(plan.ts), 이미 만든 클러스터는 관리 작업 harden (care.ts)
+//   암호화는 k3s 문서의 "이미 있는 클러스터에서 켜기" 순서: enable → 설정 넣고 관리 노드 다시 시작 → rotate-keys(기존 Secret 다시 암호화) → 다시 시작 → 상태 확인
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-/** MOAVI 가 고칠 수 있는 CIS 항목 */
-export const HARDEN_ITEMS = ["1.2.30"] as const
+/** MOAVI 가 고칠 수 있는 CIS 항목 (실패든 확인 필요든) */
+export const HARDEN_ITEMS = ["1.2.16", "1.2.17", "1.2.18", "1.2.19", "1.2.27", "1.2.28", "1.2.30"] as const
 export const canHarden = (id: string) => (HARDEN_ITEMS as readonly string[]).includes(id)
-/** 관리 노드의 API 서버에 더하는 값 */
-export const HARDEN_ARGS = ["service-account-extend-token-expiration=false"]
 
-/** 다른 설정은 그대로 두고 덧붙임 (k3s 는 config.yaml.d 의 "키+:" 를 앞의 값 뒤에 붙임). 여러 번 해도 같음 */
+const LOGS = "/var/lib/rancher/k3s/server/logs"
+const POLICY = "/var/lib/rancher/k3s/server/moavi-audit.yaml"
+/** 관리 노드의 API 서버에 더하는 값 */
+export const HARDEN_ARGS = [
+  "service-account-extend-token-expiration=false",
+  `audit-log-path=${LOGS}/audit.log`, `audit-policy-file=${POLICY}`, "audit-log-maxage=30", "audit-log-maxbackup=10", "audit-log-maxsize=100",
+]
+/** 감사 정책: 모든 요청을 메타데이터(누가·언제·무엇을)로. 본문은 남기지 않으므로 Secret 값이 로그에 들어가지 않음 */
+export const AUDIT_POLICY = `apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: ["RequestReceived"]
+rules:
+  - level: Metadata
+`
+/** k3s 가 뜨기 전에 있어야 하는 파일 (없으면 API 서버가 뜨지 못함) */
+export const AUDIT_FILES = `mkdir -p -m 700 ${LOGS}
+cat > ${POLICY} <<'MOAVI_EOF'
+${AUDIT_POLICY}MOAVI_EOF
+`
+
+const dropIn = `kube-apiserver-arg+:
+${HARDEN_ARGS.map(a => `  - "${a}"`).join("\n")}
+secrets-encryption: true
+`
+/** 관리 노드마다: 설정을 덧붙이고(다른 설정은 그대로) 다시 시작. 여러 번 해도 같음 */
 export const HARDEN_SCRIPT = `set -euo pipefail
 umask 077
-mkdir -p /etc/rancher/k3s/config.yaml.d
+${AUDIT_FILES}mkdir -p /etc/rancher/k3s/config.yaml.d
 cat > /etc/rancher/k3s/config.yaml.d/moavi-cis.yaml <<'MOAVI_EOF'
-kube-apiserver-arg+:
-${HARDEN_ARGS.map(a => `  - "${a}"`).join("\n")}
-MOAVI_EOF
-systemctl restart k3s
+${dropIn}MOAVI_EOF
+systemctl restart k3s || true
+# API 서버가 다시 뜨는지 봄. 2분 안에 뜨지 않으면 덧붙인 설정을 빼고 되돌림 (클러스터를 멈춘 채 두지 않게)
+for i in $(seq 1 40); do /usr/local/bin/k3s kubectl get --raw /readyz >/dev/null 2>&1 && exit 0; sleep 3; done
+echo "API server did not come back with the MOAVI security settings; they were taken out again" >&2
+rm -f /etc/rancher/k3s/config.yaml.d/moavi-cis.yaml
+systemctl restart k3s || true
+exit 1
 `
+/** 다시 시작만 (다시 암호화한 뒤 모든 관리 노드가 새 키를 읽게) */
+export const RESTART_SCRIPT = "set -euo pipefail\nsystemctl restart k3s\n"
+
+/** 암호화 상태: MOAVI_ENC=Enabled|Disabled, MOAVI_STAGE=start|…|reencrypt_finished, MOAVI_HASH=match|differ */
+export const ENC_STATUS_SCRIPT = `set -uo pipefail
+s=$(/usr/local/bin/k3s secrets-encrypt status 2>&1) || true
+echo "MOAVI_ENC=$(printf '%s\\n' "$s" | sed -n 's/^Encryption Status: *\\([A-Za-z]*\\).*/\\1/p' | head -1)"
+echo "MOAVI_STAGE=$(printf '%s\\n' "$s" | sed -n 's/^Current Rotation Stage: *\\([a-z_]*\\).*/\\1/p' | head -1)"
+if printf '%s\\n' "$s" | grep -q 'All hashes match'; then echo MOAVI_HASH=match; else echo MOAVI_HASH=differ; fi
+`
+/** 첫 관리 노드에서 한 번: 암호화 준비 (설정 파일이 없을 때만) */
+export const ENC_ENABLE_SCRIPT = `set -euo pipefail
+if /usr/local/bin/k3s secrets-encrypt status 2>&1 | grep -q 'no configuration file found'; then /usr/local/bin/k3s secrets-encrypt enable >&2; fi
+`
+/** 첫 관리 노드에서: 새 키로 바꾸고 이미 있는 Secret 을 모두 다시 암호화 (초당 5개쯤) */
+export const ENC_ROTATE_SCRIPT = "set -euo pipefail\n/usr/local/bin/k3s secrets-encrypt rotate-keys >&2\n"
+
+export interface EncState { enabled: boolean; stage: string; match: boolean }
+export const encState = (get: (key: string) => string | undefined): EncState => ({ enabled: get("ENC") === "Enabled", stage: get("STAGE") ?? "", match: get("HASH") === "match" })
+/** 모두 끝남: 켜졌고, 다시 암호화가 끝났고, 모든 관리 노드의 키가 같음 */
+export const encDone = (s: EncState) => s.enabled && s.stage === "reencrypt_finished" && s.match

@@ -3,7 +3,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { z } from "zod"
-import { HARDEN_ARGS } from "./harden"
+import { AUDIT_FILES, HARDEN_ARGS } from "./harden"
 
 export type Role = "server" | "worker"
 export interface PlanNode { name: string; role: Role; host: string; vmid: number; ip: string }
@@ -196,7 +196,7 @@ export function nodeConfig(n: PlanNode, vip: string | null | undefined, tokens: 
   return [
     join ? `server: ${q(`https://${join}:6443`)}` : "cluster-init: true",
     `token: ${q(n.role === "server" ? tokens.server : tokens.agent)}`,
-    ...(n.role === "server" ? [`agent-token: ${q(tokens.agent)}`, "tls-san:", ...sans.map(s => `  - ${q(s)}`), "kube-apiserver-arg:", ...HARDEN_ARGS.map(a => `  - ${q(a)}`)] : []),
+    ...(n.role === "server" ? [`agent-token: ${q(tokens.agent)}`, "tls-san:", ...sans.map(s => `  - ${q(s)}`), "kube-apiserver-arg:", ...HARDEN_ARGS.map(a => `  - ${q(a)}`), "secrets-encryption: true"] : []),
     `node-name: ${q(n.name)}`, `node-ip: ${q(n.ip)}`,
   ].join("\n") + "\n"
 }
@@ -268,7 +268,7 @@ umask 077
 mkdir -p /etc/rancher/k3s
 cat > /etc/rancher/k3s/config.yaml <<'MOAVI_EOF'
 ${config}MOAVI_EOF
-${o.mirror ? registries(o.mirror) : ""}${o.manifest ? `mkdir -p /var/lib/rancher/k3s/server/manifests
+${role === "server" ? AUDIT_FILES : ""}${o.mirror ? registries(o.mirror) : ""}${o.manifest ? `mkdir -p /var/lib/rancher/k3s/server/manifests
 cat > /var/lib/rancher/k3s/server/manifests/moavi-kube-vip.yaml <<'MOAVI_EOF'
 ${o.manifest}MOAVI_EOF
 ` : ""}${install(role, version, !!o.offline, role === "server")}${SAY_VERSION}`
