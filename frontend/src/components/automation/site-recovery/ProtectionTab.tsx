@@ -1098,46 +1098,47 @@ export default function ProtectionTab({
                   </Typography>
                 )}
 
-                {/* Logs */}
-                <Divider sx={{ my: 2 }} />
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                    {t('siteRecovery.protection.recentLogs')}
-                  </Typography>
-                  {logs && logs.length > 0 && (
-                    <Tooltip title={copied ? (en ? 'Copied' : '복사했습니다') : (en ? 'Copy logs' : '기록 복사 (원문)')} arrow>
-                      <IconButton size='small' onClick={copyLogs} sx={{ p: 0.5 }}>
-                        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14 }} />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </Box>
-                {logs && logs.length > 0 ? (
-                  <Box sx={{ maxHeight: { xs: 200, md: '34vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
-                    {/* MOAVI: 엔진 기록을 화면 언어 문장으로 (복사는 원문) */}
-                    {logs.slice(0, 50).map((log, i) => {
-                      const { text, kind } = srActivityText(log.message, en)
-                      const k = log.level === 'error' ? 'fail' : log.level === 'warning' && kind === 'info' ? 'warn' : kind
-                      const st = LOG_STYLE[k]
-                      return (
-                        <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-                          <i className={st.icon} style={{ fontSize: 15, color: st.color, marginTop: 1 }} aria-hidden='true' />
-                          <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: k === 'fail' ? 'error.main' : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
-                          <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(log.created_at).toLocaleString()}>
-                            {new Date(log.created_at).toLocaleTimeString(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' })}
-                          </Typography>
-                        </Box>
-                      )
-                    })}
-                  </Box>
-                ) : (
-                  <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
-                    <MT>No logs available</MT>
-                  </Typography>
-                )}
 
                 </Box>
               </Box>
+            {/* Logs — MOAVI: 아래 전체 폭 */}
+            <Divider sx={{ my: 2 }} />
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+              <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                {t('siteRecovery.protection.recentLogs')}
+              </Typography>
+              {logs && logs.length > 0 && (
+                <Tooltip title={copied ? (en ? 'Copied' : '복사했습니다') : (en ? 'Copy logs' : '기록 복사 (원문)')} arrow>
+                  <IconButton size='small' onClick={copyLogs} sx={{ p: 0.5 }}>
+                    <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+            {logs && logs.length > 0 ? (
+              <Box sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
+                {/* MOAVI: 엔진 기록을 화면 언어 문장으로 (복사는 원문) */}
+                {logs.slice(0, 50).map((log, i) => {
+                  const { text, kind } = srActivityText(log.message, en)
+                  const k = log.level === 'error' ? 'fail' : log.level === 'warning' && kind === 'info' ? 'warn' : kind
+                  const st = LOG_STYLE[k]
+                  return (
+                    <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                      <i className={st.icon} style={{ fontSize: 15, color: st.color, marginTop: 1 }} aria-hidden='true' />
+                      <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: k === 'fail' ? 'error.main' : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
+                      <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(log.created_at).toLocaleString()}>
+                        {new Date(log.created_at).toLocaleTimeString(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                      </Typography>
+                    </Box>
+                  )
+                })}
+              </Box>
+            ) : (
+              <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
+                <MT>No logs available</MT>
+              </Typography>
+            )}
+
             </Box>
           </>
         )}

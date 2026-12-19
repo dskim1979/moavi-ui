@@ -105,6 +105,7 @@ function srmJob(r: ReplicaSummary, raw: any, storageType: string) {
   const status = r.failover ? 'failed_over'
     : (r.rpo.reason === 'error' || r.currentStep === 'replica_retry') ? 'error'
     : running ? 'syncing'
+    : r.paused ? 'paused'
     : !r.hasCopy ? 'pending'
     : 'synced'
   return {

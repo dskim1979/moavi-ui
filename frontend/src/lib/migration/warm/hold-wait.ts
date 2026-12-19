@@ -131,6 +131,8 @@ export async function awaitNextHoldPass(jobId: string, config: HoldConfig, pass?
     const row = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
     // MOAVI: 복제의 '지금 복제' — 이 대기가 시작된 뒤 눌렸으면 기다리지 않음 (30초 안에 다음 패스)
     if (Date.parse(String(row.replicaSyncNowAt || "")) > holdStarted) return 0
+    // MOAVI: 복제 일시 중지 — 재개할 때까지 다음 회차를 미룸 (대기 중에 다시 읽으므로 재개하면 예약대로)
+    if (row.replica === true && row.replicaPausedAt) return 7 * 86400
     // MOAVI: 복제 예약(매일 02:00 등) — 이 대기가 시작된 때부터 다음 예약 시각까지
     const schedule = row.replica === true ? parseReplicaSchedule(row.replicaSchedule) : null
     if (schedule) {

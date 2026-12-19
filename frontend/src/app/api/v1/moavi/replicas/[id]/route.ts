@@ -58,6 +58,20 @@ async function handlePost(req: Request, { params }: { params: Promise<{ id: stri
       await audit('update', { what: 'sync now' })
       return NextResponse.json({ data: { state: running ? 'requested' : 'started' } })
     }
+    // MOAVI: 일시 중지 · 재개 — 다음 예약 복제를 건너뜀 (지금 복사 중인 회차는 끝까지, '지금 복제' 는 멈춘 채로도 됨)
+    case 'pause': {
+      if (c.replicaPausedAt) return NextResponse.json({ data: { state: 'paused' } })
+      await prisma.migrationJob.update({ where: { id }, data: { config: { ...c, replicaPausedAt: new Date().toISOString() } } })
+      await audit('suspend', { what: 'pause replica' })
+      return NextResponse.json({ data: { state: 'paused' } })
+    }
+    case 'resume': {
+      if (!c.replicaPausedAt) return NextResponse.json({ data: { state: 'resumed' } })
+      const { replicaPausedAt: _p, ...rest } = c
+      await prisma.migrationJob.update({ where: { id }, data: { config: rest } })
+      await audit('resume', { what: 'resume replica' })
+      return NextResponse.json({ data: { state: 'resumed' } })
+    }
     case 'failover': {
       if (!hasReplicaCopy(c)) return NextResponse.json({ error: 'No finished copy to start yet' }, { status: 409 })
       const networkDown = body.networkDown !== false
