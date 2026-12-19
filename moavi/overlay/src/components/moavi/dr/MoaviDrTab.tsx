@@ -8,7 +8,7 @@
 //  자료: GET/POST /api/v1/moavi/dr
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useEffect, useMemo, useState, type ComponentProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 
 import useSWR from 'swr'
 import {
@@ -1473,7 +1473,13 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: 
   const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[] }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
   // 위쪽 '+ 복제 작업 생성' (사이트 복구 머리의 버튼) — 누를 때마다 숫자가 늘어 새 작업 창을 엶
-  useEffect(() => { if (newJobSignal > 0) setGroupEdit({ open: true, group: null }) }, [newJobSignal])
+  //  이 화면이 다시 그려질 때(다른 묶음에 갔다 오면) 이미 지난 숫자로는 열지 않음: 그려진 뒤에 늘어난 것만
+  const seenNewJob = useRef(newJobSignal)
+  useEffect(() => {
+    if (newJobSignal === seenNewJob.current) return
+    seenNewJob.current = newJobSignal
+    setGroupEdit({ open: true, group: null })
+  }, [newJobSignal])
   const [promote, setPromote] = useState<Test | null>(null)
   const [report, setReport] = useState<string | null>(null)
   const [logOf, setLogOf] = useState<string | null>(null)

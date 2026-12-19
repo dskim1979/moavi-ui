@@ -52,6 +52,13 @@ function stub() {
 // newJob: 사이트 복구 머리의 '+ 복제 작업 생성' 을 누른 것처럼
 const wrap = (view?: any, newJob = 0) => <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab view={view} newJobSignal={newJob} /></SWRConfig>
 
+/** 위쪽 '+ 복제 작업 생성' 을 누른 것처럼: 0 으로 그린 뒤 1 로 */
+function openNewJob() {
+  const r = renderWithProviders(wrap('jobs', 0))
+  r.rerender(wrap('jobs', 1))
+  return r
+}
+
 describe('MoaviDrTab', () => {
   it('shows groups, test VMs and drills, and opens the drill report', async () => {
     stub()
@@ -96,7 +103,7 @@ describe('MoaviDrTab', () => {
 
   it('in a replication job: picks a source hypervisor and VM, then asks for the target', async () => {
     stub()
-    renderWithProviders(wrap('jobs', 1))
+    openNewJob()
     fireEvent.click(await screen.findByTestId('dr-group-addnew'))
     const src = await screen.findByTestId('dr-src')
     fireEvent.change(src, { target: { value: 'vc1' } })
@@ -158,7 +165,7 @@ describe('MoaviDrTab', () => {
 
   it('protects several VMs at once with the same replica settings', async () => {
     stub()
-    renderWithProviders(wrap('jobs', 1))
+    openNewJob()
     fireEvent.click(await screen.findByTestId('dr-group-addnew'))
     fireEvent.change(await screen.findByTestId('dr-src'), { target: { value: 'vc1' } })
     await screen.findAllByTestId('dr-vm')
@@ -172,7 +179,7 @@ describe('MoaviDrTab', () => {
   it('adds several replicated VMs to a group in one go', async () => {
     stub()
     data.replicas = [replica, { ...replica, id: 'r2', name: 'web-01', sourceVmId: 'vm-7' }, { ...replica, id: 'r3', name: 'app-01', sourceVmId: 'vm-8' }] as any
-    renderWithProviders(wrap('jobs', 1))
+    openNewJob()
     fireEvent.click(await screen.findByTestId('dr-group-pick'))
     fireEvent.click(screen.getByRole('button', { name: /^(모두|All)$/ }))
     fireEvent.click(screen.getByTestId('dr-group-pick-add'))
@@ -294,7 +301,7 @@ describe('MoaviDrTab', () => {
 
   it('new job: wizard starts with VMs (policy daily 02:00 by default); a new VM asks only for the target, using the job policy', async () => {
     stub()
-    renderWithProviders(wrap('jobs', 1))
+    openNewJob()
     const dlg = await screen.findByRole('dialog')
     // 7단계 마법사 — 첫 단계는 VM · 순서, 다음은 이름과 VM 이 있어야
     expect(within(dlg).getAllByTestId(/^dr-wz-step-/)).toHaveLength(7)
@@ -425,5 +432,12 @@ describe('MoaviDrTab', () => {
     fireEvent.click(screen.getByTestId('dr-recover-g1'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     data.replicas = keep
+  })
+
+  it('coming back to this group does not reopen the new job window (only a press after it is drawn opens it)', async () => {
+    stub()
+    renderWithProviders(wrap('jobs', 3))
+    await screen.findByTestId('dr-job-card-g1')
+    expect(screen.queryByText(/복제 작업 만들기 —|New replication job —/)).toBeNull()
   })
 })
