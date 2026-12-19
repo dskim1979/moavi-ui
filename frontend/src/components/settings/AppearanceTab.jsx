@@ -1,35 +1,23 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
-  Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
   Collapse,
-  Divider,
-  FormControl,
-  FormControlLabel,
-  Grid,
-  IconButton,
-  InputLabel,
   MenuItem,
-  Select,
   Slider,
-  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
-  alpha,
-  useTheme
+  alpha
 } from '@mui/material'
 
 import { useSettings } from '@core/hooks/useSettings'
-import { LogoIcon } from '@components/layout/shared/Logo'
+import { SettingActionBar, SettingColumns, SettingRow, SettingSection, SmallSelect, SwitchRow } from '@/components/moavi/SettingLayout' // MOAVI: 두 칸 배치
 import globalThemesConfig, {
   themeCategories,
   densityConfig,
@@ -41,75 +29,24 @@ import { INVENTORY_TAG_STYLE_OPTIONS, DEFAULT_INVENTORY_TAG_STYLE } from '@confi
 import BasemapCard from '@components/settings/BasemapCard'
 import { tagColorFallback } from '@/contexts/TagColorContext'
 
-/* ==================== Theme Preview Card ==================== */
+/* ==================== Theme Button ==================== */
 
-function ThemePreviewCard({ themeConfig, selected, onSelect, t }) {
-  const muiTheme = useTheme()
-  const isSelected = selected === themeConfig.id
-  const styles = themeConfig.styles
-
+// MOAVI: 큰 미리보기 카드 대신 작은 단추 — 누르면 화면 전체가 바로 바뀌므로 그것이 미리보기
+function ThemeButton({ themeConfig, selected, onSelect, title }) {
   return (
-    <Card
+    <Button
+      size='small'
       variant='outlined'
+      color={selected ? 'primary' : 'secondary'}
+      aria-pressed={selected}
+      title={title}
       onClick={() => onSelect(themeConfig.id)}
-      sx={{
-        cursor: 'pointer',
-        position: 'relative',
-        transition: 'all 0.25s ease-in-out',
-        border: isSelected ? '2px solid' : '1px solid',
-        borderColor: isSelected ? 'primary.main' : 'divider',
-        backgroundColor: isSelected ? alpha(muiTheme.palette.primary.main, 0.04) : 'background.paper',
-        overflow: 'hidden',
-        '&:hover': {
-          borderColor: 'primary.main',
-          transform: 'translateY(-2px)',
-          boxShadow: `0 8px 24px ${alpha(muiTheme.palette.primary.main, 0.2)}`
-        }
-      }}
+      startIcon={<Box component='span' sx={{ width: 12, height: 12, borderRadius: '50%', border: 1, borderColor: 'divider', bgcolor: themeConfig.preview.accent }} />}
+      endIcon={selected ? <i className='ri-check-line' /> : undefined}
+      sx={{ textTransform: 'none', color: 'text.primary', ...(selected && { bgcolor: t => alpha(t.palette.primary.main, 0.08) }) }}
     >
-      {isSelected && (
-        <Box sx={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: '50%', backgroundColor: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
-          <i className='ri-check-line' style={{ color: 'var(--mui-palette-primary-contrastText)', fontSize: 12 }} />
-        </Box>
-      )}
-
-      <Box sx={{ height: 80, background: themeConfig.preview.cardBg, position: 'relative', p: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        <Box sx={{ flex: 1, borderRadius: `${styles.card.borderRadius}px`, background: styles.card.background === 'var(--mui-palette-background-paper)' ? 'rgba(255,255,255,0.1)' : styles.card.background, backdropFilter: styles.card.backdropFilter !== 'none' ? styles.card.backdropFilter : undefined, border: styles.card.border !== 'none' ? styles.card.border : '1px solid rgba(255,255,255,0.1)', boxShadow: styles.card.boxShadow, p: 0.75, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
-            <Box sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: themeConfig.preview.accent }} />
-            <Box sx={{ height: 4, flex: 1, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 1 }} />
-          </Box>
-          <Box sx={{ height: 3, width: '80%', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 1 }} />
-          <Box sx={{ height: 3, width: '60%', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 1 }} />
-        </Box>
-
-        <Box sx={{ display: 'flex', gap: 0.75 }}>
-          <Box sx={{ height: 16, px: 1, borderRadius: `${styles.button.borderRadius}px`, backgroundColor: themeConfig.preview.accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Typography sx={{ fontSize: 7, color: '#fff', fontWeight: styles.button.fontWeight, textTransform: styles.button.textTransform }}>Button</Typography>
-          </Box>
-          <Box sx={{ height: 16, px: 1, borderRadius: `${styles.button.borderRadius}px`, border: `1px solid ${themeConfig.preview.accent}`, display: 'flex', alignItems: 'center' }}>
-            <Typography sx={{ fontSize: 7, color: themeConfig.preview.accent, fontWeight: styles.button.fontWeight, textTransform: styles.button.textTransform }}>Outlined</Typography>
-          </Box>
-        </Box>
-      </Box>
-
-      <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ width: 28, height: 28, borderRadius: 1.5, backgroundColor: alpha(themeConfig.preview.accent, 0.15), display: 'flex', alignItems: 'center', justifyContent: 'center', color: themeConfig.preview.accent, flexShrink: 0 }}>
-            {themeConfig.icon === 'proxcenter-logo' ? (
-              <Box sx={{ color: muiTheme.palette.text.primary, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <LogoIcon size={16} accentColor={themeConfig.preview.accent} />
-              </Box>
-            ) : (
-              <i className={themeConfig.icon} style={{ fontSize: 15 }} />
-            )}
-          </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant='body2' fontWeight={600} noWrap>{themeConfig.name}</Typography>
-          </Box>
-        </Box>
-      </CardContent>
-    </Card>
+      {themeConfig.name}
+    </Button>
   )
 }
 
@@ -152,8 +89,8 @@ function TagStylePreview({ shape }) {
 /* ==================== Main AppearanceTab Component ==================== */
 
 export default function AppearanceTab() {
-  const theme = useTheme()
   const t = useTranslations()
+  const en = useLocale() === 'en'
   const { settings, updateSettings, resetSettings } = useSettings()
   const [message, setMessage] = useState(null)
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -190,10 +127,6 @@ return globalThemesConfig.filter(t => t.category === selectedCategory)
     if (newLayout !== null) updateSettings({ layout: newLayout })
   }
 
-  const handleSemiDarkChange = (e) => {
-    updateSettings({ semiDark: e.target.checked })
-  }
-
   const handleLightBackgroundChange = (bgId) => {
     updateSettings({ lightBackground: bgId })
     showMessage('success', t('settings.savedSuccess'))
@@ -226,320 +159,177 @@ return globalThemesConfig.filter(t => t.category === selectedCategory)
     showMessage('info', t('common.reset'))
   }
 
+  const saved = () => showMessage('success', t('settings.savedSuccess'))
+  const groupSx = { '& .MuiToggleButton-root': { py: 0.75, px: 2.5, gap: 1, textTransform: 'none', whiteSpace: 'nowrap' } }
+
   return (
-    <Box>
-      <Typography variant='body2' sx={{ color: 'text.secondary', mb: 3 }}>
-        {t('settings.appearanceDesc')}
-      </Typography>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} data-testid='appearance-settings'>
+      <SettingColumns>
+        {/* 화면 */}
+        <SettingSection icon='ri-contrast-2-line' title={en ? 'Screen' : '화면'}>
+          <SettingRow label={t('settings.displayMode')} help={t('settings.systemModeDesc')}>
+            <ToggleButtonGroup value={settings.mode} exclusive onChange={handleModeChange} size='small' sx={groupSx}>
+              <ToggleButton value='light'><i className='ri-sun-line' />{t('settings.light')}</ToggleButton>
+              <ToggleButton value='dark'><i className='ri-moon-line' />{t('settings.dark')}</ToggleButton>
+              <ToggleButton value='system'><i className='ri-computer-line' />{t('settings.system')}</ToggleButton>
+            </ToggleButtonGroup>
+          </SettingRow>
 
-      {message && <Alert severity={message.type} sx={{ mb: 3 }} onClose={() => setMessage(null)}>{message.text}</Alert>}
+          <SettingRow label={t('settings.backgroundTint')} hint={t('settings.lightModeOnly')} help={t('settings.backgroundTintDesc')}>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {lightBackgroundConfig.map(bg => {
+                const isSelected = (settings.lightBackground || 'neutral') === bg.id
 
-      {/* Section: Mode d'affichage */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-contrast-2-line' style={{ color: theme.palette.primary.main }} />
-            {t('settings.displayMode')}
-          </Typography>
+                return (
+                  <Box
+                    key={bg.id} component='button' type='button' title={t(bg.nameKey)} aria-label={t(bg.nameKey)} aria-pressed={isSelected}
+                    onClick={() => handleLightBackgroundChange(bg.id)}
+                    sx={{
+                      width: 30, height: 30, p: 0, cursor: 'pointer', position: 'relative', borderRadius: 1, border: '2px solid',
+                      borderColor: isSelected ? 'primary.main' : 'divider', backgroundColor: bg.preview.bg, '&:hover': { borderColor: 'primary.main' }
+                    }}
+                  >
+                    <Box component='span' sx={{ position: 'absolute', inset: '7px 5px 5px', backgroundColor: bg.preview.card, borderRadius: 0.5, boxShadow: '0 1px 3px rgba(0,0,0,0.2)' }} />
+                  </Box>
+                )
+              })}
+            </Box>
+          </SettingRow>
 
-          <ToggleButtonGroup value={settings.mode} exclusive onChange={handleModeChange} sx={{ mb: 1 }}>
-            <ToggleButton value='light' sx={{ px: 3 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-sun-line' /><span>{t('settings.light')}</span></Box></ToggleButton>
-            <ToggleButton value='dark' sx={{ px: 3 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-moon-line' /><span>{t('settings.dark')}</span></Box></ToggleButton>
-            <ToggleButton value='system' sx={{ px: 3 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-computer-line' /><span>{t('settings.system')}</span></Box></ToggleButton>
-          </ToggleButtonGroup>
+          <SettingRow label={t('settings.sidebarMenu')}>
+            <ToggleButtonGroup value={settings.layout} exclusive onChange={handleLayoutChange} size='small' sx={groupSx}>
+              <ToggleButton value='vertical'><i className='ri-layout-left-line' />{t('settings.expanded')}</ToggleButton>
+              <ToggleButton value='collapsed'><i className='ri-layout-left-2-line' />{t('settings.collapsed')}</ToggleButton>
+              {/* MOAVI: 가로 레이아웃 제외 */}
+            </ToggleButtonGroup>
+          </SettingRow>
 
-          <Typography variant='caption' color='text.secondary'>{t('settings.systemModeDesc')}</Typography>
-        </CardContent>
-      </Card>
+          <SwitchRow label={t('settings.semiDarkMenu')} help={t('settings.semiDarkMenuDesc')}
+            checked={settings.semiDark || false} onChange={v => updateSettings({ semiDark: v })} />
+        </SettingSection>
 
-      {/* Section: Data Refresh */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-refresh-line' style={{ color: theme.palette.primary.main }} />
-            {t('settings.dataRefresh')}
-          </Typography>
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 2 }}>{t('settings.dataRefreshDescription')}</Typography>
-
-          <FormControl size='small' sx={{ minWidth: 200 }}>
-            <InputLabel>{t('settings.dataRefresh')}</InputLabel>
-            <Select
-              value={settings.refreshInterval ?? 30}
-              label={t('settings.dataRefresh')}
-              onChange={(e) => {
-                updateSettings({ refreshInterval: e.target.value })
-                showMessage('success', t('settings.savedSuccess'))
-              }}
-            >
+        {/* 데이터 표시 */}
+        <SettingSection icon='ri-refresh-line' title={en ? 'Data display' : '데이터 표시'}>
+          <SettingRow label={t('settings.dataRefresh')} help={t('settings.dataRefreshDescription')}>
+            <SmallSelect label={t('settings.dataRefresh')} width={180} value={settings.refreshInterval ?? 30}
+              onChange={v => { updateSettings({ refreshInterval: v }); saved() }}>
               <MenuItem value={5}>5s</MenuItem>
               <MenuItem value={10}>10s</MenuItem>
               <MenuItem value={30}>30s {t('settings.refreshDefault')}</MenuItem>
               <MenuItem value={60}>1 min</MenuItem>
               <MenuItem value={300}>5 min</MenuItem>
               <MenuItem value={0}>{t('settings.refreshOff')}</MenuItem>
-            </Select>
-          </FormControl>
-        </CardContent>
-      </Card>
+            </SmallSelect>
+          </SettingRow>
 
-      {/* Section: Tags de l'inventaire */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-price-tag-3-line' style={{ color: theme.palette.primary.main }} />
-            {t('settings.inventoryTagStyle.title')}
-          </Typography>
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 2 }}>{t('settings.inventoryTagStyle.desc')}</Typography>
-
-          <ToggleButtonGroup
-            value={settings.inventoryTagStyle || DEFAULT_INVENTORY_TAG_STYLE}
-            exclusive
-            onChange={handleInventoryTagStyleChange}
-            sx={{ flexWrap: 'wrap' }}
-          >
-            {INVENTORY_TAG_STYLE_OPTIONS.map(option => (
-              <ToggleButton key={option.id} value={option.id} sx={{ px: 2.5, flexDirection: 'column', gap: 0.75 }}>
-                <TagStylePreview shape={option.id} />
-                <span>{t(option.labelKey)}</span>
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1.5 }}>{t('settings.inventoryTagStyle.autoHint')}</Typography>
-        </CardContent>
-      </Card>
-
-      {/* Section: Teinte du fond */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-drop-line' style={{ color: theme.palette.primary.main }} />
-            {t('settings.backgroundTint')}
-            <Chip label={t('settings.lightModeOnly')} size='small' sx={{ ml: 1, height: 20, fontSize: 10 }} />
-          </Typography>
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 2 }}>{t('settings.backgroundTintDesc')}</Typography>
-
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-            {lightBackgroundConfig.map((bg) => {
-              const isSelected = (settings.lightBackground || 'neutral') === bg.id
-
-              
-return (
-                <Box key={bg.id} onClick={() => handleLightBackgroundChange(bg.id)} sx={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, p: 1, borderRadius: 2, border: '2px solid', borderColor: isSelected ? 'primary.main' : 'transparent', backgroundColor: isSelected ? alpha(theme.palette.primary.main, 0.04) : 'transparent', transition: 'all 0.2s', '&:hover': { backgroundColor: alpha(theme.palette.primary.main, 0.08) } }}>
-                  <Box sx={{ width: 48, height: 48, borderRadius: 2, border: '1px solid', borderColor: 'divider', overflow: 'hidden', position: 'relative', boxShadow: isSelected ? `0 0 0 2px ${theme.palette.primary.main}` : 'none' }}>
-                    <Box sx={{ position: 'absolute', inset: 0, backgroundColor: bg.preview.bg }} />
-                    <Box sx={{ position: 'absolute', top: 8, left: 6, right: 6, bottom: 4, backgroundColor: bg.preview.card, borderRadius: 0.5, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} />
-                  </Box>
-                  <Typography variant='caption' fontWeight={isSelected ? 600 : 400} color={isSelected ? 'primary.main' : 'text.secondary'} sx={{ fontSize: 11 }}>{t(bg.nameKey)}</Typography>
-                </Box>
-              )
-            })}
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Section: Style visuel */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
-            <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className='ri-palette-line' style={{ color: theme.palette.primary.main }} />
-              {t('settings.visualStyle')}
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-              {themeCategories.map((cat) => (
-                <Chip key={cat.id} label={t(cat.nameKey)} size='small' variant={selectedCategory === cat.id ? 'filled' : 'outlined'} color={selectedCategory === cat.id ? 'primary' : 'default'} onClick={() => setSelectedCategory(cat.id)} sx={{ cursor: 'pointer' }} />
+          <SettingRow label={t('settings.inventoryTagStyle.title')} help={`${t('settings.inventoryTagStyle.desc')} ${t('settings.inventoryTagStyle.autoHint')}`}>
+            <ToggleButtonGroup
+              value={settings.inventoryTagStyle || DEFAULT_INVENTORY_TAG_STYLE}
+              exclusive
+              onChange={handleInventoryTagStyleChange}
+              size='small'
+              sx={{ ...groupSx, '& .MuiToggleButton-root': { ...groupSx['& .MuiToggleButton-root'], px: 1.5, flexDirection: 'column', gap: 0 } }}
+            >
+              {INVENTORY_TAG_STYLE_OPTIONS.map(option => (
+                <ToggleButton key={option.id} value={option.id}>
+                  <TagStylePreview shape={option.id} />
+                  <span>{t(option.labelKey)}</span>
+                </ToggleButton>
               ))}
-            </Box>
-          </Box>
+            </ToggleButtonGroup>
+          </SettingRow>
 
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 3 }}>{t('settings.visualStyleDesc')}</Typography>
+          {/* Fond de carte (issue #960), enregistré à part */}
+          <BasemapCard />
 
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-            {filteredThemes.map((themeConf) => (
-              <Box key={themeConf.id} sx={{ width: 180, flexShrink: 0 }}>
-                <ThemePreviewCard themeConfig={themeConf} selected={settings.globalTheme || 'default'} onSelect={handleGlobalThemeChange} t={t} />
-              </Box>
+          <SettingRow label={t('settings.advancedCustomization')}>
+            <Button
+              size='small' color='secondary' aria-expanded={showAdvanced} onClick={() => setShowAdvanced(!showAdvanced)}
+              endIcon={<i className={showAdvanced ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} />}
+            >
+              {showAdvanced ? (en ? 'Collapse' : '접기') : (en ? 'Expand' : '펼치기')}
+            </Button>
+          </SettingRow>
+          <Collapse in={showAdvanced} unmountOnExit>
+              <SettingRow label={t('settings.fontSize')} labelWidth={150}>
+                <Box sx={{ flex: 1, px: 2 }}>
+                  <Slider
+                    size='small' aria-label={t('settings.fontSize')} value={settings.fontSize ?? 14} onChange={(e, v) => updateSettings({ fontSize: v })}
+                    min={12} max={18} step={1} marks={[{ value: 12 }, { value: 14 }, { value: 16 }, { value: 18 }]}
+                    valueLabelDisplay='auto' valueLabelFormat={v => `${v}px`} sx={{ display: 'block', my: 1 }}
+                  />
+                </Box>
+                <Typography variant='caption' color='text.secondary' sx={{ width: 40, textAlign: 'right' }}>{settings.fontSize ?? 14}px</Typography>
+              </SettingRow>
+              <SettingRow label={t('settings.uiScale')} help={t('settings.uiScaleDesc')} labelWidth={150}>
+                <Box sx={{ flex: 1, px: 2 }}>
+                  <Slider
+                    size='small' aria-label={t('settings.uiScale')} value={settings.uiScale ?? 100} onChange={(e, v) => updateSettings({ uiScale: v })}
+                    min={80} max={120} step={5} marks={[{ value: 80 }, { value: 100 }, { value: 120 }]}
+                    valueLabelDisplay='auto' valueLabelFormat={v => `${v}%`} sx={{ display: 'block', my: 1 }}
+                  />
+                </Box>
+                <Typography variant='caption' color='text.secondary' sx={{ width: 40, textAlign: 'right' }}>{settings.uiScale ?? 100}%</Typography>
+              </SettingRow>
+              <SettingRow label={t('settings.interfaceDensity')} help={t(densityConfig[settings.density || 'comfortable']?.descriptionKey)}>
+                <ToggleButtonGroup value={settings.density || 'comfortable'} exclusive onChange={handleDensityChange} size='small' sx={groupSx}>
+                  {Object.entries(densityConfig).map(([key, config]) => <ToggleButton key={key} value={key}>{t(config.labelKey)}</ToggleButton>)}
+                </ToggleButtonGroup>
+              </SettingRow>
+              <SettingRow label={t('settings.borderRadiusGlobal')} labelWidth={150}>
+                <Box sx={{ flex: 1, px: 2 }}>
+                  <Slider
+                    size='small' aria-label={t('settings.borderRadiusGlobal')} value={settings.customBorderRadius ?? currentThemeConfig.styles.card.borderRadius} onChange={handleCustomBorderRadiusChange}
+                    min={0} max={24} step={1} marks={borderRadiusPresets.map(p => ({ value: p.value }))}
+                    valueLabelDisplay='auto' valueLabelFormat={v => `${v}px`} sx={{ display: 'block', my: 1 }}
+                  />
+                </Box>
+                <Typography variant='caption' color='text.secondary' sx={{ width: 40, textAlign: 'right' }}>{settings.customBorderRadius ?? currentThemeConfig.styles.card.borderRadius}px</Typography>
+              </SettingRow>
+              {/* Blur intensity (for Glassmorphism) */}
+              {settings.globalTheme === 'glassmorphism' && (
+              <SettingRow label={t('settings.blurIntensity')} help={t('settings.blurIntensityDesc')} labelWidth={150}>
+                <Box sx={{ flex: 1, px: 2 }}>
+                  <Slider
+                    size='small' aria-label={t('settings.blurIntensity')} value={settings.blurIntensity ?? 12} onChange={handleBlurIntensityChange}
+                    min={0} max={24} step={1} marks={[{ value: 0 }, { value: 12 }, { value: 24 }]}
+                    valueLabelDisplay='auto' valueLabelFormat={v => `${v}px`} sx={{ display: 'block', my: 1 }}
+                  />
+                </Box>
+                <Typography variant='caption' color='text.secondary' sx={{ width: 40, textAlign: 'right' }}>{settings.blurIntensity ?? 12}px</Typography>
+              </SettingRow>
+              )}
+          </Collapse>
+        </SettingSection>
+      </SettingColumns>
+
+      {/* 비주얼 스타일 */}
+      <SettingSection
+        icon='ri-palette-line' title={t('settings.visualStyle')} desc={t('settings.visualStyleDesc')}
+        action={
+          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+            {themeCategories.map(cat => (
+              <Chip key={cat.id} label={t(cat.nameKey)} size='small' variant={selectedCategory === cat.id ? 'filled' : 'outlined'} color={selectedCategory === cat.id ? 'primary' : 'default'} onClick={() => setSelectedCategory(cat.id)} />
             ))}
           </Box>
-        </CardContent>
-      </Card>
+        }
+      >
+        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', px: 3, py: 1.5 }}>
+          {filteredThemes.map(conf => (
+            <ThemeButton key={conf.id} themeConfig={conf} title={t(conf.descriptionKey)} selected={(settings.globalTheme || 'default') === conf.id} onSelect={handleGlobalThemeChange} />
+          ))}
+        </Box>
+      </SettingSection>
 
-      {/* Section: Advanced Customization */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }} onClick={() => setShowAdvanced(!showAdvanced)}>
-            <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className='ri-settings-4-line' style={{ color: theme.palette.primary.main }} />
-              {t('settings.advancedCustomization')}
-            </Typography>
-            <IconButton size='small'><i className={showAdvanced ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} /></IconButton>
-          </Box>
-
-          <Collapse in={showAdvanced}>
-            <Box sx={{ mt: 3 }}>
-              {/* Taille de police */}
-              <Box sx={{ mb: 3 }}>
-                <Typography variant='body2' fontWeight={500} sx={{ mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <i className='ri-font-size' style={{ fontSize: 16 }} />
-                  {t('settings.fontSize')}
-                </Typography>
-                <Box sx={{ px: 1 }}>
-                  <Slider 
-                    value={settings.fontSize ?? 14} 
-                    onChange={(e, v) => updateSettings({ fontSize: v })} 
-                    min={12} 
-                    max={18} 
-                    step={1} 
-                    marks={[
-                      { value: 12, label: '12' },
-                      { value: 14, label: '14' },
-                      { value: 16, label: '16' },
-                      { value: 18, label: '18' }
-                    ]} 
-                    valueLabelDisplay='auto' 
-                    valueLabelFormat={(v) => `${v}px`} 
-                  />
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
-                  <Typography variant='caption' color='text.secondary'>{t('settings.fontSizeSmall')}</Typography>
-                  <Typography variant='caption' color='text.secondary'>{t('settings.fontSizeLarge')}</Typography>
-                </Box>
-              </Box>
-
-              <Divider sx={{ my: 2 }} />
-
-              {/* UI Scale */}
-              <Box sx={{ mb: 3 }}>
-                <Typography variant='body2' fontWeight={500} sx={{ mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <i className='ri-aspect-ratio-line' style={{ fontSize: 16 }} />
-                  {t('settings.uiScale')}
-                </Typography>
-                <Box sx={{ px: 1 }}>
-                  <Slider 
-                    value={settings.uiScale ?? 100} 
-                    onChange={(e, v) => updateSettings({ uiScale: v })} 
-                    min={80} 
-                    max={120} 
-                    step={5} 
-                    marks={[
-                      { value: 80, label: '80%' },
-                      { value: 100, label: '100%' },
-                      { value: 120, label: '120%' }
-                    ]} 
-                    valueLabelDisplay='auto' 
-                    valueLabelFormat={(v) => `${v}%`} 
-                  />
-                </Box>
-                <Typography variant='caption' color='text.secondary'>{t('settings.uiScaleDesc')}</Typography>
-              </Box>
-
-              <Divider sx={{ my: 2 }} />
-
-              {/* Density */}
-              <Box sx={{ mb: 3 }}>
-                <Typography variant='body2' fontWeight={500} sx={{ mb: 1.5 }}>{t('settings.interfaceDensity')}</Typography>
-                <ToggleButtonGroup value={settings.density || 'comfortable'} exclusive onChange={handleDensityChange} size='small'>
-                  {Object.entries(densityConfig).map(([key, config]) => (
-                    <ToggleButton key={key} value={key} sx={{ px: 2 }}>
-                      <Typography variant='caption' fontWeight={500}>{t(config.labelKey)}</Typography>
-                    </ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{t(densityConfig[settings.density || 'comfortable']?.descriptionKey)}</Typography>
-              </Box>
-
-              <Divider sx={{ my: 2 }} />
-
-              {/* Border radius */}
-              <Box sx={{ mb: 3 }}>
-                <Typography variant='body2' fontWeight={500} sx={{ mb: 1.5 }}>{t('settings.borderRadiusGlobal')}</Typography>
-                <Box sx={{ px: 1 }}>
-                  <Slider 
-                    value={settings.customBorderRadius ?? currentThemeConfig.styles.card.borderRadius} 
-                    onChange={handleCustomBorderRadiusChange} 
-                    min={0} 
-                    max={24} 
-                    step={1} 
-                    marks={borderRadiusPresets.map(p => ({ value: p.value, label: p.value === 0 || p.value === 24 ? `${p.value}px` : '' }))} 
-                    valueLabelDisplay='auto' 
-                    valueLabelFormat={(v) => `${v}px`} 
-                  />
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
-                  <Typography variant='caption' color='text.secondary'>{t('settings.borderRadiusSquare')}</Typography>
-                  <Typography variant='caption' color='text.secondary'>{t('settings.borderRadiusRounded')}</Typography>
-                </Box>
-              </Box>
-
-              {/* Blur intensity (for Glassmorphism) */}
-              {(settings.globalTheme === 'glassmorphism') && (
-                <>
-                  <Divider sx={{ my: 2 }} />
-                  <Box sx={{ mb: 3 }}>
-                    {/* component='div': body2 renders a <p>, which cannot legally hold the
-                        Chip's <div>. The browser closes the paragraph early and the markup
-                        stops matching what the server sent, which React reports as a
-                        hydration error. */}
-                    <Typography variant='body2' component='div' fontWeight={500} sx={{ mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-                      {t('settings.blurIntensity')}
-                      <Chip label='Glassmorphism' size='small' color='info' sx={{ height: 18, fontSize: 10 }} />
-                    </Typography>
-                    <Box sx={{ px: 1 }}>
-                      <Slider 
-                        value={settings.blurIntensity ?? 12} 
-                        onChange={handleBlurIntensityChange} 
-                        min={0} 
-                        max={24} 
-                        step={1} 
-                        marks={[{ value: 0, label: '0' }, { value: 12, label: '12' }, { value: 24, label: '24' }]} 
-                        valueLabelDisplay='auto' 
-                        valueLabelFormat={(v) => `${v}px`} 
-                      />
-                    </Box>
-                    <Typography variant='caption' color='text.secondary'>{t('settings.blurIntensityDesc')}</Typography>
-                  </Box>
-                </>
-              )}
-            </Box>
-          </Collapse>
-        </CardContent>
-      </Card>
-
-      {/* Section: Disposition */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-layout-line' style={{ color: theme.palette.primary.main }} />
-            {t('settings.layout')}
-          </Typography>
-
-          <Box sx={{ mb: 2 }}>
-            <Typography variant='body2' sx={{ mb: 1 }}>{t('settings.sidebarMenu')}</Typography>
-            <ToggleButtonGroup value={settings.layout} exclusive onChange={handleLayoutChange} size='small'>
-              <ToggleButton value='vertical'><Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><i className='ri-layout-left-line' /><span>{t('settings.expanded')}</span></Box></ToggleButton>
-              <ToggleButton value='collapsed'><Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><i className='ri-layout-left-2-line' /><span>{t('settings.collapsed')}</span></Box></ToggleButton>
-              {/* MOAVI: 가로 레이아웃 제외 */}
-            </ToggleButtonGroup>
-          </Box>
-
-          <FormControlLabel control={<Switch checked={settings.semiDark || false} onChange={handleSemiDarkChange} />} label={<Box><Typography variant='body2'>{t('settings.semiDarkMenu')}</Typography><Typography variant='caption' color='text.secondary'>{t('settings.semiDarkMenuDesc')}</Typography></Box>} />
-        </CardContent>
-      </Card>
-
-      {/* Section: Fond de carte (issue #960) */}
-      <BasemapCard />
-
-      {/* Reset */}
-      <Card variant='outlined'>
-        <CardContent sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Box>
-            <Typography variant='body2' fontWeight={500}>{t('settings.resetSettings')}</Typography>
-            <Typography variant='caption' color='text.secondary'>{t('settings.resetSettingsDesc')}</Typography>
-          </Box>
-          <Button variant='outlined' color='error' size='small' startIcon={<i className='ri-refresh-line' />} onClick={handleReset}>{t('common.reset')}</Button>
-        </CardContent>
-      </Card>
+      <SettingActionBar note={
+        <span role='status'>
+          {message ? message.text : en ? 'Changes save automatically. Only the map background has its own Save.' : '바꾸면 자동으로 저장됩니다. 지도 배경만 저장을 눌러야 합니다.'}
+        </span>
+      }>
+        <Button variant='outlined' color='error' startIcon={<i className='ri-refresh-line' />} onClick={handleReset}>
+          {en ? 'Reset to defaults' : '기본값으로 초기화'}
+        </Button>
+      </SettingActionBar>
     </Box>
   )
 }

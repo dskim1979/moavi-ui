@@ -2,30 +2,37 @@
 
 import { useEffect, useState } from 'react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import MappingOrderButtons from './MappingOrderButtons'
 import { LdapTestChecks, LdapUserLookupDiagnostic } from './LdapDiagnostics'
 import { moveMappingRow } from '@/lib/settings/mappingOrder'
 
 import {
+  SelectRow,
+  SettingActionBar,
+  SettingColumns,
+  SettingSection,
+  SettingToggleBar,
+  SwitchRow,
+  TextRow,
+} from '@/components/moavi/SettingLayout' // MOAVI: 두 칸 배치
+
+import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   CircularProgress,
-  Divider,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControl,
-  FormControlLabel,
   IconButton,
-  InputAdornment,
   InputLabel,
   MenuItem,
   Select,
-  Switch,
   TextField,
-  Tooltip,
   Typography,
 } from '@mui/material'
 
@@ -39,7 +46,7 @@ import {
  */
 export default function LdapConfigTab() {
   const t = useTranslations()
-  
+  const en = useLocale() === 'en'
   const [config, setConfig] = useState({
     enabled: false,
     url: '',
@@ -64,7 +71,7 @@ export default function LdapConfigTab() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [testResult, setTestResult] = useState(null)
-  const [showPassword, setShowPassword] = useState(false)
+  const [dialog, setDialog] = useState('') // '' | 'lookup' | 'ad'
   const [hasBindPassword, setHasBindPassword] = useState(false)
 
   useEffect(() => {
@@ -209,24 +216,23 @@ export default function LdapConfigTab() {
     )
   }
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* Header */}
-      <Box>
-        <Typography variant='body2' sx={{ color: 'text.secondary', mb: 1 }}>
-          {t('ldap.description')}
-        </Typography>
-        <Alert severity='info' icon={<i className='ri-shield-check-line' />}>
-          {t('ldap.securityInfo')}
-        </Alert>
-      </Box>
+  const off = !config.enabled
+  const set = field => value => setConfig({ ...config, [field]: value })
 
+  const roleLabel = roleId => {
+    const role = availableRoles.find(r => r.id === roleId)
+    if (!role) return roleId
+    return role.is_system ? t(`rbac.roles.${role.id}`) : role.name
+  }
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} data-testid='ldap-settings'>
       {/* Messages */}
       {error && <Alert severity='error' onClose={() => setError('')}>{error}</Alert>}
       {success && <Alert severity='success' onClose={() => setSuccess('')}>{success}</Alert>}
       {testResult && (
-        <Alert 
-          severity={testResult.success ? 'success' : 'error'} 
+        <Alert
+          severity={testResult.success ? 'success' : 'error'}
           onClose={() => setTestResult(null)}
           icon={testResult.success ? <i className='ri-check-line' /> : <i className='ri-error-warning-line' />}
           data-testid='ldap-test-result'
@@ -236,218 +242,119 @@ export default function LdapConfigTab() {
         </Alert>
       )}
 
-      {/* Activation */}
-      <Card variant='outlined'>
-        <CardContent>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.enabled}
-                onChange={e => setConfig({ ...config, enabled: e.target.checked })}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('ldap.enableLdap')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('ldap.enableLdapDesc')}
-                </Typography>
-              </Box>
-            }
-          />
-        </CardContent>
-      </Card>
+      <SettingToggleBar
+        label={t('ldap.enableLdap')} desc={t('ldap.enableLdapDesc')} help={t('ldap.description')}
+        checked={config.enabled} onChange={set('enabled')}
+      >
+        <Button size='small' variant='outlined' disabled={off} onClick={() => setDialog('lookup')} startIcon={<i className='ri-user-search-line' />}>
+          {t('ldap.diag.title')}
+        </Button>
+        <Button size='small' variant='outlined' onClick={() => setDialog('ad')} startIcon={<i className='ri-windows-line' />}>
+          {en ? 'AD example' : 'AD 설정 예시'}
+        </Button>
+      </SettingToggleBar>
 
-      {/* Configuration Serveur */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-server-line' style={{ color: '#3b82f6' }} />
-            {t('ldap.serverSection')}
-          </Typography>
-
-          <TextField
-            fullWidth
-            label={t('ldap.serverUrl')}
-            value={config.url}
-            onChange={e => setConfig({ ...config, url: e.target.value })}
-            placeholder={t('ldap.serverUrlPlaceholder')}
-            disabled={!config.enabled}
-            helperText={t('ldap.serverUrlHelper')}
-            sx={{ mb: 2 }}
-          />
-
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2, mb: 2 }}>
-            <TextField
-              fullWidth
-              label={t('ldap.bindDn')}
-              value={config.bind_dn}
-              onChange={e => setConfig({ ...config, bind_dn: e.target.value })}
-              placeholder={t('ldap.bindDnPlaceholder')}
-              disabled={!config.enabled}
-              helperText={t('ldap.bindDnHelper')}
-            />
-
-            <TextField
-              fullWidth
-              label={t('ldap.bindPassword')}
-              type={showPassword ? 'text' : 'password'}
-              value={config.bind_password}
-              onChange={e => setConfig({ ...config, bind_password: e.target.value })}
-              disabled={!config.enabled}
-              placeholder={hasBindPassword ? '••••••••' : t('ldap.bindPasswordPlaceholder')}
-              helperText={hasBindPassword ? t('ldap.bindPasswordKeep') : ''}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position='end'>
-                    <IconButton size='small' onClick={() => setShowPassword(!showPassword)}>
-                      <i className={showPassword ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Box>
-
-          <TextField
-            fullWidth
-            label={t('ldap.baseDn')}
-            value={config.base_dn}
-            onChange={e => setConfig({ ...config, base_dn: e.target.value })}
-            placeholder={t('ldap.baseDnPlaceholder')}
-            disabled={!config.enabled}
-            helperText={t('ldap.baseDnHelper')}
-          />
-
-          <Box sx={{ display: 'flex', flexDirection: 'column', mt: 2, gap: 0.5 }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={config.tls_insecure}
-                  onChange={e => setConfig({ ...config, tls_insecure: e.target.checked })}
-                  disabled={!config.enabled}
-                />
-              }
-              label={t('ldap.tlsInsecure')}
-            />
-          </Box>
-
+      <SettingColumns>
+        <SettingSection icon='ri-server-line' title={t('ldap.serverSection')}>
+          <TextRow label={t('ldap.serverUrl')} help={t('ldap.serverUrlHelper')} placeholder={t('ldap.serverUrlPlaceholder')}
+            value={config.url} onChange={set('url')} disabled={off} />
+          <TextRow label='Bind DN' help={t('ldap.bindDnHelper')} placeholder={t('ldap.bindDnPlaceholder')}
+            value={config.bind_dn} onChange={set('bind_dn')} disabled={off} />
+          <TextRow label={t('ldap.bindPassword')} help={hasBindPassword ? t('ldap.bindPasswordKeep') : undefined} secret
+            placeholder={hasBindPassword ? (en ? 'Saved. Leave blank to keep it' : '저장됨, 비우면 그대로') : t('ldap.bindPasswordPlaceholder')}
+            value={config.bind_password} onChange={set('bind_password')} disabled={off} autoComplete='new-password' />
+          <TextRow label={t('ldap.baseDn')} help={t('ldap.baseDnHelper')} placeholder={t('ldap.baseDnPlaceholder')}
+            value={config.base_dn} onChange={set('base_dn')} disabled={off} />
+          <SwitchRow label={t('ldap.tlsInsecure')} checked={config.tls_insecure} onChange={set('tls_insecure')} disabled={off} />
           {/* CA privée (#981) : sans elle, un LDAPS signé en interne n'était
               joignable qu'en désactivant la vérification du certificat. Le champ
               disparaît quand cette vérification est coupée, puisque la CA ne
               servirait alors à rien. La valeur saisie reste en mémoire et est
               réaffichée dès que l'interrupteur repasse à off. */}
           {!config.tls_insecure && (
-            <TextField
-              fullWidth
-              multiline
-              minRows={4}
-              maxRows={12}
-              label={t('ldap.caCert')}
-              value={config.ca_cert || ''}
-              onChange={e => setConfig({ ...config, ca_cert: e.target.value })}
-              placeholder={t('ldap.caCertPlaceholder')}
-              disabled={!config.enabled}
-              helperText={t('ldap.caCertHelper')}
-              sx={{ mt: 2, '& .MuiInputBase-input': { fontFamily: 'monospace', fontSize: '0.8125rem' } }}
-            />
+            <TextRow label={t('ldap.caCert')} help={t('ldap.caCertHelper')} placeholder={t('ldap.caCertPlaceholder')} multiline mono
+              value={config.ca_cert || ''} onChange={set('ca_cert')} disabled={off} />
           )}
-        </CardContent>
-      </Card>
+        </SettingSection>
 
-      {/* Configuration Recherche */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-search-line' style={{ color: '#10b981' }} />
-            {t('ldap.userSearchSection')}
-          </Typography>
-
-          <TextField
-            fullWidth
-            label={t('ldap.userFilter')}
-            value={config.user_filter}
-            onChange={e => setConfig({ ...config, user_filter: e.target.value })}
-            placeholder={t('ldap.userFilterPlaceholder')}
-            disabled={!config.enabled}
-            helperText={t('ldap.userFilterHelper')}
-            sx={{ mb: 2 }}
-          />
-
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
-            <TextField
-              fullWidth
-              label={t('ldap.emailAttribute')}
-              value={config.email_attribute}
-              onChange={e => setConfig({ ...config, email_attribute: e.target.value })}
-              placeholder='mail'
-              disabled={!config.enabled}
-              helperText={t('ldap.emailAttributeHelper')}
-            />
-
-            <TextField
-              fullWidth
-              label={t('ldap.nameAttribute')}
-              value={config.name_attribute}
-              onChange={e => setConfig({ ...config, name_attribute: e.target.value })}
-              placeholder={`cn ${t('common.or')} displayName`}
-              disabled={!config.enabled}
-              helperText={t('ldap.nameAttributeHelper')}
-            />
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Group → Role Mapping */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-team-line' style={{ color: '#8b5cf6' }} />
-            {t('ldap.groupMappingSection')}
-          </Typography>
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {t('ldap.groupMappingDesc')}
-          </Typography>
-
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2, mb: 3 }}>
-            <TextField
-              fullWidth
-              label={t('ldap.groupAttribute')}
-              value={config.group_attribute}
-              onChange={e => setConfig({ ...config, group_attribute: e.target.value })}
-              placeholder='memberOf'
-              disabled={!config.enabled}
-              helperText={t('ldap.groupAttributeHelper')}
-            />
-
-            <FormControl fullWidth disabled={!config.enabled}>
-              <InputLabel>{t('ldap.defaultRole')}</InputLabel>
-              <Select
-                value={config.default_role}
-                onChange={e => setConfig({ ...config, default_role: e.target.value })}
-                label={t('ldap.defaultRole')}
+        <SettingSection icon='ri-user-search-line' title={en ? 'User search and roles' : '사용자 검색과 역할'}>
+          <TextRow label={t('ldap.userFilter')} help={t('ldap.userFilterHelper')} placeholder={t('ldap.userFilterPlaceholder')} mono
+            value={config.user_filter} onChange={set('user_filter')} disabled={off} />
+          <TextRow label={t('ldap.emailAttribute')} help={t('ldap.emailAttributeHelper')} placeholder='mail'
+            value={config.email_attribute} onChange={set('email_attribute')} disabled={off} />
+          <TextRow label={t('ldap.nameAttribute')} help={t('ldap.nameAttributeHelper')} placeholder={`cn ${t('common.or')} displayName`}
+            value={config.name_attribute} onChange={set('name_attribute')} disabled={off} />
+          <TextRow label={t('ldap.groupAttribute')} help={t('ldap.groupAttributeHelper')} placeholder='memberOf'
+            value={config.group_attribute} onChange={set('group_attribute')} disabled={off} />
+          <SelectRow label={t('ldap.defaultRole')} help={t('ldap.defaultRoleHelper')}
+            value={config.default_role} onChange={set('default_role')} disabled={off}>
+            {availableRoles.map(role => <MenuItem key={role.id} value={role.id}>{roleLabel(role.id)}</MenuItem>)}
+          </SelectRow>
+          <SwitchRow label={en ? 'Only members of an allowed group can sign in' : '허용 그룹 소속만 로그인'} help={t('ldap.accessRestrictionDesc')}
+            checked={config.require_group || false} onChange={set('require_group')} disabled={off} />
+          {config.require_group && (
+            <Box sx={{ px: 3, pb: 1 }}>
+              {(config.allowed_groups || []).map((group, index) => (
+                <Box key={index} sx={{ display: 'flex', gap: 1.5, mb: 1, alignItems: 'center' }}>
+                  <TextField
+                    size='small'
+                    fullWidth
+                    label={t('ldap.allowedGroup')}
+                    value={group}
+                    onChange={e => {
+                      const updated = [...(config.allowed_groups || [])]
+                      updated[index] = e.target.value
+                      setConfig({ ...config, allowed_groups: updated })
+                    }}
+                    disabled={!config.enabled}
+                    placeholder='CN=MOAVI-Users,OU=Groups,DC=...'
+                  />
+                  <IconButton
+                    size='small'
+                    color='error'
+                    disabled={!config.enabled}
+                    onClick={() => {
+                      const updated = (config.allowed_groups || []).filter((_, i) => i !== index)
+                      setConfig({ ...config, allowed_groups: updated })
+                    }}
+                  >
+                    <i className='ri-delete-bin-line' />
+                  </IconButton>
+                </Box>
+              ))}
+              <Button
+                size='small'
+                startIcon={<i className='ri-add-line' />}
+                disabled={off}
+                onClick={() => setConfig({ ...config, allowed_groups: [...(config.allowed_groups || []), ''] })}
               >
-                {availableRoles.map(role => (
-                  <MenuItem key={role.id} value={role.id}>{role.is_system ? t(`rbac.roles.${role.id}`) : role.name}</MenuItem>
-                ))}
-              </Select>
-              <Typography variant='caption' sx={{ mt: 0.5, ml: 1.5, color: 'text.secondary' }}>
-                {t('ldap.defaultRoleHelper')}
-              </Typography>
-            </FormControl>
-          </Box>
+                {t('ldap.addAllowedGroup')}
+              </Button>
+            </Box>
+          )}
+        </SettingSection>
+      </SettingColumns>
 
-          <Divider sx={{ mb: 2 }} />
-
-          <Typography variant='body2' fontWeight={600} sx={{ mb: 1.5 }}>
-            {t('ldap.groupMapping')}
-          </Typography>
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {t('ldap.groupMappingOrderDesc')}
-          </Typography>
-
+      <SettingSection
+        icon='ri-team-line' title={t('ldap.groupMapping')}
+        desc={<span title={t('ldap.groupMappingDesc')}>{t('ldap.groupMappingOrderDesc')}</span>}
+        action={
+          <Button
+            size='small'
+            startIcon={<i className='ri-add-line' />}
+            disabled={off}
+            onClick={() => setGroupMappings([...groupMappings, { group: '', role: 'role_viewer' }])}
+          >
+            {t('ldap.addMapping')}
+          </Button>
+        }
+      >
+        <Box sx={{ px: 3, py: 1 }}>
+          {groupMappings.length === 0 && (
+            <Typography variant='body2' color='text.secondary'>
+              {en ? 'No mapping: everyone gets the default role.' : '매핑 없음: 모두 기본 역할을 받습니다.'}
+            </Typography>
+          )}
           {groupMappings.map((mapping, index) => (
             <Box key={index} sx={{ display: 'flex', gap: 1.5, mb: 1.5, alignItems: 'center' }}>
               <MappingOrderButtons
@@ -497,104 +404,46 @@ export default function LdapConfigTab() {
               </IconButton>
             </Box>
           ))}
+        </Box>
+      </SettingSection>
 
-          <Button
-            size='small'
-            variant='outlined'
-            startIcon={<i className='ri-add-line' />}
-            disabled={!config.enabled}
-            onClick={() => setGroupMappings([...groupMappings, { group: '', role: 'role_viewer' }])}
-            sx={{ mt: 1 }}
-          >
-            {t('ldap.addMapping')}
-          </Button>
+      <SettingActionBar note={<><i className='ri-shield-check-line' /> {t('ldap.securityInfo')}</>}>
+        <Button variant='outlined' color='secondary' onClick={loadConfig} disabled={saving || testing} startIcon={<i className='ri-refresh-line' />}>
+          {t('ldap.reset')}
+        </Button>
+        <Button
+          variant='outlined'
+          onClick={handleTest}
+          disabled={testing || off || !config.url}
+          startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-link' />}
+        >
+          {testing ? t('ldap.testing') : t('ldap.testConnection')}
+        </Button>
+        <Button
+          variant='contained'
+          onClick={handleSave}
+          disabled={saving}
+          startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
+        >
+          {saving ? t('ldap.saving') : t('ldap.save')}
+        </Button>
+      </SettingActionBar>
 
-          <Divider sx={{ my: 2 }} />
-
-          <Typography variant='body2' fontWeight={600} sx={{ mb: 1 }}>
-            {t('ldap.accessRestriction')}
-          </Typography>
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {t('ldap.accessRestrictionDesc')}
-          </Typography>
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.require_group || false}
-                onChange={e => setConfig({ ...config, require_group: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={t('ldap.requireGroup')}
-            sx={{ mb: 2 }}
-          />
-
-          {config.require_group && (
-            <>
-              {(config.allowed_groups || []).map((group, index) => (
-                <Box key={index} sx={{ display: 'flex', gap: 1.5, mb: 1.5, alignItems: 'center' }}>
-                  <TextField
-                    size='small'
-                    fullWidth
-                    label={t('ldap.allowedGroup')}
-                    value={group}
-                    onChange={e => {
-                      const updated = [...(config.allowed_groups || [])]
-                      updated[index] = e.target.value
-                      setConfig({ ...config, allowed_groups: updated })
-                    }}
-                    disabled={!config.enabled}
-                    placeholder='CN=MOAVI-Users,OU=Groups,DC=...'
-                  />
-                  <IconButton
-                    size='small'
-                    color='error'
-                    disabled={!config.enabled}
-                    onClick={() => {
-                      const updated = (config.allowed_groups || []).filter((_, i) => i !== index)
-                      setConfig({ ...config, allowed_groups: updated })
-                    }}
-                  >
-                    <i className='ri-delete-bin-line' />
-                  </IconButton>
-                </Box>
-              ))}
-              <Button
-                size='small'
-                variant='outlined'
-                startIcon={<i className='ri-add-line' />}
-                disabled={!config.enabled}
-                onClick={() => setConfig({ ...config, allowed_groups: [...(config.allowed_groups || []), ''] })}
-                sx={{ mt: 1 }}
-              >
-                {t('ldap.addAllowedGroup')}
-              </Button>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Diagnostic de recherche d'utilisateur (roadmap#38), en lecture seule */}
-      <LdapUserLookupDiagnostic
-        config={config}
-        groupMappings={groupMappings}
-        disabled={!config.enabled}
-        roleLabel={roleId => {
-          const role = availableRoles.find(r => r.id === roleId)
-          if (!role) return roleId
-          return role.is_system ? t(`rbac.roles.${role.id}`) : role.name
-        }}
-      />
+      {/* Diagnostic de recherche d'utilisateur (roadmap#38), en lecture seule.
+          MOAVI: 창을 닫아도 결과가 남게 keepMounted */}
+      <Dialog open={dialog === 'lookup'} onClose={() => setDialog('')} maxWidth='md' fullWidth keepMounted>
+        <DialogContent sx={{ '& .MuiCard-root': { border: 0, boxShadow: 'none' }, '& .MuiCardContent-root': { p: 0 } }}>
+          <LdapUserLookupDiagnostic config={config} groupMappings={groupMappings} disabled={off} roleLabel={roleLabel} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialog('')}>{t('common.close')}</Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Aide Active Directory */}
-      <Card variant='outlined' sx={{ bgcolor: 'action.hover' }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-windows-line' style={{ color: '#0078d4' }} />
-            {t('ldap.adConfigSection')}
-          </Typography>
-
+      <Dialog open={dialog === 'ad'} onClose={() => setDialog('')} maxWidth='md' fullWidth>
+        <DialogTitle>{t('ldap.adConfigSection')}</DialogTitle>
+        <DialogContent>
           <Typography variant='body2' sx={{ mb: 1 }}>
             {t('ldap.adConfigDesc')}
           </Typography>
@@ -646,43 +495,11 @@ export default function LdapConfigTab() {
               </Typography>
             </li>
           </Box>
-        </CardContent>
-      </Card>
-
-      {/* Actions */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-            <Button
-              variant='contained'
-              onClick={handleSave}
-              disabled={saving}
-              startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
-            >
-              {saving ? t('ldap.saving') : t('ldap.save')}
-            </Button>
-
-            <Button
-              variant='outlined'
-              onClick={handleTest}
-              disabled={testing || !config.enabled || !config.url}
-              startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-link' />}
-            >
-              {testing ? t('ldap.testing') : t('ldap.testConnection')}
-            </Button>
-
-            <Button
-              variant='outlined'
-              color='secondary'
-              onClick={loadConfig}
-              disabled={saving || testing}
-              startIcon={<i className='ri-refresh-line' />}
-            >
-              {t('ldap.reset')}
-            </Button>
-          </Box>
-        </CardContent>
-      </Card>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialog('')}>{t('common.close')}</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

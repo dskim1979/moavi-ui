@@ -150,10 +150,10 @@ describe('OidcConfigTab — tenant / vDC group mapping', () => {
     // exactly what CodeQL's missing-regexp-anchor rule is there to catch.
     await waitFor(() => {
       expect(
-        screen.getByText(/^Redirect \/ callback URL : https:\/\/pxc\.example\.com\/api\/auth\/callback\/oidc$/),
+        screen.getByText(/^https:\/\/pxc\.example\.com\/api\/auth\/callback\/oidc$/),
       ).toBeTruthy()
       expect(
-        screen.getByText(/^Post-logout redirect URL : https:\/\/pxc\.example\.com\/login$/),
+        screen.getByText(/^https:\/\/pxc\.example\.com\/login$/),
       ).toBeTruthy()
     })
   })

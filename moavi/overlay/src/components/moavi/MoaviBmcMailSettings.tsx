@@ -1,10 +1,10 @@
 'use client'
 
-// MOAVI: 설정 > 알림 안의 '하드웨어(BMC) 알림' 구역 — 하드웨어 감시 알림 메일 설정을 SMTP·받는 사람과 한 화면에 (한국어·영문)
-//  SMTP 서버·보내는 사람·기본 받는 사람은 위의 설정 > 알림 값을 그대로 씀 (따로 두지 않음)
+// MOAVI: 설정 > 알림 안의 '하드웨어(BMC)' 탭 — 하드웨어 감시 알림 메일 설정을 SMTP·받는 사람과 한 화면에 (한국어·영문)
+//  SMTP 서버·보내는 사람·기본 수신자는 같은 화면 '메일' 탭의 값을 그대로 씀 (따로 두지 않음)
 //  여기서 정하는 것: 메일 켜기, 보낼 등급, 계속되면 다시 알림, 복구 알림, 메일 언어, (필요할 때만) SMTP 비밀번호 — 바꾸면 바로 저장
 //  시험 메일·마지막 메일 결과. 감시 자체(켜기·주기·서버 상태)는 설정 > 하드웨어(BMC)
-//  API: /api/v1/moavi/hardware/monitor (관리자·provider 테넌트 — 아니면 이 구역을 그리지 않음)
+//  API: /api/v1/moavi/hardware/monitor (관리자·provider 테넌트 — 아니면 onHidden 을 불러 탭을 감춤)
 //  NotificationsTab 이 rebrand-moavi.py 패치로 붙임
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -12,8 +12,10 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 import {
-  Alert, Box, Button, Card, CardContent, CircularProgress, FormControlLabel, Grid, MenuItem, Switch, TextField, Typography,
+  Alert, Box, Button, CircularProgress, MenuItem, TextField, Typography,
 } from '@mui/material'
+
+import { SettingRow, SettingSection, SmallSelect, SwitchRow } from '@/components/moavi/SettingLayout'
 
 const API = '/api/v1/moavi/hardware/monitor'
 const REMIND = [0, 6, 12, 24]
@@ -25,13 +27,13 @@ type LastMail = { at: number; ok: boolean; count: number; to: number; error?: st
 const TEXT = {
   ko: {
     title: '하드웨어(BMC) 알림',
-    intro: '하드웨어 감시(설정 > 하드웨어(BMC))의 서버 이상·BMC 무응답·복구를 위 SMTP·기본 받는 사람에게 메일 발송. 여러 건은 한 통으로, 변경 즉시 저장.',
+    intro: '하드웨어 감시(설정 > 하드웨어(BMC))의 서버 이상·BMC 무응답·복구를 ‘메일’ 탭의 기본 수신자에게 메일 발송. 여러 건은 한 통으로, 변경 즉시 저장.',
     mailOn: '하드웨어 알림 메일 보내기', minSev: '보낼 등급', minWarn: '주의 이상', minCrit: '위험만',
     remind: '계속되면 다시 알림', remindN: (h: number) => (h ? `${h}시간마다` : '안 함'), recovery: '복구되면 알림', lang: '메일 언어',
     monitorOff: '하드웨어 감시 꺼짐, 메일 미발송 — 설정 > 하드웨어(BMC) 에서 켜기',
-    mailOff: '위 메일 알림(SMTP)이 꺼지면 하드웨어 메일도 미발송.',
-    noRcpt: '기본 받는 사람 없음 — 위 ‘기본 받는 사람’에 주소 입력 후 저장',
-    rcpt: (n: number) => `받는 사람: 위의 기본 받는 사람 ${n}명`,
+    mailOff: '‘메일’ 탭의 메일 알림(SMTP)이 꺼져 있어 하드웨어 메일도 미발송.',
+    noRcpt: '기본 수신자 없음 — ‘메일’ 탭의 ‘기본 수신자’에 주소 입력 후 저장',
+    rcpt: (n: number) => `받는 사람: ‘메일’ 탭의 기본 수신자 ${n}명`,
     needPw: '백엔드가 SMTP 비밀번호를 주지 않음. 하드웨어 알림용으로 한 번 입력 (암호화 저장).',
     smtpPw: 'SMTP 비밀번호 (하드웨어 알림용)', smtpPwKeep: '저장됨 — 바꿀 때만 입력', savePw: '비밀번호 저장', clearPw: '지우기',
     test: '시험 메일 보내기', testOk: (n: number) => `시험 메일을 보냈습니다 (받는 사람 ${n}명)`,
@@ -40,13 +42,13 @@ const TEXT = {
   },
   en: {
     title: 'Hardware (BMC) alerts',
-    intro: 'Emails server problems, unresponsive BMCs and recoveries from hardware monitoring (Settings > Hardware (BMC)) to the default recipients via the SMTP above. Items are batched; changes save immediately.',
+    intro: 'Emails server problems, unresponsive BMCs and recoveries from hardware monitoring (Settings > Hardware (BMC)) to the default recipients of the Mail tab. Items are batched; changes save immediately.',
     mailOn: 'Email hardware alerts', minSev: 'Send for', minWarn: 'Warning and above', minCrit: 'Critical only',
     remind: 'Remind while ongoing', remindN: (h: number) => (h ? `every ${h} h` : 'never'), recovery: 'Email on recovery', lang: 'Mail language',
     monitorOff: 'Hardware monitoring is off, so no mail is sent — turn it on under Settings > Hardware (BMC).',
-    mailOff: 'When email notifications (SMTP) above are off, hardware alert mail is not sent either.',
-    noRcpt: 'No default recipients — add addresses under ‘Default recipients’ above and save.',
-    rcpt: (n: number) => `Recipients: the ${n} default recipient(s) above`,
+    mailOff: 'Email notifications (SMTP) on the Mail tab are off, so hardware alert mail is not sent either.',
+    noRcpt: 'No default recipients — add addresses on the Mail tab and save.',
+    rcpt: (n: number) => `Recipients: the ${n} default recipient(s) of the Mail tab`,
     needPw: 'The backend does not return the SMTP password. Enter it once for hardware alert mail (stored encrypted).',
     smtpPw: 'SMTP password (for hardware alerts)', smtpPwKeep: 'Saved — enter only to change', savePw: 'Save password', clearPw: 'Clear',
     test: 'Send test mail', testOk: (n: number) => `Test mail sent (${n} recipient(s))`,
@@ -55,7 +57,7 @@ const TEXT = {
   },
 }
 
-export default function MoaviBmcMailSettings() {
+export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => void }) {
   const locale = useLocale() === 'en' ? 'en' : 'ko'
   const L = TEXT[locale]
   const [cfg, setCfg] = useState<Cfg | null>(null)
@@ -85,6 +87,7 @@ export default function MoaviBmcMailSettings() {
   }, [L])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { if (hidden) onHidden?.() }, [hidden]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (patch: Record<string, any>) => {
     setBusy('save')
@@ -127,56 +130,46 @@ export default function MoaviBmcMailSettings() {
   const showPw = mail.needsPassword || mail.passwordHidden || cfg.hasSmtpPassword
 
   return (
-    <Card variant='outlined' sx={{ mb: 3 }}>
-      <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className='ri-server-line' style={{ color: '#ef4444' }} />
-          {L.title}
-          {busy === 'save' && <CircularProgress size={14} />}
-        </Typography>
-        <Typography variant='body2' color='text.secondary'>{L.intro}</Typography>
-
+    <SettingSection icon='ri-server-line' title={L.title} desc={L.intro} action={busy === 'save' ? <CircularProgress size={14} /> : undefined}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, px: 3, py: 1, '&:empty': { display: 'none' } }}>
         {!cfg.enabled && <Alert severity='warning'>{L.monitorOff}</Alert>}
         {mail.available && !mail.enabled && <Alert severity='info'>{L.mailOff}</Alert>}
         {mail.available && mail.enabled && !mail.defaultRecipients.length && <Alert severity='warning'>{L.noRcpt}</Alert>}
         {mail.available && mail.needsPassword && !cfg.hasSmtpPassword && <Alert severity='warning'>{L.needPw}</Alert>}
 
-        <Grid container spacing={1.5} alignItems='center'>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <FormControlLabel control={<Switch checked={cfg.email} onChange={e => set('email', e.target.checked)} />} label={L.mailOn} />
-          </Grid>
-          <Grid size={{ xs: 6, md: 4 }}>
-            <TextField select fullWidth size='small' label={L.minSev} value={cfg.emailMinSeverity} onChange={e => set('emailMinSeverity', e.target.value)} disabled={!cfg.email}>
-              <MenuItem value='warning'>{L.minWarn}</MenuItem>
-              <MenuItem value='critical'>{L.minCrit}</MenuItem>
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 6, md: 4 }}>
-            <TextField select fullWidth size='small' label={L.lang} value={cfg.locale} onChange={e => set('locale', e.target.value)} disabled={!cfg.email}>
-              <MenuItem value='ko'>한국어</MenuItem>
-              <MenuItem value='en'>English</MenuItem>
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 6, md: 4 }}>
-            <TextField select fullWidth size='small' label={L.remind} value={cfg.remindHours} onChange={e => set('remindHours', Number(e.target.value))} disabled={!cfg.email}>
-              {REMIND.map(h => <MenuItem key={h} value={h}>{L.remindN(h)}</MenuItem>)}
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 6, md: 8 }}>
-            <FormControlLabel control={<Switch checked={cfg.notifyRecovery} onChange={e => set('notifyRecovery', e.target.checked)} disabled={!cfg.email} />} label={L.recovery} />
-          </Grid>
-          {showPw && (
-            <Grid size={{ xs: 12 }}>
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                <TextField size='small' type='password' autoComplete='new-password' label={L.smtpPw} value={pw} onChange={e => setPw(e.target.value)}
-                  helperText={cfg.hasSmtpPassword ? L.smtpPwKeep : ' '} sx={{ minWidth: 280 }} />
-                <Button variant='outlined' disabled={!pw || !!busy} onClick={() => save({ smtpPassword: pw })}>{L.savePw}</Button>
-                {cfg.hasSmtpPassword && <Button color='error' disabled={!!busy} onClick={() => save({ smtpPassword: null })}>{L.clearPw}</Button>}
-              </Box>
-            </Grid>
-          )}
-        </Grid>
+      </Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2.5 }}>
+        <SwitchRow label={L.mailOn} checked={cfg.email} onChange={v => set('email', v)} />
+        <SwitchRow label={L.recovery} checked={cfg.notifyRecovery} onChange={v => set('notifyRecovery', v)} disabled={!cfg.email} />
+        <SettingRow label={L.minSev}>
+          <SmallSelect label={L.minSev} width={180} value={cfg.emailMinSeverity} onChange={v => set('emailMinSeverity', v)} disabled={!cfg.email}>
+            <MenuItem value='warning'>{L.minWarn}</MenuItem>
+            <MenuItem value='critical'>{L.minCrit}</MenuItem>
+          </SmallSelect>
+        </SettingRow>
+        <SettingRow label={L.remind}>
+          <SmallSelect label={L.remind} width={180} value={cfg.remindHours} onChange={v => set('remindHours', Number(v))} disabled={!cfg.email}>
+            {REMIND.map(h => <MenuItem key={h} value={h}>{L.remindN(h)}</MenuItem>)}
+          </SmallSelect>
+        </SettingRow>
+        <SettingRow label={L.lang}>
+          <SmallSelect label={L.lang} width={180} value={cfg.locale} onChange={v => set('locale', v)} disabled={!cfg.email}>
+            <MenuItem value='ko'>한국어</MenuItem>
+            <MenuItem value='en'>English</MenuItem>
+          </SmallSelect>
+        </SettingRow>
+      </Box>
 
+      {showPw && (
+        <SettingRow label={L.smtpPw} hint={cfg.hasSmtpPassword ? L.smtpPwKeep : undefined}>
+          <TextField size='small' type='password' autoComplete='new-password' value={pw} onChange={e => setPw(e.target.value)}
+            slotProps={{ htmlInput: { 'aria-label': L.smtpPw } }} sx={{ '&&': { m: 0 }, width: 280, '& input': { py: 1.25, px: 2 } }} />
+          <Button size='small' variant='outlined' disabled={!pw || !!busy} onClick={() => save({ smtpPassword: pw })}>{L.savePw}</Button>
+          {cfg.hasSmtpPassword && <Button size='small' color='error' disabled={!!busy} onClick={() => save({ smtpPassword: null })}>{L.clearPw}</Button>}
+        </SettingRow>
+      )}
+
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, px: 3, py: 1 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
           <Button variant='outlined' size='small' onClick={test} disabled={!!busy || !mail.available || !cfg.email}
             startIcon={busy === 'test' ? <CircularProgress size={14} /> : <i className='ri-mail-check-line' />}>{L.test}</Button>
@@ -188,7 +181,7 @@ export default function MoaviBmcMailSettings() {
           </Typography>
         )}
         {msg && <Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Alert>}
-      </CardContent>
-    </Card>
+      </Box>
+    </SettingSection>
   )
 }

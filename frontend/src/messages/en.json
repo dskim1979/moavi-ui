@@ -6118,7 +6118,7 @@
     "publicUrlHelper": "Used for the links in channel messages (Slack, Teams, ntfy, Discord, webhook). Leave empty for no link.",
     "channels": {
       "title": "Notification channels",
-      "description": "Deliver the same notifications to Slack, Microsoft Teams, ntfy, Discord or a webhook. The global type and severity filters below apply first, then each channel's own filters.",
+      "description": "Deliver the same notifications to Slack, Microsoft Teams, ntfy, Discord or a webhook. The types and severities of the What to notify tab apply first, then each channel's own filters.",
       "add": "Add channel",
       "empty": "No channel yet. Email stays the only recipient until one is added.",
       "loadError": "Unable to load the channels:",

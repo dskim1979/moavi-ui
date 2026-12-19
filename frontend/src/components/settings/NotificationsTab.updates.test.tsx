@@ -40,6 +40,7 @@ describe('NotificationsTab available updates category', () => {
   it('is off by default and never shows a severity select', async () => {
     seed({})
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     const sw = await screen.findByRole('switch', { name: /^Available updates/ })
 
@@ -55,6 +56,7 @@ describe('NotificationsTab available updates category', () => {
   it('saves enable_updates with the other settings and no updates severity', async () => {
     seed({ enable_updates: false })
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     await userEvent.click(await screen.findByRole('switch', { name: /^Available updates/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -67,6 +69,7 @@ describe('NotificationsTab available updates category', () => {
   it('explains the category in its tooltip', async () => {
     seed({})
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     await screen.findByRole('switch', { name: /^Available updates/ })
     expect(screen.getByLabelText(/^New package versions available on the Proxmox VE nodes/)).toBeInTheDocument()

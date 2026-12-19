@@ -7,7 +7,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Alert, Box, Button, Card, CardContent, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material'
+import { Alert, Button, CircularProgress, TextField, Typography } from '@mui/material'
+
+import { SettingRow, SettingSection } from '@/components/moavi/SettingLayout'
 
 const RETENTION_URL = '/api/v1/orchestrator/notifications/retention'
 const DEFAULT_MAX_DAYS = 365
@@ -71,58 +73,46 @@ export default function NotificationRetentionCard() {
   }
 
   return (
-    <Card variant='outlined' sx={{ mb: 3 }}>
-      <CardContent>
-        <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className='ri-history-line' />
-          {t('title')}
-        </Typography>
-        <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
-          {t('description')}
-        </Typography>
-
-        {error && (
-          <Alert severity='error' sx={{ mb: 2 }} onClose={() => setError('')}>
-            {error}
-          </Alert>
-        )}
-        {saved && (
-          <Alert severity='success' sx={{ mb: 2 }} onClose={() => setSaved(false)}>
-            {t('saved')}
-          </Alert>
-        )}
-
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-          <TextField
-            size='small'
-            type='number'
-            label={t('label')}
-            value={days}
-            onChange={e => {
-              setDays(e.target.value)
-              setSaved(false)
-            }}
-            disabled={!loaded}
-            error={loaded && invalid}
-            helperText={loaded && invalid ? t('range', { max: maxDays }) : undefined}
-            slotProps={{
-              htmlInput: { min: 1, max: maxDays, 'aria-label': t('label') },
-              input: { endAdornment: <InputAdornment position='end'>{t('unit')}</InputAdornment> },
-              formHelperText: { sx: { whiteSpace: 'nowrap' } }
-            }}
-            sx={{ width: 220 }}
-          />
-          <Button
-            variant='contained'
-            aria-label={t('save')}
-            onClick={() => void save()}
-            disabled={!loaded || invalid || saving}
-            startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
-          >
-            {saving ? tc('saving') : tc('save')}
-          </Button>
-        </Box>
-      </CardContent>
-    </Card>
+    <SettingSection icon='ri-history-line' title={t('title')}>
+      {error && (
+        <Alert severity='error' sx={{ mx: 3, my: 1 }} onClose={() => setError('')}>
+          {error}
+        </Alert>
+      )}
+      {saved && (
+        <Alert severity='success' sx={{ mx: 3, my: 1 }} onClose={() => setSaved(false)}>
+          {t('saved')}
+        </Alert>
+      )}
+      <SettingRow label={t('label')} help={t('description')} hint={`1~${maxDays}`}>
+        <TextField
+          size='small'
+          type='number'
+          value={days}
+          onChange={e => {
+            setDays(e.target.value)
+            setSaved(false)
+          }}
+          disabled={!loaded}
+          error={loaded && invalid}
+          slotProps={{ htmlInput: { min: 1, max: maxDays, 'aria-label': t('label') } }}
+          sx={{ '&&': { m: 0 }, width: 84, '& input': { py: 0.5, px: 1, textAlign: 'right' } }}
+        />
+        <Typography variant='caption' color='text.secondary'>{t('unit')}</Typography>
+        <Button
+          size='small'
+          variant='outlined'
+          aria-label={t('save')}
+          onClick={() => void save()}
+          disabled={!loaded || invalid || saving}
+          startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
+        >
+          {saving ? tc('saving') : tc('save')}
+        </Button>
+      </SettingRow>
+      {loaded && invalid && (
+        <Typography variant='caption' color='error' component='div' sx={{ px: 3, pb: 1, textAlign: 'right' }}>{t('range', { max: maxDays })}</Typography>
+      )}
+    </SettingSection>
   )
 }

@@ -7,7 +7,7 @@
 //  비밀번호 9자·4종류는 이 값과 상관없이 서버가 항상 지킴, 각 값은 국가용 범위 안에서만 저장됨 (lib/moavi/auth/national.ts)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale, useTranslations } from 'next-intl'
 import {
@@ -15,6 +15,7 @@ import {
 } from '@mui/material'
 
 import { CardsSkeleton } from '@/components/skeletons'
+import { SettingRow, SettingSection } from '@/components/moavi/SettingLayout'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { useSecurityPolicies } from '@/hooks/useHardeningChecks'
 
@@ -143,7 +144,7 @@ function PoliciesTab({ en }: { en: boolean }) {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2.5 }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, '& > :last-child': { flex: 1 } }}>
-          <Section icon='ri-lock-password-line' title={en ? 'Password' : '비밀번호'}>
+          <SettingSection icon='ri-lock-password-line' title={en ? 'Password' : '비밀번호'}>
             <NumberRow
               label={en ? 'Minimum length' : '최소 길이'} hint='9~64' unit={en ? '' : '자'} {...num('password_min_length', 9, 9, 64)}
               help={en
@@ -151,7 +152,7 @@ function PoliciesTab({ en }: { en: boolean }) {
                 : '아이디, 같은 문자 3번 연속, 연속 문자(1234, qwer), 최근 비밀번호 3개는 쓸 수 없음'}
               ok={n('password_min_length') >= 9} rule={en ? '9 or more' : '9자 이상'} en={en}
             />
-            <Row
+            <SettingRow
               label={en ? 'Required characters' : '필수 문자'}
               help={en ? 'Always on (national security requirements)' : '네 가지 모두 항상 적용되며 끌 수 없음 (국가용 보안요구사항)'}
             >
@@ -161,10 +162,10 @@ function PoliciesTab({ en }: { en: boolean }) {
               <Box sx={{ width: 20, display: 'flex', justifyContent: 'center', color: 'text.secondary' }}>
                 <i className='ri-lock-line' style={{ fontSize: 16 }} aria-label={en ? 'Always on' : '항상 적용'} />
               </Box>
-            </Row>
-          </Section>
+            </SettingRow>
+          </SettingSection>
 
-          <Section icon='ri-route-line' title={en ? 'Client address' : '접속 주소 판별'}>
+          <SettingSection icon='ri-route-line' title={en ? 'Client address' : '접속 주소 판별'}>
             <NumberRow
               label={en ? 'Failed attempts per IP' : 'IP별 실패 허용'} hint={en ? '0 = off' : '0 = 사용 안 함'} unit={times}
               {...num('login_ip_max_failed_attempts', 0, 0)} help={t('compliance.ipMaxFailedHelper')} en={en}
@@ -173,10 +174,10 @@ function PoliciesTab({ en }: { en: boolean }) {
               label={en ? 'Reverse proxies in front' : '앞단 프록시 수'} hint='0~10' unit={count}
               {...num('login_trusted_proxies', 0, 0, 10)} help={t('compliance.trustedProxiesHelper')} en={en}
             />
-          </Section>
+          </SettingSection>
         </Box>
 
-        <Section icon='ri-login-box-line' title={en ? 'Sign-in and sessions' : '로그인과 세션'}>
+        <SettingSection icon='ri-login-box-line' title={en ? 'Sign-in and sessions' : '로그인과 세션'}>
           <NumberRow
             label={en ? 'Failed sign-ins allowed' : '로그인 실패 허용'} hint='1~5' unit={times} {...num('login_max_failed_attempts', 5, 1, 5)}
             help={en ? 'This many failures in a row lock the account' : '연속으로 틀리면 계정 잠금 (성공하기 전까지 누적)'}
@@ -199,24 +200,24 @@ function PoliciesTab({ en }: { en: boolean }) {
               : '넘으면 새로 로그인할 때 이전 세션부터 종료, 읽기 전용 역할은 예외'}
             ok={n('session_max_concurrent') > 0} rule={en ? 'limited' : '제한함'} en={en}
           />
-          <Row label={en ? 'Require 2FA for super_admin' : 'super_admin 2단계 인증 필수'} help={t('twoFactor.policyToggleHelp')}>
+          <SettingRow label={en ? 'Require 2FA for super_admin' : 'super_admin 2단계 인증 필수'} help={t('twoFactor.policyToggleHelp')}>
             <Switch
               size='small'
               checked={!!form.require_2fa_for_super_admin}
               onChange={e => { setPolicy2faError(null); handleChange('require_2fa_for_super_admin', e.target.checked) }}
-              inputProps={{ 'aria-label': t('twoFactor.policyToggleLabel') }}
+              slotProps={{ input: { role: 'switch', 'aria-label': t('twoFactor.policyToggleLabel') } }}
             />
-          </Row>
-        </Section>
+          </SettingRow>
+        </SettingSection>
       </Box>
 
-      <Section icon='ri-file-list-3-line' title={en ? 'Audit log' : '감사 로그'}>
+      <SettingSection icon='ri-file-list-3-line' title={en ? 'Audit log' : '감사 로그'}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 1.5 }}>
           <NumberRow
             label={en ? 'Retention' : '보존 기간'} hint={en ? `${AUDIT_MIN_DAYS} or more` : `${AUDIT_MIN_DAYS} 이상`} unit={en ? 'days' : '일'}
             {...num('audit_retention_days', AUDIT_MIN_DAYS, AUDIT_MIN_DAYS)} help={t('compliance.retentionHelper', { min: AUDIT_MIN_DAYS })} en={en}
           />
-          <Row
+          <SettingRow
             label={t('compliance.autoCleanup')}
             help={en ? 'On: entries older than the retention are permanently deleted' : '켜면 보존 기간보다 오래된 감사 기록을 영구 삭제'}
           >
@@ -224,14 +225,14 @@ function PoliciesTab({ en }: { en: boolean }) {
               size='small'
               checked={!!form.audit_auto_cleanup}
               onChange={e => handleChange('audit_auto_cleanup', e.target.checked)}
-              inputProps={{ 'aria-label': t('compliance.autoCleanup') }}
+              slotProps={{ input: { role: 'switch', 'aria-label': t('compliance.autoCleanup') } }}
             />
-          </Row>
+          </SettingRow>
         </Box>
-      </Section>
+      </SettingSection>
 
       {/* 창이 낮아 스크롤이 생겨도 저장은 늘 보이게 */}
-      <Box sx={{ position: 'sticky', bottom: 0, zIndex: 2, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, bgcolor: 'background.default' }}>
+      <Box sx={{ position: 'sticky', bottom: '-12px', zIndex: 2, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, bgcolor: 'background.default' }}>
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
           {en ? 'Saving applies to all users immediately.' : '저장하면 전체 사용자에게 바로 적용됩니다.'}
         </Typography>
@@ -264,33 +265,6 @@ function PoliciesTab({ en }: { en: boolean }) {
   )
 }
 
-function Section({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
-  return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 1, borderBottom: 1, borderColor: 'divider' }}>
-        <i className={icon} style={{ fontSize: 18 }} />
-        <Typography variant='subtitle2' component='h3' sx={{ color: 'text.primary', fontWeight: 600 }}>{title}</Typography>
-      </Box>
-      <Box sx={{ py: 0.5 }}>{children}</Box>
-    </Box>
-  )
-}
-
-/** 설정 한 줄 — 긴 설명은 이름에 마우스를 올리면 나옴 */
-function Row({ label, hint, help, children }: { label: string; hint?: string; help: string; children: ReactNode }) {
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, minHeight: 42 }}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Tooltip title={help} placement='top-start' describeChild>
-          <Typography variant='body2' component='span' color='text.primary' sx={{ cursor: 'help' }}>{label}</Typography>
-        </Tooltip>
-        {hint && <Typography variant='caption' color='text.secondary' component='span' sx={{ ml: 2.5 }}>{hint}</Typography>}
-      </Box>
-      {children}
-    </Box>
-  )
-}
-
 function NumberRow({ label, hint, help, unit, value, onChange, fallback, min, max, ok, rule, en, testId }: {
   label: string; hint: string; help: string; unit: string; value: number; onChange: (v: number) => void
   fallback: number; min: number; max?: number; ok?: boolean; rule?: string; en: boolean; testId: string
@@ -299,7 +273,7 @@ function NumberRow({ label, hint, help, unit, value, onChange, fallback, min, ma
     ? (en ? `Meets the national baseline: ${rule}` : `국가용 기준 충족: ${rule}`)
     : (en ? `Below the national baseline: ${rule}` : `국가용 기준 미달: ${rule}`)
   return (
-    <Row label={label} hint={hint} help={help}>
+    <SettingRow label={label} hint={hint} help={help}>
       <NumericTextField
         type='number' size='small' value={value} onChange={onChange} fallback={fallback} min={min} max={max}
         inputProps={{ min, max, 'aria-label': label, 'aria-description': help, 'data-testid': testId }}
@@ -315,7 +289,7 @@ function NumberRow({ label, hint, help, unit, value, onChange, fallback, min, ma
           </Tooltip>
         )}
       </Box>
-    </Row>
+    </SettingRow>
   )
 }
 
@@ -416,8 +390,8 @@ export function AccessIpsCard({ en }: { en: boolean }) {
         <Divider sx={{ mb: 2 }} />
         <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
           {en
-            ? `Only these administrator terminals can reach MOAVI (sign-in page, screens and API). At least one must stay registered. Single IP addresses only (no range, wildcard or 0.0.0.0), up to ${max}. Saved on its own, separately from the Save button below.`
-            : `이 관리용 단말기 IP 에서만 MOAVI 에 접속할 수 있습니다 (로그인 화면·모든 화면·API). 최소 1개는 남아 있어야 합니다. IP 주소 하나씩만(범위·대역·와일드카드·0.0.0.0 안 됨), 최대 ${max}개. 아래 저장 버튼과 따로 바로 저장됩니다.`}
+            ? `Only these administrator terminals can reach MOAVI (sign-in page, screens and API). At least one must stay registered. Single IP addresses only (no range, wildcard or 0.0.0.0), up to ${max}. Adding or removing one saves it immediately.`
+            : `이 관리용 단말기 IP 에서만 MOAVI 에 접속할 수 있습니다 (로그인 화면·모든 화면·API). 최소 1개는 남아 있어야 합니다. IP 주소 하나씩만(범위·대역·와일드카드·0.0.0.0 안 됨), 최대 ${max}개. 추가하거나 빼면 바로 저장됩니다.`}
         </Typography>
         {msg && <Alert severity={msg.type} onClose={() => setMsg(null)} sx={{ mb: 2 }}>{msg.text}</Alert>}
         {rows === null ? (

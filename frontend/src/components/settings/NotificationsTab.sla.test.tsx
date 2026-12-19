@@ -49,6 +49,7 @@ describe('NotificationsTab SLA category', () => {
   it('saves the SLA budget settings with the others', async () => {
     seed({ enable_sla: true, sla_budget_warn_percent: 80, sla_period: 'month' })
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     expect(await screen.findByRole('switch', { name: /^SLA/ })).toBeChecked()
 
@@ -75,6 +76,7 @@ describe('NotificationsTab SLA category', () => {
   it('hides the severity, period and threshold while the SLA notifications are off', async () => {
     seed({ enable_sla: false })
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     const toggle = await screen.findByRole('switch', { name: /^SLA/ })
 
@@ -89,6 +91,7 @@ describe('NotificationsTab SLA category', () => {
     licensed.sla = false
     seed({ enable_sla: true })
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     expect(await screen.findByLabelText('Email addresses')).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: /^SLA/ })).not.toBeInTheDocument()
@@ -100,6 +103,7 @@ describe('NotificationsTab category help', () => {
     licensed.sla = false
     seed({})
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     const alerts = await screen.findByRole('switch', { name: /^Alerts/ })
     const help = screen.getByLabelText(/^Threshold and state alerts/)
