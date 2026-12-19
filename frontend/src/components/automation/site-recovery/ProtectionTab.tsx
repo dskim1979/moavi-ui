@@ -740,8 +740,9 @@ export default function ProtectionTab({
         PaperProps={{
           sx: {
             m: { xs: 0, sm: 4 },
-            width: { xs: '100%', sm: 'auto' },
-            maxWidth: { xs: '100%', sm: 1180 },
+            // MOAVI: VMware → Proxmox DR 작업 창과 같은 너비 (내용에 맞춰 줄어들지 않게)
+            width: { xs: '100%', sm: 'calc(100% - 64px)' },
+            maxWidth: { xs: '100%', sm: 1200 },
             height: { xs: '100%', sm: 'auto' },
             maxHeight: { sm: '90vh' },
             borderRadius: { xs: 0, sm: 1 }
