@@ -455,8 +455,8 @@ export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Prom
   const what = target.label ? `${target.label} (${target.host}:${target.port})` : `${target.host}:${target.port}`
   throw new TlsTrustError(
     bad.reason === "mismatch"
-      ? `${what} 의 인증서가 고정된 인증서와 다릅니다 — 인증서를 바꿨다면 설정 > 보안 > 서버 인증서에서 새 인증서를 승인하세요 (지문 ${bad.cert.fingerprint})`
-      : `${what} 의 인증서를 신뢰할 수 없습니다 — 설정 > 보안 > 서버 인증서에서 인증서를 확인·승인하거나 CA 인증서를 등록하세요 (지문 ${bad.cert.fingerprint})`,
+      ? `${what} 의 인증서가 고정된 인증서와 다릅니다 — 인증서를 바꿨다면 설정 > 접속 · 인증서 > 서버 인증서에서 새 인증서를 승인하세요 (지문 ${bad.cert.fingerprint})`
+      : `${what} 의 인증서를 신뢰할 수 없습니다 — 설정 > 접속 · 인증서 > 서버 인증서에서 인증서를 확인·승인하거나 CA 인증서를 등록하세요 (지문 ${bad.cert.fingerprint})`,
     target,
     bad.cert.fingerprint,
   )
@@ -768,16 +768,16 @@ export async function tlsTrustAlerts(en = false): Promise<any[]> {
     if (p.pendingFingerprint) {
       out.push({
         bmcId: "tls", metric: `pending:${hostKey(p.host, p.port)}:${p.pendingFingerprint}`, severity: "crit",
-        message: en ? `[Security] Untrusted server certificate — ${name}: connection refused. Review it in Settings > Security > Server certificates`
-          : `[보안] 신뢰할 수 없는 서버 인증서 — ${name}: 연결을 거부했습니다. 설정 > 보안 > 서버 인증서에서 확인하세요`,
+        message: en ? `[Security] Untrusted server certificate — ${name}: connection refused. Review it in Settings > Access & certificates > Server certificates`
+          : `[보안] 신뢰할 수 없는 서버 인증서 — ${name}: 연결을 거부했습니다. 설정 > 접속 · 인증서 > 서버 인증서에서 확인하세요`,
         source: en ? "Security" : "보안", sourceType: "security", entityType: "security", entityId: name,
         time: new Date(p.pendingSeenAt ?? Date.now()).toISOString(),
       })
     } else if (p.fingerprint && !p.confirmedAt) {
       out.push({
         bmcId: "tls", metric: `auto:${hostKey(p.host, p.port)}:${p.fingerprint}`, severity: "warn",
-        message: en ? `[Security] Server certificate pinned automatically — ${name}: confirm the fingerprint in Settings > Security > Server certificates`
-          : `[보안] 서버 인증서 자동 고정 — ${name}: 설정 > 보안 > 서버 인증서에서 지문을 확인하세요`,
+        message: en ? `[Security] Server certificate pinned automatically — ${name}: confirm the fingerprint in Settings > Access & certificates > Server certificates`
+          : `[보안] 서버 인증서 자동 고정 — ${name}: 설정 > 접속 · 인증서 > 서버 인증서에서 지문을 확인하세요`,
         source: en ? "Security" : "보안", sourceType: "security", entityType: "security", entityId: name,
         time: new Date(p.firstSeenAt).toISOString(),
       })

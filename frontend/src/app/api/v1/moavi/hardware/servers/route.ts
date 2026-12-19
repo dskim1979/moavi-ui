@@ -107,7 +107,7 @@ async function handlePost(req: NextRequest) {
       const t = pick(requestIsEnglish(req))
       const msg = e?.name === "TimeoutError" ? t("BMC 응답 시간 초과 (주소·방화벽 443 확인)", "BMC timed out (check the address and firewall port 443)")
         : e?.cause?.code === "ECONNREFUSED" ? t("BMC 연결 거부 (주소·포트 확인)", "BMC refused the connection (check the address and port)")
-        : /certificate|self.signed|CERT|TLS_UNTRUSTED|인증서/i.test(String(e?.cause?.code || e?.code || e?.message)) ? t("BMC 인증서를 신뢰할 수 없습니다 — 설정 > 보안 정책 > 서버 인증서에서 확인하세요", "The BMC certificate is not trusted — review it in Settings > Security policy > Server certificates")
+        : /certificate|self.signed|CERT|TLS_UNTRUSTED|인증서/i.test(String(e?.cause?.code || e?.code || e?.message)) ? t("BMC 인증서를 신뢰할 수 없습니다 — 설정 > 접속 · 인증서 > 서버 인증서에서 확인하세요", "The BMC certificate is not trusted — review it in Settings > Access & certificates > Server certificates")
         : errText(e, requestIsEnglish(req))
       return NextResponse.json({ ok: false, error: msg }, { status: 200 })
     }

@@ -2,8 +2,8 @@
 
 // MOAVI: 설정 > 보안 정책 — 컴플라이언스 화면(한국형에서 제외)의 '정책' 탭을 옮겨 옴
 //  비밀번호·세션·로그인 잠금·감사 로그 보관·2단계 인증 (저장: /api/v1/compliance/policies, 실제 적용은 기존 로직)
-//  국가용 보안요구사항(보안기능 확인서): '국가용 기준 적용' 버튼, 기준에 못 미치는 값 안내, 접속 허용 IP(/api/v1/moavi/access-ips),
-//  서버 인증서(/api/v1/moavi/peer-tls — 외부 서버 지문 고정·승인, 기관 CA 등록)
+//  국가용 보안요구사항(보안기능 확인서): '국가용 기준 적용' 버튼, 기준에 못 미치는 값 안내
+//  접속 허용 IP 카드(AccessIpsCard)는 여기 있고, 화면에는 옆 메뉴 '접속 · 인증서'(AccessControlTab) 에서 보임
 //  비밀번호 9자·4종류는 이 값과 상관없이 서버가 항상 지킴, 각 값은 국가용 범위 안에서만 저장됨 (lib/moavi/auth/national.ts)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -12,14 +12,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, FormControlLabel, Grid, IconButton, Switch,
-  Tab, Tabs, TextField, Typography,
+  TextField, Typography,
 } from '@mui/material'
 
 import { CardsSkeleton } from '@/components/skeletons'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { useSecurityPolicies } from '@/hooks/useHardeningChecks'
-import LoginLockoutsCard from '@/components/compliance/LoginLockoutsCard' // ProxCenter v1.4.12: 잠긴 계정·IP
-import PeerTlsCard from '@/components/moavi/PeerTlsCard'
 
 export default function SecurityPolicyTab() {
   const en = useLocale() === 'en'
@@ -341,7 +339,7 @@ function PoliciesTab() {
         </CardContent>
       </Card>
 
-      {/* Save button — 위 정책 카드들만 저장 (아래 탭은 각자 바로 저장) */}
+      {/* Save button */}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button
           variant="contained"
@@ -353,27 +351,7 @@ function PoliciesTab() {
         </Button>
       </Box>
 
-      {/* MOAVI: 아래쪽은 탭으로 — 접속 허용 IP · 서버 인증서(국가용 ③) · 잠긴 계정·IP(ProxCenter v1.4.12). 각자 따로 저장 */}
-      <AccessTabs en={en} />
-    </Box>
-  )
-}
-
-function AccessTabs({ en }: { en: boolean }) {
-  const [tab, setTab] = useState(0)
-  const tabs = [
-    { icon: 'ri-computer-line', label: en ? 'Allowed access IPs' : '접속 허용 IP' },
-    { icon: 'ri-shield-check-line', label: en ? 'Server certificates' : '서버 인증서' },
-    { icon: 'ri-lock-line', label: en ? 'Locked accounts · IPs' : '잠긴 계정 · IP' },
-  ]
-  return (
-    <Box data-testid='security-access-tabs'>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} variant='scrollable' scrollButtons='auto' sx={{ mb: 2, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { textTransform: 'none', minHeight: 44 } }}>
-        {tabs.map((x, i) => <Tab key={i} value={i} iconPosition='start' icon={<i className={x.icon} style={{ fontSize: 18 }} />} label={x.label} data-testid={`security-tab-${i}`} />)}
-      </Tabs>
-      {tab === 0 && <AccessIpsCard en={en} />}
-      {tab === 1 && <PeerTlsCard en={en} />}
-      {tab === 2 && <LoginLockoutsCard />}
+      {/* 접속 허용 IP · 서버 인증서 · 잠긴 계정·IP 는 옆 메뉴 '접속 · 인증서'(components/moavi/AccessControlTab) 로 옮김 */}
     </Box>
   )
 }
@@ -405,7 +383,7 @@ function NationalNotice({ gaps, en, onApply }: { gaps: string[]; en: boolean; on
 
 type AccessIp = { ip: string; note: string }
 
-function AccessIpsCard({ en }: { en: boolean }) {
+export function AccessIpsCard({ en }: { en: boolean }) {
   const [rows, setRows] = useState<AccessIp[] | null>(null)
   const [yourIp, setYourIp] = useState<string | null>(null)
   const [max, setMax] = useState(20)

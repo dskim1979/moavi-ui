@@ -656,7 +656,7 @@ export async function notifyLoginLocked(entry: { userEmail?: string | null; ipAd
         `대상: ${target}`,
         `접속 IP: ${ip}`,
         `잠금 해제 예정: ${until}`,
-        "본인이 아니라면 설정 > 보안 정책 > 잠긴 계정·IP 와 감사 로그를 확인하세요.",
+        "본인이 아니라면 설정 > 접속 · 인증서 > 잠긴 계정·IP 와 감사 로그를 확인하세요.",
       ]
       await sendMail(mail.smtp, mail.recipients, subject,
         `<div style="font-family:sans-serif;font-size:14px">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}</div>`,

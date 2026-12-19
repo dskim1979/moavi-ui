@@ -181,8 +181,8 @@ async function upgrade(sock: net.Socket, c: SmtpConfig): Promise<tls.TLSSocket> 
     await verifyPeer(t, smtpTarget(c)) // 확인 전에는 AUTH·본문을 보내지 않음
   } catch (e: any) {
     t.destroy()
-    throw bi(`메일 서버 인증서를 신뢰할 수 없습니다 — 설정 > 보안 정책 > 서버 인증서에서 확인하세요 (${e?.message ?? e})`,
-      `The mail server certificate is not trusted — review it in Settings > Security policy > Server certificates (${e?.message ?? e})`)
+    throw bi(`메일 서버 인증서를 신뢰할 수 없습니다 — 설정 > 접속 · 인증서 > 서버 인증서에서 확인하세요 (${e?.message ?? e})`,
+      `The mail server certificate is not trusted — review it in Settings > Access & certificates > Server certificates (${e?.message ?? e})`)
   }
   return t
 }
