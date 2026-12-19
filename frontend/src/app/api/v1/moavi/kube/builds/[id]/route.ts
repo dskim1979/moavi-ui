@@ -14,6 +14,7 @@
 //       { action: 'lb', from, to }                     : 외부 주소 풀 (MetalLB). 처음이면 k3s 의 servicelb 를 끄고 관리 노드를 하나씩 다시 시작
 //       { action: 'heal', on, minutes }                : 자동 복구 (응답 없는 작업 노드의 VM 을 다시 시작하고, 그래도 안 되면 다시 만듦). 켜려면 VM 끄기·지우기 권한도
 //  DELETE                                             : 기록 지우기 (VM·클러스터는 그대로. 이 뒤로는 위의 일을 할 수 없음)
+//  DELETE ?vms=1                                      : 클러스터를 통째로 지우기 — MOAVI 가 만든 표시가 있는 노드 VM 을 끄고 지운 뒤 등록·기록도 지움 (VM 끄기·지우기 권한)
 //  모두 k8s.manage. 노드를 더하거나 지우면 VM 권한도
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/kube/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -32,14 +33,14 @@ import { backupPlan, choices, listScript, SNAPSHOT, snapshotsDir, snapshotScript
 import { distOf } from "@/lib/moavi/kube/build/distro"
 import { ANY_VERSION, MAX_NODES, nodeInput, outputs, planProblem } from "@/lib/moavi/kube/build/plan"
 import { lbInput, lbProblem } from "@/lib/moavi/kube/build/lb"
-import { choiceProblem, options } from "@/lib/moavi/kube/build/pve"
+import { choiceProblem, options, removeVm } from "@/lib/moavi/kube/build/pve"
 import { startBuild } from "@/lib/moavi/kube/build/run"
 import { openFile, runScript } from "@/lib/moavi/kube/build/ssh"
-import { BuildError, clean, dismissJob, editHeal, dropBuild, getBuild, publicBuild, sealSecret, secretOf, type Build, type Job } from "@/lib/moavi/kube/build/store"
+import { BuildError, clean, dismissJob, editHeal, dropBuild, getBuild, isStalled, publicBuild, sealSecret, secretOf, type Build, type Job } from "@/lib/moavi/kube/build/store"
 import { releasedVersions } from "@/lib/moavi/kube/build/versions"
 import { kubeList, type Kube } from "@/lib/moavi/kube/client"
 import { fail, guard, ok, readOnlyDenied } from "@/lib/moavi/kube/server"
-import { getCluster, targetOf } from "@/lib/moavi/kube/store"
+import { getCluster, removeCluster, targetOf } from "@/lib/moavi/kube/store"
 import { PERMISSIONS } from "@/lib/rbac"
 import { checkVmidAgainstTenantRange } from "@/lib/tenant/vmidRange"
 
@@ -234,16 +235,47 @@ export async function POST(req: Request, ctx: Ctx) {
   }
 }
 
-export async function DELETE(_req: Request, ctx: Ctx) {
+export async function DELETE(req: Request, ctx: Ctx) {
   const g = await guard("k8s.manage")
   if ("denied" in g) return g.denied
+  const id = (await ctx.params).id
+  if (new URL(req.url).searchParams.get("vms") === "1") return dropWithVms(g.tenantId, id)
   try {
-    const b = await dropBuild(g.tenantId, (await ctx.params).id)
+    const b = await dropBuild(g.tenantId, id)
     if (!b) throw new BuildError("missing")
     await audit({ action: "delete", category: "kubernetes", resourceType: "kube_build", resourceId: b.id, resourceName: b.input.name, status: "success" })
 
     return ok({ ok: true })
   } catch (e) {
+    return buildFail(e)
+  }
+}
+
+/** 클러스터를 통째로 지움: 작업 노드부터 VM 을 지우고(MOAVI 가 만든 표시가 없으면 멈춤), 다 지운 뒤에만 등록과 기록을 지움 */
+async function dropWithVms(tenantId: string, id: string) {
+  const b = await getBuild(tenantId, id)
+  if (!b) return buildFail(new BuildError("missing"))
+  const row = (status: "success" | "failure", details: object, errorMessage?: string) => audit({ action: "delete", category: "kubernetes", resourceType: "kube_cluster", resourceId: b.clusterId ?? b.id, resourceName: b.input.name, details: { deleteVm: true, ...details }, status, ...(errorMessage ? { errorMessage: errorMessage.slice(0, 500) } : {}) })
+  if (b.status === "running" && !isStalled(b)) return buildFail(new BuildError("busy"))
+  if (b.clusterId && (await getCluster(tenantId, b.clusterId))?.readOnly) { await row("failure", {}, "View only"); return readOnlyDenied() }
+  const denied = await mayBuild(b.input.connectionId, b.input.nodes.map(n => n.host), [PERMISSIONS.VM_STOP, PERMISSIONS.VM_DELETE])
+  if (denied) return denied
+  const gone: number[] = []
+  try {
+    const conn = await getConnectionById(b.input.connectionId)
+    // 작업 노드 → 관리 노드 차례로. 하나라도 실패하면 기록을 남겨 두어 다시 할 수 있게
+    for (const n of [...b.input.nodes].sort((x, y) => (x.role === y.role ? 0 : x.role === "worker" ? -1 : 1))) {
+      await removeVm(conn, b.id, b.input, n).catch(e => { throw e instanceof BuildError ? e : new BuildError("vmDelete", (e as Error).message, n.name) })
+      gone.push(n.vmid)
+    }
+    if (b.clusterId) await removeCluster(tenantId, b.clusterId)
+    await dropBuild(tenantId, b.id)
+    await row("success", { vms: gone })
+
+    return ok({ ok: true, vms: gone })
+  } catch (e) {
+    await row("failure", { vms: gone }, (e as Error).message)
+
     return buildFail(e)
   }
 }

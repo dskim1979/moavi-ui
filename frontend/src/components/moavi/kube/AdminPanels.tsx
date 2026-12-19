@@ -8,6 +8,8 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { Alert, Box, Button, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 
+import { useBuilds } from './BuildProgress'
+import { BUILDS } from './BuildWizard'
 import { NamespacePick } from './CorePanels'
 import type { PanelProps } from './MoaviKube'
 import { api, BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
@@ -75,6 +77,8 @@ export function SettingsPanel({ cluster, reloadClusters }: PanelProps) {
   const [kubeconfig, setKubeconfig] = useState('')
   const [context, setContext] = useState('')
   const [remove, setRemove] = useState(false)
+  const [destroy, setDestroy] = useState(false)
+  const built = useBuilds(true).data?.find(x => x.clusterId === cluster.id)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
   const pve = useSWR<any[]>('/api/v1/connections?type=pve', async (url: string) => { const r = await fetch(url); const j = await r.json(); return (j?.data ?? j ?? []) as any[] })
@@ -109,6 +113,14 @@ export function SettingsPanel({ cluster, reloadClusters }: PanelProps) {
       <Section title={t('등록 해제', 'Remove')} action={<Button size='small' color='error' onClick={() => setRemove(true)}>{t('MOAVI 에서 빼기', 'Remove from MOAVI')}</Button>}>
         <Typography variant='body2' color='text.secondary'>{t('클러스터와 그 안의 앱은 그대로 돕니다.', 'The cluster and its apps keep running.')} {cluster.server} · {t('등록', 'added')} {ago((cluster as any).createdAt)}</Typography>
       </Section>
+      {built && (
+        <Section title={t('클러스터 지우기', 'Delete the cluster')} action={<Button size='small' color='error' variant='contained' disabled={!!cluster.readOnly} startIcon={<i className='ri-delete-bin-line' />} onClick={() => setDestroy(true)}>{t('VM 까지 지우기', 'Delete with the VMs')}</Button>}>
+          <Typography variant='body2' color='text.secondary'>{t(`MOAVI 가 만든 클러스터입니다. 노드 VM ${built.input.nodes.length}대(${built.input.nodes.map(n => n.vmid).join(', ')})를 끄고 지운 뒤 등록도 지웁니다. 그 안의 앱과 데이터도 함께 사라집니다.`, `MOAVI made this cluster. Stops and deletes its ${built.input.nodes.length} node VMs (${built.input.nodes.map(n => n.vmid).join(', ')}), then removes it from MOAVI. Its apps and data go with it.`)}</Typography>
+        </Section>
+      )}
+      {destroy && built && <Confirm danger typed={cluster.name} title={t('클러스터를 VM 까지 지우기', 'Delete the cluster with its VMs')} button={t('지우기', 'Delete')} onClose={() => setDestroy(false)}
+        text={t('되돌릴 수 없습니다. MOAVI 가 만든 표시가 있는 VM 만 지우며, 표시가 없는 VM 이 있으면 거기서 멈추고 나머지 기록은 남깁니다. etcd 백업 파일이 필요하면 먼저 받아 두세요.', 'This cannot be undone. Only VMs marked as made by MOAVI are deleted; at a VM without the mark it stops and keeps the rest. Download an etcd backup first if you need one.')}
+        onRun={async () => { await api(`${BUILDS}/${built.id}?vms=1`, { method: 'DELETE' }); reloadClusters() }} />}
       {remove && <Confirm danger typed={cluster.name} title={t('MOAVI 에서 빼기', 'Remove from MOAVI')} button={t('빼기', 'Remove')} onClose={() => setRemove(false)} onRun={async () => { await api(`${BASE}/${cluster.id}`, { method: 'DELETE' }); reloadClusters() }} />}
     </Box>
   )
