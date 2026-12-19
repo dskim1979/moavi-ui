@@ -3,13 +3,14 @@ import { mergeSharedTasks } from "./mergeSharedTasks"
 import type { SharedTask } from "./sharedTask"
 import type { PCTask } from "@/contexts/ProxCenterTasksContext"
 
+// Deliberately partial: the fields left out stay undefined, as the merged rows asserted below expect.
 const st = (over: Partial<SharedTask> = {}): SharedTask => ({
   id: "job-1", kind: "migration", label: "web01 (vCenter -> Proxmox)", sourceVmName: "web01",
   targetNode: "pve1", targetVmid: 1, status: "transferring", currentStep: "x", progress: 20,
   totalDisks: 1, currentDisk: 1, bytesTransferred: null, totalBytes: null, transferSpeed: null,
   error: null, isMine: false, createdByName: "Alice", createdAt: "2026-06-16T10:00:00.000Z",
   startedAt: null, completedAt: null, ...over,
-})
+}) as SharedTask
 
 const local = (over: Partial<PCTask> = {}): PCTask => ({
   id: "migration-job-1", type: "generic", label: "local", progress: 50, status: "running",

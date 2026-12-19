@@ -118,7 +118,7 @@ describe("buildOrphanReaderKillCmd", () => {
 })
 
 describe("sweepOrphanReaders", () => {
-  const log = vi.fn(async () => {})
+  const log = vi.fn(async (_msg: string) => {})
   const findMany = vi.fn()
   const prisma = { migrationJob: { findMany } }
   beforeEach(() => { mockSSH.mockReset(); log.mockClear(); findMany.mockReset() })

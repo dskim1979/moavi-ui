@@ -56,7 +56,8 @@ describe('guest DR state read off the plan', () => {
 
   it('counts the guests on the DR site: failed over or failing back, not one still failing over', () => {
     expect(countGuestsFailedOver(plan)).toBe(3)
-    expect(countGuestsFailedOver({ guests: [{ vm_id: 1, state: 'failing_over' }] })).toBe(0)
+    const stillFailingOver = { guests: [{ vm_id: 1, state: 'failing_over' }] }
+    expect(countGuestsFailedOver(stillFailingOver)).toBe(0)
     expect(countGuestsFailedOver(undefined)).toBe(0)
   })
 })

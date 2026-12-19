@@ -184,7 +184,7 @@ describe('validateDriveAgainstScope — guest volume ownership (targetVmid)', ()
   it('rejects attaching another guest volume on an authorised storage', () => {
     const r = validateDriveAgainstScope('scsi1', 'ceph-nvme:vm-109-disk-0', scope, new Set(), '113')
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.error).toContain('belongs to guest 109')
+    if (r.ok === false) expect(r.error).toContain('belongs to guest 109')
   })
 
   it('allows a guest to reference its OWN volume', () => {
@@ -198,7 +198,7 @@ describe('validateDriveAgainstScope — guest volume ownership (targetVmid)', ()
   it('rejects import-from another guest volume', () => {
     const r = validateDriveAgainstScope('scsi0', 'ceph-nvme:0,import-from=ceph-nvme:vm-109-disk-0', scope, new Set(), '113')
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.error).toContain('import source belongs to guest 109')
+    if (r.ok === false) expect(r.error).toContain('import source belongs to guest 109')
   })
 
   it('does not enforce ownership when no target vmid is given (provider/msp path)', () => {

@@ -212,7 +212,7 @@ describe('useNodeTrends after unmount', () => {
     // What the jsdom teardown does before a late response lands.
     const win = globalThis.window
 
-    // @ts-expect-error simulating the torn-down environment
+    // Simulating the torn-down environment.
     delete globalThis.window
 
     try {

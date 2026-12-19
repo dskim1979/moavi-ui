@@ -226,7 +226,8 @@ beforeEach(() => {
 
   vi.mocked(getTenantPrisma).mockReturnValue(prisma as any)
   vi.mocked(getConnectionById).mockResolvedValue({ id: "conn-pve", baseUrl: "https://pve.test:8006" } as any)
-  vi.mocked(getNodeSshEndpointForMigration).mockResolvedValue(NODE)
+  // The fixture endpoint is the bare host string the assertions below expect to be passed through.
+  vi.mocked(getNodeSshEndpointForMigration).mockResolvedValue(NODE as any)
   vi.mocked(reserveTargetVmid).mockResolvedValue(250)
   vi.mocked(executeSSH).mockImplementation(sshRouter as any)
   vi.mocked(pveFetch).mockImplementation(pveRouter as any)

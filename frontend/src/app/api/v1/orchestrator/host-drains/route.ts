@@ -100,7 +100,8 @@ async function handlePost(req: Request) {
     if (config.enter_maintenance) {
       let access
       try {
-        access = await loadOrchestratorSshAccess(prisma, connectionId)
+        // Type-only: TS cannot match the tenant-extended client's model methods to PrismaLike.
+        access = await loadOrchestratorSshAccess(prisma as unknown as Parameters<typeof loadOrchestratorSshAccess>[0], connectionId)
       } catch (e: any) {
         console.error("Failed to decrypt SSH credentials:", e?.message)
         return NextResponse.json({ error: "Failed to decrypt SSH credentials" }, { status: 500 })

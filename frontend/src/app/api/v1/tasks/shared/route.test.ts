@@ -6,12 +6,12 @@ const h = vi.hoisted(() => ({
   getTenantConnectionIds: vi.fn(async () => new Set<string>()),
   session: { user: { id: "u1" } } as any,
   global: {
-    migrationJob: { findMany: vi.fn(async () => [] as any[]) },
-    user: { findMany: vi.fn(async () => [] as any[]) },
+    migrationJob: { findMany: vi.fn(async (_args?: any) => [] as any[]) },
+    user: { findMany: vi.fn(async (_args?: any) => [] as any[]) },
   },
   sessionClient: {
-    migrationJob: { findMany: vi.fn(async () => [] as any[]) },
-    user: { findMany: vi.fn(async () => [] as any[]) },
+    migrationJob: { findMany: vi.fn(async (_args?: any) => [] as any[]) },
+    user: { findMany: vi.fn(async (_args?: any) => [] as any[]) },
   },
 }))
 
@@ -61,7 +61,7 @@ describe("GET /api/v1/tasks/shared", () => {
     h.global.migrationJob.findMany.mockResolvedValue([job({ createdBy: "u1" }), job({ id: "job-2", createdBy: "u2" })])
     h.global.user.findMany.mockResolvedValue([{ id: "u1", name: "Alice", email: "a@x" }, { id: "u2", name: null, email: "b@x" }])
     const res = await callRoute(GET, { method: "GET" })
-    const body = await readJson(res)
+    const body = await readJson<any>(res)
     expect(h.global.migrationJob.findMany).toHaveBeenCalled()
     // The footer polls every 30 s and never shows the log: it is not read.
     expect((h.global.migrationJob.findMany.mock.calls[0] as any[])[0].omit).toEqual({ logs: true })
@@ -76,7 +76,7 @@ describe("GET /api/v1/tasks/shared", () => {
     h.getCurrentTenantId.mockResolvedValue("iaas-1")
     h.getTenantConnectionIds.mockResolvedValue(new Set<string>())
     const res = await callRoute(GET, { method: "GET" })
-    const body = await readJson(res)
+    const body = await readJson<any>(res)
     expect(body.data).toEqual([])
     expect(h.sessionClient.migrationJob.findMany).not.toHaveBeenCalled()
   })
@@ -87,7 +87,7 @@ describe("GET /api/v1/tasks/shared", () => {
     h.sessionClient.migrationJob.findMany.mockResolvedValue([job({ createdBy: "u1" })])
     h.sessionClient.user.findMany.mockResolvedValue([{ id: "u1", name: "Bob", email: null }])
     const res = await callRoute(GET, { method: "GET" })
-    const body = await readJson(res)
+    const body = await readJson<any>(res)
     expect(h.global.migrationJob.findMany).not.toHaveBeenCalled()
     const arg = h.sessionClient.migrationJob.findMany.mock.calls[0][0]
     expect(arg.where.targetConnectionId).toEqual({ in: ["pve-a"] })

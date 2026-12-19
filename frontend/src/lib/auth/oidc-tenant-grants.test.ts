@@ -38,6 +38,17 @@ function makeConfig(
     groupMappingStrategy,
     showLocalLogin: true,
     forceSsoRedirect: false,
+    id: 'default',
+    tenantId: 'default',
+    requireVerifiedEmail: false,
+    idpVerifiesEmail: false,
+    requireGroup: false,
+    proxyUrl: null,
+    proxyUsername: null,
+    proxyPassword: null,
+    proxyBypass: null,
+    allowedDomains: [],
+    strictUrls: false,
   }
 }
 

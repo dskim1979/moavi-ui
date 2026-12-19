@@ -6,7 +6,7 @@ import { TERMINAL_STATUSES, type SharedTask } from "./sharedTask"
 const task = (over: Partial<SharedTask>): SharedTask => ({
   id: "j", kind: "migration", label: "vm", sourceVmName: "vm", sourceConnectionId: "vc1", sourceVmId: "vm-1", batchId: null, targetNode: "pve1", targetVmid: null, status: "full_copy",
   currentStep: "full_copy", progress: 10, totalDisks: null, currentDisk: null, bytesTransferred: null, totalBytes: null,
-  transferSpeed: null, error: null, projectedDowntimeSec: null, cutoverMode: null, migrationType: null, convertGuest: null, isMine: true,
+  transferSpeed: null, error: null, projectedDowntimeSec: null, cutoverMode: null, migrationType: null, convertGuest: null, replica: false, isMine: true,
   createdByName: "x", createdAt: "2026-11-14T10:00:00.000Z", startedAt: null, completedAt: null, ...over,
 })
 

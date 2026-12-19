@@ -13,7 +13,7 @@ vi.mock('@/lib/audit', () => ({ audit: (...a: any[]) => auditMock(...a) }))
 // The handler ignores its request, but withAudit() (#1105) reads it.
 async function checkinPOST() {
   const mod = await import('./route')
-  return () => mod.POST(new Request('http://test/api/v1/license/checkin', { method: 'POST' }))
+  return () => (mod.POST as (req: Request) => Promise<Response>)(new Request('http://test/api/v1/license/checkin', { method: 'POST' }))
 }
 
 /** The one row withAudit() writes for this route, the route itself never audits. */

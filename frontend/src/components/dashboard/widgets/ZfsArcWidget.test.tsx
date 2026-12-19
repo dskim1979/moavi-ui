@@ -119,7 +119,7 @@ describe('formatValue', () => {
 
 describe('ChartTooltip', () => {
   it('stays silent until the chart is hovered', () => {
-    const { container } = renderWithProviders(<ChartTooltip active={false} payload={[]} metric="arc" isDark />)
+    const { container } = renderWithProviders(<ChartTooltip active={false} payload={[]} label={undefined} metric="arc" isDark />)
 
     expect(container).toBeEmptyDOMElement()
   })

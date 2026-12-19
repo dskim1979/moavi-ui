@@ -125,7 +125,7 @@ describe("verifyDiskIntegrity", () => {
   type Exec = (connectionId: string, nodeIp: string, cmd: string, timeoutMs?: number) => Promise<{ success: boolean; output?: string; error?: string }>
 
   function run(exec: Exec, extra: Partial<Parameters<typeof verifyDiskIntegrity>[0]> = {}) {
-    const log = vi.fn(async () => {})
+    const log = vi.fn(async (_msg: string, _level?: string) => {})
     const p = verifyDiskIntegrity({
       connectionId: "c", nodeIp: "10.0.0.1", diskIndex: 0, diskLabel: "Disk 1", capacityBytes: 3 * GIB,
       source: src, target: dst, settings, log, exec: exec as any, ...extra,
@@ -233,7 +233,7 @@ describe("verifyConvertedImage (virt-v2v block path)", () => {
     return { success: true, output: cmd.includes("/dev/rbd4") ? hashes(targetHashes) : hashes(["a", "b", "c", "d"]) }
   })
   const run = (e: any, sourceCapacityBytes?: number) => {
-    const log = vi.fn(async () => {})
+    const log = vi.fn(async (_msg: string, _level?: string) => {})
     return { p: verifyConvertedImage({ connectionId: "c", nodeIp: "10.0.0.1", diskIndex: 0, imagePath: "/var/tmp/v2v/disk-sda", devicePath: "/dev/rbd4", fallbackSizeBytes: GIB, sourceCapacityBytes, settings, log, exec: e }), log }
   }
 

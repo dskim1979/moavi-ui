@@ -14,7 +14,7 @@ vi.mock('@/lib/audit', () => ({ audit: (...a: any[]) => auditMock(...a) }))
 const req = (method: string) => new Request('http://test/api/v1/license/connect', { method })
 async function routes() {
   const mod = await import('./route')
-  return { POST: () => mod.POST(req('POST')), DELETE: () => mod.DELETE(req('DELETE')) }
+  return { POST: () => (mod.POST as (req: Request) => Promise<Response>)(req('POST')), DELETE: () => (mod.DELETE as (req: Request) => Promise<Response>)(req('DELETE')) }
 }
 
 beforeEach(() => {

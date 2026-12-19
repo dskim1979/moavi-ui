@@ -31,7 +31,8 @@ vi.mock('@/lib/tls/lease', async () => {
 import { DEFAULT_TLS_SETTINGS } from '@/lib/tls/schema'
 import { POST } from '@/app/api/v1/settings/tls/acme/order/route'
 
-const postOrder = () => POST(new Request('http://pc.lab/api/v1/settings/tls/acme/order', { method: 'POST' }))
+// handlePost ignores its request; withAudit() still reads it.
+const postOrder = () => (POST as (req: Request) => Promise<Response>)(new Request('http://pc.lab/api/v1/settings/tls/acme/order', { method: 'POST' }))
 
 const configured = {
   ...DEFAULT_TLS_SETTINGS,

@@ -46,6 +46,7 @@ import {
 
 import InventoryDialogs, { requestedMigrationType, type InventoryDialogsProps } from './InventoryDialogs'
 import { useMigrationOptions } from '../hooks/useMigrationOptions'
+import { MIGRATION_CPU_TYPE_DEFAULT } from '@/lib/migration/cpu-type'
 import type { AllVmItem, HostItem } from '../InventoryTree'
 
 // ------------------------------------------------------------------ //
@@ -321,6 +322,8 @@ function makeProps(overrides: Partial<InventoryDialogsProps> = {}): InventoryDia
     setMigNfcConcurrency: vi.fn(),
     migType: 'cold',
     setMigType: vi.fn(),
+    migCpuType: MIGRATION_CPU_TYPE_DEFAULT,
+    setMigCpuType: vi.fn(),
     migTransferMode: 'auto',
     setMigTransferMode: vi.fn(),
     migPveConnections: [],
@@ -2393,7 +2396,7 @@ describe('bulk migration batch on the server', () => {
 
     it('is on the log panel of a single migration too, without VM names', async () => {
       renderWithProviders(<InventoryDialogs {...makeProps({
-        esxiMigrateVm: { vmid: 'vm-9', name: 'web-1', status: 'poweredOff', hostType: 'vmware', connectionId: 'esxi-1' }, migJobId: 'job-1',
+        esxiMigrateVm: { vmid: 'vm-9', name: 'web-1', status: 'poweredOff', hostType: 'vmware', connectionId: 'esxi-1' } as unknown as InventoryDialogsProps['esxiMigrateVm'], migJobId: 'job-1',
         migJob: { id: 'job-1', status: 'transferring', progress: 20, logs: [{ ts: at(4), level: 'info', msg: 'copying' }] },
       })} />)
       fireEvent.click(await screen.findByTestId('copy-migration-logs'))

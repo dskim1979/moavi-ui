@@ -62,7 +62,7 @@ describe('fetchNodeAux', () => {
   })
 
   it('단독 노드는 /cluster 를 부르지 않음', async () => {
-    const f = vi.fn(async () => json({ data: [] }))
+    const f = vi.fn(async (_url: string) => json({ data: [] }))
 
     vi.stubGlobal('fetch', f)
     const aux = await fetchNodeAux('c1', 'n1', undefined, false)

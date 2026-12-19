@@ -262,7 +262,7 @@ export async function POST(
       select: { node: true, sshAddress: true, sshPort: true },
     })
     const sshOverrides = buildOrchestratorSshOverrides(managedHosts)
-    const overrideByNode = new Map(managedHosts.map(h => [h.node, h]))
+    const overrideByNode = new Map(managedHosts.map(h => [h.node, h] as const))
 
     // 1. Try orchestrator first (PVE/PBS only)
     try {

@@ -15,7 +15,8 @@ import TopConsumersWidget, { buildTopConsumersQuery, formatCustomRange, formatTo
  * CPU / RAM toggle only.
  */
 
-const jsonResponse = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body })
+// A partial Response: the widget reads only ok, status and json().
+const jsonResponse = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body }) as unknown as Response
 
 const data = {
   clusters: [{ id: 'c1', name: 'PVE-PROD' }, { id: 'c2', name: 'PVE-DR' }],

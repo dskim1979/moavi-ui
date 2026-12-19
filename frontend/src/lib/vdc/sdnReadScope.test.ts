@@ -72,7 +72,9 @@ describe('SDN list filters', () => {
   it('keeps only zones referenced by the retained VNets', () => {
     const zones = [{ zone: 'zone-a' }, { zone: 'zone-b' }, { zone: 'zone-c' }, { zone: 3 }, {}]
 
-    expect(keepZonesOf(zones, [{ vnet: 'vnet-a', zone: 'zone-a' }, { vnet: 'vnet-b' }])).toEqual([
+    const vnets = [{ vnet: 'vnet-a', zone: 'zone-a' }, { vnet: 'vnet-b' }]
+
+    expect(keepZonesOf(zones, vnets)).toEqual([
       { zone: 'zone-a' },
     ])
   })

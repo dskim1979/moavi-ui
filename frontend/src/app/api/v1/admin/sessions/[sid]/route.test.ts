@@ -22,7 +22,7 @@ const {
   requireSuperAdminCallerMock: vi.fn(),
   sessionFindUniqueMock: vi.fn(),
   revokeSessionMock: vi.fn(),
-  auditMock: vi.fn(async () => "audit-id"),
+  auditMock: vi.fn(async (..._a: any[]) => "audit-id"),
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: getServerSessionMock }))

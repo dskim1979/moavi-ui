@@ -75,7 +75,7 @@ beforeEach(() => {
   getCurrentTenantIdMock.mockResolvedValue('t1')
   getTenantInfrastructureScopeMock.mockResolvedValue(null)
   maskingScopeMock.mockReturnValue(null)
-  vi.mocked(resolveScopeTenant).mockReset().mockImplementation(async (_req: any, _id: any, current: () => Promise<string>) => ({ ok: true, tenantId: await current(), target: null }))
+  vi.mocked(resolveScopeTenant).mockReset().mockImplementation(async (_req: any, _id: any, current: () => Promise<string>) => ({ ok: true, tenantId: await current(), target: null, response: null }))
   vi.mocked(scopeTenantInfrastructure).mockReset().mockImplementation(async (st: any) => getTenantInfrastructureScopeMock(st.tenantId))
 })
 
@@ -197,9 +197,9 @@ describe('GET storages: ISO picker permission and perimeter', () => {
 
   it.each([
     null,
-    { restricted: true, holdsPermission: false, hasVisibleGuests: true, nodes: new Set(['pve1']), pools: new Set() },
-    { restricted: true, holdsPermission: true, hasVisibleGuests: false, nodes: new Set(), pools: new Set() },
-    { restricted: false, holdsPermission: true, hasVisibleGuests: true, nodes: new Set(['pve1']), pools: new Set() },
+    { restricted: true, holdsPermission: false, hasVisibleGuests: true, nodes: new Set(['pve1']), pools: new Set<string>() },
+    { restricted: true, holdsPermission: true, hasVisibleGuests: false, nodes: new Set<string>(), pools: new Set<string>() },
+    { restricted: false, holdsPermission: true, hasVisibleGuests: true, nodes: new Set(['pve1']), pools: new Set<string>() },
   ])('fails closed when the guest perimeter cannot authorize the request (%j)', async perimeter => {
     flatGrant()
     vi.mocked(getRequestGuestScopePerimeter).mockResolvedValue(perimeter)

@@ -11,7 +11,7 @@ describe('withAudit readOnlyActions', () => {
 
   const call = async (action: string) => {
     const { withAudit } = await import('./withAudit')
-    const route = withAudit({ category: 'storage', resourceType: 'moavi_san', readOnlyActions: ['multipath-current'] }, async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }))
+    const route = withAudit({ category: 'storage', resourceType: 'moavi_san', readOnlyActions: ['multipath-current'] }, async (_req: Request, _ctx?: any) => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }))
     const body = JSON.stringify({ action })
     await route(new Request('http://x/api/v1/moavi/storage/san', { method: 'POST', body, headers: { 'content-type': 'application/json', 'content-length': String(body.length) } }), {})
   }

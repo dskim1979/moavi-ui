@@ -336,7 +336,7 @@ describe('import conflicts', () => {
   const parsed = (dashboards: unknown[], takenNames: string[]) => {
     const result = parseDashboardFile(file({ dashboards }), options({ takenNames }))
 
-    if (!result.ok) throw new Error(result.reason)
+    if (result.ok === false) throw new Error(result.reason)
 
     return result.dashboards
   }

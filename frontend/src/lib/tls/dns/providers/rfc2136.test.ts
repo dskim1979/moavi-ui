@@ -162,7 +162,7 @@ class FakePrimary {
 
       this.connections.add(connection)
       connection.on('close', () => this.connections.delete(connection))
-      connection.on('data', chunk => {
+      connection.on('data', (chunk: Buffer) => {
         pending = Buffer.concat([pending, chunk])
 
         while (pending.length >= 2 && pending.length >= 2 + pending.readUInt16BE(0)) {

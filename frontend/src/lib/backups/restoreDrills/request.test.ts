@@ -122,7 +122,7 @@ describe('pickPbsStorage', () => {
 describe('toDrillRequest', () => {
   it('maps the UI body to the contract, snake_case', () => {
     const r = parseDrillInput({ ...BODY, networkMode: 'bridge', bridge: 'vmbr9' })
-    if (!r.ok) throw new Error(r.error)
+    if (r.ok === false) throw new Error(r.error)
     expect(toDrillRequest(r.value, { pbsName: 'PBS lab', pbsStorage: 'pbs-prod', requestedBy: 'a@b.c' })).toEqual({
       connection_id: 'conn-1',
       node: 'pve1',
