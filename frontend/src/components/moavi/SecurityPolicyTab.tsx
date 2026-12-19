@@ -7,12 +7,11 @@
 //  비밀번호 9자·4종류는 이 값과 상관없이 서버가 항상 지킴, 각 값은 국가용 범위 안에서만 저장됨 (lib/moavi/auth/national.ts)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import { useLocale, useTranslations } from 'next-intl'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, FormControlLabel, Grid, IconButton, Switch,
-  TextField, Typography,
+  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, IconButton, Switch, TextField, Tooltip, Typography,
 } from '@mui/material'
 
 import { CardsSkeleton } from '@/components/skeletons'
@@ -21,16 +20,7 @@ import { useSecurityPolicies } from '@/hooks/useHardeningChecks'
 
 export default function SecurityPolicyTab() {
   const en = useLocale() === 'en'
-  return (
-    <Box sx={{ p: 3, overflow: 'auto', height: '100%' }}>
-      <Typography variant='body2' color='text.secondary' sx={{ mb: 2.5 }}>
-        {en
-          ? 'Authentication, session, login lockout and audit log retention rules. Saving applies to all tenant users immediately.'
-          : '계정 인증·세션·로그인 잠금·감사 로그 보관 기준. 저장 즉시 테넌트 전체 사용자에 적용.'}
-      </Typography>
-      <PoliciesTab />
-    </Box>
-  )
+  return <PoliciesTab en={en} />
 }
 
 // 국가용 보안요구사항 기본값 — 서버의 NATIONAL_POLICY_DEFAULTS(lib/moavi/auth/national.ts)와 같게
@@ -59,13 +49,24 @@ function nationalGaps(p: any, en: boolean): string[] {
   return gaps
 }
 
-function PoliciesTab() {
+/** 이 화면에서 고치는 항목 — '바뀐 항목 N개' 를 셀 때 씀 */
+const FIELDS = [
+  'password_min_length', 'login_max_failed_attempts', 'login_lockout_duration_minutes', 'session_timeout_minutes',
+  'session_max_concurrent', 'require_2fa_for_super_admin', 'login_ip_max_failed_attempts', 'login_trusted_proxies',
+  'audit_retention_days', 'audit_auto_cleanup',
+]
+
+/** 감사 로그 최소 보관 일수 — 서버의 AUDIT_RETENTION_MIN_DAYS(lib/compliance/policies)와 같게 */
+const AUDIT_MIN_DAYS = 30
+
+function PoliciesTab({ en }: { en: boolean }) {
   const t = useTranslations()
-  const en = useLocale() === 'en'
   const { data, isLoading, mutate } = useSecurityPolicies()
   const policies = data?.data
 
   const [form, setForm] = useState<any>(null)
+  // 마지막으로 저장된 값 — 바뀐 항목 수와 되돌리기의 기준
+  const [base, setBase] = useState<any>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [policy2faError, setPolicy2faError] = useState<string | null>(null)
@@ -73,6 +74,7 @@ function PoliciesTab() {
   useEffect(() => {
     if (policies && !form) {
       setForm({ ...policies })
+      setBase({ ...policies })
     }
   }, [policies, form])
 
@@ -99,6 +101,10 @@ function PoliciesTab() {
         }
         throw new Error(err.error || 'Failed to save')
       }
+      const saved = (await res.json().catch(() => null))?.data || form
+      setBase({ ...saved })
+      // 저장하는 사이에 더 고친 값은 덮지 않음
+      setForm((prev: any) => (prev === form ? { ...saved } : prev))
       mutate()
       setPolicy2faError(null)
       setToast({ type: 'success', message: t('compliance.policiesSaved') })
@@ -109,243 +115,145 @@ function PoliciesTab() {
     }
   }, [form, mutate, t])
 
-  if (isLoading || !form) return <CardsSkeleton count={4} columns={2} />
+  if (isLoading || !form || !base) return <CardsSkeleton count={4} columns={2} />
+
+  const changed = FIELDS.filter(f => (form[f] ?? null) !== (base[f] ?? null)).length
+  const n = (f: string) => Number(form[f]) || 0
+  const num = (field: string, fallback: number, min: number, max?: number) => ({
+    value: form[field], onChange: (v: number) => handleChange(field, v), fallback, min, max, testId: `policy-${field}`,
+  })
+  const times = en ? '' : '회'
+  const minutes = en ? 'min' : '분'
+  const count = en ? '' : '개'
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} data-testid='security-policy'>
       {toast && (
         <Alert severity={toast.type} onClose={() => setToast(null)}>
           {toast.message}
         </Alert>
       )}
+      {policy2faError && <Alert severity='error'>{policy2faError}</Alert>}
 
       <NationalNotice
-        gaps={nationalGaps(policies, en)}
+        gaps={nationalGaps(base, en)}
         en={en}
         onApply={() => setForm((prev: any) => ({ ...(prev || {}), ...NATIONAL }))}
       />
 
-      <Grid container spacing={3} sx={{ alignItems: 'stretch' }}>
-        {/* Password Policy */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <i className="ri-lock-password-line" style={{ fontSize: 20 }} />
-                <Typography variant="h6">{t('compliance.passwordPolicy')}</Typography>
-              </Box>
-              <Divider sx={{ mb: 2 }} />
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.minLength')}
-                  value={form.password_min_length}
-                  onChange={(v) => handleChange('password_min_length', v)}
-                  fallback={9}
-                  min={9}
-                  max={64}
-                  size="small"
-                  helperText={en
-                    ? '9–64. Always upper and lower case, digits and symbols; no user ID, repeats (aaa), sequences (1234, qwer) or the last 3 passwords'
-                    : '9~64자. 영문 대·소문자·숫자·특수문자 모두 포함, 아이디·같은 문자 3번 연속·연속 문자(1234, qwer)·최근 비밀번호 3개는 쓸 수 없음'}
-                  inputProps={{ min: 9, max: 64 }}
-                />
-                <FormControlLabel
-                  control={<Switch checked disabled />}
-                  label={t('compliance.requireUppercase')}
-                />
-                <FormControlLabel
-                  control={<Switch checked disabled />}
-                  label={t('compliance.requireLowercase')}
-                />
-                <FormControlLabel
-                  control={<Switch checked disabled />}
-                  label={t('compliance.requireNumbers')}
-                />
-                <FormControlLabel
-                  control={<Switch checked disabled />}
-                  label={t('compliance.requireSpecial')}
-                />
-                <Typography variant='caption' color='text.secondary'>
-                  {en ? 'Always on (national security requirements)' : '네 가지 모두 항상 켜짐 (국가용 보안요구사항)'}
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Session Policy */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <i className="ri-time-line" style={{ fontSize: 20 }} />
-                <Typography variant="h6">{t('compliance.sessionPolicy')}</Typography>
-              </Box>
-              <Divider sx={{ mb: 2 }} />
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.sessionTimeout')}
-                  value={form.session_timeout_minutes}
-                  onChange={(v) => handleChange('session_timeout_minutes', v)}
-                  fallback={10}
-                  min={1}
-                  max={10}
-                  size="small"
-                  helperText={en ? '1–10 minutes without keyboard or mouse input ends the session' : '1~10분 — 키보드·마우스 입력이 없으면 세션 종료'}
-                  inputProps={{ min: 1, max: 10 }}
-                />
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.maxConcurrentSessions')}
-                  value={form.session_max_concurrent}
-                  onChange={(v) => handleChange('session_max_concurrent', v)}
-                  fallback={1}
-                  min={1}
-                  max={10}
-                  size="small"
-                  helperText={en ? '1–10. A new sign-in ends the oldest sessions past it; read-only roles are exempt' : '1~10 — 넘으면 새로 로그인할 때 이전 세션부터 종료, 읽기 전용 역할은 예외'}
-                  inputProps={{ min: 1, max: 10 }}
-                />
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Login Policy */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <i className="ri-login-box-line" style={{ fontSize: 20 }} />
-                <Typography variant="h6">{t('compliance.loginPolicy')}</Typography>
-              </Box>
-              <Divider sx={{ mb: 2 }} />
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.maxFailedAttempts')}
-                  value={form.login_max_failed_attempts}
-                  onChange={(v) => handleChange('login_max_failed_attempts', v)}
-                  fallback={5}
-                  min={1}
-                  max={5}
-                  size="small"
-                  helperText={en ? '1–5 failures in a row lock the account' : '1~5회 — 연속으로 틀리면 계정 잠금 (성공하기 전까지 누적)'}
-                  inputProps={{ min: 1, max: 5 }}
-                />
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.lockoutDuration')}
-                  value={form.login_lockout_duration_minutes}
-                  onChange={(v) => handleChange('login_lockout_duration_minutes', v)}
-                  fallback={15}
-                  min={5}
-                  max={1440}
-                  size="small"
-                  helperText={en ? '5–1440 minutes' : '5~1440분'}
-                  inputProps={{ min: 5, max: 1440 }}
-                />
-                {/* ProxCenter v1.4.12: IP 별 실패 제한, 앞단 프록시 수(클라이언트 IP 판별) */}
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.ipMaxFailedAttempts')}
-                  value={form.login_ip_max_failed_attempts}
-                  onChange={(v) => handleChange('login_ip_max_failed_attempts', v)}
-                  fallback={0}
-                  min={0}
-                  size="small"
-                  helperText={t('compliance.ipMaxFailedHelper')}
-                  inputProps={{ min: 0 }}
-                />
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.trustedProxies')}
-                  value={form.login_trusted_proxies}
-                  onChange={(v) => handleChange('login_trusted_proxies', v)}
-                  fallback={0}
-                  min={0}
-                  max={10}
-                  size="small"
-                  helperText={t('compliance.trustedProxiesHelper')}
-                  inputProps={{ min: 0, max: 10 }}
-                />
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Audit Policy */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <i className="ri-file-list-3-line" style={{ fontSize: 20 }} />
-                <Typography variant="h6">{t('compliance.auditPolicy')}</Typography>
-              </Box>
-              <Divider sx={{ mb: 2 }} />
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <NumericTextField
-                  type="number"
-                  label={t('compliance.retentionDays')}
-                  value={form.audit_retention_days}
-                  onChange={(v) => handleChange('audit_retention_days', v)}
-                  fallback={0}
-                  size="small"
-                  helperText={t('compliance.retentionHelper')}
-                  inputProps={{ min: 1 }}
-                />
-                <FormControlLabel
-                  control={<Switch checked={form.audit_auto_cleanup} onChange={(e) => handleChange('audit_auto_cleanup', e.target.checked)} />}
-                  label={t('compliance.autoCleanup')}
-                />
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      {/* Two-Factor Authentication Policy */}
-      <Card>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-            <i className="ri-shield-keyhole-line" style={{ fontSize: 20 }} />
-            <Typography variant="h6">{t('compliance.twoFactorPolicy')}</Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={!!form.require_2fa_for_super_admin}
-                  onChange={(e) => {
-                    setPolicy2faError(null)
-                    handleChange('require_2fa_for_super_admin', e.target.checked)
-                  }}
-                />
-              }
-              label={t('twoFactor.policyToggleLabel')}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2.5 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, '& > :last-child': { flex: 1 } }}>
+          <Section icon='ri-lock-password-line' title={en ? 'Password' : '비밀번호'}>
+            <NumberRow
+              label={en ? 'Minimum length' : '최소 길이'} hint='9~64' unit={en ? '' : '자'} {...num('password_min_length', 9, 9, 64)}
+              help={en
+                ? 'No user ID, repeats (aaa), sequences (1234, qwer) or the last 3 passwords'
+                : '아이디, 같은 문자 3번 연속, 연속 문자(1234, qwer), 최근 비밀번호 3개는 쓸 수 없음'}
+              ok={n('password_min_length') >= 9} rule={en ? '9 or more' : '9자 이상'} en={en}
             />
-            <Typography variant="caption" color="text.secondary" sx={{ pl: '42px' }}>
-              {t('twoFactor.policyToggleHelp')}
-            </Typography>
-            {policy2faError && (
-              <Alert severity="error" sx={{ mt: 1 }}>
-                {policy2faError}
-              </Alert>
-            )}
-          </Box>
-        </CardContent>
-      </Card>
+            <Row
+              label={en ? 'Required characters' : '필수 문자'}
+              help={en ? 'Always on (national security requirements)' : '네 가지 모두 항상 적용되며 끌 수 없음 (국가용 보안요구사항)'}
+            >
+              {(en ? ['Upper', 'Lower', 'Digit', 'Symbol'] : ['대문자', '소문자', '숫자', '특수문자']).map(c => (
+                <Chip key={c} label={c} size='small' />
+              ))}
+              <Box sx={{ width: 20, display: 'flex', justifyContent: 'center', color: 'text.secondary' }}>
+                <i className='ri-lock-line' style={{ fontSize: 16 }} aria-label={en ? 'Always on' : '항상 적용'} />
+              </Box>
+            </Row>
+          </Section>
 
-      {/* Save button */}
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Section icon='ri-route-line' title={en ? 'Client address' : '접속 주소 판별'}>
+            <NumberRow
+              label={en ? 'Failed attempts per IP' : 'IP별 실패 허용'} hint={en ? '0 = off' : '0 = 사용 안 함'} unit={times}
+              {...num('login_ip_max_failed_attempts', 0, 0)} help={t('compliance.ipMaxFailedHelper')} en={en}
+            />
+            <NumberRow
+              label={en ? 'Reverse proxies in front' : '앞단 프록시 수'} hint='0~10' unit={count}
+              {...num('login_trusted_proxies', 0, 0, 10)} help={t('compliance.trustedProxiesHelper')} en={en}
+            />
+          </Section>
+        </Box>
+
+        <Section icon='ri-login-box-line' title={en ? 'Sign-in and sessions' : '로그인과 세션'}>
+          <NumberRow
+            label={en ? 'Failed sign-ins allowed' : '로그인 실패 허용'} hint='1~5' unit={times} {...num('login_max_failed_attempts', 5, 1, 5)}
+            help={en ? 'This many failures in a row lock the account' : '연속으로 틀리면 계정 잠금 (성공하기 전까지 누적)'}
+            ok={n('login_max_failed_attempts') > 0 && n('login_max_failed_attempts') <= 5} rule={en ? '5 or less' : '5회 이하'} en={en}
+          />
+          <NumberRow
+            label={en ? 'Lockout duration' : '잠금 시간'} hint='5~1440' unit={minutes} {...num('login_lockout_duration_minutes', 15, 5, 1440)}
+            help={en ? 'How long a locked account stays locked' : '잠긴 계정이 다시 로그인할 수 있을 때까지의 시간'}
+            ok={n('login_lockout_duration_minutes') >= 5} rule={en ? '5 minutes or more' : '5분 이상'} en={en}
+          />
+          <NumberRow
+            label={en ? 'Session timeout' : '세션 시간 제한'} hint='1~10' unit={minutes} {...num('session_timeout_minutes', 10, 1, 10)}
+            help={en ? 'No keyboard or mouse input for this long ends the session' : '키보드·마우스 입력이 없으면 세션 종료'}
+            ok={n('session_timeout_minutes') > 0 && n('session_timeout_minutes') <= 10} rule={en ? '10 minutes or less' : '10분 이하'} en={en}
+          />
+          <NumberRow
+            label={en ? 'Concurrent sessions' : '최대 동시 세션'} hint='1~10' unit={count} {...num('session_max_concurrent', 1, 1, 10)}
+            help={en
+              ? 'A new sign-in ends the oldest sessions past it; read-only roles are exempt'
+              : '넘으면 새로 로그인할 때 이전 세션부터 종료, 읽기 전용 역할은 예외'}
+            ok={n('session_max_concurrent') > 0} rule={en ? 'limited' : '제한함'} en={en}
+          />
+          <Row label={en ? 'Require 2FA for super_admin' : 'super_admin 2단계 인증 필수'} help={t('twoFactor.policyToggleHelp')}>
+            <Switch
+              size='small'
+              checked={!!form.require_2fa_for_super_admin}
+              onChange={e => { setPolicy2faError(null); handleChange('require_2fa_for_super_admin', e.target.checked) }}
+              inputProps={{ 'aria-label': t('twoFactor.policyToggleLabel') }}
+            />
+          </Row>
+        </Section>
+      </Box>
+
+      <Section icon='ri-file-list-3-line' title={en ? 'Audit log' : '감사 로그'}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 1.5 }}>
+          <NumberRow
+            label={en ? 'Retention' : '보존 기간'} hint={en ? `${AUDIT_MIN_DAYS} or more` : `${AUDIT_MIN_DAYS} 이상`} unit={en ? 'days' : '일'}
+            {...num('audit_retention_days', AUDIT_MIN_DAYS, AUDIT_MIN_DAYS)} help={t('compliance.retentionHelper', { min: AUDIT_MIN_DAYS })} en={en}
+          />
+          <Row
+            label={t('compliance.autoCleanup')}
+            help={en ? 'On: entries older than the retention are permanently deleted' : '켜면 보존 기간보다 오래된 감사 기록을 영구 삭제'}
+          >
+            <Switch
+              size='small'
+              checked={!!form.audit_auto_cleanup}
+              onChange={e => handleChange('audit_auto_cleanup', e.target.checked)}
+              inputProps={{ 'aria-label': t('compliance.autoCleanup') }}
+            />
+          </Row>
+        </Box>
+      </Section>
+
+      {/* 창이 낮아 스크롤이 생겨도 저장은 늘 보이게 */}
+      <Box sx={{ position: 'sticky', bottom: 0, zIndex: 2, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, bgcolor: 'background.default' }}>
+        <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
+          {en ? 'Saving applies to all users immediately.' : '저장하면 전체 사용자에게 바로 적용됩니다.'}
+        </Typography>
+        {changed > 0 && (
+          <>
+            <Typography variant='body2' color='primary' data-testid='policy-changed'>
+              {en ? `${changed} changed` : `바뀐 항목 ${changed}개`}
+            </Typography>
+            <Button
+              variant='outlined' disabled={saving} data-testid='policy-revert'
+              onClick={() => { setPolicy2faError(null); setForm({ ...base }) }}
+            >
+              {en ? 'Revert' : '되돌리기'}
+            </Button>
+          </>
+        )}
         <Button
-          variant="contained"
-          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <i className="ri-save-line" />}
+          variant='contained'
+          startIcon={saving ? <CircularProgress size={16} color='inherit' /> : <i className='ri-save-line' />}
           onClick={handleSave}
           disabled={saving}
+          data-testid='policy-save'
         >
           {saving ? t('common.saving') : t('common.save')}
         </Button>
@@ -356,10 +264,66 @@ function PoliciesTab() {
   )
 }
 
+function Section({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 1, borderBottom: 1, borderColor: 'divider' }}>
+        <i className={icon} style={{ fontSize: 18 }} />
+        <Typography variant='subtitle2' component='h3' sx={{ color: 'text.primary', fontWeight: 600 }}>{title}</Typography>
+      </Box>
+      <Box sx={{ py: 0.5 }}>{children}</Box>
+    </Box>
+  )
+}
+
+/** 설정 한 줄 — 긴 설명은 이름에 마우스를 올리면 나옴 */
+function Row({ label, hint, help, children }: { label: string; hint?: string; help: string; children: ReactNode }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, minHeight: 42 }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Tooltip title={help} placement='top-start' describeChild>
+          <Typography variant='body2' component='span' color='text.primary' sx={{ cursor: 'help' }}>{label}</Typography>
+        </Tooltip>
+        {hint && <Typography variant='caption' color='text.secondary' component='span' sx={{ ml: 2.5 }}>{hint}</Typography>}
+      </Box>
+      {children}
+    </Box>
+  )
+}
+
+function NumberRow({ label, hint, help, unit, value, onChange, fallback, min, max, ok, rule, en, testId }: {
+  label: string; hint: string; help: string; unit: string; value: number; onChange: (v: number) => void
+  fallback: number; min: number; max?: number; ok?: boolean; rule?: string; en: boolean; testId: string
+}) {
+  const state = ok
+    ? (en ? `Meets the national baseline: ${rule}` : `국가용 기준 충족: ${rule}`)
+    : (en ? `Below the national baseline: ${rule}` : `국가용 기준 미달: ${rule}`)
+  return (
+    <Row label={label} hint={hint} help={help}>
+      <NumericTextField
+        type='number' size='small' value={value} onChange={onChange} fallback={fallback} min={min} max={max}
+        inputProps={{ min, max, 'aria-label': label, 'aria-description': help, 'data-testid': testId }}
+        sx={{ '&&': { m: 0 }, width: 84, '& input': { py: 0.5, px: 1, textAlign: 'right' } }}
+      />
+      <Typography variant='caption' color='text.secondary' sx={{ width: 28 }}>{unit}</Typography>
+      <Box sx={{ width: 20, display: 'flex', justifyContent: 'center' }}>
+        {rule && (
+          <Tooltip title={state}>
+            <Box component='span' role='img' aria-label={state} sx={{ display: 'flex', color: ok ? 'success.main' : 'warning.main' }}>
+              <i className={ok ? 'ri-check-line' : 'ri-alert-line'} style={{ fontSize: 18 }} />
+            </Box>
+          </Tooltip>
+        )}
+      </Box>
+    </Row>
+  )
+}
+
 function NationalNotice({ gaps, en, onApply }: { gaps: string[]; en: boolean; onApply: () => void }) {
   return (
     <Alert
       severity={gaps.length ? 'warning' : 'success'}
+      sx={{ py: 0.25, alignItems: 'center' }}
       action={
         <Button color='inherit' size='small' onClick={onApply} sx={{ whiteSpace: 'nowrap' }}>
           {en ? 'Apply national baseline' : '국가용 기준 적용'}
