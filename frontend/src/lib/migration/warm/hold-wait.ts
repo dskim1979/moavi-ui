@@ -8,7 +8,7 @@ import { appendLog, clearWarmTest, readJobConfig, updateJobFields } from "./job-
 import { holdBetweenPasses } from "./hold-slot"
 import { estimateCutover, formatSyncDuration, formatSyncInterval, suggestSyncIntervalSec, type CutoverMeasure } from "./sync-interval"
 import { resolveSyncIntervalSec } from "./sync-interval-source"
-import { nextReplicaRun, parseReplicaSchedule } from "./replica-schedule" // MOAVI: 복제 예약
+import { nextReplicaRun, parseReplicaSchedule, replicaResumeWaitMs } from "./replica-schedule" // MOAVI: 복제 예약
 
 interface HoldConfig {
   syncIntervalSec?: number
@@ -183,4 +183,34 @@ async function declineTest(jobId: string): Promise<void> {
 /** The interval a hold starts with, for the job log ("15 min", "2 h"). */
 export async function describeHoldInterval(config: HoldConfig): Promise<string> {
   return formatSyncInterval(await resolveSyncIntervalSec(config.syncIntervalSec, config.sourceConnectionId))
+}
+
+/**
+ * MOAVI: 화면 서버가 다시 떠서 이어 받은 복제 — 첫 회차를 바로 돌리지 않고 예약 시각까지 기다림.
+ *  재시작 중에 회차를 놓쳤으면 바로 한 번 (따라잡기), 일시 중지면 재개할 때까지, '지금 복제'는 바로.
+ *  true 면 회차를 돌림, false 면 장애 시 켜기 · 전환이 요청됨.
+ */
+export async function awaitReplicaResume(jobId: string, config: HoldConfig, test?: HoldTest): Promise<boolean> {
+  const row = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
+  const paused = row.replica === true && !!row.replicaPausedAt
+  const last = Date.parse(String(row.replicaState?.lastSyncAt || ""))
+  const schedule = row.replica === true ? parseReplicaSchedule(row.replicaSchedule) : null
+  const now = Date.now()
+  let waitMs: number
+  if (schedule) waitMs = replicaResumeWaitMs(schedule, Number.isFinite(last) ? last : null, now)
+  else {
+    const sec = await resolveSyncIntervalSec(row.syncIntervalSec ?? config.syncIntervalSec, config.sourceConnectionId).catch(() => 0)
+    waitMs = Number.isFinite(last) ? Math.max(0, last + sec * 1000 - now) : 0
+  }
+  // '지금 복제'로 다시 시작한 것이면 바로 (눌린 지 5분 안)
+  const syncNow = Date.parse(String(row.replicaSyncNowAt || ""))
+  if (!paused && Number.isFinite(syncNow) && now - syncNow < 5 * 60_000) return true
+  if (!paused && waitMs <= 0) {
+    if (Number.isFinite(last)) await appendLog(jobId, "Replica resumed after a restart: a scheduled sync was missed meanwhile, so one sync runs now to catch up.", "info").catch(() => {})
+    return true
+  }
+  await appendLog(jobId, paused
+    ? "Replica resumed after a restart: it is paused, so no sync runs until it is resumed."
+    : `Replica resumed after a restart: the next sync runs at its scheduled time (${new Date(now + waitMs).toISOString()}), not at once.`, "info").catch(() => {})
+  return awaitNextHoldPass(jobId, config, undefined, test)
 }

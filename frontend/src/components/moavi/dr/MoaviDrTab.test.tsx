@@ -452,4 +452,20 @@ describe('MoaviDrTab', () => {
     // 첫 단계(VM · 순서) — 작업 이름 칸이 보임
     expect(screen.getByLabelText(/작업 이름|Job name/)).toHaveValue('ERP')
   })
+
+  it('recovers one VM of a job: "This VM" opens the recovery window with only that VM picked and posts its job id', async () => {
+    const posts = stub()
+    const keepG = data.groups
+    const r2 = { ...replica, id: 'r2', name: 'erp-web' }
+    data.groups = [{ ...data.groups[0], members: [{ jobId: 'r1', delaySec: 60, identity: null, replica }, { jobId: 'r2', delaySec: 0, identity: null, replica: r2 }] }] as any
+    renderWithProviders(wrap('emergency'))
+    fireEvent.click(await screen.findByTestId('dr-recover-vm-r2'))
+    await screen.findByRole('dialog')
+    expect(screen.getByTestId('dr-failover-vm-r1')).not.toBeChecked()
+    expect(screen.getByTestId('dr-failover-vm-r2')).toBeChecked()
+    fireEvent.change(screen.getByLabelText(/작업 이름 'ERP'|job name 'ERP'/), { target: { value: 'ERP' } })
+    fireEvent.click(screen.getByTestId('dr-failover-run'))
+    await waitFor(() => expect(posts.at(-1)).toMatchObject({ action: 'failover', groupId: 'g1', jobIds: ['r2'] }))
+    data.groups = keepG
+  })
 })

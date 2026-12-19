@@ -60,7 +60,7 @@ import {
 import { createTargetVmShell, provisionBlockTargets, markVolumesCopied } from "./target-provision"
 import { cleanShutdownAndConfirm, isVmwareToolsUnavailable, type PowerOffOps } from "./power-off"
 import { attachDisksAndBoot, releaseTargetVolumes, removeTargetVmOnFailure, unmapTargetVolumes, verifyWarmDiskIntegrity } from "./finish"
-import { awaitNextHoldPass, describeHoldInterval, type HoldTest } from "./hold-wait"
+import { awaitNextHoldPass, awaitReplicaResume, describeHoldInterval, type HoldTest } from "./hold-wait"
 import { runMigrationTest } from "./migration-test"
 import { catchUpBeforeCutover } from "./catch-up"
 import { conversionNotAppliedMessage, convertGuestAtCutover, GUEST_CONVERSION_ESTIMATE_SEC } from "./guest-conversion"
@@ -905,7 +905,9 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       // behind, so it is brought up to date before the source stops.
       let operatorCutover = false
       let lastPassEndMs: number | undefined
-      while (true) {
+      // MOAVI: 화면 서버가 다시 떠 이어 받은 복제는 다음 예약 시각까지 기다림 (재시작마다 복제가 한 번 더 돌지 않게)
+      if (resume && !(await awaitReplicaResume(jobId, config, migrationTest))) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true }
+      while (!operatorCutover) {
         if (isCancelled(jobId)) throw new Error("Migration cancelled")
         if (isCutoverRequested(jobId)) { await appendLog(jobId, "Operator requested cutover — proceeding to final delta", "info"); operatorCutover = true; break }
         const tk = Date.now()

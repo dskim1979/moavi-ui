@@ -135,7 +135,7 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
     <Box data-testid='rep-schedule' sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
         {(['daily', 'weekly', 'every'] as const).map(k => (
-          <Button key={k} size='small' variant={kind === k ? 'contained' : 'outlined'} onClick={() => onChange(k === 'daily' ? { kind: 'daily', times: ['02:00'], tz } : k === 'weekly' ? { kind: 'weekly', days: [6], time: '02:00', tz } : { kind: 'every', hours: 4 })}
+          <Button key={k} size='small' variant={kind === k ? 'contained' : 'outlined'} onClick={() => onChange(k === 'daily' ? { kind: 'daily', times: ['02:00'], tz } : k === 'weekly' ? { kind: 'weekly', days: [6], time: '02:00', tz } : { kind: 'every', hours: 4, tz })}
             sx={{ textTransform: 'none', fontSize: 12, ...(kind === k && { bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }) }} data-testid={`rep-kind-${k}`}>{L.kinds[k]}</Button>
         ))}
       </Box>
@@ -164,7 +164,7 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
         </Box>
       )}
       {value.kind === 'every' && (
-        <TextField select size='small' value={value.hours} onChange={e => onChange({ kind: 'every', hours: Number(e.target.value) })} sx={{ width: 160 }}>
+        <TextField select size='small' value={value.hours} onChange={e => onChange({ kind: 'every', hours: Number(e.target.value), tz: value.tz ?? tz })} sx={{ width: 160 }}>
           {EVERY_HOURS.map(h => <MenuItem key={h} value={h}>{L.hoursEvery(h)}</MenuItem>)}
         </TextField>
       )}

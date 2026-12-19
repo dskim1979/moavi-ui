@@ -37,7 +37,7 @@ import {
   type PassWindow, type PassProgress,
 } from "./apply"
 import { createTargetVmShell, provisionBlockTargets, markVolumesCopied } from "./target-provision"
-import { awaitNextHoldPass, describeHoldInterval, type HoldTest } from "./hold-wait"
+import { awaitNextHoldPass, awaitReplicaResume, describeHoldInterval, type HoldTest } from "./hold-wait"
 import { runMigrationTest } from "./migration-test"
 import { catchUpBeforeCutover } from "./catch-up"
 import { resolveWarmZeroRateLimit } from "./zero-rate-target"
@@ -515,7 +515,9 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
       // interval behind, so it is brought up to date before the source stops.
       let operatorCutover = false
       let lastPassEndMs: number | undefined
-      while (true) {
+      // MOAVI: 화면 서버가 다시 떠 이어 받은 복제는 다음 예약 시각까지 기다림 (재시작마다 복제가 한 번 더 돌지 않게)
+      if (resume && !(await awaitReplicaResume(jobId, config, migrationTest))) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true }
+      while (!operatorCutover) {
         if (isCancelled(jobId)) throw new Error("Migration cancelled")
         if (isCutoverRequested(jobId)) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true; break }
         const tk = Date.now()

@@ -520,8 +520,12 @@ async function handlePost(req: Request) {
         if (!g) return bad('Group not found', 404)
         if (String(body.confirm ?? '') !== g.name) return bad('Type the group name to confirm')
         const at = typeof body.at === 'string' && Number.isFinite(Date.parse(body.at)) ? new Date(body.at).toISOString() : null
-        await startGroupFailover(g, body.networkDown !== false, { at, useIdentity: body.useIdentity === true })
-        await audit('start', 'dr_group', g.id, g.name, { what: 'failover', networkDown: body.networkDown !== false, ...(at && { recoveryPoint: at }), useIdentity: body.useIdentity === true })
+        // VM 별 복구: 작업에 든 VM 만 받음
+        const jobIds = Array.isArray(body.jobIds) ? [...new Set(body.jobIds.map(String))].filter(id => g.members.some(m => m.jobId === id)) : null
+        if (Array.isArray(body.jobIds) && !jobIds?.length) return bad('Pick at least one VM of the job')
+        await startGroupFailover(g, body.networkDown !== false, { at, useIdentity: body.useIdentity === true, ...(jobIds && { jobIds }) })
+        await audit('start', 'dr_group', g.id, g.name, { what: 'failover', networkDown: body.networkDown !== false, ...(at && { recoveryPoint: at }), useIdentity: body.useIdentity === true,
+          ...(jobIds && jobIds.length < g.members.length && { jobIds }) })
         return NextResponse.json({ data: { state: 'started' } })
       }
       case 'schedule': {
