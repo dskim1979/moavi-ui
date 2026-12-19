@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { MAX_K, REGIONS, TILT, clampView, fitBounds, fitSites, groupNear, minK, placeLabels, project, toScreen, worldView, zoomAt } from './geo'
 import { networkLinks, replicationLinks } from './links'
-import east from './data/east.json'
-import world from './data/world.json'
+import east from './land/east.json'
+import world from './land/world.json'
 
 const S = { w: 900, h: 560 }
 const SEOUL = { lat: 37.56, lng: 126.98 }, BUSAN = { lat: 35.18, lng: 129.07 }, PARIS = { lat: 48.86, lng: 2.35 }
@@ -88,5 +88,19 @@ describe('DR 복제 선', () => {
     expect(networkLinks(sites, dr).map(l => [l.from, l.to])).toEqual([['a', 'b'], ['a', 'c']])
     expect(networkLinks([sites[0]], [])).toEqual([])
     expect(networkLinks([sites[2]], [])).toEqual([])
+  })
+})
+
+describe('networkLinks with a head office', () => {
+  const s = (id: string, vms = 1, off = false) => ({ id, vms, off })
+
+  it('links every site to the chosen head office, not to the biggest one', () => {
+    expect(networkLinks([s('a', 99), s('b'), s('hq')], [], 'hq').map(l => [l.from, l.to])).toEqual([['hq', 'a'], ['hq', 'b']])
+  })
+  it('keeps the DR line instead of drawing a second one', () => {
+    expect(networkLinks([s('a'), s('hq'), s('b')], [{ from: 'a', to: 'hq', kind: 'dr', jobs: 1, state: 'ok' }], 'hq').map(l => l.to)).toEqual(['b'])
+  })
+  it('chooses by itself when the head office is gone', () => {
+    expect(networkLinks([s('a', 9), s('b')], [], 'gone').map(l => [l.from, l.to])).toEqual([['a', 'b']])
   })
 })

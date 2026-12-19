@@ -32,6 +32,7 @@ describe('basemap settings normalisation', () => {
       darkUrl: '',
       attribution: 'Internal tiles',
       vworldKey: '',
+      hubId: '',
     })
   })
 
@@ -138,7 +139,7 @@ describe('resolveBasemap on an air-gapped instance', () => {
 
   it('keeps a custom internal tile server usable', () => {
     const r = resolveBasemap(
-      { provider: 'custom', lightUrl: 'https://tiles.lan/{z}/{x}/{y}.png', darkUrl: '', attribution: 'Internal', vworldKey: '' },
+      { provider: 'custom', lightUrl: 'https://tiles.lan/{z}/{x}/{y}.png', darkUrl: '', attribution: 'Internal', vworldKey: '', hubId: '' },
       true,
       { offline: true },
     )
