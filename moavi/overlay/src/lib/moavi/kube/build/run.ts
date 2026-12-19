@@ -10,8 +10,8 @@ import { runWithBackgroundTenant } from "@/lib/tenant/background"
 import { forgetAgent, kube } from "../client"
 import type { KubeTarget } from "../kubeconfig"
 import { newRun, runSet } from "../helm/sets"
-import { addCluster, getCluster, KubeStoreError } from "../store"
-import { sendBundle } from "./bundle"
+import { addCluster, getCluster, KubeStoreError, rememberChart, targetOf } from "../store"
+import { bundledVeleroChart, sendBundle } from "./bundle"
 import { runCare } from "./care"
 import { distOf } from "./distro"
 import { accountScript, installScript, NIC_SCRIPT, NO_INTERNET, nodeConfig, outputs, prepareScript, readyScript, vipManifest, type PlanNode } from "./plan"
@@ -112,7 +112,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
       const isFirst = n === first
       const config = nodeConfig(n, v.vip, secret.tokens, isFirst ? undefined : first.ip, d)
       const want = isFirst ? (b.version ?? v.version) : b.version!
-      if (v.offline) await sendBundle(tenantId, want, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
+      if (v.offline) await sendBundle(tenantId, want, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role, !!v.velero).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
       const r = await must(n, installScript(n.role, config, want, { manifest: isFirst && v.vip ? vipManifest(v.vip) : undefined, mirror: secret.mirror, offline: v.offline, distro: d }), 15 * MIN, "install")
       const version = outputs(r.out, "VERSION")[0]
       if (isFirst) {
@@ -174,6 +174,8 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
       const r = await newRun(tenantId, clusterId, wanted).catch(async e => { await audit({ action: "create", category: "kubernetes", resourceType: "kube_app_set", resourceId: clusterId!, resourceName: v.name, status: "failure", errorMessage: clean((e as Error).message, secrets) }); return null })
       if (r) apps = () => runSet(tenantId, r.clusterId, r.runId)
     }
+    // 인터넷 없는 곳: 앱 목록 대신 묶음에 든 Velero 를 설치 (이미지는 노드가 뜰 때 이미 읽음)
+    if (v.offline && v.velero && !registered) { const cid = clusterId; apps = () => veleroFromBundle(tenantId, cid, b.version ?? v.version, v.name, secrets) }
     await save(x => ({ ...x, status: "done", clusterId, ...(wanted ? { secret: sealSecret(kept) } : {}) }))
     // 새 노드에도 저장소를 쓸 수 있게. 안 되더라도 노드는 다 더한 것: 저장소 화면에서 다시 맞출 수 있음
     if (registered) await import("../storage").then(m => m.syncAfterNodes(tenantId, clusterId!)).catch(() => undefined)
@@ -199,4 +201,22 @@ export async function startBuild(tenantId: string, id: string, after: (fn: () =>
   after(() => runWithBackgroundTenant(tenantId, () => (b.job ? runCare : runBuild)(tenantId, id, runId)))
 
   return b
+}
+
+/** 묶음에 든 Velero 차트로 설치. 실패해도 클러스터는 다 만든 것: 백업 화면에서 다시 설치할 수 있음 (감사 기록만) */
+async function veleroFromBundle(tenantId: string, clusterId: string, version: string, name: string, secrets: string[]): Promise<void> {
+  const fail = (e: unknown) => audit({ action: "create", category: "kubernetes", resourceType: "kube_app_set", resourceId: clusterId, resourceName: `${name}: velero`, details: { offline: true }, status: "failure", errorMessage: clean((e as Error)?.message ?? String(e), secrets).slice(0, 500) })
+  try {
+    const chart = await bundledVeleroChart(tenantId, version)
+    if (!chart) return
+    const cluster = await getCluster(tenantId, clusterId)
+    if (!cluster) return
+    const [{ current, upgradeArgs }, { helm }, { appOf }] = await Promise.all([import("../helm/ops"), import("../helm/run"), import("../helm/catalog")])
+    const app = appOf("velero")!
+    const k = { id: cluster.id, target: targetOf(cluster) }
+    await kube(k, `/api/v1/namespaces/${app.namespace}?fieldManager=moavi&force=true`, { method: "PATCH", contentType: "application/apply-patch+yaml", body: { apiVersion: "v1", kind: "Namespace", metadata: { name: app.namespace, labels: { "pod-security.kubernetes.io/enforce": "privileged", "moavi.io/managed": "true" } } } })
+    await rememberChart(tenantId, cluster.id, `${app.namespace}/${app.release}`, { url: app.repo, chart: app.chart })
+    await helm(k, [...upgradeArgs({ ns: app.namespace, release: app.release, upgrade: !!(await current(k, app.namespace, app.release)) }), "--wait", "--timeout", "8m", "--history-max", "5", "-o", "json", "--hide-notes"], { chart, values: app.values }, 10 * MIN)
+    await audit({ action: "create", category: "kubernetes", resourceType: "kube_app_set", resourceId: clusterId, resourceName: `${name}: velero`, details: { offline: true, chart: app.version }, status: "success" })
+  } catch (e) { await fail(e) }
 }

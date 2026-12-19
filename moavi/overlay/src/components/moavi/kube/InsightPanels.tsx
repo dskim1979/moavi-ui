@@ -6,7 +6,7 @@
 import { useState } from 'react'
 
 import useSWR, { useSWRConfig } from 'swr'
-import { Alert, Box, Button, Chip, Dialog, DialogContent, Link as MuiLink, MenuItem, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material'
+import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogContent, FormControlLabel, Link as MuiLink, MenuItem, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
@@ -189,6 +189,47 @@ function BackupDialog({ id, home, onClose }: { id: string; home: string; onClose
   )
 }
 
+/** Velero 저장 위치(S3). 설치할 때 정하지 않아도 되도록 여기서 만들고 바꿈. 키는 다시 보여 주지 않음 */
+function LocationDialog({ id, home, current, onClose }: { id: string; home: string; current: any; onClose: (changed: boolean) => void }) {
+  const t = useT()
+  const [url, setUrl] = useState<string>(current?.url ?? '')
+  const [bucket, setBucket] = useState<string>(current?.bucket ?? '')
+  const [prefix, setPrefix] = useState<string>(current?.prefix ?? '')
+  const [region, setRegion] = useState<string>(current?.region || 'us-east-1')
+  const [insecure, setInsecure] = useState<boolean>(!!current?.insecure)
+  const [access, setAccess] = useState('')
+  const [secret, setSecret] = useState('')
+  const urlBad = !!url && !/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~/-]*)?$/.test(url)
+  const bucketBad = !!bucket && !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)
+  const keyBad = (v: string) => !!v && !/^[A-Za-z0-9+/=_.:@-]{1,256}$/.test(v)
+  const keysOk = current ? !access === !secret : !!access && !!secret
+
+  return (
+    <Confirm title={current ? t(`저장 위치 ${current.name} 바꾸기`, `Change storage location ${current.name}`) : t('저장 위치 설정', 'Set the storage location')}
+      text={t('백업을 담을 S3 저장소입니다 (MinIO 등 S3 호환이면 됩니다). 저장하면 Velero 가 바로 연결을 확인하고, 연결되면 백업을 만들 수 있습니다.', 'The S3 storage that holds the backups (MinIO or any S3-compatible store). Velero checks the connection right away; once it is available, backups can be made.')}
+      button={t('저장', 'Save')} onClose={() => onClose(false)}
+      onRun={async () => {
+        if (!url || urlBad || !bucket || bucketBad || keyBad(access) || keyBad(secret) || !keysOk) throw new Error(t('입력한 값을 확인하세요.', 'Check the values.'))
+        await runAction(id, 'backupLocation', { home, name: current?.name ?? 'default', url, bucket, ...(prefix ? { prefix } : {}), region, insecure, ...(access ? { access, secret } : {}) })
+        onClose(true)
+      }}>
+      <Box sx={{ display: 'grid', gap: 4, mt: 2 }}>
+        <TextField size='small' label={t('S3 주소', 'S3 address')} placeholder='http://minio.example.com:9000' value={url} error={urlBad} helperText={urlBad ? t('http:// 나 https:// 로 시작하는 주소', 'An address starting with http:// or https://') : undefined} onChange={e => setUrl(e.target.value.trim())} slotProps={{ inputLabel: { shrink: true } }} />
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
+          <TextField size='small' label={t('버킷', 'Bucket')} placeholder='kube-backup' value={bucket} error={bucketBad} helperText={bucketBad ? t('영문 소문자·숫자·-·. (3~63자)', 'a-z, 0-9, - and . (3 to 63)') : undefined} onChange={e => setBucket(e.target.value.trim())} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField size='small' label={t('폴더 (선택)', 'Folder (optional)')} placeholder={t('클러스터 이름 등', 'e.g. the cluster name')} value={prefix} onChange={e => setPrefix(e.target.value.trim())} slotProps={{ inputLabel: { shrink: true } }} />
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
+          <TextField size='small' label={t('액세스 키', 'Access key')} value={access} error={keyBad(access)} placeholder={current ? t('비우면 그대로', 'Empty: keep') : ''} onChange={e => setAccess(e.target.value.trim())} slotProps={{ inputLabel: { shrink: true }, htmlInput: { autoComplete: 'off', spellCheck: false } }} />
+          <TextField size='small' type='password' label={t('비밀 키', 'Secret key')} value={secret} error={keyBad(secret)} placeholder={current ? t('비우면 그대로', 'Empty: keep') : ''} onChange={e => setSecret(e.target.value.trim())} slotProps={{ inputLabel: { shrink: true }, htmlInput: { autoComplete: 'new-password' } }} />
+        </Box>
+        <TextField size='small' label={t('리전', 'Region')} value={region} onChange={e => setRegion(e.target.value.trim())} helperText={t('MinIO 는 보통 us-east-1 그대로', 'Usually us-east-1 for MinIO')} />
+        <FormControlLabel control={<Checkbox checked={insecure} onChange={e => setInsecure(e.target.checked)} />} label={t('인증서를 확인하지 않음 (자체 서명 https 일 때만)', 'Skip certificate checks (self-signed https only)')} />
+      </Box>
+    </Confirm>
+  )
+}
+
 const VM_WHY: Record<string, [string, string]> = { ok: ['최근 백업 있음', 'Backed up recently'], old: ['마지막 백업이 오래됨', 'Last backup is old'], none: ['백업 파일 없음', 'No backup found'], nojob: ['백업 작업에 없음', 'In no backup job'], novm: ['VM 을 찾지 못함', 'VM not found'] }
 
 /** 노드 VM 자체의 백업 (Proxmox 백업 작업). Velero 와 따로 봄 */
@@ -226,8 +267,12 @@ export function BackupPanel({ cluster, canManage }: PanelProps) {
   const [from, setFrom] = useState('')
   const [into, setInto] = useState('')
   const [remove, setRemove] = useState<any>(null)
+  const [install, setInstall] = useState(false)
+  /** null: 닫힘 · false: 새로 · 저장 위치: 바꾸기 */
+  const [where, setWhere] = useState<any>(null)
   const vmPart = <NodeVmBackups id={cluster.id} />
-  if (d && !d.installed) return <Box>{vmPart}<Alert severity='info'>{t('이 클러스터에는 Velero 가 없습니다. 설치하면 앱 단위 백업과 복원을 여기서 할 수 있습니다. 노드 VM 자체의 백업은 보호·복구 메뉴에서 합니다.', 'This cluster has no Velero. With it installed, apps can be backed up and restored here. The node VMs themselves are backed up from the Protection menu.')}</Alert></Box>
+  if (d && !d.installed) return <Box>{vmPart}<Alert severity='info' action={canManage && <Button size='small' onClick={() => setInstall(true)}>{t('Velero 설치', 'Install Velero')}</Button>}>{t('이 클러스터에는 Velero 가 없습니다. 설치하면 앱 단위 백업과 복원을 여기서 할 수 있습니다. 저장소는 설치한 뒤에 정해도 됩니다. 노드 VM 자체의 백업은 보호·복구 메뉴에서 합니다.', 'This cluster has no Velero. With it installed, apps can be backed up and restored here; the storage can be chosen afterwards. The node VMs themselves are backed up from the Protection menu.')}</Alert>
+    {install && <AppSetDialog id={cluster.id} installed={[]} start={['velero']} onClose={() => setInstall(false)} onStarted={() => { setInstall(false); void mutate() }} />}</Box>
 
   return (
     <Box>
@@ -237,6 +282,13 @@ export function BackupPanel({ cluster, canManage }: PanelProps) {
       {d && <>
         {d.denied && <Alert severity='warning' sx={{ mb: 4 }}>{t('백업을 읽을 권한이 없습니다.', 'These credentials may not read the backups.')}</Alert>}
         {d.locations.filter((l: any) => l.phase !== 'Available').map((l: any) => <Alert key={l.name} severity='error' sx={{ mb: 2 }}>{t(`저장 위치 ${l.name} 을(를) 쓸 수 없습니다.`, `Storage location ${l.name} is not available.`)} {l.message}</Alert>)}
+        {!d.locations.length && <Alert severity='warning' sx={{ mb: 4 }} action={canManage && <Button size='small' variant='contained' onClick={() => setWhere(false)}>{t('저장 위치 설정', 'Set storage')}</Button>}>{t('Velero 는 설치되어 있지만 백업을 담을 저장소가 없습니다. S3 저장소(MinIO 등)를 정하면 바로 백업할 수 있습니다.', 'Velero is installed but has no storage for the backups. Choose an S3 store (such as MinIO) and backups can start right away.')}</Alert>}
+        {!!d.locations.length && <Section title={t('저장 위치', 'Storage locations')}><Rows rows={d.locations as any[]} keyOf={r => r.name} empty='' columns={[
+          { head: t('이름', 'Name'), cell: r => <State level={r.phase === 'Available' ? 'ok' : 'bad'}>{r.name}{r.isDefault ? t(' (기본)', ' (default)') : ''}</State> },
+          { head: t('주소', 'Address'), cell: r => r.url || r.provider }, { head: t('버킷', 'Bucket'), cell: r => [r.bucket, r.prefix].filter(Boolean).join('/') },
+          { head: t('상태', 'State'), cell: r => (r.phase === 'Available' ? t('연결됨', 'Available') : r.phase) },
+          ...(canManage ? [{ head: '', cell: (r: any) => (r.provider === 'aws' ? <Button size='small' onClick={() => setWhere(r)}>{t('바꾸기', 'Change')}</Button> : null) }] : []),
+        ]} /></Section>}
         <Section title={t('백업', 'Backups')} action={canManage && <Button size='small' variant='contained' disabled={!d.locations.length} onClick={() => setAdd(true)}>{t('백업 만들기', 'Create a backup')}</Button>}>
           <Rows rows={d.backups as any[]} keyOf={r => r.name} empty={t('백업이 없습니다.', 'No backups.')} max={420} columns={[{ head: t('이름', 'Name'), cell: r => r.name }, { head: t('상태', 'State'), cell: r => <State level={r.level}>{r.phase}{r.errors ? t(` · 오류 ${r.errors}`, ` · ${r.errors} error(s)`) : ''}{r.warnings ? t(` · 경고 ${r.warnings}`, ` · ${r.warnings} warning(s)`) : ''}</State> }, { head: t('네임스페이스', 'Namespaces'), cell: r => r.namespaces.join(', ') }, { head: t('시작', 'Started'), cell: r => ago(r.started) }, { head: t('보관 기한', 'Expires'), cell: r => (r.expires ? new Date(r.expires).toLocaleDateString() : '—') },
             ...(canManage ? [{ head: '', cell: (r: any) => <Box sx={{ whiteSpace: 'nowrap' }}><Button size='small' disabled={!/Completed|PartiallyFailed/.test(r.phase)} onClick={() => { setFrom(''); setInto(''); setRestore(r) }}>{t('복원', 'Restore')}</Button><Button size='small' color='error' onClick={() => setRemove(r)}>{t('삭제', 'Delete')}</Button></Box> }] : [])]} />
@@ -244,6 +296,7 @@ export function BackupPanel({ cluster, canManage }: PanelProps) {
         <Section title={t('일정', 'Schedules')}><Rows rows={d.schedules as any[]} keyOf={r => r.name} empty={t('일정이 없습니다.', 'No schedules.')} columns={[{ head: t('이름', 'Name'), cell: r => <State level={r.errors.length ? 'bad' : r.paused ? 'idle' : 'ok'}>{r.name}</State> }, { head: t('주기', 'Schedule'), cell: r => r.cron }, { head: t('네임스페이스', 'Namespaces'), cell: r => r.namespaces.join(', ') }, { head: t('마지막 백업', 'Last backup'), cell: r => ago(r.last) }, ...(canManage ? [{ head: '', cell: (r: any) => <Button size='small' color='error' onClick={() => setRemove({ ...r, schedule: true })}>{t('삭제', 'Delete')}</Button> }] : [])]} /></Section>
         <Section title={t('복원 기록', 'Restores')}><Rows rows={d.restores as any[]} keyOf={r => r.name} empty={t('복원한 적이 없습니다.', 'No restores.')} columns={[{ head: t('백업', 'Backup'), cell: r => r.backup }, { head: t('상태', 'State'), cell: r => <State level={r.phase === 'Completed' ? (r.warnings ? 'warn' : 'ok') : /Fail/.test(r.phase) ? 'bad' : 'warn'}>{r.phase}</State> }, { head: t('경고 / 오류', 'Warnings / errors'), cell: r => `${r.warnings} / ${r.errors}` }, { head: t('시작', 'Started'), cell: r => ago(r.started) }, { head: t('이유', 'Reason'), cell: r => r.reason }]} /></Section>
       </>}
+      {where !== null && d && <LocationDialog id={cluster.id} home={d.namespace} current={where || null} onClose={changed => { setWhere(null); if (changed) void mutate() }} />}
       {add && <BackupDialog id={cluster.id} home={d.namespace} onClose={changed => { setAdd(false); if (changed) void mutate() }} />}
       {remove && <Confirm danger typed={remove.name} title={remove.schedule ? t('일정 삭제', 'Delete the schedule') : t('백업 삭제', 'Delete the backup')} text={remove.schedule ? t('앞으로 이 일정으로 백업하지 않습니다. 이미 만든 백업은 남습니다.', 'No more backups run on this schedule. Existing backups stay.') : t('저장 위치의 백업 파일까지 지웁니다. 되돌릴 수 없습니다.', 'The files in the storage location are deleted too. This cannot be undone.')} button={t('삭제', 'Delete')} onClose={() => setRemove(null)} onRun={async () => { await runAction(cluster.id, 'backupDelete', { home: d.namespace, name: remove.name, schedule: !!remove.schedule }); await mutate() }} />}
       {restore && <Confirm title={t(`${restore.name} 복원`, `Restore ${restore.name}`)} text={t('이미 있는 자원은 덮어쓰지 않고 건너뜁니다. 지금 것을 두고 옆에 되살리려면 네임스페이스 하나를 적고 새 이름을 정하세요.', 'Objects that exist are skipped, not overwritten. To bring a copy up next to the current one, give one namespace and a new name.')} button={t('복원', 'Restore')} onClose={() => setRestore(null)} onRun={async () => { await runAction(cluster.id, 'restore', { home: d.namespace, backup: restore.name, namespaces: from ? [from] : [], ...(into ? { into } : {}) }); await mutate() }}>

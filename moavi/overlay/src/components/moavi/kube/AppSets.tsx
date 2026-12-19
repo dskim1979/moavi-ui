@@ -76,10 +76,11 @@ export function SetPicker({ value: c, installed, onChange }: { value: Choice; in
   const [seen, setSeen] = useState<string[]>(() => SETS.filter(s => s.charts.some(x => c.charts.includes(x))).map(s => s.id))
   const all = inOrder([...extra, ...SETS.filter(s => seen.includes(s.id)).flatMap(s => s.charts)])
   const needed = new Set(inOrder(c.charts).map(a => a.chart))
+  /** 다 골라져 있으면 빼고, 일부만(예: 기본으로 고른 백업만) 골라져 있으면 나머지를 채움 */
   const pick = (s: AppSet) => {
-    const on = s.charts.some(x => c.charts.includes(x))
-    setSeen(v => (on ? v.filter(x => x !== s.id) : [...v, s.id]))
-    onChange({ ...c, charts: on ? c.charts.filter(x => !s.charts.includes(x)) : [...new Set([...c.charts, ...s.charts])] })
+    const full = s.charts.every(x => c.charts.includes(x))
+    setSeen(v => (full ? v.filter(x => x !== s.id) : [...new Set([...v, s.id])]))
+    onChange({ ...c, charts: full ? c.charts.filter(x => !s.charts.includes(x)) : [...new Set([...c.charts, ...s.charts])] })
   }
   const toggle = (a: CatalogApp) => {
     if (!c.charts.includes(a.chart)) return onChange({ ...c, charts: [...c.charts, a.chart] })

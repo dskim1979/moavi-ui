@@ -312,7 +312,8 @@ async function backups(k: Kube) {
     installed: b.state !== "absent", denied: b.state === "denied", namespace: l.items[0]?.metadata.namespace ?? b.items[0]?.metadata.namespace ?? "velero",
     backups: b.items.map(veleroBackup).sort((x, y) => y.started.localeCompare(x.started)).slice(0, 500),
     schedules: s.items.map(x => ({ name: x.metadata.name, cron: x.spec?.schedule ?? "", paused: x.spec?.paused === true, last: x.status?.lastBackup ?? "", namespaces: x.spec?.template?.includedNamespaces ?? ["*"], keep: x.spec?.template?.ttl ?? "", errors: x.status?.validationErrors ?? [] })),
-    locations: l.items.map(x => ({ name: x.metadata.name, provider: x.spec?.provider ?? "", bucket: x.spec?.objectStorage?.bucket ?? "", phase: x.status?.phase ?? "Unknown", message: x.status?.message ?? "", isDefault: x.spec?.default === true })),
+    // 키(시크릿)는 읽지 않음: 저장 위치 바꾸기 창이 주소·버킷만 채워 둠
+    locations: l.items.map(x => ({ name: x.metadata.name, provider: x.spec?.provider ?? "", bucket: x.spec?.objectStorage?.bucket ?? "", prefix: x.spec?.objectStorage?.prefix ?? "", url: x.spec?.config?.s3Url ?? "", region: x.spec?.config?.region ?? "", insecure: x.spec?.config?.insecureSkipTLSVerify === "true", phase: x.status?.phase ?? "Unknown", message: x.status?.message ?? "", isDefault: x.spec?.default === true })),
     restores: r.items.map(x => ({ name: x.metadata.name, backup: x.spec?.backupName ?? "", phase: x.status?.phase ?? "New", started: x.status?.startTimestamp ?? x.metadata.creationTimestamp, warnings: x.status?.warnings ?? 0, errors: x.status?.errors ?? 0, reason: x.status?.failureReason ?? "" })).sort((x, y) => y.started.localeCompare(x.started)).slice(0, 100),
   }
 }

@@ -52,11 +52,19 @@ describe('logos', () => {
     expect(a).toMatch(/harborAdminPassword: [A-Za-z0-9]{20}\n/)
     expect(a).not.toBe(b)
   })
+  it('Velero installs without storage: nothing to ask, no keys in the values', () => {
+    const v = appOf('velero')!
+    expect(asksOf(v)).toEqual([])
+    expect(v.values).toContain('backupStorageLocation: []')
+    expect(v.values).toContain('useSecret: false')
+    expect(v.values).not.toMatch(/aws_secret_access_key|\{\{/)
+  })
   it('every place in the values of an app is asked for, and only once', () => {
     for (const a of CATALOG) expect([...new Set([...a.values.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]))].sort(), a.chart).toEqual(asksOf(a).map(q => q.key).sort())
   })
   it('an answer cannot change the rest of the values', () => {
-    const v = appOf('velero')!
+    // 주소·키를 묻는 앱 (Velero 는 저장소를 설치 뒤에 정하므로 묻지 않음): 물어보는 틀만 시험
+    const v = { ...appOf('velero')!, ask: [{ key: 's3', kind: 'url', label: ['S3 주소', 'S3 address'] }, { key: 'bucket', kind: 'word', label: ['버킷', 'Bucket'] }, { key: 'access', kind: 'key', label: ['액세스 키', 'Access key'] }, { key: 'secret', kind: 'key', label: ['비밀 키', 'Secret key'], secret: true }] as any, values: 's3Url: {{s3}}\nbucket: {{bucket}}\ncloud: |\n  aws_access_key_id={{access}}\n  aws_secret_access_key={{secret}}' }
     const good = { s3: 'https://s3.example.com:9000', bucket: 'b', access: 'AK', secret: 'a/b+c=' }
     expect(unanswered(v, v.values, good).map(q => q.key)).toEqual(['access'])
     for (const bad of ['x\nevil: 1', 'a b', '{{s3}}', "'", '#']) expect(unanswered(v, v.values, { ...good, access: 'AKI', secret: bad })).toHaveLength(1)

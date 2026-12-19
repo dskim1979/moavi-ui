@@ -123,6 +123,36 @@ describe("actions", () => {
   })
 })
 
+describe("Velero storage location", () => {
+  const where = { home: "velero", url: "http://minio.test:9000", bucket: "kube-backup" }
+  it("makes the key secret and a default location that points at it", async () => {
+    reply = (m, u) => (m === "GET" && u.includes("/backupstoragelocations/") ? { status: 404, body: { message: "not found" } } : { status: 201, body: {} })
+    await run("backupLocation", { ...where, access: "AK", secret: "s/k+=" })
+    const sec = seen.find(x => x.method === "POST" && x.url === "/api/v1/namespaces/velero/secrets")!
+    expect(sec.body.metadata.name).toBe("moavi-velero-default")
+    expect(sec.body.stringData.cloud).toBe("[default]\naws_access_key_id=AK\naws_secret_access_key=s/k+=\n")
+    const bsl = seen.find(x => x.method === "POST" && x.url.endsWith("/backupstoragelocations"))!
+    expect(bsl.body.spec).toMatchObject({ provider: "aws", default: true, credential: { name: "moavi-velero-default", key: "cloud" }, objectStorage: { bucket: "kube-backup" }, config: { s3Url: "http://minio.test:9000", s3ForcePathStyle: "true", region: "us-east-1" } })
+    expect(bsl.body.spec.config.insecureSkipTLSVerify).toBeUndefined()
+  })
+  it("changes an existing one in place and keeps the keys when none are given", async () => {
+    const had = { apiVersion: "velero.io/v1", kind: "BackupStorageLocation", metadata: { name: "default", namespace: "velero", resourceVersion: "7" }, spec: { provider: "aws", objectStorage: { bucket: "old", prefix: "p" }, config: { s3Url: "http://old:9000", insecureSkipTLSVerify: "true" } } }
+    reply = m => (m === "GET" ? { body: had } : { body: {} })
+    await run("backupLocation", { ...where, insecure: false })
+    expect(seen.some(x => x.url.includes("/secrets"))).toBe(false)
+    const put = seen.find(x => x.method === "PUT")!
+    expect(put.body.metadata.resourceVersion).toBe("7")
+    expect(put.body.spec.objectStorage).toEqual({ bucket: "kube-backup" })
+    expect(put.body.spec.config.insecureSkipTLSVerify).toBeUndefined()
+  })
+  it("needs both keys for a new location, and keys cannot break the key file", async () => {
+    reply = m => (m === "GET" ? { status: 404, body: { message: "not found" } } : { body: {} })
+    await expect(run("backupLocation", where)).rejects.toMatchObject({ status: 400 })
+    for (const bad of ["a\nb", "a b", "a]"]) expect(() => (ACTIONS.backupLocation as any).input.parse({ ...where, access: bad, secret: "x" })).toThrow()
+    expect(() => (ACTIONS.backupLocation as any).input.parse({ ...where, url: "ftp://x" })).toThrow()
+  })
+})
+
 describe("exec", () => {
   const t = { ns: "app", pod: "p", container: "c" }
   it("collects the output", async () => expect((await execOnce(k, t, ["cat", "--", "/x"])).out.toString()).toBe("hello world"))

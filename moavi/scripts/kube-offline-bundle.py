@@ -6,12 +6,14 @@
   python3 kube-offline-bundle.py v1.37.4+k3s1       # k3s 버전을 정해서
   python3 kube-offline-bundle.py rke2               # RKE2 안정판
   python3 kube-offline-bundle.py v1.37.4+rke2r1     # RKE2 버전을 정해서
+  python3 kube-offline-bundle.py rke2 --no-velero   # 백업 도구 Velero 를 빼고
 
 받는 것 (amd64):
   - k3s  : 실행 파일·이미지 묶음·설치 스크립트          github.com/k3s-io/k3s (Apache-2.0)
   - RKE2 : 설치 파일·해시 목록·기본 부품과 네트워크(canal) 이미지·설치 스크립트
                                                        github.com/rancher/rke2 (Apache-2.0)
   - kube-vip 이미지                                    ghcr.io/kube-vip/kube-vip (Apache-2.0)
+  - Velero 차트와 이미지 2개 (백업, 빼려면 --no-velero)  github.com/vmware-tanzu/velero (Apache-2.0)
 공식 해시와 비교한 뒤 moavi-<k3s|rke2>-<버전>.tar 하나로 묶습니다. 이 파일을 MOAVI 화면
 (쿠버네티스 > 새로 만들기 > 인터넷이 없는 곳에 설치)에서 올리세요.
 """
@@ -36,8 +38,14 @@ DISTROS = {
         "files": tuple((n, n) for n in ("rke2.linux-amd64.tar.gz", "rke2-images-core.linux-amd64.tar.zst", "rke2-images-canal.linux-amd64.tar.zst")),
     },
 }
-REGISTRY = "https://ghcr.io"
-IMAGE = "kube-vip/kube-vip"
+# moavi/overlay/src/lib/moavi/kube/helm/catalog.ts 의 VELERO 와 같아야 함 (차트 버전·이미지)
+VELERO = {"chart": "12.2.6", "images": ("docker.io/velero/velero:v1.18.2", "docker.io/velero/velero-plugin-for-aws:v1.14.5")}
+VELERO_REPO = "https://vmware-tanzu.github.io/helm-charts"
+# 레지스트리마다: API 주소, 받기 토큰을 주는 곳
+REGISTRIES = {
+    "ghcr.io": ("https://ghcr.io/v2", "https://ghcr.io/token?service=ghcr.io&scope=repository:{repo}:pull"),
+    "docker.io": ("https://registry-1.docker.io/v2", "https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull"),
+}
 INDEX = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
 
@@ -89,35 +97,40 @@ def digest(data):
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def image_tar(tag, out, work):
-    """레지스트리에서 amd64 이미지를 받아 OCI 묶음으로"""
-    token = json.loads(read(f"{REGISTRY}/token?service=ghcr.io&scope=repository:{IMAGE}:pull"))["token"]
-    api, auth = f"{REGISTRY}/v2/{IMAGE}", {"Authorization": f"Bearer {token}"}
-    raw = read(f"{api}/manifests/{tag}", {**auth, "Accept": f"{INDEX}, {MANIFEST}"})
-    m = json.loads(raw)
-    if "manifests" in m:
-        one = next((x for x in m["manifests"] if x.get("platform", {}).get("architecture") == "amd64" and x["platform"].get("os") == "linux"), None)
-        if not one:
-            raise SystemExit("kube-vip: amd64 이미지가 없습니다.")
-        raw = read(f"{api}/manifests/{one['digest']}", {**auth, "Accept": MANIFEST})
-        if digest(raw) != one["digest"]:
-            raise SystemExit("kube-vip: 이미지 해시가 다릅니다.")
-        m = json.loads(raw)
+def image_tar(refs, out, work):
+    """레지스트리에서 amd64 이미지를 받아 OCI 묶음 하나로 (k3s·RKE2 가 뜰 때 읽음). refs: 'docker.io/velero/velero:v1.18.2' 꼴"""
     blobs = os.path.join(work, "blobs")
     os.makedirs(blobs)
-    files = {}
-    for i, b in enumerate([m["config"], *m["layers"]]):
-        path = os.path.join(blobs, str(i))
-        if "sha256:" + download(f"{api}/blobs/{b['digest']}", path, f"kube-vip {i + 1}/{len(m['layers']) + 1}", auth) != b["digest"]:
-            raise SystemExit("kube-vip: 이미지 해시가 다릅니다.")
-        files[b["digest"]] = path
-    name = f"ghcr.io/{IMAGE}:{tag}"
-    texts = {
-        "oci-layout": json.dumps({"imageLayoutVersion": "1.0.0"}).encode(),
-        "index.json": json.dumps({"schemaVersion": 2, "manifests": [{"mediaType": m.get("mediaType", "application/vnd.oci.image.manifest.v1+json"), "digest": digest(raw), "size": len(raw),
-                                                                    "annotations": {"io.containerd.image.name": name, "org.opencontainers.image.ref.name": tag}}]}).encode(),
-        "blobs/sha256/" + digest(raw)[7:]: raw,
-    }
+    files, manifests, texts = {}, [], {}
+    for ref in refs:
+        host, rest = ref.split("/", 1)
+        repo, tag = rest.rsplit(":", 1)
+        label = repo.rsplit("/", 1)[-1]
+        api, token_url = REGISTRIES[host]
+        token = json.loads(read(token_url.format(repo=repo)))["token"]
+        api, auth = f"{api}/{repo}", {"Authorization": f"Bearer {token}"}
+        raw = read(f"{api}/manifests/{tag}", {**auth, "Accept": f"{INDEX}, {MANIFEST}"})
+        m = json.loads(raw)
+        if "manifests" in m:
+            one = next((x for x in m["manifests"] if x.get("platform", {}).get("architecture") == "amd64" and x["platform"].get("os") == "linux"), None)
+            if not one:
+                raise SystemExit(f"{label}: amd64 이미지가 없습니다.")
+            raw = read(f"{api}/manifests/{one['digest']}", {**auth, "Accept": MANIFEST})
+            if digest(raw) != one["digest"]:
+                raise SystemExit(f"{label}: 이미지 해시가 다릅니다.")
+            m = json.loads(raw)
+        for i, b in enumerate([m["config"], *m["layers"]]):
+            if b["digest"] in files:
+                continue
+            path = os.path.join(blobs, str(len(files)))
+            if "sha256:" + download(f"{api}/blobs/{b['digest']}", path, f"{label} {i + 1}/{len(m['layers']) + 1}", auth) != b["digest"]:
+                raise SystemExit(f"{label}: 이미지 해시가 다릅니다.")
+            files[b["digest"]] = path
+        manifests.append({"mediaType": m.get("mediaType", "application/vnd.oci.image.manifest.v1+json"), "digest": digest(raw), "size": len(raw),
+                          "annotations": {"io.containerd.image.name": ref, "org.opencontainers.image.ref.name": tag}})
+        texts["blobs/sha256/" + digest(raw)[7:]] = raw
+    texts["oci-layout"] = json.dumps({"imageLayoutVersion": "1.0.0"}).encode()
+    texts["index.json"] = json.dumps({"schemaVersion": 2, "manifests": manifests}).encode()
     with tarfile.open(out, "w") as t:
         for n, data in texts.items():
             path = os.path.join(work, "text")
@@ -129,6 +142,26 @@ def image_tar(tag, out, work):
     shutil.rmtree(blobs)
 
 
+def file_sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def velero_chart(path):
+    """차트 저장소 목록(index.yaml)에 적힌 해시와 비교하며 받음"""
+    index = read(f"{VELERO_REPO}/index.yaml").decode()
+    want = VELERO["chart"]
+    m = re.search(r"\n    digest: ([0-9a-f]{64})\n(?:    .*\n)*?    urls:\n    - (\S*/velero-" + re.escape(want) + r"\.tgz)\n", index)
+    if not m:
+        raise SystemExit(f"Velero 차트 {want} 를 찾지 못했습니다.")
+    if download(m.group(2), path, f"velero 차트 {want}") != m.group(1):
+        raise SystemExit("Velero 차트: 해시가 다릅니다. 다시 실행하세요.")
+    return m.group(1)
+
+
 def plain(info):
     info.uid = info.gid = 0
     info.uname = info.gname = "root"
@@ -137,7 +170,9 @@ def plain(info):
 
 
 def main():
-    want = sys.argv[1] if len(sys.argv) > 1 else "stable"
+    args = [a for a in sys.argv[1:] if a != "--no-velero"]
+    with_velero = "--no-velero" not in sys.argv[1:]
+    want = args[0] if args else "stable"
     if want in ("-h", "--help"):
         raise SystemExit(__doc__)
     distro = "rke2" if want == "rke2" or "+rke2r" in want else "k3s"
@@ -168,14 +203,16 @@ def main():
                 f.write(sum_text)
             got["sha256sum-amd64.txt"] = hashlib.sha256(sum_text).hexdigest()
         got["install.sh"] = download(d["script"].format(v=v), os.path.join(work, "install.sh"), "install.sh")
-        image_tar(KUBE_VIP, os.path.join(work, "kube-vip.tar"), work)
-        h = hashlib.sha256()
-        with open(os.path.join(work, "kube-vip.tar"), "rb") as f:
-            for b in iter(lambda: f.read(1 << 20), b""):
-                h.update(b)
-        got["kube-vip.tar"] = h.hexdigest()
+        image_tar([f"ghcr.io/kube-vip/kube-vip:{KUBE_VIP}"], os.path.join(work, "kube-vip.tar"), work)
+        got["kube-vip.tar"] = file_sha(os.path.join(work, "kube-vip.tar"))
+        extra = {}
+        if with_velero:
+            got["velero-chart.tgz"] = velero_chart(os.path.join(work, "velero-chart.tgz"))
+            image_tar(VELERO["images"], os.path.join(work, "velero.tar"), work)
+            got["velero.tar"] = file_sha(os.path.join(work, "velero.tar"))
+            extra["velero"] = {"chart": VELERO["chart"], "images": list(VELERO["images"])}
         with open(os.path.join(work, "bundle.json"), "w") as f:
-            json.dump({"version": want, "distro": distro, "arch": "amd64", "kubeVip": KUBE_VIP, "sha256": got}, f, indent=1)
+            json.dump({"version": want, "distro": distro, "arch": "amd64", "kubeVip": KUBE_VIP, **extra, "sha256": got}, f, indent=1)
         with tarfile.open(out + ".part", "w") as t:
             for name in ("bundle.json", *got):
                 t.add(os.path.join(work, name), name, filter=plain)

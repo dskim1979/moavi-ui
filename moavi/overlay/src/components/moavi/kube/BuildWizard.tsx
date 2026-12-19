@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react'
 
 import useSWR from 'swr'
-import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, FormControlLabel, LinearProgress, MenuItem, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, ButtonBase, Checkbox, Dialog, DialogActions, DialogContent, FormControlLabel, LinearProgress, MenuItem, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { DIST, type Distro } from '@/lib/moavi/kube/build/distro'
@@ -127,7 +127,9 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
   const [version, setVersion] = useState('')
   const [sshKey, setSshKey] = useState('')
   const [moved, setMoved] = useState<Record<string, string>>({})
-  const [apps, setApps] = useState<Choice>(() => startChoice())
+  // 백업(Velero)은 기본으로 함께: 저장소는 만든 뒤 백업 화면에서 정함
+  const [apps, setApps] = useState<Choice>(() => startChoice(['velero']))
+  const [offVelero, setOffVelero] = useState(true)
   const [offline, setOffline] = useState(false)
   const [distro, setDistro] = useState<Distro>('k3s')
   const dist = DIST[distro]
@@ -136,6 +138,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
   // 고른 배포판의 묶음만 (k3s·RKE2 묶음을 함께 올려 둘 수 있음)
   const mine = (bundles.data ?? []).filter(b => DIST[distro].version.test(b.version))
   const bundle = mine.some(b => b.version === version) ? version : mine[0]?.version ?? ''
+  const bundleVelero = mine.find(b => b.version === bundle)?.velero
   const mirrorOf = mirror.url ? { ...mirror, ca: mirror.ca.trim() || null } : null
   const { data: connections } = useSWR<{ id: string; name: string }[], ApiError>('/api/v1/connections?type=pve', (url: string) => api(url), { revalidateOnFocus: false })
   const picked = connection || (connections?.length === 1 ? connections[0].id : '')
@@ -184,7 +187,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
     setBusy(true)
     setError(null)
     const wanted = offline || forAccordion ? [] : wantedOf(apps, [])
-    const body: BuildInput & { apps?: typeof wanted; mirror?: typeof mirrorOf } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: offline ? bundle : version || 'stable', ...(offline ? { offline } : {}), ...(!forAccordion && distro !== 'k3s' ? { distro } : {}), ...(forAccordion ? { purpose: 'accordion' as const } : {}), ...(mirrorOf ? { mirror: mirrorOf } : {}), sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}) }
+    const body: BuildInput & { apps?: typeof wanted; mirror?: typeof mirrorOf } = { name, connectionId: picked, image: image as BuildInput['image'], storage, bridge, vlan: net.vlan ? Number(net.vlan) : null, gateway: net.gateway, prefix, dns, vip: vip || null, version: offline ? bundle : version || 'stable', ...(offline ? { offline } : {}), ...(!forAccordion && distro !== 'k3s' ? { distro } : {}), ...(forAccordion ? { purpose: 'accordion' as const } : {}), ...(mirrorOf ? { mirror: mirrorOf } : {}), sshKey: sshKey || null, serverSize, workerSize, nodes, ...(wanted.length ? { apps: wanted } : {}), ...(offline && !forAccordion && bundleVelero && offVelero ? { velero: true } : {}) }
     try { await api(BUILDS, { method: 'POST', body: JSON.stringify(body) }); onStarted() } catch (e) { setError(e) } finally { setBusy(false) }
   }
   const shapes: [Shape, string, string][] = [
@@ -300,7 +303,11 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
             <Typography variant='body2' color='text.secondary' sx={{ mt: 4 }}>{forAccordion ? t(`VM ${nodes.length}대를 만듭니다. 대표 주소는 아코디언의 부하 분산(LB) 주소로 비워 둡니다. CPU·메모리·디스크의 최소 크기는 맨텍에 확인하세요.`, `${nodes.length} VMs will be created. The shared address is kept free for the load balancer of Accordion. Confirm the minimum sizes with Mantech.`) : t(`VM ${nodes.length}대를 만듭니다. 창을 닫아도 계속 진행되고, 작업 노드를 더할 때 쓰도록 노드 접속 키를 암호화해 보관합니다.`, `${nodes.length} VMs will be created. It goes on if you close this window. The key to the nodes is kept encrypted, to add workers later.`)}</Typography>
           </>
         )}
-        {at === 3 && offline && <Alert severity='info'>{t('인터넷이 없는 곳에서는 앱을 함께 설치하지 않습니다. 클러스터를 만든 뒤 배포 화면에서 차트 파일이나 사내 저장소로 설치하세요.', 'Without internet access, apps are not installed together. Install them later from a chart file or your own repository.')}</Alert>}
+        {at === 3 && offline && <>
+          {bundleVelero ? <FormControlLabel sx={{ mb: 3 }} control={<Checkbox checked={offVelero} onChange={e => setOffVelero(e.target.checked)} />} label={t(`백업 도구 Velero ${bundleVelero} 함께 설치 (설치 묶음에 들어 있음, 저장소는 만든 뒤 백업 화면에서 정함)`, `Install the backup tool Velero ${bundleVelero} too (in the bundle; choose the storage on the Backup screen later)`)} />
+            : <Alert severity='warning' sx={{ mb: 3 }}>{t('이 설치 묶음에는 Velero 가 없습니다. 묶음을 새로 만들면 백업 도구 Velero 가 함께 들어갑니다.', 'This bundle has no Velero. A newly made bundle carries the backup tool Velero.')}</Alert>}
+          <Alert severity='info'>{t('인터넷이 없는 곳에서는 다른 앱은 함께 설치하지 않습니다. 클러스터를 만든 뒤 배포 화면에서 차트 파일이나 사내 저장소로 설치하세요.', 'Without internet access, other apps are not installed together. Install them later from a chart file or your own repository.')}</Alert>
+        </>}
         {at === 3 && !offline && (
           <>
             <Typography variant='body2' color='text.secondary' sx={{ mb: 4 }}>{t('클러스터를 만든 뒤 이어서 설치할 앱을 고르세요. 고르지 않고 나중에 설치해도 됩니다.', 'Choose apps to install once the cluster is there. You can also leave this and install them later.')}</Typography>

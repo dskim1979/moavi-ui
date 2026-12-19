@@ -30,17 +30,12 @@ const show = (ui: any) => render(<SWRConfig value={{ provider: () => new Map(), 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
 describe('together', () => {
-  it('asks for what is missing, checks, and only then installs the same', async () => {
+  it('checks, and only then installs the same (Velero asks nothing: its storage is set later)', async () => {
     const started = vi.fn()
-    show(<AppSetDialog id='k' installed={['cert-manager']} start={appOf('velero') ? ['cert-manager', 'loki', 'fluent-bit', 'velero'] : []} onClose={() => {}} onStarted={started} />)
+    show(<AppSetDialog id='k' installed={['cert-manager']} start={['cert-manager', 'loki', 'fluent-bit', 'velero']} onClose={() => {}} onStarted={started} />)
     const check = () => screen.getByRole('button', { name: '앱 3개 확인' }) as HTMLButtonElement
-    expect(check().disabled).toBe(true)
-    type('Velero S3 주소', 'https://s3.example.com')
-    type('Velero 버킷', 'kube')
-    type('Velero 액세스 키', 'AKIA1')
-    type('Velero 비밀 키', 'abc def')
-    expect(check().disabled).toBe(true)
-    type('Velero 비밀 키', 'abcdef')
+    expect(check().disabled).toBe(false)
+    expect(screen.queryByLabelText('Velero S3 주소')).toBeNull()
     fireEvent.click(check())
     await screen.findByText(/아직 아무것도 바꾸지 않았습니다/)
     expect(posts).toHaveLength(1)
@@ -48,7 +43,7 @@ describe('together', () => {
     await waitFor(() => expect(started).toHaveBeenCalled())
     expect(posts[1].apps).toEqual(posts[0].apps)
     expect(posts[1].apps.map((a: any) => a.chart)).toEqual(['loki', 'fluent-bit', 'velero'])
-    expect(posts[1].apps[2].values).toContain('aws_secret_access_key=abcdef')
+    expect(posts[1].apps[2].values).toContain('backupStorageLocation: []')
   })
   it('an app that needs another one leads here', () => {
     const together = vi.fn()

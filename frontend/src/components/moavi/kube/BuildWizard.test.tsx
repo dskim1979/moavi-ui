@@ -63,7 +63,9 @@ describe('wizard', () => {
     expect(body.nodes.map((n: any) => [n.name, n.ip, n.vmid])).toEqual([['prod-m1', '10.0.0.21', 200], ['prod-m2', '10.0.0.22', 202], ['prod-m3', '10.0.0.24', 203], ['prod-w1', '10.0.0.25', 204], ['prod-w2', '10.0.0.26', 205]])
     expect(new Set(body.nodes.slice(0, 3).map((n: any) => n.host)).size).toBe(3)
     expect(body.dns).toEqual(['10.0.0.1'])
-    expect(body.apps).toBeUndefined()
+    // 백업(Velero)은 고르지 않아도 기본으로 함께, 저장소는 만든 뒤에 정함
+    expect(body.apps.map((a: any) => a.chart)).toEqual(['velero'])
+    expect(body.velero).toBeUndefined()
   })
   it('makes an RKE2 cluster when it is picked, with bigger management nodes', async () => {
     const onStarted = vi.fn()
@@ -85,12 +87,11 @@ describe('wizard', () => {
     await toPlacement()
     await next()
     fireEvent.click(screen.getByRole('button', { name: /운영 기본/ }))
-    // 백업은 저장소 주소를 물으므로 답하거나 빼야 함
-    expect((screen.getByRole('button', { name: '만들기' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Velero' }))
+    // 백업은 저장소를 묻지 않으므로 바로 만들 수 있음
+    expect((screen.getByRole('button', { name: '만들기' }) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '만들기' }))
     await waitFor(() => expect(onStarted).toHaveBeenCalled())
-    expect(posts[0].body.apps.map((a: any) => a.chart)).toEqual(['cert-manager', 'kube-prometheus-stack', 'loki', 'fluent-bit'])
+    expect(posts[0].body.apps.map((a: any) => a.chart)).toEqual(['cert-manager', 'kube-prometheus-stack', 'loki', 'fluent-bit', 'velero'])
     expect(JSON.stringify(posts[0].body.apps)).not.toContain('{{')
   })
   it('does not go on with an address outside the network', async () => {

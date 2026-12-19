@@ -35,6 +35,9 @@ export interface CatalogApp {
 const ISTIO = "https://blob.istio.io/istio-release/charts"
 const HOST = (hint: string): Ask => ({ key: "host", kind: "host", label: ["접속할 주소", "Address to open it at"], hint })
 
+/** Velero 차트와 노드가 받을 이미지 두 개. 인터넷 없는 설치 묶음(kube-offline-bundle.py)도 같은 것을 담음 */
+export const VELERO = { chart: "12.2.6", image: "docker.io/velero/velero", tag: "v1.18.2", plugin: "docker.io/velero/velero-plugin-for-aws:v1.14.5" } as const
+
 export const CATALOG: CatalogApp[] = [
   {
     chart: "kube-prometheus-stack", version: "96.5.0", repo: "https://prometheus-community.github.io/helm-charts", area: "watch", color: "#e6522c", release: "monitoring", namespace: "monitoring", product: "Prometheus · Grafana",
@@ -229,41 +232,37 @@ export const CATALOG: CatalogApp[] = [
     ].join("\n"),
   },
   {
-    chart: "velero", version: "12.2.6", repo: "https://vmware-tanzu.github.io/helm-charts", area: "secure", color: "#1a73e8", release: "velero", namespace: "velero", product: "Velero",
+    chart: "velero", version: VELERO.chart, repo: "https://vmware-tanzu.github.io/helm-charts", area: "secure", color: "#1a73e8", release: "velero", namespace: "velero", product: "Velero",
     title: ["클러스터 백업", "Cluster backup"], what: ["앱 설정과 자료를 S3 저장소에 백업하고 되살립니다.", "Backs up apps and their data to S3 storage, and restores them."],
-    gain: ["'백업' 화면에서 백업을 만들고 일정을 잡을 수 있습니다.", "Backups and schedules can be made on the Backup screen."],
-    needs: ["S3 저장소(MinIO 등)가 있어야 합니다. k3s 기본 저장소(local-path)에 든 자료는 백업되지 않고 앱 설정만 담깁니다.", "Needs S3 storage such as MinIO. Data on the default storage of k3s (local-path) is not backed up, only the app settings."],
-    ask: [
-      { key: "s3", kind: "url", label: ["S3 주소", "S3 address"], hint: "https://s3.example.com" }, { key: "bucket", kind: "word", label: ["버킷", "Bucket"], hint: "kube-backup" },
-      { key: "access", kind: "key", label: ["액세스 키", "Access key"] }, { key: "secret", kind: "key", label: ["비밀 키", "Secret key"], secret: true },
-    ],
+    gain: ["저장소는 설치한 뒤 '백업' 화면에서 정합니다. 정하면 바로 백업을 만들고 일정을 잡을 수 있습니다.", "Choose the storage on the Backup screen after installing. Backups and schedules can be made right away."],
+    needs: ["백업을 담을 S3 저장소(MinIO 등)가 있어야 합니다. 노드 디스크(k3s 기본 저장소 local-path)에 든 자료는 백업되지 않고 앱 설정만 담깁니다.", "Needs S3 storage such as MinIO for the backups. Data on the node disks (local-path, the default storage of k3s) is not backed up, only the app settings."],
+    // 저장소(BackupStorageLocation)와 그 키는 설치 뒤에 '백업' 화면에서 만듦 (actions.ts backupLocation). 그래서 저장소 없이도 설치되고, 만들기 마법사가 기본으로 함께 설치함
+    //  이미지는 인터넷 없는 설치 묶음(moavi/scripts/kube-offline-bundle.py 의 VELERO)과 같아야 함
     values: [
+      "image:",
+      `  repository: ${VELERO.image}`,
+      `  tag: ${VELERO.tag}`,
       "initContainers:",
       "  - name: velero-plugin-for-aws",
-      "    image: velero/velero-plugin-for-aws:v1.14.5",
+      `    image: ${VELERO.plugin}`,
       "    volumeMounts:",
       "      - mountPath: /target",
       "        name: plugins",
       "configuration:",
-      "  backupStorageLocation:",
-      "    - name: default",
-      "      provider: aws",
-      "      default: true",
-      "      bucket: {{bucket}}",
-      "      config:",
-      "        region: us-east-1",
-      "        s3ForcePathStyle: \"true\"",
-      "        s3Url: {{s3}}",
-      "        checksumAlgorithm: \"\"",
+      "  backupStorageLocation: []",
+      "  volumeSnapshotLocation: []",
       "  defaultVolumesToFsBackup: true",
       "credentials:",
-      "  secretContents:",
-      "    cloud: |",
-      "      [default]",
-      "      aws_access_key_id={{access}}",
-      "      aws_secret_access_key={{secret}}",
+      "  useSecret: false",
       "snapshotsEnabled: false",
       "deployNodeAgent: true",
+      "resources:",
+      "  requests: { cpu: 100m, memory: 128Mi }",
+      "  limits: { memory: 1Gi }",
+      "nodeAgent:",
+      "  resources:",
+      "    requests: { cpu: 100m, memory: 128Mi }",
+      "    limits: { memory: 1Gi }",
     ].join("\n"),
   },
   {

@@ -179,6 +179,48 @@ const amount = z.string().max(30).regex(/^\d+(\.\d+)?(m|k|M|G|T|Ki|Mi|Gi|Ti)?$/)
 const PSS = z.enum(["", "privileged", "baseline", "restricted"])
 const pss = (level: string) => ({ "pod-security.kubernetes.io/enforce": level || null, "pod-security.kubernetes.io/warn": level || null })
 
+// ---------- Velero 저장 위치 ----------
+
+/** 키는 Velero 의 AWS 자격 파일에 그대로 들어가므로 줄바꿈·공백 없이 */
+const s3Key = z.string().min(1).max(256).regex(/^[A-Za-z0-9+/=_.:@-]+$/)
+export const locationInput = z.object({
+  home: ns, name: z.string().max(63).regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/).default("default"),
+  url: z.string().max(300).regex(/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~/-]*)?$/),
+  bucket: z.string().min(3).max(63).regex(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/), prefix: z.string().max(200).regex(/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/).optional(),
+  region: z.string().max(50).regex(/^[a-z0-9-]+$/).default("us-east-1"), insecure: z.boolean().default(false),
+  /** 비우면 이미 넣어 둔 키를 그대로 씀 (주소·버킷만 바꿀 때) */
+  access: s3Key.optional(), secret: s3Key.optional(),
+})
+export const locationSecret = (name: string) => `moavi-velero-${name}`.slice(0, 63)
+
+/** 저장 위치와 그 키(시크릿)를 만들거나 바꿈. 기본 저장 위치로 두어 '백업 만들기'가 바로 이곳에 담게 함 */
+async function setLocation(k: Kube, v: z.infer<typeof locationInput>) {
+  const sec = locationSecret(v.name)
+  const base = `/apis/velero.io/v1/namespaces/${v.home}/backupstoragelocations`
+  const had = await kube<any>(k, `${base}/${v.name}`).catch(e => { if (e instanceof KubeError && e.status === 404) return null; throw e })
+  if (!had && !(v.access && v.secret)) throw new KubeError("Enter the access key and the secret key", 400)
+  if (!!v.access !== !!v.secret) throw new KubeError("Enter both keys, or neither to keep the current ones", 400)
+  if (v.access && v.secret) {
+    const cloud = `[default]\naws_access_key_id=${v.access}\naws_secret_access_key=${v.secret}\n`
+    const body = { apiVersion: "v1", kind: "Secret", metadata: { name: sec, namespace: v.home, labels: MANAGED }, type: "Opaque", stringData: { cloud } }
+    await kube(k, `/api/v1/namespaces/${v.home}/secrets`, { method: "POST", body }).catch(async e => {
+      if (!(e instanceof KubeError && e.status === 409)) throw e
+      await patch(k, `/api/v1/namespaces/${v.home}/secrets/${sec}`, { stringData: { cloud } })
+    })
+  }
+  const spec = {
+    provider: "aws", default: true, credential: { name: sec, key: "cloud" },
+    objectStorage: { bucket: v.bucket, ...(v.prefix ? { prefix: v.prefix } : {}) },
+    config: { region: v.region, s3ForcePathStyle: "true", s3Url: v.url, checksumAlgorithm: "", ...(v.insecure ? { insecureSkipTLSVerify: "true" } : {}) },
+  }
+  if (had) {
+    // 병합 패치는 config 의 빠진 키를 지우지 않으므로 통째로 바꿈
+    return kube(k, `${base}/${v.name}`, { method: "PUT", body: { ...had, metadata: { ...had.metadata, labels: { ...had.metadata?.labels, ...MANAGED } }, spec: { ...had.spec, ...spec, objectStorage: spec.objectStorage, config: spec.config } } })
+  }
+
+  return kube(k, base, { method: "POST", body: { apiVersion: "velero.io/v1", kind: "BackupStorageLocation", metadata: { name: v.name, namespace: v.home, labels: MANAGED }, spec } })
+}
+
 export const ACTIONS = {
   restart: def(z.object({ kind: rolled, ns, name }), at, (k, v) => patch(k, path(v.kind, v.ns, v.name), { spec: { template: { metadata: { annotations: { "kubectl.kubernetes.io/restartedAt": new Date().toISOString() } } } } })),
   scale: def(z.object({ kind: scaled, ns, name, replicas: z.number().int().min(0).max(1000) }), v => `${at(v)} → ${v.replicas}`, (k, v) => patch(k, `${path(v.kind, v.ns, v.name)}/scale`, { spec: { replicas: v.replicas } })),
@@ -273,9 +315,11 @@ export const ACTIONS = {
     ? kube(k, `/apis/velero.io/v1/namespaces/${v.home}/schedules/${v.name}`, { method: "DELETE" })
     // 백업 자원만 지우면 저장소의 파일이 남아 다시 나타남: 지우기 요청을 만들어 Velero 가 함께 지우게
     : kube(k, `/apis/velero.io/v1/namespaces/${v.home}/deletebackuprequests`, { method: "POST", body: { apiVersion: "velero.io/v1", kind: "DeleteBackupRequest", metadata: { generateName: "moavi-", namespace: v.home }, spec: { backupName: v.name } } })),
+  backupLocation: def(locationInput, v => `Velero BackupStorageLocation/${v.name} → ${v.url} ${v.bucket}`, setLocation),
   accessIssue: def(z.object({ name: z.string().max(40).regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/), role: z.enum(["view", "edit", "admin"]), ns: ns.nullish(), hours: z.number().int().min(1).max(720) }), v => `Access ${v.name}: ${v.role} @ ${v.ns || "*"} (${v.hours}h)`, issueAccess),
   accessRevoke: def(z.object({ name: z.string().max(40).regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/) }), v => `Access ${v.name}`, revokeAccess),
 }
+
 export type ActionName = keyof typeof ACTIONS
 
 const fluxPath = (v: { kind: string; ns: string; name: string }) => {

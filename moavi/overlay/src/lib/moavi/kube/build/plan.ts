@@ -77,6 +77,8 @@ const base = z.object({
   distro: z.enum(DISTROS).optional(), sshKey: z.string().regex(SSH_KEY).nullish(),
   /** 노드가 인터넷에 나갈 수 없음: MOAVI 에 올려 둔 설치 묶음을 보내 설치 */
   offline: z.boolean().optional(),
+  /** 인터넷 없는 곳에서: 설치 묶음에 든 Velero(백업)를 함께 설치. 인터넷이 되면 앱 목록(apps)으로 설치함 */
+  velero: z.boolean().optional(),
   /** VM 만 만들고 쿠버네티스는 맨텍 아코디언의 설치 화면이 깖 */
   purpose: z.literal("accordion").optional(),
   serverSize: sizeOf, workerSize: sizeOf, nodes: z.array(nodeInput).min(1).max(MAX_NODES),
@@ -218,17 +220,23 @@ export const BUNDLE_FILES = ["install.sh", "k3s", "images.tar.zst", "kube-vip.ta
 export const RKE2_IMAGES = ["rke2-images-core.linux-amd64.tar.zst", "rke2-images-canal.linux-amd64.tar.zst"] as const
 export const RKE2_BUNDLE_FILES = ["install.sh", "rke2.linux-amd64.tar.gz", "sha256sum-amd64.txt", ...RKE2_IMAGES, "kube-vip.tar"] as const
 export const bundleFiles = (d: Dist): readonly string[] => (d.id === "rke2" ? RKE2_BUNDLE_FILES : BUNDLE_FILES)
+/** 묶음에 있으면 함께 쓰는 것: Velero 이미지(노드가 뜰 때 읽음)와 차트(MOAVI 가 설치). 없는 옛 묶음도 그대로 됨 */
+export const VELERO_IMAGES = "velero.tar"
+export const VELERO_CHART = "velero-chart.tgz"
+export const VELERO_FILES = [VELERO_IMAGES, VELERO_CHART] as const
+const veleroImages = (dir: string) => `[ ! -f ${VELERO_IMAGES} ] || mv -f ${VELERO_IMAGES} ${dir}/agent/images/${VELERO_IMAGES}
+`
 const place = (vip: boolean) => `cd ${DROP}
 mkdir -p /var/lib/rancher/k3s/agent/images
 install -m 0755 k3s /usr/local/bin/k3s
 mv -f images.tar.zst /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst
-${vip ? "mv -f kube-vip.tar /var/lib/rancher/k3s/agent/images/kube-vip.tar\n" : ""}rm -f k3s
+${vip ? "mv -f kube-vip.tar /var/lib/rancher/k3s/agent/images/kube-vip.tar\n" : ""}${veleroImages("/var/lib/rancher/k3s")}rm -f k3s
 `
 /** RKE2 묶음에서: 이미지는 RKE2 가 뜰 때 읽는 폴더로, 설치 파일은 공식 스크립트가 해시를 확인하고 깖 */
 const rke2Offline = (role: Role, vip: boolean, d: Dist) => `cd ${DROP}
 mkdir -p ${d.data}/agent/images
 mv -f ${RKE2_IMAGES.join(" ")} ${d.data}/agent/images/
-${vip ? `mv -f kube-vip.tar ${d.data}/agent/images/kube-vip.tar\n` : ""}INSTALL_RKE2_ARTIFACT_PATH=${DROP} INSTALL_RKE2_TYPE=${role === "server" ? "server" : "agent"} sh ${DROP}/install.sh >&2
+${vip ? `mv -f kube-vip.tar ${d.data}/agent/images/kube-vip.tar\n` : ""}${veleroImages(d.data)}INSTALL_RKE2_ARTIFACT_PATH=${DROP} INSTALL_RKE2_TYPE=${role === "server" ? "server" : "agent"} sh ${DROP}/install.sh >&2
 rm -f rke2.linux-amd64.tar.gz
 `
 /** 받아 온 설치 스크립트로 설치하거나 올림. 묶음에서 설치하면 내려받지 않음
