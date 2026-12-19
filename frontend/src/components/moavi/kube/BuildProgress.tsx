@@ -12,6 +12,7 @@ import { jobParts, STEP_LIST } from './buildSteps'
 import { buildText } from './buildText'
 import { BUILDS } from './BuildWizard'
 import { api, ApiError, Confirm, Problem, Section, State, useAgo, useT } from './shared'
+import { distOf } from '@/lib/moavi/kube/build/distro'
 import type { BuildPublic } from '@/lib/moavi/kube/build/store'
 
 export const useBuilds = (on: boolean) => useSWR<BuildPublic[], ApiError>(on ? BUILDS : null, (url: string) => api<BuildPublic[]>(url), { refreshInterval: d => (d?.some(b => b.status === 'running' && !b.stalled) ? 3000 : 60_000), keepPreviousData: true })
@@ -24,7 +25,7 @@ function One({ b, canManage, reload }: { b: BuildPublic; canManage: boolean; rel
   const [error, setError] = useState<unknown>(null)
   const [removing, setRemoving] = useState(false)
   const { job } = b
-  const list: [string, string][] = job ? jobParts(job, b.input.nodes, t, !!b.input.offline) : STEP_LIST.slice(0, b.input.purpose ? 3 : undefined).map(([id, ko, en]) => [id, t(ko, en)])
+  const list: [string, string][] = job ? jobParts(job, b.input.nodes, t, !!b.input.offline, !b.lb && distOf(b.input).id === 'k3s') : STEP_LIST.slice(0, b.input.purpose ? 3 : undefined).map(([id, ko, en]) => [id, t(ko, en)])
   const at = job ? list.findIndex(([id]) => !job.done.includes(id)) : list.findIndex(([id]) => id === b.step)
   const passed = (id: string, i: number) => (job ? job.done.includes(id) : i < at)
   const stopped = b.status === 'failed' || b.stalled
