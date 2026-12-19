@@ -45,6 +45,8 @@ vi.mock("@/lib/proxmox/pbs-client", () => ({ pbsFetch: async () => { throw new E
 
 import { getInventoryFromCache, invalidateInventoryCache, setCachedInventory, setInflightFetch } from "@/lib/cache/inventoryCache"
 
+import { resetGuestDiskTotals } from "@/lib/inventory/guestDiskTotals"
+
 import { GET } from "./route"
 
 type Sse = Array<{ event: string; data: any }>
@@ -250,5 +252,107 @@ describe("inventory stream: stale entry (#125)", () => {
 
     expect(fanOuts()).toBe(0)
     clock.mockRestore()
+  })
+})
+
+describe("inventory stream: ?live=1, the reader that replaces what it already shows", () => {
+  const old = (name: string, storages: any[] | undefined = []) => ({
+    clusters: [{ id: "connA", name, type: "pve", isCluster: false, status: "online", nodes: [] }],
+    pbsServers: [], externalHypervisors: [], storages,
+    stats: { totalClusters: 1, totalNodes: 0, totalGuests: 0, onlineNodes: 0, runningGuests: 0, totalPbsServers: 0, totalDatastores: 0, totalBackups: 0 },
+  })
+  const cacheAged = (ms: number, data: any) => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - ms)
+    setCachedInventory(data, "default", null)
+    clock.mockRestore()
+  }
+  const HOUR = 3_600_000
+
+  it("gets an hours-old inventory before Proxmox answers, then the live one", async () => {
+    cacheAged(3 * HOUR, old("Old A"))
+    const res = await open("?live=1")
+    const reader = res.body!.getReader()
+    const text = new TextDecoder()
+    let head = ""
+    // Proxmox is still held here: everything up to `revalidate` comes without it.
+    while (!head.includes("event: revalidate")) head += text.decode((await reader.read()).value)
+    expect(head).toContain("Old A")
+    expect(head).not.toContain("event: done")
+
+    releaseNodes()
+    let rest = ""
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      rest += text.decode(value)
+    }
+    expect(rest).toContain("Cluster A")
+    expect(rest).toContain("Cluster B")
+    expect(rest.match(/event: done/g)).toHaveLength(1)
+    expect(fanOuts()).toBe(1)
+  })
+
+  it("narrows the last known inventory to the viewer too", async () => {
+    const data = old("Old A")
+    data.clusters.push({ ...data.clusters[0], id: "connB", name: "Old B" })
+    cacheAged(3 * HOUR, data)
+    rbacCtxMock.mockReturnValue(VIEWER_A)
+    rbacScopeMock.mockReturnValue(SCOPE_A)
+    releaseNodes()
+
+    const events = await readSse(await open("?live=1"))
+
+    expect(new Set(ids(events, "cluster"))).toEqual(new Set(["connA"]))
+  })
+
+  it("does not serve an inventory older than a day, nor an hours-old one to other readers", async () => {
+    releaseNodes()
+    cacheAged(25 * HOUR, old("Old A"))
+    expect((await readSse(await open("?live=1"))).some(e => e.event === "revalidate")).toBe(false)
+
+    invalidateInventoryCache()
+    cacheAged(3 * HOUR, old("Old A"))
+    const plain = await readSse(await open())
+    expect(plain.filter(e => e.event === "cluster").map(e => e.data.name).sort()).toEqual(["Cluster A", "Cluster B"])
+  })
+
+  it("shows the last known inventory while a blocking read runs, then that read's result", async () => {
+    cacheAged(3 * HOUR, old("Old A"))
+    setInflightFetch(Promise.resolve(old("New A")) as any, "default", null)
+
+    const events = await readSse(await open("?live=1"))
+
+    expect(events.filter(e => e.event === "cluster").map(e => e.data.name)).toEqual(["Old A", "New A"])
+    expect(events.filter(e => e.event === "done")).toHaveLength(1)
+    expect(fanOuts()).toBe(0)
+  })
+
+  it("starts its own read rather than wait for a blocking one when nothing is known", async () => {
+    setInflightFetch(new Promise(() => {}), "default", null)
+    releaseNodes()
+
+    expect(ids(await readSse(await open("?live=1")), "cluster")).toEqual(["connA", "connB"])
+  })
+
+  it("gets the guests before their configs are read, then the disk totals; other readers once", async () => {
+    resetGuestDiskTotals()
+    let releaseConfig!: () => void
+    const configGate = new Promise<void>(r => { releaseConfig = r })
+    const base = pveFetchMock.getMockImplementation()!
+    pveFetchMock.mockImplementation(async (conn: any, path: string) => {
+      if (path === "/cluster/resources?type=vm") return conn.id === "connA" ? [{ vmid: 100, type: "qemu", node: "n1", status: "running", name: "vm" }] : []
+      if (path.endsWith("/config")) { await configGate; return { scsi0: "local:vm-100-disk-0,size=10G" } }
+      return base(conn, path)
+    })
+    releaseNodes()
+    const live = open("?live=1").then(readSse)
+    const plain = open().then(readSse)
+    await vi.waitFor(() => expect(pveFetchMock.mock.calls.some(([, p]) => String(p).endsWith("/config"))).toBe(true))
+    releaseConfig()
+
+    const totals = (events: Sse) => events.filter(e => e.event === "cluster" && e.data.id === "connA").map(e => e.data.nodes[0].guests[0].diskTotal)
+    expect(totals(await live)).toEqual([undefined, 10 * 1024 ** 3])
+    expect(totals(await plain)).toEqual([10 * 1024 ** 3])
+    expect(fanOuts()).toBe(1)
   })
 })

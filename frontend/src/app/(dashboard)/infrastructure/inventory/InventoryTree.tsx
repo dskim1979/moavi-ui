@@ -1630,7 +1630,7 @@ return next
     function loadStream() {
       setError(null)
 
-      const url = reloadTick > 0 ? '/api/v1/inventory/stream?refresh=true' : '/api/v1/inventory/stream'
+      const url = reloadTick > 0 ? '/api/v1/inventory/stream?live=1&refresh=true' : '/api/v1/inventory/stream?live=1'
       eventSource = new EventSource(url)
 
       let gotFirstData = false
@@ -1640,6 +1640,20 @@ return next
       const accClusters: TreeCluster[] = []
       const accPbs: TreePbsServer[] = []
       const accStorages: TreeClusterStorage[] = []
+      // With ?live=1 the same connection may come twice: from the last known
+      // inventory then live, or before its disk totals then with them.
+      const put = <T extends { connId: string }>(list: T[], item: T) => {
+        const at = list.findIndex(x => x.connId === item.connId)
+        if (at >= 0) list[at] = item
+        else list.push(item)
+      }
+      // Set once the last known inventory is shown and the live one follows:
+      // what the live one did not send again is gone, and dropped at `done`.
+      let live: { clusters: Set<string>; pbs: Set<string>; storages: Set<string> } | null = null
+      // External hypervisors already listed by this stream.
+      const extSeen = new Set<string>()
+      let streamDone: () => void = () => {}
+      const whenStreamDone = new Promise<void>(resolve => { streamDone = resolve })
 
       setRefreshing(isRefresh)
 
@@ -1652,12 +1666,19 @@ return next
         setInventoryLoaded(false)
       }
 
+      eventSource.addEventListener('revalidate', () => {
+        if (!alive) return
+        live = { clusters: new Set(), pbs: new Set(), storages: new Set() }
+        setRefreshing(true)
+      })
+
       eventSource.addEventListener('cluster', (e) => {
         if (!alive) return
         try {
           const cluster = JSON.parse(e.data)
           const tree = mapClusterToTree(cluster)
-          accClusters.push(tree)
+          put(accClusters, tree)
+          live?.clusters.add(tree.connId)
           if (!gotFirstData) { gotFirstData = true; setLoading(false) }
           // On first load, update progressively so user sees items appear
           if (!isRefresh) setClusters(sortClusters([...accClusters]))
@@ -1669,7 +1690,8 @@ return next
         try {
           const pbs = JSON.parse(e.data)
           const tree = mapPbsToTree(pbs)
-          accPbs.push(tree)
+          put(accPbs, tree)
+          live?.pbs.add(tree.connId)
           if (!gotFirstData) { gotFirstData = true; setLoading(false) }
           if (!isRefresh) setPbsServers([...accPbs].sort((a, b) => a.name.localeCompare(b.name)))
         } catch { /* ignore */ }
@@ -1679,7 +1701,8 @@ return next
         if (!alive) return
         try {
           const storageData: TreeClusterStorage = JSON.parse(e.data)
-          accStorages.push(storageData)
+          put(accStorages, storageData)
+          live?.storages.add(storageData.connId)
           if (!isRefresh) setClusterStorages([...accStorages].sort((a, b) => a.connName.localeCompare(b.connName)))
         } catch { /* ignore */ }
       })
@@ -1690,20 +1713,25 @@ return next
           const externalData = JSON.parse(e.data)
           // Mark every external connection as "loading VMs" immediately. This
           // drives the spinner in the tree so the user sees an indicator while
-          // the 5s defer + SOAP/API fetch runs — without it the connection row
-          // sits silent for up to ~15s (5s defer + SOAP login + listVms +
+          // the defer (5s at most) + SOAP/API fetch runs — without it the connection row
+          // sits silent for up to ~15s (defer + SOAP login + listVms +
           // inventory path resolution for vCenter) with no feedback.
           const extTypes = new Set(['vmware', 'xcpng', 'hyperv', 'nutanix'])
           const withLoadingFlag = (externalData || []).map((h: any) =>
             extTypes.has(h.type) ? { ...h, vmsLoading: true } : h,
           )
-          setExternalHypervisors(withLoadingFlag)
+          // Sent again by the live read: keep the rows already loading or loaded.
+          const listed = new Set(extSeen)
+          setExternalHypervisors((prev: any[]) =>
+            withLoadingFlag.map((h: any) => (listed.has(h.id) && prev.find((p: any) => p.id === h.id)) || h))
 
           // Defer external VM fetches to avoid competing with critical-path requests at startup.
           // The tree renders immediately with connection info; VMs appear after the defer.
-          const extConns = (externalData || []).filter((h: any) => extTypes.has(h.type))
+          const extConns = (externalData || []).filter((h: any) => extTypes.has(h.type) && !listed.has(h.id))
+          for (const h of externalData || []) extSeen.add(h.id)
           if (extConns.length > 0) {
-            setTimeout(() => {
+            // As soon as the stream has ended, 5s at most.
+            void Promise.race([whenStreamDone, new Promise<void>(resolve => setTimeout(resolve, 5000))]).then(() => {
               if (!alive) return
               // IMPORTANT: do NOT use Promise.all here. Promise.all waits for EVERY
               // fetch to settle before handing back control, so a single unreachable
@@ -1751,7 +1779,7 @@ return next
                   )
                 })()
               }
-            }, 5000)
+            })
           }
         } catch { /* ignore */ }
       })
@@ -1761,11 +1789,14 @@ return next
         setRefreshing(false)
         if (!gotFirstData) setLoading(false)
         setInventoryLoaded(true)
-        // On refresh, swap all data at once to avoid flicker
-        if (isRefresh) {
-          setClusters(sortClusters([...accClusters]))
-          setPbsServers([...accPbs].sort((a, b) => a.name.localeCompare(b.name)))
-          setClusterStorages([...accStorages].sort((a, b) => a.connName.localeCompare(b.connName)))
+        streamDone()
+        // On refresh, swap all data at once to avoid flicker. After a
+        // revalidation, drop what is no longer there.
+        if (isRefresh || live) {
+          const seen = live
+          setClusters(sortClusters(accClusters.filter(c => !seen || seen.clusters.has(c.connId))))
+          setPbsServers(accPbs.filter(p => !seen || seen.pbs.has(p.connId)).sort((a, b) => a.name.localeCompare(b.name)))
+          setClusterStorages(accStorages.filter(s => !seen || seen.storages.has(s.connId)).sort((a, b) => a.connName.localeCompare(b.connName)))
         }
         eventSource?.close()
         eventSource = null

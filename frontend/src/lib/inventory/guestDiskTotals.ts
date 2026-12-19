@@ -78,6 +78,11 @@ export type DiskTotalOptions = {
    */
   blocking?: boolean
   /**
+   * Called once the cached figures are on the guests, before the config reads the caller then waits for.
+   * Not called when nothing has to be read: the answer is then immediate anyway.
+   */
+  onCached?: () => void
+  /**
    * true: `guests` is a subset of the connection's guests (a vDC session sees its own pools only). The cached figures
    * of the guests left out are kept: they are not gone, only not listed to this caller.
    */
@@ -363,6 +368,11 @@ export async function attachGuestDiskTotals(
   const { live, stale } = collectStale(connId, guests, opts.onlineNodes, now())
 
   if (guests.length > 0 && !opts.partial) dropDeparted(connId, live)
+
+  if (opts.onCached && stale.length > 0) {
+    applyTotals(connId, guests)
+    opts.onCached()
+  }
 
   const refresh = mapWithConcurrency(stale, PVEPROXY_CONCURRENCY, item =>
     refreshOne(item.key, item.guest, item.kind, fetchConfig, now, random))

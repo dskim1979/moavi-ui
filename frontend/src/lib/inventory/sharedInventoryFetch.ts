@@ -27,6 +27,8 @@ export type InventoryConnectionRow = { id: string; name: string; type: string; [
 export type InventoryFetchEvent =
   /** Always first: every connection of the scope, before any RBAC narrowing. */
   | { kind: 'connections'; pve: InventoryConnectionRow[]; pbs: InventoryConnectionRow[]; external: InventoryConnectionRow[] }
+  /** The cluster before its guests' disk totals are read; its `cluster` event follows. */
+  | { kind: 'cluster-early'; data: any }
   | { kind: 'cluster'; data: any }
   | { kind: 'storage'; data: any }
   | { kind: 'pbs'; data: any }

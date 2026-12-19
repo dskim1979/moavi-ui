@@ -15,6 +15,7 @@ import { attachGuestDiskTotals, onlineNodeSet } from "@/lib/inventory/guestDiskT
 import {
   getInflightFetch,
   getInventoryFromCache,
+  getLastKnownInventory,
   type CachedInventory,
 } from "@/lib/cache/inventoryCache"
 import {
@@ -49,6 +50,11 @@ export const runtime = "nodejs"
  *
  * Query params:
  *   ?refresh=true  — bypass cache
+ *   ?live=1        — the reader replaces a cluster/pbs/storage it already has
+ *                    when the same id comes again. It gets the last known
+ *                    inventory at once (even past the cache TTL), then a
+ *                    `revalidate` event and the live data; and on a live read
+ *                    each cluster before its disk totals, then with them.
  *
  * On a cache miss, every reader of the same (tenant, vDC context) shares one
  * fan-out and narrows its events to its own grants (#125, sharedInventoryFetch).
@@ -192,7 +198,7 @@ async function fetchOneCluster(conn: {
   latitude?: number | null; longitude?: number | null;
   locationLabel?: string | null; sshEnabled?: boolean | null;
   tenantId?: string | null
-}, readCeph: boolean): Promise<ClusterData> {
+}, readCeph: boolean, onEarly?: (cluster: ClusterData) => void): Promise<ClusterData> {
   try {
     const connConfig = await getConnectionById(conn.id, conn.tenantId || undefined)
 
@@ -329,15 +335,7 @@ async function fetchOneCluster(conn: {
       })
     }
 
-    // #938: one /config per guest, cached across polls (guestDiskTotals.ts).
-    await attachGuestDiskTotals(
-      connConfig,
-      conn.id,
-      Array.from(nodeMap.values()).flatMap(n => n.guests),
-      { onlineNodes: nodesKnown ? onlineNodeSet(nodes) : null },
-    )
-
-    const nodesArray = Array.from(nodeMap.values())
+    const nodesArray = Array.from(nodeMap.values()).sort((a, b) => a.node.localeCompare(b.node))
     const onlineNodes = nodesArray.filter(n => n.status === 'online').length
     const totalNodes = nodesArray.length
 
@@ -345,7 +343,7 @@ async function fetchOneCluster(conn: {
     if (onlineNodes === totalNodes && totalNodes > 0) status = 'online'
     else if (onlineNodes > 0) status = 'degraded'
 
-    return {
+    const cluster: ClusterData = {
       id: conn.id,
       name: conn.name,
       type: conn.type,
@@ -357,8 +355,19 @@ async function fetchOneCluster(conn: {
       longitude: conn.longitude,
       locationLabel: conn.locationLabel,
       pools,
-      nodes: nodesArray.sort((a, b) => a.node.localeCompare(b.node)),
+      nodes: nodesArray,
     }
+
+    // #938: one /config per guest, cached across polls (guestDiskTotals.ts).
+    // Names and states are known by now: `onEarly` gets them without waiting.
+    await attachGuestDiskTotals(
+      connConfig,
+      conn.id,
+      nodesArray.flatMap(n => n.guests),
+      { onlineNodes: nodesKnown ? onlineNodeSet(nodes) : null, onCached: onEarly && (() => onEarly(cluster)) },
+    )
+
+    return cluster
   } catch (e: any) {
     console.error(`[inventory-stream] Failed to load ${conn.name}:`, e?.message)
     return {
@@ -647,75 +656,87 @@ function sseResponse(stream: ReadableStream): Response {
 /* Cached entry → quick burst                                          */
 /* ------------------------------------------------------------------ */
 
-function streamCached(cached: CachedInventory, viewer: Viewer): Response {
-  const { rbacCtx, rbacScope, mask } = viewer
-  const stream = new ReadableStream({
-    async start(controller) {
-      const send = (event: string, data: any) => {
-        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
-      }
+type Send = (event: string, data: any) => void
 
-      try {
-        // Filter clusters by vDC scope then RBAC infra scope (intersection).
-        // Candidate set only: a guest-derived scope is resolved per cluster below.
-        let visibleClusters = mask ? cached.clusters.filter(c => mask.connectionIds.has(c.id)) : cached.clusters
-        visibleClusters = filterCandidateConnections(visibleClusters, rbacScope)
-
-        const visiblePbs = filterVisibleConnections(cached.pbsServers, rbacScope)
-        const visibleExt = filterVisibleConnections(cached.externalHypervisors, rbacScope)
-
-        const scopedClusters: ClusterData[] = []
-        for (const cluster of visibleClusters) {
-          const scoped = await scopeClusterForViewer(cluster, rbacCtx, mask, rbacScope)
-          if (scoped) scopedClusters.push(scoped)
-        }
-
-        send('init', {
-          totalPve: scopedClusters.length,
-          totalPbs: visiblePbs.length,
-          totalExt: visibleExt.length,
-          cached: true,
-        })
-
-        for (const cluster of scopedClusters) {
-          send('cluster', cluster)
-        }
-        for (const pbs of visiblePbs) {
-          const scoped = await scopePbsDataForTenant(pbs, mask)
-          if (scoped) send('pbs', scoped)
-        }
-        // The cache has two producers (#938 recette, #921): fetchRawInventory,
-        // behind /api/v1/inventory and the Prometheus scrape, writes the
-        // entry WITHOUT the tree's `storages`. Serving it as is left the tree
-        // with no STORAGE section until the next cache miss. The two storage
-        // calls per cluster are fetched here instead, and kept on the entry
-        // (same object as the cache's) for the next reader.
-        if (!Array.isArray(cached.storages)) {
-          cached.storages = await fetchStoragesForCachedClusters(cached.clusters)
-        }
-        if (cached.storages) {
-          // Storage is keyed by connId, not id, so the RBAC gate is spelled out here.
-          const visibleStorages = cached.storages.filter((s: any) => isStorageVisible(viewer, s.connId))
-          for (const storage of visibleStorages) {
-            // Shape guard: the tree reads nodes[] and sharedStorages[] and
-            // dies on anything else. A cache written by another producer
-            // under this key must be skipped, not forwarded.
-            if (!Array.isArray(storage?.nodes) || !Array.isArray(storage?.sharedStorages)) continue
-            const visible = scopeStorageForViewer(storage, viewer)
-            if (visible) send('storage', visible)
-          }
-        }
-        if (visibleExt.length > 0) {
-          send('external', visibleExt)
-        }
-        send('done', { stats: cached.stats })
-      } finally {
-        controller.close()
-      }
+/** Writes SSE events; a client that has left is not an error. */
+function sseSender(controller: ReadableStreamDefaultController): Send {
+  return (event, data) => {
+    try {
+      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
+    } catch {
+      // Client disconnected
     }
+  }
+}
+
+/** `lastKnown`: a live read follows, so nothing is fetched here and `done` is left to it. */
+async function sendCached(send: Send, cached: CachedInventory, viewer: Viewer, lastKnown = false): Promise<void> {
+  const { rbacCtx, rbacScope, mask } = viewer
+  // Filter clusters by vDC scope then RBAC infra scope (intersection).
+  // Candidate set only: a guest-derived scope is resolved per cluster below.
+  let visibleClusters = mask ? cached.clusters.filter(c => mask.connectionIds.has(c.id)) : cached.clusters
+  visibleClusters = filterCandidateConnections(visibleClusters, rbacScope)
+
+  const visiblePbs = filterVisibleConnections(cached.pbsServers, rbacScope)
+  const visibleExt = filterVisibleConnections(cached.externalHypervisors, rbacScope)
+
+  const scopedClusters: ClusterData[] = []
+  for (const cluster of visibleClusters) {
+    const scoped = await scopeClusterForViewer(cluster, rbacCtx, mask, rbacScope)
+    if (scoped) scopedClusters.push(scoped)
+  }
+
+  send('init', {
+    totalPve: scopedClusters.length,
+    totalPbs: visiblePbs.length,
+    totalExt: visibleExt.length,
+    cached: true,
   })
 
-  return sseResponse(stream)
+  for (const cluster of scopedClusters) {
+    send('cluster', cluster)
+  }
+  for (const pbs of visiblePbs) {
+    const scoped = await scopePbsDataForTenant(pbs, mask)
+    if (scoped) send('pbs', scoped)
+  }
+  // The cache has two producers (#938 recette, #921): fetchRawInventory,
+  // behind /api/v1/inventory and the Prometheus scrape, writes the
+  // entry WITHOUT the tree's `storages`. Serving it as is left the tree
+  // with no STORAGE section until the next cache miss. The two storage
+  // calls per cluster are fetched here instead, and kept on the entry
+  // (same object as the cache's) for the next reader.
+  if (!Array.isArray(cached.storages) && !lastKnown) {
+    cached.storages = await fetchStoragesForCachedClusters(cached.clusters)
+  }
+  if (cached.storages) {
+    // Storage is keyed by connId, not id, so the RBAC gate is spelled out here.
+    const visibleStorages = cached.storages.filter((s: any) => isStorageVisible(viewer, s.connId))
+    for (const storage of visibleStorages) {
+      // Shape guard: the tree reads nodes[] and sharedStorages[] and
+      // dies on anything else. A cache written by another producer
+      // under this key must be skipped, not forwarded.
+      if (!Array.isArray(storage?.nodes) || !Array.isArray(storage?.sharedStorages)) continue
+      const visible = scopeStorageForViewer(storage, viewer)
+      if (visible) send('storage', visible)
+    }
+  }
+  if (visibleExt.length > 0) {
+    send('external', visibleExt)
+  }
+  if (!lastKnown) send('done', { stats: cached.stats })
+}
+
+function streamCached(cached: CachedInventory, viewer: Viewer): Response {
+  return sseResponse(new ReadableStream({
+    async start(controller) {
+      try {
+        await sendCached(sseSender(controller), cached, viewer)
+      } finally {
+        try { controller.close() } catch { /* already closed by the client */ }
+      }
+    },
+  }))
 }
 
 /* ------------------------------------------------------------------ */
@@ -804,7 +825,7 @@ function inventoryProducer(prisma: SessionPrisma, infra: InfraScope): InventoryP
     const allStorageResources: AggregatedStorage[] = []
 
     const clusterPromises = pveConnections.map(async (conn) => {
-      const cluster = await fetchOneCluster(conn, readCeph)
+      const cluster = await fetchOneCluster(conn, readCeph, early => emit({ kind: 'cluster-early', data: early }))
       allClusters.push(cluster)
       emit({ kind: 'cluster', data: cluster })
 
@@ -834,20 +855,24 @@ function inventoryProducer(prisma: SessionPrisma, infra: InfraScope): InventoryP
   }
 }
 
-/** One reader of a shared fan-out: its events, narrowed to what this viewer may see. */
-function streamShared(shared: SharedInventoryFetch, viewer: Viewer): Response {
+/**
+ * One reader of a shared fan-out: its events, narrowed to what this viewer may see.
+ * `live`: the reader upserts (?live=1), so it also gets each cluster before its
+ * disk totals, and `lastKnown` first when there is one.
+ */
+function streamShared(
+  shared: SharedInventoryFetch,
+  viewer: Viewer,
+  opts: { live?: boolean; lastKnown?: CachedInventory | null } = {},
+): Response {
   const { rbacCtx, rbacScope, mask } = viewer
   let unsubscribe: (() => void) | null = null
 
   const stream = new ReadableStream({
-    start(controller) {
-      const send = (event: string, data: any) => {
-        try {
-          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
-        } catch {
-          // Client disconnected
-        }
-      }
+    async start(controller) {
+      const send = sseSender(controller)
+
+      if (opts.lastKnown) await sendLastKnown(send, opts.lastKnown, viewer)
 
       // Set by the `connections` event, which always comes first.
       let isVisibleConn: (connId: string) => boolean = () => false
@@ -876,7 +901,9 @@ function streamShared(shared: SharedInventoryFetch, viewer: Viewer): Response {
             if (visibleExt.length > 0) send('external', visibleExt)
             break
           }
+          case 'cluster-early':
           case 'cluster': {
+            if (ev.kind === 'cluster-early' && !opts.live) break
             if (!isVisibleConn(ev.data.id)) break
             const scoped = await scopeClusterForViewer(ev.data, rbacCtx, mask, rbacScope)
             if (scoped) send('cluster', scoped)
@@ -927,6 +954,35 @@ function streamShared(shared: SharedInventoryFetch, viewer: Viewer): Response {
   return sseResponse(stream)
 }
 
+/** The last known inventory, then `revalidate`: what follows replaces it. */
+async function sendLastKnown(send: Send, lastKnown: CachedInventory, viewer: Viewer): Promise<void> {
+  try {
+    await sendCached(send, lastKnown, viewer, true)
+  } catch (e: any) {
+    // Only a head start: the live read still answers.
+    console.error('[inventory-stream] Last known inventory not sent:', e?.message)
+  }
+  send('revalidate', {})
+}
+
+/** The last known inventory, then the result of the blocking read already running. */
+function streamLastKnownThen(pending: Promise<CachedInventory>, lastKnown: CachedInventory, viewer: Viewer): Response {
+  return sseResponse(new ReadableStream({
+    async start(controller) {
+      const send = sseSender(controller)
+      try {
+        await sendLastKnown(send, lastKnown, viewer)
+        await sendCached(send, await pending, viewer)
+      } catch (e: any) {
+        console.error('[inventory-stream] Error:', e?.message)
+        send('error', { message: e?.message || String(e) })
+      } finally {
+        try { controller.close() } catch { /* already closed by the client */ }
+      }
+    },
+  }))
+}
+
 /**
  * The blocking read of /api/v1/inventory fetching this scope, if any. Null
  * when the fetch in flight is our own shared fan-out, which readers join.
@@ -954,6 +1010,7 @@ export async function GET(request: NextRequest) {
   // applies — no isTokenPrincipal opt-out needed here (unlike inventory/route.ts).
   const vdcContext = await getVdcContext(tenantId)
   const forceRefresh = request.nextUrl.searchParams.get('refresh') === 'true'
+  const live = request.nextUrl.searchParams.get('live') === '1'
 
   const rbacCtx = await getRBACContext()
   const infra = await getTenantInfrastructureScope(tenantId)
@@ -964,6 +1021,18 @@ export async function GET(request: NextRequest) {
   }
 
   const cacheResult = forceRefresh ? { status: 'miss' as const } : getInventoryFromCache(tenantId, vdcContext)
+
+  if (live && cacheResult.status !== 'fresh') {
+    const lastKnown = forceRefresh ? null : getLastKnownInventory(tenantId, vdcContext)
+    const blocking = lastKnown ? pendingBlockingRead(tenantId, vdcContext) : null
+    if (lastKnown && blocking !== null) return streamLastKnownThen(blocking, lastKnown, viewer)
+
+    // Nothing to show yet: a blocking read in flight would only answer once
+    // every connection has, so this reader starts its own fan-out, which
+    // later readers (blocking ones included) join.
+    const shared = joinOrStartInventoryFetch(tenantId, vdcContext, inventoryProducer(prisma, infra), { force: forceRefresh })
+    return streamShared(shared, viewer, { live, lastKnown })
+  }
 
   if (cacheResult.status === 'fresh' || cacheResult.status === 'stale') {
     // Served now, refreshed for the next reader, unless a fetch of this scope

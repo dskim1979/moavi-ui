@@ -63,6 +63,10 @@ const FRESH_TTL_MS = 2 * 60 * 1_000 // 2 minutes
 /** Data is usable (stale) for up to 15 minutes — served while revalidating in background */
 const STALE_TTL_MS = 15 * 60 * 1_000 // 15 minutes
 
+/** Past STALE_TTL an entry may still fill the tree while the live read of the
+ *  same request runs, never be an answer on its own. */
+const LAST_KNOWN_TTL_MS = 24 * 60 * 60 * 1_000 // 24 hours
+
 // Use globalThis to survive Next.js hot-reload in development
 const CACHE_KEY = '__proxcenter_inventory_cache__' as const
 
@@ -132,6 +136,19 @@ export function getInventoryFromCache(tenantId = 'default', vdcContext: string |
   }
 
   return { status: 'miss' }
+}
+
+/**
+ * The last inventory read for this scope, whatever its freshness up to a day.
+ * Only for a reader that replaces it with a live read in the same breath (the
+ * inventory tree): everyone else goes through getInventoryFromCache.
+ * An invalidation (connection removed, tenant switch, ...) drops it too.
+ */
+export function getLastKnownInventory(tenantId = 'default', vdcContext: string | null = null): CachedInventory | null {
+  const entry = getCacheStore().get(inventoryCacheKey(tenantId, vdcContext))
+  if (!entry || entry.version !== SCHEMA_VERSION) return null
+
+  return Date.now() - entry.timestamp <= LAST_KNOWN_TTL_MS ? entry.data : null
 }
 
 /** `epoch`: the one the fetch started in; the write is dropped when the cache
