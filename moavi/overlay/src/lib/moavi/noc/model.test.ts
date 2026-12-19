@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { autoView, dayBars, externalSite, forHowLong, nocState, pveSite, rowAlert, sortAlerts, sortSites, type NocAlert, type NocSite } from './model'
+import { autoView, dayBars, externalSite, forHowLong, nocState, pveSite, rowAlert, sortAlerts, sortSites, withAlerts, type NocAlert, type NocSite } from './model'
 
 const NOW = Date.UTC(2026, 11, 19, 12)
 const node = (name: string, o: object = {}) => ({ node: name, status: 'online', cpu: 0.2, maxcpu: 10, mem: 40, maxmem: 100, guests: [], ...o })
@@ -52,6 +52,11 @@ describe('alerts', () => {
     const a = (id: string, severity: string, status: string) => rowAlert(row({ id, severity, status }), true)
     expect(sortAlerts([a('1', 'critical', 'resolved'), a('2', 'warning', 'active'), a('3', 'critical', 'active'), a('4', 'critical', 'acknowledged')]).map(x => x.id)).toEqual(['3', '2', '4', '1'])
     expect(sortSites([pve(), pve({ id: 'b', status: 'offline' })]).map((s: NocSite) => s.id)).toEqual(['b', 'a'])
+  })
+  it('does not show a site with an open alert as normal', () => {
+    expect(withAlerts([pve(), pve({ id: 'b' })], [rowAlert(row(), true)]).map(s => s.tone)).toEqual(['warn', 'ok'])
+    expect(withAlerts([pve()], [rowAlert(row({ status: 'acknowledged' }), true)])[0].tone).toBe('ok')
+    expect(withAlerts([pve()], [rowAlert(row({ severity: 'info' }), true)])[0].tone).toBe('ok')
   })
   it('counts the last 24 hours and leaves out an unknown start', () => {
     const at = (since: number, severity = 'critical') => ({ ...rowAlert(row({ severity }), true), since }) as NocAlert

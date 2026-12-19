@@ -132,6 +132,13 @@ export const sortAlerts = (a: NocAlert[]) =>
 export const sortSites = (s: NocSite[]) =>
   [...s].sort((a, b) => TONE_RANK[a.tone] - TONE_RANK[b.tone] || (b.mem ?? 0) - (a.mem ?? 0) || a.name.localeCompare(b.name))
 
+/** 확인하지 않은 심각·주의 경보가 있는 곳은 정상으로 보이지 않게 */
+export function withAlerts(sites: NocSite[], alerts: NocAlert[]): NocSite[] {
+  const hot = new Set(alerts.filter(a => a.state === 'open' && a.severity !== 'info').map(a => a.siteId))
+
+  return sites.map(s => (s.tone === 'ok' && hot.has(s.id) ? { ...s, tone: 'warn' as const } : s))
+}
+
 export interface NocState {
   tone: NocTone
   critical: number

@@ -381,8 +381,17 @@ DC_KR = {
 }
 
 
+# 클러스터(연결)의 위치 — 홈의 지도 위젯 · 토폴로지 지도 · 관제 화면
+CONN_KR = {
+    "demo-pve-cluster-001": {"latitude": 37.5665, "longitude": 126.9780, "locationLabel": "서울"},
+    "demo-pve-dr-001": {"latitude": 36.3504, "longitude": 127.3845, "locationLabel": "대전"},
+}
+
+
 def _korea(o):
     if isinstance(o, dict):
+        if o.get("id") in CONN_KR and "latitude" in o:
+            o.update(CONN_KR[o["id"]])
         if o.get("id") in DC_KR:
             o.update(DC_KR[o["id"]])
             o["co2Factor"] = 0.4567  # 국내 전력 배출계수 (kgCO2/kWh, 대략)

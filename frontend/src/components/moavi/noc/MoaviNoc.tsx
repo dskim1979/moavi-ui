@@ -12,13 +12,14 @@ import { useLocale } from 'next-intl'
 
 import MoaviGeoMap, { type MapSite } from '@/components/moavi/map/MoaviGeoMap'
 import { networkLinks, type MapLink } from '@/lib/moavi/map/links'
-import { autoView, dayBars, forHowLong, located, nocState, sortAlerts, sortSites, type NocAlert, type NocHost, type NocSite, type NocTone } from '@/lib/moavi/noc/model'
+import { autoView, dayBars, forHowLong, located, nocState, sortAlerts, sortSites, withAlerts, type NocAlert, type NocHost, type NocSite, type NocTone } from '@/lib/moavi/noc/model'
 
 const C = { red: '#ff4d4d', amber: '#ffb020', green: '#2fd98a', blue: '#58b4ff', mute: '#8ea3d0', text: '#eaf1ff', line: '#24386e', panel: '#0a1a3f', bg: '#071128' }
 const TONE: Record<NocTone, string> = { off: C.red, warn: C.amber, ok: C.green }
 const SIDE: Record<NocTone, [string, string]> = { off: ['#a83434', '#ff9c9c'], warn: ['#ad7219', '#ffd184'], ok: ['#1f8a56', '#7be3ae'] }
 const KIND: Record<string, string> = { pve: 'Proxmox', vmware: 'VMware', hyperv: 'Hyper-V', nutanix: 'Nutanix', xcpng: 'XCP-ng' }
 const FOCUS_MS = 12_000
+const enServers = (n: number) => `${n} server${n === 1 ? '' : 's'}`
 
 /** 화면 크기에 맞춘 px (1600×900 기준) */
 const u = (n: number) => `calc(var(--u) * ${n})`
@@ -129,11 +130,12 @@ function Tower({ host, size, ko }: { host: NocHost; size: number; ko: boolean })
 /** 서버 보기: 클러스터마다 칸 하나, 서버마다 기둥 하나(높이 = 메모리 사용률) */
 function HostsView({ sites, ko, onOpen }: { sites: NocSite[]; ko: boolean; onOpen?: (id: string) => void }) {
   const total = sites.reduce((n, s) => n + s.hosts.length, 0)
-  const size = total <= 18 ? 102 : total <= 40 ? 76 : 58
+  const roomy = total <= 18 && sites.every(s => s.hosts.length <= 6)
+  const size = roomy ? 102 : total <= 40 ? 76 : 58
 
   return (
     <Box sx={{
-      flex: 1, minWidth: 0, overflow: 'auto', p: u(18), pb: u(54), display: 'grid', gap: u(16), alignContent: total <= 18 ? 'stretch' : 'start',
+      flex: 1, minWidth: 0, overflow: 'auto', p: u(18), pb: u(54), display: 'grid', gap: u(16), alignContent: roomy ? 'stretch' : 'start',
       gridTemplateColumns: `repeat(${sites.length <= 1 ? 1 : sites.length <= 4 ? 2 : 3}, minmax(0, 1fr))`, background: `radial-gradient(circle at 50% 30%, #12306b, ${C.bg} 70%)`,
     }}>
       {sites.map(s => (
@@ -177,7 +179,7 @@ const PanelTitle = ({ text, note }: { text: string; note: string }) => (
   </Box>
 )
 
-export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, failed = [], onAck, onOpenSite, onExit, toolbar }: Props) {
+export default function MoaviNoc({ sites: given, alerts, links, hubId = null, loading, failed = [], onAck, onOpenSite, onExit, toolbar }: Props) {
   const locale = useLocale()
   const ko = locale !== 'en'
   const now = useNow()
@@ -185,6 +187,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
   const [acking, setAcking] = useState<string | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
 
+  const sites = useMemo(() => withAlerts(given, alerts), [given, alerts])
   const state = useMemo(() => nocState(sites, alerts), [sites, alerts])
   const auto = useMemo(() => autoView(sites), [sites])
   const onMap = useMemo(() => sites.filter(located), [sites])
@@ -199,7 +202,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
   const down = state.silentDown[0]
   const strip = first
     ? { key: first.id, site: first.siteId, who: [nameOf(first.siteId), first.who].filter((v, i, l) => v && l.indexOf(v) === i).join(' · '), what: first.what, when: forHowLong(first.since, now, ko) }
-    : down ? { key: `down:${down.id}`, site: down.id, who: down.name, what: ko ? `연결 끊김 · 서버 ${down.hosts.length}대 · VM ${down.vms}대 확인 불가` : `Disconnected · ${down.hosts.length} servers, ${down.vms} VMs unknown`, when: '' } : null
+    : down ? { key: `down:${down.id}`, site: down.id, who: down.name, what: ko ? `연결 끊김 · 서버 ${down.hosts.length}대 · VM ${down.vms}대 확인 불가` : `Disconnected · ${enServers(down.hosts.length)}, ${down.vms} VMs unknown`, when: '' } : null
 
   // 화면을 연 뒤에 새로 생긴 심각 경보만 그 센터로 잠깐 확대
   const seen = useRef<string | null | undefined>(undefined)
@@ -219,7 +222,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
 
   const mapSites = useMemo<MapSite[]>(() => onMap.map(s => ({
     id: s.id, name: s.name, lat: s.lat!, lng: s.lng!, tone: s.tone, vms: s.vms, main: s.main, note: `VM ${s.vms}`,
-    sub: [ko ? `서버 ${s.hosts.length}대` : `${s.hosts.length} servers`, s.place].filter(Boolean).join(' · '),
+    sub: [ko ? `서버 ${s.hosts.length}대` : enServers(s.hosts.length), s.place].filter(Boolean).join(' · '),
     metrics: s.cpu == null || s.mem == null ? undefined : [{ label: 'CPU', pct: s.cpu }, { label: ko ? '메모리' : 'RAM', pct: s.mem }],
   })), [onMap, ko])
   const mapLinks = useMemo(() => [...links, ...networkLinks(onMap.map(s => ({ id: s.id, vms: s.vms, off: s.tone === 'off' })), links, hubId)], [links, onMap, hubId])
@@ -282,7 +285,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
         <Box sx={{ position: 'absolute', right: u(22), top: 0, height: '100%', display: 'flex', alignItems: 'center', gap: u(9) }}>
           <Count n={state.critical} label={ko ? '심각' : 'Critical'} color={C.red} lit={state.critical > 0} />
           <Count n={state.warning} label={ko ? '주의' : 'Warning'} color={C.amber} lit={state.warning > 0} />
-          <Count n={state.acked} label={ko ? '확인함' : 'Acknowledged'} color={C.blue} lit={false} />
+          <Count n={state.acked} label={ko ? '확인함' : 'Acked'} color={C.blue} lit={false} />
           <Box sx={{ width: u(8) }} />
           <DayChart alerts={alerts} now={now} ko={ko} />
         </Box>
@@ -291,7 +294,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
       {/* 경보 띠 */}
       {strip && !loading && (
         <Box role='alert' sx={{ display: 'flex', alignItems: 'center', height: u(46), flexShrink: 0, background: `linear-gradient(90deg, #d93636, #8f1d1d 45%, #3a1020)`, fontSize: u(16) }}>
-          <Box className='noc-stripe' sx={{ width: u(96), height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: u(18), flexShrink: 0, background: 'repeating-linear-gradient(135deg, #b81f1f 0 12px, #d93030 12px 24px)', backgroundSize: '34px 100%', animation: 'nocStripe 1.6s linear infinite' }}>{ko ? '심각' : 'CRITICAL'}</Box>
+          <Box className='noc-stripe' sx={{ px: u(20), height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: u(18), flexShrink: 0, background: 'repeating-linear-gradient(135deg, #b81f1f 0 12px, #d93030 12px 24px)', backgroundSize: '34px 100%', animation: 'nocStripe 1.6s linear infinite' }}>{ko ? '심각' : 'CRITICAL'}</Box>
           <Box component='b' sx={{ mx: u(18), fontSize: u(19), whiteSpace: 'nowrap' }}>{strip.who}</Box>
           <Box title={strip.what} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{strip.what}</Box>
           {state.critical > 1 && <Box sx={{ mx: u(12), whiteSpace: 'nowrap', fontSize: u(14) }}>{ko ? `외 ${state.critical - 1}건` : `+${state.critical - 1} more`}</Box>}
@@ -321,7 +324,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
                 {ordered.filter(s => s.tone !== 'ok' || others.includes(s)).map(s => (
                   <Row key={s.id} tone={TONE[s.tone]} title={s.name} onClick={onOpenSite && (() => onOpenSite(s.id))}
                     value={s.tone === 'off' ? (ko ? '연결 끊김' : 'disconnected') : s.hosts.some(h => h.tone === 'off') ? (ko ? `서버 ${s.hosts.filter(h => h.tone === 'off').length}대 꺼짐` : `${s.hosts.filter(h => h.tone === 'off').length} down`) : s.cpu != null && s.cpu >= 80 ? `CPU ${s.cpu}%` : s.mem != null ? `${ko ? '메모리' : 'RAM'} ${s.mem}%` : ''}
-                    note={s.tone === 'ok' && others.length > 8 ? undefined : [s.kind === 'pve' ? '' : KIND[s.kind] ?? s.kind, s.place, ko ? `서버 ${s.hosts.length}대` : `${s.hosts.length} servers`, `VM ${s.vms}`, located(s) ? '' : (ko ? '지도 위치 없음' : 'not on the map')].filter(Boolean).join(' · ')} />
+                    note={s.tone === 'ok' && others.length > 8 ? undefined : [s.kind === 'pve' ? '' : KIND[s.kind] ?? s.kind, s.place, ko ? `서버 ${s.hosts.length}대` : enServers(s.hosts.length), `VM ${s.vms}`, located(s) ? '' : (ko ? '지도 위치 없음' : 'not on the map')].filter(Boolean).join(' · ')} />
                 ))}
               </Box>
             </Box>
@@ -332,7 +335,7 @@ export default function MoaviNoc({ sites, alerts, links, hubId = null, loading, 
               {listed.length === 0 && <Box sx={{ fontSize: u(13), color: C.mute }}>{failed.length ? (ko ? '경보를 확인할 수 없습니다.' : 'Alerts are unknown.') : (ko ? '지난 24시간 동안 경보가 없습니다.' : 'No alerts in the last 24 hours.')}</Box>}
               {listed.map(a => (
                 <Row key={a.id} dim={a.state !== 'open'} tone={a.state === 'done' ? C.green : a.severity === 'critical' ? C.red : a.severity === 'warning' ? C.amber : C.blue}
-                  title={[nameOf(a.siteId), a.who].filter((v, i, l) => v && l.indexOf(v) === i).join(' · ') || (ko ? '경보' : 'Alert')}
+                  title={[a.who, nameOf(a.siteId)].filter((v, i, l) => v && l.indexOf(v) === i).join(' · ') || (ko ? '경보' : 'Alert')}
                   value={a.state === 'done' ? (ko ? '끝남' : 'resolved') : a.state === 'acked' ? (ko ? '확인함' : 'acknowledged') : forHowLong(a.since, now, ko)} note={a.what} />
               ))}
             </Box>

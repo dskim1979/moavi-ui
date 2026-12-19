@@ -2748,20 +2748,19 @@ export const EXTRA_MOCKS: MockDataMap = {
   // --- Inventory (non-stream) ---
   get 'GET:/api/v1/inventory'() {
     const connections = (MOCK_DATA['/api/v1/connections'] as any)?.data || []
-    const nodesData = demoNodes('demo-pve-cluster-001')
-    const resources = demoResources('demo-pve-cluster-001')
     const pveConns = connections.filter((c: any) => c.type === 'pve')
     const pbsConns = connections.filter((c: any) => c.type === 'pbs')
 
     const clusters = pveConns.map((c: any) => ({
-      id: c.id, name: c.name, type: 'pve', status: 'online',
+      id: c.id, name: c.name, type: 'pve', isCluster: true, status: 'online',
+      latitude: c.latitude ?? null, longitude: c.longitude ?? null, locationLabel: c.locationLabel ?? null,
       // Declared pools, as the real route now carries them (#978): without
       // them the demo would keep deriving the pool list from the guests and
       // silently hide `infra-shared`, which holds none.
       pools: (EXTRA_MOCKS as any)[`GET:/api/v1/connections/${c.id}/pools`]?.data || [],
-      nodes: nodesData.map((n: any) => ({
+      nodes: demoNodes(c.id).map((n: any) => ({
         ...n,
-        guests: resources.filter((r: any) => r.node === n.node),
+        guests: demoResources(c.id).filter((r: any) => r.node === n.node),
       })),
     }))
 
