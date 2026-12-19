@@ -725,6 +725,7 @@
       "other": "기타"
     },
     "widgetNames": {
+      "moaviMap": "데이터센터 지도",
       "moaviHv": "하이퍼바이저 현황",
       "moaviDr": "VMware → Proxmox DR",
       "moaviVmHealth": "VM 상태 현황",
@@ -4408,8 +4409,13 @@
     },
     "basemap": {
       "title": "지도 배경",
-      "desc": "지리적 토폴로지 보기와 데이터센터 지도에 사용하는 타일 소스입니다.",
-      "provider": "타일 소스",
+      "desc": "토폴로지 지도와 데이터센터 지도의 배경입니다. MOAVI 지도는 인터넷 없이도 나옵니다.",
+      "provider": "지도 종류",
+      "providerMoavi": "MOAVI 지도 (인터넷 불필요)",
+      "providerVworld": "브이월드 한국 지도 (인증키 필요)",
+      "vworldKey": "브이월드 인증키",
+      "vworldKeyHelp": "vworld.kr에서 무료로 받은 키. 발급할 때 이 화면의 접속 주소를 등록해야 나옵니다.",
+      "vworldKeyInvalid": "인증키 형식이 아닙니다.",
       "providerOsm": "OpenStreetMap (API 키 불필요)",
       "providerCustom": "사용자 지정 타일 서버",
       "lightUrl": "타일 URL, 라이트 테마",

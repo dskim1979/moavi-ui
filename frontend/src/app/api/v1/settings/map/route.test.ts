@@ -36,7 +36,7 @@ const setSettingMock = setSetting as any
 const checkPermissionMock = checkPermission as any
 const tenantMock = getCurrentTenantId as any
 
-const OSM = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '' }
+const OSM = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '', vworldKey: '' }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -60,7 +60,7 @@ describe('GET /api/v1/settings/map', () => {
     const res = await callRoute(GET as any)
 
     expect(res.status).toBe(200)
-    expect(await readJson(res)).toEqual({ data: OSM, canEdit: true })
+    expect(await readJson(res)).toEqual({ data: { ...OSM, provider: 'moavi' }, canEdit: true })
   })
 
   it('lets a user without admin.settings read it, flagged read-only', async () => {
@@ -78,7 +78,7 @@ describe('GET /api/v1/settings/map', () => {
     const res = await callRoute(GET as any)
 
     expect((await readJson(res)) as any).toMatchObject({
-      data: { provider: 'osm', lightUrl: 'https://t.lan/{z}/{x}/{y}.png' },
+      data: { provider: 'moavi', lightUrl: 'https://t.lan/{z}/{x}/{y}.png' },
     })
   })
 
@@ -156,6 +156,7 @@ describe('PUT /api/v1/settings/map', () => {
       lightUrl: 'https://tiles.lan/{z}/{x}/{y}.png',
       darkUrl: 'https://tiles.lan/dark/{z}/{x}/{y}.png',
       attribution: 'Internal tiles',
+      vworldKey: '',
     })
   })
 
@@ -176,7 +177,17 @@ describe('PUT /api/v1/settings/map', () => {
     expect(setSettingMock).not.toHaveBeenCalled()
   })
 
-  it('stores the OSM default without asking for a template', async () => {
+  it('stores VWorld with its key, and refuses it without a usable one', async () => {
+    for (const vworldKey of ['', 'bad key', 'a/../b']) {
+      expect((await callRoute(PUT as any, { method: 'PUT', body: { provider: 'vworld', vworldKey } })).status).toBe(400)
+    }
+    expect(setSettingMock).not.toHaveBeenCalled()
+
+    expect((await callRoute(PUT as any, { method: 'PUT', body: { provider: 'vworld', vworldKey: 'ABCD-1234' } })).status).toBe(200)
+    expect(setSettingMock).toHaveBeenCalledWith('map', 'default', { ...OSM, provider: 'vworld', vworldKey: 'ABCD-1234' })
+  })
+
+  it('stores the OSM choice without asking for a template', async () => {
     const res = await callRoute(PUT as any, { method: 'PUT', body: { provider: 'osm' } })
 
     expect(res.status).toBe(200)

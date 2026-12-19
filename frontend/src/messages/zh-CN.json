@@ -725,6 +725,7 @@
       "other": "其他"
     },
     "widgetNames": {
+      "moaviMap": "数据中心地图",
       "kpiClusters": "集群 / 节点",
       "kpiVms": "运行中的虚拟机",
       "kpiLxc": "运行中的 LXC",
@@ -4398,8 +4399,13 @@
     },
     "basemap": {
       "title": "地图底图",
-      "desc": "地理拓扑视图和数据中心地图使用的瓦片来源。",
-      "provider": "瓦片来源",
+      "desc": "拓扑地图和数据中心地图的背景。MOAVI 地图无需联网即可使用。",
+      "provider": "地图类型",
+      "providerMoavi": "MOAVI 地图(无需联网)",
+      "providerVworld": "VWorld 韩国地图(需要密钥)",
+      "vworldKey": "VWorld 密钥",
+      "vworldKeyHelp": "从 vworld.kr 免费获取。申请时需登记本站地址。",
+      "vworldKeyInvalid": "不是有效的 VWorld 密钥。",
       "providerOsm": "OpenStreetMap（无需 API 密钥）",
       "providerCustom": "自定义瓦片服务器",
       "lightUrl": "瓦片 URL（浅色主题）",

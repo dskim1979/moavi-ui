@@ -405,21 +405,7 @@ if json.dumps(mock, ensure_ascii=False, sort_keys=True) != before:
     write(mock_p, json.dumps(mock, ensure_ascii=False, indent=2) + chr(10))
     print("  ~  frontend/src/lib/demo/mock-data.json (데이터센터 위치: 서울·대전)")
 
-# 5) 지도(토폴로지·vDC): 브이월드 배경지도는 국내·확대 6~19 단계만 있음
-#    → 6 단계보다 넓게 볼 때는 6 단계 타일을 줄여 씀(minNativeZoom), 타일이 없는 바깥은 DemoBanner 의 배경색
-TILE_OLD = "<TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} />"
-TILE_NEW = ("<TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution}"
-            " {...(basemap.url.includes('api.vworld.kr') ? { minNativeZoom: 6, maxNativeZoom: 19 } : {})} /> {/* MOAVI 데모: 브이월드 */}")
-for rel in ("app/(dashboard)/infrastructure/topology/components/GeoMapInner.tsx", "components/mydc/MyDatacentersMapInner.tsx"):
-    p = SRC / rel
-    t = read(p)
-    if "MOAVI 데모: 브이월드" in t:
-        continue
-    if TILE_OLD not in t:
-        print(f"::warning::apply-demo: {rel} 의 TileLayer 를 찾지 못함 — 브이월드 넓은 지도 보정 생략")
-        continue
-    write(p, t.replace(TILE_OLD, TILE_NEW))
-    print(f"  ~  frontend/src/{rel} (브이월드 넓은 지도 보정)")
+# 5) 지도(토폴로지·vDC): 브이월드의 확대 단계 보정은 이제 제품(lib/map/basemap.ts 의 nativeZoom)에 있음
 
 # 6) 보고서 견본 (moavi/demo/samples → public/demo-reports) — 데모의 보고서 만들기가 이 파일을 내려줌 (moaviDemo.ts reports)
 samples = KIT / "samples"

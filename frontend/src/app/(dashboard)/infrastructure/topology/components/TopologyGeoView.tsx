@@ -47,7 +47,7 @@ export default function TopologyGeoView({ connections, isLoading }: TopologyGeoV
           <Typography color='text.secondary'>{t('noData')}</Typography>
         </Box>
       ) : (
-        <GeoMapInner connections={geoConnections} onSelectCluster={setSelectedCluster} />
+        <GeoMapInner connections={geoConnections} onSelectCluster={setSelectedCluster} selectedId={selectedCluster?.id ?? null} />
       )}
 
       {selectedCluster && (

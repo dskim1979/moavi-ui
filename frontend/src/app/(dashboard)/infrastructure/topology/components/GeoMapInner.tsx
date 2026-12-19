@@ -10,9 +10,13 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
 import { useBasemapSettings } from '@/hooks/useBasemapSettings'
-import { DARK_TILE_FILTER, MAP_UNAVAILABLE_OFFLINE, resolveBasemap } from '@/lib/map/basemap'
+import { DARK_TILE_FILTER, MAP_UNAVAILABLE_OFFLINE, resolveBasemap, usesMoaviMap } from '@/lib/map/basemap'
 import { useLicense } from '@/contexts/LicenseContext'
 import { escapeHtml } from '@/lib/compliance/report/escapeHtml'
+
+import { MT } from '@/components/moavi/MT'
+import TopologyMoaviMap from './TopologyMoaviMap'
+import { computeClusterStats } from './clusterStats'
 
 import type { InventoryCluster } from '../types'
 
@@ -27,34 +31,6 @@ function getUsageColor(pct: number): string {
   if (pct >= 90) return '#ef4444'
   if (pct >= 70) return '#f59e0b'
   return '#22c55e'
-}
-
-function computeClusterStats(conn: InventoryCluster) {
-  const totalNodes = conn.nodes.length
-  const totalVms = conn.nodes.reduce((sum, n) => sum + n.guests.length, 0)
-  const runningVms = conn.nodes.reduce(
-    (sum, n) => sum + n.guests.filter((g) => g.status === 'running').length,
-    0
-  )
-
-  let cpuSum = 0
-  let cpuCount = 0
-  let memUsed = 0
-  let memTotal = 0
-
-  for (const node of conn.nodes) {
-    if (node.cpu != null) {
-      cpuSum += node.cpu
-      cpuCount++
-    }
-    if (node.mem != null) memUsed += node.mem
-    if (node.maxmem != null) memTotal += node.maxmem
-  }
-
-  const cpuPct = cpuCount > 0 ? Math.round((cpuSum / cpuCount) * 100) : 0
-  const ramPct = memTotal > 0 ? Math.round((memUsed / memTotal) * 100) : 0
-
-  return { totalNodes, totalVms, runningVms, cpuPct, ramPct }
 }
 
 function svgGauge(pct: number, color: string, label: string, size = 32) {
@@ -170,6 +146,7 @@ function FitBounds({ positions }: { positions: [number, number][] }) {
 interface GeoMapInnerProps {
   connections: InventoryCluster[]
   onSelectCluster: (cluster: InventoryCluster | null) => void
+  selectedId?: string | null
 }
 
 // Group connections by identical coordinates
@@ -192,7 +169,18 @@ function groupByLocation(connections: InventoryCluster[]) {
   }))
 }
 
-export default function GeoMapInner({ connections, onSelectCluster }: GeoMapInnerProps) {
+/** MOAVI's own map, or the tile map the operator picked in Settings > Appearance. */
+export default function GeoMapInner(props: GeoMapInnerProps) {
+  const { settings, ready } = useBasemapSettings()
+
+  // Not drawn until the choice is known: the other map would flash first.
+  if (!ready) return <Box sx={{ width: '100%', height: '100%', minHeight: 400 }} />
+  if (usesMoaviMap(settings)) return <TopologyMoaviMap {...props} />
+
+  return <TileGeoMap {...props} />
+}
+
+function TileGeoMap({ connections, onSelectCluster }: GeoMapInnerProps) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
@@ -217,7 +205,7 @@ export default function GeoMapInner({ connections, onSelectCluster }: GeoMapInne
       <Box sx={{ width: '100%', minHeight: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 1, opacity: 0.6 }}>
         <i className="ri-map-2-line" style={{ fontSize: 32 }} />
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', px: 2 }}>
-          {MAP_UNAVAILABLE_OFFLINE}
+          <MT>{MAP_UNAVAILABLE_OFFLINE}</MT>
         </Typography>
       </Box>
     )
@@ -243,7 +231,7 @@ export default function GeoMapInner({ connections, onSelectCluster }: GeoMapInne
       >
         {/* Keyed on the resolved layer: Leaflet sets the attribution when the
             layer is created, so a settings change has to remount it. */}
-        <TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} />
+        <TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} {...basemap.nativeZoom} />
         <FitBounds positions={positions} />
 
         {groups.map((group) => (

@@ -725,6 +725,7 @@
       "other": "Otros"
     },
     "widgetNames": {
+      "moaviMap": "Mapa de centros de datos",
       "kpiClusters": "Clusters / Nodos",
       "kpiVms": "VMs en ejecución",
       "kpiLxc": "LXC en ejecución",
@@ -4398,8 +4399,13 @@
     },
     "basemap": {
       "title": "Mapa base",
-      "desc": "Origen de las teselas para la vista de topología geográfica y los mapas de centros de datos.",
-      "provider": "Origen de las teselas",
+      "desc": "Fondo del mapa de topología y del mapa de centros de datos. El mapa MOAVI funciona sin internet.",
+      "provider": "Tipo de mapa",
+      "providerMoavi": "Mapa MOAVI (sin internet)",
+      "providerVworld": "VWorld, Corea (requiere clave)",
+      "vworldKey": "Clave de VWorld",
+      "vworldKeyHelp": "Clave gratuita de vworld.kr. Registre la dirección de este sitio al solicitarla.",
+      "vworldKeyInvalid": "No es una clave de VWorld.",
       "providerOsm": "OpenStreetMap (sin clave API)",
       "providerCustom": "Servidor de teselas personalizado",
       "lightUrl": "URL de teselas, tema claro",

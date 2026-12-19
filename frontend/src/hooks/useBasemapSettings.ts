@@ -29,5 +29,6 @@ export function useBasemapSettings() {
     [data],
   )
 
-  return { settings, canEdit: data?.canEdit === true, isLoading, error, mutate }
+  // `ready`: the choice is known, or cannot be read (then the default, which needs no outside server).
+  return { settings, ready: data !== undefined || error !== undefined, canEdit: data?.canEdit === true, isLoading, error, mutate }
 }

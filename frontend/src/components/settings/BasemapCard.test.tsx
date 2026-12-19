@@ -12,7 +12,7 @@ import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/set
 
 import BasemapCard from './BasemapCard'
 
-const OSM_SETTINGS = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '' }
+const OSM_SETTINGS = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '', vworldKey: '' }
 
 let putBody: any = null
 let putResponse: { status: number; body: unknown } = { status: 200, body: { data: OSM_SETTINGS } }
@@ -74,7 +74,7 @@ describe('BasemapCard', () => {
     mockFetch([])
     renderCard()
 
-    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('OpenStreetMap'))
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('MOAVI map'))
   })
 
   it('shows a stored custom source with its fields filled', async () => {
@@ -83,6 +83,7 @@ describe('BasemapCard', () => {
       lightUrl: 'https://tiles.lan/{z}/{x}/{y}.png',
       darkUrl: '',
       attribution: 'Internal tiles',
+      vworldKey: '',
     })
     renderCard()
 
@@ -111,6 +112,24 @@ describe('BasemapCard', () => {
     expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('asks for a VWorld key and saves only with a usable one', async () => {
+    mockFetch(OSM_SETTINGS)
+    renderCard()
+
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('OpenStreetMap'))
+    fireEvent.mouseDown(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: /VWorld/ }))
+    const save = () => screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement
+
+    expect(save().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/VWorld key/), { target: { value: 'bad key' } })
+    expect(save().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/VWorld key/), { target: { value: 'ABCD-1234' } })
+    fireEvent.click(save())
+
+    await waitFor(() => expect(putBody).toMatchObject({ provider: 'vworld', vworldKey: 'ABCD-1234' }))
+  })
+
   it('saves a complete custom source and confirms it', async () => {
     mockFetch(OSM_SETTINGS)
     renderCard()
@@ -134,6 +153,7 @@ describe('BasemapCard', () => {
       lightUrl: 'https://tiles.lan/{z}/{x}/{y}.png',
       darkUrl: 'https://tiles.lan/dark/{z}/{x}/{y}.png',
       attribution: 'Internal tiles',
+      vworldKey: '',
     })
   })
 

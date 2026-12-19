@@ -28,9 +28,9 @@ const dc = (name: string, country: string | null): DcEntry => ({
 })
 
 async function pin(entry: DcEntry) {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: {}, canEdit: false }), { status: 200 })))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { provider: 'osm' }, canEdit: false }), { status: 200 })))
   renderWithProviders(
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
       <ThemeProvider theme={createTheme()}>
         <MyDatacentersMapInner datacenters={[entry]} />
       </ThemeProvider>

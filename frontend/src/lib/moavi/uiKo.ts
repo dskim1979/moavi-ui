@@ -526,4 +526,6 @@ export const UI_KO: Record<string, string> = {
   'Waiting for logs...': '로그 기다리는 중...',
   'Something went wrong': '문제가 발생했습니다',
   'Try again': '다시 시도',
+  'Map tiles are not reachable on an air-gapped instance. Choose the MOAVI map or set a custom tile server in Settings > Appearance (Map basemap).':
+    '폐쇄망에서는 이 지도를 불러올 수 없습니다. 설정 > 모양의 지도 배경에서 MOAVI 지도를 고르거나 내부 지도 서버를 넣으세요.',
 }

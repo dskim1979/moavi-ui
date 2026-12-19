@@ -50,7 +50,7 @@ MOAVI 설치 없이 컨테이너 2개(moavi-ui:demo, moavi-pdf)만 띄웁니다 
 
 **한국 지도 (선택)**: 국토교통부 브이월드(https://www.vworld.kr) 오픈 API 키를 발급받아(활용 URL 에 데모 주소 등록)
 `/opt/moavi-demo/.env` 에 `MOAVI_DEMO_VWORLD_KEY=<키>` 를 넣고 `up -d` — 토폴로지 지도·vDC 데이터센터 지도가 브이월드(밝은 화면 Base, 어두운 화면 midnight)로.
-키가 없으면 OpenStreetMap. 키는 저장소·이미지에 넣지 않습니다.
+키가 없으면 MOAVI 지도. 키는 저장소·이미지에 넣지 않습니다.
 
 ## 구성
 

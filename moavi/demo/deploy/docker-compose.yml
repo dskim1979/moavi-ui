@@ -14,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       PROXCENTER_REPORTING_URL: http://weasyprint:5000
-      # 한국 지도(국토교통부 브이월드): 이 폴더의 .env 에 MOAVI_DEMO_VWORLD_KEY=<키> — 없으면 OpenStreetMap
+      # 한국 지도(국토교통부 브이월드): 이 폴더의 .env 에 MOAVI_DEMO_VWORLD_KEY=<키> — 없으면 MOAVI 지도
       MOAVI_DEMO_VWORLD_KEY: ${MOAVI_DEMO_VWORLD_KEY:-}
     ports:
       - "127.0.0.1:${MOAVI_DEMO_PORT:-3100}:3000"
