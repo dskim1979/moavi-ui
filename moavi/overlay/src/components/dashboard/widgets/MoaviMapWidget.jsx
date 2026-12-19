@@ -7,16 +7,23 @@
 import React, { useMemo } from 'react'
 
 import { useLocale } from 'next-intl'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Box, Skeleton, Typography } from '@mui/material'
+import { Box, IconButton, Skeleton, Tooltip, Typography } from '@mui/material'
 
 import TopologyMoaviMap from '@/app/(dashboard)/infrastructure/topology/components/TopologyMoaviMap'
+import { useRBAC } from '@/contexts/RBACContext'
+import { useTenant } from '@/contexts/TenantContext'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
+import { hasInfraScope } from '@/lib/rbac/scopeKinds'
 
 function MoaviMapWidget() {
   const ko = useLocale() !== 'en'
   const router = useRouter()
+  const { currentTenant } = useTenant()
+  const { scopeTypes, isAdmin } = useRBAC()
+  const canNoc = (!currentTenant || currentTenant.id === 'default') && hasInfraScope(scopeTypes, isAdmin)
   const refreshInterval = useRefreshInterval(30000)
   const { data, error } = useSWRFetch('/api/v1/inventory', { refreshInterval })
   const sites = useMemo(() => (data?.data?.clusters ?? []).filter(c => c.latitude != null && c.longitude != null), [data])
@@ -35,7 +42,15 @@ function MoaviMapWidget() {
   }
 
   return (
-    <Box sx={{ height: '100%', borderRadius: 1, overflow: 'hidden' }}>
+    <Box sx={{ height: '100%', borderRadius: 1, overflow: 'hidden', position: 'relative' }}>
+      {canNoc && (
+        <Tooltip title={ko ? '관제 화면 열기' : 'Open the control room'}>
+          <IconButton component={Link} href='/infrastructure/noc' size='small' aria-label={ko ? '관제 화면 열기' : 'Open the control room'}
+            sx={{ position: 'absolute', top: 8, right: 8, zIndex: 4, bgcolor: 'background.paper', '&:hover': { bgcolor: 'background.paper' } }}>
+            <i className='ri-fullscreen-line' style={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+      )}
       <TopologyMoaviMap connections={sites} wheelZoom={false} minHeight={0}
         onSelectCluster={c => { if (c) router.push(`/infrastructure/inventory?connectionId=${encodeURIComponent(c.id)}`) }} />
     </Box>

@@ -6,6 +6,7 @@ import { Alert, Button, MenuItem } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
 import { SettingRow, SmallSelect, TextRow } from '@/components/moavi/SettingLayout'
+import { useConnections } from '@/hooks/useConnections'
 import { useBasemapSettings } from '@/hooks/useBasemapSettings'
 import { isTileTemplate, isVworldKey, type BasemapProvider, type BasemapSettings } from '@/lib/map/basemap'
 
@@ -31,6 +32,8 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
   const [form, setForm] = useState<BasemapSettings>(initial)
   const [saving, setSaving] = useState(false)
 
+  const { data: connections } = useConnections('pve')
+  const sites: Array<{ id: string; name: string }> = Array.isArray(connections?.data) ? connections.data : []
   const lightUrlInvalid = form.provider === 'custom' && form.lightUrl.length > 0 && !isTileTemplate(form.lightUrl)
   const darkUrlInvalid = form.provider === 'custom' && form.darkUrl.length > 0 && !isTileTemplate(form.darkUrl)
   const keyInvalid = form.vworldKey.trim().length > 0 && !isVworldKey(form.vworldKey.trim())
@@ -85,6 +88,16 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
         </Button>
       </SettingRow>
 
+      {form.provider === 'moavi' && (sites.length > 1 || form.hubId) && (
+        <SettingRow label={t('settings.basemap.hub')} help={t('settings.basemap.hubHelp')}>
+          <SmallSelect label={t('settings.basemap.hub')} width={300} value={sites.some(c => c.id === form.hubId) ? form.hubId : 'auto'} disabled={!canEdit}
+            onChange={v => setForm(f => ({ ...f, hubId: v === 'auto' ? '' : String(v) }))}>
+            <MenuItem value='auto'>{t('settings.basemap.hubAuto')}</MenuItem>
+            {sites.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+          </SmallSelect>
+        </SettingRow>
+      )}
+
       {form.provider === 'vworld' && (
         <TextRow label={t('settings.basemap.vworldKey')} help={t('settings.basemap.vworldKeyHelp')}
           value={form.vworldKey} disabled={!canEdit} error={keyInvalid} errorText={keyInvalid ? t('settings.basemap.vworldKeyInvalid') : undefined}
@@ -134,7 +147,7 @@ export default function BasemapCard() {
       )}
 
       <BasemapForm
-        key={`${settings.provider}|${settings.lightUrl}|${settings.darkUrl}|${settings.attribution}|${settings.vworldKey}`}
+        key={`${settings.provider}|${settings.lightUrl}|${settings.darkUrl}|${settings.attribution}|${settings.vworldKey}|${settings.hubId}`}
         initial={settings}
         canEdit={canEdit && !isLoading}
         onSaved={setResult}

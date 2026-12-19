@@ -24,7 +24,7 @@ MOAVI 에는 아래 오픈소스 구성요소가 포함되어 있으며, 각 구
 | 나눔고딕·나눔명조 (PDF 보고서 글꼴) | SIL Open Font License 1.1 | PDF 변환 이미지(moavi-weasyprint)에 포함 |
 | Pretendard (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 |
 | 페이퍼로지 Paperlogy (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 (Copyright (c) 2024 PT&, Paperlogy 는 이주임의 상표) |
-| 지도 자료 (MOAVI 지도) | 원자료 Natural Earth: 공개 자료(제한 없음), 변환본 world-atlas: ISC | `lib/moavi/map/data/` — 만드는 법은 `moavi/scripts/build-map-data.mjs` |
+| 지도 자료 (MOAVI 지도) | 원자료 Natural Earth: 공개 자료(제한 없음), 변환본 world-atlas: ISC | `lib/moavi/map/land/` — 만드는 법은 `moavi/scripts/build-map-data.mjs` |
 | Pure Storage Fusion MCP Server | Apache-2.0 | 선택 구성요소 moavi-fusion-mcp 이미지 — 원본 소스를 수정 없이 빌드, LICENSE·NOTICE 는 이미지의 /licenses/fusion-mcp-server/ |
 
 상세 고지는 제품에 포함된 [THIRD_PARTY_LICENSES.txt](frontend/public/THIRD_PARTY_LICENSES.txt) 에 있습니다.

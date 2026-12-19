@@ -9,7 +9,7 @@
 const SECTIONS = [
   ['navigation.moaviResources', 'ri-server-line', ['/infrastructure/inventory', '/infrastructure/topology', '/infrastructure/kubernetes', '/infrastructure/gpu', '/storage/overview', '/storage/ceph', '/automation/templates']],
   ['navigation.moaviProtection', 'ri-shield-check-line', ['/operations/backups', '/automation/site-recovery']],
-  ['navigation.moaviMonitoring', 'ri-pulse-line', ['/infrastructure/hardware', '/operations/alerts', '/operations/events', '/operations/changes', '/operations/task-center', '/operations/reports']],
+  ['navigation.moaviMonitoring', 'ri-pulse-line', ['/infrastructure/noc', '/infrastructure/hardware', '/operations/alerts', '/operations/events', '/operations/changes', '/operations/task-center', '/operations/reports']],
   ['navigation.moaviAutomation', 'ri-robot-line', ['/automation/drs', '/automation/network', '/operations/network-flows', '/infrastructure/resources']],
 ]
 
@@ -24,7 +24,15 @@ const ENTERPRISE_ONLY = { '/infrastructure/gpu': 'gpu_management' }
 // 원래 메뉴에 없는 MOAVI 항목 — 하드웨어 상태(BMC) 화면 (overlay app/(dashboard)/infrastructure/hardware, 보기 전용 · 노드 조회 권한)
 //  VM 배포 (overlay app/(dashboard)/automation/deploy — 요청·승인·자동 생성, VM 생성 권한)
 //   → 메뉴에는 넣지 않음 (SECTIONS 에서 뺌). 일반 배포는 템플릿 메뉴, 이 화면은 AI 도우미가 주는 승인 링크로만 엶
+//  관제 화면 (overlay app/(dashboard)/infrastructure/noc) — 전체 화면. 토폴로지와 같은 조건 (서버 이름이 보이므로 테넌트·VM 범위 역할에는 숨김)
 const extraItems = t => ({
+  '/infrastructure/noc': {
+    label: t('navigation.moaviNoc'),
+    icon: 'ri-dashboard-3-line',
+    href: '/infrastructure/noc',
+    permissions: ['vm.view', 'node.view'],
+    requires: { isProviderTenant: true, infraScope: true },
+  },
   '/automation/deploy': {
     label: t('navigation.moaviDeploy'),
     icon: 'ri-rocket-2-line',

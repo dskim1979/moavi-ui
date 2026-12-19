@@ -2,6 +2,7 @@
 
 import {
   Box,
+  Button,
   FormControl,
   FormControlLabel,
   InputLabel,
@@ -15,6 +16,7 @@ import {
   IconButton,
   Typography,
 } from '@mui/material'
+import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useReactFlow, getNodesBounds, getViewportForBounds } from '@xyflow/react'
 
@@ -28,6 +30,7 @@ interface TopologyToolbarProps {
 
 export default function TopologyToolbar({ filters, onChange, connections }: TopologyToolbarProps) {
   const t = useTranslations('topology')
+  const tNav = useTranslations('navigation')
   const { fitView, getNodes } = useReactFlow()
 
   const isNetworkView = filters.viewMode === 'network'
@@ -307,6 +310,9 @@ export default function TopologyToolbar({ filters, onChange, connections }: Topo
           </ToggleButton>
         </ToggleButtonGroup>
       </Box>
+      <Button component={Link} href='/infrastructure/noc' size='small' variant='outlined' startIcon={<i className='ri-dashboard-3-line' />}>
+        {tNav('moaviNoc')}
+      </Button>
     </Box>
   )
 }

@@ -7,6 +7,7 @@ import { useLocale } from 'next-intl'
 
 import MoaviGeoMap, { type MapSite, type MapTone } from '@/components/moavi/map/MoaviGeoMap'
 import { useLicense } from '@/contexts/LicenseContext'
+import { useBasemapSettings } from '@/hooks/useBasemapSettings'
 import { useReplicationJobs } from '@/hooks/useSiteRecovery'
 import { networkLinks, replicationLinks } from '@/lib/moavi/map/links'
 
@@ -31,6 +32,7 @@ interface Props {
 export default function TopologyMoaviMap({ connections, onSelectCluster, selectedId, wheelZoom, minHeight }: Props) {
   const ko = useLocale() !== 'en'
   const { isEnterprise } = useLicense()
+  const { hubId } = useBasemapSettings().settings
   // 볼 권한이 없으면(403) 선만 빠짐
   const { data: jobs } = useReplicationJobs(isEnterprise)
   const sites = useMemo<MapSite[]>(() => connections
@@ -39,18 +41,18 @@ export default function TopologyMoaviMap({ connections, onSelectCluster, selecte
       const s = computeClusterStats(c)
 
       return {
-        id: c.id, name: c.name, lat: c.latitude!, lng: c.longitude!, vms: s.totalVms,
+        id: c.id, name: c.name, lat: c.latitude!, lng: c.longitude!, vms: s.totalVms, main: c.id === hubId,
         tone: toneOf(c.status, s.cpuPct, s.ramPct),
         note: `VM ${s.totalVms}`,
         sub: [ko ? `서버 ${s.totalNodes}대` : `${s.totalNodes} PVE`, c.locationLabel].filter(Boolean).join(' · '),
         metrics: c.status === 'offline' ? undefined : [{ label: 'CPU', pct: s.cpuPct }, { label: ko ? '메모리' : 'RAM', pct: s.ramPct }],
       }
-    }), [connections, ko])
+    }), [connections, ko, hubId])
   const links = useMemo(() => {
     const dr = replicationLinks(jobs)
 
-    return [...dr, ...networkLinks(sites.map(s => ({ id: s.id, vms: s.vms, off: s.tone === 'off' })), dr)]
-  }, [jobs, sites])
+    return [...dr, ...networkLinks(sites.map(s => ({ id: s.id, vms: s.vms, off: s.tone === 'off' })), dr, hubId)]
+  }, [jobs, sites, hubId])
 
   return (
     <MoaviGeoMap sites={sites} links={links} selectedId={selectedId} wheelZoom={wheelZoom} minHeight={minHeight}

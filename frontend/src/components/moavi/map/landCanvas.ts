@@ -1,4 +1,4 @@
-// MOAVI 지도 — 땅 그리기 (canvas). 자료는 lib/moavi/map/data, 만드는 법은 moavi/scripts/build-map-data.mjs
+// MOAVI 지도 — 땅 그리기 (canvas). 자료는 lib/moavi/map/land, 만드는 법은 moavi/scripts/build-map-data.mjs
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/map/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { DETAIL_K, TILT, type Size, type View } from '@/lib/moavi/map/geo'
@@ -11,7 +11,7 @@ let loading: Promise<LandData> | null = null
 
 /** 지도 자료는 제품 안에 있음 — 바깥 서버에 묻지 않음 */
 export function loadLand(): Promise<LandData> {
-  loading ??= Promise.all([import('@/lib/moavi/map/data/world.json'), import('@/lib/moavi/map/data/east.json')])
+  loading ??= Promise.all([import('@/lib/moavi/map/land/world.json'), import('@/lib/moavi/map/land/east.json')])
     .then(([w, e]) => ({ world: (w.default ?? w) as LandSet, east: (e.default ?? e) as LandSet }))
     .catch(err => {
       loading = null

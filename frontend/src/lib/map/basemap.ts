@@ -33,6 +33,8 @@ export interface BasemapSettings {
   attribution: string
   /** VWorld (vworld.kr) key of this customer, for the 'vworld' provider. It travels in every tile URL: not a secret. */
   vworldKey: string
+  /** Connection drawn as the head office: the MOAVI map links every other site to it. Empty = chosen automatically. */
+  hubId: string
 }
 
 export const DEFAULT_BASEMAP_SETTINGS: BasemapSettings = {
@@ -41,6 +43,7 @@ export const DEFAULT_BASEMAP_SETTINGS: BasemapSettings = {
   darkUrl: '',
   attribution: '',
   vworldKey: '',
+  hubId: '',
 }
 
 // No {s} subdomain: OSM deprecated a/b/c and serves everything from the single
@@ -113,6 +116,7 @@ export function normalizeBasemapSettings(raw: unknown): BasemapSettings {
     darkUrl: str('darkUrl'),
     attribution: sanitizeAttribution(str('attribution')),
     vworldKey: str('vworldKey'),
+    hubId: str('hubId').slice(0, 100),
   }
 }
 

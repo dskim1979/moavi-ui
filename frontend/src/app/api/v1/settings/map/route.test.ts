@@ -36,7 +36,7 @@ const setSettingMock = setSetting as any
 const checkPermissionMock = checkPermission as any
 const tenantMock = getCurrentTenantId as any
 
-const OSM = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '', vworldKey: '' }
+const OSM = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '', vworldKey: '', hubId: '' }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -157,6 +157,7 @@ describe('PUT /api/v1/settings/map', () => {
       darkUrl: 'https://tiles.lan/dark/{z}/{x}/{y}.png',
       attribution: 'Internal tiles',
       vworldKey: '',
+      hubId: '',
     })
   })
 

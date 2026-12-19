@@ -12,7 +12,7 @@ import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/set
 
 import BasemapCard from './BasemapCard'
 
-const OSM_SETTINGS = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '', vworldKey: '' }
+const OSM_SETTINGS = { provider: 'osm', lightUrl: '', darkUrl: '', attribution: '', vworldKey: '', hubId: '' }
 
 let putBody: any = null
 let putResponse: { status: number; body: unknown } = { status: 200, body: { data: OSM_SETTINGS } }
@@ -84,6 +84,7 @@ describe('BasemapCard', () => {
       darkUrl: '',
       attribution: 'Internal tiles',
       vworldKey: '',
+      hubId: '',
     })
     renderCard()
 
@@ -154,6 +155,7 @@ describe('BasemapCard', () => {
       darkUrl: 'https://tiles.lan/dark/{z}/{x}/{y}.png',
       attribution: 'Internal tiles',
       vworldKey: '',
+      hubId: '',
     })
   })
 

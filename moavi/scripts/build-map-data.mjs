@@ -1,7 +1,7 @@
 // MOAVI 지도 자료 만들기 (지도를 바꿀 때만 한 번 실행, 결과는 저장소에 넣음)
 //  원자료: npm world-atlas 2.0.2 (ISC) 의 countries-50m.json · countries-10m.json — Natural Earth(공개 자료, 저작권 제한 없음)
 //  실행: cd frontend && node ../moavi/scripts/build-map-data.mjs <원자료 폴더>
-//  결과: moavi/overlay/src/lib/moavi/map/data/{world,east}.json — 메르카토르로 미리 펼친 나라별 SVG path
+//  결과: moavi/overlay/src/lib/moavi/map/land/{world,east}.json — 메르카토르로 미리 펼친 나라별 SVG path
 //   가운데 경도 150°(한국이 가운데 가까이, 대서양에서 자름). 좌표 단위 = 라디안 × s
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const { geoMercator, geoPath } = await import(pathToFileURL(createRequire(join(process.cwd(), 'x.js')).resolve('d3-geo')))
 const src = process.argv[2]
-const out = join(import.meta.dirname, '../overlay/src/lib/moavi/map/data')
+const out = join(import.meta.dirname, '../overlay/src/lib/moavi/map/land')
 const LON0 = 150
 const ANTARCTICA = '010'
 const EAST = { 410: 'kr', 408: 'kp', 392: 'jp' }

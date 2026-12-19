@@ -32,6 +32,8 @@ export interface MapSite {
   /** 이름 아래 작은 글씨 (위치 등) */
   sub?: string
   metrics?: Array<{ label: string; pct: number }>
+  /** 본사(중심 센터): 센터가 많아도 카드로 보임 */
+  main?: boolean
 }
 
 const TONES: Record<MapTone, [string, string, string]> = {
@@ -82,13 +84,17 @@ interface Props {
   /** 화면 안에 작게 들어간 지도는 바퀴로 화면을 내릴 수 있게 끔 */
   wheelZoom?: boolean
   minHeight?: number
+  /** 제품 화면 색과 상관없이 어둡게 (관제 화면) */
+  dark?: boolean
+  /** 새로 경보가 난 센터: 잠시 그곳을 크게 보여 줌. null 이면 처음 모습으로 */
+  focusId?: string | null
   children?: ReactNode
 }
 
-export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSelect, wheelZoom = true, minHeight = 400, children }: Props) {
+export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSelect, wheelZoom = true, minHeight = 400, dark, focusId, children }: Props) {
   const ko = useLocale() !== 'en'
   const theme = useTheme()
-  const isDark = theme.palette.mode === 'dark'
+  const isDark = dark || theme.palette.mode === 'dark'
   const colors = MAP_COLORS[isDark ? 'dark' : 'light']
   const ink = isDark
     ? { text: '#e8eefc', mute: '#93a5cc', card: 'rgba(16,31,69,.95)', line: '#2b4278' }
@@ -176,6 +182,21 @@ export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSe
     }
     anim.current = requestAnimationFrame(tick)
   }, [stop])
+
+  const focused = useRef(false)
+  useEffect(() => {
+    const site = focusId ? sites.find(s => s.id === focusId) : undefined
+    if (site) {
+      focused.current = true
+      const p = project(site.lat, site.lng)
+      fly(clampView({ cx: p.x, cy: p.y, k: Math.max(home.k * 1.9, viewRef.current.k) }, sizeRef.current))
+    } else if (focused.current && !focusId) {
+      focused.current = false
+      fly(home, () => setMoved(null))
+    }
+    // 자료가 새로 올 때마다 다시 움직이지 않게 focusId 가 바뀔 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId])
 
   const zoomBy = useCallback((f: number, at?: Point) => {
     const s = sizeRef.current
@@ -266,6 +287,7 @@ export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSe
   const inKorea = sites.filter(m => inBounds(m.lat, m.lng, REGIONS.korea)).length
   const scale = view.k >= DETAIL_K ? 1 : view.k >= 350 ? 0.75 : 0.6
   const most = Math.max(1, ...groups.map(g => g.vms))
+  const hasMain = sites.some(s => s.main)
   const drawn = groups.map(g => {
     const at = toScreen(g.p, view, size)
     const tower = (16 + 36 * Math.sqrt(g.vms / most)) * scale
@@ -282,7 +304,7 @@ export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSe
 
   // 많이 보일 때는 이름만. 카드는 가장 큰 센터와 문제 있는 곳·고른 곳만 펼침
   const cards = (g: (typeof drawn)[number]) =>
-    view.k >= DETAIL_K && !g.many && (drawn.length <= MANY || g.chosen || g.tone !== 'ok' || g.vms === most)
+    view.k >= DETAIL_K && !g.many && (drawn.length <= MANY || g.chosen || g.tone !== 'ok' || g.members.some(m => m.main) || (!hasMain && g.vms === most))
   const places = placeLabels(
     [...drawn].sort((a, b) => Number(b.chosen) - Number(a.chosen) || WORST.indexOf(a.tone) - WORST.indexOf(b.tone) || b.vms - a.vms).map(g => ({
       id: g.id, x: g.at.x, y: g.at.y, tower: g.tower,
@@ -335,7 +357,7 @@ export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSe
   })
   const dokdo = { at: toScreen(project(37.241, 131.867), view, size), ul: toScreen(project(37.5, 130.87), view, size) }
 
-  const hasFlow = arcs.some(l => l.state === 'ok')
+  const hasFlow = arcs.some(l => l.state === 'ok') || drawn.some(g => g.tone === 'off')
   const regionButtons = [
     { label: ko ? '맞춤' : 'Fit', go: () => fly(home, () => setMoved(null)) },
     { label: ko ? '한국' : 'Korea', go: () => fly(fitBounds(REGIONS.korea, size)) },
@@ -398,6 +420,13 @@ export default function MoaviGeoMap({ sites, links = [], selectedId = null, onSe
               {place && (
                 <path d={`M${x + (left ? -r : r)},${y - h / 2}L${left ? place.rect.x + place.rect.w : place.rect.x},${place.rect.y + place.rect.h / 2}`} stroke={front} fill='none' />
               )}
+              {g.tone === 'off' && flowing && [0, 0.8, 1.6].map(d => (
+                <ellipse key={d} cx={x} cy={y} rx={r * 2} ry={r} fill={front} fillOpacity={0.08} stroke={front} strokeWidth={2} style={{ pointerEvents: 'none' }}>
+                  <animate attributeName='rx' from={r * 2} to={r * 11} dur='2.4s' begin={`-${d}s`} repeatCount='indefinite' />
+                  <animate attributeName='ry' from={r} to={r * 5.5} dur='2.4s' begin={`-${d}s`} repeatCount='indefinite' />
+                  <animate attributeName='opacity' from='0.9' to='0' dur='2.4s' begin={`-${d}s`} repeatCount='indefinite' />
+                </ellipse>
+              ))}
               <ellipse cx={x} cy={y} rx={r * 2} ry={r} fill={front} fillOpacity={0.18} stroke={front} strokeOpacity={g.on ? 1 : 0.45} strokeWidth={g.on ? 2 : 1} />
               <path d={`M${x - r},${y}L${x},${y + t}V${y + t - h}L${x - r},${y - h}Z`} fill={front} />
               <path d={`M${x + r},${y}L${x},${y + t}V${y + t - h}L${x + r},${y - h}Z`} fill={side} />
