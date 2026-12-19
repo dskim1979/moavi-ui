@@ -86,7 +86,10 @@ describe('wizard', () => {
     show(<BuildWizard onClose={vi.fn()} onStarted={onStarted} />)
     await toPlacement()
     await next()
+    // Velero 만 기본으로 골라져 있어도 '운영 기본' 묶음 전체가 골라진 것처럼 보이지 않음
+    expect(screen.getByRole('button', { name: /운영 기본/ }).getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: /운영 기본/ }))
+    expect(screen.getByRole('button', { name: /운영 기본/ }).getAttribute('aria-pressed')).toBe('true')
     // 백업은 저장소를 묻지 않으므로 바로 만들 수 있음
     expect((screen.getByRole('button', { name: '만들기' }) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '만들기' }))

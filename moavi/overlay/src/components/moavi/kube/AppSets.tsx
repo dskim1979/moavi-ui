@@ -90,7 +90,7 @@ export function SetPicker({ value: c, installed, onChange }: { value: Choice; in
 
   return (
     <Box sx={{ display: 'grid', gap: 5 }}>
-      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>{SETS.map(s => <SetCard key={s.id} set={s} on={s.charts.some(x => c.charts.includes(x))} onClick={() => pick(s)} />)}</Box>
+      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>{SETS.map(s => <SetCard key={s.id} set={s} on={s.charts.every(x => c.charts.includes(x))} onClick={() => pick(s)} />)}</Box>
       {all.length > 0 && (
         <Box component='ul' sx={{ listStyle: 'none', p: 0, m: 0 }}>
           {all.map(a => {
