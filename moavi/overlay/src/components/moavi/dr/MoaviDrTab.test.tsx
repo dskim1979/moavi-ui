@@ -440,4 +440,16 @@ describe('MoaviDrTab', () => {
     await screen.findByTestId('dr-job-card-g1')
     expect(screen.queryByText(/복제 작업 만들기 —|New replication job —/)).toBeNull()
   })
+
+  it('"+ New recovery plan" picks a replication job and opens it at the boot order step, like the Proxmox side', async () => {
+    stub()
+    const r = renderWithProviders(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab view='plans' newPlanSignal={0} /></SWRConfig>)
+    await screen.findByTestId('dr-plan-g1')
+    expect(screen.queryByTestId('dr-plan-pick')).toBeNull()
+    r.rerender(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab view='plans' newPlanSignal={1} /></SWRConfig>)
+    fireEvent.click(await screen.findByTestId('dr-plan-pick-g1'))
+    expect(await screen.findByText(/복제 작업 편집 — 복제 대상 · 복제 정책|Edit replication job/)).toBeInTheDocument()
+    // 첫 단계(VM · 순서) — 작업 이름 칸이 보임
+    expect(screen.getByLabelText(/작업 이름|Job name/)).toHaveValue('ERP')
+  })
 })

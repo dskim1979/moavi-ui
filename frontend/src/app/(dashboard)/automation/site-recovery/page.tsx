@@ -95,6 +95,7 @@ export default function SiteRecoveryPage() {
   const [tab, setTab] = useState(0)
   // MOAVI: 'VMware → Proxmox DR' 의 '+ 복제 작업 생성' — 누를 때마다 늘어 MoaviDrTab 이 새 작업 창을 엶
   const [hvNewJob, setHvNewJob] = useState(0)
+  const [hvNewPlan, setHvNewPlan] = useState(0)
   const [tabInitialized, setTabInitialized] = useState(false)
 
   // Dialog states
@@ -861,9 +862,14 @@ export default function SiteRecoveryPage() {
             </Button>
             </>
           ) : tab >= 6 ? (
+            <>
+            <Button variant='outlined' size='small' startIcon={<i className='ri-add-line' />} onClick={() => setHvNewPlan(n => n + 1)} data-testid='dr-header-new-plan'>
+              {t('siteRecovery.createPlan.title')}
+            </Button>
             <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => setHvNewJob(n => n + 1)} data-testid='dr-header-new-job'>
               {t('siteRecovery.createJob.title')}
             </Button>
+            </>
           ) : undefined}
         >
         {tab < 6 && discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
@@ -945,7 +951,7 @@ export default function SiteRecoveryPage() {
           <SimulationTab connections={connections} isEnterprise={isEnterprise} />
         )}
 
-        {tab >= 6 && tab <= 11 && <MoaviDrTab view={(['dashboard', 'jobs', 'points', 'plans', 'emergency', 'simulation'] as const)[tab - 6]} newJobSignal={hvNewJob} />}
+        {tab >= 6 && tab <= 11 && <MoaviDrTab view={(['dashboard', 'jobs', 'points', 'plans', 'emergency', 'simulation'] as const)[tab - 6]} newJobSignal={hvNewJob} newPlanSignal={hvNewPlan} />}
 
         </MoaviEnterpriseModule>
 
