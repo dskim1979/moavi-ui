@@ -649,6 +649,9 @@ _SETTINGS_COMMON = [
      "const SecurityPolicyTab = dynamic(() => import('@/components/moavi/SecurityPolicyTab'), { // MOAVI\n"
      "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const SecurityPolicyTab = dynamic"),
     (r"(const WhiteLabelTab = dynamic\()",
+     "const AccessControlTab = dynamic(() => import('@/components/moavi/AccessControlTab'), { // MOAVI: 접속 · 인증서\n"
+     "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const AccessControlTab = dynamic"),
+    (r"(const WhiteLabelTab = dynamic\()",
      "const HardwareTab = dynamic(() => import('@/components/moavi/HardwareTab'), { // MOAVI\n"
      "  ssr: false,\n  loading: tabLoading\n})\n\n\\1", "const HardwareTab = dynamic"),
     (r"(const WhiteLabelTab = dynamic\()",
@@ -687,7 +690,8 @@ else:
          r"\1\2{ name: 'hardware', group: 'infrastructure', label: " + _KO + r" ? '하드웨어(BMC)' : 'Hardware (BMC)', icon: 'ri-server-line', component: HardwareTab, providerOnly: true }, // MOAVI\n",
          "component: HardwareTab"),
         (r"(\n(\s*)\{ name: 'oidc', [^\n]*\n)",
-         r"\1\2{ name: 'security-policy', group: 'access', label: " + _KO + r" ? '보안 정책' : 'Security Policy', icon: 'ri-lock-password-line', component: SecurityPolicyTab, superAdminOnly: true }, // MOAVI\n",
+         r"\1\2{ name: 'security-policy', group: 'access', label: " + _KO + r" ? '보안 정책' : 'Security Policy', icon: 'ri-lock-password-line', component: SecurityPolicyTab, superAdminOnly: true }, // MOAVI\n"
+         r"\2{ name: 'access-control', group: 'access', label: " + _KO + r" ? '접속 · 인증서' : 'Access & certificates', icon: 'ri-shield-check-line', component: AccessControlTab, superAdminOnly: true }, // MOAVI: 접속 허용 IP · 서버 인증서 · 잠긴 계정\n",
          "component: SecurityPolicyTab"),
         (r"(\n(\s*)\{ name: 'ai', group: 'insights', [^\n]*\n)",
          r"\1\2{ name: 'mcp', group: 'insights', label: " + _KO + r" ? 'MCP 연동' : 'MCP Integrations', icon: 'ri-plug-2-line', component: McpTab, requiredFeature: Features.AI_INSIGHTS, providerOnly: true }, // MOAVI\n",

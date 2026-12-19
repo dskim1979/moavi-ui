@@ -127,7 +127,8 @@ export async function GET(req: Request) {
         ack: a.ack ? { by: a.ack.by, at: a.ack.at } : null,
         kind: a.sourceType === "vm" ? "vm" : a.sourceType === "disk" ? "disk" : a.sourceType === "security" ? "security" : "bmc", // disk = 노드 디스크 수명·SMART (lib/moavi/disks)
         href: a.vm ? `/infrastructure/inventory?vmid=${a.vm.vmid}&connId=${a.vm.connId}&node=${encodeURIComponent(a.vm.node)}&type=${a.vm.type}`
-          : a.sourceType === "security" ? "/settings?tab=security-policy" : undefined,
+          // 보안 알림: 서버 인증서·잠금은 '접속 · 인증서' 의 그 탭, 나머지는 보안 정책
+          : a.sourceType === "security" ? (/인증서|certificate/i.test(a.message) ? "/settings?tab=access-control&sub=certs" : /로그인 잠금|Sign-in locked/.test(a.message) ? "/settings?tab=access-control&sub=locks" : "/settings?tab=security-policy") : undefined,
         ...(page ? { fingerprint: a.fingerprint, silenced: a.silenced, silencedUntil: a.silencedUntil ? new Date(a.silencedUntil).toISOString() : null } : {}),
       }))
     return NextResponse.json({ data })

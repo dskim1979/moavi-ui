@@ -139,6 +139,11 @@ const ConnectionCheckDialog = dynamic(() => import('@/components/settings/Connec
   ssr: false
 })
 
+const AccessControlTab = dynamic(() => import('@/components/moavi/AccessControlTab'), { // MOAVI: 접속 · 인증서
+  ssr: false,
+  loading: tabLoading
+})
+
 const SecurityPolicyTab = dynamic(() => import('@/components/moavi/SecurityPolicyTab'), { // MOAVI
   ssr: false,
   loading: tabLoading
@@ -2627,6 +2632,7 @@ export default function SettingsPage() {
     { name: 'ldap', group: 'access', label: 'LDAP / Active Directory', icon: 'ri-server-line', component: LdapConfigTab, requiredFeature: Features.LDAP, providerOnly: true },
     { name: 'oidc', group: 'access', label: 'OIDC / SSO', icon: 'ri-shield-keyhole-line', component: OidcConfigTab, requiredFeature: Features.OIDC, providerOnly: true },
     { name: 'security-policy', group: 'access', label: useLocale() === 'ko' ? '보안 정책' : 'Security Policy', icon: 'ri-lock-password-line', component: SecurityPolicyTab, superAdminOnly: true }, // MOAVI
+    { name: 'access-control', group: 'access', label: useLocale() === 'ko' ? '접속 · 인증서' : 'Access & certificates', icon: 'ri-shield-check-line', component: AccessControlTab, superAdminOnly: true }, // MOAVI: 접속 허용 IP · 서버 인증서 · 잠긴 계정
     { name: 'identity', group: 'access', label: t('oidc.tenantConnections.tenantTabLabel'), icon: 'ri-shield-user-line', component: TenantIdentityTab, requiredFeature: Features.OIDC, customerTenantPermission: 'admin.identity' },
     { name: 'api', group: 'access', label: t('settings.apiTokens.tabLabel'), icon: 'ri-code-box-line', component: ApiTokensTab, providerOnly: true, moaviHidden: true, orCustomerTenantPermission: 'admin.apitokens' },
     { name: 'tls', group: 'access', label: t('settings.tls.tabLabel'), icon: 'ri-lock-line', component: TlsTab, providerOnly: true, moaviHidden: true },
