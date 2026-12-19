@@ -197,11 +197,11 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 **평가판(30일, Enterprise 모든 기능)을 먼저 써 보려면** (주)매커스시스템즈·파트너에게 무료 설치 코드를 받아(support@makussystems.co.kr) `--code <설치 코드>` 로 설치합니다. 30일이 지나면 Community 로 바뀌고, 라이선스를 넣지 않으면 계속 무료로 씁니다.
 
-- 격리망(인터넷 없음): [GitHub 릴리스 v1.2.1](https://github.com/dskim1979/moavi-ui/releases/tag/v1.2.1)에 붙은 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`, 엔진 없이 공개 이미지만)을 받아 설치 서버로 옮긴 뒤
+- 격리망(인터넷 없음): [GitHub 릴리스 v1.2.2](https://github.com/dskim1979/moavi-ui/releases/tag/v1.2.2)에 붙은 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`, 엔진 없이 공개 이미지만)을 받아 설치 서버로 옮긴 뒤
 
 ```bash
-sha256sum -c moavi-community-offline-1.2.1.tar.sha256
-tar -xf moavi-community-offline-1.2.1.tar && sudo bash moavi-community-offline-1.2.1/install-moavi.sh --offline moavi-community-offline-1.2.1
+sha256sum -c moavi-community-offline-1.2.2.tar.sha256
+tar -xf moavi-community-offline-1.2.2.tar && sudo bash moavi-community-offline-1.2.2/install-moavi.sh --offline moavi-community-offline-1.2.2
 ```
 
 ### Standard · Enterprise 에디션
@@ -256,7 +256,7 @@ npx vitest run            # 테스트
 ```
 
 - `frontend/` 에는 MOAVI 변경이 이미 적용되어 있습니다. ProxCenter 새 버전을 받아 다시 만들 때는 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 변경을 적용합니다.
-- `main` push 시 `:latest`, `v*` 태그(예: `v1.2.1`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
+- `main` push 시 `:latest`, `v*` 태그(예: `v1.2.2`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
 - 유료 기능은 엔진(`ORCHESTRATOR_URL`)이 있어야 동작합니다. 엔진 없이 띄우면 커뮤니티 기능만 동작합니다.
 
 ## 문서
@@ -284,7 +284,8 @@ npx vitest run            # 테스트
 | 1.0.0 | 2026-09 | 최초 릴리스 |
 | **1.1.0** | 2026-12 | GS 인증 대상 버전. 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·XCP-ng), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 | 1.2.0 | 2026-12 | **민간용** (GS 인증 대상 아님). 1.1.0 의 모든 기능 + 쿠버네티스 관리(별도 라이선스, 조회 전용·아코디언 클러스터 인식), SDN 편집, 컨테이너(LXC) 클러스터 간 이동·복제·재해 복구, 마이크로세그 자동 할당, 관리자용 cloud-init 파일, 기반 ProxCenter v1.6.0 수정 반영 |
-| **1.2.1** | 2026-12 | **민간용**. 쿠버네티스 화면 개편(문제 먼저 보는 개요, 서버가 멈추면 함께 멈추는 앱 계산, 메뉴 5개로 정리), VM 배포 마법사에서 고친 IP 가 반영되지 않던 것, 제거할 때 데이터 볼륨이 남던 것, 장애 전환·다른 하이퍼바이저 실장비 시험에서 찾은 것 수정 |
+| 1.2.1 | 2026-12 | **민간용**. 쿠버네티스 화면 개편(문제 먼저 보는 개요, 서버가 멈추면 함께 멈추는 앱 계산, 메뉴 5개로 정리), VM 배포 마법사에서 고친 IP 가 반영되지 않던 것, 제거할 때 데이터 볼륨이 남던 것, 장애 전환·다른 하이퍼바이저 실장비 시험에서 찾은 것 수정 |
+| **1.2.2** | 2026-12 | **민간용**. 쿠버네티스: RKE2 로 클러스터 만들기와 인터넷 없는 곳 설치 묶음, 권한 정책 점검(CIS 5.1)과 기본 계정 토큰 끄기, VM 까지 지우기, etcd 백업 되돌리기 실측 확인. 사이트 복구: VMware → Proxmox 복제 개편(7단계 마법사, 복구 지점, 포트그룹별 네트워크·IP 규칙, 앱 일관성, RPO 메일, VM 별 복구, 대역폭 그래프), Proxmox 클러스터 간 DR 과 같은 메뉴·작업 창, 사이트 구성도·랙 보기 |
 
 1.1.x 는 GS 인증용, 1.2.x 는 민간용으로 따로 관리합니다 — [버전 줄](moavi/docs/release-lines.md)
 

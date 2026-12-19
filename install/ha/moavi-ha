@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-VERSION="1.2.1"
+VERSION="1.2.2"
 CONF=/etc/moavi/ha.conf
 STATE_DIR=/var/lib/moavi-ha
 RUN_DIR=/run/moavi-ha

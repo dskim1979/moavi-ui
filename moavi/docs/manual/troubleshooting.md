@@ -109,7 +109,7 @@ LDAP·메일·syslog·웹훅·AI·연결 중 상대 서버가 암호화를 지�
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade
 ```
 
-- 특정 버전으로 바꾸려면 `--version 1.2.1` 처럼 지정합니다.
+- 특정 버전으로 바꾸려면 `--version 1.2.2` 처럼 지정합니다.
 - **라이선스를 활성화한 설치** 는 라이선스로 인증해 받으므로 코드가 필요 없습니다.
 - **라이선스가 없는 설치**(평가판)는 새 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 실행합니다.
 - 코드 없이 설치한 Community 는 `--upgrade` 만 주면 엔진 없이 그대로 올라갑니다.

@@ -27,7 +27,7 @@ set -e
 # ============================================
 
 # ---- 릴리스마다 갱신하는 값 ----
-MOAVI_VERSION_DEFAULT="1.2.1"       # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
+MOAVI_VERSION_DEFAULT="1.2.2"       # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미지 받기 전용 읽기 토큰)
 MOAVI_INSTALL_BASE="${MOAVI_INSTALL_BASE:-}"   # compose·moavi-keys 를 받는 곳 — 비면 릴리스 태그 v<버전> 의 install/ (서명된 것과 같은 파일, 국가용 5.1.1)

@@ -79,8 +79,8 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
     2. 두 파일을 설치 서버로 옮긴 뒤 확인하고 설치합니다.
 
         ```bash
-        sha256sum -c moavi-community-offline-1.2.1.tar.sha256
-        tar -xf moavi-community-offline-1.2.1.tar && sudo bash moavi-community-offline-1.2.1/install-moavi.sh --offline moavi-community-offline-1.2.1
+        sha256sum -c moavi-community-offline-1.2.2.tar.sha256
+        tar -xf moavi-community-offline-1.2.2.tar && sudo bash moavi-community-offline-1.2.2/install-moavi.sh --offline moavi-community-offline-1.2.2
         ```
 
 === "Standard · Enterprise"
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade
 ```
 
-- 특정 버전으로 맞추려면 `--version 1.2.1` 을 덧붙입니다.
+- 특정 버전으로 맞추려면 `--version 1.2.2` 을 덧붙입니다.
 - **라이선스를 활성화한 서버**는 코드 없이 라이선스로 인증해 받습니다.
 - **라이선스가 없는 서버**(평가판)는 새 설치 코드로 `--upgrade --code <설치 코드>` 를 실행합니다.
 - **Community 서버를 유료 판으로** 바꿀 때도 다시 설치하지 않습니다. `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 **설정 > 라이선스**에서 활성화합니다.
@@ -143,7 +143,7 @@ sudo bash install-moavi.sh --rollback /opt/moavi/backups/upgrade-20261215-090000
 
 ### 버전과 빌드 번호 {#build-number}
 
-프로필 메뉴 > **정보**, 로그인 화면, **설정 > 플랫폼 상태**에 버전과 빌드 번호(예: `1.2.1 · 20261215.0905-bb38470`)가 보입니다. 빌드 번호는 빌드 일시(UTC)와 커밋으로, 같은 버전 번호라도 빌드마다 다릅니다. 정식 릴리스가 아닌 빌드는 `1.2.1-dev` 처럼 표시됩니다. 지원을 요청할 때 이 값을 알려 주세요.
+프로필 메뉴 > **정보**, 로그인 화면, **설정 > 플랫폼 상태**에 버전과 빌드 번호(예: `1.2.2 · 20261215.0905-bb38470`)가 보입니다. 빌드 번호는 빌드 일시(UTC)와 커밋으로, 같은 버전 번호라도 빌드마다 다릅니다. 정식 릴리스가 아닌 빌드는 `1.2.2-dev` 처럼 표시됩니다. 지원을 요청할 때 이 값을 알려 주세요.
 
 ## 관리 서버 이중화
 
