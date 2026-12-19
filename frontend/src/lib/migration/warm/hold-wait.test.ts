@@ -59,6 +59,24 @@ describe("awaitNextHoldPass", () => {
     expect(h.log).toHaveBeenCalledWith("j1", "Interval between two syncs changed from 15 min to 5 min.", "info")
   })
 
+  it("a paused replica waits until it is resumed; sync now still runs at once", async () => {
+    const seen: number[] = []
+    h.hold.mockImplementation(async (_id: string, interval: () => Promise<number>) => {
+      h.config.mockResolvedValue({ replica: true, replicaPausedAt: new Date().toISOString(), syncIntervalSec: 600 })
+      seen.push(await interval())
+      h.config.mockResolvedValue({ replica: true, replicaPausedAt: new Date().toISOString(), replicaSyncNowAt: new Date(Date.now() + 1000).toISOString() })
+      seen.push(await interval())
+      h.config.mockResolvedValue({ replica: true, syncIntervalSec: 600 })
+      seen.push(await interval())
+      return "pass"
+    })
+    await awaitNextHoldPass("j1", { sourceConnectionId: "src" })
+
+    expect(seen[0]).toBeGreaterThanOrEqual(86400)
+    expect(seen[1]).toBe(0)
+    expect(seen[2]).toBe(900)
+  })
+
   it("runs the test the operator asked for, then syncs at once to catch up", async () => {
     h.hold.mockReset().mockResolvedValueOnce("test").mockResolvedValueOnce("pass")
     const run = vi.fn(async () => {})

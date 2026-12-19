@@ -13,13 +13,18 @@ import { useEffect, useMemo, useState, type ComponentProps } from 'react'
 import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
-  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Step, StepButton, Stepper, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, alpha,
+  FormControlLabel, IconButton, InputAdornment, LinearProgress, Menu, MenuItem, Select, Step, StepButton, Stepper, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha,
 } from '@mui/material'
 import { useLocale } from 'next-intl'
+import { AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
+import ChartContainer from '@/components/ChartContainer'
+import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrTopology'
 
 import { useToast } from '@/contexts/ToastContext'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
-import MoaviDrMap from '@/components/moavi/enterprise/MoaviDrMap'
+import MoaviDrMap, { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 import { ReplicaDialog } from '@/components/moavi/vmware/MoaviVmwareReplica'
@@ -63,6 +68,8 @@ type Replica = {
   diskBytes: number; storages: string[]; lastSyncAt: string | null; lastError: string | null; scheduleText: string | null; nextRunAt: string | null
   rpo: { ok: boolean; ageSec: number | null; reason: string }; failover: any; status: string; currentStep: string | null
   sourceConnectionId: string; sourceVmId: string
+  /** 일시 중지됨 · RPO 목표 · 예약 간격(초) */
+  paused?: boolean; rpoTargetSec?: number | null; intervalSec?: number | null
   /** 복구 지점 (새 것이 앞) */
   points?: { id: string; at: string; quiesced: boolean }[]
 }
@@ -1162,11 +1169,301 @@ function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose:
   )
 }
 
-export type DrView = 'dashboard' | 'groups' | 'tests' | 'drills' | 'all'
+// ── 복제 작업 탭: Proxmox 클러스터 간 DR 의 '복제 작업' 과 같은 모양 (카드 → 누르면 작업 창) ──
+const JT = {
+  ko: {
+    search: 'VM 검색...', allStates: '모든 상태', jobs: (n: number) => `${n} job`, edit: '편집', del: '삭제',
+    st: { synced: '동기화됨', syncing: '복제 중', late: '늦음', error: '오류', paused: '일시 중지됨', pending: '첫 복사 대기', failed_over: '장애 전환됨' } as Record<string, string>,
+    rpoActual: '실제 RPO', rpoTarget: 'RPO 목표', last: '마지막 동기화', next: '다음 동기화', sched: '스케줄', thr: '처리량',
+    syncNow: '지금 동기화', pause: '일시 중지', resume: '재개', source: '소스', target: '대상', perVm: 'VM별 상태', addVm: 'VM 넣기', removeVm: '이 작업에서 빼기',
+    bw: '대역폭 기록', bwEmpty: '아직 기록이 없습니다', logs: '최근 로그', noLogs: '기록이 없습니다', replication: 'VMware 복제',
+    logOk: (vm: string, kind: string, size: string, dur: string) => `VM ${vm} — ${kind === 'full' ? '전체' : '변경분'} 복제 완료 (${size}, ${dur})`,
+    logFail: (vm: string) => `VM ${vm} — 복제 실패`, ago: (s: string) => `${s} 전`, in: (s: string) => `${s} 뒤`,
+    copying: (p: string, r: string) => `복사 중 ${p}${r ? ` · ${r}` : ''}`, noCopy: '첫 복사 대기',
+    win: { '1h': '1시간', '6h': '6시간', '24h': '24시간', '7d': '7일' } as Record<string, string>,
+  },
+  en: {
+    search: 'Search VMs...', allStates: 'All states', jobs: (n: number) => `${n} job${n === 1 ? '' : 's'}`, edit: 'Edit', del: 'Delete',
+    st: { synced: 'Synced', syncing: 'Replicating', late: 'Late', error: 'Error', paused: 'Paused', pending: 'Waiting for first copy', failed_over: 'Failed over' } as Record<string, string>,
+    rpoActual: 'Actual RPO', rpoTarget: 'RPO target', last: 'Last sync', next: 'Next sync', sched: 'Schedule', thr: 'Throughput',
+    syncNow: 'Sync now', pause: 'Pause', resume: 'Resume', source: 'Source', target: 'Target', perVm: 'Per VM', addVm: 'Add VM', removeVm: 'Remove from this job',
+    bw: 'Bandwidth history', bwEmpty: 'No history yet', logs: 'Recent logs', noLogs: 'No logs', replication: 'VMware replication',
+    logOk: (vm: string, kind: string, size: string, dur: string) => `VM ${vm} — ${kind === 'full' ? 'full' : 'changes'} replicated (${size}, ${dur})`,
+    logFail: (vm: string) => `VM ${vm} — replication failed`, ago: (s: string) => `${s} ago`, in: (s: string) => `in ${s}`,
+    copying: (p: string, r: string) => `Copying ${p}${r ? ` · ${r}` : ''}`, noCopy: 'Waiting for first copy',
+    win: { '1h': '1h', '6h': '6h', '24h': '24h', '7d': '7d' } as Record<string, string>,
+  },
+}
+type JL = typeof JT.ko
+const JOB_TONE: Record<string, string> = { synced: '#1D9E75', syncing: '#1668E3', error: '#E24B4A', late: '#EF9F27', pending: '#EF9F27', failed_over: '#EF9F27', paused: '#888780' }
+const JOB_CHIP: Record<string, 'success' | 'primary' | 'error' | 'warning' | 'default'> = { synced: 'success', syncing: 'primary', error: 'error', late: 'warning', pending: 'warning', failed_over: 'warning', paused: 'default' }
+
+/** 작업(그룹)의 상태 — Proxmox 복제 작업과 같은 이름 */
+function jobState(g: Group): string {
+  const rs = g.members.map(m => m.replica).filter(Boolean) as Replica[]
+  if (!rs.length) return 'pending'
+  if (rs.some(r => r.failover)) return 'failed_over'
+  if (rs.some(r => r.transfer)) return 'syncing'
+  if (rs.some(r => r.rpo.reason === 'error')) return 'error'
+  if (rs.every(r => r.paused)) return 'paused'
+  if (rs.some(r => !r.hasCopy)) return 'pending'
+  if (rs.some(r => !r.rpo.ok)) return 'late'
+  return 'synced'
+}
+function jobFigures(g: Group) {
+  const rs = g.members.map(m => m.replica).filter(Boolean) as Replica[]
+  const ages = rs.map(r => r.rpo.ageSec).filter((x): x is number => x != null)
+  const actual = ages.length ? Math.max(...ages) : null
+  const target = g.policy?.rpoTargetMin ? g.policy.rpoTargetMin * 60 : (Math.max(0, ...rs.map(r => r.rpoTargetSec ?? r.intervalSec ?? 0)) || null)
+  const nexts = rs.map(r => r.nextRunAt).filter(Boolean).map(x => Date.parse(String(x))).filter(Number.isFinite)
+  const lasts = rs.map(r => r.lastSyncAt).filter(Boolean).map(x => Date.parse(String(x))).filter(Number.isFinite)
+  const tr = rs.map(r => r.transfer).filter(Boolean) as NonNullable<Replica['transfer']>[]
+  const pcts = tr.map(t => t.pct).filter((x): x is number => x != null)
+  return {
+    rs, actual, target, ratio: actual != null && target ? actual / target : null,
+    next: nexts.length ? new Date(Math.min(...nexts)).toISOString() : null,
+    last: lasts.length ? new Date(Math.max(...lasts)).toISOString() : null,
+    bps: tr.reduce((s, t) => s + (t.bps || 0), 0), pct: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
+  }
+}
+const rpoTone = (ratio: number | null) => (ratio == null ? undefined : ratio <= 1 ? '#1D9E75' : ratio <= 2 ? '#EF9F27' : '#E24B4A')
+const relTime = (iso: string | null | undefined, ko: boolean, J: JL, future = false) => {
+  if (!iso) return '—'
+  const s = Math.round(Math.abs(Date.parse(iso) - Date.now()) / 1000)
+  return future ? J.in(fmtDur(s, ko).replace(/ \d+초$| \d+ s$/, '')) : J.ago(fmtDur(s, ko).replace(/ \d+초$| \d+ s$/, ''))
+}
+const routeOf = (g: Group) => {
+  const r = g.members.find(m => m.replica)?.replica
+  return r ? { src: r.sourceConnectionId, tgt: r.targetConnectionId ?? '' } : { src: '', tgt: '' }
+}
+
+function JobCard({ g, J, ko, onOpen, onEdit, disabled }: { g: Group; J: JL; ko: boolean; onOpen: () => void; onEdit: () => void; disabled: boolean }) {
+  const st = jobState(g)
+  const f = jobFigures(g)
+  const tone = JOB_TONE[st] || '#888780'
+  const engine = f.rs[0]?.engine === 'xcpng' ? 'XCP-ng' : 'VMware'
+  return (
+    <Box onClick={onOpen} data-testid={`dr-job-card-${g.id}`}
+      sx={{ position: 'relative', cursor: 'pointer', minWidth: 0, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderLeft: `3px solid ${tone}`, borderRadius: '0 10px 10px 0', px: 1.75, py: 1.4,
+        transition: 'border-color .15s, background-color .15s', '&:hover': { borderColor: alpha(tone, 0.6), borderLeftColor: tone, bgcolor: 'action.hover' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+        <ProductLogo product={engine} size={16} color='#78B829' dark={false} />
+        <Typography variant='body2' sx={{ flex: 1, minWidth: 0, fontWeight: 700, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Typography>
+        <Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={st === 'paused' ? 'outlined' : 'filled'} />
+        <Tooltip title={J.edit} arrow>
+          <span>
+            <IconButton size='small' disabled={disabled} aria-label={J.edit} data-testid={`dr-job-edit-${g.id}`} onClick={e => { e.stopPropagation(); onEdit() }}
+              sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'primary.main' } }}>
+              <i className='ri-edit-line' style={{ fontSize: 16 }} />
+            </IconButton>
+          </span>
+        </Tooltip>
+      </Box>
+      <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', mt: 0.25 }}>{engine} · VM {g.members.length}</Typography>
+      {st === 'syncing' ? (
+        <Box sx={{ mt: 1 }}>
+          <Typography variant='caption' sx={{ color: 'primary.main', fontWeight: 700 }}>
+            {f.pct != null ? `${f.pct}%` : '…'}{f.bps > 0 && <span style={{ fontWeight: 500, marginLeft: 6 }}>{fmtRate(f.bps)}</span>}
+          </Typography>
+          <LinearProgress variant={f.pct != null ? 'determinate' : 'indeterminate'} value={f.pct ?? 0} sx={{ height: 5, borderRadius: 3, mt: 0.5 }} />
+        </Box>
+      ) : (
+        <Box sx={{ mt: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography variant='caption' sx={{ color: rpoTone(f.ratio) || 'text.secondary', fontWeight: 600 }}>{J.rpoActual} {fmtDur(f.actual, ko)}</Typography>
+            <Typography variant='caption' sx={{ color: 'text.secondary' }}>{J.rpoTarget} {fmtDur(f.target, ko)}</Typography>
+          </Box>
+          <Box sx={{ height: 5, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden', mt: 0.4 }}>
+            {f.ratio != null && <Box sx={{ width: `${Math.min(100, Math.max(3, f.ratio * 100))}%`, height: '100%', bgcolor: rpoTone(f.ratio) }} />}
+          </Box>
+        </Box>
+      )}
+      <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', mt: 0.75 }}>
+        {J.last} {relTime(f.last, ko, J)}{f.next && st !== 'paused' && st !== 'syncing' ? ` · ${J.next} ${relTime(f.next, ko, J, true)}` : ''}
+      </Typography>
+    </Box>
+  )
+}
+
+/** 작업 창 — Proxmox 복제 작업 창과 같은 배치: 버튼 줄 · 소스 → 대상 · (수치 · VM별 상태 | 대역폭 기록) · 아래 전체 폭 최근 로그 */
+function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRemoveVm, onAddVm, onChanged }: {
+  g: Group; names: Record<string, string>; J: JL; ko: boolean; disabled: boolean; onClose: () => void; onEdit: () => void; onDelete: () => void
+  onRemoveVm: (jobId: string, name: string) => void; onAddVm: () => void; onChanged: () => void
+}) {
+  const toast = useToast()
+  const [win, setWin] = useState<'1h' | '6h' | '24h' | '7d'>('24h')
+  const st = jobState(g)
+  const f = jobFigures(g)
+  const ids = f.rs.map(r => r.id)
+  const { data: th, isLoading: thLoading } = useSWR(ids.length ? ['dr-job-th', win, ...ids] : null, async () => {
+    const all = await Promise.all(ids.map(id => fetcher(replicaThroughputUrl(id, win)).then(j => (Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [])).catch(() => [])))
+    return all.flat().map((p: any) => ({ ts: Date.parse(p.timestamp), bps: Number(p.bytes_per_sec) || 0 })).filter(p => Number.isFinite(p.ts)).sort((a, b) => a.ts - b.ts)
+  })
+  const each = async (action: string, list: Replica[]) => {
+    try {
+      for (const r of list) {
+        const res = await fetch(`/api/v1/moavi/replicas/${encodeURIComponent(r.id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(`${r.name}: ${j?.error || res.status}`) }
+      }
+      toast.success(ko ? '요청했습니다' : 'Requested'); onChanged()
+    } catch (e: any) { toast.error(String(e?.message || e)) }
+  }
+  const failedOver = st === 'failed_over'
+  const paused = st === 'paused'
+  const src = routeOf(g)
+  const engine = f.rs[0]?.engine === 'xcpng' ? 'XCP-ng' : 'VMware'
+  const link: LinkState = st === 'syncing' ? 'syncing' : st === 'error' ? 'error' : st === 'paused' || failedOver ? 'paused' : st === 'late' || st === 'pending' ? 'degraded' : 'ok'
+  const caption = st === 'syncing' ? `${f.pct != null ? `${f.pct}%` : '…'}${f.bps ? ` · ${fmtRate(f.bps)}` : ''}` : f.last ? `${J.last} ${relTime(f.last, ko, J)}` : '—'
+  const errs = f.rs.filter(r => r.lastError && r.rpo.reason === 'error')
+  const logs = f.rs.flatMap(r => (r.recent ?? []).map(x => ({ at: x.at, ok: x.ok, text: x.ok ? J.logOk(r.name, x.kind, fmtSize(x.bytes), fmtDur(x.durationSec, ko)) : J.logFail(r.name) })))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 50)
+  const end = (label: string, logo: string, name: string, accent: string) => (
+    <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 8px 8px', px: 1.25, py: 1, minWidth: 0, bgcolor: 'background.paper' }}>
+      <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+        <ProductLogo product={logo} size={16} color={accent} dark={false} />
+        <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+      </Box>
+    </Box>
+  )
+  const stores = [...new Set(f.rs.map(r => r.targetStorage).filter(Boolean))].join(', ')
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth='lg' data-testid='dr-job-dialog'
+      PaperProps={{ sx: { m: { xs: 0, sm: 4 }, width: { xs: '100%', sm: 'auto' }, maxWidth: { xs: '100%', sm: 1180 }, height: { xs: '100%', sm: 'auto' }, maxHeight: { sm: '90vh' }, borderRadius: { xs: 0, sm: 1 } } }}>
+      <AppDialogTitle icon={<ProductLogo product={engine} size={24} color='#78B829' dark={false} />} onClose={onClose}>
+        <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
+          <Box component='span' sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Box>
+          <Box component='span' sx={{ flexShrink: 0, color: 'text.secondary', fontWeight: 400 }}>- {engine === 'VMware' ? J.replication : J.replication.replace('VMware', engine)}</Box>
+        </Box>
+      </AppDialogTitle>
+      <Box sx={{ px: 2.5, pb: 2.5, pt: 0.5, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+          <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} disabled={disabled || failedOver || !f.rs.length} data-testid='dr-job-sync'
+            onClick={() => void each('syncNow', f.rs.filter(r => r.active))}>{J.syncNow}</Button>
+          {paused
+            ? <Button variant='outlined' size='small' startIcon={<i className='ri-play-circle-line' />} disabled={disabled} data-testid='dr-job-resume' onClick={() => void each('resume', f.rs.filter(r => r.paused))}>{J.resume}</Button>
+            : <Button variant='outlined' size='small' startIcon={<i className='ri-pause-line' />} disabled={disabled || failedOver || !f.rs.length} data-testid='dr-job-pause' onClick={() => void each('pause', f.rs.filter(r => r.active && !r.paused))}>{J.pause}</Button>}
+          <Tooltip title={J.edit} arrow><span><IconButton size='small' aria-label={J.edit} disabled={disabled} onClick={onEdit} data-testid='dr-group-edit'><i className='ri-edit-line' /></IconButton></span></Tooltip>
+          <Tooltip title={J.del} arrow><IconButton size='small' color='error' aria-label={J.del} onClick={onDelete} data-testid='dr-group-del'><i className='ri-delete-bin-line' /></IconButton></Tooltip>
+          <Box sx={{ ml: 'auto' }}><Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={paused ? 'outlined' : 'filled'} /></Box>
+        </Box>
+        {errs.length > 0 && <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-error-warning-line' />}>{errs.map(r => `${r.name}: ${r.lastError}`).join(' · ')}</Alert>}
+
+        <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, mb: 2, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
+          gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, max-content) minmax(80px, 1fr) minmax(0, max-content)' } }}>
+          {end(J.source, engine, names[src.src] ?? src.src ?? '—', '#1668E3')}
+          <Box data-testid='dr-job-flow' data-state={link} sx={{ textAlign: 'center', minWidth: 0 }}>
+            <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600 }}>{caption}</Typography>
+            <FlowLine state={link} height={24} compact />
+          </Box>
+          {end(J.target, 'proxmox', `${names[src.tgt] ?? src.tgt ?? '—'}${stores ? ` / ${stores}` : ''}`, '#1D9E75')}
+        </Box>
+
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 3, rowGap: 2 }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ display: 'grid', gap: 1.5, py: 1.25, borderTop: 1, borderBottom: 1, borderColor: 'divider', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+              {[
+                [J.sched, g.policyText?.replicaSchedule ?? ([...new Set(f.rs.map(r => r.scheduleText).filter(Boolean))].join(', ') || '—')],
+                [J.rpoTarget, fmtDur(f.target, ko)],
+                [J.rpoActual, fmtDur(f.actual, ko), rpoTone(f.ratio)],
+                [J.thr, f.bps ? fmtRate(f.bps) : '—'],
+                [J.last, relTime(f.last, ko, J)],
+                [J.next, f.next && !paused ? relTime(f.next, ko, J, true) : '—'],
+              ].map(([label, value, color]) => (
+                <Box key={label as string} sx={{ minWidth: 0 }}>
+                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>{label}</Typography>
+                  <Typography sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.3, color: (color as string) || 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(value)}>{value}</Typography>
+                </Box>
+              ))}
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, mb: 1 }}>
+              <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, flex: 1 }}>{J.perVm}</Typography>
+              {!disabled && <Button size='small' startIcon={<i className='ri-add-line' />} onClick={onAddVm} data-testid={`dr-member-add-${g.id}`}>{J.addVm}</Button>}
+            </Box>
+            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }} data-testid={`dr-job-vms-${g.id}`}>
+              {g.members.map((m, i) => {
+                const r = m.replica
+                const s = !r ? 'error' : r.failover ? 'failed_over' : r.transfer ? 'syncing' : r.rpo.reason === 'error' ? 'error' : r.paused ? 'paused' : !r.hasCopy ? 'pending' : r.rpo.ok ? 'synced' : 'late'
+                const c = JOB_CHIP[s]
+                return (
+                  <Box key={m.jobId} data-testid={`dr-member-${m.jobId}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
+                    <Tooltip title={`${J.st[s]}${r?.lastError ? `: ${r.lastError}` : ''}`} arrow>
+                      <Box component='span' sx={{ position: 'relative', display: 'inline-flex', flexShrink: 0, lineHeight: 0, fontSize: '1.05rem', color: 'text.secondary' }}>
+                        <i className='ri-computer-line' />
+                        <Box component='span' sx={{ position: 'absolute', bottom: -1, right: -2, width: 7, height: 7, borderRadius: '50%', border: '1.5px solid', borderColor: 'background.paper', bgcolor: c === 'default' ? 'text.disabled' : `${c}.main` }} />
+                      </Box>
+                    </Tooltip>
+                    <Typography variant='body2' sx={{ fontWeight: 600, flexShrink: 0 }}>{`${i + 1}. ${r?.targetVmid ? `${r.targetVmid} · ` : ''}${r?.name ?? m.jobId}`}</Typography>
+                    <Box sx={{ flex: 1, minWidth: 0, px: 1 }}>
+                      {r ? <ReplicaTransfer r={r} ko={ko} compact /> : null}
+                    </Box>
+                    {!disabled && (
+                      <Tooltip title={J.removeVm} arrow>
+                        <IconButton size='small' aria-label={J.removeVm} data-testid={`dr-member-remove-${m.jobId}`} onClick={() => onRemoveVm(m.jobId, r?.name ?? m.jobId)} sx={{ p: 0.25 }}>
+                          <i className='ri-close-line' style={{ fontSize: 16 }} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Box>
+                )
+              })}
+            </Box>
+          </Box>
+
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+              <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>{J.bw}</Typography>
+              <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
+                {(['1h', '6h', '24h', '7d'] as const).map(w => <ToggleButton key={w} value={w}>{J.win[w]}</ToggleButton>)}
+              </ToggleButtonGroup>
+            </Box>
+            {thLoading && !th ? <LinearProgress sx={{ mb: 1 }} /> : th && th.length >= 2 ? (
+              <Box sx={{ width: '100%', height: 200 }} data-testid='dr-job-bw'>
+                <ChartContainer>
+                  <AreaChart data={th} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                    <defs><linearGradient id='drJobBw' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stopColor='#1668E3' stopOpacity={0.3} /><stop offset='100%' stopColor='#1668E3' stopOpacity={0.02} /></linearGradient></defs>
+                    <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='rgba(128,128,128,0.2)' />
+                    <XAxis dataKey='ts' type='number' scale='time' domain={['dataMin', 'dataMax']} minTickGap={36} tick={{ fontSize: 10 }}
+                      tickFormatter={v => new Date(Number(v)).toLocaleString(ko ? 'ko-KR' : 'en-US', win === '7d' ? { month: 'numeric', day: 'numeric' } : { hour: '2-digit', minute: '2-digit', hour12: false })} />
+                    <YAxis domain={[0, 'dataMax']} width={64} tick={{ fontSize: 10 }} tickFormatter={v => fmtRate(Number(v))} />
+                    <RTooltip formatter={(v: any) => [fmtRate(Number(v)), J.thr]} labelFormatter={v => new Date(Number(v)).toLocaleString(ko ? 'ko-KR' : 'en-US')} />
+                    <Area type='monotone' dataKey='bps' stroke='#1668E3' strokeWidth={1.5} fill='url(#drJobBw)' dot={false} isAnimationActive={false} />
+                  </AreaChart>
+                </ChartContainer>
+              </Box>
+            ) : <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>{J.bwEmpty}</Typography>}
+          </Box>
+        </Box>
+
+        {/* 최근 로그 — 아래 전체 폭 */}
+        <Divider sx={{ my: 2 }} />
+        <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, mb: 1, display: 'block' }}>{J.logs}</Typography>
+        {logs.length ? (
+          <Box data-testid='dr-job-logs' sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
+            {logs.map((l, i) => (
+              <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                <i className={l.ok ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'} style={{ fontSize: 15, color: l.ok ? '#1D9E75' : '#E24B4A', marginTop: 1 }} aria-hidden='true' />
+                <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: l.ok ? 'text.primary' : 'error.main', wordBreak: 'break-word' }}>{l.text}</Typography>
+                <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(l.at).toLocaleString()}>{fmtTime(l.at, ko)}</Typography>
+              </Box>
+            ))}
+          </Box>
+        ) : <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>{J.noLogs}</Typography>}
+      </Box>
+    </Dialog>
+  )
+}
+
+/** 사이트 복구 탭 이름 — Proxmox 클러스터 간 DR 과 같은 여섯 칸 */
+export type DrView = 'dashboard' | 'jobs' | 'points' | 'plans' | 'emergency' | 'simulation' | 'all'
 
 /** 사이트 복구의 'VMware → Proxmox DR' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
-export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
+export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: DrView; newJobSignal?: number }) {
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
+  const J: JL = useLocale() !== 'en' ? JT.ko : JT.en
+  const [q, setQ] = useState('')
+  const [stFilter, setStFilter] = useState('all')
+  const [jobOpen, setJobOpen] = useState<string | null>(null)
   const ko = useLocale() !== 'en'
   const L: L = ko ? TXT.ko : (TXT.en as unknown as L)
   const toast = useToast()
@@ -1175,6 +1472,8 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
   const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[] }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
+  // 위쪽 '+ 복제 작업 생성' (사이트 복구 머리의 버튼) — 누를 때마다 숫자가 늘어 새 작업 창을 엶
+  useEffect(() => { if (newJobSignal > 0) setGroupEdit({ open: true, group: null }) }, [newJobSignal])
   const [promote, setPromote] = useState<Test | null>(null)
   const [report, setReport] = useState<string | null>(null)
   const [logOf, setLogOf] = useState<string | null>(null)
@@ -1205,6 +1504,8 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
   }
   const k = d.kpis
   const dash = d.dashboard && d.dashboard.sites.length > 0 ? d.dashboard : null
+  const siteName: Record<string, string> = Object.fromEntries((d.dashboard?.sites ?? []).map((x: any) => [x.cluster_id, x.name]))
+  const openJob = jobOpen ? d.groups.find(g => g.id === jobOpen) ?? null : null
   const disabled = !d.licensed
   const mapModels = dash ? vmwareMapModels({
     groups: d.groups, replicas: d.replicas, sites: dash.sites, map: dash.map, ko, ungroupedName: L.ungrouped,
@@ -1268,95 +1569,166 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
         </>
       )}
 
-      {(show('dashboard') || show('groups')) && d.replicas.length === 0 && (
+      {(show('dashboard') || show('jobs')) && d.replicas.length === 0 && (
         <Alert severity='info' action={!disabled && <Button size='small' onClick={() => setGroupEdit({ open: true, group: null })} data-testid='dr-empty-new-job'>{L.newGroup}</Button>}><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
       )}
 
-      {/* 보호 그룹 */}
-      {show('groups') && <Card variant='outlined'>
+      {/* 복제 작업 — Proxmox 클러스터 간 DR 의 '복제 작업' 과 같은 모양: 검색 · 상태 · 원본 → 대상 묶음별 카드, 누르면 작업 창 */}
+      {show('jobs') && (() => {
+        const ql = q.trim().toLowerCase()
+        const list = d.groups.filter(g => (stFilter === 'all' || jobState(g) === stFilter)
+          && (!ql || g.name.toLowerCase().includes(ql) || g.members.some(m => (m.replica?.name ?? '').toLowerCase().includes(ql))))
+        const routes = new Map<string, Group[]>()
+        for (const g of list) { const r = routeOf(g); const key = `${r.src}>${r.tgt}`; routes.set(key, [...(routes.get(key) ?? []), g]) }
+        const free = ungrouped.filter(r => !ql || r.name.toLowerCase().includes(ql))
+        return (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ display: 'flex', gap: 1, p: 1, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
+              <TextField size='small' fullWidth placeholder={J.search} value={q} onChange={e => setQ(e.target.value)} data-testid='dr-job-search'
+                InputProps={{ startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment> }} />
+              <Select size='small' value={stFilter} onChange={e => setStFilter(String(e.target.value))} sx={{ minWidth: 140 }} data-testid='dr-job-filter'>
+                <MenuItem value='all'>{J.allStates}</MenuItem>
+                {['synced', 'syncing', 'late', 'error', 'paused', 'pending', 'failed_over'].map(x => <MenuItem key={x} value={x}>{J.st[x]}</MenuItem>)}
+              </Select>
+            </Box>
+            {[...routes.entries()].map(([key, gs]) => {
+              const [a2, b2] = key.split('>')
+              return (
+                <Box key={key}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, color: 'text.secondary' }}>
+                    <i className='ri-server-line' style={{ fontSize: 15 }} />
+                    <Typography variant='caption' sx={{ fontWeight: 600 }}>{siteName[a2] ?? a2} → {siteName[b2] ?? b2}</Typography>
+                    <Chip size='small' variant='outlined' label={J.jobs(gs.length)} sx={{ height: 18, fontSize: '0.65rem' }} />
+                  </Box>
+                  <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(260px, 1fr))' } }}>
+                    {gs.map(g => <JobCard key={g.id} g={g} J={J} ko={ko} disabled={disabled} onOpen={() => setJobOpen(g.id)} onEdit={() => setGroupEdit({ open: true, group: g })} />)}
+                  </Box>
+                </Box>
+              )
+            })}
+            {free.length > 0 && (
+              <Card variant='outlined'>
+                <CardContent>
+                  <Typography variant='caption' color='text.secondary'>{L.ungrouped}</Typography>
+                  <Box sx={{ overflowX: 'auto' }}>
+                    <Table size='small' sx={{ minWidth: 900 }}>
+                      <TableHead><TableRow>{[L.colGroup, L.colRoute, L.colSched, L.colLast, '', L.colAct].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
+                      <TableBody>{free.map(r => replicaRow(r, r.id))}</TableBody>
+                    </Table>
+                  </Box>
+                </CardContent>
+              </Card>
+            )}
+            {list.length === 0 && free.length === 0 && d.replicas.length > 0 && <Typography variant='body2' color='text.secondary'>{ko ? '조건에 맞는 복제 작업이 없습니다' : 'No replication job matches'}</Typography>}
+          </Box>
+        )
+      })()}
+
+      {/* 복원 지점 — VM 마다 Proxmox 쪽에 남긴 시점 (원본에는 손대지 않음) */}
+      {show('points') && <Card variant='outlined' data-testid='dr-points'>
         <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-            <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.groups}</Typography>
-            <Typography variant='body2' color='text.secondary'>{L.groupsSub}</Typography>
-            <Box sx={{ flex: 1 }} />
-            <Button size='small' variant='contained' disabled={disabled} startIcon={<i className='ri-add-line' />} onClick={() => setGroupEdit({ open: true, group: null })}>{L.newGroup}</Button>
-          </Box>
-          <Box sx={{ overflowX: 'auto' }}>
-          <Table size='small' sx={{ minWidth: 900 }}>
-            <TableHead><TableRow>{[L.colGroup, L.colRoute, L.colSched, L.colLast, L.colDrill, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-            <TableBody>
-              {d.groups.map(g => {
-                const scheds = [...new Set(g.members.map(m => m.replica?.scheduleText).filter(Boolean))]
-                const late = g.members.length - g.rpoOk
-                return [
-                  <TableRow key={g.id} hover data-testid={`dr-job-row-${g.id}`} style={{ borderBottom: 0 }} onClick={() => { if (!disabled) setGroupEdit({ open: true, group: g }) }}
-                    sx={{ cursor: disabled ? 'default' : 'pointer', '& button, & .MuiChip-root': { cursor: 'pointer' } }}>
-                    <TableCell sx={{ minWidth: 260 }}>
-                      <b>{g.name}</b>
-                      {/* 그룹에 든 VM — × 로 바로 빼기, + VM 으로 넣기 (켜는 순서대로) */}
-                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }} onClick={e => e.stopPropagation()}>
-                        {g.members.map((m, i) => (
-                          <Chip key={m.jobId} size='small' variant='outlined' data-testid={`dr-member-${m.jobId}`}
-                            label={`${i + 1}. ${m.replica?.name ?? L.goneVm}`}
-                            onDelete={disabled ? undefined : () => setRemoveMember({ group: g, jobId: m.jobId, name: m.replica?.name ?? L.goneVm })} />
-                        ))}
-                        {!disabled && <Chip size='small' color='primary' variant='outlined' icon={<i className='ri-add-line' />} label={L.addMember} onClick={() => setGroupEdit({ open: true, group: g })} data-testid={`dr-member-add-${g.id}`} />}
-                      </Box>
-                    </TableCell>
-                    <TableCell>{[...new Set(g.members.map(m => m.replica ? `${m.replica.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${m.replica.targetNode}` : ''))].filter(Boolean).join(', ')}</TableCell>
-                    <TableCell>
-                      {g.policyText?.replicaSchedule ?? (scheds.join(', ') || '—')}
-                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.25 }}>
-                        {!!g.scheduleDiffers && <Chip size='small' color='warning' variant='outlined' label={L.diffChip(g.scheduleDiffers)} />}
-                        {g.policy?.rpoTargetMin && <Chip size='small' variant='outlined' label={L.rpoChip(L.pRpoMin(g.policy.rpoTargetMin))} />}
-                      </Box>
-                    </TableCell>
-                    <TableCell><Chip size='small' variant='outlined' color={late === 0 ? 'success' : 'warning'} label={`${g.rpoOk}/${g.members.length} · ${late === 0 ? L.protecting : L.lateChip}`} /></TableCell>
-                    <TableCell onClick={e => e.stopPropagation()}>
-                      {g.drillRunning ? <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}><Chip size='small' color='info' label={L.running} /><Button size='small' color='inherit' onClick={() => { const dr = d.drills.find(x => x.groupId === g.id && x.state === 'running'); if (dr) void act({ action: 'cancelDrill', id: dr.id }) }} data-testid={`dr-drill-stop-${g.id}`}>{L.stopDrill}</Button></Box>
-                        : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
-                        : '—'}
-                      {g.drill.enabled && g.nextDrillAt && <Typography variant='caption' display='block' color='text.secondary'>{L.nextDrill}: {fmtTime(g.nextDrillAt, ko)}</Typography>}
-                    </TableCell>
-                    <TableCell onClick={e => e.stopPropagation()}>
-                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                        <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
-                        <Button size='small' disabled={disabled || g.drillRunning} onClick={() => { if (confirm(L.drillConfirm(g.name, g.members.length))) void act({ action: 'drill', groupId: g.id }) }}>{L.drillNow}</Button>
-                        <Button size='small' color='error' disabled={disabled} onClick={() => setFailoverGroup(g)}>{L.recover}</Button>
-                        <Button size='small' disabled={disabled} startIcon={<i className='ri-pencil-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid='dr-group-edit'>{L.policyEdit}</Button>
-                        <Button size='small' color='inherit' startIcon={<i className='ri-delete-bin-line' />} onClick={() => setDelGroup(g)} data-testid='dr-group-del'>{L.del}</Button>
-                      </Box>
-                    </TableCell>
-                  </TableRow>,
-                  // VM 별 복제 상태 — 복사 중이면 % · 복사한 양 · 남은 양 · 속도 · 남은 시간
-                  <TableRow key={`${g.id}-vms`} data-testid={`dr-job-vms-${g.id}`}>
-                    <TableCell colSpan={6} sx={{ pt: 0, pb: 1.25 }}>
-                      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(auto-fill, minmax(320px, 1fr))' }, gap: 0.75 }}>
-                        {g.members.map(m => m.replica && (
-                          <Box key={m.jobId} sx={{ display: 'flex', gap: 1.25, alignItems: 'center', border: 1, borderColor: m.replica.transfer ? alpha('#1668E3', 0.4) : 'divider', borderRadius: 1.5, px: 1.25, py: 0.75 }}>
-                            <Box sx={{ minWidth: 110, maxWidth: 160 }}>
-                              <Typography noWrap sx={{ fontSize: '0.8rem', fontWeight: 600 }}>{m.replica.name}</Typography>
-                              <Typography noWrap sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{m.replica.lastSyncAt ? `${L.colLast} ${fmtTime(m.replica.lastSyncAt, ko)}` : '—'}</Typography>
-                            </Box>
-                            <Box sx={{ flex: 1, minWidth: 0 }}><ReplicaTransfer r={m.replica} ko={ko} compact /></Box>
+          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '복원 지점' : 'Restore points'}</Typography>
+          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{ko ? '복제가 끝날 때마다 Proxmox 쪽 복제본에 남긴 시점입니다. 테스트 VM · 장애 전환 때 고를 수 있습니다.' : 'Points kept on the Proxmox replica after each sync. Pick one for a test VM or a failover.'}</Typography>
+          {d.replicas.filter(r => r.active).length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noReplicas}</Typography> : (
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size='small' sx={{ minWidth: 820 }}>
+                <TableHead><TableRow>{(ko ? ['VM', '복제 작업', '지점', '가장 최근', '가장 오래된', '동작'] : ['VM', 'Job', 'Points', 'Newest', 'Oldest', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+                <TableBody>
+                  {d.replicas.filter(r => r.active).map(r => {
+                    const pts = r.points ?? []
+                    const job = d.groups.find(g => g.members.some(m => m.jobId === r.id))
+                    return (
+                      <TableRow key={r.id} data-testid={`dr-points-${r.id}`}>
+                        <TableCell>{r.targetVmid ? `${r.targetVmid} · ` : ''}{r.name}</TableCell>
+                        <TableCell>{job?.name ?? '—'}</TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                            {pts.length ? pts.slice(0, 8).map(p => <Chip key={p.id} size='small' variant='outlined' label={`${fmtTime(p.at, ko)}${p.quiesced ? ' ✓' : ''}`} title={p.quiesced ? (ko ? '앱 일관성' : 'application-consistent') : undefined} />)
+                              : <Typography variant='caption' color='text.secondary'>{r.hasCopy ? (ko ? '마지막 복제본만' : 'latest copy only') : L.noCopy}</Typography>}
+                            {pts.length > 8 && <Chip size='small' label={`+${pts.length - 8}`} />}
                           </Box>
-                        ))}
-                      </Box>
-                    </TableCell>
-                  </TableRow>,
-                ]
-              })}
-              {ungrouped.length > 0 && <TableRow><TableCell colSpan={6}><Typography variant='caption' color='text.secondary'>{L.ungrouped}</Typography></TableCell></TableRow>}
-              {ungrouped.map(r => replicaRow(r, r.id, true))}
-            </TableBody>
-          </Table>
-          </Box>
-          <Typography variant='caption' color='text.secondary'>{L.manageHint}</Typography>
+                        </TableCell>
+                        <TableCell>{pts[0] ? fmtTime(pts[0].at, ko) : fmtTime(r.lastSyncAt, ko)}</TableCell>
+                        <TableCell>{pts.length ? fmtTime(pts[pts.length - 1].at, ko) : '—'}</TableCell>
+                        <TableCell>{r.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </Box>
+          )}
+        </CardContent>
+      </Card>}
+
+      {/* 복구 계획 — 복제 작업마다 켜는 순서 · 네트워크 · IP 바꾸기 (편집은 복제 작업 편집) */}
+      {show('plans') && <Card variant='outlined' data-testid='dr-plans'>
+        <CardContent>
+          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '복구 계획' : 'Recovery plans'}</Typography>
+          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{ko ? '복제 작업마다 VM 을 켜는 순서 · 기다리는 시간 · 네트워크 · IP 바꾸기입니다. 장애 전환 · 테스트 · 훈련이 이 순서를 따릅니다.' : 'Per job: boot order, delays, network and IP changes. Failover, tests and drills follow it.'}</Typography>
+          {d.groups.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noGroupsDrill}</Typography> : (
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size='small' sx={{ minWidth: 860 }}>
+                <TableHead><TableRow>{(ko ? ['복제 작업', '켜는 순서', '네트워크', 'IP 바꾸기', '마지막 테스트', '동작'] : ['Job', 'Boot order', 'Network', 'IP changes', 'Last test', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+                <TableBody>
+                  {d.groups.map(g => (
+                    <TableRow key={g.id} data-testid={`dr-plan-${g.id}`}>
+                      <TableCell><b>{g.name}</b></TableCell>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {g.members.map((m, i) => <Chip key={m.jobId} size='small' variant='outlined' label={`${i + 1}. ${m.replica?.name ?? L.goneVm}${i > 0 && m.delaySec ? ` (+${m.delaySec}s)` : ''}`} />)}
+                        </Box>
+                      </TableCell>
+                      <TableCell>{netLabel(g.testNetwork, L)}</TableCell>
+                      <TableCell>{g.policy?.ipRules?.length ? (ko ? `${g.policy.ipRules.length}개 규칙` : `${g.policy.ipRules.length} rules`) : (ko ? '그대로' : 'unchanged')}</TableCell>
+                      <TableCell>{g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} /> : '—'}</TableCell>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          <Button size='small' disabled={disabled} startIcon={<i className='ri-edit-line' />} onClick={() => setGroupEdit({ open: true, group: g })}>{L.edit}</Button>
+                          <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+          )}
+        </CardContent>
+      </Card>}
+
+      {/* 긴급 복구 — 장애 때 Proxmox 쪽 복제본을 켬 (VMware 원본에는 손대지 않음) */}
+      {show('emergency') && <Card variant='outlined' data-testid='dr-emergency'>
+        <CardContent>
+          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '긴급 복구' : 'Emergency recovery'}</Typography>
+          <Alert severity='warning' sx={{ my: 1 }}>{ko ? '원본 사이트에 장애가 났을 때 Proxmox 쪽 복제본을 켭니다. VMware 원본 VM 은 끄거나 바꾸지 않습니다 — 원본이 살아 있으면 IP 가 겹치지 않게 네트워크를 끊은 채로 켜는 것을 권합니다.' : 'Starts the Proxmox replicas when the source site is down. The VMware source VMs are neither stopped nor changed — if the source is still up, start with the network down.'}</Alert>
+          {d.groups.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noGroupsDrill}</Typography> : (
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size='small' sx={{ minWidth: 760 }}>
+                <TableHead><TableRow>{(ko ? ['복제 작업', 'VM', '복구 시점', '상태', '동작'] : ['Job', 'VMs', 'Recovery point', 'State', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+                <TableBody>
+                  {d.groups.map(g => {
+                    const st = jobState(g)
+                    const f = jobFigures(g)
+                    return (
+                      <TableRow key={g.id} data-testid={`dr-emergency-${g.id}`}>
+                        <TableCell><b>{g.name}</b></TableCell>
+                        <TableCell>{g.members.map(m => m.replica?.name ?? L.goneVm).join(', ')}</TableCell>
+                        <TableCell>{fmtTime(f.last, ko)}</TableCell>
+                        <TableCell><Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={st === 'paused' ? 'outlined' : 'filled'} /></TableCell>
+                        <TableCell><Button size='small' variant='outlined' color='error' disabled={disabled || st === 'failed_over' || !f.rs.some(r => r.hasCopy)} onClick={() => setFailoverGroup(g)} data-testid={`dr-recover-${g.id}`}>{L.recover}</Button></TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </Box>
+          )}
         </CardContent>
       </Card>}
 
       {/* 테스트 VM */}
-      {show('tests') && <Card variant='outlined'>
+      {show('simulation') && <Card variant='outlined'>
         <CardContent>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.tests}</Typography>
@@ -1409,7 +1781,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
 
       {/* DR 훈련 기록 */}
       {/* 그룹별 훈련 — 이 탭에서 바로 훈련·예약 (훈련은 그룹 단위) */}
-      {view === 'drills' && <Card variant='outlined' data-testid='dr-drill-groups'>
+      {view === 'simulation' && <Card variant='outlined' data-testid='dr-drill-groups'>
         <CardContent>
           <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.drGroupsT}</Typography>
           <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{L.drGroupsSub}</Typography>
@@ -1453,7 +1825,7 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
         </CardContent>
       </Card>}
 
-      {show('drills') && <Card variant='outlined'>
+      {show('simulation') && <Card variant='outlined'>
         <CardContent>
           <Typography variant='subtitle1' sx={{ fontWeight: 600, mb: 1 }}>{L.drills}</Typography>
           {d.drills.length === 0 ? (
@@ -1545,6 +1917,11 @@ export default function MoaviDrTab({ view = 'all' }: { view?: DrView }) {
       )}
       <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
       <GroupDialog open={groupEdit.open} group={groupEdit.group} preset={groupEdit.preset} groups={d.groups} replicas={d.replicas.filter(r => r.active)} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
+      {openJob && (
+        <JobDialog g={openJob} names={siteName} J={J} ko={ko} disabled={disabled} onClose={() => setJobOpen(null)} onChanged={() => void mutate()}
+          onEdit={() => setGroupEdit({ open: true, group: openJob })} onAddVm={() => setGroupEdit({ open: true, group: openJob })}
+          onDelete={() => setDelGroup(openJob)} onRemoveVm={(jobId, name) => setRemoveMember({ group: openJob, jobId, name })} />
+      )}
       <FailoverDialog group={failoverGroup} onClose={() => setFailoverGroup(null)} onDone={() => void mutate()} L={L} />
       <PromoteDialog test={promote} onClose={() => setPromote(null)} onDone={() => void mutate()} L={L} />
       <ReportDialog drillId={report} onClose={() => setReport(null)} L={L} ko={ko} />

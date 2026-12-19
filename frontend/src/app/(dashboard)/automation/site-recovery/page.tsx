@@ -93,6 +93,8 @@ export default function SiteRecoveryPage() {
 
   // The default tab is chosen after discovery and the existing inventory settle.
   const [tab, setTab] = useState(0)
+  // MOAVI: 'VMware → Proxmox DR' 의 '+ 복제 작업 생성' — 누를 때마다 늘어 MoaviDrTab 이 새 작업 창을 엶
+  const [hvNewJob, setHvNewJob] = useState(0)
   const [tabInitialized, setTabInitialized] = useState(false)
 
   // Dialog states
@@ -220,10 +222,13 @@ export default function SiteRecoveryPage() {
     {
       key: 'hypervisor', label: M.hypervisor, icon: 'ri-shield-flash-line',
       tabs: [
+        // Proxmox 클러스터 간 DR 과 같은 여섯 칸 · 같은 아이콘
         { value: 6, icon: 'ri-dashboard-line', label: M.overview },
-        { value: 7, icon: 'ri-shield-check-line', label: M.hvGroups },
-        { value: 8, icon: 'ri-test-tube-line', label: M.hvTests },
-        { value: 9, icon: 'ri-calendar-check-line', label: M.hvDrills },
+        { value: 7, icon: 'ri-refresh-line', label: M.jobs },
+        { value: 8, icon: 'ri-history-line', label: M.points },
+        { value: 9, icon: 'ri-file-shield-2-line', label: M.plans },
+        { value: 10, icon: 'ri-alarm-warning-line', label: M.emergency },
+        { value: 11, icon: 'ri-flask-line', label: M.simulation },
       ],
     },
   ]
@@ -855,6 +860,10 @@ export default function SiteRecoveryPage() {
               {t('siteRecovery.createJob.title')}
             </Button>
             </>
+          ) : tab >= 6 ? (
+            <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => setHvNewJob(n => n + 1)} data-testid='dr-header-new-job'>
+              {t('siteRecovery.createJob.title')}
+            </Button>
           ) : undefined}
         >
         {tab < 6 && discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
@@ -936,7 +945,7 @@ export default function SiteRecoveryPage() {
           <SimulationTab connections={connections} isEnterprise={isEnterprise} />
         )}
 
-        {tab >= 6 && tab <= 9 && <MoaviDrTab view={(['dashboard', 'groups', 'tests', 'drills'] as const)[tab - 6]} />}
+        {tab >= 6 && tab <= 11 && <MoaviDrTab view={(['dashboard', 'jobs', 'points', 'plans', 'emergency', 'simulation'] as const)[tab - 6]} newJobSignal={hvNewJob} />}
 
         </MoaviEnterpriseModule>
 

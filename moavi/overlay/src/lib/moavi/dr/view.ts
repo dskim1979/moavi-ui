@@ -69,7 +69,9 @@ export function replicaSummary(j: any, ko = true, rpoTargetSec?: number, running
     storages: Array.isArray(st.disks) ? [...new Set(st.disks.map((d: any) => d.storage))] as string[] : [],
     lastSyncAt, lastError: st.lastError ?? null, lastErrorAt: st.lastErrorAt ?? null,
     schedule, scheduleText: schedule ? describeReplicaSchedule(schedule, ko) : null,
-    nextRunAt: schedule && active && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
+    /** 일시 중지됨 (다음 예약 복제를 건너뜀) */
+    paused: !!c.replicaPausedAt,
+    nextRunAt: schedule && active && !c.replicaPausedAt && st.disks?.length ? new Date(nextReplicaRun(schedule, Date.now(), Number.isFinite(last) ? last : null)).toISOString() : null,
     rpo: rpoOf({ lastSyncAt, lastErrorAt: st.lastErrorAt ?? null, intervalSec, targetSec: rpoTargetSec }),
     rpoTargetSec: rpoTargetSec ?? null,
     intervalSec, failover: c.replicaFailover ?? null,

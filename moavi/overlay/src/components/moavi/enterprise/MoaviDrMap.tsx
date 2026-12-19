@@ -313,7 +313,7 @@ const PX_X = 'M137.9 34.1c-10.5 0-19.7 1.9-28.5 5.7-8.6 3.8-16.2 8.9-22.9 15.6l1
 const PX_O = 'M56 90.1c-10.8.3-21.3 2.4-30.7 6.5-9.7 4-18 9.7-25.3 16.7L129.8 256 0 398.5c7.3 7.3 15.6 12.9 25.3 17.2 9.4 4.3 19.9 6.2 30.7 6.7 11.6-.5 22.4-2.4 32.3-7.3q15-6.9 25.8-18.6l128-140.5-127.9-140.3c-7.8-7.5-16.2-13.7-26.1-18.6-10-4.6-20.5-6.7-32.1-7m399.7 0c-11.6.3-21.8 2.4-31.8 7-10 4.8-18.6 11-26.1 18.6L270.4 256l127.4 140.6q11.25 11.7 26.1 18.6c10 4.8 20.2 6.7 31.8 7.3 11.6-.5 21.5-2.4 31-6.7 10.2-4.3 18-10 25.3-17.2L382.5 256 512 113.3c-7.3-7-15.1-12.7-25.3-16.7-9.4-4.1-19.4-6.2-31-6.5'
 
 /** 제품 이름으로 로고를 고름. 모르는 제품이면 서버 아이콘 */
-function ProductLogo({ product, size, color, dark }: { product: string; size: number; color: string; dark: boolean }) {
+export function ProductLogo({ product, size, color, dark }: { product: string; size: number; color: string; dark: boolean }) {
   const id = `moaviVs${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   if (/vmware|vsphere|esxi/i.test(product)) {
     return (

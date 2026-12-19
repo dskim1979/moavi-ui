@@ -49,7 +49,8 @@ function stub() {
   }))
   return posts
 }
-const wrap = (view?: any) => <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab view={view} /></SWRConfig>
+// newJob: 사이트 복구 머리의 '+ 복제 작업 생성' 을 누른 것처럼
+const wrap = (view?: any, newJob = 0) => <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><MoaviDrTab view={view} newJobSignal={newJob} /></SWRConfig>
 
 describe('MoaviDrTab', () => {
   it('shows groups, test VMs and drills, and opens the drill report', async () => {
@@ -63,10 +64,9 @@ describe('MoaviDrTab', () => {
 
   it('creates a test VM for one replica with the chosen network', async () => {
     const posts = stub()
-    renderWithProviders(wrap())
-    await screen.findByText(/erp-db-test-1204/)
-    // 그룹 줄의 '테스트 VM'
-    fireEvent.click(screen.getAllByRole('button', { name: /^(테스트 VM|Test VM)$/ })[0])
+    renderWithProviders(wrap('plans'))
+    // 복구 계획 줄의 '테스트 VM' (작업 전체)
+    fireEvent.click((await screen.findAllByRole('button', { name: /^(테스트 VM|Test VM)$/ }))[0])
     await screen.findByText(/작업 전체|whole job/)
     fireEvent.click(screen.getByRole('button', { name: /^(만들기|Create)$/ }))
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'groupTest', groupId: 'g1', network: { mode: 'down' }, keepHours: 8 }))
@@ -88,16 +88,15 @@ describe('MoaviDrTab', () => {
 
   it('there is no separate "protect a VM" button — VMs are added in a replication job', async () => {
     stub()
-    renderWithProviders(wrap('groups'))
-    await screen.findByTestId('dr-job-row-g1')
+    renderWithProviders(wrap('jobs'))
+    await screen.findByTestId('dr-job-card-g1')
     expect(screen.queryByTestId('dr-add-vm')).toBeNull()
     expect(screen.queryByText(/VM 보호 추가|Protect a VM/)).toBeNull()
   })
 
   it('in a replication job: picks a source hypervisor and VM, then asks for the target', async () => {
     stub()
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
+    renderWithProviders(wrap('jobs', 1))
     fireEvent.click(await screen.findByTestId('dr-group-addnew'))
     const src = await screen.findByTestId('dr-src')
     fireEvent.change(src, { target: { value: 'vc1' } })
@@ -132,8 +131,10 @@ describe('MoaviDrTab', () => {
 
   it('edits and deletes a protection group with labelled buttons', async () => {
     const posts = stub()
-    renderWithProviders(wrap())
-    await screen.findByText(/erp-db-test-1204/)
+    renderWithProviders(wrap('jobs'))
+    // 카드를 누르면 작업 창 — 편집 · 삭제는 창의 버튼 (Proxmox 복제 작업 창과 같은 자리)
+    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
+    expect(await screen.findByTestId('dr-job-dialog')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('dr-group-edit'))
     expect(await screen.findByText(/복제 작업 편집 — 복제 대상 · 복제 정책|Edit replication job/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^(저장|Save)$/ }))
@@ -145,20 +146,19 @@ describe('MoaviDrTab', () => {
 
   it('shows one part per tab, like the other protection tabs', async () => {
     stub()
-    renderWithProviders(wrap('tests'))
+    renderWithProviders(wrap('simulation'))
     expect(await screen.findByText(/erp-db-test-1204/)).toBeInTheDocument()
-    expect(screen.queryByTestId('dr-group-edit')).toBeNull()
-    expect(screen.queryByText(/DR 훈련 기록|DR drill history/)).toBeNull()
+    expect(screen.queryByTestId('dr-job-card-g1')).toBeNull()
+    expect(screen.queryByTestId('dr-points')).toBeNull()
     cleanup()
-    renderWithProviders(wrap('groups'))
-    expect(await screen.findByTestId('dr-group-edit')).toBeInTheDocument()
+    renderWithProviders(wrap('jobs'))
+    expect(await screen.findByTestId('dr-job-card-g1')).toBeInTheDocument()
     expect(screen.queryByText(/erp-db-test-1204/)).toBeNull()
   })
 
   it('protects several VMs at once with the same replica settings', async () => {
     stub()
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
+    renderWithProviders(wrap('jobs', 1))
     fireEvent.click(await screen.findByTestId('dr-group-addnew'))
     fireEvent.change(await screen.findByTestId('dr-src'), { target: { value: 'vc1' } })
     await screen.findAllByTestId('dr-vm')
@@ -172,8 +172,7 @@ describe('MoaviDrTab', () => {
   it('adds several replicated VMs to a group in one go', async () => {
     stub()
     data.replicas = [replica, { ...replica, id: 'r2', name: 'web-01', sourceVmId: 'vm-7' }, { ...replica, id: 'r3', name: 'app-01', sourceVmId: 'vm-8' }] as any
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
+    renderWithProviders(wrap('jobs', 1))
     fireEvent.click(await screen.findByTestId('dr-group-pick'))
     fireEvent.click(screen.getByRole('button', { name: /^(모두|All)$/ }))
     fireEvent.click(screen.getByTestId('dr-group-pick-add'))
@@ -185,9 +184,9 @@ describe('MoaviDrTab', () => {
 
   it('removes a VM from a group right on its row, keeping the rest of the group', async () => {
     const posts = stub()
-    renderWithProviders(wrap('groups'))
-    const chip = await screen.findByTestId('dr-member-r1')
-    fireEvent.click(within(chip).getByTestId('CancelIcon'))
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
+    fireEvent.click(await screen.findByTestId('dr-member-remove-r1'))
     fireEvent.click(await screen.findByTestId('dr-member-remove-confirm'))
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'saveGroup', id: 'g1', name: 'ERP', members: [], testKeepHours: 8 }))
     // + VM 은 그룹 창을 엶
@@ -205,7 +204,7 @@ describe('MoaviDrTab', () => {
     })
     const groups = data.groups
     data.groups = []
-    renderWithProviders(wrap('groups'))
+    renderWithProviders(wrap('jobs'))
     fireEvent.click(await screen.findByTestId('dr-end-r1'))
     fireEvent.click(await screen.findByLabelText(/예비본|standby copy/))
     fireEvent.click(screen.getByTestId('dr-end-confirm'))
@@ -217,11 +216,11 @@ describe('MoaviDrTab', () => {
     const posts = stub()
     const drills = data.drills
     data.drills = [{ ...data.drills[0], id: 'd2', state: 'running', finishedAt: null }]
-    renderWithProviders(wrap('tests'))
+    renderWithProviders(wrap('simulation'))
     fireEvent.click(await screen.findByTestId('dr-test-off-t1'))
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'powerTest', id: 't1', op: 'shutdown' }))
     cleanup()
-    renderWithProviders(wrap('drills'))
+    renderWithProviders(wrap('simulation'))
     fireEvent.click((await screen.findAllByRole('button', { name: /훈련 멈추기|Stop drill/ }))[0])
     await waitFor(() => expect(posts.some(p => p.action === 'cancelDrill' && p.id === 'd2')).toBe(true))
     data.drills = drills
@@ -233,7 +232,7 @@ describe('MoaviDrTab', () => {
     data.drills = []
     data.groups = [{ ...keep.g, lastDrill: null, drill: { ...keep.g.drill, enabled: true, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz: 'Asia/Seoul' } }, nextDrillAt: ago(-600) }] as any
     vi.stubGlobal('confirm', () => true)
-    renderWithProviders(wrap('drills'))
+    renderWithProviders(wrap('simulation'))
     expect(await screen.findByTestId('dr-drills-empty')).toHaveTextContent(/훈련 지금|Drill now/)
     const row = screen.getByTestId('dr-drill-group-g1')
     expect(row).toHaveTextContent(/마지막 일요일 03:00|last Sunday of each month at 03:00/)
@@ -248,15 +247,15 @@ describe('MoaviDrTab', () => {
     stub()
     const keep = data.groups
     data.groups = []
-    renderWithProviders(wrap('drills'))
+    renderWithProviders(wrap('simulation'))
     expect(await screen.findByTestId('dr-drill-make-group')).toBeInTheDocument()
     data.groups = keep
   })
 
   it('a row of the replication jobs tab opens its protected VMs and policy; the policy is saved with the job', async () => {
     const posts = stub()
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByTestId('dr-job-row-g1'))
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-edit-g1'))
     expect(await screen.findByText(/복제 작업 편집 — 복제 대상 · 복제 정책|Edit replication job/)).toBeInTheDocument()
     const pol = screen.getByTestId('dr-group-policy')
     fireEvent.mouseDown(within(pol).getAllByRole('combobox')[0])
@@ -274,8 +273,8 @@ describe('MoaviDrTab', () => {
     const r3 = { ...replica, id: 'r3', name: 'mail-01', sourceVmId: 'vm-8' }
     data.replicas = [replica, r2, r3] as any
     data.groups = [keep.g[0], { ...keep.g[0], id: 'g2', name: 'WEB', members: [{ jobId: 'r2', delaySec: 0, identity: null, replica: r2 }], lastDrill: null }] as any
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByTestId('dr-job-row-g1'))
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-edit-g1'))
     // 편집은 보호 정책 단계로 열림 → 첫 단계(VM · 순서)로
     fireEvent.click(await screen.findByTestId('dr-wz-step-0'))
     fireEvent.click(await screen.findByTestId('dr-group-pick'))
@@ -295,8 +294,7 @@ describe('MoaviDrTab', () => {
 
   it('new job: wizard starts with VMs (policy daily 02:00 by default); a new VM asks only for the target, using the job policy', async () => {
     stub()
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByRole('button', { name: /복제 작업 만들기|New replication job/ }))
+    renderWithProviders(wrap('jobs', 1))
     const dlg = await screen.findByRole('dialog')
     // 7단계 마법사 — 첫 단계는 VM · 순서, 다음은 이름과 VM 이 있어야
     expect(within(dlg).getAllByTestId(/^dr-wz-step-/)).toHaveLength(7)
@@ -322,8 +320,8 @@ describe('MoaviDrTab', () => {
       }] } }), { status: 200 })
       return base(u, init)
     })
-    renderWithProviders(wrap('groups'))
-    fireEvent.click(await screen.findByTestId('dr-job-row-g1'))
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-edit-g1'))
     // ③ 네트워크
     fireEvent.click(await screen.findByTestId('dr-wz-step-2'))
     const nm = await screen.findByTestId('dr-wz-netmap')
@@ -365,7 +363,10 @@ describe('MoaviDrTab', () => {
     const idle = { ...replica, id: 'r2', name: 'web-01', transfer: null, recent: [{ at: ago(30), kind: 'delta', ok: true, bytes: 1.5 * 1024 ** 3, durationSec: 40, bps: Math.round(1.5 * 1024 ** 3 / 40) }] }
     data.replicas = [copying, idle] as any
     data.groups = [{ ...keep.g[0], members: [{ jobId: 'r1', delaySec: 0, identity: null, replica: copying }, { jobId: 'r2', delaySec: 0, identity: null, replica: idle }] }] as any
-    renderWithProviders(wrap('groups'))
+    renderWithProviders(wrap('jobs'))
+    // 카드: 복제 중 · 45% / 작업 창: VM 마다 진행
+    expect(await screen.findByTestId('dr-job-card-g1')).toHaveTextContent(/복제 중|Replicating/)
+    fireEvent.click(screen.getByTestId('dr-job-card-g1'))
     const t = await screen.findByTestId('dr-transfer-r1')
     expect(t).toHaveTextContent(/45%/)
     expect(t).toHaveTextContent(/9\.0 GB \/ 20\.0 GB/)
@@ -374,5 +375,55 @@ describe('MoaviDrTab', () => {
     expect(t).toHaveTextContent(/1(분| min) 53(초| s)/)
     expect(screen.getByTestId('dr-lastrun-r2')).toHaveTextContent(/1\.5 GB · 40(초| s) · (평균|avg) 38 MB\/s/)
     data.groups = keep.g; data.replicas = keep.r
+  })
+
+  it('job window like the Proxmox one: sync now, pause and resume each VM of the job; recent logs under the whole window', async () => {
+    const calls: any[] = []
+    stub()
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (url: any, init?: any) => {
+      if (String(url).startsWith('/api/v1/moavi/replicas/') && init?.method === 'POST') { calls.push({ url: String(url), body: JSON.parse(String(init.body)) }); return new Response(JSON.stringify({ data: {} }), { status: 200 }) }
+      return base(url, init)
+    })
+    const keep = data.replicas
+    const r = { ...replica, recent: [{ at: ago(30), kind: 'delta', ok: true, bytes: 1024 ** 3, durationSec: 20, bps: 1 }] }
+    data.replicas = [r] as any
+    const g = data.groups[0]
+    data.groups = [{ ...g, members: [{ ...g.members[0], replica: r }] }] as any
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
+    expect(await screen.findByTestId('dr-job-logs')).toHaveTextContent(/erp-db/)
+    fireEvent.click(screen.getByTestId('dr-job-sync'))
+    await waitFor(() => expect(calls[0]).toEqual({ url: '/api/v1/moavi/replicas/r1', body: { action: 'syncNow' } }))
+    fireEvent.click(screen.getByTestId('dr-job-pause'))
+    await waitFor(() => expect(calls[1]).toEqual({ url: '/api/v1/moavi/replicas/r1', body: { action: 'pause' } }))
+    cleanup()
+    const paused = { ...r, paused: true }
+    data.replicas = [paused] as any
+    data.groups = [{ ...g, members: [{ ...g.members[0], replica: paused }] }] as any
+    renderWithProviders(wrap('jobs'))
+    expect(await screen.findByTestId('dr-job-card-g1')).toHaveTextContent(/일시 중지됨|Paused/)
+    fireEvent.click(screen.getByTestId('dr-job-card-g1'))
+    fireEvent.click(await screen.findByTestId('dr-job-resume'))
+    await waitFor(() => expect(calls[2]).toEqual({ url: '/api/v1/moavi/replicas/r1', body: { action: 'resume' } }))
+    data.replicas = keep; data.groups = [g]
+  })
+
+  it('restore points, recovery plans and emergency recovery tabs, like the Proxmox cluster DR', async () => {
+    stub()
+    const keep = data.replicas
+    data.replicas = [{ ...replica, points: [{ id: 'p1', at: ago(60), quiesced: true }, { id: 'p2', at: ago(120), quiesced: false }] }] as any
+    renderWithProviders(wrap('points'))
+    expect(await screen.findByTestId('dr-points-r1')).toHaveTextContent(/ERP/)
+    cleanup()
+    renderWithProviders(wrap('plans'))
+    expect(await screen.findByTestId('dr-plan-g1')).toHaveTextContent(/1\. erp-db/)
+    cleanup()
+    renderWithProviders(wrap('emergency'))
+    // VMware 원본에는 손대지 않는다는 안내 · 복구는 기존 장애 전환 창
+    expect(await screen.findByTestId('dr-emergency')).toHaveTextContent(/원본 VM 은 끄거나 바꾸지 않습니다|neither stopped nor changed/)
+    fireEvent.click(screen.getByTestId('dr-recover-g1'))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    data.replicas = keep
   })
 })
