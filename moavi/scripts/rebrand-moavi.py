@@ -1804,7 +1804,7 @@ patch(FE / "src/components/settings/NotificationsTab.jsx", [
      r"\n\1{/* MOAVI: 하드웨어(BMC) 알림 메일 — 위의 SMTP·기본 받는 사람을 사용 */}" + "\n"
      r"\1<MoaviBmcMailSettings />" + "\n\n"
      r"\1{/* Section Filtres */}" + "\n",
-     "<MoaviBmcMailSettings />"),
+     "<MoaviBmcMailSettings"),
 ])
 
 #   인벤토리 노드 요약에 '하드웨어 상태 (BMC)' — VMware 호스트 요약처럼 상태·한 줄 요약, 이상이면 무엇이 이상인지(원인·BMC 이벤트 로그)

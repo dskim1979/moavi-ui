@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import MappingOrderButtons from './MappingOrderButtons'
 import { moveMappingRow } from '@/lib/settings/mappingOrder'
@@ -10,30 +10,37 @@ import { ALL_PUBLISHED_TENANTS } from '@/lib/auth/groupMapping'
 import { isRoleAvailableInTenant } from '@/lib/rbac/rolePublication'
 import { toPublishable } from '@/components/rbac/catalogueClient'
 
+import { copyToClipboard } from '@/lib/clipboard'
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
+  SelectRow,
+  SettingActionBar,
+  SettingColumns,
+  SettingRow,
+  SettingSection,
+  SettingStack,
+  SettingTabPanel,
+  SettingTabs,
+  SettingToggleBar,
+  SwitchRow,
+  TextRow,
+} from '@/components/moavi/SettingLayout' // MOAVI: 탭 세 개 · 두 칸 배치
+
+import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
-  FormControlLabel,
   IconButton,
-  InputAdornment,
   InputLabel,
   MenuItem,
   Select,
-  Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 
@@ -51,6 +58,31 @@ export function roleStandsInMappingTenant(role, tenantId) {
   if (tenantId === ALL_PUBLISHED_TENANTS) return role.audience === 'service_desk' || role.audience === 'tenant'
   if (tenantId !== 'default' && PROVIDER_ONLY_ROLES.has(role.id)) return false
   return isRoleAvailableInTenant(toPublishable(role), tenantId)
+}
+
+/** A URL to register at the provider, with a copy button. */
+function UrlRow({ label, help, url, en }) {
+  const [copied, setCopied] = useState(false)
+  const text = copied ? (en ? 'Copied' : '복사됨') : (en ? 'Copy' : '복사')
+
+  return (
+    <SettingRow label={label} help={help} labelWidth={150}>
+      <Typography variant='body2' sx={{ flex: 1, minWidth: 0, fontFamily: 'monospace', fontSize: '0.8125rem', wordBreak: 'break-all' }}>{url}</Typography>
+      <Tooltip title={text}>
+        <IconButton
+          size='small'
+          aria-label={`${text}: ${label}`}
+          onClick={async () => {
+            if (!(await copyToClipboard(url))) return
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          }}
+        >
+          <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 18 }} />
+        </IconButton>
+      </Tooltip>
+    </SettingRow>
+  )
 }
 
 /**
@@ -83,6 +115,7 @@ export default function OidcConnectionForm({
   domainsLocked = false,
 }) {
   const t = useTranslations()
+  const en = useLocale() === 'en'
   const isTenant = mode === 'tenant'
   const defaultRoleId = isTenant ? 'role_tenant_viewer' : 'role_viewer'
 
@@ -120,9 +153,9 @@ export default function OidcConnectionForm({
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [testResult, setTestResult] = useState(null)
-  const [showSecret, setShowSecret] = useState(false)
   const [hasClientSecret, setHasClientSecret] = useState(false)
-  const [showProxyPassword, setShowProxyPassword] = useState(false)
+  const [tab, setTab] = useState(0)
+  const [showPresets, setShowPresets] = useState(false)
   const [hasProxyPassword, setHasProxyPassword] = useState(false)
   // HTTPS_PROXY of the server, used when the proxy field is left empty.
   const [envProxy, setEnvProxy] = useState(null)
@@ -414,27 +447,23 @@ export default function OidcConnectionForm({
     )
   }
 
+  const off = !config.enabled
+  const set = field => value => setConfig({ ...config, [field]: value })
+  const roleItem = role => <MenuItem key={role.id} value={role.id}>{role.is_system ? t(`rbac.roles.${role.id}`) : role.name}</MenuItem>
+  const savedHint = en ? 'Saved. Leave blank to keep it' : '저장됨, 비우면 그대로'
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* Header */}
-      <Box>
-        {(onBack || title) && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-            {onBack && (
-              <IconButton size='small' onClick={onBack} aria-label={t('oidc.tenantConnections.back')}>
-                <i className='ri-arrow-left-line' />
-              </IconButton>
-            )}
-            {title && <Typography variant='subtitle1' fontWeight={700}>{title}</Typography>}
-          </Box>
-        )}
-        <Typography variant='body2' sx={{ color: 'text.secondary', mb: 1 }}>
-          {isTenant ? t('oidc.tenantConnections.formDescription') : t('oidc.description')}
-        </Typography>
-        <Alert severity='info' icon={<i className='ri-shield-keyhole-line' />}>
-          {t('oidc.securityInfo')}
-        </Alert>
-      </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} data-testid='oidc-settings'>
+      {(onBack || title) && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {onBack && (
+            <IconButton size='small' onClick={onBack} aria-label={t('oidc.tenantConnections.back')}>
+              <i className='ri-arrow-left-line' />
+            </IconButton>
+          )}
+          {title && <Typography variant='subtitle1' fontWeight={700}>{title}</Typography>}
+        </Box>
+      )}
 
       {/* Messages */}
       {error && <Alert severity='error' onClose={() => setError('')}>{error}</Alert>}
@@ -467,531 +496,135 @@ export default function OidcConnectionForm({
         </Alert>
       )}
 
-      {/* Enable/Disable */}
-      <Card variant='outlined'>
-        <CardContent>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.enabled}
-                onChange={e => setConfig({ ...config, enabled: e.target.checked })}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.enableOidc')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.enableOidcDesc')}
-                </Typography>
-              </Box>
-            }
-          />
+      <SettingToggleBar
+        label={t('oidc.enableOidc')} desc={t('oidc.enableOidcDesc')}
+        help={isTenant ? t('oidc.tenantConnections.formDescription') : t('oidc.description')}
+        checked={config.enabled} onChange={set('enabled')}
+      >
+        <Button size='small' variant='outlined' onClick={() => setShowPresets(true)} startIcon={<i className='ri-lightbulb-line' />}>
+          {en ? 'Issuer URLs by provider' : '공급자별 URL 예시'}
+        </Button>
+      </SettingToggleBar>
+
+      {canDelegate && (
+        <SettingSection icon='ri-user-shared-line' title={t('oidc.tenantConnections.selfServiceShort')}>
           {/* Provider only: let this tenant's admins manage the connection
               themselves (issue #1289). Off by default. */}
-          {canDelegate && (
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={!!config.self_service}
-                  onChange={e => setConfig({ ...config, self_service: e.target.checked })}
-                />
-              }
-              label={
-                <Box>
-                  <Typography variant='body1' fontWeight={600}>
-                    {t('oidc.tenantConnections.selfService')}
-                  </Typography>
-                  <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                    {t('oidc.tenantConnections.selfServiceDesc')}
-                  </Typography>
-                </Box>
-              }
-              sx={{ mt: 2, display: 'flex' }}
-            />
-          )}
+          <SwitchRow label={t('oidc.tenantConnections.selfService')} help={t('oidc.tenantConnections.selfServiceDesc')}
+            checked={!!config.self_service} onChange={set('self_service')} />
           {/* Provider only: vouch for the addresses of an IdP it hosts itself.
               Off, they are checked at every sign-in; always checked while the
               tenant manages its IdP. */}
-          {canDelegate && (
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={!config.self_service && !!config.trusted_endpoints}
-                  disabled={!!config.self_service}
-                  onChange={e => setConfig({ ...config, trusted_endpoints: e.target.checked })}
-                />
-              }
-              label={
-                <Box>
-                  <Typography variant='body1' fontWeight={600}>
-                    {t('oidc.tenantConnections.trustedEndpoints')}
-                  </Typography>
-                  <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                    {t('oidc.tenantConnections.trustedEndpointsDesc')}
-                  </Typography>
-                </Box>
-              }
-              sx={{ mt: 2, display: 'flex' }}
-            />
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Provider Configuration */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-shield-keyhole-line' style={{ color: '#3b82f6' }} />
-            {t('oidc.providerSection')}
-          </Typography>
-
-          <TextField
-            fullWidth
-            label={t('oidc.providerName')}
-            value={config.provider_name}
-            onChange={e => setConfig({ ...config, provider_name: e.target.value })}
-            placeholder='Keycloak, Azure AD, Okta...'
-            disabled={!config.enabled}
-            helperText={t('oidc.providerNameHelper')}
-            sx={{ mb: 2 }}
-          />
-
-          <TextField
-            fullWidth
-            label={t('oidc.issuerUrl')}
-            value={config.issuer_url}
-            onChange={e => setConfig({ ...config, issuer_url: e.target.value })}
-            placeholder='https://idp.example.com/realms/myrealm'
-            disabled={!config.enabled}
-            helperText={t('oidc.issuerUrlHelper')}
-            sx={{ mb: 2 }}
-          />
-
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2, mb: 2 }}>
-            <TextField
-              fullWidth
-              label={t('oidc.clientId')}
-              value={config.client_id}
-              onChange={e => setConfig({ ...config, client_id: e.target.value })}
-              placeholder='moavi'
-              disabled={!config.enabled}
-              helperText={t('oidc.clientIdHelper')}
-            />
-
-            <TextField
-              fullWidth
-              label={t('oidc.clientSecret')}
-              type={showSecret ? 'text' : 'password'}
-              value={config.client_secret}
-              onChange={e => setConfig({ ...config, client_secret: e.target.value })}
-              disabled={!config.enabled}
-              placeholder={hasClientSecret ? '••••••••' : ''}
-              helperText={hasClientSecret ? t('oidc.clientSecretKeep') : t('oidc.clientSecretHelper')}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position='end'>
-                    <IconButton size='small' onClick={() => setShowSecret(!showSecret)}>
-                      <i className={showSecret ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Box>
-
-          <TextField
-            fullWidth
-            label={t('oidc.scopes')}
-            value={config.scopes}
-            onChange={e => setConfig({ ...config, scopes: e.target.value })}
-            placeholder='openid profile email'
-            disabled={!config.enabled}
-            helperText={t('oidc.scopesHelper')}
-          />
-
-          {/* The two URLs the admin has to declare on the IdP side. The callback
-              one was always implicit; the post-logout one is a hard requirement
-              since MOAVI ends the IdP session on sign-out, and a provider
-              rejects an unregistered one outright. */}
-          <Alert severity='info' variant='outlined' sx={{ mt: 3 }}>
-            <Typography variant='body2' fontWeight={600} sx={{ mb: 1 }}>
-              {t('oidc.registerUrlsTitle')}
-            </Typography>
-            <Typography variant='body2' sx={{ mb: 0.5 }}>
-              {t('oidc.registerCallbackUrl')} : {isTenant ? tenantUrls.callback : `${appOrigin}/api/auth/callback/oidc`}
-            </Typography>
-            <Typography variant='body2'>
-              {t('oidc.registerPostLogoutUrl')} : {isTenant ? tenantUrls.login : `${appOrigin}/login`}
-            </Typography>
-            {isTenant && (
-              <Typography variant='body2' sx={{ mt: 0.5 }}>
-                {t('oidc.tenantConnections.loginUrl')} : {tenantUrls.login}
-              </Typography>
-            )}
-            <Typography variant='caption' sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
-              {t('oidc.registerPostLogoutHelp')}
-            </Typography>
-          </Alert>
-        </CardContent>
-      </Card>
-
-      {/* Login Page Behavior */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-login-box-line' style={{ color: '#3b82f6' }} />
-            {t('oidc.loginBehaviorSection')}
-          </Typography>
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.show_local_login}
-                onChange={e => setConfig({ ...config, show_local_login: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.showLocalLogin')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.showLocalLoginDesc')}
-                </Typography>
-              </Box>
-            }
-            sx={{ mb: 2, alignItems: 'flex-start' }}
-          />
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.force_sso_redirect}
-                onChange={e => setConfig({ ...config, force_sso_redirect: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.forceSsoRedirect')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.forceSsoRedirectDesc')}
-                </Typography>
-              </Box>
-            }
-            sx={{ alignItems: 'flex-start' }}
-          />
-
-          <Alert severity='info' sx={{ mt: 2 }} icon={<i className='ri-key-2-line' />}>
-            {t('oidc.escapeHatchInfo')}
-          </Alert>
-        </CardContent>
-      </Card>
-
-      {/* Advanced Endpoints (collapsed) */}
-      <Accordion variant='outlined' disabled={!config.enabled}>
-        <AccordionSummary expandIcon={<i className='ri-arrow-down-s-line' />}>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-settings-3-line' style={{ color: '#f59e0b' }} />
-            {t('oidc.advancedSection')}
-          </Typography>
-        </AccordionSummary>
-        <AccordionDetails>
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {t('oidc.advancedDesc')}
-          </Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <TextField
-              fullWidth
-              label={t('oidc.authorizationUrl')}
-              value={config.authorization_url}
-              onChange={e => setConfig({ ...config, authorization_url: e.target.value })}
-              placeholder='https://idp.example.com/authorize'
-              disabled={!config.enabled}
-            />
-            <TextField
-              fullWidth
-              label={t('oidc.tokenUrl')}
-              value={config.token_url}
-              onChange={e => setConfig({ ...config, token_url: e.target.value })}
-              placeholder='https://idp.example.com/token'
-              disabled={!config.enabled}
-            />
-            <TextField
-              fullWidth
-              label={t('oidc.userinfoUrl')}
-              value={config.userinfo_url}
-              onChange={e => setConfig({ ...config, userinfo_url: e.target.value })}
-              placeholder='https://idp.example.com/userinfo'
-              disabled={!config.enabled}
-            />
-          </Box>
-        </AccordionDetails>
-      </Accordion>
-
-      {/* Outbound proxy towards the IdP (collapsed unless one is set) */}
-      {showProxy && (
-      <Accordion variant='outlined' disabled={!config.enabled} defaultExpanded={!!config.proxy_url}>
-        <AccordionSummary expandIcon={<i className='ri-arrow-down-s-line' />}>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-route-line' style={{ color: '#0ea5e9' }} />
-            {t('oidc.proxySection')}
-          </Typography>
-        </AccordionSummary>
-        <AccordionDetails>
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {t('oidc.proxyDesc')}
-          </Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <TextField
-              fullWidth
-              label={t('oidc.proxyUrl')}
-              value={config.proxy_url}
-              onChange={e => setConfig({ ...config, proxy_url: e.target.value })}
-              placeholder='http://proxy.example.com:3128'
-              disabled={!config.enabled}
-              helperText={envProxy ? t('oidc.proxyUrlHelperEnv', { proxy: envProxy }) : t('oidc.proxyUrlHelper')}
-            />
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
-              <TextField
-                fullWidth
-                label={t('oidc.proxyUsername')}
-                value={config.proxy_username}
-                onChange={e => setConfig({ ...config, proxy_username: e.target.value })}
-                disabled={!config.enabled || !config.proxy_url}
-                helperText={t('oidc.proxyUsernameHelper')}
-                autoComplete='off'
-              />
-              <TextField
-                fullWidth
-                label={t('oidc.proxyPassword')}
-                type={showProxyPassword ? 'text' : 'password'}
-                value={config.proxy_password}
-                onChange={e => setConfig({ ...config, proxy_password: e.target.value })}
-                disabled={!config.enabled || !config.proxy_url || !config.proxy_username}
-                placeholder={hasProxyPassword ? '••••••••' : ''}
-                helperText={hasProxyPassword ? t('oidc.proxyPasswordKeep') : ' '}
-                autoComplete='new-password'
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position='end'>
-                      <IconButton size='small' onClick={() => setShowProxyPassword(!showProxyPassword)}>
-                        <i className={showProxyPassword ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-              />
-            </Box>
-            <TextField
-              fullWidth
-              label={t('oidc.proxyBypass')}
-              value={config.proxy_bypass}
-              onChange={e => setConfig({ ...config, proxy_bypass: e.target.value })}
-              placeholder='idp.corp.example.com, .corp.example.com'
-              disabled={!config.enabled}
-              helperText={t('oidc.proxyBypassHelper')}
-            />
-          </Box>
-        </AccordionDetails>
-      </Accordion>
+          <SwitchRow label={t('oidc.tenantConnections.trustedEndpoints')} help={t('oidc.tenantConnections.trustedEndpointsDesc')}
+            checked={!config.self_service && !!config.trusted_endpoints} disabled={!!config.self_service} onChange={set('trusted_endpoints')} />
+        </SettingSection>
       )}
 
-      {/* Claim Mapping */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-exchange-line' style={{ color: '#10b981' }} />
-            {t('oidc.claimSection')}
-          </Typography>
+      <SettingTabs
+        value={tab} onChange={setTab}
+        tabs={[
+          { icon: 'ri-shield-keyhole-line', label: en ? 'Provider connection' : '공급자 연결' },
+          { icon: 'ri-team-line', label: en ? 'Users and roles' : '사용자와 역할' },
+          { icon: 'ri-login-box-line', label: en ? 'Sign-in page and advanced' : '로그인 화면과 고급' },
+        ]}
+      />
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1fr' }, gap: 2 }}>
-            <TextField
-              fullWidth
-              label={t('oidc.claimEmail')}
-              value={config.claim_email}
-              onChange={e => setConfig({ ...config, claim_email: e.target.value })}
-              placeholder='email'
-              disabled={!config.enabled}
-              helperText={t('oidc.claimEmailHelper')}
-            />
-            <TextField
-              fullWidth
-              label={t('oidc.claimName')}
-              value={config.claim_name}
-              onChange={e => setConfig({ ...config, claim_name: e.target.value })}
-              placeholder='name'
-              disabled={!config.enabled}
-              helperText={t('oidc.claimNameHelper')}
-            />
-            <TextField
-              fullWidth
-              label={t('oidc.claimGroups')}
-              value={config.claim_groups}
-              onChange={e => setConfig({ ...config, claim_groups: e.target.value })}
-              placeholder='groups'
-              disabled={!config.enabled}
-              helperText={t('oidc.claimGroupsHelper')}
-            />
-          </Box>
-        </CardContent>
-      </Card>
+      {/* 1. 공급자 연결 */}
+      <SettingTabPanel active={tab === 0}>
+        <SettingColumns>
+          <SettingSection icon='ri-shield-keyhole-line' title={t('oidc.providerSection')}>
+            <TextRow label={t('oidc.providerName')} help={t('oidc.providerNameHelper')} placeholder='Keycloak, Azure AD, Okta...'
+              value={config.provider_name} onChange={set('provider_name')} disabled={off} />
+            <TextRow label={t('oidc.issuerUrl')} help={t('oidc.issuerUrlHelper')} placeholder='https://idp.example.com/realms/myrealm'
+              value={config.issuer_url} onChange={set('issuer_url')} disabled={off} />
+            <TextRow label={t('oidc.clientId')} help={t('oidc.clientIdHelper')} placeholder='moavi'
+              value={config.client_id} onChange={set('client_id')} disabled={off} />
+            <TextRow label={t('oidc.clientSecret')} help={hasClientSecret ? t('oidc.clientSecretKeep') : t('oidc.clientSecretHelper')} secret
+              placeholder={hasClientSecret ? savedHint : ''} autoComplete='new-password'
+              value={config.client_secret} onChange={set('client_secret')} disabled={off} />
+            <TextRow label={t('oidc.scopes')} help={t('oidc.scopesHelper')} placeholder='openid profile email'
+              value={config.scopes} onChange={set('scopes')} disabled={off} />
+          </SettingSection>
 
-      {/* User Provisioning */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-user-add-line' style={{ color: '#8b5cf6' }} />
-            {t('oidc.provisionSection')}
-          </Typography>
+          <SettingStack>
+            {/* The two URLs the admin has to declare on the IdP side. The callback
+                one was always implicit; the post-logout one is a hard requirement
+                since MOAVI ends the IdP session on sign-out, and a provider
+                rejects an unregistered one outright. */}
+            <SettingSection icon='ri-links-line' title={t('oidc.registerUrlsTitle')}>
+              <UrlRow en={en} label={t('oidc.registerCallbackUrl')}
+                url={isTenant ? tenantUrls.callback : `${appOrigin}/api/auth/callback/oidc`} />
+              <UrlRow en={en} label={t('oidc.registerPostLogoutUrl')} help={t('oidc.registerPostLogoutHelp')}
+                url={isTenant ? tenantUrls.login : `${appOrigin}/login`} />
+              {isTenant && <UrlRow en={en} label={t('oidc.tenantConnections.loginUrl')} url={tenantUrls.login} />}
+            </SettingSection>
 
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.auto_provision}
-                onChange={e => setConfig({ ...config, auto_provision: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.autoProvision')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.autoProvisionDesc')}
-                </Typography>
-              </Box>
-            }
-            sx={{ mb: 2, display: 'flex' }}
-          />
+            <SettingSection icon='ri-exchange-line' title={t('oidc.claimSection')}>
+              <TextRow label={t('oidc.claimEmail')} help={t('oidc.claimEmailHelper')} placeholder='email'
+                value={config.claim_email} onChange={set('claim_email')} disabled={off} />
+              <TextRow label={t('oidc.claimName')} help={t('oidc.claimNameHelper')} placeholder='name'
+                value={config.claim_name} onChange={set('claim_name')} disabled={off} />
+              <TextRow label={t('oidc.claimGroups')} help={t('oidc.claimGroupsHelper')} placeholder='groups'
+                value={config.claim_groups} onChange={set('claim_groups')} disabled={off} />
+            </SettingSection>
+          </SettingStack>
+        </SettingColumns>
+      </SettingTabPanel>
 
-          {/* A tenant IdP never links an existing account by e-mail, so the
-              linking switches have no meaning there: it filters by domain. */}
-          {isTenant ? (
-            <TextField
-              fullWidth
-              label={t('oidc.tenantConnections.allowedDomains')}
-              value={allowedDomains}
-              onChange={e => setAllowedDomains(e.target.value)}
-              placeholder='acme.example, acme.fr'
-              disabled={!config.enabled || domainsLocked}
-              helperText={domainsLocked ? t('oidc.tenantConnections.allowedDomainsLocked') : t('oidc.tenantConnections.allowedDomainsHelper')}
-              sx={{ mb: 3 }}
-            />
-          ) : (
-            <>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.require_verified_email}
-                onChange={e => setConfig({ ...config, require_verified_email: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.requireVerifiedEmail')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.requireVerifiedEmailDesc')}
-                </Typography>
-              </Box>
-            }
-            sx={{ mb: 2, display: 'flex' }}
-          />
+      {/* 2. 사용자와 역할 */}
+      <SettingTabPanel active={tab === 1}>
+        <SettingColumns>
+          <SettingSection icon='ri-user-add-line' title={en ? 'Accounts' : '계정 만들기와 연결'}>
+            <SwitchRow label={t('oidc.autoProvision')} help={t('oidc.autoProvisionDesc')}
+              checked={config.auto_provision} onChange={set('auto_provision')} disabled={off} />
+            {/* A tenant IdP never links an existing account by e-mail, so the
+                linking switches have no meaning there: it filters by domain. */}
+            {isTenant ? (
+              <TextRow label={t('oidc.tenantConnections.allowedDomains')} placeholder='acme.example, acme.fr'
+                help={domainsLocked ? t('oidc.tenantConnections.allowedDomainsLocked') : t('oidc.tenantConnections.allowedDomainsHelper')}
+                value={allowedDomains} onChange={setAllowedDomains} disabled={off || domainsLocked} />
+            ) : (
+              <>
+                <SwitchRow label={t('oidc.requireVerifiedEmail')} help={t('oidc.requireVerifiedEmailDesc')}
+                  checked={config.require_verified_email} onChange={set('require_verified_email')} disabled={off} />
+                <SwitchRow label={t('oidc.idpVerifiesEmail')} help={t('oidc.idpVerifiesEmailDesc')}
+                  checked={config.idp_verifies_email} onChange={set('idp_verifies_email')} disabled={off} />
+              </>
+            )}
+          </SettingSection>
 
-              <FormControlLabel
-            control={
-              <Switch
-                checked={config.idp_verifies_email}
-                onChange={e => setConfig({ ...config, idp_verifies_email: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.idpVerifiesEmail')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.idpVerifiesEmailDesc')}
-                </Typography>
-              </Box>
-            }
-            sx={{ mb: 3, display: 'flex' }}
-          />
-            </>
-          )}
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={!!config.require_group}
-                onChange={e => setConfig({ ...config, require_group: e.target.checked })}
-                disabled={!config.enabled}
-              />
-            }
-            label={
-              <Box>
-                <Typography variant='body1' fontWeight={600}>
-                  {t('oidc.requireGroup')}
-                </Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {t('oidc.requireGroupDesc')}
-                </Typography>
-              </Box>
-            }
-            sx={{ mb: 3, display: 'flex' }}
-          />
-
-          <FormControl fullWidth sx={{ mb: 3 }} disabled={!config.enabled || !!config.require_group}>
-            <InputLabel>{t('oidc.defaultRole')}</InputLabel>
-            <Select
-              value={config.default_role}
-              label={t('oidc.defaultRole')}
-              onChange={e => setConfig({ ...config, default_role: e.target.value })}
-            >
-              {availableRoles.map(role => (
-                <MenuItem key={role.id} value={role.id}>{role.is_system ? t(`rbac.roles.${role.id}`) : role.name}</MenuItem>
-              ))}
-            </Select>
-            <Typography variant='caption' sx={{ mt: 0.5, color: 'text.secondary' }}>
-              {config.require_group ? t('oidc.defaultRoleUnused') : t('oidc.defaultRoleHelper')}
-            </Typography>
-          </FormControl>
-
-          {/* Group-to-role mapping */}
-          <Typography variant='subtitle2' fontWeight={600} sx={{ mb: 1 }}>
-            {t('oidc.groupMapping')}
-          </Typography>
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {showScopePickers ? t('oidc.groupMappingScopedDesc') : t('oidc.groupMappingDesc')}
-          </Typography>
-
-          <FormControl size='small' sx={{ mb: 2, maxWidth: 420 }} disabled={!config.enabled}>
-            <InputLabel>{t('oidc.mappingStrategy')}</InputLabel>
-            <Select
-              value={config.group_mapping_strategy || 'first_match'}
-              label={t('oidc.mappingStrategy')}
-              onChange={e => setConfig({ ...config, group_mapping_strategy: e.target.value })}
-            >
+          <SettingSection icon='ri-user-settings-line' title={en ? 'Role' : '역할 정하기'}>
+            <SwitchRow label={t('oidc.requireGroup')} help={t('oidc.requireGroupDesc')}
+              checked={!!config.require_group} onChange={set('require_group')} disabled={off} />
+            <SelectRow label={t('oidc.defaultRole')} help={config.require_group ? t('oidc.defaultRoleUnused') : t('oidc.defaultRoleHelper')}
+              value={config.default_role} onChange={set('default_role')} disabled={off || !!config.require_group}>
+              {availableRoles.map(roleItem)}
+            </SelectRow>
+            <SelectRow label={en ? 'Several groups' : '여러 그룹이면'}
+              help={config.group_mapping_strategy === 'cumulative' ? t('oidc.mappingStrategyCumulativeHelper') : t('oidc.mappingStrategyFirstMatchHelper')}
+              value={config.group_mapping_strategy || 'first_match'} onChange={set('group_mapping_strategy')} disabled={off}>
               <MenuItem value='first_match'>{t('oidc.mappingStrategyFirstMatch')}</MenuItem>
               <MenuItem value='cumulative'>{t('oidc.mappingStrategyCumulative')}</MenuItem>
-            </Select>
-            <Typography variant='caption' sx={{ mt: 0.5, color: 'text.secondary', display: 'block' }}>
-              {config.group_mapping_strategy === 'cumulative'
-                ? t('oidc.mappingStrategyCumulativeHelper')
-                : t('oidc.mappingStrategyFirstMatchHelper')}
-            </Typography>
-          </FormControl>
+            </SelectRow>
+          </SettingSection>
+        </SettingColumns>
 
+        {/* Group-to-role mapping */}
+        <SettingSection
+          icon='ri-team-line' title={t('oidc.groupMapping')}
+          desc={showScopePickers ? t('oidc.groupMappingScopedDesc') : t('oidc.groupMappingDesc')}
+          action={
+            <Button size='small' onClick={addGroupMapping} disabled={off} startIcon={<i className='ri-add-line' />} sx={{ flexShrink: 0 }}>
+              {t('oidc.addMapping')}
+            </Button>
+          }
+        >
+          <Box sx={{ px: 3, py: 1 }}>
+            {groupMappings.length === 0 && (
+              <Typography variant='body2' color='text.secondary'>
+                {en ? 'No mapping: everyone gets the default role.' : '매핑 없음: 모두 기본 역할을 받습니다.'}
+              </Typography>
+            )}
           {groupMappings.map((mapping, index) => {
             const rowTenant = mapping.tenant || (isTenant ? tenants[0]?.id : 'default')
             const tenantVdcs = vdcs.filter(v => v.tenantId === rowTenant)
@@ -1077,28 +710,92 @@ export default function OidcConnectionForm({
               </Box>
             )
           })}
+          </Box>
+        </SettingSection>
+      </SettingTabPanel>
 
+      {/* 3. 로그인 화면과 고급 */}
+      <SettingTabPanel active={tab === 2}>
+        <SettingColumns>
+          <SettingStack>
+            <SettingSection icon='ri-login-box-line' title={t('oidc.loginBehaviorSection')}>
+              <SwitchRow label={t('oidc.showLocalLogin')} help={t('oidc.showLocalLoginDesc')}
+                checked={config.show_local_login} onChange={set('show_local_login')} disabled={off} />
+              <SwitchRow label={t('oidc.forceSsoRedirect')} help={t('oidc.forceSsoRedirectDesc')}
+                checked={config.force_sso_redirect} onChange={set('force_sso_redirect')} disabled={off} />
+              <Typography variant='caption' color='text.secondary' component='div' sx={{ px: 3, py: 1 }}>
+                <i className='ri-key-2-line' /> {t('oidc.escapeHatchInfo')}
+              </Typography>
+            </SettingSection>
+
+            <SettingSection icon='ri-settings-3-line' title={t('oidc.advancedSection')} desc={t('oidc.advancedDesc')}>
+              <TextRow label={t('oidc.authorizationUrl')} placeholder='https://idp.example.com/authorize'
+                value={config.authorization_url} onChange={set('authorization_url')} disabled={off} />
+              <TextRow label={t('oidc.tokenUrl')} placeholder='https://idp.example.com/token'
+                value={config.token_url} onChange={set('token_url')} disabled={off} />
+              <TextRow label={t('oidc.userinfoUrl')} placeholder='https://idp.example.com/userinfo'
+                value={config.userinfo_url} onChange={set('userinfo_url')} disabled={off} />
+            </SettingSection>
+          </SettingStack>
+
+          {/* Outbound proxy towards the IdP */}
+          {showProxy && (
+            <SettingSection icon='ri-route-line' title={t('oidc.proxySection')}>
+              <TextRow label={t('oidc.proxyUrl')} placeholder='http://proxy.example.com:3128'
+                help={envProxy ? t('oidc.proxyUrlHelperEnv', { proxy: envProxy }) : t('oidc.proxyUrlHelper')}
+                value={config.proxy_url} onChange={set('proxy_url')} disabled={off} />
+              <TextRow label={t('oidc.proxyUsername')} help={t('oidc.proxyUsernameHelper')} autoComplete='off'
+                value={config.proxy_username} onChange={set('proxy_username')} disabled={off || !config.proxy_url} />
+              <TextRow label={t('oidc.proxyPassword')} help={hasProxyPassword ? t('oidc.proxyPasswordKeep') : undefined} secret
+                placeholder={hasProxyPassword ? savedHint : ''} autoComplete='new-password'
+                value={config.proxy_password} onChange={set('proxy_password')} disabled={off || !config.proxy_url || !config.proxy_username} />
+              <TextRow label={t('oidc.proxyBypass')} help={t('oidc.proxyBypassHelper')} placeholder='idp.corp.example.com, .corp.example.com'
+                value={config.proxy_bypass} onChange={set('proxy_bypass')} disabled={off} />
+              <Typography variant='caption' color='text.secondary' component='div' sx={{ px: 3, py: 1 }}>
+                {envProxy && <>{t('oidc.proxyUrlHelperEnv', { proxy: envProxy })}<br /></>}
+                {t('oidc.proxyDesc')}
+              </Typography>
+            </SettingSection>
+          )}
+        </SettingColumns>
+      </SettingTabPanel>
+
+      <SettingActionBar note={<><i className='ri-shield-keyhole-line' /> {t('oidc.securityInfo')}</>}>
+        {isTenant && onDeleted && configured && (
           <Button
-            size='small'
-            variant='text'
-            onClick={addGroupMapping}
-            disabled={!config.enabled}
-            startIcon={<i className='ri-add-line' />}
-            sx={{ mt: 1 }}
+            color='error'
+            onClick={() => setConfirmDelete(true)}
+            disabled={saving || testing || deleting}
+            startIcon={<i className='ri-delete-bin-line' />}
           >
-            {t('oidc.addMapping')}
+            {t('oidc.tenantConnections.delete')}
           </Button>
-        </CardContent>
-      </Card>
+        )}
+        <Button variant='outlined' color='secondary' onClick={loadConfig} disabled={saving || testing} startIcon={<i className='ri-refresh-line' />}>
+          {t('oidc.reset')}
+        </Button>
+        <Button
+          variant='outlined'
+          onClick={handleTest}
+          disabled={testing || off || !config.issuer_url}
+          startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-search-eye-line' />}
+        >
+          {testing ? t('oidc.testing') : t('oidc.testDiscovery')}
+        </Button>
+        <Button
+          variant='contained'
+          onClick={handleSave}
+          disabled={saving}
+          startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
+        >
+          {saving ? t('oidc.saving') : t('oidc.save')}
+        </Button>
+      </SettingActionBar>
 
-      {/* Provider Presets (info card) */}
-      <Card variant='outlined' sx={{ bgcolor: 'action.hover' }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-lightbulb-line' style={{ color: '#f59e0b' }} />
-            {t('oidc.presetsSection')}
-          </Typography>
-
+      {/* Provider Presets */}
+      <Dialog open={showPresets} onClose={() => setShowPresets(false)} maxWidth='sm' fullWidth>
+        <DialogTitle>{en ? 'Issuer URLs by provider' : '공급자별 URL 예시'}</DialogTitle>
+        <DialogContent>
           <Typography variant='body2' sx={{ mb: 1 }}>
             {t('oidc.presetsDesc')}
           </Typography>
@@ -1130,56 +827,11 @@ export default function OidcConnectionForm({
               </Typography>
             </li>
           </Box>
-        </CardContent>
-      </Card>
-
-      {/* Actions */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-            <Button
-              variant='contained'
-              onClick={handleSave}
-              disabled={saving}
-              startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
-            >
-              {saving ? t('oidc.saving') : t('oidc.save')}
-            </Button>
-
-            <Button
-              variant='outlined'
-              onClick={handleTest}
-              disabled={testing || !config.enabled || !config.issuer_url}
-              startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-search-eye-line' />}
-            >
-              {testing ? t('oidc.testing') : t('oidc.testDiscovery')}
-            </Button>
-
-            <Button
-              variant='outlined'
-              color='secondary'
-              onClick={loadConfig}
-              disabled={saving || testing}
-              startIcon={<i className='ri-refresh-line' />}
-            >
-              {t('oidc.reset')}
-            </Button>
-
-            {isTenant && onDeleted && configured && (
-              <Button
-                variant='outlined'
-                color='error'
-                onClick={() => setConfirmDelete(true)}
-                disabled={saving || testing || deleting}
-                startIcon={<i className='ri-delete-bin-line' />}
-                sx={{ ml: 'auto' }}
-              >
-                {t('oidc.tenantConnections.delete')}
-              </Button>
-            )}
-          </Box>
-        </CardContent>
-      </Card>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowPresets(false)}>{t('common.close')}</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)} maxWidth='xs' fullWidth>
         <DialogTitle>{t('oidc.tenantConnections.deleteTitle')}</DialogTitle>

@@ -40,6 +40,7 @@ describe('NotificationsTab micro-segmentation category', () => {
   it('lists the micro-segmentation notification category, off by default', async () => {
     seed({})
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     const sw = await screen.findByRole('switch', { name: /^Micro-segmentation/ })
 
@@ -55,6 +56,7 @@ describe('NotificationsTab micro-segmentation category', () => {
   it('saves enable_microseg with the other settings and no microseg severity', async () => {
     seed({ enable_microseg: false })
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     await userEvent.click(await screen.findByRole('switch', { name: /^Micro-segmentation/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -67,6 +69,7 @@ describe('NotificationsTab micro-segmentation category', () => {
   it('shows an enabled category as on', async () => {
     seed({ enable_microseg: true })
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     expect(await screen.findByRole('switch', { name: /^Micro-segmentation/ })).toBeChecked()
   })
@@ -74,6 +77,7 @@ describe('NotificationsTab micro-segmentation category', () => {
   it('explains the category in its tooltip', async () => {
     seed({})
     renderWithProviders(<NotificationsTab />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'What to notify' }))
 
     await screen.findByRole('switch', { name: /^Micro-segmentation/ })
     expect(screen.getByLabelText(/^The micro-segmentation engine of a cluster/)).toBeInTheDocument()

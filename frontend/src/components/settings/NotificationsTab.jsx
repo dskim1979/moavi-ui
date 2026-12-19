@@ -4,34 +4,24 @@ import { mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 
 import { useEffect, useState } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Collapse,
-  Divider,
-  FormControl,
-  FormControlLabel,
-  IconButton,
-  InputAdornment,
-  InputLabel,
-  MenuItem,
-  Select,
-  Switch,
-  TextField,
-  Tooltip,
-  Typography
-} from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 
 import NumericTextField from '@/components/ui/NumericTextField'
 import MoaviBmcMailSettings from '@/components/moavi/MoaviBmcMailSettings' // MOAVI: 하드웨어(BMC) 알림 메일
 import NotificationChannelsCard from '@/components/settings/NotificationChannelsCard'
 import NotificationRetentionCard from '@/components/settings/NotificationRetentionCard'
-import { SMALL_SELECT_SX } from '@/components/settings/destinations/DestinationDialogParts'
+import {
+  SettingActionBar,
+  SettingColumns,
+  SettingRow,
+  SettingSection,
+  SettingStack,
+  SettingTabPanel,
+  SettingTabs,
+  SmallSelect,
+  SwitchRow,
+  TextRow
+} from '@/components/moavi/SettingLayout' // MOAVI: 탭 네 개 · 두 칸 배치
 import NotificationCategoryHelp from '@/components/settings/NotificationCategoryHelp'
 import NotificationSlaRow from '@/components/settings/NotificationSlaRow'
 import { useLicense, Features } from '@/contexts/LicenseContext'
@@ -60,6 +50,7 @@ return json
 export default function NotificationsTab() {
   const t = useTranslations()
   const locale = useLocale()
+  const en = locale === 'en'
   const { hasFeature } = useLicense()
   const [settings, setSettings] = useState(null)
   const [categoryMinSeverity, setCategoryMinSeverity] = useState({})
@@ -68,7 +59,8 @@ export default function NotificationsTab() {
   const [testing, setTesting] = useState(false)
   const [testingConnection, setTestingConnection] = useState(false)
   const [message, setMessage] = useState(null)
-  const [showPassword, setShowPassword] = useState(false)
+  const [tab, setTab] = useState(0)
+  const [noBmc, setNoBmc] = useState(false) // 하드웨어 알림을 볼 수 없는 계정이면 그 탭을 감춤
   const [testEmail, setTestEmail] = useState('')
 
   // The field owns its raw text. Deriving the displayed value from the parsed
@@ -211,50 +203,35 @@ return
     })
   }
 
+  const severityItems = [
+    ['info', mt('Info'), '#eff6ff', '#3b82f6', t('notifications.allNotifications')],
+    ['success', mt('Success'), '#ecfdf5', '#10b981', t('notifications.successAndMore')],
+    ['warning', mt('Warning'), '#fffbeb', '#f59e0b', t('notifications.warningsAndCritical')],
+    ['critical', mt('Critical'), '#fef2f2', '#ef4444', t('notifications.criticalOnly')]
+  ].map(([value, chip, bgcolor, color, text]) => (
+    <MenuItem key={value} value={value}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Chip size='small' label={chip} sx={{ height: 20, bgcolor, color }} />
+        {text}
+      </Box>
+    </MenuItem>
+  ))
+
   const renderCategorySeverity = typeKey => (
-    <FormControl size='small' sx={{ minWidth: 200 }}>
-      <InputLabel id={`category-severity-${typeKey}`}>{t('notifications.categorySeverity')}</InputLabel>
-      <Select
-        labelId={`category-severity-${typeKey}`}
-        sx={SMALL_SELECT_SX}
-        value={categoryMinSeverity[typeKey] ?? INHERIT}
-        label={t('notifications.categorySeverity')}
-        onChange={e => setCategorySeverity(typeKey, e.target.value)}
-      >
-        <MenuItem value={INHERIT}>{t('notifications.inheritDefault')}</MenuItem>
-        <MenuItem value='info'>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Chip size='small' label={mt('Info')} sx={{ bgcolor: '#eff6ff', color: '#3b82f6' }} />
-            {t('notifications.allNotifications')}
-          </Box>
-        </MenuItem>
-        <MenuItem value='success'>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Chip size='small' label={mt('Success')} sx={{ bgcolor: '#ecfdf5', color: '#10b981' }} />
-            {t('notifications.successAndMore')}
-          </Box>
-        </MenuItem>
-        <MenuItem value='warning'>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Chip size='small' label={mt('Warning')} sx={{ bgcolor: '#fffbeb', color: '#f59e0b' }} />
-            {t('notifications.warningsAndCritical')}
-          </Box>
-        </MenuItem>
-        <MenuItem value='critical'>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Chip size='small' label={mt('Critical')} sx={{ bgcolor: '#fef2f2', color: '#ef4444' }} />
-            {t('notifications.criticalOnly')}
-          </Box>
-        </MenuItem>
-      </Select>
-    </FormControl>
+    <SmallSelect
+      label={t('notifications.categorySeverity')} width={210}
+      value={categoryMinSeverity[typeKey] ?? INHERIT} onChange={v => setCategorySeverity(typeKey, v)}
+    >
+      <MenuItem value={INHERIT}>{t('notifications.inheritDefault')}</MenuItem>
+      {severityItems}
+    </SmallSelect>
   )
 
   const renderCategoryRow = ({ typeKey, enabled, onToggle, icon, iconColor, label, help, withSeverity = true }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+    <Box key={typeKey} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, px: 3, minHeight: 46 }}>
       <FormControlLabel
-        sx={{ minWidth: 240, mr: 0 }}
-        control={<Switch checked={enabled} onChange={onToggle} />}
+        sx={{ mr: 0 }}
+        control={<Switch size='small' checked={enabled} onChange={onToggle} />}
         label={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <i className={icon} style={{ color: iconColor }} />
@@ -267,311 +244,180 @@ return
     </Box>
   )
 
-  return (
-    <Box>
-      <Box>
-      <Typography variant='body2' sx={{ color: 'text.secondary', mb: 3 }}>
-        {t('notifications.description')}
-      </Typography>
+  const toggle = field => e => setSettings(s => ({ ...s, [field]: e.target.checked }))
+  const setEmail = patch => setSettings(s => ({ ...s, email: { ...s.email, ...patch } }))
+  const mailSx = {
+    opacity: settings.email?.enabled ? 1 : 0.75,
+    pointerEvents: settings.email?.enabled ? 'auto' : 'none'
+  }
+  const numberSx = { '&&': { m: 0 }, width: 84, '& input': { py: 0.5, px: 1, textAlign: 'right' } }
 
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} data-testid='notification-settings'>
       {message && (
-        <Alert severity={message.type} sx={{ mb: 3 }} onClose={() => setMessage(null)}>
+        <Alert severity={message.type} onClose={() => setMessage(null)}>
           {message.text}
         </Alert>
       )}
 
-      {/* Section Email SMTP */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-            <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className='ri-mail-send-line' style={{ color: '#7c3aed' }} />
-              {t('notifications.smtpConfig')}
-            </Typography>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.email?.enabled || false}
-                  onChange={e => setSettings(s => ({
-                    ...s,
-                    email: { ...s.email, enabled: e.target.checked }
-                  }))}
-                  color='primary'
-                />
-              }
-              label={settings.email?.enabled ? t('notifications.enabled') : t('notifications.disabled')}
-            />
-          </Box>
+      <SettingTabs
+        value={tab} onChange={setTab}
+        tabs={[
+          { icon: 'ri-mail-send-line', label: en ? 'Mail' : '메일' },
+          { icon: 'ri-notification-3-line', label: en ? 'What to notify' : '받을 알림' },
+          { icon: 'ri-server-line', label: en ? 'Hardware (BMC)' : '하드웨어(BMC)', hidden: noBmc },
+          { icon: 'ri-webhook-line', label: en ? 'Channels and history' : '채널과 기록' }
+        ]}
+      />
 
-          <Box sx={{ 
-            display: 'grid', 
-            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, 
-            gap: 2,
-            opacity: settings.email?.enabled ? 1 : 0.75,
-            pointerEvents: settings.email?.enabled ? 'auto' : 'none'
-          }}>
-            <TextField
-              fullWidth
-              label={t('notifications.smtp.server')}
-              placeholder='smtp.example.com'
-              value={settings.email?.smtp_host || ''}
-              onChange={e => setSettings(s => ({
-                ...s,
-                email: { ...s.email, smtp_host: e.target.value }
-              }))}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position='start'>
-                    <i className='ri-server-line' style={{ opacity: 0.5 }} />
-                  </InputAdornment>
-                )
-              }}
-            />
-
-            {/* ?? and not ||: with || a committed 0 is laundered back to 587 on
-                the way in, and the field snaps to 587 under the cursor. */}
-            <NumericTextField
-              fullWidth
-              type='number'
-              label={t('notifications.smtp.port')}
-              value={settings.email?.smtp_port ?? 587}
-              onChange={port => setSettings(s => ({
-                ...s,
-                email: { ...s.email, smtp_port: port }
-              }))}
-              fallback={587}
-              helperText={t('notifications.smtp.portHelper')}
-            />
-
-            <TextField
-              fullWidth
-              label={t('notifications.smtp.username')}
-              placeholder='user@example.com'
-              value={settings.email?.smtp_user || ''}
-              onChange={e => setSettings(s => ({
-                ...s,
-                email: { ...s.email, smtp_user: e.target.value }
-              }))}
-            />
-
-            <TextField
-              fullWidth
-              type={showPassword ? 'text' : 'password'}
-              label={t('notifications.smtp.password')}
-              placeholder='••••••••'
-              value={settings.email?.smtp_password || ''}
-              onChange={e => setSettings(s => ({
-                ...s,
-                email: { ...s.email, smtp_password: e.target.value }
-              }))}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position='end'>
-                    <IconButton size='small' onClick={() => setShowPassword(!showPassword)}>
-                      <i className={showPassword ? 'ri-eye-off-line' : 'ri-eye-line'} />
-                    </IconButton>
-                  </InputAdornment>
-                )
-              }}
-            />
-
-            <TextField
-              fullWidth
-              label={t('notifications.smtp.senderEmail')}
-              placeholder='noreply@example.go.kr'
-              value={settings.email?.smtp_from || ''}
-              onChange={e => setSettings(s => ({
-                ...s,
-                email: { ...s.email, smtp_from: e.target.value }
-              }))}
-            />
-
-            <TextField
-              fullWidth
-              label={t('notifications.smtp.senderName')}
-              placeholder='MOAVI'
-              value={settings.email?.smtp_from_name || ''}
-              onChange={e => setSettings(s => ({
-                ...s,
-                email: { ...s.email, smtp_from_name: e.target.value }
-              }))}
-            />
-          </Box>
-
-          {/* Options TLS */}
-          <Divider sx={{ my: 2 }} />
-          <Typography variant='body2' fontWeight={600} sx={{ mb: 1.5 }}>
-            {t('notifications.smtp.connectionSecurity')}
-          </Typography>
-          <Box sx={{ 
-            display: 'flex', 
-            flexWrap: 'wrap', 
-            gap: 2,
-            opacity: settings.email?.enabled ? 1 : 0.75,
-            pointerEvents: settings.email?.enabled ? 'auto' : 'none'
-          }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.email?.use_starttls ?? true}
-                  onChange={e => setSettings(s => ({
-                    ...s,
-                    email: { ...s.email, use_starttls: e.target.checked, use_tls: false }
-                  }))}
-                />
-              }
-              label={t('notifications.smtp.starttls')}
-            />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.email?.use_tls || false}
-                  onChange={e => setSettings(s => ({
-                    ...s,
-                    email: { ...s.email, use_tls: e.target.checked, use_starttls: false }
-                  }))}
-                />
-              }
-              label={t('notifications.smtp.tlsDirect')}
-            />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.email?.skip_verify || false}
-                  onChange={e => setSettings(s => ({
-                    ...s,
-                    email: { ...s.email, skip_verify: e.target.checked }
-                  }))}
-                />
-              }
-              label={
-                <Tooltip title={t('notifications.smtp.skipCertWarning')}>
-                  <span>{t('notifications.smtp.skipCertErrors')}</span>
-                </Tooltip>
-              }
-            />
-          </Box>
-
-          {/* Test de connexion */}
-          <Divider sx={{ my: 2 }} />
-          <Box sx={{ 
-            display: 'flex', 
-            alignItems: 'flex-end', 
-            gap: 2, 
-            flexWrap: 'wrap',
-            opacity: settings.email?.enabled ? 1 : 0.75,
-            pointerEvents: settings.email?.enabled ? 'auto' : 'none'
-          }}>
-            <Button
-              variant='outlined'
-              onClick={testConnection}
-              disabled={testingConnection || !settings.email?.smtp_host}
-              startIcon={testingConnection ? <CircularProgress size={16} /> : <i className='ri-link' />}
-            >
-              {t('notifications.smtp.testConnection')}
-            </Button>
-
-            <TextField
-              size='small'
-              label={t('notifications.smtp.testEmail')}
-              placeholder='test@example.com'
-              value={testEmail}
-              onChange={e => setTestEmail(e.target.value)}
-              sx={{ minWidth: 250 }}
-            />
-
-            <Button
-              variant='contained'
-              onClick={sendTestEmail}
-              disabled={testing || !testEmail || !settings.email?.smtp_host}
-              startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-send-plane-line' />}
-            >
-              {t('notifications.smtp.sendTest')}
-            </Button>
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Section Destinataires */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-group-line' style={{ color: '#3b82f6' }} />
-            {t('notifications.defaultRecipients')}
-          </Typography>
-
-          <TextField
-            fullWidth
-            label={t('notifications.emailAddresses')}
-            placeholder='admin@example.com, ops@example.com'
-            value={recipientsText}
-            onChange={e => {
-              const raw = e.target.value
-
-              setRecipientsText(raw)
-              setSettings(s => ({
-                ...s,
-                email: { ...s.email, default_recipients: parseRecipients(raw) }
-              }))
-            }}
-            onFocus={() => setRecipientsFocused(true)}
-            onBlur={() => setRecipientsFocused(false)}
-            error={invalidEmails.length > 0}
-            helperText={
-              invalidEmails.length > 0
-                ? t('notifications.invalidRecipients', { emails: invalidEmails.join(', ') })
-                : t('notifications.separateByComma')
+      {/* 1. 메일 */}
+      <SettingTabPanel active={tab === 0}>
+        <SettingColumns>
+          <SettingSection
+            icon='ri-mail-send-line' title={t('notifications.smtpConfig')}
+            action={
+              <FormControlLabel
+                sx={{ mr: 0 }}
+                control={<Switch size='small' checked={settings.email?.enabled || false} onChange={e => setEmail({ enabled: e.target.checked })} />}
+                label={settings.email?.enabled ? t('notifications.enabled') : t('notifications.disabled')}
+              />
             }
-          />
-
-          {settings.email?.default_recipients?.length > 0 && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
-              {settings.email.default_recipients.map((email, idx) => (
-                <Chip
-                  key={idx}
-                  label={email}
-                  size='small'
-                  color={recipientsFocused || isValidRecipient(email) ? 'default' : 'warning'}
-                  onDelete={() => {
-                    const newRecipients = [...settings.email.default_recipients]
-
-                    newRecipients.splice(idx, 1)
-                    setRecipientsText(formatRecipients(newRecipients))
-                    setSettings(s => ({
-                      ...s,
-                      email: { ...s.email, default_recipients: newRecipients }
-                    }))
-                  }}
+          >
+            <Box sx={mailSx}>
+              <TextRow label={t('notifications.smtp.server')} placeholder='smtp.example.com'
+                value={settings.email?.smtp_host || ''} onChange={v => setEmail({ smtp_host: v })} />
+              {/* ?? and not ||: with || a committed 0 is laundered back to 587 on
+                  the way in, and the field snaps to 587 under the cursor. */}
+              <SettingRow label={t('notifications.smtp.port')} hint={t('notifications.smtp.portHelper')}>
+                <NumericTextField
+                  type='number' size='small' value={settings.email?.smtp_port ?? 587} onChange={port => setEmail({ smtp_port: port })}
+                  fallback={587} inputProps={{ 'aria-label': t('notifications.smtp.port') }} sx={numberSx}
                 />
-              ))}
+              </SettingRow>
+              <TextRow label={t('notifications.smtp.username')} placeholder='user@example.com'
+                value={settings.email?.smtp_user || ''} onChange={v => setEmail({ smtp_user: v })} />
+              <TextRow label={t('notifications.smtp.password')} placeholder='••••••••' secret autoComplete='new-password'
+                value={settings.email?.smtp_password || ''} onChange={v => setEmail({ smtp_password: v })} />
+              <SwitchRow label={t('notifications.smtp.starttls')} checked={settings.email?.use_starttls ?? true}
+                onChange={v => setEmail({ use_starttls: v, use_tls: false })} />
+              <SwitchRow label={t('notifications.smtp.tlsDirect')} checked={settings.email?.use_tls || false}
+                onChange={v => setEmail({ use_tls: v, use_starttls: false })} />
+              <SwitchRow label={t('notifications.smtp.skipCertErrors')} help={t('notifications.smtp.skipCertWarning')}
+                checked={settings.email?.skip_verify || false} onChange={v => setEmail({ skip_verify: v })} />
             </Box>
-          )}
-        </CardContent>
-      </Card>
+          </SettingSection>
 
-      {/* Section Canaux (Slack, Teams, ntfy, Discord, webhook) */}
-      <NotificationChannelsCard />
+          <SettingStack>
+            <SettingSection icon='ri-group-line' title={en ? 'Sender and recipients' : '보내는 사람과 받는 사람'}>
+              <Box sx={mailSx}>
+                <TextRow label={t('notifications.smtp.senderEmail')} placeholder='noreply@example.go.kr'
+                  value={settings.email?.smtp_from || ''} onChange={v => setEmail({ smtp_from: v })} />
+                <TextRow label={t('notifications.smtp.senderName')} placeholder='MOAVI'
+                  value={settings.email?.smtp_from_name || ''} onChange={v => setEmail({ smtp_from_name: v })} />
+              </Box>
+              <TextRow
+                label={en ? t('notifications.emailAddresses') : t('notifications.defaultRecipients')}
+                help={t('notifications.separateByComma')}
+                placeholder='admin@example.com, ops@example.com'
+                value={recipientsText}
+                onChange={raw => {
+                  setRecipientsText(raw)
+                  setEmail({ default_recipients: parseRecipients(raw) })
+                }}
+                onFocus={() => setRecipientsFocused(true)}
+                onBlur={() => setRecipientsFocused(false)}
+                error={invalidEmails.length > 0}
+                errorText={
+                  invalidEmails.length > 0
+                    ? t('notifications.invalidRecipients', { emails: invalidEmails.join(', ') })
+                    : undefined
+                }
+              />
+              {settings.email?.default_recipients?.length > 0 && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, px: 3, pb: 1 }}>
+                  {settings.email.default_recipients.map((email, idx) => (
+                    <Chip
+                      key={idx}
+                      label={email}
+                      size='small'
+                      color={recipientsFocused || isValidRecipient(email) ? 'default' : 'warning'}
+                      onDelete={() => {
+                        const newRecipients = [...settings.email.default_recipients]
 
-      {/* History retention, saved on its own like the channels */}
-      <NotificationRetentionCard />
+                        newRecipients.splice(idx, 1)
+                        setRecipientsText(formatRecipients(newRecipients))
+                        setEmail({ default_recipients: newRecipients })
+                      }}
+                    />
+                  ))}
+                </Box>
+              )}
+              {/* ?? and not ||: see the SMTP port field — || would launder a
+                  committed 0 back to 100 while the user is still typing. */}
+              <SettingRow label={t('notifications.rateLimit')} hint={t('notifications.rateLimitHelper')}>
+                <NumericTextField
+                  type='number' size='small' value={settings.rate_limit_per_hour ?? 100}
+                  onChange={limit => setSettings(s => ({ ...s, rate_limit_per_hour: limit }))}
+                  fallback={100} inputProps={{ 'aria-label': t('notifications.rateLimit') }} sx={numberSx}
+                />
+                <Typography variant='caption' color='text.secondary'>{en ? 'emails' : '통'}</Typography>
+              </SettingRow>
+            </SettingSection>
 
-      {/* Section Types de notifications */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-notification-3-line' style={{ color: '#f59e0b' }} />
-            {t('notifications.title')}
-          </Typography>
+            <SettingSection icon='ri-send-plane-line' title={en ? 'Test' : '시험'}>
+              <Box sx={{ ...mailSx, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, px: 3, py: 1 }}>
+                <TextField
+                  size='small'
+                  placeholder='test@example.com'
+                  value={testEmail}
+                  onChange={e => setTestEmail(e.target.value)}
+                  slotProps={{ htmlInput: { 'aria-label': t('notifications.smtp.testEmail') } }}
+                  sx={{ '&&': { m: 0 }, flex: 1, minWidth: 180, '& input': { py: 1.25, px: 2 } }}
+                />
+                <Button
+                  variant='outlined'
+                  onClick={sendTestEmail}
+                  disabled={testing || !testEmail || !settings.email?.smtp_host}
+                  startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-send-plane-line' />}
+                >
+                  {t('notifications.smtp.sendTest')}
+                </Button>
+                <Button
+                  variant='outlined'
+                  onClick={testConnection}
+                  disabled={testingConnection || !settings.email?.smtp_host}
+                  startIcon={testingConnection ? <CircularProgress size={16} /> : <i className='ri-link' />}
+                >
+                  {t('notifications.smtp.testConnection')}
+                </Button>
+              </Box>
+            </SettingSection>
+          </SettingStack>
+        </SettingColumns>
+      </SettingTabPanel>
 
-          <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-            {t('notifications.categorySeverityHelper')}
-          </Typography>
+      {/* 2. 받을 알림 */}
+      <SettingTabPanel active={tab === 1}>
+        <SettingSection icon='ri-filter-3-line' title={en ? 'Default' : '기본값'}>
+          <SettingRow
+            label={en ? 'Default minimum severity' : '기본 최소 심각도'}
+            hint={t('notifications.categorySeverityHelper')}
+          >
+            <SmallSelect
+              label={en ? 'Default minimum severity' : '기본 최소 심각도'} width={210}
+              value={settings.min_severity || 'warning'} onChange={v => setSettings(s => ({ ...s, min_severity: v }))}
+            >
+              {severityItems}
+            </SmallSelect>
+          </SettingRow>
+        </SettingSection>
 
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+        <SettingSection icon='ri-notification-3-line' title={en ? 'Notification types' : '알림 종류'}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2.5 }}>
             {renderCategoryRow({
               typeKey: 'alert',
               enabled: settings.enable_alerts ?? true,
-              onToggle: e => setSettings(s => ({ ...s, enable_alerts: e.target.checked })),
+              onToggle: toggle('enable_alerts'),
               icon: 'ri-alarm-warning-line',
               iconColor: '#ef4444',
               label: t('notifications.alerts'),
@@ -580,7 +426,7 @@ return
             {renderCategoryRow({
               typeKey: 'migration',
               enabled: settings.enable_migrations ?? true,
-              onToggle: e => setSettings(s => ({ ...s, enable_migrations: e.target.checked })),
+              onToggle: toggle('enable_migrations'),
               icon: 'ri-swap-line',
               iconColor: '#3b82f6',
               label: t('notifications.migrations'),
@@ -589,7 +435,7 @@ return
             {renderCategoryRow({
               typeKey: 'backup',
               enabled: settings.enable_backups ?? true,
-              onToggle: e => setSettings(s => ({ ...s, enable_backups: e.target.checked })),
+              onToggle: toggle('enable_backups'),
               icon: 'ri-hard-drive-2-line',
               iconColor: '#10b981',
               label: t('notifications.backups'),
@@ -598,7 +444,7 @@ return
             {renderCategoryRow({
               typeKey: 'replication',
               enabled: settings.enable_replication ?? true,
-              onToggle: e => setSettings(s => ({ ...s, enable_replication: e.target.checked })),
+              onToggle: toggle('enable_replication'),
               icon: 'ri-refresh-line',
               iconColor: '#1668E3',
               label: t('notifications.replication'),
@@ -607,7 +453,7 @@ return
             {renderCategoryRow({
               typeKey: 'maintenance',
               enabled: settings.enable_maintenance ?? true,
-              onToggle: e => setSettings(s => ({ ...s, enable_maintenance: e.target.checked })),
+              onToggle: toggle('enable_maintenance'),
               icon: 'ri-tools-line',
               iconColor: '#8b5cf6',
               label: t('notifications.maintenance'),
@@ -616,7 +462,7 @@ return
             {renderCategoryRow({
               typeKey: 'updates',
               enabled: settings.enable_updates ?? false,
-              onToggle: e => setSettings(s => ({ ...s, enable_updates: e.target.checked })),
+              onToggle: toggle('enable_updates'),
               icon: 'ri-download-cloud-2-line',
               iconColor: '#0ea5e9',
               label: t('notifications.updates'),
@@ -626,139 +472,70 @@ return
             {renderCategoryRow({
               typeKey: 'microseg',
               enabled: settings.enable_microseg ?? false,
-              onToggle: e => setSettings(s => ({ ...s, enable_microseg: e.target.checked })),
+              onToggle: toggle('enable_microseg'),
               icon: 'ri-shield-keyhole-line',
               iconColor: '#8b5cf6',
               label: t('notifications.microseg'),
               help: t('notifications.help.microseg'),
               withSeverity: false
             })}
-            {hasFeature(Features.SLA_MONITORING) && (
-              <NotificationSlaRow
-                settings={settings}
-                onChange={patch => setSettings(s => ({ ...s, ...patch }))}
-                severity={renderCategorySeverity('sla')}
-              />
-            )}
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.enable_reports ?? true}
-                  onChange={e => setSettings(s => ({ ...s, enable_reports: e.target.checked }))}
-                />
-              }
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <i className='ri-file-chart-line' style={{ color: '#06b6d4' }} />
-                  {t('notifications.reports')}
-                  <NotificationCategoryHelp text={t('notifications.help.report')} />
-                </Box>
-              }
-            />
+            {renderCategoryRow({
+              typeKey: 'report',
+              enabled: settings.enable_reports ?? true,
+              onToggle: toggle('enable_reports'),
+              icon: 'ri-file-chart-line',
+              iconColor: '#06b6d4',
+              label: t('notifications.reports'),
+              help: t('notifications.help.report'),
+              withSeverity: false
+            })}
           </Box>
-        </CardContent>
-      </Card>
-
-      {/* MOAVI: 하드웨어(BMC) 알림 메일 — 위의 SMTP·기본 받는 사람을 사용 */}
-      <MoaviBmcMailSettings />
-
-      {/* Section Filtres */}
-      <Card variant='outlined' sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-filter-3-line' style={{ color: '#6366f1' }} />
-            {t('notifications.filtersAndLimits')}
-          </Typography>
-
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
-            <FormControl fullWidth>
-              <InputLabel>{t('notifications.minSeverity')}</InputLabel>
-              <Select
-                value={settings.min_severity || 'warning'}
-                label={t('notifications.minSeverity')}
-                onChange={e => setSettings(s => ({ ...s, min_severity: e.target.value }))}
-              >
-                <MenuItem value='info'>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Chip size='small' label={mt('Info')} sx={{ bgcolor: '#eff6ff', color: '#3b82f6' }} />
-                    {t('notifications.allNotifications')}
-                  </Box>
-                </MenuItem>
-                <MenuItem value='success'>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Chip size='small' label={mt('Success')} sx={{ bgcolor: '#ecfdf5', color: '#10b981' }} />
-                    {t('notifications.successAndMore')}
-                  </Box>
-                </MenuItem>
-                <MenuItem value='warning'>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Chip size='small' label={mt('Warning')} sx={{ bgcolor: '#fffbeb', color: '#f59e0b' }} />
-                    {t('notifications.warningsAndCritical')}
-                  </Box>
-                </MenuItem>
-                <MenuItem value='critical'>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Chip size='small' label={mt('Critical')} sx={{ bgcolor: '#fef2f2', color: '#ef4444' }} />
-                    {t('notifications.criticalOnly')}
-                  </Box>
-                </MenuItem>
-              </Select>
-            </FormControl>
-
-            {/* ?? and not ||: see the SMTP port field — || would launder a
-                committed 0 back to 100 while the user is still typing. */}
-            <NumericTextField
-              fullWidth
-              type='number'
-              label={t('notifications.rateLimit')}
-              value={settings.rate_limit_per_hour ?? 100}
-              onChange={limit => setSettings(s => ({ ...s, rate_limit_per_hour: limit }))}
-              fallback={100}
-              InputProps={{
-                endAdornment: <InputAdornment position='end'>emails/h</InputAdornment>
-              }}
-              helperText={t('notifications.rateLimitHelper')}
+          {hasFeature(Features.SLA_MONITORING) && (
+            <NotificationSlaRow
+              settings={settings}
+              onChange={patch => setSettings(s => ({ ...s, ...patch }))}
+              severity={renderCategorySeverity('sla')}
             />
+          )}
+        </SettingSection>
+      </SettingTabPanel>
 
-            {/* Address the channel messages link back to; empty = no link. */}
-            <TextField
-              fullWidth
-              label={t('notifications.publicUrl')}
-              placeholder='https://moavi.example.com'
-              value={settings.public_url || ''}
-              onChange={e => setSettings(s => ({ ...s, public_url: e.target.value }))}
-              helperText={t('notifications.publicUrlHelper')}
-              sx={{ gridColumn: { md: '1 / -1' } }}
-            />
-          </Box>
-        </CardContent>
-      </Card>
+      {/* 3. MOAVI: 하드웨어(BMC) 알림 메일 — 메일 탭의 SMTP·기본 수신자를 사용, 바꾸면 바로 저장 */}
+      <SettingTabPanel active={tab === 2}>
+        <MoaviBmcMailSettings onHidden={() => { setNoBmc(true); setTab(v => (v === 2 ? 0 : v)) }} />
+      </SettingTabPanel>
 
-      {/* Boutons de sauvegarde */}
-      <Card variant='outlined'>
-        <CardContent>
-          <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-            <Button
-              variant='contained'
-              onClick={saveSettings}
-              disabled={saving}
-              startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
-            >
-              {saving ? t('common.saving') : t('common.save')}
-            </Button>
+      {/* 4. 채널(Slack, Teams, ntfy, Discord, webhook)과 기록 — 채널·보존 기간은 각자 저장 */}
+      <SettingTabPanel active={tab === 3}>
+        <NotificationChannelsCard />
+        <SettingColumns>
+          {/* Address the channel messages link back to; empty = no link. */}
+          <SettingSection icon='ri-global-line' title={en ? 'Link in messages' : '메시지 안의 링크'}>
+            <TextRow label={t('notifications.publicUrl')} help={t('notifications.publicUrlHelper')} placeholder='https://moavi.example.com'
+              value={settings.public_url || ''} onChange={v => setSettings(s => ({ ...s, public_url: v }))} />
+          </SettingSection>
+          <NotificationRetentionCard />
+        </SettingColumns>
+      </SettingTabPanel>
 
-            <Button
-              variant='outlined'
-              onClick={loadSettings}
-              disabled={saving}
-              startIcon={<i className='ri-refresh-line' />}
-            >
-              {t('common.reset')}
-            </Button>
-          </Box>
-        </CardContent>
-      </Card>
-        </Box>
+      {tab !== 2 && (
+        <SettingActionBar note={tab === 3
+          ? (en ? 'Channels and the retention save on their own. The button saves the URL and the other tabs.' : '채널과 보존 기간은 각자 저장됩니다. 저장 버튼은 공개 URL과 다른 탭의 값을 저장합니다.')
+          : (en ? 'Save stores the values of every tab at once.' : '저장을 누르면 모든 탭의 값이 함께 저장됩니다.')}
+        >
+          <Button variant='outlined' color='secondary' onClick={loadSettings} disabled={saving} startIcon={<i className='ri-refresh-line' />}>
+            {t('common.reset')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={saveSettings}
+            disabled={saving}
+            startIcon={saving ? <CircularProgress size={16} /> : <i className='ri-save-line' />}
+          >
+            {saving ? t('common.saving') : t('common.save')}
+          </Button>
+        </SettingActionBar>
+      )}
     </Box>
   )
 }

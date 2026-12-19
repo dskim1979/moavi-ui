@@ -14,8 +14,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Checkbox,
   Chip,
   Collapse,
@@ -41,6 +39,7 @@ import {
   Typography,
 } from '@mui/material'
 
+import { SettingSection } from '@/components/moavi/SettingLayout'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import { DestinationDialogActions, SMALL_SELECT_SX, TestResultAlert } from '@/components/settings/destinations/DestinationDialogParts'
@@ -180,29 +179,22 @@ export default function NotificationChannelsCard() {
   }
 
   return (
-    <Card variant='outlined' sx={{ mb: 3 }}>
-      <CardContent>
-        <Stack direction='row' alignItems='flex-start' spacing={2} sx={{ mb: 2 }}>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant='subtitle1' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className='ri-webhook-line' style={{ color: '#6366f1' }} />
-              {t('title')}
-            </Typography>
-            <Typography variant='body2' sx={{ color: 'text.secondary', mt: 0.5 }}>
-              {t('description')}
-            </Typography>
-          </Box>
-          <Button
-            variant='contained'
-            size='small'
-            startIcon={<i className='ri-add-line' />}
-            disabled={isLoading || Boolean(loadError)}
-            onClick={() => setEditing({ channel: null, form: newChannelInput() })}
-          >
-            {t('add')}
-          </Button>
-        </Stack>
-
+    <SettingSection
+      icon='ri-webhook-line' title={t('title')} desc={t('description')}
+      action={
+        <Button
+          variant='outlined'
+          size='small'
+          startIcon={<i className='ri-add-line' />}
+          disabled={isLoading || Boolean(loadError)}
+          onClick={() => setEditing({ channel: null, form: newChannelInput() })}
+          sx={{ flexShrink: 0 }}
+        >
+          {t('add')}
+        </Button>
+      }
+    >
+      <Box sx={{ px: 3, py: 1 }}>
         <DestinationListState
           loadError={loadError}
           loadErrorLabel={t('loadError')}
@@ -271,7 +263,7 @@ export default function NotificationChannelsCard() {
             </TableBody>
           </Table>
         )}
-      </CardContent>
+      </Box>
 
       {editing && (
         <ChannelDialog
@@ -291,7 +283,7 @@ export default function NotificationChannelsCard() {
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && remove(deleting)}
       />
-    </Card>
+    </SettingSection>
   )
 }
 

@@ -3,9 +3,9 @@
 import type { ReactNode } from 'react'
 
 import { useTranslations } from 'next-intl'
-import { Box, FormControl, FormControlLabel, InputAdornment, InputLabel, MenuItem, Select, Switch } from '@mui/material'
+import { Box, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material'
 
-import { SMALL_SELECT_SX } from '@/components/settings/destinations/DestinationDialogParts'
+import { SmallSelect } from '@/components/moavi/SettingLayout'
 import NotificationCategoryHelp from '@/components/settings/NotificationCategoryHelp'
 import NumericTextField from '@/components/ui/NumericTextField'
 
@@ -38,10 +38,10 @@ export default function NotificationSlaRow({ settings, onChange, severity }: Rea
   const enabled = settings.enable_sla ?? true
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 2.5, flexWrap: 'wrap', px: 3, minHeight: 46 }}>
       <FormControlLabel
-        sx={{ minWidth: 240, mr: 0 }}
-        control={<Switch checked={enabled} onChange={e => onChange({ enable_sla: e.target.checked })} />}
+        sx={{ mr: 'auto' }}
+        control={<Switch size='small' checked={enabled} onChange={e => onChange({ enable_sla: e.target.checked })} />}
         label={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <i className='ri-heart-pulse-line' style={{ color: '#ec4899' }} aria-hidden='true' />
@@ -52,31 +52,24 @@ export default function NotificationSlaRow({ settings, onChange, severity }: Rea
       />
       {enabled && (
         <>
-          {severity}
-          <FormControl size='small' sx={{ minWidth: 200 }}>
-            <InputLabel id='sla-period-label'>{t('period')}</InputLabel>
-            <Select
-              labelId='sla-period-label'
-              label={t('period')}
-              value={settings.sla_period ?? 'month'}
-              onChange={e => onChange({ sla_period: e.target.value as SlaPeriod })}
-              sx={SMALL_SELECT_SX}
-            >
-              {SLA_PERIODS.map(p => <MenuItem key={p} value={p}>{t(`periods.${p}`)}</MenuItem>)}
-            </Select>
-          </FormControl>
+          <Typography variant='caption' color='text.secondary'>{t('warnPercent')}</Typography>
           <NumericTextField
             size='small'
             type='number'
-            label={t('warnPercent')}
             value={settings.sla_budget_warn_percent ?? DEFAULT_SLA_WARN_PERCENT}
             onChange={v => onChange({ sla_budget_warn_percent: v })}
             fallback={DEFAULT_SLA_WARN_PERCENT}
             min={1}
             max={99}
-            sx={{ width: 200 }}
-            slotProps={{ input: { endAdornment: <InputAdornment position='end'>%</InputAdornment> } }}
+            inputProps={{ min: 1, max: 99, 'aria-label': t('warnPercent') }}
+            sx={{ '&&': { m: 0 }, width: 72, '& input': { py: 0.5, px: 1, textAlign: 'right' } }}
           />
+          <Typography variant='caption' color='text.secondary'>%</Typography>
+          <Typography variant='caption' color='text.secondary'>{t('period')}</Typography>
+          <SmallSelect label={t('period')} width={170} value={settings.sla_period ?? 'month'} onChange={v => onChange({ sla_period: v as SlaPeriod })}>
+            {SLA_PERIODS.map(p => <MenuItem key={p} value={p}>{t(`periods.${p}`)}</MenuItem>)}
+          </SmallSelect>
+          {severity}
         </>
       )}
     </Box>
