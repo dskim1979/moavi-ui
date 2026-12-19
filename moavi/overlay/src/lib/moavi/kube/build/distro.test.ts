@@ -82,6 +82,7 @@ describe("RKE2 node settings", () => {
     expect(o).toContain("mv -f kube-vip.tar /var/lib/rancher/rke2/agent/images/kube-vip.tar")
     // 묶음에 Velero 이미지가 있으면 같은 폴더로 (옛 묶음에는 없으므로 있을 때만)
     expect(o).toContain("[ ! -f velero.tar ] || mv -f velero.tar /var/lib/rancher/rke2/agent/images/velero.tar")
+    expect(o).toContain("[ ! -f metallb.tar ] || mv -f metallb.tar /var/lib/rancher/rke2/agent/images/metallb.tar")
     expect(installScript("worker", "", "v1.37.4+k3s1", { offline: true })).toContain("[ ! -f velero.tar ] || mv -f velero.tar /var/lib/rancher/k3s/agent/images/velero.tar")
     expect(o).toContain("INSTALL_RKE2_ARTIFACT_PATH=/var/lib/moavi INSTALL_RKE2_TYPE=server sh /var/lib/moavi/install.sh")
     expect(o).toContain("systemctl enable rke2-server")

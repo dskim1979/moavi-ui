@@ -47,7 +47,7 @@ Proxmox 위에서 돌아가는 쿠버네티스를 MOAVI 한 곳에서 만들고 
 - LoadBalancer 서비스마다 정한 범위에서 주소를 하나씩 준다 (MetalLB, L2). Tanzu 의 로드밸런서(NSX·AVI) 자리.
 - k3s 의 servicelb 는 노드 주소를 함께 써서 서비스마다 주소를 줄 수 없으므로 처음 정할 때 `config.yaml.d/moavi-lb.yaml` 로 끄고 관리 노드를 하나씩 다시 시작한다 (앱은 멈추지 않음).
 - 범위는 노드와 같은 네트워크, 64개까지, 노드·대표 주소·게이트웨이와 겹치지 않아야 하며, 적용하기 전에 첫 관리 노드에서 주소마다 ping 으로 비어 있는지 본다.
-- 인터넷 없이 설치한 클러스터에는 아직 쓸 수 없다 (MetalLB 이미지를 설치 묶음에 넣어야 함).
+- 인터넷 없이 설치한 클러스터: 설치 묶음(kube-offline-bundle.py, 빼려면 --no-metallb)에 MetalLB 차트와 이미지 2개(controller·speaker)를 담는다. 범위를 정하면 MOAVI 에 올린 묶음 중 MetalLB 가 든 가장 새것에서 이미지를 노드마다 보내 containerd 로 바로 불러들이고(이미지 폴더에도 두어 다시 뜰 때 읽음), 묶음의 차트로 설치한다. BGP 부품(frr-k8s)은 끈다 (L2 만 씀, 그 이미지는 묶음에 없음). 외부 주소를 쓰는 클러스터에 노드를 더하면 그 노드에도 이미지를 보낸다. MetalLB 가 든 묶음이 없으면 요청을 받지 않는다.
 
 ## 인터넷이 없는 곳
 - 인터넷이 되는 PC 에서 `moavi/scripts/kube-offline-bundle.py` 로 묶음(k3s·이미지·kube-vip, 공식 해시 확인)을 만들어 화면에서 올린다. 운영체제 이미지는 Proxmox 의 Import 저장소에 따로 올려 둔다.

@@ -9,12 +9,12 @@ import { getConnectionById } from "@/lib/connections/getConnection"
 import { drain } from "../actions"
 import { kube, KubeError, type Kube } from "../client"
 import { getCluster, rememberChart, targetOf } from "../store"
-import { sendBundle } from "./bundle"
+import { bundledMetallbChart, metallbBundle, sendBundle, sendMetallbImages } from "./bundle"
 import { agentScript, backupScript, leaveScript, publicPlan, rejoinScript, restoreScript, s3Script, snapshotScript, stepTo, stopScript } from "./care-plan"
 import { distOf } from "./distro"
 import { DROP, outputs, upgradeScript, type PlanNode } from "./plan"
 import { encDone, encEnableScript, encRotateScript, encState, encStatusScript, hardenScript, restartScript, workerHardenScript } from "./harden"
-import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_RELEASE, lbAddresses, lbObjects, pingScript } from "./lb"
+import { LB_CHART, LB_NS, LB_OFF_SCRIPT, LB_OFFLINE_VALUES, LB_RELEASE, lbAddresses, lbImportScript, lbObjects, pingScript } from "./lb"
 import { removeVm } from "./pve"
 import { runScript, SshError, type SshResult } from "./ssh"
 import { BuildError, clean, saveBuild, sealSecret, secretOf, type Build } from "./store"
@@ -179,13 +179,23 @@ export async function runCare(tenantId: string, id: string, runId: string): Prom
       })
       // 처음 한 번만: 관리 노드마다 servicelb 를 끄고 다시 시작 (하나씩). RKE2 에는 servicelb 가 없음
       if (!b.lb && d.id === "k3s") for (const n of servers) await part(`node:${n.name}`, async () => { await ssh(n, LB_OFF_SCRIPT, 5 * MIN, "lbOff"); await back(n) })
+      // 인터넷 없는 곳: 올려 둔 묶음의 MetalLB 이미지를 노드마다 보내 바로 불러들임
+      const fromBundle = v.offline ? await metallbBundle(tenantId) : null
+      if (v.offline && !fromBundle) throw new BuildError("lbOffline")
+      if (fromBundle) for (const n of v.nodes) await part(`images:${n.name}`, async () => {
+        await ssh(n, `mkdir -p ${DROP} && chmod 700 ${DROP}\n`, MIN, "bundleSend")
+        await sendMetallbImages(tenantId, fromBundle, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
+        await ssh(n, lbImportScript(d), 5 * MIN, "lbImages")
+      })
       await part("metallb", async () => {
         // 필요할 때만 불러옴 (helm 쪽은 무거움)
         const [{ current, upgradeArgs }, { helm }, { chartFile }] = await Promise.all([import("../helm/ops"), import("../helm/run"), import("../helm/source")])
         await kube(k, `/api/v1/namespaces/${LB_NS}?fieldManager=moavi&force=true`, { method: "PATCH", contentType: "application/apply-patch+yaml", body: { apiVersion: "v1", kind: "Namespace", metadata: { name: LB_NS, labels: { "pod-security.kubernetes.io/enforce": "privileged", "moavi.io/managed": "true" } } } })
-        const { data } = await chartFile({ from: "repo", url: LB_CHART.url, chart: LB_CHART.chart, version: LB_CHART.version }).catch(e => { throw new BuildError("lbChart", (e as Error).message) })
+        const data = fromBundle
+          ? await bundledMetallbChart(tenantId, fromBundle).then(x => { if (!x) throw new BuildError("lbOffline"); return x })
+          : (await chartFile({ from: "repo", url: LB_CHART.url, chart: LB_CHART.chart, version: LB_CHART.version }).catch(e => { throw new BuildError("lbChart", (e as Error).message) })).data
         await rememberChart(tenantId, cluster.id, `${LB_NS}/${LB_RELEASE}`, { url: LB_CHART.url, chart: LB_CHART.chart })
-        await helm(k, [...upgradeArgs({ ns: LB_NS, release: LB_RELEASE, upgrade: !!(await current(k, LB_NS, LB_RELEASE)) }), "--wait", "--timeout", "8m", "--history-max", "5", "-o", "json", "--hide-notes"], { chart: data, values: "" }, 10 * MIN).catch(e => { throw new BuildError("lbInstall", (e as Error).message) })
+        await helm(k, [...upgradeArgs({ ns: LB_NS, release: LB_RELEASE, upgrade: !!(await current(k, LB_NS, LB_RELEASE)) }), "--wait", "--timeout", "8m", "--history-max", "5", "-o", "json", "--hide-notes"], { chart: data, values: fromBundle ? LB_OFFLINE_VALUES : "" }, 10 * MIN).catch(e => { throw new BuildError("lbInstall", (e as Error).message) })
       })
       await part("pool", async () => {
         // 막 설치한 MetalLB 의 검사(webhook)가 뜨기까지 조금 걸림

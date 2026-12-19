@@ -24,7 +24,7 @@ function One({ b, canManage, reload }: { b: BuildPublic; canManage: boolean; rel
   const [error, setError] = useState<unknown>(null)
   const [removing, setRemoving] = useState(false)
   const { job } = b
-  const list: [string, string][] = job ? jobParts(job, b.input.nodes, t) : STEP_LIST.slice(0, b.input.purpose ? 3 : undefined).map(([id, ko, en]) => [id, t(ko, en)])
+  const list: [string, string][] = job ? jobParts(job, b.input.nodes, t, !!b.input.offline) : STEP_LIST.slice(0, b.input.purpose ? 3 : undefined).map(([id, ko, en]) => [id, t(ko, en)])
   const at = job ? list.findIndex(([id]) => !job.done.includes(id)) : list.findIndex(([id]) => id === b.step)
   const passed = (id: string, i: number) => (job ? job.done.includes(id) : i < at)
   const stopped = b.status === 'failed' || b.stalled

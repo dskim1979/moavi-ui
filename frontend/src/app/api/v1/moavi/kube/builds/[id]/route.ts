@@ -27,7 +27,7 @@ import { audit } from "@/lib/audit"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { drainPlan } from "@/lib/moavi/kube/actions"
 import { addressProblem, buildFail, mayBuild } from "@/lib/moavi/kube/build/access"
-import { hasBundle, listBundles } from "@/lib/moavi/kube/build/bundle"
+import { hasBundle, listBundles, metallbBundle } from "@/lib/moavi/kube/build/bundle"
 import { liveNodes, snapshotName, upgradeProblem } from "@/lib/moavi/kube/build/care"
 import { backupPlan, choices, listScript, SNAPSHOT, snapshotsDir, snapshotScript, snapshotsOf } from "@/lib/moavi/kube/build/care-plan"
 import { distOf } from "@/lib/moavi/kube/build/distro"
@@ -185,6 +185,8 @@ export async function POST(req: Request, ctx: Ctx) {
       } else if (v.action === "lb") {
         const p = lbProblem(v, b.input)
         if (p) throw new BuildError(p.code, p.detail)
+        // 인터넷 없는 곳: MetalLB 가 든 설치 묶음이 있어야 함
+        if (b.input.offline && !(await metallbBundle(g.tenantId))) throw new BuildError("lbOffline")
         job = { kind: "lb", from: v.from, to: v.to, done: [] }
       } else if (v.action === "harden") {
         job = { kind: "harden", done: [] }

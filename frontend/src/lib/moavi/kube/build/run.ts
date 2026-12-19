@@ -112,7 +112,7 @@ export async function runBuild(tenantId: string, id: string, runId: string): Pro
       const isFirst = n === first
       const config = nodeConfig(n, v.vip, secret.tokens, isFirst ? undefined : first.ip, d)
       const want = isFirst ? (b.version ?? v.version) : b.version!
-      if (v.offline) await sendBundle(tenantId, want, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role, !!v.velero).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
+      if (v.offline) await sendBundle(tenantId, want, { host: n.ip, key: secret.key, hostKey: b.nodes[n.name]?.hostKey }, n.role, !!v.velero, !!b.lb).catch(e => { throw new BuildError(e instanceof BuildError ? e.code : "bundleSend", (e as Error).message, n.name) })
       const r = await must(n, installScript(n.role, config, want, { manifest: isFirst && v.vip ? vipManifest(v.vip) : undefined, mirror: secret.mirror, offline: v.offline, distro: d }), 15 * MIN, "install")
       const version = outputs(r.out, "VERSION")[0]
       if (isFirst) {

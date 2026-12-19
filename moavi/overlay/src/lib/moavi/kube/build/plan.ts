@@ -224,8 +224,13 @@ export const bundleFiles = (d: Dist): readonly string[] => (d.id === "rke2" ? RK
 export const VELERO_IMAGES = "velero.tar"
 export const VELERO_CHART = "velero-chart.tgz"
 export const VELERO_FILES = [VELERO_IMAGES, VELERO_CHART] as const
-const veleroImages = (dir: string) => `[ ! -f ${VELERO_IMAGES} ] || mv -f ${VELERO_IMAGES} ${dir}/agent/images/${VELERO_IMAGES}
-`
+/** MetalLB 이미지(외부 주소)와 차트: 인터넷 없는 클러스터에서 외부 주소를 정할 때 씀 */
+export const METALLB_IMAGES = "metallb.tar"
+export const METALLB_CHART = "metallb-chart.tgz"
+export const METALLB_FILES = [METALLB_IMAGES, METALLB_CHART] as const
+/** 함께 보낸 이미지가 있으면 노드가 뜰 때 읽는 폴더로 */
+const veleroImages = (dir: string) => [VELERO_IMAGES, METALLB_IMAGES].map(f => `[ ! -f ${f} ] || mv -f ${f} ${dir}/agent/images/${f}
+`).join("")
 const place = (vip: boolean) => `cd ${DROP}
 mkdir -p /var/lib/rancher/k3s/agent/images
 install -m 0755 k3s /usr/local/bin/k3s

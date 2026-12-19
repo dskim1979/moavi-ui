@@ -5,7 +5,8 @@
 
 import { z } from "zod"
 
-import { inSubnet, ipNum, type BuildInput } from "./plan"
+import type { Dist } from "./distro"
+import { DROP, inSubnet, ipNum, METALLB_IMAGES, type BuildInput } from "./plan"
 
 export const LB_CHART = { url: "https://metallb.github.io/metallb", chart: "metallb", version: "0.16.2" }
 export const LB_NS = "metallb-system"
@@ -19,9 +20,8 @@ export type LbInput = z.infer<typeof lbInput>
 const text = (n: number) => [24, 16, 8, 0].map(s => (n >>> s) & 255).join(".")
 export const lbAddresses = (v: LbInput): string[] => { const [a, b] = [ipNum(v.from)!, ipNum(v.to)!]; return b < a || b - a >= MAX_LB ? [] : Array.from({ length: b - a + 1 }, (_, i) => text(a + i)) }
 
-/** 고른 범위가 맞는지. 문제가 없으면 null */
-export function lbProblem(v: LbInput, b: Pick<BuildInput, "nodes" | "gateway" | "prefix" | "vip" | "offline">): { code: string; detail?: string } | null {
-  if (b.offline) return { code: "lbOffline" }
+/** 고른 범위가 맞는지. 문제가 없으면 null (인터넷 없는 클러스터는 MetalLB 가 든 묶음이 있는지 따로 봄) */
+export function lbProblem(v: LbInput, b: Pick<BuildInput, "nodes" | "gateway" | "prefix" | "vip">): { code: string; detail?: string } | null {
   const [a, z2] = [ipNum(v.from)!, ipNum(v.to)!]
   if (z2 < a) return { code: "lbOrder" }
   if (z2 - a >= MAX_LB) return { code: "lbTooMany", detail: String(MAX_LB) }
@@ -55,3 +55,16 @@ export const lbObjects = (v: LbInput) => [
   { path: `/apis/metallb.io/v1beta1/namespaces/${LB_NS}/ipaddresspools/moavi-pool`, body: { apiVersion: "metallb.io/v1beta1", kind: "IPAddressPool", metadata: { name: "moavi-pool", namespace: LB_NS, labels: { "moavi.io/managed": "true" } }, spec: { addresses: [`${v.from}-${v.to}`], autoAssign: true } } },
   { path: `/apis/metallb.io/v1beta1/namespaces/${LB_NS}/l2advertisements/moavi-l2`, body: { apiVersion: "metallb.io/v1beta1", kind: "L2Advertisement", metadata: { name: "moavi-l2", namespace: LB_NS, labels: { "moavi.io/managed": "true" } }, spec: { ipAddressPools: ["moavi-pool"] } } },
 ]
+
+/** 인터넷 없는 곳: 묶음의 차트를 씀. BGP 부품(frr-k8s)은 끔 — MOAVI 는 L2 로만 알리고, 그 이미지를 묶음에 담지 않음 */
+export const LB_OFFLINE_VALUES = "frrk8s:\n  enabled: false\n"
+/** 받은 MetalLB 이미지를 바로 불러들임. 노드가 다시 뜰 때도 읽도록 이미지 폴더에 둠 */
+export const lbImportScript = (d: Dist) => {
+  const ctr = d.id === "rke2" ? `${d.data}/bin/ctr --address /run/k3s/containerd/containerd.sock` : `${d.bin} ctr`
+
+  return `set -euo pipefail
+mkdir -p ${d.data}/agent/images
+mv -f ${DROP}/${METALLB_IMAGES} ${d.data}/agent/images/${METALLB_IMAGES}
+${ctr} -n k8s.io images import ${d.data}/agent/images/${METALLB_IMAGES} >&2
+`
+}

@@ -9,7 +9,7 @@ import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } fr
 import path from "node:path"
 
 import { DIST, distOfVersion, type Distro } from "./distro"
-import { ANY_VERSION, bundleFiles, DROP, VELERO_CHART, VELERO_FILES, VELERO_IMAGES, type Role } from "./plan"
+import { ANY_VERSION, bundleFiles, DROP, METALLB_CHART, METALLB_FILES, METALLB_IMAGES, VELERO_CHART, VELERO_FILES, VELERO_IMAGES, type Role } from "./plan"
 import { sendFile, type NodeLogin } from "./ssh"
 import { BuildError } from "./store"
 
@@ -19,8 +19,8 @@ export const CHUNK = 16 * 1024 ** 2
 /** 버전 모양으로 배포판을 앎 (v1.37.4+k3s1 · v1.37.4+rke2r1) */
 const distroOf = (version: string): Distro => distOfVersion(version) ?? "k3s"
 const filesOf = (version: string) => bundleFiles(DIST[distroOf(version)])
-/** velero: 묶음에 든 Velero 차트 버전 (없으면 Velero 없는 묶음) */
-export interface Bundle { version: string; size: number; kubeVip: string; addedAt: string; distro?: Distro; velero?: string }
+/** velero · metallb: 묶음에 든 차트 버전 (없으면 그것이 없는 묶음) */
+export interface Bundle { version: string; size: number; kubeVip: string; addedAt: string; distro?: Distro; velero?: string; metallb?: string }
 interface Kept extends Bundle { sums: Record<string, string> }
 
 const dirOf = (tenantId: string) => {
@@ -89,8 +89,9 @@ export async function finishBundle(tenantId: string, upload: string): Promise<Bu
     let info: any
     try { info = JSON.parse(raw) } catch { throw new BuildError("bundle") }
     if (!ANY_VERSION.test(String(info?.version)) || info.arch !== "amd64" || (info.distro ?? "k3s") !== distroOf(info.version)) throw new BuildError("bundle")
-    // Velero 는 묶음에 있을 때만 (설명에 해시가 둘 다 있어야 함)
-    const files = [...filesOf(info.version), ...(VELERO_FILES.every(n => typeof info.sha256?.[n] === "string") ? VELERO_FILES : [])]
+    // Velero · MetalLB 는 묶음에 있을 때만 (설명에 해시가 둘 다 있어야 함)
+    const has = (names: readonly string[]) => names.every(n => typeof info.sha256?.[n] === "string")
+    const files = [...filesOf(info.version), ...(has(VELERO_FILES) ? VELERO_FILES : []), ...(has(METALLB_FILES) ? METALLB_FILES : [])]
     await untar(file, fresh, files)
     // 링크가 들어 있으면 이 서버의 다른 파일을 노드로 보내게 됨
     for (const n of files) if (!(await lstat(path.join(fresh, n))).isFile()) throw new BuildError("bundle")
@@ -101,8 +102,9 @@ export async function finishBundle(tenantId: string, upload: string): Promise<Bu
       if (sums[n] !== info.sha256?.[n]) throw new BuildError("bundleSum", n)
       size += (await stat(path.join(fresh, n))).size
     }
-    const velero = files.includes(VELERO_CHART) ? String(info.velero?.chart ?? "?").replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 40) : undefined
-    const row: Kept = { version: info.version, size, kubeVip: String(info.kubeVip ?? "").slice(0, 40), addedAt: new Date().toISOString(), sums, ...(velero ? { velero } : {}) }
+    const chartOf = (file: string, x: any) => (files.includes(file) ? String(x?.chart ?? "?").replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 40) : undefined)
+    const [velero, metallb] = [chartOf(VELERO_CHART, info.velero), chartOf(METALLB_CHART, info.metallb)]
+    const row: Kept = { version: info.version, size, kubeVip: String(info.kubeVip ?? "").slice(0, 40), addedAt: new Date().toISOString(), sums, ...(velero ? { velero } : {}), ...(metallb ? { metallb } : {}) }
     await writeFile(path.join(fresh, "kept.json"), JSON.stringify(row), { mode: 0o600 })
     const to = at(tenantId, row.version)
     await rm(to, { recursive: true, force: true })
@@ -113,21 +115,37 @@ export async function finishBundle(tenantId: string, upload: string): Promise<Bu
   } finally { await Promise.all([rm(file, { force: true }), rm(fresh, { recursive: true, force: true })]) }
 }
 
-/** velero: 묶음에 Velero 가 있으면 그 이미지도 보냄 (노드마다: 백업 도우미 node-agent 가 모든 노드에서 돎) */
-export async function sendBundle(tenantId: string, version: string, node: NodeLogin, role: Role, velero = false): Promise<void> {
+/** velero: 묶음에 Velero 가 있으면 그 이미지도 보냄 (노드마다: 백업 도우미 node-agent 가 모든 노드에서 돎)
+ *  metallb: 외부 주소를 쓰는 클러스터에 노드를 더할 때. MetalLB 이미지 (speaker 가 모든 노드에서 돎). 이 묶음에 없으면 다른 묶음에서 */
+export async function sendBundle(tenantId: string, version: string, node: NodeLogin, role: Role, velero = false, metallb = false): Promise<void> {
   const dir = at(tenantId, version)
   const b = await kept(dir).catch(() => { throw new BuildError("bundleMissing", version) })
   for (const n of filesOf(version)) if (n !== "kube-vip.tar" || role === "server") await sendFile(node, path.join(dir, n), `${DROP}/${n}`, b.sums[n])
   if (velero && b.velero && b.sums[VELERO_IMAGES]) await sendFile(node, path.join(dir, VELERO_IMAGES), `${DROP}/${VELERO_IMAGES}`, b.sums[VELERO_IMAGES])
+  if (metallb) { const m = await metallbBundle(tenantId); if (m) await sendMetallbImages(tenantId, m, node) }
 }
 
-/** 묶음에 든 Velero 차트 (해시를 다시 확인). 없으면 null */
-export async function bundledVeleroChart(tenantId: string, version: string): Promise<Buffer | null> {
+/** 묶음에 든 차트 (해시를 다시 확인). 없으면 null */
+async function bundledChart(tenantId: string, version: string, file: string, has: (b: Kept) => boolean): Promise<Buffer | null> {
   const dir = at(tenantId, version)
   const b = await kept(dir).catch(() => null)
-  if (!b?.velero || !b.sums[VELERO_CHART]) return null
-  const data = await readFile(path.join(dir, VELERO_CHART))
-  if (createHash("sha256").update(data as any).digest("hex") !== b.sums[VELERO_CHART]) throw new BuildError("bundleSum", VELERO_CHART)
+  if (!b || !has(b) || !b.sums[file]) return null
+  const data = await readFile(path.join(dir, file))
+  if (createHash("sha256").update(data as any).digest("hex") !== b.sums[file]) throw new BuildError("bundleSum", file)
 
   return data
+}
+export const bundledVeleroChart = (tenantId: string, version: string) => bundledChart(tenantId, version, VELERO_CHART, b => !!b.velero)
+
+/** MetalLB 가 든 묶음 중 가장 새것 (MetalLB 는 쿠버네티스 버전·배포판과 상관없이 같음). 없으면 null */
+export async function metallbBundle(tenantId: string): Promise<string | null> {
+  return (await listBundles(tenantId)).find(b => b.metallb)?.version ?? null
+}
+export const bundledMetallbChart = (tenantId: string, version: string) => bundledChart(tenantId, version, METALLB_CHART, b => !!b.metallb)
+/** MetalLB 이미지를 노드의 받는 폴더로 */
+export async function sendMetallbImages(tenantId: string, version: string, node: NodeLogin): Promise<void> {
+  const dir = at(tenantId, version)
+  const b = await kept(dir).catch(() => { throw new BuildError("bundleMissing", version) })
+  if (!b.metallb || !b.sums[METALLB_IMAGES]) throw new BuildError("lbOffline")
+  await sendFile(node, path.join(dir, METALLB_IMAGES), `${DROP}/${METALLB_IMAGES}`, b.sums[METALLB_IMAGES])
 }

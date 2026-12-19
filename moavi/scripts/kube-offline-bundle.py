@@ -7,6 +7,7 @@
   python3 kube-offline-bundle.py rke2               # RKE2 안정판
   python3 kube-offline-bundle.py v1.37.4+rke2r1     # RKE2 버전을 정해서
   python3 kube-offline-bundle.py rke2 --no-velero   # 백업 도구 Velero 를 빼고
+  python3 kube-offline-bundle.py --no-metallb       # 외부 주소(로드밸런서) MetalLB 를 빼고
 
 받는 것 (amd64):
   - k3s  : 실행 파일·이미지 묶음·설치 스크립트          github.com/k3s-io/k3s (Apache-2.0)
@@ -14,6 +15,8 @@
                                                        github.com/rancher/rke2 (Apache-2.0)
   - kube-vip 이미지                                    ghcr.io/kube-vip/kube-vip (Apache-2.0)
   - Velero 차트와 이미지 2개 (백업, 빼려면 --no-velero)  github.com/vmware-tanzu/velero (Apache-2.0)
+  - MetalLB 차트와 이미지 2개 (외부 주소, 빼려면 --no-metallb)
+                                                       github.com/metallb/metallb (Apache-2.0)
 공식 해시와 비교한 뒤 moavi-<k3s|rke2>-<버전>.tar 하나로 묶습니다. 이 파일을 MOAVI 화면
 (쿠버네티스 > 새로 만들기 > 인터넷이 없는 곳에 설치)에서 올리세요.
 """
@@ -41,10 +44,14 @@ DISTROS = {
 # moavi/overlay/src/lib/moavi/kube/helm/catalog.ts 의 VELERO 와 같아야 함 (차트 버전·이미지)
 VELERO = {"chart": "12.2.6", "images": ("docker.io/velero/velero:v1.18.2", "docker.io/velero/velero-plugin-for-aws:v1.14.5")}
 VELERO_REPO = "https://vmware-tanzu.github.io/helm-charts"
+# moavi/overlay/src/lib/moavi/kube/build/lb.ts 의 LB_CHART 와 같아야 함. BGP 부품(frr-k8s)은 쓰지 않으므로 이미지는 둘
+METALLB = {"chart": "0.16.2", "images": ("quay.io/metallb/controller:v0.16.2", "quay.io/metallb/speaker:v0.16.2")}
+METALLB_REPO = "https://metallb.github.io/metallb"
 # 레지스트리마다: API 주소, 받기 토큰을 주는 곳
 REGISTRIES = {
     "ghcr.io": ("https://ghcr.io/v2", "https://ghcr.io/token?service=ghcr.io&scope=repository:{repo}:pull"),
     "docker.io": ("https://registry-1.docker.io/v2", "https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull"),
+    "quay.io": ("https://quay.io/v2", "https://quay.io/v2/auth?service=quay.io&scope=repository:{repo}:pull"),
 }
 INDEX = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
@@ -150,16 +157,19 @@ def file_sha(path):
     return h.hexdigest()
 
 
-def velero_chart(path):
+def chart(repo, name, want, path):
     """차트 저장소 목록(index.yaml)에 적힌 해시와 비교하며 받음"""
-    index = read(f"{VELERO_REPO}/index.yaml").decode()
-    want = VELERO["chart"]
-    m = re.search(r"\n    digest: ([0-9a-f]{64})\n(?:    .*\n)*?    urls:\n    - (\S*/velero-" + re.escape(want) + r"\.tgz)\n", index)
+    index = read(f"{repo}/index.yaml").decode()
+    m = re.search(r"\n    digest: ([0-9a-f]{64})\n(?:    .*\n)*?    urls:\n    - (\S*/" + re.escape(name) + "-" + re.escape(want) + r"\.tgz)\n", index)
     if not m:
-        raise SystemExit(f"Velero 차트 {want} 를 찾지 못했습니다.")
-    if download(m.group(2), path, f"velero 차트 {want}") != m.group(1):
-        raise SystemExit("Velero 차트: 해시가 다릅니다. 다시 실행하세요.")
+        raise SystemExit(f"{name} 차트 {want} 를 찾지 못했습니다.")
+    if download(m.group(2), path, f"{name} 차트 {want}") != m.group(1):
+        raise SystemExit(f"{name} 차트: 해시가 다릅니다. 다시 실행하세요.")
     return m.group(1)
+
+
+def velero_chart(path):
+    return chart(VELERO_REPO, "velero", VELERO["chart"], path)
 
 
 def plain(info):
@@ -170,8 +180,9 @@ def plain(info):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--no-velero"]
+    args = [a for a in sys.argv[1:] if a not in ("--no-velero", "--no-metallb")]
     with_velero = "--no-velero" not in sys.argv[1:]
+    with_metallb = "--no-metallb" not in sys.argv[1:]
     want = args[0] if args else "stable"
     if want in ("-h", "--help"):
         raise SystemExit(__doc__)
@@ -211,6 +222,11 @@ def main():
             image_tar(VELERO["images"], os.path.join(work, "velero.tar"), work)
             got["velero.tar"] = file_sha(os.path.join(work, "velero.tar"))
             extra["velero"] = {"chart": VELERO["chart"], "images": list(VELERO["images"])}
+        if with_metallb:
+            got["metallb-chart.tgz"] = chart(METALLB_REPO, "metallb", METALLB["chart"], os.path.join(work, "metallb-chart.tgz"))
+            image_tar(METALLB["images"], os.path.join(work, "metallb.tar"), work)
+            got["metallb.tar"] = file_sha(os.path.join(work, "metallb.tar"))
+            extra["metallb"] = {"chart": METALLB["chart"], "images": list(METALLB["images"])}
         with open(os.path.join(work, "bundle.json"), "w") as f:
             json.dump({"version": want, "distro": distro, "arch": "amd64", "kubeVip": KUBE_VIP, **extra, "sha256": got}, f, indent=1)
         with tarfile.open(out + ".part", "w") as t:
