@@ -85,20 +85,20 @@ describe("mergeAiSecretUpdate", () => {
   })
 
   it("keeps the stored key when the field is omitted", () => {
-    const out = mergeAiSecretUpdate({ provider: "anthropic" }, stored)
+    const out = mergeAiSecretUpdate<Record<string, any>>({ provider: "anthropic" }, stored)
     expect(out.openaiKey).toBe(stored.openaiKey)
     expect(openAiSecret(out.anthropicKey)).toBe("legacy-anthropic")
   })
 
   it("seals a new key and clears one sent empty", () => {
-    const out = mergeAiSecretUpdate({ openaiKey: "sk-new", anthropicKey: "" }, stored)
+    const out = mergeAiSecretUpdate<Record<string, any>>({ openaiKey: "sk-new", anthropicKey: "" }, stored)
     expect(isSealedAiSecret(out.openaiKey)).toBe(true)
     expect(openAiSecret(out.openaiKey)).toBe("sk-new")
     expect(out.anthropicKey).toBe("")
   })
 
   it("stores no key when the mask comes back and nothing is stored (inherited row, first save)", () => {
-    const out = mergeAiSecretUpdate({ openaiKey: AI_SECRET_MASK }, null)
+    const out = mergeAiSecretUpdate<Record<string, any>>({ openaiKey: AI_SECRET_MASK }, null)
     expect(out.openaiKey).toBe("")
     expect(out.anthropicKey).toBe("")
   })

@@ -6,7 +6,7 @@ import { prisma as globalPrisma } from "@/lib/db/prisma"
 import { checkPermission, getCurrentRbacInfraScope, PERMISSIONS } from "@/lib/rbac"
 import { listableNodes } from "@/lib/rbac/nodeList"
 import { resolveManagementAddress } from "@/lib/proxmox/resolveManagementIp"
-import { orderedIps, persistNodeIps } from "@/lib/proxmox/nodeIpPersistence"
+import { orderedIps, persistNodeIps, type ManagedHostDb } from "@/lib/proxmox/nodeIpPersistence"
 import { extractHostFromUrl, extractPortFromUrl } from "@/lib/proxmox/urlUtils"
 import { setNodeIps } from "@/lib/cache/nodeIpCache"
 import { getSessionPrisma } from "@/lib/tenant"
@@ -163,7 +163,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   // privilege-filtered interface list never replaces a stored management
   // address, and the response carries the address on file (roadmap#51).
   try {
-    const persisted = await persistNodeIps(hostDb, {
+    // Type-only: TS cannot match the tenant-extended client's model methods to ManagedHostDb.
+    const persisted = await persistNodeIps(hostDb as unknown as ManagedHostDb, {
       connectionId: id,
       ...hostTenant,
       nodes: enrichedNodes

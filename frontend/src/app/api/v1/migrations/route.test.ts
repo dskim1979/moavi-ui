@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   infra: { kind: "provider" } as any,
   prisma: {
     connection: { findUnique: vi.fn() },
-    migrationJob: { create: vi.fn(async () => ({ id: "job-1" })), findFirst: vi.fn(async () => null), findMany: vi.fn(async () => [] as any[]) },
+    migrationJob: { create: vi.fn(async (_args?: any) => ({ id: "job-1" })), findFirst: vi.fn(async (_args?: any) => null), findMany: vi.fn(async () => [] as any[]) },
   },
 }))
 

@@ -25,7 +25,7 @@ vi.mock('@/lib/audit', async () => {
 import { POST } from './route'
 
 // The handler ignores its request, but withAudit() reads it.
-const refresh = () => POST(new Request('http://test/api/v1/templates/catalog/refresh', { method: 'POST' }))
+const refresh = () => (POST as (req: Request) => Promise<Response>)(new Request('http://test/api/v1/templates/catalog/refresh', { method: 'POST' }))
 
 const meta = { source: 'remote', catalogUpdatedAt: '2026-10-01', fetchedAt: 'x', lastCheckedAt: 'y', lastResult: 'updated', lastError: null, url: 'u', autoUpdate: true }
 

@@ -343,11 +343,18 @@ describe('EditDiskDialog — node-backed lists', () => {
 describe('EditDiskDialog — resize in the unit PVE wrote (#1036)', () => {
   afterEach(cleanup)
 
-  const resizeProps = (disk: Record<string, unknown>) => makeProps({
-    disk,
-    onResize: vi.fn().mockResolvedValue(undefined),
-    onMoveStorage: vi.fn().mockResolvedValue(undefined),
-  })
+  const resizeProps = (disk: Record<string, unknown>) => {
+    const onResize = vi.fn().mockResolvedValue(undefined)
+
+    return {
+      ...makeProps({
+        disk,
+        onResize,
+        onMoveStorage: vi.fn().mockResolvedValue(undefined),
+      }),
+      onResize,
+    }
+  }
 
   it('offers no Resize tab on an EFI or TPM disk and keeps Move reachable', async () => {
     const efi = { id: 'efidisk0', size: '528K', storage: 'local-lvm', isEfi: true, rawValue: 'local-lvm:vm-100-disk-1,efitype=4m,size=528K' }

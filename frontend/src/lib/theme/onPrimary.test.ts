@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { deepmerge } from '@mui/utils'
-import { createTheme, lighten, darken, getContrastRatio } from '@mui/material/styles'
+import { createTheme, lighten, darken, getContrastRatio, type ThemeOptions } from '@mui/material/styles'
 
 import defaultCoreTheme from '@core/theme'
 
@@ -111,7 +111,8 @@ describe('theme primary.contrastText', () => {
       cssVariables: { colorSchemeSelector: 'data' }
     }
 
-    return createTheme(deepmerge(defaultCoreTheme({ skin: 'default' }, 'light', 'ltr'), branded))
+    // The core theme lists its shadows as string[]; MUI wants the 25-entry tuple.
+    return createTheme(deepmerge(defaultCoreTheme({ skin: 'default' }, 'light', 'ltr'), branded) as unknown as ThemeOptions)
   }
 
   it.each([...DARK_ENOUGH_FOR_WHITE, ...TOO_LIGHT_FOR_WHITE])(

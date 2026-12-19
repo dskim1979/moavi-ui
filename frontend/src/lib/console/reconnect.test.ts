@@ -9,7 +9,7 @@ async function boot(sessionResponder?: () => Promise<any>) {
   dom = new JSDOM(html, { url: 'http://localhost:3040/novnc/console.html?connId=c1&type=qemu&node=pve2&vmid=100', runScripts: 'outside-only' })
   const w = dom.window
   const consoles: EventTarget[] = []
-  class RFB extends w.EventTarget {
+  class RFB extends (w.EventTarget as typeof EventTarget) {
     constructor() { super(); consoles.push(this as any) }
     disconnect() { this.dispatchEvent(new w.CustomEvent('disconnect', { detail: {} })) }
   }
@@ -19,7 +19,7 @@ async function boot(sessionResponder?: () => Promise<any>) {
     : sessionResponder ? sessionResponder() : { ok: false, status: 500, text: async () => 'primary unavailable' })
   Object.assign(w, { fetch, setTimeout, clearTimeout })
   await new Promise(resolve => w.addEventListener('load', resolve))
-  const script = Array.from(w.document.scripts).find(s => s.textContent?.includes('function loadNoVNC'))!.textContent!
+  const script = Array.from<HTMLScriptElement>(w.document.scripts).find(s => s.textContent?.includes('function loadNoVNC'))!.textContent!
   w.eval(script)
   await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
   return { w, fetch, consoles, attempts: () => fetch.mock.calls.filter(([url]) => url.endsWith('/console')).length }

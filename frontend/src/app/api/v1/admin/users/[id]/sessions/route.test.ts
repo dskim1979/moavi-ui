@@ -46,7 +46,7 @@ const {
   revokeAllSessionsMock: vi.fn(),
   userFindUniqueMock: vi.fn(),
   userTenantFindUniqueMock: vi.fn(),
-  auditMock: vi.fn(async () => "audit-id"),
+  auditMock: vi.fn(async (..._a: any[]) => "audit-id"),
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: getServerSessionMock }))

@@ -68,7 +68,7 @@ const fullRow = {
 
 const txModel = () => ({
   create: vi.fn(async () => ({})), createMany: vi.fn(async () => ({})),
-  update: vi.fn(async () => ({})), upsert: vi.fn(async () => ({})),
+  update: vi.fn(async (_args?: any) => ({})), upsert: vi.fn(async () => ({})),
   delete: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})),
   findMany: vi.fn(async () => []),
 })

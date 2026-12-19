@@ -18,7 +18,7 @@ const older = { ...newer, id: 'ds/vm/101/100', backupTime: 100, backupTimeIso: '
 const base = {
   open: true, onClose: vi.fn(), points: [newer, older], onSelectPoint: vi.fn(), tab: 0, onTabChange: vi.fn(),
   showExplorer: true, explorer: <div>explorer-panel</div>, vdc: null, typeChip: null,
-  onRestore: vi.fn(), onVerify: vi.fn(), verifying: false, onDelete: vi.fn(), deleting: false, deleteAwaitingConfirm: false,
+  onRestore: vi.fn(), onTestRestore: vi.fn(), onVerify: vi.fn(), verifying: false, onDelete: vi.fn(), deleting: false, deleteAwaitingConfirm: false,
   timeAgo: () => 'ago', t: (key: string) => key, locale: 'en',
 }
 

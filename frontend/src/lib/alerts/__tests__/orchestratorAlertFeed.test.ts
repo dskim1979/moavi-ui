@@ -83,8 +83,9 @@ describe('fetchOrchestratorAlerts', () => {
 })
 
 describe('dedupeOrchestratorAlerts', () => {
-  const fp = (a: { fp: string }) => a.fp
-  const status = (a: { status: string }) => a.status
+  type Row = { fp: string; status: string; last_seen_at?: string }
+  const fp = (a: Row) => a.fp
+  const status = (a: Row) => a.status
 
   it('keeps the most recent row per fingerprint', () => {
     const rows = [

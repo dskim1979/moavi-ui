@@ -25,6 +25,17 @@ function makeConfig(mapping: Record<string, string>, defaultRole = 'role_viewer'
     groupMappingStrategy: 'first_match',
     showLocalLogin: true,
     forceSsoRedirect: false,
+    id: 'default',
+    tenantId: 'default',
+    requireVerifiedEmail: false,
+    idpVerifiesEmail: false,
+    requireGroup: false,
+    proxyUrl: null,
+    proxyUsername: null,
+    proxyPassword: null,
+    proxyBypass: null,
+    allowedDomains: [],
+    strictUrls: false,
   }
 }
 
