@@ -21,6 +21,7 @@ const MoaviHvWidget = dynamic(() => import('./widgets/MoaviHvWidget'), { ssr: fa
 const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI
 const MoaviHardwareWidget = dynamic(() => import('./widgets/MoaviHardwareWidget'), { ssr: false }) // MOAVI
 const MoaviVmHealthWidget = dynamic(() => import('./widgets/MoaviVmHealthWidget'), { ssr: false }) // MOAVI
+const MoaviMapWidget = dynamic(() => import('./widgets/MoaviMapWidget'), { ssr: false }) // MOAVI
 const StorageLatencyWidget = dynamic(() => import('./widgets/StorageLatencyWidget'), { ssr: false })
 
 // Nouveaux widgets
@@ -67,6 +68,19 @@ const GpuCapacityWidget = dynamic(() => import('./widgets/GpuCapacityWidget'), {
 const ThemeLogoWidget = dynamic(() => import('./widgets/ThemeLogoWidget'), { ssr: false })
 
 export const WIDGET_REGISTRY = {
+  // MOAVI: 데이터센터 지도 (센터 상태 · DR 복제 · 센터 사이 패킷 움직임)
+  'moavi-map': {
+    type: 'moavi-map',
+    name: 'Data Center Map',
+    description: 'Data centers on the MOAVI map: status, usage, DR replication and links between sites',
+    icon: 'ri-map-2-line',
+    category: 'monitoring',
+    defaultSize: { w: 8, h: 10 },
+    minSize: { w: 4, h: 6 },
+    maxSize: { w: 12, h: 40 },
+    requiresInfraScope: true,
+    component: MoaviMapWidget,
+  },
   // MOAVI: VM 상태 현황 (관리자 종료·예기치 않은 종료·응답 없음·점검 중)
   'moavi-vm-health': {
     type: 'moavi-vm-health',

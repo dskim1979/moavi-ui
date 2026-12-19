@@ -726,6 +726,7 @@
       "other": "Autres"
     },
     "widgetNames": {
+      "moaviMap": "Carte des datacenters",
       "kpiClusters": "Clusters / Nodes",
       "kpiVms": "VMs en cours",
       "kpiLxc": "LXC en cours",
@@ -4412,8 +4413,13 @@
     },
     "basemap": {
       "title": "Fond de carte",
-      "desc": "Source des tuiles pour la vue topologie géographique et les cartes de datacenters.",
-      "provider": "Source des tuiles",
+      "desc": "Fond de la carte topologique et de la carte des datacenters. La carte MOAVI fonctionne sans internet.",
+      "provider": "Type de carte",
+      "providerMoavi": "Carte MOAVI (sans internet)",
+      "providerVworld": "VWorld, Corée (clé requise)",
+      "vworldKey": "Clé VWorld",
+      "vworldKeyHelp": "Clé gratuite de vworld.kr. Enregistrez l'adresse de ce site lors de la demande.",
+      "vworldKeyInvalid": "Ce n'est pas une clé VWorld.",
       "providerOsm": "OpenStreetMap (sans clé API)",
       "providerCustom": "Serveur de tuiles personnalisé",
       "lightUrl": "URL des tuiles, thème clair",

@@ -27,9 +27,9 @@ const conn = (id: string, name: string, locationLabel: string | null) => ({
 }) as unknown as InventoryCluster
 
 async function markers(connections: InventoryCluster[]) {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: {}, canEdit: false }), { status: 200 })))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { provider: 'osm' }, canEdit: false }), { status: 200 })))
   renderWithProviders(
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
       <ThemeProvider theme={createTheme()}>
         <GeoMapInner connections={connections} onSelectCluster={vi.fn()} />
       </ThemeProvider>

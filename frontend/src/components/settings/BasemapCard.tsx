@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 
 import { SettingRow, SmallSelect, TextRow } from '@/components/moavi/SettingLayout'
 import { useBasemapSettings } from '@/hooks/useBasemapSettings'
-import { isTileTemplate, type BasemapProvider, type BasemapSettings } from '@/lib/map/basemap'
+import { isTileTemplate, isVworldKey, type BasemapProvider, type BasemapSettings } from '@/lib/map/basemap'
 
 interface SaveResult {
   ok: boolean
@@ -33,7 +33,8 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
 
   const lightUrlInvalid = form.provider === 'custom' && form.lightUrl.length > 0 && !isTileTemplate(form.lightUrl)
   const darkUrlInvalid = form.provider === 'custom' && form.darkUrl.length > 0 && !isTileTemplate(form.darkUrl)
-  const incomplete = form.provider === 'custom' && !isTileTemplate(form.lightUrl)
+  const keyInvalid = form.vworldKey.trim().length > 0 && !isVworldKey(form.vworldKey.trim())
+  const incomplete = (form.provider === 'custom' && !isTileTemplate(form.lightUrl)) || (form.provider === 'vworld' && !isVworldKey(form.vworldKey.trim()))
 
   const handleSave = async () => {
     setSaving(true)
@@ -42,7 +43,8 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
       const res = await fetch('/api/v1/settings/map', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        // A key half typed under another provider must not block the save.
+        body: JSON.stringify(keyInvalid ? { ...form, vworldKey: initial.vworldKey } : form),
       })
 
       if (!res.ok) {
@@ -67,6 +69,8 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
       <SettingRow label={t('settings.basemap.title')} help={t('settings.basemap.desc')}>
         <SmallSelect label={t('settings.basemap.provider')} width={300} value={form.provider} disabled={!canEdit}
           onChange={v => setForm(f => ({ ...f, provider: v as BasemapProvider }))}>
+          <MenuItem value='moavi'>{t('settings.basemap.providerMoavi')}</MenuItem>
+          <MenuItem value='vworld'>{t('settings.basemap.providerVworld')}</MenuItem>
           <MenuItem value='osm'>{t('settings.basemap.providerOsm')}</MenuItem>
           <MenuItem value='custom'>{t('settings.basemap.providerCustom')}</MenuItem>
         </SmallSelect>
@@ -80,6 +84,12 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
           {t('common.save')}
         </Button>
       </SettingRow>
+
+      {form.provider === 'vworld' && (
+        <TextRow label={t('settings.basemap.vworldKey')} help={t('settings.basemap.vworldKeyHelp')}
+          value={form.vworldKey} disabled={!canEdit} error={keyInvalid} errorText={keyInvalid ? t('settings.basemap.vworldKeyInvalid') : undefined}
+          onChange={v => setForm(f => ({ ...f, vworldKey: v }))} />
+      )}
 
       {form.provider === 'custom' && (
         <>
@@ -100,7 +110,7 @@ function BasemapForm({ initial, canEdit, onSaved, refresh }: BasemapFormProps) {
 /**
  * Instance-wide basemap picker (issue #960).
  *
- * The default, OpenStreetMap, needs no account. 'custom' is what an operator
+ * The default, MOAVI's own map, needs no internet. OpenStreetMap needs no account, 'vworld' the customer's key. 'custom' is what an operator
  * uses to plug a provider they hold a key for, or a tile server of their own
  * on a site with no route to the internet. Rows of the Appearance tab's data section.
  */
@@ -124,7 +134,7 @@ export default function BasemapCard() {
       )}
 
       <BasemapForm
-        key={`${settings.provider}|${settings.lightUrl}|${settings.darkUrl}|${settings.attribution}`}
+        key={`${settings.provider}|${settings.lightUrl}|${settings.darkUrl}|${settings.attribution}|${settings.vworldKey}`}
         initial={settings}
         canEdit={canEdit && !isLoading}
         onSaved={setResult}

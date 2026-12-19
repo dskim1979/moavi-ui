@@ -726,6 +726,7 @@
       "other": "Other"
     },
     "widgetNames": {
+      "moaviMap": "Data Center Map",
       "moaviHv": "Hypervisors",
       "moaviDr": "VMware → Proxmox DR",
       "moaviVmHealth": "VM Status",
@@ -4422,8 +4423,13 @@
     },
     "basemap": {
       "title": "Map basemap",
-      "desc": "Tile source for the geographic topology view and the datacenter maps.",
-      "provider": "Tile source",
+      "desc": "Background of the topology map and the data center map. The MOAVI map works without internet.",
+      "provider": "Map type",
+      "providerMoavi": "MOAVI map (no internet needed)",
+      "providerVworld": "VWorld, Korea (key needed)",
+      "vworldKey": "VWorld key",
+      "vworldKeyHelp": "Free key from vworld.kr. Register the address of this site when you request it.",
+      "vworldKeyInvalid": "This is not a VWorld key.",
       "providerOsm": "OpenStreetMap (no API key)",
       "providerCustom": "Custom tile server",
       "lightUrl": "Tile URL, light theme",

@@ -718,6 +718,7 @@
       "other": "Sonstiges"
     },
     "widgetNames": {
+      "moaviMap": "Rechenzentrumskarte",
       "kpiClusters": "Cluster / Nodes",
       "kpiVms": "Laufende VMs",
       "kpiLxc": "Laufende LXC",
@@ -4401,8 +4402,13 @@
     },
     "basemap": {
       "title": "Kartenhintergrund",
-      "desc": "Kachelquelle für die geografische Topologieansicht und die Rechenzentrumskarten.",
-      "provider": "Kachelquelle",
+      "desc": "Hintergrund der Topologiekarte und der Rechenzentrumskarte. Die MOAVI-Karte funktioniert ohne Internet.",
+      "provider": "Kartentyp",
+      "providerMoavi": "MOAVI-Karte (ohne Internet)",
+      "providerVworld": "VWorld, Korea (Schlüssel nötig)",
+      "vworldKey": "VWorld-Schlüssel",
+      "vworldKeyHelp": "Kostenloser Schlüssel von vworld.kr. Bei der Anforderung die Adresse dieser Site angeben.",
+      "vworldKeyInvalid": "Das ist kein VWorld-Schlüssel.",
       "providerOsm": "OpenStreetMap (ohne API-Schlüssel)",
       "providerCustom": "Eigener Kachelserver",
       "lightUrl": "Kachel-URL, helles Design",

@@ -6,7 +6,7 @@ import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth/config'
 import { getSetting, setSetting } from '@/lib/db/settings'
-import { isTileTemplate, normalizeBasemapSettings, type BasemapSettings } from '@/lib/map/basemap'
+import { isTileTemplate, isVworldKey, normalizeBasemapSettings, type BasemapSettings } from '@/lib/map/basemap'
 import { MAX_ATTRIBUTION_LENGTH } from '@/lib/map/attribution'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
 import { getCurrentTenantId } from '@/lib/tenant'
@@ -77,6 +77,13 @@ async function handlePut(request: Request) {
       if (settings.darkUrl && !isTileTemplate(settings.darkUrl)) {
         return NextResponse.json({ error: 'The dark tile URL must contain {z}, {x} and {y}' }, { status: 400 })
       }
+    }
+
+    if (settings.vworldKey && !isVworldKey(settings.vworldKey)) {
+      return NextResponse.json({ error: 'The VWorld key is not valid' }, { status: 400 })
+    }
+    if (settings.provider === 'vworld' && !settings.vworldKey) {
+      return NextResponse.json({ error: 'A VWorld key is required' }, { status: 400 })
     }
 
     const tenantId = await getCurrentTenantId()

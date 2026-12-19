@@ -980,7 +980,7 @@ function vnetIpam(vdcId: string, v: any) {
 }
 
 // 지도 배경(토폴로지 지도·vDC 데이터센터 지도): 웹서버에 브이월드 키가 있으면 한국 지도(국토교통부 브이월드)
-//  MOAVI_DEMO_VWORLD_KEY — 데모 서버의 .env 에만 둠 (저장소·이미지에 넣지 않음). 없으면 기본(OpenStreetMap)
+//  MOAVI_DEMO_VWORLD_KEY — 데모 서버의 .env 에만 둠 (저장소·이미지에 넣지 않음). 없으면 기본(MOAVI 지도)
 //  브이월드 WMTS: Base(기본)·midnight(어두운 지도), 국내 영역·확대 6~19 단계
 function mapSettings() {
   const key = String(process.env.MOAVI_DEMO_VWORLD_KEY || '').trim()

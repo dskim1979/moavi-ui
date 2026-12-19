@@ -1,17 +1,18 @@
 'use client'
 
-import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
-import { useEffect } from 'react'
+import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
+import { useEffect, useMemo, useState } from 'react'
 
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 
 import 'leaflet/dist/leaflet.css'
 
-import { Box, Stack, Typography, useTheme } from '@mui/material'
+import { Box, IconButton, Stack, Typography, useTheme } from '@mui/material'
 
 import { useBasemapSettings } from '@/hooks/useBasemapSettings'
-import { DARK_TILE_FILTER, MAP_UNAVAILABLE_OFFLINE, resolveBasemap } from '@/lib/map/basemap'
+import MoaviGeoMap, { type MapSite } from '@/components/moavi/map/MoaviGeoMap'
+import { DARK_TILE_FILTER, MAP_UNAVAILABLE_OFFLINE, resolveBasemap, usesMoaviMap } from '@/lib/map/basemap'
 import { countryFlagUrl } from '@/lib/utils/countries'
 import { CountryFlag } from '@/components/ui/CountryFlag'
 import { useLicense } from '@/contexts/LicenseContext'
@@ -103,11 +104,86 @@ function FitBounds({ positions }: { positions: [number, number][] }) {
   return null
 }
 
+/** Geo and capacity of one datacenter: what the tenant may know of it. */
+function DcDetails({ dc }: { dc: DcEntry }) {
+  return (
+    <Stack spacing={0.5} sx={{ minWidth: 220 }}>
+      <Stack direction="row" alignItems="center" spacing={0.75}>
+        {dc.country && <CountryFlag code={dc.country} size={20} />}
+        <Typography variant="subtitle2" fontWeight={700}>{dc.name}</Typography>
+      </Stack>
+      {dc.locationLabel && (
+        <Typography variant="caption" color="text.secondary">{dc.locationLabel}</Typography>
+      )}
+      <Stack direction="row" spacing={2} sx={{ mt: 0.5 }}>
+        <Box>
+          <Typography variant="caption" color="text.secondary"><MT>VMs running</MT></Typography>
+          <Typography variant="body2" fontWeight={600}>
+            {dc.runningVmCount}/{dc.vmCount}
+          </Typography>
+        </Box>
+        {dc.country && (
+          <Box>
+            <Typography variant="caption" color="text.secondary"><MT>Region</MT></Typography>
+            <Typography variant="body2" fontWeight={600}>{dc.country.toUpperCase()}</Typography>
+          </Box>
+        )}
+      </Stack>
+
+      {dc.comment && (
+        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
+          {dc.comment}
+        </Typography>
+      )}
+    </Stack>
+  )
+}
+
 interface Props {
   datacenters: DcEntry[]
 }
 
-export default function MyDatacentersMapInner({ datacenters }: Props) {
+const TONES = { online: 'ok', degraded: 'warn', offline: 'off' } as const
+
+/** MOAVI's own map: no tile and no flag image is asked from an outside server. */
+function MoaviDatacentersMap({ datacenters }: Props) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const sites = useMemo<MapSite[]>(() => datacenters
+    .filter(d => d.latitude != null && d.longitude != null)
+    .map(d => ({
+      id: d.id, name: d.name, lat: d.latitude!, lng: d.longitude!, tone: TONES[d.status], vms: d.vmCount,
+      note: `VM ${d.runningVmCount}/${d.vmCount}`, sub: d.locationLabel || undefined,
+    })), [datacenters])
+  const open = datacenters.find(d => d.id === openId)
+
+  return (
+    <Box sx={{ height: 320, borderRadius: 1, overflow: 'hidden' }}>
+      <MoaviGeoMap sites={sites} selectedId={openId} wheelZoom={false} minHeight={320} onSelect={id => setOpenId(v => (v === id ? null : id))}>
+        {open && (
+          <Box onPointerDown={e => e.stopPropagation()} sx={{ position: 'absolute', top: 8, right: 8, zIndex: 4, p: 2.5, pr: 8, cursor: 'default', bgcolor: 'background.paper', color: 'text.primary', border: 1, borderColor: 'divider', borderRadius: 1, boxShadow: 3 }}>
+            <DcDetails dc={open} />
+            <IconButton size="small" aria-label={mt('Close')} onClick={() => setOpenId(null)} sx={{ position: 'absolute', top: 4, right: 4 }}>
+              <i className="ri-close-line" style={{ fontSize: 16 }} />
+            </IconButton>
+          </Box>
+        )}
+      </MoaviGeoMap>
+    </Box>
+  )
+}
+
+/** MOAVI's own map, or the tile map the operator picked in Settings > Appearance. */
+export default function MyDatacentersMapInner(props: Props) {
+  const { settings, ready } = useBasemapSettings()
+
+  // Not drawn until the choice is known: the other map would flash first.
+  if (!ready) return <Box sx={{ height: 320 }} />
+  if (usesMoaviMap(settings) && props.datacenters.some(d => d.latitude != null && d.longitude != null)) return <MoaviDatacentersMap {...props} />
+
+  return <TileDatacentersMap {...props} />
+}
+
+function TileDatacentersMap({ datacenters }: Props) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { settings } = useBasemapSettings()
@@ -129,7 +205,7 @@ export default function MyDatacentersMapInner({ datacenters }: Props) {
       <Box sx={{ height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 1, opacity: 0.6 }}>
         <i className="ri-map-2-line" style={{ fontSize: 32 }} />
         <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', px: 2 }}>
-          {MAP_UNAVAILABLE_OFFLINE}
+          <MT>{MAP_UNAVAILABLE_OFFLINE}</MT>
         </Typography>
       </Box>
     )
@@ -187,7 +263,7 @@ export default function MyDatacentersMapInner({ datacenters }: Props) {
         zoomControl
         scrollWheelZoom={false}
       >
-        <TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} />
+        <TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} {...basemap.nativeZoom} />
         <FitBounds positions={positions} />
         {datacenters
           .filter(d => d.latitude != null && d.longitude != null)
@@ -206,35 +282,7 @@ export default function MyDatacentersMapInner({ datacenters }: Props) {
                 {/* Tenant-facing popup: geo + capacity only. Nodes are an
                     implementation detail of the provider — abstracted out
                     of /my-vdc by design. */}
-                <Stack spacing={0.5} sx={{ minWidth: 220 }}>
-                  <Stack direction="row" alignItems="center" spacing={0.75}>
-                    {dc.country && <CountryFlag code={dc.country} size={20} />}
-                    <Typography variant="subtitle2" fontWeight={700}>{dc.name}</Typography>
-                  </Stack>
-                  {dc.locationLabel && (
-                    <Typography variant="caption" color="text.secondary">{dc.locationLabel}</Typography>
-                  )}
-                  <Stack direction="row" spacing={2} sx={{ mt: 0.5 }}>
-                    <Box>
-                      <Typography variant="caption" color="text.secondary"><MT>VMs running</MT></Typography>
-                      <Typography variant="body2" fontWeight={600}>
-                        {dc.runningVmCount}/{dc.vmCount}
-                      </Typography>
-                    </Box>
-                    {dc.country && (
-                      <Box>
-                        <Typography variant="caption" color="text.secondary"><MT>Region</MT></Typography>
-                        <Typography variant="body2" fontWeight={600}>{dc.country.toUpperCase()}</Typography>
-                      </Box>
-                    )}
-                  </Stack>
-
-                  {dc.comment && (
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
-                      {dc.comment}
-                    </Typography>
-                  )}
-                </Stack>
+                <DcDetails dc={dc} />
               </Popup>
             </Marker>
           ))}
