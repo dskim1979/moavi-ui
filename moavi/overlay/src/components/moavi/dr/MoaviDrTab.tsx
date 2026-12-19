@@ -593,7 +593,7 @@ function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolea
   )
 }
 
-function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClose, onDone, L }: { open: boolean; group: Group | null; groups?: Group[]; preset?: string[]; replicas: Replica[]; taken: Set<string>; onClose: () => void; onDone: () => void; L: L }) {
+function GroupDialog({ open, group, groups = [], preset, startStep, replicas, taken, onClose, onDone, L }: { open: boolean; group: Group | null; groups?: Group[]; preset?: string[]; startStep?: number; replicas: Replica[]; taken: Set<string>; onClose: () => void; onDone: () => void; L: L }) {
   const toast = useToast()
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'
   const [name, setName] = useState('')
@@ -624,13 +624,13 @@ function GroupDialog({ open, group, groups = [], preset, replicas, taken, onClos
     setTestNet(group?.testNetwork ?? { mode: 'down' }); setTestKeep(group ? group.testKeepHours : 8)
     setPolicy(group?.policy ?? { ...DEFAULT_POLICY, replicaSchedule: { kind: 'daily', times: ['02:00'], tz } }); setCopyStorage(group?.copyStorage ?? ''); setCopiedFrom(null)
     setDrill(group?.drill?.schedule ? group.drill : { enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: group?.drill?.network ?? { mode: 'down' }, keepMinutes: group?.drill?.keepMinutes ?? 0, bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10, useIdentity: group?.drill?.useIdentity ?? true })
-    setOpenId(null); setBusy(false); setStep(group ? 4 : 0)
+    setOpenId(null); setBusy(false); setStep(startStep ?? (group ? 4 : 0))
     const pol: any = group?.policy ?? {}
     setFailMap(Object.fromEntries((pol.networkMap ?? []).map((r: any) => [r.source, { bridge: r.bridge, vlan: r.vlanTag ?? null }])))
     const tn: any = group?.testNetwork
     setTestMap(tn?.mode === 'map' ? Object.fromEntries((tn.map ?? []).map((r: any) => [r.source, { mode: r.mode, bridge: r.bridge ?? '', vlan: r.vlan ?? null }])) : {})
     setIpRules(pol.ipRules ?? [])
-  }, [open, group, preset, tz])
+  }, [open, group, preset, startStep, tz])
   const ids = members.map(m => m.jobId)
   const { data: pfData, isLoading: pfLoading, mutate: pfReload } = useSWR<{ data: { members: Preflight[]; bridges: string[] } }>(open && ids.length && step >= 1 ? `${API}?preflight=${encodeURIComponent(ids.join(','))}` : null, fetcher, { revalidateOnFocus: false })
   const pf = pfData?.data
@@ -1458,7 +1458,7 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
 export type DrView = 'dashboard' | 'jobs' | 'points' | 'plans' | 'emergency' | 'simulation' | 'all'
 
 /** 사이트 복구의 'VMware → Proxmox DR' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
-export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: DrView; newJobSignal?: number }) {
+export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSignal = 0 }: { view?: DrView; newJobSignal?: number; newPlanSignal?: number }) {
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const J: JL = useLocale() !== 'en' ? JT.ko : JT.en
   const [q, setQ] = useState('')
@@ -1470,7 +1470,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: 
   // 복사 중인 VM 이 있으면 5초마다 (진행률·속도), 아니면 15초
   const { data, error, isLoading, mutate } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, { refreshInterval: d => (d?.data?.replicas?.some(r => r.transfer) ? 5000 : 15_000) })
   const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
-  const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[] }>({ open: false, group: null })
+  const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[]; startStep?: number }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
   // 위쪽 '+ 복제 작업 생성' (사이트 복구 머리의 버튼) — 누를 때마다 숫자가 늘어 새 작업 창을 엶
   //  이 화면이 다시 그려질 때(다른 묶음에 갔다 오면) 이미 지난 숫자로는 열지 않음: 그려진 뒤에 늘어난 것만
@@ -1480,6 +1480,14 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: 
     seenNewJob.current = newJobSignal
     setGroupEdit({ open: true, group: null })
   }, [newJobSignal])
+  // 위쪽 '+ 복구 계획 생성' — 복구 계획은 복제 작업 안에 있으므로 작업을 고르면 그 작업의 'VM · 순서' 단계부터 (Proxmox 쪽 버튼과 같은 자리)
+  const [planPick, setPlanPick] = useState(false)
+  const seenNewPlan = useRef(newPlanSignal)
+  useEffect(() => {
+    if (newPlanSignal === seenNewPlan.current) return
+    seenNewPlan.current = newPlanSignal
+    setPlanPick(true)
+  }, [newPlanSignal])
   const [promote, setPromote] = useState<Test | null>(null)
   const [report, setReport] = useState<string | null>(null)
   const [logOf, setLogOf] = useState<string | null>(null)
@@ -1690,7 +1698,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: 
                       <TableCell>{g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} /> : '—'}</TableCell>
                       <TableCell>
                         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          <Button size='small' disabled={disabled} startIcon={<i className='ri-edit-line' />} onClick={() => setGroupEdit({ open: true, group: g })}>{L.edit}</Button>
+                          <Button size='small' disabled={disabled} startIcon={<i className='ri-edit-line' />} onClick={() => setGroupEdit({ open: true, group: g, startStep: 0 })} data-testid={`dr-plan-edit-${g.id}`}>{L.edit}</Button>
                           <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
                         </Box>
                       </TableCell>
@@ -1922,7 +1930,33 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0 }: { view?: 
         </Dialog>
       )}
       <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
-      <GroupDialog open={groupEdit.open} group={groupEdit.group} preset={groupEdit.preset} groups={d.groups} replicas={d.replicas.filter(r => r.active)} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
+      {planPick && (
+        <Dialog open onClose={() => setPlanPick(false)} maxWidth='xs' fullWidth data-testid='dr-plan-pick'>
+          <DialogTitle>{ko ? '복구 계획 만들기 — 복제 작업 고르기' : 'New recovery plan — pick a replication job'}</DialogTitle>
+          <DialogContent>
+            <Typography variant='body2' color='text.secondary' sx={{ mb: 1.5 }}>
+              {ko ? '복구 계획(켜는 순서 · 기다리는 시간 · 네트워크 · IP 바꾸기)은 복제 작업마다 하나입니다. 작업을 고르면 그 순서부터 정합니다.' : 'A recovery plan (boot order, delays, network, IP changes) belongs to a replication job. Pick the job to set its order.'}
+            </Typography>
+            {d.groups.length === 0 ? (
+              <Alert severity='info'>{ko ? '복제 작업이 없습니다. 복제 작업을 먼저 만드세요.' : 'There is no replication job yet. Create one first.'}</Alert>
+            ) : (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                {d.groups.map(g => (
+                  <Button key={g.id} variant='outlined' sx={{ justifyContent: 'space-between', textTransform: 'none' }} data-testid={`dr-plan-pick-${g.id}`}
+                    onClick={() => { setPlanPick(false); setGroupEdit({ open: true, group: g, startStep: 0 }) }}>
+                    <span>{g.name}</span><Typography variant='caption' color='text.secondary'>VM {g.members.length}</Typography>
+                  </Button>
+                ))}
+              </Box>
+            )}
+          </DialogContent>
+          <DialogActions>
+            {d.groups.length === 0 && !disabled && <Button onClick={() => { setPlanPick(false); setGroupEdit({ open: true, group: null }) }}>{L.newGroup}</Button>}
+            <Button onClick={() => setPlanPick(false)}>{L.close}</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+      <GroupDialog open={groupEdit.open} group={groupEdit.group} preset={groupEdit.preset} startStep={groupEdit.startStep} groups={d.groups} replicas={d.replicas.filter(r => r.active)} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
       {openJob && (
         <JobDialog g={openJob} names={siteName} J={J} ko={ko} disabled={disabled} onClose={() => setJobOpen(null)} onChanged={() => void mutate()}
           onEdit={() => setGroupEdit({ open: true, group: openJob })} onAddVm={() => setGroupEdit({ open: true, group: openJob })}
