@@ -160,6 +160,8 @@ async function drillMail(group: DrGroup, results: DrillResult[], error: string |
  *  앞 VM 의 켜기가 끝나야(또는 실패) 간격을 두고 다음 VM. 진행은 각 복제 작업의 상태·기록으로 보임
  */
 export type GroupFailoverOptions = {
+  /** 이 VM(복제 작업 id)만 복구 — 없으면 작업의 모든 VM */
+  jobIds?: string[]
   /** 이 시각 이전의 가장 늦은 복구 지점으로 (null = 마지막 복제본) */
   at?: string | null
   /** VM 마다 정해 둔 복구 사이트 IP·호스트 이름을 넣고 켬 */
@@ -176,9 +178,11 @@ export function pointBefore(config: any, at: string | null | undefined): string 
 }
 
 export async function startGroupFailover(group: DrGroup, networkDown: boolean, opts: GroupFailoverOptions = {}): Promise<void> {
+  // VM 별 복구 — jobIds 를 주면 그 VM 만 (순서 · 기다리는 시간은 작업에 정한 그대로)
+  const members = opts.jobIds?.length ? group.members.filter(m => opts.jobIds!.includes(m.jobId)) : group.members
   void runWithBackgroundTenant(group.tenantId, async () => {
     const prisma = getTenantPrisma(group.tenantId)
-    for (const m of group.members) {
+    for (const [i, m] of members.entries()) {
       const job = await prisma.migrationJob.findUnique({ where: { id: m.jobId } })
       const c = (job?.config ?? {}) as Record<string, any>
       if (!job || !hasReplicaCopy(c) || c.replicaFailover || ['completed', 'failed', 'cancelled'].includes(job.status)) continue
@@ -198,7 +202,7 @@ export async function startGroupFailover(group: DrGroup, networkDown: boolean, o
         const j = await prisma.migrationJob.findUnique({ where: { id: m.jobId }, select: { status: true } })
         if (!j || ['completed', 'failed', 'cancelled'].includes(j.status) || Date.now() > until) break
       }
-      if (m.delaySec > 0) await sleep(m.delaySec * 1000)
+      if (m.delaySec > 0 && i < members.length - 1) await sleep(m.delaySec * 1000)
     }
   }).catch(err => console.error('[dr] group failover', group.id, err))
 }

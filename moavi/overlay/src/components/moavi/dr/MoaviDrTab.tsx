@@ -647,7 +647,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const firstTarget = firstRep?.targetConnectionId ? { cluster: firstRep.targetConnectionId, node: firstRep.targetNode, storage: firstRep.targetStorage ?? '' } : null
   const sched = policy.replicaSchedule
   const schedMode: 'none' | 'daily' | 'every' | 'other' = !sched ? 'none' : sched.kind === 'daily' ? 'daily' : sched.kind === 'every' ? 'every' : 'other'
-  const setSchedMode = (m: string) => setPolicy(p => ({ ...p, replicaSchedule: m === 'none' ? null : m === 'daily' ? { kind: 'daily', times: [p.replicaSchedule?.times?.[0] ?? '02:00'], tz } : m === 'every' ? { kind: 'every', hours: p.replicaSchedule?.hours ?? 4 } : p.replicaSchedule }))
+  const setSchedMode = (m: string) => setPolicy(p => ({ ...p, replicaSchedule: m === 'none' ? null : m === 'daily' ? { kind: 'daily', times: [p.replicaSchedule?.times?.[0] ?? '02:00'], tz } : m === 'every' ? { kind: 'every', hours: p.replicaSchedule?.hours ?? 4, tz } : p.replicaSchedule }))
   const copyFrom = (id: string) => {
     const g = groups.find(x => x.id === id); if (!g) return
     setPolicy(g.policy ?? DEFAULT_POLICY); setCopyStorage(g.copyStorage ?? ''); setTestNet(g.testNetwork); setTestKeep(g.testKeepHours)
@@ -895,7 +895,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             </TextField>
             {schedMode === 'daily' && <TextField size='small' type='time' label={L.pTime} value={sched.times[0]} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'daily', times: [e.target.value || '02:00'], tz } }))} sx={{ width: 140 }} InputLabelProps={{ shrink: true }} inputProps={{ 'data-testid': 'dr-policy-time' }} />}
             {schedMode === 'every' && (
-              <TextField select size='small' label={L.pHours} value={sched.hours} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'every', hours: Number(e.target.value) } }))} sx={{ width: 140 }}>
+              <TextField select size='small' label={L.pHours} value={sched.hours} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'every', hours: Number(e.target.value), tz } }))} sx={{ width: 140 }}>
                 {[1, 2, 3, 4, 6, 8, 12, 24].map(h => <MenuItem key={h} value={h}>{h}</MenuItem>)}
               </TextField>
             )}
@@ -1024,21 +1024,35 @@ function groupPoints(g: Group) {
   return [...seen.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
-function FailoverDialog({ group, onClose, onDone, L }: { group: Group | null; onClose: () => void; onDone: () => void; L: L }) {
+function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group | null; onlyJob?: string | null; onClose: () => void; onDone: () => void; L: L }) {
   const toast = useToast()
   const [down, setDown] = useState(true)
   const [confirm, setConfirm] = useState('')
   const [at, setAt] = useState('')
   const [useId, setUseId] = useState(false)
+  // VM 별 복구 — 고른 VM 만 (처음엔 켤 수 있는 VM 모두, 한 VM 만 열면 그 VM 만)
+  const [sel, setSel] = useState<Set<string>>(new Set())
   const ko = useLocale() !== 'en'
-  useEffect(() => { setDown(true); setConfirm(''); setAt(''); setUseId(!!group?.members.some(m => m.identity)) }, [group])
+  const usable = (m: Group['members'][number]) => !!m.replica?.hasCopy && !m.replica?.failover
+  useEffect(() => { setDown(true); setConfirm(''); setAt(''); setUseId(!!group?.members.some(m => m.identity)); setSel(new Set(onlyJob ? [onlyJob] : (group?.members.filter(usable).map(m => m.jobId) ?? []))) }, [group, onlyJob])
   if (!group) return null
+  const all = group.members.filter(usable).length
+  const toggle = (id: string) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   return (
     <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
       <DialogTitle>{L.fTitle(group.name)}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
         <Alert severity='warning'>{L.fLead}</Alert>
-        <Box component='ol' sx={{ m: 0, pl: 3 }}>{group.members.map((m, i) => <li key={m.jobId}><Typography variant='body2'>{m.replica?.name ?? m.jobId}{i < group.members.length - 1 && m.delaySec ? ` → ${m.delaySec}s` : ''}</Typography></li>)}</Box>
+        <Box>
+          <Typography variant='caption' color='text.secondary'>{ko ? `복구할 VM — 고른 VM 만 정한 순서대로 켭니다 (${sel.size}/${all})` : `VMs to recover — only the picked ones, in their order (${sel.size}/${all})`}</Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column' }} data-testid='dr-failover-vms'>
+            {group.members.map((m, i) => (
+              <FormControlLabel key={m.jobId} sx={{ m: 0 }} disabled={!usable(m)}
+                control={<Checkbox size='small' checked={sel.has(m.jobId)} onChange={() => toggle(m.jobId)} inputProps={{ 'data-testid': `dr-failover-vm-${m.jobId}` } as any} />}
+                label={<Typography variant='body2'>{i + 1}. {m.replica?.name ?? m.jobId}{i < group.members.length - 1 && m.delaySec ? ` → ${m.delaySec}s` : ''}{m.replica?.failover ? (ko ? ' · 이미 켬' : ' · already failed over') : !m.replica?.hasCopy ? (ko ? ' · 복제본 없음' : ' · no copy yet') : ''}</Typography>} />
+            ))}
+          </Box>
+        </Box>
         <PointPicker ko={ko} byTime value={at} onChange={setAt} points={groupPoints(group)} />
         {at && <Typography variant='caption' color='text.secondary'>{ko ? 'VM 마다 이 시각 이전의 가장 늦은 복구 지점으로 되돌린 뒤 켭니다. 그보다 새 지점은 지워집니다.' : 'Each VM is rolled back to its latest point at or before this time, then started. Newer points are removed.'}</Typography>}
         <FormControlLabel control={<Checkbox checked={down} onChange={e => setDown(e.target.checked)} />} label={L.fNetDown} />
@@ -1047,9 +1061,9 @@ function FailoverDialog({ group, onClose, onDone, L }: { group: Group | null; on
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button color='error' variant='contained' disabled={confirm !== group.name} onClick={async () => {
-          try { await post({ action: 'failover', groupId: group.id, networkDown: down, confirm, at: at || null, useIdentity: useId }); toast.success(L.done); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)) }
-        }}>{L.run}</Button>
+        <Button color='error' variant='contained' disabled={confirm !== group.name || !sel.size} data-testid='dr-failover-run' onClick={async () => {
+          try { await post({ action: 'failover', groupId: group.id, networkDown: down, confirm, at: at || null, useIdentity: useId, jobIds: group.members.filter(m => sel.has(m.jobId)).map(m => m.jobId) }); toast.success(L.done); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)) }
+        }}>{sel.size && sel.size < all ? (ko ? `${sel.size}대 복구` : `Recover ${sel.size}`) : L.run}</Button>
       </DialogActions>
     </Dialog>
   )
@@ -1472,6 +1486,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
   const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[]; startStep?: number }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
+  const [failoverOnly, setFailoverOnly] = useState<string | null>(null)
   // 위쪽 '+ 복제 작업 생성' (사이트 복구 머리의 버튼) — 누를 때마다 숫자가 늘어 새 작업 창을 엶
   //  이 화면이 다시 그려질 때(다른 묶음에 갔다 오면) 이미 지난 숫자로는 열지 않음: 그려진 뒤에 늘어난 것만
   const seenNewJob = useRef(newJobSignal)
@@ -1727,10 +1742,21 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                     return (
                       <TableRow key={g.id} data-testid={`dr-emergency-${g.id}`}>
                         <TableCell><b>{g.name}</b></TableCell>
-                        <TableCell>{g.members.map(m => m.replica?.name ?? L.goneVm).join(', ')}</TableCell>
+                        <TableCell>
+                          {/* VM 별 복구 — 그 VM 만 고른 채로 같은 창을 엶 */}
+                          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+                            {g.members.map(m => (
+                              <Box key={m.jobId} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Typography variant='body2' sx={{ flex: 1 }}>{m.replica?.name ?? L.goneVm}{m.replica?.failover ? (ko ? ' · 켬' : ' · failed over') : ''}</Typography>
+                                <Button size='small' color='error' sx={{ minWidth: 0, py: 0 }} disabled={disabled || !m.replica?.hasCopy || !!m.replica?.failover}
+                                  onClick={() => { setFailoverOnly(m.jobId); setFailoverGroup(g) }} data-testid={`dr-recover-vm-${m.jobId}`}>{ko ? '이 VM 만' : 'This VM'}</Button>
+                              </Box>
+                            ))}
+                          </Box>
+                        </TableCell>
                         <TableCell>{fmtTime(f.last, ko)}</TableCell>
                         <TableCell><Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={st === 'paused' ? 'outlined' : 'filled'} /></TableCell>
-                        <TableCell><Button size='small' variant='outlined' color='error' disabled={disabled || st === 'failed_over' || !f.rs.some(r => r.hasCopy)} onClick={() => setFailoverGroup(g)} data-testid={`dr-recover-${g.id}`}>{L.recover}</Button></TableCell>
+                        <TableCell><Button size='small' variant='outlined' color='error' disabled={disabled || st === 'failed_over' || !f.rs.some(r => r.hasCopy)} onClick={() => { setFailoverOnly(null); setFailoverGroup(g) }} data-testid={`dr-recover-${g.id}`}>{L.recover}</Button></TableCell>
                       </TableRow>
                     )
                   })}
@@ -1962,7 +1988,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           onEdit={() => setGroupEdit({ open: true, group: openJob })} onAddVm={() => setGroupEdit({ open: true, group: openJob })}
           onDelete={() => setDelGroup(openJob)} onRemoveVm={(jobId, name) => setRemoveMember({ group: openJob, jobId, name })} />
       )}
-      <FailoverDialog group={failoverGroup} onClose={() => setFailoverGroup(null)} onDone={() => void mutate()} L={L} />
+      <FailoverDialog group={failoverGroup} onlyJob={failoverOnly} onClose={() => { setFailoverGroup(null); setFailoverOnly(null) }} onDone={() => void mutate()} L={L} />
       <PromoteDialog test={promote} onClose={() => setPromote(null)} onDone={() => void mutate()} L={L} />
       <ReportDialog drillId={report} onClose={() => setReport(null)} L={L} ko={ko} />
       <LogDialog testId={logOf} onClose={() => setLogOf(null)} L={L} ko={ko} />

@@ -6,7 +6,7 @@
 export type ReplicaSchedule =
   | { kind: 'daily'; times: string[]; tz: string }
   | { kind: 'weekly'; days: number[]; time: string; tz: string } // days: 0=일 … 6=토
-  | { kind: 'every'; hours: number }
+  | { kind: 'every'; hours: number; tz?: string } // 그 시간대 자정부터 N시간 칸 (4시간 → 00·04·08·12·16·20시)
 
 export const DEFAULT_REPLICA_SCHEDULE = (tz: string): ReplicaSchedule => ({ kind: 'daily', times: ['02:00'], tz })
 
@@ -26,7 +26,7 @@ export function parseReplicaSchedule(v: unknown): ReplicaSchedule | null {
   if (s.kind === 'weekly' && Array.isArray(s.days) && s.days.length >= 1 && s.days.every((d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6) && typeof s.time === 'string' && HHMM.test(s.time) && tzOk(s.tz)) {
     return { kind: 'weekly', days: [...new Set<number>(s.days)].sort(), time: s.time, tz: s.tz }
   }
-  if (s.kind === 'every' && Number.isInteger(s.hours) && s.hours >= 1 && s.hours <= 24) return { kind: 'every', hours: s.hours }
+  if (s.kind === 'every' && Number.isInteger(s.hours) && s.hours >= 1 && s.hours <= 24) return { kind: 'every', hours: s.hours, ...(tzOk(s.tz) && { tz: s.tz }) }
   return null
 }
 
@@ -51,18 +51,40 @@ export function zonedInstant(y: number, m: number, d: number, h: number, min: nu
   return t
 }
 
+/** 'N시간마다' 에 시간대가 없던 예전 작업 — 서버(컨테이너)는 UTC 라 한국 시각 기준으로 */
+export const EVERY_DEFAULT_TZ = 'Asia/Seoul'
+
+/** 하루 안의 'N시간마다' 칸 ('00:00', '04:00', …) */
+function everySlots(hours: number): string[] {
+  const out: string[] = []
+  for (let h = 0; h < 24; h += hours) out.push(`${String(h).padStart(2, '0')}:00`)
+  return out
+}
+
+/**
+ * 다시 뜬 뒤 이어 받은 복제가 첫 회차까지 기다릴 시간 (ms). 재시작이 회차를 놓쳤으면 0 (바로 한 번 따라잡음),
+ *  아니면 다음 예약 시각까지 — 재시작할 때마다 복제가 한 번 더 돌지 않게
+ */
+export function replicaResumeWaitMs(s: ReplicaSchedule, last: number | null, now: number): number {
+  if (last === null || !Number.isFinite(last)) return 0
+  const due = nextReplicaRun(s, last)
+  return due <= now ? 0 : due - now
+}
+
 /**
  * from 뒤의 다음 복제 시각 (ms). 'every' 는 지난 복제(last)에서 N시간 뒤 — 지난 복제가 없으면 바로
  */
-export function nextReplicaRun(s: ReplicaSchedule, from: number, last?: number | null): number {
-  if (s.kind === 'every') return Math.max(from, (last ?? from) + s.hours * 3_600_000)
-  const times = s.kind === 'daily' ? s.times : [s.time]
+export function nextReplicaRun(s: ReplicaSchedule, from: number, _last?: number | null): number {
+  // 'N시간마다' 는 시계에 맞춘 칸 — 지난 복제가 늦게 끝나거나 '지금 복제'를 눌러도 다음 시각이 밀리지 않음
+  //  하루를 자정부터 N시간씩 (24 를 나누지 않는 N 은 그날 마지막 칸 뒤 자정에 다시 시작)
+  const times = s.kind === 'every' ? everySlots(s.hours) : s.kind === 'daily' ? s.times : [s.time]
+  const tz = s.kind === 'every' ? (s.tz || EVERY_DEFAULT_TZ) : s.tz
   for (let day = 0; day <= 8; day++) {
-    const lp = localParts(from + day * 86_400_000, s.tz)
+    const lp = localParts(from + day * 86_400_000, tz)
     if (s.kind === 'weekly' && !s.days.includes(lp.wd)) continue
     for (const t of times) {
       const [h, min] = t.split(':').map(Number)
-      const at = zonedInstant(lp.y, lp.m, lp.d, h, min, s.tz)
+      const at = zonedInstant(lp.y, lp.m, lp.d, h, min, tz)
       if (at > from) return at
     }
   }
@@ -74,7 +96,7 @@ const DAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /** '매일 02:00', '매주 월·목 01:30', '4시간마다' */
 export function describeReplicaSchedule(s: ReplicaSchedule, ko = true): string {
-  if (s.kind === 'every') return ko ? `${s.hours}시간마다` : `every ${s.hours} h`
+  if (s.kind === 'every') return ko ? `${s.hours}시간마다 (${everySlots(s.hours).slice(0, 3).join('·')}…)` : `every ${s.hours} h (${everySlots(s.hours).slice(0, 3).join(', ')}…)`
   if (s.kind === 'daily') return ko ? `매일 ${s.times.join(', ')}` : `daily at ${s.times.join(', ')}`
   return ko ? `매주 ${s.days.map(d => DAY_KO[d]).join('·')} ${s.time}` : `weekly ${s.days.map(d => DAY_EN[d]).join(', ')} at ${s.time}`
 }
