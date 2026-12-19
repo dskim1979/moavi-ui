@@ -31,6 +31,11 @@ const any = (xs: string[] | undefined, v: string) => (xs ?? []).includes(v) || (
 /** 쿠버네티스·배포판이 만든 계정인지 (사용자가 바꿀 것이 아님) */
 //  system:masters 는 쿠버네티스가 만든 이름이지만, 사용자가 만든 연결에 들어 있으면 그 자체가 CIS 5.1.7 의 문제
 const builtIn = (s: any) => (/^system:/.test(s.name ?? "") && !(s.kind === "Group" && s.name === "system:masters")) || (s.kind === "ServiceAccount" && SYSTEM_NS.test(s.namespace ?? ""))
+/** 쿠버네티스가 처음부터 만드는 연결(cluster-admin → system:masters 등)과 배포판이 만든 연결 (k3s-·rke2- 이름에 같은 이름의 사용자) */
+const builtInBinding = (b: any) => b.metadata?.labels?.["kubernetes.io/bootstrapping"] === "rbac-defaults" || (b.metadata.name === "cluster-admin" && b.roleRef?.name === "cluster-admin" && !b.metadata.namespace)
+  || (/^(k3s|rke2)-/.test(b.metadata.name) && (b.subjects ?? []).length > 0 && (b.subjects ?? []).every((s: any) => s.kind === "User" && /^(k3s|rke2)-/.test(s.name)))
+/** MOAVI 가 CIS 노드 점검 때 잠깐 쓰는 공간 */
+const MOAVI_NS = /^moavi-cis$/
 const label = (s: any) => (s.kind === "ServiceAccount" ? `${s.namespace ?? ""}/${s.name}` : s.name)
 
 export function rbacCis(d: { clusterRoles: any[]; roles: any[]; clusterBindings: any[]; bindings: any[]; accounts: any[]; pods: any[] }): RbacView {
@@ -40,7 +45,7 @@ export function rbacCis(d: { clusterRoles: any[]; roles: any[]; clusterBindings:
 
   for (const { b, ns } of all) {
     // 쿠버네티스가 만든 연결 (system:…) 은 건너뜀
-    if (/^system:/.test(b.metadata.name) || /^system:/.test(b.roleRef?.name ?? "")) continue
+    if (/^system:/.test(b.metadata.name) || /^system:/.test(b.roleRef?.name ?? "") || builtInBinding(b)) continue
     const role = roleOf(b.roleRef, ns)
     const rules: any[] = role?.rules ?? []
     const via = ns ? `RoleBinding/${ns}/${b.metadata.name}` : `ClusterRoleBinding/${b.metadata.name}`
@@ -63,7 +68,7 @@ export function rbacCis(d: { clusterRoles: any[]; roles: any[]; clusterBindings:
 
   // 5.1.5: 기본 서비스 계정. 토큰이 저절로 붙지 않게 하고(automountServiceAccountToken: false), 권한을 주지 않는 것이 기준
   const boundAccounts = new Set(all.flatMap(({ b }) => (b.subjects ?? []).filter((s: any) => s.kind === "ServiceAccount").map((s: any) => `${s.namespace}/${s.name}`)))
-  const defaults: DefaultAccount[] = d.accounts.filter(a => a.metadata.name === "default" && !SYSTEM_NS.test(a.metadata.namespace)).map(a => {
+  const defaults: DefaultAccount[] = d.accounts.filter(a => a.metadata.name === "default" && !SYSTEM_NS.test(a.metadata.namespace) && !MOAVI_NS.test(a.metadata.namespace)).map(a => {
     const ns = a.metadata.namespace
 
     return { namespace: ns, automount: a.automountServiceAccountToken !== false, bound: boundAccounts.has(`${ns}/default`), pods: d.pods.filter(p => p.metadata.namespace === ns && (p.spec?.serviceAccountName ?? "default") === "default").length }
@@ -75,7 +80,7 @@ export function rbacCis(d: { clusterRoles: any[]; roles: any[]; clusterBindings:
   const seen = new Set<string>()
   for (const p of d.pods) {
     const ns = p.metadata.namespace
-    if (SYSTEM_NS.test(ns) || ["Succeeded", "Failed"].includes(p.status?.phase)) continue
+    if (SYSTEM_NS.test(ns) || MOAVI_NS.test(ns) || ["Succeeded", "Failed"].includes(p.status?.phase)) continue
     const sa = p.spec?.serviceAccountName ?? "default"
     const mounts = p.spec?.automountServiceAccountToken ?? accounts.get(`${ns}/${sa}`)?.automountServiceAccountToken ?? true
     if (!mounts || boundAccounts.has(`${ns}/${sa}`)) continue

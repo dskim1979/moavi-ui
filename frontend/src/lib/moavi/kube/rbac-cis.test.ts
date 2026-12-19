@@ -63,6 +63,22 @@ describe("CIS 5.1", () => {
   it("finds pods that carry a token for an account with no rights, once per workload", () => {
     expect(of("5.1.6")).toEqual(["ServiceAccount web/default @ web/ReplicaSet/web-abc", "ServiceAccount web/api @ web/Pod/api-1"])
   })
+  it("leaves out what Kubernetes, k3s, RKE2 and the MOAVI CIS check made themselves", () => {
+    const w = rbacCis({
+      ...base,
+      clusterBindings: [
+        bind("cluster-admin", cr("cluster-admin"), [{ kind: "Group", name: "system:masters" }]),
+        bind("rke2-cloud-controller-manager", cr("ops"), [{ kind: "User", name: "rke2-cloud-controller-manager" }]),
+        { ...bind("defaults", cr("cluster-admin"), [{ kind: "User", name: "carol" }]), metadata: { name: "defaults", labels: { "kubernetes.io/bootstrapping": "rbac-defaults" } } },
+        bind("rke2-for-dave", cr("ops"), [{ kind: "User", name: "dave" }]),
+      ],
+      bindings: [],
+      accounts: [sa("moavi-cis", "default")],
+      pods: [pod("moavi-cis", "kube-bench-1")],
+    })
+    expect(w.items.map(i => `${i.id} ${i.who}`)).toEqual(["5.1.3 dave", "5.1.4 dave"])
+    expect(w.defaults).toEqual([])
+  })
   it("has nothing to say about an empty cluster", () => {
     expect(rbacCis({ clusterRoles: [], roles: [], clusterBindings: [], bindings: [], accounts: [], pods: [] })).toEqual({ items: [], defaults: [] })
   })
