@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, FormControlLabel, Grid, IconButton, Switch,
-  TextField, Typography,
+  Tab, Tabs, TextField, Typography,
 } from '@mui/material'
 
 import { CardsSkeleton } from '@/components/skeletons'
@@ -341,11 +341,7 @@ function PoliciesTab() {
         </CardContent>
       </Card>
 
-      {/* MOAVI: 접속 허용 IP (따로 저장) */}
-      <AccessIpsCard en={en} />
-      <PeerTlsCard en={en} />{/* 국가용 ③ 외부 서버 인증서 (components/moavi/PeerTlsCard) */}
-
-      {/* Save button */}
+      {/* Save button — 위 정책 카드들만 저장 (아래 탭은 각자 바로 저장) */}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button
           variant="contained"
@@ -357,8 +353,27 @@ function PoliciesTab() {
         </Button>
       </Box>
 
-      {/* ProxCenter v1.4.12: 로그인 정책으로 잠긴 계정·IP (풀기) */}
-      <LoginLockoutsCard />
+      {/* MOAVI: 아래쪽은 탭으로 — 접속 허용 IP · 서버 인증서(국가용 ③) · 잠긴 계정·IP(ProxCenter v1.4.12). 각자 따로 저장 */}
+      <AccessTabs en={en} />
+    </Box>
+  )
+}
+
+function AccessTabs({ en }: { en: boolean }) {
+  const [tab, setTab] = useState(0)
+  const tabs = [
+    { icon: 'ri-computer-line', label: en ? 'Allowed access IPs' : '접속 허용 IP' },
+    { icon: 'ri-shield-check-line', label: en ? 'Server certificates' : '서버 인증서' },
+    { icon: 'ri-lock-line', label: en ? 'Locked accounts · IPs' : '잠긴 계정 · IP' },
+  ]
+  return (
+    <Box data-testid='security-access-tabs'>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} variant='scrollable' scrollButtons='auto' sx={{ mb: 2, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { textTransform: 'none', minHeight: 44 } }}>
+        {tabs.map((x, i) => <Tab key={i} value={i} iconPosition='start' icon={<i className={x.icon} style={{ fontSize: 18 }} />} label={x.label} data-testid={`security-tab-${i}`} />)}
+      </Tabs>
+      {tab === 0 && <AccessIpsCard en={en} />}
+      {tab === 1 && <PeerTlsCard en={en} />}
+      {tab === 2 && <LoginLockoutsCard />}
     </Box>
   )
 }
