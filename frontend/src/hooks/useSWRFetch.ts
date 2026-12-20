@@ -1,6 +1,8 @@
 import useSWR, { type SWRConfiguration } from 'swr'
 import { dequal } from 'dequal'
 
+import { primedFetch } from '@/lib/moavi/primed'
+
 // A dead session makes every hook on the page 401 within the same tick. A
 // 401 is proof the session is already gone server-side — the jwt callback
 // refused and the cookie was cleared before this response was even sent — so
@@ -49,7 +51,7 @@ export function redirectToLoginOnce() {
 // Exported for testing: this is the file's chokepoint for every SWR-backed
 // data call, so its 401 handling is covered directly (useSWRFetch.test.ts)
 // rather than only indirectly through a hook that calls it.
-export const fetcher = (url: string) => fetch(url, { cache: 'no-store' }).then(async res => {
+export const fetcher = (url: string) => primedFetch(url).then(async res => {
   if (!res.ok) {
     // 401 = not authenticated (session is dead) → redirect now. 403 =
     // authenticated but forbidden for this resource, a normal outcome for a

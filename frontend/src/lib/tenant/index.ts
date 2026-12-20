@@ -10,6 +10,7 @@ import type { Prisma } from "@prisma/client"
 
 import { getPrincipal, rejectionToResponse } from "@/lib/auth/principal"
 import { prisma } from "@/lib/db/prisma"
+import { onceInRead } from "@/lib/moavi/requestOnce"
 
 import { backgroundTenantId } from "./background"
 import { DEFAULT_TENANT_ID } from "./constants"
@@ -110,18 +111,20 @@ export async function getCurrentTenantId(): Promise<string> {
   if (!result.principal) return DEFAULT_TENANT_ID
   const tenantId = result.principal.tenantId || DEFAULT_TENANT_ID
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    select: { id: true, enabled: true },
-  })
-  if (!tenant?.enabled) throw new TenantAccessError()
-
   // The user must still belong to it (stale JWT), the provider tenant
   // included: a user with no membership left is no provider.
   const userId = result.principal.userId
-  if (userId && !(await userHasAccessToTenant(userId, tenantId))) throw new TenantAccessError()
+  // MOAVI: 읽기 요청 하나 안에서는 한 번만 확인 (lib/moavi/requestOnce.ts)
+  return onceInRead(`tenant:${tenantId}:${userId ?? ""}`, async () => {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, enabled: true },
+    })
+    if (!tenant?.enabled) throw new TenantAccessError()
+    if (userId && !(await userHasAccessToTenant(userId, tenantId))) throw new TenantAccessError()
 
-  return tenantId
+    return tenantId
+  })
 }
 
 /**
