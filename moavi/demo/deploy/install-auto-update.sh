@@ -22,10 +22,13 @@ cat > /usr/local/bin/moavi-demo-update <<EOF
 #!/bin/sh
 # MOAVI 데모 자동 갱신 (install-auto-update.sh 가 만듦)
 cd "$DIR" || exit 0
+# 한 번에 하나만 (타이머와 손으로 실행한 것이 겹치면 컨테이너 이름이 부딪힘) — 앞의 것이 끝나면 이어서
+exec 9> /run/moavi-demo-update.lock
+flock -w 600 9 || { echo "다른 갱신이 아직 진행 중 — 건너뜀"; exit 0; }
 export DOCKER_CONFIG="$CFG"
 before=\$(docker compose -p moavi-demo images -q 2>/dev/null | sort | tr '\n' ' ')
 docker compose -p moavi-demo pull -q || { echo "이미지 받기 실패 (로그인·네트워크 확인)"; exit 1; }
-docker compose -p moavi-demo up -d --remove-orphans
+docker compose -p moavi-demo up -d --remove-orphans || { echo "컨테이너 바꾸기 실패 — 다음 실행 때 다시 함"; exit 1; }
 after=\$(docker compose -p moavi-demo images -q 2>/dev/null | sort | tr '\n' ' ')
 if [ "\$before" != "\$after" ]; then echo "새 이미지로 갱신함"; docker image prune -f > /dev/null 2>&1 || true; else echo "변경 없음"; fi
 EOF
@@ -57,5 +60,5 @@ EOF
 
 systemctl daemon-reload
 systemctl enable --now moavi-demo-update.timer
-/usr/local/bin/moavi-demo-update || true
+if /usr/local/bin/moavi-demo-update; then :; else echo "! 지금 갱신은 실패했습니다 — 위 내용을 확인하세요 (10분마다 다시 시도)"; fi
 echo "✓ 자동 갱신 켬 — 10분마다 새 데모 이미지를 확인합니다 (기록: journalctl -u moavi-demo-update)"
