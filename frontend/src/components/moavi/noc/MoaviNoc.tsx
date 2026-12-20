@@ -33,6 +33,8 @@ interface Props {
   loading?: boolean
   /** 읽지 못한 자료 이름. 있으면 '정상'이라고 말하지 않음 */
   failed?: string[]
+  /** 다른 하이퍼바이저 자료가 아직 안 옴 — 지금 숫자는 일부 */
+  reading?: boolean
   onAck: (a: NocAlert) => Promise<void> | void
   onOpenSite?: (id: string) => void
   onExit: () => void
@@ -179,7 +181,7 @@ const PanelTitle = ({ text, note }: { text: string; note: string }) => (
   </Box>
 )
 
-export default function MoaviNoc({ sites: given, alerts, links, hubId = null, loading, failed = [], onAck, onOpenSite, onExit, toolbar }: Props) {
+export default function MoaviNoc({ sites: given, alerts, links, hubId = null, loading, failed = [], reading = false, onAck, onOpenSite, onExit, toolbar }: Props) {
   const locale = useLocale()
   const ko = locale !== 'en'
   const now = useNow()
@@ -228,18 +230,19 @@ export default function MoaviNoc({ sites: given, alerts, links, hubId = null, lo
   const mapLinks = useMemo(() => [...links, ...networkLinks(onMap.map(s => ({ id: s.id, vms: s.vms, off: s.tone === 'off' })), links, hubId)], [links, onMap, hubId])
 
   const tone: NocTone = failed.length && state.tone === 'ok' ? 'warn' : state.tone
-  const color = loading ? C.blue : TONE[tone]
+  const color = loading || (reading && tone === 'ok') ? C.blue : TONE[tone]
   const title = loading ? (ko ? '확인 중' : 'Checking')
     : state.critical ? (ko ? `심각 ${state.critical}건` : `${state.critical} critical`)
       : failed.length ? (ko ? '일부 확인 불가' : 'Partly unknown')
         : state.warning ? (ko ? `주의 ${state.warning}건` : `${state.warning} warning${state.warning > 1 ? 's' : ''}`)
           : state.troubled ? (ko ? `살펴볼 곳 ${state.troubled}곳` : `${state.troubled} to check`)
-            : (ko ? '모두 정상' : 'All normal')
+            : reading ? (ko ? '확인 중' : 'Checking') : (ko ? '모두 정상' : 'All normal')
   const what = view === 'map' ? (hub ? (ko ? '지사' : 'Branches') : (ko ? '센터' : 'Sites')) : (ko ? '클러스터' : 'Clusters')
   const others = view === 'map' && hub ? sites.filter(s => !s.main) : sites
   const othersUp = others.filter(s => s.tone !== 'off')
   const lost = others.filter(s => s.tone === 'off')
   const sub = loading ? '' : failed.length ? `${failed.join(', ')} ${ko ? '자료를 읽지 못했습니다' : 'could not be read'}`
+    : reading ? (ko ? '다른 하이퍼바이저를 읽는 중 · 숫자가 늘 수 있음' : 'Still reading other hypervisors, counts may rise')
     : ko ? `${what} ${others.length}곳 중 ${others.filter(s => s.tone === 'ok').length}곳 정상` : `${others.filter(s => s.tone === 'ok').length} of ${others.length} ${what.toLowerCase()} normal`
 
   const ack = async (a: NocAlert) => {

@@ -71,7 +71,7 @@ function NocScreen() {
         key={scene}
         sites={sample?.sites ?? sites} alerts={sample ? sampleAlerts : live.alerts} links={sample?.links ?? links}
         hubId={sample ? sample.sites.find(s => s.main)?.id : settings.hubId || null}
-        loading={!sample && ((inventory.isLoading && !inventory.data) || live.loading)} failed={sample ? [] : failed}
+        loading={!sample && ((inventory.isLoading && !inventory.data) || live.loading)} failed={sample ? [] : failed} reading={!sample && live.reading}
         onAck={onAck}
         onOpenSite={sample ? undefined : id => {
           if ((inventory.data?.data?.clusters ?? []).some((c: any) => c.id === id)) router.push(`/infrastructure/inventory?connectionId=${encodeURIComponent(id)}`)
