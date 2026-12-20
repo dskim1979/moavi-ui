@@ -4,6 +4,7 @@
 //  인벤토리 트리에서 VMware 호스트(exthost:<연결>:<호스트 mor>)를 누르면 나옴. 보기 전용 — 조작 버튼 없음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { hvKindName } from '@/lib/moavi/hv/kindName'
 import { Box, Card, Chip, CircularProgress, Typography } from '@mui/material'
 
 import { AlarmList, connectionText, DatastoreList, ReadOnlyChip, SectionCard, UsageCard, useKo, useT, VmTable } from './MoaviVmwareParts'
@@ -58,7 +59,7 @@ export default function MoaviVmwareHostView({ connId, hostMor, onOpenVm }: { con
             [L.status, <Box component='span' key='s' sx={{ color: ct.color }}>{ct.text}</Box>],
             [L.model, [h.vendor, h.model].filter(Boolean).join(' ') || '-'],
             [L.uptime, fmtUptime(h.uptimeS, ko)],
-            [L.belongs, [kindOf(conn) === 'vmware' ? (m.isVcenter ? 'vCenter' : 'ESXi') : HV_META[kindOf(conn)].title, h.cluster ?? (m.isVcenter ? L.standalone : null)].filter(Boolean).join(' · ')],
+            [L.belongs, [kindOf(conn) === 'vmware' ? (m.isVcenter ? 'vCenter' : 'ESXi') : (hvKindName(conn) === 'Citrix XenServer' ? 'Citrix XenServer' : HV_META[kindOf(conn)].title), h.cluster ?? (m.isVcenter ? L.standalone : null)].filter(Boolean).join(' · ')],
           ].map(([k, v]) => (
             <Box key={String(k)} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.4, fontSize: 12 }}>
               <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{k}</Typography>

@@ -3,7 +3,7 @@
 import React from 'react'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { Box, Typography, useTheme } from '@mui/material'
+import { Box, Tooltip, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
@@ -21,7 +21,11 @@ function KpiVmsWidget({ data, loading }) {
   const reading = useVmwareReading()
   const summary = vmw ? { ...pve, vmsRunning: (pve.vmsRunning || 0) + vmw.vmsOn, vmsTotal: (pve.vmsTotal || 0) + vmw.vms } : pve
 
+  // MOAVI: '그 외' 가 무엇 몇 대인지 — 마우스를 올리면
+  const kinds = vmw?.kinds?.length ? vmw.kinds.map(k => `${k.name} ${k.vmsOn}/${k.vms}`).join(' · ') : ''
+
   return (
+    <Tooltip title={kinds}>
     <Box
       sx={{
         bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
@@ -46,6 +50,7 @@ function KpiVmsWidget({ data, loading }) {
         </Typography>
       </Box>
     </Box>
+    </Tooltip>
   )
 }
 
