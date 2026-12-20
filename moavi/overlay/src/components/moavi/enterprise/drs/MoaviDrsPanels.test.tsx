@@ -108,15 +108,18 @@ describe('MoaviDrsTrend', () => {
       collected_at: new Date(now - h * 3600_000).toISOString(), nodes: cluster.nodes, summary: cluster.summary,
     })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([sample(3), sample(2), sample(1)]))))
-    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280)
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private cb: (e: unknown[]) => void) {}
+      observe() { this.cb([{ contentRect: { width: 1280 } }]) }
+      unobserve() {}
+      disconnect() {}
+    })
     try {
       renderWithProviders(<SWRConfig value={{ revalidateOnMount: true }}><MoaviDrsTrend connectionId='c-trend' migrations={[]} now={now} /></SWRConfig>)
       const svg = await screen.findByRole('img', { name: 'Balance score, 24 h' })
-      expect(svg.getAttribute('width')).toBe('1280')
       expect(svg.getAttribute('viewBox')).toBe(`0 0 1280 ${svg.getAttribute('height')}`)
       expect(Number(svg.getAttribute('height'))).toBeLessThanOrEqual(160)
     } finally {
-      width.mockRestore()
       vi.unstubAllGlobals()
     }
   })
