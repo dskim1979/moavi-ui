@@ -527,7 +527,7 @@ describe("parseConversionOutcome: a Windows powered off hard (#1000, lab 19/10)"
     const log = JSON.stringify({ type: "error", message: "filesystem was mounted read-only, even though we asked for it to be mounted read-write. This usually means that the filesystem was not cleanly unmounted. Possible causes include trying to convert a guest which is running, or using Windows Hibernation or Fast Restart. Original error message: touch" })
     const out = parseConversionOutcome(log, 1)
     expect(out.ok).toBe(false)
-    expect(out.reason).toMatch(/^the Windows filesystem was not shut down cleanly .*Install the guest tools on the source \(VMware Tools, XCP-ng Windows PV tools\)/)
+    expect(out.reason).toMatch(/^the Windows filesystem was not shut down cleanly .*Install the guest tools on the source \(VMware Tools, Citrix XenServer Windows PV tools\)/)
   })
 })
 

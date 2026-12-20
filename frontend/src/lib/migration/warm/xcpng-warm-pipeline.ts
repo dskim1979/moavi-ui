@@ -166,8 +166,8 @@ export async function runXcpngWarmMigration(jobId: string, config: WarmMigration
     acquiredVmLock = true
 
     const conn = await prisma.connection.findUnique({ where: { id: config.sourceConnectionId }, select: { id: true, type: true, subType: true, baseUrl: true, apiTokenEnc: true, insecureTLS: true } })
-    if (!conn || conn.type !== "xcpng") throw new Error("XCP-ng connection not found")
-    if (xcpngSubTypeOf(conn) !== "xapi") throw new Error("Warm migration needs a direct XCP-ng pool connection; this connection goes through Xen Orchestra, which only supports offline migration")
+    if (!conn || conn.type !== "xcpng") throw new Error("XenServer connection not found")
+    if (xcpngSubTypeOf(conn) !== "xapi") throw new Error("Warm migration needs a direct XenServer pool connection; this connection goes through Xen Orchestra, which only supports offline migration")
     const { user, password } = splitCreds(decryptSecret(conn.apiTokenEnc), "root")
     session = await xapiLogin(conn.baseUrl, user, password, conn.insecureTLS)
     await appendLog(jobId, `Authenticated to ${session.baseUrl} as ${user}`, "success")

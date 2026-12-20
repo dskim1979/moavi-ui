@@ -327,14 +327,14 @@ export async function validateMigrationRequest(
   // The XCP-ng "Live" mode (snapshot + full download while the VM runs) was removed:
   // it never worked against Xen Orchestra and warm migration supersedes it.
   if (migrationType === "live" && effectiveSourceType === "xcpng") {
-    return bad("Live migration is no longer available for XCP-ng; use Offline or Warm.")
+    return bad("Live migration is no longer available for XenServer; use Offline or Warm.")
   }
   const isVmwareSource = effectiveSourceType === "vmware" || effectiveSourceType === "vcenter"
   const warmAllowed = isVmwareSource || (effectiveSourceType === "xcpng" && sourceSubType === "xapi")
   if (migrationType === "warm" && !warmAllowed) {
     return bad(effectiveSourceType === "xcpng"
-      ? "Warm migration needs a direct XCP-ng pool connection; this connection goes through Xen Orchestra, which only supports offline migration."
-      : "Warm migration is only available for VMware and XCP-ng sources.")
+      ? "Warm migration needs a direct XenServer pool connection; this connection goes through Xen Orchestra, which only supports offline migration."
+      : "Warm migration is only available for VMware and Citrix XenServer sources.")
   }
 
   // Guest conversion at cutover (#1000) belongs to the warm engines (VMware

@@ -18,7 +18,7 @@ MOAVI 가 관리할 Proxmox 연결, 라이선스, 알림, 하드웨어 감시, �
 
 | 탭 | 하는 일 | 판 |
 |---|---|---|
-| **연결** | Proxmox VE·Proxmox Backup Server 연결 추가·편집. VMware ESXi·XCP-ng·Nutanix·Hyper-V 연결도 여기서 | 모두 (다른 하이퍼바이저는 Standard 이상) |
+| **연결** | Proxmox VE·Proxmox Backup Server 연결 추가·편집. VMware ESXi·Citrix XenServer·Nutanix·Hyper-V 연결도 여기서 | 모두 (다른 하이퍼바이저는 Standard 이상) |
 | **가상 데이터센터** | 클러스터 자원을 쿼터와 함께 테넌트에 나눠 줌 | Enterprise |
 | **테넌트** | 서로 다른 조직·팀을 위한 격리된 환경 관리 | Enterprise |
 | **게스트 파일 복원** | 백업에서 꺼낸 파일을 게스트 안으로 되돌려 쓰는 방법(게스트 에이전트·SSH) 설정 | 모두 |

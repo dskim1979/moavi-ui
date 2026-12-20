@@ -1,6 +1,6 @@
 # 이관
 
-VMware·Hyper-V·Nutanix·XCP-ng 의 VM 을 Proxmox VE 로 옮기고(이관), Proxmox 클러스터 사이에서 VM 을 옮깁니다. 진행 상황은 **이관·복제 현황** 화면과 **작업 센터**에서 봅니다.
+VMware·Hyper-V·Nutanix·Citrix XenServer 의 VM 을 Proxmox VE 로 옮기고(이관), Proxmox 클러스터 사이에서 VM 을 옮깁니다. 진행 상황은 **이관·복제 현황** 화면과 **작업 센터**에서 봅니다.
 
 !!! note "판"
     - 다른 하이퍼바이저 → Proxmox 이관, 클러스터 간 이관: **Standard 이상**
@@ -11,14 +11,14 @@ VMware·Hyper-V·Nutanix·XCP-ng 의 VM 을 Proxmox VE 로 옮기고(이관), Pr
 
 | 방식 | 화면 이름 | 원본 VM | 쓸 수 있는 원본 |
 |---|---|---|---|
-| 오프라인 이관 | **오프라인 마이그레이션** | 꺼야 함. 이관 동안 서비스 중단 | VMware, Hyper-V, Nutanix, XCP-ng |
-| 웜 이관 | **웜 마이그레이션** | 켜 둔 채 복사. 마지막 짧은 전환 때만 멈춤 | VMware, XCP-ng(풀 직접 XAPI 연결) |
+| 오프라인 이관 | **오프라인 마이그레이션** | 꺼야 함. 이관 동안 서비스 중단 | VMware, Hyper-V, Nutanix, Citrix XenServer |
+| 웜 이관 | **웜 마이그레이션** | 켜 둔 채 복사. 마지막 짧은 전환 때만 멈춤 | VMware, Citrix XenServer(풀 직접 XAPI 연결) |
 | SSHFS 부팅 | **SSHFS 부팅 (실험적)** | 끄고 몇 초 안에 Proxmox 에서 켬 | ESXi 직접 연결만 |
 
 - **오프라인 마이그레이션**이 가장 안정적이며 여러 VM 을 한꺼번에 옮길 때 알맞습니다.
 - **웜 마이그레이션**은 먼저 전체를 복사하고, 그 뒤 바뀐 부분만 몇 번 더 복사한 다음, 원본을 끄고 마지막 차이를 옮겨 Proxmox 에서 켭니다.
 - Hyper-V 와 Nutanix 는 오프라인 이관만 됩니다. 원본이 켜져 있으면 이관이 시작되지 않습니다. Hyper-V 는 체크포인트도 없어야 합니다.
-- XCP-ng 를 Xen Orchestra 경유로 등록했으면 오프라인 이관만 됩니다.
+- XenServer 를 Xen Orchestra 경유로 등록했으면 오프라인 이관만 됩니다.
 - **SSHFS 부팅**은 실험적 기능입니다. 운영 중인 중요한 VM 에는 오프라인이나 웜 이관을 쓰세요.
 
 ## 이관 전에 준비할 것
@@ -29,20 +29,20 @@ VMware·Hyper-V·Nutanix·XCP-ng 의 VM 을 Proxmox VE 로 옮기고(이관), Pr
 
 | 보내는 곳 → 받는 곳 | 포트 | 용도 |
 |---|---|---|
-| MOAVI 서버 → vCenter·ESXi / XCP-ng | 443/TCP | 원본 조회·작업 |
+| MOAVI 서버 → vCenter·ESXi / XenServer | 443/TCP | 원본 조회·작업 |
 | MOAVI 서버 → Hyper-V | 5985/TCP (WinRM) | 원본 조회·작업 |
 | MOAVI 서버 → Nutanix Prism | 9440/TCP | 원본 조회·작업 |
 | MOAVI 서버 → Proxmox 노드 | 22/TCP (SSH) | 대상 노드에서 복사·변환 실행 |
 | **Proxmox 노드 → ESXi** | **443·902/TCP** | VMware 디스크 복사 (VDDK·NFC) |
 | **Proxmox 노드 → vCenter** | **443/TCP** | 웜 이관 때 노드의 VDDK 로그인 |
-| **Proxmox 노드 → XCP-ng 호스트** | **443/TCP**, 웜 이관은 **10809/TCP**(NBD) | XCP-ng 디스크 내보내기 |
+| **Proxmox 노드 → XenServer 호스트** | **443/TCP**, 웜 이관은 **10809/TCP**(NBD) | XenServer 디스크 내보내기 |
 | **Proxmox 노드 → Nutanix Prism** | **9440/TCP** | 디스크 이미지 내려받기 |
 | **Proxmox 노드 → Hyper-V** | SMB | 등록한 SMB 공유에서 VHDX 읽기 |
 
-4. **웜 이관 대상 노드 준비** (VMware·XCP-ng 웜 이관):
+4. **웜 이관 대상 노드 준비** (VMware·Citrix XenServer 웜 이관):
     - 대상 스토리지는 블록 스토리지(LVM·ZFS·Ceph 등)여야 합니다.
     - VMware 웜 이관은 Proxmox VE 9 노드가 필요합니다. 노드에 필요한 도구(nbdkit, VDDK 플러그인 등)가 없으면 이관 창에 **이 노드 준비** 버튼이 나옵니다. 누르면 MOAVI 가 SSH 로 설치합니다(노드에 인터넷 필요, 몇 분 걸림).
-    - XCP-ng 웜 이관은 풀에서 NBD 를 켜야 하고, 노드에 NBD 도구가 있어야 합니다.
+    - XenServer 웜 이관은 풀에서 NBD 를 켜야 하고, 노드에 NBD 도구가 있어야 합니다.
     - 원본 VMware VM 에 스냅샷이 있으면 변경 추적(CBT)을 쓸 수 없어, 복사가 시작될 때 원본이 꺼지고 끝까지 꺼진 채로 복사합니다. 스냅샷을 먼저 정리하면 마지막 짧은 전환까지 VM 을 켜 둘 수 있습니다.
 
 ## VM 하나 이관하기
@@ -128,7 +128,7 @@ Proxmox 클러스터(또는 단독 노드)에서 다른 클러스터로 VM 을 �
 
 ## Proxmox 로 복제 (Enterprise)
 
-VMware·XCP-ng VM 을 끄지 않고 Proxmox 에 꺼진 예비본을 예약 복제(매일·매주·몇 시간마다, 첫 복제 뒤로는 바뀐 부분만)해 둡니다. VM 을 오른쪽 클릭 → **Proxmox 로 복제**로 시작하고, VM 화면의 **Proxmox 복제** 탭에서 **지금 복제**, **예약 바꾸기**, **장애 시 Proxmox 에서 켜기**, **이관으로 전환**, **복제 끝내기**를 합니다. 복제 중인 VM 은 **Proxmox 이관** 탭에서 새 이관을 시작하지 않고 복제 탭으로 안내합니다. 보호 그룹·테스트 VM·DR 훈련은 [사이트 복구 · DR](site-recovery.md)을 보세요.
+VMware·Citrix XenServer VM 을 끄지 않고 Proxmox 에 꺼진 예비본을 예약 복제(매일·매주·몇 시간마다, 첫 복제 뒤로는 바뀐 부분만)해 둡니다. VM 을 오른쪽 클릭 → **Proxmox 로 복제**로 시작하고, VM 화면의 **Proxmox 복제** 탭에서 **지금 복제**, **예약 바꾸기**, **장애 시 Proxmox 에서 켜기**, **이관으로 전환**, **복제 끝내기**를 합니다. 복제 중인 VM 은 **Proxmox 이관** 탭에서 새 이관을 시작하지 않고 복제 탭으로 안내합니다. 보호 그룹·테스트 VM·DR 훈련은 [사이트 복구 · DR](site-recovery.md)을 보세요.
 
 ## 자주 묻는 질문
 
@@ -138,7 +138,7 @@ VMware·XCP-ng VM 을 끄지 않고 Proxmox 에 꺼진 예비본을 예약 복�
 
 **웜 이관 선택지가 없습니다.**
 
-Hyper-V·Nutanix, 또는 Xen Orchestra 경유 XCP-ng 연결은 오프라인 이관만 됩니다. 또 웜 이관은 원본 VM 이 켜져 있어야 합니다. 꺼진 VM 은 오프라인 이관을 쓰세요.
+Hyper-V·Nutanix, 또는 Xen Orchestra 경유 XenServer 연결은 오프라인 이관만 됩니다. 또 웜 이관은 원본 VM 이 켜져 있어야 합니다. 꺼진 VM 은 오프라인 이관을 쓰세요.
 
 **디스크 복사가 시작되지 않고 연결 오류가 납니다.**
 

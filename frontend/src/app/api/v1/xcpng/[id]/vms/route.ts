@@ -38,7 +38,7 @@ export async function GET(
     })
 
     if (!conn || conn.type !== 'xcpng') {
-      return NextResponse.json({ error: "XCP-ng connection not found" }, { status: 404 })
+      return NextResponse.json({ error: "XenServer connection not found" }, { status: 404 })
     }
 
     const src = await openXcpngSource(id)

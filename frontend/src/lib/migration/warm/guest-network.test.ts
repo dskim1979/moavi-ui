@@ -103,7 +103,7 @@ describe("buildNetworkPinScript: matching", () => {
     expect(r.links).toEqual({})
   })
 
-  it("pins the enX1 a recent systemd names the second VIF of an XCP-ng guest", () => {
+  it("pins the enX1 a recent systemd names the second VIF of a XenServer guest", () => {
     const r = runPin([{ mac: "aa:bb:cc:dd:ee:01", names: ["eth0", "enX0"] }, { mac: "aa:bb:cc:dd:ee:02", names: ["eth1", "enX1"] }], {
       "/etc/NetworkManager/system-connections/a.nmconnection": nmKeyfile("enX0"),
       "/etc/NetworkManager/system-connections/b.nmconnection": nmKeyfile("enX1"),
@@ -111,7 +111,7 @@ describe("buildNetworkPinScript: matching", () => {
     expect(r.report.split("\n").filter(Boolean).sort()).toEqual(["pinned enX0 aa:bb:cc:dd:ee:01", "pinned enX1 aa:bb:cc:dd:ee:02"])
   })
 
-  it("pins a netfront eth0 of an XCP-ng guest with predictable names", () => {
+  it("pins a netfront eth0 of a XenServer guest with predictable names", () => {
     const r = runPin([{ mac: "aa:bb:cc:dd:ee:01", names: ["eth0"] }], { "/etc/sysconfig/network-scripts/ifcfg-eth0": "DEVICE=eth0\n" })
     expect(r.report.trim()).toBe("pinned eth0 aa:bb:cc:dd:ee:01")
   })

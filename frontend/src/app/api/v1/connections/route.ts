@@ -507,7 +507,7 @@ async function handlePost(req: Request) {
           ? 'Verify the pool master address and the root credentials.'
           : 'Verify the XO URL and credentials.'
         return NextResponse.json(
-          { error: `XCP-ng ${xcpngMode === 'xapi' ? 'pool' : 'XO'} connection failed: ${reason}. ${hint}` },
+          { error: `XenServer ${xcpngMode === 'xapi' ? 'pool' : 'XO'} connection failed: ${reason}. ${hint}` },
           { status: 400 }
         )
       }

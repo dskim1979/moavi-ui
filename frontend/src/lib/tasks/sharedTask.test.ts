@@ -39,7 +39,7 @@ describe("sourceTypeLabel", () => {
     expect(sourceTypeLabel("esxi-direct")).toBe("ESXi")
     // Raw connection type of an ESXi host (subType != vcenter).
     expect(sourceTypeLabel("vmware")).toBe("ESXi")
-    expect(sourceTypeLabel("xcpng")).toBe("XCP-ng")
+    expect(sourceTypeLabel("xcpng")).toBe("Citrix XenServer")
     expect(sourceTypeLabel("weirdthing")).toBe("weirdthing")
     expect(sourceTypeLabel(null)).toBe("External")
   })

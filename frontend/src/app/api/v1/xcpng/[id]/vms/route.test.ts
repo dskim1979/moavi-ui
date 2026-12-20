@@ -41,7 +41,7 @@ beforeEach(() => {
   h.checkPermission.mockReset().mockResolvedValue(null)
   h.connectionFindUnique.mockReset().mockResolvedValue({
     id: "conn-1",
-    name: "XCP-ng Lab",
+    name: "XenServer Lab",
     type: "xcpng",
   })
   h.openXcpngSource.mockReset().mockResolvedValue(fakeSource())
@@ -75,7 +75,7 @@ describe("GET /api/v1/xcpng/[id]/vms", () => {
           power_state: "Running",
           guest_OS: "Ubuntu 24.04",
         }],
-        connectionName: "XCP-ng Lab",
+        connectionName: "XenServer Lab",
       },
     })
     expect(source.close).toHaveBeenCalledTimes(1)
@@ -111,7 +111,7 @@ describe("GET /api/v1/xcpng/[id]/vms", () => {
           power_state: "Suspended",
           guest_OS: "debian",
         }],
-        connectionName: "XCP-ng Lab",
+        connectionName: "XenServer Lab",
       },
     })
     expect(source.close).toHaveBeenCalledTimes(1)
@@ -123,7 +123,7 @@ describe("GET /api/v1/xcpng/[id]/vms", () => {
     const res = await callRoute(GET, { params: { id: "missing" } })
 
     expect(res.status).toBe(404)
-    expect(await readJson(res)).toEqual({ error: "XCP-ng connection not found" })
+    expect(await readJson(res)).toEqual({ error: "XenServer connection not found" })
     expect(h.openXcpngSource).not.toHaveBeenCalled()
   })
 

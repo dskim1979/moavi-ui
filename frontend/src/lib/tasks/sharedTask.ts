@@ -15,7 +15,7 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
   vcenter: "vCenter",
   hyperv: "Hyper-V",
   nutanix: "Nutanix",
-  xcpng: "XCP-ng",
+  xcpng: "Citrix XenServer",
 }
 
 export function sourceTypeLabel(t?: string | null): string {

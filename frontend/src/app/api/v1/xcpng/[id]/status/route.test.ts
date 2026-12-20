@@ -96,7 +96,7 @@ describe("GET /api/v1/xcpng/[id]/status", () => {
         host: "https://pool.test",
         mode: "xapi",
         hostCount: 2,
-        version: "XCP-ng 8.3",
+        version: "XenServer 8.3",
       },
     })
     expect(source.close).toHaveBeenCalledTimes(1)
@@ -121,7 +121,7 @@ describe("GET /api/v1/xcpng/[id]/status", () => {
     const res = await callRoute(GET, { params: { id: "missing" } })
 
     expect(res.status).toBe(404)
-    expect(await readJson(res)).toEqual({ error: "XCP-ng connection not found" })
+    expect(await readJson(res)).toEqual({ error: "XenServer connection not found" })
     expect(h.openXcpngSource).not.toHaveBeenCalled()
   })
 

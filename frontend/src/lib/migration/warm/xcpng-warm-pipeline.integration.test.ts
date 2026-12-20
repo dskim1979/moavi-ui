@@ -372,7 +372,7 @@ beforeEach(() => {
   vi.mocked(xapiVmRefByUuid).mockResolvedValue("OpaqueRef:vm")
   vi.mocked(xapiGetVmConfig).mockImplementation(async () => vmConfig)
   vi.mocked(xapiNbdEnabled).mockResolvedValue(true)
-  vi.mocked(xapiPoolInfo).mockResolvedValue({ brand: "XCP-ng", version: "8.3.0", cbtRestricted: false })
+  vi.mocked(xapiPoolInfo).mockResolvedValue({ brand: "XenServer", version: "8.3.0", cbtRestricted: false })
   vi.mocked(xapiManagementNetworkUuid).mockResolvedValue("net-uuid-1")
   vi.mocked(xapiEnableCbt).mockResolvedValue(true) // CBT was off: this job switched it on
   vi.mocked(xapiDisableCbt).mockResolvedValue(undefined)
@@ -633,7 +633,7 @@ describe("runXcpngWarmMigration CBT path", () => {
     expect(hasLog("The source is changing faster than it converges.")).toBe(true)
     expect(hasLog("Operator requested cutover")).toBe(true)
     expect(createdSnapshots()).toBe(3) // full, delta-1, cutover
-    expect(hasLog(`Warning: snapshot ${XCPNG_SNAPSHOT_PREFIX}-full (snap-uuid-1) was not removed (VDI_IN_USE); delete it on the XCP-ng pool`)).toBe(true)
+    expect(hasLog(`Warning: snapshot ${XCPNG_SNAPSHOT_PREFIX}-full (snap-uuid-1) was not removed (VDI_IN_USE); delete it on the XenServer pool`)).toBe(true)
     expect(destroyed).toEqual(["OpaqueRef:snap2", "OpaqueRef:snap3"])
     expect(prisma.row.status).toBe("completed")
   })
@@ -947,7 +947,7 @@ describe("runXcpngWarmMigration failure cleanup", () => {
     const err = await runToEnd(jobId, makeConfig())
 
     expect(err?.message.startsWith("block apply failed")).toBe(true)
-    expect(hasLog("Warning: could not remove warm snapshot OpaqueRef:snap1: VDI_IN_USE; delete it on the XCP-ng pool")).toBe(true)
+    expect(hasLog("Warning: could not remove warm snapshot OpaqueRef:snap1: VDI_IN_USE; delete it on the XenServer pool")).toBe(true)
     // the one that failed is not retried through the prefix sweep; the older leftover is removed; the stuck one is named
     expect(destroyed).toEqual(["OpaqueRef:old"])
     expect(hasLog("Removed leftover warm snapshot OpaqueRef:old from the source VM")).toBe(true)

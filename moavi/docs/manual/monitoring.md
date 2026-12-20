@@ -46,7 +46,7 @@ BMC·UPS 등록과 감시 켜기는 **설정 > 인프라 > 하드웨어(BMC)** �
 
 - 알림 임계값(CPU·메모리·스토리지 등)과 알림 규칙으로 생긴 Proxmox 알림
 - 하드웨어(BMC) 이상
-- 연결한 다른 하이퍼바이저(vCenter·Hyper-V·Nutanix·XCP-ng)의 경보
+- 연결한 다른 하이퍼바이저(vCenter·Hyper-V·Nutanix·Citrix XenServer)의 경보
 - Proxmox 로 복제의 실패·지연
 - 네트워크 보안의 이상 트래픽 (Enterprise)
 

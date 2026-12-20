@@ -2049,7 +2049,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
   // External hypervisor type category (VMware ESXi, XCP-ng)
   if (sel.type === 'ext-type') {
     const hypervisorType = sel.id // 'vmware' or 'xcpng'
-    const label = hypervisorType === 'vmware' ? 'VMware ESXi' : hypervisorType === 'xcpng' ? 'XCP-ng' : hypervisorType === 'nutanix' ? 'Nutanix AHV' : hypervisorType === 'hyperv' ? 'Microsoft Hyper-V' : hypervisorType.toUpperCase()
+    const label = hypervisorType === 'vmware' ? 'VMware ESXi' : hypervisorType === 'xcpng' ? 'Citrix XenServer' : hypervisorType === 'nutanix' ? 'Nutanix AHV' : hypervisorType === 'hyperv' ? 'Microsoft Hyper-V' : hypervisorType.toUpperCase()
     const apiPrefix = migrationSourceApiPrefix(hypervisorType)
 
     // Fetch all connections of this type
@@ -2219,7 +2219,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
     const provisionedGB = vm.provisioned ? (vm.provisioned / 1073741824).toFixed(1) : '0'
 
     return {
-      kindLabel: connType === 'xcpng' ? 'XCP-NG VM' : connType === 'nutanix' ? 'NUTANIX VM' : connType === 'hyperv' ? 'HYPER-V VM' : 'VM',
+      kindLabel: connType === 'xcpng' ? 'XENSERVER VM' : connType === 'nutanix' ? 'NUTANIX VM' : connType === 'hyperv' ? 'HYPER-V VM' : 'VM',
       title: vm.name || vmid,
       subtitle: vm.guestOS || '',
       breadcrumb: ['Infrastructure', 'Inventaire', vm.connectionName || '', vm.name || vmid],

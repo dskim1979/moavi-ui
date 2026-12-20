@@ -55,7 +55,7 @@ export const listMigrationsTool: CatalogTool = {
   name: 'list_migrations',
   readOnly: true,
   description:
-    'Migration jobs into Proxmox (from VMware, Hyper-V, Nutanix, XCP-ng): state, current step, progress, data transferred and speed, error of a failed one. Answers "where is the migration of vm-x?", "which migrations failed?", "what is migrating right now?". Example: state=\'failed\'',
+    'Migration jobs into Proxmox (from VMware, Hyper-V, Nutanix, Citrix XenServer): state, current step, progress, data transferred and speed, error of a failed one. Answers "where is the migration of vm-x?", "which migrations failed?", "what is migrating right now?". Example: state=\'failed\'',
   parameters: {
     type: 'object',
     properties: {

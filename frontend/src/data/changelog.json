@@ -265,9 +265,9 @@
   {
     "version": "1.4.9",
     "date": "2026-08-29",
-    "title": "In-app API reference, warm migration from XCP-ng and rolling update enhancements",
+    "title": "In-app API reference, warm migration from XenServer and rolling update enhancements",
     "summary": [
-      "Rolling updates show live apt progress per node, can require an approval before each node, and stay in the Task Center with their full log. XCP-ng pools connect directly through XAPI and migrate warm with CBT, while Hyper-V, Nutanix and Compact OS Windows guests convert more reliably.",
+      "Rolling updates show live apt progress per node, can require an approval before each node, and stay in the Task Center with their full log. XenServer pools connect directly through XAPI and migrate warm with CBT, while Hyper-V, Nutanix and Compact OS Windows guests convert more reliably.",
       "Consoles gain fullscreen and scaling, SPICE gets power controls with automatic reconnect, and the public API reference is rendered inside the product with Try-it. HA elects a single orchestrator leader on the Postgres primary, and PBS 4.x, Network Flows and Site Recovery receive a round of fixes."
     ],
     "items": [
@@ -277,10 +277,10 @@
       { "type": "improved", "text": "Finished rolling updates stay in the Task Center with their full log, and a cancelled run reads cancelled" },
       { "type": "fix", "text": "Rolling updates reach nodes on their management address and no longer wait on Ceph for our own noout flag or unrelated warnings" },
       { "type": "fix", "text": "The node update preflight reads the Proxmox repository fields correctly, so the enterprise-without-free-alternative check finally fires" },
-      { "type": "new", "text": "XCP-ng pools can be connected directly through XAPI, next to Xen Orchestra" },
-      { "type": "new", "text": "Warm migration from XCP-ng with CBT: full copy of a live snapshot, then delta passes over NBD until the cutover" },
-      { "type": "breaking", "text": "XCP-ng Live mode is removed, it never worked. Use Offline or Warm" },
-      { "type": "fix", "text": "XCP-ng offline downloads survive a slow SSH poll and retry three times instead of deleting the partial file" },
+      { "type": "new", "text": "XenServer pools can be connected directly through XAPI, next to Xen Orchestra" },
+      { "type": "new", "text": "Warm migration from XenServer with CBT: full copy of a live snapshot, then delta passes over NBD until the cutover" },
+      { "type": "breaking", "text": "XenServer Live mode is removed, it never worked. Use Offline or Warm" },
+      { "type": "fix", "text": "XenServer offline downloads survive a slow SSH poll and retry three times instead of deleting the partial file" },
       { "type": "fix", "text": "Hyper-V: inventory in a single PowerShell call, wrong credentials shown as an authentication error, SMB disk paths resolved, retry on the right engine" },
       { "type": "new", "text": "Windows guests installed with Compact OS convert: the ntfs-3g system-compression plugin is installed by the preflight" },
       { "type": "fix", "text": "Hyper-V and Nutanix guests keep their source CPU count and memory instead of 1 vCPU and 2 GB" },
@@ -635,12 +635,12 @@
   {
     "version": "1.0.0",
     "date": "2026-02-06",
-    "title": "VMware ESXi & XCP-ng Migration",
+    "title": "VMware ESXi & XenServer Migration",
     "items": [
-      { "type": "new", "text": "Bulk migration — migrate multiple VMs at once from ESXi or XCP-ng to Proxmox" },
+      { "type": "new", "text": "Bulk migration — migrate multiple VMs at once from ESXi or Citrix XenServer to Proxmox" },
       { "type": "new", "text": "Live migration support — migrate running VMs with minimal downtime" },
       { "type": "new", "text": "ESXi migration pipeline with disk download, conversion (qemu-img) and import" },
-      { "type": "new", "text": "XCP-ng migration pipeline with XVA export and automated conversion" },
+      { "type": "new", "text": "XenServer migration pipeline with XVA export and automated conversion" },
       { "type": "improved", "text": "Real-time progress tracking per VM during bulk migrations" }
     ]
   }

@@ -40,7 +40,7 @@ const ts = (msAgo: number) => new Date(now.getTime() - msAgo).toISOString().repl
 const RECORDS: Record<string, any> = {
   'pool.get_all_records': { 'OpaqueRef:p': { name_label: 'lab-pool', master: 'OpaqueRef:h1' } },
   'host.get_all_records': {
-    'OpaqueRef:h1': { uuid: H1, name_label: 'xcp1', address: '10.0.0.1', enabled: true, metrics: 'OpaqueRef:hm1', cpu_info: { cpu_count: '4' }, host_CPUs: [], other_config: { boot_time: String(Math.floor(now.getTime() / 1000) - 3600) }, bios_strings: { 'system-manufacturer': 'Dell', 'system-product-name': 'R640' }, software_version: { product_brand: 'XCP-ng', product_version: '8.3.0' } },
+    'OpaqueRef:h1': { uuid: H1, name_label: 'xcp1', address: '10.0.0.1', enabled: true, metrics: 'OpaqueRef:hm1', cpu_info: { cpu_count: '4' }, host_CPUs: [], other_config: { boot_time: String(Math.floor(now.getTime() / 1000) - 3600) }, bios_strings: { 'system-manufacturer': 'Dell', 'system-product-name': 'R640' }, software_version: { product_brand: 'XenServer', product_version: '8.3.0' } },
     'OpaqueRef:h2': { uuid: H2, name_label: 'xcp2', address: '10.0.0.2', enabled: false, metrics: 'OpaqueRef:hm2', cpu_info: { cpu_count: '2' }, host_CPUs: [], other_config: {}, bios_strings: {}, software_version: {} },
   },
   'host_metrics.get_all_records': {
@@ -115,10 +115,10 @@ describe('xcpng monitor', () => {
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/^https:\/\/xcp1\/rrd_updates\?start=\d+&cf=AVERAGE&host=true&session_id=OpaqueRef%3Asess$/)
 
     expect(m.isVcenter).toBe(true)
-    expect(m.version).toBe('XCP-ng 8.3.0')
+    expect(m.version).toBe('XenServer 8.3.0')
     expect(m.hosts.map(h => h.mor)).toEqual([H1, H2])
     const [h1, h2] = m.hosts
-    expect(h1).toMatchObject({ name: 'xcp1', cluster: 'lab-pool', connection: 'connected', power: 'poweredOn', maintenance: false, status: 'crit', cores: 4, cpuTotalMhz: 4000, cpuUsedMhz: 1000, memTotalBytes: 64 * GiB, memUsedBytes: 16 * GiB, vendor: 'Dell', model: 'R640', product: 'XCP-ng 8.3.0' })
+    expect(h1).toMatchObject({ name: 'xcp1', cluster: 'lab-pool', connection: 'connected', power: 'poweredOn', maintenance: false, status: 'crit', cores: 4, cpuTotalMhz: 4000, cpuUsedMhz: 1000, memTotalBytes: 64 * GiB, memUsedBytes: 16 * GiB, vendor: 'Dell', model: 'R640', product: 'XenServer 8.3.0' })
     expect(h1.uptimeS).toBeGreaterThanOrEqual(3599)
     expect(h2).toMatchObject({ connection: 'notResponding', maintenance: true, status: 'crit', cpuUsedMhz: 1000, cpuTotalMhz: 2000, uptimeS: 0 })
 

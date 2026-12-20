@@ -109,7 +109,7 @@ describe("POST /api/v1/migrations/preflight — warm-check action", () => {
     expect((await res.json()).space).toEqual(spaceVerdict)
   })
 
-  it("returns target space alongside the NBD runtime verdict for an XCP-ng source", async () => {
+  it("returns target space alongside the NBD runtime verdict for a XenServer source", async () => {
     mockSource.mockResolvedValueOnce({ type: "xcpng" })
     const res = await callRoute(POST, {
       body: { ...warmBody, targetStorage: "ZFS-Pool", requiredDiskBytes: spaceVerdict.requiredBytes },

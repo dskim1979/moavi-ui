@@ -12,7 +12,7 @@ import { Typography } from '@mui/material'
 
 import ReplicationStorageDiscovery, { type StorageDiscoveryState } from '@/components/automation/site-recovery/ReplicationStorageDiscovery'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
-import MoaviDrTab from '@/components/moavi/dr/MoaviDrTab' // MOAVI: VMware·XCP-ng → Proxmox 복제의 DR
+import MoaviDrTab from '@/components/moavi/dr/MoaviDrTab' // MOAVI: VMware·Citrix XenServer → Proxmox 복제의 DR
 import MoaviEnterpriseModule, { type MoaviModuleGroup, type MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'

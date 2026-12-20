@@ -78,7 +78,7 @@ describe('ConnectionDialog bulk migration limits (ui#1332)', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ migrationSyncIntervalSec: 3600 })
   })
 
-  it('offers the sync interval alone on an XCP-ng source, one minute by default', () => {
+  it('offers the sync interval alone on a XenServer source, one minute by default', () => {
     licensed(true)
     renderWithProviders(<ConnectionDialog open onClose={vi.fn()} onSave={vi.fn()} type="xcpng" initialData={{ id: 'x1', name: 'XCP', type: 'xcpng', subType: 'xapi', baseUrl: 'https://10.0.0.51' } as any} mode="edit" />)
     fireEvent.click(screen.getByTestId('connection-tab-migrations'))
@@ -87,7 +87,7 @@ describe('ConnectionDialog bulk migration limits (ui#1332)', () => {
     expect(screen.queryByTestId('connection-migrationMaxParallel')).toBeNull()
   })
 
-  it('offers no Migrations tab on an XCP-ng pool reached through Xen Orchestra, which only migrates offline', () => {
+  it('offers no Migrations tab on a XenServer pool reached through Xen Orchestra, which only migrates offline', () => {
     licensed(true)
     renderWithProviders(<ConnectionDialog open onClose={vi.fn()} onSave={vi.fn()} type="xcpng" initialData={{ id: 'x2', name: 'XOA', type: 'xcpng', subType: 'xo', baseUrl: 'http://10.0.0.52' } as any} mode="edit" />)
     expect(screen.queryByTestId('connection-tab-migrations')).toBeNull()
@@ -113,7 +113,7 @@ describe('ConnectionDialog bulk migration limits (ui#1332)', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ migrationCopyRateLimitPerHostMBps: 50 })
   })
 
-  it('shows the per-host copy rate cap saved on an XCP-ng source', () => {
+  it('shows the per-host copy rate cap saved on a XenServer source', () => {
     licensed(true)
     renderWithProviders(<ConnectionDialog open onClose={vi.fn()} onSave={vi.fn()} type="xcpng" initialData={{ id: 'x1', name: 'XCP', type: 'xcpng', subType: 'xapi', baseUrl: 'https://10.0.0.51', migrationCopyRateLimitPerHostMBps: 80 } as any} mode="edit" />)
     fireEvent.click(screen.getByTestId('connection-tab-migrations'))

@@ -7,7 +7,7 @@
 
     - **GPU** 메뉴: Enterprise (다른 판에서는 메뉴가 보이지 않습니다)
     - VM **마이그레이션** 창의 **크로스 마이그레이션**(다른 클러스터로 이동): Standard 이상
-    - 인벤토리 트리의 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·XCP-ng): Standard 이상 — [다른 하이퍼바이저](hypervisors.md) 참고
+    - 인벤토리 트리의 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer): Standard 이상 — [다른 하이퍼바이저](hypervisors.md) 참고
 
 ## 인벤토리
 

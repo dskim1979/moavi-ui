@@ -45,7 +45,7 @@ describe("checkBatchWarmRuntime", () => {
     expect(problems[0].message).toMatch(/^pve1 is not ready for warm migration: Warm migration cannot read a vSphere 5\.5\.0 source/)
   })
 
-  it("checks the NBD toolchain for an XCP-ng source, without reading a vSphere version", async () => {
+  it("checks the NBD toolchain for a XenServer source, without reading a vSphere version", async () => {
     m.nbd.mockResolvedValue({ ok: false, missing: ["nbdinfo"] })
 
     expect(await checkBatchWarmRuntime({ ...base, sourceType: "xcpng", nodes: ["pve1"] })).toEqual([

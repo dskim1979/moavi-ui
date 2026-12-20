@@ -173,7 +173,7 @@ describe('BulkWarmReadiness', () => {
     expect(screen.queryByRole('button', { name: 'Prepare this node' })).toBeNull()
   })
 
-  it('gives the apt hint for an XCP-ng source', async () => {
+  it('gives the apt hint for a XenServer source', async () => {
     mockPreflight({ pve1: { ok: false, missing: ['nbdinfo'], kind: 'nbd', vddkSetupAvailable: false } })
 
     renderWithProviders(<Harness nodes={['pve1']} kind="nbd" />)

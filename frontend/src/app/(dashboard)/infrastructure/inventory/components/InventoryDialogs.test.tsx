@@ -1588,7 +1588,7 @@ describe('migration dialog options', () => {
     expect(screen.queryByText(AUTO_CUTOVER_LABEL)).not.toBeInTheDocument()
   })
 
-  it('offers the guest conversion on every warm source, XCP-ng included (#1000)', () => {
+  it('offers the guest conversion on every warm source, Citrix XenServer included (#1000)', () => {
     const CONVERT_LABEL = 'Convert the guest at cutover'
     for (const vm of [WARM_VM, { ...ESXI_VM, hostType: 'xcpng', connSubType: 'xapi' }]) {
       const { unmount } = renderWithProviders(

@@ -132,7 +132,7 @@ beforeEach(() => {
   h.audit.mockReset().mockResolvedValue(undefined)
 })
 
-describe("PATCH /api/v1/connections/[id] XCP-ng mode", () => {
+describe("PATCH /api/v1/connections/[id] XenServer mode", () => {
   it("persists an explicit XAPI mode and normalizes the pool URL", async () => {
     const res = await callRoute(PATCH, {
       method: "PATCH",
@@ -167,7 +167,7 @@ describe("PATCH /api/v1/connections/[id] XCP-ng mode", () => {
     })
   })
 
-  it("persists xo when a null subType is sent for an XCP-ng row", async () => {
+  it("persists xo when a null subType is sent for a XenServer row", async () => {
     setRow({ subType: null, baseUrl: "https://xo.test" })
 
     const res = await callRoute(PATCH, {
@@ -185,7 +185,7 @@ describe("PATCH /api/v1/connections/[id] XCP-ng mode", () => {
     })
   })
 
-  it("does not apply XCP-ng normalization to a VMware row", async () => {
+  it("does not apply XenServer normalization to a VMware row", async () => {
     setRow({
       type: "vmware",
       subType: "vcenter",

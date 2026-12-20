@@ -29,13 +29,13 @@ describe('dashboard cards with other hypervisors', () => {
     expect(document.body.textContent).not.toContain('VMware')
   })
 
-  it('lists each kind on hover, Citrix apart from XCP-ng', async () => {
+  it('lists each kind on hover, Citrix XenServer for every XAPI host', async () => {
     const c = (id: string, type: string, product: string) => ({ id, name: id, type, ok: true, monitor: { hosts: [{ connection: 'connected', power: 'poweredOn', product }], vms: [{ power: 'poweredOn' }], datastores: [], alarms: [] } })
     hv.isLoading = false
-    hv.data = { data: [c('a', 'vmware', 'VMware ESXi'), c('b', 'vmware', 'VMware ESXi'), c('x', 'xcpng', 'XCP-ng 8.3.0'), c('z', 'xcpng', 'XenServer 7.1.0')] }
+    hv.data = { data: [c('a', 'vmware', 'VMware ESXi'), c('b', 'vmware', 'VMware ESXi'), c('x', 'xcpng', 'XenServer 8.3.0'), c('z', 'xcpng', 'XenServer 7.1.0')] }
     show()
     fireEvent.mouseOver(screen.getByText('Proxmox 3 · Other 4'))
-    expect(await screen.findByText('VMware 2 · XCP-ng 1 · Citrix XenServer 1')).toBeInTheDocument()
+    expect(await screen.findByText('VMware 2 · Citrix XenServer 2')).toBeInTheDocument()
   })
 
   it('says the figures are partial while they are still loading', () => {

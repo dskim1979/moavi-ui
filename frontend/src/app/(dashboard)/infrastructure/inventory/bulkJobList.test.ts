@@ -89,7 +89,7 @@ describe('bulk batch follow-up helpers (roadmap#53)', () => {
   it('labels the source of the task-bar entries', async () => {
     const { bulkSourceTypeLabel } = await import('./bulkJobList')
     expect(['xcpng', 'vcenter', 'hyperv', 'nutanix', 'vmware', undefined].map(bulkSourceTypeLabel))
-      .toEqual(['XCP-ng', 'vCenter', 'Hyper-V', 'Nutanix', 'ESXi', 'ESXi'])
+      .toEqual(['Citrix XenServer', 'vCenter', 'Hyper-V', 'Nutanix', 'ESXi', 'ESXi'])
   })
 
   it('reads a batch and the newest active one, null when unreadable', async () => {

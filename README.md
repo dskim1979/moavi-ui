@@ -21,7 +21,7 @@
 
 **MOAVI(모아비)**는 Proxmox VE 가상화 인프라를 웹 브라우저에서 통합 모니터링·운영·관리하는 플랫폼입니다.
 별도 클라이언트나 에이전트 설치 없이 여러 사이트·클러스터의 노드, 가상머신(VM), 컨테이너(LXC), 스토리지,
-네트워크, 백업, GPU 를 하나의 화면에서 다룹니다. VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 도 같은 인벤토리에서 관리하고,
+네트워크, 백업, GPU 를 하나의 화면에서 다룹니다. VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 도 같은 인벤토리에서 관리하고,
 Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으로 씁니다.
 
 - 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
@@ -51,8 +51,8 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 한국어 | 한국어 기본 화면, 긴 문구 정리, 한국어 경보·메일 |
 | 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등) 상태, UPS(SNMP), 노드 디스크 수명·SMART, VM 상태 점검(예기치 않은 종료 감지) |
 | 스토리지 | SAN 공유 스토리지 마법사, Pure Storage(FlashArray·FlashBlade) 연동 |
-| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 통합 인벤토리(호스트·VM 사용량, 전원·스냅샷, vCenter 경보), 이관·복제 현황 |
-| Proxmox 로 복제·DR | VMware·XCP-ng VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 장애 시 켜기·이관으로 전환, 사이트 복구의 복제 작업·테스트 VM·예약 DR 훈련·운영으로 전환, 대시보드 위젯 |
+| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 통합 인벤토리(호스트·VM 사용량, 전원·스냅샷, vCenter 경보), 이관·복제 현황 |
+| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 장애 시 켜기·이관으로 전환, 사이트 복구의 복제 작업·테스트 VM·예약 DR 훈련·운영으로 전환, 대시보드 위젯 |
 | 관리 서버 이중화 | 2대 액티브-스탠바이 — DB 실시간 복제·가상 IP·자동 전환 (설정 > 플랫폼, `install/ha`) |
 | 백업 | 백업 콘솔(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 미리 읽기 |
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 |
@@ -75,9 +75,9 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | **Pure Storage 연동** | FlashArray·FlashBlade 용 Fusion MCP 를 **포함** — 화면에서 어레이 주소·API 토큰만 등록하면 접속 확인 후 자동으로 켜짐 (토큰 암호화 저장) |
 | **AI 정기 점검** | MCP 연동에 등록한 외부 시스템(벤더 무관)을 AI 가 정해진 주기로 조회만 해서 알림·용량·성능·상태 점검 → **운영 현황 보고서**와 종합 판정에 반영 |
 | **한국형 보고서** | 공공기관 보고 양식 — 운영 현황 보고, 자원 사용 현황 및 증설 검토, 가상서버 자원 현황(대장). 실시간 미리보기, **PDF·한글(HWPX)·워드·엑셀** 내려받기, 한국어·영문 |
-| **다른 하이퍼바이저 통합** | VMware vSphere·Hyper-V·Nutanix AHV·XCP-ng 를 Proxmox VE 와 같은 인벤토리 트리에서 — 호스트·VM 사용량, 전원·스냅샷 관리, vCenter 경보를 MOAVI 알림으로 |
-| 마이그레이션 | VMware·Hyper-V·Nutanix·XCP-ng → Proxmox VE 이관 (웜 마이그레이션 포함), **이관·복제 현황** 화면(진행 단계·확인 필요·최근 기록), 작업 센터에서 복제 따로 표시 |
-| **Proxmox 로 복제 · DR** | VMware·XCP-ng VM 은 그대로 운영하고 Proxmox 에 예비본을 예약 복제(매일·매주·N시간마다, 변경분만) — 장애 시 원본 없이 켜기, 그대로 이관으로 전환. 별도 백업·복제 솔루션 없이 DR·개발·테스트 환경 |
+| **다른 하이퍼바이저 통합** | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 Proxmox VE 와 같은 인벤토리 트리에서 — 호스트·VM 사용량, 전원·스냅샷 관리, vCenter 경보를 MOAVI 알림으로 |
+| 마이그레이션 | VMware·Hyper-V·Nutanix·Citrix XenServer → Proxmox VE 이관 (웜 마이그레이션 포함), **이관·복제 현황** 화면(진행 단계·확인 필요·최근 기록), 작업 센터에서 복제 따로 표시 |
+| **Proxmox 로 복제 · DR** | VMware·Citrix XenServer VM 은 그대로 운영하고 Proxmox 에 예비본을 예약 복제(매일·매주·N시간마다, 변경분만) — 장애 시 원본 없이 켜기, 그대로 이관으로 전환. 별도 백업·복제 솔루션 없이 DR·개발·테스트 환경 |
 | **사이트 복구 · DR 훈련** | 사이트 복구 > VMware → Proxmox DR — **복제 작업**(복제 정책: 예약·RPO 목표·메일, 복제 대상: VM 과 켜는 순서·간격, VM 별 진행률·속도·남은 시간), **테스트 VM**(복제는 계속, 새 MAC, 격리망·VLAN, IP·호스트 이름 바꾸기, 자동 삭제), **운영으로 전환**, **예약 DR 훈련**(매주·매월 → 부팅·게스트 에이전트 확인 → 보고서 → 정리), 그룹 복구. ZFS·LVM-thin·Ceph 는 저장소 스냅샷으로 즉시, thick·공유 LVM 은 전체 복사. 대시보드 '다른 하이퍼바이저 DR' 위젯 |
 | **자원 분석 · 사이징 보고서** | 1분 단위 실측으로 평균에 묻히는 최대 부하까지 — 언제 가장 바빴는지, 그때 부하를 만든 VM, 평균·중앙값·p95·최대 비교, 필요한 CPU·메모리·노드 수(N+1)를 판단 지표와 함께. 한글·PDF·워드·엑셀 |
 | 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구(Ceph 클러스터 간 복제) |
@@ -105,15 +105,15 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | LDAP·SSO(OIDC) 로그인, 역할 기반 접근제어(RBAC) | | ✓ | ✓ |
 | 작업 센터, 변경 추적, CVE 취약점 검사 | | ✓ | ✓ |
 | 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련 | | ✓ | ✓ |
-| 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·XCP-ng) | | ✓ | ✓ |
-| VMware·Hyper-V·Nutanix·XCP-ng → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |
+| 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·Citrix XenServer) | | ✓ | ✓ |
+| VMware·Hyper-V·Nutanix·Citrix XenServer → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |
 | 자원 사용 분석·하드웨어 사이징 보고서 (1분 실측) | | ✓ | ✓ |
 | 전력·탄소 지표, 플랫폼 상태 | | ✓ | ✓ |
 | DRS 자동 부하 분산·규칙, 호스트 비우기 | | | ✓ |
 | GPU 관리 (패스스루·vGPU 할당, vGPU 호스트 준비) | | | ✓ |
 | 네트워크 보안 — 마이크로세그멘테이션·방화벽, sFlow 트래픽 분석, 방화벽 로그 전달 | | | ✓ |
 | 재해 복구 — 사이트 복구(클러스터 간 Ceph 복제·장애 조치) | | | ✓ |
-| Proxmox 로 복제 — VMware·XCP-ng VM 을 그대로 두고 Proxmox 에 예비본(예약 복제·장애 시 켜기·이관으로 전환) | | | ✓ |
+| Proxmox 로 복제 — VMware·Citrix XenServer VM 을 그대로 두고 Proxmox 에 예비본(예약 복제·장애 시 켜기·이관으로 전환) | | | ✓ |
 | 다른 하이퍼바이저 DR — 복제 작업·테스트 VM·운영으로 전환·예약 DR 훈련·그룹 복구, 대시보드 위젯 | | | ✓ |
 | AI 운영 도우미·AI 정기 점검·AI 작업, 예측 경보, 승인형 VM 배포 | | | ✓ |
 | 멀티테넌트(MSP), 컴플라이언스, syslog 전달, 화이트 라벨, API 토큰·서비스 계정 | | | ✓ |
@@ -160,7 +160,7 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | UPS (SNMP v2c) | 161/UDP | UPS 상태·감시 | UPS 등록 시 |
 | LLM (Ollama·vLLM·OpenAI·Anthropic) | 설정한 주소 | AI 운영 도우미·AI 정기 점검 | AI 사용 시 |
 | 외부 MCP 서버 | 설정한 주소 | 모니터링·로그·자산관리 등 연동 | MCP 등록 시 |
-| VMware vCenter·ESXi / XCP-ng | 443 | 통합 관리·이관·복제 | 다른 하이퍼바이저 등록 시 |
+| VMware vCenter·ESXi / XenServer | 443 | 통합 관리·이관·복제 | 다른 하이퍼바이저 등록 시 |
 | Hyper-V (WinRM) / Nutanix Prism | 5985·5986 / 9440 | 통합 관리·이관 | 다른 하이퍼바이저 등록 시 |
 
 - 이관·복제의 디스크 복사는 MOAVI 를 거치지 않고 Proxmox 노드가 원본에 직접 연결합니다 (VMware: ESXi 443·902/TCP)
@@ -282,7 +282,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-12 | GS 인증 대상 버전. 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·XCP-ng), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
+| **1.1.0** | 2026-12 | GS 인증 대상 버전. 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 
 ## 라이선스 및 고지
 

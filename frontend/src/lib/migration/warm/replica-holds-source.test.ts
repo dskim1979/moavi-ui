@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { replicaHoldsSource } from "./replica-state"
 
 describe("replicaHoldsSource", () => {
-  it("is true while an XCP-ng replica keeps its baseline snapshot or CBT on the source pool", () => {
+  it("is true while a XenServer replica keeps its baseline snapshot or CBT on the source pool", () => {
     expect(replicaHoldsSource({ replicaState: { engine: "xcpng", baselineSnapshotRef: "OpaqueRef:1" } })).toBe(true)
     expect(replicaHoldsSource({ replicaState: { engine: "xcpng", cbtEnabledRefs: ["OpaqueRef:2"] } })).toBe(true)
   })

@@ -687,7 +687,7 @@ function ConnectionsTab() {
   const [deleteConnectionError, setDeleteConnectionError] = useState(null)
 
   const deleteConnection = (id, type) => {
-    const typeName = type === 'pbs' ? 'PBS' : type === 'vmware' ? 'VMware ESXi' : type === 'xcpng' ? 'XCP-ng' : type === 'nutanix' ? 'Nutanix' : type === 'hyperv' ? 'Hyper-V' : 'PVE'
+    const typeName = type === 'pbs' ? 'PBS' : type === 'vmware' ? 'VMware ESXi' : type === 'xcpng' ? 'Citrix XenServer' : type === 'nutanix' ? 'Nutanix' : type === 'hyperv' ? 'Hyper-V' : 'PVE'
     setDeleteConnectionConflict(null)
     setDeleteConnectionError(null)
     setDeleteConnectionDialog({ id, type, typeName })
@@ -1539,7 +1539,7 @@ function ConnectionsTab() {
               <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
                   <img src='/images/xcpng-logo.svg' alt='' width={18} height={18} />
-                  <span>XCP-ng</span>
+                  <span>Citrix XenServer</span>
                   {migrationAvailable ? (
                     <Chip size='small' label={xcpngConnections.length} sx={{ height: 18, fontSize: 10, ml: 0.5, bgcolor: '#00ADB5', color: '#fff' }} />
                   ) : (
@@ -1727,7 +1727,7 @@ function ConnectionsTab() {
               {t('common.refresh')}
             </Button>
             <Button variant='contained' size='small' sx={{ bgcolor: '#00ADB5', '&:hover': { bgcolor: '#008B92' } }} onClick={() => openAddDialog('xcpng')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} XCP-ng
+              {t('common.add')} XenServer
             </Button>
           </Box>
         </Box>
@@ -1738,7 +1738,7 @@ function ConnectionsTab() {
               icon="ri-server-line"
               title={t('settings.noXcpngConnections')}
               description={t('settings.noXcpngConnectionsDesc')}
-              action={{ label: `${t('common.add')} XCP-ng`, onClick: () => openAddDialog('xcpng'), icon: 'ri-add-line' }}
+              action={{ label: `${t('common.add')} XenServer`, onClick: () => openAddDialog('xcpng'), icon: 'ri-add-line' }}
               size="large"
             />
           ) : (

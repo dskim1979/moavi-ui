@@ -232,7 +232,7 @@ export function shouldTrackBulkJob(job: { status: string; startedAt?: string | n
 /** Source label of the task-bar entries, from the host type of the bulk dialog. */
 export function bulkSourceTypeLabel(hostType: string | undefined | null): string {
   switch (hostType) {
-    case 'xcpng': return 'XCP-ng'
+    case 'xcpng': return 'Citrix XenServer'
     case 'vcenter': return 'vCenter'
     case 'hyperv': return 'Hyper-V'
     case 'nutanix': return 'Nutanix'
