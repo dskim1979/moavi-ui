@@ -21,14 +21,14 @@ MOAVI 는 Linux 서버 한 대에 Docker 컨테이너로 설치합니다. 모든
 
 | 상황 | 방법 |
 |---|---|
-| 무료로 쓰기 | [Community 설치](#community-설치) — 설치 코드 없이 |
-| 30일 동안 모든 기능을 써 보기 | [설치 코드로 설치](#install-code) — 매커스·파트너에게 무료 설치 코드를 받아서 |
-| 구매한 Standard·Enterprise | [설치 코드로 설치](#install-code) |
+| 기본 기능만 계속 무료로 쓰기 (Community) | [Community 설치](#community-설치) — 설치 코드가 필요 없습니다 |
+| Enterprise 의 모든 기능을 30일 동안 써 보기 (평가판) | [설치 코드로 설치](#install-code) — 설치 코드를 먼저 요청합니다 |
+| 구매한 Standard·Enterprise 쓰기 | [설치 코드로 설치](#install-code) — 구매할 때 받은 설치 코드를 씁니다 |
 | 인터넷이 없는 격리망 | [격리망(오프라인) 설치](#격리망오프라인-설치) |
 
 ## Community 설치
 
-설치 코드 없이 한 줄로 설치합니다. 무료 기능으로 동작합니다.
+기본 기능을 기간 제한 없이 무료로 씁니다. 설치 코드를 요청할 필요 없이 아래 한 줄로 설치합니다.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --community
@@ -36,12 +36,12 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 설치가 끝나면 브라우저로 `https://<서버 주소>` 에 접속해 [첫 설정](getting-started.md)을 합니다.
 
-!!! note "Community 설치에는 없는 것"
-    30일 평가판, 유료 기능, sFlow 수집·방화벽 로그 수신은 없습니다. 권한 관리가 유료 기능이라 모든 계정이 관리자 권한을 가집니다.
+!!! note "이 방법으로 설치하면 쓸 수 없는 것"
+    유료 기능과 sFlow 수집·방화벽 로그 수신은 쓸 수 없습니다. 권한 관리도 유료 기능이라 모든 계정이 관리자 권한을 가집니다. 유료 기능을 30일 동안 써 보려면 이 방법 대신 [설치 코드로 설치](#install-code)하세요.
 
 ## 설치 코드로 설치 (Standard · Enterprise · 평가판) {#install-code}
 
-1. (주)매커스시스템즈 또는 파트너에게 **설치 코드**를 받습니다. 평가판 코드는 support@makussystems.co.kr 로 무료로 요청할 수 있습니다.
+1. **설치 코드**를 준비합니다. 구매했다면 (주)매커스시스템즈나 파트너에게 받은 코드를 씁니다. 평가판을 써 보려면 support@makussystems.co.kr 또는 파트너에게 코드를 요청합니다(비용 없음).
 2. 설치 서버에서 실행합니다.
 
     ```bash
