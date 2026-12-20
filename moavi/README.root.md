@@ -90,7 +90,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 
 ## 판(에디션) 비교
 
-MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판은 설치 방법이 아니라 **라이선스**로 정해지며, 판을 바꿔도 다시 설치하지 않습니다 (설정·데이터 유지).
+MOAVI 에는 세 가지 판이 있습니다. Community 는 무료이고, Standard·Enterprise 는 **라이선스**를 활성화해서 씁니다. 판을 바꿔도 다시 설치하지 않습니다 (설정·데이터 유지).
 
 | | **Community** | **Standard** | **Enterprise** |
 |---|---|---|---|
@@ -119,7 +119,7 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | 멀티테넌트(MSP), 컴플라이언스, syslog 전달, 화이트 라벨, API 토큰·서비스 계정 | | | ✓ |
 | 관리 서버 이중화 — 2대 액티브-스탠바이(DB 실시간 복제·가상 IP·자동 전환) | | | 추가 옵션 |
 
-- **평가판**: (주)매커스시스템즈·파트너에게 받은 **무료 설치 코드**로 설치하면 그날부터 **30일 동안 Enterprise 의 모든 기능**을 노드 제한 없이 씁니다. 30일이 지나고 라이선스가 없으면 **Community** 로 동작합니다 (데이터·설정은 그대로). 코드 없이 설치한 Community(`--community`)에는 평가판이 없습니다.
+- **평가판**: 구매하기 전에 **Enterprise 의 모든 기능을 30일 동안** 노드 제한 없이 써 볼 수 있습니다(비용 없음). 설치 코드가 필요하며 support@makussystems.co.kr 또는 파트너에게 요청합니다. 30일이 지난 뒤 라이선스가 없으면 **Community** 로 동작합니다 (데이터·설정은 그대로). 처음부터 Community 만 쓴다면 설치 코드가 필요 없습니다.
 - **판 바꾸기**: 설치 코드로 설치한 서버는 **설정 > 라이선스**에서 라이선스를 활성화하면 바로 Standard·Enterprise 로 바뀝니다. 코드 없이 설치한 Community 는 `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 활성화합니다. 어느 쪽이든 다시 설치하지 않으며 설정·데이터는 그대로입니다.
 - **라이선스**: 설치 ID 와 관리하는 Proxmox 클러스터에 묶이며 인터넷 없이(오프라인) 활성화합니다. 영구 라이선스는 유지보수 기간 안에 나온 버전까지, 기간제 라이선스는 그 기간 동안 유료 기능을 씁니다. 노드 수를 넘으면 30일 동안 경고한 뒤 유료 기능을 잠그며, 기본 관리 기능은 판과 관계없이 그대로 동작합니다.
 - 원래 ProxCenter 커뮤니티판의 기능과, 화면(AGPL)에 MOAVI 가 더한 기능 중 위 표에서 판이 정해지지 않은 것은 **모든 판에서 무료**입니다.
@@ -194,7 +194,7 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 
 ### Community 에디션 (무료)
 
-**설치 코드 없이** 한 줄로 설치합니다. 엔진 없이 화면만 설치되어 무료 기능으로 동작합니다.
+기본 기능을 기간 제한 없이 무료로 씁니다. **설치 코드를 요청할 필요 없이** 한 줄로 설치하며, 엔진 없이 화면만 설치됩니다.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --community
@@ -202,11 +202,9 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 설치 후 `https://<서버>` 에 접속해 첫 관리자 계정을 만듭니다.
 
-- 엔진이 없으므로 30일 평가판, 유료 기능, sFlow 수집·방화벽 로그 수신은 없습니다. 모든 계정이 관리자 권한을 가집니다 (권한 관리는 유료 기능).
+- 엔진이 없으므로 유료 기능과 sFlow 수집·방화벽 로그 수신은 쓸 수 없습니다. 모든 계정이 관리자 권한을 가집니다 (권한 관리는 유료 기능).
 - 업그레이드: `--upgrade` 만 주면 엔진 없이 그대로 올라갑니다.
 - **Standard·Enterprise 로 바꾸기**: 설치 코드를 받아 `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 **설정 > 라이선스**에서 활성화합니다 (설정·데이터 유지).
-
-**평가판(30일, Enterprise 모든 기능)을 먼저 써 보려면** (주)매커스시스템즈·파트너에게 무료 설치 코드를 받아(support@makussystems.co.kr) `--code <설치 코드>` 로 설치합니다. 30일이 지나면 Community 로 바뀌고, 라이선스를 넣지 않으면 계속 무료로 씁니다.
 
 - 격리망(인터넷 없음): [GitHub 릴리스](https://github.com/dskim1979/moavi-ui/releases/latest)에 붙은 **Community 오프라인 번들**(`moavi-community-offline-<버전>.tar`, 엔진 없이 공개 이미지만)을 받아 설치 서버로 옮긴 뒤
 
@@ -214,6 +212,10 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 sha256sum -c moavi-community-offline-1.1.0.tar.sha256
 tar -xf moavi-community-offline-1.1.0.tar && sudo bash moavi-community-offline-1.1.0/install-moavi.sh --offline moavi-community-offline-1.1.0
 ```
+
+### 평가판 (30일, Enterprise 모든 기능)
+
+위 명령에서 `--community` 대신 `--code <설치 코드>` 를 써서 설치합니다. 설치 코드는 support@makussystems.co.kr 또는 파트너에게 요청합니다(비용 없음). 30일이 지난 뒤 라이선스를 활성화하지 않으면 Community 로 동작합니다.
 
 ### Standard · Enterprise 에디션
 
