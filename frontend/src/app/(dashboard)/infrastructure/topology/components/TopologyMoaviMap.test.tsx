@@ -17,7 +17,7 @@ import type { InventoryCluster } from '../types'
 
 const conn = (id: string, name: string, lat: number, lng: number, extra: object = {}) => ({
   id, name, latitude: lat, longitude: lng, locationLabel: null, type: 'pve', isCluster: true, status: 'online',
-  nodes: [{ node: 'n1', status: 'online', cpu: 0.31, mem: 58, maxmem: 100, guests: [{ vmid: 1, status: 'running' }, { vmid: 2, status: 'stopped' }] }], ...extra,
+  nodes: [{ node: 'n1', status: 'online', cpu: 0.31, mem: 58, maxmem: 100, guests: [{ vmid: 1, status: 'running' }, { vmid: 2, status: 'stopped' }, { vmid: 3, type: 'lxc', status: 'running' }, { vmid: 4, type: 'qemu', template: true, status: 'stopped' }] }], ...extra,
 }) as unknown as InventoryCluster
 
 const urls: string[] = []
@@ -48,6 +48,7 @@ describe('TopologyMoaviMap', () => {
     const onSelect = show([conn('a', 'Seoul<b>x</b>', 37.56, 126.98), conn('b', 'Busan', 35.18, 129.07)])
     const card = await screen.findByRole('button', { name: /Seoul<b>x<\/b>/ })
 
+    // VM 만 셈 (컨테이너·템플릿 제외 — 대시보드·관제 화면과 같은 수)
     expect(card.textContent).toContain('VM 21 PVE')
     expect(card.textContent).toContain('31%')
     expect(card.textContent).toContain('58%')

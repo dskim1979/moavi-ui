@@ -74,6 +74,18 @@ function dashboardAlertIdentity(a: DashboardAlert): string {
 }
 
 /**
+ * MOAVI: the dashboard-evaluated alerts the orchestrator does not raise itself
+ * (Ceph health, quorum, PBS…), whatever severity each side gives. The control
+ * room and the dashboard add these to the orchestrator's own list, so both
+ * count the same alerts.
+ */
+export function localOnlyAlerts(alerts: DashboardAlert[], orchAlerts: RawOrchestratorAlert[]): DashboardAlert[] {
+  const known = orchAlerts.map(oa => ({ identity: orchAlertIdentity(oa), connId: oa.connection_id }))
+
+  return alerts.filter(a => !known.some(k => k.identity === dashboardAlertIdentity(a) && (!k.connId || !a.connId || k.connId === a.connId)))
+}
+
+/**
  * Drop the dashboard-evaluated alerts an operator acknowledged in the
  * orchestrator. The acknowledgment covers its severity and below: a local
  * critical stays visible over an acknowledged warning. Both sides carry the

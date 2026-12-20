@@ -15,6 +15,7 @@ export interface InventoryGuest {
   name?: string
   status: string // 'running' | 'stopped' | 'paused'
   type: string // 'qemu' | 'lxc'
+  template?: boolean | number
   cpu?: number
   mem?: number
   maxmem?: number

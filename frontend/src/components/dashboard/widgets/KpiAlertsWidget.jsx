@@ -231,7 +231,7 @@ function KpiAlertsWidget({ data, loading }) {
 
   const pveAlerts = data?.alertsSummary || {}
   const vmw = useVmwareTotals() // MOAVI: vCenter 경보도 수에
-  const alertsSummary = vmw ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts
+  const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts
   const alerts = data?.alerts || []
   const hasCrit = alertsSummary.crit > 0
   const hasWarn = alertsSummary.warn > 0

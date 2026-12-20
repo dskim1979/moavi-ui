@@ -18,9 +18,9 @@ const MAX_BLOCKS = 9
 
 const TEXT = {
   ko: {
-    title: '호스트 지도', hint: '블록 = VM (크기는 메모리) · 점선 = 권고 이동', hintCpu: '블록 = VM (크기는 쓰는 CPU) · 점선 = 권고 이동',
+    title: 'VM 배치 지도', hint: '블록 = VM (크기는 메모리) · 점선 = 추천 이동', hintCpu: '블록 = VM (크기는 쓰는 CPU) · 점선 = 추천 이동',
     memory: '메모리', cpu: 'CPU', vms: (n: number) => `VM ${n}대`, more: (n: number) => `+${n}`, off: '꺼짐', maint: '점검 중',
-    avg: (v: number) => `평균 ${v.toFixed(0)}%`, empty: 'VM 없음', moving: (to: string) => `${to} 로 옮기라는 권고`, incoming: (from: string) => `${from} 에서 옮겨 올 VM`,
+    avg: (v: number) => `평균 ${v.toFixed(0)}%`, empty: 'VM 없음', moving: (to: string) => `${to} 로 옮기라는 추천`, incoming: (from: string) => `${from} 에서 옮겨 올 VM`,
   },
   en: {
     title: 'Host map', hint: 'Block = VM (sized by memory) · dashed = recommended move', hintCpu: 'Block = VM (sized by CPU in use) · dashed = recommended move',

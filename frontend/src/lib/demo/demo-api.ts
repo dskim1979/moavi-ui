@@ -2617,7 +2617,7 @@ export const EXTRA_MOCKS: MockDataMap = {
             + drNodesData.filter((n: any) => (n.status || 'online') === 'online').length,
           nodesOffline: 0,
           vmsRunning: runningVms.length,
-          vmsTotal: vms.length + drResources.length,
+          vmsTotal: [...vms, ...drResources].filter((v: any) => !v.template).length,
           lxcRunning: runningLxc.length,
           lxcTotal: lxcs.length,
           cpuPct: Math.round(avgCpu * 10) / 10,
@@ -2645,7 +2645,7 @@ export const EXTRA_MOCKS: MockDataMap = {
         guests: {
           vms: {
             running: runningVms.length,
-            stopped: vms.length - runningVms.length,
+            stopped: vms.filter((v: any) => !v.template).length - runningVms.length,
             templates: vms.filter((v: any) => v.template).length,
           },
           lxc: {
@@ -3140,7 +3140,10 @@ export const EXTRA_MOCKS: MockDataMap = {
           node: n.node,
           status: n.status || 'online',
           cpu_usage: Math.round((n.cpu || 0) * 1000) / 10,
+          cpu_cores: n.maxcpu || 0,
           memory_usage: Math.round(((n.mem || 0) / (n.maxmem || 1)) * 1000) / 10,
+          memory_used: n.mem || 0,
+          memory_total: n.maxmem || 0,
           vm_count: guests.length,
           ct_count: 0,
           running_vms: guests.filter(g => g.status === 'running').length,
@@ -3159,6 +3162,12 @@ export const EXTRA_MOCKS: MockDataMap = {
         connection_name: connName,
         collected_at: new Date().toISOString(),
         nodes: perNode,
+        // The engine lists every guest: the DRS page estimates the load after a move from these
+        vms: resources.filter(g => g.vmid).map(g => ({
+          vmid: g.vmid, name: g.name, node: g.node, type: g.type, status: g.status,
+          cpu_usage: Math.round((g.cpu || 0) * 1000) / 10, cpus: g.maxcpu || 0,
+          memory_used: g.status === 'running' ? g.mem || 0 : 0, memory_total: g.maxmem || 0,
+        })),
         summary: {
           total_nodes: perNode.length,
           online_nodes: perNode.filter(n => n.status === 'online').length,

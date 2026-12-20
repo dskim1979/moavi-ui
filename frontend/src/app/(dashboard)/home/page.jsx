@@ -9,6 +9,7 @@ import { Alert, Box, Button, CircularProgress } from '@mui/material'
 import WidgetGrid from '@/components/dashboard/WidgetGrid'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useDashboard } from '@/hooks/useDashboard'
+import { useDashboardAlerts } from '@/components/moavi/noc/useDashboardAlerts' // MOAVI: 관제 화면과 같은 경보 수
 import { useMyVdcs } from '@/hooks/useMyVdcs'
 
 function useTimeAgo() {
@@ -42,7 +43,7 @@ export default function HomePage() {
   }, [vdcLoading, hasVdc, router])
 
   const { data: dashboardResponse, error, isLoading, isValidating, mutate } = useDashboard()
-  const data = dashboardResponse?.data ?? null
+  const data = useDashboardAlerts(dashboardResponse?.data ?? null)
   const loading = isLoading
   const lastRefresh = dashboardResponse ? new Date() : null
 

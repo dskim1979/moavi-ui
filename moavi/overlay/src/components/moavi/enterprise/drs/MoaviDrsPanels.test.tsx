@@ -1,13 +1,13 @@
-// MOAVI DRS 부하 현황 조각 — 상태 줄 · 권고 목록(골라서 적용) · 호스트 지도(이동 표시)
+// MOAVI DRS 지금 상태 — 결론 문장 · 서버 막대(지금/옮긴 뒤) · 골라서 옮기기 · 자동 전환 확인 · VM 배치 지도
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/drs/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent } from '@testing-library/react'
+import { cleanup, fireEvent, within } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
 import MoaviDrsHostMap from './MoaviDrsHostMap'
-import { MoaviDrsRecList, MoaviDrsStatus } from './MoaviDrsPanels'
+import MoaviDrsOverview from './MoaviDrsOverview'
 import { drsHostTiles } from './drsModel'
 
 afterEach(() => cleanup())
@@ -26,30 +26,64 @@ const cluster = {
 }
 const rec = { id: 'r1', vmid: 1, vm_name: 'db', source_node: 'pve-a', target_node: 'pve-b', priority: 'high' }
 
-describe('MoaviDrsStatus', () => {
-  it('shows the projected score and switches the automation level', () => {
+const rec2 = { ...rec, id: 'r2', vmid: 2, vm_name: 'web' }
+const base = { cluster, rows: [rec], metric: 'memory' as const, onMetric: vi.fn(), mode: 'manual' as const }
+
+describe('MoaviDrsOverview', () => {
+  it('says what is wrong, then shows the result after the moves', () => {
+    renderWithProviders(<MoaviDrsOverview {...base} onApply={vi.fn()} />)
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('1 host is crowded on memory')
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('from 60% to 0%')
+    expect(screen.getByTestId('drs-bar-pve-a')).toHaveTextContent('80%')
+    fireEvent.click(screen.getByRole('button', { name: 'After' }))
+    expect(screen.getByTestId('drs-bar-pve-a')).toHaveTextContent('80% → 50%')
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('The load is even after the moves')
+  })
+
+  it('moves only the picked VMs, and only after the confirmation', () => {
+    const onApply = vi.fn()
+    renderWithProviders(<MoaviDrsOverview {...base} rows={[rec, rec2]} onApply={onApply} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'web' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move 1 VM' }))
+    expect(onApply).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move 1 VM' }))
+    expect(onApply).toHaveBeenCalledWith(['r1'])
+  })
+
+  it('warns that a container restarts', () => {
+    renderWithProviders(<MoaviDrsOverview {...base} rows={[{ ...rec, guest_type: 'lxc' }]} onApply={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move 1 VM' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 container will restart')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Running VMs stay on')
+  })
+
+  it('asks before letting DRS move by itself, not for the other levels', () => {
     const onModeChange = vi.fn()
-    renderWithProviders(<MoaviDrsStatus scoreBefore={65} scoreAfter={95} applied={1} mode='manual' onModeChange={onModeChange} pending={1} running={0} memSpread={60} cpuSpread={40} />)
-    expect(screen.getByTestId('drs-score')).toHaveTextContent('65')
-    expect(screen.getByTestId('drs-score-after')).toHaveTextContent('95')
-    fireEvent.click(screen.getByRole('radio', { name: 'Automatic' }))
+    renderWithProviders(<MoaviDrsOverview {...base} onModeChange={onModeChange} />)
+    fireEvent.click(screen.getByRole('radio', { name: /Move by itself/ }))
+    expect(onModeChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 pending recommendation will be moved right away')
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
     expect(onModeChange).toHaveBeenCalledWith('automatic')
   })
-})
 
-describe('MoaviDrsRecList', () => {
-  it('applies the picked recommendations', () => {
-    const onApply = vi.fn()
-    renderWithProviders(<MoaviDrsRecList recs={[{ ...rec, effect: -60 }, { ...rec, id: 'r2', vmid: 2, vm_name: 'web', effect: -10 }]} onApply={onApply} />)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'web' }))
-    fireEvent.click(screen.getByRole('button', { name: /Apply 1 selected/ }))
-    expect(onApply).toHaveBeenCalledWith(['r1'])
-    expect(screen.getByText('spread -60%p')).toBeInTheDocument()
+  it('switches to the approval level without asking', () => {
+    const onModeChange = vi.fn()
+    renderWithProviders(<MoaviDrsOverview {...base} onModeChange={onModeChange} />)
+    fireEvent.click(screen.getByRole('radio', { name: /Move once approved/ }))
+    expect(onModeChange).toHaveBeenCalledWith('partial')
   })
 
-  it('says the cluster is balanced when there is nothing to move', () => {
-    renderWithProviders(<MoaviDrsRecList recs={[]} onApply={vi.fn()} />)
-    expect(screen.getByText(/Nothing to move/)).toBeInTheDocument()
+  it('does not claim balance when hosts are busy but nothing can move', () => {
+    renderWithProviders(<MoaviDrsOverview {...base} rows={[]} pinned={2} onWhyPinned={vi.fn()} />)
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('busy, but there is nothing to move')
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('2 VMs have no other host')
+  })
+
+  it('says DRS is off and offers no move', () => {
+    renderWithProviders(<MoaviDrsOverview {...base} disabled onApply={vi.fn()} />)
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('DRS is turned off')
+    expect(screen.queryByRole('button', { name: 'Move 1 VM' })).not.toBeInTheDocument()
   })
 })
 

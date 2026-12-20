@@ -1,13 +1,14 @@
 import type { InventoryCluster } from '../types'
 
 /** Totals of one connection, shown on both maps. */
+/** MOAVI: VM 만 (컨테이너·템플릿 제외) — 대시보드·관제 화면의 VM 수와 같은 기준 */
+export const clusterVms = (conn: InventoryCluster) => conn.nodes.flatMap(n => n.guests).filter(g => g.type !== 'lxc' && !g.template)
+
 export function computeClusterStats(conn: InventoryCluster) {
+  const vms = clusterVms(conn)
   const totalNodes = conn.nodes.length
-  const totalVms = conn.nodes.reduce((sum, n) => sum + n.guests.length, 0)
-  const runningVms = conn.nodes.reduce(
-    (sum, n) => sum + n.guests.filter((g) => g.status === 'running').length,
-    0
-  )
+  const totalVms = vms.length
+  const runningVms = vms.filter(g => g.status === 'running').length
 
   let cpuSum = 0
   let cpuCount = 0

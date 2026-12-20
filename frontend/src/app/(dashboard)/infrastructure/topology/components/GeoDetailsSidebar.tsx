@@ -20,6 +20,7 @@ import ChartContainer from '@/components/ChartContainer'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시
 
 import type { InventoryCluster, InventoryNode } from '../types'
+import { computeClusterStats } from './clusterStats'
 
 const statusColors: Record<string, string> = {
   online: '#22c55e',
@@ -165,10 +166,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
 
   const totalNodes = cluster.nodes.length
   const onlineNodes = cluster.nodes.filter((n) => n.status === 'online').length
-  const totalVms = cluster.nodes.reduce((sum, n) => sum + n.guests.length, 0)
-  const runningVms = cluster.nodes.reduce(
-    (sum, n) => sum + n.guests.filter((g) => g.status === 'running').length, 0
-  )
+  const { totalVms, runningVms } = computeClusterStats(cluster)
 
   let cpuSum = 0
   let cpuCount = 0
