@@ -3,7 +3,7 @@
 // MOAVI DRS 균형 점수 24시간 추이 ('자세히 보기' 안) — 결론·막대·추천 목록은 MoaviDrsOverview
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/drs/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 import useSWR from 'swr'
@@ -43,6 +43,20 @@ function CardHead({ icon, title, right }: { icon: string; title: string; right?:
 
 // ── 균형 점수 24시간 ────────────────────────────────────────────────────
 
+/** 상자의 실제 폭 — 그림을 늘리지 않고 폭에 맞춰 그려 글자·선 굵기가 화면 크기와 무관하게 같음 */
+function useWidth(initial: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(initial)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w > 0) setWidth(w) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
 const historyFetcher = async (url: string) => {
   const r = await fetch(url)
   if (!r.ok) throw new Error(String(r.status))
@@ -69,7 +83,8 @@ export function MoaviDrsTrend({ connectionId, migrations, now: nowProp }: {
     .map(m => ({ t: Date.parse(m.completed_at || m.started_at), ok: m.status === 'completed' }))
     .filter(m => Number.isFinite(m.t) && m.t >= t0)
 
-  const W = 320, H = 110, P = { l: 26, r: 8, t: 10, b: 20 }
+  const [boxRef, W] = useWidth(640)
+  const H = 150, P = { l: 32, r: 10, t: 10, b: 22 }
   const x = (t: number) => P.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - P.l - P.r)
   const y = (s: number) => P.t + (1 - s / 100) * (H - P.t - P.b)
   const path = series.map((p, i) => `${i ? 'L' : 'M'} ${x(p.t).toFixed(1)} ${y(p.score).toFixed(1)}`).join(' ')
@@ -78,17 +93,17 @@ export function MoaviDrsTrend({ connectionId, migrations, now: nowProp }: {
   return (
     <Box sx={card} data-testid='drs-trend'>
       <CardHead icon='ri-line-chart-line' title={L.trend} right={<Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.hint}{moves.length ? ` · ${L.moves(moves.length)}` : ''}</Typography>} />
-      <Box sx={{ px: 1, py: 1 }}>
+      <Box sx={{ px: 1, py: 1 }}><Box ref={boxRef}>
         {isLoading ? <Skeleton variant='rounded' height={H} /> : series.length < 2 ? (
           <Box sx={{ height: H, display: 'grid', placeItems: 'center' }}>
             <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{L.trendEmpty}</Typography>
           </Box>
         ) : (
-          <svg viewBox={`0 0 ${W} ${H}`} width='100%' style={{ display: 'block' }} role='img' aria-label={L.trend}>
+          <svg viewBox={`0 0 ${W} ${H}`} width='100%' height={H} style={{ display: 'block' }} role='img' aria-label={L.trend}>
             {[100, 80, 50].map(v => (
               <g key={v}>
                 <line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke={v === 80 ? GREEN : 'currentColor'} strokeOpacity={v === 80 ? 0.5 : 0.1} strokeDasharray={v === 80 ? '3 3' : undefined} />
-                <text x={P.l - 4} y={y(v) + 3} textAnchor='end' fontSize='9' fill='currentColor' opacity={0.5}>{v}</text>
+                <text x={P.l - 6} y={y(v) + 4} textAnchor='end' fontSize='11' fill='currentColor' opacity={0.5}>{v}</text>
               </g>
             ))}
             {moves.map((m, i) => (
@@ -100,11 +115,11 @@ export function MoaviDrsTrend({ connectionId, migrations, now: nowProp }: {
               <circle key={`c${i}`} cx={x(m.t)} cy={H - P.b} r={3} fill={m.ok ? MOAVI_BLUE : RED} />
             ))}
             <circle cx={x(last!.t)} cy={y(last!.score)} r={3.5} fill={scoreColor(last!.score)} />
-            <text x={P.l} y={H - 4} fontSize='9' fill='currentColor' opacity={0.55}>−24h</text>
-            <text x={W - P.r} y={H - 4} fontSize='9' textAnchor='end' fill='currentColor' opacity={0.7}>{L.now} {Math.round(last!.score)}</text>
+            <text x={P.l} y={H - 4} fontSize='11' fill='currentColor' opacity={0.55}>−24h</text>
+            <text x={W - P.r} y={H - 4} fontSize='11' textAnchor='end' fill='currentColor' opacity={0.7}>{L.now} {Math.round(last!.score)}</text>
           </svg>
         )}
-      </Box>
+      </Box></Box>
     </Box>
   )
 }
