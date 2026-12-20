@@ -53,6 +53,13 @@ describe('MoaviEnterpriseModule', () => {
     expect(screen.getByText('panel 0')).toBeInTheDocument()
   })
 
+  it('uses a single row when every section has one tab', () => {
+    const flat = groups().map(g => ({ ...g, tabs: g.tabs.slice(0, 1) }))
+    renderWithProviders(<MoaviEnterpriseModule title='DRS' groups={flat} value={0} onChange={() => {}} actions={<button type='button'>Create</button>} />)
+    expect(screen.getAllByRole('tab')).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: 'Create' })).toHaveLength(1)
+  })
+
   it('switches sections and comes back to the tab last used there', async () => {
     renderWithProviders(<Harness />)
     await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))

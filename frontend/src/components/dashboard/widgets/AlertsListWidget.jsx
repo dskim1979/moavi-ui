@@ -147,7 +147,7 @@ function AlertsListWidget({ data, loading }) {
   const c = widgetColors(isDark)
   const [selectedAlert, setSelectedAlert] = useState(null)
 
-  const alerts = data?.alerts || []
+  const alerts = (data?.alerts || []).slice(0, 20)
 
   // Build node name -> online status map
   const nodeStatusMap = {}
@@ -238,7 +238,10 @@ return '#14B8A6'
               {/* Source with Proxmox logo + node online status dot */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, flexShrink: 0 }}>
                 <Box sx={{ position: 'relative', width: 14, height: 14, flexShrink: 0 }}>
-                  <img src={isDark ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={12} height={12} style={{ opacity: 0.7 }} />
+                  {/* MOAVI: Proxmox 가 아닌 하이퍼바이저의 경보에는 Proxmox 로고를 달지 않음 */}
+                  {['vmware', 'hyperv', 'nutanix', 'xcpng'].includes(alert.sourceType)
+                    ? <i className='ri-server-line' style={{ fontSize: 12, opacity: 0.7 }} />
+                    : <img src={isDark ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={12} height={12} style={{ opacity: 0.7 }} />}
                   <Box sx={{ position: 'absolute', bottom: -1, right: -1, width: 5, height: 5, borderRadius: '50%', bgcolor: nodeStatusMap[alert.source] === false ? '#DC2626' : '#16A34A', border: '1px solid', borderColor: isDark ? '#0E1E42' : '#fff' }} />
                 </Box>
                 <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

@@ -262,7 +262,7 @@ export default function MoaviNoc({ sites: given, alerts, links, hubId = null, lo
           <Ring label={ko ? '서버' : 'Servers'} value={state.hostsUp} total={state.hosts} color={state.hostsUp < state.hosts ? C.amber : C.green}
             note={state.hostsUp < state.hosts ? (ko ? `${state.hosts - state.hostsUp}대 응답 없음` : `${state.hosts - state.hostsUp} down`) : (ko ? '모두 켜짐' : 'all up')} />
           <Box sx={{ '@media (max-width: 1100px)': { display: 'none' } }}>
-            <Ring label={ko ? '실행 중 VM' : 'Running VMs'} value={state.running} total={state.vms} color={C.blue} text={String(state.running)} note={ko ? `전체 ${state.vms}` : `of ${state.vms}`} />
+            <Ring label={ko ? '실행 중 VM' : 'Running VMs'} value={state.running} total={state.vms} color={C.blue} text={String(state.running)} note={[ko ? `전체 ${state.vms}` : `of ${state.vms}`, state.containers ? (ko ? `컨테이너 ${state.containersRunning}/${state.containers}` : `${state.containersRunning}/${state.containers} CT`) : ''].filter(Boolean).join(' · ')} />
           </Box>
         </Box>
 

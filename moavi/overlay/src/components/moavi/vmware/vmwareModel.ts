@@ -99,8 +99,10 @@ export function vmwareTotals(conns: VmwConn[]): VmwTotals {
     t.conns++
     t.hosts += m.hosts.length
     t.hostsDown += m.hosts.filter(h => hostState(h) === 'crit').length
-    t.vms += m.vms.length
-    t.vmsOn += m.vms.filter(v => v.power === 'poweredOn').length
+    // 템플릿은 VM 으로 세지 않음 — 관제 화면(lib/moavi/noc/model.ts externalSite)과 같은 기준
+    const vms = m.vms.filter(v => !(v as { template?: boolean }).template)
+    t.vms += vms.length
+    t.vmsOn += vms.filter(v => v.power === 'poweredOn' || /^running$/i.test(v.power ?? '')).length
     for (const h of m.hosts) if (!h.maintenance && h.connection === 'connected') { t.cpuUsed += h.cpuUsedMhz; t.cpuTotal += h.cpuTotalMhz; t.memUsed += h.memUsedBytes; t.memTotal += h.memTotalBytes }
     // 여러 호스트가 같은 데이터스토어를 보므로 한 번씩만
     for (const d of m.datastores) { t.dsUsed += d.capacity - d.free; t.dsTotal += d.capacity }

@@ -87,12 +87,14 @@ export default function MoaviEnterpriseModule({
   const accentText = dark ? '#9FC0F0' : MOAVI_NAVY
   // 탭이 하나뿐인 묶음은 탭처럼 보이지 않게 — 밑줄 없이 그 화면 제목으로
   const single = (current?.tabs.length ?? 0) === 1
+  // 모든 묶음에 탭이 하나뿐이면 (DRS) 아래 줄 없이 한 줄로 — 작업 버튼은 윗줄 오른쪽
+  const flat = groups.every(g => g.tabs.length === 1)
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
         {/* 업무 묶음 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, pt: 1.75, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, pt: 1.75, pb: flat ? 1.75 : 0, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
         <Box role='tablist' aria-label={`${title} — ${L.groups}`} sx={{ display: 'flex', gap: 1, flex: 1, minWidth: 0 }}>
           {groups.map(group => {
             const active = current?.key === group.key
@@ -140,11 +142,12 @@ export default function MoaviEnterpriseModule({
           <Box component='span' sx={{ fontSize: '0.62rem', fontWeight: 600, letterSpacing: '0.04em', color: '#fff', bgcolor: MOAVI_BLUE, px: 1, py: 0.35, borderRadius: 5 }}>
             {L.badge}
           </Box>
+          {flat && actions}
         </Box>
         </Box>
 
         {/* 하위 탭 + 작업 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: { xs: 1, sm: 2 }, mt: 0.5 }}>
+        {!flat && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: { xs: 1, sm: 2 }, mt: 0.5 }}>
           <Tabs
             value={current ? value : false}
             onChange={(_, v) => onChange(v)}
@@ -170,7 +173,7 @@ export default function MoaviEnterpriseModule({
             ))}
           </Tabs>
           {actions && <Box sx={{ display: 'flex', gap: 1, py: 1, pr: 0.5 }}>{actions}</Box>}
-        </Box>
+        </Box>}
       </Box>
 
       {children}

@@ -14,7 +14,7 @@ import { isSharedStorage } from "@/lib/proxmox/storage"
 import { formatBytes } from "@/utils/format"
 import { generateFingerprint } from "@/lib/alerts/fingerprint"
 import { loadActiveSilenceFingerprints } from "@/lib/alerts/silenceFilter"
-import { mergeAndFilterDashboardAlerts } from "@/lib/alerts/dashboardAlertMerge"
+import { localOnlyAlerts, mergeAndFilterDashboardAlerts } from "@/lib/alerts/dashboardAlertMerge"
 import { authOptions } from "@/lib/auth/config"
 import { filterVmsByPermission, filterNodesByPermission, getCurrentRbacInfraScope, PERMISSIONS } from "@/lib/rbac"
 import { filterCandidateConnections, filterVisibleConnections, hasInfraGrant } from "@/lib/rbac/infraScope"
@@ -783,6 +783,9 @@ return null
       }
     }
 
+    // MOAVI: 이 화면이 스스로 계산한 경보 (하드웨어·VM 상태·엔진 것은 제외)
+    const evaluatedHere = new Set<any>(alerts)
+
     // MOAVI: 하드웨어(BMC) 감시의 현재 이상 항목 (provider 테넌트)
     if (tenantId === 'default') {
       alerts.push(...(await moaviBmcDashboardAlerts(requestIsEnglish(req), rbacScope === null).catch(() => [])))
@@ -895,8 +898,10 @@ return null
     const fVmsTemplates = filteredVms.filter((v: any) => v.template === 1).length
     const fVmsRunning = filteredVms.filter((v: any) => v.status === 'running' && v.template !== 1).length
     const fVmsStopped = filteredVms.filter((v: any) => v.status === 'stopped' && v.template !== 1).length
-    const fLxcRunning = filteredLxcs.filter((l: any) => l.status === 'running').length
-    const fLxcStopped = filteredLxcs.filter((l: any) => l.status === 'stopped').length
+    // MOAVI: 컨테이너도 VM 처럼 템플릿은 빼고 셈 (관제 화면과 같은 기준)
+    const countedLxcs = filteredLxcs.filter((l: any) => l.template !== 1)
+    const fLxcRunning = countedLxcs.filter((l: any) => l.status === 'running').length
+    const fLxcStopped = countedLxcs.filter((l: any) => l.status === 'stopped').length
 
     // Recompute top consumers from filtered VMs
     const fRunningVms = filteredVms.filter((v: any) => v.status === 'running')
@@ -935,14 +940,14 @@ return null
         summary: {
           clusters: totalClusters, standalones: infraPveConnections - totalClusters,
           nodes: filteredNodes.length, nodesOnline: fOnlineNodes, nodesOffline: filteredNodes.length - fOnlineNodes,
-          vmsRunning: fVmsRunning, vmsTotal: filteredVms.length - fVmsTemplates, lxcRunning: fLxcRunning, lxcTotal: filteredLxcs.length,
+          vmsRunning: fVmsRunning, vmsTotal: filteredVms.length - fVmsTemplates, lxcRunning: fLxcRunning, lxcTotal: countedLxcs.length,
           cpuPct: fCpuPct, ramPct: fRamPct,
         },
         clusters: clusterInfos,
         nodes: filteredNodes,
         guests: {
           vms: { total: filteredVms.length - fVmsTemplates, running: fVmsRunning, stopped: fVmsStopped, templates: fVmsTemplates },
-          lxc: { total: filteredLxcs.length, running: fLxcRunning, stopped: fLxcStopped },
+          lxc: { total: countedLxcs.length, running: fLxcRunning, stopped: fLxcStopped },
         },
         vmList: filteredVms.map((vm: any) => ({
           id: `${vm.connectionId}-${vm.node}-${vm.vmid}`,
@@ -995,6 +1000,15 @@ return null
           recentErrors: pbsRecentErrors.slice(0, 10),
         },
         alerts: filteredAlerts.slice(0, 20),
+        // MOAVI: 관제 화면과 대시보드가 같은 경보를 세도록 — 자르지 않은 목록과, 엔진에는 없는 경보 표시
+        alertRows: (() => {
+          const own = new Set<any>(localOnlyAlerts(filteredAlerts.filter((a: any) => evaluatedHere.has(a)), fetchedOrchAlerts ?? []))
+          return filteredAlerts.slice(0, 1000).map((a: any) => ({ ...a, localOnly: own.has(a) }))
+        })(),
+        // MOAVI: 읽을 수 없는 Proxmox 연결 — 관제 화면의 '연결 끊김'과 같은 기준
+        downConnections: pveConnections
+          .filter((c, i) => !pveResults[i]?.nodes.length && hasInfraGrant(rbacScope, c.id))
+          .map(c => ({ id: c.id, name: c.name })),
         alertsSummary: { crit: filteredAlerts.filter((a: any) => a.severity === 'crit').length, warn: filteredAlerts.filter((a: any) => a.severity === 'warn').length, info: filteredAlerts.filter((a: any) => a.severity === 'info').length },
         topCpu: fTopCpu,
         topRam: fTopRam,

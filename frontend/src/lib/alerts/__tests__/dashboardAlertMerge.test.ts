@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildOrchestratorFingerprint } from '@/lib/alerts/orchestratorFingerprint'
 import { generateFingerprint } from '@/lib/alerts/fingerprint'
-import { mergeAndFilterDashboardAlerts } from '@/lib/alerts/dashboardAlertMerge'
+import { localOnlyAlerts, mergeAndFilterDashboardAlerts } from '@/lib/alerts/dashboardAlertMerge'
 
 const baseLocalAlert = {
   severity: 'warn',
@@ -281,5 +281,23 @@ describe('mergeAndFilterDashboardAlerts', () => {
       silencedFingerprints: new Set(),
     })
     expect(result).toEqual([])
+  })
+})
+
+describe('localOnlyAlerts', () => {
+  const local = (entityType: string, entityId: string, metric: string, severity = 'crit') => ({ severity, message: '', source: 's', sourceType: 'pve', entityType, entityId, connId: 'c1', metric })
+
+  it('drops what the orchestrator raises too, whatever the severity, and keeps the rest', () => {
+    const rest = local('cluster', 'c1', 'quorum')
+    const out = localOnlyAlerts([local('node', 'n1', 'ram'), local('node', 'n1', 'status'), rest], [
+      { connection_id: 'c1', resource_type: 'node', resource: 'n1', resource_id: 0, type: 'memory', severity: 'warning' },
+      { connection_id: 'c1', resource_type: 'node', resource: 'n1', resource_id: 0, type: 'node_down', severity: 'critical' },
+    ])
+
+    expect(out).toEqual([rest])
+  })
+
+  it('tells two clusters with the same node name apart', () => {
+    expect(localOnlyAlerts([local('node', 'n1', 'cpu')], [{ connection_id: 'c2', resource_type: 'node', resource: 'n1', type: 'cpu' }])).toHaveLength(1)
   })
 })

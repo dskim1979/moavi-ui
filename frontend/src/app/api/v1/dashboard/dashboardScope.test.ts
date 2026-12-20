@@ -115,7 +115,7 @@ vi.mock("@/lib/alerts/dashboardOrchAlerts", () => ({
 vi.mock("@/lib/alerts/silenceFilter", () => ({
   loadActiveSilenceFingerprints: vi.fn().mockResolvedValue(new Set()),
 }))
-vi.mock("@/lib/alerts/dashboardAlertMerge", () => ({
+vi.mock('@/lib/alerts/dashboardAlertMerge', async o => ({ ...(await o<object>()),
   mergeAndFilterDashboardAlerts: vi.fn().mockReturnValue([]),
 }))
 vi.mock("@/lib/demo/demo-api", () => ({ demoResponse: vi.fn().mockReturnValue(null) }))

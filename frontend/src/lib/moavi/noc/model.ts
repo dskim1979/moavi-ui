@@ -25,8 +25,11 @@ export interface NocSite {
   place: string
   tone: NocTone
   hosts: NocHost[]
+  /** VM 만 — 대시보드의 VM 숫자와 같은 기준. 컨테이너(LXC)는 따로 */
   vms: number
   running: number
+  containers?: number
+  containersRunning?: number
   cpu: number | null
   mem: number | null
   /** 본사(중심 센터)로 정한 곳 */
@@ -64,6 +67,8 @@ const busy = (...v: Array<number | null>) => v.some(x => x != null && x >= BUSY)
 export function pveSite(c: any, hubId: string | null): NocSite {
   const nodes: any[] = c.nodes ?? []
   const guests = nodes.flatMap(n => n.guests ?? []).filter((g: any) => !g.template)
+  const vms = guests.filter((g: any) => g.type !== 'lxc'), cts = guests.filter((g: any) => g.type === 'lxc')
+  const isUp = (g: any) => g.status === 'running'
   const on = nodes.filter(n => n.status === 'online')
   const hosts = nodes.map(n => {
     const up = n.status === 'online'
@@ -79,7 +84,7 @@ export function pveSite(c: any, hubId: string | null): NocSite {
   return {
     id: c.id, name: c.name, kind: 'pve', lat: c.latitude ?? null, lng: c.longitude ?? null, place: c.locationLabel ?? '',
     tone: down ? 'off' : c.status === 'degraded' || on.length < nodes.length || busy(cpu, mem) ? 'warn' : 'ok',
-    hosts, vms: guests.length, running: guests.filter((g: any) => g.status === 'running').length,
+    hosts, vms: vms.length, running: vms.filter(isUp).length, containers: cts.length, containersRunning: cts.filter(isUp).length,
     cpu: down ? null : cpu, mem: down ? null : mem, main: c.id === hubId,
   }
 }
@@ -139,6 +144,10 @@ export function withAlerts(sites: NocSite[], alerts: NocAlert[]): NocSite[] {
   return sites.map(s => (s.tone === 'ok' && hot.has(s.id) ? { ...s, tone: 'warn' as const } : s))
 }
 
+/** 끊긴 곳 가운데 심각 경보가 아직 없는 곳 — 경보 수에 하나씩 더함 (관제 화면·대시보드 공통) */
+export const withoutCritical = <T extends { id: string }>(down: T[], alerts: NocAlert[]): T[] =>
+  down.filter(s => !alerts.some(a => a.severity === 'critical' && a.siteId === s.id && a.state !== 'done'))
+
 export interface NocState {
   tone: NocTone
   critical: number
@@ -153,12 +162,14 @@ export interface NocState {
   hostsUp: number
   vms: number
   running: number
+  containers: number
+  containersRunning: number
 }
 
 export function nocState(sites: NocSite[], alerts: NocAlert[]): NocState {
   const open = alerts.filter(a => a.state === 'open')
   const critical = open.filter(a => a.severity === 'critical'), warning = open.filter(a => a.severity === 'warning')
-  const silentDown = sites.filter(s => s.tone === 'off' && !alerts.some(a => a.severity === 'critical' && a.siteId === s.id && a.state !== 'done'))
+  const silentDown = withoutCritical(sites.filter(s => s.tone === 'off'), alerts)
   const hosts = sites.flatMap(s => s.hosts)
   const crit = critical.length + silentDown.length
   const troubled = sites.filter(s => s.tone !== 'ok').length
@@ -169,6 +180,7 @@ export function nocState(sites: NocSite[], alerts: NocAlert[]): NocState {
     sitesUp: sites.filter(s => s.tone !== 'off').length,
     hosts: hosts.length, hostsUp: hosts.filter(h => h.tone !== 'off').length,
     vms: sites.reduce((n, s) => n + s.vms, 0), running: sites.reduce((n, s) => n + s.running, 0),
+    containers: sites.reduce((n, s) => n + (s.containers ?? 0), 0), containersRunning: sites.reduce((n, s) => n + (s.containersRunning ?? 0), 0),
   }
 }
 

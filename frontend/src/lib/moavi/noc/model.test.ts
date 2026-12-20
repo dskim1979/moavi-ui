@@ -18,6 +18,11 @@ describe('sites', () => {
     const off = pve({ status: 'offline', nodes: [node('n1', { status: 'offline' })] })
     expect([off.tone, off.cpu, off.mem, off.hosts[0].tone]).toEqual(['off', null, null, 'off'])
   })
+  it('counts containers apart from VMs, like the dashboard', () => {
+    const s = pve({ nodes: [node('n1', { guests: [{ type: 'qemu', status: 'running' }, { type: 'lxc', status: 'running' }, { type: 'lxc', status: 'stopped' }] })] })
+    expect([s.vms, s.running, s.containers, s.containersRunning]).toEqual([1, 1, 2, 1])
+    expect(nocState([s], [])).toMatchObject({ vms: 1, running: 1, containers: 2, containersRunning: 1 })
+  })
   it('reads VMware hosts, and treats an unreadable connection as offline', () => {
     const s = externalSite({ id: 'v', name: 'V', type: 'vmware', ok: true, monitor: { hosts: [{ name: 'e1', connection: 'connected', cpuUsedMhz: 20, cpuTotalMhz: 100, memUsedBytes: 85, memTotalBytes: 100 }, { name: 'e2', connection: 'notResponding' }], vms: [{ power: 'poweredOn' }, { power: 'poweredOff' }] } })
     expect([s.tone, s.vms, s.running]).toEqual(['warn', 2, 1])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { drsApplyMoves, drsRecImpact, drsHostTiles, drsLoadTone, drsProjection, drsRecEffect, drsScoreSeries, drsSpread } from './drsModel'
+import { drsApplyMoves, drsHostBars, drsRecImpact, drsHostTiles, drsLoadTone, drsScoreSeries, drsSpread, drsVerdict } from './drsModel'
 
 const GB = 1024 ** 3
 const cluster = {
@@ -37,16 +37,30 @@ describe('drsModel', () => {
     expect(drsApplyMoves(cluster, [{ ...rec, vmid: 99 }]).applied).toEqual([])
   })
 
-  it('projects a better score once balanced', () => {
-    const p = drsProjection(cluster, [rec])
-    expect(p.memSpreadBefore).toBe(60)
-    expect(p.memSpreadAfter).toBeCloseTo(0)
-    expect(p.scoreAfter).toBeGreaterThan(p.scoreBefore)
+  it('host bars go from busiest to idlest, offline last, with the usage after the moves', () => {
+    const c = { ...cluster, nodes: [{ ...cluster.nodes[1] }, { ...cluster.nodes[0], node: 'off', status: 'offline' }, { ...cluster.nodes[0] }] }
+    const bars = drsHostBars(c, [rec], 'memory')
+    expect(bars.map(b => b.node)).toEqual(['a', 'b', 'off'])
+    expect(bars[0]).toMatchObject({ before: 80 })
+    expect(bars[0].after).toBeCloseTo(50)
+    expect(bars[2].after).toBe(bars[2].before)
   })
 
-  it('effect of one recommendation is the change in spread', () => {
-    expect(drsRecEffect(cluster, rec)).toBeCloseTo(-60)
-    expect(drsRecEffect(cluster, { ...rec, vmid: 99 })).toBeNull()
+  it('verdict: crowded, then even after the picked moves', () => {
+    expect(drsVerdict(cluster, [rec], [rec], 'memory')).toMatchObject({ kind: 'crowded', metric: 'memory', hot: 1, hotAfter: 0, spreadBefore: 60, applied: 1 })
+    expect(drsVerdict(cluster, [rec], [], 'memory')).toMatchObject({ kind: 'crowded', hotAfter: 1, applied: 0 })
+    expect(drsVerdict(cluster, [], [], 'memory').kind).toBe('stuck')
+  })
+
+  it('verdict: looks at the other resource before calling the load even', () => {
+    const c = { ...cluster, nodes: cluster.nodes.map(n => ({ ...n, memory_usage: 50 })) }
+    expect(drsVerdict(c, [], [], 'memory')).toMatchObject({ kind: 'stuck', metric: 'cpu' })
+    expect(drsVerdict({ ...c, nodes: c.nodes.map(n => ({ ...n, cpu_usage: 10 })) }, [], [], 'memory').kind).toBe('ok')
+  })
+
+  it('verdict: maintenance comes first, a full cluster is not called crowded', () => {
+    expect(drsVerdict(cluster, [{ ...rec, maintenance_evacuation: true }], [rec], 'memory').kind).toBe('evacuate')
+    expect(drsVerdict({ ...cluster, nodes: cluster.nodes.map(n => ({ ...n, memory_usage: 93 })) }, [rec], [rec], 'memory').kind).toBe('full')
   })
 
   it('host tiles mark the leaving guest and the arriving one', () => {

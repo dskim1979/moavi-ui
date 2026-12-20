@@ -1,5 +1,5 @@
 // MOAVI DRS 화면 계산 (화면과 분리 — 시험 대상)
-//  호스트 지도(VM 블록·이동 표시) · 권고 적용 뒤 예상 부하·균형 점수 · 권고 한 건의 효과 · 점수 추이
+//  결론 한 문장 · 서버 막대 · VM 배치 지도(블록·이동 표시) · 옮긴 뒤 예상 부하 · 점수 추이
 //  예상 값은 화면이 지금 받은 노드·VM 사용량으로 단순히 옮겨 본 추정치 — 엔진의 판단과 같지 않을 수 있음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/drs/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -92,37 +92,6 @@ export function drsApplyMoves(cluster: DrsClusterIn, recs: DrsRecIn[]): { nodes:
   }
 }
 
-function summaryOf(nodes: DrsNodeIn[], base: DrsClusterIn['summary']) {
-  const on = nodes.filter(online)
-  const avg = (f: (n: DrsNodeIn) => number) => (on.length ? on.reduce((s, n) => s + f(n), 0) / on.length : 0)
-  return { ...(base || {}), avg_memory_usage: avg(n => n.memory_usage), avg_cpu_usage: avg(n => n.cpu_usage) }
-}
-
-/** 지금 점수와 권고를 모두 적용했을 때의 예상 점수·편차 */
-export function drsProjection(cluster: DrsClusterIn, recs: DrsRecIn[]) {
-  const before = cluster.nodes || []
-  const { nodes: after, applied } = drsApplyMoves(cluster, recs)
-  const scoreBefore = computeDrsHealthScore(cluster.summary || null, before).score
-  const scoreAfter = applied.length ? computeDrsHealthScore(summaryOf(after, cluster.summary), after).score : scoreBefore
-  return {
-    scoreBefore,
-    scoreAfter,
-    applied: applied.length,
-    memSpreadBefore: drsSpread(before, 'memory'),
-    memSpreadAfter: drsSpread(applied.length ? after : before, 'memory'),
-    cpuSpreadBefore: drsSpread(before, 'cpu'),
-    cpuSpreadAfter: drsSpread(applied.length ? after : before, 'cpu'),
-    nodesAfter: applied.length ? after : before,
-  }
-}
-
-/** 권고 한 건만 적용했을 때 메모리·CPU 편차가 얼마나 주는지 (%p, 음수가 좋아짐). 계산할 수 없으면 null */
-export function drsRecEffect(cluster: DrsClusterIn, rec: DrsRecIn, metric: DrsMetric = 'memory'): number | null {
-  const { nodes, applied } = drsApplyMoves(cluster, [rec])
-  if (!applied.length) return null
-  return drsSpread(nodes, metric) - drsSpread(cluster.nodes || [], metric)
-}
-
 export type HostBlock =
   | { kind: 'vm'; vmid: number; name: string; size: number; running: boolean; moving?: string; load: number }
   | { kind: 'incoming'; vmid: number; name: string; size: number; from: string; rec: string }
@@ -205,5 +174,92 @@ export function drsRecImpact(cluster: DrsClusterIn, rec: DrsRecIn, metric: DrsMe
   return {
     from: { before: val(before.get(rec.source_node)), after: val(after.get(rec.source_node)) },
     to: { before: val(before.get(rec.target_node)), after: val(after.get(rec.target_node)) },
+  }
+}
+
+// ── 지금 상태 화면: 서버 막대 · 결론 한 문장 ───────────────────────────────
+
+export interface HostBar {
+  node: string
+  online: boolean
+  maintenance: boolean
+  before: number
+  /** 고른 VM 을 옮긴 뒤 (추정). 바뀌지 않는 서버는 before 와 같음 */
+  after: number
+}
+
+const usageOf = (n: DrsNodeIn, metric: DrsMetric) => Number(metric === 'memory' ? n.memory_usage : n.cpu_usage) || 0
+
+/** 켜진 서버의 평균 사용률 */
+export function drsAverage(nodes: DrsNodeIn[], metric: DrsMetric): number {
+  const on = nodes.filter(online)
+  return on.length ? on.reduce((s, n) => s + usageOf(n, metric), 0) / on.length : 0
+}
+
+/** 서버마다 지금·옮긴 뒤 사용률 — 바쁜 서버부터, 꺼진 서버는 맨 뒤 */
+export function drsHostBars(cluster: DrsClusterIn, recs: DrsRecIn[], metric: DrsMetric, maintenance: Set<string> = new Set()): HostBar[] {
+  const { nodes: after, applied } = drsApplyMoves(cluster, recs)
+  const touched = new Set(recs.filter(r => applied.includes(r.id)).flatMap(r => [r.source_node, r.target_node]))
+  const afterBy = new Map(after.map(n => [n.node, n]))
+  return (cluster.nodes || [])
+    .map(n => ({
+      node: n.node,
+      online: online(n),
+      maintenance: !!n.in_maintenance || maintenance.has(n.node),
+      before: usageOf(n, metric),
+      after: touched.has(n.node) ? usageOf(afterBy.get(n.node)!, metric) : usageOf(n, metric),
+    }))
+    .sort((a, b) => Number(b.online) - Number(a.online) || b.before - a.before || a.node.localeCompare(b.node))
+}
+
+export type DrsVerdictKind = 'evacuate' | 'crowded' | 'full' | 'stuck' | 'rule' | 'tune' | 'ok'
+
+export interface DrsVerdict {
+  kind: DrsVerdictKind
+  /** 결론의 근거가 된 자원 — 보고 있는 자원에 몰림이 없으면 다른 자원도 살핌 */
+  metric: DrsMetric
+  /** 몰린 서버 수 (지금 / 옮긴 뒤) */
+  hot: number
+  hotAfter: number
+  avg: number
+  spreadBefore: number
+  spreadAfter: number
+  /** 옮긴 뒤를 계산할 수 있었던 VM 수 (0 이면 추정 없음) */
+  applied: number
+}
+
+const FULL_AVG = 85
+
+/**
+ * 화면 맨 위 한 문장의 근거. all = 대기 중인 추천 모두, picked = 그중 고른 것
+ *  몰림(hot) 기준은 서버 막대 색과 같은 drsLoadTone
+ */
+export function drsVerdict(
+  cluster: DrsClusterIn,
+  all: Array<DrsRecIn & { maintenance_evacuation?: boolean; rule_violation?: boolean }>,
+  picked: DrsRecIn[],
+  viewing: DrsMetric,
+): DrsVerdict {
+  const nodes = cluster.nodes || []
+  const { nodes: after, applied } = drsApplyMoves(cluster, picked)
+  const other: DrsMetric = viewing === 'memory' ? 'cpu' : 'memory'
+  const hotIn = (list: DrsNodeIn[], m: DrsMetric, avg: number) => list.filter(n => online(n) && drsLoadTone(usageOf(n, m), avg) === 'hot').length
+  const metric = hotIn(nodes, viewing, drsAverage(nodes, viewing)) === 0 && hotIn(nodes, other, drsAverage(nodes, other)) > 0 ? other : viewing
+  const avg = drsAverage(nodes, metric)
+  const hot = hotIn(nodes, metric, avg)
+
+  const kind: DrsVerdictKind =
+    all.some(r => r.maintenance_evacuation) ? 'evacuate'
+      : hot > 0 && avg >= FULL_AVG ? 'full'
+        : hot > 0 ? (all.length ? 'crowded' : 'stuck')
+          : all.some(r => r.rule_violation) ? 'rule'
+            : all.length ? 'tune' : 'ok'
+
+  return {
+    kind, metric, hot, avg,
+    hotAfter: applied.length ? hotIn(after, metric, avg) : hot,
+    spreadBefore: drsSpread(nodes, metric),
+    spreadAfter: applied.length ? drsSpread(after, metric) : drsSpread(nodes, metric),
+    applied: applied.length,
   }
 }
