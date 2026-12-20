@@ -28,6 +28,7 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 | 권한 | 설치·업그레이드 시 root (sudo) |
 | 시간 동기화 | NTP 필수 — 2단계 인증(OTP)·인증서·작업 시각이 서버 시간을 따름 |
 | 관리 대상 | Proxmox VE 8.x·9.x, Proxmox Backup Server 3.x·4.x |
+| 다른 하이퍼바이저 (Standard 이상) | VMware vSphere 6.5 이상, Hyper-V Windows Server 2016 이상, Nutanix AOS 6.0 이상, Citrix XenServer 7.1 이상 — [지원 버전](manual/hypervisors.md#supported-versions) |
 | 하드웨어 상태 | 서버 BMC 가 Redfish 지원 ([지원 장비](hardware-monitoring.md#1-지원-장비)) |
 | 브라우저 | Chrome·Edge 최신 버전 (화면 너비 1280px 이상 권장) |
 
@@ -98,7 +99,7 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 
 ## English summary
 
-**Server** (one host or VM): minimum 2 vCPU · 4 GB RAM · 40 GB disk (≤10 nodes / 200 VMs); recommended 4 vCPU · 8 GB · 100 GB (≤50 nodes / 1,000 VMs); large 8 vCPU · 16 GB · 200 GB+. SSD recommended. A local LLM should run on a separate GPU server. Linux x86_64 (Ubuntu 22.04/24.04, Debian 12/13, RHEL-family 8/9) with Docker Engine + Compose, NTP required. Manages Proxmox VE 8.x/9.x and PBS 3.x/4.x. Latest Chrome or Edge.
+**Server** (one host or VM): minimum 2 vCPU · 4 GB RAM · 40 GB disk (≤10 nodes / 200 VMs); recommended 4 vCPU · 8 GB · 100 GB (≤50 nodes / 1,000 VMs); large 8 vCPU · 16 GB · 200 GB+. SSD recommended. A local LLM should run on a separate GPU server. Linux x86_64 (Ubuntu 22.04/24.04, Debian 12/13, RHEL-family 8/9) with Docker Engine + Compose, NTP required. Manages Proxmox VE 8.x/9.x and PBS 3.x/4.x; other hypervisors (Standard and above): VMware vSphere 6.5+, Hyper-V on Windows Server 2016+, Nutanix AOS 6.0+, Citrix XenServer 7.1+. Latest Chrome or Edge.
 
 **Inbound to MOAVI**: 443/TCP from user PCs (required — web, API, noVNC console); 80/TCP redirect (optional); 6343/UDP sFlow from Proxmox nodes (only for flow monitoring); 6344/TCP firewall log forwarder from Proxmox nodes (encrypted; only in forwarder mode, the default API mode needs no port); 22/TCP admin SSH. Do not open 3000, 5432 or backend ports.
 

@@ -163,6 +163,17 @@ MOAVI 는 **하나의 설치본**으로 세 가지 판을 제공합니다. 판�
 | VMware vCenter·ESXi / XenServer | 443 | 통합 관리·이관·복제 | 다른 하이퍼바이저 등록 시 |
 | Hyper-V (WinRM) / Nutanix Prism | 5985·5986 / 9440 | 통합 관리·이관 | 다른 하이퍼바이저 등록 시 |
 
+**등록할 수 있는 하이퍼바이저 버전**
+
+| 하이퍼바이저 | 등록할 수 있는 버전 | 실제 장비로 확인한 버전 |
+|---|---|---|
+| VMware vSphere (vCenter·ESXi) | 6.5 이상 (6.5 · 6.7 · 7.0 · 8.0) | vCenter·ESXi 7.0 U3 |
+| Microsoft Hyper-V | Windows Server 2016 이상 (2016 · 2019 · 2022 · 2025) | Windows Server 2022 |
+| Nutanix AHV | AOS 6.0 이상 | AOS 6.8.1 |
+| Citrix XenServer | 7.1 이상 (7.1 · 8.x) | 7.1, 8.3 계열 |
+
+- Citrix XenServer 7.1·7.2 는 등록·현황·오프라인 이관까지이고, 웜 이관과 Proxmox 로 복제는 7.3 이상에서 됩니다
+- Proxmox VE 는 8.x·9.x, Proxmox Backup Server 는 3.x·4.x 를 관리합니다. vSphere 9.0 은 아직 확인 전이며, 모든 HTTPS 연결은 TLS 1.2 이상이어야 합니다
 - 이관·복제의 디스크 복사는 MOAVI 를 거치지 않고 Proxmox 노드가 원본에 직접 연결합니다 (VMware: ESXi 443·902/TCP)
 
 - 기본은 자체 서명 인증서이며 기관 인증서로 바꿀 수 있음

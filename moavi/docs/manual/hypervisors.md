@@ -24,6 +24,24 @@ MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V,
 
 ## 연결 등록하기
 
+### 지원 버전 {#supported-versions}
+
+| 하이퍼바이저 | 등록할 수 있는 버전 | 실제 장비로 확인한 버전 |
+|---|---|---|
+| VMware vSphere (vCenter·ESXi) | 6.5 이상 (6.5 · 6.7 · 7.0 · 8.0) | vCenter·ESXi 7.0 U3 |
+| Microsoft Hyper-V | Windows Server 2016 이상 (2016 · 2019 · 2022 · 2025) | Windows Server 2022 |
+| Nutanix AHV | AOS 6.0 이상 | AOS 6.8.1 |
+| Citrix XenServer | 7.1 이상 (7.1 · 8.x) | 7.1, 8.3 계열 |
+
+- **Citrix XenServer 7.1·7.2**: 등록·현황·VM 작업·오프라인 이관까지 됩니다. 웜 이관과 Proxmox 로 복제는 변경 추적과 NBD 가 들어온 **7.3 이상**에서, 풀 마스터 직접 연결(XAPI)일 때 됩니다.
+- **VMware 웜 이관·Proxmox 로 복제**: 6.5 이상이고, 대상 노드에 설치된 VDDK 가 8.x 이면 6.7 이상, 9.x 이면 7.0 이상을 권장합니다.
+- **Nutanix**: 현황은 Prism Element 의 REST API v2.0 으로 읽습니다. **Prism Element** 주소로 등록하세요.
+- **VMware vSphere 9.0**: 같은 방식으로 등록되지만 아직 확인 전입니다.
+- **VMware vSphere 6.0 이하**: 서버가 TLS 1.2 를 쓰면 현황·전원·스냅샷은 될 수 있지만 지원 범위가 아닙니다. 웜 이관·Proxmox 로 복제(6.5 이상)와 VM 콘솔은 안 됩니다.
+- **Windows Server 2012 R2 이하, AOS 5.x 이하, XenServer 7.0 이하**: 확인하지 않았습니다. 먼저 시험 연결로 확인하세요.
+- 모든 HTTPS 연결은 **TLS 1.2 이상**이어야 합니다. 오래된 버전에서 TLS 1.0·1.1 만 켜져 있으면 등록되지 않습니다.
+- VM 콘솔은 ESXi 버전 조건이 따로 있습니다. 아래 **VMware VM 콘솔**의 **지원 ESXi 버전**을 보세요.
+
 ### 준비할 것
 
 | 하이퍼바이저 | 주소 | MOAVI 서버 → 대상 포트 | 계정 (기본값) |
@@ -136,7 +154,7 @@ VMware VM 화면을 vSphere Client 없이 MOAVI 에서 바로 엽니다. Proxmox
 | 7.0 U3 | 지원 (실장비 검증) |
 | 6.7, 7.0, 8.0 | 지원 |
 | 6.5, 9.0 | 열 수 있지만 아직 확인 전 (콘솔 창 위에 안내가 나옵니다) |
-| 6.0 이하 (5.5 포함) | 지원 안 함 — 웹 콘솔(WebMKS)이 없습니다. 현황·전원·스냅샷은 계속 씁니다 |
+| 6.0 이하 (5.5 포함) | 지원 안 함 — 웹 콘솔(WebMKS)이 없습니다. 등록 [지원 버전](#supported-versions)에도 들지 않습니다 |
 
 **알아 둘 것**
 

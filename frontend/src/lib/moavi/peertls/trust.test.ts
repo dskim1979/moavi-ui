@@ -42,7 +42,7 @@ import { generateSelfSigned } from "@/lib/tls/selfSigned"
 import { Agent, request } from "undici"
 
 import {
-  certInfoFromPem, confirmPin, decide, invalidateTlsCache, normalizeFingerprint, probeCertificate, TlsTrustError, trustedConnector,
+  certInfoFromPem, confirmPin, connectVerified, decide, invalidateTlsCache, normalizeFingerprint, probeCertificate, tlsOptionsFor, TlsTrustError, trustedConnector,
 } from "./trust"
 
 let server: https.Server
@@ -125,6 +125,24 @@ describe("실제 TLS 서버", () => {
     db.cas = [certPem]
     expect(await get()).toBe("ok")
     expect(db.pins.size).toBe(0)
+  })
+
+  it("CA 묶음은 한 번만 풀어 다시 쓰고, CA 를 등록·삭제하면 바로 반영", async () => {
+    const t = { host: "127.0.0.1", port }
+    const ctx = async () => (await tlsOptionsFor(t)).secureContext
+    const before = await ctx()
+    expect(before).toBeTruthy()
+    expect(await ctx()).toBe(before)
+
+    db.cas.push(certPem)
+    invalidateTlsCache()
+    expect(await ctx()).not.toBe(before)
+    ;(await connectVerified(t)).destroy()
+
+    db.cas.length = 0
+    invalidateTlsCache()
+    expect(await ctx()).toBe(before)
+    await expect(connectVerified(t)).rejects.toBeInstanceOf(TlsTrustError)
   })
 
   it("인증서 읽기 — 지문·자체 서명 여부", async () => {
