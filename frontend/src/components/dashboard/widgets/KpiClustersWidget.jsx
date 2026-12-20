@@ -2,12 +2,12 @@
 
 import React from 'react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
-import { useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: VMware 도 합쳐서
+import { otherHvText, useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서
 
 function KpiClustersWidget({ data, loading }) {
   const t = useTranslations()
@@ -15,7 +15,9 @@ function KpiClustersWidget({ data, loading }) {
   const isDark = theme.palette.mode === 'dark'
   const c = widgetColors(isDark)
   const pve = data?.summary || {}
-  const vmw = useVmwareTotals() // MOAVI: VMware 호스트도 노드 수에
+  const ko = useLocale() !== 'en'
+  const vmw = useVmwareTotals() // MOAVI: 다른 하이퍼바이저 호스트도 노드 수에
+  const reading = useVmwareReading()
   const summary = vmw ? { ...pve, nodes: (pve.nodes || 0) + vmw.hosts, nodesOnline: (pve.nodesOnline || pve.nodes || 0) + vmw.hosts - vmw.hostsDown, nodesOffline: (pve.nodesOffline || 0) + vmw.hostsDown } : pve
   const hasOffline = summary.nodesOffline > 0
   const color = hasOffline ? '#DC2626' : '#16A34A'
@@ -43,7 +45,7 @@ function KpiClustersWidget({ data, loading }) {
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
           {hasOffline ? `${summary.nodesOffline} ${t('common.offline').toLowerCase()}` : t('common.online')}
         </Typography>
-        {vmw && <Typography noWrap sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>Proxmox {pve.nodes || 0} · VMware {vmw.hosts}</Typography>}
+        {(vmw || reading) && <Typography noWrap sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{otherHvText(ko, pve.nodes || 0, vmw ? vmw.hosts : null)}</Typography>}
       </Box>
     </Box>
   )

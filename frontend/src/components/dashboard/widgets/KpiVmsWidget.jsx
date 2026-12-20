@@ -2,12 +2,12 @@
 
 import React from 'react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
-import { useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: VMware 도 합쳐서
+import { otherHvText, useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서
 
 function KpiVmsWidget({ data, loading }) {
   const t = useTranslations()
@@ -16,7 +16,9 @@ function KpiVmsWidget({ data, loading }) {
   const c = widgetColors(isDark)
   const primaryColor = theme.palette.primary.main
   const pve = data?.summary || {}
-  const vmw = useVmwareTotals() // MOAVI: VMware VM 도 합쳐서
+  const ko = useLocale() !== 'en'
+  const vmw = useVmwareTotals() // MOAVI: 다른 하이퍼바이저 VM 도 합쳐서
+  const reading = useVmwareReading()
   const summary = vmw ? { ...pve, vmsRunning: (pve.vmsRunning || 0) + vmw.vmsOn, vmsTotal: (pve.vmsTotal || 0) + vmw.vms } : pve
 
   return (
@@ -40,7 +42,7 @@ function KpiVmsWidget({ data, loading }) {
           {summary.vmsRunning || 0} / {summary.vmsTotal || 0}
         </Typography>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
-          {vmw ? `Proxmox ${pve.vmsRunning || 0}/${pve.vmsTotal || 0} \u2022 VMware ${vmw.vmsOn}/${vmw.vms}` : `CPU ${summary.cpuPct || 0}% \u2022 RAM ${summary.ramPct || 0}%`}
+          {vmw || reading ? otherHvText(ko, `${pve.vmsRunning || 0}/${pve.vmsTotal || 0}`, vmw ? `${vmw.vmsOn}/${vmw.vms}` : null) : `CPU ${summary.cpuPct || 0}% \u2022 RAM ${summary.ramPct || 0}%`}
         </Typography>
       </Box>
     </Box>

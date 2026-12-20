@@ -160,6 +160,13 @@ export function vmwareAlertRows(conns: VmwConn[], withDeleted = false) {
 }
 
 /** 홈 대시보드 숫자 카드용 — VMware 연결이 없으면 null */
+/** 대시보드 카드의 한 줄 — Proxmox 와 그 외(VMware · Hyper-V · Nutanix · XCP-ng)를 나눠 적음. 아직 읽는 중이면 그렇다고 적음 */
+export const otherHvText = (ko: boolean, proxmox: string | number, other: string | number | null) =>
+  `Proxmox ${proxmox} · ${ko ? '그 외' : 'Other'} ${other ?? (ko ? '읽는 중' : 'loading')}`
+
+/** 다른 하이퍼바이저 자료를 아직 받는 중 (관리 서버가 느리면 십여 초) */
+export const useVmwareReading = () => useVmwareAll().loading
+
 export function useVmwareTotals(): VmwTotals | null {
   const { conns } = useVmwareAll()
   if (!conns.some(c => c.monitor)) return null
