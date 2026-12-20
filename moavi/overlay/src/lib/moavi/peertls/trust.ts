@@ -336,6 +336,25 @@ export async function trustedCaList(extra?: string | string[] | null): Promise<s
   return [...tls.rootCertificates, ...cas, ...more]
 }
 
+/**
+ * 같은 CA 목록이면 한 번 푼 것(SecureContext)을 다시 씀 — 시스템 루트 100여 개를 연결마다 새로 풀면 연결 하나에 CPU 약 20ms,
+ *  화면 하나에 수십 번 접속하므로 서버 전체가 1~2초씩 멈춤. 확인 방식은 같음 (CA 를 등록·삭제하면 목록이 달라져 새로 만듦)
+ */
+const contexts = new Map<string, tls.SecureContext>()
+const CONTEXTS_MAX = 20
+
+async function trustedContext(extra?: string | string[] | null): Promise<tls.SecureContext> {
+  const ca = await trustedCaList(extra)
+  const key = ca.slice(tls.rootCertificates.length).join("\n")
+  let c = contexts.get(key)
+  if (!c) {
+    if (contexts.size >= CONTEXTS_MAX) contexts.clear()
+    c = tls.createSecureContext({ ca })
+    contexts.set(key, c)
+  }
+  return c
+}
+
 // ─────────────────────────────── 기록·알림 ───────────────────────────────
 
 async function auditSafe(entry: Record<string, any>): Promise<void> {
@@ -416,7 +435,7 @@ export function addClusterFingerprints(connectionId: string, fps: Iterable<strin
 
 /**
  * TLS 연결이 맺어진 뒤(secureConnect) 상대를 확인한다. 신뢰하지 못하면 TlsTrustError.
- * sock 은 rejectUnauthorized:false, ca: trustedCaList() 로 연 소켓이어야 한다 (authorized 로 CA 판정)
+ * sock 은 rejectUnauthorized:false, trustedCaList() 의 CA 로 연 소켓이어야 한다 (authorized 로 CA 판정)
  */
 export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Promise<void> {
   const cert = sock.getPeerCertificate(false)
@@ -468,7 +487,7 @@ export async function tlsOptionsFor(target: TrustTarget): Promise<tls.Connection
   return {
     host: target.host,
     port: target.port,
-    ca: await trustedCaList(target.ca),
+    secureContext: await trustedContext(target.ca),
     rejectUnauthorized: false, // 판정은 verifyPeer — CA·고정 지문 둘 중 하나라도 맞아야 함 (아니면 연결을 끊음)
     ...(net.isIP(name) === 0 ? { servername: name } : {}),
   }

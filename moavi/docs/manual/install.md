@@ -13,6 +13,7 @@ MOAVI 는 Linux 서버 한 대에 Docker 컨테이너로 설치합니다. 모든
 | 들어오는 포트 | 443 (80 은 443 으로 넘김, 선택) |
 | 나가는 포트 | Proxmox VE 8006 (선택: PBS 8007, SSH 22, BMC 443, UPS 161/UDP 등) |
 | Proxmox | Proxmox VE 8.x, 9.x |
+| 다른 하이퍼바이저 | vSphere 6.5 이상, Windows Server 2016 이상(Hyper-V), AOS 6.0 이상, XenServer 7.1 이상 — [지원 버전](hypervisors.md#supported-versions) |
 
 전체 포트 표는 [설치 요구 사항 · 방화벽 포트](../requirements.md)를 보세요.
 
