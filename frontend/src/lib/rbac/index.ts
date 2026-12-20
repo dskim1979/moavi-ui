@@ -27,6 +27,7 @@ export const ROLE_AVAILABILITY_SELECT = (tenantId: string) => ({
 
 import { prisma } from "@/lib/db/prisma"
 import { getPrincipal, rejectionToResponse, type Principal } from "@/lib/auth/principal"
+import { onceInRead } from "@/lib/moavi/requestOnce"
 import { resolveVmMeta } from "@/lib/cache/vmMetaCache"
 import { getTenantInventoriesFromCache } from "@/lib/cache/inventoryCache"
 import { DEFAULT_TENANT_ID, getTenantConnectionIds } from "@/lib/tenant"
@@ -145,7 +146,12 @@ export function resolveEffectiveScopes(
   return defaults.length ? defaults : [{ scopeType: "global", scopeTarget: null }]
 }
 
-async function loadUserGrants(userId: string, tenantId: string): Promise<LoadedGrants> {
+// MOAVI: 읽기 요청 하나 안에서는 한 번만 읽음 (lib/moavi/requestOnce.ts) — 요청이 다르면 늘 새로
+function loadUserGrants(userId: string, tenantId: string): Promise<LoadedGrants> {
+  return onceInRead(`grants:${userId}:${tenantId}`, () => readUserGrants(userId, tenantId))
+}
+
+async function readUserGrants(userId: string, tenantId: string): Promise<LoadedGrants> {
   // Super admins short-circuit: the role grants global, cross-tenant access
   // and we never need to enumerate scopes for them.
   if (await isUserSuperAdmin(userId)) {

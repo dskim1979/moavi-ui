@@ -8,6 +8,7 @@ import { headers } from "next/headers"
 import { NextResponse } from "next/server"
 
 import { prisma } from "@/lib/db/prisma"
+import { onceInRead } from "@/lib/moavi/requestOnce"
 import { DEFAULT_TENANT_ID } from "@/lib/tenant/constants"
 import { runResolvingPrincipal } from "@/lib/auth/principalResolution"
 import { extractTokenPrefix, verifyTokenHash } from "@/lib/api-tokens/tokenCrypto"
@@ -94,7 +95,8 @@ async function sessionPrincipal(): Promise<PrincipalResult> {
   // import principal.ts). Precedent: frontend/src/lib/vdc/scope.ts:331.
   const { getServerSession } = await import("next-auth")
   const { authOptions } = await import("@/lib/auth/config")
-  const session = await getServerSession(authOptions)
+  // MOAVI: 읽기 요청 하나 안에서는 쿠키를 한 번만 풀음 (요청이 다르면 늘 새로)
+  const session = await onceInRead("session", () => getServerSession(authOptions))
   if (!session?.user?.id) return { ok: true }
   return {
     ok: true,

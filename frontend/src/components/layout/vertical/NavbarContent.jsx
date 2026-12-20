@@ -198,7 +198,7 @@ const NavbarContent = ({ targetLayout } = {}) => {
 
   // A white label points the icon at its own docs when it has some, and can
   // hide it like the GitHub stars.
-  const docsHref = (branding.enabled && branding.docsUrl) || 'mailto:support@makussystems.co.kr?subject=MOAVI%20%EB%AC%B8%EC%9D%98'
+  const docsHref = (branding.enabled && branding.docsUrl) || '/manual/index.html'
   const { locale, locales, localeNames, localeFlags, changeLocale, isPending } = useLocale()
   const timeAgo = createTimeAgo(t)
 

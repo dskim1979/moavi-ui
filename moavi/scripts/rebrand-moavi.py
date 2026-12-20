@@ -1195,6 +1195,9 @@ for rel in VENDOR_LINK_FILES:
     p = fe_path(FE / rel)
     sub_file(p, r"https://(?:www\.|docs\.)?proxcenter\.io(?:/[A-Za-z0-9/_#.-]*)?", MAKUS_CONTACT)
     sub_file(p, r"(?<=>\n)(\s*)proxcenter\.io/pricing(?=\n)", r"\1support@makussystems.co.kr")
+# 위쪽 막대의 문서(책) 아이콘은 문의 메일이 아니라 이미지에 든 매뉴얼로 (격리망에서도 열림, build-offline-manual.sh)
+MOAVI_MANUAL = "/manual/index.html"
+sub_file(FE / "src/components/layout/vertical/NavbarContent.jsx", r"(branding\.docsUrl\) \|\| ')" + re.escape(MAKUS_CONTACT) + "'", r"\g<1>" + MOAVI_MANUAL + "'")
 sub_file(FE / "src/app/(dashboard)/settings/page.jsx", r"(href='" + re.escape(MAKUS_CONTACT) + r"' target='_blank' rel='noopener noreferrer' style=\{\{ color: )'#e57000'", r"\1'inherit'")
 sub_file(FE / "src/components/settings/NotificationsTab.jsx", r"placeholder='noreply@proxcenter\.io'", "placeholder='noreply@example.go.kr'")
 

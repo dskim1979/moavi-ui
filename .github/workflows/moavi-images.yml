@@ -46,6 +46,16 @@ jobs:
             context: weasyprint
     steps:
       - uses: actions/checkout@v4
+      # 격리망에서도 '문서'가 열리게 매뉴얼을 화면 이미지에 넣음
+      - uses: actions/setup-python@v5
+        if: matrix.name == 'moavi-ui'
+        with:
+          python-version: "3.12"
+      - name: 오프라인 매뉴얼 만들기
+        if: matrix.name == 'moavi-ui'
+        run: |
+          pip install -q mkdocs-material==9.5.49 mkdocs-glightbox==0.4.0
+          bash moavi/scripts/build-offline-manual.sh
       - name: 태그·버전 정하기
         id: v
         run: |

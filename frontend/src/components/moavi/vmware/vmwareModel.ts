@@ -2,6 +2,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import useSWR from 'swr'
+import { primedFetch } from '@/lib/moavi/primed'
 
 import { hvKindName } from '@/lib/moavi/hv/kindName'
 import type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm } from '@/lib/moavi/vmware/monitor'
@@ -29,7 +30,7 @@ export const hvRefresh = (normalMs: number) => (d?: { refreshing?: boolean }) =>
 export const VMW_TAB_KEY = 'moavi.vmw.tab'
 
 const fetchJson = async (url: string) => {
-  const r = await fetch(url)
+  const r = await primedFetch(url)
   if (!r.ok) throw new Error(String(r.status))
   return r.json()
 }

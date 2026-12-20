@@ -25,6 +25,7 @@ import { auditSessionReuse, sessionIdleExpired } from "@/lib/moavi/auth/national
 import { beginLoginAttempt } from "./loginLockout"
 import { withTotpThrottle } from "./totpThrottle"
 import { isServiceAccountEmail } from "@/lib/service-accounts"
+import { onceInRead } from "@/lib/moavi/requestOnce" // MOAVI: 읽기 요청 안 되풀이 확인 줄이기
 
 export type UserRole = "super_admin" | "admin" | "operator" | "viewer"
 
@@ -883,6 +884,8 @@ export const authOptions: NextAuthOptions = {
         throw new Error('Session not valid: no sid on token')
       }
 
+      // MOAVI: 읽기 요청 하나 안에서는 한 번만 확인 (요청이 다르면 늘 새로). 아래 들여쓰기는 원본 그대로
+      const checked = await onceInRead(`jwt:${token.id}:${sid}`, async () => {
       let ctx
       try {
         ctx = await loadJwtContext(token.id, sid)
@@ -960,15 +963,17 @@ export const authOptions: NextAuthOptions = {
       }
 
       return token
+      })
+      return checked === token ? token : Object.assign(token, { tenantId: checked.tenantId, mustEnroll2fa: checked.mustEnroll2fa, authAt: checked.authAt })
     },
     async session({ session, token }) {
       // Fetch avatar from DB instead of storing in JWT (avoids large cookies)
       let avatar: string | null = null
       try {
-        const user = await prisma.user.findUnique({
+        const user = await onceInRead(`avatar:${token.id}`, async () => prisma.user.findUnique({
           where: { id: token.id as string },
           select: { avatar: true },
-        })
+        }))
         avatar = user?.avatar || null
       } catch (e) {
         // Ignore DB errors for avatar fetch

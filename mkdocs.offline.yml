@@ -1,0 +1,10 @@
+# 제품 이미지에 함께 넣는 매뉴얼 — 인터넷이 없는 망에서도 화면 위쪽 막대의 '문서'로 열림 (moavi/scripts/build-offline-manual.sh)
+#  온라인 매뉴얼(mkdocs.yml)과 원고·차례가 같고, 바깥에서 받아 오는 것(글꼴·GitHub 정보)과 폴더 주소만 다름
+INHERIT: mkdocs.yml
+site_url: ''
+repo_url: ''
+repo_name: ''
+edit_uri: ''
+use_directory_urls: false
+theme:
+  font: false

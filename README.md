@@ -274,7 +274,7 @@ npx vitest run            # 테스트
 
 ## 문서
 
-**온라인 매뉴얼: https://dskim1979.github.io/moavi-ui/** — 설치부터 화면별 사용법·문제 해결까지 (원고는 [`moavi/docs`](moavi/docs/index.md), 인터넷이 없으면 이 Markdown 을 그대로 읽어도 됩니다)
+**온라인 매뉴얼: https://dskim1979.github.io/moavi-ui/** — 설치부터 화면별 사용법·문제 해결까지 (원고는 [`moavi/docs`](moavi/docs/index.md), 인터넷이 없는 망에서는 MOAVI 화면 위쪽 막대의 **문서** 아이콘을 누르면 서버에 함께 설치된 매뉴얼이 열립니다)
 
 | 문서 | 내용 |
 |---|---|

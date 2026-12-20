@@ -484,6 +484,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/profile/2fa/enrollment", request.url))
   }
 
+  // MOAVI: 읽기 요청 표시 — 한 요청 안에서 같은 확인을 되풀이하지 않게 (lib/moavi/requestOnce.ts). 밖에서 온 x-pxc-* 는 위에서 지웠음
+  if (isApiPath && (request.method === 'GET' || request.method === 'HEAD')) requestHeaders.set('x-pxc-read', '1')
+
   // Utilisateur authentifié, continuer (sanitized headers on API paths)
   return NextResponse.next(isApiPath ? { request: { headers: requestHeaders } } : undefined)
 }
