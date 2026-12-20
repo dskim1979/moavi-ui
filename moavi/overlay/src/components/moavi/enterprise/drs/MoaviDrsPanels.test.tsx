@@ -3,11 +3,13 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, within } from '@testing-library/react'
+import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
 import MoaviDrsHostMap from './MoaviDrsHostMap'
 import MoaviDrsOverview from './MoaviDrsOverview'
+import { MoaviDrsTrend } from './MoaviDrsPanels'
 import { drsHostTiles } from './drsModel'
 
 afterEach(() => cleanup())
@@ -96,5 +98,26 @@ describe('MoaviDrsHostMap', () => {
     fireEvent.click(screen.getByTestId('drs-incoming-1'))
     expect(onOpenRec).toHaveBeenCalledWith('r1')
     expect(screen.getByTestId('drs-host-pve-a')).toHaveTextContent('80% → 50%')
+  })
+})
+
+describe('MoaviDrsTrend', () => {
+  it('넓은 칸에서도 그래프를 늘리지 않고 실제 폭으로 그림 (글자 크기 그대로)', async () => {
+    const now = Date.parse('2026-12-20T09:00:00Z')
+    const sample = (h: number) => ({
+      collected_at: new Date(now - h * 3600_000).toISOString(), nodes: cluster.nodes, summary: cluster.summary,
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([sample(3), sample(2), sample(1)]))))
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280)
+    try {
+      renderWithProviders(<SWRConfig value={{ revalidateOnMount: true }}><MoaviDrsTrend connectionId='c-trend' migrations={[]} now={now} /></SWRConfig>)
+      const svg = await screen.findByRole('img', { name: 'Balance score, 24 h' })
+      expect(svg.getAttribute('width')).toBe('1280')
+      expect(svg.getAttribute('viewBox')).toBe(`0 0 1280 ${svg.getAttribute('height')}`)
+      expect(Number(svg.getAttribute('height'))).toBeLessThanOrEqual(160)
+    } finally {
+      width.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 })
