@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 
 import { useRouter } from 'next/navigation'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import {
   Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, IconButton, List, ListItemButton, ListItemText, Typography, useTheme
@@ -12,7 +12,7 @@ import {
 
 import { widgetColors } from './themeColors'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
-import { useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: VMware 도 합쳐서
+import { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서
 
 function translateAlertMessage(alert, t) {
   if (alert?.i18nKey) {
@@ -230,7 +230,9 @@ function KpiAlertsWidget({ data, loading }) {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const pveAlerts = data?.alertsSummary || {}
-  const vmw = useVmwareTotals() // MOAVI: vCenter 경보도 수에
+  const vmw = useVmwareTotals() // MOAVI: 다른 하이퍼바이저 경보도 수에
+  const ko = useLocale() !== 'en'
+  const readingText = useVmwareReading() ? (ko ? '그 외 읽는 중' : 'Other loading') : ''
   const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts
   const alerts = data?.alerts || []
   const hasCrit = alertsSummary.crit > 0
@@ -291,7 +293,7 @@ function KpiAlertsWidget({ data, loading }) {
               {hasCrit ? `${alertsSummary.crit} CRIT` : hasWarn ? `${alertsSummary.warn} WARN` : 'OK'}
             </Typography>
             <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
-              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} crit \u2022 ${alertsSummary.warn || 0} warn` : t('alerts.noActiveAlerts')}
+              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} crit \u2022 ${alertsSummary.warn || 0} warn` : readingText ? '' : t('alerts.noActiveAlerts')}{readingText && `${hasCrit || hasWarn ? ' \u2022 ' : ''}${readingText}`}
             </Typography>
           </Box>
         </Box>
