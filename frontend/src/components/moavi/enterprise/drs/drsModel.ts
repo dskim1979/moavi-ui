@@ -121,7 +121,8 @@ export function drsHostTiles(cluster: DrsClusterIn, recs: DrsRecIn[], metric: Dr
   const sizeOf = (vm: DrsVmIn) => (metric === 'memory' ? Number(vm.memory_used) || 0 : vmCores(vm))
   const loadOf = (vm: DrsVmIn) => (metric === 'memory' ? (vm.memory_total ? pct(vm.memory_used, vm.memory_total) : 0) : Number(vm.cpu_usage) || 0)
 
-  return nodes.map(n => {
+  // 이름 순 (node-2 가 node-10 앞) — 새로 고칠 때마다 자리가 바뀌지 않게
+  return [...nodes].sort((a, b) => a.node.localeCompare(b.node, undefined, { numeric: true })).map(n => {
     const mine = vms.filter(vm => vm.node === n.node)
     const blocks: HostBlock[] = mine
       .map(vm => ({
@@ -147,6 +148,31 @@ export function drsHostTiles(cluster: DrsClusterIn, recs: DrsRecIn[], metric: Dr
       blocks,
     }
   })
+}
+
+/**
+ * 서버 카드 안에 놓을 블록 — 2칸 × 4줄(8자리). 많이 쓰는 VM 은 두 줄, 절반 넘게 쓰는 VM 은 두 칸
+ *  다 못 넣으면 마지막 한 자리는 '+n'. 옮길 VM·옮겨 올 VM 은 작아도 빠지지 않게 먼저 자리를 줌 (자리가 모자라면 큰 것부터)
+ */
+export function drsTileLayout(blocks: HostBlock[], slots = 8): { shown: Array<{ block: HostBlock; cols: 1 | 2; rows: 1 | 2 }>; hidden: number } {
+  const total = blocks.reduce((s, b) => s + b.size, 0)
+  const isMove = (b: HostBlock) => b.kind === 'incoming' || !!b.moving
+  const fit = (limit: number, scale: boolean) => {
+    const picked = new Map<HostBlock, { cols: 1 | 2; rows: 1 | 2 }>()
+    let left = limit
+    for (const b of [...blocks.filter(isMove), ...blocks.filter(b => !isMove(b))]) {
+      const share = scale && total > 0 ? b.size / total : 0
+      const cols = share > 0.5 ? 2 : 1, rows = share >= 0.3 ? 2 : 1
+      const cost = cols * rows
+      if (cost <= left) { picked.set(b, { cols, rows }); left -= cost }
+    }
+    return picked
+  }
+  // 다 들어가면 크기대로, 아니면 모두 한 자리씩 (이름이 하나라도 더 보이게)
+  let picked = fit(slots, true)
+  if (picked.size < blocks.length) picked = fit(slots, false)
+  if (picked.size < blocks.length) picked = fit(slots - 1, false)
+  return { shown: blocks.filter(b => picked.has(b)).map(block => ({ block, ...picked.get(block)! })), hidden: blocks.length - picked.size }
 }
 
 /** 지난 수집 기록 → 균형 점수 줄 [{ t(ms), score }] (시간 순) */
