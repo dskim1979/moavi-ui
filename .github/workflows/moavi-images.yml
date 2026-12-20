@@ -12,10 +12,10 @@ on:
   push:
     branches: [main, moavi/next, release/1.2]
     tags: ["v*", "moavi-v*"]      # 태그는 paths 와 관계없이 항상 빌드
-    # 이미지에 들어가는 것이 바뀔 때만 (설치 파일·문서만 바꾸면 빌드하지 않음)
-    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
+    # 이미지에 들어가는 것이 바뀔 때만 (매뉴얼 moavi/docs 도 이미지에 들어감)
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "moavi/docs/**", "mkdocs*.yml", ".github/workflows/moavi-images.yml"]
   pull_request:
-    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "moavi/docs/**", "mkdocs*.yml", ".github/workflows/moavi-images.yml"]
   workflow_dispatch:
     inputs:
       push:

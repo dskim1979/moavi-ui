@@ -68,6 +68,7 @@ pveum aclmod / -user moavi@pve -role MOAVI
 | 서버 하드웨어(BMC)·UPS 감시 켜기 | [하드웨어 감시](../hardware-monitoring.md) |
 | 경보를 메일·메신저로 받기 | [모니터링 · 알림](monitoring.md), [설정](settings.md) |
 | 다른 운영자 계정과 권한 만들기 | [보안 · 계정](security.md) |
+| 쿠버네티스 클러스터 만들기·등록 (별도 라이선스) | [쿠버네티스](kubernetes.md) |
 | VMware 등 다른 하이퍼바이저 함께 보기 | [다른 하이퍼바이저](hypervisors.md) |
 | 기관 인증서로 바꾸기 | [설치 — 인증서와 접속 주소](install.md#인증서와-접속-주소) |
 

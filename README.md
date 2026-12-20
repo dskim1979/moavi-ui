@@ -274,11 +274,12 @@ npx vitest run            # 테스트
 
 ## 문서
 
-**온라인 매뉴얼: https://dskim1979.github.io/moavi-ui/** — 설치부터 화면별 사용법·문제 해결까지 (원고는 [`moavi/docs`](moavi/docs/index.md), 인터넷이 없는 망에서는 MOAVI 화면 위쪽 막대의 **문서** 아이콘을 누르면 서버에 함께 설치된 매뉴얼이 열립니다)
+**온라인 매뉴얼: https://dskim1979.github.io/moavi-ui/** — 설치부터 화면별 사용법·문제 해결까지 (원고는 [`moavi/docs`](moavi/docs/index.md), 인터넷이 없는 망에서는 MOAVI 화면 위쪽 막대의 **문서** 아이콘을 누르면 서버에 함께 설치된 매뉴얼이 열립니다). 온라인 매뉴얼은 1.1.x 기준이며, **1.2.x 는 화면의 문서 아이콘이나 [1.2 매뉴얼](https://github.com/dskim1979/moavi-ui/blob/release/1.2/moavi/docs/index.md)** 을 보세요
 
 | 문서 | 내용 |
 |---|---|
 | [MOAVI 사용자 매뉴얼](moavi/docs/index.md) | 설치·첫 설정·판과 라이선스·화면별 사용법·문제 해결 |
+| [쿠버네티스](moavi/docs/manual/kubernetes.md) | 클러스터 만들기·등록, 인터넷 없는 곳 설치, 관리·저장소·백업·보안 (별도 라이선스) |
 | [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 자체 개발 기능, 구성과 라이선스 |
 | [설치 안내](install/README.md) | 설치·업그레이드·HTTPS·프록시·격리망 |
 | [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md) | 서버 사양, 인바운드·아웃바운드 포트 |

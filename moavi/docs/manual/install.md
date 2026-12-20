@@ -31,7 +31,7 @@ MOAVI 는 Linux 서버 한 대에 Docker 컨테이너로 설치합니다. 모든
 기본 기능을 기간 제한 없이 무료로 씁니다. 설치 코드를 요청할 필요 없이 아래 한 줄로 설치합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --community
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --community --version 1.2.2
 ```
 
 설치가 끝나면 브라우저로 `https://<서버 주소>` 에 접속해 [첫 설정](getting-started.md)을 합니다.
@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 2. 설치 서버에서 실행합니다.
 
     ```bash
-    curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드>
+    curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --version 1.2.2
     ```
 
 3. `https://<서버 주소>` 에 접속해 [첫 설정](getting-started.md)을 합니다.
@@ -67,7 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 | `--domain <이름>` | 접속 주소로 쓸 도메인 (기본: 서버 IP) |
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --version 1.2.2 --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
 ```
 
 ## 격리망(오프라인) 설치
@@ -76,7 +76,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 === "Community"
 
-    1. 인터넷이 되는 PC 에서 [GitHub 릴리스](https://github.com/dskim1979/moavi-ui/releases/latest)의 `moavi-community-offline-<버전>.tar` 와 `.sha256` 파일을 받습니다.
+    1. 인터넷이 되는 PC 에서 [GitHub 릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.2.2)의 `moavi-community-offline-<버전>.tar` 와 `.sha256` 파일을 받습니다.
     2. 두 파일을 설치 서버로 옮긴 뒤 확인하고 설치합니다.
 
         ```bash
@@ -100,10 +100,10 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 설정과 데이터는 그대로 두고 새 이미지로 바꿉니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade --version 1.2.2
 ```
 
-- 특정 버전으로 맞추려면 `--version 1.2.2` 을 덧붙입니다.
+- **1.1.x 에서 1.2.x 로 올리려면** `--version 1.2.2` 를 꼭 덧붙입니다. 적지 않으면 1.1.x 에 머뭅니다. 새로 설치할 때도 `--version 1.2.2` 를 적어야 1.2.2 가 설치됩니다.
 - **라이선스를 활성화한 서버**는 코드 없이 라이선스로 인증해 받습니다.
 - **라이선스가 없는 서버**(평가판)는 새 설치 코드로 `--upgrade --code <설치 코드>` 를 실행합니다.
 - **Community 서버를 유료 판으로** 바꿀 때도 다시 설치하지 않습니다. `--upgrade --code <설치 코드>` 로 엔진을 더한 뒤 **설정 > 라이선스**에서 활성화합니다.

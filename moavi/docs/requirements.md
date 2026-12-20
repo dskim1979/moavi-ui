@@ -1,6 +1,6 @@
 # 설치 요구 사항 · 방화벽 포트
 
-> 최종 갱신: 2026-10-08 · 대상: MOAVI 1.1.0 (기반 v1.4.11)
+> 최종 갱신: 2026-12-20 · 대상: MOAVI 1.2.2 (기반 v1.6.0)
 > English summary: [below](#english-summary)
 
 MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxmox 쪽에는 에이전트를 설치하지 않습니다.
@@ -68,6 +68,8 @@ MOAVI 서버 1대(가상머신 가능)에 컨테이너로 설치합니다. Proxm
 | Hyper-V (WinRM) | 5985 / 5986 | TCP | VM 가져오기 | Hyper-V 이전 시 |
 | Nutanix Prism | 9440 | TCP (HTTPS) | VM 가져오기 | Nutanix 이전 시 |
 | XenServer | 443 | TCP (HTTPS) | VM 가져오기 | XenServer 이전 시 |
+| 쿠버네티스 노드·API | 22 · 6443 | TCP | 클러스터 만들기·관리, 등록한 클러스터 조회 | 쿠버네티스를 쓸 때 (별도 라이선스) |
+| update.k3s.io · update.rke2.io, 앱 차트 저장소, metallb.github.io | 443 | TCP (HTTPS) | 쿠버네티스 새 버전 확인, 앱·외부 주소 설치 | 쿠버네티스를 온라인으로 쓸 때 (격리망은 [설치 묶음](manual/kubernetes.md#offline)) |
 | DNS / NTP | 53 / 123 | UDP·TCP / UDP | 이름 확인·시간 동기화 | 필수 (내부 서버 가능) |
 | ghcr.io, raw.githubusercontent.com | 443 | TCP (HTTPS) | 온라인 설치·업그레이드 이미지 | 온라인 설치 시 (격리망은 오프라인 번들) |
 

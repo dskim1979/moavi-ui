@@ -109,7 +109,7 @@ LDAP·메일·syslog·웹훅·AI·연결 중 상대 서버가 암호화를 지�
 설정과 데이터는 유지되고, 설치된 버전의 최신 이미지로 바뀝니다. 업그레이드 전에 서버 스냅숏(가상머신이면) 또는 백업을 권장합니다. **설정 > 구성 백업** 으로 설정을 따로 받아 두면 더 안전합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade
+curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade --version 1.2.2
 ```
 
 - 특정 버전으로 바꾸려면 `--version 1.2.2` 처럼 지정합니다.

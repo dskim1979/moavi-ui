@@ -15,6 +15,8 @@ MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 �
 | 설치 직후 관리자 계정·Proxmox 연결·라이선스 | [첫 설정](manual/getting-started.md) |
 | 내 판(Community·Standard·Enterprise)에서 무엇을 쓸 수 있는지 | [판과 라이선스](manual/editions.md) |
 | VM·스토리지·Ceph 운영 | [자원 관리](manual/resources.md) |
+| 쿠버네티스 클러스터 만들기·운영 | [쿠버네티스](manual/kubernetes.md) |
+| 전산실 벽 화면(관제)과 지도 | [대시보드 — 관제 화면](manual/dashboard.md#noc) |
 | VMware·Hyper-V·Nutanix·Citrix XenServer 함께 보기, Proxmox 로 옮기기 | [다른 하이퍼바이저](manual/hypervisors.md) · [이관](manual/migration.md) |
 | 백업·재해 복구(DR) | [백업](manual/backup.md) · [사이트 복구 · DR](manual/site-recovery.md) |
 | 알림·하드웨어 상태·보고서 | [모니터링 · 알림](manual/monitoring.md) · [보고서](manual/reports.md) |
@@ -28,10 +30,10 @@ MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 �
 | 사이드바 묶음 | 들어 있는 화면 |
 |---|---|
 | **대시보드** | 전체 현황 위젯 |
-| **자원 관리** | 인벤토리, 토폴로지, GPU, 스토리지, Ceph, 템플릿 |
+| **자원 관리** | 인벤토리, 토폴로지, 쿠버네티스(별도 라이선스), GPU, 스토리지, Ceph, 템플릿 |
 | **보호·복구** | 백업, 사이트 복구 |
 | **모니터링·보고** | 하드웨어 상태, 알림, 이벤트, 변경 추적, 작업 센터, 보고서 |
-| **자동화·최적화** | DRS, 네트워크 보안, 네트워크 플로우, 리소스 |
+| **자동화·최적화** | DRS, 네트워크 보안, 리소스 |
 | **보안 및 액세스** | 사용자, RBAC / 역할, 감사 및 로그 |
 | **설정** | 연결, 라이선스, 알림 채널, 보안 정책 등 |
 
@@ -40,7 +42,7 @@ MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 �
 
 ## 이 매뉴얼에 대해
 
-- 대상 버전: MOAVI 1.1.x
+- 대상 버전: **MOAVI 1.2.x** (민간용). GS 인증 버전 1.1.x 는 화면과 기능이 달라 그 서버의 **문서** 아이콘으로 열리는 매뉴얼을 보세요. [온라인 매뉴얼](https://dskim1979.github.io/moavi-ui/)은 1.1.x 기준입니다.
 - 화면 언어: 한국어(기본)·영어. 매뉴얼의 메뉴·버튼 이름은 한국어 화면 기준입니다.
-- 매뉴얼 원고는 GitHub 저장소 [`moavi/docs`](https://github.com/dskim1979/moavi-ui/tree/main/moavi/docs) 에 있습니다. 인터넷이 없는 곳에서는 저장소의 Markdown 파일을 그대로 읽어도 됩니다.
+- 매뉴얼 원고는 GitHub 저장소 [`moavi/docs`](https://github.com/dskim1979/moavi-ui/tree/release/1.2/moavi/docs) 에 있습니다. 이 매뉴얼은 MOAVI 서버에 함께 설치되어, 인터넷이 없는 곳에서도 화면 위쪽 막대의 **문서** 아이콘으로 열립니다.
 - 문의: 기술 지원 support@makussystems.co.kr · 구매·견적 sales@makussystems.co.kr

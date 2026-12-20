@@ -7,6 +7,10 @@ repo_url: https://github.com/dskim1979/moavi-ui
 repo_name: dskim1979/moavi-ui
 edit_uri: edit/main/moavi/docs/
 docs_dir: moavi/docs
+# 개발용 문서는 매뉴얼에 넣지 않음
+exclude_docs: |
+  kubernetes-design.md
+  release-lines.md
 copyright: © MAKUS SYSTEMS Co., Ltd. — 화면 코드는 AGPL-3.0 (Based on ProxCenter)
 
 theme:
@@ -74,6 +78,7 @@ nav:
   - 화면별 사용법:
       - 대시보드: manual/dashboard.md
       - 자원 관리: manual/resources.md
+      - 쿠버네티스: manual/kubernetes.md
       - 다른 하이퍼바이저: manual/hypervisors.md
       - 이관: manual/migration.md
       - 백업: manual/backup.md
