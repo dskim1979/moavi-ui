@@ -1,6 +1,6 @@
 'use client'
 
-// MOAVI 관제 화면 — 메뉴 모니터링·보고 > 관제 화면. 메뉴와 상단 바를 덮는 전체 화면
+// MOAVI 관제 화면 — 대시보드 위쪽 '관제 화면' 단추(NocButton)로 엶. 메뉴와 상단 바를 덮는 전체 화면
 //  자료: /api/v1/inventory (토폴로지와 같음) · 하이퍼바이저 연결 · 알림 화면과 같은 경보 · DR 복제 작업. 모두 기존 API
 //  서버 이름이 보이므로 토폴로지와 같은 조건(provider 테넌트, 인프라 범위 역할)에서만 열림
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/(dashboard)/infrastructure/noc/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -79,7 +79,8 @@ function NocScreen() {
         }}
         onExit={() => {
           if (document.fullscreenElement) void document.exitFullscreen()
-          router.push('/infrastructure/topology')
+          // 연 곳으로 돌아감: 토폴로지에서 열었으면 토폴로지, 아니면 대시보드
+          router.push(new URLSearchParams(window.location.search).get('from') === 'topology' ? '/infrastructure/topology' : '/home')
         }}
         toolbar={samples.length > 0 && (
           <Select size='small' value={scene} onChange={e => setScene(e.target.value)} inputProps={{ 'aria-label': ko ? '예시 환경' : 'Sample environment' }}

@@ -1,5 +1,6 @@
 'use client'
 
+import NocButton from '@/components/moavi/noc/NocButton'
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -1025,6 +1026,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
         >
           +
         </Box>
+        <NocButton />{/* MOAVI: 관제 화면 (왼쪽 메뉴 대신) */}
       </Box>
         )
       })()}

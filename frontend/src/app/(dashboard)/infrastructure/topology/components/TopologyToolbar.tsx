@@ -310,7 +310,7 @@ export default function TopologyToolbar({ filters, onChange, connections }: Topo
           </ToggleButton>
         </ToggleButtonGroup>
       </Box>
-      <Button component={Link} href='/infrastructure/noc' size='small' variant='outlined' startIcon={<i className='ri-dashboard-3-line' />}>
+      <Button component={Link} href='/infrastructure/noc?from=topology' size='small' variant='outlined' startIcon={<i className='ri-dashboard-3-line' />}>
         {tNav('moaviNoc')}
       </Button>
     </Box>
