@@ -54,6 +54,13 @@ describe('MoaviHvWidget', () => {
     fireEvent.click(screen.getByRole('option', { name: 'VMware' }))
     expect(save).toHaveBeenCalledWith({ kind: 'vmware' })
   })
+  it('names a server that has not answered yet instead of calling it disconnected', () => {
+    swr.value = { data: { data: [], reading: [{ id: 'h', name: 'hyperv-01', type: 'hyperv' }], refreshing: true }, error: null, isLoading: false }
+    renderWithProviders(<MoaviHvWidget config={{ w: 6 }} onUpdateSettings={vi.fn()} />, { locale: 'ko' } as any)
+    expect(screen.getByTestId('hv-reading').textContent).toContain('hyperv-01')
+    expect(screen.queryByText(/등록된 하이퍼바이저가 없습니다|No hypervisor connected/)).toBeNull()
+  })
+
   it('explains when no hypervisor is connected', () => {
     swr.value = { data: { data: [] }, error: null, isLoading: false }
     renderWithProviders(<MoaviHvWidget config={{ w: 4 }} onUpdateSettings={undefined} />)

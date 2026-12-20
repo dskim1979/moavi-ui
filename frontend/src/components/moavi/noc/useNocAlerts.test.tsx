@@ -10,7 +10,7 @@ vi.mock('@/contexts/LicenseContext', async o => ({ ...(await o<object>()), useLi
 vi.mock('@/contexts/RBACContext', async o => ({ ...(await o<object>()), useRBAC: () => ({ hasPermission: () => h.manage }) }))
 vi.mock('@/hooks/useRefreshInterval', () => ({ useRefreshInterval: () => 0 }))
 vi.mock('@/hooks/useAlerts', () => ({ useOrchestratorAlerts: (on: boolean) => ({ data: on ? { data: [{ id: 'e1', connection_id: 'c1', severity: 'critical', status: 'active', resource: 'n1', message: 'engine', first_seen_at: '2026-12-19T00:00:00Z', last_seen_at: '2026-12-19T01:00:00Z' }] } : undefined, isLoading: false, mutate: vi.fn() }) }))
-vi.mock('@/hooks/useSWRFetch', () => ({ useSWRFetch: (k: string | null) => { h.keys.push(k); return { data: k === '/api/v1/dashboard' ? { data: h.dash ?? { alerts: [{ severity: 'crit', message: 'raw', i18nKey: 'alerts.messages.nodeOffline', i18nParams: { node: 'n9' }, entityType: 'node', entityId: 'n9', entityName: 'n9', connId: 'c1', metric: 'status', time: '2026-12-19T01:00:00Z' }] } } : undefined, isLoading: false } } }))
+vi.mock('@/hooks/useSWRFetch', () => ({ useSWRFetch: (k: string | null) => { h.keys.push(k); return { data: k === '/api/v1/dashboard?fast=1' ? { data: h.dash ?? { alerts: [{ severity: 'crit', message: 'raw', i18nKey: 'alerts.messages.nodeOffline', i18nParams: { node: 'n9' }, entityType: 'node', entityId: 'n9', entityName: 'n9', connId: 'c1', metric: 'status', time: '2026-12-19T01:00:00Z' }] } } : undefined, isLoading: false } } }))
 vi.mock('@/components/moavi/moaviBmcAlertRows', () => ({ isBmcAlertId: (id: string) => id.startsWith('bmc'), ackBmcAlerts: h.ackBmc, useMoaviBmcAlertRows: () => ({ rows: [{ id: 'bmc1', connection_id: 'c1', severity: 'warning', status: 'active', resource: 'n1', message: 'fan', first_seen_at: 1, last_seen_at: 1 }], mutate: vi.fn() }) }))
 vi.mock('@/components/moavi/vmware/vmwareModel', () => ({ isVmwareAlertId: () => false, hvAlarmItems: vi.fn(), postHvAlarmAction: vi.fn(), useVmwareAll: () => ({ conns: [], reload: vi.fn() }), vmwareAlertRows: () => [] }))
 vi.mock('@/components/moavi/vmware/replicaAlerts', () => ({ isReplicaAlertId: () => false, useReplicaAlertRows: () => [] }))
@@ -48,7 +48,7 @@ describe('useNocAlerts', () => {
   it('uses the dashboard alerts in other editions, translated and without a made-up start', () => {
     h.enterprise = false
     renderWithProviders(<Probe />)
-    expect(h.keys).toContain('/api/v1/dashboard')
+    expect(h.keys).toContain('/api/v1/dashboard?fast=1')
     expect(got.alerts).toHaveLength(1)
     expect(got.alerts[0]).toMatchObject({ severity: 'critical', siteId: 'c1', since: 0, canAck: false })
     expect(got.alerts[0].what).toContain('n9')

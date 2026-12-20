@@ -14,6 +14,7 @@ import { Box, LinearProgress, MenuItem, Select, Tooltip, Typography, useTheme } 
 
 import { useSWRFetch } from '@/hooks/useSWRFetch'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
+import { hvRefresh, VMW_ALL_URL } from '@/components/moavi/vmware/vmwareModel'
 
 import { widgetColors } from './themeColors'
 
@@ -29,13 +30,13 @@ const TEXT = {
   ko: {
     title: '하이퍼바이저 현황', all: '모두', conns: '연결', down: (n) => `${n} 끊김`, hosts: '호스트', vmsOn: 'VM 켜짐', alarms: '경보',
     conn: '연결', vm: 'VM', cpu: 'CPU', mem: '메모리', storage: '스토리지', unreachable: '연결할 수 없음', topHosts: '많이 쓰는 호스트',
-    none: '등록된 하이퍼바이저가 없습니다', noneHint: '설정 > 연결에서 VMware · Hyper-V · Nutanix · Citrix XenServer 를 등록하면 보입니다 (Standard 이상)',
+    reading: (n) => `읽는 중: ${n}`, none: '등록된 하이퍼바이저가 없습니다', noneHint: '설정 > 연결에서 VMware · Hyper-V · Nutanix · Citrix XenServer 를 등록하면 보입니다 (Standard 이상)',
     noneKind: (k) => `등록된 ${k} 연결이 없습니다`, error: '하이퍼바이저 정보를 불러오지 못했습니다', open: '인벤토리에서 보기',
   },
   en: {
     title: 'Hypervisors', all: 'All', conns: 'Connections', down: (n) => `${n} down`, hosts: 'Hosts', vmsOn: 'VMs on', alarms: 'Alarms',
     conn: 'Connection', vm: 'VMs', cpu: 'CPU', mem: 'Memory', storage: 'Storage', unreachable: 'unreachable', topHosts: 'Busiest hosts',
-    none: 'No hypervisor connected', noneHint: 'Add VMware, Hyper-V, Nutanix or Citrix XenServer in Settings > Connections (Standard or higher)',
+    reading: (n) => `Reading: ${n}`, none: 'No hypervisor connected', noneHint: 'Add VMware, Hyper-V, Nutanix or Citrix XenServer in Settings > Connections (Standard or higher)',
     noneKind: (k) => `No ${k} connection`, error: 'Failed to load hypervisors', open: 'Open in the inventory',
   },
 }
@@ -96,8 +97,10 @@ function MoaviHvWidget({ config, onUpdateSettings }) {
   const refreshInterval = useRefreshInterval(30000)
   const kind = KINDS.includes(config?.settings?.kind) ? config.settings.kind : 'all'
   const wide = Number(config?.w ?? 0) >= 6
-  const { data, error, isLoading } = useSWRFetch('/api/v1/moavi/hv', { refreshInterval })
+  const { data, error, isLoading } = useSWRFetch(VMW_ALL_URL, { refreshInterval: hvRefresh(refreshInterval) })
   const rows = useMemo(() => (Array.isArray(data?.data) ? data.data : []).filter((x) => kind === 'all' || x.type === kind).map(hvSummary), [data, kind])
+  // 아직 한 번도 못 읽은 연결 (관리 서버가 느림) — 끊긴 것과 다름
+  const reading = (data?.reading ?? []).filter((x) => kind === 'all' || x.type === kind)
   const go = () => router.push('/infrastructure/inventory')
 
   if (isLoading && !data) return <Box sx={{ p: 2 }}><LinearProgress /></Box>
@@ -126,7 +129,10 @@ function MoaviHvWidget({ config, onUpdateSettings }) {
         {picker}
       </Box>
 
-      {!rows.length ? (
+      {reading.length > 0 && (
+        <Typography noWrap data-testid='hv-reading' sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{L.reading(reading.map((x) => x.name).join(', '))}</Typography>
+      )}
+      {!rows.length && reading.length ? <LinearProgress /> : !rows.length ? (
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', opacity: 0.75 }}>
           <i className='ri-server-line' style={{ fontSize: 28, opacity: 0.5 }} />
           <Typography sx={{ fontSize: '0.85rem', fontWeight: 600, mt: 0.5 }}>{single ? L.noneKind(META[kind].short) : L.none}</Typography>

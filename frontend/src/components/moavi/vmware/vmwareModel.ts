@@ -22,7 +22,9 @@ export const HV_KINDS: HvKind[] = ['vmware', 'nutanix', 'hyperv', 'xcpng']
 export const kindOf = (c?: Pick<VmwConn, 'type'> | null): HvKind => (c?.type && c.type in HV_META ? c.type : 'vmware')
 
 export const VMW_BLUE = '#1668E3'
-export const VMW_ALL_URL = '/api/v1/moavi/hv'
+export const VMW_ALL_URL = '/api/v1/moavi/hv?partial=1'
+/** 뒤에서 새로 읽는 중이면 곧 다시 물음 */
+export const hvRefresh = (normalMs: number) => (d?: { refreshing?: boolean }) => (d?.refreshing ? 3000 : normalMs)
 /** 'Proxmox 로 이관' 메뉴 → VM 화면이 이관 탭으로 열리게 */
 export const VMW_TAB_KEY = 'moavi.vmw.tab'
 
@@ -32,10 +34,11 @@ const fetchJson = async (url: string) => {
   return r.json()
 }
 
-/** 등록된 VMware · XCP-ng · Hyper-V · Nutanix 연결 전부의 현황 (1분마다) */
+/** loading: 아직 한 번도 못 읽은 연결이 있음 (먼저 온 연결은 conns 에 이미 있음)
+ *  등록된 VMware · XCP-ng · Hyper-V · Nutanix 연결 전부의 현황 (1분마다) */
 export function useVmwareAll(enabled = true) {
-  const { data, error, isLoading, mutate } = useSWR<{ data: VmwConn[] }>(enabled ? VMW_ALL_URL : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
-  return { conns: Array.isArray(data?.data) ? data.data : [], error, loading: isLoading, reload: mutate }
+  const { data, error, isLoading, mutate } = useSWR<{ data: VmwConn[]; reading?: Array<{ id: string; name: string }>; refreshing?: boolean }>(enabled ? VMW_ALL_URL : null, fetchJson, { refreshInterval: hvRefresh(60_000), revalidateOnFocus: false })
+  return { conns: Array.isArray(data?.data) ? data.data : [], error, loading: isLoading || Boolean(data?.reading?.length), reload: mutate }
 }
 
 export const pct = (used: number, total: number) => (total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0)
@@ -169,8 +172,8 @@ export function vmwareAlertRows(conns: VmwConn[], withDeleted = false) {
 
 /** 홈 대시보드 숫자 카드용 — VMware 연결이 없으면 null */
 /** 대시보드 카드의 한 줄 — Proxmox 와 그 외(VMware · Hyper-V · Nutanix · XCP-ng)를 나눠 적음. 아직 읽는 중이면 그렇다고 적음 */
-export const otherHvText = (ko: boolean, proxmox: string | number, other: string | number | null) =>
-  `Proxmox ${proxmox} · ${ko ? '그 외' : 'Other'} ${other ?? (ko ? '읽는 중' : 'loading')}`
+export const otherHvText = (ko: boolean, proxmox: string | number, other: string | number | null, reading = false) =>
+  `Proxmox ${proxmox} · ${ko ? '그 외' : 'Other'} ${[other, other === null || reading ? (ko ? '읽는 중' : 'loading') : null].filter(v => v !== null).join(' · ')}`
 
 /** 다른 하이퍼바이저 자료를 아직 받는 중 (관리 서버가 느리면 십여 초) */
 export const useVmwareReading = () => useVmwareAll().loading

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -9,6 +9,7 @@ import { Alert, Box, Button, CircularProgress } from '@mui/material'
 import WidgetGrid from '@/components/dashboard/WidgetGrid'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useDashboard } from '@/hooks/useDashboard'
+import { fetcher } from '@/hooks/useSWRFetch'
 import { useDashboardAlerts } from '@/components/moavi/noc/useDashboardAlerts' // MOAVI: 관제 화면과 같은 경보 수
 import { useMyVdcs } from '@/hooks/useMyVdcs'
 
@@ -45,7 +46,23 @@ export default function HomePage() {
   const { data: dashboardResponse, error, isLoading, isValidating, mutate } = useDashboard()
   const data = useDashboardAlerts(dashboardResponse?.data ?? null)
   const loading = isLoading
-  const lastRefresh = dashboardResponse ? new Date() : null
+  // MOAVI: 직전 값이면 그 값을 읽은 때
+  const lastRefresh = dashboardResponse ? new Date(dashboardResponse.data?.lastUpdated ?? Date.now()) : null
+
+  // MOAVI: 새로 고침 단추는 직전 값이 아니라 지금 값을 읽음
+  const [reloading, setReloading] = useState(false)
+
+  const reload = async () => {
+    setReloading(true)
+
+    try {
+      await mutate(fetcher('/api/v1/dashboard'), { revalidate: false })
+    } catch {
+      // 오류는 다음 자동 새로 고침이 보여 줌
+    } finally {
+      setReloading(false)
+    }
+  }
 
   // Mettre à jour le titre dans le header
   useEffect(() => {
@@ -78,7 +95,7 @@ export default function HomePage() {
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, mt: -1.5 }}>
       {/* Widget Grid - avec boutons refresh et personnaliser */}
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-        <WidgetGrid data={data} loading={loading && !data} onRefresh={() => mutate()} refreshLoading={isValidating} />
+        <WidgetGrid data={data} loading={loading && !data} onRefresh={reload} refreshLoading={isValidating || reloading} />
       </Box>
     </Box>
   )

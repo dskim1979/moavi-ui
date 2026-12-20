@@ -18,6 +18,7 @@ import { useLicense } from '@/contexts/LicenseContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import { useOrchestratorAlerts } from '@/hooks/useAlerts'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
+import { DASHBOARD_URL, dashboardRefresh } from '@/hooks/useDashboard'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
 import { jsonInit, requireOk } from '@/lib/api/fetchJsonSafe'
 import { rowAlert, type NocAlert } from '@/lib/moavi/noc/model'
@@ -31,7 +32,7 @@ export function useNocAlerts(ko: boolean, enabled = true) {
   const refreshInterval = useRefreshInterval(30000)
 
   const engine = useOrchestratorAlerts(enabled && isEnterprise)
-  const basic = useSWRFetch<any>(enabled && !licenseLoading ? '/api/v1/dashboard' : null, { refreshInterval })
+  const basic = useSWRFetch<any>(enabled && !licenseLoading ? DASHBOARD_URL : null, { refreshInterval: dashboardRefresh(refreshInterval) })
   const bmc = useMoaviBmcAlertRows()
   const hv = useVmwareAll(enabled)
   const replicas = useReplicaAlertRows(ko)
