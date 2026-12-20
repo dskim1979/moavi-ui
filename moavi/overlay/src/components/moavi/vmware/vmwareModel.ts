@@ -3,6 +3,7 @@
 
 import useSWR from 'swr'
 
+import { hvKindName } from '@/lib/moavi/hv/kindName'
 import type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm } from '@/lib/moavi/vmware/monitor'
 
 export type { VmwAlarm, VmwDatastore, VmwHost, VmwMonitor, VmwVm }
@@ -88,11 +89,13 @@ export function alarmsOfHost(m: VmwMonitor, hostMor: string) {
   return m.alarms.filter(a => mine.has(a.entity))
 }
 
-export type VmwTotals = { conns: number; hosts: number; hostsDown: number; vms: number; vmsOn: number; cpuUsed: number; cpuTotal: number; memUsed: number; memTotal: number; dsUsed: number; dsTotal: number; alarms: number; alarmsRed: number }
+export type VmwTotals = { conns: number; hosts: number; hostsDown: number; vms: number; vmsOn: number; cpuUsed: number; cpuTotal: number; memUsed: number; memTotal: number; dsUsed: number; dsTotal: number; alarms: number; alarmsRed: number; kinds: HvKindCount[] }
+/** 종류별 대수 — 카드에 마우스를 올리면 나옴 */
+export type HvKindCount = { name: string; hosts: number; vms: number; vmsOn: number }
 
 /** 홈 대시보드 합계용 */
 export function vmwareTotals(conns: VmwConn[]): VmwTotals {
-  const t: VmwTotals = { conns: 0, hosts: 0, hostsDown: 0, vms: 0, vmsOn: 0, cpuUsed: 0, cpuTotal: 0, memUsed: 0, memTotal: 0, dsUsed: 0, dsTotal: 0, alarms: 0, alarmsRed: 0 }
+  const t: VmwTotals = { conns: 0, hosts: 0, hostsDown: 0, vms: 0, vmsOn: 0, cpuUsed: 0, cpuTotal: 0, memUsed: 0, memTotal: 0, dsUsed: 0, dsTotal: 0, alarms: 0, alarmsRed: 0, kinds: [] }
   for (const c of conns) {
     if (!c.monitor) continue
     const m = c.monitor
@@ -101,8 +104,13 @@ export function vmwareTotals(conns: VmwConn[]): VmwTotals {
     t.hostsDown += m.hosts.filter(h => hostState(h) === 'crit').length
     // 템플릿은 VM 으로 세지 않음 — 관제 화면(lib/moavi/noc/model.ts externalSite)과 같은 기준
     const vms = m.vms.filter(v => !(v as { template?: boolean }).template)
+    const on = vms.filter(v => v.power === 'poweredOn' || /^running$/i.test(v.power ?? '')).length
     t.vms += vms.length
-    t.vmsOn += vms.filter(v => v.power === 'poweredOn' || /^running$/i.test(v.power ?? '')).length
+    t.vmsOn += on
+    const name = hvKindName(c)
+    let k = t.kinds.find(x => x.name === name)
+    if (!k) t.kinds.push(k = { name, hosts: 0, vms: 0, vmsOn: 0 })
+    k.hosts += m.hosts.length; k.vms += vms.length; k.vmsOn += on
     for (const h of m.hosts) if (!h.maintenance && h.connection === 'connected') { t.cpuUsed += h.cpuUsedMhz; t.cpuTotal += h.cpuTotalMhz; t.memUsed += h.memUsedBytes; t.memTotal += h.memTotalBytes }
     // 여러 호스트가 같은 데이터스토어를 보므로 한 번씩만
     for (const d of m.datastores) { t.dsUsed += d.capacity - d.free; t.dsTotal += d.capacity }

@@ -2,6 +2,7 @@
 //  센터·지사·전산실을 같은 모양(NocSite)으로, 여러 곳의 경보를 같은 모양(NocAlert)으로 모음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/noc/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { hvKindName } from '@/lib/moavi/hv/kindName'
 import { groupNear, project } from '@/lib/moavi/map/geo'
 import type { MapLink } from '@/lib/moavi/map/links'
 
@@ -105,7 +106,7 @@ export function externalSite(c: any): NocSite {
   const vms = (m?.vms ?? []).filter((v: any) => !v.template)
 
   return {
-    id: c.id, name: c.name, kind: c.type, lat: null, lng: null, place: '',
+    id: c.id, name: c.name, kind: hvKindName(c), lat: null, lng: null, place: '',
     tone: !m ? 'off' : hosts.some(h => h.tone === 'off') || busy(cpu, mem) ? 'warn' : 'ok',
     hosts, vms: vms.length, running: vms.filter(isOn).length, cpu: m ? cpu : null, mem: m ? mem : null, main: false,
   }

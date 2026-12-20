@@ -3,7 +3,7 @@
 import React from 'react'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { Box, Typography, useTheme } from '@mui/material'
+import { Box, Tooltip, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
@@ -22,7 +22,11 @@ function KpiClustersWidget({ data, loading }) {
   const hasOffline = summary.nodesOffline > 0
   const color = hasOffline ? '#DC2626' : '#16A34A'
 
+  // MOAVI: '그 외' 가 무엇 몇 대인지 — 마우스를 올리면
+  const kinds = vmw?.kinds?.length ? vmw.kinds.map(k => `${k.name} ${k.hosts}`).join(' · ') : ''
+
   return (
+    <Tooltip title={kinds}>
     <Box
       sx={{
         bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
@@ -48,6 +52,7 @@ function KpiClustersWidget({ data, loading }) {
         {(vmw || reading) && <Typography noWrap sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{otherHvText(ko, pve.nodes || 0, vmw ? vmw.hosts : null)}</Typography>}
       </Box>
     </Box>
+    </Tooltip>
   )
 }
 
