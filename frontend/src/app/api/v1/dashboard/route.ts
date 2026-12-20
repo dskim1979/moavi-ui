@@ -25,11 +25,16 @@ import { getSetting } from "@/lib/db/settings"
 import { moaviBmcDashboardAlerts } from "@/lib/moavi/bmc/monitor" // MOAVI: 하드웨어(BMC) 감시
 import { moaviVmDashboardAlerts } from "@/lib/moavi/vmhealth/dashboard" // MOAVI: VM 상태 감시
 import { requestIsEnglish } from "@/lib/moavi/i18n"
+import { QuickStore } from "@/lib/moavi/quickRead" // MOAVI: 직전 값 먼저
 import { osdUpInList } from '@/lib/ceph/osdList'
 import { cephVisibleTo } from '@/lib/ceph/tenantVisibility'
 import { filterAlertsVisibleToTenant } from '@/lib/alerts/tenantAlertFilter'
 
 export const runtime = "nodejs"
+
+// MOAVI: 서버마다 읽은 원자료를 잠깐 기억 — ?fast=1(화면)이면 직전 값을 바로 주고 새 값은 뒤에서 읽음
+//  권한으로 거르기 전의 것만 넣음 (거르기는 요청마다 새로). IaaS 의 PBS 는 네임스페이스마다 달라 기억하지 않음
+const quickStore = ((globalThis as any).__moaviDashStore ??= new QuickStore<any>(20_000)) as QuickStore<any>
 
 function round1(n: number) {
   return Math.round((n + Number.EPSILON) * 10) / 10
@@ -211,9 +216,20 @@ export async function GET(req: Request) {
     // ============================================
     // CHARGER PVE ET PBS EN PARALLÈLE
     // ============================================
+    const fast = new URL(req.url).searchParams.get('fast') === '1'
+    let refreshing = false
+    let oldestAt = Date.now()
+    const quick = async <T extends object>(id: string, conn: { name: string }, read: () => Promise<T | null>): Promise<T | null> => {
+      const r = fast ? await quickStore.quick(id, conn.name, read) : { value: await quickStore.get(id, conn.name, read, true), refreshing: false, at: Date.now() }
+      if (r.refreshing) refreshing = true
+      if (r.at) oldestAt = Math.min(oldestAt, r.at)
+      // 아래에서 고쳐 써도 기억한 것은 그대로이게
+      return r.value ? structuredClone(r.value) : null
+    }
+
     const [pveResults, pbsResults] = await Promise.all([
       // PVE
-      Promise.all(pveConnections.map(async (conn) => {
+      Promise.all(pveConnections.map((conn) => quick(`pve:${conn.id}:${(conn as any).tenantId}:${conn.hasCeph && cephVisible}`, conn, async () => {
         try {
           const connData = await getConnectionById(conn.id, (conn as any).tenantId)
 
@@ -310,10 +326,10 @@ return {
           
 return null
         }
-      })),
+      }))),
 
       // PBS
-      Promise.all(pbsConnections.map(async (conn) => {
+      Promise.all(pbsConnections.map((conn) => (infra.kind === 'iaas' ? <T,>(_id: string, _c: unknown, read: () => Promise<T>) => read() : quick)(`pbs:${conn.id}:${(conn as any).tenantId}`, conn, async () => {
         try {
           const connData = await getPbsConnectionById(conn.id, (conn as any).tenantId)
 
@@ -462,7 +478,7 @@ return null
 
 return null
         }
-      })),
+      }))),
     ])
 
     // ============================================
@@ -802,7 +818,7 @@ return null
     // Only an unrestricted read may drive the tenant-wide alert store: the
     // sync auto-resolves every active alert missing from `alerts`, and a scoped
     // caller's list is a subset of the tenant's (issue #525 review finding).
-    if (rbacScope === null) {
+    if (!refreshing && (rbacScope === null)) { // MOAVI: 직전 값으로는 경보 기록을 바꾸지 않음
       syncAlertsToDatabase(alerts).catch(err => console.error('[dashboard] Alert sync error:', err))
     }
 
@@ -933,6 +949,7 @@ return null
     }
 
     return NextResponse.json({
+      refreshing, // MOAVI: 직전 값이고 새 값을 읽는 중 — 화면이 곧 다시 물음
       data: {
         summary: {
           clusters: totalClusters, standalones: infraPveConnections - totalClusters,
@@ -1009,7 +1026,7 @@ return null
         alertsSummary: { crit: filteredAlerts.filter((a: any) => a.severity === 'crit').length, warn: filteredAlerts.filter((a: any) => a.severity === 'warn').length, info: filteredAlerts.filter((a: any) => a.severity === 'info').length },
         topCpu: fTopCpu,
         topRam: fTopRam,
-        lastUpdated: new Date().toISOString(),
+        lastUpdated: new Date(oldestAt).toISOString(),
       }
     })
   } catch (e: any) {

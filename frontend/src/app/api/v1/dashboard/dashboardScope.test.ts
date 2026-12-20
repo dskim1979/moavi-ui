@@ -93,8 +93,9 @@ vi.mock("@/lib/proxmox/pbsNamespace", () => ({
 vi.mock("@/lib/db/settings", () => ({ getSetting: vi.fn().mockResolvedValue(null) }))
 
 // RBAC -- pass everything through
+const vmsOf = vi.hoisted(() => ({ current: (_uid: string, list: any[]) => list }))
 vi.mock("@/lib/rbac", () => ({
-  filterVmsByPermission: (_uid: any, list: any[]) => Promise.resolve(list),
+  filterVmsByPermission: (uid: any, list: any[]) => Promise.resolve(vmsOf.current(uid, list)),
   filterNodesByPermission: (_uid: any, list: any[]) => Promise.resolve(list),
   checkPermission: vi.fn().mockResolvedValue(null),
   getCurrentRbacInfraScope: rbacScopeMock,
@@ -146,6 +147,8 @@ beforeEach(() => {
   alertTenant.vdcVmids = new Map()
   alertTenant.ruleOwners = new Map()
 })
+
+import { pveFetch } from "@/lib/proxmox/client"
 
 describe("RBAC infra scope (issue #525)", () => {
   beforeEach(() => {
@@ -237,6 +240,65 @@ describe("RBAC infra scope (issue #525)", () => {
     expect(res.status).toBe(200)
 
     await vi.waitFor(() => expect(alertUpdateManyMock).toHaveBeenCalled())
+  })
+})
+
+// MOAVI: ?fast=1 — 직전 값을 바로 주고 새 값은 뒤에서
+describe("last value first (?fast=1)", () => {
+  const guests = (...names: string[]) => (async (_c: any, path: string) =>
+    path === "/cluster/resources" ? names.map((name, i) => ({ type: "qemu", vmid: 100 + i, name, node: "n1", status: "running" })) : []) as any
+  const get = async (fast: boolean) => {
+    const { GET } = await import("./route")
+    return (await callRoute(GET, { method: "GET", url: "http://test.local/api/v1/dashboard", searchParams: fast ? { fast: "1" } : {} })).json()
+  }
+  const names = (b: any) => b.data.vmList.map((v: any) => v.name)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    ;(globalThis as any).__moaviDashStore?.entries.clear()
+    getInfraMock.mockResolvedValue({ kind: "provider" })
+    getConnByIdMock.mockResolvedValue({ baseUrl: "https://p1", apiToken: "t" })
+    globalFindMany.mockResolvedValue([{ id: "p1", name: "PVE 1", type: "pve", hasCeph: false, tenantId: "default" }])
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vmsOf.current = (_uid, list) => list
+    vi.mocked(pveFetch).mockResolvedValue([])
+  })
+
+  it("answers with the last read, then with the new one; a plain request always reads now", async () => {
+    vi.mocked(pveFetch).mockImplementation(guests("old"))
+    expect(await get(true)).toMatchObject({ refreshing: false })
+    const readAt = Date.now()
+    vi.setSystemTime(readAt + 60_000)
+    vi.mocked(pveFetch).mockImplementation(guests("new"))
+    const second = await get(true)
+    expect(names(second)).toEqual(["old"])
+    expect(second.refreshing).toBe(true)
+    expect(Date.parse(second.data.lastUpdated)).toBeLessThanOrEqual(readAt)
+    await new Promise(r => setTimeout(r, 20))
+    expect(names(await get(true))).toEqual(["new"])
+    vi.mocked(pveFetch).mockImplementation(guests("now"))
+    expect(names(await get(false))).toEqual(["now"])
+  })
+
+  it("filters a remembered read again for each user", async () => {
+    vi.mocked(pveFetch).mockImplementation(guests("mine", "secret"))
+    expect(names(await get(true))).toEqual(["mine", "secret"])
+    vmsOf.current = (uid, list) => uid === "u2" ? list.filter(v => v.name === "mine") : list
+    mockGetServerSession.mockResolvedValue({ user: { id: "u2", tenantId: "default" } })
+    expect(names(await get(true))).toEqual(["mine"])
+  })
+
+  it("does not write alerts from a remembered read", async () => {
+    vi.mocked(pveFetch).mockImplementation(guests("a"))
+    await get(true)
+    await vi.waitFor(() => expect(alertUpdateManyMock).toHaveBeenCalled())
+    alertUpdateManyMock.mockClear()
+    vi.setSystemTime(Date.now() + 60_000)
+    expect((await get(true)).refreshing).toBe(true)
+    await new Promise(r => setTimeout(r, 20))
+    expect(alertUpdateManyMock).not.toHaveBeenCalled()
   })
 })
 
@@ -564,7 +626,6 @@ describe("Ceph of a shared cluster (IaaS tenant)", () => {
   }
 
   async function run() {
-    const { pveFetch } = await import("@/lib/proxmox/client")
     vi.mocked(pveFetch).mockImplementation((async (_c: any, path: string) => {
       if (path === "/nodes") return [{ node: "n1", status: "online" }, { node: "n2", status: "online" }]
       if (path === "/cluster/status") return [{ type: "cluster", name: "shared" }]

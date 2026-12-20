@@ -38,6 +38,13 @@ describe('dashboard cards with other hypervisors', () => {
     expect(await screen.findByText('VMware 2 · Citrix XenServer 2')).toBeInTheDocument()
   })
 
+  it('shows what has arrived and that a slow server is still being read', () => {
+    hv.isLoading = false
+    hv.data = { data: [{ id: 'a', name: 'a', type: 'vmware', ok: true, monitor: { hosts: [{ connection: 'connected', power: 'poweredOn' }], vms: [], datastores: [], alarms: [] } }], reading: [{ id: 'h', name: 'hv01' }], refreshing: true }
+    show()
+    expect(screen.getByText('Proxmox 3 · Other 1 · loading')).toBeInTheDocument()
+  })
+
   it('says the figures are partial while they are still loading', () => {
     hv.isLoading = true
     hv.data = undefined

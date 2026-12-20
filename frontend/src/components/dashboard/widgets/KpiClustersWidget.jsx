@@ -49,7 +49,7 @@ function KpiClustersWidget({ data, loading }) {
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
           {hasOffline ? `${summary.nodesOffline} ${t('common.offline').toLowerCase()}` : t('common.online')}
         </Typography>
-        {(vmw || reading) && <Typography noWrap sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{otherHvText(ko, pve.nodes || 0, vmw ? vmw.hosts : null)}</Typography>}
+        {(vmw || reading) && <Typography noWrap sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{otherHvText(ko, pve.nodes || 0, vmw ? vmw.hosts : null, reading)}</Typography>}
       </Box>
     </Box>
     </Tooltip>

@@ -46,7 +46,7 @@ function KpiVmsWidget({ data, loading }) {
           {summary.vmsRunning || 0} / {summary.vmsTotal || 0}
         </Typography>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
-          {vmw || reading ? otherHvText(ko, `${pve.vmsRunning || 0}/${pve.vmsTotal || 0}`, vmw ? `${vmw.vmsOn}/${vmw.vms}` : null) : `CPU ${summary.cpuPct || 0}% \u2022 RAM ${summary.ramPct || 0}%`}
+          {vmw || reading ? otherHvText(ko, `${pve.vmsRunning || 0}/${pve.vmsTotal || 0}`, vmw ? `${vmw.vmsOn}/${vmw.vms}` : null, reading) : `CPU ${summary.cpuPct || 0}% \u2022 RAM ${summary.ramPct || 0}%`}
         </Typography>
       </Box>
     </Box>
