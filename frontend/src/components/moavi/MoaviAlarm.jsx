@@ -20,6 +20,7 @@ import { useLocale } from 'next-intl'
 import { useSession } from 'next-auth/react'
 
 import { ackBmcAlerts, isBmcAlertId } from './moaviBmcAck'
+import { isAlarmTitle } from '@/lib/moavi/alarmTitle'
 
 const KEY = 'moavi-alarm'
 const ACK_KEY = 'moavi-alarm-ack'
@@ -140,7 +141,7 @@ export default function MoaviAlarm({ items = [] }) {
   const [blocked, setBlocked] = useState(false)
   const [perm, setPerm] = useState('default')
   const notifiedRef = useRef(new Set())
-  const baseTitleRef = useRef('')
+  const baseTitleRef = useRef('MOAVI')
 
   useEffect(() => {
     setCfg({ ...DEFAULTS, ...load(KEY, {}) })
@@ -230,15 +231,19 @@ export default function MoaviAlarm({ items = [] }) {
   // 탭 제목 깜박임
   useEffect(() => {
     if (!alarming) return
-    baseTitleRef.current = document.title
     const flag = worst === 'crit' ? L.titleCrit(active.length) : L.titleWarn(active.length)
+    // 깜박이는 사이 다른 곳(화면 이동·작업 알림·기관 이름)이 제목을 바꾸면 그 제목을 새 기본으로 — 처음 것으로 되돌려 쓰지 않음
+    const keepBase = () => { if (!isAlarmTitle(document.title)) baseTitleRef.current = document.title }
+    keepBase()
     let on = false
     const t = setInterval(() => {
+      keepBase()
       on = !on
       document.title = on ? flag : baseTitleRef.current
     }, 1000)
     return () => {
       clearInterval(t)
+      keepBase()
       document.title = baseTitleRef.current
     }
   }, [alarming, worst, active.length, L])

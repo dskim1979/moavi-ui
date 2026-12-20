@@ -8,7 +8,7 @@ import { getServerMode } from '@core/utils/serverHelpers'
 // login page otherwise. The tenant name is never shown here, so the page tells
 // a visitor nothing about which tenants exist.
 export const metadata = {
-  title: 'Login',
+  title: 'MOAVI',
   description: 'Login to your account'
 }
 
