@@ -416,6 +416,24 @@ if json.dumps(mock, ensure_ascii=False, sort_keys=True) != before:
 
 # 5) 지도(토폴로지·vDC): 브이월드의 확대 단계 보정은 이제 제품(lib/map/basemap.ts 의 nativeZoom)에 있음
 
+# 5-1) 비밀값: 데모에는 .env 가 없는데 화면을 그릴 때 NEXTAUTH_SECRET 을 찾음 (없으면 모든 화면이 500)
+#      → 컨테이너가 켜질 때마다 임의의 값을 새로 만듦 (이미지에 고정값을 넣지 않음, 이미 있으면 그대로)
+ENTRY = FE / "docker-entrypoint.sh"
+ENTRY_OLD = '  echo "[entrypoint] DEMO_MODE=true, skipping Prisma migrations and seed"\n'
+ENTRY_MARK = "# MOAVI 데모: 임시 비밀값"
+ENTRY_NEW = ENTRY_OLD + f"""  {ENTRY_MARK}
+  for demo_var in NEXTAUTH_SECRET APP_SECRET; do
+    eval demo_val=\\"\\$$demo_var\\"
+    [ -n "$demo_val" ] || export "$demo_var=$(node -p 'require("crypto").randomBytes(48).toString("hex")')"
+  done
+"""
+t = read(ENTRY)
+if ENTRY_MARK not in t:
+    if t.count(ENTRY_OLD) != 1:
+        sys.exit("::error::apply-demo: docker-entrypoint.sh 의 DEMO_MODE 자리를 찾지 못함 — 데모 화면이 모두 500 이 됨")
+    write(ENTRY, t.replace(ENTRY_OLD, ENTRY_NEW))
+    print("  ~  frontend/docker-entrypoint.sh (데모 임시 비밀값)")
+
 # 6) 보고서 견본 (moavi/demo/samples → public/demo-reports) — 데모의 보고서 만들기가 이 파일을 내려줌 (moaviDemo.ts reports)
 samples = KIT / "samples"
 if samples.is_dir():

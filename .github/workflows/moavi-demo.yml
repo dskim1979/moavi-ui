@@ -40,6 +40,31 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # 올리기 전에 시연 서버와 같은 조건(.env 없음)으로 띄워 화면이 열리는지 확인 — 안 열리면 :demo 를 덮어쓰지 않음
+      - name: 시험용으로 만들기 (아직 올리지 않음)
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          load: true
+          tags: moavi-demo-check
+          build-args: |
+            DEMO_MODE=true
+            GIT_SHA=${{ github.sha }}
+            APP_VERSION=demo
+            MOAVI_SKIP_TYPECHECK=1
+          cache-from: type=gha,scope=moavi-demo
+          cache-to: type=gha,mode=max,scope=moavi-demo
+      - name: 화면이 열리는지 확인
+        run: |
+          docker run -d --name demo-check -p 127.0.0.1:3100:3000 moavi-demo-check
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:3100/api/v1/connections && break; sleep 2; done
+          bad=0
+          for p in /home /infrastructure/noc /infrastructure/inventory /infrastructure/topology /operations/alerts /settings; do
+            c=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3100$p" || true); echo "$p $c"
+            [ "$c" = 200 ] || bad=1
+          done
+          [ "$bad" = 0 ] || { docker logs demo-check 2>&1 | tail -50; echo "::error::데모 화면이 열리지 않아 올리지 않음"; exit 1; }
+          docker rm -f demo-check
       - uses: docker/build-push-action@v6
         with:
           context: frontend
@@ -53,7 +78,6 @@ jobs:
             APP_VERSION=demo
             MOAVI_SKIP_TYPECHECK=1
           cache-from: type=gha,scope=moavi-demo
-          cache-to: type=gha,mode=max,scope=moavi-demo
           labels: |
             org.opencontainers.image.title=moavi-ui (demo)
             org.opencontainers.image.vendor=MAKUS SYSTEMS
