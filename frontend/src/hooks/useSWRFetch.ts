@@ -51,7 +51,7 @@ export function redirectToLoginOnce() {
 // Exported for testing: this is the file's chokepoint for every SWR-backed
 // data call, so its 401 handling is covered directly (useSWRFetch.test.ts)
 // rather than only indirectly through a hook that calls it.
-export const fetcher = (url: string) => primedFetch(url).then(async res => {
+export const fetcher = (url: string) => primedFetch(url, { cache: 'no-store' }).then(async res => {
   if (!res.ok) {
     // 401 = not authenticated (session is dead) → redirect now. 403 =
     // authenticated but forbidden for this resource, a normal outcome for a

@@ -31,6 +31,7 @@ import { TagColorProvider } from '@/contexts/TagColorContext'
 // Auth Imports
 import { authOptions } from '@/lib/auth/config'
 import { needsEnrollment } from '@/lib/auth/enforce-2fa'
+import { HOME_FIRST, primeScript } from '@/lib/moavi/primed' // MOAVI: 대시보드 숫자를 먼저 받음
 
 // Util Imports
 import { getMode, getSystemMode } from '@core/utils/serverHelpers'
@@ -54,6 +55,9 @@ const Layout = async props => {
   const systemMode = await getSystemMode()
 
   return (
+    <>
+    {/* MOAVI: 서버가 그린 HTML 에 바로 들어가야 실행됨 — Providers 안쪽(children)은 브라우저에서 그려져 스크립트가 돌지 않음 */}
+    <script dangerouslySetInnerHTML={{ __html: primeScript('/home', HOME_FIRST) }} />
     <Providers direction={direction}>
       <TopBannerStack />
       <DemoInterceptor />
@@ -88,6 +92,7 @@ const Layout = async props => {
         </Button>
       </ScrollToTop>
     </Providers>
+    </>
   )
 }
 

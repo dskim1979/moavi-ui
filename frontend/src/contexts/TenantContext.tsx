@@ -5,6 +5,8 @@ import { useSession } from 'next-auth/react'
 
 import { DEFAULT_TENANT_ID } from '@/lib/tenant/constants'
 
+import { primedFetch } from '@/lib/moavi/primed'
+
 interface TenantInfo {
   id: string
   slug: string
@@ -63,7 +65,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     }
 
     setLoading(true)
-    fetch('/api/v1/auth/me/tenants')
+    primedFetch('/api/v1/auth/me/tenants')
       .then(r => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()

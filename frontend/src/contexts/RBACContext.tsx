@@ -8,6 +8,8 @@ import { useSession } from 'next-auth/react'
 import { hasGrantOn } from '@/lib/rbac/clientScope'
 import type { ClientResourceType, GrantDetail } from '@/lib/rbac/clientScope'
 
+import { primedFetch } from '@/lib/moavi/primed'
+
 /**
  * Contexte RBAC pour gérer les permissions de l'utilisateur connecté
  */
@@ -105,7 +107,7 @@ return
     }
 
     try {
-      const res = await fetch('/api/v1/rbac/effective')
+      const res = await primedFetch('/api/v1/rbac/effective')
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json: { data?: EffectiveRbac } = await res.json()
       if (requestId !== requestSequence.current) return

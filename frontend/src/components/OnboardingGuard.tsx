@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Box, CircularProgress } from '@mui/material'
 import { useTenant } from '@/contexts/TenantContext'
+import { primedFetch } from '@/lib/moavi/primed'
 
 import type { ReactNode } from 'react'
 
@@ -44,7 +45,7 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
     }
 
     // Vérifier l'état de l'application
-    fetch('/api/v1/app/status')
+    primedFetch('/api/v1/app/status')
       .then(res => res.json())
       .then(data => {
         if (!data.connectionsConfigured) {
