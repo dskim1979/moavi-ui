@@ -2981,6 +2981,12 @@ patch(FE / "src/components/layout/shared/TasksDropdown.tsx", [
      "t('tasks.shared.startedBy', { name: task.user })"),
 ])
 
+# 로그인 화면 탭 제목 'Login'·'Local access' → MOAVI. 로그인 뒤 작업 알림·경보가 그 제목을 기본으로 기억해 탭에 'Login' 이 남던 것
+for _p, _t in (("login/page.tsx", "Login"), ("login/[slug]/page.tsx", "Login"), ("access/page.tsx", "Local access")):
+    patch(FE / "src/app/(blank-layout-pages)" / _p, [
+        (rf"title: '{_t}',", "title: 'MOAVI',", "title: 'MOAVI'"),
+    ])
+
 # DRS 설정 > 고급 옵션: 두 칸이 나란히 있는 슬라이더의 끝 눈금 글자가 옆 칸과 붙음('10off'·'30m1')
 #   → 끝 눈금은 트랙 안쪽으로, 칸 사이 넓힘, 제목 옆에 지금 값, 리소스 가중치에 0·1·2 눈금
 _drs = FE / "src/components/automation/drs/DRSSettingsPanel.tsx"

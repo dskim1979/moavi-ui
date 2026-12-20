@@ -5,7 +5,7 @@ import Login from '@views/Login'
 import { getServerMode } from '@core/utils/serverHelpers'
 
 export const metadata = {
-  title: 'Local access',
+  title: 'MOAVI',
   description: 'Local account sign-in'
 }
 
