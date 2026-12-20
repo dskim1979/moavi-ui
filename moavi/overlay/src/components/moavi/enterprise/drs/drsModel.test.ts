@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { drsApplyMoves, drsHostBars, drsRecImpact, drsHostTiles, drsLoadTone, drsScoreSeries, drsSpread, drsVerdict } from './drsModel'
+import { drsApplyMoves, drsHostBars, drsRecImpact, drsHostTiles, drsLoadTone, drsScoreSeries, drsSpread, drsTileLayout, drsVerdict } from './drsModel'
 
 const GB = 1024 ** 3
 const cluster = {
@@ -93,5 +93,33 @@ describe('drsModel', () => {
     expect(drsLoadTone(84, 61)).toBe('hot')
     expect(drsLoadTone(66, 61)).toBe('warm')
     expect(drsLoadTone(52, 61)).toBe('ok')
+  })
+})
+
+describe('drsTileLayout', () => {
+  const vm = (vmid: number, size: number, moving?: string) => ({ kind: 'vm' as const, vmid, name: `vm${vmid}`, size, running: true, load: 0, moving })
+  const cells = (r: ReturnType<typeof drsTileLayout>) => r.shown.reduce((s, b) => s + b.cols * b.rows, 0)
+
+  it('몇 대뿐이면 많이 쓰는 VM 을 크게', () => {
+    const r = drsTileLayout([vm(1, 60), vm(2, 35), vm(3, 5)])
+    expect(r.shown.map(b => [b.cols, b.rows])).toEqual([[2, 2], [1, 2], [1, 1]])
+    expect(r.hidden).toBe(0)
+  })
+  it('많으면 한 자리씩 놓고 나머지는 +n 으로 셈', () => {
+    const r = drsTileLayout([vm(0, 500), ...Array.from({ length: 19 }, (_, i) => vm(i + 1, 10))])
+    expect(cells(r)).toBe(7)
+    expect(r.shown.length + r.hidden).toBe(20)
+  })
+  it('옮길 VM 은 작아도 빠지지 않고, 순서는 그대로', () => {
+    const r = drsTileLayout([...Array.from({ length: 19 }, (_, i) => vm(i, 100 - i)), vm(99, 1, 'r1')])
+    expect(r.shown.at(-1)?.block.vmid).toBe(99)
+    expect(r.shown[0].block.vmid).toBe(0)
+  })
+})
+
+describe('drsHostTiles 순서', () => {
+  it('서버 이름 순 — node-2 가 node-10 앞', () => {
+    const nodes = ['node-10', 'node-2', 'node-1'].map(node => ({ ...cluster.nodes[0], node }))
+    expect(drsHostTiles({ ...cluster, nodes, vms: [] }, [], 'memory').map(t => t.node)).toEqual(['node-1', 'node-2', 'node-10'])
   })
 })
