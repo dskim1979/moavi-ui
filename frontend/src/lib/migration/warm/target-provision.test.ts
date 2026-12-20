@@ -106,7 +106,7 @@ describe("provisionBlockTargets with one storage per disk (#317 lot 2)", () => {
     expect(updateJobLive).toHaveBeenCalledWith("job-1", "preparing_disks", expect.objectContaining({ progress: 5 }))
   })
 
-  it("keeps the single thin storage shape the XCP-ng engine sends: discards only, no zeroing line, no progress", async () => {
+  it("keeps the single thin storage shape the XenServer engine sends: discards only, no zeroing line, no progress", async () => {
     const { allocatedVolumes } = await run([
       { key: 0, capacityBytes: 10 * GiB, storage: "DatastoreVM", storageType: "zfspool" },
       { key: 1, capacityBytes: 20 * GiB, storage: "DatastoreVM", storageType: "zfspool" },

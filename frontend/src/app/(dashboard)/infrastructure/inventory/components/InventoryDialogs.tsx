@@ -136,7 +136,7 @@ import { OPENVDDK_DEFAULT_LIBDIR, OPENVDDK_KIT } from '@/lib/migration/warm/vddk
  * mode has neither, and the migration route refuses warm there (it also treats
  * a missing subType as XO), so the selector must not offer it.
  */
-export /** Source power state as reported by the inventory routes (VMware: poweredOn, XCP-ng and others: running). */
+export /** Source power state as reported by the inventory routes (VMware: poweredOn, Citrix XenServer and others: running). */
 // Bulk dialog lists (selected VMs, job rows) page by this many rows (roadmap#53).
 const BULK_LIST_PER_PAGE = 10
 // Power-state warnings name this many VMs, then count the rest.
@@ -2497,7 +2497,7 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
         // Add task to ProxCenter TasksBar
         const taskId = `migration-${jobId}`
         const vmLabel = esxiMigrateVm.name || esxiMigrateVm.vmid
-        const sourceType = esxiMigrateVm.hostType === 'xcpng' ? 'XCP-ng' : esxiMigrateVm.hostType === 'vcenter' ? 'vCenter' : esxiMigrateVm.hostType === 'hyperv' ? 'Hyper-V' : esxiMigrateVm.hostType === 'nutanix' ? 'Nutanix' : 'ESXi'
+        const sourceType = esxiMigrateVm.hostType === 'xcpng' ? 'Citrix XenServer' : esxiMigrateVm.hostType === 'vcenter' ? 'vCenter' : esxiMigrateVm.hostType === 'hyperv' ? 'Hyper-V' : esxiMigrateVm.hostType === 'nutanix' ? 'Nutanix' : 'ESXi'
         addPCTask({
           id: taskId,
           type: 'generic',
@@ -4668,7 +4668,7 @@ return
                 }}>
                   {esxiMigrateVm?.hostType === 'hyperv'
                     ? <img src="/images/hyperv-logo.svg" alt="" width={28} height={28} style={{ opacity: migJob.status === 'completed' ? 0.4 : 1 }} />
-                    : <img src={esxiMigrateVm?.hostType === 'nutanix' ? '/images/nutanix-logo.svg' : esxiMigrateVm?.hostType === 'hyperv' ? '/images/hyperv-logo.svg' : esxiMigrateVm?.hostType === 'xcpng' ? '/images/xcpng-logo.svg' : '/images/esxi-logo.svg'} alt={esxiMigrateVm?.hostType === 'xcpng' ? 'XCP-ng' : 'VMware'} width={28} height={28} style={{ opacity: migJob.status === 'completed' ? 0.4 : 1 }} />
+                    : <img src={esxiMigrateVm?.hostType === 'nutanix' ? '/images/nutanix-logo.svg' : esxiMigrateVm?.hostType === 'hyperv' ? '/images/hyperv-logo.svg' : esxiMigrateVm?.hostType === 'xcpng' ? '/images/xcpng-logo.svg' : '/images/esxi-logo.svg'} alt={esxiMigrateVm?.hostType === 'xcpng' ? 'Citrix XenServer' : 'VMware'} width={28} height={28} style={{ opacity: migJob.status === 'completed' ? 0.4 : 1 }} />
                   }
                 </Box>
 
@@ -6364,7 +6364,7 @@ return
               <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={24} height={24} />
             </Box>
             <Box>
-              <Typography variant="body2" fontWeight={700}>{esxiMigrateVm?.hostType === 'nutanix' ? 'Nutanix' : esxiMigrateVm?.hostType === 'hyperv' ? 'Hyper-V' : esxiMigrateVm?.hostType === 'xcpng' ? 'XCP-ng' : esxiMigrateVm?.hostType === 'vcenter' ? 'vCenter' : 'VMware'} → Proxmox VE</Typography>
+              <Typography variant="body2" fontWeight={700}>{esxiMigrateVm?.hostType === 'nutanix' ? 'Nutanix' : esxiMigrateVm?.hostType === 'hyperv' ? 'Hyper-V' : esxiMigrateVm?.hostType === 'xcpng' ? 'Citrix XenServer' : esxiMigrateVm?.hostType === 'vcenter' ? 'vCenter' : 'VMware'} → Proxmox VE</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>Enterprise / Enterprise+</Typography>
             </Box>
           </Box>

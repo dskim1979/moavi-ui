@@ -166,7 +166,7 @@ export function buildMonitor(r: XapiRecords, rrd: Map<string, number>, version: 
       uptimeS: boot > 0 && live ? Math.max(0, Math.round(now / 1000 - boot)) : 0,
       vendor: String(h.bios_strings?.['system-manufacturer'] ?? ''),
       model: String(h.bios_strings?.['system-product-name'] ?? ''),
-      product: [sw.product_brand || 'XCP-ng', sw.product_version, sw.build_number ? `build-${sw.build_number}` : ''].filter(Boolean).join(' '),
+      product: [sw.product_brand || 'XenServer', sw.product_version, sw.build_number ? `build-${sw.build_number}` : ''].filter(Boolean).join(' '),
     }
   }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -253,13 +253,13 @@ export function xcpngError(e: unknown, en: boolean): VmwareActionError {
   if (/^VM_MISSING_PV_DRIVERS|^VM_LACKS_FEATURE/.test(code))
     return new VmwareActionError(en ? 'The guest tools (Xen PV drivers / guest agent) are not running in the VM — use power off instead.' : '게스트에 도구(Xen PV 드라이버·게스트 에이전트)가 돌고 있지 않습니다 — 강제 끄기를 쓰세요.', 'state')
   if (/PERMISSION_DENIED|^RBAC/.test(code))
-    return new VmwareActionError(en ? 'The XCP-ng account of this connection has no permission for this.' : '이 연결에 등록된 XCP-ng 계정에 이 작업 권한이 없습니다.', 'fault')
+    return new VmwareActionError(en ? 'The XenServer account of this connection has no permission for this.' : '이 연결에 등록된 XenServer 계정에 이 작업 권한이 없습니다.', 'fault')
   if (code === 'SESSION_AUTHENTICATION_FAILED')
-    return new VmwareActionError(en ? 'The XCP-ng login of this connection was refused — check the account and password.' : 'XCP-ng 로그인이 거절되었습니다 — 연결의 계정과 비밀번호를 확인하세요.', 'fault')
+    return new VmwareActionError(en ? 'The XenServer login of this connection was refused — check the account and password.' : 'XenServer 로그인이 거절되었습니다 — 연결의 계정과 비밀번호를 확인하세요.', 'fault')
   if (code === 'HANDLE_INVALID' || code === 'UUID_INVALID')
     return new VmwareActionError(en ? 'The VM or snapshot no longer exists.' : 'VM 이나 스냅샷이 더 이상 없습니다.', 'input')
   if (/timed out|TimeoutError|aborted due to timeout/i.test(msg))
-    return new VmwareActionError(en ? 'XCP-ng did not answer in time.' : 'XCP-ng 가 제때 답하지 않았습니다.', 'timeout')
+    return new VmwareActionError(en ? 'XenServer did not answer in time.' : 'XenServer 가 제때 답하지 않았습니다.', 'timeout')
   return new VmwareActionError(msg || 'XAPI error', 'fault')
 }
 
@@ -305,7 +305,7 @@ async function readMonitor(s: XapiSession): Promise<VmwMonitor> {
   const rrd = new Map<string, number>(rrds.flatMap(m => [...m.entries()]))
   const master = isRef(pool.master) ? hosts[pool.master] : undefined
   const sw = master?.software_version ?? {}
-  const version = [sw.product_brand || 'XCP-ng', sw.product_version].filter(Boolean).join(' ')
+  const version = [sw.product_brand || 'XenServer', sw.product_version].filter(Boolean).join(' ')
   return buildMonitor({ pools, hosts, hostMetrics, hostCpus, vms, vmMetrics, guestMetrics, srs, pbds, vbds, vdis, messages }, rrd, version)
 }
 
@@ -398,7 +398,7 @@ async function readSnapshots(s: XapiSession, vmId: string): Promise<VmSnapshot[]
 
 export const xcpngProvider: HvProvider = {
   kind: 'xcpng',
-  label: 'XCP-ng',
+  label: 'XenServer',
   capabilities: { clone: true, suspend: true, guestOps: true, replica: true },
   monitor: conn => withXapi(conn, false, readMonitor),
   snapshots: async (conn, vmId) => {

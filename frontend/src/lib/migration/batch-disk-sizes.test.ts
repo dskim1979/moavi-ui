@@ -53,7 +53,7 @@ describe("readBatchDiskSizes", () => {
     expect(soap.soapLogout).toHaveBeenCalled()
   })
 
-  it("reads a direct XCP-ng pool through XAPI", async () => {
+  it("reads a direct XenServer pool through XAPI", async () => {
     h.conn = { type: "xcpng", subType: "xapi", baseUrl: "https://xcp", apiTokenEnc: "e", insecureTLS: true }
     expect([...await readBatchDiskSizes("default", "xcp", ["u1"])]).toEqual([["u1", 7]])
     expect(xapi.xapiLogout).toHaveBeenCalled()

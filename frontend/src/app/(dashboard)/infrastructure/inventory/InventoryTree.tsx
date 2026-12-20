@@ -4768,7 +4768,7 @@ return (
         const hypervisorConfig: Record<string, { label: string; icon: string; svgIcon?: string; vmIcon?: string; color: string }> = {
           vmware: { label: 'VMware ESXi', icon: 'ri-cloud-line', svgIcon: '/images/esxi-logo.svg', vmIcon: '/images/esxi-vm.svg', color: '#638C1C' },
           hyperv: { label: 'Microsoft Hyper-V', icon: 'ri-microsoft-line', svgIcon: '/images/hyperv-logo.svg', color: '#00BCF2' },
-          xcpng: { label: 'XCP-NG', icon: 'ri-server-line', svgIcon: '/images/xcpng-logo.svg', color: '#00ADB5' },
+          xcpng: { label: 'XENSERVER', icon: 'ri-server-line', svgIcon: '/images/xcpng-logo.svg', color: '#00ADB5' },
           nutanix: { label: 'Nutanix AHV', icon: 'ri-database-2-line', svgIcon: '/images/nutanix-logo.svg', color: '#24B47E' },
         }
 
@@ -4967,7 +4967,7 @@ return (
                                   2. vmsLoadError → red ✗ icon with the error as tooltip
                                   3. normal       → counter "(N hosts, M VMs)"
                                   The error branch replaces the spinner so a dead
-                                  Nutanix/Hyper-V/XCP-ng host doesn't look like it's
+                                  Nutanix/Hyper-V/XenServer host doesn't look like it's
                                   still trying — it clearly failed and the user can
                                   investigate or remove the connection. */}
                               {(conn as any).vmsLoading ? (

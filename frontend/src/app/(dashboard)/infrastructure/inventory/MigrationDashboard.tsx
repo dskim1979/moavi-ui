@@ -45,7 +45,7 @@ const TYPE_COLORS: Record<string, string> = {
 const TYPE_LABELS: Record<string, string> = {
   vmware: 'VMware ESXi',
   hyperv: 'Hyper-V',
-  xcpng: 'XCP-ng',
+  xcpng: 'Citrix XenServer',
   nutanix: 'Nutanix AHV',
 }
 
@@ -155,7 +155,7 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
             <MT>No external hypervisors configured</MT>
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 360 }}>
-            <MT>Connect your VMware, Hyper-V, Nutanix, or XCP-ng hosts to start planning migrations to Proxmox VE.</MT>
+            <MT>Connect your VMware, Hyper-V, Nutanix, or Citrix XenServer hosts to start planning migrations to Proxmox VE.</MT>
           </Typography>
         </Box>
       </Box>

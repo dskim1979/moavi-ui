@@ -749,7 +749,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
       resourceId: String(targetVmid),
       resourceName: vmConfig.name,
       details: {
-        source: `XCP-ng ${xoConn?.name || config.sourceConnectionId}/${config.sourceVmId}`,
+        source: `XenServer ${xoConn?.name || config.sourceConnectionId}/${config.sourceVmId}`,
         target: `${config.targetNode}/${config.targetStorage}`,
       },
       status: "success",

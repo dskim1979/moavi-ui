@@ -85,7 +85,7 @@ export async function openXcpngSource(
     where: { id: connectionId },
     select: { type: true, subType: true, baseUrl: true, apiTokenEnc: true, insecureTLS: true },
   })
-  if (!conn || conn.type !== "xcpng") throw new Error("XCP-ng connection not found")
+  if (!conn || conn.type !== "xcpng") throw new Error("XenServer connection not found")
   const subType = xcpngSubTypeOf(conn)
   const { user, password } = splitCreds(decryptSecret(conn.apiTokenEnc), xcpngDefaultUser(subType))
   return openXcpngSourceWith({ subType, baseUrl: conn.baseUrl, user, password, insecureTLS: conn.insecureTLS })

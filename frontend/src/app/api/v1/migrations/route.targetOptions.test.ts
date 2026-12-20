@@ -138,7 +138,7 @@ describe("POST /api/v1/migrations target options (ui#1330, #1331, #1333)", () =>
     expect((await readJson<any>(res))?.error).toContain("only supported for VMware sources")
   })
 
-  it("applies the MAC policy and disk profile on an XCP-ng source", async () => {
+  it("applies the MAC policy and disk profile on a XenServer source", async () => {
     h.prisma.connection.findUnique
       .mockResolvedValueOnce({ id: "src", type: "xcpng", subType: "xo", name: "xo", baseUrl: "https://xo" })
       .mockResolvedValueOnce({ id: "tgt", type: "pve", name: "pve", baseUrl: "https://pve:8006" })

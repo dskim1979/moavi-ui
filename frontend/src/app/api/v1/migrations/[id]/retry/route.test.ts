@@ -113,7 +113,7 @@ describe("POST /api/v1/migrations/[id]/retry", () => {
     expect(h.prisma.migrationJob.create).not.toHaveBeenCalled()
   })
 
-  it("re-dispatches an XCP-ng warm job to the XCP-ng warm pipeline", async () => {
+  it("re-dispatches a XenServer warm job to the XenServer warm pipeline", async () => {
     const job = { ...failedJob, config: { ...failedJob.config, migrationType: "warm" } }
     h.prisma.migrationJob.findFirst.mockResolvedValueOnce(job)
     h.prisma.connection.findUnique.mockResolvedValueOnce({ type: "xcpng" })
@@ -147,7 +147,7 @@ describe("POST /api/v1/migrations/[id]/retry", () => {
     expect(cold).not.toHaveBeenCalled()
   })
 
-  it("falls back to config.sourceType when an XCP-ng warm source connection was deleted", async () => {
+  it("falls back to config.sourceType when a XenServer warm source connection was deleted", async () => {
     const job = {
       ...failedJob,
       config: { ...failedJob.config, migrationType: "warm", sourceType: "xcpng" },
@@ -209,7 +209,7 @@ describe("POST /api/v1/migrations/[id]/retry", () => {
     expect(cold).not.toHaveBeenCalled()
   })
 
-  it("re-dispatches an XCP-ng cold job to the XCP-ng pipeline", async () => {
+  it("re-dispatches a XenServer cold job to the XenServer pipeline", async () => {
     const job = { ...failedJob, config: { sourceType: "xcpng", migrationType: "cold" } }
     h.prisma.migrationJob.findFirst.mockResolvedValueOnce(job)
     h.prisma.connection.findUnique.mockResolvedValueOnce({ type: "xcpng", subType: null })

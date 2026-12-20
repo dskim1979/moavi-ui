@@ -1,6 +1,6 @@
 # MOAVI 사용자 매뉴얼
 
-MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·XCP-ng)를 한 화면에서 운영하는 관리 제품입니다. 오픈소스 ProxCenter 커뮤니티판을 바탕으로 (주)매커스시스템즈가 한국어 화면, 한국형 보고서, 하드웨어 감시, DRS·사이트 복구 같은 고급 기능을 더했습니다.
+MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer)를 한 화면에서 운영하는 관리 제품입니다. 오픈소스 ProxCenter 커뮤니티판을 바탕으로 (주)매커스시스템즈가 한국어 화면, 한국형 보고서, 하드웨어 감시, DRS·사이트 복구 같은 고급 기능을 더했습니다.
 
 이 매뉴얼은 처음 설치하는 순간부터 매일 쓰는 화면까지 순서대로 안내합니다.
 
@@ -15,7 +15,7 @@ MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 �
 | 설치 직후 관리자 계정·Proxmox 연결·라이선스 | [첫 설정](manual/getting-started.md) |
 | 내 판(Community·Standard·Enterprise)에서 무엇을 쓸 수 있는지 | [판과 라이선스](manual/editions.md) |
 | VM·스토리지·Ceph 운영 | [자원 관리](manual/resources.md) |
-| VMware·Hyper-V·Nutanix·XCP-ng 함께 보기, Proxmox 로 옮기기 | [다른 하이퍼바이저](manual/hypervisors.md) · [이관](manual/migration.md) |
+| VMware·Hyper-V·Nutanix·Citrix XenServer 함께 보기, Proxmox 로 옮기기 | [다른 하이퍼바이저](manual/hypervisors.md) · [이관](manual/migration.md) |
 | 백업·재해 복구(DR) | [백업](manual/backup.md) · [사이트 복구 · DR](manual/site-recovery.md) |
 | 알림·하드웨어 상태·보고서 | [모니터링 · 알림](manual/monitoring.md) · [보고서](manual/reports.md) |
 | 사용자·권한·보안 정책 | [보안 · 계정](manual/security.md) |

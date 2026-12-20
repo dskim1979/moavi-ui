@@ -3,10 +3,10 @@
 **보호·복구 > 사이트 복구** 화면은 재해 복구(DR)를 다룹니다. 두 묶음으로 나뉩니다.
 
 - **Proxmox 클러스터 간 DR**: 한 Proxmox 클러스터의 VM 을 다른 Proxmox 클러스터로 계속 복제해 두고(Ceph RBD 또는 ZFS), 장애 때 대상 사이트에서 켜고(페일오버) 다시 원래 사이트로 돌아옵니다(페일백).
-- **VMware → Proxmox DR**: VMware·XCP-ng 의 VM 은 그대로 운영하면서 Proxmox 에 예비본을 예약 복제해 두고, 테스트 VM·DR 훈련·복구에 씁니다.
+- **VMware → Proxmox DR**: VMware·Citrix XenServer 의 VM 은 그대로 운영하면서 Proxmox 에 예비본을 예약 복제해 두고, 테스트 VM·DR 훈련·복구에 씁니다.
 
 !!! note "판"
-    사이트 복구는 **Enterprise** 기능입니다. 클러스터 간 복제·장애 조치, 다른 하이퍼바이저(VMware·XCP-ng) DR, 대시보드 위젯 모두 Enterprise 에서 씁니다.
+    사이트 복구는 **Enterprise** 기능입니다. 클러스터 간 복제·장애 조치, 다른 하이퍼바이저(VMware·Citrix XenServer) DR, 대시보드 위젯 모두 Enterprise 에서 씁니다.
     라이선스가 없으면 **VMware → Proxmox DR** 화면에 안내가 나오며, 이미 있는 테스트 VM 을 지우는 것만 할 수 있습니다.
 
 ## 화면 구성
@@ -110,7 +110,7 @@
   <figcaption>VMware → Proxmox DR 현황 — 보호 VM, RPO, DR 훈련·테스트 VM</figcaption>
 </figure>
 
-VMware·XCP-ng 의 VM 을 끄지 않고 Proxmox 에 예비본(복제본)을 만들어 둡니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사하며, Proxmox 쪽 VM 은 꺼진 채 대기합니다.
+VMware·Citrix XenServer 의 VM 을 끄지 않고 Proxmox 에 예비본(복제본)을 만들어 둡니다. 첫 복제는 전체, 그다음부터는 바뀐 부분만 복사하며, Proxmox 쪽 VM 은 꺼진 채 대기합니다.
 
 ### 용어
 
@@ -122,8 +122,8 @@ VMware·XCP-ng 의 VM 을 끄지 않고 Proxmox 에 예비본(복제본)을 만�
 
 ### 준비
 
-- **설정 > 연결**에 VMware(ESXi·vCenter) 또는 XCP-ng 연결이 있어야 합니다.
-- 원본 디스크의 변경 추적(CBT)을 씁니다. VMware 는 ESXi·vCenter 6.5 이상이고 첫 복제 때 스냅샷이 없어야 하며, XCP-ng 는 풀 마스터(XAPI) 연결과 NBD 사용 설정이 필요합니다.
+- **설정 > 연결**에 VMware(ESXi·vCenter) 또는 XenServer 연결이 있어야 합니다.
+- 원본 디스크의 변경 추적(CBT)을 씁니다. VMware 는 ESXi·vCenter 6.5 이상이고 첫 복제 때 스냅샷이 없어야 하며, Citrix XenServer 는 풀 마스터(XAPI) 연결과 NBD 사용 설정이 필요합니다.
 - 대상 Proxmox 노드에 블록 저장소(LVM·ZFS·Ceph)가 있어야 합니다. 노드에 복제 도구가 없으면 복제를 시작할 때 자동으로 설치하며, 창의 **이 노드 준비**로 미리 설치할 수도 있습니다(Proxmox VE 9 이상).
 
 ### 복제 작업 만들기

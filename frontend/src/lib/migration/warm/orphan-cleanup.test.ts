@@ -169,7 +169,7 @@ describe("cleanupOrphanedWarmSource", () => {
 
   it.each([
     ["a cold job", { config: { migrationType: "cold", sourceType: "vcenter" } }],
-    ["an XCP-ng warm job", { config: { migrationType: "warm", sourceType: "xcpng" } }],
+    ["a XenServer warm job", { config: { migrationType: "warm", sourceType: "xcpng" } }],
     ["a job failed for another reason", { error: "disk full" }],
     ["a job that is not failed", { status: "completed", error: null }],
   ])("does nothing for %s", async (_label, over) => {
@@ -217,7 +217,7 @@ describe("cleanupOrphanedWarmSource", () => {
     expect(sweep).toHaveBeenCalledTimes(2)
   })
 
-  describe("XCP-ng warm", () => {
+  describe("XenServer warm", () => {
     async function seedXcp(over: Record<string, any> = {}) {
       await prismaTest.connection.upsert({
         where: { id: "xcp" },
@@ -273,7 +273,7 @@ describe("cleanupOrphanedWarmSource", () => {
       await cleanupOrphanedWarmSource(job.id)
 
       expect(await logsOf(job.id)).toEqual(expect.arrayContaining([
-        "Could not remove warm snapshot OpaqueRef:snap-1 (VDI_IN_USE); delete it on the XCP-ng pool",
+        "Could not remove warm snapshot OpaqueRef:snap-1 (VDI_IN_USE); delete it on the XenServer pool",
         expect.stringContaining("Could not disable CBT on 1 source disk(s) again"),
       ]))
     })
@@ -284,7 +284,7 @@ describe("cleanupOrphanedWarmSource", () => {
 
       await cleanupOrphanedWarmSource(job.id)
 
-      expect(await logsOf(job.id)).toEqual(expect.arrayContaining([expect.stringContaining("remove any moavi-warm-* snapshot from it in the XCP-ng pool")]))
+      expect(await logsOf(job.id)).toEqual(expect.arrayContaining([expect.stringContaining("remove any moavi-warm-* snapshot from it in the XenServer pool")]))
     })
   })
 

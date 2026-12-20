@@ -1,9 +1,9 @@
 # 다른 하이퍼바이저
 
-MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V, Nutanix AHV, XCP-ng 를 같은 인벤토리 트리에서 보여 줍니다. 호스트·VM 사용량과 경보를 보고, VM 전원과 스냅샷을 다루고, Proxmox 로 옮기는 이관까지 이어서 할 수 있습니다.
+MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V, Nutanix AHV, Citrix XenServer 를 같은 인벤토리 트리에서 보여 줍니다. 호스트·VM 사용량과 경보를 보고, VM 전원과 스냅샷을 다루고, Proxmox 로 옮기는 이관까지 이어서 할 수 있습니다.
 
 !!! note "판"
-    다른 하이퍼바이저 연결 등록과 통합 관리는 **Standard 이상**입니다. Community 에서는 **설정**의 VMware ESXi·XCP-ng·Nutanix·Hyper-V 탭이 잠겨 있습니다.
+    다른 하이퍼바이저 연결 등록과 통합 관리는 **Standard 이상**입니다. Community 에서는 **설정**의 VMware ESXi·Citrix XenServer·Nutanix·Hyper-V 탭이 잠겨 있습니다.
 
     - Proxmox 로 이관: Standard 이상 — [이관](migration.md)
     - Proxmox 로 복제(원본을 그대로 두고 예비본 유지): Enterprise
@@ -16,11 +16,11 @@ MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V,
 | VMware ESXi 단독 | ✓ | ✓ | ✓ | — (vCenter 에서만) | ✓ |
 | Hyper-V | ✓ | ✓ | ✓ (체크포인트) | — | ✓ (Windows 이벤트 로그) |
 | Nutanix AHV | ✓ | ✓ | ✓ | ✓ | ✓ (풀리지 않은 Prism 경보) |
-| XCP-ng (풀 직접 XAPI 연결) | ✓ | ✓ | ✓ | ✓ | ✓ (지난 24시간 XAPI 메시지 중 중요도 높은 것) |
+| XenServer (풀 직접 XAPI 연결) | ✓ | ✓ | ✓ | ✓ | ✓ (지난 24시간 XAPI 메시지 중 중요도 높은 것) |
 
 - MOAVI 는 원본 하이퍼바이저의 설정(호스트·클러스터·네트워크·데이터스토어)을 바꾸지 않습니다. VM 작업만 합니다.
 - 무료 ESXi 라이선스는 API 로 읽기만 허용합니다. 이 경우 현황은 보이지만 전원·스냅샷 작업은 "이 ESXi 라이선스(무료 버전 등)는 API 로 읽기만 허용합니다" 오류가 납니다.
-- XCP-ng 를 Xen Orchestra(XO/XOA) 경유로 등록하면 현황 보기와 VM 작업이 되지 않습니다. 풀 마스터를 **XCP-ng 풀 (직접 XAPI)** 모드로 등록하세요.
+- XenServer 를 Xen Orchestra(XO/XOA) 경유로 등록하면 현황 보기와 VM 작업이 되지 않습니다. 풀 마스터를 **Citrix XenServer 풀 (직접 XAPI)** 모드로 등록하세요.
 
 ## 연결 등록하기
 
@@ -32,7 +32,7 @@ MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V,
 | VMware ESXi 단독 | ESXi 호스트 이름 또는 IP | 443/TCP | `root` |
 | Hyper-V | Hyper-V 서버 이름 또는 IP | 5985/TCP (WinRM) | `Administrator` |
 | Nutanix AHV | Prism 이름 또는 IP (포트를 안 쓰면 9440 을 붙임) | 9440/TCP | `admin` |
-| XCP-ng | 풀 마스터 주소 (HTTPS) | 443/TCP | `root` |
+| XenServer | 풀 마스터 주소 (HTTPS) | 443/TCP | `root` |
 
 계정 권한:
 
@@ -45,16 +45,16 @@ Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM �
 ### 등록 절차
 
 <figure markdown="span">
-  ![설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·XCP-ng·Nutanix·Hyper-V 를 골라 등록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
-  <figcaption>설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·XCP-ng·Nutanix·Hyper-V 를 골라 등록</figcaption>
+  ![설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·Citrix XenServer·Nutanix·Hyper-V 를 골라 등록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
+  <figcaption>설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·Citrix XenServer·Nutanix·Hyper-V 를 골라 등록</figcaption>
 </figure>
 
 1. **설정** > **인프라** > **연결**로 갑니다.
-2. 위쪽 탭에서 **VMware ESXi**, **XCP-ng**, **Nutanix**, **Hyper-V** 중 하나를 고릅니다.
-3. **추가 ESXi**(또는 **추가 XCP-ng**, **추가 Nutanix**, **추가 Hyper-V**)를 누릅니다.
+2. 위쪽 탭에서 **VMware ESXi**, **Citrix XenServer**, **Nutanix**, **Hyper-V** 중 하나를 고릅니다.
+3. **추가 ESXi**(또는 **추가 XenServer**, **추가 Nutanix**, **추가 Hyper-V**)를 누릅니다.
 4. 창의 **일반** 탭을 채웁니다.
     - VMware: 위쪽에서 **ESXi (Direct)** 또는 **vCenter** 를 고릅니다. vSAN 이나 여러 호스트(클러스터)를 쓰면 vCenter 를 고릅니다.
-    - XCP-ng: **연결 모드**에서 **XCP-ng 풀 (직접 XAPI)** 를 고르고 **풀 마스터 주소**를 넣습니다.
+    - XenServer: **연결 모드**에서 **Citrix XenServer 풀 (직접 XAPI)** 를 고르고 **풀 마스터 주소**를 넣습니다.
     - 이름(**이름 (예: Production Cluster)**)과 주소를 넣습니다. 자체 서명 인증서를 쓰면 **TLS 인증서 오류 무시**를 켭니다.
 5. **인증** 탭에 사용자 이름과 비밀번호를 넣습니다. Hyper-V 는 **SMB 공유 이름**(VHDX 가 있는 공유 폴더, 기본 `VMs`)도 넣습니다.
 6. **저장**을 누릅니다. 아이디·비밀번호는 암호화해 저장하며 화면에 다시 보여 주지 않습니다.
@@ -63,12 +63,12 @@ Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM �
 
 ## 인벤토리 트리에서 보기
 
-**자원 관리** > **인벤토리** 왼쪽 트리에서 **Proxmox VE** 묶음 아래에 **VMware vSphere**, **XCP-ng**, **Hyper-V**, **Nutanix AHV** 묶음이 이어집니다. 묶음 머리에는 호스트·VM 수가 나오고, 눌러서 접고 펼칩니다.
+**자원 관리** > **인벤토리** 왼쪽 트리에서 **Proxmox VE** 묶음 아래에 **VMware vSphere**, **Citrix XenServer**, **Hyper-V**, **Nutanix AHV** 묶음이 이어집니다. 묶음 머리에는 호스트·VM 수가 나오고, 눌러서 접고 펼칩니다.
 
 | 단계 | 표시 |
 |---|---|
 | 연결 | 연결 이름, 호스트·VM 수, 걸린 경보 수(빨간 숫자). 연결하지 못하면 `unreachable` |
-| 클러스터 | vCenter 클러스터. 클러스터가 하나뿐인 Nutanix·XCP-ng 풀·Hyper-V 장애 조치 클러스터는 이 단계 없이 호스트가 바로 보입니다. |
+| 클러스터 | vCenter 클러스터. 클러스터가 하나뿐인 Nutanix·Citrix XenServer 풀·Hyper-V 장애 조치 클러스터는 이 단계 없이 호스트가 바로 보입니다. |
 | 호스트 | 상태 점(정상·주의·연결 끊김), 유지보수 모드 아이콘, CPU 사용률 |
 | VM | 켜짐(초록)·일시 정지(주황)·꺼짐(빨강) 점 |
 
@@ -78,7 +78,7 @@ Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM �
 
 - **연결**을 누르면: VM 수·할당 자원·이관 현황과 함께 **호스트 사용량**(호스트별 CPU·메모리), **데이터스토어** 사용량, **경보** 목록이 보입니다. **보기 전용** 표시가 있으며, 호스트·연결 설정은 원래 관리 도구(vCenter 등)에서 합니다.
 - **호스트**를 누르면: CPU·메모리·데이터스토어 카드, 정보(상태·모델·버전·가동 시간), 경보, 그 호스트의 VM 목록
-- **VM**을 누르면: 위쪽에 전원 상태·경보 수·호스트, 그리고 **켜기**/**종료**/**재시작**/**작업** 버튼. 탭은 **요약**(CPU·메모리·디스크 사용량, 콘솔 미리보기(VMware), VM 정보, 하드웨어, 경보), **스냅샷**, **Proxmox 복제**(VMware·XCP-ng 만), **Proxmox 이관**
+- **VM**을 누르면: 위쪽에 전원 상태·경보 수·호스트, 그리고 **켜기**/**종료**/**재시작**/**작업** 버튼. 탭은 **요약**(CPU·메모리·디스크 사용량, 콘솔 미리보기(VMware), VM 정보, 하드웨어, 경보), **스냅샷**, **Proxmox 복제**(VMware·Citrix XenServer 만), **Proxmox 이관**
 
 트리 맨 위 **MOAVI** 줄을 누르면 Proxmox VE 와 하이퍼바이저 종류별 요약 카드가 나옵니다.
 
@@ -148,13 +148,13 @@ VMware VM 화면을 vSphere Client 없이 MOAVI 에서 바로 엽니다. Proxmox
 
 ### 원래 관리 화면 열기
 
-오른쪽 클릭 메뉴의 **vSphere 에서 열기**(VMware) 또는 **(이름) 관리 화면 열기**(XCP-ng·Nutanix)로 원래 관리 도구를 새 창에서 엽니다.
+오른쪽 클릭 메뉴의 **vSphere 에서 열기**(VMware) 또는 **(이름) 관리 화면 열기**(XenServer·Nutanix)로 원래 관리 도구를 새 창에서 엽니다.
 
 모든 VM 작업은 성공·실패와 함께 감사 로그에 남습니다.
 
 ## 경보가 알림 화면에 들어오는 방식
 
-vCenter·Hyper-V·Nutanix·XCP-ng 의 경보는 **모니터링·보고** > **알림** 화면의 같은 목록에 들어옵니다. 빨간 경보는 위험, 나머지는 경고로 나옵니다. 대시보드 **알림** 숫자 카드에도 더해집니다. 알림 화면 사용법은 [알림](monitoring.md#알림)을 보세요.
+vCenter·Hyper-V·Nutanix·Citrix XenServer 의 경보는 **모니터링·보고** > **알림** 화면의 같은 목록에 들어옵니다. 빨간 경보는 위험, 나머지는 경고로 나옵니다. 대시보드 **알림** 숫자 카드에도 더해집니다. 알림 화면 사용법은 [알림](monitoring.md#알림)을 보세요.
 
 ### 확인·삭제는 MOAVI 안에서만 기록
 

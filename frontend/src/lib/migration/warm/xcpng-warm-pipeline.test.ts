@@ -53,6 +53,6 @@ describe("cbtEligibilityXcpng", () => {
   })
 })
 
-it("uses the stable XCP-ng warm snapshot prefix", () => {
+it("uses the stable XenServer warm snapshot prefix", () => {
   expect(XCPNG_SNAPSHOT_PREFIX).toBe("moavi-warm")
 })

@@ -17,25 +17,25 @@ import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 
 import { widgetColors } from './themeColors'
 
-const KINDS = ['vmware', 'hyperv', 'nutanix', 'xcpng']
+const KINDS = ['vmware', 'nutanix', 'hyperv', 'xcpng']
 const META = {
   vmware: { title: 'VMware vSphere', short: 'VMware', logo: '/images/esxi-logo.svg' },
   hyperv: { title: 'Hyper-V', short: 'Hyper-V', logo: '/images/hyperv-logo.svg' },
   nutanix: { title: 'Nutanix AHV', short: 'Nutanix', logo: '/images/nutanix-logo.svg' },
-  xcpng: { title: 'XCP-ng', short: 'XCP-ng', logo: '/images/xcpng-logo.svg' },
+  xcpng: { title: 'Citrix XenServer', short: 'Citrix XenServer', logo: '/images/xcpng-logo.svg' },
 }
 
 const TEXT = {
   ko: {
     title: '하이퍼바이저 현황', all: '모두', conns: '연결', down: (n) => `${n} 끊김`, hosts: '호스트', vmsOn: 'VM 켜짐', alarms: '경보',
     conn: '연결', vm: 'VM', cpu: 'CPU', mem: '메모리', storage: '스토리지', unreachable: '연결할 수 없음', topHosts: '많이 쓰는 호스트',
-    none: '등록된 하이퍼바이저가 없습니다', noneHint: '설정 > 연결에서 VMware · Hyper-V · Nutanix · XCP-ng 를 등록하면 보입니다 (Standard 이상)',
+    none: '등록된 하이퍼바이저가 없습니다', noneHint: '설정 > 연결에서 VMware · Hyper-V · Nutanix · Citrix XenServer 를 등록하면 보입니다 (Standard 이상)',
     noneKind: (k) => `등록된 ${k} 연결이 없습니다`, error: '하이퍼바이저 정보를 불러오지 못했습니다', open: '인벤토리에서 보기',
   },
   en: {
     title: 'Hypervisors', all: 'All', conns: 'Connections', down: (n) => `${n} down`, hosts: 'Hosts', vmsOn: 'VMs on', alarms: 'Alarms',
     conn: 'Connection', vm: 'VMs', cpu: 'CPU', mem: 'Memory', storage: 'Storage', unreachable: 'unreachable', topHosts: 'Busiest hosts',
-    none: 'No hypervisor connected', noneHint: 'Add VMware, Hyper-V, Nutanix or XCP-ng in Settings > Connections (Standard or higher)',
+    none: 'No hypervisor connected', noneHint: 'Add VMware, Hyper-V, Nutanix or Citrix XenServer in Settings > Connections (Standard or higher)',
     noneKind: (k) => `No ${k} connection`, error: 'Failed to load hypervisors', open: 'Open in the inventory',
   },
 }

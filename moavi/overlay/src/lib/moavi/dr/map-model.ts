@@ -96,9 +96,9 @@ export function vmwareMapModels(a: {
     const ms = a.map?.sites ?? {}
     const hosts = ms[src]?.hosts ?? s?.node_count ?? null
     const siteA: MapSite = {
-      name: s?.name ?? src, location: ms[src]?.location ?? null, product: xcp ? 'XCP-ng' : 'VMware vSphere', host: ms[src]?.host || null,
+      name: s?.name ?? src, location: ms[src]?.location ?? null, product: xcp ? 'Citrix XenServer' : 'VMware vSphere', host: ms[src]?.host || null,
       engine: xcp ? (ko ? 'XAPI 내보내기' : 'XAPI export') : (ko ? 'CBT 읽기 · VDDK' : 'CBT reads · VDDK'),
-      facts: xcp ? [hosts ? (ko ? `호스트 ${hosts}대` : `${hosts} hosts`) : 'XCP-ng', ko ? '스토리지 저장소' : 'Storage repositories']
+      facts: xcp ? [hosts ? (ko ? `호스트 ${hosts}대` : `${hosts} hosts`) : 'Citrix XenServer', ko ? '스토리지 저장소' : 'Storage repositories']
         : [ko ? 'vCenter · ESXi' : 'vCenter · ESXi', hosts ? (ko ? `ESXi ${hosts}대` : `${hosts} ESXi hosts`) : null, ko ? 'VMFS 데이터스토어' : 'VMFS datastores', 'VMware Tools'].filter((x): x is string => !!x),
     }
     const targetStores = uniqStores(inPair.flatMap(r => (a.map?.stores?.[r.id]?.target ?? [{ name: r.targetStorage, type: '', usedPct: null }])

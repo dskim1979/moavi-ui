@@ -519,7 +519,7 @@ describe('POST /api/v1/connections - external hypervisors', () => {
     const POST = await importPOST()
     const res = await callRoute(POST, {
       body: {
-        name: 'XCP-ng Pool',
+        name: 'XenServer Pool',
         type: 'xcpng',
         subType: 'xapi',
         baseUrl: 'pool.lab.local',
@@ -544,7 +544,7 @@ describe('POST /api/v1/connections - external hypervisors', () => {
     }))
   })
 
-  it('defaults an XCP-ng connection without subType or user to XO and admin@admin.net', async () => {
+  it('defaults a XenServer connection without subType or user to XO and admin@admin.net', async () => {
     const POST = await importPOST()
     const res = await callRoute(POST, {
       body: {
@@ -571,13 +571,13 @@ describe('POST /api/v1/connections - external hypervisors', () => {
     expect(created.sshPassEnc).toBeUndefined()
   })
 
-  it('returns 400 with the validation error when XCP-ng credentials are rejected', async () => {
+  it('returns 400 with the validation error when XenServer credentials are rejected', async () => {
     testXcpngConnectionMock.mockResolvedValueOnce({ ok: false, error: 'Invalid credentials' })
 
     const POST = await importPOST()
     const res = await callRoute(POST, {
       body: {
-        name: 'XCP-ng Pool',
+        name: 'XenServer Pool',
         type: 'xcpng',
         subType: 'xapi',
         baseUrl: 'pool.lab.local',
@@ -595,7 +595,7 @@ describe('POST /api/v1/connections - external hypervisors', () => {
 })
 
 describe('GET /api/v1/connections - external credential mapping', () => {
-  it('exposes only the XCP-ng user and maps decrypt failures to null without leaking secrets', async () => {
+  it('exposes only the XenServer user and maps decrypt failures to null without leaking secrets', async () => {
     connectionFindManyMock.mockResolvedValueOnce([
       {
         id: 'xcpng-1', name: 'XO', type: 'xcpng', subType: 'xo',

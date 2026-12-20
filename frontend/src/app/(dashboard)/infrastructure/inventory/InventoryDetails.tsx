@@ -3589,7 +3589,7 @@ return vm?.isCluster ?? false
                   icon={
                     data.kindLabel === 'VMWARE ESXI' || data.kindLabel === 'VMWARE VM' || data.kindLabel === 'VCENTER' ? (
                       <img src="/images/esxi-logo.svg" alt="" style={{ width: 14, height: 14, marginLeft: 8 }} />
-                    ) : data.kindLabel === 'XCP-NG' || data.kindLabel === 'XCP-NG VM' ? (
+                    ) : data.kindLabel === 'XENSERVER' || data.kindLabel === 'XENSERVER VM' ? (
                       <img src="/images/xcpng-logo.svg" alt="" style={{ width: 14, height: 14, marginLeft: 8 }} />
                     ) : undefined
                   }
@@ -4112,7 +4112,7 @@ return vm?.isCluster ?? false
             const isVcenter = data.esxiHostInfo.hostType === 'vcenter'
             const isHyperv = data.esxiHostInfo.hostType === 'hyperv'
             const isNutanix = data.esxiHostInfo.hostType === 'nutanix'
-            const hostLabel = isNutanix ? 'Nutanix AHV' : isHyperv ? 'Hyper-V' : isXcpng ? 'XCP-ng' : isVcenter ? 'vCenter' : 'VMware ESXi'
+            const hostLabel = isNutanix ? 'Nutanix AHV' : isHyperv ? 'Hyper-V' : isXcpng ? 'Citrix XenServer' : isVcenter ? 'vCenter' : 'VMware ESXi'
             const vms = data.esxiHostInfo.vms
             const runningVms = vms.filter((v: any) => v.status === 'running')
             const stoppedVms = vms.filter((v: any) => v.status !== 'running')
@@ -4478,7 +4478,7 @@ return vm?.isCluster ?? false
             const isHypervVm = vm.hostType === 'hyperv'
             const isNutanixVm = vm.hostType === 'nutanix'
             const extSourceIcon = isNutanixVm ? '/images/nutanix-logo.svg' : isHypervVm ? '/images/hyperv-logo.svg' : isXcpngVm ? '/images/xcpng-logo.svg' : '/images/esxi-logo.svg'
-            const extSourceLabel = isNutanixVm ? 'Nutanix AHV' : isHypervVm ? 'Hyper-V' : isXcpngVm ? 'XCP-ng' : isVcenterVm ? 'vCenter' : 'ESXi'
+            const extSourceLabel = isNutanixVm ? 'Nutanix AHV' : isHypervVm ? 'Hyper-V' : isXcpngVm ? 'Citrix XenServer' : isVcenterVm ? 'vCenter' : 'ESXi'
             const memGB = vm.memoryMB ? (vm.memoryMB / 1024).toFixed(1) : '0'
             const diskGB = vm.committed ? (vm.committed / 1073741824).toFixed(1) : '0'
 

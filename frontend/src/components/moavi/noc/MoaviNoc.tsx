@@ -17,7 +17,7 @@ import { autoView, dayBars, forHowLong, located, nocState, sortAlerts, sortSites
 const C = { red: '#ff4d4d', amber: '#ffb020', green: '#2fd98a', blue: '#58b4ff', mute: '#8ea3d0', text: '#eaf1ff', line: '#24386e', panel: '#0a1a3f', bg: '#071128' }
 const TONE: Record<NocTone, string> = { off: C.red, warn: C.amber, ok: C.green }
 const SIDE: Record<NocTone, [string, string]> = { off: ['#a83434', '#ff9c9c'], warn: ['#ad7219', '#ffd184'], ok: ['#1f8a56', '#7be3ae'] }
-const KIND: Record<string, string> = { pve: 'Proxmox', vmware: 'VMware', hyperv: 'Hyper-V', nutanix: 'Nutanix', xcpng: 'XCP-ng' }
+const KIND: Record<string, string> = { pve: 'Proxmox', vmware: 'VMware', hyperv: 'Hyper-V', nutanix: 'Nutanix', xcpng: 'Citrix XenServer' }
 const FOCUS_MS = 12_000
 const enServers = (n: number) => `${n} server${n === 1 ? '' : 's'}`
 

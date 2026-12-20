@@ -63,7 +63,7 @@ describe("startMigrationJob", () => {
     expect(h.connection.findUnique).not.toHaveBeenCalled()
   })
 
-  it("routes an XCP-ng warm job to the XCP-ng engine without the VMware-only options", async () => {
+  it("routes a XenServer warm job to the XenServer engine without the VMware-only options", async () => {
     await startMigrationJob(job({ ...base, migrationType: "warm", sourceType: "xcpng", vddkLibdir: "/x", copyVmk: "vmk1", copyAddress: "a", disks: [{ index: 1, exclude: true }] }), "t1")
 
     const cfg = xcpngWarm.mock.calls[0][1]
@@ -80,7 +80,7 @@ describe("startMigrationJob", () => {
     expect(v2v).toHaveBeenCalledWith("job-1", expect.objectContaining({ sourceType: "vcenter", migrationType: "live", vcenterDatacenter: "DC" }), "t1")
   })
 
-  it("routes an offline XCP-ng job to the XCP-ng pipeline, forced cold", async () => {
+  it("routes an offline XenServer job to the XenServer pipeline, forced cold", async () => {
     await startMigrationJob(job({ ...base, migrationType: "cold", sourceType: "xcpng", tempStorage: "/var/tmp" }), "t1")
 
     expect(xcpngCold).toHaveBeenCalledWith("job-1", expect.objectContaining({ migrationType: "cold", tempStorage: "/var/tmp" }), "t1")

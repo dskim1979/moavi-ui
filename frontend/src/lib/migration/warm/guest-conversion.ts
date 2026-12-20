@@ -334,7 +334,7 @@ export function parseConversionOutcome(log: string, exitCode: number | null, vir
     // and repairing it behind the guest's back is not ours to do (the cold
     // pipeline stopped running ntfsfix for the same reason).
     if (/mounted read-only|not cleanly unmounted|Windows Hibernation|Fast Restart/i.test(all)) {
-      return { ok: false, os, warnings, reason: "the Windows filesystem was not shut down cleanly (powered off hard because the guest tools were not running, or hibernation / Fast Startup), and virt-v2v does not write to it. Install the guest tools on the source (VMware Tools, XCP-ng Windows PV tools) so the cutover shuts Windows down cleanly" }
+      return { ok: false, os, warnings, reason: "the Windows filesystem was not shut down cleanly (powered off hard because the guest tools were not running, or hibernation / Fast Startup), and virt-v2v does not write to it. Install the guest tools on the source (VMware Tools, Citrix XenServer Windows PV tools) so the cutover shuts Windows down cleanly" }
     }
     const err = [...messages].reverse().find(m => m.type === "error")?.message
       ?? [...plain].reverse().find(l => /error/i.test(l))

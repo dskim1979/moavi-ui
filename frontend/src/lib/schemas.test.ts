@@ -34,9 +34,9 @@ describe('deploySchema vmName', () => {
 })
 
 describe('connection schemas subType', () => {
-  it('accepts an XCP-ng pool connection in xapi mode', () => {
+  it('accepts a XenServer pool connection in xapi mode', () => {
     const r = createConnectionSchema.safeParse({
-      name: 'XCP-ng Lab', type: 'xcpng', subType: 'xapi', baseUrl: '10.99.99.197',
+      name: 'XenServer Lab', type: 'xcpng', subType: 'xapi', baseUrl: '10.99.99.197',
       vmwareUser: 'root', vmwarePassword: 'pw', insecureTLS: true,
     })
     expect(r.success).toBe(true)
@@ -55,7 +55,7 @@ describe('connection schemas subType', () => {
     expect(u.success && u.data.baseUrl).toBe('https://vc')
   })
 
-  it('lets an update switch an XCP-ng connection to xo mode', () => {
+  it('lets an update switch a XenServer connection to xo mode', () => {
     const r = updateConnectionSchema.safeParse({ subType: 'xo' })
     expect(r.success).toBe(true)
   })

@@ -14,11 +14,11 @@ export type VmwConn = { id: string; name: string; type?: HvKind; label?: string;
 /** 하이퍼바이저별 이름 · 로고 · 관리 화면 주소 */
 export const HV_META: Record<HvKind, { title: string; logo: string; vmIcon?: string; manager: string; openPath?: (url: string) => string | null }> = {
   vmware: { title: 'VMware vSphere', logo: '/images/esxi-logo.svg', vmIcon: '/images/esxi-vm.svg', manager: 'vCenter', openPath: u => `${u.replace(/\/$/, '')}/ui/` },
-  xcpng: { title: 'XCP-ng', logo: '/images/xcpng-logo.svg', manager: 'XAPI', openPath: u => u },
+  xcpng: { title: 'Citrix XenServer', logo: '/images/xcpng-logo.svg', manager: 'XAPI', openPath: u => u },
   hyperv: { title: 'Hyper-V', logo: '/images/hyperv-logo.svg', manager: 'Hyper-V', openPath: () => null },
   nutanix: { title: 'Nutanix AHV', logo: '/images/nutanix-logo.svg', manager: 'Prism', openPath: u => u },
 }
-export const HV_KINDS: HvKind[] = ['vmware', 'xcpng', 'hyperv', 'nutanix']
+export const HV_KINDS: HvKind[] = ['vmware', 'nutanix', 'hyperv', 'xcpng']
 export const kindOf = (c?: Pick<VmwConn, 'type'> | null): HvKind => (c?.type && c.type in HV_META ? c.type : 'vmware')
 
 export const VMW_BLUE = '#1668E3'
@@ -96,7 +96,7 @@ export type HvKindCount = { name: string; hosts: number; vms: number; vmsOn: num
 /** 홈 대시보드 합계용 */
 export function vmwareTotals(conns: VmwConn[]): VmwTotals {
   const t: VmwTotals = { conns: 0, hosts: 0, hostsDown: 0, vms: 0, vmsOn: 0, cpuUsed: 0, cpuTotal: 0, memUsed: 0, memTotal: 0, dsUsed: 0, dsTotal: 0, alarms: 0, alarmsRed: 0, kinds: [] }
-  for (const c of conns) {
+  for (const c of [...conns].sort((a, b) => HV_KINDS.indexOf(kindOf(a)) - HV_KINDS.indexOf(kindOf(b)))) {
     if (!c.monitor) continue
     const m = c.monitor
     t.conns++

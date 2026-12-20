@@ -980,39 +980,39 @@ for lang, name, desc in (("ko.json", "하드웨어 상태", "서버 BMC(iDRAC·i
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviHardware": "{desc}",\n\2', '"moaviHardware": "' + desc),
     ])
 
-# 다른 하이퍼바이저 DR 위젯 (VMware·XCP-ng → Proxmox 복제의 보호 상태) — widgets/MoaviDrWidget.jsx, api/v1/moavi/dr
+# 다른 하이퍼바이저 DR 위젯 (VMware·Citrix XenServer → Proxmox 복제의 보호 상태) — widgets/MoaviDrWidget.jsx, api/v1/moavi/dr
 patch(FE / "src/components/dashboard/widgetRegistry.js", [
     (r"(const MoaviGpuWidget = dynamic\([^\n]*\n)",
      r"\1const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI\n",
      "const MoaviDrWidget"),
     (r"(  'site-recovery': \{\n)",
-     r"  // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)\n  'moavi-dr': {\n    type: 'moavi-dr',\n    name: 'VMware → Proxmox DR',\n"
-     r"    description: 'Protection of VMware and XCP-ng VMs replicated to Proxmox: RPO, drills, test VMs',\n    icon: 'ri-shield-flash-line',\n    category: 'automation',\n"
+     r"  // MOAVI: 다른 하이퍼바이저 DR (VMware·Citrix XenServer → Proxmox 복제 · 테스트 VM · DR 훈련)\n  'moavi-dr': {\n    type: 'moavi-dr',\n    name: 'VMware → Proxmox DR',\n"
+     r"    description: 'Protection of VMware and Citrix XenServer VMs replicated to Proxmox: RPO, drills, test VMs',\n    icon: 'ri-shield-flash-line',\n    category: 'automation',\n"
      r"    defaultSize: { w: 4, h: 4 },\n    minSize: { w: 3, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
      r"    noContainer: true,\n    requiresInfraScope: true,\n    component: MoaviDrWidget,\n  },\n\1",
      "'moavi-dr': {"),
 ])
-for lang, name, desc in (("ko.json", "VMware → Proxmox DR", "VMware·XCP-ng 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM"),
-                         ("en.json", "VMware → Proxmox DR", "VMware and XCP-ng VMs replicated to Proxmox: RPO, DR drills and test VMs")):
+for lang, name, desc in (("ko.json", "VMware → Proxmox DR", "VMware·Citrix XenServer 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM"),
+                         ("en.json", "VMware → Proxmox DR", "VMware and Citrix XenServer VMs replicated to Proxmox: RPO, DR drills and test VMs")):
     patch(FE / "src/messages" / lang, [
         (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviDr": "{name}",\n\2', '"moaviDr": "' + name),
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviDr": "{desc}",\n\2', '"moaviDr": "' + desc),
     ])
 
-# 하이퍼바이저 현황 위젯 (VMware·Hyper-V·Nutanix·XCP-ng 연결마다 호스트·VM·사용률·경보) — widgets/MoaviHvWidget.jsx, api/v1/moavi/hv
+# 하이퍼바이저 현황 위젯 (VMware·Hyper-V·Nutanix·Citrix XenServer 연결마다 호스트·VM·사용률·경보) — widgets/MoaviHvWidget.jsx, api/v1/moavi/hv
 patch(FE / "src/components/dashboard/widgetRegistry.js", [
     (r"(const MoaviGpuWidget = dynamic\([^\n]*\n)",
      r"\1const MoaviHvWidget = dynamic(() => import('./widgets/MoaviHvWidget'), { ssr: false }) // MOAVI\n",
      "const MoaviHvWidget"),
     (r"(  // MOAVI: GPU 탐지·할당·사용률\n)",
-     r"  // MOAVI: 다른 하이퍼바이저 현황 (VMware · Hyper-V · Nutanix · XCP-ng)\n  'moavi-hv': {\n    type: 'moavi-hv',\n    name: 'Hypervisors',\n"
-     r"    description: 'VMware, Hyper-V, Nutanix and XCP-ng: hosts, VMs, usage and alarms per connection',\n    icon: 'ri-server-line',\n    category: 'monitoring',\n"
+     r"  // MOAVI: 다른 하이퍼바이저 현황 (VMware · Hyper-V · Nutanix · Citrix XenServer)\n  'moavi-hv': {\n    type: 'moavi-hv',\n    name: 'Hypervisors',\n"
+     r"    description: 'VMware, Hyper-V, Nutanix and Citrix XenServer: hosts, VMs, usage and alarms per connection',\n    icon: 'ri-server-line',\n    category: 'monitoring',\n"
      r"    defaultSize: { w: 6, h: 5 },\n    minSize: { w: 4, h: 3 },\n    maxSize: { w: 12, h: 20 },\n"
      r"    requiresInfraScope: true,\n    component: MoaviHvWidget,\n  },\n\1",
      "'moavi-hv': {"),
 ])
-for lang, name, desc in (("ko.json", "하이퍼바이저 현황", "VMware · Hyper-V · Nutanix · XCP-ng 연결마다 호스트·VM·CPU·메모리·스토리지·경보 (모두 또는 한 종류)"),
-                         ("en.json", "Hypervisors", "VMware, Hyper-V, Nutanix and XCP-ng: hosts, VMs, CPU, memory, storage and alarms per connection")):
+for lang, name, desc in (("ko.json", "하이퍼바이저 현황", "VMware · Hyper-V · Nutanix · Citrix XenServer 연결마다 호스트·VM·CPU·메모리·스토리지·경보 (모두 또는 한 종류)"),
+                         ("en.json", "Hypervisors", "VMware, Hyper-V, Nutanix and Citrix XenServer: hosts, VMs, CPU, memory, storage and alarms per connection")):
     patch(FE / "src/messages" / lang, [
         (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviHv": "{name}",\n\2', '"moaviHv": "' + name),
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviHv": "{desc}",\n\2', '"moaviHv": "' + desc),
@@ -4460,7 +4460,7 @@ n6("src/lib/proxmox/pbs-client.ts", [
     ("  defaultAgent ??= new Agent({ connect: { timeout: CONNECT_TIMEOUT }, allowH2: false })",
      "  defaultAgent ??= trustAgent({ timeout: CONNECT_TIMEOUT }) // MOAVI: 국가용 ③"),
 ], import_after='import { Agent, request } from "undici"\n')
-# XCP-ng·BMC 등 공용 fetch
+# XenServer·BMC 등 공용 fetch
 n6("src/lib/http/insecure-fetch.ts", [
     ('export async function makeInsecureDispatcher(): Promise<unknown> {\n  const { Agent } = await import("undici")\n  return new Agent({ connect: { rejectUnauthorized: false }, allowH2: false })\n}',
      'export async function makeInsecureDispatcher(): Promise<unknown> {\n  // MOAVI: 국가용 ③ — 인증서 검증을 끄지 않음. 공인·등록 CA 또는 고정 지문으로 확인 (자체 서명 인증서는 지문 고정)\n  const { trustAgent } = await import("@/lib/moavi/peertls/agents")\n  return trustAgent()\n}'),
@@ -5183,6 +5183,45 @@ _lit("src/app/(dashboard)/storage/overview/page.jsx", [
      "    // MOAVI: used over capacity, the same figure as the inventory and the dashboard\n    const avgUsedPct = totalCapacity > 0 ? Math.round((totalUsed / totalCapacity) * 100) : 0\n", "totalUsed / totalCapacity"),
 ])
 # ==== MOAVI-FEATURES-2026-12-END ====
+
+# ==== MOAVI-XENSERVER ====
+# 화면 이름은 'XenServer' 로 통일 (2026-12-20 — 국내에서는 XCP-ng 를 쓰지 않음). 모든 패치의 맨 끝에서 실행
+#  화면 글자·오류 메시지·시험의 기대 문구만. 주석 줄과 내부 이름(xcpng, /api/v1/xcpng)은 그대로
+#  서버가 직접 알려 준 제품 이름(product_brand)은 바꾸지 않음
+def _xen(text, code=True, title=False):
+    out = []
+    for line in text.split("\n"):
+        if not (code and line.lstrip().startswith(("//", "*", "/*", "{/*"))):
+            line = re.sub(r"XCP-ng ?\\?/ ?XenServer|XenServer ?\\?/ ?XCP-ng", "XenServer", line)
+            line = re.sub(r"\b([Aa])n XCP-ng", r"\1 XenServer", line)
+            line = line.replace("XCP-ng", "XenServer").replace("'XCP-NG", "'XENSERVER")
+            # 여러 종류를 나열할 때와 탭·묶음 이름은 'Citrix XenServer'
+            line = re.sub(r"([·,] ?|\b(?:and|or) |\*\*)XenServer\b(?! VM Tools)", r"\1Citrix XenServer", line)
+            if title:
+                line = re.sub(r"""(['">])XenServer(['"<])""", r"\1Citrix XenServer\2", line)
+        out.append(line)
+    return "\n".join(out)
+
+
+_XEN_TITLES = {"sharedTask.ts", "InventoryDetails.tsx", "InventoryDialogs.tsx", "InventoryTree.tsx", "bulkJobList.ts", "MigrationDashboard.tsx", "helpers.ts", "page.jsx",
+               "bulkJobList.test.ts", "sharedTask.test.ts"}
+for _p in sorted((FE / "src").rglob("*")):
+    if _p.suffix not in (".ts", ".tsx", ".js", ".jsx", ".json") or not _p.is_file():
+        continue
+    _t = _p.read_text(encoding="utf-8")
+    if "XCP-n" not in _t and "XCP-N" not in _t:
+        continue
+    _n = _xen(_t, _p.suffix != ".json", _p.name in _XEN_TITLES)
+    if _n != _t:
+        _p.write_text(_n, encoding="utf-8")
+        changed.append(str(_p.relative_to(ROOT)))
+# 로고: XCP-ng 상표 대신 중립적인 X 표시
+_logo = FE / "public/images/xcpng-logo.svg"
+_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="13" fill="#00838F"/><path d="M21 19l22 26M43 19L21 45" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/></svg>\n'
+if _logo.exists() and _logo.read_text(encoding="utf-8") != _svg:
+    _logo.write_text(_svg, encoding="utf-8")
+    changed.append(str(_logo.relative_to(ROOT)))
+# ==== MOAVI-XENSERVER-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

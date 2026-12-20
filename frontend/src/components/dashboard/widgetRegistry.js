@@ -110,7 +110,7 @@ export const WIDGET_REGISTRY = {
   'moavi-hv': {
     type: 'moavi-hv',
     name: 'Hypervisors',
-    description: 'VMware, Hyper-V, Nutanix and XCP-ng: hosts, VMs, usage and alarms per connection',
+    description: 'VMware, Hyper-V, Nutanix and Citrix XenServer: hosts, VMs, usage and alarms per connection',
     icon: 'ri-server-line',
     category: 'monitoring',
     defaultSize: { w: 6, h: 5 },
@@ -533,7 +533,7 @@ export const WIDGET_REGISTRY = {
   'moavi-dr': {
     type: 'moavi-dr',
     name: 'VMware → Proxmox DR',
-    description: 'Protection of VMware and XCP-ng VMs replicated to Proxmox: RPO, drills, test VMs',
+    description: 'Protection of VMware and Citrix XenServer VMs replicated to Proxmox: RPO, drills, test VMs',
     icon: 'ri-shield-flash-line',
     category: 'automation',
     defaultSize: { w: 4, h: 4 },

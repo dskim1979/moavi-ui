@@ -334,7 +334,7 @@ describe("POST /api/v1/migrations — warm routing", () => {
     expect(cold).not.toHaveBeenCalled()
   })
 
-  it("dispatches a direct XAPI XCP-ng warm request to runXcpngWarmMigration", async () => {
+  it("dispatches a direct XAPI XenServer warm request to runXcpngWarmMigration", async () => {
     h.prisma.connection.findUnique
       .mockResolvedValueOnce({ id: "src", type: "xcpng", subType: "xapi", name: "pool", baseUrl: "https://xcpng" })
       .mockResolvedValueOnce({ id: "tgt", type: "pve", name: "pve" })
@@ -358,7 +358,7 @@ describe("POST /api/v1/migrations — warm routing", () => {
     expect(cold).not.toHaveBeenCalled()
   })
 
-  it("rejects XCP-ng warm migration through Xen Orchestra", async () => {
+  it("rejects XenServer warm migration through Xen Orchestra", async () => {
     h.prisma.connection.findUnique
       .mockResolvedValueOnce({ id: "src", type: "xcpng", subType: "xo", name: "xo", baseUrl: "https://xo" })
       .mockResolvedValueOnce({ id: "tgt", type: "pve", name: "pve" })
@@ -369,7 +369,7 @@ describe("POST /api/v1/migrations — warm routing", () => {
     expect(h.prisma.migrationJob.create).not.toHaveBeenCalled()
   })
 
-  it("rejects XCP-ng live migration because it is no longer available", async () => {
+  it("rejects XenServer live migration because it is no longer available", async () => {
     h.prisma.connection.findUnique
       .mockResolvedValueOnce({ id: "src", type: "xcpng", subType: "xapi", name: "pool", baseUrl: "https://xcpng" })
       .mockResolvedValueOnce({ id: "tgt", type: "pve", name: "pve" })
@@ -829,7 +829,7 @@ describe("POST /api/v1/migrations — guest conversion at cutover (#1000)", () =
     expect(createdJobData().config).not.toHaveProperty("convertGuest")
   })
 
-  it("persists and forwards the conversion of an XCP-ng warm migration too", async () => {
+  it("persists and forwards the conversion of a XenServer warm migration too", async () => {
     h.prisma.connection.findUnique
       .mockResolvedValueOnce({ id: "src", type: "xcpng", subType: "xapi", name: "pool", baseUrl: "https://xcpng" })
       .mockResolvedValueOnce({ id: "tgt", type: "pve", name: "pve" })

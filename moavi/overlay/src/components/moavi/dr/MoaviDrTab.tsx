@@ -757,7 +757,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             {free.map(r => (
               <FormControlLabel key={r.id} sx={{ display: 'flex', mx: 0, px: 1, '&:hover': { bgcolor: 'action.hover' } }}
                 control={<Checkbox size='small' checked={pickIds.has(r.id)} onChange={() => setPickIds(s => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n })} />}
-                label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· {r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → {r.targetNode}</Typography></Typography>} />
+                label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· {r.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'} → {r.targetNode}</Typography></Typography>} />
             ))}
             {inOthers.map(r => (
               <FormControlLabel key={r.id} disabled sx={{ display: 'flex', mx: 0, px: 1 }} control={<Checkbox size='small' checked={false} />}
@@ -1255,7 +1255,7 @@ function JobCard({ g, J, ko, onOpen, onEdit, disabled }: { g: Group; J: JL; ko: 
   const st = jobState(g)
   const f = jobFigures(g)
   const tone = JOB_TONE[st] || '#888780'
-  const engine = f.rs[0]?.engine === 'xcpng' ? 'XCP-ng' : 'VMware'
+  const engine = f.rs[0]?.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'
   return (
     <Box onClick={onOpen} data-testid={`dr-job-card-${g.id}`}
       sx={{ position: 'relative', cursor: 'pointer', minWidth: 0, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderLeft: `3px solid ${tone}`, borderRadius: '0 10px 10px 0', px: 1.75, py: 1.4,
@@ -1325,7 +1325,7 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
   const failedOver = st === 'failed_over'
   const paused = st === 'paused'
   const src = routeOf(g)
-  const engine = f.rs[0]?.engine === 'xcpng' ? 'XCP-ng' : 'VMware'
+  const engine = f.rs[0]?.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'
   const link: LinkState = st === 'syncing' ? 'syncing' : st === 'error' ? 'error' : st === 'paused' || failedOver ? 'paused' : st === 'late' || st === 'pending' ? 'degraded' : 'ok'
   const caption = st === 'syncing' ? `${f.pct != null ? `${f.pct}%` : '…'}${f.bps ? ` · ${fmtRate(f.bps)}` : ''}` : f.last ? `${J.last} ${relTime(f.last, ko, J)}` : '—'
   const errs = f.rs.filter(r => r.lastError && r.rpo.reason === 'error')
@@ -1545,7 +1545,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const replicaRow = (r: Replica | null, jobId: string, indent = false) => (
     <TableRow key={jobId}>
       <TableCell sx={{ pl: indent ? 4 : 2 }}>{r?.name ?? jobId}</TableCell>
-      <TableCell>{r ? `${r.engine === 'xcpng' ? 'XCP-ng' : 'VMware'} → ${r.targetNode}` : '—'}</TableCell>
+      <TableCell>{r ? `${r.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'} → ${r.targetNode}` : '—'}</TableCell>
       <TableCell>{r?.scheduleText ?? '—'}</TableCell>
       <TableCell><RpoChip r={r} L={L} />{r && <Box sx={{ mt: 0.5 }}><ReplicaTransfer r={r} ko={ko} compact /></Box>}</TableCell>
       <TableCell />

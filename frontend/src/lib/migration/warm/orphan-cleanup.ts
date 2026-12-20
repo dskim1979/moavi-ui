@@ -170,7 +170,7 @@ async function cleanXcpngSource(job: { sourceVmId: string; logs: unknown }, conn
         await xapiDestroySnapshot(session, ref)
         lines.push({ msg: `Removed leftover warm snapshot ${ref} and its disks from the source VM`, level: "warn" })
       } catch (e: any) {
-        lines.push({ msg: `Could not remove warm snapshot ${ref} (${e?.message || e}); delete it on the XCP-ng pool`, level: "warn" })
+        lines.push({ msg: `Could not remove warm snapshot ${ref} (${e?.message || e}); delete it on the XenServer pool`, level: "warn" })
       }
     }
     if (snaps.length === 0) lines.push({ msg: "No warm snapshot left on the source VM after the restart", level: "info" })
@@ -184,9 +184,9 @@ async function cleanXcpngSource(job: { sourceVmId: string; logs: unknown }, conn
       }
       lines.push(failed === 0
         ? { msg: "CBT disabled on the source disks again (it was off before the migration)", level: "info" }
-        : { msg: `Could not disable CBT on ${failed} source disk(s) again. It was off before the migration; switch it off on the XCP-ng pool if you do not want it.`, level: "warn" })
+        : { msg: `Could not disable CBT on ${failed} source disk(s) again. It was off before the migration; switch it off on the XenServer pool if you do not want it.`, level: "warn" })
     } else if (logs.some(l => CBT_PARTLY_ENABLED_BY_RUN_XCPNG.test(l.msg))) {
-      lines.push({ msg: "CBT was switched on by this run for some source disks only and stays on: check the disks on the XCP-ng pool if you do not want it.", level: "warn" })
+      lines.push({ msg: "CBT was switched on by this run for some source disks only and stays on: check the disks on the XenServer pool if you do not want it.", level: "warn" })
     }
   } finally {
     await xapiLogout(session).catch(() => {})
@@ -208,7 +208,7 @@ export async function cleanupOrphanedWarmSource(jobId: string, deps: WarmOrphanC
     const config = (job.config ?? {}) as Record<string, any>
     const kind = warmEngineOf(config)
     if (!kind) return
-    if (kind === "xcpng") hypervisor = "the XCP-ng pool"
+    if (kind === "xcpng") hypervisor = "the XenServer pool"
 
     if (job.targetVmid) {
       lines.push({ msg: `Target VM ${job.targetVmid} on ${job.targetNode} was left as the interrupted run made it. Delete it in Proxmox if you do not keep it; a retry creates a new VM.`, level: "warn" })

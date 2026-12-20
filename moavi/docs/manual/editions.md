@@ -17,7 +17,7 @@ MOAVI 는 **설치본 하나**로 세 가지 판을 제공합니다. 판은 설�
 | LDAP·SSO(OIDC) 로그인, 역할 기반 접근제어(RBAC) | | ✓ | ✓ |
 | 작업 센터, 변경 추적, CVE 취약점 검사 | | ✓ | ✓ |
 | 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련 | | ✓ | ✓ |
-| 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·XCP-ng) | | ✓ | ✓ |
+| 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·Citrix XenServer) | | ✓ | ✓ |
 | 다른 하이퍼바이저 → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |
 | 자원 사용 분석·하드웨어 사이징 보고서 | | ✓ | ✓ |
 | 전력·탄소 지표, 플랫폼 상태 | | ✓ | ✓ |

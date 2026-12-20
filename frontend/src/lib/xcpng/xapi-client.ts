@@ -29,7 +29,7 @@ let rpcId = 0
 /** Accept "10.0.0.5", "xcp1.lan", "http://x" or "https://x/" and return "https://x". */
 export function normalizeXapiBaseUrl(input: string): string {
   const t = (input || "").trim().replace(/(?<!\/)\/+$/, "")
-  if (!t) throw new Error("XCP-ng pool master address is required")
+  if (!t) throw new Error("XenServer pool master address is required")
   if (/^https?:\/\//i.test(t)) return t.replace(/^http:\/\//i, "https://")
   return `https://${t}`
 }
@@ -162,7 +162,7 @@ export async function xapiPoolInfo(s: XapiSession): Promise<XapiPoolInfo> {
 
 /** Name of the product for the job log and the UI: what the pool says it is, XCP-ng when it says nothing. */
 export function xapiProductName(brand: string | undefined): string {
-  return brand?.trim() || "XCP-ng"
+  return brand?.trim() || "XenServer"
 }
 
 /**

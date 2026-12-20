@@ -104,7 +104,7 @@ export const UI_KO: Record<string, string> = {
   'No bridges found': '브리지가 없습니다',
   'No backup servers configured': '등록된 백업 서버가 없습니다',
   'No external hypervisors configured': '등록된 외부 하이퍼바이저가 없습니다',
-  'Connect your VMware, Hyper-V, Nutanix, or XCP-ng hosts to start planning migrations to Proxmox VE.': 'VMware·Hyper-V·Nutanix·XCP-ng 호스트를 연결하면 Proxmox VE 로의 이전을 계획할 수 있습니다.',
+  'Connect your VMware, Hyper-V, Nutanix, or Citrix XenServer hosts to start planning migrations to Proxmox VE.': 'VMware·Hyper-V·Nutanix·Citrix XenServer 호스트를 연결하면 Proxmox VE 로의 이전을 계획할 수 있습니다.',
   'No data': '데이터 없음',
   'No results': '결과 없음',
   'No pools.': '풀이 없습니다.',

@@ -144,7 +144,7 @@ describe("neutralizeXenPvDrivers", () => {
     const r = await neutralizeXenPvDrivers(args)
     expect(r.changed).toBe(false)
     expect(r.error).toMatch(/could not be read/)
-    expect(xenPvLogLine(r)).toEqual({ level: "warn", msg: expect.stringMatching(/0x0000DEAD.*uninstall the XenServer \/ XCP-ng VM Tools/) })
+    expect(xenPvLogLine(r)).toEqual({ level: "warn", msg: expect.stringMatching(/0x0000DEAD.*uninstall the XenServer VM Tools/) })
   })
 
   it("returns the failure of the merge with its last output line", async () => {

@@ -220,7 +220,7 @@ export function FlowLine({ state, height = 34, compact = false }: { state: LinkS
 export type SitePlatform = 'vmware' | 'xcpng' | 'proxmox'
 const PLATFORM: Record<SitePlatform, { title: string; logo: (dark: boolean) => string }> = {
   vmware: { title: 'VMware vSphere', logo: () => '/images/esxi-logo.svg' },
-  xcpng: { title: 'XCP-ng', logo: () => '/images/xcpng-logo.svg' },
+  xcpng: { title: 'Citrix XenServer', logo: () => '/images/xcpng-logo.svg' },
   proxmox: { title: 'Proxmox VE', logo: dark => (dark ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg') },
 }
 

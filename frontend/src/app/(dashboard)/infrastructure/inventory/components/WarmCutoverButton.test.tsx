@@ -240,7 +240,7 @@ describe('guest conversion at cutover (#1000)', () => {
     expect((await screen.findByTestId('cutover-convert-guest') as HTMLInputElement).checked).toBe(true)
   })
 
-  it('shows no box and sends no body for a job without the choice (XCP-ng)', async () => {
+  it('shows no box and sends no body for a job without the choice (XenServer)', async () => {
     const bodies: string[] = []
     server.use(http.post('*/api/v1/migrations/:id/cutover', async ({ request }) => {
       bodies.push(await request.text())

@@ -247,7 +247,7 @@ export async function neutralizeXenPvDrivers(a: {
 export function xenPvLogLine(r: XenPvNeutralizeResult): { msg: string; level: "success" | "info" | "warn" } {
   if (r.error) {
     return {
-      msg: `Xen PV drivers: ${r.error}. If the guest stops at first boot with 0x0000DEAD (xen.sys) or the Automatic Repair screen, shut the source down from the guest with fast startup disabled, or uninstall the XenServer / XCP-ng VM Tools on it, and migrate again`,
+      msg: `Xen PV drivers: ${r.error}. If the guest stops at first boot with 0x0000DEAD (xen.sys) or the Automatic Repair screen, shut the source down from the guest with fast startup disabled, or uninstall the XenServer VM Tools on it, and migrate again`,
       level: "warn",
     }
   }
