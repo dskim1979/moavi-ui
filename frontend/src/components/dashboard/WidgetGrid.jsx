@@ -20,6 +20,7 @@ import { DEFAULT_LAYOUT, PRESET_LAYOUTS } from './types'
 import { CardsSkeleton } from '@/components/skeletons'
 import { useWidgetVisibility } from '@/hooks/useWidgetVisibility'
 import { conflictingNames, parseDashboardFile, planImport, serializeDashboards } from '@/lib/dashboard/layoutTransfer'
+import { primedFetch } from '@/lib/moavi/primed'
 import { dateStamp, downloadJson } from '@/lib/export/download'
 import { INHERIT_ON_PRIMARY_SX } from '@/lib/theme/onPrimary'
 
@@ -453,7 +454,7 @@ return 'hour'
   const loadDashboard = useCallback(async (name) => {
     try {
       const url = name ? `/api/v1/dashboard/layout?name=${encodeURIComponent(name)}` : '/api/v1/dashboard/layout'
-      const res = await fetch(url)
+      const res = await primedFetch(url)
 
       if (res.ok) {
         const json = await res.json()
@@ -473,7 +474,7 @@ return 'hour'
 
   const refreshDashboardList = useCallback(async () => {
     try {
-      const res = await fetch('/api/v1/dashboard/layout?list=true')
+      const res = await primedFetch('/api/v1/dashboard/layout?list=true')
 
       if (res.ok) {
         const json = await res.json()
@@ -490,8 +491,8 @@ return 'hour'
 
   useEffect(() => {
     const init = async () => {
-      await refreshDashboardList()
-      await loadDashboard()
+      // MOAVI: 서로 기다릴 까닭이 없는 두 요청이라 함께
+      await Promise.all([refreshDashboardList(), loadDashboard()])
       setLayoutLoaded(true)
     }
 

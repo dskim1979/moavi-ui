@@ -2,13 +2,14 @@
 
 import useSWR from 'swr'
 
+import { primedFetch } from '@/lib/moavi/primed'
 import type { VdcWithDetails } from '@/lib/vdc/types'
 
 /** A tenant-owned vDC as returned by GET /api/v1/vdcs (full details). */
 export type MyVdc = VdcWithDetails
 
 const fetcher = async (url: string): Promise<MyVdc[]> => {
-  const res = await fetch(url)
+  const res = await primedFetch(url)
   if (!res.ok) throw new Error(`Failed to fetch vDCs (${res.status})`)
   const json = await res.json()
   return Array.isArray(json?.data) ? json.data : []
