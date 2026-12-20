@@ -66,5 +66,6 @@ export function useNocAlerts(ko: boolean, enabled = true) {
     await engine.mutate()
   }
 
-  return { alerts, items, ack, conns: hv.conns, loading: licenseLoading || basic.isLoading || (isEnterprise && engine.isLoading), failed: Boolean(basic.error || (isEnterprise && engine.error)) }
+  // reading: 다른 하이퍼바이저는 늦게 옴(관리 서버가 느리면 십여 초) — 그동안의 숫자는 Proxmox 만 센 것
+  return { alerts, items, ack, conns: hv.conns, reading: hv.loading, loading: licenseLoading || basic.isLoading || (isEnterprise && engine.isLoading), failed: Boolean(basic.error || (isEnterprise && engine.error)) }
 }

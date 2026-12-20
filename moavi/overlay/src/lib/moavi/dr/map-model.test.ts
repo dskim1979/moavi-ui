@@ -104,3 +104,11 @@ describe('Proxmox ↔ Proxmox 모델', () => {
     expect(ms[0].groups.find(g => g.id === 'k')!.vms[0]).toMatchObject({ storeA: 'tank', storeB: 'ZFS' })
   })
 })
+
+describe('이름 없는 복제 작업', () => {
+  it('VM 이름으로 부르고, 정렬이 멈추지 않음', () => {
+    const j = (id: string, vm_names: string[] | undefined) => ({ id, name: undefined as unknown as string, vm_ids: [1, 2, 3], vm_names, source_cluster: 'hq', target_cluster: 'dr', target_pool: 'tank', storage_engine: 'zfs', status: 'synced', last_sync: new Date().toISOString(), rpo_target: 900, throughput_bps: 0 })
+    const [m] = pveMapModels({ ko: true, sites: [], jobs: [j('a', ['web', 'db', 'api']), j('b', undefined)] })
+    expect(byUrgency(m.groups).map(g => g.name).sort()).toEqual(['VM 1, VM 2 +1', 'web, db +1'])
+  })
+})

@@ -3250,6 +3250,12 @@ export const EXTRA_MOCKS: MockDataMap = {
     return [
       {
         id: 'repl-001',
+        name: 'Critical VMs',
+        storage_engine: 'rbd',
+        schedule_spec: null,
+        timezone: 'Asia/Seoul',
+        retry_count: 0,
+        bandwidth_windows: [],
         vm_ids: [100, 101, 102, 104],
         vm_names: ['web-prod-01', 'db-master', 'api-gateway', 'redis-cache'],
         tags: [],
@@ -3272,6 +3278,12 @@ export const EXTRA_MOCKS: MockDataMap = {
       },
       {
         id: 'repl-002',
+        name: 'Database Servers',
+        storage_engine: 'rbd',
+        schedule_spec: null,
+        timezone: 'Asia/Seoul',
+        retry_count: 0,
+        bandwidth_windows: [],
         vm_ids: [103, 110, 111],
         vm_names: ['db-replica-01', 'postgres-main', 'mysql-analytics'],
         tags: [],
@@ -3294,6 +3306,12 @@ export const EXTRA_MOCKS: MockDataMap = {
       },
       {
         id: 'repl-003',
+        name: 'Web Frontends',
+        storage_engine: 'rbd',
+        schedule_spec: null,
+        timezone: 'Asia/Seoul',
+        retry_count: 0,
+        bandwidth_windows: [],
         vm_ids: [105, 106, 107, 108, 109, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123],
         vm_names: ['monitoring', 'mail-server', 'dns-primary', 'ldap-auth', 'ci-runner', 'vault-prod', 'elastic-node-01', 'proxy-lb', 'web-prod-02', 'web-prod-03', 'grafana', 'dev-staging', 'test-env-01', 'test-env-02', 'jenkins', 'sonarqube', 'nexus'],
         tags: [],

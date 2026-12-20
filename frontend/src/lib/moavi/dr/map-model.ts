@@ -147,6 +147,13 @@ export function pveJobState(j: PveJobIn, now = Date.now()): MapState {
   return 'ok'
 }
 
+/** 작업 이름은 만들 때 비울 수 있음 — 비었으면 VM 이름으로 */
+export function jobLabel(j: PveJobIn): string {
+  const vms = j.vm_names?.length ? j.vm_names : j.vm_ids.map(id => `VM ${id}`)
+
+  return j.name || [vms.slice(0, 2).join(', '), vms.length > 2 ? `+${vms.length - 2}` : ''].filter(Boolean).join(' ') || j.id
+}
+
 export function pveMapModels(a: {
   sites: PveSiteIn[]; jobs: PveJobIn[]; locations?: Record<string, string | null>; hosts?: Record<string, string>
   vmNamesByConn?: Record<string, Record<number, string>>; latencyMs?: number; ko: boolean; onOpenJob?: (id: string) => void
@@ -171,7 +178,7 @@ export function pveMapModels(a: {
       const dstStore = [j.target_pool, j.target_node].filter(Boolean).join(' · ')
       const onA = j.source_cluster === ca
       return {
-        id: j.id, name: j.name, home: j.source_cluster === ca ? 'a' : 'b', state: st, lastSyncAt: j.last_sync ?? null,
+        id: j.id, name: jobLabel(j), home: j.source_cluster === ca ? 'a' : 'b', state: st, lastSyncAt: j.last_sync ?? null,
         vms: j.vm_ids.map((id, i) => ({ id: `${j.id}/${id}`, name: names[id] ?? j.vm_names?.[i] ?? `VM ${id}`, state: st, lastSyncAt: j.last_sync ?? null, storeA: onA ? srcStore : dstStore, storeB: onA ? dstStore : srcStore })),
         onOpen: a.onOpenJob ? () => a.onOpenJob!(j.id) : undefined,
       }
