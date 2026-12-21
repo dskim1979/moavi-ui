@@ -13,7 +13,7 @@ import net from 'node:net'
 import tls from 'node:tls'
 
 import { emptySyslogStatus, type SyslogDestination, type SyslogDestinationStatus } from './types'
-import { syslogNoteTransport, syslogPeerReady } from '@/lib/moavi/peertls/syslogTrust' // MOAVI: 국가용 ③
+import { syslogNoteTransport, syslogPeerReady, syslogRefusal } from '@/lib/moavi/peertls/syslogTrust' // MOAVI: 국가용 ③
 
 export interface SenderOptions {
   /** Lines kept while a stream transport is not connected. */
@@ -83,6 +83,8 @@ export class SyslogSender {
   /** Enqueue one rendered line. Never throws, never returns a promise. */
   send(message: string): void {
     if (this.closed) return
+    const refused = syslogRefusal(this.dest) // MOAVI: 국가용 모드 — 평문이면 보내지 않음
+    if (refused) return this.recordFailure(refused)
     syslogNoteTransport(this.dest) // MOAVI: 국가용 ③ 평문이면 알림 종에 경고만
     try {
       if (this.dest.transport === 'udp') {
@@ -270,6 +272,8 @@ export type SendOnceResult = { ok: true } | { ok: false; error: string }
  * only confirms the datagram left this host.
  */
 export function sendOnce(dest: SyslogDestination, message: string, timeoutMs = 5000): Promise<SendOnceResult> {
+  const refused = syslogRefusal(dest) // MOAVI: 국가용 모드
+  if (refused) return Promise.resolve({ ok: false, error: errorText(refused) })
   return new Promise(resolve => {
     let settled = false
     const finish = (result: SendOnceResult) => {

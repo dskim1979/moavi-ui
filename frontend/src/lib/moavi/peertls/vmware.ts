@@ -5,8 +5,10 @@
 //  ·SHA-1 지문(VDDK thumbprint)을 넘겨 노드도 같은 인증서에만 붙게 함. 확인 순서:
 //   1) vCenter 가 알려 주는 그 VM 의 ESXi 호스트 지문(HostSystem summary.config.sslThumbprint) — 확인된 vCenter 연결로 받은 값
 //   2) 등록한 연결 주소에 고정한 인증서와 같은 인증서 (같은 ESXi 를 IP 로 부를 때 등)
+//   국가용 모드에서는 3)만 (SHA-1 지문으로 확인하지 않고, 관리자가 확인한 인증서만)
 //   3) 공인·등록 CA 또는 그 주소에 고정한 지문 (verifiedCert)
 
+import { nationalMode } from "@/lib/moavi/national/mode"
 import { decodeXmlText, soapRequest, type SoapSession } from "@/lib/vmware/soap"
 
 import { getPin, probeCertificate, targetOfUrl, TlsTrustError, verifiedCert, type CertInfo } from "./trust"
@@ -45,7 +47,7 @@ export async function trustedPeerCert(args: {
   host: string; port: number; connectionId?: string | null; label?: string | null
   session?: SoapSession | null; vmMor?: string | null
 }): Promise<CertInfo> {
-  if (args.session) {
+  if (args.session && !(await nationalMode())) {
     const probe = await probeCertificate({ host: args.host, port: args.port }).catch(() => null)
     if (probe) {
       if (probe.caVerified) return probe.cert

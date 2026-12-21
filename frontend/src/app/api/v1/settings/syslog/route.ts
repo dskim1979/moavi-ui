@@ -14,6 +14,7 @@ import { getSyslogStatus, loadSyslogConfig, saveSyslogConfig } from '@/lib/syslo
 import { requireSyslogAdmin } from '@/lib/syslog/guard'
 import { MAX_SYSLOG_DESTINATIONS, syslogDestinationSchema, type SyslogConfig, type SyslogDestination } from '@/lib/syslog/types'
 import { withAudit } from '@/lib/audit/withAudit'
+import { nationalMode } from '@/lib/moavi/national/mode' // MOAVI
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -82,6 +83,12 @@ async function handlePut(request: Request) {
       },
       { status: 400 },
     )
+  }
+
+  // MOAVI: 국가용 모드 — 켜 둔 대상은 TLS + 인증서 확인만 저장
+  if (await nationalMode()) {
+    const bad = parsed.data.destinations.find(d => d.enabled && (d.transport !== 'tls' || !d.tls.verify))
+    if (bad) return NextResponse.json({ error: `${bad.name}: 국가용 모드에서는 TLS 로 보내고 인증서를 확인해야 합니다 / national mode requires TLS with certificate verification` }, { status: 400 })
   }
 
   const seen = new Set<string>()

@@ -43,6 +43,7 @@ export type AuditCategory =
   | "alerts"         // Alerts, notifications, reports
 
 export type AuditAction =
+  | "national_mode_changed" // MOAVI: 국가용 모드
   | "crypto_failure" | "key_generation_failure" // MOAVI: 국가용 7.1.1
 
   // Auth

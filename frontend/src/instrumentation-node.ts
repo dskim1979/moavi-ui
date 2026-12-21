@@ -24,6 +24,7 @@ import { startPortMapRefresher, startSFlowReconciler } from '@/lib/sflow/reconci
 import { startOrchestratorAuditRelay } from '@/lib/syslog/orchestratorRelay'
 import { startCatalogRefresher } from '@/lib/templates/catalogRefresher'
 import { isCatalogAutoUpdateEnabled } from '@/lib/templates/catalogStore'
+import { nationalConnector, startNationalMode } from '@/lib/moavi/national/mode' // MOAVI: 국가용 모드
 import { startMoaviLogRing } from '@/lib/moavi/support/logRing' // MOAVI: 지원 번들용 로그 보관
 import { startMoaviBmcMonitor } from '@/lib/moavi/bmc/monitor' // MOAVI: 하드웨어(BMC) 감시
 import { startMoaviVmHealthMonitor } from '@/lib/moavi/vmhealth/monitor' // MOAVI: VM 상태 감시
@@ -41,9 +42,11 @@ export async function registerNode(): Promise<void> {
   // call was only ever exercised over HTTP/1.1, so the process-wide dispatcher
   // behind every `request()` without an explicit one stays on h1; the explicit
   // Agents in lib/ pin `allowH2: false` themselves (see lib/http/insecure-fetch.ts).
-  setGlobalDispatcher(new Agent({ allowH2: false }))
+  setGlobalDispatcher(new Agent({ allowH2: false, connect: nationalConnector() })) // MOAVI: 국가용 모드에서는 http 외부 주소로 연결하지 않음
 
   if (process.env.DEMO_MODE === 'true') return
+
+  await startNationalMode() // MOAVI: 다른 시작 작업이 밖으로 통신하기 전에 (DB 를 못 읽으면 막는 쪽)
 
   try {
     const root = path.join(process.cwd(), 'data', 'uploads')

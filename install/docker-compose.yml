@@ -113,7 +113,7 @@ services:
     container_name: moavi-engine
     restart: unless-stopped
     ports:
-      - "6343:6343/udp"   # sFlow 수집 (OVS 에이전트)
+      - "${MOAVI_SFLOW_PORT:-6343}:6343/udp"   # sFlow 수집 (OVS 에이전트) — 국가용 모드면 127.0.0.1:6343 (moavi-keys national 이 .env 에 씀)
       # 방화벽 로그 전달기 (Proxmox 노드 → MOAVI) — 암호화해서만 받음, 전달기 방식으로 바꾸기 전에는 응답하지 않음
       - "6344:6344"
     environment:

@@ -20,6 +20,7 @@ import tls from "node:tls"
 import { createHash, X509Certificate } from "node:crypto"
 
 import { prisma } from "@/lib/db/prisma"
+import { isInternalHost, nationalMode, NationalModeError, PLAINTEXT_REFUSED, trackPeerSocket } from "@/lib/moavi/national/mode"
 
 export type PinSource = "admin" | "auto" | "cluster"
 
@@ -150,7 +151,7 @@ export function expiredUnreviewed(p: { fingerprint: string | null; notAfter: Dat
 export type Decision =
   | { ok: true; via: "ca" | "pin" }
   | { ok: true; via: "autopin" | "clusterpin"; pin: CertInfo }
-  | { ok: false; reason: "mismatch" | "unknown"; cert: CertInfo }
+  | { ok: false; reason: "mismatch" | "unknown" | "expired"; cert: CertInfo }
 
 /**
  * 받은 인증서를 신뢰할지 정한다.
@@ -165,10 +166,18 @@ export function decide(args: {
   pin: string | null
   autoPin: boolean
   clusterFingerprints?: Iterable<string>
+  /** 국가용 모드: 관리자가 직접 확인한 지문만, 만료된 인증서는 거부, 자동 고정 없음 */
+  national?: { confirmed: boolean }
 }): Decision {
   if (args.caVerified) return { ok: true, via: "ca" }
   const cert = certInfoFromRaw(args.raw)
   const pin = normalizeFingerprint(args.pin)
+  if (args.national) {
+    if (certExpired(cert.notAfter)) return { ok: false, reason: "expired", cert }
+    if (!pin) return { ok: false, reason: "unknown", cert }
+    if (pin !== cert.fingerprint) return { ok: false, reason: "mismatch", cert }
+    return args.national.confirmed ? { ok: true, via: "pin" } : { ok: false, reason: "unknown", cert }
+  }
   if (pin) return pin === cert.fingerprint ? { ok: true, via: "pin" } : { ok: false, reason: "mismatch", cert }
   for (const fp of args.clusterFingerprints ?? []) {
     if (normalizeFingerprint(fp) === cert.fingerprint) return { ok: true, via: "clusterpin", pin: cert }
@@ -358,11 +367,12 @@ const CONTEXTS_MAX = 20
 
 async function trustedContext(extra?: string | string[] | null): Promise<tls.SecureContext> {
   const ca = await trustedCaList(extra)
-  const key = ca.slice(tls.rootCertificates.length).join("\n")
+  const ciphers = tls.DEFAULT_CIPHERS // 국가용 모드를 켜고 끄면 바뀜 → 다시 만듦
+  const key = `${ciphers}\n${ca.slice(tls.rootCertificates.length).join("\n")}`
   let c = contexts.get(key)
   if (!c) {
     if (contexts.size >= CONTEXTS_MAX) contexts.clear()
-    c = tls.createSecureContext({ ca })
+    c = tls.createSecureContext({ ca, ciphers })
     contexts.set(key, c)
   }
   return c
@@ -380,14 +390,15 @@ async function auditSafe(entry: Record<string, any>): Promise<void> {
 // 같은 서버·같은 지문 거부 기록은 10분에 한 번
 const rejectLogged = new Map<string, number>()
 
-async function recordRejected(target: TrustTarget, cert: CertInfo, reason: "mismatch" | "unknown", pin: PinRow | null): Promise<void> {
+async function recordRejected(target: TrustTarget, cert: CertInfo, reason: "mismatch" | "unknown" | "expired", pin: PinRow | null): Promise<void> {
   const k = `${hostKey(target.host, target.port)}|${cert.fingerprint}`
   const last = rejectLogged.get(k) ?? 0
   if (Date.now() - last < 10 * 60_000) return
   rejectLogged.set(k, Date.now())
   try {
     await ensureTlsTables()
-    await prisma.$executeRawUnsafe(
+    // 만료된 인증서는 승인할 수 없으므로 '승인 대기'로 두지 않음 (서버에서 인증서를 바꿔야 함)
+    if (reason !== "expired") await prisma.$executeRawUnsafe(
       `INSERT INTO moavi_tls_pins (host, port, connection_id, label, pending_fingerprint, pending_cert_pem, pending_seen_at)
        VALUES ($1, $2, $3, $4, $5, $6, now())
        ON CONFLICT (host, port) DO UPDATE SET pending_fingerprint = EXCLUDED.pending_fingerprint,
@@ -408,7 +419,7 @@ async function recordRejected(target: TrustTarget, cert: CertInfo, reason: "mism
     resourceId: hostKey(target.host, target.port),
     resourceName: target.label || target.host,
     status: "failure",
-    errorMessage: reason === "mismatch" ? "인증서 지문이 고정된 값과 다릅니다" : "신뢰할 수 없는 인증서 (CA·고정 지문 모두 아님)",
+    errorMessage: reason === "expired" ? "서버 인증서의 유효기간이 지났습니다" : reason === "mismatch" ? "인증서 지문이 고정된 값과 다릅니다" : "신뢰할 수 없는 인증서 (CA·고정 지문 모두 아님)",
     details: {
       host: target.host, port: target.port, connectionId: target.connectionId ?? null, reason,
       fingerprint: cert.fingerprint, pinned: pin?.fingerprint ?? null, subject: cert.subject, issuer: cert.issuer, notAfter: cert.notAfter,
@@ -457,6 +468,7 @@ export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Prom
   const caVerified = sock.authorized === true && tls.checkServerIdentity(name, cert) === undefined
   const c = await load()
   const pin = c.pins.get(hostKey(target.host, target.port)) ?? null
+  const national = await nationalMode()
   const autoPin = !!target.autoPin || (!!target.connectionId && c.autopin.has(target.connectionId)) || c.autopin.has(`h:${hostKey(target.host, target.port)}`)
   const d = decide({
     raw: (cert as any).raw,
@@ -464,6 +476,7 @@ export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Prom
     pin: pin?.fingerprint ?? null,
     autoPin,
     clusterFingerprints: target.connectionId ? clusterHints.get(target.connectionId) : undefined,
+    ...(national ? { national: { confirmed: pin?.source === "admin" && !!pin.confirmedAt } } : {}),
   })
   if (d.ok) {
     if (d.via === "autopin" || d.via === "clusterpin") {
@@ -480,13 +493,16 @@ export async function verifyPeer(sock: tls.TLSSocket, target: TrustTarget): Prom
         details: { host: target.host, port: target.port, connectionId: target.connectionId ?? null, fingerprint: d.pin.fingerprint, subject: d.pin.subject, source: d.via === "autopin" ? "auto" : "cluster" },
       })
     }
+    trackPeerSocket(sock)
     return
   }
   const bad = d as Extract<Decision, { ok: false }> // strict 꺼진 빌드에서도 좁혀지게
   await recordRejected(target, bad.cert, bad.reason, pin)
   const what = target.label ? `${target.label} (${target.host}:${target.port})` : `${target.host}:${target.port}`
   throw new TlsTrustError(
-    bad.reason === "mismatch"
+    bad.reason === "expired"
+      ? `${what} 의 인증서 유효기간이 지났습니다 — 국가용 모드에서는 연결하지 않습니다. 서버의 인증서를 새로 바꾸세요 (지문 ${bad.cert.fingerprint})`
+      : bad.reason === "mismatch"
       ? `${what} 의 인증서가 고정된 인증서와 다릅니다 — 인증서를 바꿨다면 설정 > 접속 · 인증서 > 서버 인증서에서 새 인증서를 승인하세요 (지문 ${bad.cert.fingerprint})`
       : `${what} 의 인증서를 신뢰할 수 없습니다 — 설정 > 접속 · 인증서 > 서버 인증서에서 인증서를 확인·승인하거나 CA 인증서를 등록하세요 (지문 ${bad.cert.fingerprint})`,
     target,
@@ -573,13 +589,17 @@ export function trustedConnector(target: TrustTarget, base: { timeout?: number }
   return (opts: any, callback: (err: Error | null, sock: any) => void) => {
     const host = String(opts.hostname || target.host).replace(/^\[|\]$/g, "")
     if (opts.protocol === "http:") {
-      // 평문 주소(http://)는 TLS 가 아님 — 평문 연결을 허용할지는 등록·설정 단계에서 정함 (여기서는 주소 형식을 그대로 따름)
-      const s = net.connect({ host, port: Number(opts.port) || 80, timeout: base.timeout })
-      let done = false
-      const finish = (err: Error | null) => { if (done) return; done = true; if (err) { s.destroy(); callback(err, null) } else { s.setTimeout(0); callback(null, s) } }
-      s.once("connect", () => finish(null))
-      s.once("error", (e) => finish(e))
-      s.once("timeout", () => finish(Object.assign(new Error(`연결 시간 초과 (${host})`), { code: "UND_ERR_CONNECT_TIMEOUT" })))
+      // 평문 주소(http://)는 TLS 가 아님 — 주소 형식을 그대로 따름. 국가용 모드에서는 연결하지 않음
+      const internal = isInternalHost(host)
+      nationalMode().then((national) => {
+        if (national && !internal) return callback(new NationalModeError(`${host}: ${PLAINTEXT_REFUSED}`), null)
+        const s = net.connect({ host, port: Number(opts.port) || 80, timeout: base.timeout })
+        let done = false
+        const finish = (err: Error | null) => { if (done) return; done = true; if (err) { s.destroy(); callback(err, null) } else { s.setTimeout(0); callback(null, s) } }
+        s.once("connect", () => { if (!internal) trackPeerSocket(s); finish(null) })
+        s.once("error", (e) => finish(e))
+        s.once("timeout", () => finish(Object.assign(new Error(`연결 시간 초과 (${host})`), { code: "UND_ERR_CONNECT_TIMEOUT" })))
+      })
       return
     }
     const port = Number(opts.port) || target.port
@@ -641,6 +661,7 @@ export async function confirmPin(args: { target: TrustTarget; fingerprint: strin
     cert = (await probeCertificate(args.target)).cert
   }
   if (cert.fingerprint !== want) throw new Error(`서버 인증서의 지문(${cert.fingerprint})이 확인한 지문과 다릅니다 — 다시 읽어 확인하세요`)
+  if (certExpired(cert.notAfter) && await nationalMode()) throw new Error("서버 인증서의 유효기간이 지났습니다 — 국가용 모드에서는 신뢰할 수 없습니다. 서버의 인증서를 새로 바꾸세요")
   const before = await getPin(args.target.host, args.target.port)
   await savePin(args.target, cert, "admin", args.by)
   // 관리자가 확인했으니 이 주소(와 연결)는 더 이상 자동 고정하지 않음

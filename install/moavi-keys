@@ -5,6 +5,7 @@
 #  sudo moavi-keys backup-kek <파일>   KEK 를 별도 매체로 복사 (0400) — .env·DB 백업과 따로 보관
 #  sudo moavi-keys rotate-kek    새 KEK 를 만들어 .env 의 봉인 값을 다시 봉인, 옛 KEK 는 덮어써 지움
 #  sudo moavi-keys rotate-dek    새 데이터 키를 만들고, 화면이 DB 의 비밀값을 새 키로 다시 암호화한 뒤 옛 데이터 키를 .env 에서 뺌
+#  sudo moavi-keys national status|on|off   국가용 모드 (평문·확인 안 한 인증서·약한 암호를 모두 막음) — 끄기는 여기서만
 #
 #  KEK: /opt/moavi/keys/kek (root:1990 0440). 컨테이너는 ./keys 를 /run/moavi 로 읽기만
 #  교체 전 .env 는 /opt/moavi/.env.bak.<시각>-before-rotate 로 남겼다가, 교체가 끝나면 덮어써 지움 (옛 키로 봉인된 값이므로)
@@ -159,11 +160,61 @@ cmd_rotate_dek_finish() {
     echo "완료: 데이터 키를 바꿨습니다 (지문 $fp). 옛 데이터 키는 더 남아 있지 않습니다."
 }
 
+# 국가용 모드 — 화면(lib/moavi/national/mode.ts)·엔진(core/nationalMode.ts)이 settings 의 한 줄을 15초마다 읽음
+national_on() { [ "$(pg "SELECT COALESCE((SELECT value->>'on' FROM settings WHERE key='moavi_national_mode' AND tenant_id='default'),'false')" 2>/dev/null)" = true ]; }
+
+# 암호화되지 않는 sFlow 수집 포트(6343/udp)를 바깥에 열지 말지 .env 에 쓰고, 바뀌었으면 엔진만 다시 만듦
+national_port() {
+    local want=$1 now
+    now=$(get_env MOAVI_SFLOW_PORT)
+    [ "${now:-6343}" != "$want" ] || return 0
+    set_env MOAVI_SFLOW_PORT "$want"
+    # 멈춰 있는 엔진(이중화 대기 서버 등)은 켜지 않음 — 다음에 켤 때 새 값으로 뜸
+    [ "$(get_env MOAVI_ENGINE)" = off ] || [ -z "$(docker compose ps --status running -q engine 2>/dev/null)" ] || docker compose up -d engine > /dev/null 2>&1 || info "엔진을 다시 시작하지 못했습니다 — 'docker compose up -d engine' 을 실행하세요"
+}
+
+national_save() { # true|false
+    local on=$1 who
+    who=$(printf '%s' "${SUDO_USER:-root}" | tr -cd 'A-Za-z0-9._@-' | cut -c1-64)
+    # 값과 감사기록을 한 번에 (둘 중 하나만 남지 않게)
+    pg "WITH old AS (SELECT COALESCE((SELECT value->>'on' FROM settings WHERE key='moavi_national_mode' AND tenant_id='default'),'false')::boolean AS v),
+        s AS (INSERT INTO settings (key, tenant_id, value, updated_at) VALUES ('moavi_national_mode','default', jsonb_build_object('on',$on,'at',now(),'by','console:$who'), now())
+              ON CONFLICT (key, tenant_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now() RETURNING 1)
+        INSERT INTO audit_logs (id, tenant_id, \"timestamp\", user_email, action, category, resource_type, resource_id, resource_name, details, status, source)
+        SELECT gen_random_uuid()::text, 'default', now(), 'console:$who', 'national_mode_changed', 'security', 'national_mode', 'moavi_national_mode', 'National mode',
+               jsonb_build_object('before', old.v, 'after', $on), 'success', 'orchestrator' FROM old, s" > /dev/null \
+        || die "저장하지 못했습니다 — 'docker compose ps postgres' 를 확인하세요"
+}
+
+cmd_national() {
+    case "${1:-status}" in
+        status)
+            if national_on; then info "국가용 모드: 켜짐"; else info "국가용 모드: 꺼짐"; fi
+            info "sFlow 수집 포트: $(p=$(get_env MOAVI_SFLOW_PORT); [ "${p#127.}" != "$p" ] && echo '바깥에 열지 않음' || echo '6343/udp 열림')" ;;
+        on)
+            if [ "${2:-}" != --yes ]; then
+                echo "암호화하지 않거나 인증서를 확인하지 않은 연결이 모두 멈춥니다."
+                echo "멈출 항목은 화면의 설정 > 보안 정책 > 국가용 모드 > 켜기 에서 먼저 볼 수 있습니다."
+                read -r -p "켤까요? (yes 입력) " a; [ "$a" = yes ] || die "켜지 않았습니다"
+            fi
+            national_on || national_save true
+            national_port 127.0.0.1:6343
+            echo "국가용 모드를 켰습니다 (15초 안에 적용)." ;;
+        off)
+            ! national_on || national_save false
+            national_port 6343
+            echo "국가용 모드를 껐습니다 (15초 안에 적용)." ;;
+        sync) if national_on; then national_port 127.0.0.1:6343; fi ;;   # 업그레이드 때: 화면에서 켰으면 포트도 닫음
+        *) die "사용법: sudo moavi-keys national status|on|off" ;;
+    esac
+}
+
 case "${1:-}" in
+    national) shift; cmd_national "$@" ;;
     status) cmd_status ;;
     backup-kek) shift; cmd_backup_kek "$@" ;;
     rotate-kek) cmd_rotate_kek ;;
     rotate-dek) cmd_rotate_dek ;;
     rotate-dek-finish) cmd_rotate_dek_finish ;;
-    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

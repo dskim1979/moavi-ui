@@ -65,6 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 |---|---|
 | `--cert <인증서> --key <개인키>` | 기관 인증서 사용. 설치 뒤에는 `--upgrade --cert … --key …` 로 바꿉니다 |
 | `--domain <이름>` | 접속 주소로 쓸 도메인 (기본: 서버 IP) |
+| `--national` | [국가용 모드](security.md#national-mode)를 켠 채로 설치 (암호화되지 않은 통신을 모두 막음) |
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --code <설치 코드> --version 1.2.2 --domain moavi.example.go.kr --cert /root/moavi.crt --key /root/moavi.key
