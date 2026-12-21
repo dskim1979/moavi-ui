@@ -75,7 +75,7 @@ function propsOf(over: { live?: CephLive | null; buffer?: CephLive[]; range?: Ce
 
   return {
     conn: 'c1',
-    live: { live, buffer: over.buffer ?? [], error: null, lastOkAt: 1, absent: false, stale: false, refresh: vi.fn() },
+    live: { live, buffer: over.buffer ?? [], error: null, lastOkAt: 1, absent: false, stale: false, transient: false, refresh: vi.fn() },
     inventory: { inventory: over.inventory === undefined ? INVENTORY : over.inventory, absent: false, error: null, lastOkAt: 1, stale: false, reload: vi.fn() },
     url: { conn: 'c1', tab: 'overview', item: null, filter: 'all', range: over.range ?? 'live', hosts: 'all', map: null, set: vi.fn() },
     enterprise: over.enterprise ?? true,
