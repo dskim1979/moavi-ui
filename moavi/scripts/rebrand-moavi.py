@@ -5011,12 +5011,7 @@ patch(FE / "src/lib/auth/tenantOidcSignIn.ts", [
      "  if (!sub) return false\n  if (!email) return refuseOidcWithoutEmail(profile, tenantId) // MOAVI: 거절 까닭을 로그인 화면에\n",
      "return refuseOidcWithoutEmail(profile, tenantId)"),
 ])
-patch(FE / "src/views/Login.tsx", [
-    (r"(    else if \(decoded === 'OidcGroupRequired'\) setError\(t\('auth\.oidcGroupRequired'\)\)\n)",
-     r"\1    else if (decoded === 'OidcEmailMissing') setError(t('auth.oidcEmailMissing')) // MOAVI" "\n"
-     r"    else if (decoded === 'AccessDenied') setError(t('auth.accessDenied')) // MOAVI: next-auth 의 영어 코드 대신" "\n",
-     "decoded === 'OidcEmailMissing'"),
-])
+# 로그인 화면이 코드를 문구로 바꾸는 곳은 아래 MOAVI-NATIONAL-7 (lib/moavi/auth/loginError.ts)
 for _lang, _missing, _denied in (
     ("ko", "이 계정에는 이메일이 없어 로그인할 수 없습니다. 관리자에게 이메일 등록을 요청하거나 다른 계정으로 로그인하세요.",
      "로그인이 거부되었습니다. 계정이 꺼져 있거나 MOAVI 사용이 허용되지 않았습니다. 관리자에게 문의하세요."),
@@ -5036,6 +5031,178 @@ for _lang, _missing, _denied in (
          r"\1" f'    "oidcEmailMissing": "{_missing}",\n    "accessDenied": "{_denied}",\n',
          '"oidcEmailMissing"'),
     ])
+
+# ==== MOAVI-NATIONAL-7 ====
+# 국가용 1차 조치 보완 (2026-12-21) — 기존 고객의 동작·기본값은 그대로 두고 고치는 것만
+#   1.5.2 로그인 거절 이유를 알리지 않음 · 1.5.1 인증 코드 칸 가림 · 7.1.1 암호 연산·키 생성 실패 감사기록
+#   (1.1.3 인증서 만료 경고는 overlay lib/moavi/peertls, components/moavi 에)
+def n7(path, pairs):
+    """pairs: (찾을 글자 그대로, 바꿀 글자, 이미 바뀌었는지 볼 글자)"""
+    patch(FE / path, [(re.escape(a), b.replace("\\", "\\\\"), m) for a, b, m in pairs])
+
+
+# 1) 로그인: 비밀번호가 맞은 뒤의 거절(테넌트 꺼짐·소속 없음)도 같은 문구. 이유는 감사 로그에 (LDAP·SSO 는 기록이 없던 것도 남김)
+_NO_TENANT = ('            if (!isSuperAdmin) {\n'
+              '              throw new Error("Account has no tenant, contact your administrator")\n')
+n7("src/lib/auth/config.ts", [
+    ('          await logFailure("Tenant disabled", "none")\n          throw new Error("Tenant disabled")\n',
+     '          await logFailure("Tenant disabled", "none")\n          throw new Error("Invalid credentials") // MOAVI: 실패 이유(테넌트 꺼짐)를 알리지 않음\n',
+     '// MOAVI: 실패 이유(테넌트 꺼짐)를 알리지 않음\n'),
+    ('            await logFailure("No tenant membership", "none")\n            throw new Error("Account has no tenant, contact your administrator")\n',
+     '            await logFailure("No tenant membership", "none")\n            throw new Error("Invalid credentials") // MOAVI: 실패 이유(소속 없음)를 알리지 않음\n',
+     '// MOAVI: 실패 이유(소속 없음)를 알리지 않음\n'),
+    # 아래 둘은 같은 글 — 앞이 LDAP, 뒤가 SSO
+    (_NO_TENANT,
+     '            if (!isSuperAdmin) {\n'
+     '              await logLdapRefusal(credentials.username, "no_tenant") // MOAVI: 이유는 감사 기록에만\n'
+     '              throw new Error("Invalid LDAP credentials")\n',
+     'logLdapRefusal(credentials.username, "no_tenant")'),
+    ('        if (await isSessionTenantDisabled(user.id)) {\n          throw new Error("Tenant disabled")\n',
+     '        if (await isSessionTenantDisabled(user.id)) {\n'
+     '          await logLdapRefusal(credentials.username, "tenant_disabled") // MOAVI: 이유는 감사 기록에만\n'
+     '          throw new Error("Invalid LDAP credentials")\n',
+     'logLdapRefusal(credentials.username, "tenant_disabled")'),
+    (_NO_TENANT,
+     '            if (!isSuperAdmin) {\n'
+     '              await auditOidcLinkRefusal(email, "no_tenant", PROVIDER_CONNECTION_ID) // MOAVI: 이유는 감사 기록에만\n'
+     '              return false\n',
+     'auditOidcLinkRefusal(email, "no_tenant"'),
+])
+n7("src/lib/auth/oidcLinking.ts", [
+    ('  | "no_email"\n', '  | "no_email"\n  // MOAVI: the account belongs to no tenant.\n  | "no_tenant"\n', '| "no_tenant"'),
+])
+# 화면: 정해 둔 코드만 번역하고 나머지는 같은 문구 (overlay lib/moavi/auth/loginError.ts)
+patch(FE / "src/views/Login.tsx", [
+    (r"    const decoded = decodeURIComponent\(errorParam\)\n\n    if \(decoded === 'OidcLinkRefused'\).*?    else setError\(decoded\)\n",
+     "\n    setError(t(loginErrorKey(errorParam))) // MOAVI: 정해 둔 코드만, 나머지는 같은 문구 (국가용 1.5.2)\n",
+     "setError(t(loginErrorKey(errorParam)))"),
+    (r"  // A refused OIDC account link comes back as a code; any other error is shown as received\.\n",
+     "  // A refused OIDC account link comes back as a code; any other error gets the same generic message.\n",
+     "any other error gets the same generic message"),
+    (r"        setError\(result\.error\)\n",
+     "        setError(t(loginErrorKey(result.error))) // MOAVI: 실패한 까닭을 알리지 않음\n",
+     "setError(t(loginErrorKey(result.error)))"),
+    (r"(import [^\n]*from 'next-intl'\n)",
+     r"\1import { loginErrorKey } from '@/lib/moavi/auth/loginError' // MOAVI: 국가용 1.5.2" "\n",
+     "import { loginErrorKey }"),
+], flags=re.S)
+for _lang, _failed, _ip in (
+    ("ko", "로그인하지 못했습니다. 입력한 정보를 확인하고, 계속되면 관리자에게 문의하세요.", "이 IP에서는 접속할 수 없습니다. 관리자에게 문의하세요."),
+    ("en", "Could not sign in. Check what you entered; if it keeps happening, contact your administrator.", "Access from this IP address is not allowed. Contact your administrator."),
+    ("de", "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Eingaben und wenden Sie sich bei Bedarf an Ihren Administrator.", "Der Zugriff von dieser IP-Adresse ist nicht erlaubt. Wenden Sie sich an Ihren Administrator."),
+    ("fr", "Connexion impossible. Vérifiez votre saisie ; si le problème persiste, contactez votre administrateur.", "L'accès depuis cette adresse IP n'est pas autorisé. Contactez votre administrateur."),
+    ("es", "No se pudo iniciar sesión. Revise los datos introducidos; si continúa, contacte con su administrador.", "No se permite el acceso desde esta dirección IP. Contacte con su administrador."),
+    ("zh-CN", "无法登录。请检查输入的信息；如仍无法登录，请联系管理员。", "不允许从此 IP 地址访问。请联系管理员。"),
+):
+    patch(FE / f"src/messages/{_lang}.json", [
+        (r'(\n    "oidcEmailMissing": "[^"\n]*",\n)', r"\1" f'    "signInFailed": "{_failed}",\n    "ipNotAllowed": "{_ip}",\n', '"signInFailed"'),
+    ])
+
+# 2) 프로필·2단계 인증 등록의 인증 코드 칸도 가림 (로그인 창은 MOAVI-NATIONAL 1단계에서)
+n7("src/components/profile/TwoFactorReauthDialog.tsx", [
+    ("            label={t('twoFactor.reauthTotpLabel')}\n",
+     "            type='password' // MOAVI: OTP·복구 코드 가림 (국가용 1.5.1)\n            label={t('twoFactor.reauthTotpLabel')}\n",
+     "OTP·복구 코드 가림"),
+])
+n7("src/components/profile/TwoFactorEnrollWizard.tsx", [
+    ("        label={t('twoFactor.wizardCodeLabel')}\n",
+     "        type='password' // MOAVI: 인증 코드 가림 (국가용 1.5.1)\n        autoComplete='one-time-code'\n        label={t('twoFactor.wizardCodeLabel')}\n",
+     "인증 코드 가림"),
+])
+
+# 3) 암호 연산·키 생성 실패 → 감사 기록 (overlay lib/moavi/keys/cryptoFailure.ts, 기록은 cryptoAudit.ts)
+n7("src/lib/crypto/secret.ts", [
+    ('import { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"\n',
+     'import { noteCryptoFailure } from "@/lib/moavi/keys/cryptoFailure"\nimport { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"\n',
+     "import { noteCryptoFailure }"),
+    ('export function encryptSecret(plain: string) {\n',
+     'export function encryptSecret(plain: string) {\n'
+     '  try {\n'
+     '    return sealWithDataKey(plain)\n'
+     '  } catch (e) {\n'
+     '    noteCryptoFailure("encrypt", e) // MOAVI: 감사 기록 (국가용 7.1.1)\n'
+     '    throw e\n'
+     '  }\n'
+     '}\n\n'
+     'function sealWithDataKey(plain: string) {\n',
+     'noteCryptoFailure("encrypt", e)'),
+    ('  throw lastErr\n',
+     '  noteCryptoFailure("decrypt", lastErr) // MOAVI: 가진 키가 모두 맞지 않음 → 감사 기록 (국가용 7.1.1)\n  throw lastErr\n',
+     'noteCryptoFailure("decrypt", lastErr)'),
+])
+n7("src/lib/tls/x509.ts", [
+    ("import * as x509 from '@peculiar/x509'\n",
+     "import * as x509 from '@peculiar/x509'\n\nimport { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure' // MOAVI: 국가용 7.1.1\n",
+     "import { noteCryptoFailure }"),
+    ("export function generateRsaKeys(): Promise<CryptoKeyPair> {\n"
+     "  return webcrypto.subtle.generateKey(RSA_ALGORITHM, true, ['sign', 'verify']) as Promise<CryptoKeyPair>\n",
+     "export async function generateRsaKeys(): Promise<CryptoKeyPair> {\n"
+     "  try {\n"
+     "    return (await webcrypto.subtle.generateKey(RSA_ALGORITHM, true, ['sign', 'verify'])) as CryptoKeyPair\n"
+     "  } catch (e) {\n"
+     "    noteCryptoFailure('tls_private_key', e, 'key_generation_failure') // MOAVI: 감사 기록\n"
+     "    throw e\n"
+     "  }\n",
+     "noteCryptoFailure('tls_private_key'"),
+])
+n7("src/lib/tls/acmeClient.ts", [
+    ("import { oidcFetchDispatcher } from '@/lib/auth/oidcProxy'\n",
+     "import { oidcFetchDispatcher } from '@/lib/auth/oidcProxy'\nimport { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure' // MOAVI: 국가용 7.1.1\n",
+     "import { noteCryptoFailure }"),
+    ("  return generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()\n",
+     "  try {\n"
+     "    return generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()\n"
+     "  } catch (e) {\n"
+     "    noteCryptoFailure('acme_account_key', e, 'key_generation_failure') // MOAVI: 감사 기록\n"
+     "    throw e\n"
+     "  }\n",
+     "noteCryptoFailure('acme_account_key'"),
+])
+n7("src/instrumentation-node.ts", [
+    ("  try {\n    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1)",
+     "  try {\n"
+     "    // MOAVI: 암호 연산·키 생성 실패를 감사 기록으로 (국가용 7.1.1)\n"
+     "    const { startCryptoFailureAudit } = await import('@/lib/moavi/keys/cryptoAudit')\n"
+     "    startCryptoFailureAudit()\n"
+     "  } catch (err) {\n"
+     "    console.error('[startup] crypto failure audit failed (non-fatal):', err)\n"
+     "  }\n\n"
+     "  try {\n    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1)",
+     "startCryptoFailureAudit()"),
+])
+# 감사 로그 이름
+MOAVI_AUDIT_ACTIONS_7 = [
+    ("crypto_failure", "moaviCryptoFailure", "암호 연산 실패", "Cryptographic operation failed"),
+    ("key_generation_failure", "moaviKeyGenerationFailure", "암호키 생성 실패", "Key generation failed"),
+    ("forwarder_check", "moaviForwarderCheck", "방화벽 로그 전달기 무결성 점검", "Firewall log forwarder integrity check"),
+]
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(  // MOAVI: 국가용 보안 사건\n)",
+     r"\1" + "".join(f"  {a}: 'audit.actions.{k}',\n" for a, k, _, _ in MOAVI_AUDIT_ACTIONS_7),
+     "audit.actions.moaviCryptoFailure"),
+])
+for lang, idx in (("ko.json", 2), ("en.json", 3)):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"moaviTlsCaRemove": "[^"]*",\n)',
+         r"\1" + "".join(f'\\2"{row[1]}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS_7),
+         '"moaviCryptoFailure"'),
+    ])
+
+# 원래 시험: 거절 이유를 알리던 문구 → 같은 실패 문구 + 감사 기록
+_N7_AUDITED = ('    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "login_failed", status: "failure", errorMessage: "%s" })) // MOAVI: 이유는 감사 기록에\n')
+n7("src/lib/auth/config.messages.test.ts", [
+    ('import { prisma } from "@/lib/db/prisma"\n', 'import { audit } from "@/lib/audit" // MOAVI\nimport { prisma } from "@/lib/db/prisma"\n', 'import { audit } from "@/lib/audit"'),
+    ('      /^Account has no tenant, contact your administrator$/,\n    )\n',
+     '      /^Invalid LDAP credentials$/, // MOAVI: 소속 없음을 알리지 않음\n    )\n' + _N7_AUDITED % "no_tenant",
+     "MOAVI: 소속 없음을 알리지 않음"),
+    ('    ).rejects.toThrow(/^Account has no tenant, contact your administrator$/)\n',
+     '    ).resolves.toBe(false) // MOAVI: SSO 도 소속 없음을 알리지 않음\n' + _N7_AUDITED % "no_tenant",
+     "MOAVI: SSO 도 소속 없음을 알리지 않음"),
+])
+n7("src/lib/auth/config.lockout.test.ts", [
+    ('    ).rejects.toThrow(/^Tenant disabled$/)\n', '    ).rejects.toThrow(/^Invalid credentials$/) // MOAVI: 테넌트 꺼짐을 알리지 않음\n', "MOAVI: 테넌트 꺼짐을 알리지 않음"),
+])
+# ==== MOAVI-NATIONAL-7-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

@@ -107,6 +107,14 @@ export async function registerNode(): Promise<void> {
   }
 
   try {
+    // MOAVI: 암호 연산·키 생성 실패를 감사 기록으로 (국가용 7.1.1)
+    const { startCryptoFailureAudit } = await import('@/lib/moavi/keys/cryptoAudit')
+    startCryptoFailureAudit()
+  } catch (err) {
+    console.error('[startup] crypto failure audit failed (non-fatal):', err)
+  }
+
+  try {
     // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1) — 5분마다 디스크 80/90% 통보, 95% 오래된 감사기록 회전
     const { startMoaviStorageMonitor } = await import('@/lib/moavi/audit/storage')
     startMoaviStorageMonitor()

@@ -14,6 +14,8 @@ export type OidcLinkRefusal =
   | "no_mapped_group"
   // MOAVI: the identity provider sent no e-mail address, MOAVI has nothing to name the account by.
   | "no_email"
+  // MOAVI: the account belongs to no tenant.
+  | "no_tenant"
 
 /** Error code put in /login?error= when a sign-in is refused here. */
 export const OIDC_LINK_REFUSED = "OidcLinkRefused"

@@ -31,6 +31,7 @@ vi.mock("./oidc", () => ({
 vi.mock("./loginLockout", () => ({ beginLoginAttempt: vi.fn() }))
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }))
 
+import { audit } from "@/lib/audit" // MOAVI
 import { prisma } from "@/lib/db/prisma"
 import { authenticateLdapDetailed, isLdapEnabled } from "./ldap"
 import { beginLoginAttempt } from "./loginLockout"
@@ -98,8 +99,9 @@ describe("LDAP authorize English messages", () => {
     ;(prisma.userTenant.findFirst as any).mockResolvedValue(null)
     ;(prisma.rbacUserRole.findFirst as any).mockResolvedValue(null)
     await expect(authorizeOf("ldap")({ username: "jdoe", password: "x" }, REQ)).rejects.toThrow(
-      /^Account has no tenant, contact your administrator$/,
+      /^Invalid LDAP credentials$/, // MOAVI: 소속 없음을 알리지 않음
     )
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "login_failed", status: "failure", errorMessage: "no_tenant" })) // MOAVI: 이유는 감사 기록에
   })
 })
 
@@ -116,6 +118,7 @@ describe("OIDC signIn English messages", () => {
         account: { provider: "oidc" },
         profile: { sub: "sub-1", email: "o@d.io", name: "O" },
       }),
-    ).rejects.toThrow(/^Account has no tenant, contact your administrator$/)
+    ).resolves.toBe(false) // MOAVI: SSO 도 소속 없음을 알리지 않음
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "login_failed", status: "failure", errorMessage: "no_tenant" })) // MOAVI: 이유는 감사 기록에
   })
 })

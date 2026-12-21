@@ -132,6 +132,19 @@ export function hostKey(host: string, port: number): string {
   return `${String(host).toLowerCase()}:${port}`
 }
 
+/** 만료된 인증서인지 */
+export function certExpired(notAfter: Date | string | null | undefined, now = Date.now()): boolean {
+  return !!notAfter && new Date(notAfter).getTime() < now
+}
+
+/**
+ * 고정한 인증서가 만료됐고, 만료된 뒤에 관리자가 다시 확인하지 않았는지 (국가용 1.1.3)
+ *  연결은 끊지 않음 — 알림 종과 서버 인증서 카드에서 다시 확인받음 (다시 확인하면 confirmedAt 이 만료일 뒤가 됨)
+ */
+export function expiredUnreviewed(p: { fingerprint: string | null; notAfter: Date | null; confirmedAt: Date | null }, now = Date.now()): boolean {
+  return !!p.fingerprint && certExpired(p.notAfter, now) && (!p.confirmedAt || new Date(p.confirmedAt).getTime() < new Date(p.notAfter!).getTime())
+}
+
 // ─────────────────────────────── 판정 (DB 없이, 시험 가능) ───────────────────────────────
 
 export type Decision =
@@ -642,7 +655,7 @@ export async function confirmPin(args: { target: TrustTarget; fingerprint: strin
     resourceId: hostKey(args.target.host, args.target.port),
     resourceName: args.target.label || args.target.host,
     status: "success",
-    details: { host: args.target.host, port: args.target.port, connectionId: args.target.connectionId ?? null, fingerprint: cert.fingerprint, previous: before?.fingerprint ?? null, subject: cert.subject, notAfter: cert.notAfter },
+    details: { host: args.target.host, port: args.target.port, connectionId: args.target.connectionId ?? null, fingerprint: cert.fingerprint, previous: before?.fingerprint ?? null, subject: cert.subject, notAfter: cert.notAfter, ...(certExpired(cert.notAfter) ? { expired: true } : {}) },
   })
   return cert
 }
@@ -763,7 +776,7 @@ const PLAIN_NAME: Record<string, [string, string]> = {
 
 // ─────────────────────────────── 상단 알림 ───────────────────────────────
 
-/** 상단 알림(종)에 보일 것 — 승인 대기(거부된 인증서)와 확인 필요(자동 고정) */
+/** 상단 알림(종)에 보일 것 — 승인 대기(거부된 인증서), 만료(다시 확인 필요), 확인 필요(자동 고정) */
 export async function tlsTrustAlerts(en = false): Promise<any[]> {
   const pins = await listPins()
   const out: any[] = []
@@ -791,6 +804,15 @@ export async function tlsTrustAlerts(en = false): Promise<any[]> {
           : `[보안] 신뢰할 수 없는 서버 인증서 — ${name}: 연결을 거부했습니다. 설정 > 접속 · 인증서 > 서버 인증서에서 확인하세요`,
         source: en ? "Security" : "보안", sourceType: "security", entityType: "security", entityId: name,
         time: new Date(p.pendingSeenAt ?? Date.now()).toISOString(),
+      })
+    } else if (expiredUnreviewed(p)) {
+      const on = new Date(p.notAfter!).toLocaleDateString(en ? "en-US" : "ko-KR", { timeZone: "Asia/Seoul" })
+      out.push({
+        bmcId: "tls", metric: `expired:${hostKey(p.host, p.port)}:${p.fingerprint}`, severity: "warn",
+        message: en ? `[Security] Server certificate expired on ${on} — ${name}: still connected. Replace it, or confirm it again in Settings > Access & certificates > Server certificates`
+          : `[보안] 서버 인증서 만료 (${on}) — ${name}: 연결은 유지하고 있습니다. 인증서를 새로 바꾸거나 설정 > 접속 · 인증서 > 서버 인증서에서 다시 확인하세요`,
+        source: en ? "Security" : "보안", sourceType: "security", entityType: "security", entityId: name,
+        time: new Date(p.notAfter!).toISOString(),
       })
     } else if (p.fingerprint && !p.confirmedAt) {
       out.push({

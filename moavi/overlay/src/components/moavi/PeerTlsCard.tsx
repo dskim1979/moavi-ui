@@ -2,6 +2,7 @@
 
 // MOAVI: 설정 > 접속 · 인증서 > 서버 인증서 — 국가용 1.1.3·3.1.3 외부 서버(하이퍼바이저·PBS·BMC 등) 상대 인증
 //  자체 서명 인증서는 지문을 고정해 연결하고, 지문이 바뀌면 연결을 거부한 뒤 여기서 승인을 기다림
+//  · 만료: 고정한 인증서의 유효기간이 지남 — 연결은 유지하고 다시 확인받음
 //  · 확인됨: 관리자가 지문을 확인함 · 확인 필요: 업그레이드 때 자동 고정(예전 검증 끄기 연결) · 승인 대기: 지문이 달라 연결을 거부함
 //  · 기관 CA 인증서를 등록하면 그 CA 가 발급한 서버는 지문 없이 연결
 //  API: /api/v1/moavi/peer-tls (lib/moavi/peertls/trust.ts)
@@ -20,7 +21,8 @@ type Pin = {
   source: string | null; confirmedAt: string | null; confirmedBy: string | null
   pendingFingerprint: string | null; pendingSeenAt: string | null
   pending: { subject: string; issuer: string; notAfter: string; selfSigned: boolean } | null
-  state: 'pending' | 'auto' | 'confirmed' | 'none'
+  expired?: boolean
+  state: 'pending' | 'expired' | 'auto' | 'confirmed' | 'none'
 }
 type Ca = { id: string; name: string; fingerprint: string; subject: string | null; notAfter: string | null; createdBy: string | null }
 
@@ -82,11 +84,13 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
 
   const stateChip = (p: Pin) =>
     p.state === 'pending' ? <Chip size='small' color='error' label={en ? 'Awaiting approval' : '승인 대기'} />
+      : p.state === 'expired' ? <Chip size='small' color='warning' label={en ? 'Expired — check again' : '만료 — 다시 확인'} />
       : p.state === 'auto' ? <Chip size='small' color='warning' label={en ? 'Check needed' : '확인 필요'} />
         : p.state === 'confirmed' ? <Chip size='small' color='success' variant='outlined' label={p.source === 'cluster' ? (en ? 'Confirmed (cluster)' : '확인됨 (클러스터)') : (en ? 'Confirmed' : '확인됨')} />
           : <Chip size='small' label='-' />
 
-  const needAction = (pins ?? []).filter((p) => p.state === 'pending' || p.state === 'auto').length
+  const toReview = (p: Pin) => p.state === 'pending' || p.state === 'expired' || p.state === 'auto'
+  const needAction = (pins ?? []).filter(toReview).length
 
   return (
     <Card>
@@ -132,9 +136,11 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
                       <Box><Typography variant='caption' color='error.main'>{en ? 'new: ' : '새 인증서: '}</Typography><Fp fp={p.pendingFingerprint} /></Box>
                     )}
                   </TableCell>
-                  <TableCell>{date(p.notAfter, en)}</TableCell>
+                  <TableCell>
+                    <Typography component='span' variant='body2' color={p.expired ? 'error.main' : undefined}>{date(p.notAfter, en)}{p.expired ? (en ? ' (expired)' : ' (만료됨)') : ''}</Typography>
+                  </TableCell>
                   <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                    {(p.state === 'pending' || p.state === 'auto') && (
+                    {toReview(p) && (
                       <Button size='small' variant='contained' color={p.state === 'pending' ? 'error' : 'warning'} onClick={() => setReview(p)} disabled={busy}>
                         {p.state === 'pending' ? (en ? 'Review' : '확인·승인') : (en ? 'Confirm' : '확인')}
                       </Button>
@@ -177,6 +183,9 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
                 {review.state === 'pending'
                   ? (en ? 'The server presented a different certificate and the connection was refused. Approve only if you replaced the certificate yourself; compare the fingerprint with the one shown on the server.'
                     : '서버가 다른 인증서를 보내 연결을 거부했습니다. 직접 인증서를 바꾼 경우에만 승인하세요. 서버에서 보이는 지문과 아래 지문이 같은지 비교하세요.')
+                  : review.state === 'expired'
+                  ? (en ? 'The pinned certificate has expired. The connection is still open. Replace the certificate on the server if you can; to keep using it, compare the fingerprint with the one shown on the server and confirm it again.'
+                    : '고정한 인증서의 유효기간이 지났습니다. 연결은 유지하고 있습니다. 가능하면 서버의 인증서를 새로 바꾸세요. 그대로 쓰려면 서버에서 보이는 지문과 같은지 비교한 뒤 다시 확인하세요.')
                   : (en ? 'This certificate was pinned automatically on first use (upgrade, or "skip certificate check" turned on). Compare the fingerprint with the one shown on the server.'
                     : '처음 연결할 때 그 서버가 쓰던 인증서를 자동으로 고정했습니다 (업그레이드 또는 \'인증서 오류 무시\' 켜짐). 서버에서 보이는 지문과 같은지 비교한 뒤 확인하세요.')}
               </Alert>

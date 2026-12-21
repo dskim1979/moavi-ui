@@ -289,7 +289,7 @@ export const authOptions: NextAuthOptions = {
         // Before the second factor, so a 2FA user is not told "invalid code".
         if (await isSessionTenantDisabled(user.id)) {
           await logFailure("Tenant disabled", "none")
-          throw new Error("Tenant disabled")
+          throw new Error("Invalid credentials") // MOAVI: 실패 이유(테넌트 꺼짐)를 알리지 않음
         }
 
         if (user.totpEnabled) {
@@ -343,7 +343,7 @@ export const authOptions: NextAuthOptions = {
           })
           if (!isSuperAdmin) {
             await logFailure("No tenant membership", "none")
-            throw new Error("Account has no tenant, contact your administrator")
+            throw new Error("Invalid credentials") // MOAVI: 실패 이유(소속 없음)를 알리지 않음
           }
           await prisma.userTenant.upsert({
             where: { userId_tenantId: { userId: user.id, tenantId: "default" } },
@@ -512,7 +512,8 @@ export const authOptions: NextAuthOptions = {
               select: { id: true },
             })
             if (!isSuperAdmin) {
-              throw new Error("Account has no tenant, contact your administrator")
+              await logLdapRefusal(credentials.username, "no_tenant") // MOAVI: 이유는 감사 기록에만
+              throw new Error("Invalid LDAP credentials")
             }
             await prisma.userTenant.upsert({
               where: { userId_tenantId: { userId: user.id, tenantId: "default" } },
@@ -541,7 +542,8 @@ export const authOptions: NextAuthOptions = {
         // After the group sync (it can move the user between tenants), before
         // the second factor (see credentials above).
         if (await isSessionTenantDisabled(user.id)) {
-          throw new Error("Tenant disabled")
+          await logLdapRefusal(credentials.username, "tenant_disabled") // MOAVI: 이유는 감사 기록에만
+          throw new Error("Invalid LDAP credentials")
         }
 
         const localUser = await prisma.user.findUnique({
@@ -706,7 +708,8 @@ export const authOptions: NextAuthOptions = {
               select: { id: true },
             })
             if (!isSuperAdmin) {
-              throw new Error("Account has no tenant, contact your administrator")
+              await auditOidcLinkRefusal(email, "no_tenant", PROVIDER_CONNECTION_ID) // MOAVI: 이유는 감사 기록에만
+              return false
             }
             await prisma.userTenant.upsert({
               where: { userId_tenantId: { userId: existing.id, tenantId: "default" } },

@@ -118,6 +118,7 @@ export default function TwoFactorReauthDialog({
           <TextField
             fullWidth
             size='small'
+            type='password' // MOAVI: OTP·복구 코드 가림 (국가용 1.5.1)
             label={t('twoFactor.reauthTotpLabel')}
             value={code}
             onChange={e => setCode(e.target.value.replace(/[^0-9A-Za-z-]/g, '').slice(0, 11))}
