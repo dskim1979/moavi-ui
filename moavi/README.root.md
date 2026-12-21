@@ -330,7 +330,7 @@ npx vitest run            # 테스트
 - **엔진(moavi-engine)**: (주)매커스시스템즈가 자체 개발한 별도 상용 소프트웨어로, [사용권 계약(EULA)](EULA.md)을 따릅니다.
 - "MOAVI", "모아비" 및 관련 로고는 (주)매커스시스템즈의 상표입니다.
 - 포함된 오픈소스 구성요소(spice-html5, noVNC, xterm.js, Pure Storage Fusion MCP Server 등)는 각 라이선스를 따르며, 고지는 [NOTICE.md](NOTICE.md)를 참고하세요.
-- MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없으며, Proxmox 는 해당 회사의 상표입니다.
+- Proxmox 는 Proxmox Server Solutions GmbH 의 상표입니다. MOAVI 는 매커스의 제품이며, 해당 회사가 만들거나 보증한 제품이 아닙니다.
 - VMware, Nutanix, Microsoft Hyper-V, Citrix XenServer, Pure Storage 등 이 문서에 나오는 다른 회사·제품 이름은 각 소유자의 상표입니다. 지원 대상을 설명하려고 적은 것이며, 제휴나 보증을 뜻하지 않습니다.
 - ProxCenter 이름은 MOAVI 화면의 출처를 밝히려고 적은 것이며, 그 권리는 원제작자에게 있습니다.
 
