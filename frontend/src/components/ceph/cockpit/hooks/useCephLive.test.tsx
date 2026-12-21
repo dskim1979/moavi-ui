@@ -125,6 +125,42 @@ describe('useCephLive', () => {
     expect(result.current.lastOkAt).not.toBeNull()
   })
 
+  it('MOAVI: a missed read stays a blip until the third in a row, and a good one starts over', async () => {
+    const ok = jsonRes(mk(1))
+    const ko = { ok: false, status: 500, json: async () => ({}) }
+
+    fetchMock.mockResolvedValue(ok)
+    const { result } = renderHook(() => useCephLive('a', true))
+    const next = () => act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.transient).toBe(false)
+    fetchMock.mockResolvedValue(ko)
+    await next()
+    await next()
+    expect(result.current.error).not.toBeNull()
+    expect(result.current.transient).toBe(true)
+    fetchMock.mockResolvedValue(ok)
+    await next()
+    expect(result.current.error).toBeNull()
+    fetchMock.mockResolvedValue(ko)
+    await next()
+    await next()
+    expect(result.current.transient).toBe(true)
+    await next()
+    expect(result.current.transient).toBe(false)
+    expect(result.current.stale).toBe(true)
+  })
+
+  it('MOAVI: without any good reading a failure is no blip', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    const { result } = renderHook(() => useCephLive('a', true))
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.error).not.toBeNull()
+    expect(result.current.transient).toBe(false)
+  })
+
   it('does not double a request still in flight', async () => {
     let resolve: (v: unknown) => void = () => {}
 

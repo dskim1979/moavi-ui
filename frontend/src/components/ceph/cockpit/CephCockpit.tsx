@@ -352,7 +352,8 @@ export default function CephCockpit({ connections, candidates = [], onConnection
   ]
   // Only a failing Live read means the cluster is unreachable: banner and greyed figures.
   // An inventory that alone fails to refresh is a quiet note in the header.
-  const stale = live.error !== null && hasData
+  // MOAVI: one missed read is not an outage, the banner waits for several in a row.
+  const stale = live.error !== null && !live.transient && hasData
   const inventoryStaleSince = !stale && inventory.stale ? inventory.lastOkAt : null
   const lastOkAt = live.lastOkAt ?? inventory.lastOkAt
   const failed = !hasData && (live.error !== null || inventory.error !== null)
