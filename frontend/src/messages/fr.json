@@ -331,6 +331,8 @@
   "auth": {
     "oidcLinkRefused": "Connexion refusée : cette identité n'a pas pu être liée au compte existant. Contactez votre administrateur.",
     "oidcGroupRequired": "Connexion refusée : votre compte n'appartient à aucun groupe autorisé à utiliser MOAVI. Contactez votre administrateur.",
+    "oidcEmailMissing": "Ce compte n'a pas d'adresse e-mail et ne peut donc pas se connecter. Demandez à votre administrateur d'en ajouter une ou utilisez un autre compte.",
+    "accessDenied": "Connexion refusée : le compte est désactivé ou n'est pas autorisé à utiliser MOAVI. Contactez votre administrateur.",
     "welcomeTitle": "Bienvenue sur {appName}",
     "loginSubtitle": "Connectez-vous pour accéder à votre infrastructure",
     "loginMethod": "Méthode de connexion",

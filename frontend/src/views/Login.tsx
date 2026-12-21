@@ -114,6 +114,8 @@ export default function LoginPage({ forceLocal = false, tenantSlug = null }: Log
 
     if (decoded === 'OidcLinkRefused') setError(t('auth.oidcLinkRefused'))
     else if (decoded === 'OidcGroupRequired') setError(t('auth.oidcGroupRequired'))
+    else if (decoded === 'OidcEmailMissing') setError(t('auth.oidcEmailMissing')) // MOAVI
+    else if (decoded === 'AccessDenied') setError(t('auth.accessDenied')) // MOAVI: next-auth 의 영어 코드 대신
     else setError(decoded)
   }, [errorParam, t])
 

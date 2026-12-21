@@ -12,12 +12,24 @@ export type OidcLinkRefusal =
   | "service_account"
   // The connection requires a mapped group and the user holds none.
   | "no_mapped_group"
+  // MOAVI: the identity provider sent no e-mail address, MOAVI has nothing to name the account by.
+  | "no_email"
 
 /** Error code put in /login?error= when a sign-in is refused here. */
 export const OIDC_LINK_REFUSED = "OidcLinkRefused"
 
 /** Error code put in /login?error= when the connection requires a mapped group and the user holds none. */
 export const OIDC_GROUP_REQUIRED = "OidcGroupRequired"
+
+/** MOAVI: error code put in /login?error= when the identity provider sent no e-mail address. */
+export const OIDC_EMAIL_MISSING = "OidcEmailMissing"
+
+/** MOAVI: refuse an identity without an e-mail address; the audit row names it by its login at the identity provider. */
+export async function refuseOidcWithoutEmail(profile: Record<string, unknown>, connection: string): Promise<string> {
+  await auditOidcLinkRefusal(String(profile.preferred_username || profile.sub || ""), "no_email", connection)
+
+  return `/login?error=${OIDC_EMAIL_MISSING}`
+}
 
 /**
  * Whether the IdP vouches for the e-mail claim. Some providers send the

@@ -12,7 +12,7 @@ import { auditKeptForLastSuperAdmin, isExternalProvider, isLastLocalSuperAdmin, 
 import { readGroupsClaim, isLdapGroupAllowed } from "./groupMapping"
 import { authenticateLdapDetailed, isLdapEnabled, getLdapConfig, resolveLdapRole, syncLdapRoleAssignment } from "./ldap"
 import { getOidcConfig, holdsMappedGroup, oidcSeedRoleId, syncOidcRoleAssignment, type OidcConfig } from "./oidc"
-import { auditOidcLinkRefusal, auditOidcUnverifiedLink, holdsProtectedRole, isEmailVouched, oidcLinkRefusal, OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED } from "./oidcLinking"
+import { auditOidcLinkRefusal, auditOidcUnverifiedLink, holdsProtectedRole, isEmailVouched, oidcLinkRefusal, OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED, refuseOidcWithoutEmail } from "./oidcLinking"
 import { connectionIdFromProvider, getOidcConnection, isTenantConnection, listActiveOidcConnections, PROVIDER_CONNECTION_ID, providerIdFor } from "./oidcConnections"
 import { signInWithTenantConnection } from "./tenantOidcSignIn"
 import { bindConnectionHttpOptions, connectionHttpOptions, resolveOidcMetadata, type OidcMetadata } from "./oidcMetadata"
@@ -605,7 +605,7 @@ export const authOptions: NextAuthOptions = {
         // latter decides whether the group->role re-sync is authoritative (#442).
         const { groups, groupsClaimIsArray } = readGroupsClaim(profile as any, oidcConfig.claimGroups)
 
-        if (!email) return false
+        if (!email) return refuseOidcWithoutEmail(profile as any, PROVIDER_CONNECTION_ID) // MOAVI: 거절 까닭을 로그인 화면에
         // A service account address is never a person's (issue #1404).
         if (isServiceAccountEmail(email)) return false
 

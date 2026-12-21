@@ -331,6 +331,8 @@
   "auth": {
     "oidcLinkRefused": "Inicio de sesión rechazado: esta identidad no se pudo vincular a la cuenta existente. Contacte con su administrador.",
     "oidcGroupRequired": "Inicio de sesión rechazado: su cuenta no pertenece a ningún grupo autorizado a usar MOAVI. Contacte con su administrador.",
+    "oidcEmailMissing": "Esta cuenta no tiene dirección de correo, por lo que no puede iniciar sesión. Pida a su administrador que añada una o use otra cuenta.",
+    "accessDenied": "Inicio de sesión rechazado: la cuenta está desactivada o no está autorizada a usar MOAVI. Contacte con su administrador.",
     "welcomeTitle": "Bienvenido a {appName}",
     "loginSubtitle": "Inicia sesión para acceder a tu infraestructura",
     "loginMethod": "Método de inicio de sesión",

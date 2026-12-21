@@ -14,7 +14,7 @@ import { nanoid } from "nanoid"
 import { prisma } from "@/lib/db/prisma"
 import { normalizeRoleId, readGroupsClaim } from "./groupMapping"
 import { resolveOidcGrants, toRoleId, type OidcConfig } from "./oidc"
-import { auditOidcLinkRefusal, OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED, type OidcLinkRefusal } from "./oidcLinking"
+import { auditOidcLinkRefusal, OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED, refuseOidcWithoutEmail, type OidcLinkRefusal } from "./oidcLinking"
 import { syncProviderGrants, type ProviderGrantRow } from "./roleSync"
 import { confineTenantGrants, isEmailDomainAllowed, TENANT_DEFAULT_ROLE_ID, tenantRoleRefSelect, tenantRoleRefusal } from "./tenantOidc"
 import { loadVdcScopes, toProviderGrantRows } from "./vdcScope"
@@ -89,7 +89,8 @@ export async function signInWithTenantConnection(params: {
   const sub = typeof profile.sub === "string" ? profile.sub : ""
   const email = String(profile[config.claimEmail] || profile.email || "").toLowerCase().trim()
   const name = String(profile[config.claimName] || profile.name || email)
-  if (!sub || !email) return false
+  if (!sub) return false
+  if (!email) return refuseOidcWithoutEmail(profile, tenantId) // MOAVI: 거절 까닭을 로그인 화면에
   if (isServiceAccountEmail(email)) return refuse(email, "service_account", tenantId)
 
   const { groups, groupsClaimIsArray } = readGroupsClaim(profile, config.claimGroups)
