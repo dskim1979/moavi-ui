@@ -40,7 +40,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 
 위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. MOAVI 는 원제작자의 비공개 백엔드(orchestrator)를 쓰지 않고, 매커스 엔진(`moavi-engine`, 상용 라이선스)이 그 자리에서 처리합니다.
 
-**민간용 1.2.x 에서 쓸 수 있고 ProxCenter v1.6.0 에도 있는 것** — GS 인증 버전 1.1.x 에는 없습니다
+**민간용 1.2.x 에서 쓸 수 있고 ProxCenter v1.6.0 에도 있는 것** — GS 인증 시험 버전 1.1.x 에는 없습니다
 
 | 영역 | 기능 |
 |---|---|
@@ -60,8 +60,8 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인 |
 | 관리 서버 이중화 | 2대 액티브-스탠바이 구성 — DB 실시간 복제·가상 IP·자동 전환 |
 | 운영 편의 | 지원 번들, 여러 복구 지점 한꺼번에 삭제 |
-| 라이선스 | 설치·클러스터에 묶는 오프라인 라이선스, 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
 | 설치 | HTTPS 프록시까지 구성하는 한 줄 설치, 격리망(오프라인) 설치 묶음 |
+| 라이선스 | 설치·클러스터에 묶어 인터넷 없이 활성화하는 오프라인 라이선스 |
 
 **매커스가 추가한 것**
 
@@ -75,6 +75,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 관제 화면 | 클러스터·서버·경보를 한눈에 보는 전체 화면 (지도 보기·서버 보기) |
 | 쿠버네티스 *(별도 라이선스)* | 서버가 멈추면 함께 멈추는 앱 계산, 인터넷 없는 곳에 클러스터를 설치하는 묶음 |
 | 운영 편의 | 사이드바 메뉴 숨김 |
+| 라이선스 | 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
 
 구분은 ProxCenter v1.6.0 공개 소스와 비교한 것입니다. ProxCenter 는 별도 제품으로 계속 바뀌므로 최신 기능은 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 에서 확인하세요.
 
@@ -316,7 +317,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-12 | GS 인증 대상 버전. 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
+| **1.1.0** | 2026-12 | GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 | 1.2.0 | 2026-12 | **민간용** (GS 인증 대상 아님). 1.1.0 의 모든 기능 + 쿠버네티스 관리(별도 라이선스, 조회 전용·아코디언 클러스터 인식), SDN 편집, 컨테이너(LXC) 클러스터 간 이동·복제·재해 복구, 마이크로세그 자동 할당, 관리자용 cloud-init 파일, 기반 ProxCenter v1.6.0 수정 반영 |
 | 1.2.1 | 2026-12 | **민간용**. 쿠버네티스 화면 개편(문제 먼저 보는 개요, 서버가 멈추면 함께 멈추는 앱 계산, 메뉴 5개로 정리), VM 배포 마법사에서 고친 IP 가 반영되지 않던 것, 제거할 때 데이터 볼륨이 남던 것, 장애 전환·다른 하이퍼바이저 실장비 시험에서 찾은 것 수정 |
 | **1.2.2** | 2026-12 | **민간용**. 쿠버네티스: RKE2 로 클러스터 만들기와 인터넷 없는 곳 설치 묶음, 권한 정책 점검(CIS 5.1)과 기본 계정 토큰 끄기, VM 까지 지우기, etcd 백업 되돌리기 실측 확인. 사이트 복구: VMware → Proxmox 복제 개편(7단계 마법사, 복구 지점, 포트그룹별 네트워크·IP 규칙, 앱 일관성, RPO 메일, VM 별 복구, 대역폭 그래프), Proxmox 클러스터 간 DR 과 같은 메뉴·작업 창, 사이트 구성도·랙 보기 |
@@ -330,6 +331,8 @@ npx vitest run            # 테스트
 - "MOAVI", "모아비" 및 관련 로고는 (주)매커스시스템즈의 상표입니다.
 - 포함된 오픈소스 구성요소(spice-html5, noVNC, xterm.js, Pure Storage Fusion MCP Server 등)는 각 라이선스를 따르며, 고지는 [NOTICE.md](NOTICE.md)를 참고하세요.
 - MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없으며, Proxmox 는 해당 회사의 상표입니다.
+- VMware, Nutanix, Microsoft Hyper-V, Citrix XenServer, Pure Storage 등 이 문서에 나오는 다른 회사·제품 이름은 각 소유자의 상표입니다. 지원 대상을 설명하려고 적은 것이며, 제휴나 보증을 뜻하지 않습니다.
+- ProxCenter 이름은 MOAVI 화면의 출처를 밝히려고 적은 것이며, 그 권리는 원제작자에게 있습니다.
 
 ## 문의
 

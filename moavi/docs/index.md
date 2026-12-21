@@ -1,6 +1,6 @@
 # MOAVI 사용자 매뉴얼
 
-MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer)를 한 화면에서 운영하는 관리 제품입니다. 오픈소스 ProxCenter 커뮤니티판을 바탕으로 (주)매커스시스템즈가 한국어 화면을 다듬고 한국형 보고서, 하드웨어 감시 같은 기능을 더했으며, DRS·사이트 복구 등 백엔드가 필요한 기능은 매커스 엔진이 처리합니다.
+MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer)를 한 화면에서 운영하는 관리 제품입니다. 오픈소스 ProxCenter 커뮤니티판을 바탕으로 (주)매커스시스템즈가 한국어 화면을 다듬고 한국형 보고서, 하드웨어 감시 등을 더했습니다. 어떤 기능이 어디에서 왔는지는 [소개](about-moavi.md)에 있습니다.
 
 이 매뉴얼은 처음 설치하는 순간부터 매일 쓰는 화면까지 순서대로 안내합니다.
 
@@ -42,7 +42,7 @@ MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 �
 
 ## 이 매뉴얼에 대해
 
-- 대상 버전: **MOAVI 1.2.x** (민간용). GS 인증 버전 1.1.x 는 화면과 기능이 달라 그 서버의 **문서** 아이콘으로 열리는 매뉴얼을 보세요. [온라인 매뉴얼](https://dskim1979.github.io/moavi-ui/)은 1.1.x 기준입니다.
+- 대상 버전: **MOAVI 1.2.x** (민간용). GS 인증 시험 버전 1.1.x 는 화면과 기능이 달라 그 서버의 **문서** 아이콘으로 열리는 매뉴얼을 보세요. [온라인 매뉴얼](https://dskim1979.github.io/moavi-ui/)은 1.1.x 기준입니다.
 - 화면 언어: 한국어(기본)·영어. 매뉴얼의 메뉴·버튼 이름은 한국어 화면 기준입니다.
 - 매뉴얼 원고는 GitHub 저장소 [`moavi/docs`](https://github.com/dskim1979/moavi-ui/tree/release/1.2/moavi/docs) 에 있습니다. 이 매뉴얼은 MOAVI 서버에 함께 설치되어, 인터넷이 없는 곳에서도 화면 위쪽 막대의 **문서** 아이콘으로 열립니다.
 - 문의: 기술 지원 support@makussystems.co.kr · 구매·견적 sales@makussystems.co.kr
