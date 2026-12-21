@@ -56,4 +56,84 @@
 
 - 원래 ProxCenter 커뮤니티판에 있던 기능은 모두 무료 그대로입니다.
 
+## 화면으로 보기
 
+매커스가 새로 만들거나 크게 바꾼 화면입니다. 모두 데모의 예시 데이터이며 실제 고객 정보가 아닙니다.
+
+화면의 뼈대와 인벤토리·대시보드·네트워크 등 바탕 기능은 ProxCenter 에서 왔고, 그 위에 아래 기능을 더했습니다. *(엔진)* 표시는 매커스 자체 엔진이 있어야 동작하는 기능입니다. 화면 소스는 이 저장소에 AGPL-3.0 으로 공개하고, 엔진은 공개하지 않습니다.
+
+### 통합 관제
+
+**관제 화면** — 지사·서버·VM 상태와 경보를 지도 한 장에서 봅니다.
+
+![관제 화면](assets/features/noc.webp)
+
+**데이터센터 지도** — 사이트 위치와 부하를 대시보드에서 봅니다.
+
+![데이터센터 지도](assets/features/dashboard-map.webp)
+
+### 하드웨어 감시
+
+**서버 BMC** — Dell iDRAC·HPE iLO·Lenovo XCC 등의 온도·팬·전원·전력을 읽습니다.
+
+![서버 BMC](assets/features/hardware-bmc.webp)
+
+**UPS** — 배터리·부하·남은 시간을 감시합니다.
+
+![UPS](assets/features/hardware-ups.webp)
+
+### 다른 하이퍼바이저
+
+**통합 인벤토리** — VMware 등 다른 하이퍼바이저를 Proxmox 와 같은 트리에서 관리합니다.
+
+![통합 인벤토리](assets/features/hypervisors.webp)
+
+### 재해 복구 *(엔진)*
+
+**VMware → Proxmox DR** — 운영 중인 VMware VM 을 Proxmox 로 복제하고 장애 때 전환합니다.
+
+![VMware → Proxmox DR](assets/features/dr-vmware.webp)
+
+**Proxmox 클러스터 간 DR** — 두 사이트의 복제 상태를 구성도로 봅니다.
+
+![Proxmox 클러스터 간 DR](assets/features/dr-proxmox.webp)
+
+### 백업
+
+**백업 콘솔** — 보호율·성공률·데이터 절감·다음 일정을 한 화면에서 봅니다.
+
+![백업 콘솔](assets/features/backup-console.webp)
+
+### 네트워크 보안 *(엔진)*
+
+**보안 현황** — 방화벽 없는 VM 과 막힌 흐름을 점수와 함께 보여 줍니다.
+
+![보안 현황](assets/features/network-security.webp)
+
+**이상 트래픽** — 평소와 다른 통신을 찾아 조치를 권합니다.
+
+![이상 트래픽](assets/features/traffic-anomaly.webp)
+
+### 자원 최적화 *(엔진)*
+
+**DRS** — 서버 부하를 비교해 옮기면 좋은 VM 을 권합니다.
+
+![DRS](assets/features/drs.webp)
+
+### 보고서 *(엔진)*
+
+**한국형 보고서** — 공공기관 양식으로 만들어 PDF·한글·워드·엑셀로 내려받습니다.
+
+![한국형 보고서](assets/features/report.webp)
+
+### AI·외부 연동
+
+**AI 운영 도우미** — 인프라 상태를 조회해 한국어로 답합니다.
+
+![AI 운영 도우미](assets/manual/screens/ai-panel.webp)
+
+**MCP·Pure Storage 연동** — 외부 시스템을 등록해 AI 가 함께 조회합니다.
+
+![MCP·Pure Storage 연동](assets/manual/screens/settings-mcp.webp)
+
+직접 써 보기: [demo.makussystems.co.kr](https://demo.makussystems.co.kr)

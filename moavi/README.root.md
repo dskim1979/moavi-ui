@@ -61,6 +61,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 
 - 원래 ProxCenter 커뮤니티판에 있던 기능은 모두 무료 그대로입니다.
 - 자세히: [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md)
+- 화면 캡처: [매커스가 만든 기능 화면으로 보기](moavi/docs/about-moavi.md#화면으로-보기)
 
 ## 주요 기능
 
