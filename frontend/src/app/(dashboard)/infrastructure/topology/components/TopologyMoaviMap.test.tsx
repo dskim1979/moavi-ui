@@ -5,9 +5,7 @@ import { SWRConfig } from 'swr'
 
 import { fireEvent, renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
 
-vi.mock('leaflet/dist/leaflet.css', () => ({}))
-vi.mock('react-leaflet', () => ({ MapContainer: () => <div data-testid='tile-map' />, TileLayer: () => null, Marker: () => null, useMap: () => ({}) }))
-vi.mock('leaflet', () => ({ default: {} }))
+vi.mock('@/components/moavi/map/MoaviTileMap', () => ({ MoaviTileMap: () => <div data-testid='tile-map' />, MoaviMapMarker: () => null }))
 vi.mock('@/contexts/LicenseContext', () => ({ useLicense: () => ({ offline: true, loading: false, isEnterprise: true }) }))
 
 vi.mock('@/hooks/useRefreshInterval', () => ({ useRefreshInterval: () => 0 }))

@@ -224,7 +224,8 @@ MOAVI 에는 아래 오픈소스 구성요소가 포함되어 있으며, 각 구
 | noVNC | MPL-2.0 | |
 | xterm.js | MIT | |
 | libvips (화면 서버의 이미지 처리, `@img/sharp-libvips-*`) | LGPL-3.0-or-later | sharp 가 불러 쓰는 별도 공유 라이브러리, 수정하지 않음. 소스와 함께 묶인 라이브러리 목록: https://github.com/lovell/sharp-libvips |
-| 그 밖의 npm 라이브러리 | 각 패키지 라이선스 (MIT·Apache-2.0·BSD 등) | `frontend/package-lock.json` 참조 |
+| Leaflet (타일 지도) | BSD-2-Clause | |
+| 그 밖의 npm 라이브러리 | 각 패키지 라이선스 (MIT·Apache-2.0·BSD 등) | `frontend/package-lock.json` 참조, 라이선스 원문은 화면 이미지의 `/app/node_modules/<패키지>/` |
 | 나눔고딕·나눔명조 (PDF 보고서 글꼴) | SIL Open Font License 1.1 | PDF 변환 이미지(moavi-weasyprint)에 포함 |
 | Pretendard (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 |
 | 페이퍼로지 Paperlogy (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 (Copyright (c) 2024 PT&, Paperlogy 는 이주임의 상표) |
@@ -237,6 +238,13 @@ MOAVI 에는 아래 오픈소스 구성요소가 포함되어 있으며, 각 구
 if not notice.exists() or notice.read_text(encoding="utf-8") != body:
     notice.write_text(body, encoding="utf-8")
     changed.append(str(notice.relative_to(ROOT)))
+# 라이선스 원문과 고지를 화면 이미지에도 넣음 (public/ 은 그대로 이미지에 들어감) — 제품 정보 창에서 열림
+licenses_dir = FE / "public/licenses"
+licenses_dir.mkdir(parents=True, exist_ok=True)
+copy(LEGAL / "LICENSE", licenses_dir / "LICENSE.txt")
+copy(notice, licenses_dir / "NOTICE.txt")
+copy(FE / "vendor/spice-html5/COPYING", licenses_dir / "GPL-3.0.txt")
+copy(LEGAL / "LGPL-3.0.txt", licenses_dir / "LGPL-3.0.txt")
 sub_file(FE / "public/THIRD_PARTY_LICENSES.txt", r"^ProxCenter bundles", "MOAVI bundles", flags=re.M)
 for pj in ("package.json", "package-lock.json"):
     # 화면은 AGPL 포크 — 처음 나오는 license 값(패키지 자신)만
@@ -4902,6 +4910,19 @@ for lang, idx in (("ko.json", 2), ("en.json", 3)):
          '"moaviTlsPeerRejected"'),
     ])
 # ==== MOAVI-NATIONAL-6-END ====
+
+# ==== MOAVI-LICENSES ====
+# Prisma Studio 화면과 그 화면만 쓰는 elkjs(EPL-2.0)를 이미지에서 뺌 — CLI 는 migrate deploy 에만 씀 (lib/moavi/packageLicenses.test.ts 가 지킴)
+# react-leaflet(Hippocratic-2.1, AGPL 과 맞지 않음)은 쓰지 않음 → 지도는 components/moavi/map/MoaviTileMap.tsx
+patch(FE / "Dockerfile", [
+    (r"(\n# Doing this here, in the same RUN layer,)",
+     r"\n# MOAVI: Prisma Studio's web UI and elkjs (EPL-2.0), which only that UI uses,\n# are dropped too: the CLI is only run for `migrate deploy`.\1",
+     "# MOAVI: Prisma Studio's web UI"),
+    (r"(    rm -rf node_modules/next node_modules/@next node_modules/@swc)\n",
+     r"\1 \\\n        node_modules/@prisma/studio-core/dist/ui node_modules/elkjs\n",
+     "node_modules/elkjs"),
+])
+# ==== MOAVI-LICENSES-END ====
 
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자

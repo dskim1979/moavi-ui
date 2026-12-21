@@ -83,6 +83,10 @@ export default function MoaviAboutDialog({ open, onClose }: { open: boolean; onC
           {/* AGPL-3.0 고지(제5조 d)와 화면 소스 위치(제13조) — MOAVI 화면은 ProxCenter 포크 */}
           {moaviLegalNotice(en)}
           {' · '}
+          <Link href='/licenses/LICENSE.txt' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'License (AGPL-3.0)' : '라이선스 원문 (AGPL-3.0)'}</Link>
+          {' · '}
+          <Link href='/licenses/NOTICE.txt' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Notice' : '출처 고지'}</Link>
+          {' · '}
           <Link href='/THIRD_PARTY_LICENSES.txt' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Open source notices' : '오픈소스 고지'}</Link>
           {' · '}
           <Link href='https://github.com/dskim1979/moavi-ui' target='_blank' rel='noopener noreferrer' color='inherit'>{en ? 'Source code' : '화면 소스'}</Link>
@@ -92,8 +96,8 @@ export default function MoaviAboutDialog({ open, onClose }: { open: boolean; onC
           <Link href={`mailto:${SUPPORT}`} color='inherit'>{SUPPORT}</Link>
           <br />
           {en
-            ? 'Proxmox is a trademark of Proxmox Server Solutions GmbH. MOAVI is not affiliated with Proxmox Server Solutions GmbH.'
-            : 'Proxmox 는 Proxmox Server Solutions GmbH 의 상표이며, MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없습니다.'}
+            ? 'Proxmox is a trademark of Proxmox Server Solutions GmbH. VMware, Nutanix, Microsoft Hyper-V, Citrix XenServer, Pure Storage and other names are trademarks of their respective owners. MOAVI is not made or endorsed by these companies.'
+            : 'Proxmox 는 Proxmox Server Solutions GmbH 의 상표입니다. VMware, Nutanix, Microsoft Hyper-V, Citrix XenServer, Pure Storage 등 다른 이름도 각 소유자의 상표입니다. MOAVI 는 이 회사들이 만들거나 보증한 제품이 아닙니다.'}
         </Typography>
       </DialogContent>
     </Dialog>

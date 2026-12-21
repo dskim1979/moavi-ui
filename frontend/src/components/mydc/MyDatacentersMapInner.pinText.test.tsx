@@ -9,16 +9,11 @@ import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
 
-vi.mock('leaflet/dist/leaflet.css', () => ({}))
 vi.mock('@/contexts/LicenseContext', () => ({ useLicense: () => ({ offline: false, loading: false }) }))
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }: any) => <div data-testid='map'>{children}</div>,
-  TileLayer: () => null,
-  Marker: ({ icon }: any) => <div data-testid='marker' data-html={icon.html} />,
-  Popup: () => null,
-  useMap: () => ({ fitBounds: vi.fn(), setView: vi.fn() }),
+vi.mock('@/components/moavi/map/MoaviTileMap', () => ({
+  MoaviTileMap: ({ children }: any) => <div data-testid='map'>{children}</div>,
+  MoaviMapMarker: ({ html }: any) => <div data-testid='marker' data-html={html} />,
 }))
-vi.mock('leaflet', () => ({ default: { divIcon: (options: any) => options, latLngBounds: (p: any) => p } }))
 
 import MyDatacentersMapInner, { type DcEntry } from './MyDatacentersMapInner'
 

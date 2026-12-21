@@ -83,11 +83,14 @@ RUN npx esbuild prisma/seed.ts \
 # The `rm -rf` strips packages that .next/standalone bundles its own (lean,
 # trace-driven) copy of, so the final image doesn't carry both. @swc is a
 # build-time compiler and is never imported at runtime — also dropped.
+# MOAVI: Prisma Studio's web UI and elkjs (EPL-2.0), which only that UI uses,
+# are dropped too: the CLI is only run for `migrate deploy`.
 # Doing this here, in the same RUN layer, means the runner-stage COPY of
 # /app/node_modules pulls the slim tree directly (~480 MB saved versus
 # pruning in the runner where Docker layers preserve the heavier original).
 RUN npm prune --omit=dev --legacy-peer-deps --ignore-scripts && \
-    rm -rf node_modules/next node_modules/@next node_modules/@swc
+    rm -rf node_modules/next node_modules/@next node_modules/@swc \
+        node_modules/@prisma/studio-core/dist/ui node_modules/elkjs
 
 # ========================================
 # Stage 3: Runner
