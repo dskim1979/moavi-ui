@@ -331,6 +331,8 @@
   "auth": {
     "oidcLinkRefused": "Sign-in refused: this identity could not be linked to the existing account. Contact your administrator.",
     "oidcGroupRequired": "Sign-in refused: your account is not a member of any group allowed to use MOAVI. Contact your administrator.",
+    "oidcEmailMissing": "This account has no e-mail address, so it cannot sign in. Ask your administrator to add one, or use another account.",
+    "accessDenied": "Sign-in refused: the account is disabled or not allowed to use MOAVI. Contact your administrator.",
     "welcomeTitle": "Welcome to {appName}",
     "loginSubtitle": "Sign in to access your infrastructure",
     "loginMethod": "Login method",

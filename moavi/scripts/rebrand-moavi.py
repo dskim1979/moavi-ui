@@ -4981,6 +4981,62 @@ if _logo.exists() and _logo.read_text(encoding="utf-8") != _svg:
     changed.append(str(_logo.relative_to(ROOT)))
 # ==== MOAVI-XENSERVER-END ====
 
+# SSO 로그인이 거절된 까닭을 로그인 화면에 사람이 읽을 말로 (원래는 next-auth 의 "AccessDenied" 가 그대로 나옴). 거절 규칙은 그대로
+#   이메일이 없는 계정(예: Keycloak 의 admin)은 까닭을 따로 알려 주고, 감사 로그에도 남김 (login_failed, no_email)
+patch(FE / "src/lib/auth/oidcLinking.ts", [
+    (r'(  \| "no_mapped_group"\n)',
+     r'\1  // MOAVI: the identity provider sent no e-mail address, MOAVI has nothing to name the account by.\n  | "no_email"\n',
+     '| "no_email"'),
+    (r'(export const OIDC_GROUP_REQUIRED = "OidcGroupRequired"\n)',
+     r'\1\n/** MOAVI: error code put in /login?error= when the identity provider sent no e-mail address. */\nexport const OIDC_EMAIL_MISSING = "OidcEmailMissing"\n\n'
+     r'/** MOAVI: refuse an identity without an e-mail address; the audit row names it by its login at the identity provider. */\n'
+     r'export async function refuseOidcWithoutEmail(profile: Record<string, unknown>, connection: string): Promise<string> {\n'
+     r'  await auditOidcLinkRefusal(String(profile.preferred_username || profile.sub || ""), "no_email", connection)\n\n'
+     r'  return `/login?error=${OIDC_EMAIL_MISSING}`\n}\n',
+     "export const OIDC_EMAIL_MISSING"),
+])
+patch(FE / "src/lib/auth/config.ts", [
+    (r"OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED \} from \"\./oidcLinking\"",
+     'OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED, refuseOidcWithoutEmail } from "./oidcLinking"',
+     'refuseOidcWithoutEmail } from "./oidcLinking"'),
+    (r"        if \(!email\) return false\n",
+     "        if (!email) return refuseOidcWithoutEmail(profile as any, PROVIDER_CONNECTION_ID) // MOAVI: 거절 까닭을 로그인 화면에\n",
+     "return refuseOidcWithoutEmail(profile as any"),
+])
+patch(FE / "src/lib/auth/tenantOidcSignIn.ts", [
+    (r"OIDC_LINK_REFUSED, type OidcLinkRefusal \} from \"\./oidcLinking\"",
+     'OIDC_LINK_REFUSED, refuseOidcWithoutEmail, type OidcLinkRefusal } from "./oidcLinking"',
+     "refuseOidcWithoutEmail, type OidcLinkRefusal"),
+    (r"  if \(!sub \|\| !email\) return false\n",
+     "  if (!sub) return false\n  if (!email) return refuseOidcWithoutEmail(profile, tenantId) // MOAVI: 거절 까닭을 로그인 화면에\n",
+     "return refuseOidcWithoutEmail(profile, tenantId)"),
+])
+patch(FE / "src/views/Login.tsx", [
+    (r"(    else if \(decoded === 'OidcGroupRequired'\) setError\(t\('auth\.oidcGroupRequired'\)\)\n)",
+     r"\1    else if (decoded === 'OidcEmailMissing') setError(t('auth.oidcEmailMissing')) // MOAVI" "\n"
+     r"    else if (decoded === 'AccessDenied') setError(t('auth.accessDenied')) // MOAVI: next-auth 의 영어 코드 대신" "\n",
+     "decoded === 'OidcEmailMissing'"),
+])
+for _lang, _missing, _denied in (
+    ("ko", "이 계정에는 이메일이 없어 로그인할 수 없습니다. 관리자에게 이메일 등록을 요청하거나 다른 계정으로 로그인하세요.",
+     "로그인이 거부되었습니다. 계정이 꺼져 있거나 MOAVI 사용이 허용되지 않았습니다. 관리자에게 문의하세요."),
+    ("en", "This account has no e-mail address, so it cannot sign in. Ask your administrator to add one, or use another account.",
+     "Sign-in refused: the account is disabled or not allowed to use MOAVI. Contact your administrator."),
+    ("de", "Dieses Konto hat keine E-Mail-Adresse und kann sich daher nicht anmelden. Bitten Sie Ihren Administrator, eine zu hinterlegen, oder verwenden Sie ein anderes Konto.",
+     "Anmeldung abgelehnt: Das Konto ist deaktiviert oder darf MOAVI nicht verwenden. Wenden Sie sich an Ihren Administrator."),
+    ("fr", "Ce compte n'a pas d'adresse e-mail et ne peut donc pas se connecter. Demandez à votre administrateur d'en ajouter une ou utilisez un autre compte.",
+     "Connexion refusée : le compte est désactivé ou n'est pas autorisé à utiliser MOAVI. Contactez votre administrateur."),
+    ("es", "Esta cuenta no tiene dirección de correo, por lo que no puede iniciar sesión. Pida a su administrador que añada una o use otra cuenta.",
+     "Inicio de sesión rechazado: la cuenta está desactivada o no está autorizada a usar MOAVI. Contacte con su administrador."),
+    ("zh-CN", "此账户没有电子邮件地址，无法登录。请联系管理员添加，或使用其他账户。",
+     "登录被拒绝：账户已停用或未获准使用 MOAVI。请联系管理员。"),
+):
+    patch(FE / f"src/messages/{_lang}.json", [
+        (r'(\n    "oidcGroupRequired": "[^"\n]*",\n)',
+         r"\1" f'    "oidcEmailMissing": "{_missing}",\n    "accessDenied": "{_denied}",\n',
+         '"oidcEmailMissing"'),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
