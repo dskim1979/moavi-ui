@@ -1,17 +1,13 @@
 'use client'
 
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
-import { useEffect, useMemo, useState } from 'react'
-
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
-import L from 'leaflet'
-
-import 'leaflet/dist/leaflet.css'
+import { useMemo, useState } from 'react'
 
 import { Box, IconButton, Stack, Typography, useTheme } from '@mui/material'
 
 import { useBasemapSettings } from '@/hooks/useBasemapSettings'
 import MoaviGeoMap, { type MapSite } from '@/components/moavi/map/MoaviGeoMap'
+import { MoaviMapMarker, MoaviTileMap } from '@/components/moavi/map/MoaviTileMap'
 import { DARK_TILE_FILTER, MAP_UNAVAILABLE_OFFLINE, resolveBasemap, usesMoaviMap } from '@/lib/map/basemap'
 import { countryFlagUrl } from '@/lib/utils/countries'
 import { CountryFlag } from '@/components/ui/CountryFlag'
@@ -88,20 +84,6 @@ function buildPinHtml(dc: DcEntry): string {
       "></div>
     </div>
   `
-}
-
-function FitBounds({ positions }: { positions: [number, number][] }) {
-  const map = useMap()
-  useEffect(() => {
-    if (positions.length === 0) return
-    if (positions.length === 1) {
-      map.setView(positions[0], 5)
-      return
-    }
-    const bounds = L.latLngBounds(positions)
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 8 })
-  }, [map, positions])
-  return null
 }
 
 /** Geo and capacity of one datacenter: what the tenant may know of it. */
@@ -256,37 +238,27 @@ function TileDatacentersMap({ datacenters }: Props) {
         },
       }}
     >
-      <MapContainer
-        center={positions[0]}
-        zoom={5}
-        style={{ width: '100%', height: '100%' }}
-        zoomControl
-        scrollWheelZoom={false}
+      <MoaviTileMap
+        url={basemap.url}
+        attribution={basemap.attribution}
+        nativeZoom={basemap.nativeZoom}
+        positions={positions}
+        singleZoom={5}
+        maxZoom={8}
+        padding={40}
+        wheelZoom={false}
       >
-        <TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} {...basemap.nativeZoom} />
-        <FitBounds positions={positions} />
         {datacenters
           .filter(d => d.latitude != null && d.longitude != null)
           .map(dc => (
-            <Marker
-              key={dc.id}
-              position={[dc.latitude!, dc.longitude!]}
-              icon={L.divIcon({
-                html: buildPinHtml(dc),
-                className: '',
-                iconSize: [120, 50],
-                iconAnchor: [60, 50],
-              })}
-            >
-              <Popup>
-                {/* Tenant-facing popup: geo + capacity only. Nodes are an
-                    implementation detail of the provider — abstracted out
-                    of /my-vdc by design. */}
-                <DcDetails dc={dc} />
-              </Popup>
-            </Marker>
+            <MoaviMapMarker key={dc.id} position={[dc.latitude!, dc.longitude!]} html={buildPinHtml(dc)} size={[120, 50]} anchor={[60, 50]}>
+              {/* Tenant-facing popup: geo + capacity only. Nodes are an
+                  implementation detail of the provider — abstracted out
+                  of /my-vdc by design. */}
+              <DcDetails dc={dc} />
+            </MoaviMapMarker>
           ))}
-      </MapContainer>
+      </MoaviTileMap>
     </Box>
   )
 }

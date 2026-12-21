@@ -1,13 +1,9 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 
 import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet'
-import L from 'leaflet'
-
-import 'leaflet/dist/leaflet.css'
 
 import { useBasemapSettings } from '@/hooks/useBasemapSettings'
 import { DARK_TILE_FILTER, MAP_UNAVAILABLE_OFFLINE, resolveBasemap, usesMoaviMap } from '@/lib/map/basemap'
@@ -15,6 +11,7 @@ import { useLicense } from '@/contexts/LicenseContext'
 import { escapeHtml } from '@/lib/compliance/report/escapeHtml'
 
 import { MT } from '@/components/moavi/MT'
+import { MoaviMapMarker, MoaviTileMap } from '@/components/moavi/map/MoaviTileMap'
 import TopologyMoaviMap from './TopologyMoaviMap'
 import { computeClusterStats } from './clusterStats'
 
@@ -87,7 +84,7 @@ function createSingleConnectionHtml(conn: InventoryCluster) {
   </div>`
 }
 
-function createGroupedIcon(group: InventoryCluster[]) {
+function groupedPin(group: InventoryCluster[]) {
   // Use the worst status color for the border
   const worstStatus = group.some(c => c.status === 'offline') ? 'offline'
     : group.some(c => c.status === 'degraded') ? 'degraded' : 'online'
@@ -117,30 +114,7 @@ function createGroupedIcon(group: InventoryCluster[]) {
   const itemHeight = 46
   const totalHeight = group.length * itemHeight + 8
 
-  return L.divIcon({
-    className: '',
-    iconSize: [280, totalHeight],
-    iconAnchor: [140, totalHeight / 2],
-    html,
-  })
-}
-
-// Auto-fit bounds to all markers
-function FitBounds({ positions }: { positions: [number, number][] }) {
-  const map = useMap()
-
-  useEffect(() => {
-    if (positions.length === 0) return
-
-    if (positions.length === 1) {
-      map.setView(positions[0], 10)
-    } else {
-      const bounds = L.latLngBounds(positions.map(([lat, lng]) => [lat, lng]))
-      map.fitBounds(bounds, { padding: [80, 80], maxZoom: 12 })
-    }
-  }, [map, positions])
-
-  return null
+  return { html, size: [280, totalHeight] as [number, number], anchor: [140, totalHeight / 2] as [number, number] }
 }
 
 interface GeoMapInnerProps {
@@ -223,40 +197,31 @@ function TileGeoMap({ connections, onSelectCluster }: GeoMapInnerProps) {
         '& .leaflet-tile-pane': { filter: basemap.darkFilter ? DARK_TILE_FILTER : 'none' },
       }}
     >
-      <MapContainer
-        center={positions[0] || [48.8566, 2.3522]}
-        zoom={5}
-        style={{ width: '100%', height: '100%', minHeight: 400 }}
-        zoomControl={true}
+      <MoaviTileMap
+        url={basemap.url}
+        attribution={basemap.attribution}
+        nativeZoom={basemap.nativeZoom}
+        positions={positions}
+        fallbackCenter={[48.8566, 2.3522]}
+        singleZoom={10}
+        maxZoom={12}
+        padding={80}
+        minHeight={400}
       >
-        {/* Keyed on the resolved layer: Leaflet sets the attribution when the
-            layer is created, so a settings change has to remount it. */}
-        <TileLayer key={`${basemap.url}|${basemap.attribution}`} url={basemap.url} attribution={basemap.attribution} {...basemap.nativeZoom} />
-        <FitBounds positions={positions} />
-
         {groups.map((group) => (
-          <Marker
+          <MoaviMapMarker
             key={group.key}
             position={[group.lat, group.lng]}
-            icon={createGroupedIcon(group.connections)}
-            eventHandlers={{
-              click: (e) => {
-                // Find which connection was clicked via the DOM
-                const target = e.originalEvent?.target as HTMLElement | null
-                const connEl = target?.closest?.('[data-conn-id]') as HTMLElement | null
-                const connId = connEl?.getAttribute('data-conn-id')
+            {...groupedPin(group.connections)}
+            onSelect={(target) => {
+              // One pin can hold several connections: open the row that was clicked.
+              const connId = target?.closest?.('[data-conn-id]')?.getAttribute('data-conn-id')
 
-                if (connId) {
-                  const conn = group.connections.find(c => c.id === connId)
-                  if (conn) { onSelectCluster(conn); return }
-                }
-                // Fallback: open first connection
-                onSelectCluster(group.connections[0])
-              },
+              onSelectCluster(group.connections.find(c => c.id === connId) ?? group.connections[0])
             }}
           />
         ))}
-      </MapContainer>
+      </MoaviTileMap>
     </Box>
   )
 }

@@ -1,7 +1,7 @@
 /**
  * The vDC datacenter map used CARTO in BOTH themes, so it carried the
  * "API KEY REQUIRED" watermark everywhere and nobody had reported it
- * (issue #960). Leaflet is stubbed; only the tile source is under test.
+ * (issue #960). The map part is stubbed; only the tile source is under test.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
@@ -9,8 +9,6 @@ import { ThemeProvider, createTheme } from '@mui/material/styles'
 import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}))
 
 // Resolved and online by default, like every existing test in this file
 // expects; individual tests override `licenseState` for the loading/offline
@@ -20,18 +18,14 @@ vi.mock('@/contexts/LicenseContext', () => ({
   useLicense: () => licenseState,
 }))
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }: any) => <div data-testid='map'>{children}</div>,
-  TileLayer: ({ url, attribution }: any) => (
-    <div data-testid='tile-layer' data-url={url} data-attribution={attribution} />
+vi.mock('@/components/moavi/map/MoaviTileMap', () => ({
+  MoaviTileMap: ({ children, url, attribution }: any) => (
+    <div data-testid='map'>
+      <div data-testid='tile-layer' data-url={url} data-attribution={attribution} />
+      {children}
+    </div>
   ),
-  Marker: ({ children }: any) => <div data-testid='marker'>{children}</div>,
-  Popup: ({ children }: any) => <div>{children}</div>,
-  useMap: () => ({ fitBounds: vi.fn(), setView: vi.fn() }),
-}))
-
-vi.mock('leaflet', () => ({
-  default: { divIcon: (options: any) => options, latLngBounds: (positions: any) => positions },
+  MoaviMapMarker: ({ children }: any) => <div data-testid='marker'>{children}</div>,
 }))
 
 import MyDatacentersMapInner, { type DcEntry } from './MyDatacentersMapInner'

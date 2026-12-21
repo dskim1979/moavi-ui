@@ -1,6 +1,6 @@
 /**
  * What the geographic topology map asks its tile server for (issue #960).
- * Leaflet itself is stubbed: the point is the URL, the attribution and the
+ * The map part is stubbed: the point is the URL, the attribution and the
  * dark-mode inversion, not the rendering engine.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,11 +10,6 @@ import { SWRConfig } from 'swr'
 
 import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/setup/renderWithProviders'
 
-// The component pulls leaflet.css, which sends vitest through PostCSS and its
-// Tailwind plugin for nothing; the stylesheet has no bearing on these
-// assertions.
-vi.mock('leaflet/dist/leaflet.css', () => ({}))
-
 // Resolved and online by default, like every existing test in this file
 // expects; individual tests override `licenseState` for the loading/offline
 // cases.
@@ -23,28 +18,17 @@ vi.mock('@/contexts/LicenseContext', () => ({
   useLicense: () => licenseState,
 }))
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }: any) => <div data-testid='map'>{children}</div>,
-  TileLayer: ({ url, attribution }: any) => (
-    <div data-testid='tile-layer' data-url={url} data-attribution={attribution} />
+vi.mock('@/components/moavi/map/MoaviTileMap', () => ({
+  MoaviTileMap: ({ children, url, attribution }: any) => (
+    <div data-testid='map'>
+      <div data-testid='tile-layer' data-url={url} data-attribution={attribution} />
+      {children}
+    </div>
   ),
-  // The real marker dispatches a Leaflet event; the click handler under test
-  // only reads `originalEvent.target`, which the test sets per case.
-  Marker: ({ position, eventHandlers }: any) => (
-    <button
-      data-testid='marker'
-      data-position={String(position)}
-      onClick={() => eventHandlers?.click?.({ originalEvent: { target: (globalThis as any).__markerTarget } })}
-    />
+  // The real marker hands over the clicked element, which the test sets per case.
+  MoaviMapMarker: ({ position, onSelect }: any) => (
+    <button data-testid='marker' data-position={String(position)} onClick={() => onSelect?.((globalThis as any).__markerTarget ?? null)} />
   ),
-  useMap: () => ({ fitBounds: vi.fn(), setView: vi.fn() }),
-}))
-
-vi.mock('leaflet', () => ({
-  default: {
-    divIcon: (options: any) => options,
-    latLngBounds: (positions: any) => positions,
-  },
 }))
 
 import GeoMapInner from './GeoMapInner'
