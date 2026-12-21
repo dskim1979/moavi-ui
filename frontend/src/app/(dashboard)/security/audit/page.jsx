@@ -56,6 +56,10 @@ const CATEGORIES = {
 
 const ACTION_KEYS = {
   // MOAVI: 국가용 보안 사건
+  national_mode_changed: 'audit.actions.moaviNationalModeChanged',
+  crypto_failure: 'audit.actions.moaviCryptoFailure',
+  key_generation_failure: 'audit.actions.moaviKeyGenerationFailure',
+  forwarder_check: 'audit.actions.moaviForwarderCheck',
   tls_peer_rejected: 'audit.actions.moaviTlsPeerRejected',
   tls_pin_auto: 'audit.actions.moaviTlsPinAuto',
   tls_pin_confirm: 'audit.actions.moaviTlsPinConfirm',

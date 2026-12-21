@@ -18,6 +18,8 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
 
+import { noteCryptoFailure } from "./cryptoFailure"
+
 export const SEALED_NAMES = ["APP_SECRET", "NEXTAUTH_SECRET", "ORCHESTRATOR_API_KEY"] as const
 export type SecretName = (typeof SEALED_NAMES)[number]
 const DEK_ENV = "MOAVI_DEK_SEALED"
@@ -116,6 +118,15 @@ function hasAnyEnv(): boolean {
 }
 
 function load(): KeyringState {
+  try {
+    return loadKeys()
+  } catch (e) {
+    noteCryptoFailure("key_load", e) // KEK 를 못 읽거나 봉인 값이 풀리지 않음 (국가용 7.1.1)
+    throw e
+  }
+}
+
+function loadKeys(): KeyringState {
   const sig = envSig()
   const prev: KeyringState | undefined = G.__moaviKeyring
 

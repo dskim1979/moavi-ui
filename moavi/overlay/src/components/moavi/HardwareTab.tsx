@@ -19,6 +19,7 @@ import { usePVEConnections } from '@/hooks/useConnections'
 import BmcMonitorCard from './BmcMonitorCard'
 import MoaviUpsCard from './MoaviUpsCard'
 import MoaviDiskCard from './MoaviDiskCard'
+import { useNationalMode } from '@/components/moavi/useNationalMode'
 import TlsTrustPrompt, { type TlsPrompt } from './TlsTrustPrompt' // 국가용 ③ BMC 인증서 지문 확인
 
 type Server = {
@@ -95,6 +96,7 @@ const TEXT = {
 }
 
 export default function HardwareTab() {
+  const national = useNationalMode()
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const { data: connData } = usePVEConnections()
   const connections: any[] = (connData as any)?.data || []
@@ -343,7 +345,7 @@ export default function HardwareTab() {
                     </Tooltip>
                   )}
                 </TableCell>
-                <TableCell>{s.insecureTLS ? <Chip size='small' label={L.certOff} variant='outlined' /> : <Chip size='small' color='success' label={L.certOn} variant='outlined' />}</TableCell>
+                <TableCell>{s.insecureTLS && !national ? <Chip size='small' label={L.certOff} variant='outlined' /> : <Chip size='small' color='success' label={L.certOn} variant='outlined' />}</TableCell>
                 <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
                   <Tooltip title={L.editTip}><IconButton size='small' onClick={() => open(s)}><i className='ri-edit-line' /></IconButton></Tooltip>
                   <Tooltip title={L.deleteTip}><IconButton size='small' color='error' onClick={() => remove(s)}><i className='ri-delete-bin-line' /></IconButton></Tooltip>
@@ -397,10 +399,10 @@ export default function HardwareTab() {
                 </TextField>
               </Grid>
             </Grid>
-            <FormControlLabel
+            {!national && <FormControlLabel
               control={<Switch checked={form.insecureTLS} onChange={e => set('insecureTLS', e.target.checked)} />}
               label={<Box><Typography variant='body2'>{L.insecure}</Typography><Typography variant='caption' color='text.secondary'>{L.insecureHelp}</Typography></Box>}
-            />
+            />}
             {tlsPrompt && <TlsTrustPrompt tls={tlsPrompt} busy={testing} onTrust={() => test(tlsPrompt.fingerprint)} onCancel={() => setTlsPrompt(null)} />}
             {testResult && <Alert severity={testResult.ok ? 'success' : 'error'}>{testResult.text}</Alert>}
             {autoMsg && <Alert severity={autoMsg.ok ? 'success' : 'info'} icon={<i className={autoMsg.ok ? 'ri-links-line' : 'ri-information-line'} />}>{autoMsg.text}</Alert>}

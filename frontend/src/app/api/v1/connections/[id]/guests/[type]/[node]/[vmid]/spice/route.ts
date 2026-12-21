@@ -9,6 +9,7 @@ import { putMultiUse, readMultiUse } from "@/lib/console/session"
 import { parseSpiceConfig } from "@/lib/console/spiceConfig"
 import { guardSessionGuest } from "@/lib/vdc/guestGuard"
 import { withAudit } from "@/lib/audit/withAudit"
+import { nationalMode } from "@/lib/moavi/national/mode" // MOAVI
 
 export const runtime = "nodejs"
 
@@ -29,6 +30,11 @@ async function handlePost(
   const resourceId = buildVmResourceId(id, node, type, vmid)
   const denied = await checkPermission(PERMISSIONS.VM_CONSOLE, "vm", resourceId)
   if (denied) return denied
+
+  // MOAVI: 국가용 모드 — SPICE 프록시(3128)는 접속 표를 암호화하지 않고 보냄. noVNC 는 TLS
+  if (await nationalMode()) {
+    return NextResponse.json({ error: "국가용 모드에서는 SPICE 콘솔을 쓸 수 없습니다. noVNC 콘솔을 쓰세요 / SPICE is not available in national mode, use the noVNC console" }, { status: 403 })
+  }
 
   const conn = await getConnectionById(id)
   if (!conn) {

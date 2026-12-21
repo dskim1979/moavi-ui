@@ -4,7 +4,7 @@
 // Syslog / SIEM settings tab. Storage and routes are this app's own: the audit
 // log is written by Next, not by the orchestrator.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { useTranslations } from 'next-intl'
 
@@ -37,6 +37,7 @@ import {
   Typography,
 } from '@mui/material'
 
+import { useNationalMode } from '@/components/moavi/useNationalMode' // MOAVI: 국가용 모드
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { DestinationDialogActions, SMALL_SELECT_SX, TestResultAlert } from '@/components/settings/destinations/DestinationDialogParts'
@@ -333,6 +334,13 @@ function DestinationDialog({ initial, saving, onCancel, onSave, categoryLabel }:
       port: f.port === defaultSyslogPort(f.transport) ? defaultSyslogPort(transport) : f.port,
     }))
 
+  // MOAVI: 국가용 모드 — 새 대상은 TLS 로, 약한 선택지는 숨김
+  const national = useNationalMode()
+
+  useEffect(() => {
+    if (national && !initial.id) setForm(f => (f.transport === 'tls' ? f : { ...f, transport: 'tls', port: defaultSyslogPort('tls') }))
+  }, [national, initial.id])
+
   const runTest = async () => {
     setTouched(true)
     if (invalid) return
@@ -415,7 +423,7 @@ function DestinationDialog({ initial, saving, onCancel, onSave, categoryLabel }:
                 label={t('fields.transport')}
                 onChange={e => setTransport(e.target.value as SyslogTransport)}
               >
-                {SYSLOG_TRANSPORTS.map(tr => (
+                {SYSLOG_TRANSPORTS.filter(tr => !national || tr === 'tls' || tr === form.transport).map(tr => (
                   <MenuItem key={tr} value={tr}>
                     {tr.toUpperCase()}
                   </MenuItem>
@@ -513,6 +521,7 @@ function DestinationDialog({ initial, saving, onCancel, onSave, categoryLabel }:
                   control={
                     <Switch
                       checked={form.tls.verify}
+                      disabled={national && form.tls.verify} // MOAVI
                       onChange={e => patch({ tls: { ...form.tls, verify: e.target.checked } })}
                     />
                   }

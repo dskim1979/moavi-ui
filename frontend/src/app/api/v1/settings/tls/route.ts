@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server'
 
 import { audit } from '@/lib/audit'
 import { withAudit } from '@/lib/audit/withAudit'
+import { nationalMode } from '@/lib/moavi/national/mode' // MOAVI
 import { applyActiveCertificate } from '@/lib/tls/bootstrap'
 import { requireTlsAdmin } from '@/lib/tls/guard'
 import { configuredDnsSecrets, redactSecrets, sealIncomingSecrets } from '@/lib/tls/secrets'
@@ -80,6 +81,11 @@ async function handlePut(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid payload', details: parsed.error.flatten() }, { status: 400 })
+    }
+
+    // MOAVI: 국가용 모드에서는 hmac-sha1 을 저장하지 않음
+    if (parsed.data.acme.dns?.credentials?.keyAlgorithm === 'hmac-sha1' && await nationalMode()) {
+      return NextResponse.json({ error: '국가용 모드에서는 hmac-sha1 을 쓸 수 없습니다 / hmac-sha1 is not allowed in national mode' }, { status: 400 })
     }
 
     // Public URLs still on http:// while HTTPS goes on is worth a warning, and

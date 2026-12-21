@@ -12,6 +12,7 @@ import { createHash, createHmac, createPrivateKey, createPublicKey, generateKeyP
 import type { Dispatcher } from 'undici'
 
 import { oidcFetchDispatcher } from '@/lib/auth/oidcProxy'
+import { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure' // MOAVI: 국가용 7.1.1
 
 /**
  * Bounds ONE HTTP round trip, which is all an ACME request ever is: a socket
@@ -88,7 +89,12 @@ const b64u = (data: Buffer | string) => Buffer.from(data).toString('base64url')
 
 /** A fresh EC P-256 account key, PKCS#8 PEM. */
 export function generateAccountKeyPem(): string {
-  return generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  try {
+    return generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  } catch (e) {
+    noteCryptoFailure('acme_account_key', e, 'key_generation_failure') // MOAVI: 감사 기록
+    throw e
+  }
 }
 
 function jwkOf(key: KeyObject): Jwk {

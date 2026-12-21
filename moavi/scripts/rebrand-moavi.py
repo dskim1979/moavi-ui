@@ -4874,9 +4874,9 @@ n6("src/lib/syslog/transport.ts", [
      "    socket.once(dest.transport === 'tls' ? 'secureConnect' : 'connect', async () => {\n"
      "      try { if (dest.transport === 'tls') await syslogPeerReady(dest, socket as tls.TLSSocket) } catch (err) { finish({ ok: false, error: errorText(err) }); cleanup(); return } // MOAVI: 국가용 ③ 전송 시험도 같은 확인\n"),
 ], import_after="import { emptySyslogStatus, type SyslogDestination, type SyslogDestinationStatus } from './types'\n",
-   imp="import { syslogNoteTransport, syslogPeerReady } from '@/lib/moavi/peertls/syslogTrust' // MOAVI: 국가용 ③\n")
+   imp="import { syslogNoteTransport, syslogPeerReady, syslogRefusal } from '@/lib/moavi/peertls/syslogTrust' // MOAVI: 국가용 ③\n")
 # 시험: 전송 계층 시험은 DB 없이 — 경고 기록·확인 모듈은 흉내
-N6_SYSLOG_MOCK = "vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {} })) // MOAVI: 국가용 ③ 시험용\n"
+N6_SYSLOG_MOCK = "vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {}, syslogRefusal: () => null })) // MOAVI: 국가용 ③ 시험용\n"
 n6("src/lib/syslog/transport.test.ts", [("import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'\n",
     "import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'\n" + N6_SYSLOG_MOCK)])
 n6("src/lib/syslog/forwarder.test.ts", [("import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\n",
@@ -5044,12 +5044,7 @@ patch(FE / "src/lib/auth/tenantOidcSignIn.ts", [
      "  if (!sub) return false\n  if (!email) return refuseOidcWithoutEmail(profile, tenantId) // MOAVI: 거절 까닭을 로그인 화면에\n",
      "return refuseOidcWithoutEmail(profile, tenantId)"),
 ])
-patch(FE / "src/views/Login.tsx", [
-    (r"(    else if \(decoded === 'OidcGroupRequired'\) setError\(t\('auth\.oidcGroupRequired'\)\)\n)",
-     r"\1    else if (decoded === 'OidcEmailMissing') setError(t('auth.oidcEmailMissing')) // MOAVI" "\n"
-     r"    else if (decoded === 'AccessDenied') setError(t('auth.accessDenied')) // MOAVI: next-auth 의 영어 코드 대신" "\n",
-     "decoded === 'OidcEmailMissing'"),
-])
+# 로그인 화면이 코드를 문구로 바꾸는 곳은 아래 MOAVI-NATIONAL-7 (lib/moavi/auth/loginError.ts)
 for _lang, _missing, _denied in (
     ("ko", "이 계정에는 이메일이 없어 로그인할 수 없습니다. 관리자에게 이메일 등록을 요청하거나 다른 계정으로 로그인하세요.",
      "로그인이 거부되었습니다. 계정이 꺼져 있거나 MOAVI 사용이 허용되지 않았습니다. 관리자에게 문의하세요."),
@@ -5069,6 +5064,330 @@ for _lang, _missing, _denied in (
          r"\1" f'    "oidcEmailMissing": "{_missing}",\n    "accessDenied": "{_denied}",\n',
          '"oidcEmailMissing"'),
     ])
+
+# ==== MOAVI-NATIONAL-7 ====
+# 국가용 1차 조치 보완 (2026-12-21) — 기존 고객의 동작·기본값은 그대로 두고 고치는 것만
+#   1.5.2 로그인 거절 이유를 알리지 않음 · 1.5.1 인증 코드 칸 가림 · 7.1.1 암호 연산·키 생성 실패 감사기록
+#   (1.1.3 인증서 만료 경고는 overlay lib/moavi/peertls, components/moavi 에)
+def n7(path, pairs):
+    """pairs: (찾을 글자 그대로, 바꿀 글자, 이미 바뀌었는지 볼 글자)"""
+    patch(FE / path, [(re.escape(a), b.replace("\\", "\\\\"), m) for a, b, m in pairs])
+
+
+# 1) 로그인: 비밀번호가 맞은 뒤의 거절(테넌트 꺼짐·소속 없음)도 같은 문구. 이유는 감사 로그에 (LDAP·SSO 는 기록이 없던 것도 남김)
+_NO_TENANT = ('            if (!isSuperAdmin) {\n'
+              '              throw new Error("Account has no tenant, contact your administrator")\n')
+n7("src/lib/auth/config.ts", [
+    ('          await logFailure("Tenant disabled", "none")\n          throw new Error("Tenant disabled")\n',
+     '          await logFailure("Tenant disabled", "none")\n          throw new Error("Invalid credentials") // MOAVI: 실패 이유(테넌트 꺼짐)를 알리지 않음\n',
+     '// MOAVI: 실패 이유(테넌트 꺼짐)를 알리지 않음\n'),
+    ('            await logFailure("No tenant membership", "none")\n            throw new Error("Account has no tenant, contact your administrator")\n',
+     '            await logFailure("No tenant membership", "none")\n            throw new Error("Invalid credentials") // MOAVI: 실패 이유(소속 없음)를 알리지 않음\n',
+     '// MOAVI: 실패 이유(소속 없음)를 알리지 않음\n'),
+    # 아래 둘은 같은 글 — 앞이 LDAP, 뒤가 SSO
+    (_NO_TENANT,
+     '            if (!isSuperAdmin) {\n'
+     '              await logLdapRefusal(credentials.username, "no_tenant") // MOAVI: 이유는 감사 기록에만\n'
+     '              throw new Error("Invalid LDAP credentials")\n',
+     'logLdapRefusal(credentials.username, "no_tenant")'),
+    ('        if (await isSessionTenantDisabled(user.id)) {\n          throw new Error("Tenant disabled")\n',
+     '        if (await isSessionTenantDisabled(user.id)) {\n'
+     '          await logLdapRefusal(credentials.username, "tenant_disabled") // MOAVI: 이유는 감사 기록에만\n'
+     '          throw new Error("Invalid LDAP credentials")\n',
+     'logLdapRefusal(credentials.username, "tenant_disabled")'),
+    (_NO_TENANT,
+     '            if (!isSuperAdmin) {\n'
+     '              await auditOidcLinkRefusal(email, "no_tenant", PROVIDER_CONNECTION_ID) // MOAVI: 이유는 감사 기록에만\n'
+     '              return false\n',
+     'auditOidcLinkRefusal(email, "no_tenant"'),
+])
+n7("src/lib/auth/oidcLinking.ts", [
+    ('  | "no_email"\n', '  | "no_email"\n  // MOAVI: the account belongs to no tenant.\n  | "no_tenant"\n', '| "no_tenant"'),
+])
+# 화면: 정해 둔 코드만 번역하고 나머지는 같은 문구 (overlay lib/moavi/auth/loginError.ts)
+patch(FE / "src/views/Login.tsx", [
+    (r"    const decoded = decodeURIComponent\(errorParam\)\n\n    if \(decoded === 'OidcLinkRefused'\).*?    else setError\(decoded\)\n",
+     "\n    setError(t(loginErrorKey(errorParam))) // MOAVI: 정해 둔 코드만, 나머지는 같은 문구 (국가용 1.5.2)\n",
+     "setError(t(loginErrorKey(errorParam)))"),
+    (r"  // A refused OIDC account link comes back as a code; any other error is shown as received\.\n",
+     "  // A refused OIDC account link comes back as a code; any other error gets the same generic message.\n",
+     "any other error gets the same generic message"),
+    (r"        setError\(result\.error\)\n",
+     "        setError(t(loginErrorKey(result.error))) // MOAVI: 실패한 까닭을 알리지 않음\n",
+     "setError(t(loginErrorKey(result.error)))"),
+    (r"(import [^\n]*from 'next-intl'\n)",
+     r"\1import { loginErrorKey } from '@/lib/moavi/auth/loginError' // MOAVI: 국가용 1.5.2" "\n",
+     "import { loginErrorKey }"),
+], flags=re.S)
+for _lang, _failed, _ip in (
+    ("ko", "로그인하지 못했습니다. 입력한 정보를 확인하고, 계속되면 관리자에게 문의하세요.", "이 IP에서는 접속할 수 없습니다. 관리자에게 문의하세요."),
+    ("en", "Could not sign in. Check what you entered; if it keeps happening, contact your administrator.", "Access from this IP address is not allowed. Contact your administrator."),
+    ("de", "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Eingaben und wenden Sie sich bei Bedarf an Ihren Administrator.", "Der Zugriff von dieser IP-Adresse ist nicht erlaubt. Wenden Sie sich an Ihren Administrator."),
+    ("fr", "Connexion impossible. Vérifiez votre saisie ; si le problème persiste, contactez votre administrateur.", "L'accès depuis cette adresse IP n'est pas autorisé. Contactez votre administrateur."),
+    ("es", "No se pudo iniciar sesión. Revise los datos introducidos; si continúa, contacte con su administrador.", "No se permite el acceso desde esta dirección IP. Contacte con su administrador."),
+    ("zh-CN", "无法登录。请检查输入的信息；如仍无法登录，请联系管理员。", "不允许从此 IP 地址访问。请联系管理员。"),
+):
+    patch(FE / f"src/messages/{_lang}.json", [
+        (r'(\n    "oidcEmailMissing": "[^"\n]*",\n)', r"\1" f'    "signInFailed": "{_failed}",\n    "ipNotAllowed": "{_ip}",\n', '"signInFailed"'),
+    ])
+
+# 2) 프로필·2단계 인증 등록의 인증 코드 칸도 가림 (로그인 창은 MOAVI-NATIONAL 1단계에서)
+n7("src/components/profile/TwoFactorReauthDialog.tsx", [
+    ("            label={t('twoFactor.reauthTotpLabel')}\n",
+     "            type='password' // MOAVI: OTP·복구 코드 가림 (국가용 1.5.1)\n            label={t('twoFactor.reauthTotpLabel')}\n",
+     "OTP·복구 코드 가림"),
+])
+n7("src/components/profile/TwoFactorEnrollWizard.tsx", [
+    ("        label={t('twoFactor.wizardCodeLabel')}\n",
+     "        type='password' // MOAVI: 인증 코드 가림 (국가용 1.5.1)\n        autoComplete='one-time-code'\n        label={t('twoFactor.wizardCodeLabel')}\n",
+     "인증 코드 가림"),
+])
+
+# 3) 암호 연산·키 생성 실패 → 감사 기록 (overlay lib/moavi/keys/cryptoFailure.ts, 기록은 cryptoAudit.ts)
+n7("src/lib/crypto/secret.ts", [
+    ('import { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"\n',
+     'import { noteCryptoFailure } from "@/lib/moavi/keys/cryptoFailure"\nimport { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"\n',
+     "import { noteCryptoFailure }"),
+    ('export function encryptSecret(plain: string) {\n',
+     'export function encryptSecret(plain: string) {\n'
+     '  try {\n'
+     '    return sealWithDataKey(plain)\n'
+     '  } catch (e) {\n'
+     '    noteCryptoFailure("encrypt", e) // MOAVI: 감사 기록 (국가용 7.1.1)\n'
+     '    throw e\n'
+     '  }\n'
+     '}\n\n'
+     'function sealWithDataKey(plain: string) {\n',
+     'noteCryptoFailure("encrypt", e)'),
+    ('  throw lastErr\n',
+     '  noteCryptoFailure("decrypt", lastErr) // MOAVI: 가진 키가 모두 맞지 않음 → 감사 기록 (국가용 7.1.1)\n  throw lastErr\n',
+     'noteCryptoFailure("decrypt", lastErr)'),
+])
+n7("src/lib/tls/x509.ts", [
+    ("import * as x509 from '@peculiar/x509'\n",
+     "import * as x509 from '@peculiar/x509'\n\nimport { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure' // MOAVI: 국가용 7.1.1\n",
+     "import { noteCryptoFailure }"),
+    ("export function generateRsaKeys(): Promise<CryptoKeyPair> {\n"
+     "  return webcrypto.subtle.generateKey(RSA_ALGORITHM, true, ['sign', 'verify']) as Promise<CryptoKeyPair>\n",
+     "export async function generateRsaKeys(): Promise<CryptoKeyPair> {\n"
+     "  try {\n"
+     "    return (await webcrypto.subtle.generateKey(RSA_ALGORITHM, true, ['sign', 'verify'])) as CryptoKeyPair\n"
+     "  } catch (e) {\n"
+     "    noteCryptoFailure('tls_private_key', e, 'key_generation_failure') // MOAVI: 감사 기록\n"
+     "    throw e\n"
+     "  }\n",
+     "noteCryptoFailure('tls_private_key'"),
+])
+n7("src/lib/tls/acmeClient.ts", [
+    ("import { oidcFetchDispatcher } from '@/lib/auth/oidcProxy'\n",
+     "import { oidcFetchDispatcher } from '@/lib/auth/oidcProxy'\nimport { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure' // MOAVI: 국가용 7.1.1\n",
+     "import { noteCryptoFailure }"),
+    ("  return generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()\n",
+     "  try {\n"
+     "    return generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()\n"
+     "  } catch (e) {\n"
+     "    noteCryptoFailure('acme_account_key', e, 'key_generation_failure') // MOAVI: 감사 기록\n"
+     "    throw e\n"
+     "  }\n",
+     "noteCryptoFailure('acme_account_key'"),
+])
+n7("src/instrumentation-node.ts", [
+    ("  try {\n    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1)",
+     "  try {\n"
+     "    // MOAVI: 암호 연산·키 생성 실패를 감사 기록으로 (국가용 7.1.1)\n"
+     "    const { startCryptoFailureAudit } = await import('@/lib/moavi/keys/cryptoAudit')\n"
+     "    startCryptoFailureAudit()\n"
+     "  } catch (err) {\n"
+     "    console.error('[startup] crypto failure audit failed (non-fatal):', err)\n"
+     "  }\n\n"
+     "  try {\n    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1)",
+     "startCryptoFailureAudit()"),
+])
+n7("src/lib/audit/index.ts", [
+    ("export type AuditAction =\n", "export type AuditAction =\n  | \"crypto_failure\" | \"key_generation_failure\" // MOAVI: 국가용 7.1.1\n", '"crypto_failure"'),
+])
+# 감사 로그 이름
+MOAVI_AUDIT_ACTIONS_7 = [
+    ("crypto_failure", "moaviCryptoFailure", "암호 연산 실패", "Cryptographic operation failed"),
+    ("key_generation_failure", "moaviKeyGenerationFailure", "암호키 생성 실패", "Key generation failed"),
+    ("forwarder_check", "moaviForwarderCheck", "방화벽 로그 전달기 무결성 점검", "Firewall log forwarder integrity check"),
+]
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(  // MOAVI: 국가용 보안 사건\n)",
+     r"\1" + "".join(f"  {a}: 'audit.actions.{k}',\n" for a, k, _, _ in MOAVI_AUDIT_ACTIONS_7),
+     "audit.actions.moaviCryptoFailure"),
+])
+for lang, idx in (("ko.json", 2), ("en.json", 3)):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n(\s*)"moaviTlsCaRemove": "[^"]*",\n)',
+         r"\1" + "".join(f'\\2"{row[1]}": "{row[idx]}",\n' for row in MOAVI_AUDIT_ACTIONS_7),
+         '"moaviCryptoFailure"'),
+    ])
+
+# 원래 시험: 거절 이유를 알리던 문구 → 같은 실패 문구 + 감사 기록
+_N7_AUDITED = ('    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "login_failed", status: "failure", errorMessage: "%s" })) // MOAVI: 이유는 감사 기록에\n')
+n7("src/lib/auth/config.messages.test.ts", [
+    ('import { prisma } from "@/lib/db/prisma"\n', 'import { audit } from "@/lib/audit" // MOAVI\nimport { prisma } from "@/lib/db/prisma"\n', 'import { audit } from "@/lib/audit"'),
+    ('      /^Account has no tenant, contact your administrator$/,\n    )\n',
+     '      /^Invalid LDAP credentials$/, // MOAVI: 소속 없음을 알리지 않음\n    )\n' + _N7_AUDITED % "no_tenant",
+     "MOAVI: 소속 없음을 알리지 않음"),
+    ('    ).rejects.toThrow(/^Account has no tenant, contact your administrator$/)\n',
+     '    ).resolves.toBe(false) // MOAVI: SSO 도 소속 없음을 알리지 않음\n' + _N7_AUDITED % "no_tenant",
+     "MOAVI: SSO 도 소속 없음을 알리지 않음"),
+])
+n7("src/lib/auth/config.lockout.test.ts", [
+    ('    ).rejects.toThrow(/^Tenant disabled$/)\n', '    ).rejects.toThrow(/^Invalid credentials$/) // MOAVI: 테넌트 꺼짐을 알리지 않음\n', "MOAVI: 테넌트 꺼짐을 알리지 않음"),
+])
+# ==== MOAVI-NATIONAL-7-END ====
+
+# ==== MOAVI-NATIONAL-MODE ====
+# 국가용 모드 (2026-12-21) — 기본 꺼짐. 켜면 평문·확인 안 한 인증서·약한 암호를 보내기 직전에 막음 (overlay lib/moavi/national/mode.ts)
+n7("src/instrumentation-node.ts", [
+    ("import { startMoaviLogRing }", "import { nationalConnector, startNationalMode } from '@/lib/moavi/national/mode' // MOAVI: 국가용 모드\nimport { startMoaviLogRing }", "import { nationalConnector"),
+    ("  setGlobalDispatcher(new Agent({ allowH2: false }))\n",
+     "  setGlobalDispatcher(new Agent({ allowH2: false, connect: nationalConnector() })) // MOAVI: 국가용 모드에서는 http 외부 주소로 연결하지 않음\n",
+     "connect: nationalConnector()"),
+    ("  if (process.env.DEMO_MODE === 'true') return\n",
+     "  if (process.env.DEMO_MODE === 'true') return\n\n  await startNationalMode() // MOAVI: 다른 시작 작업이 밖으로 통신하기 전에 (DB 를 못 읽으면 막는 쪽)\n",
+     "await startNationalMode()"),
+])
+# syslog: TLS 만
+n7("src/lib/syslog/transport.ts", [
+    ("    syslogNoteTransport(this.dest) // MOAVI",
+     "    const refused = syslogRefusal(this.dest) // MOAVI: 국가용 모드 — 평문이면 보내지 않음\n    if (refused) return this.recordFailure(refused)\n    syslogNoteTransport(this.dest) // MOAVI",
+     "const refused = syslogRefusal(this.dest)"),
+    ("): Promise<SendOnceResult> {\n  return new Promise(resolve => {\n",
+     "): Promise<SendOnceResult> {\n  const refused = syslogRefusal(dest) // MOAVI: 국가용 모드\n  if (refused) return Promise.resolve({ ok: false, error: errorText(refused) })\n  return new Promise(resolve => {\n",
+     "const refused = syslogRefusal(dest)"),
+])
+n7("src/app/api/v1/settings/syslog/route.ts", [
+    ("import { withAudit } from '@/lib/audit/withAudit'\n", "import { withAudit } from '@/lib/audit/withAudit'\nimport { nationalMode } from '@/lib/moavi/national/mode' // MOAVI\n", "import { nationalMode }"),
+    ("  const seen = new Set<string>()\n",
+     "  // MOAVI: 국가용 모드 — 켜 둔 대상은 TLS + 인증서 확인만 저장\n"
+     "  if (await nationalMode()) {\n"
+     "    const bad = parsed.data.destinations.find(d => d.enabled && (d.transport !== 'tls' || !d.tls.verify))\n"
+     "    if (bad) return NextResponse.json({ error: `${bad.name}: 국가용 모드에서는 TLS 로 보내고 인증서를 확인해야 합니다 / national mode requires TLS with certificate verification` }, { status: 400 })\n"
+     "  }\n\n"
+     "  const seen = new Set<string>()\n",
+     "if (await nationalMode()) {"),
+])
+n7("src/components/settings/SyslogDestinationsCard.tsx", [
+    ("import { useState } from 'react'\n", "import { useEffect, useState } from 'react'\n", "import { useEffect, useState } from 'react'"),
+    ("import AppDialogTitle from", "import { useNationalMode } from '@/components/moavi/useNationalMode' // MOAVI: 국가용 모드\nimport AppDialogTitle from", "import { useNationalMode }"),
+    ("  const runTest = async () => {\n",
+     "  // MOAVI: 국가용 모드 — 새 대상은 TLS 로, 약한 선택지는 숨김\n"
+     "  const national = useNationalMode()\n\n"
+     "  useEffect(() => {\n"
+     "    if (national && !initial.id) setForm(f => (f.transport === 'tls' ? f : { ...f, transport: 'tls', port: defaultSyslogPort('tls') }))\n"
+     "  }, [national, initial.id])\n\n"
+     "  const runTest = async () => {\n",
+     "const national = useNationalMode()"),
+    ("                {SYSLOG_TRANSPORTS.map(tr => (\n", "                {SYSLOG_TRANSPORTS.filter(tr => !national || tr === 'tls' || tr === form.transport).map(tr => (\n", "SYSLOG_TRANSPORTS.filter("),
+    ("                      checked={form.tls.verify}\n", "                      checked={form.tls.verify}\n                      disabled={national && form.tls.verify} // MOAVI\n", "disabled={national && form.tls.verify}"),
+])
+# LDAP: '인증서 확인 안 함' 없음 (평문은 엔진이 비밀번호를 보내기 전에 끊음)
+n7("src/app/api/v1/auth/ldap/route.ts", [
+    ('import { encryptSecret } from "@/lib/crypto/secret"\n', 'import { encryptSecret } from "@/lib/crypto/secret"\nimport { nationalMode } from "@/lib/moavi/national/mode" // MOAVI\n', "import { nationalMode }"),
+    ("      tlsInsecure: !!tls_insecure,\n", "      tlsInsecure: !!tls_insecure && !(await nationalMode()), // MOAVI: 국가용 모드에서는 켤 수 없음\n", "!(await nationalMode())"),
+])
+n7("src/components/settings/LdapConfigTab.jsx", [
+    ("export default function LdapConfigTab() {\n", "export default function LdapConfigTab() {\n  const national = useNationalMode() // MOAVI: 국가용 모드\n", "const national = useNationalMode()"),
+    ("          <SwitchRow label={t('ldap.tlsInsecure')} checked={config.tls_insecure} onChange={set('tls_insecure')} disabled={off} />\n",
+     "          {!national && <SwitchRow label={t('ldap.tlsInsecure')} checked={config.tls_insecure} onChange={set('tls_insecure')} disabled={off} />}\n",
+     "{!national && <SwitchRow"),
+    ("          {!config.tls_insecure && (\n", "          {(national || !config.tls_insecure) && (\n", "(national || !config.tls_insecure)"),
+])
+patch(FE / "src/components/settings/LdapConfigTab.jsx", [
+    (r"(import \{ useEffect, useState \} from 'react'\n)", r"\1" "\nimport { useNationalMode } from '@/components/moavi/useNationalMode'\n", "import { useNationalMode }"),
+])
+# 연결 등록 창: 'TLS 오류 무시' 숨김 (저장 때는 lib/moavi/peertls/gate.ts 가 늘 확인받음)
+n7("src/components/settings/ConnectionDialog.tsx", [
+    ("import TlsTrustPrompt, {", "import { useNationalMode } from '@/components/moavi/useNationalMode' // MOAVI: 국가용 모드\nimport TlsTrustPrompt, {", "import { useNationalMode }"),
+    ("  const [tlsPrompt, setTlsPrompt]", "  const national = useNationalMode() // MOAVI\n  const [tlsPrompt, setTlsPrompt]", "const national = useNationalMode()"),
+])
+patch(FE / "src/components/settings/ConnectionDialog.tsx", [
+    (r"        (<FormControlLabel\n          sx=\{\{ mt: 2 \}\}\n          control=\{\n            <Switch\n              checked=\{form\.insecureTLS\}\n.*?label=\{t\('settings\.ignoreTlsErrors'\)\}\n        />)\n",
+     r"        {!national && \1}\n", "{!national && <FormControlLabel"),
+], flags=re.S)
+# AI·SSO·DNS·Ceph·SPICE
+n7("src/lib/ai/url-guard.ts", [
+    ("import dns from 'node:dns/promises'\n", "import dns from 'node:dns/promises'\n\nimport { refusePlainUrl } from '@/lib/moavi/national/mode' // MOAVI\n", "import { refusePlainUrl }"),
+    ("    void import('@/lib/moavi/peertls/trust').then(m => m.notePlaintext('ai'", "    await refusePlainUrl(input) // MOAVI: 국가용 모드\n    void import('@/lib/moavi/peertls/trust').then(m => m.notePlaintext('ai'", "await refusePlainUrl(input)"),
+])
+n7("src/lib/auth/oidcProxy.ts", [
+    ('import { isPublicAddress, OidcUrlRefused, strictLookup } from "./oidcUrlGuard"\n',
+     'import { isPlainExternalUrl, NationalModeError, nationalModeNow, PLAINTEXT_REFUSED } from "@/lib/moavi/national/mode" // MOAVI\n\nimport { isPublicAddress, OidcUrlRefused, strictLookup } from "./oidcUrlGuard"\n\n'
+     '// MOAVI: 국가용 모드 — http 주소, 계정이 평문으로 나가는 http 프록시는 쓰지 않음\n'
+     'function refusePlainRoute(target: string | URL, route: OidcProxyRoute | null): void {\n'
+     '  if (!nationalModeNow()) return\n'
+     '  if (isPlainExternalUrl(target)) throw new NationalModeError(`${new URL(target).host}: ${PLAINTEXT_REFUSED}`)\n'
+     '  if (route && route.url.startsWith("http:") && new URL(route.url).username) throw new NationalModeError(`${route.display}: ${PLAINTEXT_REFUSED}`)\n'
+     '}\n',
+     "function refusePlainRoute("),
+    ("  const route = proxyFor(settings, target, env)\n  if (opts.strict) {\n", "  const route = proxyFor(settings, target, env)\n  refusePlainRoute(target, route) // MOAVI\n  if (opts.strict) {\n", "refusePlainRoute(target, route)"),
+    ("  if (opts.strict) {\n    // Checked per URL", "  refusePlainRoute(issuerUrl, proxyFor(settings, issuerUrl, env)) // MOAVI\n  if (opts.strict) {\n    // Checked per URL", "refusePlainRoute(issuerUrl,"),
+])
+n7("src/lib/tls/dns/providers/rfc2136.ts", [
+    ("import { DnsProviderError, type", "import { nationalModeNow } from '@/lib/moavi/national/mode' // MOAVI\nimport { DnsProviderError, type", "import { nationalModeNow }"),
+    ('  if (!/^[A-Za-z0-9+/]+=*$/.test(secretText))', "  if (algorithm === 'hmac-sha1' && nationalModeNow()) throw new DnsProviderError(`${LABEL}: hmac-sha1 is not allowed in national mode`) // MOAVI\n" '  if (!/^[A-Za-z0-9+/]+=*$/.test(secretText))', "algorithm === 'hmac-sha1' && nationalModeNow()"),
+])
+n7("src/app/api/v1/settings/tls/route.ts", [
+    ("import { applyActiveCertificate }", "import { nationalMode } from '@/lib/moavi/national/mode' // MOAVI\nimport { applyActiveCertificate }", "import { nationalMode }"),
+    ("    // Public URLs still on http:// while HTTPS goes on",
+     "    // MOAVI: 국가용 모드에서는 hmac-sha1 을 저장하지 않음\n"
+     "    if (parsed.data.acme.dns?.credentials?.keyAlgorithm === 'hmac-sha1' && await nationalMode()) {\n"
+     "      return NextResponse.json({ error: '국가용 모드에서는 hmac-sha1 을 쓸 수 없습니다 / hmac-sha1 is not allowed in national mode' }, { status: 400 })\n"
+     "    }\n\n"
+     "    // Public URLs still on http:// while HTTPS goes on",
+     "=== 'hmac-sha1' && await nationalMode()"),
+])
+n7("src/components/settings/tls/DnsChallengeForm.tsx", [
+    ("import { hintSlotProps }", "import { useNationalMode } from '@/components/moavi/useNationalMode' // MOAVI: 국가용 모드\nimport { hintSlotProps }", "import { useNationalMode }"),
+    ("  const t = useTranslations()\n  const provider = ", "  const t = useTranslations()\n  const national = useNationalMode() // MOAVI\n  const provider = ", "const national = useNationalMode()"),
+    ("{(field.options ?? []).map(option =>", "{(field.options ?? []).filter(o => !national || o !== 'hmac-sha1' || dns.credentials[field.key] === o).map(option =>", "o !== 'hmac-sha1'"),
+])
+n7("src/lib/ceph/exporter.ts", [
+    ('import { prisma } from "@/lib/db/prisma"\n', 'import { prisma } from "@/lib/db/prisma"\nimport { nationalMode } from "@/lib/moavi/national/mode" // MOAVI\n', "import { nationalMode }"),
+    ('  const host = isIP(ip) === 6 ? `[${ip}]` : ip\n  let res: Response\n',
+     '  if (await nationalMode()) throw new ExporterError("refused", "exporter is http only: not allowed in national mode") // MOAVI\n  const host = isIP(ip) === 6 ? `[${ip}]` : ip\n  let res: Response\n',
+     "exporter is http only"),
+])
+n7("src/app/api/v1/connections/[id]/guests/[type]/[node]/[vmid]/spice/route.ts", [
+    ('import { withAudit } from "@/lib/audit/withAudit"\n', 'import { withAudit } from "@/lib/audit/withAudit"\nimport { nationalMode } from "@/lib/moavi/national/mode" // MOAVI\n', "import { nationalMode }"),
+    ('  const conn = await getConnectionById(id)\n',
+     '  // MOAVI: 국가용 모드 — SPICE 프록시(3128)는 접속 표를 암호화하지 않고 보냄. noVNC 는 TLS\n'
+     '  if (await nationalMode()) {\n'
+     '    return NextResponse.json({ error: "국가용 모드에서는 SPICE 콘솔을 쓸 수 없습니다. noVNC 콘솔을 쓰세요 / SPICE is not available in national mode, use the noVNC console" }, { status: 403 })\n'
+     '  }\n\n'
+     '  const conn = await getConnectionById(id)\n',
+     "if (await nationalMode()) {"),
+])
+# 경보 묶기 지문: 켜지면 SHA-256 (엔진 lib/alertFingerprint.ts 와 같게). 화면 쪽 파일에서도 불러 쓰므로 상태만 읽음
+n7("src/lib/alerts/fingerprint.ts", [
+    ("  return crypto.createHash('md5')",
+     "  // MOAVI: 국가용 모드 (lib/moavi/national/mode.ts 의 상태)\n"
+     "  const national = (globalThis as any).__moaviNational\n"
+     "  if (national && national.known !== false) return crypto.createHash('sha256').update(data).digest('hex')\n\n"
+     "  return crypto.createHash('md5')",
+     "(globalThis as any).__moaviNational"),
+])
+# 감사 로그 이름
+patch(FE / "src/app/(dashboard)/security/audit/page.jsx", [
+    (r"(  // MOAVI: 국가용 보안 사건\n)", r"\1  national_mode_changed: 'audit.actions.moaviNationalModeChanged'," "\n", "audit.actions.moaviNationalModeChanged"),
+])
+for _f, _v in (("ko.json", "국가용 모드 변경"), ("en.json", "National mode changed")):
+    patch(FE / "src/messages" / _f, [
+        (r'(\n(\s*)"moaviTlsCaRemove": "[^"]*",\n)', r"\1" f'\\2"moaviNationalModeChanged": "{_v}",\n', '"moaviNationalModeChanged"'),
+    ])
+n7("src/lib/audit/index.ts", [
+    ("export type AuditAction =\n", "export type AuditAction =\n  | \"national_mode_changed\" // MOAVI: 국가용 모드\n", '"national_mode_changed"'),
+])
+# 시험의 기본은 꺼짐
+patch(FE / "vitest.config.ts", [
+    (r"(          globalSetup: \['\./src/__tests__/setup/postgres\.ts'\],\n)", r"\1          setupFiles: ['./src/__tests__/setup/moavi-national.ts'], // MOAVI" "\n", "setupFiles: ['./src/__tests__/setup/moavi-national.ts'], // MOAVI"),
+    (r"setupFiles: \['\./src/__tests__/setup/jsdom-setup\.ts'\]", "setupFiles: ['./src/__tests__/setup/jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts']", "jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts'"),
+])
+# ==== MOAVI-NATIONAL-MODE-END ====
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

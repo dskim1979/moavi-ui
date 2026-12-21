@@ -192,6 +192,8 @@ function StepVerifyCode({ enrollData, onNext, onBack, onRestart, forced }: StepV
       <TextField
         fullWidth
         size='small'
+        type='password' // MOAVI: 인증 코드 가림 (국가용 1.5.1)
+        autoComplete='one-time-code'
         label={t('twoFactor.wizardCodeLabel')}
         value={code}
         onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}

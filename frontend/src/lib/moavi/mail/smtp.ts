@@ -241,6 +241,7 @@ export async function sendMail(c: SmtpConfig | null | undefined, to: string[], s
       conn.attach(await upgrade(conn.sock as net.Socket, c))
       ehlo = await conn.cmd(`EHLO ${host}`, [250])
     }
+    if (!(conn.sock instanceof tls.TLSSocket)) await (await import("@/lib/moavi/national/mode")).refusePlaintext(`SMTP ${c.host}:${c.port}`) // 국가용 모드: 비밀번호·본문을 보내기 전에
     if (!c.useTLS && !(conn.sock instanceof tls.TLSSocket)) void notePlaintext("smtp", `${c.host}:${c.port}`, null)
     else void clearPlaintext("smtp", `${c.host}:${c.port}`)
     if (c.user) {

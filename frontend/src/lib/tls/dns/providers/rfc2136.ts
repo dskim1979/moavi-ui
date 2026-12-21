@@ -12,6 +12,7 @@ import { createSocket } from 'node:dgram'
 import { lookup } from 'node:dns/promises'
 import { connect, isIP } from 'node:net'
 
+import { nationalModeNow } from '@/lib/moavi/national/mode' // MOAVI
 import { DnsProviderError, type DnsProviderFactory } from '@/lib/tls/dns/types'
 import { relativeName, requireField, zoneCandidates } from '@/lib/tls/dns/util'
 
@@ -501,6 +502,7 @@ export const createRfc2136Provider: DnsProviderFactory = credentials => {
   const where = `${server.host}:${server.port}`
 
   if (!TSIG_ALGORITHMS[algorithm]) throw new DnsProviderError(`${LABEL}: unsupported key algorithm "${algorithm}"`)
+  if (algorithm === 'hmac-sha1' && nationalModeNow()) throw new DnsProviderError(`${LABEL}: hmac-sha1 is not allowed in national mode`) // MOAVI
   if (!/^[A-Za-z0-9+/]+=*$/.test(secretText)) throw new DnsProviderError(`${LABEL}: the key secret is not base64 (what "tsig-keygen" prints after "secret")`)
 
   const key: TsigKey = { name: keyName, algorithm, secret: Buffer.from(secretText, 'base64') }

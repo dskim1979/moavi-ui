@@ -13,6 +13,8 @@ import { isIP } from 'node:net'
 
 import * as x509 from '@peculiar/x509'
 
+import { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure' // MOAVI: 국가용 7.1.1
+
 x509.cryptoProvider.set(webcrypto as unknown as Crypto)
 
 /** MOAVI: RSA 3072 with SHA-256 (국가용 8.2.1 — 112비트 이상 보안 강도 권고, 모든 TLS 클라이언트가 받음) */
@@ -21,8 +23,13 @@ const RSA_ALGORITHM = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', publicExpone
 /** The signature that goes with those keys, for certificates and CSRs. */
 export const RSA_SIGNING = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as Algorithm
 
-export function generateRsaKeys(): Promise<CryptoKeyPair> {
-  return webcrypto.subtle.generateKey(RSA_ALGORITHM, true, ['sign', 'verify']) as Promise<CryptoKeyPair>
+export async function generateRsaKeys(): Promise<CryptoKeyPair> {
+  try {
+    return (await webcrypto.subtle.generateKey(RSA_ALGORITHM, true, ['sign', 'verify'])) as CryptoKeyPair
+  } catch (e) {
+    noteCryptoFailure('tls_private_key', e, 'key_generation_failure') // MOAVI: 감사 기록
+    throw e
+  }
 }
 
 export async function privateKeyPem(key: CryptoKey): Promise<string> {

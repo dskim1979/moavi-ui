@@ -4,11 +4,18 @@
 //  · UDP·TCP: 지금처럼 보내고 알림 종에 '암호화되지 않은 통신' 경고
 import type tls from "node:tls"
 
+import { nationalModeNow, PLAINTEXT_REFUSED, trackPeerSocket } from "@/lib/moavi/national/mode"
+
 import { clearPlaintext, notePlaintext, verifyPeer } from "./trust"
 
 type Dest = { name?: string; host: string; port: number; transport: string; tls?: { verify?: boolean; ca?: string | null } }
 
 const where = (d: Dest) => `${d.host}:${d.port}`
+
+/** 국가용 모드에서 보내지 않을 대상이면 그 까닭 (TLS 가 아님) */
+export function syslogRefusal(d: Dest): Error | null {
+  return d.transport !== "tls" && nationalModeNow() ? new Error(`syslog ${where(d)}: ${PLAINTEXT_REFUSED}`) : null
+}
 
 /** 보낼 때마다 (평문 경고는 10분에 한 번만 기록됨) */
 export function syslogNoteTransport(d: Dest): void {
@@ -18,6 +25,7 @@ export function syslogNoteTransport(d: Dest): void {
 
 /** TLS 연결(secureConnect) 직후 — 확인을 끈 대상만 공용 확인. 실패하면 throw (호출한 쪽이 소켓을 끊음) */
 export async function syslogPeerReady(d: Dest, sock: tls.TLSSocket): Promise<void> {
+  trackPeerSocket(sock)
   if (d.transport !== "tls" || d.tls?.verify !== false) return
   await verifyPeer(sock, { host: d.host, port: d.port, label: d.name ? `syslog ${d.name}` : "syslog", ca: d.tls?.ca || null, autoPin: true })
 }

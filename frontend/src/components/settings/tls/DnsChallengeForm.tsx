@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, CircularProgress, Link, MenuItem, TextField, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
+import { useNationalMode } from '@/components/moavi/useNationalMode' // MOAVI: 국가용 모드
 import { hintSlotProps } from '@/components/settings/tls/FieldHint'
 import { FORM_GRID_SX, FULL_ROW_SX } from '@/components/settings/tls/layout'
 import { DNS_PROVIDERS, type DnsProviderField, MAX_DNS_VALIDATION_DELAY_S, findDnsProvider } from '@/lib/tls/dns/catalog'
@@ -40,6 +41,7 @@ export default function DnsChallengeForm({
   onChange: (next: DnsSettings) => void
 }) {
   const t = useTranslations()
+  const national = useNationalMode() // MOAVI
   const provider = dns.provider ? findDnsProvider(dns.provider) : undefined
 
   // Every field is edited locally and committed on blur: the form saves on each
@@ -134,7 +136,7 @@ export default function DnsChallengeForm({
                   label={fieldLabel(field)} value={dns.credentials[field.key] ?? field.options?.[0] ?? ''}
                   onChange={e => commitField(field, e.target.value)}
                 >
-                  {(field.options ?? []).map(option => <MenuItem key={option} value={option}>{option}</MenuItem>)}
+                  {(field.options ?? []).filter(o => !national || o !== 'hmac-sha1' || dns.credentials[field.key] === o).map(option => <MenuItem key={option} value={option}>{option}</MenuItem>)}
                 </TextField>
               )
             }

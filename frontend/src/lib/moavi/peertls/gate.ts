@@ -7,10 +7,13 @@
 //     관리자가 "이 인증서를 신뢰"를 누르면 같은 요청을 tlsFingerprint 와 함께 다시 보냄 → 지문이 같으면 고정(confirmed)하고 통과
 //  인증서를 읽지 못하면(주소·네트워크 문제) 통과시켜 원래 등록 검사가 오류를 알리게 함
 //  http:// 주소는 그대로 저장하고 알림 종에 '암호화되지 않은 통신' 경고 (기능은 바꾸지 않음)
+//  국가용 모드: http:// 와 만료된 인증서는 거절, '인증서 확인 안 함'은 없는 것으로 보고 늘 확인받음
 
 import { NextResponse } from "next/server"
 
-import { allowAutoPin, confirmPin, getPin, hostKey, notePlaintext, probeCertificate, targetOfUrl, type CertInfo } from "./trust"
+import { isPlainExternalUrl, nationalMode } from "@/lib/moavi/national/mode"
+
+import { allowAutoPin, confirmPin, getPin, hostKey, notePlaintext, probeCertificate, targetOfUrl, certExpired, type CertInfo } from "./trust"
 
 /** 연결 종류별 기본 포트 (주소에 포트가 없을 때) */
 export function defaultTlsPort(type: string | null | undefined): number {
@@ -59,6 +62,13 @@ export async function connectionTlsGate(args: {
   /** 설정의 '인증서 확인 안 함'이 켜짐 — 예전처럼 바로 저장, 안에서 처음 본 인증서를 자동 고정 + 확인 필요 알림 */
   insecure?: boolean
 }): Promise<Response | null> {
+  const national = await nationalMode()
+  if (national && isPlainExternalUrl(args.url)) {
+    return NextResponse.json({
+      error: args.en ? "National mode: use an https:// address (unencrypted connections are not allowed)" : "국가용 모드에서는 https:// 주소만 쓸 수 있습니다 (암호화되지 않은 연결은 막음)",
+      code: "PLAINTEXT_URL",
+    }, { status: 400 })
+  }
   // http:// 연결 주소: 동작은 그대로, 경고만 (XCP-ng XO 처럼 http 로만 되는 곳)
   if (args.url && /^http:\/\//i.test(args.url)) {
     try {
@@ -74,7 +84,7 @@ export async function connectionTlsGate(args: {
   } catch {
     return null
   }
-  if (args.insecure) {
+  if (args.insecure && !national) {
     await allowAutoPin(`h:${hostKey(host, port)}`)
     if (args.connectionId) await allowAutoPin(args.connectionId)
     return null
@@ -87,7 +97,13 @@ export async function connectionTlsGate(args: {
   }
   if (probe.caVerified) return null
   const pin = await getPin(host, port)
-  if (pin?.fingerprint && pin.fingerprint === probe.cert.fingerprint) return null
+  if (national && certExpired(probe.cert.notAfter)) {
+    return NextResponse.json({
+      error: args.en ? `The certificate of ${host}:${port} has expired — replace it on the server first` : `${host}:${port} 의 인증서 유효기간이 지났습니다 — 서버의 인증서를 먼저 새로 바꾸세요`,
+      code: "TLS_EXPIRED",
+    }, { status: 400 })
+  }
+  if (pin?.fingerprint && pin.fingerprint === probe.cert.fingerprint && (!national || (pin.source === "admin" && pin.confirmedAt))) return null
 
   const given = typeof args.fingerprint === "string" ? args.fingerprint : ""
   if (given) {

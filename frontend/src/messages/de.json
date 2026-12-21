@@ -336,6 +336,8 @@
     "oidcLinkRefused": "Anmeldung abgelehnt: Diese Identität konnte nicht mit dem bestehenden Konto verknüpft werden. Wenden Sie sich an Ihren Administrator.",
     "oidcGroupRequired": "Anmeldung abgelehnt: Ihr Konto gehört keiner Gruppe an, die MOAVI verwenden darf. Wenden Sie sich an Ihren Administrator.",
     "oidcEmailMissing": "Dieses Konto hat keine E-Mail-Adresse und kann sich daher nicht anmelden. Bitten Sie Ihren Administrator, eine zu hinterlegen, oder verwenden Sie ein anderes Konto.",
+    "signInFailed": "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Eingaben und wenden Sie sich bei Bedarf an Ihren Administrator.",
+    "ipNotAllowed": "Der Zugriff von dieser IP-Adresse ist nicht erlaubt. Wenden Sie sich an Ihren Administrator.",
     "accessDenied": "Anmeldung abgelehnt: Das Konto ist deaktiviert oder darf MOAVI nicht verwenden. Wenden Sie sich an Ihren Administrator.",
     "welcomeTitle": "Willkommen bei {appName}",
     "loginSubtitle": "Melden Sie sich an, um auf Ihre Infrastruktur zuzugreifen",

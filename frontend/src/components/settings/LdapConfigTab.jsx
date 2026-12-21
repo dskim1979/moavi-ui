@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
+import { useNationalMode } from '@/components/moavi/useNationalMode'
+
 import { useLocale, useTranslations } from 'next-intl'
 
 import MappingOrderButtons from './MappingOrderButtons'
@@ -45,6 +47,7 @@ import {
  * - Le mot de passe bind est chiffré en base de données
  */
 export default function LdapConfigTab() {
+  const national = useNationalMode() // MOAVI: 국가용 모드
   const t = useTranslations()
   const en = useLocale() === 'en'
   const [config, setConfig] = useState({
@@ -265,13 +268,13 @@ export default function LdapConfigTab() {
             value={config.bind_password} onChange={set('bind_password')} disabled={off} autoComplete='new-password' />
           <TextRow label={t('ldap.baseDn')} help={t('ldap.baseDnHelper')} placeholder={t('ldap.baseDnPlaceholder')}
             value={config.base_dn} onChange={set('base_dn')} disabled={off} />
-          <SwitchRow label={t('ldap.tlsInsecure')} checked={config.tls_insecure} onChange={set('tls_insecure')} disabled={off} />
+          {!national && <SwitchRow label={t('ldap.tlsInsecure')} checked={config.tls_insecure} onChange={set('tls_insecure')} disabled={off} />}
           {/* CA privée (#981) : sans elle, un LDAPS signé en interne n'était
               joignable qu'en désactivant la vérification du certificat. Le champ
               disparaît quand cette vérification est coupée, puisque la CA ne
               servirait alors à rien. La valeur saisie reste en mémoire et est
               réaffichée dès que l'interrupteur repasse à off. */}
-          {!config.tls_insecure && (
+          {(national || !config.tls_insecure) && (
             <TextRow label={t('ldap.caCert')} help={t('ldap.caCertHelper')} placeholder={t('ldap.caCertPlaceholder')} multiline mono
               value={config.ca_cert || ''} onChange={set('ca_cert')} disabled={off} />
           )}
