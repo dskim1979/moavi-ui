@@ -15,7 +15,7 @@ MOAVI 에는 Community, Standard, Enterprise 세 가지 판이 있습니다. Com
 | 경보·통지(메일·채널)·인시던트 | | ✓ | ✓ |
 | 한국형 보고서 (공공기관 양식, 한글·워드·엑셀·PDF) | | ✓ | ✓ |
 | LDAP·SSO(OIDC) 로그인, 역할 기반 접근제어(RBAC) | | ✓ | ✓ |
-| 작업 센터, 변경 추적, CVE 취약점 검사 | | ✓ | ✓ |
+| 작업 센터, 변경 추적 | | ✓ | ✓ |
 | 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련 | | ✓ | ✓ |
 | 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·Citrix XenServer) | | ✓ | ✓ |
 | 다른 하이퍼바이저 → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |

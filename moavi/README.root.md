@@ -29,39 +29,46 @@ Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으
 ## ProxCenter 기반 (Based on ProxCenter)
 
 MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 커뮤니티판(AGPL-3.0)을 포크해 만들었습니다.
-오픈소스 ProxCenter 에 없는 아래 기능은 모두 **(주)매커스시스템즈가 새로 개발**했습니다 — 국내 고객 지원을 위한 한국형 제품입니다.
+화면의 뼈대와 많은 기능은 ProxCenter 에서 왔고, (주)매커스시스템즈가 국내 운영에 맞게 고치고 필요한 기능을 더했습니다.
 
-**자체 엔진(`moavi-engine`)으로 개발한 기능** — 별도 프로그램, 상용 라이선스
+**ProxCenter 에서 온 것** — 화면의 뼈대와 바탕 기능
+
+| 구분 | 기능 |
+|---|---|
+| 바탕 기능 | 다중 클러스터 인벤토리, 대시보드, 콘솔, 스토리지·Ceph, PBS 관리, 네트워크 토폴로지, 방화벽 규칙, 2단계 인증·로그인 잠금 |
+| 엔진이 있어야 동작하는 기능의 화면 | DRS·호스트 비우기, GPU 관리, 사이트 복구, 마이크로세그멘테이션, sFlow 트래픽 분석, 방화벽 로그 전달, 경보·통지, 변경 추적, 롤링 업데이트, 백업 복원 훈련, 보고서, AI 도우미, LDAP 로그인 |
+
+위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. MOAVI 는 원제작자의 비공개 백엔드(orchestrator)를 쓰지 않고, 매커스 엔진(`moavi-engine`, 상용 라이선스)이 그 자리에서 처리합니다.
+
+**매커스가 고치거나 늘린 것**
+
+| 영역 | 내용 |
+|---|---|
+| 한국어 | 한국어 기본 화면, 번역 다듬기, 한국어 경보·메일 |
+| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 같은 인벤토리에서 — 호스트·VM 사용량, 전원·스냅샷, vCenter 경보, 이관·복제 현황 |
+| GPU | vGPU 호스트 준비(점검·자동 설정) |
+| 스토리지·백업 | SAN 공유 스토리지 마법사, 노드 디스크 수명·SMART 감시, 백업 콘솔 |
+| 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인 |
+| 관리 서버 이중화 | 2대 액티브-스탠바이 구성 — DB 실시간 복제·가상 IP·자동 전환 |
+| 설치 | HTTPS 프록시까지 구성하는 한 줄 설치, 격리망(오프라인) 설치 묶음 |
+
+**매커스가 추가한 것**
 
 | 영역 | 기능 |
 |---|---|
-| 자원 최적화 | DRS 자동 부하 분산·규칙(선호도·반선호도), 호스트 비우기(유지보수 모드), GPU 관리(패스스루·vGPU 할당, vGPU 호스트 준비, GPU 부하 측정) |
-| 재해 복구 | 사이트 복구(SRM) — 클러스터 간 복제, 시험·실제 장애 조치, 역복제, 복제 스냅숏 관리 |
-| 네트워크 보안 | 마이크로세그멘테이션(관찰·차단·제안, 나가는 방향 제어, IP 필터, 여러 클러스터 공유 정책), sFlow 트래픽 분석, 방화벽 로그 전달기 |
-| 운영 | 경보·통지(메일·채널)·인시던트, 변경 추적, CVE 취약점 검사, 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련, LDAP 로그인 |
-| 보고 | 한국형 보고서 — 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀·PDF |
-| 자원 분석 | 자원 사용 분석·하드웨어 사이징 보고서 — VM·노드 CPU·메모리·디스크·네트워크 1분 단위 실측(IOPS 5분), 최대 부하 시점과 원인 VM, p95·p99, 필요한 CPU·메모리·노드 수(N+1) |
-| AI | AI 운영 도우미, AI 정기 점검, MOAVI MCP 서버·토큰, 외부 MCP 연동, 승인형 VM 배포(AI·MCP 요청, 노드 자동 추천) |
-| 라이선스 | 오프라인 라이선스(설치·클러스터에 묶음, 인터넷 없이 활성화), 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
+| 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등), UPS(SNMP), VM 상태 점검(예기치 않은 종료 감지) |
+| 한국형 보고서 | 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀 내려받기 |
+| 사이징 보고서 | VM·노드 1분 단위 실측(IOPS 5분), 최대 부하 시점과 원인 VM, 필요한 CPU·메모리·노드 수(N+1) |
+| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 테스트 VM·예약 DR 훈련·운영으로 전환 |
+| AI·외부 연동 | MOAVI MCP 서버, 외부 MCP 연동, AI 정기 점검, Pure Storage(FlashArray·FlashBlade) 연동 |
+| 운영 편의 | 지원 번들, 사이드바 메뉴 숨김 |
+| 라이선스 | 인터넷 없이 활성화하는 오프라인 라이선스, 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
 
-**화면(AGPL)에 더한 기능** — 이 저장소에 소스 공개 (판이 정해진 기능은 아래 [판 비교](#판에디션-비교), 나머지는 모든 판 무료)
-
-| 영역 | 기능 |
-|---|---|
-| 한국어 | 한국어 기본 화면, 긴 문구 정리, 한국어 경보·메일 |
-| 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등) 상태, UPS(SNMP), 노드 디스크 수명·SMART, VM 상태 점검(예기치 않은 종료 감지) |
-| 스토리지 | SAN 공유 스토리지 마법사, Pure Storage(FlashArray·FlashBlade) 연동 |
-| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 통합 인벤토리(호스트·VM 사용량, 전원·스냅샷, vCenter 경보), 이관·복제 현황 |
-| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 장애 시 켜기·이관으로 전환, 사이트 복구의 복제 작업·테스트 VM·예약 DR 훈련·운영으로 전환, 대시보드 위젯 |
-| 관리 서버 이중화 | 2대 액티브-스탠바이 — DB 실시간 복제·가상 IP·자동 전환 (설정 > 플랫폼, `install/ha`) |
-| 백업 | 백업 콘솔(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 미리 읽기 |
-| 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, HTTPS 기본 |
-| 운영 편의 | 대시보드 부하·Ceph 이력, 지원 번들, 사이드바 메뉴 숨김, 릴리스 이력·업데이트 알림 |
-| 설치 | 한 줄 설치, 격리망(오프라인) 설치 묶음, HTTPS 프록시 자동 구성 |
+구분은 ProxCenter v1.5.1 공개 소스와 비교한 것입니다. ProxCenter 는 별도 제품으로 계속 바뀌므로 최신 기능은 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 에서 확인하세요.
 
 - 원래 ProxCenter 커뮤니티판에 있던 기능은 모두 무료 그대로입니다.
 - 자세히: [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md)
-- 화면 캡처: [매커스가 만든 기능 화면으로 보기](moavi/docs/about-moavi.md#화면으로-보기)
+- 화면 캡처: [주요 기능 화면으로 보기](moavi/docs/about-moavi.md#화면으로-보기)
 
 ## 주요 기능
 
@@ -104,7 +111,7 @@ MOAVI 에는 세 가지 판이 있습니다. Community 는 무료이고, Standar
 | 경보·통지(메일·채널)·인시던트 | | ✓ | ✓ |
 | 한국형 보고서 (공공기관 양식, 한글·워드·엑셀·PDF) | | ✓ | ✓ |
 | LDAP·SSO(OIDC) 로그인, 역할 기반 접근제어(RBAC) | | ✓ | ✓ |
-| 작업 센터, 변경 추적, CVE 취약점 검사 | | ✓ | ✓ |
+| 작업 센터, 변경 추적 | | ✓ | ✓ |
 | 롤링 업데이트(Proxmox VE·PBS), 백업 복원 훈련 | | ✓ | ✓ |
 | 다른 하이퍼바이저 통합 관리 (VMware·Hyper-V·Nutanix·Citrix XenServer) | | ✓ | ✓ |
 | VMware·Hyper-V·Nutanix·Citrix XenServer → Proxmox 이관, 클러스터 간 이관 | | ✓ | ✓ |
@@ -280,7 +287,7 @@ npx vitest run            # 테스트
 | 문서 | 내용 |
 |---|---|
 | [MOAVI 사용자 매뉴얼](moavi/docs/index.md) | 설치·첫 설정·판과 라이선스·화면별 사용법·문제 해결 |
-| [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 자체 개발 기능, 구성과 라이선스 |
+| [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 원본에서 온 기능과 더한 기능, 구성과 라이선스 |
 | [설치 안내](install/README.md) | 설치·업그레이드·HTTPS·프록시·격리망 |
 | [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md) | 서버 사양, 인바운드·아웃바운드 포트 |
 | [하드웨어 상태 모니터링](moavi/docs/hardware-monitoring.md) | BMC Redfish 지원 장비(제조사별 조건)·등록·위젯·감시·알림 메일·보안 |
