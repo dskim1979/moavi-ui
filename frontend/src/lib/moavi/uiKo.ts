@@ -147,6 +147,7 @@ export const UI_KO: Record<string, string> = {
   'Cancel': '취소',
   'Default': '기본',
   'VM Watch': 'VM 관제',   // 대시보드 프리셋 (components/dashboard/types.ts)
+  'Map Center': '지도 중심',   // 대시보드 프리셋 (위와 같음)
   'None': '없음',
   'Other': '기타',
   'Stop': '정지',

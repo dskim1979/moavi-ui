@@ -16,6 +16,7 @@ import {
 
 import { WIDGET_REGISTRY, WIDGET_CATEGORIES, getWidgetsByCategory, isWidgetVisibleForScope } from './widgetRegistry'
 import { computeReclaimedRows, yShiftFor } from './layoutReclaim'
+import { createSaveQueue, dropWidget } from './layoutDrop' // MOAVI: 놓은 자리 지키기·차례로 저장
 import { DEFAULT_LAYOUT, PRESET_LAYOUTS } from './types'
 import { CardsSkeleton } from '@/components/skeletons'
 import { useWidgetVisibility } from '@/hooks/useWidgetVisibility'
@@ -29,9 +30,9 @@ const ROW_HEIGHT = 40
 const MARGIN = [6, 4]
 
 // react-grid-layout v2 configures compaction through a compactor object; the
-// v1 compactType/preventCollision props are silently ignored. Free placement:
-// no compaction, no overlap, dropping onto an occupied spot is refused.
-const FREE_PLACEMENT_COMPACTOR = getCompactor(null, false, true)
+// v1 compactType/preventCollision props are silently ignored.
+// MOAVI: 끄는 동안에는 겹쳐 두고, 놓을 때 dropWidget 이 걸리는 위젯을 비켜 줌
+const FREE_PLACEMENT_COMPACTOR = getCompactor(null, true)
 
 const TIME_RANGES = [
   { value: 'hour', label: '1h' },
@@ -499,24 +500,40 @@ return 'hour'
     init()
   }, [loadDashboard, refreshDashboardList])
 
-  // Sauvegarder le layout via l'API
-  const saveLayout = useCallback(async (newLayout) => {
-    setLayout(newLayout)
-    setSaving(true)
+  // MOAVI: 저장은 차례로 하나씩 (늦게 끝난 옛 저장이 새 배치를 덮어쓰지 않게)
+  const saveQueue = useRef(null)
 
-    try {
+  if (saveQueue.current == null) {
+    saveQueue.current = createSaveQueue(async (name, widgets) => {
       const res = await fetch('/api/v1/dashboard/layout', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: currentDashboard, widgets: newLayout })
+        body: JSON.stringify({ name, widgets })
       })
 
       if (!res.ok) throw new Error('Failed to save')
+    })
+  }
+
+  // Sauvegarder le layout via l'API
+  const savesInFlight = useRef(0)
+
+  const saveLayout = useCallback(async (newLayout) => {
+    setLayout(newLayout)
+    savesInFlight.current++
+    setSaving(true)
+
+    try {
+      await saveQueue.current(currentDashboard, newLayout)
+
+      return true
     } catch (e) {
       console.error('Failed to save layout:', e)
       setSnackbar({ open: true, message: t('dashboard.saveError'), severity: 'error' })
+
+      return false
     } finally {
-      setSaving(false)
+      if (--savesInFlight.current === 0) setSaving(false)
     }
   }, [t, currentDashboard])
 
@@ -549,7 +566,7 @@ return hidden
     .filter(w => isWidgetVisibleForScope(w.type, { hasInfraScope, hiddenWidgets }))
 
   // View mode only: close the rows freed by hidden widgets (display-time shift,
-  // never saved: handleLayoutChange is a no-op outside edit mode).
+  // never saved: handleWidgetDrop is a no-op outside edit mode).
   const visibleIds = new Set(visibleLayout.map(w => w.id))
   const reclaimedRows = editMode
     ? []
@@ -578,29 +595,14 @@ return {
     }
   })
 
-  // Handler pour les changements de layout (drag/resize)
-  const handleLayoutChange = useCallback((newGridLayout) => {
-    if (!editMode) return
+  // MOAVI: 위젯을 놓거나 크기를 바꾼 뒤 한 번 (drag/resize)
+  const handleWidgetDrop = (_grid, _old, item) => {
+    if (!editMode || !item) return
 
-    // Mettre à jour notre layout avec les nouvelles positions
-    const updatedLayout = layout.map(widget => {
-      const gridItem = newGridLayout.find(g => g.i === widget.id)
+    const next = dropWidget(layout, item, visibleIds)
 
-      if (gridItem) {
-        return {
-          ...widget,
-          x: gridItem.x,
-          y: gridItem.y,
-          w: gridItem.w,
-          h: gridItem.h,
-        }
-      }
-
-      return widget
-    })
-
-    saveLayout(updatedLayout)
-  }, [editMode, layout, saveLayout])
+    if (next !== layout) saveLayout(next)
+  }
 
   // Ajouter un widget
   const handleAddWidget = (type) => {
@@ -656,18 +658,13 @@ return {
     setLayoutMenuAnchor(null)
   }
 
-  // Reset layout
+  // Reset layout — MOAVI: 지금 대시보드를 처음 배치로 (이름·다른 대시보드는 그대로)
   const handleResetLayout = async () => {
-    try {
-      await fetch(`/api/v1/dashboard/layout?name=${encodeURIComponent(currentDashboard)}`, { method: 'DELETE' })
-      await refreshDashboardList()
-      await loadDashboard()
-      setSnackbar({ open: true, message: t('dashboard.layoutReset'), severity: 'success' })
-    } catch (e) {
-      console.error('Failed to reset layout:', e)
-    }
-
     setLayoutMenuAnchor(null)
+
+    if (await saveLayout(DEFAULT_LAYOUT.map(w => ({ ...w, id: generateId() })))) {
+      setSnackbar({ open: true, message: t('dashboard.layoutReset'), severity: 'success' })
+    }
   }
 
   // Multi-dashboard: switch
@@ -1111,7 +1108,8 @@ return () => document.removeEventListener('fullscreenchange', handler)
             isDraggable={editMode}
             isResizable={editMode}
             draggableHandle=".widget-drag-handle"
-            onLayoutChange={(currentLayout, allLayouts) => handleLayoutChange(allLayouts.lg || currentLayout)}
+            onDragStop={handleWidgetDrop}
+            onResizeStop={handleWidgetDrop}
             useCSSTransforms={true}
             compactor={FREE_PLACEMENT_COMPACTOR}
           >
