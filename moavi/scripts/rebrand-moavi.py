@@ -208,7 +208,7 @@ MOAVI 화면(moavi-frontend)은 오픈소스 ProxCenter(https://github.com/admin
 - 수정·추가한 부분(한국어화, MOAVI 화면 등): Copyright (c) 2026 (주)매커스시스템즈 — 변경 내용은 moavi/docs/about-moavi.md
 - 소스: https://github.com/dskim1979/moavi-ui
 
-MOAVI 엔진(moavi-engine)은 매커스가 자체 개발한 별도 프로그램(ProxCenter 코드 없음)으로, 상용 라이선스와 [EULA.md](EULA.md) 를 따릅니다.
+MOAVI 엔진(moavi-engine)은 매커스가 자체 개발한 별도 프로그램으로, 상용 라이선스와 [EULA.md](EULA.md) 를 따릅니다.
 
 ## 오픈소스 구성요소
 
