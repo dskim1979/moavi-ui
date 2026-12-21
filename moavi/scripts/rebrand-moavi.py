@@ -2291,6 +2291,110 @@ patch(FE / "src/components/dashboard/WidgetGrid.jsx", [
     (r"            \{preset\.name\}\n", "            {mt(preset.name)}{/* MOAVI: 프리셋 이름 한국어 표시 */}\n", "{mt(preset.name)}"),
     (r"message: t\('dashboard\.layoutApplied', \{ name: preset\.name \}\)", "message: t('dashboard.layoutApplied', { name: mt(preset.name) })", "name: mt(preset.name)"),
 ])
+# 대시보드 프리셋 '지도 중심' — 데이터센터 지도를 가운데 크게, 양옆 알림·클러스터·Ceph·백업, 아래 VM·하드웨어 상태
+_MOAVI_MAP_CENTER = """  // MOAVI: 지도 중심 — 데이터센터 지도를 가운데 크게, 양옆 알림·클러스터 자원·Ceph·백업, 아래 VM·하드웨어 상태
+  'moavi-map-center': {
+    id: 'moavi-map-center',
+    name: 'Map Center',
+    widgets: [
+      { id: 'kpi-1', type: 'kpi-clusters', x: 0, y: 0, w: 3, h: 3 },
+      { id: 'kpi-2', type: 'kpi-vms', x: 3, y: 0, w: 3, h: 3 },
+      { id: 'kpi-3', type: 'kpi-alerts', x: 6, y: 0, w: 3, h: 3 },
+      { id: 'kpi-4', type: 'kpi-backups', x: 9, y: 0, w: 3, h: 3 },
+      { id: 'alerts-1', type: 'alerts-list', x: 0, y: 3, w: 3, h: 8 },
+      { id: 'clusters-g', type: 'clusters-gauges', x: 0, y: 11, w: 3, h: 7 },
+      { id: 'map-1', type: 'moavi-map', x: 3, y: 3, w: 6, h: 15 },
+      { id: 'ceph-1', type: 'ceph-status', x: 9, y: 3, w: 3, h: 8 },
+      { id: 'pbs-1', type: 'pbs-overview', x: 9, y: 11, w: 3, h: 7 },
+      { id: 'vmh-1', type: 'moavi-vm-health', x: 0, y: 18, w: 7, h: 9 },
+      { id: 'hw-1', type: 'moavi-hardware', x: 7, y: 18, w: 5, h: 9 },
+    ],
+  },
+"""
+patch(_types, [
+    (r"export const PRESET_LAYOUTS: Record<string, DashboardLayout> = \{\n", lambda m: m.group(0) + _MOAVI_MAP_CENTER, "'moavi-map-center': {"),
+])
+# 위젯 놓기·저장 (overlay components/dashboard/layoutDrop.js)
+#  ① 다른 위젯이 있는 자리에 놓으면 말없이 되돌아가던 것 → 놓은 자리에 들어가고 걸리는 위젯이 비켜 줌
+#  ② 격자 폭이 1200px 보다 좁으면 옮기기 전 배치(allLayouts.lg)를 저장하던 것 → 놓은 위젯의 새 자리로 저장
+#  ③ 끌기 한 번에 같은 저장이 여러 번 나가고 순서가 뒤바뀔 수 있던 것 → 놓을 때 한 번, 차례로
+#  ④ 초기화가 서버에서 거절되는데(Default 는 지울 수 없음) 됐다고 나오던 것 → 기본 배치를 저장
+patch(FE / "src/components/dashboard/WidgetGrid.jsx", [
+    (r"(import \{ computeReclaimedRows, yShiftFor \} from './layoutReclaim'\n)",
+     r"\1import { createSaveQueue, dropWidget } from './layoutDrop' // MOAVI: 놓은 자리 지키기·차례로 저장" + "\n",
+     "from './layoutDrop'"),
+    (r"// react-grid-layout v2 configures compaction[\s\S]*?const FREE_PLACEMENT_COMPACTOR = getCompactor\(null, false, true\)\n",
+     "// react-grid-layout v2 configures compaction through a compactor object; the\n"
+     "// v1 compactType/preventCollision props are silently ignored.\n"
+     "// MOAVI: 끄는 동안에는 겹쳐 두고, 놓을 때 dropWidget 이 걸리는 위젯을 비켜 줌\n"
+     "const FREE_PLACEMENT_COMPACTOR = getCompactor(null, true)\n",
+     "getCompactor(null, true)"),
+    (r"  // Sauvegarder le layout via l'API\n  const saveLayout = [\s\S]*?\n  \}, \[t, currentDashboard\]\)\n",
+     lambda m: """  // MOAVI: 저장은 차례로 하나씩 (늦게 끝난 옛 저장이 새 배치를 덮어쓰지 않게)
+  const saveQueue = useRef(null)
+
+  if (saveQueue.current == null) {
+    saveQueue.current = createSaveQueue(async (name, widgets) => {
+      const res = await fetch('/api/v1/dashboard/layout', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, widgets })
+      })
+
+      if (!res.ok) throw new Error('Failed to save')
+    })
+  }
+
+  // Sauvegarder le layout via l'API
+  const savesInFlight = useRef(0)
+
+  const saveLayout = useCallback(async (newLayout) => {
+    setLayout(newLayout)
+    savesInFlight.current++
+    setSaving(true)
+
+    try {
+      await saveQueue.current(currentDashboard, newLayout)
+
+      return true
+    } catch (e) {
+      console.error('Failed to save layout:', e)
+      setSnackbar({ open: true, message: t('dashboard.saveError'), severity: 'error' })
+
+      return false
+    } finally {
+      if (--savesInFlight.current === 0) setSaving(false)
+    }
+  }, [t, currentDashboard])
+""",
+     "const saveQueue = useRef(null)"),
+    (r"never saved: handleLayoutChange is a no-op outside edit mode", "never saved: handleWidgetDrop is a no-op outside edit mode", "handleWidgetDrop is a no-op"),
+    (r"  // Handler pour les changements de layout \(drag/resize\)\n  const handleLayoutChange = [\s\S]*?\n  \}, \[editMode, layout, saveLayout\]\)\n",
+     lambda m: """  // MOAVI: 위젯을 놓거나 크기를 바꾼 뒤 한 번 (drag/resize)
+  const handleWidgetDrop = (_grid, _old, item) => {
+    if (!editMode || !item) return
+
+    const next = dropWidget(layout, item, visibleIds)
+
+    if (next !== layout) saveLayout(next)
+  }
+""",
+     "const handleWidgetDrop ="),
+    (r"onLayoutChange=\{\(currentLayout, allLayouts\) => handleLayoutChange\(allLayouts\.lg \|\| currentLayout\)\}",
+     "onDragStop={handleWidgetDrop}\n            onResizeStop={handleWidgetDrop}",
+     "onDragStop={handleWidgetDrop}"),
+    (r"  // Reset layout\n  const handleResetLayout = async \(\) => \{[\s\S]*?\n    setLayoutMenuAnchor\(null\)\n  \}\n",
+     lambda m: """  // Reset layout — MOAVI: 지금 대시보드를 처음 배치로 (이름·다른 대시보드는 그대로)
+  const handleResetLayout = async () => {
+    setLayoutMenuAnchor(null)
+
+    if (await saveLayout(DEFAULT_LAYOUT.map(w => ({ ...w, id: generateId() })))) {
+      setSnackbar({ open: true, message: t('dashboard.layoutReset'), severity: 'success' })
+    }
+  }
+""",
+     "이름·다른 대시보드는 그대로"),
+])
 patch(FE / "src/app/api/v1/dashboard/layout/route.ts", [
     (r"const defaultWidgets = tenant\?\.operatingModel === 'msp' \? DEFAULT_LAYOUT : \[\]",
      "const defaultWidgets = tenant?.operatingModel === 'msp' || tenantId === 'default' ? DEFAULT_LAYOUT : [] // MOAVI: provider 도 처음부터 MOAVI 기본 배치",

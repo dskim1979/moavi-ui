@@ -1,4 +1,4 @@
-// MOAVI 대시보드 프리셋 'VM 관제' — 등록된 위젯만, 12칸 안, 겹침 없음, 최소·최대 크기 지킴
+// MOAVI 대시보드 프리셋 'VM 관제'·'지도 중심' — 등록된 위젯만, 12칸 안, 겹침 없음, 최소·최대 크기 지킴
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/dashboard/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { describe, expect, it, vi } from 'vitest'
@@ -18,9 +18,15 @@ describe("preset 'moavi-vm-watch'", () => {
     expect(preset.widgets.map(w => w.type)).toEqual(expect.arrayContaining(['alerts-list', 'moavi-hardware', 'pbs-overview', 'clusters-gauges', 'ceph-status']))
   })
 
-  it('uses registered widgets within their size limits, inside 12 columns, without overlap', () => {
+  it("'moavi-map-center' puts the map in the middle, larger than its neighbours", () => {
+    const map = PRESET_LAYOUTS['moavi-map-center']
+    expect(map?.name).toBe('Map Center')
+    expect(map.widgets.find(w => w.type === 'moavi-map')).toMatchObject({ x: 3, w: 6, h: 15 })
+  })
+
+  it.each(['moavi-vm-watch', 'moavi-map-center'])('%s uses registered widgets within their size limits, inside 12 columns, without overlap', id => {
     const cells = new Set<string>()
-    for (const w of preset.widgets) {
+    for (const w of PRESET_LAYOUTS[id].widgets) {
       const def = (WIDGET_REGISTRY as any)[w.type]
       expect(def, w.type).toBeTruthy()
       expect(w.x + w.w).toBeLessThanOrEqual(12)

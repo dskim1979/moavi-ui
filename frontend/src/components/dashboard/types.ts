@@ -68,6 +68,24 @@ export const DEFAULT_LAYOUT: WidgetConfig[] = [
 
 // Layouts prédéfinis (ROW_HEIGHT=40)
 export const PRESET_LAYOUTS: Record<string, DashboardLayout> = {
+  // MOAVI: 지도 중심 — 데이터센터 지도를 가운데 크게, 양옆 알림·클러스터 자원·Ceph·백업, 아래 VM·하드웨어 상태
+  'moavi-map-center': {
+    id: 'moavi-map-center',
+    name: 'Map Center',
+    widgets: [
+      { id: 'kpi-1', type: 'kpi-clusters', x: 0, y: 0, w: 3, h: 3 },
+      { id: 'kpi-2', type: 'kpi-vms', x: 3, y: 0, w: 3, h: 3 },
+      { id: 'kpi-3', type: 'kpi-alerts', x: 6, y: 0, w: 3, h: 3 },
+      { id: 'kpi-4', type: 'kpi-backups', x: 9, y: 0, w: 3, h: 3 },
+      { id: 'alerts-1', type: 'alerts-list', x: 0, y: 3, w: 3, h: 8 },
+      { id: 'clusters-g', type: 'clusters-gauges', x: 0, y: 11, w: 3, h: 7 },
+      { id: 'map-1', type: 'moavi-map', x: 3, y: 3, w: 6, h: 15 },
+      { id: 'ceph-1', type: 'ceph-status', x: 9, y: 3, w: 3, h: 8 },
+      { id: 'pbs-1', type: 'pbs-overview', x: 9, y: 11, w: 3, h: 7 },
+      { id: 'vmh-1', type: 'moavi-vm-health', x: 0, y: 18, w: 7, h: 9 },
+      { id: 'hw-1', type: 'moavi-hardware', x: 7, y: 18, w: 5, h: 9 },
+    ],
+  },
   // MOAVI: VM 관제 — VM 상태 현황(관제판)을 가운데 크게, 오른쪽 알림·하드웨어·백업, 아래 클러스터 자원·Ceph (상황실 모니터)
   'moavi-vm-watch': {
     id: 'moavi-vm-watch',
