@@ -31,7 +31,7 @@ Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으
 MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 커뮤니티판(AGPL-3.0)을 포크해 만들었습니다.
 오픈소스 ProxCenter 에 없는 아래 기능은 모두 **(주)매커스시스템즈가 새로 개발**했습니다 — 국내 고객 지원을 위한 한국형 제품입니다.
 
-**자체 엔진(`moavi-engine`)으로 개발한 기능** — ProxCenter 코드를 쓰지 않음, 상용 라이선스
+**자체 엔진(`moavi-engine`)으로 개발한 기능** — 별도 프로그램, 상용 라이선스
 
 | 영역 | 기능 |
 |---|---|
@@ -300,7 +300,7 @@ npx vitest run            # 테스트
 ## 라이선스 및 고지
 
 - **화면(moavi-frontend)**: 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui)를 포크해 (주)매커스시스템즈가 수정한 것으로, [GNU AGPL-3.0](LICENSE)을 따릅니다. 소스: https://github.com/dskim1979/moavi-ui
-- **엔진(moavi-engine)**: (주)매커스시스템즈가 자체 개발한 상용 소프트웨어(ProxCenter 코드 없음)로, [사용권 계약(EULA)](EULA.md)을 따릅니다.
+- **엔진(moavi-engine)**: (주)매커스시스템즈가 자체 개발한 별도 상용 소프트웨어로, [사용권 계약(EULA)](EULA.md)을 따릅니다.
 - "MOAVI", "모아비" 및 관련 로고는 (주)매커스시스템즈의 상표입니다.
 - 포함된 오픈소스 구성요소(spice-html5, noVNC, xterm.js, Pure Storage Fusion MCP Server 등)는 각 라이선스를 따르며, 고지는 [NOTICE.md](NOTICE.md)를 참고하세요.
 - MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없으며, Proxmox 는 해당 회사의 상표입니다.

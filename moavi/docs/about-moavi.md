@@ -22,7 +22,7 @@
 | 구성 | 출처 | 라이선스 | 공개 |
 |---|---|---|---|
 | 화면(`moavi-frontend`) | ProxCenter 커뮤니티판을 포크해 매커스가 수정 | **AGPL-3.0** | github.com/dskim1979/moavi-ui |
-| 엔진(`moavi-engine`) | **매커스가 새로 개발** — ProxCenter 코드를 쓰지 않음 | 매커스 상용 라이선스 | 비공개 |
+| 엔진(`moavi-engine`) | **매커스가 자체 개발한 별도 프로그램** | 매커스 상용 라이선스 | 비공개 |
 
 - 화면은 원저작자 고지를 유지하고 AGPL-3.0 으로 공개합니다 ("Based on ProxCenter").
 - 엔진은 화면과 HTTP API(원래 orchestrator 자리)로만 연결되는 별도 프로그램입니다.
@@ -30,7 +30,7 @@
 
 ## 매커스가 새로 개발한 기능
 
-**자체 엔진(`moavi-engine`)으로 개발한 기능** — ProxCenter 코드를 쓰지 않음, 상용 라이선스
+**자체 엔진(`moavi-engine`)으로 개발한 기능** — 별도 프로그램, 상용 라이선스
 
 | 영역 | 기능 |
 |---|---|
