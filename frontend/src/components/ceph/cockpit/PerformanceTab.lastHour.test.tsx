@@ -56,7 +56,7 @@ const hist = (time: number) => ({
 function propsOf(enterprise: boolean, range: CockpitTabProps['url']['range'] = 'live'): CockpitTabProps {
   return {
     conn: 'c1',
-    live: { live: null, buffer: [liveOf(1_700_000_000_000)], error: null, lastOkAt: 1, absent: false, stale: false, refresh: vi.fn() },
+    live: { live: null, buffer: [liveOf(1_700_000_000_000)], error: null, lastOkAt: 1, absent: false, stale: false, transient: false, refresh: vi.fn() },
     inventory: { inventory: { hasCeph: true, osds: { total: 0, list: [] } } as unknown as CephInventory, absent: false, error: null, lastOkAt: 1, stale: false, reload: vi.fn() },
     url: { conn: 'c1', tab: 'perf', item: null, filter: 'all', range, hosts: 'all', map: null, set: vi.fn() },
     enterprise,

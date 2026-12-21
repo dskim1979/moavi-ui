@@ -12,17 +12,21 @@ import { fetchCockpitShaped, isNotFound } from './cockpitFetch'
 export const LIVE_INTERVAL_MS = 5000
 export const LIVE_BUFFER_SIZE = 720
 export const LIVE_TIMEOUT_MS = 10_000
+/** MOAVI: failed reads in a row before the cluster is called unreachable (about 15 s). */
+export const LIVE_FAILURES_BEFORE_STALE = 3
 
 interface LiveState {
   conn: string | null
   live: CephLive | null
   buffer: CephLive[]
   error: Error | null
+  /** Failed reads in a row. */
+  failures: number
   lastOkAt: number | null
   absent: boolean
 }
 
-const EMPTY = (conn: string | null): LiveState => ({ conn, live: null, buffer: [], error: null, lastOkAt: null, absent: false })
+const EMPTY = (conn: string | null): LiveState => ({ conn, live: null, buffer: [], error: null, failures: 0, lastOkAt: null, absent: false })
 
 /**
  * Live Ceph a 5 s, en pause quand l'onglet est cache (0 appel). Tampon circulaire d'1 h.
@@ -68,7 +72,7 @@ export function useCephLive(conn: string | null, enabled: boolean) {
         setState(prev => {
           const base = prev.conn === conn ? prev : EMPTY(conn)
 
-          return { conn, live, buffer: [...base.buffer, live].slice(-LIVE_BUFFER_SIZE), error: null, lastOkAt: Date.now(), absent: false }
+          return { conn, live, buffer: [...base.buffer, live].slice(-LIVE_BUFFER_SIZE), error: null, failures: 0, lastOkAt: Date.now(), absent: false }
         })
       } catch (e) {
         if (!req.isCurrent()) return
@@ -76,8 +80,8 @@ export function useCephLive(conn: string | null, enabled: boolean) {
           const base = prev.conn === conn ? prev : EMPTY(conn)
 
           return isNotFound(e)
-            ? { ...base, error: null, absent: true }
-            : { ...base, error: e instanceof Error ? e : new Error(String(e)) }
+            ? { ...base, error: null, failures: 0, absent: true }
+            : { ...base, error: e instanceof Error ? e : new Error(String(e)), failures: base.failures + 1 }
         })
       } finally {
         clearTimeout(timer)
@@ -101,6 +105,8 @@ export function useCephLive(conn: string | null, enabled: boolean) {
     lastOkAt: cur.lastOkAt,
     absent: cur.absent,
     stale: cur.error !== null && cur.live !== null,
+    /** A blip: a good reading is on screen and too few reads failed since to call the cluster unreachable. */
+    transient: cur.error !== null && cur.live !== null && cur.failures < LIVE_FAILURES_BEFORE_STALE,
     refresh,
   }
 }

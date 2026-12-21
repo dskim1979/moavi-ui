@@ -141,6 +141,18 @@ export function isTransientDnsError(err: unknown): boolean {
   return e.code === "EAI_AGAIN" || e.cause?.code === "EAI_AGAIN"
 }
 
+/**
+ * MOAVI: the peer closed the connection under the request ("other side
+ * closed"). pveproxy drops an idle keep-alive socket on its own schedule, so a
+ * periodic read can pick a socket that is just being closed. Only the error's
+ * own code is read, never its message.
+ */
+export function isClosedSocketError(err: unknown): boolean {
+  if (!(err instanceof Error) || err instanceof PveApplicationError) return false
+  const e = err as any
+  return e.code === "UND_ERR_SOCKET" || e.cause?.code === "UND_ERR_SOCKET"
+}
+
 /** Waits before each retry of a request whose host name did not resolve. */
 const DNS_RETRY_DELAYS_MS = [1_000, 3_000]
 
@@ -399,6 +411,7 @@ export async function pveFetch<T>(
     // A host name that did not resolve is retried in place, each attempt on a
     // budget of its own: nothing was sent, so even a write cannot apply twice.
     let res: Awaited<ReturnType<typeof request>>
+    let closedRetried = false
     for (let attempt = 0; ; attempt++) {
       const timeoutSignal = AbortSignal.timeout(timeoutMs)
       const signal = callerSignal
@@ -414,6 +427,14 @@ export async function pveFetch<T>(
         })
         break
       } catch (err) {
+        // MOAVI: a read on a socket the node just closed is sent once more, on a
+        // fresh connection. Never a write: the node may already have applied it.
+        // Nor a liveness probe: a node that hangs up on it is not back yet.
+        if (!closedRetried && !probe && replaySafe && !callerSignal?.aborted && isClosedSocketError(err)) {
+          closedRetried = true
+          attempt--
+          continue
+        }
         const delay = DNS_RETRY_DELAYS_MS[attempt]
         if (delay === undefined || !isTransientDnsError(err)) throw err
         // No host or path in this line (log injection, CodeQL).
