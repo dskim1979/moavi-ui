@@ -4902,6 +4902,17 @@ for lang, idx in (("ko.json", 2), ("en.json", 3)):
     ])
 # ==== MOAVI-NATIONAL-6-END ====
 
+# ==== MOAVI-STANDALONE-MIGRATE ====
+# 단독 서버의 VM·컨테이너도 트리 오른쪽 클릭 메뉴에 마이그레이션 (upstream 은 클러스터만). 창은 크로스 마이그레이션으로 바로 열림 — 상세 화면 단추와 같게
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/components/TreeDialogs.tsx", [
+    (r"(\n +)contextMenu\?\.isCluster && !tenantLoading && isFullClusterView \? \(",
+     r"\1// MOAVI: 단독 서버도 다른 서버·클러스터로는 옮길 수 있어 메뉴를 보임\1!tenantLoading && isFullClusterView ? (",
+     "// MOAVI: 단독 서버도 다른"),
+    (r"(\n +)(vmType=\{migrateTarget\.type as 'qemu' \| 'lxc'\})",
+     r"\1\2\1isCluster={migrateTarget.isCluster}", "isCluster={migrateTarget.isCluster}"),
+])
+# ==== MOAVI-STANDALONE-MIGRATE-END ====
+
 # ==== MOAVI-BANNER ====
 # 컨테이너 시작 배너: upstream 은 package.json 버전(ProxCenter 1.5.1)과 「PXC」 글자를 찍음 → MOAVI 버전(태그 빌드 X.Y.Z, 그 밖엔 dev)과 MOAVI 글자
 #   · runner 단계에 APP_VERSION 을 MOAVI_APP_VERSION 으로 넘김 (빌드 단계의 NEXT_PUBLIC_APP_VERSION 은 화면용이라 runner 에 없음)
