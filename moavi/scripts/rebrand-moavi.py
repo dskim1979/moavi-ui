@@ -153,13 +153,17 @@ COMMENT = re.compile(r"^\s*(//|/\*|\*|\{/\*|#)")
 TEXT_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".json", ".html", ".yml"}
 
 
+# 출처를 적은 문구 — ProxCenter 가 만들어 배포하는 것(virt-v2v 빌드)이라 이름을 바꾸지 않음
+ORIGIN_KEEP = ('"virtV2vBackportOffer"',)
+
+
 def is_test(p: Path) -> bool:
     return "__tests__" in p.parts or ".test." in p.name or ".spec." in p.name
 
 
 def rebrand_text(path: Path):
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-    new = [ln if COMMENT.match(ln) else WORD.sub("MOAVI", ln) for ln in lines]
+    new = [ln if COMMENT.match(ln) or any(k in ln for k in ORIGIN_KEEP) else WORD.sub("MOAVI", ln) for ln in lines]
     if new != lines:
         path.write_text("".join(new), encoding="utf-8")
         changed.append(str(path.relative_to(ROOT)))
