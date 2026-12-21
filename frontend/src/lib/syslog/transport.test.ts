@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import tls from 'node:tls'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {} })) // MOAVI: 국가용 ③ 시험용
+vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {}, syslogRefusal: () => null })) // MOAVI: 국가용 ③ 시험용
 
 import { SyslogSender, frameMessage, sendOnce, tlsOptionsFor } from './transport'
 import type { SyslogDestination } from './types'

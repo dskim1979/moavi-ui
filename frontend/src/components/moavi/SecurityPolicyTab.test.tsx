@@ -15,6 +15,7 @@ vi.mock('@/hooks/useHardeningChecks', () => {
 })
 vi.mock('@/components/compliance/LoginLockoutsCard', () => ({ default: () => <div data-testid='lockouts-card' /> }))
 vi.mock('@/components/moavi/PeerTlsCard', () => ({ default: () => <div data-testid='peer-tls-card' /> }))
+vi.mock('@/components/moavi/NationalModeCard', () => ({ default: () => null })) // 따로 시험함 (NationalModeCard.test.tsx)
 
 import SecurityPolicyTab from './SecurityPolicyTab'
 import AccessControlTab from './AccessControlTab'

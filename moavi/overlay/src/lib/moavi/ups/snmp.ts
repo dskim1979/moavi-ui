@@ -7,6 +7,8 @@
 import dgram from "dgram"
 import crypto from "crypto"
 
+import { refusePlaintext } from "@/lib/moavi/national/mode"
+
 export const TAG = {
   INTEGER: 0x02, OCTET: 0x04, NULL: 0x05, OID: 0x06, SEQUENCE: 0x30,
   IPADDR: 0x40, COUNTER32: 0x41, GAUGE32: 0x42, TIMETICKS: 0x43, OPAQUE: 0x44, COUNTER64: 0x46,
@@ -144,6 +146,7 @@ export function decodeMessage(buf: Buffer): { community: string; pdu: number; re
 const ERR = ["noError", "tooBig", "noSuchName", "badValue", "readOnly", "genErr"]
 
 async function request(t: SnmpTarget, pdu: number, oids: string[]): Promise<Varbind[]> {
+  await refusePlaintext(`SNMP v2c ${t.host}`) // 국가용 모드: 커뮤니티 문자열이 평문으로 나감
   const timeoutMs = t.timeoutMs ?? 3000
   const tries = 1 + Math.max(0, t.retries ?? 1)
   const family = t.host.includes(":") ? "udp6" : "udp4"

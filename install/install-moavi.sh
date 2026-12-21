@@ -120,6 +120,7 @@ show_usage() {
   --domain <이름>        접속 주소로 쓸 도메인 (기본: 서버 IP)
   --cert <파일> --key <파일>  HTTPS 인증서·개인키 (기본: 자체 서명 인증서 자동 생성)
   --rollback [폴더]      업그레이드 전 상태로 수동 복구 (설정·이미지·DB·볼륨, 기본은 가장 최근 백업)
+  --national             국가용 모드를 켠 채로 설치 (암호화되지 않은 통신을 모두 막음, 끄기: sudo moavi-keys national off)
   --uninstall            제품 제거 — 컨테이너·데이터(DB 포함)를 지우고 키·.env·인증서 키는 덮어써 지움 (되돌릴 수 없음)
   --offline <번들>       격리망(인터넷 없음) 설치 — make-offline-bundle.sh 로 만든 번들(.tar 또는 풀어 둔 폴더)
                          예: sudo bash install-moavi.sh --offline moavi-offline-1.0.1.tar
@@ -139,6 +140,7 @@ STORED_TOKEN=""               # 업그레이드: .env 에 남아 있던 예전 �
 MOAVI_VERSION="$MOAVI_VERSION_DEFAULT"
 VERSION_GIVEN=false           # 업그레이드에서 --version 이 없으면 설치된 버전(.env) 유지
 UPGRADE_MODE=false
+NATIONAL=false                # 국가용 모드로 설치 (기본 꺼짐)
 HTTPS=true                    # 관리 접속은 항상 HTTPS (국가용 3.1.2 — HTTP 운영 선택지 없음)
 DOMAIN=""
 CERT_FILE=""
@@ -160,6 +162,7 @@ while [[ $# -gt 0 ]]; do
         --cert)        CERT_FILE="$2"; shift 2 ;;
         --key)         KEY_FILE="$2"; shift 2 ;;
         --offline)     OFFLINE_SRC="$2"; shift 2 ;;
+        --national)    NATIONAL=true; shift ;;
         --uninstall)   UNINSTALL=true; shift ;;
         --rollback)    ROLLBACK=true
                        if [ -n "${2:-}" ] && [ "${2#-}" = "$2" ]; then ROLLBACK_DIR=$2; shift; fi
@@ -1873,7 +1876,17 @@ main() {
     release_done
     [ "$UPGRADE_MODE" != "true" ] || upgrade_succeeded
     install_support_tool || log_warning "지원 번들 명령(moavi-support)을 설치하지 못했습니다"
-    install_keys_tool || log_warning "키 관리 명령(moavi-keys)을 설치하지 못했습니다"
+    if install_keys_tool; then
+        if [ "$NATIONAL" = "true" ]; then
+            /usr/local/bin/moavi-keys national on --yes >> "$LOG_FILE" 2>&1 || log_error "국가용 모드를 켜지 못했습니다 — 확인 후 'sudo moavi-keys national on' 을 실행하세요 (로그: $LOG_FILE)"
+            log_success "국가용 모드: 켜짐"
+        else
+            /usr/local/bin/moavi-keys national sync >> "$LOG_FILE" 2>&1 || log_warning "국가용 모드의 포트 설정을 확인하지 못했습니다: sudo moavi-keys national status"
+        fi
+    else
+        log_warning "키 관리 명령(moavi-keys)을 설치하지 못했습니다"
+        [ "$NATIONAL" != "true" ] || log_error "국가용 모드를 켜지 못했습니다 — moavi-keys 를 설치한 뒤 'sudo moavi-keys national on' 을 실행하세요"
+    fi
     install_ha_tool || log_warning "이중화 도구(moavi-ha)를 설치하지 못했습니다"
     rm -rf "$REL_DIR"
     print_summary

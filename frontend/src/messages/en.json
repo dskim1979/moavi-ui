@@ -6296,6 +6296,7 @@
       "moaviTlsPinRemove": "Server certificate pin removed",
       "moaviTlsCaAdd": "CA certificate registered",
       "moaviTlsCaRemove": "CA certificate removed",
+      "moaviNationalModeChanged": "National mode changed",
       "moaviCryptoFailure": "Cryptographic operation failed",
       "moaviKeyGenerationFailure": "Key generation failed",
       "moaviForwarderCheck": "Firewall log forwarder integrity check",

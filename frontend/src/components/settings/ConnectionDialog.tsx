@@ -59,6 +59,7 @@ import LogCollectionTab from './connection/LogCollectionTab'
 import { isZeroRateLimitValid, ZERO_RATE_LIMIT_MAX_MBPS } from '@/lib/migration/warm/zero-rate'
 import ZeroRateSlider from '@/components/migration/ZeroRateSlider'
 import CopyRateLimitField from '@/components/migration/CopyRateLimitField'
+import { useNationalMode } from '@/components/moavi/useNationalMode' // MOAVI: 국가용 모드
 import TlsTrustPrompt, { type TlsPrompt } from '@/components/moavi/TlsTrustPrompt' // MOAVI: 국가용 ③
 import { DEFAULT_INTEGRITY_SETTINGS, INTEGRITY_REGION_COUNT_MAX, INTEGRITY_REGION_SIZE_MIB_MAX, estimateIntegritySecondsPerDisk, integritySettingsFromConnection } from '@/lib/migration/integrity-settings'
 import { MIGRATION_LIMIT_MAX, MIGRATION_PARALLEL_DEFAULT, MIGRATION_PER_NODE_DEFAULT, MIGRATION_PER_SOURCE_HOST_DEFAULT } from '@/lib/migration/migration-limits'
@@ -242,6 +243,7 @@ export default function ConnectionDialog({
   const [mspTenants, setMspTenants] = useState<{ id: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const national = useNationalMode() // MOAVI
   const [tlsPrompt, setTlsPrompt] = useState<TlsPrompt | null>(null) // MOAVI: 국가용 ③ 서버 인증서 확인
   const [showSshKey, setShowSshKey] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -983,7 +985,7 @@ export default function ConnectionDialog({
           />
         )}
 
-        <FormControlLabel
+        {!national && <FormControlLabel
           sx={{ mt: 2 }}
           control={
             <Switch
@@ -992,7 +994,7 @@ export default function ConnectionDialog({
             />
           }
           label={t('settings.ignoreTlsErrors')}
-        />
+        />}
 
         {!isExternalHypervisor && (
           <FormControlLabel

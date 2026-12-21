@@ -24,7 +24,16 @@ import net from "node:net"
 
 import { Agent, buildConnector, ProxyAgent, type Dispatcher } from "undici"
 
+import { isPlainExternalUrl, NationalModeError, nationalModeNow, PLAINTEXT_REFUSED } from "@/lib/moavi/national/mode" // MOAVI
+
 import { isPublicAddress, OidcUrlRefused, strictLookup } from "./oidcUrlGuard"
+
+// MOAVI: 국가용 모드 — http 주소, 계정이 평문으로 나가는 http 프록시는 쓰지 않음
+function refusePlainRoute(target: string | URL, route: OidcProxyRoute | null): void {
+  if (!nationalModeNow()) return
+  if (isPlainExternalUrl(target)) throw new NationalModeError(`${new URL(target).host}: ${PLAINTEXT_REFUSED}`)
+  if (route && route.url.startsWith("http:") && new URL(route.url).username) throw new NationalModeError(`${route.display}: ${PLAINTEXT_REFUSED}`)
+}
 
 export interface OidcProxySettings {
   proxyUrl?: string | null
@@ -289,6 +298,7 @@ export function oidcFetchDispatcher(
   opts: { strict?: boolean } = {},
 ): Dispatcher | undefined {
   const route = proxyFor(settings, target, env)
+  refusePlainRoute(target, route) // MOAVI
   if (opts.strict) {
     if (route) throw new OidcUrlRefused(PROXY_REFUSED_MESSAGE)
     return strictDispatcher()
@@ -325,6 +335,7 @@ export function oidcOpenidAgent(
   } catch {
     return false
   }
+  refusePlainRoute(issuerUrl, proxyFor(settings, issuerUrl, env)) // MOAVI
   if (opts.strict) {
     // Checked per URL: openid-client asks for an agent for each request.
     if (proxyFor(settings, issuerUrl, env)) throw new OidcUrlRefused(PROXY_REFUSED_MESSAGE)

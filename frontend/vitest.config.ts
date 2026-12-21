@@ -46,6 +46,7 @@ export default defineConfig({
           include: ['src/**/*.test.{ts,js}'],
           // Postgres globalSetup stays scoped to the node project only.
           globalSetup: ['./src/__tests__/setup/postgres.ts'],
+          setupFiles: ['./src/__tests__/setup/moavi-national.ts'], // MOAVI
           fileParallelism: false,
         },
       },
@@ -55,7 +56,7 @@ export default defineConfig({
           name: 'jsdom',
           environment: 'jsdom',
           include: ['src/**/*.test.tsx'],
-          setupFiles: ['./src/__tests__/setup/jsdom-setup.ts'],
+          setupFiles: ['./src/__tests__/setup/jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts'],
           // Vitest's 5s default is not a budget these tests were written
           // against, it is just the default — and under `--coverage` on a
           // loaded machine it starts failing whole files that pass in

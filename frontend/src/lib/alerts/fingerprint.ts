@@ -16,5 +16,9 @@ export function generateFingerprint(alert: {
 }): string {
   const data = `${alert.source}|${alert.severity || ''}|${alert.entityType || ''}|${alert.entityId || ''}|${alert.metric || ''}`
 
+  // MOAVI: 국가용 모드 (lib/moavi/national/mode.ts 의 상태)
+  const national = (globalThis as any).__moaviNational
+  if (national && national.known !== false) return crypto.createHash('sha256').update(data).digest('hex')
+
   return crypto.createHash('md5').update(data).digest('hex')
 }

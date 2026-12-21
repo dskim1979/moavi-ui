@@ -1,6 +1,7 @@
 import { isIP } from "node:net"
 
 import { prisma } from "@/lib/db/prisma"
+import { nationalMode } from "@/lib/moavi/national/mode" // MOAVI
 
 import type { ExporterFailure } from "./exporterFailure"
 
@@ -212,6 +213,7 @@ export function classifyExporterError(e: unknown): ExporterFailure {
 
 /** GET http://ip:port/metrics, 3 s, no redirect, body capped at 5 MB. Throws an ExporterError on any failure. */
 export async function fetchExporterMetrics(ip: string, port: number): Promise<string> {
+  if (await nationalMode()) throw new ExporterError("refused", "exporter is http only: not allowed in national mode") // MOAVI
   const host = isIP(ip) === 6 ? `[${ip}]` : ip
   let res: Response
   try {

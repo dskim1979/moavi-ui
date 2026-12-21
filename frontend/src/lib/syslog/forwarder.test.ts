@@ -1,7 +1,7 @@
 import dgram from 'node:dgram'
 import net from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {} })) // MOAVI: 국가용 ③ 시험용
+vi.mock('@/lib/moavi/peertls/syslogTrust', () => ({ syslogNoteTransport: () => {}, syslogPeerReady: async () => {}, syslogRefusal: () => null })) // MOAVI: 국가용 ③ 시험용
 
 vi.mock('@/lib/db/settings', () => ({ getSetting: vi.fn(), setSetting: vi.fn() }))
 

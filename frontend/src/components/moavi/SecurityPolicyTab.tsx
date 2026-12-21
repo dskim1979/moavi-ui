@@ -1,5 +1,7 @@
 'use client'
 
+import NationalModeCard from '@/components/moavi/NationalModeCard'
+
 // MOAVI: 설정 > 보안 정책 — 컴플라이언스 화면(한국형에서 제외)의 '정책' 탭을 옮겨 옴
 //  비밀번호·세션·로그인 잠금·감사 로그 보관·2단계 인증 (저장: /api/v1/compliance/policies, 실제 적용은 기존 로직)
 //  국가용 보안요구사항(보안기능 확인서): '국가용 기준 적용' 버튼, 기준에 못 미치는 값 안내
@@ -210,6 +212,8 @@ function PoliciesTab({ en }: { en: boolean }) {
           </SettingRow>
         </SettingSection>
       </Box>
+
+      <NationalModeCard en={en} />
 
       <SettingSection icon='ri-file-list-3-line' title={en ? 'Audit log' : '감사 로그'}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 1.5 }}>

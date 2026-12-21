@@ -5,6 +5,8 @@
 
 import dns from 'node:dns/promises'
 
+import { refusePlainUrl } from '@/lib/moavi/national/mode' // MOAVI
+
 // Cloud provider instance metadata endpoints. Reachable from any host
 // in the VPC by IP without auth and historically used to exfiltrate
 // IAM credentials via SSRF. AI routes are ADMIN_SETTINGS-gated so the
@@ -58,6 +60,7 @@ export async function validateAIUrl(input: string): Promise<string> {
     throw new Error('Only http and https URLs are allowed')
   }
   if (parsed.protocol === 'http:' && !/^(localhost|127\.|\[::1\])/i.test(parsed.host)) { // MOAVI: 국가용 ③ 다른 서버의 http AI 는 경고만
+    await refusePlainUrl(input) // MOAVI: 국가용 모드
     void import('@/lib/moavi/peertls/trust').then(m => m.notePlaintext('ai', parsed.host, null)).catch(() => {})
   }
 

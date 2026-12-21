@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { normalizeGroupRoleEntries, protectedRoleTargets } from "@/lib/auth/groupMapping"
 import { prisma } from "@/lib/db/prisma"
 import { encryptSecret } from "@/lib/crypto/secret"
+import { nationalMode } from "@/lib/moavi/national/mode" // MOAVI
 import { getRBACContext, PERMISSIONS } from "@/lib/rbac"
 import { requireProviderAdmin } from "@/lib/tenant/providerGuard"
 import { withAudit } from "@/lib/audit/withAudit"
@@ -156,7 +157,7 @@ async function handlePut(req: Request) {
       userFilter: user_filter || "(uid={{username}})",
       emailAttribute: email_attribute || "mail",
       nameAttribute: name_attribute || "cn",
-      tlsInsecure: !!tls_insecure,
+      tlsInsecure: !!tls_insecure && !(await nationalMode()), // MOAVI: 국가용 모드에서는 켤 수 없음
       caCert: caCert || null,
       groupAttribute: group_attribute || "memberOf",
       groupRoleMapping: mappingEntries,

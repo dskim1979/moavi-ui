@@ -6283,6 +6283,7 @@
       "moaviTlsPinRemove": "서버 인증서 고정 지움",
       "moaviTlsCaAdd": "기관 CA 인증서 등록",
       "moaviTlsCaRemove": "기관 CA 인증서 지움",
+      "moaviNationalModeChanged": "국가용 모드 변경",
       "moaviCryptoFailure": "암호 연산 실패",
       "moaviKeyGenerationFailure": "암호키 생성 실패",
       "moaviForwarderCheck": "방화벽 로그 전달기 무결성 점검",
