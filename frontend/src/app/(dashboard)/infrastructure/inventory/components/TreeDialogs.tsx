@@ -452,7 +452,8 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           <Divider key="divider3" />,
 
           /* --- Console / Migrate / Unlock --- */
-          contextMenu?.isCluster && !tenantLoading && isFullClusterView ? (
+          // MOAVI: 단독 서버도 다른 서버·클러스터로는 옮길 수 있어 메뉴를 보임
+          !tenantLoading && isFullClusterView ? (
             <MenuItem
               key="migrate"
               onClick={() => {
@@ -878,6 +879,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           vmid={migrateTarget.vmid}
           vmStatus={migrateTarget.status || 'unknown'}
           vmType={migrateTarget.type as 'qemu' | 'lxc'}
+          isCluster={migrateTarget.isCluster}
           onMigrate={async (targetNode, online, targetStorage, withLocalDisks, moveFirst) => {
             // Migration intra-cluster
             // #926: followed to its end, which toasts the outcome with the reason.

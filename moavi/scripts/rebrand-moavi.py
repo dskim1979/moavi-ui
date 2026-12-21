@@ -4911,6 +4911,17 @@ for lang, idx in (("ko.json", 2), ("en.json", 3)):
     ])
 # ==== MOAVI-NATIONAL-6-END ====
 
+# ==== MOAVI-STANDALONE-MIGRATE ====
+# 단독 서버의 VM·컨테이너도 트리 오른쪽 클릭 메뉴에 마이그레이션 (upstream 은 클러스터만). 창은 크로스 마이그레이션으로 바로 열림 — 상세 화면 단추와 같게
+patch(FE / (_INV + "components/TreeDialogs.tsx"), [
+    (r"(\n +)contextMenu\?\.isCluster && !tenantLoading && isFullClusterView \? \(",
+     r"\1// MOAVI: 단독 서버도 다른 서버·클러스터로는 옮길 수 있어 메뉴를 보임\1!tenantLoading && isFullClusterView ? (",
+     "// MOAVI: 단독 서버도 다른"),
+    (r"(\n +)(vmType=\{migrateTarget\.type as 'qemu' \| 'lxc'\})",
+     r"\1\2\1isCluster={migrateTarget.isCluster}", "isCluster={migrateTarget.isCluster}"),
+])
+# ==== MOAVI-STANDALONE-MIGRATE-END ====
+
 # ==== MOAVI-LICENSES ====
 # Prisma Studio 화면과 그 화면만 쓰는 elkjs(EPL-2.0)를 이미지에서 뺌 — CLI 는 migrate deploy 에만 씀 (lib/moavi/packageLicenses.test.ts 가 지킴)
 # react-leaflet(Hippocratic-2.1, AGPL 과 맞지 않음)은 쓰지 않음 → 지도는 components/moavi/map/MoaviTileMap.tsx
