@@ -51,6 +51,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인 |
 | 관리 서버 이중화 | 2대 액티브-스탠바이 구성 — DB 실시간 복제·가상 IP·자동 전환 |
 | 설치 | HTTPS 프록시까지 구성하는 한 줄 설치, 격리망(오프라인) 설치 묶음 |
+| 라이선스 | 인터넷 없이 활성화하는 오프라인 라이선스 |
 
 **매커스가 추가한 것**
 
@@ -62,7 +63,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 테스트 VM·예약 DR 훈련·운영으로 전환 |
 | AI·외부 연동 | MOAVI MCP 서버, 외부 MCP 연동, AI 정기 점검, Pure Storage(FlashArray·FlashBlade) 연동 |
 | 운영 편의 | 지원 번들, 사이드바 메뉴 숨김 |
-| 라이선스 | 인터넷 없이 활성화하는 오프라인 라이선스, 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
+| 라이선스 | 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
 
 구분은 ProxCenter v1.5.1 공개 소스와 비교한 것입니다. ProxCenter 는 별도 제품으로 계속 바뀌므로 최신 기능은 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 에서 확인하세요.
 
@@ -303,7 +304,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-12 | GS 인증 대상 버전. 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
+| **1.1.0** | 2026-12 | GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 
 ## 라이선스 및 고지
 
@@ -312,6 +313,8 @@ npx vitest run            # 테스트
 - "MOAVI", "모아비" 및 관련 로고는 (주)매커스시스템즈의 상표입니다.
 - 포함된 오픈소스 구성요소(spice-html5, noVNC, xterm.js, Pure Storage Fusion MCP Server 등)는 각 라이선스를 따르며, 고지는 [NOTICE.md](NOTICE.md)를 참고하세요.
 - MOAVI 는 Proxmox Server Solutions GmbH 와 제휴 관계가 없으며, Proxmox 는 해당 회사의 상표입니다.
+- VMware, Nutanix, Microsoft Hyper-V, Citrix XenServer, Pure Storage 등 이 문서에 나오는 다른 회사·제품 이름은 각 소유자의 상표입니다. 지원 대상을 설명하려고 적은 것이며, 제휴나 보증을 뜻하지 않습니다.
+- ProxCenter 이름은 MOAVI 화면의 출처를 밝히려고 적은 것이며, 그 권리는 원제작자에게 있습니다.
 
 ## 문의
 

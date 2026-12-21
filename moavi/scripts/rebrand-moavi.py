@@ -223,6 +223,7 @@ MOAVI 에는 아래 오픈소스 구성요소가 포함되어 있으며, 각 구
 | spice-html5 | LGPL-3.0 | 수정하지 않은 전체 소스를 `frontend/vendor/spice-html5/` 에 포함, 호환 빌드로 교체 가능 |
 | noVNC | MPL-2.0 | |
 | xterm.js | MIT | |
+| libvips (화면 서버의 이미지 처리, `@img/sharp-libvips-*`) | LGPL-3.0-or-later | sharp 가 불러 쓰는 별도 공유 라이브러리, 수정하지 않음. 소스와 함께 묶인 라이브러리 목록: https://github.com/lovell/sharp-libvips |
 | 그 밖의 npm 라이브러리 | 각 패키지 라이선스 (MIT·Apache-2.0·BSD 등) | `frontend/package-lock.json` 참조 |
 | 나눔고딕·나눔명조 (PDF 보고서 글꼴) | SIL Open Font License 1.1 | PDF 변환 이미지(moavi-weasyprint)에 포함 |
 | Pretendard (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 |

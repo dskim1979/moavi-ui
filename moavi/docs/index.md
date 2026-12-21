@@ -1,6 +1,6 @@
 # MOAVI 사용자 매뉴얼
 
-MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer)를 한 화면에서 운영하는 관리 제품입니다. 오픈소스 ProxCenter 커뮤니티판을 바탕으로 (주)매커스시스템즈가 한국어 화면, 한국형 보고서, 하드웨어 감시, DRS·사이트 복구 같은 고급 기능을 더했습니다.
+MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer)를 한 화면에서 운영하는 관리 제품입니다. 오픈소스 ProxCenter 커뮤니티판을 바탕으로 (주)매커스시스템즈가 한국어 화면을 다듬고 한국형 보고서, 하드웨어 감시 등을 더했습니다. 어떤 기능이 어디에서 왔는지는 [소개](about-moavi.md)에 있습니다.
 
 이 매뉴얼은 처음 설치하는 순간부터 매일 쓰는 화면까지 순서대로 안내합니다.
 
