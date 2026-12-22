@@ -25,6 +25,7 @@
 Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으로 씁니다.
 
 - 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
+- 이 저장소의 MOAVI 1.1.x 는 **공공 조달용**입니다 (GS 인증 시험 중, 인증 취득 전).
 
 ## ProxCenter 기반 (Based on ProxCenter)
 
@@ -38,7 +39,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 바탕 기능 | 다중 클러스터 인벤토리, 대시보드, 콘솔, 스토리지·Ceph, PBS 관리, 네트워크 토폴로지, 방화벽 규칙, 2단계 인증·로그인 잠금 |
 | 엔진이 있어야 동작하는 기능의 화면 | DRS·호스트 비우기, GPU 관리, 사이트 복구, 마이크로세그멘테이션, sFlow 트래픽 분석, 방화벽 로그 전달, 경보·통지, 변경 추적, 롤링 업데이트, 백업 복원 훈련, 보고서, AI 도우미, LDAP 로그인 |
 
-위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. 이 저장소의 MOAVI 1.1.x(GS 인증 시험 버전)에서는 이 기능을 매커스 엔진(`moavi-engine`, 상용 라이선스)이 처리하며, ProxCenter 의 비공개 백엔드(orchestrator)는 들어 있지 않습니다.
+위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. 이 저장소의 MOAVI 1.1.x(공공 조달용, GS 인증 시험 버전)에서는 이 기능을 매커스 엔진(`moavi-engine`, 상용 라이선스)이 처리하며, ProxCenter 의 비공개 백엔드(orchestrator)는 들어 있지 않습니다.
 
 **매커스가 고치거나 늘린 것**
 
@@ -304,7 +305,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-12 | GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
+| **1.1.0** | 2026-12 | 공공 조달용, GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 
 ## 라이선스 및 고지
 
