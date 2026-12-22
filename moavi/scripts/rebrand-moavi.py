@@ -5563,6 +5563,9 @@ n7("src/instrumentation-node.ts", [
      "  try {\n    // MOAVI: 저장 공간 감시 (국가용 7.4.1·7.5.1)",
      "startCryptoFailureAudit()"),
 ])
+n7("src/lib/audit/index.ts", [
+    ("export type AuditAction =\n", "export type AuditAction =\n  | \"crypto_failure\" | \"key_generation_failure\" // MOAVI: 국가용 7.1.1\n", '"crypto_failure"'),
+])
 # 감사 로그 이름
 MOAVI_AUDIT_ACTIONS_7 = [
     ("crypto_failure", "moaviCryptoFailure", "암호 연산 실패", "Cryptographic operation failed"),
