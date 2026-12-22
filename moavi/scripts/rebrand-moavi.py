@@ -225,6 +225,7 @@ MOAVI 에는 아래 오픈소스 구성요소가 포함되어 있으며, 각 구
 | xterm.js | MIT | |
 | libvips (화면 서버의 이미지 처리, `@img/sharp-libvips-*`) | LGPL-3.0-or-later | sharp 가 불러 쓰는 별도 공유 라이브러리, 수정하지 않음. 소스와 함께 묶인 라이브러리 목록: https://github.com/lovell/sharp-libvips |
 | Leaflet (타일 지도) | BSD-2-Clause | |
+| Helm (쿠버네티스 앱 설치, 화면 이미지의 `/usr/local/bin/helm`) | Apache-2.0 | 수정하지 않은 공식 배포본, 라이선스 원문은 화면 이미지의 `/usr/share/licenses/helm/LICENSE` |
 | 그 밖의 npm 라이브러리 | 각 패키지 라이선스 (MIT·Apache-2.0·BSD 등) | `frontend/package-lock.json` 참조, 라이선스 원문은 화면 이미지의 `/app/node_modules/<패키지>/` |
 | 나눔고딕·나눔명조 (PDF 보고서 글꼴) | SIL Open Font License 1.1 | PDF 변환 이미지(moavi-weasyprint)에 포함 |
 | Pretendard (화면 글꼴) | SIL Open Font License 1.1 | `frontend/public/images/fonts/` — 라이선스 전문 동봉 |
