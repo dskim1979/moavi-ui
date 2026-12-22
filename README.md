@@ -23,6 +23,7 @@
 별도 클라이언트나 에이전트 설치 없이 여러 사이트·클러스터의 노드, 가상머신(VM), 컨테이너(LXC), 스토리지,
 네트워크, 백업, GPU 를 하나의 화면에서 다룹니다. VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 도 같은 인벤토리에서 관리하고,
 Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으로 씁니다.
+**VMware → Proxmox DR**(사이트 복구 메뉴)로 VMware VM 을 그대로 운영하면서 Proxmox 에 복제하고, 테스트 VM·예약 DR 훈련·운영으로 전환까지 할 수 있습니다.
 
 - 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
 - 이 저장소의 MOAVI 1.1.x 는 **공공 조달용**입니다 (GS 인증 시험 중, 인증 취득 전).
@@ -61,7 +62,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등), UPS(SNMP), VM 상태 점검(예기치 않은 종료 감지) |
 | 한국형 보고서 | 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀 내려받기 |
 | 사이징 보고서 | VM·노드 1분 단위 실측(IOPS 5분), 최대 부하 시점과 원인 VM, 필요한 CPU·메모리·노드 수(N+1) |
-| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 테스트 VM·예약 DR 훈련·운영으로 전환 |
+| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만). **VMware → Proxmox DR** 은 테스트 VM·예약 DR 훈련·운영으로 전환까지 (VMware 원본만) |
 | AI·외부 연동 | MOAVI MCP 서버, 외부 MCP 연동, AI 정기 점검, Pure Storage(FlashArray·FlashBlade) 연동 |
 | 운영 편의 | 지원 번들, 사이드바 메뉴 숨김 |
 | 라이선스 | 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
