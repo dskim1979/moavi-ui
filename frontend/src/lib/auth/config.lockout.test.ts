@@ -144,7 +144,7 @@ describe("credentials authorize with the lockout policy", () => {
 
     await expect(
       authorizeOf("credentials")({ email: "a@b.com", password: "right" }, REQ),
-    ).rejects.toThrow(/^Tenant disabled$/)
+    ).rejects.toThrow(/^Invalid credentials$/) // MOAVI: 테넌트 꺼짐을 알리지 않음
 
     expect(verifyPassword).toHaveBeenCalledExactlyOnceWith("right", "h")
     expect(isSessionTenantDisabledMock).toHaveBeenCalledExactlyOnceWith("u1")

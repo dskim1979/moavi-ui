@@ -1,5 +1,5 @@
 // MOAVI 서버 인증서 (설정 > 접속 · 인증서 > 서버 인증서) — 국가용 1.1.3·3.1.3 외부 서버 상대 인증
-//  GET  : 고정한 서버 인증서(확인됨·자동 고정·승인 대기)와 등록한 CA 인증서
+//  GET  : 고정한 서버 인증서(확인됨·자동 고정·승인 대기·만료)와 등록한 CA 인증서
 //  POST : { action: "confirm", host, port, fingerprint, pending? } 지문 확인·승인 (지금 서버 인증서와 같아야 함, pending 이면 대기 중인 인증서로)
 //         { action: "remove", host, port }  고정 지우기 (다음 연결 때 다시 확인 필요)
 //         { action: "add_ca", name, pem }   기관 CA 인증서 등록 — 이 CA 가 발급한 서버는 지문 없이 연결
@@ -12,7 +12,7 @@ import { withAudit } from '@/lib/audit/withAudit'
 
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { pick, requestIsEnglish } from "@/lib/moavi/i18n"
-import { addCa, certInfoFromPem, confirmPin, getPin, listCas, listPins, removeCa, removePin } from "@/lib/moavi/peertls/trust"
+import { addCa, certExpired, certInfoFromPem, confirmPin, expiredUnreviewed, getPin, listCas, listPins, removeCa, removePin } from "@/lib/moavi/peertls/trust"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -39,7 +39,8 @@ export async function GET() {
         source: p.source, confirmedAt: p.confirmedAt, confirmedBy: p.confirmedBy,
         pendingFingerprint: p.pendingFingerprint, pendingSeenAt: p.pendingSeenAt,
         pending: p.pendingCertPem ? (() => { try { const c = certInfoFromPem(p.pendingCertPem!); return { subject: c.subject, issuer: c.issuer, notAfter: c.notAfter, selfSigned: c.selfSigned } } catch { return null } })() : null,
-        state: p.pendingFingerprint ? "pending" : p.fingerprint && !p.confirmedAt ? "auto" : p.fingerprint ? "confirmed" : "none",
+        expired: certExpired(p.notAfter),
+        state: p.pendingFingerprint ? "pending" : expiredUnreviewed(p) ? "expired" : p.fingerprint && !p.confirmedAt ? "auto" : p.fingerprint ? "confirmed" : "none",
         firstSeenAt: p.firstSeenAt, lastUsedAt: p.lastUsedAt,
       })),
       cas,

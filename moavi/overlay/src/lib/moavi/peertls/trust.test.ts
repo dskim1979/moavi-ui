@@ -42,7 +42,7 @@ import { generateSelfSigned } from "@/lib/tls/selfSigned"
 import { Agent, request } from "undici"
 
 import {
-  certInfoFromPem, confirmPin, connectVerified, decide, invalidateTlsCache, normalizeFingerprint, probeCertificate, tlsOptionsFor, TlsTrustError, trustedConnector,
+  certInfoFromPem, confirmPin, connectVerified, decide, expiredUnreviewed, invalidateTlsCache, tlsTrustAlerts, normalizeFingerprint, probeCertificate, tlsOptionsFor, TlsTrustError, trustedConnector,
 } from "./trust"
 
 let server: https.Server
@@ -201,5 +201,28 @@ describe("등록 관문 (gate.ts)", () => {
     const { connectionTlsGate } = await import("./gate")
     expect(await connectionTlsGate({ url: "http://127.0.0.1:1", type: "xcpng" })).toBeNull()
     expect(await connectionTlsGate({ url: "https://127.0.0.1:1", type: "pve" })).toBeNull()
+  })
+})
+
+describe("만료된 고정 인증서 (국가용 1.1.3)", () => {
+  const FP = Array(32).fill("AA").join(":")
+  const row = (over: any = {}) => ({ host: "pve", port: 8006, fingerprint: FP, label: "PVE", not_after: new Date("2026-01-01"), confirmed_at: new Date("2025-06-01"), first_seen_at: new Date("2025-06-01"), ...over })
+
+  it("만료된 뒤 다시 확인하지 않았으면 알림, 다시 확인했거나 유효하면 없음", async () => {
+    db.pins.set("pve:8006", row())
+    const [a] = await tlsTrustAlerts()
+    expect(a).toMatchObject({ severity: "warn", metric: `expired:pve:8006:${FP}` })
+    expect(a.message).toMatch(/만료/)
+    db.pins.set("pve:8006", row({ confirmed_at: new Date("2026-02-01") }))
+    expect(await tlsTrustAlerts()).toEqual([])
+    db.pins.set("pve:8006", row({ not_after: new Date("2999-01-01") }))
+    expect(await tlsTrustAlerts()).toEqual([])
+  })
+
+  it("연결은 끊지 않음: 만료돼도 지문이 같으면 그대로 연결", async () => {
+    const cert = certInfoFromPem(certPem)
+    db.pins.set(`127.0.0.1:${port}`, row({ host: "127.0.0.1", port, fingerprint: cert.fingerprint }))
+    expect(expiredUnreviewed({ fingerprint: cert.fingerprint, notAfter: new Date("2026-01-01"), confirmedAt: null })).toBe(true)
+    expect(await get()).toBe("ok")
   })
 })

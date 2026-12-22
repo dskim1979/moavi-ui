@@ -16,9 +16,10 @@ export type TlsPrompt = {
 export default function TlsTrustPrompt({ tls, busy, onTrust, onCancel }: { tls: TlsPrompt; busy?: boolean; onTrust: () => void; onCancel: () => void }) {
   const en = useLocale() === 'en'
   const changed = !!tls.pinned
+  const expired = new Date(tls.notAfter).getTime() < Date.now()
   const d = (s: string) => new Date(s).toLocaleDateString(en ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul' })
   return (
-    <Alert severity={changed ? 'error' : 'warning'} sx={{ mb: 2, mt: 1 }} icon={<i className='ri-shield-keyhole-line' />}>
+    <Alert severity={changed || expired ? 'error' : 'warning'} sx={{ mb: 2, mt: 1 }} icon={<i className='ri-shield-keyhole-line' />}>
       <Typography variant='body2' fontWeight={600}>
         {changed
           ? (en ? `The certificate of ${tls.host}:${tls.port} has changed` : `${tls.host}:${tls.port} 의 인증서가 바뀌었습니다`)
@@ -32,6 +33,11 @@ export default function TlsTrustPrompt({ tls, busy, onTrust, onCancel }: { tls: 
       <Typography variant='caption' component='div' sx={{ mt: 1 }}>{en ? 'Subject' : '주체'}: {tls.subject}</Typography>
       <Typography variant='caption' component='div'>{en ? 'Issuer' : '발급자'}: {tls.issuer}</Typography>
       <Typography variant='caption' component='div'>{en ? 'Valid' : '유효기간'}: {d(tls.notBefore)} ~ {d(tls.notAfter)}</Typography>
+      {expired && (
+        <Typography variant='body2' color='error.main' fontWeight={600} data-testid='tls-expired'>
+          {en ? 'This certificate has expired. Replace it on the server if you can.' : '만료된 인증서입니다. 가능하면 서버의 인증서를 먼저 새로 바꾸세요.'}
+        </Typography>
+      )}
       {changed && <Typography variant='caption' component='div'>{en ? 'Pinned' : '고정된 지문'}: <code style={{ wordBreak: 'break-all' }}>{tls.pinned}</code></Typography>}
       <Typography variant='caption' component='div' sx={{ mt: 0.5 }}>SHA-256:</Typography>
       <Box component='code' sx={{ display: 'block', wordBreak: 'break-all', fontSize: 12, p: 0.75, bgcolor: 'action.hover', borderRadius: 1 }}>{tls.fingerprint}</Box>

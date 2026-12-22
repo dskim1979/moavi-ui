@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getCsrfToken, getSession, signIn } from 'next-auth/react'
 import { useTranslations } from 'next-intl'
+import { loginErrorKey } from '@/lib/moavi/auth/loginError' // MOAVI: 국가용 1.5.2
 import {
   Box,
   Button,
@@ -107,16 +108,11 @@ export default function LoginPage({ forceLocal = false, tenantSlug = null }: Log
       .finally(() => setProvidersLoaded(true))
   }, [tenantSlug])
 
-  // A refused OIDC account link comes back as a code; any other error is shown as received.
+  // A refused OIDC account link comes back as a code; any other error gets the same generic message.
   useEffect(() => {
     if (!errorParam) return
-    const decoded = decodeURIComponent(errorParam)
 
-    if (decoded === 'OidcLinkRefused') setError(t('auth.oidcLinkRefused'))
-    else if (decoded === 'OidcGroupRequired') setError(t('auth.oidcGroupRequired'))
-    else if (decoded === 'OidcEmailMissing') setError(t('auth.oidcEmailMissing')) // MOAVI
-    else if (decoded === 'AccessDenied') setError(t('auth.accessDenied')) // MOAVI: next-auth 의 영어 코드 대신
-    else setError(decoded)
+    setError(t(loginErrorKey(errorParam))) // MOAVI: 정해 둔 코드만, 나머지는 같은 문구 (국가용 1.5.2)
   }, [errorParam, t])
 
   // Auto-redirect to the IdP when forced. Skipped on the /access escape hatch
@@ -147,7 +143,7 @@ export default function LoginPage({ forceLocal = false, tenantSlug = null }: Log
         setTotpError('')
         setTotpCode('')
       } else if (result?.error) {
-        setError(result.error)
+        setError(t(loginErrorKey(result.error))) // MOAVI: 실패한 까닭을 알리지 않음
       } else if (result?.ok) {
         const httpsUrl = await droppedSessionAddress()
 

@@ -1,5 +1,6 @@
 import crypto from "crypto"
 
+import { noteCryptoFailure } from "@/lib/moavi/keys/cryptoFailure"
 import { activeDataKey, dataKeysForDecrypt } from "@/lib/moavi/keys/keyring"
 
 function getKey() {
@@ -12,6 +13,15 @@ function getKey() {
  * Format: iv.tag.data (base64)
  */
 export function encryptSecret(plain: string) {
+  try {
+    return sealWithDataKey(plain)
+  } catch (e) {
+    noteCryptoFailure("encrypt", e) // MOAVI: 감사 기록 (국가용 7.1.1)
+    throw e
+  }
+}
+
+function sealWithDataKey(plain: string) {
   const key = getKey()
   const iv = crypto.randomBytes(12) // recommended for GCM
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv)
@@ -44,5 +54,6 @@ export function decryptSecret(payload: string) {
       lastErr = e
     }
   }
+  noteCryptoFailure("decrypt", lastErr) // MOAVI: 가진 키가 모두 맞지 않음 → 감사 기록 (국가용 7.1.1)
   throw lastErr
 }
