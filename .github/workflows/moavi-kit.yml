@@ -4,11 +4,14 @@
 #  - 릴리스 서명(moavi-release.txt·.sig·.crt)은 moavi-backend 의 moavi-release-sign 이 이 이미지의 설치 파일로 만들어
 #    moavi-release-sig:<버전> 으로 올림
 #  태그 v1.2.x 푸시 → 그 태그의 install/ 로 / 수동 실행 → 고른 버전의 태그로
+#  release/1.2 에서 이 파일이 바뀌면 → 가장 높은 v1.2.x 태그로 (다시 올려도 내용이 같으면 같은 이미지)
 name: moavi-kit
 
 on:
   push:
     tags: ["v1.2.*"]
+    branches: [release/1.2]
+    paths: [".github/workflows/moavi-kit.yml"]
   workflow_dispatch:
     inputs:
       version:
@@ -27,10 +30,15 @@ jobs:
   kit:
     runs-on: ubuntu-latest
     env:
-      VER: ${{ inputs.version || github.ref_name }}
+      VER: ${{ inputs.version || (github.ref_type == 'tag' && github.ref_name || '') }}
     steps:
       - name: 버전 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -z "$VER" ]; then   # 브랜치 푸시 — 가장 높은 v1.2.x 태그
+            VER=$(gh api "repos/${{ github.repository }}/tags?per_page=100" -q '.[].name' | grep -E '^v1\.2\.[0-9]+$' | sort -t. -k3,3n | tail -1)
+          fi
           VER="${VER#v}"
           [[ "$VER" =~ ^1\.2\.[0-9]+$ ]] || { echo "::error::민간용 1.2.x 버전만 ($VER)"; exit 1; }
           echo "VER=$VER" >> "$GITHUB_ENV"
