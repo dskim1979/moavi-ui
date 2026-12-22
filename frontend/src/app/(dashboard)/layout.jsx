@@ -20,6 +20,7 @@ import Navbar from '@components/layout/vertical/Navbar'
 import ScrollToTop from '@core/components/scroll-to-top'
 import TasksFooter from '@components/TasksFooter'
 import ReportJobsWatcher from '@/components/compliance/ReportJobsWatcher'
+import MoaviHostMoveWatcher from '@/components/moavi/vmware/MoaviHostMoveWatcher' // MOAVI: VMware 호스트 이동
 import OnboardingGuard from '@components/OnboardingGuard'
 import SessionExpiryGuard from '@components/SessionExpiryGuard'
 import TopBannerStack from '@components/broadcast/TopBannerStack'
@@ -83,6 +84,7 @@ const Layout = async props => {
       />
       <TasksFooter />
       <ReportJobsWatcher />
+      <MoaviHostMoveWatcher />
       </RollingUpdateProvider>
       </ProxCenterTasksProvider>
       </TagColorProvider>

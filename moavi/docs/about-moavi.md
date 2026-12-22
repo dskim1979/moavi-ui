@@ -72,6 +72,7 @@
 | Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 테스트 VM·예약 DR 훈련·운영으로 전환 |
 | AI·외부 연동 | MOAVI MCP 서버, 외부 MCP 연동, AI 정기 점검, Pure Storage(FlashArray·FlashBlade) 연동 |
 | 관제 화면 | 클러스터·서버·경보를 한눈에 보는 전체 화면 (지도 보기·서버 보기) |
+| VMware 호스트 이동 | vCenter 안에서 켜진 VM 을 다른 ESXi 호스트·데이터스토어로 (vMotion, 사전 검사 뒤 이동, 작업 센터에서 진행 확인 — vCenter 7.0.3 에서 확인) |
 | 쿠버네티스 *(별도 라이선스)* | 서버가 멈추면 함께 멈추는 앱 계산, 인터넷 없는 곳에 클러스터를 설치하는 묶음 |
 | 운영 편의 | 사이드바 메뉴 숨김 |
 | 라이선스 | 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |

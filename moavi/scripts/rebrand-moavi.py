@@ -5600,6 +5600,22 @@ n7("src/lib/auth/config.lockout.test.ts", [
 ])
 # ==== MOAVI-NATIONAL-7-END ====
 
+# ==== MOAVI-HOST-MOVE ====
+# VMware 호스트 이동(vMotion, 민간용 1.2.x): 작업 센터의 이동 작업을 어느 화면에서나 따라가는 감시자를 화면 틀에 붙이고,
+# 보고서 감시자(ReportJobsWatcher)는 이 작업을 건드리지 않게 (같은 statusUrl 방식이라 보고서 알림이 뜨지 않도록)
+patch(FE / "src/app/(dashboard)/layout.jsx", [
+    (r"(import ReportJobsWatcher from '@/components/compliance/ReportJobsWatcher'\n)",
+     r"\1import MoaviHostMoveWatcher from '@/components/moavi/vmware/MoaviHostMoveWatcher' // MOAVI: VMware 호스트 이동\n",
+     "MoaviHostMoveWatcher from"),
+    (r"(\n(\s*)<ReportJobsWatcher />\n)", r"\1\2<MoaviHostMoveWatcher />\n", "<MoaviHostMoveWatcher />"),
+])
+patch(FE / "src/components/compliance/ReportJobsWatcher.tsx", [
+    (r"const running = tasks\.filter\(task => task\.status === 'running' && !!task\.statusUrl\)",
+     "const running = tasks.filter(task => task.status === 'running' && !!task.statusUrl && !task.id.startsWith('moavi-vmw-move-')) // MOAVI: 호스트 이동은 MoaviHostMoveWatcher 가",
+     "moavi-vmw-move-"),
+])
+# ==== MOAVI-HOST-MOVE-END ====
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

@@ -38,7 +38,7 @@ export default function ReportJobsWatcher() {
   const toast = useToast()
   const { tasks, updateTask } = useProxCenterTasks()
 
-  const running = tasks.filter(task => task.status === 'running' && !!task.statusUrl)
+  const running = tasks.filter(task => task.status === 'running' && !!task.statusUrl && !task.id.startsWith('moavi-vmw-move-')) // MOAVI: 호스트 이동은 MoaviHostMoveWatcher 가
   const runningRef = useRef<PCTask[]>(running)
   const busy = useRef(false)
   // The toast context hands a new object on every render: read through refs so

@@ -1,7 +1,7 @@
 'use client'
 
 // MOAVI VMware VM 작업 메뉴 — 트리의 오른쪽 클릭과 VM 화면의 '작업' 버튼이 같은 메뉴를 씀
-//  전원(켜기·게스트 종료·게스트 재시작·일시 정지·강제 끄기·리셋) · 스냅샷 만들기 · VMware 안에서 복제 · Proxmox 로 이관 · vSphere 에서 열기
+//  전원(켜기·게스트 종료·게스트 재시작·일시 정지·강제 끄기·리셋) · 스냅샷 만들기 · VMware 안에서 복제 · 호스트 이동(vMotion, vCenter) · Proxmox 로 이관 · vSphere 에서 열기
 //  지금 상태에서 안 되는 것은 흐리게, MOAVI 권한이 없는 것은 숨김. 누르면 확인 창 → 실행 → 결과 알림 (작업 기록에 남음)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -16,6 +16,7 @@ import { useToast } from '@/contexts/ToastContext'
 
 import { useKo } from './MoaviVmwareParts'
 import { HV_META, VMW_ALL_URL, type HvCaps, type HvKind, type VmwVm } from './vmwareModel'
+import MoaviVmwareHostMove from './MoaviVmwareHostMove'
 
 export type VmwAction = 'powerOn' | 'shutdownGuest' | 'rebootGuest' | 'suspend' | 'powerOff' | 'reset' | 'snapshot' | 'revertSnapshot' | 'removeSnapshot' | 'clone'
 export type VmwActionTarget = { connId: string; vm: Pick<VmwVm, 'mor' | 'name' | 'power' | 'tools'>; isVcenter: boolean; url?: string; kind?: HvKind; caps?: HvCaps | null }
@@ -28,7 +29,7 @@ const PERM: Record<VmwAction, string> = {
 const TXT = {
   ko: {
     powerOn: '켜기', shutdownGuest: '게스트 종료', rebootGuest: '게스트 재시작', suspend: '일시 정지', powerOff: '전원 끄기 (강제)', reset: '리셋 (강제 재시작)',
-    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', offlineOnly: '원본을 끈 채로만 (오프라인 이관)', offlineOnRunning: '원본이 켜져 있음 — 먼저 끄세요', needStandard: 'Standard 이상 라이선스에서 사용', needEnterprise: 'Enterprise 라이선스에서 사용', openVsphere: 'vSphere 에서 열기',
+    snapshot: '스냅샷 만들기', revertSnapshot: '스냅샷으로 되돌리기', removeSnapshot: '스냅샷 지우기', clone: '하이퍼바이저 안에서 복제', openManager: (n: string) => `${n} 관리 화면 열기`, migrate: 'Proxmox 로 이관 (서비스 옮김)', hostMove: '호스트 이동 (vMotion)', hostMoveHint: '다른 ESXi 호스트로 · VMware 안에서', replica: 'Proxmox 로 복제', replicaHint: '예비본 · VMware 그대로', offlineOnly: '원본을 끈 채로만 (오프라인 이관)', offlineOnRunning: '원본이 켜져 있음 — 먼저 끄세요', needStandard: 'Standard 이상 라이선스에서 사용', needEnterprise: 'Enterprise 라이선스에서 사용', openVsphere: 'vSphere 에서 열기',
     vcenterOnly: 'vCenter', toProxmox: 'Proxmox 로', cancel: '취소', run: '실행', name: '이름', desc: '설명 (선택)',
     confirm: {
       powerOn: (n: string) => `${n} 을(를) 켭니다.`,
@@ -46,7 +47,7 @@ const TXT = {
   },
   en: {
     powerOn: 'Power on', shutdownGuest: 'Shut down guest', rebootGuest: 'Restart guest', suspend: 'Suspend', powerOff: 'Power off (hard)', reset: 'Reset (hard restart)',
-    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', offlineOnly: 'only with the source powered off (offline)', offlineOnRunning: 'the source is running — shut it down first', needStandard: 'needs a Standard or higher license', needEnterprise: 'needs an Enterprise license', openVsphere: 'Open in vSphere',
+    snapshot: 'Take snapshot', revertSnapshot: 'Revert to snapshot', removeSnapshot: 'Delete snapshot', clone: 'Clone in the hypervisor', openManager: (n: string) => `Open ${n} console`, migrate: 'Migrate to Proxmox (move the service)', hostMove: 'Move to another host (vMotion)', hostMoveHint: 'to another ESXi host · within VMware', replica: 'Replicate to Proxmox', replicaHint: 'standby copy · VMware keeps running', offlineOnly: 'only with the source powered off (offline)', offlineOnRunning: 'the source is running — shut it down first', needStandard: 'needs a Standard or higher license', needEnterprise: 'needs an Enterprise license', openVsphere: 'Open in vSphere',
     vcenterOnly: 'vCenter', toProxmox: 'To Proxmox', cancel: 'Cancel', run: 'Run', name: 'Name', desc: 'Description (optional)',
     confirm: {
       powerOn: (n: string) => `Power on ${n}.`,
@@ -87,6 +88,9 @@ export function actionEnabled(a: VmwAction, t: VmwActionTarget): boolean {
   }
 }
 
+/** 호스트 이동(vMotion) — vCenter 로 연결한 VMware VM 만, vCLS VM 은 빼고 */
+export const canHostMove = (t: VmwActionTarget) => (t.kind ?? 'vmware') === 'vmware' && t.isVcenter && !/^vCLS-/i.test(t.vm.name)
+
 type Pending = { action: VmwAction; target: VmwActionTarget; snapshot?: { mor: string; name: string } }
 
 /** 메뉴 + 확인 창. open(위치, 대상) 으로 메뉴를 열고, ask(작업, 대상) 으로 바로 확인 창 */
@@ -106,6 +110,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
   const [desc, setDesc] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [hostMove, setHostMove] = useState<VmwActionTarget | null>(null)
 
   const ask = (action: VmwAction, target: VmwActionTarget, snapshot?: Pending['snapshot']) => {
     setMenu(null)
@@ -160,6 +165,13 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
         {t && <Divider />}
         {t && item('snapshot', t)}
         {t && t.caps?.clone !== false && item('clone', t, t.kind === 'vmware' && !t.isVcenter && <Typography sx={{ fontSize: 10, color: 'text.disabled', ml: 1 }}>{L.vcenterOnly}</Typography>)}
+        {t && canHostMove(t) && hasPermission('vm.migrate') && <Divider />}
+        {t && canHostMove(t) && hasPermission('vm.migrate') && (
+          <MenuItem onClick={() => { setMenu(null); setHostMove(t) }} disabled={!migLicensed} sx={{ fontSize: 13 }} data-testid='vmw-act-hostMove'>
+            <ListItemIcon sx={{ minWidth: 28 }}><i className='ri-arrow-left-right-line' style={{ fontSize: 16 }} /></ListItemIcon>
+            <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondary={migLicensed ? L.hostMoveHint : L.needStandard} secondaryTypographyProps={{ fontSize: 10.5, color: migLicensed ? undefined : '#BA7517' }}>{L.hostMove}</ListItemText>
+          </MenuItem>
+        )}
         {t && opts.onMigrate && hasPermission('vm.migrate') && <Divider />}
         {t && opts.onMigrate && hasPermission('vm.migrate') && (
           <MenuItem onClick={() => { setMenu(null); opts.onMigrate!(t) }} disabled={!migLicensed || (offlineOnly(t.kind) && t.vm.power !== 'poweredOff')} sx={{ fontSize: 13, color: 'primary.main' }} data-testid='vmw-act-migrate'>
@@ -182,6 +194,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
           </MenuItem>
         )}
       </Menu>
+      {hostMove && <MoaviVmwareHostMove open connId={hostMove.connId} vm={hostMove.vm} onClose={() => { setHostMove(null); void mutate(VMW_ALL_URL) }} />}
       <Dialog open={!!pending} onClose={() => !busy && setPending(null)} maxWidth='xs' fullWidth>
         {pending && (
           <>
@@ -213,6 +226,8 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
     /** 오른쪽 클릭 위치에 메뉴 */
     openAt: (x: number, y: number, target: VmwActionTarget) => setMenu({ x, y, target }),
     ask,
+    /** 호스트 이동 창 바로 열기 */
+    hostMove: (t: VmwActionTarget) => setHostMove(t),
     can,
     element,
     labels: L,
