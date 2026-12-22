@@ -38,7 +38,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 바탕 기능 | 다중 클러스터 인벤토리, 대시보드, 콘솔, 스토리지·Ceph, PBS 관리, 네트워크 토폴로지, 방화벽 규칙, 2단계 인증·로그인 잠금 |
 | 엔진이 있어야 동작하는 기능의 화면 | DRS·호스트 비우기, GPU 관리, 사이트 복구, 마이크로세그멘테이션, sFlow 트래픽 분석, 방화벽 로그 전달, 경보·통지, 변경 추적, 롤링 업데이트, 백업 복원 훈련, 보고서, AI 도우미, LDAP 로그인 |
 
-위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. MOAVI 는 원제작자의 비공개 백엔드(orchestrator)를 쓰지 않고, 매커스 엔진(`moavi-engine`, 상용 라이선스)이 그 자리에서 처리합니다.
+위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. 이 저장소의 MOAVI 1.1.x(GS 인증 시험 버전)에서는 이 기능을 매커스 엔진(`moavi-engine`, 상용 라이선스)이 처리하며, ProxCenter 의 비공개 백엔드(orchestrator)는 들어 있지 않습니다.
 
 **매커스가 고치거나 늘린 것**
 
@@ -155,7 +155,7 @@ MOAVI 에는 세 가지 판이 있습니다. Community 는 무료이고, Standar
 | `moavi-proxy` | TLS 종료(nginx). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
 | `moavi-frontend` (이미지 `moavi-ui`) | 웹 화면 + API — 로그인·권한 확인, AI 운영 도우미 화면, MCP 연동, 하드웨어(BMC)·VM 상태 감시(스케줄러), 보안 정책·세션. 유료 기능은 엔진에 요청 |
 | `moavi-postgres` | 설정·이력 DB |
-| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, 자원 사용 1분 수집·사이징 집계, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 설치 코드로 설치한 모든 판에 들어감 (코드 없이 설치한 Community 에는 없음) — 예전 `moavi-orchestrator` 자리 |
+| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, 자원 사용 1분 수집·사이징 집계, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 설치 코드로 설치한 모든 판에 들어감 (코드 없이 설치한 Community 에는 없음) |
 | `moavi-weasyprint` (이미지 `moavi-pdf`) | PDF 보고서 변환 (나눔 글꼴 포함) |
 | `moavi-fusion-mcp` (이미지 `moavi-pure-mcp`) | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
 
@@ -278,7 +278,7 @@ npx vitest run            # 테스트
 ```
 
 - `frontend/` 에는 MOAVI 변경이 이미 적용되어 있습니다. ProxCenter 새 버전을 받아 다시 만들 때는 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 변경을 적용합니다.
-- `main` push 시 `:latest`, `v*` 태그(예: `v1.2.0`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
+- `main` push 시 `:latest`, `v*` 태그(예: `v1.1.0`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
 - 유료 기능은 엔진(`ORCHESTRATOR_URL`)이 있어야 동작합니다. 엔진 없이 띄우면 커뮤니티 기능만 동작합니다.
 
 ## 문서
