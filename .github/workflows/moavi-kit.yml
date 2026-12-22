@@ -1,0 +1,56 @@
+# MOAVI 민간용(1.2.x) 릴리스 키트 — 설치 파일(install/)을 비공개 GHCR 이미지 moavi-kit:<버전> 으로 올림
+#  - 파트너 포털의 번들 스크립트(moavi-backend moavi/tools/moavi-bundler)가 이 이미지에서 설치 파일을 받음
+#    (이 저장소는 비공개라 포털이 소스를 직접 받을 수 없음 — 포털은 GHCR 읽기 토큰만 가짐)
+#  - 릴리스 서명(moavi-release.txt·.sig·.crt)은 moavi-backend 의 moavi-release-sign 이 이 이미지의 설치 파일로 만들어
+#    moavi-release-sig:<버전> 으로 올림
+#  태그 v1.2.x 푸시 → 그 태그의 install/ 로 / 수동 실행 → 고른 버전의 태그로
+name: moavi-kit
+
+on:
+  push:
+    tags: ["v1.2.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "버전 (태그 v<버전> 의 install/ 를 올림)"
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: moavi-kit-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    env:
+      VER: ${{ inputs.version || github.ref_name }}
+    steps:
+      - name: 버전 확인
+        run: |
+          VER="${VER#v}"
+          [[ "$VER" =~ ^1\.2\.[0-9]+$ ]] || { echo "::error::민간용 1.2.x 버전만 ($VER)"; exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ env.VER }}
+          sparse-checkout: install
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 키트 이미지 만들기·올리기
+        run: |
+          [ -f install/install-moavi.sh ] && [ -f install/moavi-keys ] || { echo "::error::v$VER 의 install/ 에 설치 파일이 없습니다"; exit 1; }
+          printf 'FROM scratch\nCOPY install/ /install/\n' > Dockerfile.kit
+          IMG=ghcr.io/dskim1979/moavi-kit:$VER
+          docker build -f Dockerfile.kit -t "$IMG" \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision=$(git rev-parse HEAD) \
+            --label org.opencontainers.image.version=$VER .
+          docker push "$IMG"
+          { echo "### moavi-kit:$VER"; echo '```'; (cd install && find . -type f | LC_ALL=C sort | xargs sha256sum); echo '```'; } >> "$GITHUB_STEP_SUMMARY"
