@@ -187,6 +187,15 @@ describe('MoaviFlowPulse', () => {
     expect(lay.zoneTop.get('web')).toBeLessThan(lay.zoneTop.get(PULSE_UNZONED)!)
   })
 
+  it('draws a flow and its way back side by side, not around the zones', () => {
+    const back: MicrosegSuggestion = { ...blocked, id: 's3', src_ip: '10.0.2.11', src_zone_id: 'db', dst_ip: '10.0.0.11', dst_zone_id: 'web' }
+    const lay = pulseLayout(buildFlowPulse({ ...input(), suggestions: [blocked, back] }))
+    const there = lay.segs.find(s => s.link.from.zone === 'web' && s.link.kind === 'blocked')!
+    const home = lay.segs.find(s => s.link.from.zone === 'db' && s.link.kind === 'blocked')!
+    expect(Math.abs(home.mid.y - there.mid.y)).toBeLessThan(10)
+    expect(Math.abs(home.mid.x - there.mid.x)).toBeLessThan(1)
+  })
+
   it('says there is nothing to draw without zones', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={{ zones: [], flows: [], suggestions: [] }} />)
