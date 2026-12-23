@@ -15,19 +15,19 @@ import { useLocale } from 'next-intl'
 import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
 import { EDGE_CARD_TOOLTIP } from '@/app/(dashboard)/automation/network/components/microseg/FlowEdge'
-import type { MapInput } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
+import { EDGE_COLORS, type FlowFilters, type MapInput } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
 import { placeLabel, textWidth, type Box as LabelBox, type Pt } from './mapLabels'
-import { PULSE_LIMITS, buildFlowPulse, type PulseEnd, type PulseKind, type PulseLink, type PulseModel, type PulsePeer } from './flowPulse'
+import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, type PulseEnd, type PulseKind, type PulseLink, type PulseModel, type PulsePeer, type PulseZone } from './flowPulse'
 
 const TEXT = {
   ko: {
     title: '흐름 한눈에', empty: '그릴 영역이 없습니다. 영역을 만들고 VM 을 넣으면 실제 통신 흐름이 여기에 보입니다.',
     noFlow: '아직 허용 규칙도, 관찰된 흐름도 없습니다.', loadingVms: 'VM 을 읽는 중',
-    external: '외부 네트워크', outside: '외부 네트워크', others: (n: number) => `다른 영역 ${n}개`, othersShort: '다른 영역', more: (n: number) => `+${n} 펼치기`, fold: '접기', ports: (n: number) => `포트 ${n}개`, byVm: 'VM 단위로 보기',
-    kind: { allowed: '허용', blocked: '차단', unprotected: '보호 안 됨' } as Record<PulseKind, string>,
+    external: '알 수 없음 / 외부', outside: '영역 밖', others: (n: number) => `다른 영역 ${n}개`, othersShort: '다른 영역', more: (n: number) => `+${n} 펼치기`, fold: '접기', ports: (n: number) => `포트 ${n}개`, byVm: 'VM 단위로 보기',
+    kind: { allowed: '허용됨', blocked: '차단됨', unprotected: '보호되지 않음' } as Record<PulseKind, string>,
     kindHint: { allowed: '허용 규칙 — 끝까지 갑니다', blocked: '방화벽이 막은 흐름', unprotected: '관찰된 흐름 — 규칙이 없어 정책을 켜면 막힙니다' } as Record<PulseKind, string>,
-    hits: (n: number) => `${n.toLocaleString()}회 관찰`, rules: 'VM 별 규칙', decide: '막힌 흐름에서 결정하기', zoneState: { allowed: '허용 흐름만 있음', blocked: '막힌 흐름 있음', unprotected: '규칙 없는 흐름 있음' } as Record<PulseKind, string>, detail: '선택한 흐름', close: '선택 풀기', services: '서비스', blockedBadge: (n: number) => `차단 ${n}`, from: '출발', to: '도착', foldedNote: '흐름이 많아 VM 사이 선을 영역 단위로 묶었습니다. 영역의 펼치기를 누르면 그 영역은 VM 단위로 보입니다.', flowList: '흐름 목록', noFlowShown: '고른 판정의 흐름이 없습니다', filterHint: '눌러서 이 판정만 보기 · 다시 누르면 모두', legend: { allowed: '허용', blocked: '차단 (✕ 에서 멈춤)', unprotected: '보호 안 됨 (규칙 없음)' } as Record<PulseKind, string>, vmCount: (n: number) => `VM ${n}`, flows: (n: number) => `흐름 ${n}개`, noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다',
+    hits: (n: number) => `${n.toLocaleString()}회 관찰`, rules: 'VM 별 규칙', unzoned: '영역 없는 게스트', unzonedHint: '어느 영역에도 들지 않은 켜진 VM — 마이크로세그멘테이션 규칙이 적용되지 않습니다', noZoneRule: '영역에 없어 규칙이 적용되지 않습니다', decide: '막힌 흐름에서 결정하기', zoneState: { allowed: '허용 흐름만 있음', blocked: '막힌 흐름 있음', unprotected: '규칙 없는 흐름 있음' } as Record<PulseKind, string>, detail: '선택한 흐름', close: '선택 풀기', services: '서비스', blockedBadge: (n: number) => `차단 ${n}`, zoomIn: '확대', zoomOut: '축소', fit: '화면에 맞춤', from: '출발', to: '도착', foldedNote: '흐름이 많아 VM 사이 선을 영역 단위로 묶었습니다. 영역의 펼치기를 누르면 그 영역은 VM 단위로 보입니다.', flowList: '흐름 목록', noFlowShown: '고른 판정의 흐름이 없습니다', filterHint: '눌러서 이 판정만 보기 · 다시 누르면 모두', legend: { allowed: '허용됨', blocked: '차단됨 (✕ 에서 멈춤)', unprotected: '보호되지 않음 (규칙 없음)' } as Record<PulseKind, string>, vmCount: (n: number) => `구성원 ${n}개`, flows: (n: number) => `흐름 ${n}개`, noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다',
     moreLinks: (n: number) => `선 ${n}개 더 — 개요의 다른 보기나 관찰 탭에서 모두 볼 수 있습니다`, moreRules: (n: number) => `VM ${n}대 더`,
     moreEntries: (n: number) => `외 ${n}개`, pause: '움직임 멈춤', play: '움직임 다시', still: '움직임 줄이기 설정이 켜져 있어 멈춘 그림으로 보여 줍니다',
     region: '영역 사이 통신 흐름 그림', zoneHint: '누르면 영역 상세',
@@ -35,10 +35,10 @@ const TEXT = {
   en: {
     title: 'Flows at a glance', empty: 'No zone to draw. Create zones and add VMs: their real traffic shows here.',
     noFlow: 'No allowed rule and no observed flow yet.', loadingVms: 'Reading VMs',
-    external: 'External', outside: 'External', others: (n: number) => `${n} other zones`, othersShort: 'Other zones', more: (n: number) => `+${n} — show all`, fold: 'Show fewer', ports: (n: number) => `${n} ports`, byVm: 'Show per VM',
+    external: 'Unknown / external', outside: 'Outside zones', others: (n: number) => `${n} other zones`, othersShort: 'Other zones', more: (n: number) => `+${n} — show all`, fold: 'Show fewer', ports: (n: number) => `${n} ports`, byVm: 'Show per VM',
     kind: { allowed: 'Allowed', blocked: 'Blocked', unprotected: 'Unprotected' } as Record<PulseKind, string>,
     kindHint: { allowed: 'Allowed rule — goes through', blocked: 'Dropped by the firewall', unprotected: 'Observed, no rule: blocked once enforced' } as Record<PulseKind, string>,
-    hits: (n: number) => `seen ${n.toLocaleString()} times`, rules: 'Rules per VM', decide: 'Decide in Blocked flows', zoneState: { allowed: 'Allowed flows only', blocked: 'Has blocked flows', unprotected: 'Has flows with no rule' } as Record<PulseKind, string>, detail: 'Selected flow', close: 'Clear selection', services: 'Services', blockedBadge: (n: number) => `${n} blocked`, from: 'From', to: 'To', foldedNote: 'Many flows: lines between VMs are grouped per zone. Expand a zone to see its VMs one by one.', flowList: 'Flows', noFlowShown: 'No flow of the verdicts picked', filterHint: 'Click to show this verdict only · again for all', legend: { allowed: 'Allowed', blocked: 'Blocked (stops at ✕)', unprotected: 'Unprotected (no rule)' } as Record<PulseKind, string>, vmCount: (n: number) => `${n} VMs`, flows: (n: number) => `${n} flows`, noRules: 'No rule — every inbound flow is blocked',
+    hits: (n: number) => `seen ${n.toLocaleString()} times`, rules: 'Rules per VM', unzoned: 'Guests in no zone', unzonedHint: 'Running VMs in no zone: no micro-segmentation rule applies to them', noZoneRule: 'In no zone: no rule applies', decide: 'Decide in Blocked flows', zoneState: { allowed: 'Allowed flows only', blocked: 'Has blocked flows', unprotected: 'Has flows with no rule' } as Record<PulseKind, string>, detail: 'Selected flow', close: 'Clear selection', services: 'Services', blockedBadge: (n: number) => `${n} blocked`, zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit to view', from: 'From', to: 'To', foldedNote: 'Many flows: lines between VMs are grouped per zone. Expand a zone to see its VMs one by one.', flowList: 'Flows', noFlowShown: 'No flow of the verdicts picked', filterHint: 'Click to show this verdict only · again for all', legend: { allowed: 'Allowed', blocked: 'Blocked (stops at ✕)', unprotected: 'Unprotected (no rule)' } as Record<PulseKind, string>, vmCount: (n: number) => `${n} members`, flows: (n: number) => `${n} flows`, noRules: 'No rule — every inbound flow is blocked',
     moreLinks: (n: number) => `${n} more lines — see the other views or the Observation tab`, moreRules: (n: number) => `${n} more VMs`,
     moreEntries: (n: number) => `+${n} more`, pause: 'Pause motion', play: 'Resume motion', still: 'Reduced motion is on: the picture is still',
     region: 'Traffic between zones', zoneHint: 'Click for the zone',
@@ -50,10 +50,10 @@ type Text = (typeof TEXT)['ko']
 const COL = 310
 const BOX_W = 156
 const TOP = 80
-const HEAD = 44
+const HEAD = 52
 const VM_H = 36
 const VM_GAP = 6
-const SIDE_W = 96
+const SIDE_W = 120
 const SIDE_GAP = 130
 
 
@@ -72,33 +72,50 @@ export function splitSeg(s: Seg, t: number): [Seg, Seg] {
   const d = lerp(a, b), e = lerp(b, c), m = lerp(d, e)
   return [{ p0: s.p0, p1: a, p2: d, p3: m }, { p0: m, p1: e, p2: c, p3: s.p3 }]
 }
+/** 글자 폭에 맞춰 자름 (한글 · 영문 섞여도) */
+const fitText = (t: string, size: number, maxW: number) => {
+  if (textWidth(t, size) <= maxW) return t
+  let n = t.length
+  while (n > 1 && textWidth(`${t.slice(0, n)}…`, size) > maxW) n--
+  return `${t.slice(0, n)}…`
+}
 const pathOf = (s: Seg) => `M${s.p0.x.toFixed(1)},${s.p0.y.toFixed(1)} C${s.p1.x.toFixed(1)},${s.p1.y.toFixed(1)} ${s.p2.x.toFixed(1)},${s.p2.y.toFixed(1)} ${s.p3.x.toFixed(1)},${s.p3.y.toFixed(1)}`
 
 /** 그림 배치 (화면과 분리, 시험 대상): 상자 자리 · 선 모양 · 글자 자리 */
 export function pulseLayout(model: PulseModel, labelWords: { blocked: string; ports: (n: number) => string } = { blocked: '차단', ports: n => `포트 ${n}개` }) {
-  const rowsMax = Math.max(1, ...model.zones.map(z => z.vms.length + (z.more || model.expandable.includes(z.id) ? 1 : 0)))
+  // 영역 없는 게스트 카드는 왼쪽 열(알 수 없음 / 외부 아래)에 — 다른 영역으로 가는 선이 그 위를 넘지 않게
+  const regular = model.zones.filter(z => !z.unzoned)
+  const unz = model.zones.find(z => z.unzoned)
+  const rows = (z: PulseZone) => Math.max(1, z.vms.length + (z.more || model.expandable.includes(z.id) ? 1 : 0))
+  const rowsMax = Math.max(1, ...regular.map(rows))
   const boxH = HEAD + rowsMax * (VM_H + VM_GAP) + 6
-  const left = model.external ? 20 + SIDE_W + SIDE_GAP : 30
-  const zoneX = new Map(model.zones.map((z, i) => [z.id, left + i * COL]))
-  const othersX = left + model.zones.length * COL
+  const leftW = unz ? BOX_W : model.external ? SIDE_W : 0
+  const left = leftW ? 20 + leftW + SIDE_GAP : 30
+  const externalX = 20 + (leftW - SIDE_W) / 2
+  const zoneX = new Map(regular.map((z, i) => [z.id, left + i * COL]))
+  if (unz) zoneX.set(unz.id, 20)
+  const othersX = left + regular.length * COL
   const hasOthers = model.links.some(l => l.from.kind === 'others' || l.to.kind === 'others')
   const outsideX = othersX + (hasOthers ? COL : 0) - COL + BOX_W + SIDE_GAP - 20
   const width = model.outside ? outsideX + 20 + SIDE_W + 20 : othersX + (hasOthers ? COL : 0) - COL + BOX_W + 30
   // 영역마다 제 높이 (VM 이 적은 영역은 짧게) — 영역 단위 선은 모두 같은 높이(첫 두 줄 사이)로
-  const zoneH = new Map(model.zones.map(z => [z.id, HEAD + Math.max(1, z.vms.length + (z.more || model.expandable.includes(z.id) ? 1 : 0)) * (VM_H + VM_GAP) + 6]))
+  const zoneH = new Map(model.zones.map(z => [z.id, HEAD + rows(z) * (VM_H + VM_GAP) + 6]))
   const midY = TOP + HEAD + Math.min(VM_H + VM_GAP / 2, (boxH - HEAD) / 2)
+  const zoneTop = new Map(model.zones.map(z => [z.id, z.unzoned && model.external ? midY + 26 + 34 : TOP]))
   const vmY = (zoneId: string, key: string) => {
     const i = model.zones.find(z => z.id === zoneId)?.vms.findIndex(v => v.key === key) ?? -1
-    return i < 0 ? null : TOP + HEAD + i * (VM_H + VM_GAP) + VM_H / 2
+    return i < 0 ? null : (zoneTop.get(zoneId) ?? TOP) + HEAD + i * (VM_H + VM_GAP) + VM_H / 2
   }
   // 끝마다 { 가로 시작, 가로 끝, 세로 } — 상자 왼쪽 · 오른쪽 가장자리, 열 번호(앞 · 뒤 판단)
   const endBox = (e: PulseEnd) => {
-    if (e.kind === 'external') return { col: -1, x0: 20, x1: 20 + SIDE_W, y: midY, bottom: midY + 30 }
-    if (e.kind === 'outside') return { col: 1e3, x0: outsideX + 20, x1: outsideX + 20 + SIDE_W, y: midY, bottom: midY + 30 }
-    if (e.kind === 'others') return { col: model.zones.length, x0: othersX, x1: othersX + BOX_W, y: midY, bottom: TOP + boxH }
+    if (e.kind === 'external') return { col: -1, x0: externalX, x1: externalX + SIDE_W, y: midY, top: midY - 26, bottom: midY + 26 }
+    if (e.kind === 'outside') return { col: 1e3, x0: outsideX + 20, x1: outsideX + 20 + SIDE_W, y: midY, top: midY - 26, bottom: midY + 26 }
+    if (e.kind === 'others') return { col: regular.length, x0: othersX, x1: othersX + BOX_W, y: midY, top: TOP, bottom: TOP + boxH }
     const x = zoneX.get(e.zone!) ?? othersX
-    const y = (e.vm && vmY(e.zone!, e.vm)) || midY
-    return { col: model.zones.findIndex(z => z.id === e.zone), x0: x, x1: x + BOX_W, y, bottom: TOP + (zoneH.get(e.zone!) ?? boxH) }
+    const top = zoneTop.get(e.zone!) ?? TOP
+    const y = (e.vm && vmY(e.zone!, e.vm)) || midY - TOP + top
+    const col = e.zone === unz?.id ? -1 : regular.findIndex(z => z.id === e.zone)
+    return { col, x0: x, x1: x + BOX_W, y, top, bottom: top + (zoneH.get(e.zone!) ?? boxH) }
   }
   // 같은 두 열 사이 선이 여럿이면 세로로 조금씩 비킴
   const laneCount = new Map<string, number>()
@@ -110,20 +127,30 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
     laneCount.set(k, i + 1)
     laneOf.set(l.id, i)
   }
-  const bottom = TOP + boxH
+  const bottom = Math.max(TOP + boxH, ...(unz ? [zoneTop.get(unz.id)! + zoneH.get(unz.id)!] : []))
   // 글자는 상자(영역 · 외부 네트워크)와도 겹치지 않게
   const taken: LabelBox[] = [
-    ...model.zones.map(z => ({ x: zoneX.get(z.id)! + BOX_W / 2, y: TOP + zoneH.get(z.id)! / 2, w: BOX_W, h: zoneH.get(z.id)! })),
+    ...model.zones.map(z => ({ x: zoneX.get(z.id)! + BOX_W / 2, y: zoneTop.get(z.id)! + zoneH.get(z.id)! / 2, w: BOX_W, h: zoneH.get(z.id)! })),
     ...(hasOthers ? [{ x: othersX + BOX_W / 2, y: TOP + boxH / 2, w: BOX_W, h: boxH }] : []),
-    ...(model.external ? [{ x: 20 + SIDE_W / 2, y: midY, w: SIDE_W, h: 44 }] : []),
-    ...(model.outside ? [{ x: outsideX + 20 + SIDE_W / 2, y: midY, w: SIDE_W, h: 44 }] : []),
+    ...(model.external ? [{ x: externalX + SIDE_W / 2, y: midY, w: SIDE_W, h: 52 }] : []),
+    ...(model.outside ? [{ x: outsideX + 20 + SIDE_W / 2, y: midY, w: SIDE_W, h: 52 }] : []),
   ]
   const segs = model.links.map(l => {
     const a = endBox(l.from), b = endBox(l.to)
     const lane = laneOf.get(l.id)!
     const shift = (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * 9
     let seg: Seg
-    if (b.col === a.col + 1 || (b.col > a.col && (a.col === -1 || b.col === 1e3) && Math.abs(b.col - a.col) <= 1)) {
+    const fromUnz = !!unz && l.from.zone === unz.id, toUnz = !!unz && l.to.zone === unz.id
+    if (fromUnz && b.col > 0) {
+      // 영역 없는 게스트 → 먼 영역: 카드 오른쪽에서 나와 상자 아래로 돌아 아래쪽으로 들어감
+      const drop = bottom + 30 + lane * 9
+      const p0 = { x: a.x1, y: a.y + shift }, p3 = { x: (b.x0 + b.x1) / 2 + 18, y: b.bottom }
+      seg = { p0, p1: { x: p0.x + 90, y: drop }, p2: { x: p3.x, y: drop }, p3 }
+    } else if (toUnz && a.col >= 0) {
+      const drop = bottom + 30 + lane * 9
+      const p0 = { x: (a.x0 + a.x1) / 2 - 18, y: a.bottom }, p3 = { x: b.x1, y: b.y + shift }
+      seg = { p0, p1: { x: p0.x, y: drop }, p2: { x: p3.x + 90, y: drop }, p3 }
+    } else if (b.col === a.col + 1 || (b.col > a.col && (a.col === -1 || b.col === 1e3) && Math.abs(b.col - a.col) <= 1)) {
       // 옆 칸: 가로로 곧게 (조금 휨)
       const p0 = { x: a.x1, y: a.y + shift }, p3 = { x: b.x0, y: b.y + shift }
       const dx = (p3.x - p0.x) / 2
@@ -131,7 +158,7 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
     } else if (b.col > a.col) {
       // 앞쪽으로 건너뜀: 상자 위로 넘어감
       const lift = TOP - 46 - Math.min(3, b.col - a.col) * 10 - lane * 12
-      const p0 = { x: a.x1 - 16, y: TOP + 6 }, p3 = { x: b.x0 + 16, y: TOP + 6 }
+      const p0 = { x: a.x1 - 16, y: a.top + 6 }, p3 = { x: b.x0 + 16, y: b.top + 6 }
       seg = { p0, p1: { x: p0.x, y: lift }, p2: { x: p3.x, y: lift }, p3 }
     } else {
       // 뒤로 오는 흐름 · 같은 열: 상자 아래로 돌아감
@@ -159,7 +186,7 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
   })
   const height = Math.max(bottom + 40, ...segs.map(s => Math.max(s.seg.p1.y, s.seg.p2.y) + 12))
   const minY = Math.min(0, ...segs.map(s => Math.min(s.seg.p1.y, s.seg.p2.y) - 24))
-  return { boxH, zoneH, zoneX, othersX, outsideX, hasOthers, width, height, minY, midY, segs }
+  return { boxH, zoneH, zoneX, zoneTop, externalX, othersX, outsideX, hasOthers, width, height, minY, midY, segs }
 }
 
 const touches = (l: PulseLink, focus: string) => {
@@ -171,11 +198,13 @@ function peerText(L: Text, p: PulsePeer) {
   if (p.kind === 'external') return p.name ? `${L.external} ${p.name}` : L.external
   if (p.kind === 'outside') return L.outside
   if (p.kind === 'others') return L.othersShort
+  if (p.kind === 'unzoned') return L.unzoned
   return p.name ?? '?'
 }
 
 /** `onOpenObservation`: 막힌 흐름(관찰) 탭을 그 영역으로 엶 — 차단 · 보호 안 됨 흐름을 허용할지 정하는 곳 */
-export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onOpenObservation?: (zoneId?: string) => void }) {
+/** `filters`: 도구 막대의 '흐름' 체크박스 — 끈 종류의 선은 그리지 않음 (합계는 그대로) */
+export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation, filters }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
@@ -198,12 +227,18 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
   const built = useMemo(() => buildFlowPulse(input, PULSE_LIMITS, expanded), [input, expanded])
   // 판정 필터 (요약을 누름): 고른 판정의 선만 그림 — 합계는 그대로
   const [only, setOnly] = useState<PulseKind | null>(null)
-  const model = useMemo(() => (only ? { ...built, links: built.links.filter(l => l.kind === only) } : built), [built, only])
+  const model = useMemo(() => {
+    const shown = (k: PulseKind) => (only ? k === only : true) && (!filters || filters[k])
+    return only || filters ? { ...built, links: built.links.filter(l => shown(l.kind)) } : built
+  }, [built, only, filters])
   const lay = useMemo(() => pulseLayout(model, { blocked: L.kind.blocked, ports: L.ports }), [model, L])
   const [panel, setPanel] = useState<'flows' | 'rules'>('flows')
+  // 확대 · 축소 (null: 화면에 맞춤)
+  const [zoom, setZoom] = useState<number | null>(null)
+  const zoomBy = (f: number) => setZoom(z => Math.min(2.5, Math.max(0.5, (z ?? 1) * f)))
 
-  // 제품 테마 색
-  const C: Record<PulseKind, string> = { allowed: theme.palette.success.main, blocked: theme.palette.error.main, unprotected: theme.palette.warning.main }
+  // 다른 지도 보기 · 도구 막대 범례와 같은 색: 보호되지 않음 빨강, 차단됨 파랑, 허용됨 초록
+  const C: Record<PulseKind, string> = { allowed: EDGE_COLORS.allowed, blocked: EDGE_COLORS.blocked, unprotected: EDGE_COLORS.unprotected }
   const ink = theme.palette.text.primary
   const sub = theme.palette.text.secondary
   const line = theme.palette.divider
@@ -215,7 +250,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
     return <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', color: 'text.secondary', p: 3, textAlign: 'center' }}>{L.empty}</Box>
   }
 
-  const zoneName = (e: PulseEnd) => (e.kind === 'zone' ? model.zones.find(z => z.id === e.zone)?.name ?? '' : e.kind === 'others' ? L.others(model.hiddenZones) : e.kind === 'external' ? L.external : L.outside)
+  const zoneName = (e: PulseEnd) => (e.kind === 'zone' ? (e.zone === PULSE_UNZONED ? L.unzoned : model.zones.find(z => z.id === e.zone)?.name ?? '') : e.kind === 'others' ? L.others(model.hiddenZones) : e.kind === 'external' ? L.external : L.outside)
   const vmName = (e: PulseEnd) => (e.vm ? model.zones.flatMap(z => z.vms).find(v => v.key === e.vm)?.name : undefined)
   const endText = (e: PulseEnd) => vmName(e) ?? zoneName(e)
   const lit = (l: PulseLink) => !focus || touches(l, focus)
@@ -245,7 +280,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
         <circle cx={7} cy={7} r={6.5} />
         <path d='M0.5 7 H13.5 M7 0.5 C3.5 3.5 3.5 10.5 7 13.5 M7 0.5 C10.5 3.5 10.5 10.5 7 13.5' />
       </g>
-      <text x={x + SIDE_W / 2} y={lay.midY + 15} fill={ink} fontSize={11.5} fontWeight={500} textAnchor='middle'>{text.length > 8 ? `${text.slice(0, 7)}…` : text}</text>
+      <text x={x + SIDE_W / 2} y={lay.midY + 15} fill={ink} fontSize={11.5} fontWeight={500} textAnchor='middle'>{fitText(text, 11.5, SIDE_W - 10)}</text>
     </g>
   )
 
@@ -286,13 +321,23 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
           </Box>
         </Box>
 
+        <Box sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {/* 왼쪽 아래 확대 · 축소 · 맞춤 (다른 지도 보기와 같은 자리) */}
+        <Box sx={{ position: 'absolute', left: 12, bottom: 12, zIndex: 2, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+          <IconButton size='small' aria-label={L.zoomIn} onClick={() => zoomBy(1.25)}><i className='ri-add-line' /></IconButton>
+          <IconButton size='small' aria-label={L.zoomOut} onClick={() => zoomBy(0.8)}><i className='ri-subtract-line' /></IconButton>
+          <IconButton size='small' aria-label={L.fit} onClick={() => setZoom(null)}><i className='ri-fullscreen-line' /></IconButton>
+        </Box>
         <Box sx={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', overflow: 'auto', p: 2, bgcolor: canvas }}>
           <svg
             role='img'
             aria-label={L.region}
             viewBox={`0 ${lay.minY} ${lay.width} ${lay.height - lay.minY}`}
             // 캔버스에 맞춰 채움 (너무 커지지 않게 원래 크기의 1.5배까지)
-            style={{ width: '100%', maxWidth: lay.width * 1.5, height: 'auto', display: 'block', fontFamily: 'inherit' }}
+            data-zoom={zoom ?? 'fit'}
+            style={zoom === null
+              ? { width: '100%', maxWidth: lay.width * 1.5, height: 'auto', display: 'block', fontFamily: 'inherit' }
+              : { width: lay.width * zoom, maxWidth: 'none', height: 'auto', display: 'block', fontFamily: 'inherit', flexShrink: 0 }}
           >
             <defs>
               {kinds.map(k => (
@@ -305,47 +350,49 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
             {model.zones.map(z => {
               const x = lay.zoneX.get(z.id)!
               const h = lay.zoneH.get(z.id)!
+              const top = lay.zoneTop.get(z.id)!
+              const count = L.vmCount(z.vms.length + z.more)
+              const badge = z.blockedIn > 0 ? L.blockedBadge(z.blockedIn) : ''
+              const badgeW = badge ? textWidth(badge, 10.5) + 12 : 0
+              const zName = z.unzoned ? L.unzoned : z.name
+              const clickable = !!onSelectZone && !z.unzoned
               const on = !focus || focus === `zone:${z.id}` || model.links.some(l => touches(l, focus) && (l.from.zone === z.id || l.to.zone === z.id))
               // 영역 상태 (가장 나쁜 흐름): 규칙 없는 흐름 > 막힌 흐름 > 허용만 — 테두리 색과 머리줄 점
               const mine = built.links.filter(l => l.from.zone === z.id || l.to.zone === z.id)
               const state: PulseKind | null = mine.some(l => l.kind === 'unprotected') ? 'unprotected' : mine.some(l => l.kind === 'blocked') ? 'blocked' : mine.length ? 'allowed' : null
               return (
                 <g key={z.id} data-testid={`pulse-zone-${z.id}`} style={{ opacity: on ? 1 : 0.35, transition: 'opacity .15s' }}>
-                  <rect x={x} y={TOP} width={BOX_W} height={h} rx={6} fill={paper} stroke={focus === `zone:${z.id}` ? z.color : state && state !== 'allowed' ? alpha(C[state], 0.7) : line} strokeWidth={state && state !== 'allowed' ? 1.4 : 1} data-state={state ?? 'none'} data-testid={`pulse-zone-box-${z.id}`} />
-                  <rect x={x} y={TOP} width={3} height={h} rx={1.5} fill={z.color} />
+                  <rect x={x} y={top} width={BOX_W} height={h} rx={6} fill={paper} stroke={focus === `zone:${z.id}` ? z.color : state && state !== 'allowed' ? alpha(C[state], 0.7) : line} strokeWidth={state && state !== 'allowed' ? 1.4 : 1} strokeDasharray={z.unzoned ? '4 3' : undefined} data-state={state ?? 'none'} data-testid={`pulse-zone-box-${z.id}`} />
+                  <rect x={x} y={top} width={3} height={h} rx={1.5} fill={z.color} />
                   <g
                     {...hoverProps(`zone:${z.id}`)}
-                    role={onSelectZone ? 'button' : undefined}
-                    tabIndex={onSelectZone ? 0 : undefined}
-                    aria-label={`${z.name} — ${L.zoneHint}`}
-                    onClick={() => onSelectZone?.(z.id)}
-                    onKeyDown={e => { if (onSelectZone && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelectZone(z.id) } }}
-                    style={{ cursor: onSelectZone ? 'pointer' : 'default' }}
+                    role={clickable ? 'button' : 'img'}
+                    tabIndex={clickable ? 0 : undefined}
+                    aria-label={z.unzoned ? `${zName} — ${L.unzonedHint}` : `${zName} — ${L.zoneHint}`}
+                    onClick={() => { if (clickable) onSelectZone!(z.id) }}
+                    onKeyDown={e => { if (clickable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelectZone!(z.id) } }}
+                    style={{ cursor: clickable ? 'pointer' : 'default' }}
                   >
-                    <title>{`${z.name}${state ? ` · ${L.zoneState[state]}` : ''} — ${L.zoneHint}`}</title>
-                    <rect x={x + 3} y={TOP} width={BOX_W - 3} height={HEAD - 8} fill='transparent' />
-                    <text x={x + 14} y={TOP + 22} fill={ink} fontSize={13} fontWeight={600}>{z.name.length > (z.blockedIn ? 7 : 12) ? `${z.name.slice(0, z.blockedIn ? 6 : 11)}…` : z.name}</text>
-                    {!z.unknown && <text x={x + BOX_W - 10} y={TOP + 22} fill={sub} fontSize={11} textAnchor='end'>{L.vmCount(z.vms.length + z.more)}</text>}
-                    {z.blockedIn > 0 && (() => {
-                      const t = L.blockedBadge(z.blockedIn)
-                      const w = textWidth(t, 10.5) + 12
-                      const bx = x + BOX_W - 10 - textWidth(L.vmCount(z.vms.length + z.more), 11) - 8 - w
-                      return (
-                        <g data-testid={`pulse-blocked-in-${z.id}`}>
-                          <rect x={bx} y={TOP + 10} width={w} height={17} rx={8.5} fill={alpha(C.blocked, 0.14)} />
-                          <text x={bx + w / 2} y={TOP + 22} fill={C.blocked} fontSize={10.5} fontWeight={600} textAnchor='middle'>{t}</text>
-                        </g>
-                      )
-                    })()}
+                    <title>{z.unzoned ? `${zName} — ${L.unzonedHint}` : `${zName}${state ? ` · ${L.zoneState[state]}` : ''} — ${L.zoneHint}`}</title>
+                    <rect x={x + 3} y={top} width={BOX_W - 3} height={HEAD - 6} fill='transparent' />
+                    {/* 두 줄 머리글: 이름 (오른쪽에 차단 배지) / 아래 작게 구성원 수 */}
+                    <text x={x + 14} y={top + 21} fill={ink} fontSize={13} fontWeight={600}>{fitText(zName, 13, BOX_W - 24 - (badgeW ? badgeW + 6 : 0))}</text>
+                    {!z.unknown && <text x={x + 14} y={top + 37} fill={sub} fontSize={11}>{count}</text>}
+                    {badge && (
+                      <g data-testid={`pulse-blocked-in-${z.id}`}>
+                        <rect x={x + BOX_W - 10 - badgeW} y={top + 9} width={badgeW} height={17} rx={8.5} fill={alpha(C.blocked, 0.14)} />
+                        <text x={x + BOX_W - 10 - badgeW / 2} y={top + 21} fill={C.blocked} fontSize={10.5} fontWeight={600} textAnchor='middle'>{badge}</text>
+                      </g>
+                    )}
                   </g>
-                  <line x1={x + 3} y1={TOP + HEAD - 8} x2={x + BOX_W} y2={TOP + HEAD - 8} stroke={line} />
-                  {z.unknown && <text x={x + BOX_W / 2} y={TOP + HEAD + 18} fill={sub} fontSize={11.5} textAnchor='middle'>{L.loadingVms}</text>}
+                  <line x1={x + 3} y1={top + HEAD - 6} x2={x + BOX_W} y2={top + HEAD - 6} stroke={line} />
+                  {z.unknown && <text x={x + BOX_W / 2} y={top + HEAD + 18} fill={sub} fontSize={11.5} textAnchor='middle'>{L.loadingVms}</text>}
                   {z.vms.map((v, i) => {
-                    const y = TOP + HEAD + i * (VM_H + VM_GAP) - 2
+                    const y = top + HEAD + i * (VM_H + VM_GAP) - 2
                     return (
-                      <g key={v.key} {...hoverProps(`vm:${v.key}`)} tabIndex={0} role='img' aria-label={`${z.name} · ${v.name}`}
+                      <g key={v.key} {...hoverProps(`vm:${v.key}`)} tabIndex={0} role='img' aria-label={`${zName} · ${v.name}`}
                         style={{ opacity: vmLit(z.id, v.key) ? 1 : 0.35, transition: 'opacity .15s', outline: 'none' }} data-testid={`pulse-vm-${v.key}`}>
-                        <title>{`${z.name} · ${v.name}`}</title>
+                        <title>{`${zName} · ${v.name}`}</title>
                         <rect x={x + 10} y={y} width={BOX_W - 18} height={VM_H} rx={4} fill={focus === `vm:${v.key}` ? alpha(z.color, 0.14) : rowBg} />
                         <circle cx={x + 21} cy={y + 12} r={3} fill={v.running ? C.allowed : sub} />
                         <text x={x + 31} y={y + 15.5} fill={ink} fontSize={12} fontWeight={500}>{v.name.length > 15 ? `${v.name.slice(0, 14)}…` : v.name}</text>
@@ -354,7 +401,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
                     )
                   })}
                   {model.expandable.includes(z.id) && (
-                    <text x={x + BOX_W / 2} y={TOP + HEAD + z.vms.length * (VM_H + VM_GAP) + 12} fill={theme.palette.primary.main} fontSize={11.5} textAnchor='middle'
+                    <text x={x + BOX_W / 2} y={top + HEAD + z.vms.length * (VM_H + VM_GAP) + 12} fill={theme.palette.primary.main} fontSize={11.5} textAnchor='middle'
                       role='button' tabIndex={0} style={{ cursor: 'pointer' }} data-testid={`pulse-more-${z.id}`}
                       onClick={() => toggle(z.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(z.id) } }}>
                       {z.more > 0 ? L.more(z.more) : expanded.has(z.id) ? L.fold : L.byVm}
@@ -369,7 +416,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
                 <text x={lay.othersX + BOX_W / 2} y={lay.midY + 4} fill={sub} fontSize={12} textAnchor='middle'>{L.others(model.hiddenZones)}</text>
               </g>
             )}
-            {model.external && sideBox(20, L.external, 'external')}
+            {model.external && sideBox(lay.externalX, L.external, 'external')}
             {model.outside && sideBox(lay.outsideX + 20, L.outside, 'outside')}
 
             {/* 선 · 움직이는 점 · ✕ */}
@@ -430,6 +477,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
               )
             })}
           </svg>
+        </Box>
         </Box>
 
         {/* 범례 · 안내 */}
@@ -525,9 +573,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Box component='span' sx={{ width: 3, height: 14, borderRadius: 1, bgcolor: r.color, flexShrink: 0 }} />
                   <Typography variant='body2' noWrap sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{r.vm}</Typography>
-                  <Typography variant='caption' color='text.secondary' noWrap>{r.zone}</Typography>
+                  <Typography variant='caption' color='text.secondary' noWrap>{r.zoneId === PULSE_UNZONED ? L.unzoned : r.zone}</Typography>
                 </Box>
-                {r.entries.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ pl: 1.5 }}>{L.noRules}</Typography>}
+                {r.entries.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ pl: 1.5 }}>{r.zoneId === PULSE_UNZONED ? L.noZoneRule : L.noRules}</Typography>}
                 {r.entries.map((e, ei) => (
                   <Box key={ei} sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, mt: 0.25 }}>
                     {dot(e.kind, 6)}
