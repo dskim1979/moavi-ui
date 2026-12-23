@@ -301,6 +301,7 @@ npx vitest run            # 테스트
 | 문서 | 내용 |
 |---|---|
 | [MOAVI 사용자 매뉴얼](moavi/docs/index.md) | 설치·첫 설정·판과 라이선스·화면별 사용법·문제 해결 |
+| [자주 묻는 질문](moavi/docs/manual/faq.md) | VMware 전환 준비·이관·백업·DR·보안·AI·기술지원에 대한 질문과 답 |
 | [쿠버네티스](moavi/docs/manual/kubernetes.md) | 클러스터 만들기·등록, 인터넷 없는 곳 설치, 관리·저장소·백업·보안 (별도 라이선스) |
 | [MOAVI 와 ProxCenter](moavi/docs/about-moavi.md) | 포크 배경, 원본에서 온 기능과 더한 기능, 구성과 라이선스 |
 | [설치 안내](install/README.md) | 설치·업그레이드·HTTPS·프록시·격리망 |
