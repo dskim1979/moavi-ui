@@ -749,7 +749,7 @@ run_logged() { # 작업번호 함수 [인자…]
   ( "$@" ) >> "$AGENT_DIR/job-$id.log" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do job_sync "$id" >/dev/null 2>&1 || true; sleep 3; done
-  wait "$pid"; rc=$?
+  rc=0; wait "$pid" || rc=$?   # set -e 로 여기서 끝나지 않게 (실패도 화면에 알리고 정리)
   job_sync "$id" >/dev/null 2>&1 || true
   return $rc
 }
@@ -877,11 +877,12 @@ cmd_join() { # sudo moavi-ha join [--code-file 파일]  (코드는 표준 입력
   pid=$!
   local last=""
   while kill -0 "$pid" 2>/dev/null; do
-    local cur; cur=$(grep -E '^\[.*\] [0-9]/4 ' "$out" | tail -1 | sed 's/^\[[^]]*\] //')
+    # 아직 단계 줄이 없으면 grep 이 1 을 돌려 set -e·pipefail 로 이 셸이 조용히 끝나 버림 (구성은 뒤에서 계속) → || true
+    local cur; cur=$(grep -E '^\[.*\] [0-9]/4 ' "$out" 2>/dev/null | tail -1 | sed 's/^\[[^]]*\] //' || true)
     [ -n "$cur" ] && [ "$cur" != "$last" ] && { last=$cur; join_report progress "$cur"; }
     sleep 3
   done
-  wait "$pid"; rc=$?
+  rc=0; wait "$pid" || rc=$?   # set -e 로 여기서 끝나지 않게 (실패도 화면에 알리고 정리)
   cat "$out"; rm -f "$out"
   [ -f /root/moavi-ha-join.tar ] && { shred -u /root/moavi-ha-join.tar 2>/dev/null || rm -f /root/moavi-ha-join.tar; }
   if [ $rc -ne 0 ]; then join_report fail "대기 서버 구성 실패 — 대기 서버의 'journalctl -t moavi-ha' 확인"; rm -f "$AGENT_JOIN_OUT"; die "대기 서버 구성에 실패했습니다"; fi

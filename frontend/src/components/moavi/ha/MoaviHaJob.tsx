@@ -52,7 +52,8 @@ export function MoaviHaEnrollLine({ enroll }: { enroll: HaEnroll | null | undefi
   )
 }
 
-export default function MoaviHaJob({ job, onChanged }: { job: HaJob; onChanged: () => void }) {
+// codeUsed: 대기 서버가 코드를 쓴 뒤에는 화면에 남겨 두지 않음 (한 번 쓰는 비밀값)
+export default function MoaviHaJob({ job, codeUsed, onChanged }: { job: HaJob; codeUsed?: boolean; onChanged: () => void }) {
   const ko = useLocale() !== 'en'
   const L = TXT[ko ? 'ko' : 'en']
   const toast = useToast()
@@ -89,8 +90,8 @@ export default function MoaviHaJob({ job, onChanged }: { job: HaJob; onChanged: 
         </Box>
         <Typography variant='body2' data-testid='moavi-ha-job-stage'>{job.state === 'failed' || job.state === 'done' ? job.result || job.stage : job.stage || '…'}</Typography>
         {job.kind === 'join' && active && <Alert severity='info' sx={{ py: 0 }}>{L.joinGone}</Alert>}
-        {job.hasCode && !code && <Box><Button size='small' variant='contained' disabled={busy} onClick={take} data-testid='moavi-ha-take-code'>{L.showCode}</Button></Box>}
-        {code && (
+        {job.hasCode && !code && !codeUsed && <Box><Button size='small' variant='contained' disabled={busy} onClick={take} data-testid='moavi-ha-take-code'>{L.showCode}</Button></Box>}
+        {code && !codeUsed && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             <Box component='pre' data-testid='moavi-ha-code' sx={{ m: 0, p: 1, borderRadius: 1, bgcolor: 'action.hover', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{code}</Box>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>

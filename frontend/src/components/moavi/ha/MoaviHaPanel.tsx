@@ -133,7 +133,7 @@ export default function MoaviHaPanel() {
           <Typography variant='body2' color='text.secondary'>{L.sub}</Typography>
           <Typography variant='body2'>{L.need}</Typography>
           {reconnect}
-          {job && jobRecent && <MoaviHaJob job={job} onChanged={() => void mutate()} />}
+          {job && jobRecent && <MoaviHaJob job={job} codeUsed={!!ha?.enroll?.usedAt} onChanged={() => void mutate()} />}
           <MoaviHaEnrollLine enroll={ha?.enroll} />
           {agentOk ? (!jobActive && <MoaviHaSetup licensed={!!ha?.licensed} onStarted={() => void mutate()} />) : <Alert severity='info' sx={{ py: 0 }}>{L.noAgent}</Alert>}
           <Typography variant='subtitle2' fontWeight={700} sx={{ mt: 1 }}>{L.shell}</Typography>
@@ -189,7 +189,7 @@ export default function MoaviHaPanel() {
         {agentOk && <Button size='small' variant='outlined' color='error' disabled={!ha.licensed || !sb || jobActive} onClick={() => setAsk('uninstall')} data-testid='moavi-ha-uninstall'>{L.uninstall}</Button>}
       </Box>
       {reconnect}
-      {job && jobRecent && <MoaviHaJob job={job} onChanged={() => void mutate()} />}
+      {job && jobRecent && <MoaviHaJob job={job} codeUsed={!!ha?.enroll?.usedAt} onChanged={() => void mutate()} />}
       <MoaviHaEnrollLine enroll={ha.enroll} />
       {!ha.licensed && <Alert severity='info' sx={{ py: 0 }}>{L.needLicense}</Alert>}
       {!sb && <Alert severity='warning' sx={{ py: 0 }}>{L.noStandby}</Alert>}
