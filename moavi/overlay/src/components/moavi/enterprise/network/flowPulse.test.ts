@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, pulseLinkLimit, pulseService } from './flowPulse'
+import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, groupPorts, portCat, pulseService, topCats } from './flowPulse'
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
 const vm = (vmid: number, name: string, ip: string, status = 'running'): MapMember => ({ key: `qemu/${vmid}`, name, vmid, node: 'n1', type: 'qemu', status, ips: [ip], pending: false })
@@ -44,13 +44,14 @@ describe('buildFlowPulse', () => {
     expect(buildFlowPulse(input()).zones.map(z => z.id)).toEqual(['web', 'app', 'db'])
   })
 
-  it('draws allowed rules zone to zone, observed flows VM to VM, blocked first', () => {
+  it('draws one line per zone pair and verdict, blocked first, with the VMs it went between', () => {
     const m = buildFlowPulse(input())
-    expect(m.links[0]).toMatchObject({ kind: 'blocked', from: { zone: 'web', vm: 'qemu/102' }, to: { zone: 'app', vm: 'qemu/202' }, services: ['SSH 22'], hits: 40 })
-    expect(m.links[1]).toMatchObject({ kind: 'unprotected', from: { vm: 'qemu/201' }, to: { vm: 'qemu/301' } })
+    expect(m.links[0]).toMatchObject({ kind: 'blocked', from: { kind: 'zone', zone: 'web' }, to: { kind: 'zone', zone: 'app' }, fromVms: ['qemu/102'], toVms: ['qemu/202'], hits: 40, scan: false })
+    expect(m.links[0].services.map(s => s.text)).toEqual(['SSH 22'])
+    expect(m.links[1]).toMatchObject({ kind: 'unprotected', fromVms: ['qemu/201'], toVms: ['qemu/301'] })
     const allowed = m.links.filter(l => l.kind === 'allowed')
     expect(allowed).toHaveLength(3)
-    expect(allowed.find(l => l.from.kind === 'external')).toMatchObject({ to: { kind: 'zone', zone: 'web' }, services: ['HTTPS 443'], hits: null })
+    expect(allowed.find(l => l.from.kind === 'external')).toMatchObject({ to: { kind: 'zone', zone: 'web' }, hits: null })
     expect(m.external).toBe(true)
   })
 
@@ -73,13 +74,11 @@ describe('buildFlowPulse', () => {
   it('draws the VMs a flow reaches first', () => {
     const m = buildFlowPulse(input(), { ...PULSE_LIMITS, vms: 1 })
     expect(m.zones.find(z => z.id === 'web')!.vms[0].key).toBe('qemu/102')
-    // A VM not drawn ends its flow on its zone.
-    expect(m.links[0].to).toEqual({ kind: 'zone', zone: 'app' })
   })
 
   it('folds the zones past the limit into one box and the lines past the limit into a count', () => {
     const big = input()
-    big.zones = Array.from({ length: 10 }, (_, i) => zone(`z${i}`))
+    big.zones = Array.from({ length: 16 }, (_, i) => zone(`z${i}`))
     big.members = new Map()
     big.flows = big.zones.slice(1).map((z, i) => flow(`f${i}`, 'z0', z.id, String(1000 + i)))
     big.suggestions = []
@@ -87,7 +86,9 @@ describe('buildFlowPulse', () => {
     expect(m.zones).toHaveLength(PULSE_LIMITS.zones)
     expect(m.hiddenZones).toBe(4)
     expect(m.links.some(l => l.to.kind === 'others')).toBe(true)
-    expect(pulseLinkLimit(6, 12)).toBe(24)
+    const few = buildFlowPulse(big, { ...PULSE_LIMITS, links: 5 })
+    expect(few.links).toHaveLength(5)
+    expect(few.hiddenLinks).toBeGreaterThan(0)
   })
 
   it('lists per VM the allowed rules into its zone and the observed flows that reached it', () => {
@@ -100,23 +101,33 @@ describe('buildFlowPulse', () => {
     expect(rows.find(r => r.vm === 'web-01')!.entries[0]).toMatchObject({ peer: { kind: 'external', name: undefined }, service: 'HTTPS 443' })
   })
 
-  it('groups the lines per zone when VMs are many or many ports are blocked, but keeps an expanded zone per VM', () => {
+  it('keeps one line however many VMs and ports a scan hits, and says it looks like a scan', () => {
     const scan = input()
     scan.members = new Map([...scan.members!, ['web', Array.from({ length: 40 }, (_, i) => vm(500 + i, `w-${i}`, `10.9.0.${i}`))]])
-    // 40 web VMs, each scanned from the app zone on 10 ports: far more VM-to-VM lines than the limit
-    const ports = ['22', '23', '25', '135', '139', '445', '1433', '3306', '3389', '5900']
+    // 40 web VMs, each knocked from one app VM on 30 ports
+    const ports = Array.from({ length: 30 }, (_, i) => String(2000 + i))
     scan.suggestions = Array.from({ length: 40 }, (_, i) => ports.map(p => seen(`x${i}-${p}`, 'blocked', 'app', '10.0.1.11', 'web', `10.9.0.${i}`, p, 3))).flat()
     const m = buildFlowPulse(scan)
-    expect(m.folded).toBe(true)
     const blocked = m.links.filter(l => l.kind === 'blocked')
     expect(blocked).toHaveLength(1)
-    expect(blocked[0]).toMatchObject({ from: { kind: 'zone', zone: 'app' }, to: { kind: 'zone', zone: 'web' }, hits: 1200 })
-    expect(blocked[0].services).toHaveLength(10)
-    expect(m.totals.blocked).toBe(400)
-    // every zone with VMs can be shown per VM
-    expect(m.expandable).toEqual(expect.arrayContaining(['web', 'app']))
-    const open = buildFlowPulse(scan, PULSE_LIMITS, new Set(['web']))
-    expect(open.links.filter(l => l.kind === 'blocked' && l.to.vm).length).toBeGreaterThan(1)
+    expect(blocked[0]).toMatchObject({ from: { zone: 'app' }, to: { zone: 'web' }, hits: 3600, scan: true })
+    expect(blocked[0].services).toHaveLength(30)
+    expect(blocked[0].toVms).toHaveLength(40)
+    expect(m.scans).toBe(1)
+    expect(m.totals.blocked).toBe(1200)
+    // a scan does not reorder the zones: the allowed rules do
+    expect(m.zones.map(z => z.id)).toEqual(['web', 'app', 'db'])
+  })
+
+  it('sorts the ports of a line by kind and joins the unnamed ones in a row into a range', () => {
+    const svcs = ['22', '5432', '443', '3306', '2000', '2001', '2002', '2005'].map(p => ({ text: pulseService('tcp', p), proto: 'tcp', port: Number(p), cat: portCat(Number(p)) }))
+    expect(groupPorts(svcs)).toEqual([
+      { cat: 'remote', items: ['SSH 22'] },
+      { cat: 'web', items: ['HTTPS 443'] },
+      { cat: 'db', items: [pulseService('tcp', '3306'), pulseService('tcp', '5432')].sort() },
+      { cat: 'other', items: ['tcp/2000–2002', 'tcp/2005'] },
+    ])
+    expect(topCats(svcs)).toEqual(['other', 'db', 'remote', 'web'])
   })
 
     it('draws the running VMs in no zone in a card of their own and ends their flows on them, not on External', () => {
@@ -125,7 +136,7 @@ describe('buildFlowPulse', () => {
     const m = buildFlowPulse(lone)
     const card = m.zones.find(z => z.id === PULSE_UNZONED)!
     expect(card).toMatchObject({ unzoned: true, vms: [{ key: 'qemu/900', name: 'lone-01', ip: '10.5.0.9' }] })
-    expect(m.links.find(l => l.from.vm === 'qemu/900')).toMatchObject({ kind: 'unprotected', to: { zone: 'db', vm: 'qemu/301' } })
+    expect(m.links.find(l => l.from.zone === PULSE_UNZONED)).toMatchObject({ kind: 'unprotected', to: { zone: 'db' }, fromVms: ['qemu/900'], toVms: ['qemu/301'] })
     expect(m.rules.find(r => r.vm === 'db-01')!.entries.some(e => e.peer.name === 'lone-01' && e.kind === 'unprotected')).toBe(true)
     // no card without such VMs
     expect(buildFlowPulse({ ...input(), unzoned: [] }).zones.some(z => z.unzoned)).toBe(false)

@@ -8,7 +8,7 @@ import * as firewallAPI from '@/lib/api/firewall'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
 import type { ListSuggestionsParams } from '@/lib/microseg/api'
-import type { MicrosegPolicy, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
+import type { MicrosegFlow, MicrosegPolicy, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import { flowRules, mergeVolume, tokenRule, volumeOf } from '@/lib/microseg/volume'
 
 import ClusterStrip from './ClusterStrip'
@@ -22,6 +22,7 @@ import {
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
 import MoaviNetSummary, { type NetSummaryZone } from '@/components/moavi/enterprise/network/MoaviNetSummary'
+import MoaviNetWatch from '@/components/moavi/enterprise/network/MoaviNetWatch'
 import { TopServices, TrafficDistribution } from './ObservedTraffic'
 import TopConversations from './TopConversations'
 import TopTalkers from './TopTalkers'
@@ -104,6 +105,8 @@ function usePostureFigures(policy: MicrosegPolicy | undefined, suggestions: Micr
 }
 
 const NO_ZONES: MicrosegZone[] = []
+const NO_FLOWS: MicrosegFlow[] = []
+const NO_SUGGESTIONS: MicrosegSuggestion[] = []
 const NO_NAME = (): string | undefined => undefined
 const NO_IDS: string[] = []
 const NO_GUESTS: PostureGuest[] = []
@@ -361,6 +364,16 @@ export default function DashboardTab({
           if (what === 'unknown') return openMicroseg('observation', { source: 'unknown' })
           openMicroseg('policy')
         }}
+      />
+
+      {/* MOAVI: 흐름 관제 — 작은 흐름 지도 · 스캔 의심 · 최근 막힌 흐름 · 많이 막힌 포트 (이미 읽은 정책 · 관찰 흐름만) */}
+      <MoaviNetWatch
+        zones={policy?.zones ?? NO_ZONES}
+        flows={policy?.flows ?? NO_FLOWS}
+        suggestions={observed ?? NO_SUGGESTIONS}
+        loading={listsPhase === 'loading'}
+        onOpenMap={() => openMicroseg('overview')}
+        onOpenObservation={focus => openMicroseg('observation', focus)}
       />
 
       {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}

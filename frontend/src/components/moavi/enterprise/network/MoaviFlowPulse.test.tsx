@@ -8,8 +8,9 @@ import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProvide
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import MoaviFlowPulse, { pulseLayout } from './MoaviFlowPulse'
-import { PULSE_UNZONED, buildFlowPulse } from './flowPulse'
+import MoaviFlowPulse, { linkLabel } from './MoaviFlowPulse'
+import { PULSE_UNZONED, buildFlowPulse, type PulseLink } from './flowPulse'
+import { pulseGrid } from './pulseGrid'
 
 afterEach(() => {
   cleanup()
@@ -18,14 +19,15 @@ afterEach(() => {
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
 const vm = (vmid: number, name: string, ip: string): MapMember => ({ key: `qemu/${vmid}`, name, vmid, node: 'n1', type: 'qemu', status: 'running', ips: [ip], pending: false })
-const flow: MicrosegFlow = { id: 'f1', policy_id: 'p', src_zone_id: 'web', src_cidr: '', dst_zone_id: 'db', dst_cidr: '', proto: 'tcp', dport: '5432', comment: '', origin: 'manual', created_by: 'a' }
+const flow: MicrosegFlow = { id: 'f1', policy_id: 'p', src_zone_id: 'web', src_cidr: '', dst_zone_id: 'app', dst_cidr: '', proto: 'tcp', dport: '8443', comment: '', origin: 'manual', created_by: 'a' }
 const blocked: MicrosegSuggestion = {
   id: 's1', policy_id: 'p', connection_id: 'c', kind: 'blocked', src_key: 'web', src_ip: '10.0.0.11', src_zone_id: 'web', dst_ip: '10.0.2.11', dst_zone_id: 'db',
   proto: 'tcp', dport: '22', hits: 9, first_seen: '', last_seen: '', status: 'pending',
 }
 const input = (webVms = 2): MapInput => ({
-  zones: [zone('web'), zone('db')],
+  zones: [zone('web'), zone('app'), zone('db')],
   members: new Map([
+    ['app', [vm(201, 'app-01', '10.0.1.11')]],
     ['web', Array.from({ length: webVms }, (_, i) => vm(101 + i, `web-${i + 1}`, `10.0.0.${11 + i}`))],
     ['db', [vm(301, 'db-01', '10.0.2.11')]],
   ]),
@@ -53,7 +55,7 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getByTestId('pulse-total-allowed')).toHaveTextContent('1')
     expect(screen.getByTestId('pulse-total-blocked')).toHaveTextContent('1')
     expect(screen.queryByTestId('pulse-total-unprotected')).toBeNull()
-    expect(screen.getByTestId('pulse-flows')).toHaveTextContent('web-1 → db-01')
+    expect(screen.getByTestId('pulse-flows')).toHaveTextContent('web → db')
     fireEvent.click(screen.getByRole('tab', { name: 'Rules per VM' }))
     expect(screen.getByTestId('pulse-rules')).toHaveTextContent('db-01')
   })
@@ -75,7 +77,7 @@ describe('MoaviFlowPulse', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={input()} />)
     fireEvent.mouseEnter(screen.getByTestId('pulse-flow-row-1'))
-    expect(screen.getByTestId('pulse-link-0')).toHaveStyle({ opacity: '0.12' })
+    expect(screen.getByTestId('pulse-link-0')).toHaveStyle({ opacity: '0.1' })
     expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '1' })
   })
 
@@ -83,7 +85,7 @@ describe('MoaviFlowPulse', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={input()} />)
     fireEvent.mouseEnter(screen.getByTestId('pulse-link-0'))
-    expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.12' })
+    expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.1' })
     expect(screen.getByTestId('pulse-vm-qemu/101')).toHaveStyle({ opacity: '1' })
     expect(screen.getByTestId('pulse-vm-qemu/102')).toHaveStyle({ opacity: '0.35' })
     expect(screen.getByTestId('pulse-flow-row-0')).toHaveStyle({ opacity: '1' })
@@ -97,7 +99,7 @@ describe('MoaviFlowPulse', () => {
     renderWithProviders(<MoaviFlowPulse input={input()} />)
     fireEvent.mouseEnter(screen.getByTestId('pulse-vm-qemu/101'))
     expect(screen.getByTestId('pulse-link-0')).toHaveStyle({ opacity: '1' })
-    expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.12' })
+    expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.1' })
   })
 
   it('shows a still picture when reduced motion is on', () => {
@@ -144,7 +146,7 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getByTestId('pulse-link-0')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('pulse-detail')).toHaveTextContent('SSH 22')
     // pinned: the other line stays dim without hovering
-    expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.12' })
+    expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.1' })
     fireEvent.click(screen.getByRole('button', { name: 'Decide in Blocked flows' }))
     expect(onOpenObservation).toHaveBeenCalledWith('db')
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
@@ -180,22 +182,82 @@ describe('MoaviFlowPulse', () => {
   it('puts guests without a zone in the left column, under the outside addresses', () => {
     const toLone: MicrosegSuggestion = { ...blocked, id: 's2', kind: 'would_block', src_key: 'x', src_ip: '10.5.0.9', src_zone_id: '', dst_ip: '10.0.2.11', dst_zone_id: 'db' }
     const fromOut: MicrosegFlow = { ...flow, id: 'f2', src_zone_id: '', src_cidr: '0.0.0.0/0', dst_zone_id: 'web' }
-    const lay = pulseLayout(buildFlowPulse({ ...input(), flows: [flow, fromOut], suggestions: [blocked, toLone], unzoned: [vm(900, 'lone-01', '10.5.0.9')] }))
-    const web = lay.zoneX.get('web')!
-    expect(lay.zoneX.get(PULSE_UNZONED)).toBeLessThan(web)
-    expect(lay.zoneTop.get(PULSE_UNZONED)).toBeGreaterThan(lay.midY)
-    expect(lay.zoneTop.get('web')).toBeLessThan(lay.zoneTop.get(PULSE_UNZONED)!)
+    const lay = pulseGrid(buildFlowPulse({ ...input(), flows: [flow, fromOut], suggestions: [blocked, toLone], unzoned: [vm(900, 'lone-01', '10.5.0.9')] }), l => l.id)
+    const lone = lay.tiles.get(PULSE_UNZONED)!
+    expect(lone.x1).toBeLessThan(lay.tiles.get('web')!.x0)
+    expect(lone.y0).toBeGreaterThan(lay.external!.y1)
   })
 
-  it('draws a flow and its way back on the same side, apart, not around the zones', () => {
+  it('routes every line along the gaps between the zones, square, never through a zone, and two ways apart', () => {
     const back: MicrosegSuggestion = { ...blocked, id: 's3', src_ip: '10.0.2.11', src_zone_id: 'db', dst_ip: '10.0.0.11', dst_zone_id: 'web' }
-    const lay = pulseLayout(buildFlowPulse({ ...input(), suggestions: [blocked, back] }))
-    const there = lay.segs.find(s => s.link.from.zone === 'web' && s.link.kind === 'blocked')!
-    const home = lay.segs.find(s => s.link.from.zone === 'db' && s.link.kind === 'blocked')!
-    // 같은 쪽(옆)으로 가되 겹치지 않음
-    expect(Math.abs(home.mid.y - there.mid.y)).toBeGreaterThanOrEqual(8)
-    expect(Math.abs(home.mid.y - there.mid.y)).toBeLessThan(30)
-    expect(home.seg.p0.x).toBeGreaterThan(home.seg.p3.x)
+    const three: MapInput = { ...input(), zones: [zone('web'), zone('app'), zone('db')], members: new Map([...input().members!, ['app', [vm(201, 'app-01', '10.0.1.11')]]]) }
+    const lay = pulseGrid(buildFlowPulse({ ...three, suggestions: [blocked, back] }), l => l.id)
+    expect(lay.routes.length).toBe(2)
+    const boxes = [...lay.tiles.values()]
+    for (const r of lay.routes) {
+      // square: every piece horizontal or vertical
+      r.pts.slice(1).forEach((q, i) => expect(q.x === r.pts[i].x || q.y === r.pts[i].y).toBe(true))
+      // never inside a zone (the ends sit on its edge)
+      for (const q of r.pts.slice(1, -1)) for (const b of boxes) expect(q.x > b.x0 + 1 && q.x < b.x1 - 1 && q.y > b.y0 + 1 && q.y < b.y1 - 1).toBe(false)
+    }
+    // web → db and its way back are one line, blocked at both ends
+    const pair = lay.routes.find(r => r.links.some(l => l.from.zone === 'web' && l.to.zone === 'db'))!
+    expect(pair.links).toHaveLength(2)
+    expect(pair.back).toHaveLength(1)
+    const edges = (id: string) => [lay.tiles.get(id)!.x0, lay.tiles.get(id)!.x1]
+    expect([pair.start.x, pair.end.x].sort()).toEqual([edges('web'), edges('db')].map(e => e.find(x => x === pair.start.x || x === pair.end.x)).sort())
+  })
+
+  it('names a line by its port, by kinds and a count, or as a likely scan', () => {
+    const L = { cat: { remote: 'Remote', web: 'Web', db: 'DB', monitor: 'Monitoring', name: 'Naming', other: 'Other' }, ports: (n: number) => `${n} ports` } as const
+    const svc = (text: string, cat: 'remote' | 'db' | 'monitor' | 'other') => ({ text, proto: 'tcp', port: 1, cat })
+    const base = { id: 'x', kind: 'blocked', from: { kind: 'zone' }, to: { kind: 'zone' }, hits: 1, fromVms: [], toVms: [], scan: false, lastSeen: null } as unknown as PulseLink
+    expect(linkLabel(L, { ...base, services: [svc('SSH 22', 'remote')] })).toBe('SSH 22')
+    expect(linkLabel(L, { ...base, services: [svc('a', 'db'), svc('b', 'db'), svc('c', 'monitor')] })).toBe('DB·Monitoring 3')
+    expect(linkLabel(L, { ...base, scan: true, services: Array.from({ length: 120 }, (_, i) => svc(`p${i}`, 'other')) })).toBe('120 ports')
+  })
+
+  it('marks a scan on its line and explains it in the details', () => {
+    reducedMotion(false)
+    const many = Array.from({ length: 25 }, (_, i): MicrosegSuggestion => ({ ...blocked, id: `k${i}`, dport: String(3000 + i) }))
+    renderWithProviders(<MoaviFlowPulse input={{ ...input(), suggestions: many }} />)
+    expect(screen.getByTestId('pulse-total-scan')).toHaveTextContent('1')
+    expect(screen.getByTestId('pulse-scan-label')).toHaveTextContent('⚠ 25 ports')
+    fireEvent.click(screen.getByTestId('pulse-link-0'))
+    expect(screen.getByTestId('pulse-scan-note')).toHaveTextContent('25 ports were tried')
+  })
+
+  it('shows one zone only from its ◎, and all again', () => {
+    reducedMotion(false)
+    const three: MapInput = { ...input(), zones: [zone('web'), zone('app'), zone('db')], flows: [flow, { ...flow, id: 'f9', src_zone_id: 'app', dst_zone_id: 'web' }] }
+    renderWithProviders(<MoaviFlowPulse input={three} />)
+    // web ↔ app (both ways, one line) and web → db
+    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(2)
+    fireEvent.click(screen.getByTestId('pulse-focus-db'))
+    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('pulse-zone-only'))
+    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(2)
+  })
+
+  it('puts the pairs of zones in a matrix, coloured by their worst flow', () => {
+    reducedMotion(false)
+    renderWithProviders(<MoaviFlowPulse input={input()} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Matrix' }))
+    expect(screen.getByTestId('pulse-cell-web-db')).toHaveTextContent('1')
+    expect(screen.getByTestId('pulse-cell-web-app')).toHaveTextContent('1')
+    expect(screen.getByTestId('pulse-cell-db-web')).toHaveTextContent('—')
+    fireEvent.click(screen.getByTestId('pulse-cell-web-db'))
+    expect(screen.getByTestId('pulse-detail')).toHaveTextContent('SSH 22')
+  })
+
+  it('draws a flow and its way back as one line, and lists the other flows of the pair in the details', () => {
+    reducedMotion(false)
+    const back: MicrosegSuggestion = { ...blocked, id: 's9', src_ip: '10.0.2.11', src_zone_id: 'db', dst_ip: '10.0.0.11', dst_zone_id: 'web', dport: '3306' }
+    renderWithProviders(<MoaviFlowPulse input={{ ...input(), suggestions: [blocked, back] }} />)
+    const line = screen.getAllByTestId(/^pulse-link-/).find(e => e.getAttribute('data-flows') === '2')!
+    expect(line.querySelectorAll('[data-testid="pulse-cross"]')).toHaveLength(2)
+    fireEvent.click(line)
+    expect(screen.getByTestId('pulse-pair')).toHaveTextContent(/web → db|db → web/)
   })
 
   it('says there is nothing to draw without zones', () => {
