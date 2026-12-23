@@ -1233,6 +1233,10 @@ start_and_wait() {
     local wait_pid=$!
     spinner $wait_pid "frontend 기동 중..."
     wait $wait_pid || log_error "frontend가 5분 안에 기동하지 않았습니다. 확인: cd $INSTALL_DIR && docker compose logs frontend"
+    # 엔진·프록시는 'frontend 정상'을 조건으로 켜짐 — 새 이미지의 frontend 가 늦게 준비되면 docker compose 가
+    #  "not started: condition service_healthy ... not met" 만 남기고 오류 없이 넘어갈 수 있음 (153, 2026-12-23)
+    #  → frontend 가 준비된 지금 한 번 더 올려 빠진 컨테이너를 켬 (이미 떠 있는 것은 그대로)
+    docker compose up -d $pull_opt >> "$LOG_FILE" 2>&1 || log_error "컨테이너 기동 실패 (로그: $LOG_FILE)"
 
     # 엔진은 Community(엔진 없이) 말고는 모든 판에 있음 (라이선스 판정·유료 기능)
     if [ "$ENGINE_MODE" = "none" ]; then
