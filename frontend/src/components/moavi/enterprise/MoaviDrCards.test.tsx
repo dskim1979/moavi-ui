@@ -52,7 +52,7 @@ describe('순수 판단', () => {
   it('그림마다 id 가 겹치지 않음', () => {
     const a = rackSvg('x1', { t1: '#1', t2: '#2', l: '#3', r: '#4', a: '#5', led: '#6', glow: '#7' })
     expect(a).toContain('id="glx1"')
-    expect(a.match(/<circle cx="52"/g)).toHaveLength(8)
+    expect(a.match(/<circle class="led"[^>]*cx="52"/g)).toHaveLength(8)
     const c = clusterSvg('y2', { t1: '#1', t2: '#2', l: '#3', r: '#4', a: '#5', led: '#6', glow: '#7' })
     expect(c).toContain('id="tpy2"')
     expect(c.match(/translate\(/g)).toHaveLength(3)

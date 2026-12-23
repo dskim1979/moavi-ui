@@ -55,14 +55,21 @@ describe('현황 보호 그룹 카드', () => {
     expect(screen.getByTestId('drcards-sum-total').textContent).toContain('1')
   })
 
-  it('작업 실행: 지금 동기화는 페이지의 동기화로, 복구 계획이 없으면 전환 카드는 흐림', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
-    const onSyncJob = vi.fn()
-    renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={onSyncJob} /></ToastProvider>)
+  it('작업 실행: 지금 동기화는 바로 요청하고 결과를 카드에, 복구 계획이 없으면 전환 카드는 흐림', async () => {
+    const calls = show(job({ status: 'synced' }))
     expect(screen.getByTestId('drcards-act-test')).toBeDisabled()
     expect(screen.getByTestId('drcards-act-planned')).toBeDisabled()
     fireEvent.click(screen.getByTestId('drcards-act-sync'))
-    expect(onSyncJob).toHaveBeenCalledWith('j1')
+    await waitFor(() => expect(calls).toContain('/api/v1/orchestrator/replication/jobs/j1/sync'))
+    expect((await screen.findByTestId('drcards-act-sync-note')).textContent).toMatch(/요청했습니다|Requested/)
+  })
+
+  it('지금 동기화가 거절되면 이유를 카드에', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) => init?.method === 'POST'
+      ? new Response(JSON.stringify({ error: 'job is failed over' }), { status: 409 }) : new Response('[]', { status: 200 })))
+    renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('drcards-act-sync'))
+    expect((await screen.findByTestId('drcards-act-sync-note')).textContent).toContain('job is failed over')
   })
 
   it('복구 계획에 든 작업: 테스트 전환은 복구 계획 탭으로', async () => {
@@ -79,5 +86,25 @@ describe('현황 보호 그룹 카드', () => {
     fireEvent.click(screen.getByTestId('drcards-view-list'))
     expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
     expect(screen.queryByTestId('drcard-j1')).toBeNull()
+  })
+
+  it('페일오버된 작업: 화살표 반대, 되돌리기(페일백)는 긴급 복구 탭으로, 동기화는 흐림', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
+    const onOpenTab = vi.fn()
+    renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'failed_over' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} onOpenTab={onOpenTab} /></ToastProvider>)
+    expect(screen.getByTestId('drcard-arrow-back')).toBeInTheDocument()
+    expect(screen.getByTestId('drcard-state-j1').textContent).toMatch(/장애 전환됨|Failed over/)
+    expect(screen.getByTestId('drcards-act-sync')).toBeDisabled()
+    expect(screen.getByTestId('drcards-act-planned').textContent).toMatch(/되돌리기|Fail back/)
+    fireEvent.click(screen.getByTestId('drcards-act-planned'))
+    expect(onOpenTab).toHaveBeenCalledWith(4)
+  })
+
+  it('저장소 사용률: 대상 풀과 같은 저장소의 사용률', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('/connections/dr/storage')
+      ? { data: [{ storage: 'tank', type: 'zfspool', node: 'dr1', usedPct: 41, total: 100 }] } : { data: [] }), { status: 200 })))
+    const { SWRConfig } = await import('swr')
+    renderWithProviders(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} /></ToastProvider></SWRConfig>)
+    expect(await within(screen.getByTestId('drcard-dr-j1')).findByText('41%')).toBeInTheDocument()
   })
 })
