@@ -1687,6 +1687,8 @@ HA_STANDBY=false
 detect_ha_role() {
     [ -f "$INSTALL_DIR/docker-compose.ha.yml" ] || return 0
     HA_MODE=true
+    # 업그레이드하는 동안 이중화 감시가 DB 를 다시 켜거나 주인 자리를 넘기지 않게 (끝나면 지움, 1시간 지나면 무시됨)
+    mkdir -p /run/moavi-ha && touch /run/moavi-ha/maintenance
     [ "$(docker inspect -f '{{.State.Running}}' moavi-postgres 2>/dev/null || true)" = "true" ] \
         || log_error "이중화 서버의 DB 가 멈춰 있습니다 — 'sudo moavi-ha status' 로 확인하고 다시 맞춘 뒤 업그레이드하세요 (바뀐 것 없음)"
     pg_names
@@ -1861,6 +1863,7 @@ upgrade_exit() {
     local rc=$1
     trap - EXIT ERR INT TERM
     set +e +u
+    rm -f /run/moavi-ha/maintenance
     [ -n "${OFFLINE_TMP:-}" ] && rm -rf "$OFFLINE_TMP"
     [ -n "${REL_DIR:-}" ] && rm -rf "$REL_DIR"
     if [ "$rc" -ne 0 ] && [ "$UPG_STAGE" = config -o "$UPG_STAGE" = started ]; then
@@ -1908,6 +1911,7 @@ manual_rollback() {
     cd "$INSTALL_DIR" && detect_ha_role
     # 대기 서버의 DB 는 복제로만 바뀜 — 덤프로 되돌리지 않음 (주 서버를 되돌리면 복제로 따라옴)
     if [ "$HA_STANDBY" = "true" ]; then rollback_upgrade "$dir" false "관리자 수동 복구 (대기 서버)"; else rollback_upgrade "$dir" true "관리자 수동 복구"; fi
+    rm -f /run/moavi-ha/maintenance
 }
 
 main() {
