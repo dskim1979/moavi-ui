@@ -303,12 +303,33 @@ install_ha_tls() { # ca.crt server.crt server.key
 
 # 새 주 서버(PEER)에서 DB 를 통째로 다시 받아 대기 서버가 됨 — 지금 데이터는 한 벌만 남겨 둠 (postgres_data_before_rejoin)
 base_backup_from_peer() {
+  [ -s "$TLS_DIR/ca.crt" ] || die "복제용 인증서가 없습니다 ($TLS_DIR) — 이중화를 다시 구성하세요"
+  # 지금 DB 를 건드리기 전에 주 서버 접속과 복제 인증부터 확인 — 안 되면 아무것도 바꾸지 않음
+  peer_pg_up || die "주 서버($PEER) 5432 에 닿지 않습니다 — 지금 DB 는 그대로 둡니다"
+  docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v "$TLS_DIR:$PG_TLS:ro" "$(pg_image)" \
+    psql "host=$PEER port=5432 user=$REPL_USER dbname=replication replication=true sslmode=verify-full sslrootcert=$PG_TLS/ca.crt connect_timeout=5" \
+    -XAtc "IDENTIFY_SYSTEM" >/dev/null 2>&1 \
+    || die "주 서버($PEER)가 이 서버의 복제 접속을 받지 않습니다 (인증서·복제 계정·접속 규칙) — 지금 DB 는 그대로 둡니다"
   log "주 서버 $PEER 에서 DB 를 받는 중…"
   compose stop postgres >/dev/null 2>&1 || true
   docker volume create postgres_data_before_rejoin >/dev/null
-  docker run --rm -v postgres_data:/from -v postgres_data_before_rejoin:/to "$(pg_image)" \
-    sh -c 'rm -rf /to/* /to/.[!.]* 2>/dev/null; cp -a /from/. /to/ 2>/dev/null; rm -rf /from/* /from/.[!.]* 2>/dev/null; true'
-  [ -s "$TLS_DIR/ca.crt" ] || die "복제용 인증서가 없습니다 ($TLS_DIR) — 이중화를 다시 구성하세요"
+  # 보관본은 지금 DB 가 있을 때만 바꿈 — 지난 시도가 실패해 비어 있으면(받다 만 것 포함) 앞의 보관본을 그대로 둠
+  local kept
+  kept=$(docker run --rm -v postgres_data:/from -v postgres_data_before_rejoin:/to "$(pg_image)" sh -c '
+    if [ -f /from/PG_VERSION ] && [ -f /from/global/pg_control ]; then
+      rm -rf /to/* /to/.[!.]* 2>/dev/null
+      cp -a /from/. /to/ || { echo copy-failed; exit 0; }
+      echo saved
+    else
+      echo kept
+    fi
+    rm -rf /from/* /from/.[!.]* 2>/dev/null; true') || kept=""
+  case "$kept" in
+    saved) log "지금 DB 를 postgres_data_before_rejoin 볼륨에 보관했습니다" ;;
+    kept)  log "지금 DB 가 비어 있어(지난 시도 실패) 앞의 보관본을 그대로 둡니다" ;;
+    *) compose up -d postgres >/dev/null 2>&1 || true
+       die "지금 DB 를 보관하지 못해 멈춥니다 — DB 는 그대로입니다 (디스크 여유를 확인하세요)" ;;
+  esac
   # TLS + 주 서버 인증서 확인(verify-full). -R 이 이 접속 정보(sslmode·sslrootcert)를 그대로 primary_conninfo 에 적음
   docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data -v "$TLS_DIR:$PG_TLS:ro" "$(pg_image)" \
     sh -c "pg_basebackup -d 'host=$PEER port=5432 user=$REPL_USER sslmode=verify-full sslrootcert=$PG_TLS/ca.crt' -D /var/lib/postgresql/data -R -X stream -c fast && chown -R postgres:postgres /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data" \
@@ -325,8 +346,10 @@ base_backup_from_peer() {
 cmd_setup_primary() {
   need_root
   VIP="" PEER="" WITNESS="" IFACE="" VRID=51
+  local force=false
   while [ $# -gt 0 ]; do
     case "$1" in
+      --force) force=true; shift ;;
       --vip) VIP="$2"; shift 2 ;;
       --peer) PEER="$2"; shift 2 ;;
       --witness) WITNESS="$2"; shift 2 ;;
@@ -336,6 +359,8 @@ cmd_setup_primary() {
     esac
   done
   [ -n "$VIP" ] && [ -n "$PEER" ] || die "--vip (예: 192.168.0.150/24) 와 --peer (대기 서버 IP) 가 필요합니다"
+  # 다시 구성하면 복제 계정 암호·인증서가 새로 만들어져 지금 대기 서버의 연결이 끊김
+  [ ! -f "$CONF" ] || [ "$force" = true ] || die "이미 이중화가 구성되어 있습니다 — 상태는 'moavi-ha status'. 처음부터 다시 구성하려면 --force (대기 서버도 새 묶음으로 setup-standby 를 다시 해야 함)"
   case "$VIP" in */*) ;; *) VIP="$VIP/24" ;; esac
   [ -f "$INSTALL_DIR/.env" ] || die "MOAVI 가 설치되어 있지 않습니다 ($INSTALL_DIR/.env 없음)"
   IFACE=${IFACE:-$(default_iface "$PEER")}
@@ -441,10 +466,29 @@ cmd_setup_standby() {
 }
 
 # ---------------------------------------------------------------- keepalived 가 부름
+in_maintenance() { # 설치 스크립트가 업그레이드하는 동안 (DB 를 일부러 다시 만듦) — 1시간 넘은 표시는 무시
+  [ -f "$RUN_DIR/maintenance" ] && [ -n "$(find "$RUN_DIR/maintenance" -mmin -60 2>/dev/null)" ]
+}
+pg_answers() { [ "$(docker exec "$PG_CONTAINER" pg_isready -q -t 2 >/dev/null 2>&1 && echo y)" = y ]; }
+PG_DOWN_GRACE=30   # 주 서버 DB 가 이만큼(초) 넘게 답하지 않으면 대기 서버에 넘김
+
 cmd_check() { # 이 서버가 주인이 될 수 있나 — 다시 맞춰야 하는 서버·증인이 안 보이는 서버는 안 됨
   load_conf
   [ -f "$STATE_DIR/needs_rejoin" ] && exit 1
   witness_ok || exit 1
+  # 가상 IP 를 가진 주 서버: DB 가 멈추면 감시(10초마다)가 다시 켜 보고, 그래도 30초 넘게 답이 없으면
+  #  대기 서버가 살아 있을 때만 주인 자리를 내놓음 (이 서버는 다시 맞출 대상으로 표시)
+  if holds_vip && ! in_maintenance; then
+    mkdir -p "$RUN_DIR"
+    if pg_answers; then rm -f "$RUN_DIR/pg_down_since"; exit 0; fi
+    [ -f "$RUN_DIR/pg_down_since" ] || date +%s > "$RUN_DIR/pg_down_since"
+    if [ $(( $(date +%s) - $(cat "$RUN_DIR/pg_down_since") )) -ge "$PG_DOWN_GRACE" ] && peer_pg_up; then
+      mkdir -p "$STATE_DIR"
+      touch "$STATE_DIR/needs_rejoin"; date +%s > "$STATE_DIR/rejoin_since"
+      log "주 서버 DB 가 ${PG_DOWN_GRACE}초 넘게 답하지 않아 대기 서버에 넘깁니다 (이 서버는 뒤에 다시 맞춤)"
+      exit 1
+    fi
+  fi
   exit 0
 }
 
@@ -513,7 +557,13 @@ cmd_watch() {
     exit 0
   fi
 
+  # 가상 IP 를 가진 주 서버의 DB 컨테이너가 멈춰 있으면 먼저 다시 켬 (안 되면 점검이 30초 뒤 대기 서버에 넘김)
+  if ! pg_running && holds_vip && ! in_maintenance; then
+    log "주 서버 DB 가 멈춰 있어 다시 켭니다"
+    compose up -d postgres >/dev/null 2>&1 || true
+  fi
   pg_running || exit 0
+  in_maintenance && exit 0   # 업그레이드 중 — 설치 스크립트가 끝낼 때까지 손대지 않음
   allow_replication   # 이미 구성된 이중화 · 업그레이드 뒤에도 접속 규칙을 늘 맞춤
   if in_recovery; then
     # 2) 대기 서버: 화면이 '대기 서버 다시 맞추기'를 요청했으면 (요청 표는 복제로 여기에도 옴)
@@ -604,6 +654,15 @@ cmd_uninstall() {
     sed -i 's|:docker-compose.ha.yml||' "$INSTALL_DIR/.env"
   fi
   rm -f "$INSTALL_DIR/docker-compose.ha.yml"
+  # 이중화가 꺼 둔 컨테이너 자동 시작(restart: no)을 원래대로 (unless-stopped)
+  #  주 서버(쓰기 가능한 DB)는 원래 구성으로 다시 만들어 DB 포트 공개·복제 설정도 함께 걷어 냄
+  #  대기 서버는 화면·엔진을 켜지 않고 자동 시작 설정만 돌려놓음 (DB 를 승격한 뒤 'docker compose up -d')
+  if pg_running && ! in_recovery; then
+    compose up -d >/dev/null 2>&1 || log "경고: 컨테이너를 원래 구성으로 다시 만들지 못했습니다 — 'cd $INSTALL_DIR && docker compose up -d'"
+  else
+    local c
+    for c in $(compose ps -a -q 2>/dev/null); do docker update --restart unless-stopped "$c" >/dev/null 2>&1 || true; done
+  fi
   [ ! -f "$TLS_DIR/server.key" ] || shred -u "$TLS_DIR/server.key" 2>/dev/null || true
   rm -rf "$TLS_DIR" "$STATE_DIR" "$RUN_DIR"
   mv "$CONF" "$CONF.removed"
