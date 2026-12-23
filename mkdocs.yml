@@ -92,5 +92,6 @@ nav:
       - 공유 스토리지 마법사: shared-storage-wizard.md
       - Pure Storage 연동: pure-storage-mcp.md
       - 지원 번들: support-bundle.md
+  - 자주 묻는 질문: manual/faq.md
   - 문제 해결: manual/troubleshooting.md
   - MOAVI 와 ProxCenter: about-moavi.md

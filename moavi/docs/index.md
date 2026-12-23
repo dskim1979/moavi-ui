@@ -19,6 +19,7 @@ MOAVI 는 Proxmox VE 를 중심으로 여러 클러스터·사이트와 다른 �
 | 백업·재해 복구(DR) | [백업](manual/backup.md) · [사이트 복구 · DR](manual/site-recovery.md) |
 | 알림·하드웨어 상태·보고서 | [모니터링 · 알림](manual/monitoring.md) · [보고서](manual/reports.md) |
 | 사용자·권한·보안 정책 | [보안 · 계정](manual/security.md) |
+| VMware 에서 옮기기 전에 궁금한 것 | [자주 묻는 질문](manual/faq.md) |
 | 문제가 생겼을 때 | [문제 해결](manual/troubleshooting.md) |
 
 ## 화면 구성 한눈에 보기
