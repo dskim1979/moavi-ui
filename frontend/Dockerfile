@@ -94,19 +94,20 @@ RUN npm prune --omit=dev --legacy-peer-deps --ignore-scripts && \
 
 # ========================================
 # MOAVI: Helm (Kubernetes app install)
+#  공식 배포 파일은 옛 Go(1.27.4)·golang.org/x/net 0.62 로 빌드돼 이미지 검사에 잡힘 (보안기능 확인서 9.2.1)
+#  → 같은 Helm 판(태그 커밋 고정)을 지금 Go 로 다시 빌드하고 x/net 만 수정판으로 올림. 기능·명령은 그대로
 # ========================================
-FROM node:26-alpine AS helm
-ARG TARGETARCH
+FROM golang:1.27-alpine AS helm
 ARG HELM_VERSION=v4.3.3
-RUN set -eu; arch="${TARGETARCH:-amd64}"; \
-    case "$arch" in \
-      amd64) sum=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 ;; \
-      arm64) sum=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637 ;; \
-      *) echo "no Helm checksum for $arch"; exit 1 ;; \
-    esac; \
-    wget -q -O /tmp/helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-${arch}.tar.gz"; \
-    echo "$sum  /tmp/helm.tgz" | sha256sum -c -; \
-    mkdir /out; tar -xzf /tmp/helm.tgz -C /out --strip-components=1
+ARG HELM_COMMIT=cd79a8946f4c14b5c153fe988f14d0b2fe32f11c
+ENV CGO_ENABLED=0 GOTOOLCHAIN=auto
+RUN set -eu; apk add --no-cache git; \
+    git clone --depth 1 --branch "${HELM_VERSION}" https://github.com/helm/helm.git /src; \
+    cd /src; [ "$(git rev-parse HEAD)" = "${HELM_COMMIT}" ] || { echo "Helm ${HELM_VERSION} 커밋이 다릅니다"; exit 1; }; \
+    go get golang.org/x/net@v0.64.0 && go mod tidy; \
+    go build -trimpath -ldflags "-s -w -X helm.sh/helm/v4/internal/version.version=${HELM_VERSION} -X helm.sh/helm/v4/internal/version.gitCommit=${HELM_COMMIT} -X helm.sh/helm/v4/internal/version.gitTreeState=clean" -o /out/helm ./cmd/helm; \
+    cp LICENSE /out/LICENSE; \
+    /out/helm version --short | grep -q "^${HELM_VERSION}" || { /out/helm version; exit 1; }
 
 # ========================================
 # Stage 3: Runner
