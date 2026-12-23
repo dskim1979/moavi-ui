@@ -119,6 +119,14 @@ describe('MoaviHaPanel', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ body: JSON.stringify({ action: 'take-code', jobId: 4 }) }))
   })
 
+  it('hides the code once the standby has used it', () => {
+    renderWithProviders(wrap({ configured: true, licensed: true, agent: { ...agent, role: 'ha' }, events: [], requests: [], standby: [],
+      job: { id: 4, at: ago(90), kind: 'setup', by: 'admin@x', state: 'done', stage: '', log: '', hasCode: true, doneAt: ago(60), result: '주 서버 구성 완료', vm: null },
+      enroll: { id: 1, peer: '192.168.0.191', expiresAt: new Date(Date.now() + 600_000).toISOString(), usedAt: ago(10), progress: '대기 서버 구성 완료', progressAt: ago(5), done: true, live: false } }))
+    expect(screen.queryByTestId('moavi-ha-take-code')).toBeNull()
+    expect(screen.getByTestId('moavi-ha-enroll').textContent).toMatch(/구성 완료/)
+  })
+
   it('offers removal only while a standby replicates', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: 5 } }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
