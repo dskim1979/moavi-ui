@@ -5,7 +5,7 @@
 //  GET ?sources=1     : 복제를 새로 시작할 원본 — VMware 연결과 그 VM (보호 추가 창). XCP-ng 원본 DR 은 v1.2.x 에서
 //  GET ?preflight=a,b : 마법사 — VM 마다 원본 포트그룹 · 복구 지점 가능 · 대상 여유 공간 · 상태
 //  전체 GET 의 dashboard: 기존 사이트 복구(SRM) 대시보드와 같은 모양 — 사이트(원본 하이퍼바이저 → Proxmox) · 작업 · 수치 · 상태별 개수 · 최근 활동
-//  POST { action }    : saveGroup · deleteGroup · drill · failover · schedule · createTest · groupTest · removeTest · keepTest · promoteTest
+//  POST { action }    : saveGroup · deleteGroup · drill · failover · reprotect · schedule · createTest · groupTest · removeTest · keepTest · promoteTest
 //  복제는 Enterprise (moavi_replica) — 라이선스가 내려가도 보기와 테스트 VM 지우기는 됨
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/dr/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -23,7 +23,8 @@ import { getConnectionById } from '@/lib/connections/getConnection'
 import { pveFetch } from '@/lib/proxmox/client'
 import { migrateScope, scopedJobWhere } from '@/lib/migration/authorize'
 import { describeReplicaSchedule, parseReplicaSchedule } from '@/lib/migration/warm/replica-schedule'
-import { hasReplicaCopy, isReplicaRunning, replicaVmPlan } from '@/lib/migration/warm/replica'
+import { hasReplicaCopy, isReplicaRunning, replicaVmPlan, reprotectBlocker } from '@/lib/migration/warm/replica'
+import { reprotectInBackground, reprotectPreflight } from '@/lib/moavi/dr/reprotect'
 import { cloneMethodFor } from '@/lib/moavi/dr/clone'
 import { macOf, parseGuestIdentity, type TestNetwork } from '@/lib/moavi/dr/guest-identity'
 import { describeDrillSchedule, nextDrillRun, parseDrillSchedule } from '@/lib/moavi/dr/schedule'
@@ -169,6 +170,8 @@ async function srmDashboard(prisma: any, raws: any[], replicas: ReplicaSummary[]
         timestamp: h.at, type: h.kind === 'failover' ? 'failover' : h.ok ? 'sync' : 'error', severity: h.ok ? (h.kind === 'failover' ? 'warning' : 'success') : 'error',
         message: h.kind === 'failover'
           ? (ko ? `${name}: 장애 시 Proxmox 에서 켬${h.ok ? '' : ' — 실패'}` : `${name}: failed over to Proxmox${h.ok ? '' : ' — failed'}`)
+          : h.kind === 'reprotect'
+          ? (ko ? `${name}: VMware 기준으로 다시 보호${h.ok ? ' — DR VM 을 지우고 처음부터 복제' : ` — 실패 (${h.error ?? ''})`}` : `${name}: protected again from VMware${h.ok ? ' — DR VM removed, copying from the start' : ` — failed (${h.error ?? ''})`}`)
           : h.ok
             ? (ko ? `${name}: ${h.kind === 'full' ? '첫 복제' : '복제'} 완료${h.bytes ? ` (${(h.bytes / 1073741824).toFixed(2)} GB)` : ''}` : `${name}: ${h.kind === 'full' ? 'first copy' : 'sync'} done${h.bytes ? ` (${(h.bytes / 1073741824).toFixed(2)} GB)` : ''}`)
             : (ko ? `${name}: 복제 실패 — ${h.error ?? ''}` : `${name}: sync failed — ${h.error ?? ''}`),
@@ -527,6 +530,28 @@ async function handlePost(req: Request) {
         await audit('start', 'dr_group', g.id, g.name, { what: 'failover', networkDown: body.networkDown !== false, ...(at && { recoveryPoint: at }), useIdentity: body.useIdentity === true,
           ...(jobIds && jobIds.length < g.members.length && { jobIds }) })
         return NextResponse.json({ data: { state: 'started' } })
+      }
+      case 'reprotect': {
+        // 장애 전환의 짝 — VMware 기준으로 다시 보호: 원본이 살아 있는 VM 만, DR 에서 켠 VM 을 지우고 처음부터 복제
+        const g = await getGroup(tenantId, String(body.groupId))
+        if (!g) return bad('Group not found', 404)
+        if (String(body.confirm ?? '') !== g.name) return bad('Type the group name to confirm')
+        const pick = Array.isArray(body.jobIds) ? new Set(body.jobIds.map(String)) : null
+        const jobs: any[] = []
+        for (const m of g.members) {
+          if (pick && !pick.has(m.jobId)) continue
+          const job = await scoped(m.jobId)
+          if (job && !reprotectBlocker(job as any)) jobs.push(job)
+        }
+        if (!jobs.length) return bad('No VM of this job is failed over', 409)
+        // 원본이 하나라도 없으면 아무것도 지우지 않음 (DR VM 이 유일한 운영본일 수 있음)
+        for (const job of jobs) {
+          const why = await reprotectPreflight(prisma, job)
+          if (why) return bad(`${job.sourceVmName || job.sourceVmId}: ${why}`, 409)
+        }
+        reprotectInBackground(tenantId, jobs.map(j => j.id), by)
+        await audit('start', 'dr_group', g.id, g.name, { what: 'reprotect from VMware', vms: jobs.map(j => j.sourceVmName || j.sourceVmId) })
+        return NextResponse.json({ data: { state: 'started', count: jobs.length } })
       }
       case 'schedule': {
         // 그룹의 모든 복제에 같은 예약

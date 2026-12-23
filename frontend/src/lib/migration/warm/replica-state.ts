@@ -34,7 +34,7 @@ export type ReplicaState = {
 }
 
 /** 복제 한 번의 결과 */
-export type ReplicaRun = { at: string; kind: "full" | "delta" | "failover"; ok: boolean; bytes?: number; durationSec?: number; error?: string }
+export type ReplicaRun = { at: string; kind: "full" | "delta" | "failover" | "reprotect"; ok: boolean; bytes?: number; durationSec?: number; error?: string }
 export const REPLICA_HISTORY_KEEP = 50
 
 /** 예비본으로 쓸 수 있는 상태 (전체 복사가 한 번은 끝남) */

@@ -179,6 +179,27 @@ describe('Proxmox replica', () => {
     expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body)).toEqual({ action: 'failover', networkDown: true })
   })
 
+  it('after a failover: protects again from VMware only once the VM name is typed', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { state: 'started' } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const fo = { ...rep, status: 'completed', currentStep: 'failover', running: false, sourceVmName: 'erp-db', engine: 'vmware', failover: { at: '2026-12-21T00:00:00Z', networkDown: true } }
+    renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: fo } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
+    expect(await screen.findByTestId('rep-reprotect-hint')).toHaveTextContent(/9103/)
+    fireEvent.click(screen.getByTestId('rep-reprotect'))
+    expect(await screen.findByTestId('rep-confirm')).toBeDisabled()
+    fireEvent.change(screen.getByTestId('rep-reprotect-confirm'), { target: { value: 'erp-db' } })
+    fireEvent.click(screen.getByTestId('rep-confirm'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/replicas/r1', expect.objectContaining({ method: 'POST' })))
+    expect(JSON.parse((fetchMock.mock.calls as any[]).find(c => c[1]?.method === 'POST')[1].body)).toEqual({ action: 'reprotect', confirm: 'erp-db' })
+  })
+
+  it('a failed-over XenServer replica is not offered to be protected again from VMware', async () => {
+    const fo = { ...rep, status: 'completed', currentStep: 'failover', running: false, engine: 'xcpng', failover: { at: '2026-12-21T00:00:00Z', networkDown: true } }
+    renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: fo } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
+    await waitFor(() => expect(screen.getByTestId('rep-panel')).toBeInTheDocument())
+    expect(screen.queryByTestId('rep-reprotect')).toBeNull()
+  })
+
   it('offers to start a replica when there is none', async () => {
     renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: null } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
     await waitFor(() => expect(screen.getByTestId('rep-open')).toBeInTheDocument())
