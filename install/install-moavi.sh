@@ -1684,6 +1684,56 @@ pg_names() { PGU=$(get_env POSTGRES_USER || true); PGD=$(get_env POSTGRES_DB || 
 #  대기 서버는 DB 만 새 이미지로 다시 만듦 (화면·엔진은 이 서버가 주인이 될 때 moavi-ha 가 켬, DB 는 복제로만 바뀜)
 HA_MODE=false
 HA_STANDBY=false
+# 업그레이드·되돌리기 동안 이중화 감시(moavi-ha-watch)·화면 구성 작업(moavi-ha-agent) 타이머를 멈춤
+#  감시는 '가상 IP 를 가진 주 서버에서 멈춘 앱'을 다시 켜므로, 그대로 두면 (예전 moavi-ha 는 점검 표시도 모름)
+#   · 업그레이드: 설치 스크립트가 컨테이너를 새 이미지로 다시 만드는 동안 같이 compose up → "removal ... already in progress" 로 실패
+#   · 되돌리기: DB 를 비우고 복원하는 동안 화면을 켜 빈 DB 에 migrate·seed → 복원이 중복 키로 깨짐 (153, 2026-12-23)
+#  멈춘 타이머만 끝에서 다시 켬 (upgrade_exit · manual_rollback)
+HA_TIMERS_STOPPED=""
+pause_ha_timers() {
+    command -v systemctl > /dev/null 2>&1 || return 0
+    local u i
+    for u in moavi-ha-watch.timer moavi-ha-agent.timer; do
+        if systemctl is-active -q "$u" 2>/dev/null; then
+            systemctl stop "$u" >> "$LOG_FILE" 2>&1 && HA_TIMERS_STOPPED="$HA_TIMERS_STOPPED $u"
+        fi
+    done
+    [ -n "$HA_TIMERS_STOPPED" ] || return 0
+    # 이미 돌고 있던 한 번은 끝날 때까지 (최대 2분 — 화면 구성 작업은 더 걸릴 수 있어 그때는 멈춤)
+    for i in $(seq 120); do
+        systemctl is-active -q moavi-ha-watch.service moavi-ha-agent.service 2>/dev/null || break
+        sleep 1
+    done
+    ! systemctl is-active -q moavi-ha-watch.service moavi-ha-agent.service 2>/dev/null \
+        || log_error "이중화 감시·구성 작업이 2분 넘게 끝나지 않습니다 — 'systemctl status moavi-ha-watch moavi-ha-agent' 확인 뒤 다시 하세요"
+    log_info "업그레이드 동안 이중화 감시를 멈춥니다:$HA_TIMERS_STOPPED"
+}
+resume_ha_timers() {
+    local u
+    for u in $HA_TIMERS_STOPPED; do systemctl start "$u" >> "$LOG_FILE" 2>&1 || true; done
+    HA_TIMERS_STOPPED=""
+}
+
+# 핵심 표 건수 (되돌린 DB 확인용) — "표 건수" 줄
+db_counts() {
+    pg_names
+    local t
+    for t in tenants users connections _prisma_migrations; do
+        docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt \
+            -c "SELECT '$t ' || CASE WHEN to_regclass('public.\"$t\"') IS NULL THEN '-' ELSE (SELECT count(*)::text FROM public.\"$t\") END" 2>/dev/null
+    done
+}
+
+# DB 말고 이 설치의 컨테이너를 모두 없앰 (재시작 정책·다른 도구가 다시 켜지 못하게 컨테이너 자체를 지움)
+remove_app_containers() {
+    local c n
+    for c in $(docker compose ps -a -q 2>/dev/null); do
+        n=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$c" 2>/dev/null || true)
+        [ "$n" = postgres ] && continue
+        docker rm -f "$c" >> "$LOG_FILE" 2>&1 || true
+    done
+}
+
 detect_ha_role() {
     [ -f "$INSTALL_DIR/docker-compose.ha.yml" ] || return 0
     HA_MODE=true
@@ -1769,6 +1819,8 @@ backup_before_upgrade() {
     # 3) DB (없으면 마이그레이션 전에 멈춤)
     docker compose exec -T postgres pg_dump -U "$PGU" -d "$PGD" -Fc > "$UPG_BACKUP/db.dump" 2>> "$LOG_FILE" && [ -s "$UPG_BACKUP/db.dump" ] \
         || log_error "DB 를 백업하지 못했습니다 — 업그레이드를 멈춥니다 (바뀐 것 없음, 로그: $LOG_FILE)"
+    # 되돌릴 때 복원한 DB 가 백업과 같은지 확인할 핵심 표 건수
+    db_counts > "$UPG_BACKUP/db-counts.txt" 2>> "$LOG_FILE" || true
 
     # 4) 볼륨 (DB 볼륨은 위의 덤프로 대신) — 지금 화면 이미지의 tar 로
     local vol fe_img
@@ -1812,16 +1864,23 @@ rollback_upgrade() {
         [ -n "$id" ] && docker tag "$id" "$ref" >> "$LOG_FILE" 2>&1 || true
     done < "$dir/images.txt"
 
+    local db_ok=true
     if [ "$full" = "true" ]; then
         pg_names
-        docker compose up -d --pull never postgres >> "$LOG_FILE" 2>&1 || true
+        # 복원하는 동안 화면·엔진이 빈 DB 에 붙어 migrate·seed 하지 못하게: 감시 타이머는 멈췄고, DB 말고는 컨테이너를 지움
+        remove_app_containers
+        docker compose up -d --no-deps --pull never postgres >> "$LOG_FILE" 2>&1 || true
+        remove_app_containers
+        # 한 트랜잭션으로 (중간에 하나라도 실패하면 아무것도 넣지 않음) → 건수가 백업과 같은지 확인한 뒤에만 앱을 켬
         if wait_postgres \
             && docker compose exec -T postgres psql -U "$PGU" -d postgres -v ON_ERROR_STOP=1 -q \
                 -c "DROP DATABASE IF EXISTS \"$PGD\" WITH (FORCE)" -c "CREATE DATABASE \"$PGD\" OWNER \"$PGU\"" >> "$LOG_FILE" 2>&1 \
-            && docker compose exec -T postgres pg_restore -U "$PGU" -d "$PGD" --no-owner < "$dir/db.dump" >> "$LOG_FILE" 2>&1; then
+            && docker compose exec -T postgres pg_restore -U "$PGU" -d "$PGD" --no-owner --single-transaction --exit-on-error < "$dir/db.dump" >> "$LOG_FILE" 2>&1 \
+            && restored_db_matches "$dir"; then
             echo "    DB 를 업그레이드 전 상태로 되돌렸습니다"
         else
-            echo -e "    ${RED}DB 를 되돌리지 못했습니다 — 백업: $dir/db.dump (수동 복구 절차: 설명서 '업데이트 실패 시 복구')${NC}"
+            db_ok=false
+            echo -e "    ${RED}DB 를 되돌리지 못했습니다 — 화면·엔진은 켜지 않습니다. 백업: $dir/db.dump (수동 복구 절차: 설명서 '업데이트 실패 시 복구')${NC}"
         fi
         local fe_img vol t
         fe_img=$(awk '$1=="frontend" {print $3}' "$dir/images.txt" | head -1)
@@ -1839,8 +1898,14 @@ rollback_upgrade() {
         echo -e "    ${GREEN}✓ 대기 서버를 이전 버전 DB 이미지로 되돌렸습니다 (화면·엔진은 켜지 않음)${NC}"
         return 0
     fi
-    docker compose up -d --remove-orphans --pull never >> "$LOG_FILE" 2>&1 || true
     local ok=false i
+    if [ "$db_ok" != "true" ]; then
+        echo "rollback=failed $(date -Iseconds) DB 복원 실패 — 앱을 켜지 않음" >> "$dir/result.txt"
+        audit_row "${ROLLBACK_ACTION:-update_install}" failure "{\"from\":\"$(json_str "$UPG_FROM")\",\"to\":\"$(json_str "$MOAVI_VERSION")\",\"backup\":\"$dir\",\"rolledBack\":false,\"dbRestored\":false}" "DB 복원 실패: $reason"
+        echo "===== 원복 끝 $(date -Iseconds): ok=false (DB 복원 실패, 앱 켜지 않음)" >> "$LOG_FILE"
+        return 0
+    fi
+    docker compose up -d --remove-orphans --pull never >> "$LOG_FILE" 2>&1 || true
     for i in $(seq 150); do
         curl -s -f http://localhost:3000/api/health > /dev/null 2>&1 && { ok=true; break; }
         sleep 2
@@ -1858,12 +1923,22 @@ rollback_upgrade() {
     echo "===== 원복 끝 $(date -Iseconds): ok=$ok" >> "$LOG_FILE"
 }
 
+# 복원한 DB 가 백업과 같은지 — 핵심 표 건수(백업 때 적어 둔 것) · 기본 키 중복 없음
+restored_db_matches() {
+    local dir=$1 now dup
+    dup=$(docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt \
+        -c "SELECT CASE WHEN to_regclass('public.tenants') IS NULL THEN 0 ELSE (SELECT count(*) - count(DISTINCT id) FROM public.tenants) END" 2>/dev/null || echo x)
+    [ "$dup" = 0 ] || { echo "복원 확인 실패: tenants 중복 ($dup)" >> "$LOG_FILE"; return 1; }
+    [ -s "$dir/db-counts.txt" ] || return 0   # 예전 백업 (건수 기록 없음)
+    now=$(db_counts)
+    [ "$now" = "$(cat "$dir/db-counts.txt")" ] || { printf '복원 확인 실패: 건수가 백업과 다름\n백업:\n%s\n지금:\n%s\n' "$(cat "$dir/db-counts.txt")" "$now" >> "$LOG_FILE"; return 1; }
+}
+
 # 업그레이드 중 어디서든 멈추면(log_error·오류·Ctrl+C) 여기로 옴
 upgrade_exit() {
     local rc=$1
     trap - EXIT ERR INT TERM
     set +e +u
-    rm -f /run/moavi-ha/maintenance
     [ -n "${OFFLINE_TMP:-}" ] && rm -rf "$OFFLINE_TMP"
     [ -n "${REL_DIR:-}" ] && rm -rf "$REL_DIR"
     if [ "$rc" -ne 0 ] && [ "$UPG_STAGE" = config -o "$UPG_STAGE" = started ]; then
@@ -1872,6 +1947,9 @@ upgrade_exit() {
         rollback_upgrade "$UPG_BACKUP" "$full" "$(tail -n 20 "$LOG_FILE" | grep -iE 'error|fail|denied|space|timeout' | tail -1 | sed 's/^ERROR: //' | cut -c1-200)"
         echo "단계 $UPG_STAGE 에서 실패 (exit $rc)" >> "$UPG_BACKUP/result.txt"
     fi
+    # 되돌리기까지 끝난 뒤에야 이중화 감시를 다시 켬 (되돌리는 동안 감시가 앱을 켜지 않게)
+    rm -f /run/moavi-ha/maintenance
+    resume_ha_timers
     tput cnorm 2>/dev/null || true
     exit "$rc"
 }
@@ -1908,10 +1986,11 @@ manual_rollback() {
     UPG_FROM=$(running_version)
     MOAVI_VERSION=$(sed -n 's/^from=//p' "$dir/result.txt" 2>/dev/null)
     ROLLBACK_ACTION=update_rollback
-    cd "$INSTALL_DIR" && detect_ha_role
+    cd "$INSTALL_DIR" && pause_ha_timers && detect_ha_role
     # 대기 서버의 DB 는 복제로만 바뀜 — 덤프로 되돌리지 않음 (주 서버를 되돌리면 복제로 따라옴)
     if [ "$HA_STANDBY" = "true" ]; then rollback_upgrade "$dir" false "관리자 수동 복구 (대기 서버)"; else rollback_upgrade "$dir" true "관리자 수동 복구"; fi
     rm -f /run/moavi-ha/maintenance
+    resume_ha_timers
 }
 
 main() {
@@ -1929,6 +2008,8 @@ main() {
         # 국가용 5.1.3: 백업한 뒤부터는 어디서 멈추든 자동 원복
         trap 'upgrade_exit $?' EXIT
         trap 'exit 130' INT TERM
+        cd "$INSTALL_DIR" 2>/dev/null || true
+        pause_ha_timers
         detect_ha_role
         backup_before_upgrade
         upgrade_moavi
