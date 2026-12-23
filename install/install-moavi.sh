@@ -1821,10 +1821,18 @@ backup_before_upgrade() {
     done
 
     # 3) DB (없으면 마이그레이션 전에 멈춤)
+    # 되돌릴 때 복원한 DB 가 백업과 같은지 확인할 핵심 표 건수 — 화면이 켜진 채 덤프하므로 덤프 앞뒤로 세어
+    #  같을 때만 적음 (사이에 바뀌었으면 적지 않음 → 되돌릴 때 건수 비교는 건너뛰고 중복만 확인)
+    local cnt_before cnt_after
+    cnt_before=$(db_counts 2>> "$LOG_FILE" || true)
     docker compose exec -T postgres pg_dump -U "$PGU" -d "$PGD" -Fc > "$UPG_BACKUP/db.dump" 2>> "$LOG_FILE" && [ -s "$UPG_BACKUP/db.dump" ] \
         || log_error "DB 를 백업하지 못했습니다 — 업그레이드를 멈춥니다 (바뀐 것 없음, 로그: $LOG_FILE)"
-    # 되돌릴 때 복원한 DB 가 백업과 같은지 확인할 핵심 표 건수
-    db_counts > "$UPG_BACKUP/db-counts.txt" 2>> "$LOG_FILE" || true
+    cnt_after=$(db_counts 2>> "$LOG_FILE" || true)
+    if [ -n "$cnt_before" ] && [ "$cnt_before" = "$cnt_after" ]; then
+        printf '%s\n' "$cnt_after" > "$UPG_BACKUP/db-counts.txt"
+    else
+        echo "백업 중 핵심 표 건수가 바뀌어 건수 기록을 남기지 않음 (되돌릴 때 중복만 확인)" >> "$LOG_FILE"
+    fi
 
     # 4) 볼륨 (DB 볼륨은 위의 덤프로 대신) — 지금 화면 이미지의 tar 로
     local vol fe_img
