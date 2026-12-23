@@ -13,7 +13,7 @@ import type { MoveView } from '@/lib/moavi/kube/move'
 import type { ClassRow, Options, StorageView } from '@/lib/moavi/kube/storage'
 
 import type { PanelProps } from './MoaviKube'
-import { api, ApiError, BASE, Confirm, explain, Loading, Rows, Section, size, State, useT } from './shared'
+import { api, ApiError, BASE, PVE_LIST, pveList, Confirm, explain, Loading, Rows, Section, size, State, useT } from './shared'
 
 type T = ReturnType<typeof useT>
 type View = StorageView & MoveView
@@ -137,7 +137,7 @@ export default function StoragePanel({ cluster, canManage }: PanelProps) {
   const t = useT()
   const url = `${BASE}/${cluster.id}/storage`
   const { data: d, error, isLoading, mutate } = useSWR<View, ApiError>(url, (u: string) => api<View>(u), { revalidateOnFocus: false, shouldRetryOnError: false, refreshInterval: x => (x?.link?.status === 'running' || x?.move?.status === 'running' ? 4000 : 0) })
-  const connections = useSWR<{ id: string; name: string }[], ApiError>(canManage ? '/api/v1/connections?type=pve' : null, (u: string) => api(u), { revalidateOnFocus: false, shouldRetryOnError: false })
+  const connections = useSWR<{ id: string; name: string }[], ApiError>(canManage ? PVE_LIST : null, pveList, { revalidateOnFocus: false, shouldRetryOnError: false })
   const [open, setOpen] = useState<null | 'connect' | 'remove' | { drop: string } | { main: string } | { move: { ns: string; name: string; size: string; class: string } } | { old: string }>(null)
   const [to, setTo] = useState('')
   const post = async (body: object) => { await api(url, { method: 'POST', body: JSON.stringify(body) }); await mutate() }

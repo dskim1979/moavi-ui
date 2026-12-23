@@ -19,7 +19,7 @@ import Bundles, { useBundles } from './Bundles'
 import { choiceReady, SetPicker, startChoice, wantedOf, type Choice } from './AppSets'
 import { buildText } from './buildText'
 import { helmError } from './helmText'
-import { api, ApiError, Dot, explain, Loading, Problem, useT } from './shared'
+import { api, ApiError, PVE_LIST, pveList, Dot, explain, Loading, Problem, useT } from './shared'
 
 export const BUILDS = '/api/v1/moavi/kube/builds'
 const GB = 1024 ** 3
@@ -140,7 +140,7 @@ export default function BuildWizard({ onClose, onStarted, forAccordion = false }
   const bundle = mine.some(b => b.version === version) ? version : mine[0]?.version ?? ''
   const bundleVelero = mine.find(b => b.version === bundle)?.velero
   const mirrorOf = mirror.url ? { ...mirror, ca: mirror.ca.trim() || null } : null
-  const { data: connections } = useSWR<{ id: string; name: string }[], ApiError>('/api/v1/connections?type=pve', (url: string) => api(url), { revalidateOnFocus: false })
+  const { data: connections } = useSWR<{ id: string; name: string }[], ApiError>(PVE_LIST, pveList, { revalidateOnFocus: false })
   const picked = connection || (connections?.length === 1 ? connections[0].id : '')
   const { data: o, error: oError, isLoading } = useOptions(picked)
 

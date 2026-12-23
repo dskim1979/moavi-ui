@@ -12,7 +12,7 @@ import { useBuilds } from './BuildProgress'
 import { BUILDS } from './BuildWizard'
 import { NamespacePick } from './CorePanels'
 import type { PanelProps } from './MoaviKube'
-import { api, BASE, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
+import { api, BASE, PVE_LIST, pveList, Confirm, cores, Loading, Problem, Rows, runAction, Section, size, State, useAgo, useT, useView } from './shared'
 
 const patch = (id: string, body: object) => api(`${BASE}/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
@@ -81,7 +81,7 @@ export function SettingsPanel({ cluster, reloadClusters }: PanelProps) {
   const built = useBuilds(true).data?.find(x => x.clusterId === cluster.id)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
-  const pve = useSWR<any[]>('/api/v1/connections?type=pve', async (url: string) => { const r = await fetch(url); const j = await r.json(); return (j?.data ?? j ?? []) as any[] })
+  const pve = useSWR(PVE_LIST, pveList)
   const save = async (body: object) => {
     setError(null)
     setSaved(false)
