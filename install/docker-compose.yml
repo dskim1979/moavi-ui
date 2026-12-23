@@ -85,7 +85,8 @@ services:
 
   # ---------- 데이터베이스 ----------
   postgres:
-    image: postgres:16-alpine
+    # 공식 postgres:16-alpine 에 보안 수정만 더한 MOAVI 이미지 (moavi/postgres/Dockerfile) — 데이터 형식은 같음
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-postgres:${MOAVI_VERSION:-latest}
     container_name: moavi-postgres
     restart: unless-stopped
     environment:

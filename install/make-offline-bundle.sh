@@ -11,7 +11,7 @@
 #     moavi-ha              관리 서버 이중화 도구 (설치 스크립트가 /usr/local/sbin 에 설치)
 #     bundle.env            번들 버전 정보
 #     docker-compose.yml    MOAVI compose (moavi/installer/docker-compose.yml)
-#     images.tar.gz         컨테이너 이미지 (MOAVI moavi-ui, moavi-engine, moavi-pdf, moavi-pure-mcp, postgres, nginx)
+#     images.tar.gz         컨테이너 이미지 (MOAVI moavi-ui, moavi-engine, moavi-pdf, moavi-pure-mcp, moavi-postgres, moavi-proxy)
 #     docker/               Docker 정적 바이너리 + compose 플러그인 (격리망 서버에 Docker 가 없을 때)
 #     moavi-release.*       서명된 릴리스 목록·서명·서명 인증서 (설치 시 서명·이미지 ID 확인, 국가용 5.1.1)
 #     SHA256SUMS            무결성 확인용 (설치 시 자동 검증)
@@ -38,7 +38,7 @@ MOAVI_VERSION="1.1.0"             # moavi-ui·moavi-engine·moavi-pdf 이미지 
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"   # 설치 토큰의 사용자
 TOKEN=""
-PROXY_IMAGE="nginx:1.30-alpine"   # install-moavi.sh 의 HTTPS 프록시 이미지와 같게
+PROXY_IMAGE=""                    # HTTPS 프록시 = moavi-proxy:<MOAVI 버전> (install-moavi.sh 와 같게, 아래에서 정함)
 OUT_DIR="$(pwd)"
 ARCH="x86_64"
 EDITION="enterprise"              # enterprise | community (표시용 — 번들 이름·안내문)
@@ -92,10 +92,12 @@ grep -qE '^\s+image:.*/moavi-engine:' "$B/docker-compose.yml" \
 ! grep -v '^ *#' "$B/docker-compose.yml" | grep -q 'moavi-orchestrator' \
     || die "compose 에 예전 moavi-orchestrator 이미지가 남아 있습니다 — moavi-engine 으로 바뀐 compose 를 쓰세요"
 
-# 공개 이미지(postgres 등)는 compose 에서, MOAVI 이미지(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp)는 MOAVI 레지스트리에서
+# compose 의 MOAVI 이미지는 MOAVI 레지스트리에서 (DB·프록시도 moavi-postgres·moavi-proxy), 그 밖의 공개 이미지가 생기면 compose 에서
 mapfile -t PUBLIC_IMAGES < <(grep -E '^\s+image:' "$B/docker-compose.yml" | awk '{print $2}' | tr -d '"'"'" | grep -v 'moavi-' | sort -u)
 if printf '%s\n' "${PUBLIC_IMAGES[@]}" | grep -q '\$'; then die "해석하지 못한 이미지 변수가 있습니다: ${PUBLIC_IMAGES[*]}"; fi
 MOAVI_IMAGE="$MOAVI_REGISTRY/moavi-ui:$MOAVI_VERSION"
+PROXY_IMAGE="$MOAVI_REGISTRY/moavi-proxy:$MOAVI_VERSION"
+PG_IMAGE="$MOAVI_REGISTRY/moavi-postgres:$MOAVI_VERSION"
 # Pure Storage Fusion MCP: 태그 = Fusion 버전-MOAVI 수정 번호 (moavi/fusion-mcp/Dockerfile)
 FUSION_DF="$SCRIPT_DIR/../fusion-mcp/Dockerfile"
 if [ -f "$FUSION_DF" ]; then
@@ -108,11 +110,11 @@ else
 fi
 case "$FUSION_TAG" in ""|-*|*-) die "Fusion MCP 이미지 버전을 알 수 없습니다 (fusion-mcp/Dockerfile 또는 compose 의 FUSION_MCP_TAG 기본값)" ;; esac
 ENGINE_IMAGE="$MOAVI_REGISTRY/moavi-engine:$MOAVI_VERSION"   # 모든 판 (예전 moavi-orchestrator:<기반 버전> 자리)
-IMAGES=("$MOAVI_IMAGE" "$ENGINE_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "${PUBLIC_IMAGES[@]}" "$PROXY_IMAGE")
+IMAGES=("$MOAVI_IMAGE" "$ENGINE_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "$PG_IMAGE" ${PUBLIC_IMAGES[@]+"${PUBLIC_IMAGES[@]}"} "$PROXY_IMAGE")
 # 엔진 없는 커뮤니티판: 비공개 엔진 이미지를 빼고 공개 이미지만
-[ "$NO_ENGINE" = true ] && IMAGES=("$MOAVI_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "${PUBLIC_IMAGES[@]}" "$PROXY_IMAGE")
+[ "$NO_ENGINE" = true ] && IMAGES=("$MOAVI_IMAGE" "$MOAVI_REGISTRY/moavi-pdf:$MOAVI_VERSION" "$MOAVI_REGISTRY/moavi-pure-mcp:$FUSION_TAG" "$PG_IMAGE" ${PUBLIC_IMAGES[@]+"${PUBLIC_IMAGES[@]}"} "$PROXY_IMAGE")
 printf '   %s\n' "${IMAGES[@]}"
-# compose 가 쓰는 MOAVI 이미지(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp)가 모두 목록에 있는지
+# compose 가 쓰는 MOAVI 이미지(moavi-ui·moavi-engine·moavi-pdf·moavi-pure-mcp·moavi-postgres)가 모두 목록에 있는지
 #   빠지면 격리망 설치가 '번들에 없는 이미지' 로 실패하므로 여기서 미리 막음
 for _name in $(grep -E '^\s+image:' "$B/docker-compose.yml" | grep -oE 'moavi-[a-z0-9-]+:' | tr -d ':' | sort -u); do
     [ "$NO_ENGINE" = true ] && [ "$_name" = moavi-engine ] && continue
