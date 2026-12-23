@@ -139,7 +139,15 @@ export type PveSiteIn = { cluster_id: string; name: string; role: string; node_c
 
 const ENGINE_NAME: Record<string, string> = { rbd: 'Ceph RBD', zfs: 'ZFS', lvmthin: 'LVM-thin', lvm: 'LVM' }
 
+/** 연결의 저장소 한 줄 (connections/{id}/storage) — 쓰는 칸만 */
+export interface PveStorageIn {
+  storage: string; type: string; pool?: string | null; node?: string; nodes?: string[]; shared?: boolean; enabled?: boolean
+  usedPct?: number; total?: number
+}
+
 export function pveJobState(j: PveJobIn, now = Date.now()): MapState {
+  // 페일오버됨: DR 에서 운영 중 — 이 방향 복제는 멈춤 (카드는 화살표를 반대로, 상태는 '장애 전환됨')
+  if (j.status === 'failed_over') return 'warn'
   if (j.status === 'error') return 'bad'
   if (j.status === 'syncing') return 'sync'
   if (j.status === 'paused') return 'idle'
@@ -159,8 +167,20 @@ export function jobLabel(j: PveJobIn): string {
 export function pveMapModels(a: {
   sites: PveSiteIn[]; jobs: PveJobIn[]; locations?: Record<string, string | null>; hosts?: Record<string, string>
   vmNamesByConn?: Record<string, Record<number, string>>; latencyMs?: number; ko: boolean; onOpenJob?: (id: string) => void
+  /** 클러스터별 저장소 (GET /api/v1/connections/{id}/storage 의 data) — 사용률. 없으면 사용률 비움 */
+  storage?: Record<string, PveStorageIn[]>
 }): DrMapModel[] {
   const { ko } = a
+  // 대상: 대상 풀(저장소 이름 또는 Ceph 풀) · 노드, 원본: 같은 종류 저장소가 하나뿐일 때만 (어느 것인지 모르면 비움)
+  const kind = (engine: string) => (engine === 'zfs' ? 'zfspool' : engine)
+  const onNode = (x: PveStorageIn, node?: string | null) => !node || x.shared || x.node === node || (x.nodes ?? []).includes(node)
+  const pct = (x: PveStorageIn | undefined) => (x && Number(x.total) > 0 && Number.isFinite(Number(x.usedPct)) ? Number(x.usedPct) : null)
+  const dstUse = (j: PveJobIn) => pct((a.storage?.[j.target_cluster] ?? []).find(x => (x.storage === j.target_pool || x.pool === j.target_pool) && onNode(x, j.target_node)))
+  const srcUse = (cluster: string, engine: string) => {
+    const same = (a.storage?.[cluster] ?? []).filter(x => x.type === kind(engine) && x.enabled !== false)
+    const names = [...new Set(same.map(x => x.storage))]
+    return names.length === 1 ? pct(same.find(x => x.shared) ?? same[0]) : null
+  }
   const site = (id: string) => a.sites.find(s => s.cluster_id === id)
   // 방향 상관없이 두 클러스터를 한 쌍으로 — 주 사이트를 왼쪽(A)에
   const pairOf = (j: PveJobIn) => {
@@ -180,7 +200,8 @@ export function pveMapModels(a: {
       const dstStore = [j.target_pool, j.target_node].filter(Boolean).join(' · ')
       const onA = j.source_cluster === ca
       return {
-        id: j.id, name: jobLabel(j), home: j.source_cluster === ca ? 'a' : 'b', state: st, lastSyncAt: j.last_sync ?? null,
+        // home = 지금 운영 중인 쪽 (페일오버되면 대상), source = 원래 원본
+        id: j.id, name: jobLabel(j), home: ((j.source_cluster === ca) !== (j.status === 'failed_over')) ? 'a' : 'b', source: j.source_cluster === ca ? 'a' : 'b', state: st, lastSyncAt: j.last_sync ?? null,
         vms: j.vm_ids.map((id, i) => ({ id: `${j.id}/${id}`, name: names[id] ?? j.vm_names?.[i] ?? `VM ${id}`, state: st, lastSyncAt: j.last_sync ?? null, storeA: onA ? srcStore : dstStore, storeB: onA ? dstStore : srcStore })),
         onOpen: a.onOpenJob ? () => a.onOpenJob!(j.id) : undefined,
       }
@@ -201,11 +222,11 @@ export function pveMapModels(a: {
       const out = new Map<string, MapStore>()
       for (const j of jobs.filter(x => x.target_cluster === id)) {
         const name = [j.target_pool, j.target_node].filter(Boolean).join(' · ')
-        if (!out.has(name)) out.set(name, { name, usedPct: null, engine: j.storage_engine })
+        if (!out.has(name)) out.set(name, { name, usedPct: dstUse(j), engine: j.storage_engine })
       }
       for (const j of jobs.filter(x => x.source_cluster === id)) {
         const name = ENGINE_NAME[j.storage_engine] ?? j.storage_engine
-        if (![...out.values()].some(s => s.engine === j.storage_engine)) out.set(name, { name, usedPct: null, engine: j.storage_engine })
+        if (![...out.values()].some(s => s.engine === j.storage_engine)) out.set(name, { name, usedPct: srcUse(id, j.storage_engine), engine: j.storage_engine })
       }
       return [...out.values()]
     }

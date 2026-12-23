@@ -20,9 +20,9 @@ import { useToast } from '@/contexts/ToastContext'
 
 import EmptyState from '@/components/EmptyState'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
-import MoaviDrCards, { type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
+import MoaviDrCards, { cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
 import type { DrMapModel } from '@/components/moavi/enterprise/MoaviDrMap'
-import { pveMapModels } from '@/lib/moavi/dr/map-model'
+import { pveMapModels, type PveStorageIn } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrFailedJobs, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 
 import type { RecoveryPlan, ReplicationHealthStatus, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
@@ -41,6 +41,7 @@ interface DashboardTabProps {
 }
 
 const PLANS_TAB = 3
+const EMERGENCY_TAB = 4
 const jsonFetch = (u: string) => fetch(u, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null)
 
 /** 맨 위 보호 그룹 카드 — 고른 작업의 스냅샷 · 대역폭은 고를 때만 불러옴 */
@@ -51,8 +52,27 @@ function PveCards({ models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJob, de
   const [view, setView] = useState<DrCardsView>('cards')
   const [selected, setSelected] = useState<string | null>(null)
   const [panelTab, setPanelTab] = useState<'run' | 'detail'>('run')
+  // 지금 동기화 — 결과를 카드 안에 바로 보여 줌 (성공해도 아무 표시가 없어 눌렸는지 모르던 것)
+  const [syncing, setSyncing] = useState<string | null>(null)
+  const [syncNote, setSyncNote] = useState<{ id: string; text: string; ok: boolean } | null>(null)
+  const syncNow = async (id: string) => {
+    setSyncing(id); setSyncNote(null)
+    try {
+      const res = await fetch(`/api/v1/orchestrator/replication/jobs/${encodeURIComponent(id)}/sync`, { method: 'POST' })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}))
+        setSyncNote({ id, ok: false, text: `${ko ? '요청 실패' : 'Request failed'} — ${String(j?.error || j?.message || res.statusText || res.status)}` })
+      } else {
+        setSyncNote({ id, ok: true, text: ko ? "요청했습니다 — 복제가 시작되면 상태가 '복사 중'으로 바뀝니다" : "Requested — the state turns to 'Copying' when it starts" })
+        void mutateGlobal('/api/v1/orchestrator/replication/jobs')
+      }
+    } catch (err: any) {
+      setSyncNote({ id, ok: false, text: `${ko ? '요청 실패' : 'Request failed'} — ${String(err?.message || err)}` })
+    } finally { setSyncing(null) }
+  }
   // 고른 카드의 작업 id — 카드 key 는 '모델 순번:작업 id'
-  const firstKey = models.flatMap((m, i) => m.groups.map(g => `${i}:${g.id}`))[0] ?? null
+  // 고르지 않았으면 카드 목록 맨 위(급한 순) — 오른쪽 패널이 보여 주는 그룹과 같게
+  const firstKey = cardEntries(models)[0]?.key ?? null
   const jobId = (selected ?? firstKey)?.split(':').slice(1).join(':') ?? null
   const { data: snapRows } = useSWR(jobId ? '/api/v1/orchestrator/replication/snapshots' : null, jsonFetch, { refreshInterval: 120_000 })
   const { data: bwRows } = useSWR(jobId ? `/api/v1/orchestrator/replication/jobs/${encodeURIComponent(jobId)}/throughput?window=24h` : null, jsonFetch, { refreshInterval: 60_000 })
@@ -72,9 +92,21 @@ function PveCards({ models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJob, de
     const sync = !job ? { desc: '—' }
       : job.status === 'paused' ? { onClick: () => onOpenJob(job.id), desc: ko ? '일시 중지됨 — 눌러서 재개' : 'Paused — open to resume' }
       : job.status === 'syncing' ? { desc: ko ? '지금 복제 중입니다' : 'Replicating now' }
-      // 페이지의 지금 동기화 (실패한 작업 목록의 다시 시도와 같은 길 — 알림 · 목록 새로 고침 포함)
-      : onSyncJob ? { onClick: () => onSyncJob(job.id), desc: ko ? '지금 바로 바뀐 부분 보내기' : 'Send the changes right away' }
-      : { onClick: () => onOpenJob(job.id), desc: ko ? '작업 창에서 지금 동기화' : 'Sync now from the job window' }
+      : { onClick: () => void syncNow(job.id), busy: syncing === job.id, desc: ko ? '지금 바로 바뀐 부분 보내기' : 'Send the changes right away',
+          note: syncNote?.id === job.id ? syncNote : null }
+
+    // 계획이 DR 로 전환된 뒤에는 원래 사이트로 되돌리기(페일백) — 복구 계획 탭의 페일백. 그동안 복제 · 테스트는 하지 않음
+    //  계획 없이 VM 하나씩 전환한 작업(긴급 복구)은 긴급 복구 탭의 페일백
+    const st = plan?.status
+    const planOver = st === 'failed_over' || st === 'partially_failed_over' || st === 'failing_back'
+    if (onOpenTab && (planOver || job?.status === 'failed_over')) {
+      const where = plan && planOver ? (ko ? `복구 계획 '${plan.name}'` : `recovery plan '${plan.name}'`) : (ko ? '긴급 복구 탭' : 'the Emergency DR tab')
+      const back = st === 'failing_back'
+        ? { onClick: () => onOpenTab(PLANS_TAB), desc: ko ? `${where} 되돌리는 중 — 진행 보기` : `Failing back ${where} — view progress` }
+        : { onClick: () => onOpenTab(plan && planOver ? PLANS_TAB : EMERGENCY_TAB), desc: ko ? `DR 에서 운영 중 — ${where}에서 원래 사이트로 되돌리기(페일백: DR 에서 바뀐 부분을 원래 사이트로 보낸 뒤 원래대로 복제)` : `Running at DR — fail back from ${where} (sends DR changes back, then replicates as before)` }
+
+      return { test: { desc: ko ? 'DR 에서 운영 중에는 테스트하지 않습니다' : 'Not while running at DR' }, planned: back, plannedTitle: ko ? '되돌리기 (페일백)' : 'Fail back', sync: { desc: ko ? 'DR 에서 운영 중에는 이 방향으로 복제하지 않습니다' : 'No replication in this direction while at DR' } }
+    }
 
     return { test: viaPlan(ko ? '테스트 전환' : 'test failover'), planned: viaPlan(ko ? '계획 전환' : 'planned failover'), sync }
   }
@@ -139,6 +171,16 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
   const openJob = openJobId ? (jobs || []).find(j => j.id === openJobId) ?? null : null
   // 구성도의 지역 이름 · 주소 — 연결 설정(위치)에서. 페이지가 이미 같은 주소로 받아 둔 것을 SWR 이 함께 씀
   const { data: connData } = useSWR<{ data: Array<{ id: string; baseUrl?: string; locationLabel?: string | null }> }>('/api/v1/connections?type=pve', connFetcher)
+  // 사이트 상자의 저장소 사용률 — 작업이 오가는 클러스터들의 저장소 (5분마다)
+  const clusterIds = useMemo(() => [...new Set((jobs || []).flatMap(j => [j.source_cluster, j.target_cluster]).filter(Boolean))].sort(), [jobs])
+  const { data: storage } = useSWR(clusterIds.length ? ['moavi-sr-storage', clusterIds.join(',')] : null, async () => {
+    const out: Record<string, PveStorageIn[]> = {}
+    await Promise.all(clusterIds.map(async id => {
+      const j = await jsonFetch(`/api/v1/connections/${encodeURIComponent(id)}/storage`)
+      out[id] = Array.isArray(j?.data) ? j.data : []
+    }))
+    return out
+  }, { refreshInterval: 300_000, keepPreviousData: true })
   const mapModels = useMemo(() => {
     if (!health) return []
     const locations: Record<string, string | null> = {}
@@ -148,8 +190,8 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
       try { if (c.baseUrl) hosts[c.id] = new URL(c.baseUrl).hostname } catch { /* 주소가 이상하면 비움 */ }
     }
     const sites = health.sites.map(s => ({ ...s, name: s.name || connections?.find(c => c.id === s.cluster_id)?.name || s.cluster_id }))
-    return pveMapModels({ sites, jobs: (jobs || []) as any, locations, hosts, vmNamesByConn, latencyMs: health.latency_ms, ko, onOpenJob: setOpenJobId })
-  }, [health, jobs, connData, connections, vmNamesByConn, ko])
+    return pveMapModels({ sites, jobs: (jobs || []) as any, locations, hosts, vmNamesByConn, latencyMs: health.latency_ms, ko, onOpenJob: setOpenJobId, storage })
+  }, [health, jobs, connData, connections, vmNamesByConn, ko, storage])
 
   const kpis = useMemo(() => health?.kpis || {
     protected_vms: 0, unprotected_vms: 0, avg_rpo_seconds: 0,

@@ -680,14 +680,15 @@ export default function ProtectionTab({
           size='large'
         />
       ) : (
-        <Stack spacing={0}>
-          {Array.from(grouped.entries()).map(([key, groupJobs], groupIndex) => {
+        // MOAVI: 쌍마다 작업이 적으면(2개 이하) 쌍 묶음을 옆으로 나란히 — 한 줄에 카드 하나만 있고 오른쪽이 비지 않게
+        <Box sx={{ display: 'grid', columnGap: 2.5, rowGap: 2.5, gridTemplateColumns: { xs: '1fr', lg: Array.from(grouped.values()).every(g => g.length <= 2) ? 'repeat(auto-fill, minmax(460px, 1fr))' : '1fr' } }}>
+          {Array.from(grouped.entries()).map(([key, groupJobs]) => {
             const [sourceId, targetId] = key.split('::')
 
             return (
-              <Box key={key}>
+              <Box key={key} sx={{ minWidth: 0 }}>
                 {/* Group header */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, mt: groupIndex > 0 ? 2.5 : 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                   <i className='ri-server-line' style={{ opacity: 0.5 }} />
                   <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
                     {connName(sourceId)} → {connName(targetId)}
@@ -711,7 +712,7 @@ export default function ProtectionTab({
                         </Divider>
                       )}
                       {/* MOAVI: 카드 격자 */}
-                      <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(320px, 1fr))' } }}>
+                      <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fit, minmax(320px, 1fr))' } }}>
                         {list.map(j => (
                           <JobCard key={j.id} job={j} onClick={() => openJob(j.id)} onEdit={() => onEditJob(j.id)} onDelete={() => setConfirmDeleteJob(j)} vmNameMap={vmNamesByConn?.[j.source_cluster]} throughputHistory={throughputHistoryRef.current.get(j.id)} t={t} />
                         ))}
@@ -722,7 +723,7 @@ export default function ProtectionTab({
               </Box>
             )
           })}
-        </Stack>
+        </Box>
       )}
 
       {filtered.length > 25 && <TablePagination component='div' count={filtered.length} page={currentPage} rowsPerPage={25} rowsPerPageOptions={[25]} onPageChange={(_, value) => setPage(value)} />}
