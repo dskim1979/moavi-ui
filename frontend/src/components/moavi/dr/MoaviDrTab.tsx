@@ -1538,7 +1538,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const disabled = !d.licensed
   const mapModels = dash ? vmwareMapModels({
     groups: d.groups, replicas: d.replicas, sites: dash.sites, map: dash.map, ko, ungroupedName: L.ungrouped,
-    onOpenGroup: id => { const g = d.groups.find(x => x.id === id); if (g && !disabled) setGroupEdit({ open: true, group: g }) },
+    // 구성도의 그룹을 누르면 작업 창 (지금 동기화 · 재개 · 일시 중지 · 편집) — 멈추거나 오류 난 복제를 여기서 바로 다시 돌림
+    onOpenGroup: id => { if (d.groups.some(x => x.id === id)) setJobOpen(id) },
   }) : []
   const liveTests = d.tests.filter(t => t.state !== 'removed')
 
