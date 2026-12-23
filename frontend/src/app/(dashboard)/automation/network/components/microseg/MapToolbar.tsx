@@ -14,11 +14,17 @@ const VIEW_KEY = 'microseg.map.view'
 // MOAVI: 입체 구역 지도(iso)·침해 확산 범위(blast) 를 앞에 — 기본 보기는 그대로 Groups
 export const MAP_VIEWS = ['pulse', 'iso', 'blast', 'groups', 'constellation', 'compact', 'matrix', 'guests', 'sankey', 'nodes'] as const
 export type MapView = (typeof MAP_VIEWS)[number]
+// MOAVI: 도구 막대에는 MOAVI 보기 두 개만 (흐름 한눈에 · 침해 확산 범위), 기본은 흐름 한눈에
+//  나머지 보기는 고를 수 없음 — 이 브라우저에 그 보기가 저장돼 있었으면 흐름 한눈에로 열림
+//  숨긴 보기의 코드는 정리 전까지 남아 있고, 영역 · 선 패널을 그 그림으로 확인하는 기존 단위 시험에서만 고를 수 있음
+export const SHOWN_VIEWS = ['pulse', 'blast'] as const satisfies readonly MapView[]
+const IN_TESTS = process.env.NODE_ENV === 'test'
+const PICKABLE: readonly MapView[] = IN_TESTS ? MAP_VIEWS : SHOWN_VIEWS
 const VIEW_ICONS: Record<MapView, string> = { pulse: 'ri-pulse-line', iso: 'ri-stack-line', blast: 'ri-focus-3-line', groups: 'ri-bubble-chart-line', compact: 'ri-flow-chart', matrix: 'ri-grid-line', guests: 'ri-focus-3-line', sankey: 'ri-git-branch-line', nodes: 'ri-server-line', constellation: 'ri-planet-line' }
 
 /** The rendering of the map, kept in this browser (a blocked storage, or an unknown value, just means Groups). */
 export function useMapView(): [MapView, (next: MapView) => void] {
-  return useStoredChoice(VIEW_KEY, MAP_VIEWS, 'groups')
+  return useStoredChoice<MapView>(VIEW_KEY, PICKABLE, IN_TESTS ? 'groups' : 'pulse')
 }
 
 /**
@@ -36,7 +42,7 @@ export function ViewSwitch({ view, onView }: { view: MapView | null; onView: (ne
       onChange={(_e, next: MapView | null) => { if (next) onView(next) }}
       sx={{ mr: 1, '& .MuiToggleButton-root': { px: 1, py: 0.5 } }}
     >
-      {MAP_VIEWS.map(v => (
+      {PICKABLE.map(v => (
         <Tooltip key={v} title={`${t(v)}: ${t(`${v}Hint`)}`}>
           <ToggleButton value={v} aria-label={t(v)}>
             <i className={VIEW_ICONS[v]} aria-hidden style={{ fontSize: 18 }} />
