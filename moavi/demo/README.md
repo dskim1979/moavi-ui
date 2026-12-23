@@ -22,6 +22,8 @@
 | 한국형 보고서 | 견본 파일 — 종류·양식·분량·언어에 맞는 한글·워드·엑셀·PDF·미리보기(`samples/`, 엔진이 데모 자료로 만든 것). 다시 만들기: moavi-backend Actions → demo-report-samples |
 | 변경 작업 | 저장·실행·할당·삭제는 '데모 모드에서는 할 수 없습니다' |
 | 판 전환 | 상단 띠 오른쪽 **Enterprise / Standard / Community** — 그 판의 실제 설치와 같은 라이선스 응답. Standard 는 운영 기능(경보·보고서·RBAC·작업 센터·순차 업데이트 등)만, 고급 기능(DRS·GPU·마이크로세그·사이트 복구·멀티 테넌트·AI)은 숨김. Community 는 유료 기능 없음. 쿠키 `moavi-demo-edition`, 30일 유지 |
+| 쿠버네티스 (1.2) | Enterprise 판에서 별도 라이선스 옵션 '쿠버네티스'까지 켜서 보여 줌 — 클러스터 3개(운영 RKE2 · 개발 k3s · 대외 관리형 조회 전용), 노드는 인벤토리의 k8s·dev VM 과 연결 (`lib/moavi/demo/kubeDemo.ts`) |
+| 1.2 화면 | SDN 편집 · 컨테이너 클러스터 간 이동 · VMware 호스트 이동(vMotion) · 초기 설정 파일(cloud-init) 목록 (`lib/moavi/demo/moavi12Demo.ts`) — 실제 작업 단추는 데모에서 막힘 |
 
 ## 만들기 (CI)
 

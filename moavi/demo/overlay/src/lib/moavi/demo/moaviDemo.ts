@@ -9,6 +9,8 @@
 //  최상위에서는 Edge 호환 모듈만 가져옴 (보고서 변환기는 요청 때 동적 import)
 
 import { NextResponse } from 'next/server'
+import { kubeDemoResponse } from './kubeDemo' // 쿠버네티스 화면 가짜 응답
+import { moavi12DemoResponse } from './moavi12Demo' // 1.2 화면(SDN 편집·컨테이너 이동·vMotion·cloud-init) 가짜 응답
 
 import mockDataJson from '@/lib/demo/mock-data.json'
 import { DEFAULT_LAYOUT } from '@/components/dashboard/types'
@@ -1322,7 +1324,14 @@ const demoEdition = (req: Request): 'enterprise' | 'standard' | 'community' => {
 function editionResponse(req: Request, path: string, method: string): Response | null {
   const edition = demoEdition(req)
 
-  if (method !== 'GET' || edition === 'enterprise') return null
+  if (method !== 'GET') return null
+  // 엔터프라이즈: 별도 라이선스 옵션인 쿠버네티스도 켜서 보여 줌 (실제 설치에서는 라이선스에 'kubernetes' 옵션이 있어야 나옴)
+  if (edition === 'enterprise') {
+    const withKube = (o: any) => ({ ...o, options: [...new Set([...(o?.options ?? []), 'kubernetes'])] })
+    if (path === '/api/v1/license/status') return json(withKube((EXTRA_MOCKS as any)['GET:/api/v1/license/status']))
+    if (path === '/api/v1/license/features') { const f = (EXTRA_MOCKS as any)['GET:/api/v1/license/features']; return json({ ...f, data: withKube(f?.data) }) }
+    return null
+  }
   if (path === '/api/v1/license/status') {
     return edition === 'community'
       ? json({ licensed: false, expired: false, edition: 'community', features: ['dashboard', 'inventory', 'backups', 'storage'], options: [] })
@@ -1612,6 +1621,10 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
     if (sf) return json(sf)
   }
   if (!path.startsWith('/api/v1/moavi/')) return null
+  const kube = kubeDemoResponse(req, path, method)
+  if (kube) return kube
+  const v12 = moavi12DemoResponse(req, path, method)
+  if (v12) return v12
   // VMware VM 스냅샷 목록 (데모 — 만들기·지우기 같은 작업은 아래에서 막힘)
   if (method === 'GET' && /^\/api\/v1\/moavi\/hv\/demo-esxi-001\/vms\/vm-\d+$/.test(path)) {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
