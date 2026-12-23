@@ -24,6 +24,7 @@ import { EdgeVolumeContext, MapNamesContext, edgeAria, type EdgeT, type MapNames
 import MapToolbar, { useExternalAddresses, useFlowFilters, useMapView, type MapView } from './MapToolbar'
 import MoaviZoneIso from '@/components/moavi/enterprise/network/MoaviZoneIso'
 import MoaviZoneBlast from '@/components/moavi/enterprise/network/MoaviZoneBlast'
+import MoaviFlowPulse from '@/components/moavi/enterprise/network/MoaviFlowPulse'
 import { SlotActions } from './microsegAccess'
 import { useNamedNetworks } from './namedNetworksContext'
 import SeenPeriodPicker from './SeenPeriodPicker'
@@ -625,7 +626,8 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 {t(`pve.${nodesNote}`)}
               </Typography>
             )}
-            {/* MOAVI: 입체 구역 지도 · 침해 확산 범위 */}
+            {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}
+            {!matrix && shown === 'pulse' && <MoaviFlowPulse input={shownInput} onSelectZone={selectZone} onOpenObservation={zoneId => goToSubTab('observation', { zoneId })} />}
             {!matrix && shown === 'iso' && (
               <MoaviZoneIso nodes={nodes as any} edges={edges as any} onSelectZone={selectZone} onSelectEdge={selectEdge} onClear={clear} selected={selection} />
             )}
@@ -649,7 +651,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 onClear={clear}
               />
             )}
-            {!matrix && view !== 'constellation' && shown !== 'iso' && shown !== 'blast' && (
+            {!matrix && view !== 'constellation' && shown !== 'iso' && shown !== 'blast' && shown !== 'pulse' && (
               <ZoneCanvas
                 nodes={nodes}
                 edges={edges}

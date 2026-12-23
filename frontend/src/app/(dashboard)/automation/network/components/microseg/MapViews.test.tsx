@@ -35,9 +35,21 @@ describe('the rendering selector', () => {
     demo()
     await node('zone:zw')
     const group = screen.getByRole('group', { name: 'Map rendering' })
-    // MOAVI: 입체 구역 지도 · 침해 확산 범위가 맨 앞
-    expect(within(group).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['3D zone map', 'Blast radius', 'Groups', 'Constellation', 'Compact zones', 'Matrix', 'Guest view', 'Sankey diagram', 'Nodes'])
+    // MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위가 맨 앞
+    expect(within(group).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Flows at a glance', '3D zone map', 'Blast radius', 'Groups', 'Constellation', 'Compact zones', 'Matrix', 'Guest view', 'Sankey diagram', 'Nodes'])
     expect(pressed('Groups')).toBe('true')
+  })
+
+  // MOAVI: 흐름 한눈에 — 같은 초안 · 관찰 흐름을 영역 · VM · 움직이는 점으로
+  it('draws the flows at a glance from the same draft and observed flows', async () => {
+    demo()
+    await node('zone:zw')
+    pick('Flows at a glance')
+    expect(await screen.findByTestId('flow-pulse')).toBeTruthy()
+    expect(screen.getByTestId('pulse-vm-qemu/101')).toBeTruthy()
+    expect(screen.getByTestId('pulse-total-blocked')).toHaveTextContent('1')
+    expect(screen.getByTestId('pulse-total-unprotected')).toHaveTextContent('1')
+    expect(window.localStorage.getItem('microseg.map.view')).toBe('pulse')
   })
 
   it('keeps the rendering picked in this browser', async () => {
