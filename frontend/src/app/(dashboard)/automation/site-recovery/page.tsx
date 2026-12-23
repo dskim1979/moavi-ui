@@ -883,7 +883,7 @@ export default function SiteRecoveryPage() {
         )}
         {/* Tab Content */}
         {tab === 0 && canAccessRecovery && (
-          <DashboardTab health={health} loading={healthLoading} jobs={jobs || []} connections={connections} vmNamesByConn={vmNamesByConn} onSyncJob={handleSyncJob} />
+          <DashboardTab health={health} loading={healthLoading} jobs={jobs || []} connections={connections} vmNamesByConn={vmNamesByConn} onSyncJob={handleSyncJob} plans={plans || []} onOpenTab={setTab} />
         )}
 
         {tab === 1 && canAccessRecovery && (

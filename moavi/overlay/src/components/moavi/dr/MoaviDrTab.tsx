@@ -24,7 +24,9 @@ import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrT
 
 import { useToast } from '@/contexts/ToastContext'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
-import MoaviDrMap, { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
+import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
+import MoaviDrCards, { cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
+import { srBytes } from '@/components/moavi/enterprise/srDashboard'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 import { ReplicaDialog } from '@/components/moavi/vmware/MoaviVmwareReplica'
@@ -1478,6 +1480,10 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const [q, setQ] = useState('')
   const [stFilter, setStFilter] = useState('all')
   const [jobOpen, setJobOpen] = useState<string | null>(null)
+  // 현황 맨 위 보호 그룹 카드 — 구성도/목록 · 고른 카드 · 오른쪽 탭
+  const [cardsView, setCardsView] = useState<DrCardsView>('cards')
+  const [cardSel, setCardSel] = useState<string | null>(null)
+  const [cardTab, setCardTab] = useState<'run' | 'detail'>('run')
   const ko = useLocale() !== 'en'
   const L: L = ko ? TXT.ko : (TXT.en as unknown as L)
   const toast = useToast()
@@ -1542,6 +1548,52 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     onOpenGroup: id => { if (d.groups.some(x => x.id === id)) setJobOpen(id) },
   }) : []
   const liveTests = d.tests.filter(t => t.state !== 'removed')
+  // 보호 그룹 카드 오른쪽 — 고른 그룹 VM 들의 최근 복제 실행 (스냅샷 · 대역폭). 묶이지 않은 VM 카드는 그 VM 들
+  const cardEntryNow = cardEntries(mapModels).find(e => e.key === cardSel) ?? cardEntries(mapModels)[0] ?? null
+  const cardReplicas = (gid: string | undefined): Replica[] => {
+    if (!gid) return []
+    const g = d.groups.find(x => x.id === gid)
+    if (g) return g.members.map(m => m.replica).filter((r): r is Replica => !!r)
+    return gid === '_ungrouped' ? ungrouped : []
+  }
+  const cardRuns = cardReplicas(cardEntryNow?.group.id).flatMap(r => (r.recent ?? []).map(x => ({ ...x, vm: r.name })))
+    .filter(x => Number.isFinite(Date.parse(x.at))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const cardSnaps: DrCardSnap[] = cardRuns.map(x => ({
+    at: x.at, ok: x.ok,
+    text: `${x.vm} · ${x.ok ? (ko ? `${x.kind === 'full' ? '전체' : '증분'} 복제 완료` : `${x.kind === 'full' ? 'Full' : 'Incremental'} copy done`) : (ko ? '복제 실패' : 'Copy failed')}${x.ok && x.bytes ? ` · ${srBytes(x.bytes)}` : ''}`,
+  }))
+  // 대역폭: 실행마다의 평균 속도를 시간순으로 이음 (24시간 안)
+  const cardBw: DrCardBw[] = cardRuns.filter(x => x.ok && x.bps != null && Date.now() - Date.parse(x.at) < 86_400_000).map(x => ({ at: x.at, bps: Number(x.bps) || 0 }))
+  const cardActions = (e: DrCardEntry) => {
+    const g = d.groups.find(x => x.id === e.group.id) ?? null
+    const rs = cardReplicas(e.group.id)
+    const copy = rs.some(r => r.hasCopy)
+    const failed = e.failedOver
+    const off = (why: string) => ({ desc: why })
+    const noGroup = ko ? '보호 그룹에 넣은 VM 만 할 수 있습니다' : 'Only for VMs in a protection group'
+    const test = disabled ? off(L.needLicense) : !copy ? off(ko ? '아직 DR 쪽 복사본이 없습니다' : 'No copy at DR yet')
+      : { onClick: () => setTestTarget(g ? { group: g } : { replica: rs.find(r => r.hasCopy) }), desc: ko ? '운영에 영향 없이 격리 네트워크에서 켜 보기' : 'Boot in an isolated network without touching production' }
+    const planned = disabled ? off(L.needLicense) : !g ? off(noGroup) : failed ? off(ko ? '이미 DR 에서 운영 중입니다' : 'Already running at DR')
+      : !copy ? off(ko ? '아직 DR 쪽 복사본이 없습니다' : 'No copy at DR yet')
+      : { onClick: () => { setFailoverOnly(null); setFailoverGroup(g) }, desc: ko ? '원본을 멈추고 DR 에서 운영 시작' : 'Stop the source and run at DR' }
+    const live = rs.filter(r => r.active)
+    const sync = disabled ? off(L.needLicense) : failed ? off(ko ? '장애 전환된 동안은 복제하지 않습니다' : 'No replication while failed over')
+      : !live.length ? off(ko ? '복제 중인 VM 이 없습니다' : 'No active replication')
+      : {
+          onClick: () => void (async () => {
+            try {
+              for (const r of live) {
+                const res = await fetch(`/api/v1/moavi/replicas/${encodeURIComponent(r.id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'syncNow' }) })
+                if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(`${r.name}: ${j?.error || res.status}`) }
+              }
+              toast.success(ko ? '요청했습니다' : 'Requested'); void mutate()
+            } catch (err: any) { toast.error(String(err?.message || err)) }
+          })(),
+          desc: ko ? '지금 바로 바뀐 부분 보내기' : 'Send the changes right away',
+        }
+
+    return { test, planned, sync }
+  }
 
   const replicaRow = (r: Replica | null, jobId: string, indent = false) => (
     <TableRow key={jobId}>
@@ -1563,13 +1615,15 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       {!d.licensed && <Alert severity='info'>{L.needLicense}</Alert>}
-      {/* 기존 사이트 복구(SRM) 대시보드와 같은 구성: 재해 복구 토폴로지 + 수치 띠 → 보호 상태 · DR 훈련 → 최근 활동 */}
+      {/* 보호 그룹 카드 → 보호 상태 · 복제 대역폭 → DR 훈련 → 최근 활동 */}
       {show('dashboard') && dash && (
         <>
-          {/* 사이트 복구 구성도 — 구성도 · 랙 보기 (원본 → Proxmox 연결 쌍마다 하나). 쌍이 없으면 예전 토폴로지 */}
-          {mapModels.length ? mapModels.map((m, i) => (
-            <MoaviDrMap key={`${m.a.name}-${m.b.name}-${i}`} model={m} footer={i === mapModels.length - 1 ? <MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} /> : undefined} />
-          )) : (
+          {/* 보호 그룹 카드 — 요약 줄 · 그룹마다 원본(왼쪽)/DR(오른쪽) · DR 세부 정보(테스트 전환 · 계획 전환 · 지금 동기화). 쌍이 없으면 예전 토폴로지 */}
+          {mapModels.length ? (
+            <MoaviDrCards models={mapModels} ko={ko} view={cardsView} onView={setCardsView} selected={cardSel} onSelect={setCardSel} panelTab={cardTab} onPanelTab={setCardTab}
+              actions={cardActions} snapshots={cardSnaps} bandwidth={cardBw} details={<MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} />}
+              onRunbook={e => { if (d.groups.some(x => x.id === e.group.id)) setJobOpen(e.group.id) }} />
+          ) : (
             <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
               connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
           )}

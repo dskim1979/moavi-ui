@@ -1,4 +1,4 @@
-// MOAVI 현황 구성도 — 작업을 누르면 작업 창에서 지금 동기화 · 재개 · 일시 중지
+// MOAVI 현황 보호 그룹 카드 — DR 런북 열기를 누르면 작업 창에서 지금 동기화 · 재개 · 일시 중지, 오른쪽 작업 실행 카드
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/automation/site-recovery/ 로 복사합니다. 수정은 moavi/overlay 에서.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
@@ -29,10 +29,10 @@ function show(j: ReplicationJob) {
   return calls
 }
 
-describe('현황 구성도 작업 창', () => {
+describe('현황 보호 그룹 카드', () => {
   it('멈춘 작업: 재개 · 지금 동기화', async () => {
     const calls = show(job({}))
-    fireEvent.click(screen.getAllByTestId('drmap-group-j1')[0])
+    fireEvent.click(screen.getByTestId('drcard-runbook-j1'))
     expect(await screen.findByTestId('sr-map-job-dialog')).toBeInTheDocument()
     expect(screen.queryByTestId('sr-map-job-pause')).toBeNull()
     fireEvent.click(screen.getByTestId('sr-map-job-resume'))
@@ -41,9 +41,43 @@ describe('현황 구성도 작업 창', () => {
 
   it('오류 난 작업: 오류 문구와 지금 동기화', async () => {
     const calls = show(job({ status: 'error', error_message: 'ssh timeout' } as any))
-    fireEvent.click(screen.getAllByTestId('drmap-group-j1')[0])
+    fireEvent.click(screen.getByTestId('drcard-runbook-j1'))
     expect(within(await screen.findByTestId('sr-map-job-dialog')).getByText('ssh timeout')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('sr-map-job-sync'))
     await waitFor(() => expect(calls).toContain('/api/v1/orchestrator/replication/jobs/j1/sync'))
+  })
+
+  it('카드: 노드 1대는 랙 · 2대 이상은 클러스터, 원본 왼쪽', async () => {
+    show(job({ status: 'synced' }))
+    expect(screen.getByTestId('drcard-j1')).toBeInTheDocument()
+    expect(within(screen.getByTestId('drcard-src-j1')).getByTestId('drcard-art-rack')).toBeInTheDocument()
+    expect(screen.getByTestId('drcard-arrow-fwd')).toBeInTheDocument()
+    expect(screen.getByTestId('drcards-sum-total').textContent).toContain('1')
+  })
+
+  it('작업 실행: 지금 동기화는 페이지의 동기화로, 복구 계획이 없으면 전환 카드는 흐림', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
+    const onSyncJob = vi.fn()
+    renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={onSyncJob} /></ToastProvider>)
+    expect(screen.getByTestId('drcards-act-test')).toBeDisabled()
+    expect(screen.getByTestId('drcards-act-planned')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('drcards-act-sync'))
+    expect(onSyncJob).toHaveBeenCalledWith('j1')
+  })
+
+  it('복구 계획에 든 작업: 테스트 전환은 복구 계획 탭으로', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
+    const onOpenTab = vi.fn()
+    const plan = { id: 'p1', name: 'ERP 계획', vms: [{ vm_id: 101, tier: 1, boot_order: 1, replication_job_id: 'j1' }] }
+    renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} plans={[plan as any]} onOpenTab={onOpenTab} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('drcards-act-test'))
+    expect(onOpenTab).toHaveBeenCalledWith(3)
+  })
+
+  it('목록 보기로 바꾸면 표', async () => {
+    show(job({ status: 'synced' }))
+    fireEvent.click(screen.getByTestId('drcards-view-list'))
+    expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
+    expect(screen.queryByTestId('drcard-j1')).toBeNull()
   })
 })

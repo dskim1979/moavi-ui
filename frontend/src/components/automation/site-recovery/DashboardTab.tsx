@@ -4,11 +4,12 @@
 // MOAVI: 본문은 MOAVI 엔터프라이즈 디자인 (components/moavi/enterprise)
 //  재해 복구 토폴로지 + 수치 띠(MoaviDrTopology) → 실패한 작업(오류가 있을 때만) → 보호 상태 · 복제 대역폭(서버 기록, 24시간·7일·30일) → 최근 활동(화면 언어)
 //  원 제품의 KPI 카드 7개·원형 차트 3개·브라우저에 모은 대역폭·영어 활동 목록을 대신함. 로딩·빈 상태는 원래대로
-//  맨 위 그림은 사이트 복구 구성도(MoaviDrMap — 구성도 · 랙 보기). 작업이 없어 쌍이 없으면 예전 토폴로지
+//  작업이 없어 쌍이 없으면 예전 토폴로지
 //  구성도의 작업을 누르면 작업 창: 지금 동기화 · 재개(멈춤) · 일시 중지 — 멈추거나 오류 난 작업을 여기서 바로 다시 돌림
+//  맨 위는 보호 그룹 카드(MoaviDrCards — 요약 줄 · 작업마다 원본/DR 카드 · DR 세부 정보). 테스트 전환 · 계획 전환은 그 작업이 든 복구 계획 탭에서
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/automation/site-recovery/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import useSWR, { mutate as mutateGlobal } from 'swr'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -19,11 +20,12 @@ import { useToast } from '@/contexts/ToastContext'
 
 import EmptyState from '@/components/EmptyState'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
-import MoaviDrMap from '@/components/moavi/enterprise/MoaviDrMap'
+import MoaviDrCards, { type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
+import type { DrMapModel } from '@/components/moavi/enterprise/MoaviDrMap'
 import { pveMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrFailedJobs, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 
-import type { ReplicationHealthStatus, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
+import type { RecoveryPlan, ReplicationHealthStatus, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
 
 interface DashboardTabProps {
   health: ReplicationHealthStatus | undefined
@@ -32,6 +34,55 @@ interface DashboardTabProps {
   connections?: { id: string; name: string }[]
   vmNamesByConn?: Record<string, Record<number, string>>
   onSyncJob?: (id: string) => void
+  /** 복구 계획 (테스트 전환 · 계획 전환은 작업이 든 계획에서) — 페이지가 넘김 */
+  plans?: RecoveryPlan[]
+  /** 페이지 탭 바꾸기 (3 = 복구 계획) */
+  onOpenTab?: (tab: number) => void
+}
+
+const PLANS_TAB = 3
+const jsonFetch = (u: string) => fetch(u, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null)
+
+/** 맨 위 보호 그룹 카드 — 고른 작업의 스냅샷 · 대역폭은 고를 때만 불러옴 */
+function PveCards({ models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJob, details }: {
+  models: DrMapModel[]; jobs: ReplicationJob[]; plans: RecoveryPlan[]; ko: boolean
+  onOpenTab?: (tab: number) => void; onOpenJob: (id: string) => void; onSyncJob?: (id: string) => void; details: ReactNode
+}) {
+  const [view, setView] = useState<DrCardsView>('cards')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [panelTab, setPanelTab] = useState<'run' | 'detail'>('run')
+  // 고른 카드의 작업 id — 카드 key 는 '모델 순번:작업 id'
+  const firstKey = models.flatMap((m, i) => m.groups.map(g => `${i}:${g.id}`))[0] ?? null
+  const jobId = (selected ?? firstKey)?.split(':').slice(1).join(':') ?? null
+  const { data: snapRows } = useSWR(jobId ? '/api/v1/orchestrator/replication/snapshots' : null, jsonFetch, { refreshInterval: 120_000 })
+  const { data: bwRows } = useSWR(jobId ? `/api/v1/orchestrator/replication/jobs/${encodeURIComponent(jobId)}/throughput?window=24h` : null, jsonFetch, { refreshInterval: 60_000 })
+  const snapshots: DrCardSnap[] | null = snapRows === undefined ? null : (Array.isArray(snapRows) ? snapRows : [])
+    .filter((r: any) => !r.warning && r.job_id === jobId && r.side !== 'source' && r.created_iso)
+    .sort((a: any, b: any) => (b.created_ts ?? 0) - (a.created_ts ?? 0))
+    .map((r: any) => ({ at: r.created_iso, ok: true, text: `${ko ? '스냅샷 수신' : 'Snapshot received'} · ${r.cluster_name || r.cluster_id}${r.vmid ? ` · VM ${r.vmid}` : ''}` }))
+  const bandwidth: DrCardBw[] | null = bwRows === undefined ? null : (Array.isArray(bwRows) ? bwRows : Array.isArray(bwRows?.data) ? bwRows.data : [])
+    .filter((x: any) => x?.timestamp).map((x: any) => ({ at: x.timestamp, bps: Number(x.bytes_per_sec) || 0 }))
+
+  const actions = (e: DrCardEntry) => {
+    const job = jobs.find(j => j.id === e.group.id)
+    const plan = plans.find(p => (p.vms || []).some((v: any) => v.replication_job_id === e.group.id))
+    const viaPlan = (what: string) => plan && onOpenTab
+      ? { onClick: () => onOpenTab(PLANS_TAB), desc: ko ? `복구 계획 '${plan.name}' 에서 ${what}` : `${what} in recovery plan '${plan.name}'` }
+      : { desc: ko ? '이 작업이 든 복구 계획이 없습니다 (복구 계획 탭에서 만듦)' : 'No recovery plan holds this job (create one in Recovery plans)' }
+    const sync = !job ? { desc: '—' }
+      : job.status === 'paused' ? { onClick: () => onOpenJob(job.id), desc: ko ? '일시 중지됨 — 눌러서 재개' : 'Paused — open to resume' }
+      : job.status === 'syncing' ? { desc: ko ? '지금 복제 중입니다' : 'Replicating now' }
+      // 페이지의 지금 동기화 (실패한 작업 목록의 다시 시도와 같은 길 — 알림 · 목록 새로 고침 포함)
+      : onSyncJob ? { onClick: () => onSyncJob(job.id), desc: ko ? '지금 바로 바뀐 부분 보내기' : 'Send the changes right away' }
+      : { onClick: () => onOpenJob(job.id), desc: ko ? '작업 창에서 지금 동기화' : 'Sync now from the job window' }
+
+    return { test: viaPlan(ko ? '테스트 전환' : 'test failover'), planned: viaPlan(ko ? '계획 전환' : 'planned failover'), sync }
+  }
+
+  return (
+    <MoaviDrCards models={models} ko={ko} view={view} onView={setView} selected={selected} onSelect={setSelected} panelTab={panelTab} onPanelTab={setPanelTab}
+      actions={actions} snapshots={snapshots} bandwidth={bandwidth} details={details} onRunbook={e => onOpenJob(e.group.id)} />
+  )
 }
 
 type JobAction = 'sync' | 'resume' | 'pause'
@@ -81,7 +132,7 @@ function JobActionsDialog({ job, ko, onClose }: { job: ReplicationJob; ko: boole
 
 const connFetcher = (u: string) => fetch(u).then(r => (r.ok ? r.json() : { data: [] }))
 
-export default function DashboardTab({ health, loading, jobs, connections, vmNamesByConn, onSyncJob }: DashboardTabProps) {
+export default function DashboardTab({ health, loading, jobs, connections, vmNamesByConn, onSyncJob, plans, onOpenTab }: DashboardTabProps) {
   const t = useTranslations()
   const ko = useLocale() !== 'en'
   const [openJobId, setOpenJobId] = useState<string | null>(null)
@@ -137,9 +188,10 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
 
   return (
     <Stack spacing={2} sx={{ flex: 1 }}>
-      {mapModels.length ? mapModels.map((m, i) => (
-        <MoaviDrMap key={`${m.a.name}-${m.b.name}-${i}`} model={m} footer={i === mapModels.length - 1 ? <MoaviDrKpiStrip kpis={kpis} jobs={jobs} /> : undefined} />
-      )) : (
+      {mapModels.length ? (
+        <PveCards models={mapModels} jobs={jobs || []} plans={plans || []} ko={ko} onOpenTab={onOpenTab} onOpenJob={setOpenJobId} onSyncJob={onSyncJob}
+          details={<MoaviDrKpiStrip kpis={kpis} jobs={jobs} />} />
+      ) : (
         <MoaviDrTopology sites={health.sites} connectivity={health.connectivity} latencyMs={health.latency_ms} jobs={jobs} connections={connections} kpis={kpis} />
       )}
       <MoaviSrFailedJobs jobs={jobs || []} vmNamesByConn={vmNamesByConn} onSyncJob={onSyncJob} />
