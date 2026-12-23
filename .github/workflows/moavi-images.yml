@@ -53,6 +53,12 @@ jobs:
             context: moavi/proxy
             license: BSD-2-Clause
     steps:
+      # 화면 이미지는 커서(Next 빌드 + Helm 을 Go 로 다시 빌드) 기본 러너 디스크가 모자람 → 쓰지 않는 도구를 지움
+      - name: 디스크 비우기
+        if: matrix.name == 'moavi-ui'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
       - uses: actions/checkout@v4
       # 격리망에서도 '문서'가 열리게 매뉴얼을 화면 이미지에 넣음
       - uses: actions/setup-python@v5

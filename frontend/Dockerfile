@@ -106,7 +106,7 @@ RUN set -eu; apk add --no-cache git; \
     cd /src; [ "$(git rev-parse HEAD)" = "${HELM_COMMIT}" ] || { echo "Helm ${HELM_VERSION} 커밋이 다릅니다"; exit 1; }; \
     go get golang.org/x/net@v0.64.0 && go mod tidy; \
     go build -trimpath -ldflags "-s -w -X helm.sh/helm/v4/internal/version.version=${HELM_VERSION} -X helm.sh/helm/v4/internal/version.gitCommit=${HELM_COMMIT} -X helm.sh/helm/v4/internal/version.gitTreeState=clean" -o /out/helm ./cmd/helm; \
-    cp LICENSE /out/LICENSE; \
+    cp LICENSE /out/LICENSE; go clean -cache -modcache; \
     /out/helm version --short | grep -q "^${HELM_VERSION}" || { /out/helm version; exit 1; }
 
 # ========================================
