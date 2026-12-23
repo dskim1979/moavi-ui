@@ -181,6 +181,7 @@ sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar
 - 상태·수동 전환·대기 서버 다시 맞추기: 화면의 **설정 > 플랫폼 > 관리 서버 이중화**, 또는 `sudo moavi-ha status | switchover | rejoin`
 - 장애 뒤 돌아온 예전 주 서버는 자동으로 주인 자리를 되찾지 않고, 1분 뒤 새 주 서버에서 DB 를 다시 받아 대기 서버가 됩니다 (이전 DB 는 `postgres_data_before_rejoin` 볼륨에 한 벌 남음)
 - 진행 중이던 이관은 전환 때 끊기므로 다시 시도하세요 (Proxmox 로 복제는 이어집니다)
+- 업그레이드: 주 서버 → 대기 서버 순서로 각각 `--upgrade`. 이중화 설정은 유지되고, 대기 서버는 DB 만 새 이미지로 바꾸며 화면·엔진은 켜지 않습니다 (주인이 될 때 새 버전으로 켜짐). DB 가 멈춘 이중화 서버(다시 맞추기 대기 등)에서는 업그레이드가 멈추니 `sudo moavi-ha status` 로 먼저 맞추세요
 - 해제: `sudo moavi-ha uninstall` (각 서버)
 
 ## 요구 사항

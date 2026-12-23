@@ -169,7 +169,8 @@ national_port() {
     now=$(get_env MOAVI_SFLOW_PORT)
     [ "${now:-6343}" != "$want" ] || return 0
     set_env MOAVI_SFLOW_PORT "$want"
-    [ "$(get_env MOAVI_ENGINE)" = off ] || docker compose up -d engine > /dev/null 2>&1 || info "엔진을 다시 시작하지 못했습니다 — 'docker compose up -d engine' 을 실행하세요"
+    # 멈춰 있는 엔진(이중화 대기 서버 등)은 켜지 않음 — 다음에 켤 때 새 값으로 뜸
+    [ "$(get_env MOAVI_ENGINE)" = off ] || [ -z "$(docker compose ps --status running -q engine 2>/dev/null)" ] || docker compose up -d engine > /dev/null 2>&1 || info "엔진을 다시 시작하지 못했습니다 — 'docker compose up -d engine' 을 실행하세요"
 }
 
 national_save() { # true|false

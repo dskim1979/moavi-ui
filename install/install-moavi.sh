@@ -966,7 +966,11 @@ upgrade_moavi() {
     write_compose
 
     set_env MOAVI_EDITION "$EDITION"
-    set_env COMPOSE_FILE "docker-compose.yml:docker-compose.moavi.yml"
+    if [ "$HA_MODE" = "true" ]; then
+        set_env COMPOSE_FILE "docker-compose.yml:docker-compose.moavi.yml:docker-compose.ha.yml"
+    else
+        set_env COMPOSE_FILE "docker-compose.yml:docker-compose.moavi.yml"
+    fi
     set_env MOAVI_REGISTRY "$MOAVI_REGISTRY"
     set_env MOAVI_VERSION "$MOAVI_VERSION"
     # 예전 orchestrator 의 기반 버전 태그(VERSION) — 엔진은 MOAVI_VERSION 을 따르므로 지움
@@ -1166,8 +1170,9 @@ load_images_offline() {
 #  compose 는 의존 서비스(postgres 등)나 이름만 다시 붙인 이미지를 그대로 두는 경우가 있어, 업그레이드 뒤에도
 #  옛 이미지로 도는 컨테이너가 남았음 → 서비스마다 '쓰는 이미지 ID' 와 '그 이름의 이미지 ID' 를 비교해 다르면 다시 만듦
 recreate_stale_containers() {
-    local svc cid img want got stale=""
-    for svc in $(docker compose config --services 2>/dev/null); do
+    local svc cid img want got stale="" svcs=${1:-}
+    [ -n "$svcs" ] || svcs=$(docker compose config --services 2>/dev/null)
+    for svc in $svcs; do
         cid=$(docker compose ps -a -q "$svc" 2>/dev/null | head -1)
         [ -n "$cid" ] || continue
         img=$(docker inspect -f '{{.Config.Image}}' "$cid" 2>/dev/null) || continue
@@ -1192,6 +1197,14 @@ start_and_wait() {
     if docker ps -a --format '{{.Names}}' | grep -qx moavi-orchestrator; then
         docker rm -f moavi-orchestrator >> "$LOG_FILE" 2>&1 || true
         log_info "예전 orchestrator 컨테이너를 지웠습니다 (moavi-engine 으로 바뀜, 데이터 볼륨 유지)"
+    fi
+    if [ "$HA_STANDBY" = "true" ]; then
+        # 이중화 대기 서버: DB 만 (복제로만 바뀌므로 원복 때도 DB 는 건드리지 않음). 화면·엔진은 멈춘 채로 둠
+        docker compose up -d --remove-orphans $pull_opt postgres >> "$LOG_FILE" 2>&1 || log_error "DB 기동 실패 (로그: $LOG_FILE)"
+        recreate_stale_containers postgres
+        wait_postgres || log_error "DB 가 응답하지 않습니다 (로그: $LOG_FILE)"
+        log_success "대기 서버 DB 기동 — 복제를 이어 받습니다 (화면·엔진은 이 서버가 주인이 될 때 켜짐)"
+        return 0
     fi
     [ "$UPGRADE_MODE" != "true" ] || UPG_STAGE=started   # 여기부터는 새 버전이 DB 를 바꿀 수 있음 → 원복 때 DB 도
     if ! docker compose up -d --remove-orphans $pull_opt >> "$LOG_FILE" 2>&1; then
@@ -1667,6 +1680,25 @@ UPG_TS=""
 
 pg_names() { PGU=$(get_env POSTGRES_USER || true); PGD=$(get_env POSTGRES_DB || true); PGU=${PGU:-proxcenter}; PGD=${PGD:-proxcenter}; }
 
+# 관리 서버 이중화(moavi-ha) 구성에서 업그레이드 — 이중화 설정(docker-compose.ha.yml)은 그대로 두고,
+#  대기 서버는 DB 만 새 이미지로 다시 만듦 (화면·엔진은 이 서버가 주인이 될 때 moavi-ha 가 켬, DB 는 복제로만 바뀜)
+HA_MODE=false
+HA_STANDBY=false
+detect_ha_role() {
+    [ -f "$INSTALL_DIR/docker-compose.ha.yml" ] || return 0
+    HA_MODE=true
+    [ "$(docker inspect -f '{{.State.Running}}' moavi-postgres 2>/dev/null || true)" = "true" ] \
+        || log_error "이중화 서버의 DB 가 멈춰 있습니다 — 'sudo moavi-ha status' 로 확인하고 다시 맞춘 뒤 업그레이드하세요 (바뀐 것 없음)"
+    pg_names
+    local r
+    r=$(docker exec moavi-postgres psql -U "$PGU" -d "$PGD" -XqAt -c 'SELECT pg_is_in_recovery()' 2>/dev/null || true)
+    case "$r" in
+        f) log_info "이중화 주 서버 — 이중화 설정을 유지한 채 올립니다 (대기 서버는 이 서버 다음에 올리세요)" ;;
+        t) HA_STANDBY=true; log_info "이중화 대기 서버 — DB 만 새 이미지로 바꾸고 화면·엔진은 켜지 않습니다 (주인이 되면 새 버전으로 켜짐)" ;;
+        *) log_error "이중화 서버의 DB 역할을 확인하지 못했습니다 — 'sudo moavi-ha status' 로 확인하세요 (바뀐 것 없음)" ;;
+    esac
+}
+
 running_version() {
     local v s
     v=$(docker exec moavi-frontend printenv MOAVI_APP_VERSION 2>/dev/null || true)
@@ -1800,6 +1832,11 @@ rollback_upgrade() {
         done
     fi
 
+    if [ "${HA_STANDBY:-false}" = "true" ]; then
+        docker compose up -d --pull never postgres >> "$LOG_FILE" 2>&1 || true
+        echo -e "    ${GREEN}✓ 대기 서버를 이전 버전 DB 이미지로 되돌렸습니다 (화면·엔진은 켜지 않음)${NC}"
+        return 0
+    fi
     docker compose up -d --remove-orphans --pull never >> "$LOG_FILE" 2>&1 || true
     local ok=false i
     for i in $(seq 150); do
@@ -1868,7 +1905,9 @@ manual_rollback() {
     UPG_FROM=$(running_version)
     MOAVI_VERSION=$(sed -n 's/^from=//p' "$dir/result.txt" 2>/dev/null)
     ROLLBACK_ACTION=update_rollback
-    rollback_upgrade "$dir" true "관리자 수동 복구"
+    cd "$INSTALL_DIR" && detect_ha_role
+    # 대기 서버의 DB 는 복제로만 바뀜 — 덤프로 되돌리지 않음 (주 서버를 되돌리면 복제로 따라옴)
+    if [ "$HA_STANDBY" = "true" ]; then rollback_upgrade "$dir" false "관리자 수동 복구 (대기 서버)"; else rollback_upgrade "$dir" true "관리자 수동 복구"; fi
 }
 
 main() {
@@ -1886,6 +1925,7 @@ main() {
         # 국가용 5.1.3: 백업한 뒤부터는 어디서 멈추든 자동 원복
         trap 'upgrade_exit $?' EXIT
         trap 'exit 130' INT TERM
+        detect_ha_role
         backup_before_upgrade
         upgrade_moavi
     else
