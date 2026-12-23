@@ -1,7 +1,7 @@
 'use client'
 
 // MOAVI 관리 서버 이중화 (2대 액티브-스탠바이) — 설정 > 플랫폼 > '관리 서버 이중화' 탭
-//  구성 전: 화면에서 구성(MoaviHaSetup — 등록 코드 · Proxmox 에 대기 서버 VM 만들기 · 이 서버를 대기 서버로) + 셸 명령 안내 (install/ha/moavi-ha)
+//  구성 전: 화면에서 구성(MoaviHaSetup — 등록 코드 · 새 대기 서버 준비(안내 기본, 인터넷 되면 자동) · 이 서버를 대기 서버로) + 셸 명령 안내 (install/ha/moavi-ha)
 //  구성 뒤: 보호 상태 · 가상 IP · DB 복제 지연 · 증인 · 두 서버 · 수동 전환 · 대기 서버 다시 맞추기 · 새 등록 코드 · 해제 · 기록
 //  화면 구성 작업의 진행은 MoaviHaJob (구성 중 화면이 끊겨도 다시 붙으면 이어서)
 //  자료: GET/POST /api/v1/moavi/ha (서버 도구가 DB 에 남긴 상태·기록, pg_stat_replication)

@@ -65,6 +65,33 @@ describe('MoaviHaPanel', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'setup', vip: '192.168.0.192/24', peer: '192.168.0.191' }) })))
   })
 
+  it('new standby: the step-by-step guide comes first (air-gapped), with the offline install command of this version, then the enrollment code', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: 5, state: 'pending' } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { MOAVI_RELEASE_VERSION: v } = await import('@/lib/moavi/version')
+    renderWithProviders(wrap({ configured: false, licensed: true, agent }))
+    fireEvent.click(screen.getByTestId('moavi-ha-mode-vm'))
+    expect(screen.getByTestId('moavi-ha-guide')).toBeInTheDocument()
+    expect(screen.queryByTestId('moavi-ha-start-vm')).toBeNull()
+    expect(screen.getByTestId('moavi-ha-guide-cmd').textContent).toBe(`sha256sum -c moavi-offline-${v}.tar.sha256\ntar -xf moavi-offline-${v}.tar\nsudo bash moavi-offline-${v}/install-moavi.sh --offline moavi-offline-${v}`)
+    // 자동 생성 목록은 안내일 때 읽지 않음
+    expect((fetchMock.mock.calls as any[]).some(c => String(c[0]).includes('provision-options'))).toBe(false)
+    fireEvent.change(screen.getByTestId('moavi-ha-f-vip'), { target: { value: '192.168.0.192/24' } })
+    fireEvent.change(screen.getByTestId('moavi-ha-f-peer'), { target: { value: '192.168.0.191' } })
+    fireEvent.click(screen.getByTestId('moavi-ha-guide-setup'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'setup', vip: '192.168.0.192/24', peer: '192.168.0.191' }) })))
+  })
+
+  it('new standby: automatic creation only when picked (internet needed)', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { connections: [], nodes: [], storages: [], importStorages: [], bridges: [] } }), { status: 200 })))
+    renderWithProviders(wrap({ configured: false, licensed: true, agent }))
+    fireEvent.click(screen.getByTestId('moavi-ha-mode-vm'))
+    fireEvent.click(screen.getByTestId('moavi-ha-prep-auto'))
+    expect(screen.queryByTestId('moavi-ha-guide')).toBeNull()
+    expect(screen.getByTestId('moavi-ha-start-vm')).toBeInTheDocument()
+    expect(screen.getByTestId('moavi-ha-web-setup').textContent).toMatch(/인터넷이 되는 환경에서만|Only with internet access/)
+  })
+
   it('needs the license for web setup, but not for joining as the standby', () => {
     renderWithProviders(wrap({ configured: false, licensed: false, agent }))
     expect((screen.getByTestId('moavi-ha-start-setup') as HTMLButtonElement).disabled).toBe(true)

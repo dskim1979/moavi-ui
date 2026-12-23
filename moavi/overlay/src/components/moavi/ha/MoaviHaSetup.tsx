@@ -2,7 +2,8 @@
 
 // MOAVI 관리 서버 이중화 — 화면에서 구성 (설정 > 플랫폼 > 관리 서버 이중화, 구성 전)
 //  ① 대기 서버를 이미 설치함: 이 서버를 주 서버로 구성 → 일회용 등록 코드 → 대기 서버 화면에 입력
-//  ② Proxmox 에 대기 서버 VM 을 새로 만듦: VM 만들기 · MOAVI 설치 · 주 서버 구성 · 연결까지
+//  ② 새 대기 서버 준비: 기본은 안내(사양 · VM 만들기 · 오프라인 설치 명령 · 등록 코드로 연결) — 격리망이 대부분이라
+//     인터넷이 되는 곳만 '자동으로 만들기'를 골라 Proxmox 에 VM 만들기 · MOAVI 설치 · 주 서버 구성 · 연결까지
 //  ③ 이 서버가 대기 서버가 될 때: 주 서버 화면의 등록 코드 입력
 //  실제 작업은 서버 도구(moavi-ha-agent)가 하고, 진행은 MoaviHaJob 이 보여 줌 (구성 중 화면이 약 25초 끊겨도 다시 붙으면 이어서)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ha/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -13,13 +14,24 @@ import useSWR from 'swr'
 import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { useLocale } from 'next-intl'
 
+import { MOAVI_RELEASE_VERSION } from '@/lib/moavi/version'
+
 import { useToast } from '@/contexts/ToastContext'
 
 const TXT = {
   ko: {
-    how: '구성 방법', modeCode: '대기 서버를 이미 설치함', modeVm: 'Proxmox 에 대기 서버 VM 만들기', modeJoin: '이 서버를 대기 서버로',
+    how: '구성 방법', modeCode: '대기 서버를 이미 설치함', modeVm: '새 대기 서버 준비', modeJoin: '이 서버를 대기 서버로',
+    guideIntro: '대기 서버로 쓸 VM 을 직접 만들고 MOAVI 를 오프라인으로 설치한 뒤, 등록 코드로 이 서버와 연결합니다. 인터넷이 없는 환경에서도 됩니다.',
+    guideHow: '준비 방법', guideManual: '안내대로 직접 (격리망)', guideAuto: '자동으로 만들기 (인터넷 되는 환경)',
+    g1: '1. VM 만들기', g1a: 'Proxmox 에서 새 VM 을 만듭니다 — vCPU 4, 메모리 8 GB, 디스크 80 GB 이상 (전환 뒤 운영을 맡으므로 이 서버와 같은 사양 권장). 네트워크는 이 서버·가상 IP 와 같은 대역의 브리지.',
+    g1b: 'OS: Ubuntu 24.04 LTS 서버 ISO (또는 Debian·Rocky·AlmaLinux·RHEL). 고정 IP 를 주고, 이 서버와 서로 5432/tcp(PostgreSQL)와 VRRP(IP 112)가 통하게 합니다.',
+    g2: '2. MOAVI 오프라인 설치', g2a: (v: string) => `이 서버와 같은 버전(${v})의 오프라인 번들 moavi-offline-${v}.tar 와 .sha256 을 기관 반입 절차로 새 VM 에 옮긴 뒤 실행합니다.`,
+    g2b: '번들은 인터넷 되는 PC 에서 make-offline-bundle.sh 로 만들거나, 이 서버를 설치할 때 쓴 번들을 그대로 씁니다 (설치 안내 › 격리망 설치).',
+    g3: '3. 이 서버를 주 서버로 구성하고 등록 코드 만들기', g3a: '아래에 가상 IP 와 새 VM 의 IP 를 넣고 실행하면 일회용 등록 코드(30분 · 한 번)가 나옵니다.',
+    g4: '4. 대기 서버에서 연결', g4a: '새 VM 의 MOAVI 화면(설정 › 플랫폼 › 관리 서버 이중화 › 이 서버를 대기 서버로)에 등록 코드를 넣고 연결합니다. 진행은 이 화면에서 보입니다.',
+    copy: '복사', copied: '복사했습니다',
     codeIntro: '대기 서버에 MOAVI 를 같은 버전으로 설치해 둔 뒤, 여기서 이 서버를 주 서버로 구성하면 일회용 등록 코드가 나옵니다. 대기 서버 화면(설정 > 플랫폼 > 관리 서버 이중화 > 이 서버를 대기 서버로)에 그 코드를 넣으면 연결됩니다.',
-    vmIntro: '고른 Proxmox 노드에 새 VM 을 만들고(Ubuntu 24.04 LTS 공식 클라우드 이미지), 이 서버의 MOAVI 이미지로 설치한 뒤 대기 서버로 연결합니다. 기존 VM 은 건드리지 않으며, 실패하면 이번에 만든 VM 만 지웁니다. Proxmox 노드와 이 서버가 인터넷(이미지·설치 파일)에 닿아야 합니다.',
+    vmIntro: '인터넷이 되는 환경에서만 됩니다. 고른 Proxmox 노드에 새 VM 을 만들고(Ubuntu 24.04 LTS 공식 클라우드 이미지), 이 서버의 MOAVI 이미지로 설치한 뒤 대기 서버로 연결합니다. 기존 VM 은 건드리지 않으며, 실패하면 이번에 만든 VM 만 지웁니다. Proxmox 노드와 이 서버가 인터넷(이미지·설치 파일)에 닿아야 합니다.',
     joinIntro: '주 서버 화면에서 만든 등록 코드를 넣습니다. 이 서버의 MOAVI 데이터는 주 서버 것으로 바뀌고(지금 DB 는 보관 볼륨에 남김), 이 서버의 화면은 꺼져 대기 상태가 됩니다. 진행은 주 서버 화면에서 보입니다.',
     vip: '가상 IP (접두사 포함)', vipHelp: '두 서버가 쓰지 않는 빈 IP — 예: 192.168.0.150/24', peer: '대기 서버 IP', witness: '증인 IP (선택)', witnessHelp: '비우면 기본 게이트웨이',
     startCode: '주 서버로 구성하고 등록 코드 만들기',
@@ -33,9 +45,18 @@ const TXT = {
     requested: '요청했습니다 — 서버 도구가 5초 안에 시작합니다',
   },
   en: {
-    how: 'How', modeCode: 'Standby already installed', modeVm: 'Create a standby VM on Proxmox', modeJoin: 'Make this server the standby',
+    how: 'How', modeCode: 'Standby already installed', modeVm: 'Prepare a new standby', modeJoin: 'Make this server the standby',
+    guideIntro: 'Create the standby VM yourself, install MOAVI offline, then join it to this server with an enrollment code. Works without internet access.',
+    guideHow: 'How to prepare', guideManual: 'Step by step (air-gapped)', guideAuto: 'Create automatically (with internet)',
+    g1: '1. Create the VM', g1a: 'Create a new VM in Proxmox — 4 vCPU, 8 GB memory, 80 GB disk or more (it takes over after a failover, so the same size as this server is best). Network: a bridge on the same subnet as this server and the virtual IP.',
+    g1b: 'OS: Ubuntu 24.04 LTS server ISO (or Debian, Rocky, AlmaLinux, RHEL). Give it a static IP and allow 5432/tcp (PostgreSQL) and VRRP (IP 112) both ways with this server.',
+    g2: '2. Install MOAVI offline', g2a: (v: string) => `Bring the offline bundle of the same version (${v}), moavi-offline-${v}.tar and its .sha256, to the new VM through your transfer procedure, then run:`,
+    g2b: 'Make the bundle with make-offline-bundle.sh on a PC with internet access, or reuse the bundle this server was installed from (install guide › air-gapped install).',
+    g3: '3. Set this server up as the primary and make an enrollment code', g3a: 'Enter the virtual IP and the new VM\'s IP below; a one-time enrollment code (30 min, single use) is shown.',
+    g4: '4. Join on the standby', g4a: 'On the new VM\'s MOAVI (Settings › Platform › Management server HA › Make this server the standby), enter the code and join. Follow the progress here.',
+    copy: 'Copy', copied: 'Copied',
     codeIntro: 'Install the same MOAVI version on the standby first. Setting this server up as the primary here produces a one-time enrollment code; enter it on the standby (Settings > Platform > Management server HA > Make this server the standby).',
-    vmIntro: 'Creates a new VM on the chosen Proxmox node (official Ubuntu 24.04 LTS cloud image), installs MOAVI from this server\'s images and joins it as the standby. Existing VMs are never touched; on failure only the VM created here is removed. The Proxmox node and this server need internet access (image, install files).',
+    vmIntro: 'Only with internet access. Creates a new VM on the chosen Proxmox node (official Ubuntu 24.04 LTS cloud image), installs MOAVI from this server\'s images and joins it as the standby. Existing VMs are never touched; on failure only the VM created here is removed. The Proxmox node and this server need internet access (image, install files).',
     joinIntro: 'Enter the enrollment code made on the primary. This server\'s MOAVI data is replaced by the primary\'s (the current database is kept in a backup volume) and its UI stops — it becomes the standby. Follow the progress on the primary.',
     vip: 'Virtual IP (with prefix)', vipHelp: 'A free IP neither server uses — e.g. 192.168.0.150/24', peer: 'Standby server IP', witness: 'Witness IP (optional)', witnessHelp: 'Default gateway when empty',
     startCode: 'Set up as primary and make an enrollment code',
@@ -59,6 +80,23 @@ const fetcher = async (u: string) => {
   return j
 }
 
+/** 새 대기 서버에서 실행할 오프라인 설치 명령 (이 서버와 같은 버전) */
+export const installCmd = (v: string) => [
+  `sha256sum -c moavi-offline-${v}.tar.sha256`,
+  `tar -xf moavi-offline-${v}.tar`,
+  `sudo bash moavi-offline-${v}/install-moavi.sh --offline moavi-offline-${v}`,
+].join('\n')
+
+function CopyCode({ text, L, testId }: { text: string; L: { copy: string; copied: string }; testId: string }) {
+  const toast = useToast()
+  return (
+    <Box sx={{ position: 'relative', bgcolor: 'action.hover', borderRadius: 1, p: 1.25, pr: 9 }}>
+      <Box component='pre' sx={{ m: 0, fontFamily: 'monospace', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }} data-testid={testId}>{text}</Box>
+      <Button size='small' sx={{ position: 'absolute', top: 6, right: 6 }} onClick={() => { void navigator.clipboard?.writeText(text).then(() => toast.success(L.copied)).catch(() => {}) }}>{L.copy}</Button>
+    </Box>
+  )
+}
+
 export async function postHa(body: Record<string, unknown>) {
   const r = await fetch('/api/v1/moavi/ha', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const j = await r.json().catch(() => ({}))
@@ -71,12 +109,14 @@ export default function MoaviHaSetup({ licensed, onStarted }: { licensed: boolea
   const L = TXT[ko ? 'ko' : 'en']
   const toast = useToast()
   const [mode, setMode] = useState<'code' | 'vm' | 'join'>('code')
+  // 새 대기 서버 준비 — 기본은 안내, 인터넷이 되는 곳만 자동
+  const [prep, setPrep] = useState<'manual' | 'auto'>('manual')
   const [busy, setBusy] = useState(false)
   const [f, setF] = useState<Record<string, string>>({ cores: '4', memoryMb: '8192', diskGb: '80' })
   const [agree, setAgree] = useState(false)
   const set = (k: string) => (e: { target: { value: string } }) => setF(o => ({ ...o, [k]: e.target.value }))
 
-  const optUrl = mode === 'vm' && licensed ? `/api/v1/moavi/ha/provision-options?connectionId=${encodeURIComponent(f.connectionId || '')}&node=${encodeURIComponent(f.node || '')}` : null
+  const optUrl = mode === 'vm' && prep === 'auto' && licensed ? `/api/v1/moavi/ha/provision-options?connectionId=${encodeURIComponent(f.connectionId || '')}&node=${encodeURIComponent(f.node || '')}` : null
   const { data: opt } = useSWR<{ data: Opts }>(optUrl, fetcher)
   const o = opt?.data
   // 고른 값이 목록에 없으면 첫 항목으로
@@ -136,6 +176,40 @@ export default function MoaviHaSetup({ licensed, onStarted }: { licensed: boolea
       )}
 
       {mode === 'vm' && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Typography variant='body2' fontWeight={600}>{L.guideHow}</Typography>
+          <ToggleButtonGroup size='small' exclusive value={prep} onChange={(_, v) => v && setPrep(v)}>
+            <ToggleButton value='manual' data-testid='moavi-ha-prep-manual'>{L.guideManual}</ToggleButton>
+            <ToggleButton value='auto' data-testid='moavi-ha-prep-auto'>{L.guideAuto}</ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
+      )}
+
+      {mode === 'vm' && prep === 'manual' && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }} data-testid='moavi-ha-guide'>
+          <Typography variant='body2' color='text.secondary'>{L.guideIntro}</Typography>
+          <Typography variant='body2' fontWeight={600}>{L.g1}</Typography>
+          <Typography variant='body2'>{L.g1a}</Typography>
+          <Typography variant='body2' color='text.secondary'>{L.g1b}</Typography>
+          <Typography variant='body2' fontWeight={600}>{L.g2}</Typography>
+          <Typography variant='body2'>{L.g2a(MOAVI_RELEASE_VERSION)}</Typography>
+          <CopyCode text={installCmd(MOAVI_RELEASE_VERSION)} L={L} testId='moavi-ha-guide-cmd' />
+          <Typography variant='body2' color='text.secondary'>{L.g2b}</Typography>
+          <Typography variant='body2' fontWeight={600}>{L.g3}</Typography>
+          <Typography variant='body2' color='text.secondary'>{L.g3a}</Typography>
+          <Box sx={grid}>
+            {tf('vip', L.vip, { helperText: L.vipHelp })}
+            {tf('peer', L.peer)}
+            {tf('witness', L.witness, { helperText: L.witnessHelp })}
+          </Box>
+          <Alert severity='warning' sx={{ py: 0 }}>{L.warnCut}</Alert>
+          <Box><Button variant='contained' disabled={busy || !licensed || !f.vip || !f.peer} onClick={() => run({ action: 'setup', vip: f.vip, peer: f.peer, witness: f.witness || undefined })} data-testid='moavi-ha-guide-setup'>{L.startCode}</Button></Box>
+          <Typography variant='body2' fontWeight={600}>{L.g4}</Typography>
+          <Typography variant='body2' color='text.secondary'>{L.g4a}</Typography>
+        </Box>
+      )}
+
+      {mode === 'vm' && prep === 'auto' && (
         <>
           <Typography variant='body2' color='text.secondary'>{L.vmIntro}</Typography>
           <Box sx={grid}>
