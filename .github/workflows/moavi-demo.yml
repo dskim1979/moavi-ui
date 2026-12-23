@@ -1,34 +1,79 @@
-# MOAVI 데모 이미지 — ghcr.io/dskim1979/moavi-ui:demo (+ :demo-<커밋>)
+# MOAVI 데모 이미지 — ghcr.io/dskim1979/moavi-ui:demo (+ :demo-<버전>)
 # - 영업 시연용: 로그인 없이 '데모 관리자'로 들어가고, 가짜 클러스터·MOAVI 기능 자료를 보여 줌, 변경 작업은 막힘
 #   상단 띠에서 Enterprise / Standard / Community 판 전환
 # - 개발 소스는 그대로: CI 작업 폴더에서만 moavi/demo/apply-demo.py 로 데모용으로 고쳐 빌드 (커밋하지 않음)
-# - 실행: main 에 화면·데모 변경이 push 되면 자동, 또는 Actions → moavi-demo → Run workflow
+# - 데모는 항상 '가장 높은 정식 릴리스 태그'(2026-12-23 기준 v1.2.2) 로 만듦 — main 에 push 해도 바뀌지 않음
+#   · 자동: 릴리스 태그의 moavi-images 빌드가 성공하면, 그 태그가 가장 높은 버전일 때만 데모를 다시 만듦
+#     (1.1.x 보안 수정판처럼 더 낮은 버전 태그는 데모에 쓰지 않음)
+#   · 손으로: Actions → moavi-demo → Run workflow (태그를 비우면 가장 높은 버전)
 # - 설치: 시연 서버 전용 (moavi/demo/deploy) — 데모 이미지는 인증을 건너뜀, 운영 서버·고객망에 설치하지 마세요
-# 원본 위치: moavi-standard 의 moavi/public/.github/workflows (export-public.sh 가 복사)
+#   시연 서버는 :demo 를 10분마다 받아 갱신 (install-auto-update.sh)
 name: moavi-demo
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["frontend/**", "moavi/demo/**", ".github/workflows/moavi-demo.yml"]
+    inputs:
+      tag:
+        description: "데모로 만들 릴리스 태그 (예: v1.2.2, 비우면 가장 높은 버전)"
+        default: ""
+  workflow_run:
+    workflows: [moavi-images]
+    types: [completed]
 
 permissions:
   contents: read
   packages: write
 
+# 하나씩 차례로 — 1.1.x 태그 빌드가 끝나 새로 뜬 실행(데모 안 바꿈)이 만들던 데모를 취소하지 않게
 concurrency:
-  group: moavi-demo-${{ github.ref }}
-  cancel-in-progress: true
+  group: moavi-demo
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/dskim1979/moavi-ui
 
 jobs:
+  # 데모로 만들 태그 정하기 — 릴리스 태그(v…) 의 이미지 빌드가 성공했을 때만 (main·브랜치 빌드는 데모와 상관없음)
+  pick:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+      version: ${{ steps.t.outputs.version }}
+    steps:
+      - id: t
+        env:
+          WANT: ${{ inputs.tag }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -e
+          top=$(git ls-remote --tags --refs "https://github.com/${{ github.repository }}.git" 'v*' \
+                | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          [ -n "$top" ] || { echo "::error::릴리스 태그를 찾지 못함"; exit 1; }
+          if [ -n "$WANT" ]; then tag="$WANT"
+          elif [ -n "$RUN_TAG" ]; then
+            [ "$RUN_TAG" = "$top" ] || { echo "$RUN_TAG 는 가장 높은 버전($top)이 아님 — 데모 그대로 둠"; exit 0; }
+            tag="$RUN_TAG"
+          else tag="$top"; fi
+          echo "데모: $tag (가장 높은 버전 $top)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
   demo:
+    needs: pick
+    if: needs.pick.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
+      # 1.2 화면 이미지는 커서 기본 러너 디스크가 모자람 → 쓰지 않는 도구를 지움
+      - name: 디스크 비우기
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.pick.outputs.tag }}
+      - id: src
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -54,8 +99,8 @@ jobs:
           tags: moavi-demo-check
           build-args: |
             DEMO_MODE=true
-            GIT_SHA=${{ github.sha }}
-            APP_VERSION=demo
+            GIT_SHA=${{ steps.src.outputs.sha }}
+            APP_VERSION=${{ needs.pick.outputs.version }}
             MOAVI_SKIP_TYPECHECK=1
           cache-from: type=gha,scope=moavi-demo
           cache-to: type=gha,mode=max,scope=moavi-demo
@@ -76,11 +121,11 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:demo
-            ${{ env.IMAGE }}:demo-${{ github.sha }}
+            ${{ env.IMAGE }}:demo-${{ needs.pick.outputs.version }}
           build-args: |
             DEMO_MODE=true
-            GIT_SHA=${{ github.sha }}
-            APP_VERSION=demo
+            GIT_SHA=${{ steps.src.outputs.sha }}
+            APP_VERSION=${{ needs.pick.outputs.version }}
             MOAVI_SKIP_TYPECHECK=1
           cache-from: type=gha,scope=moavi-demo
           labels: |

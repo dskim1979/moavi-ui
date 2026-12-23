@@ -25,7 +25,7 @@
 
 ## 만들기 (CI)
 
-- moavi-ui 저장소 → Actions → **moavi-demo** → Run workflow, 또는 main 에 화면·데모 변경을 push 하면 자동
+- 데모는 항상 **가장 높은 정식 릴리스 태그**(지금 v1.2.2) 로 만듦 — 새 릴리스 태그의 이미지 빌드가 끝나면 자동, 또는 moavi-ui 저장소 → Actions → **moavi-demo** → Run workflow (태그를 비우면 가장 높은 버전). main 에 push 해도 데모는 바뀌지 않음
 - 결과: `ghcr.io/dskim1979/moavi-ui:demo` (+ `:demo-<커밋>`)
 - 일반 설치(`install-moavi.sh`)로는 설치하지 않습니다 — 데모는 아래 시연 서버 방식(deploy/)으로만
 
