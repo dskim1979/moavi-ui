@@ -8,7 +8,8 @@ import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProvide
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import MoaviFlowPulse from './MoaviFlowPulse'
+import MoaviFlowPulse, { pulseLayout } from './MoaviFlowPulse'
+import { PULSE_UNZONED, buildFlowPulse } from './flowPulse'
 
 afterEach(() => {
   cleanup()
@@ -156,6 +157,34 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getByTestId('pulse-zone-box-db')).toHaveAttribute('data-state', 'blocked')
     expect(screen.getByTestId('pulse-blocked-in-db')).toHaveTextContent('1 blocked')
     expect(screen.queryByTestId('pulse-blocked-in-web')).toBeNull()
+  })
+
+  it('follows the flow checkboxes of the toolbar', () => {
+    reducedMotion(false)
+    renderWithProviders(<MoaviFlowPulse input={input()} filters={{ allowed: true, unprotected: true, blocked: false }} />)
+    expect(screen.getByTestId('pulse-link-0')).toHaveAttribute('data-kind', 'allowed')
+    expect(screen.queryByTestId('pulse-link-1')).toBeNull()
+  })
+
+  it('zooms in and out and fits back', () => {
+    reducedMotion(false)
+    renderWithProviders(<MoaviFlowPulse input={input()} />)
+    const svg = screen.getByRole('img', { name: 'Traffic between zones' })
+    expect(svg).toHaveAttribute('data-zoom', 'fit')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(svg).toHaveAttribute('data-zoom', '1.25')
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to view' }))
+    expect(svg).toHaveAttribute('data-zoom', 'fit')
+  })
+
+  it('puts guests without a zone in the left column, under the outside addresses', () => {
+    const toLone: MicrosegSuggestion = { ...blocked, id: 's2', kind: 'would_block', src_key: 'x', src_ip: '10.5.0.9', src_zone_id: '', dst_ip: '10.0.2.11', dst_zone_id: 'db' }
+    const fromOut: MicrosegFlow = { ...flow, id: 'f2', src_zone_id: '', src_cidr: '0.0.0.0/0', dst_zone_id: 'web' }
+    const lay = pulseLayout(buildFlowPulse({ ...input(), flows: [flow, fromOut], suggestions: [blocked, toLone], unzoned: [vm(900, 'lone-01', '10.5.0.9')] }))
+    const web = lay.zoneX.get('web')!
+    expect(lay.zoneX.get(PULSE_UNZONED)).toBeLessThan(web)
+    expect(lay.zoneTop.get(PULSE_UNZONED)).toBeGreaterThan(lay.midY)
+    expect(lay.zoneTop.get('web')).toBeLessThan(lay.zoneTop.get(PULSE_UNZONED)!)
   })
 
   it('says there is nothing to draw without zones', () => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import { PULSE_LIMITS, buildFlowPulse, pulseLinkLimit, pulseService } from './flowPulse'
+import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, pulseLinkLimit, pulseService } from './flowPulse'
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
 const vm = (vmid: number, name: string, ip: string, status = 'running'): MapMember => ({ key: `qemu/${vmid}`, name, vmid, node: 'n1', type: 'qemu', status, ips: [ip], pending: false })
@@ -119,7 +119,19 @@ describe('buildFlowPulse', () => {
     expect(open.links.filter(l => l.kind === 'blocked' && l.to.vm).length).toBeGreaterThan(1)
   })
 
-    it('has nothing to draw without zones', () => {
+    it('draws the running VMs in no zone in a card of their own and ends their flows on them, not on External', () => {
+    const lone = { ...input(), unzoned: [vm(900, 'lone-01', '10.5.0.9')] }
+    lone.suggestions = [...lone.suggestions, seen('u1', 'would_block', '', '10.5.0.9', 'db', '10.0.2.11', '5432', 8)]
+    const m = buildFlowPulse(lone)
+    const card = m.zones.find(z => z.id === PULSE_UNZONED)!
+    expect(card).toMatchObject({ unzoned: true, vms: [{ key: 'qemu/900', name: 'lone-01', ip: '10.5.0.9' }] })
+    expect(m.links.find(l => l.from.vm === 'qemu/900')).toMatchObject({ kind: 'unprotected', to: { zone: 'db', vm: 'qemu/301' } })
+    expect(m.rules.find(r => r.vm === 'db-01')!.entries.some(e => e.peer.name === 'lone-01' && e.kind === 'unprotected')).toBe(true)
+    // no card without such VMs
+    expect(buildFlowPulse({ ...input(), unzoned: [] }).zones.some(z => z.unzoned)).toBe(false)
+  })
+
+  it('has nothing to draw without zones', () => {
     const m = buildFlowPulse({ zones: [], flows: [], suggestions: [] })
     expect(m.zones).toEqual([])
     expect(m.links).toEqual([])

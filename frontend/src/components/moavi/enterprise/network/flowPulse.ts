@@ -12,9 +12,9 @@ export type PulseKind = 'allowed' | 'blocked' | 'unprotected'
 export type PulseEndKind = 'zone' | 'external' | 'outside' | 'others'
 export type PulseEnd = { kind: PulseEndKind; zone?: string; /** 그린 VM 의 key — 없으면 영역 가운데 */ vm?: string }
 export type PulseVm = { key: string; name: string; running: boolean; /** 첫 주소 (없으면 빈 글자) */ ip: string }
-export type PulseZone = { id: string; name: string; color: string; vms: PulseVm[]; /** 그리지 않은 VM 수 */ more: number; /** VM 을 아직 모름 */ unknown: boolean; /** 이 영역으로 들어오다 막힌 관찰 흐름 수 */ blockedIn: number }
+export type PulseZone = { /** 영역 없음 카드 (어느 영역에도 없는 켜진 VM) */ unzoned?: boolean; id: string; name: string; color: string; vms: PulseVm[]; /** 그리지 않은 VM 수 */ more: number; /** VM 을 아직 모름 */ unknown: boolean; /** 이 영역으로 들어오다 막힌 관찰 흐름 수 */ blockedIn: number }
 export type PulseLink = { id: string; kind: PulseKind; from: PulseEnd; to: PulseEnd; services: string[]; /** 관찰 횟수 합 — 허용 규칙은 null */ hits: number | null }
-export type PulsePeer = { kind: PulseEndKind; name?: string }
+export type PulsePeer = { kind: PulseEndKind | 'unzoned'; name?: string }
 export type PulseEntry = { kind: PulseKind; dir: 'in' | 'out'; peer: PulsePeer; service: string }
 export type PulseRuleRow = { vmKey: string; vm: string; zoneId: string; zone: string; color: string; entries: PulseEntry[]; more: number }
 export type PulseModel = {
@@ -36,6 +36,8 @@ export type PulseModel = {
 export type PulseLimits = { zones: number; vms: number; links: number; rules: number; entries: number }
 /** 기본 상한 — 영역당 VM 6대, 선은 영역 수에 맞춰 늘어남 (pulseLinkLimit) */
 export const PULSE_LIMITS: PulseLimits = { zones: 6, vms: 6, links: 12, rules: 10, entries: 4 }
+/** 영역 없음 카드의 id — 어느 영역에도 없는 켜진 VM (지도의 '영역 없음' 원과 같은 것) */
+export const PULSE_UNZONED = '__unzoned'
 /** 펼친 영역이 보여 주는 VM 최대 수 (그 이상은 +N 으로 남음) */
 export const PULSE_EXPANDED_VMS = 40
 /** 같은 두 영역 사이 VM 끼리 선이 이보다 많으면 영역 선 하나로 묶음 */
@@ -73,6 +75,15 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
     for (const m of members?.get(z.id) ?? []) for (const ip of m.ips) book.set(bareIp(ip), m)
     ipBook.set(z.id, book)
   }
+  // 어느 영역에도 없는 켜진 VM: 주소로 찾으면 '외부 네트워크' 대신 그 VM 으로 이음
+  const unzoned = input.unzoned ?? null
+  const unzonedBook = new Map<string, MapMember>()
+  for (const m of unzoned ?? []) for (const ip of m.ips) unzonedBook.set(bareIp(ip), m)
+  ipBook.set(PULSE_UNZONED, unzonedBook)
+  const unzonedEnd = (ip: string): PulseEnd | null => {
+    const m = unzonedBook.get(bareIp(ip || ''))
+    return m ? { kind: 'zone', zone: PULSE_UNZONED, vm: m.key } : null
+  }
   const vmEnd = (zoneId: string, ip: string): PulseEnd => {
     const m = ipBook.get(zoneId)?.get(bareIp(ip || ''))
     return m ? { kind: 'zone', zone: zoneId, vm: m.key } : { kind: 'zone', zone: zoneId }
@@ -88,9 +99,10 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
     raw.push({ kind: 'allowed', from, to, service: pulseService(f.proto, f.dport), hits: null })
   }
   for (const s of byGuestPair(input.suggestions.filter(x => x.status === 'pending'))) {
-    const to: PulseEnd | null = zonesById.has(s.dst_zone_id) ? vmEnd(s.dst_zone_id, s.dst_ip) : s.direction === 'out' ? { kind: 'outside' } : null
+    const to: PulseEnd | null = zonesById.has(s.dst_zone_id) ? vmEnd(s.dst_zone_id, s.dst_ip)
+      : unzonedEnd(s.dst_ip) ?? (s.direction === 'out' ? { kind: 'outside' } : null)
     if (!to) continue
-    const from: PulseEnd = zonesById.has(s.src_zone_id) ? vmEnd(s.src_zone_id, s.src_ip) : { kind: 'external' }
+    const from: PulseEnd = zonesById.has(s.src_zone_id) ? vmEnd(s.src_zone_id, s.src_ip) : unzonedEnd(s.src_ip) ?? { kind: 'external' }
     raw.push({ kind: observedKind(s), from, to, service: pulseService(s.proto, s.dport), hits: s.hits || 0 })
   }
 
@@ -105,17 +117,22 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
       .map(z => z.id),
   )
   const hiddenZones = input.zones.length - picked.size
-  const fold = (e: PulseEnd): PulseEnd => (e.kind === 'zone' && !picked.has(e.zone!) ? { kind: 'others' } : e)
+  const fold = (e: PulseEnd): PulseEnd => (e.kind === 'zone' && e.zone !== PULSE_UNZONED && !picked.has(e.zone!) ? { kind: 'others' } : e)
 
   // 3) 영역마다 그릴 VM: 선이 닿는 VM → 켜진 VM → 이름 순
   const linked = new Set(raw.flatMap(r => [r.from.vm, r.to.vm]).filter(Boolean) as string[])
-  const zonesOut: PulseZone[] = input.zones.filter(z => picked.has(z.id)).map(z => {
-    const all = members?.get(z.id) ?? null
+  const shownZones = [
+    // 영역 없음 카드는 그런 VM 이 있을 때만, 맨 앞에 (영역 상한과 따로)
+    ...(unzoned && unzoned.length ? [{ id: PULSE_UNZONED, name: '', color: '#94a3b8' }] : []),
+    ...input.zones.filter(z => picked.has(z.id)),
+  ]
+  const zonesOut: PulseZone[] = shownZones.map(z => {
+    const all = z.id === PULSE_UNZONED ? unzoned : members?.get(z.id) ?? null
     const sorted = [...(all ?? [])].sort((a, b) => Number(linked.has(b.key)) - Number(linked.has(a.key))
       || Number(b.status === 'running') - Number(a.status === 'running') || byText(a.name, b.name))
     const vms = sorted.slice(0, expanded.has(z.id) ? Math.max(limits.vms, PULSE_EXPANDED_VMS) : limits.vms).map(m => ({ key: m.key, name: m.name || `${m.vmid}`, running: m.status === 'running', ip: m.ips[0] ? bareIp(m.ips[0]) : '' }))
     const blockedIn = input.suggestions.filter(x => x.status === 'pending' && x.kind === 'blocked' && x.dst_zone_id === z.id).length
-    return { id: z.id, name: z.name, color: z.color, vms, more: Math.max(0, sorted.length - vms.length), unknown: all === null, blockedIn }
+    return { ...(z.id === PULSE_UNZONED ? { unzoned: true } : {}), id: z.id, name: z.name, color: z.color, vms, more: Math.max(0, sorted.length - vms.length), unknown: all === null, blockedIn }
   })
   const shownVm = new Set(zonesOut.flatMap(z => z.vms.map(v => v.key)))
   const vmOnly = (e: PulseEnd): PulseEnd => (e.vm && !shownVm.has(e.vm) ? { kind: e.kind, zone: e.zone } : e)
@@ -181,10 +198,11 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
   // 7) VM 별 규칙: 그 VM 영역으로 들어오는 허용 규칙 · 그 VM 에 닿은 관찰 흐름
   const peerOf = (e: PulseEnd, vmName: Map<string, string>): PulsePeer => {
     if (e.kind !== 'zone') return { kind: e.kind }
-    return { kind: 'zone', name: (e.vm && vmName.get(e.vm)) || zonesById.get(e.zone!)?.name }
+    const name = (e.vm && vmName.get(e.vm)) || zonesById.get(e.zone!)?.name
+    return name || e.zone !== PULSE_UNZONED ? { kind: 'zone', name } : { kind: 'unzoned' }
   }
   const nameOfVm = new Map<string, string>()
-  for (const list of members?.values() ?? []) for (const m of list) nameOfVm.set(m.key, m.name || `${m.vmid}`)
+  for (const list of [...(members?.values() ?? []), unzoned ?? []]) for (const m of list) nameOfVm.set(m.key, m.name || `${m.vmid}`)
   const rows: PulseRuleRow[] = []
   for (const z of zonesOut) {
     const inbound: PulseEntry[] = input.flows
