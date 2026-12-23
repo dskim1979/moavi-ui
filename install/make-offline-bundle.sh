@@ -29,6 +29,9 @@
 #     --release-dir <폴더>      서명 파일을 그 폴더에서 (기본: GitHub 릴리스에서 받음)
 #     --wait-signature <분>     목록이 맞지 않으면 그 시간 동안 1분마다 다시 받아 봄 (태그를 옮긴 직후 — 서명은 15분마다)
 #
+#   --local-images: 받지 않고 이 서버에 있는 이미지로 (관리 서버 이중화가 대기 서버 VM 을 만들 때, 설치된 주 서버에서)
+#     이미지 ID 가 서명된 목록과 같아야 번들이 만들어짐 — 아래 '릴리스 서명' 확인은 똑같이 함
+#
 #   MOAVI 이미지 받기:
 #     --token <MOAVI 설치 토큰> 필수 — 엔진(moavi-engine)이 비공개 이미지. 화면·PDF·Pure 이미지는 공개
 #     로그인 정보는 이 실행 동안만 임시 폴더에 두고 지움 (서버의 docker 로그인에 남기지 않음)
@@ -45,6 +48,7 @@ EDITION="enterprise"              # enterprise | community (표시용 — 번들
 NO_ENGINE=false                   # --no-engine: 엔진 없는 커뮤니티판 (공개 배포용)
 RELEASE_DIR=""                    # 서명 파일 폴더 (비면 GitHub 릴리스에서)
 WAIT_SIGNATURE=0                  # 분
+LOCAL_IMAGES=false                # --local-images: 이 서버에 있는 이미지로
 
 step() { echo -e "\n\033[1;34m==> $*\033[0m"; }
 die()  { echo -e "\033[1;31m오류: $*\033[0m" >&2; exit 1; }
@@ -59,6 +63,7 @@ while [[ $# -gt 0 ]]; do
         --no-engine) NO_ENGINE=true; shift ;;
         --release-dir) RELEASE_DIR="$2"; shift 2 ;;
         --wait-signature) WAIT_SIGNATURE="$2"; shift 2 ;;
+        --local-images) LOCAL_IMAGES=true; shift ;;
         -h|--help)  sed -n '2,23p' "$0"; exit 0 ;;
         *)          die "알 수 없는 옵션: $1" ;;
     esac
@@ -124,6 +129,12 @@ done
 
 # ---------- 이미지 ----------
 step "이미지 받기"
+if [ "$LOCAL_IMAGES" = true ]; then
+for img in "${IMAGES[@]}"; do
+    docker image inspect "$img" > /dev/null 2>&1 || die "이 서버에 이미지가 없습니다: $img (--local-images)"
+    echo "   이 서버의 $img"
+done
+else
 # 엔진 이미지는 비공개 — 설치 토큰으로 임시 로그인 (DOCKER_CONFIG 를 임시 폴더로, 끝나면 지움)
 if [ "$NO_ENGINE" = false ]; then
 [ -n "$TOKEN" ] || die "--token <MOAVI 설치 토큰> 이 필요합니다 (엔진 이미지가 비공개)"
@@ -141,6 +152,7 @@ for img in "${IMAGES[@]}"; do
     done
     [ -n "$ok" ] || die "이미지를 내려받지 못했습니다: $img (네트워크·프록시 확인, --version 이 맞는지 확인, 빌드 서버라면 CI 정리 작업과 겹치지 않을 때 다시 실행)"
 done
+fi
 step "이미지 파일 만들기 (images.tar.gz)"
 docker save "${IMAGES[@]}" | gzip -1 > "$B/images.tar.gz"
 du -h "$B/images.tar.gz" | awk '{print "   "$1}'

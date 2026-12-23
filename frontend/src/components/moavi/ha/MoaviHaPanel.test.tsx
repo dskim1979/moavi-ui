@@ -45,4 +45,66 @@ describe('MoaviHaPanel', () => {
     expect(screen.getByTestId('moavi-ha-state').textContent).toMatch(/대기 서버 없음|No standby/)
     expect((screen.getByTestId('moavi-ha-switchover') as HTMLButtonElement).disabled).toBe(true)
   })
+
+  const agent = { node: 'moavi-01', version: '1.1.0', role: 'single', seenAt: ago(5), alive: true }
+
+  it('without the HA agent: shell commands only (older server tool)', () => {
+    renderWithProviders(wrap({ configured: false, licensed: true, agent: null }))
+    expect(screen.queryByTestId('moavi-ha-web-setup')).toBeNull()
+    expect(screen.getByTestId('moavi-ha-setup').textContent).toMatch(/setup-primary/)
+  })
+
+  it('with the agent: sets up the primary from the web and keeps the shell way', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: 3, state: 'pending' } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(wrap({ configured: false, licensed: true, agent }))
+    expect(screen.getByTestId('moavi-ha-setup').textContent).toMatch(/setup-primary/)
+    fireEvent.change(screen.getByTestId('moavi-ha-f-vip'), { target: { value: '192.168.0.192/24' } })
+    fireEvent.change(screen.getByTestId('moavi-ha-f-peer'), { target: { value: '192.168.0.191' } })
+    fireEvent.click(screen.getByTestId('moavi-ha-start-setup'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'setup', vip: '192.168.0.192/24', peer: '192.168.0.191' }) })))
+  })
+
+  it('needs the license for web setup, but not for joining as the standby', () => {
+    renderWithProviders(wrap({ configured: false, licensed: false, agent }))
+    expect((screen.getByTestId('moavi-ha-start-setup') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByTestId('moavi-ha-mode-join'))
+    fireEvent.change(screen.getByTestId('moavi-ha-f-code'), { target: { value: 'MHA1.' + 'a'.repeat(80) } })
+    expect((screen.getByTestId('moavi-ha-start-join') as HTMLButtonElement).disabled).toBe(true)   // 동의 전
+    fireEvent.click(screen.getByTestId('moavi-ha-join-agree').querySelector('input')!)
+    expect((screen.getByTestId('moavi-ha-start-join') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('shows a running job instead of the form, and the code once', async () => {
+    const done = { configured: false, licensed: true, agent,
+      job: { id: 4, at: ago(30), kind: 'setup', by: 'admin@x', state: 'done', stage: '', log: '', hasCode: true, doneAt: ago(1), result: '주 서버 구성 완료', vm: null } }
+    // POST(코드 받기)는 코드를, 화면의 상태 다시 읽기(GET)는 같은 상태를
+    const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === 'POST' ? { data: { code: 'MHA1.xyz' } } : { data: done }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(wrap({ configured: false, licensed: true, agent,
+      job: { id: 4, at: ago(30), kind: 'setup', by: 'admin@x', state: 'running', stage: '2/5 keepalived', log: '…', hasCode: false, doneAt: null, result: null, vm: null } }))
+    expect(screen.queryByTestId('moavi-ha-web-setup')).toBeNull()
+    expect(screen.getByTestId('moavi-ha-job-stage').textContent).toMatch(/keepalived/)
+    cleanup()
+    renderWithProviders(wrap(done))
+    fireEvent.click(screen.getByTestId('moavi-ha-take-code'))
+    await waitFor(() => expect(screen.getByTestId('moavi-ha-code').textContent).toBe('MHA1.xyz'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ body: JSON.stringify({ action: 'take-code', jobId: 4 }) }))
+  })
+
+  it('offers removal only while a standby replicates', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: 5 } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = { configured: true, licensed: true, agent: { ...agent, role: 'ha' }, events: [], requests: [],
+      primary: { node: 'moavi-01', vip: '10.0.0.150', vipHeld: true, keepalived: 'MASTER', witness: '', witnessOk: false, peer: '10.0.0.152', peerOk: true, localIp: '10.0.0.151', version: '1.1.0', updatedAt: ago(5) } }
+    renderWithProviders(wrap({ ...base, standby: [] }))
+    expect((screen.getByTestId('moavi-ha-uninstall') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('moavi-ha-reissue')).toBeTruthy()
+    cleanup()
+    renderWithProviders(wrap({ ...base, standby: [{ client: '10.0.0.152', state: 'streaming', syncState: 'async', replayLagSec: 0, lagBytes: 0, since: ago(60) }] }))
+    expect(screen.queryByTestId('moavi-ha-reissue')).toBeNull()
+    fireEvent.click(screen.getByTestId('moavi-ha-uninstall'))
+    fireEvent.click(screen.getByTestId('moavi-ha-confirm'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ body: JSON.stringify({ action: 'uninstall' }) })))
+  })
 })

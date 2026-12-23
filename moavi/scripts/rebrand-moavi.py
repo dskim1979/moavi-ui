@@ -643,6 +643,10 @@ patch(FE / "src/proxy.ts", [
     (r'(const publicApiRoutes = \[\n)',
      r'\1  "/api/v1/moavi/mcp", // MOAVI: MCP 서버 — 라우트가 MOAVI MCP 토큰을 직접 확인' + "\n",
      '"/api/v1/moavi/mcp", // MOAVI'),
+    # 관리 서버 이중화: 대기 서버가 일회용 등록 코드로 묶음을 받는 곳 (overlay api/v1/moavi/ha/enroll — 코드·IP 는 라우트가 확인)
+    (r'(  "/api/v1/moavi/mcp", // MOAVI[^\n]*\n)',
+     r'\1  "/api/v1/moavi/ha/enroll", // MOAVI: 이중화 대기 서버 등록 — 라우트가 일회용 등록 코드·대기 서버 IP 를 직접 확인' + "\n",
+     '"/api/v1/moavi/ha/enroll", // MOAVI'),
 ])
 # 예전 빌드(원제작자 API 토큰 방식)에서 넣은 허용 목록 항목·API 문서 스키마를 걷어냄 (없으면 아무것도 안 함)
 sub_file(FE / "src/lib/api-tokens/allowlist/monitoring.ts",

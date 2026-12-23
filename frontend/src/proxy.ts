@@ -138,6 +138,7 @@ function stripPxcHeaders(headers: Headers): void {
 // Routes API publiques
 const publicApiRoutes = [
   "/api/v1/moavi/mcp", // MOAVI: MCP 서버 — 라우트가 MOAVI MCP 토큰을 직접 확인
+  "/api/v1/moavi/ha/enroll", // MOAVI: 이중화 대기 서버 등록 — 라우트가 일회용 등록 코드·대기 서버 IP 를 직접 확인
   "/api/auth",
   "/api/health",
   "/api/v1/auth/setup",
