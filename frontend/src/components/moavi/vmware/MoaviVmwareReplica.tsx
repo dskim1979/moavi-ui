@@ -33,6 +33,8 @@ export type Replica = {
   targetConnectionId: string; targetNode: string; targetStorage: string; targetVmid: number | null; syncIntervalSec: number | null
   startedAt: string; completedAt: string | null; firstCopyAt: string | null; lastSyncAt: string | null; lastSyncBytes: number | null; passes: number
   lastError: string | null; lastErrorAt: string | null; hasCopy: boolean; diskBytes: number; failover: { at: string; networkDown: boolean } | null; sourceHeld?: boolean
+  /** VMware 기준으로 다시 보호한 때 · 원본 엔진 · 원본 VM 이름 */
+  reprotect?: { at: string } | null; engine?: 'vmware' | 'xcpng'; sourceVmName?: string | null
   /** 복구 지점 (새 것이 앞) — 대상 저장소가 ZFS · LVM-thin · Ceph RBD 이고 작업 정책이 여러 개를 남길 때 */
   points?: { id: string; at: string; quiesced: boolean }[]
   running: boolean; retryScheduled: boolean; schedule: ReplicaSchedule | null; nextRunAt: string | null; startAt?: string | null
@@ -387,7 +389,7 @@ export function ReplicaJobLog({ jobId, active }: { jobId: string; active: boolea
   )
 }
 
-type Confirm = { kind: 'failover' | 'cutover' | 'end' } | null
+type Confirm = { kind: 'failover' | 'cutover' | 'end' | 'reprotect' } | null
 
 /** VM 화면의 'Proxmox 복제' 탭 */
 export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string; name: string } }) {
@@ -404,6 +406,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
   const [networkDown, setNetworkDown] = useState(true)
   const [pointId, setPointId] = useState('')
   const [removeTarget, setRemoveTarget] = useState(false)
+  const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const r = data?.data ?? null
@@ -432,6 +435,12 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
   if (isLoading && !data) return <Box sx={{ p: 2 }}><CircularProgress size={16} /></Box>
 
   const ended = !r || ['completed', 'failed', 'cancelled'].includes(r.status)
+  // 장애 전환의 짝 — VMware 가 살아나면 DR 에서 켠 VM 을 지우고 처음부터 다시 복제 (다시 보호가 실패했으면 다시)
+  const reprotectable = !!r && r.engine !== 'xcpng' && ((r.status === 'completed' && !!r.failover) || (r.status === 'failed' && !!r.reprotect && !r.hasCopy))
+  const vmName = r?.sourceVmName || vm.mor
+  const reprotectBtn = can && reprotectable && (
+    <Button size='small' variant='outlined' disabled={busy} onClick={() => { setTyped(''); setError(null); setConfirm({ kind: 'reprotect' }) }} startIcon={<i className='ri-shield-check-line' />} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }} data-testid='rep-reprotect'>{ko ? 'VMware 기준으로 다시 보호' : 'Protect again from VMware'}</Button>
+  )
   const ph = r ? replicaPhase(r) : null
   const lastAt = r?.lastSyncAt ? Date.parse(r.lastSyncAt) : null
   const nextIn = r?.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : null
@@ -453,6 +462,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
               <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{r?.status === 'failed' ? (ko ? '예비본은 만들어지지 않았습니다. 원인을 고친 뒤 새로 복제하세요.' : 'No standby copy was made. Fix the cause and start a new replica.') : L.noneHint}</Typography>
             </Box>
             {can && <Button variant='contained' onClick={() => setStartOpen(true)} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' }, textTransform: 'none' }} data-testid='rep-open'>{r ? L.newReplica : L.start}</Button>}
+            {reprotectBtn}
           </Box>
           {r?.error && (
             <Alert severity='error' sx={{ fontSize: 12 }} data-testid='rep-error'>
@@ -516,6 +526,11 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
               {ko ? '장애 전환은 원본에 손대지 않아, 원본 풀에 복제용 기준 스냅샷이 남아 있습니다. 원본이 다시 연결되면 지우세요.' : 'Failover does not touch the source, so the replication baseline snapshot is still on the source pool. Remove it once the source is reachable again.'}
             </Alert>
           )}
+          {ended && can && reprotectable && r.status === 'completed' && (
+            <Alert severity='info' sx={{ fontSize: 12 }} data-testid='rep-reprotect-hint' action={reprotectBtn}>
+              {ko ? `이 VM 은 Proxmox 에서 운영 중입니다 (VM ${r.targetVmid ?? '-'}). VMware 의 VM 이 다시 살아났으면, DR 에서 바뀐 내용을 버리고 VMware 에서 처음부터 다시 복제할 수 있습니다.` : `This VM runs on Proxmox (VM ${r.targetVmid ?? '-'}). Once the VMware VM is back, you can discard the changes made at DR and copy it from VMware again.`}
+            </Alert>
+          )}
           {ended && can && <Box><Button size='small' variant='outlined' onClick={() => setStartOpen(true)} sx={{ textTransform: 'none' }}>{L.newReplica}</Button></Box>}
           <ReplicaJobLog jobId={r.id} active={!ended} />
         </Box>
@@ -535,10 +550,13 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
       <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)} maxWidth='xs' fullWidth>
         {confirm && r && (
           <>
-            <DialogTitle sx={{ fontSize: 16 }}>{confirm.kind === 'failover' ? L.failoverTitle : confirm.kind === 'cutover' ? L.cutoverTitle : L.endTitle}</DialogTitle>
+            <DialogTitle sx={{ fontSize: 16 }}>{confirm.kind === 'reprotect' ? (ko ? 'VMware 기준으로 다시 보호' : 'Protect again from VMware') : confirm.kind === 'failover' ? L.failoverTitle : confirm.kind === 'cutover' ? L.cutoverTitle : L.endTitle}</DialogTitle>
             <DialogContent>
               <Typography sx={{ fontSize: 13 }}>
-                {confirm.kind === 'failover' ? L.failoverText(r.lastSyncAt ? new Date(r.lastSyncAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-') : confirm.kind === 'cutover' ? L.cutoverText : L.endText}
+                {confirm.kind === 'reprotect' ? (ko
+                  ? `Proxmox 의 VM ${r.targetVmid ?? '-'} 을 끄고 디스크째 지웁니다. 장애 전환 뒤 DR 에서 바뀐 데이터는 모두 사라집니다. 그런 다음 VMware 의 VM 을 처음부터 다시 복제합니다. VMware 에 닿지 않거나 VM 이 없으면 아무것도 지우지 않습니다.`
+                  : `Proxmox VM ${r.targetVmid ?? '-'} is stopped and removed with its disks. All data changed at DR since the failover is lost. The VMware VM is then copied again from the start. If VMware is not reached or the VM is missing, nothing is removed.`)
+                : confirm.kind === 'failover' ? L.failoverText(r.lastSyncAt ? new Date(r.lastSyncAt).toLocaleString(ko ? 'ko-KR' : 'en-US') : '-') : confirm.kind === 'cutover' ? L.cutoverText : L.endText}
               </Typography>
               {confirm.kind === 'failover' && (r.points?.length ?? 0) > 0 && (
                 <TextField select fullWidth size='small' sx={{ mt: 1.5 }} label={ko ? '복구 시점' : 'Recovery point'} value={pointId} onChange={e => setPointId(e.target.value)} SelectProps={{ displayEmpty: true, inputProps: { 'data-testid': 'rep-point' } }} InputLabelProps={{ shrink: true }}>
@@ -548,13 +566,14 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
               )}
               {confirm.kind === 'failover' && pointId && <Typography sx={{ fontSize: 12, mt: 0.5 }} color='text.secondary'>{ko ? '이 시점으로 되돌린 뒤 켭니다. 그보다 새 복구 지점은 지워집니다.' : 'Rolled back to this point, then started. Newer points are removed.'}</Typography>}
               {confirm.kind === 'failover' && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox size='small' checked={networkDown} onChange={e => setNetworkDown(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.networkDown}</Typography>} />}
+              {confirm.kind === 'reprotect' && <TextField fullWidth size='small' sx={{ mt: 1.5 }} label={ko ? `확인하려면 VM 이름 '${vmName}' 을 입력하세요` : `Type the VM name '${vmName}' to confirm`} value={typed} onChange={e => setTyped(e.target.value)} inputProps={{ 'data-testid': 'rep-reprotect-confirm' }} />}
               {confirm.kind === 'end' && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox size='small' checked={removeTarget} onChange={e => setRemoveTarget(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.removeTarget}</Typography>} />}
               {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12 }}>{error}</Alert>}
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setConfirm(null)} disabled={busy}>{L.cancel}</Button>
-              <Button variant='contained' color={confirm.kind === 'end' ? 'inherit' : confirm.kind === 'failover' ? 'error' : 'primary'} disabled={busy} data-testid='rep-confirm'
-                onClick={() => act(confirm.kind === 'failover' ? { action: 'failover', networkDown, ...(pointId && { pointId }) } : confirm.kind === 'cutover' ? { action: 'cutover' } : { action: 'end', removeTarget })}>
+              <Button variant='contained' color={confirm.kind === 'end' ? 'inherit' : confirm.kind === 'failover' || confirm.kind === 'reprotect' ? 'error' : 'primary'} disabled={busy || (confirm.kind === 'reprotect' && typed !== vmName)} data-testid='rep-confirm'
+                onClick={() => act(confirm.kind === 'reprotect' ? { action: 'reprotect', confirm: typed } : confirm.kind === 'failover' ? { action: 'failover', networkDown, ...(pointId && { pointId }) } : confirm.kind === 'cutover' ? { action: 'cutover' } : { action: 'end', removeTarget })}>
                 {busy ? <CircularProgress size={16} color='inherit' /> : L.run}
               </Button>
             </DialogActions>

@@ -473,4 +473,47 @@ describe('MoaviDrTab', () => {
     await waitFor(() => expect(posts.at(-1)).toMatchObject({ action: 'failover', groupId: 'g1', jobIds: ['r2'] }))
     data.groups = keepG
   })
+  it('after a failover: "Protect again" (from VMware) asks for the job name and posts the reprotect of the failed-over VMs', async () => {
+    const posts = stub()
+    const keepG = data.groups
+    const fo = { ...replica, status: 'completed', active: false, currentStep: 'failover', failover: { at: ago(30), networkDown: true } }
+    data.groups = [{ ...data.groups[0], members: [{ jobId: 'r1', delaySec: 0, identity: null, replica: fo }] }] as any
+    renderWithProviders(wrap('emergency'))
+    fireEvent.click(await screen.findByTestId('dr-reprotect-g1'))
+    const dlg = await screen.findByRole('dialog')
+    expect(dlg).toHaveTextContent(/DR 에서 바뀐 데이터는 모두 사라집니다|data changed at DR since the failover is lost/)
+    expect(screen.getByTestId('dr-reprotect-vms')).toHaveTextContent(/erp-db.*9101/)
+    expect(screen.getByTestId('dr-reprotect-run')).toBeDisabled()
+    fireEvent.change(screen.getByTestId('dr-reprotect-confirm'), { target: { value: 'ERP' } })
+    fireEvent.click(screen.getByTestId('dr-reprotect-run'))
+    await waitFor(() => expect(posts.at(-1)).toEqual({ action: 'reprotect', groupId: 'g1', confirm: 'ERP' }))
+    data.groups = keepG
+  })
+
+  it('a job not failed over has no "Protect again"', async () => {
+    stub()
+    renderWithProviders(wrap('emergency'))
+    expect(await screen.findByTestId('dr-recover-g1')).toBeInTheDocument()
+    expect(screen.queryByTestId('dr-reprotect-g1')).toBeNull()
+  })
+
+  it('the group card turns "planned failover" into "Protect again (from VMware)" once the VMs run at DR', async () => {
+    stub()
+    const keepG = data.groups, keepR = data.replicas
+    const fo = { ...replica, status: 'completed', active: false, currentStep: 'failover', failover: { at: ago(30), networkDown: true } }
+    data.groups = [{ ...data.groups[0], members: [{ jobId: 'r1', delaySec: 0, identity: null, replica: fo }] }] as any
+    data.replicas = [fo] as any
+    data.dashboard = {
+      sites: [{ cluster_id: 'vc1', name: 'vcenter-01', platform: 'vmware', role: 'primary', status: 'online', node_count: 1, vm_count: 4 }, { cluster_id: 'pve', name: 'pve-dr', platform: 'proxmox', role: 'dr', status: 'online', node_count: 1, vm_count: 1 }],
+      jobs: [], connectivity: 'connected',
+      kpis: { protected_vms: 0, unprotected_vms: 4, avg_rpo_seconds: 0, last_sync: ago(30), replicated_bytes: 0, error_count: 0, total_jobs: 1, rpo_compliance: 0, concurrent_jobs: 0, max_concurrent_jobs: 0 },
+      summary: { synced: 0, syncing: 0, pending: 0, error: 0, paused: 0, no_match: 0, partial: 0 }, activity: [],
+    }
+    renderWithProviders(wrap())
+    const planned = await screen.findByTestId('drcards-act-planned')
+    expect(planned).toHaveTextContent(/다시 보호 \(VMware 기준\)|Protect again \(from VMware\)/)
+    fireEvent.click(planned)
+    expect(await screen.findByTestId('dr-reprotect-vms')).toHaveTextContent(/erp-db/)
+    data.groups = keepG; data.replicas = keepR; data.dashboard = null
+  })
 })

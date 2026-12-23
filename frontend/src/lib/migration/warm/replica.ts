@@ -22,7 +22,7 @@ import { isWindowsXoVm, mapXoToPveConfig } from "../xcpngConfigMapper"
 import { neutralizeXenPvDrivers, unlockLogLine, unlockWindowsVolume, xenPvLogLine } from "../xen-pv-drivers"
 import { diskDriveOptions } from "../target-overrides"
 import type { AllocatedVolume } from "../pvesm-alloc"
-import { getNodeSshEndpointForMigration } from "../pve-tasks"
+import { getNodeSshEndpointForMigration, waitForPveTask } from "../pve-tasks"
 import { registerJob, unregisterJob, updateJob, appendLog, appendStep } from "./job-control"
 import { attachDisksAndBoot, unmapTargetVolumes } from "./finish"
 import { conversionNotAppliedMessage, convertGuestAtCutover } from "./guest-conversion"
@@ -335,6 +335,115 @@ export async function runReplicaFailover(a: {
   }
 }
 
+/** 장애 전환한(또는 다시 보호가 실패한) VMware 복제를 다시 보호할 수 있는 상태인지 — 안 되면 까닭 (영문, 화면이 그대로 보여 줌) */
+export function reprotectBlocker(job: { status: string; config: unknown } | null | undefined): string | null {
+  const c = (job?.config ?? {}) as Record<string, any>
+  if (!job || c.replica !== true) return "Replica not found"
+  // 장애 전환했거나, 다시 보호의 첫 복사가 실패해 예비본이 없는 것만 — 다시 보호 뒤 '이관으로 전환'한 VM 은 아님
+  const retry = !!c.replicaReprotect && job.status === "failed" && !hasReplicaCopy(c)
+  if (!c.replicaFailover && !retry) return "Only a replica that was failed over can be protected again"
+  if (c.replicaState?.engine === "xcpng") return "Protecting again is for VMware sources only"
+  if (!["completed", "failed"].includes(job.status)) return `The replica is ${job.status}; wait until it ends`
+  return null
+}
+
+/** Proxmox VM 구성에 붙은 디스크 볼륨 (scsi0 · virtio1 … 의 첫 값, cdrom 제외) */
+function attachedVolumes(config: Record<string, any>): string[] {
+  return Object.entries(config ?? {})
+    .filter(([k, v]) => /^(scsi|virtio|sata|ide|efidisk|tpmstate)\d+$/.test(k) && typeof v === "string" && !/media=cdrom/.test(v))
+    .map(([, v]) => String(v).split(",")[0])
+}
+
+/**
+ * VMware 기준으로 다시 보호 — 장애 전환 뒤 VMware 원본이 살아났을 때
+ *  DR 에서 켠 Proxmox VM 을 끄고 디스크째 지운 뒤(DR 에서 바뀐 내용은 버림), 같은 VM 번호로 VMware 에서 처음부터 다시 복제
+ *  원본 쪽은 건드리지 않음 (다시 복제가 CBT 를 다시 켬). 원본이 있는지는 부르는 쪽(라우트)이 먼저 확인
+ *  지우기 전에 그 VMID 가 아직 이 복제의 VM 인지(우리 볼륨이 붙어 있거나 디스크가 없는 껍데기) 확인 — 아니면 아무것도 지우지 않음
+ */
+const REPROTECTING = ((globalThis as any).__moaviReprotecting ??= new Set<string>()) as Set<string>
+/** 다시 보호가 DR VM 을 지우는 중 (두 번 눌러 둘이 돌지 않게) */
+export const isReprotecting = (jobId: string) => REPROTECTING.has(jobId)
+
+export async function reprotectReplicaFromSource(jobId: string, tenantId: string, by: string | null = null): Promise<void> {
+  if (REPROTECTING.has(jobId)) throw new Error("Protecting again is already running for this replica")
+  REPROTECTING.add(jobId)
+  try {
+    await reprotectOnce(jobId, tenantId, by)
+  } finally {
+    REPROTECTING.delete(jobId)
+  }
+}
+
+async function reprotectOnce(jobId: string, tenantId: string, by: string | null): Promise<void> {
+  const prisma = getTenantPrisma(tenantId)
+  const job = await prisma.migrationJob.findUnique({ where: { id: jobId } })
+  const blocked = reprotectBlocker(job as any)
+  if (blocked) throw new Error(blocked)
+  const c = (job!.config ?? {}) as Record<string, any>
+  const st = (c.replicaState ?? {}) as Partial<ReplicaState>
+  const vmid = Number(job!.targetVmid ?? st.targetVmid) || null
+  const ours = new Set((st.disks ?? []).map(d => d.volumeId).filter(Boolean))
+  await registerJob(jobId, prisma)
+  try {
+    await appendLog(jobId, `Protect again from VMware: stopping and removing the DR VM ${vmid ?? "?"} (changes made at DR are discarded), then copying the VMware VM again from the start`, "warn")
+    if (vmid && !c.replicaTargetDeleted) {
+      const pveConn = await getConnectionById(c.targetConnectionId)
+      const vm = `/nodes/${encodeURIComponent(c.targetNode)}/qemu/${vmid}`
+      let config: any = null
+      try {
+        config = await pveFetch<any>(pveConn as any, `${vm}/config`)
+      } catch (e: any) {
+        const msg = String(e?.message || e)
+        if (!/does not exist|not found|\b404\b|\b500\b/i.test(msg)) throw new Error(`The DR VM ${vmid} was not reached: ${msg}`)
+      }
+      if (config) {
+        const vols = attachedVolumes(config)
+        if (vols.length && !vols.some(v => ours.has(v))) throw new Error(`VM ${vmid} on ${c.targetNode} has no disk of this replica any more; nothing was removed. Check the VM in Proxmox.`)
+        const cur = await pveFetch<any>(pveConn as any, `${vm}/status/current`).catch(() => null)
+        if (cur?.status && cur.status !== "stopped") {
+          const t = await pveFetch<string>(pveConn as any, `${vm}/status/stop`, { method: "POST" } as any)
+          if (t) await waitForPveTask(pveConn as any, c.targetNode, String(t))
+          await appendLog(jobId, `DR VM ${vmid} stopped`, "info")
+        }
+        const nodeIp = await getNodeSshEndpointForMigration(prisma as any, c.targetConnectionId, c.targetNode, (pveConn as any).baseUrl)
+        // 복구 지점 먼저 (LVM-thin 스냅샷은 원본 LV 를 지워도 남을 수 있음)
+        for (const p of st.points ?? []) await deleteRecoveryPoint({ connectionId: c.targetConnectionId, nodeIp, point: p }).catch(() => false)
+        const t = await pveFetch<string>(pveConn as any, `${vm}?purge=1&destroy-unreferenced-disks=1`, { method: "DELETE" } as any)
+        if (t) await waitForPveTask(pveConn as any, c.targetNode, String(t))
+        await appendLog(jobId, `DR VM ${vmid} removed from ${c.targetNode} with its disks`, "info")
+        // 붙지 않은 채 남은 복제 볼륨 (장애 전환이 디스크를 붙이기 전에 멈춘 경우)
+        for (const v of ours) {
+          if (vols.includes(v)) continue
+          const r = await executeSSH(c.targetConnectionId, nodeIp, `pvesm free ${shellEscape(v)} 2>&1`).catch(() => null)
+          if (r && !r.success && !/does not exist|no such|not found/i.test(r.output || r.error || "")) await appendLog(jobId, `Replica volume ${v} not removed: ${(r.output || r.error || "").trim()}`, "warn")
+        }
+      }
+    }
+    // 새 복제로 되돌림 — 기록(history)은 남기고 디스크·복구 지점·장애 전환 표시는 지움, VM 번호는 그대로
+    const { replicaFailover: _f, replicaTargetDeleted: _d, replicaSyncNowAt: _s, ...rest } = c
+    const history = [{ at: new Date().toISOString(), kind: "reprotect", ok: true } as ReplicaRun, ...(st.history ?? [])].slice(0, REPLICA_HISTORY_KEEP)
+    const config = {
+      ...rest, ...(vmid && { targetVmid: vmid }),
+      replicaState: { history },
+      replicaReprotect: { at: new Date().toISOString(), by, ...(c.replicaFailover?.at && { failoverAt: c.replicaFailover.at }) },
+    }
+    await prisma.migrationJob.update({
+      where: { id: jobId },
+      data: { status: "pending", currentStep: "pending", progress: 0, error: null, completedAt: null, bytesTransferred: BigInt(0), transferSpeed: null, config } as any,
+    })
+    await appendLog(jobId, "Protect again from VMware: the full copy starts now; the replica is protected again when it ends", "success")
+  } catch (e: any) {
+    await appendLog(jobId, `Protect again failed: ${e?.message || e}`, "error").catch(() => {})
+    await recordReplicaRun(prisma, jobId, { at: new Date().toISOString(), kind: "reprotect", ok: false, error: String(e?.message || e) }).catch(() => {})
+    throw e
+  } finally {
+    unregisterJob(jobId)
+  }
+  const fresh = await prisma.migrationJob.findUnique({ where: { id: jobId } })
+  const { startMigrationJob } = await import("../start-job")
+  void runWithBackgroundTenant(tenantId, () => startMigrationJob(fresh as any, tenantId)).catch(err => console.error(`[replica] reprotect ${jobId}:`, err))
+}
+
 /**
  * 돌고 있지 않은 복제를 끝낼 때 Proxmox 쪽 예비본을 지움 (돌고 있으면 파이프라인의 취소 정리가 함)
  *  VM 구성에 디스크가 붙어 있지 않으므로 볼륨을 하나씩 pvesm free → 빈 VM 껍데기 삭제
@@ -394,7 +503,7 @@ export async function recordReplicaRun(prisma: { migrationJob: any }, jobId: str
   const name = job?.sourceVmName || job?.sourceVmId || jobId
   try {
     const { auditResource } = await import("@/lib/audit")
-    await auditResource(run.kind === "failover" ? "start" : "backup", "replication", "replica", jobId, name,
+    await auditResource(run.kind === "failover" || run.kind === "reprotect" ? "start" : "backup", "replication", "replica", jobId, name,
       { kind: run.kind, bytes: run.bytes, durationSec: run.durationSec, target: job ? `${(job.config as any)?.targetNode} · VM ${job.targetVmid ?? ""}` : undefined },
       run.ok ? "success" : "failure", run.error)
   } catch (e) {

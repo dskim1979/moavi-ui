@@ -69,6 +69,8 @@ type Replica = {
   recent?: Array<{ at: string; kind: string; ok: boolean; bytes: number; durationSec: number; bps: number | null }>
   diskBytes: number; storages: string[]; lastSyncAt: string | null; lastError: string | null; scheduleText: string | null; nextRunAt: string | null
   rpo: { ok: boolean; ageSec: number | null; reason: string }; failover: any; status: string; currentStep: string | null
+  /** VMware 기준으로 다시 보호한 때 */
+  reprotect?: { at: string } | null
   sourceConnectionId: string; sourceVmId: string
   /** 일시 중지됨 · RPO 목표 · 예약 간격(초) */
   paused?: boolean; rpoTargetSec?: number | null; intervalSec?: number | null
@@ -1071,6 +1073,46 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
   )
 }
 
+/** 다시 보호할 수 있는 VM — 장애 전환했거나 다시 보호가 실패한 VMware 복제 */
+export const canReprotect = (r: Replica | null | undefined) => !!r && r.engine !== 'xcpng' && (!!r.failover || (!!r.reprotect && r.status === 'failed' && !r.hasCopy)) && ['completed', 'failed'].includes(r.status)
+
+/** 장애 전환의 짝 — VMware 기준으로 다시 보호: DR 에서 켠 VM 을 지우고 VMware 에서 처음부터 복제 */
+function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; onClose: () => void; onDone: () => void; L: L }) {
+  const toast = useToast()
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ko = useLocale() !== 'en'
+  useEffect(() => { setConfirm(''); setBusy(false) }, [group])
+  if (!group) return null
+  const vms = group.members.filter(m => canReprotect(m.replica))
+  return (
+    <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
+      <DialogTitle>{ko ? `VMware 기준으로 다시 보호 — ${group.name}` : `Protect again from VMware — ${group.name}`}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+        <Alert severity='error'>{ko
+          ? 'DR(Proxmox)에서 켠 VM 을 끄고 디스크째 지웁니다. 장애 전환 뒤 DR 에서 바뀐 데이터는 모두 사라집니다. 그런 다음 VMware 의 VM 을 처음부터 다시 복제합니다 (첫 복사가 끝날 때까지 보호되지 않음).'
+          : 'The VMs started at DR (Proxmox) are stopped and removed with their disks. All data changed at DR since the failover is lost. The VMware VMs are then copied again from the start (not protected until the first copy ends).'}</Alert>
+        <Typography variant='body2' color='text.secondary'>{ko
+          ? '먼저 VMware 의 VM 이 살아 있는지 확인합니다. VMware 에 닿지 않거나 VM 이 없으면 아무것도 지우지 않습니다. DR 에서 바뀐 데이터가 필요하면 이 작업 전에 따로 옮겨 두세요.'
+          : 'The VMware VMs are checked first. If VMware is not reached or a VM is missing, nothing is removed. If you need the data changed at DR, move it before this.'}</Typography>
+        <Box data-testid='dr-reprotect-vms'>
+          {vms.map(m => (
+            <Typography key={m.jobId} variant='body2'>• {m.replica?.name ?? m.jobId}{m.replica?.targetVmid ? ` — ${ko ? 'DR VM' : 'DR VM'} ${m.replica.targetVmid} ${ko ? '지움' : 'removed'}` : ''}</Typography>
+          ))}
+        </Box>
+        <TextField size='small' label={L.fConfirm(group.name)} value={confirm} onChange={e => setConfirm(e.target.value)} inputProps={{ 'data-testid': 'dr-reprotect-confirm' }} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{L.cancel}</Button>
+        <Button color='error' variant='contained' disabled={busy || confirm !== group.name || !vms.length} data-testid='dr-reprotect-run' onClick={async () => {
+          setBusy(true)
+          try { await post({ action: 'reprotect', groupId: group.id, confirm }); toast.success(ko ? '다시 보호를 시작했습니다 — DR VM 을 지운 뒤 처음부터 복제합니다' : 'Protecting again — the DR VMs are removed, then copied from the start'); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)); setBusy(false) }
+        }}>{ko ? `${vms.length}대 다시 보호` : `Protect ${vms.length} again`}</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
 function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClose: () => void; onDone: () => void; L: L }) {
   const toast = useToast()
   const { data: opt } = useOptions(test?.jobId ?? null)
@@ -1493,6 +1535,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[]; startStep?: number }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
   const [failoverOnly, setFailoverOnly] = useState<string | null>(null)
+  const [reprotectGroup, setReprotectGroup] = useState<Group | null>(null)
   // 위쪽 '+ 복제 작업 생성' (사이트 복구 머리의 버튼) — 누를 때마다 숫자가 늘어 새 작업 창을 엶
   //  이 화면이 다시 그려질 때(다른 묶음에 갔다 오면) 이미 지난 숫자로는 열지 않음: 그려진 뒤에 늘어난 것만
   const seenNewJob = useRef(newJobSignal)
@@ -1560,7 +1603,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     .filter(x => Number.isFinite(Date.parse(x.at))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const cardSnaps: DrCardSnap[] = cardRuns.map(x => ({
     at: x.at, ok: x.ok,
-    text: `${x.vm} · ${x.ok ? (ko ? `${x.kind === 'full' ? '전체' : '증분'} 복제 완료` : `${x.kind === 'full' ? 'Full' : 'Incremental'} copy done`) : (ko ? '복제 실패' : 'Copy failed')}${x.ok && x.bytes ? ` · ${srBytes(x.bytes)}` : ''}`,
+    text: `${x.vm} · ${x.kind === 'reprotect' ? (x.ok ? (ko ? 'VMware 기준으로 다시 보호' : 'Protected again from VMware') : (ko ? '다시 보호 실패' : 'Protect again failed')) : x.kind === 'failover' ? (x.ok ? (ko ? 'DR 에서 켬' : 'Failed over to DR') : (ko ? '장애 전환 실패' : 'Failover failed')) : x.ok ? (ko ? `${x.kind === 'full' ? '전체' : '증분'} 복제 완료` : `${x.kind === 'full' ? 'Full' : 'Incremental'} copy done`) : (ko ? '복제 실패' : 'Copy failed')}${x.ok && x.bytes ? ` · ${srBytes(x.bytes)}` : ''}`,
   }))
   // 대역폭: 실행마다의 평균 속도를 시간순으로 이음 (24시간 안)
   const cardBw: DrCardBw[] = cardRuns.filter(x => x.ok && x.bps != null && Date.now() - Date.parse(x.at) < 86_400_000).map(x => ({ at: x.at, bps: Number(x.bps) || 0 }))
@@ -1573,7 +1616,11 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     const noGroup = ko ? '보호 그룹에 넣은 VM 만 할 수 있습니다' : 'Only for VMs in a protection group'
     const test = disabled ? off(L.needLicense) : !copy ? off(ko ? '아직 DR 쪽 복사본이 없습니다' : 'No copy at DR yet')
       : { onClick: () => setTestTarget(g ? { group: g } : { replica: rs.find(r => r.hasCopy) }), desc: ko ? '운영에 영향 없이 격리 네트워크에서 켜 보기' : 'Boot in an isolated network without touching production' }
-    const planned = disabled ? off(L.needLicense) : !g ? off(noGroup) : failed ? off(ko ? '이미 DR 에서 운영 중입니다' : 'Already running at DR')
+    // 장애 전환한 VM 이 있으면 계획 전환 자리에 그 짝 — VMware 기준으로 다시 보호
+    const back = rs.some(canReprotect)
+    const planned = disabled ? off(L.needLicense) : !g ? off(noGroup)
+      : back ? { onClick: () => setReprotectGroup(g), desc: ko ? 'DR 변경을 버리고 VMware 에서 다시 복제' : 'Discard DR changes and copy from VMware again' }
+      : failed ? off(ko ? '이미 DR 에서 운영 중입니다' : 'Already running at DR')
       : !copy ? off(ko ? '아직 DR 쪽 복사본이 없습니다' : 'No copy at DR yet')
       : { onClick: () => { setFailoverOnly(null); setFailoverGroup(g) }, desc: ko ? '원본을 멈추고 DR 에서 운영 시작' : 'Stop the source and run at DR' }
     const live = rs.filter(r => r.active)
@@ -1592,7 +1639,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           desc: ko ? '지금 바로 바뀐 부분 보내기' : 'Send the changes right away',
         }
 
-    return { test, planned, sync }
+    return { test, planned, sync, ...(back && !disabled && g && { plannedTitle: ko ? '다시 보호 (VMware 기준)' : 'Protect again (from VMware)' }) }
   }
 
   const replicaRow = (r: Replica | null, jobId: string, indent = false) => (
@@ -1811,7 +1858,13 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                         </TableCell>
                         <TableCell>{fmtTime(f.last, ko)}</TableCell>
                         <TableCell><Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={st === 'paused' ? 'outlined' : 'filled'} /></TableCell>
-                        <TableCell><Button size='small' variant='outlined' color='error' disabled={disabled || st === 'failed_over' || !f.rs.some(r => r.hasCopy)} onClick={() => { setFailoverOnly(null); setFailoverGroup(g) }} data-testid={`dr-recover-${g.id}`}>{L.recover}</Button></TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                            <Button size='small' variant='outlined' color='error' disabled={disabled || st === 'failed_over' || !f.rs.some(r => r.hasCopy)} onClick={() => { setFailoverOnly(null); setFailoverGroup(g) }} data-testid={`dr-recover-${g.id}`}>{L.recover}</Button>
+                            {/* 장애 전환의 짝 — VMware 가 살아나면 DR 변경을 버리고 다시 복제 */}
+                            {g.members.some(m => canReprotect(m.replica)) && <Button size='small' variant='outlined' startIcon={<i className='ri-shield-check-line' />} disabled={disabled} onClick={() => setReprotectGroup(g)} data-testid={`dr-reprotect-${g.id}`}>{ko ? '다시 보호' : 'Protect again'}</Button>}
+                          </Box>
+                        </TableCell>
                       </TableRow>
                     )
                   })}
@@ -2043,6 +2096,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           onEdit={() => setGroupEdit({ open: true, group: openJob })} onAddVm={() => setGroupEdit({ open: true, group: openJob })}
           onDelete={() => setDelGroup(openJob)} onRemoveVm={(jobId, name) => setRemoveMember({ group: openJob, jobId, name })} />
       )}
+      <ReprotectDialog group={reprotectGroup} onClose={() => setReprotectGroup(null)} onDone={() => void mutate()} L={L} />
       <FailoverDialog group={failoverGroup} onlyJob={failoverOnly} onClose={() => { setFailoverGroup(null); setFailoverOnly(null) }} onDone={() => void mutate()} L={L} />
       <PromoteDialog test={promote} onClose={() => setPromote(null)} onDone={() => void mutate()} L={L} />
       <ReportDialog drillId={report} onClose={() => setReport(null)} L={L} ko={ko} />

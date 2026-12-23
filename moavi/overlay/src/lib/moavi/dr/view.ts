@@ -75,6 +75,8 @@ export function replicaSummary(j: any, ko = true, rpoTargetSec?: number, running
     rpo: rpoOf({ lastSyncAt, lastErrorAt: st.lastErrorAt ?? null, intervalSec, targetSec: rpoTargetSec }),
     rpoTargetSec: rpoTargetSec ?? null,
     intervalSec, failover: c.replicaFailover ?? null,
+    /** VMware 기준으로 다시 보호한 때 (다시 보호가 실패했으면 status 가 failed) */
+    reprotect: c.replicaReprotect ?? null,
     /** 복구 지점 (새 것이 앞) · 정책 · 앱 일관성 */
     points: (Array.isArray(st.points) ? st.points : []).map((p: any) => ({ id: String(p.id), at: String(p.at), quiesced: !!p.quiesced, method: String(p.method) })),
     pointPolicy: (c.replicaPoints ?? null) as { keep: number; dailyDays?: number } | null,
