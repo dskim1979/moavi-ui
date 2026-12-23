@@ -1,4 +1,4 @@
-# MOAVI 공개 이미지 — 화면(moavi-ui)·PDF 변환(moavi-pdf)·Pure Storage MCP(moavi-pure-mcp)
+# MOAVI 공개 이미지 — 화면(moavi-ui)·PDF 변환(moavi-pdf)·DB(moavi-postgres)·HTTPS 프록시(moavi-proxy)·Pure Storage MCP(moavi-pure-mcp)
 #  main 푸시         → :latest (화면 버전 표시는 'dev'), :sha-<커밋>
 #  release/1.2 푸시  → :sha-<커밋> 만 (민간용 1.2.x — v1.2.x 태그로 옮기기 전 확인)
 #  moavi/next 푸시   → :sha-<커밋> 만 (시험 서버용 — v1.1.0 으로 옮기기 전 확인)
@@ -13,9 +13,9 @@ on:
     branches: [main, moavi/next, release/1.2]
     tags: ["v*", "moavi-v*"]      # 태그는 paths 와 관계없이 항상 빌드
     # 이미지에 들어가는 것이 바뀔 때만 (매뉴얼 moavi/docs 도 이미지에 들어감)
-    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "moavi/docs/**", "mkdocs*.yml", "install/docker-compose.yml", ".github/workflows/moavi-images.yml"]
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "moavi/postgres/**", "moavi/proxy/**", "moavi/docs/**", "mkdocs*.yml", "install/docker-compose.yml", ".github/workflows/moavi-images.yml"]
   pull_request:
-    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "moavi/docs/**", "mkdocs*.yml", ".github/workflows/moavi-images.yml"]
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "moavi/postgres/**", "moavi/proxy/**", "moavi/docs/**", "mkdocs*.yml", ".github/workflows/moavi-images.yml"]
   workflow_dispatch:
     inputs:
       push:
@@ -45,6 +45,13 @@ jobs:
             context: frontend
           - name: moavi-pdf
             context: weasyprint
+          # 공식 postgres · nginx 에 보안 수정만 더한 것 (보안기능 확인서 9.2.1)
+          - name: moavi-postgres
+            context: moavi/postgres
+            license: PostgreSQL
+          - name: moavi-proxy
+            context: moavi/proxy
+            license: BSD-2-Clause
     steps:
       - uses: actions/checkout@v4
       # 격리망에서도 '문서'가 열리게 매뉴얼을 화면 이미지에 넣음
@@ -95,7 +102,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.name }}
             org.opencontainers.image.vendor=MAKUS SYSTEMS
-            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.licenses=${{ matrix.license || 'AGPL-3.0-or-later' }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
       - name: SBOM·취약점 검사 (국가용 9.2.1 — SBOM·고위험 목록은 아티팩트, 건수는 실행 요약)
@@ -157,8 +164,8 @@ jobs:
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
-  # MOAVI 가 그대로 쓰는 외부 이미지(postgres · nginx)와 moavi-pure-mcp 도 같은 방식으로 검사해 결과를 남김
-  #  (보안기능 확인서 9.2.1 — 설치되는 이미지 6개 모두의 검사 결과). 이미지 이름은 설치 compose 에서 읽음
+  # moavi-pure-mcp(따로 태그를 붙여 위 images 에 없음)도 같은 방식으로 검사해 결과를 남김
+  #  (보안기능 확인서 9.2.1 — 설치되는 이미지 6개 모두의 검사 결과: ui · engine(moavi-backend) · pdf · postgres · proxy · pure-mcp)
   scan-others:
     needs: pure-mcp
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -166,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [postgres, nginx, moavi-pure-mcp]
+        name: [moavi-pure-mcp]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
@@ -179,8 +186,6 @@ jobs:
         run: |
           set -e
           case "${{ matrix.name }}" in
-            postgres) REF=$(sed -n 's/^ *image: *\(postgres:[^ #]*\).*/\1/p' install/docker-compose.yml | head -1) ;;
-            nginx)    REF=$(sed -n 's/^ *image: *\(nginx:[^ #]*\).*/\1/p' install/install-moavi.sh | head -1) ;;
             moavi-pure-mcp)
               F=$(sed -n 's/^ARG FUSION_VERSION=v\{0,1\}\([0-9.]*\).*/\1/p' moavi/fusion-mcp/Dockerfile | head -1)
               R=$(sed -n 's/^ARG MOAVI_REV=\([0-9]*\).*/\1/p' moavi/fusion-mcp/Dockerfile | head -1)

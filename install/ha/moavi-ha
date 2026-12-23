@@ -33,7 +33,13 @@ REPL_USER=moavi_repl
 TLS_DIR=$INSTALL_DIR/ha-tls      # ca.crt · server.crt · server.key (이 서버 몫)
 PG_TLS=/etc/moavi-ha-tls          # postgres 컨테이너 안 경로 (읽기 전용으로 붙임)
 PG_CONTAINER=moavi-postgres
-PG_IMAGE=postgres:16-alpine
+# DB 이미지 = 이 서버의 compose 가 쓰는 것 (1.1 부터 moavi-postgres, 그 전 설치는 postgres:16-alpine) — 복제 받기·권한 확인에 같은 이미지를 씀
+pg_image() {
+  local i
+  i=$(docker inspect -f '{{.Config.Image}}' "$PG_CONTAINER" 2>/dev/null) && [ -n "$i" ] && { echo "$i"; return; }
+  i=$(cd "$INSTALL_DIR" 2>/dev/null && docker compose config --images 2>/dev/null | grep -m1 -E '/moavi-postgres:|^postgres:') && [ -n "$i" ] && { echo "$i"; return; }
+  echo postgres:16-alpine
+}
 
 log() { echo "[$(date '+%F %T')] $*"; logger -t "$LOG_TAG" -- "$*" 2>/dev/null || true; }
 die() { echo "moavi-ha: $*" >&2; logger -t "$LOG_TAG" -- "error: $*" 2>/dev/null || true; exit 1; }
@@ -288,7 +294,7 @@ issue_ha_tls() {
 # 복제 인증서를 $TLS_DIR 에 — 개인키는 postgres 컨테이너 사용자만 읽게
 install_ha_tls() { # ca.crt server.crt server.key
   local uid
-  uid=$(docker run --rm --entrypoint id "$PG_IMAGE" -u postgres 2>/dev/null || echo 70)
+  uid=$(docker run --rm --entrypoint id "$(pg_image)" -u postgres 2>/dev/null || echo 70)
   install -d -m 0755 "$TLS_DIR"
   install -m 0644 "$1" "$TLS_DIR/ca.crt"
   install -m 0644 "$2" "$TLS_DIR/server.crt"
@@ -300,11 +306,11 @@ base_backup_from_peer() {
   log "주 서버 $PEER 에서 DB 를 받는 중…"
   compose stop postgres >/dev/null 2>&1 || true
   docker volume create postgres_data_before_rejoin >/dev/null
-  docker run --rm -v postgres_data:/from -v postgres_data_before_rejoin:/to "$PG_IMAGE" \
+  docker run --rm -v postgres_data:/from -v postgres_data_before_rejoin:/to "$(pg_image)" \
     sh -c 'rm -rf /to/* /to/.[!.]* 2>/dev/null; cp -a /from/. /to/ 2>/dev/null; rm -rf /from/* /from/.[!.]* 2>/dev/null; true'
   [ -s "$TLS_DIR/ca.crt" ] || die "복제용 인증서가 없습니다 ($TLS_DIR) — 이중화를 다시 구성하세요"
   # TLS + 주 서버 인증서 확인(verify-full). -R 이 이 접속 정보(sslmode·sslrootcert)를 그대로 primary_conninfo 에 적음
-  docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data -v "$TLS_DIR:$PG_TLS:ro" "$PG_IMAGE" \
+  docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data -v "$TLS_DIR:$PG_TLS:ro" "$(pg_image)" \
     sh -c "pg_basebackup -d 'host=$PEER port=5432 user=$REPL_USER sslmode=verify-full sslrootcert=$PG_TLS/ca.crt' -D /var/lib/postgresql/data -R -X stream -c fast && chown -R postgres:postgres /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data" \
     || die "DB 를 받지 못했습니다 — 주 서버($PEER) 5432 포트와 복제 계정을 확인하세요 (이전 데이터: postgres_data_before_rejoin 볼륨)"
   compose up -d postgres >/dev/null

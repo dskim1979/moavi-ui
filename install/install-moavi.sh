@@ -735,7 +735,7 @@ EOF
     ports: !override
       - "127.0.0.1:3000:3000"
   proxy:
-    image: nginx:1.30-alpine   # 지원 중인 nginx 안정판(국가용 9.2.1) — make-offline-bundle.sh 의 PROXY_IMAGE 와 같게
+    image: ${MOAVI_REGISTRY:-ghcr.io/dskim1979}/moavi-proxy:${MOAVI_VERSION:-latest}   # nginx 안정판 + 보안 수정 (moavi/proxy/Dockerfile, 국가용 9.2.1)
     container_name: moavi-proxy
     restart: unless-stopped
     depends_on:

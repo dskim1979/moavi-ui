@@ -165,9 +165,9 @@ MOAVI 에는 세 가지 판이 있습니다. Community 는 무료이고, Standar
 
 | 컨테이너 | 역할 |
 |---|---|
-| `moavi-proxy` | TLS 종료(nginx). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
+| `moavi-proxy` | TLS 종료(nginx, 이미지 `moavi-proxy` = 공식 nginx 안정판 + 보안 수정). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
 | `moavi-frontend` (이미지 `moavi-ui`) | 웹 화면 + API — 로그인·권한 확인, AI 운영 도우미 화면, MCP 연동, 하드웨어(BMC)·VM 상태 감시(스케줄러), 보안 정책·세션. 유료 기능은 엔진에 요청 |
-| `moavi-postgres` | 설정·이력 DB |
+| `moavi-postgres` | 설정·이력 DB (이미지 `moavi-postgres` = 공식 PostgreSQL 16 + 보안 수정, 데이터 형식 같음) |
 | `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, 자원 사용 1분 수집·사이징 집계, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 설치 코드로 설치한 모든 판에 들어감 (코드 없이 설치한 Community 에는 없음) — 예전 `moavi-orchestrator` 자리 |
 | `moavi-weasyprint` (이미지 `moavi-pdf`) | PDF 보고서 변환 (나눔 글꼴 포함) |
 | `moavi-fusion-mcp` (이미지 `moavi-pure-mcp`) | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
