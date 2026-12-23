@@ -120,24 +120,64 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
     const col = e.zone === unz?.id ? -1 : regular.findIndex(z => z.id === e.zone)
     return { col, x0: x, x1: x + BOX_W, y, top, bottom: top + (zoneH.get(e.zone!) ?? boxH) }
   }
-  // 두 곳 사이를 오가는 흐름(A→B 와 B→A)은 같은 길로 나란히 — 뒤로 오는 쪽이 앞으로 가는 쪽 길을 거꾸로 따라감
+  // 두 곳 사이를 오가는 흐름(A→B 와 B→A): 뒤로 오는 쪽도 아래로 돌지 않고 같은 쪽(위 · 옆)으로 — 다만 제 칸(높이 · 붙는 자리)을 따로 가져 겹치지 않게
   const endKey = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}:${e.vm ?? ''}`
   const byEnds = new Map(model.links.map(l => [`${endKey(l.from)}>${endKey(l.to)}`, l]))
-  const partner = new Map<string, PulseLink>()
+  const partner = new Set<string>()
   for (const l of model.links) {
-    const r = byEnds.get(`${endKey(l.to)}>${endKey(l.from)}`)
-    if (r && endBox(l.to).col < endBox(l.from).col) partner.set(l.id, r)
+    if (byEnds.has(`${endKey(l.to)}>${endKey(l.from)}`) && endBox(l.to).col < endBox(l.from).col) partner.add(l.id)
   }
-  // 같은 두 열 사이 선이 여럿이면 세로로 조금씩 비킴
+  // 그리는 방향(왼쪽 → 오른쪽)으로 본 두 끝 — 짝이 있는 뒤로 오는 흐름은 뒤집어서
+  const ends = (l: PulseLink) => (partner.has(l.id) ? [l.to, l.from] : [l.from, l.to]) as [PulseEnd, PulseEnd]
+  const isUnz = (e: PulseEnd) => !!unz && e.zone === unz.id
+  type Shape = 'unzFrom' | 'unzTo' | 'side' | 'over' | 'under'
+  const shapeOf = (l: PulseLink): Shape => {
+    const [f, t] = ends(l)
+    const a = endBox(f), b = endBox(t)
+    if (isUnz(f) && b.col > 0) return 'unzFrom'
+    if (isUnz(t) && a.col >= 0) return 'unzTo'
+    if (b.col === a.col + 1 || (b.col > a.col && (a.col === -1 || b.col === 1e3) && Math.abs(b.col - a.col) <= 1)) return 'side'
+    return b.col > a.col ? 'over' : 'under'
+  }
+  // 같은 두 열 사이 선이 여럿이면 칸을 나눔 (옆 칸 선은 세로로, 위로 넘는 선은 높이로)
   const laneCount = new Map<string, number>()
   const laneOf = new Map<string, number>()
   for (const l of model.links) {
-    if (partner.has(l.id)) continue
-    const a = endBox(l.from), b = endBox(l.to)
-    const k = `${Math.min(a.col, b.col)}|${Math.max(a.col, b.col)}|${a.y}|${b.y}`
+    const [f, t] = ends(l)
+    const a = endBox(f), b = endBox(t)
+    const sh = shapeOf(l)
+    const k = sh === 'over' ? `o|${a.col}|${b.col}` : `${sh}|${Math.min(a.col, b.col)}|${Math.max(a.col, b.col)}|${a.col <= b.col ? a.y : b.y}|${a.col <= b.col ? b.y : a.y}`
     const i = laneCount.get(k) ?? 0
     laneCount.set(k, i + 1)
     laneOf.set(l.id, i)
+  }
+  // 위로 넘는 선이 상자 위쪽에 붙는 자리: 한 점에 모이지 않게 상자 너비에 고르게,
+  // 바깥(멀리 가는) 선이 바깥 자리를 잡아 서로 엇갈리지 않게
+  const attach = new Map<string, number>()
+  {
+    const atBox = new Map<string, { key: string; dir: number; dist: number; lane: number }[]>()
+    const boxId = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}`
+    for (const l of model.links) {
+      if (shapeOf(l) !== 'over') continue
+      const [f, t] = ends(l)
+      const dist = endBox(t).col - endBox(f).col
+      const lane = laneOf.get(l.id) ?? 0
+      for (const [e, dir, key] of [[f, 1, `${l.id}|0`], [t, -1, `${l.id}|1`]] as const) {
+        const list = atBox.get(boxId(e)) ?? []
+        list.push({ key, dir, dist, lane })
+        atBox.set(boxId(e), list)
+      }
+    }
+    for (const [id, list] of atBox) {
+      const e = model.links.flatMap(l => ends(l)).find(x => boxId(x) === id)!
+      const box = endBox({ kind: e.kind, zone: e.zone })
+      // 왼쪽으로 가는 선 (가까운 것 → 먼 것), 그다음 오른쪽으로 가는 선 (먼 것 → 가까운 것)
+      const left = list.filter(x => x.dir < 0).sort((p, q) => p.dist - q.dist || p.lane - q.lane)
+      const right = list.filter(x => x.dir > 0).sort((p, q) => q.dist - p.dist || q.lane - p.lane)
+      const all = [...left, ...right]
+      const pad = 14, span = box.x1 - box.x0 - pad * 2
+      all.forEach((x, i) => attach.set(x.key, box.x0 + pad + (all.length === 1 ? span / 2 : (span * i) / (all.length - 1))))
+    }
   }
   const bottom = Math.max(TOP + boxH, ...(unz ? [zoneTop.get(unz.id)! + zoneH.get(unz.id)!] : []))
   // 글자는 상자(영역 · 외부 네트워크)와도 겹치지 않게
@@ -148,42 +188,42 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
     ...(model.outside ? [{ x: outsideX + 20 + SIDE_W / 2, y: midY, w: SIDE_W, h: 52 }] : []),
   ]
   const route = (l: PulseLink): Seg => {
-    const a = endBox(l.from), b = endBox(l.to)
+    const [f, t] = ends(l)
+    const a = endBox(f), b = endBox(t)
     const lane = laneOf.get(l.id) ?? 0
-    const shift = (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * 9
+    const shift = (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * 10
+    const sh = shapeOf(l)
     let seg: Seg
-    const fromUnz = !!unz && l.from.zone === unz.id, toUnz = !!unz && l.to.zone === unz.id
-    if (fromUnz && b.col > 0) {
+    if (sh === 'unzFrom') {
       // 영역 없는 게스트 → 먼 영역: 카드 오른쪽에서 나와 상자 아래로 돌아 아래쪽으로 들어감
-      const drop = bottom + 30 + lane * 9
-      const p0 = { x: a.x1, y: a.y + shift }, p3 = { x: (b.x0 + b.x1) / 2 + 18, y: b.bottom }
+      const drop = bottom + 30 + lane * 12
+      const p0 = { x: a.x1, y: a.y + shift }, p3 = { x: (b.x0 + b.x1) / 2 + 18 + lane * 8, y: b.bottom }
       seg = { p0, p1: { x: p0.x + 90, y: drop }, p2: { x: p3.x, y: drop }, p3 }
-    } else if (toUnz && a.col >= 0) {
-      const drop = bottom + 30 + lane * 9
-      const p0 = { x: (a.x0 + a.x1) / 2 - 18, y: a.bottom }, p3 = { x: b.x1, y: b.y + shift }
+    } else if (sh === 'unzTo') {
+      const drop = bottom + 30 + lane * 12
+      const p0 = { x: (a.x0 + a.x1) / 2 - 18 - lane * 8, y: a.bottom }, p3 = { x: b.x1, y: b.y + shift }
       seg = { p0, p1: { x: p0.x, y: drop }, p2: { x: p3.x + 90, y: drop }, p3 }
-    } else if (b.col === a.col + 1 || (b.col > a.col && (a.col === -1 || b.col === 1e3) && Math.abs(b.col - a.col) <= 1)) {
+    } else if (sh === 'side') {
       // 옆 칸: 가로로 곧게 (조금 휨)
       const p0 = { x: a.x1, y: a.y + shift }, p3 = { x: b.x0, y: b.y + shift }
       const dx = (p3.x - p0.x) / 2
       seg = { p0, p1: { x: p0.x + dx, y: p0.y }, p2: { x: p3.x - dx, y: p3.y }, p3 }
-    } else if (b.col > a.col) {
-      // 앞쪽으로 건너뜀: 상자 위로 넘어감
-      const lift = TOP - 46 - Math.min(3, b.col - a.col) * 10 - lane * 12
-      const p0 = { x: a.x1 - 16, y: a.top + 6 }, p3 = { x: b.x0 + 16, y: b.top + 6 }
+    } else if (sh === 'over') {
+      // 앞쪽으로 건너뜀: 상자 위로 넘어감 — 멀리 갈수록 높이, 같은 두 열 사이는 칸마다 높이를 달리
+      const lift = Math.min(a.top, b.top) - 40 - Math.min(5, b.col - a.col - 1) * 26 - lane * 16
+      const p0 = { x: attach.get(`${l.id}|0`) ?? a.x1 - 16, y: a.top }, p3 = { x: attach.get(`${l.id}|1`) ?? b.x0 + 16, y: b.top }
       seg = { p0, p1: { x: p0.x, y: lift }, p2: { x: p3.x, y: lift }, p3 }
     } else {
-      // 뒤로 오는 흐름 · 같은 열: 상자 아래로 돌아감
-      const drop = bottom + 30 + Math.min(3, Math.abs(a.col - b.col)) * 10 + lane * 9
-      const p0 = { x: (a.x0 + a.x1) / 2 - 18, y: a.bottom }, p3 = { x: (b.x0 + b.x1) / 2 + 18 + (a.col === b.col ? 36 : 0), y: b.bottom }
+      // 뒤로 오는 흐름(짝 없음) · 같은 열: 상자 아래로 돌아감
+      const drop = bottom + 30 + Math.min(3, Math.abs(a.col - b.col)) * 10 + lane * 12
+      const p0 = { x: (a.x0 + a.x1) / 2 - 18 - lane * 8, y: a.bottom }, p3 = { x: (b.x0 + b.x1) / 2 + 18 + lane * 8 + (a.col === b.col ? 36 : 0), y: b.bottom }
       seg = { p0, p1: { x: p0.x, y: drop }, p2: { x: p3.x, y: drop }, p3 }
     }
-    return seg
+    // 짝이 있는 뒤로 오는 흐름은 그린 길을 거꾸로 (화살표 · 점이 실제 방향으로)
+    return partner.has(l.id) ? { p0: seg.p3, p1: seg.p2, p2: seg.p1, p3: seg.p0 } : seg
   }
   const segs = model.links.map(l => {
-    const r = partner.get(l.id)
-    const dy = (p: Pt) => ({ x: p.x, y: p.y + 7 })
-    const seg: Seg = r ? (s0 => ({ p0: dy(s0.p3), p1: dy(s0.p2), p2: dy(s0.p1), p3: dy(s0.p0) }))(route(r)) : route(l)
+    const seg = route(l)
     const svc = l.services.length > 2 ? labelWords.ports(l.services.length) : `${l.services[0]}${l.services.length > 1 ? ` +${l.services.length - 1}` : ''}`
     const text = svc
     const w = textWidth(text, 11.5) + 22
