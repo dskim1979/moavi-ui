@@ -28,6 +28,8 @@ concurrency:
 
 jobs:
   kit:
+    # 키트 이미지(moavi-kit)는 비공개 저장소에서만 올림 — 공개 moavi-ui 에 같은 태그를 올려도 돌지 않게
+    if: github.repository == 'dskim1979/moavi'
     runs-on: ubuntu-latest
     env:
       VER: ${{ inputs.version || (github.ref_type == 'tag' && github.ref_name || '') }}
