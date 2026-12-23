@@ -38,6 +38,8 @@ export interface MapGroup {
   name: string
   /** 이 그룹이 운영 중인 사이트 — 반대편이 복구 사이트 */
   home: MapSide
+  /** 원래 원본 사이트 (주지 않으면 home) — 장애 전환되면 home 만 반대편으로 바뀜 */
+  source?: MapSide
   vms: MapVm[]
   lastSyncAt: string | null
   /** 상태를 따로 주지 않으면 VM 중 가장 나쁜 상태 */
@@ -58,6 +60,8 @@ export interface MapSite {
   engine: string
   /** 사이트 판 맨 아래 줄 (예: ESXi 3대 · VMFS 데이터스토어) */
   facts: string[]
+  /** 노드(ESXi 호스트) 수 — 모르면 비움 (사이트 그림: 1대면 랙 하나, 2대 이상이면 클러스터) */
+  nodes?: number | null
 }
 
 export interface MapStore {

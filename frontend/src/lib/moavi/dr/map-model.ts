@@ -83,13 +83,13 @@ export function vmwareMapModels(a: {
       if (!rs.length) continue
       rs.forEach(r => grouped.add(r.id))
       groups.push({
-        id: g.id, name: g.name, home: rs.every(r => r.failover) ? 'b' : 'a', vms: rs.map(vmOf),
+        id: g.id, name: g.name, home: rs.every(r => r.failover) ? 'b' : 'a', source: 'a', vms: rs.map(vmOf),
         lastSyncAt: rs.map(r => r.lastSyncAt).filter((x): x is string => !!x).sort()[0] ?? null,
         onOpen: a.onOpenGroup ? () => a.onOpenGroup!(g.id) : undefined,
       })
     }
     const rest = inPair.filter(r => !grouped.has(r.id))
-    if (rest.length) groups.push({ id: '_ungrouped', name: a.ungroupedName, home: 'a', vms: rest.map(vmOf), lastSyncAt: rest.map(r => r.lastSyncAt).filter((x): x is string => !!x).sort()[0] ?? null })
+    if (rest.length) groups.push({ id: '_ungrouped', name: a.ungroupedName, home: 'a', source: 'a', vms: rest.map(vmOf), lastSyncAt: rest.map(r => r.lastSyncAt).filter((x): x is string => !!x).sort()[0] ?? null })
     const s = a.sites.find(x => x.cluster_id === src)
     const t = a.sites.find(x => x.cluster_id === tgt)
     const xcp = inPair.every(r => r.engine === 'xcpng')
@@ -100,6 +100,7 @@ export function vmwareMapModels(a: {
       engine: xcp ? (ko ? 'XAPI 내보내기' : 'XAPI export') : (ko ? 'CBT 읽기 · VDDK' : 'CBT reads · VDDK'),
       facts: xcp ? [hosts ? (ko ? `호스트 ${hosts}대` : `${hosts} hosts`) : 'Citrix XenServer', ko ? '스토리지 저장소' : 'Storage repositories']
         : [ko ? 'vCenter · ESXi' : 'vCenter · ESXi', hosts ? (ko ? `ESXi ${hosts}대` : `${hosts} ESXi hosts`) : null, ko ? 'VMFS 데이터스토어' : 'VMFS datastores', 'VMware Tools'].filter((x): x is string => !!x),
+      nodes: hosts,
     }
     const targetStores = uniqStores(inPair.flatMap(r => (a.map?.stores?.[r.id]?.target ?? [{ name: r.targetStorage, type: '', usedPct: null }])
       .map(x => ({ name: tgtName(x), usedPct: x.usedPct, engine: ENGINE_OF[x.type] ?? null }))))
@@ -108,6 +109,7 @@ export function vmwareMapModels(a: {
       name: t?.name ?? tgt, location: ms[tgt]?.location ?? null, product: 'Proxmox VE', host: ms[tgt]?.host || null,
       engine: ko ? '받는 쪽 · 복구 지점' : 'receiver · recovery points',
       facts: [t?.node_count ? (ko ? `Proxmox VE ${t.node_count}노드` : `Proxmox VE · ${t.node_count} nodes`) : 'Proxmox VE', ko ? `대상 노드 ${nodes.join(', ')}` : `target ${nodes.join(', ')}`, ko ? '네트워크 매핑 · 게스트 에이전트' : 'network map · guest agent'],
+      nodes: t?.node_count ?? null,
     }
     const sourceStores = uniqStores(inPair.flatMap(r => a.map?.stores?.[r.id]?.source ?? []).map(x => ({ name: x.name, usedPct: x.usedPct })))
     const pg = a.groups.filter(g => groups.some(x => x.id === g.id))
@@ -191,6 +193,7 @@ export function pveMapModels(a: {
         engine: jobs.some(j => j.source_cluster === id) && jobs.some(j => j.target_cluster === id) ? (ko ? '보내기 · 받기' : 'send · receive')
           : jobs.some(j => j.source_cluster === id) ? (ko ? `${engines(id)} 증분 보내기` : `${engines(id)} incremental send`) : (ko ? '받는 쪽 · 스냅샷' : 'receiver · snapshots'),
         facts: [s ? (ko ? `노드 ${s.node_count}개` : `${s.node_count} nodes`) : null, s ? (ko ? `VM ${s.vm_count}대` : `${s.vm_count} VMs`) : null, engines(id), ko ? '네트워크 매핑' : 'network map'].filter((x): x is string => !!x),
+        nodes: s?.node_count ?? null,
       }
     }
     // 받는 쪽: 대상 풀 · 노드 (엔진 그림), 보내는 쪽: 엔진 이름
