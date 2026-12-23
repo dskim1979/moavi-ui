@@ -47,7 +47,9 @@ const TEXT = {
 type Text = (typeof TEXT)['ko']
 
 // 그림 크기 — 영역 · VM 줄 수만큼 늘어남 (영역당 기본 6대, +N 을 누르면 그 영역을 펼침)
-const COL = 310
+const COL_WIDE = 310
+/** 영역이 많으면 칸을 좁혀 한 화면에 (글자가 너무 작아지지 않게) */
+const COL_TIGHT = 240
 const BOX_W = 156
 const TOP = 80
 const HEAD = 52
@@ -89,6 +91,7 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
   const rows = (z: PulseZone) => Math.max(1, z.vms.length + (z.more || model.expandable.includes(z.id) ? 1 : 0))
   const rowsMax = Math.max(1, ...regular.map(rows))
   const boxH = HEAD + rowsMax * (VM_H + VM_GAP) + 6
+  const COL = regular.length > 4 ? COL_TIGHT : COL_WIDE
   const leftW = unz ? BOX_W : model.external ? SIDE_W : 0
   const left = leftW ? 20 + leftW + SIDE_GAP : 30
   const externalX = 20 + (leftW - SIDE_W) / 2
@@ -117,10 +120,19 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
     const col = e.zone === unz?.id ? -1 : regular.findIndex(z => z.id === e.zone)
     return { col, x0: x, x1: x + BOX_W, y, top, bottom: top + (zoneH.get(e.zone!) ?? boxH) }
   }
+  // 두 곳 사이를 오가는 흐름(A→B 와 B→A)은 같은 길로 나란히 — 뒤로 오는 쪽이 앞으로 가는 쪽 길을 거꾸로 따라감
+  const endKey = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}:${e.vm ?? ''}`
+  const byEnds = new Map(model.links.map(l => [`${endKey(l.from)}>${endKey(l.to)}`, l]))
+  const partner = new Map<string, PulseLink>()
+  for (const l of model.links) {
+    const r = byEnds.get(`${endKey(l.to)}>${endKey(l.from)}`)
+    if (r && endBox(l.to).col < endBox(l.from).col) partner.set(l.id, r)
+  }
   // 같은 두 열 사이 선이 여럿이면 세로로 조금씩 비킴
   const laneCount = new Map<string, number>()
   const laneOf = new Map<string, number>()
   for (const l of model.links) {
+    if (partner.has(l.id)) continue
     const a = endBox(l.from), b = endBox(l.to)
     const k = `${Math.min(a.col, b.col)}|${Math.max(a.col, b.col)}|${a.y}|${b.y}`
     const i = laneCount.get(k) ?? 0
@@ -135,9 +147,9 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
     ...(model.external ? [{ x: externalX + SIDE_W / 2, y: midY, w: SIDE_W, h: 52 }] : []),
     ...(model.outside ? [{ x: outsideX + 20 + SIDE_W / 2, y: midY, w: SIDE_W, h: 52 }] : []),
   ]
-  const segs = model.links.map(l => {
+  const route = (l: PulseLink): Seg => {
     const a = endBox(l.from), b = endBox(l.to)
-    const lane = laneOf.get(l.id)!
+    const lane = laneOf.get(l.id) ?? 0
     const shift = (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * 9
     let seg: Seg
     const fromUnz = !!unz && l.from.zone === unz.id, toUnz = !!unz && l.to.zone === unz.id
@@ -166,6 +178,12 @@ export function pulseLayout(model: PulseModel, labelWords: { blocked: string; po
       const p0 = { x: (a.x0 + a.x1) / 2 - 18, y: a.bottom }, p3 = { x: (b.x0 + b.x1) / 2 + 18 + (a.col === b.col ? 36 : 0), y: b.bottom }
       seg = { p0, p1: { x: p0.x, y: drop }, p2: { x: p3.x, y: drop }, p3 }
     }
+    return seg
+  }
+  const segs = model.links.map(l => {
+    const r = partner.get(l.id)
+    const dy = (p: Pt) => ({ x: p.x, y: p.y + 7 })
+    const seg: Seg = r ? (s0 => ({ p0: dy(s0.p3), p1: dy(s0.p2), p2: dy(s0.p1), p3: dy(s0.p0) }))(route(r)) : route(l)
     const svc = l.services.length > 2 ? labelWords.ports(l.services.length) : `${l.services[0]}${l.services.length > 1 ? ` +${l.services.length - 1}` : ''}`
     const text = svc
     const w = textWidth(text, 11.5) + 22
@@ -288,7 +306,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation,
   const selLink = selected ? model.links.find(l => l.id === selected) ?? null : null
 
   return (
-    <Box sx={{ flex: 1, display: 'flex', gap: 2, p: 2, flexWrap: { xs: 'wrap', md: 'nowrap' }, minHeight: 0, overflow: 'auto' }} data-testid='flow-pulse'>
+    <Box sx={{ flex: 1, display: 'flex', gap: 2, p: 2, flexWrap: { xs: 'wrap', md: 'nowrap' }, minHeight: 0, overflow: 'auto', height: { md: 'max(560px, calc(100vh - 260px))' }, boxSizing: 'border-box' }} data-testid='flow-pulse'>
       <Box sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
         {/* 머리줄: 판정별 합계 (눌러서 거르기) · 움직임 */}
         <Box sx={{ display: 'flex', alignItems: 'stretch', borderBottom: 1, borderColor: 'divider' }}>
@@ -328,7 +346,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation,
           <IconButton size='small' aria-label={L.zoomOut} onClick={() => zoomBy(0.8)}><i className='ri-subtract-line' /></IconButton>
           <IconButton size='small' aria-label={L.fit} onClick={() => setZoom(null)}><i className='ri-fullscreen-line' /></IconButton>
         </Box>
-        <Box sx={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', overflow: 'auto', p: 2, bgcolor: canvas }}>
+        <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'start', overflow: 'auto', p: 2, bgcolor: canvas }}>
           <svg
             role='img'
             aria-label={L.region}
@@ -336,8 +354,8 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation,
             // 캔버스에 맞춰 채움 (너무 커지지 않게 원래 크기의 1.5배까지)
             data-zoom={zoom ?? 'fit'}
             style={zoom === null
-              ? { width: '100%', maxWidth: lay.width * 1.5, height: 'auto', display: 'block', fontFamily: 'inherit' }
-              : { width: lay.width * zoom, maxWidth: 'none', height: 'auto', display: 'block', fontFamily: 'inherit', flexShrink: 0 }}
+              ? { width: '100%', height: '100%', maxWidth: lay.width * 1.5, maxHeight: (lay.height - lay.minY) * 1.5, display: 'block', margin: 'auto', fontFamily: 'inherit' }
+              : { width: lay.width * zoom, maxWidth: 'none', height: 'auto', display: 'block', margin: 'auto', fontFamily: 'inherit', flexShrink: 0 }}
           >
             <defs>
               {kinds.map(k => (
