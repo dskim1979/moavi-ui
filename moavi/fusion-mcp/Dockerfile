@@ -9,7 +9,7 @@
 #    → installer/docker-compose.yml 의 FUSION_MCP_TAG 기본값, scripts/make-offline-bundle.sh 는 이 파일에서 자동으로 읽음
 
 ARG FUSION_VERSION=v1.2.5-public
-ARG MOAVI_REV=2
+ARG MOAVI_REV=3
 
 FROM golang:1.26-bookworm AS build
 ARG FUSION_VERSION
@@ -24,7 +24,8 @@ ARG FUSION_VERSION
 LABEL org.opencontainers.image.title="moavi-fusion-mcp" \
       org.opencontainers.image.description="Pure Storage Fusion MCP Server ${FUSION_VERSION} for MOAVI" \
       org.opencontainers.image.licenses="Apache-2.0"
-RUN apk add --no-cache ca-certificates
+# MOAVI_REV 3: 기본 이미지 패키지를 모두 올림 (busybox 등 수정판이 나온 취약점, 보안기능 확인서 9.2.1)
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 COPY --from=build /out/fusion-mcp-server /usr/local/bin/fusion-mcp-server
 COPY --from=build /src/LICENSE /src/NOTICE /licenses/fusion-mcp-server/
 COPY entrypoint.sh /usr/local/bin/moavi-fusion-entrypoint

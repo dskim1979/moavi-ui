@@ -35,6 +35,8 @@ export interface AuditRouteSpec {
    * as a "create".
    */
   readOnlyActions?: readonly string[]
+  /** MOAVI: the whole route only reads (a POST because it takes an upload): a row, but no change poke */
+  readOnly?: boolean
 }
 
 // Loose on purpose: routes take NextRequest, a required ctx, and a few return synchronously.
@@ -95,7 +97,7 @@ export function withAudit<H extends RouteHandler>(spec: AuditRouteSpec, handler:
       if (typeof bodyAction === "string" && spec.readOnlyActions?.includes(bodyAction)) return res
 
       // MOAVI: what changed through MOAVI goes to the change journal now (lib/changes/poke.ts)
-      if (res.status >= 200 && res.status < 300 && req.method !== "GET") {
+      if (res.status >= 200 && res.status < 300 && req.method !== "GET" && !spec.readOnly) {
         try {
           await pokeChanges(new URL(req.url).pathname, captured.params, spec.category)
         } catch (e) {

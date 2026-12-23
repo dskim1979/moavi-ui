@@ -6,6 +6,8 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
 
+import { noteCryptoFailure } from '@/lib/moavi/keys/cryptoFailure'
+
 export const BACKUP_FORMAT = 'proxcenter-config-backup'
 export const BACKUP_FORMAT_VERSION = 1
 export const MIN_PASSPHRASE_LENGTH = 12
@@ -98,7 +100,9 @@ export async function openBackup<T = unknown>(raw: string, passphrase: string): 
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'base64'))
     decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'))
     plain = Buffer.concat([decipher.update(Buffer.from(envelope.data, 'base64')), decipher.final()])
-  } catch {
+  } catch (e) {
+    // MOAVI: 암호 연산 실패로 감사 기록 (연산 유형 backup_decrypt, 암호 값은 넣지 않음) — 보안기능 확인서 7.1.1
+    noteCryptoFailure('backup_decrypt', e)
     // GCM cannot tell a wrong key from a tampered file; the passphrase is by
     // far the likelier cause.
     throw new EnvelopeError('wrong-passphrase')

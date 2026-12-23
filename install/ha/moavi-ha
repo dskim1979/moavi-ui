@@ -138,10 +138,32 @@ EOF
   fi
 }
 
-allow_replication() { # pg_hba: 상대 서버에서 오는 복제 연결만, TLS 로만 허용 (예전 평문 줄은 지움)
-  local line="hostssl replication $REPL_USER $PEER/32 scram-sha-256"
-  docker exec "$PG_CONTAINER" sh -c "sed -i '/^host replication $REPL_USER /d' \"\$PGDATA/pg_hba.conf\"; grep -qxF '$line' \"\$PGDATA/pg_hba.conf\" || echo '$line' >> \"\$PGDATA/pg_hba.conf\""
-  psql_q "SELECT pg_reload_conf()" >/dev/null
+# pg_hba 접속 규칙 — 국가용 여부와 상관없이 늘 (보안기능 확인서 3.1.1)
+#  일반 DB 접속은 도커 내부망(samenet: 컨테이너가 붙은 망 = 화면 · 엔진 컨테이너)에서만
+#  바깥(5432 공개)에서는 두 서버 사이의 TLS 복제만 — 이 서버와 상대 서버 IP 둘 다 적어 두어, 전환 · 재동기화로
+#  pg_hba 가 상대에게 복사돼도 그대로 맞음. 이미지 기본 줄 'host all all all' 과 예전 평문 복제 줄은 지움
+#  같은 내용이면 손대지 않음 (감시 타이머가 10초마다 불러도 됨 — 바뀐 때만 설정 다시 읽기)
+allow_replication() {
+  local repl="" ip out
+  for ip in $LOCAL_IP $PEER; do
+    [ -n "$ip" ] && repl="${repl}hostssl replication $REPL_USER $ip/32 scram-sha-256
+"
+  done
+  out=$(docker exec -e HBA_REPL="$repl" -e HBA_USER="$REPL_USER" "$PG_CONTAINER" sh -c '
+    f="$PGDATA/pg_hba.conf"
+    [ -f "$f" ] || exit 0
+    before=$(cksum < "$f")
+    grep -vE "^host(ssl|nossl)?[[:space:]]+all[[:space:]]+all[[:space:]]+(all|samenet|0\.0\.0\.0/0|::/0|::0/0)[[:space:]]" "$f" \
+      | grep -vE "^host(ssl|nossl)?[[:space:]]+replication[[:space:]]+$HBA_USER[[:space:]]" > "$f.moavi" || true
+    printf "%s\n" "host all all samenet scram-sha-256" >> "$f.moavi"
+    printf "%s" "$HBA_REPL" >> "$f.moavi"
+    cat "$f.moavi" > "$f" && rm -f "$f.moavi"
+    [ "$(cksum < "$f")" = "$before" ] || echo changed
+  ' 2>/dev/null || true)
+  if [ "$out" = changed ]; then
+    psql_q "SELECT pg_reload_conf()" >/dev/null
+    log "DB 접속 규칙을 맞춤 — 일반 접속은 내부망만, 바깥은 TLS 복제만"
+  fi
 }
 
 write_keepalived() { # $1 = 우선순위 (주 150, 대기 100)
@@ -288,6 +310,7 @@ base_backup_from_peer() {
   compose up -d postgres >/dev/null
   wait_pg 120 || die "받은 DB 로 PostgreSQL 이 뜨지 않았습니다"
   in_recovery || die "받은 DB 가 복제본(대기) 상태가 아닙니다"
+  allow_replication   # 받은 pg_hba 는 상대 것 — 이 서버 기준으로 다시 맞춤
   rm -f "$STATE_DIR/needs_rejoin" "$STATE_DIR/rejoin_since"
   log "대기 서버로 다시 맞춤 완료 (주 서버 $PEER)"
 }
@@ -439,6 +462,7 @@ become_master() {
     local i
     for i in $(seq 1 60); do in_recovery || break; sleep 1; done
     in_recovery && { log "DB 승격이 끝나지 않았습니다"; return 0; }
+    allow_replication
     ensure_tables
     compose up -d >/dev/null
     event failover "$(hostname) ($LOCAL_IP) 이(가) 주 서버가 됨 — DB 승격, MOAVI 시작, 가상 IP ${VIP%/*} 가져옴"
@@ -484,6 +508,7 @@ cmd_watch() {
   fi
 
   pg_running || exit 0
+  allow_replication   # 이미 구성된 이중화 · 업그레이드 뒤에도 접속 규칙을 늘 맞춤
   if in_recovery; then
     # 2) 대기 서버: 화면이 '대기 서버 다시 맞추기'를 요청했으면 (요청 표는 복제로 여기에도 옴)
     local req last

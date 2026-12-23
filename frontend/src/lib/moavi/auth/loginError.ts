@@ -3,12 +3,9 @@
 //  주소창의 ?error= 에 아무 글이나 넣어 로그인 화면에 띄우는 것도 막음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/auth/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-const KNOWN: Record<string, string> = {
-  OidcLinkRefused: "auth.oidcLinkRefused",
-  OidcGroupRequired: "auth.oidcGroupRequired",
-  OidcEmailMissing: "auth.oidcEmailMissing",
-  AccessDenied: "auth.accessDenied",
-}
+// SSO 거절(연결 불가 · 허용 그룹 아님 · 이메일 없음 · 계정 꺼짐)도 따로 알리지 않음 — 보안기능 확인서 1.5.2
+//  까닭은 감사 로그(login_failed)에만. 따로 보일 코드가 생기면 여기에 (계정과 상관없는 것만)
+const KNOWN: Record<string, string> = {}
 
 /** 받은 오류 → 화면 문구의 키 */
 export function loginErrorKey(raw: string | null | undefined): string {

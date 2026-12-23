@@ -59,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 1. **서명 확인** — GitHub 릴리스의 서명된 릴리스 목록(`moavi-release.txt`·`.sig`·`.crt`)을 받아 (주)매커스시스템즈 루트 인증서로 확인하고, 설치 파일·이미지가 목록과 같은지 봅니다. 다르면 아무것도 바꾸지 않고 멈춥니다.
 2. **백업** — 설정·이미지·DB·볼륨을 `/opt/moavi/backups/upgrade-<시각>/` 에 저장합니다 (최근 2세트 보관, root 만 읽기).
-3. **교체·기동 확인** — 새 이미지로 바꾸고 정상 기동을 확인합니다.
+3. **교체·기동 확인** — 새 이미지로 바꾸고 정상 기동을 확인합니다. DB(postgres)·PDF 변환처럼 MOAVI 버전과 따로 가는 컨테이너도, 쓰는 이미지가 릴리스 이미지와 다르면 모두 새로 만듭니다.
 4. 도중에 실패하면 **자동으로 이전 버전으로 되돌리고**, 결과를 설치 로그와 감사 로그에 남깁니다.
 예전 버전의 `moavi-orchestrator` 컨테이너는 업그레이드 때 지워지고 `moavi-engine` 으로 바뀝니다 (데이터 볼륨은 유지).
 
@@ -175,6 +175,7 @@ sudo moavi-ha setup-standby --bundle /root/moavi-ha-join.tar
 ```
 
 - 두 서버 사이 DB 복제는 TLS(1.2 이상)로 암호화되고, 대기 서버는 주 서버 인증서를 확인(verify-full)합니다. 인증서는 구성 때 이 두 서버 전용으로 만들어집니다 (`/opt/moavi/ha-tls`)
+- 두 서버의 5432 포트는 상대 서버의 TLS 복제 접속만 받고, 일반 DB 접속은 서버 안 컨테이너 내부망에서만 받습니다 (pg_hba `host all all samenet`). 이미 구성된 이중화도 업그레이드로 새 `moavi-ha` 가 설치되면 감시 타이머가 10초 안에 같은 규칙으로 맞추고, 전환·다시 맞추기 뒤에도 유지합니다
 - 예전 버전으로 구성한 이중화(복제가 암호화되지 않음)는 `sudo moavi-ha uninstall` 뒤 다시 구성하세요
 - 그 뒤 화면 주소·Proxmox 의 sFlow 수집 주소는 가상 IP 로 바꾸세요
 - 상태·수동 전환·대기 서버 다시 맞추기: 화면의 **설정 > 플랫폼 > 관리 서버 이중화**, 또는 `sudo moavi-ha status | switchover | rejoin`

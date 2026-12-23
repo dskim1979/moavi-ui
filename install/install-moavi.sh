@@ -1162,6 +1162,26 @@ load_images_offline() {
 # ============================================
 # 6. 기동
 # ============================================
+# 이미지가 바뀐 서비스는 컨테이너를 반드시 새로 만듦 (보안기능 확인서 9.2.1)
+#  compose 는 의존 서비스(postgres 등)나 이름만 다시 붙인 이미지를 그대로 두는 경우가 있어, 업그레이드 뒤에도
+#  옛 이미지로 도는 컨테이너가 남았음 → 서비스마다 '쓰는 이미지 ID' 와 '그 이름의 이미지 ID' 를 비교해 다르면 다시 만듦
+recreate_stale_containers() {
+    local svc cid img want got stale=""
+    for svc in $(docker compose config --services 2>/dev/null); do
+        cid=$(docker compose ps -a -q "$svc" 2>/dev/null | head -1)
+        [ -n "$cid" ] || continue
+        img=$(docker inspect -f '{{.Config.Image}}' "$cid" 2>/dev/null) || continue
+        want=$(docker image inspect -f '{{.Id}}' "$img" 2>/dev/null) || continue
+        got=$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null)
+        [ "$got" = "$want" ] || stale="$stale $svc"
+    done
+    [ -n "$stale" ] || return 0
+    log_info "새 이미지로 다시 만듦:$stale"
+    # shellcheck disable=SC2086  # stale 은 서비스 이름 목록
+    docker compose up -d --no-deps --force-recreate --pull never $stale >> "$LOG_FILE" 2>&1 \
+        || log_error "컨테이너를 새 이미지로 다시 만들지 못했습니다 (로그: $LOG_FILE)"
+}
+
 start_and_wait() {
     step 6 "MOAVI 기동"
     cd "$INSTALL_DIR"
@@ -1185,6 +1205,7 @@ start_and_wait() {
         done
         docker compose up -d --remove-orphans $pull_opt >> "$LOG_FILE" 2>&1 || log_error "컨테이너 기동 실패 (로그: $LOG_FILE)"
     fi
+    recreate_stale_containers
     log_success "컨테이너 기동"
 
     # 첫 기동은 DB 초기화로 몇 분 걸릴 수 있음 (느린 서버·격리망) → 각 단계 최대 5분 기다림

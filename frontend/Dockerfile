@@ -111,8 +111,10 @@ WORKDIR /app
 # PACKAGES_REFRESH (the UTC day, passed by the CI) is only there to change
 # the cache key: a layer restored from the build cache would otherwise keep
 # the packages of the day it was first built, whatever Alpine fixed since.
+# MOAVI: 몇 개만 고르지 않고 기본 이미지의 패키지를 모두 올림 — busybox(CVE-2026-124747, 1.38.0-r12) 처럼
+#  빠뜨린 것이 남지 않게 (보안기능 확인서 9.2.1)
 ARG PACKAGES_REFRESH
-RUN apk upgrade --no-cache libssl3 libcrypto3 zlib
+RUN apk upgrade --no-cache
 
 # Remove npm/npx from the runtime image. The app never invokes them at
 # run time (docker-entrypoint.sh runs the Prisma CLI via `node

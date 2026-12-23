@@ -16,6 +16,10 @@ export type OidcLinkRefusal =
   | "no_email"
   // MOAVI: the account belongs to no tenant.
   | "no_tenant"
+  // MOAVI: the account is disabled (보안기능 확인서 1.5.2 — 화면은 공통 문구, 까닭은 감사 기록에만)
+  | "account_disabled"
+  // MOAVI: removed from the tenant and no group mapping grants it back
+  | "not_tenant_member"
 
 /** Error code put in /login?error= when a sign-in is refused here. */
 export const OIDC_LINK_REFUSED = "OidcLinkRefused"

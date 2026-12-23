@@ -644,7 +644,10 @@ export const authOptions: NextAuthOptions = {
         let justProvisioned = false
 
         if (existing) {
-          if (!existing.enabled) return false
+          if (!existing.enabled) {
+            await auditOidcLinkRefusal(email, "account_disabled", PROVIDER_CONNECTION_ID) // MOAVI: 이유는 감사 기록에만 (1.5.2)
+            return false
+          }
 
           // Found by e-mail only: binding this identity to the account is a decision, not a given.
           if (matchedByEmail) {

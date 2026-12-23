@@ -12,7 +12,7 @@ on:
     branches: [main, moavi/next]
     tags: ["v*", "moavi-v*"]      # 태그는 paths 와 관계없이 항상 빌드
     # 이미지에 들어가는 것이 바뀔 때만 (설치 파일·문서만 바꾸면 빌드하지 않음)
-    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
+    paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", "install/docker-compose.yml", ".github/workflows/moavi-images.yml"]
   pull_request:
     paths: ["frontend/**", "weasyprint/**", "moavi/fusion-mcp/**", ".github/workflows/moavi-images.yml"]
   workflow_dispatch:
@@ -111,7 +111,7 @@ jobs:
           $T image --quiet --severity HIGH,CRITICAL --format table --output /out/vuln-${{ matrix.name }}.txt "$REF"
           {
             echo "### ${{ matrix.name }} 취약점 (HIGH·CRITICAL)"
-            jq -r '[.Results[]?.Vulnerabilities[]?.Severity] | group_by(.) | map("- \(.[0]): \(length)건") | if length == 0 then ["- 없음"] else . end | .[]' "scan/vuln-${{ matrix.name }}.json"
+            jq -r '[.Results[]?.Vulnerabilities[]? | "\(.Severity)\(if (.FixedVersion // "") != "" then " 수정판 있음" else "" end)"] | group_by(.) | map("- \(.[0]): \(length)건") | if length == 0 then ["- 없음"] else . end | .[]' "scan/vuln-${{ matrix.name }}.json"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push == 'true')
@@ -155,6 +155,53 @@ jobs:
             org.opencontainers.image.title=moavi-pure-mcp
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  # MOAVI 가 그대로 쓰는 외부 이미지(postgres · nginx)와 moavi-pure-mcp 도 같은 방식으로 검사해 결과를 남김
+  #  (보안기능 확인서 9.2.1 — 설치되는 이미지 6개 모두의 검사 결과). 이미지 이름은 설치 compose 에서 읽음
+  scan-others:
+    needs: pure-mcp
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [postgres, nginx, moavi-pure-mcp]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: SBOM·취약점 검사
+        continue-on-error: true
+        run: |
+          set -e
+          case "${{ matrix.name }}" in
+            postgres) REF=$(sed -n 's/^ *image: *\(postgres:[^ #]*\).*/\1/p' install/docker-compose.yml | head -1) ;;
+            nginx)    REF=$(sed -n 's/^ *image: *\(nginx:[^ #]*\).*/\1/p' install/install-moavi.sh | head -1) ;;
+            moavi-pure-mcp)
+              F=$(sed -n 's/^ARG FUSION_VERSION=v\{0,1\}\([0-9.]*\).*/\1/p' moavi/fusion-mcp/Dockerfile | head -1)
+              R=$(sed -n 's/^ARG MOAVI_REV=\([0-9]*\).*/\1/p' moavi/fusion-mcp/Dockerfile | head -1)
+              REF="$REGISTRY/moavi-pure-mcp:$F-$R" ;;
+          esac
+          [ -n "$REF" ] || { echo "이미지 이름을 읽지 못했습니다"; exit 1; }
+          docker pull -q "$REF" > /dev/null
+          mkdir -p scan
+          T="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v $PWD/scan:/out -v trivy-cache:/root/.cache aquasec/trivy:latest"
+          $T image --quiet --format cyclonedx --output /out/sbom-${{ matrix.name }}.cdx.json "$REF"
+          $T image --quiet --severity HIGH,CRITICAL --format json --output /out/vuln-${{ matrix.name }}.json "$REF"
+          $T image --quiet --severity HIGH,CRITICAL --format table --output /out/vuln-${{ matrix.name }}.txt "$REF"
+          {
+            echo "### ${{ matrix.name }} ($REF) 취약점 (HIGH·CRITICAL)"
+            jq -r '[.Results[]?.Vulnerabilities[]? | "\(.Severity)\(if (.FixedVersion // "") != "" then " 수정판 있음" else "" end)"] | group_by(.) | map("- \(.[0]): \(length)건") | if length == 0 then ["- 없음"] else . end | .[]' "scan/vuln-${{ matrix.name }}.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: scan-${{ matrix.name }}
+          path: scan/
+          retention-days: 90
 
   # 정식 태그(v*) 이미지가 올라가면 릴리스 서명을 바로 요청 — GitHub 예약 실행은 몇 시간씩 늦어
   #  번들러(.207)가 '서명 대기'로 번들을 못 만드는 일을 막음. 예약 서명(moavi-backend)은 그대로 둠
