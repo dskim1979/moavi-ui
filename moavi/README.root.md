@@ -23,8 +23,10 @@
 별도 클라이언트나 에이전트 설치 없이 여러 사이트·클러스터의 노드, 가상머신(VM), 컨테이너(LXC), 스토리지,
 네트워크, 백업, GPU 를 하나의 화면에서 다룹니다. VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 도 같은 인벤토리에서 관리하고,
 Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으로 씁니다.
+**VMware → Proxmox DR**(사이트 복구 메뉴)로 VMware VM 을 그대로 운영하면서 Proxmox 에 복제하고, 테스트 VM·예약 DR 훈련·운영으로 전환까지 할 수 있습니다.
 
 - 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
+- 이 저장소의 MOAVI 1.1.x 는 **공공 조달용**입니다 (GS 인증 시험 중, 인증 취득 전).
 
 ## ProxCenter 기반 (Based on ProxCenter)
 
@@ -38,7 +40,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 바탕 기능 | 다중 클러스터 인벤토리, 대시보드, 콘솔, 스토리지·Ceph, PBS 관리, 네트워크 토폴로지, 방화벽 규칙, 2단계 인증·로그인 잠금 |
 | 엔진이 있어야 동작하는 기능의 화면 | DRS·호스트 비우기, GPU 관리, 사이트 복구, 마이크로세그멘테이션, sFlow 트래픽 분석, 방화벽 로그 전달, 경보·통지, 변경 추적, 롤링 업데이트, 백업 복원 훈련, 보고서, AI 도우미, LDAP 로그인 |
 
-위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. MOAVI 는 원제작자의 비공개 백엔드(orchestrator)를 쓰지 않고, 매커스 엔진(`moavi-engine`, 상용 라이선스)이 그 자리에서 처리합니다.
+위 두 번째 줄의 기능은 ProxCenter 에도 있습니다. 이 저장소의 MOAVI 1.1.x(공공 조달용, GS 인증 시험 버전)에서는 이 기능을 매커스 엔진(`moavi-engine`, 상용 라이선스)이 처리하며, ProxCenter 의 비공개 백엔드(orchestrator)는 들어 있지 않습니다.
 
 **매커스가 고치거나 늘린 것**
 
@@ -48,7 +50,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 같은 인벤토리에서 — 호스트·VM 사용량, 전원·스냅샷, vCenter 경보, 이관·복제 현황 |
 | GPU | vGPU 호스트 준비(점검·자동 설정) |
 | 스토리지·백업 | SAN 공유 스토리지 마법사, 노드 디스크 수명·SMART 감시, 백업 콘솔 |
-| 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인 |
+| 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인, **국가용 모드**(암호화되지 않은 통신·확인 안 한 인증서·약한 암호를 모두 막음) |
 | 관리 서버 이중화 | 2대 액티브-스탠바이 구성 — DB 실시간 복제·가상 IP·자동 전환 |
 | 설치 | HTTPS 프록시까지 구성하는 한 줄 설치, 격리망(오프라인) 설치 묶음 |
 | 라이선스 | 인터넷 없이 활성화하는 오프라인 라이선스 |
@@ -60,7 +62,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등), UPS(SNMP), VM 상태 점검(예기치 않은 종료 감지) |
 | 한국형 보고서 | 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀 내려받기 |
 | 사이징 보고서 | VM·노드 1분 단위 실측(IOPS 5분), 최대 부하 시점과 원인 VM, 필요한 CPU·메모리·노드 수(N+1) |
-| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 테스트 VM·예약 DR 훈련·운영으로 전환 |
+| Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만). **VMware → Proxmox DR** 은 테스트 VM·예약 DR 훈련·운영으로 전환까지 (VMware 원본만) |
 | AI·외부 연동 | MOAVI MCP 서버, 외부 MCP 연동, AI 정기 점검, Pure Storage(FlashArray·FlashBlade) 연동 |
 | 운영 편의 | 지원 번들, 사이드바 메뉴 숨김 |
 | 라이선스 | 30일 평가판, 커뮤니티·스탠다드·엔터프라이즈 판 |
@@ -91,7 +93,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | **자원 분석 · 사이징 보고서** | 1분 단위 실측으로 평균에 묻히는 최대 부하까지 — 언제 가장 바빴는지, 그때 부하를 만든 VM, 평균·중앙값·p95·최대 비교, 필요한 CPU·메모리·노드 수(N+1)를 판단 지표와 함께. 한글·PDF·워드·엑셀 |
 | 보호 | **백업 콘솔**(PBS 대시보드·데이터 절감률·정책·복제·테이프·데이터스토어·복원 지점), 사이트 복구(Ceph 클러스터 간 복제) |
 | **관리 서버 이중화** | MOAVI 관리 서버 2대 액티브-스탠바이 — 대기 서버 1대와 가상 IP 1개, DB 실시간 복제, 주 서버가 멈추면 약 1분 안에 자동 전환 |
-| 보안·권한 | 역할 기반 접근제어(RBAC), SSO(OIDC), **감사 로그**(성공뿐 아니라 거절·실패한 요청까지), **보안 정책**(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, 관리 접속 HTTPS 기본 적용, 저장하는 접속 정보·토큰 암호화와 키 교체, **업데이트 서명 확인**(설치·업그레이드 때 이미지·설치 파일 위변조 확인) |
+| 보안·권한 | 역할 기반 접근제어(RBAC), SSO(OIDC), **감사 로그**(성공뿐 아니라 거절·실패한 요청까지), **보안 정책**(비밀번호·세션 시간 제한·로그인 잠금·2단계 인증), 로그인 유지 선택·미사용 자동 로그아웃, 관리 접속 HTTPS 기본 적용, 저장하는 접속 정보·토큰 암호화와 키 교체, **업데이트 서명 확인**(설치·업그레이드 때 이미지·설치 파일 위변조 확인), **[국가용 모드](moavi/docs/manual/security.md#national-mode)**(암호화되지 않은 통신·관리자가 확인하지 않은 서버 인증서·약한 암호를 모두 막음, 켜기 전 막히는 항목 점검, 끄기는 서버에서만, 감사 기록) |
 | 운영 편의 | 사이드바 메뉴 숨김(관리 키), 정보 창의 릴리스 이력·업데이트 알림 |
 | 판(에디션) | Community(무료) · Standard · Enterprise — 판마다 쓸 수 있는 기능은 아래 [판(에디션) 비교](#판에디션-비교) |
 
@@ -155,7 +157,7 @@ MOAVI 에는 세 가지 판이 있습니다. Community 는 무료이고, Standar
 | `moavi-proxy` | TLS 종료(nginx). 밖으로 열리는 포트는 443 하나 (80 은 443 으로 전환) |
 | `moavi-frontend` (이미지 `moavi-ui`) | 웹 화면 + API — 로그인·권한 확인, AI 운영 도우미 화면, MCP 연동, 하드웨어(BMC)·VM 상태 감시(스케줄러), 보안 정책·세션. 유료 기능은 엔진에 요청 |
 | `moavi-postgres` | 설정·이력 DB |
-| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, 자원 사용 1분 수집·사이징 집계, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 설치 코드로 설치한 모든 판에 들어감 (코드 없이 설치한 Community 에는 없음) — 예전 `moavi-orchestrator` 자리 |
+| `moavi-engine` | MOAVI 엔진 (매커스 비공개) — 라이선스 판정(30일 평가판 → 라이선스 없으면 커뮤니티 기능)과 유료 기능, 자원 사용 1분 수집·사이징 집계, sFlow 수집(6343/udp)·방화벽 로그 전달기 수신(6344/tcp). 설치 코드로 설치한 모든 판에 들어감 (코드 없이 설치한 Community 에는 없음) |
 | `moavi-weasyprint` (이미지 `moavi-pdf`) | PDF 보고서 변환 (나눔 글꼴 포함) |
 | `moavi-fusion-mcp` (이미지 `moavi-pure-mcp`) | Pure Storage MCP (FlashArray·FlashBlade). 내부망 전용, 어레이를 등록하기 전에는 대기 |
 
@@ -256,6 +258,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 - 설치 코드는 **한 번만** 쓸 수 있고 사용 기한이 있습니다. 설치 중 실패하면 30분 안에 같은 명령을 다시 실행해 이어서 받을 수 있으며, 서버에는 코드·토큰이 남지 않습니다.
 - 서버에서 `https://partner.makussystems.co.kr`(MOAVI 포털)과 `ghcr.io` 에 접속할 수 있어야 합니다. 프록시 환경은 `sudo -E` 로 실행합니다.
 - 기본은 HTTPS(자체 서명 인증서)이고 HTTP(80) 는 HTTPS 로 넘어갑니다. HTTP 로만 운영하는 선택지는 없습니다.
+- **국가용 모드로 설치**: 설치 명령에 `--national` 을 붙이면 국가용 모드를 켠 채로 설치합니다 (암호화되지 않은 통신·확인 안 한 인증서·약한 암호를 모두 막음). 붙이지 않으면 꺼진 채로 설치되고, 나중에 **설정 > 보안 정책 > 국가용 모드**에서 켤 수 있습니다. 업그레이드해도 지금 상태가 유지되며, 끄기는 MOAVI 서버에서 `sudo moavi-keys national off` 로만 합니다 ([보안 매뉴얼](moavi/docs/manual/security.md#national-mode)).
 - 자세히: [설치 안내](install/README.md) (업그레이드·되돌리기·제거) · [설치 요구 사항 · 방화벽 포트](moavi/docs/requirements.md)
 
 | 이미지 (ghcr.io/dskim1979) | 내용 | 소스 |
@@ -278,7 +281,7 @@ npx vitest run            # 테스트
 ```
 
 - `frontend/` 에는 MOAVI 변경이 이미 적용되어 있습니다. ProxCenter 새 버전을 받아 다시 만들 때는 `python3 moavi/scripts/rebrand-moavi.py` 로 MOAVI 변경을 적용합니다.
-- `main` push 시 `:latest`, `v*` 태그(예: `v1.2.0`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
+- `main` push 시 `:latest`, `v*` 태그(예: `v1.1.0`) push 시 그 버전 이미지가 빌드됩니다. 같은 태그로 GitHub 릴리스를 만들면 설치된 화면에 업데이트 알림이 뜹니다 (`.github/workflows/moavi-images.yml`).
 - 유료 기능은 엔진(`ORCHESTRATOR_URL`)이 있어야 동작합니다. 엔진 없이 띄우면 커뮤니티 기능만 동작합니다.
 
 ## 문서
@@ -304,7 +307,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-12 | GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
+| **1.1.0** | 2026-12 | 공공 조달용, GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, 국가용 모드, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 화면 기반 ProxCenter v1.5.1(AGPL-3.0) 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 
 ## 라이선스 및 고지
 
