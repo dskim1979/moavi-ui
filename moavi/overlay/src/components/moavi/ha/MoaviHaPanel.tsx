@@ -1,8 +1,9 @@
 'use client'
 
 // MOAVI 관리 서버 이중화 (2대 액티브-스탠바이) — 설정 > 플랫폼 > '관리 서버 이중화' 탭
-//  구성 전: 무엇이 필요한지와 서버에서 칠 명령 (install/ha/moavi-ha)
-//  구성 뒤: 보호 상태 · 가상 IP · DB 복제 지연 · 증인 · 두 서버 · 수동 전환 · 대기 서버 다시 맞추기 · 기록
+//  구성 전: 화면에서 구성(MoaviHaSetup — 등록 코드 · Proxmox 에 대기 서버 VM 만들기 · 이 서버를 대기 서버로) + 셸 명령 안내 (install/ha/moavi-ha)
+//  구성 뒤: 보호 상태 · 가상 IP · DB 복제 지연 · 증인 · 두 서버 · 수동 전환 · 대기 서버 다시 맞추기 · 새 등록 코드 · 해제 · 기록
+//  화면 구성 작업의 진행은 MoaviHaJob (구성 중 화면이 끊겨도 다시 붙으면 이어서)
 //  자료: GET/POST /api/v1/moavi/ha (서버 도구가 DB 에 남긴 상태·기록, pg_stat_replication)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ha/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -14,6 +15,9 @@ import { useLocale } from 'next-intl'
 
 import { useToast } from '@/contexts/ToastContext'
 
+import MoaviHaJob, { MoaviHaEnrollLine, type HaEnroll, type HaJob } from './MoaviHaJob'
+import MoaviHaSetup, { postHa } from './MoaviHaSetup'
+
 type Ha = {
   configured: boolean
   licensed: boolean
@@ -21,6 +25,9 @@ type Ha = {
   standby?: Array<{ client: string; state: string; syncState: string; replayLagSec: number | null; lagBytes: number | null; since: string }>
   events?: Array<{ id: number; at: string; node: string; kind: string; message: string }>
   requests?: Array<{ id: number; at: string; action: string; by: string; state: string; doneAt: string | null; result: string | null }>
+  agent?: { node: string; version: string; role: string; seenAt: string; alive: boolean } | null
+  job?: HaJob | null
+  enroll?: HaEnroll | null
 }
 
 const URL_ = '/api/v1/moavi/ha'
@@ -41,7 +48,12 @@ const TXT = {
     after: '그 뒤 사용자·Proxmox·sFlow 는 가상 IP 로 접속하도록 바꾸세요. 증인은 기본 게이트웨이가 자동으로 쓰입니다 (--witness 로 바꿀 수 있음).',
     load: '부하: DB 복제는 평소 초당 수십 KB, 처음 연결 때 DB 전체를 한 번 복사. 대기 서버는 평소 CPU 몇 %·메모리 1 GB 안쪽 (전환 대비 주 서버와 같은 사양 권장).',
     req: { pending: '대기', running: '처리 중', done: '완료', failed: '실패' } as Record<string, string>,
-    act: { switchover: '수동 전환', resync: '다시 맞추기' } as Record<string, string>,
+    act: { switchover: '수동 전환', resync: '다시 맞추기', detach: '대기 서버 빼기' } as Record<string, string>,
+    shell: '셸 명령으로 구성 (화면 대신)', noAgent: '이 서버의 이중화 도구가 화면 구성을 받지 않습니다 (이전 버전) — 이 버전으로 업그레이드하면 화면에서 구성할 수 있습니다. 지금은 아래 셸 명령으로 구성하세요.',
+    reconnecting: '서버에 다시 연결하는 중… (구성 중이면 DB·화면이 잠시 다시 켜짐)',
+    reissue: '새 등록 코드', uninstall: '이중화 해제',
+    riTitle: '새 등록 코드', riText: '대기 서버가 아직 붙지 않았을 때 씁니다. 복제 인증서·계정을 새로 만들기 위해 이 서버의 이중화 구성을 다시 하며, DB·화면이 잠시(약 25초) 다시 켜집니다. 앞의 코드는 쓸 수 없게 됩니다.',
+    unTitle: '이중화 해제', unText: '대기 서버가 먼저 빠집니다 (keepalived 를 멈춰 주인이 되지 않게 한 뒤 MOAVI 를 끔 — DB 복사본은 그 서버에 남음). 빠진 것을 DB 복제 연결로 확인한 뒤에만 이 서버의 이중화를 해제하고 단독으로 동작합니다. 대기 서버가 응답하지 않으면 아무것도 바꾸지 않습니다. 가상 IP 가 없어지므로 사용자·Proxmox·sFlow 접속 주소를 이 서버 IP 로 바꾸세요.',
   },
   en: {
     title: 'Management server high availability', sub: 'Two servers, active-standby — if the primary stops, the standby promotes the database, starts MOAVI and takes the virtual IP (about a minute)',
@@ -58,7 +70,12 @@ const TXT = {
     after: 'Then point users, Proxmox and sFlow at the virtual IP. The default gateway is used as the witness (change it with --witness).',
     load: 'Load: replication is usually tens of KB/s, plus one full copy of the database when the standby joins. The standby uses a few % CPU and under 1 GB RAM (same size as the primary recommended for failover).',
     req: { pending: 'pending', running: 'running', done: 'done', failed: 'failed' } as Record<string, string>,
-    act: { switchover: 'Switchover', resync: 'Resync' } as Record<string, string>,
+    act: { switchover: 'Switchover', resync: 'Resync', detach: 'Detach standby' } as Record<string, string>,
+    shell: 'Set up from the shell (instead of the UI)', noAgent: 'This server\'s HA tool does not take setup from the UI (older version) — upgrade to this version to set up here. For now use the shell commands below.',
+    reconnecting: 'Reconnecting to the server… (during setup the database and UI restart briefly)',
+    reissue: 'New enrollment code', uninstall: 'Remove HA',
+    riTitle: 'New enrollment code', riText: 'Use it while no standby has joined yet. This server\'s HA setup is redone to issue new replication certificates and credentials; the database and UI restart briefly (about 25 s). The previous code stops working.',
+    unTitle: 'Remove high availability', unText: 'The standby leaves first (keepalived stops so it can never take over, then MOAVI stops there — its database copy stays on that server). Only after the replication connection confirms it left does this server drop HA and run alone. Nothing changes if the standby does not answer. The virtual IP goes away: point users, Proxmox and sFlow at this server\'s IP.',
   },
 }
 
@@ -87,14 +104,23 @@ export default function MoaviHaPanel() {
   const ko = useLocale() !== 'en'
   const L = TXT[ko ? 'ko' : 'en']
   const toast = useToast()
-  const { data, error, isLoading, mutate } = useSWR<{ data: Ha }>(URL_, fetcher, { refreshInterval: 10_000 })
-  const [ask, setAsk] = useState<null | 'switchover' | 'resync'>(null)
+  const { data, error, isLoading, mutate } = useSWR<{ data: Ha }>(URL_, fetcher, {
+    // 작업이 도는 동안은 3초마다 (구성 중 DB·화면이 다시 켜져 잠시 실패해도 계속 다시 물음)
+    refreshInterval: latest => (latest?.data?.job && ['pending', 'running', 'vm'].includes(latest.data.job.state) ? 3_000 : 10_000),
+    errorRetryInterval: 3_000,
+  })
+  const [ask, setAsk] = useState<null | 'switchover' | 'resync' | 'reissue' | 'uninstall'>(null)
   const [busy, setBusy] = useState(false)
   const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString(ko ? 'ko-KR' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-')
 
-  if (isLoading) return <Box sx={{ p: 3, textAlign: 'center' }}><CircularProgress size={22} /></Box>
-  if (error) return <Alert severity='warning'>{String(error.message || error)}</Alert>
+  if (isLoading && !data) return <Box sx={{ p: 3, textAlign: 'center' }}><CircularProgress size={22} /></Box>
+  if (error && !data) return <Alert severity='warning'>{String(error.message || error)}</Alert>
   const ha = data?.data
+  const job = ha?.job
+  const jobActive = !!job && ['pending', 'running', 'vm'].includes(job.state)
+  const jobRecent = !!job && (jobActive || Date.now() - Date.parse(job.doneAt || job.at) < 3_600_000)
+  const agentOk = !!ha?.agent?.alive
+  const reconnect = error ? <Alert severity='info' sx={{ py: 0 }}>{L.reconnecting}</Alert> : null
 
   if (!ha?.configured) {
     return (
@@ -106,6 +132,11 @@ export default function MoaviHaPanel() {
           </Box>
           <Typography variant='body2' color='text.secondary'>{L.sub}</Typography>
           <Typography variant='body2'>{L.need}</Typography>
+          {reconnect}
+          {job && jobRecent && <MoaviHaJob job={job} onChanged={() => void mutate()} />}
+          <MoaviHaEnrollLine enroll={ha?.enroll} />
+          {agentOk ? (!jobActive && <MoaviHaSetup licensed={!!ha?.licensed} onStarted={() => void mutate()} />) : <Alert severity='info' sx={{ py: 0 }}>{L.noAgent}</Alert>}
+          <Typography variant='subtitle2' fontWeight={700} sx={{ mt: 1 }}>{L.shell}</Typography>
           {!ha?.licensed && <Alert severity='info' sx={{ py: 0 }}>{L.needLicense}</Alert>}
           <Typography variant='body2' fontWeight={600}>{L.step1}</Typography>
           <Code>{'sudo moavi-ha version'}</Code>
@@ -127,12 +158,15 @@ export default function MoaviHaPanel() {
   const state = stale ? { label: L.stale, color: 'warning' as const } : !sb ? { label: L.degraded, color: 'warning' as const } : { label: L.protected, color: 'success' as const }
   const lastSwitch = ha.events?.find(e => e.kind === 'failover' || e.kind === 'switchover')
 
-  const send = async (action: 'switchover' | 'resync') => {
+  const send = async (action: 'switchover' | 'resync' | 'reissue' | 'uninstall') => {
     setBusy(true)
     try {
-      const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j?.error || String(r.status))
+      if (action === 'reissue' || action === 'uninstall') await postHa({ action })
+      else {
+        const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) throw new Error(j?.error || String(r.status))
+      }
       toast.success(L.requested)
       setAsk(null)
       void mutate()
@@ -151,7 +185,12 @@ export default function MoaviHaPanel() {
         <Box sx={{ flex: 1 }} />
         <Button size='small' variant='outlined' disabled={!ha.licensed || !sb} onClick={() => setAsk('switchover')} data-testid='moavi-ha-switchover'>{L.switchover}</Button>
         <Button size='small' variant='outlined' disabled={!ha.licensed} onClick={() => setAsk('resync')} data-testid='moavi-ha-resync'>{L.resync}</Button>
+        {agentOk && !sb && <Button size='small' variant='outlined' disabled={!ha.licensed || jobActive} onClick={() => setAsk('reissue')} data-testid='moavi-ha-reissue'>{L.reissue}</Button>}
+        {agentOk && <Button size='small' variant='outlined' color='error' disabled={!ha.licensed || !sb || jobActive} onClick={() => setAsk('uninstall')} data-testid='moavi-ha-uninstall'>{L.uninstall}</Button>}
       </Box>
+      {reconnect}
+      {job && jobRecent && <MoaviHaJob job={job} onChanged={() => void mutate()} />}
+      <MoaviHaEnrollLine enroll={ha.enroll} />
       {!ha.licensed && <Alert severity='info' sx={{ py: 0 }}>{L.needLicense}</Alert>}
       {!sb && <Alert severity='warning' sx={{ py: 0 }}>{L.noStandby}</Alert>}
 
@@ -204,11 +243,11 @@ export default function MoaviHaPanel() {
       </Box>
 
       <Dialog open={!!ask} onClose={() => !busy && setAsk(null)} maxWidth='sm' fullWidth>
-        <DialogTitle>{ask === 'switchover' ? L.swTitle : L.rsTitle}</DialogTitle>
-        <DialogContent><Typography variant='body2'>{ask === 'switchover' ? L.swText : L.rsText}</Typography></DialogContent>
+        <DialogTitle>{ask === 'switchover' ? L.swTitle : ask === 'reissue' ? L.riTitle : ask === 'uninstall' ? L.unTitle : L.rsTitle}</DialogTitle>
+        <DialogContent><Typography variant='body2'>{ask === 'switchover' ? L.swText : ask === 'reissue' ? L.riText : ask === 'uninstall' ? L.unText : L.rsText}</Typography></DialogContent>
         <DialogActions>
           <Button onClick={() => setAsk(null)} disabled={busy}>{L.cancel}</Button>
-          <Button variant='contained' color={ask === 'switchover' ? 'warning' : 'primary'} onClick={() => ask && send(ask)} disabled={busy} data-testid='moavi-ha-confirm'>{L.run}</Button>
+          <Button variant='contained' color={ask === 'switchover' ? 'warning' : ask === 'uninstall' ? 'error' : 'primary'} onClick={() => ask && send(ask)} disabled={busy} data-testid='moavi-ha-confirm'>{L.run}</Button>
         </DialogActions>
       </Dialog>
     </Box>

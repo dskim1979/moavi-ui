@@ -587,7 +587,8 @@ export async function requestIpAllowed(): Promise<boolean> {
 }
 
 // 요청 관문(proxy.ts) — 모든 요청. 제외: 상태 확인·HA·인증서 발급·내부 호출(이 서버 안에서 오는 것)
-const GATE_EXEMPT = [/^\/api\/health(\/|$)/, /^\/api\/v1\/ha\//, /^\/\.well-known\/acme-challenge\//, /^\/api\/acme\/challenge\//, /^\/api\/internal\//]
+// /api/v1/moavi/ha/enroll: 이중화 대기 서버 등록 — 관리용 단말기가 아닌 대기 서버가 부름. 라우트가 일회용 코드와 등록한 대기 서버 IP 를 확인
+const GATE_EXEMPT = [/^\/api\/v1\/moavi\/ha\/enroll$/, /^\/api\/health(\/|$)/, /^\/api\/v1\/ha\//, /^\/\.well-known\/acme-challenge\//, /^\/api\/acme\/challenge\//, /^\/api\/internal\//]
 const deniedAuditAt = new Map<string, number>()
 const DENIED_AUDIT_EVERY_MS = 10 * 60_000
 

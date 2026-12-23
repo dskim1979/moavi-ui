@@ -178,7 +178,7 @@ if [ "${UNINSTALL:-false}" = "true" ]; then
     [ "$EUID" -eq 0 ] || log_error "root 권한이 필요합니다 (sudo)"
     INSTALL_DIR="${INSTALL_DIR:-/opt/moavi}"
     [ -f "$INSTALL_DIR/.env" ] || log_error "MOAVI 설치를 찾지 못했습니다 ($INSTALL_DIR/.env)"
-    [ ! -f "$INSTALL_DIR/docker-compose.ha.yml" ] || log_error "이중화(HA) 구성입니다 — 먼저 'sudo moavi-ha remove' 로 이중화를 해제하세요"
+    [ ! -f "$INSTALL_DIR/docker-compose.ha.yml" ] || log_error "이중화(HA) 구성입니다 — 먼저 'sudo moavi-ha uninstall' 로 이중화를 해제하세요"
     echo -e "${RED}${BOLD}MOAVI 를 제거합니다 ($INSTALL_DIR)${NC}"
     echo "  · 컨테이너와 데이터 볼륨(DB·감사 로그·설정)을 지웁니다 — 되돌릴 수 없습니다"
     echo "  · 최종 키(KEK)·.env(봉인 값)·.env 백업·HTTPS 개인키는 3회 덮어쓴 뒤 지웁니다"
@@ -206,6 +206,11 @@ if [ "${UNINSTALL:-false}" = "true" ]; then
     cd /
     rm -rf "$INSTALL_DIR"
     rm -f /usr/local/bin/moavi-keys /usr/local/bin/moavi-support
+    # 이중화 작업 타이머 (화면 구성용) — 도구(/usr/local/sbin/moavi-ha)와 그 키도 함께
+    systemctl disable --now moavi-ha-agent.timer > /dev/null 2>&1 || true
+    rm -f /etc/systemd/system/moavi-ha-agent.service /etc/systemd/system/moavi-ha-agent.timer /usr/local/sbin/moavi-ha
+    rm -rf /var/lib/moavi-ha-agent
+    systemctl daemon-reload > /dev/null 2>&1 || true
     if [ -n "$left" ]; then
         echo -e "${RED}${BOLD}  지우지 못한 데이터 볼륨이 남아 있습니다:${NC}$left"
         echo "  쓰는 컨테이너를 멈춘 뒤 지우세요: sudo docker volume rm$left"
@@ -1512,6 +1517,8 @@ install_ha_tool() {
     bash -n "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
     release_file_ok moavi-ha "$tmp" || { rm -f "$tmp"; log_warning "moavi-ha 가 서명된 것과 달라 설치하지 않았습니다"; return 1; }
     install -m 0755 "$tmp" /usr/local/sbin/moavi-ha && rm -f "$tmp"
+    # 화면(설정 > 플랫폼 > 관리 서버 이중화)에서 구성·해제할 수 있게 작업 타이머(5초) — 작업이 없으면 DB 만 확인하고 끝남
+    /usr/local/sbin/moavi-ha install-agent > /dev/null 2>&1 || log_warning "이중화 작업 타이머(moavi-ha-agent)를 켜지 못했습니다 — 화면 구성 대신 셸 명령을 쓰세요"
     log_success "이중화 도구 설치: sudo moavi-ha status"
 }
 
