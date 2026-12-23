@@ -15407,6 +15407,8 @@
         "nodesHint": "各 Proxmox 节点上的客户机，以及节点之间观察到的流量和例外（区域之间允许的流量仍在分组中显示）",
         "constellation": "星座",
         "constellationHint": "各区域环绕集群运行，流量以弧线显示（双击区域可让其客户机进入轨道）",
+        "pulse": "流量一览",
+        "pulseHint": "按区域显示虚拟机及其实际流量的动态点:允许的通过,阻止的停在 ✕;右侧为每台虚拟机的规则",
         "iso": "3D zone map",
         "isoHint": "zones as platforms, VMs as blocks, traffic as bridges (MOAVI)",
         "blast": "Blast radius",

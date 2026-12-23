@@ -23,6 +23,7 @@ export function mapViewGraph(view: ShownView, input: MapInput, centre: string | 
   if (view === 'guests') return centre ? buildGuestView({ ...input, centre, externalAddresses }) : EMPTY
   if (view === 'nodes') return buildNodeView(input)
   if (view === 'constellation') return buildConstellationGraph(input)
-  if (view === 'matrix' || view === 'sankey') return EMPTY
+  // MOAVI: 흐름 한눈에는 자료(MapInput)를 직접 그림
+  if (view === 'matrix' || view === 'sankey' || view === 'pulse') return EMPTY
   return buildZoneGraph(input)
 }
