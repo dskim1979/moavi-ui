@@ -114,14 +114,20 @@ export async function signInWithTenantConnection(params: {
   })
 
   if (existing) {
-    if (!existing.enabled) return false
+    if (!existing.enabled) {
+      await auditOidcLinkRefusal(email, "account_disabled", tenantId) // MOAVI: 이유는 감사 기록에만 (1.5.2)
+      return false
+    }
     // Removed from the tenant by an admin: the IdP alone does not bring the
     // account back, only a mapping that grants it a role does (below).
     const member = await prisma.userTenant.findUnique({
       where: { userId_tenantId: { userId: existing.id, tenantId } },
       select: { userId: true },
     })
-    if (!member && !rows?.length) return false
+    if (!member && !rows?.length) {
+      await auditOidcLinkRefusal(email, "not_tenant_member", tenantId) // MOAVI: 이유는 감사 기록에만
+      return false
+    }
 
     await prisma.user.update({ where: { id: existing.id }, data: { name, lastLoginAt: now, updatedAt: now } })
     user.id = existing.id

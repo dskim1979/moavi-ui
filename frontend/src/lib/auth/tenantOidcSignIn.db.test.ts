@@ -266,6 +266,10 @@ describe("connections that cannot sign anyone in", () => {
     await connection(T)
     await account("u-off", "off@acme.example", { tenantId: T, authProvider: "oidc", oidcSub: "s-off", oidcConnectionId: T, enabled: false })
     expect(await signIn(`oidc-${T}`, { sub: "s-off", email: "off@acme.example" })).toBe(false)
+    // MOAVI: 보안기능 확인서 1.5.2 — 까닭은 감사 기록에만
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: "login_failed", status: "failure", userEmail: "off@acme.example", errorMessage: "account_disabled",
+    }))
   })
 })
 

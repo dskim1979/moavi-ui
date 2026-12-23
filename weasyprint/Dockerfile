@@ -18,6 +18,9 @@ FROM python:3.13-slim@sha256:7249d5587b78209a006dc4a3b5340678f84ea729239193aa559
 # Chinese and Korean the UI is translated into, without which a report in
 # those languages prints blank labels. Other scripts can mount extra fonts at
 # /usr/share/fonts/.
+# MOAVI: WeasyPrint 53 부터는 Pango 만 씀(그림은 Pillow) — Cairo · GdkPixbuf · shared-mime-info 를 빼서 그것들이
+#  끌고 오던 libtiff6 · libx11-6 · libxml2 · libjpeg 등을 이미지에서 없앰 (보안기능 확인서 9.2.1). 아래 확인 단계가
+#  한글 글자와 PNG 그림이 든 PDF 를 실제로 만들어 봄
 # The upgrade pulls the Debian security fixes published after the pinned base
 # was built (Trivy scans the result on every build).
 # PACKAGES_REFRESH (the UTC day, passed by the CI) is only there to change
@@ -26,14 +29,10 @@ FROM python:3.13-slim@sha256:7249d5587b78209a006dc4a3b5340678f84ea729239193aa559
 ARG PACKAGES_REFRESH
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
-        libcairo2 \
         libpango-1.0-0 \
         libpangoft2-1.0-0 \
-        libpangocairo-1.0-0 \
-        libgdk-pixbuf-2.0-0 \
         libharfbuzz-subset0 \
         libffi8 \
-        shared-mime-info \
         fonts-inter \
         fonts-dejavu-core \
         fonts-liberation \
@@ -67,7 +66,7 @@ RUN dpkg --purge --force-remove-essential --force-remove-protected --force-depen
         login mount util-linux bsdutils liblastlog2-2 libsmartcols1 ncurses-bin libsqlite3-0 \
     && dpkg --purge --force-remove-essential --force-remove-protected --force-depends perl-base \
     && rm -rf /var/lib/apt/lists/* /var/cache/debconf/* \
-    && python -c "import weasyprint, sys; pdf = weasyprint.HTML(string='<p style=\"font-family:NanumGothic\">MOAVI 보고서 확인</p>').write_pdf(); sys.exit(0 if pdf[:4] == b'%PDF' and len(pdf) > 1000 else 1)"
+    && python -c "import weasyprint, sys; png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='; pdf = weasyprint.HTML(string='<p style=\"font-family:NanumGothic\">MOAVI 보고서 확인</p><img src=\"data:image/png;base64,' + png + '\" width=\"20\">').write_pdf(); sys.exit(0 if pdf[:4] == b'%PDF' and len(pdf) > 1000 and b'/Image' in pdf else 1)"
 
 USER weasy
 

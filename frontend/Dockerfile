@@ -118,6 +118,8 @@ ARG GIT_SHA=""
 WORKDIR /app
 
 # 기본 이미지(node:26-alpine)가 나온 뒤 올라온 Alpine 보안 수정을 모두 받음 (일부만 고르면 다음 취약점을 놓침, 국가용 9.2.1)
+#  PACKAGES_REFRESH(빌드한 날, CI 가 넘김)는 캐시 키만 바꿈 — 캐시에서 꺼낸 층이 옛 패키지로 남지 않게
+ARG PACKAGES_REFRESH
 RUN apk upgrade --no-cache
 
 # Remove npm/npx from the runtime image. The app never invokes them at

@@ -221,5 +221,18 @@ describe('OIDC sign-in binding a local account found by e-mail (H2)', () => {
     expect(prisma.user.update).toHaveBeenCalled()
     expect(auditMock).not.toHaveBeenCalled()
   })
-})
 
+  // MOAVI: 보안기능 확인서 1.5.2 — 비활성 계정 거절은 화면에 까닭 없이, 감사 기록에만
+  it('refuses a disabled account and audits why, without telling the screen', async () => {
+    ;(prisma.user.findFirst as any).mockResolvedValue({ ...localAccount, enabled: false, oidcSub: 'sub-new' })
+
+    expect(await signIn({ email_verified: true })).toBe(false)
+    expect(prisma.user.update).not.toHaveBeenCalled()
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'login_failed',
+      status: 'failure',
+      userEmail: 'admin@example.test',
+      details: { reason: 'account_disabled', provider: 'oidc', connection: 'default' },
+    }))
+  })
+})
