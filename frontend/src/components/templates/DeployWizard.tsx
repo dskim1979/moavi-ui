@@ -47,6 +47,7 @@ import {
   type TemplateHardwareHints,
 } from '@/lib/templates/deployHardware'
 import { isSharedStorage } from '@/lib/proxmox/storage'
+import { vmNameError } from '@/lib/proxmox/vmName'
 import { useRBAC } from '@/contexts/RBACContext'
 import { supportsVmDisks } from '@/lib/proxmox/storage'
 import type { StoragePolicyCaps } from '@/components/hardware/utils'
@@ -943,7 +944,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
         node,
         storage,
         vmid,
-        vmName: vmName || undefined,
+        vmName: vmName.trim() || undefined,
         imageSlug: image.slug,
         blueprintId: prefillBlueprint?.id || undefined,
         hardware: {
@@ -1031,13 +1032,23 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
         data = JSON.parse(text)
       } catch {
         console.warn('[DeployWizard] Non-JSON response from /api/v1/templates/deploy →', text.slice(0, 200))
-        setDeployError('Server returned an invalid response')
+        setDeployError(t('templates.deploy.invalidResponse'))
         setDeploying(false)
         return
       }
       if (data.error) {
-        // Validation / permission errors from the sync part
-        setDeployError(data.error)
+        // Validation / permission errors from the sync part. A schema refusal
+        // carries zod's field errors in `details`; name the fields instead of
+        // showing the bare "Invalid input".
+        const fieldErrors = data.details?.fieldErrors as Record<string, string[] | undefined> | undefined
+        const fields = fieldErrors ? Object.keys(fieldErrors).filter(k => fieldErrors[k]?.length) : []
+        if (data.error === 'Invalid input') {
+          setDeployError(fields.includes('vmName')
+            ? t('common.vmNameShape')
+            : t('templates.deploy.invalidInput', { fields: fields.join(', ') || '-' }))
+        } else {
+          setDeployError(data.error)
+        }
         setDeploying(false)
         return
       }
@@ -1045,7 +1056,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
         setDeploymentId(data.data.deploymentId)
       }
     } catch (err: any) {
-      setDeployError(err.message || 'Deploy failed')
+      setDeployError(err.message || t('templates.deploy.deployFailed'))
       setDeploying(false)
     }
   }, [
@@ -1067,11 +1078,18 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
   const imageConnectionIds = (image as { connectionIds?: string[] } | null)?.connectionIds
   const imageOffCluster = !!imageConnectionIds && !!connectionId && !imageConnectionIds.includes(connectionId)
 
+  const vmNameProblem = vmNameError(vmName.trim())
+  const vmNameHelper = vmNameProblem === 'tooLong'
+    ? t('common.vmNameTooLong')
+    : vmNameProblem
+      ? t('common.vmNameShape')
+      : undefined
+
   const canProceed = useMemo(() => {
     switch (activeStep) {
       case 0: return !!image
       case 1: {
-        const baseOk = !!connectionId && !!node && storageSelectionReady && vmid >= 100 && !!vmName.trim() && !imageOffCluster
+        const baseOk = !!connectionId && !!node && storageSelectionReady && vmid >= 100 && !!vmName.trim() && !vmNameError(vmName.trim()) && !imageOffCluster
         // ISO mode also requires an ISO-capable storage on the node — if
         // the tenant's vDC has none we surface a blocking message instead
         // of the picker, and the wizard can't advance.
@@ -1217,6 +1235,8 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
             onChange={e => setVmName(e.target.value)}
             placeholder={image ? `${image.slug}-${vmid}` : ''}
             autoFocus
+            error={!!vmNameProblem}
+            helperText={vmNameHelper}
           />
           <FormControl size="small" fullWidth required disabled={!node || storagesLoading || loadedStorageContext !== storageContext}>
             <InputLabel id="tenant-deploy-storage-label">{t('templates.deploy.target.storage')}</InputLabel>
@@ -1456,6 +1476,8 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
           value={vmName}
           onChange={e => setVmName(e.target.value)}
           placeholder={image ? `${image.slug}-${vmid}` : ''}
+          error={!!vmNameProblem}
+          helperText={vmNameHelper}
         />
       </Box>
     </Stack>

@@ -305,7 +305,7 @@ async function handlePatch(req: NextRequest, context: RouteContext) {
       })
 
       if (existing) {
-        return NextResponse.json({ error: "A role with this name already exists" }, { status: 400 })
+        return NextResponse.json({ error: "A role with this name already exists", code: "ROLE_NAME_TAKEN" }, { status: 400 })
       }
     }
 

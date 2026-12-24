@@ -50,6 +50,7 @@ import RevokeEverySessionDialog from '@/components/security/RevokeEverySessionDi
 import { tooltipSlotProps } from '@/components/settings/ha/tooltipSlotProps'
 import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
 import { assignmentOrigin, summarizeUserRoles } from '@/lib/rbac/userRoleSummary'
+import { isValidUserEmail, userWriteErrorText } from './userErrors'
 
 /* --------------------------------
    Helpers
@@ -330,7 +331,7 @@ function UserDialog({ open, onClose, user, onSave, rbacRoles, t, showRbac = true
   // ...unless a super admin granted the account emergency access.
   const showEmergencyAccess = isExternalAuth && callerIsSuperAdmin
   const passwordLocked = isExternalAuth && !localLoginAllowed
-  let passwordHelper = t ? t('usersPage.minChars') : 'Minimum 8 characters'
+  let passwordHelper = t ? t('usersPage.minChars') : 'Minimum 9 characters'
   if (passwordLocked) passwordHelper = t ? t('usersPage.passwordManagedByIdp') : 'Password is managed by the identity provider'
   else if (isExternalAuth) passwordHelper = t ? t('usersPage.passwordEmergencyAccess') : 'Emergency access: this password signs in without the identity provider'
   // Super admins are pinned to every tenant by design — disable the
@@ -449,8 +450,15 @@ return
 return
     }
 
+    // 서버와 같은 형식 검사를 먼저 해서 영어 400 대신 바로 안내
+    if (!isEdit && !isValidUserEmail(email)) {
+      setError(t ? t('usersPage.errors.emailInvalid') : 'Enter a valid email address')
+
+return
+    }
+
     if (password && password.length < 9) { // MOAVI: 국가용 9자
-      setError(t ? t('usersPage.passwordMinLength') : 'Password must be at least 8 characters')
+      setError(t ? t('usersPage.passwordMinLength') : 'Password must be at least 9 characters')
 
 return
     }
@@ -520,10 +528,10 @@ return
           body: JSON.stringify(userBody),
         })
 
-        data = await res.json()
+        data = await res.json().catch(() => ({}))
 
         if (!res.ok) {
-          setError(data.error || (t ? t('common.error') : 'Error'))
+          setError(userWriteErrorText(data, t))
 
 return
         }

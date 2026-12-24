@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
+  Alert,
   Button,
   CircularProgress,
   Dialog,
@@ -39,6 +40,8 @@ interface TwoFactorReauthDialogProps {
   title: ReactNode
   /** false for an account without a local password (SSO): the code alone. */
   passwordRequired?: boolean
+  /** Why the last confirm was refused; the parent keeps the dialog open and shows it here. */
+  error?: string
 }
 
 export default function TwoFactorReauthDialog({
@@ -47,6 +50,7 @@ export default function TwoFactorReauthDialog({
   onConfirm,
   title,
   passwordRequired = true,
+  error = '',
 }: TwoFactorReauthDialogProps) {
   const t = useTranslations()
   const [password, setPassword] = useState('')
@@ -102,6 +106,7 @@ export default function TwoFactorReauthDialog({
         </Typography>
 
         <Stack spacing={2}>
+          {error && <Alert severity='error' data-testid='reauth-error'>{error}</Alert>}
           {passwordRequired && (
             <TextField
               fullWidth

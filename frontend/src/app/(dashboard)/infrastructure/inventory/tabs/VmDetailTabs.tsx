@@ -101,6 +101,7 @@ import NumericTextField from '@/components/ui/NumericTextField'
 import { extractCustomCpuModels } from '@/lib/inventory/cpuModels'
 import { cpuGroupHeaderSx } from '../cpuSelectStyles'
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
+import { useConfirm } from '@/components/common/useConfirm'
 
 // Latency curves sit on the Disk I/O chart next to red bandwidth areas: amber
 // first, then violet and teal for a second and third disk.
@@ -113,6 +114,35 @@ export default function VmDetailTabs(props: any) {
   const toast = useToast()
   const t = useTranslations()
   const locale = useLocale()
+  const { confirm, confirmDialog } = useConfirm()
+  // Replication job with a run/delete request in flight (blocks double clicks).
+  const [replicationBusyId, setReplicationBusyId] = useState<string | null>(null)
+
+  // Run now / delete a replication job; a refused request is told to the user.
+  const replicationJobRequest = async (jobId: string, action: 'run' | 'delete') => {
+    if (!selection?.id) return
+    const { connId, node } = parseVmId(selection.id)
+    const base = `/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/replication/${encodeURIComponent(jobId)}`
+    const failKey = action === 'run' ? 'replication.runNowFailed' : 'replication.deleteFailed'
+    setReplicationBusyId(jobId)
+    try {
+      const res = await fetch(action === 'run' ? `${base}/schedule_now` : base, { method: action === 'run' ? 'POST' : 'DELETE' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        const detail = res.status === 403
+          ? t('common.permissionDenied')
+          : typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`
+        toast.error(`${t(failKey, { id: jobId })}: ${detail}`)
+        return
+      }
+      toast.success(t(action === 'run' ? 'replication.runNowStarted' : 'replication.deleted', { id: jobId }))
+      setReplicationLoaded(false)
+    } catch (e: any) {
+      toast.error(`${t(failKey, { id: jobId })}: ${e?.message || ''}`)
+    } finally {
+      setReplicationBusyId(null)
+    }
+  }
   const theme = useTheme()
   // Replication and HA are provider-scope operations (cluster-wide resource
   // planning, node failover policies) — hide their tabs from tenants.
@@ -260,7 +290,6 @@ export default function VmDetailTabs(props: any) {
     cpuType,
     createSnapshot,
     data,
-    deleteReplicationId,
     deleteSnapshot,
     deleteAllSnapshots,
     deleteAllBusy,
@@ -354,7 +383,6 @@ export default function VmDetailTabs(props: any) {
     setCpuSockets,
     setCpuType,
     setCreateBackupDialogOpen,
-    setDeleteReplicationId,
     setDetailTab,
     setEditDiskDialogOpen,
     setEditDiskInitialTab,
@@ -4149,15 +4177,8 @@ return (
                                         <MuiTooltip title={t('replication.runNow')}>
                                           <IconButton
                                             size="small"
-                                            onClick={async () => {
-                                              const { connId, node } = parseVmId(selection?.id || '')
-                                              try {
-                                                await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/replication/${encodeURIComponent(job.id)}/schedule_now`, {
-                                                  method: 'POST'
-                                                })
-                                                setReplicationLoaded(false)
-                                              } catch {}
-                                            }}
+                                            disabled={replicationBusyId === job.id}
+                                            onClick={() => replicationJobRequest(job.id, 'run')}
                                           >
                                             <i className="ri-play-fill" style={{ fontSize: 16 }} />
                                           </IconButton>
@@ -4174,7 +4195,14 @@ return (
                                           <IconButton
                                             size="small"
                                             color="error"
-                                            onClick={() => setDeleteReplicationId(job.id)}
+                                            disabled={replicationBusyId === job.id}
+                                            onClick={async () => {
+                                              if (!(await confirm({
+                                                title: t('replication.deleteJob'),
+                                                message: t('replication.confirmDeleteNamed', { id: job.id }),
+                                              }))) return
+                                              await replicationJobRequest(job.id, 'delete')
+                                            }}
                                           >
                                             <i className="ri-delete-bin-line" style={{ fontSize: 16 }} />
                                           </IconButton>
@@ -4215,47 +4243,7 @@ return (
                     onSaved={() => setReplicationLoaded(false)}
                   />
 
-                  {/* Dialog Confirmer suppression */}
-                  <Dialog 
-                    open={!!deleteReplicationId} 
-                    onClose={() => setDeleteReplicationId(null)}
-                    maxWidth="xs"
-                    fullWidth
-                  >
-                    <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <i className="ri-error-warning-line" style={{ fontSize: 24, color: '#f44336' }} />
-                      {t('replication.deleteJob')}
-                    </DialogTitle>
-                    <DialogContent>
-                      <Typography variant="body2">
-                        {t('replication.confirmDelete')}
-                      </Typography>
-                    </DialogContent>
-                    <DialogActions>
-                      <Button onClick={() => setDeleteReplicationId(null)}>
-                        {t('common.cancel')}
-                      </Button>
-                      <Button
-                        variant="contained"
-                        color="error"
-                        onClick={async () => {
-                          if (!selection?.id || !deleteReplicationId) return
-                          const { connId, node } = parseVmId(selection.id)
-                          try {
-                            await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/replication/${encodeURIComponent(deleteReplicationId)}`, {
-                              method: 'DELETE',
-                            })
-                            setDeleteReplicationId(null)
-                            setReplicationLoaded(false)
-                          } catch (e) {
-                            console.error('Error deleting replication job:', e)
-                          }
-                        }}
-                      >
-                        {t('common.delete')}
-                      </Button>
-                    </DialogActions>
-                  </Dialog>
+                  {confirmDialog}
 
                   {/* Dialog Replication Log */}
                   <Dialog

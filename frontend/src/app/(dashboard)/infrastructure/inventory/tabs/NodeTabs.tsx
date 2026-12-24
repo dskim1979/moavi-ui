@@ -89,6 +89,8 @@ import { summarizeScan } from '@/lib/disks/normalize'
 import SmartDetail from '@/components/hardware/SmartDetail'
 import { MoaviDiskFlag, MoaviDiskLifeMark } from '@/components/moavi/MoaviDiskBits' // MOAVI: 디스크 수명·SMART
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
+import { useToast } from '@/contexts/ToastContext'
+import { useConfirm } from '@/components/common/useConfirm'
 
 /**
  * Renders a Ceph config-style text verbatim (indentation preserved) with light
@@ -183,6 +185,21 @@ export default function NodeTabs(props: any) {
   const t = useTranslations()
   const theme = useTheme()
   const { branding } = useBranding()
+  const toast = useToast()
+  const { confirm, confirmDialog } = useConfirm()
+  // A refused write: Korean lead-in, then the server's reason (403 named in Korean).
+  const writeFailed = async (lead: string, res?: Response, e?: unknown) => {
+    let detail = ''
+    if (res) {
+      const body = await res.json().catch(() => null)
+      detail = res.status === 403
+        ? t('common.permissionDenied')
+        : typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`
+    } else if (e instanceof Error) {
+      detail = e.message
+    }
+    toast.error(detail ? `${lead}: ${detail}` : lead)
+  }
   const { isAdmin, hasPermission } = useRBAC()
   const chartTooltipStyle = { backgroundColor: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 4, color: theme.palette.text.primary }
   const systemReportCopy = useCopyToClipboard()
@@ -194,8 +211,6 @@ export default function NodeTabs(props: any) {
     clusterConfigLoading,
     cveAvailable,
     data,
-    deleteReplicationDialogOpen,
-    deletingReplicationJob,
     dnsFormData,
     editDnsDialogOpen,
     editHostsDialogOpen,
@@ -241,7 +256,6 @@ export default function NodeTabs(props: any) {
     pools,
     primaryColor,
     primaryColorLight,
-    removeSubscriptionDialogOpen,
     removeSubscriptionLoading,
     replicationDeleting,
     replicationLogData,
@@ -253,8 +267,6 @@ export default function NodeTabs(props: any) {
     selection,
     series,
     setCreateClusterDialogOpen,
-    setDeleteReplicationDialogOpen,
-    setDeletingReplicationJob,
     setDnsFormData,
     setEditDnsDialogOpen,
     setEditHostsDialogOpen,
@@ -285,7 +297,6 @@ export default function NodeTabs(props: any) {
     setNodeSystemLoaded,
     setNodeSystemSubTab,
     setNodeTab,
-    setRemoveSubscriptionDialogOpen,
     setRemoveSubscriptionLoading,
     setReplicationDeleting,
     setReplicationLogData,
@@ -1121,9 +1132,10 @@ export default function NodeTabs(props: any) {
                                   setNodeNotesData(nodeNotesEditValue)
                                   setNodeNotesEditing(false)
                                 } else {
-                                  const err = await res.json()
-                                  alert(err.error || t('inventory.failedToSaveNotes'))
+                                  await writeFailed(t('inventory.failedToSaveNotes'), res)
                                 }
+                              } catch (e) {
+                                await writeFailed(t('inventory.failedToSaveNotes'), undefined, e)
                               } finally {
                                 setNodeNotesSaving(false)
                               }
@@ -1205,11 +1217,10 @@ export default function NodeTabs(props: any) {
                                   setNodeShellData({ ...json.data, node })
                                   setNodeShellConnected(true)
                                 } else {
-                                  const err = await res.json()
-                                  alert(err.error || t('inventory.failedToCreateTerminal'))
+                                  await writeFailed(t('inventory.failedToCreateTerminal'), res)
                                 }
-                              } catch (e: any) {
-                                alert(e.message || t('inventory.failedToCreateTerminal'))
+                              } catch (e) {
+                                await writeFailed(t('inventory.failedToCreateTerminal'), undefined, e)
                               } finally {
                                 setNodeShellLoading(false)
                               }
@@ -1859,14 +1870,25 @@ export default function NodeTabs(props: any) {
                                       startIcon={networkReverting ? <CircularProgress size={14} /> : <i className="ri-refresh-line" style={{ fontSize: 14 }} />}
                                       onClick={async () => {
                                         const { connId, node } = parseNodeId(selection?.id || '')
+                                        // Revert throws away every pending (not yet applied) network change on the node.
+                                        if (!(await confirm({
+                                          title: t('inventory.networkRevertTitle'),
+                                          message: t('inventory.networkRevertConfirm', { node }),
+                                          confirmLabel: t('inventory.revert'),
+                                          color: 'warning',
+                                        }))) return
                                         setNetworkReverting(true)
                                         setNetworkError('')
                                         try {
                                           const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/network`, { method: 'DELETE' })
-                                          if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'Failed to revert') }
+                                          if (!res.ok) {
+                                            const j = await res.json().catch(() => ({}))
+                                            const detail = res.status === 403 ? t('common.permissionDenied') : (j.error || `HTTP ${res.status}`)
+                                            throw new Error(`${t('inventory.networkRevertFailed')}: ${detail}`)
+                                          }
                                           setNodeSystemLoaded(false)
                                           setNetworkPendingChanges(false)
-                                        } catch (e: any) { setNetworkError(e?.message || 'Revert failed') }
+                                        } catch (e: any) { setNetworkError(e?.message || t('inventory.networkRevertFailed')) }
                                         finally { setNetworkReverting(false) }
                                       }}
                                     >
@@ -2369,15 +2391,16 @@ export default function NodeTabs(props: any) {
                                     setEditDnsDialogOpen(false)
                                     setNodeSystemLoaded(false) // Recharger
                                   } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to update DNS')
+                                    await writeFailed(t('inventory.dnsSaveFailed'), res)
                                   }
+                                } catch (e) {
+                                  await writeFailed(t('inventory.dnsSaveFailed'), undefined, e)
                                 } finally {
                                   setSystemSaving(false)
                                 }
                               }}
                             >
-                              {systemSaving ? <CircularProgress size={20} /> : 'Save'}
+                              {systemSaving ? <CircularProgress size={20} /> : t('common.save')}
                             </Button>
                           </DialogActions>
                         </Dialog>
@@ -2413,15 +2436,16 @@ export default function NodeTabs(props: any) {
                                     setEditHostsDialogOpen(false)
                                     setNodeSystemLoaded(false) // Recharger
                                   } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to update hosts')
+                                    await writeFailed(t('inventory.hostsSaveFailed'), res)
                                   }
+                                } catch (e) {
+                                  await writeFailed(t('inventory.hostsSaveFailed'), undefined, e)
                                 } finally {
                                   setSystemSaving(false)
                                 }
                               }}
                             >
-                              {systemSaving ? <CircularProgress size={20} /> : 'Save'}
+                              {systemSaving ? <CircularProgress size={20} /> : t('common.save')}
                             </Button>
                           </DialogActions>
                         </Dialog>
@@ -2458,15 +2482,16 @@ export default function NodeTabs(props: any) {
                                     setEditTimeDialogOpen(false)
                                     setNodeSystemLoaded(false) // Recharger
                                   } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to update time')
+                                    await writeFailed(t('inventory.timeSaveFailed'), res)
                                   }
+                                } catch (e) {
+                                  await writeFailed(t('inventory.timeSaveFailed'), undefined, e)
                                 } finally {
                                   setSystemSaving(false)
                                 }
                               }}
                             >
-                              {systemSaving ? <CircularProgress size={20} /> : 'Save'}
+                              {systemSaving ? <CircularProgress size={20} /> : t('common.save')}
                             </Button>
                           </DialogActions>
                         </Dialog>
@@ -3309,12 +3334,32 @@ export default function NodeTabs(props: any) {
                             size="small" 
                             variant="outlined"
                             color="error"
-                            disabled={!editingReplicationJob}
-                            startIcon={<i className="ri-delete-bin-line" style={{ fontSize: 14 }} />}
-                            onClick={() => {
-                              if (editingReplicationJob) {
-                                setDeletingReplicationJob(editingReplicationJob)
-                                setDeleteReplicationDialogOpen(true)
+                            disabled={!editingReplicationJob || replicationDeleting}
+                            startIcon={replicationDeleting ? <CircularProgress size={14} /> : <i className="ri-delete-bin-line" style={{ fontSize: 14 }} />}
+                            onClick={async () => {
+                              const job = editingReplicationJob
+                              if (!job) return
+                              if (!(await confirm({
+                                title: t('replication.deleteJob'),
+                                message: t('replication.confirmDeleteNamed', { id: job.id }),
+                              }))) return
+                              setReplicationDeleting(true)
+                              const { connId, node } = parseNodeId(selection?.id || '')
+                              try {
+                                const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/replication?jobId=${encodeURIComponent(job.id)}`, {
+                                  method: 'DELETE'
+                                })
+                                if (res.ok) {
+                                  toast.success(t('replication.deleted', { id: job.id }))
+                                  setEditingReplicationJob(null)
+                                  setNodeReplicationLoaded(false) // Recharger
+                                } else {
+                                  await writeFailed(t('replication.deleteFailed', { id: job.id }), res)
+                                }
+                              } catch (e) {
+                                await writeFailed(t('replication.deleteFailed', { id: job.id }), undefined, e)
+                              } finally {
+                                setReplicationDeleting(false)
                               }
                             }}
                           >
@@ -3362,11 +3407,10 @@ export default function NodeTabs(props: any) {
                                     // Recharger les données
                                     setNodeReplicationLoaded(false)
                                   } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to schedule replication')
+                                    await writeFailed(t('replication.runNowFailed', { id: editingReplicationJob.id }), res)
                                   }
                                 } catch (e) {
-                                  alert('Error scheduling replication')
+                                  await writeFailed(t('replication.runNowFailed', { id: editingReplicationJob.id }), undefined, e)
                                 }
                               }
                             }}
@@ -3465,49 +3509,6 @@ export default function NodeTabs(props: any) {
                           onSaved={() => setNodeReplicationLoaded(false)}
                         />
 
-                        {/* Dialog Delete Replication Job */}
-                        <Dialog open={deleteReplicationDialogOpen} onClose={() => setDeleteReplicationDialogOpen(false)} maxWidth="xs" fullWidth>
-                          <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main' }}>
-                            <i className="ri-error-warning-line" style={{ fontSize: 20 }} />{' '}
-                            Remove Replication Job
-                          </DialogTitle>
-                          <DialogContent>
-                            <Typography variant="body2">
-                              Are you sure you want to remove the replication job <strong>{deletingReplicationJob?.id}</strong>?
-                            </Typography>
-                          </DialogContent>
-                          <DialogActions>
-                            <Button onClick={() => setDeleteReplicationDialogOpen(false)}><MT>Cancel</MT></Button>
-                            <Button 
-                              variant="contained"
-                              color="error"
-                              disabled={replicationDeleting}
-                              onClick={async () => {
-                                setReplicationDeleting(true)
-                                const { connId, node } = parseNodeId(selection?.id || '')
-                                try {
-                                  const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/replication?jobId=${encodeURIComponent(deletingReplicationJob?.id)}`, {
-                                    method: 'DELETE'
-                                  })
-                                  if (res.ok) {
-                                    setDeleteReplicationDialogOpen(false)
-                                    setEditingReplicationJob(null)
-                                    setNodeReplicationLoaded(false) // Recharger
-                                  } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to delete replication job')
-                                  }
-                                } catch (e) {
-                                  alert('Error deleting replication job')
-                                } finally {
-                                  setReplicationDeleting(false)
-                                }
-                              }}
-                            >
-                              {replicationDeleting ? <CircularProgress size={20} /> : 'Remove'}
-                            </Button>
-                          </DialogActions>
-                        </Dialog>
 
                         {/* Dialog Replication Log */}
                         <Dialog open={replicationLogDialogOpen} onClose={() => setReplicationLogDialogOpen(false)} maxWidth="md" fullWidth>
@@ -3957,9 +3958,33 @@ export default function NodeTabs(props: any) {
                             size="small" 
                             variant="outlined"
                             color="error"
-                            disabled={!nodeSubscriptionData?.key}
-                            startIcon={<i className="ri-delete-bin-line" style={{ fontSize: 14 }} />}
-                            onClick={() => setRemoveSubscriptionDialogOpen(true)}
+                            disabled={!nodeSubscriptionData?.key || removeSubscriptionLoading}
+                            startIcon={removeSubscriptionLoading ? <CircularProgress size={14} /> : <i className="ri-delete-bin-line" style={{ fontSize: 14 }} />}
+                            onClick={async () => {
+                              const { connId, node } = parseNodeId(selection?.id || '')
+                              if (!(await confirm({
+                                title: t('inventory.subscriptionRemoveTitle'),
+                                message: t('inventory.subscriptionRemoveConfirm', { node }),
+                                confirmLabel: t('common.remove'),
+                              }))) return
+                              setRemoveSubscriptionLoading(true)
+                              try {
+                                const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/subscription`, {
+                                  method: 'DELETE'
+                                })
+                                if (res.ok) {
+                                  const json = await res.json()
+                                  setNodeSubscriptionData(json.data || json)
+                                  toast.success(t('inventory.subscriptionRemoved', { node }))
+                                } else {
+                                  await writeFailed(t('inventory.subscriptionRemoveFailed', { node }), res)
+                                }
+                              } catch (e) {
+                                await writeFailed(t('inventory.subscriptionRemoveFailed', { node }), undefined, e)
+                              } finally {
+                                setRemoveSubscriptionLoading(false)
+                              }
+                            }}
                           >
                             <MT>Remove Subscription</MT>
                           </Button>
@@ -4121,64 +4146,16 @@ export default function NodeTabs(props: any) {
                                     setNodeSubscriptionData(json.data || json)
                                     setSubscriptionKeyDialogOpen(false)
                                   } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to upload subscription key')
+                                    await writeFailed(t('inventory.subscriptionUploadFailed'), res)
                                   }
                                 } catch (e) {
-                                  alert('Error uploading subscription key')
+                                  await writeFailed(t('inventory.subscriptionUploadFailed'), undefined, e)
                                 } finally {
                                   setSubscriptionKeySaving(false)
                                 }
                               }}
                             >
-                              {subscriptionKeySaving ? <CircularProgress size={20} /> : 'Upload'}
-                            </Button>
-                          </DialogActions>
-                        </Dialog>
-
-                        {/* Dialog Remove Subscription */}
-                        <Dialog open={removeSubscriptionDialogOpen} onClose={() => setRemoveSubscriptionDialogOpen(false)} maxWidth="xs" fullWidth>
-                          <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main' }}>
-                            <i className="ri-error-warning-line" style={{ fontSize: 20 }} />{' '}
-                            Remove Subscription
-                          </DialogTitle>
-                          <DialogContent>
-                            <Typography variant="body2">
-                              Are you sure you want to remove the subscription key from this node?
-                            </Typography>
-                            <Typography variant="caption" sx={{ mt: 1, display: 'block', color: 'text.secondary' }}>
-                              This will not cancel your subscription with Proxmox, only remove the key from this server.
-                            </Typography>
-                          </DialogContent>
-                          <DialogActions>
-                            <Button onClick={() => setRemoveSubscriptionDialogOpen(false)}><MT>Cancel</MT></Button>
-                            <Button 
-                              variant="contained"
-                              color="error"
-                              disabled={removeSubscriptionLoading}
-                              onClick={async () => {
-                                setRemoveSubscriptionLoading(true)
-                                const { connId, node } = parseNodeId(selection?.id || '')
-                                try {
-                                  const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/nodes/${encodeURIComponent(node)}/subscription`, {
-                                    method: 'DELETE'
-                                  })
-                                  if (res.ok) {
-                                    const json = await res.json()
-                                    setNodeSubscriptionData(json.data || json)
-                                    setRemoveSubscriptionDialogOpen(false)
-                                  } else {
-                                    const err = await res.json()
-                                    alert(err.error || 'Failed to remove subscription')
-                                  }
-                                } catch (e) {
-                                  alert('Error removing subscription')
-                                } finally {
-                                  setRemoveSubscriptionLoading(false)
-                                }
-                              }}
-                            >
-                              {removeSubscriptionLoading ? <CircularProgress size={20} /> : 'Remove'}
+                              {subscriptionKeySaving ? <CircularProgress size={20} /> : <MT>Upload</MT>}
                             </Button>
                           </DialogActions>
                         </Dialog>
@@ -4279,6 +4256,7 @@ export default function NodeTabs(props: any) {
               </CardContent>
             </Card>
           ) : null}
+      {confirmDialog}
     </>
   )
 }

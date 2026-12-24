@@ -397,6 +397,31 @@ describe('CloneVmDialog - VMID validation', () => {
 // 3b. Next-available VMID button (#543)
 // ------------------------------------------------------------------ //
 
+describe('CloneVmDialog - name validation', () => {
+  beforeEach(() => {
+    seedAllHandlers()
+  })
+
+  // PVE answers a non-DNS name with an English "does not look like a valid DNS name".
+  it('explains the naming rule and blocks Clone for a name PVE would refuse', async () => {
+    renderWithProviders(<CloneVmDialog {...makeProps({ existingVmids: [999] })} />)
+    await waitForDataLoad()
+    setVmid('200')
+
+    const nameInput = screen.getByLabelText(UI_KO['Name']) as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'web_01' } })
+
+    expect(await screen.findByText(/Use only letters, digits, hyphens/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^clone$/i })).toBeDisabled()
+
+    fireEvent.change(nameInput, { target: { value: 'web-01' } })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^clone$/i })).not.toBeDisabled()
+    })
+    expect(screen.queryByText(/Use only letters, digits, hyphens/)).not.toBeInTheDocument()
+  })
+})
+
 describe('CloneVmDialog - next-available VMID button', () => {
   beforeEach(() => {
     seedAllHandlers()

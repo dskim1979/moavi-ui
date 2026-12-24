@@ -14,7 +14,10 @@ export async function GET(req: Request) {
     if (denied) return denied
 
     const { searchParams } = new URL(req.url)
-    const limit = Math.min(Number.parseInt(searchParams.get("limit") || "50"), 200)
+    // 50 by default (navbar), up to 500 for the Deployments tab, which says
+    // when it shows only the latest ones. A malformed value falls back to 50.
+    const requested = Number.parseInt(searchParams.get("limit") || "", 10)
+    const limit = Number.isFinite(requested) && requested > 0 ? Math.min(requested, 500) : 50
     const status = searchParams.get("status")
     // Convenience flag for the navbar TasksDropdown: surface every
     // deployment that is still progressing (anything that's not a terminal

@@ -15,8 +15,16 @@ describe('deploySchema vmName', () => {
     expect(vmName.safeParse('web-server-01').success).toBe(true)
   })
 
-  it('accepts dots and underscores', () => {
-    expect(vmName.safeParse('db1.prod_east').success).toBe(true)
+  it('accepts dots between labels', () => {
+    expect(vmName.safeParse('db1.prod-east').success).toBe(true)
+  })
+
+  // PVE's dns-name format refuses these with an English "does not look like a
+  // valid DNS name" once the deploy is already running.
+  it('rejects underscores and labels ending on a hyphen or dot', () => {
+    expect(vmName.safeParse('db1.prod_east').success).toBe(false)
+    expect(vmName.safeParse('web-').success).toBe(false)
+    expect(vmName.safeParse('web.').success).toBe(false)
   })
 
   it('is optional', () => {

@@ -61,13 +61,14 @@ export function useLicenseManagement() {
         body: JSON.stringify({ license: cleanedKey }),
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
 
       if (!res.ok || !data.success) {
-        if (data?.code === 'LICENSE_BINDING_MISMATCH') {
-          return { success: false, error: data.error, code: data.code, expected: data.expected_fingerprint, actual: data.actual_fingerprint } as const
-        }
-        throw new Error(data.error || 'Activation failed')
+        // 엔진 코드(FINGERPRINT_MISMATCH·CLUSTER_MISMATCH·LICENSE_SIGNATURE·LICENSE_MALFORMED 등)를 화면이 한국어로 바꿔 보여 줌
+        return {
+          success: false, error: data?.error || 'Activation failed', code: data?.code, status: res.status,
+          expected: data?.expected_fingerprint, actual: data?.actual_fingerprint,
+        } as const
       }
 
       await loadLicenseStatus()

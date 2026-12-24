@@ -23,6 +23,7 @@ import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrTopology'
 
 import { useToast } from '@/contexts/ToastContext'
+import { useConfirm } from '@/components/common/useConfirm'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
 import MoaviDrCards, { cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
@@ -153,7 +154,7 @@ const TXT = {
     pConfirm: (v: number | null) => `확인하려면 VM 번호 ${v ?? ''} 를 입력하세요`,
     rTitle: (n: string) => `DR 훈련 보고서 — ${n}`, rVm: 'VM', rTest: '훈련 VM', rBoot: '부팅', rAgent: '게스트 에이전트', rNote: '메모', yes: '응답', no: '없음', sec: (s: number) => `${s}초`,
     rSummary: (p: number, n: number) => `${n}대 중 ${p}대 통과`, started: '시작', finished: '끝', trigger: '방식',
-    done: '요청했습니다', confirmDel: (n: string) => `'${n}' 을(를) 지울까요?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`,
+    done: '요청했습니다', confirmDel: (n: string, vmid: number | null) => `테스트 VM "${n}"${vmid != null ? ` (VMID ${vmid})` : ''} 을(를) 지울까요? 지우면 되돌릴 수 없습니다.`, drillTitle: 'DR 훈련 시작', ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`,
     manageHint: '복제 예약 바꾸기·끝내기는 인벤토리의 VM 화면 \'Proxmox 복제\' 탭에서도 할 수 있습니다.',
     addVm: 'VM 보호 추가', addVmTitle: '복제할 VM 고르기', addVmLead: 'Proxmox 로 복제할 VMware 연결과 VM 을 고르면(여러 대 가능) 다음에서 보낼 노드를 정합니다. 복제 주기는 복제 작업의 복제 정책을 따릅니다. 첫 복제가 끝나면 테스트 VM · 훈련 · 복구에 쓸 수 있습니다.',
     source: '원본 VMware', vm: 'VM', search: 'VM 이름으로 찾기', next: '다음', noSources: 'VMware 연결이 없습니다 — 설정 > 연결에서 먼저 등록하세요.', srcErr: '연결할 수 없음', already: '이미 복제 중',
@@ -172,7 +173,7 @@ const TXT = {
     colVms: 'VM', colDrillSched: '예약', colNext: '다음 훈련', colLastRes: '마지막 결과', noSched: '예약 없음 (수동만)', setSched: '예약 설정', setSchedOff: '예약 끄기',
     noGroupsDrill: 'DR 훈련은 복제 작업 단위로 합니다. 먼저 복제 작업을 만들고 VM 을 넣으세요.', makeGroup: '복제 작업 만들기', emptyGroup: 'VM 없음',
     noDrillsHow: '훈련 기록은 위 복제 작업에서 [훈련 지금] 을 누르거나, 작업에 예약한 시각이 되면 생깁니다. 테스트 VM 탭에서 하나씩 만든 테스트 VM 은 여기 기록되지 않습니다.',
-    drillConfirm: (n: string, c: number) => `'${n}' 의 VM ${c}대를 격리망에서 켜 보는 DR 훈련을 지금 시작할까요?\n복제는 계속되고 운영 VM 에는 영향이 없습니다. 끝나면 테스트 VM 은 정리됩니다.`,
+    drillConfirm: (n: string, c: number) => `"${n}" 그룹의 VM ${c}대를 격리망에서 켜 보는 DR 훈련을 지금 시작할까요?\n복제는 계속되고 운영 VM 에는 영향이 없습니다. 끝나면 테스트 VM 은 정리됩니다.`,
     addMember: 'VM', goneVm: '끝낸 복제', removeMember: '빼기', removeMemberTitle: (vm: string, g: string) => `'${vm}' 을(를) '${g}' 에서 뺄까요?`,
     removeMemberText: '이 복제 작업에서만 뺍니다. 그 VM 의 Proxmox 복제와 예비본은 그대로 계속되고, 작업에 안 든 VM 목록에 나옵니다.',
     delTitle: (n: string) => `복제 작업 '${n}' 삭제`, delText: '작업 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 작업에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
@@ -216,7 +217,7 @@ const TXT = {
     pConfirm: (v: number | null) => `Type the VM id ${v ?? ''} to confirm`,
     rTitle: (n: string) => `DR drill report — ${n}`, rVm: 'VM', rTest: 'Drill VM', rBoot: 'Boot', rAgent: 'Guest agent', rNote: 'Note', yes: 'answered', no: 'none', sec: (s: number) => `${s} s`,
     rSummary: (p: number, n: number) => `${p} of ${n} passed`, started: 'Started', finished: 'Finished', trigger: 'Trigger',
-    done: 'Requested', confirmDel: (n: string) => `Remove '${n}'?`, ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`,
+    done: 'Requested', confirmDel: (n: string, vmid: number | null) => `Remove the test VM "${n}"${vmid != null ? ` (VMID ${vmid})` : ''}? This cannot be undone.`, drillTitle: 'Start DR drill', ago: (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`,
     manageHint: "Change the schedule or end a replica from the VM's 'Replication to Proxmox' tab in the inventory as well.",
     addVm: 'Protect a VM', addVmTitle: 'Pick VMs to replicate', addVmLead: 'Pick the VMware connection and the VMs to replicate to Proxmox; next you choose the target node. The schedule follows the replication policy of the job. Once the first copy is done, the VM can be tested, drilled and recovered.',
     source: 'Source VMware', vm: 'VM', search: 'Find a VM by name', next: 'Next', noSources: 'No VMware connection — add one in Settings > Connections first.', srcErr: 'unreachable', already: 'already replicated',
@@ -235,7 +236,7 @@ const TXT = {
     colVms: 'VMs', colDrillSched: 'Schedule', colNext: 'Next drill', colLastRes: 'Last result', noSched: 'not scheduled (manual only)', setSched: 'Schedule', setSchedOff: 'Turn schedule off',
     noGroupsDrill: 'Drills run per replication job. Create a replication job with VMs first.', makeGroup: 'Create a replication job', emptyGroup: 'no VMs',
     noDrillsHow: "Drill records appear when you press [Drill now] on a job above, or when a job's scheduled time comes. Test VMs created one by one in the Test VMs tab are not recorded here.",
-    drillConfirm: (n: string, c: number) => `Start a DR drill now that boots the ${c} VMs of '${n}' on an isolated network?\nReplication continues and production VMs are not affected. Test VMs are cleaned up afterwards.`,
+    drillConfirm: (n: string, c: number) => `Start a DR drill now that boots the ${c} VMs of group "${n}" on an isolated network?\nReplication continues and production VMs are not affected. Test VMs are cleaned up afterwards.`,
     addMember: 'VM', goneVm: 'ended replica', removeMember: 'Remove', removeMemberTitle: (vm: string, g: string) => `Remove '${vm}' from '${g}'?`,
     removeMemberText: 'Only removed from the job. The replica of that VM keeps running and shows under replicas without a job.',
     delTitle: (n: string) => `Delete replication job '${n}'`, delText: 'Only the job settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
@@ -1034,11 +1035,13 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
   const [confirm, setConfirm] = useState('')
   const [at, setAt] = useState('')
   const [useId, setUseId] = useState(false)
+  // 요청이 가는 동안 버튼을 막아 두 번 눌러도 한 번만 보냄
+  const [busy, setBusy] = useState(false)
   // VM 별 복구 — 고른 VM 만 (처음엔 켤 수 있는 VM 모두, 한 VM 만 열면 그 VM 만)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const ko = useLocale() !== 'en'
   const usable = (m: Group['members'][number]) => !!m.replica?.hasCopy && !m.replica?.failover
-  useEffect(() => { setDown(true); setConfirm(''); setAt(''); setUseId(!!group?.members.some(m => m.identity)); setSel(new Set(onlyJob ? [onlyJob] : (group?.members.filter(usable).map(m => m.jobId) ?? []))) }, [group, onlyJob])
+  useEffect(() => { setBusy(false); setDown(true); setConfirm(''); setAt(''); setUseId(!!group?.members.some(m => m.identity)); setSel(new Set(onlyJob ? [onlyJob] : (group?.members.filter(usable).map(m => m.jobId) ?? []))) }, [group, onlyJob])
   if (!group) return null
   const all = group.members.filter(usable).length
   const toggle = (id: string) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -1065,8 +1068,9 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button color='error' variant='contained' disabled={confirm !== group.name || !sel.size} data-testid='dr-failover-run' onClick={async () => {
-          try { await post({ action: 'failover', groupId: group.id, networkDown: down, confirm, at: at || null, useIdentity: useId, jobIds: group.members.filter(m => sel.has(m.jobId)).map(m => m.jobId) }); toast.success(L.done); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)) }
+        <Button color='error' variant='contained' disabled={busy || confirm !== group.name || !sel.size} data-testid='dr-failover-run' startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined} onClick={async () => {
+          setBusy(true)
+          try { await post({ action: 'failover', groupId: group.id, networkDown: down, confirm, at: at || null, useIdentity: useId, jobIds: group.members.filter(m => sel.has(m.jobId)).map(m => m.jobId) }); toast.success(L.done); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)); setBusy(false) }
         }}>{sel.size && sel.size < all ? (ko ? `${sel.size}대 복구` : `Recover ${sel.size}`) : L.run}</Button>
       </DialogActions>
     </Dialog>
@@ -1123,6 +1127,8 @@ function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClos
   const [qcow2, setQcow2] = useState(false)
   const [onboot, setOnboot] = useState(true)
   const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setBusy(false) }, [test])
   useEffect(() => {
     const n = opt?.data?.nics?.[0]
     setName(opt?.data?.name ?? ''); setBridge(n?.bridge ?? ''); setVlan(n?.vlan ?? ''); setRestoreMac(false); setQcow2(false); setOnboot(true); setConfirm('')
@@ -1148,11 +1154,12 @@ function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClos
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button color='warning' variant='contained' disabled={confirm !== String(test.vmid)} onClick={async () => {
+        <Button color='warning' variant='contained' disabled={busy || confirm !== String(test.vmid)} data-testid='dr-promote-run' startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined} onClick={async () => {
+          setBusy(true)
           try {
             await post({ action: 'promoteTest', id: test.id, name, bridge: bridge || null, vlan: vlan || null, restoreMac, qcow2, onboot, confirm })
             toast.success(L.done); onDone(); onClose()
-          } catch (e: any) { toast.error(String(e?.message || e)) }
+          } catch (e: any) { toast.error(String(e?.message || e)); setBusy(false) }
         }}>{L.promote}</Button>
       </DialogActions>
     </Dialog>
@@ -1519,6 +1526,8 @@ export type DrView = 'dashboard' | 'jobs' | 'points' | 'plans' | 'emergency' | '
 export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSignal = 0 }: { view?: DrView; newJobSignal?: number; newPlanSignal?: number }) {
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const J: JL = useLocale() !== 'en' ? JT.ko : JT.en
+  // 지우기·훈련 시작 확인 — 브라우저 확인 창 대신 제품 확인 창 (대상 이름을 보여 줌)
+  const { confirm: askConfirm, confirmDialog } = useConfirm()
   const [q, setQ] = useState('')
   const [stFilter, setStFilter] = useState('all')
   const [jobOpen, setJobOpen] = useState<string | null>(null)
@@ -1914,7 +1923,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                             <Button size='small' color='warning' disabled={disabled} onClick={() => setPromote(t)}>{L.promote}</Button>
                           </>
                         )}
-                        {['ready', 'failed'].includes(t.state) && <Button size='small' color='error' onClick={() => { if (confirm(L.confirmDel(t.vmName))) void act({ action: 'removeTest', id: t.id }) }}>{L.remove}</Button>}
+                        {['ready', 'failed'].includes(t.state) && <Button size='small' color='error' onClick={async () => { if (await askConfirm({ message: L.confirmDel(t.vmName, t.vmid) })) void act({ action: 'removeTest', id: t.id }) }} data-testid={`dr-test-remove-${t.id}`}>{L.remove}</Button>}
                         <Button size='small' onClick={() => setLogOf(t.id)}>{L.log}</Button>
                       </Box>
                     </TableCell>
@@ -1958,7 +1967,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                           {running
                             ? <Button size='small' color='inherit' onClick={() => void act({ action: 'cancelDrill', id: running.id })}>{L.stopDrill}</Button>
-                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={() => { if (confirm(L.drillConfirm(g.name, g.members.length))) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
+                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={async () => { if (await askConfirm({ title: L.drillTitle, message: <Box component='span' sx={{ whiteSpace: 'pre-line' }}>{L.drillConfirm(g.name, g.members.length)}</Box>, confirmLabel: L.drillNow, color: 'primary' })) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
                           <Button size='small' disabled={disabled} startIcon={<i className='ri-calendar-schedule-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid={`dr-drill-sched-${g.id}`}>{L.setSched}</Button>
                           {sch && <Button size='small' color='inherit' disabled={disabled} onClick={() => void act({ action: 'saveGroup', id: g.id, name: g.name, members: g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity })), testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: { ...g.drill, enabled: false } })} data-testid={`dr-drill-off-${g.id}`}>{L.setSchedOff}</Button>}
                         </Box>
@@ -2101,6 +2110,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       <PromoteDialog test={promote} onClose={() => setPromote(null)} onDone={() => void mutate()} L={L} />
       <ReportDialog drillId={report} onClose={() => setReport(null)} L={L} ko={ko} />
       <LogDialog testId={logOf} onClose={() => setLogOf(null)} L={L} ko={ko} />
+      {confirmDialog}
     </Box>
   )
 }

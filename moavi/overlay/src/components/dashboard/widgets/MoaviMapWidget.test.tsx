@@ -26,7 +26,7 @@ describe('MoaviMapWidget', () => {
     renderWithProviders(<MoaviMapWidget />)
     expect(screen.getAllByTestId('map-tower')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: /DC-a/ }))
-    expect(swr.push).toHaveBeenCalledWith('/infrastructure/inventory?connectionId=a')
+    expect(swr.push).toHaveBeenCalledWith('/infrastructure/inventory?selectType=cluster&selectId=a')
   })
 
   it('says what to do when no connection has a location, and when the read fails', () => {

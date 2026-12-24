@@ -342,7 +342,58 @@ describe('the history card follows the parent payload', () => {
     const before = historyCalls()
 
     fireEvent.click(screen.getByText('settings.tls.generateSelfSigned'))
+    // Replaces the certificate in use: asks first.
+    const ask = await screen.findByTestId('confirm-dialog')
+    expect(within(ask).getByText('settings.tls.selfSignConfirm')).toBeInTheDocument()
+    fireEvent.click(within(ask).getByText('settings.tls.selfSignConfirmButton'))
 
     await waitFor(() => expect(historyCalls()).toBeGreaterThan(before))
+  })
+})
+
+describe('self-signed certificate and ACME order feedback', () => {
+  it('does nothing when the self-signed confirmation is cancelled, and shows a refusal', async () => {
+    const calls: string[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+
+      if (init?.method === 'POST') calls.push(url)
+      if (url.endsWith('/self-signed')) return new Response(JSON.stringify({ error: 'boom' }), { status: 500 })
+      if (url.endsWith('/certificates')) return new Response(JSON.stringify({ certificates: [] }), { status: 200 })
+
+      return new Response(JSON.stringify(payload), { status: 200 })
+    })
+
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TlsTab />)
+    await waitFor(() => expect(screen.getByText('settings.tls.generateSelfSigned')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByText('settings.tls.generateSelfSigned'))
+    fireEvent.click(within(await screen.findByTestId('confirm-dialog')).getByText('common.cancel'))
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument())
+    expect(calls).toEqual([])
+
+    fireEvent.click(screen.getByText('settings.tls.generateSelfSigned'))
+    fireEvent.click(within(await screen.findByTestId('confirm-dialog')).getByText('settings.tls.selfSignConfirmButton'))
+    expect(await screen.findByText('settings.tls.selfSignFailed')).toBeInTheDocument()
+    expect(calls).toEqual(['/api/v1/settings/tls/self-signed'])
+  })
+
+  it('shows a refused ACME order', async () => {
+    const acme = { ...payload, settings: { ...payload.settings, source: 'acme', acme: { ...payload.settings.acme, domains: ['pc.lab'] } } }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+
+      if (url.endsWith('/acme/order')) return new Response(JSON.stringify({ error: 'an order is already running' }), { status: 409 })
+      if (url.endsWith('/certificates')) return new Response(JSON.stringify({ certificates: [] }), { status: 200 })
+
+      return new Response(JSON.stringify(acme), { status: 200 })
+    })
+
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TlsTab />)
+    await waitFor(() => expect(screen.getByText('settings.tls.acmeOrder')).toBeInTheDocument())
+    fireEvent.click(screen.getByText('settings.tls.acmeOrder'))
+    expect(await screen.findByTestId('acme-order-error')).toHaveTextContent('settings.tls.acmeOrderBusy')
   })
 })

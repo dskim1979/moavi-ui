@@ -9,6 +9,7 @@ import { useNicIdentityPermissions } from '@/hooks/useNicIdentityPermissions'
 import { getOsSvgIcon } from '@/lib/utils/osIcons'
 import { extractCustomCpuModels } from '@/lib/inventory/cpuModels'
 import { vmDiskFormats } from '@/lib/proxmox/storage'
+import { vmNameError } from '@/lib/proxmox/vmName'
 import { cpuGroupHeaderSx } from './cpuSelectStyles'
 
 import {
@@ -293,6 +294,8 @@ function CreateVmDialog({
   const [vmid, setVmid] = useState('')
   const [vmidError, setVmidError] = useState<string | null>(null)
   const [vmName, setVmName] = useState('')
+  // PVE refuses a name that is not a DNS name with an English error; check it here.
+  const vmNameProblem = vmNameError(vmName.trim())
   const [resourcePool, setResourcePool] = useState('')
   const [startOnBoot, setStartOnBoot] = useState(false)
   const [startupOrder, setStartupOrder] = useState('')
@@ -1078,7 +1081,7 @@ return
       }
 
       // Nom (optionnel)
-      if (vmName) payload.name = vmName
+      if (vmName.trim()) payload.name = vmName.trim()
 
       // CPU type (seulement si différent de défaut). Sous une policy
       // restrictive on l'envoie toujours : le défaut PVE n'est pas forcément
@@ -1425,7 +1428,15 @@ return
                 }}
               />
             )}
-            <TextField label={t('inventory.createVm.vmName')} value={vmName} onChange={(e) => setVmName(e.target.value)} size="small" fullWidth />
+            <TextField
+              label={t('inventory.createVm.vmName')}
+              value={vmName}
+              onChange={(e) => setVmName(e.target.value)}
+              size="small"
+              fullWidth
+              error={!!vmNameProblem}
+              helperText={vmNameProblem === 'tooLong' ? t('common.vmNameTooLong') : vmNameProblem ? t('common.vmNameShape') : undefined}
+            />
 
             {/* Boot & Shutdown — collapsible */}
             <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
@@ -2793,7 +2804,7 @@ return
           <Button
             onClick={() => setActiveTab(prev => prev + 1)}
             variant="contained"
-            disabled={quotaBlocked || networkBlocked}
+            disabled={quotaBlocked || networkBlocked || !!vmNameProblem}
           >
             <MT>Next</MT>
           </Button>
@@ -2802,7 +2813,7 @@ return
             onClick={handleCreate}
             variant="contained"
             color="primary"
-            disabled={creating || isoBusy || !vmid || !resolvedNode || !!vmidError || quotaBlocked || networkBlocked || mtuBlockedNics.length > 0}
+            disabled={creating || isoBusy || !vmid || !resolvedNode || !!vmidError || !!vmNameProblem || quotaBlocked || networkBlocked || mtuBlockedNics.length > 0}
             startIcon={creating ? <CircularProgress size={16} /> : null}
           >
             <MT>Create</MT>

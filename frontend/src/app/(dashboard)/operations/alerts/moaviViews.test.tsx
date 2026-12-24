@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   mutate: vi.fn(),
   alerts: [] as Array<Record<string, unknown>>,
   rules: [] as Array<Record<string, unknown>>,
+  canManage: true,
 }))
 
 vi.mock('@/contexts/PageTitleContext', () => ({ usePageTitle: () => ({ setPageInfo: vi.fn() }) }))
@@ -20,7 +21,7 @@ vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ currentTenant: 
 vi.mock('@/components/guards/EnterpriseGuard', () => ({ default: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/contexts/LicenseContext', () => ({ Features: { ALERTS: 'alerts' }, useLicense: () => ({ isEnterprise: true, hasFeature: () => false }) }))
 vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showToast: state.showToast }) }))
-vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: () => true }) }))
+vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: () => state.canManage }) }))
 vi.mock('@/hooks/useConnections', () => ({ useConnections: () => ({ data: { data: [{ id: 'c1', name: 'Seoul' }] } }) }))
 vi.mock('@/hooks/useAlerts', () => ({
   useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: undefined, isLoading: false, mutate: state.mutate }),
@@ -45,6 +46,7 @@ beforeEach(() => {
   window.localStorage.clear()
   state.alerts = [alert('a1', { severity: 'critical' }), alert('a2'), alert('b1', { resource: '101', resource_name: 'web-01', resource_type: 'vm', status: 'acknowledged' })]
   state.rules = [RULE]
+  state.canManage = true
   fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -78,6 +80,18 @@ describe('MOAVI alert views', () => {
     const acked = rows.find(r => r.textContent?.includes('Alert b1'))!
     await userEvent.click(within(acked).getByRole('button', { name: 'Resolve' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/orchestrator/alerts/b1/resolve', expect.objectContaining({ method: 'POST' })))
+  })
+
+  it('shows the inbox read-only without alerts.manage', async () => {
+    state.canManage = false
+    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    for (const r of screen.getAllByTestId('alert-row')) {
+      expect(within(r).queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+      expect(within(r).queryByRole('button', { name: 'Resolve' })).toBeNull()
+      expect(within(r).queryByRole('button', { name: 'Mute' })).toBeNull()
+      expect(within(r).queryByRole('button', { name: 'Delete' })).toBeNull()
+    }
   })
 
   it('switches to the table and remembers it', async () => {

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
 import { useLocale, useTranslations } from 'next-intl'
 import { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'
+import { drsFailMessage } from './drsError'
 
 import {
   Box,
@@ -218,6 +219,13 @@ export default function AffinityRulesManager({
   const [editingRule, setEditingRule] = useState<AffinityRule | null>(null)
   const [saving, setSaving] = useState(false)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+  // Why the last save / delete / on-off switch failed: shown in the dialog it
+  // came from (save, delete) or above the table (switch), never swallowed.
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [toggleError, setToggleError] = useState<string | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const forbidden = t('drsPage.actionForbidden')
   const [analyzeDialogOpen, setAnalyzeDialogOpen] = useState(false)
   const [analyzingRule, setAnalyzingRule] = useState<AffinityRule | null>(null)
   const [analysis, setAnalysis] = useState<RuleAnalysis | null>(null)
@@ -243,6 +251,7 @@ export default function AffinityRulesManager({
       nodes: [],
     })
     setEditingRule(null)
+    setSaveError(null)
   }
 
   const openCreateDialog = () => {
@@ -260,11 +269,13 @@ export default function AffinityRulesManager({
       vmids: rule.vmids || [],
       nodes: rule.nodes || [],
     })
+    setSaveError(null)
     setDialogOpen(true)
   }
 
   const handleSave = async () => {
     setSaving(true)
+    setSaveError(null)
 
     try {
       if (editingRule) {
@@ -281,6 +292,8 @@ export default function AffinityRulesManager({
 
       setDialogOpen(false)
       resetForm()
+    } catch (e) {
+      setSaveError(drsFailMessage(t('drsPage.ruleSaveFailed', { name: formData.name }), e, forbidden))
     } finally {
       setSaving(false)
     }
@@ -288,17 +301,29 @@ export default function AffinityRulesManager({
 
   const handleDelete = async (id: string) => {
     setSaving(true)
+    setDeleteError(null)
 
     try {
       await onDeleteRule(id)
+      setDeleteConfirmId(null)
+    } catch (e) {
+      setDeleteError(drsFailMessage(t('drsPage.ruleDeleteFailed', { name: rules.find(r => r.id === id)?.name ?? id }), e, forbidden))
     } finally {
       setSaving(false)
-      setDeleteConfirmId(null)
     }
   }
 
   const handleToggleEnabled = async (rule: AffinityRule) => {
-    await onUpdateRule(rule.id, { ...rule, enabled: !rule.enabled })
+    if (togglingId) return
+    setTogglingId(rule.id)
+    setToggleError(null)
+    try {
+      await onUpdateRule(rule.id, { ...rule, enabled: !rule.enabled })
+    } catch (e) {
+      setToggleError(drsFailMessage(t(rule.enabled ? 'drsPage.ruleDisableFailed' : 'drsPage.ruleEnableFailed', { name: rule.name }), e, forbidden))
+    } finally {
+      setTogglingId(null)
+    }
   }
 
   const openAnalyzeDialog = (rule: AffinityRule) => {
@@ -415,6 +440,12 @@ export default function AffinityRulesManager({
             </Alert>
           )}
 
+          {toggleError && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setToggleError(null)} data-testid="drs-rule-toggle-error">
+              {toggleError}
+            </Alert>
+          )}
+
           {/* Rules table */}
           <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
             <Table size="small">
@@ -449,7 +480,8 @@ export default function AffinityRulesManager({
                           size="small"
                           checked={rule.enabled}
                           onChange={() => handleToggleEnabled(rule)}
-                          disabled={rule.fromTag || rule.fromPool}
+                          disabled={rule.fromTag || rule.fromPool || togglingId === rule.id}
+                          slotProps={{ input: { role: 'switch', 'aria-label': rule.name } }}
                         />
                       </TableCell>
                       <TableCell>
@@ -709,6 +741,7 @@ export default function AffinityRulesManager({
                 }
               />
             </Box>
+            {saveError && <Alert severity="error" data-testid="drs-rule-save-error">{saveError}</Alert>}
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
@@ -727,15 +760,16 @@ export default function AffinityRulesManager({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteConfirmId} onClose={() => setDeleteConfirmId(null)} PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog open={!!deleteConfirmId} onClose={() => { setDeleteConfirmId(null); setDeleteError(null) }} PaperProps={{ sx: { borderRadius: 3 } }}>
         <MoaviDialogHead icon="ri-delete-bin-line" accent="#E24B4A" title={t('drs.deleteAffinityRule')} subtitle={RT.deleteSub} />
         <DialogContent>
           <Typography sx={{ mt: 2 }}>
-            {t('common.deleteConfirmation')}
+            {t('drsPage.ruleDeleteConfirm', { name: rules.find(r => r.id === deleteConfirmId)?.name ?? '' })}
           </Typography>
+          {deleteError && <Alert severity="error" sx={{ mt: 2 }} data-testid="drs-rule-delete-error">{deleteError}</Alert>}
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-          <Button onClick={() => setDeleteConfirmId(null)}>{t('common.cancel')}</Button>
+          <Button onClick={() => { setDeleteConfirmId(null); setDeleteError(null) }}>{t('common.cancel')}</Button>
           <Button
             variant="contained"
             color="error"

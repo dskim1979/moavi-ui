@@ -47,6 +47,17 @@ export default function VdcPbsBindingsSection({ vdcId, tenantSlug, vdcSlug, pbsC
   const [stepReport, setStepReport] = useState<any | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  // 거절 사유를 한국어로 (모르는 서버 문구는 앞말 뒤에)
+  const failureText = (status: number, j: any) => {
+    if (status === 403) return t('vdc.pbsErrorForbidden')
+    if (status === 400) return t('vdc.pbsErrorMissingFields')
+    const detail = typeof j?.error === 'string' ? j.error : ''
+
+    return detail ? t('vdc.pbsErrorFailed', { detail }) : t('common.error')
+  }
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -80,18 +91,32 @@ export default function VdcPbsBindingsSection({ vdcId, tenantSlug, vdcSlug, pbsC
       const r = await fetch(`/api/v1/admin/vdcs/${encodeURIComponent(vdcId)}/pbs-bindings`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
-      const j = await r.json()
-      if (!r.ok) { setError(j.error ?? 'Request failed'); return }
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { setError(failureText(r.status, j)); return }
       setStepReport(j.steps)
       await reload()
+    } catch {
+      setError(t('errors.connectionError'))
     } finally { setSubmitting(false) }
   }
 
+  // 실패하면 창을 열어 둔 채 창 안에 사유를 보여 줌
   const handleDelete = async (bindingId: string) => {
-    const r = await fetch(`/api/v1/admin/vdcs/${encodeURIComponent(vdcId)}/pbs-bindings/${encodeURIComponent(bindingId)}`, { method: 'DELETE' })
-    if (r.ok) void reload()
-    setDeleteTarget(null)
+    setDeleting(true); setDeleteError(null)
+    try {
+      const r = await fetch(`/api/v1/admin/vdcs/${encodeURIComponent(vdcId)}/pbs-bindings/${encodeURIComponent(bindingId)}`, { method: 'DELETE' })
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}))
+        setDeleteError(failureText(r.status, j))
+        return
+      }
+      setDeleteTarget(null)
+      void reload()
+    } catch {
+      setDeleteError(t('errors.connectionError'))
+    } finally { setDeleting(false) }
   }
+  const deleteBinding = bindings.find(b => b.id === deleteTarget)
 
   const eligibleAuto = pbsConnections.filter(c => c.fingerprint)
   const noFingerprint = form.mode === 'auto' && pbsConnections.length > 0 && eligibleAuto.length === 0
@@ -124,7 +149,7 @@ export default function VdcPbsBindingsSection({ vdcId, tenantSlug, vdcSlug, pbsC
                   {b.pbsTokenId ? ` — token ${b.pbsTokenId}` : ''}
                 </Typography>
               </Box>
-              <IconButton size="small" color="error" onClick={() => setDeleteTarget(b.id)}><i className="ri-delete-bin-line" /></IconButton>
+              <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => { setDeleteError(null); setDeleteTarget(b.id) }}><i className="ri-delete-bin-line" /></IconButton>
             </Stack>
           ))}
         </Stack>
@@ -182,14 +207,16 @@ export default function VdcPbsBindingsSection({ vdcId, tenantSlug, vdcSlug, pbsC
         </Box>
       )}
 
-      <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
+      <Dialog open={!!deleteTarget} onClose={() => { if (!deleting) setDeleteTarget(null) }}>
         <DialogTitle>{t('vdc.pbsRemoveTitle')}</DialogTitle>
         <DialogContent>
+          {deleteBinding && <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>{deleteBinding.datastore} / {deleteBinding.namespace}</Typography>}
           <DialogContentText>{t('vdc.pbsRemoveConfirm')}</DialogContentText>
+          {deleteError && <Alert severity="error" sx={{ mt: 2 }} data-testid="pbs-delete-error">{deleteError}</Alert>}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" onClick={() => deleteTarget && handleDelete(deleteTarget)}>{t('common.delete')}</Button>
+          <Button onClick={() => setDeleteTarget(null)} disabled={deleting}>{t('common.cancel')}</Button>
+          <Button color="error" variant="contained" disabled={deleting} onClick={() => deleteTarget && handleDelete(deleteTarget)}>{deleting ? t('common.deleting') : t('common.delete')}</Button>
         </DialogActions>
       </Dialog>
     </Box>

@@ -56,10 +56,12 @@ export interface MoaviAlertInboxProps {
   onDelete: (id: string) => void
   /** 사건 버튼 등 줄 끝에 더 붙일 것 */
   extra?: (a: InboxAlert) => ReactNode
+  /** alerts.manage 가 없으면 확인·해결·끄기·삭제 버튼을 감춤 (서버도 거절) */
+  canManage?: boolean
 }
 
 /** 받은 알림 — 자원별로 묶고, 줄마다 색 띠·게이지·꼭 필요한 버튼만 */
-export default function MoaviAlertInbox({ alerts, loading, connName, timeAgo, onAck, onResolve, onMute, onUnmute, onDelete, extra }: MoaviAlertInboxProps) {
+export default function MoaviAlertInbox({ alerts, loading, connName, timeAgo, onAck, onResolve, onMute, onUnmute, onDelete, extra, canManage = true }: MoaviAlertInboxProps) {
   const locale = useLocale()
   const L = TEXT[locale === 'en' ? 'en' : 'ko']
   const theme = useTheme()
@@ -95,17 +97,17 @@ export default function MoaviAlertInbox({ alerts, loading, connName, timeAgo, on
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {extra?.(a)}
-        {st === 'active' && <Button size='small' variant='outlined' sx={btn} onClick={() => onAck(a.id)}>{L.ack}</Button>}
-        {st === 'acknowledged' && <Button size='small' variant='outlined' color='success' sx={btn} onClick={() => onResolve(a.id)}>{L.resolve}</Button>}
-        {(st === 'active' || st === 'acknowledged') && a._fingerprint && (
+        {canManage && st === 'active' && <Button size='small' variant='outlined' sx={btn} onClick={() => onAck(a.id)}>{L.ack}</Button>}
+        {canManage && st === 'acknowledged' && <Button size='small' variant='outlined' color='success' sx={btn} onClick={() => onResolve(a.id)}>{L.resolve}</Button>}
+        {canManage && (st === 'active' || st === 'acknowledged') && a._fingerprint && (
           <Button size='small' variant='text' sx={{ ...btn, color: 'text.secondary' }} onClick={e => onMute(e, a._fingerprint!)} endIcon={<i className='ri-arrow-down-s-line' />}>{L.mute}</Button>
         )}
-        {st === 'silenced' && a._fingerprint && <Button size='small' variant='text' sx={btn} onClick={() => onUnmute(a._fingerprint!)}>{L.unmute}</Button>}
-        <Tooltip title={L.del}>
+        {canManage && st === 'silenced' && a._fingerprint && <Button size='small' variant='text' sx={btn} onClick={() => onUnmute(a._fingerprint!)}>{L.unmute}</Button>}
+        {canManage && <Tooltip title={L.del}>
           <IconButton size='small' aria-label={L.del} onClick={() => onDelete(a.id)} sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}>
             <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
           </IconButton>
-        </Tooltip>
+        </Tooltip>}
       </Box>
     )
   }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -63,6 +64,54 @@ const HOST_GROUP_FLAGS = (['noout', 'noin', 'noup', 'nodown'] as const).map(flag
 
 type FlagDefinition = { flag: string; labelKey: string; descKey: string }
 
+/**
+ * Why the last flag write failed (TTA GS): shown above the switches instead of
+ * the switch silently snapping back. `command` is the manual command the route
+ * hands back when the per-host `set-group` over SSH failed.
+ */
+export type FlagWriteError = {
+  flag: string
+  host?: string
+  enable: boolean
+  status?: number
+  detail?: string
+  command?: string
+}
+
+/** The command out of the route's hint "Run manually on a PVE node: <command>". */
+function manualCommand(hint: unknown): string | undefined {
+  if (typeof hint !== 'string' || !hint.trim()) return undefined
+  const m = /:\s*(ceph .+)$/.exec(hint.trim())
+
+  return m ? m[1] : undefined
+}
+
+/** The red line for a failed write, with the manual command when there is one. */
+function FlagWriteAlert({ error, onClose }: { error?: FlagWriteError | null; onClose?: () => void }) {
+  const t = useTranslations()
+  if (!error) return null
+  const lead = error.host
+    ? t(error.enable ? 'ceph.hostFlagSetFailed' : 'ceph.hostFlagUnsetFailed', { flag: error.flag, host: error.host })
+    : t(error.enable ? 'ceph.flagSetFailed' : 'ceph.flagUnsetFailed', { flag: error.flag })
+  const reason = error.status === 403
+    ? t('ceph.flagWriteForbidden')
+    : error.status === 400 && error.detail === 'Invalid host name'
+      ? t('ceph.flagWriteInvalidHost')
+      : error.detail ? `(${error.detail})` : ''
+
+  return (
+    <Alert severity='error' onClose={onClose} sx={{ mb: 1.5 }} data-testid='ceph-flag-write-error'>
+      {reason ? `${lead} ${reason}` : lead}
+      {error.command && (
+        <Box sx={{ mt: 0.5 }}>
+          {t('ceph.flagManualHint')}{' '}
+          <Box component='code' sx={{ fontFamily: 'monospace', fontSize: 12, userSelect: 'all' }}>{error.command}</Box>
+        </Box>
+      )}
+    </Alert>
+  )
+}
+
 type Props = {
   /** Connexion Proxmox qui porte le cluster Ceph. */
   connId?: string | null
@@ -109,6 +158,8 @@ export function useCephOsdFlags(connId?: string | null, enabled = true) {
 
   // Le flag en cours d'écriture : son nom pour le cluster, `hôte:flag` pour un hôte.
   const [toggling, setToggling] = useState<string | null>(null)
+  const [writeError, setWriteError] = useState<FlagWriteError | null>(null)
+  const clearWriteError = useCallback(() => setWriteError(null), [])
 
   /**
    * La lecture des flags demande NODE_VIEW et leur écriture NODE_MANAGE : un
@@ -172,6 +223,7 @@ export function useCephOsdFlags(connId?: string | null, enabled = true) {
     if (!connId) return
 
     setToggling(key)
+    setWriteError(null)
 
     try {
       const res = await fetch(`/api/v1/connections/${encodeURIComponent(connId)}/ceph/flags`, {
@@ -183,9 +235,17 @@ export function useCephOsdFlags(connId?: string | null, enabled = true) {
       if (res.ok) {
         apply()
         notifyCephFlagsChanged(connId, source)
+      } else {
+        const json = await res.json().catch(() => ({}))
+        setWriteError({
+          flag: body.flag, host: body.host, enable, status: res.status,
+          detail: typeof json?.error === 'string' ? json.error : undefined,
+          command: manualCommand(json?.hint),
+        })
       }
     } catch {
-      // Voir ci-dessus.
+      // Le serveur n'a pas répondu : l'interrupteur reste où il était, et on le dit.
+      setWriteError({ flag: body.flag, host: body.host, enable })
     }
 
     setToggling(null)
@@ -203,7 +263,7 @@ export function useCephOsdFlags(connId?: string | null, enabled = true) {
     [write],
   )
 
-  return { flags, hostFlags, osdFlags, loading, toggling, forbidden, toggle, toggleHost }
+  return { flags, hostFlags, osdFlags, loading, toggling, forbidden, toggle, toggleHost, writeError, clearWriteError }
 }
 
 type SwitchesProps = {
@@ -308,7 +368,7 @@ export function CephOsdFlagsPanel({ connId, enabled = true, readOnly = false, ho
   const t = useTranslations()
   const own = useCephOsdFlags(state ? null : connId, enabled)
   const current = state ?? own
-  const { flags, loading, toggling, forbidden, toggle } = current
+  const { flags, loading, toggling, forbidden, toggle, writeError, clearWriteError } = current
 
   if (forbidden) return null
 
@@ -322,6 +382,8 @@ export function CephOsdFlagsPanel({ connId, enabled = true, readOnly = false, ho
           </Box>
           {loading && <CircularProgress size={16} />}
         </Box>
+
+        <FlagWriteAlert error={writeError} onClose={clearWriteError} />
 
         <Box data-testid='ceph-flags-cluster'>
           {host && <SectionTitle>{t('ceph.flagsClusterWide')}</SectionTitle>}
@@ -353,6 +415,10 @@ type DialogProps = {
   /** Donné, un flag d'hôte se retire depuis sa puce ; ceux d'un OSD seul restent en lecture. */
   onToggleHost?: (host: string, flag: string, enable: boolean) => void
   readOnly?: boolean
+
+  /** The last failed write (`writeError` of the hook) and how to dismiss it. */
+  writeError?: FlagWriteError | null
+  onClearWriteError?: () => void
 }
 
 /**
@@ -370,6 +436,8 @@ export function CephOsdFlagsDialog({
   osdFlags = {},
   onToggleHost,
   readOnly = false,
+  writeError,
+  onClearWriteError,
 }: DialogProps) {
   const t = useTranslations()
   const hasScoped = scopedFlagEntries(hostFlags, osdFlags).length > 0
@@ -384,6 +452,7 @@ export function CephOsdFlagsDialog({
         {t('ceph.osdFlags')}
       </AppDialogTitle>
       <DialogContent dividers>
+        <FlagWriteAlert error={writeError} onClose={onClearWriteError} />
         {hasScoped && <SectionTitle>{t('ceph.flagsClusterWide')}</SectionTitle>}
         <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 2 }}>
           {t('ceph.osdFlagsDescription')}

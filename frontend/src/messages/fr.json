@@ -265,7 +265,11 @@
     "errorWithMessage": "Erreur : {error}",
     "moveUp": "Monter",
     "moveDown": "Descendre",
-    "jumpToLatest": "Aller aux dernières lignes"
+    "jumpToLatest": "Aller aux dernières lignes",
+    "vmNameShape": "Utilisez uniquement des lettres, des chiffres, des tirets (-) et des points (.). Chaque partie séparée par un point doit commencer et finir par une lettre ou un chiffre.",
+    "vmNameTooLong": "Chaque partie séparée par un point peut contenir au plus 63 caractères.",
+    "permissionDenied": "Vous n'avez pas l'autorisation pour cette action",
+    "remove": "Retirer"
   },
   "whatsNew": {
     "title": "Nouveautés",
@@ -897,12 +901,24 @@
     "widgetBackupCoverage": {
       "uncovered": "invités couverts par aucun job de sauvegarde",
       "viewAll": "Tout voir"
-    }
+    },
+    "nameRequired": "Saisissez un nom.",
+    "nameTaken": "Un tableau de bord portant ce nom existe déjà.",
+    "defaultLocked": "Le tableau de bord Default ne peut être ni renommé ni supprimé.",
+    "notFound": "Tableau de bord introuvable. Rechargez la page.",
+    "createFailed": "Impossible de créer le tableau de bord.",
+    "deleteFailed": "Impossible de supprimer le tableau de bord \"{name}\".",
+    "renameFailed": "Impossible de renommer le tableau de bord \"{name}\".",
+    "duplicateFailed": "Impossible de dupliquer le tableau de bord \"{name}\".",
+    "renameOldKept": "Le tableau de bord \"{newName}\" a été créé, mais \"{name}\" n'a pas pu être retiré : les deux restent. Supprimez-le vous-même si besoin.",
+    "copySuffix": "copie"
   },
   "alerts": {
     "errors": {
       "alertLocked": "Cette alerte ne peut pas être supprimée : résolvez-la plutôt.",
-      "alertsLocked": "{count, plural, one {# alerte ne peut pas être supprimée et a été conservée : résolvez-la plutôt.} other {# alertes ne peuvent pas être supprimées et ont été conservées : résolvez-les plutôt.}}"
+      "alertsLocked": "{count, plural, one {# alerte ne peut pas être supprimée et a été conservée : résolvez-la plutôt.} other {# alertes ne peuvent pas être supprimées et ont été conservées : résolvez-les plutôt.}}",
+      "bmcActionFailed": "Impossible de mettre à jour l'alerte matérielle (BMC).",
+      "netActionFailed": "Impossible de mettre à jour l'alerte d'anomalie de trafic."
     },
     "title": "Alertes",
     "noActiveAlerts": "Aucune alerte active",
@@ -1077,7 +1093,8 @@
     "cephNooutOrphanDesc": "Alerte quand un drapeau Ceph noout est posé sur un hôte alors qu'aucun nœud du cluster n'est en maintenance depuis plus longtemps que ceci",
     "cephNooutHoursUnit": "h",
     "cephNooutMinutesUnit": "min",
-    "batchFailed": "{failed} actions sur {total} ont échoué : {error}"
+    "batchFailed": "{failed} actions sur {total} ont échoué : {error}",
+    "deleteRuleConfirm": "Supprimer la règle d'alerte \"{name}\" ? Cette action est irréversible."
   },
   "inventory": {
     "alertsDialog": {
@@ -2612,7 +2629,22 @@
       }
     },
     "pbsUpdatesUpgradeSshHint": "Activez SSH sur cette connexion (Paramètres > Connexions) pour installer les mises à jour depuis MOAVI.",
-    "rollbackSnapshotConfirm": "Revenir au snapshot « {name} » ? Les modifications faites depuis seront perdues."
+    "rollbackSnapshotConfirm": "Revenir au snapshot « {name} » ? Les modifications faites depuis seront perdues.",
+    "networkRevertTitle": "Annuler les modifications réseau",
+    "networkRevertConfirm": "Abandonner toutes les modifications réseau non appliquées sur le nœud \"{node}\" ? Elles ne pourront pas être récupérées.",
+    "networkRevertFailed": "Impossible d'annuler les modifications réseau",
+    "dnsSaveFailed": "Impossible d'enregistrer les paramètres DNS",
+    "hostsSaveFailed": "Impossible d'enregistrer le fichier hosts",
+    "timeSaveFailed": "Impossible d'enregistrer les paramètres d'heure",
+    "subscriptionUploadFailed": "Impossible de téléverser la clé d'abonnement",
+    "subscriptionRemoveTitle": "Retirer la clé d'abonnement",
+    "subscriptionRemoveConfirm": "Retirer la clé d'abonnement du nœud \"{node}\" ? L'abonnement Proxmox n'est pas résilié ; seule la clé est retirée de ce serveur.",
+    "subscriptionRemoved": "Clé d'abonnement retirée du nœud \"{node}\"",
+    "subscriptionRemoveFailed": "Impossible de retirer la clé d'abonnement du nœud \"{node}\"",
+    "powerActionSent": "\"{name}\" : {action} demandé",
+    "powerActionFailed": "\"{name}\" : échec de {action}",
+    "powerActionConfirm": "Exécuter {action} sur \"{name}\" ?",
+    "convertTemplateFailed": "Impossible de convertir la VM {vmid} en modèle"
   },
   "inventoryPage": {
     "newTag": "Nouveau tag...",
@@ -3977,7 +4009,13 @@
           "sun": "dimanche"
         }
       }
-    }
+    },
+    "enableJobFailed": "Impossible d'activer la tâche de sauvegarde \"{name}\".",
+    "disableJobFailed": "Impossible de désactiver la tâche de sauvegarde \"{name}\".",
+    "jobEnabledToggle": "Activer ou désactiver la tâche \"{name}\"",
+    "noPermission": "Vous n'avez pas l'autorisation pour cette action.",
+    "runNowFailed": "Impossible d'exécuter la tâche \"{name}\".",
+    "runNowStarted": "Tâche \"{name}\" démarrée. Sa progression s'affiche sous Dernière exécution dans la liste."
   },
   "backup": {
     "notifAuto": "Auto",
@@ -4555,7 +4593,16 @@
           "zone": "La zone qui porte les enregistrements, par exemple example.com. Laissez vide pour qu’elle soit déduite des noms de domaine.",
           "subdomain": "Le sous-domaine renvoyé par l’inscription acme-dns (un UUID), pas votre propre domaine. Le _acme-challenge de chaque domaine doit être un CNAME vers lui."
         }
-      }
+      },
+      "selfSignConfirmTitle": "Générer un certificat auto-signé",
+      "selfSignConfirm": "Un nouveau certificat auto-signé est généré et appliqué immédiatement. Il remplace le certificat utilisé actuellement ({name}) et les navigateurs peuvent de nouveau afficher un avertissement. Continuer ?",
+      "selfSignConfirmButton": "Générer et appliquer",
+      "selfSignDone": "Le nouveau certificat auto-signé est appliqué",
+      "selfSignFailed": "Le certificat auto-signé n'a pas pu être généré. Le certificat utilisé est inchangé.",
+      "selfSignForbidden": "Vous n'êtes pas autorisé à changer le certificat.",
+      "acmeOrderBusy": "Une commande de certificat est déjà en cours. Attendez qu'elle se termine.",
+      "acmeOrderNoDomain": "Aucun domaine n'est défini. Saisissez au moins un domaine et recommencez.",
+      "acmeOrderFailed": "La commande de certificat n'a pas pu démarrer. Réessayez plus tard."
     },
     "title": "Paramètres",
     "subtitle": "Paramètres du compte",
@@ -5980,7 +6027,16 @@
       "samplingRate": "Échantillonnage (1 paquet sur N)",
       "samplingLoad": "Charge sur les nodes"
     },
-    "sshInfoPbs": "L'accès SSH permet à MOAVI d'installer les mises à jour de ce serveur de sauvegarde et de le redémarrer si nécessaire, ce que l'API de Proxmox Backup Server ne permet pas."
+    "sshInfoPbs": "L'accès SSH permet à MOAVI d'installer les mises à jour de ce serveur de sauvegarde et de le redémarrer si nécessaire, ce que l'API de Proxmox Backup Server ne permet pas.",
+    "licenseKeyError": {
+      "cluster": "Cette licence a été émise pour d'autres clusters Proxmox. Générez un nouveau fichier de demande de licence sur ce serveur et envoyez-le.",
+      "signature": "La signature de la licence n'est pas valide. Collez le fichier de licence tel que vous l'avez reçu.",
+      "notMoavi": "Ce n'est pas une licence MOAVI. Collez le fichier de licence émis par MAKUS SYSTEMS.",
+      "malformed": "La licence n'a pas pu être lue. Vérifiez que tout le fichier a été collé.",
+      "unavailable": "Le moteur MOAVI est injoignable, la licence n'a pas été appliquée. Réessayez plus tard.",
+      "forbidden": "Vous n'êtes pas autorisé à appliquer une licence.",
+      "other": "La licence n'a pas été appliquée : {detail}"
+    }
   },
   "green": {
     "score": {
@@ -6747,7 +6803,8 @@
       "confirmBodyJob": "Le job s'arrête immédiatement, même s'il a été lancé par un autre utilisateur.",
       "keep": "Laisser tourner",
       "confirm": "Arrêter la tâche",
-      "stopping": "Arrêt en cours..."
+      "stopping": "Arrêt en cours...",
+      "confirmTitleNamed": "Arrêter \"{name}\" ?"
     },
     "title": "Tâches",
     "showTasks": "Afficher les tâches",
@@ -7400,7 +7457,8 @@
       "engine": "Moteur",
       "node": "Nœud",
       "partialInventory": "Certains clusters ou nœuds n'ont pas pu être inventoriés ; leurs snapshots ne sont pas listés.",
-      "sourceMissing": "Invité source absent"
+      "sourceMissing": "Invité source absent",
+      "confirmDeleteOneDesc": "Supprimer l'instantané miroir \"{name}\" ({cluster}) ? Cette action est irréversible."
     },
     "status": {
       "all": "Tous les statuts",
@@ -7510,7 +7568,8 @@
       "reseedQueued": "Réplication complète mise en attente.",
       "reseedFailed": "Impossible de programmer la réplication complète.",
       "vmSyncDuration": "Durée de la dernière synchronisation",
-      "vmBandwidth": "Bande passante sur les dernières 24 h, pic {peak}/s"
+      "vmBandwidth": "Bande passante sur les dernières 24 h, pic {peak}/s",
+      "deleteConfirmTarget": "Supprimer la tâche de réplication \"{name}\" ?"
     },
     "jobs": {
       "failedOver": "Basculé",
@@ -8180,7 +8239,10 @@
         "helpIso": "La VM est ajoutée au gestionnaire HA et reste arrêtée jusqu'au lancement de l'installation.",
         "localStorage": "Exige un stockage partagé : le stockage choisi est local à son nœud."
       },
-      "statusUnreadable": "L'état du déploiement n'a pas pu être lu ({error}). Il est peut-être encore en cours : consultez l'onglet Déploiements."
+      "statusUnreadable": "L'état du déploiement n'a pas pu être lu ({error}). Il est peut-être encore en cours : consultez l'onglet Déploiements.",
+      "invalidResponse": "La réponse du serveur est illisible. Réessayez dans un instant.",
+      "invalidInput": "Certaines valeurs ne sont pas valides : {fields}",
+      "deployFailed": "Impossible de lancer le déploiement."
     },
     "deployments": {
       "deleteTitle": "Supprimer l’enregistrement de déploiement",
@@ -8204,7 +8266,8 @@
         "completed": "Terminé",
         "failed": "Échoué"
       },
-      "loadFailed": "Les déploiements n'ont pas pu être chargés : {error}"
+      "loadFailed": "Les déploiements n'ont pas pu être chargés : {error}",
+      "latestOnly": "Seuls les {count} derniers déploiements sont affichés."
     }
   },
   "console": {
@@ -8352,7 +8415,7 @@
     "namePlaceholder": "Jean Dupont",
     "emailLabel": "Email",
     "signInLabel": "Mot de passe",
-    "passwordHelper": "Minimum 8 caractères",
+    "passwordHelper": "9 caractères minimum avec majuscules, minuscules, chiffres et symboles",
     "confirmPasswordLabel": "Confirmer le mot de passe",
     "createAccount": "Créer le compte administrateur",
     "creating": "Création...",
@@ -9167,7 +9230,14 @@
     "perHostFlagsDescription": "Flags posés sur un hôte CRUSH ou sur un OSD (ceph osd set-group). Un flag posé sur un seul OSD est affiché à titre indicatif.",
     "osdFlagOnHost": "{flag} {count, plural, one {posé} other {posés}} sur l'hôte {host}",
     "osdFlagOnOsd": "{flag} {count, plural, one {posé} other {posés}} sur {osd}",
-    "healthDetailMore": "+{count}"
+    "healthDetailMore": "+{count}",
+    "flagSetFailed": "Impossible de poser l'indicateur \"{flag}\".",
+    "flagUnsetFailed": "Impossible de retirer l'indicateur \"{flag}\".",
+    "hostFlagSetFailed": "Impossible de poser l'indicateur \"{flag}\" sur l'hôte {host}.",
+    "hostFlagUnsetFailed": "Impossible de retirer l'indicateur \"{flag}\" sur l'hôte {host}.",
+    "flagWriteForbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "flagWriteInvalidHost": "Le nom d'hôte n'est pas valide.",
+    "flagManualHint": "Exécutez-la manuellement sur un nœud PVE :"
   },
   "cephNoout": {
     "setOption": "Poser Ceph noout sur les OSD de ce nœud ({count})",
@@ -9428,6 +9498,17 @@
       "serviceDeskAllTenantsShort": "Tous les publiés ({count})",
       "serviceDeskManaged": "Compte service desk du fournisseur : géré par le fournisseur",
       "serviceDeskChip": "Service desk"
+    },
+    "errors": {
+      "roleInUse": "Ce rôle est attribué à {count} utilisateur(s) et ne peut pas être supprimé. Révoquez d'abord les attributions.",
+      "systemRole": "Un rôle système ne peut pas être supprimé.",
+      "roleNotFound": "Le rôle est introuvable. Actualisez la liste et réessayez.",
+      "roleNameTaken": "Un rôle portant ce nom existe déjà. Saisissez un autre nom.",
+      "forbidden": "Vous n'êtes pas autorisé à faire cela.",
+      "ownRoles": "Vous ne pouvez pas révoquer vos propres rôles.",
+      "serviceDeskManaged": "Cette attribution est gérée par le service desk du fournisseur et ne peut pas être révoquée ici.",
+      "assignmentNotFound": "L'attribution est introuvable ou vous ne pouvez pas la révoquer.",
+      "other": "L'opération a échoué : {detail}"
     }
   },
   "drsPage": {
@@ -9759,7 +9840,22 @@
       "noTarget": "Aucun autre nœud ne porte le réseau ou le stockage de cet invité",
       "network": "Réseau {resource} indisponible sur le nœud {node}",
       "storage": "Stockage {resource} indisponible sur le nœud {node}"
-    }
+    },
+    "actionForbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "evaluateFailed": "Impossible de lancer l'évaluation.",
+    "enforceFailed": "Impossible d'appliquer la règle.",
+    "dismissFailed": "Impossible d'écarter la recommandation obsolète.",
+    "ruleSaveFailed": "Impossible d'enregistrer la règle \"{name}\".",
+    "ruleDeleteFailed": "Impossible de supprimer la règle \"{name}\".",
+    "ruleEnableFailed": "Impossible d'activer la règle \"{name}\".",
+    "ruleDisableFailed": "Impossible de désactiver la règle \"{name}\".",
+    "ruleDeleteConfirm": "Supprimer la règle \"{name}\" ? Cette action est irréversible.",
+    "settingsSaveFailed": "Impossible d'enregistrer les paramètres DRS. Vos modifications restent à l'écran.",
+    "clearRecsTitle": "Effacer toutes les recommandations",
+    "clearRecsConfirm": "Effacer les {count} recommandations en attente du cluster \"{cluster}\" ? Elles sont enregistrées comme rejetées et ne peuvent pas être restaurées.",
+    "clearRecsButton": "Tout effacer",
+    "clearRecsDone": "{count} recommandation(s) effacée(s).",
+    "clearRecsPartial": "{done} recommandation(s) effacée(s) ; {failed} n'ont pas pu l'être."
   },
   "usersPage": {
     "currentRoles": "Rôles actuels",
@@ -9780,7 +9876,7 @@
     "communityAdminNotice": "En édition Community, chaque utilisateur dispose d'un accès administrateur complet. Les permissions scopées basées sur les rôles nécessitent l'édition Enterprise.",
     "roleAssignmentFailed": "Le compte a été enregistré mais son rôle n'a pas pu être attribué. Vérifiez ses permissions avant sa connexion.",
     "newPassword": "Nouveau mot de passe (laisser vide pour ne pas changer)",
-    "minChars": "Minimum 8 caractères",
+    "minChars": "9 caractères minimum avec majuscules, minuscules, chiffres et symboles",
     "accountActive": "Compte actif",
     "cannotDeleteSelf": "Vous ne pouvez pas supprimer votre propre compte.",
     "deleteWarning": "Cette action est irréversible. Toutes les assignations de rôles seront également supprimées.",
@@ -9815,6 +9911,11 @@
       "loadError": "Impossible de charger les jetons d'API de cet utilisateur",
       "neverUsed": "Jamais utilisé",
       "deleted": "{count} jeton(s) d'API supprimé(s)"
+    },
+    "errors": {
+      "emailInvalid": "L'adresse e-mail n'est pas valide. Exemple : user@example.com",
+      "emailInUse": "Cette adresse e-mail est déjà utilisée. Saisissez-en une autre.",
+      "emailReserved": "Cette adresse est réservée aux comptes de service."
     }
   },
   "networkPage": {
@@ -10160,7 +10261,9 @@
       "perPage": "Par page",
       "perPageLabel": "Invités par page dans {group}",
       "navigation": "Pages de {group}"
-    }
+    },
+    "deleteIpSetEntryConfirm": "Supprimer {cidr} de l'ensemble IP \"{name}\" ?",
+    "deleteIpSetEntryWarning": "Action irréversible. {cidr} est retiré immédiatement de l'ensemble IP {name} du pare-feu du cluster."
   },
   "deployWizard": {
     "dialogTitle": "Déploiement du pare-feu du cluster",
@@ -10639,7 +10742,7 @@
     "restartingLocalVms": "Redémarrage des VMs...",
     "localVmsRestarted": "Toutes les VMs locales ont été redémarrées avec succès.",
     "awaitingApproval": "En attente d'approbation",
-    "approvalBanner": "L'exécution est suspendue et attend votre approbation avant la mise à jour de {node}. Approuvez pour continuer ou annulez pour vous arrêter ici.",
+    "approvalBanner": "L'exécution est suspendue et attend votre approbation avant la mise à jour de {node}. Approuvez pour continuer ou arrêtez la mise à jour ici.",
     "approveNode": "Approuver {node}",
     "showUpdateOutput": "Afficher la sortie apt",
     "hideUpdateOutput": "Masquer la sortie apt",
@@ -10659,7 +10762,10 @@
     "vmActionsFailedTitle": "{count} guest(s) n'ont pas pu être déplacés ou arrêtés et sont toujours sur ce nœud",
     "preflightStopped": "Pré-vérification arrêtée, rien n'a été mis à jour : {error}",
     "postActionFailed": "L'action a échoué : {error}",
-    "guestDiscoveryFailed": "Les invités de ce nœud n'ont pas pu être listés ({error}), leur évacuation ne peut donc pas être planifiée. Fermez la fenêtre et réessayez."
+    "guestDiscoveryFailed": "Les invités de ce nœud n'ont pas pu être listés ({error}), leur évacuation ne peut donc pas être planifiée. Fermez la fenêtre et réessayez.",
+    "stopRollingUpdate": "Arrêter la mise à jour",
+    "stopRollingUpdateTitle": "Arrêter la mise à jour progressive",
+    "stopRollingUpdateConfirm": "Arrêter la mise à jour progressive du cluster \"{cluster}\" ? Les nœuds restants ne seront pas mis à jour ; ceux déjà mis à jour restent tels quels."
   },
   "replication": {
     "title": "Réplication",
@@ -10715,7 +10821,12 @@
     "scheduleHelper": "Événement calendaire Proxmox, par exemple */3 (toutes les 3 minutes) ou mon..fri 8..18:*/10",
     "unlimited": "illimité",
     "enabled": "Activé",
-    "saveFailed": "Échec de l'enregistrement du job de réplication"
+    "saveFailed": "Échec de l'enregistrement du job de réplication",
+    "confirmDeleteNamed": "Supprimer la tâche de réplication \"{id}\" ? Cette action est irréversible.",
+    "deleted": "Tâche de réplication \"{id}\" supprimée",
+    "deleteFailed": "Impossible de supprimer la tâche de réplication \"{id}\"",
+    "runNowStarted": "Tâche de réplication \"{id}\" planifiée pour s'exécuter maintenant",
+    "runNowFailed": "Impossible d'exécuter la tâche de réplication \"{id}\""
   },
   "pbs": {
     "backups": "Sauvegardes",
@@ -12255,7 +12366,10 @@
       "usage": "Utilisation",
       "usageValue": "{vdcs} vDC · {networks} réseaux",
       "deleteBlockedVdcs": "Des vDC sont encore rattachés à la zone."
-    }
+    },
+    "pbsErrorForbidden": "Vous n'êtes pas autorisé à modifier les liaisons PBS.",
+    "pbsErrorMissingFields": "Renseignez la connexion PBS, le datastore et le namespace.",
+    "pbsErrorFailed": "L'opération de liaison PBS a échoué : {detail}"
   },
   "myVdc": {
     "title": "Mon datacenter",
@@ -12716,7 +12830,10 @@
     "requirementPending": "Enrôlement 2FA exigé à la prochaine connexion",
     "policyToggleLabel": "Exiger la 2FA pour les comptes super_admin",
     "policyToggleHelp": "Une fois activé, les comptes super_admin sans 2FA seront forcés de l'activer à leur prochaine connexion. Vous devez avoir la 2FA active sur votre propre compte pour activer cette policy.",
-    "policyNeedOwn2fa": "Activez la 2FA sur votre propre compte avant d'imposer cette policy."
+    "policyNeedOwn2fa": "Activez la 2FA sur votre propre compte avant d'imposer cette policy.",
+    "reauthFailed": "Le mot de passe ou le code est incorrect.",
+    "reauthNotEnabled": "La 2FA n'est pas activée sur ce compte. Actualisez la page.",
+    "reauthOtherError": "La requête a échoué : {detail}"
   },
   "sessions": {
     "cardTitle": "Sessions actives",

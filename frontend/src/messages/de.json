@@ -269,7 +269,10 @@
     "errorWithMessage": "Fehler: {error}",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
-    "jumpToLatest": "Zu den neuesten Zeilen"
+    "jumpToLatest": "Zu den neuesten Zeilen",
+    "vmNameShape": "Nur Buchstaben, Ziffern, Bindestriche (-) und Punkte (.) verwenden. Jeder durch Punkte getrennte Teil muss mit einem Buchstaben oder einer Ziffer beginnen und enden.",
+    "vmNameTooLong": "Jeder durch Punkte getrennte Teil darf höchstens 63 Zeichen lang sein.",
+    "permissionDenied": "Keine Berechtigung für diese Aktion"
   },
   "whatsNew": {
     "title": "Neuigkeiten",
@@ -888,12 +891,24 @@
     "widgetBackupCoverage": {
       "uncovered": "Gäste ohne Backup-Job",
       "viewAll": "Alle anzeigen"
-    }
+    },
+    "nameRequired": "Geben Sie einen Namen ein.",
+    "nameTaken": "Ein Dashboard mit diesem Namen existiert bereits.",
+    "defaultLocked": "Das Default-Dashboard kann nicht umbenannt oder gelöscht werden.",
+    "notFound": "Das Dashboard wurde nicht gefunden. Laden Sie die Seite neu.",
+    "createFailed": "Das Dashboard konnte nicht erstellt werden.",
+    "deleteFailed": "Dashboard \"{name}\" konnte nicht gelöscht werden.",
+    "renameFailed": "Dashboard \"{name}\" konnte nicht umbenannt werden.",
+    "duplicateFailed": "Dashboard \"{name}\" konnte nicht dupliziert werden.",
+    "renameOldKept": "Dashboard \"{newName}\" wurde erstellt, aber \"{name}\" konnte nicht entfernt werden; beide bleiben bestehen. Löschen Sie es bei Bedarf selbst.",
+    "copySuffix": "Kopie"
   },
   "alerts": {
     "errors": {
       "alertLocked": "Diese Warnung kann nicht gelöscht werden: Lösen Sie sie stattdessen auf.",
-      "alertsLocked": "{count, plural, one {# Warnung kann nicht gelöscht werden und wurde behalten: Lösen Sie sie stattdessen auf.} other {# Warnungen können nicht gelöscht werden und wurden behalten: Lösen Sie sie stattdessen auf.}}"
+      "alertsLocked": "{count, plural, one {# Warnung kann nicht gelöscht werden und wurde behalten: Lösen Sie sie stattdessen auf.} other {# Warnungen können nicht gelöscht werden und wurden behalten: Lösen Sie sie stattdessen auf.}}",
+      "bmcActionFailed": "Der Hardware-Alarm (BMC) konnte nicht aktualisiert werden.",
+      "netActionFailed": "Der Verkehrsanomalie-Alarm konnte nicht aktualisiert werden."
     },
     "title": "Warnmeldungen",
     "noActiveAlerts": "No aktiv Warnmeldungen",
@@ -1068,7 +1083,8 @@
     "cephNooutOrphanDesc": "Alarm, wenn ein Ceph-noout-Flag auf einem Host gesetzt ist, obwohl kein Knoten des Clusters seit länger als dieser Dauer in Wartung ist",
     "cephNooutHoursUnit": "Std.",
     "cephNooutMinutesUnit": "Min.",
-    "batchFailed": "{failed} von {total} Aktionen fehlgeschlagen: {error}"
+    "batchFailed": "{failed} von {total} Aktionen fehlgeschlagen: {error}",
+    "deleteRuleConfirm": "Alarmregel \"{name}\" löschen? Dies kann nicht rückgängig gemacht werden."
   },
   "inventory": {
     "alertsDialog": {
@@ -2601,7 +2617,22 @@
       }
     },
     "pbsUpdatesUpgradeSshHint": "Aktivieren Sie SSH für diese Verbindung (Einstellungen > Verbindungen), um die Updates aus MOAVI zu installieren.",
-    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost."
+    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost.",
+    "networkRevertTitle": "Netzwerkänderungen verwerfen",
+    "networkRevertConfirm": "Alle noch nicht angewendeten Netzwerkänderungen auf Knoten \"{node}\" verwerfen? Verworfene Änderungen können nicht wiederhergestellt werden.",
+    "networkRevertFailed": "Netzwerkänderungen konnten nicht verworfen werden",
+    "dnsSaveFailed": "DNS-Einstellungen konnten nicht gespeichert werden",
+    "hostsSaveFailed": "Die hosts-Datei konnte nicht gespeichert werden",
+    "timeSaveFailed": "Zeiteinstellungen konnten nicht gespeichert werden",
+    "subscriptionUploadFailed": "Abonnementschlüssel konnte nicht hochgeladen werden",
+    "subscriptionRemoveTitle": "Abonnementschlüssel entfernen",
+    "subscriptionRemoveConfirm": "Abonnementschlüssel von Knoten \"{node}\" entfernen? Das Proxmox-Abonnement selbst wird nicht gekündigt, nur der Schlüssel wird von diesem Server entfernt.",
+    "subscriptionRemoved": "Abonnementschlüssel von Knoten \"{node}\" entfernt",
+    "subscriptionRemoveFailed": "Abonnementschlüssel konnte nicht von Knoten \"{node}\" entfernt werden",
+    "powerActionSent": "\"{name}\": {action} angefordert",
+    "powerActionFailed": "\"{name}\": {action} fehlgeschlagen",
+    "powerActionConfirm": "{action} auf \"{name}\" ausführen?",
+    "convertTemplateFailed": "VM {vmid} konnte nicht in eine Vorlage umgewandelt werden"
   },
   "inventoryPage": {
     "newTag": "Neuer Tag...",
@@ -3966,7 +3997,13 @@
           "sun": "Sonntag"
         }
       }
-    }
+    },
+    "enableJobFailed": "Der Sicherungsauftrag \"{name}\" konnte nicht aktiviert werden.",
+    "disableJobFailed": "Der Sicherungsauftrag \"{name}\" konnte nicht deaktiviert werden.",
+    "jobEnabledToggle": "Auftrag \"{name}\" aktivieren oder deaktivieren",
+    "noPermission": "Sie haben keine Berechtigung für diese Aktion.",
+    "runNowFailed": "Der Auftrag \"{name}\" konnte nicht ausgeführt werden.",
+    "runNowStarted": "Auftrag \"{name}\" gestartet. Der Fortschritt erscheint in der Liste unter Letzte Ausführung."
   },
   "backup": {
     "notifAuto": "Auto",
@@ -4544,7 +4581,16 @@
           "zone": "Die Zone mit den Einträgen, z. B. example.com. Leer lassen, um sie aus den Domainnamen zu ermitteln.",
           "subdomain": "Die Subdomain, die die acme-dns-Registrierung geliefert hat (eine UUID), nicht Ihre eigene Domain. _acme-challenge jeder Domain muss ein CNAME darauf sein."
         }
-      }
+      },
+      "selfSignConfirmTitle": "Selbstsigniertes Zertifikat erstellen",
+      "selfSignConfirm": "Ein neues selbstsigniertes Zertifikat wird erstellt und sofort angewendet. Es ersetzt das aktuell verwendete Zertifikat ({name}); Browser können erneut eine Zertifikatswarnung zeigen. Fortfahren?",
+      "selfSignConfirmButton": "Erstellen und anwenden",
+      "selfSignDone": "Das neue selbstsignierte Zertifikat ist angewendet",
+      "selfSignFailed": "Das selbstsignierte Zertifikat konnte nicht erstellt werden. Das verwendete Zertifikat bleibt unverändert.",
+      "selfSignForbidden": "Sie dürfen das Zertifikat nicht ändern.",
+      "acmeOrderBusy": "Eine Zertifikatsbestellung läuft bereits. Warten Sie, bis sie fertig ist.",
+      "acmeOrderNoDomain": "Keine Domain angegeben. Geben Sie mindestens eine Domain ein und bestellen Sie erneut.",
+      "acmeOrderFailed": "Die Zertifikatsbestellung konnte nicht gestartet werden. Versuchen Sie es später erneut."
     },
     "title": "Einstellungen",
     "subtitle": "Konto- und Anwendungseinstellungen",
@@ -5969,7 +6015,16 @@
       "samplingRate": "Stichprobenrate (1 Paket von N)",
       "samplingLoad": "Last auf den Nodes"
     },
-    "sshInfoPbs": "Über SSH kann MOAVI die Updates dieses Backup-Servers installieren und ihn bei Bedarf neu starten, was die API von Proxmox Backup Server nicht erlaubt."
+    "sshInfoPbs": "Über SSH kann MOAVI die Updates dieses Backup-Servers installieren und ihn bei Bedarf neu starten, was die API von Proxmox Backup Server nicht erlaubt.",
+    "licenseKeyError": {
+      "cluster": "Diese Lizenz wurde für andere Proxmox-Cluster ausgestellt. Erstellen Sie auf diesem Server eine neue Lizenzanfrage und senden Sie sie.",
+      "signature": "Die Lizenzsignatur ist ungültig. Fügen Sie die Lizenzdatei unverändert ein.",
+      "notMoavi": "Dies ist keine MOAVI-Lizenz. Fügen Sie die von MAKUS SYSTEMS ausgestellte Lizenzdatei ein.",
+      "malformed": "Die Lizenz konnte nicht gelesen werden. Prüfen Sie, ob die ganze Datei eingefügt wurde.",
+      "unavailable": "Die MOAVI-Engine ist nicht erreichbar, die Lizenz wurde nicht angewendet. Versuchen Sie es später erneut.",
+      "forbidden": "Sie dürfen keine Lizenz anwenden.",
+      "other": "Die Lizenz wurde nicht angewendet: {detail}"
+    }
   },
   "green": {
     "score": {
@@ -6728,7 +6783,8 @@
       "confirmBodyJob": "Der Job wird sofort gestoppt, auch wenn ihn ein anderer Benutzer gestartet hat.",
       "keep": "Weiterlaufen lassen",
       "confirm": "Aufgabe stoppen",
-      "stopping": "Wird gestoppt..."
+      "stopping": "Wird gestoppt...",
+      "confirmTitleNamed": "\"{name}\" stoppen?"
     },
     "title": "Aufgaben",
     "showTasks": "Aufgaben anzeigen",
@@ -7381,7 +7437,8 @@
       "engine": "Engine",
       "node": "Knoten",
       "partialInventory": "Einige Cluster oder Knoten konnten nicht inventarisiert werden; ihre Snapshots werden nicht aufgeführt.",
-      "sourceMissing": "Quellgast fehlt"
+      "sourceMissing": "Quellgast fehlt",
+      "confirmDeleteOneDesc": "Mirror-Snapshot \"{name}\" ({cluster}) löschen? Dies kann nicht rückgängig gemacht werden."
     },
     "status": {
       "all": "Alle Status",
@@ -7491,7 +7548,8 @@
       "reseedQueued": "Vollständige Replikation eingereiht.",
       "reseedFailed": "Vollständige Replikation konnte nicht eingereiht werden.",
       "vmSyncDuration": "Dauer der letzten Synchronisierung",
-      "vmBandwidth": "Bandbreite der letzten 24 h, Spitze {peak}/s"
+      "vmBandwidth": "Bandbreite der letzten 24 h, Spitze {peak}/s",
+      "deleteConfirmTarget": "Replikationsauftrag \"{name}\" löschen?"
     },
     "jobs": {
       "failedOver": "Umgeschaltet",
@@ -8161,7 +8219,10 @@
         "helpIso": "Die VM wird dem HA-Manager hinzugefügt und bleibt gestoppt, bis Sie die Installation starten.",
         "localStorage": "Benötigt gemeinsamen Speicher: der gewählte Speicher ist lokal auf seinem Knoten."
       },
-      "statusUnreadable": "Der Bereitstellungsstatus konnte nicht gelesen werden ({error}). Sie läuft möglicherweise noch: siehe Registerkarte Bereitstellungen."
+      "statusUnreadable": "Der Bereitstellungsstatus konnte nicht gelesen werden ({error}). Sie läuft möglicherweise noch: siehe Registerkarte Bereitstellungen.",
+      "invalidResponse": "Die Serverantwort konnte nicht gelesen werden. Bitte gleich erneut versuchen.",
+      "invalidInput": "Einige Werte sind ungültig: {fields}",
+      "deployFailed": "Die Bereitstellung konnte nicht gestartet werden."
     },
     "deployments": {
       "deleteTitle": "Bereitstellungseintrag löschen",
@@ -8185,7 +8246,8 @@
         "completed": "Abgeschlossen",
         "failed": "Fehlgeschlagen"
       },
-      "loadFailed": "Die Bereitstellungen konnten nicht geladen werden: {error}"
+      "loadFailed": "Die Bereitstellungen konnten nicht geladen werden: {error}",
+      "latestOnly": "Es werden nur die letzten {count} Bereitstellungen angezeigt."
     }
   },
   "console": {
@@ -8333,7 +8395,7 @@
     "namePlaceholder": "Max Mustermann",
     "emailLabel": "E-Mail",
     "signInLabel": "Passwort",
-    "passwordHelper": "minimal 8 characters",
+    "passwordHelper": "Mindestens 9 Zeichen mit Groß- und Kleinbuchstaben, Ziffern und Sonderzeichen",
     "confirmPasswordLabel": "bestätigen Passwort",
     "createAccount": "erstellen administrator Konto",
     "creating": "Wird erstellt...",
@@ -9143,7 +9205,14 @@
     "perHostFlagsDescription": "Flags, die auf einem CRUSH-Host oder einer OSD gesetzt sind (ceph osd set-group). Ein auf einer einzelnen OSD gesetztes Flag wird nur zur Information angezeigt.",
     "osdFlagOnHost": "{flag} auf Host {host} gesetzt",
     "osdFlagOnOsd": "{flag} auf {osd} gesetzt",
-    "healthDetailMore": "+{count}"
+    "healthDetailMore": "+{count}",
+    "flagSetFailed": "Das Flag \"{flag}\" konnte nicht gesetzt werden.",
+    "flagUnsetFailed": "Das Flag \"{flag}\" konnte nicht entfernt werden.",
+    "hostFlagSetFailed": "Das Flag \"{flag}\" konnte auf Host {host} nicht gesetzt werden.",
+    "hostFlagUnsetFailed": "Das Flag \"{flag}\" konnte auf Host {host} nicht entfernt werden.",
+    "flagWriteForbidden": "Sie haben keine Berechtigung für diese Aktion.",
+    "flagWriteInvalidHost": "Der Hostname ist ungültig.",
+    "flagManualHint": "Führen Sie es manuell auf einem PVE-Knoten aus:"
   },
   "cephNoout": {
     "setOption": "Ceph noout auf den OSDs dieses Knotens setzen ({count})",
@@ -9399,6 +9468,17 @@
       "serviceDeskAllTenantsShort": "Alle veröffentlichten ({count})",
       "serviceDeskManaged": "Service-Desk-Konto des Anbieters: vom Anbieter verwaltet",
       "serviceDeskChip": "Service Desk"
+    },
+    "errors": {
+      "roleInUse": "Diese Rolle ist {count} Benutzer(n) zugewiesen und kann nicht gelöscht werden. Entziehen Sie zuerst die Zuweisungen.",
+      "systemRole": "Eine Systemrolle kann nicht gelöscht werden.",
+      "roleNotFound": "Die Rolle wurde nicht gefunden. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
+      "roleNameTaken": "Eine Rolle mit diesem Namen existiert bereits. Geben Sie einen anderen Namen ein.",
+      "forbidden": "Sie dürfen das nicht tun.",
+      "ownRoles": "Sie können Ihre eigenen Rollen nicht entziehen.",
+      "serviceDeskManaged": "Diese Zuweisung wird vom Service Desk des Anbieters verwaltet und kann hier nicht entzogen werden.",
+      "assignmentNotFound": "Die Zuweisung wurde nicht gefunden oder Sie dürfen sie nicht entziehen.",
+      "other": "Der Vorgang ist fehlgeschlagen: {detail}"
     }
   },
   "drsPage": {
@@ -9714,7 +9794,22 @@
       "noTarget": "Kein anderer Knoten stellt das Netzwerk oder den Speicher dieses Gasts bereit",
       "network": "Netzwerk {resource} auf Knoten {node} nicht verfügbar",
       "storage": "Speicher {resource} auf Knoten {node} nicht verfügbar"
-    }
+    },
+    "actionForbidden": "Sie haben keine Berechtigung für diese Aktion.",
+    "evaluateFailed": "Die Auswertung konnte nicht gestartet werden.",
+    "enforceFailed": "Die Regel konnte nicht durchgesetzt werden.",
+    "dismissFailed": "Die veraltete Empfehlung konnte nicht verworfen werden.",
+    "ruleSaveFailed": "Die Regel \"{name}\" konnte nicht gespeichert werden.",
+    "ruleDeleteFailed": "Die Regel \"{name}\" konnte nicht gelöscht werden.",
+    "ruleEnableFailed": "Die Regel \"{name}\" konnte nicht aktiviert werden.",
+    "ruleDisableFailed": "Die Regel \"{name}\" konnte nicht deaktiviert werden.",
+    "ruleDeleteConfirm": "Regel \"{name}\" löschen? Dies kann nicht rückgängig gemacht werden.",
+    "settingsSaveFailed": "Die DRS-Einstellungen konnten nicht gespeichert werden. Ihre Änderungen sind noch sichtbar.",
+    "clearRecsTitle": "Alle Empfehlungen verwerfen",
+    "clearRecsConfirm": "Alle {count} ausstehenden Empfehlungen des Clusters \"{cluster}\" verwerfen? Sie werden als abgelehnt erfasst und können nicht wiederhergestellt werden.",
+    "clearRecsButton": "Alle verwerfen",
+    "clearRecsDone": "{count} Empfehlung(en) verworfen.",
+    "clearRecsPartial": "{done} Empfehlung(en) verworfen; {failed} konnten nicht verworfen werden."
   },
   "usersPage": {
     "currentRoles": "Aktuelle Rollen",
@@ -9737,7 +9832,7 @@
     "communityAdminNotice": "In der Community Edition hat jeder Benutzer vollen Administratorzugriff. Rollenbasierte, eingeschränkte Berechtigungen erfordern die Enterprise Edition.",
     "roleAssignmentFailed": "Das Konto wurde gespeichert, aber die Rolle konnte nicht zugewiesen werden. Prüfen Sie die Berechtigungen, bevor sich der Benutzer anmeldet.",
     "newPassword": "Neues Passwort (leer lassen, um das aktuelle beizubehalten)",
-    "minChars": "minimal 8 characters",
+    "minChars": "Mindestens 9 Zeichen mit Groß- und Kleinbuchstaben, Ziffern und Sonderzeichen",
     "accountActive": "Konto aktiv",
     "cannotDeleteSelf": "Sie können Ihr eigenes Konto nicht löschen.",
     "deleteWarning": "Diese Aktion ist unwiderruflich. Alle Rollenzuweisungen werden ebenfalls gelöscht.",
@@ -9762,6 +9857,11 @@
       "loadError": "Die API-Token dieses Benutzers konnten nicht geladen werden",
       "neverUsed": "Nie verwendet",
       "deleted": "{count} API-Token gelöscht"
+    },
+    "errors": {
+      "emailInvalid": "Die E-Mail-Adresse ist ungültig. Beispiel: user@example.com",
+      "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet. Geben Sie eine andere ein.",
+      "emailReserved": "Diese Adresse ist für Dienstkonten reserviert."
     }
   },
   "networkPage": {
@@ -10107,7 +10207,9 @@
       "perPage": "Pro Seite",
       "perPageLabel": "Gäste pro Seite in {group}",
       "navigation": "Seiten von {group}"
-    }
+    },
+    "deleteIpSetEntryConfirm": "{cidr} aus IP-Set \"{name}\" löschen?",
+    "deleteIpSetEntryWarning": "Dies kann nicht rückgängig gemacht werden. {cidr} wird sofort aus dem IP-Set {name} der Cluster-Firewall entfernt."
   },
   "deployWizard": {
     "dialogTitle": "Cluster-Firewall-Bereitstellung",
@@ -10591,7 +10693,7 @@
     "restartingLocalVms": "VMs werden neugestartet...",
     "localVmsRestarted": "All Lokal VMs restarted erfolgreich.",
     "awaitingApproval": "Warten auf Genehmigung",
-    "approvalBanner": "Der Vorgang ist pausiert und wartet auf Ihre Genehmigung, bevor {node} aktualisiert wird. Genehmigen Sie, um fortzufahren, oder brechen Sie ab, um hier zu stoppen.",
+    "approvalBanner": "Der Vorgang ist pausiert und wartet auf Ihre Genehmigung, bevor {node} aktualisiert wird. Genehmigen Sie, um fortzufahren, oder stoppen Sie das Update hier.",
     "approveNode": "{node} genehmigen",
     "showUpdateOutput": "apt-Ausgabe anzeigen",
     "hideUpdateOutput": "apt-Ausgabe ausblenden",
@@ -10611,7 +10713,10 @@
     "vmActionsFailedTitle": "{count} Gast/Gäste konnten nicht verschoben oder heruntergefahren werden und befinden sich noch auf diesem Knoten",
     "preflightStopped": "Vorabprüfung abgebrochen, nichts wurde aktualisiert: {error}",
     "postActionFailed": "Die Aktion ist fehlgeschlagen: {error}",
-    "guestDiscoveryFailed": "Die Gäste dieses Knotens konnten nicht aufgelistet werden ({error}), daher kann ihre Evakuierung nicht geplant werden. Schließen Sie den Dialog und versuchen Sie es erneut."
+    "guestDiscoveryFailed": "Die Gäste dieses Knotens konnten nicht aufgelistet werden ({error}), daher kann ihre Evakuierung nicht geplant werden. Schließen Sie den Dialog und versuchen Sie es erneut.",
+    "stopRollingUpdate": "Update stoppen",
+    "stopRollingUpdateTitle": "Rolling Update stoppen",
+    "stopRollingUpdateConfirm": "Rolling Update des Clusters \"{cluster}\" stoppen? Die übrigen Knoten werden nicht aktualisiert; bereits aktualisierte Knoten bleiben unverändert."
   },
   "replication": {
     "title": "Replikation",
@@ -10667,7 +10772,12 @@
     "scheduleHelper": "Proxmox-Kalenderereignis, zum Beispiel */3 (alle 3 Minuten) oder mon..fri 8..18:*/10",
     "unlimited": "unbegrenzt",
     "enabled": "Aktiviert",
-    "saveFailed": "Replikationsjob konnte nicht gespeichert werden"
+    "saveFailed": "Replikationsjob konnte nicht gespeichert werden",
+    "confirmDeleteNamed": "Replikationsauftrag \"{id}\" löschen? Dies kann nicht rückgängig gemacht werden.",
+    "deleted": "Replikationsauftrag \"{id}\" gelöscht",
+    "deleteFailed": "Replikationsauftrag \"{id}\" konnte nicht gelöscht werden",
+    "runNowStarted": "Replikationsauftrag \"{id}\" wird jetzt ausgeführt",
+    "runNowFailed": "Replikationsauftrag \"{id}\" konnte nicht ausgeführt werden"
   },
   "pbs": {
     "backups": "Backups",
@@ -12095,7 +12205,10 @@
         "save": "Das GPU-Kontingent konnte nicht gespeichert werden. Prüfen Sie die Anzahlen und versuchen Sie es erneut.",
         "load": "Das GPU-Kontingent konnte nicht geladen werden"
       }
-    }
+    },
+    "pbsErrorForbidden": "Sie dürfen PBS-Bindungen nicht ändern.",
+    "pbsErrorMissingFields": "Geben Sie PBS-Verbindung, Datastore und Namespace an.",
+    "pbsErrorFailed": "Der PBS-Bindungsvorgang ist fehlgeschlagen: {detail}"
   },
   "sdn": {
     "subtab": {
@@ -12286,7 +12399,10 @@
     "requirementPending": "2FA-Aktivierung wird bei nächster Anmeldung verlangt",
     "policyToggleLabel": "2FA für super_admin-Konten verlangen",
     "policyToggleHelp": "Sobald aktiviert, müssen sich super_admin-Nutzer ohne 2FA bei der nächsten Anmeldung registrieren. Sie müssen 2FA auf Ihrem eigenen Konto bereits aktiviert haben, um diese Richtlinie zu aktivieren.",
-    "policyNeedOwn2fa": "Aktivieren Sie zuerst 2FA auf Ihrem eigenen Konto, bevor Sie diese Richtlinie durchsetzen."
+    "policyNeedOwn2fa": "Aktivieren Sie zuerst 2FA auf Ihrem eigenen Konto, bevor Sie diese Richtlinie durchsetzen.",
+    "reauthFailed": "Passwort oder Code ist nicht korrekt.",
+    "reauthNotEnabled": "2FA ist für dieses Konto nicht aktiviert. Aktualisieren Sie die Seite.",
+    "reauthOtherError": "Die Anfrage ist fehlgeschlagen: {detail}"
   },
   "sessions": {
     "cardTitle": "Active sessions",

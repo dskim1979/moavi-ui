@@ -62,6 +62,7 @@ export default function LicenseTab() {
   const [resetIdentityOpen, setResetIdentityOpen] = useState(false)
   const [offlineOpen, setOfflineOpen] = useState(false) // the offline licensing steps, before the request download
   const [bindingMismatch, setBindingMismatch] = useState(null) // { expected, actual } from a refused activation
+  const [keyError, setKeyError] = useState(null) // why the key in the activate dialog was refused (shown inside it)
 
   const offline = !!licenseStatus?.offline
   const install = licenseStatus?.install || null
@@ -176,19 +177,37 @@ export default function LicenseTab() {
     }
   }
 
+  // 활성화 거절 사유: 엔진 코드·메시지를 한국어로 (모르는 경우만 서버 문구를 뒤에 붙임)
+  const activationErrorText = result => {
+    const code = result?.code
+    const msg = String(result?.error || '')
+
+    if (code === 'CLUSTER_MISMATCH') return t('settings.licenseKeyError.cluster')
+    if (code === 'LICENSE_SIGNATURE' || /signature is not valid/i.test(msg)) return t('settings.licenseKeyError.signature')
+    if (/not a MOAVI license/i.test(msg)) return t('settings.licenseKeyError.notMoavi')
+    if (code === 'LICENSE_MALFORMED' || /could not be read|incomplete|not valid|names no Proxmox cluster/i.test(msg)) return t('settings.licenseKeyError.malformed')
+    if (code === 'ORCHESTRATOR_UNAVAILABLE' || result?.status === 503) return t('settings.licenseKeyError.unavailable')
+    if (result?.status === 403) return t('settings.licenseKeyError.forbidden')
+
+    return msg ? t('settings.licenseKeyError.other', { detail: msg }) : t('settings.activationFailed')
+  }
+
   const handleActivate = async () => {
     setBindingMismatch(null)
+    setKeyError(null)
     const result = await hookActivate(licenseKey)
 
     if (result.success) {
       setSuccess(t('settings.licenseActivated'))
       setLicenseKey('')
       setKeyDialogOpen(false)
-    } else if (result.code === 'LICENSE_BINDING_MISMATCH') {
+    } else if (result.code === 'LICENSE_BINDING_MISMATCH' || result.code === 'FINGERPRINT_MISMATCH') {
+      // 다른 설치용 라이선스: 두 지문을 보여 주는 안내(다른 서버)로
       setBindingMismatch({ expected: result.expected, actual: result.actual })
       setKeyDialogOpen(false)
     } else {
-      setError(result.error || t('settings.activationFailed'))
+      // 창 뒤에 가려지지 않게 창 안에 표시하고 창은 열어 둠
+      setKeyError(activationErrorText(result))
     }
   }
 
@@ -482,11 +501,11 @@ export default function LicenseTab() {
                   showImport={mlEnabled && !showTable} showDeactivate={licensed && !primaryInTable && standIn?.reason !== 'absent'}
                   connection={connectable && !pairing ? connection : null}
                   onSync={handleCheckinNow} onConnect={handleConnect} onDisconnect={() => setDisconnectOpen(true)}
-                  onRequestFile={handleGenerateRequest} onActivateKey={() => setKeyDialogOpen(true)} onResetIdentity={() => setResetIdentityOpen(true)}
+                  onRequestFile={handleGenerateRequest} onActivateKey={() => { setKeyError(null); setKeyDialogOpen(true) }} onResetIdentity={() => setResetIdentityOpen(true)}
                   onImport={() => { setImportBlob(''); setImportConnId(''); setImportOpen(true) }} onDeactivate={() => setDeactivateDialogOpen(true)}
                 />
               )}
-              onConnect={handleConnect} onHaveKey={() => setKeyDialogOpen(true)} onNoInternet={() => setOfflineOpen(true)} onRenewWithFile={handleGenerateRequest}
+              onConnect={handleConnect} onHaveKey={() => { setKeyError(null); setKeyDialogOpen(true) }} onNoInternet={() => setOfflineOpen(true)} onRenewWithFile={handleGenerateRequest}
             />
           )}
           <LicenseAlerts alerts={alerts.filter(a => !SYNC_ALERTS.has(a.id))} t={t} locale={locale} busy={busy} handlers={alertHandlers} details={{
@@ -521,9 +540,10 @@ export default function LicenseTab() {
             label={t('settings.licenseKey')}
             placeholder={t('settings.licenseKeyPlaceholder')}
             value={licenseKey}
-            onChange={e => { setLicenseKey(e.target.value); setBindingMismatch(null) }}
+            onChange={e => { setLicenseKey(e.target.value); setBindingMismatch(null); setKeyError(null) }}
             InputProps={{ sx: { fontFamily: 'JetBrains Mono, monospace', fontSize: '0.85rem' } }}
           />
+          {keyError && <Alert severity='error' sx={{ mt: 2 }} data-testid='license-key-error'>{keyError}</Alert>}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setKeyDialogOpen(false)} variant='outlined'>{t('common.cancel')}</Button>

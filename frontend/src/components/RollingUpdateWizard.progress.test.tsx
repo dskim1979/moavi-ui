@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, waitFor } from '@testing-library/react'
+import { cleanup, waitFor, within } from '@testing-library/react'
 
 import { renderWithProviders, screen, userEvent } from '@/__tests__/setup/renderWithProviders'
 import { server, http, HttpResponse } from '@/__tests__/setup/msw-server'
@@ -23,7 +23,7 @@ const baseRun = {
 
 function renderMonitor(run: Record<string, unknown>, ...handlers: Parameters<typeof server.use>) {
   server.use(
-    http.get('*/api/v1/connections/conn-1', () => HttpResponse.json({ data: { sshEnabled: true } })),
+    http.get('*/api/v1/connections/conn-1', () => HttpResponse.json({ data: { sshEnabled: true, name: 'prod-cluster' } })),
     http.get('*/api/v1/orchestrator/rolling-updates/ru-1', () => HttpResponse.json({ data: run })),
     ...handlers
   )
@@ -66,7 +66,7 @@ describe('RollingUpdateWizard progress monitoring', () => {
 
     expect(await screen.findByText('Awaiting approval')).toBeInTheDocument()
     expect(await screen.findByText(
-      'The run is paused and waits for your approval before updating pve2. Approve to continue, or cancel to stop here.'
+      'The run is paused and waits for your approval before updating pve2. Approve to continue, or stop the update here.'
     )).toBeInTheDocument()
     const approveButton = await screen.findByRole('button', { name: /Approve pve2/ })
     expect(screen.queryByRole('button', { name: /^Resume$/ })).not.toBeInTheDocument()
@@ -148,5 +148,31 @@ describe('RollingUpdateWizard progress monitoring', () => {
     await userEvent.click(showCompletedOutput)
 
     expect(screen.getByTestId('rolling-update-output-pve2')).toHaveTextContent('Setting up pve-manager ...')
+  })
+
+  it('asks before stopping a running update and names the cluster', async () => {
+    let cancelCalls = 0
+
+    renderMonitor(
+      { ...baseRun, status: 'running' },
+      http.post('*/api/v1/orchestrator/rolling-updates/ru-1/cancel', () => {
+        cancelCalls += 1
+        return HttpResponse.json({ data: { status: 'cancelled' } })
+      })
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop update' }))
+
+    const dialog = await screen.findByTestId('confirm-dialog')
+    await waitFor(() => expect(dialog).toHaveTextContent('Stop the rolling update of cluster "prod-cluster"?'))
+    expect(cancelCalls).toBe(0)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(cancelCalls).toBe(0)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop update' }))
+    await userEvent.click(within(await screen.findByTestId('confirm-dialog')).getByRole('button', { name: 'Stop update' }))
+
+    await waitFor(() => expect(cancelCalls).toBe(1))
   })
 })

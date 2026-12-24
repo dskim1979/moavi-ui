@@ -12,6 +12,8 @@ import { BarChart, Bar, XAxis, YAxis, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
+import { useConfirm } from '@/components/common/useConfirm'
+import { drsFailMessage } from '@/components/automation/drs/drsError'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
@@ -339,7 +341,9 @@ async function apiAction(url: string, method = 'POST', body?: any) {
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
 
-    throw new Error(data.error || 'Action failed')
+    // The HTTP status goes along so the screen can tell a missing right (403)
+    // from a server reason (drsFailMessage).
+    throw Object.assign(new Error(data.error || 'Action failed'), { status: res.status })
   }
 
   
@@ -1307,6 +1311,9 @@ export default function DRSPage() {
   const locale = useLocale()
   const dateLocale = getDateLocale(locale)
   const DT = DRS_TEXT[locale === 'en' ? 'en' : 'ko']
+  const { confirm, confirmDialog } = useConfirm()
+  const failMsg = useCallback((key: string, e: unknown, values?: Record<string, string | number>) =>
+    drsFailMessage(t(key, values), e, t('drsPage.actionForbidden')), [t])
   const { isEnterprise: licensedEnterprise, hasFeature } = useLicense()
   const isEnterprise = licensedEnterprise === true || hasFeature?.(Features.DRS) === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)
   const [tab, setTab] = useState(0)
@@ -1716,10 +1723,11 @@ return next
       await Promise.all([mutateRecs(), mutateMetrics()])
     } catch (e) {
       console.error(e)
+      setSnackbar({ open: true, message: failMsg('drsPage.evaluateFailed', e), severity: 'error' })
     } finally {
       setActionLoading(null)
     }
-  }, [mutateRecs, mutateMetrics])
+  }, [mutateRecs, mutateMetrics, failMsg])
 
   const handleEnforceRule = useCallback(async (ruleId: string) => {
     try {
@@ -1737,11 +1745,11 @@ return next
       await mutateRecs()
     } catch (e) {
       console.error(e)
-      setSnackbar({ open: true, message: String(e), severity: 'error' })
+      setSnackbar({ open: true, message: failMsg('drsPage.enforceFailed', e), severity: 'error' })
     } finally {
       setActionLoading(null)
     }
-  }, [mutateRecs, t])
+  }, [mutateRecs, t, failMsg])
 
   const openRecommendation = useCallback(async (rec: DRSRecommendation) => {
     setSelectedRec(rec)
@@ -1847,19 +1855,36 @@ return next
     }
   }, [mutateRecs, mutateMigrations, DT])
 
-  const handleClearRecs = useCallback(async (clusterId: string) => {
+  // "추천 모두 지우기": rejects every pending recommendation of the cluster, so
+  // it asks first (cluster name and count) and tells how many did not go.
+  const handleClearRecs = useCallback(async (clusterId: string, clusterName: string) => {
+    const recs = pendingRecs.filter(r => r.connection_id === clusterId)
+    if (recs.length === 0) return
+    if (!(await confirm({
+      title: t('drsPage.clearRecsTitle'),
+      message: t('drsPage.clearRecsConfirm', { cluster: clusterName, count: recs.length }),
+      confirmLabel: t('drsPage.clearRecsButton'),
+    }))) return
     setActionLoading('clear-recs')
+    let failed = 0
+    let lastError: unknown = null
     try {
-      for (const rec of pendingRecs.filter(r => r.connection_id === clusterId)) {
+      for (const rec of recs) {
         try {
           await apiAction(`/api/v1/orchestrator/drs/recommendations/${rec.id}/reject`, 'POST')
-        } catch {}
+        } catch (e) {
+          failed++
+          lastError = e
+        }
       }
       await mutateRecs()
+      setSnackbar(failed === 0
+        ? { open: true, message: t('drsPage.clearRecsDone', { count: recs.length }), severity: 'success' }
+        : { open: true, message: failMsg('drsPage.clearRecsPartial', lastError, { done: recs.length - failed, failed }), severity: failed === recs.length ? 'error' : 'warning' })
     } finally {
       setActionLoading(null)
     }
-  }, [pendingRecs, mutateRecs])
+  }, [pendingRecs, mutateRecs, confirm, t, failMsg])
 
   // Fermer le drawer et nettoyer
   const handleCloseDrawer = useCallback(() => {
@@ -2064,7 +2089,7 @@ return next
                 }}
                 onApply={mapMode === 'automatic' ? undefined : (ids) => { void handleApplySelected(ids) }}
                 onOpen={(id) => { const r = pendingRecs.find(x => x.id === id); if (r) void openRecommendation(r) }}
-                onClear={() => { void handleClearRecs(mapCluster.id) }}
+                onClear={() => { void handleClearRecs(mapCluster.id, mapCluster.name) }}
                 busy={actionLoading === 'execute-selected'}
                 clearing={actionLoading === 'clear-recs'}
               >
@@ -2491,6 +2516,7 @@ return next
                       setSnackbar({ open: true, message: t('drsPage.recommendationDismissed'), severity: 'success' })
                     } catch (e) {
                       console.error('Error dismissing stale recommendation:', e)
+                      setSnackbar({ open: true, message: failMsg('drsPage.dismissFailed', e), severity: 'error' })
                     } finally {
                       setActionLoading(null)
                     }
@@ -2505,6 +2531,7 @@ return next
         )}
       </Drawer>
       <DrsActionNoticeDialog message={actionNotice} onClose={() => setActionNotice(null)} />
+      {confirmDialog}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}

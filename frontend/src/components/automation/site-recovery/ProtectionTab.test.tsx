@@ -526,6 +526,8 @@ describe('ProtectionTab: a job whose connection was deleted (ui#1394)', () => {
     expect(screen.queryByText(/retry/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText(/Delete replication job|delete this replication job/i)).toBeInTheDocument()
+    // The confirmation names the job (its VMs when the job has no name)
+    expect(screen.getByTestId('replication-delete-target')).toHaveTextContent('Delete the replication job "100 - web-01"?')
   })
 
   it('shows the retry badge beside the status of a job that can still retry, on the same line', () => {

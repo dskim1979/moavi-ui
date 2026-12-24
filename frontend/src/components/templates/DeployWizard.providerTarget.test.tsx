@@ -140,6 +140,23 @@ describe('DeployWizard provider destination (roadmap#65)', () => {
     expect(await screen.findByRole('switch', { name: /Enable high availability/ })).toBeChecked()
   })
 
+  // PVE answers a non-DNS name with an English "does not look like a valid DNS name".
+  it('explains the naming rule and holds Next for a name PVE would refuse', async () => {
+    seed()
+    const retry = { hardware: null, cloudInit: null, _retryFrom: { connectionId: 'conn-a', node: 'pve2', storage: 'ceph', vmName: 'web_01' } }
+    renderWithProviders(<DeployWizard open image={image} prefillBlueprint={retry} onClose={() => {}} />)
+    await toTarget()
+    const shown = () => screen.getAllByRole('combobox').map(c => c.textContent)
+    await waitFor(() => expect(shown()).toEqual(expect.arrayContaining([expect.stringContaining('pve2'), expect.stringContaining('ceph')])))
+    expect(screen.getByText(/Use only letters, digits, hyphens/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    await userEvent.clear(screen.getByLabelText('VM Name'))
+    await userEvent.type(screen.getByLabelText('VM Name'), 'web-01')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())
+    expect(screen.queryByText(/Use only letters, digits, hyphens/)).toBeNull()
+  })
+
   it('hides the picker when the caller cannot list vDCs', async () => {
     seed({ adminVdcs: () => HttpResponse.json({ error: 'Forbidden' }, { status: 403 }) })
     renderWithProviders(<DeployWizard open image={image} onClose={() => {}} />)

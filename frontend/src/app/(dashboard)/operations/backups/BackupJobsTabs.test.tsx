@@ -259,6 +259,16 @@ describe('BackupJobsTabs, PVE jobs', () => {
     await waitFor(() => expect(lastCall('DELETE', '/backup-jobs/backup-all')).toBeTruthy())
   })
 
+  it('tells when the on/off switch of a job is refused', async () => {
+    saveResponse = { error: 'job is locked' }
+    await openPveTab()
+    const row = screen.getByTestId('row-backup-all')
+
+    fireEvent.click(within(row).getByRole('switch', { name: 'Enable or disable job "nightly"' }))
+
+    expect(await screen.findByText('Could not disable the backup job "nightly". (job is locked)')).toBeTruthy()
+  })
+
   it('opens the run history of a row and of the manual backups', async () => {
     state.runs = {
       data: {
@@ -388,8 +398,15 @@ describe('BackupJobsTabs, PBS jobs', () => {
     await waitFor(() => expect(lastCall('DELETE', '/jobs/prune/prune1')!.url).toBe('/api/v1/pbs/p1/jobs/prune/prune1?store=ds1'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    const getsBefore = calls.filter(c => c.method === 'GET' && c.url === '/api/v1/pbs/p1/jobs').length
+    fireEvent.click(within(screen.getByTestId('row-sync1')).getByRole('button', { name: 'Run now' }))
+    // A second click while the first is on its way sends nothing more
     fireEvent.click(within(screen.getByTestId('row-sync1')).getByRole('button', { name: 'Run now' }))
     await waitFor(() => expect(lastCall('POST', '/jobs/sync/sync1/run')).toBeTruthy())
+    expect(await screen.findByTestId('pbs-run-notice')).toHaveTextContent('Started the job "sync1".')
+    expect(calls.filter(c => c.method === 'POST' && c.url.includes('/jobs/sync/sync1/run'))).toHaveLength(1)
+    // ... and the list is read again to show the job running
+    expect(calls.filter(c => c.method === 'GET' && c.url === '/api/v1/pbs/p1/jobs').length).toBeGreaterThan(getsBefore)
   })
 
   it('sends the picked schedule and shows network failures', async () => {
@@ -405,7 +422,7 @@ describe('BackupJobsTabs, PBS jobs', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     fireEvent.click(within(screen.getByTestId('row-sync1')).getByRole('button', { name: 'Run now' }))
-    await waitFor(() => expect(screen.getAllByText('network down: POST').length).toBeGreaterThan(0))
+    expect(await screen.findByText('Could not run the job "sync1". (network down: POST)')).toBeTruthy()
 
     fireEvent.click(within(screen.getByTestId('row-sync1')).getByRole('button', { name: 'Delete' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))

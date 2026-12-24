@@ -1163,6 +1163,11 @@ export default function ProtectionTab({
         <DialogTitle>{t('siteRecovery.protection.deleteConfirmTitle')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ py: 2 }}>
+            {confirmDeleteJob && (
+              <Typography data-testid='replication-delete-target'>
+                {t('siteRecovery.protection.deleteConfirmTarget', { name: confirmDeleteJob.name || jobLabel(confirmDeleteJob, vmNamesByConn?.[confirmDeleteJob.source_cluster]) })}
+              </Typography>
+            )}
             <Alert severity='warning' sx={{ py: 1.5 }}>
               {t('siteRecovery.protection.deleteConfirmDesc')}
             </Alert>

@@ -306,6 +306,12 @@ describe('ObjectsTab', () => {
 
     fireEvent.click(chip.querySelector('.MuiChip-deleteIcon')!)
 
+    // Asks first, naming the set and the entry: the chip deletes from the live firewall.
+    const ask = await screen.findByRole('dialog')
+    expect(within(ask).getByText('Delete 1.2.3.4 from IP set "trusted"?')).toBeInTheDocument()
+    expect(api.deleteIPSetEntry).not.toHaveBeenCalled()
+    fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }))
+
     await waitFor(() => expect(api.deleteIPSetEntry).toHaveBeenCalledWith(CONN, 'trusted', '1.2.3.4'))
   })
 

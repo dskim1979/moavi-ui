@@ -45,6 +45,7 @@ import { useCephNoout } from '@/hooks/useCephNoout'
 import { NodeIcon, ClusterIcon, StatusIcon } from './TreeIcons'
 import { ContextMenuHeader, contextMenuPaperSx, MenuIcon } from './contextMenuParts'
 import { useTenant } from '@/contexts/TenantContext'
+import { vmPowerActionLabel } from '../vmPowerActionLabel'
 
 // RemixIcon replacements used in context menus / dialogs.
 // Rendered through Box so `sx={{ color: 'warning.main' }}` resolves against the
@@ -940,7 +941,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
             severity={['stop', 'reset'].includes(vmActionConfirm?.action || '') ? 'error' : ['shutdown', 'reboot'].includes(vmActionConfirm?.action || '') ? 'warning' : 'info'}
             sx={{ mb: 2 }}
           >
-            {vmActionConfirm?.action?.toUpperCase()} — <strong>{vmActionConfirm?.name}</strong>
+            {vmActionConfirm && t('inventory.powerActionConfirm', { action: vmPowerActionLabel(t, vmActionConfirm.action, contextMenu?.status), name: vmActionConfirm.name })}
           </Alert>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -954,7 +955,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
             disabled={actionBusy}
             startIcon={actionBusy ? <CircularProgress size={16} /> : null}
           >
-            {vmActionConfirm?.action?.toUpperCase()}
+            {vmActionConfirm ? vmPowerActionLabel(t, vmActionConfirm.action, contextMenu?.status) : ''}
           </Button>
         </DialogActions>
       </Dialog>

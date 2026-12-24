@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   alerts: [] as Array<Record<string, unknown>>,
   rules: [] as Array<Record<string, unknown>>,
   permissions: [] as string[],
+  bmcRows: [] as Array<Record<string, unknown>>,
 }))
 
 vi.mock('@/contexts/PageTitleContext', () => ({ usePageTitle: () => ({ setPageInfo: vi.fn() }) }))
@@ -28,6 +29,12 @@ vi.mock('@/hooks/useAlerts', () => ({
   useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: undefined, isLoading: false, mutate: state.mutate }),
   useAlertsSummary: () => ({ data: undefined, mutate: state.mutate }),
   useAlertRules: () => ({ data: state.rules, mutate: state.mutate }),
+}))
+
+// MOAVI: hardware (BMC) alerts join the same table; their ack/delete answer true/false
+vi.mock('@/components/moavi/moaviBmcAlertRows', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/components/moavi/moaviBmcAlertRows')>()),
+  useMoaviBmcAlertRows: () => ({ rows: state.bmcRows, mutate: vi.fn() }),
 }))
 
 // A plain table: every cell through its renderCell, and a button standing for
@@ -73,6 +80,7 @@ beforeEach(() => {
   state.alerts = [alert('a1'), alert('a2')]
   state.rules = [RULE]
   state.permissions = ['alerts.manage']
+  state.bmcRows = []
   answer = () => accepted
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const a = answer(init?.method || 'GET', url)
@@ -158,6 +166,45 @@ describe('single alert actions', () => {
   })
 })
 
+describe('MOAVI alerts whose write fails', () => {
+  it('reports a refused BMC acknowledge instead of a success', async () => {
+    state.alerts = []
+    state.bmcRows = [{ ...alert('bmc-1-temp'), _fingerprint: undefined }]
+    answer = (method, url) => (url.startsWith('/api/v1/moavi/hardware/alerts?action=') ? refused('no') : accepted)
+    renderWithProviders(<AlertsPage />)
+    await userEvent.click(row('bmc-1-temp').getByRole('button', { name: 'Acknowledge' }))
+
+    await waitFor(() => expect(lastToast()).toEqual(['The hardware (BMC) alert could not be updated.', 'error']))
+    expect(toasts().some(([, s]) => s === 'success')).toBe(false)
+  })
+
+  it('reports a refused BMC delete', async () => {
+    state.alerts = []
+    state.bmcRows = [alert('bmc-1-temp')]
+    answer = (method, url) => (url.startsWith('/api/v1/moavi/hardware/alerts?action=') ? refused('no') : accepted)
+    renderWithProviders(<AlertsPage />)
+    await userEvent.click(row('bmc-1-temp').getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+
+    await waitFor(() => expect(lastToast()).toEqual(['The hardware (BMC) alert could not be updated.', 'error']))
+  })
+})
+
+describe('alerts without alerts.manage', () => {
+  it('shows no acknowledge, mute, delete or selection buttons', async () => {
+    state.permissions = ['alerts.view']
+    renderWithProviders(<AlertsPage />)
+
+    expect(row('a1').getByText('Alert a1')).toBeInTheDocument()
+    expect(row('a1').queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument()
+    expect(row('a1').queryByRole('button', { name: 'Mute this alert' })).not.toBeInTheDocument()
+    expect(row('a1').queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Select every row' }))
+    expect(screen.queryByRole('button', { name: /Acknowledge selected/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete selected/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('batch actions', () => {
   it('counts the refused acknowledgements of a selection', async () => {
     answer = (method, url) => (url.includes('/a2/') ? refused('a2 locked') : accepted)
@@ -208,6 +255,14 @@ describe('event rules', () => {
 
     await waitFor(() => expect(lastToast()).toEqual(['Success', 'success']))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('names the rule in the delete confirmation', async () => {
+    renderWithProviders(<AlertsPage />)
+    await openRulesTab()
+    await userEvent.click(row('rule-1').getByRole('button', { name: 'Delete' }))
+
+    expect(within(screen.getByRole('dialog')).getByText('Delete the alert rule "Backups failing"? This cannot be undone.')).toBeInTheDocument()
   })
 
   it('reports a refused rule delete', async () => {

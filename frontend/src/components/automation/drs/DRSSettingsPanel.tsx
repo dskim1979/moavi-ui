@@ -148,6 +148,7 @@ const LabeledSlider = ({ label, help, value, onChange, min, max, step = 1, marks
 // ============================================
 
 import { type DRSSettings, type ClusterVersionInfo, defaultDRSSettings, withDrsDefaults } from './drsSettings'
+import { drsFailMessage } from './drsError'
 import { toggleBalanceType } from './balanceTypes'
 import { ClusterIcon, NodeIcon } from '@/app/(dashboard)/infrastructure/inventory/components/TreeIcons'
 // Re-export so existing consumers of DRSSettingsPanel keep working.
@@ -212,6 +213,8 @@ export default function DRSSettingsPanel({
   // a slider fed undefined shows "undefined" and saves nothing sensible.
   const [settings, setSettings] = useState<DRSSettings>(() => withDrsDefaults(initialSettings))
   const [saving, setSaving] = useState(false)
+  // Why the last save failed (shown above the save button; the changes stay).
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [activeSection, setActiveSection] = useState<SectionKey>('general')
   const [hasChanges, setHasChanges] = useState(false)
 
@@ -235,10 +238,13 @@ export default function DRSSettingsPanel({
 
   const handleSave = async () => {
     setSaving(true)
+    setSaveError(null)
 
     try {
       await onSave(settings)
       setHasChanges(false)
+    } catch (e) {
+      setSaveError(drsFailMessage(t('drsPage.settingsSaveFailed'), e, t('drsPage.actionForbidden')))
     } finally {
       setSaving(false)
     }
@@ -974,6 +980,12 @@ export default function DRSSettingsPanel({
             </Box>
           </Box>
         </Box>
+      )}
+
+      {saveError && (
+        <Alert severity="error" sx={{ mt: 2 }} onClose={() => setSaveError(null)} data-testid="drs-settings-save-error">
+          {saveError}
+        </Alert>
       )}
 
       {/* Footer: unsaved indicator + save button, bottom right */}

@@ -54,12 +54,13 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
   const [newIPSetEntry, setNewIPSetEntry] = useState({ cidr: '', comment: '' })
 
   // The alias or IP set whose deletion is asked (themed dialog, never a native confirm), and that deletion while it runs
-  const [toDelete, setToDelete] = useState<{ kind: 'alias' | 'ipset'; name: string } | null>(null)
+  // ipsetEntry: name = 세트 이름, cidr = 지울 항목 (살아 있는 방화벽에서 바로 지워지므로 확인을 거침)
+  const [toDelete, setToDelete] = useState<{ kind: 'alias' | 'ipset' | 'ipsetEntry'; name: string; cidr?: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const askDelete = (kind: 'alias' | 'ipset', name: string) => {
+  const askDelete = (kind: 'alias' | 'ipset' | 'ipsetEntry', name: string, cidr?: string) => {
     setDeleteError(null)
-    setToDelete({ kind, name })
+    setToDelete({ kind, name, cidr })
   }
 
   const totalIPSetEntries = ipsets.reduce((acc, s) => acc + (s.members?.length || 0), 0)
@@ -97,8 +98,9 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
     setDeleting(true)
     try {
       if (toDelete.kind === 'alias') await firewallAPI.deleteAlias(selectedConnection, toDelete.name)
+      else if (toDelete.kind === 'ipsetEntry') await firewallAPI.deleteIPSetEntry(selectedConnection, toDelete.name, toDelete.cidr || '')
       else await firewallAPI.deleteIPSet(selectedConnection, toDelete.name)
-      showToast(t(toDelete.kind === 'alias' ? 'networkPage.aliasDeleted' : 'networkPage.ipSetDeleted'), 'success')
+      showToast(t(toDelete.kind === 'alias' ? 'networkPage.aliasDeleted' : toDelete.kind === 'ipsetEntry' ? 'networkPage.entryDeleted' : 'networkPage.ipSetDeleted'), 'success')
       setToDelete(null)
       reload()
     } catch (err: any) {
@@ -140,16 +142,6 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       showToast(t('networkPage.entryAdded'), 'success')
       setIPSetEntryDialog({ open: false, ipsetName: '' })
       setNewIPSetEntry({ cidr: '', comment: '' })
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
-  }
-
-  const handleDeleteIPSetEntry = async (ipsetName: string, cidr: string) => {
-    try {
-      await firewallAPI.deleteIPSetEntry(selectedConnection, ipsetName, cidr)
-      showToast(t('networkPage.entryDeleted'), 'success')
       reload()
     } catch (err: any) {
       showToast(err.message || t('networkPage.error'), 'error')
@@ -285,7 +277,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                           label={<span style={{ fontSize: 12 }}>{member.cidr}</span>}
                           size="small"
                           variant="outlined"
-                          onDelete={writable ? () => handleDeleteIPSetEntry(ipset.name, member.cidr) : undefined}
+                          onDelete={writable ? () => askDelete('ipsetEntry', ipset.name, member.cidr) : undefined}
                           data-testid={`ipset-entry-${ipset.name}`}
                           sx={objectChipSx(colour, theme)}
                         />
@@ -310,8 +302,12 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       {/* Delete an alias or an IP set */}
       <MicrosegConfirmDialog
         open={!!toDelete}
-        title={toDelete ? t(toDelete.kind === 'alias' ? 'networkPage.deleteAliasConfirm' : 'networkPage.deleteIpSetConfirm', { name: toDelete.name }) : ''}
-        body={toDelete ? t(toDelete.kind === 'alias' ? 'networkPage.deleteAliasWarning' : 'networkPage.deleteIpSetWarning', { name: toDelete.name }) : ''}
+        title={!toDelete ? '' : toDelete.kind === 'ipsetEntry'
+          ? t('networkPage.deleteIpSetEntryConfirm', { name: toDelete.name, cidr: toDelete.cidr || '' })
+          : t(toDelete.kind === 'alias' ? 'networkPage.deleteAliasConfirm' : 'networkPage.deleteIpSetConfirm', { name: toDelete.name })}
+        body={!toDelete ? '' : toDelete.kind === 'ipsetEntry'
+          ? t('networkPage.deleteIpSetEntryWarning', { name: toDelete.name, cidr: toDelete.cidr || '' })
+          : t(toDelete.kind === 'alias' ? 'networkPage.deleteAliasWarning' : 'networkPage.deleteIpSetWarning', { name: toDelete.name })}
         confirmLabel={t('common.delete')}
         color='error'
         busy={deleting}

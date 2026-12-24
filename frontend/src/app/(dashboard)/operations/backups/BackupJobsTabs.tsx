@@ -723,7 +723,14 @@ function PveJobsTab({ pveConnections = [], isVdcTenant = false, createRequest = 
     }
   }
 
+  // The job whose on/off switch is being written: disabled meanwhile, and a
+  // refusal is told (TTA GS) instead of the switch quietly staying put.
+  const [togglingJob, setTogglingJob] = useState<string | null>(null)
+
   const handleToggleEnabled = async (job: PveJob) => {
+    if (togglingJob) return
+    setTogglingJob(job.id)
+    const lead = t(job.enabled ? 'backups.disableJobFailed' : 'backups.enableJobFailed', { name: job.comment || job.id })
     try {
       const res = await fetch(
         `/api/v1/connections/${encodeURIComponent(selectedConnection)}/backup-jobs/${encodeURIComponent(job.id)}`,
@@ -734,13 +741,18 @@ function PveJobsTab({ pveConnections = [], isVdcTenant = false, createRequest = 
         }
       )
       
-      const json = await res.json()
+      const json = await res.json().catch(() => ({}))
       
-      if (!json.error) {
+      if (res.ok && !json.error) {
         void loadJobs()
+      } else {
+        setError(res.status === 403 ? `${lead} ${t('backups.noPermission')}` : json.error ? `${lead} (${json.error})` : lead)
       }
     } catch (e) {
       console.error('Error toggling job:', e)
+      setError(lead)
+    } finally {
+      setTogglingJob(null)
     }
   }
 
@@ -775,6 +787,8 @@ function PveJobsTab({ pveConnections = [], isVdcTenant = false, createRequest = 
           checked={params.value}
           onClick={(e) => e.stopPropagation()}
           onChange={() => handleToggleEnabled(params.row)}
+          disabled={togglingJob === params.row.id}
+          slotProps={{ input: { role: 'switch', 'aria-label': t('backups.jobEnabledToggle', { name: params.row.comment || params.row.id }) } }}
         />
       )
     },
@@ -1596,7 +1610,16 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
     }
   }
 
+  // "지금 실행": busy while the request runs (no double start), then a
+  // success line and a fresh list (the job shows as running), or the reason.
+  const [runningJob, setRunningJob] = useState<string | null>(null)
+  const [runNotice, setRunNotice] = useState<string | null>(null)
+
   const handleRunNow = async (job: PbsJob) => {
+    if (runningJob) return
+    setRunningJob(job.id)
+    setRunNotice(null)
+    const lead = t('backups.runNowFailed', { name: job.id })
     try {
       const endpoint = pbsRunEndpoint(job.type)
 
@@ -1605,13 +1628,18 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
         { method: 'POST' }
       )
       
-      const json = await res.json()
+      const json = await res.json().catch(() => ({}))
       
-      if (json.error) {
-        setError(json.error)
+      if (!res.ok || json.error) {
+        setError(res.status === 403 ? `${lead} ${t('backups.noPermission')}` : json.error ? `${lead} (${json.error})` : lead)
+      } else {
+        setRunNotice(t('backups.runNowStarted', { name: job.id }))
+        await loadJobs()
       }
     } catch (e) {
-      setError(errorMessage(e) || t('common.error'))
+      setError(errorMessage(e) ? `${lead} (${errorMessage(e)})` : lead)
+    } finally {
+      setRunningJob(null)
     }
   }
 
@@ -1735,7 +1763,8 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
         const isRunning = params.row.lastRunState === 'running' || params.row.lastRunState === 'RUNNING'
         const canEdit = ['sync', 'verify', 'prune', 'tape', 'gc'].includes(jobType) // MOAVI: GC 일정 편집
         const canDelete = ['sync', 'verify', 'prune', 'tape'].includes(jobType)
-        const canRun = ['sync', 'verify', 'prune', 'gc', 'tape'].includes(jobType) && !isRunning
+        const starting = runningJob === params.row.id
+        const canRun = ['sync', 'verify', 'prune', 'gc', 'tape'].includes(jobType) && !isRunning && !runningJob
 
         return (
           <Stack direction="row" spacing={0}>
@@ -1746,9 +1775,9 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                   size="small"
                   onClick={() => handleRunNow(params.row)}
                   disabled={!canRun}
-                  sx={{ opacity: canRun ? 1 : 0.3 }}
+                  sx={{ opacity: canRun || starting ? 1 : 0.3 }}
                 >
-                  <i className={isRunning ? 'ri-loader-4-line ri-spin' : 'ri-play-line'} style={{ fontSize: 15 }} />
+                  <i className={isRunning || starting ? 'ri-loader-4-line ri-spin' : 'ri-play-line'} style={{ fontSize: 15 }} />
                 </IconButton>
               </span>
             </Tooltip>
@@ -1895,6 +1924,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
       
       {loading && <LinearProgress sx={{ mb: 2 }} />}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {runNotice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setRunNotice(null)} data-testid="pbs-run-notice">{runNotice}</Alert>}
       
       {/* Table */}
       <DataGrid

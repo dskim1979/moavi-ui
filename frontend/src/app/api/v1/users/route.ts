@@ -182,7 +182,7 @@ async function handlePost(req: Request) {
     // Valider l'email
     const emailRegex = /^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]+$/
     if (email.length > 254 || !emailRegex.test(email)) {
-      return NextResponse.json({ error: "Invalid email format" }, { status: 400 })
+      return NextResponse.json({ error: "Invalid email format", code: "EMAIL_INVALID" }, { status: 400 })
     }
 
     // MOAVI: 국가용 비밀번호 규칙
@@ -202,7 +202,7 @@ async function handlePost(req: Request) {
       select: { id: true },
     })
     if (existing) {
-      return NextResponse.json({ error: "This email is already in use" }, { status: 400 })
+      return NextResponse.json({ error: "This email is already in use", code: "EMAIL_IN_USE" }, { status: 400 })
     }
 
     // Hasher le mot de passe

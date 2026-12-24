@@ -20,6 +20,7 @@ import { createSaveQueue, dropWidget } from './layoutDrop' // MOAVI: 놓은 자�
 import { DEFAULT_LAYOUT, PRESET_LAYOUTS } from './types'
 import { CardsSkeleton } from '@/components/skeletons'
 import { useWidgetVisibility } from '@/hooks/useWidgetVisibility'
+import { DEFAULT_DASHBOARD, copyDashboardName, dashboardNameError, dashboardWriteError, deleteDashboard, duplicateDashboard, renameDashboard } from './dashboardManage' // MOAVI: 원본을 잃지 않는 이름 변경·복제·삭제
 import { conflictingNames, parseDashboardFile, planImport, serializeDashboards } from '@/lib/dashboard/layoutTransfer'
 import { primedFetch } from '@/lib/moavi/primed'
 import { dateStamp, downloadJson } from '@/lib/export/download'
@@ -214,8 +215,13 @@ function WidgetContainer({
 }
 
 // Lightweight name input dialog (own state to avoid re-rendering the grid)
-function NameDialog({ open, title, label, submitLabel, initialValue = '', onClose, onSubmit }) {
+function NameDialog({ open, title, label, submitLabel, initialValue = '', onClose, onSubmit, validate }) {
   const [value, setValue] = useState(initialValue)
+  // MOAVI: 빈 이름·이미 있는 이름은 보내기 전에 막음 (서버가 거절하면 원본을 잃을 수 있었음)
+  const error = validate ? validate(value) : (value.trim() ? null : '')
+  const unchanged = value.trim() === initialValue.trim() && initialValue !== ''
+  const blocked = error !== null || unchanged
+  const submit = () => { if (!blocked) onSubmit(value.trim()) }
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
@@ -226,12 +232,14 @@ function NameDialog({ open, title, label, submitLabel, initialValue = '', onClos
           label={label}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && value.trim() && onSubmit(value.trim())}
+          onKeyDown={(e) => e.key === 'Enter' && submit()}
+          error={Boolean(error) && value !== initialValue}
+          helperText={error && value !== initialValue ? error : ' '}
         />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}><MT>Cancel</MT></Button>
-        <Button variant="contained" onClick={() => onSubmit(value.trim())} disabled={!value.trim()}>{submitLabel}</Button>
+        <Button variant="contained" onClick={submit} disabled={blocked}>{submitLabel}</Button>
       </DialogActions>
     </Dialog>
   )
@@ -404,6 +412,7 @@ export default function WidgetGrid({ data, loading, onRefresh, refreshLoading })
   const [newDashDialog, setNewDashDialog] = useState(false)
   const [renameDashDialog, setRenameDashDialog] = useState(false)
   const [deleteDashDialog, setDeleteDashDialog] = useState(false)
+  const [dashBusy, setDashBusy] = useState(false) // MOAVI: 만들기·이름 변경·복제·삭제 중 두 번 누름 막기
   const [dragTabName, setDragTabName] = useState(null)
   const [dragOverName, setDragOverName] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -673,17 +682,40 @@ return {
     await loadDashboard(name)
   }
 
+  // MOAVI: 거절된 쓰기는 한국어로 (알려진 경우는 문구, 모르는 경우만 서버 문구를 덧붙임)
+  const dashErrorText = (lead, err) => {
+    if (!err?.key || err.key === 'writeFailed') return `${lead}${err?.detail ? ` (${err.detail})` : ''}`
+
+    return `${lead} ${t(`dashboard.${err.key}`)}`
+  }
+
+  const showDashError = (lead, err) => setSnackbar({ open: true, message: dashErrorText(lead, err), severity: 'error' })
+
+  const takenDashNames = () => dashList.map(d => d.name)
+
+  // 아직 저장된 대시보드가 없으면 지금 보이는 Default 를 먼저 저장 (그래야 목록에 남음)
+  const persistDefaultFirst = async () => {
+    if (dashboards.length > 0) return true
+
+    const res = await fetch('/api/v1/dashboard/layout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: DEFAULT_DASHBOARD, widgets: layout }),
+    })
+
+    // 이미 있으면(409) 그대로 씀
+    return res.ok || res.status === 409
+  }
+
   // Multi-dashboard: create
   const handleCreateDashboard = async (name) => {
-    if (!name) return
+    if (!name || dashBusy) return
+    setDashBusy(true)
     try {
-      // If this is the first dashboard, persist the current "Default" layout first
-      if (dashboards.length === 0) {
-        await fetch('/api/v1/dashboard/layout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: 'Default', widgets: layout }),
-        })
+      if (!(await persistDefaultFirst())) {
+        showDashError(t('dashboard.createFailed'), { key: 'writeFailed' })
+
+        return
       }
 
       const res = await fetch('/api/v1/dashboard/layout', {
@@ -693,9 +725,7 @@ return {
       })
 
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-
-        setSnackbar({ open: true, message: err.error || 'Error', severity: 'error' })
+        showDashError(t('dashboard.createFailed'), await dashboardWriteError(res))
 
         return
       }
@@ -703,71 +733,113 @@ return {
       await refreshDashboardList()
       await loadDashboard(name)
       setSnackbar({ open: true, message: t('dashboard.dashboardCreated', { name }), severity: 'success' })
-    } catch {}
+    } catch (e) {
+      showDashError(t('dashboard.createFailed'), { key: 'writeFailed', detail: e?.message })
+    } finally {
+      setDashBusy(false)
+    }
   }
 
   // Multi-dashboard: delete
   const handleDeleteDashboard = async () => {
     const name = dashTabTarget
 
-    if (!name) return
+    if (!name || dashBusy) return
+    setDashBusy(true)
     try {
-      await fetch(`/api/v1/dashboard/layout?name=${encodeURIComponent(name)}`, { method: 'DELETE' })
+      const result = await deleteDashboard(fetch, name)
+
       setDeleteDashDialog(false)
       setDashTabTarget(null)
+
+      if (!result.ok) {
+        showDashError(t('dashboard.deleteFailed', { name }), result)
+
+        return
+      }
+
       await refreshDashboardList()
       await loadDashboard()
       setSnackbar({ open: true, message: t('dashboard.dashboardDeleted', { name }), severity: 'success' })
-    } catch {}
+    } catch (e) {
+      setDeleteDashDialog(false)
+      showDashError(t('dashboard.deleteFailed', { name }), { key: 'writeFailed', detail: e?.message })
+    } finally {
+      setDashBusy(false)
+    }
   }
 
-  // Multi-dashboard: rename
+  // Multi-dashboard: rename — 새 이름이 만들어졌을 때만 옛것을 지움 (dashboardManage.renameDashboard)
   const handleRenameDashboard = async (newName) => {
     const oldName = dashTabTarget
 
-    if (!newName || !oldName || newName === oldName) return
-    try {
-      // Load old, create new with same widgets, delete old
-      const res = await fetch(`/api/v1/dashboard/layout?name=${encodeURIComponent(oldName)}`)
-      const json = await res.json()
-      const widgets = json.data?.widgets || DEFAULT_LAYOUT
+    setDashTabTarget(null)
+    if (!newName || !oldName || newName === oldName || dashBusy) return
 
-      await fetch('/api/v1/dashboard/layout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newName, widgets }),
-      })
-      await fetch(`/api/v1/dashboard/layout?name=${encodeURIComponent(oldName)}`, { method: 'DELETE' })
-      setDashTabTarget(null)
+    const invalid = oldName === DEFAULT_DASHBOARD ? 'defaultLocked' : dashboardNameError(newName, { takenNames: takenDashNames(), oldName })
+
+    if (invalid) {
+      showDashError(t('dashboard.renameFailed', { name: oldName }), { key: invalid })
+
+      return
+    }
+
+    setDashBusy(true)
+    try {
+      const result = await renameDashboard(fetch, oldName, newName)
+
+      if (!result.ok) {
+        await refreshDashboardList()
+        if (result.partial) setSnackbar({ open: true, message: t('dashboard.renameOldKept', { name: oldName, newName }), severity: 'warning' })
+        else showDashError(t('dashboard.renameFailed', { name: oldName }), result)
+
+        return
+      }
+
       await refreshDashboardList()
       await loadDashboard(newName)
       setSnackbar({ open: true, message: t('dashboard.dashboardRenamed', { name: newName }), severity: 'success' })
-    } catch {}
+    } catch (e) {
+      showDashError(t('dashboard.renameFailed', { name: oldName }), { key: 'writeFailed', detail: e?.message })
+    } finally {
+      setDashBusy(false)
+    }
   }
 
   // Multi-dashboard: duplicate
   const handleDuplicateDashboard = async () => {
     const srcName = dashTabTarget
 
-    if (!srcName) return
-    const dupName = `${srcName} (copy)`
+    setDashTabAnchor(null)
+    setDashTabTarget(null)
+    if (!srcName || dashBusy) return
 
+    const dupName = copyDashboardName(srcName, takenDashNames(), t('dashboard.copySuffix'))
+
+    setDashBusy(true)
     try {
-      const res = await fetch(`/api/v1/dashboard/layout?name=${encodeURIComponent(srcName)}`)
-      const json = await res.json()
-      const widgets = (json.data?.widgets || DEFAULT_LAYOUT).map(w => ({ ...w, id: generateId() }))
+      if (!(await persistDefaultFirst())) {
+        showDashError(t('dashboard.duplicateFailed', { name: srcName }), { key: 'writeFailed' })
 
-      await fetch('/api/v1/dashboard/layout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: dupName, widgets }),
-      })
-      setDashTabAnchor(null)
-      setDashTabTarget(null)
+        return
+      }
+
+      const result = await duplicateDashboard(fetch, srcName, dupName, generateId)
+
+      if (!result.ok) {
+        showDashError(t('dashboard.duplicateFailed', { name: srcName }), result)
+
+        return
+      }
+
       await refreshDashboardList()
       await loadDashboard(dupName)
       setSnackbar({ open: true, message: t('dashboard.dashboardDuplicated', { name: dupName }), severity: 'success' })
-    } catch {}
+    } catch (e) {
+      showDashError(t('dashboard.duplicateFailed', { name: srcName }), { key: 'writeFailed', detail: e?.message })
+    } finally {
+      setDashBusy(false)
+    }
   }
 
   // Which connections this install actually exposes to this user. An imported
@@ -1031,11 +1103,14 @@ return () => document.removeEventListener('fullscreenchange', handler)
 
       {/* Dashboard tab context menu */}
       <Menu anchorEl={dashTabAnchor} open={Boolean(dashTabAnchor)} onClose={() => { setDashTabAnchor(null); setDashTabTarget(null) }}>
-        <MenuItem dense onClick={() => { setRenameDashDialog(true); setDashTabAnchor(null) }}>
-          <ListItemIcon><i className="ri-pencil-line" style={{ fontSize: 16 }} /></ListItemIcon>
-          <ListItemText>{t('dashboard.renameDashboard')}</ListItemText>
-        </MenuItem>
-        <MenuItem dense onClick={() => { handleDuplicateDashboard() }}>
+        {/* MOAVI: Default 는 지울 수 없어 이름도 바꾸지 않음 (바꾸면 사본만 남았음) */}
+        {dashTabTarget !== DEFAULT_DASHBOARD && (
+          <MenuItem dense disabled={dashBusy} onClick={() => { setRenameDashDialog(true); setDashTabAnchor(null) }}>
+            <ListItemIcon><i className="ri-pencil-line" style={{ fontSize: 16 }} /></ListItemIcon>
+            <ListItemText>{t('dashboard.renameDashboard')}</ListItemText>
+          </MenuItem>
+        )}
+        <MenuItem dense disabled={dashBusy} onClick={() => { handleDuplicateDashboard() }}>
           <ListItemIcon><i className="ri-file-copy-line" style={{ fontSize: 16 }} /></ListItemIcon>
           <ListItemText>{t('dashboard.duplicateDashboard')}</ListItemText>
         </MenuItem>
@@ -1280,6 +1355,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
         label={t('dashboard.dashboardName')}
         submitLabel={t('common.create')}
         onClose={() => setNewDashDialog(false)}
+        validate={(name) => { const key = dashboardNameError(name, { takenNames: takenDashNames() }); return key ? t(`dashboard.${key}`) : null }}
         onSubmit={(name) => { setNewDashDialog(false); handleCreateDashboard(name) }}
         t={t}
       />}
@@ -1291,7 +1367,8 @@ return () => document.removeEventListener('fullscreenchange', handler)
         label={t('dashboard.dashboardName')}
         submitLabel={t('common.save')}
         initialValue={dashTabTarget || ''}
-        onClose={() => setRenameDashDialog(false)}
+        onClose={() => { setRenameDashDialog(false); setDashTabTarget(null) }}
+        validate={(name) => { const key = dashboardNameError(name, { takenNames: takenDashNames(), oldName: dashTabTarget }); return key ? t(`dashboard.${key}`) : null }}
         onSubmit={(name) => { setRenameDashDialog(false); handleRenameDashboard(name) }}
         t={t}
       />}
@@ -1304,7 +1381,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteDashDialog(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" color="error" onClick={handleDeleteDashboard}>{t('common.delete')}</Button>
+          <Button variant="contained" color="error" onClick={handleDeleteDashboard} disabled={dashBusy}>{t('common.delete')}</Button>
         </DialogActions>
       </Dialog>
 

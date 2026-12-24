@@ -8,7 +8,7 @@ vi.mock('@/contexts/ToastContext', () => ({
 }))
 vi.mock('./DeploymentDetailDialog', () => ({ default: () => null }))
 
-import DeploymentsTab from './DeploymentsTab'
+import DeploymentsTab, { DEPLOYMENTS_LIST_LIMIT } from './DeploymentsTab'
 
 const DEPLOYMENT = {
   id: 'd1', blueprintId: null, blueprintName: null, connectionId: 'c1', node: 'pve1', vmid: 110, vmName: 'web-01',
@@ -30,6 +30,22 @@ describe('DeploymentsTab', () => {
 
     expect(await screen.findByText('web-01')).toBeInTheDocument()
     expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument()
+  })
+
+  it('asks for the latest deployments and says so only when the list is capped', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ data: [DEPLOYMENT] }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<DeploymentsTab />)
+
+    expect(await screen.findByText('web-01')).toBeInTheDocument()
+    expect(String(fetchMock.mock.calls[0][0])).toContain(`limit=${DEPLOYMENTS_LIST_LIMIT}`)
+    expect(screen.queryByText(/Only the latest/)).not.toBeInTheDocument()
+    cleanup()
+
+    const many = Array.from({ length: DEPLOYMENTS_LIST_LIMIT }, (_, i) => ({ ...DEPLOYMENT, id: `d${i}`, vmName: `vm-${i}` }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: many })))
+    renderWithProviders(<DeploymentsTab />)
+    expect(await screen.findByText(`Only the latest ${DEPLOYMENTS_LIST_LIMIT} deployments are shown.`)).toBeInTheDocument()
   })
 
   it('shows the empty state for a real empty history', async () => {

@@ -103,6 +103,7 @@ export default function TwoFactorCard() {
   const [wizardOpen, setWizardOpen] = useState(false)
   const [regenReauthOpen, setRegenReauthOpen] = useState(false)
   const [disableReauthOpen, setDisableReauthOpen] = useState(false)
+  const [reauthError, setReauthError] = useState('')
   const [newCodes, setNewCodes] = useState<string[] | null>(null)       // string[] | null
   const [policyLockError, setPolicyLockError] = useState('')
 
@@ -163,29 +164,37 @@ export default function TwoFactorCard() {
     void fetchStatus()
   }
 
+  // 본인 확인 창은 요청이 성공할 때까지 열어 두고, 거절 사유는 창 안에 한국어로
+  const reauthFailureText = (status: number, data: any) => {
+    if (status === 401) return t('twoFactor.reauthFailed')
+    if (/not enabled/i.test(String(data?.error || ''))) return t('twoFactor.reauthNotEnabled')
+
+    return data?.error ? t('twoFactor.reauthOtherError', { detail: String(data.error) }) : t('common.error')
+  }
+
   const handleRegen = async (cred: ReauthCredential) => {
-    setRegenReauthOpen(false)
+    setReauthError('')
     try {
       const res = await fetch('/api/v1/auth/2fa/recovery-codes/regenerate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cred),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (res.ok) {
+        setRegenReauthOpen(false)
         setNewCodes(data.data.recoveryCodes)
         void fetchStatus()
       } else {
-        // surface error inline, not critical enough for a crash
-        setStatusError(data?.error || t('common.error'))
+        setReauthError(reauthFailureText(res.status, data))
       }
     } catch {
-      setStatusError(t('settings.connectionError'))
+      setReauthError(t('settings.connectionError'))
     }
   }
 
   const handleDisable = async (cred: ReauthCredential) => {
-    setDisableReauthOpen(false)
+    setReauthError('')
     setPolicyLockError('')
     try {
       const res = await fetch('/api/v1/auth/2fa/disable', {
@@ -193,16 +202,19 @@ export default function TwoFactorCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cred),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (res.ok) {
+        setDisableReauthOpen(false)
         void fetchStatus()
-      } else if (data?.error === 'POLICY_LOCK' || res.status === 409) {
+      } else if (data?.code === 'POLICY_LOCK' || res.status === 409) {
+        // 정책으로 막힌 경우는 비밀번호와 상관없으므로 창을 닫고 카드에 안내
+        setDisableReauthOpen(false)
         setPolicyLockError(t('twoFactor.policyLockError'))
       } else {
-        setStatusError(data?.error || t('common.error'))
+        setReauthError(reauthFailureText(res.status, data))
       }
     } catch {
-      setStatusError(t('settings.connectionError'))
+      setReauthError(t('settings.connectionError'))
     }
   }
 
@@ -300,7 +312,7 @@ export default function TwoFactorCard() {
                   variant='outlined'
                   size='small'
                   startIcon={<i className='ri-refresh-line' />}
-                  onClick={() => setRegenReauthOpen(true)}
+                  onClick={() => { setReauthError(''); setRegenReauthOpen(true) }}
                 >
                   {t('twoFactor.regenCodesButton')}
                 </Button>
@@ -309,7 +321,7 @@ export default function TwoFactorCard() {
                   color='error'
                   size='small'
                   startIcon={<i className='ri-shield-cross-line' />}
-                  onClick={() => setDisableReauthOpen(true)}
+                  onClick={() => { setReauthError(''); setDisableReauthOpen(true) }}
                 >
                   {t('twoFactor.disableButton')}
                 </Button>
@@ -331,6 +343,7 @@ export default function TwoFactorCard() {
         open={regenReauthOpen}
         onClose={() => setRegenReauthOpen(false)}
         onConfirm={handleRegen}
+        error={regenReauthOpen ? reauthError : ''}
         title={t('twoFactor.regenReauthTitle')}
         passwordRequired={status?.passwordRequired !== false}
       />
@@ -340,6 +353,7 @@ export default function TwoFactorCard() {
         open={disableReauthOpen}
         onClose={() => setDisableReauthOpen(false)}
         onConfirm={handleDisable}
+        error={disableReauthOpen ? reauthError : ''}
         title={t('twoFactor.disableReauthTitle')}
         passwordRequired={status?.passwordRequired !== false}
       />

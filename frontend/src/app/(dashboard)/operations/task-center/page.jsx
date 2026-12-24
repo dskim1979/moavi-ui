@@ -113,8 +113,13 @@ function ProgressCell({ value, status }) {
     return <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
   }
 
-  if (status === 'success' || status === 'completed' || status === 'failed' || status === 'cancelled') {
+  if (status === 'success' || status === 'completed') {
     return <Typography variant='body2' sx={{ color: 'text.secondary' }}>100%</Typography>
+  }
+
+  // A failed or cancelled job stopped part-way: 100% would read as done.
+  if (status === 'failed' || status === 'cancelled') {
+    return <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
   }
 
   return (
@@ -215,6 +220,8 @@ export default function JobsPage() {
     return {
       id: job.id,
       run: opts => runJobAction(job, 'cancel', opts),
+      // Name what is about to stop (TTA: a confirmation names its target).
+      title: t('tasks.stop.confirmTitleNamed', { name: job.target ? `${job.name} · ${job.target}` : (job.name || job.id) }),
       body: job.type === 'migration' ? t('tasks.shared.cancelConfirmStop') : t('tasks.stop.confirmBodyJob'),
       warning: job.type === 'migration' ? t('tasks.shared.cancelConfirmLeftovers') : undefined,
       // The confirmation of the migrate dialog: a warm run offers to remove its copy.
@@ -224,12 +231,12 @@ export default function JobsPage() {
     }
   }, [isEnterprise, hasPermission, t])
 
-  // Handle row double-click. A migration opens the dialog it was started
+  // Handle a row click (the manual: one click opens the details). A migration opens the dialog it was started
   // from, like the task bar and the running-tasks menu: its migrate dialog,
   // or the follow-up of its batch (lib/migration/migrationJobOpen).
   const router = useRouter()
   const { restoreTask } = useProxCenterTasks()
-  const handleRowDoubleClick = (params) => {
+  const handleRowClick = (params) => {
     const migration = migrationFromTaskCenterJob(params.row)
     if (migration) {
       openMigration(migration, { restore: restoreTask, navigate: url => router.push(url) })
@@ -283,7 +290,7 @@ export default function JobsPage() {
     () => [
       {
         field: 'name',
-        headerName: 'Job',
+        headerName: t('jobsPage.columnJob'),
         flex: 1.2,
         minWidth: 220,
         renderCell: params => (
@@ -294,7 +301,7 @@ export default function JobsPage() {
       },
       {
         field: 'type',
-        headerName: 'Type',
+        headerName: t('common.type'),
         width: 150,
         renderCell: params => (isReplicaRow(params.row) ? <ReplicaTypeChip ko={moaviKo} /> : <TypeChip type={params.row.type} t={t} />)
       },
@@ -375,7 +382,7 @@ export default function JobsPage() {
   )
 
   return (
-    <EnterpriseGuard requiredFeature={Features.TASK_CENTER} featureName="Task Center">
+    <EnterpriseGuard requiredFeature={Features.TASK_CENTER} featureName={t('navigation.jobs')}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
       {/* Stats */}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, flexShrink: 0 }}>
@@ -615,7 +622,7 @@ export default function JobsPage() {
                 disableRowSelectionOnClick
                 density='compact'
                 loading={isValidating}
-                onRowDoubleClick={handleRowDoubleClick}
+                onRowClick={handleRowClick}
                 sx={{
                   border: 'none',
                   '& .MuiDataGrid-row': {
@@ -642,6 +649,7 @@ export default function JobsPage() {
       <StopTaskConfirmDialog
         open={!!stop.target}
         busy={stop.busy}
+        title={stop.target?.title}
         body={stop.target?.body}
         warning={stop.target?.warning}
         migration={stop.target?.migration}

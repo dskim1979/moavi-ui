@@ -265,7 +265,11 @@
     "errorWithMessage": "错误：{error}",
     "moveUp": "上移",
     "moveDown": "下移",
-    "jumpToLatest": "跳到最新"
+    "jumpToLatest": "跳到最新",
+    "vmNameShape": "只能使用字母、数字、连字符(-)和点(.)。以点分隔的每一部分都必须以字母或数字开头和结尾。",
+    "vmNameTooLong": "以点分隔的每一部分最多 63 个字符。",
+    "permissionDenied": "您无权执行此操作",
+    "remove": "移除"
   },
   "whatsNew": {
     "title": "最新动态",
@@ -901,12 +905,24 @@
     "widgetBackupCoverage": {
       "uncovered": "个客户机未被任何备份任务覆盖",
       "viewAll": "查看全部"
-    }
+    },
+    "nameRequired": "请输入名称。",
+    "nameTaken": "已存在同名仪表板。",
+    "defaultLocked": "Default 仪表板不能重命名或删除。",
+    "notFound": "未找到仪表板。请刷新页面。",
+    "createFailed": "无法创建仪表板。",
+    "deleteFailed": "无法删除仪表板“{name}”。",
+    "renameFailed": "无法重命名仪表板“{name}”。",
+    "duplicateFailed": "无法复制仪表板“{name}”。",
+    "renameOldKept": "已创建仪表板“{newName}”，但无法移除“{name}”，两者都保留。如不需要请手动删除。",
+    "copySuffix": "副本"
   },
   "alerts": {
     "errors": {
       "alertLocked": "此告警无法删除：请改为将其解决。",
-      "alertsLocked": "{count, plural, other {# 条告警无法删除，已保留：请改为将其解决。}}"
+      "alertsLocked": "{count, plural, other {# 条告警无法删除，已保留：请改为将其解决。}}",
+      "bmcActionFailed": "无法更新硬件 (BMC) 告警。",
+      "netActionFailed": "无法更新流量异常告警。"
     },
     "title": "告警",
     "noActiveAlerts": "无活跃告警",
@@ -1081,7 +1097,8 @@
     "cephNooutOrphanDesc": "当集群中没有任何节点处于维护状态，而主机上的 Ceph noout 标志持续超过此时长时告警",
     "cephNooutHoursUnit": "小时",
     "cephNooutMinutesUnit": "分钟",
-    "batchFailed": "{total} 个操作中有 {failed} 个失败：{error}"
+    "batchFailed": "{total} 个操作中有 {failed} 个失败：{error}",
+    "deleteRuleConfirm": "删除告警规则“{name}”？此操作无法撤销。"
   },
   "inventory": {
     "alertsDialog": {
@@ -2616,7 +2633,22 @@
       }
     },
     "pbsUpdatesUpgradeSshHint": "在此连接上启用 SSH（设置 > 连接），即可从 MOAVI 安装更新。",
-    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost."
+    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost.",
+    "networkRevertTitle": "还原网络更改",
+    "networkRevertConfirm": "放弃节点 \"{node}\" 上所有尚未应用的网络更改?放弃后无法恢复。",
+    "networkRevertFailed": "无法还原网络更改",
+    "dnsSaveFailed": "无法保存 DNS 设置",
+    "hostsSaveFailed": "无法保存 hosts 文件",
+    "timeSaveFailed": "无法保存时间设置",
+    "subscriptionUploadFailed": "无法上传订阅密钥",
+    "subscriptionRemoveTitle": "移除订阅密钥",
+    "subscriptionRemoveConfirm": "从节点 \"{node}\" 移除订阅密钥?Proxmox 订阅本身不会取消,只会从此服务器删除密钥。",
+    "subscriptionRemoved": "已从节点 \"{node}\" 移除订阅密钥",
+    "subscriptionRemoveFailed": "无法从节点 \"{node}\" 移除订阅密钥",
+    "powerActionSent": "\"{name}\":已请求{action}",
+    "powerActionFailed": "\"{name}\":{action}失败",
+    "powerActionConfirm": "对 \"{name}\" 执行{action}?",
+    "convertTemplateFailed": "无法将 VM {vmid} 转换为模板"
   },
   "inventoryPage": {
     "newTag": "新标签...",
@@ -3964,7 +3996,13 @@
           "sun": "周日"
         }
       }
-    }
+    },
+    "enableJobFailed": "无法启用备份作业 \"{name}\"。",
+    "disableJobFailed": "无法停用备份作业 \"{name}\"。",
+    "jobEnabledToggle": "启用或停用作业 \"{name}\"",
+    "noPermission": "您没有执行此操作的权限。",
+    "runNowFailed": "无法运行作业 \"{name}\"。",
+    "runNowStarted": "已启动作业 \"{name}\"。进度显示在列表的“上次运行”中。"
   },
   "backup": {
     "notifAuto": "自动",
@@ -4542,7 +4580,16 @@
           "zone": "存放记录的区域，例如 example.com。留空则根据域名自动查找。",
           "subdomain": "acme-dns 注册时返回的子域名（UUID），而不是您自己的域名。每个域名的 _acme-challenge 都必须是指向它的 CNAME。"
         }
-      }
+      },
+      "selfSignConfirmTitle": "生成自签名证书",
+      "selfSignConfirm": "将生成新的自签名证书并立即应用。它会替换当前使用的证书（{name}），浏览器可能再次显示证书警告。是否继续？",
+      "selfSignConfirmButton": "生成并应用",
+      "selfSignDone": "已应用新的自签名证书",
+      "selfSignFailed": "无法生成自签名证书。当前使用的证书保持不变。",
+      "selfSignForbidden": "您无权更改证书。",
+      "acmeOrderBusy": "已有证书请求正在进行。请等待其完成。",
+      "acmeOrderNoDomain": "未设置域名。请至少输入一个域名后重新请求。",
+      "acmeOrderFailed": "无法开始证书请求。请稍后重试。"
     },
     "title": "设置",
     "subtitle": "账户设置",
@@ -5967,7 +6014,16 @@
       "samplingRate": "采样率（每 N 个数据包取 1 个）",
       "samplingLoad": "节点负载"
     },
-    "sshInfoPbs": "通过 SSH 访问，MOAVI 可以安装此备份服务器的更新并在需要时重启它，而 Proxmox Backup Server 的 API 无法做到。"
+    "sshInfoPbs": "通过 SSH 访问，MOAVI 可以安装此备份服务器的更新并在需要时重启它，而 Proxmox Backup Server 的 API 无法做到。",
+    "licenseKeyError": {
+      "cluster": "此许可证是为其他 Proxmox 集群签发的。请在此服务器上生成新的许可证请求文件并发送。",
+      "signature": "许可证签名无效。请按收到的原样粘贴许可证文件。",
+      "notMoavi": "这不是 MOAVI 许可证。请粘贴 MAKUS SYSTEMS 签发的许可证文件。",
+      "malformed": "无法读取许可证。请确认已粘贴完整文件。",
+      "unavailable": "无法连接 MOAVI 引擎，许可证未应用。请稍后重试。",
+      "forbidden": "您无权应用许可证。",
+      "other": "许可证未应用：{detail}"
+    }
   },
   "green": {
     "score": {
@@ -6734,7 +6790,8 @@
       "confirmBodyJob": "该作业将立即停止，即使它由其他用户启动。",
       "keep": "继续运行",
       "confirm": "停止任务",
-      "stopping": "正在停止..."
+      "stopping": "正在停止...",
+      "confirmTitleNamed": "停止“{name}”？"
     },
     "title": "任务",
     "showTasks": "显示任务",
@@ -7387,7 +7444,8 @@
       "engine": "引擎",
       "node": "节点",
       "partialInventory": "部分集群或节点无法清点，其快照未列出。",
-      "sourceMissing": "源客户机不存在"
+      "sourceMissing": "源客户机不存在",
+      "confirmDeleteOneDesc": "要删除镜像快照 \"{name}\"（{cluster}）吗？此操作无法撤销。"
     },
     "status": {
       "all": "所有状态",
@@ -7497,7 +7555,8 @@
       "reseedQueued": "完整复制已加入队列。",
       "reseedFailed": "无法将完整复制加入队列。",
       "vmSyncDuration": "上次同步耗时",
-      "vmBandwidth": "过去 24 小时的带宽，峰值 {peak}/s"
+      "vmBandwidth": "过去 24 小时的带宽，峰值 {peak}/s",
+      "deleteConfirmTarget": "要删除复制作业 \"{name}\" 吗？"
     },
     "jobs": {
       "failedOver": "已故障转移",
@@ -8167,7 +8226,10 @@
         "helpIso": "虚拟机将加入 HA 管理器，并保持停止状态直到您开始安装。",
         "localStorage": "需要共享存储：所选存储是节点本地存储。"
       },
-      "statusUnreadable": "无法读取部署状态（{error}）。部署可能仍在进行中，请查看“部署”选项卡。"
+      "statusUnreadable": "无法读取部署状态（{error}）。部署可能仍在进行中，请查看“部署”选项卡。",
+      "invalidResponse": "无法读取服务器响应。请稍后重试。",
+      "invalidInput": "部分输入值无效:{fields}",
+      "deployFailed": "无法启动部署。"
     },
     "deployments": {
       "deleteTitle": "删除部署记录",
@@ -8191,7 +8253,8 @@
         "completed": "已完成",
         "failed": "失败"
       },
-      "loadFailed": "无法加载部署列表：{error}"
+      "loadFailed": "无法加载部署列表：{error}",
+      "latestOnly": "仅显示最近 {count} 个部署。"
     }
   },
   "console": {
@@ -8339,7 +8402,7 @@
     "namePlaceholder": "张三",
     "emailLabel": "电子邮件",
     "signInLabel": "密码",
-    "passwordHelper": "至少 8 个字符",
+    "passwordHelper": "至少 9 个字符，包含大写字母、小写字母、数字和符号",
     "confirmPasswordLabel": "确认密码",
     "createAccount": "创建管理员账户",
     "creating": "创建中...",
@@ -9154,7 +9217,14 @@
     "perHostFlagsDescription": "设置在某个 CRUSH 主机或某个 OSD 上的标志（ceph osd set-group）。仅设置在单个 OSD 上的标志只作展示。",
     "osdFlagOnHost": "主机 {host} 已设置 {flag}",
     "osdFlagOnOsd": "{osd} 已设置 {flag}",
-    "healthDetailMore": "+{count}"
+    "healthDetailMore": "+{count}",
+    "flagSetFailed": "无法设置 \"{flag}\" 标志。",
+    "flagUnsetFailed": "无法取消 \"{flag}\" 标志。",
+    "hostFlagSetFailed": "无法在主机 {host} 上设置 \"{flag}\" 标志。",
+    "hostFlagUnsetFailed": "无法在主机 {host} 上取消 \"{flag}\" 标志。",
+    "flagWriteForbidden": "您没有执行此操作的权限。",
+    "flagWriteInvalidHost": "主机名无效。",
+    "flagManualHint": "请在 PVE 节点上手动运行："
   },
   "cephNoout": {
     "setOption": "在此节点的 OSD 上设置 Ceph noout（{count}）",
@@ -9415,6 +9485,17 @@
       "serviceDeskAllTenantsShort": "所有已发布 ({count})",
       "serviceDeskManaged": "提供商服务台账户：由提供商管理",
       "serviceDeskChip": "服务台"
+    },
+    "errors": {
+      "roleInUse": "此角色已分配给 {count} 个用户，无法删除。请先撤销分配。",
+      "systemRole": "系统角色无法删除。",
+      "roleNotFound": "未找到该角色。请刷新列表后重试。",
+      "roleNameTaken": "已存在同名角色。请输入其他名称。",
+      "forbidden": "您无权执行此操作。",
+      "ownRoles": "不能撤销自己的角色。",
+      "serviceDeskManaged": "此分配由提供商服务台管理，无法在此撤销。",
+      "assignmentNotFound": "未找到该分配，或您无权撤销。",
+      "other": "操作失败：{detail}"
     }
   },
   "drsPage": {
@@ -9746,7 +9827,22 @@
       "noTarget": "没有其他节点提供此虚拟机的网络或存储",
       "network": "网络 {resource} 在节点 {node} 上不可用",
       "storage": "存储 {resource} 在节点 {node} 上不可用"
-    }
+    },
+    "actionForbidden": "您没有执行此操作的权限。",
+    "evaluateFailed": "无法开始评估。",
+    "enforceFailed": "无法执行该规则。",
+    "dismissFailed": "无法忽略过时的建议。",
+    "ruleSaveFailed": "无法保存规则 \"{name}\"。",
+    "ruleDeleteFailed": "无法删除规则 \"{name}\"。",
+    "ruleEnableFailed": "无法启用规则 \"{name}\"。",
+    "ruleDisableFailed": "无法停用规则 \"{name}\"。",
+    "ruleDeleteConfirm": "要删除规则 \"{name}\" 吗？此操作无法撤销。",
+    "settingsSaveFailed": "无法保存 DRS 设置。您的更改仍保留在页面上。",
+    "clearRecsTitle": "清除所有建议",
+    "clearRecsConfirm": "要清除集群 \"{cluster}\" 的全部 {count} 条待处理建议吗？它们将被记录为已拒绝，且无法恢复。",
+    "clearRecsButton": "全部清除",
+    "clearRecsDone": "已清除 {count} 条建议。",
+    "clearRecsPartial": "已清除 {done} 条建议，{failed} 条未能清除。"
   },
   "usersPage": {
     "currentRoles": "当前角色",
@@ -9767,7 +9863,7 @@
     "communityAdminNotice": "在社区版中，每个用户都拥有完整的管理员权限。基于角色的精细化权限需要企业版。",
     "roleAssignmentFailed": "账户已保存，但未能分配角色。请在该用户登录前检查其权限。",
     "newPassword": "新密码（留空保持不变）",
-    "minChars": "至少 8 个字符",
+    "minChars": "至少 9 个字符，包含大写字母、小写字母、数字和符号",
     "accountActive": "账户已激活",
     "cannotDeleteSelf": "不能删除自己的账户。",
     "deleteWarning": "此操作不可逆。所有角色分配也将被删除。",
@@ -9802,6 +9898,11 @@
       "loadError": "无法加载该用户的 API 令牌",
       "neverUsed": "从未使用",
       "deleted": "已删除 {count} 个 API 令牌"
+    },
+    "errors": {
+      "emailInvalid": "电子邮件地址无效。例如：user@example.com",
+      "emailInUse": "此电子邮件已被使用。请输入其他地址。",
+      "emailReserved": "此地址保留给服务账户使用。"
     }
   },
   "networkPage": {
@@ -10147,7 +10248,9 @@
       "perPage": "每页",
       "perPageLabel": "{group} 中每页的客户机数",
       "navigation": "{group} 的分页"
-    }
+    },
+    "deleteIpSetEntryConfirm": "从 IP 集 \"{name}\" 中删除 {cidr}？",
+    "deleteIpSetEntryWarning": "此操作无法撤销。{cidr} 将立即从集群防火墙的 IP 集 {name} 中移除。"
   },
   "deployWizard": {
     "dialogTitle": "集群防火墙部署",
@@ -10631,7 +10734,7 @@
     "restartingLocalVms": "正在重启虚拟机...",
     "localVmsRestarted": "所有本地虚拟机已成功重启。",
     "awaitingApproval": "等待批准",
-    "approvalBanner": "运行已暂停，正在等待您的批准，然后再更新 {node}。批准以继续，或取消以在此停止。",
+    "approvalBanner": "运行已暂停，正在等待您的批准，然后再更新 {node}。批准以继续，或在此停止更新。",
     "approveNode": "批准 {node}",
     "showUpdateOutput": "显示 apt 输出",
     "hideUpdateOutput": "隐藏 apt 输出",
@@ -10651,7 +10754,10 @@
     "vmActionsFailedTitle": "{count} 个客户机无法迁移或关闭，仍在此节点上",
     "preflightStopped": "预检已停止，未进行任何更新：{error}",
     "postActionFailed": "操作失败：{error}",
-    "guestDiscoveryFailed": "无法列出此节点的虚拟机（{error}），因此无法规划其迁出。请关闭对话框后重试。"
+    "guestDiscoveryFailed": "无法列出此节点的虚拟机（{error}），因此无法规划其迁出。请关闭对话框后重试。",
+    "stopRollingUpdate": "停止更新",
+    "stopRollingUpdateTitle": "停止滚动更新",
+    "stopRollingUpdateConfirm": "要停止集群 \"{cluster}\" 的滚动更新吗？其余节点将不会更新，已更新的节点保持不变。"
   },
   "replication": {
     "title": "复制",
@@ -10707,7 +10813,12 @@
     "scheduleHelper": "Proxmox 日历事件，例如 */3（每 3 分钟）或 mon..fri 8..18:*/10",
     "unlimited": "无限制",
     "enabled": "已启用",
-    "saveFailed": "保存复制任务失败"
+    "saveFailed": "保存复制任务失败",
+    "confirmDeleteNamed": "删除复制作业 \"{id}\"?此操作无法撤销。",
+    "deleted": "已删除复制作业 \"{id}\"",
+    "deleteFailed": "无法删除复制作业 \"{id}\"",
+    "runNowStarted": "已安排复制作业 \"{id}\" 立即运行",
+    "runNowFailed": "无法运行复制作业 \"{id}\""
   },
   "pbs": {
     "backups": "备份",
@@ -12511,7 +12622,10 @@
       "usage": "使用情况",
       "usageValue": "{vdcs} 个 vDC · {networks} 个网络",
       "deleteBlockedVdcs": "仍有 vDC 连接到该区域。"
-    }
+    },
+    "pbsErrorForbidden": "您无权更改 PBS 绑定。",
+    "pbsErrorMissingFields": "请填写 PBS 连接、数据存储和命名空间。",
+    "pbsErrorFailed": "PBS 绑定操作失败：{detail}"
   },
   "sdn": {
     "subtab": {
@@ -12702,7 +12816,10 @@
     "requirementPending": "下次登录时将强制启用 2FA",
     "policyToggleLabel": "强制 super_admin 账户启用 2FA",
     "policyToggleHelp": "启用后,未启用 2FA 的 super_admin 用户在下次登录时将被强制完成绑定。您必须先在自己的账户上启用 2FA,才能开启此策略。",
-    "policyNeedOwn2fa": "在强制此策略之前,请先在您自己的账户上启用 2FA。"
+    "policyNeedOwn2fa": "在强制此策略之前,请先在您自己的账户上启用 2FA。",
+    "reauthFailed": "密码或验证码不正确。",
+    "reauthNotEnabled": "此账户未启用 2FA。请刷新页面。",
+    "reauthOtherError": "请求失败：{detail}"
   },
   "sessions": {
     "cardTitle": "Active sessions",
