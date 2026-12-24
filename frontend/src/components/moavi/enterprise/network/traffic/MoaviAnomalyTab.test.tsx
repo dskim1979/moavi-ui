@@ -71,6 +71,29 @@ describe('MoaviAnomalyTab', () => {
     expect(await screen.findByText('Block rule added')).toBeInTheDocument()
   })
 
+  it('says why marking as normal failed, and does not retry the block as a container after another failure', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (url: any, init?: any) => {
+      if (String(url) === '/api/v1/moavi/sflow-acks' && init?.method === 'PUT') return { ok: false, status: 502, json: async () => ({ error: 'engine down' }) } as Response
+      if (String(url).startsWith('/api/v1/firewall/vms/')) return { ok: false, status: 403, json: async () => ({ error: 'permission denied' }) } as Response
+      return base(url, init)
+    })
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    fireEvent.click(await screen.findByTestId('anomaly-row-1'))
+    const item = await screen.findByTestId('anomaly-item-exfil:1:198.51.100.23')
+    fireEvent.click(within(item).getByRole('button', { name: 'Mark as normal' }))
+    expect(await screen.findByText('Could not mark as normal (engine down)')).toBeInTheDocument()
+
+    fireEvent.click(within(item).getByRole('button', { name: 'Block' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+    expect(await screen.findByText('Could not add the rule (permission denied)')).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('/lxc/'))).toBe(false)
+  })
+
   it('advises to block the large send to a never-seen outside address, with the reasons', async () => {
     renderWithProviders(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}>

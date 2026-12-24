@@ -36,6 +36,22 @@ describe('GET /api/v1/audit', () => {
     }
   })
 
+  it('answers 400 E_AUDIT_DATE on a period that is not a date, without reading (MOAVI)', async () => {
+    for (const q of [{ startDate: 'not-a-date' }, { endDate: '2026-13-45T99:99' }]) {
+      const res = await callRoute(GET, { searchParams: q })
+      expect(res.status).toBe(400)
+      expect((await readJson<any>(res)).code).toBe('E_AUDIT_DATE')
+    }
+    expect(getAuditLogsMock).not.toHaveBeenCalled()
+  })
+
+  it('passes the action codes the page matched from the shown action names (MOAVI)', async () => {
+    await callRoute(GET, { searchParams: { actionText: '로그인', actionCodes: 'login,login_failed,bad code!,login', search: '삭제', searchActions: 'delete' } })
+    expect(getAuditLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      actionText: '로그인', actionCodes: ['login', 'login_failed'], search: '삭제', searchActions: ['delete'],
+    }))
+  })
+
   it('clamps an oversized limit to 500 rows', async () => {
     await callRoute(GET, { searchParams: { limit: '1000000' } })
     expect(getAuditLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 500 }))

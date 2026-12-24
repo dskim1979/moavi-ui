@@ -512,8 +512,10 @@ return
   const isVmRunning = vmStatus === 'running'
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <AppDialogTitle onClose={onClose} icon={<i className="ri-swap-box-line" style={{ fontSize: 24 }} />}>
+    // While the migration request runs, closing would hide its result (and
+    // the error if it fails): backdrop, Esc and the X are ignored until it ends.
+    <Dialog open={open} onClose={() => { if (!migrating) onClose() }} maxWidth="sm" fullWidth>
+      <AppDialogTitle onClose={migrating ? undefined : onClose} icon={<i className="ri-swap-box-line" style={{ fontSize: 24 }} />}>
         {t('hardware.migrateTitle', { vmName, vmid })}
       </AppDialogTitle>
 

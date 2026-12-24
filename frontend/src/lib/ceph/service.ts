@@ -52,7 +52,8 @@ export function isDaemonId(value: unknown): value is string {
   return typeof value === "string" && DAEMON_ID_RE.test(value)
 }
 
-export type ParsedBody<T> = { ok: true; params: T } | { ok: false; error: string }
+/** A refusal may carry a code the screen turns into its own text (ui TaskFailureAlert). */
+export type ParsedBody<T> = { ok: true; params: T } | { ok: false; error: string; code?: string }
 
 function isBlank(value: unknown): boolean {
   return value === undefined || value === null || value === ""

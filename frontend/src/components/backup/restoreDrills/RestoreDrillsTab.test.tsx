@@ -153,7 +153,7 @@ describe('RestoreDrillsTab', () => {
     expect(labels).toEqual(['Archive found', 'Restore completed', 'Guest started', 'Guest agent', 'Application check'])
   })
 
-  it('shows the captured console as a thumbnail that opens full size, with its UTC time', async () => {
+  it('shows the captured console as a thumbnail that opens full size, with its KST time', async () => {
     const shot = { ...VERIFIED, screenshot_state: 'captured', screenshot_at: '2026-10-18T09:05:00Z', screenshot_error: '' }
     swr.detail.mockReturnValue({ drill: shot, events: [] })
     renderWithProviders(<RestoreDrillsTab />)
@@ -161,11 +161,11 @@ describe('RestoreDrillsTab', () => {
     const thumb = within(row(VERIFIED.id)).getByAltText('Screenshot')
     expect(thumb).toHaveAttribute('src', `/api/v1/backups/restore-drills/${VERIFIED.id}/screenshot`)
     fireEvent.mouseOver(thumb)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Captured on 2026-10-18 09:05:00 UTC')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Captured on 2026-10-18 18:05:00 KST')
     fireEvent.click(thumb)
     const dialog = within(await screen.findByRole('dialog'))
     expect(dialog.getByText('VMID 9001, drill-101-aaaaaaaa')).toBeInTheDocument()
-    expect(dialog.getByText('Captured on 2026-10-18 09:05:00 UTC')).toBeInTheDocument()
+    expect(dialog.getByText('Captured on 2026-10-18 18:05:00 KST')).toBeInTheDocument()
     expect(dialog.getByAltText('VMID 9001, drill-101-aaaaaaaa')).toHaveAttribute('src', `/api/v1/backups/restore-drills/${VERIFIED.id}/screenshot`)
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

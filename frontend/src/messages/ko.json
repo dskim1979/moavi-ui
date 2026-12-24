@@ -691,7 +691,8 @@
       "topConsumers": "상위 리소스 사용",
       "uptimeNodes": "노드 가동 시간",
       "used": "사용됨",
-      "provisioned": "프로비저닝됨"
+      "provisioned": "프로비저닝됨",
+      "alertsOk": "정상"
     },
     "noPveCluster": "PVE 클러스터 없음",
     "noGroup": "그룹 없음",
@@ -1171,7 +1172,7 @@
     "pbsRestoreTargetNode": "대상 노드",
     "pbsRestoreOverrideName": "이름 재정의",
     "pbsRestoreTags": "태그 복원",
-    "pbsRestoreTagsKeepHelp": "백업의 태그와 함께 복원합니다. 태그는 자동화를 제어합니다: 태그 기반 Site Recovery 작업, DRS 규칙(moavi_ 태그), 백업 커버리지 제외, proxcenter-replica 표시.",
+    "pbsRestoreTagsKeepHelp": "백업의 태그와 함께 복원합니다. 태그는 자동화를 제어합니다: 태그 기반 Site Recovery 작업, DRS 규칙(moavi_ 태그), 백업 커버리지 제외, 복제본 표시 태그.",
     "pbsRestoreTagsOmitHelp": "게스트 시작 전 태그 없이 복원 → 태그 기반 복제 작업·DRS 규칙·커버리지 제외가 이 게스트를 선택하지 않음.",
     "pbsRestoreTagsKept": "태그가 제거되지 않았습니다. 게스트에 남은 태그: {tags}",
     "pbsRestoreTagsUnverified": "게스트가 복원되었지만 태그를 확인할 수 없습니다: {error}",
@@ -1306,7 +1307,7 @@
       "cifs": "SMB/CIFS"
     },
     "lxcFeaturesHint": "Proxmox는 컨테이너 기능 변경을 root@pam에만 허용하며 API 토큰은 인정되지 않습니다. MOAVI에서는 비특권 컨테이너의 nesting만 전환할 수 있으며, 그 외는 Proxmox 웹 UI에서 변경하세요.",
-    "snapshotNameHelp": "문자, 숫자, -, _만 사용 가능",
+    "snapshotNameHelp": "영문자로 시작, 영문자·숫자·-·_ 2~40자",
     "includeRam": "RAM 포함",
     "vmMustBeRunning": "VM이 실행 중이어야 합니다",
     "haNotEnabled": "HA가 활성화되지 않음",
@@ -1335,10 +1336,10 @@
     "snapshotCreated": "스냅샷이 성공적으로 생성되었습니다",
     "snapshotDeleted": "스냅샷이 성공적으로 삭제되었습니다",
     "snapshotRestored": "스냅샷이 성공적으로 복원되었습니다",
-    "deleteAllSnapshots": "Delete all snapshots",
+    "deleteAllSnapshots": "스냅샷 모두 삭제",
     "deleteAllSnapshotsConfirm": "{name}의 모든 스냅숏을 영구 삭제합니다.",
-    "deletingSnapshots": "Deleting",
-    "snapshotsAllDeleted": "All snapshots deleted",
+    "deletingSnapshots": "삭제 중",
+    "snapshotsAllDeleted": "스냅샷을 모두 삭제했습니다",
     "enterMaintenance": "유지 관리 모드 시작",
     "exitMaintenance": "유지 관리 모드 종료",
     "confirmEnterMaintenance": "이 노드를 유지 관리 모드로 전환할까요? VM이 더 이상 이 노드로 자동 마이그레이션되지 않습니다.",
@@ -2654,7 +2655,24 @@
     "powerActionSent": "\"{name}\" {action} 요청을 보냈습니다",
     "powerActionFailed": "\"{name}\" {action} 실패",
     "powerActionConfirm": "\"{name}\"에서 {action} 작업을 실행할까요?",
-    "convertTemplateFailed": "VM {vmid}을(를) 템플릿으로 바꾸지 못했습니다"
+    "convertTemplateFailed": "VM {vmid}을(를) 템플릿으로 바꾸지 못했습니다",
+    "snapshotNameRequired": "스냅샷 이름을 입력하세요.",
+    "snapshotNameInvalid": "스냅샷 이름이 규칙에 맞지 않습니다. 영문자로 시작하고 영문자·숫자·-·_만 써서 2~40자로 지으세요.",
+    "snapshotNameReserved": "\"current\"는 Proxmox가 쓰는 이름이라 스냅샷 이름으로 쓸 수 없습니다.",
+    "snapshotQuotaExceeded": "vDC의 스냅샷 할당량을 모두 써서 더 만들 수 없습니다. 쓰지 않는 스냅샷을 지우거나 할당량을 늘리세요.",
+    "snapshotCreateFailed": "\"{name}\"의 스냅샷을 만들지 못했습니다",
+    "snapshotStarted": "\"{name}\"의 스냅샷 \"{snapshot}\" 만들기를 시작했습니다. 끝나면 알려 드립니다.",
+    "revertPendingConfirm": "\"{name}\"의 보류 중인 변경 {count}건을 되돌릴까요? 되돌린 변경은 다시 살릴 수 없습니다.",
+    "revertPendingConfirmButton": "되돌리기",
+    "revertPendingFailed": "\"{name}\"의 보류 중인 변경을 되돌리지 못했습니다",
+    "revertPendingDone": "\"{name}\"의 보류 중인 변경을 되돌렸습니다.",
+    "entityTagForbidden": "태그를 바꿀 권한이 없습니다.",
+    "entityTagSaveFailed": "태그를 저장하지 못했습니다",
+    "favoriteAddFailed": "\"{name}\"을(를) 즐겨찾기에 추가하지 못했습니다.",
+    "favoriteRemoveFailed": "\"{name}\"을(를) 즐겨찾기에서 빼지 못했습니다.",
+    "treeLoadFailed": "인벤토리를 불러오지 못했습니다.",
+    "deleteBackupJobFailed": "백업 작업을 삭제하지 못했습니다.",
+    "noOnlineNodesInCluster": "선택한 클러스터에 온라인 노드가 없습니다."
   },
   "inventoryPage": {
     "newTag": "새 태그...",
@@ -3128,7 +3146,20 @@
       "testConsole": "콘솔",
       "testStop": "테스트 중지",
       "testBlocksCutover": "컷오버 전에 실행 중인 테스트를 중지하십시오",
-      "testRowLabel": "테스트"
+      "testRowLabel": "테스트",
+      "coldSourceChecking": "{node}에서 원본 디스크를 받는 주소에 연결되는지 확인하는 중…",
+      "coldSourceOk": "{node}에서 원본 디스크를 받는 주소({endpoints})에 연결됩니다.",
+      "coldSourceBlocked": "{node}에서 원본 디스크를 받는 {endpoints}에 연결할 수 없습니다. 디스크는 MOAVI 가 아니라 Proxmox 노드가 받으므로, vCenter 쪽(호스팅 vCenter 는 접속 허용 IP)과 그 사이의 모든 방화벽에서 노드 IP 를 허용하세요.",
+      "coldSourceUnresolved": "{host} (노드에서 이름을 확인할 수 없음)",
+      "coldSourceError": "{node}에서 원본 디스크를 받는 주소를 확인하지 못했습니다: {error}. 마이그레이션이 디스크를 받기 전에 다시 확인합니다.",
+      "coldSourceBatchChecking": "대상 노드들이 원본 디스크를 받는 주소에 연결되는지 확인하는 중…",
+      "coldSourceBatchBlocked": "{node}에서 {vms}의 디스크를 받는 {endpoints}에 연결할 수 없습니다. 디스크는 MOAVI 가 아니라 Proxmox 노드가 받으므로, vCenter 쪽(호스팅 vCenter 는 접속 허용 IP)과 그 사이의 모든 방화벽에서 노드 IP 를 허용하세요.",
+      "copyHostedCloudHint": "노드가 vCenter 에는 연결되지만 그 ESXi 호스트에는 연결되지 않습니다 (바깥에서 호스트에 닿지 않는 호스팅 vCenter 등). vCenter 를 거쳐 받는 오프라인 마이그레이션을 쓰세요.",
+      "warmPrereqCopy": "원본 네트워크",
+      "warmPrereqCopyReady": "{address} 포트 {ports} 연결됨",
+      "warmPrereqTitleBlocked": "{node}에서 이 웜 마이그레이션을 실행할 수 없습니다",
+      "warmPrereqCopyUnreachable": "노드에서 연결할 수 없음: {items}",
+      "warmPrereqCopyProbeFailed": "확인할 수 없음: {error}"
     },
     "extDashboard": {
       "hosts": "호스트",
@@ -3146,7 +3177,9 @@
       "dataTransferred": "전송된 데이터",
       "recentMigrations": "최근 마이그레이션",
       "vmStatus": "VM 상태"
-    }
+    },
+    "hypervDiskPaths": "VHDX 디스크 경로",
+    "hypervDiskPathsHelp": "한 줄에 경로 하나. SMB 공유는 자동으로 연결합니다."
   },
   "storage": {
     "title": "스토리지",
@@ -6042,7 +6075,19 @@
       "unavailable": "MOAVI 엔진에 연결할 수 없어 라이선스를 적용하지 못했습니다. 잠시 후 다시 시도하세요.",
       "forbidden": "라이선스를 적용할 권한이 없습니다.",
       "other": "라이선스를 적용하지 못했습니다: {detail}"
-    }
+    },
+    "deleteConnectionConfirmNamed": "\"{name}\" {type} 연결을 삭제할까요?",
+    "detectCephFound": "Ceph 를 찾았습니다",
+    "detectCephNone": "이 연결에서 Ceph 를 찾지 못했습니다",
+    "detectCephNotFound": "연결을 찾을 수 없습니다",
+    "detectCephFailed": "Ceph 를 다시 감지하지 못했습니다: {error}",
+    "hypervSetup": {
+      "intro": "Hyper-V 서버의 PowerShell(관리자)에서 아래 명령을 실행하세요. WinRM 을 인증서가 있는 HTTPS(5986)로 열고, 주소는 https://(서버 이름) 으로 넣습니다.",
+      "certNote": "기관 인증서가 있으면 New-SelfSignedCertificate 대신 그 인증서의 지문(Thumbprint)을 쓰세요. 자체 서명 인증서는 처음 연결할 때 지문을 확인해 고정합니다.",
+      "shareNote": "마지막 세 줄은 VM 디스크 폴더를 공유합니다 (Windows 언어와 관계없이 동작). 경로를 VM 폴더로 바꾸세요.",
+      "httpTestOnly": "시험용으로만: 주소를 http:// 로 넣어 HTTP(5985)로 연결하려면 아래 설정도 켜야 하지만, 그러면 계정 정보와 명령이 암호화되지 않은 채 네트워크로 전달됩니다. 운영 환경에서는 쓰지 마세요."
+    },
+    "nutanixHelp": "Nutanix Prism Central 의 호스트 이름 또는 IP 를 넣으세요 (포트 9440). 디스크는 이미지로 내보낸 뒤 virt-v2v 로 변환하며, virtio 드라이버를 자동으로 넣습니다."
   },
   "green": {
     "score": {
@@ -6394,7 +6439,11 @@
       "replicationFix": "복제본 수정",
       "drillRun": "복원 훈련",
       "aiAction": "어시스턴트 작업"
-    }
+    },
+    "invalidDate": "기간의 날짜를 읽을 수 없습니다. 시작·끝을 다시 넣어 주세요.",
+    "exportFailed": "감사 로그를 내보내지 못했습니다.",
+    "exportAuditFailed": "내보내기를 감사 로그에 남기지 못해 내려받지 않았습니다. 잠시 뒤 다시 시도하세요.",
+    "exportTruncated": "조건에 맞는 {total}건 중 앞 {count}건만 내보냈습니다. 기간을 좁혀 나눠 내보내세요."
   },
   "security": {
     "title": "보안",
@@ -7660,7 +7709,8 @@
       "failingBackTooltip": "플랜을 삭제하기 전에 페일백을 취소하세요.",
       "jobColumn": "복제 작업",
       "sharesGuestsWith": "게스트를 공유하는 계획: {plans}",
-      "alsoInPlan": "{plan}에도 포함"
+      "alsoInPlan": "{plan}에도 포함",
+      "deleteBusy": "이 계획의 작업이 진행 중이라 삭제할 수 없습니다. 끝난 뒤 다시 시도하세요."
     },
     "rpoTargetLabel": "RPO 목표",
     "createJob": {
@@ -7867,7 +7917,12 @@
       "completeLocked": "복제가 잠기고 플랜이 페일오버되었습니다 — 페일백으로 복구합니다.",
       "clonesDestroyed": "클론 삭제 및 구성 복원 완료",
       "testActiveConflict": "테스트 장애 조치 활성 상태. 이 작업 전 정리 실행",
-      "unavailableRefreshed": "오케스트레이터 응답 시간 초과. 상태를 새로 고쳤으니 재시도 전 확인"
+      "unavailableRefreshed": "오케스트레이터 응답 시간 초과. 상태를 새로 고쳤으니 재시도 전 확인",
+      "failoverRunning": "이 계획의 페일오버가 이미 진행 중입니다. 끝난 뒤 다시 시도하세요.",
+      "failedOverConflict": "페일오버된 게스트가 있어 할 수 없습니다. 먼저 페일백하세요.",
+      "cleanupTestRunning": "테스트 페일오버가 아직 진행 중입니다. 끝난 뒤 정리하세요.",
+      "cleanupAlreadyRunning": "이 테스트의 정리가 이미 진행 중입니다.",
+      "failbackRunning": "이 계획의 페일백이 진행 중입니다. 끝나거나 취소한 뒤 다시 시도하세요."
     },
     "failback": {
       "phase1Title": "역방향 복제 진행 중",
@@ -8522,7 +8577,10 @@
     "moveDiskBeforeMigrate": "마이그레이션 전에 {disk}을(를) {storage}(으)로 이동",
     "migrateAfterMoveRefused": "디스크는 이동했지만 다음 단계가 거부되었습니다: {error}",
     "migrateGuestFailed": "{name}: 마이그레이션 실패: {reason}",
-    "bulkStillRunning": "{count}개가 Proxmox에서 아직 실행 중"
+    "bulkStillRunning": "{count}개가 Proxmox에서 아직 실행 중",
+    "confirmShutdownBody": "게스트 OS에 종료 신호를 보내 정상적으로 끕니다. 게스트 OS가 응답하지 않으면 꺼지지 않을 수 있습니다.",
+    "confirmSuspendBody": "실행을 멈추고 메모리 상태는 그대로 둡니다. 다시 시작하면 멈춘 곳부터 이어집니다.",
+    "confirmRebootBody": "게스트 OS에 재부팅 신호를 보내 정상적으로 다시 시작합니다."
   },
   "vmConfig": {
     "title": "VM 구성",
@@ -8932,7 +8990,10 @@
       "gpu_via_my_vdc": "GPU는 내 데이터센터의 GPU 섹션에서 추가합니다.",
       "quota_exhausted": "GPU 할당량에 남은 자리가 없습니다({count}개 중 {used}개 사용).",
       "gpu_check_unavailable": "지금은 GPU 할당량을 확인할 수 없습니다. 잠시 후 다시 시도하세요."
-    }
+    },
+    "storageRequired": "스토리지를 선택하세요.",
+    "maxDevicesReached": "{kind} 장치는 최대 {max}개까지 추가할 수 있습니다.",
+    "maxSerialReached": "직렬 포트는 최대 {max}개까지 추가할 수 있습니다."
   },
   "ldap": {
     "description": "회사 자격 증명 로그인용 LDAP/Active Directory 인증 구성.",
@@ -9289,7 +9350,10 @@
     "hostFlagUnsetFailed": "{host} 호스트의 \"{flag}\" 플래그를 끄지 못했습니다.",
     "flagWriteForbidden": "이 작업을 할 권한이 없습니다.",
     "flagWriteInvalidHost": "호스트 이름이 올바르지 않습니다.",
-    "flagManualHint": "PVE 노드에서 직접 실행하세요:"
+    "flagManualHint": "PVE 노드에서 직접 실행하세요:",
+    "flagUnsetConfirm": "클러스터 전체에 설정된 \"{flag}\" 플래그를 끌까요?",
+    "hostFlagUnsetConfirm": "{host} 호스트에 설정된 \"{flag}\" 플래그를 끌까요?",
+    "flagUnsetConfirmButton": "끄기"
   },
   "cephNoout": {
     "setOption": "이 노드의 OSD에 Ceph noout 설정 ({count})",
@@ -9356,7 +9420,11 @@
     "monAddressHelp": "선택: Ceph 공용 네트워크 IP(쉼표 구분). 비우면 해당 네트워크의 노드 주소 사용.",
     "monCreateStarted": "작업 시작됨: {node}에 모니터 생성 중",
     "mgrCreateStarted": "작업 시작됨: {node}에 매니저 생성 중",
-    "createFailed": "생성 실패: {error}"
+    "createFailed": "생성 실패: {error}",
+    "error_CONNECTION_NOT_FOUND": "연결을 찾지 못했습니다. 화면을 새로 고친 뒤 다시 시도하세요.",
+    "error_NODE_INVALID": "노드 이름이 올바르지 않습니다.",
+    "error_ACTION_INVALID": "작업은 시작, 중지, 재시작 중 하나여야 합니다.",
+    "error_SERVICE_INVALID": "서비스 이름이 올바르지 않습니다 (mon.이름, mgr.이름, mds.이름, osd.번호 형식)."
   },
   "storageOverview": {
     "latency": "지연 시간",
@@ -9367,7 +9435,10 @@
     "readTooltip": "마지막 수집 시점에 이 스토리지의 게스트 디스크가 초당 읽은 바이트",
     "writeTooltip": "마지막 수집 시점에 이 스토리지의 게스트 디스크가 초당 쓴 바이트",
     "scope": "범위",
-    "nodes": "노드"
+    "nodes": "노드",
+    "nodeCount": "{count, plural, other {노드 #개}}",
+    "monHost": "모니터 호스트",
+    "usageOk": "정상"
   },
   "eventsPage": {
     "aFewSecondsAgo": "몇 초 전",
@@ -10315,7 +10386,27 @@
       "navigation": "{group} 페이지"
     },
     "deleteIpSetEntryConfirm": "IP 세트 \"{name}\"에서 {cidr}을(를) 삭제할까요?",
-    "deleteIpSetEntryWarning": "되돌릴 수 없습니다. {cidr}이(가) 클러스터 방화벽의 IP 세트 {name}에서 바로 빠집니다."
+    "deleteIpSetEntryWarning": "되돌릴 수 없습니다. {cidr}이(가) 클러스터 방화벽의 IP 세트 {name}에서 바로 빠집니다.",
+    "ruleForm": {
+      "badAddress": "IP 주소, CIDR, 범위, 별칭 또는 IP 세트(+이름)를 입력하세요",
+      "badPorts": "22, 80:85, 443,8443 같은 형식으로 포트를 입력하세요",
+      "portsNeedTcpUdp": "포트는 TCP 또는 UDP에서만 쓸 수 있습니다",
+      "reservedComment": "\"[pc-microseg]\"로 시작하는 설명은 마이크로 세그멘테이션 전용입니다"
+    },
+    "zoneObjectLocked": "마이크로 세그멘테이션이 관리하는 개체입니다. 여기서는 바꿀 수 없으며, 마이크로 세그멘테이션 화면의 영역·흐름에서 바꾸세요.",
+    "zoneObjectChip": "마이크로 세그멘테이션 관리",
+    "zoneMembersLocked": "이 영역 그룹의 구성원은 게스트의 영역 태그로 정해집니다. 여기서 연결하거나 분리할 수 없으며, 마이크로 세그멘테이션 화면에서 게스트를 영역에 할당하세요.",
+    "zoneNameReserved": "\"pcz-\"로 시작하는 이름은 마이크로 세그멘테이션 전용입니다",
+    "sgRulesChanged": "\"{group}\" 그룹의 규칙이 화면에 보인 뒤 Proxmox에서 바뀌어 아무것도 바꾸지 않았습니다. 목록을 다시 읽었으니 확인한 뒤 다시 시도하세요.",
+    "sgRulesReadFailed": "바꾸기 전에 그룹의 규칙을 다시 읽지 못해 아무것도 바꾸지 않았습니다: {reason}",
+    "sgWriteFailed": "보안 그룹을 바꾸지 못했습니다: {reason}",
+    "deleteSgRuleWarning": "\"{group}\" 보안 그룹의 규칙 {rule}을(를) 삭제합니다. 삭제하면 되돌릴 수 없습니다.",
+    "anyAddress": "모두",
+    "objectWriteFailed": "변경을 저장하지 못했습니다: {reason}",
+    "objectNameInvalid": "이름은 영문자로 시작하고 영문자·숫자·-·_만 쓸 수 있습니다 (64자까지)",
+    "objectCidrInvalid": "IP 주소 또는 CIDR(예: 10.0.0.0/24)을 입력하세요",
+    "objectEntryInvalid": "IP 주소, CIDR(예: 10.0.0.0/24) 또는 별칭 이름을 입력하세요",
+    "featureName": "마이크로 세그멘테이션 / 방화벽"
   },
   "deployWizard": {
     "dialogTitle": "클러스터 방화벽 배포",
@@ -10532,7 +10623,8 @@
     "title": "정보",
     "subtitle": "MOAVI - 중앙 집중식 Proxmox 관리",
     "description": "멀티 클러스터 Proxmox VE 중앙 관리 솔루션",
-    "copyright": "© 2025 - All rights reserved"
+    "copyright": "© 2026 (주)매커스시스템즈",
+    "thirdPartyNotices": "오픈소스 고지 (제3자 라이선스)"
   },
   "updates": {
     "rollingUpdate": "롤링 업데이트",
@@ -10678,7 +10770,7 @@
     "migrationTimeoutHint": "HA 관리 여부와 무관하게 VM 마이그레이션당 최대 대기 시간, 초과 시 노드 실패 처리. 기본값 600 초. 큰 VM 이나 느린 네트워크라면 늘리세요.",
     "rebootTimeoutHint": "재부팅 후 SSH·Proxmox API 재연결 최대 대기 시간, 초과 시 노드 실패 처리. 기본값 300 초",
     "minHealthyNodesHint": "노드 업데이트 중 온라인·정상 필요 노드 수. 기본값 1. 쿼럼 유지는 corosync 표·QDevice로 별도 확인",
-    "shutdownLocalVmsRollingHint": "로컬 스토리지 디스크 VM 은 마이그레이션 불가. 켜면 업데이트 전 정상 종료하지만 MOAVI 가 재시작하지 않으며, 부팅 시 시작 VM 만 노드와 함께 돌아옵니다. 끄면 건너뛰며, 노드 재부팅 시 어차피 중지됩니다.",
+    "shutdownLocalVmsRollingHint": "로컬 스토리지 디스크 VM 은 마이그레이션 불가. 켜면 업데이트 전 정상 종료하고, 그 노드의 업데이트가 끝나거나 업데이트를 중단하면 MOAVI 가 다시 켭니다. 끄면 건너뛰며, 노드 재부팅 시 어차피 중지됩니다.",
     "waitCephHealthyHint": "노드 복귀 후 다음 노드로 넘어가기 전 Ceph HEALTH_OK 를 최대 5 분 기다려, 복구 중 두 번째 노드를 내리는 일을 막습니다. 시간 초과 시 경고만 기록.",
     "setCephNoout": "유지 보수 중 Ceph noout 플래그 설정",
     "abortOnFailure": "실패 시 중단",
@@ -10822,7 +10914,11 @@
     "guestDiscoveryFailed": "이 노드 게스트 목록 조회 불가({error})로 대피 계획 불가. 대화 상자 닫고 재시도",
     "stopRollingUpdate": "업데이트 중단",
     "stopRollingUpdateTitle": "롤링 업데이트 중단",
-    "stopRollingUpdateConfirm": "\"{cluster}\" 클러스터의 롤링 업데이트를 중단할까요? 남은 노드는 업데이트하지 않으며, 이미 업데이트된 노드는 그대로 둡니다."
+    "stopRollingUpdateConfirm": "\"{cluster}\" 클러스터의 롤링 업데이트를 중단할까요? 남은 노드는 업데이트하지 않으며, 이미 업데이트된 노드는 그대로 둡니다.",
+    "rollingAlreadyRunning": "이 클러스터에서 롤링 업데이트가 이미 진행 중입니다.",
+    "rollingPreflightFailed": "사전 점검을 통과하지 못해 시작하지 않았습니다: {errors}",
+    "rollingActionNotAllowed": "롤링 업데이트의 지금 상태에서는 이 작업을 할 수 없습니다. 화면을 새로 고친 뒤 확인하세요.",
+    "rollingNoPendingApproval": "승인을 기다리는 노드가 없습니다."
   },
   "replication": {
     "title": "복제",
@@ -11722,7 +11818,9 @@
       "vcpus": "vCPU {count}개",
       "disks": "{count, plural, other {디스크 #개}}",
       "nics": "{count, plural, other {NIC #개}}"
-    }
+    },
+    "truncated": "최근 기록 {shown, number}건만 불러왔습니다(전체 {total, number}건). 그보다 오래된 기록은 목록·활동·CSV에 들어가지 않습니다.",
+    "forbidden": "변경 기록 설정을 바꿀 권한이 없습니다."
   },
   "tenants": {
     "removeUserConfirm": "\"{name}\" 사용자를 이 테넌트에서 뺄까요? 사용자 계정은 지워지지 않습니다.",
@@ -14132,7 +14230,22 @@
         "following": "Proxmox 작업을 기다리는 중…",
         "failed": "Proxmox 작업이 실패했습니다: {reason}",
         "failedBare": "Proxmox 작업이 실패했습니다.",
-        "timeout": "Proxmox 작업이 아직 실행 중입니다. 작업 센터에서 확인하세요. 작업이 끝나면 콕핏이 갱신됩니다."
+        "timeout": "Proxmox 작업이 아직 실행 중입니다. 작업 센터에서 확인하세요. 작업이 끝나면 콕핏이 갱신됩니다.",
+        "refused": "요청이 거부되었습니다: {reason}",
+        "codes": {
+          "CONNECTION_NOT_FOUND": "연결을 찾지 못했습니다. 화면을 새로 고친 뒤 다시 시도하세요.",
+          "NO_ONLINE_NODE": "켜져 있는 클러스터 노드가 없습니다.",
+          "POOL_NAME_INVALID": "풀 이름은 영문자·숫자·점·대시·밑줄로 64자 이내여야 합니다.",
+          "POOL_APPLICATION_INVALID": "용도는 rbd, cephfs, rgw 중 하나여야 합니다.",
+          "POOL_SIZE_INVALID": "크기는 1에서 7 사이의 정수여야 합니다.",
+          "POOL_MIN_SIZE_INVALID": "최소 크기는 1에서 크기 사이의 정수여야 합니다.",
+          "POOL_SINGLE_COPY_UNCONFIRMED": "최소 크기 1은 복사본 하나만으로도 쓰기를 받습니다. 확인란을 선택해 명시적으로 확인하세요.",
+          "POOL_AUTOSCALE_INVALID": "PG 자동 조정 모드는 on, warn, off 중 하나여야 합니다.",
+          "POOL_RULE_INVALID": "CRUSH 규칙 이름이 올바르지 않습니다.",
+          "POOL_TARGET_BOTH": "목표 비율과 목표 크기 중 하나만 설정하세요.",
+          "POOL_TARGET_RATIO_INVALID": "목표 비율은 0에서 1 사이여야 합니다.",
+          "POOL_TARGET_SIZE_INVALID": "목표 크기는 GiB 단위의 정수여야 합니다."
+        }
       },
       "pool": {
         "create": "풀 만들기",
@@ -14175,7 +14288,10 @@
         "deleteConfirm": "확인하려면 {name} 입력",
         "deleteExternal": "이 풀을 외부 RBD 스토리지로 쓰는 다른 클러스터는 확인하지 않습니다.",
         "hasGuests": "이 게스트 디스크가 아직 풀에 있습니다. 먼저 옮기거나 삭제하세요.",
-        "guestsUnknown": "이 스토리지의 내용을 읽을 수 없어 풀을 삭제하지 않습니다:"
+        "guestsUnknown": "이 스토리지의 내용을 읽을 수 없어 풀을 삭제하지 않습니다:",
+        "deleteStoragesLoading": "읽는 중...",
+        "deleteStoragesUnknown": "읽지 못함",
+        "deleteStoragesError": "이 풀을 쓰는 PVE 스토리지 목록을 읽지 못해 지금은 삭제할 수 없습니다. 창을 닫고 잠시 뒤 다시 시도하세요."
       },
       "osd": {
         "create": "OSD 만들기",
@@ -15020,7 +15136,7 @@
     "drifts": {
       "asOf": "마지막 전체 실행 기준, {time}",
       "asOfNone": "아직 전체 실행이 없습니다. 첫 실행 후 편차가 표시됩니다.",
-      "empty": "편차 없음: Proxmox가 정책과 일치합니다.",
+      "empty": "편차 없음: 클러스터 방화벽이 켜져 있습니다. 이 목록은 클러스터 방화벽만 점검하며, IP 세트·보안 그룹의 내용은 전체 실행 때 정책대로 맞춥니다.",
       "loading": "편차를 불러오는 중...",
       "ignore": "무시",
       "restore": "다시 표시",
@@ -16440,7 +16556,15 @@
       "engineFlowRule": "엔진 규칙: 해당 흐름으로 편집하세요 (메뉴 또는 더블클릭)",
       "exceptionRule": "예외: {source} → {destination} (해당 영역에서 편집)",
       "exceptionRuleRemoved": "예외: {source} → {destination}, 제거 대기 중 (다음 적용)",
-      "knownZoneRule": "영역 {zone}은(는) 알려진 영역입니다: 관찰 중인 영역이 이 영역으로 보내는 트래픽은 기록되지 않습니다"
+      "knownZoneRule": "영역 {zone}은(는) 알려진 영역입니다: 관찰 중인 영역이 이 영역으로 보내는 트래픽은 기록되지 않습니다",
+      "codeStalePosition": "규칙이 초안을 만들 때의 위치에 더 이상 없습니다: Proxmox에서 목록이 바뀌었습니다. 이 섹션의 변경을 취소한 후 다시 만드세요.",
+      "codeNotOurs": "새로 만든 규칙을 원하는 위치로 옮기지 못했습니다: 맨 위의 규칙이 방금 만든 규칙이 아닙니다. 이 섹션의 변경을 취소하고 Proxmox의 목록을 확인하세요.",
+      "codeManagedRule": "마이크로 세그멘테이션이 관리하는 규칙은 바꾸거나 그 사이로 옮길 수 없습니다. 이 섹션의 변경을 취소하세요.",
+      "codeTimeBudget": "시간 안에 끝내지 못해 게시를 멈췄습니다.",
+      "codePublishRunning": "이 클러스터에서 다른 게시가 진행 중입니다. 끝난 뒤 다시 게시하세요.",
+      "codeConfirmRequired": "변경이 많아 게시 전에 확인이 필요합니다. 다시 게시하고 확인 창에서 확인하세요.",
+      "codePveError": "Proxmox가 변경을 거부했습니다: {reason}",
+      "codeInvalid": "초안의 변경 중 올바르지 않은 것이 있어 게시하지 않았습니다: {reason}"
     },
     "discard": {
       "button": "변경 취소",
@@ -17065,5 +17189,33 @@
     "perHostInfo": "이 소스의 한 호스트에서 읽는 웜 복사에 대한 제한으로, 배치와 관계없이 해당 복사들이 공유합니다.",
     "perHost": "소스 호스트별 복사 속도 제한 (MB/s)",
     "perHostCaption": "비워 두면 제한이 없습니다. 배치나 마이그레이션은 더 낮은 자체 제한을 설정할 수 있으며, 각 복사는 둘 중 낮은 값을 따릅니다."
+  },
+  "storageContent": {
+    "types": {
+      "images": "VM 디스크",
+      "rootdir": "CT 볼륨",
+      "iso": "ISO 이미지",
+      "backup": "백업",
+      "snippets": "스니펫",
+      "vztmpl": "CT 템플릿",
+      "import": "가져오기"
+    },
+    "deleteConfirm": "\"<b>{name}</b>\" 파일을 삭제할까요? 삭제하면 되돌릴 수 없습니다.",
+    "size": "크기: {size}",
+    "attachedWarning": "이 볼륨은 VM/CT 에 연결되어 있을 수 있습니다. 삭제하면 데이터가 사라질 수 있습니다.",
+    "attachedWarningVmid": "이 볼륨은 VM/CT({vmid})에 연결되어 있을 수 있습니다. 삭제하면 데이터가 사라질 수 있습니다.",
+    "deleting": "삭제 중...",
+    "delete": "삭제",
+    "uploadTaskLabel": "업로드: {name}",
+    "uploadFile": "파일 업로드",
+    "downloadFromUrl": "URL 에서 내려받기",
+    "downloadStarted": "Proxmox 에서 내려받기를 시작했습니다...",
+    "sending": "Proxmox 로 보내는 중...",
+    "uploading": "업로드 중...",
+    "uploadSuccess": "업로드했습니다.",
+    "downloadTaskStarted": "Proxmox 에서 내려받기 작업을 시작했습니다. 내려받기가 끝나면 파일이 보입니다.",
+    "starting": "시작하는 중...",
+    "upload": "업로드",
+    "download": "내려받기"
   }
 }

@@ -60,6 +60,8 @@ const PowerSettingsNewIcon = (props: any) => <i className="ri-shut-down-line" st
 import EntityTagManager from './components/EntityTagManager'
 import { resolveVmPowerAction } from './helpers'
 import { vmPowerActionLabel } from './vmPowerActionLabel'
+import { snapshotCreateErrorMessage, snapshotNameError } from '@/lib/proxmox/snapshotName'
+import { waitForPveTask } from '@/lib/proxmox/waitForTaskClient'
 import { applyInventoryEvents } from './applyInventoryEvents'
 import { GuestSortContext, sortClusterGuests } from './guestSort'
 import { useExpectedVmStatuses } from './hooks/useExpectedVmStatuses'
@@ -886,7 +888,7 @@ return migratingVmIds.has(`${connId}:${vmid}`)
   const [snapshotDesc, setSnapshotDesc] = useState('')
   const [snapshotVmstate, setSnapshotVmstate] = useState(false)
   const [creatingSnapshot, setCreatingSnapshot] = useState(false)
-  const [snapshotTarget, setSnapshotTarget] = useState<{ connId: string; type: string; node: string; vmid: string } | null>(null)
+  const [snapshotTarget, setSnapshotTarget] = useState<{ connId: string; type: string; node: string; vmid: string; name?: string } | null>(null)
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' | 'warning' }>({ open: false, message: '', severity: 'success' })
   const [backupDialogOpen, setBackupDialogOpen] = useState(false)
   const [backupTarget, setBackupTarget] = useState<{ connId: string; type: string; node: string; vmid: string; name: string } | null>(null)
@@ -1360,7 +1362,7 @@ return migratingVmIds.has(`${connId}:${vmid}`)
   // Prendre un snapshot
   const handleTakeSnapshot = () => {
     if (!contextMenu) return
-    setSnapshotTarget({ connId: contextMenu.connId, type: contextMenu.type, node: contextMenu.node, vmid: contextMenu.vmid })
+    setSnapshotTarget({ connId: contextMenu.connId, type: contextMenu.type, node: contextMenu.node, vmid: contextMenu.vmid, name: contextMenu.name })
     setSnapshotName('')
     setSnapshotDesc('')
     setSnapshotVmstate(false)
@@ -1371,19 +1373,29 @@ return migratingVmIds.has(`${connId}:${vmid}`)
   const executeSnapshot = async () => {
     if (!snapshotTarget) return
 
+    // Same rule and trimming as the snapshot tab of the detail view.
+    const snapname = snapshotName.trim()
+
+    if (!snapname || snapshotNameError(snapname)) return
+
+    const target = snapshotTarget
+    const guestName = target.name || target.vmid
+
     setCreatingSnapshot(true)
 
     try {
-      const vmKey = `${snapshotTarget.connId}:${snapshotTarget.type}:${snapshotTarget.node}:${snapshotTarget.vmid}`
+      const vmKey = `${target.connId}:${target.type}:${target.node}:${target.vmid}`
       const res = await fetch(`/api/v1/guests/${encodeURIComponent(vmKey)}/snapshots`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: snapshotName, description: snapshotDesc, vmstate: snapshotVmstate })
+        body: JSON.stringify({ name: snapname, description: snapshotDesc.trim(), vmstate: snapshotVmstate })
       })
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error || `HTTP ${res.status}`)
+      const json = await res.json().catch(() => ({}))
+
+      if (!res.ok || json?.error) {
+        setVmActionError(snapshotCreateErrorMessage(t, json, guestName, res.status))
+        return
       }
 
       setSnapshotDialogOpen(false)
@@ -1391,9 +1403,28 @@ return migratingVmIds.has(`${connId}:${vmid}`)
       // Only the guest's lock moves in the tree, and the live deltas carry it
       // (#125): poll once the task has taken the lock, no full reload.
       setTimeout(() => fetch('/api/v1/inventory/poll', { method: 'POST' }).catch(() => {}), 2000)
-      setSnackbar({ open: true, message: t('inventory.snapshotCreated'), severity: 'success' })
+
+      const upid = json?.data?.upid
+
+      if (typeof upid !== 'string' || !upid.startsWith('UPID:')) {
+        setSnackbar({ open: true, message: t('inventory.snapshotCreated'), severity: 'success' })
+        return
+      }
+
+      // The route answers when the PVE task STARTS: say so, and report the
+      // real outcome when the task ends (as the snapshot tab does).
+      setSnackbar({ open: true, message: t('inventory.snapshotStarted', { name: guestName, snapshot: snapname }), severity: 'info' })
+
+      void waitForPveTask(target.connId, target.node, upid).then(result => {
+        if (result.outcome === 'ok') {
+          setSnackbar({ open: true, message: t('inventory.snapshotCreated'), severity: 'success' })
+        } else if (result.outcome === 'failed') {
+          setVmActionError(`${t('inventory.snapshotCreateFailed', { name: guestName })}: ${result.error || t('errors.addError')}`)
+        }
+        fetch('/api/v1/inventory/poll', { method: 'POST' }).catch(() => {})
+      })
     } catch (e: any) {
-      setVmActionError(`${t('common.error')} (snapshot): ${e?.message || e}`)
+      setVmActionError(`${t('inventory.snapshotCreateFailed', { name: guestName })}: ${e?.message || e}`)
     } finally {
       setCreatingSnapshot(false)
     }
@@ -1518,6 +1549,8 @@ return
             
 return next
           })
+        } else {
+          setSnackbar({ open: true, message: t('inventory.favoriteRemoveFailed', { name: vmName || `VM ${vmid}` }), severity: 'error' })
         }
       } else {
         // Ajouter
@@ -1535,10 +1568,13 @@ return next
 
         if (res.ok) {
           setLocalFavorites(prev => new Set(prev).add(vmKey))
+        } else {
+          setSnackbar({ open: true, message: t('inventory.favoriteAddFailed', { name: vmName || `VM ${vmid}` }), severity: 'error' })
         }
       }
     } catch (e) {
       console.error('Error toggling favorite:', e)
+      setSnackbar({ open: true, message: t(isFav ? 'inventory.favoriteRemoveFailed' : 'inventory.favoriteAddFailed', { name: vmName || `VM ${vmid}` }), severity: 'error' })
     }
   }
 
@@ -1808,10 +1844,10 @@ return next
         setRefreshing(false)
         try {
           const err = JSON.parse((e as any).data || '{}')
-          setError(err.message || 'Connection error')
+          setError(err.message || t('errors.connectionError'))
         } catch {
           if (!gotFirstData) {
-            setError('Failed to load inventory')
+            setError(t('inventory.treeLoadFailed'))
             setLoading(false)
           }
         }

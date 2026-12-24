@@ -12,6 +12,8 @@ import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우�
 import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
+
+import { useToast } from '@/contexts/ToastContext'
 import {
   Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
   Grid, IconButton, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
@@ -48,6 +50,7 @@ const TEXT = {
     pickHint: '연결 시험으로 도구를 불러와 선택. 허용 도구가 없으면 AI 미사용.',
     testOk: (name: string, n: number) => `연결 성공 — ${name} · 도구 ${n}개`, server: 'MCP 서버', testFail: '연결 실패',
     cancel: '취소', save: '저장', err: '오류',
+    deleted: (n: string) => `"${n}" MCP 연동을 삭제했습니다`, deleteFail: (n: string) => `"${n}" MCP 연동을 삭제하지 못했습니다`,
   },
   en: {
     title: 'MCP Integrations',
@@ -66,11 +69,14 @@ const TEXT = {
     pickHint: 'Test the connection to load tools, then pick. With none allowed the AI skips this server.',
     testOk: (name: string, n: number) => `Connected — ${name} · ${n} tool(s)`, server: 'MCP server', testFail: 'Connection failed',
     cancel: 'Cancel', save: 'Save', err: 'Error',
+    deleted: (n: string) => `MCP integration "${n}" deleted`, deleteFail: (n: string) => `Could not delete the MCP integration "${n}"`,
   },
 }
 
 export default function McpTab() {
   const { confirm, confirmDialog } = useConfirm()
+  const toast = useToast()
+  const [removing, setRemoving] = useState('')
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [servers, setServers] = useState<Server[]>([])
   const [loading, setLoading] = useState(true)
@@ -143,8 +149,18 @@ export default function McpTab() {
 
   const remove = async (s: Server) => {
     if (!(await confirm({ message: L.confirmDelete(s.name) }))) return
-    await fetch(`${API}?id=${encodeURIComponent(s.id)}`, { method: 'DELETE' })
-    load()
+    setRemoving(s.id)
+    try {
+      const res = await fetch(`${API}?id=${encodeURIComponent(s.id)}`, { method: 'DELETE' })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j?.error || `${L.err} (${res.status})`)
+      toast.success(L.deleted(s.name))
+    } catch (e: any) {
+      toast.error(`${L.deleteFail(s.name)}: ${e?.message || String(e)}`)
+    } finally {
+      setRemoving('')
+      load()
+    }
   }
 
   const toggleTool = (name: string) => setForm(f => (f ? { ...f, allowedTools: f.allowedTools.includes(name) ? f.allowedTools.filter(x => x !== name) : [...f.allowedTools, name] } : f))
@@ -189,7 +205,7 @@ export default function McpTab() {
                 <TableCell>{s.enabled ? <Chip size='small' color='success' label={L.on} /> : <Chip size='small' label={L.off} />}</TableCell>
                 <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
                   <Tooltip title={L.editTip}><IconButton size='small' onClick={() => open(s)}><i className='ri-edit-line' /></IconButton></Tooltip>
-                  <Tooltip title={L.deleteTip}><IconButton size='small' color='error' onClick={() => remove(s)}><i className='ri-delete-bin-line' /></IconButton></Tooltip>
+                  <Tooltip title={L.deleteTip}><span><IconButton size='small' color='error' disabled={removing === s.id} onClick={() => remove(s)} aria-label={L.deleteTip}><i className='ri-delete-bin-line' /></IconButton></span></Tooltip>
                 </TableCell>
               </TableRow>
             ))}

@@ -98,6 +98,18 @@ describe('CephServiceActionsCell', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('while a start runs every button is disabled and a second click posts nothing', async () => {
+    let resolve: (v: unknown) => void = () => {}
+    fetchMock.mockReturnValueOnce(new Promise(r => { resolve = r }))
+    renderWithProviders(<Cell target={{ ...OSD, running: false }} />)
+    fireEvent.click(button('Start osd.2'))
+    fireEvent.click(button('Start osd.2'))
+    await waitFor(() => expect(button('Start osd.2')).toBeDisabled())
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    resolve(json({ data: { upid: UPID } }))
+    await waitFor(() => expect(button('Start osd.2')).toBeEnabled())
+  })
+
   it('a failed start is a toast, not a dialog', async () => {
     fetchMock.mockResolvedValueOnce(json({ error: 'PVE 500: no such service' }, 500))
     renderWithProviders(<Cell target={{ ...OSD, running: false }} />)

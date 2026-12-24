@@ -1,6 +1,7 @@
 import { pveFetch } from "@/lib/proxmox/client"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { prisma } from "@/lib/db/prisma"
+import { kstDayKey } from "@/lib/i18n/kst"
 import { calculateImprovedPredictions } from "@/app/(dashboard)/infrastructure/resources/algorithms/improvedPrediction"
 import { calculateHealthScoreWithDetails } from "@/app/(dashboard)/infrastructure/resources/algorithms/healthScore"
 import { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"
@@ -23,6 +24,7 @@ import {
 // Key = tenantId:connectionId (or tenantId:all), value = { response JSON, timestamp }
 const overviewCache = new Map<string, { data: any; timestamp: number }>()
 const CACHE_TTL_MS = 60_000 // 60 seconds
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // Charger les paramètres Green depuis la base de données.
 // Resolution order:
@@ -152,8 +154,8 @@ function aggregateRrdByDayPerNode(
   for (const point of rrdData) {
     if (!point.time) continue
     
-    const date = new Date(point.time * 1000)
-    const dayKey = date.toISOString().split('T')[0] // YYYY-MM-DD
+    // KST calendar day (the container runs in UTC; the chart reads in KST)
+    const dayKey = kstDayKey(point.time * 1000) // YYYY-MM-DD
     
     if (!byDay.has(dayKey)) {
       byDay.set(dayKey, { cpu: [], ram: [] })
@@ -599,11 +601,7 @@ return data.nodeCount >= minNodes
   // A year of history: the year RRD Proxmox already returns covers it, and the
   // resources page lets the user narrow the forecast window (90, 180 or 365 days).
   const MAX_DAYS = 365
-  const today = new Date()
-  const cutoffDate = new Date(today)
-
-  cutoffDate.setDate(cutoffDate.getDate() - MAX_DAYS)
-  const cutoffStr = cutoffDate.toISOString().split('T')[0]
+  const cutoffStr = kstDayKey(Date.now() - MAX_DAYS * DAY_MS)
   
   // Filtrer les jours dans la plage de temps
   let recentDays = validDays.filter(day => day >= cutoffStr)
@@ -649,11 +647,13 @@ return data.nodeCount >= minNodes
     lastValidRam = firstData.ram
   }
   
+  // currentDate walks the day keys: UTC midnight of each YYYY-MM-DD, so it is
+  // read and labelled in UTC whatever the process time zone.
   while (currentDate <= lastDay) {
     const dayKey = currentDate.toISOString().split('T')[0]
     const dayData = dataIndex.get(dayKey)
     
-    const label = currentDate.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })
+    const label = currentDate.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
     
     if (dayData) {
       // On a des données pour ce jour
@@ -677,7 +677,7 @@ return data.nodeCount >= minNodes
     })
     
     // Passer au jour suivant
-    currentDate.setDate(currentDate.getDate() + 1)
+    currentDate.setUTCDate(currentDate.getUTCDate() + 1)
   }
   
   
@@ -722,7 +722,7 @@ function scopeScore(kpis: ScopeKpis, trends: ResourceTrend[], thresholds: Resour
 // violation on `date`) means we already saved today's snapshot, swallow it.
 async function saveHealthScoreSnapshot(score: number, cpuPct: number, ramPct: number, storagePct: number, connectionId: string | undefined, tenantId: string) {
   try {
-    const today = new Date().toISOString().split('T')[0]
+    const today = kstDayKey(Date.now())
     const id = `hs_${today}${connectionId ? `_${connectionId}` : ''}_${tenantId}`
     const dateKey = connectionId ? `${today}_${connectionId}` : today
 
@@ -749,9 +749,7 @@ async function saveHealthScoreSnapshot(score: number, cpuPct: number, ramPct: nu
 // Load health score history (F8)
 async function loadHealthScoreHistory(connectionId: string | undefined, tenantId: string): Promise<Array<{ date: string; score: number; cpu: number; ram: number; storage: number }>> {
   try {
-    const cutoff = new Date()
-    cutoff.setDate(cutoff.getDate() - 90)
-    const cutoffStr = cutoff.toISOString().split('T')[0]
+    const cutoffStr = kstDayKey(Date.now() - 90 * DAY_MS)
 
     const rows = await prisma.healthScoreHistory.findMany({
       where: {
@@ -1008,7 +1006,7 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
                   nodeNetOut += netout
                   netPoints++
 
-                  const dayKey = new Date(point.time * 1000).toISOString().split('T')[0]
+                  const dayKey = kstDayKey(point.time * 1000)
                   if (!networkTrendsByDay.has(dayKey)) networkTrendsByDay.set(dayKey, new Map())
                   const dayNodes = networkTrendsByDay.get(dayKey)!
                   if (!dayNodes.has(netNodeKey)) dayNodes.set(netNodeKey, { netin: [], netout: [] })
@@ -1064,7 +1062,7 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
               allStorageValues.push(storagePct)
 
               // Fallback: ajouter la valeur actuelle pour aujourd'hui
-              const today = new Date().toISOString().split('T')[0]
+              const today = kstDayKey(Date.now())
 
               if (!globalStorageByDay.has(today)) {
                 globalStorageByDay.set(today, [])
@@ -1087,8 +1085,7 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
               for (const point of result.value) {
                 if (!point.time) continue
 
-                const date = new Date(point.time * 1000)
-                const dayKey = date.toISOString().split('T')[0]
+                const dayKey = kstDayKey(point.time * 1000)
 
                 // Utiliser total et used du RRD si disponibles
                 const used = Number(point.used ?? 0)
@@ -1325,21 +1322,17 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
     
     // Si on n'a pas assez de données RRD, compléter avec les valeurs actuelles
     if (trends.length === 0) {
-      const today = new Date()
+      const now = Date.now()
 
-      periodEnd = today.toISOString().split('T')[0]
-      const startDate = new Date(today)
-
-      startDate.setDate(startDate.getDate() - 29)
-      periodStart = startDate.toISOString().split('T')[0]
+      periodEnd = kstDayKey(now)
+      periodStart = kstDayKey(now - 29 * DAY_MS)
       
       for (let i = 29; i >= 0; i--) {
-        const date = new Date(today)
+        const d = kstDayKey(now - i * DAY_MS)
 
-        date.setDate(date.getDate() - i)
         trends.push({
-          t: date.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }),
-          d: date.toISOString().split('T')[0],
+          t: new Date(d).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+          d,
           cpu: Math.round(cpuUsedPct * 10) / 10,
           ram: Math.round(ramUsedPct * 10) / 10,
           storage: Math.round(storageUsedPct * 10) / 10,

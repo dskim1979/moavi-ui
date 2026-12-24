@@ -16,6 +16,8 @@ vi.mock('@/hooks/useHardeningChecks', () => {
 vi.mock('@/components/compliance/LoginLockoutsCard', () => ({ default: () => <div data-testid='lockouts-card' /> }))
 vi.mock('@/components/moavi/PeerTlsCard', () => ({ default: () => <div data-testid='peer-tls-card' /> }))
 vi.mock('@/components/moavi/NationalModeCard', () => ({ default: () => null })) // 따로 시험함 (NationalModeCard.test.tsx)
+const tenant = vi.hoisted(() => ({ id: 'default' }))
+vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ currentTenant: { id: tenant.id } }) }))
 
 import SecurityPolicyTab from './SecurityPolicyTab'
 import AccessControlTab from './AccessControlTab'
@@ -78,7 +80,25 @@ describe('Security policy form', () => {
     setup(() => new Response(JSON.stringify({ error: 'refused' }), { status: 400 }))
     type('policy-session_max_concurrent', '2')
     fireEvent.click(screen.getByTestId('policy-save'))
-    expect(await screen.findByText('refused')).toBeInTheDocument()
+    expect(await screen.findByText(/refused/)).toBeInTheDocument()
     expect(screen.getByTestId('policy-changed')).toBeInTheDocument()
+  })
+
+  it('shows a known refusal in words, not the server code (MOAVI)', async () => {
+    setup(() => new Response(JSON.stringify({ error: 'x', code: 'E_AUDIT_RETENTION_TOO_SHORT' }), { status: 400 }))
+    type('policy-session_max_concurrent', '2')
+    fireEvent.click(screen.getByTestId('policy-save'))
+    expect(await screen.findByText(/at least 30/)).toBeInTheDocument()
+  })
+
+  it('in another tenant the policy is read-only: save is off and the reason is shown (MOAVI)', () => {
+    tenant.id = 'tenant-a'
+    try {
+      setup()
+      expect(screen.getByTestId('policy-save')).toBeDisabled()
+      expect(screen.getByTestId('policy-provider-only')).toBeInTheDocument()
+    } finally {
+      tenant.id = 'default'
+    }
   })
 })

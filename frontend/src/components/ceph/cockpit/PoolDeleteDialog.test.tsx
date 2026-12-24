@@ -57,6 +57,22 @@ describe('PoolDeleteDialog', () => {
     expect(toast.success).toHaveBeenCalledWith('Pool vm-pool deleted')
   })
 
+  it('does not offer delete while the storage list is loading or could not be read', () => {
+    const { unmount } = renderWithProviders(<PoolDeleteDialog open connId='c1' pool={EMPTY} storages={[]} storageState='loading' onClose={vi.fn()} onDone={vi.fn()} />)
+    let d = within(screen.getByRole('dialog'))
+    expect(d.getByText('Reading...')).toBeInTheDocument()
+    expect(d.queryByText('None')).toBeNull()
+    expect(d.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    unmount()
+
+    renderWithProviders(<PoolDeleteDialog open connId='c1' pool={EMPTY} storages={[]} storageState='error' onClose={vi.fn()} onDone={vi.fn()} />)
+    d = within(screen.getByRole('dialog'))
+    expect(d.getByTestId('pool-delete-storages-unknown')).toBeInTheDocument()
+    expect(d.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    fireEvent.click(d.getByRole('button', { name: 'Delete' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('keeps the PVE storages when the box is cleared', async () => {
     const d = open(POOL)
     fireEvent.click(d.getByLabelText('Also remove the PVE storages of this pool'))

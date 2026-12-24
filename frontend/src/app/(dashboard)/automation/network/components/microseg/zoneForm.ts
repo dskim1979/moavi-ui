@@ -226,7 +226,7 @@ function validateSide(zoneId: string, cidr: string): string | null {
   return maskedCidr(cidr) ? `${V}.cidrHostBits` : null
 }
 
-function validPorts(spec: string): boolean {
+export function validPorts(spec: string): boolean {
   const port = (s: string) => /^\d{1,5}$/.test(s) && Number(s) >= 1 && Number(s) <= 65535
   return spec.split(',').every(part => {
     const bounds = part.split(':')

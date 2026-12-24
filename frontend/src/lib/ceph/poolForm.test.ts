@@ -65,8 +65,15 @@ describe('parsePoolUpdate', () => {
     const r = parsePoolUpdate({ ...base, size: 2, minSize: 2, crushRule: 'replicated_rule', targetRatio: 0.1 })
     expect(r).toEqual({
       ok: true,
-      params: { size: '2', min_size: '2', pg_autoscale_mode: 'on', crush_rule: 'replicated_rule', target_size_ratio: '0.1' },
+      params: { size: '2', min_size: '2', pg_autoscale_mode: 'on', crush_rule: 'replicated_rule', target_size_ratio: '0.1', target_size: '0' },
     })
+  })
+
+  it('clears the other target, or both on clearTarget, and leaves them alone otherwise', () => {
+    expect(parsePoolUpdate({ ...base, targetSizeGiB: 10 })).toMatchObject({ ok: true, params: { target_size: String(10 * 1024 ** 3), target_size_ratio: '0' } })
+    expect(parsePoolUpdate({ ...base, clearTarget: true })).toMatchObject({ ok: true, params: { target_size: '0', target_size_ratio: '0' } })
+    const plain = parsePoolUpdate(base)
+    expect(plain.ok && 'target_size' in plain.params).toBe(false)
   })
 
   it('applies the same guards as the creation', () => {

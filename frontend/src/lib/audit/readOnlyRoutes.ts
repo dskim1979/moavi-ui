@@ -5,6 +5,7 @@
 // Keys are route directories relative to src/app/api.
 export const READ_ONLY_MUTATION_ROUTES: Readonly<Record<string, string>> = {
   'v1/connections/[id]/nodes/[node]/ceph/osd/[osdid]/ok-to-stop': 'Read-only precheck (ceph osd ok-to-stop), changes nothing',
+  'v1/moavi/ha/enroll': 'Standby server redeems a one-time enrolment code (no session); every attempt, success or refusal, is written with audit() in the route',
   'internal/console/consume': 'One-time console ticket redeemed by the WebSocket proxy; opening the console is audited',
   'internal/shell/consume': 'One-time shell ticket redeemed by the WebSocket proxy; opening the shell is audited',
   'internal/spice/consume': 'One-time SPICE ticket redeemed by the WebSocket proxy; opening the console is audited',
@@ -29,7 +30,6 @@ export const READ_ONLY_MUTATION_ROUTES: Readonly<Record<string, string>> = {
   'v1/connections/[id]/guests/trends': 'Metrics query (POST for a large body)',
   'v1/connections/[id]/nodes/trends': 'Metrics query (POST for a large body)',
   'v1/connections/[id]/rrd/batch': 'Metrics query (POST for a large body)',
-  'v1/cve/[connectionId]': 'Triggers a read-only package vulnerability scan',
   'v1/dashboard/layout': 'Per-user dashboard layout, no infrastructure or security effect',
   'v1/favorites': 'Per-user favourites, no infrastructure or security effect',
   'v1/guest-file-restore/probe': 'Lists the content of a backup, read-only',
@@ -46,7 +46,6 @@ export const READ_ONLY_MUTATION_ROUTES: Readonly<Record<string, string>> = {
   'v1/alerts/sync': 'Background sync of the alerts the dashboard computed',
   'v1/orchestrator/alerts/events': 'Forwards Proxmox events to the orchestrator for analysis',
   'v1/orchestrator/alerts/backup-coverage/check': 'Backup coverage check, read-only',
-  'v1/orchestrator/drs/evaluate': 'Recomputes DRS recommendations, executes nothing',
   'v1/orchestrator/drs/recommendations': 'Recomputes DRS recommendations, executes nothing',
   'v1/orchestrator/host-drains/plan': 'Drain plan preview, read-only',
   'v1/orchestrator/notifications/channels/test': 'Sends a test notification',

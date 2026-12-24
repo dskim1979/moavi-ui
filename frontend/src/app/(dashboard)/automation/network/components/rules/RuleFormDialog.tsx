@@ -11,6 +11,7 @@ import {
 import * as firewallAPI from '@/lib/api/firewall'
 import LogLevelSelect from '@/components/firewall/LogLevelSelect'
 import AliasIpsetAutocomplete, { useAliasIpsetOptions } from './shared/AliasIpsetAutocomplete'
+import { actionForType, checkRuleForm } from './shared/ruleFormCheck'
 
 export interface RuleFormData {
   type: string
@@ -66,6 +67,13 @@ export default function RuleFormDialog({
   const set = (field: keyof RuleFormData, value: string | number) => {
     onRuleChange({ ...rule, [field]: value })
   }
+  // IN/OUT ↔ group: the action means a verdict on one side and a group name on the other, so it is never carried over.
+  const setType = (type: string) => {
+    onRuleChange({ ...rule, type, action: actionForType(type, rule, securityGroups.map(g => g.group)) })
+  }
+  const errors = checkRuleForm(rule)
+  const invalid = Object.keys(errors).length > 0
+  const errorText = (field: keyof typeof errors) => (errors[field] ? t(`networkPage.ruleForm.${errors[field]}`) : undefined)
 
   const autocompleteOptions = useAliasIpsetOptions(aliases, ipsets)
 
@@ -84,7 +92,7 @@ export default function RuleFormDialog({
           <Grid size={{ xs: 12, sm: 4 }}>
             <FormControl fullWidth size="small">
               <InputLabel>{t('firewall.type')}</InputLabel>
-              <Select value={rule.type} label={t('firewall.type')} onChange={(e) => set('type', e.target.value)}>
+              <Select value={rule.type} label={t('firewall.type')} onChange={(e) => setType(e.target.value)}>
                 <MenuItem value="in">IN</MenuItem>
                 <MenuItem value="out">OUT</MenuItem>
                 {showGroupType && <MenuItem value="group">{t('firewall.typeGroup')}</MenuItem>}
@@ -136,6 +144,7 @@ export default function RuleFormDialog({
                   onChange={(v) => set('source', v)}
                   label={t('network.source')}
                   placeholder={mt('IP, CIDR, alias...')}
+                  error={errorText('source')}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
@@ -145,13 +154,14 @@ export default function RuleFormDialog({
                   onChange={(v) => set('dest', v)}
                   label={t('network.destination')}
                   placeholder={mt('IP, CIDR, alias...')}
+                  error={errorText('dest')}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
-                <TextField fullWidth size="small" label={t('network.destPort')} value={rule.dport} onChange={(e) => set('dport', e.target.value)} placeholder="22, 80, 443..." />
+                <TextField fullWidth size="small" label={t('network.destPort')} value={rule.dport} onChange={(e) => set('dport', e.target.value)} placeholder="22, 80, 443..." error={!!errors.dport} helperText={errorText('dport')} />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
-                <TextField fullWidth size="small" label={t('firewall.sourcePort')} value={rule.sport} onChange={(e) => set('sport', e.target.value)} />
+                <TextField fullWidth size="small" label={t('firewall.sourcePort')} value={rule.sport} onChange={(e) => set('sport', e.target.value)} error={!!errors.sport} helperText={errorText('sport')} />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField fullWidth size="small" label={t('firewall.interface')} value={rule.iface} onChange={(e) => set('iface', e.target.value)} placeholder="vmbr0, eth0..." />
@@ -162,13 +172,13 @@ export default function RuleFormDialog({
             </>
           )}
           <Grid size={{ xs: 12 }}>
-            <TextField fullWidth size="small" label={t('network.comment')} value={rule.comment} onChange={(e) => set('comment', e.target.value)} />
+            <TextField fullWidth size="small" label={t('network.comment')} value={rule.comment} onChange={(e) => set('comment', e.target.value)} error={!!errors.comment} helperText={errorText('comment')} />
           </Grid>
         </Grid>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={onSubmit} disabled={submitDisabled} startIcon={<i className={isNew ? 'ri-add-line' : 'ri-check-line'} />}>
+        <Button variant="contained" onClick={onSubmit} disabled={submitDisabled || invalid} startIcon={<i className={isNew ? 'ri-add-line' : 'ri-check-line'} />}>
           {submitLabel ?? (isNew ? t('common.add') : t('common.save'))}
         </Button>
       </DialogActions>

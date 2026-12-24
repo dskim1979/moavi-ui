@@ -887,7 +887,10 @@ export default function InventoryDetails({
     }
   }, [editOptionDialog, editOptionValue, selection])
 
-  const { favorites, toggleFavorite } = useFavorites({ propFavorites, propToggleFavorite })
+  const onFavoriteError = useCallback((adding: boolean, name: string) => {
+    toast.error(t(adding ? 'inventory.favoriteAddFailed' : 'inventory.favoriteRemoveFailed', { name }))
+  }, [toast, t])
+  const { favorites, toggleFavorite } = useFavorites({ propFavorites, propToggleFavorite, onToggleError: onFavoriteError })
 
   // Fetch PVE connections + all their nodes when migration dialog opens
   // Builds a flat list of { connId, connName, isCluster, node, status, ip } for the unified selector
@@ -1006,7 +1009,7 @@ export default function InventoryDetails({
       ? migNodeOptions.filter((o: any) => o.connId === migTargetConn && o.status === 'online').map((o: any) => o.node)
       : [migTargetNode]
     if (nodesToCheck.length === 0) {
-      setVcenterPreflight({ checked: true, ok: false, installing: false, errors: ['No online nodes in the selected cluster'], virtV2vInstalled: false, virtioWinInstalled: false, nbdkitInstalled: false, nbdcopyInstalled: false, guestfsToolsInstalled: false, ovmfInstalled: false, ntfsCompressionPluginInstalled: false, detectedDisks: [], tempStorages: [] })
+      setVcenterPreflight({ checked: true, ok: false, installing: false, errors: [t('inventory.noOnlineNodesInCluster')], virtV2vInstalled: false, virtioWinInstalled: false, nbdkitInstalled: false, nbdcopyInstalled: false, guestfsToolsInstalled: false, ovmfInstalled: false, ntfsCompressionPluginInstalled: false, detectedDisks: [], tempStorages: [] })
       return
     }
     Promise.all(nodesToCheck.map(async (node: string) => {

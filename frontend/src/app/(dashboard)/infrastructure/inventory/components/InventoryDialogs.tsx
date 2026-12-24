@@ -642,6 +642,9 @@ export default function InventoryDialogs(props: InventoryDialogsProps) {
   // automatic unless the operator names one target; the last drain is kept
   // so a partial one can be forced past explicitly.
   const [nodeActionPlacement, setNodeActionPlacement] = useState<'auto' | 'manual'>('auto')
+  // Cloud-Init password field of the option editor: hidden unless asked.
+  const [showOptionSecret, setShowOptionSecret] = useState(false)
+  React.useEffect(() => { setShowOptionSecret(false) }, [editOptionDialog])
   const [nodeActionDrain, setNodeActionDrain] = useState<NodeActionDrain | null>(null)
   // The node of the reboot/shutdown dialog, and its per-host Ceph noout
   // (ui#1164), read when the dialog opens and set before the drain.
@@ -3062,6 +3065,22 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
                 multiline={editOptionDialog.key === 'description'}
                 rows={editOptionDialog.key === 'description' ? 3 : 1}
                 autoFocus
+                type={editOptionDialog.key === 'cipassword' && !showOptionSecret ? 'password' : 'text'}
+                autoComplete={editOptionDialog.key === 'cipassword' ? 'new-password' : undefined}
+                InputProps={editOptionDialog.key === 'cipassword' ? {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        edge="end"
+                        aria-label={showOptionSecret ? t('common.hide') : t('common.show')}
+                        onClick={() => setShowOptionSecret(v => !v)}
+                      >
+                        <i className={showOptionSecret ? 'ri-eye-off-line' : 'ri-eye-line'} style={{ fontSize: 18 }} />
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                } : undefined}
               />
             )}
             {editOptionDialog?.type === 'boolean' && (
@@ -4512,13 +4531,13 @@ return
                         <TextField
                           fullWidth
                           size="small"
-                          label="VHDX Disk Paths"
+                          label={t('inventoryPage.hypervDiskPaths')}
                           value={migDiskPaths}
                           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMigDiskPaths(e.target.value)}
                           multiline
                           rows={3}
                           placeholder={"/mnt/hyperv/vm-disk1.vhdx"}
-                          helperText="One path per line. SMB share will be mounted automatically."
+                          helperText={t('inventoryPage.hypervDiskPathsHelp')}
                           slotProps={{ input: { sx: { fontFamily: '"JetBrains Mono", monospace', fontSize: '0.8rem' } } }}
                         />
                       )}

@@ -6,6 +6,23 @@ import type { CrossClusterMigrateParams } from '@/components/MigrateVmDialog'
 import type { InventorySelection, DetailsPayload } from '../types'
 import type { AllVmItem, HostItem } from '../InventoryTree'
 import { parseVmId, fetchDetails, resolveVmPowerAction } from '../helpers'
+import { vmPowerActionLabel } from '../vmPowerActionLabel'
+
+/**
+ * Title and body of the power confirmation: the title is the menu label the
+ * user clicked (so a clean shutdown and a forced stop never look alike), the
+ * body says what the action does to the guest.
+ */
+export function powerConfirmLabel(t: (key: string, values?: Record<string, any>) => string, action: string): { title: string; message: string } {
+  const bodyKeys: Record<string, string> = {
+    shutdown: 'vmActions.confirmShutdownBody',
+    stop: 'bulkPower.stopWarning',
+    suspend: 'vmActions.confirmSuspendBody',
+    reboot: 'vmActions.confirmRebootBody',
+  }
+
+  return { title: vmPowerActionLabel(t, action), message: bodyKeys[action] ? t(bodyKeys[action]) : '' }
+}
 import { crossClusterMigrate } from '@/lib/migration/crossClusterMigrate'
 import { openTaskViewer } from '@/lib/tasks/taskViewer'
 import { bulkPowerMessage, bulkPowerSeverity, readPerNodePreference, runBulkGuestPower, type BulkPowerAction } from '@/lib/inventory/bulkGuestPower'
@@ -564,14 +581,7 @@ export function useVmActions({
 
     // Actions nécessitant confirmation via dialog MUI
     if (['shutdown', 'stop', 'suspend', 'reboot'].includes(action)) {
-      const actionLabels: Record<string, { title: string; message: string; icon: string }> = {
-        shutdown: { title: t('audit.actions.stop'), message: 'ACPI shutdown', icon: '⏻' },
-        stop: { title: t('audit.actions.stop'), message: t('bulkPower.stopWarning'), icon: '⛔' },
-        suspend: { title: t('audit.actions.suspend'), message: t('audit.actions.suspend'), icon: '⏸️' },
-        reboot: { title: t('audit.actions.restart'), message: 'ACPI reboot', icon: '🔄' },
-      }
-
-      const label = actionLabels[action]
+      const label = powerConfirmLabel(t, action)
 
       setConfirmAction({
         action,
@@ -641,7 +651,7 @@ export function useVmActions({
           } catch (e: any) {
             onVmActionEnd?.(connId, vmid)
             const errorMsg = e?.message || e
-            toast.error(`${t('common.error')} (${action}): ${errorMsg}`)
+            toast.error(`${t('inventory.powerActionFailed', { action: vmPowerActionLabel(t, action), name: data?.title || `VM ${vmid}` })}: ${errorMsg}`)
           } finally {
             setConfirmActionLoading(false)
           }
@@ -711,7 +721,7 @@ export function useVmActions({
     } catch (e: any) {
       onVmActionEnd?.(connId, vmid)
       const errorMsg = e?.message || e
-      toast.error(`${t('common.error')} (${action}): ${errorMsg}`)
+      toast.error(`${t('inventory.powerActionFailed', { action: vmPowerActionLabel(t, action), name: data?.title || `VM ${vmid}` })}: ${errorMsg}`)
     } finally {
       setActionBusy(false)
     }
@@ -751,14 +761,7 @@ export function useVmActions({
 
     // Actions nécessitant confirmation
     if (['shutdown', 'stop', 'suspend', 'reboot'].includes(apiAction)) {
-      const actionLabels: Record<string, { title: string; message: string }> = {
-        shutdown: { title: t('audit.actions.stop'), message: 'ACPI shutdown' },
-        stop: { title: t('audit.actions.stop'), message: t('bulkPower.stopWarning') },
-        suspend: { title: t('audit.actions.suspend'), message: t('audit.actions.suspend') },
-        reboot: { title: t('audit.actions.restart'), message: 'ACPI reboot' },
-      }
-
-      const label = actionLabels[apiAction]
+      const label = powerConfirmLabel(t, apiAction)
 
       setConfirmAction({
         action: apiAction,
@@ -796,7 +799,7 @@ export function useVmActions({
             setConfirmAction(null)
           } catch (e: any) {
             const errorMsg = e?.message || e
-            toast.error(`${t('common.error')} (${apiAction}): ${errorMsg}`)
+            toast.error(`${t('inventory.powerActionFailed', { action: vmPowerActionLabel(t, apiAction), name: vm.name || `VM ${vm.vmid}` })}: ${errorMsg}`)
           } finally {
             setConfirmActionLoading(false)
           }
@@ -833,7 +836,7 @@ export function useVmActions({
       }
     } catch (e: any) {
       const errorMsg = e?.message || e
-      toast.error(`${t('common.error')} (${apiAction}) ${vm.name}: ${errorMsg}`)
+      toast.error(`${t('inventory.powerActionFailed', { action: vmPowerActionLabel(t, apiAction), name: vm.name || `VM ${vm.vmid}` })}: ${errorMsg}`)
     }
   }, [onSelect, t, toast, trackTask, setConfirmAction, setConfirmActionLoading])
 

@@ -208,9 +208,23 @@ const RETRY_CURES = new Set(['TIME_BUDGET', 'PVE_ERROR'])
 
 export const offersDiscard = (code: string | undefined): boolean => !!code && DISCARD_CURES.has(code)
 
-function alertText(error: AlertError, t: ReturnType<typeof useTranslations<'microsegPilot.dfw'>>): string {
+/** The stops with a fixed meaning: their own sentence, never the server's English one. */
+const CODE_TEXT: Record<string, 'codeStalePosition' | 'codeNotOurs' | 'codeManagedRule' | 'codeTimeBudget' | 'codePublishRunning' | 'codeConfirmRequired'> = {
+  STALE_POSITION: 'codeStalePosition',
+  NOT_OURS: 'codeNotOurs',
+  MANAGED_RULE: 'codeManagedRule',
+  TIME_BUDGET: 'codeTimeBudget',
+  PUBLISH_RUNNING: 'codePublishRunning',
+  CONFIRM_REQUIRED: 'codeConfirmRequired',
+}
+
+export function alertText(error: AlertError, t: ReturnType<typeof useTranslations<'microsegPilot.dfw'>>): string {
   if (error.code === 'DIGEST_CONFLICT') return error.kind === 'options.set' ? t('conflictOptions') : t('conflict')
-  if (error.code && RETRY_CURES.has(error.code)) return `${error.message} ${t('publishAgain')}`
+  const fixed = error.code ? CODE_TEXT[error.code] : undefined
+  if (fixed) return error.code && RETRY_CURES.has(error.code) ? `${t(fixed)} ${t('publishAgain')}` : t(fixed)
+  // Proxmox's own reason or a refused draft: a Korean lead-in, then what the server said
+  if (error.code === 'PVE_ERROR') return `${t('codePveError', { reason: error.message })} ${t('publishAgain')}`
+  if (error.code === 'INVALID') return t('codeInvalid', { reason: error.message })
   return error.message
 }
 

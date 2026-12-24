@@ -12,11 +12,25 @@ const snapshotFields = new Set(['backupTime', 'sizeFormatted', 'verified', 'prot
 
 // Pagination counts machines. Expanding one must never consume the remaining
 // page slots or let table sorting detach a restore point from its machine.
-export default function BackupGroupsTable({ backups, pbsId, columns, loading, totalRows, paginationModel, onPaginationModelChange, onSnapshotClick, t }) {
+// With sortModel/onSortModelChange the server sorts every machine before paging
+// (the page keeps the server order); without them only the rows given are sorted.
+export default function BackupGroupsTable({ backups, pbsId, columns, loading, totalRows, paginationModel, onPaginationModelChange, onSnapshotClick, t, sortModel = undefined, onSortModelChange = undefined }) {
   const [expanded, setExpanded] = useState(new Set())
-  const [sort, setSort] = useState({ field: 'vmName', direction: 'asc' })
+  const [localSort, setLocalSort] = useState({ field: 'vmName', direction: 'asc' })
+  const serverSorted = typeof onSortModelChange === 'function'
+  const sort = serverSorted ? (sortModel || { field: 'vmName', direction: 'asc' }) : localSort
+  const setSort = serverSorted ? onSortModelChange : setLocalSort
   const groups = useMemo(() => {
     const result = groupBackupMachines(backups)
+    if (serverSorted) {
+      // Keep the order the server returned (first point of each machine)
+      const order = new Map()
+      backups.forEach((b, i) => {
+        const key = JSON.stringify([b.datastore, b.namespace || '', b.backupType, b.backupId])
+        if (!order.has(key)) order.set(key, i)
+      })
+      return result.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0))
+    }
     const column = columns.find(column => column.field === sort.field)
     const value = group => {
       const row = { ...group.latest, vmName: group.vmName }
@@ -30,7 +44,7 @@ export default function BackupGroupsTable({ backups, pbsId, columns, loading, to
         : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true })
       return (sort.direction === 'asc' ? comparison : -comparison) || a.key.localeCompare(b.key)
     })
-  }, [backups, columns, sort])
+  }, [backups, columns, sort, serverSorted])
   const toggle = key => setExpanded(previous => {
     const next = new Set(previous)
     if (next.has(key)) next.delete(key)

@@ -53,8 +53,9 @@ async function handlePost(
     const data = await response.json()
 
     if (!response.ok) {
+      // MOAVI: the engine's code lets the screen say it in the operator's language
       return NextResponse.json(
-        { error: data.error || `Failed to ${action} rolling update` },
+        { error: data.error || `Failed to ${action} rolling update`, ...(typeof data.code === "string" ? { code: data.code } : {}) },
         { status: response.status }
       )
     }

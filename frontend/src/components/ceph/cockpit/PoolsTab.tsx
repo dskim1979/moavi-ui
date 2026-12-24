@@ -229,6 +229,7 @@ export default function PoolsTab({ conn, inventory, url, ratios, onNavigate }: C
           connId={conn}
           pool={dialog.pool}
           storages={storages?.[dialog.pool.name] ?? []}
+          storageState={storageState}
           onClose={() => setDialog(null)}
           onDone={() => {
             url.set({ item: null })

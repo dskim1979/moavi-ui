@@ -13,7 +13,7 @@ import { setCachedPbsBackups } from "@/lib/cache/pbsBackupCache"
 import { fetchAllPbsBackups, getAllBackups, type CachedBackup } from "@/lib/backups/pbsSnapshots"
 import { withPublicApiGuard, type GuardedRouteContext } from "@/lib/api-tokens/routeGuard"
 
-import { groupBackupMachines } from "@/lib/backups/machineGroups"
+import { groupBackupMachines, sortMachineGroups } from "@/lib/backups/machineGroups"
 
 export const runtime = "nodejs"
 
@@ -195,7 +195,7 @@ async function handler(req: Request, ctx: GuardedRouteContext) {
 
     // Pagination
     const groups = url.searchParams.get('groupBy') === 'machine'
-      ? groupBackupMachines(filteredBackups)
+      ? sortMachineGroups(groupBackupMachines(filteredBackups), url.searchParams.get('sort'), url.searchParams.get('dir'), bindings)
       : null
     const totalItems = groups ? groups.length : filteredBackups.length
     const totalPages = Math.ceil(totalItems / pageSize)

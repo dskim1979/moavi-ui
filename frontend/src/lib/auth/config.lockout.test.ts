@@ -363,6 +363,39 @@ describe("LDAP authorize records why a sign-in was refused", () => {
     warn.mockRestore()
   })
 
+  it("audits a disabled LDAP account as login_failed (MOAVI)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    ;(authenticateLdapDetailed as any).mockResolvedValue({
+      user: { email: "j@d.io", name: "J", avatar: null, dn: "cn=j", groups: [] },
+      failure: null,
+    })
+    ;(prisma.user.findUnique as any).mockResolvedValueOnce({ id: "u2", email: "j@d.io", name: "J", role: "viewer", enabled: false })
+
+    await expect(authorizeOf("ldap")({ username: "jdoe", password: "right" }, REQ)).rejects.toThrow(/^Invalid LDAP credentials$/)
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({
+      action: "login_failed", userEmail: "jdoe", details: { reason: "account_disabled", provider: "ldap" },
+    }))
+    warn.mockRestore()
+  })
+
+  it("audits a wrong second factor on LDAP as login_failed (MOAVI)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    ;(authenticateLdapDetailed as any).mockResolvedValue({
+      user: { email: "j@d.io", name: "J", avatar: null, dn: "cn=j", groups: [] },
+      failure: null,
+    })
+    ;(prisma.user.findUnique as any)
+      .mockResolvedValueOnce({ id: "u2", email: "j@d.io", name: "J", role: "viewer", enabled: true })
+      .mockResolvedValueOnce({ totpEnabled: true })
+    ;(verifyTotpOrRecovery as any).mockResolvedValue(false)
+
+    await expect(authorizeOf("ldap")({ username: "jdoe", password: "right", totpCode: "000000" }, REQ)).rejects.toThrow(/^Invalid LDAP credentials$/)
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({
+      action: "login_failed", userEmail: "jdoe", details: { reason: "invalid_totp", provider: "ldap" },
+    }))
+    warn.mockRestore()
+  })
+
   it("a failing audit does not change the refusal", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const error = vi.spyOn(console, "error").mockImplementation(() => {})

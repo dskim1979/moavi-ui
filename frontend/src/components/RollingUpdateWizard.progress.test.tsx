@@ -76,6 +76,30 @@ describe('RollingUpdateWizard progress monitoring', () => {
     await waitFor(() => expect(approveCalls).toBe(1))
   })
 
+  it('words a coded engine refusal instead of showing its English sentence', async () => {
+    renderMonitor(
+      { ...baseRun, status: 'paused', pending_approval: 'pve2', node_statuses: [{ node_name: 'pve2', status: 'pending', reboot_required: false, did_reboot: false }] },
+      http.post('*/api/v1/orchestrator/rolling-updates/ru-1/approve', () =>
+        HttpResponse.json({ error: 'No node is waiting for an approval', code: 'ROLLING_NO_PENDING_APPROVAL' }, { status: 409 }))
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: /Approve pve2/ }))
+
+    expect(await screen.findByText('No node is waiting for an approval.')).toBeInTheDocument()
+  })
+
+  it('puts a translated lead before an uncoded refusal', async () => {
+    renderMonitor(
+      { ...baseRun, status: 'paused', pending_approval: 'pve2', node_statuses: [{ node_name: 'pve2', status: 'pending', reboot_required: false, did_reboot: false }] },
+      http.post('*/api/v1/orchestrator/rolling-updates/ru-1/approve', () => HttpResponse.json({ error: 'boom' }, { status: 500 }))
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: /Approve pve2/ }))
+
+    expect(await screen.findByText(/boom/)).toBeInTheDocument()
+    expect(screen.queryByText('boom')).not.toBeInTheDocument()
+  })
+
   it('offers resume rather than approval for a paused run without a pending node', async () => {
     renderMonitor({
       ...baseRun,

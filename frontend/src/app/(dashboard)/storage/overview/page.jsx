@@ -330,9 +330,9 @@ return Array.from(types).sort((a, b) => a.localeCompare(b))
 
   // Agrégation pour les KPIs (sur les données filtrées)
   const stats = useMemo(() => {
-    // Stats sur tous les storages (pour info)
-    const allShared = storages.filter(s => s.shared)
-    const allLocal = storages.filter(s => !s.shared)
+    // Partagé / local: same basis as the big number (the filtered list)
+    const allShared = filtered.filter(s => s.shared)
+    const allLocal = filtered.filter(s => !s.shared)
     
     // Stats sur les filtrés
     // MOAVI: some NFS servers report "no limit" as 2^56 bytes (~64 PiB) — leave those out of the capacity
@@ -405,7 +405,7 @@ return (
             <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
               <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.3 }}>{params.row.storage}</Typography>
               <Typography variant='caption' sx={{ color: 'text.secondary', lineHeight: 1.2 }}>
-                {nodeCount} node{nodeCount > 1 ? 's' : ''}
+                {t('storageOverview.nodeCount', { count: nodeCount })}
               </Typography>
             </Box>
           </Box>
@@ -456,7 +456,7 @@ return (
     },
     {
       field: 'content',
-      headerName: t('common.type'),
+      headerName: t('storage.content.title'),
       flex: 0.8,
       minWidth: 150,
       renderCell: params => (
@@ -596,7 +596,7 @@ return (
         <KpiCard
           title={t('storage.usage')}
           value={`${stats.avgUsedPct}%`}
-          subtitle={stats.avgUsedPct >= 75 ? t('common.warning') : 'OK'}
+          subtitle={stats.avgUsedPct >= 75 ? t('common.warning') : t('storageOverview.usageOk')}
           icon='ri-pie-chart-line'
           color={stats.avgUsedPct >= 90 ? '#f44336' : stats.avgUsedPct >= 75 ? '#ff9800' : '#4caf50'}
         />
@@ -864,7 +864,7 @@ return (
                       ) : (
                         <Tooltip title={(selected.allNodes || selected.nodes || []).join(', ')}>
                           <Typography variant='body2' sx={{ fontWeight: 700 }}>
-                            {(selected.allNodes || selected.nodes || []).length} nodes
+                            {t('storageOverview.nodeCount', { count: (selected.allNodes || selected.nodes || []).length })}
                           </Typography>
                         </Tooltip>
                       )}
@@ -915,7 +915,7 @@ return (
                   )}
                   {selected.monhost && (
                     <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography variant='body2' sx={{ color: 'text.secondary' }}>Mon Host</Typography>
+                      <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('storageOverview.monHost')}</Typography>
                       <Typography variant='body2' sx={{ fontWeight: 700, fontFamily: 'monospace', fontSize: 11 }}>
                         {selected.monhost}
                       </Typography>
@@ -928,7 +928,7 @@ return (
 
               {/* Contenu supporté */}
               <Box>
-                <Typography variant='overline' sx={{ color: 'text.secondary' }}>{t('common.type')}</Typography>
+                <Typography variant='overline' sx={{ color: 'text.secondary' }}>{t('storage.content.title')}</Typography>
                 <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 1 }}>
                   {(selected.content || []).length === 0 ? (
                     <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('common.noData')}</Typography>
@@ -1064,7 +1064,13 @@ return (
                     variant='outlined'
                     startIcon={<i className='ri-external-link-line' />}
                     component={Link}
-                    href={`/infrastructure/resources?storage=${selected.storage}`}
+                    // 인벤토리에서 이 스토리지를 바로 선택 (공유는 연결:이름, 로컬은 연결:이름:노드)
+                    href={`/infrastructure/inventory?selectType=storage&selectId=${encodeURIComponent(
+                      selected.shared || !contentNode
+                        ? `${contentConnId}:${selected.storage}`
+                        : `${contentConnId}:${selected.storage}:${contentNode}`
+                    )}`}
+                    disabled={!contentConnId}
                   >
                     {t('common.view')}
                   </Button>

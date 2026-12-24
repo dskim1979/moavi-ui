@@ -198,14 +198,34 @@ describe('POST /api/v1/firewall/aliases/[connectionId]', () => {
   })
 
   it('propagates a non-unavailable orchestrator error as a 500 and never writes to PVE', async () => {
-    orchestrator.post.mockRejectedValue(new Error('Orchestrator 500: alias already exists'))
+    orchestrator.post.mockRejectedValue(new Error('Orchestrator 500: storage locked'))
 
     const { POST } = handlersOf(await import('./route'))
 
     const res = await callRoute(POST, { params: { connectionId: 'conn-1' }, body })
 
     expect(res.status).toBe(500)
-    expect(await readJson<any>(res)).toEqual({ error: 'Orchestrator 500: alias already exists' })
+    expect(await readJson<any>(res)).toEqual({ error: 'Orchestrator 500: storage locked' })
+    expect(createAliasMock).not.toHaveBeenCalled()
+  })
+
+  it('answers a name already taken as a 409 with a code and a Korean message', async () => {
+    orchestrator.post.mockRejectedValue(new Error('Orchestrator 500: alias already exists'))
+
+    const { POST } = handlersOf(await import('./route'))
+    const res = await callRoute(POST, { params: { connectionId: 'conn-1' }, body })
+
+    expect(res.status).toBe(409)
+    expect(await readJson<any>(res)).toMatchObject({ code: 'EXISTS', error: expect.stringMatching(/이미 있습니다/) })
+  })
+
+  it('refuses a CIDR that is not one with a 400 before calling anything', async () => {
+    const { POST } = handlersOf(await import('./route'))
+    const res = await callRoute(POST, { params: { connectionId: 'conn-1' }, body: { ...body, cidr: '10.0.0.300/24' } })
+
+    expect(res.status).toBe(400)
+    expect(await readJson<any>(res)).toMatchObject({ code: 'INVALID_CIDR' })
+    expect(orchestrator.post).not.toHaveBeenCalled()
     expect(createAliasMock).not.toHaveBeenCalled()
   })
 

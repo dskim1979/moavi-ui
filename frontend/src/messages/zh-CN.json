@@ -691,7 +691,8 @@
       "topConsumers": "资源消耗排行",
       "uptimeNodes": "节点运行时间",
       "used": "已使用",
-      "provisioned": "已分配"
+      "provisioned": "已分配",
+      "alertsOk": "正常"
     },
     "noPveCluster": "无 PVE 集群",
     "noGroup": "无分组",
@@ -1300,7 +1301,7 @@
       "cifs": "SMB/CIFS"
     },
     "lxcFeaturesHint": "Proxmox 仅允许 root@pam 账户本身更改容器功能，而 API 令牌永远不被视为 root@pam。在 MOAVI 中只能切换 nesting，且仅限非特权容器。其他功能或特权容器的任何功能，请在 Proxmox Web 界面中更改。",
-    "snapshotNameHelp": "仅限字母、数字、- 和 _",
+    "snapshotNameHelp": "以字母开头；仅限字母、数字、- 和 _（2-40 个字符）",
     "includeRam": "包含 RAM",
     "vmMustBeRunning": "虚拟机必须处于运行状态",
     "haNotEnabled": "高可用未启用",
@@ -1329,10 +1330,10 @@
     "snapshotCreated": "快照创建成功",
     "snapshotDeleted": "快照删除成功",
     "snapshotRestored": "快照恢复成功",
-    "deleteAllSnapshots": "Delete all snapshots",
+    "deleteAllSnapshots": "删除所有快照",
     "deleteAllSnapshotsConfirm": "This will permanently delete all snapshots of {name}!",
-    "deletingSnapshots": "Deleting",
-    "snapshotsAllDeleted": "All snapshots deleted",
+    "deletingSnapshots": "正在删除",
+    "snapshotsAllDeleted": "已删除所有快照",
     "enterMaintenance": "进入维护模式",
     "exitMaintenance": "退出维护模式",
     "confirmEnterMaintenance": "您要将此节点设为维护模式吗？虚拟机将不再自动迁移到此节点。",
@@ -2648,7 +2649,24 @@
     "powerActionSent": "\"{name}\":已请求{action}",
     "powerActionFailed": "\"{name}\":{action}失败",
     "powerActionConfirm": "对 \"{name}\" 执行{action}?",
-    "convertTemplateFailed": "无法将 VM {vmid} 转换为模板"
+    "convertTemplateFailed": "无法将 VM {vmid} 转换为模板",
+    "snapshotNameRequired": "请输入快照名称。",
+    "snapshotNameInvalid": "快照名称不符合规则：以字母开头，仅使用字母、数字、- 和 _（2-40 个字符）。",
+    "snapshotNameReserved": "\"current\" 为 Proxmox 保留名称，不能用作快照名称。",
+    "snapshotQuotaExceeded": "vDC 快照配额已用完。请删除不用的快照或提高配额。",
+    "snapshotCreateFailed": "无法为 \"{name}\" 创建快照",
+    "snapshotStarted": "已开始为 \"{name}\" 创建快照 \"{snapshot}\"，完成后会通知您。",
+    "revertPendingConfirm": "要撤销 \"{name}\" 的 {count} 项待处理更改吗？撤销后无法恢复。",
+    "revertPendingConfirmButton": "撤销",
+    "revertPendingFailed": "无法撤销 \"{name}\" 的待处理更改",
+    "revertPendingDone": "已撤销 \"{name}\" 的待处理更改。",
+    "entityTagForbidden": "您无权更改这些标签。",
+    "entityTagSaveFailed": "无法保存标签",
+    "favoriteAddFailed": "无法将 \"{name}\" 加入收藏。",
+    "favoriteRemoveFailed": "无法将 \"{name}\" 移出收藏。",
+    "treeLoadFailed": "无法加载清单。",
+    "deleteBackupJobFailed": "无法删除备份作业。",
+    "noOnlineNodesInCluster": "所选集群中没有在线节点"
   },
   "inventoryPage": {
     "newTag": "新标签...",
@@ -3118,7 +3136,20 @@
       "testConsole": "控制台",
       "testStop": "停止测试",
       "testBlocksCutover": "请在切换前停止正在运行的测试",
-      "testRowLabel": "测试"
+      "testRowLabel": "测试",
+      "coldSourceChecking": "正在检查 {node} 能否访问下载源磁盘的地址…",
+      "coldSourceOk": "{node} 可以访问下载源磁盘的地址（{endpoints}）。",
+      "coldSourceBlocked": "{node} 无法访问下载源磁盘的 {endpoints}。下载在 Proxmox 节点上进行，而不是在 MOAVI 上：请在 vCenter 一侧（托管 vCenter 则为其允许的 IP）以及途经的每个防火墙中放行该节点的 IP。",
+      "coldSourceUnresolved": "{host}（节点上无法解析该名称）",
+      "coldSourceError": "无法从 {node} 检查下载源磁盘的地址：{error}。迁移会在下载前再次检查。",
+      "coldSourceBatchChecking": "正在检查目标节点能否访问下载源磁盘的地址…",
+      "coldSourceBatchBlocked": "{node} 无法访问下载 {vms} 磁盘的 {endpoints}。下载在 Proxmox 节点上进行，而不是在 MOAVI 上：请在 vCenter 一侧（托管 vCenter 则为其允许的 IP）以及途经的每个防火墙中放行该节点的 IP。",
+      "copyHostedCloudHint": "节点可以访问 vCenter，但无法访问其 ESXi 主机（例如主机无法从外部访问的托管 vCenter）：请使用经由 vCenter 下载的离线迁移。",
+      "warmPrereqCopy": "源网络",
+      "warmPrereqCopyReady": "{address} 的端口 {ports} 可访问",
+      "warmPrereqTitleBlocked": "{node} 无法运行此热迁移",
+      "warmPrereqCopyUnreachable": "节点无法访问：{items}",
+      "warmPrereqCopyProbeFailed": "无法检查：{error}"
     },
     "extDashboard": {
       "hosts": "主机",
@@ -3136,7 +3167,9 @@
       "dataTransferred": "已传输数据",
       "recentMigrations": "最近迁移",
       "vmStatus": "虚拟机状态"
-    }
+    },
+    "hypervDiskPaths": "VHDX 磁盘路径",
+    "hypervDiskPathsHelp": "每行一个路径。SMB 共享会自动挂载。"
   },
   "storage": {
     "title": "存储",
@@ -6023,7 +6056,19 @@
       "unavailable": "无法连接 MOAVI 引擎，许可证未应用。请稍后重试。",
       "forbidden": "您无权应用许可证。",
       "other": "许可证未应用：{detail}"
-    }
+    },
+    "deleteConnectionConfirmNamed": "删除 {type} 连接“{name}”？",
+    "detectCephFound": "已检测到 Ceph",
+    "detectCephNone": "此连接上未发现 Ceph",
+    "detectCephNotFound": "未找到连接",
+    "detectCephFailed": "无法重新检测 Ceph：{error}",
+    "hypervSetup": {
+      "intro": "请在 Hyper-V 服务器上以管理员身份在 PowerShell 中运行以下命令。它们会通过带证书的 HTTPS（5986）开启 WinRM；地址请填写为 https://(服务器名)。",
+      "certNote": "如有机构证书，请使用其指纹（Thumbprint）代替 New-SelfSignedCertificate。自签名证书会在首次连接时核对指纹后固定。",
+      "shareNote": "最后三行共享 VM 磁盘文件夹（与 Windows 语言无关）。请将路径改为您的 VM 文件夹。",
+      "httpTestOnly": "仅供测试：使用 http:// 地址通过 HTTP（5985）连接还需要下面的设置，但这样凭据和命令会以未加密形式在网络上传输。请勿在生产环境中使用。"
+    },
+    "nutanixHelp": "Nutanix Prism Central 的主机名或 IP（端口 9440）。磁盘以镜像导出后用 virt-v2v 转换，并自动注入 virtio 驱动。"
   },
   "green": {
     "score": {
@@ -6348,7 +6393,11 @@
       "replicationFix": "副本修复",
       "drillRun": "恢复演练",
       "aiAction": "助手操作"
-    }
+    },
+    "invalidDate": "无法将时间段识别为日期。请重新输入开始和结束。",
+    "exportFailed": "无法导出审计日志。",
+    "exportAuditFailed": "无法在审计日志中记录此次导出，因此未下载。请稍后重试。",
+    "exportTruncated": "已导出 {total} 条匹配记录中的前 {count} 条。请缩小时间段后分批导出。"
   },
   "security": {
     "title": "安全",
@@ -7595,7 +7644,8 @@
       "failingBackTooltip": "删除此计划前请先取消故障回复。",
       "jobColumn": "复制任务",
       "sharesGuestsWith": "与以下计划共享虚拟机：{plans}",
-      "alsoInPlan": "也在 {plan} 中"
+      "alsoInPlan": "也在 {plan} 中",
+      "deleteBusy": "此计划有操作正在进行，无法删除。请在其完成后重试。"
     },
     "rpoTargetLabel": "RPO 目标",
     "createJob": {
@@ -7802,7 +7852,12 @@
       "completeLocked": "复制已锁定，计划已故障转移——故障回复将恢复原状。",
       "clonesDestroyed": "克隆已销毁，配置已恢复",
       "testActiveConflict": "测试故障转移正在进行。请先执行清理，再启动此操作。",
-      "unavailableRefreshed": "编排器未及时响应。显示的状态已刷新，请在重试前检查。"
+      "unavailableRefreshed": "编排器未及时响应。显示的状态已刷新，请在重试前检查。",
+      "failoverRunning": "此计划的故障转移已在进行中。请在其完成后重试。",
+      "failedOverConflict": "此计划的客户机已故障转移。请先执行故障回切。",
+      "cleanupTestRunning": "测试故障转移仍在进行中。请在完成后清理。",
+      "cleanupAlreadyRunning": "此测试的清理已在进行中。",
+      "failbackRunning": "此计划的故障回切正在进行。请在其完成或取消后重试。"
     },
     "failback": {
       "phase1Title": "反向复制进行中",
@@ -8457,7 +8512,10 @@
     "moveDiskBeforeMigrate": "迁移前将 {disk} 移动到 {storage}",
     "migrateAfterMoveRefused": "磁盘已移动，但下一步被拒绝：{error}",
     "migrateGuestFailed": "{name}：迁移失败：{reason}",
-    "bulkStillRunning": "{count} 个仍在 Proxmox 中运行"
+    "bulkStillRunning": "{count} 个仍在 Proxmox 中运行",
+    "confirmShutdownBody": "向客户机操作系统发送关机信号以正常关机。若客户机操作系统无响应，可能不会关机。",
+    "confirmSuspendBody": "暂停运行并保留内存状态，恢复后从暂停处继续。",
+    "confirmRebootBody": "向客户机操作系统发送重启信号以正常重启。"
   },
   "vmConfig": {
     "title": "VM 配置",
@@ -8867,7 +8925,10 @@
       "gpu_via_my_vdc": "GPU 需通过我的数据中心的 GPU 部分添加。",
       "quota_exhausted": "您的 GPU 配额已无剩余空间（已使用 {used}，共 {count}）。",
       "gpu_check_unavailable": "目前无法核对 GPU 配额，请稍后重试。"
-    }
+    },
+    "storageRequired": "请选择存储。",
+    "maxDevicesReached": "最多可添加 {max} 个 {kind} 设备。",
+    "maxSerialReached": "最多可添加 {max} 个串口。"
   },
   "ldap": {
     "description": "配置 LDAP/Active Directory 身份验证，允许用户使用企业凭据登录。",
@@ -9224,7 +9285,10 @@
     "hostFlagUnsetFailed": "无法在主机 {host} 上取消 \"{flag}\" 标志。",
     "flagWriteForbidden": "您没有执行此操作的权限。",
     "flagWriteInvalidHost": "主机名无效。",
-    "flagManualHint": "请在 PVE 节点上手动运行："
+    "flagManualHint": "请在 PVE 节点上手动运行：",
+    "flagUnsetConfirm": "要取消整个集群的 \"{flag}\" 标志吗？",
+    "hostFlagUnsetConfirm": "要取消主机 {host} 上的 \"{flag}\" 标志吗？",
+    "flagUnsetConfirmButton": "取消"
   },
   "cephNoout": {
     "setOption": "在此节点的 OSD 上设置 Ceph noout（{count}）",
@@ -9291,7 +9355,11 @@
     "monAddressHelp": "可选：Ceph 公共网络上的一个或多个 IP，以逗号分隔。留空则使用节点在该网络上的地址。",
     "monCreateStarted": "任务已启动：正在 {node} 上创建监视器",
     "mgrCreateStarted": "任务已启动：正在 {node} 上创建管理器",
-    "createFailed": "创建失败：{error}"
+    "createFailed": "创建失败：{error}",
+    "error_CONNECTION_NOT_FOUND": "未找到连接。请刷新页面后重试。",
+    "error_NODE_INVALID": "节点名称无效",
+    "error_ACTION_INVALID": "操作必须为启动、停止或重启",
+    "error_SERVICE_INVALID": "服务名称无效：应为 mon.ID、mgr.ID、mds.ID 或 osd.N"
   },
   "storageOverview": {
     "latency": "延迟",
@@ -9302,7 +9370,10 @@
     "readTooltip": "最近一次采集时此存储上客户机磁盘每秒读取的字节数",
     "writeTooltip": "最近一次采集时此存储上客户机磁盘每秒写入的字节数",
     "scope": "范围",
-    "nodes": "节点"
+    "nodes": "节点",
+    "nodeCount": "{count, plural, other {# 个节点}}",
+    "monHost": "监视器主机",
+    "usageOk": "正常"
   },
   "eventsPage": {
     "aFewSecondsAgo": "几秒前",
@@ -10250,7 +10321,27 @@
       "navigation": "{group} 的分页"
     },
     "deleteIpSetEntryConfirm": "从 IP 集 \"{name}\" 中删除 {cidr}？",
-    "deleteIpSetEntryWarning": "此操作无法撤销。{cidr} 将立即从集群防火墙的 IP 集 {name} 中移除。"
+    "deleteIpSetEntryWarning": "此操作无法撤销。{cidr} 将立即从集群防火墙的 IP 集 {name} 中移除。",
+    "ruleForm": {
+      "badAddress": "请输入 IP 地址、CIDR、范围、别名或 IP 集（+名称）",
+      "badPorts": "请按 22、80:85 或 443,8443 的格式输入端口",
+      "portsNeedTcpUdp": "端口仅适用于 TCP 或 UDP",
+      "reservedComment": "以 \"[pc-microseg]\" 开头的备注仅供微分段使用"
+    },
+    "zoneObjectLocked": "由微分段管理。不能在此更改：请在微分段界面更改区域和流量。",
+    "zoneObjectChip": "微分段管理",
+    "zoneMembersLocked": "此区域组的成员由客户机的区域标签决定。不能在此附加或分离：请在微分段界面将客户机分配到区域。",
+    "zoneNameReserved": "以 \"pcz-\" 开头的名称仅供微分段使用",
+    "sgRulesChanged": "组 \"{group}\" 的规则在显示后已在 Proxmox 中更改，因此未做任何更改。列表已重新读取：请检查后重试。",
+    "sgRulesReadFailed": "更改前无法重新读取组规则，因此未做任何更改：{reason}",
+    "sgWriteFailed": "无法更改安全组：{reason}",
+    "deleteSgRuleWarning": "将删除安全组 \"{group}\" 的规则 {rule}。此操作无法撤销。",
+    "anyAddress": "任意",
+    "objectWriteFailed": "无法保存更改：{reason}",
+    "objectNameInvalid": "名称须以字母开头，只能包含字母、数字、- 和 _（最多 64 个字符）",
+    "objectCidrInvalid": "请输入 IP 地址或 CIDR（如 10.0.0.0/24）",
+    "objectEntryInvalid": "请输入 IP 地址、CIDR（如 10.0.0.0/24）或别名",
+    "featureName": "微分段 / 防火墙"
   },
   "deployWizard": {
     "dialogTitle": "集群防火墙部署",
@@ -10467,7 +10558,8 @@
     "title": "关于",
     "subtitle": "MOAVI - 集中式 Proxmox 管理",
     "description": "多集群 Proxmox VE 环境的集中管理解决方案。",
-    "copyright": "© 2025 - 保留所有权利"
+    "copyright": "© 2026 MAKUS SYSTEMS Co., Ltd.",
+    "thirdPartyNotices": "第三方开源声明"
   },
   "updates": {
     "rollingUpdate": "滚动更新",
@@ -10613,7 +10705,7 @@
     "migrationTimeoutHint": "等待每个虚拟机迁移（无论是否由 HA 管理）的最长时间，超时则视为该节点失败。默认 600 秒；虚拟机较大或迁移网络较慢时请调高。",
     "rebootTimeoutHint": "重启后等待节点重新可通过 SSH 和 Proxmox API 访问的最长时间，超时则视为该节点失败。默认 300 秒。",
     "minHealthyNodesHint": "更新一个节点期间必须保持在线且健康的节点数量。默认 1。集群是否保持仲裁会根据 corosync 票数和 QDevice 单独检查。",
-    "shutdownLocalVmsRollingHint": "磁盘位于本地存储的虚拟机无法迁移。开启后，它们会在更新前被正常关闭；MOAVI 不会重新启动它们，只有标记为开机自启的虚拟机会随节点恢复。关闭后，它们会被跳过，如需重启节点，它们无论如何都会被停止。",
+    "shutdownLocalVmsRollingHint": "磁盘位于本地存储的虚拟机无法迁移。启用后，会在更新前正常关机，并在该节点更新完成或更新被中止后由 MOAVI 重新启动。禁用后将跳过它们，如需重启节点，它们仍会被停止。",
     "waitCephHealthyHint": "节点恢复后，在转到下一个节点之前最多等待 5 分钟，直到 Ceph 报告 HEALTH_OK，以免在集群仍在恢复时关闭第二个节点。超时仅记录一条警告。",
     "setCephNoout": "维护期间设置 Ceph noout 标志",
     "abortOnFailure": "失败时中止",
@@ -10757,7 +10849,11 @@
     "guestDiscoveryFailed": "无法列出此节点的虚拟机（{error}），因此无法规划其迁出。请关闭对话框后重试。",
     "stopRollingUpdate": "停止更新",
     "stopRollingUpdateTitle": "停止滚动更新",
-    "stopRollingUpdateConfirm": "要停止集群 \"{cluster}\" 的滚动更新吗？其余节点将不会更新，已更新的节点保持不变。"
+    "stopRollingUpdateConfirm": "要停止集群 \"{cluster}\" 的滚动更新吗？其余节点将不会更新，已更新的节点保持不变。",
+    "rollingAlreadyRunning": "此集群上已有滚动更新正在进行。",
+    "rollingPreflightFailed": "预检未通过，未启动任何操作：{errors}",
+    "rollingActionNotAllowed": "滚动更新当前状态下无法执行此操作。请刷新后再确认。",
+    "rollingNoPendingApproval": "没有等待批准的节点。"
   },
   "replication": {
     "title": "复制",
@@ -11657,7 +11753,9 @@
       "vcpus": "{count} 个 vCPU",
       "disks": "{count, plural, other {# 个磁盘}}",
       "nics": "{count, plural, other {# 个网卡}}"
-    }
+    },
+    "truncated": "仅显示最近 {shown, number} 条记录（共 {total, number} 条）。更早的记录不在列表、活动条和 CSV 中。",
+    "forbidden": "您无权更改变更记录。"
   },
   "tenants": {
     "removeUserConfirm": "将“{name}”从此租户中移除？用户账户不会被删除。",
@@ -14067,7 +14165,22 @@
         "following": "正在等待 Proxmox 任务…",
         "failed": "Proxmox 任务失败：{reason}",
         "failedBare": "Proxmox 任务失败。",
-        "timeout": "Proxmox 任务仍在运行。请在任务中心查看，任务结束后驾驶舱会自动更新。"
+        "timeout": "Proxmox 任务仍在运行。请在任务中心查看，任务结束后驾驶舱会自动更新。",
+        "refused": "请求被拒绝：{reason}",
+        "codes": {
+          "CONNECTION_NOT_FOUND": "未找到连接。请刷新页面后重试。",
+          "NO_ONLINE_NODE": "集群中没有在线节点",
+          "POOL_NAME_INVALID": "池名称：字母、数字、点、短横线和下划线，最多 64 个字符",
+          "POOL_APPLICATION_INVALID": "应用必须为 rbd、cephfs 或 rgw",
+          "POOL_SIZE_INVALID": "大小必须是 1 到 7 之间的整数",
+          "POOL_MIN_SIZE_INVALID": "最小大小必须是 1 到大小之间的整数",
+          "POOL_SINGLE_COPY_UNCONFIRMED": "最小大小 1 允许单副本写入：请明确确认",
+          "POOL_AUTOSCALE_INVALID": "PG 自动扩缩模式必须为 on、warn 或 off",
+          "POOL_RULE_INVALID": "CRUSH 规则名称无效",
+          "POOL_TARGET_BOTH": "请设置目标比例或目标大小，不能同时设置",
+          "POOL_TARGET_RATIO_INVALID": "目标比例必须介于 0 和 1 之间",
+          "POOL_TARGET_SIZE_INVALID": "目标大小必须是整数 GiB"
+        }
       },
       "pool": {
         "create": "创建存储池",
@@ -14110,7 +14223,10 @@
         "deleteConfirm": "输入 {name} 以确认",
         "deleteExternal": "不会检查将此存储池用作外部 RBD 存储的其他集群。",
         "hasGuests": "这些客户机磁盘仍在存储池上：请先迁移或删除它们。",
-        "guestsUnknown": "无法读取这些存储的内容，因此不删除存储池："
+        "guestsUnknown": "无法读取这些存储的内容，因此不删除存储池：",
+        "deleteStoragesLoading": "正在读取...",
+        "deleteStoragesUnknown": "无法读取",
+        "deleteStoragesError": "无法读取使用此池的 PVE 存储，因此现在无法删除该池。请关闭对话框，稍后重试。"
       },
       "osd": {
         "create": "创建 OSD",
@@ -14955,7 +15071,7 @@
     "drifts": {
       "asOf": "截至最近一次完整运行，{time}",
       "asOfNone": "尚无完整运行：首次运行后才会出现偏差。",
-      "empty": "无偏差：Proxmox 与策略一致。",
+      "empty": "无偏差：集群防火墙已开启。此列表只检查集群防火墙；IP 集和安全组的内容会在每次完整运行时按策略恢复。",
       "loading": "正在加载偏差...",
       "ignore": "忽略",
       "restore": "重新显示",
@@ -16375,7 +16491,15 @@
       "engineFlowRule": "引擎规则：作为其流量编辑（菜单或双击）",
       "exceptionRule": "例外：{source} → {destination}（在其区域中编辑）",
       "exceptionRuleRemoved": "例外：{source} → {destination}，待移除（下次应用）",
-      "knownZoneRule": "区域 {zone} 为已知区域：处于观察状态的区域发往它的流量不会被记录"
+      "knownZoneRule": "区域 {zone} 为已知区域：处于观察状态的区域发往它的流量不会被记录",
+      "codeStalePosition": "规则已不在草稿所依据的位置：列表已在 Proxmox 中更改。请放弃此部分的更改后重新进行。",
+      "codeNotOurs": "无法将新规则移到其位置：最上面的规则不是刚创建的规则。请放弃此部分的更改并检查 Proxmox 中的列表。",
+      "codeManagedRule": "微分段管理的规则不能更改，也不能把规则移到它们之间。请放弃此部分的更改。",
+      "codeTimeBudget": "发布在超时前已停止。",
+      "codePublishRunning": "此集群上正在进行另一次发布。结束后请再次发布。",
+      "codeConfirmRequired": "这么多更改需要在发布前确认。请再次点击发布以确认。",
+      "codePveError": "Proxmox 拒绝了更改：{reason}",
+      "codeInvalid": "草稿中的某项更改无效，未发布任何内容：{reason}"
     },
     "discard": {
       "button": "放弃更改",
@@ -17000,5 +17124,33 @@
     "perHostInfo": "对从此源的同一台主机读取的热迁移复制设置上限，无论属于哪个批次，这些复制共享该上限。",
     "perHost": "每台源主机的复制速率上限 (MB/s)",
     "perHostCaption": "留空表示不限。批次或迁移可以设置更低的自有上限：每个复制取两者中较低的值。"
+  },
+  "storageContent": {
+    "types": {
+      "images": "虚拟机磁盘",
+      "rootdir": "容器卷",
+      "iso": "ISO 镜像",
+      "backup": "备份",
+      "snippets": "片段",
+      "vztmpl": "容器模板",
+      "import": "导入"
+    },
+    "deleteConfirm": "确定要删除 <b>{name}</b> 吗？",
+    "size": "大小：{size}",
+    "attachedWarning": "此卷可能已挂载到虚拟机/容器。删除可能导致数据丢失。",
+    "attachedWarningVmid": "此卷可能已挂载到虚拟机/容器（{vmid}）。删除可能导致数据丢失。",
+    "deleting": "正在删除...",
+    "delete": "删除",
+    "uploadTaskLabel": "上传 {name}",
+    "uploadFile": "上传文件",
+    "downloadFromUrl": "从 URL 下载",
+    "downloadStarted": "已在 Proxmox 上开始下载...",
+    "sending": "正在发送到 Proxmox...",
+    "uploading": "正在上传...",
+    "uploadSuccess": "上传成功！",
+    "downloadTaskStarted": "已在 Proxmox 上启动下载任务。下载完成后文件将出现。",
+    "starting": "正在启动...",
+    "upload": "上传",
+    "download": "下载"
   }
 }

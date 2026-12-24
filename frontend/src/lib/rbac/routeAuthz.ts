@@ -34,6 +34,8 @@ const OWN_PREFERENCES = "Self-service: the caller's own preferences, keyed by th
 const EVERY_USER = 'Every signed-in user:'
 
 export const ROUTES_WITHOUT_PERMISSION_CHECK: Readonly<Record<string, string>> = {
+  // MOAVI: 관리 서버 이중화 등록 — 로그인 없이 대기 서버가 부름
+  'v1/moavi/ha/enroll': 'Called by the standby server without a session: one-time enrolment code (hashed), the registered IP must match, 5 wrong tries lock the code',
   // MOAVI: 로그인한 모든 사용자 (세션 확인만)
   'v1/moavi/releases': `${EVERY_USER} the release history of the About dialog (public installer releases)`,
   'v1/moavi/session-policy': `${EVERY_USER} the session timeout the idle logout of the interface applies`,

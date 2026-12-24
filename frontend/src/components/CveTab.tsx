@@ -3,6 +3,7 @@
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
+import { useRBAC } from '@/contexts/RBACContext'
 import { dateStamp, downloadCsv, filenameSlug, timestampCell, toCsv } from '@/lib/export/download'
 import {
   Box,
@@ -86,6 +87,9 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
   const [showNoFix, setShowNoFix] = useState(false)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(20)
+  // MOAVI: 새로 검사하기는 노드 관리 권한(node.manage) — 서버(POST /api/v1/cve)와 같은 기준
+  const { hasPermissionOn } = useRBAC()
+  const canScan = !!connectionId && hasPermissionOn('node.manage', 'connection', connectionId)
 
   const url = node
     ? `/api/v1/cve/${connectionId}?node=${encodeURIComponent(node)}`
@@ -100,7 +104,7 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
         // An empty table used to be shown for a failed scan too, so a
         // connection with no outbound access to the Debian tracker looked
         // exactly like a cluster with nothing to patch.
-        setError(data?.error || `HTTP ${res.status}`)
+        setError(res.status === 403 ? tCommon('permissionDenied') : data?.error || `HTTP ${res.status}`)
         setCves([])
         setNodes([])
         return
@@ -116,7 +120,7 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
       setCves([])
       setNodes([])
     }
-  }, [url])
+  }, [url, tCommon])
 
   useEffect(() => {
     if (!available) {
@@ -265,15 +269,19 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
   }
 
   const scanButton = (
-    <Button
-      variant="outlined"
-      size="small"
-      startIcon={<i className="ri-radar-line" />}
-      onClick={handleScan}
-      disabled={scanning}
-    >
-      {scanning ? t('scanning') : t('scanNow')}
-    </Button>
+    <Tooltip title={canScan ? '' : tCommon('permissionDenied')}>
+      <span>
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<i className="ri-radar-line" />}
+          onClick={handleScan}
+          disabled={scanning || !canScan}
+        >
+          {scanning ? t('scanning') : t('scanNow')}
+        </Button>
+      </span>
+    </Tooltip>
   )
 
   if (error) {

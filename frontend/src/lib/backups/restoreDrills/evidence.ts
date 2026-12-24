@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server'
 
 import { sanitizeFilename } from '@/lib/compliance/report/escapeHtml'
 import { prisma } from '@/lib/db/prisma'
+import { kstDayKey } from '@/lib/i18n/kst'
 import { defaultLocale, locales, type Locale } from '@/i18n/config'
 import { resolveReportBranding } from '@/lib/reporting/reportBranding'
 import { renderPdf } from '@/lib/reporting/weasyprintClient'
@@ -75,7 +76,7 @@ export async function renderDrillEvidencePdf(id: string, locale: string | undefi
   }
 
   const source = evidence.drill.source
-  const name = sanitizeFilename(`restore-drill-${source?.vm_name || source?.backup_id || 'vm'}-${id.slice(0, 8)}-${generatedAt.slice(0, 10)}`)
+  const name = sanitizeFilename(`restore-drill-${source?.vm_name || source?.backup_id || 'vm'}-${id.slice(0, 8)}-${kstDayKey(generatedAt)}`)
   return new NextResponse(new Uint8Array(out.pdf), {
     status: 200,
     headers: {

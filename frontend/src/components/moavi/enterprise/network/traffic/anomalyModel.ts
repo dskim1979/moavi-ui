@@ -128,6 +128,11 @@ export type VmRow = {
   /** 지금 ÷ 평소 (평소가 0 이면 지금이 있으면 Infinity) */
   ratio: number
   level: Level
+  /**
+   * 7일 기록(상위 목록)에 이 VM 이 있나. 없으면 평소를 모름 (상위 N개 밖으로 밀려난 VM 을 평소 0 으로 치면 급증으로 잘못 판정):
+   * 급증·급감 판정에서 빼고 배수는 1
+   */
+  baseKnown: boolean
 }
 
 export function levelOf(now: number, base: number, th: Thresholds = DEFAULT_THRESHOLDS): Level {
@@ -149,11 +154,16 @@ export function vmRows(now: Talker[], week: Talker[], windowS: number, dir: Dire
   for (const id of ids) {
     const n = nowBy.get(id), w = weekBy.get(id)
     const cur = n ? amount(n, dir) : 0
-    const total = w ? amount(w, dir) : cur
+    const info = n ?? w!
+    if (!w) {
+      // 평소 기록이 없는 VM: 판정하지 않음
+      rows.push({ vmid: id, name: info.vm_name || `VM ${id}`, node: info.node || '', connectionId: info.connection_id || '', now: cur, base: 0, ratio: 1, level: 'normal', baseKnown: false })
+      continue
+    }
+    const total = amount(w, dir)
     const base = Math.max(0, total - cur) / restWindows(windowS)
     const ratio = base > 0 ? cur / base : cur > 0 ? Infinity : 1
-    const info = n ?? w!
-    rows.push({ vmid: id, name: info.vm_name || `VM ${id}`, node: info.node || '', connectionId: info.connection_id || '', now: cur, base, ratio, level: levelOf(cur, base, th) })
+    rows.push({ vmid: id, name: info.vm_name || `VM ${id}`, node: info.node || '', connectionId: info.connection_id || '', now: cur, base, ratio, level: levelOf(cur, base, th), baseKnown: true })
   }
   const away = (r: VmRow) => (r.ratio === Infinity ? 1e9 : Math.abs(Math.log((r.ratio || 1e-6))))
   return rows.sort((a, b) => sort === 'volume'

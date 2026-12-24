@@ -85,6 +85,23 @@ const MOAVI_SR_TEXT = {
   },
 }
 
+// MOAVI: engine refusal codes (409) of Site Recovery → message keys
+const SITE_RECOVERY_ERROR_KEYS: Record<string, string> = {
+  FAILOVER_RUNNING: 'siteRecovery.failover.failoverRunning',
+  TEST_ACTIVE: 'siteRecovery.failover.testActiveConflict',
+  PLAN_TEST_ACTIVE: 'siteRecovery.failover.testActiveConflict',
+  PLAN_FAILED_OVER: 'siteRecovery.failover.failedOverConflict',
+  FAILBACK_RUNNING: 'siteRecovery.failover.failbackRunning',
+  PLAN_FAILING_BACK: 'siteRecovery.plans.failingBackTooltip',
+  PLAN_FAILOVER_RUNNING: 'siteRecovery.plans.deleteBusy',
+  TEST_RUNNING: 'siteRecovery.failover.cleanupTestRunning',
+  CLEANUP_RUNNING: 'siteRecovery.failover.cleanupAlreadyRunning',
+}
+
+function siteRecoveryErrorKey(code: unknown): string | null {
+  return typeof code === 'string' ? SITE_RECOVERY_ERROR_KEYS[code] ?? null : null
+}
+
 export default function SiteRecoveryPage() {
   const t = useTranslations()
   const M = MOAVI_SR_TEXT[useLocale() === 'en' ? 'en' : 'ko']
@@ -325,6 +342,9 @@ export default function SiteRecoveryPage() {
   // plans and jobs are refetched so what is on screen is the real state, and
   // the message says so, or the operator retries an action that completed.
   const describeActionError = useCallback(async (data: any, fallback: string): Promise<string> => {
+    // MOAVI: refusals the engine marks with a code, in the operator's language
+    const known = siteRecoveryErrorKey(data?.code)
+    if (known) return t(known)
     const message: string = data?.error || fallback
     if (data?.code !== 'ORCHESTRATOR_UNAVAILABLE') return message
     await Promise.all([mutatePlans(), mutateJobs()])
@@ -378,7 +398,7 @@ export default function SiteRecoveryPage() {
       const response = await fetch(`/api/v1/orchestrator/replication/plans/${id}`, { method: 'DELETE' })
       if (!response.ok) {
         const data = await response.json().catch(() => ({}))
-        setOperationError(response.status === 409 ? t('siteRecovery.failover.testActiveConflict') : await describeActionError(data, response.statusText))
+        setOperationError(response.status === 409 && !siteRecoveryErrorKey(data?.code) ? t('siteRecovery.failover.testActiveConflict') : await describeActionError(data, response.statusText))
         return
       }
       setOperationError(null)
@@ -459,7 +479,8 @@ export default function SiteRecoveryPage() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setFailoverErrorStatus(res.status)
+        // The dialog words any bare 409 as "a test is active": a coded refusal says its own reason
+        setFailoverErrorStatus(siteRecoveryErrorKey(data?.code) ? null : res.status)
         setFailoverError(await describeActionError(data, t('siteRecovery.failover.testConflict')))
         void mutatePlans()
         return
@@ -489,7 +510,7 @@ export default function SiteRecoveryPage() {
       // consequence itself, in the operator's own language.
       // 409 is the exception: a cleanup is already running, and watching that
       // one is exactly the right thing to do.
-      if (!res.ok && res.status !== 409) {
+      if (!res.ok && (res.status !== 409 || data?.code === 'TEST_RUNNING')) {
         setCleanupLoading(false)
         setCleanupResult({ vms_stopped: 0, disks_rolled: 0, jobs_resumed: 0, errors: data?.error ? [await describeActionError(data, data.error)] : [] })
         return

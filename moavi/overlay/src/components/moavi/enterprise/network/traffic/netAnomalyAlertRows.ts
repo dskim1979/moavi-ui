@@ -1,5 +1,5 @@
 // MOAVI 이상 트래픽 알림 — 알림 화면의 행 (서버가 5분마다 판정: lib/moavi/netanomaly/monitor.ts)
-//  확인 = 엔진에 7일 '정상으로 표시' (그동안 다시 알리지 않음) · 삭제 = 목록에서 지움 · 다음 판정에서 안 보이면 저절로 해결
+//  확인 = 엔진에 7일 '정상으로 표시' (그동안 다시 알리지 않음) · 삭제 = 목록에서 감춤 (같은 이상은 24시간 다시 알리지 않음) · 다음 판정에서 안 보이면 저절로 해결
 //  메시지 끝에 차단 권고(막기 권함 · 출처 제한 · 확인 후 판단 · 지켜보기)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/traffic/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -44,7 +44,8 @@ export function useNetAnomalyAlertRows(ko: boolean) {
 const strip = (ids: string[]) => ids.filter(isNetAnomalyAlertId).map(i => i.slice(NET_ALERT_PREFIX.length))
 async function post(action: string, ids: string[]) {
   const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ids: strip(ids) }) })
-  if (!r.ok) throw new Error(String(r.status))
+  // 서버가 준 한국어 설명(예: 엔진에 쓰지 못한 확인)을 그대로 올림
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || String(r.status))
 }
 export const ackNetAnomalyAlerts = (ids: string[]) => post('ack', ids)
 export const deleteNetAnomalyAlerts = (ids: string[]) => post('delete', ids)

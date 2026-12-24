@@ -488,6 +488,10 @@ export async function getAuditLogs(options: {
   ipText?: string
   actionText?: string
   resourceText?: string
+  /** MOAVI: 화면에 보이는 작업 이름(한국어 등)에 맞는 작업 코드 — actionText 와 함께, 둘 중 하나라도 맞으면 */
+  actionCodes?: string[]
+  /** MOAVI: 검색어가 작업 이름에 맞는 작업 코드 — search 와 함께 */
+  searchActions?: string[]
   match?: "all" | "any"
   sort?: string
   order?: string
@@ -509,7 +513,10 @@ export async function getAuditLogs(options: {
   if (options.status) moaviConds.push({ status: options.status })
   if (options.userText) moaviConds.push({ userEmail: { contains: options.userText, mode: "insensitive" } })
   if (options.ipText) moaviConds.push({ ipAddress: { contains: options.ipText } })
-  if (options.actionText) moaviConds.push({ action: { contains: options.actionText, mode: "insensitive" } })
+  if (options.actionText) {
+    const byText: Prisma.AuditLogWhereInput = { action: { contains: options.actionText, mode: "insensitive" } }
+    moaviConds.push(options.actionCodes?.length ? { OR: [byText, { action: { in: options.actionCodes } }] } : byText)
+  }
   if (options.resourceText) moaviConds.push({ OR: [{ resourceName: { contains: options.resourceText, mode: "insensitive" } }, { resourceId: { contains: options.resourceText } }, { resourceType: { contains: options.resourceText } }] })
   const moaviCombined = combineConditions(moaviConds as Record<string, unknown>[], options.match) as Prisma.AuditLogWhereInput | null
   const moaviAnd: Prisma.AuditLogWhereInput[] = moaviCombined ? [moaviCombined] : []
@@ -538,6 +545,7 @@ export async function getAuditLogs(options: {
       { action: like },
       { ipAddress: like },
       { errorMessage: like },
+      ...(options.searchActions?.length ? [{ action: { in: options.searchActions } }] : []),
     ] })
   }
   if (moaviAnd.length) where.AND = moaviAnd

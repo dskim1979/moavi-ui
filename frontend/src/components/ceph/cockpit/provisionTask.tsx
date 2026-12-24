@@ -21,12 +21,21 @@ export function TaskFollowing() {
   )
 }
 
+/** Route refusals the screen words itself (cephCockpit.provision.task.codes.<code>); others get a lead-in before the server text. */
+const KNOWN_CODES = new Set([
+  'CONNECTION_NOT_FOUND', 'NO_ONLINE_NODE',
+  'POOL_NAME_INVALID', 'POOL_APPLICATION_INVALID', 'POOL_SIZE_INVALID', 'POOL_MIN_SIZE_INVALID', 'POOL_SINGLE_COPY_UNCONFIRMED',
+  'POOL_AUTOSCALE_INVALID', 'POOL_RULE_INVALID', 'POOL_TARGET_BOTH', 'POOL_TARGET_RATIO_INVALID', 'POOL_TARGET_SIZE_INVALID',
+])
+
 export function TaskFailureAlert({ failure }: Readonly<{ failure: CephTaskFailure }>) {
   const t = useTranslations('cephCockpit.provision.task')
+  const code = failure.result?.code
   let text: string
   if (failure.timeout) text = t('timeout')
   else if (failure.task) text = failure.message ? t('failed', { reason: failure.message }) : t('failedBare')
-  else text = failure.message
+  else if (code && KNOWN_CODES.has(code)) text = t(`codes.${code}`)
+  else text = t('refused', { reason: failure.message })
   return (
     <Alert severity={failure.timeout ? 'warning' : 'error'} data-testid='task-failure' sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
       {text}

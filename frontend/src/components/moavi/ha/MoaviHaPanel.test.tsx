@@ -31,6 +31,9 @@ describe('MoaviHaPanel', () => {
       events: [], requests: [],
     }))
     expect(screen.getByTestId('moavi-ha-state').textContent).toMatch(/보호 중|Protected/)
+    // 복제 상태는 pg_stat_replication 의 값 그대로가 아니라 글로
+    expect(screen.getByTestId('moavi-ha-panel').textContent).toMatch(/실시간 복제 중|streaming/)
+    expect(screen.getByTestId('moavi-ha-resync')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('moavi-ha-switchover'))
     fireEvent.click(screen.getByTestId('moavi-ha-confirm'))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/moavi/ha', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'switchover' }) })))
@@ -44,6 +47,9 @@ describe('MoaviHaPanel', () => {
     }))
     expect(screen.getByTestId('moavi-ha-state').textContent).toMatch(/대기 서버 없음|No standby/)
     expect((screen.getByTestId('moavi-ha-switchover') as HTMLButtonElement).disabled).toBe(true)
+    // 요청이 대기 서버에 닿지 않으므로 '다시 맞추기' 버튼 대신 대기 서버에서 할 명령
+    expect(screen.queryByTestId('moavi-ha-resync')).toBeNull()
+    expect(screen.getByTestId('moavi-ha-no-standby').textContent).toContain('sudo moavi-ha rejoin')
   })
 
   const agent = { node: 'moavi-01', version: '1.1.0', role: 'single', seenAt: ago(5), alive: true }

@@ -8,7 +8,7 @@ import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { useToast } from '@/contexts/ToastContext'
 import { cephPoolUrl, type CephProvisionResult } from '@/lib/ceph/provisionClient'
 import { useCephTask } from './hooks/useCephTask'
-import type { Pool } from './PoolParts'
+import type { Pool, StorageReadState } from './PoolParts'
 import { FormRow } from './provisionUi'
 import { TaskFailureAlert, TaskFollowing } from './provisionTask'
 
@@ -25,6 +25,8 @@ export interface PoolDeleteDialogProps {
   pool: Pool
   /** The PVE storages of the cluster on this pool. */
   storages: string[]
+  /** Whether that storage list was read: while loading or failed, "no storage" would be a guess, so delete waits. */
+  storageState?: StorageReadState
   onClose: () => void
   onDone: () => void
 }
@@ -36,7 +38,7 @@ function refusedItems(result: CephProvisionResult | undefined): string[] {
   return []
 }
 
-export default function PoolDeleteDialog({ open, connId, pool, storages, onClose, onDone }: Readonly<PoolDeleteDialogProps>) {
+export default function PoolDeleteDialog({ open, connId, pool, storages, storageState = 'ready', onClose, onDone }: Readonly<PoolDeleteDialogProps>) {
   const t = useTranslations('cephCockpit.provision.pool')
   const tc = useTranslations('common')
   const format = useFormatter()
@@ -48,6 +50,7 @@ export default function PoolDeleteDialog({ open, connId, pool, storages, onClose
 
   const holdsData = pool.bytesUsed > 0 || pool.objects > 0
   const confirmed = !holdsData || typed === pool.name
+  const storagesKnown = storageState === 'ready'
   const code = task.failure?.result?.code
   const listed = refusedItems(task.failure?.result)
 
@@ -57,7 +60,7 @@ export default function PoolDeleteDialog({ open, connId, pool, storages, onClose
   }
 
   const submit = async () => {
-    if (!confirmed) return
+    if (!confirmed || !storagesKnown) return
     const outcome = await task.run(cephPoolUrl(connId, pool.name, { removeStorages: removeStorages && storages.length > 0 }), 'DELETE')
     if (outcome.ok !== true) return
     toast.success(t('deleted', { name: pool.name }))
@@ -76,7 +79,9 @@ export default function PoolDeleteDialog({ open, connId, pool, storages, onClose
         </FormRow>
         <FormRow label={t('deleteStorages')}>
           <Typography variant='body2' color={storages.length > 0 ? 'text.primary' : 'text.secondary'} noWrap title={storages.join(', ')}>
-            {storages.length > 0 ? storages.join(', ') : t('deleteNoStorage')}
+            {storages.length > 0
+              ? storages.join(', ')
+              : storageState === 'loading' ? t('deleteStoragesLoading') : storageState === 'error' ? t('deleteStoragesUnknown') : t('deleteNoStorage')}
           </Typography>
         </FormRow>
         {storages.length > 0 && (
@@ -86,6 +91,9 @@ export default function PoolDeleteDialog({ open, connId, pool, storages, onClose
               label={<Typography variant='body2'>{t('deleteRemoveStorages')}</Typography>}
             />
           </FormRow>
+        )}
+        {storageState === 'error' && (
+          <Alert severity='warning' data-testid='pool-delete-storages-unknown'>{t('deleteStoragesError')}</Alert>
         )}
         {holdsData && (
           <FormRow label={t('deleteConfirm', { name: pool.name })} htmlFor={confirmId}>
@@ -111,7 +119,7 @@ export default function PoolDeleteDialog({ open, connId, pool, storages, onClose
         <Button
           variant='contained'
           color='error'
-          disabled={!confirmed || task.busy}
+          disabled={!confirmed || !storagesKnown || task.busy}
           startIcon={task.busy ? <CircularProgress size={16} /> : <i className='ri-delete-bin-line' />}
           onClick={() => void submit()}
         >

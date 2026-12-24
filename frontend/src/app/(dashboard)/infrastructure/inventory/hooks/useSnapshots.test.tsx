@@ -934,12 +934,34 @@ describe('useSnapshots action errors of the VM displayed', () => {
 
     await act(async () => { result.current.setNewSnapshotName('s1') })
     await act(async () => { await result.current.createSnapshot() })
-    expect(result.current.snapshotsError).toBe('name taken')
+    // An unknown server text follows the translated lead-in naming the VM.
+    expect(result.current.snapshotsError).toBe('inventory.snapshotCreateFailed: name taken')
 
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'))
     await act(async () => { await result.current.createSnapshot() })
     expect(result.current.snapshotsError).toBe('network down')
     expect(params.toast.error).toHaveBeenCalledWith('network down')
+  })
+
+  it('createSnapshot translates a known server code (quota) and checks the HTTP status', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'Quota exceeded', code: 'QUOTA_EXCEEDED' }) } as any)
+    const params = makeParams()
+    const { result } = renderHook(() => useSnapshots(params))
+
+    await act(async () => { result.current.setNewSnapshotName('s1') })
+    await act(async () => { await result.current.createSnapshot() })
+    expect(result.current.snapshotsError).toBe('inventory.snapshotQuotaExceeded')
+    expect(params.toast.error).toHaveBeenCalledWith('inventory.snapshotQuotaExceeded')
+  })
+
+  it('createSnapshot does not send a name PVE would refuse', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) } as any)
+    const params = makeParams()
+    const { result } = renderHook(() => useSnapshots(params))
+
+    await act(async () => { result.current.setNewSnapshotName('1abc') })
+    await act(async () => { await result.current.createSnapshot() })
+    expect(fetchSpy).not.toHaveBeenCalledWith(expect.stringContaining('/snapshots'), expect.objectContaining({ method: 'POST' }))
   })
 
   it('deleteSnapshot surfaces a network failure', async () => {

@@ -52,7 +52,7 @@ async function handlePost(req: Request) {
   // enrol token only proves enroll/start was called, and nothing in it says
   // that call re-authenticated.
   if (user.totpEnabled) {
-    const reauthOk = await verifyReauthCredentials(session.user.id, user.password, body)
+    const reauthOk = await verifyReauthCredentials(session.user.id, user.password, body, "2fa_reenroll")
     if (!reauthOk) {
       return NextResponse.json({ error: "Re-authentication failed" }, { status: 401 })
     }

@@ -30,7 +30,7 @@ VMware·Hyper-V·Nutanix·Citrix XenServer 의 VM 을 Proxmox VE 로 옮기고(�
 | 보내는 곳 → 받는 곳 | 포트 | 용도 |
 |---|---|---|
 | MOAVI 서버 → vCenter·ESXi / XenServer | 443/TCP | 원본 조회·작업 |
-| MOAVI 서버 → Hyper-V | 5985/TCP (WinRM) | 원본 조회·작업 |
+| MOAVI 서버 → Hyper-V | 5986/TCP (WinRM HTTPS, 시험용 HTTP 는 5985) | 원본 조회·작업 |
 | MOAVI 서버 → Nutanix Prism | 9440/TCP | 원본 조회·작업 |
 | MOAVI 서버 → Proxmox 노드 | 22/TCP (SSH) | 대상 노드에서 복사·변환 실행 |
 | **Proxmox 노드 → ESXi** | **443·902/TCP** | VMware 디스크 복사 (VDDK·NFC) |

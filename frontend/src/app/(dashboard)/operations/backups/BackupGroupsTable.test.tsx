@@ -48,6 +48,18 @@ describe('BackupGroupsTable', () => {
     expect(onPaginationModelChange).toHaveBeenCalledWith({ page: 1, pageSize: 25 })
   })
 
+  it('with a server sort, keeps the order the API returned and asks the parent for the new sort', () => {
+    const other = { ...older, id: 'z', backupId: '200', vmName: 'zeta' }
+    const onSortModelChange = vi.fn()
+    render(<BackupGroupsTable {...props} backups={[other, newer]} totalRows={60} pbsId='pbs1'
+      sortModel={{ field: 'vmName', direction: 'desc' }} onSortModelChange={onSortModelChange} />)
+    const names = () => screen.getAllByRole('row').slice(1).map(row => row.textContent)
+    expect(names()[0]).toContain('zeta')
+    fireEvent.click(screen.getByText('Name'))
+    expect(onSortModelChange).toHaveBeenCalledWith({ field: 'vmName', direction: 'asc' })
+    expect(names()[0]).toContain('zeta')
+  })
+
   it('leads each machine with the icon of what was backed up', () => {
     const ct = { ...older, id: 'ct', backupId: '101', backupType: 'ct', vmName: 'web-ct' }
     const host = { ...older, id: 'host', backupId: 'pbs-host', backupType: 'host', vmName: 'pbs-host' }

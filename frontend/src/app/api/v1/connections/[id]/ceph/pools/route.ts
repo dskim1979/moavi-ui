@@ -33,7 +33,7 @@ async function handlePost(req: Request, ctx: Ctx) {
     if (gate.ok === false) return gate.response
 
     const parsed = parsePoolCreate(await req.json().catch(() => ({})))
-    if (parsed.ok === false) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    if (parsed.ok === false) return NextResponse.json({ error: parsed.error, code: parsed.code }, { status: 400 })
 
     const node = await onlineCephNode(gate.conn)
     if (!node) return NO_ONLINE_NODE()

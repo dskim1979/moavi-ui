@@ -39,6 +39,10 @@ vi.mock("next-auth", () => ({ getServerSession: () => sessionMock() }))
 vi.mock("@/lib/auth/config", () => ({ authOptions: {} }))
 vi.mock("@/lib/auth/password", () => ({ hashPassword: async () => "hashed" }))
 // MOAVI: 국가용 비밀번호 규칙은 lib/moavi/auth/national.test.ts 에서 시험 — 여기서는 9자 미만만 거절
+// MOAVI: 현재 비밀번호 확인의 횟수 제한은 current-password-throttle.test.ts 에서 — 여기서는 그대로 통과
+vi.mock("@/lib/auth/totpThrottle", () => ({
+  withTotpThrottle: async (_u: string, _c: string, verify: () => Promise<boolean>) => ((await verify()) ? "ok" : "invalid"),
+}))
 vi.mock("@/lib/moavi/auth/national", () => ({
   newPasswordError: async ({ password }: any) => (String(password).length < 9 ? "비밀번호 규칙: 9자 이상" : null),
   rememberCurrentPassword: async () => {},

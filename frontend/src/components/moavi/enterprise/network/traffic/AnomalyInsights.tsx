@@ -39,7 +39,7 @@ const T = {
     exField: 'IP · 대역 · vm:VMID', exHint: '예: 10.0.0.5 · 10.0.0.0/24 · vm:101', exBad: 'IP(10.0.0.5), 대역(10.0.0.0/24) 또는 vm:101 형식으로 넣으세요', exNone: '예외 없음',
     alerts: '알림', alertsOn: '이상을 찾으면 알림 화면·메일로 알리기', window: '판정 기간', w1: '최근 1시간', w6: '6시간', w24: '24시간',
     minLevel: '알릴 단계', lvDanger: '위험만', lvWarn: '위험 · 주의', lvInfo: '참고까지 (급감 · 새 연결 포함)', mail: '메일도 보내기 (하드웨어 감시와 같은 메일 설정)',
-    reset: '기본값', save: '저장', close: '닫기', checkNow: '지금 판정', saved: '저장했습니다', checked: (n: number) => `판정했습니다 — 새 알림 ${n}건`, readOnly: '바꾸려면 자동화 관리 권한이 필요합니다',
+    reset: '기본값', save: '저장', close: '닫기', checkNow: '지금 판정', saved: '저장했습니다', checked: (n: number) => `판정했습니다 — 새 알림 ${n}건`, notJudged: '알림이 꺼져 있거나 라이선스가 없어 판정하지 않았습니다', noneRead: '엔진에서 sFlow 기록을 읽지 못해 판정한 클러스터가 없습니다', checkFail: (why: string) => `판정하지 못했습니다${why ? ` (${why})` : ''}`, readOnly: '바꾸려면 자동화 관리 권한이 필요합니다',
     updated: (by: string, at: string) => `마지막 변경 ${by} · ${at}`,
   },
   en: {
@@ -58,7 +58,7 @@ const T = {
     exField: 'IP · CIDR · vm:VMID', exHint: 'e.g. 10.0.0.5 · 10.0.0.0/24 · vm:101', exBad: 'Use an IP (10.0.0.5), a CIDR (10.0.0.0/24) or vm:101', exNone: 'No exceptions',
     alerts: 'Alerts', alertsOn: 'Alert in the alerts screen and by mail when something is found', window: 'Window', w1: 'Last hour', w6: '6 hours', w24: '24 hours',
     minLevel: 'Alert on', lvDanger: 'danger only', lvWarn: 'danger and warning', lvInfo: 'also info (drops, new links)', mail: 'Also send mail (same mail settings as hardware monitoring)',
-    reset: 'Defaults', save: 'Save', close: 'Close', checkNow: 'Check now', saved: 'Saved', checked: (n: number) => `Checked — ${n} new alerts`, readOnly: 'Changing them needs the automation manage permission',
+    reset: 'Defaults', save: 'Save', close: 'Close', checkNow: 'Check now', saved: 'Saved', checked: (n: number) => `Checked — ${n} new alerts`, notJudged: 'Not checked: alerts are off or there is no license', noneRead: 'No cluster was checked: the sFlow history could not be read from the engine', checkFail: (why: string) => `Could not check${why ? ` (${why})` : ''}`, readOnly: 'Changing them needs the automation manage permission',
     updated: (by: string, at: string) => `last changed by ${by} · ${at}`,
   },
 }
@@ -178,9 +178,12 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
       const r = await fetch('/api/v1/moavi/net-anomaly', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'check' }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j?.error || String(r.status))
-      setMsg({ ok: true, text: L.checked(j.data?.created ?? 0) })
+      // null = 판정하지 않음 (알림 꺼짐 · 라이선스 없음): "새 알림 0건"으로 보이면 안 됨
+      if (!j.data) setMsg({ ok: false, text: L.notJudged })
+      else if (j.data.checked === 0) setMsg({ ok: false, text: L.noneRead })
+      else setMsg({ ok: true, text: L.checked(j.data.created ?? 0) })
     } catch (e: any) {
-      setMsg({ ok: false, text: String(e?.message || e) })
+      setMsg({ ok: false, text: L.checkFail(String(e?.message || e)) })
     } finally {
       setBusy(false)
     }

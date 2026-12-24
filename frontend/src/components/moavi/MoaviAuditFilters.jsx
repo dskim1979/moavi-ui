@@ -10,12 +10,46 @@ import { TextField, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/materi
 
 export const MOAVI_AUDIT_EMPTY = { from: '', to: '', user: '', ip: '', action: '', resource: '', match: 'all' }
 
-/** 검색 조건·정렬을 요청 주소에 붙임 */
-export function moaviAuditParams(params, f, sortModel) {
-  if (f?.from) params.set('startDate', new Date(f.from).toISOString())
-  if (f?.to) params.set('endDate', new Date(f.to).toISOString())
+const validDate = d => !Number.isNaN(d.getTime())
+
+/**
+ * 끝 시각 — 화면은 분까지(초 없음)라 그 분 전체를 넣음 (14:30 이면 14:30:59.999 까지)
+ *  초까지 적었으면 그 초 전체. 읽히지 않는 값이면 null
+ */
+export function moaviAuditEnd(to) {
+  const d = new Date(to)
+  if (!validDate(d)) return null
+  const withSeconds = /T\d{2}:\d{2}:\d{2}/.test(String(to))
+  return new Date(d.getTime() + (withSeconds ? 999 : 59_999))
+}
+
+/**
+ * 화면에 보이는 작업 이름(한국어 등)이 term 을 포함하는 작업 코드 — 서버는 코드(login 등)로 저장하므로 함께 보냄
+ *  actionKeys: { 작업 코드: 번역 키 } (감사 로그 화면의 ACTION_KEYS), t: 번역 함수
+ */
+export function moaviActionCodes(term, t, actionKeys) {
+  const q = String(term || '').trim().toLowerCase()
+  if (!q) return []
+  return Object.entries(actionKeys || {})
+    .filter(([, key]) => String(t(key)).toLowerCase().includes(q))
+    .map(([code]) => code)
+}
+
+/**
+ * 검색 조건·정렬을 요청 주소에 붙임
+ *  actionCodesOf(글자) → 화면에 보이는 작업 이름(한국어 등)이 그 글자를 포함하는 작업 코드 목록 (서버는 코드로 저장)
+ */
+export function moaviAuditParams(params, f, sortModel, actionCodesOf) {
+  const from = f?.from ? new Date(f.from) : null
+  if (from && validDate(from)) params.set('startDate', from.toISOString())
+  const end = f?.to ? moaviAuditEnd(f.to) : null
+  if (end) params.set('endDate', end.toISOString())
   for (const [k, q] of [['user', 'user'], ['ip', 'ip'], ['action', 'actionText'], ['resource', 'resource']]) {
     if (f?.[k]?.trim()) params.set(q, f[k].trim())
+  }
+  if (f?.action?.trim() && actionCodesOf) {
+    const codes = actionCodesOf(f.action.trim())
+    if (codes.length) params.set('actionCodes', codes.join(','))
   }
   if (f?.match === 'any') params.set('match', 'any')
   const s = sortModel?.[0]

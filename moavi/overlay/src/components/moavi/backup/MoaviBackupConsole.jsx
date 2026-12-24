@@ -57,7 +57,14 @@ async function send(url, method, body) {
   })
   const json = await res.json().catch(() => ({}))
 
-  if (!res.ok || json?.error) throw new Error(json?.error || `HTTP ${res.status}`)
+  if (!res.ok || json?.error) {
+    const err = new Error(json?.error || `HTTP ${res.status}`)
+
+    // 알려진 경우는 화면 문구로 (code·대상 목록을 함께 넘김)
+    err.code = json?.code
+    err.body = json
+    throw err
+  }
 
   return json
 }
@@ -171,9 +178,27 @@ function ConsoleFrame({
         ? await send(`${pvePath(job)}?action=run`, 'POST')
         : await send(`${pbsPath(job)}/${pbsRunEndpoint(job.type)}/${encodeURIComponent(job.id)}/run`, 'POST')
 
-      report(json, tx('started'))
+      // 일부 노드만 시작했거나 찾지 못한 VM 이 있으면 성공 대신 경고로 알림
+      const errors = json?.data?.errors || []
+      const unresolved = json?.data?.unresolved || []
+
+      if (!json?.demo && (errors.length > 0 || unresolved.length > 0)) {
+        const parts = []
+
+        if (errors.length > 0) parts.push(tx('runPartial', { nodes: errors.map(x => x.node).join(', ') }))
+        if (unresolved.length > 0) parts.push(tx('runUnresolved', { vmids: unresolved.join(', ') }))
+        toast.warning(parts.join(' '))
+      } else {
+        report(json, tx('started'))
+      }
+
       void reload()
-    } catch (e) { fail(e) } finally { setBusy(false) }
+    } catch (e) {
+      if (e?.code === 'guests_not_on_online_node') toast.error(tx('runNoGuestOnline', { vmids: (e.body?.unresolved || []).join(', ') }))
+      else if (e?.code === 'no_online_node') toast.error(tx('runNoNode'))
+      else if (e?.code === 'run_failed') toast.error(tx('runFailedNodes', { nodes: (e.body?.errors || []).map(x => x.node).join(', ') }))
+      else fail(e)
+    } finally { setBusy(false) }
   }
 
   const handleStop = async () => {

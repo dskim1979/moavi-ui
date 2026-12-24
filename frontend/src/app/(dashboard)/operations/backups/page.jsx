@@ -680,6 +680,8 @@ return () => setPageInfo('', '', '')
 
   // Pagination
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 })
+  // Machine sort of the restore-point table, applied by the API before paging
+  const [groupSort, setGroupSort] = useState({ field: 'vmName', direction: 'asc' })
   const [totalRows, setTotalRows] = useState(0)
 
   // Charger status et datastores (une seule fois)
@@ -740,6 +742,9 @@ return () => setPageInfo('', '', '')
         if (typeFilter !== 'all') params.set('type', typeFilter)
         if (search.trim()) params.set('search', search.trim())
         if (useNoCache) params.set('noCache', '1')
+        // 정렬은 서버가 모든 머신을 놓고 한 뒤 페이지를 나눔 (현재 페이지만 정렬하지 않음)
+        params.set('sort', groupSort.field)
+        params.set('dir', groupSort.direction)
 
         const res = await fetch(
           `/api/v1/pbs/${encodeURIComponent(selectedPbs)}/backups?${params}`,
@@ -770,7 +775,7 @@ return () => setPageInfo('', '', '')
 
     loadBackups()
     return () => controller.abort()
-  }, [selectedPbs, paginationModel, datastoreFilter, namespaceFilter, typeFilter, search, refreshToken])
+  }, [selectedPbs, paginationModel, datastoreFilter, namespaceFilter, typeFilter, search, refreshToken, groupSort])
 
   // Debounce search pour éviter trop de requêtes
   const [searchInput, setSearchInput] = useState('')
@@ -1397,6 +1402,8 @@ return () => clearTimeout(timer)
                 totalRows={totalRows}
                 paginationModel={paginationModel}
                 onPaginationModelChange={setPaginationModel}
+                sortModel={groupSort}
+                onSortModelChange={next => { setGroupSort(next); setPaginationModel(prev => ({ ...prev, page: 0 })) }}
                 t={t}
                 onSnapshotClick={backup => {
                   setSelectedBackup(backup)

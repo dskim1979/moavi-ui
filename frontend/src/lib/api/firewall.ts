@@ -165,8 +165,12 @@ async function fetchAPI<T>(url: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: 'Unknown error' }))
+    // The status and the route's code (EXISTS, INVALID_CIDR, ...) go with the message, for the screen to name the case.
+    const err = new Error(error.error || `HTTP ${response.status}`) as Error & { status?: number; code?: string }
 
-    throw new Error(error.error || `HTTP ${response.status}`)
+    err.status = response.status
+    if (typeof error.code === 'string') err.code = error.code
+    throw err
   }
 
   // A write may answer with an empty body: that is a success, not a parse error.

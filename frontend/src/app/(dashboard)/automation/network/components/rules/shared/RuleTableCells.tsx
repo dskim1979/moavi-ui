@@ -59,12 +59,17 @@ interface RuleLeadingCellsProps extends RuleCellsProps {
    */
   enabled: boolean
   onToggleEnable: () => void
+  /** Why the rule cannot be changed here (a rule of a group micro-segmentation manages); the switch is then off. */
+  locked?: string
+  /** A write of the panel is running: the switch waits for it. */
+  busy?: boolean
 }
 
 /** Drag handle, position, Active switch and direction chip. */
-export function RuleRowLeadingCells({ rule, isGroupRule = false, enabled, onToggleEnable }: RuleLeadingCellsProps) {
+export function RuleRowLeadingCells({ rule, isGroupRule = false, enabled, onToggleEnable, locked, busy = false }: RuleLeadingCellsProps) {
   const theme = useTheme()
-  const { canWrite } = useMicrosegWrite()
+  const write = useMicrosegWrite()
+  const canWrite = write.canWrite && !locked
 
   return (
     <>
@@ -73,8 +78,8 @@ export function RuleRowLeadingCells({ rule, isGroupRule = false, enabled, onTogg
       </TableCell>
       <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, color: 'text.secondary', p: 0.5, width: 35 }}>{rule.pos}</TableCell>
       <TableCell sx={{ p: 0.5, width: 55 }}>
-        <WriteTip>
-          <Switch checked={enabled} onChange={onToggleEnable} size="small" color="success" disabled={!canWrite} />
+        <WriteTip allowed={locked ? false : undefined} hint={locked}>
+          <Switch checked={enabled} onChange={onToggleEnable} size="small" color="success" disabled={!canWrite || busy} />
         </WriteTip>
       </TableCell>
       <TableCell sx={{ p: 0.5, width: 65 }}>
@@ -153,26 +158,31 @@ export function RuleLogCommentCells({ rule }: { rule: firewallAPI.FirewallRule }
 }
 
 /** Trailing edit / delete buttons. */
-export function RuleRowActionsCell({ onEdit, onDelete, logs }: {
+export function RuleRowActionsCell({ onEdit, onDelete, logs, locked, busy = false }: {
   onEdit: () => void
   onDelete: () => void
   /** The rule's terminal icon, opening its firewall log (ui#1114). */
   logs?: { rule: Pick<firewallAPI.FirewallRule, 'type' | 'log'>; onOpen: () => void }
+  /** Why the rule cannot be changed here (a rule of a group micro-segmentation manages): edit and delete are off. */
+  locked?: string
+  /** A write of the panel is running: edit and delete wait for it. */
+  busy?: boolean
 }) {
   const t = useTranslations()
-  const { canWrite } = useMicrosegWrite()
+  const canWrite = useMicrosegWrite().canWrite && !locked
+  const lockTip = locked ? { allowed: false, hint: locked } : {}
 
   return (
     <TableCell sx={{ p: 0.5, width: logs ? 100 : 70 }}>
       <Box sx={{ display: 'flex', gap: 0 }}>
         {logs && <RuleLogsButton rule={logs.rule} onClick={logs.onOpen} />}
-        <WriteTip title={t('networkPage.edit')}>
-          <IconButton size="small" aria-label={t('networkPage.edit')} onClick={onEdit} disabled={!canWrite}>
+        <WriteTip title={t('networkPage.edit')} {...lockTip}>
+          <IconButton size="small" aria-label={t('networkPage.edit')} onClick={onEdit} disabled={!canWrite || busy}>
             <i className="ri-pencil-line" style={{ fontSize: 14 }} />
           </IconButton>
         </WriteTip>
-        <WriteTip title={t('networkPage.delete')}>
-          <IconButton size="small" aria-label={t('networkPage.delete')} color="error" onClick={onDelete} disabled={!canWrite}>
+        <WriteTip title={t('networkPage.delete')} {...lockTip}>
+          <IconButton size="small" aria-label={t('networkPage.delete')} color="error" onClick={onDelete} disabled={!canWrite || busy}>
             <i className="ri-delete-bin-line" style={{ fontSize: 14 }} />
           </IconButton>
         </WriteTip>

@@ -22,3 +22,32 @@ export function groupBackupMachines<T extends {
     a.key.localeCompare(b.key)
   )
 }
+
+// Machine sort for the grouped table: applied to every machine before the page
+// is cut, so a sort header orders the whole list and not only the page shown.
+// Unknown fields keep the default order (name, then id).
+const MACHINE_SORT_FIELDS = new Set(['vmName', 'backupId', 'backupType', 'datastore', 'namespace', 'vdc'])
+
+export function sortMachineGroups<G extends { key: string; vmName: string; latest: Record<string, any> }>(
+  groups: G[],
+  field: string | null,
+  dir: string | null,
+  bindings: Array<{ datastore: string; namespace: string; vdcName: string }> = [],
+): G[] {
+  if (!field || !MACHINE_SORT_FIELDS.has(field)) return groups
+  const vdc = new Map(bindings.map(b => [`${b.datastore}|${b.namespace}`, b.vdcName]))
+  const value = (g: G): unknown => {
+    if (field === 'vmName') return g.vmName
+    if (field === 'vdc') return vdc.get(`${g.latest.datastore}|${g.latest.namespace}`) || ''
+    return g.latest[field]
+  }
+  const sign = dir === 'desc' ? -1 : 1
+  return [...groups].sort((a, b) => {
+    const av = value(a)
+    const bv = value(b)
+    const comparison = typeof av === 'number' && typeof bv === 'number'
+      ? av - bv
+      : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true })
+    return sign * comparison || a.key.localeCompare(b.key)
+  })
+}

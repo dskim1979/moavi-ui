@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { PERMISSIONS } from "@/lib/rbac"
 import { orchestratorHeaders } from "@/lib/orchestrator/headers"
 import { guardProviderInfra } from '@/lib/firewall/providerInfraGuard'
+import { withAudit } from '@/lib/audit/withAudit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -54,7 +55,8 @@ export async function GET(
 }
 
 // POST /api/v1/cve/{connectionId} — force scan (proxy to orchestrator /scan)
-export async function POST(
+// MOAVI: 검사를 새로 돌리는 것은 노드의 패키지를 다시 읽게 하는 실행 작업 — 보기 권한이 아니라 노드 관리 권한(node.manage), 감사 기록(실행)
+async function handlePost(
   request: NextRequest,
   { params }: { params: Promise<{ connectionId: string }> }
 ) {
@@ -63,7 +65,7 @@ export async function POST(
 
     // The CVE posture of the cluster's nodes is the owner's business: an IaaS
     // tenant renting a vDC slice of it gets 404, another tenant too.
-    const denied = await guardProviderInfra(connectionId, PERMISSIONS.NODE_VIEW)
+    const denied = await guardProviderInfra(connectionId, PERMISSIONS.NODE_MANAGE)
     if (denied) return denied
 
     const { searchParams } = new URL(request.url)
@@ -97,3 +99,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withAudit({ category: 'security', action: 'execute', resourceType: 'cve_scan', resourceParam: 'connectionId' }, handlePost)

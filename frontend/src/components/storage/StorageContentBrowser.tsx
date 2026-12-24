@@ -3,6 +3,8 @@
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { useTranslations } from 'next-intl'
+
 import {
   Alert,
   Box,
@@ -63,14 +65,15 @@ type StorageContentBrowserProps = {
 
 // ---------- Content label / icon mapping ----------
 
-const CONTENT_MAP: Record<string, { label: string; icon: string; uploadable: boolean }> = {
-  images:   { label: 'VM Disks',      icon: 'ri-hard-drive-3-line', uploadable: false },
-  rootdir:  { label: 'CT Volumes',    icon: 'ri-archive-line',      uploadable: false },
-  iso:      { label: 'ISO Images',    icon: 'ri-disc-line',         uploadable: true },
-  backup:   { label: 'Backups',       icon: 'ri-shield-check-line', uploadable: false },
-  snippets: { label: 'Snippets',      icon: 'ri-code-s-slash-line', uploadable: true },
-  vztmpl:   { label: 'CT Templates',  icon: 'ri-file-copy-line',    uploadable: true },
-  import:   { label: 'Import',        icon: 'ri-import-line',       uploadable: true },
+// label: storageContent.types.<key> (화면 언어로 표시)
+const CONTENT_MAP: Record<string, { icon: string; uploadable: boolean }> = {
+  images:   { icon: 'ri-hard-drive-3-line', uploadable: false },
+  rootdir:  { icon: 'ri-archive-line',      uploadable: false },
+  iso:      { icon: 'ri-disc-line',         uploadable: true },
+  backup:   { icon: 'ri-shield-check-line', uploadable: false },
+  snippets: { icon: 'ri-code-s-slash-line', uploadable: true },
+  vztmpl:   { icon: 'ri-file-copy-line',    uploadable: true },
+  import:   { icon: 'ri-import-line',       uploadable: true },
 }
 
 // ---------- Single content group ----------
@@ -85,6 +88,7 @@ function ContentGroupCard({ group, connId, node, storage, canDelete, onDeleted, 
   onUploadClick?: () => void
   onDownloadTemplate?: () => void
 }) {
+  const t = useTranslations('storageContent')
   const [search, setSearch] = useState('')
   const [sortDir, setSortDir] = useState<'asc' | 'desc' | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ContentItem | null>(null)
@@ -266,20 +270,19 @@ function ContentGroupCard({ group, connId, node, storage, canDelete, onDeleted, 
         <DialogTitle sx={{ fontWeight: 800 }}><MT>Delete file</MT></DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to delete{' '}
-            <strong style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-              {deleteTarget ? getFileName(deleteTarget.volid) : ''}
-            </strong>{' '}
-            ?
+            {t.rich('deleteConfirm', {
+              name: deleteTarget ? getFileName(deleteTarget.volid) : '',
+              b: chunks => <strong style={{ fontFamily: 'JetBrains Mono, monospace' }}>{chunks}</strong>,
+            })}
           </DialogContentText>
           {!!deleteTarget?.size && (
             <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1, display: 'block' }}>
-              Size: {formatBytes(deleteTarget.size)}
+              {t('size', { size: formatBytes(deleteTarget.size) })}
             </Typography>
           )}
           {isAttachedType && (
             <Alert severity="warning" sx={{ mt: 2 }}>
-              This volume may be attached to a VM/CT{deleteTarget?.vmid ? ` (${deleteTarget.vmid})` : ''}. Deleting it could cause data loss.
+              {deleteTarget?.vmid ? t('attachedWarningVmid', { vmid: String(deleteTarget.vmid) }) : t('attachedWarning')}
             </Alert>
           )}
           {deleteError && (
@@ -291,7 +294,7 @@ function ContentGroupCard({ group, connId, node, storage, canDelete, onDeleted, 
           <Button onClick={handleDelete} color="error" variant="contained" disabled={deleting}
             startIcon={deleting ? <CircularProgress size={16} /> : <i className="ri-delete-bin-line" />}
           >
-            {deleting ? 'Deleting...' : 'Delete'}
+            {deleting ? t('deleting') : t('delete')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -313,6 +316,7 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
   initialContentType?: string
   onUploaded: () => void
 }) {
+  const t = useTranslations('storageContent')
   const { addTask, updateTask, registerOnRestore, unregisterOnRestore, registerOnCancel, unregisterOnCancel } = useProxCenterTasks()
   const [mode, setMode] = useState<'file' | 'url'>('file')
   // The node fetches the URL itself: a vDC tenant may not have it download
@@ -395,7 +399,7 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
       addTask({
         id: uploadId,
         type: 'upload',
-        label: `Upload ${file.name}`,
+        label: t('uploadTaskLabel', { name: file.name }),
         detail: `${formatBytes(file.size)} → ${storage} (${node})`,
         progress: 0,
         status: 'running',
@@ -529,7 +533,7 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
     <Dialog open={open && !minimized} onClose={() => uploading ? handleMinimize() : onClose()} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className={mode === 'file' ? 'ri-upload-2-line' : 'ri-links-line'} style={{ fontSize: 22 }} />
-        {mode === 'file' ? 'Upload file' : 'Download from URL'}
+        {mode === 'file' ? t('uploadFile') : t('downloadFromUrl')}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2.5} sx={{ mt: 1 }}>
@@ -544,11 +548,11 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
           >
             <ToggleButton value="file" sx={{ textTransform: 'none', fontWeight: 600, gap: 0.75 }}>
               <i className="ri-upload-2-line" style={{ fontSize: 16 }} />{' '}
-              Upload file
+              {t('uploadFile')}
             </ToggleButton>
             <ToggleButton value="url" sx={{ textTransform: 'none', fontWeight: 600, gap: 0.75 }}>
               <i className="ri-links-line" style={{ fontSize: 16 }} />{' '}
-              Download from URL
+              {t('downloadFromUrl')}
             </ToggleButton>
           </ToggleButtonGroup>}
 
@@ -561,7 +565,7 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
               {uploadableTypes.map(ct => (
                 <Chip
                   key={ct}
-                  label={CONTENT_MAP[ct]?.label || ct}
+                  label={CONTENT_MAP[ct] ? t(`types.${ct}`) : ct}
                   icon={<i className={CONTENT_MAP[ct]?.icon || 'ri-file-line'} style={{ fontSize: 16 }} />}
                   onClick={() => { setContentType(ct); setFile(null) }}
                   variant={contentType === ct ? 'filled' : 'outlined'}
@@ -644,10 +648,10 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                 <Typography variant="caption" sx={{ fontWeight: 600 }}>
                   {mode === 'url'
-                    ? 'Download started on Proxmox...'
+                    ? t('downloadStarted')
                     : phase === 'transferring'
-                      ? 'Sending to Proxmox...'
-                      : 'Uploading...'}
+                      ? t('sending')
+                      : t('uploading')}
                 </Typography>
                 {mode === 'file' && phase === 'uploading' && (
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>{progress}%</Typography>
@@ -684,7 +688,7 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
           {/* Success */}
           {success && (
             <Alert severity="success">
-              {mode === 'file' ? 'Upload successful!' : 'Download task started on Proxmox. The file will appear once the download completes.'}
+              {mode === 'file' ? t('uploadSuccess') : t('downloadTaskStarted')}
             </Alert>
           )}
 
@@ -714,10 +718,10 @@ export function UploadDialog({ open, onClose, onOpen, connId, node, storage, con
           {uploading
             ? (mode === 'file'
               ? (phase === 'transferring'
-                ? `Sending to Proxmox...${transferProgress > 0 ? ` ${transferProgress}%` : ''}`
-                : `Uploading... ${progress}%`)
-              : 'Starting...')
-            : (mode === 'file' ? 'Upload' : 'Download')
+                ? `${t('sending')}${transferProgress > 0 ? ` ${transferProgress}%` : ''}`
+                : `${t('uploading')} ${progress}%`)
+              : t('starting'))
+            : (mode === 'file' ? t('upload') : t('download'))
           }
         </Button>
       </DialogActions>
@@ -736,6 +740,7 @@ export default function StorageContentBrowser({
   onDelete,
   readOnly = false,
 }: StorageContentBrowserProps) {
+  const t = useTranslations('storageContent')
   const [items, setItems] = useState<ContentItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -790,8 +795,8 @@ export default function StorageContentBrowser({
     for (const item of items) {
       const ct = item.content || 'other'
       if (!g[ct]) {
-        const cfg = CONTENT_MAP[ct] || { label: ct, icon: 'ri-file-line', uploadable: false }
-        g[ct] = { label: cfg.label, icon: cfg.icon, contentType: ct, items: [] }
+        const cfg = CONTENT_MAP[ct] || { icon: 'ri-file-line', uploadable: false }
+        g[ct] = { label: CONTENT_MAP[ct] ? t(`types.${ct}`) : ct, icon: cfg.icon, contentType: ct, items: [] }
       }
       g[ct].items.push(item)
     }
@@ -800,7 +805,7 @@ export default function StorageContentBrowser({
       group.items.sort((a, b) => (b.ctime || 0) - (a.ctime || 0))
     }
     return g
-  }, [items])
+  }, [items, t])
 
   const handleDeleted = () => {
     void loadContent()

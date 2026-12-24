@@ -3,10 +3,12 @@
 // The evidence of a drill as an auditor reads it: an HTML page rendered to
 // PDF by the WeasyPrint sidecar. Built from the orchestrator's evidence
 // record, which already carries no guest config and a masked log. Every
-// value is escaped; timestamps are printed in UTC so the report reads the
-// same wherever it is opened.
+// value is escaped; timestamps are printed in KST, marked "KST", like the
+// screens and the engine's reports (reports/html.ts), whatever the language:
+// the server runs in UTC, the reader in Korea.
 
 import { escapeHtml } from '@/lib/compliance/report/escapeHtml'
+import { kstDateTime } from '@/lib/i18n/kst'
 import type { ReportBranding } from '@/lib/reporting/reportBranding'
 
 import { cleanupBadge, drillOrigin, formatDuration, resultChip, secondsBetween, stageLabelKey, stepLabelKey } from './display'
@@ -33,12 +35,12 @@ export interface EvidenceMeta {
   branding: ReportBranding
 }
 
-/** "2026-10-18 19:01:00 UTC", or "-" for an empty or invalid value. */
-export function utc(value: string | null | undefined): string {
+/** "2026-10-19 04:01:00 KST", or "-" for an empty or invalid value. */
+export function kst(value: string | null | undefined): string {
   if (!value) return '-'
   const ms = Date.parse(value)
   if (Number.isNaN(ms) || ms <= 0) return '-'
-  return `${new Date(ms).toISOString().slice(0, 19).replace('T', ' ')} UTC`
+  return kstDateTime(ms, true)
 }
 
 const STAGE_TONE: Record<DrillStageStatus, string> = {
@@ -81,7 +83,7 @@ function screenshotSection(evidence: DrillEvidence, t: Translate): string {
   const shot = evidence.screenshot
   const title = `<h2>${escapeHtml(t(`${P}.screenshot.title`))}</h2>`
   if (shot && typeof shot.png_base64 === 'string' && BASE64_RE.test(shot.png_base64)) {
-    const capturedAt = t(`${P}.screenshot.capturedAt`, { time: utc(shot.captured_at || drill.screenshot_at) })
+    const capturedAt = t(`${P}.screenshot.capturedAt`, { time: kst(shot.captured_at || drill.screenshot_at) })
     return `${title}
 <figure class="shot"><img src="data:image/png;base64,${shot.png_base64}" alt="${escapeHtml(t(`${P}.screenshot.title`))}">
 <figcaption>${escapeHtml(capturedAt)}. ${escapeHtml(t(`${P}.screenshot.caption`))}</figcaption></figure>`
@@ -112,7 +114,7 @@ export function drillEvidenceHtml(evidence: DrillEvidence, meta: EvidenceMeta, t
 
   const summary = [
     row(t(`${P}.pdf.sourceVm`), sourceName),
-    row(t(`${P}.pdf.backupTime`), utc(src.backup_time)),
+    row(t(`${P}.pdf.backupTime`), kst(src.backup_time)),
     row(t(`${P}.pdf.datastore`), `${src.pbs_name || src.pbs_id || '-'} / ${src.datastore || '-'}`),
     row(t(`${P}.pdf.namespace`), src.namespace || '/'),
     row(t(`${P}.detail.archive`), src.archive || '-'),
@@ -121,10 +123,10 @@ export function drillEvidenceHtml(evidence: DrillEvidence, meta: EvidenceMeta, t
     row(t(`${P}.network`), networkLabel(drill, t)),
     row(t(`${P}.detail.requestedBy`), drill.requested_by || '-'),
     row(t(`${P}.origin`), drillOrigin(drill) ?? t(`${P}.originManual`)),
-    row(t(`${P}.detail.created`), utc(drill.created_at)),
-    row(t(`${P}.pdf.started`), utc(drill.started_at)),
-    row(t(`${P}.detail.finished`), utc(drill.finished_at)),
-    row(t(`${P}.detail.cleaned`), drill.cleaned_at ? utc(drill.cleaned_at) : (cleanup ? t(cleanup.key) : '-')),
+    row(t(`${P}.detail.created`), kst(drill.created_at)),
+    row(t(`${P}.pdf.started`), kst(drill.started_at)),
+    row(t(`${P}.detail.finished`), kst(drill.finished_at)),
+    row(t(`${P}.detail.cleaned`), drill.cleaned_at ? kst(drill.cleaned_at) : (cleanup ? t(cleanup.key) : '-')),
   ].join('')
 
   const stages = (drill.stages ?? []).map(stage => {
@@ -139,7 +141,7 @@ export function drillEvidenceHtml(evidence: DrillEvidence, meta: EvidenceMeta, t
   }).join('')
 
   const events = (evidence.events ?? []).map(e => `<tr>
-      <td class="nowrap">${escapeHtml(utc(e.ts))}</td>
+      <td class="nowrap">${escapeHtml(kst(e.ts))}</td>
       <td><span class="level ${escapeHtml(e.level)}">${escapeHtml(e.level)}</span></td>
       <td>${escapeHtml(e.stage ? `[${t(stageLabelKey(e.stage))}] ` : '')}${escapeHtml(e.message)}</td>
     </tr>`).join('')
@@ -195,7 +197,7 @@ export function drillEvidenceHtml(evidence: DrillEvidence, meta: EvidenceMeta, t
 </style></head>
 <body>
 <header>${logo}<div><h1>${escapeHtml(t(`${P}.pdf.title`))}</h1>
-<div class="sub">${escapeHtml(sourceName)} · ${escapeHtml(utc(src.backup_time))}</div></div></header>
+<div class="sub">${escapeHtml(sourceName)} · ${escapeHtml(kst(src.backup_time))}</div></div></header>
 
 <div class="verdict">${escapeHtml(t(`${P}.pdf.verdict`))}
   <span class="badge ${verdictTone}">${escapeHtml(verdictLabel)}</span>
@@ -216,7 +218,7 @@ ${unverified}${error}${cleanupError}
 <h2>${escapeHtml(t(`${P}.pbsVerification`))}</h2>
 <table class="kv">
   ${row(t(`${P}.pbsVerification`), t(`${P}.verify.${verifyState}`))}
-  ${row(t(`${P}.pdf.verifiedAt`), utc(src.verified_at))}
+  ${row(t(`${P}.pdf.verifiedAt`), kst(src.verified_at))}
 </table>
 <p class="note">${escapeHtml(t(`${P}.pdf.verificationNote`))}</p>
 ${screenshotSection(evidence, t)}
@@ -230,6 +232,6 @@ ${events
 <p class="note">${escapeHtml(t(`${P}.pdf.logNote`, { node: drill.node, status: evidence.restore_task?.exit_status || '-' }))}</p>
 ${log}
 
-<footer>${escapeHtml(t(`${P}.pdf.footer`, { app: appName, date: utc(meta.generatedAt), id: drill.id }))}</footer>
+<footer>${escapeHtml(t(`${P}.pdf.footer`, { app: appName, date: kst(meta.generatedAt), id: drill.id }))}</footer>
 </body></html>`
 }

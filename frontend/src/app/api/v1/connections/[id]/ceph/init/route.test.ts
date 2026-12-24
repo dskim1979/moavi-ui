@@ -54,7 +54,7 @@ describe('POST /api/v1/connections/[id]/ceph/init', () => {
     })
     const res = await callRoute(POST, { params: { id: 'c1' }, method: 'POST', body })
     expect(res.status).toBe(500)
-    expect(await readJson(res)).toEqual({ error: 'Ceph Nautilus required - please run pveceph install' })
+    expect(await readJson(res)).toEqual({ error: 'Ceph Nautilus required - please run pveceph install', code: 'PVE_ERROR' })
     expect(update).not.toHaveBeenCalled()
   })
 

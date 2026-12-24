@@ -48,7 +48,7 @@ MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V,
 |---|---|---|---|
 | VMware vCenter | vCenter 이름 또는 IP | 443/TCP | `administrator@vsphere.local` |
 | VMware ESXi 단독 | ESXi 호스트 이름 또는 IP | 443/TCP | `root` |
-| Hyper-V | Hyper-V 서버 이름 또는 IP | 5985/TCP (WinRM) | `Administrator` |
+| Hyper-V | `https://` + Hyper-V 서버 이름 또는 IP | 5986/TCP (WinRM HTTPS) — 시험용 HTTP 는 5985 | `Administrator` |
 | Nutanix AHV | Prism 이름 또는 IP (포트를 안 쓰면 9440 을 붙임) | 9440/TCP | `admin` |
 | XenServer | 풀 마스터 주소 (HTTPS) | 443/TCP | `root` |
 
@@ -58,7 +58,10 @@ MOAVI 는 Proxmox VE 말고도 VMware vSphere(vCenter·ESXi), Microsoft Hyper-V,
 - 전원·스냅샷·복제 작업을 하려면 그 계정에 해당 작업 권한이 있어야 합니다. 권한이 없으면 "이 연결에 등록된 VMware 계정에 이 작업 권한이 없습니다" 같은 오류가 납니다.
 - Proxmox 로 이관까지 하려면 이관에 필요한 권한도 있어야 합니다. 기본 관리자 계정을 쓰면 가장 간단합니다.
 
-Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM 원격 관리를 켜야 합니다. 등록 창에 실행할 명령(WinRM 켜기, Basic 인증 허용, VM 디스크 폴더 SMB 공유)이 나오니 그대로 복사해 실행합니다.
+Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM 원격 관리를 켜야 합니다. 등록 창에 실행할 명령(WinRM 켜기, 인증서를 붙인 HTTPS(5986) 수신기, Basic 인증 허용, 방화벽 5986 열기, VM 디스크 폴더 SMB 공유)이 나오니 그대로 복사해 실행하고, 주소는 `https://<서버 이름>` 으로 넣습니다. 기관 인증서가 있으면 자체 서명 인증서 대신 그 인증서를 씁니다. 자체 서명 인증서는 처음 연결할 때 지문을 확인해 고정합니다.
+
+!!! warning "HTTP(5985)는 시험용으로만"
+    주소를 `http://` 로 넣으면 WinRM 을 암호화하지 않고 연결하므로 Hyper-V 서버에서 `AllowUnencrypted` 를 켜야 하고, 계정 정보와 명령이 네트워크에 그대로 보입니다. 시험 환경에서만 쓰세요.
 
 ### 등록 절차
 

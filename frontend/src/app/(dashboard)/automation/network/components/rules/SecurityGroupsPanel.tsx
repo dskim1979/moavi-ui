@@ -1,7 +1,7 @@
 'use client'
 
 import { paletteAlpha } from '../paletteAlpha'
-import { Fragment, useState, useMemo } from 'react'
+import { Fragment, useRef, useState, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
@@ -34,6 +34,8 @@ import { objectColour, objectDotSx } from '../microseg/objectColour'
 import { RuleActionCell, RuleLogCommentCells, RuleRowActionsCell, RuleRowLeadingCells, RuleTrafficCells } from './shared/RuleTableCells'
 import { WriteTip, useMicrosegWrite } from '../microseg/microsegAccess'
 import MicrosegConfirmDialog from '../microseg/MicrosegConfirmDialog'
+import { useConfirm } from '@/components/common/useConfirm'
+import { groupRulesUnchanged, ruleSummary } from './shared/groupRulesGuard'
 
 // ── Props ──
 
@@ -101,6 +103,18 @@ export default function SecurityGroupsPanel({
   // A read-only user (no node.manage on the connection) sees every write control disabled, with the reason.
   const { canWrite } = useMicrosegWrite()
   const writable = canWrite && !!selectedConnection
+  const { confirm, confirmDialog } = useConfirm()
+  // A write on a group runs: every other write waits for it (a second click would act on the list as it was).
+  const [busy, setBusyState] = useState(false)
+  // The state re-renders the buttons; the ref stops a second click that lands before that render.
+  const busyRef = useRef(false)
+  const setBusy = (on: boolean) => { busyRef.current = on; setBusyState(on) }
+  // The zone groups (pcz-*) are the micro-segmentation engine's: read-only here, as in the Firewalling table (the
+  // engine would put them back on its next run anyway).
+  const isZoneGroup = (group: string) => group.toLowerCase().startsWith(ZONE_GROUP_PREFIX)
+  const zoneLock = t('networkPage.zoneObjectLocked')
+  const lockOf = (group: string) => (isZoneGroup(group) ? zoneLock : undefined)
+  const groupWritable = (group: string) => writable && !isZoneGroup(group)
 
   // Membership: Proxmox keeps no member list, so the server reads the guests' rules once for every viewer
   // (groupUsage). The zone groups of the deployed micro-segmentation revision also have their members from the zone
@@ -129,14 +143,14 @@ export default function SecurityGroupsPanel({
   const [ruleDialogIsNew, setRuleDialogIsNew] = useState(true)
   const [ruleDialogScope, setRuleDialogScope] = useState<{ type: 'cluster' | 'security-group'; name?: string }>({ type: 'security-group' })
   const [ruleDialogEditPos, setRuleDialogEditPos] = useState<number | null>(null)
+  // The rules of the group as shown when the edit dialog opened: the list on Proxmox must still be this one to save.
+  const [ruleDialogShown, setRuleDialogShown] = useState<firewallAPI.FirewallRule[]>([])
   const [ruleForm, setRuleForm] = useState<RuleFormData>({ type: 'in', action: 'ACCEPT', enable: 1, proto: '', dport: '', sport: '', source: '', dest: '', macro: '', iface: '', log: 'nolog', comment: '' })
 
   // SG create dialog
   const [groupDialogOpen, setGroupDialogOpen] = useState(false)
   const [newGroup, setNewGroup] = useState({ group: '', comment: '' })
 
-  // Delete confirm
-  const [deleteConfirm, setDeleteConfirm] = useState<{ groupName: string; pos: number } | null>(null)
   // The group whose deletion is asked (themed dialog, never a native confirm), and that deletion while it runs
   const [groupToDelete, setGroupToDelete] = useState<string | null>(null)
   // Removing the rules that still name a deleted group: asked, then running
@@ -227,56 +241,87 @@ export default function SecurityGroupsPanel({
     setRuleDialogOpen(true)
   }
 
-  const openEditRule = (sgName: string, rule: firewallAPI.FirewallRule) => {
+  const openEditRule = (section: PolicySection, rule: firewallAPI.FirewallRule) => {
+    const sgName = section.id
     setRuleDialogScope({ type: 'security-group', name: sgName })
     setRuleDialogIsNew(false)
     setRuleDialogEditPos(rule.pos)
+    setRuleDialogShown(section.rules)
     setRuleForm(ruleToFormData(rule))
     setRuleDialogOpen(true)
   }
 
+  /** A failed write, in Korean first; what Proxmox said follows. */
+  const writeFailed = (err: any) => showToast(t('networkPage.sgWriteFailed', { reason: err?.message || t('networkPage.error') }), 'error')
+
+  /**
+   * Runs one write on a group, never two at once. A write by position (edit, switch, delete, move) first reads the
+   * group again: when its rules are no longer the ones shown, nothing is written and the list is read again.
+   */
+  const runWrite = async (group: string, shown: firewallAPI.FirewallRule[] | null, write: () => Promise<void>): Promise<boolean> => {
+    if (busyRef.current || !selectedConnection || isZoneGroup(group)) return false
+    setBusy(true)
+    try {
+      if (shown) {
+        let same: boolean
+        try {
+          same = await groupRulesUnchanged(selectedConnection, group, shown)
+        } catch (err: any) {
+          showToast(t('networkPage.sgRulesReadFailed', { reason: err?.message || t('networkPage.error') }), 'error')
+          return false
+        }
+        if (!same) {
+          showToast(t('networkPage.sgRulesChanged', { group }), 'warning')
+          reload()
+          return false
+        }
+      }
+      await write()
+      return true
+    } catch (err: any) {
+      writeFailed(err)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // ── Rule CRUD handlers ──
   const handleRuleSubmit = async () => {
-    if (!selectedConnection) return
     const sgName = ruleDialogScope.name!
-    try {
-      if (ruleDialogIsNew) {
-        await firewallAPI.addSecurityGroupRule(selectedConnection, sgName, ruleForm)
-      } else if (ruleDialogEditPos !== null) {
-        await firewallAPI.updateSecurityGroupRule(selectedConnection, sgName, ruleDialogEditPos, ruleForm)
-      }
-      showToast(ruleDialogIsNew ? t('network.ruleAdded') : t('network.ruleUpdated'), 'success')
-      setRuleDialogOpen(false)
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
+    const isNew = ruleDialogIsNew
+    const pos = ruleDialogEditPos
+    if (!isNew && pos === null) return
+    const done = await runWrite(sgName, isNew ? null : ruleDialogShown, () => (isNew
+      ? firewallAPI.addSecurityGroupRule(selectedConnection, sgName, ruleForm)
+      : firewallAPI.updateSecurityGroupRule(selectedConnection, sgName, pos!, ruleForm)))
+    if (!done) return
+    showToast(isNew ? t('network.ruleAdded') : t('network.ruleUpdated'), 'success')
+    setRuleDialogOpen(false)
+    reload()
   }
 
   // ── Toggle enable ──
   const handleToggleEnable = async (section: PolicySection, rule: firewallAPI.FirewallRule) => {
-    if (!selectedConnection) return
     const newEnable = isRuleEnabled(rule) ? 0 : 1
-    try {
-      await firewallAPI.updateSecurityGroupRule(selectedConnection, section.id, rule.pos, { ...rule, enable: newEnable })
-      showToast(newEnable === 1 ? t('network.ruleEnabled') : t('network.ruleDisabled'), 'success')
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
+    const done = await runWrite(section.id, section.rules, () => firewallAPI.updateSecurityGroupRule(selectedConnection, section.id, rule.pos, { ...rule, enable: newEnable }))
+    if (!done) return
+    showToast(newEnable === 1 ? t('network.ruleEnabled') : t('network.ruleDisabled'), 'success')
+    reload()
   }
 
-  // ── Delete rule ──
-  const handleDeleteRule = async () => {
-    if (!deleteConfirm || !selectedConnection) return
-    try {
-      await firewallAPI.deleteSecurityGroupRule(selectedConnection, deleteConfirm.groupName, deleteConfirm.pos)
-      showToast(t('network.ruleDeleted'), 'success')
-      setDeleteConfirm(null)
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
+  // ── Delete rule: the group and the rule are named, and the list must still be the one shown ──
+  const handleDeleteRule = async (section: PolicySection, rule: firewallAPI.FirewallRule) => {
+    if (busyRef.current) return
+    const ok = await confirm({
+      title: t('networkPage.deleteRuleConfirm'),
+      message: t('networkPage.deleteSgRuleWarning', { group: section.name, rule: ruleSummary(rule, t('networkPage.anyAddress')) }),
+    })
+    if (!ok) return
+    const done = await runWrite(section.id, section.rules, () => firewallAPI.deleteSecurityGroupRule(selectedConnection, section.id, rule.pos))
+    if (!done) return
+    showToast(t('network.ruleDeleted'), 'success')
+    reload()
   }
 
   // ── Delete SG ──
@@ -334,7 +379,11 @@ export default function SecurityGroupsPanel({
   }
 
   // ── Create SG ──
+  // A pcz-* name is the engine's: a group made by hand under it would collide with a zone.
+  const newGroupReserved = isZoneGroup(newGroup.group.trim())
   const handleCreateGroup = async () => {
+    if (busyRef.current || newGroupReserved) return
+    setBusy(true)
     try {
       await firewallAPI.createSecurityGroup(selectedConnection, newGroup)
       showToast(t('networkPage.securityGroupCreated'), 'success')
@@ -342,7 +391,9 @@ export default function SecurityGroupsPanel({
       setNewGroup({ group: '', comment: '' })
       reload()
     } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
+      writeFailed(err)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -374,13 +425,10 @@ export default function SecurityGroupsPanel({
     const fromPos = dragState.draggedPos
     setDragState({ sectionId: '', draggedPos: null, dragOverPos: null })
     if (fromPos === null || fromPos === toPos || dragState.sectionId !== section.id) return
-    try {
-      await firewallAPI.updateSecurityGroupRule(selectedConnection, section.id, fromPos, { moveto: toPos })
-      showToast(t('network.ruleMoved'), 'success')
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.moveError'), 'error')
-    }
+    const done = await runWrite(section.id, section.rules, () => firewallAPI.updateSecurityGroupRule(selectedConnection, section.id, fromPos, { moveto: toPos }))
+    if (!done) return
+    showToast(t('network.ruleMoved'), 'success')
+    reload()
   }
 
   // ── Section row color ──
@@ -391,18 +439,19 @@ export default function SecurityGroupsPanel({
   const renderRuleRow = (section: PolicySection, rule: firewallAPI.FirewallRule, idx: number) => {
     const isDragging = dragState.sectionId === section.id && dragState.draggedPos === rule.pos
     const isDragOver = dragState.sectionId === section.id && dragState.dragOverPos === rule.pos
+    const draggable = canWrite && !busy && !isZoneGroup(section.id)
 
     return (
       <TableRow
         key={`${section.id}-rule-${idx}`}
-        hover draggable={canWrite}
+        hover draggable={draggable}
         onDragStart={e => handleDragStart(e, section.id, rule.pos)}
         onDragEnd={handleDragEnd}
         onDragOver={e => handleDragOver(e, section.id, rule.pos)}
         onDragLeave={handleDragLeave}
         onDrop={e => handleDrop(e, section, rule.pos)}
         sx={{
-          cursor: canWrite ? 'grab' : 'default', opacity: isDragging ? 0.5 : 1,
+          cursor: draggable ? 'grab' : 'default', opacity: isDragging ? 0.5 : 1,
           borderTop: isDragOver ? `2px solid ${theme.palette.primary.main}` : undefined,
           '&:active': { cursor: 'grabbing' }
         }}
@@ -414,6 +463,8 @@ export default function SecurityGroupsPanel({
           rule={rule}
           enabled={isRuleEnabled(rule)}
           onToggleEnable={() => handleToggleEnable(section, rule)}
+          locked={lockOf(section.id)}
+          busy={busy}
         />
         <RuleTrafficCells rule={rule} />
         {/* No "Applied to" cell per rule: membership belongs to the group, not
@@ -422,9 +473,11 @@ export default function SecurityGroupsPanel({
         <RuleActionCell rule={rule} />
         <RuleLogCommentCells rule={rule} />
         <RuleRowActionsCell
-          onEdit={() => openEditRule(section.id, rule)}
-          onDelete={() => setDeleteConfirm({ groupName: section.id, pos: rule.pos })}
+          onEdit={() => openEditRule(section, rule)}
+          onDelete={() => { void handleDeleteRule(section, rule) }}
           logs={{ rule, onOpen: () => setRuleLogs({ group: section.id, pos: rule.pos }) }}
+          locked={lockOf(section.id)}
+          busy={busy}
         />
       </TableRow>
     )
@@ -458,6 +511,11 @@ export default function SecurityGroupsPanel({
               />
               <Box component="span" data-testid={`sg-dot-${section.id}`} sx={objectDotSx(objectColour(section.id, microsegPolicy?.zones))} />
               <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>{section.name}</span>
+              {isZoneGroup(section.id) && (
+                <Tooltip title={zoneLock}>
+                  <Chip size="small" variant="outlined" data-testid={`sg-locked-${section.id}`} icon={<i className="ri-lock-line" style={{ fontSize: 12 }} />} label={t('networkPage.zoneObjectChip')} sx={{ height: 20, fontSize: 10 }} />
+                </Tooltip>
+              )}
               {section.comment && (
                 <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   · {section.comment}
@@ -529,13 +587,13 @@ export default function SecurityGroupsPanel({
                   <i className="ri-terminal-box-line" style={{ fontSize: 16 }} />
                 </IconButton>
               </Tooltip>
-              <WriteTip title={t('networkPage.addRule')}>
-                <IconButton size="small" aria-label={t('networkPage.addRule')} disabled={!writable} onClick={() => openAddRule(section.id)}>
+              <WriteTip title={t('networkPage.addRule')} {...(isZoneGroup(section.id) ? { allowed: false, hint: zoneLock } : {})}>
+                <IconButton size="small" aria-label={t('networkPage.addRule')} disabled={!groupWritable(section.id) || busy} onClick={() => openAddRule(section.id)}>
                   <i className="ri-add-line" style={{ fontSize: 16 }} />
                 </IconButton>
               </WriteTip>
-              <WriteTip title={t('networkPage.delete')}>
-                <IconButton size="small" aria-label={t('networkPage.delete')} color="error" disabled={!writable} onClick={() => handleDeleteGroup(section.id)}>
+              <WriteTip title={t('networkPage.delete')} {...(isZoneGroup(section.id) ? { allowed: false, hint: zoneLock } : {})}>
+                <IconButton size="small" aria-label={t('networkPage.delete')} color="error" disabled={!groupWritable(section.id) || busy} onClick={() => handleDeleteGroup(section.id)}>
                   <i className="ri-delete-bin-line" style={{ fontSize: 14 }} />
                 </IconButton>
               </WriteTip>
@@ -555,8 +613,8 @@ export default function SecurityGroupsPanel({
         <TableRow key={`empty-${section.id}`}>
           <TableCell colSpan={11} sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
             <Typography variant="body2">{t('networkPage.noRules')}</Typography>
-            <WriteTip>
-              <Button size="small" sx={{ mt: 1 }} disabled={!writable} onClick={() => openAddRule(section.id)}>
+            <WriteTip {...(isZoneGroup(section.id) ? { allowed: false, hint: zoneLock } : {})}>
+              <Button size="small" sx={{ mt: 1 }} disabled={!groupWritable(section.id) || busy} onClick={() => openAddRule(section.id)}>
                 {t('networkPage.addRule')}
               </Button>
             </WriteTip>
@@ -647,7 +705,8 @@ export default function SecurityGroupsPanel({
       <RuleFormDialog
         open={ruleDialogOpen}
         onClose={() => setRuleDialogOpen(false)}
-        onSubmit={handleRuleSubmit}
+        onSubmit={() => { void handleRuleSubmit() }}
+        submitDisabled={busy}
         isNew={ruleDialogIsNew}
         scope={ruleDialogScope}
         rule={ruleForm}
@@ -669,6 +728,7 @@ export default function SecurityGroupsPanel({
           guestsNotScanned={guestsNotScanned}
           onClose={() => setMembersOf(null)}
           onChanged={touched => { touched.forEach(guest => { void reloadVMFirewallRules(guest) }) }}
+          locked={isZoneGroup(membersOf) ? t('networkPage.zoneMembersLocked') : undefined}
         />
       )}
 
@@ -700,13 +760,14 @@ export default function SecurityGroupsPanel({
         <DialogTitle>{t('networkPage.createSgTitle')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
-            <TextField label={t('common.name')} value={newGroup.group} onChange={e => setNewGroup({ ...newGroup, group: e.target.value })} placeholder="sg-web" fullWidth size="small" />
+            <TextField label={t('common.name')} value={newGroup.group} onChange={e => setNewGroup({ ...newGroup, group: e.target.value })} placeholder="sg-web" fullWidth size="small"
+              error={newGroupReserved} helperText={newGroupReserved ? t('networkPage.zoneNameReserved') : undefined} />
             <TextField label={t('common.description')} value={newGroup.comment} onChange={e => setNewGroup({ ...newGroup, comment: e.target.value })} fullWidth size="small" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setGroupDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleCreateGroup} disabled={!newGroup.group}>{t('networkPage.createButton')}</Button>
+          <Button variant="contained" onClick={() => { void handleCreateGroup() }} disabled={!newGroup.group || newGroupReserved || busy}>{t('networkPage.createButton')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -745,26 +806,8 @@ export default function SecurityGroupsPanel({
         onCancel={() => setOrphansAsked(false)}
       />
 
-      {/* Delete Rule Confirmation */}
-      <Dialog open={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ pb: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className="ri-error-warning-line" style={{ fontSize: 20, color: '#ef4444' }} />
-            {t('networkPage.deleteRuleConfirm')}
-          </Box>
-        </DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {t('networkPage.deleteClusterRuleWarning', { pos: deleteConfirm?.pos })}
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setDeleteConfirm(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" color="error" onClick={handleDeleteRule} startIcon={<i className="ri-delete-bin-line" />}>
-            {t('common.delete')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* Delete Rule Confirmation: names the group and the rule */}
+      {confirmDialog}
     </Box>
   )
 }

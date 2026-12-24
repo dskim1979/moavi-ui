@@ -129,8 +129,8 @@ vi.mock('@/components/automation/site-recovery', () => ({
       <button onClick={props.onClose}>Guest dialog close</button>
     </div>
   ) : null,
-  RecoveryPlansTab: ({ onEditPlan }: { onEditPlan: (id: string) => void }) => (
-    <div>Recovery plans content<button onClick={() => onEditPlan('plan-1')}>Edit plan</button></div>
+  RecoveryPlansTab: ({ onEditPlan, onDeletePlan }: { onEditPlan: (id: string) => void; onDeletePlan: (id: string) => void }) => (
+    <div>Recovery plans content<button onClick={() => onEditPlan('plan-1')}>Edit plan</button><button onClick={() => onDeletePlan('plan')}>Delete plan</button></div>
   ),
   EmergencyDRTab: ({ vmStatesByConn, onStartVM, onStopVM, loadRestorePoints, onGuestFailover, onGuestFailback }: EmergencyTabProps) => (
     <div>Emergency content
@@ -247,6 +247,22 @@ it('keeps plans and Emergency usable without discovered storage when a plan exis
   await openSection('Cluster-to-cluster DR', 'Emergency recovery')
   expect(screen.getByText('Emergency content')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()
+})
+
+// MOAVI: the engine says why a plan cannot go (code), not only "409"
+it.each([
+  ['PLAN_FAILED_OVER', 'Guests of this plan are failed over. Fail them back first.'],
+  ['PLAN_FAILOVER_RUNNING', 'An operation of this plan is running, so it cannot be deleted. Try again once it has finished.'],
+  ['PLAN_TEST_ACTIVE', 'A test failover is active. Run cleanup before starting this operation.'],
+])('words the %s refusal of a plan deletion', async (code, text) => {
+  state.discovery = { src: storage([]), dst: storage([]) }
+  state.plans = [{ id: 'plan' }]
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'engine sentence', code }), { status: 409 })))
+  renderWithProviders(<SiteRecoveryPage />)
+  await openSection('Cluster-to-cluster DR', 'Recovery plans')
+  await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))
+  expect(await screen.findByText(text)).toBeInTheDocument()
+  expect(screen.queryByText('engine sentence')).not.toBeInTheDocument()
 })
 
 it('shows a discovery error without locking operations on existing jobs', async () => {

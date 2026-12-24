@@ -34,3 +34,12 @@ describe('severityLabelKey', () => {
     expect(severityLabelKey('info')).toBe('alerts.infoLevel')
   })
 })
+
+describe('Korean engine messages', () => {
+  it('picks the same icons as the English words', () => {
+    expect(getAlertIcon({ message: '노드 pve1 이(가) 오프라인입니다', severity: 'warn' }).icon).toBe('ri-server-line')
+    expect(getAlertIcon({ message: '노드 pve1 메모리 사용률 95%', severity: 'warn' }).icon).toBe('ri-ram-line')
+    expect(getAlertIcon({ message: '스토리지 local 사용률 91%', severity: 'warn' }).icon).toBe('ri-hard-drive-2-line')
+    expect(getAlertIcon({ message: '게스트 web (101) 을(를) 보호하는 백업 작업이 없습니다', severity: 'warn' }).icon).toBe('ri-shield-check-line')
+  })
+})

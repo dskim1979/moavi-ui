@@ -63,33 +63,33 @@ type Fields = Record<string, string>
 /** size, min_size, autoscale, rule and target: the fields creation and edit share. */
 function parseShared(b: Record<string, unknown>): ParsedBody<Fields> {
   const size = intIn(b.size, 1, POOL_MAX_SIZE)
-  if (size === null) return { ok: false, error: `Size must be a whole number from 1 to ${POOL_MAX_SIZE}` }
+  if (size === null) return { ok: false, error: `Size must be a whole number from 1 to ${POOL_MAX_SIZE}`, code: 'POOL_SIZE_INVALID' }
   const minSize = intIn(b.minSize, 1, POOL_MAX_SIZE)
-  if (minSize === null || minSize > size) return { ok: false, error: 'Min. size must be a whole number from 1 to the size' }
+  if (minSize === null || minSize > size) return { ok: false, error: 'Min. size must be a whole number from 1 to the size', code: 'POOL_MIN_SIZE_INVALID' }
   if (minSize === 1 && b.allowSingleCopy !== true) {
-    return { ok: false, error: 'Min. size 1 accepts writes on a single copy: confirm it explicitly' }
+    return { ok: false, error: 'Min. size 1 accepts writes on a single copy: confirm it explicitly', code: 'POOL_SINGLE_COPY_UNCONFIRMED' }
   }
   const autoscale = b.autoscale ?? 'on'
-  if (!AUTOSCALE.includes(autoscale as PoolAutoscale)) return { ok: false, error: 'PG autoscale mode must be on, warn or off' }
+  if (!AUTOSCALE.includes(autoscale as PoolAutoscale)) return { ok: false, error: 'PG autoscale mode must be on, warn or off', code: 'POOL_AUTOSCALE_INVALID' }
 
   const params: Fields = { size: String(size), min_size: String(minSize), pg_autoscale_mode: String(autoscale) }
 
   if (!isBlank(b.crushRule)) {
-    if (typeof b.crushRule !== 'string' || !CRUSH_RULE_RE.test(b.crushRule)) return { ok: false, error: 'Invalid CRUSH rule name' }
+    if (typeof b.crushRule !== 'string' || !CRUSH_RULE_RE.test(b.crushRule)) return { ok: false, error: 'Invalid CRUSH rule name', code: 'POOL_RULE_INVALID' }
     params.crush_rule = b.crushRule
   }
 
   const hasRatio = !isBlank(b.targetRatio)
   const hasSize = !isBlank(b.targetSizeGiB)
-  if (hasRatio && hasSize) return { ok: false, error: 'Set a target ratio or a target size, not both' }
+  if (hasRatio && hasSize) return { ok: false, error: 'Set a target ratio or a target size, not both', code: 'POOL_TARGET_BOTH' }
   if (hasRatio) {
     const ratio = Number(b.targetRatio)
-    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) return { ok: false, error: 'Target ratio must be between 0 and 1' }
+    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) return { ok: false, error: 'Target ratio must be between 0 and 1', code: 'POOL_TARGET_RATIO_INVALID' }
     params.target_size_ratio = String(ratio)
   }
   if (hasSize) {
     const gib = intIn(b.targetSizeGiB, 1, 1024 * 1024)
-    if (gib === null) return { ok: false, error: 'Target size must be a whole number of GiB' }
+    if (gib === null) return { ok: false, error: 'Target size must be a whole number of GiB', code: 'POOL_TARGET_SIZE_INVALID' }
     params.target_size = String(gib * GIB)
   }
 
@@ -99,9 +99,9 @@ function parseShared(b: Record<string, unknown>): ParsedBody<Fields> {
 /** The form body of `POST /nodes/{n}/ceph/pool`. */
 export function parsePoolCreate(body: unknown): ParsedBody<Fields> {
   const b = (body ?? {}) as Record<string, unknown>
-  if (!isPoolName(b.name)) return { ok: false, error: 'Pool name: letters, digits, dot, dash and underscore, 64 characters at most' }
+  if (!isPoolName(b.name)) return { ok: false, error: 'Pool name: letters, digits, dot, dash and underscore, 64 characters at most', code: 'POOL_NAME_INVALID' }
   const application = b.application ?? 'rbd'
-  if (!APPLICATIONS.includes(application as PoolApplication)) return { ok: false, error: 'Application must be rbd, cephfs or rgw' }
+  if (!APPLICATIONS.includes(application as PoolApplication)) return { ok: false, error: 'Application must be rbd, cephfs or rgw', code: 'POOL_APPLICATION_INVALID' }
   const shared = parseShared(b)
   if (shared.ok === false) return shared
   const { size, min_size, pg_autoscale_mode, ...rest } = shared.params
@@ -121,7 +121,21 @@ export function parsePoolCreate(body: unknown): ParsedBody<Fields> {
   }
 }
 
-/** The form body of `PUT /nodes/{n}/ceph/pool/{name}`: name, application and storage stay as they are. */
+/**
+ * The form body of `PUT /nodes/{n}/ceph/pool/{name}`: name, application and storage stay as they are.
+ * Ceph reads 0 as "no target": choosing a ratio clears the size and the other way round, and
+ * `clearTarget: true` (the dialog's "None") clears both. A body with neither leaves them as they are.
+ */
 export function parsePoolUpdate(body: unknown): ParsedBody<Fields> {
-  return parseShared((body ?? {}) as Record<string, unknown>)
+  const b = (body ?? {}) as Record<string, unknown>
+  const shared = parseShared(b)
+  if (shared.ok === false) return shared
+  const params = { ...shared.params }
+  if (params.target_size_ratio !== undefined) params.target_size = '0'
+  else if (params.target_size !== undefined) params.target_size_ratio = '0'
+  else if (b.clearTarget === true) {
+    params.target_size_ratio = '0'
+    params.target_size = '0'
+  }
+  return { ok: true, params }
 }

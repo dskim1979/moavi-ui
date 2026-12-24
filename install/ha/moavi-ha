@@ -68,7 +68,8 @@ sql_lit() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"; }
 pg_running() { [ "$(docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" 2>/dev/null || true)" = "true" ]; }
 in_recovery() { [ "$(psql_q 'SELECT pg_is_in_recovery()')" = "t" ]; }
 holds_vip() { ip -o addr show 2>/dev/null | grep -qw "${VIP%/*}"; }
-witness_ok() { [ -z "${WITNESS:-}" ] || ping -c1 -W1 "$WITNESS" >/dev/null 2>&1; }
+# 증인: 0.2초 간격 3번 — 한 번이라도 답하면 보임 (한두 번 놓친 ping 으로 장애 전환하지 않게)
+witness_ok() { [ -z "${WITNESS:-}" ] || ping -c3 -i0.2 -W1 "$WITNESS" >/dev/null 2>&1; }
 peer_holds_vip() { ! holds_vip && ping -c2 -W1 "${VIP%/*}" >/dev/null 2>&1; }
 peer_pg_up() { timeout 3 bash -c "exec 3<>/dev/tcp/$PEER/5432" 2>/dev/null; }
 
@@ -176,6 +177,38 @@ allow_replication() {
   fi
 }
 
+# 점검(check)은 2초마다, 한 번에 5초까지 — 5번 잇달아 실패하면(약 10초) 주인 자리를 내놓음
+vrrp_script_block() {
+  cat <<EOF
+vrrp_script moavi_witness {
+  script "$SELF check"
+  interval 2
+  timeout 5
+  fall 5
+  rise 2
+}
+EOF
+}
+
+# 업그레이드(설치 스크립트 → install-agent): 예전 moavi-ha 가 만든 keepalived.conf 의 점검 부분만 새것으로 바꿈
+#  (역할·우선순위·nopreempt 등 나머지는 그대로, 이미 같으면 아무것도 안 함). 바뀌었을 때만 keepalived 가 설정을 다시 읽음
+refresh_keepalived_check() {
+  local f=/etc/keepalived/keepalived.conf new
+  [ -f "$CONF" ] && [ -f "$f" ] && grep -q '^vrrp_script moavi_witness {' "$f" || return 0
+  new=$(mktemp)
+  awk -v block="$(vrrp_script_block)" '
+    /^vrrp_script moavi_witness \{/ { print block; skip = 1; next }
+    skip && /^\}/ { skip = 0; next }
+    !skip { print }
+  ' "$f" > "$new"
+  if cmp -s "$new" "$f"; then rm -f "$new"; return 0; fi
+  cat "$new" > "$f" && rm -f "$new"
+  chmod 600 "$f"
+  log "keepalived 점검 설정을 새것으로 바꿈 (5초 제한, 5번 실패 시 전환)"
+  if systemctl is-active -q keepalived 2>/dev/null; then systemctl reload keepalived >/dev/null 2>&1 || true; fi
+  return 0
+}
+
 write_keepalived() { # $1 = 우선순위 (주 150, 대기 100)
   mkdir -p /etc/keepalived
   cat > /etc/keepalived/keepalived.conf <<EOF
@@ -184,12 +217,7 @@ global_defs {
   enable_script_security
   script_user root
 }
-vrrp_script moavi_witness {
-  script "$SELF check"
-  interval 2
-  fall 3
-  rise 2
-}
+$(vrrp_script_block)
 vrrp_instance MOAVI {
   state BACKUP
   nopreempt
@@ -473,27 +501,43 @@ cmd_setup_standby() {
 in_maintenance() { # 설치 스크립트가 업그레이드하는 동안 (DB 를 일부러 다시 만듦) — 1시간 넘은 표시는 무시
   [ -f "$RUN_DIR/maintenance" ] && [ -n "$(find "$RUN_DIR/maintenance" -mmin -60 2>/dev/null)" ]
 }
-pg_answers() { [ "$(docker exec "$PG_CONTAINER" pg_isready -q -t 2 >/dev/null 2>&1 && echo y)" = y ]; }
+pg_answers() { [ "$(timeout 3 docker exec "$PG_CONTAINER" pg_isready -q -t 2 >/dev/null 2>&1 && echo y)" = y ]; }
 PG_DOWN_GRACE=30   # 주 서버 DB 가 이만큼(초) 넘게 답하지 않으면 대기 서버에 넘김
+
+# 점검 결과를 로그에 — 2초마다 부르므로 결과(사유)가 바뀔 때만 한 줄 남김
+check_fail() { # 사유키 문구
+  mkdir -p "$RUN_DIR"
+  if [ "$(cat "$RUN_DIR/check_fail" 2>/dev/null || true)" != "$1" ]; then
+    echo "$1" > "$RUN_DIR/check_fail"
+    log "점검 실패 ($1): $2"
+  fi
+  exit 1
+}
+check_pass() {
+  if [ -f "$RUN_DIR/check_fail" ]; then
+    rm -f "$RUN_DIR/check_fail"
+    log "점검 정상으로 돌아옴"
+  fi
+  exit 0
+}
 
 cmd_check() { # 이 서버가 주인이 될 수 있나 — 다시 맞춰야 하는 서버·증인이 안 보이는 서버는 안 됨
   load_conf
-  [ -f "$STATE_DIR/needs_rejoin" ] && exit 1
-  witness_ok || exit 1
+  [ -f "$STATE_DIR/needs_rejoin" ] && check_fail needs_rejoin "이 서버는 다시 맞출 대상이라 주인이 될 수 없음"
+  witness_ok || check_fail witness "증인 ${WITNESS:-} 에 ping 이 닿지 않음 (3번 모두)"
   # 가상 IP 를 가진 주 서버: DB 가 멈추면 감시(10초마다)가 다시 켜 보고, 그래도 30초 넘게 답이 없으면
   #  대기 서버가 살아 있을 때만 주인 자리를 내놓음 (이 서버는 다시 맞출 대상으로 표시)
   if holds_vip && ! in_maintenance; then
     mkdir -p "$RUN_DIR"
-    if pg_answers; then rm -f "$RUN_DIR/pg_down_since"; exit 0; fi
+    if pg_answers; then rm -f "$RUN_DIR/pg_down_since"; check_pass; fi
     [ -f "$RUN_DIR/pg_down_since" ] || date +%s > "$RUN_DIR/pg_down_since"
     if [ $(( $(date +%s) - $(cat "$RUN_DIR/pg_down_since") )) -ge "$PG_DOWN_GRACE" ] && peer_pg_up; then
       mkdir -p "$STATE_DIR"
       touch "$STATE_DIR/needs_rejoin"; date +%s > "$STATE_DIR/rejoin_since"
-      log "주 서버 DB 가 ${PG_DOWN_GRACE}초 넘게 답하지 않아 대기 서버에 넘깁니다 (이 서버는 뒤에 다시 맞춤)"
-      exit 1
+      check_fail db "주 서버 DB 가 ${PG_DOWN_GRACE}초 넘게 답하지 않아 대기 서버에 넘깁니다 (이 서버는 뒤에 다시 맞춤)"
     fi
   fi
-  exit 0
+  check_pass
 }
 
 cmd_notify() { # keepalived: notify <INSTANCE|GROUP> <이름> <MASTER|BACKUP|FAULT|STOP> <우선순위>
@@ -604,6 +648,15 @@ ON CONFLICT (node) DO UPDATE SET role = EXCLUDED.role, keepalived = EXCLUDED.kee
   peer = EXCLUDED.peer, peer_ok = EXCLUDED.peer_ok, local_ip = EXCLUDED.local_ip, needs_rejoin = false, version = EXCLUDED.version, updated_at = now()" >/dev/null
   # 다른 서버의 행은 대기 쪽으로 표시 (주인이 바뀐 뒤)
   psql_q "UPDATE moavi_ha_status SET role = 'standby' WHERE node <> $(sql_lit "$(hostname)") AND role = 'primary'" >/dev/null
+
+  # 화면의 '대기 서버 다시 맞추기' 요청을 닫음 — 요청은 복제로 대기 서버에 가고, 대기 서버가 DB 를 다시 받으면 새 복제 연결이 생김
+  #  요청 뒤에 시작된 복제 연결이 보이면 완료, 10분 안에 안 보이면 실패 (복제가 끊긴 대기 서버에는 요청이 닿지 않음 → 대기 서버에서 rejoin)
+  psql_q "UPDATE moavi_ha_requests r SET done_at = now(),
+  state = CASE WHEN EXISTS (SELECT 1 FROM pg_stat_replication s WHERE s.backend_start > r.at) THEN 'done' ELSE 'failed' END,
+  result = CASE WHEN EXISTS (SELECT 1 FROM pg_stat_replication s WHERE s.backend_start > r.at) THEN '대기 서버가 DB 를 다시 받아 복제가 이어짐'
+    ELSE '10분 안에 대기 서버가 다시 연결되지 않음 — 대기 서버에서 sudo moavi-ha rejoin 을 실행하세요' END
+WHERE r.action = 'resync' AND r.state = 'pending'
+  AND (EXISTS (SELECT 1 FROM pg_stat_replication s WHERE s.backend_start > r.at) OR r.at < now() - interval '10 minutes')" >/dev/null
 
   local sw
   sw=$(psql_q "SELECT id FROM moavi_ha_requests WHERE action = 'switchover' AND state = 'pending' ORDER BY id LIMIT 1")
@@ -859,7 +912,7 @@ cmd_join() { # sudo moavi-ha join [--code-file 파일]  (코드는 표준 입력
   esac
   [ "$(sed -n 1p "$AGENT_JOIN_OUT")" = "MOAVI-HA-ENROLL 1" ] || { rm -rf "$tmp" "$AGENT_JOIN_OUT"; die "주 서버 응답 형식이 다릅니다"; }
   want=$(awk '$1=="version" {print $2}' "$AGENT_JOIN_OUT")
-  [ "$want" = "$VERSION" ] || { join_report fail "버전이 다름 (주 $want, 대기 $VERSION)"; rm -rf "$tmp" "$AGENT_JOIN_OUT"; die "주 서버($want)와 이 서버($VERSION)의 MOAVI 버전이 다릅니다 — 같은 버전으로 설치(업그레이드)한 뒤 다시 하세요"; }
+  [ "$want" = "$VERSION" ] || { join_report fail "버전이 다름 (주 $want, 대기 $VERSION)"; rm -rf "$tmp" "$AGENT_JOIN_OUT"; die "주 서버($want)와 이 서버($VERSION)의 MOAVI 버전이 다릅니다 — 같은 버전으로 설치(업그레이드)한 뒤 다시 하세요 (이 코드는 이미 쓰였으면 주 서버 화면에서 새 등록 코드를 만드세요)"; }
   awk '$1=="blob" {print $2}' "$AGENT_JOIN_OUT" > "$tmp/blob"
   mac=$(cut -d. -f1 "$tmp/blob"); cut -d. -f2 "$tmp/blob" | base64 -d > "$tmp/ct" 2>/dev/null || true
   [ "$(hmac_sha256 "$(derive mac "$J_S")" < "$tmp/ct")" = "$mac" ] \
@@ -1124,7 +1177,7 @@ case "${1:-}" in
   uninstall) cmd_uninstall ;;
   join) shift; cmd_join "$@" ;;
   agent) cmd_agent ;;
-  install-agent) need_root; install_agent_units ;;
+  install-agent) need_root; install_agent_units; refresh_keepalived_check ;;
   version) echo "$VERSION" ;;
   *) sed -n '2,22p' "$0"; exit 1 ;;
 esac

@@ -1,6 +1,8 @@
 // MOAVI 네트워크 보안 > 트래픽 > 이상 탐지 — 서버가 5분마다 판정해 알림·메일 (화면을 열지 않아도)
 //  같은 계산(anomalyModel.detectAnomalies) · 같은 기준(설정) · 같은 '정상으로 표시'(엔진 /sflow/acks)
 //  알림: moavi_netanomaly_alerts — 새로 생기면 활성, 다음 판정에서 안 보이면 해결, 확인하면 엔진에 '정상으로 표시'(7일)
+//  삭제: 목록에서 감추고 같은 이상은 24시간 다시 알리지 않음 (그 전에 이상이 멈추면 감춤도 끝 — 다시 생기면 새 알림)
+//  해결: 이번 판정에서 sFlow 기록을 읽은 연결의 알림만 (읽지 못한 연결은 그대로 둠)
 //  메일: 새 알림이 생긴 판정마다 한 통 (하드웨어 감시와 같은 메일 설정), 차단 권고를 함께
 //  sFlow 는 테넌트를 모름 — 공급자 기준 (기존 sFlow 화면과 같음)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/netanomaly/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -56,6 +58,8 @@ function ensureTables(): Promise<void> {
       first_seen timestamptz NOT NULL DEFAULT now(), last_seen timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz,
       acked_by text, acked_at timestamptz, mailed_at timestamptz)`)
     await db.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS moavi_netanomaly_alerts_status ON moavi_netanomaly_alerts (status)`)
+    // 삭제한 알림을 다시 알리지 않는 기한 (status = 'deleted')
+    await db.$executeRawUnsafe(`ALTER TABLE moavi_netanomaly_alerts ADD COLUMN IF NOT EXISTS suppressed_until timestamptz`)
   })().catch(e => { ready = null; throw e })
   return ready
 }
@@ -89,30 +93,47 @@ const row = (r: any): NetAlert => ({
   resolvedAt: r.resolved_at ? new Date(r.resolved_at).toISOString() : null, ackedBy: r.acked_by ?? null, ackedAt: r.acked_at ? new Date(r.acked_at).toISOString() : null,
 })
 
-/** 알림 화면용 — 활성·확인한 것 + 최근 하루 해결된 것 */
+/** 알림 화면용 — 활성·확인한 것 + 최근 하루 해결된 것 (삭제한 것은 빼고) */
 export async function listAlerts(): Promise<NetAlert[]> {
   await ensureTables()
-  const r: any[] = await db.$queryRawUnsafe(`SELECT * FROM moavi_netanomaly_alerts WHERE status IN ('active', 'acked') OR resolved_at > now() - interval '1 day' ORDER BY last_seen DESC LIMIT 300`)
+  const r: any[] = await db.$queryRawUnsafe(`SELECT * FROM moavi_netanomaly_alerts WHERE status IN ('active', 'acked') OR (status = 'resolved' AND resolved_at > now() - interval '1 day') ORDER BY last_seen DESC LIMIT 300`)
   return r.map(row)
 }
 
-/** 확인 — 엔진에 '정상으로 표시'(기간 동안 다시 알리지 않음) + 알림 상태 */
-export async function ackAlerts(ids: string[], by: string, days = 7): Promise<number> {
+/**
+ * 확인 — 엔진에 '정상으로 표시'(기간 동안 다시 알리지 않음) + 알림 상태.
+ * 엔진에 쓰지 못한 알림은 확인으로 바꾸지 않음 (다음 판정에서 다시 알리게 되므로): failed 에 남김
+ */
+export async function ackAlerts(ids: string[], by: string, days = 7): Promise<{ acked: number; failed: string[] }> {
   await ensureTables()
-  let n = 0
+  let acked = 0
+  const failed: string[] = []
   for (const id of ids) {
     const r: any[] = await db.$queryRawUnsafe(`SELECT connection_id, anomaly_id FROM moavi_netanomaly_alerts WHERE id = $1`, id)
     if (!r[0]) continue
-    await orchestratorFetch('/sflow/acks', { method: 'PUT', body: { id: r[0].anomaly_id, connection_id: r[0].connection_id, note: 'MOAVI alerts', days, by } }).catch(() => null)
+    try {
+      await orchestratorFetch('/sflow/acks', { method: 'PUT', body: { id: r[0].anomaly_id, connection_id: r[0].connection_id, note: 'MOAVI alerts', days, by } })
+    } catch {
+      failed.push(id)
+      continue
+    }
     await db.$executeRawUnsafe(`UPDATE moavi_netanomaly_alerts SET status = 'acked', acked_by = $2, acked_at = now() WHERE id = $1`, id, by)
-    n++
+    acked++
   }
-  return n
+  return { acked, failed }
 }
 
+/** 같은 이상을 다시 알리지 않는 시간 (삭제한 뒤) */
+export const DELETE_SUPPRESS_HOURS = 24
+
+/** 삭제 — 목록에서 감추고, 같은 이상이 이어지는 동안 24시간은 다시 알리거나 메일을 보내지 않음 */
 export async function deleteAlerts(ids: string[]): Promise<void> {
   await ensureTables()
-  for (const id of ids) await db.$executeRawUnsafe(`UPDATE moavi_netanomaly_alerts SET status = 'resolved', resolved_at = now() WHERE id = $1`, id)
+  for (const id of ids) {
+    await db.$executeRawUnsafe(
+      `UPDATE moavi_netanomaly_alerts SET status = 'deleted', resolved_at = NULL, suppressed_until = now() + ($2::int * interval '1 hour') WHERE id = $1`,
+      id, DELETE_SUPPRESS_HOURS)
+  }
 }
 
 const size = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`)
@@ -159,21 +180,26 @@ export async function runNetAnomalyCheck(): Promise<{ checked: number; created: 
   const conns: any[] = await db.connection.findMany({ where: { type: 'pve' }, select: { id: true, name: true } })
   const seen = new Set<string>()
   const fresh: Array<{ a: Anomaly; conn: string; id: string }> = []
-  let checked = 0
+  // 이번에 sFlow 기록을 읽어 판정한 연결 — 해결은 이 연결의 알림만
+  const checkedIds = new Set<string>()
   for (const c of conns) {
     let found: Anomaly[]
     try { found = await detectFor(c.id, s) } catch { continue } // 엔진·sFlow 가 없으면 그 연결은 판단하지 않음 (해결로 바꾸지도 않음)
-    checked++
+    checkedIds.add(c.id)
     for (const a of found) {
       const id = `${c.id}:${a.id}`
       seen.add(id)
       const adv = { ko: adviceOf(a, true), en: adviceOf(a, false) }
-      const prev: any[] = await db.$queryRawUnsafe(`SELECT status FROM moavi_netanomaly_alerts WHERE id = $1`, id)
-      if (!prev[0] || prev[0].status === 'resolved') {
+      const prev: any[] = await db.$queryRawUnsafe(`SELECT status, suppressed_until FROM moavi_netanomaly_alerts WHERE id = $1`, id)
+      const suppressed = prev[0]?.status === 'deleted' && prev[0].suppressed_until && new Date(prev[0].suppressed_until).getTime() > Date.now()
+      if (suppressed) {
+        // 삭제한 알림: 기한까지는 감춘 채로 (다시 알리지 않음, 메일도 없음)
+        await db.$executeRawUnsafe(`UPDATE moavi_netanomaly_alerts SET last_seen = now() WHERE id = $1`, id)
+      } else if (!prev[0] || prev[0].status === 'resolved' || prev[0].status === 'deleted') {
         await db.$executeRawUnsafe(
           `INSERT INTO moavi_netanomaly_alerts (id, connection_id, anomaly_id, kind, level, vmid, who, message_ko, message_en, advice, status, first_seen, last_seen, resolved_at, acked_by, acked_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, 'active', now(), now(), NULL, NULL, NULL)
-           ON CONFLICT (id) DO UPDATE SET level = $5, message_ko = $8, message_en = $9, advice = $10::jsonb, status = 'active', first_seen = now(), last_seen = now(), resolved_at = NULL, acked_by = NULL, acked_at = NULL, mailed_at = NULL`,
+           ON CONFLICT (id) DO UPDATE SET level = $5, message_ko = $8, message_en = $9, advice = $10::jsonb, status = 'active', first_seen = now(), last_seen = now(), resolved_at = NULL, acked_by = NULL, acked_at = NULL, mailed_at = NULL, suppressed_until = NULL`,
           id, c.id, a.id, a.kind, a.level, a.vmid ?? null, a.who, messageOf(a, true), messageOf(a, false), JSON.stringify(adv))
         fresh.push({ a, conn: c.name, id })
       } else {
@@ -182,18 +208,25 @@ export async function runNetAnomalyCheck(): Promise<{ checked: number; created: 
       }
     }
   }
-  // 이번에 판정한 연결에서 안 보이는 활성 알림은 해결
-  const checkedIds = conns.map(c => c.id)
-  const open: any[] = await db.$queryRawUnsafe(`SELECT id, connection_id FROM moavi_netanomaly_alerts WHERE status IN ('active', 'acked')`)
+  // 이번에 판정한 연결에서 안 보이는 활성 알림은 해결 (읽지 못한 연결의 알림은 그대로)
+  const open: any[] = await db.$queryRawUnsafe(`SELECT id, connection_id, status FROM moavi_netanomaly_alerts WHERE status IN ('active', 'acked', 'deleted')`)
   let resolved = 0
   for (const o of open) {
-    if (!checkedIds.includes(o.connection_id) || seen.has(o.id)) continue
+    if (!checkedIds.has(o.connection_id) || seen.has(o.id)) continue
+    if (o.status === 'deleted') {
+      // 삭제한 이상이 멈춤: 감춤도 끝 (다시 생기면 새 알림)
+      await db.$executeRawUnsafe(`DELETE FROM moavi_netanomaly_alerts WHERE id = $1`, o.id)
+      continue
+    }
     await db.$executeRawUnsafe(`UPDATE moavi_netanomaly_alerts SET status = 'resolved', resolved_at = now() WHERE id = $1`, o.id)
     resolved++
   }
   if (fresh.length && s.alerts.mail) await mailNew(fresh).catch(e => console.error('[netanomaly] mail failed:', e?.message || e))
-  return { checked, created: fresh.length, resolved }
+  return { checked: checkedIds.size, created: fresh.length, resolved }
 }
+
+/** 메일 HTML 에 넣는 글 — VM 이름·주소·권고는 밖에서 온 글이라 그대로 넣지 않음 */
+export const escapeHtml = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 async function mailNew(fresh: Array<{ a: Anomaly; conn: string; id: string }>) {
   const { getMonitorConfig, mailSettingsFor } = await import('@/lib/moavi/bmc/monitor')
@@ -204,7 +237,7 @@ async function mailNew(fresh: Array<{ a: Anomaly; conn: string; id: string }>) {
   const subject = `[MOAVI] ${danger ? '위험' : '주의'} — 이상 트래픽 ${fresh.length}건`
   const rows = fresh.map(f => {
     const adv = adviceOf(f.a, true)
-    return `<tr><td>${f.conn}</td><td>${messageOf(f.a, true)}</td><td><b>${adv.title}</b><br>${adv.reasons.join('<br>')}</td></tr>`
+    return `<tr><td>${escapeHtml(f.conn)}</td><td>${escapeHtml(messageOf(f.a, true))}</td><td><b>${escapeHtml(adv.title)}</b><br>${adv.reasons.map(escapeHtml).join('<br>')}</td></tr>`
   }).join('')
   const html = `<p>네트워크 보안 이상 탐지에서 새로 찾은 것입니다. 각 줄의 권고를 확인하세요.</p><table border="1" cellpadding="4" cellspacing="0"><tr><th>클러스터</th><th>내용</th><th>권고</th></tr>${rows}</table><p>MOAVI 네트워크 보안 &gt; 트래픽 &gt; 이상 탐지에서 막기 · 정상으로 표시를 할 수 있습니다.</p>`
   const text = fresh.map(f => `${f.conn} · ${messageOf(f.a, true)} → ${adviceOf(f.a, true).title}`).join('\n')

@@ -23,12 +23,14 @@ import { buildChangesCsv } from '@/lib/changes/csv'
 import { RESOURCE_LABELS, actionMeta } from '@/lib/changes/journal'
 import type { JournalChange } from '@/lib/changes/journal'
 import { dateStamp, downloadCsv } from '@/lib/export/download'
-import { jsonInit, requireOk } from '@/lib/api/fetchJsonSafe'
+import { ApiError, jsonInit, requireOk } from '@/lib/api/fetchJsonSafe'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Features, useLicense } from '@/contexts/LicenseContext'
-import { useChanges } from '@/hooks/useChanges'
+import { useRBAC } from '@/contexts/RBACContext'
+import { useTenant } from '@/contexts/TenantContext'
+import { CHANGES_MAX_RECORDS, useAllChanges } from '@/hooks/useChanges'
 import { useGuestStatus } from '@/hooks/useGuestStatus'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
 
@@ -57,12 +59,25 @@ export default function ChangesPage() {
   const [savingSettings, setSavingSettings] = useState(false)
   const [retentionDays, setRetentionDays] = useState(30)
 
-  const { data: response, isLoading, error, mutate } = useChanges({ limit: 5000 })
+  // Retention and purge act on the whole fleet's journal: provider tenant and
+  // admin.settings, as their routes require (requireProviderAdmin).
+  const { hasPermission } = useRBAC()
+  const { currentTenant } = useTenant()
+  const canManage = currentTenant?.id === 'default' && hasPermission('admin.settings')
+
+  const { data: response, isLoading, error, mutate } = useAllChanges()
   const { data: settingsData, mutate: mutateSettings } = useSWRFetch('/api/v1/changes/settings')
   const guestStatus = useGuestStatus()
 
   const changes: JournalChange[] = useMemo(() => response?.data || [], [response])
   const currentRetention = settingsData?.retentionDays || 30
+  const totalRecords = response?.total ?? changes.length
+
+  const writeError = useCallback((e: unknown) => {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return t('changes.forbidden')
+
+    return `${t('common.error')}: ${e instanceof Error ? e.message : String(e)}`
+  }, [t])
 
   const handlePurge = useCallback(async () => {
     setPurging(true)
@@ -73,11 +88,11 @@ export default function ChangesPage() {
       setPurgeOpen(false)
     } catch (e) {
       // The journal was not purged: the dialog stays open with the reason.
-      toast.error(`${t('common.error')}: ${e instanceof Error ? e.message : String(e)}`)
+      toast.error(writeError(e))
     } finally {
       setPurging(false)
     }
-  }, [mutate, t, toast])
+  }, [mutate, toast, writeError])
 
   // The CSV carries what the filters select, every page of it, not just the
   // rows currently on screen.
@@ -117,11 +132,11 @@ export default function ChangesPage() {
       await mutateSettings()
       setSettingsOpen(false)
     } catch (e) {
-      toast.error(`${t('common.error')}: ${e instanceof Error ? e.message : String(e)}`)
+      toast.error(writeError(e))
     } finally {
       setSavingSettings(false)
     }
-  }, [retentionDays, mutateSettings, t, toast])
+  }, [retentionDays, mutateSettings, toast, writeError])
 
   if (!licenseLoading && !hasFeature(Features.CHANGE_TRACKING)) {
     return <EnterpriseGuard requiredFeature={Features.CHANGE_TRACKING} featureName={t('changes.title')}><span /></EnterpriseGuard>
@@ -134,11 +149,13 @@ export default function ChangesPage() {
   // otherwise have no accessible name.
   const toolbar = (filtered: JournalChange[]) => (
     <>
-      <Tooltip title={`${t('changes.settings')} · ${t('changes.retentionInfo', { days: currentRetention })}`}>
-        <IconButton size='small' aria-label={t('changes.settings')} onClick={handleOpenSettings}>
-          <i className='ri-settings-3-line' style={{ fontSize: 18 }} />
-        </IconButton>
-      </Tooltip>
+      {canManage && (
+        <Tooltip title={`${t('changes.settings')} · ${t('changes.retentionInfo', { days: currentRetention })}`}>
+          <IconButton size='small' aria-label={t('changes.settings')} onClick={handleOpenSettings}>
+            <i className='ri-settings-3-line' style={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+      )}
       <Tooltip title={`${t('common.export')} CSV`}>
         <span>
           <IconButton
@@ -158,25 +175,30 @@ export default function ChangesPage() {
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title={t('changes.purge')}>
-        <span>
-          <IconButton
-            size='small'
-            color='error'
-            aria-label={t('changes.purge')}
-            onClick={() => setPurgeOpen(true)}
-            disabled={changes.length === 0}
-          >
-            <i className='ri-delete-bin-line' style={{ fontSize: 18 }} />
-          </IconButton>
-        </span>
-      </Tooltip>
+      {canManage && (
+        <Tooltip title={t('changes.purge')}>
+          <span>
+            <IconButton
+              size='small'
+              color='error'
+              aria-label={t('changes.purge')}
+              onClick={() => setPurgeOpen(true)}
+              disabled={totalRecords === 0}
+            >
+              <i className='ri-delete-bin-line' style={{ fontSize: 18 }} />
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
     </>
   )
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', minHeight: 0 }}>
       {error && <Alert severity='error'>{t('common.error')}</Alert>}
+      {response?.truncated && (
+        <Alert severity='info'>{t('changes.truncated', { shown: CHANGES_MAX_RECORDS, total: response.total })}</Alert>
+      )}
 
       {changes.length === 0 ? (
         <EmptyState
@@ -195,7 +217,7 @@ export default function ChangesPage() {
         </DialogTitle>
         <DialogContent>
           <Typography variant='body2'>
-            {t('changes.purgeDescription', { count: changes.length })}
+            {t('changes.purgeDescription', { count: totalRecords })}
           </Typography>
         </DialogContent>
         <DialogActions>

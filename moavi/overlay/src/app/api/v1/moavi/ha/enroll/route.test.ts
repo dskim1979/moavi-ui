@@ -48,6 +48,15 @@ it('refuses another IP, a used or expired code, a wrong token', async () => {
   expect((await call({ token: 'x', op: 'fetch' })).status).toBe(400)
 })
 
+it('refuses a standby of another version before using up the code', async () => {
+  const r = await call({ token: T, op: 'fetch', version: '1.0.9' })
+  expect(r.status).toBe(409)
+  expect((await r.json()).error).toContain('코드는 아직 쓰지 않았습니다')
+  expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ status: 'failure', details: expect.objectContaining({ reason: 'version' }) }))
+  // 같은 코드로 같은 버전이면 그대로 받음 (쓴 표시를 하지 않았음)
+  expect((await call({ token: T, op: 'fetch', version: '1.1.0' })).status).toBe(200)
+})
+
 it('a second fetch racing the first gets nothing', async () => {
   m.took = false
   expect((await call({ token: T, op: 'fetch' })).status).toBe(410)

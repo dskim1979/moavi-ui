@@ -8,7 +8,7 @@ import { getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
 import { auditResource, type AuditAction } from '@/lib/audit'
 import { requestIsEnglish } from '@/lib/moavi/i18n'
-import { forgetHvMonitor, HV_CONN_SELECT, HV_KINDS, providerOf } from '@/lib/moavi/hv'
+import { forgetHvMonitor, HV_CONN_SELECT, HV_KINDS, hvVmResourceId, hvVmNameOf, providerOf } from '@/lib/moavi/hv'
 import { VM_ACTIONS, VmwareActionError, type VmAction } from '@/lib/moavi/vmware/actions'
 
 export const runtime = 'nodejs'
@@ -28,9 +28,10 @@ async function connOf(id: string) {
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; vmid: string }> }) {
-  const denied = await checkPermission(PERMISSIONS.CONNECTION_VIEW)
-  if (denied) return denied
   const { id, vmid } = await params
+  // MOAVI: 이 연결(또는 이 VM)에 받은 권한만 — 다른 연결에만 받은 권한으로는 열지 못함
+  const denied = await checkPermission(PERMISSIONS.CONNECTION_VIEW, 'vm', hvVmResourceId(id, vmid))
+  if (denied) return denied
   const conn = await connOf(id)
   const p = conn && providerOf(conn.type)
   if (!conn || !p) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })
@@ -46,13 +47,15 @@ async function handlePost(req: Request, { params }: { params: Promise<{ id: stri
   const body = (await req.json().catch(() => null)) as { action?: string; name?: string; snapshot?: string; description?: string; vmName?: string } | null
   const action = body?.action as VmAction | undefined
   if (!action || !VM_ACTIONS.includes(action)) return NextResponse.json({ error: 'unknown action' }, { status: 400 })
-  const denied = await checkPermission(PERM[action])
-  if (denied) return denied
   const { id, vmid } = await params
+  // MOAVI: 이 연결(또는 이 VM)에 받은 권한만 — 다른 연결·다른 VM 에만 받은 권한으로는 하지 못함
+  const denied = await checkPermission(PERM[action], 'vm', hvVmResourceId(id, vmid))
+  if (denied) return denied
   const conn = await connOf(id)
   const p = conn && providerOf(conn.type)
   if (!conn || !p) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })
-  const vmName = String(body?.vmName || vmid).slice(0, 120)
+  // MOAVI: 감사 기록의 VM 이름은 서버가 읽은 현황에서 (요청 본문의 이름은 믿지 않음)
+  const vmName = (await hvVmNameOf(conn as any, vmid)).slice(0, 120)
   const details = { source: conn.type, connection: conn.name, action, ...(body?.name ? { name: body.name } : {}), ...(body?.snapshot ? { snapshot: body.snapshot } : {}) }
   try {
     const state = await p.action(conn as any, vmid, { action, name: body?.name, snapshot: body?.snapshot, description: body?.description }, en)

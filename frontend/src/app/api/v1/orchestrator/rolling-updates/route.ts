@@ -187,8 +187,13 @@ async function handlePost(req: Request) {
     const data = await response.json()
 
     if (!response.ok) {
+      // MOAVI: the engine's code (and the preflight errors) let the wizard say it in the operator's language
       return NextResponse.json(
-        { error: data.error || "Failed to start rolling update" },
+        {
+          error: data.error || "Failed to start rolling update",
+          ...(typeof data.code === "string" ? { code: data.code } : {}),
+          ...(Array.isArray(data.errors) ? { errors: data.errors.map(String).slice(0, 10) } : {}),
+        },
         { status: response.status }
       )
     }

@@ -691,7 +691,8 @@
       "topConsumers": "Top Consumers",
       "uptimeNodes": "Nodes Uptime",
       "used": "Used",
-      "provisioned": "Provisioned"
+      "provisioned": "Provisioned",
+      "alertsOk": "OK"
     },
     "noPveCluster": "No PVE cluster",
     "noGroup": "No group",
@@ -1306,7 +1307,7 @@
       "cifs": "SMB/CIFS"
     },
     "lxcFeaturesHint": "Proxmox reserves container features to the root@pam account itself, and an API token is never root@pam. From MOAVI only nesting can be toggled, and only on an unprivileged container. Change the other features, or any feature of a privileged container, in the Proxmox web UI.",
-    "snapshotNameHelp": "Letters, numbers, - and _ only",
+    "snapshotNameHelp": "Starts with a letter; letters, numbers, - and _ (2-40 characters)",
     "includeRam": "Include RAM",
     "vmMustBeRunning": "VM must be running",
     "haNotEnabled": "HA not enabled",
@@ -2654,7 +2655,24 @@
     "powerActionSent": "\"{name}\": {action} requested",
     "powerActionFailed": "\"{name}\": {action} failed",
     "powerActionConfirm": "Run {action} on \"{name}\"?",
-    "convertTemplateFailed": "Could not convert VM {vmid} to a template"
+    "convertTemplateFailed": "Could not convert VM {vmid} to a template",
+    "snapshotNameRequired": "Enter a snapshot name.",
+    "snapshotNameInvalid": "The snapshot name does not follow the rule: start with a letter, then use letters, numbers, - and _ (2-40 characters).",
+    "snapshotNameReserved": "\"current\" is reserved by Proxmox and cannot be used as a snapshot name.",
+    "snapshotQuotaExceeded": "The vDC snapshot quota is used up. Delete unused snapshots or raise the quota.",
+    "snapshotCreateFailed": "Could not take a snapshot of \"{name}\"",
+    "snapshotStarted": "Snapshot \"{snapshot}\" of \"{name}\" started. You will be told when it ends.",
+    "revertPendingConfirm": "Revert the {count} pending changes of \"{name}\"? Reverted changes cannot be recovered.",
+    "revertPendingConfirmButton": "Revert",
+    "revertPendingFailed": "Could not revert the pending changes of \"{name}\"",
+    "revertPendingDone": "Pending changes of \"{name}\" reverted.",
+    "entityTagForbidden": "You do not have permission to change these tags.",
+    "entityTagSaveFailed": "Could not save the tags",
+    "favoriteAddFailed": "Could not add \"{name}\" to the favorites.",
+    "favoriteRemoveFailed": "Could not remove \"{name}\" from the favorites.",
+    "treeLoadFailed": "Could not load the inventory.",
+    "deleteBackupJobFailed": "Could not delete the backup job.",
+    "noOnlineNodesInCluster": "No online nodes in the selected cluster"
   },
   "inventoryPage": {
     "newTag": "New tag...",
@@ -3159,7 +3177,9 @@
       "dataTransferred": "Data Transferred",
       "recentMigrations": "Recent Migrations",
       "vmStatus": "VM Status"
-    }
+    },
+    "hypervDiskPaths": "VHDX Disk Paths",
+    "hypervDiskPathsHelp": "One path per line. SMB share will be mounted automatically."
   },
   "storage": {
     "title": "Storage",
@@ -6055,7 +6075,19 @@
       "unavailable": "The MOAVI engine is not reachable, so the license was not applied. Try again later.",
       "forbidden": "You are not allowed to apply a license.",
       "other": "The license was not applied: {detail}"
-    }
+    },
+    "deleteConnectionConfirmNamed": "Delete the {type} connection \"{name}\"?",
+    "detectCephFound": "Ceph detected",
+    "detectCephNone": "No Ceph found on this connection",
+    "detectCephNotFound": "Connection not found",
+    "detectCephFailed": "Could not re-detect Ceph: {error}",
+    "hypervSetup": {
+      "intro": "Run these commands in PowerShell as Administrator on the Hyper-V server. They open WinRM over HTTPS (5986) with a certificate; enter the address as https://(server name).",
+      "certNote": "If you have an organization certificate, use its thumbprint instead of New-SelfSignedCertificate. A self-signed certificate is pinned after you check its fingerprint on the first connection.",
+      "shareNote": "The last three lines share the VM disks folder (works whatever the Windows language). Change the path to your VM folder.",
+      "httpTestOnly": "Test only: connecting over HTTP (5985) with an http:// address also needs the setting below, but then the credentials and commands cross the network unencrypted. Do not use it in production."
+    },
+    "nutanixHelp": "Nutanix Prism Central hostname or IP (port 9440). Disks are exported as images and converted with virt-v2v, which injects the virtio drivers automatically."
   },
   "green": {
     "score": {
@@ -6407,7 +6439,11 @@
       "replicationFix": "Replica fix",
       "drillRun": "Restore drill",
       "aiAction": "Assistant action"
-    }
+    },
+    "invalidDate": "The period could not be read as a date. Enter From and To again.",
+    "exportFailed": "Could not export the audit log.",
+    "exportAuditFailed": "The export could not be recorded in the audit log, so nothing was downloaded. Try again shortly.",
+    "exportTruncated": "Exported the first {count} of {total} matching records. Narrow the period and export in parts."
   },
   "security": {
     "title": "Security",
@@ -7654,7 +7690,8 @@
       "failingBackTooltip": "Cancel the failback before deleting this plan.",
       "jobColumn": "Replication job",
       "sharesGuestsWith": "Shares guests with: {plans}",
-      "alsoInPlan": "also in {plan}"
+      "alsoInPlan": "also in {plan}",
+      "deleteBusy": "An operation of this plan is running, so it cannot be deleted. Try again once it has finished."
     },
     "rpoTargetLabel": "RPO target",
     "createJob": {
@@ -7861,7 +7898,12 @@
       "completeLocked": "Replication is locked and the plan is failed over — failback will bring it home.",
       "clonesDestroyed": "Clones destroyed, configuration restored",
       "testActiveConflict": "A test failover is active. Run cleanup before starting this operation.",
-      "unavailableRefreshed": "The orchestrator did not answer in time. The state shown has been refreshed, check it before retrying."
+      "unavailableRefreshed": "The orchestrator did not answer in time. The state shown has been refreshed, check it before retrying.",
+      "failoverRunning": "A failover of this plan is already running. Try again once it has finished.",
+      "failedOverConflict": "Guests of this plan are failed over. Fail them back first.",
+      "cleanupTestRunning": "The test failover is still running. Clean it up once it has finished.",
+      "cleanupAlreadyRunning": "The cleanup of this test is already running.",
+      "failbackRunning": "A failback of this plan is running. Try again once it has finished or been cancelled."
     },
     "failback": {
       "phase1Title": "Reverse replication in progress",
@@ -8516,7 +8558,10 @@
     "moveDiskBeforeMigrate": "move {disk} to {storage} before migrating",
     "migrateAfterMoveRefused": "Disks moved, but the next step was refused: {error}",
     "migrateGuestFailed": "{name}: migration failed: {reason}",
-    "bulkStillRunning": "{count} still running in Proxmox"
+    "bulkStillRunning": "{count} still running in Proxmox",
+    "confirmShutdownBody": "Sends the guest OS a shutdown signal so it powers off cleanly. If the guest OS does not respond, it may stay on.",
+    "confirmSuspendBody": "Pauses execution and keeps the memory state. Resuming continues where it stopped.",
+    "confirmRebootBody": "Sends the guest OS a reboot signal so it restarts cleanly."
   },
   "vmConfig": {
     "title": "VM Configuration",
@@ -8926,7 +8971,10 @@
       "gpu_via_my_vdc": "GPUs are added from the GPU section of My Datacenter.",
       "quota_exhausted": "Your GPU contingent has no room for this ({used} of {count} used).",
       "gpu_check_unavailable": "The GPU contingent cannot be checked right now. Try again shortly."
-    }
+    },
+    "storageRequired": "Select a storage.",
+    "maxDevicesReached": "At most {max} {kind} devices can be added.",
+    "maxSerialReached": "At most {max} serial ports can be added."
   },
   "ldap": {
     "description": "Configure LDAP/Active Directory authentication to allow users to sign in with their corporate credentials.",
@@ -9283,7 +9331,10 @@
     "hostFlagUnsetFailed": "Could not unset the \"{flag}\" flag on host {host}.",
     "flagWriteForbidden": "You do not have permission for this action.",
     "flagWriteInvalidHost": "The host name is not valid.",
-    "flagManualHint": "Run it manually on a PVE node:"
+    "flagManualHint": "Run it manually on a PVE node:",
+    "flagUnsetConfirm": "Unset the cluster-wide \"{flag}\" flag?",
+    "hostFlagUnsetConfirm": "Unset the \"{flag}\" flag on host {host}?",
+    "flagUnsetConfirmButton": "Unset"
   },
   "cephNoout": {
     "setOption": "Set Ceph noout on this node's OSDs ({count})",
@@ -9350,7 +9401,11 @@
     "monAddressHelp": "Optional: one or more IPs on the Ceph public network, comma separated. Empty: the address of the node on that network.",
     "monCreateStarted": "Task started: creating a monitor on {node}",
     "mgrCreateStarted": "Task started: creating a manager on {node}",
-    "createFailed": "Creation failed: {error}"
+    "createFailed": "Creation failed: {error}",
+    "error_CONNECTION_NOT_FOUND": "Connection not found. Refresh the page and try again.",
+    "error_NODE_INVALID": "Invalid node name",
+    "error_ACTION_INVALID": "Action must be start, stop or restart",
+    "error_SERVICE_INVALID": "Invalid service name: expected mon.ID, mgr.ID, mds.ID or osd.N"
   },
   "storageOverview": {
     "latency": "Latency",
@@ -9361,7 +9416,10 @@
     "readTooltip": "Bytes per second read by the guest disks on this storage at the last collection",
     "writeTooltip": "Bytes per second written by the guest disks on this storage at the last collection",
     "scope": "Scope",
-    "nodes": "Node(s)"
+    "nodes": "Node(s)",
+    "nodeCount": "{count, plural, one {# node} other {# nodes}}",
+    "monHost": "Mon Host",
+    "usageOk": "OK"
   },
   "eventsPage": {
     "aFewSecondsAgo": "a few seconds ago",
@@ -10309,7 +10367,27 @@
       "navigation": "Pages of {group}"
     },
     "deleteIpSetEntryConfirm": "Delete {cidr} from IP set \"{name}\"?",
-    "deleteIpSetEntryWarning": "This cannot be undone. {cidr} is removed at once from IP set {name} on the cluster firewall."
+    "deleteIpSetEntryWarning": "This cannot be undone. {cidr} is removed at once from IP set {name} on the cluster firewall.",
+    "ruleForm": {
+      "badAddress": "Enter an IP address, a CIDR, a range, an alias or an IP set (+name)",
+      "badPorts": "Enter ports such as 22, 80:85 or 443,8443",
+      "portsNeedTcpUdp": "Ports only apply to TCP or UDP",
+      "reservedComment": "A comment starting with \"[pc-microseg]\" is reserved for micro-segmentation"
+    },
+    "zoneObjectLocked": "Managed by micro-segmentation. It cannot be changed here: change the zones and flows on the micro-segmentation screen.",
+    "zoneObjectChip": "Micro-segmentation",
+    "zoneMembersLocked": "The members of this zone group follow the zone tags of the guests. They cannot be attached or detached here: assign guests to zones on the micro-segmentation screen.",
+    "zoneNameReserved": "Names starting with \"pcz-\" are reserved for micro-segmentation",
+    "sgRulesChanged": "The rules of group \"{group}\" changed in Proxmox since they were shown, so nothing was changed. The list was read again: check it, then try again.",
+    "sgRulesReadFailed": "The group rules could not be read again before the change, so nothing was changed: {reason}",
+    "sgWriteFailed": "The security group could not be changed: {reason}",
+    "deleteSgRuleWarning": "Rule {rule} of security group \"{group}\" will be deleted. This cannot be undone.",
+    "anyAddress": "any",
+    "objectWriteFailed": "Could not save the change: {reason}",
+    "objectNameInvalid": "A name starts with a letter and holds letters, digits, - and _ only (64 at most)",
+    "objectCidrInvalid": "Enter an IP address or a CIDR (such as 10.0.0.0/24)",
+    "objectEntryInvalid": "Enter an IP address, a CIDR (such as 10.0.0.0/24) or an alias name",
+    "featureName": "Microsegmentation / Firewall"
   },
   "deployWizard": {
     "dialogTitle": "Cluster Firewall Deployment",
@@ -10526,7 +10604,8 @@
     "title": "About",
     "subtitle": "MOAVI - Centralized Proxmox management",
     "description": "Centralized management solution for multi-cluster Proxmox VE environments.",
-    "copyright": "© 2025 - All rights reserved"
+    "copyright": "© 2026 MAKUS SYSTEMS Co., Ltd.",
+    "thirdPartyNotices": "Third-party open source notices"
   },
   "updates": {
     "rollingUpdate": "Rolling Update",
@@ -10672,7 +10751,7 @@
     "migrationTimeoutHint": "Maximum time to wait for each VM migration, HA-managed or not, before the node is considered failed. Default 600 seconds; raise it for large VMs or slow migration networks.",
     "rebootTimeoutHint": "After a reboot, maximum time to wait for the node to be reachable again over SSH and the Proxmox API before the node is considered failed. Default 300 seconds.",
     "minHealthyNodesHint": "Number of nodes that must stay online and healthy while one node is being updated. Default 1. Whether the cluster keeps quorum is checked separately, from the corosync votes and the QDevice.",
-    "shutdownLocalVmsRollingHint": "VMs whose disks live on local storage cannot be migrated. When enabled they are shut down cleanly before the update; MOAVI does not start them again, only those flagged Start at boot come back with the node. When disabled they are skipped and a node reboot, if needed, will stop them anyway.",
+    "shutdownLocalVmsRollingHint": "VMs whose disks live on local storage cannot be migrated. When enabled they are shut down cleanly before the update, and MOAVI starts them again once that node is done or the update is stopped. When disabled they are skipped and a node reboot, if needed, will stop them anyway.",
     "waitCephHealthyHint": "Once a node is back, waits up to 5 minutes for Ceph to report HEALTH_OK before moving to the next node, so a second node is never taken down while the cluster is still recovering. A timeout only logs a warning.",
     "setCephNoout": "Set Ceph noout flag during maintenance",
     "abortOnFailure": "Abort on failure",
@@ -10816,7 +10895,11 @@
     "guestDiscoveryFailed": "The guests of this node could not be listed ({error}), so their evacuation cannot be planned. Close the dialog and try again.",
     "stopRollingUpdate": "Stop update",
     "stopRollingUpdateTitle": "Stop rolling update",
-    "stopRollingUpdateConfirm": "Stop the rolling update of cluster \"{cluster}\"? The remaining nodes will not be updated; nodes already updated stay as they are."
+    "stopRollingUpdateConfirm": "Stop the rolling update of cluster \"{cluster}\"? The remaining nodes will not be updated; nodes already updated stay as they are.",
+    "rollingAlreadyRunning": "A rolling update is already running on this cluster.",
+    "rollingPreflightFailed": "The preflight checks did not pass, nothing was started: {errors}",
+    "rollingActionNotAllowed": "The rolling update cannot do this in its current state. Refresh and check again.",
+    "rollingNoPendingApproval": "No node is waiting for an approval."
   },
   "replication": {
     "title": "Replication",
@@ -11716,7 +11799,9 @@
       "vcpus": "{count} vCPU",
       "disks": "{count, plural, one {# disk} other {# disks}}",
       "nics": "{count, plural, one {# NIC} other {# NICs}}"
-    }
+    },
+    "truncated": "Showing the most recent {shown, number} of {total, number} records. Older records are not in the list, the activity bars or the CSV.",
+    "forbidden": "You do not have permission to change the change journal."
   },
   "tenants": {
     "removeUserConfirm": "Remove \"{name}\" from this tenant? The user account is not deleted.",
@@ -14126,7 +14211,22 @@
         "following": "Waiting for the Proxmox task…",
         "failed": "The Proxmox task failed: {reason}",
         "failedBare": "The Proxmox task failed.",
-        "timeout": "The Proxmox task is still running. Follow it in the Task Center; the cockpit updates once it ends."
+        "timeout": "The Proxmox task is still running. Follow it in the Task Center; the cockpit updates once it ends.",
+        "refused": "Request refused: {reason}",
+        "codes": {
+          "CONNECTION_NOT_FOUND": "Connection not found. Refresh the page and try again.",
+          "NO_ONLINE_NODE": "No node of the cluster is online",
+          "POOL_NAME_INVALID": "Pool name: letters, digits, dot, dash and underscore, 64 characters at most",
+          "POOL_APPLICATION_INVALID": "Application must be rbd, cephfs or rgw",
+          "POOL_SIZE_INVALID": "Size must be a whole number from 1 to 7",
+          "POOL_MIN_SIZE_INVALID": "Min. size must be a whole number from 1 to the size",
+          "POOL_SINGLE_COPY_UNCONFIRMED": "Min. size 1 accepts writes on a single copy: confirm it explicitly",
+          "POOL_AUTOSCALE_INVALID": "PG autoscale mode must be on, warn or off",
+          "POOL_RULE_INVALID": "Invalid CRUSH rule name",
+          "POOL_TARGET_BOTH": "Set a target ratio or a target size, not both",
+          "POOL_TARGET_RATIO_INVALID": "Target ratio must be between 0 and 1",
+          "POOL_TARGET_SIZE_INVALID": "Target size must be a whole number of GiB"
+        }
       },
       "pool": {
         "create": "Create pool",
@@ -14169,7 +14269,10 @@
         "deleteConfirm": "Type {name} to confirm",
         "deleteExternal": "Other clusters that use this pool as an external RBD storage are not checked.",
         "hasGuests": "These guest disks are still on the pool: move or delete them first.",
-        "guestsUnknown": "The content of these storages could not be read, so the pool is not deleted:"
+        "guestsUnknown": "The content of these storages could not be read, so the pool is not deleted:",
+        "deleteStoragesLoading": "Reading...",
+        "deleteStoragesUnknown": "Could not be read",
+        "deleteStoragesError": "The PVE storages on this pool could not be read, so the pool cannot be deleted now. Close this dialog and try again shortly."
       },
       "osd": {
         "create": "Create OSD",
@@ -15014,7 +15117,7 @@
     "drifts": {
       "asOf": "As of the last full run, {time}",
       "asOfNone": "No full run yet: drifts appear after the first one.",
-      "empty": "No drift: Proxmox matches the policy.",
+      "empty": "No drift: the cluster firewall is on. This list checks the cluster firewall only; the contents of IP sets and security groups are put back to the policy by each full run.",
       "loading": "Loading drifts...",
       "ignore": "Ignore",
       "restore": "Show again",
@@ -16434,7 +16537,15 @@
       "engineFlowRule": "The engine’s rule: edit it as its flow (menu or double-click)",
       "exceptionRule": "Exception: {source} → {destination} (edited in its zone)",
       "exceptionRuleRemoved": "Exception: {source} → {destination}, removal pending (next apply)",
-      "knownZoneRule": "Zone {zone} is known: what an observed zone sends to it is not logged"
+      "knownZoneRule": "Zone {zone} is known: what an observed zone sends to it is not logged",
+      "codeStalePosition": "The rule is no longer at the position the draft was made on: the list changed in Proxmox. Discard this section's changes, then make them again.",
+      "codeNotOurs": "The new rule could not be moved to its position: the rule at the top is not the one just created. Discard this section's changes and check the list in Proxmox.",
+      "codeManagedRule": "Rules managed by micro-segmentation cannot be changed, nor can a rule be moved among them. Discard this section's changes.",
+      "codeTimeBudget": "The publish stopped before running out of time.",
+      "codePublishRunning": "Another publish is running on this cluster. Publish again once it ends.",
+      "codeConfirmRequired": "This many changes must be confirmed before publishing. Publish again and confirm in the dialog.",
+      "codePveError": "Proxmox refused the change: {reason}",
+      "codeInvalid": "A change in the draft is not valid, nothing was published: {reason}"
     },
     "discard": {
       "button": "Discard changes",
@@ -17059,5 +17170,33 @@
     "perHostInfo": "Cap on the warm copies reading from one host of this source, shared by those copies whatever their batch.",
     "perHost": "Copy rate cap per source host (MB/s)",
     "perHostCaption": "Empty means no cap. A batch or a migration can set a lower cap of its own: each copy takes the lower of the two."
+  },
+  "storageContent": {
+    "types": {
+      "images": "VM Disks",
+      "rootdir": "CT Volumes",
+      "iso": "ISO Images",
+      "backup": "Backups",
+      "snippets": "Snippets",
+      "vztmpl": "CT Templates",
+      "import": "Import"
+    },
+    "deleteConfirm": "Are you sure you want to delete <b>{name}</b> ?",
+    "size": "Size: {size}",
+    "attachedWarning": "This volume may be attached to a VM/CT. Deleting it could cause data loss.",
+    "attachedWarningVmid": "This volume may be attached to a VM/CT ({vmid}). Deleting it could cause data loss.",
+    "deleting": "Deleting...",
+    "delete": "Delete",
+    "uploadTaskLabel": "Upload {name}",
+    "uploadFile": "Upload file",
+    "downloadFromUrl": "Download from URL",
+    "downloadStarted": "Download started on Proxmox...",
+    "sending": "Sending to Proxmox...",
+    "uploading": "Uploading...",
+    "uploadSuccess": "Upload successful!",
+    "downloadTaskStarted": "Download task started on Proxmox. The file will appear once the download completes.",
+    "starting": "Starting...",
+    "upload": "Upload",
+    "download": "Download"
   }
 }

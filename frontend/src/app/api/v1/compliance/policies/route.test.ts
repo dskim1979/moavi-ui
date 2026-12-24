@@ -19,7 +19,8 @@ vi.mock('@/lib/rbac', () => ({
   PERMISSIONS: { ADMIN_COMPLIANCE: 'admin.compliance' },
 }))
 vi.mock('@/lib/demo/demo-api', () => ({ demoResponse: () => null }))
-vi.mock('@/lib/tenant', () => ({ getCurrentTenantId: async () => 'default' }))
+const tenant = vi.hoisted(() => ({ id: 'default' }))
+vi.mock('@/lib/tenant', () => ({ getCurrentTenantId: async () => tenant.id }))
 vi.mock('@/lib/audit', () => ({ audit: auditMock }))
 vi.mock('@/lib/audit/withAudit', () => ({ withAudit: (_spec: unknown, handler: unknown) => handler }))
 vi.mock('@/lib/compliance/policies', async (importOriginal) => {
@@ -54,6 +55,20 @@ afterEach(() => {
 })
 
 describe('PUT /api/v1/compliance/policies', () => {
+  it('refuses with 409 from another tenant instead of answering a save that changed nothing (MOAVI)', async () => {
+    tenant.id = 'tenant-a'
+    try {
+      const res = await callRoute(PUT, { method: 'PUT', body: { audit_retention_days: 45 } })
+      expect(res.status).toBe(409)
+      expect((await readJson<any>(res)).code).toBe('E_POLICY_PROVIDER_ONLY')
+      expect(updateMock).not.toHaveBeenCalled()
+      expect(saveCollectionMock).not.toHaveBeenCalled()
+      expect(auditMock).not.toHaveBeenCalled()
+    } finally {
+      tenant.id = 'default'
+    }
+  })
+
   it('saves the payload for the session user and audits it', async () => {
     const res = await callRoute(PUT, { method: 'PUT', body: { audit_retention_days: 45 } })
 

@@ -27,7 +27,7 @@ export function checkCephWrite(connectionId: string) {
 
 export async function cephConnection(connectionId: string): Promise<CephConnection> {
   const conn = await getConnectionById(connectionId)
-  if (!conn) return { ok: false, response: NextResponse.json({ error: 'Connection not found' }, { status: 404 }) }
+  if (!conn) return { ok: false, response: NextResponse.json({ error: 'Connection not found', code: 'CONNECTION_NOT_FOUND' }, { status: 404 }) }
   return { ok: true, conn }
 }
 
@@ -37,15 +37,16 @@ export async function onlineCephNode(conn: any, preferred = ''): Promise<string 
   return pickOnlineNode(status, preferred)
 }
 
-export const NO_ONLINE_NODE = () => NextResponse.json({ error: 'No node of the cluster is online' }, { status: 503 })
+export const NO_ONLINE_NODE = () => NextResponse.json({ error: 'No node of the cluster is online', code: 'NO_ONLINE_NODE' }, { status: 503 })
 
 /** A license refusal keeps its code, a missing connection is a 404, anything else a 500 with PVE's message. */
 export function provisionError(label: string, e: any, fallback: string): NextResponse {
   const excluded = licenseExcludedResponse(e)
   if (excluded) return excluded
   console.error(`[ceph/${label}] Error:`, String(e?.message).replace(/[\r\n]/g, ''))
-  if (isConnectionNotFoundError(e)) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })
-  return NextResponse.json({ error: e?.message || fallback }, { status: 500 })
+  if (isConnectionNotFoundError(e)) return NextResponse.json({ error: 'Connection not found', code: 'CONNECTION_NOT_FOUND' }, { status: 404 })
+  // PVE_ERROR: the screen puts its own lead-in before PVE's message
+  return NextResponse.json({ error: e?.message || fallback, code: 'PVE_ERROR' }, { status: 500 })
 }
 
 // ---- pveceph over SSH (OSD creation and destruction, package install) ----

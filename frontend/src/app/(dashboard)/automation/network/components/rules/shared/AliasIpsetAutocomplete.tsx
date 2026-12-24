@@ -42,6 +42,8 @@ interface AliasIpsetAutocompleteProps {
    * security group dialogs keep the MUI default, so the override is opt-in.
    */
   inputSx?: SxProps<Theme>
+  /** What is wrong with the value, shown under the field (red); nothing when it is fine. */
+  error?: string
 }
 
 /**
@@ -49,7 +51,7 @@ interface AliasIpsetAutocompleteProps {
  * an IP or a CIDR) with the aliases and IPSets of the connection as
  * suggestions, each showing its CIDR or entry count on the right.
  */
-export default function AliasIpsetAutocomplete({ options, value, onChange, label, placeholder, inputSx }: AliasIpsetAutocompleteProps) {
+export default function AliasIpsetAutocomplete({ options, value, onChange, label, placeholder, inputSx, error }: AliasIpsetAutocompleteProps) {
   return (
     <Autocomplete
       freeSolo
@@ -74,6 +76,8 @@ export default function AliasIpsetAutocomplete({ options, value, onChange, label
           size="small"
           label={label}
           placeholder={placeholder}
+          error={!!error}
+          helperText={error}
           InputProps={inputSx ? { ...params.InputProps, sx: inputSx } : params.InputProps}
         />
       )}

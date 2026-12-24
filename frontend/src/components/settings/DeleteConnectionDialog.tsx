@@ -59,6 +59,8 @@ interface Props {
   open: boolean
   connectionId: string | null
   typeName: string
+  /** Name of the connection, shown in the question (the type alone when empty). */
+  name?: string
   deleting: boolean
   /** Links returned by a refused deletion: they may have appeared since the dialog opened. */
   conflict: ConnectionUsage | null
@@ -67,7 +69,7 @@ interface Props {
   onConfirm: () => void
 }
 
-export default function DeleteConnectionDialog({ open, connectionId, typeName, deleting, conflict, error, onCancel, onConfirm }: Props) {
+export default function DeleteConnectionDialog({ open, connectionId, typeName, name, deleting, conflict, error, onCancel, onConfirm }: Props) {
   const t = useTranslations()
   // Read when the dialog opens, so every link shows before Delete is clicked.
   // A read that fails leaves the decision to the server, which checks again.
@@ -85,7 +87,7 @@ export default function DeleteConnectionDialog({ open, connectionId, typeName, d
     <Dialog open={open} onClose={() => !deleting && onCancel()} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main' }}>
         <i className='ri-delete-bin-line' style={{ fontSize: 20 }} />
-        {t('settings.deleteConnectionConfirm', { type: typeName })}
+        {name ? t('settings.deleteConnectionConfirmNamed', { type: typeName, name }) : t('settings.deleteConnectionConfirm', { type: typeName })}
       </DialogTitle>
       <DialogContent>
         {checking ? (

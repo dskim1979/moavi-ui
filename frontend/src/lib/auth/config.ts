@@ -472,6 +472,7 @@ export const authOptions: NextAuthOptions = {
           user = { id, email, name: ldapUser.name, role: "viewer", enabled: true, password: null, localLoginAllowed: false, oidcConnectionId: null }
         } else {
           if (!user.enabled) {
+            await logLdapRefusal(credentials.username, "account_disabled") // MOAVI: 이유는 감사 기록에만
             throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음
           }
 
@@ -561,6 +562,7 @@ export const authOptions: NextAuthOptions = {
           )
           if (outcome !== "ok") {
             await attempt.fail(true)
+            await logLdapRefusal(credentials.username, outcome === "throttled" ? "totp_throttled" : "invalid_totp") // MOAVI: 이유는 감사 기록에만
             throw new Error("Invalid LDAP credentials")
           }
         }

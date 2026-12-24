@@ -6,6 +6,7 @@ import { Box, Card, CardContent, CircularProgress, Skeleton, Typography, IconBut
 import { useSearchParams } from 'next/navigation'
 
 import { useTranslations } from 'next-intl'
+import { useToast } from '@/contexts/ToastContext'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useRBACScopeProfile } from '@/hooks/useRBACScopeProfile'
@@ -52,6 +53,7 @@ const ipSnapKey = (vm: IpSnapTarget) => `${vm.connId}:${vm.type}:${vm.node}:${vm
 
 export default function InventoryPage() {
   const t = useTranslations()
+  const toast = useToast()
   const { setPageInfo } = usePageTitle()
   const searchParams = useSearchParams()
   const [loading, setLoading] = useState(false)
@@ -188,7 +190,7 @@ export default function InventoryPage() {
   }, [rbacLoading, defaultViewMode, deepLinked])
 
   // Deep-link: auto-select VM from URL search params (?vmid=123&connId=...&node=...&type=qemu)
-  // Also handles ?selectType=node&selectId=connId:nodeName, ?selectType=pbs&selectId=pbsId and ?selectType=ext&selectId=connId
+  // Also handles ?selectType=node&selectId=connId:nodeName, ?selectType=pbs&selectId=pbsId, ?selectType=ext&selectId=connId and ?selectType=storage&selectId=connId:storage[:node]
   const deepLinkHandled = useRef(false)
 
   useEffect(() => {
@@ -227,6 +229,15 @@ export default function InventoryPage() {
     if (selectType === 'cluster' && selectId) {
       deepLinkHandled.current = true
       setSelection({ type: 'cluster', id: selectId })
+      setViewMode('tree')
+
+      return
+    }
+
+    // Storage overview [View]: id = connId:storage (shared) or connId:storage:node
+    if (selectType === 'storage' && selectId) {
+      deepLinkHandled.current = true
+      setSelection({ type: 'storage', id: selectId })
       setViewMode('tree')
 
       return
@@ -432,10 +443,14 @@ return () => setPageInfo('', '', '')
     const vmKey = `${vm.connId}:${vm.node}:${vm.type}:${vm.vmid}`
     const isFav = favorites.has(vmKey)
 
+    const label = vm.name || `VM ${vm.vmid}`
+    const failKey = isFav ? 'inventory.favoriteRemoveFailed' : 'inventory.favoriteAddFailed'
+
     try {
       if (isFav) {
         const res = await fetch(`/api/v1/favorites?vmKey=${encodeURIComponent(vmKey)}`, { method: 'DELETE' })
         if (res.ok) void mutateFavorites()
+        else toast.error(t(failKey, { name: label }))
       } else {
         const res = await fetch('/api/v1/favorites', {
           method: 'POST',
@@ -449,11 +464,13 @@ return () => setPageInfo('', '', '')
           })
         })
         if (res.ok) void mutateFavorites()
+        else toast.error(t(failKey, { name: label }))
       }
     } catch (e) {
       console.error('Error toggling favorite:', e)
+      toast.error(t(failKey, { name: label }))
     }
-  }, [favorites, mutateFavorites])
+  }, [favorites, mutateFavorites, toast, t])
 
   // Largeur du panneau gauche (resizable, persistée — #538)
   const [leftWidth, setLeftWidth] = useState(() => {

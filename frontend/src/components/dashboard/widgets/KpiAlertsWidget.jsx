@@ -29,9 +29,9 @@ function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t }) {
   if (!alert) return null
 
   const severityConfig = {
-    crit: { label: 'CRITICAL', color: 'error' },
-    warn: { label: 'WARNING', color: 'warning' },
-    info: { label: 'INFO', color: 'info' },
+    crit: { label: t('alerts.critical'), color: 'error' },
+    warn: { label: t('alerts.warning'), color: 'warning' },
+    info: { label: t('alerts.infoLevel'), color: 'info' },
   }
 
   const cfg = severityConfig[alert.severity] || severityConfig.info
@@ -145,9 +145,9 @@ return t('time.daysAgo', { count: Math.floor(diff / 86400) })
   }
 
   const severityConfig = {
-    crit: { label: 'CRIT', color: 'error' },
-    warn: { label: 'WARN', color: 'warning' },
-    info: { label: 'INFO', color: 'info' },
+    crit: { label: t('alerts.critical'), color: 'error' },
+    warn: { label: t('alerts.warning'), color: 'warning' },
+    info: { label: t('alerts.infoLevel'), color: 'info' },
   }
 
   return (
@@ -290,10 +290,10 @@ function KpiAlertsWidget({ data, loading }) {
               {t('dashboard.widgets.alerts')}
             </Typography>
             <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color, lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-              {hasCrit ? `${alertsSummary.crit} CRIT` : hasWarn ? `${alertsSummary.warn} WARN` : 'OK'}
+              {hasCrit ? `${alertsSummary.crit} ${t('alerts.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.warning')}` : t('dashboard.widgets.alertsOk')}
             </Typography>
             <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
-              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} crit \u2022 ${alertsSummary.warn || 0} warn` : readingText ? '' : t('alerts.noActiveAlerts')}{readingText && `${hasCrit || hasWarn ? ' \u2022 ' : ''}${readingText}`}
+              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} ${t('alerts.critical')} \u2022 ${alertsSummary.warn || 0} ${t('alerts.warning')}` : readingText ? '' : t('alerts.noActiveAlerts')}{readingText && `${hasCrit || hasWarn ? ' \u2022 ' : ''}${readingText}`}
             </Typography>
           </Box>
         </Box>

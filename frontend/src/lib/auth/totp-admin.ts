@@ -85,11 +85,14 @@ export async function replaceRecoveryCodes(
  * stolen session could otherwise guess the password or the code through
  * these routes without limit. After too many failed re-authentications the
  * helper answers false without verifying anything, until the floor lifts.
+ * With `operation` (e.g. "2fa_disable") a wrong answer is audited as a
+ * failure, so failed re-authentications show up in the audit log.
  */
 export async function verifyReauthCredentials(
   userId: string,
   passwordHash: string | null,
   body: { password?: unknown; totpCode?: unknown },
+  operation?: string,
 ): Promise<boolean> {
   const passwordInput = typeof body.password === "string" ? body.password : ""
   const codeInput = typeof body.totpCode === "string" ? body.totpCode.trim().toUpperCase() : ""
@@ -104,6 +107,20 @@ export async function verifyReauthCredentials(
     // A wrong password never burns the current authenticator code.
     return passwordOk && (await verifyTotp(userId, codeInput))
   })
+  // MOAVI: 틀린 재인증도 감사 기록에 남김 (응답 401 은 withAudit 이 남기지 않음). 잠긴 동안의 거절은 withTotpThrottle 이 이미 남김
+  if (outcome === "invalid" && operation) {
+    try {
+      await audit({
+        action: "2fa_login_failed",
+        category: "auth",
+        userId,
+        status: "failure",
+        details: { reason: "invalid_reauth", context: "reauth", operation },
+      })
+    } catch (e) {
+      console.error("[2fa] reauth failure audit failed:", (e as Error)?.message ?? e)
+    }
+  }
   return outcome === "ok"
 }
 

@@ -492,8 +492,21 @@ describe('Firewalling: round 2 details', () => {
     fireEvent.click(within(ruleRow('Admin SSH')).getByRole('switch', { name: 'Rule 1 enabled' }))
     fireEvent.click(publishButton())
     const alert = await screen.findByTestId('dfw-publish-error')
-    expect(alert).toHaveTextContent('timeout Publish again: the changes not applied are still in the draft.')
+    expect(alert).toHaveTextContent('Proxmox refused the change: timeout Publish again: the changes not applied are still in the draft.')
     expect(within(alert).queryByRole('button', { name: 'Discard this section' })).toBeNull()
+    fetchSpy.mockRestore()
+  })
+
+  it('says a stop with a known code in its own words, not the server text', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      applied: 0, total: 1, scopes: {}, failed: { index: 0, kind: 'rule.edit', scope: 'cluster', code: 'STALE_POSITION', message: 'There is no rule at position 3 any more' },
+    }), { status: 409 }))
+    renderView()
+    fireEvent.click(within(ruleRow('Admin SSH')).getByRole('switch', { name: 'Rule 1 enabled' }))
+    fireEvent.click(publishButton())
+    const alert = await screen.findByTestId('dfw-publish-error')
+    expect(alert).toHaveTextContent('The rule is no longer at the position the draft was made on')
+    expect(alert).not.toHaveTextContent('There is no rule at position 3 any more')
     fetchSpy.mockRestore()
   })
 

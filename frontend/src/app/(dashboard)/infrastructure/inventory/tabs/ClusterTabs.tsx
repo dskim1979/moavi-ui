@@ -106,6 +106,7 @@ import { isNodeReachable, nodeStatusMeta } from '../nodeStatusMeta'
 import { jsonInit, requireOk } from '@/lib/api/fetchJsonSafe'
 import GpuInventoryPanel, { GPU_TAB_VALUE } from '@/components/gpu/GpuInventoryPanel'
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
+import { useConfirm } from '@/components/common/useConfirm'
 
 const INVENTORY_OSD_STYLE: Record<OsdGridState, { color: string; label: string; opacity: number }> = {
   down: { color: '#ef4444', label: 'Down', opacity: 1 },
@@ -284,6 +285,7 @@ export default function ClusterTabs(props: any) {
   const theme = useTheme()
   const chartTooltipStyle = { backgroundColor: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 4, color: theme.palette.text.primary }
   const toast = useToast()
+  const { confirm, confirmDialog } = useConfirm()
 
   const {
     allVms,
@@ -694,8 +696,21 @@ export default function ClusterTabs(props: any) {
     [cephHostFlags, cephOsdScopedFlags],
   )
 
+  // The reason of a refused flag write, after the "could not unset" lead-in.
+  const cephFlagFailReason = useCallback((status: number, json: any) => {
+    if (status === 403) return t('ceph.flagWriteForbidden')
+    if (status === 400 && json?.error === 'Invalid host name') return t('ceph.flagWriteInvalidHost')
+    return json?.error ? `(${json.error})` : `(HTTP ${status})`
+  }, [t])
+
   const handleRemoveCephHostFlag = useCallback(async (host: string, flag: string) => {
     if (!connId) return
+    if (!(await confirm({
+      title: t('ceph.osdFlags'),
+      message: t('ceph.hostFlagUnsetConfirm', { flag, host }),
+      confirmLabel: t('ceph.flagUnsetConfirmButton'),
+      color: 'warning',
+    }))) return
     const key = `${host}:${flag}`
     setCephFlagToggling(key)
     try {
@@ -709,16 +724,22 @@ export default function ClusterTabs(props: any) {
         setCephHostFlags(prev => withScopedFlag(prev, host, flag, false))
         toast.success(t('cephNoout.hostFlagUnset', { flag, host }))
       } else {
-        toast.error(json?.error || `HTTP ${res.status}`)
+        toast.error(`${t('ceph.hostFlagUnsetFailed', { flag, host })} ${cephFlagFailReason(res.status, json)}`)
       }
     } catch (e: any) {
-      toast.error(e?.message || t('common.error'))
+      toast.error(`${t('ceph.hostFlagUnsetFailed', { flag, host })}${e?.message ? ` (${e.message})` : ''}`)
     }
     setCephFlagToggling(null)
-  }, [connId, toast, t])
+  }, [connId, toast, t, confirm, cephFlagFailReason])
 
   const handleRemoveCephFlag = useCallback(async (flag: string) => {
     if (!connId) return
+    if (!(await confirm({
+      title: t('ceph.osdFlags'),
+      message: t('ceph.flagUnsetConfirm', { flag }),
+      confirmLabel: t('ceph.flagUnsetConfirmButton'),
+      color: 'warning',
+    }))) return
     setCephFlagToggling(flag)
     try {
       const res = await fetch(`/api/v1/connections/${connId}/ceph/flags`, {
@@ -726,13 +747,18 @@ export default function ClusterTabs(props: any) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ flag }),
       })
+      const json = await res.json().catch(() => ({}))
       if (res.ok) {
         setCephOsdFlags(prev => prev.filter(f => f !== flag))
         toast.success(t('ceph.flagUnset', { flag }))
+      } else {
+        toast.error(`${t('ceph.flagUnsetFailed', { flag })} ${cephFlagFailReason(res.status, json)}`)
       }
-    } catch { /* ignore */ }
+    } catch (e: any) {
+      toast.error(`${t('ceph.flagUnsetFailed', { flag })}${e?.message ? ` (${e.message})` : ''}`)
+    }
     setCephFlagToggling(null)
-  }, [connId, toast, t])
+  }, [connId, toast, t, confirm, cephFlagFailReason])
 
   const TrendIcon = ({ trend }: { trend: 'up' | 'down' | 'stable' }) => {
     if (trend === 'up') return <i className="ri-arrow-up-line" style={{ color: '#4caf50', fontSize: 14 }} />
@@ -4481,6 +4507,7 @@ export default function ClusterTabs(props: any) {
               </Button>
             </DialogActions>
           </Dialog>
+      {confirmDialog}
     </>
   )
 }

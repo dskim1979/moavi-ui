@@ -12,6 +12,7 @@ import { firewallParamRefusal } from '@/lib/firewall/pathParams'
 import * as pveDirect from '@/lib/firewall/pveDirect'
 import { withAudit } from '@/lib/audit/withAudit'
 import { guardProviderInfra } from '@/lib/firewall/providerInfraGuard'
+import { aliasBodyRefusal, knownObjectWriteError } from '@/lib/firewall/objectBody'
 
 // PUT /api/v1/firewall/aliases/[connectionId]/[name] - Update alias
 async function putHandler(
@@ -26,6 +27,8 @@ async function putHandler(
     if (malformed) return malformed
 
     const body = await request.json()
+    const invalid = aliasBodyRefusal(body, false)
+    if (invalid) return invalid
 
     const orchestrator = getOrchestratorClient()
     const updated = await orchestratorOrPve(
@@ -37,6 +40,8 @@ async function putHandler(
     return NextResponse.json(updated)
   } catch (error: any) {
     console.error('Error updating alias:', error)
+    const known = knownObjectWriteError(error)
+    if (known) return known
     
 return NextResponse.json(
       { error: error.message || 'Failed to update alias' },

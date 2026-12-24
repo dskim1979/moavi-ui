@@ -568,9 +568,11 @@ export default function RecoveryPlansTab({
                       {t('siteRecovery.failover.cleanup')}
                     </Button>
                   )}
+                  {/* While a failover runs (the plan is 'executing' from its first
+                      guest on) a second one is refused by the engine: say so here */}
                   <Tooltip
-                    title={t('siteRecovery.plans.failedOverTooltip')}
-                    disableHoverListener={selected.status !== 'failed_over'}
+                    title={selected.status === 'executing' ? t('siteRecovery.failover.inProgress') : t('siteRecovery.plans.failedOverTooltip')}
+                    disableHoverListener={selected.status !== 'failed_over' && selected.status !== 'executing'}
                     arrow
                   >
                     <span>
@@ -578,7 +580,7 @@ export default function RecoveryPlansTab({
                         variant='contained' size='small' color='error'
                         startIcon={<i className='ri-shield-star-line' />}
                         onClick={() => { onFailover(selected.id); closeDrawer() }}
-                        disabled={selected.status === 'failed_over'}
+                        disabled={selected.status === 'failed_over' || selected.status === 'executing'}
                       >
                         {t('siteRecovery.plans.failover')}
                       </Button>

@@ -74,15 +74,34 @@ describe('POST /api/v1/firewall/ipsets/[connectionId]/[ipsetName]/entries', () =
   })
 
   it('propagates a non-unavailable orchestrator error as a 500 and never writes to PVE', async () => {
-    orchestrator.post.mockRejectedValue(new Error('Orchestrator 500: entry already exists'))
+    orchestrator.post.mockRejectedValue(new Error('Orchestrator 500: storage locked'))
 
     const { POST } = handlersOf(await import('./route'))
     const res = await callRoute(POST, { params: PARAMS, body })
 
     expect(res.status).toBe(500)
-    expect(await readJson<any>(res)).toEqual({ error: 'Orchestrator 500: entry already exists' })
+    expect(await readJson<any>(res)).toEqual({ error: 'Orchestrator 500: storage locked' })
     expect(addIPSetEntryMock).not.toHaveBeenCalled()
     expect(getConnectionByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses an entry that is no address, network or alias with a 400 and a code, before calling anything', async () => {
+    const { POST } = handlersOf(await import('./route'))
+    const res = await callRoute(POST, { params: PARAMS, body: { ...body, cidr: '10.0.0.0/99' } })
+
+    expect(res.status).toBe(400)
+    expect(await readJson<any>(res)).toMatchObject({ code: 'INVALID_CIDR' })
+    expect(orchestrator.post).not.toHaveBeenCalled()
+  })
+
+  it('answers an entry already in the set as a 409 with a code', async () => {
+    orchestrator.post.mockRejectedValue(new Error('Orchestrator 500: entry already exists'))
+
+    const { POST } = handlersOf(await import('./route'))
+    const res = await callRoute(POST, { params: PARAMS, body })
+
+    expect(res.status).toBe(409)
+    expect(await readJson<any>(res)).toMatchObject({ code: 'EXISTS' })
   })
 
   it('falls back to a generic message when the thrown value carries none', async () => {

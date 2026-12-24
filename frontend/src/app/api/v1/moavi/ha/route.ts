@@ -171,7 +171,7 @@ async function handleJob(action: string, body: any): Promise<Response> {
 
   if (action === 'take-code') {
     const id = Number(body?.jobId)
-    if (!Number.isInteger(id)) return bad('jobId')
+    if (!Number.isInteger(id)) return bad('작업 번호(jobId)가 없습니다')
     const r: any[] = await db.$queryRawUnsafe(`UPDATE moavi_ha_jobs j SET code = NULL FROM (SELECT id, code FROM moavi_ha_jobs WHERE id = $1 FOR UPDATE) o WHERE j.id = o.id AND o.code IS NOT NULL RETURNING o.code`, id)
     if (!r[0]?.code) return bad('등록 코드를 이미 보여 주었거나 만료되었습니다 — 필요하면 새 코드를 만드세요', 404)
     await auditResource('read', 'settings' as any, 'ha', 'moavi-ha', '등록 코드 보기', { job: id }).catch(() => {})
@@ -225,7 +225,7 @@ async function handleJob(action: string, body: any): Promise<Response> {
       break
     }
     default:
-      return bad('unknown action')
+      return bad('알 수 없는 요청입니다')
   }
   await auditResource(action === 'uninstall' ? 'delete' : 'update', 'settings' as any, 'ha', 'moavi-ha', `${name} 요청`, { job: id, action, ...details }).catch(() => {})
   return NextResponse.json({ data: { id, state: action === 'provision' ? 'vm' : 'pending' } })
@@ -238,8 +238,13 @@ async function handlePost(req: Request) {
   }
   const guard = await haWriteGuard()
   if (guard) return guard
-  if (body.action !== 'switchover' && body.action !== 'resync') return NextResponse.json({ error: 'action must be switchover or resync' }, { status: 400 })
-  if (!(await tableExists('moavi_ha_requests'))) return NextResponse.json({ error: 'High availability is not configured on this installation' }, { status: 409 })
+  if (body.action !== 'switchover' && body.action !== 'resync') return bad('요청 종류(action)는 switchover 또는 resync 여야 합니다')
+  if (!(await tableExists('moavi_ha_requests'))) return bad('이 서버에는 이중화가 구성되어 있지 않습니다', 409)
+  // 다시 맞추기 요청은 복제로 대기 서버에 감 — 복제받는 대기 서버가 없으면 닿지 않으므로 받지 않음 (대기 서버에서 rejoin)
+  if (body.action === 'resync') {
+    const rep: any[] = await db.$queryRawUnsafe(`SELECT 1 FROM pg_stat_replication LIMIT 1`)
+    if (!rep.length) return bad('복제받는 대기 서버가 없어 화면의 요청이 닿지 않습니다 — 대기 서버에서 sudo moavi-ha rejoin 을 실행하세요', 409)
+  }
   // 이미 기다리는 같은 요청이 있으면 또 넣지 않음
   const pending: any[] = await db.$queryRawUnsafe(`SELECT id FROM moavi_ha_requests WHERE action = $1 AND state IN ('pending', 'running') AND at > now() - interval '10 minutes'`, body.action)
   if (pending.length) return NextResponse.json({ data: { id: Number(pending[0].id), state: 'pending' } })
