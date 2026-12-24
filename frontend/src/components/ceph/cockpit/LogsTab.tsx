@@ -14,16 +14,18 @@ import { fillColumnLg, softColor } from './ui'
 /*
    Logs tab of the Ceph cockpit (ui#1450): the cluster log of a node, as the
    Log panel of Proxmox shows it, newest line first, in a paged grid that fits
-   the page as on the Events page. The debug lines (pgmap every second or two)
-   stay hidden until asked; a search and a filter on the warnings narrow it.
+   the page as on the Events page. Every line shows by default ('All'): the
+   debug lines (pgmap every second or two) fill most of the last lines read,
+   so hiding them by default left the tab near empty (TTA-26-03298 #1).
+   'Info' drops them, 'Warnings' keeps warnings and errors; a search narrows it.
 */
 
-type LevelFilter = 'warn' | 'all' | 'debug'
+type LevelFilter = 'warn' | 'info' | 'all'
 
 const SHOWN: Record<LevelFilter, (level: CephLogLevel | null) => boolean> = {
   warn: l => l === 'WRN' || l === 'ERR',
-  all: l => l !== 'DBG',
-  debug: () => true,
+  info: l => l !== 'DBG',
+  all: () => true,
 }
 
 const LEVEL_COLOR: Partial<Record<CephLogLevel, 'error' | 'warning' | 'info'>> = { ERR: 'error', WRN: 'warning', SEC: 'info' }
@@ -104,9 +106,9 @@ export default function LogsTab({ conn }: Readonly<{ conn: string }>) {
             ))}
           </TextField>
           <ToggleButtonGroup size='small' exclusive value={level} onChange={(_, v: LevelFilter | null) => v && setLevel(v)}>
-            <ToggleButton value='warn'>{t('levels.warn')}</ToggleButton>
             <ToggleButton value='all'>{t('levels.all')}</ToggleButton>
-            <ToggleButton value='debug'>{t('levels.debug')}</ToggleButton>
+            <ToggleButton value='info'>{t('levels.info')}</ToggleButton>
+            <ToggleButton value='warn'>{t('levels.warn')}</ToggleButton>
           </ToggleButtonGroup>
           <TextField
             size='small'

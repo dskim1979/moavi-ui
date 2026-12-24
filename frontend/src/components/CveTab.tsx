@@ -3,6 +3,7 @@
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
+import { dateStamp, downloadCsv, filenameSlug, timestampCell, toCsv } from '@/lib/export/download'
 import {
   Box,
   Button,
@@ -175,6 +176,26 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
         return (SEVERITY_ORDER[a.severity] ?? 4) - (SEVERITY_ORDER[b.severity] ?? 4)
       })
   }, [visibleByFix, activeFilters])
+
+  // TTA-26-03298 #2: the scan results as a CSV (manual 5.3.6). Every row the
+  // filters select, every page of it, not just the rows on screen; downloadCsv
+  // adds the UTF-8 BOM so Excel reads the Korean labels.
+  const exportCsv = () => {
+    const csv = toCsv(
+      [t('columns.cveId'), t('columns.package'), t('columns.installed'), t('columns.fixed'), t('columns.severity'), t('columns.node'), t('columns.published'), t('columns.description')],
+      filteredCves.map(cve => [
+        cve.cveId,
+        cve.package,
+        cve.installedVersion,
+        hasFix(cve) ? cve.fixedVersion : t('noFix'),
+        t(`severity.${cve.severity}`),
+        cve.node,
+        cve.publishedAt ? timestampCell(cve.publishedAt) : '',
+        cve.description,
+      ])
+    )
+    downloadCsv(csv, `cve-${filenameSlug(node || connectionId)}-${dateStamp()}.csv`)
+  }
 
   const pagedCves = useMemo(
     () => filteredCves.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
@@ -361,6 +382,16 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
               {t('lastScan', { date: new Date(lastScan).toLocaleString() })}
             </Typography>
           )}
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<i className="ri-file-download-line" />}
+            onClick={exportCsv}
+            disabled={filteredCves.length === 0}
+            data-testid="cve-export-csv"
+          >
+            {t('exportCsv')}
+          </Button>
           {scanButton}
         </Box>
       </Box>

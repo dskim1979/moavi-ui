@@ -7927,6 +7927,8 @@
       "deployments": "Bereitstellungen"
     },
     "catalog": {
+      "deleteTitle": "Benutzerdefiniertes Image löschen",
+      "deleteMessage": "Benutzerdefiniertes Image „{name}“ aus dem Katalog löschen? Dies kann nicht rückgängig gemacht werden.",
       "search": "suchen images...",
       "deploy": "Bereitstellen",
       "deployTooltip": "Dieses Image als neue VM bereitstellen",
@@ -7995,6 +7997,8 @@
       "extraLocationHelp": "Wählen Sie dasselbe Image auf einem anderen Cluster aus, um es auch dort bereitstellen zu können. Jeder Cluster benötigt eine eigene, von seinen Knoten erreichbare Kopie."
     },
     "blueprints": {
+      "deleteTitle": "Blueprint löschen",
+      "deleteMessage": "Blueprint '{name}' löschen? Dies kann nicht rückgängig gemacht werden.",
       "image": "Image",
       "create": "erstellen Blueprint",
       "edit": "bearbeiten Blueprint",
@@ -8159,6 +8163,9 @@
       "statusUnreadable": "Der Bereitstellungsstatus konnte nicht gelesen werden ({error}). Sie läuft möglicherweise noch: siehe Registerkarte Bereitstellungen."
     },
     "deployments": {
+      "deleteTitle": "Bereitstellungseintrag löschen",
+      "deleteMessage": "Bereitstellungseintrag von „{name}“ löschen? Nur der Eintrag wird entfernt: die virtuelle Maschine wird nicht gelöscht.",
+      "deleted": "Bereitstellungseintrag gelöscht",
       "vm": "Virtuelle Maschine",
       "image": "Image",
       "error": "Fehler",
@@ -10885,6 +10892,7 @@
   },
   "cve": {
     "title": "CVE-Scanner",
+    "exportCsv": "CSV exportieren",
     "scanNow": "Jetzt scannen",
     "scanning": "Scannen...",
     "noVulnerabilities": "Keine Schwachstellen erkannt",
@@ -12883,6 +12891,8 @@
       "description": "Austausch und Entscheidungen im Verlauf des Vorfalls. Interne Notizen erscheinen nie im SLA-Bericht."
     },
     "postmortem": {
+      "deleteTitle": "Maßnahme löschen",
+      "deleteMessage": "Maßnahme „{name}“ löschen? Dies kann nicht rückgängig gemacht werden.",
       "title": "Post-Mortem",
       "rootCause": "Grundursache",
       "impact": "Auswirkung",
@@ -13737,8 +13747,8 @@
       "search": "Protokoll durchsuchen",
       "levels": {
         "warn": "Warnungen",
-        "all": "Alle",
-        "debug": "Debug"
+        "info": "Info (ohne Debug)",
+        "all": "Alle"
       },
       "count": "{shown} der letzten {read} Zeilen ({total} in der Datei)",
       "error": "Das Ceph-Protokoll konnte nicht gelesen werden.",

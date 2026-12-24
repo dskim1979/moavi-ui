@@ -9,7 +9,8 @@ import LogsTab from './LogsTab'
 
 /*
    ui#1450: the Logs tab of the Ceph cockpit, the cluster log of a node as
-   Proxmox shows it, newest line first, debug lines hidden until asked.
+   Proxmox shows it, newest line first, every line by default (TTA-26-03298 #1:
+   the debug lines fill the last lines read, hiding them left it near empty).
 */
 
 const entry = (n: number, level: CephLogEntry['level'], message: string, channel = 'cluster'): CephLogEntry => ({
@@ -43,10 +44,11 @@ const rows = () => screen.getAllByRole('row').filter(r => r.getAttribute('data-i
 const ids = () => rows().map(r => r.getAttribute('data-id'))
 
 describe('LogsTab', () => {
-  it('lists the last lines of the first node, newest first, without the debug lines', async () => {
+  it('lists the last lines of the first node, newest first, every line by default', async () => {
     renderWithProviders(<LogsTab conn='c1' />)
-    await waitFor(() => expect(rows()).toHaveLength(3))
-    expect(ids()).toEqual(['4', '3', '2'])
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(ids()).toEqual(['4', '3', '2', '1'])
     expect(rows()[1]).toHaveTextContent('2026-11-28 17:48:03')
     expect(rows()[1]).toHaveTextContent('WRN')
     expect(rows()[1]).toHaveTextContent('mon.pve1')
@@ -54,11 +56,11 @@ describe('LogsTab', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/connections/c1/ceph/log')
   })
 
-  it('shows the debug lines on demand, keeps only warnings and errors, and searches', async () => {
+  it('hides the debug lines under Info, keeps only warnings and errors, and searches', async () => {
     renderWithProviders(<LogsTab conn='c1' />)
-    await waitFor(() => expect(rows()).toHaveLength(3))
-    fireEvent.click(screen.getByRole('button', { name: 'Debug' }))
-    expect(rows()).toHaveLength(4)
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    fireEvent.click(screen.getByRole('button', { name: 'Info (no debug)' }))
+    expect(ids()).toEqual(['4', '3', '2'])
     fireEvent.click(screen.getByRole('button', { name: 'Warnings' }))
     expect(ids()).toEqual(['3'])
     fireEvent.click(screen.getByRole('button', { name: 'All' }))
@@ -68,7 +70,7 @@ describe('LogsTab', () => {
 
   it('lists the nodes once, with the first read: no second read of the same node on mount', async () => {
     renderWithProviders(<LogsTab conn='c1' />)
-    await waitFor(() => expect(rows()).toHaveLength(3))
+    await waitFor(() => expect(rows()).toHaveLength(4))
     await new Promise(r => setTimeout(r, 50))
     expect(fetchMock.mock.calls.map(([u]) => u)).toEqual(['/api/v1/connections/c1/ceph/log'])
   })
@@ -77,7 +79,7 @@ describe('LogsTab', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       renderWithProviders(<LogsTab conn='c1' />)
-      await waitFor(() => expect(rows()).toHaveLength(3))
+      await waitFor(() => expect(rows()).toHaveLength(4))
       await vi.advanceTimersByTimeAsync(10_500)
       await waitFor(() => expect(fetchMock.mock.calls.map(([u]) => u)).toEqual(['/api/v1/connections/c1/ceph/log', '/api/v1/connections/c1/ceph/log?node=pve1']))
       fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Node' }))
@@ -89,7 +91,7 @@ describe('LogsTab', () => {
 
   it('reads the log of the node picked', async () => {
     renderWithProviders(<LogsTab conn='c1' />)
-    await waitFor(() => expect(rows()).toHaveLength(3))
+    await waitFor(() => expect(rows()).toHaveLength(4))
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Node' }))
     fireEvent.click(await screen.findByRole('option', { name: /pve2/ }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === '/api/v1/connections/c1/ceph/log?node=pve2')).toBe(true))
@@ -97,7 +99,7 @@ describe('LogsTab', () => {
 
   it('fits the page as the Events page does: the grid sits in a slot of its own and pages its lines', async () => {
     renderWithProviders(<LogsTab conn='c1' />)
-    await waitFor(() => expect(rows()).toHaveLength(3))
+    await waitFor(() => expect(rows()).toHaveLength(4))
     expect(lgStyle(screen.getByTestId('logs-tab'))).toMatchObject(FILL_COLUMN)
     expect(lgStyle(screen.getByTestId('logs-card'))).toMatchObject(FILL_COLUMN)
     // Out of the flow: the lines never make the page taller, they scroll and page inside.

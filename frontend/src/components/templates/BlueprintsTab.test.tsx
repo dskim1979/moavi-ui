@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, within } from '@testing-library/react'
+import { cleanup, fireEvent, within } from '@testing-library/react'
 
 import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
 
@@ -82,5 +82,27 @@ describe('BlueprintsTab visibility (#903)', () => {
     renderWithProviders(<BlueprintsTab />)
     await waitFor(() => expect(screen.getByText('my recipe')).toBeInTheDocument())
     expect(within(rowOf('my recipe')).queryByLabelText('Edit')).toBeNull()
+  })
+})
+
+describe('BlueprintsTab delete (TTA-26-03298 #6)', () => {
+  it('asks first, naming the blueprint, and deletes only once confirmed', async () => {
+    stubFetch(rows)
+    renderWithProviders(<BlueprintsTab />)
+    await waitFor(() => expect(screen.getByText('my recipe')).toBeInTheDocument())
+    const calls = () => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'DELETE')
+
+    fireEvent.click(within(rowOf('my recipe')).getByLabelText('Delete'))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent("Delete the blueprint \"my recipe\"? This cannot be undone.")
+    expect(calls()).toHaveLength(0)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(calls()).toHaveLength(0)
+
+    fireEvent.click(within(rowOf('my recipe')).getByLabelText('Delete'))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(calls().map(c => String(c[0]))).toEqual(['/api/v1/templates/blueprints/own']))
   })
 })

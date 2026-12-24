@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl'
 import { useBranding } from '@/contexts/BrandingContext'
 import { useTenant } from '@/contexts/TenantContext'
 import ColorPicker from '@/components/common/ColorPicker'
+import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 import { isHexColor, normalizeHexColor } from '@/lib/theme/hexColor'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
@@ -145,20 +146,38 @@ export default function WhiteLabelTab() {
     }
   }, [])
 
-  const handleRemoveImage = useCallback(async (type) => {
+  // TTA-26-03298: removing a logo asks first, naming which one
+  const [removeTarget, setRemoveTarget] = useState(null)
+  const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState(null)
+  const imageLabel = (type) => type === 'favicon' ? moaviT('Favicon', '파비콘') : type === 'loginLogo' ? moaviT('Login Page Logo', '로그인 화면 로고') : moaviT('Sidebar Logo', '사이드바 로고')
+
+  const handleRemoveImage = useCallback((type) => {
+    setRemoveError(null)
+    setRemoveTarget(type)
+  }, [])
+
+  const confirmRemoveImage = useCallback(async () => {
+    const type = removeTarget
+    if (!type) return
     setError('')
+    setRemoving(true)
     try {
-      await fetch('/api/v1/settings/branding/logo', {
+      const res = await fetch('/api/v1/settings/branding/logo', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type }),
       })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`)
       const urlField = type === 'favicon' ? 'faviconUrl' : type === 'loginLogo' ? 'loginLogoUrl' : 'logoUrl'
       setConfig(prev => ({ ...prev, [urlField]: '' }))
+      setRemoveTarget(null)
     } catch (e) {
-      setError(e.message)
+      setRemoveError(e.message)
+    } finally {
+      setRemoving(false)
     }
-  }, [])
+  }, [removeTarget])
 
   const handleReset = useCallback(() => {
     setConfig({
@@ -562,6 +581,15 @@ export default function WhiteLabelTab() {
           {moaviT('Save Changes', '변경 사항 저장')}
         </Button>
       </Box>
+      <DeleteConfirmDialog
+        open={removeTarget !== null}
+        title={moaviT('Remove image', '이미지 삭제')}
+        message={removeTarget ? moaviT(`Remove the ${imageLabel(removeTarget)}? The default image is used instead.`, `'${imageLabel(removeTarget)}' 이미지를 삭제할까요? 삭제하면 기본 이미지가 쓰입니다.`) : ''}
+        busy={removing}
+        error={removeError}
+        onConfirm={confirmRemoveImage}
+        onClose={() => setRemoveTarget(null)}
+      />
     </Box>
   )
 }

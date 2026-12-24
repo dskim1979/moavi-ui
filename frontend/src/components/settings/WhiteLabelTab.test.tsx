@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, within } from '@testing-library/react'
 
 import { renderWithProviders, screen, waitFor, userEvent } from '@/__tests__/setup/renderWithProviders'
 
@@ -100,5 +100,25 @@ describe('WhiteLabelTab primary colour validation (#754)', () => {
 
     await waitFor(() => expect(putBodies).toHaveLength(1))
     expect(putBodies[0].primaryColor).toBe('#00ECB2')
+  })
+})
+
+describe('WhiteLabelTab image removal (TTA-26-03298 #6)', () => {
+  it('asks before removing a logo, naming which one', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ...STORED, logoUrl: '/uploads/logo.png' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<WhiteLabelTab />)
+    const remove = await screen.findByRole('button', { name: 'Remove' })
+    const deletes = () => fetchMock.mock.calls.filter(c => (c as unknown[])[1] && ((c as unknown[])[1] as RequestInit).method === 'DELETE')
+
+    await userEvent.click(remove)
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Remove the Sidebar Logo? The default image is used instead.')
+    expect(deletes()).toHaveLength(0)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(deletes()).toHaveLength(1))
+    expect(JSON.parse(String(((deletes()[0] as unknown[])[1] as RequestInit).body))).toEqual({ type: 'logo' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

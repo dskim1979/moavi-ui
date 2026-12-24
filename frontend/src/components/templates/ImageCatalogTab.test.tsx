@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, within } from '@testing-library/react'
 
 import { renderWithProviders, screen, waitFor, userEvent } from '@/__tests__/setup/renderWithProviders'
 
@@ -270,5 +270,35 @@ describe('ImageCatalogTab version picker', () => {
 
     expect(await screen.findByText('22.04')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Version' })).toBeNull()
+  })
+})
+
+describe('ImageCatalogTab custom image delete (TTA-26-03298 #6)', () => {
+  it('asks first, naming the image, and deletes only once confirmed', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = url.endsWith('/api/v1/templates/catalog')
+        ? catalogBody(meta, { slug: 'golden', name: 'Golden image', isCustom: true, isShared: false, ownedByCaller: true })
+        : url.endsWith('/api/v1/templates/custom-images') && !init?.method
+          ? { data: [{ id: 'ci1', slug: 'golden' }] }
+          : {}
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<ImageCatalogTab onDeploy={() => {}} />)
+    const bin = await waitFor(() => {
+      const icon = document.querySelector('.ri-delete-bin-line')
+      expect(icon).not.toBeNull()
+      return icon!.closest('button') as HTMLButtonElement
+    })
+    const deletes = () => fetchMock.mock.calls.filter(c => c[1]?.method === 'DELETE')
+
+    await userEvent.click(bin)
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent("Delete the custom image \"Golden image\" from the catalog? This cannot be undone.")
+    expect(deletes()).toHaveLength(0)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(deletes().map(c => String(c[0]))).toEqual(['/api/v1/templates/custom-images/ci1']))
   })
 })

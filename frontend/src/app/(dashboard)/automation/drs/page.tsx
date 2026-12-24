@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
 import { useLocale, useTranslations } from 'next-intl'
 import { formatBytes } from '@/utils/format'
@@ -35,6 +35,13 @@ const DRS_TEXT = {
     applied: (n: number) => `VM ${n}대를 옮기기 시작했습니다`,
     waiting: (n: number) => `${n}대는 한 번에 옮길 수 있는 수를 넘어 남겨 두었습니다. 지금 이동이 끝나면 다시 눌러 주세요`,
     skipped: (n: number) => `${n}대는 옮기지 못했습니다 (이미 옮겨졌거나 조건이 바뀜)`,
+    // TTA-26-03298 #4: 승인을 누르면 무엇이 되는지 (옮기는 방식마다), 이미 처리된 추천의 안내
+    modeHint: {
+      manual: '추천만 받기 방식입니다. 승인해도 VM 은 저절로 옮겨지지 않습니다. 옮기려면 [{exec}]을 누르세요.',
+      partial: '확인하고 옮기기 방식입니다. 승인하면 DRS 가 곧 이 VM 을 옮깁니다.',
+      automatic: '알아서 옮기기 방식입니다. 승인하지 않아도 DRS 가 스스로 옮깁니다.',
+    } as Record<string, string>,
+    notPending: (status: string) => `이 추천은 이미 '${status}' 상태라 처리할 수 없습니다. 추천 목록을 새로 불러왔습니다.`,
   },
   en: {
     now: 'Right now', rules: 'Together and apart rules', history: 'Move history', settings: 'Settings',
@@ -49,6 +56,12 @@ const DRS_TEXT = {
     applied: (n: number) => `Started moving ${n} VM${n === 1 ? '' : 's'}`,
     waiting: (n: number) => `${n} left for later: over the number of moves allowed at once. Try again when the current ones finish`,
     skipped: (n: number) => `${n} not moved (already moved or no longer valid)`,
+    modeHint: {
+      manual: 'Recommend only: approving does not move the VM. Press {exec} to move it.',
+      partial: 'Move once approved: once approved, DRS moves this VM shortly.',
+      automatic: 'Move by itself: DRS moves the VM without waiting for an approval.',
+    } as Record<string, string>,
+    notPending: (status: string) => `This recommendation is already '${status}' and can no longer be acted on. The list was reloaded.`,
   },
 }
 
@@ -119,7 +132,7 @@ import MigrationHistoryTab from '@/components/automation/drs/MigrationHistoryTab
 import { GuestGlyph, NodeGlyph } from '@/components/ui/glyphs'
 import { migrationProgressMessage } from '@/components/automation/drs/migrationProgress'
 import { drsReasonText } from '@/components/automation/drs/drsReason'
-import { excessRecommendations, firstRejections, keptRecommendations, staleRecommendations } from '@/components/automation/drs/recommendationPruning'
+import { keptRecommendations } from '@/components/automation/drs/recommendationPruning'
 import DrsActionNoticeDialog from '@/components/automation/drs/DrsActionNoticeDialog'
 import AffinityRulesManager, {
   type AffinityRule, 
@@ -1484,37 +1497,10 @@ return allVMsData.data.vms.map(vm => ({
     [recommendations, maintenanceNodeNames]
   )
 
-  // Recommendations the page already rejected on its own, never sent twice
-  const autoRejectedIds = useRef(new Set<string>())
-
-  const autoReject = useCallback((recs: DRSRecommendation[]) => {
-    const fresh = firstRejections(recs, autoRejectedIds.current)
-    fresh.forEach(rec => {
-      fetch(`/api/v1/orchestrator/drs/recommendations/${rec.id}/reject`, { method: 'POST' }).catch(() => {})
-    })
-    return fresh.length
-  }, [])
-
-  // Auto-reject excess recommendations per cluster (lowest score first),
-  // never an evacuation or a rule violation
-  useEffect(() => {
-    if (autoReject(excessRecommendations(allPendingRecs, maxPending)) === 0) return
-    // Refresh after cleanup
-    const timer = setTimeout(() => mutateRecs(), 1000)
-    return () => clearTimeout(timer)
-  }, [allPendingRecs.length, maxPending])
-
-  // Auto-reject load-balancing recommendations whose source node is no longer above cluster average,
-  // so they stay in sync with live cluster state. An evacuation or a rule violation was not raised by load.
-  useEffect(() => {
-    if (!metricsData || allPendingRecs.length === 0) return
-    const rejected = autoReject(staleRecommendations(allPendingRecs, metricsData as any))
-    if (rejected === 0) return
-    console.log(`[DRS] Auto-rejecting ${rejected} stale recommendation(s) — source node(s) no longer above cluster average`)
-    const timer = setTimeout(() => mutateRecs(), 1000)
-    return () => clearTimeout(timer)
-  }, [allPendingRecs, metricsData])
-
+  // TTA-26-03298 #4: the page no longer rejects recommendations on its own
+  // (beyond maxPending, or a source node that cooled down): it did so 2-3 s
+  // after they appeared, so approving one failed with "Recommendation is
+  // rejected". The engine caps and ages them; the page only limits what it shows.
   // Limit per cluster, every evacuation and rule violation shown
   const pendingRecs = useMemo(() => keptRecommendations(allPendingRecs, maxPending), [allPendingRecs, maxPending])
 
@@ -1813,8 +1799,16 @@ return next
 
       // Gérer les différents cas d'erreur
       const errorMsg = e.message || ''
-      
-      if (errorMsg.includes('has moved') || errorMsg.includes('stale') || errorMsg.includes('does not exist') || errorMsg.includes('Configuration file')) {
+      // The engine refuses a recommendation no longer pending ("Recommendation is rejected"):
+      // say it in the screen's language and reload the list, which was out of date.
+      const notPending = /Recommendation is (\w+)/.exec(errorMsg)
+
+      if (notPending) {
+        setDrawerOpen(false)
+        setSelectedRec(null)
+        await mutateRecs()
+        setActionNotice(DT.notPending(DT.recStatus[notPending[1]] || notPending[1]))
+      } else if (errorMsg.includes('has moved') || errorMsg.includes('stale') || errorMsg.includes('does not exist') || errorMsg.includes('Configuration file')) {
         // VM a bougé ou n'existe plus sur le nœud source
         setDrawerOpen(false)
         setSelectedRec(null)
@@ -1851,7 +1845,7 @@ return next
     } finally {
       setActionLoading(null)
     }
-  }, [mutateRecs, mutateMigrations])
+  }, [mutateRecs, mutateMigrations, DT])
 
   const handleClearRecs = useCallback(async (clusterId: string) => {
     setActionLoading('clear-recs')
@@ -2428,6 +2422,9 @@ return next
             {/* Actions */}
             {(selectedRec.status === 'pending' || selectedRec.status === 'approved') && (
               <Stack spacing={1.5}>
+                <Alert severity="info" data-testid="drs-mode-hint">
+                  {(DT.modeHint[clusterModeOf(selectedRec.connection_id) || drsSettings?.mode || status?.mode || 'manual'] || DT.modeHint.manual).replace('{exec}', t('drsPage.executeMigration'))}
+                </Alert>
                 <Button
                   fullWidth
                   variant="contained"

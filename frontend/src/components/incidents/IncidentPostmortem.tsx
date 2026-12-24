@@ -7,6 +7,8 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, TextField, 
 
 import type { IncidentView } from '@/lib/incidents/types'
 
+import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
+
 import IncidentSection from './IncidentSection'
 import { incidentRequest, type RunFn } from './useIncident'
 
@@ -27,6 +29,10 @@ export default function IncidentPostmortem({ view, canManage, run, inReport }: R
   const [rootCause, setRootCause] = useState(view.root_cause)
   const [impact, setImpact] = useState(view.impact)
   const [action, setAction] = useState('')
+  // TTA-26-03298 #6: deleting an action asks first, naming it
+  const [toDelete, setToDelete] = useState<{ id: string; text: string } | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => setRootCause(view.root_cause), [view.id, view.root_cause])
   useEffect(() => setImpact(view.impact), [view.id, view.impact])
@@ -50,6 +56,15 @@ export default function IncidentPostmortem({ view, canManage, run, inReport }: R
       if (rootCause !== view.root_cause || impact !== view.impact) await incidentRequest(base, 'PATCH', { root_cause: rootCause, impact })
       await incidentRequest(`${base}/close`, 'POST')
     })
+  }
+
+  const confirmDelete = async () => {
+    if (!toDelete) return
+    setDeleting(true)
+    const failure = await run(() => incidentRequest(`${base}/actions/${encodeURIComponent(toDelete.id)}`, 'DELETE'), true)
+    setDeleting(false)
+    if (failure) setDeleteError(failure)
+    else setToDelete(null)
   }
 
   const addAction = async () => {
@@ -94,7 +109,7 @@ export default function IncidentPostmortem({ view, canManage, run, inReport }: R
           />
           {canManage && (
             <Tooltip title={t('postmortem.deleteAction')}>
-              <IconButton size='small' aria-label={t('postmortem.deleteAction')} onClick={() => run(() => incidentRequest(`${base}/actions/${encodeURIComponent(a.id)}`, 'DELETE'))}>
+              <IconButton size='small' aria-label={t('postmortem.deleteAction')} onClick={() => { setDeleteError(null); setToDelete({ id: a.id, text: a.text }) }}>
                 <i className='ri-delete-bin-line' aria-hidden='true' />
               </IconButton>
             </Tooltip>
@@ -143,6 +158,15 @@ export default function IncidentPostmortem({ view, canManage, run, inReport }: R
           )}
         </Box>
       )}
+      <DeleteConfirmDialog
+        open={toDelete !== null}
+        title={t('postmortem.deleteTitle')}
+        message={t('postmortem.deleteMessage', { name: toDelete?.text ?? '' })}
+        busy={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onClose={() => setToDelete(null)}
+      />
     </IncidentSection>
   )
 }

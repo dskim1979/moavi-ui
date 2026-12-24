@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, within } from '@testing-library/react'
 
 import { renderWithProviders, screen, userEvent, waitFor } from '@/__tests__/setup/renderWithProviders'
 
@@ -77,5 +77,23 @@ describe('DeploymentsTab', () => {
     await waitFor(() => expect(screen.getByText('The deployments could not be loaded: database unavailable')).toBeInTheDocument())
     expect(screen.getByText('web-01')).toBeInTheDocument()
     vi.useRealTimers()
+  })
+})
+
+describe('DeploymentsTab delete (TTA-26-03298 #6)', () => {
+  it('asks first, naming the VM and saying the VM stays, and deletes only once confirmed', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ data: [DEPLOYMENT] }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<DeploymentsTab />)
+    expect(await screen.findByText('web-01')).toBeInTheDocument()
+    const deletes = () => fetchMock.mock.calls.filter(c => c[1]?.method === 'DELETE')
+
+    await userEvent.click(screen.getByLabelText('Delete'))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent("Delete the deployment record of \"web-01\"? Only the record is removed: the virtual machine is not deleted.")
+    expect(deletes()).toHaveLength(0)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(deletes().map(c => String(c[0]))).toEqual(['/api/v1/templates/deployments/d1']))
   })
 })

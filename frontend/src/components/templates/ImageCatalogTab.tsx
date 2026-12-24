@@ -24,6 +24,7 @@ import { visibilityBadge } from './CatalogVisibilityField'
 import { useTenant } from '@/contexts/TenantContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import { useToast } from '@/contexts/ToastContext'
+import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 
 interface ImageCatalogTabProps {
   onDeploy?: (image: CloudImage) => void
@@ -172,14 +173,36 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
       .catch(() => {})
   }
 
-  const handleDelete = async (image: any) => {
+  // TTA-26-03298 #6: a delete asks first, naming the image
+  const [toDelete, setToDelete] = useState<any | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const handleDelete = (image: any) => {
     if (!image.isCustom) return
-    // Find the custom image ID
-    const res = await fetch('/api/v1/templates/custom-images').then(r => r.json())
-    const match = (res.data || []).find((ci: any) => ci.slug === image.slug)
-    if (!match) return
-    await fetch(`/api/v1/templates/custom-images/${match.id}`, { method: 'DELETE' })
-    fetchCatalog()
+    setDeleteError(null)
+    setToDelete(image)
+  }
+
+  const confirmDelete = async () => {
+    const image = toDelete
+    if (!image) return
+    setDeleting(true)
+    try {
+      // Find the custom image ID
+      const res = await fetch('/api/v1/templates/custom-images').then(r => r.json())
+      const match = (res.data || []).find((ci: any) => ci.slug === image.slug)
+      if (match) {
+        const del = await fetch(`/api/v1/templates/custom-images/${match.id}`, { method: 'DELETE' })
+        if (!del.ok) throw new Error()
+      }
+      setToDelete(null)
+      fetchCatalog()
+    } catch {
+      setDeleteError(t('errors.generic'))
+    } finally {
+      setDeleting(false)
+    }
   }
 
   // Provider admin only: the catalog is global, so a tenant never sees the
@@ -406,6 +429,15 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
         open={dialogOpen}
         onClose={handleDialogClose}
         editData={editImage}
+      />
+      <DeleteConfirmDialog
+        open={toDelete !== null}
+        title={t('templates.catalog.deleteTitle')}
+        message={t('templates.catalog.deleteMessage', { name: toDelete?.name || toDelete?.slug || '' })}
+        busy={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onClose={() => setToDelete(null)}
       />
     </Box>
   )
