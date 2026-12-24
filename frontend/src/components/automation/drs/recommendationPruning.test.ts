@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  excessRecommendations,
-  firstRejections,
   isMandatoryRecommendation,
   keptRecommendations,
   staleRecommendations,
@@ -23,12 +21,11 @@ describe('isMandatoryRecommendation', () => {
   })
 })
 
-describe('keptRecommendations and excessRecommendations', () => {
+describe('keptRecommendations', () => {
   it('keeps the best ones up to maxPending per cluster', () => {
     const recs = [rec('a'), rec('b'), rec('c'), rec('x', { connection_id: 'c2' })]
 
     expect(ids(keptRecommendations(recs, 2))).toEqual(['a', 'b', 'x'])
-    expect(ids(excessRecommendations(recs, 2))).toEqual(['c'])
   })
 
   it('keeps every evacuation of a node with more guests than maxPending', () => {
@@ -36,14 +33,12 @@ describe('keptRecommendations and excessRecommendations', () => {
     const recs = [...evacuation, rec('lb1'), rec('lb2')]
 
     expect(keptRecommendations(recs, 10)).toHaveLength(12)
-    expect(ids(excessRecommendations(recs, 10))).toEqual(['lb1', 'lb2'])
   })
 
   it('counts mandatory ones against the room left for load balancing', () => {
     const recs = [rec('lb1'), rec('rule', { rule_violation: true }), rec('lb2'), rec('lb3')]
 
     expect(ids(keptRecommendations(recs, 3))).toEqual(['lb1', 'rule', 'lb2'])
-    expect(ids(excessRecommendations(recs, 3))).toEqual(['lb3'])
   })
 })
 
@@ -76,15 +71,5 @@ describe('staleRecommendations', () => {
     ]
 
     expect(staleRecommendations(recs, metrics)).toEqual([])
-  })
-})
-
-describe('firstRejections', () => {
-  it('returns each recommendation once, however often it comes back', () => {
-    const rejected = new Set<string>()
-
-    expect(ids(firstRejections([rec('a'), rec('b')], rejected))).toEqual(['a', 'b'])
-    expect(ids(firstRejections([rec('a'), rec('b'), rec('c')], rejected))).toEqual(['c'])
-    expect(firstRejections([rec('a')], rejected)).toEqual([])
   })
 })

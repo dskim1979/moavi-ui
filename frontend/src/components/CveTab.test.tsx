@@ -120,4 +120,37 @@ describe('CveTab', () => {
     await waitFor(() => expect(screen.getByText('CVE-2026-10024')).toBeTruthy())
     expect(screen.getByText('CVE-2026-10000')).toBeTruthy()
   })
+
+  it('exports every row the filters select as a CSV with a BOM (TTA-26-03298 #2)', async () => {
+    const vulns = Array.from({ length: 25 }, (_, i) => entry({ cveId: `CVE-2026-${String(10000 + i)}`, description: i === 0 ? 'A "quoted", comma' : 'x' }))
+    vulns.push(entry({ cveId: 'CVE-2026-54369', package: 'acl', fixedVersion: '', fixAvailable: false }))
+    mockScan({
+      vulnerabilities: vulns,
+      nodes: [{ node: 'pve1', release: 'trixie', source: 'ssh', packagesScanned: 929, packagesTracked: 297, fixable: 25, noFix: 1 }],
+      lastScan: '2026-09-09T12:00:00Z',
+    })
+    const blobs: Blob[] = []
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' }, revokeObjectURL: () => {} }))
+    let downloaded = ''
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloaded = this.download })
+
+    renderWithProviders(<CveTab connectionId="conn1" node="pve1" available />)
+    await waitFor(() => expect(screen.getByText('CVE-2026-10000')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('cve-export-csv'))
+
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(downloaded).toMatch(/^cve-pve1-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(blobs[0].type).toBe('text/csv;charset=utf-8')
+    const text = await blobs[0].text()
+    // Blob.text() drops a leading BOM when it decodes; the raw bytes keep it.
+    const bytes = new Uint8Array(await blobs[0].arrayBuffer())
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    const lines = text.replace(/^\uFEFF/, '').split('\r\n')
+    expect(lines[0]).toBe('"CVE ID","Package","Installed","Fixed in","Severity","Node","Published","Description"')
+    // All 25 fixable rows, beyond the 20 on the first page; the unfixed one stays out with its filter.
+    expect(lines).toHaveLength(26)
+    expect(text).not.toContain('CVE-2026-54369')
+    expect(lines[1]).toContain('"A ""quoted"", comma"')
+    click.mockRestore()
+  })
 })

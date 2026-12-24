@@ -1,8 +1,13 @@
 // Pure helpers behind the DRS page's pending list: which recommendations it
-// shows, and which ones it rejects on its own. A maintenance evacuation or an
-// affinity rule violation is mandatory: the page never rejects it for being
-// one too many or for a source node that is no longer loaded, since neither
-// was raised by load in the first place.
+// shows. A maintenance evacuation or an affinity rule violation is mandatory:
+// always shown, never hidden for being one too many.
+//
+// The page never rejects a recommendation on its own (TTA-26-03298 #4): it
+// used to reject the ones beyond maxPending and the ones whose source node had
+// cooled down, 2-3 s after they appeared, so an operator approving one got
+// "Recommendation is rejected", and the engine, taking it for a person's
+// reject, kept the guest out of the recommendations for an hour. The engine
+// caps the pending ones itself (capPending) and marks the outdated ones stale.
 
 export interface PrunableRecommendation {
   id: string
@@ -43,16 +48,10 @@ export const keptRecommendations = <T extends PrunableRecommendation>(recs: T[],
   })
 }
 
-/** The optional recommendations beyond maxPending in their cluster. */
-export const excessRecommendations = <T extends PrunableRecommendation>(recs: T[], maxPending: number): T[] => {
-  const kept = new Set(keptRecommendations(recs, maxPending).map(rec => rec.id))
-
-  return recs.filter(rec => !kept.has(rec.id))
-}
-
 /**
  * The load-balancing recommendations whose source node is no longer above
- * its cluster's average memory (2 points of tolerance).
+ * its cluster's average memory (2 points of tolerance). Never rejected for
+ * it: the demo data is checked against it, so its recommendations stand.
  */
 export const staleRecommendations = <T extends PrunableRecommendation>(recs: T[], metrics: ClusterMetrics): T[] =>
   recs.filter(rec => {
@@ -66,15 +65,3 @@ export const staleRecommendations = <T extends PrunableRecommendation>(recs: T[]
     return !!source && source.memory_usage <= avgMem + 2
   })
 
-/**
- * The recommendations not rejected yet, now recorded in `rejected`. A reject
- * that does not take (a role without DRS management, the demo) leaves the
- * recommendation pending: sending it again on every refresh looped.
- */
-export const firstRejections = <T extends { id: string }>(recs: T[], rejected: Set<string>): T[] =>
-  recs.filter(rec => {
-    if (rejected.has(rec.id)) return false
-    rejected.add(rec.id)
-
-    return true
-  })

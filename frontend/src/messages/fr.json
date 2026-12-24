@@ -7953,6 +7953,8 @@
       "deployments": "Déploiements"
     },
     "catalog": {
+      "deleteTitle": "Supprimer l’image personnalisée",
+      "deleteMessage": "Supprimer l’image personnalisée « {name} » du catalogue ? Cette action est irréversible.",
       "search": "Rechercher des images...",
       "deploy": "Déployer",
       "deployTooltip": "Déployer cette image en tant que nouvelle VM",
@@ -8021,6 +8023,8 @@
       "extraLocationHelp": "Sélectionnez la même image stockée sur un autre cluster pour pouvoir la déployer aussi là-bas. Chaque cluster a besoin de sa propre copie, accessible depuis ses nœuds."
     },
     "blueprints": {
+      "deleteTitle": "Supprimer le blueprint",
+      "deleteMessage": "Supprimer le blueprint « {name} » ? Cette action est irréversible.",
       "image": "Image",
       "create": "Créer un Blueprint",
       "edit": "Modifier le Blueprint",
@@ -8185,6 +8189,9 @@
       "statusUnreadable": "L'état du déploiement n'a pas pu être lu ({error}). Il est peut-être encore en cours : consultez l'onglet Déploiements."
     },
     "deployments": {
+      "deleteTitle": "Supprimer l’enregistrement de déploiement",
+      "deleteMessage": "Supprimer l’enregistrement de déploiement de « {name} » ? Seul l’enregistrement est supprimé : la machine virtuelle n’est pas supprimée.",
+      "deleted": "Enregistrement de déploiement supprimé",
       "vm": "Machine Virtuelle",
       "image": "Image",
       "error": "Erreur",
@@ -10947,6 +10954,7 @@
   },
   "cve": {
     "title": "Scanner CVE",
+    "exportCsv": "Exporter en CSV",
     "scanNow": "Scanner",
     "scanning": "Scan en cours...",
     "noVulnerabilities": "Aucune vulnérabilité détectée",
@@ -13321,6 +13329,8 @@
       "description": "Échanges et décisions au fil de l'incident. Les notes internes restent hors du rapport SLA."
     },
     "postmortem": {
+      "deleteTitle": "Supprimer l’action",
+      "deleteMessage": "Supprimer l’action « {name} » ? Cette action est irréversible.",
       "title": "Post-mortem",
       "rootCause": "Cause racine",
       "impact": "Impact",
@@ -14175,8 +14185,8 @@
       "search": "Rechercher dans le journal",
       "levels": {
         "warn": "Avertissements",
-        "all": "Tout",
-        "debug": "Débogage"
+        "info": "Info (sans débogage)",
+        "all": "Tout"
       },
       "count": "{shown} des {read} dernières lignes ({total} dans le fichier)",
       "error": "Le journal Ceph n'a pas pu être lu.",

@@ -16,6 +16,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import EmptyState from '@/components/EmptyState'
 import CreateBlueprintDialog from './CreateBlueprintDialog'
+import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 import { visibilityBadge } from './CatalogVisibilityField'
 import { useTenant } from '@/contexts/TenantContext'
 
@@ -51,6 +52,10 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingBlueprint, setEditingBlueprint] = useState<Blueprint | null>(null)
+  // TTA-26-03298 #6: a delete asks first, naming the blueprint
+  const [toDelete, setToDelete] = useState<Blueprint | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const fetchBlueprints = useCallback(() => {
     setLoading(true)
@@ -65,16 +70,26 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
 
   useEffect(() => { fetchBlueprints() }, [fetchBlueprints])
 
-  const handleDelete = useCallback(async (id: string) => {
+  const handleDelete = useCallback((bp: Blueprint) => {
+    setDeleteError(null)
+    setToDelete(bp)
+  }, [])
+
+  const confirmDelete = useCallback(async () => {
+    if (!toDelete) return
+    setDeleting(true)
     try {
-      const res = await fetch(`/api/v1/templates/blueprints/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/v1/templates/blueprints/${toDelete.id}`, { method: 'DELETE' })
       if (!res.ok) throw new Error('Delete failed')
+      setToDelete(null)
       showToast(t('templates.blueprints.deleted'), 'success')
       fetchBlueprints()
     } catch {
-      showToast(t('errors.generic'), 'error')
+      setDeleteError(t('errors.generic'))
+    } finally {
+      setDeleting(false)
     }
-  }, [fetchBlueprints, showToast, t])
+  }, [toDelete, fetchBlueprints, showToast, t])
 
   const handleEdit = useCallback((bp: Blueprint) => {
     setEditingBlueprint(bp)
@@ -200,7 +215,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
           )}
           {canManage && p.row.ownedByCaller !== false && (
             <Tooltip title={t('common.delete')}>
-              <IconButton size="small" color="error" onClick={() => handleDelete(p.row.id)}>
+              <IconButton size="small" color="error" onClick={() => handleDelete(p.row)}>
                 <i className="ri-delete-bin-line" style={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
@@ -276,6 +291,15 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
         open={dialogOpen}
         onClose={handleDialogClose}
         blueprint={editingBlueprint}
+      />
+      <DeleteConfirmDialog
+        open={toDelete !== null}
+        title={t('templates.blueprints.deleteTitle')}
+        message={t('templates.blueprints.deleteMessage', { name: toDelete?.name ?? '' })}
+        busy={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onClose={() => setToDelete(null)}
       />
     </Box>
   )

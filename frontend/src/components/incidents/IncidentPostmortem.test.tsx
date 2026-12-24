@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProviders, screen, userEvent } from '@/__tests__/setup/renderWithProviders'
@@ -89,5 +89,21 @@ describe('IncidentPostmortem', () => {
 
     expect(screen.queryByRole('button', { name: 'Validate the post-mortem' })).toBeNull()
     expect(screen.queryByLabelText('Corrective action')).toBeNull()
+  })
+})
+
+describe('IncidentPostmortem delete (TTA-26-03298 #6)', () => {
+  it('asks before deleting a corrective action, naming it', async () => {
+    const user = userEvent.setup()
+
+    renderPostmortem({ actions: [{ id: 'x1', incident_id: 'i1', text: 'Replace the disk', done: false, position: 0 }] })
+    await user.click(screen.getByRole('button', { name: 'Delete the action' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent("Delete the action \"Replace the disk\"? This cannot be undone.")
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/incidents/i1/actions/x1')
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
   })
 })

@@ -7999,6 +7999,8 @@
       "deployments": "Deployments"
     },
     "catalog": {
+      "deleteTitle": "Delete custom image",
+      "deleteMessage": "Delete the custom image \"{name}\" from the catalog? This cannot be undone.",
       "search": "Search images...",
       "deploy": "Deploy",
       "deployTooltip": "Deploy this image as a new VM",
@@ -8067,6 +8069,8 @@
       "extraLocationHelp": "Pick the same image as stored on another cluster to make it deployable there too. Each cluster needs its own copy, reachable from its nodes."
     },
     "blueprints": {
+      "deleteTitle": "Delete blueprint",
+      "deleteMessage": "Delete the blueprint \"{name}\"? This cannot be undone.",
       "image": "Image",
       "create": "Create Blueprint",
       "edit": "Edit Blueprint",
@@ -8231,6 +8235,9 @@
       "statusUnreadable": "The deployment status could not be read ({error}). It may still be running: check the Deployments tab."
     },
     "deployments": {
+      "deleteTitle": "Delete deployment record",
+      "deleteMessage": "Delete the deployment record of \"{name}\"? Only the record is removed: the virtual machine is not deleted.",
+      "deleted": "Deployment record deleted",
       "vm": "Virtual Machine",
       "image": "Image",
       "error": "Error",
@@ -10992,6 +10999,7 @@
   },
   "cve": {
     "title": "CVE Scanner",
+    "exportCsv": "Export CSV",
     "scanNow": "Scan Now",
     "scanning": "Scanning...",
     "noVulnerabilities": "No vulnerabilities detected",
@@ -13366,6 +13374,8 @@
       "description": "Exchanges and decisions as the incident is followed. Internal notes stay out of the SLA report."
     },
     "postmortem": {
+      "deleteTitle": "Delete the action",
+      "deleteMessage": "Delete the action \"{name}\"? This cannot be undone.",
       "title": "Post-mortem",
       "rootCause": "Root cause",
       "impact": "Impact",
@@ -14220,8 +14230,8 @@
       "search": "Search the log",
       "levels": {
         "warn": "Warnings",
-        "all": "All",
-        "debug": "Debug"
+        "info": "Info (no debug)",
+        "all": "All"
       },
       "count": "{shown} of the last {read} lines ({total} in the file)",
       "error": "The Ceph log could not be read.",

@@ -7940,6 +7940,8 @@
       "deployments": "部署"
     },
     "catalog": {
+      "deleteTitle": "删除自定义镜像",
+      "deleteMessage": "从目录中删除自定义镜像“{name}”？此操作无法撤销。",
       "search": "搜索镜像...",
       "deploy": "部署",
       "deployTooltip": "将此镜像部署为新 VM",
@@ -8008,6 +8010,8 @@
       "extraLocationHelp": "选择存储在其他集群上的同一镜像，使其也可以在该集群部署。每个集群都需要自己的副本，且其节点可以访问。"
     },
     "blueprints": {
+      "deleteTitle": "删除蓝图",
+      "deleteMessage": "删除蓝图“{name}”？此操作无法撤销。",
       "image": "镜像",
       "create": "创建蓝图",
       "edit": "编辑蓝图",
@@ -8172,6 +8176,9 @@
       "statusUnreadable": "无法读取部署状态（{error}）。部署可能仍在进行中，请查看“部署”选项卡。"
     },
     "deployments": {
+      "deleteTitle": "删除部署记录",
+      "deleteMessage": "删除“{name}”的部署记录？只删除记录，虚拟机不会被删除。",
+      "deleted": "已删除部署记录",
       "vm": "虚拟机",
       "image": "镜像",
       "error": "错误",
@@ -10933,6 +10940,7 @@
   },
   "cve": {
     "title": "CVE 扫描器",
+    "exportCsv": "导出 CSV",
     "scanNow": "立即扫描",
     "scanning": "正在扫描...",
     "noVulnerabilities": "未检测到漏洞",
@@ -13307,6 +13315,8 @@
       "description": "事件处理过程中的沟通与决定。内部备注不会出现在 SLA 报告中。"
     },
     "postmortem": {
+      "deleteTitle": "删除措施",
+      "deleteMessage": "删除措施“{name}”？此操作无法撤销。",
       "title": "事后复盘",
       "rootCause": "根本原因",
       "impact": "影响",
@@ -14161,8 +14171,8 @@
       "search": "搜索日志",
       "levels": {
         "warn": "警告",
-        "all": "全部",
-        "debug": "调试"
+        "info": "信息 (不含调试)",
+        "all": "全部"
       },
       "count": "最近 {read} 行中的 {shown} 行（文件共 {total} 行）",
       "error": "无法读取 Ceph 日志。",

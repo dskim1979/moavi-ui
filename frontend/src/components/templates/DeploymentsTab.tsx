@@ -6,6 +6,7 @@ import { Alert, Box, Chip, IconButton, Tooltip, Typography } from '@mui/material
 import { DataGrid, GridColDef } from '@mui/x-data-grid'
 
 import { useToast } from '@/contexts/ToastContext'
+import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 import { errorMessage, fetchJsonResult } from '@/lib/api/fetchJsonSafe'
 import EmptyState from '@/components/EmptyState'
 import DeploymentDetailDialog from './DeploymentDetailDialog'
@@ -52,6 +53,10 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [detailDeployment, setDetailDeployment] = useState<Deployment | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
+  // TTA-26-03298 #6: a delete asks first, naming the VM, and says the VM stays
+  const [toDelete, setToDelete] = useState<Deployment | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const fetchDeployments = useCallback(() => {
     fetchJsonResult<Deployment[]>('/api/v1/templates/deployments')
@@ -80,15 +85,26 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
     return () => clearInterval(interval)
   }, [deployments, fetchDeployments])
 
-  const handleDelete = useCallback(async (id: string) => {
+  const handleDelete = useCallback((deployment: Deployment) => {
+    setDeleteError(null)
+    setToDelete(deployment)
+  }, [])
+
+  const confirmDelete = useCallback(async () => {
+    if (!toDelete) return
+    setDeleting(true)
     try {
-      const res = await fetch(`/api/v1/templates/deployments/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/v1/templates/deployments/${toDelete.id}`, { method: 'DELETE' })
       if (!res.ok) throw new Error()
+      setToDelete(null)
+      showToast(t('templates.deployments.deleted'), 'success')
       fetchDeployments()
     } catch {
-      showToast(t('errors.generic'), 'error')
+      setDeleteError(t('errors.generic'))
+    } finally {
+      setDeleting(false)
     }
-  }, [fetchDeployments, showToast, t])
+  }, [toDelete, fetchDeployments, showToast, t])
 
   const handleViewDetail = useCallback((deployment: Deployment) => {
     setDetailDeployment(deployment)
@@ -189,7 +205,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
           )}
           {['failed', 'completed'].includes(p.row.status) && (
             <Tooltip title={t('common.delete')}>
-              <IconButton size="small" color="error" onClick={() => handleDelete(p.row.id)}>
+              <IconButton size="small" color="error" onClick={() => handleDelete(p.row)}>
                 <i className="ri-delete-bin-line" style={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
@@ -257,6 +273,15 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
         open={detailOpen}
         deployment={detailDeployment}
         onClose={handleCloseDetail}
+      />
+      <DeleteConfirmDialog
+        open={toDelete !== null}
+        title={t('templates.deployments.deleteTitle')}
+        message={t('templates.deployments.deleteMessage', { name: toDelete ? (toDelete.vmName || `VM ${toDelete.vmid}`) : '' })}
+        busy={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onClose={() => setToDelete(null)}
       />
     </Box>
   )

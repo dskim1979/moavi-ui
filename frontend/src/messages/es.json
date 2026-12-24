@@ -7940,6 +7940,8 @@
       "deployments": "Despliegues"
     },
     "catalog": {
+      "deleteTitle": "Eliminar imagen personalizada",
+      "deleteMessage": "¿Eliminar la imagen personalizada «{name}» del catálogo? No se puede deshacer.",
       "search": "Buscar imágenes...",
       "deploy": "Desplegar",
       "deployTooltip": "Desplegar esta imagen como una nueva VM",
@@ -8008,6 +8010,8 @@
       "extraLocationHelp": "Seleccione la misma imagen almacenada en otro clúster para poder desplegarla también allí. Cada clúster necesita su propia copia, accesible desde sus nodos."
     },
     "blueprints": {
+      "deleteTitle": "Eliminar blueprint",
+      "deleteMessage": "¿Eliminar el blueprint '{name}'? No se puede deshacer.",
       "image": "Imagen",
       "create": "Crear blueprint",
       "edit": "Editar blueprint",
@@ -8172,6 +8176,9 @@
       "statusUnreadable": "No se pudo leer el estado del despliegue ({error}). Puede que siga en curso: consulte la pestaña Despliegues."
     },
     "deployments": {
+      "deleteTitle": "Eliminar registro de despliegue",
+      "deleteMessage": "¿Eliminar el registro de despliegue de «{name}»? Solo se elimina el registro: la máquina virtual no se elimina.",
+      "deleted": "Registro de despliegue eliminado",
       "vm": "Máquina virtual",
       "image": "Imagen",
       "error": "Error",
@@ -10933,6 +10940,7 @@
   },
   "cve": {
     "title": "Escáner CVE",
+    "exportCsv": "Exportar CSV",
     "scanNow": "Escanear ahora",
     "scanning": "Escaneando...",
     "noVulnerabilities": "No se han detectado vulnerabilidades",
@@ -13307,6 +13315,8 @@
       "description": "Intercambios y decisiones a lo largo del incidente. Las notas internas nunca aparecen en el informe SLA."
     },
     "postmortem": {
+      "deleteTitle": "Eliminar la acción",
+      "deleteMessage": "¿Eliminar la acción «{name}»? No se puede deshacer.",
       "title": "Post-mortem",
       "rootCause": "Causa raíz",
       "impact": "Impacto",
@@ -14161,8 +14171,8 @@
       "search": "Buscar en el registro",
       "levels": {
         "warn": "Advertencias",
-        "all": "Todo",
-        "debug": "Depuración"
+        "info": "Info (sin depuración)",
+        "all": "Todo"
       },
       "count": "{shown} de las últimas {read} líneas ({total} en el archivo)",
       "error": "No se pudo leer el registro de Ceph.",
