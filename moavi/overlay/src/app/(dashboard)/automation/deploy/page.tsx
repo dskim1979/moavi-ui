@@ -6,6 +6,7 @@
 //  API: /api/v1/moavi/deploy (lib/moavi/deploy/*)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/(dashboard)/automation/deploy/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useLocale } from 'next-intl'
@@ -375,6 +376,7 @@ function NewDialog({ L, en, onClose, onCreated }: { L: typeof TEXT.ko; en: boole
 }
 
 function DetailDialog({ L, en, r, canApprove, onClose, onChanged }: { L: typeof TEXT.ko; en: boolean; r: Req; canApprove: boolean; onClose: () => void; onChanged: () => void }) {
+  const { confirm, confirmDialog } = useConfirm()
   const [password, setPassword] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -382,7 +384,7 @@ function DetailDialog({ L, en, r, canApprove, onClose, onChanged }: { L: typeof 
   const s = r.spec
 
   const act = async (action: 'approve' | 'reject') => {
-    if (action === 'approve' && !window.confirm(L.confirmApprove(r.placement.length))) return
+    if (action === 'approve' && !(await confirm({ title: L.approve, message: L.confirmApprove(r.placement.length), confirmLabel: L.approve, color: 'primary' }))) return
     setBusy(true)
     setErr('')
     try {
@@ -402,6 +404,7 @@ function DetailDialog({ L, en, r, canApprove, onClose, onChanged }: { L: typeof 
 
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
+      {confirmDialog}
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {L.detail} — {s.names.join(', ')} <Chip size='small' color={stColor(r.status)} label={L.st[r.status]} />
       </DialogTitle>

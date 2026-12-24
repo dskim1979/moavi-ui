@@ -6,6 +6,7 @@
 //  아래에 하드웨어 감시·알림 카드(BmcMonitorCard) — 이상 시 대시보드 알림·메일
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
@@ -96,6 +97,7 @@ const TEXT = {
 }
 
 export default function HardwareTab() {
+  const { confirm, confirmDialog } = useConfirm()
   const national = useNationalMode()
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const { data: connData } = usePVEConnections()
@@ -257,7 +259,7 @@ export default function HardwareTab() {
   }
 
   const remove = async (s: Server) => {
-    if (!window.confirm(L.confirmDelete(s.name))) return
+    if (!(await confirm({ message: L.confirmDelete(s.name) }))) return
     await fetch(`${API}?id=${encodeURIComponent(s.id)}`, { method: 'DELETE' })
     load()
   }
@@ -288,6 +290,7 @@ export default function HardwareTab() {
 
   return (
     <Box sx={{ p: 3, overflow: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {confirmDialog}
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
         <Box sx={{ flex: 1 }}>
           <Typography variant='h6'>{L.title}</Typography>

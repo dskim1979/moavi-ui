@@ -6,6 +6,7 @@
 //  API: /api/v1/moavi/ai/mcp-tokens (lib/moavi/mcp/tokens.ts), 서버: /api/v1/moavi/mcp
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
@@ -210,6 +211,7 @@ function ConnectGuide({ url, token, L, en }: { url: string; token: string; L: ty
 }
 
 export default function McpServerCard() {
+  const { confirm, confirmDialog } = useConfirm()
   const en = useLocale() === 'en'
   const L = TEXT[en ? 'en' : 'ko']
   const [tokens, setTokens] = useState<Token[]>([])
@@ -267,7 +269,7 @@ export default function McpServerCard() {
   }
 
   const revoke = async (t: Token) => {
-    if (!window.confirm(L.confirmRevoke(t.name))) return
+    if (!(await confirm({ title: L.revokeTip, message: L.confirmRevoke(t.name), confirmLabel: L.revokeTip }))) return
     await fetch(`${API}?id=${encodeURIComponent(t.id)}`, { method: 'DELETE' })
     load()
   }
@@ -298,6 +300,7 @@ export default function McpServerCard() {
 
   return (
     <Card variant='outlined'>
+      {confirmDialog}
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
           <Box sx={{ flex: 1 }}>

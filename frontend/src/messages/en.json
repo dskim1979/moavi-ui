@@ -7563,6 +7563,7 @@
       "failedOverTooltip": "This job's DR copy is now production. Resuming replication would overwrite it — failback first."
     },
     "plans": {
+      "deletePlanNamed": "Delete the recovery plan \"{name}\"? This cannot be undone. Its replication jobs and VMs are not deleted.",
       "planName": "Plan",
       "sourceDestination": "Source / Destination",
       "lastTest": "Last test",
@@ -11607,6 +11608,7 @@
     }
   },
   "tenants": {
+    "removeUserConfirm": "Remove \"{name}\" from this tenant? The user account is not deleted.",
     "title": "Tenants",
     "subtitle": "Manage isolated environments for different organizations or teams.",
     "newTenant": "New Tenant",
@@ -11804,6 +11806,7 @@
     "groupByZone": "Zone"
   },
   "vdc": {
+    "storagePolicyDeleteConfirm": "Delete the storage policy \"{name}\"? This cannot be undone.",
     "catalogGrantTitle": "Catalogue",
     "catalogGrantHint": "Grant provider custom images and blueprints to this vDC. The tenant sees them in its catalogue and may deploy them in this vDC only; entries shared with all tenants are listed for reference.",
     "catalogGrantImages": "Custom images",

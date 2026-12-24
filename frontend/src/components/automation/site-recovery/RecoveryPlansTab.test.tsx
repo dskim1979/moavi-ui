@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { cleanup, waitFor } from '@testing-library/react'
 
-import { renderWithProviders, screen, userEvent } from '@/__tests__/setup/renderWithProviders'
+import { renderWithProviders, screen, userEvent, within } from '@/__tests__/setup/renderWithProviders'
 import type { RecoveryExecution, RecoveryPlan, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
 
 import RecoveryPlansTab from './RecoveryPlansTab'
@@ -47,6 +47,7 @@ function Harness({
   onHistoryCleared,
   onFailback,
   onEditPlan,
+  onDeletePlan,
   jobs = [],
 }: {
   plans: RecoveryPlan[]
@@ -56,6 +57,7 @@ function Harness({
   onHistoryCleared?: () => void
   onFailback?: (id: string) => void
   onEditPlan?: (id: string) => void
+  onDeletePlan?: (id: string) => void
   jobs?: ReplicationJob[]
 }) {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
@@ -73,7 +75,7 @@ function Harness({
       onFailover={vi.fn()}
       onFailback={onFailback || vi.fn()}
       onEditPlan={onEditPlan || vi.fn()}
-      onDeletePlan={vi.fn()}
+      onDeletePlan={onDeletePlan || vi.fn()}
       onCleanupTest={onCleanupTest}
       onHistoryCleared={onHistoryCleared}
       connections={[]}
@@ -365,4 +367,16 @@ describe('RecoveryPlansTab: a plan whose connection was deleted (ui#1394)', () =
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
   })
+})
+
+it('asks before deleting a plan, naming it, and deletes only once confirmed (TTA-26-03298)', async () => {
+  const onDeletePlan = vi.fn()
+  renderWithProviders(<Harness plans={[plan()]} history={[]} onTestFailover={vi.fn()} onCleanupTest={vi.fn()} onDeletePlan={onDeletePlan} />)
+  await openDrawer()
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  const dialog = screen.getAllByRole('dialog').at(-1)!
+  expect(dialog).toHaveTextContent('Delete the recovery plan "Prod DR"? This cannot be undone.')
+  expect(onDeletePlan).not.toHaveBeenCalled()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  expect(onDeletePlan).toHaveBeenCalledWith('plan-1')
 })

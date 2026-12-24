@@ -6,6 +6,7 @@
 // list. One Card per connection so an operator managing several clusters
 // sees each cluster's policies without leaving the page.
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 삭제 전 확인 (TTA-26-03298)
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
@@ -152,6 +153,7 @@ function qosCapsChanged(policy: StoragePolicyDto, next: QosCaps): boolean {
 
 export default function StoragePoliciesSection({ connections }: Props) {
   const t = useTranslations()
+  const { confirm, confirmDialog } = useConfirm()
 
   const [policies, setPolicies] = useState<Record<string, StoragePolicyDto[]>>({})
   const [storagesByConn, setStoragesByConn] = useState<Record<string, CandidateStorage[]>>({})
@@ -393,6 +395,7 @@ export default function StoragePoliciesSection({ connections }: Props) {
 
   const handleDelete = async (connectionId: string, policy: StoragePolicyDto) => {
     if (policy.vdcCount) return
+    if (!(await confirm({ message: t('vdc.storagePolicyDeleteConfirm', { name: policy.name }) }))) return
     setSectionError('')
     try {
       const res = await fetch(
@@ -429,6 +432,7 @@ export default function StoragePoliciesSection({ connections }: Props) {
 
   return (
     <Box sx={{ mb: 3 }}>
+      {confirmDialog}
       <Typography variant="h6">{t('vdc.storagePoliciesTitle')}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {t('vdc.storagePoliciesHint')}

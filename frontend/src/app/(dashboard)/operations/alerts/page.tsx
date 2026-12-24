@@ -612,9 +612,10 @@ return true
     reportBatch(counts, ids.length, true)
   }
 
-  // Batch delete goes through the confirmation dialog (unlike single-row delete)
+  // Every delete goes through the confirmation dialog, one row as a batch (TTA-26-03298: single-row delete used to skip it)
   const requestDeleteSelected = (ids: string[]) => {
-    if (!isEnterprise || ids.length === 0) return
+    // handleDeleteAlerts checks the licence itself: the MOAVI alerts (hypervisor, BMC, traffic) are deleted without it
+    if (ids.length === 0) return
 
     setConfirmDialog({
       open: true,
@@ -756,7 +757,7 @@ return true
                 </Tooltip>
               )}
               <Tooltip title={t('common.delete')}>
-                <Button size="small" color="error" onClick={() => handleDeleteAlerts([id])}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
                   <i className="ri-delete-bin-line" />
                 </Button>
               </Tooltip>
@@ -775,7 +776,7 @@ return true
                 </Tooltip>
               )}
               <Tooltip title={t('common.delete')}>
-                <Button size="small" color="error" onClick={() => handleDeleteAlerts([id])}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
                   <i className="ri-delete-bin-line" />
                 </Button>
               </Tooltip>
@@ -800,7 +801,7 @@ return true
                 </Button>
               </Tooltip>
               <Tooltip title={t('common.delete')}>
-                <Button size="small" color="error" onClick={() => handleDeleteAlerts([id])}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
                   <i className="ri-delete-bin-line" />
                 </Button>
               </Tooltip>
@@ -812,7 +813,7 @@ return true
           return (
             <Box sx={{ display: 'flex', gap: 0.5 }}>
               <Tooltip title={t('common.delete')}>
-                <Button size="small" color="error" onClick={() => handleDeleteAlerts([id])}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
                   <i className="ri-delete-bin-line" />
                 </Button>
               </Tooltip>
@@ -947,7 +948,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                   onResolve={id => void handleResolveSingle(id)}
                   onMute={(e, fp) => handleMuteClick(e as any, fp)}
                   onUnmute={fp => void handleUnmute(fp)}
-                  onDelete={id => handleDeleteAlerts([id])}
+                  onDelete={id => requestDeleteSelected([id])}
                   extra={incidentsEnabled ? (a => alertIncidents[a.id] ? (
                     <IncidentCell summary={alertIncidents[a.id]} onOpen={incidentId => setIncidentDialog({ incidentId })} />
                   ) : (

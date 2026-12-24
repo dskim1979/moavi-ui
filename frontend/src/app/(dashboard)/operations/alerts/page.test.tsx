@@ -141,6 +141,9 @@ describe('single alert actions', () => {
     answer = () => refused('delete refused')
     renderWithProviders(<AlertsPage />)
     await userEvent.click(row('a1').getByRole('button', { name: 'Delete' }))
+    // TTA-26-03298: one row asks first too, as a selection does
+    expect(fetchMock.mock.calls.some(c => c[1]?.method === 'DELETE')).toBe(false)
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
 
     await waitFor(() => expect(lastToast()).toEqual(['1 of 1 actions failed: delete refused', 'error']))
   })
@@ -148,6 +151,7 @@ describe('single alert actions', () => {
   it('deletes a single alert silently when accepted', async () => {
     renderWithProviders(<AlertsPage />)
     await userEvent.click(row('a1').getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
 
     await waitFor(() => expect(state.mutate).toHaveBeenCalled())
     expect(toasts()).toEqual([])
