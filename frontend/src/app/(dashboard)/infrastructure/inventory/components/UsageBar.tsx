@@ -1,5 +1,6 @@
-import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import React from 'react'
+
+import { useTranslations } from 'next-intl'
 
 import { Box, Tooltip, Typography } from '@mui/material'
 
@@ -167,6 +168,7 @@ function UsageBar({
   extra?: React.ReactNode
   marker?: UsageBarMarker
 }) {
+  const t = useTranslations('inventory.usageBar')
   const iconClass = icon || getMetricIcon(label)
 
   if (mode === 'pct') {
@@ -184,7 +186,7 @@ function UsageBar({
             {extra}
           </Box>
           <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>
-            Free: {Math.round(free)}%
+            {t('idle', { value: `${Math.round(free)}%` })}
           </Typography>
         </Box>
 
@@ -192,10 +194,10 @@ function UsageBar({
 
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
           <Typography variant="caption" sx={{ color: 'text.primary', fontWeight: 500 }}>
-            Used: {Math.round(u)}%
+            {t('used', { value: `${Math.round(u)}%` })}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <MT>Capacity: 100%</MT>
+            {t('pctScale')}
           </Typography>
         </Box>
       </Box>
@@ -218,7 +220,7 @@ function UsageBar({
           {extra}
         </Box>
         <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>
-          Free: {formatBytes(free)}
+          {t('free', { value: formatBytes(free) })}
         </Typography>
       </Box>
 
@@ -226,10 +228,10 @@ function UsageBar({
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
         <Typography variant="caption" sx={{ color: 'text.primary', fontWeight: 500 }}>
-          Used: {formatBytes(u)}
+          {t('used', { value: formatBytes(u) })}
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          Capacity: {formatBytes(cap)}
+          {t('capacity', { value: formatBytes(cap) })}
         </Typography>
       </Box>
     </Box>

@@ -223,7 +223,7 @@ return n })
   }
 
   const handleSave = async (confirmRevoke = false) => {
-    if (!role?.is_system && !name.trim()) { setError(t('common.error'));
+    if (!role?.is_system && !name.trim()) { setError(t('rbacPage.roleNameRequired'));
 
 return }
     if (showPublication && isPublished && !publishAll && publishedTenants.length === 0) {
@@ -274,7 +274,7 @@ return }
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle><i className={isEdit ? 'ri-edit-line' : 'ri-add-line'} style={{marginRight:8}}/>{isEdit ? t('common.edit') : t('common.add')}</DialogTitle>
+      <DialogTitle><i className={isEdit ? 'ri-edit-line' : 'ri-add-line'} style={{marginRight:8}}/>{isEdit ? t('rbacPage.editRole') : t('rbacPage.newRole')}</DialogTitle>
       {/* DialogTitle zeroes the content's top padding: the first fields' floating labels were clipped. */}
       <DialogContent sx={{ pt: '20px !important' }}>
         {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
@@ -649,7 +649,7 @@ return scopeOptions.filter((o: any) =>
 
   const handleSave = async () => {
     if (!user || !roleId) {
-      setError(t('common.error'))
+      setError(t('rbacPage.assignPickUserRole'))
       
 return
     }
@@ -663,7 +663,7 @@ return
     const scopeHasNoTarget = scopeType === 'global' || scopeType === 'inherit'
 
     if (!scopeHasNoTarget && selectedTargets.length === 0) {
-      setError(t('common.error'))
+      setError(t('rbacPage.assignPickTarget'))
 
 return
     }

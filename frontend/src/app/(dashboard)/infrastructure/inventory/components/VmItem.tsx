@@ -205,7 +205,7 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, px: 1.5, py: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: statusColor, flexShrink: 0, ml: '4px' }} />
-            <Typography variant="caption" sx={{ textTransform: 'capitalize', fontSize: 11 }}>{status || 'unknown'}</Typography>
+            <Typography variant="caption" sx={{ textTransform: 'capitalize', fontSize: 11 }}>{status === 'running' || status === 'stopped' || status === 'paused' ? t(`inventory.${status}`) : status || t('common.unknown')}</Typography>
           </Box>
           {status === 'running' && cpu != null && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>

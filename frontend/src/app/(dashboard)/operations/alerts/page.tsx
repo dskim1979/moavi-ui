@@ -224,6 +224,12 @@ return <Chip size="small" label={cfg.labelKey ? t(cfg.labelKey) : status} color=
    Page
 -------------------------------- */
 
+// MOAVI: 정규식으로 읽히지 않는 패턴인지 (엔진 safeRegex 와 같은 기준 — 대소문자 무시)
+function moaviRegexBroken(v?: string): boolean {
+  if (!v) return false
+  try { new RegExp(v, 'i'); return false } catch { return true }
+}
+
 export default function AlertsPage() {
   const t = useTranslations()
   const { setPageInfo } = usePageTitle()
@@ -1142,9 +1148,12 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
               disableCloseOnSelect
             />
             <TextField label={t('alerts.pattern')} value={ruleForm.pattern || ''} onChange={(e) => setRuleForm({ ...ruleForm, pattern: e.target.value })} fullWidth
-              placeholder={t('alerts.patternPlaceholder')} helperText={t('alerts.optionalRegex')} />
+              // MOAVI: 정규식이 틀리면 엔진이 글자 그대로 포함 여부로 찾음 — 그 사실을 칸 아래에 알림
+              color={moaviRegexBroken(ruleForm.pattern) ? 'warning' : undefined} focused={moaviRegexBroken(ruleForm.pattern) || undefined}
+              placeholder={t('alerts.patternPlaceholder')} helperText={moaviRegexBroken(ruleForm.pattern) ? t('alerts.regexInvalidLiteral') : t('alerts.optionalRegex')} />
             <TextField label={t('alerts.excludePattern')} value={ruleForm.exclude_pattern || ''} onChange={(e) => setRuleForm({ ...ruleForm, exclude_pattern: e.target.value })} fullWidth
-              placeholder={t('alerts.excludePatternPlaceholder')} helperText={t('alerts.excludePatternHelp')} />
+              color={moaviRegexBroken(ruleForm.exclude_pattern) ? 'warning' : undefined} focused={moaviRegexBroken(ruleForm.exclude_pattern) || undefined}
+              placeholder={t('alerts.excludePatternPlaceholder')} helperText={moaviRegexBroken(ruleForm.exclude_pattern) ? t('alerts.regexInvalidLiteral') : t('alerts.excludePatternHelp')} />
             <FormControl fullWidth>
               <InputLabel>{t('alerts.alertSeverity')}</InputLabel>
               <Select value={ruleForm.severity || 'warning'} label={t('alerts.alertSeverity')} onChange={(e) => setRuleForm({ ...ruleForm, severity: e.target.value as EventRule['severity'] })}>

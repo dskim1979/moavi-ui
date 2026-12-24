@@ -657,9 +657,9 @@ function RootInventoryView({
                           >
                             <i className="ri-alarm-warning-line" style={{ fontSize: 13, color: criticals > 0 ? theme.palette.error.main : theme.palette.warning.main }} />
                             <Typography variant="caption" fontWeight={600} sx={{ color: criticals > 0 ? 'error.main' : 'warning.main', fontSize: 11 }}>
-                              {criticals > 0 && `${criticals} critical`}
-                              {criticals > 0 && warnings > 0 && ', '}
-                              {warnings > 0 && `${warnings} warning${warnings > 1 ? 's' : ''}`}
+                              {criticals > 0 && t('inventory.counts.critical', { count: criticals })}
+                              {criticals > 0 && warnings > 0 && t('inventory.counts.alertSep')}
+                              {warnings > 0 && t('inventory.counts.warnings', { count: warnings })}
                             </Typography>
                           </Stack>
                         </MuiTooltip>
@@ -679,28 +679,28 @@ function RootInventoryView({
                 <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mt: 0.5 }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
-                    {clusters.length} {clusters.length > 1 ? 'clusters' : 'cluster'}
+                    {t('inventory.counts.clusters', { count: clusters.length })}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-server-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
-                    {hosts.length} nodes
+                    {t('inventory.counts.nodes', { count: hosts.length })}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-play-fill" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle', color: theme.palette.success.main }} />
-                    {vmStats.running} {t('inventory.running')}
+                    {t('inventory.counts.running', { count: vmStats.running })}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-stop-fill" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
-                    {vmStats.stopped} {t('inventory.stopped')}
+                    {t('inventory.counts.stopped', { count: vmStats.stopped })}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-instance-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
-                    {vmStats.total} VMs
+                    {t('inventory.counts.vms', { count: vmStats.total })}
                   </Typography>
                   {pbsServers && pbsServers.length > 0 && (
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                       <i className="ri-hard-drive-2-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
-                      {pbsServers.length} PBS
+                      {t('inventory.counts.pbs', { count: pbsServers.length })}
                     </Typography>
                   )}
                 </Stack>
@@ -1050,7 +1050,7 @@ function RootInventoryView({
           >
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
               <Typography fontWeight={600}>
-                {expandedGraph === 'cpu' ? 'CPU' : expandedGraph === 'load' ? 'Server Load' : expandedGraph === 'ram' ? 'RAM' : 'Network'}
+                {expandedGraph === 'cpu' ? 'CPU' : expandedGraph === 'load' ? mt('Server Load') : expandedGraph === 'ram' ? 'RAM' : mt('Network')}
               </Typography>
               <IconButton size="small" onClick={() => setExpandedGraph(null)}>
                 <i className="ri-close-line" style={{ fontSize: 18 }} />

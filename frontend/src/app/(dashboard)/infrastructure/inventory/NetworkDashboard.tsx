@@ -199,6 +199,7 @@ function VlanVmsList({ vlans, aliases, nodeStatus, onOpen }: Readonly<{
 }>) {
   const theme = useTheme()
   const t = useTranslations('inventory.networkGuests')
+  const tc = useTranslations('inventory.counts')
   const { isOpen, toggle } = useExpanded()
 
   return (
@@ -235,7 +236,7 @@ function VlanVmsList({ vlans, aliases, nodeStatus, onOpen }: Readonly<{
                   </Typography>
                   <Box sx={{ flex: 1 }} />
                   <Chip
-                    label={`${v.vmCount} VM${v.vmCount > 1 ? 's' : ''}`}
+                    label={tc('vms', { count: v.vmCount })}
                     size="small"
                     sx={{ height: 20, fontSize: 11, fontWeight: 600, bgcolor: alpha(theme.palette.text.primary, 0.06) }}
                   />
@@ -265,6 +266,7 @@ type VnetSummary = {
 export default function NetworkDashboard({ connectionIds, connectionNames, hosts, onSelect }: Props) {
   const theme = useTheme()
   const t = useTranslations('inventory.networkGuests')
+  const tc = useTranslations('inventory.counts')
   const isDark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
   const vnetRows = useExpanded()
@@ -451,7 +453,7 @@ export default function NetworkDashboard({ connectionIds, connectionNames, hosts
               count={vmsConnectedToTenantVnets}
               total={summary.totalVmsWithNetwork}
               accent="#f59e0b"
-              hint={summary.totalVmsWithNetwork > 0 ? `of ${summary.totalVmsWithNetwork} VM${summary.totalVmsWithNetwork > 1 ? 's' : ''} with NIC` : undefined}
+              hint={summary.totalVmsWithNetwork > 0 ? tc('ofVmsWithNic', { count: summary.totalVmsWithNetwork }) : undefined}
             />
           </Stack>
         )

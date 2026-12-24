@@ -782,12 +782,12 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           </Typography>
           {bulkActionDialog.action === 'start-all' && (
             <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>
-              {getNodeVms(bulkActionDialog.connId, bulkActionDialog.node).filter(v => v.status === 'stopped').length} VMs
+              {t('inventory.counts.vms', { count: getNodeVms(bulkActionDialog.connId, bulkActionDialog.node).filter(v => v.status === 'stopped').length })}
             </Typography>
           )}
           {bulkActionDialog.action === 'shutdown-all' && (
             <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>
-              {getNodeVms(bulkActionDialog.connId, bulkActionDialog.node).filter(v => v.status === 'running').length} VMs
+              {t('inventory.counts.vms', { count: getNodeVms(bulkActionDialog.connId, bulkActionDialog.node).filter(v => v.status === 'running').length })}
             </Typography>
           )}
         </DialogContent>

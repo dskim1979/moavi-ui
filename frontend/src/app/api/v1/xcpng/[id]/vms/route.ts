@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { hvRouteError } from "@/lib/moavi/hvRouteError" // MOAVI
 
 import { getSessionPrisma } from "@/lib/tenant"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
@@ -49,7 +50,7 @@ export async function GET(
       await src.close().catch(() => {})
     }
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })
+    return hvRouteError(e) // MOAVI: 닿지 못하면 502 + 한국어
   }
 }
 

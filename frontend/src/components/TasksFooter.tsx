@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
+import { koKR as muiKoKR } from '@mui/material/locale' // MOAVI
+import { moaviGridThemeKo } from '@/lib/moavi/gridLocale' // MOAVI
 import { getDateLocale } from '@/lib/i18n/date'
 
 import {
@@ -710,7 +712,7 @@ export default function TasksFooter({
       divider: 'rgba(231,227,252,0.12)',
     },
     typography: theme.typography,
-  }), [theme.typography])
+  }, ...(locale === 'ko' ? [muiKoKR, moaviGridThemeKo] : [])), [theme.typography, locale]) // MOAVI: 작업 표시줄 표도 한국어
 
   // Columns
   const columns: GridColDef[] = [

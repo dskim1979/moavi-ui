@@ -19,16 +19,18 @@ const fetchJson = async (url: string) => {
 
 const TXT = {
   ko: {
-    kinds: (n: number) => `${n}종`, hosts: (n: number) => `호스트 ${n}`, vms: (n: number) => `VM ${n}`, migrations: '이관·복제 현황',
+    kinds: (n: number) => `${n}종`, hosts: (n: number) => `호스트 ${n}대`, vms: (n: number) => `VM ${n}개`, migrations: '이관·복제 현황',
     inProgress: (n: number) => `진행 ${n}`, replicas: (n: number) => `복제 ${n}`,
     title: 'MOAVI 전체', sub: '등록된 모든 하이퍼바이저를 한 곳에서', running: '실행 중', alarms: '경보', cpu: 'CPU', mem: '메모리', none: '등록된 연결 없음', unreachable: (n: number) => `연결 실패 ${n}`,
-    clusters: (c: number, n: number) => `${c} 클러스터 · ${n} 노드`,
+    clusters: (c: number, n: number) => `클러스터 ${c}개 · 노드 ${n}대`,
+    offline: (n: number) => `오프라인 ${n}대`, down: (n: number) => `응답 없음 ${n}대`, ok: '정상',
   },
   en: {
     kinds: (n: number) => `${n} kinds`, hosts: (n: number) => `${n} hosts`, vms: (n: number) => `${n} VMs`, migrations: 'Migrations & replicas',
     inProgress: (n: number) => `${n} running`, replicas: (n: number) => `${n} replicas`,
     title: 'MOAVI overview', sub: 'Every registered hypervisor in one place', running: 'running', alarms: 'Alarms', cpu: 'CPU', mem: 'Memory', none: 'No connection', unreachable: (n: number) => `${n} unreachable`,
     clusters: (c: number, n: number) => `${c} clusters · ${n} nodes`,
+    offline: (n: number) => `${n} offline`, down: (n: number) => `${n} down`, ok: 'OK',
   },
 }
 const useL = () => TXT[useKo() ? 'ko' : 'en']
@@ -97,7 +99,7 @@ export function MoaviMigrationsRow({ onOpen, selected }: { onOpen: () => void; s
     }}>
       <i className='ri-swap-box-line' style={{ fontSize: 14, color: '#1668E3' }} />
       <Typography sx={{ fontSize: 13 }}>{L.migrations}</Typography>
-      <Typography sx={{ fontSize: 11, opacity: 0.6 }}>{L.inProgress(Math.max(0, inProgress - activeReps))} · {L.replicas(activeReps)}</Typography>
+      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{L.inProgress(Math.max(0, inProgress - activeReps))} · {L.replicas(activeReps)}</Typography>
     </Box>
   )
 }
@@ -144,9 +146,9 @@ export function MoaviHvSummary({ pve, onOpenMigrations }: {
         {pve.nodes > 0 && card('proxmox', 'Proxmox VE', '/images/proxmox-logo.svg', [
           ['', L.clusters(pve.clusters, pve.nodes)],
           [L.vms(pve.vms), `${L.running} ${pve.running}`],
-        ], undefined, pve.nodesDown ? `${pve.nodesDown} offline` : null)}
+        ], undefined, pve.nodesDown ? L.offline(pve.nodesDown) : null)}
         {agg.map(a => card(a.kind, HV_META[a.kind].title, HV_META[a.kind].logo, [
-          [L.hosts(a.hosts), a.hostsDown ? `${a.hostsDown} down` : 'OK', a.hostsDown ? '#E24B4A' : '#1D9E75'],
+          [L.hosts(a.hosts), a.hostsDown ? L.down(a.hostsDown) : L.ok, a.hostsDown ? '#E24B4A' : '#1D9E75'],
           [L.vms(a.vms), `${L.running} ${a.on}`],
           [L.alarms, String(a.alarms), a.red ? '#E24B4A' : a.alarms ? '#BA7517' : undefined],
         ], a.cpuTotal ? [[L.cpu, pct(a.cpuUsed, a.cpuTotal)], [L.mem, pct(a.memUsed, a.memTotal)]] : undefined, a.failed ? L.unreachable(a.failed) : null))}

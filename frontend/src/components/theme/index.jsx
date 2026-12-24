@@ -7,6 +7,7 @@ import { useContext, useMemo } from 'react'
 import { deepmerge } from '@mui/utils'
 import { koKR as muiKoKR } from '@mui/material/locale'
 import { koKR as gridKoKR } from '@mui/x-data-grid/locales'
+import { moaviGridThemeKo } from '@/lib/moavi/gridLocale' // MOAVI: 표 쪽 표시 한국어
 import { LocaleContext } from '@/contexts/LocaleContext'
 import { ThemeProvider, lighten, darken, createTheme } from '@mui/material/styles'
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v14-appRouter'
@@ -1883,7 +1884,7 @@ const CustomThemeProvider = props => {
 
     const coreTheme = deepmerge(defaultCoreTheme(settings, currentMode, direction), newTheme)
 
-    return moaviLocale === 'ko' ? createTheme(coreTheme, muiKoKR, gridKoKR) : createTheme(coreTheme)
+    return moaviLocale === 'ko' ? createTheme(coreTheme, muiKoKR, gridKoKR, moaviGridThemeKo) : createTheme(coreTheme)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moaviLocale, settings.primaryColor, branding.primaryColor, settings.skin, settings.globalTheme, settings.lightBackground, settings.customBorderRadius, settings.blurIntensity, settings.density, currentMode, lightBg])
 

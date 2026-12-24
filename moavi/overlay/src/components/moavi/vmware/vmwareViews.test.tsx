@@ -88,6 +88,17 @@ describe('MoaviVmwareTreeSection', () => {
     expect(onPick).toHaveBeenCalledWith('exthost:h1:HV01')
   })
 
+  // MOAVI: 한국어 화면은 'VM 1개 · CPU 50%' 처럼 이름 뒤에 수
+  it('counts in Korean order on a Korean screen', async () => {
+    const ko = (await import('@/messages/ko.json')).default as Record<string, unknown>
+    const hv: VmwConn = { id: 'h1', name: 'HV01', ok: true, monitor: { ...conn.monitor!, isVcenter: false, hosts: [host('HV01', 'HV01', { cluster: null })] as any, vms: [vm('vm-9', 'web', 'HV01')] as any, alarms: [] } }
+    renderWithProviders(<SWRConfig value={{ fallback: { [VMW_ALL_URL]: { data: [hv] } } }}>
+      <MoaviVmwareTreeSection kind='hyperv' extConns={[{ id: 'h1', name: 'HV01', type: 'hyperv', vms: [] }]} selectedItemId={null} search='' onPick={() => {}} />
+    </SWRConfig>, { locale: 'ko', messages: ko })
+    await waitFor(() => expect(screen.getByText('(VM 1개 · CPU 50%)')).toBeInTheDocument())
+    expect(screen.getByText('(호스트 1대, VM 1개)')).toBeInTheDocument()
+  })
+
   it('shows nothing without a VMware connection', () => {
     renderWithProviders(<MoaviVmwareTreeSection extConns={[{ id: 'h', name: 'hv', type: 'hyperv' }]} selectedItemId={null} search='' onPick={() => {}} />)
     expect(screen.queryByText('VMware vSphere')).toBeNull()

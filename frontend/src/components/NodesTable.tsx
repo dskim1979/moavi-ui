@@ -24,6 +24,7 @@ import { DataGrid, GridColDef, type GridRowSelectionModel } from '@mui/x-data-gr
 import { resolveSelectedRowIds } from '@/utils/gridSelection'
 import { AreaChart, Area, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
+import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 // RemixIcon replacements for @mui/icons-material
 const PlayArrowIcon = (props: any) => <i className="ri-play-fill" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const StopIcon = (props: any) => <i className="ri-stop-fill" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
@@ -518,9 +519,9 @@ function NodesTable({
             borderTop: 'none',
           }
         }}
-        localeText={{
+        localeText={moaviGridText({
           noRowsLabel: t('common.noData'),
-        }}
+        })}
       />
 
       {/* Context menu for bulk actions */}

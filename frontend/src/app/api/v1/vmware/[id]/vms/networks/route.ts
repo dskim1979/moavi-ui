@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { hvRouteError } from "@/lib/moavi/hvRouteError" // MOAVI
 
 import { getSessionPrisma } from "@/lib/tenant"
 import { decryptSecret } from "@/lib/crypto/secret"
@@ -64,6 +65,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       void soapLogout(session)
     }
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })
+    return hvRouteError(e) // MOAVI: 닿지 못하면 502 + 한국어
   }
 }

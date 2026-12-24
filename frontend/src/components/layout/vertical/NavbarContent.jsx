@@ -256,7 +256,8 @@ const NavbarContent = ({ targetLayout } = {}) => {
   const { data: healthData } = useOrchestratorHealth(isEnterprise)
   // The ProxCenter HA cluster is provider infrastructure (/api/v1/ha/* is
   // provider-only): tenants never get its maintenance notices.
-  const { data: haConfigData } = useHaConfig(isEnterprise && isProviderTenant)
+  // MOAVI: 관리 서버 이중화는 MOAVI 자체(moavi/ha)라 원 제품 HA 설정(/api/v1/ha/config)이 없음 — 화면마다 501 이 나던 것, 부르지 않음
+  const { data: haConfigData } = useHaConfig(false)
   const haDeployed = haConfigData?.deploymentState === 'deployed'
   const { data: haClusterData } = useHaClusterHealth(isEnterprise && haDeployed)
 

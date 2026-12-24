@@ -19,6 +19,7 @@ import CreateBlueprintDialog from './CreateBlueprintDialog'
 import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 import { visibilityBadge } from './CatalogVisibilityField'
 import { useTenant } from '@/contexts/TenantContext'
+import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
 interface Blueprint {
   id: string
@@ -283,7 +284,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
               borderColor: 'divider',
             },
           }}
-          localeText={{ noRowsLabel: t('common.noData') }}
+          localeText={moaviGridText({ noRowsLabel: t('common.noData') })}
         />
       </Box>
 

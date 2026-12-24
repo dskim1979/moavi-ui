@@ -99,3 +99,25 @@ describe('gradientColorAt', () => {
     expect(gradientColorAt(25)).toBe('rgb(134, 188, 51)')
   })
 })
+
+// MOAVI: 사용률 막대 글자 — 한국어 화면은 '남음·사용·용량', CPU(%)는 '유휴·최대 100%', 영어 화면은 원문
+describe('UsageBar labels', () => {
+  it('reads in Korean on a Korean screen', async () => {
+    const ko = (await import('@/messages/ko.json')).default as Record<string, unknown>
+    renderWithProviders(<><UsageBar {...base} /><UsageBar {...base} label="CPU" used={1} capacity={100} mode="pct" /></>, { locale: 'ko', messages: ko })
+
+    expect(screen.getByText('남음 41 GiB')).toBeInTheDocument()
+    expect(screen.getByText('사용 87 GiB')).toBeInTheDocument()
+    expect(screen.getByText('용량 128 GiB')).toBeInTheDocument()
+    expect(screen.getByText('유휴 99%')).toBeInTheDocument()
+    expect(screen.getByText('최대 100%')).toBeInTheDocument()
+  })
+
+  it('keeps the original English on an English screen', () => {
+    renderWithProviders(<UsageBar {...base} label="CPU" used={1} capacity={100} mode="pct" />)
+
+    expect(screen.getByText('Free: 99%')).toBeInTheDocument()
+    expect(screen.getByText('Used: 1%')).toBeInTheDocument()
+    expect(screen.getByText('Capacity: 100%')).toBeInTheDocument()
+  })
+})

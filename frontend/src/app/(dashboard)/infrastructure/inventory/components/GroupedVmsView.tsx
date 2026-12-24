@@ -120,7 +120,7 @@ return next
           }}>
             <Typography fontWeight={900} sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13 }}>
               <i className={icon} style={{ fontSize: 18, opacity: 0.7 }} />
-              {title} ({groups.length} {t('inventoryPage.groups')}, {allVms.length} VMs)
+              {title} ({groups.length} {t('inventoryPage.groups')}, {t('inventory.counts.vms', { count: allVms.length })})
             </Typography>
             <Stack direction="row" spacing={0.5} alignItems="center">
               {guestSelection && <GuestSelectionBar selection={guestSelection} inline />}

@@ -58,6 +58,9 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const [saving, setSaving] = useState(false)
   const [displayState, setDisplayState] = useState(haState || '')
+  // MOAVI: HA 상태(PVE 값 started·stopped…)를 화면 언어로 — 모르는 값은 원문
+  const ti = useTranslations('inventory.haStates')
+  const haLabel = (s: string) => (ti.has(s) ? ti(s) : s)
 
   React.useEffect(() => { setDisplayState(haState || '') }, [haState])
 
@@ -100,7 +103,7 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
           <Chip
             size="small"
             icon={<i className="ri-shield-check-fill" style={{ fontSize: 12, marginLeft: 6 }} />}
-            label={`${displayState}${haGroup ? ` (${haGroup})` : ''}`}
+            label={`${haLabel(displayState)}${haGroup ? ` (${haGroup})` : ''}`}
             color={stateColor(displayState) as any}
             variant="outlined"
             onClick={interactive ? (e) => setAnchorEl(e.currentTarget) : undefined}
@@ -133,7 +136,7 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
                 >
                   <i className={icon} style={{ fontSize: 16, color, flexShrink: 0 }} />
                   <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color, textTransform: 'capitalize' }}>
-                    {s}
+                    {haLabel(s)}
                   </Typography>
                 </MenuItem>
               )
@@ -175,7 +178,7 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
                 >
                   <i className={icon} style={{ fontSize: 16, color, flexShrink: 0 }} />
                   <Typography variant="body2" sx={{ color, textTransform: 'capitalize' }}>
-                    {s}
+                    {haLabel(s)}
                   </Typography>
                 </MenuItem>
               )
@@ -416,7 +419,7 @@ return `${mins}m`
                     extra={cpuInfo ? (
                       <Chip
                         size="small"
-                        label={`${(cpuInfo.sockets || 1) * (cpuInfo.cores || 1)} vCPU${(cpuInfo.sockets || 1) * (cpuInfo.cores || 1) > 1 ? 's' : ''} (${cpuInfo.sockets || 1}s × ${cpuInfo.cores || 1}c)`}
+                        label={t('inventory.ui.vcpuChip', { count: (cpuInfo.sockets || 1) * (cpuInfo.cores || 1), sockets: cpuInfo.sockets || 1, cores: cpuInfo.cores || 1 })}
                         variant="outlined"
                         sx={{ height: 18, fontSize: 11, '& .MuiChip-label': { px: 0.75 } }}
                       />

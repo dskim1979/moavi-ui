@@ -169,7 +169,7 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
         sx={{ mt: 3, mb: 1.5, cursor: 'pointer', userSelect: 'none', color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
         <i className={showSources ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} style={{ fontSize: 18 }} />
         <Typography variant="subtitle2" fontWeight={600}>{moaviKo ? '원본 하이퍼바이저' : 'Source hypervisors'}</Typography>
-        <Typography variant="caption">{moaviKo ? `${totalHypervisors}곳 · VM ${totalVms}대` : `${totalHypervisors} · ${totalVms} VMs`}</Typography>
+        <Typography variant="caption">{moaviKo ? `${totalHypervisors}곳 · VM ${totalVms}개` : `${totalHypervisors} · ${totalVms} VMs`}</Typography>
       </Stack>
       <Collapse in={showSources}>
       {/* KPI row */}
@@ -378,7 +378,7 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                           style={{ fontSize: 12, opacity: 0.5 }}
                         />
                         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                          {vms.length} VM{vms.length !== 1 ? 's' : ''}
+                          {moaviKo ? `VM ${vms.length}개` : `${vms.length} VM${vms.length !== 1 ? 's' : ''}`}
                         </Typography>
                       </Stack>
 
@@ -395,7 +395,7 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                                 }}
                               />
                               <Typography variant="caption" sx={{ color: theme.palette.success.main }}>
-                                {running} running
+                                {moaviKo ? `실행 중 ${running}` : `${running} running`}
                               </Typography>
                             </Stack>
                           )}
@@ -410,7 +410,7 @@ export default function MigrationDashboard({ externalHypervisors, onHostClick }:
                                 }}
                               />
                               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                                {stopped} stopped
+                                {moaviKo ? `중지됨 ${stopped}` : `${stopped} stopped`}
                               </Typography>
                             </Stack>
                           )}

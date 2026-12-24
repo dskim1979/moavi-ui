@@ -10,6 +10,7 @@ import type { CephLogEntry, CephLogLevel } from '@/lib/ceph/cephLog'
 import { useCephLog } from './hooks/useCephLog'
 import { PveGlyph, SMALL_SELECT_SX } from './provisionUi'
 import { fillColumnLg, softColor } from './ui'
+import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
 /*
    Logs tab of the Ceph cockpit (ui#1450): the cluster log of a node, as the
@@ -141,7 +142,7 @@ export default function LogsTab({ conn }: Readonly<{ conn: string }>) {
               disableRowSelectionOnClick
               pageSizeOptions={[25, 50, 100]}
               initialState={{ pagination: { paginationModel: { pageSize: 100 } } }}
-              localeText={{ noRowsLabel: t('empty') }}
+              localeText={moaviGridText({ noRowsLabel: t('empty') })}
               getRowClassName={p => ROW_CLASS[p.row.level ?? ''] ?? ''}
               sx={theme => ({
                 border: 'none',
