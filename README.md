@@ -299,6 +299,7 @@ npx vitest run            # 테스트
 | [VM 상태 점검](moavi/docs/vm-health.md) | 예기치 않은 종료 감지 |
 | [Pure Storage 연동 · AI 정기 점검](moavi/docs/pure-storage-mcp.md) | 어레이 등록(화면), AI 정기 점검 설정, 보고서 반영, 문제 해결 |
 | [공유 스토리지 마법사](moavi/docs/shared-storage-wizard.md) | SAN 공유 스토리지 구성 |
+| [결함 수정 내역 (2026-12-24)](moavi/docs/bug-fixes-2026-12-24.md) | 전체 기능 점검에서 고친 결함 87건(1.1.0 82건)과 바뀐 동작·남은 것 |
 | [지원 번들](moavi/docs/support-bundle.md) | 문제 분석용 정보 모으기 — 설정 > 지원 번들(ZIP), 서버 `sudo moavi-support`(컨테이너 로그) |
 | [GPU 관리 기능](moavi/docs/gpu-management.md) | GPU 인벤토리·할당·사용률, vGPU 호스트 준비 |
 | [GPU 서버·VM 준비 절차](moavi/docs/gpu-setup-guide.md) | Proxmox 호스트·GPU VM 에서 할 일, VM 설정 스크립트, 문제 해결 |
@@ -308,7 +309,7 @@ npx vitest run            # 테스트
 | MOAVI | 날짜 | 비고 |
 |---|---|---|
 | 1.0.0 | 2026-09 | 최초 릴리스 |
-| **1.1.0** | 2026-12 | 공공 조달용, GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, 국가용 모드, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 화면 기반 ProxCenter v1.5.1(AGPL-3.0) 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
+| **1.1.0** | 2026-12 | 공공 조달용, GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, 국가용 모드, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 화면 기반 ProxCenter v1.5.1(AGPL-3.0) 외. 2026-12-24 전체 기능 점검으로 결함 82건 수정([결함 수정 내역](moavi/docs/bug-fixes-2026-12-24.md)) — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 
 ## 라이선스 및 고지
 
