@@ -1,8 +1,8 @@
 // MOAVI 하드웨어(BMC) 감시·알림 API — 설정 > 하드웨어(BMC) > '하드웨어 감시·알림'
-//  GET                     설정(SMTP 비밀번호 제외) + 상태(서버별 이상·최근 기록·마지막 메일) + 메일 설정 요약(설정 > 알림)
+//  GET                     설정 + 상태(서버별 이상·최근 기록·마지막 메일) + 메일 설정 요약(설정 > 알림)
 //  PUT                     설정 저장
 //  POST ?action=run        지금 감시 (끝날 때까지 기다림)
-//  POST ?action=test-mail  시험 메일
+//  (시험 메일은 설정 > 알림 > 메일 의 [테스트 전송] 하나로 — 2026-12-24 여기의 test-mail 은 없앰)
 //  설정 관리 권한(관리자) + provider 테넌트만 — BMC 등록과 같은 범위
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/hardware/monitor/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -13,7 +13,7 @@ import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { getCurrentTenantId } from "@/lib/tenant"
 import { BMC_TENANT, listServers } from "@/lib/moavi/bmc/store"
 import {
-  getMonitorConfig, getMonitorState, mailSettingsFor, publicConfig, runBmcMonitor, saveMonitorConfig, sendTestMail,
+  getMonitorConfig, getMonitorState, mailSettingsFor, publicConfig, runBmcMonitor, saveMonitorConfig,
 } from "@/lib/moavi/bmc/monitor"
 import { biText, errText, pick, requestIsEnglish } from "@/lib/moavi/i18n"
 
@@ -63,8 +63,6 @@ async function view(en: boolean) {
       host: mail.smtp?.host || "",
       from: mail.smtp?.from || "",
       defaultRecipients: mail.recipients,
-      passwordHidden: mail.passwordHidden,
-      needsPassword: !!mail.smtp?.user && !mail.smtp?.password,
     },
   }
 }
@@ -102,10 +100,6 @@ async function handlePost(req: Request) {
     if (action === "run") {
       await runBmcMonitor()
       return NextResponse.json(await view(en))
-    }
-    if (action === "test-mail") {
-      const r = await sendTestMail()
-      return NextResponse.json({ ok: true, to: r.to })
     }
     return NextResponse.json({ error: "unknown action" }, { status: 400 })
   } catch (e: any) {

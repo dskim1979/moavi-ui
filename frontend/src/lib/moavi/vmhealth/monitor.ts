@@ -188,9 +188,8 @@ async function stopCause(conn: any, node: string, vmid: number, restarted = fals
 async function notifyMail(ev: VmEvent, quiet?: (key: string) => boolean) {
   try {
     if (quiet && quiet(ev.key)) return
-    const { getMonitorConfig, mailSettingsFor } = await import("@/lib/moavi/bmc/monitor")
-    const { sendMail } = await import("@/lib/moavi/mail/smtp")
-    const mail = await mailSettingsFor(await getMonitorConfig())
+    const { readMailSettings, sendMoaviMail } = await import("@/lib/moavi/mail/smtp")
+    const mail = await readMailSettings()
     if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
     // VM 상태 화면은 모든 판 무료, 예기치 않은 종료를 메일로 알리는 것은 스탠다드부터 (라이선스 기능 alerts)
     if (!(await (await import("@/lib/auth/requireEnterprise")).hasServerFeature("alerts").catch(() => false))) return
@@ -203,7 +202,7 @@ async function notifyMail(ev: VmEvent, quiet?: (key: string) => boolean) {
     const subject = `[MOAVI] VM ${what} — ${ev.name} (${ev.vmid})`
     const text = `${lead}\n\nVM: ${ev.name} (${ev.vmid})\n클러스터·노드: ${ev.cluster} / ${ev.node}\n시각: ${when}\n\nOS 안에서 종료했거나, 프로세스가 비정상 종료됐거나, 호스트 장애일 수 있습니다. MOAVI 인벤토리와 노드 로그를 확인해 주세요.`
     const html = `<p>${lead}</p><table border="1" cellpadding="4" cellspacing="0"><tr><th align="left">VM</th><td>${ev.name} (${ev.vmid})</td></tr><tr><th align="left">클러스터·노드</th><td>${ev.cluster} / ${ev.node}</td></tr><tr><th align="left">시각</th><td>${when}</td></tr></table><p>OS 안에서 종료했거나, 프로세스가 비정상 종료됐거나, 호스트 장애일 수 있습니다. MOAVI 인벤토리와 노드 로그를 확인해 주세요.</p>`
-    await sendMail(mail.smtp, mail.recipients, subject, html, text)
+    await sendMoaviMail(subject, html, text)
   } catch (e: any) {
     console.error("[moavi] VM health mail failed:", String(e?.message || e))
   }

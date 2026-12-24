@@ -107,9 +107,9 @@ MOAVI 는 DMTF 표준 **Redfish** 로만 하드웨어 상태를 읽습니다. �
 
 - **설정 → 알림** 의 SMTP 서버·보내는 사람·기본 받는 사람을 그대로 씁니다. 그곳에서 메일 알림이 꺼져 있으면 보내지 않습니다
   (대시보드 알림·보고서에는 반영).
-- 백엔드 알림 메일은 백엔드 자체 경보만 보내므로, 하드웨어 알림은 MOAVI 가 같은 SMTP 로 직접 보냅니다 (`lib/moavi/mail/smtp.ts`, STARTTLS·SSL·AUTH PLAIN/LOGIN).
-- 백엔드가 SMTP 비밀번호를 가려서 주는 경우에만 하드웨어(BMC) 알림 구역에 **SMTP 비밀번호** 칸이 나타납니다 (암호화 저장, 화면으로 돌려주지 않음).
-- 하드웨어(BMC) 알림 구역의 **시험 메일 보내기**로 받는 사람에게 실제 형식의 시험 메일을 보낼 수 있습니다.
+- 메일은 엔진이 보냅니다. 화면 서버는 제목·본문만 엔진(`POST /notifications/mail`)에 넘기고, 엔진이 메일 탭에 저장된 SMTP 비밀번호로 기본 받는 사람에게 보냅니다. 비밀번호는 엔진 밖으로 나가지 않습니다 (`lib/moavi/mail/smtp.ts` sendMoaviMail).
+- SMTP 비밀번호는 메일 탭에 한 번만 넣습니다. 예전 버전의 하드웨어(BMC) 알림 구역에 있던 **SMTP 비밀번호** 칸과 **시험 메일 보내기** 단추는 메일 탭과 겹쳐서 없앴습니다 (예전에 넣어 둔 하드웨어용 비밀번호는 쓰지 않고 지웁니다).
+- 시험 메일은 메일 탭의 **테스트 전송** 으로 보냅니다.
 
 ## 5. 보안
 
@@ -131,7 +131,7 @@ MOAVI 는 DMTF 표준 **Redfish** 로만 하드웨어 상태를 읽습니다. �
 | `moavi/overlay/src/components/moavi/HardwareTab.tsx` | 설정 > 하드웨어(BMC) |
 | `moavi/overlay/src/lib/moavi/bmc/status.ts` | 조회 캐시 (위젯·감시 공용) |
 | `moavi/overlay/src/lib/moavi/bmc/monitor.ts` | 하드웨어 감시 — 발생·복구 판단, 대시보드 알림, 메일, 스케줄 |
-| `moavi/overlay/src/lib/moavi/mail/smtp.ts` | 설정 > 알림 의 SMTP 로 메일 보내기 |
+| `moavi/overlay/src/lib/moavi/mail/smtp.ts` | 메일 설정 상태 읽기, 엔진에 알림 메일 보내기 요청 |
 | `moavi/overlay/src/app/api/v1/moavi/hardware/monitor/route.ts` | 감시 설정·상태·지금 점검·시험 메일 API |
 | `moavi/overlay/src/app/api/v1/moavi/hardware/alerts/route.ts` | 상단 알림(종)용 현재 이상 항목 (권한·음소거 적용) |
 | `moavi/overlay/src/hooks/useMoaviBmcAlerts.ts`, `components/moavi/MoaviBmcNotifItem.jsx` | 상단 알림(종) 표시·[확인] |

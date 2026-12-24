@@ -644,7 +644,7 @@ export async function notifyLoginLocked(entry: { userEmail?: string | null; ipAd
   let mailResult: "sent" | "failed" | "not_configured" = "not_configured"
   let mailError: string | undefined
   try {
-    const { readMailSettings, sendMail } = await import("@/lib/moavi/mail/smtp")
+    const { readMailSettings, sendMoaviMail } = await import("@/lib/moavi/mail/smtp")
     const mail = await readMailSettings()
     if (mail.available && mail.enabled && mail.smtp && mail.recipients.length) {
       const what = kind === "ip" ? "IP" : kind === "totp" ? "계정(2단계 인증)" : "계정"
@@ -659,7 +659,7 @@ export async function notifyLoginLocked(entry: { userEmail?: string | null; ipAd
         `잠금 해제 예정: ${until}`,
         "본인이 아니라면 설정 > 접속 · 인증서 > 잠긴 계정·IP 와 감사 로그를 확인하세요.",
       ]
-      await sendMail(mail.smtp, mail.recipients, subject,
+      await sendMoaviMail(subject,
         `<div style="font-family:sans-serif;font-size:14px">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}</div>`,
         lines.join("\n"))
       mailResult = "sent"

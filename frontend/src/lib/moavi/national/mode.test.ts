@@ -36,7 +36,6 @@ import { validateAIUrl } from "@/lib/ai/url-guard"
 import { generateFingerprint } from "@/lib/alerts/fingerprint"
 import { oidcFetchDispatcher, oidcOpenidAgent } from "@/lib/auth/oidcProxy"
 import { fetchExporterMetrics } from "@/lib/ceph/exporter"
-import { sendMail, type SmtpConfig } from "@/lib/moavi/mail/smtp"
 import { connectionTlsGate } from "@/lib/moavi/peertls/gate"
 import { certInfoFromPem, connectVerified, decide, invalidateTlsCache, trustedConnector } from "@/lib/moavi/peertls/trust"
 import { snmpGet } from "@/lib/moavi/ups/snmp"
@@ -207,23 +206,7 @@ describe("평문 프로토콜", () => {
     await vi.waitFor(() => expect(got).toEqual(["hello"]))
     s.close(); u.close()
   })
-  it("메일: STARTTLS 가 없으면 비밀번호를 보내기 전에 멈춤", async () => {
-    const seen: string[] = []
-    const srv = net.createServer((s) => {
-      s.on("error", () => {})
-      s.write("220 hi\r\n")
-      s.on("data", (d) => { for (const l of String(d).split("\r\n").filter(Boolean)) { seen.push(l.split(" ")[0]); s.write(/^EHLO/.test(l) ? "250-x\r\n250 AUTH PLAIN\r\n" : /^AUTH/.test(l) ? "235 ok\r\n" : /^DATA/.test(l) ? "354 go\r\n" : l === "." || /^(MAIL|RCPT)/.test(l) ? "250 ok\r\n" : /^QUIT/.test(l) ? "221 bye\r\n" : "") } })
-    })
-    const port = await listen(srv)
-    const c: SmtpConfig = { host: EXT, port, user: "u", password: "p", from: "a@b.c", fromName: "x", useTLS: false, useSTARTTLS: true, skipVerify: false } as any
-    set(true)
-    await expect(sendMail(c, ["d@e.f"], "s", "h", "t")).rejects.toThrow(/국가용 모드/)
-    expect(seen).toEqual(["EHLO"])
-    set(false)
-    await sendMail(c, ["d@e.f"], "s", "h", "t")
-    expect(seen).toContain("AUTH")
-    srv.close()
-  })
+  // 메일: 화면 서버는 직접 SMTP 로 보내지 않음 (엔진이 보냄 — 엔진 test/nationalMode.test.ts 의 SMTP 시험)
   it("SNMP v2c 는 패킷을 보내지 않음", async () => {
     let n = 0
     const u = dgram.createSocket("udp4").on("message", () => n++)
