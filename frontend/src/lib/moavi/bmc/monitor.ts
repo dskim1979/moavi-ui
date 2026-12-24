@@ -6,7 +6,7 @@
 //  · 알림이 보이는 곳
 //     - 대시보드 알림 목록·알림 수 (api/v1/dashboard 에 합침 — 출처 'BMC', 음소거(silence) 그대로 적용)
 //     - 상단 알림(종) 목록·숫자 (api/v1/moavi/hardware/alerts → components/moavi/MoaviBmcNotifItem.jsx)
-//     - 메일: 설정 > 알림 의 SMTP·기본 받는 사람으로 MOAVI 가 직접 보냄 (lib/moavi/mail/smtp.ts) — 새 이상·등급 상승·복구, 계속되면 다시 알림
+//     - 메일: 설정 > 알림 > 메일 의 SMTP·기본 받는 사람으로 엔진이 보냄 (lib/moavi/mail/smtp.ts sendMoaviMail) — 새 이상·등급 상승·복구, 계속되면 다시 알림
 //     - 운영 현황 보고서의 '하드웨어 상태 (BMC)'·종합 판정 (lib/moavi/reports)
 //  · 이상 판단: Redfish 의 종합·CPU·메모리·온도(임계값 포함)·팬·전원공급장치·저장 장치(디스크·RAID) 상태 (lib/moavi/bmc/redfish.ts alarms)
 //    + 이전 상태와 비교하는 항목: 연결됐던 NIC 끊김, BMC 이벤트 로그 새 경고·위험 기록 (24시간 표시, 복구 메일 없음) — tracked.ts
@@ -16,10 +16,9 @@
 
 import { prisma } from "@/lib/db/prisma"
 import { getSetting, setSetting } from "@/lib/db/settings"
-import { decryptSecret, encryptSecret } from "@/lib/crypto/secret"
 import { generateFingerprint } from "@/lib/alerts/fingerprint"
 import { loadActiveSilenceFingerprints } from "@/lib/alerts/silenceFilter"
-import { readMailSettings, sendMail, type MailSettings } from "@/lib/moavi/mail/smtp"
+import { readMailSettings, sendMoaviMail, type MailSettings } from "@/lib/moavi/mail/smtp"
 import { biText, type Bi } from "@/lib/moavi/i18n"
 
 import type { HwAlarm } from "./redfish"
@@ -50,7 +49,6 @@ export type MonitorConfig = {
   remindHours: number // 이상이 계속되면 몇 시간마다 다시 알림 (0 = 안 함)
   notifyRecovery: boolean
   locale: "ko" | "en"
-  smtpPasswordEnc?: string // 백엔드가 SMTP 비밀번호를 가려서 줄 때만 (암호화 저장, 화면으로 내보내지 않음)
 }
 
 export type ActiveAlarm = { key: string; severity: HwAlarm["severity"]; text: Bi; since: number; notifiedAt?: number; notifiedSeverity?: string }
@@ -94,20 +92,21 @@ export async function getMonitorConfig(): Promise<MonitorConfig> {
   const v = (await getSetting<Partial<MonitorConfig>>(CONFIG_KEY, BMC_TENANT)) || {}
   const rest: any = { ...v }
   delete rest.recipients // 예전 버전의 별도 받는 사람 — 이제 설정 > 알림 의 기본 받는 사람만 씀
+  if (rest.smtpPasswordEnc) {
+    // 예전 버전의 하드웨어 알림용 SMTP 비밀번호 — 이제 메일 탭의 비밀번호 하나만 씀 (엔진이 보냄). 남은 암호문은 지움
+    delete rest.smtpPasswordEnc
+    await setSetting(CONFIG_KEY, BMC_TENANT, rest).catch(() => {})
+  }
   return { ...DEFAULT_CONFIG, ...rest }
 }
 
-/** 화면으로 내보내는 설정 (SMTP 비밀번호 제외) */
+/** 화면으로 내보내는 설정 */
 export function publicConfig(c: MonitorConfig) {
-  const { smtpPasswordEnc, ...rest } = c
-  return { ...rest, hasSmtpPassword: !!smtpPasswordEnc }
+  return { ...c }
 }
 
-export async function saveMonitorConfig(input: Partial<MonitorConfig> & { smtpPassword?: string | null }): Promise<MonitorConfig> {
+export async function saveMonitorConfig(input: Partial<MonitorConfig>): Promise<MonitorConfig> {
   const prev = await getMonitorConfig()
-  let smtpPasswordEnc = prev.smtpPasswordEnc
-  if (input.smtpPassword === null) smtpPasswordEnc = undefined
-  else if (typeof input.smtpPassword === "string" && input.smtpPassword) smtpPasswordEnc = encryptSecret(input.smtpPassword)
   const next: MonitorConfig = {
     enabled: input.enabled ?? prev.enabled,
     intervalMinutes: INTERVALS.includes(Number(input.intervalMinutes)) ? Number(input.intervalMinutes) : prev.intervalMinutes,
@@ -117,7 +116,6 @@ export async function saveMonitorConfig(input: Partial<MonitorConfig> & { smtpPa
     remindHours: REMIND_HOURS.includes(Number(input.remindHours)) ? Number(input.remindHours) : prev.remindHours,
     notifyRecovery: input.notifyRecovery ?? prev.notifyRecovery,
     locale: input.locale === "en" ? "en" : input.locale === "ko" ? "ko" : prev.locale,
-    ...(smtpPasswordEnc ? { smtpPasswordEnc } : {}),
   }
   await setSetting(CONFIG_KEY, BMC_TENANT, next)
   return next
@@ -137,10 +135,9 @@ async function saveState(s: MonitorState) {
   await setSetting(STATE_KEY, BMC_TENANT, s)
 }
 
-export async function mailSettingsFor(c: MonitorConfig): Promise<MailSettings> {
-  let override: string | null = null
-  try { override = c.smtpPasswordEnc ? decryptSecret(c.smtpPasswordEnc) : null } catch {}
-  return readMailSettings(override)
+/** 메일 설정 요약 (설정 > 알림 > 메일) — 예전에는 하드웨어용 비밀번호를 섞었으나 이제 메일 탭 값 그대로 */
+export async function mailSettingsFor(_c?: MonitorConfig): Promise<MailSettings> {
+  return readMailSettings()
 }
 
 // ---------- 대시보드 알림 모양 (음소거 지문과 맞춰야 함) ----------
@@ -421,8 +418,10 @@ async function doRun(): Promise<MonitorState> {
       try {
         if (!mail.available) throw new Error(config.locale === "en" ? "Could not read the notification settings (backend)" : "알림 설정(백엔드)을 읽지 못했습니다")
         if (!mail.enabled) throw new Error(config.locale === "en" ? "Email notifications are off (Settings > Notifications)" : "메일 알림이 꺼져 있습니다 (설정 > 알림)")
+        if (!mail.smtp) throw new Error(config.locale === "en" ? "No SMTP server is configured (Settings > Notifications)" : "SMTP 서버가 설정되지 않았습니다 (설정 > 알림)")
+        if (!to.length) throw new Error(config.locale === "en" ? "No default recipients (Settings > Notifications > Mail)" : "기본 받는 사람이 없습니다 (설정 > 알림 > 메일)")
         const { subject, html, text } = renderMail(config.locale === "en", items)
-        await sendMail(mail.smtp, to, subject, html, text)
+        await sendMoaviMail(subject, html, text)
         for (const it of items) {
           const a = nextServers[it.serverId]?.active[it.key]
           if (a && it.kind !== "recovered") { a.notifiedAt = now; a.notifiedSeverity = a.severity }
@@ -538,23 +537,6 @@ function renderMail(en: boolean, items: MailItem[]) {
     url,
   ].join("\n")
   return { subject, html, text }
-}
-
-/** 시험 메일 (화면의 '시험 메일 보내기') */
-export async function sendTestMail(): Promise<{ to: number }> {
-  const c = await getMonitorConfig()
-  const en = c.locale === "en"
-  const mail = await mailSettingsFor(c)
-  if (!mail.available) throw new Error(en ? "Could not read the notification settings (backend)" : "알림 설정(백엔드)을 읽지 못했습니다")
-  if (!mail.smtp) throw new Error(en ? "No SMTP server is configured (Settings > Notifications)" : "SMTP 서버가 설정되지 않았습니다 (설정 > 알림)")
-  const to = mail.recipients
-  const now = Date.now()
-  const { html, text } = renderMail(en, [{
-    serverId: "test", name: en ? "Test server" : "시험 서버", key: "test", kind: "new", severity: "warning",
-    text: { ko: "시험 메일입니다 — 하드웨어 이상이 생기면 이런 형식으로 알립니다", en: "This is a test — hardware alerts will look like this" }, since: now,
-  }])
-  await sendMail(mail.smtp, to, `[MOAVI] ${en ? "Hardware (BMC) alert mail test" : "하드웨어(BMC) 알림 메일 시험"}`, html, text)
-  return { to: to.length }
 }
 
 /** 서버 시작 때 한 번 — 1분마다 주기가 됐으면 감시 실행 */

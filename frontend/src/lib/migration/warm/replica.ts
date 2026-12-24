@@ -517,9 +517,8 @@ export async function recordReplicaRun(prisma: { migrationJob: any }, jobId: str
 
 async function replicaMail(job: any, name: string, run: ReplicaRun, what: "failed" | "recovered" | "failover") {
   try {
-    const { getMonitorConfig, mailSettingsFor } = await import("@/lib/moavi/bmc/monitor")
-    const { sendMail } = await import("@/lib/moavi/mail/smtp")
-    const mail = await mailSettingsFor(await getMonitorConfig())
+    const { readMailSettings, sendMoaviMail } = await import("@/lib/moavi/mail/smtp")
+    const mail = await readMailSettings()
     if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
     const c = (job?.config ?? {}) as Record<string, any>
     const when = new Date(run.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
@@ -532,7 +531,7 @@ async function replicaMail(job: any, name: string, run: ReplicaRun, what: "faile
     const subject = `[MOAVI] ${title} — ${name}`
     const text = `${lead}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nMOAVI 인벤토리 > 그 하이퍼바이저 > 그 VM > Proxmox 복제 탭에서 확인하세요.`
     const html = `<p>${lead.replace(/\n/g, "<br>")}</p><table border="1" cellpadding="4" cellspacing="0">${rows.map(([k, v]) => `<tr><th align="left">${k}</th><td>${v}</td></tr>`).join("")}</table><p>MOAVI 인벤토리 &gt; 그 하이퍼바이저 &gt; 그 VM &gt; Proxmox 복제 탭에서 확인하세요.</p>`
-    await sendMail(mail.smtp, mail.recipients, subject, html, text)
+    await sendMoaviMail(subject, html, text)
   } catch (e: any) {
     console.error("[replica] mail failed:", String(e?.message || e))
   }

@@ -46,8 +46,8 @@ beforeEach(() => {
     if (url.includes('/notifications/settings')) return json(NOTIF)
     if (url.includes('/hardware/monitor')) {
       return json({
-        config: { enabled: true, email: true, emailMinSeverity: 'warning', remindHours: 6, notifyRecovery: true, locale: 'ko', hasSmtpPassword: false },
-        mail: { available: true, enabled: true, host: 'x', defaultRecipients: ['a@b.kr'], passwordHidden: false, needsPassword: false }, state: {},
+        config: { enabled: true, email: true, emailMinSeverity: 'warning', remindHours: 6, notifyRecovery: true, locale: 'ko' },
+        mail: { available: true, enabled: true, host: 'x', defaultRecipients: ['a@b.kr'] }, state: {},
       }, bmcStatus)
     }
     if (url.includes('/retention')) return json({ retentionDays: 30, maxRetentionDays: 365 })

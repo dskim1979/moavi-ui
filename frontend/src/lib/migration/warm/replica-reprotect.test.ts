@@ -35,8 +35,7 @@ vi.mock("./recovery-points", () => ({ deleteRecoveryPoint: vi.fn(async () => tru
 vi.mock("../start-job", () => ({ startMigrationJob: vi.fn(async () => { calls.started++ }) }))
 vi.mock("@/lib/audit", () => ({ auditResource: vi.fn(async () => {}) }))
 vi.mock("@/lib/moavi/dr/runs", () => ({ addReplicaRun: vi.fn(async () => {}) }))
-vi.mock("@/lib/moavi/bmc/monitor", () => ({ getMonitorConfig: vi.fn(async () => ({})), mailSettingsFor: vi.fn(() => null) }))
-vi.mock("@/lib/moavi/mail/smtp", () => ({ sendMail: vi.fn(async () => {}) }))
+vi.mock("@/lib/moavi/mail/smtp", () => ({ readMailSettings: vi.fn(async () => null), sendMoaviMail: vi.fn(async () => 0) }))
 
 import { reprotectBlocker, reprotectReplicaFromSource } from "./replica"
 

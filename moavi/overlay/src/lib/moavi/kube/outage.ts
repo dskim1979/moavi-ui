@@ -80,15 +80,14 @@ export async function outagesOf(tenantId: string, clusterId: string): Promise<{ 
 }
 
 async function mail(o: Outage) {
-  const { getMonitorConfig, mailSettingsFor } = await import("@/lib/moavi/bmc/monitor")
-  const { sendMail } = await import("@/lib/moavi/mail/smtp")
-  const m = await mailSettingsFor(await getMonitorConfig())
+  const { readMailSettings, sendMoaviMail } = await import("@/lib/moavi/mail/smtp")
+  const m = await readMailSettings()
   if (!m.available || !m.enabled || !m.smtp || !m.recipients.length || !(await hasServerFeature("alerts"))) return
   const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
   const when = new Date(o.end ?? o.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
   const rows = (title: string, list: Affected[]) => (list.length ? `\n\n${title}\n${list.map(a => `- ${a.namespace}/${a.name} (${a.left}/${a.total}개 남음)`).join("\n")}` : "")
   const text = `${outageText(o)}\n\n클러스터: ${o.cluster}\n시각: ${when}${o.end ? "" : rows("멈춘 앱", o.stopped) + rows("일부만 남은 앱", o.reduced)}`
-  await sendMail(m.smtp, m.recipients, `[MOAVI] 쿠버네티스 ${o.cluster}: ${o.end ? "복구됨" : o.stopped.length ? `앱 ${o.stopped.length}개 멈춤` : "노드 멈춤"}`, `<p>${esc(text).replace(/\n/g, "<br>")}</p>`, text)
+  await sendMoaviMail(`[MOAVI] 쿠버네티스 ${o.cluster}: ${o.end ? "복구됨" : o.stopped.length ? `앱 ${o.stopped.length}개 멈춤` : "노드 멈춤"}`, `<p>${esc(text).replace(/\n/g, "<br>")}</p>`, text)
 }
 /** 노드마다 이벤트 하나. 쿠버네티스가 보통 1시간 뒤에 지움 */
 async function event(k: Kube, o: Outage) {

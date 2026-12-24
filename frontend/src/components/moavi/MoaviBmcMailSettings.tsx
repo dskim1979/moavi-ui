@@ -2,8 +2,9 @@
 
 // MOAVI: 설정 > 알림 안의 '하드웨어(BMC)' 탭 — 하드웨어 감시 알림 메일 설정을 SMTP·받는 사람과 한 화면에 (한국어·영문)
 //  SMTP 서버·보내는 사람·기본 수신자는 같은 화면 '메일' 탭의 값을 그대로 씀 (따로 두지 않음)
-//  여기서 정하는 것: 메일 켜기, 보낼 등급, 계속되면 다시 알림, 복구 알림, 메일 언어, (필요할 때만) SMTP 비밀번호 — 바꾸면 바로 저장
-//  시험 메일·마지막 메일 결과. 감시 자체(켜기·주기·서버 상태)는 설정 > 하드웨어(BMC)
+//  여기서 정하는 것: 메일 켜기, 보낼 등급, 계속되면 다시 알림, 복구 알림, 메일 언어 — 바꾸면 바로 저장
+//  마지막 메일 결과. 감시 자체(켜기·주기·서버 상태)는 설정 > 하드웨어(BMC)
+//  2026-12-24: SMTP 비밀번호 칸·시험 메일 단추를 없앰 — 메일 탭과 중복. 메일은 엔진이 메일 탭의 저장값으로 보냄, 시험은 메일 탭 [테스트 전송]
 //  API: /api/v1/moavi/hardware/monitor (관리자·provider 테넌트 — 아니면 onHidden 을 불러 탭을 감춤)
 //  NotificationsTab 이 rebrand-moavi.py 패치로 붙임
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -12,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 import {
-  Alert, Box, Button, CircularProgress, MenuItem, TextField, Typography,
+  Alert, Box, CircularProgress, MenuItem, Typography,
 } from '@mui/material'
 
 import { SettingRow, SettingSection, SmallSelect, SwitchRow } from '@/components/moavi/SettingLayout'
@@ -20,8 +21,8 @@ import { SettingRow, SettingSection, SmallSelect, SwitchRow } from '@/components
 const API = '/api/v1/moavi/hardware/monitor'
 const REMIND = [0, 6, 12, 24]
 
-type Cfg = { enabled: boolean; email: boolean; emailMinSeverity: 'warning' | 'critical'; remindHours: number; notifyRecovery: boolean; locale: 'ko' | 'en'; hasSmtpPassword: boolean }
-type Mail = { available: boolean; enabled: boolean; host: string; defaultRecipients: string[]; passwordHidden: boolean; needsPassword: boolean }
+type Cfg = { enabled: boolean; email: boolean; emailMinSeverity: 'warning' | 'critical'; remindHours: number; notifyRecovery: boolean; locale: 'ko' | 'en' }
+type Mail = { available: boolean; enabled: boolean; host: string; defaultRecipients: string[] }
 type LastMail = { at: number; ok: boolean; count: number; to: number; error?: string } | null
 
 const TEXT = {
@@ -34,9 +35,7 @@ const TEXT = {
     mailOff: '‘메일’ 탭의 메일 알림(SMTP)이 꺼져 있어 하드웨어 메일도 미발송.',
     noRcpt: '기본 수신자 없음 — ‘메일’ 탭의 ‘기본 수신자’에 주소 입력 후 저장',
     rcpt: (n: number) => `받는 사람: ‘메일’ 탭의 기본 수신자 ${n}명`,
-    needPw: '백엔드가 SMTP 비밀번호를 주지 않음. 하드웨어 알림용으로 한 번 입력 (암호화 저장).',
-    smtpPw: 'SMTP 비밀번호 (하드웨어 알림용)', smtpPwKeep: '저장됨 — 바꿀 때만 입력', savePw: '비밀번호 저장', clearPw: '지우기',
-    test: '시험 메일 보내기', testOk: (n: number) => `시험 메일을 보냈습니다 (받는 사람 ${n}명)`,
+    testHint: '시험 메일은 ‘메일’ 탭의 [테스트 전송]으로 보냅니다 (같은 SMTP·보내는 사람).',
     lastMail: (t: string, ok: boolean, n: number, to: number) => `마지막 하드웨어 알림 메일 ${t} — ${ok ? `보냄 (${n}건, ${to}명)` : '실패'}`,
     saved: '저장했습니다', err: '오류',
   },
@@ -49,9 +48,7 @@ const TEXT = {
     mailOff: 'Email notifications (SMTP) on the Mail tab are off, so hardware alert mail is not sent either.',
     noRcpt: 'No default recipients — add addresses on the Mail tab and save.',
     rcpt: (n: number) => `Recipients: the ${n} default recipient(s) of the Mail tab`,
-    needPw: 'The backend does not return the SMTP password. Enter it once for hardware alert mail (stored encrypted).',
-    smtpPw: 'SMTP password (for hardware alerts)', smtpPwKeep: 'Saved — enter only to change', savePw: 'Save password', clearPw: 'Clear',
-    test: 'Send test mail', testOk: (n: number) => `Test mail sent (${n} recipient(s))`,
+    testHint: 'Send a test mail with [Send test] on the Mail tab (same SMTP server and sender).',
     lastMail: (t: string, ok: boolean, n: number, to: number) => `Last hardware alert mail ${t} — ${ok ? `sent (${n} item(s), ${to} recipient(s))` : 'failed'}`,
     saved: 'Saved', err: 'Error',
   },
@@ -64,8 +61,7 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
   const [mail, setMail] = useState<Mail | null>(null)
   const [lastMail, setLastMail] = useState<LastMail>(null)
   const [hidden, setHidden] = useState(false)
-  const [pw, setPw] = useState('')
-  const [busy, setBusy] = useState<'' | 'save' | 'test'>('')
+  const [busy, setBusy] = useState<'' | 'save'>('')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const apply = (j: any) => {
@@ -97,22 +93,6 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || `${L.err} (${res.status})`)
       apply(j)
-      if ('smtpPassword' in patch) { setPw(''); setMsg({ ok: true, text: L.saved }) }
-    } catch (e: any) {
-      setMsg({ ok: false, text: e?.message || String(e) })
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const test = async () => {
-    setBusy('test')
-    setMsg(null)
-    try {
-      const res = await fetch(`${API}?action=test-mail`, { method: 'POST' })
-      const j = await res.json()
-      if (!res.ok || j.ok === false) throw new Error(j.error || `${L.err} (${res.status})`)
-      setMsg({ ok: true, text: L.testOk(j.to) })
     } catch (e: any) {
       setMsg({ ok: false, text: e?.message || String(e) })
     } finally {
@@ -127,7 +107,6 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
 
   const set = (k: keyof Cfg, v: any) => { setCfg(c => (c ? { ...c, [k]: v } : c)); save({ [k]: v }) }
   const fmt = (ms: number) => new Date(ms).toLocaleString(locale === 'en' ? 'en-GB' : 'ko-KR', { hour12: false })
-  const showPw = mail.needsPassword || mail.passwordHidden || cfg.hasSmtpPassword
 
   return (
     <SettingSection icon='ri-server-line' title={L.title} desc={L.intro} action={busy === 'save' ? <CircularProgress size={14} /> : undefined}>
@@ -135,7 +114,6 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
         {!cfg.enabled && <Alert severity='warning'>{L.monitorOff}</Alert>}
         {mail.available && !mail.enabled && <Alert severity='info'>{L.mailOff}</Alert>}
         {mail.available && mail.enabled && !mail.defaultRecipients.length && <Alert severity='warning'>{L.noRcpt}</Alert>}
-        {mail.available && mail.needsPassword && !cfg.hasSmtpPassword && <Alert severity='warning'>{L.needPw}</Alert>}
 
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2.5 }}>
@@ -160,20 +138,10 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
         </SettingRow>
       </Box>
 
-      {showPw && (
-        <SettingRow label={L.smtpPw} hint={cfg.hasSmtpPassword ? L.smtpPwKeep : undefined}>
-          <TextField size='small' type='password' autoComplete='new-password' value={pw} onChange={e => setPw(e.target.value)}
-            slotProps={{ htmlInput: { 'aria-label': L.smtpPw } }} sx={{ '&&': { m: 0 }, width: 280, '& input': { py: 1.25, px: 2 } }} />
-          <Button size='small' variant='outlined' disabled={!pw || !!busy} onClick={() => save({ smtpPassword: pw })}>{L.savePw}</Button>
-          {cfg.hasSmtpPassword && <Button size='small' color='error' disabled={!!busy} onClick={() => save({ smtpPassword: null })}>{L.clearPw}</Button>}
-        </SettingRow>
-      )}
-
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, px: 3, py: 1 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-          <Button variant='outlined' size='small' onClick={test} disabled={!!busy || !mail.available || !cfg.email}
-            startIcon={busy === 'test' ? <CircularProgress size={14} /> : <i className='ri-mail-check-line' />}>{L.test}</Button>
           {mail.defaultRecipients.length > 0 && <Typography variant='caption' color='text.secondary'>{L.rcpt(mail.defaultRecipients.length)}</Typography>}
+          <Typography variant='caption' color='text.secondary'>{L.testHint}</Typography>
         </Box>
         {lastMail && (
           <Typography variant='caption' color={lastMail.ok ? 'text.secondary' : 'error.main'}>

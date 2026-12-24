@@ -74,11 +74,11 @@ async function auditSafe(entry: any) {
 
 async function mail(subject: string, body: string) {
   try {
-    const { readMailSettings, sendMail } = await import("@/lib/moavi/mail/smtp")
+    const { readMailSettings, sendMoaviMail } = await import("@/lib/moavi/mail/smtp")
     const m: any = await readMailSettings()
     if (m.available && m.enabled && m.smtp && m.recipients.length) {
       const html = `<div style="font-family:sans-serif;font-size:14px">${body.split("\n").map((l) => `<p>${l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c])}</p>`).join("")}</div>`
-      await sendMail(m.smtp, m.recipients, subject, html, body)
+      await sendMoaviMail(subject, html, body)
       return "sent"
     }
     return "not_configured"

@@ -12,8 +12,10 @@ vi.mock("@/lib/db/prisma", () => {
 vi.mock("@/lib/auth/requireEnterprise", () => ({ hasServerFeature: async () => true }))
 vi.mock("@/lib/moavi/edition", () => ({ MOAVI_KUBERNETES_FEATURE: "kubernetes" }))
 vi.mock("@/lib/moavi/vmhealth/monitor", () => ({ readVmHealth: async () => h.health, getVmHealthCfg: async () => ({}), quietVm: () => h.quiet, vmKey: (c: string, v: number) => `${c}:${v}` }))
-vi.mock("@/lib/moavi/bmc/monitor", () => ({ getMonitorConfig: async () => ({}), mailSettingsFor: async () => ({ available: true, enabled: true, smtp: {}, recipients: ["a@b"] }) }))
-vi.mock("@/lib/moavi/mail/smtp", () => ({ sendMail: async (_s: any, _t: any, subject: string, html: string, text: string) => { h.mails.push({ subject, html, text }) } }))
+vi.mock("@/lib/moavi/mail/smtp", () => ({
+  readMailSettings: async () => ({ available: true, enabled: true, smtp: {}, recipients: ["a@b"] }),
+  sendMoaviMail: async (subject: string, html: string, text: string) => { h.mails.push({ subject, html, text }); return 1 },
+}))
 const pod = (name: string, node: string) => ({ metadata: { name: `${name}-${node}`, namespace: "shop", ownerReferences: [{ kind: "StatefulSet", name, controller: true }] }, spec: { nodeName: node, containers: [{ name: "a" }] }, status: { phase: "Running", conditions: [{ type: "Ready", status: "True" }], containerStatuses: [{ ready: true }] } })
 const node = (name: string) => ({ metadata: { name, labels: { "node-role.kubernetes.io/control-plane": "" } }, status: { conditions: [{ type: "Ready", status: "True" }], nodeInfo: {} } })
 vi.mock("./client", () => ({ kubeList: async (_k: any, p: string) => { if (h.apiDown) throw new Error("down"); return { items: p.includes("pods") ? [pod("db", "n1"), pod("web", "n1"), pod("web", "n2")] : ["n1", "n2", "n3"].map(node) } }, kube: async (_k: any, _p: string, o: any) => { h.events.push(o.body) } }))

@@ -138,16 +138,15 @@ async function auditDrill(group: DrGroup, drillId: string, ok: boolean, results:
 
 async function drillMail(group: DrGroup, results: DrillResult[], error: string | null, passed = false) {
   try {
-    const { getMonitorConfig, mailSettingsFor } = await import('@/lib/moavi/bmc/monitor')
-    const { sendMail } = await import('@/lib/moavi/mail/smtp')
-    const mail = await mailSettingsFor(await getMonitorConfig())
+    const { readMailSettings, sendMoaviMail } = await import('@/lib/moavi/mail/smtp')
+    const mail = await readMailSettings()
     if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
     const rows = results.map(r => `<tr><td>${r.vmName}</td><td>${r.ok ? '통과' : '실패'}</td><td>${r.note ?? ''}</td></tr>`).join('')
     const subject = passed ? `[MOAVI] DR 훈련 통과 — ${group.name}` : `[MOAVI] DR 훈련 실패 — ${group.name}`
     const lead = passed
       ? `복제 작업 '${group.name}' 의 DR 훈련이 통과했습니다. VM ${results.length}대 모두 부팅을 확인했고 훈련 VM 은 정리됩니다.`
       : `복제 작업 '${group.name}' 의 DR 훈련이 실패했습니다.${error ? ` 원인: ${error}` : ''} 복제본은 그대로이며 복제는 계속됩니다.`
-    await sendMail(mail.smtp, mail.recipients, subject,
+    await sendMoaviMail(subject,
       `<p>${lead}</p><table border="1" cellpadding="4" cellspacing="0"><tr><th>VM</th><th>결과</th><th>메모</th></tr>${rows}</table><p>MOAVI 사이트 복구 &gt; VMware → Proxmox DR 에서 확인하세요.</p>`,
       `${lead}\n\n${results.map(r => `${r.vmName}: ${r.ok ? '통과' : '실패'} ${r.note ?? ''}`).join('\n')}`)
   } catch (e: any) {
@@ -263,9 +262,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&l
 
 async function rpoMail(g: DrGroup, job: any, ageSec: number | null, late: boolean) {
   try {
-    const { getMonitorConfig, mailSettingsFor } = await import('@/lib/moavi/bmc/monitor')
-    const { sendMail } = await import('@/lib/moavi/mail/smtp')
-    const mail = await mailSettingsFor(await getMonitorConfig())
+    const { readMailSettings, sendMoaviMail } = await import('@/lib/moavi/mail/smtp')
+    const mail = await readMailSettings()
     if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
     const vm = String(job.sourceVmName || job.sourceVmId)
     const age = ageSec == null ? '' : ageSec >= 3600 ? `${Math.floor(ageSec / 3600)}시간 ${Math.round((ageSec % 3600) / 60)}분` : `${Math.round(ageSec / 60)}분`
@@ -274,7 +272,7 @@ async function rpoMail(g: DrGroup, job: any, ageSec: number | null, late: boolea
     const lead = late
       ? `복제 작업 '${g.name}' 의 VM '${vm}' 이 RPO 목표(${target})보다 오래 복제되지 않았습니다. 마지막 복제 뒤 ${age} 지났습니다. 지금 장애가 나면 그만큼의 변경을 잃습니다.`
       : `복제 작업 '${g.name}' 의 VM '${vm}' 의 복제가 다시 RPO 목표(${target}) 안으로 들어왔습니다.`
-    await sendMail(mail.smtp, mail.recipients, subject,
+    await sendMoaviMail(subject,
       `<p>${esc(lead)}</p><p>MOAVI 사이트 복구 &gt; VMware → Proxmox DR 에서 확인하세요.</p>`, `${lead}\n\nMOAVI 사이트 복구 > VMware → Proxmox DR 에서 확인하세요.`)
   } catch (e: any) {
     console.error('[dr] rpo mail failed:', String(e?.message || e))

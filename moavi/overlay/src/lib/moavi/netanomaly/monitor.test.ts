@@ -18,11 +18,10 @@ vi.mock('@/lib/orchestrator/client', () => ({
 }))
 vi.mock('@/lib/auth/requireEnterprise', () => ({ hasServerFeature: vi.fn(async () => true) }))
 const mail = vi.hoisted(() => ({ sent: [] as any[] }))
-vi.mock('@/lib/moavi/bmc/monitor', () => ({
-  getMonitorConfig: vi.fn(async () => ({})),
-  mailSettingsFor: vi.fn(async () => ({ available: true, enabled: true, smtp: { host: 'mail' }, recipients: ['ops@example.com'] })),
+vi.mock('@/lib/moavi/mail/smtp', () => ({
+  readMailSettings: vi.fn(async () => ({ available: true, enabled: true, smtp: { host: 'mail' }, recipients: ['ops@example.com'] })),
+  sendMoaviMail: vi.fn(async (...a: any[]) => { mail.sent.push(a); return 1 }),
 }))
-vi.mock('@/lib/moavi/mail/smtp', () => ({ sendMail: vi.fn(async (...a: any[]) => { mail.sent.push(a) }) }))
 
 import { prisma } from '@/lib/db/prisma'
 import { ackAlerts, deleteAlerts, escapeHtml, getSettings, listAlerts, runNetAnomalyCheck, saveSettings } from './monitor'
@@ -47,7 +46,7 @@ describe('network anomaly monitor', () => {
     expect(a.messageKo).toMatch(/주의 포트/)
     expect(a.advice?.ko.verdict).toBe('block')
     expect(mail.sent).toHaveLength(1)
-    expect(String(mail.sent[0][2])).toMatch(/이상 트래픽 1건/)
+    expect(String(mail.sent[0][0])).toMatch(/이상 트래픽 1건/)
 
     // 그대로면 새 알림·메일 없음
     expect(await runNetAnomalyCheck()).toMatchObject({ created: 0 })

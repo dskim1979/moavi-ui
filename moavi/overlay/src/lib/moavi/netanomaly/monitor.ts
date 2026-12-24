@@ -229,9 +229,8 @@ export async function runNetAnomalyCheck(): Promise<{ checked: number; created: 
 export const escapeHtml = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 async function mailNew(fresh: Array<{ a: Anomaly; conn: string; id: string }>) {
-  const { getMonitorConfig, mailSettingsFor } = await import('@/lib/moavi/bmc/monitor')
-  const { sendMail } = await import('@/lib/moavi/mail/smtp')
-  const mail = await mailSettingsFor(await getMonitorConfig())
+  const { readMailSettings, sendMoaviMail } = await import('@/lib/moavi/mail/smtp')
+  const mail = await readMailSettings()
   if (!mail.available || !mail.enabled || !mail.smtp || !mail.recipients.length) return
   const danger = fresh.some(f => f.a.level === 'danger')
   const subject = `[MOAVI] ${danger ? '위험' : '주의'} — 이상 트래픽 ${fresh.length}건`
@@ -241,7 +240,7 @@ async function mailNew(fresh: Array<{ a: Anomaly; conn: string; id: string }>) {
   }).join('')
   const html = `<p>네트워크 보안 이상 탐지에서 새로 찾은 것입니다. 각 줄의 권고를 확인하세요.</p><table border="1" cellpadding="4" cellspacing="0"><tr><th>클러스터</th><th>내용</th><th>권고</th></tr>${rows}</table><p>MOAVI 네트워크 보안 &gt; 트래픽 &gt; 이상 탐지에서 막기 · 정상으로 표시를 할 수 있습니다.</p>`
   const text = fresh.map(f => `${f.conn} · ${messageOf(f.a, true)} → ${adviceOf(f.a, true).title}`).join('\n')
-  await sendMail(mail.smtp, mail.recipients, subject, html, text)
+  await sendMoaviMail(subject, html, text)
   await db.$executeRawUnsafe(`UPDATE moavi_netanomaly_alerts SET mailed_at = now() WHERE id = ANY($1::text[])`, fresh.map(f => f.id))
 }
 
