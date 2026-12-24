@@ -310,6 +310,7 @@ npx vitest run            # 테스트
 | [VM 상태 점검](moavi/docs/vm-health.md) | 예기치 않은 종료 감지 |
 | [Pure Storage 연동 · AI 정기 점검](moavi/docs/pure-storage-mcp.md) | 어레이 등록(화면), AI 정기 점검 설정, 보고서 반영, 문제 해결 |
 | [공유 스토리지 마법사](moavi/docs/shared-storage-wizard.md) | SAN 공유 스토리지 구성 |
+| [결함 수정 내역 (2026-12-24)](moavi/docs/bug-fixes-2026-12-24.md) | 전체 기능 점검에서 고친 결함 87건과 바뀐 동작·남은 것 |
 | [지원 번들](moavi/docs/support-bundle.md) | 문제 분석용 정보 모으기 — 설정 > 지원 번들(ZIP), 서버 `sudo moavi-support`(컨테이너 로그) |
 | [GPU 관리 기능](moavi/docs/gpu-management.md) | GPU 인벤토리·할당·사용률, vGPU 호스트 준비 |
 | [GPU 서버·VM 준비 절차](moavi/docs/gpu-setup-guide.md) | Proxmox 호스트·GPU VM 에서 할 일, VM 설정 스크립트, 문제 해결 |
@@ -322,7 +323,7 @@ npx vitest run            # 테스트
 | **1.1.0** | 2026-12 | GS 인증 시험 중인 버전(인증 취득 전). 다른 하이퍼바이저 통합 관리(VMware·Hyper-V·Nutanix·Citrix XenServer), Proxmox 로 복제·사이트 복구 DR(테스트 VM·DR 훈련·운영으로 전환), 이관·복제 현황, 자원 사용 분석·하드웨어 사이징 보고서, 관리 서버 이중화, Community 무료 설치·오프라인 번들, 한국형 보고서 한글·워드·엑셀, 세션 정책, GPU 관리·vGPU 호스트 준비, MCP 연동·Pure Storage 연동·AI 정기 점검, 백업 콘솔, 하드웨어 감시 확장, 기반 ProxCenter v1.5.1 외 — [릴리스](https://github.com/dskim1979/moavi-ui/releases/tag/v1.1.0) |
 | 1.2.0 | 2026-12 | **민간용** (GS 인증 대상 아님). 1.1.0 의 모든 기능 + 쿠버네티스 관리(별도 라이선스, 조회 전용·아코디언 클러스터 인식), SDN 편집, 컨테이너(LXC) 클러스터 간 이동·복제·재해 복구, 마이크로세그 자동 할당, 관리자용 cloud-init 파일, 기반 ProxCenter v1.6.0 수정 반영 |
 | 1.2.1 | 2026-12 | **민간용**. 쿠버네티스 화면 개편(문제 먼저 보는 개요, 서버가 멈추면 함께 멈추는 앱 계산, 메뉴 5개로 정리), VM 배포 마법사에서 고친 IP 가 반영되지 않던 것, 제거할 때 데이터 볼륨이 남던 것, 장애 전환·다른 하이퍼바이저 실장비 시험에서 찾은 것 수정 |
-| **1.2.2** | 2026-12 | **민간용**. 쿠버네티스: RKE2 로 클러스터 만들기와 인터넷 없는 곳 설치 묶음, 권한 정책 점검(CIS 5.1)과 기본 계정 토큰 끄기, VM 까지 지우기, etcd 백업 되돌리기 실측 확인. 사이트 복구: VMware → Proxmox 복제 개편(7단계 마법사, 복구 지점, 포트그룹별 네트워크·IP 규칙, 앱 일관성, RPO 메일, VM 별 복구, 대역폭 그래프), Proxmox 클러스터 간 DR 과 같은 메뉴·작업 창, 사이트 구성도·랙 보기 |
+| **1.2.2** | 2026-12 | **민간용**. 쿠버네티스: RKE2 로 클러스터 만들기와 인터넷 없는 곳 설치 묶음, 권한 정책 점검(CIS 5.1)과 기본 계정 토큰 끄기, VM 까지 지우기, etcd 백업 되돌리기 실측 확인. 사이트 복구: VMware → Proxmox 복제 개편(7단계 마법사, 복구 지점, 포트그룹별 네트워크·IP 규칙, 앱 일관성, RPO 메일, VM 별 복구, 대역폭 그래프), Proxmox 클러스터 간 DR 과 같은 메뉴·작업 창, 사이트 구성도·랙 보기. 2026-12-24 전체 기능 점검으로 결함 87건 수정([결함 수정 내역](moavi/docs/bug-fixes-2026-12-24.md)). |
 
 1.1.x 는 GS 인증용, 1.2.x 는 민간용으로 따로 관리합니다 — [버전 줄](moavi/docs/release-lines.md)
 
