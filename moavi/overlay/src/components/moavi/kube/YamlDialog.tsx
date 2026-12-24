@@ -9,7 +9,7 @@ import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, For
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 
-import { DiffView, Loading, Problem, runAction, State, useT } from './shared'
+import { DiffView, explain, Loading, Problem, runAction, State, useT } from './shared'
 
 export default function YamlDialog({ clusterId, initial = '', ns = '', onClose }: { clusterId: string; initial?: string; ns?: string; onClose: (changed: boolean) => void }) {
   const t = useT()
@@ -42,7 +42,7 @@ export default function YamlDialog({ clusterId, initial = '', ns = '', onClose }
         {results?.map(r => (
           <Box key={r.target} sx={{ mt: 3 }}>
             <Typography variant='body2'><State level={WORD[r.result][0]}><b>{r.target}</b> {t(WORD[r.result][1], WORD[r.result][2])}</State></Typography>
-            {r.error && <Alert severity='error' sx={{ mt: 1 }}>{r.error}</Alert>}
+            {r.error && <Alert severity='error' sx={{ mt: 1 }}>{explain({ code: r.code, message: r.error }, t)}</Alert>}
             {r.warnings?.length > 0 && <Alert severity='warning' sx={{ mt: 1, wordBreak: 'break-word' }}>{t('쿠버네티스 경고', 'Kubernetes warning')}: {r.warnings.join(' · ')}</Alert>}
             {r.diff.length > 0 && <DiffView lines={r.diff} />}
           </Box>

@@ -30,6 +30,13 @@ const T = {
       locked: '다른 작업이 컨테이너를 쓰고 있습니다', hostBound: '서버의 폴더나 장치를 직접 쓰는 항목은 옮길 수 없습니다', ha: 'HA 관리에서 빼야 합니다', replication: '복제 작업을 지워야 합니다',
       snapshots: '스냅샷을 지워야 합니다', vdc: '고객 vDC 안의 컨테이너는 옮길 수 없습니다',
     },
+    err: {
+      vmidUsed: (n: string) => `대상 클러스터에서 이미 ${n}번을 쓰고 있습니다. 다른 번호를 넣어 주세요.`,
+      owner: () => '두 클러스터를 모두 가진 관리자나 테넌트만 컨테이너를 옮길 수 있습니다.',
+      mapping: () => '저장소와 네트워크마다 대상을 모두 골라 주세요.',
+      sameCluster: () => '대상은 다른 클러스터여야 합니다.',
+      blocked: () => '아직 옮길 수 없습니다. 먼저 정리할 것을 확인해 주세요.',
+    } as Record<string, (n: string) => string>,
   },
   en: {
     intro: 'A container can be moved to another cluster by copying it while it is stopped.', open: 'Move container', title: 'Move container to another cluster',
@@ -43,6 +50,13 @@ const T = {
       locked: 'Another task holds the container', hostBound: 'Entries that use a folder or device of the server cannot be moved', ha: 'Remove it from HA', replication: 'Remove its replication jobs',
       snapshots: 'Delete its snapshots', vdc: 'A container of a customer vDC cannot be moved',
     },
+    err: {
+      vmidUsed: (n: string) => `Number ${n} is already used on the target cluster. Enter another number.`,
+      owner: () => 'Only the provider or the tenant that owns both clusters can move a container.',
+      mapping: () => 'Choose a target for every storage and network.',
+      sameCluster: () => 'The target must be another cluster.',
+      blocked: () => 'The container cannot be moved yet. Check the items to clear first.',
+    } as Record<string, (n: string) => string>,
   },
 }
 
@@ -56,9 +70,17 @@ interface Props { connId: string; node: string; vmid: string }
 async function readJson(url: string, init?: RequestInit) {
   const res = await fetch(url, init)
   const json = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+  if (!res.ok) throw Object.assign(new Error(json?.error || `HTTP ${res.status}`), { code: json?.code, vmid: json?.vmid })
 
   return json?.data
+}
+
+/** 알려진 서버 코드는 이 화면의 말로, 모르는 것은 서버 문구 그대로 */
+function explain(L: (typeof T)['ko'], e: unknown) {
+  const err = e as Error & { code?: string; vmid?: number }
+  const known = err.code ? L.err[err.code] : undefined
+
+  return known ? known(String(err.vmid ?? '')) : err.message
 }
 
 /** 같은 이름이 있으면 그것을, 하나뿐이면 그 하나를 미리 고름 */
@@ -109,11 +131,11 @@ function MoveDialog({ connId, node, vmid, onClose, onStarted }: Props & { onClos
         setBridgeMap(m => prefill(v.source.bridges, v.target!.bridges, m))
         setTargetVmid(x => x || String(v.target!.vmid))
       })
-      .catch(e => { if (!ctl.signal.aborted) setError((e as Error).message) })
+      .catch(e => { if (!ctl.signal.aborted) setError(explain(L, e)) })
       .finally(() => { if (!ctl.signal.aborted) setLoading(false) })
 
     return () => ctl.abort()
-  }, [connId, node, vmid, cluster, targetNode])
+  }, [connId, node, vmid, cluster, targetNode, L])
 
   const start = async () => {
     setBusy(true)
@@ -132,7 +154,7 @@ function MoveDialog({ connId, node, vmid, onClose, onStarted }: Props & { onClos
       openTaskViewer({ upid, connectionId: connId, description })
       onStarted()
     } catch (e) {
-      setError((e as Error).message)
+      setError(explain(L, e))
       setBusy(false)
     }
   }

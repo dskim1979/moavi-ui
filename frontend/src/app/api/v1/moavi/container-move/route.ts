@@ -45,8 +45,8 @@ async function refuse(v: { connectionId: string; node: string; vmid: number; tar
   if (denied) return denied
   const infra = await getTenantInfrastructureScope(await getCurrentTenantId())
   const touched = v.targetConnectionId ? [v.connectionId, v.targetConnectionId] : [v.connectionId]
-  if (!canMigrateConnections(infra, ...touched)) return fail("Only the provider or the tenant that owns both clusters can move a container", 403)
-  if (v.targetConnectionId === v.connectionId) return fail("The target must be another cluster", 400)
+  if (!canMigrateConnections(infra, ...touched)) return fail("Only the provider or the tenant that owns both clusters can move a container", 403, { code: "owner" })
+  if (v.targetConnectionId === v.connectionId) return fail("The target must be another cluster", 400, { code: "sameCluster" })
 
   return v.targetConnectionId ? checkPermission(PERMISSIONS.VM_MIGRATE, "connection", v.targetConnectionId) : null
 }
@@ -142,11 +142,11 @@ async function handlePost(req: Request) {
       readFacts(conn, v.connectionId, v.node, v.vmid), readTarget(targetConn, v.targetNode), vmidInUse(targetConn, v.targetVmid),
     ])
     const blockers = moveBlockers(facts)
-    if (blockers.length) return fail("The container cannot be moved yet", 409, { blockers })
-    if (taken) return fail(`Number ${v.targetVmid} is already used on the target cluster`, 409)
+    if (blockers.length) return fail("The container cannot be moved yet", 409, { code: "blocked", blockers })
+    if (taken) return fail(`Number ${v.targetVmid} is already used on the target cluster`, 409, { code: "vmidUsed", vmid: v.targetVmid })
     const storage = mapping(facts.shape.storages, v.storageMap, target.storages.map(s => s.storage))
     const bridge = mapping(facts.shape.bridges, v.bridgeMap, target.bridges)
-    if (storage === null || bridge === null) return fail("Choose a target for every storage and network", 400)
+    if (storage === null || bridge === null) return fail("Choose a target for every storage and network", 400, { code: "mapping" })
 
     const tunnel = await checkMigrationTunnel("lxc", { conn, node: v.node }, { conn: targetConn, node: v.targetNode })
     if (tunnel) return fail(tunnelTooOldMessage(tunnel), 409)

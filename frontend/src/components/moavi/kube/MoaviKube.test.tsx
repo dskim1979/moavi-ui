@@ -135,12 +135,18 @@ describe('MoaviKube', () => {
   it('a Deployment is deleted only after its name is typed', async () => {
     open('cluster=k1&tab=resources&kind=Deployment&ns=app&name=web')
     fireEvent.click(await screen.findByRole('button', { name: '삭제' }))
-    const dialog = (await screen.findByText('Deployment 삭제')).closest('[role=dialog]') as HTMLElement
+    const dialog = (await screen.findByText('Deployment 삭제 — app/web')).closest('[role=dialog]') as HTMLElement
     const go = within(dialog).getByRole('button', { name: '삭제' })
     expect((go as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'web' } })
     fireEvent.click(go)
     await waitFor(() => expect(posts).toMatchObject([{ action: 'remove', input: { kind: 'Deployment', ns: 'app', name: 'web' } }]))
+  })
+  it('a Pod delete names the pod it deletes', async () => {
+    open('cluster=k1&tab=resources&kind=Pod&ns=app&name=web-1')
+    fireEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    expect(await screen.findByText('Pod 삭제 — app/web-1')).toBeTruthy()
+    expect(screen.getByText(/"app\/web-1" 파드를 삭제할까요/)).toBeTruthy()
   })
   it('YAML is applied only after the preview', async () => {
     open('cluster=k1&tab=resources')

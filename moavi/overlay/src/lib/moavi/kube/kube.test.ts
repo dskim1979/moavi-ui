@@ -92,7 +92,12 @@ it("drain leaves DaemonSet pods and holds back what would be lost", () => {
 describe("manifests", () => {
   it("splits documents and lists", () => expect(parseManifests("apiVersion: v1\nkind: ConfigMap\nmetadata: {name: a}\n---\n---\napiVersion: v1\nkind: List\nitems: [{apiVersion: v1, kind: Pod, metadata: {name: b}}]").map(d => d.metadata.name)).toEqual(["a", "b"]))
   it("names the line of a mistake", () => expect(() => parseManifests("a: 1\n b: 2")).toThrow(/line/))
-  it("refuses objects without a name", () => expect(() => parseManifests("apiVersion: v1\nkind: Pod")).toThrow())
+  it("refuses objects without a name", () => expect(() => parseManifests("apiVersion: v1\nkind: Pod")).toThrow(expect.objectContaining({ reason: "apply.incomplete" })))
+  it("gives a reason the screen can translate", () => {
+    expect(() => parseManifests("")).toThrow(expect.objectContaining({ reason: "apply.empty" }))
+    expect(() => parseManifests("a: 1\n b: 2")).toThrow(expect.objectContaining({ reason: "apply.yaml" }))
+    expect(() => parseManifests(Array.from({ length: 201 }, (_, i) => `apiVersion: v1\nkind: Pod\nmetadata: {name: p${i}}`).join("\n---\n"))).toThrow(expect.objectContaining({ reason: "apply.tooMany" }))
+  })
   it("diff marks only what changed", () => expect(lineDiff("a\nb\nc", "a\nx\nc").filter(l => l.op !== " ")).toEqual([{ op: "-", text: "b" }, { op: "+", text: "x" }]))
 })
 

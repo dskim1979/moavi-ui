@@ -52,8 +52,14 @@ export function explain(e: unknown, t: (ko: string, en: string) => string): stri
     BlockedAddress: ['이 주소는 클러스터로 등록할 수 없습니다.', 'This address is not allowed for a cluster.'],
     readOnly: ["이 클러스터는 MOAVI 에서 조회 전용입니다. '설정'에서 바꿀 수 있습니다.", 'This cluster is view only in MOAVI. Change it under Settings.'],
     podAccessOff: ["이 클러스터는 파드 접속이 꺼져 있습니다. '설정'에서 켤 수 있습니다.", 'Pod access is off for this cluster. Turn it on under Settings.'],
+    'apply.empty': ['적용할 내용이 없습니다. YAML 을 넣어 주세요.', 'There is nothing to apply. Enter YAML.'],
+    'apply.tooMany': ['한 번에 200개까지만 적용할 수 있습니다. 나누어 적용하세요.', 'Apply 200 objects at most at a time. Split them.'],
+    'apply.incomplete': ['모든 항목에 apiVersion, kind, metadata.name 이 있어야 합니다.', 'Each object needs apiVersion, kind and metadata.name.'],
+    'apply.masked': ["가려진 시크릿 값은 적용할 수 없습니다. '값 바꾸기'로 바꾸세요.", "The masked values of a Secret cannot be applied: change them with 'Set key'."],
   }
   if (code && known[code]) return t(...known[code])
+  // 파서가 알려 주는 위치·이유는 그대로 덧붙임
+  if (code === 'apply.yaml') return `${t('YAML 을 읽을 수 없습니다', 'The YAML cannot be read')}: ${String(message).replace(/^YAML: /, '')}`
   if (status === 424) return t('클러스터가 로그인을 거부했습니다. 토큰이 만료됐으면 설정에서 접속 정보를 바꾸세요.', 'The cluster refused the login. If the token expired, replace the credentials under Settings.')
 
   return message || String(e)

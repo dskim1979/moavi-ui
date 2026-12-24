@@ -54,20 +54,25 @@ describe('container move route', () => {
   })
 
   it.each([
-    ['a snapshot', () => { snapshots = [{ name: 'old' }, { name: 'current' }] }, 409],
-    ['a number in use', () => { targetGuests = [{ vmid: 101 }] }, 409],
-    ['a customer vDC', () => { vdc.value = { id: 'v' } }, 409],
-    ['a customer tenant', () => { scope.value = { kind: 'iaas' } }, 403],
-    ['no right on the target', () => { checkPermission.mockImplementation(async (_p, type) => type === 'connection' ? new Response('{}', { status: 403 }) : null) }, 403],
-  ])('refuses %s before anything starts', async (_name, arrange, status) => {
+    ['a snapshot', () => { snapshots = [{ name: 'old' }, { name: 'current' }] }, 409, 'blocked'],
+    ['a number in use', () => { targetGuests = [{ vmid: 101 }] }, 409, 'vmidUsed'],
+    ['a customer vDC', () => { vdc.value = { id: 'v' } }, 409, 'blocked'],
+    ['a customer tenant', () => { scope.value = { kind: 'iaas' } }, 403, 'owner'],
+    ['no right on the target', () => { checkPermission.mockImplementation(async (_p, type) => type === 'connection' ? new Response('{}', { status: 403 }) : null) }, 403, undefined],
+  ])('refuses %s before anything starts', async (_name, arrange, status, code) => {
     arrange()
-    expect((await post(body)).status).toBe(status)
+    const res = await post(body)
+    expect(res.status).toBe(status)
+    // 화면이 알아보고 한국어로 옮기는 코드
+    if (code) expect((await res.json()).code).toBe(code)
     expect(started()).toBeUndefined()
   })
 
   it('refuses a storage the target does not have, and the same cluster', async () => {
-    expect((await post({ ...body, storageMap: { zfs: 'x,y:z' } })).status).toBe(400)
-    expect((await post({ ...body, targetConnectionId: 'a' })).status).toBe(400)
+    const map = await post({ ...body, storageMap: { zfs: 'x,y:z' } })
+    expect([map.status, (await map.json()).code]).toEqual([400, 'mapping'])
+    const same = await post({ ...body, targetConnectionId: 'a' })
+    expect([same.status, (await same.json()).code]).toEqual([400, 'sameCluster'])
     expect(started()).toBeUndefined()
   })
 

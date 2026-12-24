@@ -67,19 +67,19 @@ export async function drain(k: Kube, v: { name: string; force?: boolean }) {
 
 // ---------- YAML 적용 ----------
 
-export interface Applied { target: string; result: "created" | "changed" | "unchanged" | "failed"; diff: DiffLine[]; error?: string; conflict?: boolean; warnings?: string[] }
+export interface Applied { target: string; result: "created" | "changed" | "unchanged" | "failed"; diff: DiffLine[]; error?: string; code?: string; conflict?: boolean; warnings?: string[] }
 
 export function parseManifests(text: string): any[] {
   let docs: any[]
   try {
     docs = yaml.loadAll(text, null, { schema: yaml.JSON_SCHEMA }) as any[]
   } catch (e: any) {
-    throw new KubeError(`YAML: ${String(e?.reason ?? "invalid")}${e?.mark ? ` (line ${e.mark.line + 1})` : ""}`, 400)
+    throw new KubeError(`YAML: ${String(e?.reason ?? "invalid")}${e?.mark ? ` (line ${e.mark.line + 1})` : ""}`, 400, "apply.yaml")
   }
   const all = docs.filter(Boolean).flatMap(d => (d?.kind === "List" && Array.isArray(d.items) ? d.items : [d]))
-  if (!all.length) throw new KubeError("There is nothing to apply", 400)
-  if (all.length > 200) throw new KubeError("Apply 200 objects at most at a time", 400)
-  for (const d of all) if (typeof d !== "object" || !d.kind || !d.apiVersion || !d.metadata?.name) throw new KubeError("Each object needs apiVersion, kind and metadata.name", 400)
+  if (!all.length) throw new KubeError("There is nothing to apply", 400, "apply.empty")
+  if (all.length > 200) throw new KubeError("Apply 200 objects at most at a time", 400, "apply.tooMany")
+  for (const d of all) if (typeof d !== "object" || !d.kind || !d.apiVersion || !d.metadata?.name) throw new KubeError("Each object needs apiVersion, kind and metadata.name", 400, "apply.incomplete")
 
   return all
 }
@@ -89,7 +89,7 @@ async function applyOne(k: Kube, d: any, defaultNs: string, dryRun: boolean, for
   const [group, version] = String(d.apiVersion).includes("/") ? String(d.apiVersion).split("/") : ["", String(d.apiVersion)]
   let target = `${d.kind}/${d.metadata.name}`
   try {
-    if (hasMask(d)) throw new KubeError("The masked values of a Secret cannot be applied: change them with 'Set key'", 400)
+    if (hasMask(d)) throw new KubeError("The masked values of a Secret cannot be applied: change them with 'Set key'", 400, "apply.masked")
     const r = await resolveKind(k, known(d.kind)?.group === group && known(d.kind)?.version === version ? known(d.kind)! : group ? refFromKey(`${d.kind}.${version}.${group}`) : await coreKind(k, d.kind))
     const n = r.namespaced ? checkName(d.metadata.namespace || defaultNs, "namespace") : null
     target = [d.kind, n, d.metadata.name].filter(Boolean).join("/")
@@ -109,7 +109,7 @@ async function applyOne(k: Kube, d: any, defaultNs: string, dryRun: boolean, for
 
     return { target, result: !before ? "created" : diff.length || (d.kind === "Secret" && before.metadata.resourceVersion !== after.metadata.resourceVersion) ? "changed" : "unchanged", diff, ...(warnings.length ? { warnings } : {}) }
   } catch (e) {
-    return { target, result: "failed", diff: [], error: (e as Error).message, ...(e instanceof KubeError && e.status === 409 ? { conflict: true } : {}) }
+    return { target, result: "failed", diff: [], error: (e as Error).message, ...(e instanceof KubeError && e.reason ? { code: e.reason } : {}), ...(e instanceof KubeError && e.status === 409 ? { conflict: true } : {}) }
   }
 }
 

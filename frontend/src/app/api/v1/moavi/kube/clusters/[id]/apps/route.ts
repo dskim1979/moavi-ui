@@ -48,9 +48,15 @@ export async function POST(req: Request, ctx: Ctx) {
 export async function DELETE(_req: Request, ctx: Ctx) {
   const o = await openCluster((await ctx.params).id, "k8s.manage")
   if ("denied" in o) return o.denied
+  const row = { action: "delete" as const, category: "kubernetes", resourceType: "kube_app_set", resourceId: o.cluster.id, resourceName: o.cluster.name }
   try {
     await dropRun(o.tenantId, o.cluster.id)
+    await audit({ ...row, status: "success" })
 
     return ok({ ok: true })
-  } catch (e) { return helmFail(e) }
+  } catch (e) {
+    await audit({ ...row, status: "failure", errorMessage: String((e as Error)?.message || e).slice(0, 200) })
+
+    return helmFail(e)
+  }
 }

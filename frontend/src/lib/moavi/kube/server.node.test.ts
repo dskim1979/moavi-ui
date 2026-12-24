@@ -94,7 +94,7 @@ describe("actions", () => {
     expect(seen.find(s => s.method === "PATCH")?.url).toContain("dryRun=All")
     seen = []
     const s = await run("apply", { yaml: "apiVersion: v1\nkind: Secret\nmetadata: {name: a}\ndata: {x: ••••••}", ns: "app", dryRun: false })
-    expect(s.results[0].result).toBe("failed")
+    expect(s.results[0]).toMatchObject({ result: "failed", code: "apply.masked" })
     expect(seen.filter(x => x.method !== "GET")).toHaveLength(0)
   })
   it("adds a member to the role binding of that role, keeps the others, and removes the binding with the last one", async () => {

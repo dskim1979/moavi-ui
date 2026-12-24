@@ -172,7 +172,7 @@ export async function POST(req: Request, ctx: Ctx) {
         const n = b.input.nodes.find(x => x.name === v.node)
         if (n?.role !== "worker") throw new BuildError("notWorker", v.node)
         const denied = v.deleteVm ? await mayBuild(b.input.connectionId, [n.host], [PERMISSIONS.VM_STOP, PERMISSIONS.VM_DELETE]) : null
-        if (denied) return denied
+        if (denied) { await row({ node: v.node, deleteVm: v.deleteVm }, "Permission denied"); return denied }
         job = { kind: "remove", node: v.node, force: v.force, deleteVm: v.deleteVm, done: [] }
       } else if (v.action === "upgrade") {
         const problem = upgradeProblem(await liveNodes(k), v.to)
@@ -206,7 +206,7 @@ export async function POST(req: Request, ctx: Ctx) {
     if (b.clusterId && (await getCluster(g.tenantId, b.clusterId))?.readOnly) { await row({}, "View only"); return readOnlyDenied() }
     const going = b.job?.kind === "remove" && b.job.deleteVm ? b.input.nodes.filter(n => n.name === (b.job as { node: string }).node) : []
     const denied = !b.job ? await mayBuild(b.input.connectionId, (added.length ? added : b.input.nodes).map(n => n.host)) : going.length ? await mayBuild(b.input.connectionId, going.map(n => n.host), [PERMISSIONS.VM_STOP, PERMISSIONS.VM_DELETE]) : null
-    if (denied) return denied
+    if (denied) { await row(added.length ? { nodes: added.map(n => `${n.name} ${n.host} ${n.vmid}`) } : b.job ? { job: b.job.kind } : {}, "Permission denied"); return denied }
     if (added.length) {
       if (b.status !== "done") throw new BuildError("notDone")
       const nodes = [...b.input.nodes, ...added]
@@ -261,7 +261,7 @@ async function dropWithVms(tenantId: string, id: string) {
   if (b.status === "running" && !isStalled(b)) return buildFail(new BuildError("busy"))
   if (b.clusterId && (await getCluster(tenantId, b.clusterId))?.readOnly) { await row("failure", {}, "View only"); return readOnlyDenied() }
   const denied = await mayBuild(b.input.connectionId, b.input.nodes.map(n => n.host), [PERMISSIONS.VM_STOP, PERMISSIONS.VM_DELETE])
-  if (denied) return denied
+  if (denied) { await row("failure", {}, "Permission denied"); return denied }
   const gone: number[] = []
   try {
     const conn = await getConnectionById(b.input.connectionId)
