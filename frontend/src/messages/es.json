@@ -265,7 +265,11 @@
     "errorWithMessage": "Error: {error}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "jumpToLatest": "Ir a lo más reciente"
+    "jumpToLatest": "Ir a lo más reciente",
+    "vmNameShape": "Use solo letras, dígitos, guiones (-) y puntos (.). Cada parte separada por puntos debe empezar y terminar con una letra o un dígito.",
+    "vmNameTooLong": "Cada parte separada por puntos puede tener como máximo 63 caracteres.",
+    "permissionDenied": "No tiene permiso para esta acción",
+    "remove": "Quitar"
   },
   "whatsNew": {
     "title": "Novedades",
@@ -898,12 +902,24 @@
     "widgetBackupCoverage": {
       "uncovered": "invitados sin ningún trabajo de copia de seguridad",
       "viewAll": "Ver todo"
-    }
+    },
+    "nameRequired": "Introduzca un nombre.",
+    "nameTaken": "Ya existe un panel con este nombre.",
+    "defaultLocked": "El panel Default no se puede renombrar ni eliminar.",
+    "notFound": "No se encontró el panel. Recargue la página.",
+    "createFailed": "No se pudo crear el panel.",
+    "deleteFailed": "No se pudo eliminar el panel \"{name}\".",
+    "renameFailed": "No se pudo renombrar el panel \"{name}\".",
+    "duplicateFailed": "No se pudo duplicar el panel \"{name}\".",
+    "renameOldKept": "Se creó el panel \"{newName}\", pero no se pudo quitar \"{name}\", así que ambos permanecen. Elimínelo usted si ya no lo necesita.",
+    "copySuffix": "copia"
   },
   "alerts": {
     "errors": {
       "alertLocked": "Esta alerta no se puede eliminar: resuélvala en su lugar.",
-      "alertsLocked": "{count, plural, one {# alerta no se puede eliminar y se conservó: resuélvala en su lugar.} other {# alertas no se pueden eliminar y se conservaron: resuélvalas en su lugar.}}"
+      "alertsLocked": "{count, plural, one {# alerta no se puede eliminar y se conservó: resuélvala en su lugar.} other {# alertas no se pueden eliminar y se conservaron: resuélvalas en su lugar.}}",
+      "bmcActionFailed": "No se pudo actualizar la alerta de hardware (BMC).",
+      "netActionFailed": "No se pudo actualizar la alerta de anomalía de tráfico."
     },
     "title": "Alertas",
     "noActiveAlerts": "No hay alertas activas",
@@ -1078,7 +1094,8 @@
     "cephNooutOrphanDesc": "Alerta cuando un indicador Ceph noout está activo en un host sin que ningún nodo del clúster esté en mantenimiento durante más tiempo que esto",
     "cephNooutHoursUnit": "h",
     "cephNooutMinutesUnit": "min",
-    "batchFailed": "{failed} de {total} acciones fallaron: {error}"
+    "batchFailed": "{failed} de {total} acciones fallaron: {error}",
+    "deleteRuleConfirm": "¿Eliminar la regla de alerta \"{name}\"? No se puede deshacer."
   },
   "inventory": {
     "alertsDialog": {
@@ -2613,7 +2630,22 @@
       }
     },
     "pbsUpdatesUpgradeSshHint": "Active SSH en esta conexión (Ajustes > Conexiones) para instalar las actualizaciones desde MOAVI.",
-    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost."
+    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost.",
+    "networkRevertTitle": "Revertir cambios de red",
+    "networkRevertConfirm": "¿Descartar todos los cambios de red aún no aplicados en el nodo \"{node}\"? No se podrán recuperar.",
+    "networkRevertFailed": "No se pudieron revertir los cambios de red",
+    "dnsSaveFailed": "No se pudo guardar la configuración DNS",
+    "hostsSaveFailed": "No se pudo guardar el archivo hosts",
+    "timeSaveFailed": "No se pudo guardar la configuración de hora",
+    "subscriptionUploadFailed": "No se pudo cargar la clave de suscripción",
+    "subscriptionRemoveTitle": "Quitar clave de suscripción",
+    "subscriptionRemoveConfirm": "¿Quitar la clave de suscripción del nodo \"{node}\"? La suscripción de Proxmox no se cancela; solo se elimina la clave de este servidor.",
+    "subscriptionRemoved": "Clave de suscripción quitada del nodo \"{node}\"",
+    "subscriptionRemoveFailed": "No se pudo quitar la clave de suscripción del nodo \"{node}\"",
+    "powerActionSent": "\"{name}\": {action} solicitado",
+    "powerActionFailed": "\"{name}\": {action} falló",
+    "powerActionConfirm": "¿Ejecutar {action} en \"{name}\"?",
+    "convertTemplateFailed": "No se pudo convertir la VM {vmid} en plantilla"
   },
   "inventoryPage": {
     "newTag": "Nueva etiqueta...",
@@ -3965,7 +3997,13 @@
           "sun": "domingo"
         }
       }
-    }
+    },
+    "enableJobFailed": "No se pudo activar el trabajo de copia de seguridad \"{name}\".",
+    "disableJobFailed": "No se pudo desactivar el trabajo de copia de seguridad \"{name}\".",
+    "jobEnabledToggle": "Activar o desactivar el trabajo \"{name}\"",
+    "noPermission": "No tiene permiso para esta acción.",
+    "runNowFailed": "No se pudo ejecutar el trabajo \"{name}\".",
+    "runNowStarted": "Se inició el trabajo \"{name}\". Su progreso aparece en Última ejecución de la lista."
   },
   "backup": {
     "notifAuto": "Auto",
@@ -4543,7 +4581,16 @@
           "zone": "La zona que contiene los registros, por ejemplo example.com. Déjela vacía para deducirla de los nombres de dominio.",
           "subdomain": "El subdominio devuelto por el registro en acme-dns (un UUID), no su propio dominio. El _acme-challenge de cada dominio debe ser un CNAME hacia él."
         }
-      }
+      },
+      "selfSignConfirmTitle": "Generar un certificado autofirmado",
+      "selfSignConfirm": "Se genera un nuevo certificado autofirmado y se aplica de inmediato. Sustituye al certificado en uso ({name}) y los navegadores pueden volver a mostrar una advertencia. ¿Continuar?",
+      "selfSignConfirmButton": "Generar y aplicar",
+      "selfSignDone": "Se aplicó el nuevo certificado autofirmado",
+      "selfSignFailed": "No se pudo generar el certificado autofirmado. El certificado en uso no cambia.",
+      "selfSignForbidden": "No tiene permiso para cambiar el certificado.",
+      "acmeOrderBusy": "Ya hay un pedido de certificado en curso. Espere a que termine.",
+      "acmeOrderNoDomain": "No hay ningún dominio. Introduzca al menos uno y vuelva a pedir.",
+      "acmeOrderFailed": "No se pudo iniciar el pedido del certificado. Inténtelo más tarde."
     },
     "title": "Ajustes",
     "subtitle": "Ajustes de cuenta",
@@ -5969,7 +6016,16 @@
       "samplingRate": "Muestreo (1 paquete de cada N)",
       "samplingLoad": "Carga en los nodos"
     },
-    "sshInfoPbs": "El acceso SSH permite a MOAVI instalar las actualizaciones de este servidor de copias y reiniciarlo si es necesario, algo que la API de Proxmox Backup Server no permite."
+    "sshInfoPbs": "El acceso SSH permite a MOAVI instalar las actualizaciones de este servidor de copias y reiniciarlo si es necesario, algo que la API de Proxmox Backup Server no permite.",
+    "licenseKeyError": {
+      "cluster": "Esta licencia se emitió para otros clústeres Proxmox. Genere un nuevo archivo de solicitud de licencia en este servidor y envíelo.",
+      "signature": "La firma de la licencia no es válida. Pegue el archivo de licencia tal como lo recibió.",
+      "notMoavi": "No es una licencia de MOAVI. Pegue el archivo de licencia emitido por MAKUS SYSTEMS.",
+      "malformed": "No se pudo leer la licencia. Compruebe que se pegó el archivo completo.",
+      "unavailable": "No se puede contactar con el motor de MOAVI; la licencia no se aplicó. Inténtelo más tarde.",
+      "forbidden": "No tiene permiso para aplicar una licencia.",
+      "other": "La licencia no se aplicó: {detail}"
+    }
   },
   "green": {
     "score": {
@@ -6741,7 +6797,8 @@
       "confirmBodyJob": "El trabajo se detiene de inmediato, aunque lo haya iniciado otro usuario.",
       "keep": "Dejar en curso",
       "confirm": "Detener la tarea",
-      "stopping": "Deteniendo..."
+      "stopping": "Deteniendo...",
+      "confirmTitleNamed": "¿Detener \"{name}\"?"
     },
     "title": "Tareas",
     "showTasks": "Mostrar tareas",
@@ -7394,7 +7451,8 @@
       "engine": "Motor",
       "node": "Nodo",
       "partialInventory": "Algunos clústeres o nodos no pudieron inventariarse; sus snapshots no aparecen en la lista.",
-      "sourceMissing": "Invitado de origen ausente"
+      "sourceMissing": "Invitado de origen ausente",
+      "confirmDeleteOneDesc": "¿Eliminar la instantánea espejo \"{name}\" ({cluster})? Esta acción no se puede deshacer."
     },
     "status": {
       "all": "Todos los estados",
@@ -7504,7 +7562,8 @@
       "reseedQueued": "Replicación completa en cola.",
       "reseedFailed": "No se pudo poner en cola la replicación completa.",
       "vmSyncDuration": "Duración de la última sincronización",
-      "vmBandwidth": "Ancho de banda de las últimas 24 h, pico {peak}/s"
+      "vmBandwidth": "Ancho de banda de las últimas 24 h, pico {peak}/s",
+      "deleteConfirmTarget": "¿Eliminar el trabajo de replicación \"{name}\"?"
     },
     "jobs": {
       "failedOver": "Conmutado",
@@ -8174,7 +8233,10 @@
         "helpIso": "La VM se añade al gestor HA y queda detenida hasta que inicie la instalación.",
         "localStorage": "Necesita almacenamiento compartido: el almacenamiento elegido es local a su nodo."
       },
-      "statusUnreadable": "No se pudo leer el estado del despliegue ({error}). Puede que siga en curso: consulte la pestaña Despliegues."
+      "statusUnreadable": "No se pudo leer el estado del despliegue ({error}). Puede que siga en curso: consulte la pestaña Despliegues.",
+      "invalidResponse": "No se pudo leer la respuesta del servidor. Inténtelo de nuevo en breve.",
+      "invalidInput": "Algunos valores no son válidos: {fields}",
+      "deployFailed": "No se pudo iniciar el despliegue."
     },
     "deployments": {
       "deleteTitle": "Eliminar registro de despliegue",
@@ -8198,7 +8260,8 @@
         "completed": "Completado",
         "failed": "Fallido"
       },
-      "loadFailed": "No se pudieron cargar los despliegues: {error}"
+      "loadFailed": "No se pudieron cargar los despliegues: {error}",
+      "latestOnly": "Solo se muestran los últimos {count} despliegues."
     }
   },
   "console": {
@@ -8346,7 +8409,7 @@
     "namePlaceholder": "Juan Pérez",
     "emailLabel": "Correo electrónico",
     "signInLabel": "Contraseña",
-    "passwordHelper": "Mínimo 8 caracteres",
+    "passwordHelper": "Mínimo 9 caracteres con mayúsculas, minúsculas, dígitos y símbolos",
     "confirmPasswordLabel": "Confirmar contraseña",
     "createAccount": "Crear cuenta de administrador",
     "creating": "Creando...",
@@ -9162,7 +9225,14 @@
     "perHostFlagsDescription": "Flags activas en un host CRUSH o en un OSD (ceph osd set-group). Una flag activa en un solo OSD se muestra solo a título informativo.",
     "osdFlagOnHost": "{flag} {count, plural, one {activo} other {activos}} en el host {host}",
     "osdFlagOnOsd": "{flag} {count, plural, one {activo} other {activos}} en {osd}",
-    "healthDetailMore": "+{count}"
+    "healthDetailMore": "+{count}",
+    "flagSetFailed": "No se pudo activar el indicador \"{flag}\".",
+    "flagUnsetFailed": "No se pudo desactivar el indicador \"{flag}\".",
+    "hostFlagSetFailed": "No se pudo activar el indicador \"{flag}\" en el host {host}.",
+    "hostFlagUnsetFailed": "No se pudo desactivar el indicador \"{flag}\" en el host {host}.",
+    "flagWriteForbidden": "No tiene permiso para esta acción.",
+    "flagWriteInvalidHost": "El nombre de host no es válido.",
+    "flagManualHint": "Ejecútelo manualmente en un nodo PVE:"
   },
   "cephNoout": {
     "setOption": "Activar Ceph noout en los OSD de este nodo ({count})",
@@ -9423,6 +9493,17 @@
       "serviceDeskAllTenantsShort": "Todos los publicados ({count})",
       "serviceDeskManaged": "Cuenta de service desk del proveedor: gestionada por el proveedor",
       "serviceDeskChip": "Service desk"
+    },
+    "errors": {
+      "roleInUse": "Este rol está asignado a {count} usuario(s) y no se puede eliminar. Revoque primero las asignaciones.",
+      "systemRole": "Un rol del sistema no se puede eliminar.",
+      "roleNotFound": "No se encontró el rol. Actualice la lista e inténtelo de nuevo.",
+      "roleNameTaken": "Ya existe un rol con este nombre. Introduzca otro nombre.",
+      "forbidden": "No tiene permiso para hacer esto.",
+      "ownRoles": "No puede revocar sus propios roles.",
+      "serviceDeskManaged": "Esta asignación la gestiona el service desk del proveedor y no se puede revocar aquí.",
+      "assignmentNotFound": "No se encontró la asignación o no puede revocarla.",
+      "other": "La operación falló: {detail}"
     }
   },
   "drsPage": {
@@ -9754,7 +9835,22 @@
       "noTarget": "Ningún otro nodo ofrece la red o el almacenamiento de este invitado",
       "network": "Red {resource} no disponible en el nodo {node}",
       "storage": "Almacenamiento {resource} no disponible en el nodo {node}"
-    }
+    },
+    "actionForbidden": "No tiene permiso para esta acción.",
+    "evaluateFailed": "No se pudo iniciar la evaluación.",
+    "enforceFailed": "No se pudo aplicar la regla.",
+    "dismissFailed": "No se pudo descartar la recomendación obsoleta.",
+    "ruleSaveFailed": "No se pudo guardar la regla \"{name}\".",
+    "ruleDeleteFailed": "No se pudo eliminar la regla \"{name}\".",
+    "ruleEnableFailed": "No se pudo activar la regla \"{name}\".",
+    "ruleDisableFailed": "No se pudo desactivar la regla \"{name}\".",
+    "ruleDeleteConfirm": "¿Eliminar la regla \"{name}\"? No se puede deshacer.",
+    "settingsSaveFailed": "No se pudo guardar la configuración de DRS. Sus cambios siguen en pantalla.",
+    "clearRecsTitle": "Borrar todas las recomendaciones",
+    "clearRecsConfirm": "¿Borrar las {count} recomendaciones pendientes del clúster \"{cluster}\"? Se registran como rechazadas y no se pueden restaurar.",
+    "clearRecsButton": "Borrar todo",
+    "clearRecsDone": "Se borraron {count} recomendación(es).",
+    "clearRecsPartial": "Se borraron {done} recomendación(es); {failed} no se pudieron borrar."
   },
   "usersPage": {
     "currentRoles": "Roles actuales",
@@ -9775,7 +9871,7 @@
     "communityAdminNotice": "En la edición Community, todos los usuarios tienen acceso de administrador completo. Los permisos acotados basados en roles requieren la edición Enterprise.",
     "roleAssignmentFailed": "La cuenta se guardó pero no se pudo asignar su rol. Revise sus permisos antes de que el usuario inicie sesión.",
     "newPassword": "Nueva contraseña (dejar vacío para mantener la actual)",
-    "minChars": "Mínimo 8 caracteres",
+    "minChars": "Mínimo 9 caracteres con mayúsculas, minúsculas, dígitos y símbolos",
     "accountActive": "Cuenta activa",
     "cannotDeleteSelf": "No puede eliminar su propia cuenta.",
     "deleteWarning": "Esta acción es irreversible. Todas las asignaciones de roles también se eliminarán.",
@@ -9810,6 +9906,11 @@
       "loadError": "No se pudieron cargar los tokens de API de este usuario",
       "neverUsed": "Nunca usado",
       "deleted": "{count} token(s) de API eliminado(s)"
+    },
+    "errors": {
+      "emailInvalid": "La dirección de correo no es válida. Ejemplo: user@example.com",
+      "emailInUse": "Este correo ya está en uso. Introduzca otro.",
+      "emailReserved": "Esta dirección está reservada para cuentas de servicio."
     }
   },
   "networkPage": {
@@ -10155,7 +10256,9 @@
       "perPage": "Por página",
       "perPageLabel": "Invitados por página en {group}",
       "navigation": "Páginas de {group}"
-    }
+    },
+    "deleteIpSetEntryConfirm": "¿Eliminar {cidr} del conjunto IP \"{name}\"?",
+    "deleteIpSetEntryWarning": "No se puede deshacer. {cidr} se quita de inmediato del conjunto IP {name} del firewall del clúster."
   },
   "deployWizard": {
     "dialogTitle": "Despliegue de firewall de clúster",
@@ -10639,7 +10742,7 @@
     "restartingLocalVms": "Reiniciando VMs...",
     "localVmsRestarted": "Todas las VMs locales se reiniciaron correctamente.",
     "awaitingApproval": "En espera de aprobación",
-    "approvalBanner": "La ejecución está en pausa y espera su aprobación antes de actualizar {node}. Apruebe para continuar o cancele para detenerla aquí.",
+    "approvalBanner": "La ejecución está en pausa y espera su aprobación antes de actualizar {node}. Apruebe para continuar o detenga la actualización aquí.",
     "approveNode": "Aprobar {node}",
     "showUpdateOutput": "Mostrar salida de apt",
     "hideUpdateOutput": "Ocultar salida de apt",
@@ -10659,7 +10762,10 @@
     "vmActionsFailedTitle": "{count} guest(s) no se pudieron mover ni apagar y siguen en este nodo",
     "preflightStopped": "Comprobación previa detenida, no se actualizó nada: {error}",
     "postActionFailed": "La acción falló: {error}",
-    "guestDiscoveryFailed": "No se pudieron listar los invitados de este nodo ({error}), por lo que no se puede planificar su evacuación. Cierre el diálogo y vuelva a intentarlo."
+    "guestDiscoveryFailed": "No se pudieron listar los invitados de este nodo ({error}), por lo que no se puede planificar su evacuación. Cierre el diálogo y vuelva a intentarlo.",
+    "stopRollingUpdate": "Detener actualización",
+    "stopRollingUpdateTitle": "Detener actualización progresiva",
+    "stopRollingUpdateConfirm": "¿Detener la actualización progresiva del clúster \"{cluster}\"? Los nodos restantes no se actualizarán; los ya actualizados se quedan como están."
   },
   "replication": {
     "title": "Replicación",
@@ -10715,7 +10821,12 @@
     "scheduleHelper": "Evento de calendario de Proxmox, por ejemplo */3 (cada 3 minutos) o mon..fri 8..18:*/10",
     "unlimited": "ilimitado",
     "enabled": "Habilitado",
-    "saveFailed": "No se pudo guardar el trabajo de replicación"
+    "saveFailed": "No se pudo guardar el trabajo de replicación",
+    "confirmDeleteNamed": "¿Eliminar el trabajo de replicación \"{id}\"? No se puede deshacer.",
+    "deleted": "Trabajo de replicación \"{id}\" eliminado",
+    "deleteFailed": "No se pudo eliminar el trabajo de replicación \"{id}\"",
+    "runNowStarted": "Trabajo de replicación \"{id}\" programado para ejecutarse ahora",
+    "runNowFailed": "No se pudo ejecutar el trabajo de replicación \"{id}\""
   },
   "pbs": {
     "backups": "Backups",
@@ -12249,7 +12360,10 @@
       "usage": "Uso",
       "usageValue": "{vdcs} vDC · {networks} redes",
       "deleteBlockedVdcs": "Todavía hay vDC vinculados a la zona."
-    }
+    },
+    "pbsErrorForbidden": "No tiene permiso para cambiar los enlaces PBS.",
+    "pbsErrorMissingFields": "Indique la conexión PBS, el datastore y el namespace.",
+    "pbsErrorFailed": "La operación del enlace PBS falló: {detail}"
   },
   "myVdc": {
     "title": "Mi datacenter",
@@ -12710,7 +12824,10 @@
     "requirementPending": "Registro 2FA requerido en el próximo inicio de sesión",
     "policyToggleLabel": "Requerir 2FA para cuentas super_admin",
     "policyToggleHelp": "Una vez habilitado, los usuarios super_admin sin 2FA estarán obligados a registrarse en su próximo login. Debes tener ya 2FA habilitado en tu propia cuenta para activarlo.",
-    "policyNeedOwn2fa": "Habilita 2FA en tu propia cuenta antes de aplicar esta política."
+    "policyNeedOwn2fa": "Habilita 2FA en tu propia cuenta antes de aplicar esta política.",
+    "reauthFailed": "La contraseña o el código no son correctos.",
+    "reauthNotEnabled": "2FA no está activado en esta cuenta. Actualice la página.",
+    "reauthOtherError": "La solicitud falló: {detail}"
   },
   "sessions": {
     "cardTitle": "Active sessions",

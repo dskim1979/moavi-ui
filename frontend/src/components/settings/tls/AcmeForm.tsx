@@ -37,6 +37,7 @@ export default function AcmeForm({
 }) {
   const t = useTranslations()
   const [ordering, setOrdering] = useState(false)
+  const [orderError, setOrderError] = useState<string | null>(null)
 
   // The EAB HMAC key never comes back from the server (GET always blanks it),
   // and sending a blank key when nothing is stored yet is a 400 from the API.
@@ -128,10 +129,24 @@ export default function AcmeForm({
 
   const order = async () => {
     setOrdering(true)
+    setOrderError(null)
 
     try {
-      await fetch('/api/v1/settings/tls/acme/order', { method: 'POST' })
+      const res = await fetch('/api/v1/settings/tls/acme/order', { method: 'POST' })
+
+      // 409 이미 진행 중, 400 도메인 없음, 그 밖은 시작 실패: 조용히 넘어가지 않고 알림
+      if (!res.ok) {
+        setOrderError(
+          res.status === 409 ? 'settings.tls.acmeOrderBusy'
+            : res.status === 400 ? 'settings.tls.acmeOrderNoDomain'
+              : res.status === 403 ? 'settings.tls.selfSignForbidden'
+                : 'settings.tls.acmeOrderFailed',
+        )
+      }
+
       onRefresh()
+    } catch {
+      setOrderError('settings.tls.acmeOrderFailed')
     } finally {
       setOrdering(false)
     }
@@ -141,6 +156,7 @@ export default function AcmeForm({
     <Stack spacing={3} sx={{ width: '100%' }}>
       <Typography variant='subtitle2'>{t('settings.tls.acmeTitle')}</Typography>
       {status === 'ok' && <Alert severity='success'>{t('settings.tls.acmeOrderOk')}</Alert>}
+      {orderError && <Alert severity='error' onClose={() => setOrderError(null)} data-testid='acme-order-error'>{t(orderError)}</Alert>}
 
       <Box sx={FORM_GRID_SX}>
         <TextField

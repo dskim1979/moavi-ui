@@ -36,6 +36,7 @@ import { type NodeInfo, calculateNodeScore, formatMemory, fetchNextVmid } from '
 import { useTenant } from '@/contexts/TenantContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import { isSharedStorage } from '@/lib/proxmox/storage'
+import { vmNameError } from '@/lib/proxmox/vmName'
 
 // ==================== CLONE VM DIALOG ====================
 export type CloneVmParams = {
@@ -101,6 +102,9 @@ export function CloneVmDialog({ open, onClose, onClone, connId, currentNode, vmN
   // on each open.
   const userEditedVmidRef = useRef(false)
   const [name, setName] = useState('')
+  // PVE refuses a name that is not a DNS name with an English error; check it here.
+  const nameProblem = vmNameError(name.trim())
+  const nameHelper = nameProblem === 'tooLong' ? t('common.vmNameTooLong') : nameProblem ? t('common.vmNameShape') : undefined
   const [targetStorage, setTargetStorage] = useState('')
   const [format, setFormat] = useState('qcow2')
 
@@ -384,7 +388,7 @@ return currentScore > bestScore ? current : best
       await onClone({
         targetNode,
         newVmid: newVmid as number,
-        name,
+        name: name.trim(),
         targetStorage: targetStorage || undefined,
         format: targetStorage ? format : undefined,
         pool: pool || undefined,
@@ -468,6 +472,8 @@ return currentScore > bestScore ? current : best
               onChange={(e) => setName(e.target.value)}
               placeholder={t('hardware.optional')}
               autoFocus
+              error={!!nameProblem}
+              helperText={nameHelper}
             />
           </Box>
         ) : (
@@ -632,6 +638,8 @@ return currentScore > bestScore ? current : best
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('hardware.optional')}
+            error={!!nameProblem}
+            helperText={nameHelper}
           />
 
           {/* Resource Pool */}
@@ -724,7 +732,7 @@ return currentScore > bestScore ? current : best
         <Button
           variant="contained"
           onClick={handleClone}
-          disabled={cloning || newVmid === '' || !!vmidError}
+          disabled={cloning || newVmid === '' || !!vmidError || !!nameProblem}
           startIcon={cloning ? <CircularProgress size={16} /> : <i className="ri-file-copy-line" />}
         >
           {cloning ? t('hardware.cloning') : t('hardware.clone')}

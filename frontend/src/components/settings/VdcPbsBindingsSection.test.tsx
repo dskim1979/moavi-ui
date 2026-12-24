@@ -78,3 +78,50 @@ describe('VdcPbsBindingsSection datastore list', () => {
     expect(within(screen.getByRole('listbox')).queryAllByRole('option')).toHaveLength(0)
   })
 })
+
+describe('VdcPbsBindingsSection errors', () => {
+  const BINDING = { id: 'b1', pbsConnectionId: 'pbs-a', datastore: 'ds-main', namespace: 'tenant-acme/vdc-paris', mode: 'auto', pbsTokenId: null, createdAt: '' }
+
+  it('keeps the remove dialog open and shows why the removal failed', async () => {
+    fetchMock.mockImplementation(async (input: any, init?: any) => {
+      const url = String(input)
+
+      if (init?.method === 'DELETE') return jsonRes({ error: 'pbs unreachable' }, 500)
+      if (url.endsWith('/pbs-bindings')) return jsonRes({ data: [BINDING] })
+
+      return jsonRes({})
+    })
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    const dialog = await screen.findByRole('dialog')
+
+    expect(dialog).toHaveTextContent('ds-main / tenant-acme/vdc-paris')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    expect(await within(dialog).findByTestId('pbs-delete-error')).toHaveTextContent('pbs unreachable')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shows a network failure of the add form instead of hanging', async () => {
+    fetchMock.mockImplementation(async (input: any, init?: any) => {
+      const url = String(input)
+
+      if (init?.method === 'POST') throw new Error('network down')
+      if (url.endsWith('/pbs-bindings')) return jsonRes({ data: [] })
+      if (url === '/api/v1/admin/pbs-connections/pbs-a/datastores') return jsonRes({ data: ['ds-main'] })
+
+      return jsonRes({})
+    })
+    renderSection()
+    await screen.findByText('No binding yet.')
+    fireEvent.click(screen.getByRole('button', { name: 'Add binding' }))
+    await pickConnection('pbs-paris')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/pbs-connections/pbs-a/datastores'))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Datastore' }))
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'ds-main' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
+  })
+})

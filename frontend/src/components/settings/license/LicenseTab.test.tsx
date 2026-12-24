@@ -384,6 +384,40 @@ describe('LicenseTab situations', () => {
     expect(container.textContent).toContain('settings.licenseBindingExpected')
   })
 
+  it('treats the engine FINGERPRINT_MISMATCH like a binding mismatch', async () => {
+    management.licenseStatus = { licensed: false, edition: 'community', install: { fingerprint: 'fp-here', can_sign: true }, connection: { available: true, status: 'none' } }
+    management.handleActivate.mockResolvedValue({ success: false, code: 'FINGERPRINT_MISMATCH', error: 'This license was issued for another installation', expected: 'fp-there', actual: 'fp-here' })
+    const { container } = await mountTab()
+
+    fireEvent.click(button('settings.licenseTab.summary.haveKey'))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'KEY' } })
+    await act(async () => fireEvent.click(button('settings.activateLicense')))
+    expect(container.textContent).toContain('settings.licenseTab.alerts.binding.title')
+    expect(container.textContent).toContain('fp-there')
+    expect(container.textContent).not.toContain('issued for another installation')
+  })
+
+  it('keeps the activate dialog open and shows a refused key inside it, translated', async () => {
+    management.licenseStatus = { licensed: false, edition: 'community', install: { fingerprint: 'fp-here', can_sign: true }, connection: { available: true, status: 'none' } }
+    management.handleActivate.mockResolvedValue({ success: false, code: 'LICENSE_SIGNATURE', error: 'The license signature is not valid', status: 400 })
+    await mountTab()
+
+    fireEvent.click(button('settings.licenseTab.summary.haveKey'))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'KEY' } })
+    await act(async () => fireEvent.click(button('settings.activateLicense')))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByTestId('license-key-error').textContent).toBe('settings.licenseKeyError.signature')
+    expect(dialog.textContent).not.toContain('signature is not valid')
+
+    management.handleActivate.mockResolvedValue({ success: false, code: 'CLUSTER_MISMATCH', error: 'This license was issued for other Proxmox clusters', status: 400 })
+    await act(async () => fireEvent.click(button('settings.activateLicense')))
+    expect(within(screen.getByRole('dialog')).getByTestId('license-key-error').textContent).toBe('settings.licenseKeyError.cluster')
+
+    management.handleActivate.mockResolvedValue({ success: false, code: 'LICENSE_MALFORMED', error: 'This is not a MOAVI license', status: 400 })
+    await act(async () => fireEvent.click(button('settings.activateLicense')))
+    expect(within(screen.getByRole('dialog')).getByTestId('license-key-error').textContent).toBe('settings.licenseKeyError.notMoavi')
+  })
+
   it('offers reset identity and reconnect on a refused copy', async () => {
     management.licenseStatus.connection = { ...connected, status: 'cloned' }
     await mountTab()

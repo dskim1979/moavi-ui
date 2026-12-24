@@ -107,6 +107,8 @@ describe('SnapshotsTab cleanup-orphans tooltip', () => {
     const dialog = await screen.findByRole('dialog')
 
     expect(dialog).toHaveTextContent('Delete mirror snapshots')
+    // One snapshot: the confirmation names it and its cluster
+    expect(dialog).toHaveTextContent('Delete the mirror snapshot "rbd/vm-100-disk-0@mirror.orphan-1" (Cluster A)?')
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 

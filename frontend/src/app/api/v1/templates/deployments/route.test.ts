@@ -17,4 +17,17 @@ describe('GET /api/v1/templates/deployments (roadmap#265)', () => {
     expect(json.data[0].config).toEqual({ downloadStorage: 'local', cloudInit: { ciuser: 'ops' } })
     expect(json.data[1].config).toBeNull()
   })
+
+  it('takes 50 by default, honours a limit up to 500, and ignores a malformed one', async () => {
+    m.findMany.mockResolvedValue([])
+    const take = async (query: string) => {
+      m.findMany.mockClear()
+      await callRoute(GET as any, { method: 'GET', url: `http://localhost/api/v1/templates/deployments${query}` })
+      return (m.findMany.mock.calls[0][0] as any).take
+    }
+    expect(await take('')).toBe(50)
+    expect(await take('?limit=500')).toBe(500)
+    expect(await take('?limit=5000')).toBe(500)
+    expect(await take('?limit=abc')).toBe(50)
+  })
 })

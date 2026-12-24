@@ -95,7 +95,7 @@ describe('license key actions', () => {
     }, 409))
     await act(async () => {
       expect(await result.current.handleActivate('  LINE1   \nLINE2  \n')).toEqual({
-        success: false, error: 'bound elsewhere', code: 'LICENSE_BINDING_MISMATCH', expected: 'fp-a', actual: 'fp-b',
+        success: false, error: 'bound elsewhere', code: 'LICENSE_BINDING_MISMATCH', status: 409, expected: 'fp-a', actual: 'fp-b',
       })
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -108,8 +108,8 @@ describe('license key actions', () => {
     fetchMock.mockResolvedValueOnce(response({ success: false, error: 'expired' }, 400))
       .mockResolvedValueOnce(response({ success: false }))
     await act(async () => {
-      expect(await result.current.handleActivate('KEY')).toEqual({ success: false, error: 'expired' })
-      expect(await result.current.handleActivate('KEY')).toEqual({ success: false, error: 'Activation failed' })
+      expect(await result.current.handleActivate('KEY')).toMatchObject({ success: false, error: 'expired', status: 400 })
+      expect(await result.current.handleActivate('KEY')).toMatchObject({ success: false, error: 'Activation failed' })
     })
   })
 

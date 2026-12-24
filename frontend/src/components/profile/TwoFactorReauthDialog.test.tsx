@@ -59,6 +59,14 @@ describe('TwoFactorReauthDialog', () => {
     await userEvent.type(codeField(), '654321{Enter}')
     expect(onConfirm).toHaveBeenCalledWith({ totpCode: '654321' })
   })
+
+  it('shows a refused confirm inside the dialog', () => {
+    renderWithProviders(
+      <TwoFactorReauthDialog open onClose={() => {}} onConfirm={vi.fn()} title='Disable' error='Wrong password or code.' />,
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('Wrong password or code.')
+    expect(screen.getByTestId('reauth-error')).toBeInTheDocument()
+  })
 })
 
 describe('isSecondFactorCode', () => {

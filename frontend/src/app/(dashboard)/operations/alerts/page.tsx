@@ -410,6 +410,9 @@ return true
     [selectionModel, filteredAlerts]
   )
 
+  // Acknowledge, resolve, mute and delete need alerts.manage: without it the alerts are read-only (the server refuses them anyway).
+  const canManageAlerts = hasPermission('alerts.manage')
+
   // A rejected mutation shows the server's reason, never a success toast.
   const errorText = (e: unknown) => `${t('common.error')}: ${errorMessage(e)}`
 
@@ -493,10 +496,12 @@ return true
   const handleDeleteRule = (id: string) => {
     if (!isEnterprise) return
 
+    const ruleName = rules.find(r => r.id === id)?.name
+
     setConfirmDialog({
       open: true,
       title: t('common.confirmDelete'),
-      message: t('common.deleteConfirmation'),
+      message: ruleName ? t('alerts.deleteRuleConfirm', { name: ruleName }) : t('common.deleteConfirmation'),
       onConfirm: async () => {
         try {
           await requireOk(`/api/v1/orchestrator/alerts/rules/${id}`, jsonInit('DELETE'))
@@ -533,11 +538,23 @@ return true
       if (!quiet) showToast(t('common.success'), 'success')
     } catch (e) { showToast(errorText(e), 'error') }
   }
+  // MOAVI: 이상 트래픽 경보 확인·삭제 — 실패하면 알리고 false (성공 알림은 부르는 쪽이)
+  const netAction = async (run: (ids: string[]) => Promise<void>, ids: string[]) => {
+    try {
+      await run(ids)
+      return true
+    } catch {
+      showToast(t('alerts.errors.netActionFailed'), 'error')
+      return false
+    } finally {
+      void moaviNet.mutate()
+    }
+  }
   const handleAcknowledgeSingle = async (id: string) => {
     if (isVcenterAlertId(id)) { await moaviHv('ack', [id]); return } // MOAVI: 하이퍼바이저 경보 확인 (MOAVI 안에서)
     if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
-    if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인
-    if (isNetAnomalyAlertId(id)) { try { await ackNetAnomalyAlerts([id]); void moaviNet.mutate(); showToast(t('common.success'), 'success') } catch (e) { showToast(errorText(e), 'error') } return } // MOAVI: 이상 트래픽 확인 = 7일 정상으로 표시
+    if (isBmcAlertId(id)) { const ok = await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(ok ? t('common.success') : t('alerts.errors.bmcActionFailed'), ok ? 'success' : 'error'); return } // MOAVI: BMC 확인 (실패하면 false)
+    if (isNetAnomalyAlertId(id)) { const ok = await netAction(ackNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 확인 = 7일 정상으로 표시
     if (!isEnterprise) return
 
     try {
@@ -554,7 +571,7 @@ return true
   const handleResolveSingle = async (id: string) => {
     if (isVcenterAlertId(id)) { await moaviHv('delete', [id]); return } // MOAVI: 하이퍼바이저 경보 해결 = MOAVI 목록에서 지움 (다시 생기면 새 경보)
     if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
-    if (isNetAnomalyAlertId(id)) { try { await deleteNetAnomalyAlerts([id]); void moaviNet.mutate(); showToast(t('common.success'), 'success') } catch (e) { showToast(errorText(e), 'error') } return } // MOAVI: 이상 트래픽 해결 처리
+    if (isNetAnomalyAlertId(id)) { const ok = await netAction(deleteNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 해결 처리
     if (!isEnterprise) return
 
     try {
@@ -569,8 +586,8 @@ return true
   const handleDeleteAlerts = async (ids: string[]) => {
     if (ids.some(isVcenterAlertId)) { await moaviHv('delete', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 삭제 (MOAVI 목록에서만)
     if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
-    if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)
-    if (ids.some(isNetAnomalyAlertId)) { await deleteNetAnomalyAlerts(ids).catch(() => {}); void moaviNet.mutate(); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 이상 트래픽 삭제
+    if (ids.some(isBmcAlertId)) { const ok = await deleteBmcAlerts(ids.filter(isBmcAlertId)); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움, 실패하면 알림)
+    if (ids.some(isNetAnomalyAlertId)) { const ok = await netAction(deleteNetAnomalyAlerts, ids); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 이상 트래픽 삭제 (실패하면 알림)
     if (!isEnterprise || ids.length === 0) return
 
     try {
@@ -598,8 +615,8 @@ return true
   const handleAcknowledgeSelected = async (ids: string[]) => {
     if (ids.some(isVcenterAlertId)) { await moaviHv('ack', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 확인
     if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
-    if (ids.some(isBmcAlertId)) { await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: BMC 확인
-    if (ids.some(isNetAnomalyAlertId)) { await ackNetAnomalyAlerts(ids).catch(() => {}); void moaviNet.mutate(); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: 이상 트래픽 확인
+    if (ids.some(isBmcAlertId)) { const ok = await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: BMC 확인 (실패하면 알림)
+    if (ids.some(isNetAnomalyAlertId)) { const ok = await netAction(ackNetAnomalyAlerts, ids); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: 이상 트래픽 확인 (실패하면 알림)
     if (!isEnterprise || ids.length === 0) return
 
     const userId = session?.user?.name || 'unknown'
@@ -741,6 +758,8 @@ return true
   function renderStatusActions(row: AlertData) {
         const { status, id, _fingerprint } = row
 
+        if (!canManageAlerts && status !== 'silenced') return null
+
         if (status === 'active') {
           return (
             <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -795,16 +814,20 @@ return true
               <Tooltip title={tooltipText}>
                 <Chip size="small" icon={<i className="ri-volume-mute-line" />} label={silencedUntil ? timeAgo(silencedUntil) : '∞'} variant="outlined" sx={{ fontSize: '0.7rem' }} />
               </Tooltip>
-              <Tooltip title={t('alerts.unmuteAlert')}>
-                <Button size="small" color="primary" onClick={() => _fingerprint && handleUnmute(_fingerprint)}>
-                  <i className="ri-volume-up-line" />
-                </Button>
-              </Tooltip>
-              <Tooltip title={t('common.delete')}>
-                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
-                  <i className="ri-delete-bin-line" />
-                </Button>
-              </Tooltip>
+              {canManageAlerts && (
+                <>
+                  <Tooltip title={t('alerts.unmuteAlert')}>
+                    <Button size="small" color="primary" onClick={() => _fingerprint && handleUnmute(_fingerprint)}>
+                      <i className="ri-volume-up-line" />
+                    </Button>
+                  </Tooltip>
+                  <Tooltip title={t('common.delete')}>
+                    <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
+                      <i className="ri-delete-bin-line" />
+                    </Button>
+                  </Tooltip>
+                </>
+              )}
             </Box>
           )
         }
@@ -912,12 +935,12 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 </Select>
               </FormControl>
               <Box sx={{ flex: 1 }} />
-              {moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
+              {canManageAlerts && moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
                 <Button size="small" variant="text" data-testid="hv-restore" onClick={() => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))}>
                   <i className="ri-arrow-go-back-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? `Restore removed hypervisor alarms (${moaviVmwDeleted.length})` : `지운 하이퍼바이저 경보 되돌리기 (${moaviVmwDeleted.length})`}
                 </Button>
               )}
-              {selectedAlertIds.length > 0 && (
+              {canManageAlerts && selectedAlertIds.length > 0 && (
                 <Stack direction="row" spacing={1}>
                   {(() => { // MOAVI: 하이퍼바이저 경보 확인 취소 (MOAVI 에서 확인한 것만)
                     const un = moaviVmwRows.filter(r => r.acknowledged_at && selectedAlertIds.includes(r.id)).map(r => r.id)
@@ -949,6 +972,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                   onMute={(e, fp) => handleMuteClick(e as any, fp)}
                   onUnmute={fp => void handleUnmute(fp)}
                   onDelete={id => requestDeleteSelected([id])}
+                  canManage={canManageAlerts}
                   extra={incidentsEnabled ? (a => alertIncidents[a.id] ? (
                     <IncidentCell summary={alertIncidents[a.id]} onOpen={incidentId => setIncidentDialog({ incidentId })} />
                   ) : (
@@ -980,7 +1004,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 paginationModel={paginationModel}
                 onPaginationModelChange={setPaginationModel}
                 onStateChange={syncVisibleAlertIds}
-                checkboxSelection
+                checkboxSelection={canManageAlerts}
                 rowSelectionModel={selectionModel}
                 onRowSelectionModelChange={(newModel) => setSelectionModel(newModel)}
                 sx={{

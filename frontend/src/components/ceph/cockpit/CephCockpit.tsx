@@ -549,6 +549,8 @@ export default function CephCockpit({ connections, candidates = [], onConnection
         hostFlags={osdFlags.hostFlags}
         osdFlags={osdFlags.osdFlags}
         onToggleHost={osdFlags.toggleHost}
+        writeError={osdFlags.writeError}
+        onClearWriteError={osdFlags.clearWriteError}
       />
     </Box>
     {wizard}

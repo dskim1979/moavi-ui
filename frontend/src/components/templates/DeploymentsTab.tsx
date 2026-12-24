@@ -40,6 +40,9 @@ const STATUS_COLORS: Record<string, 'success' | 'error' | 'warning' | 'info' | '
   starting: 'warning',
 }
 
+// The list route returns the newest deployments first and at most this many.
+export const DEPLOYMENTS_LIST_LIMIT = 500
+
 interface DeploymentsTabProps {
   onRetry?: (deployment: Deployment) => void
 }
@@ -59,7 +62,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const fetchDeployments = useCallback(() => {
-    fetchJsonResult<Deployment[]>('/api/v1/templates/deployments')
+    fetchJsonResult<Deployment[]>(`/api/v1/templates/deployments?limit=${DEPLOYMENTS_LIST_LIMIT}`)
       .then(result => {
         if (result.ok) {
           setDeployments(result.data || [])
@@ -243,6 +246,11 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
   return (
     <Box sx={{ flex: 1, minHeight: 0, p: 2 }}>
       {loadErrorBanner}
+      {deployments.length >= DEPLOYMENTS_LIST_LIMIT && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {t('templates.deployments.latestOnly', { count: DEPLOYMENTS_LIST_LIMIT })}
+        </Alert>
+      )}
       <DataGrid
         rows={deployments}
         columns={columns}

@@ -10,6 +10,7 @@ import { INTEGRITY_REGION_COUNT_MAX, INTEGRITY_REGION_SIZE_MIB_MAX } from './mig
 
 import type { BroadcastInput } from '@/lib/broadcast/types'
 import { isValidCidr } from '@/lib/net/cidr'
+import { isValidVmName } from '@/lib/proxmox/vmName'
 import { DEPLOY_BIOS, DEPLOY_DISK_BUSES, DEPLOY_DISPLAYS, DEPLOY_MACHINES } from '@/lib/templates/deployHardware'
 
 // ─── Connections ───────────────────────────────────────────────────────────────
@@ -447,7 +448,9 @@ export const deploySchema = z.object({
   vmid: z.number().int().min(100).max(999999999),
   // Proxmox VM names follow DNS-hostname rules (RFC 1123): a label may start
   // with a digit, so names like "2604-kdcs-002" are valid (see issue #522).
-  vmName: z.string().max(63).regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, 'Invalid VM name').optional(),
+  // Same check as the wizard (lib/proxmox/vmName): PVE's dns-name format has
+  // no underscore and no label ending on a hyphen or dot.
+  vmName: z.string().min(1).max(63).refine(v => isValidVmName(v), 'Invalid VM name').optional(),
   imageSlug: z.string().min(1, 'imageSlug is required'),
   blueprintId: z.string().optional(),
   hardware: z.object({

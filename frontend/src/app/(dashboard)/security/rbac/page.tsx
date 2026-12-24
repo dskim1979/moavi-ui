@@ -40,6 +40,7 @@ import RolePublicationEditor from '@/components/rbac/RolePublicationEditor'
 import RevokeAssignmentsDialog, { type RevokedTenant } from '@/components/rbac/RevokeAssignmentsDialog'
 import ServiceDeskTargetEditor from '@/components/rbac/ServiceDeskTargetEditor'
 import ServiceDeskEditDialog, { type ServiceDeskAssignmentWire } from '@/components/rbac/ServiceDeskEditDialog'
+import { readFailure, revokeErrorText, roleDeleteErrorText, roleSaveErrorText } from './rbacErrors'
 
 /**
  * A permission's description in the screen language. "vm.config" is a sentence in the
@@ -262,7 +263,7 @@ return }
 
         return
       }
-      if (!res.ok) { setError(data.error || t('common.error'));
+      if (!res.ok) { setError(roleSaveErrorText(data, t));
 
 return }
 
@@ -1059,11 +1060,19 @@ return
 }
 
 // Delete Dialog
-function DeleteDialog({ open, onClose, title, message, onConfirm, loading, t }) {
+function DeleteDialog({ open, onClose, title, message, onConfirm, loading, t, errors = [] as string[] }) {
   return (
     <Dialog open={open} onClose={onClose}>
       <DialogTitle>{title}</DialogTitle>
-      <DialogContent><Typography>{message}</Typography></DialogContent>
+      <DialogContent>
+        <Typography>{message}</Typography>
+        {/* 실패 사유는 창 뒤가 아니라 창 안에 */}
+        {errors.length > 0 && (
+          <Alert severity='error' sx={{ mt: 2 }} data-testid='rbac-delete-errors'>
+            {errors.length === 1 ? errors[0] : <Box component='ul' sx={{ m: 0, pl: 2 }}>{errors.map((e, i) => <li key={i}>{e}</li>)}</Box>}
+          </Alert>
+        )}
+      </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant='contained' color='error' onClick={onConfirm} disabled={loading}>{loading ? (t('common.deleting')) : (t('common.delete'))}</Button>
@@ -1083,6 +1092,7 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [error, setError] = useState('')
   const [connNames, setConnNames] = useState({})
 
@@ -1129,17 +1139,17 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
   const handleDelete = async () => {
     if (!toDelete) return
     setDeleting(true)
+    setDeleteError('')
 
     try {
       const res = await fetch(`/api/v1/rbac/roles/${toDelete.id}`, { method: 'DELETE' })
-      const data = await res.json()
+      const failure = await readFailure(res, roleDeleteErrorText, t)
 
-      if (!res.ok) { setError(data.error); 
-
-return }
+      // 거절되면 창을 열어 둔 채 창 안에 사유를 보여 줌
+      if (failure) { setDeleteError(failure); return }
 
       setDeleteOpen(false); onRefresh()
-    } catch { setError(t('common.error')) } finally { setDeleting(false) }
+    } catch { setDeleteError(t('errors.connectionError')) } finally { setDeleting(false) }
   }
 
   return (
@@ -1184,7 +1194,7 @@ return }
               {isSuperAdmin && (role.is_system || role.tenant_id === currentTenantId) && (
                 <Box>
                   <Tooltip title={role.is_system ? t('common.view') : t('common.edit')}><IconButton size='small' onClick={() => { setSelected(role); setDialogOpen(true) }}><i className={role.is_system ? 'ri-eye-line' : 'ri-edit-line'} /></IconButton></Tooltip>
-                  {!role.is_system && <Tooltip title={t('common.delete')}><IconButton size='small' color='error' onClick={() => { setToDelete(role); setDeleteOpen(true) }}><i className='ri-delete-bin-line' /></IconButton></Tooltip>}
+                  {!role.is_system && <Tooltip title={t('common.delete')}><IconButton size='small' color='error' onClick={() => { setToDelete(role); setDeleteError(''); setDeleteOpen(true) }}><i className='ri-delete-bin-line' /></IconButton></Tooltip>}
                 </Box>
               )}
             </Box>
@@ -1258,7 +1268,7 @@ return }
         ))}
       </Box>
       <RoleDialog open={dialogOpen} onClose={() => setDialogOpen(false)} role={selected} categories={categories} onSave={onRefresh} t={t} roles={roles} tenants={tenants} enableTenantMgmt={enableTenantMgmt} />
-      <DeleteDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('rbacPage.deleteRole')} message={t('rbacPage.deleteRoleConfirm', { name: toDelete?.name })} onConfirm={handleDelete} loading={deleting} t={t} />
+      <DeleteDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('rbacPage.deleteRole')} message={t('rbacPage.deleteRoleConfirm', { name: toDelete?.name })} onConfirm={handleDelete} loading={deleting} t={t} errors={deleteError ? [deleteError] : []} />
     </Box>
   )
 }
@@ -1277,6 +1287,7 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [toDelete, setToDelete] = useState<any>(null)
   const [deleting, setDeleting] = useState(false)
+  const [revokeErrors, setRevokeErrors] = useState<string[]>([])
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(0)
   const [perPage, setPerPage] = useState(PAGE_SIZES[0])
@@ -1385,22 +1396,40 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
   const handleDeleteGroup = async () => {
     if (!toDelete) return
     setDeleting(true)
+    setRevokeErrors([])
+    const failures: string[] = []
+    // 여러 건이면 어느 리소스에서 실패했는지 앞에 붙임
+    const label = (a: any) => (toDelete.assignments.length > 1 && a.scope_target ? `${a.scope_target}: ` : '')
 
     try {
       if (toDelete.sd) {
         // The service-desk assignment, and every row it owns, in one call.
-        await fetch(`/api/v1/rbac/service-desk-assignments/${toDelete.sd.id}`, { method: 'DELETE' })
+        const res = await fetch(`/api/v1/rbac/service-desk-assignments/${toDelete.sd.id}`, { method: 'DELETE' })
+        const failure = await readFailure(res, revokeErrorText, t)
+
+        if (failure) failures.push(failure)
       }
       // Supprimer toutes les assignations du groupe
       for (const assignment of toDelete.assignments) {
-        await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
-      }
+        try {
+          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const failure = await readFailure(res, revokeErrorText, t)
 
-      setDeleteOpen(false)
-      onRefresh()
-    } finally { 
-      setDeleting(false) 
+          if (failure) failures.push(label(assignment) + failure)
+        } catch {
+          failures.push(label(assignment) + t('errors.connectionError'))
+        }
+      }
+    } catch {
+      failures.push(t('errors.connectionError'))
+    } finally {
+      setDeleting(false)
     }
+
+    onRefresh()
+    // 하나라도 실패하면 창을 열어 둔 채 실패 목록을 보여 줌
+    if (failures.length) setRevokeErrors(failures)
+    else setDeleteOpen(false)
   }
 
   const scopeLabels = getScopeLabels(t)
@@ -1561,7 +1590,7 @@ return (
         </IconButton>
       </Tooltip>
       <Tooltip title={t('common.delete')}>
-        <IconButton size='small' color='error' onClick={() => { setToDelete(group); setDeleteOpen(true) }}>
+        <IconButton size='small' color='error' onClick={() => { setToDelete(group); setRevokeErrors([]); setDeleteOpen(true) }}>
           <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
         </IconButton>
       </Tooltip>
@@ -1716,6 +1745,7 @@ return (
         onConfirm={handleDeleteGroup}
         loading={deleting}
         t={t}
+        errors={revokeErrors}
       />
     </Box>
   )
@@ -1947,7 +1977,10 @@ return
       // un scope différent. Supprime tout et crée une seule assignation.
       if (noTarget && assignmentGroup.scope_type !== scopeType) {
         for (const assignment of assignmentGroup.assignments) {
-          await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const failure = await readFailure(res, revokeErrorText, t)
+
+          if (failure) errors.push(failure)
         }
 
         const res = await fetch('/api/v1/rbac/assignments', {
@@ -1973,7 +2006,10 @@ return
       if (!noTarget && wasNoTarget) {
         // Supprimer l'assignation sans cible
         for (const assignment of assignmentGroup.assignments) {
-          await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const failure = await readFailure(res, revokeErrorText, t)
+
+          if (failure) errors.push(failure)
         }
 
         // Les nouvelles ont déjà été créées dans toAdd

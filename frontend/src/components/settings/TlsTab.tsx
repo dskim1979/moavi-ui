@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import {
-  Alert, Box, Button, Card, CardContent, FormControlLabel, Radio, RadioGroup, Snackbar, Stack, Typography,
+  Alert, Box, Button, Card, CardContent, CircularProgress, FormControlLabel, Radio, RadioGroup, Snackbar, Stack, Typography,
 } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
+import { useConfirm } from '@/components/common/useConfirm'
 import CertificateStatusCard from '@/components/settings/tls/CertificateStatusCard'
 import AcmeForm from '@/components/settings/tls/AcmeForm'
 import HistoryCard from '@/components/settings/tls/HistoryCard'
@@ -43,6 +44,8 @@ export default function TlsTab() {
   // Bumped on every reload, and handed to the cards that hold state of their
   // own so they can refresh with the payload instead of only on mount.
   const [payloadVersion, setPayloadVersion] = useState(0)
+  const [selfSigning, setSelfSigning] = useState(false)
+  const { confirm, confirmDialog } = useConfirm()
 
   const load = useCallback(async () => {
     const res = await fetch('/api/v1/settings/tls')
@@ -89,9 +92,35 @@ export default function TlsTab() {
     await load()
   }
 
+  // 새 자체 서명 인증서는 만들자마자 지금 쓰는 인증서를 바꾸므로 먼저 확인
   const selfSign = async () => {
-    await fetch('/api/v1/settings/tls/self-signed', { method: 'POST' })
-    await load()
+    const ok = await confirm({
+      title: t('settings.tls.selfSignConfirmTitle'),
+      message: t('settings.tls.selfSignConfirm', { name: payload?.active?.commonName || '-' }),
+      confirmLabel: t('settings.tls.selfSignConfirmButton'),
+      color: 'warning',
+    })
+
+    if (!ok) return
+    setSelfSigning(true)
+    setErrorKey(null)
+
+    try {
+      const res = await fetch('/api/v1/settings/tls/self-signed', { method: 'POST' })
+
+      if (!res.ok) {
+        setErrorKey(res.status === 403 ? 'settings.tls.selfSignForbidden' : 'settings.tls.selfSignFailed')
+
+        return
+      }
+
+      setToastKey('settings.tls.selfSignDone')
+      await load()
+    } catch {
+      setErrorKey('settings.tls.selfSignFailed')
+    } finally {
+      setSelfSigning(false)
+    }
   }
 
   if (!payload || !draft) return null
@@ -146,7 +175,11 @@ export default function TlsTab() {
             </Box>
 
             {draft.source === 'self_signed' && (
-              <Button variant='outlined' onClick={selfSign} sx={{ alignSelf: 'flex-start' }}>
+              <Button
+                variant='outlined' onClick={() => { void selfSign() }} sx={{ alignSelf: 'flex-start' }}
+                disabled={selfSigning}
+                startIcon={selfSigning ? <CircularProgress size={16} /> : undefined}
+              >
                 {t('settings.tls.generateSelfSigned')}
               </Button>
             )}
@@ -164,6 +197,8 @@ export default function TlsTab() {
       </Card>
 
       <HistoryCard onActivated={load} reloadToken={payloadVersion} />
+
+      {confirmDialog}
 
       <Snackbar open={Boolean(toastKey)} autoHideDuration={4000} onClose={() => setToastKey(null)} message={toastKey ? t(toastKey) : ''} />
     </Stack>

@@ -3393,7 +3393,11 @@ if alerts_page.exists():
              "import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcSummary, refreshBmcAlerts, useMoaviBmcAlertRows }")
     sub_file(alerts_page, r"\n\n        if \(p\.row\._moaviBmc\) return <MoaviBmcAlertActions [^\n]*\n", "\n")
     sub_file(alerts_page, r"    ids = ids\.filter\(i => !isBmcAlertId\(i\)\) // MOAVI: BMC 경보는 지우지 않음[^\n]*\n",
-             "    if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)\n")
+             "    if (ids.some(isBmcAlertId)) { const ok = await deleteBmcAlerts(ids.filter(isBmcAlertId)); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움, 실패하면 알림)\n")
+    # 예전 BMC 확인·삭제 줄(실패를 알리지 않음)을 실패 알림 줄로
+    sub_file(alerts_page, "\\ \\ \\ \\ if\\ \\(isBmcAlertId\\(id\\)\\)\\ \\{\\ await\\ ackBmcAlerts\\(\\[id\\]\\);\\ void\\ moaviBmc\\.mutate\\(\\);\\ showToast\\(t\\('common\\.success'\\),\\ 'success'\\);\\ return\\ \\}\\ //\\ MOAVI:\\ BMC\\ 확인", "    if (isBmcAlertId(id)) { const ok = await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(ok ? t('common.success') : t('alerts.errors.bmcActionFailed'), ok ? 'success' : 'error'); return } // MOAVI: BMC 확인 (실패하면 false)")
+    sub_file(alerts_page, "\\ \\ \\ \\ if\\ \\(ids\\.some\\(isBmcAlertId\\)\\)\\ \\{\\ await\\ ackBmcAlerts\\(ids\\.filter\\(isBmcAlertId\\)\\);\\ void\\ moaviBmc\\.mutate\\(\\);\\ ids\\ =\\ ids\\.filter\\(i\\ =>\\ !isBmcAlertId\\(i\\)\\);\\ if\\ \\(!ids\\.length\\)\\ \\{\\ setSelectionModel\\(\\{\\ type:\\ 'include',\\ ids:\\ new\\ Set\\(\\)\\ \\}\\);\\ showToast\\(t\\('common\\.success'\\),\\ 'success'\\);\\ return\\ \\}\\ \\}\\ //\\ MOAVI:\\ BMC\\ 확인", "    if (ids.some(isBmcAlertId)) { const ok = await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: BMC 확인 (실패하면 알림)")
+    sub_file(alerts_page, "\\ \\ \\ \\ if\\ \\(ids\\.some\\(isBmcAlertId\\)\\)\\ \\{\\ await\\ deleteBmcAlerts\\(ids\\.filter\\(isBmcAlertId\\)\\);\\ ids\\ =\\ ids\\.filter\\(i\\ =>\\ !isBmcAlertId\\(i\\)\\);\\ if\\ \\(!ids\\.length\\)\\ \\{\\ setSelectionModel\\(\\{\\ type:\\ 'include',\\ ids:\\ new\\ Set\\(\\)\\ \\}\\);\\ return\\ \\}\\ \\}\\ //\\ MOAVI:\\ BMC\\ 삭제\\ \\(이번\\ 발생을\\ 목록에서\\ 지움\\)", "    if (ids.some(isBmcAlertId)) { const ok = await deleteBmcAlerts(ids.filter(isBmcAlertId)); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움, 실패하면 알림)")
     patch(alerts_page, [
         (r"(import \{ useConnections \} from '@/hooks/useConnections'\n)",
          r"\1import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcSummary, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보" + "\n",
@@ -3406,14 +3410,14 @@ if alerts_page.exists():
          "  const summary: AlertSummary = moaviBmcSummary(moaviBmc, summaryData) || { // MOAVI: BMC 수 포함",
          "const summary: AlertSummary = moaviBmcSummary("),
         (r"(  const handleAcknowledgeSingle = async \(id: string\) => \{\n)",
-         r"\1    if (isBmcAlertId(id)) { await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(t('common.success'), 'success'); return } // MOAVI: BMC 확인" + "\n",
-         "if (isBmcAlertId(id)) { await ackBmcAlerts([id])"),
+         r"\1    if (isBmcAlertId(id)) { const ok = await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(ok ? t('common.success') : t('alerts.errors.bmcActionFailed'), ok ? 'success' : 'error'); return } // MOAVI: BMC 확인 (실패하면 false)" + "\n",
+         "    if (isBmcAlertId(id)) {"),
         (r"(  const handleAcknowledgeSelected = async \(ids: string\[\]\) => \{\n)",
-         r"\1    if (ids.some(isBmcAlertId)) { await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success'); return } } // MOAVI: BMC 확인" + "\n",
-         "if (ids.some(isBmcAlertId)) { await ackBmcAlerts("),
+         r"\1    if (ids.some(isBmcAlertId)) { const ok = await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: BMC 확인 (실패하면 알림)" + "\n",
+         "ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate()"),
         (r"(  const handleDeleteAlerts = async \(ids: string\[\]\) => \{\n)",
-         r"\1    if (ids.some(isBmcAlertId)) { await deleteBmcAlerts(ids.filter(isBmcAlertId)); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)" + "\n",
-         "MOAVI: BMC 삭제 (이번 발생을 목록에서 지움)"),
+         r"\1    if (ids.some(isBmcAlertId)) { const ok = await deleteBmcAlerts(ids.filter(isBmcAlertId)); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움, 실패하면 알림)" + "\n",
+         "deleteBmcAlerts(ids.filter(isBmcAlertId))"),
         # 음소거·음소거 해제 뒤 BMC 목록도 새로 고침
         (r"(  const revalidateAll = useCallback\(\(\) => \{\n)",
          r"\1    void refreshBmcAlerts() // MOAVI: BMC 목록도" + "\n",

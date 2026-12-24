@@ -320,6 +320,21 @@ describe('CreateVmDialog - form inputs', () => {
     expect(nameInput.value).toBe('my-vm')
   })
 
+  // PVE answers a non-DNS name with an English "does not look like a valid DNS name".
+  it('a name PVE would refuse shows the naming rule and blocks Next', async () => {
+    renderWithProviders(<CreateVmDialog {...makeProps()} />)
+    await waitForDataLoad()
+
+    const nameInput = screen.getByLabelText('Name') as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'my vm' } })
+
+    expect(await screen.findByText(/Use only letters, digits, hyphens/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    fireEvent.change(nameInput, { target: { value: 'my-vm' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).not.toBeDisabled())
+  })
+
   it('VM ID field accepts numeric input', async () => {
     renderWithProviders(<CreateVmDialog {...makeProps()} />)
     await waitForDataLoad()

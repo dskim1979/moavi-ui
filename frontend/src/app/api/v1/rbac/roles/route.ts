@@ -217,7 +217,7 @@ async function handlePost(req: NextRequest) {
     })
 
     if (existing) {
-      return NextResponse.json({ error: "A role with this name already exists" }, { status: 400 })
+      return NextResponse.json({ error: "A role with this name already exists", code: "ROLE_NAME_TAKEN" }, { status: 400 })
     }
 
     const permIds: string[] = Array.isArray(permissions) ? permissions.filter((p: any) => typeof p === "string") : []

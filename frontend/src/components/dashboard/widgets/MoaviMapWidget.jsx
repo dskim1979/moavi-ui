@@ -52,7 +52,7 @@ function MoaviMapWidget() {
         </Tooltip>
       )}
       <TopologyMoaviMap connections={sites} wheelZoom={false} minHeight={0}
-        onSelectCluster={c => { if (c) router.push(`/infrastructure/inventory?connectionId=${encodeURIComponent(c.id)}`) }} />
+        onSelectCluster={c => { if (c) router.push(`/infrastructure/inventory?selectType=cluster&selectId=${encodeURIComponent(c.id)}`) }} />
     </Box>
   )
 }

@@ -201,6 +201,25 @@ describe('CephOsdFlagsPanel', () => {
 
     await waitFor(() => expect(getFlagSwitch('noout')).not.toBeDisabled())
     expect(getFlagSwitch('noout')).not.toBeChecked()
+    // ... and says so instead of snapping back silently
+    expect(screen.getByTestId('ceph-flag-write-error')).toHaveTextContent('Could not set the "noout" flag.')
+  })
+
+  it('shows the server reason, or the missing right on 403', async () => {
+    seedFlags()
+    server.use(
+      http.put(FLAGS_URL, () => HttpResponse.json({ error: 'pve: 500 got timeout' }, { status: 500 })),
+    )
+
+    renderWithProviders(<CephOsdFlagsPanel connId={CONN_ID} />)
+    await waitForFlagsToLoad()
+    fireEvent.click(getFlagSwitch('noout'))
+
+    expect(await screen.findByTestId('ceph-flag-write-error')).toHaveTextContent('Could not set the "noout" flag. (pve: 500 got timeout)')
+
+    server.use(http.put(FLAGS_URL, () => HttpResponse.json({ error: 'Forbidden' }, { status: 403 })))
+    fireEvent.click(getFlagSwitch('noout'))
+    await waitFor(() => expect(screen.getByTestId('ceph-flag-write-error')).toHaveTextContent('Could not set the "noout" flag. You do not have permission for this action.'))
   })
 
   it.each([
@@ -352,6 +371,8 @@ describe('CephOsdFlagsPanel with a host', () => {
     forbidden: false,
     toggle: vi.fn(),
     toggleHost: vi.fn(),
+    writeError: null,
+    clearWriteError: vi.fn(),
   })
 
   it('adds a "This host" section with the four group flags, ON for the flags of the node\'s CRUSH host, matched on the first FQDN label', async () => {
@@ -430,6 +451,23 @@ describe('CephOsdFlagsPanel with a host', () => {
 
     await waitFor(() => expect(hostSwitch('noout')).not.toBeDisabled())
     expect(hostSwitch('noout')).toBeChecked()
+    expect(screen.getByTestId('ceph-flag-write-error')).toHaveTextContent('Could not unset the "noout" flag on host pve3.')
+  })
+
+  it('gives the manual command when the per-host write over SSH failed', async () => {
+    seedScoped({ pve3: ['noout'] })
+    server.use(http.delete(FLAGS_URL, () => HttpResponse.json(
+      { error: 'ssh: connection refused', hint: 'Run manually on a PVE node: ceph osd unset-group noout pve3' },
+      { status: 500 },
+    )))
+
+    renderWithProviders(<CephOsdFlagsPanel connId={CONN_ID} host='pve3' />)
+    await waitFor(() => expect(hostSwitch('noout')).toBeChecked())
+    fireEvent.click(hostSwitch('noout'))
+
+    const alert = await screen.findByTestId('ceph-flag-write-error')
+    expect(alert).toHaveTextContent('(ssh: connection refused)')
+    expect(alert).toHaveTextContent('Run it manually on a PVE node: ceph osd unset-group noout pve3')
   })
 
   it('greys the twelve switches out in read-only mode', async () => {

@@ -59,6 +59,7 @@ const PowerSettingsNewIcon = (props: any) => <i className="ri-shut-down-line" st
 
 import EntityTagManager from './components/EntityTagManager'
 import { resolveVmPowerAction } from './helpers'
+import { vmPowerActionLabel } from './vmPowerActionLabel'
 import { applyInventoryEvents } from './applyInventoryEvents'
 import { GuestSortContext, sortClusterGuests } from './guestSort'
 import { useExpectedVmStatuses } from './hooks/useExpectedVmStatuses'
@@ -959,7 +960,7 @@ return migratingVmIds.has(`${connId}:${vmid}`)
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error || `HTTP ${res.status}`)
+        throw new Error(res.status === 403 ? t('common.permissionDenied') : (err?.error || `HTTP ${res.status}`))
       }
 
       const json = await res.json()
@@ -980,7 +981,7 @@ return migratingVmIds.has(`${connId}:${vmid}`)
         onRefresh?.()
       }
     } catch (e: any) {
-      alert(`Error: ${e?.message || e}`)
+      setSnackbar({ open: true, message: `${t('inventory.convertTemplateFailed', { vmid: String(templateTarget.vmid) })}: ${e?.message || e}`, severity: 'error' })
     } finally {
       setConvertingTemplate(false)
     }
@@ -1328,7 +1329,7 @@ return migratingVmIds.has(`${connId}:${vmid}`)
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
 
-        throw new Error(err?.error || `HTTP ${res.status}`)
+        throw new Error(res.status === 403 ? t('common.permissionDenied') : (err?.error || `HTTP ${res.status}`))
       }
 
       // Optimistic update — reflect expected status immediately in the tree
@@ -1347,9 +1348,9 @@ return migratingVmIds.has(`${connId}:${vmid}`)
 
       // Also trigger SSE poll for full data sync
       fetch('/api/v1/inventory/poll', { method: 'POST' }).catch(() => {})
-      setSnackbar({ open: true, message: `${effectiveAction.charAt(0).toUpperCase() + effectiveAction.slice(1)} — ${contextMenu.name}`, severity: 'success' })
+      setSnackbar({ open: true, message: t('inventory.powerActionSent', { action: vmPowerActionLabel(t, action, contextMenu.status), name: contextMenu.name }), severity: 'success' })
     } catch (e: any) {
-      setVmActionError(`${t('common.error')} (${action}): ${e?.message || e}`)
+      setVmActionError(`${t('inventory.powerActionFailed', { action: vmPowerActionLabel(t, action, contextMenu.status), name: contextMenu.name })}: ${e?.message || e}`)
     } finally {
       setActionBusy(false)
       handleCloseContextMenu()
@@ -1469,7 +1470,7 @@ return migratingVmIds.has(`${connId}:${vmid}`)
 
   // Actions non implémentées (placeholder)
   const handleNotImplemented = (action: string) => {
-    alert(`${action}: ${t('common.notAvailable')}`)
+    setSnackbar({ open: true, message: `${action}: ${t('common.notAvailable')}`, severity: 'info' })
     handleCloseContextMenu()
   }
 

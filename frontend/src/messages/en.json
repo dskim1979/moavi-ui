@@ -265,7 +265,11 @@
     "errorWithMessage": "Error: {error}",
     "moveUp": "Move up",
     "moveDown": "Move down",
-    "jumpToLatest": "Jump to latest"
+    "jumpToLatest": "Jump to latest",
+    "vmNameShape": "Use only letters, digits, hyphens (-) and dots (.). Each dot-separated part must start and end with a letter or digit.",
+    "vmNameTooLong": "Each dot-separated part can be at most 63 characters.",
+    "permissionDenied": "You do not have permission for this action",
+    "remove": "Remove"
   },
   "whatsNew": {
     "title": "What's New",
@@ -908,12 +912,24 @@
     "widgetBackupCoverage": {
       "uncovered": "guests covered by no backup job",
       "viewAll": "View all"
-    }
+    },
+    "nameRequired": "Enter a name.",
+    "nameTaken": "A dashboard with this name already exists.",
+    "defaultLocked": "The Default dashboard cannot be renamed or deleted.",
+    "notFound": "The dashboard was not found. Reload the page.",
+    "createFailed": "The dashboard could not be created.",
+    "deleteFailed": "Dashboard \"{name}\" could not be deleted.",
+    "renameFailed": "Dashboard \"{name}\" could not be renamed.",
+    "duplicateFailed": "Dashboard \"{name}\" could not be duplicated.",
+    "renameOldKept": "Dashboard \"{newName}\" was created, but \"{name}\" could not be removed, so both remain. Delete it yourself if you no longer need it.",
+    "copySuffix": "copy"
   },
   "alerts": {
     "errors": {
       "alertLocked": "This alert cannot be deleted: resolve it instead.",
-      "alertsLocked": "{count, plural, one {# alert cannot be deleted and was kept: resolve it instead.} other {# alerts cannot be deleted and were kept: resolve them instead.}}"
+      "alertsLocked": "{count, plural, one {# alert cannot be deleted and was kept: resolve it instead.} other {# alerts cannot be deleted and were kept: resolve them instead.}}",
+      "bmcActionFailed": "The hardware (BMC) alert could not be updated.",
+      "netActionFailed": "The traffic anomaly alert could not be updated."
     },
     "title": "Alerts",
     "noActiveAlerts": "No active alerts",
@@ -1088,7 +1104,8 @@
     "cephNooutOrphanDesc": "Alert when a Ceph noout flag is set on a host while no node of the cluster is in maintenance for longer than this",
     "cephNooutHoursUnit": "h",
     "cephNooutMinutesUnit": "min",
-    "batchFailed": "{failed} of {total} actions failed: {error}"
+    "batchFailed": "{failed} of {total} actions failed: {error}",
+    "deleteRuleConfirm": "Delete the alert rule \"{name}\"? This cannot be undone."
   },
   "inventory": {
     "alertsDialog": {
@@ -2623,7 +2640,22 @@
       }
     },
     "pbsUpdatesUpgradeSshHint": "Enable SSH on this connection (Settings > Connections) to install the updates from MOAVI.",
-    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost."
+    "rollbackSnapshotConfirm": "Roll back to snapshot \"{name}\"? Changes made after it will be lost.",
+    "networkRevertTitle": "Revert network changes",
+    "networkRevertConfirm": "Discard all network changes on node \"{node}\" that have not been applied yet? Discarded changes cannot be recovered.",
+    "networkRevertFailed": "Could not revert the network changes",
+    "dnsSaveFailed": "Could not save the DNS settings",
+    "hostsSaveFailed": "Could not save the hosts file",
+    "timeSaveFailed": "Could not save the time settings",
+    "subscriptionUploadFailed": "Could not upload the subscription key",
+    "subscriptionRemoveTitle": "Remove subscription key",
+    "subscriptionRemoveConfirm": "Remove the subscription key from node \"{node}\"? The Proxmox subscription itself is not cancelled; only the key is removed from this server.",
+    "subscriptionRemoved": "Subscription key removed from node \"{node}\"",
+    "subscriptionRemoveFailed": "Could not remove the subscription key from node \"{node}\"",
+    "powerActionSent": "\"{name}\": {action} requested",
+    "powerActionFailed": "\"{name}\": {action} failed",
+    "powerActionConfirm": "Run {action} on \"{name}\"?",
+    "convertTemplateFailed": "Could not convert VM {vmid} to a template"
   },
   "inventoryPage": {
     "newTag": "New tag...",
@@ -3988,7 +4020,13 @@
           "sun": "Sunday"
         }
       }
-    }
+    },
+    "enableJobFailed": "Could not enable the backup job \"{name}\".",
+    "disableJobFailed": "Could not disable the backup job \"{name}\".",
+    "jobEnabledToggle": "Enable or disable job \"{name}\"",
+    "noPermission": "You do not have permission for this action.",
+    "runNowFailed": "Could not run the job \"{name}\".",
+    "runNowStarted": "Started the job \"{name}\". Its progress shows under Last run in the list."
   },
   "backup": {
     "notifAuto": "Auto",
@@ -4566,7 +4604,16 @@
           "zone": "The zone holding the records, such as example.com. Leave it empty to have it found from the domain names.",
           "subdomain": "The subdomain the acme-dns registration returned (a UUID), not your own domain. _acme-challenge of every domain must be a CNAME to it."
         }
-      }
+      },
+      "selfSignConfirmTitle": "Generate a self-signed certificate",
+      "selfSignConfirm": "A new self-signed certificate is generated and applied at once. It replaces the certificate in use now ({name}), and browsers may show a certificate warning again. Continue?",
+      "selfSignConfirmButton": "Generate and apply",
+      "selfSignDone": "The new self-signed certificate is applied",
+      "selfSignFailed": "The self-signed certificate could not be generated. The certificate in use is unchanged.",
+      "selfSignForbidden": "You are not allowed to change the certificate.",
+      "acmeOrderBusy": "A certificate order is already running. Wait for it to finish.",
+      "acmeOrderNoDomain": "No domain is set. Enter at least one domain and order again.",
+      "acmeOrderFailed": "The certificate order could not be started. Try again later."
     },
     "title": "Settings",
     "subtitle": "Account settings",
@@ -6001,7 +6048,16 @@
       "samplingRate": "Sampling rate (1 packet in N)",
       "samplingLoad": "Load on the nodes"
     },
-    "sshInfoPbs": "SSH access lets MOAVI install the updates of this backup server and reboot it when needed, which the Proxmox Backup Server API cannot do."
+    "sshInfoPbs": "SSH access lets MOAVI install the updates of this backup server and reboot it when needed, which the Proxmox Backup Server API cannot do.",
+    "licenseKeyError": {
+      "cluster": "This license was issued for other Proxmox clusters. Generate a new license request file on this server and send it.",
+      "signature": "The license signature is not valid. Paste the license file exactly as you received it.",
+      "notMoavi": "This is not a MOAVI license. Paste the license file issued by MAKUS SYSTEMS.",
+      "malformed": "The license could not be read. Check that the whole file was pasted.",
+      "unavailable": "The MOAVI engine is not reachable, so the license was not applied. Try again later.",
+      "forbidden": "You are not allowed to apply a license.",
+      "other": "The license was not applied: {detail}"
+    }
   },
   "green": {
     "score": {
@@ -6800,7 +6856,8 @@
       "confirmBodyJob": "The job stops immediately, even if another user started it.",
       "keep": "Keep running",
       "confirm": "Stop the task",
-      "stopping": "Stopping..."
+      "stopping": "Stopping...",
+      "confirmTitleNamed": "Stop \"{name}\"?"
     },
     "title": "Tasks",
     "showTasks": "Show tasks",
@@ -7453,7 +7510,8 @@
       "engine": "Engine",
       "node": "Node",
       "partialInventory": "Some clusters or nodes could not be inventoried; their snapshots are not listed.",
-      "sourceMissing": "Source guest missing"
+      "sourceMissing": "Source guest missing",
+      "confirmDeleteOneDesc": "Delete the mirror snapshot \"{name}\" ({cluster})? This action cannot be undone."
     },
     "status": {
       "all": "All statuses",
@@ -7563,7 +7621,8 @@
       "reseedQueued": "Full replication queued.",
       "reseedFailed": "Failed to queue full replication.",
       "vmSyncDuration": "Duration of the last sync",
-      "vmBandwidth": "Bandwidth over the last 24 h, peak {peak}/s"
+      "vmBandwidth": "Bandwidth over the last 24 h, peak {peak}/s",
+      "deleteConfirmTarget": "Delete the replication job \"{name}\"?"
     },
     "jobs": {
       "failedOver": "Failed over",
@@ -8233,7 +8292,10 @@
         "helpIso": "The VM is added to the HA manager and stays stopped until you start the installer.",
         "localStorage": "Needs shared storage: the selected storage is local to its node."
       },
-      "statusUnreadable": "The deployment status could not be read ({error}). It may still be running: check the Deployments tab."
+      "statusUnreadable": "The deployment status could not be read ({error}). It may still be running: check the Deployments tab.",
+      "invalidResponse": "The server returned a response that could not be read. Try again shortly.",
+      "invalidInput": "Some values are not valid: {fields}",
+      "deployFailed": "Could not start the deployment."
     },
     "deployments": {
       "deleteTitle": "Delete deployment record",
@@ -8257,7 +8319,8 @@
         "completed": "Completed",
         "failed": "Failed"
       },
-      "loadFailed": "The deployments could not be loaded: {error}"
+      "loadFailed": "The deployments could not be loaded: {error}",
+      "latestOnly": "Only the latest {count} deployments are shown."
     }
   },
   "console": {
@@ -8405,7 +8468,7 @@
     "namePlaceholder": "John Doe",
     "emailLabel": "Email",
     "signInLabel": "Password",
-    "passwordHelper": "Minimum 8 characters",
+    "passwordHelper": "9+ characters with upper case, lower case, digits and symbols",
     "confirmPasswordLabel": "Confirm password",
     "createAccount": "Create administrator account",
     "creating": "Creating...",
@@ -9221,7 +9284,14 @@
     "perHostFlagsDescription": "Flags set on one CRUSH host or one OSD (ceph osd set-group). A flag set on a single OSD is shown for information only.",
     "osdFlagOnHost": "{flag} set on host {host}",
     "osdFlagOnOsd": "{flag} set on {osd}",
-    "healthDetailMore": "+{count}"
+    "healthDetailMore": "+{count}",
+    "flagSetFailed": "Could not set the \"{flag}\" flag.",
+    "flagUnsetFailed": "Could not unset the \"{flag}\" flag.",
+    "hostFlagSetFailed": "Could not set the \"{flag}\" flag on host {host}.",
+    "hostFlagUnsetFailed": "Could not unset the \"{flag}\" flag on host {host}.",
+    "flagWriteForbidden": "You do not have permission for this action.",
+    "flagWriteInvalidHost": "The host name is not valid.",
+    "flagManualHint": "Run it manually on a PVE node:"
   },
   "cephNoout": {
     "setOption": "Set Ceph noout on this node's OSDs ({count})",
@@ -9482,6 +9552,17 @@
       "serviceDeskAllTenantsShort": "All published ({count})",
       "serviceDeskManaged": "Provider service desk account: managed by the provider",
       "serviceDeskChip": "Service desk"
+    },
+    "errors": {
+      "roleInUse": "This role is assigned to {count} user(s) and cannot be deleted. Revoke the assignments first in the Assignments tab.",
+      "systemRole": "A system role cannot be deleted.",
+      "roleNotFound": "The role was not found. Refresh the list and try again.",
+      "roleNameTaken": "A role with this name already exists. Enter another name.",
+      "forbidden": "You are not allowed to do this.",
+      "ownRoles": "You cannot revoke your own roles.",
+      "serviceDeskManaged": "This assignment is managed by the provider service desk and cannot be revoked here. Revoke it from the service desk assignment.",
+      "assignmentNotFound": "The assignment was not found, or you may not revoke it.",
+      "other": "The operation failed: {detail}"
     }
   },
   "drsPage": {
@@ -9813,7 +9894,22 @@
       "noTarget": "No other node carries this guest's network or storage",
       "network": "Network {resource} unavailable on node {node}",
       "storage": "Storage {resource} unavailable on node {node}"
-    }
+    },
+    "actionForbidden": "You do not have permission for this action.",
+    "evaluateFailed": "Could not start the evaluation.",
+    "enforceFailed": "Could not enforce the rule.",
+    "dismissFailed": "Could not dismiss the out-of-date recommendation.",
+    "ruleSaveFailed": "Could not save the rule \"{name}\".",
+    "ruleDeleteFailed": "Could not delete the rule \"{name}\".",
+    "ruleEnableFailed": "Could not enable the rule \"{name}\".",
+    "ruleDisableFailed": "Could not disable the rule \"{name}\".",
+    "ruleDeleteConfirm": "Delete the rule \"{name}\"? This cannot be undone.",
+    "settingsSaveFailed": "Could not save the DRS settings. Your changes are still on screen.",
+    "clearRecsTitle": "Clear all recommendations",
+    "clearRecsConfirm": "Clear all {count} pending recommendations of cluster \"{cluster}\"? They are recorded as rejected and cannot be restored.",
+    "clearRecsButton": "Clear all",
+    "clearRecsDone": "Cleared {count} recommendation(s).",
+    "clearRecsPartial": "Cleared {done} recommendation(s); {failed} could not be cleared."
   },
   "usersPage": {
     "currentRoles": "Current roles",
@@ -9869,6 +9965,11 @@
       "loadError": "Failed to load the API tokens of this user",
       "neverUsed": "Never used",
       "deleted": "{count} API token(s) deleted"
+    },
+    "errors": {
+      "emailInvalid": "The email address is not valid. Example: user@example.com",
+      "emailInUse": "This email is already in use. Enter another one.",
+      "emailReserved": "This address is reserved for service accounts."
     }
   },
   "networkPage": {
@@ -10214,7 +10315,9 @@
       "perPage": "Per page",
       "perPageLabel": "Guests per page in {group}",
       "navigation": "Pages of {group}"
-    }
+    },
+    "deleteIpSetEntryConfirm": "Delete {cidr} from IP set \"{name}\"?",
+    "deleteIpSetEntryWarning": "This cannot be undone. {cidr} is removed at once from IP set {name} on the cluster firewall."
   },
   "deployWizard": {
     "dialogTitle": "Cluster Firewall Deployment",
@@ -10698,7 +10801,7 @@
     "restartingLocalVms": "Restarting VMs...",
     "localVmsRestarted": "All local VMs restarted successfully.",
     "awaitingApproval": "Awaiting approval",
-    "approvalBanner": "The run is paused and waits for your approval before updating {node}. Approve to continue, or cancel to stop here.",
+    "approvalBanner": "The run is paused and waits for your approval before updating {node}. Approve to continue, or stop the update here.",
     "approveNode": "Approve {node}",
     "showUpdateOutput": "Show apt output",
     "hideUpdateOutput": "Hide apt output",
@@ -10718,7 +10821,10 @@
     "vmActionsFailedTitle": "{count} guest(s) could not be moved or shut down and are still on this node",
     "preflightStopped": "Pre-flight stopped, nothing was updated: {error}",
     "postActionFailed": "The action failed: {error}",
-    "guestDiscoveryFailed": "The guests of this node could not be listed ({error}), so their evacuation cannot be planned. Close the dialog and try again."
+    "guestDiscoveryFailed": "The guests of this node could not be listed ({error}), so their evacuation cannot be planned. Close the dialog and try again.",
+    "stopRollingUpdate": "Stop update",
+    "stopRollingUpdateTitle": "Stop rolling update",
+    "stopRollingUpdateConfirm": "Stop the rolling update of cluster \"{cluster}\"? The remaining nodes will not be updated; nodes already updated stay as they are."
   },
   "replication": {
     "title": "Replication",
@@ -10774,7 +10880,12 @@
     "scheduleHelper": "Proxmox calendar event, for example */3 (every 3 minutes) or mon..fri 8..18:*/10",
     "unlimited": "unlimited",
     "enabled": "Enabled",
-    "saveFailed": "Failed to save the replication job"
+    "saveFailed": "Failed to save the replication job",
+    "confirmDeleteNamed": "Delete replication job \"{id}\"? This cannot be undone.",
+    "deleted": "Replication job \"{id}\" deleted",
+    "deleteFailed": "Could not delete replication job \"{id}\"",
+    "runNowStarted": "Replication job \"{id}\" scheduled to run now",
+    "runNowFailed": "Could not run replication job \"{id}\""
   },
   "pbs": {
     "backups": "Backups",
@@ -12308,7 +12419,10 @@
       "usage": "Usage",
       "usageValue": "{vdcs} vDC · {networks} networks",
       "deleteBlockedVdcs": "vDCs are still attached to the zone."
-    }
+    },
+    "pbsErrorForbidden": "You are not allowed to change PBS bindings.",
+    "pbsErrorMissingFields": "Fill in the PBS connection, the datastore and the namespace.",
+    "pbsErrorFailed": "The PBS binding operation failed: {detail}"
   },
   "myVdc": {
     "title": "My Datacenter",
@@ -12769,7 +12883,10 @@
     "requirementPending": "2FA enrollment required at next sign-in",
     "policyToggleLabel": "Require 2FA for super_admin accounts",
     "policyToggleHelp": "Once enabled, super_admin users without 2FA will be forced to enroll on their next login. You must already have 2FA enabled on your own account to turn this on.",
-    "policyNeedOwn2fa": "Enable 2FA on your own account before enforcing this policy."
+    "policyNeedOwn2fa": "Enable 2FA on your own account before enforcing this policy.",
+    "reauthFailed": "The password or code is not correct.",
+    "reauthNotEnabled": "2FA is not enabled on this account. Refresh the page.",
+    "reauthOtherError": "The request failed: {detail}"
   },
   "sessions": {
     "cardTitle": "Active sessions",

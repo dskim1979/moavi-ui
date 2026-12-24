@@ -161,7 +161,7 @@ export default function TemplatesPage() {
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
           {tab === 0 && <ImageCatalogTab onDeploy={canCreate ? handleDeployImage : undefined} />}
           {tab === 1 && <BlueprintsTab onDeploy={canCreate ? handleDeployBlueprint : undefined} />}
-          {tab === 2 && <DeploymentsTab onRetry={handleRetryDeployment} />}
+          {tab === 2 && <DeploymentsTab onRetry={canCreate ? handleRetryDeployment : undefined} />}
         </Box>
       </Card>
 

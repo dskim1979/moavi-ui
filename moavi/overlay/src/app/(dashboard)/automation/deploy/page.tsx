@@ -54,6 +54,7 @@ const TEXT = {
     approve: '승인하고 실행', reject: '반려', rejectReason: '반려 사유 (선택)', password: 'cloud-init 비밀번호 (선택, 8자 이상)', passwordHelp: '비워 두면 SSH 키로만 접속. 실행이 끝나면 지웁니다',
     approverOnly: '승인·반려는 설정 관리 권한이 있는 관리자만 할 수 있습니다',
     confirmApprove: (n: number) => `${n}대의 VM 을 지금 만듭니다. 계속할까요?`,
+    confirmReject: (names: string) => `"${names}" 배포 요청을 반려할까요? 반려한 요청은 다시 승인할 수 없습니다.`,
     approvedBy: '승인', rejectedBy: '반려', warnings: '확인할 점', loadingOpts: '클러스터 정보를 불러오는 중…', err: '오류',
   },
   en: {
@@ -79,6 +80,7 @@ const TEXT = {
     approve: 'Approve and run', reject: 'Reject', rejectReason: 'Reason (optional)', password: 'cloud-init password (optional, 8+ characters)', passwordHelp: 'Leave empty for SSH key only. Removed when the run ends',
     approverOnly: 'Only administrators with settings permission can approve or reject',
     confirmApprove: (n: number) => `Create ${n} VM(s) now?`,
+    confirmReject: (names: string) => `Reject the deployment request "${names}"? A rejected request cannot be approved again.`,
     approvedBy: 'Approved', rejectedBy: 'Rejected', warnings: 'Notes', loadingOpts: 'Loading cluster information…', err: 'Error',
   },
 }
@@ -219,7 +221,9 @@ function NewDialog({ L, en, onClose, onCreated }: { L: typeof TEXT.ko; en: boole
   const set = (k: keyof typeof EMPTY_FORM, v: any) => { setF(x => ({ ...x, [k]: v })); setPlan(null) }
 
   useEffect(() => {
-    fetch(`${API}?options=1`).then(r => r.json()).then(j => {
+    // 실패(권한 없음·엔진 응답 없음)면 오류만 보여 줌 — 예전에는 {error} 를 선택지로 넣어 화면이 깨짐 (opts.clusters.map)
+    fetch(`${API}?options=1`).then(async r => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) })).then(({ ok, status, j }) => {
+      if (!ok || !Array.isArray(j?.clusters)) { setErr(j?.error || `${L.err} (${status})`); return }
       setOpts(j)
       const c = (j.clusters || []).find((x: any) => !x.error) || j.clusters?.[0]
       if (c) {
@@ -227,7 +231,7 @@ function NewDialog({ L, en, onClose, onCreated }: { L: typeof TEXT.ko; en: boole
         setF(x => ({ ...x, connId: c.connId, mode: ci.length ? 'template' : 'iso', template: ci[0] ? String(ci[0].vmid) : '', bridge: c.bridges.includes('vmbr0') ? 'vmbr0' : c.bridges[0] || '' }))
       }
     }).catch(e => setErr(String(e?.message || e)))
-  }, [])
+  }, [L])
 
   const c = useMemo(() => opts?.clusters?.find((x: any) => x.connId === f.connId), [opts, f.connId])
   const ciTemplates = (c?.templates || []).filter((t: any) => t.cloudInit)
@@ -267,11 +271,17 @@ function NewDialog({ L, en, onClose, onCreated }: { L: typeof TEXT.ko; en: boole
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle>{L.new}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        {!opts ? <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}><CircularProgress size={18} /><Typography variant='body2'>{L.loadingOpts}</Typography></Box> : (
+        {!opts ? (err ? null : <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}><CircularProgress size={18} /><Typography variant='body2'>{L.loadingOpts}</Typography></Box>) : (
           <>
             <Grid container spacing={1.5}>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField select fullWidth size='small' label={L.cluster} value={f.connId} onChange={e => set('connId', e.target.value)}>
+                <TextField select fullWidth size='small' label={L.cluster} value={f.connId} onChange={e => {
+                  // 클러스터를 바꾸면 그 클러스터에 없는 템플릿·ISO·저장소·브리지를 지우고 새 클러스터 기본값으로 (예전엔 이전 템플릿 VMID 가 숨은 채 남음)
+                  const nc = opts.clusters.find((x: any) => x.connId === e.target.value)
+                  const nci = (nc?.templates || []).filter((t: any) => t.cloudInit)
+                  setF(x => ({ ...x, connId: e.target.value, mode: nci.length ? x.mode : 'iso', template: nci[0] ? String(nci[0].vmid) : '', iso: '', storage: '', bridge: nc?.bridges?.includes('vmbr0') ? 'vmbr0' : nc?.bridges?.[0] || '' }))
+                  setPlan(null)
+                }}>
                   {opts.clusters.map((x: any) => <MenuItem key={x.connId} value={x.connId} disabled={!!x.error}>{x.cluster}{x.error ? ` — ${x.error}` : ''}</MenuItem>)}
                 </TextField>
               </Grid>
@@ -385,6 +395,7 @@ function DetailDialog({ L, en, r, canApprove, onClose, onChanged }: { L: typeof 
 
   const act = async (action: 'approve' | 'reject') => {
     if (action === 'approve' && !(await confirm({ title: L.approve, message: L.confirmApprove(r.placement.length), confirmLabel: L.approve, color: 'primary' }))) return
+    if (action === 'reject' && !(await confirm({ title: L.reject, message: L.confirmReject(s.names.join(', ')), confirmLabel: L.reject }))) return
     setBusy(true)
     setErr('')
     try {

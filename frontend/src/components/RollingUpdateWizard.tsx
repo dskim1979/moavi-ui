@@ -5,6 +5,7 @@ import { paletteColor } from '@/utils/paletteColor'
 import { useTranslations } from 'next-intl'
 
 import ConfirmCloseDialog from '@/components/ConfirmCloseDialog'
+import { useConfirm } from '@/components/common/useConfirm'
 import NodeUpdateOutput from '@/components/rolling/NodeUpdateOutput'
 import {
   isAwaitingApproval,
@@ -391,6 +392,7 @@ export default function RollingUpdateWizard({
   resumeRollingUpdateId,
 }: RollingUpdateWizardProps) {
   const t = useTranslations()
+  const { confirm, confirmDialog } = useConfirm()
   
   // Wizard state
   const [activeStep, setActiveStep] = useState(0)
@@ -417,6 +419,12 @@ export default function RollingUpdateWizard({
   const [rollingUpdate, setRollingUpdate] = useState<RollingUpdate | null>(null)
   const [executionError, setExecutionError] = useState<string | null>(null)
   const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null)
+  // A start or a run action (pause/resume/approve/stop) on its way: its button
+  // stays disabled so a second click does not send it twice.
+  const [starting, setStarting] = useState(false)
+  const [actionBusy, setActionBusy] = useState(false)
+  // Cluster name for the stop confirmation; the id when the name is unknown.
+  const [connectionName, setConnectionName] = useState<string | null>(null)
   // Closing while a run is live asks first; the native confirm() it replaced
   // rendered as a bare browser box over the themed dialog.
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false)
@@ -502,6 +510,7 @@ export default function RollingUpdateWizard({
       .then(res => res.json())
       .then(json => {
         if (cancelled) return
+        if (json.data?.name) setConnectionName(json.data.name)
         if (!json.data?.sshEnabled) setSshNotConfigured(true)
       })
       .catch(() => {})
@@ -548,7 +557,9 @@ export default function RollingUpdateWizard({
   
   // Start rolling update
   const startRollingUpdate = useCallback(async () => {
+    if (starting) return
     setExecutionError(null)
+    setStarting(true)
     
     try {
       const finalConfig = {
@@ -599,15 +610,26 @@ export default function RollingUpdateWizard({
       setPollingInterval(interval)
     } catch (e: any) {
       setExecutionError(e.message || 'Unknown error')
+    } finally {
+      setStarting(false)
     }
-  }, [connectionId, config, nodeOrder, excludedNodes])
+  }, [starting, connectionId, config, nodeOrder, excludedNodes])
   
   // Pause/Resume/Cancel/Approve actions. `approve` is what a run paused with
   // pending_approval wants: Resume happened to work because the orchestrator
   // maps both to the same signal, but nothing told the operator so.
   const executeAction = useCallback(async (action: 'pause' | 'resume' | 'cancel' | 'approve') => {
-    if (!rollingUpdate) return
-    
+    if (!rollingUpdate || actionBusy) return
+
+    // Stopping the run leaves the remaining nodes un-updated: ask first and
+    // name the cluster, as every other irreversible action does.
+    if (action === 'cancel' && !(await confirm({
+      title: t('updates.stopRollingUpdateTitle'),
+      message: t('updates.stopRollingUpdateConfirm', { cluster: connectionName || rollingUpdate.connection_id || connectionId }),
+      confirmLabel: t('updates.stopRollingUpdate'),
+    }))) return
+
+    setActionBusy(true)
     try {
       const res = await fetch(`/api/v1/orchestrator/rolling-updates/${rollingUpdate.id}/${action}`, {
         method: 'POST',
@@ -619,8 +641,10 @@ export default function RollingUpdateWizard({
       }
     } catch (e: any) {
       setExecutionError(e.message)
+    } finally {
+      setActionBusy(false)
     }
-  }, [rollingUpdate])
+  }, [rollingUpdate, actionBusy, confirm, t, connectionName, connectionId])
   
   // Format time
   const formatTime = (minutes: number) => {
@@ -1616,8 +1640,8 @@ export default function RollingUpdateWizard({
             <Button
               variant="contained"
               onClick={startRollingUpdate}
-              disabled={!preflightResult?.can_proceed || sshNotConfigured}
-              startIcon={<PlayArrowIcon />}
+              disabled={!preflightResult?.can_proceed || sshNotConfigured || starting}
+              startIcon={starting ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
               color="warning"
             >
               {t('updates.startRollingUpdateBtn')}
@@ -1631,6 +1655,7 @@ export default function RollingUpdateWizard({
               <>
                 <Button
                   onClick={() => executeAction('pause')}
+                  disabled={actionBusy}
                   startIcon={<PauseIcon />}
                 >
                   {t('updates.pause')}
@@ -1638,9 +1663,10 @@ export default function RollingUpdateWizard({
                 <Button
                   onClick={() => executeAction('cancel')}
                   color="error"
+                  disabled={actionBusy}
                   startIcon={<StopIcon />}
                 >
-                  {t('common.cancel')}
+                  {t('updates.stopRollingUpdate')}
                 </Button>
               </>
             )}
@@ -1649,6 +1675,7 @@ export default function RollingUpdateWizard({
                 {isAwaitingApproval(rollingUpdate) ? (
                   <Button
                     onClick={() => executeAction('approve')}
+                    disabled={actionBusy}
                     variant="contained"
                     color="success"
                     startIcon={<CheckCircleIcon sx={{ fontSize: 18 }} />}
@@ -1658,6 +1685,7 @@ export default function RollingUpdateWizard({
                 ) : (
                   <Button
                     onClick={() => executeAction('resume')}
+                    disabled={actionBusy}
                     variant="contained"
                     startIcon={<PlayArrowIcon />}
                   >
@@ -1667,9 +1695,10 @@ export default function RollingUpdateWizard({
                 <Button
                   onClick={() => executeAction('cancel')}
                   color="error"
+                  disabled={actionBusy}
                   startIcon={<StopIcon />}
                 >
-                  {t('common.cancel')}
+                  {t('updates.stopRollingUpdate')}
                 </Button>
               </>
             )}
@@ -1691,6 +1720,7 @@ export default function RollingUpdateWizard({
         onConfirm={finishClose}
         onCancel={() => setConfirmCloseOpen(false)}
       />
+      {confirmDialog}
     </Dialog>
   )
 }

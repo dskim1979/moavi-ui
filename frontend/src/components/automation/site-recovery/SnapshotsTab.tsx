@@ -606,7 +606,12 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
         <DialogContent>
           <Stack spacing={2} sx={{ py: 2 }}>
             <Alert severity='warning' sx={{ py: 1.5 }}>
-              {t('siteRecovery.snapshots.confirmDeleteDesc', { count: confirmDelete?.length || 0 })}
+              {confirmDelete?.length === 1
+                ? t('siteRecovery.snapshots.confirmDeleteOneDesc', {
+                  name: `${confirmDelete[0].pool}/${confirmDelete[0].image}@${confirmDelete[0].snapshot}`,
+                  cluster: confirmDelete[0].cluster_name || confirmDelete[0].cluster_id,
+                })
+                : t('siteRecovery.snapshots.confirmDeleteDesc', { count: confirmDelete?.length || 0 })}
             </Alert>
             {confirmDelete && confirmDelete.some(s => !s.is_orphan) && (
               <Alert severity='error' sx={{ py: 1.5 }}>

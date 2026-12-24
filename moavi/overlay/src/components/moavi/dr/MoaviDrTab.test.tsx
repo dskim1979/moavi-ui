@@ -79,6 +79,19 @@ describe('MoaviDrTab', () => {
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'groupTest', groupId: 'g1', network: { mode: 'down' }, keepHours: 8 }))
   })
 
+  it('removing a test VM asks in the product dialog and names the VM', async () => {
+    const posts = stub()
+    renderWithProviders(wrap())
+    fireEvent.click(await screen.findByTestId('dr-test-remove-t1'))
+    const ask = await screen.findByTestId('confirm-dialog')
+    expect(ask).toHaveTextContent('Remove the test VM "erp-db-test-1204" (VMID 9201)?')
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }))
+    expect(posts.some(p => p.action === 'removeTest')).toBe(false)
+    fireEvent.click(screen.getByTestId('dr-test-remove-t1'))
+    fireEvent.click(within(await screen.findByTestId('confirm-dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(posts.find(p => p.action === 'removeTest')).toEqual({ action: 'removeTest', id: 't1' }))
+  })
+
   it('asks for the VM id before promoting a test VM', async () => {
     const posts = stub()
     renderWithProviders(wrap())
@@ -243,12 +256,16 @@ describe('MoaviDrTab', () => {
     const keep = { drills: data.drills, g: data.groups[0] }
     data.drills = []
     data.groups = [{ ...keep.g, lastDrill: null, drill: { ...keep.g.drill, enabled: true, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz: 'Asia/Seoul' } }, nextDrillAt: ago(-600) }] as any
-    vi.stubGlobal('confirm', () => true)
     renderWithProviders(wrap('simulation'))
     expect(await screen.findByTestId('dr-drills-empty')).toHaveTextContent(/훈련 지금|Drill now/)
     const row = screen.getByTestId('dr-drill-group-g1')
     expect(row).toHaveTextContent(/마지막 일요일 03:00|last Sunday of each month at 03:00/)
     fireEvent.click(within(row).getByTestId('dr-drill-now-g1'))
+    // 화면 확인 창 — 그룹 이름과 VM 수를 보여 주고, 확인해야 훈련을 보냄
+    const ask = await screen.findByTestId('confirm-dialog')
+    expect(ask).toHaveTextContent(/1 VMs of group "ERP"/)
+    expect(posts.some(p => p.action === 'drill')).toBe(false)
+    fireEvent.click(within(ask).getByRole('button', { name: 'Drill now' }))
     await waitFor(() => expect(posts.some(p => p.action === 'drill' && p.groupId === 'g1')).toBe(true))
     fireEvent.click(within(row).getByTestId('dr-drill-off-g1'))
     await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({ id: 'g1', name: 'ERP', members: [{ jobId: 'r1' }], drill: { enabled: false } }))
@@ -470,7 +487,9 @@ describe('MoaviDrTab', () => {
     expect(screen.getByTestId('dr-failover-vm-r2')).toBeChecked()
     fireEvent.change(screen.getByLabelText(/작업 이름 'ERP'|job name 'ERP'/), { target: { value: 'ERP' } })
     fireEvent.click(screen.getByTestId('dr-failover-run'))
+    fireEvent.click(screen.getByTestId('dr-failover-run'))  // 두 번 눌러도 한 번만
     await waitFor(() => expect(posts.at(-1)).toMatchObject({ action: 'failover', groupId: 'g1', jobIds: ['r2'] }))
+    expect(posts.filter(p => p.action === 'failover')).toHaveLength(1)
     data.groups = keepG
   })
   it('after a failover: "Protect again" (from VMware) asks for the job name and posts the reprotect of the failed-over VMs', async () => {
