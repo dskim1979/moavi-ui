@@ -40,7 +40,7 @@ import {
   stageLook,
   statusChip,
 } from '@/lib/backups/restoreDrills/display'
-import { utc } from '@/lib/backups/restoreDrills/evidencePdf'
+import { kst } from '@/lib/backups/restoreDrills/evidencePdf'
 import type { Drill, DrillEvent, Schedule } from '@/lib/backups/restoreDrills/types'
 import { formatDateTime } from '@/lib/i18n/date'
 
@@ -452,7 +452,7 @@ function DrillScreenshot({ drill }: { drill: Drill }) {
   if (drill.screenshot_state !== 'captured') return null
 
   const src = `${LIST_URL}/${encodeURIComponent(drill.id)}/screenshot`
-  const capturedAt = t(`${P}.screenshot.capturedAt`, { time: utc(drill.screenshot_at) })
+  const capturedAt = t(`${P}.screenshot.capturedAt`, { time: kst(drill.screenshot_at) })
   const label = drill.temp_vmid
     ? t(`${P}.detail.tempGuestValue`, { vmid: String(drill.temp_vmid), name: drill.temp_name || '-' })
     : t(`${P}.screenshot.title`)

@@ -37,6 +37,8 @@ vi.mock('@/lib/api/firewall', () => ({
   addSecurityGroupRule: vi.fn(),
   updateSecurityGroupRule: vi.fn(),
   deleteSecurityGroupRule: vi.fn(),
+  // Read again before a write by position: the list must still be the one shown.
+  getSecurityGroups: vi.fn(),
   createSecurityGroup: vi.fn(),
   deleteSecurityGroup: vi.fn(),
 
@@ -75,8 +77,9 @@ vi.mock('../microseg/useZoneGuests', () => ({
   },
 }))
 
+const toast = vi.hoisted(() => ({ show: vi.fn() }))
 vi.mock('@/contexts/ToastContext', () => ({
-  useToast: () => ({ showToast: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }),
+  useToast: () => ({ showToast: toast.show, success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }),
 }))
 
 import * as firewallAPI from '@/lib/api/firewall'
@@ -177,6 +180,7 @@ describe('SecurityGroupsPanel', () => {
     api.addSecurityGroupRule.mockResolvedValue(undefined)
     api.updateSecurityGroupRule.mockResolvedValue(undefined)
     api.deleteSecurityGroupRule.mockResolvedValue(undefined)
+    api.getSecurityGroups.mockResolvedValue(GROUPS)
     api.createSecurityGroup.mockResolvedValue(undefined)
     api.deleteSecurityGroup.mockResolvedValue(undefined)
   })
@@ -323,10 +327,54 @@ describe('SecurityGroupsPanel', () => {
     fireEvent.click(within(ruleRow('https in')).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(screen.getByText('Delete this rule?')).toBeInTheDocument())
+    // The group and the rule are named, not "the cluster"
+    expect(screen.getByTestId('confirm-dialog')).toHaveTextContent('sg-web')
+    expect(screen.getByTestId('confirm-dialog')).toHaveTextContent('#0 IN ACCEPT tcp 443 10.0.0.0/8')
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    const del = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })
+    fireEvent.click(del)
+    fireEvent.click(del)
 
     await waitFor(() => expect(api.deleteSecurityGroupRule).toHaveBeenCalledWith(CONN, 'sg-web', 0))
+    expect(api.deleteSecurityGroupRule).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes nothing when the group rules changed on Proxmox since they were shown, and reads them again', async () => {
+    api.getSecurityGroups.mockResolvedValue([{ group: 'sg-web', rules: [DISABLED_RULE] }, { group: 'sg-db', rules: [] }])
+    const p = renderPanel()
+    expandGroup('sg-web')
+
+    fireEvent.click(within(ruleRow('https in')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.getByText('Delete this rule?')).toBeInTheDocument())
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(p.reload).toHaveBeenCalled())
+    expect(api.deleteSecurityGroupRule).not.toHaveBeenCalled()
+    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('sg-web'), 'warning')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    fireEvent.click(within(ruleRow('https in')).getByRole('switch'))
+    await waitFor(() => expect(api.getSecurityGroups).toHaveBeenCalledTimes(2))
+    expect(api.updateSecurityGroupRule).not.toHaveBeenCalled()
+  })
+
+  it('shows the rules of a zone group read-only: micro-segmentation manages them', () => {
+    renderPanel({ securityGroups: [{ group: 'pcz-web', rules: [{ ...WEB_RULE, comment: '[pc-microseg] web -> web' }] }] })
+    expandGroup('pcz-web')
+
+    expect(screen.getByTestId('sg-locked-pcz-web')).toBeInTheDocument()
+    const row = ruleRow('[pc-microseg] web -> web')
+    expect(within(row).getByRole('switch')).toBeDisabled()
+    expect(within(row).getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect(within(row).getByRole('button', { name: 'Delete' })).toBeDisabled()
+    expect(within(sectionRow('pcz-web')).getByRole('button', { name: 'Add rule' })).toBeDisabled()
+  })
+
+  it('refuses a new group under the zone prefix', () => {
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: /New/ }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'pcz-mine' } })
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
   })
 
   it('confirms in a themed dialog before deleting a whole group, never a native confirm', async () => {
@@ -563,18 +611,15 @@ describe('SecurityGroupsPanel membership without every guest rules (UA44)', () =
     expect(within(sectionRow('sg-web')).getByRole('button', { name: /^Proxmox keeps no member list/ })).toBeInTheDocument()
   })
 
-  it('reads the rules of the one guest a detach needs when they were not read', async () => {
+  it('lists the members of a zone group but leaves attach and detach to the zone tags', async () => {
     microseg.snapshot = { tag_prefix: 'zone-', flows: [], zones: [{ id: 'z1', name: 'web', state: 'observe' }] }
-    api.deleteVMRule.mockResolvedValue(undefined)
-    const loadGuestRules = vi.fn().mockResolvedValue([groupRule('pcz-web', 3)])
-    renderPanel({ securityGroups: ZONE_GROUPS, vmFirewallData: [tagged(7, ['zone-web']), tagged(8, [])], loadGuestRules })
+    renderPanel({ securityGroups: ZONE_GROUPS, vmFirewallData: [tagged(7, ['zone-web']), tagged(8, [])] })
 
     fireEvent.click(within(sectionRow('pcz-web')).getByText('1 VM'))
     await waitFor(() => expect(screen.getByText('Members of pcz-web')).toBeInTheDocument())
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Detach' }))
-
-    await waitFor(() => expect(api.deleteVMRule).toHaveBeenCalledWith(CONN, 'pve1', 'qemu', 7, 3))
-    expect(loadGuestRules).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('members-locked')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Detach' })).toBeDisabled()
+    expect(api.deleteVMRule).not.toHaveBeenCalled()
   })
 
   describe('colours', () => {

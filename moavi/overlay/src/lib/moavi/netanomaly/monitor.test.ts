@@ -3,11 +3,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { prismaTest } from '@/__tests__/setup/prisma-test'
 
-const engine = vi.hoisted(() => ({ pairs: [] as any[], talkers: [] as any[], acks: [] as any[], puts: [] as any[] }))
+const engine = vi.hoisted(() => ({ pairs: [] as any[], talkers: [] as any[], acks: [] as any[], puts: [] as any[], ackDown: false, down: new Set<string>() }))
 vi.mock('@/lib/orchestrator/client', () => ({
   orchestratorFetch: vi.fn(async (path: string, opts?: any) => {
+    if ([...engine.down].some(c => path.includes(`connection_id=${c}`))) throw new Error('engine down')
     if (path.startsWith('/sflow/acks')) {
-      if (opts?.method === 'PUT') { engine.puts.push(opts.body); return {} }
+      if (opts?.method === 'PUT') { if (engine.ackDown) throw new Error('engine down'); engine.puts.push(opts.body); return {} }
       return engine.acks
     }
     if (path.startsWith('/sflow/top-talkers')) return path.includes('window=604800') ? engine.talkers.map(t => ({ ...t, bytes_out: t.bytes_out * 1.01 })) : engine.talkers
@@ -24,14 +25,14 @@ vi.mock('@/lib/moavi/bmc/monitor', () => ({
 vi.mock('@/lib/moavi/mail/smtp', () => ({ sendMail: vi.fn(async (...a: any[]) => { mail.sent.push(a) }) }))
 
 import { prisma } from '@/lib/db/prisma'
-import { ackAlerts, getSettings, listAlerts, runNetAnomalyCheck, saveSettings } from './monitor'
+import { ackAlerts, deleteAlerts, escapeHtml, getSettings, listAlerts, runNetAnomalyCheck, saveSettings } from './monitor'
 
 const MB = 1024 ** 2
 
 beforeEach(async () => {
   await getSettings() // 표를 만들어 두고 비움
   await (prismaTest as any).$executeRawUnsafe(`TRUNCATE moavi_netanomaly_alerts, moavi_netanomaly_settings`)
-  engine.pairs = []; engine.talkers = []; engine.acks = []; engine.puts = []; mail.sent = []
+  engine.pairs = []; engine.talkers = []; engine.acks = []; engine.puts = []; engine.ackDown = false; engine.down = new Set(); mail.sent = []
   vi.spyOn((prisma as any).connection, 'findMany').mockResolvedValue([{ id: 'pve1', name: 'DC1' }])
 })
 afterAll(async () => { await prismaTest.$disconnect() })
@@ -63,12 +64,54 @@ describe('network anomaly monitor', () => {
     await runNetAnomalyCheck()
     const [a] = await listAlerts()
     expect(a.advice?.ko.verdict).toBe('restrict')
-    expect(await ackAlerts([a.id], 'kim')).toBe(1)
+    expect(await ackAlerts([a.id], 'kim')).toEqual({ acked: 1, failed: [] })
     expect(engine.puts[0]).toMatchObject({ id: a.anomalyId, connection_id: 'pve1', days: 7, by: 'kim' })
     expect((await listAlerts())[0]).toMatchObject({ status: 'acked', ackedBy: 'kim' })
     engine.acks = [{ id: a.anomalyId }]
     await runNetAnomalyCheck()
     expect((await listAlerts())[0].status).toBe('resolved')
+  })
+
+  it('an acknowledgement the engine did not store leaves the alert active and is reported', async () => {
+    engine.pairs = [{ src_ip: '198.51.100.7', dst_ip: '10.0.0.5', dst_vmid: 101, bytes: 5 * MB, protocol: 'tcp', dst_port: 3389 }]
+    await runNetAnomalyCheck()
+    const [a] = await listAlerts()
+    engine.ackDown = true
+    expect(await ackAlerts([a.id], 'kim')).toEqual({ acked: 0, failed: [a.id] })
+    expect((await listAlerts())[0]).toMatchObject({ status: 'active', ackedBy: null })
+  })
+
+  it('a connection whose sFlow could not be read keeps its alerts', async () => {
+    engine.pairs = [{ src_ip: '198.51.100.7', dst_ip: '10.0.0.5', dst_vmid: 101, bytes: 5 * MB, protocol: 'tcp', dst_port: 445 }]
+    await runNetAnomalyCheck()
+    engine.down.add('pve1')
+    expect(await runNetAnomalyCheck()).toMatchObject({ checked: 0, resolved: 0 })
+    expect((await listAlerts())[0].status).toBe('active')
+  })
+
+  it('a deleted alert stays hidden and is not mailed again while the anomaly goes on; once it stops, a new one alerts again', async () => {
+    engine.pairs = [{ src_ip: '198.51.100.7', dst_ip: '10.0.0.5', dst_vmid: 101, bytes: 5 * MB, protocol: 'tcp', dst_port: 445 }]
+    await runNetAnomalyCheck()
+    const [a] = await listAlerts()
+    await deleteAlerts([a.id])
+    expect(await listAlerts()).toEqual([])
+    expect(await runNetAnomalyCheck()).toMatchObject({ created: 0 })
+    expect(await listAlerts()).toEqual([])
+    expect(mail.sent).toHaveLength(1)
+    // 이상이 멈추면 감춤도 끝
+    engine.pairs = []
+    await runNetAnomalyCheck()
+    engine.pairs = [{ src_ip: '198.51.100.7', dst_ip: '10.0.0.5', dst_vmid: 101, bytes: 5 * MB, protocol: 'tcp', dst_port: 445 }]
+    expect(await runNetAnomalyCheck()).toMatchObject({ created: 1 })
+    // 기한이 지나면 다시 알림
+    const [b] = await listAlerts()
+    await deleteAlerts([b.id])
+    await (prismaTest as any).$executeRawUnsafe(`UPDATE moavi_netanomaly_alerts SET suppressed_until = now() - interval '1 minute'`)
+    expect(await runNetAnomalyCheck()).toMatchObject({ created: 1 })
+  })
+
+  it('escapes what goes into the mail HTML', () => {
+    expect(escapeHtml('<img src=x onerror="a">&\'')).toBe('&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;')
   })
 
   it('respects the settings: off, minimum level, thresholds', async () => {

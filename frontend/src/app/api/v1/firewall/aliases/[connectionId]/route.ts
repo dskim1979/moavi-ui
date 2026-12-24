@@ -14,6 +14,7 @@ import { orchestratorOrPve } from '@/lib/firewall/withPveFallback'
 import * as pveDirect from '@/lib/firewall/pveDirect'
 import { withAudit } from '@/lib/audit/withAudit'
 import { guardProviderInfra } from '@/lib/firewall/providerInfraGuard'
+import { aliasBodyRefusal, knownObjectWriteError } from '@/lib/firewall/objectBody'
 
 // GET /api/v1/firewall/aliases/[connectionId] - Get all aliases
 async function getHandler(
@@ -62,6 +63,8 @@ async function postHandler(
     if (denied) return denied
 
     const body = await request.json()
+    const invalid = aliasBodyRefusal(body, true)
+    if (invalid) return invalid
 
     const orchestrator = getOrchestratorClient()
     const created = await orchestratorOrPve(
@@ -73,6 +76,8 @@ async function postHandler(
     return NextResponse.json(created, { status: 201 })
   } catch (error: any) {
     console.error('Error creating alias:', error)
+    const known = knownObjectWriteError(error)
+    if (known) return known
     
 return NextResponse.json(
       { error: error.message || 'Failed to create alias' },

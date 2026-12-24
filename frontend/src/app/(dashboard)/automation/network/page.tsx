@@ -260,7 +260,7 @@ export default function NetworkAutomationPage() {
 
   return (
     <ProviderTenantGuard>
-    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName="Microsegmentation / Firewall">
+    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>
       <Box sx={{ minHeight: 'calc(100vh - 130px)', display: 'flex', flexDirection: 'column' }}>
 
         {!selectedConnection && !waitingForVm && (

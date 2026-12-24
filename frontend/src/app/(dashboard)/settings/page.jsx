@@ -43,6 +43,7 @@ import {
 import { DataGrid } from '@mui/x-data-grid'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
+import { useToast } from '@/contexts/ToastContext'
 import { useLicense, Features } from '@/contexts/LicenseContext'
 import { isSettingsTabVisible } from '@/lib/settings/tabGating'
 import { useRBAC } from '@/contexts/RBACContext'
@@ -412,6 +413,7 @@ function BridgeTypes({ connection }) {
 
 function ConnectionsTab() {
   const t = useTranslations()
+  const toast = useToast()
   const theme = useTheme()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -509,9 +511,14 @@ function ConnectionsTab() {
   const handleDetectCeph = async (connId) => {
     setDetectingCephId(connId)
     try {
-      await fetch(`/api/v1/connections/${connId}/detect-ceph`, { method: 'POST' })
+      const res = await fetch(`/api/v1/connections/${connId}/detect-ceph`, { method: 'POST' })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(res.status === 404 ? t('settings.detectCephNotFound') : j?.error || `HTTP ${res.status}`)
+      toast.success(j?.data?.hasCeph ? t('settings.detectCephFound') : t('settings.detectCephNone'))
       await loadPveConnections()
-    } catch { /* ignore */ }
+    } catch (e) {
+      toast.error(t('settings.detectCephFailed', { error: e?.message || String(e) }))
+    }
     setDetectingCephId(null)
   }
 
@@ -686,11 +693,12 @@ function ConnectionsTab() {
   const [deleteConnectionConflict, setDeleteConnectionConflict] = useState(null)
   const [deleteConnectionError, setDeleteConnectionError] = useState(null)
 
-  const deleteConnection = (id, type) => {
-    const typeName = type === 'pbs' ? 'PBS' : type === 'vmware' ? 'VMware ESXi' : type === 'xcpng' ? 'Citrix XenServer' : type === 'nutanix' ? 'Nutanix' : type === 'hyperv' ? 'Hyper-V' : 'PVE'
+  // row: the grid row, so the confirmation names the connection (and tells vCenter from ESXi)
+  const deleteConnection = (id, type, row) => {
+    const typeName = type === 'pbs' ? 'PBS' : type === 'vmware' ? (row?.subType === 'vcenter' ? 'VMware vCenter' : 'VMware ESXi') : type === 'xcpng' ? 'Citrix XenServer' : type === 'nutanix' ? 'Nutanix' : type === 'hyperv' ? 'Hyper-V' : 'PVE'
     setDeleteConnectionConflict(null)
     setDeleteConnectionError(null)
-    setDeleteConnectionDialog({ id, type, typeName })
+    setDeleteConnectionDialog({ id, type, typeName, name: row?.name || '' })
   }
 
   const confirmDeleteConnection = async () => {
@@ -1064,7 +1072,7 @@ function ConnectionsTab() {
               </IconButton>
             </Tooltip>
             <Tooltip title={t('common.delete')}>
-              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'pve')}>
+              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'pve', params.row)}>
                 <i className='ri-delete-bin-6-line' style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -1166,7 +1174,7 @@ function ConnectionsTab() {
               </IconButton>
             </Tooltip>
             <Tooltip title={t('common.delete')}>
-              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'pbs')}>
+              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'pbs', params.row)}>
                 <i className='ri-delete-bin-6-line' style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -1242,7 +1250,7 @@ function ConnectionsTab() {
               </IconButton>
             </Tooltip>
             <Tooltip title={t('common.delete')}>
-              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'vmware')}>
+              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'vmware', params.row)}>
                 <i className='ri-delete-bin-6-line' style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -1352,7 +1360,7 @@ function ConnectionsTab() {
               </IconButton>
             </Tooltip>
             <Tooltip title={t('common.delete')}>
-              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'xcpng')}>
+              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'xcpng', params.row)}>
                 <i className='ri-delete-bin-6-line' style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -1414,7 +1422,7 @@ function ConnectionsTab() {
               </IconButton>
             </Tooltip>
             <Tooltip title={t('common.delete')}>
-              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'nutanix')}>
+              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'nutanix', params.row)}>
                 <i className='ri-delete-bin-6-line' style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -1476,7 +1484,7 @@ function ConnectionsTab() {
               </IconButton>
             </Tooltip>
             <Tooltip title={t('common.delete')}>
-              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'hyperv')}>
+              <IconButton size='small' color='error' onClick={() => deleteConnection(params.row.id, 'hyperv', params.row)}>
                 <i className='ri-delete-bin-6-line' style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -1879,6 +1887,7 @@ function ConnectionsTab() {
         open={!!deleteConnectionDialog}
         connectionId={deleteConnectionDialog?.id || null}
         typeName={deleteConnectionDialog?.typeName || ''}
+        name={deleteConnectionDialog?.name || ''}
         deleting={deletingConnection}
         conflict={deleteConnectionConflict}
         error={deleteConnectionError}

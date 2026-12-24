@@ -23,6 +23,10 @@ describe('hasDeepLinkSelection', () => {
     expect(hasDeepLinkSelection(params('selectType=ext&selectId=vc1&openBatch=b1'))).toBe(true)
   })
 
+  it('sees a storage deep-link (the [View] button of Storage overview)', () => {
+    expect(hasDeepLinkSelection(params('selectType=storage&selectId=conn1%3Alocal%3Apve1'))).toBe(true)
+  })
+
   it('sees nothing on a plain inventory URL', () => {
     expect(hasDeepLinkSelection(params(''))).toBe(false)
   })

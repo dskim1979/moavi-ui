@@ -55,6 +55,13 @@ export async function POST(req: Request) {
   if (op === 'fetch') {
     if (r.used_at) return no('이미 쓴 등록 코드입니다 — 주 서버 화면에서 새 코드를 만드세요', 410)
     if (r.expired || !r.blob || Number(r.fails) >= 5) return no('등록 코드가 만료되었습니다 — 주 서버 화면에서 새 코드를 만드세요', 410)
+    // 버전이 다르면 대기 서버가 묶음을 받아도 쓰지 못함 → 코드를 쓰기 전에 거절 (같은 코드로 업그레이드 뒤 다시 할 수 있게)
+    //  (version 을 보내지 않는 예전 도구는 예전처럼 대기 서버가 비교)
+    if (typeof body.version === 'string' && r.version && body.version !== String(r.version)) {
+      const v = body.version.replace(/[^0-9A-Za-z.+-]/g, '').slice(0, 32)
+      await note(ip, '등록 코드 거절', false, { op, reason: 'version', expected: r.version, got: v }, 'MOAVI 버전이 다름')
+      return no(`주 서버(${r.version})와 이 서버(${v || '알 수 없음'})의 MOAVI 버전이 다릅니다 — 같은 버전으로 설치(업그레이드)한 뒤 같은 코드로 다시 하세요 (코드는 아직 쓰지 않았습니다)`, 409)
+    }
     // 한 번만: 같은 행을 동시에 두 번 받지 못하게 used_at 이 비어 있을 때만 바꾸고 묶음을 지움
     const got: any[] = await db.$queryRawUnsafe(
       `UPDATE moavi_ha_enroll e SET used_at = now(), blob = '', progress = '묶음을 내줌 — 대기 서버 구성 중' , progress_at = now()

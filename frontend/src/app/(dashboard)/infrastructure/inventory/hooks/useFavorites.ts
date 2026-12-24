@@ -14,9 +14,11 @@ interface ToggleFavoriteVm {
 interface UseFavoritesParams {
   propFavorites?: Set<string>
   propToggleFavorite?: (vm: { connId: string; node: string; type: string; vmid: string | number; name?: string }) => void
+  /** Told when adding (`adding`) or removing the favorite `name` failed, so the screen can say so. */
+  onToggleError?: (adding: boolean, name: string) => void
 }
 
-export function useFavorites({ propFavorites, propToggleFavorite }: UseFavoritesParams) {
+export function useFavorites({ propFavorites, propToggleFavorite, onToggleError }: UseFavoritesParams) {
   // Favoris : utiliser les props si fournies, sinon état local
   const [localFavorites, setLocalFavorites] = useState<Set<string>>(new Set())
   const favorites = propFavorites ?? localFavorites
@@ -53,6 +55,8 @@ return
     const vmKey = `${vm.connId}:${vm.node}:${vm.type}:${vmidStr}`
     const isFav = favorites.has(vmKey)
 
+    const label = vm.name || `VM ${vmidStr}`
+
     const doToggle = async () => {
       try {
         if (isFav) {
@@ -66,6 +70,8 @@ return
 
 return next
             })
+          } else {
+            onToggleError?.(false, label)
           }
         } else {
           const res = await fetch('/api/v1/favorites', {
@@ -82,15 +88,18 @@ return next
 
           if (res.ok) {
             setLocalFavorites(prev => new Set(prev).add(vmKey))
+          } else {
+            onToggleError?.(true, label)
           }
         }
       } catch (e) {
         console.error('Error toggling favorite:', e)
+        onToggleError?.(!isFav, label)
       }
     }
 
     void doToggle()
-  }, [favorites, propToggleFavorite])
+  }, [favorites, propToggleFavorite, onToggleError])
 
   // Charger les favoris au mount (seulement si pas de prop favorites)
   useEffect(() => {

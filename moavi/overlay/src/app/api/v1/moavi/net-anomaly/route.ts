@@ -1,7 +1,7 @@
 // MOAVI 네트워크 보안 > 이상 탐지 — 기준·알림 설정과 알림 (서버가 5분마다 판정: lib/moavi/netanomaly/monitor.ts)
 //  GET              : { settings, alerts, licensed }  (연결 보기 권한)
 //  PUT  settings    : 탐지 기준 · 알림(켜기 · 기간 · 단계 · 메일)  (자동화 관리 권한)
-//  POST { action }  : ack(확인 = 엔진에 7일 '정상으로 표시') · delete(목록에서 지움) · check(지금 판정)
+//  POST { action }  : ack(확인 = 엔진에 7일 '정상으로 표시', 엔진에 못 쓰면 502 ENGINE_ACK_FAILED) · delete(목록에서 감추고 24시간 다시 알리지 않음) · check(지금 판정)
 //  sFlow 는 테넌트를 모름 — 기존 sFlow 화면처럼 공급자(프로바이더) 테넌트만
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/net-anomaly/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -65,8 +65,15 @@ async function handlePost(req: Request) {
     auditResource(action as any, 'firewall', 'net_anomaly', ids.join(',').slice(0, 200) || 'check', 'network anomaly alerts', details).catch(() => {})
   switch (body.action) {
     case 'ack': {
-      const acked = await ackAlerts(ids, await who())
-      await record('update', { what: 'acknowledge (marked normal for 7 days)', alerts: ids, acked })
+      const { acked, failed } = await ackAlerts(ids, await who())
+      await record('update', { what: 'acknowledge (marked normal for 7 days)', alerts: ids, acked, failed })
+      // 엔진에 쓰지 못한 알림은 확인으로 바꾸지 않았음: 화면이 알 수 있게 오류로 알림
+      if (failed.length) {
+        return NextResponse.json({
+          error: `엔진에 '정상으로 표시'를 저장하지 못해 알림 ${failed.length}건을 확인 처리하지 않았습니다. 엔진 상태를 확인한 뒤 다시 시도하세요.`,
+          code: 'ENGINE_ACK_FAILED', data: { acked, failed },
+        }, { status: 502 })
+      }
       return NextResponse.json({ data: { acked } })
     }
     case 'delete': await deleteAlerts(ids); await record('delete', { what: 'remove from the alert list', alerts: ids }); return NextResponse.json({ data: { ok: true } })

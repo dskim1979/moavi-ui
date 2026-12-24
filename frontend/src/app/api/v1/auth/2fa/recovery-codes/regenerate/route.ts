@@ -28,7 +28,7 @@ async function handlePost(req: Request) {
     return NextResponse.json({ error: "2FA is not enabled" }, { status: 400 })
   }
 
-  const reauthOk = await verifyReauthCredentials(session.user.id, user.password, body)
+  const reauthOk = await verifyReauthCredentials(session.user.id, user.password, body, "2fa_recovery_regenerate")
   if (!reauthOk) {
     return NextResponse.json({ error: "Re-authentication failed" }, { status: 401 })
   }

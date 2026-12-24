@@ -22,6 +22,19 @@ function pageLimit(raw: string | null): number {
   return Math.min(n, MAX_LIMIT)
 }
 
+// MOAVI: 화면이 작업 이름(한국어 등)으로 찾은 작업 코드 목록 — "a,b,c". 코드 모양만 받고 개수를 제한
+const ACTION_CODE = /^[A-Za-z0-9_.:-]{1,64}$/
+function actionCodesParam(raw: string | null): string[] | undefined {
+  if (!raw) return undefined
+  const codes = Array.from(new Set(raw.split(",").map(s => s.trim()).filter(s => ACTION_CODE.test(s)))).slice(0, 300)
+  return codes.length ? codes : undefined
+}
+
+// MOAVI: 기간이 날짜로 읽히지 않으면 500 이 아니라 400 (코드 E_AUDIT_DATE)
+function badDate(raw: string | null): boolean {
+  return !!raw && Number.isNaN(new Date(raw).getTime())
+}
+
 function pageOffset(raw: string | null): number {
   const n = Number.parseInt(raw ?? "", 10)
 
@@ -36,6 +49,9 @@ export async function GET(req: Request) {
     if (denied) return denied
 
     const { searchParams } = new URL(req.url)
+    if (badDate(searchParams.get("startDate")) || badDate(searchParams.get("endDate"))) {
+      return NextResponse.json({ error: "Invalid date", code: "E_AUDIT_DATE" }, { status: 400 })
+    }
     const tenantId = await getCurrentTenantId()
 
     const options = {
@@ -56,6 +72,8 @@ export async function GET(req: Request) {
       ipText: textParam(searchParams.get("ip"), 64),
       actionText: textParam(searchParams.get("actionText")),
       resourceText: textParam(searchParams.get("resource")),
+      actionCodes: actionCodesParam(searchParams.get("actionCodes")),
+      searchActions: actionCodesParam(searchParams.get("searchActions")),
       match: searchParams.get("match") === "any" ? ("any" as const) : undefined,
       sort: textParam(searchParams.get("sort"), 40),
       order: searchParams.get("order") === "asc" ? "asc" : undefined,

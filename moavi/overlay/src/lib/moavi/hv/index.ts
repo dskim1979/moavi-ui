@@ -35,3 +35,19 @@ export const hvQuickOf = (conn: HvConnRow, waitMs: number) => store.quick(conn.i
 
 /** 작업 뒤 — 다음 조회 때 새로 읽게 */
 export const forgetHvMonitor = (connId: string) => store.forget(connId)
+
+/**
+ * 권한 확인용 자원 id — "<연결 id>:<VM id>" (감사 기록과 같은 모양)
+ *  연결 범위 권한(연결 id)은 이 id 를 덮고, 다른 연결에만 받은 권한은 덮지 못함
+ */
+export const hvVmResourceId = (connId: string, vmId: string) => `${connId}:${vmId}`
+
+/** 감사 기록용 VM 이름 — 서버가 읽어 둔 현황에서 (못 읽으면 VM id). 느린 관리 서버를 오래 기다리지 않음 */
+export async function hvVmNameOf(conn: HvConnRow, vmId: string, waitMs = 1500): Promise<string> {
+  try {
+    const r = await hvQuickOf(conn, waitMs)
+    return r.value?.vms.find(v => v.mor === vmId)?.name || vmId
+  } catch {
+    return vmId
+  }
+}

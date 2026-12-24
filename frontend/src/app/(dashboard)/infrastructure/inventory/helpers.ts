@@ -1094,7 +1094,7 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       nodesJson = await nodesR.json()
       nodes = asArray<any>(safeJson(nodesJson))
     } catch {
-      throw new Error('Failed to load cluster data — please retry')
+      throw new Error(mt('Failed to load cluster data — please retry'))
     }
     const connectedNode = nodesJson?.connectedNode || null
     try {
@@ -1225,11 +1225,11 @@ export async function fetchDetails(sel: InventorySelection, signal?: AbortSignal
       nodes = asArray<any>(safeJson(await nodesR!.json()))
     } catch {
       if (signal?.aborted) throw signal.reason ?? new Error('aborted')
-      throw new Error('Failed to load node data — please retry')
+      throw new Error(mt('Failed to load node data — please retry'))
     }
     const n = nodes.find((x: any) => String(x.node) === String(node))
 
-    if (!n) throw new Error('Node not found')
+    if (!n) throw new Error(mt('Node not found'))
 
     const isCluster = nodes.length > 1
     const isOnline = n.status === 'online'
@@ -1465,7 +1465,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
     try {
       nodes = asArray<any>(safeJson(await nodesR.json()))
     } catch {
-      throw new Error('Failed to load VM data — please retry')
+      throw new Error(mt('Failed to load VM data — please retry'))
     }
 
     // Locate the VM in /cluster/resources. After an intra-cluster qmigrate

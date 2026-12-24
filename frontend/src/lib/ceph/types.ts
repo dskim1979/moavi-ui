@@ -162,6 +162,9 @@ export interface CephInventory {
       bytesUsedFormatted: string
       maxAvailFormatted: string
       percentUsed: number
+      /** Autoscaler target of the pool from PVE's pool list (target_size bytes / target_size_ratio); null or absent: none. */
+      targetSize?: number | null
+      targetSizeRatio?: number | null
       /** Quotas of the pool, when the route reports them (0 or absent: none). PVE's pool list does not carry them today. */
       quotaBytes?: number
       quotaObjects?: number

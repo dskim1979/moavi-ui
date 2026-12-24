@@ -1,13 +1,13 @@
 'use client'
 
 import { paletteAlpha } from './paletteAlpha'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
   Box, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions,
   IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, Typography, useTheme, alpha
+  TableHead, TableRow, TextField, Tooltip, Typography, useTheme, alpha
 } from '@mui/material'
 
 import * as firewallAPI from '@/lib/api/firewall'
@@ -19,6 +19,8 @@ import FirewallLoadAlert from './FirewallLoadAlert'
 import { WriteTip, useMicrosegWrite } from './microseg/microsegAccess'
 import MicrosegConfirmDialog from './microseg/MicrosegConfirmDialog'
 import { objectChipSx, objectColour, objectDotSx } from './microseg/objectColour'
+import { ZONE_GROUP_PREFIX } from './rules/shared/groupMembership'
+import { OBJECT_NAME_RE, validAliasCidr, validIpsetEntry } from '@/lib/firewall/objectValidate'
 
 interface ObjectsTabProps {
   aliases: firewallAPI.Alias[]
@@ -65,32 +67,62 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
 
   const totalIPSetEntries = ipsets.reduce((acc, s) => acc + (s.members?.length || 0), 0)
 
-  // ── Alias handlers ──
-  const handleCreateAlias = async () => {
+  // The zone objects (pcz-*) are the micro-segmentation engine's: read-only here, as in the Firewalling table.
+  const isZoneObject = (name: string) => name.toLowerCase().startsWith(ZONE_GROUP_PREFIX)
+  const zoneLock = t('networkPage.zoneObjectLocked')
+  const lockTip = (name: string) => (isZoneObject(name) ? { allowed: false, hint: zoneLock } : {})
+  const objectWritable = (name: string) => writable && !isZoneObject(name)
+  const lockChip = (name: string) => isZoneObject(name) && (
+    <Tooltip title={zoneLock}>
+      <Chip size="small" variant="outlined" data-testid={`object-locked-${name}`} icon={<i className="ri-lock-line" style={{ fontSize: 12 }} />} label={t('networkPage.zoneObjectChip')} sx={{ height: 20, fontSize: 10 }} />
+    </Tooltip>
+  )
+
+  // One write at a time: the dialogs' buttons wait for it (a second click would send it twice).
+  const [busy, setBusyState] = useState(false)
+  // The ref stops a second click that lands before the buttons re-render disabled.
+  const busyRef = useRef(false)
+  const setBusy = (on: boolean) => { busyRef.current = on; setBusyState(on) }
+  /** Runs a write; a failure is said in Korean first, with what the server answered after it. */
+  const runWrite = async (write: () => Promise<void>, done: () => void) => {
+    if (busyRef.current) return
+    setBusy(true)
     try {
-      await firewallAPI.createAlias(selectedConnection, newAlias)
-      showToast(t('networkPage.aliasCreated'), 'success')
-      setAliasDialogOpen(false)
-      setNewAlias({ name: '', cidr: '', comment: '' })
+      await write()
+      done()
       reload()
     } catch (err: any) {
-      showToast(err.message || t('networkPage.creationError'), 'error')
+      showToast(t('networkPage.objectWriteFailed', { reason: err?.message || t('networkPage.error') }), 'error')
+    } finally {
+      setBusy(false)
     }
   }
 
+  // What the forms refuse before sending (the server refuses it too, with a 400)
+  const nameError = (name: string) => (!name ? undefined : isZoneObject(name) ? t('networkPage.zoneNameReserved') : !OBJECT_NAME_RE.test(name) ? t('networkPage.objectNameInvalid') : undefined)
+  const cidrError = (cidr: string) => (cidr && !validAliasCidr(cidr) ? t('networkPage.objectCidrInvalid') : undefined)
+  const entryError = (cidr: string) => (cidr && !validIpsetEntry(cidr) ? t('networkPage.objectEntryInvalid') : undefined)
+
+  // ── Alias handlers ──
+  const handleCreateAlias = () => runWrite(
+    () => firewallAPI.createAlias(selectedConnection, newAlias),
+    () => {
+      showToast(t('networkPage.aliasCreated'), 'success')
+      setAliasDialogOpen(false)
+      setNewAlias({ name: '', cidr: '', comment: '' })
+    },
+  )
+
   const handleUpdateAlias = async () => {
     if (!editingAlias) return
-    try {
-      await firewallAPI.updateAlias(selectedConnection, editingAlias.name, {
-        cidr: editingAlias.cidr,
-        comment: editingAlias.comment || ''
-      })
-      showToast(t('networkPage.aliasUpdated'), 'success')
-      setEditingAlias(null)
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
+    const { name, cidr, comment } = editingAlias
+    await runWrite(
+      () => firewallAPI.updateAlias(selectedConnection, name, { cidr, comment: comment || '' }),
+      () => {
+        showToast(t('networkPage.aliasUpdated'), 'success')
+        setEditingAlias(null)
+      },
+    )
   }
 
   const confirmDelete = async () => {
@@ -104,48 +136,45 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       setToDelete(null)
       reload()
     } catch (err: any) {
-      setDeleteError(err?.message || t('networkPage.error'))
+      setDeleteError(t('networkPage.objectWriteFailed', { reason: err?.message || t('networkPage.error') }))
     } finally {
       setDeleting(false)
     }
   }
 
   // ── IP Set handlers ──
-  const handleCreateIPSet = async () => {
-    try {
-      await firewallAPI.createIPSet(selectedConnection, newIPSet)
+  const handleCreateIPSet = () => runWrite(
+    () => firewallAPI.createIPSet(selectedConnection, newIPSet),
+    () => {
       showToast(t('networkPage.ipSetCreated'), 'success')
       setIPSetDialogOpen(false)
       setNewIPSet({ name: '', comment: '' })
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
-  }
+    },
+  )
 
   const handleUpdateIPSet = async () => {
     if (!editingIPSet) return
-    try {
-      await firewallAPI.updateIPSetComment(selectedConnection, editingIPSet.name, editingIPSet.comment)
-      showToast(t('networkPage.ipSetUpdated'), 'success')
-      setEditingIPSet(null)
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
+    const { name, comment } = editingIPSet
+    await runWrite(
+      () => firewallAPI.updateIPSetComment(selectedConnection, name, comment),
+      () => {
+        showToast(t('networkPage.ipSetUpdated'), 'success')
+        setEditingIPSet(null)
+      },
+    )
   }
 
   const handleAddIPSetEntry = async () => {
-    if (!ipsetEntryDialog.ipsetName) return
-    try {
-      await firewallAPI.addIPSetEntry(selectedConnection, ipsetEntryDialog.ipsetName, newIPSetEntry)
-      showToast(t('networkPage.entryAdded'), 'success')
-      setIPSetEntryDialog({ open: false, ipsetName: '' })
-      setNewIPSetEntry({ cidr: '', comment: '' })
-      reload()
-    } catch (err: any) {
-      showToast(err.message || t('networkPage.error'), 'error')
-    }
+    const ipsetName = ipsetEntryDialog.ipsetName
+    if (!ipsetName) return
+    await runWrite(
+      () => firewallAPI.addIPSetEntry(selectedConnection, ipsetName, { ...newIPSetEntry, cidr: newIPSetEntry.cidr.trim() }),
+      () => {
+        showToast(t('networkPage.entryAdded'), 'success')
+        setIPSetEntryDialog({ open: false, ipsetName: '' })
+        setNewIPSetEntry({ cidr: '', comment: '' })
+      },
+    )
   }
 
   return (
@@ -187,18 +216,19 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                       data-testid={`alias-chip-${alias.name}`}
                       sx={objectChipSx(objectColour(alias.name, zones), theme)}
                     />
+                    {lockChip(alias.name)}
                   </TableCell>
                   <TableCell><span style={{ fontSize: 13 }}>{alias.cidr}</span></TableCell>
                   <TableCell sx={{ color: 'text.secondary', fontSize: 13 }}>{alias.comment || '-'}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', gap: 0.5 }}>
-                      <WriteTip title={t('networkPage.edit')}>
-                        <IconButton size="small" aria-label={t('networkPage.edit')} disabled={!writable} onClick={() => setEditingAlias({ ...alias })}>
+                      <WriteTip title={t('networkPage.edit')} {...lockTip(alias.name)}>
+                        <IconButton size="small" aria-label={t('networkPage.edit')} disabled={!objectWritable(alias.name)} onClick={() => setEditingAlias({ ...alias })}>
                           <i className="ri-edit-line" style={{ fontSize: 16 }} />
                         </IconButton>
                       </WriteTip>
-                      <WriteTip title={t('networkPage.delete')}>
-                        <IconButton size="small" aria-label={t('networkPage.delete')} color="error" disabled={!writable} onClick={() => askDelete('alias', alias.name)}>
+                      <WriteTip title={t('networkPage.delete')} {...lockTip(alias.name)}>
+                        <IconButton size="small" aria-label={t('networkPage.delete')} color="error" disabled={!objectWritable(alias.name)} onClick={() => askDelete('alias', alias.name)}>
                           <i className="ri-delete-bin-line" style={{ fontSize: 16 }} />
                         </IconButton>
                       </WriteTip>
@@ -246,23 +276,24 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <Box component="span" data-testid={`ipset-dot-${ipset.name}`} sx={objectDotSx(colour)} />
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{ipset.name}</span>
+                      {lockChip(ipset.name)}
                     </Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 12, display: 'block' }}>{ipset.comment || t('networkPage.noDescription')}</Typography>
                   </Box>
                   <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                     <Chip label={`${ipset.members?.length || 0} ${t('networkPage.entries')}`} size="small" />
-                    <WriteTip>
-                      <Button size="small" startIcon={<i className="ri-add-line" />} disabled={!writable} onClick={() => setIPSetEntryDialog({ open: true, ipsetName: ipset.name })}>
+                    <WriteTip {...lockTip(ipset.name)}>
+                      <Button size="small" startIcon={<i className="ri-add-line" />} disabled={!objectWritable(ipset.name)} onClick={() => setIPSetEntryDialog({ open: true, ipsetName: ipset.name })}>
                         {t('networkPage.add')}
                       </Button>
                     </WriteTip>
-                    <WriteTip title={t('networkPage.edit')}>
-                      <IconButton size="small" aria-label={t('networkPage.edit')} disabled={!writable} onClick={() => setEditingIPSet({ name: ipset.name, comment: ipset.comment || '' })}>
+                    <WriteTip title={t('networkPage.edit')} {...lockTip(ipset.name)}>
+                      <IconButton size="small" aria-label={t('networkPage.edit')} disabled={!objectWritable(ipset.name)} onClick={() => setEditingIPSet({ name: ipset.name, comment: ipset.comment || '' })}>
                         <i className="ri-edit-line" />
                       </IconButton>
                     </WriteTip>
-                    <WriteTip title={t('networkPage.delete')}>
-                      <IconButton size="small" aria-label={t('networkPage.delete')} color="error" disabled={!writable} onClick={() => askDelete('ipset', ipset.name)}>
+                    <WriteTip title={t('networkPage.delete')} {...lockTip(ipset.name)}>
+                      <IconButton size="small" aria-label={t('networkPage.delete')} color="error" disabled={!objectWritable(ipset.name)} onClick={() => askDelete('ipset', ipset.name)}>
                         <i className="ri-delete-bin-line" />
                       </IconButton>
                     </WriteTip>
@@ -277,7 +308,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                           label={<span style={{ fontSize: 12 }}>{member.cidr}</span>}
                           size="small"
                           variant="outlined"
-                          onDelete={writable ? () => askDelete('ipsetEntry', ipset.name, member.cidr) : undefined}
+                          onDelete={objectWritable(ipset.name) ? () => askDelete('ipsetEntry', ipset.name, member.cidr) : undefined}
                           data-testid={`ipset-entry-${ipset.name}`}
                           sx={objectChipSx(colour, theme)}
                         />
@@ -321,14 +352,16 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         <DialogTitle>{t('networkPage.createAliasTitle')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
-            <TextField label={t('common.name')} value={newAlias.name} onChange={(e) => setNewAlias({ ...newAlias, name: e.target.value })} placeholder="net-mgmt" fullWidth size="small" />
-            <TextField label={t('firewall.cidr')} value={newAlias.cidr} onChange={(e) => setNewAlias({ ...newAlias, cidr: e.target.value })} placeholder="10.99.99.0/24" fullWidth size="small" />
+            <TextField label={t('common.name')} value={newAlias.name} onChange={(e) => setNewAlias({ ...newAlias, name: e.target.value })} placeholder="net-mgmt" fullWidth size="small"
+              error={!!nameError(newAlias.name)} helperText={nameError(newAlias.name)} />
+            <TextField label={t('firewall.cidr')} value={newAlias.cidr} onChange={(e) => setNewAlias({ ...newAlias, cidr: e.target.value })} placeholder="10.99.99.0/24" fullWidth size="small"
+              error={!!cidrError(newAlias.cidr)} helperText={cidrError(newAlias.cidr)} />
             <TextField label={t('common.description')} value={newAlias.comment} onChange={(e) => setNewAlias({ ...newAlias, comment: e.target.value })} fullWidth size="small" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAliasDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleCreateAlias} disabled={!newAlias.name || !newAlias.cidr}>{t('networkPage.createButton')}</Button>
+          <Button variant="contained" onClick={() => { void handleCreateAlias() }} disabled={busy || !newAlias.name || !newAlias.cidr || !!nameError(newAlias.name) || !!cidrError(newAlias.cidr)}>{t('networkPage.createButton')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -338,13 +371,14 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
             <TextField label={t('common.name')} value={editingAlias?.name || ''} disabled fullWidth size="small" />
-            <TextField label={t('firewall.cidr')} value={editingAlias?.cidr || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, cidr: e.target.value } : null)} fullWidth size="small" />
+            <TextField label={t('firewall.cidr')} value={editingAlias?.cidr || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, cidr: e.target.value } : null)} fullWidth size="small"
+              error={!!cidrError(editingAlias?.cidr || '')} helperText={cidrError(editingAlias?.cidr || '')} />
             <TextField label={t('common.description')} value={editingAlias?.comment || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, comment: e.target.value } : null)} fullWidth size="small" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setEditingAlias(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleUpdateAlias}>{t('common.save')}</Button>
+          <Button variant="contained" onClick={() => { void handleUpdateAlias() }} disabled={busy || !editingAlias?.cidr || !!cidrError(editingAlias?.cidr || '')}>{t('common.save')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -353,13 +387,14 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         <DialogTitle>{t('networkPage.createIpSetTitle')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
-            <TextField label={t('common.name')} value={newIPSet.name} onChange={(e) => setNewIPSet({ ...newIPSet, name: e.target.value })} placeholder="trusted-hosts" fullWidth size="small" />
+            <TextField label={t('common.name')} value={newIPSet.name} onChange={(e) => setNewIPSet({ ...newIPSet, name: e.target.value })} placeholder="trusted-hosts" fullWidth size="small"
+              error={!!nameError(newIPSet.name)} helperText={nameError(newIPSet.name)} />
             <TextField label={t('common.description')} value={newIPSet.comment} onChange={(e) => setNewIPSet({ ...newIPSet, comment: e.target.value })} fullWidth size="small" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setIPSetDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleCreateIPSet} disabled={!newIPSet.name}>{t('networkPage.createButton')}</Button>
+          <Button variant="contained" onClick={() => { void handleCreateIPSet() }} disabled={busy || !newIPSet.name || !!nameError(newIPSet.name)}>{t('networkPage.createButton')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -374,7 +409,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setEditingIPSet(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleUpdateIPSet}>{t('common.save')}</Button>
+          <Button variant="contained" onClick={() => { void handleUpdateIPSet() }} disabled={busy}>{t('common.save')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -383,13 +418,14 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         <DialogTitle>{t('networkPage.addToTitle', { name: ipsetEntryDialog.ipsetName })}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
-            <TextField label={t('firewall.cidr')} value={newIPSetEntry.cidr} onChange={(e) => setNewIPSetEntry({ ...newIPSetEntry, cidr: e.target.value })} placeholder="10.0.0.0/24" fullWidth size="small" />
+            <TextField label={t('firewall.cidr')} value={newIPSetEntry.cidr} onChange={(e) => setNewIPSetEntry({ ...newIPSetEntry, cidr: e.target.value })} placeholder="10.0.0.0/24" fullWidth size="small"
+              error={!!entryError(newIPSetEntry.cidr)} helperText={entryError(newIPSetEntry.cidr)} />
             <TextField label={t('networkPage.comment')} value={newIPSetEntry.comment} onChange={(e) => setNewIPSetEntry({ ...newIPSetEntry, comment: e.target.value })} fullWidth size="small" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setIPSetEntryDialog({ open: false, ipsetName: '' })}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleAddIPSetEntry} disabled={!newIPSetEntry.cidr}>{t('networkPage.add')}</Button>
+          <Button variant="contained" onClick={() => { void handleAddIPSetEntry() }} disabled={busy || !newIPSetEntry.cidr || !!entryError(newIPSetEntry.cidr)}>{t('networkPage.add')}</Button>
         </DialogActions>
       </Dialog>
     </Box>

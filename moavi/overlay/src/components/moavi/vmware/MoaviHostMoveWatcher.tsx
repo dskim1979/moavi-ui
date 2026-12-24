@@ -75,7 +75,7 @@ export default function MoaviHostMoveWatcher() {
           }
           const error = s.status === 'gone' ? (ko ? '연결을 찾지 못해 결과를 확인하지 못했습니다' : 'The connection is gone; the result could not be checked')
             : s.status === 'unreadable' ? (ko ? '결과를 확인할 수 없음 — 권한이 없거나 요청이 올바르지 않습니다. vCenter 에서 확인하세요.' : 'Result unknown — no permission or the request is not valid. Check it in vCenter.')
-            : s.error || (ko ? '이동에 실패했습니다' : 'The move failed')
+            : ('error' in s && s.error) || (ko ? '이동에 실패했습니다' : 'The move failed')
           updateTask(t.id, { status: 'error', error, finishedAt: Date.now() })
           toastRef.current.error(`${t.label}: ${error}`, 8000)
         })

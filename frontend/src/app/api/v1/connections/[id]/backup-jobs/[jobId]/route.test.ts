@@ -122,6 +122,8 @@ describe('POST /api/v1/connections/[id]/backup-jobs/[jobId]?action=run', () => {
     expect(status).toBe(400)
     expect(vzdumpCalls).toHaveLength(0)
     expect(body.error).toMatch(/not on an online node/i)
+    expect(body.code).toBe('guests_not_on_online_node')
+    expect(body.unresolved).toEqual([999])
   })
 
   it('honours a pinned node without a resource lookup', async () => {

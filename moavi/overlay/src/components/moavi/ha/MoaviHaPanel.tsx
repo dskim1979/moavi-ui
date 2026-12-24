@@ -38,7 +38,8 @@ const TXT = {
     protected: '보호 중', degraded: '대기 서버 없음', stale: '상태 갱신 안 됨', notConfigured: '구성되지 않음',
     vip: '가상 IP', holds: (n: string) => `${n} 이(가) 보유`, notHeld: '보유 안 함', lag: 'DB 복제 지연', lagOk: '동기화됨', witness: '증인', witnessOk: '응답', witnessNo: '응답 없음', none: '없음',
     lastSwitch: '마지막 전환', primary: '주 서버', standby: '대기 서버', active: '활성', waiting: '대기', apps: '화면·엔진·PDF', appsOn: '실행', appsOff: '꺼짐',
-    dbPrimary: 'PostgreSQL 주(쓰기)', dbReplica: 'PostgreSQL 복제본(읽기)', noStandby: '복제받는 대기 서버가 없습니다 — 대기 서버를 확인하거나 다시 맞추세요',
+    dbPrimary: 'PostgreSQL 주(쓰기)', dbReplica: 'PostgreSQL 복제본(읽기)', noStandby: '복제받는 대기 서버가 없습니다 — 대기 서버가 켜져 있는지 확인하세요. 복제가 끊겼으면 화면의 요청이 대기 서버에 닿지 않으므로, 대기 서버에서 아래 명령으로 다시 맞추세요 (주 서버에서 DB 를 처음부터 다시 받음).',
+    repl: { startup: '연결 시작 중', catchup: '따라잡는 중', streaming: '실시간 복제 중', backup: 'DB 복사 중', stopping: '멈추는 중' } as Record<string, string>,
     switchover: '대기 서버로 전환', resync: '대기 서버 다시 맞추기', history: '기록', noHistory: '기록이 없습니다',
     swTitle: '대기 서버로 전환', swText: '이 서버(주)의 MOAVI 를 내리고 대기 서버가 주 서버가 됩니다. 1분 남짓 화면에 접속할 수 없고, 진행 중인 이관은 끊깁니다. 이 서버는 새 주 서버에서 DB 를 다시 받아 대기 서버가 됩니다.',
     rsTitle: '대기 서버 다시 맞추기', rsText: '대기 서버가 지금 DB 를 버리고 주 서버에서 처음부터 다시 받습니다 (주 서버는 계속 동작). 복제가 끊겼거나 많이 밀렸을 때 씁니다.',
@@ -60,7 +61,8 @@ const TXT = {
     protected: 'Protected', degraded: 'No standby', stale: 'Status not updating', notConfigured: 'Not configured',
     vip: 'Virtual IP', holds: (n: string) => `held by ${n}`, notHeld: 'not held', lag: 'DB replication lag', lagOk: 'in sync', witness: 'Witness', witnessOk: 'reachable', witnessNo: 'unreachable', none: 'none',
     lastSwitch: 'Last switch', primary: 'Primary', standby: 'Standby', active: 'active', waiting: 'standby', apps: 'UI · engine · PDF', appsOn: 'running', appsOff: 'off',
-    dbPrimary: 'PostgreSQL primary (writes)', dbReplica: 'PostgreSQL replica (reads)', noStandby: 'No standby is replicating — check the standby or resync it',
+    dbPrimary: 'PostgreSQL primary (writes)', dbReplica: 'PostgreSQL replica (reads)', noStandby: 'No standby is replicating — check that the standby is running. If replication broke, a request from this screen cannot reach it: resync it by running the command below on the standby (it copies the database again from the primary).',
+    repl: { startup: 'starting', catchup: 'catching up', streaming: 'streaming', backup: 'copying the database', stopping: 'stopping' } as Record<string, string>,
     switchover: 'Switch to standby', resync: 'Resync standby', history: 'History', noHistory: 'Nothing yet',
     swTitle: 'Switch to the standby', swText: 'MOAVI on this (primary) server stops and the standby becomes the primary. The UI is unreachable for about a minute and running migrations are interrupted. This server then takes a fresh copy from the new primary and becomes the standby.',
     rsTitle: 'Resync the standby', rsText: 'The standby discards its database and copies it again from the primary (the primary keeps running). Use it when replication broke or fell far behind.',
@@ -184,7 +186,8 @@ export default function MoaviHaPanel() {
         <Chip size='small' color={state.color} label={state.label} data-testid='moavi-ha-state' />
         <Box sx={{ flex: 1 }} />
         <Button size='small' variant='outlined' disabled={!ha.licensed || !sb} onClick={() => setAsk('switchover')} data-testid='moavi-ha-switchover'>{L.switchover}</Button>
-        <Button size='small' variant='outlined' disabled={!ha.licensed} onClick={() => setAsk('resync')} data-testid='moavi-ha-resync'>{L.resync}</Button>
+        {/* 다시 맞추기 요청은 주 서버 DB → 복제로 대기 서버에 감 — 복제받는 대기 서버가 없으면 닿지 않으므로 버튼 대신 셸 안내 */}
+        {sb && <Button size='small' variant='outlined' disabled={!ha.licensed} onClick={() => setAsk('resync')} data-testid='moavi-ha-resync'>{L.resync}</Button>}
         {agentOk && !sb && <Button size='small' variant='outlined' disabled={!ha.licensed || jobActive} onClick={() => setAsk('reissue')} data-testid='moavi-ha-reissue'>{L.reissue}</Button>}
         {agentOk && <Button size='small' variant='outlined' color='error' disabled={!ha.licensed || !sb || jobActive} onClick={() => setAsk('uninstall')} data-testid='moavi-ha-uninstall'>{L.uninstall}</Button>}
       </Box>
@@ -192,12 +195,17 @@ export default function MoaviHaPanel() {
       {job && jobRecent && <MoaviHaJob job={job} codeUsed={!!ha?.enroll?.usedAt} onChanged={() => void mutate()} />}
       <MoaviHaEnrollLine enroll={ha.enroll} />
       {!ha.licensed && <Alert severity='info' sx={{ py: 0 }}>{L.needLicense}</Alert>}
-      {!sb && <Alert severity='warning' sx={{ py: 0 }}>{L.noStandby}</Alert>}
+      {!sb && (
+        <Alert severity='warning' data-testid='moavi-ha-no-standby'>
+          <Typography variant='body2' sx={{ mb: 0.5 }}>{L.noStandby}</Typography>
+          <Code>{'sudo moavi-ha rejoin'}</Code>
+        </Alert>
+      )}
 
       <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
         <Kpi label={L.vip} value={p?.vip || '-'} sub={p?.vipHeld ? L.holds(p.node) : L.notHeld} />
         <Kpi label={L.lag} value={!sb ? '-' : lagSec === null || lagSec === undefined || lagSec < 1 ? L.lagOk : `${lagSec.toFixed(1)}s`}
-          sub={sb ? `${sb.state}${sb.lagBytes ? ` · ${Math.round(sb.lagBytes / 1024)} KB` : ''}` : undefined} color={sb ? (lagSec && lagSec > 30 ? '#EF9F27' : '#0F6E56') : undefined} />
+          sub={sb ? `${L.repl[sb.state] || sb.state}${sb.lagBytes ? ` · ${Math.round(sb.lagBytes / 1024)} KB` : ''}` : undefined} color={sb ? (lagSec && lagSec > 30 ? '#EF9F27' : '#0F6E56') : undefined} />
         <Kpi label={L.witness} value={p?.witness ? (p.witnessOk ? L.witnessOk : L.witnessNo) : L.none} sub={p?.witness || undefined} color={p?.witness ? (p.witnessOk ? '#0F6E56' : '#E24B4A') : undefined} />
         <Kpi label={L.lastSwitch} value={lastSwitch ? fmt(lastSwitch.at) : L.none} sub={lastSwitch?.node} />
       </Box>

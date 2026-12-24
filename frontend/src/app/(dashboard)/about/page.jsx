@@ -48,7 +48,7 @@ return () => setPageInfo('', '', '')
           </Typography>
           <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary' }}>
             <Link href='/THIRD_PARTY_LICENSES.txt' target='_blank' rel='noopener noreferrer'>
-              Third-party open source notices
+              {t('aboutPage.thirdPartyNotices')}
             </Link>
           </Typography>
         </CardContent>

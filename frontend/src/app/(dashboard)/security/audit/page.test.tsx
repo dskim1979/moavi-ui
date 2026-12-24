@@ -1,0 +1,71 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent } from '@testing-library/react'
+
+import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
+
+vi.mock('@/contexts/PageTitleContext', () => ({ usePageTitle: () => ({ setPageInfo: () => {} }) }))
+vi.mock('@/components/ChartContainer', () => ({ default: () => null }))
+vi.mock('@mui/x-data-grid', () => ({ DataGrid: ({ rows }: any) => <div data-testid='grid'>{rows.length}</div> }))
+
+// @ts-ignore — JSX page
+import AuditPage from './page'
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+const row = (i: number, status = 'failure') => ({ id: `r${i}`, timestamp: '2026-12-24T01:00:00Z', action: 'login_failed', category: 'auth', status, user_email: 'a@x', ip_address: '10.0.0.1' })
+
+it('exports every matching record (paging through the API), records the export, then downloads a BOM CSV with shown words (MOAVI)', async () => {
+  const total = 620
+  const calls: string[] = []
+  const fetchMock = vi.fn(async (url: string, init?: any) => {
+    calls.push(`${init?.method || 'GET'} ${url}`)
+    if (url.startsWith('/api/v1/audit/export')) return new Response('{"ok":true}', { status: 200 })
+    if (url.startsWith('/api/v1/audit/retention')) return new Response('{}', { status: 200 })
+    const q = new URL(url, 'http://x').searchParams
+    const limit = Number(q.get('limit')), offset = Number(q.get('offset'))
+    const n = Math.max(0, Math.min(limit, total - offset))
+    return new Response(JSON.stringify({ data: Array.from({ length: n }, (_, i) => row(offset + i)), meta: { total, limit, offset } }), { status: 200 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const blobs: Blob[] = []
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' }, revokeObjectURL: () => {} }))
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+  renderWithProviders(<AuditPage />)
+  await waitFor(() => expect(screen.getByTestId('grid').textContent).toBe('25'))
+  fireEvent.click(screen.getByRole('button', { name: /CSV/ }))
+  await waitFor(() => expect(blobs).toHaveLength(1))
+
+  const pages = calls.filter(c => c.startsWith('GET /api/v1/audit?') && c.includes('limit=500'))
+  expect(pages).toHaveLength(2)
+  const exportCall = fetchMock.mock.calls.find(c => String(c[0]) === '/api/v1/audit/export')!
+  expect(JSON.parse(exportCall[1].body)).toMatchObject({ rows: 620, total: 620 })
+  // the export is recorded after every page is read
+  expect(calls.findIndex(c => c.startsWith('POST /api/v1/audit/export'))).toBeGreaterThan(calls.lastIndexOf(pages[1]))
+  const bytes = new Uint8Array(await blobs[0].arrayBuffer())
+  expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+  const text = (await blobs[0].text()).replace(/^\uFEFF/, '')
+  const lines = text.split('\n')
+  expect(lines).toHaveLength(621)
+  expect(lines[1]).not.toContain('"failure"')
+  expect(lines[1]).toContain('"Error"')
+})
+
+it('does not download when the export cannot be recorded (MOAVI)', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.startsWith('/api/v1/audit/export')) return new Response('{}', { status: 500 })
+    return new Response(JSON.stringify({ data: [row(1)], meta: { total: 1 } }), { status: 200 })
+  }))
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  renderWithProviders(<AuditPage />)
+  await waitFor(() => expect(screen.getByTestId('grid').textContent).toBe('1'))
+  fireEvent.click(screen.getByRole('button', { name: /CSV/ }))
+  expect(await screen.findByText(/could not be recorded/)).toBeTruthy()
+  expect(click).not.toHaveBeenCalled()
+})
+
+it('shows a period that is not a date in words (MOAVI)', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Invalid date', code: 'E_AUDIT_DATE' }), { status: 400 })))
+  renderWithProviders(<AuditPage />)
+  expect(await screen.findByText(/could not be read as a date/)).toBeTruthy()
+})

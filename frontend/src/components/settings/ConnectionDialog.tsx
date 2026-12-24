@@ -772,18 +772,29 @@ export default function ConnectionDialog({
           </Alert>
         )}
 
+        {/* MOAVI: Hyper-V 안내 — 운영은 WinRM HTTPS(5986)+인증서, HTTP(5985)·암호화 안 함은 시험용으로만 (계정·명령이 평문으로 감) */}
         {isHyperv && (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Run these commands in PowerShell as Administrator on the Hyper-V server:
+          <Alert severity="info" sx={{ mb: 2 }} data-testid="hyperv-setup-help">
+            {t('settings.hypervSetup.intro')}
             <Box component="pre" sx={{ mt: 1, mb: 0, p: 1, bgcolor: 'action.hover', borderRadius: 1, fontSize: 11, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
-              {`# Enable WinRM remote management\nEnable-PSRemoting -Force\nSet-Item -Path WSMan:\\localhost\\Service\\Auth\\Basic -Value $true\nSet-Item -Path WSMan:\\localhost\\Service\\AllowUnencrypted -Value $true\n\n# Share the VM disks folder (works in any language)\n$everyone = New-Object Security.Principal.SecurityIdentifier("S-1-1-0")\n$account = $everyone.Translate([Security.Principal.NTAccount]).Value\nNew-SmbShare -Name "${form.hypervShareName || 'VMs'}" -Path "C:\\Path\\To\\Your\\VMs" -FullAccess $account`}
+              {`Enable-PSRemoting -Force\n$cert = New-SelfSignedCertificate -DnsName "${(form.baseUrl || '').replace(/^https?:\/\//, '').split(/[:/]/)[0] || 'hyperv-host.local'}" -CertStoreLocation Cert:\\LocalMachine\\My\nNew-Item -Path WSMan:\\localhost\\Listener -Transport HTTPS -Address * -CertificateThumbPrint $cert.Thumbprint -Force\nSet-Item -Path WSMan:\\localhost\\Service\\Auth\\Basic -Value $true\nNew-NetFirewallRule -DisplayName "WinRM HTTPS" -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow\n\n$everyone = New-Object Security.Principal.SecurityIdentifier("S-1-1-0")\n$account = $everyone.Translate([Security.Principal.NTAccount]).Value\nNew-SmbShare -Name "${form.hypervShareName || 'VMs'}" -Path "C:\\Path\\To\\Your\\VMs" -FullAccess $account`}
+            </Box>
+            <Typography variant="caption" component="div" sx={{ mt: 1 }}>{t('settings.hypervSetup.certNote')}</Typography>
+            <Typography variant="caption" component="div">{t('settings.hypervSetup.shareNote')}</Typography>
+          </Alert>
+        )}
+        {isHyperv && (
+          <Alert severity="warning" sx={{ mb: 2 }} data-testid="hyperv-http-warning">
+            {t('settings.hypervSetup.httpTestOnly')}
+            <Box component="pre" sx={{ mt: 1, mb: 0, p: 1, bgcolor: 'action.hover', borderRadius: 1, fontSize: 11, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+              {`Set-Item -Path WSMan:\\localhost\\Service\\AllowUnencrypted -Value $true`}
             </Box>
           </Alert>
         )}
 
         {isNutanix && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            Nutanix Prism Central hostname or IP (port 9440). Disks will be exported as images and converted via virt-v2v with automatic virtio driver injection.
+            {t('settings.nutanixHelp')}
           </Alert>
         )}
 

@@ -67,4 +67,20 @@ describe('useFavorites', () => {
     await waitFor(() => expect(result.current.favorites.has(VM_KEY)).toBe(false))
     expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/favorites?vmKey=${encodeURIComponent(VM_KEY)}`, { method: 'DELETE' })
   })
+
+  it('tells the screen when adding or removing a favorite fails', async () => {
+    fetchSpy.mockImplementation(async (input: any, init?: any) => {
+      if (!init?.method) return { ok: true, json: async () => ({ data: [] }) } as any
+
+      return { ok: false, status: 500, json: async () => ({ error: 'db down' }) } as any
+    })
+    const onToggleError = vi.fn()
+    const { result } = renderHook(() => useFavorites({ onToggleError }))
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+    act(() => result.current.toggleFavorite(VM))
+
+    await waitFor(() => expect(onToggleError).toHaveBeenCalledWith(true, 'web-01'))
+    expect(result.current.favorites.has(VM_KEY)).toBe(false)
+  })
 })

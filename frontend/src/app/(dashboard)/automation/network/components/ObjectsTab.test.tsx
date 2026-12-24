@@ -274,7 +274,7 @@ describe('ObjectsTab', () => {
     api.updateIPSetComment.mockRejectedValue(new Error("no such IPSet 'trusted'"))
     fireEvent.click(dialog().getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(showToastMock).toHaveBeenCalledWith("no such IPSet 'trusted'", 'error'))
+    await waitFor(() => expect(showToastMock).toHaveBeenCalledWith("Could not save the change: no such IPSet 'trusted'", 'error'))
     expect(showToastMock).not.toHaveBeenCalledWith('IP Set updated', 'success')
     expect(screen.getByText('Edit IP Set')).toBeInTheDocument()
   })
@@ -296,6 +296,41 @@ describe('ObjectsTab', () => {
     await waitFor(() => expect(api.addIPSetEntry).toHaveBeenCalledWith(CONN, 'trusted', {
       cidr: '9.9.9.9', comment: 'new bastion',
     }))
+  })
+
+  it('refuses an entry or a CIDR that is not one before sending, and sends a create once on a double click', async () => {
+    renderTab({ view: 'ipsets' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0])
+    await waitFor(() => expect(screen.getByText('Add to trusted')).toBeInTheDocument())
+    fireEvent.change(dialog().getByLabelText('CIDR'), { target: { value: '10.0.0.0/33' } })
+    expect(dialog().getByRole('button', { name: 'Add' })).toBeDisabled()
+    expect(dialog().getByText('Enter an IP address, a CIDR (such as 10.0.0.0/24) or an alias name')).toBeInTheDocument()
+    cleanup()
+
+    let finish: () => void = () => {}
+    api.createAlias.mockImplementation(() => new Promise<void>(resolve => { finish = resolve }))
+    renderTab({ view: 'aliases' })
+    fireEvent.click(screen.getByRole('button', { name: 'New' }))
+    fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'net-new' } })
+    fireEvent.change(dialog().getByLabelText('CIDR'), { target: { value: '10.1.2.300' } })
+    expect(dialog().getByRole('button', { name: 'Create' })).toBeDisabled()
+    fireEvent.change(dialog().getByLabelText('CIDR'), { target: { value: '10.1.2.0/24' } })
+    const create = dialog().getByRole('button', { name: 'Create' })
+    fireEvent.click(create)
+    fireEvent.click(create)
+    finish()
+    await waitFor(() => expect(showToastMock).toHaveBeenCalledWith('Alias created successfully', 'success'))
+    expect(api.createAlias).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the zone objects read-only: micro-segmentation manages them', () => {
+    renderTab({ ipsets: [{ name: 'pcz-web', members: [{ cidr: '10.0.0.1' }] }], aliases: [{ name: 'pcz-_gw', cidr: '10.0.0.254' }] })
+
+    expect(screen.getByTestId('object-locked-pcz-web')).toBeInTheDocument()
+    expect(within(screen.getByTestId('ipset-header-pcz-web')).getByRole('button', { name: 'Delete' })).toBeDisabled()
+    expect(within(screen.getByTestId('ipset-header-pcz-web')).getByRole('button', { name: 'Add' })).toBeDisabled()
+    expect(screen.getByTestId('ipset-entry-pcz-web').querySelector('.MuiChip-deleteIcon')).toBeNull()
+    expect(within(rowOf('10.0.0.254')).getByRole('button', { name: 'Edit' })).toBeDisabled()
   })
 
   it('deletes an IP set entry from its chip', async () => {
@@ -328,7 +363,7 @@ describe('ObjectsTab', () => {
     const ask = await screen.findByRole('dialog')
     expect(within(ask).getByText('Delete IP Set "blocklist"?')).toBeInTheDocument()
     fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }))
-    expect(await within(ask).findByText('ipset in use')).toBeInTheDocument()
+    expect(await within(ask).findByText('Could not save the change: ipset in use')).toBeInTheDocument()
 
     fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(api.deleteIPSet).toHaveBeenCalledTimes(2))
@@ -394,6 +429,8 @@ describe('ObjectsTab load error', () => {
       expect(getComputedStyle(screen.getByTestId('alias-chip-pcz-web')).borderColor).toBe(rgb('#ef4444'))
       expect(getComputedStyle(screen.getByTestId('alias-chip-net-dmz')).borderColor).not.toBe(rgb('#ef4444'))
       expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2)
+      // the zone alias is read-only
+      expect(within(rowOf('10.0.0.0/24')).getByRole('button', { name: 'Delete' })).toBeDisabled()
     })
   })
 })

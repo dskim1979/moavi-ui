@@ -10,7 +10,7 @@ import { checkPermission, PERMISSIONS } from '@/lib/rbac'
 import { auditResource } from '@/lib/audit'
 import { putSingleUse, takeSingleUse } from '@/lib/console/session'
 import { requestIsEnglish } from '@/lib/moavi/i18n'
-import { HV_CONN_SELECT } from '@/lib/moavi/hv'
+import { HV_CONN_SELECT, hvVmResourceId, hvVmNameOf } from '@/lib/moavi/hv'
 import { VmwareActionError } from '@/lib/moavi/vmware/actions'
 import { acquireConsoleTarget } from '@/lib/moavi/vmware/console'
 
@@ -21,9 +21,10 @@ const VMW_CONSOLE_KIND = 'vmware-webmks'
 
 async function handlePost(req: Request, { params }: { params: Promise<{ id: string; vmid: string }> }) {
   const en = requestIsEnglish(req)
-  const denied = await checkPermission(PERMISSIONS.VM_CONSOLE)
-  if (denied) return denied
   const { id, vmid } = await params
+  // MOAVI: 이 연결(또는 이 VM)에 받은 콘솔 권한만 — 다른 연결에만 받은 권한으로는 열지 못함
+  const denied = await checkPermission(PERMISSIONS.VM_CONSOLE, 'vm', hvVmResourceId(id, vmid))
+  if (denied) return denied
   const prisma = await getSessionPrisma()
   const conn = await prisma.connection.findFirst({ where: { id, type: 'vmware' }, select: HV_CONN_SELECT })
   if (!conn) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })
@@ -35,7 +36,7 @@ async function handlePost(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ data: { sessionId, wsUrl: `/ws/vmconsole/${sessionId}`, expiresAt: Date.now() + SESSION_TTL_MS, vmName: t.vmName, esxiVersion: t.version, support: t.support } })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    await auditResource('console.open', 'vms', 'vmware-vm', `${conn.id}:${vmid}`, vmid, { source: 'vmware', connection: conn.name }, 'failure', msg).catch(() => {})
+    await auditResource('console.open', 'vms', 'vmware-vm', `${conn.id}:${vmid}`, await hvVmNameOf(conn as any, vmid), { source: 'vmware', connection: conn.name }, 'failure', msg).catch(() => {})
     const code = e instanceof VmwareActionError ? e.code : 'fault'
     return NextResponse.json({ error: msg, code }, { status: code === 'input' ? 400 : code === 'restricted' || code === 'state' ? 409 : 502 })
   }

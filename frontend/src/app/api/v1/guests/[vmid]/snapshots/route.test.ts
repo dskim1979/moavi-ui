@@ -208,6 +208,28 @@ describe('POST /api/v1/guests/[vmid]/snapshots', () => {
     expect(res.status).toBe(400)
     const body = await readJson<any>(res)
     expect(body.error).toMatch(/Invalid snapshot name/)
+    expect(body.code).toBe('SNAPSHOT_NAME_INVALID')
+  })
+
+  it.each(['1snap', 'a', 'a'.repeat(41)])('400 with a code for a name PVE refuses (%s)', async (name) => {
+    const res = await callRoute(POST as any, {
+      method: 'POST',
+      params: { vmid: VM_KEY },
+      body: { name },
+    })
+    expect(res.status).toBe(400)
+    expect((await readJson<any>(res)).code).toBe('SNAPSHOT_NAME_INVALID')
+    expect(pveFetchMock).not.toHaveBeenCalled()
+  })
+
+  it('400 for the reserved name "current"', async () => {
+    const res = await callRoute(POST as any, {
+      method: 'POST',
+      params: { vmid: VM_KEY },
+      body: { name: 'current' },
+    })
+    expect(res.status).toBe(400)
+    expect((await readJson<any>(res)).code).toBe('SNAPSHOT_NAME_RESERVED')
   })
 
   it('404 when connection not found', async () => {
@@ -242,6 +264,7 @@ describe('POST /api/v1/guests/[vmid]/snapshots', () => {
     expect(res.status).toBe(409)
     const body = await readJson<any>(res)
     expect(body.error).toBe('Quota exceeded')
+    expect(body.code).toBe('QUOTA_EXCEEDED')
   })
 
   it('403 when vDC quota check throws NODE_NOT_AUTHORIZED', async () => {

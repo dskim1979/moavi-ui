@@ -125,11 +125,16 @@ export function jobActions(job: JobLike): JobAction[] {
   // ("syncing" upstream) has anything to stop.
   if (job.type === 'replication') return job.status === 'running' ? ['cancel'] : []
 
-  // A Site Recovery execution. The orchestrator decides what it accepts from
-  // what the run has already done to the guests (a real failover that has
-  // started promoting answers 409 with that sentence), so the button is
-  // offered on any running execution and the refusal is shown as it comes.
-  if (job.type === 'site_recovery') return job.status === 'running' ? ['cancel'] : []
+  // A Site Recovery execution. The MOAVI engine really stops a test failover
+  // (then cleans it up) and a failback (its reverse sync, as failback-cancel),
+  // but never a real failover once started: stopping it between shutting the
+  // source down and starting the DR copy would leave the guest running nowhere.
+  // So the button is only offered where the engine honours it.
+  if (job.type === 'site_recovery') {
+    const kind = job.metadata?.executionType
+
+    return job.status === 'running' && (kind === 'test' || kind === 'failback') ? ['cancel'] : []
+  }
 
   return []
 }
@@ -273,6 +278,42 @@ export function normalizeLog(entry: any): NormalizedLog {
 }
 
 /**
+ * Refusals the engine marks with a code (409), in the operator's language:
+ * this lib has no translator, so it keeps its own ko/en text and reads the
+ * page language. Any other refusal is shown as the server sent it.
+ */
+const ACTION_ERROR_TEXT: Record<string, { ko: string; en: string }> = {
+  FAILOVER_NOT_CANCELLABLE: {
+    ko: '페일오버는 시작한 뒤에는 멈출 수 없습니다. 끝난 뒤 페일백하세요.',
+    en: 'A failover cannot be stopped once started: let it finish, then fail the guests back.',
+  },
+  EXECUTION_NOT_RUNNING: {
+    ko: '이미 끝난 실행입니다. 목록을 새로 고친 뒤 확인하세요.',
+    en: 'This run has already ended. Refresh the list.',
+  },
+  FAILBACK_IN_CUTOVER: {
+    ko: '페일백이 이미 전환 단계라 멈출 수 없습니다.',
+    en: 'The failback is already cutting over: it cannot be stopped now.',
+  },
+  ROLLING_ACTION_NOT_ALLOWED: {
+    ko: '롤링 업데이트의 지금 상태에서는 이 작업을 할 수 없습니다. 목록을 새로 고친 뒤 확인하세요.',
+    en: 'The rolling update cannot do this in its current state. Refresh the list.',
+  },
+  ROLLING_NO_PENDING_APPROVAL: {
+    ko: '승인을 기다리는 노드가 없습니다.',
+    en: 'No node is waiting for an approval.',
+  },
+}
+
+export function jobActionErrorText(code: unknown, lang?: string): string | null {
+  const text = typeof code === 'string' ? ACTION_ERROR_TEXT[code] : undefined
+  if (!text) return null
+  const l = lang ?? (typeof document !== 'undefined' ? document.documentElement.lang : '')
+
+  return String(l || '').toLowerCase().startsWith('ko') ? text.ko : text.en
+}
+
+/**
  * Run one action on a job. Both callers (the Task Center page and the taskbar)
  * then refresh their own SWR cache and surface `error` to the operator: a
  * silent no-op on click is exactly what #767 reported.
@@ -293,7 +334,7 @@ export async function runJobAction(job: JobLike, action: JobAction, opts?: StopO
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
 
-      return { ok: false, error: data?.error || `Failed to ${action} job` }
+      return { ok: false, error: jobActionErrorText(data?.code) || data?.error || `Failed to ${action} job` }
     }
 
     return { ok: true }

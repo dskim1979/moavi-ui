@@ -529,4 +529,8 @@ export const UI_KO: Record<string, string> = {
   'Try again': '다시 시도',
   'Map tiles are not reachable on an air-gapped instance. Choose the MOAVI map or set a custom tile server in Settings > Appearance (Map basemap).':
     '폐쇄망에서는 이 지도를 불러올 수 없습니다. 설정 > 모양의 지도 배경에서 MOAVI 지도를 고르거나 내부 지도 서버를 넣으세요.',
+  'Failed to load cluster data — please retry': '클러스터 정보를 불러오지 못했습니다. 다시 시도하세요.',
+  'Failed to load node data — please retry': '노드 정보를 불러오지 못했습니다. 다시 시도하세요.',
+  'Node not found': '노드를 찾을 수 없습니다.',
+  'Failed to load VM data — please retry': 'VM 정보를 불러오지 못했습니다. 다시 시도하세요.',
 }

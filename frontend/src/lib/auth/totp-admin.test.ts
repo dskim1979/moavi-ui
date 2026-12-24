@@ -178,6 +178,23 @@ describe("verifyReauthCredentials (roadmap#280: password AND second factor)", ()
     expect(await verifyReauthCredentials("u1", "hashedpw", { totpCode: "123456" })).toBe(false)
   })
 
+  it("audits a failed re-authentication as a failure when the operation is named (MOAVI)", async () => {
+    answers(false, true)
+    expect(await verifyReauthCredentials("u1", "hashedpw", { password: "wrong", totpCode: "123456" }, "2fa_disable")).toBe(false)
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({
+      action: "2fa_login_failed", userId: "u1", status: "failure",
+      details: expect.objectContaining({ reason: "invalid_reauth", operation: "2fa_disable" }),
+    }))
+  })
+
+  it("does not audit a success, nor a throttled refusal (the throttle audits that itself)", async () => {
+    answers(true, true)
+    expect(await verifyReauthCredentials("u1", "hashedpw", { password: "ok", totpCode: "123456" }, "2fa_disable")).toBe(true)
+    ;(withTotpThrottle as any).mockResolvedValueOnce("throttled")
+    expect(await verifyReauthCredentials("u1", "hashedpw", { password: "ok", totpCode: "123456" }, "2fa_disable")).toBe(false)
+    expect(audit).not.toHaveBeenCalled()
+  })
+
   it("refuses a wrong password and a wrong code", async () => {
     answers(false, false)
     expect(await verifyReauthCredentials("u1", "hashedpw", { password: "wrong", totpCode: "000000" })).toBe(false)

@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 
 import { renderWithProviders, screen, userEvent, waitFor, within } from '@/__tests__/setup/renderWithProviders'
 
-const state = vi.hoisted(() => ({ toastError: vi.fn(), mutate: vi.fn(), mutateSettings: vi.fn() }))
+const state = vi.hoisted(() => ({ toastError: vi.fn(), mutate: vi.fn(), mutateSettings: vi.fn(), tenant: 'default', perms: ['admin.settings'], total: 1, truncated: false }))
 
 vi.mock('@/contexts/PageTitleContext', () => ({ usePageTitle: () => ({ setPageInfo: vi.fn() }) }))
 vi.mock('@/contexts/LicenseContext', () => ({
@@ -18,8 +18,14 @@ vi.mock('@/contexts/LicenseContext', () => ({
 vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ error: state.toastError, success: vi.fn(), showToast: vi.fn() }) }))
 vi.mock('@/components/guards/EnterpriseGuard', () => ({ default: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/hooks/useChanges', () => ({
-  useChanges: () => ({ data: { data: [{ id: 'ch1', action: 'update', resourceType: 'vm', resourceId: '100', createdAt: '2026-10-31T08:00:00Z' }] }, isLoading: false, error: undefined, mutate: state.mutate }),
+  CHANGES_MAX_RECORDS: 5000,
+  useAllChanges: () => ({
+    data: { data: [{ id: 'ch1', action: 'update', resourceType: 'vm', resourceId: '100', createdAt: '2026-10-31T08:00:00Z' }], total: state.total, truncated: state.truncated },
+    isLoading: false, error: undefined, mutate: state.mutate,
+  }),
 }))
+vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: (p: string) => state.perms.includes(p) }) }))
+vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ currentTenant: { id: state.tenant } }) }))
 vi.mock('@/hooks/useGuestStatus', () => ({ useGuestStatus: () => ({}) }))
 vi.mock('@/hooks/useSWRFetch', () => ({ useSWRFetch: () => ({ data: { retentionDays: 30 }, mutate: state.mutateSettings }) }))
 vi.mock('@/components/changes/ChangeJournal', () => ({
@@ -34,6 +40,10 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   vi.clearAllMocks()
   status = 200
+  state.tenant = 'default'
+  state.perms = ['admin.settings']
+  state.total = 1
+  state.truncated = false
   fetchMock = vi.fn(async () => new Response(JSON.stringify(status < 400 ? { success: true } : { error: 'journal locked' }), { status }))
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -78,7 +88,7 @@ describe('change journal writes', () => {
   })
 
   it('keeps the retention dialog open with the reason when the server refused', async () => {
-    status = 403
+    status = 500
     const dialog = await openSettings()
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
 
@@ -93,5 +103,46 @@ describe('change journal writes', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/changes/settings', expect.objectContaining({ method: 'PUT', body: '{"retentionDays":30}' }))
+  })
+
+  it('says a refused write is a permission matter, not the raw server text', async () => {
+    status = 403
+    const dialog = await openSettings()
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(state.toastError).toHaveBeenCalledWith('You do not have permission to change the change journal.'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('names every stored record in the purge dialog, not just the loaded ones', async () => {
+    state.total = 7321
+    state.truncated = true
+    const dialog = await openPurge()
+
+    expect(dialog.getByText(/7,?321/)).toBeInTheDocument()
+  })
+
+  it('says when older records were not loaded', () => {
+    state.total = 7321
+    state.truncated = true
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.getByText(/most recent 5,?000 of 7,?321/)).toBeInTheDocument()
+  })
+
+  it('hides settings and purge outside the provider tenant', () => {
+    state.tenant = 'acme'
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()
+  })
+
+  it('hides settings and purge without admin.settings', () => {
+    state.perms = []
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()
   })
 })

@@ -414,7 +414,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
               return (
                 <Box
                   key={vmKey}
-                  onClick={() => router.push(`/infrastructure/inventory?connectionId=${cluster.id}&vmid=${vm.vmid}&node=${vm.nodeName}`)}
+                  onClick={() => router.push(`/infrastructure/inventory?vmid=${encodeURIComponent(String(vm.vmid))}&connId=${encodeURIComponent(cluster.id)}&node=${encodeURIComponent(vm.nodeName)}`)}
                   sx={{
                     py: 0.5,
                     px: 0.5,
@@ -467,7 +467,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
           variant='outlined'
           fullWidth
           startIcon={<i className='ri-arrow-right-line' style={{ fontSize: 16 }} />}
-          onClick={() => router.push(`/infrastructure/inventory?connectionId=${cluster.id}`)}
+          onClick={() => router.push(`/infrastructure/inventory?selectType=cluster&selectId=${encodeURIComponent(cluster.id)}`)}
         >
           {t('viewInInventory')}
         </Button>

@@ -4,6 +4,12 @@ import { cleanup, fireEvent, within } from '@testing-library/react'
 import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
 import CveTab from './CveTab'
 
+// MOAVI: 새로 검사하기는 node.manage (서버와 같은 기준)
+const rbac = vi.hoisted(() => ({ canManage: false }))
+vi.mock('@/contexts/RBACContext', () => ({
+  useRBAC: () => ({ hasPermissionOn: (p: string, type: string, id: string) => rbac.canManage && p === 'node.manage' && type === 'connection' && id === 'conn1' }),
+}))
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -152,5 +158,26 @@ describe('CveTab', () => {
     expect(text).not.toContain('CVE-2026-54369')
     expect(lines[1]).toContain('"A ""quoted"", comma"')
     click.mockRestore()
+  })
+
+  it('offers the scan only with node.manage on the connection, as the server checks (MOAVI)', async () => {
+    const vulns = [entry()]
+    const body = { vulnerabilities: vulns, nodes: [{ node: 'pve1', release: 'trixie', source: 'ssh', packagesScanned: 9, packagesTracked: 2, fixable: 1, noFix: 0 }], lastScan: '2026-09-09T12:00:00Z' }
+    mockScan(body)
+    rbac.canManage = false
+    const { unmount } = renderWithProviders(<CveTab connectionId="conn1" node="pve1" available />)
+    await waitFor(() => expect(screen.getByText('CVE-2026-38076')).toBeTruthy())
+    expect((screen.getByRole('button', { name: /Scan now/i }) as HTMLButtonElement).disabled).toBe(true)
+    unmount()
+
+    const fetchMock = mockScan(body)
+    rbac.canManage = true
+    renderWithProviders(<CveTab connectionId="conn1" node="pve1" available />)
+    await waitFor(() => expect(screen.getByText('CVE-2026-38076')).toBeTruthy())
+    const btn = screen.getByRole('button', { name: /Scan now/i }) as HTMLButtonElement
+    expect(btn.disabled).toBe(false)
+    fireEvent.click(btn)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/cve/conn1?node=pve1', { method: 'POST' }))
+    rbac.canManage = false
   })
 })

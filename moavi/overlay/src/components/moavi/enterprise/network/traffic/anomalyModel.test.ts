@@ -18,6 +18,14 @@ describe('anomalyModel', () => {
     expect(r.level).toBe('normal')
   })
 
+  it('a VM missing from the 7-day top list has no usual amount and is not judged a spike', () => {
+    // 7일 상위 목록에서 밀려난 VM 을 평소 0 으로 치지 않음
+    const [r] = vmRows([t(9, 5000 * MB)], [t(1, 168 * MB)], H, 'out').filter(x => x.vmid === 9)
+    expect(r).toMatchObject({ baseKnown: false, level: 'normal', ratio: 1 })
+    const found = detectAnomalies({ talkersNow: [t(9, 5000 * MB)], talkersWeek: [t(1, 168 * MB)], pairsNow: [], pairsWeek: [], windowS: H, service: svc })
+    expect(found.some(a => a.kind === 'spike')).toBe(false)
+  })
+
   it('levels: big jumps, small noise, sudden drops', () => {
     expect(levelOf(4000 * MB, 30 * MB)).toBe('danger')
     expect(levelOf(20 * MB, 5 * MB)).toBe('warn')

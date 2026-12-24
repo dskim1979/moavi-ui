@@ -149,7 +149,7 @@ export function AddOtherHardwareDialog({
       switch (hwType) {
         case 'usb': {
           const idx = nextIndex('usb', 4)
-          if (idx < 0) throw new Error('Maximum USB devices reached (5)')
+          if (idx < 0) throw new Error(t('hardware.maxDevicesReached', { kind: 'USB', max: 5 }))
           if (usbType === 'spice') {
             config = { [`usb${idx}`]: `spice${usbUsb3 ? ',usb3=1' : ''}` }
           } else {
@@ -160,7 +160,7 @@ export function AddOtherHardwareDialog({
         }
         case 'pci': {
           const idx = nextIndex('hostpci', 15)
-          if (idx < 0) throw new Error('Maximum PCI devices reached (16)')
+          if (idx < 0) throw new Error(t('hardware.maxDevicesReached', { kind: 'PCI', max: 16 }))
           if (!pciMappingId) throw new Error(t('hardware.mappingRequired'))
           config = {
             [`hostpci${idx}`]: pciMappingValue(pciMappingId, { pcie: pciPcie, rombar: pciRombar, primaryGpu: pciPrimaryGpu }),
@@ -169,12 +169,12 @@ export function AddOtherHardwareDialog({
         }
         case 'serial': {
           const idx = nextIndex('serial', 3)
-          if (idx < 0) throw new Error('Maximum serial ports reached (4)')
+          if (idx < 0) throw new Error(t('hardware.maxSerialReached', { max: 4 }))
           config = { [`serial${idx}`]: serialPath || 'socket' }
           break
         }
         case 'cloudinit': {
-          if (!ciStorage) throw new Error('Please select a storage')
+          if (!ciStorage) throw new Error(t('hardware.storageRequired'))
           // Find next available disk slot for the chosen bus
           const busPrefix = ciBus
           let slotIdx = 2 // ide2 is typical for cloudinit
@@ -353,7 +353,7 @@ export function AddOtherHardwareDialog({
                 label={mt('Serial Port Path')}
                 value={serialPath}
                 onChange={e => setSerialPath(e.target.value)}
-                helperText="Use 'socket' for a Unix socket or a device path like /dev/ttyS0"
+                helperText={t('hardware.serialPathHelper')}
               />
             </Stack>
           )}
@@ -408,7 +408,7 @@ export function AddOtherHardwareDialog({
                 label={mt('Entropy Source')}
                 value={rngSource}
                 onChange={e => setRngSource(e.target.value)}
-                helperText="/dev/urandom (default) or /dev/random (blocking)"
+                helperText={t('hardware.rngSourceHelper')}
               />
               <NumericTextField
                 fullWidth
@@ -418,7 +418,7 @@ export function AddOtherHardwareDialog({
                 value={rngMaxBytes}
                 onChange={setRngMaxBytes}
                 fallback={0}
-                helperText="Maximum bytes of entropy injected per period (0 = unlimited)"
+                helperText={t('hardware.rngMaxBytesHelper')}
               />
               <NumericTextField
                 fullWidth

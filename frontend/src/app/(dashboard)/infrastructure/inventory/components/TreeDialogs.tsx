@@ -46,6 +46,7 @@ import { NodeIcon, ClusterIcon, StatusIcon } from './TreeIcons'
 import { ContextMenuHeader, contextMenuPaperSx, MenuIcon } from './contextMenuParts'
 import { useTenant } from '@/contexts/TenantContext'
 import { vmPowerActionLabel } from '../vmPowerActionLabel'
+import { filterSnapshotNameInput, snapshotNameError } from '@/lib/proxmox/snapshotName'
 
 // RemixIcon replacements used in context menus / dialogs.
 // Rendered through Box so `sx={{ color: 'warning.main' }}` resolves against the
@@ -147,8 +148,8 @@ export interface TreeDialogsProps {
   // Snapshot
   snapshotDialogOpen: boolean
   setSnapshotDialogOpen: React.Dispatch<React.SetStateAction<boolean>>
-  snapshotTarget: { connId: string; type: string; node: string; vmid: string } | null
-  setSnapshotTarget: React.Dispatch<React.SetStateAction<{ connId: string; type: string; node: string; vmid: string } | null>>
+  snapshotTarget: { connId: string; type: string; node: string; vmid: string; name?: string } | null
+  setSnapshotTarget: React.Dispatch<React.SetStateAction<{ connId: string; type: string; node: string; vmid: string; name?: string } | null>>
   snapshotName: string
   setSnapshotName: React.Dispatch<React.SetStateAction<string>>
   snapshotDesc: string
@@ -994,10 +995,13 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           <TextField
             label={t('common.name')}
             value={snapshotName}
-            onChange={e => setSnapshotName(e.target.value)}
+            onChange={e => setSnapshotName(filterSnapshotNameInput(e.target.value))}
             size="small"
             required
             autoFocus
+            placeholder="my-snapshot"
+            error={!!snapshotNameError(snapshotName.trim())}
+            helperText={snapshotNameError(snapshotName.trim()) === 'reserved' ? t('inventory.snapshotNameReserved') : t('inventory.snapshotNameHelp')}
           />
           <TextField
             label={t('common.description')}
@@ -1021,7 +1025,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           <Button
             variant="contained"
             onClick={executeSnapshot}
-            disabled={creatingSnapshot || !snapshotName.trim()}
+            disabled={creatingSnapshot || !snapshotName.trim() || !!snapshotNameError(snapshotName.trim())}
             startIcon={creatingSnapshot ? <CircularProgress size={16} /> : null}
           >
             {t('inventory.takeSnapshot')}

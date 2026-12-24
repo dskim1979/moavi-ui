@@ -26,6 +26,13 @@ function renderDialog(props: Partial<Parameters<typeof DeleteConnectionDialog>[0
 }
 
 describe('DeleteConnectionDialog', () => {
+  it('names the connection in the question', async () => {
+    stubUsage(unused)
+    renderDialog({ name: 'vc-seoul', typeName: 'VMware vCenter' })
+
+    expect(screen.getByText('Delete the VMware vCenter connection "vc-seoul"?')).toBeInTheDocument()
+  })
+
   it('asks for confirmation once nothing uses the connection, and deletes on confirm', async () => {
     stubUsage(unused)
     const { onConfirm } = renderDialog()

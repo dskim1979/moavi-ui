@@ -230,7 +230,7 @@ return match ? Number.parseInt(match[1]) : -1
     try {
       // EFI Disk
       if (deviceType === 'efi') {
-        if (!storage) { setError('Please select a storage'); setSaving(false); return }
+        if (!storage) { setError(t('hardware.storageRequired')); setSaving(false); return }
         const parts = [`${storage}:1`]
         if (efiPreEnrolledKeys) parts.push('pre-enrolled-keys=1')
         parts.push('efitype=4m', 'size=128K')
@@ -241,7 +241,7 @@ return match ? Number.parseInt(match[1]) : -1
 
       // TPM State
       if (deviceType === 'tpm') {
-        if (!storage) { setError('Please select a storage'); setSaving(false); return }
+        if (!storage) { setError(t('hardware.storageRequired')); setSaving(false); return }
         await onSave({ tpmstate0: `${storage}:1,version=${tpmVersion}` })
         onClose()
         return
@@ -576,7 +576,7 @@ return match ? Number.parseInt(match[1]) : -1
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
               <FormControlLabel
                 control={<Checkbox checked={discard} onChange={(e) => setDiscard(e.target.checked)} size="small" />}
-                label="Discard"
+                label={t('inventory.createVm.discard')}
               />
               <FormControlLabel
                 control={<Checkbox checked={iothread} onChange={(e) => setIothread(e.target.checked)} size="small" disabled={busType !== 'scsi' && busType !== 'virtio'} />}

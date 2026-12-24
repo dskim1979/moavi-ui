@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { licenseExcludedResponse } from "@/lib/api/response"
 
 import { pveFetch } from "@/lib/proxmox/client"
+import { snapshotNameError } from "@/lib/proxmox/snapshotName"
 import { waitForTask } from "@/lib/proxmox/tasks"
 import { getConnectionByIdOrNull } from "@/lib/connections/getConnection"
 import { checkPermission, buildVmResourceId, PERMISSIONS } from "@/lib/rbac"
@@ -109,13 +110,22 @@ async function postHandler(
     const { name, description, vmstate } = body
 
     if (!name || typeof name !== 'string') {
-      return NextResponse.json({ error: "Snapshot name is required" }, { status: 400 })
+      return NextResponse.json({ error: "Snapshot name is required", code: 'SNAPSHOT_NAME_REQUIRED' }, { status: 400 })
     }
 
-    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+    // The same rule PVE applies (pve-snapshot-name), so the form gets a code
+    // it can translate instead of PVE's English "invalid format".
+    const nameError = snapshotNameError(name)
+
+    if (nameError === 'shape') {
       return NextResponse.json({
-        error: "Invalid snapshot name. Use only letters, numbers, dashes and underscores."
+        error: "Invalid snapshot name. Start with a letter, then use letters, numbers, dashes and underscores (2-40 characters).",
+        code: 'SNAPSHOT_NAME_INVALID',
       }, { status: 400 })
+    }
+
+    if (nameError === 'reserved') {
+      return NextResponse.json({ error: "The snapshot name 'current' is reserved.", code: 'SNAPSHOT_NAME_RESERVED' }, { status: 400 })
     }
 
     const conn = await getConnectionByIdOrNull(connId)
@@ -139,6 +149,7 @@ async function postHandler(
         if (!quotaCheck.allowed) {
           return NextResponse.json({
             error: 'Quota exceeded',
+            code: 'QUOTA_EXCEEDED',
             violations: quotaCheck.violations,
           }, { status: 409 })
         }

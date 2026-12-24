@@ -50,7 +50,7 @@ describe('PUT /api/v1/connections/[id]/ceph/pools/[pool]', () => {
     const res = await callRoute(PUT, { params, method: 'PUT', body: { size: 3, minSize: 2, autoscale: 'warn', targetRatio: 0.1 } })
     expect(res.status).toBe(200)
     expect(await readJson(res)).toEqual({ data: { upid: UPID, node: 'pve1' } })
-    expect(writes()).toEqual([['/nodes/pve1/ceph/pool/vm-pool', 'PUT', 'size=3&min_size=2&pg_autoscale_mode=warn&target_size_ratio=0.1']])
+    expect(writes()).toEqual([['/nodes/pve1/ceph/pool/vm-pool', 'PUT', 'size=3&min_size=2&pg_autoscale_mode=warn&target_size_ratio=0.1&target_size=0']])
   })
 
   it('refuses a bad pool name in the path', async () => {

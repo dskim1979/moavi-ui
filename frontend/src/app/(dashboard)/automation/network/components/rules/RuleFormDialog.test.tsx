@@ -218,6 +218,38 @@ describe('RuleFormDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('resets the action when the type switches between a verdict and a group', () => {
+    const { onRuleChange } = renderDialog({ rule: { ...EMPTY_RULE, action: 'DROP' } })
+
+    pick('Type', 'GROUP (Security Group)')
+    expect(onRuleChange).toHaveBeenLastCalledWith({ ...EMPTY_RULE, type: 'group', action: 'sg-web' })
+    cleanup()
+
+    const again = renderDialog({ rule: { ...EMPTY_RULE, type: 'group', action: 'sg-db' } })
+    pick('Type', 'IN')
+    expect(again.onRuleChange).toHaveBeenLastCalledWith({ ...EMPTY_RULE, type: 'in', action: 'ACCEPT' })
+  })
+
+  it('refuses a bad address, bad ports, ports on ICMP and the engine comment marker', () => {
+    renderDialog({ rule: { ...EMPTY_RULE, proto: 'icmp', dport: '22', source: '10.0.0.300', dest: '10.0.0.0/33', comment: '[pc-microseg] mine' } })
+
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+    expect(screen.getAllByText('Enter an IP address, a CIDR, a range, an alias or an IP set (+name)')).toHaveLength(2)
+    expect(screen.getByText('Ports only apply to TCP or UDP')).toBeInTheDocument()
+    expect(screen.getByText('A comment starting with "[pc-microseg]" is reserved for micro-segmentation')).toBeInTheDocument()
+    cleanup()
+
+    renderDialog({ rule: { ...EMPTY_RULE, proto: 'tcp', dport: '70000', source: '10.0.0.1-10.0.0.9,+trusted', dest: 'net-mgmt' } })
+    expect(screen.getByText('Enter ports such as 22, 80:85 or 443,8443')).toBeInTheDocument()
+    expect(screen.queryByText('Enter an IP address, a CIDR, a range, an alias or an IP set (+name)')).toBeNull()
+  })
+
+  it('accepts a valid rule', () => {
+    renderDialog({ rule: { ...EMPTY_RULE, proto: 'tcp', dport: '22,80:85,ssh', source: '10.0.0.0/8', dest: 'fd00::1' } })
+
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
+  })
+
   it('renders nothing while closed', () => {
     renderDialog({ open: false })
 

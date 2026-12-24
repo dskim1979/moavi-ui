@@ -5,15 +5,16 @@ import { NextResponse } from 'next/server'
 
 import { getSessionPrisma } from '@/lib/tenant'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
-import { HV_CONN_SELECT } from '@/lib/moavi/hv'
+import { HV_CONN_SELECT, hvVmResourceId } from '@/lib/moavi/hv'
 import { vmScreenshot } from '@/lib/moavi/vmware/console'
 
 export const runtime = 'nodejs'
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; vmid: string }> }) {
-  const denied = await checkPermission(PERMISSIONS.VM_CONSOLE)
-  if (denied) return denied
   const { id, vmid } = await params
+  // MOAVI: 이 연결(또는 이 VM)에 받은 콘솔 권한만 — 화면 내용이 보이므로 다른 연결의 권한으로는 보지 못함
+  const denied = await checkPermission(PERMISSIONS.VM_CONSOLE, 'vm', hvVmResourceId(id, vmid))
+  if (denied) return denied
   const prisma = await getSessionPrisma()
   const conn = await prisma.connection.findFirst({ where: { id, type: 'vmware' }, select: HV_CONN_SELECT })
   if (!conn) return NextResponse.json({ error: 'Connection not found' }, { status: 404 })

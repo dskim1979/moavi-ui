@@ -65,6 +65,8 @@ import ChartContainer from '@/components/ChartContainer'
 
 import { formatBytes } from '@/utils/format'
 import { diskControllerLabel, scsiControllerLabel } from '@/lib/proxmox/diskController'
+import { filterSnapshotNameInput, snapshotNameError } from '@/lib/proxmox/snapshotName'
+import { friendlyPveError } from '@/lib/proxmox/friendlyError'
 import { formatDateTime } from '@/lib/i18n/date'
 import VmFirewallTab from '@/components/VmFirewallTab'
 import RestoreVmDialog from '@/components/backup/RestoreVmDialog'
@@ -445,6 +447,44 @@ export default function VmDetailTabs(props: any) {
   // A container has cores and a CPU limit, no sockets, CPU model, NUMA or
   // CPU flags: the config route drops those keys for it (roadmap#201 recette).
   const isLxcGuest = data?.vmType === 'lxc'
+
+  // "Revert pending changes" of the Hardware and Options tabs: PVE drops the
+  // listed pending keys for good, so it asks first and reports a failure.
+  const [revertingPending, setRevertingPending] = useState(false)
+  const revertPendingKeys = async (keys: string[]) => {
+    if (!keys.length || revertingPending) return
+    const guestName = data?.title || (selection?.id ? `VM ${parseVmId(selection.id).vmid}` : '')
+    if (!(await confirm({
+      title: t('inventory.revertPendingChanges'),
+      message: t('inventory.revertPendingConfirm', { name: guestName, count: keys.length }),
+      confirmLabel: t('inventory.revertPendingConfirmButton'),
+      color: 'warning',
+    }))) return
+    setRevertingPending(true)
+    try {
+      const { connId, node, type, vmid } = parseVmId(selection?.id || '')
+      const res = await fetch(
+        `/api/v1/connections/${encodeURIComponent(connId)}/guests/${type}/${encodeURIComponent(node)}/${encodeURIComponent(vmid)}/config`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ revert: keys.join(',') }),
+        },
+      )
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || json?.error) {
+        const detail = json?.error ? friendlyPveError(json.error) : `HTTP ${res.status}`
+        toast.error(`${t('inventory.revertPendingFailed', { name: guestName })}: ${detail}`)
+        return
+      }
+      toast.success(t('inventory.revertPendingDone', { name: guestName }))
+      if (refreshData) await refreshData()
+    } catch (e: any) {
+      toast.error(`${t('inventory.revertPendingFailed', { name: guestName })}: ${e?.message || e}`)
+    } finally {
+      setRevertingPending(false)
+    }
+  }
 
   // Dragging across any chart of the card selects that window on all of them.
   const rrdDrag = useChartDragRange(onRrdWindowSelect)
@@ -1010,24 +1050,9 @@ export default function VmDetailTabs(props: any) {
                           <Button
                             fullWidth
                             variant="contained"
-                            startIcon={<i className="ri-arrow-go-back-line" />}
-                            onClick={async () => {
-                              try {
-                                const { connId, node, type, vmid } = parseVmId(selection?.id || '')
-                                await fetch(
-                                  `/api/v1/connections/${encodeURIComponent(connId)}/guests/${type}/${encodeURIComponent(node)}/${encodeURIComponent(vmid)}/config`,
-                                  {
-                                    method: 'PUT',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ revert: revertKeys.join(',') }),
-                                  },
-                                )
-                                if (refreshData) await refreshData()
-                              } catch {
-                                // Best-effort; the inline alerts will persist until
-                                // the user refreshes manually if the revert fails.
-                              }
-                            }}
+                            disabled={revertingPending}
+                            startIcon={revertingPending ? <CircularProgress size={16} color="inherit" /> : <i className="ri-arrow-go-back-line" />}
+                            onClick={() => { void revertPendingKeys(revertKeys) }}
                           >
                             {t('inventory.revertPendingChanges')}
                           </Button>
@@ -2112,25 +2137,13 @@ export default function VmDetailTabs(props: any) {
                   ) : (
                     <Stack spacing={1}>
                     {/* Revert pending options button — same pattern as Hardware tab */}
-                    {data?.optionsInfo?.pendingKeys?.length > 0 && (
+                    {canConfig && data?.optionsInfo?.pendingKeys?.length > 0 && (
                       <Button
                         fullWidth
                         variant="contained"
-                        startIcon={<i className="ri-arrow-go-back-line" />}
-                        onClick={async () => {
-                          try {
-                            const { connId, node, type, vmid } = parseVmId(selection?.id || '')
-                            await fetch(
-                              `/api/v1/connections/${encodeURIComponent(connId)}/guests/${type}/${encodeURIComponent(node)}/${encodeURIComponent(vmid)}/config`,
-                              {
-                                method: 'PUT',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ revert: data.optionsInfo.pendingKeys.join(',') }),
-                              },
-                            )
-                            if (refreshData) await refreshData()
-                          } catch {}
-                        }}
+                        disabled={revertingPending}
+                        startIcon={revertingPending ? <CircularProgress size={16} color="inherit" /> : <i className="ri-arrow-go-back-line" />}
+                        onClick={() => { void revertPendingKeys(data.optionsInfo.pendingKeys) }}
                       >
                         {t('inventory.revertPendingChanges')}
                       </Button>
@@ -3675,9 +3688,10 @@ return (
                             size="small"
                             label={t('common.name')}
                             value={newSnapshotName}
-                            onChange={(e) => setNewSnapshotName(e.target.value.replaceAll(/[^a-zA-Z0-9_-]/g, ''))}
+                            onChange={(e) => setNewSnapshotName(filterSnapshotNameInput(e.target.value))}
                             placeholder="my-snapshot"
-                            helperText={t('inventory.snapshotNameHelp')}
+                            error={!!snapshotNameError(newSnapshotName.trim())}
+                            helperText={snapshotNameError(newSnapshotName.trim()) === 'reserved' ? t('inventory.snapshotNameReserved') : t('inventory.snapshotNameHelp')}
                             fullWidth
                           />
                           <TextField
@@ -3723,7 +3737,7 @@ return (
                               variant="contained"
                               size="small"
                               onClick={createSnapshot}
-                              disabled={!newSnapshotName.trim() || snapshotActionBusy || snapshotTaskBusy}
+                              disabled={!newSnapshotName.trim() || !!snapshotNameError(newSnapshotName.trim()) || snapshotActionBusy || snapshotTaskBusy}
                               startIcon={snapshotActionBusy || snapshotTaskBusy ? <CircularProgress size={14} /> : <i className="ri-camera-line" />}
                             >
                               {t('common.create')}
@@ -4249,8 +4263,6 @@ return (
                     onClose={() => setReplicationDialogState(null)}
                     onSaved={() => setReplicationLoaded(false)}
                   />
-
-                  {confirmDialog}
 
                   {/* Dialog Replication Log */}
                   <Dialog
@@ -4950,6 +4962,8 @@ return (
           />
         )
       })()}
+      {/* Shared confirmation (replication delete, pending-change revert) */}
+      {confirmDialog}
     </>
   )
 }

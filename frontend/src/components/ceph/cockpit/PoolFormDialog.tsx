@@ -39,6 +39,17 @@ const initialAutoscale = (mode: string | undefined): PoolAutoscale => (mode === 
 
 const toInt = (s: string) => (s.trim() === '' ? Number.NaN : Number(s))
 
+const GIB = 1024 ** 3
+
+/** The target the pool has now: a ratio wins, as in Ceph, when PVE reports both. */
+function initialTarget(pool: Pool | null): { kind: TargetKind; value: string } {
+  const ratio = pool?.targetSizeRatio ?? 0
+  const bytes = pool?.targetSize ?? 0
+  if (ratio > 0) return { kind: 'ratio', value: String(ratio) }
+  if (bytes > 0) return { kind: 'size', value: String(Math.max(1, Math.round(bytes / GIB))) }
+  return { kind: 'none', value: '' }
+}
+
 export default function PoolFormDialog({ open, mode, connId, pool, crushRules, onClose, onDone }: Readonly<PoolFormDialogProps>) {
   const t = useTranslations('cephCockpit.provision')
   const tc = useTranslations('common')
@@ -55,8 +66,9 @@ export default function PoolFormDialog({ open, mode, connId, pool, crushRules, o
   const [singleCopy, setSingleCopy] = useState(false)
   const [rule, setRule] = useState(editPool?.crushRuleName ?? '')
   const [autoscale, setAutoscale] = useState<PoolAutoscale>(initialAutoscale(editPool?.pgAutoscaleMode))
-  const [targetKind, setTargetKind] = useState<TargetKind>('none')
-  const [target, setTarget] = useState('')
+  const startTarget = initialTarget(editPool)
+  const [targetKind, setTargetKind] = useState<TargetKind>(startTarget.kind)
+  const [target, setTarget] = useState(startTarget.value)
   const [application, setApplication] = useState<PoolApplication>('rbd')
   const [addStorage, setAddStorage] = useState(true)
 
@@ -82,6 +94,8 @@ export default function PoolFormDialog({ open, mode, connId, pool, crushRules, o
     if (rule) shared.crushRule = rule
     if (targetKind === 'ratio') shared.targetRatio = targetN
     if (targetKind === 'size') shared.targetSizeGiB = targetN
+    // "None" on a pool that had a target: the server sets both to 0, which Ceph reads as none
+    if (edit && targetKind === 'none' && startTarget.kind !== 'none') shared.clearTarget = true
     const outcome = edit
       ? await task.run(cephPoolUrl(connId, poolName), 'PUT', shared)
       : await task.run(cephPoolsUrl(connId), 'POST', { name, ...shared, application, addStorage: application === 'rbd' ? addStorage : false })

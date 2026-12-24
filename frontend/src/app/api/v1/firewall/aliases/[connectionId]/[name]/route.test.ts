@@ -110,6 +110,16 @@ describe('PUT /api/v1/firewall/aliases/[connectionId]/[name]', () => {
     expect(updateAliasMock).not.toHaveBeenCalled()
   })
 
+  it('refuses a CIDR that is not one with a 400 and a code before calling anything', async () => {
+    const { PUT } = handlersOf(await import('./route'))
+
+    const res = await callRoute(PUT, { params, method: 'PUT', body: { ...body, cidr: 'not-an-address/24' } })
+
+    expect(res.status).toBe(400)
+    expect(await readJson<any>(res)).toMatchObject({ code: 'INVALID_CIDR' })
+    expect(orchestrator.put).not.toHaveBeenCalled()
+  })
+
   it('propagates a non-unavailable orchestrator error as a 500 and never writes to PVE', async () => {
     orchestrator.put.mockRejectedValue(new Error('Orchestrator 400: invalid cidr'))
 

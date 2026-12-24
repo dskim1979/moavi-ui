@@ -104,8 +104,19 @@ describe('PoolFormDialog, creation', () => {
     expect(d.getByRole('button', { name: 'Create' })).toBeDisabled()
   })
 
+  it('words a known refusal code itself and puts a lead-in before an unknown server text', async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: 'Set a target ratio or a target size, not both', code: 'POOL_TARGET_BOTH' }, 400))
+    const d = create()
+    fireEvent.change(d.getByLabelText('Name'), { target: { value: 'vm-pool' } })
+    fireEvent.click(d.getByRole('button', { name: 'Create' }))
+    expect(await d.findByTestId('task-failure')).toHaveTextContent('Set a target ratio or a target size, not both')
+    fetchMock.mockResolvedValueOnce(json({ error: "pool 'vm-pool' already exists", code: 'PVE_ERROR' }, 500))
+    fireEvent.click(d.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(d.getByTestId('task-failure')).toHaveTextContent("Request refused: pool 'vm-pool' already exists"))
+  })
+
   it('shows the route refusal', async () => {
-    fetchMock.mockResolvedValue(json({ error: 'No node of the cluster is online' }, 503))
+    fetchMock.mockResolvedValue(json({ error: 'No node of the cluster is online', code: 'NO_ONLINE_NODE' }, 503))
     const d = create()
     fireEvent.change(d.getByLabelText('Name'), { target: { value: 'vm-pool' } })
     fireEvent.click(d.getByRole('button', { name: 'Create' }))
@@ -129,5 +140,19 @@ describe('PoolFormDialog, edit', () => {
       size: 4, minSize: 2, allowSingleCopy: false, autoscale: 'warn', crushRule: 'replicated_ssd',
     }]])
     expect(toast.success).toHaveBeenCalledWith('Pool vm-pool updated')
+  })
+
+  it('starts from the current target and clears it when None is chosen', async () => {
+    const onDone = vi.fn()
+    renderWithProviders(<PoolFormDialog open mode='edit' connId='c1' pool={{ ...POOL, targetSizeRatio: 0.2 }} crushRules={RULES} onClose={vi.fn()} onDone={onDone} />)
+    const d = within(screen.getByRole('dialog'))
+    expect(d.getByLabelText('Target ratio (0 to 1)')).toHaveValue('0.2')
+    fireEvent.mouseDown(d.getByRole('combobox', { name: 'Autoscale target' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    fireEvent.click(d.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(sent()[0][2]).toMatchObject({ clearTarget: true })
+    expect(sent()[0][2]).not.toHaveProperty('targetRatio')
   })
 })

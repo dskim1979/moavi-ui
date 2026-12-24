@@ -555,6 +555,23 @@ export default function RollingUpdateWizard({
     }
   }, [connectionId, config, nodeOrder, excludedNodes])
   
+  // An engine refusal in the operator's language: the known ones by their
+  // code, any other one after a translated lead-in (never the bare English).
+  const rollingErrorText = useCallback((json: any, lead: 'rollingUpdateFailed' | 'postActionFailed') => {
+    switch (json?.code) {
+      case 'ROLLING_ALREADY_RUNNING': return t('updates.rollingAlreadyRunning')
+      case 'ROLLING_PREFLIGHT_FAILED': {
+        const errors = Array.isArray(json.errors) && json.errors.length ? json.errors.join('; ') : String(json.error || '')
+
+        return t('updates.rollingPreflightFailed', { errors })
+      }
+      case 'ROLLING_ACTION_NOT_ALLOWED': return t('updates.rollingActionNotAllowed')
+      case 'ROLLING_NO_PENDING_APPROVAL': return t('updates.rollingNoPendingApproval')
+    }
+
+    return t(`updates.${lead}`, { error: json?.error || t('updates.unknownErrorRolling') })
+  }, [t])
+
   // Start rolling update
   const startRollingUpdate = useCallback(async () => {
     if (starting) return
@@ -580,7 +597,7 @@ export default function RollingUpdateWizard({
       const json = await res.json()
       
       if (!res.ok) {
-        throw new Error(json.error || 'Failed to start rolling update')
+        throw new Error(rollingErrorText(json, 'rollingUpdateFailed'))
       }
       
       setRollingUpdate(json.data)
@@ -609,11 +626,11 @@ export default function RollingUpdateWizard({
       
       setPollingInterval(interval)
     } catch (e: any) {
-      setExecutionError(e.message || 'Unknown error')
+      setExecutionError(e.message || t('updates.unknownErrorRolling'))
     } finally {
       setStarting(false)
     }
-  }, [starting, connectionId, config, nodeOrder, excludedNodes])
+  }, [starting, connectionId, config, nodeOrder, excludedNodes, rollingErrorText, t])
   
   // Pause/Resume/Cancel/Approve actions. `approve` is what a run paused with
   // pending_approval wants: Resume happened to work because the orchestrator
@@ -636,15 +653,15 @@ export default function RollingUpdateWizard({
       })
       
       if (!res.ok) {
-        const json = await res.json()
-        throw new Error(json.error || `Failed to ${action}`)
+        const json = await res.json().catch(() => ({}))
+        throw new Error(rollingErrorText(json, 'postActionFailed'))
       }
     } catch (e: any) {
-      setExecutionError(e.message)
+      setExecutionError(e.message || t('updates.unknownErrorRolling'))
     } finally {
       setActionBusy(false)
     }
-  }, [rollingUpdate, actionBusy, confirm, t, connectionName, connectionId])
+  }, [rollingUpdate, actionBusy, confirm, t, connectionName, connectionId, rollingErrorText])
   
   // Format time
   const formatTime = (minutes: number) => {

@@ -834,7 +834,7 @@ return
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
               <FormControlLabel
                 control={<Checkbox checked={discard} onChange={(e) => setDiscard(e.target.checked)} size="small" />}
-                label="Discard"
+                label={t('inventory.createVm.discard')}
               />
               <FormControlLabel
                 control={<Checkbox checked={iothread} onChange={(e) => setIothread(e.target.checked)} size="small" />}

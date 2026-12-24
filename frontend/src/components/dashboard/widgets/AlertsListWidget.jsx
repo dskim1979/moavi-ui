@@ -54,9 +54,9 @@ function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t, nodeSt
   if (!alert) return null
 
   const severityConfig = {
-    crit: { label: 'CRITICAL', color: 'error' },
-    warn: { label: 'WARNING', color: 'warning' },
-    info: { label: 'INFO', color: 'info' },
+    crit: { label: t('alerts.critical'), color: 'error' },
+    warn: { label: t('alerts.warning'), color: 'warning' },
+    info: { label: t('alerts.infoLevel'), color: 'info' },
   }
 
   const cfg = severityConfig[alert.severity] || severityConfig.info
@@ -206,7 +206,7 @@ return '#14B8A6'
       <Box sx={{ height: '100%', ...darkCard, overflow: 'auto' }}>
         {alerts.map((alert, idx) => {
           const sevColor = getSeverityColor(alert.severity)
-          const sevLabel = alert.severity === 'crit' ? 'CRIT' : alert.severity === 'warn' ? 'WARN' : 'INFO'
+          const sevLabel = t(alert.severity === 'crit' ? 'alerts.critical' : alert.severity === 'warn' ? 'alerts.warning' : 'alerts.infoLevel')
 
           return (
             <Box

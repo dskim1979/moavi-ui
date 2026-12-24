@@ -692,7 +692,8 @@
       "topConsumers": "Principales consumidores",
       "uptimeNodes": "Tiempo de actividad de nodos",
       "used": "Usado",
-      "provisioned": "Provisionado"
+      "provisioned": "Provisionado",
+      "alertsOk": "OK"
     },
     "noPveCluster": "Sin cluster PVE",
     "noGroup": "Sin grupo",
@@ -1297,7 +1298,7 @@
       "cifs": "SMB/CIFS"
     },
     "lxcFeaturesHint": "Proxmox reserva las funciones de contenedor a la propia cuenta root@pam, y un token de API nunca es root@pam. Desde MOAVI solo se puede cambiar nesting, y solo en un contenedor sin privilegios. Cambie las demás funciones, o cualquier función de un contenedor privilegiado, en la interfaz web de Proxmox.",
-    "snapshotNameHelp": "Letters, numbers, - y _ only",
+    "snapshotNameHelp": "Empieza por una letra; letras, números, - y _ (2-40 caracteres)",
     "includeRam": "Incluir RAM",
     "vmMustBeRunning": "La VM debe estar en ejecución",
     "haNotEnabled": "HA no habilitado",
@@ -1326,10 +1327,10 @@
     "snapshotCreated": "Snapshot creado correctamente",
     "snapshotDeleted": "Snapshot eliminado correctamente",
     "snapshotRestored": "Snapshot restaurado correctamente",
-    "deleteAllSnapshots": "Delete all snapshots",
+    "deleteAllSnapshots": "Eliminar todas las instantáneas",
     "deleteAllSnapshotsConfirm": "This will permanently delete all snapshots of {name}!",
-    "deletingSnapshots": "Deleting",
-    "snapshotsAllDeleted": "All snapshots deleted",
+    "deletingSnapshots": "Eliminando",
+    "snapshotsAllDeleted": "Se eliminaron todas las instantáneas",
     "enterMaintenance": "Entrar en mantenimiento",
     "exitMaintenance": "Salir de mantenimiento",
     "confirmEnterMaintenance": "¿Quieres poner este nodo en modo mantenimiento? Las VMs dejarán de migrarse automáticamente a este nodo.",
@@ -2645,7 +2646,24 @@
     "powerActionSent": "\"{name}\": {action} solicitado",
     "powerActionFailed": "\"{name}\": {action} falló",
     "powerActionConfirm": "¿Ejecutar {action} en \"{name}\"?",
-    "convertTemplateFailed": "No se pudo convertir la VM {vmid} en plantilla"
+    "convertTemplateFailed": "No se pudo convertir la VM {vmid} en plantilla",
+    "snapshotNameRequired": "Introduzca un nombre de instantánea.",
+    "snapshotNameInvalid": "El nombre de la instantánea no cumple la regla: empezar por una letra y usar letras, números, - y _ (2-40 caracteres).",
+    "snapshotNameReserved": "\"current\" está reservado por Proxmox y no se puede usar como nombre de instantánea.",
+    "snapshotQuotaExceeded": "La cuota de instantáneas del vDC está agotada. Elimine instantáneas que no use o aumente la cuota.",
+    "snapshotCreateFailed": "No se pudo crear la instantánea de \"{name}\"",
+    "snapshotStarted": "Se inició la instantánea \"{snapshot}\" de \"{name}\". Se le avisará cuando termine.",
+    "revertPendingConfirm": "¿Revertir los {count} cambios pendientes de \"{name}\"? Los cambios revertidos no se pueden recuperar.",
+    "revertPendingConfirmButton": "Revertir",
+    "revertPendingFailed": "No se pudieron revertir los cambios pendientes de \"{name}\"",
+    "revertPendingDone": "Cambios pendientes de \"{name}\" revertidos.",
+    "entityTagForbidden": "No tiene permiso para cambiar estas etiquetas.",
+    "entityTagSaveFailed": "No se pudieron guardar las etiquetas",
+    "favoriteAddFailed": "No se pudo añadir \"{name}\" a favoritos.",
+    "favoriteRemoveFailed": "No se pudo quitar \"{name}\" de favoritos.",
+    "treeLoadFailed": "No se pudo cargar el inventario.",
+    "deleteBackupJobFailed": "No se pudo eliminar el trabajo de copia de seguridad.",
+    "noOnlineNodesInCluster": "No hay nodos en línea en el clúster seleccionado"
   },
   "inventoryPage": {
     "newTag": "Nueva etiqueta...",
@@ -3119,7 +3137,20 @@
       "testConsole": "Consola",
       "testStop": "Detener la prueba",
       "testBlocksCutover": "Detenga la prueba en curso antes del cutover",
-      "testRowLabel": "Prueba"
+      "testRowLabel": "Prueba",
+      "coldSourceChecking": "Comprobando que {node} llega a la dirección desde la que se descargan los discos de origen…",
+      "coldSourceOk": "{node} llega a la dirección desde la que se descargan los discos de origen ({endpoints}).",
+      "coldSourceBlocked": "{node} no puede llegar a {endpoints}, desde donde se descargan los discos de origen. La descarga se hace en el nodo Proxmox, no en MOAVI: permita la IP del nodo en el lado de vCenter (en un vCenter alojado, sus IP permitidas) y en cada cortafuegos intermedio.",
+      "coldSourceUnresolved": "{host} (nombre no resuelto en el nodo)",
+      "coldSourceError": "No se pudo comprobar desde {node} la dirección desde la que se descargan los discos de origen: {error}. La migración la comprueba de nuevo antes de descargar.",
+      "coldSourceBatchChecking": "Comprobando que los nodos de destino llegan a la dirección desde la que se descargan los discos de origen…",
+      "coldSourceBatchBlocked": "{node} no puede llegar a {endpoints}, desde donde se descargan los discos de {vms}. La descarga se hace en el nodo Proxmox, no en MOAVI: permita la IP del nodo en el lado de vCenter (en un vCenter alojado, sus IP permitidas) y en cada cortafuegos intermedio.",
+      "copyHostedCloudHint": "El nodo llega al vCenter pero no a sus hosts ESXi, como en un vCenter alojado cuyos hosts no son accesibles desde fuera: use una migración sin conexión, que descarga a través del vCenter.",
+      "warmPrereqCopy": "Red de origen",
+      "warmPrereqCopyReady": "{address} accesible en el puerto {ports}",
+      "warmPrereqTitleBlocked": "{node} no puede ejecutar esta migración en caliente",
+      "warmPrereqCopyUnreachable": "no accesible desde el nodo: {items}",
+      "warmPrereqCopyProbeFailed": "no se pudo comprobar: {error}"
     },
     "extDashboard": {
       "hosts": "Hosts",
@@ -3137,7 +3168,9 @@
       "dataTransferred": "Datos transferidos",
       "recentMigrations": "Migraciones recientes",
       "vmStatus": "Estado de VM"
-    }
+    },
+    "hypervDiskPaths": "Rutas de discos VHDX",
+    "hypervDiskPathsHelp": "Una ruta por línea. El recurso SMB se monta automáticamente."
   },
   "storage": {
     "title": "Almacenamiento",
@@ -6025,7 +6058,19 @@
       "unavailable": "No se puede contactar con el motor de MOAVI; la licencia no se aplicó. Inténtelo más tarde.",
       "forbidden": "No tiene permiso para aplicar una licencia.",
       "other": "La licencia no se aplicó: {detail}"
-    }
+    },
+    "deleteConnectionConfirmNamed": "¿Eliminar la conexión {type} \"{name}\"?",
+    "detectCephFound": "Ceph detectado",
+    "detectCephNone": "No se encontró Ceph en esta conexión",
+    "detectCephNotFound": "Conexión no encontrada",
+    "detectCephFailed": "No se pudo volver a detectar Ceph: {error}",
+    "hypervSetup": {
+      "intro": "Ejecute estos comandos en PowerShell como administrador en el servidor Hyper-V. Abren WinRM por HTTPS (5986) con un certificado; introduzca la dirección como https://(nombre del servidor).",
+      "certNote": "Si tiene un certificado de su organización, use su huella (Thumbprint) en lugar de New-SelfSignedCertificate. Un certificado autofirmado se fija tras comprobar su huella en la primera conexión.",
+      "shareNote": "Las tres últimas líneas comparten la carpeta de discos de las VM (funciona en cualquier idioma de Windows). Cambie la ruta a su carpeta de VM.",
+      "httpTestOnly": "Solo para pruebas: conectarse por HTTP (5985) con una dirección http:// requiere además el ajuste siguiente, pero entonces las credenciales y los comandos viajan sin cifrar por la red. No lo use en producción."
+    },
+    "nutanixHelp": "Nombre de host o IP de Nutanix Prism Central (puerto 9440). Los discos se exportan como imágenes y se convierten con virt-v2v, que inyecta automáticamente los controladores virtio."
   },
   "green": {
     "score": {
@@ -6350,7 +6395,11 @@
       "replicationFix": "Corrección de réplica",
       "drillRun": "Simulacro de restauración",
       "aiAction": "Acción del asistente"
-    }
+    },
+    "invalidDate": "No se pudo leer el periodo como fecha. Vuelva a introducir Desde y Hasta.",
+    "exportFailed": "No se pudo exportar el registro de auditoría.",
+    "exportAuditFailed": "No se pudo registrar la exportación en el registro de auditoría, así que no se descargó nada. Inténtelo de nuevo en un momento.",
+    "exportTruncated": "Se exportaron los primeros {count} de {total} registros coincidentes. Acote el periodo y exporte por partes."
   },
   "security": {
     "title": "Seguridad",
@@ -7602,7 +7651,8 @@
       "failingBackTooltip": "Cancele el failback antes de eliminar este plan.",
       "jobColumn": "Trabajo de replicación",
       "sharesGuestsWith": "Comparte VMs con: {plans}",
-      "alsoInPlan": "también en {plan}"
+      "alsoInPlan": "también en {plan}",
+      "deleteBusy": "Hay una operación de este plan en curso, no se puede eliminar. Vuelva a intentarlo cuando termine."
     },
     "rpoTargetLabel": "RPO objetivo",
     "createJob": {
@@ -7809,7 +7859,12 @@
       "completeLocked": "La replicación está bloqueada y el plan está conmutado — el failback lo devolverá.",
       "clonesDestroyed": "Clones eliminados, configuración restaurada",
       "testActiveConflict": "Hay una prueba de conmutación activa. Ejecute la limpieza antes de iniciar esta operación.",
-      "unavailableRefreshed": "El orquestador no respondió a tiempo. El estado mostrado se ha actualizado, compruébelo antes de reintentar."
+      "unavailableRefreshed": "El orquestador no respondió a tiempo. El estado mostrado se ha actualizado, compruébelo antes de reintentar.",
+      "failoverRunning": "Ya hay una conmutación por error de este plan en curso. Vuelva a intentarlo cuando termine.",
+      "failedOverConflict": "Hay invitados de este plan en conmutación por error. Realice primero la conmutación de regreso.",
+      "cleanupTestRunning": "La conmutación de prueba sigue en curso. Límpiela cuando termine.",
+      "cleanupAlreadyRunning": "La limpieza de esta prueba ya está en curso.",
+      "failbackRunning": "Hay una conmutación de regreso de este plan en curso. Vuelva a intentarlo cuando termine o se cancele."
     },
     "failback": {
       "phase1Title": "Replicación inversa en curso",
@@ -8464,7 +8519,10 @@
     "moveDiskBeforeMigrate": "mover {disk} a {storage} antes de migrar",
     "migrateAfterMoveRefused": "Discos movidos, pero el siguiente paso fue rechazado: {error}",
     "migrateGuestFailed": "{name}: migración fallida: {reason}",
-    "bulkStillRunning": "{count} siguen en curso en Proxmox"
+    "bulkStillRunning": "{count} siguen en curso en Proxmox",
+    "confirmShutdownBody": "Envía al sistema invitado una señal de apagado para que se apague limpiamente. Si no responde, puede seguir encendido.",
+    "confirmSuspendBody": "Pausa la ejecución y conserva el estado de la memoria. Al reanudar continúa donde se detuvo.",
+    "confirmRebootBody": "Envía al sistema invitado una señal de reinicio para que se reinicie limpiamente."
   },
   "vmConfig": {
     "title": "Configuración de VM",
@@ -8875,7 +8933,10 @@
       "quota_exhausted": "Su contingente de GPU no tiene sitio para esto ({used} de {count} en uso).",
       "gpu_check_unavailable": "El contingente de GPU no se puede comprobar por el momento. Inténtelo de nuevo en unos instantes."
     },
-    "firewallManagedByProvider": "Gestionado por su proveedor"
+    "firewallManagedByProvider": "Gestionado por su proveedor",
+    "storageRequired": "Seleccione un almacenamiento.",
+    "maxDevicesReached": "Se pueden añadir como máximo {max} dispositivos {kind}.",
+    "maxSerialReached": "Se pueden añadir como máximo {max} puertos serie."
   },
   "ldap": {
     "description": "Configure la autenticación LDAP/Active Directory para permitir que los usuarios inicien sesión con sus credenciales corporativas.",
@@ -9232,7 +9293,10 @@
     "hostFlagUnsetFailed": "No se pudo desactivar el indicador \"{flag}\" en el host {host}.",
     "flagWriteForbidden": "No tiene permiso para esta acción.",
     "flagWriteInvalidHost": "El nombre de host no es válido.",
-    "flagManualHint": "Ejecútelo manualmente en un nodo PVE:"
+    "flagManualHint": "Ejecútelo manualmente en un nodo PVE:",
+    "flagUnsetConfirm": "¿Quitar el indicador \"{flag}\" de todo el clúster?",
+    "hostFlagUnsetConfirm": "¿Quitar el indicador \"{flag}\" del host {host}?",
+    "flagUnsetConfirmButton": "Quitar"
   },
   "cephNoout": {
     "setOption": "Activar Ceph noout en los OSD de este nodo ({count})",
@@ -9299,7 +9363,11 @@
     "monAddressHelp": "Opcional: una o varias IP de la red pública Ceph, separadas por comas. Vacío: la dirección del nodo en esa red.",
     "monCreateStarted": "Tarea iniciada: creando un monitor en {node}",
     "mgrCreateStarted": "Tarea iniciada: creando un manager en {node}",
-    "createFailed": "La creación falló: {error}"
+    "createFailed": "La creación falló: {error}",
+    "error_CONNECTION_NOT_FOUND": "Conexión no encontrada. Recargue la página e inténtelo de nuevo.",
+    "error_NODE_INVALID": "Nombre de nodo no válido",
+    "error_ACTION_INVALID": "La acción debe ser start, stop o restart",
+    "error_SERVICE_INVALID": "Nombre de servicio no válido: se espera mon.ID, mgr.ID, mds.ID u osd.N"
   },
   "storageOverview": {
     "latency": "Latencia",
@@ -9310,7 +9378,10 @@
     "readTooltip": "Bytes por segundo leídos por los discos invitados en este almacenamiento en la última recopilación",
     "writeTooltip": "Bytes por segundo escritos por los discos invitados en este almacenamiento en la última recopilación",
     "scope": "Ámbito",
-    "nodes": "Nodo(s)"
+    "nodes": "Nodo(s)",
+    "nodeCount": "{count, plural, one {# nodo} other {# nodos}}",
+    "monHost": "Host de monitor",
+    "usageOk": "OK"
   },
   "eventsPage": {
     "aFewSecondsAgo": "hace unos segundos",
@@ -10258,7 +10329,27 @@
       "navigation": "Páginas de {group}"
     },
     "deleteIpSetEntryConfirm": "¿Eliminar {cidr} del conjunto IP \"{name}\"?",
-    "deleteIpSetEntryWarning": "No se puede deshacer. {cidr} se quita de inmediato del conjunto IP {name} del firewall del clúster."
+    "deleteIpSetEntryWarning": "No se puede deshacer. {cidr} se quita de inmediato del conjunto IP {name} del firewall del clúster.",
+    "ruleForm": {
+      "badAddress": "Introduzca una dirección IP, un CIDR, un rango, un alias o un conjunto de IP (+nombre)",
+      "badPorts": "Introduzca puertos como 22, 80:85 o 443,8443",
+      "portsNeedTcpUdp": "Los puertos solo se aplican a TCP o UDP",
+      "reservedComment": "Un comentario que empieza por \"[pc-microseg]\" está reservado para la microsegmentación"
+    },
+    "zoneObjectLocked": "Gestionado por la microsegmentación. No se puede cambiar aquí: cambie las zonas y los flujos en la pantalla de microsegmentación.",
+    "zoneObjectChip": "Microsegmentación",
+    "zoneMembersLocked": "Los miembros de este grupo de zona siguen las etiquetas de zona de los invitados. No se pueden asociar ni desasociar aquí: asigne invitados a zonas en la pantalla de microsegmentación.",
+    "zoneNameReserved": "Los nombres que empiezan por \"pcz-\" están reservados para la microsegmentación",
+    "sgRulesChanged": "Las reglas del grupo \"{group}\" cambiaron en Proxmox desde que se mostraron, así que no se cambió nada. La lista se volvió a leer: revísela e inténtelo de nuevo.",
+    "sgRulesReadFailed": "No se pudieron volver a leer las reglas del grupo antes del cambio, así que no se cambió nada: {reason}",
+    "sgWriteFailed": "No se pudo cambiar el grupo de seguridad: {reason}",
+    "deleteSgRuleWarning": "Se eliminará la regla {rule} del grupo de seguridad \"{group}\". No se puede deshacer.",
+    "anyAddress": "cualquiera",
+    "objectWriteFailed": "No se pudo guardar el cambio: {reason}",
+    "objectNameInvalid": "Un nombre empieza por una letra y solo contiene letras, dígitos, - y _ (64 como máximo)",
+    "objectCidrInvalid": "Introduzca una dirección IP o un CIDR (como 10.0.0.0/24)",
+    "objectEntryInvalid": "Introduzca una dirección IP, un CIDR (como 10.0.0.0/24) o un nombre de alias",
+    "featureName": "Microsegmentación / Cortafuegos"
   },
   "deployWizard": {
     "dialogTitle": "Despliegue de firewall de clúster",
@@ -10475,7 +10566,8 @@
     "title": "Acerca de",
     "subtitle": "MOAVI - Gestión centralizada de Proxmox",
     "description": "Solución de gestión centralizada para entornos Proxmox VE multiclúster.",
-    "copyright": "© 2025 - Todos los derechos reservados"
+    "copyright": "© 2026 MAKUS SYSTEMS Co., Ltd.",
+    "thirdPartyNotices": "Avisos de código abierto de terceros"
   },
   "updates": {
     "rollingUpdate": "Actualización gradual",
@@ -10621,7 +10713,7 @@
     "migrationTimeoutHint": "Tiempo máximo de espera por cada migración de VM, gestionada por HA o no, antes de considerar el nodo fallido. 600 segundos por defecto; auméntelo para VM grandes o redes de migración lentas.",
     "rebootTimeoutHint": "Tras un reinicio, tiempo máximo de espera hasta que el nodo vuelva a ser accesible por SSH y por la API de Proxmox antes de considerarlo fallido. 300 segundos por defecto.",
     "minHealthyNodesHint": "Número de nodos que deben permanecer en línea y sanos mientras se actualiza uno. 1 por defecto. El mantenimiento del quórum se comprueba aparte, a partir de los votos de corosync y del QDevice.",
-    "shutdownLocalVmsRollingHint": "Las VM con discos en almacenamiento local no pueden migrarse. Activado, se apagan limpiamente antes de la actualización; MOAVI no las vuelve a arrancar, solo las marcadas Iniciar al arrancar vuelven con el nodo. Desactivado, se omiten y un reinicio del nodo, si hace falta, las detendrá de todos modos.",
+    "shutdownLocalVmsRollingHint": "Las VM con discos en almacenamiento local no se pueden migrar. Si está activado, se apagan de forma ordenada antes de la actualización y MOAVI las vuelve a iniciar cuando ese nodo termina o se detiene la actualización. Si está desactivado, se omiten y un reinicio del nodo, si es necesario, las detendrá de todos modos.",
     "waitCephHealthyHint": "Cuando un nodo vuelve, espera hasta 5 minutos a que Ceph informe HEALTH_OK antes de pasar al siguiente, para no apagar nunca un segundo nodo mientras el clúster aún se recupera. Un tiempo de espera agotado solo registra una advertencia.",
     "setCephNoout": "Establecer la flag Ceph noout durante el mantenimiento",
     "abortOnFailure": "Abortar en caso de fallo",
@@ -10765,7 +10857,11 @@
     "guestDiscoveryFailed": "No se pudieron listar los invitados de este nodo ({error}), por lo que no se puede planificar su evacuación. Cierre el diálogo y vuelva a intentarlo.",
     "stopRollingUpdate": "Detener actualización",
     "stopRollingUpdateTitle": "Detener actualización progresiva",
-    "stopRollingUpdateConfirm": "¿Detener la actualización progresiva del clúster \"{cluster}\"? Los nodos restantes no se actualizarán; los ya actualizados se quedan como están."
+    "stopRollingUpdateConfirm": "¿Detener la actualización progresiva del clúster \"{cluster}\"? Los nodos restantes no se actualizarán; los ya actualizados se quedan como están.",
+    "rollingAlreadyRunning": "Ya hay una actualización progresiva en curso en este clúster.",
+    "rollingPreflightFailed": "Las comprobaciones previas no se superaron, no se inició nada: {errors}",
+    "rollingActionNotAllowed": "La actualización progresiva no puede hacer esto en su estado actual. Actualice y vuelva a comprobar.",
+    "rollingNoPendingApproval": "Ningún nodo está esperando una aprobación."
   },
   "replication": {
     "title": "Replicación",
@@ -11665,7 +11761,9 @@
       "vcpus": "{count} vCPU",
       "disks": "{count, plural, one {# disco} other {# discos}}",
       "nics": "{count, plural, one {# tarjeta de red} other {# tarjetas de red}}"
-    }
+    },
+    "truncated": "Se muestran los {shown, number} registros más recientes de {total, number}. Los más antiguos no aparecen en la lista, las barras de actividad ni el CSV.",
+    "forbidden": "No tiene permiso para modificar el registro de cambios."
   },
   "tenants": {
     "removeUserConfirm": "¿Quitar a «{name}» de este inquilino? La cuenta de usuario no se elimina.",
@@ -14075,7 +14173,22 @@
         "following": "Esperando la tarea de Proxmox…",
         "failed": "La tarea de Proxmox ha fallado: {reason}",
         "failedBare": "La tarea de Proxmox ha fallado.",
-        "timeout": "La tarea de Proxmox sigue en curso. Sígala en el centro de tareas; el panel se actualizará cuando termine."
+        "timeout": "La tarea de Proxmox sigue en curso. Sígala en el centro de tareas; el panel se actualizará cuando termine.",
+        "refused": "Solicitud rechazada: {reason}",
+        "codes": {
+          "CONNECTION_NOT_FOUND": "Conexión no encontrada. Recargue la página e inténtelo de nuevo.",
+          "NO_ONLINE_NODE": "Ningún nodo del clúster está en línea",
+          "POOL_NAME_INVALID": "Nombre del pool: letras, dígitos, punto, guion y guion bajo, 64 caracteres como máximo",
+          "POOL_APPLICATION_INVALID": "La aplicación debe ser rbd, cephfs o rgw",
+          "POOL_SIZE_INVALID": "El tamaño debe ser un número entero de 1 a 7",
+          "POOL_MIN_SIZE_INVALID": "El tamaño mín. debe ser un número entero de 1 al tamaño",
+          "POOL_SINGLE_COPY_UNCONFIRMED": "El tamaño mín. 1 acepta escrituras en una sola copia: confírmelo explícitamente",
+          "POOL_AUTOSCALE_INVALID": "El modo de autoescalado de PG debe ser on, warn u off",
+          "POOL_RULE_INVALID": "Nombre de regla CRUSH no válido",
+          "POOL_TARGET_BOTH": "Defina una proporción objetivo o un tamaño objetivo, no ambos",
+          "POOL_TARGET_RATIO_INVALID": "La proporción objetivo debe estar entre 0 y 1",
+          "POOL_TARGET_SIZE_INVALID": "El tamaño objetivo debe ser un número entero de GiB"
+        }
       },
       "pool": {
         "create": "Crear pool",
@@ -14118,7 +14231,10 @@
         "deleteConfirm": "Escriba {name} para confirmar",
         "deleteExternal": "No se comprueban otros clústeres que usen este pool como almacenamiento RBD externo.",
         "hasGuests": "Estos discos de invitados siguen en el pool: muévalos o elimínelos primero.",
-        "guestsUnknown": "No se pudo leer el contenido de estos almacenamientos, así que el pool no se elimina:"
+        "guestsUnknown": "No se pudo leer el contenido de estos almacenamientos, así que el pool no se elimina:",
+        "deleteStoragesLoading": "Leyendo...",
+        "deleteStoragesUnknown": "No se pudo leer",
+        "deleteStoragesError": "No se pudieron leer los almacenamientos PVE de este pool, por lo que no se puede eliminar ahora. Cierre el diálogo y vuelva a intentarlo en breve."
       },
       "osd": {
         "create": "Crear OSD",
@@ -14963,7 +15079,7 @@
     "drifts": {
       "asOf": "Al último ciclo completo, {time}",
       "asOfNone": "Aún no hay un ciclo completo: las desviaciones aparecen tras el primero.",
-      "empty": "Sin desviaciones: Proxmox coincide con la política.",
+      "empty": "Sin desviaciones: el cortafuegos del clúster está activado. Esta lista solo comprueba el cortafuegos del clúster; el contenido de los conjuntos de IP y los grupos de seguridad se ajusta a la política en cada ejecución completa.",
       "loading": "Cargando desviaciones...",
       "ignore": "Ignorar",
       "restore": "Mostrar de nuevo",
@@ -16383,7 +16499,15 @@
       "engineFlowRule": "Regla del motor: edítela como su flujo (menú o doble clic)",
       "exceptionRule": "Excepción: {source} → {destination} (se edita en su zona)",
       "exceptionRuleRemoved": "Excepción: {source} → {destination}, eliminación pendiente (próxima aplicación)",
-      "knownZoneRule": "La zona {zone} es conocida: lo que una zona observada le envía no se registra"
+      "knownZoneRule": "La zona {zone} es conocida: lo que una zona observada le envía no se registra",
+      "codeStalePosition": "La regla ya no está en la posición sobre la que se hizo el borrador: la lista cambió en Proxmox. Descarte los cambios de esta sección y vuelva a hacerlos.",
+      "codeNotOurs": "No se pudo mover la nueva regla a su posición: la regla superior no es la recién creada. Descarte los cambios de esta sección y revise la lista en Proxmox.",
+      "codeManagedRule": "Las reglas gestionadas por la microsegmentación no se pueden cambiar ni se puede mover una regla entre ellas. Descarte los cambios de esta sección.",
+      "codeTimeBudget": "La publicación se detuvo antes de quedarse sin tiempo.",
+      "codePublishRunning": "Hay otra publicación en curso en este clúster. Vuelva a publicar cuando termine.",
+      "codeConfirmRequired": "Tantos cambios deben confirmarse antes de publicar. Pulse Publicar de nuevo para confirmar.",
+      "codePveError": "Proxmox rechazó el cambio: {reason}",
+      "codeInvalid": "Un cambio del borrador no es válido, no se publicó nada: {reason}"
     },
     "discard": {
       "button": "Descartar cambios",
@@ -17008,5 +17132,33 @@
     "perHostInfo": "Límite de las copias warm que leen de un mismo host de este origen, compartido por esas copias sea cual sea su lote.",
     "perHost": "Límite de velocidad de copia por host de origen (MB/s)",
     "perHostCaption": "Vacío significa sin límite. Un lote o una migración puede fijar un límite propio más bajo: cada copia toma el menor de los dos."
+  },
+  "storageContent": {
+    "types": {
+      "images": "Discos de VM",
+      "rootdir": "Volúmenes de CT",
+      "iso": "Imágenes ISO",
+      "backup": "Copias de seguridad",
+      "snippets": "Fragmentos",
+      "vztmpl": "Plantillas de CT",
+      "import": "Importación"
+    },
+    "deleteConfirm": "¿Seguro que quiere eliminar <b>{name}</b>?",
+    "size": "Tamaño: {size}",
+    "attachedWarning": "Este volumen puede estar conectado a una VM/CT. Eliminarlo podría causar pérdida de datos.",
+    "attachedWarningVmid": "Este volumen puede estar conectado a una VM/CT ({vmid}). Eliminarlo podría causar pérdida de datos.",
+    "deleting": "Eliminando...",
+    "delete": "Eliminar",
+    "uploadTaskLabel": "Subir {name}",
+    "uploadFile": "Subir archivo",
+    "downloadFromUrl": "Descargar desde URL",
+    "downloadStarted": "Descarga iniciada en Proxmox...",
+    "sending": "Enviando a Proxmox...",
+    "uploading": "Subiendo...",
+    "uploadSuccess": "¡Subida correcta!",
+    "downloadTaskStarted": "Tarea de descarga iniciada en Proxmox. El archivo aparecerá cuando termine la descarga.",
+    "starting": "Iniciando...",
+    "upload": "Subir",
+    "download": "Descargar"
   }
 }

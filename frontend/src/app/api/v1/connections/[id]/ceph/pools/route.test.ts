@@ -105,7 +105,7 @@ describe('POST /api/v1/connections/[id]/ceph/pools', () => {
     })
     const res = await post()
     expect(res.status).toBe(500)
-    expect(await readJson(res)).toEqual({ error: "pool 'vm-pool' already exists" })
+    expect(await readJson(res)).toEqual({ error: "pool 'vm-pool' already exists", code: 'PVE_ERROR' })
   })
 
   it('answers the license code on a cluster outside the license', async () => {

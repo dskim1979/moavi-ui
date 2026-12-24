@@ -10,6 +10,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
+
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
@@ -50,6 +52,30 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
   const [caOpen, setCaOpen] = useState(false)
   const [caName, setCaName] = useState('')
   const [caPem, setCaPem] = useState('')
+  const { confirm, confirmDialog } = useConfirm()
+
+  const removePin = async (p: Pin) => {
+    const name = p.label ? `"${p.label}" (${p.host}:${p.port})` : `"${p.host}:${p.port}"`
+    const ok = await confirm({
+      title: en ? 'Remove the pinned certificate' : '고정 인증서 지우기',
+      message: en
+        ? `Remove the pinned certificate of ${name}${p.fingerprint ? ` (fingerprint ${p.fingerprint.slice(0, 23)}…)` : ''}? Connections are refused until it is confirmed again.`
+        : `${name} 의 고정 인증서${p.fingerprint ? `(지문 ${p.fingerprint.slice(0, 23)}…)` : ''}를 지울까요? 다시 확인할 때까지 연결이 거부됩니다.`,
+      confirmLabel: en ? 'Remove' : '지우기',
+    })
+    if (ok) await post({ action: 'remove', host: p.host, port: p.port })
+  }
+
+  const removeCa = async (c: Ca) => {
+    const ok = await confirm({
+      title: en ? 'Remove the CA certificate' : 'CA 인증서 지우기',
+      message: en
+        ? `Remove the CA certificate "${c.name}"${c.subject ? ` (${c.subject})` : ''}? Servers verified only by this CA are refused.`
+        : `CA 인증서 "${c.name}"${c.subject ? `(${c.subject})` : ''}을(를) 지울까요? 이 CA 로만 확인되던 서버는 연결이 거부됩니다.`,
+      confirmLabel: en ? 'Remove' : '지우기',
+    })
+    if (ok) await post({ action: 'remove_ca', id: c.id })
+  }
 
   const load = useCallback(async () => {
     try {
@@ -94,6 +120,7 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
 
   return (
     <Card>
+      {confirmDialog}
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <i className='ri-shield-keyhole-line' />
@@ -146,9 +173,7 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
                       </Button>
                     )}
                     <Tooltip title={en ? 'Remove pin (must be confirmed again)' : '고정 지우기 (다시 확인해야 연결)'}>
-                      <IconButton size='small' disabled={busy} onClick={() => {
-                        if (confirm(en ? `Remove the pinned certificate of ${p.host}:${p.port}?` : `${p.host}:${p.port} 의 고정 인증서를 지울까요? 다시 확인할 때까지 연결이 거부됩니다.`)) post({ action: 'remove', host: p.host, port: p.port })
-                      }}><i className='ri-delete-bin-line' /></IconButton>
+                      <span><IconButton size='small' disabled={busy} onClick={() => void removePin(p)} aria-label={en ? 'Remove pin' : '고정 지우기'}><i className='ri-delete-bin-line' /></IconButton></span>
                     </Tooltip>
                   </TableCell>
                 </TableRow>
@@ -165,9 +190,7 @@ export default function PeerTlsCard({ en }: { en: boolean }) {
                 <Typography variant='body2'>{c.name}</Typography>
                 <Typography variant='caption' color='text.secondary'>{c.subject} · {en ? 'expires' : '만료'} {date(c.notAfter, en)}</Typography>
                 <Fp fp={c.fingerprint} />
-                <IconButton size='small' disabled={busy} onClick={() => {
-                  if (confirm(en ? `Remove CA "${c.name}"?` : `CA "${c.name}" 을(를) 지울까요? 이 CA 로만 확인되던 서버는 연결이 거부됩니다.`)) post({ action: 'remove_ca', id: c.id })
-                }}><i className='ri-delete-bin-line' /></IconButton>
+                <IconButton size='small' disabled={busy} onClick={() => void removeCa(c)} aria-label={en ? `Remove CA ${c.name}` : `CA ${c.name} 지우기`}><i className='ri-delete-bin-line' /></IconButton>
               </Box>
             ))}
           </Box>

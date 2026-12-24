@@ -13,6 +13,7 @@ import {
 } from '@/lib/compliance/policies'
 import { audit } from '@/lib/audit'
 import { getCurrentTenantId } from '@/lib/tenant'
+import { DEFAULT_TENANT_ID } from '@/lib/tenant/constants'
 import { withAudit } from '@/lib/audit/withAudit'
 import {
   collectionSettingsToPolicyFields,
@@ -22,6 +23,8 @@ import {
 import { getCollectionSettings, saveCollectionSettings } from '@/lib/compliance/collectionSettingsStore'
 
 export const runtime = 'nodejs'
+
+const E_POLICY_PROVIDER_ONLY = 'E_POLICY_PROVIDER_ONLY'
 
 export async function GET(req: Request) {
   const demo = demoResponse(req)
@@ -55,8 +58,21 @@ async function handlePut(req: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
     }
 
-    const body = await req.json()
     const tenantId = await getCurrentTenantId()
+    // MOAVI: 보안 정책은 설치 전체에 한 행(기본 테넌트) — 다른 테넌트로 바꿔 들어와 저장하면 아무것도 바뀌지 않는데 성공으로 보였음
+    if (tenantId !== DEFAULT_TENANT_ID) {
+      const en = (await import('@/lib/moavi/i18n')).requestIsEnglish(req)
+      return NextResponse.json(
+        {
+          error: en
+            ? 'Security policies apply to the whole installation and can only be changed in the default (provider) tenant.'
+            : '보안 정책은 설치 전체에 적용되므로 기본(provider) 테넌트에서만 바꿀 수 있습니다.',
+          code: E_POLICY_PROVIDER_ONLY,
+        },
+        { status: 409 },
+      )
+    }
+    const body = await req.json()
     // MOAVI: 국가용 보안요구사항 범위(2.1.1) — 범위 밖이면 저장하지 않음, 감사에는 바뀐 항목의 전·후 값(7.1.1)
     const moaviNational = await import('@/lib/moavi/auth/national')
     const moaviRangeError = moaviNational.nationalPolicyError(body, (await import('@/lib/moavi/i18n')).requestIsEnglish(req))

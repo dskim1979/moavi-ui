@@ -692,7 +692,8 @@
       "topConsumers": "Top consommateurs",
       "uptimeNodes": "Uptime des nœuds",
       "used": "Utilisé",
-      "provisioned": "Provisionné"
+      "provisioned": "Provisionné",
+      "alertsOk": "OK"
     },
     "noPveCluster": "Aucun cluster PVE",
     "noGroup": "Aucun groupe",
@@ -1297,7 +1298,7 @@
       "cifs": "SMB/CIFS"
     },
     "lxcFeaturesHint": "Proxmox réserve les fonctionnalités de conteneur au compte root@pam lui-même, et un jeton d’API n’est jamais root@pam. Depuis MOAVI, seul nesting peut être basculé, et uniquement sur un conteneur non privilégié. Modifiez les autres fonctionnalités, ou toute fonctionnalité d’un conteneur privilégié, dans l’interface web Proxmox.",
-    "snapshotNameHelp": "Lettres, chiffres, - et _ uniquement",
+    "snapshotNameHelp": "Commence par une lettre ; lettres, chiffres, - et _ (2 à 40 caractères)",
     "includeRam": "Inclure la RAM",
     "vmMustBeRunning": "VM doit être en cours",
     "haNotEnabled": "HA non activée",
@@ -2645,7 +2646,24 @@
     "powerActionSent": "\"{name}\" : {action} demandé",
     "powerActionFailed": "\"{name}\" : échec de {action}",
     "powerActionConfirm": "Exécuter {action} sur \"{name}\" ?",
-    "convertTemplateFailed": "Impossible de convertir la VM {vmid} en modèle"
+    "convertTemplateFailed": "Impossible de convertir la VM {vmid} en modèle",
+    "snapshotNameRequired": "Saisissez un nom de snapshot.",
+    "snapshotNameInvalid": "Le nom du snapshot ne respecte pas la règle : commencer par une lettre, puis lettres, chiffres, - et _ (2 à 40 caractères).",
+    "snapshotNameReserved": "\"current\" est réservé par Proxmox et ne peut pas servir de nom de snapshot.",
+    "snapshotQuotaExceeded": "Le quota de snapshots du vDC est atteint. Supprimez des snapshots inutiles ou augmentez le quota.",
+    "snapshotCreateFailed": "Impossible de créer le snapshot de \"{name}\"",
+    "snapshotStarted": "Snapshot \"{snapshot}\" de \"{name}\" lancé. Vous serez averti à la fin.",
+    "revertPendingConfirm": "Annuler les {count} modifications en attente de \"{name}\" ? Elles ne pourront pas être récupérées.",
+    "revertPendingConfirmButton": "Annuler les modifications",
+    "revertPendingFailed": "Impossible d'annuler les modifications en attente de \"{name}\"",
+    "revertPendingDone": "Modifications en attente de \"{name}\" annulées.",
+    "entityTagForbidden": "Vous n'avez pas le droit de modifier ces étiquettes.",
+    "entityTagSaveFailed": "Impossible d'enregistrer les étiquettes",
+    "favoriteAddFailed": "Impossible d'ajouter \"{name}\" aux favoris.",
+    "favoriteRemoveFailed": "Impossible de retirer \"{name}\" des favoris.",
+    "treeLoadFailed": "Impossible de charger l'inventaire.",
+    "deleteBackupJobFailed": "Impossible de supprimer la tâche de sauvegarde.",
+    "noOnlineNodesInCluster": "Aucun nœud en ligne dans le cluster sélectionné"
   },
   "inventoryPage": {
     "newTag": "Nouveau tag...",
@@ -3150,7 +3168,9 @@
       "dataTransferred": "Données transférées",
       "recentMigrations": "Migrations récentes",
       "vmStatus": "État des VMs"
-    }
+    },
+    "hypervDiskPaths": "Chemins des disques VHDX",
+    "hypervDiskPathsHelp": "Un chemin par ligne. Le partage SMB est monté automatiquement."
   },
   "storage": {
     "title": "Stockage",
@@ -6038,7 +6058,19 @@
       "unavailable": "Le moteur MOAVI est injoignable, la licence n'a pas été appliquée. Réessayez plus tard.",
       "forbidden": "Vous n'êtes pas autorisé à appliquer une licence.",
       "other": "La licence n'a pas été appliquée : {detail}"
-    }
+    },
+    "deleteConnectionConfirmNamed": "Supprimer la connexion {type} \"{name}\" ?",
+    "detectCephFound": "Ceph détecté",
+    "detectCephNone": "Aucun Ceph trouvé sur cette connexion",
+    "detectCephNotFound": "Connexion introuvable",
+    "detectCephFailed": "Impossible de redétecter Ceph : {error}",
+    "hypervSetup": {
+      "intro": "Exécutez ces commandes dans PowerShell en tant qu’administrateur sur le serveur Hyper-V. Elles ouvrent WinRM en HTTPS (5986) avec un certificat ; saisissez l’adresse sous la forme https://(nom du serveur).",
+      "certNote": "Si vous disposez d’un certificat de votre organisation, utilisez son empreinte (Thumbprint) au lieu de New-SelfSignedCertificate. Un certificat auto-signé est épinglé après vérification de son empreinte à la première connexion.",
+      "shareNote": "Les trois dernières lignes partagent le dossier des disques des VM (fonctionne quelle que soit la langue de Windows). Remplacez le chemin par votre dossier de VM.",
+      "httpTestOnly": "Pour les tests uniquement : se connecter en HTTP (5985) avec une adresse http:// exige aussi le réglage ci-dessous, mais les identifiants et les commandes circulent alors en clair sur le réseau. Ne l’utilisez pas en production."
+    },
+    "nutanixHelp": "Nom d’hôte ou IP de Nutanix Prism Central (port 9440). Les disques sont exportés en images puis convertis avec virt-v2v, qui injecte automatiquement les pilotes virtio."
   },
   "green": {
     "score": {
@@ -6363,7 +6395,11 @@
       "replicationFix": "Correction de réplica",
       "drillRun": "Exercice de restauration",
       "aiAction": "Action de l'assistant"
-    }
+    },
+    "invalidDate": "La période n'a pas pu être lue comme une date. Saisissez à nouveau Du et Au.",
+    "exportFailed": "Impossible d'exporter le journal d'audit.",
+    "exportAuditFailed": "L'export n'a pas pu être consigné dans le journal d'audit, rien n'a donc été téléchargé. Réessayez dans un instant.",
+    "exportTruncated": "Les {count} premiers des {total} enregistrements correspondants ont été exportés. Réduisez la période et exportez en plusieurs fois."
   },
   "security": {
     "title": "Sécurité",
@@ -7615,7 +7651,8 @@
       "failingBackTooltip": "Annulez le failback avant de supprimer ce plan.",
       "jobColumn": "Job de réplication",
       "sharesGuestsWith": "Partage des VM avec : {plans}",
-      "alsoInPlan": "aussi dans {plan}"
+      "alsoInPlan": "aussi dans {plan}",
+      "deleteBusy": "Une opération de ce plan est en cours, il ne peut pas être supprimé. Réessayez une fois terminée."
     },
     "rpoTargetLabel": "RPO cible",
     "createJob": {
@@ -7822,7 +7859,12 @@
       "completeLocked": "La réplication est verrouillée et le plan est basculé — le failback fera le retour.",
       "clonesDestroyed": "Clones détruits, configuration restaurée",
       "testActiveConflict": "Un test de basculement est actif. Lancez le nettoyage avant de démarrer cette opération.",
-      "unavailableRefreshed": "L'orchestrateur n'a pas répondu à temps. L'état affiché a été rafraîchi, vérifiez-le avant de réessayer."
+      "unavailableRefreshed": "L'orchestrateur n'a pas répondu à temps. L'état affiché a été rafraîchi, vérifiez-le avant de réessayer.",
+      "failoverRunning": "Une bascule de ce plan est déjà en cours. Réessayez une fois qu'elle est terminée.",
+      "failedOverConflict": "Des invités de ce plan ont basculé. Effectuez d'abord la rebascule.",
+      "cleanupTestRunning": "La bascule de test est toujours en cours. Nettoyez-la une fois terminée.",
+      "cleanupAlreadyRunning": "Le nettoyage de ce test est déjà en cours.",
+      "failbackRunning": "Une rebascule de ce plan est en cours. Réessayez une fois terminée ou annulée."
     },
     "failback": {
       "phase1Title": "Réplication inverse en cours",
@@ -8477,7 +8519,10 @@
     "moveDiskBeforeMigrate": "déplacement de {disk} vers {storage} avant la migration",
     "migrateAfterMoveRefused": "Disques déplacés, mais l'étape suivante a été refusée : {error}",
     "migrateGuestFailed": "{name} : échec de la migration : {reason}",
-    "bulkStillRunning": "{count} encore en cours dans Proxmox"
+    "bulkStillRunning": "{count} encore en cours dans Proxmox",
+    "confirmShutdownBody": "Envoie au système invité un signal d'arrêt pour qu'il s'éteigne proprement. S'il ne répond pas, il peut rester allumé.",
+    "confirmSuspendBody": "Met l'exécution en pause en gardant l'état de la mémoire. La reprise continue là où elle s'est arrêtée.",
+    "confirmRebootBody": "Envoie au système invité un signal de redémarrage pour qu'il redémarre proprement."
   },
   "vmConfig": {
     "title": "Configuration VM",
@@ -8888,7 +8933,10 @@
       "quota_exhausted": "Votre contingent GPU n'a plus de place pour cela ({used} sur {count} utilisés).",
       "gpu_check_unavailable": "Le contingent GPU ne peut pas être vérifié pour le moment. Réessayez dans un instant."
     },
-    "firewallManagedByProvider": "Géré par votre fournisseur"
+    "firewallManagedByProvider": "Géré par votre fournisseur",
+    "storageRequired": "Sélectionnez un stockage.",
+    "maxDevicesReached": "Au plus {max} périphériques {kind} peuvent être ajoutés.",
+    "maxSerialReached": "Au plus {max} ports série peuvent être ajoutés."
   },
   "ldap": {
     "description": "Configurez l'authentification LDAP/Active Directory pour permettre aux utilisateurs de se connecter avec leurs identifiants d'entreprise.",
@@ -9245,7 +9293,10 @@
     "hostFlagUnsetFailed": "Impossible de retirer l'indicateur \"{flag}\" sur l'hôte {host}.",
     "flagWriteForbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "flagWriteInvalidHost": "Le nom d'hôte n'est pas valide.",
-    "flagManualHint": "Exécutez-la manuellement sur un nœud PVE :"
+    "flagManualHint": "Exécutez-la manuellement sur un nœud PVE :",
+    "flagUnsetConfirm": "Retirer l'indicateur \"{flag}\" de tout le cluster ?",
+    "hostFlagUnsetConfirm": "Retirer l'indicateur \"{flag}\" de l'hôte {host} ?",
+    "flagUnsetConfirmButton": "Retirer"
   },
   "cephNoout": {
     "setOption": "Poser Ceph noout sur les OSD de ce nœud ({count})",
@@ -9312,7 +9363,11 @@
     "monAddressHelp": "Facultatif : une ou plusieurs IP du réseau public Ceph, séparées par des virgules. Vide : l'adresse du nœud sur ce réseau.",
     "monCreateStarted": "Tâche lancée : création d'un moniteur sur {node}",
     "mgrCreateStarted": "Tâche lancée : création d'un manager sur {node}",
-    "createFailed": "La création a échoué : {error}"
+    "createFailed": "La création a échoué : {error}",
+    "error_CONNECTION_NOT_FOUND": "Connexion introuvable. Actualisez la page et réessayez.",
+    "error_NODE_INVALID": "Nom de nœud invalide",
+    "error_ACTION_INVALID": "L’action doit être start, stop ou restart",
+    "error_SERVICE_INVALID": "Nom de service invalide : attendu mon.ID, mgr.ID, mds.ID ou osd.N"
   },
   "storageOverview": {
     "latency": "Latence",
@@ -9323,7 +9378,10 @@
     "readTooltip": "Octets par seconde lus par les disques invités sur ce stockage à la dernière collecte",
     "writeTooltip": "Octets par seconde écrits par les disques invités sur ce stockage à la dernière collecte",
     "scope": "Portée",
-    "nodes": "Nœud(s)"
+    "nodes": "Nœud(s)",
+    "nodeCount": "{count, plural, one {# nœud} other {# nœuds}}",
+    "monHost": "Hôte moniteur",
+    "usageOk": "OK"
   },
   "eventsPage": {
     "aFewSecondsAgo": "il y a quelques secondes",
@@ -10271,7 +10329,27 @@
       "navigation": "Pages de {group}"
     },
     "deleteIpSetEntryConfirm": "Supprimer {cidr} de l'ensemble IP \"{name}\" ?",
-    "deleteIpSetEntryWarning": "Action irréversible. {cidr} est retiré immédiatement de l'ensemble IP {name} du pare-feu du cluster."
+    "deleteIpSetEntryWarning": "Action irréversible. {cidr} est retiré immédiatement de l'ensemble IP {name} du pare-feu du cluster.",
+    "ruleForm": {
+      "badAddress": "Saisissez une adresse IP, un CIDR, une plage, un alias ou un ensemble IP (+nom)",
+      "badPorts": "Saisissez des ports comme 22, 80:85 ou 443,8443",
+      "portsNeedTcpUdp": "Les ports ne s'appliquent qu'à TCP ou UDP",
+      "reservedComment": "Un commentaire commençant par \"[pc-microseg]\" est réservé à la micro-segmentation"
+    },
+    "zoneObjectLocked": "Géré par la micro-segmentation. Il ne peut pas être modifié ici : modifiez les zones et les flux dans l'écran de micro-segmentation.",
+    "zoneObjectChip": "Micro-segmentation",
+    "zoneMembersLocked": "Les membres de ce groupe de zone suivent les étiquettes de zone des invités. Ils ne peuvent pas être attachés ou détachés ici : affectez les invités aux zones dans l'écran de micro-segmentation.",
+    "zoneNameReserved": "Les noms commençant par \"pcz-\" sont réservés à la micro-segmentation",
+    "sgRulesChanged": "Les règles du groupe \"{group}\" ont changé dans Proxmox depuis leur affichage : rien n'a été modifié. La liste a été relue : vérifiez-la, puis réessayez.",
+    "sgRulesReadFailed": "Les règles du groupe n'ont pas pu être relues avant la modification : rien n'a été modifié : {reason}",
+    "sgWriteFailed": "Le groupe de sécurité n'a pas pu être modifié : {reason}",
+    "deleteSgRuleWarning": "La règle {rule} du groupe de sécurité \"{group}\" sera supprimée. Cette action est irréversible.",
+    "anyAddress": "toutes",
+    "objectWriteFailed": "Impossible d'enregistrer la modification : {reason}",
+    "objectNameInvalid": "Un nom commence par une lettre et ne contient que des lettres, des chiffres, - et _ (64 au plus)",
+    "objectCidrInvalid": "Saisissez une adresse IP ou un CIDR (par exemple 10.0.0.0/24)",
+    "objectEntryInvalid": "Saisissez une adresse IP, un CIDR (par exemple 10.0.0.0/24) ou un nom d'alias",
+    "featureName": "Micro-segmentation / Pare-feu"
   },
   "deployWizard": {
     "dialogTitle": "Déploiement du pare-feu du cluster",
@@ -10629,7 +10707,7 @@
     "migrationTimeoutHint": "Durée maximale d'attente de chaque migration de VM, gérée par la HA ou non, avant de considérer le nœud en échec. 600 secondes par défaut ; augmentez-la pour de grosses VM ou un réseau de migration lent.",
     "rebootTimeoutHint": "Après un redémarrage, durée maximale d'attente pour que le nœud soit de nouveau joignable en SSH et par l'API Proxmox avant de le considérer en échec. 300 secondes par défaut.",
     "minHealthyNodesHint": "Nombre de nœuds qui doivent rester en ligne et sains pendant la mise à jour d'un nœud. 1 par défaut. Le maintien du quorum est vérifié à part, à partir des voix corosync et du QDevice.",
-    "shutdownLocalVmsRollingHint": "Les VM dont les disques sont sur un stockage local ne peuvent pas être migrées. Activé, elles sont arrêtées proprement avant la mise à jour ; MOAVI ne les redémarre pas, seules celles marquées Démarrer au boot reviennent avec le nœud. Désactivé, elles sont ignorées et un redémarrage du nœud, s'il est nécessaire, les arrêtera de toute façon.",
+    "shutdownLocalVmsRollingHint": "Les VM dont les disques sont sur un stockage local ne peuvent pas être migrées. Si activé, elles sont arrêtées proprement avant la mise à jour et MOAVI les redémarre une fois ce nœud terminé ou la mise à jour arrêtée. Si désactivé, elles sont ignorées et un redémarrage du nœud, si nécessaire, les arrêtera de toute façon.",
     "waitCephHealthyHint": "Une fois un nœud revenu, attend jusqu'à 5 minutes que Ceph annonce HEALTH_OK avant de passer au nœud suivant, pour ne jamais couper un second nœud pendant que le cluster se rétablit. Un dépassement ne produit qu'un avertissement.",
     "setCephNoout": "Définir le flag Ceph noout pendant la maintenance",
     "abortOnFailure": "Arrêter en cas d'erreur",
@@ -10773,7 +10851,11 @@
     "guestDiscoveryFailed": "Les invités de ce nœud n'ont pas pu être listés ({error}), leur évacuation ne peut donc pas être planifiée. Fermez la fenêtre et réessayez.",
     "stopRollingUpdate": "Arrêter la mise à jour",
     "stopRollingUpdateTitle": "Arrêter la mise à jour progressive",
-    "stopRollingUpdateConfirm": "Arrêter la mise à jour progressive du cluster \"{cluster}\" ? Les nœuds restants ne seront pas mis à jour ; ceux déjà mis à jour restent tels quels."
+    "stopRollingUpdateConfirm": "Arrêter la mise à jour progressive du cluster \"{cluster}\" ? Les nœuds restants ne seront pas mis à jour ; ceux déjà mis à jour restent tels quels.",
+    "rollingAlreadyRunning": "Une mise à jour progressive est déjà en cours sur ce cluster.",
+    "rollingPreflightFailed": "Les vérifications préalables ont échoué, rien n'a été lancé : {errors}",
+    "rollingActionNotAllowed": "La mise à jour progressive ne peut pas faire cela dans son état actuel. Actualisez et vérifiez à nouveau.",
+    "rollingNoPendingApproval": "Aucun nœud n'attend d'approbation."
   },
   "replication": {
     "title": "Réplication",
@@ -10874,7 +10956,8 @@
     "title": "À propos",
     "subtitle": "MOAVI - Gestion centralisée Proxmox",
     "description": "Solution de gestion centralisée pour environnements Proxmox VE multi-clusters.",
-    "copyright": "© 2025 - Tous droits réservés"
+    "copyright": "© 2026 MAKUS SYSTEMS Co., Ltd.",
+    "thirdPartyNotices": "Mentions open source tierces"
   },
   "reports": {
     "title": "Rapports",
@@ -11679,7 +11762,9 @@
       "vcpus": "{count} vCPU",
       "disks": "{count, plural, one {# disque} other {# disques}}",
       "nics": "{count, plural, one {# carte réseau} other {# cartes réseau}}"
-    }
+    },
+    "truncated": "Affichage des {shown, number} enregistrements les plus récents sur {total, number}. Les plus anciens ne figurent ni dans la liste, ni dans les barres d’activité, ni dans le CSV.",
+    "forbidden": "Vous n’avez pas l’autorisation de modifier le journal des modifications."
   },
   "tenants": {
     "removeUserConfirm": "Retirer « {name} » de ce locataire ? Le compte utilisateur n’est pas supprimé.",
@@ -14089,7 +14174,22 @@
         "following": "En attente de la tâche Proxmox…",
         "failed": "La tâche Proxmox a échoué : {reason}",
         "failedBare": "La tâche Proxmox a échoué.",
-        "timeout": "La tâche Proxmox tourne encore. Suivez-la dans le centre des tâches ; le cockpit se mettra à jour quand elle sera finie."
+        "timeout": "La tâche Proxmox tourne encore. Suivez-la dans le centre des tâches ; le cockpit se mettra à jour quand elle sera finie.",
+        "refused": "Requête refusée : {reason}",
+        "codes": {
+          "CONNECTION_NOT_FOUND": "Connexion introuvable. Actualisez la page et réessayez.",
+          "NO_ONLINE_NODE": "Aucun nœud du cluster n’est en ligne",
+          "POOL_NAME_INVALID": "Nom du pool : lettres, chiffres, point, tiret et tiret bas, 64 caractères au plus",
+          "POOL_APPLICATION_INVALID": "L’application doit être rbd, cephfs ou rgw",
+          "POOL_SIZE_INVALID": "La taille doit être un nombre entier de 1 à 7",
+          "POOL_MIN_SIZE_INVALID": "La taille min. doit être un nombre entier de 1 à la taille",
+          "POOL_SINGLE_COPY_UNCONFIRMED": "La taille min. 1 accepte les écritures sur une seule copie : confirmez-le explicitement",
+          "POOL_AUTOSCALE_INVALID": "Le mode d’autoscale des PG doit être on, warn ou off",
+          "POOL_RULE_INVALID": "Nom de règle CRUSH invalide",
+          "POOL_TARGET_BOTH": "Définissez un ratio cible ou une taille cible, pas les deux",
+          "POOL_TARGET_RATIO_INVALID": "Le ratio cible doit être compris entre 0 et 1",
+          "POOL_TARGET_SIZE_INVALID": "La taille cible doit être un nombre entier de Gio"
+        }
       },
       "pool": {
         "create": "Créer un pool",
@@ -14132,7 +14232,10 @@
         "deleteConfirm": "Tapez {name} pour confirmer",
         "deleteExternal": "Les autres clusters qui utilisent ce pool comme stockage RBD externe ne sont pas vérifiés.",
         "hasGuests": "Ces disques d’invités sont encore sur le pool : déplacez-les ou supprimez-les d’abord.",
-        "guestsUnknown": "Le contenu de ces stockages n’a pas pu être lu, le pool n’est donc pas supprimé :"
+        "guestsUnknown": "Le contenu de ces stockages n’a pas pu être lu, le pool n’est donc pas supprimé :",
+        "deleteStoragesLoading": "Lecture...",
+        "deleteStoragesUnknown": "Lecture impossible",
+        "deleteStoragesError": "Les stockages PVE de ce pool n'ont pas pu être lus : le pool ne peut pas être supprimé maintenant. Fermez la fenêtre et réessayez dans un instant."
       },
       "osd": {
         "create": "Créer un OSD",
@@ -14977,7 +15080,7 @@
     "drifts": {
       "asOf": "Au dernier passage complet, {time}",
       "asOfNone": "Aucun passage complet pour l'instant : les écarts apparaissent après le premier.",
-      "empty": "Aucun écart : Proxmox correspond à la politique.",
+      "empty": "Aucun écart : le pare-feu du cluster est activé. Cette liste ne vérifie que le pare-feu du cluster ; le contenu des ensembles IP et des groupes de sécurité est remis conforme à la politique à chaque exécution complète.",
       "loading": "Chargement des écarts...",
       "ignore": "Ignorer",
       "restore": "Réafficher",
@@ -16397,7 +16500,15 @@
       "engineFlowRule": "Règle du moteur : modifiez-la comme son flux (menu ou double-clic)",
       "exceptionRule": "Exception : {source} → {destination} (modifiée dans sa zone)",
       "exceptionRuleRemoved": "Exception : {source} → {destination}, suppression en attente (prochaine application)",
-      "knownZoneRule": "La zone {zone} est connue : ce qu’une zone observée lui envoie n’est pas journalisé"
+      "knownZoneRule": "La zone {zone} est connue : ce qu’une zone observée lui envoie n’est pas journalisé",
+      "codeStalePosition": "La règle n'est plus à la position sur laquelle le brouillon a été fait : la liste a changé dans Proxmox. Annulez les modifications de cette section, puis refaites-les.",
+      "codeNotOurs": "La nouvelle règle n'a pas pu être déplacée à sa position : la règle du haut n'est pas celle qui vient d'être créée. Annulez les modifications de cette section et vérifiez la liste dans Proxmox.",
+      "codeManagedRule": "Les règles gérées par la micro-segmentation ne peuvent pas être modifiées, et aucune règle ne peut être déplacée parmi elles. Annulez les modifications de cette section.",
+      "codeTimeBudget": "La publication s'est arrêtée avant de manquer de temps.",
+      "codePublishRunning": "Une autre publication est en cours sur ce cluster. Publiez à nouveau une fois terminée.",
+      "codeConfirmRequired": "Autant de modifications doivent être confirmées avant la publication. Cliquez à nouveau sur Publier pour confirmer.",
+      "codePveError": "Proxmox a refusé la modification : {reason}",
+      "codeInvalid": "Une modification du brouillon n'est pas valide, rien n'a été publié : {reason}"
     },
     "discard": {
       "button": "Abandonner les changements",
@@ -17022,5 +17133,33 @@
     "perHostInfo": "Plafond des copies warm qui lisent un même hôte de cette source, partagé entre ces copies quel que soit leur lot.",
     "perHost": "Plafond de débit par hôte source (Mo/s)",
     "perHostCaption": "Vide = sans plafond. Un lot ou une migration peut fixer un plafond plus bas : chaque copie prend le plus petit des deux."
+  },
+  "storageContent": {
+    "types": {
+      "images": "Disques de VM",
+      "rootdir": "Volumes de CT",
+      "iso": "Images ISO",
+      "backup": "Sauvegardes",
+      "snippets": "Extraits",
+      "vztmpl": "Modèles de CT",
+      "import": "Importation"
+    },
+    "deleteConfirm": "Voulez-vous vraiment supprimer <b>{name}</b> ?",
+    "size": "Taille : {size}",
+    "attachedWarning": "Ce volume est peut-être attaché à une VM/un CT. Le supprimer peut entraîner une perte de données.",
+    "attachedWarningVmid": "Ce volume est peut-être attaché à une VM/un CT ({vmid}). Le supprimer peut entraîner une perte de données.",
+    "deleting": "Suppression...",
+    "delete": "Supprimer",
+    "uploadTaskLabel": "Envoi : {name}",
+    "uploadFile": "Envoyer un fichier",
+    "downloadFromUrl": "Télécharger depuis une URL",
+    "downloadStarted": "Téléchargement démarré sur Proxmox...",
+    "sending": "Envoi vers Proxmox...",
+    "uploading": "Envoi en cours...",
+    "uploadSuccess": "Envoi réussi !",
+    "downloadTaskStarted": "Tâche de téléchargement démarrée sur Proxmox. Le fichier apparaîtra une fois le téléchargement terminé.",
+    "starting": "Démarrage...",
+    "upload": "Envoyer",
+    "download": "Télécharger"
   }
 }

@@ -19,7 +19,7 @@ export const runtime = 'nodejs'
 
 type Ctx = { params: Promise<{ id: string; pool: string }> }
 
-const BAD_POOL = () => NextResponse.json({ error: 'Invalid pool name' }, { status: 400 })
+const BAD_POOL = () => NextResponse.json({ error: 'Invalid pool name', code: 'POOL_NAME_INVALID' }, { status: 400 })
 
 /** PUT /api/v1/connections/[id]/ceph/pools/[pool]. Body: the editable fields of PoolFormInput. */
 async function handlePut(req: Request, ctx: Ctx) {
@@ -34,7 +34,7 @@ async function handlePut(req: Request, ctx: Ctx) {
     if (gate.ok === false) return gate.response
 
     const parsed = parsePoolUpdate(await req.json().catch(() => ({})))
-    if (parsed.ok === false) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    if (parsed.ok === false) return NextResponse.json({ error: parsed.error, code: parsed.code }, { status: 400 })
 
     const node = await onlineCephNode(gate.conn)
     if (!node) return NO_ONLINE_NODE()

@@ -31,6 +31,8 @@ interface SecurityGroupMembersDialogProps {
   onClose: () => void
   /** Called with the guests whose rules changed, so the caller can refresh them. */
   onChanged: (touched: VMFirewallInfo[]) => void
+  /** Why the members cannot be changed here (a zone group: its members are the zone tags); attach and detach are off. */
+  locked?: string
 }
 
 /** The group rule in these rules for this security group, if any. */
@@ -50,10 +52,11 @@ function groupRuleIn(rules: firewallAPI.FirewallRule[], groupName: string) {
  * Detaching reads the rules of that one guest when they were not read yet.
  */
 export default function SecurityGroupMembersDialog({
-  open, groupName, connectionId, guests, membership, loadGuestRules, guestsNotScanned, onClose, onChanged
+  open, groupName, connectionId, guests, membership, loadGuestRules, guestsNotScanned, onClose, onChanged, locked
 }: SecurityGroupMembersDialogProps) {
   const t = useTranslations()
-  const { canWrite } = useMicrosegWrite()
+  const canWrite = useMicrosegWrite().canWrite && !locked
+  const lockTip = locked ? { allowed: false, hint: locked } : {}
   const { showToast } = useToast()
 
   const [selected, setSelected] = useState<VMFirewallInfo[]>([])
@@ -150,6 +153,9 @@ export default function SecurityGroupMembersDialog({
             {t('networkPage.rulesOnDemand.membersUnknown')}
           </Alert>
         )}
+        {locked && (
+          <Alert severity="info" sx={{ mb: 2 }} data-testid="members-locked">{locked}</Alert>
+        )}
         {guestsNotScanned > 0 && (
           <Alert severity="info" sx={{ mb: 2 }}>
             {t('firewall.membersPartial', { count: guestsNotScanned })}
@@ -169,7 +175,7 @@ export default function SecurityGroupMembersDialog({
             isOptionEqualToValue={(a, b) => a.vmid === b.vmid}
             renderInput={params => <TextField {...params} label={t('firewall.membersAttachLabel')} />}
           />
-          <WriteTip>
+          <WriteTip {...lockTip}>
             <Button variant="contained" onClick={attach} disabled={!canWrite || busy || selected.length === 0} sx={{ mt: 0.25 }}>
               {t('firewall.membersAttach')}
             </Button>
@@ -191,7 +197,7 @@ export default function SecurityGroupMembersDialog({
               <ListItem
                 key={guest.vmid}
                 secondaryAction={
-                  <WriteTip title={t('firewall.membersDetach')}>
+                  <WriteTip title={t('firewall.membersDetach')} {...lockTip}>
                     <IconButton aria-label={t('firewall.membersDetach')} edge="end" size="small" disabled={!canWrite || busy} onClick={() => detach(guest)}>
                       <i className="ri-link-unlink" style={{ fontSize: 16 }} />
                     </IconButton>

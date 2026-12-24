@@ -12,6 +12,7 @@ import { firewallParamRefusal } from '@/lib/firewall/pathParams'
 import * as pveDirect from '@/lib/firewall/pveDirect'
 import { withAudit } from '@/lib/audit/withAudit'
 import { guardProviderInfra } from '@/lib/firewall/providerInfraGuard'
+import { ipsetEntryRefusal, knownObjectWriteError } from '@/lib/firewall/objectBody'
 
 // POST /api/v1/firewall/ipsets/[connectionId]/[ipsetName]/entries - Add entry
 async function postHandler(
@@ -26,6 +27,8 @@ async function postHandler(
     if (malformed) return malformed
 
     const body = await request.json()
+    const invalid = ipsetEntryRefusal(body)
+    if (invalid) return invalid
 
     const orchestrator = getOrchestratorClient()
     const created = await orchestratorOrPve(
@@ -37,6 +40,8 @@ async function postHandler(
     return NextResponse.json(created, { status: 201 })
   } catch (error: any) {
     console.error('Error adding IP set entry:', error)
+    const known = knownObjectWriteError(error)
+    if (known) return known
     
 return NextResponse.json(
       { error: error.message || 'Failed to add entry' },

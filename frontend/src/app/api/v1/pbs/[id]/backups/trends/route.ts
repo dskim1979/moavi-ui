@@ -6,8 +6,11 @@ import { getPbsConnectionById, getPbsConnectionByIdUnscoped } from "@/lib/connec
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { assertVdcPbsAccess, getVdcScope } from "@/lib/vdc/scope"
 import { getCurrentTenantId } from "@/lib/tenant"
+import { kstDayKey, kstStartOfDay } from "@/lib/i18n/kst"
 
 export const runtime = "nodejs"
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * Returns backup trends aggregated by day for the last N days.
@@ -111,12 +114,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> |
     const results = await Promise.all(dsPromises)
     results.forEach(backups => allBackups.push(...backups))
 
-    // Build daily aggregation for the last N days
-    const now = new Date()
-    const cutoff = new Date(now)
-    cutoff.setDate(cutoff.getDate() - days)
-    cutoff.setHours(0, 0, 0, 0)
-    const cutoffTs = Math.floor(cutoff.getTime() / 1000)
+    // Build daily aggregation for the last N days, by KST calendar day: the
+    // container runs in UTC, and a 01:00 KST backup belongs to that KST day.
+    const now = Date.now()
+    const cutoffTs = Math.floor(kstStartOfDay(now - (days - 1) * DAY_MS) / 1000)
 
     // Initialize all days
     const dailyMap = new Map<string, {
@@ -131,9 +132,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> |
     }>()
 
     for (let d = 0; d < days; d++) {
-      const date = new Date(now)
-      date.setDate(date.getDate() - d)
-      const key = date.toISOString().slice(0, 10)
+      const key = kstDayKey(now - d * DAY_MS)
       dailyMap.set(key, { date: key, total: 0, vm: 0, ct: 0, host: 0, verified: 0, unverified: 0, size: 0 })
     }
 
@@ -141,7 +140,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> |
     for (const b of allBackups) {
       if (b.backupTime < cutoffTs) continue
 
-      const date = new Date(b.backupTime * 1000).toISOString().slice(0, 10)
+      const date = kstDayKey(b.backupTime * 1000)
       const entry = dailyMap.get(date)
       if (!entry) continue
 
@@ -171,7 +170,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> |
         daily,
         typeDistribution,
         totalBackups: allBackups.length,
-        period: { days, from: cutoff.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) }
+        period: { days, from: kstDayKey(cutoffTs * 1000), to: kstDayKey(now) }
       }
     })
   } catch (e: any) {

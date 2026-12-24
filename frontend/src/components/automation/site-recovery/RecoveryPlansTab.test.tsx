@@ -167,6 +167,22 @@ describe('RecoveryPlansTab — failed-over lockdown', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).not.toBeDisabled()
   })
 
+  it('disables Failover while a failover is executing', async () => {
+    renderTab([plan({ status: 'executing' })])
+
+    await openDrawer()
+
+    expect(screen.getByRole('button', { name: 'Failover' })).toBeDisabled()
+  })
+
+  it('leaves Failover enabled on a partly failed-over plan that is not executing', async () => {
+    renderTab([plan({ status: 'partially_failed_over' })])
+
+    await openDrawer()
+
+    expect(screen.getByRole('button', { name: 'Failover' })).not.toBeDisabled()
+  })
+
   it('leaves Test Failover and Failover enabled for a ready plan', async () => {
     renderTab([plan({ status: 'ready' })])
 

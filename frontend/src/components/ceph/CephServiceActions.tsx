@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import {
   Alert,
@@ -60,6 +60,9 @@ const ACTION_COLOR: Record<CephDaemonAction, 'success' | 'error' | 'primary'> = 
   restart: 'primary',
 }
 
+/** Route refusals with their own text (cephService.error_<code>). */
+const KNOWN_ERRORS = new Set(['CONNECTION_NOT_FOUND', 'NODE_INVALID', 'ACTION_INVALID', 'SERVICE_INVALID'])
+
 /** The refresh and create buttons of a Ceph card header. */
 export function CephCardHeaderActions({
   onRefresh,
@@ -114,8 +117,17 @@ function ActionButton({
   target,
   disabledReason,
   busy,
+  locked,
   onClick,
-}: Readonly<{ action: CephDaemonAction; target: CephDaemonTarget; disabledReason: string | null; busy: boolean; onClick: () => void }>) {
+}: Readonly<{
+  action: CephDaemonAction
+  target: CephDaemonTarget
+  disabledReason: string | null
+  busy: boolean
+  /** Another action of this daemon is running: every button waits for it. */
+  locked: boolean
+  onClick: () => void
+}>) {
   const t = useTranslations()
   const label = t(`cephService.${action}Service`, { service: target.service })
   return (
@@ -124,7 +136,7 @@ function ActionButton({
         <IconButton
           size="small"
           aria-label={label}
-          disabled={disabledReason !== null}
+          disabled={disabledReason !== null || locked}
           onClick={onClick}
           color={ACTION_COLOR[action]}
           data-available={disabledReason === null ? 'true' : 'false'}
@@ -168,7 +180,12 @@ export function CephServiceActionsCell({
     return null
   }
 
+  // The state update lands after the next render; the ref also stops a second click in the same tick.
+  const busyRef = useRef(false)
+
   const run = async (action: CephDaemonAction, force: boolean): Promise<boolean> => {
+    if (busyRef.current) return false
+    busyRef.current = true
     setBusy(action)
     setError(null)
     try {
@@ -182,10 +199,15 @@ export function CephServiceActionsCell({
         setOkToStop(result.okToStop ?? { ok: false, message: result.error ?? null })
         return false
       }
-      if (pending) setError(result.error || `HTTP ${result.status}`)
-      else toast.error(t('cephService.failed', { error: result.error || `HTTP ${result.status}` }))
+      // Known refusals in the screen's words; PVE's own message after the lead-in otherwise
+      const detail = result.code && KNOWN_ERRORS.has(result.code)
+        ? t(`cephService.error_${result.code}`)
+        : result.error || `HTTP ${result.status}`
+      if (pending) setError(detail)
+      else toast.error(t('cephService.failed', { error: detail }))
       return false
     } finally {
+      busyRef.current = false
       setBusy(null)
     }
   }
@@ -217,9 +239,9 @@ export function CephServiceActionsCell({
   return (
     <TableCell align="right" sx={{ whiteSpace: 'nowrap', py: 0.5 }} data-testid={`ceph-actions-${service}`}>
       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
-        <ActionButton action="start" target={target} disabledReason={reason('start')} busy={busy === 'start'} onClick={() => void run('start', false)} />
-        <ActionButton action="stop" target={target} disabledReason={reason('stop')} busy={busy === 'stop' && !pending} onClick={() => open('stop')} />
-        <ActionButton action="restart" target={target} disabledReason={reason('restart')} busy={busy === 'restart' && !pending} onClick={() => open('restart')} />
+        <ActionButton action="start" target={target} disabledReason={reason('start')} busy={busy === 'start'} locked={busy !== null} onClick={() => void run('start', false)} />
+        <ActionButton action="stop" target={target} disabledReason={reason('stop')} busy={busy === 'stop' && !pending} locked={busy !== null} onClick={() => open('stop')} />
+        <ActionButton action="restart" target={target} disabledReason={reason('restart')} busy={busy === 'restart' && !pending} locked={busy !== null} onClick={() => open('restart')} />
       </Box>
 
       <Dialog open={pending !== null} onClose={close} maxWidth="xs" fullWidth>

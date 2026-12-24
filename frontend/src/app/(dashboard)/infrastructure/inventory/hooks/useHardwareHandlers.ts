@@ -1000,7 +1000,7 @@ export function useHardwareHandlers({
         void loadBackupJobs(connId)
       }
     } catch (e: any) {
-      setBackupJobsError(e?.message || 'Failed to delete backup job')
+      setBackupJobsError(e?.message || t('inventory.deleteBackupJobFailed'))
     } finally {
       setBackupJobDeleting(false)
     }

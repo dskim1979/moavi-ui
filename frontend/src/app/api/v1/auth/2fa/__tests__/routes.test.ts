@@ -194,7 +194,7 @@ describe("POST /api/v1/auth/2fa/enroll/start", () => {
     const res = await callRoute(POST as any)
     expect(res.status).toBe(401)
     expect((await readJson<any>(res)).error).toBe("Re-authentication failed")
-    expect(verifyReauthCredentialsMock).toHaveBeenCalledWith("user-1", "hashedpw", {})
+    expect(verifyReauthCredentialsMock).toHaveBeenCalledWith("user-1", "hashedpw", {}, "2fa_reenroll")
     expect(signEnrollTokenMock).not.toHaveBeenCalled()
   })
 
@@ -211,7 +211,7 @@ describe("POST /api/v1/auth/2fa/enroll/start", () => {
     const POST = await importPOST()
     const res = await callRoute(POST as any, { body: { password: "correctpw" } })
     expect(res.status).toBe(200)
-    expect(verifyReauthCredentialsMock).toHaveBeenCalledWith("user-1", "hashedpw", { password: "correctpw" })
+    expect(verifyReauthCredentialsMock).toHaveBeenCalledWith("user-1", "hashedpw", { password: "correctpw" }, "2fa_reenroll")
     expect((await readJson<any>(res)).data.enrollToken).toBe("jwt-enroll-token")
   })
 
@@ -312,7 +312,7 @@ describe("POST /api/v1/auth/2fa/enroll/verify", () => {
     const body = { enrollToken: "tok", code: "123456", totpCode: "654321" }
     const res = await callRoute(POST as any, { body })
     expect(res.status).toBe(200)
-    expect(verifyReauthCredentialsMock).toHaveBeenCalledWith("user-1", "hashedpw", body)
+    expect(verifyReauthCredentialsMock).toHaveBeenCalledWith("user-1", "hashedpw", body, "2fa_reenroll")
     expect(transactionMock).toHaveBeenCalledTimes(1)
   })
 

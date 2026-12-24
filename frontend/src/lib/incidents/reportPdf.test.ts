@@ -35,7 +35,7 @@ describe('incidentReportHtml', () => {
     }), meta, t)
 
     expect(html.indexOf('early')).toBeLessThan(html.indexOf('late'))
-    expect(html).toContain('2026-10-27 10:09:00 UTC')
+    expect(html).toContain('2026-10-27 19:09:00 KST')
     expect(html).toContain('8m')
     expect(html).toContain('Draft: the post-mortem is not validated yet.')
   })
@@ -47,7 +47,7 @@ describe('incidentReportHtml', () => {
       actions: [{ id: 'x1', incident_id: 'i1', text: 'Remplacer le disque', done: true, position: 0 }],
     }), { ...meta, locale: 'ko' }, t)
 
-    expect(html).toContain('bob님이 2026-10-28 09:00:00 UTC에 검증함')
+    expect(html).toContain('bob님이 2026-10-28 18:00:00 KST에 검증함')
     expect(html).toContain('인시던트 보고서')
     expect(html).toContain('Remplacer le disque')
     expect(html).not.toContain('초안')

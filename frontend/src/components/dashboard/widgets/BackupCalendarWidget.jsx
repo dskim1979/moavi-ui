@@ -6,6 +6,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Box, CircularProgress, Tooltip as MuiTooltip, Typography, useTheme } from '@mui/material'
 
+import { dateStamp } from '@/lib/export/download'
+
 import { widgetColors } from './themeColors'
 import { mapTimeRange } from './timeRangeUtils'
 
@@ -148,7 +150,9 @@ return json?.data?.daily || []
       const d = new Date(now)
 
       d.setDate(d.getDate() - i)
-      const dateStr = d.toISOString().slice(0, 10)
+      // Local calendar day, like dayNum below: toISOString() is the UTC day,
+      // a day behind before 09:00 KST. The server keys its days in KST too.
+      const dateStr = dateStamp(d)
       const dayOfWeek = (d.getDay() + 6) % 7 // 0=Mon, 6=Sun
 
       days.push({

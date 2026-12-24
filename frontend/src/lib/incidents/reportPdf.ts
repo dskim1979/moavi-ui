@@ -3,13 +3,14 @@
 // The report of one incident as it is shared: key facts, the alerts by start
 // time, the public journal and the post-mortem, rendered to PDF by the
 // WeasyPrint sidecar. Internal notes never leave the register. Every value is
-// escaped; timestamps are printed in UTC so the report reads the same
-// wherever it is opened.
+// escaped; timestamps are printed in KST, marked "KST", like the screens and
+// the engine's reports, whatever the language.
 
 import { NextResponse } from 'next/server'
 
 import { evidenceTranslator } from '@/lib/backups/restoreDrills/evidence'
-import { utc, type Translate } from '@/lib/backups/restoreDrills/evidencePdf'
+import { kst, type Translate } from '@/lib/backups/restoreDrills/evidencePdf'
+import { kstDayKey } from '@/lib/i18n/kst'
 import { escapeHtml, sanitizeFilename } from '@/lib/compliance/report/escapeHtml'
 import { defaultLocale, locales } from '@/i18n/config'
 import { resolveReportBranding, type ReportBranding } from '@/lib/reporting/reportBranding'
@@ -45,10 +46,10 @@ function row(label: string, value: string): string {
 function alertRow(a: IncidentAlert, t: Translate): string {
   const started = text(a.first_seen_at)
   const name = text(a.resource_name) || text(a.resource) || t('incidents.alerts.unknown')
-  const end = a.resolved_at ? utc(a.resolved_at) : t('incidents.alerts.ongoing')
+  const end = a.resolved_at ? kst(a.resolved_at) : t('incidents.alerts.ongoing')
 
   return `<tr>
-      <td class="nowrap">${escapeHtml(utc(started))}</td>
+      <td class="nowrap">${escapeHtml(kst(started))}</td>
       <td>${escapeHtml(name)}</td>
       <td>${escapeHtml(text(a.message))}</td>
       <td class="nowrap">${escapeHtml(end)}</td>
@@ -68,8 +69,8 @@ export function incidentReportHtml(view: IncidentView, meta: ReportMeta, t: Tran
   const comments = view.comments.filter(c => !c.internal)
 
   const facts = [
-    row(t('incidents.facts.started'), utc(view.started_at)),
-    row(t('incidents.facts.ended'), view.ended_at ? utc(view.ended_at) : t('incidents.alerts.ongoing')),
+    row(t('incidents.facts.started'), kst(view.started_at)),
+    row(t('incidents.facts.ended'), view.ended_at ? kst(view.ended_at) : t('incidents.alerts.ongoing')),
     row(t('incidents.facts.duration'), between(view.started_at, view.ended_at ?? meta.generatedAt)),
     row(t(`${P}.severity`), severity),
     row(t('incidents.facts.alerts'), String(alerts.length)),
@@ -77,7 +78,7 @@ export function incidentReportHtml(view: IncidentView, meta: ReportMeta, t: Tran
 
   const journal = comments.length
     ? comments.map(c => `<div class="comment">
-        <div class="who">${escapeHtml(c.author_name)} <span class="muted">${escapeHtml(utc(c.created_at))}</span></div>
+        <div class="who">${escapeHtml(c.author_name)} <span class="muted">${escapeHtml(kst(c.created_at))}</span></div>
         <p class="prose">${escapeHtml(c.body)}</p>
       </div>`).join('')
     : `<p class="muted">${escapeHtml(t('incidents.journal.empty'))}</p>`
@@ -90,7 +91,7 @@ export function incidentReportHtml(view: IncidentView, meta: ReportMeta, t: Tran
     : `<p class="muted">${escapeHtml(t('incidents.postmortem.noActions'))}</p>`
 
   const validation = view.status === 'closed' && view.postmortem_by
-    ? `<p class="muted">${escapeHtml(t(`${P}.validated`, { by: view.postmortem_by, time: utc(view.postmortem_at) }))}</p>`
+    ? `<p class="muted">${escapeHtml(t(`${P}.validated`, { by: view.postmortem_by, time: kst(view.postmortem_at) }))}</p>`
     : `<div class="alert warn">${escapeHtml(t(`${P}.draft`))}</div>`
 
   const logo = meta.branding.logoDataUri ? `<img class="logo" src="${escapeHtml(meta.branding.logoDataUri)}" alt="">` : ''
@@ -131,7 +132,7 @@ export function incidentReportHtml(view: IncidentView, meta: ReportMeta, t: Tran
 </style></head><body>
 <header>${logo}<div>
   <h1>${escapeHtml(view.title)}</h1>
-  <div class="sub">${escapeHtml(t(`${P}.pdfTitle`))} · ${escapeHtml(t(`${P}.generated`, { time: utc(meta.generatedAt) }))}</div>
+  <div class="sub">${escapeHtml(t(`${P}.pdfTitle`))} · ${escapeHtml(t(`${P}.generated`, { time: kst(meta.generatedAt) }))}</div>
 </div></header>
 <p><span class="badge ${STATUS_TONE[view.status]}">${escapeHtml(t(`incidents.status.${view.status}`))}</span><span class="badge muted">${escapeHtml(severity)}</span></p>
 <table class="kv">${facts}</table>
@@ -163,7 +164,7 @@ export async function renderIncidentReport(view: IncidentView, locale: string | 
   const out = await renderPdf(incidentReportHtml(view, { generatedAt, locale: lang, branding }, t))
   if (!out.ok || !out.pdf) return NextResponse.json({ error: out.error || 'PDF generation failed' }, { status: 503 })
 
-  const name = sanitizeFilename(`incident-${view.title.slice(0, 60)}-${generatedAt.slice(0, 10)}`)
+  const name = sanitizeFilename(`incident-${view.title.slice(0, 60)}-${kstDayKey(generatedAt)}`)
 
   return new NextResponse(new Uint8Array(out.pdf), {
     status: 200,

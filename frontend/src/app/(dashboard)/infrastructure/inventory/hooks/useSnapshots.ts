@@ -4,6 +4,7 @@ import type { InventorySelection } from '../types'
 import { parseVmId } from '../helpers'
 import { deleteSnapshotsSequential } from '@/lib/migration/deleteSnapshotsSequential'
 import { waitForPveTask } from '@/lib/proxmox/waitForTaskClient'
+import { snapshotCreateErrorMessage, snapshotNameError } from '@/lib/proxmox/snapshotName'
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
 
 /* ------------------------------------------------------------------ */
@@ -219,7 +220,7 @@ export function useSnapshots({
   }, [selection?.id, loadSnapshots, toast, guard])
 
   const createSnapshot = useCallback(async () => {
-    if (selection?.type !== 'vm' || !newSnapshotName.trim()) return
+    if (selection?.type !== 'vm' || !newSnapshotName.trim() || snapshotNameError(newSnapshotName.trim())) return
 
     const { connId, type, node, vmid } = parseVmId(selection.id)
     const vmKey = `${connId}:${type}:${node}:${vmid}`
@@ -240,11 +241,13 @@ export function useSnapshots({
         }
       )
 
-      const json = await res.json()
+      const json = await res.json().catch(() => ({}))
 
-      if (json.error) {
-        setErrorFor(selection.id, json.error)
-        toast.error(json.error)
+      if (!res.ok || json.error) {
+        const msg = snapshotCreateErrorMessage(t, json, data?.title || String(parseVmId(selection.id).vmid), res.status)
+
+        setErrorFor(selection.id, msg)
+        toast.error(msg)
       } else {
         // Captured before the reset below wipes the field.
         const snapname = newSnapshotName.trim()
@@ -274,7 +277,7 @@ export function useSnapshots({
     } finally {
       setSnapshotActionBusy(false)
     }
-  }, [selection, newSnapshotName, newSnapshotDesc, newSnapshotRam, followSnapshotTask, toast, t, setErrorFor])
+  }, [selection, newSnapshotName, newSnapshotDesc, newSnapshotRam, followSnapshotTask, toast, t, setErrorFor, data?.title])
 
   const deleteSnapshot = useCallback((snapname: string) => {
     if (selection?.type !== 'vm') return

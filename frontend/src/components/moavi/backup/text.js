@@ -44,6 +44,7 @@ const TEXT = {
     confirmDeleteTitle: '작업 삭제', confirmDelete: '"{name}" 작업을 삭제할까요? 일정이 사라지며, 이미 만들어진 복구 지점은 지워지지 않습니다.',
     confirmStopTitle: '실행 중지', confirmStop: '"{name}" 의 실행 중인 백업을 중지할까요? 처리 중이던 VM 의 복구 지점은 만들어지지 않습니다.',
     jobMissing: '이 작업을 찾지 못했습니다. 화면을 새로 고친 뒤 다시 시도하세요.', cancel: '취소', close: '닫기', started: '작업을 시작했습니다.', stopped: '중지를 요청했습니다.', saved: '저장했습니다.', removed: '삭제했습니다.', toggled: '변경했습니다.', errorPrefix: '실패',
+    runPartial: '일부만 시작했습니다. 시작하지 못한 노드: {nodes}', runUnresolved: '켜진 노드에서 찾지 못해 백업하지 않은 VM: {vmids}', runNoGuestOnline: '선택한 VM 이 켜진 노드에 없어 시작하지 못했습니다. VM: {vmids}', runNoNode: '백업을 실행할 수 있는 켜진 노드가 없습니다.', runFailedNodes: '어느 노드에서도 백업을 시작하지 못했습니다. 노드: {nodes}',
     protectedHint: '활성 백업 작업에 포함된 VM 입니다. 작업 결과는 그 작업의 마지막 실행입니다.', colVm: 'VM', colJobs: '포함 작업', colPool: '풀', loadingVms: 'VM 목록을 읽는 중입니다.', noProtected: '백업 작업에 포함된 VM 이 없습니다.',
     dsTitle: '데이터스토어', dsName: '이름', dsTotal: '용량', dsUsed: '사용', dsFree: '여유', dsUsage: '사용률', dsGroups: '백업 대상', dsGc: '마지막 GC', pbsServer: '백업 서버', noDatastore: '데이터스토어가 없습니다.',
     // 작업 마법사
@@ -109,6 +110,7 @@ const TEXT = {
     confirmDeleteTitle: 'Delete job', confirmDelete: 'Delete job "{name}"? The schedule goes away; existing restore points stay.',
     confirmStopTitle: 'Stop run', confirmStop: 'Stop the running backup of "{name}"? The VM in progress gets no restore point.',
     jobMissing: 'This job was not found. Refresh the page and try again.', cancel: 'Cancel', close: 'Close', started: 'Job started.', stopped: 'Stop requested.', saved: 'Saved.', removed: 'Deleted.', toggled: 'Updated.', errorPrefix: 'Failed',
+    runPartial: 'Started only in part. Could not start on: {nodes}', runUnresolved: 'Not backed up, not found on an online node: VM {vmids}', runNoGuestOnline: 'The selected VMs are not on an online node: VM {vmids}', runNoNode: 'No online node can run the backup.', runFailedNodes: 'The backup did not start on any node. Nodes: {nodes}',
     protectedHint: 'VMs included in an enabled backup job. The result is the last run of that job.', colVm: 'VM', colJobs: 'Jobs', colPool: 'Pool', loadingVms: 'Reading VMs.', noProtected: 'No VM is included in a backup job.',
     dsTitle: 'Datastores', dsName: 'Name', dsTotal: 'Capacity', dsUsed: 'Used', dsFree: 'Free', dsUsage: 'Usage', dsGroups: 'Backed-up guests', dsGc: 'Last GC', pbsServer: 'Backup server', noDatastore: 'No datastores.',
     jwNew: 'New backup job', jwEdit: 'Edit backup job', jwClone: 'Clone backup job', cloneSuffix: ' (copy)',

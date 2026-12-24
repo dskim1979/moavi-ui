@@ -427,10 +427,10 @@ async function postHandler(req: Request, ctx: RouteContext) {
       const { entries, unresolved } = planBackupRunDispatch({ job, vmLocations, onlineNodes, poolVmids })
 
       if (entries.length === 0) {
-        const msg = unresolved.length > 0
-          ? "Selected guests are not on an online node"
-          : "No node available"
-        return NextResponse.json({ error: msg }, { status: 400 })
+        // code lets the screen show its own text; unresolved names the guests.
+        return unresolved.length > 0
+          ? NextResponse.json({ error: "Selected guests are not on an online node", code: "guests_not_on_online_node", unresolved }, { status: 400 })
+          : NextResponse.json({ error: "No node available", code: "no_online_node" }, { status: 400 })
       }
 
       // Replay the job's real options (retention, fleecing, notes, ...) on
@@ -459,7 +459,7 @@ async function postHandler(req: Request, ctx: RouteContext) {
       // Nothing started — surface the failure instead of silently doing nothing.
       if (tasks.length === 0) {
         const detail = errors.map((e) => `${e.node}: ${e.error}`).join('; ')
-        return NextResponse.json({ error: detail || "Backup failed to start" }, { status: 502 })
+        return NextResponse.json({ error: detail || "Backup failed to start", code: "run_failed", errors }, { status: 502 })
       }
 
       return NextResponse.json({

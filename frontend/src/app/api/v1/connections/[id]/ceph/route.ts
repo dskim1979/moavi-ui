@@ -376,6 +376,9 @@ return {
 
         // Autoscale
         pgAutoscaleMode: pool.pg_autoscale_mode || 'unknown',
+        // Autoscaler target (0 = none in Ceph): the edit dialog starts from it
+        targetSize: Number(pool.target_size) > 0 ? Number(pool.target_size) : null,
+        targetSizeRatio: Number(pool.target_size_ratio) > 0 ? Number(pool.target_size_ratio) : null,
 
         // Stats
         bytesUsed: stats.bytes_used || pool.bytes_used || 0,

@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   // being replaced (enroll/verify). A stolen session must not be enough for
   // that, so the same re-authentication as disabling 2FA is required first.
   if (user.totpEnabled) {
-    const reauthOk = await verifyReauthCredentials(session.user.id, user.password, await readBody(req))
+    const reauthOk = await verifyReauthCredentials(session.user.id, user.password, await readBody(req), "2fa_reenroll")
     if (!reauthOk) {
       return NextResponse.json({ error: "Re-authentication failed" }, { status: 401 })
     }

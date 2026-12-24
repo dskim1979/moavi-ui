@@ -10,6 +10,8 @@ import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우�
 import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
+
+import { useToast } from '@/contexts/ToastContext'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, IconButton, MenuItem, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
@@ -50,6 +52,7 @@ const TEXT = {
     secSave: '보안 설정 저장', saved: '저장했습니다', myIp: (ip: string) => `지금 내 접속 IP: ${ip}`, myIpOk: '허용 대역 안', myIpNo: '허용 대역 밖 — 이 PC 에서 MCP 사용 불가',
     ipAny: '제한 없음', ipColumn: '허용 IP', offWarn: 'MCP 서버 꺼짐 — 모든 AI 도구 연결 차단',
     cancel: '취소', create: '발급', close: '닫기', err: '오류',
+    revoked: (n: string) => `"${n}" 토큰을 폐기했습니다`, revokeFail: (n: string) => `"${n}" 토큰을 폐기하지 못했습니다`,
     doneTitle: '토큰이 발급되었습니다',
     doneWarn: '토큰은 지금 한 번만 표시. 복사해 AI 클라이언트에 설정. 분실 시 폐기 후 재발급.',
     howto: '사용하는 AI 도구를 고르고 설정을 복사하세요', guide: 'AI 도구별 연결 방법 (Claude Desktop·Claude Code·Codex·Gemini CLI·VS Code·Cursor·LM Studio·Open WebUI)', tokenPh: '<토큰>',
@@ -79,6 +82,7 @@ const TEXT = {
     secSave: 'Save security settings', saved: 'Saved', myIp: (ip: string) => `Your IP now: ${ip}`, myIpOk: 'inside the allowed networks', myIpNo: 'outside the allowed networks — MCP cannot be used from this PC',
     ipAny: 'Any', ipColumn: 'Allowed IPs', offWarn: 'The MCP server is turned off — every AI tool connection is blocked',
     cancel: 'Cancel', create: 'Issue', close: 'Close', err: 'Error',
+    revoked: (n: string) => `Token "${n}" revoked`, revokeFail: (n: string) => `Could not revoke the token "${n}"`,
     doneTitle: 'Token issued',
     doneWarn: 'Shown only once. Copy it into your AI client. If lost, revoke and reissue.',
     howto: 'Pick your AI tool and copy the settings', guide: 'How to connect each AI tool (Claude Desktop, Claude Code, Codex, Gemini CLI, VS Code, Cursor, LM Studio, Open WebUI)', tokenPh: '<token>',
@@ -212,6 +216,8 @@ function ConnectGuide({ url, token, L, en }: { url: string; token: string; L: ty
 
 export default function McpServerCard() {
   const { confirm, confirmDialog } = useConfirm()
+  const toast = useToast()
+  const [revoking, setRevoking] = useState('')
   const en = useLocale() === 'en'
   const L = TEXT[en ? 'en' : 'ko']
   const [tokens, setTokens] = useState<Token[]>([])
@@ -270,8 +276,18 @@ export default function McpServerCard() {
 
   const revoke = async (t: Token) => {
     if (!(await confirm({ title: L.revokeTip, message: L.confirmRevoke(t.name), confirmLabel: L.revokeTip }))) return
-    await fetch(`${API}?id=${encodeURIComponent(t.id)}`, { method: 'DELETE' })
-    load()
+    setRevoking(t.id)
+    try {
+      const res = await fetch(`${API}?id=${encodeURIComponent(t.id)}`, { method: 'DELETE' })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j?.error || `${L.err} (${res.status})`)
+      toast.success(L.revoked(t.name))
+    } catch (e: any) {
+      toast.error(`${L.revokeFail(t.name)}: ${e?.message || String(e)}`)
+    } finally {
+      setRevoking('')
+      load()
+    }
   }
 
   // 바꾸는 작업 범위를 고르면 만료를 opMaxDays 이내로 맞춤
@@ -386,7 +402,7 @@ export default function McpServerCard() {
                       {t.lastUsedAt ? <>{fmt(t.lastUsedAt)}{t.lastUsedIp && <Typography variant='caption' display='block' color='text.secondary'>{t.lastUsedIp}</Typography>}</> : L.unused}
                     </TableCell>
                     <TableCell align='right'>
-                      <Tooltip title={L.revokeTip}><IconButton size='small' color='error' onClick={() => revoke(t)}><i className='ri-delete-bin-line' /></IconButton></Tooltip>
+                      <Tooltip title={L.revokeTip}><span><IconButton size='small' color='error' disabled={revoking === t.id} onClick={() => revoke(t)} aria-label={L.revokeTip}><i className='ri-delete-bin-line' /></IconButton></span></Tooltip>
                     </TableCell>
                   </TableRow>
                 ))}

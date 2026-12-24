@@ -74,7 +74,7 @@ function NocScreen() {
         loading={!sample && ((inventory.isLoading && !inventory.data) || live.loading)} failed={sample ? [] : failed} reading={!sample && live.reading}
         onAck={onAck}
         onOpenSite={sample ? undefined : id => {
-          if ((inventory.data?.data?.clusters ?? []).some((c: any) => c.id === id)) router.push(`/infrastructure/inventory?connectionId=${encodeURIComponent(id)}`)
+          if ((inventory.data?.data?.clusters ?? []).some((c: any) => c.id === id)) router.push(`/infrastructure/inventory?selectType=cluster&selectId=${encodeURIComponent(id)}`)
           else router.push('/infrastructure/inventory')
         }}
         onExit={() => {

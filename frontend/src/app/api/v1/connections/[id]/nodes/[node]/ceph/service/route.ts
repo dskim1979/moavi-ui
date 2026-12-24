@@ -39,9 +39,10 @@ function serviceError(e: any): NextResponse {
   if (excluded) return excluded
   console.error("[ceph/service] POST Error:", String(e?.message).replace(/[\r\n]/g, ""))
   if (isConnectionNotFoundError(e)) {
-    return NextResponse.json({ error: "Connection not found" }, { status: 404 })
+    return NextResponse.json({ error: "Connection not found", code: "CONNECTION_NOT_FOUND" }, { status: 404 })
   }
-  return NextResponse.json({ error: e?.message || "Failed to act on the Ceph service" }, { status: 500 })
+  // PVE_ERROR: the screen puts its own lead-in before PVE's message
+  return NextResponse.json({ error: e?.message || "Failed to act on the Ceph service", code: "PVE_ERROR" }, { status: 500 })
 }
 
 /**
@@ -56,7 +57,7 @@ async function handlePost(req: Request, ctx: Ctx) {
     try {
       safeNode = assertNodeName(node)
     } catch {
-      return NextResponse.json({ error: "Invalid node name" }, { status: 400 })
+      return NextResponse.json({ error: "Invalid node name", code: "NODE_INVALID" }, { status: 400 })
     }
 
     // Like the OSD flags: a daemon of the cluster's storage, a storage.admin action.
@@ -69,11 +70,11 @@ async function handlePost(req: Request, ctx: Ctx) {
     const body = await req.json().catch(() => ({}))
     const action = body?.action
     if (!isCephServiceAction(action)) {
-      return NextResponse.json({ error: "action must be start, stop or restart" }, { status: 400 })
+      return NextResponse.json({ error: "action must be start, stop or restart", code: "ACTION_INVALID" }, { status: 400 })
     }
     const service = parseCephService(body?.service)
     if (!service) {
-      return NextResponse.json({ error: "Invalid service name: expected mon.<id>, mgr.<id>, mds.<id> or osd.<n>" }, { status: 400 })
+      return NextResponse.json({ error: "Invalid service name: expected mon.<id>, mgr.<id>, mds.<id> or osd.<n>", code: "SERVICE_INVALID" }, { status: 400 })
     }
     const serviceName = body.service as string
     const force = body?.force === true

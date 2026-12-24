@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
@@ -29,7 +29,8 @@ import { usePageTitle } from '@/contexts/PageTitleContext'
 import AuditActorCell, { auditActorText, auditActorValueGetter } from '@/components/security/AuditActorCell'
 
 import { toCsv } from './csv'
-import MoaviAuditFilters, { MOAVI_AUDIT_EMPTY, moaviAuditParams } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2
+import { dateStamp, downloadCsv } from '@/lib/export/download'
+import MoaviAuditFilters, { MOAVI_AUDIT_EMPTY, moaviActionCodes, moaviAuditParams } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2
 
 /* --------------------------------
    Constants
@@ -151,6 +152,12 @@ const ACTION_KEYS = {
 /* --------------------------------
    Helpers
 -------------------------------- */
+
+// MOAVI: CSV 내보내기 — 지금 조건에 맞는 기록 전체를 쪽(500줄)씩 읽음. 너무 많으면 앞 50,000줄까지
+const EXPORT_PAGE = 500
+const EXPORT_MAX = 50_000
+
+const STATUS_KEYS = { success: 'common.success', failure: 'common.error', warning: 'common.warning' }
 
 function formatDate(dateStr, locale) {
   if (!dateStr) return '—'
@@ -392,25 +399,43 @@ return () => setPageInfo('', '', '')
   const [moaviF, setMoaviF] = useState(MOAVI_AUDIT_EMPTY) // MOAVI: 기간·사용자·IP·작업·대상, AND/OR
   const [sortModel, setSortModel] = useState([{ field: 'timestamp', sort: 'desc' }]) // MOAVI: 서버 정렬
 
+  const [exporting, setExporting] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  const actionCodesOf = useCallback(term => moaviActionCodes(term, t, ACTION_KEYS), [t])
+
+  // 지금 화면의 조건 그대로 (표와 CSV 내보내기가 같이 씀)
+  const buildParams = (limit, offset) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+
+    if (search) {
+      params.set('search', search)
+      // MOAVI: 검색어가 화면에 보이는 작업 이름(한국어 등)에 맞으면 그 작업 코드도 찾음
+      const codes = actionCodesOf(search)
+      if (codes.length) params.set('searchActions', codes.join(','))
+    }
+    if (category !== 'all') params.set('category', category)
+    if (status !== 'all') params.set('status', status)
+    moaviAuditParams(params, moaviF, sortModel, actionCodesOf)
+
+    return params
+  }
+
+  // MOAVI: 알려진 오류는 화면 말로
+  const errorText = data => (data?.code === 'E_AUDIT_DATE' ? t('audit.invalidDate') : data?.error || t('common.error'))
+
   const loadLogs = async () => {
     try {
       setLoading(true)
-      
-      const params = new URLSearchParams({
-        limit: String(paginationModel.pageSize),
-        offset: String(paginationModel.page * paginationModel.pageSize),
-      })
-      
-      if (search) params.set('search', search)
-      if (category !== 'all') params.set('category', category)
-      if (status !== 'all') params.set('status', status)
-      moaviAuditParams(params, moaviF, sortModel)
+      setError('')
+
+      const params = buildParams(paginationModel.pageSize, paginationModel.page * paginationModel.pageSize)
 
       const res = await fetch(`/api/v1/audit?${params}`)
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
 
       if (!res.ok) {
-        setError(data.error || t('common.error'))
+        setError(errorText(data))
 
 return
       }
@@ -460,31 +485,75 @@ return () => clearTimeout(timer)
     setPaginationModel({ page: 0, pageSize: 25 })
   }
 
-  const handleExport = () => {
-    // Export CSV basique
-    const headers = [t('audit.csvDate'), t('audit.csvUser'), t('audit.csvAction'), t('audit.csvCategory'), t('audit.csvResource'), t('audit.csvStatus'), t('audit.csvIp')]
+  // MOAVI: 지금 조건에 맞는 기록 전체를 내보냄 (보이는 쪽만이 아니라) — 내보내기 자체도 감사 기록에 남기고, 그 뒤에 내려받음
+  const handleExport = async () => {
+    if (exporting) return
+    setExporting(true)
+    setError('')
+    setNotice('')
 
-    const rows = logs.map(l => [
-      formatDate(l.timestamp, dateLocale),
-      auditActorText(l, { deletedToken: t('settings.apiTokens.deletedToken'), system: '—' }),
-      ACTION_KEYS[l.action] ? t(ACTION_KEYS[l.action]) : l.action,
-      CATEGORIES[l.category]?.labelKey ? t(CATEGORIES[l.category].labelKey) : l.category,
-      l.resource_name || l.resource_id || '—',
-      l.status,
-      l.ip_address || '—',
-    ])
-    
-    // Every cell quoted and formula-safe: the actor column carries what a
-    // failed login typed, which may start with "=" (see ./csv.ts).
-    const csv = toCsv([headers, ...rows])
-    const blob = new Blob([csv], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
+    try {
+      const all = []
+      let matched = 0
 
-    a.href = url
-    a.download = `audit-${new Date().toISOString().split('T')[0]}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+      for (let offset = 0; offset < EXPORT_MAX; offset += EXPORT_PAGE) {
+        const res = await fetch(`/api/v1/audit?${buildParams(EXPORT_PAGE, offset)}`)
+        const data = await res.json().catch(() => ({}))
+
+        if (!res.ok) {
+          setError(errorText(data))
+
+          return
+        }
+
+        const page = data.data || []
+
+        matched = data.meta?.total ?? matched
+        all.push(...page)
+        if (page.length < EXPORT_PAGE || all.length >= matched) break
+      }
+
+      const filters = Object.fromEntries(buildParams(0, 0).entries())
+
+      delete filters.limit
+      delete filters.offset
+      delete filters.actionCodes
+      delete filters.searchActions
+
+      const rec = await fetch('/api/v1/audit/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows: all.length, total: matched, filters }),
+      })
+
+      if (!rec.ok) {
+        setError(t('audit.exportAuditFailed'))
+
+        return
+      }
+
+      const headers = [t('audit.csvDate'), t('audit.csvUser'), t('audit.csvAction'), t('audit.csvCategory'), t('audit.csvResource'), t('audit.csvStatus'), t('audit.csvIp')]
+
+      const rows = all.map(l => [
+        formatDate(l.timestamp, dateLocale),
+        auditActorText(l, { deletedToken: t('settings.apiTokens.deletedToken'), system: '—' }),
+        ACTION_KEYS[l.action] ? t(ACTION_KEYS[l.action]) : l.action,
+        CATEGORIES[l.category]?.labelKey ? t(CATEGORIES[l.category].labelKey) : l.category,
+        l.resource_name || l.resource_id || '—',
+        STATUS_KEYS[l.status] ? t(STATUS_KEYS[l.status]) : l.status,
+        l.ip_address || '—',
+      ])
+
+      // Every cell quoted and formula-safe: the actor column carries what a
+      // failed login typed, which may start with "=" (see ./csv.ts).
+      // MOAVI: BOM 을 붙여 엑셀에서도 한글이 깨지지 않게 (lib/export/download)
+      downloadCsv(toCsv([headers, ...rows]), `audit-${dateStamp()}.csv`)
+      if (matched > all.length) setNotice(t('audit.exportTruncated', { count: all.length, total: matched }))
+    } catch {
+      setError(t('audit.exportFailed'))
+    } finally {
+      setExporting(false)
+    }
   }
 
   const columns = useMemo(
@@ -608,7 +677,7 @@ return () => clearTimeout(timer)
           size='small'
           startIcon={<i className='ri-download-line' />}
           onClick={handleExport}
-          disabled={logs.length === 0}
+          disabled={logs.length === 0 || exporting}
         >
           {t('common.export')} CSV
         </Button>
@@ -679,6 +748,9 @@ return () => clearTimeout(timer)
 
         {error && (
           <Alert severity='error' sx={{ mx: 2, mb: 2 }}>{error}</Alert>
+        )}
+        {notice && (
+          <Alert severity='info' sx={{ mx: 2, mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>
         )}
 
         <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>

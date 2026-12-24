@@ -140,3 +140,29 @@ describe('GET /api/v1/pbs/[id]/backups/trends — admin', () => {
     expect(getVdcScopeMock).not.toHaveBeenCalled()
   })
 })
+
+describe('GET /api/v1/pbs/[id]/backups/trends — KST days', () => {
+  it('counts a 01:00 KST backup on that KST day, though the server clock is UTC', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-24T03:00:00Z')) // 12:00 KST
+    try {
+      assertVdcPbsAccessMock.mockResolvedValue({ kind: 'admin' })
+      // 2026-12-23T16:00Z = 2026-12-24 01:00 KST
+      const at = Math.floor(Date.parse('2026-12-23T16:00:00Z') / 1000)
+      pbsFetchMock.mockImplementation(async (_conn: any, path: string) => {
+        if (path === '/admin/datastore') return [{ store: 'ds1' }]
+        if (path.startsWith('/admin/datastore/ds1/snapshots')) return [snapshot({ 'backup-time': at })]
+        return []
+      })
+      const { GET } = await import('./route')
+      const res = await callRoute(GET as Parameters<typeof callRoute>[0], { params: { id: 'pbs-1' } })
+      const body = await readJson<any>(res)
+      const day = body.data.daily.find((d: any) => d.total > 0)
+
+      expect(day?.date).toBe('2026-12-24')
+      expect(body.data.daily.at(-1).date).toBe('2026-12-24')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

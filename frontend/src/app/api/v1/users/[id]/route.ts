@@ -16,6 +16,7 @@ import { nanoid } from "nanoid"
 import { DEFAULT_TENANT_ID, addUserToTenant, removeUserFromTenant, TenantMembershipError, getCurrentTenantId } from "@/lib/tenant"
 import { withAudit } from "@/lib/audit/withAudit"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
+import { withTotpThrottle } from "@/lib/auth/totpThrottle"
 
 export const runtime = "nodejs"
 
@@ -192,8 +193,8 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
     }
     if (password) {
       const moaviEn = requestIsEnglish(req)
-      // MOAVI: 본인 비밀번호 변경은 현재 비밀번호를 확인
-      if (isSelf && !(await verifyCurrentPassword(id, body.currentPassword))) {
+      // MOAVI: 본인 비밀번호 변경은 현재 비밀번호를 확인 — 2단계 재인증과 같은 횟수 제한(틀린 횟수를 세고, 잠긴 동안은 확인하지 않음)
+      if (isSelf && (await withTotpThrottle(id, "reauth", () => verifyCurrentPassword(id, body.currentPassword))) !== "ok") {
         return NextResponse.json(
           { error: moaviEn ? "The current password is incorrect" : "현재 비밀번호가 맞지 않습니다", code: "E_CURRENT_PASSWORD" },
           { status: 400 }
@@ -204,7 +205,6 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
       if (moaviPwError) {
         return NextResponse.json({ error: moaviPwError }, { status: 400 })
       }
-      await rememberCurrentPassword(id)
       data.password = await hashPassword(password)
     }
 
@@ -431,6 +431,9 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
         console.log(`[api-tokens] deleted ${tokensDeleted.count} token(s) created by ${safeLog(id)}`)
       }
     }
+
+    // MOAVI: 지금 비밀번호를 기록(재사용 금지)하는 것은 모든 확인이 끝난 뒤, 저장 바로 앞에서 — 거절된 요청이 기록을 남기지 않게
+    if (password) await rememberCurrentPassword(id)
 
     const updated = Object.keys(data).length > 0
       ? await prisma.user.update({ where: { id }, data })

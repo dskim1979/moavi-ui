@@ -20,6 +20,7 @@ import { CardsSkeleton } from '@/components/skeletons'
 import { SettingRow, SettingSection } from '@/components/moavi/SettingLayout'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { useSecurityPolicies } from '@/hooks/useHardeningChecks'
+import { useTenant } from '@/contexts/TenantContext'
 
 export default function SecurityPolicyTab() {
   const en = useLocale() === 'en'
@@ -62,6 +63,29 @@ const FIELDS = [
 /** 감사 로그 최소 보관 일수 — 서버의 AUDIT_RETENTION_MIN_DAYS(lib/compliance/policies)와 같게 */
 const AUDIT_MIN_DAYS = 30
 
+/** 저장 거절 코드 → 화면 말 (모르는 코드는 서버 문구) */
+function saveErrorText(err: any, en: boolean): string {
+  switch (err?.code) {
+    case 'E_POLICY_PROVIDER_ONLY':
+      return en
+        ? 'Security policies apply to the whole installation and can only be changed in the default (provider) tenant.'
+        : '보안 정책은 설치 전체에 적용되므로 기본(provider) 테넌트에서만 바꿀 수 있습니다.'
+    case 'E_AUDIT_RETENTION_TOO_SHORT':
+      return en
+        ? `Audit log retention must be a whole number of days, at least ${AUDIT_MIN_DAYS}.`
+        : `감사 로그 보관 기간은 ${AUDIT_MIN_DAYS}일 이상의 정수(일)여야 합니다.`
+    case 'E_COLLECTION_SETTINGS_INVALID':
+      return en
+        ? 'Invalid compliance collection settings: cache duration must be 0, 1, 5, 15 or 30 minutes, guests in parallel between 1 and 10.'
+        : '수집 설정 값이 맞지 않습니다. 캐시 시간은 0·1·5·15·30분, 동시 점검 게스트 수는 1~10 이어야 합니다.'
+    case 'E_POLICY_RANGE':
+      if (err?.error) return err.error // 서버가 화면 말로 보냄 (국가용 범위)
+    // falls through
+    default:
+      return err?.error ? (en ? `Could not save: ${err.error}` : `저장하지 못했습니다: ${err.error}`) : (en ? 'Could not save' : '저장하지 못했습니다')
+  }
+}
+
 function PoliciesTab({ en }: { en: boolean }) {
   const t = useTranslations()
   const { data, isLoading, mutate } = useSecurityPolicies()
@@ -73,6 +97,9 @@ function PoliciesTab({ en }: { en: boolean }) {
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [policy2faError, setPolicy2faError] = useState<string | null>(null)
+  // MOAVI: 보안 정책은 기본(provider) 테넌트 한 행 — 다른 테넌트로 바꿔 들어왔으면 보기만
+  const { currentTenant } = useTenant()
+  const otherTenant = !!currentTenant && currentTenant.id !== 'default'
 
   useEffect(() => {
     if (policies && !form) {
@@ -97,12 +124,12 @@ function PoliciesTab({ en }: { en: boolean }) {
         body: JSON.stringify(form),
       })
       if (!res.ok) {
-        const err = await res.json()
+        const err = await res.json().catch(() => ({}))
         if (err.code === 'E_NEED_OWN_2FA') {
           setPolicy2faError(t('twoFactor.policyNeedOwn2fa'))
           return
         }
-        throw new Error(err.error || 'Failed to save')
+        throw new Error(saveErrorText(err, en))
       }
       const saved = (await res.json().catch(() => null))?.data || form
       setBase({ ...saved })
@@ -112,11 +139,11 @@ function PoliciesTab({ en }: { en: boolean }) {
       setPolicy2faError(null)
       setToast({ type: 'success', message: t('compliance.policiesSaved') })
     } catch (e: any) {
-      setToast({ type: 'error', message: e?.message || 'Error' })
+      setToast({ type: 'error', message: e?.message || (en ? 'Could not save' : '저장하지 못했습니다') })
     } finally {
       setSaving(false)
     }
-  }, [form, mutate, t])
+  }, [form, mutate, t, en])
 
   if (isLoading || !form || !base) return <CardsSkeleton count={4} columns={2} />
 
@@ -137,6 +164,13 @@ function PoliciesTab({ en }: { en: boolean }) {
         </Alert>
       )}
       {policy2faError && <Alert severity='error'>{policy2faError}</Alert>}
+      {otherTenant && (
+        <Alert severity='info' data-testid='policy-provider-only'>
+          {en
+            ? 'Security policies apply to the whole installation. Switch to the default (provider) tenant to change them.'
+            : '보안 정책은 설치 전체에 적용됩니다. 바꾸려면 기본(provider) 테넌트로 전환하세요.'}
+        </Alert>
+      )}
 
       <NationalNotice
         gaps={nationalGaps(base, en)}
@@ -257,7 +291,7 @@ function PoliciesTab({ en }: { en: boolean }) {
           variant='contained'
           startIcon={saving ? <CircularProgress size={16} color='inherit' /> : <i className='ri-save-line' />}
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || otherTenant}
           data-testid='policy-save'
         >
           {saving ? t('common.saving') : t('common.save')}

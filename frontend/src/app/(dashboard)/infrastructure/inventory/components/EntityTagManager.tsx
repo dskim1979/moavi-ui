@@ -17,6 +17,8 @@ import {
 } from '@mui/material'
 
 import { tagColorFallback } from '@/contexts/TagColorContext'
+import { useRBAC } from '@/contexts/RBACContext'
+import { useToast } from '@/contexts/ToastContext'
 
 import { sanitizeTag, filterTagInput } from '../helpers'
 
@@ -38,6 +40,14 @@ type EntityTagManagerProps = {
 
 function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, onTagsChange }: EntityTagManagerProps) {
   const t = useTranslations()
+  const toast = useToast()
+  const rbac = useRBAC()
+  // Same rights as the write routes: a connection's tags need connection.manage
+  // on it (PATCH /connections/[id]), a host's need admin.settings (/hosts/tags).
+  // Without them the tags stay readable but cannot be edited.
+  const canEdit = !rbac.loading && (entityType === 'host'
+    ? rbac.hasPermission('admin.settings')
+    : rbac.hasPermissionOn('connection.manage', 'connection', entityId))
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null)
   const [availableTags, setAvailableTags] = useState<string[]>([])
   const [loadingTags, setLoadingTags] = useState(false)
@@ -73,10 +83,7 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tags: tagsString })
       })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error || String(res.status))
-      }
+      if (!res.ok) throw await tagWriteError(res)
     } else {
       // Host: use connectionId + nodeName
       const res = await fetch('/api/v1/hosts/tags', {
@@ -84,11 +91,23 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ connectionId, node: nodeName, tags: tagsString })
       })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error || String(res.status))
-      }
+      if (!res.ok) throw await tagWriteError(res)
     }
+  }
+
+  // A refused write as a translated sentence; an unknown server text follows it.
+  const tagWriteError = async (res: Response) => {
+    const err = await res.json().catch(() => ({}))
+    if (res.status === 403) return new Error(t('inventory.entityTagForbidden'))
+    return new Error(err?.error ? `${t('inventory.entityTagSaveFailed')}: ${err.error}` : `${t('inventory.entityTagSaveFailed')} (HTTP ${res.status})`)
+  }
+
+  const tagFailure = (e: any) => {
+    const msg = String(e?.message || e || '')
+    // Errors built above are already translated; a network error gets the lead-in.
+    toast.error(msg.startsWith(t('inventory.entityTagSaveFailed')) || msg === t('inventory.entityTagForbidden')
+      ? msg
+      : `${t('inventory.entityTagSaveFailed')}${msg ? `: ${msg}` : ''}`)
   }
 
   const handleAddTag = async (tagToAdd: string) => {
@@ -101,7 +120,7 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
       onTagsChange(newTags)
       setNewTagInput('')
     } catch (e: any) {
-      alert(`${t('common.error')}: ${e?.message || e}`)
+      tagFailure(e)
     } finally {
       setBusy(false)
     }
@@ -114,7 +133,7 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
       await saveTagsToApi(newTags)
       onTagsChange(newTags)
     } catch (e: any) {
-      alert(`${t('common.error')}: ${e?.message || e}`)
+      tagFailure(e)
     } finally {
       setBusy(false)
     }
@@ -133,7 +152,7 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
             icon={<i className="ri-price-tag-3-fill" style={{ fontSize: 11, color: c, marginLeft: 6 }} />}
             label={tag.toLowerCase()}
             disabled={busy}
-            onDelete={() => handleRemoveTag(tag)}
+            onDelete={canEdit ? () => handleRemoveTag(tag) : undefined}
             deleteIcon={
               <i className="ri-close-line" style={{ fontSize: 12, color: `${c}88` }} />
             }
@@ -153,7 +172,7 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
         )
       })}
 
-      <MuiTooltip title={t('inventory.addTag')}>
+      {canEdit && <MuiTooltip title={t('inventory.addTag')}>
         <IconButton
           size="small"
           onClick={handleOpenAdd}
@@ -168,10 +187,10 @@ function EntityTagManager({ tags, entityType, entityId, connectionId, nodeName, 
         >
           <i className="ri-add-line" style={{ fontSize: 14 }} />
         </IconButton>
-      </MuiTooltip>
+      </MuiTooltip>}
 
       <Popover
-        open={open}
+        open={open && canEdit}
         anchorEl={anchorEl}
         onClose={handleClose}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}

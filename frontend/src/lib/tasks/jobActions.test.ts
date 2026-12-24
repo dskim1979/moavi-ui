@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   extractLogs,
+  jobActionErrorText,
   jobActionPermission,
   jobActionRequest,
   jobActions,
@@ -118,9 +119,17 @@ describe("jobActions", () => {
   // #974 lot 3: the orchestrator grew the two routes these types had never
   // had, so a running replication run and a running recovery execution now
   // offer a stop like everything else in the list.
-  it("offers cancel on a replication run and on a Site Recovery execution in flight", () => {
+  it("offers cancel on a replication run and on a Site Recovery test or failback in flight", () => {
     expect(jobActions({ id: "r-1", type: "replication", status: "running" })).toEqual(["cancel"])
-    expect(jobActions({ id: "sr-1", type: "site_recovery", status: "running" })).toEqual(["cancel"])
+    expect(jobActions({ id: "sr-1", type: "site_recovery", status: "running", metadata: { executionType: "test" } })).toEqual(["cancel"])
+    expect(jobActions({ id: "sr-1", type: "site_recovery", status: "running", metadata: { executionType: "failback" } })).toEqual(["cancel"])
+  })
+
+  // The MOAVI engine never stops a real failover once started (409
+  // FAILOVER_NOT_CANCELLABLE): offering the button would only ever fail.
+  it("offers no cancel on a real failover, nor on a row of unknown kind", () => {
+    expect(jobActions({ id: "sr-1", type: "site_recovery", status: "running", metadata: { executionType: "failover" } })).toEqual([])
+    expect(jobActions({ id: "sr-1", type: "site_recovery", status: "running" })).toEqual([])
   })
 
   // #974: the work of a DRS migration is a qmigrate on the node, so the stop
@@ -383,6 +392,18 @@ describe("runJobAction and runPveTaskStop", () => {
 
     expect(await runJobAction(migration(), "cancel")).toEqual({ ok: false, error: "Forbidden" })
     expect(await runPveTaskStop("c1", "pve3", "UPID:pve3:x")).toEqual({ ok: false, error: "Forbidden" })
+  })
+
+  it("words a coded refusal in the page language", async () => {
+    stubFetch({ ok: false, json: async () => ({ error: "A failover cannot be stopped once started", code: "FAILOVER_NOT_CANCELLABLE" }) })
+    const sr = { id: "exec-1", type: "site_recovery", status: "running", metadata: { executionType: "test" } }
+
+    vi.stubGlobal("document", { documentElement: { lang: "ko" } })
+    expect(await runJobAction(sr, "cancel")).toEqual({ ok: false, error: "페일오버는 시작한 뒤에는 멈출 수 없습니다. 끝난 뒤 페일백하세요." })
+    vi.stubGlobal("document", { documentElement: { lang: "en" } })
+    expect((await runJobAction(sr, "cancel")).error).toMatch(/^A failover cannot be stopped once started/)
+    expect(jobActionErrorText("ROLLING_NO_PENDING_APPROVAL", "ko")).toBe("승인을 기다리는 노드가 없습니다.")
+    expect(jobActionErrorText("SOMETHING_ELSE", "ko")).toBeNull()
   })
 
   it("refuses to call anything it cannot address", async () => {
