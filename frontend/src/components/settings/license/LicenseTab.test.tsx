@@ -108,6 +108,18 @@ describe('LicenseTab situations', () => {
     expect(container.textContent).not.toMatch(/lease/i)
   })
 
+  it('lists the add-on options, bought or not', async () => {
+    const view = await mountTab()
+
+    expect(screen.getByTestId('license-option-control_plane_ha').getAttribute('data-on')).toBe('0')
+    management.licenseStatus = { ...management.licenseStatus, options: ['control_plane_ha', 'api_access'] }
+    await rerender(view)
+    expect(screen.getByTestId('license-option-control_plane_ha').getAttribute('data-on')).toBe('1')
+    expect(screen.getByTestId('license-option-control_plane_ha').textContent).toBe('MOAVI HA')
+    expect(screen.queryByTestId('license-option-api_access')).toBeNull()
+    expect(screen.getByTestId('license-option-kubernetes').getAttribute('data-on')).toBe('0')   // Enterprise 에 들어 있는 기능은 옵션으로 안 보임
+  })
+
   it('tells a failing sync on the source line, details in its tooltip, and syncs from the header', async () => {
     management.licenseStatus.connection = { ...connected, status: 'disconnected', consecutive_failures: 3 }
     const { container } = await mountTab()

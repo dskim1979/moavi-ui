@@ -204,6 +204,10 @@ export const OPTION_REGISTRY: Record<string, OptionInfo> = {
   },
 }
 
+// MOAVI: 판과 따로 사는 추가 옵션 — 엔진 license/core.ts 의 OPTIONS 와 같게 (api_access 는 Enterprise 에 들어 있어 빼고)
+//  라이선스 요약 카드가 이 목록마다 '있음/없음'을 보여 줌
+export const PAID_OPTIONS: readonly string[] = ['control_plane_ha', 'kubernetes']
+
 export function optionDisplayName(id: string): string {
   return OPTION_REGISTRY[id]?.name ?? id
 }

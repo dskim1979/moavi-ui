@@ -6,6 +6,8 @@ import { Box, Button, Card, CardContent, Chip, LinearProgress, Tooltip, Typograp
 
 import { LogoIcon } from '@components/layout/shared/Logo'
 
+import { PAID_OPTIONS, optionDisplayName } from '@/lib/license/features'
+
 import { formatAgo, formatDate, formatDateTime } from './format'
 
 const SEVERITY_COLOR = { error: 'error', warning: 'warning', info: 'info' }
@@ -134,7 +136,24 @@ function SourceFact({ source, syncAlert, color, t, locale }) {
   )
 }
 
-export default function LicenseSummaryCard({ summary, alerts, t, locale, busy, canConnect, actions, syncAlert, onConnect, onHaveKey, onNoInternet, onRenewWithFile }) {
+// MOAVI: 산 추가 옵션(MOAVI HA 등)을 판·노드·기간과 함께 보여 줌 — 없는 옵션도 '없음'으로 보여 무엇을 더 살 수 있는지 알게
+function OptionsFact({ options, locale }) {
+  const ko = locale !== 'en'
+  const have = new Set(options || [])
+
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mt: 2.5 }} data-testid='license-options'>
+      <Typography variant='body2' color='text.secondary' sx={{ mr: 0.5 }}>{ko ? '추가 옵션' : 'Add-on options'}</Typography>
+      {PAID_OPTIONS.map(id => have.has(id) ? (
+        <Chip key={id} size='small' color='success' variant='outlined' icon={<i className='ri-checkbox-circle-line' />} label={optionDisplayName(id)} data-testid={`license-option-${id}`} data-on='1' />
+      ) : (
+        <Chip key={id} size='small' variant='outlined' sx={{ color: 'text.disabled' }} label={`${optionDisplayName(id)} · ${ko ? '없음' : 'not included'}`} data-testid={`license-option-${id}`} data-on='0' />
+      ))}
+    </Box>
+  )
+}
+
+export default function LicenseSummaryCard({ summary, alerts, t, locale, busy, canConnect, actions, syncAlert, options, onConnect, onHaveKey, onNoInternet, onRenewWithFile }) {
   const community = summary.state === 'community'
   const awaiting = summary.state === 'awaiting'
   const factColor = {}
@@ -234,6 +253,8 @@ export default function LicenseSummaryCard({ summary, alerts, t, locale, busy, c
 
               {showSourceFact && <SourceFact source={source} syncAlert={syncAlert} color={factColor.source} t={t} locale={locale} />}
             </Box>
+
+            <OptionsFact options={options} locale={locale} />
 
             {source?.kind === 'file' && (
               <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2.5 }}>
