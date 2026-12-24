@@ -474,7 +474,7 @@ export default function LicenseTab() {
           {pairing && <PairingPanel connection={connection} t={t} busy={busy} onCancel={handleCancelPairing} />}
           {!(pairing && !licensed && !awaiting) && (
             <LicenseSummaryCard
-              summary={summary} alerts={alerts} t={t} locale={locale} busy={busy} canConnect={connectable && !['connected', 'disconnected'].includes(connection?.status)}
+              summary={summary} alerts={alerts} t={t} locale={locale} busy={busy} options={licenseStatus?.options} canConnect={connectable && !['connected', 'disconnected'].includes(connection?.status)}
               syncAlert={alerts.find(a => SYNC_ALERTS.has(a.id)) || null}
               actions={(
                 <LicenseActions
