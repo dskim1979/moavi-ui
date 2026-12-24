@@ -41,7 +41,7 @@ describe('MoaviHvWidget', () => {
     expect(screen.getByText('vcenter-hq')).toBeInTheDocument()
     expect(within(screen.getByTestId('hv-row-vc')).getByText('81%')).toBeInTheDocument()
     expect(within(screen.getByTestId('hv-row-xcp')).getByText(/연결할 수 없음|unreachable/)).toBeInTheDocument()
-    expect(screen.getByText(/1 끊김|1 down/)).toBeInTheDocument()
+    expect(screen.getByText(/끊김 1|1 down/)).toBeInTheDocument()
     // 넓게 두면 많이 쓰는 호스트
     expect(screen.getByText(/많이 쓰는 호스트|Busiest hosts/)).toBeInTheDocument()
   })

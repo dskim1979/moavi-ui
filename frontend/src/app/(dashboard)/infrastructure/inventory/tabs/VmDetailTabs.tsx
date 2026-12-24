@@ -497,8 +497,8 @@ export default function VmDetailTabs(props: any) {
   // a provider model must not read as an empty select).
   const cpuOptionGroups = useMemo(() => {
     const groups: Array<{ header: string; items: Array<{ value: string; label: string }> }> = [
-      { header: 'Custom', items: customCpuModels.map((m: string) => ({ value: m, label: m })) },
-      { header: 'Special', items: [
+      { header: t('inventory.ui.cpuGroupCustom'), items: customCpuModels.map((m: string) => ({ value: m, label: m })) },
+      { header: t('inventory.ui.cpuGroupSpecial'), items: [
         { value: 'host', label: `host (${t('inventory.maxPerformance')})` },
         { value: 'max', label: 'max' },
         { value: 'kvm64', label: `kvm64 (${t('inventory.compatible')})` },
@@ -508,7 +508,7 @@ export default function VmDetailTabs(props: any) {
       ] },
       { header: 'x86-64 Microarchitecture Levels', items: [
         { value: 'x86-64-v2', label: 'x86-64-v2' },
-        { value: 'x86-64-v2-AES', label: 'x86-64-v2-AES (Recommended)' },
+        { value: 'x86-64-v2-AES', label: `x86-64-v2-AES (${t('inventory.ui.recommended')})` },
         { value: 'x86-64-v3', label: 'x86-64-v3' },
         { value: 'x86-64-v4', label: 'x86-64-v4' },
       ] },
@@ -976,11 +976,11 @@ export default function VmDetailTabs(props: any) {
                     const nodeName = nodeId[1] || ''
 
                     const rows = [
-                      { icon: 'ri-shield-check-line', label: 'HA State', value: 'none' },
+                      { icon: 'ri-shield-check-line', label: t('inventory.ui.haState'), value: t('common.none') },
                       { icon: 'ri-server-line', label: t('inventory.node'), value: nodeName },
-                      { icon: 'ri-cpu-line', label: 'Processors', value: `${totalCores} (${cpuInfo?.sockets ?? 1} sockets, ${cpuInfo?.cores ?? 1} cores)` },
+                      { icon: 'ri-cpu-line', label: t('inventory.ui.processors'), value: t('inventory.ui.processorsValue', { total: totalCores, sockets: cpuInfo?.sockets ?? 1, cores: cpuInfo?.cores ?? 1 }) },
                       { icon: 'ri-ram-line', label: t('inventory.memoryLabel'), value: ramDisplay },
-                      ...(bootDisk ? [{ icon: 'ri-hard-drive-2-line', label: 'Boot disk size', value: bootDisk.size }] : []),
+                      ...(bootDisk ? [{ icon: 'ri-hard-drive-2-line', label: t('inventory.ui.bootDiskSize'), value: bootDisk.size }] : []),
                       ...(cpuInfo?.type ? [{ icon: 'ri-settings-3-line', label: t('inventory.cpuType'), value: cpuInfo.type }] : []),
                     ]
 
@@ -1867,10 +1867,10 @@ export default function VmDetailTabs(props: any) {
                                     }
                                     secondary={
                                       <Typography variant="caption" color="text.secondary">
-                                        Bridge: {net.bridge}
+                                        {t('inventory.ui.netBridge', { value: net.bridge })}
                                         {net.tag && ` • VLAN: ${net.tag}`}
-                                        {net.trunks && ` • Trunks: ${net.trunks}`}
-                                        {net.rate && ` • Limit: ${net.rate} MB/s`}
+                                        {net.trunks && ` • ${t('inventory.ui.netTrunks', { value: net.trunks })}`}
+                                        {net.rate && ` • ${t('inventory.ui.netLimit', { value: net.rate })}`}
                                         {net.macaddr && (
                                           <>
                                             <br />
@@ -2055,10 +2055,10 @@ export default function VmDetailTabs(props: any) {
                                       value: (() => {
                                         const vga = data.systemInfo.vga || 'std'
                                         const vgaLabels: Record<string, string> = {
-                                          std: 'Default (std)', cirrus: 'Cirrus Logic', vmware: 'VMware compatible',
-                                          qxl: 'SPICE (qxl)', serial0: 'Serial terminal 0', serial1: 'Serial terminal 1',
-                                          serial2: 'Serial terminal 2', serial3: 'Serial terminal 3',
-                                          virtio: 'VirtIO-GPU', 'virtio-gl': 'VirtIO-GPU (virgl)', none: 'None',
+                                          std: t('inventory.ui.vgaDefault'), cirrus: 'Cirrus Logic', vmware: t('inventory.ui.vgaVmware'),
+                                          qxl: 'SPICE (qxl)', serial0: t('inventory.ui.vgaSerial', { n: 0 }), serial1: t('inventory.ui.vgaSerial', { n: 1 }),
+                                          serial2: t('inventory.ui.vgaSerial', { n: 2 }), serial3: t('inventory.ui.vgaSerial', { n: 3 }),
+                                          virtio: 'VirtIO-GPU', 'virtio-gl': 'VirtIO-GPU (virgl)', none: t('common.none'),
                                         }
                                         const parts = vga.split(',').map((p: string) => p.trim()).filter(Boolean)
                                         const typeKey = parts[0] || 'std'
@@ -2069,12 +2069,12 @@ export default function VmDetailTabs(props: any) {
                                       })(),
                                       editValue: data.systemInfo.vga || 'std',
                                       options: [
-                                        { value: 'std', label: 'Default (std)' }, { value: 'cirrus', label: 'Cirrus Logic' },
-                                        { value: 'vmware', label: 'VMware compatible' }, { value: 'qxl', label: 'SPICE (qxl)' },
+                                        { value: 'std', label: t('inventory.ui.vgaDefault') }, { value: 'cirrus', label: 'Cirrus Logic' },
+                                        { value: 'vmware', label: t('inventory.ui.vgaVmware') }, { value: 'qxl', label: 'SPICE (qxl)' },
                                         { value: 'virtio', label: 'VirtIO-GPU' }, { value: 'virtio-gl', label: 'VirtIO-GPU (virgl)' },
-                                        { value: 'serial0', label: 'Serial terminal 0' }, { value: 'serial1', label: 'Serial terminal 1' },
-                                        { value: 'serial2', label: 'Serial terminal 2' }, { value: 'serial3', label: 'Serial terminal 3' },
-                                        { value: 'none', label: 'None' },
+                                        { value: 'serial0', label: t('inventory.ui.vgaSerial', { n: 0 }) }, { value: 'serial1', label: t('inventory.ui.vgaSerial', { n: 1 }) },
+                                        { value: 'serial2', label: t('inventory.ui.vgaSerial', { n: 2 }) }, { value: 'serial3', label: t('inventory.ui.vgaSerial', { n: 3 }) },
+                                        { value: 'none', label: t('common.none') },
                                       ],
                                     },
                                     {
@@ -2225,7 +2225,7 @@ export default function VmDetailTabs(props: any) {
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-price-tag-3-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    Tags
+                                    {t('inventory.tags')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2278,7 +2278,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-play-circle-line" style={{ fontSize: 16, opacity: 0.6 }} />
-                                    {t('common.enabled')} boot
+                                    {t('inventory.ui.startAtBoot')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2293,7 +2293,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, textAlign: 'center' }}>
                                   {canConfig && (
                                   <MuiTooltip title={t('common.edit')}>
-                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'onboot', label: t('common.enabled'), value: data.optionsInfo?.onboot ? '1' : '0', type: 'select', options: [{ value: '1', label: t('common.yes') }, { value: '0', label: t('common.no') }] })}>
+                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'onboot', label: t('inventory.ui.startAtBoot'), value: data.optionsInfo?.onboot ? '1' : '0', type: 'select', options: [{ value: '1', label: t('common.yes') }, { value: '0', label: t('common.no') }] })}>
                                       <i className="ri-pencil-line" style={{ fontSize: 16 }} />
                                     </IconButton>
                                   </MuiTooltip>
@@ -2355,7 +2355,7 @@ return (
                                       { value: 'wxp', label: 'Windows XP/2003' },
                                       { value: 'w2k', label: 'Windows 2000' },
                                       { value: 'solaris', label: 'Solaris Kernel' },
-                                      { value: 'other', label: 'Other' },
+                                      { value: 'other', label: t('inventory.ui.osOther') },
                                     ] })}>
                                       <i className="ri-pencil-line" style={{ fontSize: 16 }} />
                                     </IconButton>
@@ -2443,7 +2443,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-plug-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    Hotplug
+                                    {t('inventory.ui.hotplug')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2455,7 +2455,7 @@ return (
                                         <Chip
                                           key={h}
                                           icon={device ? <Box component="i" className={device.icon} sx={{ fontSize: 14 }} /> : undefined}
-                                          label={device?.label || h}
+                                          label={device ? <MT>{device.label}</MT> : h}
                                           size="small"
                                           variant="outlined"
                                           sx={{ fontSize: '0.75rem', height: 22 }}
@@ -2468,7 +2468,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, textAlign: 'center' }}>
                                   {canConfig && (
                                   <MuiTooltip title={t('common.edit')}>
-                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'hotplug', label: 'Hotplug', value: data.optionsInfo?.hotplug || 'disk,network,usb', type: 'hotplug' })}>
+                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'hotplug', label: t('inventory.ui.hotplug'), value: data.optionsInfo?.hotplug || 'disk,network,usb', type: 'hotplug' })}>
                                       <i className="ri-pencil-line" style={{ fontSize: 16 }} />
                                     </IconButton>
                                   </MuiTooltip>
@@ -2505,7 +2505,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-speed-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    KVM Hardware
+                                    {t('inventory.ui.kvmHardware')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2520,7 +2520,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, textAlign: 'center' }}>
                                   {canConfig && (
                                   <MuiTooltip title={t('common.edit')}>
-                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'kvm', label: 'KVM Hardware Virtualization', value: data.optionsInfo?.kvmEnabled !== false ? '1' : '0', type: 'select', options: [{ value: '1', label: t('common.yes') }, { value: '0', label: t('common.no') }] })}>
+                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'kvm', label: t('inventory.ui.kvmHardwareVirtualization'), value: data.optionsInfo?.kvmEnabled !== false ? '1' : '0', type: 'select', options: [{ value: '1', label: t('common.yes') }, { value: '0', label: t('common.no') }] })}>
                                       <i className="ri-pencil-line" style={{ fontSize: 16 }} />
                                     </IconButton>
                                   </MuiTooltip>
@@ -2619,7 +2619,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-robot-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    QEMU Guest Agent
+                                    {t('inventory.ui.qemuGuestAgent')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2634,7 +2634,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, textAlign: 'center' }}>
                                   {canConfig && (
                                   <MuiTooltip title={t('common.edit')}>
-                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'agent', label: 'QEMU Guest Agent', value: data.optionsInfo?.agentEnabled ? '1' : '0', type: 'select', options: [{ value: '1', label: t('common.enabled') }, { value: '0', label: t('common.disabled') }] })}>
+                                    <IconButton size="small" onClick={() => setEditOptionDialog({ key: 'agent', label: t('inventory.ui.qemuGuestAgent'), value: data.optionsInfo?.agentEnabled ? '1' : '0', type: 'select', options: [{ value: '1', label: t('common.enabled') }, { value: '0', label: t('common.disabled') }] })}>
                                       <i className="ri-pencil-line" style={{ fontSize: 16 }} />
                                     </IconButton>
                                   </MuiTooltip>
@@ -2646,7 +2646,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-shield-check-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    Protection
+                                    {t('inventory.protection')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2674,11 +2674,11 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-tv-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    Spice Enhancements
+                                    {t('inventory.spiceEnhancements')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
-                                  {data.optionsInfo?.spiceEnhancements || 'none'}
+                                  {data.optionsInfo?.spiceEnhancements || t('common.none')}
                                   {pendingChip('spice_enhancements')}
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, textAlign: 'center' }}>
@@ -2696,7 +2696,7 @@ return (
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, fontWeight: 500 }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <i className="ri-save-line" style={{ fontSize: 16, opacity: 0.6 }} />{' '}
-                                    VM State Storage
+                                    {t('inventory.vmStateStorage')}
                                   </Box>
                                 </td>
                                 <td style={{ padding: '3px 12px', borderBottom: '1px solid var(--mui-palette-divider)', fontSize: 12, position: 'relative' as const }}>
@@ -2836,7 +2836,7 @@ return (
                                       </td>
                                       <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--mui-palette-divider)' }}>
                                         <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
-                                          {data?.kindLabel}/{data?.vmType?.toUpperCase()} {selection?.id?.split(':').pop()} - {t(`tasks.types.${task.type}`, { defaultValue: task.type })}
+                                          {data?.kindLabel}/{data?.vmType?.toUpperCase()} {selection?.id?.split(':').pop()} - {t.has(`tasks.types.${task.type}`) ? t(`tasks.types.${task.type}`) : task.type}
                                         </Typography>
                                       </td>
                                       <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--mui-palette-divider)' }}>
@@ -2848,7 +2848,7 @@ return (
                                             fontWeight: isError ? 500 : 400
                                           }}
                                         >
-                                          {task.statusText || t('tasks.status.running')}
+                                          {task.statusText === 'OK' ? t('tasks.status.ok') : task.statusText || t('tasks.status.running')}
                                         </Typography>
                                       </td>
                                     </tr>
@@ -3107,7 +3107,7 @@ return (
                                     <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: 12 }}>
                                       {isVzdumpGroup
                                         ? t('backups.archivesCount', { count: groupBackups.length })
-                                        : `${groupBackups.length} snapshot${groupBackups.length > 1 ? 's' : ''}`}
+                                        : t('inventory.counts.snapshots', { count: groupBackups.length })}
                                     </Typography>
                                     {/* A vzdump archive is never verified: showing the group
                                         verification state would read as "nothing verified". */}
@@ -3610,7 +3610,7 @@ return (
                         {snapshots.length > 0 && (
                           <Chip 
                             size="small" 
-                            label={`${snapshots.filter(s => s.name !== 'current').length} snapshot${snapshots.filter(s => s.name !== 'current').length > 1 ? 's' : ''}`}
+                            label={t('inventory.counts.snapshots', { count: snapshots.filter(s => s.name !== 'current').length })}
                             sx={{ height: 20, fontSize: '0.7rem' }}
                           />
                         )}
@@ -4600,11 +4600,11 @@ return (
                                     onChange={(e) => setHaState(e.target.value)}
                                     label={t('inventory.haRequestState')}
                                   >
-                                    <MenuItem value="started">started</MenuItem>
-                                    <MenuItem value="stopped">stopped</MenuItem>
-                                    <MenuItem value="enabled">enabled</MenuItem>
-                                    <MenuItem value="disabled">disabled</MenuItem>
-                                    <MenuItem value="ignored">ignored</MenuItem>
+                                    <MenuItem value="started">{t('inventory.haStates.started')}</MenuItem>
+                                    <MenuItem value="stopped">{t('inventory.haStates.stopped')}</MenuItem>
+                                    <MenuItem value="enabled">{t('inventory.haStates.enabled')}</MenuItem>
+                                    <MenuItem value="disabled">{t('inventory.haStates.disabled')}</MenuItem>
+                                    <MenuItem value="ignored">{t('inventory.haStates.ignored')}</MenuItem>
                                   </Select>
                                 </FormControl>
 

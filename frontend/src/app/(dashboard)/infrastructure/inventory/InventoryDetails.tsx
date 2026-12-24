@@ -2958,7 +2958,7 @@ return vm?.isCluster ?? false
                   onClick={() => setCreateVmDialogOpen(true)}
                   sx={{ textTransform: 'none' }}
                 >
-                  {t('common.create')} VM
+                  {t('inventory.ui.createGuest', { kind: 'VM' })}
                 </Button>
               )}
               {canCreate && allowLxc && (
@@ -2969,7 +2969,7 @@ return vm?.isCluster ?? false
                   onClick={() => setCreateLxcDialogOpen(true)}
                   sx={{ textTransform: 'none' }}
                 >
-                  {t('common.create')} LXC
+                  {t('inventory.ui.createGuest', { kind: 'LXC' })}
                 </Button>
               )}
             </Stack>
@@ -3740,8 +3740,8 @@ return vm?.isCluster ?? false
                   >
                     {[
                       ...(allowLxc ? [] : [{ key: 'tpl', label: t('inventory.deployFromTemplate'), icon: 'ri-rocket-2-line', plus: false, onClick: () => router.push('/automation/templates') }]),
-                      ...(allowBlankVm ? [{ key: 'vm', label: `${t('common.create')} VM`, icon: 'ri-computer-line', plus: true, onClick: () => setCreateVmDialogOpen(true) }] : []),
-                      ...(allowLxc ? [{ key: 'lxc', label: `${t('common.create')} LXC`, icon: 'ri-instance-line', plus: true, onClick: () => setCreateLxcDialogOpen(true) }] : []),
+                      ...(allowBlankVm ? [{ key: 'vm', label: t('inventory.ui.createGuest', { kind: 'VM' }), icon: 'ri-computer-line', plus: true, onClick: () => setCreateVmDialogOpen(true) }] : []),
+                      ...(allowLxc ? [{ key: 'lxc', label: t('inventory.ui.createGuest', { kind: 'LXC' }), icon: 'ri-instance-line', plus: true, onClick: () => setCreateLxcDialogOpen(true) }] : []),
                     ].map((b, i) => (
                       <MuiTooltip key={b.key} title={b.label}>
                         <ButtonBase
@@ -4281,7 +4281,7 @@ return vm?.isCluster ?? false
                   {bulkMigSelected.size > 0 && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1, flexShrink: 0, bgcolor: theme.palette.mode === 'dark' ? 'rgba(var(--mui-palette-primary-mainChannel) / 0.08)' : 'rgba(var(--mui-palette-primary-mainChannel) / 0.06)', borderBottom: '1px solid', borderColor: 'divider' }}>
                       <Typography variant="body2" fontWeight={600} sx={{ fontSize: 12 }}>
-                        {bulkMigSelected.size} VM{bulkMigSelected.size > 1 ? 's' : ''} {t('inventoryPage.esxiMigration.selected')}
+                        {t('inventory.counts.vms', { count: bulkMigSelected.size })} {t('inventoryPage.esxiMigration.selected')}
                       </Typography>
                       <Box sx={{ flex: 1 }} />
                       <Button
@@ -4525,7 +4525,7 @@ return vm?.isCluster ?? false
                         </Box>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                           <i className="ri-terminal-box-line" style={{ fontSize: 14, opacity: 0.5 }} />
-                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>{vm.guestOS || 'Unknown OS'}</Typography>
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>{vm.guestOS || t('inventory.ui.unknownOs')}</Typography>
                         </Box>
                       </Box>
                       <Button

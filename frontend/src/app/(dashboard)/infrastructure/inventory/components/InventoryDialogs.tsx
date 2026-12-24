@@ -3124,7 +3124,7 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
                       label={
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                           <Box component="i" className={device.icon} sx={{ fontSize: 16, opacity: 0.6 }} />
-                          {device.label}
+                          <MT>{device.label}</MT>
                         </Box>
                       }
                     />
@@ -5019,7 +5019,7 @@ return
             : <img src={bulkMigHostInfo?.hostType === 'nutanix' ? '/images/nutanix-logo.svg' : bulkMigHostInfo?.hostType === 'hyperv' ? '/images/hyperv-logo.svg' : bulkMigHostInfo?.hostType === 'xcpng' ? '/images/xcpng-logo.svg' : '/images/esxi-logo.svg'} alt="" width={22} height={22} />
           }
           {/* A batch reopened from the server may not match the current selection. */}
-          {t('inventoryPage.esxiMigration.bulkMigration')} ({bulkMigJobs.length > 0 ? bulkMigJobs.length : bulkMigSelected.size} VMs)
+          {t('inventoryPage.esxiMigration.bulkMigration')} ({t('inventory.counts.vms', { count: bulkMigJobs.length > 0 ? bulkMigJobs.length : bulkMigSelected.size })})
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ mt: 1 }}>
@@ -6296,7 +6296,7 @@ return
                   }
                 }}
               >
-                {t('inventoryPage.esxiMigration.startMigration')} ({bulkMigSelected.size} VMs)
+                {t('inventoryPage.esxiMigration.startMigration')} ({t('inventory.counts.vms', { count: bulkMigSelected.size })})
               </Button>
             </>
           ) : (

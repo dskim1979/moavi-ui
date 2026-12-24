@@ -150,7 +150,7 @@ return
       await fetchJson('/api/v1/orchestrator/notifications/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: testEmail, locale, config: settings?.email })
+        body: JSON.stringify({ recipient: testEmail.trim(), locale, config: settings?.email })
       })
       setMessage({ type: 'success', text: t('notifications.testEmailSent', { email: testEmail }) })
     } catch (err) {
@@ -185,6 +185,8 @@ return
   // Warned about, never blocking: a typo must not lock the user out of saving
   // the rest of the notification settings.
   const invalidEmails = recipientsFocused ? [] : invalidRecipients(settings.email?.default_recipients)
+  // MOAVI: 시험 메일 주소도 받는 사람 칸과 같은 모양 검사 — 'abc' 같은 주소로 보내지 않게
+  const invalidTestEmail = testEmail.trim() ? invalidRecipients([testEmail.trim()]) : []
 
   // Per-category severity override. `typeKey` is the singular NotificationType
   // string the backend expects (alert/migration/backup/replication/maintenance).
@@ -371,13 +373,15 @@ return
                   placeholder='test@example.com'
                   value={testEmail}
                   onChange={e => setTestEmail(e.target.value)}
+                  error={invalidTestEmail.length > 0}
+                  helperText={invalidTestEmail.length > 0 ? t('notifications.invalidRecipients', { emails: invalidTestEmail.join(', ') }) : undefined}
                   slotProps={{ htmlInput: { 'aria-label': t('notifications.smtp.testEmail') } }}
                   sx={{ '&&': { m: 0 }, flex: 1, minWidth: 180, '& input': { py: 1.25, px: 2 } }}
                 />
                 <Button
                   variant='outlined'
                   onClick={sendTestEmail}
-                  disabled={testing || !testEmail || !settings.email?.smtp_host}
+                  disabled={testing || !testEmail.trim() || invalidTestEmail.length > 0 || !settings.email?.smtp_host}
                   startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-send-plane-line' />}
                 >
                   {t('notifications.smtp.sendTest')}

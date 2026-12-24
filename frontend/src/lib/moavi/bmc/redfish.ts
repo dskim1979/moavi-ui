@@ -61,6 +61,9 @@ export type HwStatus = {
 }
 
 const TIMEOUT_MS = 10_000
+// MOAVI: 한국어 이상 문구 안의 BMC 상태값 (Critical·Warning 이 한국어 문장에 그대로 섞이던 것)
+const HK: Record<string, string> = { OK: "정상", Warning: "주의", Critical: "위험", Unknown: "알 수 없음" }
+const hk = (h: string | null | undefined) => HK[String(h)] ?? String(h ?? "")
 const RANK: Record<Health, number> = { OK: 0, Unknown: 1, Warning: 2, Critical: 3 }
 
 export function worst(...hs: Health[]): Health {
@@ -234,12 +237,12 @@ async function explainRollup(rf: RedfishClient, system: any): Promise<{ alarms: 
   for (const p of procs) {
     if (!present(p?.Status)) continue
     const n = String(p.Socket || p.Name || p.Id || "CPU")
-    add(`cpu:${n}`, own(p), `CPU ${n} ${own(p)}`)
+    add(`cpu:${n}`, own(p), `CPU ${n} ${hk(own(p))}`, `CPU ${n} ${own(p)}`)
   }
   for (const m of dimms) {
     if (!present(m?.Status)) continue
     const n = String(m.DeviceLocator || m.Name || m.Id || "DIMM")
-    add(`dimm:${n}`, own(m), `메모리 ${n} ${own(m)}`, `Memory ${n} ${own(m)}`)
+    add(`dimm:${n}`, own(m), `메모리 ${n} ${hk(own(m))}`, `Memory ${n} ${own(m)}`)
   }
   return { alarms }
 }
@@ -266,7 +269,7 @@ async function readStorage(rf: RedfishClient, system: any, add: AddFn, chassis: 
         if (!present(d?.Status) || !sevOf(own(d))) continue
         const dn = String(d.Name || d.Id || "Drive")
         item.bad.push({ kind: "drive", name: dn, health: own(d), predicted: !!d.FailurePredicted })
-        add(`drive:${dn}`, own(d), `디스크 ${dn} ${own(d)}${d.FailurePredicted ? " (고장 예측)" : ""} — ${name}`,
+        add(`drive:${dn}`, own(d), `디스크 ${dn} ${hk(own(d))}${d.FailurePredicted ? " (고장 예측)" : ""} — ${name}`,
           `Drive ${dn} ${own(d)}${d.FailurePredicted ? " (failure predicted)" : ""} — ${name}`)
       }
       for (const v of volumes) {
@@ -274,9 +277,9 @@ async function readStorage(rf: RedfishClient, system: any, add: AddFn, chassis: 
         const vn = String(v.Name || v.Id || "Volume")
         const raid = String(v.RAIDType || v.VolumeType || "")
         item.bad.push({ kind: "volume", name: vn, health: own(v) })
-        add(`volume:${vn}`, own(v), `RAID 볼륨 ${vn}${raid ? ` (${raid})` : ""} ${own(v)} — ${name}`, `RAID volume ${vn}${raid ? ` (${raid})` : ""} ${own(v)} — ${name}`)
+        add(`volume:${vn}`, own(v), `RAID 볼륨 ${vn}${raid ? ` (${raid})` : ""} ${hk(own(v))} — ${name}`, `RAID volume ${vn}${raid ? ` (${raid})` : ""} ${own(v)} — ${name}`)
       }
-      if (!item.bad.length) add(`storage:${name}`, h, `저장 장치 ${name} ${h}`, `Storage ${name} ${h}`)
+      if (!item.bad.length) add(`storage:${name}`, h, `저장 장치 ${name} ${hk(h)}`, `Storage ${name} ${h}`)
     }
     out.push(item)
   }
@@ -289,7 +292,7 @@ async function readStorage(rf: RedfishClient, system: any, add: AddFn, chassis: 
         if (!sevOf(own(d))) continue
         const dn = String(d.Name || "Disk")
         item.bad.push({ kind: "drive", name: dn, health: own(d) })
-        add(`disk:${dn}`, own(d), `디스크 ${dn} ${own(d)}`, `Disk ${dn} ${own(d)}`)
+        add(`disk:${dn}`, own(d), `디스크 ${dn} ${hk(own(d))}`, `Disk ${dn} ${own(d)}`)
       }
       out.push(item)
     }
@@ -309,7 +312,7 @@ async function readStorage(rf: RedfishClient, system: any, add: AddFn, chassis: 
         if (!sevOf(own(d))) continue
         const dn = String(d.Name || d.Id || "Drive")
         item.bad.push({ kind: "drive", name: dn, health: own(d), predicted: !!d.FailurePredicted })
-        add(`drive:${dn}`, own(d), `디스크 ${dn} ${own(d)}${d.FailurePredicted ? " (고장 예측)" : ""}`, `Drive ${dn} ${own(d)}${d.FailurePredicted ? " (failure predicted)" : ""}`)
+        add(`drive:${dn}`, own(d), `디스크 ${dn} ${hk(own(d))}${d.FailurePredicted ? " (고장 예측)" : ""}`, `Drive ${dn} ${own(d)}${d.FailurePredicted ? " (failure predicted)" : ""}`)
       }
       out.push(item)
     }
@@ -482,8 +485,8 @@ export async function readHardware(t: BmcTarget): Promise<HwStatus> {
     const s = sev(t.health) === "critical" || byValue === "critical" ? "critical" : sev(t.health) || byValue
     add(`temp:${t.name}`, s, `${t.name} ${t.value}°C (${s === "critical" ? "위험" : "주의"})`, `${t.name} ${t.value}°C (${s})`)
   }
-  for (const f of fans) add(`fan:${f.name}`, sev(f.health), `팬 ${f.name} ${f.health}`, `Fan ${f.name} ${f.health}`)
-  for (const p of psus) if (p.present) add(`psu:${p.name}`, sev(p.health), `${p.name} ${p.health}`)
+  for (const f of fans) add(`fan:${f.name}`, sev(f.health), `팬 ${f.name} ${hk(f.health)}`, `Fan ${f.name} ${f.health}`)
+  for (const p of psus) if (p.present) add(`psu:${p.name}`, sev(p.health), `${p.name} ${hk(p.health)}`, `${p.name} ${p.health}`)
   // 이중화 PSU 중 장착되지 않은 것도 알림 (하나만 꽂힌 경우)
   if (psus.length >= 2 && psus.some(p => !p.present)) add("psu:redundancy", "warning", "전원공급장치 이중화 미구성(미장착 PSU 있음)", "Power supply redundancy lost (a PSU is not installed)")
   // 전압 (Power.Voltages) — 위젯 표에는 없지만 이상이면 알림
@@ -491,13 +494,13 @@ export async function readHardware(t: BmcTarget): Promise<HwStatus> {
     const name = String(v.Name || v.MemberId || "Voltage")
     const h = health(v.Status)
     const r = num(v.ReadingVolts)
-    add(`volt:${name}`, sev(h), `전압 ${name}${r !== null ? ` ${r}V` : ""} ${h}`, `Voltage ${name}${r !== null ? ` ${r} V` : ""} ${h}`)
+    add(`volt:${name}`, sev(h), `전압 ${name}${r !== null ? ` ${r}V` : ""} ${hk(h)}`, `Voltage ${name}${r !== null ? ` ${r} V` : ""} ${h}`)
   }
   // 값이 없어 온도 목록에서 빠진 센서라도 상태가 나쁘면
   for (const x of thermal?.Temperatures || []) {
     if (!present(x?.Status) || num(x?.ReadingCelsius) !== null) continue
     const name = String(x.Name || x.MemberId || "Temp")
-    add(`temp:${name}`, sev(health(x.Status)), `온도 센서 ${name} ${health(x.Status)}`, `Temperature sensor ${name} ${health(x.Status)}`)
+    add(`temp:${name}`, sev(health(x.Status)), `온도 센서 ${name} ${hk(health(x.Status))}`, `Temperature sensor ${name} ${health(x.Status)}`)
   }
   // 섀시 자체 상태 (케이스 열림 등)
   const chassisHealth = health({ Health: chassis?.Status?.Health })

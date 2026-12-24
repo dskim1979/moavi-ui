@@ -10,6 +10,7 @@ import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/compo
 import { errorMessage, fetchJsonResult } from '@/lib/api/fetchJsonSafe'
 import EmptyState from '@/components/EmptyState'
 import DeploymentDetailDialog from './DeploymentDetailDialog'
+import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
 interface Deployment {
   id: string
@@ -274,7 +275,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
             borderColor: 'divider',
           },
         }}
-        localeText={{ noRowsLabel: t('common.noData') }}
+        localeText={moaviGridText({ noRowsLabel: t('common.noData') })}
       />
 
       <DeploymentDetailDialog

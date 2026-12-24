@@ -54,6 +54,7 @@ import {
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
+import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
 /* -----------------------------
   Types
@@ -1006,10 +1007,10 @@ function PveJobsTab({ pveConnections = [], isVdcTenant = false, createRequest = 
           '& .MuiDataGrid-columnHeaders': { bgcolor: 'action.hover', borderRadius: 1 },
           '& .backup-job-row': { cursor: 'pointer' }
         }}
-        localeText={{
+        localeText={moaviGridText({
           noRowsLabel: t('backups.noJobConfigured'),
           paginationRowsPerPage: t('backups.rowsPerPage')
-        }}
+        })}
       />
 
       {runsError && <Alert severity="warning" sx={{ mt: 1 }}>{t('backups.runs.loadError')}</Alert>}
@@ -1943,10 +1944,10 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
           '& .MuiDataGrid-cell': { borderColor: 'divider' },
           '& .MuiDataGrid-columnHeaders': { bgcolor: 'action.hover', borderRadius: 1 }
         }}
-        localeText={{
+        localeText={moaviGridText({
           noRowsLabel: t('backups.noJobFound'),
           paginationRowsPerPage: t('backups.rowsPerPage')
-        }}
+        })}
       />
 
       {/* Create/Edit Dialog */}

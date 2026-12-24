@@ -180,6 +180,9 @@ function HaResourceStateCell({ sid, state, group, connId, t }: {
   const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null)
   const [saving, setSaving] = React.useState(false)
   const [displayState, setDisplayState] = React.useState(state)
+  // MOAVI: HA 상태(PVE 값)를 화면 언어로 — 모르는 값은 원문
+  const ti = useTranslations('inventory.haStates')
+  const haLabel = (s: string) => (ti.has(s) ? ti(s) : s)
 
   React.useEffect(() => { setDisplayState(state) }, [state])
 
@@ -205,7 +208,7 @@ function HaResourceStateCell({ sid, state, group, connId, t }: {
     <Box>
       <Chip
         size="small"
-        label={displayState}
+        label={haLabel(displayState)}
         color={meta.chipColor as any}
         onClick={(e) => setAnchorEl(e.currentTarget)}
         deleteIcon={<i className="ri-arrow-down-s-line" style={{ fontSize: 12 }} />}
@@ -220,7 +223,7 @@ function HaResourceStateCell({ sid, state, group, connId, t }: {
             <MenuItem key={s} selected={s === displayState} onClick={() => handleChange(s)} sx={{ fontSize: 13, py: 0.75, gap: 1 }}>
               <i className={m.icon} style={{ fontSize: 16, color: m.color }} />
               <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color: m.color, textTransform: 'capitalize' }}>
-                {s}
+                {haLabel(s)}
               </Typography>
             </MenuItem>
           )
@@ -1706,7 +1709,7 @@ export default function ClusterTabs(props: any) {
                                   <MoaviHwBadge connId={connId} node={node.name} />
                                   <Chip 
                                     size="small" 
-                                    label={`${nodeVms.length} VMs`} 
+                                    label={t('inventory.counts.vms', { count: nodeVms.length })} 
                                     sx={{ height: 20, fontSize: 11 }} 
                                   />
                                 </Box>
@@ -3466,11 +3469,11 @@ export default function ClusterTabs(props: any) {
                                                       {t('updates.localStorageWarning')}
                                                     </Typography>
                                                     <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
-                                                      {localVmData.blockingMigration} VM(s) {t('updates.cannotMigrate')}
+                                                      {t('inventory.counts.vms', { count: localVmData.blockingMigration ?? 0 })} {t('updates.cannotMigrate')}
                                                     </Typography>
                                                     {hasLocalWithReplication && (
                                                       <Typography variant="caption" sx={{ display: 'block', color: 'success.light' }}>
-                                                        {localVmData.withReplication} VM(s) {t('updates.withReplication')}
+                                                        {t('inventory.counts.vms', { count: localVmData.withReplication ?? 0 })} {t('updates.withReplication')}
                                                       </Typography>
                                                     )}
                                                     <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>
@@ -3499,7 +3502,7 @@ export default function ClusterTabs(props: any) {
                                                 <MuiTooltip title={
                                                   <Box>
                                                     <Typography variant="caption" fontWeight={600} sx={{ display: 'block' }}>
-                                                      {localVmData.total} VM(s) {t('updates.withLocalStorage')}
+                                                      {t('inventory.counts.vms', { count: localVmData.total ?? 0 })} {t('updates.withLocalStorage')}
                                                     </Typography>
                                                     <Typography variant="caption" sx={{ display: 'block', color: 'success.light' }}>
                                                       {t('updates.allCanMigrate')}
@@ -3879,20 +3882,20 @@ export default function ClusterTabs(props: any) {
                             >
                               <Box>
                                 <Typography variant="body2" fontWeight={600}>
-                                  {nodeLocalVms[localVmsDialogNode]?.total} VM(s) {t('updates.withLocalStorage')}
+                                  {t('inventory.counts.vms', { count: nodeLocalVms[localVmsDialogNode]?.total ?? 0 })} {t('updates.withLocalStorage')}
                                 </Typography>
                                 {nodeLocalVms[localVmsDialogNode]?.blockingMigration > 0 && (
                                   <Box sx={{ mt: 0.5 }}>
                                     <Typography variant="caption" sx={{ display: 'block', color: 'error.light' }}>
                                       <i className="ri-close-circle-fill" style={{ fontSize: 12, marginRight: 4 }} />
-                                      {nodeLocalVms[localVmsDialogNode]?.blockingMigration} VM(s) {t('updates.cannotMigrateLive')}
+                                      {t('inventory.counts.vms', { count: nodeLocalVms[localVmsDialogNode]?.blockingMigration ?? 0 })} {t('updates.cannotMigrateLive')}
                                     </Typography>
                                   </Box>
                                 )}
                                 {nodeLocalVms[localVmsDialogNode]?.withReplication > 0 && (
                                   <Typography variant="caption" sx={{ display: 'block', color: 'success.light' }}>
                                     <i className="ri-checkbox-circle-fill" style={{ fontSize: 12, marginRight: 4 }} />
-                                    {nodeLocalVms[localVmsDialogNode]?.withReplication} VM(s) {t('updates.withReplication')}
+                                    {t('inventory.counts.vms', { count: nodeLocalVms[localVmsDialogNode]?.withReplication ?? 0 })} {t('updates.withReplication')}
                                   </Typography>
                                 )}
                               </Box>
@@ -4463,11 +4466,11 @@ export default function ClusterTabs(props: any) {
               <FormControl fullWidth size="small">
                 <InputLabel>{t('cluster.state')}</InputLabel>
                 <Select value={addHaState} label={t('cluster.state')} onChange={(e) => setAddHaState(e.target.value)}>
-                  <MenuItem value="started">started</MenuItem>
-                  <MenuItem value="stopped">stopped</MenuItem>
-                  <MenuItem value="enabled">enabled</MenuItem>
-                  <MenuItem value="disabled">disabled</MenuItem>
-                  <MenuItem value="ignored">ignored</MenuItem>
+                  <MenuItem value="started">{t('inventory.haStates.started')}</MenuItem>
+                  <MenuItem value="stopped">{t('inventory.haStates.stopped')}</MenuItem>
+                  <MenuItem value="enabled">{t('inventory.haStates.enabled')}</MenuItem>
+                  <MenuItem value="disabled">{t('inventory.haStates.disabled')}</MenuItem>
+                  <MenuItem value="ignored">{t('inventory.haStates.ignored')}</MenuItem>
                 </Select>
               </FormControl>
               <Box sx={{ display: 'flex', gap: 2 }}>

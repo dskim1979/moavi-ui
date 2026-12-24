@@ -375,6 +375,7 @@ function TooltipRow({ icon, children }: { icon: string; children: React.ReactNod
 function NodeTooltipContent({ name, status, cpu, mem, maxmem, maintenance }: {
   name: string; status?: string; cpu?: number; mem?: number; maxmem?: number; maintenance?: string
 }) {
+  const t = useTranslations()
   const theme = useTheme()
   const logoSrc = theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'
   const statusColor = status === 'online' ? '#4caf50' : status === 'offline' ? '#f44336' : '#9e9e9e'
@@ -391,7 +392,7 @@ function NodeTooltipContent({ name, status, cpu, mem, maxmem, maintenance }: {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: statusColor, flexShrink: 0, ml: '4px' }} />
           <Typography variant="caption" sx={{ textTransform: 'capitalize', fontSize: 11 }}>
-            {maintenance ? `maintenance (${maintenance})` : status || 'unknown'}
+            {maintenance ? t('inventory.ui.nodeMaintenance', { mode: maintenance }) : status === 'online' || status === 'offline' ? t(`inventory.${status}`) : status || t('common.unknown')}
           </Typography>
         </Box>
         {cpu != null && <UsageBar value={cpuPct} label="CPU" icon="ri-cpu-line" />}
@@ -404,6 +405,7 @@ function NodeTooltipContent({ name, status, cpu, mem, maxmem, maintenance }: {
 function ClusterTooltipContent({ name, nodes }: {
   name: string; nodes: TreeCluster['nodes']
 }) {
+  const t = useTranslations()
   const onlineCount = nodes.filter(n => n.status === 'online').length
   const totalMem = nodes.reduce((acc, n) => acc + (n.maxmem || 0), 0)
   const usedMem = nodes.reduce((acc, n) => acc + (n.mem || 0), 0)
@@ -414,7 +416,7 @@ function ClusterTooltipContent({ name, nodes }: {
     <Box>
       <TooltipHeader icon="ri-server-fill" label={name} color="#2e7d6f" />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, px: 1.5, py: 1 }}>
-        <TooltipRow icon="ri-node-tree">{onlineCount}/{nodes.length} nodes online</TooltipRow>
+        <TooltipRow icon="ri-node-tree">{t('inventory.ui.nodesOnline', { online: onlineCount, total: nodes.length })}</TooltipRow>
         {avgCpu > 0 && <UsageBar value={avgCpu} label="CPU" icon="ri-cpu-line" />}
         {totalMem > 0 && <UsageBar value={memPct} label="RAM" icon="ri-ram-line" />}
       </Box>
@@ -2784,7 +2786,7 @@ return favorites.has(vmKey)
       </Box>
       <span style={{ fontSize: 13 }}>{pbs.name}</span>
       <span style={{ opacity: 0.5, fontSize: 11 }}>
-        ({pbs.stats.backupCount} backups)
+        ({t('inventory.counts.backups', { count: pbs.stats.backupCount })})
       </span>
     </Box>
   ), [])
@@ -3506,7 +3508,7 @@ return favorites.has(vmKey)
                 {t('inventory.headerProxmoxVe')}
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({displayVms.length} VM{displayVms.length > 1 ? 's' : ''})
+                ({t('inventory.counts.vms', { count: displayVms.length })})
               </Typography>
             </Box>
           )}
@@ -3891,7 +3893,7 @@ return (
               ({(() => {
                 const realClusters = filteredClusters.filter(c => c.isCluster).length
                 const totalNodes = filteredClusters.reduce((acc, c) => acc + c.nodes.length, 0)
-                return `${realClusters} clusters, ${totalNodes} PVE, ${allVms.length} VMs`
+                return [t('inventory.counts.clusters', { count: realClusters }), t('inventory.counts.pve', { count: totalNodes }), t('inventory.counts.vms', { count: allVms.length })].join(', ')
               })()})
             </Typography>
           </Box>
@@ -4419,20 +4421,20 @@ return (
             <Typography variant="body2" sx={{ fontWeight: 700 }}><MT>NETWORK</MT></Typography>
             {isFullClusterView && (networkData.length > 0 || networkVlans.length > 0) && (
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({new Set([
+                ({t('inventory.counts.vlans', { count: new Set([
                   ...networkData.flatMap(v => v.nets.filter(n => n.tag != null).map(n => n.tag as number)),
                   ...networkVlans.map(v => v.tag),
-                ]).size} VLANs)
+                ]).size })})
               </Typography>
             )}
             {isFullClusterView && networkSdnVnets.length > 0 && (
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({new Set(networkSdnVnets.map(v => v.vnet)).size} VNets)
+                ({t('inventory.counts.vnets', { count: new Set(networkSdnVnets.map(v => v.vnet)).size })})
               </Typography>
             )}
             {!isFullClusterView && visibleTenantVnets.length > 0 && (
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({visibleTenantVnets.length} VNet{visibleTenantVnets.length > 1 ? 's' : ''})
+                ({t('inventory.counts.vnets', { count: visibleTenantVnets.length })})
               </Typography>
             )}
           </Box>
@@ -4521,17 +4523,17 @@ return (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                       <ClusterIcon nodes={clusters.find(c => c.connId === cId)?.nodes || []} hwConn={cId} />
                       <Typography variant="body2" sx={{ fontSize: 13 }}>{connName}</Typography>
-                      <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: 11 }}>({nodes.length} nodes)</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: 11 }}>({t('inventory.counts.nodes', { count: nodes.length })})</Typography>
                     </Box>
                   }
                 >
                   {nodes.map(({ node, bridges: nodeBridges, vlans, vnets, totalVlans, totalVms, totalBridges, totalVnets }) => {
                     const nodeStatus = clusters.find(c => c.connId === cId)?.nodes.find(n => n.node === node)?.status
                     const nodeCountLabel = [
-                      totalBridges > 0 ? `${totalBridges} bridge${totalBridges > 1 ? 's' : ''}` : '',
-                      totalVlans > 0 ? `${totalVlans} VLAN${totalVlans > 1 ? 's' : ''}` : '',
-                      totalVnets > 0 ? `${totalVnets} VNet${totalVnets > 1 ? 's' : ''}` : '',
-                      totalVms > 0 ? `${totalVms} VM${totalVms > 1 ? 's' : ''}` : '',
+                      totalBridges > 0 ? t('inventory.counts.bridges', { count: totalBridges }) : '',
+                      totalVlans > 0 ? t('inventory.counts.vlans', { count: totalVlans }) : '',
+                      totalVnets > 0 ? t('inventory.counts.vnets', { count: totalVnets }) : '',
+                      totalVms > 0 ? t('inventory.counts.vms', { count: totalVms }) : '',
                     ].filter(Boolean).join(', ')
                     return (
                     <TreeItem
@@ -4699,7 +4701,7 @@ return (
             <i className="ri-hard-drive-2-fill" style={{ fontSize: 14, opacity: 0.7 }} />
             <Typography variant="body2" sx={{ fontWeight: 700 }}><MT>BACKUP</MT></Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              ({pbsServers.length} PBS, {pbsServers.reduce((acc, p) => acc + p.stats.backupCount, 0)} backups)
+              ({t('inventory.counts.pbs', { count: pbsServers.length })}, {t('inventory.counts.backups', { count: pbsServers.reduce((acc, p) => acc + p.stats.backupCount, 0) })})
             </Typography>
           </Box>
 
@@ -4871,7 +4873,7 @@ return (
               <i className="ri-swap-box-line" style={{ fontSize: 14, opacity: 0.7 }} />
               <Typography variant="body2" sx={{ fontWeight: 700 }}><MT>MIGRATIONS</MT></Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                ({externalHypervisors.length} hosts{totalExtVms > 0 ? `, ${totalExtVms} VMs` : ''})
+                ({t('inventory.counts.hosts', { count: externalHypervisors.length })}{totalExtVms > 0 ? `, ${t('inventory.counts.vms', { count: totalExtVms })}` : ''})
               </Typography>
             </Box>
             <Collapse in={!collapsedSections.has('migrate-ext')}>
@@ -4926,7 +4928,7 @@ return (
                         {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: cfg.color, opacity: 0.8 }} />}
                         <span style={{ fontSize: 13 }}>{cfg.label}</span>
                         <span style={{ fontSize: 11, opacity: 0.5 }}>
-                          ({conns.length}{totalVms > 0 ? `, ${totalVms} VMs` : ''})
+                          ({conns.length}{totalVms > 0 ? `, ${t('inventory.counts.vms', { count: totalVms })}` : ''})
                         </span>
                       </Box>
                     }
@@ -5011,14 +5013,14 @@ return (
                                 <>
                                   <CircularProgress size={10} thickness={5} sx={{ color: cfg.color, opacity: 0.7 }} />
                                   <span style={{ opacity: 0.5, fontSize: 11, fontStyle: 'italic' }}>
-                                    loading VMs…
+                                    {t('inventory.ui.loadingVms')}
                                   </span>
                                 </>
                               ) : (conn as any).vmsLoadError ? (
                                 <Box
                                   component="span"
                                   sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-                                  title={`Failed to load VMs: ${(conn as any).vmsLoadError}`}
+                                  title={t('inventory.ui.loadVmsFailed', { error: String((conn as any).vmsLoadError) })}
                                 >
                                   <i className="ri-close-circle-fill" style={{ fontSize: 12, color: '#f44336' }} />
                                   <span style={{ opacity: 0.6, fontSize: 11, color: '#f44336' }}>
@@ -5028,7 +5030,7 @@ return (
                               ) : (
                                 <span style={{ opacity: 0.5, fontSize: 11 }}>
                                   {anyHostResolved
-                                    ? `(${groupedByHost.length} host${groupedByHost.length === 1 ? '' : 's'}, ${allVms.length} VMs)`
+                                    ? `(${t('inventory.counts.hosts', { count: groupedByHost.length })}, ${t('inventory.counts.vms', { count: allVms.length })})`
                                     : `(${allVms.length})`}
                                 </span>
                               )}
@@ -5050,10 +5052,10 @@ return (
                                   hostStatus === 'crit' ? '#f44336' :
                                   '#9e9e9e' // unknown -> grey
                                 const statusTitle =
-                                  hostStatus === 'ok' ? 'Connected, powered on' :
-                                  hostStatus === 'warn' ? 'Not responding or standby' :
-                                  hostStatus === 'crit' ? 'Disconnected or powered off' :
-                                  'Status unknown'
+                                  hostStatus === 'ok' ? t('inventory.ui.extHostOk') :
+                                  hostStatus === 'warn' ? t('inventory.ui.extHostWarn') :
+                                  hostStatus === 'crit' ? t('inventory.ui.extHostCrit') :
+                                  t('inventory.ui.extHostUnknown')
                                 return (
                                 <TreeItem
                                   key={`exthost:${conn.id}:${host}`}

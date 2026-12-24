@@ -4,6 +4,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/hv/alarms/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { NextResponse } from 'next/server'
+import { hvRouteError } from '@/lib/moavi/hvRouteError' // MOAVI
 import { withAudit } from '@/lib/audit/withAudit'
 import { getServerSession } from 'next-auth'
 
@@ -53,7 +54,7 @@ async function handlePost(req: Request) {
     }
     return NextResponse.json({ ok: true, count: done.length })
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })
+    return hvRouteError(e) // MOAVI: 닿지 못하면 502 + 한국어
   }
 }
 

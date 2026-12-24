@@ -238,7 +238,7 @@ export default function ExternalHypervisorDashboard({ extTypeInfo: info, onSelec
                 }
                 <Typography variant="body2" fontSize={12} fontWeight={600} sx={{ flex: 1 }} noWrap>{host.connectionName}</Typography>
                 <Typography variant="caption" fontSize={10} sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                  {host.vms.length} VMs · {hostRunning} up · {hostCpu} vCPU · {hostRamGB.toFixed(1)} GB
+                  {t('inventory.ui.extHostLine', { vms: host.vms.length, up: hostRunning, vcpu: hostCpu, ram: hostRamGB.toFixed(1) })}
                 </Typography>
               </Box>
             )

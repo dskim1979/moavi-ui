@@ -1549,7 +1549,7 @@ export default function NodeTabs(props: any) {
                                   <Typography variant="subtitle2" fontWeight={700}><MT>LVM Volume Groups</MT></Typography>
                                   <Box sx={{ display: 'flex', gap: 1 }}>
                                     <Button size="small" variant="outlined" startIcon={<i className="ri-refresh-line" style={{ fontSize: 14 }} />}><MT>Reload</MT></Button>
-                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>Create: Volume Group</Button>
+                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>{t('inventory.ui.createVolumeGroup')}</Button>
                                   </Box>
                                 </Box>
                                 {(Array.isArray(nodeDisksData.lvm) ? nodeDisksData.lvm : []).length > 0 ? (
@@ -1599,7 +1599,7 @@ export default function NodeTabs(props: any) {
                                   <Typography variant="subtitle2" fontWeight={700}><MT>LVM Thin Pools</MT></Typography>
                                   <Box sx={{ display: 'flex', gap: 1 }}>
                                     <Button size="small" variant="outlined" startIcon={<i className="ri-refresh-line" style={{ fontSize: 14 }} />}><MT>Reload</MT></Button>
-                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>Create: Thinpool</Button>
+                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>{t('inventory.ui.createThinpool')}</Button>
                                   </Box>
                                 </Box>
                                 {(Array.isArray(nodeDisksData.lvmthin) ? nodeDisksData.lvmthin : []).length > 0 ? (
@@ -1655,7 +1655,7 @@ export default function NodeTabs(props: any) {
                                   <Typography variant="subtitle2" fontWeight={700}><MT>Directory Storage</MT></Typography>
                                   <Box sx={{ display: 'flex', gap: 1 }}>
                                     <Button size="small" variant="outlined" startIcon={<i className="ri-refresh-line" style={{ fontSize: 14 }} />}><MT>Reload</MT></Button>
-                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>Create: Directory</Button>
+                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>{t('inventory.ui.createDirectory')}</Button>
                                   </Box>
                                 </Box>
                                 {(Array.isArray(nodeDisksData.directory) ? nodeDisksData.directory : []).length > 0 ? (
@@ -1713,7 +1713,7 @@ export default function NodeTabs(props: any) {
                                         }
                                       }}
                                     >{t('inventory.reload')}</Button>
-                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>Create: ZFS</Button>
+                                    <Button size="small" variant="outlined" disabled startIcon={<i className="ri-add-line" style={{ fontSize: 14 }} />}>{t('inventory.ui.createZfs')}</Button>
                                   </Box>
                                 </Box>
                                 {(Array.isArray(nodeDisksData.zfs) ? nodeDisksData.zfs : []).length > 0 ? (
@@ -2833,7 +2833,7 @@ export default function NodeTabs(props: any) {
                                         <TableCell sx={{ fontWeight: 700 }}><MT>Version</MT></TableCell>
                                         <TableCell sx={{ fontWeight: 700 }} align="right"><MT>Weight</MT></TableCell>
                                         <TableCell sx={{ fontWeight: 700 }} align="right"><MT>Reweight</MT></TableCell>
-                                        <TableCell sx={{ fontWeight: 700 }} align="right">Used (%)</TableCell>
+                                        <TableCell sx={{ fontWeight: 700 }} align="right">{t('inventory.ui.usedPct')}</TableCell>
                                         <TableCell sx={{ fontWeight: 700 }} align="right"><MT>Total</MT></TableCell>
                                         <TableCell sx={{ fontWeight: 700 }} align="right">PGs</TableCell>
                                         <TableCell sx={{ fontWeight: 700 }} align="right">{t('common.actions')}</TableCell>
@@ -3035,7 +3035,7 @@ export default function NodeTabs(props: any) {
                                         <TableCell sx={{ fontWeight: 700 }} align="right">Optimal # PGs</TableCell>
                                         <TableCell sx={{ fontWeight: 700 }}><MT>Autoscaler</MT></TableCell>
                                         <TableCell sx={{ fontWeight: 700 }}><MT>CRUSH Rule</MT></TableCell>
-                                        <TableCell sx={{ fontWeight: 700 }} align="right">Used (%)</TableCell>
+                                        <TableCell sx={{ fontWeight: 700 }} align="right">{t('inventory.ui.usedPct')}</TableCell>
                                       </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -3810,7 +3810,7 @@ export default function NodeTabs(props: any) {
                                         ) : localVmData && localVmData.total > 0 ? (
                                           <Chip
                                             size="small"
-                                            label={`${localVmData.total} VM${localVmData.total > 1 ? 's' : ''}`}
+                                            label={t('inventory.counts.vms', { count: localVmData.total })}
                                             color={localVmData.blockingMigration > 0 ? 'error' : 'warning'}
                                             icon={<i className={localVmData.blockingMigration > 0 ? 'ri-error-warning-line' : 'ri-information-line'} style={{ fontSize: 14 }} />}
                                             sx={{ height: 24, fontSize: 11, fontWeight: 600 }}

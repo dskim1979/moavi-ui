@@ -14,6 +14,7 @@ import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView'
 import { TreeItem } from '@mui/x-tree-view/TreeItem'
 
 import { useVmwareVmActions } from './MoaviVmwareActions'
+import { useKo } from './MoaviVmwareParts'
 import { VMW_TAB_KEY, HOST_STATE_COLOR, HV_META, hostState, hostsByCluster, pct, useVmwareAll, type HvKind, type VmwConn } from './vmwareModel'
 
 type ExtConn = { id: string; name: string; type: string; vms?: Array<{ vmid: string; name: string; status: string }>; vmsLoading?: boolean; vmsLoadError?: string }
@@ -52,6 +53,11 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
   onPick: (itemId: string) => void
 }) {
   const theme = useTheme()
+  const ko = useKo()
+  // MOAVI: 개수 표시 — 한국어는 'VM 13개 · CPU 24%', 'VM 3개 · 호스트 2대' 처럼 이름 뒤에 수
+  const C = ko
+    ? { vmsCpu: (n: number, cpu: number | null) => `(VM ${n}개${cpu !== null ? ` · CPU ${cpu}%` : ''})`, hostsVms: (h: number, n: number) => `(호스트 ${h}대, VM ${n}개)` }
+    : { vmsCpu: (n: number, cpu: number | null) => `(${n} VMs${cpu !== null ? ` · CPU ${cpu}%` : ''})`, hostsVms: (h: number, n: number) => `(${h} hosts, ${n} VMs)` }
   const meta = HV_META[kind]
   const EXPANDED_KEY = `moavi.hvTree.${kind}.expanded`, COLLAPSED_KEY = `moavi.hvTree.${kind}.collapsed`
   const vmwareConns = useMemo(() => extConns.filter(c => c.type === kind), [extConns, kind])
@@ -130,7 +136,7 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
       const cpu = h.connection === 'connected' && !h.maintenance ? pct(h.cpuUsedMhz, h.cpuTotalMhz) : null
       return (
         <TreeItem key={c.id} itemId={id} data-testid={`vmw-tree-host-${h.mor}`} label={
-          <ConnLabel name={c.name} alarms={m.alarms.length} count={`(${m.vms.length} VMs${cpu !== null ? ` · CPU ${cpu}%` : ''})`} stateColor={HOST_STATE_COLOR[st]} />
+          <ConnLabel name={c.name} alarms={m.alarms.length} count={C.vmsCpu(m.vms.length, cpu)} stateColor={HOST_STATE_COLOR[st]} />
         }>
           {vmItems(vms)}
         </TreeItem>
@@ -175,7 +181,7 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
     if (q && !groups.length) return null
     if (q) autoOpen.push(`ext:${c.id}`)
     return (
-      <TreeItem key={c.id} itemId={`ext:${c.id}`} label={<ConnLabel name={c.name} vcenter={m.isVcenter} alarms={m.alarms.length} count={`(${m.hosts.length} hosts, ${m.vms.length} VMs)`} />}>
+      <TreeItem key={c.id} itemId={`ext:${c.id}`} label={<ConnLabel name={c.name} vcenter={m.isVcenter} alarms={m.alarms.length} count={C.hostsVms(m.hosts.length, m.vms.length)} />}>
         {groups}
       </TreeItem>
     )
@@ -193,7 +199,7 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
         <i className={collapsed ? 'ri-add-line' : 'ri-subtract-line'} style={{ fontSize: 14, opacity: 0.7 }} />
         <img src={meta.logo} alt='' width={14} height={14} />
         <Typography variant='body2' sx={{ fontWeight: 700 }}>{meta.title}</Typography>
-        <Typography variant='caption' sx={{ color: 'text.secondary' }}>({hostCount} hosts, {vmCount} VMs)</Typography>
+        <Typography variant='caption' sx={{ color: 'text.secondary' }}>{C.hostsVms(hostCount, vmCount)}</Typography>
       </Box>
       <Collapse in={!collapsed}>
         <SimpleTreeView
@@ -216,6 +222,7 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
 }
 
 function ConnLabel({ name, vcenter, alarms, count, loading, error, stateColor }: { name: string; vcenter?: boolean; alarms?: number; count: string; loading?: boolean; error?: string; stateColor?: string }) {
+  const ko = useKo()
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
       <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 14, height: 14, flexShrink: 0 }}>
@@ -224,7 +231,7 @@ function ConnLabel({ name, vcenter, alarms, count, loading, error, stateColor }:
       </Box>
       <span style={{ fontSize: 13 }}>{name}</span>
       {loading ? <CircularProgress size={10} thickness={5} /> : error ? (
-        <Box component='span' title={error} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: '#f44336', fontSize: 11 }}><i className='ri-close-circle-fill' style={{ fontSize: 12 }} />unreachable</Box>
+        <Box component='span' title={error} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: '#f44336', fontSize: 11 }}><i className='ri-close-circle-fill' style={{ fontSize: 12 }} />{ko ? '연결 안 됨' : 'unreachable'}</Box>
       ) : <span style={{ fontSize: 11, opacity: 0.5 }}>{count}</span>}
       {!!alarms && <Box component='span' sx={{ fontSize: 10, px: 0.6, borderRadius: 1, bgcolor: '#FCEBEB', color: '#791F1F', fontWeight: 700 }}>{alarms}</Box>}
     </Box>

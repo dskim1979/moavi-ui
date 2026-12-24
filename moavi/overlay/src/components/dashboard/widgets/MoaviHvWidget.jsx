@@ -28,7 +28,7 @@ const META = {
 
 const TEXT = {
   ko: {
-    title: '하이퍼바이저 현황', all: '모두', conns: '연결', down: (n) => `${n} 끊김`, hosts: '호스트', vmsOn: 'VM 켜짐', alarms: '경보',
+    title: '하이퍼바이저 현황', all: '모두', conns: '연결', down: (n) => `끊김 ${n}`, hosts: '호스트', vmsOn: 'VM 켜짐', alarms: '경보',
     conn: '연결', vm: 'VM', cpu: 'CPU', mem: '메모리', storage: '스토리지', unreachable: '연결할 수 없음', topHosts: '많이 쓰는 호스트',
     reading: (n) => `읽는 중: ${n}`, none: '등록된 하이퍼바이저가 없습니다', noneHint: '설정 > 연결에서 VMware · Hyper-V · Nutanix · Citrix XenServer 를 등록하면 보입니다 (Standard 이상)',
     noneKind: (k) => `등록된 ${k} 연결이 없습니다`, error: '하이퍼바이저 정보를 불러오지 못했습니다', open: '인벤토리에서 보기',

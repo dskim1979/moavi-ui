@@ -402,7 +402,7 @@ export default function NetworkDetailPanel({ selection, onSelect }: {
                     {tag === 'untagged' ? 'Untagged' : `VLAN ${tag}`}
                   </Typography>
                   <Box sx={{ flex: 1 }} />
-                  <Chip size="small" label={`${data.vms.length} VM${data.vms.length > 1 ? 's' : ''}`} sx={{ fontSize: 11, height: 22 }} />
+                  <Chip size="small" label={t('inventory.counts.vms', { count: data.vms.length })} sx={{ fontSize: 11, height: 22 }} />
                   {Array.from(data.bridges).map(br => (
                     <Chip key={br} size="small" variant="outlined" label={bridgeLabel(vnetAliases, br)} sx={{ fontSize: 11, height: 22 }} />
                   ))}

@@ -50,6 +50,7 @@ import { DataGrid, GridColDef, gridPaginatedVisibleSortedGridRowIdsSelector, use
 import { resolveSelectedRowIds } from '@/utils/gridSelection'
 import { AreaChart, Area, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
+import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 // XLSX is dynamically imported in handleExportExcel to reduce bundle size
 
 // RemixIcon replacements for @mui/icons-material
@@ -2242,9 +2243,9 @@ return [
             height: '8px',
           },
         }}
-        localeText={{
+        localeText={moaviGridText({
           noRowsLabel: t('common.noData'),
-        }}
+        })}
       />
       
       {/* Menu contextuel (clic droit) */}
