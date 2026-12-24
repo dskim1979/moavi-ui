@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
@@ -96,6 +97,7 @@ function parseIPv6(ip6: string | undefined): { mode: IPv6Mode; cidr: string } {
 }
 
 export function EditNetworkDialog({ open, onClose, onSave, onDelete, connId, node, network, vmType = 'qemu' }: EditNetworkDialogProps) {
+  const { confirm, confirmDialog } = useConfirm()
   const t = useTranslations()
   const nicPermissions = useNicIdentityPermissions()
   const { canEditMac, canEditVlan } = nicPermissions
@@ -282,7 +284,7 @@ export function EditNetworkDialog({ open, onClose, onSave, onDelete, connId, nod
 
   const handleDelete = async () => {
     if (!network) return
-    if (!confirm(t('hardware.confirmDeleteNetwork', { id: network.id }))) return
+    if (!(await confirm({ message: t('hardware.confirmDeleteNetwork', { id: network.id }) }))) return
 
     setDeleting(true)
     setError(null)
@@ -301,6 +303,7 @@ export function EditNetworkDialog({ open, onClose, onSave, onDelete, connId, nod
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      {confirmDialog}
       <AppDialogTitle onClose={onClose} icon={<i className="ri-router-line" style={{ fontSize: 24 }} />}>
         {t('common.edit')}: {network.id}
       </AppDialogTitle>

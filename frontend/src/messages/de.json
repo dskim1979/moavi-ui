@@ -7505,6 +7505,7 @@
       "failedOverTooltip": "Die DR-Kopie dieses Jobs ist jetzt produktiv. Eine Fortsetzung der Replikation würde sie überschreiben — zuerst Failback."
     },
     "plans": {
+      "deletePlanNamed": "Wiederherstellungsplan „{name}“ löschen? Dies kann nicht rückgängig gemacht werden. Replikationsjobs und VMs bleiben erhalten.",
       "planName": "Plan",
       "sourceDestination": "Quelle / Ziel",
       "lastTest": "Letzter Test",
@@ -11516,6 +11517,7 @@
     }
   },
   "tenants": {
+    "removeUserConfirm": "„{name}“ aus diesem Mandanten entfernen? Das Benutzerkonto wird nicht gelöscht.",
     "title": "Mandanten",
     "subtitle": "Isolierte Umgebungen für verschiedene Organisationen oder Teams verwalten.",
     "newTenant": "Neuer Tenant",
@@ -11966,6 +11968,7 @@
     }
   },
   "vdc": {
+    "storagePolicyDeleteConfirm": "Speicherrichtlinie „{name}“ löschen? Dies kann nicht rückgängig gemacht werden.",
     "catalogGrantTitle": "Katalog",
     "catalogGrantHint": "Benutzerdefinierte Images und Blueprints des Anbieters für dieses vDC freigeben. Der Mandant sieht sie in seinem Katalog und kann sie nur in diesem vDC bereitstellen; für alle Mandanten freigegebene Einträge werden zur Information aufgeführt.",
     "catalogGrantImages": "Benutzerdefinierte Images",

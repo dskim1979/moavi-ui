@@ -5,6 +5,7 @@
 //  APC 네트워크 관리 카드는 PowerNet MIB, 그 밖의 UPS 는 표준 UPS-MIB(RFC 1628). 이상은 하드웨어 감시가 알림·메일
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
@@ -42,6 +43,7 @@ const TEXT = {
 }
 
 export default function MoaviUpsCard() {
+  const { confirm, confirmDialog } = useConfirm()
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [devices, setDevices] = useState<Device[]>([])
   const [loading, setLoading] = useState(true)
@@ -103,13 +105,14 @@ export default function MoaviUpsCard() {
   }
 
   const remove = async (d: Device) => {
-    if (!window.confirm(L.confirmDelete(d.name))) return
+    if (!(await confirm({ message: L.confirmDelete(d.name) }))) return
     await fetch(`${API}?id=${encodeURIComponent(d.id)}`, { method: 'DELETE' })
     load()
   }
 
   return (
     <Card variant='outlined' sx={{ mt: 3 }}>
+      {confirmDialog}
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <i className='ri-battery-charge-line' style={{ fontSize: 20 }} />

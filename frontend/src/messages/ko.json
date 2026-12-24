@@ -7576,6 +7576,7 @@
       "failedOverTooltip": "이 작업의 DR 복제본이 현재 프로덕션. 복제 재개 시 덮어씀 — 먼저 페일백"
     },
     "plans": {
+      "deletePlanNamed": "\"{name}\" 복구 계획을 삭제할까요? 삭제하면 되돌릴 수 없습니다. 복제 작업과 VM 은 지워지지 않습니다.",
       "planName": "계획",
       "sourceDestination": "소스 / 대상",
       "lastTest": "마지막 테스트",
@@ -11621,6 +11622,7 @@
     }
   },
   "tenants": {
+    "removeUserConfirm": "\"{name}\" 사용자를 이 테넌트에서 뺄까요? 사용자 계정은 지워지지 않습니다.",
     "title": "테넌트",
     "subtitle": "서로 다른 조직이나 팀을 위한 격리된 환경을 관리합니다.",
     "newTenant": "새 테넌트",
@@ -11818,6 +11820,7 @@
     "groupByZone": "영역"
   },
   "vdc": {
+    "storagePolicyDeleteConfirm": "\"{name}\" 스토리지 정책을 삭제할까요? 삭제하면 되돌릴 수 없습니다.",
     "catalogGrantTitle": "카탈로그",
     "catalogGrantHint": "공급자의 사용자 지정 이미지·블루프린트를 이 vDC에 부여합니다. 테넌트는 카탈로그에서 보고 이 vDC에만 배포할 수 있습니다. 전체 공유 항목은 참고용으로 표시.",
     "catalogGrantImages": "사용자 지정 이미지",

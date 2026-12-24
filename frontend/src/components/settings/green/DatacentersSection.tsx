@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
@@ -18,6 +19,7 @@ interface DatacenterRow extends DatacenterValues {
 }
 
 export default function DatacentersSection() {
+  const { confirm, confirmDialog } = useConfirm()
   const t = useTranslations()
   const [rows, setRows] = useState<DatacenterRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -43,7 +45,7 @@ export default function DatacentersSection() {
   useEffect(() => { void load() }, [load])
 
   const handleDelete = async (row: DatacenterRow) => {
-    if (!confirm(t('settings.green.dc.deleteConfirm', { name: row.name }))) return
+    if (!(await confirm({ message: t('settings.green.dc.deleteConfirm', { name: row.name }) }))) return
     try {
       const res = await fetch(`/api/v1/admin/datacenters/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
       if (!res.ok) {
@@ -75,6 +77,7 @@ export default function DatacentersSection() {
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
+      {confirmDialog}
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
         <Stack direction="row" alignItems="center" spacing={1}>
           <i className="ri-building-line" />

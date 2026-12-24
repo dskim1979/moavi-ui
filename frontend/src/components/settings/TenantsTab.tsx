@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 삭제 전 확인 (TTA-26-03298)
 import { isKoreanName, moaviNameAvatarSx } from '@components/moavi/avatarName' // MOAVI
 import { useState, useEffect, useCallback, useMemo } from 'react'
 
@@ -127,6 +128,7 @@ function MemberRoleChips({ user }: { user: TenantUser }) {
 
 export default function TenantsTab() {
   const t = useTranslations()
+  const { confirm, confirmDialog } = useConfirm()
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -404,6 +406,8 @@ export default function TenantsTab() {
 
   const handleRemoveUser = async (userId: string) => {
     if (!editingTenant) return
+    const target = tenantUsers.find(u => u.id === userId)
+    if (!(await confirm({ title: t('tenants.removeFromTenant'), message: t('tenants.removeUserConfirm', { name: target?.name || target?.email || userId }), confirmLabel: t('tenants.removeFromTenant') }))) return
 
     try {
       const res = await fetch(`/api/v1/tenants/${editingTenant.id}/users`, {
@@ -608,6 +612,7 @@ export default function TenantsTab() {
 
   return (
     <Box>
+      {confirmDialog}
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
           {error}

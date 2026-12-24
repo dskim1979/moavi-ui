@@ -7524,6 +7524,7 @@
       "failedOverTooltip": "La copie DR de ce job est désormais la production. Reprendre la réplication l'écraserait — failback d'abord."
     },
     "plans": {
+      "deletePlanNamed": "Supprimer le plan de reprise « {name} » ? Cette action est irréversible. Ses tâches de réplication et ses VM ne sont pas supprimées.",
       "planName": "Plan",
       "sourceDestination": "Source / Destination",
       "lastTest": "Dernier test",
@@ -11570,6 +11571,7 @@
     }
   },
   "tenants": {
+    "removeUserConfirm": "Retirer « {name} » de ce locataire ? Le compte utilisateur n’est pas supprimé.",
     "title": "Tenants",
     "subtitle": "Gérer des environnements isolés pour différentes organisations ou équipes.",
     "newTenant": "Nouveau tenant",
@@ -11767,6 +11769,7 @@
     "groupByZone": "Zone"
   },
   "vdc": {
+    "storagePolicyDeleteConfirm": "Supprimer la politique de stockage « {name} » ? Cette action est irréversible.",
     "catalogGrantTitle": "Catalogue",
     "catalogGrantHint": "Accorder des images personnalisées et des blueprints du fournisseur à ce vDC. Le tenant les voit dans son catalogue et ne peut les déployer que dans ce vDC ; les entrées partagées avec tous les tenants sont listées pour information.",
     "catalogGrantImages": "Images personnalisées",

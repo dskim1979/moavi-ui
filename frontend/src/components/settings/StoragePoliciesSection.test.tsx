@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
-import { renderWithProviders, screen, fireEvent, waitFor } from '@/__tests__/setup/renderWithProviders'
+import { renderWithProviders, screen, fireEvent, waitFor, within } from '@/__tests__/setup/renderWithProviders'
 import StoragePoliciesSection from '@/components/settings/StoragePoliciesSection'
 
 const CONNECTIONS = [
@@ -211,6 +211,11 @@ describe('StoragePoliciesSection', () => {
     expect(deleteButtons[1].hasAttribute('disabled')).toBe(false)
 
     fireEvent.click(deleteButtons[1])
+    // TTA-26-03298: asks first, naming the policy
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Delete the storage policy "bronze"? This cannot be undone.')
+    expect(deletedUrl).toBeUndefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(deletedUrl).toContain('/connections/c1/storage-policies/p2'))
   })
 

@@ -7511,6 +7511,7 @@
       "failedOverTooltip": "此任务的 DR 副本现已成为生产环境。恢复复制将覆盖它——请先执行故障回复。"
     },
     "plans": {
+      "deletePlanNamed": "删除恢复计划“{name}”？此操作无法撤销。其复制作业和虚拟机不会被删除。",
       "planName": "计划",
       "sourceDestination": "源 / 目标",
       "lastTest": "最近测试",
@@ -11556,6 +11557,7 @@
     }
   },
   "tenants": {
+    "removeUserConfirm": "将“{name}”从此租户中移除？用户账户不会被删除。",
     "title": "租户",
     "subtitle": "管理面向不同组织或团队的隔离环境。",
     "newTenant": "新建租户",
@@ -12023,6 +12025,7 @@
     "deleteSharedVnetHint": "该网络仅从此 vDC 移除，并保留在您的其他 vDC 上。它会随最后一个 vDC 一起删除。"
   },
   "vdc": {
+    "storagePolicyDeleteConfirm": "删除存储策略“{name}”？此操作无法撤销。",
     "catalogGrantTitle": "目录",
     "catalogGrantHint": "将服务提供方的自定义镜像和蓝图授权给此 vDC。租户会在其目录中看到它们，且只能在此 vDC 中部署；已共享给所有租户的条目仅供参考列出。",
     "catalogGrantImages": "自定义镜像",

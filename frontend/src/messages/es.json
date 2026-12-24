@@ -7511,6 +7511,7 @@
       "failedOverTooltip": "La copia DR de este job ahora es producción. Reanudar la replicación la sobrescribiría — primero failback."
     },
     "plans": {
+      "deletePlanNamed": "¿Eliminar el plan de recuperación «{name}»? No se puede deshacer. Sus trabajos de replicación y VM no se eliminan.",
       "planName": "Plan",
       "sourceDestination": "Origen / Destino",
       "lastTest": "Última prueba",
@@ -11556,6 +11557,7 @@
     }
   },
   "tenants": {
+    "removeUserConfirm": "¿Quitar a «{name}» de este inquilino? La cuenta de usuario no se elimina.",
     "title": "Tenants",
     "subtitle": "Gestiona entornos aislados para distintas organizaciones o equipos.",
     "newTenant": "Nuevo tenant",
@@ -11753,6 +11755,7 @@
     "groupByZone": "Zona"
   },
   "vdc": {
+    "storagePolicyDeleteConfirm": "¿Eliminar la directiva de almacenamiento «{name}»? No se puede deshacer.",
     "catalogGrantTitle": "Catálogo",
     "catalogGrantHint": "Conceder imágenes personalizadas y blueprints del proveedor a este vDC. El tenant los ve en su catálogo y solo puede desplegarlos en este vDC; las entradas compartidas con todos los tenants se listan a título informativo.",
     "catalogGrantImages": "Imágenes personalizadas",

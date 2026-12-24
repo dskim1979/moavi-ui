@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { isKoreanName, moaviNameAvatarSx } from '@components/moavi/avatarName' // MOAVI
 import { useEffect, useState, useMemo } from 'react'
@@ -161,6 +162,7 @@ return t('time.daysAgo', { count: Math.floor(diff / 86400) })
 }
 
 const NavbarContent = ({ targetLayout } = {}) => {
+  const { confirm, confirmDialog } = useConfirm()
   const { settings, updateSettings } = useSettings()
   const router = useRouter()
   const { data: session } = useSession()
@@ -490,7 +492,7 @@ const NavbarContent = ({ targetLayout } = {}) => {
   // Résoudre toutes les alertes affichées (via orchestrator)
   const handleDeleteAll = async () => {
     if (notifications.length === 0) return
-    if (!confirm(t('alerts.resolveConfirm', { count: notifications.length }))) return
+    if (!(await confirm({ title: t('alerts.resolveAll'), message: t('alerts.resolveConfirm', { count: notifications.length }), confirmLabel: t('alerts.resolveAll'), color: 'primary' }))) return
 
     try {
       const res = await fetch('/api/v1/orchestrator/alerts', {
@@ -632,6 +634,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
 
   return (
     <>
+      {confirmDialog}
       <Box sx={{ display: 'flex', alignItems: 'center', width: '100%', gap: 2, px: 2, position: 'relative' }}>
         {/* Page Title - Left side, stopped short of the centered search bar (360 px) so a long subtitle ends in an ellipsis instead of running under it */}
         <Box sx={{ flex: 1, display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 2, minWidth: 0, maxWidth: 'calc(50% - 196px)' }}>

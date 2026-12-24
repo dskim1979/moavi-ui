@@ -5,6 +5,7 @@
 //  계획 창: 원본 → 대상 미니 토폴로지 · 부팅 순서 단계(1 핵심 → 2 중요 → 3 표준) · 실행 기록 타임라인(화면 언어, 부팅 스크린샷)
 //          동작 버튼은 위험도별 색 — 페일오버 빨강, 테스트 페일오버 파랑, 정리 주황
 
+import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 삭제 전 확인 (TTA-26-03298)
 import { useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -199,6 +200,13 @@ export default function RecoveryPlansTab({
   connections, jobs = []
 }: RecoveryPlansTabProps) {
   const t = useTranslations()
+  const { confirm, confirmDialog } = useConfirm()
+  // 복구 계획 삭제는 이름을 보여 주고 한 번 더 묻기 (예전에는 누르면 바로 지워짐)
+  const deletePlanAsked = async (plan: RecoveryPlan) => {
+    if (!(await confirm({ title: t('siteRecovery.plans.deletePlan'), message: t('siteRecovery.plans.deletePlanNamed', { name: plan.name }) }))) return
+    onDeletePlan(plan.id)
+    closeDrawer()
+  }
   const en = useLocale() === 'en'
   const X = EXEC_TEXT[en ? 'en' : 'ko']
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -279,6 +287,7 @@ export default function RecoveryPlansTab({
 
   return (
     <Box>
+      {confirmDialog}
       {/* MOAVI: 계획 카드 격자 */}
       {(plans || []).length === 0 ? (
         <EmptyState
@@ -478,7 +487,7 @@ export default function RecoveryPlansTab({
                 <Button
                   variant='outlined' size='small' color='error'
                   startIcon={<i className='ri-delete-bin-line' />}
-                  onClick={() => { onDeletePlan(selected.id); closeDrawer() }}
+                  onClick={() => void deletePlanAsked(selected)}
                 >
                   {t('common.delete')}
                 </Button>
@@ -504,7 +513,7 @@ export default function RecoveryPlansTab({
                   <Button
                     variant='outlined' size='small' color='error'
                     startIcon={<i className='ri-delete-bin-line' />}
-                    onClick={() => { onDeletePlan(selected.id); closeDrawer() }}
+                    onClick={() => void deletePlanAsked(selected)}
                   >
                     {t('common.delete')}
                   </Button>
