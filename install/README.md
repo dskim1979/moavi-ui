@@ -61,6 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 2. **백업** — 설정·이미지·DB·볼륨을 `/opt/moavi/backups/upgrade-<시각>/` 에 저장합니다 (최근 2세트 보관, root 만 읽기).
 3. **교체·기동 확인** — 새 이미지로 바꾸고 정상 기동을 확인합니다. DB·PDF 변환·HTTPS 프록시도 쓰는 이미지가 릴리스 이미지와 다르면 모두 새로 만듭니다. DB 와 프록시는 1.1.0 부터 공식 PostgreSQL 16·nginx 에 보안 수정만 더한 MOAVI 이미지(`moavi-postgres`·`moavi-proxy`)로 바뀌며, DB 데이터는 그대로 씁니다 (업그레이드 때 DB 가 잠깐 다시 시작됨).
 4. 도중에 실패하면 **자동으로 이전 버전으로 되돌리고**, 결과를 설치 로그와 감사 로그에 남깁니다.
+5. 성공하면 **예전 버전 MOAVI 이미지를 정리**합니다. 지금 설정이 쓰는 이미지와 되돌리기용 최근 2세트만 남기고, 이름 없는 이미지도 지웁니다 (다른 이미지·볼륨·DB·백업은 그대로).
 예전 버전의 `moavi-orchestrator` 컨테이너는 업그레이드 때 지워지고 `moavi-engine` 으로 바뀝니다 (데이터 볼륨은 유지).
 
 ## 프록시 환경

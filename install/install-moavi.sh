@@ -1973,10 +1973,54 @@ upgrade_exit() {
     exit "$rc"
 }
 
+# 업그레이드가 성공한 뒤 예전 MOAVI 이미지 정리 (디스크가 업그레이드마다 늘지 않게)
+#  남김: 지금 compose 설정이 쓰는 이미지(대기 서버처럼 컨테이너가 꺼져 있어도) · 컨테이너가 쓰는 이미지
+#        · 되돌리기용(moavi-rollback 이름, 남아 있는 업그레이드 백업 2세트의 images.txt)
+#  지움: 그 밖의 MOAVI 저장소 이미지(이름·digest 참조를 하나씩 — 컨테이너가 쓰면 docker 가 거절) + 이름 없는(dangling) 이미지
+#  볼륨·DB·백업 파일은 건드리지 않음. 실패해도 업그레이드는 성공 그대로 (기록만)
+PRUNED_IMAGES=0
+PRUNED_MB=0
+prune_old_images() {
+    local keep ref id before after n=0 img
+    keep=$(mktemp)
+    for img in $(docker compose config --images 2>/dev/null); do
+        docker image inspect -f '{{.Id}}' "$img" 2>/dev/null
+    done >> "$keep"
+    docker ps -aq 2>/dev/null | xargs -r docker inspect -f '{{.Image}}' 2>/dev/null >> "$keep"
+    docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' 2>/dev/null | awk '$1 ~ /^moavi-rollback:/ {print $2}' \
+        | xargs -r docker image inspect -f '{{.Id}}' 2>/dev/null >> "$keep"
+    cat "$BACKUP_ROOT"/upgrade-*/images.txt 2>/dev/null | awk '{print $3}' >> "$keep"
+    sort -u -o "$keep" "$keep"
+    [ -s "$keep" ] || { rm -f "$keep"; echo "이미지 정리: 남길 이미지를 찾지 못해 건너뜀" >> "$LOG_FILE"; return 0; }
+    before=$(df -Pk /var/lib/docker 2>/dev/null | awk 'NR==2 {print $4}')
+    # MOAVI 저장소 이미지만 (다른 프로그램의 이미지는 건드리지 않음)
+    while read -r ref id; do
+        case "$ref" in
+            "$MOAVI_REGISTRY"/moavi-*|ghcr.io/dskim1979/moavi-*|moavi-rollback:*) ;;
+            *) continue ;;
+        esac
+        id=$(docker image inspect -f '{{.Id}}' "$id" 2>/dev/null) || continue
+        grep -qx "$id" "$keep" && continue
+        docker rmi "$ref" >> "$LOG_FILE" 2>&1 && n=$((n + 1))
+    done < <(docker images --digests --format '{{.Repository}} {{.Tag}} {{.Digest}} {{.ID}}' 2>/dev/null | awk '{
+        if ($2 != "<none>") print $1 ":" $2, $4
+        if ($3 != "<none>") print $1 "@" $3, $4
+    }')
+    docker image prune -f >> "$LOG_FILE" 2>&1 || true
+    after=$(df -Pk /var/lib/docker 2>/dev/null | awk 'NR==2 {print $4}')
+    rm -f "$keep"
+    PRUNED_IMAGES=$n
+    [ -n "$before" ] && [ -n "$after" ] && [ "$after" -gt "$before" ] && PRUNED_MB=$(( (after - before) / 1024 ))
+    echo "이미지 정리: 참조 $n 개 지움, 여유 공간 +${PRUNED_MB}MB" >> "$LOG_FILE"
+    [ "$PRUNED_MB" -gt 0 ] && log_info "예전 버전 이미지를 정리했습니다 (여유 공간 +${PRUNED_MB}MB, 되돌리기용 최근 2세트는 남김)"
+    return 0
+}
+
 upgrade_succeeded() {
     UPG_STAGE=done
     local to
     to=$(running_version)
+    ( set +e; prune_old_images ) || true
     echo "to=$to ok $(date -Iseconds)" >> "$UPG_BACKUP/result.txt"
     audit_row update_install success "{\"from\":\"$(json_str "$UPG_FROM")\",\"to\":\"$(json_str "$to")\",\"backup\":\"$UPG_BACKUP\"}"
     # 봉인 전 버전에서 올라온 경우, 백업의 .env 에는 평문 비밀값이 있음 → 덮어써 지움 (국가용 8.4.1)
