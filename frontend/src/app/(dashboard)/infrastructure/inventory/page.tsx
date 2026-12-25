@@ -218,6 +218,15 @@ export default function InventoryPage() {
 
     // External hypervisor host (roadmap#53: the taskbar entry of a bulk
     // migration lands here to reopen its follow-up).
+    // MOAVI: 다른 하이퍼바이저 VM·호스트 (IP·MAC 관리에서 엶)
+    if ((selectType === 'extvm' || selectType === 'exthost') && selectId) {
+      deepLinkHandled.current = true
+      setSelection({ type: selectType, id: selectId } as any)
+      setViewMode('tree')
+
+      return
+    }
+
     if (selectType === 'ext' && selectId) {
       deepLinkHandled.current = true
       setSelection({ type: 'ext', id: selectId })

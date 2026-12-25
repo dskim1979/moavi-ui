@@ -276,39 +276,7 @@ export default function TopologyToolbar({ filters, onChange, connections }: Topo
           </Box>
         )}
 
-        {/* View mode toggle */}
-        <ToggleButtonGroup
-          value={filters.viewMode || 'infra'}
-          exclusive
-          size='small'
-          onChange={(_e, value) => {
-            if (value !== null) {
-              onChange({ ...filters, viewMode: value, groupByVlan: false, groupByTag: false })
-            }
-          }}
-          sx={{
-            '& .MuiToggleButton-root': {
-              px: 1.25,
-              py: 0.5,
-            },
-          }}
-        >
-          <ToggleButton value='infra'>
-            <Tooltip title={t('infraView')}>
-              <i className='ri-organization-chart' style={{ fontSize: 18 }} />
-            </Tooltip>
-          </ToggleButton>
-          <ToggleButton value='network'>
-            <Tooltip title={t('networkView')}>
-              <i className='ri-router-line' style={{ fontSize: 18 }} />
-            </Tooltip>
-          </ToggleButton>
-          <ToggleButton value='geo'>
-            <Tooltip title={t('geoView')}>
-              <i className='ri-map-pin-line' style={{ fontSize: 18 }} />
-            </Tooltip>
-          </ToggleButton>
-        </ToggleButtonGroup>
+        {/* MOAVI: 보기 전환은 화면 위 글자 탭 (MoaviTopologyTabs) — 지도는 관제 화면 */}
       </Box>
       <Button component={Link} href='/infrastructure/noc?from=topology' size='small' variant='outlined' startIcon={<i className='ri-dashboard-3-line' />}>
         {tNav('moaviNoc')}

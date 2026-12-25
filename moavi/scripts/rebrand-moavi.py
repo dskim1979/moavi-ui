@@ -5263,6 +5263,67 @@ patch(FE / "src/components/compliance/ReportJobsWatcher.tsx", [
      "moavi-vmw-move-"),
 ])
 # ==== MOAVI-HOST-MOVE-END ====
+# ==== MOAVI-IPMAC ====
+# 네트워크 구성 (원래 '토폴로지') — 위쪽 글자 탭 구성도 | 네트워크 | IP·MAC 관리 (overlay components/moavi/ipmac)
+#  도구 줄의 글자 없는 보기 단추(인프라·네트워크·지리)는 뺌 — 지도는 관제 화면에 있음
+#  IP·MAC 관리: Proxmox + VMware · Hyper-V · Nutanix · Citrix XenServer 노드 아래 VM 의 MAC·IP (api/v1/moavi/ipmac)
+_TOPO_PAGE = FE / "src/app/(dashboard)/infrastructure/topology/page.tsx"
+patch(_TOPO_PAGE, [
+    (r"(import TopologyGeoView from '\./components/TopologyGeoView'\n)",
+     r"\1import { Suspense } from 'react' // MOAVI\n"
+     r"import MoaviTopologyTabs, { type MoaviTopoView } from '@/components/moavi/ipmac/MoaviTopologyTabs' // MOAVI: 글자 탭\n"
+     r"import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리\n",
+     "MoaviTopologyTabs, {"),
+    (r"(\n  const \[selectedNode, setSelectedNode\] = useState<SelectedNodeInfo \| null>\(null\)\n)",
+     r"\1\n  // MOAVI: 위쪽 글자 탭 — 구성도·네트워크는 원래 보기(viewMode), IP·MAC 관리는 MOAVI 화면\n"
+     r"  const [moaviView, setMoaviView] = useState<MoaviTopoView>('infra')\n"
+     r"  const onMoaviView = useCallback((v: MoaviTopoView) => {\n"
+     r"    setMoaviView(v)\n"
+     r"    if (v !== 'ipam') setFilters(f => (f.viewMode === v ? f : { ...f, viewMode: v, groupByVlan: false, groupByTag: false }))\n"
+     r"  }, [])\n",
+     "const [moaviView, setMoaviView]"),
+    (r"\n      <ReactFlowProvider>\n        <TopologyToolbar ",
+     "\n      <Suspense fallback={null}><MoaviTopologyTabs view={moaviView} onChange={onMoaviView} /></Suspense>\n"
+     "      {moaviView === 'ipam' ? <MoaviIpMacTab /> : (\n"
+     "      <ReactFlowProvider>\n        <TopologyToolbar ",
+     "<MoaviTopologyTabs view"),
+    (r"\n      </ReactFlowProvider>\n    </Box>\n", "\n      </ReactFlowProvider>\n      )}\n    </Box>\n", "</ReactFlowProvider>\n      )}"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/topology/components/TopologyToolbar.tsx", [
+    (r"        \{/\* View mode toggle \*/\}\n        <ToggleButtonGroup\n          value=\{filters\.viewMode \|\| 'infra'\}[\s\S]*?        </ToggleButtonGroup>\n",
+     "        {/* MOAVI: 보기 전환은 화면 위 글자 탭 (MoaviTopologyTabs) — 지도는 관제 화면 */}\n",
+     "MOAVI: 보기 전환은 화면 위 글자 탭"),
+])
+# 인벤토리 바로가기: 다른 하이퍼바이저 VM·호스트 (?selectType=extvm|exthost&selectId=<연결>:<id>) — IP·MAC 관리에서 엶
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/deepLink.ts", [
+    (r"const SELECTABLE_KINDS = new Set\(\['node', 'cluster', 'pbs', 'ext', 'storage'\]\)",
+     "const SELECTABLE_KINDS = new Set(['node', 'cluster', 'pbs', 'ext', 'storage', 'extvm', 'exthost']) // MOAVI: extvm · exthost",
+     "'extvm', 'exthost']) // MOAVI"),
+])
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/page.tsx", [
+    (r"(\n(\s*)if \(selectType === 'ext' && selectId\) \{\n)",
+     r"\n\2// MOAVI: 다른 하이퍼바이저 VM·호스트 (IP·MAC 관리에서 엶)\n"
+     r"\2if ((selectType === 'extvm' || selectType === 'exthost') && selectId) {\n"
+     r"\2  deepLinkHandled.current = true\n"
+     r"\2  setSelection({ type: selectType, id: selectId } as any)\n"
+     r"\2  setViewMode('tree')\n\n"
+     r"\2  return\n"
+     r"\2}\n\1",
+     "selectType === 'extvm' || selectType === 'exthost'"),
+])
+for lang, name, bm_re, basemap, loc_re, loc in (
+        ("ko.json", "네트워크 구성",
+         r'"desc": "토폴로지 지도와 데이터센터 지도의 배경입니다\.[^"]*"', "관제 화면 지도와 데이터센터 지도의 배경입니다. MOAVI 지도는 인터넷 없이도 나옵니다.",
+         r'"locationInfo": "토폴로지 맵을 위한 좌표를 설정합니다\."', "관제 화면 지도에 쓸 좌표를 설정합니다."),
+        ("en.json", "Network Map",
+         r'"desc": "Background of the topology map and the data center map\.[^"]*"', "Background of the operations map and the data center map. The MOAVI map works without internet.",
+         r'"locationInfo": "Set coordinates for the topology map\."', "Set coordinates for the operations map.")):
+    patch(FE / "src/messages" / lang, [
+        (r'(\n\s*"topology": )"[^"]*",', rf'\1"{name}",', f'"topology": "{name}"'),
+        (bm_re, f'"desc": "{basemap}"', basemap),
+        (loc_re, f'"locationInfo": "{loc}"', loc),
+    ])
+# ==== MOAVI-IPMAC-END ====
 # ==== MOAVI-NATIONAL-MODE ====
 # 국가용 모드 (2026-12-21) — 기본 꺼짐. 켜면 평문·확인 안 한 인증서·약한 암호를 보내기 직전에 막음 (overlay lib/moavi/national/mode.ts)
 n7("src/instrumentation-node.ts", [

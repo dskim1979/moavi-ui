@@ -19,6 +19,9 @@ import TopologyCanvas from './components/TopologyCanvas'
 import TopologyToolbar from './components/TopologyToolbar'
 import TopologyDetailsSidebar from './components/TopologyDetailsSidebar'
 import TopologyGeoView from './components/TopologyGeoView'
+import { Suspense } from 'react' // MOAVI
+import MoaviTopologyTabs, { type MoaviTopoView } from '@/components/moavi/ipmac/MoaviTopologyTabs' // MOAVI: 글자 탭
+import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리
 
 export default function TopologyPage() {
   const t = useTranslations()
@@ -46,6 +49,13 @@ export default function TopologyPage() {
   })
 
   const [selectedNode, setSelectedNode] = useState<SelectedNodeInfo | null>(null)
+
+  // MOAVI: 위쪽 글자 탭 — 구성도·네트워크는 원래 보기(viewMode), IP·MAC 관리는 MOAVI 화면
+  const [moaviView, setMoaviView] = useState<MoaviTopoView>('infra')
+  const onMoaviView = useCallback((v: MoaviTopoView) => {
+    setMoaviView(v)
+    if (v !== 'ipam') setFilters(f => (f.viewMode === v ? f : { ...f, viewMode: v, groupByVlan: false, groupByTag: false }))
+  }, [])
 
   // First pass: get connections (without networkMap)
   const { connections, isLoading } = useTopologyData(filters)
@@ -80,6 +90,8 @@ export default function TopologyPage() {
 
   return (
     <Box sx={{ height: 'calc(100vh - 130px)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Suspense fallback={null}><MoaviTopologyTabs view={moaviView} onChange={onMoaviView} /></Suspense>
+      {moaviView === 'ipam' ? <MoaviIpMacTab /> : (
       <ReactFlowProvider>
         <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} />
 
@@ -100,6 +112,7 @@ export default function TopologyPage() {
           </Card>
         )}
       </ReactFlowProvider>
+      )}
     </Box>
   )
 }
