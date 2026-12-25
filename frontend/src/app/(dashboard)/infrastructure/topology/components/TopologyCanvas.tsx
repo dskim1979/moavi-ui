@@ -24,7 +24,7 @@ import { TagGroupNode } from './nodes/TagGroupNode'
 import { ProxCenterNode } from './nodes/ProxCenterNode'
 import { PbsServerNode } from './nodes/PbsServerNode'
 import type { SelectedNodeInfo } from '../types'
-import { MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자
+import { MOAVI_EDGE_TYPES, MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자
 
 const nodeTypes = {
   ...MOAVI_HV_NODE_TYPES, // MOAVI
@@ -127,6 +127,7 @@ export default function TopologyCanvas({ nodes, edges, isLoading, onNodeSelect }
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
+      edgeTypes={MOAVI_EDGE_TYPES}
       onNodeClick={onNodeClick}
       onPaneClick={onPaneClick}
       defaultEdgeOptions={defaultEdgeOptions}

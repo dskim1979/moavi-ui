@@ -1,8 +1,9 @@
 // MOAVI 네트워크 구성 — 구성도를 한 화면(과 PNG 한 장)에 들어오게 촘촘히 배치
 //  1) VM 을 호스트 상자 안 목록으로 접음 (VM 이 맨 아래 한 줄로 길게 늘어서던 것을 없앰)
 //     VLAN·태그별 그룹화를 켜면 원래대로 (그룹 상자가 사이에 있어서)
-//  2) MOAVI 아래 연결(클러스터)마다 한 덩어리로 배치한 뒤, 하이퍼바이저별 줄에 화면 비율(16:9)로 여러 줄로 놓음
-//     줄마다 로고가 있는 제목 상자. MOAVI → 연결 선은 그리지 않음 (줄을 가로질러 엉키므로)
+//  2) MOAVI 를 가운데 두고, 연결(클러스터)마다 한 덩어리를 위·아래·왼쪽·오른쪽에 나눠 놓음 (하이퍼바이저 순서대로 시계 방향)
+//     덩어리는 연결 상자가 MOAVI 쪽을 보게 돌려 그리고(아래는 위→아래, 위는 아래→위, 오른쪽은 왼→오, 왼쪽은 오→왼),
+//     선은 상자 가장자리끼리 곧게 (moaviFloat) — 방향과 상관없이 엉키지 않음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/ipmac/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import dagre from '@dagrejs/dagre'
@@ -31,7 +32,6 @@ export type SectionData = { kind: IpMacKind | 'pbs'; label: string; count: numbe
 
 const GAP_X = 60
 const GAP_Y = 70
-const ROW_HEADER = 44
 export const HOSTBOX_W = 230
 const VM_ROW = 17
 
@@ -101,10 +101,10 @@ export function foldVmsIntoHosts(nodes: Node[], edges: Edge[]): { nodes: Node[];
   return { nodes: out, edges: edges.filter(e => !gone.has(e.source) && !gone.has(e.target)) }
 }
 
-function dagreLayout(nodes: Node[], edges: Edge[]): { nodes: Node[]; w: number; h: number } {
+function dagreLayout(nodes: Node[], edges: Edge[], rankdir: 'TB' | 'BT' | 'LR' | 'RL' = 'TB'): { nodes: Node[]; w: number; h: number } {
   const g = new dagre.graphlib.Graph()
   g.setDefaultEdgeLabel(() => ({}))
-  g.setGraph({ rankdir: 'TB', nodesep: 40, ranksep: 70 })
+  g.setGraph({ rankdir, nodesep: 40, ranksep: 70 })
   const size = (n: Node) => ({ width: (n.data as any)?.width ?? 200, height: (n.data as any)?.height ?? 80 })
   for (const n of nodes) g.setNode(n.id, size(n))
   for (const e of edges) g.setEdge(e.source, e.target)
@@ -124,87 +124,93 @@ function dagreLayout(nodes: Node[], edges: Edge[]): { nodes: Node[]; w: number; 
   return { nodes: placed.map(n => ({ ...n, position: { x: n.position.x - minX, y: n.position.y - minY } })), w: maxX - minX, h: maxY - minY }
 }
 
-/** 2) 연결마다 한 덩어리 → 하이퍼바이저별 줄에 여러 줄로. 맨 위 MOAVI 상자 가운데 */
-export function packTopology(nodes: Node[], edges: Edge[], labels: { pbs: string } = { pbs: 'PBS' }): { nodes: Node[]; edges: Edge[] } {
+type Side = 'right' | 'bottom' | 'left' | 'top'
+const RANKDIR: Record<Side, 'TB' | 'BT' | 'LR' | 'RL'> = { bottom: 'TB', top: 'BT', right: 'LR', left: 'RL' }
+const HUB_GAP = 140
+
+/** 2) MOAVI 를 가운데, 연결 덩어리를 네 방향에. 모든 선은 상자 가장자리끼리 곧게 */
+export function hubTopology(nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } {
   const root = nodes.find(n => n.id === 'proxcenter')
-  if (!root) return { nodes, edges }
+  const float = (list: Edge[]) => list.map(e => ({ ...e, type: 'moaviFloat' }))
+  if (!root) return { nodes, edges: float(edges) }
   const byId = new Map(nodes.map(n => [n.id, n]))
   const out = new Map<string, string[]>()
   for (const e of edges) {
     if (!out.has(e.source)) out.set(e.source, [])
     out.get(e.source)!.push(e.target)
   }
-  const heads = (out.get('proxcenter') ?? []).filter(id => byId.has(id))
   const taken = new Set<string>(['proxcenter'])
-  type Block = { kind: IpMacKind | 'pbs'; nodes: Node[]; w: number; h: number }
+  type Block = { kind: IpMacKind | 'pbs'; ids: string[]; w: number }
   const blocks: Block[] = []
-  for (const h of heads) {
-    if (taken.has(h)) continue
+  const collect = (head: string): string[] => {
     const ids: string[] = []
-    const stack = [h]
+    const stack = [head]
     while (stack.length) {
       const id = stack.pop()!
-      if (taken.has(id)) continue
+      if (taken.has(id) || !byId.has(id)) continue
       taken.add(id)
       ids.push(id)
       for (const t of out.get(id) ?? []) stack.push(t)
     }
+    return ids
+  }
+  const sub = (ids: string[], dir: 'TB' | 'BT' | 'LR' | 'RL') => {
     const set = new Set(ids)
-    const sub = dagreLayout(ids.map(id => byId.get(id)!), edges.filter(e => set.has(e.source) && set.has(e.target)))
-    blocks.push({ kind: kindOfNode(byId.get(h)), ...sub, nodes: sub.nodes })
+    return dagreLayout(ids.map(id => byId.get(id)!), edges.filter(e => set.has(e.source) && set.has(e.target)), dir)
   }
-  // 어느 덩어리에도 안 든 상자(드묾)는 그대로 한 덩어리로
-  const rest = nodes.filter(n => !taken.has(n.id))
-  if (rest.length) {
-    const set = new Set(rest.map(n => n.id))
-    const sub = dagreLayout(rest, edges.filter(e => set.has(e.source) && set.has(e.target)))
-    blocks.push({ kind: 'pve', ...sub })
+  for (const h of out.get('proxcenter') ?? []) {
+    const ids = collect(h)
+    if (ids.length) blocks.push({ kind: kindOfNode(byId.get(h)), ids, w: sub(ids, 'TB').w })
   }
-  if (blocks.length === 0) return { nodes, edges }
+  const rest = nodes.map(n => n.id).filter(id => !taken.has(id))
+  if (rest.length) blocks.push({ kind: 'pve', ids: rest, w: sub(rest, 'TB').w })
+  if (blocks.length === 0) return { nodes, edges: float(edges) }
 
+  // 하이퍼바이저 순서대로 늘어놓고, 길이(가로 폭)를 오른쪽 9 · 아래 16 · 왼쪽 9 · 위 16 비율로 나눔 (시계 방향)
   const order: (IpMacKind | 'pbs')[] = [...KIND_ORDER, 'pbs']
-  const area = blocks.reduce((s, b) => s + (b.w + GAP_X) * (b.h + GAP_Y), 0)
-  const targetW = Math.max(...blocks.map(b => b.w), Math.sqrt(area * (16 / 9)))
+  blocks.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
+  const sides: Side[] = ['right', 'bottom', 'left', 'top']
+  const cap = [9, 16, 9, 16]
+  const total = blocks.reduce((s, b) => s + b.w, 0)
+  const bySide: Record<Side, Block[]> = { right: [], bottom: [], left: [], top: [] }
+  if (blocks.length <= 2) bySide.bottom = blocks
+  else {
+    let acc = 0
+    for (const b of blocks) {
+      const mid = (acc + b.w / 2) / total * 50
+      let i = 0
+      let edge = cap[0]
+      while (i < 3 && mid > edge) { i++; edge += cap[i] }
+      bySide[sides[i]].push(b)
+      acc += b.w
+    }
+  }
+
   const rootW = (root.data as any)?.width ?? 300
   const rootH = (root.data as any)?.height ?? 90
+  const placed: Node[] = [{ ...root, position: { x: -rootW / 2, y: -rootH / 2 } }]
+  const put = (lay: { nodes: Node[] }, dx: number, dy: number) => { for (const n of lay.nodes) placed.push({ ...n, position: { x: n.position.x + dx, y: n.position.y + dy } }) }
+  const lays = (side: Side) => bySide[side].map(b => sub(b.ids, RANKDIR[side]))
 
-  // 하이퍼바이저 줄마다 (제목 + 덩어리들을 targetW 안에서 줄 바꿈) 한 판으로 만든 뒤,
-  // 판들도 targetW 안에 옆으로 놓음 → 작은 줄(Hyper-V · Nutanix …)은 나란히, 큰 줄은 혼자
-  type Panel = { nodes: Node[]; w: number; h: number }
-  const panels: Panel[] = []
-  for (const kind of order) {
-    const list = blocks.filter(b => b.kind === kind)
-    if (list.length === 0) continue
-    const sec: SectionData = {
-      kind, label: kind === 'pbs' ? labels.pbs : KIND_LABEL[kind], count: list.length, width: 240, height: 34,
-    }
-    const pn: Node[] = [{ id: `moavi-section-${kind}`, type: 'moaviSection', position: { x: 0, y: 0 }, data: sec as any, selectable: false, draggable: false }]
-    let x = 0
-    let y = ROW_HEADER
-    let rowH = 0
-    let w = sec.width
-    for (const b of list) {
-      if (x > 0 && x + b.w > targetW) { x = 0; y += rowH + GAP_Y; rowH = 0 }
-      for (const n of b.nodes) pn.push({ ...n, position: { x: n.position.x + x, y: n.position.y + y } })
-      w = Math.max(w, x + b.w)
-      x += b.w + GAP_X
-      rowH = Math.max(rowH, b.h)
-    }
-    panels.push({ nodes: pn, w, h: y + rowH })
-  }
-  const placed: Node[] = []
-  let px = 0
-  let py = rootH + GAP_Y
-  let shelfH = 0
-  for (const p of panels) {
-    if (px > 0 && px + p.w > targetW) { px = 0; py += shelfH + GAP_Y; shelfH = 0 }
-    for (const n of p.nodes) placed.push({ ...n, position: { x: n.position.x + px, y: n.position.y + py } })
-    px += p.w + GAP_X * 2
-    shelfH = Math.max(shelfH, p.h)
-  }
-  const usedW = Math.max(...placed.map(n => n.position.x + ((n.data as any)?.width ?? 200)))
-  placed.unshift({ ...root, position: { x: Math.max(0, usedW / 2 - rootW / 2), y: 0 } })
-  return { nodes: placed, edges: edges.filter(e => e.source !== 'proxcenter') }
+  // 아래 · 위 줄 (가운데 맞춤, 오른쪽에서 이어지게: 아래는 오른쪽→왼쪽, 위는 왼쪽→오른쪽)
+  const bottom = lays('bottom').reverse()
+  const top = lays('top')
+  const rowW = (l: { w: number }[]) => l.reduce((s, x) => s + x.w, 0) + Math.max(0, l.length - 1) * GAP_X
+  const half = Math.max(rowW(bottom), rowW(top), rootW) / 2
+  let x = -rowW(bottom) / 2
+  for (const l of bottom) { put(l, x, rootH / 2 + HUB_GAP); x += l.w + GAP_X }
+  x = -rowW(top) / 2
+  for (const l of top) { put(l, x, -rootH / 2 - HUB_GAP - l.h); x += l.w + GAP_X }
+  // 오른쪽 · 왼쪽 기둥 (줄 바깥, 세로 가운데 맞춤: 오른쪽은 위→아래, 왼쪽은 아래→위)
+  const colH = (l: { h: number }[]) => l.reduce((s, c) => s + c.h, 0) + Math.max(0, l.length - 1) * GAP_Y
+  const right = lays('right')
+  const left = lays('left').reverse()
+  let y = -colH(right) / 2
+  for (const l of right) { put(l, half + HUB_GAP, y); y += l.h + GAP_Y }
+  y = -colH(left) / 2
+  for (const l of left) { put(l, -half - HUB_GAP - l.w, y); y += l.h + GAP_Y }
+
+  return { nodes: placed, edges: float(edges) }
 }
 
 export type PbsLink = { pveId: string; pbsId: string | null }
@@ -258,10 +264,10 @@ export function moaviCompactTopology(
   nodes: Node[], edges: Edge[],
   f: { viewMode?: string; groupByVlan?: boolean; groupByTag?: boolean; connectionId?: string },
   links: PbsLink[] | null,
-  labels?: { pbs: string },
+  _labels?: { pbs: string },
 ) {
   const withPbs = attachPbs(nodes, edges, links, f)
   if (withPbs.nodes.length === 0) return withPbs
   const folded = f.viewMode === 'network' || f.groupByVlan || f.groupByTag ? withPbs : foldVmsIntoHosts(withPbs.nodes, withPbs.edges)
-  return packTopology(folded.nodes, folded.edges, labels)
+  return hubTopology(folded.nodes, folded.edges)
 }

@@ -85,7 +85,7 @@ export default function TopologyPage() {
   const { nodes, edges } = useMemo(() => {
     const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')
     const g = r.added ? r : { nodes: pveNodes, edges: pveEdges }
-    // 연결마다 한 덩어리, 하이퍼바이저별 줄에 여러 줄로 (VM 은 호스트 상자 안 목록) → 한 화면 · PNG 한 장
+    // MOAVI 를 가운데, 연결 덩어리를 사방에 (VM 은 호스트 상자 안 목록) → 한 화면 · PNG 한 장
     return g.nodes.length ? moaviCompactTopology(g.nodes, g.edges, filters, moaviPbs, { pbs: moaviEn ? 'PBS not used by any Proxmox cluster' : 'Proxmox 클러스터가 쓰지 않는 PBS' }) : g
   }, [pveNodes, pveEdges, moaviHv, moaviPbs, filters, moaviEn])
 
