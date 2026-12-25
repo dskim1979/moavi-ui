@@ -9,6 +9,7 @@ import { Box, Typography, LinearProgress } from '@mui/material'
 import type { ClusterNodeData } from '../../types'
 import { getStatusColor, getStatusBorderColor } from '../../lib/topologyColors'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시
+import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: Proxmox 로고
 
 function ClusterNodeComponent({ data }: NodeProps) {
   const d = data as unknown as ClusterNodeData
@@ -37,7 +38,7 @@ function ClusterNodeComponent({ data }: NodeProps) {
       <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <i className='ri-stack-line' style={{ fontSize: 18, lineHeight: 1, flexShrink: 0, color: 'var(--mui-palette-primary-main)' }} />
+        <MoaviKindLogo kind='pve' size={18} />
         <Typography variant='body2' fontWeight={700} noWrap sx={{ flex: 1 }}>
           {d.label}
         </Typography>

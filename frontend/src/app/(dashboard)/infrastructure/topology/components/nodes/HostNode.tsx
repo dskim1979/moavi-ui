@@ -9,6 +9,7 @@ import { Box, Typography, LinearProgress } from '@mui/material'
 import type { HostNodeData } from '../../types'
 import { getStatusColor, getStatusBorderColor, getResourceStatus } from '../../lib/topologyColors'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시
+import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: Proxmox 로고
 
 function HostNodeComponent({ data }: NodeProps) {
   const d = data as unknown as HostNodeData
@@ -39,7 +40,7 @@ function HostNodeComponent({ data }: NodeProps) {
       <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <i className='ri-server-line' style={{ fontSize: 15, lineHeight: 1, flexShrink: 0, color: 'var(--mui-palette-primary-main)' }} />
+        <MoaviKindLogo kind='pve' size={15} />
         <Box
           sx={{
             width: 8,

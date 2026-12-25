@@ -125,13 +125,14 @@ describe('inventoryHref · CSV', () => {
     expect(inventoryHref({ vmid: '100', connId: 'c1', node: 'pve1', type: 'lxc' })).toBe('/infrastructure/inventory?vmid=100&connId=c1&node=pve1&type=lxc')
   })
 
-  it('주소 하나에 한 줄 (노드 주소 포함), BOM, 수식 막기', () => {
+  it('대상 하나에 한 줄, 주소는 열로 나누고 여러 개는 칸 안 줄 바꿈, BOM, 수식 막기', () => {
     const d = buildIpMac(fromHv(hv), fromProxmox({ clusters: [] }, [g({ node: 'x', name: '=cmd', macs: ['BC:24:11:00:00:01'], ips: ['10.0.0.6'], staleIps: ['10.0.0.6'] })]))
     const csv = ipMacCsv(groupIpMac(d))
-    expect(csv.startsWith('\ufeff하이퍼바이저,연결,노드,대상')).toBe(true)
-    expect(csv).toContain('VMware,vCenter,esxi1,노드,esxi1,,online,IP,192.168.0.21,Management Network,현재,')
-    expect(csv).toContain('VMware,vCenter,esxi1,VM,app,,running,MAC,00:50:56:BB:00:01,VM Network,,')
+    expect(csv.startsWith('\ufeff하이퍼바이저,연결,노드,구분,이름,VMID,상태,CPU %,메모리 %,MAC 주소,IP 주소,마지막 확인 IP,네트워크,겹친 주소\r\n')).toBe(true)
+    expect(csv).toContain('VMware,vCenter,esxi1,노드,esxi1,,온라인,10,50,"00:50:56:AA:00:01\n3C:EC:EF:00:00:01",192.168.0.21,,Management Network,')
+    expect(csv).toContain('VMware,vCenter,esxi1,VM,app,,실행 중,5,20,00:50:56:BB:00:01,192.168.0.11,,VM Network,')
     expect(csv).toContain("'=cmd")
-    expect(csv).toContain('IP,10.0.0.6,,마지막 확인,')
+    expect(csv).toContain(',,10.0.0.6,,')
+    expect(csv).toContain('\r\n\r\n') // 노드 사이 빈 줄
   })
 })
