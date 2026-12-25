@@ -5707,7 +5707,7 @@ n7(_TOPO + "page.tsx", [
      "  const { nodes, edges } = useMemo(() => {\n"
      "    const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')\n"
      "    const g = r.added ? r : { nodes: pveNodes, edges: pveEdges }\n"
-     "    // 연결마다 한 덩어리, 하이퍼바이저별 줄에 여러 줄로 (VM 은 호스트 상자 안 목록) → 한 화면 · PNG 한 장\n"
+     "    // MOAVI 를 가운데, 연결 덩어리를 사방에 (VM 은 호스트 상자 안 목록) → 한 화면 · PNG 한 장\n"
      "    return g.nodes.length ? moaviCompactTopology(g.nodes, g.edges, filters, moaviPbs, { pbs: moaviEn ? 'PBS not used by any Proxmox cluster' : 'Proxmox 클러스터가 쓰지 않는 PBS' }) : g\n"
      "  }, [pveNodes, pveEdges, moaviHv, moaviPbs, filters, moaviEn])\n\n"
      "  // MOAVI: 호스트 상자 안 VM 줄을 누르면 그 VM 의 상세 창\n"
@@ -5728,9 +5728,10 @@ n7(_TOPO + "page.tsx", [
 ])
 n7(_TOPO + "components/TopologyCanvas.tsx", [
     ("import type { SelectedNodeInfo } from '../types'\n",
-     "import type { SelectedNodeInfo } from '../types'\nimport { MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자\n",
-     "import { MOAVI_HV_NODE_TYPES }"),
+     "import type { SelectedNodeInfo } from '../types'\nimport { MOAVI_EDGE_TYPES, MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자\n",
+     "import { MOAVI_EDGE_TYPES, MOAVI_HV_NODE_TYPES }"),
     ("const nodeTypes = {\n", "const nodeTypes = {\n  ...MOAVI_HV_NODE_TYPES, // MOAVI\n", "...MOAVI_HV_NODE_TYPES, // MOAVI"),
+    ("      nodeTypes={nodeTypes}\n", "      nodeTypes={nodeTypes}\n      edgeTypes={MOAVI_EDGE_TYPES}\n", "edgeTypes={MOAVI_EDGE_TYPES}"),
     ("      const nodeType = node.type as string\n",
      "      const nodeType = node.type as string\n\n"
      "      if (nodeType.startsWith('moavi')) { // MOAVI: MOAVI 상자 (호스트 상자는 원래 상자 정보로 상세 창)\n"

@@ -7,7 +7,7 @@
 
 import { memo } from 'react'
 
-import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { BaseEdge, Handle, Position, getStraightPath, useInternalNode, type EdgeProps, type NodeProps } from '@xyflow/react'
 import { useLocale } from 'next-intl'
 import { Box, LinearProgress, Tooltip, Typography } from '@mui/material'
 
@@ -252,3 +252,33 @@ export function MoaviKindLogo({ kind, size = 16 }: { kind: string; size?: number
       sx={{ width: size, height: size, flexShrink: 0, objectFit: 'contain', mr: 0.75, verticalAlign: 'middle' }} />
   )
 }
+
+/** 상자 가장자리끼리 곧은 선 — MOAVI 를 가운데 두고 사방으로 놓아도 선이 상자를 가로지르지 않음 */
+type Box4 = { x: number; y: number; w: number; h: number }
+function centerOf(n: ReturnType<typeof useInternalNode>): Box4 | null {
+  if (!n) return null
+  const w = n.measured?.width ?? (n.data as any)?.width ?? 0
+  const h = n.measured?.height ?? (n.data as any)?.height ?? 0
+  return { x: n.internals.positionAbsolute.x + w / 2, y: n.internals.positionAbsolute.y + h / 2, w, h }
+}
+/** a 의 가운데에서 b 쪽으로 그은 선이 a 의 테두리와 만나는 점 */
+export function borderPoint(a: Box4, b: { x: number; y: number }): { x: number; y: number } {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  if (dx === 0 && dy === 0) return { x: a.x, y: a.y }
+  const sx = dx === 0 ? Infinity : a.w / 2 / Math.abs(dx)
+  const sy = dy === 0 ? Infinity : a.h / 2 / Math.abs(dy)
+  const k = Math.min(sx, sy)
+  return { x: a.x + dx * k, y: a.y + dy * k }
+}
+function FloatEdge({ id, source, target, style, markerEnd }: EdgeProps) {
+  const s = centerOf(useInternalNode(source))
+  const t = centerOf(useInternalNode(target))
+  if (!s || !t) return null
+  const p = borderPoint(s, t)
+  const q = borderPoint(t, s)
+  const [path] = getStraightPath({ sourceX: p.x, sourceY: p.y, targetX: q.x, targetY: q.y })
+  return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} />
+}
+
+export const MOAVI_EDGE_TYPES = { moaviFloat: FloatEdge }
