@@ -44,7 +44,7 @@
 | 영역 | 내용 |
 |---|---|
 | 한국어 | 한국어 기본 화면, 번역 다듬기, 한국어 경보·메일 |
-| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 같은 인벤토리에서 — 호스트·VM 사용량, 전원·스냅샷, vCenter 경보, 이관·복제 현황 |
+| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 같은 인벤토리에서 — 호스트·VM 사용량, 전원·스냅샷, vCenter 경보, vCenter 안 호스트 이동(vMotion), 이관·복제 현황 |
 | GPU | vGPU 호스트 준비(점검·자동 설정) |
 | 스토리지·백업 | SAN 공유 스토리지 마법사, 노드 디스크 수명·SMART 감시, 백업 콘솔 |
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인 |

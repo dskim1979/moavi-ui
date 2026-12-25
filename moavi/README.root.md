@@ -47,7 +47,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | 영역 | 내용 |
 |---|---|
 | 한국어 | 한국어 기본 화면, 번역 다듬기, 한국어 경보·메일 |
-| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 같은 인벤토리에서 — 호스트·VM 사용량, 전원·스냅샷, vCenter 경보, 이관·복제 현황 |
+| 다른 하이퍼바이저 | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 같은 인벤토리에서 — 호스트·VM 사용량, 전원·스냅샷, vCenter 경보, vCenter 안 호스트 이동(vMotion), 이관·복제 현황 |
 | GPU | vGPU 호스트 준비(점검·자동 설정) |
 | 스토리지·백업 | SAN 공유 스토리지 마법사, 노드 디스크 수명·SMART 감시, 백업 콘솔 |
 | 보안 | 보안 정책(비밀번호·세션 시간 제한·로그인 잠금), 접속 허용 IP, HTTPS 기본, 업데이트 서명 확인, **국가용 모드**(암호화되지 않은 통신·확인 안 한 인증서·약한 암호를 모두 막음) |
@@ -86,7 +86,7 @@ MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui
 | **Pure Storage 연동** | FlashArray·FlashBlade 용 Fusion MCP 를 **포함** — 화면에서 어레이 주소·API 토큰만 등록하면 접속 확인 후 자동으로 켜짐 (토큰 암호화 저장) |
 | **AI 정기 점검** | MCP 연동에 등록한 외부 시스템(벤더 무관)을 AI 가 정해진 주기로 조회만 해서 알림·용량·성능·상태 점검 → **운영 현황 보고서**와 종합 판정에 반영 |
 | **한국형 보고서** | 공공기관 보고 양식 — 운영 현황 보고, 자원 사용 현황 및 증설 검토, 가상서버 자원 현황(대장). 실시간 미리보기, **PDF·한글(HWPX)·워드·엑셀** 내려받기, 한국어·영문 |
-| **다른 하이퍼바이저 통합** | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 Proxmox VE 와 같은 인벤토리 트리에서 — 호스트·VM 사용량, 전원·스냅샷 관리, vCenter 경보를 MOAVI 알림으로 |
+| **다른 하이퍼바이저 통합** | VMware vSphere·Hyper-V·Nutanix AHV·Citrix XenServer 를 Proxmox VE 와 같은 인벤토리 트리에서 — 호스트·VM 사용량, 전원·스냅샷 관리, vCenter 안에서 VM 을 다른 ESXi 호스트·데이터스토어로 옮기기(vMotion, 사전 검사 뒤 이동 — vCenter 7.0.3 에서 확인), vCenter 경보를 MOAVI 알림으로 |
 | 마이그레이션 | VMware·Hyper-V·Nutanix·Citrix XenServer → Proxmox VE 이관 (웜 마이그레이션 포함), **이관·복제 현황** 화면(진행 단계·확인 필요·최근 기록), 작업 센터에서 복제 따로 표시 |
 | **Proxmox 로 복제 · DR** | VMware·Citrix XenServer VM 은 그대로 운영하고 Proxmox 에 예비본을 예약 복제(매일·매주·N시간마다, 변경분만) — 장애 시 원본 없이 켜기, 그대로 이관으로 전환. 별도 백업·복제 솔루션 없이 DR·개발·테스트 환경 |
 | **사이트 복구 · DR 훈련** | 사이트 복구 > VMware → Proxmox DR — **복제 작업**(복제 정책: 예약·RPO 목표·메일, 복제 대상: VM 과 켜는 순서·간격, VM 별 진행률·속도·남은 시간), **테스트 VM**(복제는 계속, 새 MAC, 격리망·VLAN, IP·호스트 이름 바꾸기, 자동 삭제), **운영으로 전환**, **예약 DR 훈련**(매주·매월 → 부팅·게스트 에이전트 확인 → 보고서 → 정리), 그룹 복구. ZFS·LVM-thin·Ceph 는 저장소 스냅샷으로 즉시, thick·공유 LVM 은 전체 복사. 대시보드 '다른 하이퍼바이저 DR' 위젯 |

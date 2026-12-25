@@ -4921,7 +4921,7 @@ for lang, idx in (("ko.json", 2), ("en.json", 3)):
 
 # ==== MOAVI-STANDALONE-MIGRATE ====
 # 단독 서버의 VM·컨테이너도 트리 오른쪽 클릭 메뉴에 마이그레이션 (upstream 은 클러스터만). 창은 크로스 마이그레이션으로 바로 열림 — 상세 화면 단추와 같게
-patch(FE / (_INV + "components/TreeDialogs.tsx"), [
+patch(FE / "src/app/(dashboard)/infrastructure/inventory/components/TreeDialogs.tsx", [
     (r"(\n +)contextMenu\?\.isCluster && !tenantLoading && isFullClusterView \? \(",
      r"\1// MOAVI: 단독 서버도 다른 서버·클러스터로는 옮길 수 있어 메뉴를 보임\1!tenantLoading && isFullClusterView ? (",
      "// MOAVI: 단독 서버도 다른"),
@@ -5248,6 +5248,21 @@ n7("src/lib/auth/config.lockout.test.ts", [
 ])
 # ==== MOAVI-NATIONAL-7-END ====
 
+# ==== MOAVI-HOST-MOVE ====
+# VMware 호스트 이동(vMotion): 작업 센터의 이동 작업을 어느 화면에서나 따라가는 감시자를 화면 틀에 붙이고,
+# 보고서 감시자(ReportJobsWatcher)는 이 작업을 건드리지 않게 (같은 statusUrl 방식이라 보고서 알림이 뜨지 않도록)
+patch(FE / "src/app/(dashboard)/layout.jsx", [
+    (r"(import ReportJobsWatcher from '@/components/compliance/ReportJobsWatcher'\n)",
+     r"\1import MoaviHostMoveWatcher from '@/components/moavi/vmware/MoaviHostMoveWatcher' // MOAVI: VMware 호스트 이동\n",
+     "MoaviHostMoveWatcher from"),
+    (r"(\n(\s*)<ReportJobsWatcher />\n)", r"\1\2<MoaviHostMoveWatcher />\n", "<MoaviHostMoveWatcher />"),
+])
+patch(FE / "src/components/compliance/ReportJobsWatcher.tsx", [
+    (r"const running = tasks\.filter\(task => task\.status === 'running' && !!task\.statusUrl\)",
+     "const running = tasks.filter(task => task.status === 'running' && !!task.statusUrl && !task.id.startsWith('moavi-vmw-move-')) // MOAVI: 호스트 이동은 MoaviHostMoveWatcher 가",
+     "moavi-vmw-move-"),
+])
+# ==== MOAVI-HOST-MOVE-END ====
 # ==== MOAVI-NATIONAL-MODE ====
 # 국가용 모드 (2026-12-21) — 기본 꺼짐. 켜면 평문·확인 안 한 인증서·약한 암호를 보내기 직전에 막음 (overlay lib/moavi/national/mode.ts)
 n7("src/instrumentation-node.ts", [

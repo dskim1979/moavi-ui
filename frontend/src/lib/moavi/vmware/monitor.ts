@@ -157,7 +157,7 @@ export function toDatastore(o: RawObject): VmwDatastore {
 }
 
 /** 한 종류 개체 전부 (ContainerView 로 훑고 바로 닫음) */
-async function listAll(session: SoapSession, type: string, paths: string[]): Promise<RawObject[]> {
+export async function listAll(session: SoapSession, type: string, paths: string[]): Promise<RawObject[]> {
   const send = (body: string) => soapRequest(session.baseUrl, body, session.cookie, session.insecureTLS)
   const view = await send(ENV(`<urn:CreateContainerView><urn:_this type="ViewManager">ViewManager</urn:_this><urn:container type="Folder">${session.rootFolder}</urn:container><urn:type>${type}</urn:type><urn:recursive>true</urn:recursive></urn:CreateContainerView>`))
   const ref = /<returnval type="ContainerView">([^<]+)<\/returnval>/.exec(view.text)?.[1]
