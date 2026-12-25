@@ -4,6 +4,7 @@
 //   ※ Proxmox API 는 노드 MAC 을 주지 않음 → 노드는 IP 만
 //  다른 하이퍼바이저: /api/v1/moavi/ipmac (VMware · Hyper-V · Nutanix · Citrix XenServer, 카드마다 MAC·IP·네트워크)
 //  겹침: 서로 다른 VM·노드가 같은 MAC / 같은 IP 를 쓰는 경우. 템플릿은 켜지지 않으므로 뺌
+//   vCenter 와 ESXi 를 둘 다 등록해 같은 VMware 호스트·VM 이 두 번 보이는 것은 겹침이 아님 (markOverlaps)
 //   VM 안의 가상 브리지 기본 주소(도커 172.17.0.1 등)는 VM 마다 같아서 겹침으로 세지 않음
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/ipmac/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -242,10 +243,18 @@ export function markOverlaps(data: IpMacData): IpMacData {
     if (!m.has(k)) m.set(k, new Set())
     m.get(k)!.add(who)
   }
+  // vCenter 와 그 아래 ESXi 를 둘 다 연결로 등록하면 같은 호스트·VM 이 두 번 나옴 → 같은 것으로 셈
+  //  VMware 호스트: 같은 이름 / VMware VM: 같은 ESXi 호스트 이름 + 같은 VM 이름 (MAC·IP 가 같을 때만 겹침에서 빠짐)
+  const hostName = new Map(data.hosts.map(h => [h.key, h.name.toLowerCase()]))
+  const who = (o: IpMacHost | IpMacVm) => {
+    if (o.kind !== 'vmware') return o.key
+    if ('hostKey' in o) return `vmware-vm|${hostName.get(o.hostKey) ?? o.hostKey}|${o.name.toLowerCase()}`
+    return `vmware-host|${o.name.toLowerCase()}`
+  }
   const owners = [...data.hosts, ...data.vms.filter(v => !v.template)]
   for (const o of owners) {
-    for (const mac of o.macs) add(byMac, macKey(mac), o.key)
-    for (const ip of [...o.ips, ...('staleIps' in o ? o.staleIps : [])]) if (!INNER_BRIDGE_IPS.has(ip)) add(byIp, ip.toLowerCase(), o.key)
+    for (const mac of o.macs) add(byMac, macKey(mac), who(o))
+    for (const ip of [...o.ips, ...('staleIps' in o ? o.staleIps : [])]) if (!INNER_BRIDGE_IPS.has(ip)) add(byIp, ip.toLowerCase(), who(o))
   }
   for (const o of owners) {
     o.dupMacs = o.macs.filter(mac => (byMac.get(macKey(mac))?.size ?? 0) > 1)

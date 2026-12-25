@@ -136,3 +136,20 @@ describe('inventoryHref · CSV', () => {
     expect(csv).toContain('\r\n\r\n') // 노드 사이 빈 줄
   })
 })
+
+describe('vCenter 와 ESXi 를 둘 다 등록한 경우', () => {
+  it('같은 VMware 호스트·VM 이 두 연결에서 보여도 겹침 아님, 다른 VM 이 같은 MAC 을 쓰면 여전히 겹침', () => {
+    const direct: IpMacHvConn = { ...hv[0], id: 'e1', name: 'ESXi 직접' }
+    const other: IpMacHvConn = {
+      ...hv[0], id: 'v2', name: 'vCenter2',
+      hosts: [{ ...hv[0].hosts[0], id: 'host-9', name: 'esxi9', nics: [] }],
+      vms: [{ ...hv[0].vms[0], id: 'vm-90', name: 'copy', hostId: 'host-9' }],
+    }
+    const d = buildIpMac(fromHv([hv[0], direct]))
+    expect(d.hosts.every(h => h.dupMacs.length === 0 && h.dupIps.length === 0)).toBe(true)
+    expect(d.vms.every(v => v.dupMacs.length === 0 && v.dupIps.length === 0)).toBe(true)
+    expect(summarize(d).dupMacs).toBe(0)
+    const d2 = buildIpMac(fromHv([hv[0], other]))
+    expect(d2.vms.find(v => v.name === 'copy')!.dupMacs.map(macKey)).toEqual([macKey('00:50:56:bb:00:01')])
+  })
+})
