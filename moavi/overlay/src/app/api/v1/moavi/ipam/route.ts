@@ -7,6 +7,7 @@
 //   PUT    ?type=ip&id=          용도·MAC·메모 고치기, VM 할당(vm) / 할당 풀기(vm: null)
 //   DELETE ?type=ip&id=          해제
 //  권한: 보기 = 연결 조회(IP·MAC 관리 표와 같음), 고치기 = 네트워크(VNet) 편집. provider 테넌트에서만
+//  판: Standard 이상 (vmware_migration — 다른 하이퍼바이저 기능의 Standard 기준). Community 는 보기·고치기 모두 403
 //  하이퍼바이저·VM 설정은 바꾸지 않음 (MOAVI 안의 관리 대장). 고칠 때마다 감사 기록
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/app/api/v1/moavi/ipam/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -14,6 +15,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth/config'
+import { hasServerFeature } from '@/lib/auth/requireEnterprise'
+import { Features } from '@/lib/license/features'
 import { audit } from '@/lib/audit'
 import { withAudit } from '@/lib/audit/withAudit'
 import { checkPermission, PERMISSIONS } from '@/lib/rbac'
@@ -41,8 +44,14 @@ async function tenantGuard(req: Request) {
   return null
 }
 
+async function licenseGuard(req: Request) {
+  if (await hasServerFeature(Features.VMWARE_MIGRATION).catch(() => false)) return null
+  const t = pick(requestIsEnglish(req))
+  return NextResponse.json({ error: t('IP 예약·할당은 Standard 이상 라이선스에서 쓸 수 있습니다', 'IP reservations need a Standard license or higher'), feature: Features.VMWARE_MIGRATION, licensed: false }, { status: 403 })
+}
+
 async function manageGuard(req: Request) {
-  return (await checkPermission(PERMISSIONS.SDN_VNET_EDIT)) || (await tenantGuard(req))
+  return (await checkPermission(PERMISSIONS.SDN_VNET_EDIT)) || (await licenseGuard(req)) || (await tenantGuard(req))
 }
 
 const bad = (e: any, req: Request) => NextResponse.json({ error: errText(e, requestIsEnglish(req)) }, { status: 400 })
@@ -50,10 +59,11 @@ const bad = (e: any, req: Request) => NextResponse.json({ error: errText(e, requ
 export async function GET(req: NextRequest) {
   const denied = await checkPermission(PERMISSIONS.CONNECTION_VIEW)
   if (denied) return denied
-  if ((await getCurrentTenantId()) !== IPAM_TENANT) return NextResponse.json({ subnets: [], entries: [], canManage: false, available: false })
+  if (!(await hasServerFeature(Features.VMWARE_MIGRATION).catch(() => false))) return NextResponse.json({ subnets: [], entries: [], canManage: false, available: true, licensed: false })
+  if ((await getCurrentTenantId()) !== IPAM_TENANT) return NextResponse.json({ subnets: [], entries: [], canManage: false, available: false, licensed: true })
   const canManage = !(await checkPermission(PERMISSIONS.SDN_VNET_EDIT))
   const st = await readIpam()
-  return NextResponse.json({ ...st, canManage, available: true })
+  return NextResponse.json({ ...st, canManage, available: true, licensed: true })
 }
 
 async function handlePost(req: NextRequest) {

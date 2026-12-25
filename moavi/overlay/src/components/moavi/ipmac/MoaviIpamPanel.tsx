@@ -3,7 +3,7 @@
 // MOAVI IP 관리 — 서브넷 등록, IP 예약·할당·해제 (네트워크 구성 › IP·MAC 관리 › 서브넷·예약)
 //  MOAVI 안의 관리 대장 — 하이퍼바이저·VM 설정은 바꾸지 않음. 실제로 쓰이는 주소(IP·MAC 관리 표와 같은 자료)와 견줘
 //  등록 안 된 주소 · 여럿이 같이 쓰는 주소 · 예약과 다른 곳이 쓰는 주소를 표시
-//  고치기는 네트워크(VNet) 편집 권한. 모든 변경은 감사 로그
+//  고치기는 네트워크(VNet) 편집 권한. 모든 변경은 감사 로그. Standard 이상 (Community 는 안내만, API 도 403)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ipmac/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
@@ -14,6 +14,7 @@ import {
 } from '@mui/material'
 
 import { useConfirm } from '@/components/common/useConfirm'
+import { Features, useLicense } from '@/contexts/LicenseContext'
 import { ipamCsv, subnetView, seenFrom, type IpamEntry, type IpamRow, type IpamSubnet, type IpamSubnetView, type IpamVmRef } from '@/lib/moavi/ipam/usage'
 import { KIND_LABEL, type IpMacData, type IpMacVm } from '@/lib/moavi/ipmac/rows'
 
@@ -22,6 +23,7 @@ const TXT = {
     intro: 'MOAVI 안의 IP 관리 대장입니다. 서브넷을 등록하고 IP 를 예약·할당하면, 지금 실제로 쓰이는 주소와 견줘 겹침과 등록 안 된 주소를 보여 줍니다. 하이퍼바이저나 VM 설정은 바꾸지 않습니다.',
     readOnly: '보기만 할 수 있습니다. 서브넷 등록과 IP 예약·할당·해제는 네트워크(VNet) 편집 권한이 필요합니다.',
     notHere: 'IP 관리는 기본(provider) 테넌트에서만 쓸 수 있습니다.',
+    needStandard: '서브넷·예약(IP 예약·할당)은 Standard 이상 라이선스에서 사용할 수 있습니다. 주소 목록은 지금처럼 볼 수 있습니다.',
     addSubnet: '서브넷 추가', editSubnet: '서브넷 고치기', reserve: 'IP 예약', csv: 'CSV 내려받기', refresh: '새로 고침',
     empty: '등록한 서브넷이 없습니다. 서브넷을 추가하면 그 안의 주소 사용 현황이 보입니다.',
     colName: '이름', colCidr: '서브넷', colGw: '게이트웨이', colVlan: 'VLAN', colUse: '사용', colReserved: '예약', colAssigned: '할당',
@@ -49,6 +51,7 @@ const TXT = {
     intro: 'MOAVI keeps this IP register. Register subnets and reserve or assign IPs, and MOAVI compares them with the addresses in use to show overlaps and unregistered addresses. Hypervisor and VM settings are not changed.',
     readOnly: 'Read only. Registering subnets and reserving, assigning or releasing IPs needs the network (VNet) edit permission.',
     notHere: 'IP management is only available in the default (provider) tenant.',
+    needStandard: 'Subnets and IP reservations need a Standard license or higher. The address list stays available.',
     addSubnet: 'Add subnet', editSubnet: 'Edit subnet', reserve: 'Reserve IP', csv: 'Download CSV', refresh: 'Refresh',
     empty: 'No subnet registered. Add one to see how its addresses are used.',
     colName: 'Name', colCidr: 'Subnet', colGw: 'Gateway', colVlan: 'VLAN', colUse: 'Used', colReserved: 'Reserved', colAssigned: 'Assigned',
@@ -76,7 +79,7 @@ const TXT = {
 
 const MONO = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '0.8rem' }
 
-type IpamPayload = { subnets: IpamSubnet[]; entries: IpamEntry[]; canManage: boolean; available: boolean }
+type IpamPayload = { subnets: IpamSubnet[]; entries: IpamEntry[]; canManage: boolean; available: boolean; licensed?: boolean }
 type SubnetForm = { id?: string; name: string; cidr: string; gateway: string; vlan: string; note: string }
 type IpForm = { id?: string; subnetId: string; ip: string; label: string; mac: string; vm: IpMacVm | null; note: string }
 
@@ -85,6 +88,8 @@ const vmRefOf = (v: IpMacVm | null): IpamVmRef | null => (v ? { key: v.key, name
 export default function MoaviIpamPanel({ data, en, onPick }: { data: IpMacData; en: boolean; onPick: (q: string) => void }) {
   const T = en ? TXT.en : TXT.ko
   const { confirm, confirmDialog } = useConfirm()
+  const { hasFeature, loading: licLoading } = useLicense()
+  const licensed = licLoading || hasFeature(Features.VMWARE_MIGRATION)
   const [st, setSt] = useState<IpamPayload | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -105,7 +110,7 @@ export default function MoaviIpamPanel({ data, en, onPick }: { data: IpMacData; 
     }
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { if (licensed) load() }, [load, licensed])
 
   const seen = useMemo(() => seenFrom(data), [data])
   const views = useMemo(() => (st?.subnets ?? []).map(s => subnetView(s, st!.entries, seen)), [st, seen])
@@ -194,6 +199,7 @@ export default function MoaviIpamPanel({ data, en, onPick }: { data: IpMacData; 
     return next
   })
 
+  if (!licensed || st?.licensed === false) return <Alert severity='info' icon={<i className='ri-lock-line' />}>{T.needStandard}</Alert>
   if (!st && !error) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} /></Box>
   if (st && !st.available) return <Alert severity='info'>{T.notHere}</Alert>
 
