@@ -24,9 +24,10 @@ import MoaviTopologyTabs, { type MoaviTopoView } from '@/components/moavi/ipmac/
 import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리
 import { useMemo } from 'react' // MOAVI
 import { useLocale } from 'next-intl' // MOAVI
-import { layoutGraph } from './lib/layoutGraph' // MOAVI
+import { moaviCompactTopology } from '@/lib/moavi/ipmac/compactTopo' // MOAVI: 한 화면에 들어오게 배치
+import { MOAVI_TOPO_SELECT } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI
 import { HV_NODE_TYPES, withHvTopology } from '@/lib/moavi/ipmac/topoHv' // MOAVI: 다른 하이퍼바이저
-import { useMoaviHvTopo } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI
+import { useMoaviHvTopo, useMoaviPbsLinks } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI
 import MoaviHvTopoSidebar from '@/components/moavi/ipmac/MoaviHvTopoSidebar' // MOAVI
 
 export default function TopologyPage() {
@@ -60,6 +61,7 @@ export default function TopologyPage() {
   const [moaviView, setMoaviView] = useState<MoaviTopoView>('infra')
   const onMoaviView = useCallback((v: MoaviTopoView) => {
     setMoaviView(v)
+    setSelectedNode(null) // 탭을 바꾸면 상세 창 닫기
     if (v !== 'ipam') setFilters(f => (f.viewMode === v ? f : { ...f, viewMode: v, groupByVlan: false, groupByTag: false }))
   }, [])
 
@@ -79,10 +81,20 @@ export default function TopologyPage() {
   // MOAVI: 다른 하이퍼바이저(VMware · Hyper-V · Nutanix · Citrix XenServer)를 같은 그림에 더하고 전체를 다시 배치
   const moaviEn = useLocale() === 'en'
   const moaviHv = useMoaviHvTopo(moaviView !== 'ipam')
+  const moaviPbs = useMoaviPbsLinks(moaviView !== 'ipam') // PBS 는 그 PBS 를 쓰는 Proxmox 클러스터 아래로
   const { nodes, edges } = useMemo(() => {
     const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')
-    return r.added ? layoutGraph(r.nodes, r.edges) : { nodes: pveNodes, edges: pveEdges }
-  }, [pveNodes, pveEdges, moaviHv, filters, moaviEn])
+    const g = r.added ? r : { nodes: pveNodes, edges: pveEdges }
+    // 연결마다 한 덩어리, 하이퍼바이저별 줄에 여러 줄로 (VM 은 호스트 상자 안 목록) → 한 화면 · PNG 한 장
+    return g.nodes.length ? moaviCompactTopology(g.nodes, g.edges, filters, moaviPbs, { pbs: moaviEn ? 'PBS not used by any Proxmox cluster' : 'Proxmox 클러스터가 쓰지 않는 PBS' }) : g
+  }, [pveNodes, pveEdges, moaviHv, moaviPbs, filters, moaviEn])
+
+  // MOAVI: 호스트 상자 안 VM 줄을 누르면 그 VM 의 상세 창
+  useEffect(() => {
+    const on = (e: Event) => setSelectedNode((e as CustomEvent).detail as SelectedNodeInfo)
+    window.addEventListener(MOAVI_TOPO_SELECT, on)
+    return () => window.removeEventListener(MOAVI_TOPO_SELECT, on)
+  }, [])
 
   // Page title
   useEffect(() => {

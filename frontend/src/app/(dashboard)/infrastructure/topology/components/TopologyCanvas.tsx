@@ -65,8 +65,10 @@ export default function TopologyCanvas({ nodes, edges, isLoading, onNodeSelect }
     (_event, node) => {
       const nodeType = node.type as string
 
-      if (nodeType.startsWith('moaviHv')) { // MOAVI: 다른 하이퍼바이저 상자
-        onNodeSelect({ type: nodeType, data: node.data } as any)
+      if (nodeType.startsWith('moavi')) { // MOAVI: MOAVI 상자 (호스트 상자는 원래 상자 정보로 상세 창)
+        const sel = (node.data as any)?.moaviSel
+        if (sel) onNodeSelect(sel)
+        else if (nodeType.startsWith('moaviHv')) onNodeSelect({ type: nodeType, data: node.data } as any)
 
         return
       }

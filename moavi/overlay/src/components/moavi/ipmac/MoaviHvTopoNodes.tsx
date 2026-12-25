@@ -12,6 +12,8 @@ import { useLocale } from 'next-intl'
 import { Box, LinearProgress, Tooltip, Typography } from '@mui/material'
 
 import { kindOf, KIND_COLOR, KIND_LABEL, KIND_LOGO, type IpMacKind } from '@/lib/moavi/ipmac/kinds'
+import type { HostBoxData, SectionData } from '@/lib/moavi/ipmac/compactTopo'
+import MoaviHwBadge from '@/components/moavi/MoaviHwBadge'
 import type {
   HvConnNodeData, HvHealth, HvHostNodeData, HvNetNodeData, HvSummaryNodeData, HvVmNodeData, HvVmStatus,
 } from '@/lib/moavi/ipmac/topoHv'
@@ -173,7 +175,68 @@ function NetNode({ data }: NodeProps) {
   )
 }
 
+
+/** VM 줄을 누르면 그 VM 의 상세 창 — 페이지가 이 이벤트를 받아 상세 창을 엶 (상자 누름과 따로) */
+export const MOAVI_TOPO_SELECT = 'moavi-topo-select'
+
+const VM_STATUS_COLOR: Record<string, string> = { running: '#4caf50', stopped: '#9e9e9e', paused: '#ff9800' }
+
+function HostBoxNode({ data }: NodeProps) {
+  const d = data as unknown as HostBoxData
+  const en = useLocale() === 'en'
+  const color = HEALTH_COLOR[(d.health as HvHealth)] ?? '#9e9e9e'
+  return (
+    <Box sx={{ ...box(d.kind, d.width, d.height, color), justifyContent: 'flex-start', gap: 0.4 }}>
+      <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Logo kind={d.kind} size={15} />
+        <Dot color={color} />
+        <Typography variant='body2' fontWeight={600} noWrap sx={{ flex: 1, fontSize: '0.78rem' }}>{d.label}</Typography>
+        {d.kind === 'pve' && d.nodeName ? <MoaviHwBadge connId={d.connId} node={d.nodeName} size={14} /> : null}
+        <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.62rem' }}>{d.vmCount} VMs</Typography>
+      </Box>
+      {d.sub ? <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.62rem', mt: -0.25 }}>{d.sub}</Typography> : null}
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ flex: 1 }}><Bar label='CPU' pct={d.cpuPct} color={color} /></Box>
+        <Box sx={{ flex: 1 }}><Bar label='RAM' pct={d.memPct} color='#9c27b0' /></Box>
+      </Box>
+      {d.vms.length > 0 && <Box sx={{ borderTop: '1px solid', borderColor: 'divider', mt: 0.25, pt: 0.25 }} />}
+      {d.vms.map((v, i) => (
+        <Box key={`${v.name}-${i}`}
+          onClick={e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent(MOAVI_TOPO_SELECT, { detail: v.sel })) }}
+          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: 17, borderRadius: 0.5, px: 0.25, '&:hover': { bgcolor: 'action.hover' } }}>
+          <Dot color={VM_STATUS_COLOR[v.status] ?? '#9e9e9e'} />
+          <Typography variant='caption' noWrap sx={{ flex: 1, fontSize: '0.68rem' }}>{v.name}</Typography>
+          <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.6rem', fontFamily: 'monospace', maxWidth: 96 }}>{v.extra}</Typography>
+        </Box>
+      ))}
+      {d.summary && (
+        <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem', borderTop: '1px solid', borderColor: 'divider', pt: 0.25 }}>
+          VM {d.summary.total} · <Box component='span' sx={{ color: '#4caf50' }}>{en ? 'running' : '실행'} {d.summary.running}</Box> · {en ? 'stopped' : '중지'} {d.summary.stopped}
+        </Typography>
+      )}
+      <Handle type='source' position={Position.Bottom} style={{ background: '#666' }} />
+    </Box>
+  )
+}
+
+function SectionNode({ data }: NodeProps) {
+  const d = data as unknown as SectionData
+  const en = useLocale() === 'en'
+  return (
+    <Box sx={{ width: d.width, height: d.height, display: 'flex', alignItems: 'center', gap: 1, px: 1, borderLeft: `4px solid ${d.kind === 'pbs' ? '#26a269' : KIND_COLOR[d.kind]}` }}>
+      {d.kind === 'pbs'
+        ? <i className='ri-archive-line' style={{ fontSize: 20, color: '#26a269' }} />
+        : <Box component='img' src={KIND_LOGO[d.kind]} alt={d.label} sx={{ width: 22, height: 22, objectFit: 'contain' }} />}
+      <Typography variant='subtitle1' fontWeight={700}>{d.label}</Typography>
+      <Typography variant='caption' color='text.secondary'>{en ? `${d.count}` : `${d.count}개`}</Typography>
+    </Box>
+  )
+}
+
 export const MOAVI_HV_NODE_TYPES = {
+  moaviHostBox: memo(HostBoxNode),
+  moaviSection: memo(SectionNode),
   moaviHvConn: memo(ConnNode),
   moaviHvHost: memo(HostNode),
   moaviHvVm: memo(VmNode),

@@ -196,6 +196,7 @@ export function buildHvNetwork(conns: IpMacHvConn[], f: HvTopoFilters, unknownLa
 /**
  * 원래 그래프(Proxmox)에 다른 하이퍼바이저를 붙임 — 배치는 부르는 쪽이 전체를 다시 (layoutGraph)
  *  MOAVI 맨 위 상자가 없으면(Proxmox 연결이 없거나 걸러짐) 새로 만들고, 있으면 수를 더함
+ *  added: 그림이 바뀌었는지 (부르는 쪽이 다시 배치할지)
  */
 export function withHvTopology(
   base: { nodes: Node[]; edges: Edge[] },
