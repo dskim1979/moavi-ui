@@ -168,25 +168,39 @@ export function packTopology(nodes: Node[], edges: Edge[], labels: { pbs: string
   const rootW = (root.data as any)?.width ?? 300
   const rootH = (root.data as any)?.height ?? 90
 
-  const placed: Node[] = []
-  let y = rootH + GAP_Y
+  // 하이퍼바이저 줄마다 (제목 + 덩어리들을 targetW 안에서 줄 바꿈) 한 판으로 만든 뒤,
+  // 판들도 targetW 안에 옆으로 놓음 → 작은 줄(Hyper-V · Nutanix …)은 나란히, 큰 줄은 혼자
+  type Panel = { nodes: Node[]; w: number; h: number }
+  const panels: Panel[] = []
   for (const kind of order) {
     const list = blocks.filter(b => b.kind === kind)
     if (list.length === 0) continue
     const sec: SectionData = {
-      kind, label: kind === 'pbs' ? labels.pbs : KIND_LABEL[kind], count: list.length, width: 360, height: 34,
+      kind, label: kind === 'pbs' ? labels.pbs : KIND_LABEL[kind], count: list.length, width: 240, height: 34,
     }
-    placed.push({ id: `moavi-section-${kind}`, type: 'moaviSection', position: { x: 0, y }, data: sec as any, selectable: false, draggable: false })
-    y += ROW_HEADER
+    const pn: Node[] = [{ id: `moavi-section-${kind}`, type: 'moaviSection', position: { x: 0, y: 0 }, data: sec as any, selectable: false, draggable: false }]
     let x = 0
+    let y = ROW_HEADER
     let rowH = 0
+    let w = sec.width
     for (const b of list) {
       if (x > 0 && x + b.w > targetW) { x = 0; y += rowH + GAP_Y; rowH = 0 }
-      for (const n of b.nodes) placed.push({ ...n, position: { x: n.position.x + x, y: n.position.y + y } })
+      for (const n of b.nodes) pn.push({ ...n, position: { x: n.position.x + x, y: n.position.y + y } })
+      w = Math.max(w, x + b.w)
       x += b.w + GAP_X
       rowH = Math.max(rowH, b.h)
     }
-    y += rowH + GAP_Y
+    panels.push({ nodes: pn, w, h: y + rowH })
+  }
+  const placed: Node[] = []
+  let px = 0
+  let py = rootH + GAP_Y
+  let shelfH = 0
+  for (const p of panels) {
+    if (px > 0 && px + p.w > targetW) { px = 0; py += shelfH + GAP_Y; shelfH = 0 }
+    for (const n of p.nodes) placed.push({ ...n, position: { x: n.position.x + px, y: n.position.y + py } })
+    px += p.w + GAP_X * 2
+    shelfH = Math.max(shelfH, p.h)
   }
   const usedW = Math.max(...placed.map(n => n.position.x + ((n.data as any)?.width ?? 200)))
   placed.unshift({ ...root, position: { x: Math.max(0, usedW / 2 - rootW / 2), y: 0 } })
