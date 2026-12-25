@@ -67,8 +67,6 @@ describe('compactTopo', () => {
     expect(r.nodes[0].position.y).toBe(0)
     expect(r.nodes.filter(x => x.type === 'moaviSection').map(x => (x.data as any).kind)).toEqual(['pve', 'vmware', 'pbs'])
     expect(r.edges.some(x => x.source === 'proxcenter')).toBe(false)
-    const secs = r.nodes.filter(x => x.type === 'moaviSection').map(x => x.position.y)
-    expect([...secs].sort((a, b) => a - b)).toEqual(secs)
     const boxes = r.nodes.map(x => ({ id: x.id, x: x.position.x, y: x.position.y, w: (x.data as any).width ?? 200, h: (x.data as any).height ?? 80 }))
     for (const a of boxes) for (const b of boxes) {
       if (a.id >= b.id) continue
@@ -86,5 +84,17 @@ describe('compactTopo', () => {
     const ys = r.nodes.map(x => x.position.y + ((x.data as any).height ?? 80))
     expect(Math.max(...xs)).toBeLessThan(12 * 280)
     expect(Math.max(...xs) / Math.max(...ys)).toBeLessThan(4)
+  })
+
+  it('작은 하이퍼바이저 줄은 나란히 (세로로 길게 쌓지 않음)', () => {
+    const nodes: Node[] = [n('proxcenter', 'proxcenter', { width: 300, height: 90 })]
+    const edges: Edge[] = []
+    for (let i = 0; i < 8; i++) { nodes.push(n(`cluster-${i}`, 'cluster', { width: 220, height: 115 })); edges.push(e('proxcenter', `cluster-${i}`)) }
+    for (const k of ['hyperv', 'nutanix', 'xcpng']) { nodes.push(n(`hvconn-${k}`, 'moaviHvConn', { kind: k, width: 220, height: 96 })); edges.push(e('proxcenter', `hvconn-${k}`)) }
+    const r = packTopology(nodes, edges)
+    const secY = (k: string) => r.nodes.find(x => x.id === `moavi-section-${k}`)!.position.y
+    expect(secY('hyperv')).toBe(secY('nutanix'))
+    // 세 줄이 모두 따로 쌓이지는 않음
+    expect(new Set([secY('hyperv'), secY('nutanix'), secY('xcpng')]).size).toBeLessThan(3)
   })
 })
