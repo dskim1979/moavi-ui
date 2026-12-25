@@ -5609,7 +5609,7 @@ n7("src/lib/auth/config.lockout.test.ts", [
 # ==== MOAVI-NATIONAL-7-END ====
 
 # ==== MOAVI-HOST-MOVE ====
-# VMware 호스트 이동(vMotion, 민간용 1.2.x): 작업 센터의 이동 작업을 어느 화면에서나 따라가는 감시자를 화면 틀에 붙이고,
+# VMware 호스트 이동(vMotion): 작업 센터의 이동 작업을 어느 화면에서나 따라가는 감시자를 화면 틀에 붙이고,
 # 보고서 감시자(ReportJobsWatcher)는 이 작업을 건드리지 않게 (같은 statusUrl 방식이라 보고서 알림이 뜨지 않도록)
 patch(FE / "src/app/(dashboard)/layout.jsx", [
     (r"(import ReportJobsWatcher from '@/components/compliance/ReportJobsWatcher'\n)",
