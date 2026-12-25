@@ -5639,6 +5639,7 @@ patch(_TOPO_PAGE, [
      r"  const [moaviView, setMoaviView] = useState<MoaviTopoView>('infra')\n"
      r"  const onMoaviView = useCallback((v: MoaviTopoView) => {\n"
      r"    setMoaviView(v)\n"
+     r"    setSelectedNode(null) // 탭을 바꾸면 상세 창 닫기\n"
      r"    if (v !== 'ipam') setFilters(f => (f.viewMode === v ? f : { ...f, viewMode: v, groupByVlan: false, groupByTag: false }))\n"
      r"  }, [])\n",
      "const [moaviView, setMoaviView]"),
@@ -5691,20 +5692,30 @@ n7(_TOPO + "page.tsx", [
      "import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리\n"
      "import { useMemo } from 'react' // MOAVI\n"
      "import { useLocale } from 'next-intl' // MOAVI\n"
-     "import { layoutGraph } from './lib/layoutGraph' // MOAVI\n"
+     "import { moaviCompactTopology } from '@/lib/moavi/ipmac/compactTopo' // MOAVI: 한 화면에 들어오게 배치\n"
+     "import { MOAVI_TOPO_SELECT } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI\n"
      "import { HV_NODE_TYPES, withHvTopology } from '@/lib/moavi/ipmac/topoHv' // MOAVI: 다른 하이퍼바이저\n"
-     "import { useMoaviHvTopo } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI\n"
+     "import { useMoaviHvTopo, useMoaviPbsLinks } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI\n"
      "import MoaviHvTopoSidebar from '@/components/moavi/ipmac/MoaviHvTopoSidebar' // MOAVI\n",
-     "import { useMoaviHvTopo }"),
+     "useMoaviPbsLinks } from"),
     ("  // Second pass: build graph with networkMap when available\n  const { nodes, edges } = useTopologyData(\n    filters,\n    needsNetworkData ? networkMap : undefined\n  )\n",
      "  // Second pass: build graph with networkMap when available\n  const { nodes: pveNodes, edges: pveEdges } = useTopologyData(\n    filters,\n    needsNetworkData ? networkMap : undefined\n  )\n\n"
      "  // MOAVI: 다른 하이퍼바이저(VMware · Hyper-V · Nutanix · Citrix XenServer)를 같은 그림에 더하고 전체를 다시 배치\n"
      "  const moaviEn = useLocale() === 'en'\n"
      "  const moaviHv = useMoaviHvTopo(moaviView !== 'ipam')\n"
+     "  const moaviPbs = useMoaviPbsLinks(moaviView !== 'ipam') // PBS 는 그 PBS 를 쓰는 Proxmox 클러스터 아래로\n"
      "  const { nodes, edges } = useMemo(() => {\n"
      "    const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')\n"
-     "    return r.added ? layoutGraph(r.nodes, r.edges) : { nodes: pveNodes, edges: pveEdges }\n"
-     "  }, [pveNodes, pveEdges, moaviHv, filters, moaviEn])\n",
+     "    const g = r.added ? r : { nodes: pveNodes, edges: pveEdges }\n"
+     "    // 연결마다 한 덩어리, 하이퍼바이저별 줄에 여러 줄로 (VM 은 호스트 상자 안 목록) → 한 화면 · PNG 한 장\n"
+     "    return g.nodes.length ? moaviCompactTopology(g.nodes, g.edges, filters, moaviPbs, { pbs: moaviEn ? 'PBS not used by any Proxmox cluster' : 'Proxmox 클러스터가 쓰지 않는 PBS' }) : g\n"
+     "  }, [pveNodes, pveEdges, moaviHv, moaviPbs, filters, moaviEn])\n\n"
+     "  // MOAVI: 호스트 상자 안 VM 줄을 누르면 그 VM 의 상세 창\n"
+     "  useEffect(() => {\n"
+     "    const on = (e: Event) => setSelectedNode((e as CustomEvent).detail as SelectedNodeInfo)\n"
+     "    window.addEventListener(MOAVI_TOPO_SELECT, on)\n"
+     "    return () => window.removeEventListener(MOAVI_TOPO_SELECT, on)\n"
+     "  }, [])\n",
      "const moaviHv = useMoaviHvTopo("),
     ("        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} />\n",
      "        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} moaviExtra={moaviHv ?? undefined} />\n",
@@ -5722,11 +5733,13 @@ n7(_TOPO + "components/TopologyCanvas.tsx", [
     ("const nodeTypes = {\n", "const nodeTypes = {\n  ...MOAVI_HV_NODE_TYPES, // MOAVI\n", "...MOAVI_HV_NODE_TYPES, // MOAVI"),
     ("      const nodeType = node.type as string\n",
      "      const nodeType = node.type as string\n\n"
-     "      if (nodeType.startsWith('moaviHv')) { // MOAVI: 다른 하이퍼바이저 상자\n"
-     "        onNodeSelect({ type: nodeType, data: node.data } as any)\n\n"
+     "      if (nodeType.startsWith('moavi')) { // MOAVI: MOAVI 상자 (호스트 상자는 원래 상자 정보로 상세 창)\n"
+     "        const sel = (node.data as any)?.moaviSel\n"
+     "        if (sel) onNodeSelect(sel)\n"
+     "        else if (nodeType.startsWith('moaviHv')) onNodeSelect({ type: nodeType, data: node.data } as any)\n\n"
      "        return\n"
      "      }\n",
-     "if (nodeType.startsWith('moaviHv')) { // MOAVI"),
+     "if (nodeType.startsWith('moavi')) { // MOAVI"),
 ])
 n7(_TOPO + "components/TopologyToolbar.tsx", [
     ("  connections: InventoryCluster[]\n",

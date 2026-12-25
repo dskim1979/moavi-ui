@@ -34,3 +34,25 @@ export function useMoaviHvTopo(enabled = true): IpMacHvConn[] | null {
 
   return data
 }
+
+/** Proxmox 클러스터가 저장소로 쓰는 PBS (/api/v1/pbs-storages) — 5분마다. 권한이 없거나 실패하면 null (PBS 는 원래대로) */
+export function useMoaviPbsLinks(enabled = true): { pveId: string; pbsId: string | null }[] | null {
+  const [links, setLinks] = useState<{ pveId: string; pbsId: string | null }[] | null>(null)
+  useEffect(() => {
+    if (!enabled) return
+    let stop = false
+    const load = async () => {
+      try {
+        const res = await fetch('/api/v1/pbs-storages', { cache: 'no-store' })
+        const json = res.ok ? await res.json().catch(() => null) : null
+        if (!stop) setLinks(Array.isArray(json?.data) ? json.data.map((x: any) => ({ pveId: String(x.pveId), pbsId: x.pbsId ? String(x.pbsId) : null })) : null)
+      } catch {
+        if (!stop) setLinks(null)
+      }
+    }
+    load()
+    const t = setInterval(load, 300_000)
+    return () => { stop = true; clearInterval(t) }
+  }, [enabled])
+  return links
+}
