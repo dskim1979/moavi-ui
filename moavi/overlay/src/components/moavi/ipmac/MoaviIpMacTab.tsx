@@ -16,6 +16,7 @@ import {
 } from '@mui/material'
 
 import type { IpMacHvConn } from '@/lib/moavi/ipmac/merge'
+import { KIND_COLOR, KIND_LOGO, KIND_ORDER } from '@/lib/moavi/ipmac/kinds'
 import {
   buildIpMac, fromHv, fromProxmox, groupIpMac, ipMacCsv, KIND_LABEL, summarize,
   type IpMacHost, type IpMacKind, type IpMacNic, type IpMacVm, type PveGuest, type PveInventory,
@@ -85,16 +86,6 @@ const TXT = {
 type VmsPayload = { vms?: PveGuest[]; ipIndexWarming?: boolean; partial?: boolean }
 
 const MONO = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '0.8rem' }
-// 하이퍼바이저 로고 — 인벤토리 트리·대시보드 하이퍼바이저 위젯과 같은 그림 · 같은 색 띠로 한눈에 구분
-const KIND_LOGO: Record<IpMacKind, string> = {
-  pve: '/images/proxmox-logo.svg', vmware: '/images/esxi-logo.svg', hyperv: '/images/hyperv-logo.svg',
-  nutanix: '/images/nutanix-logo.svg', xcpng: '/images/xcpng-logo.svg',
-}
-const KIND_COLOR: Record<IpMacKind, string> = {
-  pve: '#E57000', vmware: '#1D8CD9', hyperv: '#00A4EF', nutanix: '#7855FA', xcpng: '#D2232A',
-}
-const KIND_ORDER: IpMacKind[] = ['pve', 'vmware', 'hyperv', 'nutanix', 'xcpng']
-
 function KindLogo({ kind, size = 18 }: { kind: IpMacKind; size?: number }) {
   return <Box component='img' src={KIND_LOGO[kind]} alt={KIND_LABEL[kind]} sx={{ width: size, height: size, flexShrink: 0, objectFit: 'contain' }} />
 }
@@ -182,6 +173,12 @@ export default function MoaviIpMacTab() {
     load()
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [load])
+
+  // 주소의 ?q= (구성도 상세 창의 'IP·MAC 관리에서 보기') → 처음 검색어
+  useEffect(() => {
+    const q0 = new URLSearchParams(window.location.search).get('q')
+    if (q0) setQ(q0)
+  }, [])
 
   const data = useMemo(() => buildIpMac(fromProxmox(inv, vms?.vms), fromHv(hv)), [inv, vms, hv])
   const kinds = useMemo(() => KIND_ORDER.filter(k => data.hosts.some(h => h.kind === k) || data.vms.some(v => v.kind === k)), [data])

@@ -22,6 +22,12 @@ import TopologyGeoView from './components/TopologyGeoView'
 import { Suspense } from 'react' // MOAVI
 import MoaviTopologyTabs, { type MoaviTopoView } from '@/components/moavi/ipmac/MoaviTopologyTabs' // MOAVI: 글자 탭
 import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리
+import { useMemo } from 'react' // MOAVI
+import { useLocale } from 'next-intl' // MOAVI
+import { layoutGraph } from './lib/layoutGraph' // MOAVI
+import { HV_NODE_TYPES, withHvTopology } from '@/lib/moavi/ipmac/topoHv' // MOAVI: 다른 하이퍼바이저
+import { useMoaviHvTopo } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI
+import MoaviHvTopoSidebar from '@/components/moavi/ipmac/MoaviHvTopoSidebar' // MOAVI
 
 export default function TopologyPage() {
   const t = useTranslations()
@@ -65,10 +71,18 @@ export default function TopologyPage() {
   const { networkMap } = useTopologyNetworks(connections, needsNetworkData)
 
   // Second pass: build graph with networkMap when available
-  const { nodes, edges } = useTopologyData(
+  const { nodes: pveNodes, edges: pveEdges } = useTopologyData(
     filters,
     needsNetworkData ? networkMap : undefined
   )
+
+  // MOAVI: 다른 하이퍼바이저(VMware · Hyper-V · Nutanix · Citrix XenServer)를 같은 그림에 더하고 전체를 다시 배치
+  const moaviEn = useLocale() === 'en'
+  const moaviHv = useMoaviHvTopo(moaviView !== 'ipam')
+  const { nodes, edges } = useMemo(() => {
+    const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')
+    return r.added ? layoutGraph(r.nodes, r.edges) : { nodes: pveNodes, edges: pveEdges }
+  }, [pveNodes, pveEdges, moaviHv, filters, moaviEn])
 
   // Page title
   useEffect(() => {
@@ -93,7 +107,7 @@ export default function TopologyPage() {
       <Suspense fallback={null}><MoaviTopologyTabs view={moaviView} onChange={onMoaviView} /></Suspense>
       {moaviView === 'ipam' ? <MoaviIpMacTab /> : (
       <ReactFlowProvider>
-        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} />
+        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} moaviExtra={moaviHv ?? undefined} />
 
         {filters.viewMode === 'geo' ? (
           <TopologyGeoView connections={connections} isLoading={isLoading} />
@@ -106,7 +120,9 @@ export default function TopologyPage() {
               onNodeSelect={handleNodeSelect}
             />
 
-            {selectedNode && (
+            {selectedNode && (HV_NODE_TYPES as readonly string[]).includes(selectedNode.type) ? ( // MOAVI: 다른 하이퍼바이저 상자
+              <MoaviHvTopoSidebar type={selectedNode.type} data={selectedNode.data} onClose={() => setSelectedNode(null)} />
+            ) : selectedNode && (
               <TopologyDetailsSidebar node={selectedNode} onClose={() => setSelectedNode(null)} connections={connections} />
             )}
           </Card>

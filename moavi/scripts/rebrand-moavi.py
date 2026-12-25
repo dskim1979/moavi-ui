@@ -5323,6 +5323,111 @@ for lang, name, bm_re, basemap, loc_re, loc in (
         (bm_re, f'"desc": "{basemap}"', basemap),
         (loc_re, f'"locationInfo": "{loc}"', loc),
     ])
+# 구성도·네트워크 탭에도 다른 하이퍼바이저 (2026-12-25) — 연결 → 호스트 → VM / 연결 → 네트워크, 상자마다 로고
+#  자료는 IP·MAC 관리와 같은 /api/v1/moavi/ipmac. 그래프 계산 lib/moavi/ipmac/topoHv.ts, 상자 MoaviHvTopoNodes, 상세 창 MoaviHvTopoSidebar
+_TOPO = "src/app/(dashboard)/infrastructure/topology/"
+n7(_TOPO + "page.tsx", [
+    ("import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리\n",
+     "import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리\n"
+     "import { useMemo } from 'react' // MOAVI\n"
+     "import { useLocale } from 'next-intl' // MOAVI\n"
+     "import { layoutGraph } from './lib/layoutGraph' // MOAVI\n"
+     "import { HV_NODE_TYPES, withHvTopology } from '@/lib/moavi/ipmac/topoHv' // MOAVI: 다른 하이퍼바이저\n"
+     "import { useMoaviHvTopo } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI\n"
+     "import MoaviHvTopoSidebar from '@/components/moavi/ipmac/MoaviHvTopoSidebar' // MOAVI\n",
+     "import { useMoaviHvTopo }"),
+    ("  // Second pass: build graph with networkMap when available\n  const { nodes, edges } = useTopologyData(\n    filters,\n    needsNetworkData ? networkMap : undefined\n  )\n",
+     "  // Second pass: build graph with networkMap when available\n  const { nodes: pveNodes, edges: pveEdges } = useTopologyData(\n    filters,\n    needsNetworkData ? networkMap : undefined\n  )\n\n"
+     "  // MOAVI: 다른 하이퍼바이저(VMware · Hyper-V · Nutanix · Citrix XenServer)를 같은 그림에 더하고 전체를 다시 배치\n"
+     "  const moaviEn = useLocale() === 'en'\n"
+     "  const moaviHv = useMoaviHvTopo(moaviView !== 'ipam')\n"
+     "  const { nodes, edges } = useMemo(() => {\n"
+     "    const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')\n"
+     "    return r.added ? layoutGraph(r.nodes, r.edges) : { nodes: pveNodes, edges: pveEdges }\n"
+     "  }, [pveNodes, pveEdges, moaviHv, filters, moaviEn])\n",
+     "const moaviHv = useMoaviHvTopo("),
+    ("        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} />\n",
+     "        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} moaviExtra={moaviHv ?? undefined} />\n",
+     "moaviExtra={moaviHv"),
+    ("            {selectedNode && (\n              <TopologyDetailsSidebar ",
+     "            {selectedNode && (HV_NODE_TYPES as readonly string[]).includes(selectedNode.type) ? ( // MOAVI: 다른 하이퍼바이저 상자\n"
+     "              <MoaviHvTopoSidebar type={selectedNode.type} data={selectedNode.data} onClose={() => setSelectedNode(null)} />\n"
+     "            ) : selectedNode && (\n              <TopologyDetailsSidebar ",
+     "<MoaviHvTopoSidebar type="),
+])
+n7(_TOPO + "components/TopologyCanvas.tsx", [
+    ("import type { SelectedNodeInfo } from '../types'\n",
+     "import type { SelectedNodeInfo } from '../types'\nimport { MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자\n",
+     "import { MOAVI_HV_NODE_TYPES }"),
+    ("const nodeTypes = {\n", "const nodeTypes = {\n  ...MOAVI_HV_NODE_TYPES, // MOAVI\n", "...MOAVI_HV_NODE_TYPES, // MOAVI"),
+    ("      const nodeType = node.type as string\n",
+     "      const nodeType = node.type as string\n\n"
+     "      if (nodeType.startsWith('moaviHv')) { // MOAVI: 다른 하이퍼바이저 상자\n"
+     "        onNodeSelect({ type: nodeType, data: node.data } as any)\n\n"
+     "        return\n"
+     "      }\n",
+     "if (nodeType.startsWith('moaviHv')) { // MOAVI"),
+])
+n7(_TOPO + "components/TopologyToolbar.tsx", [
+    ("  connections: InventoryCluster[]\n",
+     "  connections: InventoryCluster[]\n  moaviExtra?: { id: string; name: string; type: string }[] // MOAVI: 다른 하이퍼바이저 연결\n",
+     "moaviExtra?: { id: string"),
+    ("export default function TopologyToolbar({ filters, onChange, connections }: TopologyToolbarProps) {",
+     "export default function TopologyToolbar({ filters, onChange, connections, moaviExtra }: TopologyToolbarProps) {",
+     "connections, moaviExtra }"),
+    ("          {connections.map((conn) => (\n            <MenuItem key={conn.id} value={conn.id}>\n              {conn.name}\n            </MenuItem>\n          ))}\n",
+     "          {connections.map((conn) => (\n            <MenuItem key={conn.id} value={conn.id}>\n              <MoaviKindLogo kind='pve' />{conn.name}\n            </MenuItem>\n          ))}\n"
+     "          {(moaviExtra ?? []).map((conn) => ( // MOAVI: 다른 하이퍼바이저 연결\n"
+     "            <MenuItem key={conn.id} value={conn.id}>\n              <MoaviKindLogo kind={conn.type} />{conn.name}\n            </MenuItem>\n          ))}\n",
+     "<MoaviKindLogo kind={conn.type} />"),
+])
+patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
+    (r"(\nimport [^\n]*\n)(\ninterface |\ntype |\nexport )",
+     r"\1import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고\n\2",
+     "import { MoaviKindLogo }"),
+])
+# Proxmox 클러스터·호스트 상자도 Proxmox 로고 — 다른 하이퍼바이저와 한눈에 구분
+for _f, _icon, _sz in (("ClusterNode", "ri-stack-line", 18), ("HostNode", "ri-server-line", 15)):
+    n7(_TOPO + f"components/nodes/{_f}.tsx", [
+        ("import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시\n",
+         "import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시\n"
+         "import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: Proxmox 로고\n",
+         "import { MoaviKindLogo }"),
+        (f"        <i className='{_icon}' style={{{{ fontSize: {_sz}, lineHeight: 1, flexShrink: 0, color: 'var(--mui-palette-primary-main)' }}}} />\n",
+         f"        <MoaviKindLogo kind='pve' size={{{_sz}}} />\n",
+         f"<MoaviKindLogo kind='pve' size={{{_sz}}} />"),
+    ])
+# VM 안 컨테이너 카드(docker0 · veth · cni · flannel · calico …)의 IP·MAC 은 서비스 주소가 아님 (2026-12-25)
+#  게스트 에이전트(LXC 는 /interfaces)가 알려 주는 카드 중 VM 설정의 MAC(실제 가상 NIC)과 같은 카드만 씀.
+#  설정 MAC 을 모르면 이름으로 컨테이너·가상 브리지 카드를 뺌. IP·MAC 관리와 맨 위 검색이 함께 씀
+n7("src/lib/inventory/guestNetIdentity.ts", [
+    ("export function extractLiveAddresses(payload: unknown): LiveGuestAddresses {\n  const ips = new Set<string>()\n  const macs = new Set<string>()\n\n  for (const entry of interfaceList(payload)) {\n    if (entry && typeof entry === \"object\") collectInterface(entry as Record<string, unknown>, ips, macs)\n  }\n",
+     "// MOAVI: VM 안 컨테이너·가상 브리지 카드 — 서비스 주소가 아님\n"
+     "const MOAVI_INNER_IFACE = /^(lo$|docker|br-[0-9a-f]{6,}|veth|cni|flannel|cali|cilium|vxlan|tunl|kube-|virbr|lxcbr|lxdbr|podman|weave|nodelocaldns)/i\n\n"
+     "function moaviInnerIface(iface: Record<string, unknown>, known: Set<string>): boolean {\n"
+     "  if (known.size > 0) {\n"
+     "    const mac = normalizeMac(iface[\"hardware-address\"] ?? iface.hwaddr)\n"
+     "    return !mac || !known.has(mac)\n"
+     "  }\n"
+     "  return MOAVI_INNER_IFACE.test(String(iface.name ?? \"\"))\n"
+     "}\n\n"
+     "export function extractLiveAddresses(payload: unknown, configMacs?: string[]): LiveGuestAddresses {\n  const ips = new Set<string>()\n  const macs = new Set<string>()\n"
+     "  const known = new Set((configMacs ?? []).map(normalizeMac).filter((m): m is string => !!m)) // MOAVI: 설정의 MAC\n\n"
+     "  const list = interfaceList(payload).filter((e): e is Record<string, unknown> => !!e && typeof e === \"object\")\n"
+     "  for (const entry of list) {\n"
+     "    if (moaviInnerIface(entry, known)) continue // MOAVI: 컨테이너 카드는 뺌\n"
+     "    collectInterface(entry, ips, macs)\n  }\n"
+     "  // MOAVI: 설정에 MAC 이 없는 실제 카드(PCI 패스스루 등)뿐이면 이름으로만 거름\n"
+     "  if (ips.size === 0 && known.size > 0) {\n"
+     "    for (const entry of list) if (!moaviInnerIface(entry, new Set())) collectInterface(entry, ips, macs)\n"
+     "  }\n",
+     "function moaviInnerIface("),
+])
+n7("src/lib/inventory/guestIpIndex.ts", [
+    ("    const live = extractLiveAddresses(answer)\n",
+     "    const live = extractLiveAddresses(answer, g.macs) // MOAVI: 설정 MAC 과 같은 카드만 (컨테이너 카드 뺌)\n",
+     "extractLiveAddresses(answer, g.macs)"),
+])
 # ==== MOAVI-IPMAC-END ====
 # ==== MOAVI-NATIONAL-MODE ====
 # 국가용 모드 (2026-12-21) — 기본 꺼짐. 켜면 평문·확인 안 한 인증서·약한 암호를 보내기 직전에 막음 (overlay lib/moavi/national/mode.ts)

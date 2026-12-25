@@ -126,12 +126,30 @@ function collectInterface(iface: Record<string, unknown>, ips: Set<string>, macs
  * Loopback and link-local are dropped, so a guest that only has a fe80:: yet
  * (DHCP still pending) yields no IP and keeps its last known one.
  */
-export function extractLiveAddresses(payload: unknown): LiveGuestAddresses {
+// MOAVI: VM 안 컨테이너·가상 브리지 카드 — 서비스 주소가 아님
+const MOAVI_INNER_IFACE = /^(lo$|docker|br-[0-9a-f]{6,}|veth|cni|flannel|cali|cilium|vxlan|tunl|kube-|virbr|lxcbr|lxdbr|podman|weave|nodelocaldns)/i
+
+function moaviInnerIface(iface: Record<string, unknown>, known: Set<string>): boolean {
+  if (known.size > 0) {
+    const mac = normalizeMac(iface["hardware-address"] ?? iface.hwaddr)
+    return !mac || !known.has(mac)
+  }
+  return MOAVI_INNER_IFACE.test(String(iface.name ?? ""))
+}
+
+export function extractLiveAddresses(payload: unknown, configMacs?: string[]): LiveGuestAddresses {
   const ips = new Set<string>()
   const macs = new Set<string>()
+  const known = new Set((configMacs ?? []).map(normalizeMac).filter((m): m is string => !!m)) // MOAVI: 설정의 MAC
 
-  for (const entry of interfaceList(payload)) {
-    if (entry && typeof entry === "object") collectInterface(entry as Record<string, unknown>, ips, macs)
+  const list = interfaceList(payload).filter((e): e is Record<string, unknown> => !!e && typeof e === "object")
+  for (const entry of list) {
+    if (moaviInnerIface(entry, known)) continue // MOAVI: 컨테이너 카드는 뺌
+    collectInterface(entry, ips, macs)
+  }
+  // MOAVI: 설정에 MAC 이 없는 실제 카드(PCI 패스스루 등)뿐이면 이름으로만 거름
+  if (ips.size === 0 && known.size > 0) {
+    for (const entry of list) if (!moaviInnerIface(entry, new Set())) collectInterface(entry, ips, macs)
   }
 
   return { ips: [...ips], macs: [...macs] }

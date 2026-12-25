@@ -21,14 +21,16 @@ import { useTranslations } from 'next-intl'
 import { useReactFlow, getNodesBounds, getViewportForBounds } from '@xyflow/react'
 
 import type { TopologyFilters, InventoryCluster } from '../types'
+import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고
 
 interface TopologyToolbarProps {
   filters: TopologyFilters
   onChange: (filters: TopologyFilters) => void
   connections: InventoryCluster[]
+  moaviExtra?: { id: string; name: string; type: string }[] // MOAVI: 다른 하이퍼바이저 연결
 }
 
-export default function TopologyToolbar({ filters, onChange, connections }: TopologyToolbarProps) {
+export default function TopologyToolbar({ filters, onChange, connections, moaviExtra }: TopologyToolbarProps) {
   const t = useTranslations('topology')
   const tNav = useTranslations('navigation')
   const { fitView, getNodes } = useReactFlow()
@@ -146,7 +148,12 @@ export default function TopologyToolbar({ filters, onChange, connections }: Topo
           <MenuItem value=''>{t('allConnections')}</MenuItem>
           {connections.map((conn) => (
             <MenuItem key={conn.id} value={conn.id}>
-              {conn.name}
+              <MoaviKindLogo kind='pve' />{conn.name}
+            </MenuItem>
+          ))}
+          {(moaviExtra ?? []).map((conn) => ( // MOAVI: 다른 하이퍼바이저 연결
+            <MenuItem key={conn.id} value={conn.id}>
+              <MoaviKindLogo kind={conn.type} />{conn.name}
             </MenuItem>
           ))}
         </Select>

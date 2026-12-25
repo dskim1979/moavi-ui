@@ -1,0 +1,191 @@
+'use client'
+
+// MOAVI 네트워크 구성 — 다른 하이퍼바이저 상자 (연결 · 호스트 · VM · VM 요약 · 네트워크)
+//  모든 상자 왼쪽 위에 하이퍼바이저 로고, 테두리 윗줄은 하이퍼바이저 색 → Proxmox 와 한눈에 구분
+//  rebrand-moavi.py 가 topology/components/TopologyCanvas.tsx 의 nodeTypes 에 MOAVI_HV_NODE_TYPES 를 더함
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ipmac/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { memo } from 'react'
+
+import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { useLocale } from 'next-intl'
+import { Box, LinearProgress, Tooltip, Typography } from '@mui/material'
+
+import { kindOf, KIND_COLOR, KIND_LABEL, KIND_LOGO, type IpMacKind } from '@/lib/moavi/ipmac/kinds'
+import type {
+  HvConnNodeData, HvHealth, HvHostNodeData, HvNetNodeData, HvSummaryNodeData, HvVmNodeData, HvVmStatus,
+} from '@/lib/moavi/ipmac/topoHv'
+
+const HEALTH_COLOR: Record<HvHealth, string> = { ok: '#4caf50', warning: '#ff9800', critical: '#f44336', offline: '#9e9e9e', unknown: '#9e9e9e' }
+const VM_COLOR: Record<HvVmStatus, string> = { running: '#4caf50', stopped: '#9e9e9e', paused: '#ff9800', unknown: '#9e9e9e' }
+
+const VM_TEXT = {
+  ko: { running: '실행 중', stopped: '중지됨', paused: '일시 중지', unknown: '상태 모름' },
+  en: { running: 'running', stopped: 'stopped', paused: 'paused', unknown: 'unknown' },
+}
+
+function Logo({ kind, size }: { kind: IpMacKind; size: number }) {
+  return (
+    <Tooltip title={KIND_LABEL[kind]}>
+      <Box component='img' src={KIND_LOGO[kind]} alt={KIND_LABEL[kind]} sx={{ width: size, height: size, flexShrink: 0, objectFit: 'contain' }} />
+    </Tooltip>
+  )
+}
+
+const box = (kind: IpMacKind, w: number, h: number, border: string, strong = false) => ({
+  width: w,
+  height: h,
+  bgcolor: 'background.paper',
+  border: strong ? '2px solid' : '1px solid',
+  borderColor: border,
+  borderTop: `4px solid ${KIND_COLOR[kind]}`,
+  borderRadius: 2,
+  px: 1.25,
+  py: 0.75,
+  display: 'flex',
+  flexDirection: 'column' as const,
+  justifyContent: 'space-between',
+  boxShadow: '0 1px 6px rgba(0,0,0,0.1)',
+  cursor: 'pointer',
+  '&:hover': { boxShadow: '0 3px 12px rgba(0,0,0,0.18)' },
+})
+
+function Bar({ label, pct, color }: { label: string; pct: number | null; color: string }) {
+  return (
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.62rem' }}>{label}</Typography>
+        <Typography variant='caption' sx={{ fontSize: '0.62rem', ml: 'auto' }}>{pct == null ? '—' : `${pct.toFixed(0)}%`}</Typography>
+      </Box>
+      <LinearProgress variant='determinate' value={Math.min(pct ?? 0, 100)}
+        sx={{ height: 4, borderRadius: 2, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { bgcolor: color, borderRadius: 2 } }} />
+    </Box>
+  )
+}
+
+const Dot = ({ color }: { color: string }) => <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
+
+function ConnNode({ data }: NodeProps) {
+  const d = data as unknown as HvConnNodeData
+  const en = useLocale() === 'en'
+  const color = HEALTH_COLOR[d.health]
+  return (
+    <Box sx={box(d.kind, d.width, d.height, color, true)}>
+      <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Logo kind={d.kind} size={20} />
+        <Typography variant='body2' fontWeight={700} noWrap sx={{ flex: 1 }}>{d.label}</Typography>
+        <Dot color={color} />
+      </Box>
+      <Typography variant='caption' color='text.secondary' noWrap>{KIND_LABEL[d.kind]}</Typography>
+      <Typography variant='caption' color={d.error ? 'error.main' : 'text.secondary'} noWrap>
+        {d.reading
+          ? (en ? 'Reading…' : '읽는 중…')
+          : d.error
+            ? (en ? 'Could not read' : '읽지 못함')
+            : en ? `${d.hostCount} hosts · ${d.vmCount} VMs (${d.running} running)` : `호스트 ${d.hostCount} · VM ${d.vmCount} (실행 ${d.running})`}
+      </Typography>
+      <Handle type='source' position={Position.Bottom} style={{ background: '#666' }} />
+    </Box>
+  )
+}
+
+function HostNode({ data }: NodeProps) {
+  const d = data as unknown as HvHostNodeData
+  const en = useLocale() === 'en'
+  const color = HEALTH_COLOR[d.health]
+  return (
+    <Box sx={box(d.kind, d.width, d.height, color)}>
+      <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Logo kind={d.kind} size={15} />
+        <Dot color={color} />
+        <Typography variant='body2' fontWeight={600} noWrap sx={{ flex: 1, fontSize: '0.78rem' }}>{d.label}</Typography>
+        <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.62rem' }}>{d.vmCount} VMs</Typography>
+      </Box>
+      <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.62rem' }}>
+        {d.maintenance ? (en ? 'maintenance · ' : '점검 중 · ') : ''}{d.ips[0] ?? d.cluster ?? ''}
+      </Typography>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ flex: 1 }}><Bar label='CPU' pct={d.cpuPct} color={color} /></Box>
+        <Box sx={{ flex: 1 }}><Bar label='RAM' pct={d.memPct} color='#9c27b0' /></Box>
+      </Box>
+      <Handle type='source' position={Position.Bottom} style={{ background: '#666' }} />
+    </Box>
+  )
+}
+
+function VmNode({ data }: NodeProps) {
+  const d = data as unknown as HvVmNodeData
+  const en = useLocale() === 'en'
+  const color = VM_COLOR[d.status]
+  return (
+    <Box sx={{ ...box(d.kind, d.width, d.height, 'divider'), borderLeft: `3px solid ${color}`, borderTop: `3px solid ${KIND_COLOR[d.kind]}`, py: 0.5, px: 1, borderRadius: 1.5 }}>
+      <Handle type='target' position={Position.Top} style={{ background: '#999' }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Logo kind={d.kind} size={12} />
+        <Typography variant='caption' fontWeight={600} noWrap sx={{ flex: 1, fontSize: '0.7rem' }}>{d.label}</Typography>
+      </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Typography variant='caption' noWrap sx={{ fontSize: '0.6rem', color, fontWeight: 500 }}>{VM_TEXT[en ? 'en' : 'ko'][d.status]}</Typography>
+        <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.6rem', fontFamily: 'monospace' }}>{d.ips[0] ?? ''}</Typography>
+      </Box>
+    </Box>
+  )
+}
+
+function SummaryNode({ data }: NodeProps) {
+  const d = data as unknown as HvSummaryNodeData
+  const en = useLocale() === 'en'
+  return (
+    <Box sx={{ ...box(d.kind, d.width, d.height, 'divider'), justifyContent: 'center', gap: 0.5 }}>
+      <Handle type='target' position={Position.Top} style={{ background: '#999' }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Logo kind={d.kind} size={14} />
+        <Typography variant='body2' fontWeight={700} sx={{ fontSize: '0.78rem' }}>{d.label}</Typography>
+      </Box>
+      <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem' }}>
+        <Box component='span' sx={{ color: '#4caf50' }}>{en ? 'running' : '실행'} {d.running}</Box> · {en ? 'stopped' : '중지'} {d.stopped}
+      </Typography>
+    </Box>
+  )
+}
+
+function NetNode({ data }: NodeProps) {
+  const d = data as unknown as HvNetNodeData
+  return (
+    <Box sx={{ ...box(d.kind, d.width, d.height, 'divider'), justifyContent: 'flex-start', gap: 0.5 }}>
+      <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minHeight: 24 }}>
+        <Logo kind={d.kind} size={15} />
+        <i className='ri-git-branch-line' style={{ fontSize: 14, opacity: 0.7 }} />
+        <Typography variant='body2' fontWeight={700} noWrap sx={{ flex: 1, fontSize: '0.78rem', fontStyle: d.known ? 'normal' : 'italic' }}>{d.label}</Typography>
+        <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.62rem' }}>{d.vms.length}</Typography>
+      </Box>
+      {d.vms.map(v => (
+        <Box key={`${v.vmId}-${v.ip ?? ''}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: 18 }}>
+          <Dot color={VM_COLOR[v.status]} />
+          <Typography variant='caption' noWrap sx={{ flex: 1, fontSize: '0.68rem' }}>{v.name}</Typography>
+          <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.62rem', fontFamily: 'monospace' }}>{v.ip ?? ''}</Typography>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+export const MOAVI_HV_NODE_TYPES = {
+  moaviHvConn: memo(ConnNode),
+  moaviHvHost: memo(HostNode),
+  moaviHvVm: memo(VmNode),
+  moaviHvSummary: memo(SummaryNode),
+  moaviHvNet: memo(NetNode),
+}
+
+/** 하이퍼바이저 로고 — 원래 Proxmox 클러스터·호스트 상자와 연결 고르기 목록에도 씀 */
+export function MoaviKindLogo({ kind, size = 16 }: { kind: string; size?: number }) {
+  const k = kindOf(kind)
+  return (
+    <Box component='img' src={KIND_LOGO[k]} alt={KIND_LABEL[k]} title={KIND_LABEL[k]}
+      sx={{ width: size, height: size, flexShrink: 0, objectFit: 'contain', mr: 0.75, verticalAlign: 'middle' }} />
+  )
+}

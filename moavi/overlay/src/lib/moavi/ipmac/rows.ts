@@ -8,8 +8,9 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/ipmac/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import type { IpMacHvConn } from './merge'
+import { KIND_LABEL, KIND_ORDER, kindOf, type IpMacKind } from './kinds'
 
-export type IpMacKind = 'pve' | 'vmware' | 'hyperv' | 'nutanix' | 'xcpng'
+export { KIND_LABEL, type IpMacKind }
 export type IpMacStatus = 'running' | 'stopped' | 'paused' | 'unknown'
 export type HostStatus = 'online' | 'offline' | 'maintenance' | 'unknown'
 
@@ -71,10 +72,6 @@ export type IpMacSummary = {
   dupMacs: number
   dupIps: number
   noIp: number
-}
-
-export const KIND_LABEL: Record<IpMacKind, string> = {
-  pve: 'Proxmox VE', vmware: 'VMware', hyperv: 'Hyper-V', nutanix: 'Nutanix', xcpng: 'Citrix XenServer',
 }
 
 // VM 안에서 도는 가상 브리지의 기본 게이트웨이 주소 — 여러 VM 에 똑같이 있어도 실제 충돌이 아님
@@ -203,7 +200,7 @@ export function fromHv(conns: IpMacHvConn[] | null | undefined): IpMacData {
   const hosts: IpMacHost[] = []
   const vms: IpMacVm[] = []
   for (const c of conns ?? []) {
-    const kind = (['vmware', 'hyperv', 'nutanix', 'xcpng'].includes(c.type) ? c.type : 'vmware') as IpMacKind
+    const kind = kindOf(c.type)
     for (const h of c.hosts) {
       const nics = h.nics.map(cleanNic)
       hosts.push({
@@ -344,9 +341,8 @@ export function groupIpMac(data: IpMacData, f: IpMacFilter = {}): IpMacGroup[] {
     if (!keepHost) continue
     out.push({ host: h, vms, total: all.length })
   }
-  const order: IpMacKind[] = ['pve', 'vmware', 'hyperv', 'nutanix', 'xcpng']
   return out.sort((a, b) =>
-    order.indexOf(a.host.kind) - order.indexOf(b.host.kind) ||
+    KIND_ORDER.indexOf(a.host.kind) - KIND_ORDER.indexOf(b.host.kind) ||
     a.host.connectionName.localeCompare(b.host.connectionName) ||
     a.host.name.localeCompare(b.host.name, undefined, { numeric: true }))
 }
@@ -361,25 +357,33 @@ function csvCell(v: string): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-/** CSV — 주소 하나에 한 줄 (엑셀에서 거르기 쉽게). 맨 앞 BOM 으로 엑셀이 한글을 바르게 읽음 */
+/**
+ * CSV — 대상(노드 · VM) 하나에 한 줄. MAC · 현재 IP · 마지막 확인 IP · 네트워크 · 겹친 주소를 열로 나누고,
+ * 여러 개면 한 칸 안에서 줄을 바꿈 (엑셀에서 '텍스트 줄 바꿈'으로 보임). 노드가 바뀔 때마다 빈 줄 하나.
+ * 맨 앞 BOM 으로 엑셀이 한글을 바르게 읽음
+ */
 export function ipMacCsv(groups: IpMacGroup[], en = false): string {
   const head = en
-    ? ['Hypervisor', 'Connection', 'Node', 'Target', 'Name', 'VMID', 'Status', 'Kind', 'Address', 'Network', 'State', 'Overlap']
-    : ['하이퍼바이저', '연결', '노드', '대상', '이름', 'VMID', '상태', '종류', '주소', '네트워크', '확인', '겹침']
-  const lines = [head]
-  const yes = en ? 'yes' : '예'
-  const netOf = (nics: IpMacNic[], test: (n: IpMacNic) => boolean) => nics.find(test)?.network ?? ''
-  for (const { host: h, vms } of groups) {
-    const hb = [KIND_LABEL[h.kind], h.connectionName, h.name, en ? 'node' : '노드', h.name, '', h.status]
-    for (const mac of h.macs) lines.push([...hb, 'MAC', mac, netOf(h.nics, n => n.mac === mac), '', h.dupMacs.includes(mac) ? yes : ''])
-    for (const ip of h.ips) lines.push([...hb, 'IP', ip, netOf(h.nics, n => n.ips.includes(ip)), en ? 'current' : '현재', h.dupIps.includes(ip) ? yes : ''])
+    ? ['Hypervisor', 'Connection', 'Node', 'Type', 'Name', 'VMID', 'Status', 'CPU %', 'Memory %', 'MAC address', 'IP address', 'Last seen IP', 'Network', 'Overlapping address']
+    : ['하이퍼바이저', '연결', '노드', '구분', '이름', 'VMID', '상태', 'CPU %', '메모리 %', 'MAC 주소', 'IP 주소', '마지막 확인 IP', '네트워크', '겹친 주소']
+  const ST: Record<string, string> = en
+    ? { online: 'online', offline: 'offline', maintenance: 'maintenance', running: 'running', stopped: 'stopped', paused: 'paused', unknown: 'unknown' }
+    : { online: '온라인', offline: '오프라인', maintenance: '점검 중', running: '실행 중', stopped: '중지됨', paused: '일시 중지', unknown: '모름' }
+  const NL = '\n'
+  const join = (xs: string[]) => [...new Set(xs.filter(Boolean))].join(NL)
+  const num = (n: number | null) => (n == null ? '' : String(Math.round(n * 10) / 10))
+  const nets = (nics: IpMacNic[]) => join(nics.map(n => n.network))
+  const dup = (o: { dupMacs: string[]; dupIps: string[] }) => join([...o.dupMacs, ...o.dupIps])
+  const lines: string[][] = [head]
+  groups.forEach(({ host: h, vms }, i) => {
+    if (i > 0) lines.push([])
+    lines.push([KIND_LABEL[h.kind], h.connectionName, h.name, en ? 'Node' : '노드', h.name, '', ST[h.status] ?? h.status,
+      num(h.cpuPct), num(h.memPct), join(h.macs), join(h.ips), '', nets(h.nics), dup(h)])
     for (const v of vms) {
-      const target = v.template ? (en ? 'template' : '템플릿') : v.guestType === 'lxc' ? (en ? 'container' : '컨테이너') : 'VM'
-      const vb = [KIND_LABEL[v.kind], v.connectionName, h.name, target, v.name, v.vmid, v.status]
-      for (const mac of v.macs) lines.push([...vb, 'MAC', mac, netOf(v.nics, n => n.mac === mac), '', v.dupMacs.includes(mac) ? yes : ''])
-      for (const ip of v.ips) lines.push([...vb, 'IP', ip, netOf(v.nics, n => n.ips.includes(ip)), en ? 'current' : '현재', v.dupIps.includes(ip) ? yes : ''])
-      for (const ip of v.staleIps) lines.push([...vb, 'IP', ip, '', en ? 'last seen' : '마지막 확인', v.dupIps.includes(ip) ? yes : ''])
+      const type = v.template ? (en ? 'Template' : '템플릿') : v.guestType === 'lxc' ? (en ? 'Container' : '컨테이너') : 'VM'
+      lines.push([KIND_LABEL[v.kind], v.connectionName, h.name, type, v.name, v.vmid, ST[v.status] ?? v.status,
+        num(v.cpuPct), num(v.memPct), join(v.macs), join(v.ips), join(v.staleIps), nets(v.nics), dup(v)])
     }
-  }
+  })
   return '\ufeff' + lines.map(l => l.map(csvCell).join(',')).join('\r\n') + '\r\n'
 }

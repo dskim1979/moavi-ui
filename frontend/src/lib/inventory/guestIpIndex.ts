@@ -140,7 +140,7 @@ export async function refreshGuestIpIndex(
         ? withDaemonSlot(daemonNodeKey(conn, g.node), () => pveFetch<unknown>(conn, path))
         : callGuestAgent<unknown>(conn, g.node, g.vmid, "network-get-interfaces")
     }))
-    const live = extractLiveAddresses(answer)
+    const live = extractLiveAddresses(answer, g.macs) // MOAVI: 설정 MAC 과 같은 카드만 (컨테이너 카드 뺌)
     // No answer, or one without a single routable address (DHCP still
     // pending), is not a new truth: keep what we knew rather than erase it.
     if (live.ips.length === 0) return [key, carryOver(prev, now)]
