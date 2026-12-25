@@ -11,7 +11,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, FormControl, IconButton, InputAdornment, MenuItem, Select,
+  Alert, Box, Button, Card, Chip, CircularProgress, FormControl, IconButton, InputAdornment, LinearProgress, MenuItem, Select,
   Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 
@@ -21,6 +21,7 @@ import {
   buildIpMac, fromHv, fromProxmox, groupIpMac, ipMacCsv, KIND_LABEL, summarize,
   type IpMacHost, type IpMacKind, type IpMacNic, type IpMacVm, type PveGuest, type PveInventory,
 } from '@/lib/moavi/ipmac/rows'
+import MoaviIpamPanel from './MoaviIpamPanel'
 
 const TXT = {
   ko: {
@@ -51,6 +52,7 @@ const TXT = {
     fail: '목록을 불러오지 못했습니다',
     rows: '쪽당 노드 수',
     expandAll: '모두 펼치기', collapseAll: '모두 접기',
+    modeList: '주소 목록', modeIpam: '서브넷·예약',
   },
   en: {
     search: 'Search IP, MAC, name or network (e.g. bc:24:11, 192.168.0.)',
@@ -80,6 +82,7 @@ const TXT = {
     fail: 'Could not load the list',
     rows: 'Nodes per page',
     expandAll: 'Expand all', collapseAll: 'Collapse all',
+    modeList: 'Addresses', modeIpam: 'Subnets & reservations',
   },
 }
 
@@ -132,6 +135,7 @@ export default function MoaviIpMacTab() {
   const [page, setPage] = useState(0)
   const [perPage, setPerPage] = useState(20)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [mode, setMode] = useState<'list' | 'ipam'>('list')
   const polls = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -176,8 +180,10 @@ export default function MoaviIpMacTab() {
 
   // 주소의 ?q= (구성도 상세 창의 'IP·MAC 관리에서 보기') → 처음 검색어
   useEffect(() => {
-    const q0 = new URLSearchParams(window.location.search).get('q')
+    const sp = new URLSearchParams(window.location.search)
+    const q0 = sp.get('q')
     if (q0) setQ(q0)
+    if (sp.get('sub') === 'ipam') setMode('ipam')
   }, [])
 
   const data = useMemo(() => buildIpMac(fromProxmox(inv, vms?.vms), fromHv(hv)), [inv, vms, hv])
@@ -241,8 +247,28 @@ export default function MoaviIpMacTab() {
   const pending = (hv ?? []).filter(c => c.reading)
   const failed = (hv ?? []).filter(c => !c.reading && (!c.ok || c.addrError))
 
+  // 주소 목록 | 서브넷·예약 (IP 관리 대장)
+  const modeBar = (
+    <ToggleButtonGroup exclusive size='small' value={mode} onChange={(_e, v) => { if (v) setMode(v) }}
+      sx={{ '& .MuiToggleButton-root': { textTransform: 'none', gap: 0.75, px: 1.5, py: 0.5 } }}>
+      <ToggleButton value='list'><i className='ri-list-check-2' style={{ fontSize: 16 }} />{T.modeList}</ToggleButton>
+      <ToggleButton value='ipam'><i className='ri-node-tree' style={{ fontSize: 16 }} />{T.modeIpam}</ToggleButton>
+    </ToggleButtonGroup>
+  )
+
+  if (mode === 'ipam') {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1, minHeight: 0 }}>
+        {modeBar}
+        {loading && <LinearProgress />}
+        <MoaviIpamPanel data={data} en={en} onPick={ip => { setMode('list'); pick(ip) }} />
+      </Box>
+    )
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1, minHeight: 0 }}>
+      {modeBar}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
         <TextField
           size='small'
