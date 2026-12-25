@@ -2,7 +2,7 @@
 //  실제 주소는 IP·MAC 관리 표와 같은 자료(모든 하이퍼바이저의 노드·VM)에서 가져옴 — 화면에서 계산
 //  문제 표시:
 //   conflict     예약·할당한 주소를 다른 MAC / 다른 VM 이 쓰고 있음
-//   dup          등록 안 된 주소를 둘 이상이 같이 씀
+//   dup          등록 안 된 주소를 둘 이상이 같이 씀 (같은 MAC 이면 같은 카드 — vCenter·ESXi 를 둘 다 등록해 두 번 보여도 하나로 셈)
 //   unregistered 쓰이고 있지만 예약·할당이 없음 (예약으로 등록할 수 있음)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/lib/moavi/ipam/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -37,8 +37,8 @@ export type IpamEntry = {
   updatedBy: string
 }
 
-/** 지금 실제로 쓰이는 주소 하나 */
-export type IpamSeen = { ip: string; mac: string | null; ownerKey: string; owner: string; kind: IpMacKind; host: boolean; href: string }
+/** 지금 실제로 쓰이는 주소 하나. alsoKeys = 같은 MAC 으로 다른 연결에서도 보인 같은 VM·노드 (vCenter 와 ESXi 를 둘 다 등록한 경우) */
+export type IpamSeen = { ip: string; mac: string | null; ownerKey: string; owner: string; kind: IpMacKind; host: boolean; href: string; alsoKeys?: string[] }
 
 export type IpamProblem = 'conflict' | 'dup' | 'unregistered' | null
 
@@ -82,15 +82,15 @@ export function seenFrom(data: IpMacData): IpamSeen[] {
 }
 
 function problemOf(entry: IpamEntry | null, seen: IpamSeen[]): IpamProblem {
-  const owners = new Set(seen.map(s => s.ownerKey))
   if (entry) {
     if (seen.length === 0) return null
     const mac = normMac(entry.mac)
     if (mac && seen.some(s => s.mac && s.mac !== mac)) return 'conflict'
-    if (entry.vm && seen.some(s => s.ownerKey !== entry.vm!.key)) return 'conflict'
+    const key = entry.vm?.key
+    if (key && seen.some(s => s.ownerKey !== key && !s.alsoKeys?.includes(key) && !(mac && s.mac === mac))) return 'conflict'
     return null
   }
-  if (owners.size > 1) return 'dup'
+  if (seen.length > 1) return 'dup'
   return seen.length ? 'unregistered' : null
 }
 
@@ -103,7 +103,9 @@ export function subnetView(subnet: IpamSubnet, entries: IpamEntry[], seen: IpamS
   for (const s of seen) {
     if (!inCidr(cidr, s.ip)) continue
     const r = byIp.get(s.ip) ?? { ip: s.ip, entry: null, seen: [], problem: null }
-    if (!r.seen.some(x => x.ownerKey === s.ownerKey && x.mac === s.mac)) r.seen.push(s)
+    const same = r.seen.find(x => (x.ownerKey === s.ownerKey && x.mac === s.mac) || (!!s.mac && x.mac === s.mac))
+    if (!same) r.seen.push({ ...s })
+    else if (same.ownerKey !== s.ownerKey && !same.alsoKeys?.includes(s.ownerKey)) same.alsoKeys = [...(same.alsoKeys ?? []), s.ownerKey]
     byIp.set(s.ip, r)
   }
   const rows = [...byIp.values()].map(r => ({ ...r, problem: problemOf(r.entry, r.seen) })).sort((a, b) => compareIp(a.ip, b.ip))

@@ -81,7 +81,7 @@ const MONO = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 
 type IpamPayload = { subnets: IpamSubnet[]; entries: IpamEntry[]; canManage: boolean; available: boolean; licensed?: boolean }
 type SubnetForm = { id?: string; name: string; cidr: string; gateway: string; vlan: string; note: string }
-type IpForm = { id?: string; subnetId: string; ip: string; label: string; mac: string; vm: IpMacVm | null; note: string }
+type IpForm = { id?: string; assign?: boolean; subnetId: string; ip: string; label: string; mac: string; vm: IpMacVm | null; note: string }
 
 const vmRefOf = (v: IpMacVm | null): IpamVmRef | null => (v ? { key: v.key, name: v.name, kind: v.kind, connId: v.connId } : null)
 
@@ -178,8 +178,8 @@ export default function MoaviIpamPanel({ data, en, onPick }: { data: IpMacData; 
     const vmSeen = row?.seen.length === 1 && !row.seen[0].host ? vmByKey.get(row.seen[0].ownerKey) ?? null : null
     return { subnetId: v.subnet.id, ip: ip ?? v.next ?? '', label: '', mac: row?.seen.length === 1 ? row.seen[0].mac ?? '' : '', vm: vmSeen, note: '' }
   }
-  const editIp = (e: IpamEntry): IpForm => ({
-    id: e.id, subnetId: e.subnetId, ip: e.ip, label: e.label, mac: e.mac ?? '',
+  const editIp = (e: IpamEntry, assign = false): IpForm => ({
+    id: e.id, assign, subnetId: e.subnetId, ip: e.ip, label: e.label, mac: e.mac ?? '',
     vm: e.vm ? vmByKey.get(e.vm.key) ?? ({ key: e.vm.key, name: e.vm.name, kind: e.vm.kind, connId: e.vm.connId, connectionName: '', macs: [] } as any) : null,
     note: e.note,
   })
@@ -328,7 +328,7 @@ export default function MoaviIpamPanel({ data, en, onPick }: { data: IpMacData; 
                                       {canManage && r.entry && (
                                         <>
                                           {r.entry.state === 'reserved'
-                                            ? <Button size='small' onClick={() => { setFormErr(null); setIpForm(editIp(r.entry!)) }}>{T.assign}</Button>
+                                            ? <Button size='small' onClick={() => { setFormErr(null); setIpForm(editIp(r.entry!, true)) }}>{T.assign}</Button>
                                             : <Button size='small' color='warning' onClick={() => unassign(r.entry!)}>{T.unassign}</Button>}
                                           <Tooltip title={T.edit}><IconButton size='small' onClick={() => { setFormErr(null); setIpForm(editIp(r.entry!)) }}><i className='ri-edit-line' /></IconButton></Tooltip>
                                           <Button size='small' color='error' onClick={() => release(r.entry!)}>{T.release}</Button>
@@ -372,7 +372,7 @@ export default function MoaviIpamPanel({ data, en, onPick }: { data: IpMacData; 
       </Dialog>
 
       <Dialog open={!!ipForm} onClose={() => !busy && setIpForm(null)} maxWidth='sm' fullWidth>
-        <DialogTitle>{ipForm?.id ? `${ipForm.ip} — ${T.edit}` : T.reserve}</DialogTitle>
+        <DialogTitle>{ipForm?.id ? `${ipForm.ip} — ${ipForm.assign ? T.assign : T.edit}` : ipForm?.vm ? T.assign : T.reserve}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '12px !important' }}>
           {formErr && <Alert severity='error'>{formErr}</Alert>}
           {ipForm && (

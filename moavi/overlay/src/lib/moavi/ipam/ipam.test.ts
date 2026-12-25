@@ -68,6 +68,18 @@ describe('사용 현황', () => {
     expect(v.next).toBe('10.0.0.3')
   })
 
+  it('같은 MAC 이 두 연결(vCenter·ESXi 직접)에서 보이면 하나로 — 겹침 아님, 어느 쪽에 할당해도 문제 아님', () => {
+    const twice = seenFrom({ hosts: [], vms: [
+      { key: 'vc:dns', name: 'dns', kind: 'vmware', href: '', template: false, ips: [], macs: [], nics: [{ mac: '00:0c:29:eb:79:9f', ips: ['10.0.0.120'], network: '', label: '' }] },
+      { key: 'esx:dns', name: 'dns', kind: 'vmware', href: '', template: false, ips: [], macs: [], nics: [{ mac: '00:0c:29:eb:79:9f', ips: ['10.0.0.120'], network: '', label: '' }] },
+    ] } as any)
+    const v = subnetView(sub('s1', '10.0.0.0/24'), [], twice)
+    expect(v.rows[0].seen).toHaveLength(1)
+    expect(v.rows[0].problem).toBe('unregistered')
+    const a = subnetView(sub('s1', '10.0.0.0/24'), [ent('10.0.0.120', { state: 'assigned', vm: { key: 'esx:dns', name: 'dns', kind: 'vmware', connId: '' } })], twice)
+    expect(a.rows[0].problem).toBeNull()
+  })
+
   it('할당한 VM 이 아닌 다른 VM 이 쓰면 문제', () => {
     const v = subnetView(sub('s1', '10.0.0.0/24'), [ent('10.0.0.30', { state: 'assigned', vm: { key: 'v1', name: 'web', kind: 'vmware', connId: '' } })], seen)
     expect(v.rows.find(r => r.ip === '10.0.0.30')!.problem).toBe('conflict')
