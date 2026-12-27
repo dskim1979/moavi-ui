@@ -5788,6 +5788,22 @@ patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
      r"\1import { useLocale as moaviUseLocale } from 'next-intl' // MOAVI\nimport { drawLegendOnPng, topoLegend } from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례\n",
      "import { drawLegendOnPng, topoLegend }"),
 ])
+# PNG 내보내기 = 문서식 네트워크 구성도 (2026-12-25): 흰 바탕 · 영역 · 서버 아이콘 · 범례 · 표제란 — 파워포인트·보고서용
+#  구성도 보기만. 네트워크 탭·VLAN·태그 묶음은 화면 그대로 + 아래 범례 칸
+n7(_TOPO + "components/TopologyToolbar.tsx", [
+    ("  const handleExport = async () => {\n",
+     "  const handleExport = async () => {\n"
+     "    if (!isNetworkView && !filters.groupByVlan && !filters.groupByTag) { // MOAVI: 문서식 네트워크 구성도\n"
+     "      try { await exportNetDocPng(getNodes(), getEdges(), moaviEn) } catch (e) { console.error('[PNG export] Error:', e) }\n\n"
+     "      return\n"
+     "    }\n\n",
+     "MOAVI: 문서식 네트워크 구성도"),
+])
+patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
+    (r"(import \{ drawLegendOnPng, topoLegend \} from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례\n)",
+     r"\1import { exportNetDocPng } from '@/lib/moavi/ipmac/netDoc' // MOAVI: 문서식 구성도\n",
+     "import { exportNetDocPng }"),
+])
 # Proxmox 클러스터·호스트 상자도 Proxmox 로고 — 다른 하이퍼바이저와 한눈에 구분
 for _f, _icon, _sz in (("ClusterNode", "ri-stack-line", 18), ("HostNode", "ri-server-line", 15)):
     n7(_TOPO + f"components/nodes/{_f}.tsx", [
