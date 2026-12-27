@@ -24,6 +24,7 @@ import type { TopologyFilters, InventoryCluster } from '../types'
 import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고
 import { useLocale as moaviUseLocale } from 'next-intl' // MOAVI
 import { drawLegendOnPng, topoLegend } from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례
+import { exportNetDocPng } from '@/lib/moavi/ipmac/netDoc' // MOAVI: 문서식 구성도
 
 interface TopologyToolbarProps {
   filters: TopologyFilters
@@ -108,6 +109,12 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
   })
 
   const handleExport = async () => {
+    if (!isNetworkView && !filters.groupByVlan && !filters.groupByTag) { // MOAVI: 문서식 네트워크 구성도
+      try { await exportNetDocPng(getNodes(), getEdges(), moaviEn) } catch (e) { console.error('[PNG export] Error:', e) }
+
+      return
+    }
+
     const params = getExportParams()
     if (!params) return
 

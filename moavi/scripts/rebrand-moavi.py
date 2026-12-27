@@ -5312,17 +5312,20 @@ patch(FE / "src/app/(dashboard)/infrastructure/inventory/page.tsx", [
      r"\2}\n\1",
      "selectType === 'extvm' || selectType === 'exthost'"),
 ])
-for lang, name, bm_re, basemap, loc_re, loc in (
-        ("ko.json", "네트워크 구성",
+for lang, name, title, nodata, bm_re, basemap, loc_re, loc in (
+        ("ko.json", "네트워크 구성", "모든 하이퍼바이저의 연결 · 네트워크 · IP·MAC", "보여 줄 연결이 없습니다",
          r'"desc": "토폴로지 지도와 데이터센터 지도의 배경입니다\.[^"]*"', "관제 화면 지도와 데이터센터 지도의 배경입니다. MOAVI 지도는 인터넷 없이도 나옵니다.",
          r'"locationInfo": "토폴로지 맵을 위한 좌표를 설정합니다\."', "관제 화면 지도에 쓸 좌표를 설정합니다."),
-        ("en.json", "Network Map",
+        ("en.json", "Network Map", "Connections, networks and IP/MAC of every hypervisor", "Nothing to show",
          r'"desc": "Background of the topology map and the data center map\.[^"]*"', "Background of the operations map and the data center map. The MOAVI map works without internet.",
          r'"locationInfo": "Set coordinates for the topology map\."', "Set coordinates for the operations map.")):
     patch(FE / "src/messages" / lang, [
         (r'(\n\s*"topology": )"[^"]*",', rf'\1"{name}",', f'"topology": "{name}"'),
         (bm_re, f'"desc": "{basemap}"', basemap),
         (loc_re, f'"locationInfo": "{loc}"', loc),
+        # 화면 부제·빈 화면 문구에 남은 예전 이름
+        (r'"title": "(?:인프라 토폴로지|Infrastructure Topology)"', f'"title": "{title}"', f'"title": "{title}"'),
+        (r'"noData": "(?:토폴로지 데이터 없음|No topology data)"', f'"noData": "{nodata}"', f'"noData": "{nodata}"'),
     ])
 # 구성도·네트워크 탭에도 다른 하이퍼바이저 (2026-12-25) — 연결 → 호스트 → VM / 연결 → 네트워크, 상자마다 로고
 #  자료는 IP·MAC 관리와 같은 /api/v1/moavi/ipmac. 그래프 계산 lib/moavi/ipmac/topoHv.ts, 상자 MoaviHvTopoNodes, 상세 창 MoaviHvTopoSidebar
@@ -5424,6 +5427,22 @@ patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
     (r"(import \{ MoaviKindLogo \} from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고\n)",
      r"\1import { useLocale as moaviUseLocale } from 'next-intl' // MOAVI\nimport { drawLegendOnPng, topoLegend } from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례\n",
      "import { drawLegendOnPng, topoLegend }"),
+])
+# PNG 내보내기 = 문서식 네트워크 구성도 (2026-12-25): 흰 바탕 · 영역 · 서버 아이콘 · 범례 · 표제란 — 파워포인트·보고서용
+#  구성도 보기만. 네트워크 탭·VLAN·태그 묶음은 화면 그대로 + 아래 범례 칸
+n7(_TOPO + "components/TopologyToolbar.tsx", [
+    ("  const handleExport = async () => {\n",
+     "  const handleExport = async () => {\n"
+     "    if (!isNetworkView && !filters.groupByVlan && !filters.groupByTag) { // MOAVI: 문서식 네트워크 구성도\n"
+     "      try { await exportNetDocPng(getNodes(), getEdges(), moaviEn) } catch (e) { console.error('[PNG export] Error:', e) }\n\n"
+     "      return\n"
+     "    }\n\n",
+     "MOAVI: 문서식 네트워크 구성도"),
+])
+patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
+    (r"(import \{ drawLegendOnPng, topoLegend \} from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례\n)",
+     r"\1import { exportNetDocPng } from '@/lib/moavi/ipmac/netDoc' // MOAVI: 문서식 구성도\n",
+     "import { exportNetDocPng }"),
 ])
 # Proxmox 클러스터·호스트 상자도 Proxmox 로고 — 다른 하이퍼바이저와 한눈에 구분
 for _f, _icon, _sz in (("ClusterNode", "ri-stack-line", 18), ("HostNode", "ri-server-line", 15)):

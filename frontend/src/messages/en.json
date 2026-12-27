@@ -11400,7 +11400,7 @@
     "loadingVms": "Loading VMs..."
   },
   "topology": {
-    "title": "Infrastructure Topology",
+    "title": "Connections, networks and IP/MAC of every hypervisor",
     "filterByConnection": "Filter by connection",
     "allConnections": "All connections",
     "vmStatus": "VM Status",
@@ -11409,7 +11409,7 @@
     "stopped": "Stopped",
     "vmThreshold": "VM grouping threshold",
     "fitView": "Fit view",
-    "noData": "No topology data",
+    "noData": "Nothing to show",
     "noDataDesc": "Add a Proxmox connection to visualize your infrastructure.",
     "nodes": "nodes",
     "vms": "VMs",

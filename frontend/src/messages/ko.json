@@ -11419,7 +11419,7 @@
     "loadingVms": "VM 로드 중..."
   },
   "topology": {
-    "title": "인프라 토폴로지",
+    "title": "모든 하이퍼바이저의 연결 · 네트워크 · IP·MAC",
     "filterByConnection": "연결로 필터",
     "allConnections": "모든 연결",
     "vmStatus": "VM 상태",
@@ -11428,7 +11428,7 @@
     "stopped": "중지됨",
     "vmThreshold": "VM 그룹화 임계값",
     "fitView": "화면에 맞춤",
-    "noData": "토폴로지 데이터 없음",
+    "noData": "보여 줄 연결이 없습니다",
     "noDataDesc": "인프라를 시각화하려면 Proxmox 연결을 추가하세요.",
     "nodes": "노드",
     "vms": "VM",
