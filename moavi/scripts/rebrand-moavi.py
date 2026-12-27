@@ -429,7 +429,7 @@ patch(FE / "src/@core/theme/colorSchemes.js", [
     (r"default: skin === 'bordered' \? '#FFFFFF' : '#F8FAFC'", "default: skin === 'bordered' ? '#F4F6FA' : '#E9EDF3'", "'#F4F6FA' : '#E9EDF3'"),
     (r"divider: '#E2E8F0',\n(\s*)dividerChannel: '226 232 240'", r"divider: '#CFD6E1',\n\1dividerChannel: '207 214 225'", "divider: '#CFD6E1'"),
     (r"primary: '#1E293B',\n(\s*)secondary: '#475569',\n(\s*)disabled: '#94A3B8',\n(\s*)primaryChannel: '30 41 59',\n(\s*)secondaryChannel: '71 85 105'",
-     r"primary: '#0F172A',\n\1secondary: '#3E4C63',\n\2disabled: '#94A3B8',\n\3primaryChannel: '15 23 42',\n\4secondaryChannel: '62 76 99'",
+     r"primary: '#0F172A',\n\1secondary: '#2C394D',\n\2disabled: '#94A3B8',\n\3primaryChannel: '15 23 42',\n\4secondaryChannel: '44 57 77'",
      "primary: '#0F172A'"),
 ])
 patch(FE / "src/components/theme/index.jsx", [
@@ -473,7 +473,7 @@ patch(FE / "src/components/dashboard/WidgetGrid.jsx", [
 #      한 줄짜리 sx 의 Typography·span 만, 이미 색을 지정한 글자(초록 running 등)는 그대로
 patch(FE / "src/@core/theme/colorSchemes.js", [
     (r"primary: `rgb\(var\(--mui-mainColorChannels-dark\) / 0\.9\)`,\n(\s*)secondary: `rgb\(var\(--mui-mainColorChannels-dark\) / 0\.7\)`,\n(\s*)disabled: `rgb\(var\(--mui-mainColorChannels-dark\) / 0\.4\)`,",
-     r"primary: '#E6EAF2', // MOAVI: 불투명 글자색\n\1secondary: '#A9B4C8',\n\2disabled: '#66748C',",
+     r"primary: '#E6EAF2', // MOAVI: 불투명 글자색\n\1secondary: '#BCC6D8',\n\2disabled: '#66748C',",
      "MOAVI: 불투명 글자색"),
 ])
 SOLID_TEXT_RE = r"(<(?:Typography|Box component='span')\s[^>\n]*?sx=\{\{)([^}\n]*?)opacity: 0\.\d+([^}\n]*\}\})"
@@ -499,9 +499,9 @@ patch(FE / "src/components/dashboard/widgets/themeColors.js", [
 # 글자색 다크·라이트 대비 (화면 전체)
 #   ① 흐린 글자색(text.disabled): 라이트 #94A3B8 은 흰 바탕 대비 2.6:1 로 안내 문구가 거의 안 보임 → 더 진하게, 다크도 한 단계 밝게
 patch(FE / "src/@core/theme/colorSchemes.js", [
-    (r"disabled: '#94A3B8',\n(\s*)primaryChannel: '15 23 42'", r"disabled: '#717D91', // MOAVI: 흐린 글자도 읽히게\n\1primaryChannel: '15 23 42'",
-     "disabled: '#717D91'"),
-    (r"disabled: '#66748C',", "disabled: '#7F8DA6', // MOAVI: 흐린 글자도 읽히게", "disabled: '#7F8DA6'"),
+    (r"disabled: '#94A3B8',\n(\s*)primaryChannel: '15 23 42'", r"disabled: '#566176', // MOAVI: 흐린 글자도 읽히게 (흰 바탕 6.2:1)\n\1primaryChannel: '15 23 42'",
+     "disabled: '#566176'"),
+    (r"disabled: '#66748C',", "disabled: '#95A2B9', // MOAVI: 흐린 글자도 읽히게 (남색 바탕 6.3:1)", "disabled: '#95A2B9'"),
 ])
 #   ② 툴팁은 두 모드 모두 어두운 바탕 → 안의 글자가 text.secondary 등을 써도 밝은 색이 되게 글자색 변수를 툴팁 안에서 다시 정의
 patch(FE / "src/@core/theme/overrides/tooltip.js", [
@@ -2706,6 +2706,60 @@ patch(FE / "src/components/theme/index.jsx", [
     (r"return createTheme\(coreTheme\)(\n[^\n]*\n[ \t]*\}, \[)",
      r"return moaviLocale === 'ko' ? createTheme(coreTheme, muiKoKR, gridKoKR) : createTheme(coreTheme)\1moaviLocale, ",
      "createTheme(coreTheme, muiKoKR"),
+])
+
+# 라이트·다크 어느 쪽에서도 글자가 또렷하게 (2026-12-27 전체 화면 점검: 라이트는 흐린 회색·밝은 초록/주황 글자,
+#   다크는 남색 위 파랑·빨강 글자가 대비 4.5:1 미만)
+#   ① 주색(색상 프리셋·브랜딩 색 포함)·상태색(성공·경고·오류·정보)을 그 모드 바탕과 대비 4.5:1 이상으로 맞추고,
+#      채운 칩·단추 위 글자는 흰색·짙은 남색 중 더 또렷한 쪽 (lib/moavi/theme/readableColor.ts)
+patch(FE / "src/components/theme/index.jsx", [
+    (r"(import \{ resolveHexColor \} from '@/lib/theme/hexColor'\n)",
+     r"\1import { readablePaletteColor, MOAVI_STATUS_BASE, MOAVI_DARK_BACKGROUNDS } from '@/lib/moavi/theme/readableColor' // MOAVI: 글자 대비" + "\n",
+     "MOAVI: 글자 대비"),
+    (r"(\n[ \t]*)const lightPalette = \{\n[ \t]*primary: \{\n[ \t]*main: effectivePrimaryColor,\n[ \t]*light: lighten\(effectivePrimaryColor, 0\.2\),\n[ \t]*dark: darken\(effectivePrimaryColor, 0\.1\)\n[ \t]*\},\n",
+     r"\1// MOAVI: 주색·상태색을 바탕과 대비 4.5:1 이상으로 (라이트는 진하게, 다크는 밝게) — 어느 테마·색상에서도 글자가 읽히게"
+     r"\1const moaviPal = (base, bgs) => {"
+     r"\1  const c = readablePaletteColor(base, bgs)"
+     r"\1  return { ...c, light: lighten(c.main, 0.2), dark: darken(c.main, 0.1) }"
+     r"\1}"
+     r"\1const moaviStatus = bgs => Object.fromEntries(Object.entries(MOAVI_STATUS_BASE).map(([k, v]) => [k, moaviPal(v, bgs)]))"
+     r"\1const moaviLightBgs = [lightBg.colors.paper, lightBg.colors.body]"
+     r"\1const lightPalette = {"
+     r"\1  primary: moaviPal(effectivePrimaryColor, moaviLightBgs),"
+     r"\1  ...moaviStatus(moaviLightBgs),"
+     "\n",
+     "const moaviLightBgs ="),
+    (r"(\n[ \t]*dark: \{\n[ \t]*palette: \{\n([ \t]*))primary: \{\n[ \t]*main: effectivePrimaryColor,\n[ \t]*light: lighten\(effectivePrimaryColor, 0\.2\),\n[ \t]*dark: darken\(effectivePrimaryColor, 0\.1\)\n[ \t]*\}\n",
+     r"\1primary: moaviPal(effectivePrimaryColor, MOAVI_DARK_BACKGROUNDS), // MOAVI: 남색 바탕에서도 읽히게" + "\n"
+     r"\2...moaviStatus(MOAVI_DARK_BACKGROUNDS)" + "\n",
+     "moaviPal(effectivePrimaryColor, MOAVI_DARK_BACKGROUNDS)"),
+])
+#   글꼴(Paperlogy) 보통 굵기는 Windows 100% 화면의 흰 바탕에서 획이 가늘어 작은 글자가 흐려 보임
+#   → 라이트 모드에서만 글자 획을 아주 조금(0.2px) 굵게 (어두운 바탕에서는 밝은 글자가 번져 보여 넣지 않음)
+patch(FE / "src/components/theme/index.jsx", [
+    (r"(\n([ \t]*)<GlobalStyles styles=\{globalStyles\} />\n)",
+     r"\1\2<GlobalStyles styles={{ 'html[data-light] body': { WebkitTextStroke: '0.2px currentColor' } }} /> {/* MOAVI: 라이트 모드 가는 획 보정 */}" + "\n",
+     "MOAVI: 라이트 모드 가는 획 보정"),
+])
+#   upstream 시험(#754)은 고른 색이 그대로 주색이길 기대 → 고른 색을 같은 대비 맞춤에 넣은 값과 비교
+patch(FE / "src/components/theme/brandingPrimaryColor.test.tsx", [
+    (r"(import \{ useTheme \} from '@mui/material/styles'\n)",
+     r"\1import { readablePaletteColor } from '@/lib/moavi/theme/readableColor' // MOAVI: 주색 대비 맞춤" + "\n"
+     r"import { getLightBackground } from '@configs/lightBackgroundConfig'" + "\n"
+     r"const moaviBg = getLightBackground('neutral').colors" + "\n"
+     r"const moaviReadable = (c: string) => readablePaletteColor(c, [moaviBg.paper, moaviBg.body]).main" + "\n",
+     "MOAVI: 주색 대비 맞춤"),
+])
+sub_file(FE / "src/components/theme/brandingPrimaryColor.test.tsx",
+         r"expect\(resolvedPrimary\(\)\)\.toBe\('(#[0-9A-F]{6})'\)", r"expect(resolvedPrimary()).toBe(moaviReadable('\1'))")
+#   ② 보조·흐린 글자(text.secondary·disabled)는 위 colorSchemes 패치에서 바로 진하게(라이트)·밝게(다크)
+#   ③ 대시보드 위젯 공용 글자색도 같은 기준 (라이트 흐린 글자 #94A3B8 은 흰 바탕 2.6:1)
+patch(FE / "src/components/dashboard/widgets/themeColors.js", [
+    (r"    textSecondary: isDark \? '#A9B4C8' : '#3E4C63',\n    textMuted: isDark \? '#8C98AE' : '#5B6780',\n    textFaint: isDark \? '#5F6C84' : '#94A3B8',\n",
+     "    textSecondary: isDark ? '#BCC6D8' : '#2C394D',\n"
+     "    textMuted: isDark ? '#A0ACC1' : '#4C576B',\n"
+     "    textFaint: isDark ? '#95A2B9' : '#566176', // MOAVI: 흐린 글자도 4.5:1 이상\n",
+     "MOAVI: 흐린 글자도 4.5:1 이상"),
 ])
 
 # 세션 화면: 번역 파일에 영어로 남은 문구

@@ -31,6 +31,7 @@ import lightBackgroundConfig, { getLightBackground } from '@configs/lightBackgro
 import { useSettings } from '@core/hooks/useSettings'
 import { useBranding } from '@/contexts/BrandingContext'
 import { resolveHexColor } from '@/lib/theme/hexColor'
+import { readablePaletteColor, MOAVI_STATUS_BASE, MOAVI_DARK_BACKGROUNDS } from '@/lib/moavi/theme/readableColor' // MOAVI: 글자 대비
 
 // Core Theme Imports
 import defaultCoreTheme from '@core/theme'
@@ -1849,12 +1850,16 @@ const CustomThemeProvider = props => {
     )
 
     // Build light palette with custom background
+    // MOAVI: 주색·상태색을 바탕과 대비 4.5:1 이상으로 (라이트는 진하게, 다크는 밝게) — 어느 테마·색상에서도 글자가 읽히게
+    const moaviPal = (base, bgs) => {
+      const c = readablePaletteColor(base, bgs)
+      return { ...c, light: lighten(c.main, 0.2), dark: darken(c.main, 0.1) }
+    }
+    const moaviStatus = bgs => Object.fromEntries(Object.entries(MOAVI_STATUS_BASE).map(([k, v]) => [k, moaviPal(v, bgs)]))
+    const moaviLightBgs = [lightBg.colors.paper, lightBg.colors.body]
     const lightPalette = {
-      primary: {
-        main: effectivePrimaryColor,
-        light: lighten(effectivePrimaryColor, 0.2),
-        dark: darken(effectivePrimaryColor, 0.1)
-      },
+      primary: moaviPal(effectivePrimaryColor, moaviLightBgs),
+      ...moaviStatus(moaviLightBgs),
       background: {
         default: lightBg.colors.body,
         paper: lightBg.colors.paper
@@ -1869,11 +1874,8 @@ const CustomThemeProvider = props => {
         },
         dark: {
           palette: {
-            primary: {
-              main: effectivePrimaryColor,
-              light: lighten(effectivePrimaryColor, 0.2),
-              dark: darken(effectivePrimaryColor, 0.1)
-            }
+            primary: moaviPal(effectivePrimaryColor, MOAVI_DARK_BACKGROUNDS), // MOAVI: 남색 바탕에서도 읽히게
+            ...moaviStatus(MOAVI_DARK_BACKGROUNDS)
           }
         }
       },
@@ -1908,6 +1910,7 @@ const CustomThemeProvider = props => {
           <ModeChanger systemMode={systemMode} />
           <CssBaseline />
           <GlobalStyles styles={globalStyles} />
+          <GlobalStyles styles={{ 'html[data-light] body': { WebkitTextStroke: '0.2px currentColor' } }} /> {/* MOAVI: 라이트 모드 가는 획 보정 */}
           {children}
         </>
       </ThemeProvider>

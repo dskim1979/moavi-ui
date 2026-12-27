@@ -71,10 +71,10 @@ const colorSchemes = (skin: Skin) => {
         },
         text: {
           primary: '#0F172A',
-          secondary: '#3E4C63',
-          disabled: '#717D91', // MOAVI: 흐린 글자도 읽히게
+          secondary: '#2C394D',
+          disabled: '#566176', // MOAVI: 흐린 글자도 읽히게 (흰 바탕 6.2:1)
           primaryChannel: '15 23 42',
-          secondaryChannel: '62 76 99'
+          secondaryChannel: '44 57 77'
         },
         divider: '#CFD6E1',
         dividerChannel: '207 214 225',
@@ -230,8 +230,8 @@ const colorSchemes = (skin: Skin) => {
         },
         text: {
           primary: '#E6EAF2', // MOAVI: 불투명 글자색
-          secondary: '#A9B4C8',
-          disabled: '#7F8DA6', // MOAVI: 흐린 글자도 읽히게
+          secondary: '#BCC6D8',
+          disabled: '#95A2B9', // MOAVI: 흐린 글자도 읽히게 (남색 바탕 6.3:1)
           primaryChannel: 'var(--mui-mainColorChannels-dark)',
           secondaryChannel: 'var(--mui-mainColorChannels-dark)'
         },
