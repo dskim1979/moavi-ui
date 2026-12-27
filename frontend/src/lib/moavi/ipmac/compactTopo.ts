@@ -9,7 +9,8 @@
 import dagre from '@dagrejs/dagre'
 import type { Edge, Node } from '@xyflow/react'
 
-import { KIND_LABEL, KIND_ORDER, type IpMacKind } from './kinds'
+import { KIND_COLOR, KIND_LABEL, KIND_ORDER, type IpMacKind } from './kinds'
+import { PBS_EDGE_COLOR } from './topoLegend'
 
 export type HostBoxVm = { name: string; status: string; extra: string; sel: { type: string; data: unknown } }
 export type HostBoxData = {
@@ -131,7 +132,14 @@ const HUB_GAP = 140
 /** 2) MOAVI 를 가운데, 연결 덩어리를 네 방향에. 모든 선은 상자 가장자리끼리 곧게 */
 export function hubTopology(nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } {
   const root = nodes.find(n => n.id === 'proxcenter')
-  const float = (list: Edge[]) => list.map(e => ({ ...e, type: 'moaviFloat' }))
+  // 선 색: MOAVI↔Proxmox 클러스터는 Proxmox 색(VMware 파랑과 헷갈리지 않게), PBS 선은 노드 정상(초록)과 다른 색 — 범례(topoLegend)와 같음
+  const typeOf = new Map(nodes.map(n => [n.id, n.type]))
+  const recolor = (e: Edge): Edge => {
+    const tt = typeOf.get(e.target)
+    const stroke = tt === 'pbsServer' ? PBS_EDGE_COLOR : e.source === 'proxcenter' && tt === 'cluster' ? KIND_COLOR.pve : null
+    return stroke ? { ...e, style: { ...(e.style ?? {}), stroke } } : e
+  }
+  const float = (list: Edge[]) => list.map(e => ({ ...recolor(e), type: 'moaviFloat' }))
   if (!root) return { nodes, edges: float(edges) }
   const byId = new Map(nodes.map(n => [n.id, n]))
   const out = new Map<string, string[]>()
@@ -241,7 +249,7 @@ export function attachPbs(nodes: Node[], edges: Edge[], links: PbsLink[] | null,
       done.add(id)
       shown.add(src.id)
       added.push({ ...src, id })
-      addEdges.push({ id: `e-${cid}-${id}`, source: cid, target: id, type: 'smoothstep', animated: (src.data as any)?.status === 'online', style: { stroke: '#26a269', strokeWidth: 1.5 } })
+      addEdges.push({ id: `e-${cid}-${id}`, source: cid, target: id, type: 'smoothstep', animated: (src.data as any)?.status === 'online', style: { stroke: PBS_EDGE_COLOR, strokeWidth: 1.5 } })
     }
   }
   if (!f.connectionId) {
