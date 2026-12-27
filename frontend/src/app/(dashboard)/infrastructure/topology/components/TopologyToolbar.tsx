@@ -22,6 +22,8 @@ import { useReactFlow, getNodesBounds, getViewportForBounds } from '@xyflow/reac
 
 import type { TopologyFilters, InventoryCluster } from '../types'
 import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고
+import { useLocale as moaviUseLocale } from 'next-intl' // MOAVI
+import { drawLegendOnPng, topoLegend } from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례
 
 interface TopologyToolbarProps {
   filters: TopologyFilters
@@ -33,7 +35,8 @@ interface TopologyToolbarProps {
 export default function TopologyToolbar({ filters, onChange, connections, moaviExtra }: TopologyToolbarProps) {
   const t = useTranslations('topology')
   const tNav = useTranslations('navigation')
-  const { fitView, getNodes } = useReactFlow()
+  const { fitView, getNodes, getEdges } = useReactFlow()
+  const moaviEn = moaviUseLocale() === 'en' // MOAVI: PNG 범례 글자
 
   const isNetworkView = filters.viewMode === 'network'
   const isGeoView = filters.viewMode === 'geo'
@@ -111,7 +114,9 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
     const originalFont = patchFontProperty()
     try {
       const { toPng } = await import('html-to-image')
-      const dataUrl = await toPng(params.flowEl, captureOpts(params.flowEl, params.imageWidth, params.imageHeight, params.vp))
+      const dataUrl = await drawLegendOnPng( // MOAVI: PNG 에도 선 색 범례
+        await toPng(params.flowEl, captureOpts(params.flowEl, params.imageWidth, params.imageHeight, params.vp)),
+        topoLegend(getNodes(), getEdges(), moaviEn), moaviEn, 2)
       const link = document.createElement('a')
       link.download = 'topology-export.png'
       link.href = dataUrl

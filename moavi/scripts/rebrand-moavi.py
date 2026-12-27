@@ -5400,6 +5400,31 @@ patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
      r"\1import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고\n\2",
      "import { MoaviKindLogo }"),
 ])
+# 선 색 범례 (2026-12-25): 구성도·네트워크 탭 왼쪽 아래 + PNG 내려받기 그림에도 그려 넣음
+n7(_TOPO + "components/TopologyCanvas.tsx", [
+    ("import { MOAVI_EDGE_TYPES, MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자\n",
+     "import { MOAVI_EDGE_TYPES, MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자\n"
+     "import MoaviTopoLegend from '@/components/moavi/ipmac/MoaviTopoLegend' // MOAVI: 선 색 범례\n",
+     "import MoaviTopoLegend from"),
+    ("      <Background gap={20} size={0} />\n    </ReactFlow>\n",
+     "      <Background gap={20} size={0} />\n      <MoaviTopoLegend nodes={nodes} edges={edges} />\n    </ReactFlow>\n",
+     "<MoaviTopoLegend nodes={nodes} edges={edges} />"),
+])
+n7(_TOPO + "components/TopologyToolbar.tsx", [
+    ("  const { fitView, getNodes } = useReactFlow()\n",
+     "  const { fitView, getNodes, getEdges } = useReactFlow()\n  const moaviEn = moaviUseLocale() === 'en' // MOAVI: PNG 범례 글자\n",
+     "const moaviEn = moaviUseLocale() === 'en'"),
+    ("      const dataUrl = await toPng(params.flowEl, captureOpts(params.flowEl, params.imageWidth, params.imageHeight, params.vp))\n",
+     "      const dataUrl = await drawLegendOnPng( // MOAVI: PNG 에도 선 색 범례\n"
+     "        await toPng(params.flowEl, captureOpts(params.flowEl, params.imageWidth, params.imageHeight, params.vp)),\n"
+     "        topoLegend(getNodes(), getEdges(), moaviEn), moaviEn, 2)\n",
+     "await drawLegendOnPng( // MOAVI"),
+])
+patch(FE / (_TOPO + "components/TopologyToolbar.tsx"), [
+    (r"(import \{ MoaviKindLogo \} from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고\n)",
+     r"\1import { useLocale as moaviUseLocale } from 'next-intl' // MOAVI\nimport { drawLegendOnPng, topoLegend } from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례\n",
+     "import { drawLegendOnPng, topoLegend }"),
+])
 # Proxmox 클러스터·호스트 상자도 Proxmox 로고 — 다른 하이퍼바이저와 한눈에 구분
 for _f, _icon, _sz in (("ClusterNode", "ri-stack-line", 18), ("HostNode", "ri-server-line", 15)):
     n7(_TOPO + f"components/nodes/{_f}.tsx", [
