@@ -157,8 +157,13 @@ VM 이 쓰고 있는 VNet 은 지울 수 없습니다. 고객 vDC 가 쓰는 항
 | **IP·MAC 관리** | 모든 하이퍼바이저의 노드와 VM 의 MAC·IP 를 한 표로 봅니다. 아래 [IP·MAC 관리](#ip-mac) 를 보세요. |
 
 <figure markdown="span">
-  ![네트워크 구성 — 구성도 탭](../assets/manual/screens/topology.webp){ loading=lazy }
-  <figcaption>네트워크 구성 — 구성도 탭</figcaption>
+  ![네트워크 구성 — 구성도 탭: MOAVI 를 가운데 두고 VMware·Hyper-V·Nutanix·Citrix XenServer·Proxmox VE 와 PBS](../assets/manual/screens/topology.webp){ loading=lazy }
+  <figcaption>네트워크 구성 — 구성도 탭: MOAVI 를 가운데 두고 VMware·Hyper-V·Nutanix·Citrix XenServer·Proxmox VE 와 PBS</figcaption>
+</figure>
+
+<figure markdown="span">
+  ![네트워크 구성 — 네트워크 탭: VM 을 VLAN·포트 그룹·가상 스위치·서브넷별로 묶음](../assets/manual/screens/topology-network.webp){ loading=lazy }
+  <figcaption>네트워크 구성 — 네트워크 탭: VM 을 VLAN·포트 그룹·가상 스위치·서브넷별로 묶음</figcaption>
 </figure>
 
 **구성도**·**네트워크** 탭에서 쓰는 것:
@@ -167,7 +172,7 @@ VM 이 쓰고 있는 VNet 은 지울 수 없습니다. 고객 vDC 가 쓰는 항
 - **VLAN별 그룹화**, **태그별 그룹화**, **화면에 맞춤**, **PNG 내보내기**
 - 항목을 고르면 상세 정보와 **인벤토리에서 보기** 링크가 나옵니다. 다른 하이퍼바이저의 호스트·VM 은 **IP·MAC 관리에서 보기**도 있습니다.
 - **하이퍼바이저 구분**: 모든 상자에 하이퍼바이저 로고가 있고, 다른 하이퍼바이저 상자는 윗줄이 하이퍼바이저 색(VMware 파랑, Hyper-V 하늘색, Nutanix 보라, Citrix XenServer 빨강)입니다. **연결로 필터** 목록에도 로고가 있어 하이퍼바이저별로 골라 볼 수 있습니다.
-- **한 화면에 보기**: MOAVI 를 가운데 두고 연결(클러스터)마다 한 덩어리를 위·아래·왼쪽·오른쪽에 나눠 놓습니다. 덩어리는 연결 상자가 MOAVI 쪽을 보게 그리고, 모든 연결이 MOAVI 와 곧은 선으로 이어집니다. VM 은 호스트 상자 안에 목록(상태 점 · 이름 · Proxmox 는 VMID, 다른 하이퍼바이저는 IP)으로 나오고, VM 줄을 누르면 그 VM 의 상세 정보가 나옵니다. **PNG 내보내기**는 이 전체 모습을 한 장으로 저장합니다. **VLAN별 그룹화**·**태그별 그룹화**를 켜면 VM 을 상자 밖에 따로 그립니다.
+- **한 화면에 보기**: MOAVI 를 가운데 두고 연결(클러스터)마다 한 덩어리를 위·아래·왼쪽·오른쪽에 나눠 놓습니다. 덩어리는 연결 상자가 MOAVI 쪽을 보게 그리고, 모든 연결이 MOAVI 와 곧은 선으로 이어집니다. VM 은 호스트 상자 안에 목록(상태 점 · 이름 · Proxmox 는 VMID, 다른 하이퍼바이저는 IP)으로 나오고, VM 줄을 누르면 그 VM 의 상세 정보가 나옵니다. **VLAN별 그룹화**·**태그별 그룹화**를 켜면 VM 을 상자 밖에 따로 그립니다.
 - **범례 (선 색)**: 그림 왼쪽 아래 **범례** 에 지금 그림에 있는 선만 무엇과 무엇을 잇는지 보여 줍니다 (처음엔 작은 **범례** 단추로 접혀 있고, 누르면 펼쳐지며 펼친 상태는 기억합니다). MOAVI ↔ 연결 선은 하이퍼바이저 색(Proxmox VE 주황, VMware 파랑, Hyper-V 하늘색, Nutanix 보라, Citrix XenServer 빨강), 연결 ↔ 노드 선은 노드 상태(초록 정상, 주황 사용률 높음, 빨강 위험·응답 없음, 회색 꺼짐·연결 끊김), PBS 선은 청록입니다. VM·VLAN·태그 묶음을 펼쳤을 때는 그 선도 범례에 나옵니다. 움직이는 선은 켜짐·실행 중, 멈춘 선은 꺼짐·멈춤입니다. 네트워크 탭과 VLAN·태그 묶음의 **PNG 내보내기** 그림에는 그림을 가리지 않게 아래쪽에 범례 칸을 덧붙입니다.
 - **PNG 내보내기 (문서식 구성도)**: 구성도 보기에서 **PNG 내보내기**를 누르면 보고서·파워포인트에 바로 붙일 수 있는 문서식 네트워크 구성도를 내려받습니다 (`MOAVI-네트워크구성도-날짜.png`, 2배 해상도). 흰 바탕에 맨 위 MOAVI, 연결(클러스터)마다 하이퍼바이저 색 점선 **영역**, 영역 안에 서버 아이콘(이름 · 관리 IP · VM 수 · 상태 점)과 그 클러스터가 쓰는 PBS, 직각으로 이어지는 관리 연결 선, 왼쪽 아래 **범례**, 오른쪽 아래 **표제란**(문서명 · 작성일 · 출처 · 규모)으로 그립니다. 화면을 찍는 것이 아니라 지금 거른 연결·상태로 새로 그리므로, 연결 필터나 VM 상태 필터를 바꾸면 그 범위만 나옵니다. Proxmox VE 노드 IP 는 인벤토리의 관리 IP 이고, 다른 하이퍼바이저는 호스트 관리 주소입니다.
 - **PBS 백업 서버**는 그 PBS 를 백업 저장소로 등록한 Proxmox 클러스터 아래에 나옵니다. 여러 클러스터가 같은 PBS 를 쓰면 클러스터마다 나옵니다. 어느 클러스터도 쓰지 않는 PBS 는 연결을 고르지 않았을 때만 MOAVI 바로 아래에 나옵니다. 다른 하이퍼바이저 연결을 고르면 PBS 는 나오지 않습니다.
@@ -177,6 +182,11 @@ VM 이 쓰고 있는 VNet 은 지울 수 없습니다. 고객 vDC 가 쓰는 항
 ### IP·MAC 관리 {#ip-mac}
 
 Proxmox VE·VMware·Hyper-V·Nutanix·Citrix XenServer 의 **노드(호스트) 아래에 VM 을 묶어** MAC·IP 를 한눈에 봅니다. 보기만 하는 화면이며, 운영 중인 노드·VM 의 설정은 바꾸지 않습니다.
+
+<figure markdown="span">
+  ![IP·MAC 관리 — 하이퍼바이저별 노드와 VM 의 MAC·IP](../assets/manual/screens/topology-ipmac.webp){ loading=lazy }
+  <figcaption>IP·MAC 관리 — 하이퍼바이저별 노드와 VM 의 MAC·IP</figcaption>
+</figure>
 
 - **하이퍼바이저 구분**: 위쪽 단추(**전체** · **Proxmox VE** · **VMware** · **Hyper-V** · **Nutanix** · **Citrix XenServer**)로 하이퍼바이저별로 나눠 봅니다. 단추마다 로고와 노드·VM 수가 있고, 표에서도 하이퍼바이저가 바뀌는 곳마다 로고와 이름이 있는 구역 머리와 색 띠로 구분합니다.
 - **노드 줄**: 로고, 노드 이름, 상태(온라인·오프라인·점검 중), 연결·클러스터 이름, CPU·메모리 사용률, 노드의 IP·MAC, 카드 이름·네트워크. 노드 이름을 누르면 인벤토리에서 엽니다.
