@@ -11,6 +11,7 @@ vi.mock('@xyflow/react', () => ({
   ),
   Background: () => null,
   useReactFlow: () => ({ fitView }),
+  useStore: () => 0, // MOAVI: 영역 크기 (useMoaviRefitOnResize)
   Handle: () => null,
   Position: { Top: 'top', Bottom: 'bottom', Left: 'left', Right: 'right' },
 }))

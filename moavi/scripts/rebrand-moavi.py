@@ -5773,6 +5773,24 @@ n7(_TOPO + "components/TopologyCanvas.tsx", [
      "      <Background gap={20} size={0} />\n      <MoaviTopoLegend nodes={nodes} edges={edges} />\n    </ReactFlow>\n",
      "<MoaviTopoLegend nodes={nodes} edges={edges} />"),
 ])
+# 영역 크기가 바뀌면 다시 맞춤 (2026-12-27): 처음 열 때 왼쪽 메뉴가 늦게 펼쳐지면 오른쪽이 잘리던 것
+n7(_TOPO + "components/TopologyCanvas.tsx", [
+    ("import MoaviTopoLegend from '@/components/moavi/ipmac/MoaviTopoLegend' // MOAVI: 선 색 범례\n",
+     "import MoaviTopoLegend from '@/components/moavi/ipmac/MoaviTopoLegend' // MOAVI: 선 색 범례\n"
+     "import { useMoaviRefitOnResize } from '@/components/moavi/ipmac/useMoaviRefitOnResize' // MOAVI: 영역 크기가 바뀌면 다시 맞춤\n",
+     "import { useMoaviRefitOnResize }"),
+    ("  const { fitView } = useReactFlow()\n",
+     "  const { fitView } = useReactFlow()\n  const moaviMoveStart = useMoaviRefitOnResize() // MOAVI\n",
+     "const moaviMoveStart = useMoaviRefitOnResize()"),
+    ("      onPaneClick={onPaneClick}\n",
+     "      onPaneClick={onPaneClick}\n      onMoveStart={moaviMoveStart} // MOAVI\n",
+     "onMoveStart={moaviMoveStart}"),
+])
+n7(_TOPO + "components/TopologyCanvas.test.tsx", [
+    ("  useReactFlow: () => ({ fitView }),\n",
+     "  useReactFlow: () => ({ fitView }),\n  useStore: () => 0, // MOAVI: 영역 크기 (useMoaviRefitOnResize)\n",
+     "useStore: () => 0, // MOAVI"),
+])
 n7(_TOPO + "components/TopologyToolbar.tsx", [
     ("  const { fitView, getNodes } = useReactFlow()\n",
      "  const { fitView, getNodes, getEdges } = useReactFlow()\n  const moaviEn = moaviUseLocale() === 'en' // MOAVI: PNG 범례 글자\n",
