@@ -18,9 +18,9 @@ export function widgetColors(isDark: boolean) {
     // Text
     // MOAVI: 불투명 글자색 (반투명이라 흐릿하던 문제)
     textPrimary: isDark ? '#E6EAF2' : '#0F172A',
-    textSecondary: isDark ? '#A9B4C8' : '#3E4C63',
-    textMuted: isDark ? '#8C98AE' : '#5B6780',
-    textFaint: isDark ? '#5F6C84' : '#94A3B8',
+    textSecondary: isDark ? '#BCC6D8' : '#2C394D',
+    textMuted: isDark ? '#A0ACC1' : '#4C576B',
+    textFaint: isDark ? '#95A2B9' : '#566176', // MOAVI: 흐린 글자도 4.5:1 이상
 
     // Surfaces
     surfaceHover: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',

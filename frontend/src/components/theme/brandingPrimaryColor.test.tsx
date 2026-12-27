@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, cleanup, screen } from '@testing-library/react'
 import { useTheme } from '@mui/material/styles'
+import { readablePaletteColor } from '@/lib/moavi/theme/readableColor' // MOAVI: 주색 대비 맞춤
+import { getLightBackground } from '@configs/lightBackgroundConfig'
+const moaviBg = getLightBackground('neutral').colors
+const moaviReadable = (c: string) => readablePaletteColor(c, [moaviBg.paper, moaviBg.body]).main
 
 // `@core/theme` pulls a Google font through the Next build pipeline at import time.
 vi.mock('next/font/google', () => ({ Inter: () => ({ style: { fontFamily: 'Inter' } }) }))
@@ -64,27 +68,27 @@ describe('branding primary colour reaching the palette (#754)', () => {
   it('applies the colour the administrator meant', () => {
     renderWithBrandingColor('00ECB2')
 
-    expect(resolvedPrimary()).toBe('#00ECB2')
+    expect(resolvedPrimary()).toBe(moaviReadable('#00ECB2'))
   })
 
   it.each(['turquoise', '#ZZZZZZ', '#00EC', '#00-CB2'])(
     'falls back to the user palette instead of breaking on %s',
     value => {
       expect(() => renderWithBrandingColor(value)).not.toThrow()
-      expect(resolvedPrimary()).toBe('#E57000')
+      expect(resolvedPrimary()).toBe(moaviReadable('#E57000'))
     }
   )
 
   it('honours a well-formed branding colour over the user setting', () => {
     renderWithBrandingColor('#00ECB2')
 
-    expect(resolvedPrimary()).toBe('#00ECB2')
+    expect(resolvedPrimary()).toBe(moaviReadable('#00ECB2'))
   })
 
   it('keeps the user setting when branding sets no colour', () => {
     renderWithBrandingColor('')
 
-    expect(resolvedPrimary()).toBe('#E57000')
+    expect(resolvedPrimary()).toBe(moaviReadable('#E57000'))
   })
 
   it('survives a user setting that is itself unusable', () => {
@@ -92,6 +96,6 @@ describe('branding primary colour reaching the palette (#754)', () => {
 
     expect(() => renderWithBrandingColor('')).not.toThrow()
     // Falls back to the product default primary (MOAVI blue, primaryColorConfig[0]).
-    expect(resolvedPrimary()).toBe('#1668E3')
+    expect(resolvedPrimary()).toBe(moaviReadable('#1668E3'))
   })
 })
