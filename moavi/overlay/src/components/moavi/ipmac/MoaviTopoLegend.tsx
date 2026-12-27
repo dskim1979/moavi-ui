@@ -28,7 +28,7 @@ export default function MoaviTopoLegend({ nodes, edges }: { nodes: Node[]; edges
   if (rows.length === 0) return null
 
   return (
-    <Panel position='bottom-left' style={{ margin: 8 }}>
+    <Panel position='top-left' style={{ margin: 8 }}>
       {!open ? (
         <Box
           component='button'
@@ -44,7 +44,7 @@ export default function MoaviTopoLegend({ nodes, edges }: { nodes: Node[]; edges
         >
           <i className='ri-palette-line' style={{ fontSize: 14 }} />
           {legendTitle(en)}
-          <i className='ri-arrow-up-s-line' style={{ fontSize: 14 }} />
+          <i className='ri-arrow-down-s-line' style={{ fontSize: 14 }} />
         </Box>
       ) : (
         <Box
@@ -57,7 +57,7 @@ export default function MoaviTopoLegend({ nodes, edges }: { nodes: Node[]; edges
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
             <Typography variant='caption' sx={{ fontWeight: 700, fontSize: 12 }}>{legendTitle(en)}</Typography>
             <IconButton size='small' onClick={toggle} aria-expanded aria-label={en ? 'Hide legend' : '범례 접기'} sx={{ p: 0.25 }}>
-              <i className='ri-arrow-down-s-line' style={{ fontSize: 16 }} />
+              <i className='ri-arrow-up-s-line' style={{ fontSize: 16 }} />
             </IconButton>
           </Box>
           <Box component='ul' sx={{ listStyle: 'none', m: 0, mt: 0.25, p: 0 }}>
