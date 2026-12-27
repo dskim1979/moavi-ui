@@ -10,6 +10,8 @@
 
 import { NextResponse } from 'next/server'
 import { kubeDemoResponse } from './kubeDemo' // 쿠버네티스 화면 가짜 응답
+import { hvDemoAddresses, hvDemoConns } from './hvDemo' // Hyper-V · Nutanix · XenServer 가짜 자료
+import { guestNetworks } from './guestNet' // Proxmox VM 의 MAC·IP·네트워크
 import { moavi12DemoResponse } from './moavi12Demo' // 1.2 화면(SDN 편집·컨테이너 이동·vMotion·cloud-init) 가짜 응답
 
 import mockDataJson from '@/lib/demo/mock-data.json'
@@ -1424,11 +1426,12 @@ function sflowDemo(url: URL): any[] | null {
   return [...by.values()].sort((a, b) => b.bytes_in + b.bytes_out - a.bytes_in - a.bytes_out)
 }
 
-// ── VMware 모니터링 (보기 전용) — 데모의 'ESXi Datacenter' 연결(demo-esxi-001)과 같은 VM 들, 사용량은 시각에 따라 조금씩 움직임
-function vmwareDemo() {
+// ── VMware 모니터링 (보기 전용) — 데모의 'ESXi Datacenter' 연결(demo-esxi-001, 호스트 4대 vCenter)과 같은 VM 들, 사용량은 시각에 따라 조금씩 움직임
+// 호스트 4대 — 호스트 이동(moavi12Demo ESXI)·재해복구(drDemo) 데모와 같은 구성. VM 위치도 호스트 이동 화면과 같게
+const VMW_VM_HOST: Record<string, string> = { 'vm-103': 'host-12', 'vm-104': 'host-12', 'vm-105': 'host-13', 'vm-106': 'host-13' }
+export function vmwareDemo() {
   const t = Date.now() / 60_000
   const wave = (base: number, amp: number, phase: number) => Math.max(1, Math.round(base + Math.sin(t / 7 + phase) * amp))
-  const host = 'ha-host'
   const GB = 1024 ** 3
   const vms = [
     { mor: 'vm-101', name: 'legacy-erp-01', power: 'poweredOn', vcpu: 4, memMb: 16384, cpu: wave(38, 8, 0), mem: wave(62, 5, 1) },
@@ -1438,7 +1441,7 @@ function vmwareDemo() {
     { mor: 'vm-105', name: 'legacy-sharepoint', power: 'poweredOn', vcpu: 6, memMb: 32768, cpu: wave(27, 6, 6), mem: wave(55, 4, 7) },
     { mor: 'vm-106', name: 'legacy-monitoring', power: 'suspended', vcpu: 2, memMb: 4096, cpu: 0, mem: 0 },
   ].map((v, i) => ({
-    mor: v.mor, name: v.name, host, power: v.power, vcpu: v.vcpu, memMb: v.memMb,
+    mor: v.mor, name: v.name, host: VMW_VM_HOST[v.mor] ?? 'host-11', power: v.power, vcpu: v.vcpu, memMb: v.memMb,
     guestOs: ['Microsoft Windows Server 2019 (64-bit)', 'Microsoft Windows Server 2016 (64-bit)', 'Oracle Linux 8 (64-bit)', 'Ubuntu Linux (64-bit)', 'Microsoft Windows Server 2019 (64-bit)', 'CentOS 8 (64-bit)'][i],
     ip: v.power === 'poweredOn' ? `10.10.60.${101 + i}` : '', tools: v.power === 'poweredOn' ? 'guestToolsRunning' : 'guestToolsNotRunning',
     committed: [175, 1024, 2048, 200, 700, 100][i] * GB, provisioned: [205, 1024, 2148, 200, 750, 100][i] * GB,
@@ -1446,29 +1449,34 @@ function vmwareDemo() {
     cpuUsedMhz: Math.round((v.cpu / 100) * v.vcpu * 2900), cpuMaxMhz: v.vcpu * 2900,
     memUsedMb: Math.round((v.mem / 100) * v.memMb), uptimeS: v.power === 'poweredOn' ? 41 * 86_400 + 3600 * 5 : 0,
   }))
-  const cpuUsed = vms.reduce((s, v) => s + v.cpuUsedMhz, 0) + 1800
-  const memUsed = vms.reduce((s, v) => s + v.memUsedMb, 0) * 1024 * 1024 + 6 * GB
+  const vmwHosts = [
+    { mor: 'host-11', name: 'esxi-01.demo.local', memGB: 512, cpuBase: 9_400, memUsedGB: 324, status: 'ok' as const },
+    { mor: 'host-12', name: 'esxi-02.demo.local', memGB: 512, cpuBase: 14_200, memUsedGB: 271, status: 'warn' as const },
+    { mor: 'host-13', name: 'esxi-03.demo.local', memGB: 512, cpuBase: 5_100, memUsedGB: 210, status: 'ok' as const },
+    { mor: 'host-14', name: 'esxi-04.demo.local', memGB: 384, cpuBase: 1_200, memUsedGB: 12, status: 'ok' as const, maintenance: true },
+  ]
+  const hostIds = vmwHosts.map(h => h.mor)
   const now = new Date().toISOString()
   const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
   const monitor = {
-    isVcenter: false, version: '8.0.3.0', fetchedAt: now,
-    hosts: [{
-      mor: host, name: 'esxi-dc01.demo.local', cluster: null, connection: 'connected', power: 'poweredOn', maintenance: false, status: 'warn',
-      cpuUsedMhz: cpuUsed, cpuTotalMhz: 24 * 2900, cores: 24, memUsedBytes: memUsed, memTotalBytes: 192 * GB, uptimeS: 87 * 86_400,
+    isVcenter: true, version: '8.0.3.0', fetchedAt: now,
+    hosts: vmwHosts.map((h, i) => ({
+      mor: h.mor, name: h.name, cluster: 'Demo-Cluster', connection: 'connected', power: 'poweredOn', maintenance: !!h.maintenance, status: h.status,
+      cpuUsedMhz: wave(h.cpuBase, 900, i), cpuTotalMhz: 24 * 2900, cores: 24, memUsedBytes: h.memUsedGB * GB, memTotalBytes: h.memGB * GB, uptimeS: (87 - i * 9) * 86_400,
       vendor: 'Dell Inc.', model: 'PowerEdge R740', product: 'VMware ESXi 8.0.3 build-24022510',
-    }],
+    })),
     vms,
     datastores: [
-      { mor: 'datastore-11', name: 'ds-ssd01', type: 'VMFS', capacity: 3.6 * 1024 * GB, free: 1.5 * 1024 * GB, accessible: true, hosts: [host] },
-      { mor: 'datastore-12', name: 'ds-ssd02', type: 'VMFS', capacity: 3.6 * 1024 * GB, free: 0.43 * 1024 * GB, accessible: true, hosts: [host] },
-      { mor: 'datastore-13', name: 'nfs-archive', type: 'NFS', capacity: 20 * 1024 * GB, free: 11.8 * 1024 * GB, accessible: true, hosts: [host] },
+      { mor: 'datastore-11', name: 'ds-ssd01', type: 'VMFS', capacity: 3.6 * 1024 * GB, free: 1.5 * 1024 * GB, accessible: true, hosts: hostIds },
+      { mor: 'datastore-12', name: 'ds-ssd02', type: 'VMFS', capacity: 3.6 * 1024 * GB, free: 0.43 * 1024 * GB, accessible: true, hosts: hostIds },
+      { mor: 'datastore-13', name: 'nfs-archive', type: 'NFS', capacity: 20 * 1024 * GB, free: 11.8 * 1024 * GB, accessible: true, hosts: hostIds },
     ],
     alarms: [
       { key: 'alarm-6.vm-103', entityType: 'VirtualMachine', entity: 'vm-103', entityName: 'legacy-oracle-db', alarm: 'alarm-6', name: 'Virtual machine memory usage', status: 'red', time: ago(23), acknowledged: false },
       { key: 'alarm-8.datastore-12', entityType: 'Datastore', entity: 'datastore-12', entityName: 'ds-ssd02', alarm: 'alarm-8', name: 'Datastore usage on disk', status: 'yellow', time: ago(140), acknowledged: false },
     ],
   }
-  return { id: 'demo-esxi-001', name: 'ESXi Datacenter', type: 'vmware', label: 'VMware vSphere', url: 'https://10.10.10.60', capabilities: { clone: false, suspend: true, guestOps: true, replica: true }, ok: true, monitor }
+  return { id: 'demo-esxi-001', name: '기존 VMware 데이터센터', type: 'vmware', label: 'VMware vSphere', url: 'https://10.10.10.60', capabilities: { clone: true, suspend: true, guestOps: true, replica: true }, ok: true, monitor }
 }
 
 /** 사이트 복구 · 다른 하이퍼바이저 보호 (GET /api/v1/moavi/dr) — 보호 그룹 1개 · 테스트 VM 1대 · 훈련 기록 */
@@ -1620,15 +1628,16 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
     const sf = sflowDemo(new URL(req.url))
     if (sf) return json(sf)
   }
+  if (method === 'POST' && path === '/api/v1/vms/networks') return guestNetworks(req) // 네트워크 구성 > 네트워크 탭 (읽기)
   if (!path.startsWith('/api/v1/moavi/')) return null
   const kube = kubeDemoResponse(req, path, method)
   if (kube) return kube
   const v12 = moavi12DemoResponse(req, path, method)
   if (v12) return v12
   // VMware VM 스냅샷 목록 (데모 — 만들기·지우기 같은 작업은 아래에서 막힘)
-  if (method === 'GET' && /^\/api\/v1\/moavi\/hv\/demo-esxi-001\/vms\/vm-\d+$/.test(path)) {
+  if (method === 'GET' && /^\/api\/v1\/moavi\/hv\/demo-[a-z0-9-]+\/vms\/[^/]+$/.test(path)) {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
-    return json({ data: { snapshots: path.endsWith('vm-103') ? [
+    return json({ data: { snapshots: path.endsWith('demo-esxi-001/vms/vm-103') ? [
       { mor: 'snapshot-31', name: 'before-patch-2026-11', description: 'Oracle 19.21 패치 전', created: ago(24 * 18), current: false, depth: 0 },
       { mor: 'snapshot-32', name: 'after-patch', description: '', created: ago(24 * 17), current: true, depth: 1 },
     ] : [] } })
@@ -1636,6 +1645,11 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   const en = isEn(req)
   const url = new URL(req.url)
 
+  const hvOne = method === 'GET' ? /^\/api\/v1\/moavi\/hv\/([^/]+)$/.exec(path) : null
+  if (hvOne) {
+    const c = hvDemoConns(vmwareDemo()).find(x => x.id === decodeURIComponent(hvOne[1]))
+    if (c) return json({ data: { id: c.id, name: c.name, type: c.type, ...c.monitor } })
+  }
   if (path === '/api/v1/moavi/reports' && method === 'POST') return reports(req)
   if (path === '/api/v1/moavi/ai/chat' && method === 'POST') return aiChat(req, en)
   if (method === 'POST' && (path === '/api/v1/moavi/storage/shared' || path === '/api/v1/moavi/storage/san')) return sharedStoragePost(req, en)
@@ -1700,8 +1714,8 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
         },
       })
     }
-    case '/api/v1/moavi/hv': return json({ data: [vmwareDemo()] })
-    case '/api/v1/moavi/hv/demo-esxi-001': { const c = vmwareDemo(); return json({ data: { id: c.id, name: c.name, type: 'vmware', ...c.monitor } }) }
+    case '/api/v1/moavi/hv': { const k = url.searchParams.get('type'); return json({ data: hvDemoConns(vmwareDemo()).filter(c => !k || c.type === k) }) }
+    case '/api/v1/moavi/ipmac': return json({ data: hvDemoAddresses(vmwareDemo()) })
     case '/api/v1/moavi/hardware': return json(hardwareList(en))
     case '/api/v1/moavi/hardware/alerts': return json(hardwareAlerts(en))
     case '/api/v1/moavi/vm-health': return json(vmHealth(url, en))

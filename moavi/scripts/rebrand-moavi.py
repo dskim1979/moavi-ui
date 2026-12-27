@@ -5672,17 +5672,20 @@ patch(FE / "src/app/(dashboard)/infrastructure/inventory/page.tsx", [
      r"\2}\n\1",
      "selectType === 'extvm' || selectType === 'exthost'"),
 ])
-for lang, name, bm_re, basemap, loc_re, loc in (
-        ("ko.json", "네트워크 구성",
+for lang, name, title, nodata, bm_re, basemap, loc_re, loc in (
+        ("ko.json", "네트워크 구성", "모든 하이퍼바이저의 연결 · 네트워크 · IP·MAC", "보여 줄 연결이 없습니다",
          r'"desc": "토폴로지 지도와 데이터센터 지도의 배경입니다\.[^"]*"', "관제 화면 지도와 데이터센터 지도의 배경입니다. MOAVI 지도는 인터넷 없이도 나옵니다.",
          r'"locationInfo": "토폴로지 맵을 위한 좌표를 설정합니다\."', "관제 화면 지도에 쓸 좌표를 설정합니다."),
-        ("en.json", "Network Map",
+        ("en.json", "Network Map", "Connections, networks and IP/MAC of every hypervisor", "Nothing to show",
          r'"desc": "Background of the topology map and the data center map\.[^"]*"', "Background of the operations map and the data center map. The MOAVI map works without internet.",
          r'"locationInfo": "Set coordinates for the topology map\."', "Set coordinates for the operations map.")):
     patch(FE / "src/messages" / lang, [
         (r'(\n\s*"topology": )"[^"]*",', rf'\1"{name}",', f'"topology": "{name}"'),
         (bm_re, f'"desc": "{basemap}"', basemap),
         (loc_re, f'"locationInfo": "{loc}"', loc),
+        # 화면 부제·빈 화면 문구에 남은 예전 이름
+        (r'"title": "(?:인프라 토폴로지|Infrastructure Topology)"', f'"title": "{title}"', f'"title": "{title}"'),
+        (r'"noData": "(?:토폴로지 데이터 없음|No topology data)"', f'"noData": "{nodata}"', f'"noData": "{nodata}"'),
     ])
 # 구성도·네트워크 탭에도 다른 하이퍼바이저 (2026-12-25) — 연결 → 호스트 → VM / 연결 → 네트워크, 상자마다 로고
 #  자료는 IP·MAC 관리와 같은 /api/v1/moavi/ipmac. 그래프 계산 lib/moavi/ipmac/topoHv.ts, 상자 MoaviHvTopoNodes, 상세 창 MoaviHvTopoSidebar

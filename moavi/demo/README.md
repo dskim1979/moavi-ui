@@ -23,7 +23,10 @@
 | 변경 작업 | 저장·실행·할당·삭제는 '데모 모드에서는 할 수 없습니다' |
 | 판 전환 | 상단 띠 오른쪽 **Enterprise / Standard / Community** — 그 판의 실제 설치와 같은 라이선스 응답. Standard 는 운영 기능(경보·보고서·RBAC·작업 센터·순차 업데이트 등)만, 고급 기능(DRS·GPU·마이크로세그·사이트 복구·멀티 테넌트·AI)은 숨김. Community 는 유료 기능 없음. 쿠키 `moavi-demo-edition`, 30일 유지 |
 | 쿠버네티스 (1.2) | Enterprise 판에서 별도 라이선스 옵션 '쿠버네티스'까지 켜서 보여 줌 — 클러스터 3개(운영 RKE2 · 개발 k3s · 대외 관리형 조회 전용), 노드는 인벤토리의 k8s·dev VM 과 연결 (`lib/moavi/demo/kubeDemo.ts`) |
+| 여러 하이퍼바이저 | Proxmox 2개와 함께 VMware vCenter(호스트 4대) · Hyper-V(2대) · Nutanix(3대) · Citrix XenServer(2대) — 대시보드·인벤토리·네트워크 구성·IP·MAC 관리가 같은 자료를 씀 (`lib/moavi/demo/hvDemo.ts`, 연결 목록은 `apply-demo.py` 의 HV_CONNS). Proxmox VM 의 MAC·IP·네트워크는 `guestNet.ts` |
 | 1.2 화면 | SDN 편집 · 컨테이너 클러스터 간 이동 · VMware 호스트 이동(vMotion) · 초기 설정 파일(cloud-init) 목록 (`lib/moavi/demo/moavi12Demo.ts`) — 실제 작업 단추는 데모에서 막힘 |
+
+**새 기능을 넣을 때는 데모 자료도 같은 작업에서 함께 만듭니다.** 새 읽기 API(`/api/v1/...`)에 가짜 응답이 없으면 데모가 빈 목록을 돌려줘 화면에 아무것도 나오지 않습니다(오류도 나지 않음). 넣은 뒤 데모 화면에서 보이는지 확인합니다.
 
 ## 만들기 (CI)
 

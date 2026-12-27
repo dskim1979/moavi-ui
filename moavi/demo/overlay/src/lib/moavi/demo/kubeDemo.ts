@@ -69,6 +69,10 @@ const EDGE: ClusterDef = {
   ],
 }
 const CLUSTERS = [PROD, DEV, EDGE]
+
+/** 쿠버네티스 노드 VM 의 IP (VMID → IP) — 네트워크 구성·IP·MAC 관리와 맞춤 */
+export const kubeNodeIps = (): Record<number, string> =>
+  Object.fromEntries(CLUSTERS.flatMap(c => c.nodes.filter(n => n.vmid).map(n => [n.vmid as number, n.ip])))
 const byId = (id: string) => CLUSTERS.find(c => c.id === id)
 
 // ---------------------------------------------------------------- 앱(워크로드)
@@ -215,10 +219,11 @@ function appUse(c: ClusterDef) {
 function overview(c: ClusterDef) {
   const apps = appsOf(c)
   const allPods = apps.flatMap(a => podsOf(c, a))
+  const sysPods = c.nodes.reduce((n, x) => n + (x.cp ? 6 : 3), 0) // 노드마다 있는 시스템 파드 — 대시보드 파드 수와 같게
   return {
     version: c.version, platform: c.distro === 'rke2' ? 'RKE2' : c.distro === 'k3s' ? 'k3s' : 'Amazon EKS', metrics: true,
     nodes: c.nodes.map(n => ({ ...nodeView(c, n), asked: { cpu: Math.round(n.cpu * (n.use[0] + 12)) / 100, memory: Math.round((n.memGi * GiB * (n.use[1] + 8)) / 100), pods: allPods.filter(p => p.node === n.name).length }, used: { cpu: Math.round(n.cpu * n.use[0]) / 100, memory: Math.round((n.memGi * GiB * n.use[1]) / 100) } })),
-    counts: { namespaces: new Set(apps.map(a => a.ns)).size + 4, pods: allPods.length, running: allPods.filter(p => p.ok).length, workloads: apps.length, volumes: apps.filter(a => a.kind === 'StatefulSet').reduce((s, a) => s + a.want, 0), finished: c === PROD ? 6 : 2 },
+    counts: { namespaces: new Set(apps.map(a => a.ns)).size + 4, pods: allPods.length + sysPods, running: allPods.filter(p => p.ok).length + sysPods, workloads: apps.length, volumes: apps.filter(a => a.kind === 'StatefulSet').reduce((s, a) => s + a.want, 0), finished: c === PROD ? 6 : 2 },
     apps: appUse(c), problems: problemsOf(c), accessExpires: c.readOnly ? ahead(21) : null,
   }
 }

@@ -52,8 +52,8 @@
 ## 가. Proxmox 클러스터 간 DR
 
 <figure markdown="span">
-  ![Proxmox 클러스터 간 DR 현황 — 운영 사이트와 재해 복구 사이트 구성도, RPO 준수, 복제 대역폭](../assets/manual/screens/site-recovery.webp){ loading=lazy }
-  <figcaption>Proxmox 클러스터 간 DR 현황 — 운영 사이트와 재해 복구 사이트 구성도, RPO 준수, 복제 대역폭</figcaption>
+  ![Proxmox 클러스터 간 DR 현황 — 보호 그룹 카드(원본 왼쪽, DR 오른쪽), RPO, DR 세부 정보](../assets/manual/screens/site-recovery.webp){ loading=lazy }
+  <figcaption>Proxmox 클러스터 간 DR 현황 — 보호 그룹 카드(원본 왼쪽, DR 오른쪽), RPO, DR 세부 정보</figcaption>
 </figure>
 
 ### 준비

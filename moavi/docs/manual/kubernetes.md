@@ -16,6 +16,11 @@
 | **클러스터** | 등록한 클러스터 목록. 누르면 그 클러스터 화면으로 |
 | **앱 현황** | 클러스터마다 어떤 앱이 설치되어 있는지 한 표로. 빠진 앱은 **빠진 앱 설치**로 |
 
+<figure markdown="span">
+  ![쿠버네티스 대시보드 — 클러스터 한눈에, 사용률 추이, 지금 손볼 것](../assets/manual/screens/kubernetes-dashboard.webp){ loading=lazy }
+  <figcaption>쿠버네티스 대시보드 — 클러스터 한눈에, 사용률 추이, 지금 손볼 것</figcaption>
+</figure>
+
 클러스터를 누르면 다섯 묶음으로 나뉜 화면이 열립니다.
 
 | 묶음 | 탭 |
@@ -100,6 +105,11 @@ MOAVI 가 Proxmox 에 VM 을 만들고 쿠버네티스를 설치한 뒤 바로 �
 - **서버 연결**: 노드가 어느 물리 서버에 있는지 봅니다. **멈추면?** 을 누르면 그 서버와 함께 멈추는 앱을 계산해 보여 줍니다. 서버를 실제로 멈추지 않습니다.
     - **서버가 멈추면 알리기**: 물리 서버나 노드 VM 이 2분쯤 응답하지 않으면 영향을 받는 앱을 종 메뉴와 경보 화면에 알립니다. 메일로도 받을 수 있습니다.
 - **성능**: 지금 사용량(metrics-server 필요)과 지난 추이(Prometheus 또는 Thanos 필요).
+
+<figure markdown="span">
+  ![서버 연결 — 물리 서버마다 어떤 노드와 앱이 있는지, 한 서버에 몰린 앱 경고](../assets/manual/screens/kubernetes-servers.webp){ loading=lazy }
+  <figcaption>서버 연결 — 물리 서버마다 어떤 노드와 앱이 있는지, 한 서버에 몰린 앱 경고</figcaption>
+</figure>
 
 ## 앱 다루기
 

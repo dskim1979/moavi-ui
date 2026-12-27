@@ -13,6 +13,7 @@ CI 의 임시 작업 폴더에서만 frontend 를 데모용으로 고친 뒤 이
 실행: 저장소 최상위에서  python3 moavi/demo/apply-demo.py
      (rebrand-moavi.py 가 적용된 상태에서 — CI 는 리브랜딩 확인 단계 뒤에 실행)
 """
+import json
 import re
 import shutil
 import sys
@@ -133,6 +134,51 @@ for rel in ("lib/demo/demo-api.ts", "lib/demo/mock-data.json", "proxy.ts"):
     if s != s0:
         write(p, s)
         print(f"  ~  frontend/src/{rel} (한국식 이름)")
+
+# 3-1) 여러 하이퍼바이저 — 연결 목록·인벤토리 트리에 Hyper-V · Nutanix · XenServer (자료는 overlay lib/moavi/demo/hvDemo.ts, id·이름을 같게)
+#      VMware 는 호스트 4대 vCenter. Proxmox VM 목록에는 MAC·IP (guestNet.ts)
+HV_CONNS = [
+    ("demo-hyperv-001", "행정업무 Hyper-V 클러스터", "hyperv", "https://10.10.10.70:5986"),
+    ("demo-nutanix-001", "민원서비스 Nutanix 클러스터", "nutanix", "https://10.10.10.80:9440"),
+    ("demo-xcpng-001", "교육지원 XenServer 풀", "xcpng", "https://10.10.10.90"),
+]
+mock_path = SRC / "lib/demo/mock-data.json"
+mock = json.loads(read(mock_path))
+conns = mock["/api/v1/connections"]["data"]
+esxi = next((c for c in conns if c["id"] == "demo-esxi-001"), None)
+if esxi is None:
+    fail("데모 연결 목록에서 demo-esxi-001 을 찾지 못함 (upstream 구조 변경)")
+have = {c["id"] for c in conns}
+extra = [{**esxi, "id": i, "name": n, "type": t, "baseUrl": u} for i, n, t, u in HV_CONNS if i not in have]
+if extra:
+    at = conns.index(esxi) + 1
+    conns[at:at] = extra
+    write(mock_path, json.dumps(mock, ensure_ascii=False, indent=2) + "\n")
+    print(f"  ~  frontend/src/lib/demo/mock-data.json (다른 하이퍼바이저 연결 {len(extra)}개)")
+s = read(api)
+for old, new in (
+    ("connections.filter((c: any) => c.type === 'vmware' || c.type === 'xcpng')",
+     "connections.filter((c: any) => ['vmware', 'xcpng', 'hyperv', 'nutanix'].includes(c.type)) // MOAVI 데모"),
+    ("      ...microsegGuestOverlay(Number(r.vmid), r.tags),\n",
+     "      ...microsegGuestOverlay(Number(r.vmid), r.tags),\n"
+     "      ...demoGuestNet(r, microsegGuestOverlay(Number(r.vmid), r.tags).ips), // MOAVI 데모: MAC·IP\n"),
+    ("`BC:24:11:${((vmid * 7) % 256)", "`BC:24:11:${((vmid * 7 + (vmid >> 8)) % 256)"),
+    ("      isVcenter: false,\n      subType: 'esxi',\n", "      isVcenter: true,\n      subType: 'vcenter',\n"),
+    # 네트워크 구성은 PBS 를 pbsServers 에서 읽음 (실제 /api/v1/inventory 와 같은 이름)
+    ("      id: c.id, name: c.name, type: 'pbs', status: 'online',\n    }))\n\n    return { data: { clusters, pbs } }\n",
+     "      id: c.id, name: c.name, type: 'pbs', status: 'online', version: '3.2-1', datastores: [],\n"
+     "      stats: { totalSize: 10995116277760, totalUsed: 5497558138880, datastoreCount: 1, backupCount: 342 },\n    }))\n\n"
+     "    return { data: { clusters, pbs, pbsServers: pbs } } // MOAVI 데모\n"),
+    ("import mockDataJson from './mock-data.json'\n",
+     "import mockDataJson from './mock-data.json'\nimport { demoGuestNet } from '@/lib/moavi/demo/guestNet' // MOAVI 데모\n"),
+):
+    if new in s:
+        continue
+    if s.count(old) != 1:
+        fail(f"demo-api.ts 에서 바꿀 자리를 찾지 못함: {old.strip()[:60]}")
+    s = s.replace(old, new, 1)
+write(api, s)
+print("  ~  frontend/src/lib/demo/demo-api.ts (여러 하이퍼바이저 · VM MAC·IP)")
 
 # 데모 가짜 자료의 원제품 이름 (계정·토큰·주소·메일) — 나중에 추가된 mocks/ 도 빠지지 않게 lib/demo 전체
 DEMO_BRAND = [
@@ -373,7 +419,6 @@ for p in sorted((SRC / "lib/demo").rglob("*.ts")):
 print(f"  설명 한국어: 표 {len(DEMO_DESC)}개 중 {len(_seen_desc)}개 적용")
 
 # 4) 데이터센터 위치를 한국으로 — 지도(vDC·데이터센터)가 좌표로 그려짐 (원래: 파리·프랑크푸르트)
-import json  # noqa: E402
 
 DC_KR = {
     "demo-dc-paris": {"latitude": 37.5665, "longitude": 126.9780, "country": "KR", "co2CountryPreset": "KR"},     # 서울

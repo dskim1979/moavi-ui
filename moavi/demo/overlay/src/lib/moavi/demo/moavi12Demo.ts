@@ -49,11 +49,11 @@ const ESXI = [
   { mor: 'host-11', name: 'esxi-01.demo.local', memTotal: 512, memFree: 188 },
   { mor: 'host-12', name: 'esxi-02.demo.local', memTotal: 512, memFree: 241 },
   { mor: 'host-13', name: 'esxi-03.demo.local', memTotal: 512, memFree: 302 },
-  { mor: 'host-14', name: 'esxi-04.demo.local', memTotal: 384, memFree: 96, maintenance: true },
+  { mor: 'host-14', name: 'esxi-04.demo.local', memTotal: 384, memFree: 372, maintenance: true },
 ]
 const VM_NAMES: Record<string, string> = { 'vm-101': 'legacy-erp-01', 'vm-102': 'legacy-fileserver', 'vm-103': 'legacy-oracle-db', 'vm-104': 'legacy-jenkins', 'vm-105': 'legacy-sharepoint', 'vm-106': 'legacy-monitoring' }
 function hostMove(vmid: string) {
-  const current = vmid === 'vm-103' || vmid === 'vm-104' ? 'host-12' : 'host-11'
+  const current = vmid === 'vm-103' || vmid === 'vm-104' ? 'host-12' : vmid === 'vm-105' || vmid === 'vm-106' ? 'host-13' : 'host-11'
   const datastores = [
     { mor: 'datastore-21', name: 'vsanDatastore', type: 'vsan', free: 14.2 * 1024 * GiB, capacity: 30 * 1024 * GiB, accessible: true },
     { mor: 'datastore-22', name: 'SAN-LUN-01', type: 'VMFS', free: 3.1 * 1024 * GiB, capacity: 8 * 1024 * GiB, accessible: true },
