@@ -26,6 +26,7 @@ import { PbsServerNode } from './nodes/PbsServerNode'
 import type { SelectedNodeInfo } from '../types'
 import { MOAVI_EDGE_TYPES, MOAVI_HV_NODE_TYPES } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 다른 하이퍼바이저 상자
 import MoaviTopoLegend from '@/components/moavi/ipmac/MoaviTopoLegend' // MOAVI: 선 색 범례
+import { useMoaviRefitOnResize } from '@/components/moavi/ipmac/useMoaviRefitOnResize' // MOAVI: 영역 크기가 바뀌면 다시 맞춤
 
 const nodeTypes = {
   ...MOAVI_HV_NODE_TYPES, // MOAVI
@@ -50,6 +51,7 @@ interface TopologyCanvasProps {
 export default function TopologyCanvas({ nodes, edges, isLoading, onNodeSelect }: TopologyCanvasProps) {
   const t = useTranslations('topology')
   const { fitView } = useReactFlow()
+  const moaviMoveStart = useMoaviRefitOnResize() // MOAVI
 
   // Fit view when nodes change — zoom to a comfortable level for large infras
   useEffect(() => {
@@ -131,6 +133,7 @@ export default function TopologyCanvas({ nodes, edges, isLoading, onNodeSelect }
       edgeTypes={MOAVI_EDGE_TYPES}
       onNodeClick={onNodeClick}
       onPaneClick={onPaneClick}
+      onMoveStart={moaviMoveStart} // MOAVI
       defaultEdgeOptions={defaultEdgeOptions}
       fitView
       fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
