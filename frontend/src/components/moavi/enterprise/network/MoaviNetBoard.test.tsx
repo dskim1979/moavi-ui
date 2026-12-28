@@ -1,0 +1,49 @@
+// MOAVI 현황 관제판 — 칸들이 그려지고, 감시 줄에서 허용 · 무시, 누르면 그 화면으로
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+
+import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
+import type { MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
+
+import MoaviNetBoard from './MoaviNetBoard'
+
+vi.mock('./traffic/MoaviAnomalyTab', () => ({
+  useAnomalies: () => ({ data: { anomalies: [{ id: 'x', kind: 'scan', level: 'danger', who: '203.0.113.7', target: 'web', pairKeys: [] }] }, loading: false, error: null }),
+}))
+
+afterEach(cleanup)
+
+const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8', state: 'enforce', egress_state: 'off', isolate_members: false } as unknown as MicrosegZone)
+const seen = (id: string, dport: string, hits: number): MicrosegSuggestion => ({
+  id, policy_id: 'p', connection_id: 'c', kind: 'blocked', src_key: '10.0.0.1', src_ip: '10.0.0.1', src_zone_id: 'web', dst_ip: '10.0.2.11', dst_zone_id: 'db', proto: 'tcp', dport, hits,
+  first_seen: '', last_seen: '2026-12-28T01:00:00Z', status: 'pending',
+} as MicrosegSuggestion)
+
+describe('MoaviNetBoard', () => {
+  it('draws the panels, resolves from the live list and opens the screens', async () => {
+    const onResolve = vi.fn().mockResolvedValue(true)
+    const onOpenObservation = vi.fn(), onOpenAnomaly = vi.fn(), onOpenPolicy = vi.fn()
+    renderWithProviders(<MoaviNetBoard connectionId='c' zones={[zone('web'), zone('db')]} flows={[]} suggestions={[seen('a', '22', 30), seen('b', '80', 5)]}
+      coverage={{ enabled: 25, total: 73 }} pendingChanges={2} canWrite onResolve={onResolve}
+      onOpenObservation={onOpenObservation} onOpenAnomaly={onOpenAnomaly} onOpenPolicy={onOpenPolicy} />)
+    expect(screen.getByTestId('board-rank-pairs')).toHaveTextContent('web → db · SSH 22')
+    expect(screen.getByTestId('board-rank-services')).toHaveTextContent('HTTP 80')
+    expect(screen.getByTestId('board-vms')).toHaveTextContent('25')
+    expect(screen.getByTestId('board-vms')).toHaveTextContent('48')
+    expect(screen.getAllByTestId('board-event')).toHaveLength(2)
+    expect(screen.getByTestId('board-anomaly-row')).toHaveTextContent('203.0.113.7 → web')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Allow' })[0])
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith(['a'], 'accept'))
+    await screen.findByText('allowed · waiting to apply')
+    fireEvent.click(screen.getByTestId('board-zone-db'))
+    expect(onOpenObservation).toHaveBeenCalledWith({ zoneId: 'db' })
+    fireEvent.click(screen.getByTestId('board-anomaly-row'))
+    expect(onOpenAnomaly).toHaveBeenCalled()
+  })
+
+  it('has no allow button without the write right', () => {
+    renderWithProviders(<MoaviNetBoard zones={[zone('web'), zone('db')]} flows={[]} suggestions={[seen('a', '22', 30)]} coverage={null} pendingChanges={null}
+      onResolve={vi.fn()} onOpenObservation={() => {}} onOpenPolicy={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
+  })
+})

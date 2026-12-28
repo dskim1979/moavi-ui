@@ -15,6 +15,9 @@ import type * as firewallAPIType from '@/lib/api/firewall'
 import DashboardTab from './DashboardTab'
 import { forgetHeldEvents } from './usePostureEvents'
 
+// MOAVI: 현황 관제판의 이상 트래픽 칸은 sFlow 를 따로 읽음 — 이 시험은 예전 블록의 요청만 세므로 비워 둠 (관제판은 MoaviNetBoard.test)
+vi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({ useAnomalies: () => ({ data: null, loading: false, error: null }) }))
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

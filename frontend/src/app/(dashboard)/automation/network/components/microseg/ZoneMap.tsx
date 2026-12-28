@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Box, Button, Chip, Tooltip, Typography } from '@mui/material'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import type { ListSuggestionsParams } from '@/lib/microseg/api'
 import type { MicrosegFlow, SuggestionAction } from '@/lib/microseg/types'
@@ -25,6 +25,9 @@ import MapToolbar, { useExternalAddresses, useFlowFilters, useMapView, type MapV
 import MoaviZoneIso from '@/components/moavi/enterprise/network/MoaviZoneIso'
 import MoaviZoneBlast from '@/components/moavi/enterprise/network/MoaviZoneBlast'
 import MoaviFlowPulse from '@/components/moavi/enterprise/network/MoaviFlowPulse'
+import MoaviPathSearch from '@/components/moavi/enterprise/network/MoaviPathSearch'
+import { useMicrosegAccess } from './microsegAccess'
+import { useResolveSuggestions } from './observationParts'
 import { SlotActions } from './microsegAccess'
 import { useNamedNetworks } from './namedNetworksContext'
 import SeenPeriodPicker from './SeenPeriodPicker'
@@ -133,6 +136,11 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   const { revision } = useLastRevisionSnapshot(connectionId, policy.pending_changes ? policy.last_revision?.id : null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [hover, setHover] = useState<string | null>(null)
+  // MOAVI: 흐름 지도 오른쪽 '정책 및 경로 검색'
+  const locale = useLocale()
+  const [pathOpen, setPathOpen] = useState(false)
+  const pathAccess = useMicrosegAccess(connectionId, readIds)
+  const { resolve: resolvePath } = useResolveSuggestions(connectionId, policy.version, reloadPolicy, suggestions.reload)
   const [keyFocus, setKeyFocus] = useState<string | null>(null)
   // The selected zone or guest whose other flows were asked back ("Show all flows"): forgotten with the selection.
   const [allFlowsFor, setAllFlowsFor] = useState<string | null>(null)
@@ -627,6 +635,17 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
               </Typography>
             )}
             {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}
+            {!matrix && shown === 'pulse' && !pathOpen && (
+              <Button size='small' variant='contained' disableElevation onClick={() => setPathOpen(true)} startIcon={<i className='ri-route-line' />} data-testid='path-open'
+                sx={{ position: 'absolute', top: 8, right: partial ? 44 : 8, zIndex: 7, textTransform: 'none', boxShadow: 1 }}>
+                {locale === 'en' ? 'Policy & path search' : '정책 및 경로 검색'}
+              </Button>
+            )}
+            {!matrix && shown === 'pulse' && pathOpen && (
+              <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}
+                onResolve={async ids => !!(await resolvePath(ids, 'accept'))?.resolved}
+                onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
+            )}
             {!matrix && shown === 'pulse' && <MoaviFlowPulse input={shownInput} filters={filters} onSelectZone={selectZone} onSelectVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }} hideSide={panelOpen} onOpenObservation={zoneId => goToSubTab('observation', { zoneId })} />}
             {!matrix && shown === 'iso' && (
               <MoaviZoneIso nodes={nodes as any} edges={edges as any} onSelectZone={selectZone} onSelectEdge={selectEdge} onClear={clear} selected={selection} />
