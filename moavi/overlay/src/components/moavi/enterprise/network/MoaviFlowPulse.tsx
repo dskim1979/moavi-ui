@@ -8,7 +8,7 @@
 //  움직임 줄이기(prefers-reduced-motion)를 켰거나 멈춤을 누르면 점이 멈춘 그림
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 
@@ -121,9 +121,34 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
   }, [built, only, filters, zoneOnly])
   const lay: GridLayout = useMemo(() => pulseGrid(model, l => linkLabel(L, l), new Set(model.expandable), compact), [model, L, compact])
   const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix'>('flows')
-  // 확대 · 축소 (null: 화면에 맞춤)
-  const [zoom, setZoom] = useState<number | null>(null)
-  const zoomBy = (f: number) => setZoom(z => Math.min(2.5, Math.max(0.5, (z ?? 1) * f)))
+  // 확대 · 축소 · 이동: 그림 크기는 그대로 두고 안쪽만 옮김. 휠은 마우스 자리를 중심으로, 끌면 옮김, 단추는 가운데 중심.
+  const [view, setView] = useState({ k: 1, x: 0, y: 0 })
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null)
+  const zoomAt = (f: number, cx: number, cy: number) => setView(v => {
+    const k = Math.min(4, Math.max(0.4, v.k * f))
+    const r = k / v.k
+    return { k, x: cx - (cx - v.x) * r, y: cy - (cy - v.y) * r }
+  })
+  const toSvg = (clientX: number, clientY: number) => {
+    const el = svgRef.current, m = typeof el?.getScreenCTM === 'function' ? el.getScreenCTM() : null
+    if (!el || !m || typeof el.createSVGPoint !== 'function') return { x: clientX, y: clientY }
+    const pt = el.createSVGPoint(); pt.x = clientX; pt.y = clientY
+    const q = pt.matrixTransform(m.inverse())
+    return { x: q.x, y: q.y }
+  }
+  const zoomBy = (f: number) => zoomAt(f, lay.width / 2, lay.height / 2)
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const p = toSvg(e.clientX, e.clientY)
+      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  })
 
   // 다른 화면 · 도구 막대 범례와 같은 색: 보호되지 않음 빨강, 차단됨 파랑, 허용됨 초록 (스캔 의심은 주황)
   const C: Record<PulseKind, string> = { allowed: EDGE_COLORS.allowed, blocked: EDGE_COLORS.blocked, unprotected: EDGE_COLORS.unprotected }
@@ -253,17 +278,30 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           <Box sx={{ position: 'absolute', right: 12, bottom: 12, zIndex: 2, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
             <IconButton size='small' aria-label={L.zoomIn} onClick={() => zoomBy(1.25)}><i className='ri-add-line' /></IconButton>
             <IconButton size='small' aria-label={L.zoomOut} onClick={() => zoomBy(0.8)}><i className='ri-subtract-line' /></IconButton>
-            <IconButton size='small' aria-label={L.fit} onClick={() => setZoom(null)}><i className='ri-fullscreen-line' /></IconButton>
+            <IconButton size='small' aria-label={L.fit} onClick={() => setView({ k: 1, x: 0, y: 0 })}><i className='ri-fullscreen-line' /></IconButton>
           </Box>
           <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'start', overflow: 'auto', p: 1.5, bgcolor: canvas, backgroundImage: `radial-gradient(${grid} 1px, transparent 1px)`, backgroundSize: '22px 22px' }}>
             <svg
               role='img'
               aria-label={L.region}
               viewBox={`0 0 ${lay.width} ${lay.height}`}
-              data-zoom={zoom ?? 'fit'}
-              style={zoom === null
-                ? { width: '100%', height: '100%', maxWidth: lay.width * 1.4, maxHeight: lay.height * 1.4, display: 'block', margin: 'auto', fontFamily: 'inherit' }
-                : { width: lay.width * zoom, maxWidth: 'none', height: 'auto', display: 'block', margin: 'auto', fontFamily: 'inherit', flexShrink: 0 }}
+              ref={svgRef}
+              data-zoom={view.k === 1 && !view.x && !view.y ? 'fit' : view.k.toFixed(2)}
+              style={{ width: '100%', height: '100%', maxWidth: lay.width * 1.4, maxHeight: lay.height * 1.4, display: 'block', margin: 'auto', fontFamily: 'inherit', cursor: drag.current?.moved ? 'grabbing' : 'grab', touchAction: 'none', userSelect: 'none' }}
+              onPointerDown={e => { if (e.button !== 0) return; const p = toSvg(e.clientX, e.clientY); drag.current = { px: p.x, py: p.y, x: view.x, y: view.y, moved: false } }}
+              onPointerMove={e => {
+                const d = drag.current
+                if (!d) return
+                const p = toSvg(e.clientX, e.clientY)
+                // svg 틀은 그대로라 누른 자리에서 움직인 거리가 곧 옮길 거리
+                const dx = p.x - d.px, dy = p.y - d.py
+                if (!d.moved && Math.hypot(dx, dy) < 4) return
+                if (!d.moved) { d.moved = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId) }
+                setView(v => ({ ...v, x: d.x + dx, y: d.y + dy }))
+              }}
+              onPointerUp={() => { const d = drag.current; setTimeout(() => { drag.current = null }, 0); if (d?.moved) setView(v => ({ ...v })) }}
+              onPointerLeave={() => { if (drag.current && !drag.current.moved) drag.current = null }}
+              onClickCapture={e => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault() } }}
             >
               <defs>
                 {kinds.map(k => (
@@ -277,6 +315,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                   </marker>
                 ))}
               </defs>
+              <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`} data-testid='pulse-viewport'>
 
               {/* 영역 타일: 색 머리띠 · 이름 · VM 수 · 차단 수, 아래 VM 줄 */}
               {built.zones.map(z => {
@@ -415,6 +454,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                   </Tooltip>
                 )
               })}
+              </g>
             </svg>
           </Box>
         </Box>

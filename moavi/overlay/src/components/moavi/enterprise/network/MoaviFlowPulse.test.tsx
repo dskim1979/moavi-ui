@@ -195,6 +195,25 @@ describe('MoaviFlowPulse', () => {
     expect(svg).toHaveAttribute('data-zoom', 'fit')
   })
 
+  it('zooms with the mouse wheel and moves by dragging, and a drag does not click a zone', () => {
+    reducedMotion(false)
+    const onSelectZone = vi.fn()
+    renderWithProviders(<MoaviFlowPulse input={input()} onSelectZone={onSelectZone} />)
+    const svg = screen.getByRole('img', { name: 'Traffic between zones' })
+    fireEvent.wheel(svg, { deltaY: -100, clientX: 0, clientY: 0 })
+    expect(svg).toHaveAttribute('data-zoom', '1.15')
+    fireEvent.wheel(svg, { deltaY: 100, clientX: 0, clientY: 0 })
+    expect(svg).toHaveAttribute('data-zoom', 'fit')
+    fireEvent.pointerDown(svg, { button: 0, clientX: 10, clientY: 10, pointerId: 1 })
+    fireEvent.pointerMove(svg, { clientX: 60, clientY: 40, pointerId: 1 })
+    expect(screen.getByTestId('pulse-viewport').getAttribute('transform')).toBe('translate(50 30) scale(1)')
+    fireEvent.click(svg)
+    fireEvent.pointerUp(svg, { pointerId: 1 })
+    expect(onSelectZone).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to view' }))
+    expect(screen.getByTestId('pulse-viewport').getAttribute('transform')).toBe('translate(0 0) scale(1)')
+  })
+
   it('puts guests without a zone in the left column, under the outside addresses', () => {
     const toLone: MicrosegSuggestion = { ...blocked, id: 's2', kind: 'would_block', src_key: 'x', src_ip: '10.5.0.9', src_zone_id: '', dst_ip: '10.0.2.11', dst_zone_id: 'db' }
     const fromOut: MicrosegFlow = { ...flow, id: 'f2', src_zone_id: '', src_cidr: '0.0.0.0/0', dst_zone_id: 'web' }
