@@ -72,7 +72,7 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
     <Box data-testid='moavi-zone-rail' component='nav' aria-label={L.title} sx={{ display: 'flex', flexDirection: 'column', border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden', minHeight: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.75, pt: 1.5, pb: 1 }}>
         <Box sx={{ width: 30, height: 30, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: alpha(MOAVI_BLUE, 0.1), color: MOAVI_BLUE }}><i className='ri-layout-grid-line' /></Box>
-        <Typography sx={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{L.title} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>({zones.length})</Box></Typography>
+        <Typography sx={{ fontWeight: 600, fontSize: 15, flex: 1 }}>{L.title} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>({zones.length})</Box></Typography>
         {onAdd && <Button size='small' onClick={onAdd} startIcon={<i className='ri-add-line' />} sx={{ textTransform: 'none', minWidth: 0 }}>{L.add}</Button>}
         {onReload && <IconButton size='small' aria-label={L.reload} onClick={onReload}><i className='ri-refresh-line' /></IconButton>}
       </Box>
@@ -83,7 +83,7 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
         <ButtonBase onClick={() => onSelect(ALL_ZONES)} aria-current={selected === ALL_ZONES ? 'true' : undefined} data-testid='moavi-zone-rail-all' sx={row(selected === ALL_ZONES)}>
           <i className='ri-list-check-2' style={{ fontSize: 15, opacity: 0.7 }} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{L.all}</Typography>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{L.all}</Typography>
             <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.allFlows(flows.length)}</Typography>
           </Box>
           {chevron}
@@ -96,7 +96,7 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
             <ButtonBase key={z.id} onClick={() => onSelect(z.id)} aria-current={on ? 'true' : undefined} data-testid={`moavi-zone-rail-${z.id}`} sx={row(on)}>
               <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: z.color || MOAVI_BLUE, flexShrink: 0 }} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 700 }} noWrap>{z.name}</Typography>
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }} noWrap>{z.name}</Typography>
                 <Typography component='div' sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                   <span>{L.flows(flows.filter(f => flowTouches(f, z.id)).length)}</span>
                   <span>·</span><span>{L.in}</span><StateText value={z.state} text={L.state[z.state] ?? z.state} />

@@ -24,11 +24,12 @@ export function useMoaviView(key: string, initial: MoaviView = 'cards'): [MoaviV
   return [view, change]
 }
 
-export function MoaviViewSwitch({ value, onChange }: { value: MoaviView; onChange: (v: MoaviView) => void }) {
+/** inline: 다른 줄(범례 · 쪽 넘김 줄 등)에 끼워 넣을 때 — 따로 줄을 차지하지 않음 */
+export function MoaviViewSwitch({ value, onChange, inline = false }: { value: MoaviView; onChange: (v: MoaviView) => void; inline?: boolean }) {
   const ko = useLocale() !== 'en'
   const items: Array<[MoaviView, string, string]> = [['cards', ko ? '그림으로' : 'Cards', 'ri-layout-grid-line'], ['table', ko ? '표로' : 'Table', 'ri-table-line']]
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.25 }}>
+    <Box sx={inline ? { display: 'inline-flex', flexShrink: 0 } : { display: 'flex', justifyContent: 'flex-end', mb: 1.25 }}>
       <Box role='radiogroup' aria-label={ko ? '보기' : 'View'} sx={{ display: 'inline-flex', p: 0.4, borderRadius: 5, bgcolor: 'action.hover' }}>
         {items.map(([v, label, icon]) => {
           const on = value === v

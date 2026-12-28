@@ -62,7 +62,7 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
       <Box sx={{ width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(c, 0.14), color: c, flexShrink: 0 }}><i className={icon} style={{ fontSize: 22 }} /></Box>
       <Box sx={{ minWidth: 0 }}>
         <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 600 }}>{label}</Typography>
-        <Typography component='div' sx={{ fontSize: 24, fontWeight: 800, lineHeight: 1.25 }}>{value}</Typography>
+        <Typography component='div' sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.25 }}>{value}</Typography>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>{sub}</Typography>
       </Box>
     </ButtonBase>
@@ -71,7 +71,7 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
 
   return (
     <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5, mb: 2 }}>
-      {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 600, fontSize: 18 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
+      {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500, fontSize: 15 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
       {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, L.blocked, blocked == null ? '…' : L.kinds(blocked), L.blockedSub, onOpenBlocked, (blocked ?? 0) > 0)}
       {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, L.pending, n(pendingCount), L.pendingSub(pendingCount ?? 0), onOpenPending)}
       {card('last', 'ri-calendar-check-fill', '#7C5CFC', L.last, minutes == null ? L.never : L.ago(minutes), L.lastSub, onOpenHistory)}

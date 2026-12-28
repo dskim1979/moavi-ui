@@ -98,7 +98,7 @@ export default function MoaviNetWatch({ zones, flows, suggestions, loading, onOp
     <Box data-testid='net-watch' sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', p: { xs: 2, md: 2.5 }, mb: 2.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.75, flexWrap: 'wrap' }}>
         <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: theme.palette.success.main, boxShadow: `0 0 0 4px ${alpha(theme.palette.success.main, 0.18)}` }} />
-        <Typography sx={{ fontWeight: 800, fontSize: '1rem' }}>{L.title}</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: '1rem' }}>{L.title}</Typography>
         <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{L.sub}</Typography>
         <Box sx={{ flex: 1 }} />
         <Button size='small' variant='outlined' onClick={onOpenMap} endIcon={<i className='ri-arrow-right-line' />} sx={{ textTransform: 'none', borderRadius: 2 }} data-testid='net-watch-map'>{L.openMap}</Button>
@@ -161,7 +161,7 @@ export default function MoaviNetWatch({ zones, flows, suggestions, loading, onOp
                 sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, textAlign: 'left', p: 1.5, borderRadius: 3, border: 1, borderColor: alpha(WARN, 0.6), bgcolor: alpha(WARN, dark ? 0.12 : 0.08), justifyContent: 'flex-start' }}>
                 <Box sx={{ width: 30, height: 30, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: WARN, color: '#fff', flexShrink: 0 }}><i className='ri-radar-line' /></Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '0.74rem', fontWeight: 800, color: dark ? 'warning.light' : 'warning.dark' }}>{L.scan} · {srAgo(sc.lastSeen, en)}</Typography>
+                  <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: dark ? 'warning.light' : 'warning.dark' }}>{L.scan} · {srAgo(sc.lastSeen, en)}</Typography>
                   <Typography sx={{ fontSize: '0.84rem', fontWeight: 700 }} noWrap>{L.scanText(sc.src || L.unknown, zoneName(sc.dstZone) || L.unknown, sc.ports)}</Typography>
                   <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.scanHint}</Typography>
                 </Box>
@@ -216,7 +216,7 @@ function ZonePeek({ zone, zones, flows, suggestions, L, onClose, onOpenPolicy, o
     <Box data-testid='net-watch-peek' sx={{ ...box, borderTop: `4px solid ${zone.color || EDGE_COLORS.blocked}`, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: zone.color || EDGE_COLORS.blocked }} />
-        <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', flex: 1, minWidth: 0 }} noWrap>{zone.name}</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', flex: 1, minWidth: 0 }} noWrap>{zone.name}</Typography>
         <Button size='small' onClick={onClose} sx={{ minWidth: 0, textTransform: 'none' }} aria-label={L.close}><i className='ri-close-line' /></Button>
       </Box>
       <Box>

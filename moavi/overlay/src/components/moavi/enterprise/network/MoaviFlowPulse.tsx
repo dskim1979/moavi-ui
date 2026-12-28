@@ -243,7 +243,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                   opacity: only && only !== k ? 0.5 : 1, '&:hover': { bgcolor: 'action.hover' }, transition: 'opacity .15s, background-color .15s',
                 }}>
                 <Typography variant='caption' color='text.secondary' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 500 }}>{dot(k)}{L.kind[k]}</Typography>
-                <Typography sx={{ fontSize: 24, fontWeight: 700, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{built.totals[k].toLocaleString()}</Typography>
+                <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{built.totals[k].toLocaleString()}</Typography>
               </Box>
             </Tooltip>
           ))}
@@ -252,7 +252,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
               <Typography variant='caption' color='text.secondary' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 500 }}>
                 <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: WARN }} />{L.scan}
               </Typography>
-              <Typography sx={{ fontSize: 24, fontWeight: 700, lineHeight: 1.25, color: WARN }}>{built.scans}</Typography>
+              <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, color: WARN }}>{built.scans}</Typography>
             </Box>
           )}
           <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 1.5 }}>

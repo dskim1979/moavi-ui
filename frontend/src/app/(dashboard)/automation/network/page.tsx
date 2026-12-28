@@ -333,7 +333,8 @@ export default function NetworkAutomationPage() {
                 </Box>
           }
         >
-        <Card sx={{ background: alpha(theme.palette.background.paper, 0.8), backdropFilter: 'blur(10px)', border: `1px solid ${alpha(theme.palette.divider, 0.1)}`, borderRadius: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        {/* MOAVI: 바깥 흰 판을 두지 않음 — 페이지 바탕(옅은 회색) 위에 칸마다 흰 카드로 나뉘어 보이게 (리소스 화면과 같음) */}
+        <Card elevation={0} sx={{ background: 'transparent', boxShadow: 'none', border: 'none', borderRadius: 0, overflow: 'visible', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           {/* MOAVI: 더보기에서 연 화면 — 위치와 닫기 */}
           {moreShown && (
             <Box data-testid="net-more-bar" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 3, py: 1.25, borderBottom: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.04) }}>

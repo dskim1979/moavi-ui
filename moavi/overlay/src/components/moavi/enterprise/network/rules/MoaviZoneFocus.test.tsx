@@ -69,7 +69,7 @@ describe('MoaviZoneFocus', () => {
   })
   it('이 영역으로 막힌 통신 알림을 누르면 막힌 통신으로', () => {
     const { h } = setup()
-    fireEvent.click(screen.getByText(/이 영역으로 막힌\(또는 막힐\) 통신 1종류/))
+    fireEvent.click(screen.getByText(/막힌\(또는 막힐\) 통신 1종류/))
     expect(h.onOpenBlocked).toHaveBeenCalled()
   })
 })

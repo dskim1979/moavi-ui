@@ -218,7 +218,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
               <Ring score={score} color={scoreColor} />
               <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
                 <Box>
-                  <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: scoreColor }} data-testid='net-score-value'>{score}</Typography>
+                  <Typography sx={{ fontSize: '1.6rem', fontWeight: 700, lineHeight: 1, color: scoreColor }} data-testid='net-score-value'>{score}</Typography>
                   <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', mt: 0.25 }}>{L.score}</Typography>
                 </Box>
               </Box>
@@ -265,7 +265,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 1, mt: 1.25 }}>
               <Box>
-                <Typography sx={{ fontSize: '1.1rem', fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{z.hits.toLocaleString()}</Typography>
+                <Typography sx={{ fontSize: '1.1rem', fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{z.hits.toLocaleString()}</Typography>
                 <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.hits} · {Math.round(z.percent)}%</Typography>
                 {z.baseline && <Box sx={{ mt: 0.5 }}><BaselineBadge b={z.baseline} L={L} /></Box>}
               </Box>
@@ -283,7 +283,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
               <Box sx={{ width: 30, height: 30, borderRadius: 2, bgcolor: 'action.hover', display: 'grid', placeItems: 'center' }}><i className='ri-global-line' style={{ fontSize: 15, opacity: 0.7 }} aria-hidden='true' /></Box>
               <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.secondary' }}>{L.outside}</Typography>
             </Box>
-            <Typography sx={{ fontSize: '1.1rem', fontWeight: 800, mt: 1.25 }}>{outsideHits.toLocaleString()}</Typography>
+            <Typography sx={{ fontSize: '1.1rem', fontWeight: 700, mt: 1.25 }}>{outsideHits.toLocaleString()}</Typography>
             <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.outsideSub}</Typography>
           </ButtonBase>
         )}

@@ -1910,7 +1910,6 @@ const CustomThemeProvider = props => {
           <ModeChanger systemMode={systemMode} />
           <CssBaseline />
           <GlobalStyles styles={globalStyles} />
-          <GlobalStyles styles={{ 'html[data-light] body': { WebkitTextStroke: '0.2px currentColor' } }} /> {/* MOAVI: 라이트 모드 가는 획 보정 */}
           {children}
         </>
       </ThemeProvider>

@@ -105,7 +105,7 @@ export default function MoaviPathSearch({ zones, flows, suggestions, canWrite, o
   return (
     <Box data-testid='path-search' sx={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: { xs: '100%', sm: 380 }, zIndex: 8, bgcolor: 'background.paper', borderLeft: 1, borderColor: 'divider', boxShadow: '-8px 0 24px rgba(15,27,51,.12)', p: 2, overflow: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center' }}>
-        <Typography sx={{ fontWeight: 800, fontSize: 16, flex: 1 }}>{L.title}</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: 16, flex: 1 }}>{L.title}</Typography>
         <IconButton size='small' aria-label={L.close} onClick={onClose}><i className='ri-close-line' /></IconButton>
       </Box>
       <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 2 }}>{L.sub}</Typography>
