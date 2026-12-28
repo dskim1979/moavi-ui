@@ -103,6 +103,7 @@ const publicRoutes = [
   "/api/auth",
   "/forgot-password",
   "/reset-password",
+  "/invite", // MOAVI: 초대 수락 — 링크 값은 /api/v1/moavi/auth/email-link 가 확인 (TTA-26-03298 3차 결함 2)
   "/.well-known/acme-challenge", // a certificate authority fetches this unauthenticated, from the public internet, to validate HTTP-01
 ]
 
@@ -139,6 +140,7 @@ function stripPxcHeaders(headers: Headers): void {
 const publicApiRoutes = [
   "/api/v1/moavi/mcp", // MOAVI: MCP 서버 — 라우트가 MOAVI MCP 토큰을 직접 확인
   "/api/v1/moavi/ha/enroll", // MOAVI: 이중화 대기 서버 등록 — 라우트가 일회용 등록 코드·대기 서버 IP 를 직접 확인
+  "/api/v1/moavi/auth/email-link", // MOAVI: 초대 수락 · 비밀번호 재설정 링크 — 라우트가 일회용 링크 값을 직접 확인
   "/api/auth",
   "/api/health",
   "/api/v1/auth/setup",

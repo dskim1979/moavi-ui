@@ -658,6 +658,13 @@ patch(FE / "src/proxy.ts", [
     (r'(  "/api/v1/moavi/mcp", // MOAVI[^\n]*\n)',
      r'\1  "/api/v1/moavi/ha/enroll", // MOAVI: 이중화 대기 서버 등록 — 라우트가 일회용 등록 코드·대기 서버 IP 를 직접 확인' + "\n",
      '"/api/v1/moavi/ha/enroll", // MOAVI'),
+    # 초대 수락 · 비밀번호 재설정 링크 (TTA-26-03298 3차 결함 2 · 11) — 일회용 링크 값은 overlay api/v1/moavi/auth/email-link 가 확인
+    (r'(  "/api/v1/moavi/ha/enroll", // MOAVI[^\n]*\n)',
+     r'\1  "/api/v1/moavi/auth/email-link", // MOAVI: 초대 수락 · 비밀번호 재설정 링크 — 라우트가 일회용 링크 값을 직접 확인' + "\n",
+     '"/api/v1/moavi/auth/email-link", // MOAVI'),
+    (r'(  "/reset-password",\n)',
+     r'\1  "/invite", // MOAVI: 초대 수락 — 링크 값은 /api/v1/moavi/auth/email-link 가 확인 (TTA-26-03298 3차 결함 2)' + "\n",
+     '"/invite", // MOAVI'),
 ])
 # 예전 빌드(원제작자 API 토큰 방식)에서 넣은 허용 목록 항목·API 문서 스키마를 걷어냄 (없으면 아무것도 안 함)
 sub_file(FE / "src/lib/api-tokens/allowlist/monitoring.ts",

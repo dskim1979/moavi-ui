@@ -106,6 +106,10 @@ const ACTION_KEYS = {
   // MOAVI: 국가용 보안 사건
   national_mode_changed: 'audit.actions.moaviNationalModeChanged',
   reauth_failed: 'audit.actions.moaviReauthFailed', // MOAVI: 관리 작업 재인증 실패
+  user_invited: 'audit.actions.moaviUserInvited', // MOAVI: 사용자 초대 (3차 결함 2)
+  invite_accepted: 'audit.actions.moaviInviteAccepted',
+  password_reset_link_sent: 'audit.actions.moaviResetLinkSent', // MOAVI: 재설정 링크 (3차 결함 11)
+  password_reset_by_link: 'audit.actions.moaviResetByLink',
   crypto_failure: 'audit.actions.moaviCryptoFailure',
   key_generation_failure: 'audit.actions.moaviKeyGenerationFailure',
   forwarder_check: 'audit.actions.moaviForwarderCheck',
