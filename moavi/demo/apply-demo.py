@@ -155,6 +155,15 @@ if extra:
     conns[at:at] = extra
     write(mock_path, json.dumps(mock, ensure_ascii=False, indent=2) + "\n")
     print(f"  ~  frontend/src/lib/demo/mock-data.json (다른 하이퍼바이저 연결 {len(extra)}개)")
+users = (mock.get("/api/v1/users") or {}).get("data") or []
+if not users:
+    fail("데모 사용자 목록을 찾지 못함 (upstream 구조 변경)")
+if not any(u["id"] == "demo-user-invited" for u in users):
+    users.append({**users[-1], "id": "demo-user-invited", "email": "new.user@demo.proxcenter.io", "name": "", "role": "user",
+                  "is_super_admin": False, "password_set": False, "last_login_at": None,
+                  "tenants": [{"id": "default", "name": "MOAVI Demo MSP", "isDefault": True}]})
+    write(mock_path, json.dumps(mock, ensure_ascii=False, indent=2) + "\n")
+    print("  ~  frontend/src/lib/demo/mock-data.json (초대 대기 사용자 1명)")
 s = read(api)
 for old, new in (
     ("connections.filter((c: any) => c.type === 'vmware' || c.type === 'xcpng')",
@@ -169,6 +178,10 @@ for old, new in (
      "      id: c.id, name: c.name, type: 'pbs', status: 'online', version: '3.2-1', datastores: [],\n"
      "      stats: { totalSize: 10995116277760, totalUsed: 5497558138880, datastoreCount: 1, backupCount: 342 },\n    }))\n\n"
      "    return { data: { clusters, pbs, pbsServers: pbs } } // MOAVI 데모\n"),
+    # 사용자 목록: 초대를 보냈고 아직 수락하지 않은 사용자 한 명 (초대 · 다시 보내기 화면)
+    ("        updated_at: new Date(now - (hoursAgo[i % hoursAgo.length]) * 3600 * 1000).toISOString(),\n",
+     "        updated_at: new Date(now - (hoursAgo[i % hoursAgo.length]) * 3600 * 1000).toISOString(),\n"
+     "        ...(u.password_set === false ? { last_login_at: null, invite_expires_at: new Date(now + 50 * 3600 * 1000).toISOString() } : {}), // MOAVI 데모\n"),
     ("import mockDataJson from './mock-data.json'\n",
      "import mockDataJson from './mock-data.json'\nimport { demoGuestNet } from '@/lib/moavi/demo/guestNet' // MOAVI 데모\n"),
 ):

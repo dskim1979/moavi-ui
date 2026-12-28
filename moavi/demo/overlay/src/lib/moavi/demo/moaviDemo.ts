@@ -1583,11 +1583,36 @@ function drDemo(url: URL, en: boolean): any {
   return { data: { licensed: true, kpis, dashboard, groups: [group], replicas: [{ ...r103, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103' }, { ...r101, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-101' }], tests, drills } }
 }
 
+// 사용자 초대 · 비밀번호 재설정 링크: 데모는 메일을 보내지 않고 보낸 것처럼 답함. 링크 화면은 /invite/demo · /reset-password/reset-demo 로 볼 수 있음
+function emailLinkDemo(req: Request, path: string, method: string): Response | Promise<Response> | null {
+  const until = () => new Date(Date.now() + 72 * 3_600_000).toISOString()
+  if (method === 'GET' && path === '/api/v1/moavi/users/mail-ready') return json({ ready: true })
+  if (method === 'POST' && path === '/api/v1/moavi/users/invite') {
+    return req.json().catch(() => ({})).then((b: any) => {
+      const raw: string[] = Array.isArray(b?.emails) ? b.emails.map(String) : String(b?.emails ?? '').split(/[,;\r\n]+/)
+      const emails = [...new Set(raw.map(x => x.trim().toLowerCase()).filter(Boolean))].slice(0, 20)
+      const data = emails.map(email => ({ email, status: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'sent' : 'invalid' }))
+      return json({ data, meta: { sent: data.filter(r => r.status === 'sent').length, total: data.length } })
+    })
+  }
+  if (method === 'POST' && /^\/api\/v1\/moavi\/users\/[^/]+\/email-link$/.test(path)) return json({ sent: true, expiresAt: until() })
+  if (path === '/api/v1/moavi/auth/email-link') {
+    // 링크 화면은 리퍼러를 보내지 않으므로 링크 값으로 구분: reset 으로 시작하면 재설정, 그 밖은 초대
+    const kindOf = (token: unknown) => (String(token ?? '').startsWith('reset') ? 'reset' : 'invite')
+    if (method === 'GET') return json({ ok: true, kind: kindOf(new URL(req.url).searchParams.get('token')), email: 'new.user@demo.moavi.local', expiresAt: until() })
+    if (method === 'POST') return req.json().catch(() => ({})).then((b: any) => json({ ok: true, kind: kindOf(b?.token) }))
+  }
+  return null
+}
+
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
   const edition = editionResponse(req, path, method)
   if (edition) return edition
   // 관리 작업 본인 확인: 데모는 비밀번호를 확인하지 않고 확인표를 줌 (없으면 창이 계속 '비밀번호가 맞지 않습니다'). 뒤의 저장은 데모 안내로 막힘
   if (method === 'POST' && path === '/api/v1/moavi/auth/reauth') return json({ ticket: 'demo', expiresIn: 60 })
+  if (method === 'GET' && path === '/api/v1/moavi/auth/reauth') return json({ ask: 'password' })
+  const mail = emailLinkDemo(req, path, method)
+  if (mail) return mail
   if (method === 'POST' && path === '/api/v1/resources/analyze') return resourcesAnalyze(req)
   if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview()
   if (method === 'GET' && path === '/api/v1/resources/forecast-insights') return forecastInsights(req)
