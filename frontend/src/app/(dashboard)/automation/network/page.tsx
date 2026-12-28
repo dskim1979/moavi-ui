@@ -369,6 +369,7 @@ export default function NetworkAutomationPage() {
               onNavigateRulesSubTab={setRulesSubTab}
               onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}
               onOpenMicroseg={(subTab, focus) => { changeTab(TAB.microseg); setMicrosegSubTab(subTab ?? null); if (subTab) setMsSub(subTab); setObservationFocus(focus ?? null) }}
+              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}
             />
           )}
 
