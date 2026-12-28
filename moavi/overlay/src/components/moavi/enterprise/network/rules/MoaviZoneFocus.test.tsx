@@ -31,11 +31,18 @@ function setup() {
 afterEach(cleanup)
 
 describe('MoaviZoneFocus', () => {
-  it('들어오기 상태를 바로 고르고, 지금 상태는 누를 수 없음', () => {
+  it('들어오기 칩에서 상태를 고르고, 지금 상태는 누를 수 없음', () => {
     const { h } = setup()
+    expect(screen.getByTestId('moavi-zone-in')).toHaveTextContent('적용')
+    fireEvent.click(screen.getByTestId('moavi-zone-in'))
     expect(screen.getByTestId('moavi-zone-state-enforce')).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(screen.getByTestId('moavi-zone-state-observe'))
     expect(h.onSetState).toHaveBeenCalledWith(expect.objectContaining({ id: 'db' }), 'observe')
+  })
+  it('적용 안 된 흐름 · VM 이 있으면 변경 대기, 나가기 꺼짐은 고를 것 없음', () => {
+    setup()
+    expect(screen.getByTestId('moavi-zone-applied')).toHaveTextContent('변경 대기')
+    expect(screen.getByTestId('moavi-zone-out').tagName).toBe('SPAN')
   })
   it('이 영역의 허용 흐름만, 들어옴 먼저 · 변경 대기 표시', () => {
     setup()
@@ -54,8 +61,10 @@ describe('MoaviZoneFocus', () => {
     expect(remove).toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'db3 빼기' })).toBeNull()
     expect(screen.getAllByTestId('moavi-zone-vm')[1]).toHaveTextContent('적용하면 들어옴')
-    fireEvent.click(screen.getByRole('button', { name: /들어오는 허용 흐름/ }))
-    fireEvent.click(screen.getByRole('button', { name: /나가는 허용 흐름/ }))
+    fireEvent.click(screen.getByRole('button', { name: /허용 흐름 추가/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /들어오는 허용 흐름/ }))
+    fireEvent.click(screen.getByRole('button', { name: /허용 흐름 추가/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /나가는 허용 흐름/ }))
     expect(h.onAddFlow.mock.calls).toEqual([[{ dst_zone_id: 'db' }], [{ src_zone_id: 'db' }]])
   })
   it('이 영역으로 막힌 통신 알림을 누르면 막힌 통신으로', () => {
