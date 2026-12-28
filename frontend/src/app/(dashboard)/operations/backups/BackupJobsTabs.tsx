@@ -54,6 +54,7 @@ import {
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
 /* -----------------------------
@@ -1649,7 +1650,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
 
   const renderDateCell = (params: GridRenderCellParams<PbsJob, string | number | undefined>) => (
     <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-      <Typography variant="body2" sx={{ opacity: params.value ? 1 : 0.4, fontSize: '0.8rem' }}>
+      <Typography variant="body2" sx={{ color: moaviText(params.value ? undefined : 'var(--mui-palette-text-disabled)'), fontSize: '0.8rem' }}>
         {formatDate(params.value, dateLocale)}
       </Typography>
     </Box>
@@ -1670,7 +1671,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
         <Tooltip title={params.value !== false ? t('common.enabled') : t('common.disabled')}>
           <i
             className={params.value !== false ? 'ri-checkbox-circle-fill' : 'ri-close-circle-line'}
-            style={{ fontSize: 16, color: params.value !== false ? theme.palette.success.main : theme.palette.text.disabled }}
+            style={{ fontSize: 16, color: moaviText(params.value !== false ? theme.palette.success.main : theme.palette.text.disabled) }}
           />
         </Tooltip>
       )
@@ -1748,7 +1749,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
       minWidth: 100,
       renderCell: (params) => (
         <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-          <Typography variant="body2" noWrap sx={{ opacity: params.value ? 1 : 0.4 }} title={params.value}>
+          <Typography variant="body2" noWrap sx={{ color: moaviText(params.value ? undefined : 'var(--mui-palette-text-disabled)') }} title={params.value}>
             {params.value || '—'}
           </Typography>
         </Box>

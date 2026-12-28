@@ -91,6 +91,7 @@ import { MoaviDiskFlag, MoaviDiskLifeMark } from '@/components/moavi/MoaviDiskBi
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
 import { useToast } from '@/contexts/ToastContext'
 import { useConfirm } from '@/components/common/useConfirm'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * Renders a Ceph config-style text verbatim (indentation preserved) with light
@@ -773,7 +774,7 @@ export default function NodeTabs(props: any) {
                                         <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                           <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                           <Typography variant="caption" sx={{ flex: 1 }}>CPU</Typography>
-                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v.toFixed(1)}%</Typography>
+                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v.toFixed(1)}%</Typography>
                                         </Box>
                                       )})}
                                     </Box>
@@ -812,7 +813,7 @@ export default function NodeTabs(props: any) {
                                         <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                           <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                           <Typography variant="caption" sx={{ flex: 1 }}><MT>Memory</MT></Typography>
-                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v.toFixed(1)}%</Typography>
+                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v.toFixed(1)}%</Typography>
                                         </Box>
                                       )})}
                                     </Box>
@@ -1022,7 +1023,7 @@ export default function NodeTabs(props: any) {
                                           <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f59e0b', flexShrink: 0 }} />
                                             <Typography variant="caption" sx={{ flex: 1 }}><MT>IO Wait</MT></Typography>
-                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v < 1 ? `${v.toFixed(3)}%` : `${v.toFixed(2)}%`}</Typography>
+                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v < 1 ? `${v.toFixed(3)}%` : `${v.toFixed(2)}%`}</Typography>
                                           </Box>
                                         )})}
                                       </Box>
@@ -1765,7 +1766,7 @@ export default function NodeTabs(props: any) {
                                                     sx={{ height: 20, fontSize: 10 }} />
                                                 </TableCell>
                                                 <TableCell>{pool.state || '-'}</TableCell>
-                                                <TableCell sx={{ color: scan.hasErrors ? 'error.main' : undefined, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                <TableCell sx={{ color: moaviText(scan.hasErrors ? 'error.main' : undefined), maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                   {scan.label || t('inventory.zfsNeverScrubbed')}
                                                 </TableCell>
                                               </TableRow>
@@ -2047,7 +2048,7 @@ export default function NodeTabs(props: any) {
                                               <TableCell sx={{ fontSize: 11 }}>{cert.notBefore ? new Date(cert.notBefore * 1000).toLocaleDateString() : '-'}</TableCell>
                                               <TableCell>
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                                  <Typography sx={{ fontSize: 11, color: isExpired ? 'error.main' : isExpiringSoon ? 'warning.main' : 'inherit' }}>
+                                                  <Typography sx={{ fontSize: 11, color: moaviText(isExpired ? 'error.main' : isExpiringSoon ? 'warning.main' : 'inherit') }}>
                                                     {cert.notAfter ? new Date(cert.notAfter * 1000).toLocaleDateString() : '-'}
                                                   </Typography>
                                                   {isExpired && <Chip size="small" label="EXPIRED" color="error" sx={{ height: 16, fontSize: 9 }} />}
@@ -2319,7 +2320,7 @@ export default function NodeTabs(props: any) {
                                           key={i} 
                                           component="div"
                                           sx={{ 
-                                            color: isError ? 'error.main' : isWarning ? 'warning.main' : 'inherit',
+                                            color: moaviText(isError ? 'error.main' : isWarning ? 'warning.main' : 'inherit'),
                                             '&:hover': { bgcolor: 'action.hover' }
                                           }}
                                         >

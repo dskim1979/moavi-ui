@@ -128,6 +128,7 @@ import BulkLoadProjectionBlock from './BulkLoadProjectionBlock'
 import BulkWarmReadinessAlert, { installGuestConversion, useBulkWarmReadiness, useWarmSetupConfirmText } from './BulkWarmReadiness'
 import { ColdSourceReachAlert, ColdBatchReachAlert, coldSourceBlocksLaunch, coldBatchBlocksLaunch, bulkColdState, hostedCloudShape, type ColdSourceReach, type ColdSourceReachState, type ColdBatchReach } from './ColdSourceReachability'
 import { OPENVDDK_DEFAULT_LIBDIR, OPENVDDK_KIT } from '@/lib/migration/warm/vddk-library'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * Which sources may be migrated warm. VMware (direct ESXi) and vCenter read
@@ -489,7 +490,7 @@ function CopyableCommand({ command }: { command: string }) {
           '&:hover': { bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)' },
         }}
       >
-        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: copied ? 'var(--mui-palette-success-main)' : undefined }} />
+        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: moaviText(copied ? 'var(--mui-palette-success-main)' : undefined) }} />
       </IconButton>
     </Box>
   )
@@ -524,7 +525,7 @@ function CopyLogsButton({ getText, sx }: { getText: () => string; sx?: object })
           ...sx,
         }}
       >
-        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: copied ? 'var(--mui-palette-success-main)' : undefined }} />
+        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: moaviText(copied ? 'var(--mui-palette-success-main)' : undefined) }} />
       </IconButton>
     </MuiTooltip>
   )
@@ -1228,7 +1229,7 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
     <Box data-testid={o.testId} data-ok={o.ok ? 'true' : 'false'}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
         <Box sx={{ minWidth: 0, display: 'flex', gap: 0.75, alignItems: 'flex-start' }}>
-          <Box component="i" className={o.ok ? 'ri-checkbox-circle-fill' : 'ri-error-warning-fill'} sx={{ fontSize: 16, lineHeight: '20px', color: o.ok ? 'success.main' : 'warning.main', flexShrink: 0 }} />
+          <Box component="i" className={o.ok ? 'ri-checkbox-circle-fill' : 'ri-error-warning-fill'} sx={{ fontSize: 16, lineHeight: '20px', color: moaviText(o.ok ? 'success.main' : 'warning.main'), flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
           <Typography variant="body2"><Box component="span" sx={{ fontWeight: 600 }}>{o.label}</Box> · {o.detail}</Typography>
           {o.hint && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{o.hint}</Typography>}
@@ -1662,7 +1663,7 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
   if (integrity.enabled) integrityNoteKey = migType === 'warm' ? 'inventoryPage.esxiMigration.integrityNoteWarm' : 'inventoryPage.esxiMigration.integrityNote'
   const renderIntegrityNote = (hostType: string | undefined) => migTargetConn && hostType !== 'xcpng' && (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, px: 0.5 }} data-testid="migration-integrity-note">
-      <Box component="i" className={integrity.enabled ? 'ri-shield-check-line' : 'ri-shield-line'} sx={{ fontSize: 16, mt: '1px', color: integrity.enabled ? 'success.main' : 'warning.main' }} />
+      <Box component="i" className={integrity.enabled ? 'ri-shield-check-line' : 'ri-shield-line'} sx={{ fontSize: 16, mt: '1px', color: moaviText(integrity.enabled ? 'success.main' : 'warning.main') }} />
       <Typography variant="caption" color={integrity.enabled ? 'text.secondary' : 'warning.main'}>
         {t(integrityNoteKey, { seconds: integritySeconds })}
       </Typography>
@@ -2554,7 +2555,7 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
                     }}>
                       <i
                         className={nodeActionDialog?.action === 'reboot' ? 'ri-restart-line' : 'ri-shut-down-line'}
-                        style={{ fontSize: 22, color: nodeActionDialog?.action === 'reboot' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-error-main)' }}
+                        style={{ fontSize: 22, color: moaviText(nodeActionDialog?.action === 'reboot' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-error-main)') }}
                       />
                     </Box>
                     {nodeActionDialog?.action === 'reboot' ? t('inventory.nodeReboot') : t('inventory.nodeShutdown')}
@@ -4120,7 +4121,7 @@ return
                               display: 'flex', alignItems: 'center', gap: 1, justifyContent: 'center',
                             }}
                           >
-                            <i className={opt.icon} style={{ fontSize: 16, color: migType === opt.value ? theme.palette[opt.color.split('.')[0] as 'info' | 'success' | 'warning'].main : undefined, opacity: migType === opt.value ? 1 : 0.6 }} />
+                            <i className={opt.icon} style={{ fontSize: 16, color: moaviText(migType === opt.value ? theme.palette[opt.color.split('.')[0] as 'info' | 'success' | 'warning'].main : undefined), opacity: migType === opt.value ? 1 : 0.6 }} />
                             <Typography variant="body2" fontWeight={migType === opt.value ? 700 : 500} fontSize={12} noWrap>
                               {t(`inventoryPage.esxiMigration.${opt.labelKey}`)}
                             </Typography>
@@ -4309,7 +4310,7 @@ return
                               {dep.installed ? (
                                 <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                               ) : (
-                                <i className="ri-close-circle-fill" style={{ fontSize: 14, color: dep.required ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)' }} />
+                                <i className="ri-close-circle-fill" style={{ fontSize: 14, color: moaviText(dep.required ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)') }} />
                               )}
                               <span><strong>{dep.label}</strong>{dep.note ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> — {dep.note}</span> : null}{!dep.required ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> (optional)</span> : null}</span>
                             </Box>
@@ -5402,7 +5403,7 @@ return
                             display: 'flex', alignItems: 'center', gap: 1, justifyContent: 'center',
                           }}
                         >
-                          <i className={opt.icon} style={{ fontSize: 16, color: migType === opt.value ? theme.palette[opt.color.split('.')[0] as 'info' | 'success' | 'warning'].main : undefined, opacity: migType === opt.value ? 1 : 0.6 }} />
+                          <i className={opt.icon} style={{ fontSize: 16, color: moaviText(migType === opt.value ? theme.palette[opt.color.split('.')[0] as 'info' | 'success' | 'warning'].main : undefined), opacity: migType === opt.value ? 1 : 0.6 }} />
                           <Typography variant="body2" fontWeight={migType === opt.value ? 700 : 500} fontSize={12} noWrap>
                             {t(`inventoryPage.esxiMigration.${opt.labelKey}`)}
                           </Typography>
@@ -5521,7 +5522,7 @@ return
                             {dep.installed ? (
                               <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                             ) : (
-                              <i className="ri-close-circle-fill" style={{ fontSize: 14, color: dep.required ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)' }} />
+                              <i className="ri-close-circle-fill" style={{ fontSize: 14, color: moaviText(dep.required ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)') }} />
                             )}
                             <span><strong>{dep.label}</strong>{dep.note ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> — {dep.note}</span> : null}{!dep.required ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> (optional)</span> : null}</span>
                           </Box>
@@ -6078,7 +6079,7 @@ return
                             size="small"
                             label={t('inventoryPage.esxiMigration.allVms')}
                             onClick={() => setBulkMigLogsFilter(null)}
-                            sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: !bulkMigLogsFilter ? 'primary.main' : 'action.hover', color: !bulkMigLogsFilter ? 'primary.contrastText' : 'text.secondary' }}
+                            sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: !bulkMigLogsFilter ? 'primary.main' : 'action.hover', color: moaviText(!bulkMigLogsFilter ? 'primary.contrastText' : 'text.secondary') }}
                           />
                           {bulkMigJobs.filter(j => j.jobId).map(j => (
                             <Chip
@@ -6086,7 +6087,7 @@ return
                               size="small"
                               label={j.name}
                               onClick={() => setBulkMigLogsFilter(bulkMigLogsFilter === j.jobId ? null : j.jobId)}
-                              sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: bulkMigLogsFilter === j.jobId ? 'primary.main' : 'action.hover', color: bulkMigLogsFilter === j.jobId ? 'primary.contrastText' : 'text.secondary' }}
+                              sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: bulkMigLogsFilter === j.jobId ? 'primary.main' : 'action.hover', color: moaviText(bulkMigLogsFilter === j.jobId ? 'primary.contrastText' : 'text.secondary') }}
                             />
                           ))}
                         </Box>

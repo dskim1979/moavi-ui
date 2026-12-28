@@ -166,6 +166,18 @@ def _top_level(span, i):
     return depth == 0
 
 
+COND_OPACITY = re.compile(r"(?<![A-Za-z0-9_$-])opacity:\s*([^,{}?:]+?)\s*\?\s*1\s*:\s*(0?\.\d+)")
+
+
+def _solid_cond(span):
+    """opacity: 조건 ? 1 : 0.5 → color: 조건 ? undefined : 흐린 글자색 (색을 정하지 않은 글자만)"""
+    m = next((m for m in COND_OPACITY.finditer(span) if _top_level(span, m.start())), None)
+    if not m or any(_top_level(span, k.start()) for k in COLOR_KEY.finditer(span)):
+        return span
+    tone = "text-disabled" if float(m.group(2)) < 0.5 else "text-secondary"
+    return span[:m.start()] + f"color: {m.group(1).strip()} ? undefined : '{V(tone)}'" + span[m.end():]
+
+
 def _solid(span):
     """반투명 글자 → 테마 글자색 (색을 이미 정한 글자는 opacity 만 뺌)"""
     m = next((m for m in TOP_OPACITY.finditer(span) if _top_level(span, m.start())), None)
@@ -191,8 +203,8 @@ def transform(text):
             continue
         end = _span_end(text, m.end())
         span = text[m.end():end]
-        if TEXT_TAG.search(text[max(0, m.start() - 300):m.start()]):
-            span = _solid(span)
+        if TEXT_TAG.search(text[max(0, m.start() - 800):m.start()]):
+            span = _solid_cond(_solid(span))
         new = []
         p = 0
         for k in COLOR_KEY.finditer(span):
@@ -215,6 +227,55 @@ def transform(text):
     return TYPO_PROP.sub(typo, text)
 
 
+# ── 변수로 정한 상태 글자색 ─────────────────────────────────────────────────────────────
+#   상태 hex('#16A34A' 등)를 상수·함수로 두고 sx/style 의 color: 에 변수로 넣는 화면(대시보드 위젯 등)은
+#   그 color: 값을 moaviText(…) 로 감쌈 — hex 일 때만 모드 본문 글자색과 섞고 다른 값은 그대로
+STATUS_HEX = re.compile(r"['\"]#(16a34a|d97706|dc2626|4caf50|f44336|ff9800|22c55e|ef4444|f59e0b|10b981|2196f3|3b82f6|14b8a6|0284c7)['\"]", re.I)
+_NOT_WRAP = re.compile(r"^(['\"`]|-?\d|undefined\b|null\b|theme\b|c\.text|paletteColor\b|moaviText\b|isDark\b|['\"]inherit)")
+_NON_TEXT_TAG = re.compile(r"<(CircularProgress|LinearProgress|Chip|Avatar|Badge|Switch|Checkbox|Radio|Slider|Rating|svg|circle|path|rect|line|polyline)\b[^<>]*$", re.S)
+IMPORT_LINE = "import { moaviText } from '@/lib/moavi/theme/readableColor'"
+
+
+def wrap_var_colors(text):
+    if not STATUS_HEX.search(text):
+        return text
+    out, pos, n = [], 0, 0
+    for m in SPAN_START.finditer(text):
+        if m.start() < pos:
+            continue
+        end = _span_end(text, m.end())
+        span = text[m.end():end]
+        if _NON_TEXT_TAG.search(text[max(0, m.start() - 800):m.start()]):
+            continue
+        new, p = [], 0
+        for k in COLOR_KEY.finditer(span):
+            if k.start() < p or not _top_level(span, k.start()):
+                continue
+            ve = _value_end(span, k.end())
+            val = span[k.end():ve]
+            body = val.rstrip()
+            if not body or _NOT_WRAP.search(body) or re.match(r"\s*(\?|:|&&|\|\||\?\?)", span[ve:]) or re.search(r"(\?|:|&&|\|\||\?\?|\+|\()$", body):
+                continue  # 다음 줄로 이어지는 삼항·논리식은 건드리지 않음
+            new.append(span[p:k.end()])
+            new.append(f"moaviText({body})" + val[len(body):])
+            p = ve
+            n += 1
+        new.append(span[p:])
+        out.append(text[pos:m.end()])
+        out.append("".join(new))
+        pos = end
+    out.append(text[pos:])
+    text = "".join(out)
+    if n and IMPORT_LINE not in text:
+        imps = list(re.finditer(r"^import [^\n]*?from ['\"][^'\"]+['\"];?\n", text, re.M))
+        if imps:
+            i = imps[-1].end()
+            text = text[:i] + IMPORT_LINE + "\n" + text[i:]
+        else:
+            text = IMPORT_LINE + "\n" + text
+    return text
+
+
 def skip(path):
     s = Path(path).as_posix()
     return ".test." in s or any(x in s for x in SKIP_PARTS)
@@ -225,7 +286,7 @@ def apply(path):
     if skip(p):
         return False
     t = p.read_text(encoding="utf-8")
-    n = transform(t)
+    n = wrap_var_colors(transform(t))
     if n != t:
         p.write_text(n, encoding="utf-8")
         return True

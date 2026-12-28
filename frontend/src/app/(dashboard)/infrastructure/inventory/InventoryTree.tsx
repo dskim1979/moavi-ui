@@ -86,6 +86,7 @@ import PoolDialog, { type PoolDialogState, type PoolOwner } from './components/P
 import PoolMembersDialog, { type PoolMembersState } from './components/PoolMembersDialog'
 import { isVdcPool } from './components/poolMembers'
 import { InventoryLoadedContext } from './inventoryLoadedContext'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import MoaviVmwareTreeSection from '@/components/moavi/vmware/MoaviVmwareTreeSection' // MOAVI: VMware 를 Proxmox 와 같은 트리에 (모니터링)
 import { MoaviMigrationsRow, MoaviRootHeader } from '@/components/moavi/vmware/MoaviTreeRoot' // MOAVI: 트리 뿌리 'MOAVI' 아래 하이퍼바이저
 
@@ -3346,14 +3347,14 @@ return favorites.has(vmKey)
           )}
           {onToggleShowVmId && (
             <Tooltip title={showVmId ? t('inventory.hideVmId') : t('inventory.showVmId')}>
-              <IconButton size='small' onClick={onToggleShowVmId} sx={{ color: showVmId ? 'primary.main' : 'text.disabled' }}>
+              <IconButton size='small' onClick={onToggleShowVmId} sx={{ color: moaviText(showVmId ? 'primary.main' : 'text.disabled') }}>
                 <i className="ri-hashtag" style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
           )}
           {viewMode === 'tree' && onToggleGuestSort && (
             <Tooltip title={guestSort === 'name' ? t('inventory.sortGuestsByVmid') : t('inventory.sortGuestsByName')}>
-              <IconButton size='small' onClick={onToggleGuestSort} sx={{ color: guestSort === 'name' ? 'primary.main' : 'text.disabled' }}>
+              <IconButton size='small' onClick={onToggleGuestSort} sx={{ color: moaviText(guestSort === 'name' ? 'primary.main' : 'text.disabled') }}>
                 <i className={guestSort === 'name' ? 'ri-sort-alphabet-asc' : 'ri-sort-number-asc'} style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -3441,7 +3442,7 @@ return favorites.has(vmKey)
           {(!allowedViewModes || allowedViewModes.has('favorites')) && (
             <ToggleButton value="favorites">
               <Tooltip title={`${t('navigation.favorites')} (${favoritesList.length})`}>
-                <i className={favoritesList.length > 0 ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 16, color: favoritesList.length > 0 ? 'var(--mui-palette-warning-main)' : undefined }} />
+                <i className={favoritesList.length > 0 ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 16, color: moaviText(favoritesList.length > 0 ? 'var(--mui-palette-warning-main)' : undefined) }} />
               </Tooltip>
             </ToggleButton>
           )}
@@ -3754,8 +3755,8 @@ return (
                     '&:hover': { bgcolor: 'action.hover' }
                   }}>
                   <i className={isCollapsed ? "ri-add-line" : "ri-subtract-line"} style={{ fontSize: 14, opacity: 0.7 }} />
-                  <i className="ri-price-tag-3-fill" style={{ fontSize: 14, color: tc }} />
-                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13, color: tc }}>{tag}</Typography>
+                  <i className="ri-price-tag-3-fill" style={{ fontSize: 14, color: moaviText(tc) }} />
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13, color: moaviText(tc) }}>{tag}</Typography>
                   <Typography variant="body2" sx={{ fontSize: 13, color: 'text.secondary' }}>({totalCount})</Typography>
                 </Box>
                 {/* Entities (clusters/nodes) avec ce tag */}
@@ -4035,7 +4036,7 @@ return (
                           className={clu.cephHealth === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'}
                           style={{
                             fontSize: 14,
-                            color: clu.cephHealth === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)'
+                            color: moaviText(clu.cephHealth === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)')
                           }}
                         />
                       </Box>
@@ -4152,7 +4153,7 @@ return (
                         className={clu.cephHealth === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'}
                         style={{
                           fontSize: 14,
-                          color: clu.cephHealth === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)'
+                          color: moaviText(clu.cephHealth === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)')
                         }}
                       />
                     </Box>
@@ -4322,7 +4323,7 @@ return (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, width: '100%' }}>
                 {isCeph(s.type)
                   ? <img src="/images/ceph-logo.svg" alt="" width={14} height={14} style={{ flexShrink: 0, opacity: 0.8 }} />
-                  : <i className={storageIcon(s.type)} style={{ fontSize: 14, color: storageColor(s.type), opacity: 0.8, flexShrink: 0 }} />
+                  : <i className={storageIcon(s.type)} style={{ fontSize: 14, color: moaviText(storageColor(s.type)), opacity: 0.8, flexShrink: 0 }} />
                 }
                 <span style={{ fontSize: 13 }}>{s.storage}</span>
                 <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 10, flexShrink: 0 }}>{s.type}</span>
@@ -4358,7 +4359,7 @@ return (
                   label={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                       <NodeIcon status={n.status} size={16} hwConn={cs.connId} hwNode={n.node} />
-                      <span style={{ fontSize: 13, opacity: n.status === 'online' ? 1 : 0.5 }}>{n.node}</span>
+                      <span style={{ fontSize: 13, color: moaviText(n.status === 'online' ? undefined : 'var(--mui-palette-text-secondary)') }}>{n.node}</span>
                       <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>({n.storages.length})</span>
                     </Box>
                   }
@@ -4925,7 +4926,7 @@ return (
                     itemId={`ext-type:${type}`}
                     label={
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: cfg.color, opacity: 0.8 }} />}
+                        {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: moaviText(cfg.color), opacity: 0.8 }} />}
                         <span style={{ fontSize: 13 }}>{cfg.label}</span>
                         <span style={{ fontSize: 11, color: 'var(--mui-palette-text-secondary)' }}>
                           ({conns.length}{totalVms > 0 ? `, ${t('inventory.counts.vms', { count: totalVms })}` : ''})
@@ -4999,7 +5000,7 @@ return (
                           itemId={`ext:${conn.id}`}
                           label={
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: cfg.color, opacity: 0.8 }} />}
+                              {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: moaviText(cfg.color), opacity: 0.8 }} />}
                               <span style={{ fontSize: 13 }}>{conn.name}</span>
                               {/* Three mutually-exclusive states for the label suffix:
                                   1. vmsLoading   → spinner + "loading VMs…"

@@ -58,6 +58,7 @@ import ChartContainer from '@/components/ChartContainer'
 
 import type { InventorySelection, DetailsPayload } from '../types'
 import PbsServerTabs from '../tabs/PbsServerTabs'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -687,7 +688,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                 fontSize: 10,
                                 fontWeight: 600,
                                 bgcolor: pbsTimeframe === opt.value ? 'primary.main' : 'action.hover',
-                                color: pbsTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary',
+                                color: moaviText(pbsTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary'),
                                 '&:hover': { bgcolor: pbsTimeframe === opt.value ? 'primary.dark' : 'action.selected' },
                                 cursor: 'pointer',
                               }}
@@ -979,7 +980,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                             <i className={isExpanded ? 'ri-subtract-line' : 'ri-add-line'} style={{ fontSize: 16, opacity: 0.5 }} />
                             <i
                               className={isVm ? 'ri-computer-line' : isCt ? 'ri-instance-line' : 'ri-server-line'}
-                              style={{ fontSize: 14, color: isVm ? 'var(--mui-palette-warning-main)' : isCt ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-text-secondary)' }}
+                              style={{ fontSize: 14, color: moaviText(isVm ? 'var(--mui-palette-warning-main)' : isCt ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-text-secondary)') }}
                             />
                             <Typography variant="body2" fontWeight={600} noWrap sx={{ fontSize: 11, flex: 1, minWidth: 0 }}>
                               {latestBackup.vmName || groupId} <Typography component="span" sx={{ color: 'text.disabled', fontSize: 9 }}>({groupId})</Typography>
@@ -1206,7 +1207,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
           }}>
             <i
               className={pbsRestoreDialog.storageType === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-              style={{ fontSize: 20, color: pbsRestoreDialog.storageType === 'lxc' ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-warning-main)' }}
+              style={{ fontSize: 20, color: moaviText(pbsRestoreDialog.storageType === 'lxc' ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-warning-main)') }}
             />
           </Box>
           {t('inventory.pbsRestoreTitle', {

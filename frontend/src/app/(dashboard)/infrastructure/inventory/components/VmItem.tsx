@@ -14,6 +14,7 @@ import {
 
 import { useTagColors } from '@/contexts/TagColorContext'
 import { NodeIcon, StatusIcon } from './TreeIcons'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // Re-export getVmIcon for consumers that import from VmItem
 export { getVmIcon } from './TreeIcons'
@@ -284,7 +285,7 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
             cursor: isMigrating ? 'not-allowed' : 'pointer',
             display: 'flex',
             alignItems: 'center',
-            color: isFavorite ? 'var(--mui-palette-warning-main)' : 'text.disabled',
+            color: moaviText(isFavorite ? 'var(--mui-palette-warning-main)' : 'text.disabled'),
             '&:hover': { color: isMigrating ? undefined : 'var(--mui-palette-warning-main)' },
           }}
         >
@@ -346,7 +347,7 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
             p: 0.25,
             opacity: isFavorite ? 1 : 0,
             transition: 'opacity 0.2s',
-            color: isFavorite ? 'var(--mui-palette-warning-main)' : 'text.secondary',
+            color: moaviText(isFavorite ? 'var(--mui-palette-warning-main)' : 'text.secondary'),
             '&:hover': { color: 'var(--mui-palette-warning-main)' }
           }}
         >
@@ -450,7 +451,7 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
           p: 0.25,
           opacity: isFavorite ? 1 : 0,
           transition: 'opacity 0.2s',
-          color: isFavorite ? 'var(--mui-palette-warning-main)' : 'text.secondary',
+          color: moaviText(isFavorite ? 'var(--mui-palette-warning-main)' : 'text.secondary'),
           '&:hover': { color: 'var(--mui-palette-warning-main)' }
         }}
       >

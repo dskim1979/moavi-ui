@@ -56,6 +56,7 @@ import { calculateImprovedPredictions } from '../resources/algorithms/improvedPr
 import { calculateHealthScoreWithDetails } from '../resources/algorithms/healthScore'
 import type { PredictiveAlert } from '../resources/types'
 import AlertsDrillDownDialog from './AlertsDrillDownDialog'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function RootInventoryView({
   allVms,
@@ -620,7 +621,7 @@ function RootInventoryView({
                         style={{ transition: 'stroke-dasharray 0.6s ease' }} />
                     </svg>
                     <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: 16, color: scoreColor }}>{healthScore ?? '—'}</Typography>
+                      <Typography sx={{ fontWeight: 700, fontSize: 16, color: moaviText(scoreColor) }}>{healthScore ?? '—'}</Typography>
                     </Box>
                   </Box>
                 </MuiTooltip>
@@ -655,8 +656,8 @@ function RootInventoryView({
                               '&:hover': { bgcolor: alpha(criticals > 0 ? theme.palette.error.main : theme.palette.warning.main, 0.18) },
                             }}
                           >
-                            <i className="ri-alarm-warning-line" style={{ fontSize: 13, color: criticals > 0 ? theme.palette.error.main : theme.palette.warning.main }} />
-                            <Typography variant="caption" fontWeight={600} sx={{ color: criticals > 0 ? 'error.main' : 'warning.main', fontSize: 11 }}>
+                            <i className="ri-alarm-warning-line" style={{ fontSize: 13, color: moaviText(criticals > 0 ? theme.palette.error.main : theme.palette.warning.main) }} />
+                            <Typography variant="caption" fontWeight={600} sx={{ color: moaviText(criticals > 0 ? 'error.main' : 'warning.main'), fontSize: 11 }}>
                               {criticals > 0 && t('inventory.counts.critical', { count: criticals })}
                               {criticals > 0 && warnings > 0 && t('inventory.counts.alertSep')}
                               {warnings > 0 && t('inventory.counts.warnings', { count: warnings })}
@@ -675,7 +676,7 @@ function RootInventoryView({
                     )
                   })()}
                 </Stack>
-                <Typography variant="body2" sx={{ color: scoreColor, fontWeight: 600, mb: 0.5 }}>{scoreLabel}</Typography>
+                <Typography variant="body2" sx={{ color: moaviText(scoreColor), fontWeight: 600, mb: 0.5 }}>{scoreLabel}</Typography>
                 <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mt: 0.5 }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
@@ -838,7 +839,7 @@ function RootInventoryView({
                               <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.25 }}>
                                 <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                 <Typography variant="caption" sx={{ flex: 1 }}>{String(entry.name).replaceAll('cpu_', '')}</Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: valColor }}>{v.toFixed(1)}%</Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(valColor) }}>{v.toFixed(1)}%</Typography>
                               </Box>
                               )
                             })}
@@ -945,7 +946,7 @@ function RootInventoryView({
                               <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.25 }}>
                                 <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                 <Typography variant="caption" sx={{ flex: 1 }}>{String(entry.name).replaceAll('ram_', '')}</Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: valColor }}>{v.toFixed(1)}%</Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(valColor) }}>{v.toFixed(1)}%</Typography>
                               </Box>
                               )
                             })}
@@ -1085,7 +1086,7 @@ function RootInventoryView({
                               <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.25 }}>
                                 <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                 <Typography variant="caption" sx={{ flex: 1 }}>{String(entry.name).replaceAll('cpu_', '')}</Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: valColor }}>{v.toFixed(1)}%</Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(valColor) }}>{v.toFixed(1)}%</Typography>
                               </Box>
                             )})}
                           </Box>
@@ -1163,7 +1164,7 @@ function RootInventoryView({
                               <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.25 }}>
                                 <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                 <Typography variant="caption" sx={{ flex: 1 }}>{String(entry.name).replaceAll('ram_', '')}</Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: valColor }}>{v.toFixed(1)}%</Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(valColor) }}>{v.toFixed(1)}%</Typography>
                               </Box>
                             )})}
                           </Box>

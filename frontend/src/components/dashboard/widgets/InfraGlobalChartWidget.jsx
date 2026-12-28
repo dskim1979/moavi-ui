@@ -11,6 +11,7 @@ import { NODE_COLORS, widgetColors } from './themeColors'
 import { formatTime } from './timeRangeUtils'
 import ConnectionFilter from './ConnectionFilter'
 import { useNodeTrends } from './useNodeTrends'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const METRICS = ['cpu', 'ram']
 
@@ -22,7 +23,7 @@ function ChartTooltip({ active, payload, label, metric, isDark }) {
 
   
 return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 100, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 100, color: moaviText(c.tooltipText) }}>
       <div style={{ background: metric === 'cpu' ? '#1668E3' : '#14B8A6', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
         <i className={metric === 'cpu' ? 'ri-cpu-line' : 'ri-database-2-line'} style={{ fontSize: '0.7143rem' }} />
         {metric.toUpperCase()} {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
@@ -31,7 +32,7 @@ return (
         {payload.filter(e => !e.hide).map((entry) => (
           <div key={entry.dataKey} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: entry.color, flexShrink: 0 }} />
-            <span style={{ flex: 1, color: c.tooltipText }}>{entry.name}</span>
+            <span style={{ flex: 1, color: moaviText(c.tooltipText) }}>{entry.name}</span>
             <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{entry.value}%</span>
           </div>
         ))}
@@ -98,7 +99,7 @@ function InfraGlobalChartWidget({ data, loading: dashboardLoading, config, onUpd
             onClick={() => setMetric(v)}
             sx={{
               px: 1, py: 0.25, fontSize: '0.7143rem', fontWeight: metric === v ? 700 : 400, cursor: 'pointer',
-              borderRadius: 1, color: metric === v ? '#fff' : c.textMuted,
+              borderRadius: 1, color: moaviText(metric === v ? '#fff' : c.textMuted),
               bgcolor: metric === v ? c.surfaceActive : 'transparent',
               '&:hover': { bgcolor: c.surfaceSubtle },
             }}

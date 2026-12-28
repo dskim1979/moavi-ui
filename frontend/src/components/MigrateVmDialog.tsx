@@ -50,6 +50,7 @@ import { useLicense, Features } from '@/contexts/LicenseContext'
 
 import { formatBytes } from '@/utils/format'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // Types
 type NodeInfo = {
@@ -300,7 +301,7 @@ function CheckRow({
       {glyph ? (
         // Box, never a raw <i>: a theme colour token in a plain style attribute
         // is dropped without a word.
-        <Box component="i" className={glyph.icon} sx={{ fontSize: 16, color: glyph.color, flexShrink: 0 }} />
+        <Box component="i" className={glyph.icon} sx={{ fontSize: 16, color: moaviText(glyph.color), flexShrink: 0 }} />
       ) : (
         <CircularProgress size={14} sx={{ flexShrink: 0 }} />
       )}
@@ -359,7 +360,7 @@ function SwitchRow({
         borderRadius: 1.5,
       }}
     >
-      <Box component="i" className={icon} sx={{ fontSize: 16, flexShrink: 0, color: on ? tone : 'text.disabled' }} />
+      <Box component="i" className={icon} sx={{ fontSize: 16, flexShrink: 0, color: moaviText(on ? tone : 'text.disabled') }} />
       <Typography variant="body2" fontWeight={600} sx={{ flexShrink: 0 }}>
         {label}
       </Typography>
@@ -2549,7 +2550,7 @@ export function MigrateVmDialog({
                       }
                       label={
                         <Box>
-                          <Typography variant="body2" sx={{ color: sourceSSHEnabled === false ? 'text.disabled' : undefined }}>
+                          <Typography variant="body2" sx={{ color: moaviText(sourceSSHEnabled === false ? 'text.disabled' : undefined) }}>
                             {t('hardware.crossCluster.deleteSourceVm')}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">

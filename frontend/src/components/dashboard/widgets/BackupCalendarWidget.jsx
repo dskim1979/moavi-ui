@@ -10,6 +10,7 @@ import { dateStamp } from '@/lib/export/download'
 
 import { widgetColors } from './themeColors'
 import { mapTimeRange } from './timeRangeUtils'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function getCalendarColor(total, verified, unverified) {
@@ -42,25 +43,25 @@ function DayTooltip({ day, isDark }) {
   const separatorColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'
 
   return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 140, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 140, color: moaviText(c.tooltipText) }}>
       <div style={{ background: day.total > 0 ? '#14B8A6' : '#616161', color: '#fff', padding: '4px 10px', fontWeight: 700, fontSize: '0.7857rem' }}>
         {formatted}
       </div>
       <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}><MT>Total</MT></span>
+          <span style={{ color: moaviText(labelColor) }}><MT>Total</MT></span>
           <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.total}</span>
         </div>
         {day.vm > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}>VM</span>
+          <span style={{ color: moaviText(labelColor) }}>VM</span>
           <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.vm}</span>
         </div>}
         {day.ct > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}>CT</span>
+          <span style={{ color: moaviText(labelColor) }}>CT</span>
           <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.ct}</span>
         </div>}
         {day.host > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}><MT>Host</MT></span>
+          <span style={{ color: moaviText(labelColor) }}><MT>Host</MT></span>
           <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.host}</span>
         </div>}
         <div style={{ borderTop: `1px solid ${separatorColor}`, paddingTop: 4, marginTop: 2 }}>

@@ -14,6 +14,7 @@ import { flowsOfZone, memberId, type ZoneMember } from './zoneModel'
 import { WriteTip, useMicrosegClusterWrite, useMicrosegWrite } from './microsegAccess'
 import { STATE_VISUAL } from './ZoneStateChip'
 import TruncatedText from './TruncatedText'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const STATES: ZoneState[] = ['observe', 'enforce', 'disabled']
 export const STATE_DOT: Record<ZoneState, string> = { disabled: '#9e9e9e', observe: '#ed6c02', enforce: '#4caf50' }
@@ -58,7 +59,7 @@ export function ZoneGlyph({ zone, label }: { zone: MicrosegZone; label: string }
   return (
     <Tooltip title={label}>
       <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 18, height: 18, flexShrink: 0 }}>
-        <i className='ri-shield-fill' style={{ fontSize: 18, color: zone.color || undefined, opacity: zone.state === 'disabled' ? 0.5 : 1 }} />
+        <i className='ri-shield-fill' style={{ fontSize: 18, color: moaviText(zone.color || undefined), opacity: zone.state === 'disabled' ? 0.5 : 1 }} />
         <Box
           component='span'
           sx={{
@@ -98,7 +99,7 @@ export function ZoneStateMenu({ zone, anchor, onClose, onPick }: { zone: Microse
     <Menu anchorEl={anchor} open={!!anchor} onClose={onClose}>
       {STATES.map(state => (
         <MenuItem key={state} disabled={state === zone.state} onClick={() => { onClose(); onPick(state) }}>
-          <ListItemIcon sx={{ minWidth: 28, color: STATE_VISUAL[state].palette }}><i className={STATE_VISUAL[state].icon} style={{ fontSize: 18 }} /></ListItemIcon>
+          <ListItemIcon sx={{ minWidth: 28, color: moaviText(STATE_VISUAL[state].palette) }}><i className={STATE_VISUAL[state].icon} style={{ fontSize: 18 }} /></ListItemIcon>
           <ListItemText>{t(`setState.${state}`)}</ListItemText>
         </MenuItem>
       ))}

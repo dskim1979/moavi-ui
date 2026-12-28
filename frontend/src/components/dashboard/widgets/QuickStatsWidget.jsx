@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function QuickStatsWidget({ data, loading }) {
   const t = useTranslations()
@@ -79,8 +80,8 @@ function QuickStatsWidget({ data, loading }) {
       {stats.map((stat, idx) => (
         <Box key={idx} sx={{ textAlign: 'center', minWidth: 60 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
-            <i className={stat.icon} style={{ fontSize: '1rem', color: stat.color }} />
-            <Typography variant='body1' sx={{ fontWeight: 800, color: stat.color, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+            <i className={stat.icon} style={{ fontSize: '1rem', color: moaviText(stat.color) }} />
+            <Typography variant='body1' sx={{ fontWeight: 800, color: moaviText(stat.color), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
               {stat.value}
             </Typography>
           </Box>

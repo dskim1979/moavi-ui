@@ -8,6 +8,7 @@ import { Box, Typography, Chip, CircularProgress, Stack, useTheme } from '@mui/m
 import { widgetColors } from './themeColors'
 import { useLicense } from '@/contexts/LicenseContext'
 import { useReplicationHealth } from '@/hooks/useSiteRecovery'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function ScoreRing({ score, size = 56 }) {
   const theme = useTheme()
@@ -209,7 +210,7 @@ function SiteRecoveryWidget({ data, loading, config }) {
           }}>
             <Typography variant='h6' sx={{
               fontWeight: 900, lineHeight: 1,
-              color: statColor(coveragePct, 80, 50),
+              color: moaviText(statColor(coveragePct, 80, 50)),
               fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums',
             }}>{coveragePct}%</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.coverage')}</Typography>
@@ -220,7 +221,7 @@ function SiteRecoveryWidget({ data, loading, config }) {
           }}>
             <Typography variant='h6' sx={{
               fontWeight: 900, lineHeight: 1,
-              color: statColor(rpoCompliance, 90, 60),
+              color: moaviText(statColor(rpoCompliance, 90, 60)),
               fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums',
             }}>{rpoCompliance}%</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>RPO</Typography>
@@ -247,7 +248,7 @@ function SiteRecoveryWidget({ data, loading, config }) {
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
             bgcolor: errors > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.06)',
           }}>
-            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: errors > 0 ? 'var(--mui-palette-error-main)' : c.textFaint, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{errors}</Typography>
+            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: moaviText(errors > 0 ? 'var(--mui-palette-error-main)' : c.textFaint), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{errors}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.errors')}</Typography>
           </Box>
         </Stack>

@@ -9,6 +9,7 @@ import ChartContainer from '@/components/ChartContainer'
 
 import type { SeriesPoint } from '../types'
 import { formatBps, formatRrdTick, formatRrdTooltipTs, rrdTimeframeFromSeries } from '../helpers'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function AreaPctChart({
   title,
@@ -48,8 +49,8 @@ function AreaPctChart({
                   return (
                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(iconColor, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <i className={icon} style={{ fontSize: 13, color: iconColor }} />
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: iconColor }}>{title}</Typography>
+                        <i className={icon} style={{ fontSize: 13, color: moaviText(iconColor) }} />
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: moaviText(iconColor) }}>{title}</Typography>
                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), seriesTf)}</Typography>
                       </Box>
                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -60,7 +61,7 @@ function AreaPctChart({
                             <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                               <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                               <Typography variant="caption" sx={{ flex: 1 }}>{title}</Typography>
-                              <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: valColor }}>{v.toFixed(1)}%</Typography>
+                              <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(valColor) }}>{v.toFixed(1)}%</Typography>
                             </Box>
                           )
                         })}
@@ -133,8 +134,8 @@ function AreaBpsChart2({
                   return (
                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(iconColor, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <i className="ri-exchange-line" style={{ fontSize: 13, color: iconColor }} />
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: iconColor }}>{title}</Typography>
+                        <i className="ri-exchange-line" style={{ fontSize: 13, color: moaviText(iconColor) }} />
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: moaviText(iconColor) }}>{title}</Typography>
                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), seriesTf)}</Typography>
                       </Box>
                       <Box sx={{ px: 1.5, py: 0.75 }}>

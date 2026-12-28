@@ -14,6 +14,7 @@ import { formatBandwidth } from '@/lib/metrics/diskIo'
 import ConnectionFilter from './ConnectionFilter'
 import { widgetColors } from './themeColors'
 import { mapTimeRange } from './timeRangeUtils'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Settings ────────────────────────────────────────────────────────────────
 // The widget ranks guests either from the live dashboard payload (CPU / RAM,
@@ -199,7 +200,7 @@ function ToggleGroup({ options, value, onChange, c }) {
             userSelect: 'none',
             whiteSpace: 'nowrap',
             transition: 'all 0.15s',
-            color: value === o.value ? c.textPrimary : c.textMuted,
+            color: moaviText(value === o.value ? c.textPrimary : c.textMuted),
             bgcolor: value === o.value ? c.surfaceActive : 'transparent',
             '&:hover': {
               color: c.textPrimary,
@@ -243,7 +244,7 @@ function ConsumerRow({ vm, unit, scale, c, onOpen }) {
       <Box sx={{ flex: 1, height: 4, borderRadius: 2, bgcolor: c.surfaceSubtle, overflow: 'hidden' }}>
         <Box sx={{ width: `${width}%`, height: '100%', borderRadius: 2, bgcolor: color, transition: 'width 0.4s ease' }} />
       </Box>
-      <Typography sx={{ fontSize: '0.7857rem', fontWeight: 600, color: percent ? color : c.textPrimary, minWidth: 56, textAlign: 'right', flexShrink: 0 }}>
+      <Typography sx={{ fontSize: '0.7857rem', fontWeight: 600, color: moaviText(percent ? color : c.textPrimary), minWidth: 56, textAlign: 'right', flexShrink: 0 }}>
         {formatTopValue(value, unit)}
       </Typography>
     </Box>

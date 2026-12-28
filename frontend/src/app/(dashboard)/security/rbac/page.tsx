@@ -41,6 +41,7 @@ import RevokeAssignmentsDialog, { type RevokedTenant } from '@/components/rbac/R
 import ServiceDeskTargetEditor from '@/components/rbac/ServiceDeskTargetEditor'
 import ServiceDeskEditDialog, { type ServiceDeskAssignmentWire } from '@/components/rbac/ServiceDeskEditDialog'
 import { readFailure, revokeErrorText, roleDeleteErrorText, roleSaveErrorText } from './rbacErrors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * A permission's description in the screen language. "vm.config" is a sentence in the
@@ -1455,11 +1456,11 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
 
         return (
           <Chip
-            icon={<i className={vdcName ? 'ri-cloud-line' : icon} style={{ fontSize: 14, color: vdcName ? 'var(--mui-palette-info-main)' : color }} />}
+            icon={<i className={vdcName ? 'ri-cloud-line' : icon} style={{ fontSize: 14, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }} />}
             label={vdcName ? `vDC: ${vdcName}` : target}
             size='small'
             variant='outlined'
-            sx={{ height: 22, fontSize: '0.75rem', borderColor: vdcName ? '#0ea5e9' : color, color: vdcName ? 'var(--mui-palette-info-main)' : color }}
+            sx={{ height: 22, fontSize: '0.75rem', borderColor: vdcName ? '#0ea5e9' : color, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }}
           />
         )
       }

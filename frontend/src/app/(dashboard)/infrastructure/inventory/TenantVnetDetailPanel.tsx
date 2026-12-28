@@ -327,7 +327,7 @@ export default function TenantVnetDetailPanel({ selectionId }: Props) {
                                     sx={{
                                       fontSize: 12,
                                       fontWeight: vm ? 500 : 400,
-                                      opacity: vm ? 1 : 0.55,
+                                      color: vm ? undefined : 'var(--mui-palette-text-secondary)',
                                       fontStyle: vm ? 'normal' : 'italic',
                                     }}
                                   >

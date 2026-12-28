@@ -9,6 +9,7 @@ import { formatLogLevel } from '@/components/firewall/logLevels'
 import RuleLogsButton from '@/components/firewall/RuleLogsButton'
 
 import { WriteTip, useMicrosegWrite } from '../../microseg/microsegAccess'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * The cells a firewall rule row is made of, shared by the four rules tables
@@ -113,10 +114,10 @@ function formatService(rule: firewallAPI.FirewallRule): string {
 export function RuleTrafficCells({ rule, isGroupRule = false }: RuleCellsProps) {
   return (
     <>
-      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: (isGroupRule || !rule.source) ? 'text.disabled' : 'text.primary' }}>
+      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: moaviText((isGroupRule || !rule.source) ? 'text.disabled' : 'text.primary') }}>
         {isGroupRule ? '-' : (rule.source || 'any')}
       </TableCell>
-      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: (isGroupRule || !rule.dest) ? 'text.disabled' : 'text.primary' }}>
+      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: moaviText((isGroupRule || !rule.dest) ? 'text.disabled' : 'text.primary') }}>
         {isGroupRule ? '-' : (rule.dest || 'any')}
       </TableCell>
       <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, width: 100 }}>
@@ -147,7 +148,7 @@ export function RuleLogCommentCells({ rule }: { rule: firewallAPI.FirewallRule }
 
   return (
     <>
-      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, width: 80, color: logsNothing ? 'text.disabled' : 'text.primary' }}>
+      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, width: 80, color: moaviText(logsNothing ? 'text.disabled' : 'text.primary') }}>
         {logLevel}
       </TableCell>
       <TableCell sx={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', p: 0.5 }}>

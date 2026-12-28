@@ -49,3 +49,19 @@ describe('readableColor', () => {
     expect(readableOn('not-a-colour', LIGHT)).toBe('not-a-colour')
   })
 })
+
+describe('moaviText', () => {
+  it('hex 상태색만 본문 글자색과 섞고 다른 값은 그대로', async () => {
+    const { moaviText } = await import('./readableColor')
+    expect(moaviText('#16A34A')).toBe('color-mix(in srgb, #16A34A 55%, var(--mui-palette-text-primary))')
+    for (const v of ['success.main', 'inherit', undefined, 'var(--mui-palette-error-main)', '#fff', '#FFFFFF', '#000000']) expect(moaviText(v)).toBe(v)
+  })
+  it('55% 로 섞으면 대시보드 상태색이 두 모드 모두 4.5:1 이상', async () => {
+    const { contrastRatio } = await import('./readableColor')
+    const mix = (a: string, b: string, p: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('')
+    for (const c of ['#16A34A', '#D97706', '#DC2626', '#4CAF50', '#FF9800', '#F44336']) {
+      for (const bg of ['#FFFFFF', '#F4F5F7']) expect(contrastRatio(mix(c, '#0F172A', 0.55), bg)).toBeGreaterThanOrEqual(4.5)
+      for (const bg of ['#0E1E42', '#081530']) expect(contrastRatio(mix(c, '#E6EAF2', 0.55), bg)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})

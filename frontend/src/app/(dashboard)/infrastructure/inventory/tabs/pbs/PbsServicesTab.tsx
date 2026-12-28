@@ -29,6 +29,7 @@ import {
   Typography,
 } from '@mui/material'
 import PbsStatusChip from './PbsStatusChip'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type PbsService = {
   service: string
@@ -307,7 +308,7 @@ export default function PbsServicesTab({ pbsId }: PbsServicesTabProps) {
                           const ic = getStatusIcon(state)
                           return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <i className={ic.icon} style={{ fontSize: 18, color: ic.color }} />
+                              <i className={ic.icon} style={{ fontSize: 18, color: moaviText(ic.color) }} />
                               <Typography variant="body2">{statusLabel(state)}</Typography>
                             </Box>
                           )

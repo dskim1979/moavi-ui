@@ -10,6 +10,7 @@ import {
 
 import { useHardeningChecks } from '@/hooks/useHardeningChecks'
 import RiskAcceptanceNote from '@/components/compliance/RiskAcceptanceNote'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const severityColors: Record<string, 'error' | 'warning' | 'info' | 'default'> = {
   critical: 'error', high: 'error', medium: 'warning', low: 'info',
@@ -212,7 +213,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                 <Card variant="outlined" sx={{ height: '100%', display: 'flex' }}>
                   <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, py: 0, '&:last-child': { pb: 0 } }}>
                     <Box sx={{ width: 44, height: 44, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: `${stat.color}15`, flexShrink: 0 }}>
-                      <i className={stat.icon} style={{ fontSize: 22, color: stat.color }} />
+                      <i className={stat.icon} style={{ fontSize: 22, color: moaviText(stat.color) }} />
                     </Box>
                     <Box>
                       <Typography variant="h4" fontWeight={700}>{stat.value}</Typography>
@@ -309,7 +310,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                             sx={{
                               borderColor: `${catColor}60`,
                               bgcolor: `${catColor}10`,
-                              color: catColor,
+                              color: moaviText(catColor),
                               '& .MuiChip-icon': { color: catColor },
                             }}
                           />

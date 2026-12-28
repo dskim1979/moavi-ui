@@ -37,6 +37,7 @@ import PbsTasksTab from './pbs/PbsTasksTab'
 import PbsTrafficControlTab from './pbs/PbsTrafficControlTab'
 import PbsUpdatesTab from './pbs/PbsUpdatesTab'
 import { useTenant } from '@/contexts/TenantContext'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type Timeframe = 'hour' | 'day' | 'week' | 'month' | 'year'
 
@@ -261,7 +262,7 @@ export default function PbsServerTabs({
                             fontSize: 11,
                             fontWeight: 600,
                             bgcolor: pbsTimeframe === opt.value ? 'primary.main' : 'action.hover',
-                            color: pbsTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary',
+                            color: moaviText(pbsTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary'),
                             '&:hover': { bgcolor: pbsTimeframe === opt.value ? 'primary.dark' : 'action.selected' },
                             cursor: 'pointer',
                           }}

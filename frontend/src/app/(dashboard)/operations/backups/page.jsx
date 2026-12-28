@@ -859,7 +859,7 @@ return () => clearTimeout(timer)
       renderCell: params => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
           <BackupTypeIcon type={params.row?.backupType} />
-          <Typography variant='body2' sx={{ opacity: params.value ? 1 : 0.4 }}>
+          <Typography variant='body2' sx={{ color: params.value ? undefined : 'var(--mui-palette-text-disabled)' }}>
             {params.value || '-'}
           </Typography>
         </Box>

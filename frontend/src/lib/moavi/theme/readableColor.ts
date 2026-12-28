@@ -81,3 +81,15 @@ export const MOAVI_STATUS_BASE = {
 
 // 다크 바탕(카드·페이지)
 export const MOAVI_DARK_BACKGROUNDS = ['#0E1E42', '#081530']
+
+/**
+ * 화면이 변수로 정한 상태 글자색(예: score >= 80 ? '#16A34A' : …)을 라이트·다크 모두 4.5:1 이상으로.
+ * hex 일 때만 그 모드 본문 글자색과 섞고(색 55%), 테마 키·inherit·undefined 같은 다른 값은 그대로 돌려줍니다.
+ */
+export function moaviText<T>(c: T): T | string {
+  if (typeof c !== 'string' || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c)) return c
+  const l = luminance(parseHex(c) as number[])
+
+  // 흰색·옅은 색(색 바탕·어두운 툴팁 위 글자)과 검정은 그대로
+  return l > 0.45 || l < 0.01 ? c : `color-mix(in srgb, ${c} 55%, var(--mui-palette-text-primary))`
+}

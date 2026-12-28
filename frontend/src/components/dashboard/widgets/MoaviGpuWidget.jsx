@@ -14,6 +14,7 @@ import { MOAVI_ENTERPRISE_FEATURE } from '@/lib/moavi/edition'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const TEXT = {
   ko: {
@@ -166,7 +167,7 @@ function MoaviGpuWidget() {
                     {memPct === null ? '—' : `${memPct}%`}
                   </Typography>
                 </Tooltip>
-                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: m?.tempC >= 85 ? 'var(--mui-palette-error-main)' : 'inherit', opacity: m?.tempC ? 1 : 0.45 }}>
+                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: moaviText(m?.tempC >= 85 ? 'var(--mui-palette-error-main)' : 'inherit'), opacity: m?.tempC ? 1 : 0.45 }}>
                   {m?.tempC ? `${m.tempC}°C` : '—'}
                 </Typography>
               </Box>

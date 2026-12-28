@@ -13,6 +13,7 @@ import { useSWRFetch } from '@/hooks/useSWRFetch'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const TEXT = {
   ko: {
@@ -127,16 +128,16 @@ function MoaviHardwareWidget() {
                       <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary' }}>{/on/i.test(st.powerState) ? L.on : /off/i.test(st.powerState) ? L.off : st.powerState || '—'}</Typography>
                     </>
                   ) : (
-                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: HEALTH_COLOR.Critical }}>{L.unreachable}</Typography>
+                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: moaviText(HEALTH_COLOR.Critical) }}>{L.unreachable}</Typography>
                   )}
                 </Box>
-                <Typography noWrap sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: hottest && hottest.health !== 'OK' && hottest.health !== 'Unknown' ? HEALTH_COLOR[hottest.health] : 'inherit', opacity: hottest ? 1 : 0.45 }}>
+                <Typography noWrap sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: moaviText(hottest && hottest.health !== 'OK' && hottest.health !== 'Unknown' ? HEALTH_COLOR[hottest.health] : 'inherit'), opacity: hottest ? 1 : 0.45 }}>
                   {hottest ? `${Math.round(hottest.value)}°C` : '—'}
                 </Typography>
-                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: fans.bad ? HEALTH_COLOR[fans.bad.health] : 'inherit', opacity: fans.total ? 1 : 0.45 }}>
+                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: moaviText(fans.bad ? HEALTH_COLOR[fans.bad.health] : 'inherit'), opacity: fans.total ? 1 : 0.45 }}>
                   {fans.total ? `${fans.ok}/${fans.total}` : '—'}
                 </Typography>
-                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: psus.bad ? HEALTH_COLOR[psus.bad.health] : 'inherit', opacity: psus.total ? 1 : 0.45 }}>
+                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: moaviText(psus.bad ? HEALTH_COLOR[psus.bad.health] : 'inherit'), opacity: psus.total ? 1 : 0.45 }}>
                   {psus.total ? `${psus.ok}/${psus.total}` : '—'}
                 </Typography>
                 <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', opacity: st?.powerWatts ? 1 : 0.45 }}>

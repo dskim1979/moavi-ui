@@ -43,6 +43,7 @@ import {
   type IPPair,
 } from './flowSearch'
 import type { GroupBy, TrafficLens } from './useTrafficLens'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 interface SankeyNodeData {
   name: string
@@ -535,9 +536,9 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                   clickable
                   data-testid="sankey-anomaly-only"
                   onClick={() => setAnomalyOnly(v => !v)}
-                  icon={<i className="ri-radar-line" style={{ fontSize: 14, color: anomalyOnly ? '#fff' : ANOMALY_RED }} />}
+                  icon={<i className="ri-radar-line" style={{ fontSize: 14, color: moaviText(anomalyOnly ? '#fff' : ANOMALY_RED) }} />}
                   label={`${anomalyOnly ? '✓ ' : ''}${anomalyLabel}`}
-                  sx={{ fontWeight: 600, color: anomalyOnly ? '#fff' : ANOMALY_RED, bgcolor: anomalyOnly ? ANOMALY_RED : `${ANOMALY_RED}1A` }}
+                  sx={{ fontWeight: 600, color: moaviText(anomalyOnly ? '#fff' : ANOMALY_RED), bgcolor: anomalyOnly ? ANOMALY_RED : `${ANOMALY_RED}1A` }}
                 />
               )}
               <ToggleButtonGroup size="small" exclusive value={limit} onChange={(_, v: number | null) => { if (v) setLimit(v) }} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: 12, py: 0.5, px: 1.1 } }}>
@@ -628,7 +629,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                   </Box>
                   <Typography noWrap sx={{ fontSize: 11, color: 'text.secondary' }}>{svcs.map(([name, v]) => `${name} ${Math.round((v / total) * 100)}%`).join(' · ')}</Typography>
                 </Box>
-                <Box sx={{ px: 1.25, py: 0.5, borderRadius: 2, bgcolor: odd ? `${ANOMALY_RED}1F` : 'transparent', color: odd ? ANOMALY_RED : 'text.secondary', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                <Box sx={{ px: 1.25, py: 0.5, borderRadius: 2, bgcolor: odd ? `${ANOMALY_RED}1F` : 'transparent', color: moaviText(odd ? ANOMALY_RED : 'text.secondary'), fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
                   {ko ? `이상 경로 ${odd}` : `${odd} anomalous`}
                 </Box>
               </Box>

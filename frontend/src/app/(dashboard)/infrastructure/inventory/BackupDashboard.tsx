@@ -18,6 +18,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip } from 'recha
 import ChartContainer from '@/components/ChartContainer'
 import { formatBytes } from '@/utils/format'
 import { buildSeriesFromRrd, formatRrdTick, formatRrdTooltipTs, rrdTimeframeFromSeries } from './helpers'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type PbsServer = {
   connId: string
@@ -154,8 +155,8 @@ function MetricGraph({
                 return (
                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(iconColor, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                      <i className={icon} style={{ fontSize: 13, color: iconColor }} />
-                      <Typography variant="caption" sx={{ fontWeight: 700, color: iconColor }}>{title}</Typography>
+                      <i className={icon} style={{ fontSize: 13, color: moaviText(iconColor) }} />
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: moaviText(iconColor) }}>{title}</Typography>
                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), seriesTf)}</Typography>
                     </Box>
                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -443,7 +444,7 @@ export default function BackupDashboard({ pbsServers, onPbsClick, onDatastoreCli
                   sx={{
                     height: 24, fontSize: 11, fontWeight: 600,
                     bgcolor: rrdTf === opt.value ? 'primary.main' : 'action.hover',
-                    color: rrdTf === opt.value ? 'primary.contrastText' : 'text.secondary',
+                    color: moaviText(rrdTf === opt.value ? 'primary.contrastText' : 'text.secondary'),
                     '&:hover': { bgcolor: rrdTf === opt.value ? 'primary.dark' : 'action.selected' },
                     cursor: 'pointer',
                   }}

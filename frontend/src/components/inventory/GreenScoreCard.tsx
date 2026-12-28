@@ -12,6 +12,7 @@ import {
   useTheme,
 } from '@mui/material'
 import { useTranslations } from 'next-intl'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 interface Props {
   connId: string
@@ -207,10 +208,10 @@ export default function GreenScoreCard({ connId, node, type, vmid, days = 30, in
           <Typography variant="caption" component="span" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>100</Typography>
 
           <Typography variant="caption" component="span">{t('green.score.breakdownCpu', { cpu: Math.round(avgCpu) })}</Typography>
-          <Typography variant="caption" component="span" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: dCpu < 0 ? 'warning.main' : 'text.primary' }}>{fmtDelta(dCpu)}</Typography>
+          <Typography variant="caption" component="span" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: moaviText(dCpu < 0 ? 'warning.main' : 'text.primary') }}>{fmtDelta(dCpu)}</Typography>
 
           <Typography variant="caption" component="span">{t('green.score.breakdownPue', { pue: pue.toFixed(2) })}</Typography>
-          <Typography variant="caption" component="span" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: dPue < 0 ? 'warning.main' : dPue > 0 ? 'success.main' : 'text.primary' }}>{fmtDelta(dPue)}</Typography>
+          <Typography variant="caption" component="span" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: moaviText(dPue < 0 ? 'warning.main' : dPue > 0 ? 'success.main' : 'text.primary') }}>{fmtDelta(dPue)}</Typography>
 
           <Typography variant="caption" component="span" sx={{ fontWeight: 700, borderTop: '1px solid', borderColor: 'divider', pt: 0.25 }}>{t('green.score.breakdownTotal')}</Typography>
           <Typography variant="caption" component="span" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', textAlign: 'right', borderTop: '1px solid', borderColor: 'divider', pt: 0.25 }}>{metrics.efficiency.score}/100</Typography>
@@ -222,7 +223,7 @@ export default function GreenScoreCard({ connId, node, type, vmid, days = 30, in
 
       {insight && (
         <Box sx={{ pt: 0.5, borderTop: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
-          <Box component="i" className={sevIcon} sx={{ fontSize: 14, color: sevColor, mt: '2px', flexShrink: 0 }} />
+          <Box component="i" className={sevIcon} sx={{ fontSize: 14, color: moaviText(sevColor), mt: '2px', flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" component="div" sx={{ fontWeight: 700 }}>
               {t(insight.titleKey, insight.placeholders)}
@@ -263,7 +264,7 @@ export default function GreenScoreCard({ connId, node, type, vmid, days = 30, in
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, cursor: 'help' }}>
           <Box component="i" className="ri-leaf-line" sx={{ fontSize: inline ? 16 : 18, color: 'success.main' }} />
-          <Typography component="span" variant={inline ? 'subtitle2' : 'h6'} sx={{ fontWeight: 800, color: gradeColor, lineHeight: 1 }}>
+          <Typography component="span" variant={inline ? 'subtitle2' : 'h6'} sx={{ fontWeight: 800, color: moaviText(gradeColor), lineHeight: 1 }}>
             {grade}
           </Typography>
         </Box>

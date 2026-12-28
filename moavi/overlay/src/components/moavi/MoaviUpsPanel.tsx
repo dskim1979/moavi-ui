@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 import { Box, Card, Chip, LinearProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const COLOR: Record<string, string> = { OK: '#16A34A', Warning: '#D97706', Critical: '#DC2626', none: '#64748b' }
 
@@ -84,12 +85,12 @@ export default function MoaviUpsPanel() {
                     <Typography variant='caption' color='text.secondary' component='div' noWrap>
                       {st ? [st.vendor, st.model].filter(Boolean).join(' ') : d.error}{d.location ? ` · ${d.location}` : ''}
                     </Typography>
-                    {st?.issues?.length > 0 && <Typography variant='caption' sx={{ color: COLOR[h] }} component='div'>{st.issues.join(', ')}</Typography>}
+                    {st?.issues?.length > 0 && <Typography variant='caption' sx={{ color: moaviText(COLOR[h]) }} component='div'>{st.issues.join(', ')}</Typography>}
                   </TableCell>
-                  <TableCell sx={{ color: st?.source === 'battery' ? COLOR.Critical : undefined, fontWeight: st?.source === 'battery' ? 700 : undefined }}>{st ? L.source[st.source] || st.source : '—'}</TableCell>
+                  <TableCell sx={{ color: moaviText(st?.source === 'battery' ? COLOR.Critical : undefined), fontWeight: st?.source === 'battery' ? 700 : undefined }}>{st ? L.source[st.source] || st.source : '—'}</TableCell>
                   <TableCell align='right'>
                     {st?.chargePct != null ? `${st.chargePct}%` : '—'}
-                    {st?.replaceBattery && <Typography variant='caption' sx={{ color: COLOR.Warning, display: 'block' }}>{L.replace}</Typography>}
+                    {st?.replaceBattery && <Typography variant='caption' sx={{ color: moaviText(COLOR.Warning), display: 'block' }}>{L.replace}</Typography>}
                   </TableCell>
                   <TableCell align='right'>{st?.runtimeMin != null ? L.min(st.runtimeMin) : '—'}</TableCell>
                   <TableCell align='right'>{st?.loadPct != null ? `${st.loadPct}%` : '—'}</TableCell>

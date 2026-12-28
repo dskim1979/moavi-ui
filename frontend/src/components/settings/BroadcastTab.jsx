@@ -39,6 +39,7 @@ import BroadcastBanner from '@/components/broadcast/BroadcastBanner'
 import { MIN_CONTRAST_RATIO, contrastRatio } from '@/lib/broadcast/contrast'
 import { ACTIVE_BROADCASTS_KEY } from '@/hooks/useBroadcasts'
 import { useRbacRoles, useTenants } from '@/hooks/useUsers'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const API = '/api/v1/settings/broadcast'
 
@@ -370,7 +371,7 @@ export default function BroadcastTab() {
                   onClick={() => setForm(prev => ({ ...prev, bgColor: preset.bgColor, fgColor: preset.fgColor }))}
                   sx={{
                     bgcolor: preset.bgColor,
-                    color: preset.fgColor,
+                    color: moaviText(preset.fgColor),
                     boxShadow: 'none',
                     // brightness() rather than a computed shade: the presets are
                     // plain hex values, so this works without parsing them.

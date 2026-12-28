@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation'
 
 import type { GreenMetrics } from '../types'
 import { COLORS } from '../constants'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import {
   EnergySavingsLeafIcon, ElectricBoltIcon, Co2Icon, ParkIcon,
   DirectionsCarIcon, MoneyIcon, BoltIcon, CloudIcon,
@@ -46,7 +47,7 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
     return (
       <Card sx={{ background: `linear-gradient(135deg, ${alpha(greenColor, 0.05)} 0%, ${alpha(theme.palette.background.paper, 0.98)} 100%)`, border: '1px solid', borderColor: alpha(greenColor, 0.2) }}>
         <CardContent sx={{ p: 4, textAlign: 'center' }}>
-          <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha(greenColor, 0.1), color: greenColor, display: 'inline-flex', mb: 2 }}>
+          <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha(greenColor, 0.1), color: moaviText(greenColor), display: 'inline-flex', mb: 2 }}>
             <EnergySavingsLeafIcon sx={{ fontSize: 32 }} />
           </Box>
           <Typography variant="h6" fontWeight={700} sx={{ mb: 1 }}>{t('resources.greenNotConfiguredTitle')}</Typography>
@@ -87,7 +88,7 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
       <CardContent sx={{ p: 3, position: 'relative' }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2.5 }}>
           <Stack direction="row" alignItems="center" spacing={1.5}>
-            <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(greenColor, 0.1), color: greenColor, display: 'flex' }}><EnergySavingsLeafIcon /></Box>
+            <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(greenColor, 0.1), color: moaviText(greenColor), display: 'flex' }}><EnergySavingsLeafIcon /></Box>
             <Box>
               <Typography variant="h6" fontWeight={700}>{t('resources.environmentalImpact')}</Typography>
               <Typography variant="caption" color="text.secondary">{t('resources.estimationsBasedOnInfra')}</Typography>
@@ -98,12 +99,12 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
               <CircularProgress variant="determinate" value={100} size={56} thickness={4} sx={{ color: alpha(scoreColor, 0.15) }} />
               <CircularProgress variant="determinate" value={green.efficiency.score} size={56} thickness={4} sx={{ color: scoreColor, position: 'absolute', left: 0 }} />
               <Box sx={{ top: 0, left: 0, bottom: 0, right: 0, position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Typography variant="body2" fontWeight={800} sx={{ color: scoreColor }}>{green.efficiency.score}</Typography>
+                <Typography variant="body2" fontWeight={800} sx={{ color: moaviText(scoreColor) }}>{green.efficiency.score}</Typography>
               </Box>
             </Box>
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>{t('resources.greenScoreLabel')}</Typography>
-              <Typography variant="caption" fontWeight={700} sx={{ color: scoreColor }}>{t('resources.greenLabel')}</Typography>
+              <Typography variant="caption" fontWeight={700} sx={{ color: moaviText(scoreColor) }}>{t('resources.greenLabel')}</Typography>
             </Box>
           </Stack>
         </Stack>
@@ -111,10 +112,10 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(COLORS.warning, 0.04), border: '1px solid', borderColor: alpha(COLORS.warning, 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <ElectricBoltIcon sx={{ fontSize: 18, color: COLORS.warning }} />
+              <ElectricBoltIcon sx={{ fontSize: 18, color: moaviText(COLORS.warning) }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.consumption')}</Typography>
             </Stack>
-            <Typography variant="h5" fontWeight={800} sx={{ color: COLORS.warning }}>{green.power.current.toLocaleString()} W</Typography>
+            <Typography variant="h5" fontWeight={800} sx={{ color: moaviText(COLORS.warning) }}>{green.power.current.toLocaleString()} W</Typography>
             <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
               <Box>
                 <Typography variant="caption" color="text.secondary">{t('resources.monthly')}</Typography>
@@ -147,7 +148,7 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
 
           <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(greenColor, 0.04), border: '1px solid', borderColor: alpha(greenColor, 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <ParkIcon sx={{ fontSize: 18, color: greenColor }} />
+              <ParkIcon sx={{ fontSize: 18, color: moaviText(greenColor) }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.equivalentsPerYear')}</Typography>
             </Stack>
             <Stack spacing={1}>
@@ -164,10 +165,10 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
 
           <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(COLORS.info, 0.04), border: '1px solid', borderColor: alpha(COLORS.info, 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <MoneyIcon currency={green.cost.currency} sx={{ fontSize: 18, color: COLORS.info }} />
+              <MoneyIcon currency={green.cost.currency} sx={{ fontSize: 18, color: moaviText(COLORS.info) }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.energyCost')}</Typography>
             </Stack>
-            <Typography variant="h5" fontWeight={800} sx={{ color: COLORS.info }}>{green.cost.yearly.toLocaleString()} {getCurrencySymbol(green.cost.currency)}/{t('resources.year')}</Typography>
+            <Typography variant="h5" fontWeight={800} sx={{ color: moaviText(COLORS.info) }}>{green.cost.yearly.toLocaleString()} {getCurrencySymbol(green.cost.currency)}/{t('resources.year')}</Typography>
             <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
               <Box>
                 <Typography variant="caption" color="text.secondary">{t('resources.monthly')}</Typography>
@@ -182,8 +183,8 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
         </Stack>
 
         <Stack direction="row" spacing={3} sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Chip size="small" icon={<BoltIcon sx={{ fontSize: 14 }} />} label={`PUE: ${green.efficiency.pue}`} sx={{ bgcolor: alpha(COLORS.warning, 0.1), color: COLORS.warning }} />
-          <Chip size="small" icon={<CloudIcon sx={{ fontSize: 14 }} />} label={`${green.efficiency.vmPerKw} VMs/kW`} sx={{ bgcolor: alpha(COLORS.info, 0.1), color: COLORS.info }} />
+          <Chip size="small" icon={<BoltIcon sx={{ fontSize: 14 }} />} label={`PUE: ${green.efficiency.pue}`} sx={{ bgcolor: alpha(COLORS.warning, 0.1), color: moaviText(COLORS.warning) }} />
+          <Chip size="small" icon={<CloudIcon sx={{ fontSize: 14 }} />} label={`${green.efficiency.vmPerKw} VMs/kW`} sx={{ bgcolor: alpha(COLORS.info, 0.1), color: moaviText(COLORS.info) }} />
           <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>{t('resources.optimizeScore')}</Typography>
         </Stack>
       </CardContent>

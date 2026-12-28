@@ -361,7 +361,7 @@ function ImportCard() {
             <Button variant='outlined' onClick={() => fileInput.current?.click()} startIcon={<i className='ri-file-upload-line' />}>
               {t('settings.configBackup.chooseFile')}
             </Button>
-            <Typography variant='body2' noWrap sx={{ opacity: file ? 1 : 0.6 }}>
+            <Typography variant='body2' noWrap sx={{ color: file ? undefined : 'var(--mui-palette-text-secondary)' }}>
               {file?.name ?? t('settings.configBackup.noFile')}
             </Typography>
           </Box>

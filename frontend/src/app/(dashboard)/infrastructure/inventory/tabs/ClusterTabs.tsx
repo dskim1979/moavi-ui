@@ -107,6 +107,7 @@ import { jsonInit, requireOk } from '@/lib/api/fetchJsonSafe'
 import GpuInventoryPanel, { GPU_TAB_VALUE } from '@/components/gpu/GpuInventoryPanel'
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
 import { useConfirm } from '@/components/common/useConfirm'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const INVENTORY_OSD_STYLE: Record<OsdGridState, { color: string; label: string; opacity: number }> = {
   down: { color: '#ef4444', label: 'Down', opacity: 1 },
@@ -221,8 +222,8 @@ function HaResourceStateCell({ sid, state, group, connId, t }: {
           const m = HA_STATE_META[s]
           return (
             <MenuItem key={s} selected={s === displayState} onClick={() => handleChange(s)} sx={{ fontSize: 13, py: 0.75, gap: 1 }}>
-              <i className={m.icon} style={{ fontSize: 16, color: m.color }} />
-              <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color: m.color, textTransform: 'capitalize' }}>
+              <i className={m.icon} style={{ fontSize: 16, color: moaviText(m.color) }} />
+              <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color: moaviText(m.color), textTransform: 'capitalize' }}>
                 {haLabel(s)}
               </Typography>
             </MenuItem>
@@ -1833,7 +1834,7 @@ export default function ClusterTabs(props: any) {
                                     </Typography>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                       {s.type === 'quorum' && (
-                                        <i className={statusText === 'OK' ? 'ri-checkbox-circle-fill' : 'ri-close-circle-fill'} style={{ fontSize: 16, color: statusText === 'OK' ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)' }} />
+                                        <i className={statusText === 'OK' ? 'ri-checkbox-circle-fill' : 'ri-close-circle-fill'} style={{ fontSize: 16, color: moaviText(statusText === 'OK' ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)') }} />
                                       )}
                                       {nodeName && <img src={logoSrc} alt="" width={14} height={14} style={{ opacity: 0.8 }} />}
                                       <Typography variant="body2" sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
@@ -2137,17 +2138,17 @@ export default function ClusterTabs(props: any) {
                                     >
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-success-main)' }} />
+                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: moaviText(rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-success-main)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-primary-main)' }} />
+                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: moaviText(rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-primary-main)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.strict ? 'Strict' : 'Not strict'}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.strict ? 'ri-lock-line' : 'ri-lock-unlock-line'} style={{ fontSize: 16, color: rule.strict ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-text-disabled)' }} />
+                                          <i className={rule.strict ? 'ri-lock-line' : 'ri-lock-unlock-line'} style={{ fontSize: 16, color: moaviText(rule.strict ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-text-disabled)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       {/* Proxmox VE 9.3: a negative rule keeps the resources OFF its nodes. */}
@@ -2156,7 +2157,7 @@ export default function ClusterTabs(props: any) {
                                           aria-label={rule.affinity === 'negative' ? t('inventoryPage.keepOffSelectedNodes') : t('inventoryPage.runOnSelectedNodes')}
                                           sx={{ display: 'flex', justifyContent: 'center' }}
                                         >
-                                          <i className={rule.affinity === 'negative' ? 'ri-forbid-line' : 'ri-map-pin-line'} style={{ fontSize: 16, color: rule.affinity === 'negative' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-primary-main)' }} />
+                                          <i className={rule.affinity === 'negative' ? 'ri-forbid-line' : 'ri-map-pin-line'} style={{ fontSize: 16, color: moaviText(rule.affinity === 'negative' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-primary-main)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       <HaResourceChips resources={rule.resources} allVms={allVms || []} connId={clusterConnId} />
@@ -2250,17 +2251,17 @@ export default function ClusterTabs(props: any) {
                                     >
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-success-main)' }} />
+                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: moaviText(rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-success-main)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-primary-main)' }} />
+                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: moaviText(rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-primary-main)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.affinity === 'positive' ? t('cluster.keepTogether') : t('cluster.keepSeparate')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.affinity === 'positive' ? 'ri-link' : 'ri-link-unlink'} style={{ fontSize: 16, color: rule.affinity === 'positive' ? 'var(--mui-palette-primary-main)' : 'var(--mui-palette-warning-main)' }} />
+                                          <i className={rule.affinity === 'positive' ? 'ri-link' : 'ri-link-unlink'} style={{ fontSize: 16, color: moaviText(rule.affinity === 'positive' ? 'var(--mui-palette-primary-main)' : 'var(--mui-palette-warning-main)') }} />
                                         </Box>
                                       </MuiTooltip>
                                       <HaResourceChips resources={rule.resources} allVms={allVms || []} connId={clusterConnId} />
@@ -2445,7 +2446,7 @@ export default function ClusterTabs(props: any) {
                                             className={check.severity === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'} 
                                             style={{ 
                                               fontSize: 14, 
-                                              color: check.severity === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)',
+                                              color: moaviText(check.severity === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)'),
                                               marginTop: 2
                                             }} 
                                           />
@@ -2508,7 +2509,7 @@ export default function ClusterTabs(props: any) {
                                           const state = INVENTORY_OSD_STYLE[osdState]
                                           return (
                                             <MuiTooltip key={i} title={`OSD ${i} - ${state.label}`}>
-                                              <i className="ri-hard-drive-3-fill" style={{ fontSize: 14, color: state.color, opacity: state.opacity }} />
+                                              <i className="ri-hard-drive-3-fill" style={{ fontSize: 14, color: moaviText(state.color), opacity: state.opacity }} />
                                             </MuiTooltip>
                                           )
                                         })}
@@ -2657,7 +2658,7 @@ export default function ClusterTabs(props: any) {
                                           {mds.addr && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.address')}: {mds.addr}</Typography>}
                                           {mds.host && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.host')}: {mds.host}</Typography>}
                                           {mds.rank !== undefined && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.rank')}: {mds.rank}</Typography>}
-                                          <Typography variant="caption" sx={{ display: 'block', color: mds.state === 'standby' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-success-main)' }}>
+                                          <Typography variant="caption" sx={{ display: 'block', color: moaviText(mds.state === 'standby' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-success-main)') }}>
                                             {t('common.status')}: {mds.state || t('common.active').toLowerCase()}
                                           </Typography>
                                         </Box>
@@ -2715,11 +2716,11 @@ export default function ClusterTabs(props: any) {
                                     {clusterCephData.pgmap?.bytes_total ? formatBytes(clusterCephData.pgmap.bytes_total) : '—'}
                                   </Typography>
                                   <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 1 }}>{t('dashboard.widgets.provisioned')}</Typography>
-                                  <Typography variant="body2" fontWeight={600} sx={{ color: (() => {
+                                  <Typography variant="body2" fontWeight={600} sx={{ color: moaviText((() => {
                                     const provBytes = (allVms || []).reduce((sum: number, vm: any) => sum + guestDiskBytes(vm), 0)
                                     const totalBytes = clusterCephData.pgmap?.bytes_total || 0
                                     return totalBytes > 0 && provBytes > totalBytes ? 'warning.main' : 'text.primary'
-                                  })() }}>
+                                  })()) }}>
                                     {(() => {
                                       const provBytes = (allVms || []).reduce((sum: number, vm: any) => sum + guestDiskBytes(vm), 0)
                                       const totalBytes = clusterCephData.pgmap?.bytes_total || 0
@@ -2801,7 +2802,7 @@ export default function ClusterTabs(props: any) {
                                       fontSize: 11,
                                       fontWeight: 600,
                                       bgcolor: clusterCephTimeframe === opt.value ? 'primary.main' : 'action.hover',
-                                      color: clusterCephTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary',
+                                      color: moaviText(clusterCephTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary'),
                                       '&:hover': { bgcolor: clusterCephTimeframe === opt.value ? 'primary.dark' : 'action.selected' },
                                       cursor: 'pointer',
                                     }}

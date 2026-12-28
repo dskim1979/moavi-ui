@@ -248,7 +248,6 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
                 rel: 'noopener noreferrer',
               } : {})}
               sx={{
-                opacity: 0.5,
                 fontSize: '0.6rem',
                 display: 'flex',
                 alignItems: 'center',

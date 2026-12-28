@@ -31,6 +31,7 @@ import TemplateDownloadDialog from '@/components/storage/TemplateDownloadDialog'
 import StorageTypeIcon, { isCephStorage } from '@/components/storage/StorageTypeIcon'
 import type { PbsServerPanelHandle } from './PbsServerPanel'
 import type { InventorySelection, DetailsPayload, RrdTimeframe } from '../types'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /* ------------------------------------------------------------------ */
 /* Props                                                               */
@@ -243,7 +244,7 @@ export default function StorageDetailPanel({
                                 px: 0.6, py: 0.1, borderRadius: 0.5, cursor: 'pointer',
                                 fontSize: '0.6rem', fontWeight: 700, lineHeight: 1.4,
                                 bgcolor: storageRrdTimeframe === opt.value ? 'primary.main' : 'transparent',
-                                color: storageRrdTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary',
+                                color: moaviText(storageRrdTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary'),
                                 opacity: storageRrdTimeframe === opt.value ? 1 : 0.5,
                                 '&:hover': { opacity: 1 },
                               }}
@@ -271,8 +272,8 @@ export default function StorageDetailPanel({
                             return (
                               <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                 <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(strokeColor, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                  <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: strokeColor }} />
-                                  <Typography variant="caption" sx={{ fontWeight: 700, color: strokeColor }}><MT>Storage Usage</MT></Typography>
+                                  <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: moaviText(strokeColor) }} />
+                                  <Typography variant="caption" sx={{ fontWeight: 700, color: moaviText(strokeColor) }}><MT>Storage Usage</MT></Typography>
                                   <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{timeStr}</Typography>
                                 </Box>
                                 <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -567,7 +568,7 @@ export default function StorageDetailPanel({
                         <i className={isExpanded ? 'ri-subtract-line' : 'ri-add-line'} style={{ fontSize: 16, opacity: 0.5 }} />
                         <i
                           className={isVm ? 'ri-computer-line' : isCt ? 'ri-instance-line' : 'ri-server-line'}
-                          style={{ fontSize: 14, color: isVm ? 'var(--mui-palette-warning-main)' : isCt ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-text-secondary)' }}
+                          style={{ fontSize: 14, color: moaviText(isVm ? 'var(--mui-palette-warning-main)' : isCt ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-text-secondary)') }}
                         />
                         <Typography variant="body2" fontWeight={600} noWrap sx={{ fontSize: 11, flex: 1, minWidth: 0 }}>
                           {vmName} <Typography component="span" sx={{ color: 'text.disabled', fontSize: 9 }}>({groupId})</Typography>

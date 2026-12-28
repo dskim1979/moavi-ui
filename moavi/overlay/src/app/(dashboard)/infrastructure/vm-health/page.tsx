@@ -18,6 +18,7 @@ import {
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { MOAVI_VM_COLORS, moaviHealthText, moaviStatusText } from '@/components/moavi/moaviVmHealth'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const TEXT = {
   ko: {
@@ -57,7 +58,7 @@ function Kpi({ label, value, color, big }: { label: string; value: number; color
     <Card variant='outlined' sx={{ flex: '1 1 140px', minWidth: 120, borderColor: value && color !== 'inherit' ? `${color}66` : 'divider' }}>
       <CardContent sx={{ py: 1.25, '&:last-child': { pb: 1.25 } }}>
         <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.secondary' }}>{label}</Typography>
-        <Typography sx={{ fontSize: big ? '2.2rem' : '1.7rem', fontWeight: 800, lineHeight: 1.15, color: value ? color : 'text.disabled', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+        <Typography sx={{ fontSize: big ? '2.2rem' : '1.7rem', fontWeight: 800, lineHeight: 1.15, color: moaviText(value ? color : 'text.disabled'), fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
       </CardContent>
     </Card>
   )
@@ -277,7 +278,7 @@ export default function MoaviVmHealthPage() {
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmt(e.at)}</TableCell>
                             <TableCell>{e.name} <span style={{ color: 'var(--mui-palette-text-secondary)' }}>({e.vmid})</span></TableCell>
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>{e.cluster} · {e.node}</TableCell>
-                            <TableCell sx={{ color: c, fontWeight: 600, whiteSpace: 'nowrap' }}>{L.kind[e.kind] || e.kind}</TableCell>
+                            <TableCell sx={{ color: moaviText(c), fontWeight: 600, whiteSpace: 'nowrap' }}>{L.kind[e.kind] || e.kind}</TableCell>
                             <TableCell>{e.by || '—'}</TableCell>
                           </TableRow>
                         )

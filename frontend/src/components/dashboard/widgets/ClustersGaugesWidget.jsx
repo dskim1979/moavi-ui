@@ -11,6 +11,7 @@ import ChartContainer from '@/components/ChartContainer'
 import { widgetColors } from './themeColors'
 import { mapTimeRange, sliceToRange, formatTime } from './timeRangeUtils'
 import CircularGauge from './CircularGauge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Labeled Gauge ────────────────────────────────────────────────────────────
 function LabeledGauge({ value, label, color, isDark }) {
@@ -110,7 +111,7 @@ function CpuRamTooltip({ active, payload, isDark }) {
   const c = widgetColors(isDark)
 
   return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#1668E3', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
         <i className='ri-cpu-line' style={{ fontSize: '0.7143rem' }} /> CPU / RAM {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
@@ -131,7 +132,7 @@ function IoNetTooltip({ active, payload, isDark }) {
   const c = widgetColors(isDark)
 
   return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#38BDF8', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
         <i className='ri-exchange-line' style={{ fontSize: '0.7143rem' }} /> IO / NET {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
@@ -206,7 +207,7 @@ function ClusterCard({ cluster, clusterNodes, theme, allTrends, vmList, lxcList 
           <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
             {onlineNodes.length}/{totalNodes}
           </Typography>
-          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: scoreColor, fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>
+          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>
             {score}
           </Box>
         </Box>
@@ -259,8 +260,8 @@ function ClusterCard({ cluster, clusterNodes, theme, allTrends, vmList, lxcList 
             
 return (
               <span title={`Ceph: ${cluster.cephHealth}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, cursor: 'default' }}>
-                <i className='ri-database-2-line' style={{ fontSize: '0.7857rem', color: cephColor }} />
-                <span style={{ fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: cephColor }}>
+                <i className='ri-database-2-line' style={{ fontSize: '0.7857rem', color: moaviText(cephColor) }} />
+                <span style={{ fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(cephColor) }}>
                   {cluster.cephHealth.replace('HEALTH_', '')}
                 </span>
               </span>
@@ -272,8 +273,8 @@ return (
             
 return (
               <span title={`Quorum: ${cluster.quorum.votes}/${cluster.quorum.expected_votes} votes${cluster.quorum.quorate ? '' : ' (NOT QUORATE)'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, cursor: 'default' }}>
-                <i className='ri-shield-check-line' style={{ fontSize: '0.7857rem', color: qColor }} />
-                <span style={{ fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: qColor }}>
+                <i className='ri-shield-check-line' style={{ fontSize: '0.7857rem', color: moaviText(qColor) }} />
+                <span style={{ fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(qColor) }}>
                   {cluster.quorum.votes}/{cluster.quorum.expected_votes}
                 </span>
               </span>
