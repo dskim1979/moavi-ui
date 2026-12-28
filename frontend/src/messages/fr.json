@@ -4311,6 +4311,7 @@
     "licenseTab": {
       "summary": {
         "enterprise": "MOAVI Enterprise",
+        "standard": "MOAVI Standard",
         "community": "MOAVI Community",
         "awaiting": "En attente de licence",
         "awaitingDesc": "Connectée à proxcenter.io, aucune licence attribuée pour l'instant",

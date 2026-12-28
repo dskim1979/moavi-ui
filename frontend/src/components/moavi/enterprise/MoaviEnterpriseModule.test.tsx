@@ -3,13 +3,17 @@
 
 import { useEffect, useState } from 'react'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
 import { renderWithProviders, screen, userEvent } from '@/__tests__/setup/renderWithProviders'
 import { PageTitleProvider, usePageTitle } from '@/contexts/PageTitleContext'
 
 import MoaviEnterpriseModule, { groupOf, tabForGroup, type MoaviModuleGroup } from './MoaviEnterpriseModule'
+
+// 배지는 이 서버 라이선스의 판
+const license = vi.hoisted(() => ({ edition: 'enterprise' as string | undefined }))
+vi.mock('@/contexts/LicenseContext', () => ({ useLicense: () => ({ status: license.edition ? { edition: license.edition } : null }) }))
 
 afterEach(cleanup)
 
@@ -41,6 +45,17 @@ describe('helpers', () => {
 })
 
 describe('MoaviEnterpriseModule', () => {
+  it('names the edition of this server in the badge, and shows none without a license', () => {
+    license.edition = 'standard'
+    renderWithProviders(<Harness />)
+    expect(screen.getByTestId('moavi-edition-badge')).toHaveTextContent('MOAVI STANDARD')
+    cleanup()
+    license.edition = undefined
+    renderWithProviders(<Harness />)
+    expect(screen.queryByTestId('moavi-edition-badge')).toBeNull()
+    license.edition = 'enterprise'
+  })
+
   it('shows the status, the badge and only the current section tabs, without repeating the page title', () => {
     renderWithProviders(<Harness />)
     expect(screen.queryByText('Site Recovery')).not.toBeInTheDocument()

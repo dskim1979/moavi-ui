@@ -184,7 +184,7 @@ export default function LicenseSummaryCard({ summary, alerts, t, locale, busy, c
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant='h6' fontWeight={700} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
-              {t(awaiting ? 'settings.licenseTab.summary.awaiting' : community ? 'settings.licenseTab.summary.community' : 'settings.licenseTab.summary.enterprise')}
+              {t(awaiting ? 'settings.licenseTab.summary.awaiting' : community ? 'settings.licenseTab.summary.community' : summary.plan === 'standard' ? 'settings.licenseTab.summary.standard' : 'settings.licenseTab.summary.enterprise') /* MOAVI: Standard 키는 MOAVI Standard 로 */}
               {partnerInTitle && <PartnerTitle source={source} t={t} locale={locale} />}
             </Typography>
             <Typography variant='body2' color='text.secondary' noWrap>

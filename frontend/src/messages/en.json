@@ -4321,6 +4321,7 @@
     "licenseTab": {
       "summary": {
         "enterprise": "MOAVI Enterprise",
+        "standard": "MOAVI Standard",
         "community": "MOAVI Community",
         "awaiting": "Waiting for a license",
         "awaitingDesc": "Connected to the license server, no license assigned yet",
