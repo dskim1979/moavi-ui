@@ -105,6 +105,7 @@ const ACTION_KEYS = {
   'microseg.members.set': 'audit.actions.mvMicrosegMembersSet',
   // MOAVI: 국가용 보안 사건
   national_mode_changed: 'audit.actions.moaviNationalModeChanged',
+  reauth_failed: 'audit.actions.moaviReauthFailed', // MOAVI: 관리 작업 재인증 실패
   crypto_failure: 'audit.actions.moaviCryptoFailure',
   key_generation_failure: 'audit.actions.moaviKeyGenerationFailure',
   forwarder_check: 'audit.actions.moaviForwarderCheck',
@@ -309,23 +310,9 @@ function DetailsCell({ details, errorMessage }) {
    Stats Cards
 -------------------------------- */
 
-function StatsCards({ logs, t }) {
-  const stats = useMemo(() => {
-    const today = new Date()
-
-    today.setHours(0, 0, 0, 0)
-
-    const logsToday = logs.filter(l => new Date(l.timestamp) >= today)
-    const failures = logs.filter(l => l.status === 'failure')
-    const authLogs = logs.filter(l => l.category === 'auth')
-
-    return {
-      total: logs.length,
-      today: logsToday.length,
-      failures: failures.length,
-      auth: authLogs.length,
-    }
-  }, [logs])
+// MOAVI: 요약 카드는 지금 쪽이 아니라 지금 조건에 맞는 전체 기록을 셈 (TTA-26-03298 3차 결함 3) — 서버의 건수(meta.total)로
+function StatsCards({ counts, t }) {
+  const stats = counts || { total: 0, today: 0, failures: 0, auth: 0 }
 
   const DonutCard = ({ title, value, total, color }) => {
     const remainder = Math.max(0, total - value)
@@ -471,6 +458,31 @@ return () => setPageInfo('', '', '')
   // MOAVI: 알려진 오류는 화면 말로
   const errorText = data => (data?.code === 'E_AUDIT_DATE' ? t('audit.invalidDate') : data?.error || t('common.error'))
 
+  // MOAVI: 요약 카드 — 같은 조건에 오늘 · 오류 · 인증을 더해 건수만 읽음 (limit 1, 기록 1건씩만 옴)
+  const [counts, setCounts] = useState(null)
+  const loadCounts = async total => {
+    const countOf = async patch => {
+      const params = buildParams(1, 0)
+      patch(params)
+      const res = await fetch(`/api/v1/audit?${params}`)
+      const data = await res.json().catch(() => ({}))
+      return res.ok ? data.meta?.total || 0 : 0
+    }
+    const midnight = new Date()
+    midnight.setHours(0, 0, 0, 0)
+    try {
+      const [today, failures, auth] = await Promise.all([
+        countOf(p => { const from = p.get('startDate'); if (!from || new Date(from) < midnight) p.set('startDate', midnight.toISOString()) }),
+        // 다른 상태 · 분류로 거르고 있으면 0
+        status !== 'all' && status !== 'failure' ? Promise.resolve(0) : countOf(p => p.set('status', 'failure')),
+        category !== 'all' && category !== 'auth' ? Promise.resolve(0) : countOf(p => p.set('category', 'auth')),
+      ])
+      setCounts({ total, today, failures, auth })
+    } catch {
+      setCounts({ total, today: 0, failures: 0, auth: 0 })
+    }
+  }
+
   const loadLogs = async () => {
     try {
       setLoading(true)
@@ -489,6 +501,7 @@ return
 
       setLogs(data.data || [])
       setTotal(data.meta?.total || 0)
+      void loadCounts(data.meta?.total || 0)
     } catch (e) {
       setError(t('errors.loadingError'))
     } finally {
@@ -731,7 +744,7 @@ return () => clearTimeout(timer)
       </Box>
 
       {/* Stats */}
-      <StatsCards logs={logs} t={t} />
+      <StatsCards counts={counts} t={t} />
 
       {/* Filters + Table */}
       <Card variant='outlined' sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>

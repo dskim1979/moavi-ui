@@ -42,6 +42,7 @@ import ServiceDeskTargetEditor from '@/components/rbac/ServiceDeskTargetEditor'
 import ServiceDeskEditDialog, { type ServiceDeskAssignmentWire } from '@/components/rbac/ServiceDeskEditDialog'
 import { readFailure, revokeErrorText, roleDeleteErrorText, roleSaveErrorText } from './rbacErrors'
 import { moaviText } from '@/lib/moavi/theme/readableColor'
+import { useAdminReauth, fetchWithTicket } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인
 
 /**
  * A permission's description in the screen language. "vm.config" is a sentence in the
@@ -462,6 +463,7 @@ function useInventoryWithStorages(open: boolean, inventory: any) {
 
 // Assignment Dialog avec sélection dynamique des ressources
 function AssignmentDialog({ open, onClose, roles, users, assignments = [], tenants = [], enableTenantMgmt = false, currentTenantId = 'default', vdcs = [], onSave, t }) {
+  const reauth = useAdminReauth() // MOAVI: 역할 할당을 바꿀 때마다 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
   const [user, setUser] = useState(null)
   const [roleId, setRoleId] = useState('')
   // Provider view: tenant defaults to the session tenant ('default'), but the
@@ -669,6 +671,11 @@ return
 return
     }
 
+    // MOAVI: 저장할 때마다 본인 확인 — 이 저장의 요청들은 확인표 하나로 보냄
+    const ticket = await reauth.ticket(t('common.add'))
+    if (!ticket) return
+    const rfetch = fetchWithTicket(ticket)
+
     setSaving(true)
     setError('')
 
@@ -678,7 +685,7 @@ return
       let errors: string[] = []
 
       for (const target of targets) {
-        const res = await fetch('/api/v1/rbac/assignments', {
+        const res = await rfetch('/api/v1/rbac/assignments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1056,6 +1063,7 @@ return
           {saving ? t('common.saving') : selectedTargets.length > 1 ? `${t('common.save')} (${selectedTargets.length})` : t('common.save')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }
@@ -1276,6 +1284,7 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
 
 // Assignments Tab avec regroupement par utilisateur/rôle/tenant/scope_type
 function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOption[], enableTenantMgmt = false, currentTenantId = 'default', vdcs = [] as any[], serviceDeskAssignments = [] as ServiceDeskAssignmentWire[], onRefresh, t }: any) {
+  const reauth = useAdminReauth() // MOAVI: 역할 할당을 바꿀 때마다 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
   const dateLocale = getDateLocale(useLocale())
   const { data: session } = useSession()
   const currentUserId = session?.user?.id
@@ -1396,6 +1405,10 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
   // Supprimer un groupe entier (toutes les assignations du groupe)
   const handleDeleteGroup = async () => {
     if (!toDelete) return
+    // MOAVI: 회수할 때마다 본인 확인 — 이 회수의 요청들은 확인표 하나로 보냄
+    const ticket = await reauth.ticket(t('common.delete'))
+    if (!ticket) return
+    const rfetch = fetchWithTicket(ticket)
     setDeleting(true)
     setRevokeErrors([])
     const failures: string[] = []
@@ -1413,7 +1426,7 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
       // Supprimer toutes les assignations du groupe
       for (const assignment of toDelete.assignments) {
         try {
-          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const res = await rfetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
           const failure = await readFailure(res, revokeErrorText, t)
 
           if (failure) failures.push(label(assignment) + failure)
@@ -1748,12 +1761,14 @@ return (
         t={t}
         errors={revokeErrors}
       />
+      {reauth.dialog}
     </Box>
   )
 }
 
 // Edit Assignment Dialog avec multi-sélection (travaille sur un groupe d'assignations)
 function EditAssignmentDialog({ open, onClose, assignmentGroup, roles, enableTenantMgmt = false, vdcs = [], onSave, t }) {
+  const reauth = useAdminReauth() // MOAVI: 역할 할당을 바꿀 때마다 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
   const [roleId, setRoleId] = useState('')
   const [scopeType, setScopeType] = useState('global')
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
@@ -1880,6 +1895,11 @@ return
 return
     }
 
+    // MOAVI: 저장할 때마다 본인 확인 — 이 저장의 요청들은 확인표 하나로 보냄
+    const ticket = await reauth.ticket(t('common.edit'))
+    if (!ticket) return
+    const rfetch = fetchWithTicket(ticket)
+
     setSaving(true)
     setError('')
 
@@ -1899,7 +1919,7 @@ return
         const assignment = assignmentGroup.assignments.find((a: any) => a.scope_target === target)
 
         if (assignment) {
-          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const res = await rfetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
 
           if (!res.ok) {
             errors.push(`${t('errors.deleteError')} ${target}`)
@@ -1913,7 +1933,7 @@ return
         // assignment directly (no targets to iterate).
         if (noTarget && assignmentGroup.scope_type === scopeType) {
           for (const assignment of assignmentGroup.assignments) {
-            const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, {
+            const res = await rfetch(`/api/v1/rbac/assignments/${assignment.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role_id: roleId })
@@ -1930,7 +1950,7 @@ return
           const assignment = assignmentGroup.assignments.find((a: any) => a.scope_target === target)
 
           if (assignment) {
-            const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, {
+            const res = await rfetch(`/api/v1/rbac/assignments/${assignment.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role_id: roleId })
@@ -1953,7 +1973,7 @@ return
         : {}
 
       for (const target of toAdd) {
-        const res = await fetch('/api/v1/rbac/assignments', {
+        const res = await rfetch('/api/v1/rbac/assignments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1978,13 +1998,13 @@ return
       // un scope différent. Supprime tout et crée une seule assignation.
       if (noTarget && assignmentGroup.scope_type !== scopeType) {
         for (const assignment of assignmentGroup.assignments) {
-          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const res = await rfetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
           const failure = await readFailure(res, revokeErrorText, t)
 
           if (failure) errors.push(failure)
         }
 
-        const res = await fetch('/api/v1/rbac/assignments', {
+        const res = await rfetch('/api/v1/rbac/assignments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2007,7 +2027,7 @@ return
       if (!noTarget && wasNoTarget) {
         // Supprimer l'assignation sans cible
         for (const assignment of assignmentGroup.assignments) {
-          const res = await fetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
+          const res = await rfetch(`/api/v1/rbac/assignments/${assignment.id}`, { method: 'DELETE' })
           const failure = await readFailure(res, revokeErrorText, t)
 
           if (failure) errors.push(failure)
@@ -2273,6 +2293,7 @@ return
           {saving ? (t('common.saving')) : (t('common.save'))}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }

@@ -431,31 +431,32 @@ return true
     showToast(t('alerts.batchFailed', { failed: counts.failed, total, error: counts.firstError || '' }), 'error')
   }
 
+  // MOAVI: 모두 해결 (TTA-26-03298 3차 결함 1) — 지금 목록(필터 적용)에서 아직 해결되지 않은 알림을 한꺼번에 해결.
+  //  관리 서버 알림은 하나씩 해결 API, 하이퍼바이저 경보는 MOAVI 목록에서 지움, 이상 트래픽은 해결 처리 (하나씩 해결과 같은 길).
+  //  BMC 는 확인만 있고, 복제 경보는 다음 복제가 성공하면 저절로 풀려 넣지 않음.
   const handleClearAll = () => {
-    if (!isEnterprise) return
-
-    const activeCount = filteredAlerts.filter(a => a.status === 'active').length
+    const ids = resolvableIds
+    if (ids.length === 0) return
 
     setConfirmDialog({
       open: true,
       title: t('alerts.resolveAll'),
-      message: t('alerts.resolveConfirm', { count: activeCount }),
+      message: t('alerts.resolveConfirm', { count: ids.length }),
       onConfirm: async () => {
-        try {
-          // DELETE /api/v1/orchestrator/alerts/clear résout les alertes du
-          // périmètre de l'appelant (provider = fleet entière, tenant =
-          // uniquement ses propres connexions). Le DELETE brut sur
-          // /orchestrator/alerts exige désormais un connection_id pour un
-          // tenant (défense en profondeur pour les appels API directs) —
-          // /clear reste l'endpoint utilisé par cette page, sans sélecteur
-          // de connexion nécessaire.
-          await requireOk('/api/v1/orchestrator/alerts/clear', jsonInit('DELETE'))
-          showToast(t('common.success'), 'success')
+        const hv = ids.filter(isVcenterAlertId)
+        const net = ids.filter(isNetAnomalyAlertId)
+        const rest = ids.filter(id => !isVcenterAlertId(id) && !isNetAnomalyAlertId(id))
+        let failed = 0
+        let firstError = ''
+        if (hv.length) await moaviHv('delete', hv, true)
+        if (net.length && !(await netAction(deleteNetAnomalyAlerts, net))) failed += net.length
+        if (rest.length) {
+          const res = await Promise.all(rest.map(id => fetch(`/api/v1/orchestrator/alerts/${id}/resolve`, jsonInit('POST')).catch(() => null)))
+          res.forEach(r => { if (!r || !r.ok) { failed++; if (!firstError) firstError = r ? `HTTP ${r.status}` : 'network' } })
           revalidateAll()
-        } catch (e) {
-          showToast(errorText(e), 'error')
         }
-
+        reportBatch({ succeeded: ids.length - failed, failed, firstError }, ids.length, true)
+        setSelectionModel({ type: 'include', ids: new Set() })
         setConfirmDialog(d => ({ ...d, open: false }))
       }
     })
@@ -588,6 +589,12 @@ return true
       showToast(errorText(e), 'error')
     }
   }
+
+  // (하이퍼바이저 · 복제 · 이상 트래픽 판별 함수가 위에서 정의된 뒤에 셈)
+  const resolvableIds = filteredAlerts
+    .filter(a => a.status === 'active' || a.status === 'acknowledged')
+    .map(a => a.id)
+    .filter(id => !isBmcAlertId(id) && !isVmwareAlertId(id) && (isVcenterAlertId(id) || isNetAnomalyAlertId(id) || isEnterprise))
 
   const handleDeleteAlerts = async (ids: string[]) => {
     if (ids.some(isVcenterAlertId)) { await moaviHv('delete', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 삭제 (MOAVI 목록에서만)
@@ -941,6 +948,11 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 </Select>
               </FormControl>
               <Box sx={{ flex: 1 }} />
+              {canManageAlerts && resolvableIds.length > 0 && ( // MOAVI: 모두 해결 (TTA-26-03298 3차 결함 1)
+                <Button size="small" variant="outlined" color="success" data-testid="resolve-all" onClick={handleClearAll}>
+                  <i className="ri-checkbox-multiple-line" style={{ marginRight: 4 }} /> {t('alerts.resolveAll')} ({resolvableIds.length})
+                </Button>
+              )}
               {canManageAlerts && moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
                 <Button size="small" variant="text" data-testid="hv-restore" onClick={() => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))}>
                   <i className="ri-arrow-go-back-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? `Restore removed hypervisor alarms (${moaviVmwDeleted.length})` : `지운 하이퍼바이저 경보 되돌리기 (${moaviVmwDeleted.length})`}

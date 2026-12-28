@@ -17,6 +17,7 @@ import { DEFAULT_TENANT_ID, addUserToTenant, removeUserFromTenant, TenantMembers
 import { withAudit } from "@/lib/audit/withAudit"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
 import { withTotpThrottle } from "@/lib/auth/totpThrottle"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 export const runtime = "nodejs"
 
@@ -78,7 +79,8 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
   try {
     const session = await getActingSession()
     const { id } = await params
-    const body = await req.json()
+    const rawBody = await req.json()
+    const body = withoutReauth(rawBody) // MOAVI: 재인증 값은 아래 처리에 넘기지 않음
     const { name, enabled, password, tenantIds, roleId, deleteApiTokens, localLoginAllowed } = body
 
     // An API token (users:write) never touches the account of its creator,
@@ -106,6 +108,10 @@ async function handlePatch(req: Request, { params }: { params: Promise<{ id: str
     if (!isSelf || hasAdminFields) {
       const denied = await checkPermission(PERMISSIONS.ADMIN_USERS)
       if (denied) return denied
+      // MOAVI: 관리자가 사용자 정보(비밀번호 · 역할 · 활성 여부 등)를 바꿀 때마다 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+      //  본인 이름 · 비밀번호만 바꾸는 것은 현재 비밀번호로 이미 확인함
+      const reauthDenied = await requireAdminReauth(rawBody, "user_update")
+      if (reauthDenied) return reauthDenied
     }
 
     // Prevent self-lockout: a user — including admins — cannot disable their
@@ -529,6 +535,9 @@ async function handleDelete(req: Request, { params }: { params: Promise<{ id: st
     if ((await getTokenCaller())?.creatorUserId === id) {
       return NextResponse.json({ error: TOKEN_ON_CREATOR }, { status: 403 })
     }
+    // MOAVI: 사용자 삭제도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+    const reauthDenied = await requireAdminReauth(await req.json().catch(() => null), "user_delete")
+    if (reauthDenied) return reauthDenied
     const superAdminBlock = await denyIfTargetIsProtectedAndCallerIsNot(id, session?.user?.id)
     if (superAdminBlock) return superAdminBlock
 

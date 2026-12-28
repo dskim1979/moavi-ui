@@ -21,6 +21,7 @@ import { deviceLabel } from "@/lib/auth/deviceLabel"
 import { requireSuperAdminCaller } from "@/lib/auth/totp-admin"
 import { audit } from "@/lib/audit"
 import { withAudit } from "@/lib/audit/withAudit"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 export const runtime = "nodejs"
 
@@ -108,9 +109,13 @@ export async function GET(req: Request) {
 // caller to /login immediately after. All auth reads happen BEFORE the
 // revoke, so the audit entry can still name the caller.
 // Same response shape as the per-user collection DELETE: { data: { revoked: n } }.
-async function handleDelete() {
+async function handleDelete(req: Request) {
   const denied = await requireSuperAdminCaller()
   if (denied) return denied
+
+  // MOAVI: 세션 종료도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+  const reauthDenied = await requireAdminReauth(await req.json().catch(() => null), "session_revoke_every")
+  if (reauthDenied) return reauthDenied
 
   const session = await getServerSession(authOptions)
 

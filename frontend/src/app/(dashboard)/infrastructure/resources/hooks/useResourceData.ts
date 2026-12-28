@@ -7,6 +7,7 @@ import { useLocale } from 'next-intl'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
 
 import type {
+  GreenDisplay,
   KpiData, TopVm, GreenMetrics,
   OverprovisioningData, ResourceThresholds,
   StoragePool, NetworkMetrics, HealthScoreHistoryEntry, ConnectionInfo,
@@ -46,6 +47,8 @@ export function useResourceData(connectionId?: string, historyDays: number = DEF
   const topRamVms: TopVm[] = json?.data?.topRamVms ?? EMPTY
   const green: GreenMetrics | null = json?.data?.green ?? null
   const greenConfigured: boolean = json?.data?.greenConfigured !== false
+  // MOAVI: 그린 IT 표시 옵션 (TTA-26-03298 3차 결함 5)
+  const greenDisplay: GreenDisplay | undefined = json?.data?.greenDisplay ?? undefined
   const overprovisioning: OverprovisioningData | null = json?.data?.overprovisioning ?? null
   const thresholds: ResourceThresholds = json?.data?.thresholds ?? DEFAULT_THRESHOLDS
   const storagePools: StoragePool[] = json?.data?.storagePools ?? EMPTY
@@ -71,6 +74,7 @@ export function useResourceData(connectionId?: string, historyDays: number = DEF
     topRamVms,
     green,
     greenConfigured,
+    greenDisplay,
     overprovisioning,
     thresholds,
     storagePools,

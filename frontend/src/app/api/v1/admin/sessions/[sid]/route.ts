@@ -17,6 +17,7 @@ import { audit } from "@/lib/audit"
 import { revokeSession } from "@/lib/auth/sessions"
 import { requireSuperAdminCaller } from "@/lib/auth/totp-admin"
 import { withAudit } from "@/lib/audit/withAudit"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 export const runtime = "nodejs"
 
@@ -28,9 +29,13 @@ interface RouteContext {
 // not exist returns 404, never 403: matching
 // DELETE /api/v1/auth/sessions/[sid]'s convention, a 403 would confirm the
 // id is real. The audit entry names the owning user, never the sid.
-async function handleDelete(_req: Request, ctx: RouteContext) {
+async function handleDelete(req: Request, ctx: RouteContext) {
   const denied = await requireSuperAdminCaller()
   if (denied) return denied
+
+  // MOAVI: 세션 종료도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+  const reauthDenied = await requireAdminReauth(await req.json().catch(() => null), "session_revoke")
+  if (reauthDenied) return reauthDenied
 
   const session = await getServerSession(authOptions)
   const { sid } = await ctx.params

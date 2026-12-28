@@ -2785,13 +2785,13 @@ for _k, _en, _ko in (
     ("revokeConfirmTitle", r"Sign out this session\?", "이 세션을 로그아웃할까요?"),
     ("revokeAllButton", "Sign out other sessions", "다른 세션 로그아웃"),
     ("columnHeader", "Sessions", "세션"),
-    ("adminRevokeMenu", "Revoke sessions", "세션 종료"),
+    ("adminRevokeMenu", "Revoke sessions", "이 사용자의 모든 세션 종료"),
     ("adminAllTab", "All sessions", "전체 세션"),
     ("adminAllEmptyTitle", "No active sessions", "활성 세션 없음"),
     ("userHeader", "User", "사용자"),
     ("tenantHeader", "Tenant", "테넌트"),
     ("deviceHeader", "Device", "기기"),
-    ("adminRevokeOneMenu", "Revoke session", "세션 종료"),
+    ("adminRevokeOneMenu", "Revoke session", "이 세션만 종료"),
     ("adminRevokeEveryButton", "Revoke all sessions", "전체 세션 종료"),
     ("adminRevokeEveryConfirmTitle", r"Revoke every session\?", "모든 세션을 종료할까요?"),
 ):
@@ -5886,6 +5886,11 @@ n7("src/lib/audit/index.ts", [
 patch(FE / "vitest.config.ts", [
     (r"(          globalSetup: \['\./src/__tests__/setup/postgres\.ts'\],\n)", r"\1          setupFiles: ['./src/__tests__/setup/moavi-national.ts'], // MOAVI" "\n", "setupFiles: ['./src/__tests__/setup/moavi-national.ts'], // MOAVI"),
     (r"setupFiles: \['\./src/__tests__/setup/jsdom-setup\.ts'\]", "setupFiles: ['./src/__tests__/setup/jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts']", "jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts'"),
+])
+# 관리 작업 재인증(TTA-26-03298 3차 결함 6)은 시험의 기본에서 통과 — __tests__/setup/moavi-reauth.ts
+patch(FE / "vitest.config.ts", [
+    (r"setupFiles: \['\./src/__tests__/setup/moavi-national\.ts'\]", "setupFiles: ['./src/__tests__/setup/moavi-national.ts', './src/__tests__/setup/moavi-reauth.ts']", "setupFiles: ['./src/__tests__/setup/moavi-national.ts', './src/__tests__/setup/moavi-reauth.ts']"),
+    (r"jsdom-setup\.ts', '\./src/__tests__/setup/moavi-national\.ts'\]", "jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts', './src/__tests__/setup/moavi-reauth.ts']", "jsdom-setup.ts', './src/__tests__/setup/moavi-national.ts', './src/__tests__/setup/moavi-reauth.ts'"),
 ])
 # ==== MOAVI-NATIONAL-MODE-END ====
 

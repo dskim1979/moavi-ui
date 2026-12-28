@@ -81,7 +81,7 @@ export default function ResourcesPage() {
 
   const {
     loading, error, kpis, trends, trendsPeriod, historyAvailableDays,
-    topCpuVms, topRamVms, green, greenConfigured, overprovisioning,
+    topCpuVms, topRamVms, green, greenConfigured, greenDisplay, overprovisioning,
     networkMetrics, connections, thresholds, storagePools, healthScoreHistory,
     clusters, nodes, stoppedAllocation,
     loadData,
@@ -281,7 +281,7 @@ export default function ResourcesPage() {
         {tab === 'sustainability' && (
           <Grid container spacing={3}>
             <Grid size={{ xs: 12 }}>
-              <GreenMetricsCard green={green} greenConfigured={greenConfigured} loading={loading} />
+              <GreenMetricsCard green={green} greenConfigured={greenConfigured} display={greenDisplay} loading={loading} />
             </Grid>
           </Grid>
         )}

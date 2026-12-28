@@ -16,6 +16,7 @@ import { isCommunityDeployment, hasNonDefaultTenant } from "@/lib/auth/community
 import { aliveWhere } from "@/lib/auth/sessions"
 import { withAudit } from "@/lib/audit/withAudit"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 export const runtime = "nodejs"
 
@@ -172,7 +173,11 @@ async function handlePost(req: Request) {
     const denied = await checkPermission(PERMISSIONS.ADMIN_USERS)
     if (denied) return denied
 
-    const body = await req.json()
+    const rawBody = await req.json()
+    // MOAVI: 사용자 추가도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+    const reauthDenied = await requireAdminReauth(rawBody, "user_create")
+    if (reauthDenied) return reauthDenied
+    const body = withoutReauth(rawBody)
     const { email, password, name, tenantIds } = body
 
     if (!email || !password) {

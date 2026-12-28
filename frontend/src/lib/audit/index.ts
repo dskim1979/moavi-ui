@@ -43,6 +43,7 @@ export type AuditCategory =
 
 export type AuditAction =
   | "national_mode_changed" // MOAVI: 국가용 모드
+  | "reauth_failed" // MOAVI: 관리 작업 재인증 실패 (TTA-26-03298 3차 결함 6)
   | "crypto_failure" | "key_generation_failure" // MOAVI: 국가용 7.1.1
 
   // Auth

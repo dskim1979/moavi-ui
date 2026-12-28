@@ -14,6 +14,7 @@ import {
 } from '@mui/material'
 
 import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
+import { useAdminReauth } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인
 
 /* --------------------------------
    Revoke Single Session Confirm Dialog (super-admin, one session)
@@ -51,6 +52,7 @@ export default function RevokeSingleSessionDialog({
 }: RevokeSingleSessionDialogProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
 
   const handleConfirm = async () => {
     if (!session) return
@@ -58,9 +60,8 @@ export default function RevokeSingleSessionDialog({
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`/api/v1/admin/sessions/${session.id}`, {
-        method: 'DELETE',
-      })
+      const res = await reauth.fetch(`/api/v1/admin/sessions/${session.id}`, { method: 'DELETE' }) // MOAVI: 본인 확인 (TTA-26-03298 3차 결함 6)
+      if (!res) return
       if (res.ok) {
         // Revoking the row this tab is sitting on kills THIS session: every
         // call the page makes from here on will 401. Don't wait for a poller
@@ -119,6 +120,7 @@ export default function RevokeSingleSessionDialog({
           {t('common.confirm')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }

@@ -14,6 +14,7 @@ import {
 } from '@mui/material'
 
 import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
+import { useAdminReauth } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인
 
 /* --------------------------------
    Revoke Every Session Confirm Dialog (super-admin, installation-wide)
@@ -43,12 +44,14 @@ interface RevokeEverySessionDialogProps {
 export default function RevokeEverySessionDialog({ open, onClose, t }: RevokeEverySessionDialogProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
 
   const handleConfirm = async () => {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch('/api/v1/admin/sessions', { method: 'DELETE' })
+      const res = await reauth.fetch('/api/v1/admin/sessions', { method: 'DELETE' }) // MOAVI: 본인 확인 (TTA-26-03298 3차 결함 6)
+      if (!res) return
       if (res.ok) {
         // Every session is gone, this tab's included: the session is dead
         // server-side, nothing here can succeed anymore. Straight to /login,
@@ -92,6 +95,7 @@ export default function RevokeEverySessionDialog({ open, onClose, t }: RevokeEve
           {t('common.confirm')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }

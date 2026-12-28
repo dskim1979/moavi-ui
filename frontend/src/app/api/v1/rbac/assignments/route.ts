@@ -16,6 +16,7 @@ import { DEFAULT_TENANT_ID, getCurrentTenantId } from "@/lib/tenant"
 import { demoResponse } from "@/lib/demo/demo-api"
 import { withAudit } from "@/lib/audit/withAudit"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 // GET /api/v1/rbac/assignments - Liste toutes les assignations
 async function handleGet(req: Request) {
@@ -241,7 +242,11 @@ async function handlePost(req: Request) {
 
     const tenantId = await getCurrentTenantId()
 
-    const body = await req.json()
+    const rawBody = await req.json()
+    // MOAVI: 역할 할당도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+    const reauthDenied = await requireAdminReauth(rawBody, "role_assign")
+    if (reauthDenied) return reauthDenied
+    const body = withoutReauth(rawBody)
     const { user_id, role_id, scope_type, scope_target, expires_at, tenant_id: bodyTenantId } = body
 
     if (!user_id || !role_id) {

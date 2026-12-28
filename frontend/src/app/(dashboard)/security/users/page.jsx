@@ -27,6 +27,7 @@ import {
   IconButton,
   InputAdornment,
   InputLabel,
+  Menu,
   MenuItem,
   Select,
   Switch,
@@ -51,6 +52,7 @@ import { tooltipSlotProps } from '@/components/settings/ha/tooltipSlotProps'
 import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
 import { assignmentOrigin, summarizeUserRoles } from '@/lib/rbac/userRoleSummary'
 import { isValidUserEmail, userWriteErrorText } from './userErrors'
+import { useAdminReauth } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인 (TTA-26-03298 3차 결함 6)
 
 /* --------------------------------
    Helpers
@@ -300,6 +302,7 @@ const TENANT_FORBIDDEN_ROLE_IDS = new Set([
 ])
 
 function UserDialog({ open, onClose, user, onSave, rbacRoles, t, showRbac = true, currentUserId, callerIsSuperAdmin = false, currentSessionTenantId = 'default', enableTenantMgmt = false, tenantsList = [] }) {
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
   // Self-protection: the current user cannot change their own role or disable
   // their own account (matches the backend guards in /users/[id] and
   // /rbac/assignments). Hide those controls in the edit dialog.
@@ -518,6 +521,18 @@ return
             ...(enableTenantMgmt ? { tenantIds: selectedTenants } : {}),
           }
 
+      // MOAVI: 저장할 때마다 본인 확인 (TTA-26-03298 3차 결함 6). 확인표 하나로 이 저장의 요청(사용자 · 역할 할당)을 모두 보냄.
+      //  취소하면 아무것도 바꾸지 않음. 자기 이름 · 비밀번호만 바꾸는 것은 묻지 않음 (서버와 같은 기준)
+      const roleWrite = !(isEdit && enableTenantMgmt) && (!isEdit || roleChanged)
+      const selfOnly = isEdit && isSelf && !roleWrite && Object.keys(userBody).every(k => k === 'name' || k === 'password' || k === 'currentPassword')
+      let reauthTicket = null
+      const writesNothing = isEdit && !roleWrite && Object.keys(userBody).length === 0
+      if (!selfOnly && !writesNothing) {
+        reauthTicket = await reauth.ticket(isEdit ? (t ? t('common.edit') : 'Edit') : (t ? t('common.add') : 'Add'))
+        if (!reauthTicket) return
+      }
+      const withReauth = body => (reauthTicket ? { ...body, reauth: { ticket: reauthTicket } } : body)
+
       // Nothing left for the account itself (a role-only edit): skip the
       // PATCH and go straight to the role assignment below.
       let data = null
@@ -525,7 +540,7 @@ return
         const res = await fetch(isEdit ? `/api/v1/users/${user.id}` : '/api/v1/users', {
           method: isEdit ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(userBody),
+          body: JSON.stringify(withReauth(userBody)),
         })
 
         data = await res.json().catch(() => ({}))
@@ -557,7 +572,7 @@ return
       // An edit that leaves the role alone must not touch the assignments:
       // a user holding several cumulated roles opens with an empty picker,
       // and rewriting from it erased every role on a mere rename (#1074).
-      if (!(isEdit && enableTenantMgmt) && (!isEdit || roleChanged)) {
+      if (roleWrite) {
         // Tenant-scoped view (or create): drop existing assignments
         // visible to this caller and create a fresh one in the current
         // tenant. Still one role per tenant for non-provider operators.
@@ -565,7 +580,9 @@ return
           for (const role of user.roles) {
             if (role.assignment_id) {
               const dropRes = await fetch(`/api/v1/rbac/assignments/${role.assignment_id}`, {
-                method: 'DELETE'
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(withReauth({})),
               })
 
               if (!dropRes.ok) return reportRoleWriteFailure(dropRes)
@@ -577,13 +594,13 @@ return
           const assignRes = await fetch('/api/v1/rbac/assignments', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: JSON.stringify(withReauth({
               user_id: userId,
               role_id: selectedRole.id,
               // inherit so the role's default scope applies automatically (issue #383)
               scope_type: 'inherit',
               scope_target: null
-            })
+            }))
           })
 
           if (!assignRes.ok) return reportRoleWriteFailure(assignRes)
@@ -940,6 +957,7 @@ return
           {loading ? (t ? t('common.saving') : 'Saving...') : (t ? t('common.save') : 'Save')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }
@@ -949,6 +967,7 @@ return
 -------------------------------- */
 
 function DeleteDialog({ open, onClose, user, onConfirm, currentUserId, t }) {
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   // Opt-in deletion of the tokens this account created (issue #632).
@@ -980,7 +999,8 @@ function DeleteDialog({ open, onClose, user, onConfirm, currentUserId, t }) {
         ? `/api/v1/users/${user.id}?deleteApiTokens=true`
         : `/api/v1/users/${user.id}`
 
-      const res = await fetch(url, { method: 'DELETE' })
+      const res = await reauth.fetch(url, { method: 'DELETE' }) // MOAVI: 본인 확인
+      if (!res) return
       const data = await res.json()
 
       if (!res.ok) {
@@ -1045,6 +1065,7 @@ return
           {t ? t('common.delete') : 'Delete'}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }
@@ -1054,6 +1075,7 @@ return
 -------------------------------- */
 
 function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
   const [emailInput, setEmailInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -1065,9 +1087,8 @@ function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`/api/v1/admin/users/${user.id}/2fa/disable`, {
-        method: 'POST',
-      })
+      const res = await reauth.fetch(`/api/v1/admin/users/${user.id}/2fa/disable`, { method: 'POST' }) // MOAVI: 본인 확인
+      if (!res) return
       if (res.ok) {
         onSuccess(user.id)
         onClose()
@@ -1125,6 +1146,7 @@ function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
           {t('twoFactor.disableButton')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }
@@ -1135,6 +1157,7 @@ function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
 -------------------------------- */
 
 function Require2FADialog({ open, mode, onClose, user, onSuccess, t }) {
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -1147,9 +1170,8 @@ function Require2FADialog({ open, mode, onClose, user, onSuccess, t }) {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`/api/v1/admin/users/${user.id}/2fa/${path}`, {
-        method: 'POST',
-      })
+      const res = await reauth.fetch(`/api/v1/admin/users/${user.id}/2fa/${path}`, { method: 'POST' }) // MOAVI: 본인 확인
+      if (!res) return
       if (res.ok) {
         onSuccess(user.id, isRequire)
         onClose()
@@ -1191,6 +1213,7 @@ function Require2FADialog({ open, mode, onClose, user, onSuccess, t }) {
           {t('common.confirm')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }
@@ -1216,6 +1239,8 @@ function AdminSessionsTab({ t }) {
 
   const [revokeDialogOpen, setRevokeDialogOpen] = useState(false)
   const [sessionToRevoke, setSessionToRevoke] = useState(null)
+  // MOAVI: 세션 종료 단추의 고르기 메뉴 (이 세션 / 이 사용자의 모든 세션)
+  const [revokeMenu, setRevokeMenu] = useState(null)
 
   const handleRevoke = (row) => {
     setSessionToRevoke(row)
@@ -1331,24 +1356,17 @@ function AdminSessionsTab({ t }) {
         sortable: false,
         renderCell: params => (
           <>
-            <Tooltip title={t('sessions.adminRevokeOneMenu')}>
+            {/* MOAVI: 세션 종료 단추는 하나 — 눌러서 '이 세션만' / '이 사용자의 모든 세션' 을 고름 (TTA-26-03298 3차 결함 8) */}
+            <Tooltip title={t('sessions.adminRevokeChoose')}>
               <IconButton
                 size='small'
                 color='warning'
-                onClick={() => handleRevoke(params.row)}
+                aria-haspopup='menu'
+                aria-label={t('sessions.adminRevokeChoose')}
+                data-testid='session-revoke'
+                onClick={e => setRevokeMenu({ anchor: e.currentTarget, row: params.row })}
               >
-                {/* circle-r = THIS session (same icon as the profile card's
-                    single revoke); box = ALL sessions of the row's user. */}
                 <i className='ri-logout-circle-r-line' />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={t('sessions.adminRevokeMenu')}>
-              <IconButton
-                size='small'
-                color='warning'
-                onClick={() => handleRevokeAllForUser(params.row)}
-              >
-                <i className='ri-logout-box-line' />
               </IconButton>
             </Tooltip>
           </>
@@ -1425,6 +1443,14 @@ function AdminSessionsTab({ t }) {
         t={t}
       />
 
+      <Menu anchorEl={revokeMenu?.anchor || null} open={!!revokeMenu} onClose={() => setRevokeMenu(null)}>
+        <MenuItem data-testid='session-revoke-one' onClick={() => { const row = revokeMenu.row; setRevokeMenu(null); handleRevoke(row) }}>
+          <i className='ri-logout-circle-r-line' style={{ marginRight: 8 }} />{t('sessions.adminRevokeOneMenu')}
+        </MenuItem>
+        <MenuItem data-testid='session-revoke-all' onClick={() => { const row = revokeMenu.row; setRevokeMenu(null); handleRevokeAllForUser(row) }}>
+          <i className='ri-logout-box-line' style={{ marginRight: 8 }} />{t('sessions.adminRevokeMenu')}
+        </MenuItem>
+      </Menu>
       <RevokeSessionsDialog
         open={revokeAllDialogOpen}
         onClose={() => setRevokeAllDialogOpen(false)}
