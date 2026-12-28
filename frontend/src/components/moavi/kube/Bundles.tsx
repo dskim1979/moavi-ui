@@ -14,6 +14,16 @@ import { buildText } from './buildText'
 import { api, ApiError, Confirm, Problem, size, useT } from './shared'
 
 const BUNDLES = '/api/v1/moavi/kube/bundles'
+
+// MOAVI: crypto.randomUUID 는 보안 컨텍스트(HTTPS·localhost)에서만 있음 — HTTP 로 연 화면에서도 같은 UUID v4 형식을 getRandomValues 로 만듦
+function uploadId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
 const CHUNK = 8 * 1024 ** 2
 export const useBundles = (on: boolean) => useSWR<Bundle[], ApiError>(on ? BUNDLES : null, (url: string) => api<Bundle[]>(url), { revalidateOnFocus: false })
 
@@ -44,7 +54,7 @@ export default function Bundles() {
     if (!f) return
     setProblem(null)
     setDone(0)
-    const id = crypto.randomUUID()
+    const id = uploadId()
     try {
       for (let at = 0; at < f.size;) { at = await put(`${BUNDLES}?upload=${id}&offset=${at}`, f.slice(at, at + CHUNK)); setDone(at / f.size) }
       await api(BUNDLES, { method: 'POST', body: JSON.stringify({ upload: id }) })
