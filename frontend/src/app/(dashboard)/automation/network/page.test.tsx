@@ -87,20 +87,17 @@ const expectNoSummary = () => {
 }
 
 
-// MOAVI: 위에는 네 묶음(Summary · Zones & rules · Traffic · Firewall), 나머지 화면은 More 메뉴
-const GROUP_OF: Record<string, string> = {
-  Dashboard: 'Summary', 'Micro-segmentation': 'Zones & rules', 'Network Flows': 'Traffic', Firewalling: 'Firewall',
+// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에
+const GROUP_OF: Record<string, [string, string?]> = {
+  Dashboard: ['Summary'], 'Micro-segmentation': ['Policy'], 'Network Flows': ['Traffic log', 'sFlow volume'],
+  Firewalling: ['Objects & settings', 'Proxmox firewall rules'], Logging: ['Traffic log', 'Firewall logs'],
+  'Security Groups': ['Objects & settings', 'Security groups'], 'IP Sets': ['Objects & settings', 'IP sets'], Aliases: ['Objects & settings', 'Aliases'],
 }
-const MORE_OF: Record<string, string> = { Logging: 'Firewall logs', 'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases' }
 function goTo(tab: string) {
-  if (MORE_OF[tab]) {
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: MORE_OF[tab] }))
-    return
-  }
-  const group = screen.getByRole('tab', { name: GROUP_OF[tab] })
+  const [groupName, sub] = GROUP_OF[tab]
+  const group = screen.getByRole('tab', { name: groupName })
   if (group.getAttribute('aria-selected') !== 'true') fireEvent.click(group)
-  if (tab === 'Network Flows') fireEvent.click(screen.getByRole('tab', { name: 'sFlow flows' }))
+  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))
 }
 
 describe('network page header', () => {
@@ -173,7 +170,10 @@ describe('network page Dashboard load (UA44)', () => {
     await screen.findByText(/dashboard tab/)
     expect(loadVMFirewallData).not.toHaveBeenCalled()
 
-    goTo('Firewalling')
+    // MOAVI: 객체 · 설정 묶음은 보안 그룹이 첫 탭(그 탭도 게스트 목록을 읽음) — 방화벽 규칙 탭으로 옮긴 뒤의 읽기만 셈
+    fireEvent.click(screen.getByRole('tab', { name: 'Objects & settings' }))
+    loadVMFirewallData.mockClear()
+    fireEvent.click(screen.getByRole('tab', { name: 'Proxmox firewall rules' }))
 
     expect(await screen.findByText(/rules tab/)).toBeInTheDocument()
     expect(loadVMFirewallData).toHaveBeenCalledTimes(1)
@@ -232,7 +232,7 @@ describe('network page: write access of the firewall tabs', () => {
 
   it.each([[false, 'false'], [true, 'true']])('hands node.manage on the connection (%s) down to the Firewalling tab', async (grant, shown) => {
     renderWithProviders(<RBACContext.Provider value={rbac(grant)}><NetworkAutomationPage /></RBACContext.Provider>)
-    await screen.findByRole('tab', { name: 'Firewall' })
+    await screen.findByRole('tab', { name: 'Objects & settings' })
     goTo('Firewalling')
 
     expect((await screen.findByText(/rules tab/)).dataset.canWrite).toBe(shown)

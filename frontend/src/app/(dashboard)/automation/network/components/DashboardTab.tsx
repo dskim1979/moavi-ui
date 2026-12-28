@@ -23,6 +23,7 @@ import {
 import FirewallLoadAlert from './FirewallLoadAlert'
 import MoaviNetSummary, { type NetSummaryZone } from '@/components/moavi/enterprise/network/MoaviNetSummary'
 import MoaviNetWatch from '@/components/moavi/enterprise/network/MoaviNetWatch'
+import MoaviNetSteps from '@/components/moavi/enterprise/network/MoaviNetSteps'
 import { TopServices, TrafficDistribution } from './ObservedTraffic'
 import TopConversations from './TopConversations'
 import TopTalkers from './TopTalkers'
@@ -345,6 +346,22 @@ export default function DashboardTab({
   return (
     <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
+
+      {/* MOAVI: 일하는 순서 — 관찰 → 제안 → 검토 → 적용 → 감시 (이미 읽은 정책 · 관찰 흐름만) */}
+      {policy && listsPhase === 'ready' && (
+        <MoaviNetSteps
+          input={{
+            observing: policy.zones.filter(z => z.state === 'observe').length,
+            enforcing: policy.zones.filter(z => z.state === 'enforce').length,
+            blocked: posture.distribution.blocked,
+            wouldBlock: posture.distribution.wouldBlock,
+            pending: policy.pending_changes,
+            appliedAt: policy.last_revision?.created_at ?? null,
+            stopped: policy.policy.emergency_stop,
+          }}
+          onOpen={target => openMicroseg(target === 'map' ? 'overview' : target)}
+        />
+      )}
 
       {/* MOAVI: 현황 — 보안 점수 · 지금 확인할 것 · 영역 카드 (이미 읽은 값만) */}
       <MoaviNetSummary

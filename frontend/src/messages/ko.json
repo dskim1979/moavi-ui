@@ -14716,14 +14716,14 @@
         "removed": "{count, plural, other {영역 {names} 삭제}}"
       },
       "flows": {
-        "added": "{count, plural, other {플로우 #개 추가}}",
-        "changed": "{count, plural, other {플로우 #개 변경}}",
-        "removed": "{count, plural, other {플로우 #개 삭제}}"
+        "added": "{count, plural, other {허용 흐름 #개 추가}}",
+        "changed": "{count, plural, other {허용 흐름 #개 변경}}",
+        "removed": "{count, plural, other {허용 흐름 #개 삭제}}"
       },
       "flowsNamed": {
-        "added": "플로우 {flow} 추가",
-        "changed": "플로우 {flow} 변경",
-        "removed": "플로우 {flow} 삭제"
+        "added": "허용 흐름 {flow} 추가",
+        "changed": "허용 흐름 {flow} 변경",
+        "removed": "허용 흐름 {flow} 삭제"
       },
       "exceptions": {
         "added": "{count, plural, other {예외 #개 추가}}",
@@ -14758,7 +14758,7 @@
       "VERSION_CONFLICT": "정책이 다른 곳에서 변경되었습니다. 최신 버전을 받으려면 새로 고치세요. 입력한 내용은 유지됩니다.",
       "BUSY": "이 연결에서 다른 작업이 실행 중입니다. 잠시 후 다시 시도하세요.",
       "ZONE_NAME_TAKEN": "이 이름의 영역이 이미 있습니다.",
-      "IN_USE": "이 영역은 아직 플로우에서 사용 중입니다. 먼저 플로우를 삭제하세요.",
+      "IN_USE": "이 영역은 아직 허용 흐름에서 사용 중입니다. 먼저 허용 흐름을 삭제하세요.",
       "INVALID": "서버가 요청을 유효하지 않다고 거부했습니다.",
       "FEATURE_REQUIRED": "마이크로 세그멘테이션에는 Enterprise 라이선스가 필요합니다.",
       "FORBIDDEN": "이 작업을 수행할 권한이 없습니다.",
@@ -14776,7 +14776,7 @@
       "generic": "문제가 발생했습니다. 다시 시도하세요.",
       "SOCLE_MISSING": "자체 방화벽이 켜진 노드가 웹 UI(8006)와 SSH(22)를 허용하지 않아 클러스터 방화벽을 다시 켜지 않았습니다. 해당 노드 방화벽에서 허용하거나 끈 다음 재개하십시오.",
       "NOT_DEPLOYED": "아직 배포된 항목이 없습니다. 먼저 계획을 적용하세요. 긴급 중지는 배포된 정책에 작동합니다.",
-      "CLUSTER_NOT_EMPTY": "이 정책의 클러스터가 비어 있지 않습니다. 먼저 영역, 플로우, 멤버를 제거하세요.",
+      "CLUSTER_NOT_EMPTY": "이 정책의 클러스터가 비어 있지 않습니다. 먼저 영역, 허용 흐름, 멤버를 제거하세요.",
       "TOO_MANY_CLUSTERS": "이 정책은 이미 최대 클러스터 수에 도달했습니다.",
       "CLUSTER_UNREADABLE": "이 정책의 클러스터를 지금 읽을 수 없습니다. 연결할 수 있게 되면 다시 시도하세요.",
       "CLUSTER_FIREWALL_OFF": "이 정책에 속한 한 클러스터의 방화벽이 꺼져 있습니다: 아무것도 적용되지 않았습니다. Proxmox에서 방화벽을 켠 뒤 다시 계획하세요."
@@ -14788,12 +14788,12 @@
         "cards": "카드",
         "rows": "행"
       },
-      "flowsTitle": "플로우",
+      "flowsTitle": "허용 흐름",
       "addZone": "새 영역",
-      "addFlow": "새 플로우",
-      "addFlowNeedsZone": "먼저 영역을 만드세요. 플로우는 영역끼리 또는 영역과 CIDR을 연결합니다.",
+      "addFlow": "새 허용 흐름",
+      "addFlowNeedsZone": "먼저 영역을 만드세요. 허용 흐름은 영역끼리 또는 영역과 CIDR을 연결합니다.",
       "zonesEmpty": "아직 영역이 없습니다. 서로 통신하는 게스트를 묶으려면 첫 영역을 만드세요.",
-      "flowsEmpty": "아직 플로우가 없습니다. 영역 간 트래픽을 허용하려면 플로우를 추가하세요.",
+      "flowsEmpty": "아직 허용 흐름이 없습니다. 영역 간 트래픽을 허용하려면 허용 흐름을 추가하세요.",
       "showDetails": "세부 정보 보기",
       "hideDetails": "세부 정보 숨기기",
       "conflictReloaded": "정책이 다른 곳에서 변경되어 다시 불러왔습니다. 확인한 후 다시 시도하세요.",
@@ -14811,8 +14811,8 @@
         "noMembers": "구성원 없음",
         "membersUnknown": "게스트 목록을 읽을 수 없습니다.",
         "memberPending": "대기 중",
-        "incoming": "수신 플로우",
-        "outgoing": "송신 플로우",
+        "incoming": "수신 허용 흐름",
+        "outgoing": "송신 허용 흐름",
         "noFlows": "없음",
         "changeState": "상태 변경",
         "stateChanging": "상태 변경 중",
@@ -14839,14 +14839,14 @@
           "enforce": "허용된 흐름만 통과합니다",
           "disabled": "영역이 적용되지 않습니다"
         },
-        "addFlowInto": "{zone}(으)로 새 플로우",
-        "flowsTitle": "영역의 플로우",
+        "addFlowInto": "{zone}(으)로 새 허용 흐름",
+        "flowsTitle": "영역의 허용 흐름",
         "statMembers": "구성원",
         "statIncoming": "수신",
         "statOutgoing": "송신",
         "details": "세부 정보",
         "detailsOf": "{zone} 세부 정보",
-        "moreFlows": "{count, plural, other {플로우 #개 더}}",
+        "moreFlows": "{count, plural, other {허용 흐름 #개 더}}",
         "showDetailsOf": "{zone} 세부 정보 표시",
         "hideDetailsOf": "{zone} 세부 정보 숨기기",
         "sparkline": {
@@ -14875,15 +14875,15 @@
             "off": "아웃바운드 트래픽이 제어되지 않습니다",
             "observe": "아웃바운드 트래픽을 기록하며 아무것도 차단하지 않습니다",
             "ready": "관찰 기간 내내 아웃바운드에서 차단될 항목이 없었습니다",
-            "enforce": "정책의 플로우만 영역 밖으로 나갑니다"
+            "enforce": "정책의 허용 흐름만 영역 밖으로 나갑니다"
           }
         },
         "gatewayTip": "게이트웨이 {ip}"
       },
       "flow": {
         "learned": "학습됨",
-        "edit": "플로우 편집",
-        "delete": "플로우 삭제",
+        "edit": "허용 흐름 편집",
+        "delete": "허용 흐름 삭제",
         "createdBy": "작성자: {user}"
       },
       "zoneDialog": {
@@ -14964,8 +14964,8 @@
         "gatewayAdd": "{service} 추가"
       },
       "flowDialog": {
-        "createTitle": "새 플로우",
-        "editTitle": "플로우 편집",
+        "createTitle": "새 허용 흐름",
+        "editTitle": "허용 흐름 편집",
         "srcKind": "출발지 유형",
         "dstKind": "목적지 유형",
         "kindZone": "영역",
@@ -14979,7 +14979,7 @@
         "dportHint": "80, 443 또는 8000:8100. 비우면 모든 포트",
         "comment": "설명",
         "useMasked": "{masked} 사용",
-        "cidrBlocked": "한쪽은 반드시 영역이어야 합니다: 플로우는 해당 영역의 게스트에 적용됩니다",
+        "cidrBlocked": "한쪽은 반드시 영역이어야 합니다: 허용 흐름은 해당 영역의 게스트에 적용됩니다",
         "zoneHint": "{addr}은(는) 영역 {zone}의 멤버인 {guest}입니다",
         "useZone": "영역 {zone} 사용",
         "create": "만들기",
@@ -14993,7 +14993,7 @@
         "sideBoth": "영역을 선택하거나 CIDR을 입력하세요. 둘 다는 안 됩니다",
         "cidrInvalid": "잘못된 CIDR입니다. 예: 10.0.0.0/24",
         "cidrHostBits": "잘못된 CIDR: 호스트 비트가 설정되어 있습니다. {masked}을(를) 사용하세요",
-        "cidrBoth": "플로우는 양쪽 모두 CIDR일 수 없습니다.",
+        "cidrBoth": "허용 흐름은 양쪽 모두 CIDR일 수 없습니다.",
         "protoInvalid": "잘못된 프로토콜",
         "portInvalid": "잘못된 포트입니다. 80, 80,443 또는 8000:8100 (1~65535)을 사용하세요.",
         "portNotAllowed": "이 프로토콜에서는 포트를 사용할 수 없습니다.",
@@ -15001,11 +15001,11 @@
       },
       "delete": {
         "zoneTitle": "영역 {name}을(를) 삭제할까요?",
-        "flowTitle": "이 플로우를 삭제할까요?",
+        "flowTitle": "이 허용 흐름을 삭제할까요?",
         "exceptionTitle": "이 예외를 삭제할까요?",
         "zoneBody": "영역이 초안에서 제거됩니다. 적용하기 전에는 Proxmox에서 아무것도 바뀌지 않습니다.",
         "zoneBodyExceptions": "영역과 해당 예외 {count}개가 초안에서 제거됩니다. 적용하기 전에는 Proxmox에서 아무것도 바뀌지 않습니다.",
-        "flowBody": "플로우가 초안에서 제거됩니다. 적용하기 전에는 Proxmox에서 아무것도 바뀌지 않습니다.",
+        "flowBody": "허용 흐름이 초안에서 제거됩니다. 적용하기 전에는 Proxmox에서 아무것도 바뀌지 않습니다.",
         "exceptionBody": "예외가 초안에서 제거됩니다. 적용하기 전에는 Proxmox에서 아무것도 바뀌지 않습니다.",
         "confirm": "삭제"
       },
@@ -15107,11 +15107,11 @@
         "stateColumn": "상태",
         "actions": "작업",
         "outside": "영역 외부",
-        "addFlowInto": "{zone}(으)로 새 플로우",
-        "addFlowShort": "플로우",
+        "addFlowInto": "{zone}(으)로 새 허용 흐름",
+        "addFlowShort": "허용 흐름",
         "filter": "영역 또는 서비스로 필터",
-        "noMatch": "필터와 일치하는 플로우가 없습니다.",
-        "groupCount": "{count, plural, other {플로우 #개}}",
+        "noMatch": "필터와 일치하는 허용 흐름이 없습니다.",
+        "groupCount": "{count, plural, other {허용 흐름 #개}}",
         "state": {
           "applied": "적용됨",
           "appliedHint": "적용된 리비전에 있음",
@@ -15125,11 +15125,11 @@
           "notAppliedHint": "적용되지 않음 (송신 제어 안 함)",
           "unknownHint": "적용된 리비전과 비교하는 중...",
           "observed": "송신 관찰 중",
-          "observedHint": "송신 관찰 중: 영역이 이 플로우를 아직 차단하지 않고 기록만 합니다"
+          "observedHint": "송신 관찰 중: 영역이 이 허용 흐름을 아직 차단하지 않고 기록만 합니다"
         },
         "uncovered": "{count, plural, other {미허용 24시간: 히트 #회}}",
-        "uncoveredHint": "어떤 플로우도 허용하지 않는 이 영역으로의 트래픽 (지난 24시간 동안 영역 구성원이 기록)",
-        "noFlowInto": "이 영역으로 들어오는 플로우가 없습니다"
+        "uncoveredHint": "어떤 허용 흐름에도 없는, 이 영역으로 온 트래픽 (지난 24시간 동안 영역 구성원이 기록)",
+        "noFlowInto": "이 영역으로 들어오는 허용 흐름이 없습니다"
       },
       "egressState": {
         "title": {
@@ -15605,7 +15605,7 @@
       "dismissTip": "이 쌍에 대한 이 제안을 숨깁니다.",
       "bulkLabel": "선택한 흐름",
       "bulkAcceptTip": "선택한 각 제안의 영역 간 흐름을 초안에 만듭니다.",
-      "bulkAcceptOutZoneTip": "선택한 각 제안의 영역 간 플로우를 초안에 만듭니다. 영역으로 향하는 아웃바운드 플로우는 소스 영역에서 대상 영역으로의 인바운드도 함께 허용합니다.",
+      "bulkAcceptOutZoneTip": "선택한 각 제안의 영역 간 허용 흐름을 초안에 만듭니다. 영역으로 향하는 아웃바운드 허용 흐름은 소스 영역에서 대상 영역으로의 인바운드도 함께 허용합니다.",
       "bulkCidrTip": "각 출발지를 주소 범위로 하여 같은 흐름을 만듭니다.",
       "bulkDismissTip": "선택한 제안을 숨깁니다.",
       "legend": {
@@ -15617,8 +15617,8 @@
         "about": "적중 수 안내"
       },
       "acceptUnknownSource": "알 수 없는 출발지: CIDR로를 사용하세요",
-      "aggregateHint": "이 서비스를 모든 주소로 허용하려면 플로우를 직접 만드세요.",
-      "acceptOutZoneTip": "플로우 {from} → {to}를 추가합니다. {from}에서 {to}로의 인바운드도 함께 허용합니다.",
+      "aggregateHint": "이 서비스를 모든 주소로 허용하려면 허용 흐름을 직접 만드세요.",
+      "acceptOutZoneTip": "허용 흐름 {from} → {to}를 추가합니다. {from}에서 {to}로의 인바운드도 함께 허용합니다.",
       "zoneBanner": "{zone} 영역의 제안 · 24시간 동안 미허용 히트 {count, plural, other {#회}}",
       "zoneBannerNoCount": "{zone} 영역의 제안",
       "serviceBanner": "{service} 서비스로 필터링됨 ({ports})",
@@ -15679,8 +15679,8 @@
       "createZone": "영역 만들기",
       "unapplied": "적용되지 않은 변경이 있는 초안",
       "unappliedHint": "지도는 초안을 보여 줍니다. 이 변경 사항은 아직 Proxmox에 적용되지 않았습니다.",
-      "mapLabel": "영역과 플로우 지도",
-      "suggestionsError": "대기 중인 플로우를 읽을 수 없습니다. 지도에는 허용된 플로우만 표시됩니다.",
+      "mapLabel": "영역과 허용 흐름 지도",
+      "suggestionsError": "대기 중인 제안을 읽을 수 없습니다. 지도에는 허용 흐름만 표시됩니다.",
       "legend": {
         "outside": "외부로: 송신 차단 안 됨",
         "allowed": "허용됨",
@@ -15696,7 +15696,7 @@
         "externalHint": "어떤 게스트와도 일치하지 않는 소스: IP 주소 또는 네트워크(CIDR)",
         "externalTop": "{count, plural, other {가장 활발한 주소 ({shown}/#)}}",
         "outside": "영역 밖",
-        "outsideHint": "영역 밖의 대상(CIDR). 이 대상으로의 플로우는 출발 영역이 송신을 차단하면 적용됩니다.",
+        "outsideHint": "영역 밖의 대상(CIDR). 이 대상으로의 허용 흐름은 출발 영역이 송신을 차단하면 적용됩니다.",
         "notApplied": "송신 제어 안 함",
         "aria": "영역 {name}, {state}, {members}",
         "enterHint": "더블 클릭하여 내부 보기",
@@ -15781,9 +15781,9 @@
         "subSuggestions": "대기 중인 제안",
         "subMembers": "구성원",
         "addMembers": "구성원 추가",
-        "addFlow": "새 플로우",
-        "subIncoming": "수신 플로우",
-        "subOutgoing": "송신 플로우",
+        "addFlow": "새 허용 흐름",
+        "subIncoming": "수신 허용 흐름",
+        "subOutgoing": "송신 허용 흐름",
         "colDirection": "방향",
         "colVerdict": "판정",
         "expand": "확대",
@@ -15798,22 +15798,22 @@
         "assign": "게스트 할당",
         "removeMember": "영역에서 제거",
         "keepMember": "영역에 유지",
-        "editFlow": "플로우 편집",
-        "deleteFlow": "플로우 삭제",
-        "newIncoming": "새 수신 플로우",
-        "newOutgoing": "새 송신 플로우",
+        "editFlow": "허용 흐름 편집",
+        "deleteFlow": "허용 흐름 삭제",
+        "newIncoming": "새 수신 허용 흐름",
+        "newOutgoing": "새 송신 허용 흐름",
         "egressBlock": "아웃바운드 차단",
         "egressReopen": "아웃바운드 다시 열기"
       },
       "edgePanel": {
-        "detailsTitle": "플로우 상세",
-        "dialogLabel": "플로우 상세 · {from} → {to}",
-        "declaredFlows": "선언된 플로우",
-        "newFlow": "이 영역 간 새 플로우",
+        "detailsTitle": "흐름 상세",
+        "dialogLabel": "흐름 상세 · {from} → {to}",
+        "declaredFlows": "선언된 허용 흐름",
+        "newFlow": "이 영역 간 새 허용 흐름",
         "suggestionsEmpty": "이 쌍에 대기 중인 제안 없음",
         "logsEmpty": "엔진 메모리에 이 쌍의 이벤트가 없습니다"
       },
-      "partial": "일부만 표시: 대기 중인 처음 {count, number}개 플로우만 그려집니다.",
+      "partial": "일부만 표시: 대기 중인 제안 중 처음 {count, number}개만 그려집니다.",
       "hiddenClusters": "{count, plural, other {권한 범위 밖 클러스터 #개의 게스트는 표시되지 않습니다.}}",
       "filters": {
         "title": "흐름:"
@@ -15843,11 +15843,11 @@
         "nodeDescription": "Enter 또는 Space 키를 눌러 세부 정보를 엽니다.",
         "nodeDescriptionKeyboard": "Enter 또는 Space 키를 눌러 세부 정보를 엽니다.",
         "nodeMoved": "선택한 항목을 {direction}(으)로 이동했습니다. 새 위치, x: {x}, y: {y}",
-        "edgeDescription": "Enter 또는 Space 키를 눌러 이 플로우의 세부 정보를 엽니다.",
+        "edgeDescription": "Enter 또는 Space 키를 눌러 이 흐름의 세부 정보를 엽니다.",
         "interactive": "상호작용 전환",
         "handle": "연결 지점",
         "nodeRole": "지도 항목",
-        "edgeRole": "플로우"
+        "edgeRole": "흐름"
       },
       "view": {
         "label": "지도 표시 방식",
@@ -16100,7 +16100,7 @@
           "inZone": "MOAVI({self_ip})가 {zone} 영역 안에 있습니다. 강제 적용하면 연결이 끊길 수 있습니다.",
           "uncheckedTimeout": "{count, plural, other {#개 멤버를 확인하지 못했습니다}} (수집이 중단됨). MOAVI가 그중 하나에 속해 있을 수 있습니다.",
           "uncheckedCap": "{count, plural, other {#개 멤버를 확인하지 못했습니다}} (수집 한도 초과). MOAVI가 그중 하나에 속해 있을 수 있습니다.",
-          "inZoneEgress": "MOAVI({self_ip})가 송신을 제어하는 영역 {zone} 안에 있습니다. 차단하기 전에 Proxmox 노드로의 플로우를 허용하지 않으면 MOAVI가 노드와 연결이 끊길 수 있습니다.",
+          "inZoneEgress": "MOAVI({self_ip})가 송신을 제어하는 영역 {zone} 안에 있습니다. 차단하기 전에 Proxmox 노드로 가는 허용 흐름을 만들지 않으면 MOAVI가 노드와 연결이 끊길 수 있습니다.",
           "dockerInternal": "감지된 주소는 Docker 내부 주소입니다. 설정 > 고급에서 Proxmox가 보는 호스트 주소를 입력하세요."
         },
         "egress_subnets": {
@@ -16191,7 +16191,7 @@
         "notify_drift": "드리프트",
         "notify_paused": "엔진 일시 중지",
         "notify_unprotected": "보호되지 않은 게스트",
-        "notify_blocked": "차단된 플로우",
+        "notify_blocked": "막힌 통신",
         "ip_filter": "영역 멤버의 주소 위장 막기 (IP 필터)"
       },
       "hints": {
@@ -16258,14 +16258,14 @@
       "tips": {
         "rate": "규칙당 로그 줄 수 상한으로, 아무것도 놓치지 않도록 관찰 중에 높게 설정되며 Proxmox 클러스터에 적용됩니다.",
         "logInterval": "각 노드의 방화벽 로그를 읽는 간격으로, 노드당 간격마다 한 번 읽습니다.",
-        "readyAfter": "차단될 새 플로우가 없는 상태가 이 시간 동안 이어져야 영역이 준비 완료로 표시됩니다. 잠금이 아닙니다.",
+        "readyAfter": "막힐 새 통신이 없는 상태가 이 시간 동안 이어져야 영역이 준비 완료로 표시됩니다. 잠금이 아닙니다.",
         "writeCap": "초과하면 엔진이 멈추고 확인을 요청합니다.",
         "selfIps": "MOAVI가 노드에 연결할 때 사용하는 주소입니다. 사전 점검에서 이 주소가 차단되지 않는지 확인합니다. 비워 두면 자동 감지를 사용합니다.",
         "ipFilter": "영역이 차단 상태가 되면 각 멤버는 자신의 주소에서만 전송할 수 있습니다"
       },
       "clusters": {
         "row": "연결된 클러스터",
-        "hint": "이 정책을 공유하는 클러스터입니다. 영역, 플로우, 설정이 같고 각 클러스터의 게스트를 다른 클러스터가 인식합니다.",
+        "hint": "이 정책을 공유하는 클러스터입니다. 영역, 허용 흐름, 설정이 같고 각 클러스터의 게스트를 다른 클러스터가 인식합니다.",
         "pending": "다음 적용 때 반영",
         "add": "클러스터 추가",
         "maxReached": "정책 하나에는 클러스터를 최대 {max}개까지 연결할 수 있습니다.",
@@ -16311,7 +16311,7 @@
         "empty": "아직 리비전이 없습니다. 첫 적용 때 기록됩니다.",
         "version": "버전 {version}",
         "by": "작성자 {author}",
-        "counts": "영역 {zones}개, 플로우 {flows}개",
+        "counts": "영역 {zones}개, 허용 흐름 {flows}개",
         "countsWithExceptions": "{counts}, 예외 {exceptions}개",
         "latest": "최신",
         "restore": "복원",
@@ -16541,21 +16541,21 @@
         "reply": "응답 트래픽"
       },
       "tip": {
-        "allowedFlow": "{src} → {dst} {service} 플로우로 허용됨",
+        "allowedFlow": "{src} → {dst} {service} 허용 흐름으로 허용됨",
         "intraZone": "{zone} 영역 내부: 구성원끼리 통신할 수 있습니다",
-        "notCovered": "{src}에서 {dst}(으)로 {service}을(를) 허용하는 플로우가 없습니다",
-        "wouldBlock": "{src}에서 {dst}(으)로 {service}을(를) 허용하는 플로우가 없습니다. 영역이 적용되면 차단됩니다({hits}회 관찰됨)",
-        "blocked": "차단됨: {src}에서 {dst}(으)로 {service}을(를) 허용하는 플로우가 없습니다({hits}회 관찰됨)",
+        "notCovered": "{src}에서 {dst}(으)로 {service}을(를) 허용하는 허용 흐름이 없습니다",
+        "wouldBlock": "{src}에서 {dst}(으)로 {service}을(를) 허용하는 허용 흐름이 없습니다. 영역이 적용되면 차단됩니다({hits}회 관찰됨)",
+        "blocked": "차단됨: {src}에서 {dst}(으)로 {service}을(를) 허용하는 허용 흐름이 없습니다({hits}회 관찰됨)",
         "unknown": "{src} → {dst}: 한쪽 끝이 어떤 영역에도 속하지 않아 정책이 적용되지 않습니다",
-        "reply": "{dst}이(가) {src}(으)로 연 연결의 응답 트래픽입니다. 포트 {port}은(는) 클라이언트 포트이며, 상태 기반 방화벽이 플로우 없이 응답을 돌려보냅니다",
+        "reply": "{dst}이(가) {src}(으)로 연 연결의 응답 트래픽입니다. 포트 {port}은(는) 클라이언트 포트이며, 상태 기반 방화벽이 허용 흐름 없이 응답을 돌려보냅니다",
         "notEnforced": "{zone} 영역이 비활성화되어 정책이 적용되지 않습니다",
         "includesReply": "응답 트래픽 {volume} 포함",
         "lastSampled": "sFlow는 두 주소 간의 모든 서비스를 합산합니다. 상태는 마지막으로 샘플링된 {service} 기준입니다"
       },
       "accept": "수락",
-      "acceptTip": "관찰된 플로우를 수락합니다. 초안에 추가됩니다",
-      "createFlow": "플로우 만들기",
-      "createFlowTip": "이 서비스에 대한 플로우를 초안에 추가합니다",
+      "acceptTip": "관찰된 통신을 허용 흐름으로 만듭니다. 초안에 추가됩니다",
+      "createFlow": "허용 흐름 만들기",
+      "createFlowTip": "이 서비스에 대한 허용 흐름을 초안에 추가합니다",
       "draftNote": "적용되지 않은 변경이 있는 초안을 기준으로 평가했습니다",
       "summary": {
         "title": "영역별 트래픽",

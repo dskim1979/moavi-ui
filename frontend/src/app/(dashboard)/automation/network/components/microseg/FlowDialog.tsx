@@ -15,6 +15,7 @@ import type { IPFilterGuest, MicrosegFlow, MicrosegZone } from '@/lib/microseg/t
 import { DialogErrorLine, ONE_LINE_SX, useDialogAction } from './dialogParts'
 import { flowZoneHint, type FlowZoneHint } from './flowZoneHint'
 import { FLOW_PROTOS, maskedCidr, validateFlowForm } from './zoneForm'
+import MoaviFlowAssist from '@/components/moavi/enterprise/network/rules/MoaviFlowAssist'
 
 /** What the dialog hands to onSave: the strict body of POST/PUT /flows without the draft version. */
 export type FlowSaveValues = {
@@ -37,6 +38,9 @@ type Props = {
   clusterIds?: readonly string[]
   onSave: (values: FlowSaveValues) => Promise<void>
   onClose: () => void
+  /** MOAVI: 있으면 두 영역 사이 실제로 오간 통신과 이미 있는 흐름과의 겹침을 창 안에 보여 줌 */
+  connectionId?: string
+  flows?: readonly MicrosegFlow[]
 }
 
 type Kind = 'zone' | 'cidr'
@@ -143,7 +147,7 @@ function useZoneMembers(clusterIds: readonly string[] | undefined): IPFilterGues
 }
 
 /** Create or edit a flow: source, destination, protocol, ports, comment. */
-export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, onClose }: Props) {
+export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, onClose, connectionId, flows }: Props) {
   const t = useTranslations()
   const td = useTranslations('microsegPilot.policy.flowDialog')
   const editing = flow !== null
@@ -193,6 +197,13 @@ export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, o
             cidrBlocked={srcKind === 'cidr'} hint={hintOf(dstKind, dst.cidr)}
             onKind={setDstKind} onZone={zone => setDst(prev => ({ ...prev, zone }))} onCidr={cidr => setDst(prev => ({ ...prev, cidr }))}
           />
+          {/* MOAVI: 실제로 오간 통신(누르면 아래 칸을 채움) · 이미 있는 흐름 · 적용하면 풀리는 것 */}
+          {connectionId && flows && (
+            <MoaviFlowAssist
+              connectionId={connectionId} flows={flows} zones={zones} values={values} editingId={flow?.id}
+              onPick={(p, port) => { setProto(p); setDport(port) }}
+            />
+          )}
           <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
             <FormControl size='small' sx={{ ...SMALL_SELECT_SX, width: 140, flexShrink: 0 }} disabled={busy}>
               <InputLabel id='flow-proto-label'>{td('proto')}</InputLabel>
