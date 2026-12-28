@@ -2008,7 +2008,7 @@ export async function runMigrationPipeline(jobId: string, config: MigrationConfi
       const convertResult = await executeSSHWithTimeout(
         prisma, config.targetConnectionId, nodeIp,
         `qemu-img convert -f raw -O ${importFormat} "${tmpFile}.vmdk" "${tmpFile}.${importFormat}" 2>&1 && echo CONVERT_OK`,
-        14400000
+        (await import("./disk-copy-timeout")).diskCopyTimeoutMs(vmConfig.disks[i].capacityBytes), // MOAVI: 1.6.1 크기에 맞춘 시간 제한
       )
       if (!convertResult.success || !convertResult.output?.includes("CONVERT_OK")) {
         await executeSSH(config.targetConnectionId, nodeIp, `rm -f "${tmpFile}.vmdk" "${tmpFile}.${importFormat}"`)

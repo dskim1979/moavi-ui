@@ -4985,6 +4985,175 @@ for lang, idx in (("ko.json", 2), ("en.json", 3)):
          '"moaviTlsPeerRejected"'),
     ])
 # ==== MOAVI-NATIONAL-6-END ====
+# ==== MOAVI-PC161 ====
+# ProxCenter 1.6.1 의 이관 수정 중 1.1 에도 넣는 것 (사용자 결정 2026-12-28 "1.1 은 4건만")
+#  ① 여러 소켓 VM 의 vCPU: Proxmox 는 cores×sockets 라 cores 에 소켓당 코어 수 (전체 vCPU 를 넣으면 소켓 수만큼 곱해짐)
+n6("src/lib/migration/v2v-pipeline.ts", [
+    ("        const realCpu = sourceVmwareConfig.numCPU || vmConfig.cores\n",
+     "        const realCpu = sourceVmwareConfig.numCoresPerSocket || sourceVmwareConfig.numCPU || vmConfig.cores // MOAVI: 1.6.1 소켓당 코어 수 (cores×sockets = 원본 vCPU)\n"),
+])
+#  ② 디스크 복사·virt-v2v 시간 제한을 디스크 크기에 맞춤 (최소 4·8시간, 20 MB/s 로 다 쓸 시간까지) — lib/migration/disk-copy-timeout.ts (overlay)
+n6("src/lib/migration/pipeline.ts", [
+    ("        `qemu-img convert -f raw -O ${importFormat} \"${tmpFile}.vmdk\" \"${tmpFile}.${importFormat}\" 2>&1 && echo CONVERT_OK`,\n        14400000\n",
+     "        `qemu-img convert -f raw -O ${importFormat} \"${tmpFile}.vmdk\" \"${tmpFile}.${importFormat}\" 2>&1 && echo CONVERT_OK`,\n"
+     "        (await import(\"./disk-copy-timeout\")).diskCopyTimeoutMs(vmConfig.disks[i].capacityBytes), // MOAVI: 1.6.1 크기에 맞춘 시간 제한\n"),
+])
+n6("src/lib/migration/xcpng-pipeline.ts", [
+    ("        `qemu-img convert -f vpc -O raw ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(devicePath)} 2>&1 && echo CONVERT_OK`,\n        14400000\n",
+     "        `qemu-img convert -f vpc -O raw ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(devicePath)} 2>&1 && echo CONVERT_OK`,\n"
+     "        (await import(\"./disk-copy-timeout\")).diskCopyTimeoutMs(vmConfig.disks[i].sizeBytes), // MOAVI: 1.6.1 크기에 맞춘 시간 제한 (블록 장치)\n"),
+    ("        `qemu-img convert -f vpc -O ${importFormat} ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(`${tmpFile}.${importFormat}`)} 2>&1 && echo CONVERT_OK`,\n        14400000\n",
+     "        `qemu-img convert -f vpc -O ${importFormat} ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(`${tmpFile}.${importFormat}`)} 2>&1 && echo CONVERT_OK`,\n"
+     "        (await import(\"./disk-copy-timeout\")).diskCopyTimeoutMs(vmConfig.disks[i].sizeBytes), // MOAVI: 1.6.1 크기에 맞춘 시간 제한 (파일)\n"),
+])
+n6("src/lib/migration/v2v-pipeline.ts", [
+    ("  const globalTimeoutMs = Number.parseInt(process.env.V2V_GLOBAL_TIMEOUT_MS || \"\", 10) || 8 * 60 * 60 * 1000\n",
+     "  // MOAVI: 1.6.1 virt-v2v 전체 시간 제한도 VM 크기에 맞춤 (NFC 내려받기가 작업에 적어 둔 총 용량, 모르면 8시간)\n"
+     "  const jobBytes = Number((await getPrismaForJob(jobId).migrationJob.findUnique({ where: { id: jobId }, select: { totalBytes: true } }).catch(() => null))?.totalBytes ?? 0)\n"
+     "  const globalTimeoutMs = Number.parseInt(process.env.V2V_GLOBAL_TIMEOUT_MS || \"\", 10) || (await import(\"./disk-copy-timeout\")).conversionTimeoutMs(jobBytes)\n"),
+    ("        const FOUR_HOURS_MS = 14_400_000\n",
+     "        const FOUR_HOURS_MS = (await import(\"./disk-copy-timeout\")).diskCopyTimeoutMs(sizeBytes) // MOAVI: 1.6.1 크기에 맞춘 시간 제한 (이름만 옛것)\n"),
+])
+#  ③ 웜 이관: 원본을 끄기 전에 대상 노드 임시 공간 확인 — lib/migration/warm/conversion-space.ts·cutover-space.ts (overlay)
+#     PVE 9 의 /tmp 는 메모리라, 원본을 끈 뒤 변환이 공간 부족으로 멈추면 VirtIO 드라이버·Windows 고정 IP 를 잃음.
+#     작업 폴더는 디스크(/var/tmp)로, 모자라면 원본은 켠 채 복제를 이어 감 (복제 보호·DR 은 제외)
+n6("src/lib/migration/warm/job-control.ts", [
+    ("export function requestWarmCutover(jobId: string) { cutoverRequests.add(jobId) }\n",
+     "export function requestWarmCutover(jobId: string) { cutoverRequests.add(jobId) }\n"
+     "/** MOAVI: 1.6.1 공간이 모자라 시작하지 않은 전환 요청을 거둠 (기록의 신호도 지워 감시가 다시 켜지 않게) */\n"
+     "export async function withdrawWarmCutover(jobId: string, prisma: any) { cutoverRequests.delete(jobId); await prisma.migrationJob.updateMany({ where: { id: jobId }, data: { cutoverRequestedAt: null } }).catch(() => {}) }\n"),
+])
+n6("src/lib/migration/warm/guest-conversion.ts", [
+    ("export function conversionDir(jobId: string): string {\n  return `/tmp/",
+     "export function conversionDir(jobId: string): string {\n  // MOAVI: 1.6.1 디스크(/var/tmp)에 — PVE 9 의 /tmp 는 메모리라 오버레이가 차면 원본을 끈 뒤 변환이 멈춤\n  return `/var/tmp/"),
+    ("    if (unsupported) return { converted: false, reason: unsupportedWindowsReason(unsupported, virtV2v.version) }\n    viaNbd = canKeepTrimsOut(pf.output || \"\")\n",
+     "    if (unsupported) return { converted: false, reason: unsupportedWindowsReason(unsupported, virtV2v.version) }\n"
+     "    { // MOAVI: 1.6.1 전환 직전에 확인했어도 그 사이 찼을 수 있음 — 반쯤 하다 멈출 일은 시작하지 않음\n"
+     "      const cs = await import(\"./conversion-space\")\n"
+     "      const space = await cs.probeConversionSpace(a.connectionId, a.nodeIp, { overlays: !mode.overlayPaths })\n"
+     "      if (space && !space.ok) return { converted: false, reason: cs.describeSpaceShortage(space) }\n"
+     "    }\n"
+     "    viaNbd = canKeepTrimsOut(pf.output || \"\")\n"),
+])
+n6("src/lib/migration/warm/warm-pipeline.ts", [
+    ("      return typeof latest.convertGuest === \"boolean\" ? latest.convertGuest : config.convertGuest !== false\n    }\n",
+     "      return typeof latest.convertGuest === \"boolean\" ? latest.convertGuest : config.convertGuest !== false\n    }\n"
+     "    // MOAVI: 1.6.1 원본을 끄기 전 대상 노드 임시 공간 확인 (lib/migration/warm/cutover-space)\n"
+     "    const cutoverSpace = (await import(\"./cutover-space\")).createCutoverSpaceGate({\n"
+     "      jobId, connectionId: config.targetConnectionId, nodeIp, wantsConversion,\n"
+     "      syncIntervalSec: config.syncIntervalSec, sourceConnectionId: config.sourceConnectionId,\n"
+     "    })\n"),
+    ("    if (useCbt) {\n      let throughput: number\n",
+     "    if (useCbt) {\n      if (!replica && !resume) await cutoverSpace.warnBeforeCopy() // MOAVI: 1.6.1 복사 시작 때 미리 경고\n      let throughput: number\n"),
+    ("      while (!operatorCutover) {\n",
+     "      for (;;) { // MOAVI: 1.6.1 전환 전 공간 확인에서 막히면 복제 패스로 돌아감\n      while (!operatorCutover) {\n"),
+    ("        pass++\n      }\n\n      // MOAVI: 복제의",
+     "        pass++\n      }\n"
+     "      // MOAVI: 1.6.1 원본을 끄기 전 마지막 확인 — 모자라면 원본은 켠 채 복제를 이어 감 (복제 보호·DR 은 그대로)\n"
+     "      if (replica || await cutoverSpace.mayCutOver(operatorCutover ? \"operator\" : \"engine\")) break\n"
+     "      operatorCutover = false\n"
+     "      pass++\n"
+     "      }\n\n      // MOAVI: 복제의"),
+    ("      staticIps = await readWindowsStaticIps()\n      await cleanShutdownAndConfirm(jobId, powerOffOps,\n        \"Checksum fallback",
+     "      { // MOAVI: 1.6.1 이 경로는 원본을 먼저 끄므로, 노드 공간이 모자라면 여기서 끝냄 (아직 복사 전)\n"
+     "        const short = replica ? null : await cutoverSpace.shortage()\n"
+     "        if (short) throw new Error(`${short}. The source VM was not stopped: free up space there and start the migration again, or migrate without the guest conversion`)\n"
+     "      }\n"
+     "      staticIps = await readWindowsStaticIps()\n      await cleanShutdownAndConfirm(jobId, powerOffOps,\n        \"Checksum fallback"),
+])
+#  ④ IP 관리(vDC IPAM): 사용자가 준 고정 IP 를 그대로 예약 — 예전엔 Proxmox 에는 그 IP, IPAM 에는 첫 빈 주소가 적혀
+#     실제 쓰는 IP 가 비어 있는 것으로 남아 다음 VM 에 다시 배정됨 (IP 충돌). 쓸 수 없는 주소면 만들기 전에 거절
+n6("src/lib/vdc/ipam.ts", [
+    ("    throw new IpamHintUnavailableError(hint)\n  }\n  return insertAllocation(input, hint, hintInt)\n}\n",
+     "    throw new IpamHintUnavailableError(hint)\n  }\n"
+     "  try { // MOAVI: 1.6.1 다른 MAC 이 이미 가진 주소는 원시 UNIQUE 오류 대신 hint 오류로\n"
+     "    return await insertAllocation(input, hint, hintInt)\n"
+     "  } catch (err: any) {\n    if (err?.code === 'P2002') throw new IpamHintUnavailableError(hint)\n    throw err\n  }\n}\n"),
+])
+n6("src/app/api/v1/templates/deploy/route.ts", [
+    ("import { allocateIp, allocateIpTracked, releaseIp, IpamExhaustedError } from \"@/lib/vdc/ipam\"\n",
+     "import { allocateIp, allocateIpTracked, releaseIp, IpamExhaustedError, IpamHintUnavailableError } from \"@/lib/vdc/ipam\" // MOAVI: 1.6.1 고정 IP 예약\n"),
+    ("        const subnet = await resolveSubnetForBridge(body.connectionId, hw.networkBridge)\n        if (subnet) {\n",
+     "        const subnet = await resolveSubnetForBridge(body.connectionId, hw.networkBridge)\n        if (subnet) {\n"
+     "          // MOAVI: 1.6.1 cloud-init 으로 준 고정 IP 가 손님이 실제로 쓰는 주소 — 첫 빈 주소가 아니라 그것을 예약\n"
+     "          const callerIpconfig0 = (body.cloudInit?.ipconfig0 || '').trim()\n"
+     "          const callerStaticIp = callerIpconfig0 && callerIpconfig0 !== 'ip=dhcp'\n"
+     "            ? (await import(\"@/lib/vdc/ipamScan\")).parseIpconfigLine(callerIpconfig0).ip\n"
+     "            : null\n"),
+    ("              hostname: body.vmName || `vm-${body.vmid}`,\n              externalIps,\n            })\n",
+     "              hostname: body.vmName || `vm-${body.vmid}`,\n              externalIps,\n"
+     "              ...(callerStaticIp ? { hint: callerStaticIp } : {}), // MOAVI: 1.6.1\n            })\n"),
+    ("            const msg = err instanceof IpamExhaustedError\n              ? `Subnet ${subnet.cidr} is full — no free IP available`\n              : `IPAM allocation failed: ${err?.message ?? String(err)}`\n",
+     "            let msg = `IPAM allocation failed: ${err?.message ?? String(err)}`\n"
+     "            if (err instanceof IpamExhaustedError) msg = `Subnet ${subnet.cidr} is full — no free IP available`\n"
+     "            if (err instanceof IpamHintUnavailableError) { // MOAVI: 1.6.1\n"
+     "              msg = `IP ${err.hint} passed in cloud-init ipconfig0 cannot be reserved in subnet ${subnet.cidr}: outside the subnet, the gateway, or already in use`\n"
+     "            }\n"),
+])
+n6("src/app/api/v1/connections/[id]/guests/[type]/[node]/route.ts", [
+    ("import { allocateIpTracked, releaseIp, IpamExhaustedError } from \"@/lib/vdc/ipam\"\n",
+     "import { allocateIpTracked, releaseIp, IpamExhaustedError, IpamHintUnavailableError } from \"@/lib/vdc/ipam\" // MOAVI: 1.6.1 고정 IP 예약\n"
+     "import { parseIpconfigLine, scanUsedIpsForSubnet, scannedToIntSet } from \"@/lib/vdc/ipamScan\"\n"),
+    ("        if (typeof body[ipconfigKey] === 'string' && body[ipconfigKey].trim()) {\n          // User-provided ipconfigN — respect their choice (manual IP, dhcp, …).\n          continue\n        }\n",
+     "        // MOAVI: 1.6.1 사용자가 준 ipconfigN 은 그대로 두되, 그 고정 IPv4 는 IPAM 에도 예약 (DHCP·주소 없음은 예약 안 함)\n"
+     "        const callerIpconfig = typeof body[ipconfigKey] === 'string' ? body[ipconfigKey].trim() : ''\n"
+     "        const callerStaticIp = callerIpconfig ? parseIpconfigLine(callerIpconfig).ip : null\n"
+     "        if (callerIpconfig && !callerStaticIp) continue\n"),
+    ("          const vmidNum = body.vmid != null ? Number(body.vmid) : null\n          const { allocation: allocated, created } = await allocateIpTracked({\n",
+     "          const vmidNum = body.vmid != null ? Number(body.vmid) : null\n"
+     "          // MOAVI: 1.6.1 vDC 풀의 손님이 IPAM 기록 없이 쓰는 주소(밖에서 만든·복원한 VM)는 다시 주지 않음 — 템플릿 배포와 같은 검사\n"
+     "          const externalIps = scannedToIntSet(await scanUsedIpsForSubnet({ conn, vdcPoolName: subnet.pvePoolName, vnetPveName: subnet.pveName, subnetId: subnet.subnetId, connectionId: id }))\n"
+     "          const { allocation: allocated, created } = await allocateIpTracked({\n"),
+    ("            hostname: body.name || `vm-${body.vmid}`,\n          })\n          const cidrInfo = parseCidr(subnet.cidr)\n          const prefix = cidrInfo?.prefix\n          const ipconfig = [\n            `ip=${allocated.ip}${prefix !== undefined ? `/${prefix}` : ''}`,\n            `gw=${subnet.gateway}`,\n          ].join(',')\n          body[ipconfigKey] = ipconfig\n",
+     "            hostname: body.name || `vm-${body.vmid}`,\n"
+     "            externalIps,\n            ...(callerStaticIp ? { hint: callerStaticIp } : {}), // MOAVI: 1.6.1 사용자 고정 IP 그대로 예약\n          })\n"
+     "          if (!callerStaticIp) {\n"
+     "            const cidrInfo = parseCidr(subnet.cidr)\n            const prefix = cidrInfo?.prefix\n"
+     "            body[ipconfigKey] = [\n              `ip=${allocated.ip}${prefix !== undefined ? `/${prefix}` : ''}`,\n              `gw=${subnet.gateway}`,\n            ].join(',')\n"
+     "          }\n"),
+    ("          const msg = e instanceof IpamExhaustedError\n            ? `Subnet ${subnet.cidr} is full — no free IP available`\n            : `IPAM allocation failed: ${e?.message ?? String(e)}`\n          return NextResponse.json({ error: msg }, { status: 500 })\n",
+     "          if (e instanceof IpamHintUnavailableError) { // MOAVI: 1.6.1 쓸 수 없는 고정 IP 는 만들기 전에 409\n"
+     "            return NextResponse.json({ error: `IP ${e.hint} of ${ipconfigKey} cannot be reserved in subnet ${subnet.cidr}: outside the subnet, the gateway, or already in use` }, { status: 409 })\n"
+     "          }\n"
+     "          const msg = e instanceof IpamExhaustedError\n            ? `Subnet ${subnet.cidr} is full — no free IP available`\n            : `IPAM allocation failed: ${e?.message ?? String(e)}`\n          return NextResponse.json({ error: msg }, { status: 500 })\n"),
+])
+#  ⑤ 로그인 잠금 기본 켜짐 (5회·15분, 사용자 결정 2026-12-28) — lib/moavi/auth/lockoutDefault.ts (overlay)
+n6("src/lib/auth/loginLockout.ts", [
+    ("export async function getLockoutPolicy(): Promise<LockoutPolicy | null> {\n  try {\n",
+     "export async function getLockoutPolicy(): Promise<LockoutPolicy | null> {\n  try {\n"
+     "    const lockoutDefault = await import(\"@/lib/moavi/auth/lockoutDefault\") // MOAVI: 1.6.1 잠금 기본 켜짐 (기존 설치는 한 번만 0 → 5)\n"
+     "    await lockoutDefault.ensureLockoutDefault()\n"),
+    ("    const maxAttempts = Number(row?.loginMaxFailedAttempts) > 0 ? Number(row?.loginMaxFailedAttempts) : 0\n",
+     "    const maxAttempts = !row ? lockoutDefault.DEFAULT_LOGIN_MAX_FAILED_ATTEMPTS : Number(row?.loginMaxFailedAttempts) > 0 ? Number(row?.loginMaxFailedAttempts) : 0 // MOAVI: 1.6.1 정책 행이 없으면(새 설치) 5회\n"),
+    ("    const minutes = Number(row?.loginLockoutDurationMinutes)\n",
+     "    const minutes = !row ? lockoutDefault.DEFAULT_LOGIN_LOCKOUT_MINUTES : Number(row?.loginLockoutDurationMinutes) // MOAVI: 1.6.1 새 설치 15분\n"),
+])
+#  ⑥ 이미지·ISO 를 노드로 내려받을 때 서버 인증서 확인 (사용자 결정 2026-12-28 "기본으로") — 예전엔 확인을 꺼서
+#     노드와 이미지 서버 사이에 끼어들면 root 로 부팅되는 VM 디스크를 바꿔 넣을 수 있었음
+n6("src/app/api/v1/templates/deploy/route.ts", [
+    ("              storage: downloadStorage,\n              \"verify-certificates\": \"0\",\n",
+     "              storage: downloadStorage,\n              \"verify-certificates\": \"1\", // MOAVI: 1.6.1 이미지 서버 인증서 확인\n"),
+    ("        storage: isoStorage,\n        \"verify-certificates\": \"0\",\n",
+     "        storage: isoStorage,\n        \"verify-certificates\": \"1\", // MOAVI: 1.6.1 ISO 서버 인증서 확인\n"),
+])
+n6("src/app/api/v1/connections/[id]/nodes/[node]/storage/[storage]/download-url/route.ts", [
+    ("      storage,\n      \"verify-certificates\": \"0\",\n",
+     "      storage,\n      \"verify-certificates\": \"1\", // MOAVI: 1.6.1 주소로 내려받기도 서버 인증서 확인\n"),
+])
+#  ③ 시험도 변환 폴더 /var/tmp 를 따라감
+for _t in ("src/lib/migration/warm/guest-conversion.test.ts", "src/lib/migration/warm/warm-pipeline.disks.test.ts",
+           "src/lib/migration/warm/xcpng-warm-pipeline.integration.test.ts"):
+    sub_file(FE / _t, r"(?<!/var)/tmp/moavi-convert", "/var/tmp/moavi-convert")
+#  ④ 배포 시험의 ipamScan 가짜 모듈에 parseIpconfigLine (진짜) 추가 — upstream 1.6.1 시험과 같게
+n6("src/app/api/v1/templates/deploy/route.test.ts", [
+    ("vi.mock('@/lib/vdc/ipam', () => ({ allocateIp: vi.fn(), allocateIpTracked: vi.fn(), releaseIp: vi.fn(), IpamExhaustedError: class extends Error {} }))\n",
+     "vi.mock('@/lib/vdc/ipam', () => ({ allocateIp: vi.fn(), allocateIpTracked: vi.fn(), releaseIp: vi.fn(), IpamExhaustedError: class extends Error {}, IpamHintUnavailableError: class extends Error { hint = '' } })) // MOAVI: 1.6.1\n"),
+    ("vi.mock('@/lib/vdc/ipamScan', () => ({ scanUsedIpsForSubnet: vi.fn(), scannedToIntSet: vi.fn(() => new Set()) }))\n",
+     "vi.mock('@/lib/vdc/ipamScan', async (io) => ({ // MOAVI: 1.6.1 고정 IP 예약은 진짜 parseIpconfigLine\n"
+     "  parseIpconfigLine: (await io<typeof import('@/lib/vdc/ipamScan')>()).parseIpconfigLine,\n"
+     "  scanUsedIpsForSubnet: vi.fn(), scannedToIntSet: vi.fn(() => new Set()),\n}))\n"),
+])
+# ==== MOAVI-PC161-END ====
 
 # ==== MOAVI-STANDALONE-MIGRATE ====
 # 단독 서버의 VM·컨테이너도 트리 오른쪽 클릭 메뉴에 마이그레이션 (upstream 은 클러스터만). 창은 크로스 마이그레이션으로 바로 열림 — 상세 화면 단추와 같게

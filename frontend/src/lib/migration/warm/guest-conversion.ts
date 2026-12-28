@@ -62,7 +62,8 @@ export type LogLevel = "info" | "success" | "warn" | "error"
 
 /** Working directory of a job's conversion on the node (overlays, domain XML, log). */
 export function conversionDir(jobId: string): string {
-  return `/tmp/moavi-convert-${jobId.replaceAll(/[^A-Za-z0-9_-]/g, "")}`
+  // MOAVI: 1.6.1 디스크(/var/tmp)에 — PVE 9 의 /tmp 는 메모리라 오버레이가 차면 원본을 끈 뒤 변환이 멈춤
+  return `/var/tmp/moavi-convert-${jobId.replaceAll(/[^A-Za-z0-9_-]/g, "")}`
 }
 
 function xmlEscape(value: string): string {
@@ -571,6 +572,11 @@ async function runGuestConversion(a: GuestConversionInput, mode: ConversionMode)
     const virtV2v = virtV2vSupportOf(pf.output || "")
     const unsupported = a.isWindows ? windowsUnsupportedByVirtV2v(a.guestOs, virtV2v) : null
     if (unsupported) return { converted: false, reason: unsupportedWindowsReason(unsupported, virtV2v.version) }
+    { // MOAVI: 1.6.1 전환 직전에 확인했어도 그 사이 찼을 수 있음 — 반쯤 하다 멈출 일은 시작하지 않음
+      const cs = await import("./conversion-space")
+      const space = await cs.probeConversionSpace(a.connectionId, a.nodeIp, { overlays: !mode.overlayPaths })
+      if (space && !space.ok) return { converted: false, reason: cs.describeSpaceShortage(space) }
+    }
     viaNbd = canKeepTrimsOut(pf.output || "")
 
     const overlays = a.devices.map((_, i) => `${dir}/disk${i}.qcow2`)

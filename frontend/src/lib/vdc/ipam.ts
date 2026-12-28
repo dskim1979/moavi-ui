@@ -215,7 +215,12 @@ async function reserveHint(
   if (hintInt < low || hintInt > high || taken.has(hintInt)) {
     throw new IpamHintUnavailableError(hint)
   }
-  return insertAllocation(input, hint, hintInt)
+  try { // MOAVI: 1.6.1 다른 MAC 이 이미 가진 주소는 원시 UNIQUE 오류 대신 hint 오류로
+    return await insertAllocation(input, hint, hintInt)
+  } catch (err: any) {
+    if (err?.code === 'P2002') throw new IpamHintUnavailableError(hint)
+    throw err
+  }
 }
 
 /**

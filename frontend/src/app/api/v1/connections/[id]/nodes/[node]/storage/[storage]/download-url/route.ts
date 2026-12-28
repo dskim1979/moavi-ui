@@ -71,7 +71,7 @@ async function postHandler(
       filename: targetName,
       node,
       storage,
-      "verify-certificates": "0",
+      "verify-certificates": "1", // MOAVI: 1.6.1 주소로 내려받기도 서버 인증서 확인
     })
 
     const result = await downloadToStorage(conn, node, storage, params)

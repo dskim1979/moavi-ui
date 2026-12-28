@@ -582,7 +582,9 @@ async function runVirtV2vWithProgress(
   // stretch, v2v is stuck (most common cause: the underlying temp filesystem
   // filled up and writes are blocked). Without this, the poll loop runs
   // forever on a dead migration and ties up a worker slot in bulk flows.
-  const globalTimeoutMs = Number.parseInt(process.env.V2V_GLOBAL_TIMEOUT_MS || "", 10) || 8 * 60 * 60 * 1000
+  // MOAVI: 1.6.1 virt-v2v 전체 시간 제한도 VM 크기에 맞춤 (NFC 내려받기가 작업에 적어 둔 총 용량, 모르면 8시간)
+  const jobBytes = Number((await getPrismaForJob(jobId).migrationJob.findUnique({ where: { id: jobId }, select: { totalBytes: true } }).catch(() => null))?.totalBytes ?? 0)
+  const globalTimeoutMs = Number.parseInt(process.env.V2V_GLOBAL_TIMEOUT_MS || "", 10) || (await import("./disk-copy-timeout")).conversionTimeoutMs(jobBytes)
   const stallTimeoutMs = Number.parseInt(process.env.V2V_STALL_TIMEOUT_MS || "", 10) || 15 * 60 * 1000
   let lastActivitySignatureAt = Date.now()
   let lastActivitySignature = ""
@@ -2587,7 +2589,7 @@ export async function runV2vMigrationPipeline(
       // them in so the Proxmox VM matches the source. Without this, every vSAN
       // migration would land on PVE with wrong sizing and require manual fixup.
       if (sourceVmwareConfig) {
-        const realCpu = sourceVmwareConfig.numCPU || vmConfig.cores
+        const realCpu = sourceVmwareConfig.numCoresPerSocket || sourceVmwareConfig.numCPU || vmConfig.cores // MOAVI: 1.6.1 소켓당 코어 수 (cores×sockets = 원본 vCPU)
         const realSockets = sourceVmwareConfig.sockets || vmConfig.sockets
         const realMemMB = sourceVmwareConfig.memoryMB || vmConfig.memory
         const realFirmware: 'bios' | 'efi' = sourceVmwareConfig.firmware === "efi" ? "efi" : "bios"
@@ -2977,7 +2979,7 @@ export async function runV2vMigrationPipeline(
         // multi-GB write; we pass a 4h cap (same as the old dd path) for large
         // data disks on slow storage.
         await appendLog(jobId, `${diskTag} Importing to block device ${devicePath} (sparse-aware)...`)
-        const FOUR_HOURS_MS = 14_400_000
+        const FOUR_HOURS_MS = (await import("./disk-copy-timeout")).diskCopyTimeoutMs(sizeBytes) // MOAVI: 1.6.1 크기에 맞춘 시간 제한 (이름만 옛것)
         const importResult = await executeSSH(
           config.targetConnectionId, nodeIp,
           `qemu-img convert -n -p -S 4K -O raw ${shellEscape(diskPath)} ${shellEscape(devicePath)} 2>&1`,
