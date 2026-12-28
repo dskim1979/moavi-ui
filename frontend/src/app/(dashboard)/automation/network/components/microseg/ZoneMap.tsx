@@ -627,7 +627,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
               </Typography>
             )}
             {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}
-            {!matrix && shown === 'pulse' && <MoaviFlowPulse input={shownInput} filters={filters} onSelectZone={selectZone} onOpenObservation={zoneId => goToSubTab('observation', { zoneId })} />}
+            {!matrix && shown === 'pulse' && <MoaviFlowPulse input={shownInput} filters={filters} onSelectZone={selectZone} onSelectVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }} onOpenObservation={zoneId => goToSubTab('observation', { zoneId })} />}
             {!matrix && shown === 'iso' && (
               <MoaviZoneIso nodes={nodes as any} edges={edges as any} onSelectZone={selectZone} onSelectEdge={selectEdge} onClear={clear} selected={selection} />
             )}

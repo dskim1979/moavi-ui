@@ -16713,7 +16713,7 @@
       "unreadStateOther": "An associated cluster cannot be read: its state is not shown."
     },
     "ipFilter": {
-      "section": "IP filter",
+      "section": "Spoofing protection (IP filter)",
       "linesLabel": "IP filter of {name}",
       "nicNoAddress": "no known address",
       "state": {
@@ -16750,13 +16750,13 @@
       "unknown": "Source addresses seen that the filter would drop: {addrs}",
       "dhcp": "{nics} on DHCP: an address that changes is cut until the next address collection",
       "leaveOut": "Leave without the filter",
-      "extra": "Additional addresses",
+      "extra": "Addresses it also uses (VIP etc.)",
       "extraNone": "None",
       "extraCount": "{count, plural, one {# address} other {# addresses}}",
       "extraEdit": "Edit",
       "extraEditLabel": "Edit the additional addresses",
       "extraTitle": "Additional addresses of {name}",
-      "extraHint": "One address or range per line (IPv4, IPv6 or CIDR).",
+      "extraHint": "Addresses this VM sends from besides its own IP, e.g. the VIP of an L4 load balancer in DSR mode. One address or range per line (IPv4, IPv6 or CIDR).",
       "extraLabel": "Addresses",
       "extraInvalid": "{addr} is not an address or a range",
       "memberTip": {

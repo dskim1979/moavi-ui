@@ -60,6 +60,22 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getByTestId('pulse-rules')).toHaveTextContent('db-01')
   })
 
+  it('opens the panel of a VM clicked in its zone, and says so on the map', () => {
+    reducedMotion(false)
+    const onSelectVm = vi.fn()
+    renderWithProviders(<MoaviFlowPulse input={input()} onSelectVm={onSelectVm} />)
+    const row = screen.getByTestId('pulse-vm-qemu/101')
+    expect(row).toHaveAttribute('role', 'button')
+    fireEvent.click(row)
+    expect(onSelectVm).toHaveBeenCalledWith('qemu/101')
+  })
+
+  it('leaves the VM rows as pictures when nothing opens their panel', () => {
+    reducedMotion(false)
+    renderWithProviders(<MoaviFlowPulse input={input()} />)
+    expect(screen.getByTestId('pulse-vm-qemu/101')).toHaveAttribute('role', 'img')
+  })
+
   it('shows one verdict only when its total is clicked, all again on a second click', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={input()} />)
@@ -87,7 +103,7 @@ describe('MoaviFlowPulse', () => {
     fireEvent.mouseEnter(screen.getByTestId('pulse-link-0'))
     expect(screen.getByTestId('pulse-link-1')).toHaveStyle({ opacity: '0.1' })
     expect(screen.getByTestId('pulse-vm-qemu/101')).toHaveStyle({ opacity: '1' })
-    expect(screen.getByTestId('pulse-vm-qemu/102')).toHaveStyle({ opacity: '0.35' })
+    expect(screen.getByTestId('pulse-vm-qemu/102')).toHaveStyle({ opacity: '0.6' })
     expect(screen.getByTestId('pulse-flow-row-0')).toHaveStyle({ opacity: '1' })
     expect(screen.getByTestId('pulse-flow-row-1')).toHaveStyle({ opacity: '0.45' })
     fireEvent.mouseLeave(screen.getByTestId('pulse-link-0'))
