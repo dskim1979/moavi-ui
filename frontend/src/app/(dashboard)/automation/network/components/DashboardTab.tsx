@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Accordion, AccordionDetails, AccordionSummary, Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
 import * as firewallAPI from '@/lib/api/firewall'
@@ -25,10 +25,6 @@ import {
 import FirewallLoadAlert from './FirewallLoadAlert'
 import MoaviNetBoard from '@/components/moavi/enterprise/network/MoaviNetBoard'
 import MoaviPendingCount from '@/components/moavi/enterprise/network/MoaviPendingCount'
-import { TopServices, TrafficDistribution } from './ObservedTraffic'
-import TopConversations from './TopConversations'
-import TopTalkers from './TopTalkers'
-import TrafficByZone from './TrafficByZone'
 import TrafficTimeline from './TrafficTimeline'
 import { stepMsOf, volumeTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { useTimelineRange } from './useTimelineRange'
@@ -240,10 +236,6 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  * clusters adds up. A strip of tiles, one per cluster (`ClusterStrip`), filters every block on one of them out of what
  * was read, without another read; a conversation with a member of another cluster names its zone and its cluster.
  */
-const DETAILS_TEXT = {
-  ko: { title: '자세히 보기', sub: '영역별 트래픽 · 시간대 · 판정 분포 · 서비스 · 주요 통신' },
-  en: { title: 'Details', sub: 'traffic by zone · timeline · verdicts · services · conversations' },
-}
 
 export default function DashboardTab({
   selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
@@ -294,19 +286,8 @@ export default function DashboardTab({
   const { timeline, volume, answer, rangeLock, missing: timelineMissing, pending: timelinePending } = useTimelineFigures(
     connection, policy, posture, guests, { groupBy, verdict, addresses, range }, scope, shown,
   )
-  const { peerOf } = remote
-  const conversations = useMemo(() => topConversations(observed ?? [], undefined, peerOf), [observed, peerOf])
-  const volumeFigures = useVolumeFigures(connection, scope.readIds, shown, range, policy)
-  // A shared policy names an address after the guest of any cluster the user sees.
-  const named = useMemo(() => {
-    if (scope.shared) return remote.group.guests
-    return addresses ? zoneGuests.guests : null
-  }, [scope.shared, remote.group.guests, addresses, zoneGuests.guests])
-  const guestName = useGuestNames(named)
   const answered = microsegPhase([microsegPolicy, answer])
   const timelinePhase = answered === 'ready' && (timelinePending || (guestsPending && !isZoneGrouping(groupBy))) ? 'loading' : answered
-  // The rows wait a little for the guests of the other clusters: a pair of a member there is a row of its own.
-  const conversationsPhase = listsPhase === 'ready' && remote.waiting ? 'loading' : listsPhase
   // The clusters whose figures are missing (a read that failed): their tile says so, the others are shown.
   const groupErrors = remote.group.errors
   const missing = useMemo(() => (scope.shared
@@ -350,6 +331,7 @@ export default function DashboardTab({
           onOpenAnomaly,
           onOpenPolicy: () => openMicroseg('policy'),
           onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
+          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
         }
         return policy && connection
           ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>
@@ -372,70 +354,6 @@ export default function DashboardTab({
         </Box>
       )}
 
-      {/* MOAVI: 예전 대시보드 블록 — 접힌 "자세히 보기" 안 (기능은 그대로) */}
-      <Accordion disableGutters defaultExpanded={false} data-testid='net-details' sx={{ border: 1, borderColor: 'divider', borderRadius: '16px !important', boxShadow: 'none', '&:before': { display: 'none' }, bgcolor: 'background.paper' }}>
-        <AccordionSummary expandIcon={<i className='ri-arrow-down-s-line' />} sx={{ px: 2.5 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.92rem' }}>{DETAILS_TEXT[locale === 'en' ? 'en' : 'ko'].title}</Typography>
-          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', ml: 1.5, alignSelf: 'center' }}>{DETAILS_TEXT[locale === 'en' ? 'en' : 'ko'].sub}</Typography>
-        </AccordionSummary>
-        <AccordionDetails sx={{ px: 2.5, pb: 2.5 }}>
-      {/* 1. Observed traffic: by zone and its timeline on the left, its distribution and top services on the right */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 2.5, mb: 2.5 }}>
-        <Box sx={{ gridColumn: { xs: 'span 12', lg: 'span 7' }, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <TrafficByZone
-            phase={trafficPhase}
-            traffic={posture.traffic}
-            groupBy={groupBy}
-            onGroupBy={changeGroupBy}
-            truncated={(pending.data?.length ?? 0) >= POSTURE_SUGGESTIONS_LIMIT}
-            addresses={addresses}
-            onOpenZone={zoneId => openMicroseg('observation', { zoneId })}
-            onOpenUnknown={() => openMicroseg('observation', { source: 'unknown' })}
-            footer={<TrafficTimeline fill phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />}
-          />
-        </Box>
-        <Box sx={{ gridColumn: { xs: 'span 12', lg: 'span 5' }, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-          <TrafficDistribution
-            phase={distributionPhase}
-            distribution={posture.distribution}
-            allowedVolume={volumeFigures.allowed}
-            onOpenObserved={kind => openMicroseg('observation', { kind })}
-            onOpenUnknown={() => openMicroseg('observation', { source: 'unknown' })}
-            onOpenPolicy={() => openMicroseg('policy')}
-          />
-          <TopServices
-            phase={listsPhase}
-            rows={posture.services}
-            total={posture.servicesTotal}
-            volumeOf={volumeFigures.service}
-            onOpenAll={() => openMicroseg('observation')}
-            onOpenService={(service, kind) => openMicroseg('observation', { service, kind })}
-            onOpenPolicy={() => openMicroseg('policy')}
-          />
-        </Box>
-      </Box>
-
-      {/* 2. Who talks to whom, down to the bottom of the page */}
-      <Box sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <TopConversations
-          phase={conversationsPhase}
-          rows={conversations.rows}
-          total={conversations.total}
-          zones={policy?.zones ?? NO_ZONES}
-          guestName={guestName}
-          peerCluster={remote.shared ? remote.peerCluster : undefined}
-          volumeOf={volumeFigures.conversation}
-          onOpen={focus => openMicroseg('observation', focus)}
-          onOpenAll={() => openMicroseg('observation')}
-        />
-      </Box>
-
-      {/* 3. The guests that sent and received the most, when sFlow measures the clusters */}
-      <Box sx={{ mt: 2.5 }}>
-        <TopTalkers readIds={scope.readIds} shown={shown} enabled={volumeFigures.covered} guests={guests} />
-      </Box>
-        </AccordionDetails>
-      </Accordion>
     </Box>
   )
 }

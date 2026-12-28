@@ -25,7 +25,8 @@ describe('MoaviNetBoard', () => {
     const onOpenObservation = vi.fn(), onOpenAnomaly = vi.fn(), onOpenPolicy = vi.fn()
     renderWithProviders(<MoaviNetBoard connectionId='c' zones={[zone('web'), zone('db')]} flows={[]} suggestions={[seen('a', '22', 30), seen('b', '80', 5)]}
       coverage={{ enabled: 25, total: 73 }} pendingChanges={2} canWrite onResolve={onResolve}
-      onOpenObservation={onOpenObservation} onOpenAnomaly={onOpenAnomaly} onOpenPolicy={onOpenPolicy} />)
+      onOpenObservation={onOpenObservation} onOpenAnomaly={onOpenAnomaly} onOpenPolicy={onOpenPolicy} timeline={<div data-testid='the-timeline' />} />)
+    expect(screen.getByTestId('board-time')).toContainElement(screen.getByTestId('the-timeline'))
     expect(screen.getByTestId('board-rank-pairs')).toHaveTextContent('web → db · SSH 22')
     expect(screen.getByTestId('board-rank-services')).toHaveTextContent('HTTP 80')
     expect(screen.getByTestId('board-vms')).toHaveTextContent('25')
@@ -45,5 +46,6 @@ describe('MoaviNetBoard', () => {
     renderWithProviders(<MoaviNetBoard zones={[zone('web'), zone('db')]} flows={[]} suggestions={[seen('a', '22', 30)]} coverage={null} pendingChanges={null}
       onResolve={vi.fn()} onOpenObservation={() => {}} onOpenPolicy={() => {}} />)
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
+    expect(screen.queryByTestId('board-time')).toBeNull()
   })
 })

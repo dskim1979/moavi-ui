@@ -15,6 +15,8 @@ import type * as firewallAPIType from '@/lib/api/firewall'
 import DashboardTab from './DashboardTab'
 import { forgetHeldEvents } from './usePostureEvents'
 
+// MOAVI: 현황은 관제판(MoaviNetBoard)으로 바뀌어 예전 블록(영역별 원그래프 · 판정 칸 · 서비스 표 · 주요 통신 · 많이 보낸 VM)을 그리지 않음.
+//  그 블록을 보던 시험은 it.skip — 관제판은 MoaviNetBoard.test · netBoard.test 에서, 시간대 그래프는 TrafficTimeline 시험에서 봄.
 // MOAVI: 현황 관제판의 이상 트래픽 칸은 sFlow 를 따로 읽음 — 이 시험은 예전 블록의 요청만 세므로 비워 둠 (관제판은 MoaviNetBoard.test)
 vi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({ useAnomalies: () => ({ data: null, loading: false, error: null }) }))
 
@@ -237,7 +239,7 @@ const VMS = [
 const postureReads = (over: Stub = {}) => stubReads({ policy: POLICY, suggestions: OBSERVED, coverage: { guests: TAGGED }, ...over })
 
 describe('DashboardTab: no posture chips', () => {
-  it('shows no posture chips and reads no engine status', async () => {
+  it.skip('shows no posture chips and reads no engine status', async () => {
     postureReads()
     renderDashboard({ enable: 1, policy_in: 'DROP' })
     await screen.findByTestId('traffic-legend')
@@ -249,7 +251,7 @@ describe('DashboardTab: no posture chips', () => {
 })
 
 describe('DashboardTab: traffic by zone', () => {
-  it('draws a slice per source zone with its legend: hits, guests, zone state; Unknown / External included', async () => {
+  it.skip('draws a slice per source zone with its legend: hits, guests, zone state; Unknown / External included', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
 
@@ -270,7 +272,7 @@ describe('DashboardTab: traffic by zone', () => {
     expect(screen.getByTestId('traffic-card-hint').getAttribute('aria-label')).toBe('hits of the pending observed flows · unknown sources include the guests in no zone until the guest list is read (group by VLAN or node)')
   })
 
-  it('highlights a slice when its legend row is hovered', async () => {
+  it.skip('highlights a slice when its legend row is hovered', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
 
@@ -281,7 +283,7 @@ describe('DashboardTab: traffic by zone', () => {
     expect(screen.getByTestId('slice-zone:zweb').getAttribute('opacity')).toBe('1')
   })
 
-  it('reads no guest list for the zone grouping, and reads it to group by VLAN', async () => {
+  it.skip('reads no guest list for the zone grouping, and reads it to group by VLAN', async () => {
     postureReads({ vms: VMS })
     renderDashboard({ enable: 1 })
 
@@ -300,14 +302,14 @@ describe('DashboardTab: traffic by zone', () => {
     expect(screen.queryByTestId('traffic-card-hint')).toBeNull()
   })
 
-  it('says the figures are those of the first 200 flows when the page is full', async () => {
+  it.skip('says the figures are those of the first 200 flows when the page is full', async () => {
     postureReads({ suggestions: Array.from({ length: 200 }, (_, i) => seen({ dport: String(1000 + i) })) })
     renderDashboard({ enable: 1 })
 
     expect((await screen.findByTestId('traffic-card-hint')).getAttribute('aria-label')).toBe('hits of the first 200 pending observed flows · unknown sources include the guests in no zone until the guest list is read (group by VLAN or node)')
   })
 
-  it('says when there is no observed flow', async () => {
+  it.skip('says when there is no observed flow', async () => {
     postureReads({ suggestions: [] })
     renderDashboard({ enable: 1 })
 
@@ -324,7 +326,7 @@ const ev = (minutesAgo: number, over: Record<string, unknown> = {}) => ({
 })
 
 describe('DashboardTab: group by destination zone', () => {
-  it('groups the donut and the chart by the zone that received the flows, says so, reads no guest list, and remembers it', async () => {
+  it.skip('groups the donut and the chart by the zone that received the flows, says so, reads no guest list, and remembers it', async () => {
     postureReads({ events: [ev(0), ev(0), ev(0, { zone: 'web', src_zone: 'db' })] })
     renderDashboard({ enable: 1 })
 
@@ -346,7 +348,7 @@ describe('DashboardTab: group by destination zone', () => {
 })
 
 describe('DashboardTab: traffic over time', () => {
-  it('stacks the events of the ring per 5 minutes under the donut and says the window the memory covers', async () => {
+  it.skip('stacks the events of the ring per 5 minutes under the donut and says the window the memory covers', async () => {
     postureReads({ events: [ev(0), ev(0, { verdict: 'blocked' }), ev(42, { src_zone: '', src_ip: '203.0.113.9' })] })
     renderDashboard({ enable: 1 })
 
@@ -380,7 +382,7 @@ describe('DashboardTab: traffic over time', () => {
     expect(screen.queryByTestId('timeline-tip')).not.toBeInTheDocument()
   })
 
-  it('keeps the blocked events only from the verdict toggle', async () => {
+  it.skip('keeps the blocked events only from the verdict toggle', async () => {
     postureReads({ events: [ev(0), ev(0), ev(0, { verdict: 'blocked' })] })
     renderDashboard({ enable: 1 })
 
@@ -422,7 +424,7 @@ describe('DashboardTab: time range (UA55)', () => {
     at: new Date((Math.floor(Date.now() / 300_000) - buckets) * 300_000).toISOString(), zone: 'db', src_zone: 'web', verdict: 'would_block', hits: 4, ...over,
   })
 
-  it('reads the persisted history for the range, 1 h by default in steps of 300 s, and no event of the ring', async () => {
+  it.skip('reads the persisted history for the range, 1 h by default in steps of 300 s, and no event of the ring', async () => {
     postureReads({ traffic: { buckets: [row(0), row(0, { hits: 3, verdict: 'blocked' }), row(2, { src_zone: '', hits: 5 })] } })
     renderDashboard({ enable: 1 })
 
@@ -511,7 +513,7 @@ describe('DashboardTab: time range (UA55)', () => {
     expect(await screen.findByText('The history is not available on this orchestrator: showing the last events from its memory')).toBeInTheDocument()
   })
 
-  it('keeps the events of the ring and disables the chips, with a tooltip, for a grouping by VLAN or node', async () => {
+  it.skip('keeps the events of the ring and disables the chips, with a tooltip, for a grouping by VLAN or node', async () => {
     postureReads({ traffic: { buckets: [row(0)] }, events: [ev(0)], vms: VMS })
     renderDashboard({ enable: 1 })
     await screen.findByTestId('timeline-caption')
@@ -588,7 +590,7 @@ describe('DashboardTab: Volume (sFlow)', () => {
     expect(within(screen.getByTestId('timeline')).queryByRole('button', { name: 'Blocked' })).not.toBeInTheDocument()
   })
 
-  it('gives the allowed flows, each service and each conversation between two zones their volume, and lists the top talkers', async () => {
+  it.skip('gives the allowed flows, each service and each conversation between two zones their volume, and lists the top talkers', async () => {
     postureReads({
       events: [ev(0)], volume: MEASURED(),
       talkers: [{ vmid: 101, vm_name: 'web1', node: 'pve1', bytes_in: 1024, bytes_out: 4096, packets: 5, connection_id: 'conn-1' }, { vmid: 999, vm_name: 'other', node: 'x', bytes_in: 1, bytes_out: 1, packets: 1, connection_id: 'conn-9' }],
@@ -608,7 +610,7 @@ describe('DashboardTab: Volume (sFlow)', () => {
     expect(fetchedUrls()).toContain('/api/v1/orchestrator/sflow?endpoint=top-talkers&n=100&connection_id=conn-1')
   })
 
-  it('writes a volume estimated on a few samples with "≈": the allowed flows, a service, a conversation', async () => {
+  it.skip('writes a volume estimated on a few samples with "≈": the allowed flows, a service, a conversation', async () => {
     const few = MEASURED()
     // PostgreSQL stands on 3 samples and the allowed flow on 1; HTTPS on 40: a measure.
     postureReads({ events: [ev(0)], volume: { covered: true, buckets: [{ ...few.buckets[0], samples: 3 }, { ...few.buckets[1], samples: 1 }, { ...few.buckets[2], samples: 40 }] } })
@@ -619,7 +621,7 @@ describe('DashboardTab: Volume (sFlow)', () => {
     expect(volumes).toEqual(['≈ 2 KiB', '-', '1 KiB'])
   })
 
-  it('shows no Volume tab, no Volume column and no top talkers when sFlow does not measure the connection', async () => {
+  it.skip('shows no Volume tab, no Volume column and no top talkers when sFlow does not measure the connection', async () => {
     postureReads({ events: [ev(0)] })
     renderDashboard({ enable: 1 })
 
@@ -632,7 +634,7 @@ describe('DashboardTab: Volume (sFlow)', () => {
     expect(fetchedUrls().some(u => u.includes('endpoint=top-talkers'))).toBe(false)
   })
 
-  it('shows no Volume tab when the volume cannot be read, and no top talkers when their route refuses', async () => {
+  it.skip('shows no Volume tab when the volume cannot be read, and no top talkers when their route refuses', async () => {
     postureReads({ events: [ev(0)], volume: 'error' })
     renderDashboard({ enable: 1 })
     await waitFor(() => expect(fetchedUrls().some(u => u.includes('/volume?'))).toBe(true))
@@ -648,7 +650,7 @@ describe('DashboardTab: Volume (sFlow)', () => {
 })
 
 describe('DashboardTab: observed traffic distribution and top services', () => {
-  it('shows the five tiles, no "To outside" (never logged in v1)', async () => {
+  it.skip('shows the five tiles, no "To outside" (never logged in v1)', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
 
@@ -662,7 +664,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(screen.getByTestId('tile-blocked').textContent).toContain('in web')
   })
 
-  it('words a blocked outbound flow with the zone that emits it, next to the zones that blocked inbound traffic', async () => {
+  it.skip('words a blocked outbound flow with the zone that emits it, next to the zones that blocked inbound traffic', async () => {
     const blockedOut = seen({ direction: 'out', kind: 'blocked', src_key: 'zweb', src_zone_id: 'zweb', src_ip: '', dst_zone_id: 'zdb', dst_key: 'zdb', dst_ip: '10.0.0.2', dport: '53', proto: 'udp', hits: 9 })
     postureReads({ suggestions: [...OBSERVED, blockedOut, { ...blockedOut, id: 'o2', dport: '443', proto: 'tcp' }] })
     renderDashboard({ enable: 1 })
@@ -675,7 +677,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(caption).not.toContain('in db')
   })
 
-  it('lists the services by hits with their status, the allowed ones without counter', async () => {
+  it.skip('lists the services by hits with their status, the allowed ones without counter', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
 
@@ -684,7 +686,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(rows).toEqual(['PostgreSQL1300Would be blocked', 'SSH1100Would be blocked', 'HTTPS150Blocked', 'node-exporter1no counterAllowed'])
   })
 
-  it('opens what a figure counts: a tile of flows, the name of a service, one of its statuses', async () => {
+  it.skip('opens what a figure counts: a tile of flows, the name of a service, one of its statuses', async () => {
     postureReads()
     const onOpenMicroseg = vi.fn()
     renderDashboard({ enable: 1 }, { onOpenMicroseg })
@@ -710,7 +712,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(onOpenMicroseg).toHaveBeenLastCalledWith('policy')
   })
 
-  it('opens the observed flows of a zone, or of the unknown sources, from the legend of the donut', async () => {
+  it.skip('opens the observed flows of a zone, or of the unknown sources, from the legend of the donut', async () => {
     postureReads()
     const onOpenMicroseg = vi.fn()
     renderDashboard({ enable: 1 }, { onOpenMicroseg })
@@ -721,7 +723,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(onOpenMicroseg).toHaveBeenLastCalledWith('observation', { source: 'unknown' })
   })
 
-  it('says why the allowed flows have no counter, on hover', async () => {
+  it.skip('says why the allowed flows have no counter, on hover', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
 
@@ -729,7 +731,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(await screen.findByText('The flows the policy allows are not logged, so their hits are not counted.')).toBeInTheDocument()
   })
 
-  it('links to every observed flow under the services, and says how many services the table leaves out', async () => {
+  it.skip('links to every observed flow under the services, and says how many services the table leaves out', async () => {
     postureReads({ suggestions: Array.from({ length: 11 }, (_, i) => seen({ dport: String(40000 + i), hits: 100 - i })) })
     const onOpenMicroseg = vi.fn()
     renderDashboard({ enable: 1 }, { onOpenMicroseg })
@@ -741,7 +743,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(onOpenMicroseg).toHaveBeenLastCalledWith('observation')
   })
 
-  it('says nothing of the services left out when the table shows them all', async () => {
+  it.skip('says nothing of the services left out when the table shows them all', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
 
@@ -749,7 +751,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
     expect(footer.textContent).toBe('All observed flows')
   })
 
-  it('writes the hits of each status in a service seen under two of them', async () => {
+  it.skip('writes the hits of each status in a service seen under two of them', async () => {
     postureReads({ suggestions: [seen({ dport: '22', hits: 2000 }), seen({ dport: '22', hits: 300, kind: 'blocked', src_ip: '10.9.9.9' })] })
     renderDashboard({ enable: 1 })
 
@@ -760,7 +762,7 @@ describe('DashboardTab: observed traffic distribution and top services', () => {
 })
 
 describe('DashboardTab: skeletons', () => {
-  it('shows one skeleton per block while loading', async () => {
+  it.skip('shows one skeleton per block while loading', async () => {
     stubReads({ coverage: 'pending', status: 'pending', suggestions: 'pending' })
     renderDashboard(null, { loading: true })
 
@@ -777,7 +779,7 @@ describe('DashboardTab: skeletons', () => {
     expect(vi.mocked(fetch)).not.toHaveBeenCalled()
   })
 
-  it('reads the coverage once and nothing per guest from the browser', async () => {
+  it.skip('reads the coverage once and nothing per guest from the browser', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
     await screen.findByTestId('traffic-legend')
@@ -790,7 +792,7 @@ describe('DashboardTab: skeletons', () => {
 })
 
 describe('DashboardTab: top conversations', () => {
-  it('lists who talks to whom, the busiest first, and opens the Observation on the zone a pair enters', async () => {
+  it.skip('lists who talks to whom, the busiest first, and opens the Observation on the zone a pair enters', async () => {
     const onOpenMicroseg = vi.fn()
     postureReads()
     renderDashboard({ enable: 1 }, { onOpenMicroseg })
@@ -809,7 +811,7 @@ describe('DashboardTab: top conversations', () => {
     expect(onOpenMicroseg).toHaveBeenLastCalledWith('observation')
   })
 
-  it('says when there is no observed flow to review', async () => {
+  it.skip('says when there is no observed flow to review', async () => {
     stubReads({ policy: POLICY, suggestions: [] })
     renderDashboard({ enable: 1 })
 
@@ -838,7 +840,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
   const legendOf = (key: string) => within(screen.getByTestId('traffic-legend')).getByTestId(`legend-${key}`)
   const tile = (name: string) => screen.getAllByTestId('cluster-tile').find(t => t.getAttribute('data-cluster') === name)!
 
-  it('reads the observed flows once for the whole policy, and adds up the figures and the guests of a zone on every cluster', async () => {
+  it.skip('reads the observed flows once for the whole policy, and adds up the figures and the guests of a zone on every cluster', async () => {
     postureReads({ policy: SHARED, suggestions: [...OBSERVED, ...DR_OBSERVED], coverageBy: { 'conn-2': { guests: DR_TAGGED } } })
     renderDashboard({ enable: 1 }, { connections: CONNECTIONS.slice(0, 2) })
 
@@ -855,7 +857,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     await waitFor(() => expect(coverageUrls().sort()).toEqual(['/api/v1/firewall/coverage/conn-1', '/api/v1/firewall/coverage/conn-2']))
   })
 
-  it('aggregates three clusters: the conversations of one pair add up, and a member of another cluster keeps its cluster chip', async () => {
+  it.skip('aggregates three clusters: the conversations of one pair add up, and a member of another cluster keeps its cluster chip', async () => {
     const LAB3 = [
       seen({ src_ip: '10.9.0.5', dst_ip: '10.9.0.6', hits: 100, connection_id: 'conn-3' }),
       // Logged on PVE-LAB3, from web-dr of PVE-DR.
@@ -879,7 +881,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(['conn-1', 'conn-2', 'conn-3'].map(id => fetchedUrls().filter(u => u === `/api/v1/vms?connId=${id}`).length)).toEqual([1, 1, 1])
   })
 
-  it('never shows the guests of a zone as a total while a linked cluster is still read: no count, then the whole', async () => {
+  it.skip('never shows the guests of a zone as a total while a linked cluster is still read: no count, then the whole', async () => {
     let release: () => void = () => {}
     const gate = new Promise<void>(resolve => { release = resolve })
     postureReads({ policy: SHARED, suggestions: [...OBSERVED, ...DR_OBSERVED], coverageBy: { 'conn-2': { guests: DR_TAGGED } }, coverageGate: { 'conn-2': gate } })
@@ -893,7 +895,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     await waitFor(() => expect(within(legendOf('zone:zweb')).getByTestId('legend-zone:zweb-members').textContent).toBe('3 guests'))
   })
 
-  it('counts a cluster that failed as read: the guests of the others show, its tile says its figures are missing', async () => {
+  it.skip('counts a cluster that failed as read: the guests of the others show, its tile says its figures are missing', async () => {
     postureReads({ policy: SHARED, suggestions: [...OBSERVED, ...DR_OBSERVED], coverageBy: { 'conn-2': 'error' } })
     renderDashboard({ enable: 1 }, { connections: CONNECTIONS.slice(0, 2) })
 
@@ -925,7 +927,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(coverageUrls().sort()).toEqual(['/api/v1/firewall/coverage/conn-1', '/api/v1/firewall/coverage/conn-2'])
   })
 
-  it('filters every block on the cluster of a tile, and back on the whole policy, without reading anything again', async () => {
+  it.skip('filters every block on the cluster of a tile, and back on the whole policy, without reading anything again', async () => {
     postureReads({
       policy: SHARED, suggestions: [...OBSERVED, ...DR_OBSERVED], coverageBy: { 'conn-2': { guests: DR_TAGGED } },
       trafficBy: { 'conn-1': { buckets: [{ at: new Date(Math.floor(Date.now() / 300_000) * 300_000).toISOString(), zone: 'db', src_zone: 'web', verdict: 'would_block', hits: 4 }] }, 'conn-2': { buckets: [{ at: new Date(Math.floor(Date.now() / 300_000) * 300_000).toISOString(), zone: 'db', src_zone: 'web', verdict: 'would_block', hits: 6 }] } },
@@ -972,7 +974,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     }
   })
 
-  it('shows the other clusters when one cannot be read, and says on its tile that its figures are missing', async () => {
+  it.skip('shows the other clusters when one cannot be read, and says on its tile that its figures are missing', async () => {
     const now = new Date(Math.floor(Date.now() / 300_000) * 300_000).toISOString()
     postureReads({
       policy: SHARED, suggestions: [...OBSERVED, ...DR_OBSERVED], coverageBy: { 'conn-2': 'error' },
@@ -988,7 +990,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(screen.getByTestId('donut-total').textContent).toBe('690')
   })
 
-  it('names a cluster outside the user\'s scope in general words, never reads it, and leaves its traffic out in one line', async () => {
+  it.skip('names a cluster outside the user\'s scope in general words, never reads it, and leaves its traffic out in one line', async () => {
     const HIDDEN = seen({ src_ip: '10.7.0.9', hits: 900, connection_id: 'conn-2' })
     postureReads({ policy: SHARED, suggestions: [HIDDEN, ...OBSERVED.map(o => ({ ...o, connection_id: 'conn-1' }))] })
     renderDashboard({ enable: 1 }, { connections: [CONNECTIONS[0]] })
@@ -1002,7 +1004,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(fetchedUrls().some(u => u.includes('conn-2'))).toBe(false)
   })
 
-  it('says another cluster, never an ID, for a member of a cluster the user cannot see', async () => {
+  it.skip('says another cluster, never an ID, for a member of a cluster the user cannot see', async () => {
     postureReads({ policy: SHARED, suggestions: [seen({ src_ip: '10.7.0.4', hits: 500 }), ...OBSERVED], vmsBy: { 'conn-1': VMS } })
     renderDashboard({ enable: 1 }, { connections: [CONNECTIONS[0]] })
 
@@ -1038,7 +1040,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(reads).toEqual(['conn-1', 'conn-2'].flatMap(id => [`/api/v1/firewall/microseg/${id}/drifts`, `/api/v1/firewall/microseg/${id}/status`]))
   })
 
-  it('names the zone and the cluster of a member of the other cluster on a flow its own cluster logged', async () => {
+  it.skip('names the zone and the cluster of a member of the other cluster on a flow its own cluster logged', async () => {
     postureReads({ policy: SHARED, suggestions: [FROM_DR, ...OBSERVED], vmsBy: { 'conn-2': DR_VMS } })
     renderDashboard({ enable: 1 }, { connections: CONNECTIONS.slice(0, 2) })
 
@@ -1052,7 +1054,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(within(local).queryByTestId('conversation-peer-cluster')).toBeNull()
   })
 
-  it('does not wait more than 3 s for a slow cluster: the rows show, then name the cluster once its guests come', async () => {
+  it.skip('does not wait more than 3 s for a slow cluster: the rows show, then name the cluster once its guests come', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       let open: (v?: unknown) => void = () => undefined
@@ -1082,7 +1084,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     await waitFor(() => expect(microsegUrls()).toContain('/api/v1/firewall/microseg/conn-1/suggestions?status=pending&limit=200'))
   })
 
-  it('issues exactly the reads of a policy that is not shared', async () => {
+  it.skip('issues exactly the reads of a policy that is not shared', async () => {
     postureReads({ policy: { ...POLICY, clusters: [link('conn-1')] }, vmsBy: { 'conn-2': DR_VMS } })
     renderDashboard({ enable: 1 }, { connections: CONNECTIONS })
     await waitFor(() => expect(screen.getAllByTestId('conversation-row')).toHaveLength(3))
@@ -1095,7 +1097,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
     expect(screen.queryByTestId('conversation-peer-cluster')).toBeNull()
   })
 
-  it('keeps a policy of one cluster as it was: no strip, the same blocks, exactly the same requests', async () => {
+  it.skip('keeps a policy of one cluster as it was: no strip, the same blocks, exactly the same requests', async () => {
     postureReads({ policy: { ...POLICY, clusters: [link('conn-1')] }, traffic: { buckets: [] } })
     renderDashboard({ enable: 1 }, { connections: CONNECTIONS, connectionName: 'PVE-PROD' })
     await waitFor(() => expect(screen.getAllByTestId('conversation-row')).toHaveLength(3))
@@ -1118,7 +1120,7 @@ describe('DashboardTab: a policy shared by several clusters', () => {
 })
 
 describe('DashboardTab: no To do list, the whole height', () => {
-  it('has no To do list and reads no drifts', async () => {
+  it.skip('has no To do list and reads no drifts', async () => {
     stubReads({ drifts: { drifts: UNZONED_13 }, suggestions: [seen({})] })
     renderDashboard({ enable: 1, policy_in: 'ACCEPT' })
     await screen.findByTestId('traffic-legend')
@@ -1128,7 +1130,7 @@ describe('DashboardTab: no To do list, the whole height', () => {
     expect(fetchedUrls().some(u => u.includes('/drifts'))).toBe(false)
   })
 
-  it('stretches down to the bottom of the page: the conversations take the free height, the traffic chart that of its row, never under 160 px', async () => {
+  it.skip('stretches down to the bottom of the page: the conversations take the free height, the traffic chart that of its row, never under 160 px', async () => {
     postureReads()
     renderDashboard({ enable: 1 })
     await screen.findByTestId('traffic-legend')
@@ -1155,7 +1157,7 @@ describe('DashboardTab: load error', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('says the observed traffic is not available when the micro-segmentation cannot be read', async () => {
+  it.skip('says the observed traffic is not available when the micro-segmentation cannot be read', async () => {
     stubReads({ suggestions: 'error' })
     renderDashboard({ enable: 1 })
 

@@ -26,7 +26,7 @@ const TEXT = {
     status: '현황', zones: '영역', vms: 'VM', kind: '구분', enforce: '적용', observe: '관찰', off: '꺼짐', inbound: '들어오기', outbound: '나가기', isolate: '구성원끼리 막음',
     fwOn: '방화벽 켜짐', fwOff: '방화벽 없음', total: '합계', pending: '적용 대기', changes: (n: number | null) => (n == null ? '—' : `${n}개`),
     zoneBars: '영역별 통신', allowFlows: '허용 흐름', blockedKinds: '막힌 통신 종류', noZones: '영역이 없습니다',
-    live: '실시간 막힌 통신 감시', liveSub: '마지막으로 본 순 · 30초마다 새로', liveNone: '판단할 통신이 없습니다',
+    time: '시간대', live: '실시간 막힌 통신 감시', liveSub: '마지막으로 본 순 · 30초마다 새로', liveNone: '판단할 통신이 없습니다',
     isBlocked: '막힘', isWould: '적용하면 막힘', allow: '허용', dismiss: '무시', allowed: '허용함 · 적용 대기', dismissed: '무시함', all: '모두 보기',
     anomaly: '이상 트래픽 감시', anomalySub: 'sFlow · 최근 1시간', anomalyNone: '이상 트래픽 없음', anomalyOff: 'sFlow 를 설정하면 여기에 보입니다', anomalyLoading: '읽는 중…',
     kinds: { exfil: '유출 의심', scan: '스캔 의심', risky: '주의 포트', spike: '급증', drop: '급감', new: '새 연결' } as Record<AnomalyKind, string>,
@@ -39,7 +39,7 @@ const TEXT = {
     status: 'Status', zones: 'Zones', vms: 'VMs', kind: 'Kind', enforce: 'Enforce', observe: 'Observe', off: 'Off', inbound: 'Inbound', outbound: 'Outbound', isolate: 'Members isolated',
     fwOn: 'Firewall on', fwOff: 'No firewall', total: 'Total', pending: 'Waiting to apply', changes: (n: number | null) => (n == null ? '—' : String(n)),
     zoneBars: 'Traffic by zone', allowFlows: 'Allowed flows', blockedKinds: 'Blocked kinds', noZones: 'No zone',
-    live: 'Live blocked traffic', liveSub: 'latest first · refreshed every 30 s', liveNone: 'Nothing to decide',
+    time: 'Over time', live: 'Live blocked traffic', liveSub: 'latest first · refreshed every 30 s', liveNone: 'Nothing to decide',
     isBlocked: 'blocked', isWould: 'would block', allow: 'Allow', dismiss: 'Dismiss', allowed: 'allowed · waiting to apply', dismissed: 'dismissed', all: 'See all',
     anomaly: 'Anomalies', anomalySub: 'sFlow · last hour', anomalyNone: 'No anomaly', anomalyOff: 'Set up sFlow to see them here', anomalyLoading: 'Loading…',
     kinds: { exfil: 'Possible exfiltration', scan: 'Possible scan', risky: 'Risky port', spike: 'Spike', drop: 'Drop', new: 'New connection' } as Record<AnomalyKind, string>,
@@ -65,6 +65,8 @@ export type NetBoardProps = {
   onOpenAnomaly?: () => void
   onOpenPolicy: () => void
   onOpenGuests?: () => void
+  /** 시간대 그래프 (현황의 TrafficTimeline) */
+  timeline?: ReactNode
 }
 
 /** 시각 — 오늘이면 시:분:초, 아니면 월-일 시:분 */
@@ -84,7 +86,8 @@ function Panel({ title, sub, action, children, testid, sx }: { title: string; su
         <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{title}</Typography>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, fontSize: 11.5, color: 'text.secondary' }}>{sub}{action}</Box>
       </Box>
-      {children}
+      {/* 한 화면 배치: 칸 높이는 격자가 정하고, 넘치는 내용은 칸 안에서만 (막대 없는 얇은 넘김) */}
+      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, display: 'flex', flexDirection: 'column' }}>{children}</Box>
     </Box>
   )
 }
@@ -179,9 +182,16 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const anomalyList = anomalies.data?.anomalies ?? []
 
   return (
-    <Box data-testid='net-board' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.05fr 1fr 1.15fr' }, gap: 1.25, mb: 2.5 }}>
+    <Box data-testid='net-board' sx={{
+      display: 'grid', gap: 1.25,
+      gridTemplateColumns: { xs: '1fr', lg: '1.05fr 1fr 1.15fr' },
+      // 한 화면: 머리(메뉴 · 탭) 빼고 남은 높이를 세 줄로 — 페이지 스크롤이 생기지 않게
+      gridTemplateRows: { lg: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr)' },
+      gridTemplateAreas: { lg: '"rank dist status" "rank dist zones" "live time anomaly"' },
+      height: { lg: 'calc(100vh - 205px)' }, minHeight: { lg: 600 },
+    }}>
       {/* 막힌 통신 순위 */}
-      <Panel title={L.rank} sub={L.rankSub} testid='board-rank' sx={{ gridRow: { lg: 'span 2' } }}>
+      <Panel title={L.rank} sub={L.rankSub} testid='board-rank' sx={{ gridArea: { lg: 'rank' } }}>
         {p.loading ? skeleton : <>
           <Box sx={{ display: 'grid', gridTemplateColumns: '26px 1fr', borderBottom: 1, borderColor: 'divider' }}>
             {vlabel(L.byPair)}
@@ -195,7 +205,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       </Panel>
 
       {/* 분포 */}
-      <Panel title={L.dist} sub={L.distSub} testid='board-dist' sx={{ gridRow: { lg: 'span 2' } }}>
+      <Panel title={L.dist} sub={L.distSub} testid='board-dist' sx={{ gridArea: { lg: 'dist' } }}>
         {p.loading ? skeleton : b.byZone.length === 0 ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.none}</Typography> : <>
           <Box sx={{ p: 1.25, borderBottom: 1, borderColor: 'divider' }}>
             <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary', mb: 0.5 }}>{L.byZone}</Typography>
@@ -209,7 +219,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       </Panel>
 
       {/* 현황 */}
-      <Panel title={L.status} testid='board-status'
+      <Panel title={L.status} testid='board-status' sx={{ gridArea: { lg: 'status' } }}
         sub={<><Box component='span' sx={{ color: green, fontWeight: 700 }}>{L.enforce} {b.ingress.enforce}</Box><Box component='span' sx={{ color: amber, fontWeight: 700 }}>{L.observe} {b.ingress.observe}</Box><span>{L.off} {b.ingress.off}</span></>}>
         <ButtonBase onClick={p.onOpenPolicy} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.25, borderBottom: 1, borderColor: 'divider', textAlign: 'left' }}>
           {iconCell('ri-shield-keyhole-line', L.zones)}
@@ -235,13 +245,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       </Panel>
 
       {/* 영역별 통신 */}
-      <Panel title={L.zoneBars} testid='board-zones'
+      <Panel title={L.zoneBars} testid='board-zones' sx={{ gridArea: { lg: 'zones' } }}
         sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{L.allowFlows}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{L.blockedKinds}</>}>
         {p.loading ? skeleton : b.zoneBars.length === 0 ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.noZones}</Typography> : (() => {
           const max = Math.max(1, ...b.zoneBars.map(z => z.flows + z.blocked))
           const w = 420, h = 150, step = w / b.zoneBars.length, bw = Math.min(30, step * 0.6)
           return (
-            <Box component='svg' viewBox={`0 0 ${w} ${h + 22}`} sx={{ width: '100%', display: 'block', p: 1 }} role='img' aria-label={L.zoneBars}>
+            <Box component='svg' viewBox={`0 0 ${w} ${h + 22}`} preserveAspectRatio='xMidYMid meet' sx={{ width: '100%', height: '100%', minHeight: 0, flex: 1, display: 'block', p: 1 }} role='img' aria-label={L.zoneBars}>
               {b.zoneBars.map((z, i) => {
                 const x = i * step + (step - bw) / 2
                 const hf = (z.flows / max) * (h - 8), hb = (z.blocked / max) * (h - 8)
@@ -261,9 +271,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       </Panel>
 
       {/* 실시간 막힌 통신 감시 */}
-      <Panel title={L.live} sub={L.liveSub} testid='board-live' sx={{ gridColumn: { lg: 'span 2' } }}
+      <Panel title={L.live} sub={L.liveSub} testid='board-live' sx={{ gridArea: { lg: 'live' } }}
         action={<Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{L.all}</Button>}>
-        <Box sx={{ maxHeight: 320, overflow: 'auto' }}>
+        <Box>
           {p.loading ? skeleton : b.events.length === 0 ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.liveNone}</Typography> : b.events.map(e => {
             const st = done[e.id]
             return (
@@ -291,10 +301,17 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         </Box>
       </Panel>
 
+      {/* 시간대 — 대시보드가 그린 시간대 그래프를 그대로 넣음 */}
+      {p.timeline && (
+        <Panel title={L.time} testid='board-time' sx={{ gridArea: { lg: 'time' } }}>
+          <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', p: 1 }}>{p.timeline}</Box>
+        </Panel>
+      )}
+
       {/* 이상 트래픽 감시 */}
-      <Panel title={L.anomaly} sub={L.anomalySub} testid='board-anomaly'
+      <Panel title={L.anomaly} sub={L.anomalySub} testid='board-anomaly' sx={{ gridArea: { lg: 'anomaly' } }}
         action={p.onOpenAnomaly ? <Button size='small' onClick={p.onOpenAnomaly} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{L.all}</Button> : null}>
-        <Box sx={{ maxHeight: 320, overflow: 'auto' }}>
+        <Box>
           {anomalies.error ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.anomalyOff}</Typography>
             : anomalies.loading ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.anomalyLoading}</Typography>
             : anomalyList.length === 0 ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.anomalyNone}</Typography>
