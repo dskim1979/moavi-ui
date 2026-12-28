@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server"
+import { INFRA_VIEW_PERMISSIONS } from "@/lib/rbac/infraPermissions" // the infra tree from the grants that open it, not a global k8s or alert role (upstream v1.6.1)
 
 import { subscribe, type InventoryEvent } from "@/lib/cache/inventoryPoller"
 import { getCurrentTenantId, getTenantConnectionIds } from "@/lib/tenant"
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
   // Prunes events for connections (and nodes) the user has no infra grant for.
   const rbacCtx = await getRBACContext()
   const rbacScope: RbacInfraScope | null = rbacCtx && !rbacCtx.isAdmin
-    ? await getRbacInfraScope(rbacCtx.userId, rbacCtx.tenantId)
+    ? await getRbacInfraScope(rbacCtx.userId, rbacCtx.tenantId, INFRA_VIEW_PERMISSIONS)
     : null
 
   // Guest-level predicate, loaded once: needed when the perimeter is derived

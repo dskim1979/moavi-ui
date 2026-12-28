@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { INFRA_VIEW_PERMISSIONS } from "@/lib/rbac/infraPermissions" // the infra tree from the grants that open it, not a global k8s or alert role (upstream v1.6.1)
 
 import { getCurrentTenantId } from "@/lib/tenant"
 import { demoResponse } from "@/lib/demo/demo-api"
@@ -54,7 +55,7 @@ async function handler(request: NextRequest, ctx: GuardedRouteContext) {
     //    connection perimeter of the aggregated route (spec section 6).
     const rbacPrincipal = rbacCtx?.principal ?? (rbacCtx?.userId as string | undefined)
     const rbacScope = rbacCtx && !rbacCtx.isAdmin && rbacPrincipal
-      ? await getRbacInfraScope(rbacPrincipal, rbacCtx.tenantId)
+      ? await getRbacInfraScope(rbacPrincipal, rbacCtx.tenantId, INFRA_VIEW_PERMISSIONS)
       : null
 
     // 3) Deep-clone clusters pour le filtrage RBAC (ne pas muter le cache).

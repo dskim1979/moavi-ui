@@ -7,6 +7,8 @@ import { calculateHealthScoreWithDetails } from '@/app/(dashboard)/infrastructur
 import { computeClusterRunway } from '@/app/(dashboard)/infrastructure/resources/algorithms/capacityPlanning'
 import { DEFAULT_HISTORY_WINDOW_DAYS } from '@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow'
 
+import { infraScopeKey } from '@/lib/rbac/infraScope'
+
 import { getResourcesOverview } from './overviewBuilder'
 import type { ReadingRequest } from './readingRoute'
 import {
@@ -29,7 +31,7 @@ type ForecastInsightsRequest = ReadingRequest
 /** Null when the connection is not one of the tenant's. */
 export async function getForecastInsights(request: ForecastInsightsRequest): Promise<ForecastInsights | null> {
   const target = await resolveAiTarget(request.tenantId)
-  const key = `${request.tenantId}|${request.filterConnectionId ?? '*'}|${request.locale}`
+  const key = `${request.tenantId}|${request.filterConnectionId ?? '*'}|${request.locale}|${infraScopeKey(request.rbacScope)}`
 
   return readings.get(key, aiTargetId(target), Boolean(request.refresh), () => computeForecastInsights(request, target))
 }

@@ -82,6 +82,11 @@ vi.mock('@/lib/auth/requireEnterprise', () => ({ getServerLicense: async () => (
 vi.mock('@/lib/auth/communitySuperAdmin', () => ({ isCommunityDeployment: () => false, hasNonDefaultTenant: async () => true }))
 vi.mock('@/lib/audit', () => ({ audit: (...a: any[]) => h.audit(...a) }))
 vi.mock('@/lib/audit/withAudit', () => ({ withAudit: (_spec: unknown, handler: any) => handler }))
+// The lock and the re-checks under it (upstream v1.6.1): here the plain write of the account row.
+vi.mock('@/lib/auth/accountLock', () => ({
+  sessionStillOpen: async () => true,
+  withAccountLock: async (_id: string, run: (tx: any) => unknown) => run({ user: { update: h.userUpdate }, session: { updateMany: vi.fn() } }),
+}))
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     vdc: { count: (...a: any[]) => h.vdcCount(...a) },

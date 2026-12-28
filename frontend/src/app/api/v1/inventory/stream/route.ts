@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server"
+import { INFRA_VIEW_PERMISSIONS } from "@/lib/rbac/infraPermissions" // the infra tree from the grants that open it, not a global k8s or alert role (upstream v1.6.1)
 
 import { getSessionPrisma, getCurrentTenantId } from "@/lib/tenant"
 import { prisma as globalPrisma } from "@/lib/db/prisma"
@@ -1016,7 +1017,7 @@ export async function GET(request: NextRequest) {
   const infra = await getTenantInfrastructureScope(tenantId)
   const viewer: Viewer = {
     rbacCtx,
-    rbacScope: rbacCtx && !rbacCtx.isAdmin ? await getRbacInfraScope(rbacCtx.userId, rbacCtx.tenantId) : null,
+    rbacScope: rbacCtx && !rbacCtx.isAdmin ? await getRbacInfraScope(rbacCtx.userId, rbacCtx.tenantId, INFRA_VIEW_PERMISSIONS) : null,
     mask: maskingScope(infra),
   }
 

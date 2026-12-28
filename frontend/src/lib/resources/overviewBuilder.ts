@@ -1,6 +1,7 @@
 import { pveFetch } from "@/lib/proxmox/client"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { prisma } from "@/lib/db/prisma"
+import { hasInfraGrant, infraScopeKey, isNodeGranted, isStorageVisible, isWholeConnectionGranted, type RbacInfraScope } from "@/lib/rbac/infraScope"
 import { isUnlimited } from "@/lib/moavi/storage/unlimited" // MOAVI
 import { kstDayKey } from "@/lib/i18n/kst"
 import { calculateImprovedPredictions } from "@/app/(dashboard)/infrastructure/resources/algorithms/improvedPrediction"
@@ -780,13 +781,34 @@ export type OverviewRequest = {
   tenantId: string
   filterConnectionId?: string
   dateLocale: string
+  // What the caller's grants show of the infrastructure, null when unrestricted.
+  rbacScope: RbacInfraScope | null
+}
+
+type StorageData = ConnectionSnapshot['storages'][number] & { storage: string; node: string; disk: number; maxdisk: number }
+
+// A caller scoped to some clusters or nodes gets the capacity of those, and one
+// who only holds guests gets none. The whole model is built from these reads, so
+// narrowing them narrows every figure and every name of the answer.
+function narrowReads(
+  scope: RbacInfraScope | null,
+  connId: string,
+  reads: { nodes: NodeData[]; vms: VmData[]; storages: StorageData[] },
+): { nodes: NodeData[]; vms: VmData[]; storages: StorageData[] } {
+  if (isWholeConnectionGranted(scope, connId)) return reads
+
+  return {
+    nodes: reads.nodes.filter(n => isNodeGranted(scope, connId, n.node)),
+    vms: reads.vms.filter(vm => isNodeGranted(scope, connId, vm.node)),
+    storages: reads.storages.filter(s => isStorageVisible(scope, connId, { storage: s.storage, shared: !!s.shared, node: s.node, nodes: [s.node] })),
+  }
 }
 
 // The overview page and its PDF report read the same snapshot, so a report drawn
 // right after the page costs Proxmox nothing.
 export async function getResourcesOverview(request: OverviewRequest): Promise<{ data: any }> {
-  const { tenantId, filterConnectionId, dateLocale } = request
-  const cacheKey = `${tenantId}:${filterConnectionId || 'all'}:${dateLocale}`
+  const { tenantId, filterConnectionId, dateLocale, rbacScope } = request
+  const cacheKey = `${tenantId}:${filterConnectionId || 'all'}:${dateLocale}:${infraScopeKey(rbacScope)}`
   const cached = overviewCache.get(cacheKey)
 
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) return cached.data
@@ -801,7 +823,7 @@ export async function getResourcesOverview(request: OverviewRequest): Promise<{ 
   return responseBody
 }
 
-async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale }: OverviewRequest): Promise<{ data: any }> {
+async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale, rbacScope }: OverviewRequest): Promise<{ data: any }> {
 
     // Load settings in parallel
     const [greenSettings, resourceThresholds] = await Promise.all([
@@ -811,10 +833,10 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
     const greenConfig = buildGreenConfig(greenSettings)
 
     // Récupérer toutes les connexions PVE
-    const allConnections = await prisma.connection.findMany({
+    const allConnections = (await prisma.connection.findMany({
       where: { type: 'pve' },
       select: { id: true, name: true },
-    })
+    })).filter(c => hasInfraGrant(rbacScope, c.id))
 
     // F4: filter by connectionId if specified
     const connections = filterConnectionId
@@ -915,9 +937,11 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
             pveFetch<any[]>(connData, '/cluster/resources?type=storage', {}, rTimeout),
           ])
           
-          const nodes = nodesResult.status === 'fulfilled' ? nodesResult.value || [] : []
-          const vms = vmsResult.status === 'fulfilled' ? vmsResult.value || [] : []
-          const storages = storageResult.status === 'fulfilled' ? storageResult.value || [] : []
+          const { nodes, vms, storages } = narrowReads(rbacScope, conn.id, {
+            nodes: nodesResult.status === 'fulfilled' ? nodesResult.value || [] : [],
+            vms: vmsResult.status === 'fulfilled' ? vmsResult.value || [] : [],
+            storages: storageResult.status === 'fulfilled' ? storageResult.value || [] : [],
+          })
 
           snapshots.push({ id: conn.id, name: conn.name, nodes, guests: vms, storages })
           const connStorageByDay = new Map<string, number[]>()
@@ -1413,13 +1437,17 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
       )
     }).sort((a, b) => a.name.localeCompare(b.name))
 
-    await saveHealthScoreSnapshot(snapshotScore, healthCpuPct, healthRamPct, healthStoragePct, filterConnectionId, tenantId)
+    // The history belongs to the tenant (or to the cluster): a caller who sees a
+    // part of it neither writes a point drawn from that part nor reads it.
+    const wholeView = filterConnectionId ? isWholeConnectionGranted(rbacScope, filterConnectionId) : rbacScope === null
+
+    if (wholeView) await saveHealthScoreSnapshot(snapshotScore, healthCpuPct, healthRamPct, healthStoragePct, filterConnectionId, tenantId)
 
     // Each cluster's own history: recorded from the all-clusters view too, so a
     // cluster gets its daily point even on days nobody opens it alone. The first
     // write of the day wins, whichever view made it.
     if (!filterConnectionId) {
-      await Promise.all(clusters.map(cluster => {
+      await Promise.all(clusters.filter(cluster => isWholeConnectionGranted(rbacScope, cluster.id)).map(cluster => {
         const kpisOfCluster = clusterKpis(cluster)
 
         return saveHealthScoreSnapshot(
@@ -1430,7 +1458,7 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
     }
 
     // F8: Load history
-    const healthScoreHistory = await loadHealthScoreHistory(filterConnectionId, tenantId)
+    const healthScoreHistory = wholeView ? await loadHealthScoreHistory(filterConnectionId, tenantId) : []
 
     const responseBody = {
       data: {
