@@ -166,7 +166,7 @@ export async function GET(req: Request) {
             tasks = scopeConnectionTasks(tasks, {
               connId: conn.id,
               allowedNodes: vdcScope?.nodesByConnection.get(conn.id),
-              allowedVmids: vdcVmids?.get(conn.id),
+              allowedVmids: vdcVmids ? vdcVmids.get(conn.id) ?? new Set<string>() : undefined, // a vDC without guests sees none (upstream v1.6.1)
               rbacScope,
             })
 

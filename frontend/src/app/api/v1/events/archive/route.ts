@@ -154,7 +154,7 @@ async function readConnectionArchive(conn: { id: string; name: string; tenantId:
   const scoped = scopeConnectionTasks([...byUpid.values()].map(v => v.entry), {
     connId: conn.id,
     allowedNodes,
-    allowedVmids: ctx.vdcVmids?.get(conn.id),
+    allowedVmids: ctx.vdcVmids ? ctx.vdcVmids.get(conn.id) ?? new Set<string>() : undefined, // a vDC without guests sees none (upstream v1.6.1)
     rbacScope,
   })
 
