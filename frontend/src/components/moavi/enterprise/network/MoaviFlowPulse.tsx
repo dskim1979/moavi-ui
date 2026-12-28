@@ -30,7 +30,7 @@ const TEXT = {
     kindHint: { allowed: '허용 규칙 — 끝까지 갑니다', blocked: '방화벽이 막은 흐름 — 영역 경계 ✕ 에서 멈춥니다', unprotected: '관찰된 흐름 — 규칙이 없어 정책을 켜면 막힙니다' } as Record<PulseKind, string>,
     cat: { remote: '원격', web: '웹', db: 'DB', monitor: '감시', name: '이름·공유', other: '기타' } as Record<PortCat, string>,
     hits: (n: number) => `${n.toLocaleString()}회 관찰`, rules: 'VM 별 규칙', matrix: '행렬', unzoned: '영역 없는 게스트', unzonedHint: '어느 영역에도 들지 않은 켜진 VM — 마이크로세그멘테이션 규칙이 적용되지 않습니다', noZoneRule: '영역에 없어 규칙이 적용되지 않습니다', decide: '막힌 흐름에서 결정하기',
-    zoneState: { allowed: '허용 흐름만 있음', blocked: '막힌 흐름 있음', unprotected: '규칙 없는 흐름 있음' } as Record<PulseKind, string>, detail: '선택한 흐름', close: '선택 풀기', blockedBadge: (n: number) => `차단 ${n}`, vms: (n: number) => `VM ${n}`, outsideRules: '규칙 밖',
+    zoneState: { allowed: '허용 흐름만 있음', blocked: '막힌 통신 있음', unprotected: '규칙 없는 흐름 있음' } as Record<PulseKind, string>, detail: '선택한 흐름', close: '선택 풀기', blockedBadge: (n: number) => `차단 ${n}`, vms: (n: number) => `VM ${n}`, outsideRules: '규칙 밖',
     zoomIn: '확대', zoomOut: '축소', fit: '화면에 맞춤', from: '출발', to: '도착', flowList: '흐름', noFlowShown: '고른 판정의 흐름이 없습니다', filterHint: '눌러서 이 판정만 보기 · 다시 누르면 모두',
     legend: { allowed: '허용됨 — 끝까지 감', blocked: '차단됨 — 영역 경계 ✕ 에서 멈춤', unprotected: '보호되지 않음 — 규칙 없음' } as Record<PulseKind, string>, weight: '선 굵기 = 관찰 횟수', border: '영역 테두리 = 그 영역의 가장 나쁜 흐름',
     noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다', scan: '스캔 의심', scanNote: (n: number) => `포트 ${n}개를 두드렸습니다. 포트 스캔으로 보입니다.`,

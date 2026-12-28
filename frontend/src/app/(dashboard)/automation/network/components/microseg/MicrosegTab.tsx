@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Box, CircularProgress, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material'
-import { useTranslations } from 'next-intl'
+import { Alert, Box, Button, CircularProgress, IconButton, Menu, MenuItem, Tab, Tabs, Tooltip, Typography } from '@mui/material'
+import { useLocale, useTranslations } from 'next-intl'
 import { useSWRConfig } from 'swr'
 
 import { microsegApi, microsegBaseUrl } from '@/lib/microseg/api'
@@ -13,6 +13,7 @@ import { isClustersKey, useMicrosegGroup } from '@/lib/microseg/useMicrosegGroup
 import { NamedNetworksProvider } from './namedNetworksContext'
 import DeploymentWizard from '../DeploymentWizard'
 import CheckNowButton from './CheckNowButton'
+import MoaviPendingCount from '@/components/moavi/enterprise/network/MoaviPendingCount'
 import type { NamedConnection } from './clusterModel'
 import DriftsPanel from './DriftsPanel'
 import FirstRunGuide from './FirstRunGuide'
@@ -120,6 +121,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   // The plan window is opened by the banner, the pending changes bar and the first run guide.
   const [planOpen, setPlanOpen] = useState(false)
   const onOpenPlan = useCallback(() => setPlanOpen(true), [])
+  const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null)
+  const moaviKo = useLocale() !== 'en'
   const [settingsOpen, setSettingsOpen] = useState(false)
   const onOpenSettings = useCallback(() => setSettingsOpen(true), [])
   const [preflightOpen, setPreflightOpen] = useState(false)
@@ -264,11 +267,25 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
             clusterName={clusterName}
           />
           <EmergencyStopButton controls={controls} deployed={!!policy.last_revision} />
+          {/* MOAVI: 주 동작 하나(적용)와 ⋯ (사전 점검 · 설정) — 사전 점검은 각 화면에 따로 두지 않음 */}
+          {onSubTabChange ? <>
+            <MoaviPendingCount connectionId={connectionId} policy={policy}>{(count, pending) => (
+              <Button variant={pending ? 'contained' : 'outlined'} disableElevation onClick={onOpenPlan} startIcon={<i className='ri-upload-cloud-2-line' />} sx={{ textTransform: 'none', flexShrink: 0 }} data-testid='moavi-apply'>
+                {moaviKo ? `적용${pending ? ` (대기 ${count ?? '…'})` : ''}` : `Apply${pending ? ` (${count ?? '…'})` : ''}`}
+              </Button>
+            )}</MoaviPendingCount>
+            <IconButton aria-label={moaviKo ? '더 보기' : 'More'} onClick={e => setMoreMenu(e.currentTarget)} sx={{ flexShrink: 0 }}><i className='ri-more-2-fill' /></IconButton>
+            <Menu anchorEl={moreMenu} open={!!moreMenu} onClose={() => setMoreMenu(null)}>
+              <MenuItem onClick={() => { setMoreMenu(null); onOpenPreflight() }}><i className='ri-heart-pulse-line' style={{ marginRight: 8 }} />{moaviKo ? '사전 점검' : 'Preflight check'}</MenuItem>
+              <MenuItem onClick={() => { setMoreMenu(null); onOpenSettings() }}><i className='ri-settings-3-line' style={{ marginRight: 8 }} />{t('settings.open')}</MenuItem>
+            </Menu>
+          </> : (
           <Tooltip title={t('settings.open')}>
             <IconButton aria-label={t('settings.open')} onClick={onOpenSettings} sx={{ flexShrink: 0 }}>
               <i className='ri-settings-3-line' />
             </IconButton>
           </Tooltip>
+          )}
         </Box>
       </Box>
       <SubTabContent tab={subTab} {...contentProps} />

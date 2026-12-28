@@ -7,6 +7,8 @@ import { useLocale, useTranslations } from 'next-intl'
 import * as firewallAPI from '@/lib/api/firewall'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
+import { useMicrosegAccess } from './microseg/microsegAccess'
+import { useResolveSuggestions } from './microseg/observationParts'
 import type { ListSuggestionsParams } from '@/lib/microseg/api'
 import type { MicrosegFlow, MicrosegPolicy, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import { flowRules, mergeVolume, tokenRule, volumeOf } from '@/lib/microseg/volume'
@@ -21,9 +23,9 @@ import {
   GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
-import MoaviNetSummary, { type NetSummaryZone } from '@/components/moavi/enterprise/network/MoaviNetSummary'
 import MoaviNetWatch from '@/components/moavi/enterprise/network/MoaviNetWatch'
-import MoaviNetSteps from '@/components/moavi/enterprise/network/MoaviNetSteps'
+import MoaviNetKpis from '@/components/moavi/enterprise/network/MoaviNetKpis'
+import MoaviPendingCount from '@/components/moavi/enterprise/network/MoaviPendingCount'
 import { TopServices, TrafficDistribution } from './ObservedTraffic'
 import TopConversations from './TopConversations'
 import TopTalkers from './TopTalkers'
@@ -33,7 +35,6 @@ import { stepMsOf, volumeTimeline, type TimelineRange, type TimelineVerdict } fr
 import { useTimelineRange } from './useTimelineRange'
 import { useTrafficTimeline } from './useTrafficTimeline'
 import { usePolicyCoverage, usePolicyHistory, usePolicyVolume } from './usePolicyReads'
-import { zoneBaselines } from '@/components/moavi/enterprise/network/zoneBaseline'
 import { useStoredChoice } from './microseg/useStoredChoice'
 import type { MicrosegSubTab, ObservationFocus } from './microseg/microsegTabTypes'
 import { shownClusterName } from './microseg/ClusterRunRow'
@@ -266,12 +267,14 @@ export default function DashboardTab({
   const shown = useMemo(() => (shownKey ? shownKey.split('|') : NO_IDS), [shownKey])
   // Read once per cluster when the tab shows (this component mounts with it), computed and cached on the server (UA44).
   const coverage = usePolicyCoverage(scope.readIds)
-  const week = usePolicyHistory(scope.readIds, '7d')
   const remote = useRemotePeers(connection, policy, scope, connections, connectionName)
   // One read of the observed flows for the whole policy (a shared policy answers every cluster's rows, each with its
   // cluster): the shown clusters' rows are kept, a cluster the user cannot see is left out.
   const pending = useMicrosegSuggestions(connection, PENDING_OBSERVED)
   const observed = useMemo(() => shownFlows(pending.data, scope, shown), [pending.data, scope, shown])
+  // MOAVI: 현황의 막히는 통신 표에서 바로 허용 · 무시 — 막힌 통신 화면과 같은 처리 · 같은 권한(마이크로세그 쓰기)
+  const msAccess = useMicrosegAccess(connection ?? '', scope.readIds)
+  const { resolve: resolveObserved } = useResolveSuggestions(connection ?? '', policy?.version ?? 0, microsegPolicy.reload, pending.reload)
   const zoneGuests = useZoneGuests(guestsWanted ? connection : null)
   const guestList = scope.shared ? remote.group : zoneGuests
 
@@ -325,65 +328,34 @@ export default function DashboardTab({
   const coverageShown = shown.map(id => coverage.byCluster[id]).filter((c): c is NonNullable<typeof c> => !!c)
   const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
 
-  // MOAVI: 평소 대비 — 엔진 마이크로세그 기록 7일 (보이는 클러스터 합)
-  const baselines = useMemo(() => zoneBaselines(shown.flatMap(id => week.byCluster[id]?.buckets ?? [])), [shown, week.byCluster])
-  // MOAVI: 영역 카드 — 영역으로 묶었을 때는 조각(적중·비율·게스트·색)과 시간대 줄, 아니면 정책의 영역(적중 모름)
-  const zoneGrouped = isZoneGrouping(groupBy)
-  const summaryZones: NetSummaryZone[] = zoneGrouped
-    ? posture.traffic.slices.filter(sl => sl.kind === 'zone').map(sl => ({
-        key: sl.key, name: sl.name || sl.zone?.name || sl.key, color: sl.color, hits: sl.hits, percent: sl.percent, members: sl.members,
-        spark: baselines.get((sl.zone?.name ?? sl.name).toLowerCase())?.spark ?? (timeline?.buckets ?? []).map(b => b.counts[sl.key] ?? 0),
-        baseline: baselines.get((sl.zone?.name ?? sl.name).toLowerCase()) ?? null,
-        onOpen: sl.zone ? () => openMicroseg('observation', { zoneId: sl.zone!.id }) : undefined,
-      }))
-    : (policy?.zones ?? NO_ZONES).map(z => ({ key: z.id, name: z.name, color: z.color || '#1668E3', hits: 0, percent: 0, members: null, spark: [], onOpen: () => openMicroseg('observation', { zoneId: z.id }) }))
-  const summaryOutside = zoneGrouped
-    ? posture.traffic.slices.filter(sl => sl.kind !== 'zone').reduce((n, sl) => n + sl.hits, 0)
-    : posture.distribution.unknown.hits
-
   if (!selectedConnection) return <Box sx={{ p: 3 }} />
 
   return (
     <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
 
-      {/* MOAVI: 일하는 순서 — 관찰 → 제안 → 검토 → 적용 → 감시 (이미 읽은 정책 · 관찰 흐름만) */}
-      {policy && listsPhase === 'ready' && (
-        <MoaviNetSteps
+      {/* MOAVI: 맨 위 숫자 네 개 — 보호 중 VM · 막힌 통신 · 적용 대기 · 마지막 적용 (이미 읽은 값만, 누르면 그 일을 하는 화면) */}
+      {policy && connection
+        ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => (
+        <MoaviNetKpis
+          loading={listsPhase === 'loading'}
           input={{
-            observing: policy.zones.filter(z => z.state === 'observe').length,
-            enforcing: policy.zones.filter(z => z.state === 'enforce').length,
-            blocked: posture.distribution.blocked,
-            wouldBlock: posture.distribution.wouldBlock,
-            pending: policy.pending_changes,
-            appliedAt: policy.last_revision?.created_at ?? null,
-            stopped: policy.policy.emergency_stop,
+            coverage: postureCoverage,
+            blocked: listsPhase === 'ready' ? posture.distribution.blocked + posture.distribution.wouldBlock : null,
+            pending: count,
+            appliedAt: policy?.last_revision?.created_at ?? null,
+            stopped: !!policy?.policy.emergency_stop,
           }}
-          onOpen={target => openMicroseg(target === 'map' ? 'overview' : target)}
+          onOpen={target => {
+            if (target === 'guests') { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling); return }
+            if (target === 'blocked') return openMicroseg('observation', { kind: 'blocked' })
+            openMicroseg('policy')
+          }}
         />
-      )}
+        )}</MoaviPendingCount>
+        : <MoaviNetKpis loading={microsegPolicy.loading} input={{ coverage: postureCoverage, blocked: null, pending: null, appliedAt: null, stopped: false }} onOpen={target => { if (target === 'guests') { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) } }} />}
 
-      {/* MOAVI: 현황 — 보안 점수 · 지금 확인할 것 · 영역 카드 (이미 읽은 값만) */}
-      <MoaviNetSummary
-        input={{
-          coverage: postureCoverage,
-          flows: listsPhase === 'ready' ? { blocked: posture.distribution.blocked, wouldBlock: posture.distribution.wouldBlock, allowed: posture.distribution.allowed, total: posture.distribution.total, unknownHits: posture.distribution.unknown.hits } : null,
-          policy: policy ? { appliedAt: policy.last_revision?.created_at ?? null, pending: policy.pending_changes, stopped: policy.policy.emergency_stop, zones: policy.zones.length } : null,
-        }}
-        zones={summaryZones}
-        totalHits={posture.traffic.total}
-        outsideHits={summaryOutside}
-        loading={listsPhase === 'loading'}
-        onOpen={what => {
-          if (what === 'firewall') { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling); return }
-          if (what === 'blocked') return openMicroseg('observation', { kind: 'blocked' })
-          if (what === 'wouldBlock') return openMicroseg('observation', { kind: 'would_block' })
-          if (what === 'unknown') return openMicroseg('observation', { source: 'unknown' })
-          openMicroseg('policy')
-        }}
-      />
-
-      {/* MOAVI: 흐름 관제 — 작은 흐름 지도 · 스캔 의심 · 최근 막힌 흐름 · 많이 막힌 포트 (이미 읽은 정책 · 관찰 흐름만) */}
+      {/* MOAVI: 흐름 지도 — 영역을 누르면 지도 옆에 그 영역 상태 · 아래 막히고 있는 통신 (이미 읽은 정책 · 관찰 흐름만) */}
       <MoaviNetWatch
         zones={policy?.zones ?? NO_ZONES}
         flows={policy?.flows ?? NO_FLOWS}
@@ -391,6 +363,9 @@ export default function DashboardTab({
         loading={listsPhase === 'loading'}
         onOpenMap={() => openMicroseg('overview')}
         onOpenObservation={focus => openMicroseg('observation', focus)}
+        onOpenPolicy={() => openMicroseg('policy')}
+        canWrite={msAccess.canWrite}
+        onResolve={policy ? async (ids, action) => !!(await resolveObserved(ids, action))?.resolved : undefined}
       />
 
       {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}

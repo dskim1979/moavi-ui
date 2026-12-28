@@ -1,0 +1,236 @@
+'use client'
+
+// MOAVI 정책 > 허용 흐름 — 오른쪽: 고른 영역 한 장
+//  위: 영역 이름 · 들어오기(꺼짐 / 관찰 / 적용 바로 고르기) · 나가기 · 구성원끼리 · 영역 고치기 · ⋯
+//  가운데: 이 영역의 VM (칩, 빼기) · VM 넣기
+//  아래: 이 영역의 허용 흐름 — 들어오는 것 · 나가는 것을 한 표에 (방향 · 상대 · 서비스 · 설명), 새 허용 흐름
+//  상태 바꾸기 · 지우기 같은 쓰기는 원래 확인 창을 그대로 엶 (PolicyPanel 이 넘김). 새 요청 없음.
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/rules/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useMemo, useState } from 'react'
+
+import { useLocale } from 'next-intl'
+
+import { Box, Button, ButtonBase, IconButton, Menu, MenuItem, Tooltip, Typography, alpha, useTheme } from '@mui/material'
+
+import { zoneEgress, type MicrosegFlow, type MicrosegZone, type ZoneState } from '@/lib/microseg/types'
+import type { DiffKind } from '@/lib/microseg/pendingChanges'
+
+import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
+import { pulseService } from '../flowPulse'
+import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
+import type { ListSuggestionsParams } from '@/lib/microseg/api'
+
+/** 지도 · 현황 · 새 허용 흐름 창과 같은 읽기 (같은 열쇠라 한 번만 읽힘) */
+const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 }
+
+export type FocusMember = { key: string; name: string; pending: boolean; leaving: boolean; onRemove?: () => void }
+
+const TEXT = {
+  ko: {
+    in: '들어오기', out: '나가기', members: '구성원끼리', isolateOn: '서로 막음', isolateOff: '서로 허용',
+    state: { disabled: '꺼짐', off: '꺼짐', observe: '관찰', enforce: '적용' } as Record<string, string>,
+    stateHint: { disabled: '막지도 기록하지도 않음', observe: '막지 않고 기록만', enforce: '허용 흐름 밖은 막음' } as Record<string, string>,
+    outBlock: '나가기 막기', outReopen: '나가기 다시 관찰', edit: '영역 고치기', more: '더 보기', drifts: '설정 불일치 보기', del: '영역 지우기',
+    vms: (n: number) => `VM ${n}`, addVm: 'VM 넣기', noVm: '아직 VM 이 없습니다. VM 넣기로 이 영역에 넣으세요.', loadingVm: 'VM 읽는 중…',
+    pending: '적용하면 들어옴', leaving: '적용하면 빠짐', remove: (n: string) => `${n} 빼기`,
+    flows: '이 영역의 허용 흐름', flowsHint: '여기 적은 통신만 지나갑니다. 나머지는 들어오기 · 나가기 상태에 따라 막거나 기록합니다.',
+    addIn: '들어오는 허용 흐름', addOut: '나가는 허용 흐름',
+    colDir: '방향', colPeer: '상대', colSvc: '서비스', colNote: '설명', colState: '상태',
+    dirIn: '들어옴', dirOut: '나감', dirSelf: '영역 안', anyPeer: '모든 곳',
+    noFlow: '허용 흐름이 없습니다. 들어오기가 적용이면 이 영역으로 오는 통신은 모두 막힙니다.',
+    diff: { added: '추가 대기', changed: '변경 대기', removed: '삭제 대기' } as Record<DiffKind, string>, applied: '적용됨',
+    blocked: (n: number) => `이 영역으로 막힌(또는 막힐) 통신 ${n}종류`, openBlocked: '막힌 통신에서 보기', editFlow: '고치기', delFlow: '지우기',
+  },
+  en: {
+    in: 'Inbound', out: 'Outbound', members: 'Members', isolateOn: 'isolated', isolateOff: 'may talk',
+    state: { disabled: 'off', off: 'off', observe: 'observe', enforce: 'enforce' } as Record<string, string>,
+    stateHint: { disabled: 'neither blocked nor logged', observe: 'logged, not blocked', enforce: 'all but the allowed flows blocked' } as Record<string, string>,
+    outBlock: 'Block outbound', outReopen: 'Observe outbound again', edit: 'Edit zone', more: 'More', drifts: 'See drifts', del: 'Delete zone',
+    vms: (n: number) => `${n} VMs`, addVm: 'Add VMs', noVm: 'No VM yet. Add VMs to this zone.', loadingVm: 'Reading VMs…',
+    pending: 'joins on apply', leaving: 'leaves on apply', remove: (n: string) => `Remove ${n}`,
+    flows: 'Allowed flows of this zone', flowsHint: 'Only these pass. The rest is blocked or logged as the inbound and outbound states say.',
+    addIn: 'Inbound allowed flow', addOut: 'Outbound allowed flow',
+    colDir: 'Direction', colPeer: 'Peer', colSvc: 'Service', colNote: 'Note', colState: 'State',
+    dirIn: 'in', dirOut: 'out', dirSelf: 'inside', anyPeer: 'anywhere',
+    noFlow: 'No allowed flow. While inbound is enforced, everything coming to this zone is blocked.',
+    diff: { added: 'to add', changed: 'to change', removed: 'to remove' } as Record<DiffKind, string>, applied: 'applied',
+    blocked: (n: number) => `${n} kind(s) of traffic blocked (or to be) towards this zone`, openBlocked: 'See in Blocked traffic', editFlow: 'Edit', delFlow: 'Delete',
+  },
+}
+
+const STATES: ZoneState[] = ['disabled', 'observe', 'enforce']
+
+export type ZoneFocusProps = {
+  zone: MicrosegZone
+  zones: readonly MicrosegZone[]
+  flows: readonly MicrosegFlow[]
+  members: FocusMember[] | null
+  flowDiff?: ReadonlyMap<string, DiffKind>
+  connectionId: string
+  canWrite: boolean
+  onSetState: (zone: MicrosegZone, state: ZoneState) => void
+  onSetEgress: (zone: MicrosegZone, action: 'block' | 'reopen') => void
+  onEdit: (zone: MicrosegZone) => void
+  onDelete: (zone: MicrosegZone) => void
+  onOpenDrifts: (zone: MicrosegZone) => void
+  onOpenBlocked: (zone: MicrosegZone) => void
+  onAssign: (zone: MicrosegZone) => void
+  onAddFlow: (initial: { src_zone_id?: string; dst_zone_id?: string }) => void
+  onEditFlow: (flow: MicrosegFlow) => void
+  onDeleteFlow: (flow: MicrosegFlow) => void
+}
+
+export default function MoaviZoneFocus(p: ZoneFocusProps) {
+  const { zone: z } = p
+  const theme = useTheme()
+  const dark = theme.palette.mode === 'dark'
+  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const [menu, setMenu] = useState<HTMLElement | null>(null)
+  const pending = useMicrosegSuggestions(p.connectionId, PENDING_OBSERVED)
+  // 이 영역으로 들어오다 막힌(또는 적용하면 막힐) 통신: 서비스 종류 수
+  const blocked = useMemo(() => new Set((pending.data ?? []).filter(s => s.dst_zone_id === z.id && (s.direction ?? 'in') === 'in').map(s => `${s.src_zone_id || s.src_ip}>${s.proto}/${s.dport}`)).size, [pending.data, z.id])
+  const out = zoneEgress(z)
+  const color = z.color || MOAVI_BLUE
+  const tone = (v: string) => (v === 'enforce' ? theme.palette.success : v === 'observe' ? theme.palette.warning : null)
+  const zoneName = (id: string) => p.zones.find(x => x.id === id)?.name ?? id
+  const mine = p.flows.filter(f => f.src_zone_id === z.id || f.dst_zone_id === z.id)
+    .map(f => {
+      const self = f.src_zone_id === z.id && f.dst_zone_id === z.id
+      const inbound = !self && f.dst_zone_id === z.id
+      const peer = self ? z.name : inbound ? (f.src_zone_id ? zoneName(f.src_zone_id) : f.src_cidr || L.anyPeer) : (f.dst_zone_id ? zoneName(f.dst_zone_id) : f.dst_cidr || L.anyPeer)
+      const peerZone = self ? z : p.zones.find(x => x.id === (inbound ? f.src_zone_id : f.dst_zone_id))
+      return { f, dir: self ? 'self' : inbound ? 'in' : 'out', peer, peerColor: peerZone?.color }
+    })
+    .sort((a, b) => (a.dir === b.dir ? a.peer.localeCompare(b.peer) : a.dir === 'in' ? -1 : b.dir === 'in' ? 1 : a.dir === 'self' ? 1 : -1))
+
+  const fact = (label: string, value: React.ReactNode) => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+      <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontWeight: 600 }}>{label}</Typography>
+      {value}
+    </Box>
+  )
+  const pill = (v: string, text: string) => {
+    const t = tone(v)
+    return <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.25, borderRadius: 1.5, fontSize: 13, fontWeight: 700, color: t ? t[dark ? 'light' : 'dark'] : 'text.secondary', bgcolor: t ? alpha(t.main, 0.14) : 'action.hover' }}>{text}</Box>
+  }
+  const card = { border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper' } as const
+
+  return (
+    <Box data-testid='moavi-zone-focus' sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {/* 머리: 이름 · 상태 */}
+      <Box sx={{ ...card, borderTop: `4px solid ${color}`, p: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.75 }}>
+          <Box sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: color }} />
+          <Typography sx={{ fontSize: 20, fontWeight: 800, flex: 1, minWidth: 0 }} noWrap>{z.name}</Typography>
+          <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
+          <IconButton size='small' aria-label={L.more} onClick={e => setMenu(e.currentTarget)}><i className='ri-more-2-fill' /></IconButton>
+          <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}>{L.drifts}</MenuItem>
+            <MenuItem disabled={!p.canWrite} onClick={() => { setMenu(null); p.onDelete(z) }} sx={{ color: 'error.main' }}>{L.del}</MenuItem>
+          </Menu>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'auto auto 1fr' }, gap: 3, alignItems: 'start' }}>
+          {fact(L.in, (
+            <Box role='radiogroup' aria-label={L.in} sx={{ display: 'inline-flex', border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
+              {STATES.map(s => {
+                const on = z.state === s
+                const t = tone(s)
+                return (
+                  <Tooltip key={s} title={L.stateHint[s]}>
+                    <ButtonBase role='radio' aria-checked={on} disabled={!p.canWrite || on} onClick={() => p.onSetState(z, s)} data-testid={`moavi-zone-state-${s}`}
+                      sx={{ px: 1.5, py: 0.6, fontSize: 13, fontWeight: on ? 800 : 500, color: on ? (t ? t[dark ? 'light' : 'dark'] : 'text.primary') : 'text.secondary', bgcolor: on ? (t ? alpha(t.main, 0.16) : 'action.selected') : 'transparent', '&.Mui-disabled': { color: on ? undefined : 'text.disabled' } }}>
+                      {L.state[s]}
+                    </ButtonBase>
+                  </Tooltip>
+                )
+              })}
+            </Box>
+          ))}
+          {fact(L.out, (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              {pill(out, L.state[out])}
+              {out === 'observe' && <Button size='small' disabled={!p.canWrite} onClick={() => p.onSetEgress(z, 'block')} sx={{ textTransform: 'none', minWidth: 0 }}>{L.outBlock}</Button>}
+              {out === 'enforce' && <Button size='small' disabled={!p.canWrite} onClick={() => p.onSetEgress(z, 'reopen')} sx={{ textTransform: 'none', minWidth: 0 }}>{L.outReopen}</Button>}
+            </Box>
+          ))}
+          {fact(L.members, pill(z.isolate_members ? 'enforce' : 'off', z.isolate_members ? L.isolateOn : L.isolateOff))}
+        </Box>
+        {blocked > 0 && (
+          <ButtonBase onClick={() => p.onOpenBlocked(z)} sx={{ mt: 1.75, width: '100%', justifyContent: 'space-between', px: 1.5, py: 1, borderRadius: 2, bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.08), color: dark ? 'error.light' : 'error.dark', fontSize: 13, fontWeight: 600 }}>
+            <span><i className='ri-forbid-line' /> {L.blocked(blocked)}</span>
+            <span>{L.openBlocked} →</span>
+          </ButtonBase>
+        )}
+      </Box>
+
+      {/* VM */}
+      <Box sx={{ ...card, p: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.25 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{p.members ? L.vms(p.members.length) : L.vms(0).replace('0', '…')}</Typography>
+          <Button size='small' disabled={!p.canWrite} onClick={() => p.onAssign(z)} startIcon={<i className='ri-add-line' />} sx={{ textTransform: 'none' }}>{L.addVm}</Button>
+        </Box>
+        {!p.members ? <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{L.loadingVm}</Typography>
+          : p.members.length === 0 ? <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{L.noVm}</Typography>
+            : (
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                {p.members.map(m => (
+                  <Box key={m.key} data-testid='moavi-zone-vm' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, pl: 1.25, pr: m.onRemove ? 0.25 : 1.25, py: 0.4, borderRadius: 5, border: 1, borderStyle: m.pending || m.leaving ? 'dashed' : 'solid', borderColor: m.leaving ? 'error.main' : m.pending ? MOAVI_BLUE : 'divider', fontSize: 13 }}>
+                    <i className='ri-computer-line' style={{ color: color }} />
+                    <span>{m.name}</span>
+                    {(m.pending || m.leaving) && <Box component='span' sx={{ fontSize: 11.5, color: m.leaving ? 'error.main' : MOAVI_BLUE }}>{m.leaving ? L.leaving : L.pending}</Box>}
+                    {m.onRemove && <IconButton size='small' aria-label={L.remove(m.name)} disabled={!p.canWrite} onClick={m.onRemove} sx={{ p: 0.25 }}><i className='ri-close-line' style={{ fontSize: 14 }} /></IconButton>}
+                  </Box>
+                ))}
+              </Box>
+            )}
+      </Box>
+
+      {/* 허용 흐름 */}
+      <Box sx={{ ...card, overflow: 'hidden' }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 1.25, flexWrap: 'wrap' }}>
+          <Box sx={{ flex: 1, minWidth: 220 }}>
+            <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{L.flows} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>{mine.length}</Box></Typography>
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{L.flowsHint}</Typography>
+          </Box>
+          <Button size='small' variant='contained' disableElevation disabled={!p.canWrite} onClick={() => p.onAddFlow({ dst_zone_id: z.id })} startIcon={<i className='ri-login-box-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.addIn}</Button>
+          <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onAddFlow({ src_zone_id: z.id })} startIcon={<i className='ri-logout-box-r-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.addOut}</Button>
+        </Box>
+        {mine.length === 0 ? <Typography sx={{ px: 2, pb: 2, fontSize: 13, color: 'text.secondary' }}>{L.noFlow}</Typography> : (
+          <Box sx={{ overflowX: 'auto' }}>
+            <Box component='table' data-testid='moavi-zone-flows' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, '& th': { textAlign: 'left', fontWeight: 600, fontSize: 12.5, color: 'text.secondary', bgcolor: 'action.hover', px: 2, py: 1, whiteSpace: 'nowrap' }, '& td': { px: 2, py: 1.1, borderTop: 1, borderColor: 'divider' } }}>
+              <thead><tr><th>{L.colDir}</th><th>{L.colPeer}</th><th>{L.colSvc}</th><th>{L.colNote}</th><th>{L.colState}</th><th aria-label='actions' /></tr></thead>
+              <tbody>
+                {mine.map(({ f, dir, peer, peerColor }) => {
+                  const d = p.flowDiff?.get(f.id)
+                  return (
+                    <tr key={f.id}>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontWeight: 600, color: dir === 'in' ? MOAVI_BLUE : 'text.primary' }}>
+                          <i className={dir === 'in' ? 'ri-arrow-right-down-line' : dir === 'out' ? 'ri-arrow-right-up-line' : 'ri-loop-left-line'} />{dir === 'in' ? L.dirIn : dir === 'out' ? L.dirOut : L.dirSelf}
+                        </Box>
+                      </td>
+                      <td>
+                        <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontWeight: 600 }}>
+                          {peerColor ? <Box component='span' sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: peerColor }} /> : <i className='ri-global-line' />}
+                          {peer}
+                        </Box>
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{pulseService(f.proto, f.dport)}</td>
+                      <td style={{ color: theme.palette.text.secondary }}>{f.comment || '—'}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{d ? <Box component='span' sx={{ color: dark ? 'warning.light' : 'warning.dark', fontWeight: 600 }}>{L.diff[d]}</Box> : <Box component='span' sx={{ color: 'text.secondary' }}>{L.applied}</Box>}</td>
+                      <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                        <IconButton size='small' aria-label={L.editFlow} disabled={!p.canWrite} onClick={() => p.onEditFlow(f)}><i className='ri-pencil-line' /></IconButton>
+                        <IconButton size='small' aria-label={L.delFlow} disabled={!p.canWrite} onClick={() => p.onDeleteFlow(f)}><i className='ri-delete-bin-line' /></IconButton>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </Box>
+          </Box>
+        )}
+      </Box>
+    </Box>
+  )
+}
