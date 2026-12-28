@@ -17,6 +17,8 @@ export default function LoginAuthTabs({ value, onChange, disabled }: LoginAuthTa
         value={value}
         onChange={(_, v) => onChange(v)}
         variant='fullWidth'
+        // MOAVI: 로그인 화면은 어두운 바탕 — '밝은 바탕' 전체 규칙(.MuiTabs-root 크림색 !important)이 탭 줄만 밝은 띠로 칠하던 것을 막음
+        sx={{ '&&': { backgroundColor: 'transparent !important' } }}
       >
         <Tab
           value='local'
