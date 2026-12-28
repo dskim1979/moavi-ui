@@ -312,6 +312,7 @@ cd /opt/moavi && docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" "$
 - **출발지 IP별 최대 실패 횟수** 는 그 IP 뒤의 모든 계정을 잠급니다. 같은 NAT·프록시 뒤 사용자는 IP 를 함께 쓰므로 계정별 값보다 충분히 크게 정하세요 (0 = 사용 안 함).
 - **신뢰할 리버스 프록시 수** 는 MOAVI 앞단 프록시 수입니다. 기본 설치(앞단 nginx 하나)는 1, 그 앞에 로드 밸런서를 하나 더 두면 2 입니다. 이 값이 맞아야 감사 로그·IP 잠금에 실제 접속 IP 가 기록됩니다.
 - **super_admin 계정에 2FA 필수 적용** 은 본인 계정에 2FA 를 먼저 켜야 저장됩니다.
+- MOAVI 화면이 아닌 다른 출처(같은 서버의 다른 포트, 형제 서브도메인 등)의 페이지가 로그인한 브라우저로 보내는 API 쓰기 요청은 거절됩니다(403 `CROSS_ORIGIN_REQUEST`). 기본 설치(HTTPS nginx)는 손댈 것이 없습니다. 직접 만든 리버스 프록시 뒤에서 MOAVI 화면의 저장이 이 오류로 거절되면, 프록시가 `Host` 나 `X-Forwarded-Host` 에 사용자가 접속한 주소를 넘기게 하거나 `NEXTAUTH_URL`·`APP_URL` 을 그 공개 주소로 맞춥니다. 거절된 요청은 서버 로그에 `write from another origin refused` 로 남습니다.
 
 ## 서버 인증서 {#server-certificates}
 
