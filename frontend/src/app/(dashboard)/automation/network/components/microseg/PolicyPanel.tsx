@@ -23,6 +23,7 @@ import type { ZoneFormValues } from './zoneForm'
 import ZoneList from './ZoneList'
 import MoaviZoneRail, { ALL_ZONES, flowTouches } from '@/components/moavi/enterprise/network/rules/MoaviZoneRail'
 import MoaviZoneFocus from '@/components/moavi/enterprise/network/rules/MoaviZoneFocus'
+import MoaviPolicyKpis from '@/components/moavi/enterprise/network/rules/MoaviPolicyKpis'
 import { zoneMembers } from './zoneModel'
 import { ZoneStateConfirm, useEgressChange, useFlowEditor } from './ZonePanelActions'
 import { useZoneUncovered } from './useZoneUncovered'
@@ -125,8 +126,24 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       {edits.memberError != null && <MicrosegErrorAlert error={edits.memberError} onClose={edits.clearMemberError} />}
       {guestsStatus === 'ready' && <GroupGuestsUnread errors={guestErrors} clusterName={clusterName} />}
 
-      {/* MOAVI: 이 화면이 무엇인지 한 줄로 — 허용 흐름만 지나가고, 막는 규칙은 따로 없음 */}
-      {moaviView && (
+      {/* MOAVI: 영역이 있으면 위에 숫자 칸 네 개, 없으면 이 화면이 무엇인지 한 줄로 — 허용 흐름만 지나가고, 막는 규칙은 따로 없음 */}
+      {moaviView && policy.zones.length > 0 && (() => {
+        const inZones = guestsStatus === 'ready' ? new Set(policy.zones.flatMap(z => zoneMembers(z, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => `${m.connectionId}/${m.ref.type}/${m.ref.vmid}`))).size : null
+        return (
+          <MoaviPolicyKpis
+            connectionId={connectionId}
+            zones={policy.zones.length}
+            inZones={inZones}
+            guests={guestsStatus === 'ready' ? guests.length : null}
+            pendingCount={pendingCount}
+            lastApplied={policy.last_revision?.created_at ?? null}
+            onOpenBlocked={() => goToSubTab('observation')}
+            onOpenPending={onOpenPlan}
+            onOpenHistory={() => goToSubTab('history')}
+          />
+        )
+      })()}
+      {moaviView && policy.zones.length === 0 && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1.5, flexWrap: 'wrap' }}>
           <Box data-testid='moavi-policy-intro' sx={{ flex: 1, minWidth: 260, fontSize: 13, color: 'text.secondary' }}>
             {ko
@@ -208,10 +225,11 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
           onAddFlow={initial => flowEditor.create(initial)}
           onEditFlow={flowEditor.edit}
           onDeleteFlow={flowEditor.remove}
+          onShowAll={() => setRailPick(ALL_ZONES)}
         />
       )
       return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '300px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '340px minmax(0, 1fr)' }, gap: 2, alignItems: 'stretch' }}>
           <MoaviZoneRail
             zones={policy.zones}
             flows={policy.flows}
@@ -220,6 +238,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
             memberNames={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => m.guest?.name ?? '') : [])}
             onSelect={setRailPick}
             onAdd={canWrite ? () => setZoneDialog({ item: null }) : undefined}
+            onReload={reloadPolicy}
           />
           <Box sx={{ minWidth: 0 }}>{focus || right}</Box>
         </Box>
