@@ -33,6 +33,7 @@ import { NodeGlyph } from '@/components/ui/glyphs'
 import { useTenant } from '@/contexts/TenantContext'
 import { fetchConnectionsNetworks, type HostBridgeItem, type HostVlanItem, type SdnVnetItem } from '@/lib/proxmox/fetchConnectionsNetworks'
 import { sdnSegmentLabel } from '@/lib/proxmox/sdnVnetMap'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type Props = {
   connectionIds: string[]
@@ -172,8 +173,8 @@ function NetworkKpi({
                 gap: 0.25,
               }}
             >
-              <i className={icon} style={{ fontSize: 14, opacity: 0.7, color: accent }} />
-              <Typography sx={{ fontSize: 18, fontWeight: 800, lineHeight: 1, color: accent }}>{count}</Typography>
+              <i className={icon} style={{ fontSize: 14, opacity: 0.7, color: moaviText(accent) }} />
+              <Typography sx={{ fontSize: 18, fontWeight: 800, lineHeight: 1, color: moaviText(accent) }}>{count}</Typography>
               {hasRatio && (
                 <Typography sx={{ fontSize: 9, color: 'text.secondary', lineHeight: 1 }}>{pct}%</Typography>
               )}

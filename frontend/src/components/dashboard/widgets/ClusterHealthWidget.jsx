@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function HealthRing({ score, size = 100, strokeWidth = 8, trackColor = 'rgba(255,255,255,0.08)' }) {
   const radius = (size - strokeWidth) / 2
@@ -41,7 +42,7 @@ return () => clearTimeout(t) }, [])
         position: 'absolute', inset: 0,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
       }}>
-        <Typography sx={{ fontSize: '1.7143rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color }}>
+        <Typography sx={{ fontSize: '1.7143rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(color) }}>
           {score}
         </Typography>
       </Box>

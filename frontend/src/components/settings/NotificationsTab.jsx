@@ -25,6 +25,7 @@ import {
 import NotificationCategoryHelp from '@/components/settings/NotificationCategoryHelp'
 import NotificationSlaRow from '@/components/settings/NotificationSlaRow'
 import { useLicense, Features } from '@/contexts/LicenseContext'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import {
   formatRecipients,
   invalidRecipients,
@@ -236,7 +237,7 @@ return
         control={<Switch size='small' checked={enabled} onChange={onToggle} />}
         label={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className={icon} style={{ color: iconColor }} />
+            <i className={icon} style={{ color: moaviText(iconColor) }} />
             {label}
             <NotificationCategoryHelp text={help} />
           </Box>

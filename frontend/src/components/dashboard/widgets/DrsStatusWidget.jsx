@@ -16,6 +16,7 @@ import { useRBAC } from '@/contexts/RBACContext'
 import { useDRSStatus, useDRSMetrics, useDRSRecommendations, useDRSAllMigrations } from '@/hooks/useDRS'
 import { computeDrsHealthScore } from '@/lib/utils/drs-health'
 import { mapTimeRange, formatTime } from './timeRangeUtils'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Sparkline Tooltip ────────────────────────────────────────────────────────
 
@@ -28,13 +29,13 @@ function CpuRamTooltip({ active, payload, isDark }) {
 
   
 return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#1668E3', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-cpu-line' style={{ fontSize: '0.7143rem' }} /> CPU / RAM {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-cpu-line' style={{ fontSize: '0.7143rem' }} /> CPU / RAM {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {cpu != null && <div><span style={{ color: '#1668E3', fontWeight: 700 }}>CPU</span> {cpu}%</div>}
-        {ram != null && <div><span style={{ color: '#14B8A6', fontWeight: 700 }}>RAM</span> {ram}%</div>}
+        {cpu != null && <div><span style={{ color: 'var(--mui-palette-primary-main)', fontWeight: 700 }}>CPU</span> {cpu}%</div>}
+        {ram != null && <div><span style={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}>RAM</span> {ram}%</div>}
       </div>
     </div>
   )
@@ -64,7 +65,7 @@ return () => clearTimeout(t) }, [])
           style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color, lineHeight: 1 }}>
+        <Typography sx={{ fontSize: '1rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(color), lineHeight: 1 }}>
           {score}
         </Typography>
       </Box>
@@ -97,7 +98,7 @@ return () => clearTimeout(t) }, [])
           style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography sx={{ fontSize: '0.6429rem', fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color }}>{value}%</Typography>
+        <Typography sx={{ fontSize: '0.6429rem', fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(color) }}>{value}%</Typography>
       </Box>
     </Box>
   )
@@ -227,7 +228,7 @@ return (
           </Typography>
           {clusterRecs.slice(0, 3).map((rec, idx) => (
             <Box key={idx} title={`${rec.vm_name || rec.vmid} -> ${rec.target_node}: ${drsReasonText(rec, t)}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, py: 0.25 }}>
-              <i className='ri-arrow-right-line' style={{ fontSize: '0.6429rem', color: '#D97706', flexShrink: 0 }} />
+              <i className='ri-arrow-right-line' style={{ fontSize: '0.6429rem', color: 'var(--mui-palette-warning-main)', flexShrink: 0 }} />
               <Typography sx={{ fontSize: '0.6429rem', fontWeight: 600, flexShrink: 0, maxWidth: 80 }} noWrap>
                 {rec.vm_name || `VM ${rec.vmid}`}
               </Typography>

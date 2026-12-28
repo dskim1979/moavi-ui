@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시
 
 function formatUptime(seconds) {
@@ -106,8 +107,8 @@ function UptimeNodesWidget({ data, loading }) {
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className='ri-time-line' style={{ fontSize: '0.8571rem', color, opacity: 0.8 }} />
-              <Typography variant='caption' sx={{ fontWeight: 700, color, fontSize: '0.7857rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+              <i className='ri-time-line' style={{ fontSize: '0.8571rem', color: moaviText(color), opacity: 0.8 }} />
+              <Typography variant='caption' sx={{ fontWeight: 700, color: moaviText(color), fontSize: '0.7857rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
                 {node.status === 'online' ? formatUptime(node.uptime) : t('common.offline')}
               </Typography>
             </Box>

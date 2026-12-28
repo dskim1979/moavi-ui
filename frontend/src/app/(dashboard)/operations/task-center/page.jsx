@@ -100,7 +100,7 @@ function replicaStateKey(row) {
 }
 const REPLICA_COLOR = { replica_idle: '#0F6E56', replica_retry: '#EF9F27', replica_waiting: '#888', full_copy: '#1668E3', copying: '#1668E3', failover: '#A32D2D' }
 function ReplicaTypeChip({ ko }) {
-  return <Chip size='small' label={ko ? 'Proxmox 복제' : 'Proxmox replica'} sx={{ height: 22, fontSize: 12, fontWeight: 600, bgcolor: '#E1F5EE', color: '#085041' }} />
+  return <Chip size='small' label={ko ? 'Proxmox 복제' : 'Proxmox replica'} sx={{ height: 22, fontSize: 12, fontWeight: 600, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)' }} />
 }
 function ReplicaStateChip({ row, ko }) {
   const k = replicaStateKey(row)
@@ -348,7 +348,7 @@ export default function JobsPage() {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, height: '100%' }}>
             <Typography
               variant='body2'
-              sx={{ opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '50%' }}
+              sx={{ color: 'var(--mui-palette-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '50%' }}
             >
               {params.row.type === 'rolling_update' ? rollingUpdateDetail(params.row, t) : migrationJobDetail(k => t(k), params.row)}
             </Typography>

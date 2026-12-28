@@ -64,7 +64,7 @@ export default function AliasIpsetAutocomplete({ options, value, onChange, label
           <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
             <span style={{ fontSize: 12 }}>{typeof opt === 'string' ? opt : opt.label}</span>
             {typeof opt !== 'string' && opt.secondary && (
-              <span style={{ fontSize: 11, opacity: 0.6, marginLeft: 8 }}>{opt.secondary}</span>
+              <span style={{ fontSize: 11, color: 'var(--mui-palette-text-secondary)', marginLeft: 8 }}>{opt.secondary}</span>
             )}
           </Box>
         </li>

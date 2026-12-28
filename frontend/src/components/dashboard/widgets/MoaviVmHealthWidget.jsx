@@ -208,7 +208,7 @@ function ProblemCard({ v, onClick, en, L, now }) {
           {ps === 'unexpected-restart' ? (en ? `${moaviElapsed(since, en, now)} ago` : moaviElapsed(since, en, now).replace('째', ' 전')) : moaviElapsed(since, en, now)}
         </Typography>
       </Box>
-      <Typography noWrap sx={{ fontSize: '0.88rem', fontWeight: 700, mt: 0.5 }}>{v.name} <span style={{ fontWeight: 400, opacity: 0.6 }}>({v.vmid})</span></Typography>
+      <Typography noWrap sx={{ fontSize: '0.88rem', fontWeight: 700, mt: 0.5 }}>{v.name} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>({v.vmid})</span></Typography>
       <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{v.cluster} · {v.node}{since ? ` · ${L.since(new Date(since).toLocaleTimeString(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' }))}` : ''}</Typography>
       {v.ip && <Typography noWrap sx={{ fontFamily: MONO, fontSize: '0.72rem', color: 'text.secondary' }}>{v.ip}</Typography>}
     </Box>
@@ -407,7 +407,7 @@ function Tiles({ data, groups, problems, k, onSelect, en, L, c }) {
                     return (
                       <Box component='tr' key={v._k} onClick={() => onSelect(v._k)} title={moaviHealthText(v, en)} sx={{ cursor: 'pointer', borderTop: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: c.surfaceHover } }}>
                         <td><Box component='span' sx={{ px: 0.6, py: 0.1, borderRadius: 0.5, bgcolor: col, color: '#fff', fontWeight: 700, fontSize: '0.66rem' }}>{moaviStatusText(ps, en)}</Box></td>
-                        <td style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{v.name}</b> <span style={{ opacity: 0.6 }}>({v.vmid})</span></td>
+                        <td style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{v.name}</b> <span style={{ color: 'var(--mui-palette-text-secondary)' }}>({v.vmid})</span></td>
                         <td>{v.node}</td>
                         <td style={{ fontVariantNumeric: 'tabular-nums' }}>{since ? hm(since) : '—'}</td>
                         <td style={{ fontWeight: 700, color: col, fontVariantNumeric: 'tabular-nums' }}>{ps === 'unexpected-restart' ? (en ? `${moaviElapsed(since, en, now)} ago` : moaviElapsed(since, en, now).replace('째', ' 전')) : moaviElapsed(since, en, now)}</td>

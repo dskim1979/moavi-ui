@@ -51,13 +51,13 @@ export default function AuditActorCell({ row }: { row: AuditActorRow }) {
     return (
       <Stack direction='row' alignItems='center' spacing={1} sx={{ minWidth: 0 }}>
         <i className={isServiceAccountRow(row) ? 'ri-robot-2-line' : 'ri-key-2-line'} />
-        <Typography variant='body2' noWrap sx={{ opacity: row.api_token_name ? 1 : 0.5 }}>{text}</Typography>
+        <Typography variant='body2' noWrap sx={{ color: row.api_token_name ? undefined : 'var(--mui-palette-text-secondary)' }}>{text}</Typography>
       </Stack>
     )
   }
 
   return (
-    <Typography variant='body2' sx={{ opacity: row.user_email ? 1 : 0.5 }}>
+    <Typography variant='body2' sx={{ color: row.user_email ? undefined : 'var(--mui-palette-text-secondary)' }}>
       {text}
     </Typography>
   )

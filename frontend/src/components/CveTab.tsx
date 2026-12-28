@@ -5,6 +5,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRBAC } from '@/contexts/RBACContext'
 import { dateStamp, downloadCsv, filenameSlug, timestampCell, toCsv } from '@/lib/export/download'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import {
   Box,
   Button,
@@ -305,7 +306,7 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
     const partial = coverage.known && !coverage.full
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-        <Box sx={{ color: partial ? 'warning.main' : 'success.main', mb: 2, display: 'flex' }}>
+        <Box sx={{ color: moaviText(partial ? 'warning.main' : 'success.main'), mb: 2, display: 'flex' }}>
           <i className={partial ? 'ri-shield-keyhole-line' : 'ri-checkbox-circle-line'} style={{ fontSize: 48 }} />
         </Box>
         <Typography variant="body1" fontWeight={600}>
@@ -347,7 +348,7 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
                 fontSize: 12,
                 fontWeight: 600,
                 bgcolor: activeFilters.has(sev) ? alpha(SEVERITY_COLORS[sev], 0.15) : 'action.hover',
-                color: activeFilters.has(sev) ? SEVERITY_COLORS[sev] : 'text.disabled',
+                color: moaviText(activeFilters.has(sev) ? SEVERITY_COLORS[sev] : 'text.disabled'),
                 border: '1px solid',
                 borderColor: activeFilters.has(sev) ? alpha(SEVERITY_COLORS[sev], 0.4) : 'divider',
                 cursor: 'pointer',
@@ -365,7 +366,7 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
                 fontSize: 12,
                 fontWeight: 600,
                 bgcolor: showNoFix ? 'action.selected' : 'action.hover',
-                color: showNoFix ? 'text.primary' : 'text.disabled',
+                color: moaviText(showNoFix ? 'text.primary' : 'text.disabled'),
                 border: '1px solid',
                 borderColor: 'divider',
                 cursor: 'pointer',
@@ -378,7 +379,7 @@ export default function CveTab({ connectionId, node, available }: CveTabProps) {
             <Tooltip title={degradedLabel || ''} disableHoverListener={!degradedLabel}>
               <Typography
                 variant="caption"
-                sx={{ opacity: degradedLabel ? 0.9 : 0.5, color: degradedLabel ? 'warning.main' : 'inherit', display: 'flex', alignItems: 'center', gap: 0.5 }}
+                sx={{ opacity: degradedLabel ? 0.9 : 0.5, color: moaviText(degradedLabel ? 'warning.main' : 'inherit'), display: 'flex', alignItems: 'center', gap: 0.5 }}
               >
                 {degradedLabel && <i className="ri-error-warning-line" style={{ fontSize: 14 }} />}
                 {t('coverage', { scanned: coverage.scanned, tracked: coverage.tracked })}

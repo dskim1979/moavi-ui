@@ -254,7 +254,7 @@ function ApiTokenOffboardingWarning({ tokens, warningKey, fallbackWarning, delet
             <Typography variant='body2' component='span' sx={{ color: 'inherit', display: 'block' }}>
               {t ? t('usersPage.apiTokens.deleteCheckbox') : 'Delete these tokens as well'}
             </Typography>
-            <Typography variant='caption' component='span' sx={{ color: 'inherit', opacity: 0.85, display: 'block' }}>
+            <Typography variant='caption' component='span' sx={{ color: 'inherit', display: 'block' }}>
               {t
                 ? t('usersPage.apiTokens.deleteHint')
                 : 'Any integration using them stops working immediately. This cannot be undone.'}
@@ -1001,7 +1001,7 @@ return
   return (
     <Dialog open={open} onClose={onClose}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <i className='ri-error-warning-line' style={{ color: '#ef4444' }} />
+        <i className='ri-error-warning-line' style={{ color: 'var(--mui-palette-error-main)' }} />
         {t ? t('usersPage.deleteUser') : 'Delete user'}
       </DialogTitle>
       <DialogContent>
@@ -1096,7 +1096,7 @@ function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
   return (
     <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <i className='ri-lock-unlock-line' style={{ color: '#ef4444' }} />
+        <i className='ri-lock-unlock-line' style={{ color: 'var(--mui-palette-error-main)' }} />
         {t('twoFactor.adminDisableConfirmTitle', { email: expectedEmail })}
       </DialogTitle>
       <DialogContent>
@@ -1711,7 +1711,7 @@ return () => setPageInfo('', '', '')
             return (
               <Tooltip title={t('twoFactor.statusEnabled')} slotProps={tooltipSlot}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-                  <i className='ri-shield-check-line' style={{ fontSize: 18, color: '#22c55e' }} />
+                  <i className='ri-shield-check-line' style={{ fontSize: 18, color: 'var(--mui-palette-success-main)' }} />
                 </Box>
               </Tooltip>
             )
@@ -1720,7 +1720,7 @@ return () => setPageInfo('', '', '')
             return (
               <Tooltip title={t('twoFactor.requirementPending')} slotProps={tooltipSlot}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-                  <i className='ri-time-line' style={{ fontSize: 18, color: '#f59e0b' }} />
+                  <i className='ri-time-line' style={{ fontSize: 18, color: 'var(--mui-palette-warning-main)' }} />
                 </Box>
               </Tooltip>
             )

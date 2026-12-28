@@ -59,7 +59,7 @@ function BackupRecentWidget({ data, loading }) {
         }}
       >
         <Box sx={{ textAlign: 'center' }}>
-          <Typography variant='h4' sx={{ fontWeight: 800, color: backups24h.error > 0 ? '#D97706' : '#16A34A' }}>
+          <Typography variant='h4' sx={{ fontWeight: 800, color: backups24h.error > 0 ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-success-main)' }}>
             {backups24h.ok}/{backups24h.total}
           </Typography>
           <Typography variant='caption' sx={{ color: 'text.secondary' }}>
@@ -69,7 +69,7 @@ function BackupRecentWidget({ data, loading }) {
 
         {backups24h.error > 0 && (
           <Box sx={{ mt: 2, p: 1.5, bgcolor: '#D9770622', borderRadius: 1, textAlign: 'center' }}>
-            <Typography variant='body2' sx={{ color: '#D97706', fontWeight: 700 }}>
+            <Typography variant='body2' sx={{ color: 'var(--mui-palette-warning-main)', fontWeight: 700 }}>
               {backups24h.error} {t('jobs.failed').toLowerCase()}
             </Typography>
           </Box>
@@ -77,7 +77,7 @@ function BackupRecentWidget({ data, loading }) {
 
         {backups24h.error === 0 && (
           <Box sx={{ mt: 2, p: 1.5, bgcolor: '#16A34A22', borderRadius: 1, textAlign: 'center' }}>
-            <Typography variant='body2' sx={{ color: '#16A34A', fontWeight: 700 }}>
+            <Typography variant='body2' sx={{ color: 'var(--mui-palette-success-main)', fontWeight: 700 }}>
               {t('common.success')}
             </Typography>
           </Box>

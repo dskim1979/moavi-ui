@@ -7,6 +7,7 @@ import {
   Box, Chip, CircularProgress, Paper, Skeleton, Stack, Typography, useTheme,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 interface GreenData {
   power: { current: number; max: number; monthly: number; yearly: number }
@@ -86,7 +87,7 @@ export default function MyGreenCard({ vdcId }: Props) {
     return (
       <Paper variant="outlined" sx={{ p: 2, background: `linear-gradient(135deg, ${alpha(greenColor, 0.04)} 0%, transparent 100%)` }}>
         <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-          <i className="ri-leaf-line" style={{ color: greenColor }} />
+          <i className="ri-leaf-line" style={{ color: moaviText(greenColor) }} />
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
             {t('myVdc.cockpit.greenTitle')}
           </Typography>
@@ -115,7 +116,7 @@ export default function MyGreenCard({ vdcId }: Props) {
 
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2, position: 'relative' }}>
         <Stack direction="row" alignItems="center" spacing={1.5}>
-          <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: alpha(greenColor, 0.1), color: greenColor, display: 'flex' }}>
+          <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: alpha(greenColor, 0.1), color: moaviText(greenColor), display: 'flex' }}>
             <i className="ri-leaf-line" style={{ fontSize: 20 }} />
           </Box>
           <Box>
@@ -130,14 +131,14 @@ export default function MyGreenCard({ vdcId }: Props) {
             <CircularProgress variant="determinate" value={100} size={48} thickness={4} sx={{ color: alpha(scoreColor, 0.15) }} />
             <CircularProgress variant="determinate" value={efficiency.score} size={48} thickness={4} sx={{ color: scoreColor, position: 'absolute', left: 0 }} />
             <Box sx={{ top: 0, left: 0, bottom: 0, right: 0, position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Typography variant="caption" fontWeight={800} sx={{ color: scoreColor, fontSize: 13 }}>{efficiency.score}</Typography>
+              <Typography variant="caption" fontWeight={800} sx={{ color: moaviText(scoreColor), fontSize: 13 }}>{efficiency.score}</Typography>
             </Box>
           </Box>
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
               {t('myVdc.cockpit.greenScore')}
             </Typography>
-            <Typography variant="caption" fontWeight={700} sx={{ color: scoreColor }}>
+            <Typography variant="caption" fontWeight={700} sx={{ color: moaviText(scoreColor) }}>
               {efficiency.score >= 70 ? t('myVdc.cockpit.greenLabel') : efficiency.score >= 50 ? t('myVdc.cockpit.greenLabelMid') : t('myVdc.cockpit.greenLabelLow')}
             </Typography>
           </Box>
@@ -147,12 +148,12 @@ export default function MyGreenCard({ vdcId }: Props) {
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ position: 'relative' }}>
         <Paper variant="outlined" sx={{ flex: 1, p: 1.5, bgcolor: alpha(warningColor, 0.04), borderColor: alpha(warningColor, 0.2) }}>
           <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.75 }}>
-            <i className="ri-flashlight-line" style={{ fontSize: 16, color: warningColor }} />
+            <i className="ri-flashlight-line" style={{ fontSize: 16, color: moaviText(warningColor) }} />
             <Typography variant="caption" fontWeight={600} color="text.secondary">
               {t('myVdc.cockpit.greenConsumption')}
             </Typography>
           </Stack>
-          <Typography variant="h6" fontWeight={800} sx={{ color: warningColor, lineHeight: 1.1 }}>
+          <Typography variant="h6" fontWeight={800} sx={{ color: moaviText(warningColor), lineHeight: 1.1 }}>
             {power.current.toLocaleString()} W
           </Typography>
           <Stack direction="row" spacing={2} sx={{ mt: 0.75 }}>
@@ -169,12 +170,12 @@ export default function MyGreenCard({ vdcId }: Props) {
 
         <Paper variant="outlined" sx={{ flex: 1, p: 1.5, bgcolor: alpha(co2Color, 0.04), borderColor: alpha(co2Color, 0.2) }}>
           <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.75 }}>
-            <i className="ri-cloud-line" style={{ fontSize: 16, color: co2Color }} />
+            <i className="ri-cloud-line" style={{ fontSize: 16, color: moaviText(co2Color) }} />
             <Typography variant="caption" fontWeight={600} color="text.secondary">
               {t('myVdc.cockpit.greenCo2')}
             </Typography>
           </Stack>
-          <Typography variant="h6" fontWeight={800} sx={{ color: co2Color, lineHeight: 1.1 }}>
+          <Typography variant="h6" fontWeight={800} sx={{ color: moaviText(co2Color), lineHeight: 1.1 }}>
             {co2.yearly.toLocaleString()} kg/{t('myVdc.cockpit.greenYear')}
           </Typography>
           <Stack direction="row" spacing={2} sx={{ mt: 0.75 }}>
@@ -191,7 +192,7 @@ export default function MyGreenCard({ vdcId }: Props) {
 
         <Paper variant="outlined" sx={{ flex: 1, p: 1.5, bgcolor: alpha(greenColor, 0.04), borderColor: alpha(greenColor, 0.2) }}>
           <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.75 }}>
-            <i className="ri-plant-line" style={{ fontSize: 16, color: greenColor }} />
+            <i className="ri-plant-line" style={{ fontSize: 16, color: moaviText(greenColor) }} />
             <Typography variant="caption" fontWeight={600} color="text.secondary">
               {t('myVdc.cockpit.greenEquivalents')}
             </Typography>
@@ -204,7 +205,7 @@ export default function MyGreenCard({ vdcId }: Props) {
               </Typography>
             </Stack>
             <Stack direction="row" alignItems="center" spacing={0.75}>
-              <i className="ri-plant-fill" style={{ fontSize: 14, opacity: 0.6, color: greenColor }} />
+              <i className="ri-plant-fill" style={{ fontSize: 14, opacity: 0.6, color: moaviText(greenColor) }} />
               <Typography variant="body2">
                 <strong>{co2.equivalentTrees}</strong> {t('myVdc.cockpit.greenTreesYear')}
               </Typography>
@@ -214,8 +215,8 @@ export default function MyGreenCard({ vdcId }: Props) {
       </Stack>
 
       <Stack direction="row" spacing={1.5} sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', position: 'relative' }}>
-        <Chip size="small" icon={<i className="ri-flashlight-fill" style={{ fontSize: 12 }} />} label={`PUE: ${efficiency.pue}`} sx={{ bgcolor: alpha(warningColor, 0.1), color: warningColor }} />
-        <Chip size="small" icon={<i className="ri-server-line" style={{ fontSize: 12 }} />} label={`${efficiency.vmPerKw} ${t('myVdc.cockpit.greenVmsPerKw')}`} sx={{ bgcolor: alpha(co2Color, 0.1), color: co2Color }} />
+        <Chip size="small" icon={<i className="ri-flashlight-fill" style={{ fontSize: 12 }} />} label={`PUE: ${efficiency.pue}`} sx={{ bgcolor: alpha(warningColor, 0.1), color: moaviText(warningColor) }} />
+        <Chip size="small" icon={<i className="ri-server-line" style={{ fontSize: 12 }} />} label={`${efficiency.vmPerKw} ${t('myVdc.cockpit.greenVmsPerKw')}`} sx={{ bgcolor: alpha(co2Color, 0.1), color: moaviText(co2Color) }} />
       </Stack>
     </Paper>
   )

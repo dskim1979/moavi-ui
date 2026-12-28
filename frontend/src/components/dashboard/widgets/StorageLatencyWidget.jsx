@@ -12,6 +12,7 @@ import { formatLatency } from '@/lib/metrics/latency'
 
 import ConnectionFilter from './ConnectionFilter'
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // The amber of the latency curve in the guest's Disk I/O chart, so the same
 // figure reads the same way in both places when no threshold judges it.
@@ -125,7 +126,7 @@ function StorageLatencyWidget({ data, loading: dashboardLoading, config, onUpdat
           what names the figure on screen. The filter stays mounted on an empty
           list because its selection is persisted and must stay reachable. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <i className='ri-pulse-line' style={{ fontSize: '1rem', color: ACCENT }} />
+        <i className='ri-pulse-line' style={{ fontSize: '1rem', color: moaviText(ACCENT) }} />
         <Typography variant='caption' sx={{ fontWeight: 700, fontSize: '0.7857rem', color: c.textPrimary }}>
           {t('dashboard.widgetStorageLatency.title')}
         </Typography>
@@ -196,7 +197,7 @@ function StorageLatencyWidget({ data, loading: dashboardLoading, config, onUpdat
                   <Box sx={{ flex: 1, height: 6, borderRadius: 3, bgcolor: c.surfaceSubtle, overflow: 'hidden' }}>
                     <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: color, borderRadius: 3, transition: 'width 0.4s ease' }} />
                   </Box>
-                  <Typography variant='caption' sx={{ fontWeight: 700, fontSize: '0.7857rem', minWidth: 48, textAlign: 'right', color: severity === 'none' ? c.textPrimary : color }}>
+                  <Typography variant='caption' sx={{ fontWeight: 700, fontSize: '0.7857rem', minWidth: 48, textAlign: 'right', color: moaviText(severity === 'none' ? c.textPrimary : color) }}>
                     {formatLatency(row.latency_ms)}
                   </Typography>
                 </Box>

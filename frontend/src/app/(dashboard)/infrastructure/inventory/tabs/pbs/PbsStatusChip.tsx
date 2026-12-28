@@ -36,7 +36,7 @@ export default function PbsStatusChip({ color = 'default', withDot = false, sx, 
                 height: 8,
                 borderRadius: '50%',
                 backgroundColor: 'currentColor',
-                opacity: 0.9,
+                color: 'var(--mui-palette-text-secondary)',
                 flexShrink: 0,
               }}
             />

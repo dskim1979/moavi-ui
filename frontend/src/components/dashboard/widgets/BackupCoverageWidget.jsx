@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Box, CircularProgress, Typography, useTheme } from '@mui/material'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const GUEST_STATUS_COLORS = { running: '#16A34A', stopped: '#DC2626', paused: '#D97706', suspended: '#D97706' }
 
@@ -59,7 +60,7 @@ function BackupCoverageWidget() {
       ) : (
         <>
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1 }}>
-            <Typography variant='h4' sx={{ fontWeight: 800, color: count > 0 ? '#D97706' : '#16A34A' }}>{count}</Typography>
+            <Typography variant='h4' sx={{ fontWeight: 800, color: moaviText(count > 0 ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-success-main)') }}>{count}</Typography>
             <Typography variant='caption' sx={{ color: 'text.secondary' }}>
               {count > 0 ? t('dashboard.widgetBackupCoverage.uncovered') : t('backups.coverage.allCovered')}
             </Typography>

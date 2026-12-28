@@ -86,6 +86,7 @@ import PoolDialog, { type PoolDialogState, type PoolOwner } from './components/P
 import PoolMembersDialog, { type PoolMembersState } from './components/PoolMembersDialog'
 import { isVdcPool } from './components/poolMembers'
 import { InventoryLoadedContext } from './inventoryLoadedContext'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import MoaviVmwareTreeSection from '@/components/moavi/vmware/MoaviVmwareTreeSection' // MOAVI: VMware 를 Proxmox 와 같은 트리에 (모니터링)
 import { MoaviMigrationsRow, MoaviRootHeader } from '@/components/moavi/vmware/MoaviTreeRoot' // MOAVI: 트리 뿌리 'MOAVI' 아래 하이퍼바이저
 
@@ -2692,7 +2693,7 @@ return favorites.has(vmKey)
             {v.displayName}
           </Typography>
           {v.subnet && (
-            <span style={{ opacity: 0.45, fontSize: 11 }}>{v.subnet.cidr}</span>
+            <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>{v.subnet.cidr}</span>
           )}
         </Box>
       }
@@ -2785,7 +2786,7 @@ return favorites.has(vmKey)
         <Box sx={{ position: 'absolute', bottom: -2, right: -2, width: 8, height: 8, borderRadius: '50%', bgcolor: pbs.status === 'online' ? '#4caf50' : '#f44336', border: '1.5px solid', borderColor: 'background.paper' }} />
       </Box>
       <span style={{ fontSize: 13 }}>{pbs.name}</span>
-      <span style={{ opacity: 0.5, fontSize: 11 }}>
+      <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>
         ({t('inventory.counts.backups', { count: pbs.stats.backupCount })})
       </span>
     </Box>
@@ -2822,7 +2823,7 @@ return favorites.has(vmKey)
         </Box>
         <span style={{ fontSize: 10 }}>{ds.usagePercent}%</span>
       </Box>
-      <span style={{ opacity: 0.5, fontSize: 11 }}>
+      <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>
         ({ds.backupCount})
       </span>
     </Box>
@@ -3346,14 +3347,14 @@ return favorites.has(vmKey)
           )}
           {onToggleShowVmId && (
             <Tooltip title={showVmId ? t('inventory.hideVmId') : t('inventory.showVmId')}>
-              <IconButton size='small' onClick={onToggleShowVmId} sx={{ color: showVmId ? 'primary.main' : 'text.disabled' }}>
+              <IconButton size='small' onClick={onToggleShowVmId} sx={{ color: moaviText(showVmId ? 'primary.main' : 'text.disabled') }}>
                 <i className="ri-hashtag" style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
           )}
           {viewMode === 'tree' && onToggleGuestSort && (
             <Tooltip title={guestSort === 'name' ? t('inventory.sortGuestsByVmid') : t('inventory.sortGuestsByName')}>
-              <IconButton size='small' onClick={onToggleGuestSort} sx={{ color: guestSort === 'name' ? 'primary.main' : 'text.disabled' }}>
+              <IconButton size='small' onClick={onToggleGuestSort} sx={{ color: moaviText(guestSort === 'name' ? 'primary.main' : 'text.disabled') }}>
                 <i className={guestSort === 'name' ? 'ri-sort-alphabet-asc' : 'ri-sort-number-asc'} style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -3441,7 +3442,7 @@ return favorites.has(vmKey)
           {(!allowedViewModes || allowedViewModes.has('favorites')) && (
             <ToggleButton value="favorites">
               <Tooltip title={`${t('navigation.favorites')} (${favoritesList.length})`}>
-                <i className={favoritesList.length > 0 ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 16, color: favoritesList.length > 0 ? '#ffc107' : undefined }} />
+                <i className={favoritesList.length > 0 ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 16, color: moaviText(favoritesList.length > 0 ? 'var(--mui-palette-warning-main)' : undefined) }} />
               </Tooltip>
             </ToggleButton>
           )}
@@ -3574,7 +3575,7 @@ return favorites.has(vmKey)
                             text.primary, weight 700, size 13) — only the
                             count stays muted, same as the other sections. */}
                         <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13 }}>{vdcName}</Typography>
-                        <span style={{ opacity: 0.5, fontSize: 11 }}>({count})</span>
+                        <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({count})</span>
                       </Box>
                     </Box>
                   )
@@ -3754,8 +3755,8 @@ return (
                     '&:hover': { bgcolor: 'action.hover' }
                   }}>
                   <i className={isCollapsed ? "ri-add-line" : "ri-subtract-line"} style={{ fontSize: 14, opacity: 0.7 }} />
-                  <i className="ri-price-tag-3-fill" style={{ fontSize: 14, color: tc }} />
-                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13, color: tc }}>{tag}</Typography>
+                  <i className="ri-price-tag-3-fill" style={{ fontSize: 14, color: moaviText(tc) }} />
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13, color: moaviText(tc) }}>{tag}</Typography>
                   <Typography variant="body2" sx={{ fontSize: 13, color: 'text.secondary' }}>({totalCount})</Typography>
                 </Box>
                 {/* Entities (clusters/nodes) avec ce tag */}
@@ -4028,14 +4029,14 @@ return (
                     <NodeIcon status={n.status} maintenance={n.maintenance} size={16} />
                     <span style={{ fontSize: 13 }}>{clu.name}</span>
                     <MoaviHwBadge connId={clu.connId} node={n.node} />
-                    <span style={{ opacity: 0.5, fontSize: 11 }}>({n.vms.length})</span>
+                    <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({n.vms.length})</span>
                     {clu.cephHealth && clu.cephHealth !== 'HEALTH_OK' && (
                       <Box component="span" sx={{ display: 'flex', alignItems: 'center', ml: 0.5 }}>
                         <i
                           className={clu.cephHealth === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'}
                           style={{
                             fontSize: 14,
-                            color: clu.cephHealth === 'HEALTH_ERR' ? '#f44336' : '#ff9800'
+                            color: moaviText(clu.cephHealth === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)')
                           }}
                         />
                       </Box>
@@ -4118,7 +4119,7 @@ return (
                     <NodeIcon status={n.status} maintenance={n.maintenance} size={16} />
                     <span style={{ fontSize: 13 }}>{n.node}</span>
                     <MoaviHwBadge connId={clu.connId} node={n.node} />
-                    <span style={{ opacity: 0.5, fontSize: 11 }}>({n.vms.length})</span>
+                    <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({n.vms.length})</span>
                   </Box>
                   </Tooltip>
                 }
@@ -4152,7 +4153,7 @@ return (
                         className={clu.cephHealth === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'}
                         style={{
                           fontSize: 14,
-                          color: clu.cephHealth === 'HEALTH_ERR' ? '#f44336' : '#ff9800'
+                          color: moaviText(clu.cephHealth === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)')
                         }}
                       />
                     </Box>
@@ -4175,7 +4176,7 @@ return (
                       <NodeIcon status={n.status} maintenance={n.maintenance} size={16} />
                       <span style={{ fontSize: 13 }}>{n.node}</span>
                       <MoaviHwBadge connId={clu.connId} node={n.node} />
-                      <span style={{ opacity: 0.5, fontSize: 11 }}>({n.vms.length})</span>
+                      <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({n.vms.length})</span>
                     </Box>
                     </Tooltip>
                   }
@@ -4322,16 +4323,16 @@ return (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, width: '100%' }}>
                 {isCeph(s.type)
                   ? <img src="/images/ceph-logo.svg" alt="" width={14} height={14} style={{ flexShrink: 0, opacity: 0.8 }} />
-                  : <i className={storageIcon(s.type)} style={{ fontSize: 14, color: storageColor(s.type), opacity: 0.8, flexShrink: 0 }} />
+                  : <i className={storageIcon(s.type)} style={{ fontSize: 14, color: moaviText(storageColor(s.type)), opacity: 0.8, flexShrink: 0 }} />
                 }
                 <span style={{ fontSize: 13 }}>{s.storage}</span>
-                <span style={{ opacity: 0.4, fontSize: 10, flexShrink: 0 }}>{s.type}</span>
+                <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 10, flexShrink: 0 }}>{s.type}</span>
                 {s.total > 0 && (
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto', flexShrink: 0 }}>
                     <Box sx={{ width: 30, height: 3, bgcolor: 'action.hover', borderRadius: 1, overflow: 'hidden' }}>
                       <Box sx={{ width: `${s.usedPct}%`, height: '100%', bgcolor: s.usedPct > 90 ? 'error.main' : s.usedPct > 70 ? 'warning.main' : 'success.main' }} />
                     </Box>
-                    <span style={{ fontSize: 10, opacity: 0.5 }}>{s.usedPct}%</span>
+                    <span style={{ fontSize: 10, color: 'var(--mui-palette-text-secondary)' }}>{s.usedPct}%</span>
                   </Box>
                 )}
               </Box>
@@ -4358,8 +4359,8 @@ return (
                   label={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                       <NodeIcon status={n.status} size={16} hwConn={cs.connId} hwNode={n.node} />
-                      <span style={{ fontSize: 13, opacity: n.status === 'online' ? 1 : 0.5 }}>{n.node}</span>
-                      <span style={{ opacity: 0.4, fontSize: 11 }}>({n.storages.length})</span>
+                      <span style={{ fontSize: 13, color: moaviText(n.status === 'online' ? undefined : 'var(--mui-palette-text-secondary)') }}>{n.node}</span>
+                      <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>({n.storages.length})</span>
                     </Box>
                   }
                 >
@@ -4477,7 +4478,7 @@ return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, py: 0.25 }}>
                               <i className="ri-cloud-line" style={{ fontSize: 14, opacity: 0.7 }} />
                               <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13 }}>{g.vdcName}</Typography>
-                              <span style={{ opacity: 0.5, fontSize: 11 }}>({g.vnets.length})</span>
+                              <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({g.vnets.length})</span>
                             </Box>
                           }
                         >
@@ -4544,7 +4545,7 @@ return (
                           <NodeIcon status={nodeStatus || 'online'} size={16} hwConn={cId} hwNode={node} />
                           <span style={{ fontSize: 13 }}>{node}</span>
                           {nodeCountLabel && (
-                            <span style={{ opacity: 0.4, fontSize: 11 }}>({nodeCountLabel})</span>
+                            <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>({nodeCountLabel})</span>
                           )}
                         </Box>
                       }
@@ -4571,7 +4572,7 @@ return (
                               <span style={{ fontSize: 13 }}>
                                 {tag === 'untagged' ? 'Untagged' : `VLAN ${tag}`}
                               </span>
-                              <span style={{ opacity: 0.4, fontSize: 11 }}>({entries.length})</span>
+                              <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>({entries.length})</span>
                             </Box>
                           }
                         >
@@ -4587,10 +4588,10 @@ return (
                                     <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                       {vm.name}
                                     </Typography>
-                                    <span style={{ opacity: 0.4, fontSize: 11 }}>
+                                    <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>
                                       {vm.vmid}
                                     </span>
-                                    <span style={{ opacity: 0.4, fontSize: 10 }}>
+                                    <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 10 }}>
                                       {bridgeLabel(networkVnetAliases[cId], bridge)}
                                     </span>
                                   </Box>
@@ -4610,8 +4611,8 @@ return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                               <i className="ri-git-branch-line" style={{ fontSize: 14, opacity: 0.5 }} />
                               <span style={{ fontSize: 13 }}>{vnet.alias || vnet.vnet}</span>
-                              {seg && <span style={{ opacity: 0.55, fontSize: 11 }}>{seg}</span>}
-                              <span style={{ opacity: 0.4, fontSize: 11 }}>({entries.length})</span>
+                              {seg && <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>{seg}</span>}
+                              <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>({entries.length})</span>
                             </Box>
                           }
                         >
@@ -4627,8 +4628,8 @@ return (
                                     <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                       {vm.name}
                                     </Typography>
-                                    <span style={{ opacity: 0.4, fontSize: 11 }}>{vm.vmid}</span>
-                                    <span style={{ opacity: 0.4, fontSize: 10 }}>{bridgeLabel(networkVnetAliases[cId], bridge)}</span>
+                                    <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 11 }}>{vm.vmid}</span>
+                                    <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 10 }}>{bridgeLabel(networkVnetAliases[cId], bridge)}</span>
                                   </Box>
                                 }
                               />
@@ -4669,7 +4670,7 @@ return (
                   </Typography>
                   <Typography
                     variant="caption"
-                    sx={{ color: 'text.secondary', fontSize: 11, opacity: 0.7 }}
+                    sx={{ color: 'text.secondary', fontSize: 11 }}
                   >
                     {t('inventory.networkLoadFailed')}
                   </Typography>
@@ -4730,7 +4731,7 @@ return (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, py: 0.25 }}>
                       <i className="ri-cloud-line" style={{ fontSize: 14, opacity: 0.7 }} />
                       <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 13 }}>{g.vdcName}</Typography>
-                      <span style={{ opacity: 0.5, fontSize: 11 }}>({g.entries.length})</span>
+                      <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({g.entries.length})</span>
                     </Box>
                   }
                 >
@@ -4925,9 +4926,9 @@ return (
                     itemId={`ext-type:${type}`}
                     label={
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: cfg.color, opacity: 0.8 }} />}
+                        {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: moaviText(cfg.color), opacity: 0.8 }} />}
                         <span style={{ fontSize: 13 }}>{cfg.label}</span>
-                        <span style={{ fontSize: 11, opacity: 0.5 }}>
+                        <span style={{ fontSize: 11, color: 'var(--mui-palette-text-secondary)' }}>
                           ({conns.length}{totalVms > 0 ? `, ${t('inventory.counts.vms', { count: totalVms })}` : ''})
                         </span>
                       </Box>
@@ -4999,7 +5000,7 @@ return (
                           itemId={`ext:${conn.id}`}
                           label={
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: cfg.color, opacity: 0.8 }} />}
+                              {cfg.svgIcon ? <img src={cfg.svgIcon} alt="" width={14} height={14} style={{ opacity: 0.8 }} /> : <i className={cfg.icon} style={{ fontSize: 14, color: moaviText(cfg.color), opacity: 0.8 }} />}
                               <span style={{ fontSize: 13 }}>{conn.name}</span>
                               {/* Three mutually-exclusive states for the label suffix:
                                   1. vmsLoading   → spinner + "loading VMs…"
@@ -5012,7 +5013,7 @@ return (
                               {(conn as any).vmsLoading ? (
                                 <>
                                   <CircularProgress size={10} thickness={5} sx={{ color: cfg.color, opacity: 0.7 }} />
-                                  <span style={{ opacity: 0.5, fontSize: 11, fontStyle: 'italic' }}>
+                                  <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11, fontStyle: 'italic' }}>
                                     {t('inventory.ui.loadingVms')}
                                   </span>
                                 </>
@@ -5022,13 +5023,13 @@ return (
                                   sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
                                   title={t('inventory.ui.loadVmsFailed', { error: String((conn as any).vmsLoadError) })}
                                 >
-                                  <i className="ri-close-circle-fill" style={{ fontSize: 12, color: '#f44336' }} />
-                                  <span style={{ opacity: 0.6, fontSize: 11, color: '#f44336' }}>
+                                  <i className="ri-close-circle-fill" style={{ fontSize: 12, color: 'var(--mui-palette-error-main)' }} />
+                                  <span style={{ fontSize: 11, color: 'var(--mui-palette-error-main)' }}>
                                     <MT>unreachable</MT>
                                   </span>
                                 </Box>
                               ) : (
-                                <span style={{ opacity: 0.5, fontSize: 11 }}>
+                                <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>
                                   {anyHostResolved
                                     ? `(${t('inventory.counts.hosts', { count: groupedByHost.length })}, ${t('inventory.counts.vms', { count: allVms.length })})`
                                     : `(${allVms.length})`}
@@ -5082,7 +5083,7 @@ return (
                                         }} />
                                       </Box>
                                       <span style={{ fontSize: 13 }}>{host}</span>
-                                      <span style={{ opacity: 0.5, fontSize: 11 }}>({vms.length})</span>
+                                      <span style={{ color: 'var(--mui-palette-text-secondary)', fontSize: 11 }}>({vms.length})</span>
                                     </Box>
                                   }
                                 >

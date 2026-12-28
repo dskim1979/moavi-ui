@@ -1,5 +1,6 @@
 import React from 'react'
 import type { Status } from '../types'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function StatusChip({ status }: { status: Status }) {
   const map: Record<Status, { icon: string; color: string }> = {
@@ -11,7 +12,7 @@ function StatusChip({ status }: { status: Status }) {
 
   const { icon, color } = map[status] || map.unknown
 
-  return <i className={icon} style={{ fontSize: 18, color, flexShrink: 0 }} />
+  return <i className={icon} style={{ fontSize: 18, color: moaviText(color), flexShrink: 0 }} />
 }
 
 

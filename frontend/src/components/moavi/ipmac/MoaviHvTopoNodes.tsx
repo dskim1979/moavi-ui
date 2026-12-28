@@ -14,6 +14,7 @@ import { Box, LinearProgress, Tooltip, Typography } from '@mui/material'
 import { kindOf, KIND_COLOR, KIND_LABEL, KIND_LOGO, type IpMacKind } from '@/lib/moavi/ipmac/kinds'
 import type { HostBoxData, SectionData } from '@/lib/moavi/ipmac/compactTopo'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import type {
   HvConnNodeData, HvHealth, HvHostNodeData, HvNetNodeData, HvSummaryNodeData, HvVmNodeData, HvVmStatus,
 } from '@/lib/moavi/ipmac/topoHv'
@@ -129,7 +130,7 @@ function VmNode({ data }: NodeProps) {
         <Typography variant='caption' fontWeight={600} noWrap sx={{ flex: 1, fontSize: '0.7rem' }}>{d.label}</Typography>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <Typography variant='caption' noWrap sx={{ fontSize: '0.6rem', color, fontWeight: 500 }}>{VM_TEXT[en ? 'en' : 'ko'][d.status]}</Typography>
+        <Typography variant='caption' noWrap sx={{ fontSize: '0.6rem', color: moaviText(color), fontWeight: 500 }}>{VM_TEXT[en ? 'en' : 'ko'][d.status]}</Typography>
         <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.6rem', fontFamily: 'monospace' }}>{d.ips[0] ?? ''}</Typography>
       </Box>
     </Box>
@@ -147,7 +148,7 @@ function SummaryNode({ data }: NodeProps) {
         <Typography variant='body2' fontWeight={700} sx={{ fontSize: '0.78rem' }}>{d.label}</Typography>
       </Box>
       <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem' }}>
-        <Box component='span' sx={{ color: '#4caf50' }}>{en ? 'running' : '실행'} {d.running}</Box> · {en ? 'stopped' : '중지'} {d.stopped}
+        <Box component='span' sx={{ color: 'var(--mui-palette-success-main)' }}>{en ? 'running' : '실행'} {d.running}</Box> · {en ? 'stopped' : '중지'} {d.stopped}
       </Typography>
     </Box>
   )
@@ -212,7 +213,7 @@ function HostBoxNode({ data }: NodeProps) {
       ))}
       {d.summary && (
         <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem', borderTop: '1px solid', borderColor: 'divider', pt: 0.25 }}>
-          VM {d.summary.total} · <Box component='span' sx={{ color: '#4caf50' }}>{en ? 'running' : '실행'} {d.summary.running}</Box> · {en ? 'stopped' : '중지'} {d.summary.stopped}
+          VM {d.summary.total} · <Box component='span' sx={{ color: 'var(--mui-palette-success-main)' }}>{en ? 'running' : '실행'} {d.summary.running}</Box> · {en ? 'stopped' : '중지'} {d.summary.stopped}
         </Typography>
       )}
       <Handle type='source' position={Position.Bottom} style={{ background: '#666' }} />
@@ -226,7 +227,7 @@ function SectionNode({ data }: NodeProps) {
   return (
     <Box sx={{ width: d.width, height: d.height, display: 'flex', alignItems: 'center', gap: 1, px: 1, borderLeft: `4px solid ${d.kind === 'pbs' ? '#26a269' : KIND_COLOR[d.kind]}` }}>
       {d.kind === 'pbs'
-        ? <i className='ri-archive-line' style={{ fontSize: 20, color: '#26a269' }} />
+        ? <i className='ri-archive-line' style={{ fontSize: 20, color: 'var(--mui-palette-success-main)' }} />
         : <Box component='img' src={KIND_LOGO[d.kind]} alt={d.label} sx={{ width: 22, height: 22, objectFit: 'contain' }} />}
       <Typography variant='subtitle1' fontWeight={700}>{d.label}</Typography>
       <Typography variant='caption' color='text.secondary'>{en ? `${d.count}` : `${d.count}개`}</Typography>

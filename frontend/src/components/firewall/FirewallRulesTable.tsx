@@ -25,6 +25,7 @@ import type { FirewallRule, SecurityGroup } from './types'
 import { ActionChip, formatService } from './shared'
 import { formatLogLevel } from './logLevels'
 import RuleLogsButton from './RuleLogsButton'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 export type TableVariant = 'vm' | 'node'
 
@@ -212,18 +213,18 @@ export default function FirewallRulesTable({
                             sx={{
                               height: 20, fontSize: 10, fontWeight: 600,
                               bgcolor: isGroup ? alpha('#8b5cf6', 0.22) : rule.type === 'in' ? alpha('#3b82f6', 0.22) : alpha('#ec4899', 0.22),
-                              color: isGroup ? '#8b5cf6' : rule.type === 'in' ? '#3b82f6' : '#ec4899'
+                              color: isGroup ? 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' : rule.type === 'in' ? 'var(--mui-palette-primary-main)' : 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))'
                             }}
                           />
                         </TableCell>
 
                         {/* Source */}
-                        <TableCell sx={{ color: (isGroup || !rule.source) ? 'text.disabled' : 'text.primary', fontSize: 11, p: 0.5 }}>
+                        <TableCell sx={{ color: moaviText((isGroup || !rule.source) ? 'text.disabled' : 'text.primary'), fontSize: 11, p: 0.5 }}>
                           {isGroup ? '-' : (rule.source || 'any')}
                         </TableCell>
 
                         {/* Dest */}
-                        <TableCell sx={{ color: (isGroup || !rule.dest) ? 'text.disabled' : 'text.primary', fontSize: 11, p: 0.5 }}>
+                        <TableCell sx={{ color: moaviText((isGroup || !rule.dest) ? 'text.disabled' : 'text.primary'), fontSize: 11, p: 0.5 }}>
                           {isGroup ? '-' : (rule.dest || 'any')}
                         </TableCell>
 
@@ -241,8 +242,8 @@ export default function FirewallRulesTable({
                               size="small"
                               sx={{
                                 height: 22, fontSize: 10, fontWeight: 600,
-                                bgcolor: alpha('#8b5cf6', 0.22), color: '#8b5cf6',
-                                '& .MuiChip-icon': { color: '#8b5cf6' }
+                                bgcolor: alpha('#8b5cf6', 0.22), color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))',
+                                '& .MuiChip-icon': { color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }
                               }}
                             />
                           ) : (
@@ -291,12 +292,12 @@ export default function FirewallRulesTable({
                         </TableCell>
 
                         {/* Source */}
-                        <TableCell sx={{ color: rule.source ? 'text.primary' : 'text.disabled', fontSize: 11, p: 0.5 }}>
+                        <TableCell sx={{ color: moaviText(rule.source ? 'text.primary' : 'text.disabled'), fontSize: 11, p: 0.5 }}>
                           {isGroup ? '-' : (rule.source || 'any')}
                         </TableCell>
 
                         {/* Dest */}
-                        <TableCell sx={{ color: rule.dest ? 'text.primary' : 'text.disabled', fontSize: 11, p: 0.5 }}>
+                        <TableCell sx={{ color: moaviText(rule.dest ? 'text.primary' : 'text.disabled'), fontSize: 11, p: 0.5 }}>
                           {isGroup ? '-' : (rule.dest || 'any')}
                         </TableCell>
 
@@ -306,14 +307,14 @@ export default function FirewallRulesTable({
                         </TableCell>
 
                         {/* Port */}
-                        <TableCell sx={{ color: rule.dport ? 'text.primary' : 'text.disabled', fontSize: 11, p: 0.5 }}>
+                        <TableCell sx={{ color: moaviText(rule.dport ? 'text.primary' : 'text.disabled'), fontSize: 11, p: 0.5 }}>
                           {isGroup ? '-' : (rule.dport || '-')}
                         </TableCell>
                       </>
                     )}
 
                     {/* Log level — shared by both variants, like the Comment cell below */}
-                    <TableCell sx={{ fontSize: 11, p: 0.5, width: 80, color: formatLogLevel(rule.log) === '-' ? 'text.disabled' : 'text.primary' }}>
+                    <TableCell sx={{ fontSize: 11, p: 0.5, width: 80, color: moaviText(formatLogLevel(rule.log) === '-' ? 'text.disabled' : 'text.primary') }}>
                       {formatLogLevel(rule.log)}
                     </TableCell>
 

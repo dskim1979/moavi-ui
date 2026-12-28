@@ -21,6 +21,7 @@ import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨�
 
 import type { InventoryCluster, InventoryNode } from '../types'
 import { computeClusterStats } from './clusterStats'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const statusColors: Record<string, string> = {
   online: '#22c55e',
@@ -70,8 +71,8 @@ function SparkTooltip({ active, payload }: any) {
       py: 0.5,
       fontSize: '0.65rem',
     }}>
-      <Box sx={{ color: '#e57000', fontWeight: 600 }}>CPU: {payload[0]?.value ?? 0}%</Box>
-      {payload[1] && <Box sx={{ color: '#b35500', fontWeight: 600 }}>RAM: {payload[1]?.value ?? 0}%</Box>}
+      <Box sx={{ color: 'var(--mui-palette-warning-main)', fontWeight: 600 }}>CPU: {payload[0]?.value ?? 0}%</Box>
+      {payload[1] && <Box sx={{ color: 'var(--mui-palette-warning-main)', fontWeight: 600 }}>RAM: {payload[1]?.value ?? 0}%</Box>}
     </Box>
   )
 }
@@ -131,10 +132,10 @@ function NodeRow({ node, trends, connId }: { node: InventoryNode; trends?: Trend
         <Box sx={{ pl: 2 }}>
           <Box sx={{ display: 'flex', gap: 2, mb: 0.25 }}>
             <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem' }}>
-              CPU <Box component='span' sx={{ fontWeight: 600, color: getUsageColor(cpuPct) }}>{cpuPct.toFixed(0)}%</Box>
+              CPU <Box component='span' sx={{ fontWeight: 600, color: moaviText(getUsageColor(cpuPct)) }}>{cpuPct.toFixed(0)}%</Box>
             </Typography>
             <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem' }}>
-              RAM <Box component='span' sx={{ fontWeight: 600, color: getUsageColor(ramPct) }}>{ramPct.toFixed(0)}%</Box>
+              RAM <Box component='span' sx={{ fontWeight: 600, color: moaviText(getUsageColor(ramPct)) }}>{ramPct.toFixed(0)}%</Box>
             </Typography>
             {node.uptime != null && (
               <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem' }}>
@@ -342,7 +343,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
         {/* Location */}
         {cluster.locationLabel && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
-            <i className='ri-map-pin-2-fill' style={{ fontSize: 14, color: statusColors[cluster.status] }} />
+            <i className='ri-map-pin-2-fill' style={{ fontSize: 14, color: moaviText(statusColors[cluster.status]) }} />
             <Typography variant='body2' color='text.secondary'>
               {cluster.locationLabel}
             </Typography>
@@ -369,10 +370,10 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
         <Box sx={{ mb: 1 }}>
           <Box sx={{ display: 'flex', gap: 2, mb: 0.5 }}>
             <Typography variant='caption' color='text.secondary'>
-              CPU <Box component='span' sx={{ fontWeight: 600, color: getUsageColor(cpuPct) }}>{cpuPct.toFixed(1)}%</Box>
+              CPU <Box component='span' sx={{ fontWeight: 600, color: moaviText(getUsageColor(cpuPct)) }}>{cpuPct.toFixed(1)}%</Box>
             </Typography>
             <Typography variant='caption' color='text.secondary'>
-              RAM <Box component='span' sx={{ fontWeight: 600, color: getUsageColor(ramPct) }}>{ramPct.toFixed(1)}%</Box>
+              RAM <Box component='span' sx={{ fontWeight: 600, color: moaviText(getUsageColor(ramPct)) }}>{ramPct.toFixed(1)}%</Box>
             </Typography>
             {memTotal > 0 && (
               <Typography variant='caption' color='text.secondary' sx={{ fontSize: '0.65rem' }}>
@@ -430,7 +431,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
                     }} />
                     <i
                       className={vm.type === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-                      style={{ fontSize: 14, color: '#8b5cf6', flexShrink: 0 }}
+                      style={{ fontSize: 14, color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))', flexShrink: 0 }}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant='caption' fontWeight={600} noWrap>
@@ -441,7 +442,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
                       </Typography>
                     </Box>
                     {isRunning && vm.cpu != null && (
-                      <Typography variant='caption' fontWeight={600} sx={{ color: getUsageColor((vm.cpu || 0) * 100), flexShrink: 0 }}>
+                      <Typography variant='caption' fontWeight={600} sx={{ color: moaviText(getUsageColor((vm.cpu || 0) * 100)), flexShrink: 0 }}>
                         {((vm.cpu || 0) * 100).toFixed(0)}%
                       </Typography>
                     )}

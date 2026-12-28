@@ -11,6 +11,7 @@ import { formatPressure } from '@/lib/metrics/diskIo'
 import ExpandableChart from './ExpandableChart'
 import type { RrdTimeframe, SeriesPoint } from '../types'
 import { formatRrdTick, formatRrdTooltipTs } from '../helpers'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const SOME_COLOR = '#f59e0b'
 const FULL_COLOR = '#d97706'
@@ -34,8 +35,8 @@ export function IoPressureTooltip({ active, payload, label, tf, labels }: Toolti
   return (
     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(SOME_COLOR, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <i className="ri-pulse-line" style={{ fontSize: 13, color: SOME_COLOR }} />
-        <Typography variant="caption" sx={{ fontWeight: 700, color: SOME_COLOR }}>{labels.heading}</Typography>
+        <i className="ri-pulse-line" style={{ fontSize: 13, color: moaviText(SOME_COLOR) }} />
+        <Typography variant="caption" sx={{ fontWeight: 700, color: moaviText(SOME_COLOR) }}>{labels.heading}</Typography>
         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
       </Box>
       <Box sx={{ px: 1.5, py: 0.75 }}>

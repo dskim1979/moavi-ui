@@ -61,7 +61,7 @@ export const ContextMenuHeader = ({ icon, label, hint }: { icon: React.ReactNode
       {label}
     </Typography>
     {hint && (
-      <Typography sx={{ fontSize: '0.6875rem', color: 'primary.main', opacity: 0.65, ml: 'auto', pl: 1 }}>
+      <Typography sx={{ fontSize: '0.6875rem', color: 'primary.main', ml: 'auto', pl: 1 }}>
         {hint}
       </Typography>
     )}

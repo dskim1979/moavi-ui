@@ -105,6 +105,7 @@ import { extractCustomCpuModels } from '@/lib/inventory/cpuModels'
 import { cpuGroupHeaderSx } from '../cpuSelectStyles'
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
 import { useConfirm } from '@/components/common/useConfirm'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // Latency curves sit on the Disk I/O chart next to red bandwidth areas: amber
 // first, then violet and teal for a second and third disk.
@@ -786,8 +787,8 @@ export default function VmDetailTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#2196f3', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-cpu-line" style={{ fontSize: 13, color: '#2196f3' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#2196f3' }}>CPU</Typography>
+                                        <i className="ri-cpu-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}>CPU</Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -795,7 +796,7 @@ export default function VmDetailTabs(props: any) {
                                           <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                             <Typography variant="caption" sx={{ flex: 1 }}>CPU</Typography>
-                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v.toFixed(1)}%</Typography>
+                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v.toFixed(1)}%</Typography>
                                           </Box>
                                         )})}
                                       </Box>
@@ -825,8 +826,8 @@ export default function VmDetailTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#10b981', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-ram-line" style={{ fontSize: 13, color: '#10b981' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981' }}><MT>Memory</MT></Typography>
+                                        <i className="ri-ram-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}><MT>Memory</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -834,7 +835,7 @@ export default function VmDetailTabs(props: any) {
                                           <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                             <Typography variant="caption" sx={{ flex: 1 }}><MT>Memory</MT></Typography>
-                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v.toFixed(1)}%</Typography>
+                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v.toFixed(1)}%</Typography>
                                           </Box>
                                         )})}
                                       </Box>
@@ -868,8 +869,8 @@ export default function VmDetailTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#06b6d4', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-exchange-line" style={{ fontSize: 13, color: '#06b6d4' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#06b6d4' }}><MT>Network</MT></Typography>
+                                        <i className="ri-exchange-line" style={{ fontSize: 13, color: 'var(--mui-palette-info-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-info-main)' }}><MT>Network</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -919,8 +920,8 @@ export default function VmDetailTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#ef4444', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: '#ef4444' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#ef4444' }}><MT>Disk I/O</MT></Typography>
+                                        <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: 'var(--mui-palette-error-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-error-main)' }}><MT>Disk I/O</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1580,7 +1581,7 @@ export default function VmDetailTabs(props: any) {
                                   }}
                                 >
                                   <ListItemIcon sx={{ minWidth: 40 }}>
-                                    <i className={disk.isUnused ? "ri-delete-bin-line" : disk.isCloudInit ? "ri-cloud-fill" : disk.isCdrom ? "ri-disc-fill" : disk.isEfi ? "ri-shield-keyhole-line" : disk.isTpm ? "ri-key-2-line" : disk.mountpoint ? "ri-folder-3-fill" : "ri-hard-drive-2-fill"} style={{ fontSize: 24, opacity: disk.isUnused ? 0.5 : disk.isCdrom || disk.isEfi || disk.isTpm ? 1 : 0.7, color: disk.isUnused ? 'var(--mui-palette-warning-main)' : disk.isCloudInit || disk.isEfi || disk.isTpm ? 'var(--mui-palette-info-main)' : disk.isCdrom ? 'var(--mui-palette-secondary-main)' : disk.id === 'rootfs' ? 'var(--mui-palette-success-main)' : undefined }} />
+                                    <i className={disk.isUnused ? "ri-delete-bin-line" : disk.isCloudInit ? "ri-cloud-fill" : disk.isCdrom ? "ri-disc-fill" : disk.isEfi ? "ri-shield-keyhole-line" : disk.isTpm ? "ri-key-2-line" : disk.mountpoint ? "ri-folder-3-fill" : "ri-hard-drive-2-fill"} style={{ fontSize: 24, opacity: disk.isUnused ? 0.5 : disk.isCdrom || disk.isEfi || disk.isTpm ? 1 : 0.7, color: moaviText(disk.isUnused ? 'var(--mui-palette-warning-main)' : disk.isCloudInit || disk.isEfi || disk.isTpm ? 'var(--mui-palette-info-main)' : disk.isCdrom ? 'var(--mui-palette-secondary-main)' : disk.id === 'rootfs' ? 'var(--mui-palette-success-main)' : undefined) }} />
                                   </ListItemIcon>
                                   <ListItemText
                                     primary={
@@ -1836,7 +1837,7 @@ export default function VmDetailTabs(props: any) {
                                   }}
                                 >
                                   <ListItemIcon sx={{ minWidth: 40 }}>
-                                    <i className={net.linkDown ? 'ri-wifi-off-line' : 'ri-wifi-line'} style={{ fontSize: 24, opacity: 0.7, color: net.linkDown ? '#f59e0b' : undefined }} />
+                                    <i className={net.linkDown ? 'ri-wifi-off-line' : 'ri-wifi-line'} style={{ fontSize: 24, opacity: 0.7, color: moaviText(net.linkDown ? 'var(--mui-palette-warning-main)' : undefined) }} />
                                   </ListItemIcon>
                                   <ListItemText
                                     primary={
@@ -2159,7 +2160,7 @@ export default function VmDetailTabs(props: any) {
                         ? { borderLeft: '3px solid #ed6c02', backgroundColor: 'rgba(237, 108, 2, 0.06)' }
                         : {}
                       const pendingChip = (key: string) => isPending(key)
-                        ? <MuiTooltip title={t('inventory.pendingRestart')} arrow placement="top"><span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', display: 'inline-flex', alignItems: 'center', cursor: 'default' }}><i className="ri-error-warning-fill" style={{ fontSize: 14, color: '#ed6c02' }}></i></span></MuiTooltip>
+                        ? <MuiTooltip title={t('inventory.pendingRestart')} arrow placement="top"><span style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', display: 'inline-flex', alignItems: 'center', cursor: 'default' }}><i className="ri-error-warning-fill" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }}></i></span></MuiTooltip>
                         : null
                       // Containers share this table with VMs: the rows below are
                       // gated so a CT only shows what PVE exposes for it (#566).
@@ -2844,7 +2845,7 @@ return (
                                           variant="body2"
                                           sx={{
                                             fontSize: '0.8rem',
-                                            color: isError ? 'error.main' : 'inherit',
+                                            color: moaviText(isError ? 'error.main' : 'inherit'),
                                             fontWeight: isError ? 500 : 400
                                           }}
                                         >
@@ -2952,7 +2953,7 @@ return (
                       <CardContent sx={{ pb: '16px !important' }}>
                         <Box sx={{ display: 'grid', gridTemplateColumns: backupsStats.pbsTotal > 0 ? '1fr 1fr 1fr' : '1fr 1fr', gap: 2 }}>
                           <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'action.hover', borderRadius: 2 }}>
-                            <Typography variant="h6" sx={{ fontWeight: 700, color: primaryColor }}>{backupsStats.total}</Typography>
+                            <Typography variant="h6" sx={{ fontWeight: 700, color: moaviText(primaryColor) }}>{backupsStats.total}</Typography>
                             <Typography variant="caption" sx={{ color: 'text.secondary' }}><MT>Total</MT></Typography>
                           </Box>
                           {/* "Verified" only means something for PBS snapshots: a vzdump
@@ -3087,7 +3088,7 @@ return (
                                   }}
                                 >
                                   <i className={isExpanded ? 'ri-subtract-line' : 'ri-add-line'} style={{ fontSize: 18, opacity: 0.5 }} />
-                                  <i className="ri-shield-check-line" style={{ fontSize: 16, color: primaryColor }} />
+                                  <i className="ri-shield-check-line" style={{ fontSize: 16, color: moaviText(primaryColor) }} />
                                   <Box sx={{ flex: 1, minWidth: 0 }}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                                       <Typography variant="body2" fontWeight={600} noWrap sx={{ fontSize: 12 }}>
@@ -3114,11 +3115,11 @@ return (
                                     {!isVzdumpGroup && (
                                       verifiedCount === groupBackups.length ? (
                                         <MuiTooltip title={t('inventory.pbsAllVerified')}>
-                                          <i className="ri-checkbox-circle-fill" style={{ fontSize: 16, color: '#4caf50' }} />
+                                          <i className="ri-checkbox-circle-fill" style={{ fontSize: 16, color: 'var(--mui-palette-success-main)' }} />
                                         </MuiTooltip>
                                       ) : verifiedCount > 0 ? (
                                         <MuiTooltip title={`${verifiedCount}/${groupBackups.length}`}>
-                                          <i className="ri-checkbox-circle-line" style={{ fontSize: 16, color: '#ff9800' }} />
+                                          <i className="ri-checkbox-circle-line" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)' }} />
                                         </MuiTooltip>
                                       ) : (
                                         <i className="ri-checkbox-blank-circle-line" style={{ fontSize: 16, opacity: 0.3 }} />
@@ -3182,14 +3183,14 @@ return (
                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
                                           {backup.verified ? (
                                             <MuiTooltip title={t('backups.verified')}>
-                                              <i className="ri-checkbox-circle-fill" style={{ fontSize: 15, color: '#4caf50' }} />
+                                              <i className="ri-checkbox-circle-fill" style={{ fontSize: 15, color: 'var(--mui-palette-success-main)' }} />
                                             </MuiTooltip>
                                           ) : isVzdump ? null : (
                                             <i className="ri-checkbox-blank-circle-line" style={{ fontSize: 15, opacity: 0.3 }} />
                                           )}
                                           {backup.protected && (
                                             <MuiTooltip title={t('common.protected')}>
-                                              <i className="ri-lock-fill" style={{ fontSize: 14, color: '#ff9800' }} />
+                                              <i className="ri-lock-fill" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
                                             </MuiTooltip>
                                           )}
                                         </Box>
@@ -3312,7 +3313,7 @@ return (
                                     >
                                       <ListItemIcon sx={{ minWidth: 36 }}>
                                         <i className="ri-database-2-line" style={{ 
-                                          color: storage.matchType === 'exact' ? '#66BB6A' : '#42A5F5', 
+                                          color: moaviText(storage.matchType === 'exact' ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-primary-main)'), 
                                           fontSize: 20 
                                         }} />
                                       </ListItemIcon>
@@ -3359,13 +3360,13 @@ return (
                                     >
                                       <ListItemIcon sx={{ minWidth: 36 }}>
                                         {file.isRawDiskImage ? (
-                                          <i className="ri-hard-drive-2-fill" style={{ color: '#90A4AE', fontSize: 20 }} />
+                                          <i className="ri-hard-drive-2-fill" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 20 }} />
                                         ) : file.type === 'virtual' ? (
-                                          <i className="ri-hard-drive-2-fill" style={{ color: '#42A5F5', fontSize: 20 }} />
+                                          <i className="ri-hard-drive-2-fill" style={{ color: 'var(--mui-palette-primary-main)', fontSize: 20 }} />
                                         ) : file.type === 'directory' ? (
                                           <i className="ri-folder-fill" style={{ color: '#FFB74D', fontSize: 20 }} />
                                         ) : (
-                                          <i className="ri-file-fill" style={{ color: '#90A4AE', fontSize: 20 }} />
+                                          <i className="ri-file-fill" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 20 }} />
                                         )}
                                       </ListItemIcon>
                                       <ListItemText
@@ -3546,7 +3547,7 @@ return (
                                           {file.type === 'directory' || file.type === 'virtual' ? (
                                             <i className="ri-folder-fill" style={{ color: '#FFB74D', fontSize: 20 }} />
                                           ) : (
-                                            <i className="ri-file-fill" style={{ color: '#90A4AE', fontSize: 20 }} />
+                                            <i className="ri-file-fill" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 20 }} />
                                           )}
                                         </ListItemIcon>
                                         <ListItemText
@@ -3849,7 +3850,7 @@ return (
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    color: snap.vmstate ? 'primary.contrastText' : 'text.secondary',
+                                    color: moaviText(snap.vmstate ? 'primary.contrastText' : 'text.secondary'),
                                     zIndex: 1
                                   }}>
                                     {rowTask
@@ -4710,7 +4711,7 @@ return (
                                   {t('inventory.group')}
                                 </Typography>
                                 <Typography variant="body2" fontWeight={600}>
-                                  {haConfig.group || <span style={{ opacity: 0.5, fontWeight: 400 }}>{t('common.none')}</span>}
+                                  {haConfig.group || <span style={{ color: 'var(--mui-palette-text-secondary)', fontWeight: 400 }}>{t('common.none')}</span>}
                                 </Typography>
                               </Box>
                               <Box sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
@@ -4740,7 +4741,7 @@ return (
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <i
                                       className={failbackOn ? 'ri-checkbox-circle-fill' : 'ri-close-circle-fill'}
-                                      style={{ fontSize: 18, color: failbackOn ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-text-disabled)' }}
+                                      style={{ fontSize: 18, color: moaviText(failbackOn ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-text-disabled)') }}
                                     />
                                     <Typography variant="body2" fontWeight={600}>
                                       {failbackOn ? t('common.enabled') : t('common.disabled')}

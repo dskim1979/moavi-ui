@@ -44,7 +44,7 @@ export function StatusIcon({ status, type, isMigrating, isPendingAction, mainten
       <Box component="span" sx={{ position: 'relative', display: 'inline-flex', width: size, height: size, flexShrink: 0 }}>
         <i className={iconClass} style={{ fontSize: size, opacity: 0.7 }} />
         <Box sx={{ position: 'absolute', bottom: -2, right: -3 }}>
-          <CircularProgress size={dotSize} thickness={6} sx={{ color: '#ff9800' }} />
+          <CircularProgress size={dotSize} thickness={6} sx={{ color: 'var(--mui-palette-warning-main)' }} />
         </Box>
       </Box>
     )
@@ -101,7 +101,7 @@ export function StatusIcon({ status, type, isMigrating, isPendingAction, mainten
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
-          <i className="ri-lock-fill" style={{ fontSize: dotSize + 1, color: '#ed6c02', lineHeight: 1 }} />
+          <i className="ri-lock-fill" style={{ fontSize: dotSize + 1, color: 'var(--mui-palette-warning-main)', lineHeight: 1 }} />
         </Box>
       )}
     </Box>

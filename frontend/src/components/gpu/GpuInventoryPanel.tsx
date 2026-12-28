@@ -24,6 +24,7 @@ import type { GpuCapacity } from '@/lib/gpu/inventory'
 
 import { useGpuReport } from './useGpuReport'
 import GpuGauge from '@/components/gpu/GpuGauge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const GUEST_STATUS_COLORS: Record<string, string> = { running: '#4caf50', stopped: '#f44336', paused: '#ff9800', suspended: '#ff9800' }
 const guestStatusColor = (status: string | null) => GUEST_STATUS_COLORS[status || ''] || '#616161'
@@ -107,7 +108,7 @@ export function CapacityTiles({ capacity }: { capacity: GpuCapacity }) {
       {tiles.map(tile => (
         <Box key={tile.key} data-testid={`gpu-tile-${tile.key}`} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, px: 2, py: 1.25 }}>
           <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{tile.label}</Typography>
-          <Typography variant='h5' sx={{ fontWeight: 700, color: tile.color }}>{tile.value}</Typography>
+          <Typography variant='h5' sx={{ fontWeight: 700, color: moaviText(tile.color) }}>{tile.value}</Typography>
         </Box>
       ))}
     </Box>
@@ -234,7 +235,7 @@ function DeviceRow({ device, showNode, showCluster }: { device: GpuReportDevice;
           </Box>
         )}
         <Typography variant='body2' color='text.secondary'>{device.id}</Typography>
-        <Typography variant='body2' sx={{ color: STATUS_COLORS[status], fontWeight: 600 }}>{t(`gpu.status.${status}`)}</Typography>
+        <Typography variant='body2' sx={{ color: moaviText(STATUS_COLORS[status]), fontWeight: 600 }}>{t(`gpu.status.${status}`)}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
           {first ? (
             <>

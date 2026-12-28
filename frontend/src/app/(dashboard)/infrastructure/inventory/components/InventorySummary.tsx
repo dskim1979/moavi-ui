@@ -38,6 +38,7 @@ import MoaviNodeHardware from '@/components/moavi/MoaviNodeHardware' // MOAVI: ë
 import ConsolePreview from './ConsolePreview'
 import StatusChip from './StatusChip'
 import { jsonInit, requireOk } from '@/lib/api/fetchJsonSafe'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /* ------------------------------------------------------------------ */
 /* HA State Selector                                                   */
@@ -134,8 +135,8 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
                   onClick={() => handleChange(s)}
                   sx={{ fontSize: 13, py: 0.75, gap: 1 }}
                 >
-                  <i className={icon} style={{ fontSize: 16, color, flexShrink: 0 }} />
-                  <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color, textTransform: 'capitalize' }}>
+                  <i className={icon} style={{ fontSize: 16, color: moaviText(color), flexShrink: 0 }} />
+                  <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color: moaviText(color), textTransform: 'capitalize' }}>
                     {haLabel(s)}
                   </Typography>
                 </MenuItem>
@@ -176,8 +177,8 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
                   onClick={() => handleChange(s)}
                   sx={{ fontSize: 13, py: 0.75, gap: 1 }}
                 >
-                  <i className={icon} style={{ fontSize: 16, color, flexShrink: 0 }} />
-                  <Typography variant="body2" sx={{ color, textTransform: 'capitalize' }}>
+                  <i className={icon} style={{ fontSize: 16, color: moaviText(color), flexShrink: 0 }} />
+                  <Typography variant="body2" sx={{ color: moaviText(color), textTransform: 'capitalize' }}>
                     {haLabel(s)}
                   </Typography>
                 </MenuItem>
@@ -565,7 +566,7 @@ return `${mins}m`
               {hostInfo.loadAvg ? (
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <i className="ri-dashboard-3-line" style={{ fontSize: 14, color: primaryColor }} />
+                    <i className="ri-dashboard-3-line" style={{ fontSize: 14, color: moaviText(primaryColor) }} />
                     <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>
                       <MT>Load average</MT>
                     </Typography>
@@ -632,7 +633,7 @@ return `${mins}m`
               <Stack spacing={2.5} sx={{ flex: 1, justifyContent: 'space-between' }}>
                 {hostInfo.cpuModel ? (
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <i className="ri-cpu-line" style={{ fontSize: 14, color: primaryColor, marginTop: 2 }} />
+                    <i className="ri-cpu-line" style={{ fontSize: 14, color: moaviText(primaryColor), marginTop: 2 }} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>CPU(s)</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', wordBreak: 'break-word' }}>{hostInfo.cpuModel}</Typography>
@@ -641,7 +642,7 @@ return `${mins}m`
                 ) : null}
                 {hostInfo.kernelVersion ? (
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <i className="ri-terminal-box-line" style={{ fontSize: 14, color: primaryColor, marginTop: 2 }} />
+                    <i className="ri-terminal-box-line" style={{ fontSize: 14, color: moaviText(primaryColor), marginTop: 2 }} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{t('inventory.kernelVersion')}</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', wordBreak: 'break-word' }}>{hostInfo.kernelVersion}</Typography>
@@ -650,7 +651,7 @@ return `${mins}m`
                 ) : null}
                 {hostInfo.bootMode ? (
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <i className="ri-restart-line" style={{ fontSize: 14, color: primaryColor, marginTop: 2 }} />
+                    <i className="ri-restart-line" style={{ fontSize: 14, color: moaviText(primaryColor), marginTop: 2 }} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{t('inventory.bootMode')}</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>{hostInfo.bootMode}</Typography>
@@ -659,7 +660,7 @@ return `${mins}m`
                 ) : null}
                 {hostInfo.pveVersion ? (
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <i className="ri-server-line" style={{ fontSize: 14, color: primaryColor, marginTop: 2 }} />
+                    <i className="ri-server-line" style={{ fontSize: 14, color: moaviText(primaryColor), marginTop: 2 }} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{t('inventory.managerVersion')}</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', wordBreak: 'break-word' }}>{hostInfo.pveVersion}</Typography>
@@ -668,7 +669,7 @@ return `${mins}m`
                 ) : null}
                 {hostInfo.uptime ? (
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <i className="ri-time-line" style={{ fontSize: 14, color: primaryColor, marginTop: 2 }} />
+                    <i className="ri-time-line" style={{ fontSize: 14, color: moaviText(primaryColor), marginTop: 2 }} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{t('inventory.uptime')}</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>{formatUptime(hostInfo.uptime)}</Typography>

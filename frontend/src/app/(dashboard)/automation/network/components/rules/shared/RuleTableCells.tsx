@@ -9,6 +9,7 @@ import { formatLogLevel } from '@/components/firewall/logLevels'
 import RuleLogsButton from '@/components/firewall/RuleLogsButton'
 
 import { WriteTip, useMicrosegWrite } from '../../microseg/microsegAccess'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * The cells a firewall rule row is made of, shared by the four rules tables
@@ -89,7 +90,7 @@ export function RuleRowLeadingCells({ rule, isGroupRule = false, enabled, onTogg
           sx={{
             height: 20, fontSize: 10, fontWeight: 600,
             bgcolor: isGroupRule ? alpha('#8b5cf6', 0.22) : rule.type === 'in' ? alpha('#3b82f6', 0.22) : alpha('#ec4899', 0.22),
-            color: isGroupRule ? '#8b5cf6' : rule.type === 'in' ? '#3b82f6' : '#ec4899'
+            color: isGroupRule ? 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' : rule.type === 'in' ? 'var(--mui-palette-primary-main)' : 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))'
           }}
         />
       </TableCell>
@@ -113,10 +114,10 @@ function formatService(rule: firewallAPI.FirewallRule): string {
 export function RuleTrafficCells({ rule, isGroupRule = false }: RuleCellsProps) {
   return (
     <>
-      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: (isGroupRule || !rule.source) ? 'text.disabled' : 'text.primary' }}>
+      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: moaviText((isGroupRule || !rule.source) ? 'text.disabled' : 'text.primary') }}>
         {isGroupRule ? '-' : (rule.source || 'any')}
       </TableCell>
-      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: (isGroupRule || !rule.dest) ? 'text.disabled' : 'text.primary' }}>
+      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, color: moaviText((isGroupRule || !rule.dest) ? 'text.disabled' : 'text.primary') }}>
         {isGroupRule ? '-' : (rule.dest || 'any')}
       </TableCell>
       <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, width: 100 }}>
@@ -131,7 +132,7 @@ export function RuleActionCell({ rule, isGroupRule = false }: RuleCellsProps) {
   return (
     <TableCell sx={{ p: 0.5, width: 90 }}>
       {isGroupRule ? (
-        <Chip icon={<i className="ri-shield-line" style={{ fontSize: 10 }} />} label={rule.action} size="small" sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: alpha('#8b5cf6', 0.22), color: '#8b5cf6', '& .MuiChip-icon': { color: '#8b5cf6' } }} />
+        <Chip icon={<i className="ri-shield-line" style={{ fontSize: 10 }} />} label={rule.action} size="small" sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: alpha('#8b5cf6', 0.22), color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))', '& .MuiChip-icon': { color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' } }} />
       ) : (
         <ActionChip action={rule.action || 'ACCEPT'} />
       )}
@@ -147,7 +148,7 @@ export function RuleLogCommentCells({ rule }: { rule: firewallAPI.FirewallRule }
 
   return (
     <>
-      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, width: 80, color: logsNothing ? 'text.disabled' : 'text.primary' }}>
+      <TableCell sx={{ fontSize: RULE_CELL_FONT_SIZE, p: 0.5, width: 80, color: moaviText(logsNothing ? 'text.disabled' : 'text.primary') }}>
         {logLevel}
       </TableCell>
       <TableCell sx={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', p: 0.5 }}>

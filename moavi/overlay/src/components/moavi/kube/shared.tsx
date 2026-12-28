@@ -10,6 +10,7 @@ import useSWR from 'swr'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, LinearProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 export function useT() {
   const en = useLocale() === 'en'
@@ -182,6 +183,6 @@ export function Confirm({ title, text, typed, button, danger, children, onRun, o
 
 export const DiffView = ({ lines }: { lines: { op: string; text: string }[] }) => (
   <Box component='pre' sx={{ m: 0, p: 2, fontSize: 12, fontFamily: 'monospace', overflow: 'auto', maxHeight: 360, bgcolor: 'action.hover', borderRadius: 1 }}>
-    {lines.map((l, i) => <Box key={i} component='div' sx={{ color: l.op === '+' ? 'success.main' : l.op === '-' ? 'error.main' : 'text.secondary', whiteSpace: 'pre' }}>{l.op} {l.text}</Box>)}
+    {lines.map((l, i) => <Box key={i} component='div' sx={{ color: moaviText(l.op === '+' ? 'success.main' : l.op === '-' ? 'error.main' : 'text.secondary'), whiteSpace: 'pre' }}>{l.op} {l.text}</Box>)}
   </Box>
 )

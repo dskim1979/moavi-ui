@@ -312,7 +312,7 @@ export default function VmFirewallTab({ connectionId, node, vmType, vmid, vmName
                     size="small"
                     disabled={fw.saving || !canConfig}
                   />
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: fw.options.enable === 1 ? '#22c55e' : 'text.secondary', fontSize: 11, minWidth: 24 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 600, color: fw.options.enable === 1 ? 'var(--mui-palette-success-main)' : 'text.secondary', fontSize: 11, minWidth: 24 }}>
                     {fw.options.enable === 1 ? 'ON' : 'OFF'}
                   </Typography>
                   <Tooltip title={t('networkPage.firewallLogs')}>

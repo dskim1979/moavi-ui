@@ -30,7 +30,7 @@ function NodeActions({
             size="small"
             onClick={onReboot}
             disabled={disabled}
-            sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.12)' } }}
+            sx={{ color: 'var(--mui-palette-warning-main)', '&:hover': { bgcolor: 'rgba(245,158,11,0.12)' } }}
           >
             <i className="ri-restart-line" style={{ fontSize: 18 }} />
           </IconButton>
@@ -44,7 +44,7 @@ function NodeActions({
             size="small"
             onClick={onShutdown}
             disabled={disabled}
-            sx={{ color: '#c62828', '&:hover': { bgcolor: 'rgba(198,40,40,0.12)' } }}
+            sx={{ color: 'var(--mui-palette-error-main)', '&:hover': { bgcolor: 'rgba(198,40,40,0.12)' } }}
           >
             <i className="ri-shut-down-line" style={{ fontSize: 18 }} />
           </IconButton>

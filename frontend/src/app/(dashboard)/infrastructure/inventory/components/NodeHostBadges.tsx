@@ -95,7 +95,7 @@ export default function NodeHostBadges({
         <Chip
           size="small"
           variant="outlined"
-          icon={<i className="ri-download-cloud-line" style={{ fontSize: 14, color: '#ff9800' }} />}
+          icon={<i className="ri-download-cloud-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />}
           label={t('updates.updatesCount', { count: updates.length })}
           onClick={() => setUpdatesOpen(true)}
           sx={{ fontWeight: 500, flexShrink: 0 }}
@@ -115,7 +115,7 @@ export default function NodeHostBadges({
       {/* Available updates */}
       <Dialog open={updatesOpen} onClose={() => setUpdatesOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className="ri-download-cloud-line" style={{ fontSize: 22, color: '#ff9800' }} />
+          <i className="ri-download-cloud-line" style={{ fontSize: 22, color: 'var(--mui-palette-warning-main)' }} />
           {t('updates.availableUpdates')}
           <Chip size="small" color="warning" label={updates.length} sx={{ height: 20, fontWeight: 500 }} />
           <Typography variant="body2" sx={{ ml: 'auto', color: 'text.secondary' }}>{nodeName}</Typography>
@@ -200,7 +200,7 @@ export default function NodeHostBadges({
       {/* Changelog, over the updates dialog */}
       <Dialog open={changelogOpen} onClose={() => setChangelogOpen(false)} maxWidth="md" fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className="ri-file-list-line" style={{ fontSize: 24, color: '#ff9800' }} />{' '}
+          <i className="ri-file-list-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />{' '}
           Changelog
         </DialogTitle>
         <DialogContent sx={{ p: 0 }}>

@@ -181,7 +181,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
           </MenuItem>
         )}
         {t && opts.onReplica && t.caps?.replica !== false && hasPermission('vm.migrate') && (
-          <MenuItem onClick={() => { setMenu(null); opts.onReplica!(t) }} disabled={!repLicensed} sx={{ fontSize: 13, color: '#0F6E56' }} data-testid='vmw-act-replica'>
+          <MenuItem onClick={() => { setMenu(null); opts.onReplica!(t) }} disabled={!repLicensed} sx={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} data-testid='vmw-act-replica'>
             <ListItemIcon sx={{ color: 'inherit', minWidth: 28 }}><i className='ri-shield-check-line' style={{ fontSize: 16 }} /></ListItemIcon>
             <ListItemText primaryTypographyProps={{ fontSize: 13 }} secondary={repLicensed ? L.replicaHint : L.needEnterprise} secondaryTypographyProps={{ fontSize: 10.5, color: repLicensed ? undefined : '#BA7517' }}>{L.replica}</ListItemText>
           </MenuItem>
@@ -199,7 +199,7 @@ export function useVmwareVmActions(opts: { onMigrate?: (t: VmwActionTarget) => v
         {pending && (
           <>
             <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className={ICON[pending.action] ?? 'ri-camera-line'} style={{ color: DANGER.has(pending.action) ? '#E24B4A' : undefined }} />
+              <i className={ICON[pending.action] ?? 'ri-camera-line'} style={{ color: DANGER.has(pending.action) ? 'var(--mui-palette-error-main)' : undefined }} />
               {L[pending.action as keyof typeof L] as string}
             </DialogTitle>
             <DialogContent>

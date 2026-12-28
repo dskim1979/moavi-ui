@@ -33,6 +33,7 @@ import MoaviNodeHardware from '@/components/moavi/MoaviNodeHardware' // MOAVI: ë
 import { fetchRrd, buildSeriesFromRrd, formatTime } from '../../inventory/helpers'
 import { AreaPctChart, AreaBpsChart2 } from '../../inventory/components/RrdCharts'
 import type { SeriesPoint } from '../../inventory/types'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 interface TopologyDetailsSidebarProps {
   node: SelectedNodeInfo
@@ -332,7 +333,7 @@ function VmRrdDetail({ guest, connectionId, nodeName, onBack }: {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
         <i
           className={vmType === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-          style={{ fontSize: 20, color: statusColor }}
+          style={{ fontSize: 20, color: moaviText(statusColor) }}
         />
         <Typography variant='subtitle1' fontWeight={700}>
           {guest.name || `VM ${vmid}`}
@@ -346,7 +347,7 @@ function VmRrdDetail({ guest, connectionId, nodeName, onBack }: {
         <Typography variant='caption' color='text.secondary'>
           Type: <strong>{vmType.toUpperCase()}</strong>
         </Typography>
-        <Typography variant='caption' sx={{ color: statusColor, fontWeight: 600 }}>
+        <Typography variant='caption' sx={{ color: moaviText(statusColor), fontWeight: 600 }}>
           {guest.status}
         </Typography>
       </Box>
@@ -393,7 +394,7 @@ function ClusterDetails({ data }: { data: ClusterNodeData }) {
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className='ri-server-line' style={{ fontSize: 20, color: getStatusColor(data.status) }} />
+        <i className='ri-server-line' style={{ fontSize: 20, color: moaviText(getStatusColor(data.status)) }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.label}
         </Typography>
@@ -540,7 +541,7 @@ function HostDetails({ data, connections }: { data: HostNodeData; connections: I
                     {/* Type icon */}
                     <i
                       className={guest.type === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-                      style={{ fontSize: 14, color: getVmStatusColor(guest.status), flexShrink: 0 }}
+                      style={{ fontSize: 14, color: moaviText(getVmStatusColor(guest.status)), flexShrink: 0 }}
                     />
 
                     {/* Name + VMID */}
@@ -586,7 +587,7 @@ function VmDetails({ data }: { data: VmNodeData }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
         <i
           className={data.vmType === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-          style={{ fontSize: 20, color: statusColor }}
+          style={{ fontSize: 20, color: moaviText(statusColor) }}
         />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.label}
@@ -599,7 +600,7 @@ function VmDetails({ data }: { data: VmNodeData }) {
         <Typography variant='caption' color='text.secondary'>
           Type: <strong>{data.vmType.toUpperCase()}</strong>
         </Typography>
-        <Typography variant='caption' sx={{ color: statusColor, fontWeight: 600 }}>
+        <Typography variant='caption' sx={{ color: moaviText(statusColor), fontWeight: 600 }}>
           {data.vmStatus}
         </Typography>
       </Box>
@@ -683,7 +684,7 @@ function SegmentHeader({ data, vmCount }: { data: TopologySegmentFields & { labe
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className={segmentIcon(data.segmentKey, data.vnet)} style={{ fontSize: 20, color }} />
+        <i className={segmentIcon(data.segmentKey, data.vnet)} style={{ fontSize: 20, color: moaviText(color) }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.segmentKey === NO_SEGMENT_KEY ? t('noVlan') : data.label}
         </Typography>
@@ -753,7 +754,7 @@ function VlanContainerDetails({ data }: { data: VlanContainerNodeData }) {
             />
             <i
               className={vm.vmType === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-              style={{ fontSize: 14, color: getVmStatusColor(vm.vmStatus), flexShrink: 0 }}
+              style={{ fontSize: 14, color: moaviText(getVmStatusColor(vm.vmStatus)), flexShrink: 0 }}
             />
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant='caption' fontWeight={600} noWrap sx={{ display: 'block', lineHeight: 1.3 }}>
@@ -787,7 +788,7 @@ function TagGroupDetails({ data }: { data: TagGroupNodeData }) {
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className='ri-price-tag-3-line' style={{ fontSize: 20, color: '#7b1fa2' }} />
+        <i className='ri-price-tag-3-line' style={{ fontSize: 20, color: 'color-mix(in srgb, #7b1fa2 55%, var(--mui-palette-text-primary))' }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.tag === '__none__' ? t('noTag') : data.label}
         </Typography>
@@ -825,7 +826,7 @@ function ProxCenterDetails({ data }: { data: ProxCenterNodeData }) {
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className='ri-dashboard-3-line' style={{ fontSize: 20, color: '#1668E3' }} />
+        <i className='ri-dashboard-3-line' style={{ fontSize: 20, color: 'var(--mui-palette-primary-main)' }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.label}
         </Typography>

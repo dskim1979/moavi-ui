@@ -10,6 +10,7 @@ import ChartContainer from '@/components/ChartContainer'
 import { useVisibleInterval } from '@/hooks/usePageVisibility'
 
 import { RRD_REFRESH_MS, fetchGuestSeries, type RrdGuest, type VmSeries } from './myVmsRrd'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type Metric = 'cpu' | 'ram' | 'net' | 'io'
 
@@ -127,7 +128,7 @@ function MetricTooltip({ active, payload, label, isDark, spec }: any) {
   return (
     <div style={{
       background: tooltipBg, border: `1px solid ${tooltipBorder}`, borderRadius: 6,
-      overflow: 'hidden', fontSize: 10, minWidth: 160, color: tooltipText,
+      overflow: 'hidden', fontSize: 10, minWidth: 160, color: moaviText(tooltipText),
       boxShadow: isDark ? '0 6px 16px rgba(0,0,0,0.5)' : '0 6px 16px rgba(0,0,0,0.12)',
     }}>
       <div style={{
@@ -137,7 +138,7 @@ function MetricTooltip({ active, payload, label, isDark, spec }: any) {
         <i className={spec.icon} style={{ fontSize: 11 }} />
         <span style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>{spec.title}</span>
         {label && (
-          <span style={{ fontWeight: 400, opacity: 0.85, marginLeft: 'auto' }}>{label}</span>
+          <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{label}</span>
         )}
       </div>
       <div style={{ padding: '4px 8px', maxHeight: 220, overflowY: 'auto' }}>
@@ -145,7 +146,7 @@ function MetricTooltip({ active, payload, label, isDark, spec }: any) {
           <div key={entry.dataKey} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: entry.color, flexShrink: 0 }} />
             <span style={{
-              flex: 1, color: tooltipText,
+              flex: 1, color: moaviText(tooltipText),
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180,
             }}>{entry.name}</span>
             <span style={{ fontWeight: 700, fontFamily: '"JetBrains Mono", monospace' }}>

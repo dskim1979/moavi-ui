@@ -175,7 +175,7 @@ function CheckRow({ check }: { check: DiagCheck }) {
         {/* Duration badge */}
         <Typography
           variant='caption'
-          sx={{ opacity: 0.4, flexShrink: 0, pt: 0.15 }}
+          sx={{ color: 'var(--mui-palette-text-disabled)', flexShrink: 0, pt: 0.15 }}
         >
           {check.durationMs}ms
         </Typography>
@@ -371,7 +371,7 @@ export default function DiagnosticModal({
                 {idx > 0 && <Divider sx={{ my: 1 }} />}
                 <Typography
                   variant='overline'
-                  sx={{ opacity: 0.5, fontSize: '0.65rem', letterSpacing: '0.08em' }}
+                  sx={{ color: 'var(--mui-palette-text-secondary)', fontSize: '0.65rem', letterSpacing: '0.08em' }}
                 >
                   {cat}
                 </Typography>

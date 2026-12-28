@@ -81,7 +81,7 @@ function AppCard({ app: a, has, onPick }: { app: CatalogApp; has: boolean; onPic
         {has && <Chip size='small' color='success' label={t('설치됨', 'Installed')} sx={{ ml: 'auto' }} />}
       </Box>
       <Typography variant='body2'>{t(...a.what)}</Typography>
-      {a.gain && <Typography variant='body2' sx={{ display: 'flex', gap: 1.5, color: 'primary.main', '[data-dark] &': { color: '#7DB4FF' } }}><i className='ri-links-line' aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />{t(...a.gain)}</Typography>}
+      {a.gain && <Typography variant='body2' sx={{ display: 'flex', gap: 1.5, color: 'primary.main', '[data-dark] &': { color: 'color-mix(in srgb, #7db4ff 50%, var(--mui-palette-text-primary))' } }}><i className='ri-links-line' aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />{t(...a.gain)}</Typography>}
     </ButtonBase>
   )
 }

@@ -124,7 +124,7 @@ export default function MoaviVmMaintDialog({ vm, open, onClose, onChanged, canEd
     <Dialog open={open} onClose={onClose} maxWidth='xs' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1 }}>
         <Box sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: MOAVI_VM_COLORS[s] || MOAVI_VM_COLORS.stopped }} />
-        <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vm.name} <span style={{ fontWeight: 400, opacity: 0.6 }}>({vm.vmid})</span></Box>
+        <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vm.name} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>({vm.vmid})</span></Box>
         <Chip size='small' label={moaviStatusText(s, en)} sx={{ bgcolor: MOAVI_VM_COLORS[s] || MOAVI_VM_COLORS.stopped, color: '#fff', fontWeight: 700 }} />
       </DialogTitle>
       <DialogContent>

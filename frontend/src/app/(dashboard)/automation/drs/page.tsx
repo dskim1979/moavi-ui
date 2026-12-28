@@ -1164,7 +1164,7 @@ const StorageWarningPanel = ({
 
             {/* Après migration */}
             <Box>
-              <Typography variant="caption" sx={{ opacity: 0.7, mb: 0.5, display: 'block', color: getWarningColor(targetStorage.warning_level) }}>{t('drsPage.afterMigration')} — {formatBytes(targetStorage.used_after)} / {formatBytes(targetStorage.total_size)}</Typography>
+              <Typography variant="caption" sx={{ mb: 0.5, display: 'block', color: getWarningColor(targetStorage.warning_level) }}>{t('drsPage.afterMigration')} — {formatBytes(targetStorage.used_after)} / {formatBytes(targetStorage.total_size)}</Typography>
               <Box sx={{ position: 'relative' }}>
                 <LinearProgress
                   variant="determinate"
@@ -2317,7 +2317,7 @@ return next
                     </Typography>
                   </Box>
                 </Box>
-                <i className="ri-arrow-right-line" style={{ fontSize: 26, color: '#1668E3' }} />
+                <i className="ri-arrow-right-line" style={{ fontSize: 26, color: 'var(--mui-palette-primary-main)' }} />
                 <Box sx={{ textAlign: 'center' }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('drsPage.target')}</Typography>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>

@@ -14,6 +14,7 @@ import {
 
 import { useTagColors } from '@/contexts/TagColorContext'
 import { NodeIcon, StatusIcon } from './TreeIcons'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // Re-export getVmIcon for consumers that import from VmItem
 export { getVmIcon } from './TreeIcons'
@@ -284,8 +285,8 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
             cursor: isMigrating ? 'not-allowed' : 'pointer',
             display: 'flex',
             alignItems: 'center',
-            color: isFavorite ? '#ffc107' : 'text.disabled',
-            '&:hover': { color: isMigrating ? undefined : '#ffc107' },
+            color: moaviText(isFavorite ? 'var(--mui-palette-warning-main)' : 'text.disabled'),
+            '&:hover': { color: isMigrating ? undefined : 'var(--mui-palette-warning-main)' },
           }}
         >
           <i className={isFavorite ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 14 }} />
@@ -299,12 +300,12 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
         )}
         {status === 'running' && getCpuPct(cpu) >= CPU_WARNING_THRESHOLD && (
           <Tooltip title={`${t('common.warning')} CPU: ${getCpuPct(cpu).toFixed(0)}%`}>
-            <i className="ri-cpu-line" style={{ fontSize: 14, color: '#ed6c02' }} />
+            <i className="ri-cpu-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
           </Tooltip>
         )}
         {status === 'running' && getMemPct(mem, maxmem) >= RAM_WARNING_THRESHOLD && (
           <Tooltip title={`${t('common.warning')} RAM: ${getMemPct(mem, maxmem).toFixed(0)}%`}>
-            <i className="ri-ram-line" style={{ fontSize: 14, color: '#ed6c02' }} />
+            <i className="ri-ram-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
           </Tooltip>
         )}
         {tagElements}
@@ -346,13 +347,13 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
             p: 0.25,
             opacity: isFavorite ? 1 : 0,
             transition: 'opacity 0.2s',
-            color: isFavorite ? '#ffc107' : 'text.secondary',
-            '&:hover': { color: '#ffc107' }
+            color: moaviText(isFavorite ? 'var(--mui-palette-warning-main)' : 'text.secondary'),
+            '&:hover': { color: 'var(--mui-palette-warning-main)' }
           }}
         >
           <i className={isFavorite ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 14 }} />
         </IconButton>
-        <i className="ri-file-copy-fill" style={{ opacity: 0.8, fontSize: 14, color: '#0288d1' }} />
+        <i className="ri-file-copy-fill" style={{ opacity: 0.8, fontSize: 14, color: 'var(--mui-palette-info-main)' }} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {showVmId ? `${vmid} - ${name}` : name}
@@ -394,8 +395,8 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
           }}
           sx={{
             p: 0.25,
-            color: '#ffc107',
-            '&:hover': { color: '#ff9800' }
+            color: 'var(--mui-palette-warning-main)',
+            '&:hover': { color: 'var(--mui-palette-warning-main)' }
           }}
         >
           <i className="ri-star-fill" style={{ fontSize: 14 }} />
@@ -450,8 +451,8 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
           p: 0.25,
           opacity: isFavorite ? 1 : 0,
           transition: 'opacity 0.2s',
-          color: isFavorite ? '#ffc107' : 'text.secondary',
-          '&:hover': { color: '#ffc107' }
+          color: moaviText(isFavorite ? 'var(--mui-palette-warning-main)' : 'text.secondary'),
+          '&:hover': { color: 'var(--mui-palette-warning-main)' }
         }}
       >
         <i className={isFavorite ? "ri-star-fill" : "ri-star-line"} style={{ fontSize: 14 }} />
@@ -467,12 +468,12 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
           )}
           {status === 'running' && getCpuPct(cpu) >= CPU_WARNING_THRESHOLD && (
             <Tooltip title={`${t('common.warning')} CPU: ${getCpuPct(cpu).toFixed(0)}%`}>
-              <i className="ri-cpu-line" style={{ fontSize: 14, color: '#ed6c02' }} />
+              <i className="ri-cpu-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
             </Tooltip>
           )}
           {status === 'running' && getMemPct(mem, maxmem) >= RAM_WARNING_THRESHOLD && (
             <Tooltip title={`${t('common.warning')} RAM: ${getMemPct(mem, maxmem).toFixed(0)}%`}>
-              <i className="ri-ram-line" style={{ fontSize: 14, color: '#ed6c02' }} />
+              <i className="ri-ram-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
             </Tooltip>
           )}
           {tagElements}
@@ -488,12 +489,12 @@ export const VmItem = React.memo(function VmItem(props: VmItemProps) {
           )}
           {status === 'running' && getCpuPct(cpu) >= CPU_WARNING_THRESHOLD && (
             <Tooltip title={`${t('common.warning')} CPU: ${getCpuPct(cpu).toFixed(0)}%`}>
-              <i className="ri-cpu-line" style={{ fontSize: 14, color: '#ed6c02', flexShrink: 0 }} />
+              <i className="ri-cpu-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)', flexShrink: 0 }} />
             </Tooltip>
           )}
           {status === 'running' && getMemPct(mem, maxmem) >= RAM_WARNING_THRESHOLD && (
             <Tooltip title={`${t('common.warning')} RAM: ${getMemPct(mem, maxmem).toFixed(0)}%`}>
-              <i className="ri-ram-line" style={{ fontSize: 14, color: '#ed6c02', flexShrink: 0 }} />
+              <i className="ri-ram-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)', flexShrink: 0 }} />
             </Tooltip>
           )}
           {tagElements}

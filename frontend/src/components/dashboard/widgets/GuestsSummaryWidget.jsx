@@ -37,15 +37,15 @@ function GuestsSummaryWidget({ data, loading }) {
         <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.7143rem' }}>{t('dashboard.widgets.vms').toUpperCase()}</Typography>
         <Box sx={{ mt: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
-            <i className='ri-play-fill' style={{ fontSize: '1rem', color: '#16A34A' }} />
+            <i className='ri-play-fill' style={{ fontSize: '1rem', color: 'var(--mui-palette-success-main)' }} />
             <Typography variant='body2' sx={{ fontSize: '0.8571rem' }}>{t('inventory.running')}: <strong style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{guests?.vms?.running || 0}</strong></Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
-            <i className='ri-stop-fill' style={{ fontSize: '1rem', color: '#94A3B8' }} />
+            <i className='ri-stop-fill' style={{ fontSize: '1rem', color: 'var(--mui-palette-text-disabled)' }} />
             <Typography variant='body2' sx={{ fontSize: '0.8571rem' }}>{t('inventory.stopped')}: <strong style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{guests?.vms?.stopped || 0}</strong></Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-            <i className='ri-file-copy-fill' style={{ fontSize: '1rem', color: '#1668E3' }} />
+            <i className='ri-file-copy-fill' style={{ fontSize: '1rem', color: 'var(--mui-palette-primary-main)' }} />
             <Typography variant='body2' sx={{ fontSize: '0.8571rem' }}>{t('inventory.templates')}: <strong style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{guests?.vms?.templates || 0}</strong></Typography>
           </Box>
         </Box>
@@ -54,11 +54,11 @@ function GuestsSummaryWidget({ data, loading }) {
         <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.7143rem' }}>{t('inventory.containers').toUpperCase()}</Typography>
         <Box sx={{ mt: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
-            <i className='ri-play-fill' style={{ fontSize: '1rem', color: '#16A34A' }} />
+            <i className='ri-play-fill' style={{ fontSize: '1rem', color: 'var(--mui-palette-success-main)' }} />
             <Typography variant='body2' sx={{ fontSize: '0.8571rem' }}>{t('inventory.running')}: <strong style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{guests?.lxc?.running || 0}</strong></Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-            <i className='ri-stop-fill' style={{ fontSize: '1rem', color: '#94A3B8' }} />
+            <i className='ri-stop-fill' style={{ fontSize: '1rem', color: 'var(--mui-palette-text-disabled)' }} />
             <Typography variant='body2' sx={{ fontSize: '0.8571rem' }}>{t('inventory.stopped')}: <strong style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{guests?.lxc?.stopped || 0}</strong></Typography>
           </Box>
         </Box>

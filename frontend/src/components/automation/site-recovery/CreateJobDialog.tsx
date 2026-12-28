@@ -40,6 +40,7 @@ const CJ_TEXT = {
 }
 import NumericTextField from '@/components/ui/NumericTextField'
 import { MAX_VM_NAME_AFFIX, replicaName, vmNameAffixError } from '@/lib/orchestrator/replicaName'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ── Types ───────────────────────────────────────────────────────────────
 
@@ -885,7 +886,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                         <Typography variant='body2' sx={{ fontWeight: 500 }}>{t(`siteRecovery.preflight.checks.${c.id}`)}</Typography>
                         {detail && (
                           <Tooltip title={c.detail && c.detail !== detail ? c.detail : ''} arrow>
-                            <Typography variant='caption' sx={{ color, display: 'block', lineHeight: 1.3 }}>
+                            <Typography variant='caption' sx={{ color: moaviText(color), display: 'block', lineHeight: 1.3 }}>
                               {detail}
                             </Typography>
                           </Tooltip>

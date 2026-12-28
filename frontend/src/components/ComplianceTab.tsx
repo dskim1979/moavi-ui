@@ -10,6 +10,7 @@ import {
 
 import { useHardeningChecks } from '@/hooks/useHardeningChecks'
 import RiskAcceptanceNote from '@/components/compliance/RiskAcceptanceNote'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const severityColors: Record<string, 'error' | 'warning' | 'info' | 'default'> = {
   critical: 'error', high: 'error', medium: 'warning', low: 'info',
@@ -212,7 +213,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                 <Card variant="outlined" sx={{ height: '100%', display: 'flex' }}>
                   <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, py: 0, '&:last-child': { pb: 0 } }}>
                     <Box sx={{ width: 44, height: 44, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: `${stat.color}15`, flexShrink: 0 }}>
-                      <i className={stat.icon} style={{ fontSize: 22, color: stat.color }} />
+                      <i className={stat.icon} style={{ fontSize: 22, color: moaviText(stat.color) }} />
                     </Box>
                     <Box>
                       <Typography variant="h4" fontWeight={700}>{stat.value}</Typography>
@@ -309,7 +310,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                             sx={{
                               borderColor: `${catColor}60`,
                               bgcolor: `${catColor}10`,
-                              color: catColor,
+                              color: moaviText(catColor),
                               '& .MuiChip-icon': { color: catColor },
                             }}
                           />
@@ -378,7 +379,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                                 </Box>
                               )}
                               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
-                                <i className="ri-information-line" style={{ fontSize: 16, color: '#6366f1', marginTop: 2, flexShrink: 0 }} />
+                                <i className="ri-information-line" style={{ fontSize: 16, color: 'color-mix(in srgb, #6366f1 85%, var(--mui-palette-text-primary))', marginTop: 2, flexShrink: 0 }} />
                                 <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
                                   {check.details || '—'}
                                 </Typography>
@@ -388,7 +389,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                                 <>
                                   <Divider sx={{ my: 1.5 }} />
                                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                                    <i className="ri-lightbulb-line" style={{ fontSize: 16, color: '#f59e0b', marginTop: 2, flexShrink: 0 }} />
+                                    <i className="ri-lightbulb-line" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)', marginTop: 2, flexShrink: 0 }} />
                                     <Box>
                                       <Typography variant="caption" fontWeight={600} color="text.secondary" sx={{ display: 'block', mb: 0.25 }}>
                                         {t('compliance.recommendation')}

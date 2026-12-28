@@ -515,7 +515,7 @@ export default function HostDrainDialog(props: HostDrainDialogProps) {
           width: 40, height: 40, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center',
           bgcolor: mode === 'maintenance' ? 'rgba(255,152,0,0.12)' : 'rgba(33,150,243,0.12)',
         }}>
-          <i className={titleIcon} style={{ fontSize: 22, color: mode === 'maintenance' ? '#ff9800' : '#2196f3' }} />
+          <i className={titleIcon} style={{ fontSize: 22, color: mode === 'maintenance' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-primary-main)' }} />
         </Box>
         <Box>{title}</Box>
       </DialogTitle>

@@ -37,7 +37,7 @@ export default function MoaviVmwareHostView({ connId, hostMor, onOpenVm }: { con
           <Box sx={{ position: 'absolute', right: -3, bottom: -1, width: 9, height: 9, borderRadius: '50%', bgcolor: HOST_STATE_COLOR[st], border: '1.5px solid', borderColor: 'background.paper' }} />
         </Box>
         <Typography sx={{ fontSize: 17, fontWeight: 700 }}>{h.name}</Typography>
-        {alarms.length > 0 && <Chip size='small' label={`${L.alarms} ${alarms.length}`} sx={{ height: 22, fontSize: 11, bgcolor: alarms.some(a => a.status === 'red') ? '#FCEBEB' : '#FAEEDA', color: alarms.some(a => a.status === 'red') ? '#791F1F' : '#633806' }} />}
+        {alarms.length > 0 && <Chip size='small' label={`${L.alarms} ${alarms.length}`} sx={{ height: 22, fontSize: 11, bgcolor: alarms.some(a => a.status === 'red') ? '#FCEBEB' : '#FAEEDA', color: alarms.some(a => a.status === 'red') ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)' }} />}
         {h.product && <Chip size='small' variant='outlined' label={h.product.replace(/^VMware /, '').replace(/ build-\d+$/, '')} sx={{ height: 22, fontSize: 11 }} />}
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{conn!.name}</Typography>

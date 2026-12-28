@@ -30,6 +30,7 @@ import {
 import { formatBytes } from '@/utils/format'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { type NodeInfo, type StorageInfo, calculateNodeScore, getRecommendedNode, formatMemory } from './utils'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type LocalDiskInfo = {
   id: string
@@ -563,7 +564,7 @@ return
                   }}>{vmCpuType}</code>
                 </Typography>
                 {vmCpuType === 'host' && allNodesSameCpu && (
-                  <Typography variant="caption" sx={{ opacity: 0.8, color: 'success.main', display: 'block', mt: 0.5 }}>
+                  <Typography variant="caption" sx={{ color: 'success.main', display: 'block', mt: 0.5 }}>
                     ✓ {t('hardware.cpuHostAllIdentical')}
                   </Typography>
                 )}
@@ -675,7 +676,7 @@ return
                               '& .MuiChip-label': { px: 0.4 },
                               '& .MuiChip-icon': { ml: 0.3, mr: -0.25 },
                               bgcolor: cpuCompat.compatible ? 'rgba(76, 175, 80, 0.15)' : 'rgba(244, 67, 54, 0.15)',
-                              color: cpuCompat.color,
+                              color: moaviText(cpuCompat.color),
                               borderColor: cpuCompat.color,
                             }}
                             variant="outlined"

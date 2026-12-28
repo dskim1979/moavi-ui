@@ -11,6 +11,7 @@ import ChartContainer from '@/components/ChartContainer'
 import { widgetColors } from './themeColors'
 import { formatTime } from './timeRangeUtils'
 import { osdGridStates } from '@/lib/ceph/osdGrid'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const OSD_STATE_STYLE = {
   down: { color: '#DC2626', status: 'Down', opacity: 1 },
@@ -70,14 +71,14 @@ function ThroughputTooltip({ active, payload, isDark }) {
 
   
 return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#14B8A6', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-speed-line' style={{ fontSize: '0.7143rem' }} /> Throughput {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-speed-line' style={{ fontSize: '0.7143rem' }} /> Throughput {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px' }}>
         {payload.map(e => (
           <div key={e.dataKey} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
-            <span style={{ color: e.color, fontWeight: 700 }}>{e.dataKey === 'read' ? 'R' : 'W'}</span>
+            <span style={{ color: moaviText(e.color), fontWeight: 700 }}>{e.dataKey === 'read' ? 'R' : 'W'}</span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatBps(e.value)}</span>
           </div>
         ))}
@@ -93,14 +94,14 @@ function IopsTooltip({ active, payload, isDark }) {
 
   
 return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#38BDF8', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-flashlight-line' style={{ fontSize: '0.7143rem' }} /> IOPS {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-flashlight-line' style={{ fontSize: '0.7143rem' }} /> IOPS {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px' }}>
         {payload.map(e => (
           <div key={e.dataKey} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
-            <span style={{ color: e.color, fontWeight: 700 }}>{e.dataKey === 'readIops' ? 'R' : 'W'}</span>
+            <span style={{ color: moaviText(e.color), fontWeight: 700 }}>{e.dataKey === 'readIops' ? 'R' : 'W'}</span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{Math.round(e.value)} op/s</span>
           </div>
         ))}
@@ -173,7 +174,7 @@ function CephClusterCard({ cluster, isDark, perfData }) {
         </Typography>
         <Box sx={{
           px: 0.5, py: 0.15, borderRadius: 0.5,
-          bgcolor: `${healthColor}18`, color: healthColor,
+          bgcolor: `${healthColor}18`, color: moaviText(healthColor),
           fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,
         }}>
           {cluster.health?.replace('HEALTH_', '') || '?'}
@@ -199,7 +200,7 @@ function CephClusterCard({ cluster, isDark, perfData }) {
               const { color, status, opacity } = OSD_STATE_STYLE[state]
               return (
                 <span key={id} title={`OSD.${id} - ${status}`}
-                  style={{ fontSize: '0.8571rem', color, opacity, cursor: 'default', lineHeight: 1 }}>
+                  style={{ fontSize: '0.8571rem', color: moaviText(color), opacity, cursor: 'default', lineHeight: 1 }}>
                   <i className="ri-hard-drive-3-fill" />
                 </span>
               )
@@ -264,11 +265,11 @@ function CephClusterCard({ cluster, isDark, perfData }) {
         {hasIO && (
           <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-              <i className='ri-arrow-down-line' style={{ fontSize: '0.7143rem', color: '#14B8A6' }} />
+              <i className='ri-arrow-down-line' style={{ fontSize: '0.7143rem', color: 'var(--mui-palette-info-main)' }} />
               {formatBps(cluster.readBps)}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-              <i className='ri-arrow-up-line' style={{ fontSize: '0.7143rem', color: '#1668E3' }} />
+              <i className='ri-arrow-up-line' style={{ fontSize: '0.7143rem', color: 'var(--mui-palette-primary-main)' }} />
               {formatBps(cluster.writeBps)}
             </span>
           </Box>

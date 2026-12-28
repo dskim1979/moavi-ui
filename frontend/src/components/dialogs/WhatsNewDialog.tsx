@@ -28,6 +28,7 @@ import {
 
 import changelog from '@/data/changelog.json'
 import { useBranding } from '@/contexts/BrandingContext'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const STORAGE_KEY = 'proxcenter_whats_new_seen'
 const RELEASES_URL = 'https://github.com/adminsyspro/proxcenter-ui/releases'
@@ -132,7 +133,7 @@ function ChangelogItems({ items }: { items: ChangelogItem[] }) {
                   bgcolor: alpha(config.color, 0.12),
                 }}
               >
-                <i className={config.icon} style={{ fontSize: 13, color: config.color }} />
+                <i className={config.icon} style={{ fontSize: 13, color: moaviText(config.color) }} />
               </Box>
             </ListItemIcon>
             <ListItemText primary={item.text} primaryTypographyProps={{ variant: 'body2', fontSize: '0.82rem' }} />
@@ -426,7 +427,7 @@ export default function WhatsNewDialog({ open, onClose, updateInfo = null, canUp
                       flexShrink: 0,
                       fontWeight: 700,
                       fontVariantNumeric: 'tabular-nums',
-                      color: isExpanded ? 'primary.main' : 'text.primary',
+                      color: moaviText(isExpanded ? 'primary.main' : 'text.primary'),
                       transition: theme.transitions.create('color'),
                     }}
                   >

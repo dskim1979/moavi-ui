@@ -593,7 +593,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
-                  <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color: k.color === '#888780' ? 'text.primary' : undefined }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color: k.color === 'var(--mui-palette-text-disabled)' ? 'text.primary' : undefined }}>{k.value}</Typography>
                   <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
                 </Box>
               </Box>
@@ -936,7 +936,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                             <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: 'success.main' }}>
                               {formatBytes(talker.bytes_in)}
                             </TableCell>
-                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: '#1668E3' }}>
+                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--mui-palette-primary-main)' }}>
                               {formatBytes(talker.bytes_out)}
                             </TableCell>
                             <TableCell align="right" sx={{ py: 0.75, px: 0.5, width: 70 }}>
@@ -1063,7 +1063,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
                 <Typography variant="subtitle2" fontWeight={700}>
-                  <i className="ri-router-line" style={{ fontSize: 16, marginRight: 6, color: '#1668E3' }} />
+                  <i className="ri-router-line" style={{ fontSize: 16, marginRight: 6, color: 'var(--mui-palette-primary-main)' }} />
                   {t('networkFlows.topPorts')}
                 </Typography>
                 <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>

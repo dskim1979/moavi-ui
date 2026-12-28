@@ -44,6 +44,7 @@ import StorageContentBrowser from '@/components/storage/StorageContentBrowser'
 import { filterStorages } from '@/lib/storage/filterStorages'
 import { useDiskLatency } from '@/hooks/useDiskLatency'
 import { StorageBandwidthCell, StorageLatencyCell } from '@/components/inventory/DiskLatencyCell'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // Sentinel MenuItem value for the "select all / clear selection" toggle in the
 // tenant selector (issue #609). MUI's Select clones every child with its own
@@ -207,13 +208,13 @@ function KpiCard({ title, value, subtitle, icon, color }) {
             bgcolor: color ? `${color}18` : 'action.hover',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            <i className={icon} style={{ fontSize: 24, color: color || 'inherit' }} />
+            <i className={icon} style={{ fontSize: 24, color: moaviText(color || 'inherit') }} />
           </Box>
           <Box>
             <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
               {title}
             </Typography>
-            <Typography variant='h5' sx={{ fontWeight: 800, color: color || 'text.primary' }}>
+            <Typography variant='h5' sx={{ fontWeight: 800, color: moaviText(color || 'text.primary') }}>
               {value}
             </Typography>
             {subtitle && (
@@ -396,7 +397,7 @@ return (
               width: 36, height: 36, borderRadius: 1.5, 
               bgcolor: `${getTypeColor(params.row.type)}18`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: getTypeColor(params.row.type),
+              color: moaviText(getTypeColor(params.row.type)),
               flexShrink: 0
             }}>
               <StorageIcon type={params.row.type} size={20} />
@@ -791,7 +792,7 @@ return (
                   width: 56, height: 56, borderRadius: 2, 
                   bgcolor: `${getTypeColor(selected.type)}18`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: getTypeColor(selected.type)
+                  color: moaviText(getTypeColor(selected.type))
                 }}>
                   <StorageIcon type={selected.type} size={28} />
                 </Box>

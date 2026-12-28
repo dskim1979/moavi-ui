@@ -10,6 +10,7 @@ import { dateStamp } from '@/lib/export/download'
 
 import { widgetColors } from './themeColors'
 import { mapTimeRange } from './timeRangeUtils'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function getCalendarColor(total, verified, unverified) {
@@ -42,34 +43,34 @@ function DayTooltip({ day, isDark }) {
   const separatorColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'
 
   return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 140, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 140, color: moaviText(c.tooltipText) }}>
       <div style={{ background: day.total > 0 ? '#14B8A6' : '#616161', color: '#fff', padding: '4px 10px', fontWeight: 700, fontSize: '0.7857rem' }}>
         {formatted}
       </div>
       <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}><MT>Total</MT></span>
+          <span style={{ color: moaviText(labelColor) }}><MT>Total</MT></span>
           <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.total}</span>
         </div>
         {day.vm > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}>VM</span>
+          <span style={{ color: moaviText(labelColor) }}>VM</span>
           <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.vm}</span>
         </div>}
         {day.ct > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}>CT</span>
+          <span style={{ color: moaviText(labelColor) }}>CT</span>
           <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.ct}</span>
         </div>}
         {day.host > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: labelColor }}><MT>Host</MT></span>
+          <span style={{ color: moaviText(labelColor) }}><MT>Host</MT></span>
           <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.host}</span>
         </div>}
         <div style={{ borderTop: `1px solid ${separatorColor}`, paddingTop: 4, marginTop: 2 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#16A34A' }}><MT>Verified</MT></span>
+            <span style={{ color: 'var(--mui-palette-success-main)' }}><MT>Verified</MT></span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.verified}</span>
           </div>
           {day.unverified > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
-            <span style={{ color: '#D97706' }}><MT>Unverified</MT></span>
+            <span style={{ color: 'var(--mui-palette-warning-main)' }}><MT>Unverified</MT></span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.unverified}</span>
           </div>}
         </div>
@@ -221,11 +222,11 @@ return json?.data?.daily || []
               <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
                 <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{stats.total}</span> <MT>backups</MT>
               </Typography>
-              <Typography sx={{ fontSize: '0.7143rem', color: '#16A34A' }}>
+              <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-success-main)' }}>
                 <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{stats.verified}</span> verified
               </Typography>
               {stats.zeroDays > 0 && (
-                <Typography sx={{ fontSize: '0.7143rem', color: '#D97706' }}>{stats.zeroDays}d empty</Typography>
+                <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-warning-main)' }}>{stats.zeroDays}d empty</Typography>
               )}
               {stats.totalSize > 0 && (
                 <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{formatSize(stats.totalSize)}</Typography>

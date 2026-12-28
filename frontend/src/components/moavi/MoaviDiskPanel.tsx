@@ -10,6 +10,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 import { Box, Card, Chip, LinearProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const COLOR: Record<string, string> = { ok: '#16A34A', warning: '#D97706', critical: '#DC2626', unknown: '#64748b' }
 
@@ -125,7 +126,7 @@ export default function MoaviDiskPanel() {
                     <TableCell align='right'>{d.tempC != null ? `${d.tempC}°C` : L.none}</TableCell>
                     <TableCell>
                       {d.alarms?.length ? d.alarms.map((a: any, i: number) => (
-                        <Typography key={i} variant='caption' component='div' sx={{ color: a.severity === 'critical' ? COLOR.critical : COLOR.warning, lineHeight: 1.4 }}>
+                        <Typography key={i} variant='caption' component='div' sx={{ color: moaviText(a.severity === 'critical' ? COLOR.critical : COLOR.warning), lineHeight: 1.4 }}>
                           {a.severity === 'critical' ? '●' : '▲'} {a.text}
                         </Typography>
                       )) : <Typography variant='caption' color='text.secondary'>{L.none}</Typography>}

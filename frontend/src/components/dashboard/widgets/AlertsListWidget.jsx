@@ -12,6 +12,7 @@ import {
 
 import { widgetColors } from './themeColors'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Entity icon with status dot ─────────────────────────────────────────────
 function EntityIcon({ entityType, severity, isDark }) {
@@ -194,7 +195,7 @@ return '#14B8A6'
     return (
       <Box sx={{ height: '100%', ...darkCard, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.65 }}>
-          <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: '#16A34A' }} />
+          <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />
           <Typography sx={{ fontSize: '0.8571rem' }}>{t('alerts.noActiveAlerts')}</Typography>
         </Box>
       </Box>
@@ -224,7 +225,7 @@ return '#14B8A6'
               {/* Severity badge */}
               <Box sx={{
                 px: 0.5, py: 0.1, borderRadius: 0.5, flexShrink: 0,
-                bgcolor: `${sevColor}18`, color: sevColor,
+                bgcolor: `${sevColor}18`, color: moaviText(sevColor),
                 fontSize: '0.5714rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,
               }}>
                 {sevLabel}

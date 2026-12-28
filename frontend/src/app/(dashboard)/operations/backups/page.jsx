@@ -127,7 +127,7 @@ const VerifyStateIcon = ({ row, t, locale }) => {
       : t('backups.verified')
     return (
       <Tooltip title={tooltip} arrow>
-        <i className='ri-checkbox-circle-fill' style={{ fontSize: 18, color: '#4caf50' }} />
+        <i className='ri-checkbox-circle-fill' style={{ fontSize: 18, color: 'var(--mui-palette-success-main)' }} />
       </Tooltip>
     )
   }
@@ -140,7 +140,7 @@ const VerifyStateIcon = ({ row, t, locale }) => {
       : t('backups.verifyFailed')
     return (
       <Tooltip title={tooltip} arrow>
-        <i className='ri-error-warning-fill' style={{ fontSize: 18, color: '#f44336' }} />
+        <i className='ri-error-warning-fill' style={{ fontSize: 18, color: 'var(--mui-palette-error-main)' }} />
       </Tooltip>
     )
   }
@@ -161,27 +161,27 @@ const FileIcon = ({ type, name }) => {
   const ext = name?.split('.').pop()?.toLowerCase()
 
   if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) 
-    return <i className='ri-image-fill' style={{ color: '#CE93D8', fontSize: 20 }} />
+    return <i className='ri-image-fill' style={{ color: 'color-mix(in srgb, #ce93d8 55%, var(--mui-palette-text-primary))', fontSize: 20 }} />
   if (['mp4', 'mkv', 'avi', 'mov'].includes(ext)) 
-    return <i className='ri-video-fill' style={{ color: '#F48FB1', fontSize: 20 }} />
+    return <i className='ri-video-fill' style={{ color: 'color-mix(in srgb, #f48fb1 55%, var(--mui-palette-text-primary))', fontSize: 20 }} />
   if (['mp3', 'wav', 'flac', 'ogg'].includes(ext)) 
     return <i className='ri-music-fill' style={{ color: '#80DEEA', fontSize: 20 }} />
   if (['pdf'].includes(ext)) 
-    return <i className='ri-file-pdf-fill' style={{ color: '#EF5350', fontSize: 20 }} />
+    return <i className='ri-file-pdf-fill' style={{ color: 'var(--mui-palette-error-main)', fontSize: 20 }} />
   if (['doc', 'docx'].includes(ext)) 
-    return <i className='ri-file-word-fill' style={{ color: '#42A5F5', fontSize: 20 }} />
+    return <i className='ri-file-word-fill' style={{ color: 'var(--mui-palette-primary-main)', fontSize: 20 }} />
   if (['xls', 'xlsx'].includes(ext)) 
-    return <i className='ri-file-excel-fill' style={{ color: '#66BB6A', fontSize: 20 }} />
+    return <i className='ri-file-excel-fill' style={{ color: 'var(--mui-palette-success-main)', fontSize: 20 }} />
   if (['zip', 'tar', 'gz', 'rar', '7z'].includes(ext)) 
-    return <i className='ri-file-zip-fill' style={{ color: '#FFCA28', fontSize: 20 }} />
+    return <i className='ri-file-zip-fill' style={{ color: 'var(--mui-palette-warning-main)', fontSize: 20 }} />
   if (['js', 'ts', 'py', 'sh', 'php', 'rb', 'go', 'rs'].includes(ext)) 
-    return <i className='ri-code-s-slash-fill' style={{ color: '#4DD0E1', fontSize: 20 }} />
+    return <i className='ri-code-s-slash-fill' style={{ color: 'var(--mui-palette-info-main)', fontSize: 20 }} />
   if (['conf', 'cfg', 'ini', 'yaml', 'yml', 'json', 'xml'].includes(ext)) 
-    return <i className='ri-settings-3-fill' style={{ color: '#B0BEC5', fontSize: 20 }} />
+    return <i className='ri-settings-3-fill' style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 20 }} />
   if (['log', 'txt'].includes(ext)) 
-    return <i className='ri-file-text-fill' style={{ color: '#90A4AE', fontSize: 20 }} />
+    return <i className='ri-file-text-fill' style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 20 }} />
   
-  return <i className='ri-file-fill' style={{ color: '#B0BEC5', fontSize: 20 }} />
+  return <i className='ri-file-fill' style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 20 }} />
 }
 
 /* -----------------------------
@@ -859,7 +859,7 @@ return () => clearTimeout(timer)
       renderCell: params => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
           <BackupTypeIcon type={params.row?.backupType} />
-          <Typography variant='body2' sx={{ opacity: params.value ? 1 : 0.4 }}>
+          <Typography variant='body2' sx={{ color: params.value ? undefined : 'var(--mui-palette-text-disabled)' }}>
             {params.value || '-'}
           </Typography>
         </Box>
@@ -1537,7 +1537,7 @@ return () => clearTimeout(timer)
                         {file.sizeFormatted && file.sizeFormatted !== '-' && (
                           <Typography
                             variant='caption'
-                            sx={{ opacity: 0.6, fontFamily: 'monospace', mr: 1, whiteSpace: 'nowrap' }}
+                            sx={{ color: 'var(--mui-palette-text-secondary)', fontFamily: 'monospace', mr: 1, whiteSpace: 'nowrap' }}
                           >
                             {file.sizeFormatted}
                           </Typography>
@@ -1651,7 +1651,7 @@ return () => clearTimeout(timer)
                       >
                         <ListItemIcon sx={{ minWidth: 36 }}>
                           {file.type === 'virtual'
-                            ? <i className='ri-hard-drive-2-fill' style={{ color: '#42A5F5', fontSize: 20 }} />
+                            ? <i className='ri-hard-drive-2-fill' style={{ color: 'var(--mui-palette-primary-main)', fontSize: 20 }} />
                             : <FileIcon type={file.type} name={file.name} />}
                         </ListItemIcon>
                         <ListItemText

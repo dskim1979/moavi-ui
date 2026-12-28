@@ -11,6 +11,7 @@ import ChartContainer from '@/components/ChartContainer'
 import { widgetColors } from './themeColors'
 import { mapTimeRange, sliceToRange, formatTime } from './timeRangeUtils'
 import CircularGauge from './CircularGauge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge' // MOAVI: 하드웨어(BMC) 이상 표시
 
 // ─── Labeled Gauge ────────────────────────────────────────────────────────────
@@ -127,13 +128,13 @@ function CpuRamTooltip({ active, payload, isDark }) {
   const c = widgetColors(isDark)
 
   return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#1668E3', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-cpu-line' style={{ fontSize: '0.7143rem' }} /> CPU / RAM {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-cpu-line' style={{ fontSize: '0.7143rem' }} /> CPU / RAM {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {cpu != null && <div><span style={{ color: '#1668E3', fontWeight: 700 }}>CPU</span> {cpu}%</div>}
-        {ram != null && <div><span style={{ color: '#14B8A6', fontWeight: 700 }}>RAM</span> {ram}%</div>}
+        {cpu != null && <div><span style={{ color: 'var(--mui-palette-primary-main)', fontWeight: 700 }}>CPU</span> {cpu}%</div>}
+        {ram != null && <div><span style={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}>RAM</span> {ram}%</div>}
       </div>
     </div>
   )
@@ -148,14 +149,14 @@ function IoNetTooltip({ active, payload, isDark }) {
   const c = widgetColors(isDark)
 
   return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 80, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#38BDF8', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-exchange-line' style={{ fontSize: '0.7143rem' }} /> IO / NET {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-exchange-line' style={{ fontSize: '0.7143rem' }} /> IO / NET {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {netin != null && <div><span style={{ color: '#14B8A6', fontWeight: 700 }}><MT>Net In</MT></span> {formatRate(netin)}</div>}
-        {netout != null && <div><span style={{ color: '#1668E3', fontWeight: 700 }}><MT>Net Out</MT></span> {formatRate(netout)}</div>}
-        {iowait != null && <div><span style={{ color: '#38BDF8', fontWeight: 700 }}><MT>IO Wait</MT></span> {iowait}%</div>}
+        {netin != null && <div><span style={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}><MT>Net In</MT></span> {formatRate(netin)}</div>}
+        {netout != null && <div><span style={{ color: 'var(--mui-palette-primary-main)', fontWeight: 700 }}><MT>Net Out</MT></span> {formatRate(netout)}</div>}
+        {iowait != null && <div><span style={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}><MT>IO Wait</MT></span> {iowait}%</div>}
       </div>
     </div>
   )
@@ -194,7 +195,7 @@ function NodeCard({ node, theme, trends }) {
         {isOnline && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatUptime(node.uptime)}</Typography>
-            <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: scoreColor, fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>
+            <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>
           </Box>
         )}
       </Box>

@@ -237,7 +237,7 @@ export default function AlertsDrillDownDialog({
               <Box>
                 <Typography
                   variant="caption"
-                  sx={{ display: 'block', px: 2, py: 1, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.6, fontSize: 10, bgcolor: alpha(theme.palette.text.primary, 0.03) }}
+                  sx={{ display: 'block', px: 2, py: 1, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--mui-palette-text-secondary)', fontSize: 10, bgcolor: alpha(theme.palette.text.primary, 0.03) }}
                 >
                   {t('inventory.alertsDialog.realAlertsSection')}
                 </Typography>
@@ -250,7 +250,7 @@ export default function AlertsDrillDownDialog({
               <Box>
                 <Typography
                   variant="caption"
-                  sx={{ display: 'block', px: 2, py: 1, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.6, fontSize: 10, bgcolor: alpha(theme.palette.text.primary, 0.03) }}
+                  sx={{ display: 'block', px: 2, py: 1, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--mui-palette-text-secondary)', fontSize: 10, bgcolor: alpha(theme.palette.text.primary, 0.03) }}
                 >
                   {t('inventory.alertsDialog.predictiveAlertsSection')}
                 </Typography>

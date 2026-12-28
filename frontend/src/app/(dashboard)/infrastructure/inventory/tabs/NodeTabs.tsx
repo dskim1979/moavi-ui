@@ -91,6 +91,7 @@ import { MoaviDiskFlag, MoaviDiskLifeMark } from '@/components/moavi/MoaviDiskBi
 import { DETAIL_TABS_MIN_HEIGHT } from '../detailLayout'
 import { useToast } from '@/contexts/ToastContext'
 import { useConfirm } from '@/components/common/useConfirm'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * Renders a Ceph config-style text verbatim (indentation preserved) with light
@@ -107,15 +108,15 @@ function CephConfLines({ text, lang }: Readonly<{ text: string; lang: 'ini' | 'c
       {rows.map(({ line, k }) => {
         const trimmed = line.trim()
         if (trimmed.length === 0) return <Box key={k}>{' '}</Box>
-        if (trimmed.startsWith('#') || trimmed.startsWith(';')) return <Box key={k} sx={{ color: '#9e9e9e' }}>{line}</Box>
+        if (trimmed.startsWith('#') || trimmed.startsWith(';')) return <Box key={k} sx={{ color: 'var(--mui-palette-text-disabled)' }}>{line}</Box>
         if (lang === 'ini') {
-          if (trimmed.startsWith('[') && trimmed.endsWith(']')) return <Box key={k} sx={{ color: '#4fc3f7', fontWeight: 700 }}>{line}</Box>
+          if (trimmed.startsWith('[') && trimmed.endsWith(']')) return <Box key={k} sx={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}>{line}</Box>
           const eq = line.indexOf('=')
           if (eq > -1) return <Box key={k}><span style={{ color: '#81c784' }}>{line.slice(0, eq)}</span>{line.slice(eq)}</Box>
           return <Box key={k}>{line}</Box>
         }
         // crush: "host pve1 {" / "rule replicated_rule {" act like section headers
-        if (trimmed.endsWith('{')) return <Box key={k} sx={{ color: '#4fc3f7', fontWeight: 700 }}>{line}</Box>
+        if (trimmed.endsWith('{')) return <Box key={k} sx={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}>{line}</Box>
         if (trimmed === '}') return <Box key={k}>{line}</Box>
         // color the leading keyword (id/item/weight/device/type/tunable…) green, keep
         // indentation. Plain string ops (no regex) to avoid any backtracking concern.
@@ -146,7 +147,7 @@ function CephConfigurationBlock({ config }: Readonly<{ config: any }>) {
       ) : (
         Object.entries(config.global).map(([section, values]: [string, any]) => (
           <Box key={section}>
-            <Box sx={{ color: '#4fc3f7', fontWeight: 700 }}>[{section}]</Box>
+            <Box sx={{ color: 'var(--mui-palette-info-main)', fontWeight: 700 }}>[{section}]</Box>
             {typeof values === 'object' && values !== null ? (
               Object.entries(values).map(([k, v]) => (
                 <Box key={k} sx={{ pl: 2 }}>
@@ -764,8 +765,8 @@ export default function NodeTabs(props: any) {
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#2196f3', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-cpu-line" style={{ fontSize: 13, color: '#2196f3' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#2196f3' }}>CPU</Typography>
+                                      <i className="ri-cpu-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}>CPU</Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -773,7 +774,7 @@ export default function NodeTabs(props: any) {
                                         <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                           <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                           <Typography variant="caption" sx={{ flex: 1 }}>CPU</Typography>
-                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v.toFixed(1)}%</Typography>
+                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v.toFixed(1)}%</Typography>
                                         </Box>
                                       )})}
                                     </Box>
@@ -803,8 +804,8 @@ export default function NodeTabs(props: any) {
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#10b981', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-ram-line" style={{ fontSize: 13, color: '#10b981' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981' }}><MT>Memory</MT></Typography>
+                                      <i className="ri-ram-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}><MT>Memory</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -812,7 +813,7 @@ export default function NodeTabs(props: any) {
                                         <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                           <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: entry.color, flexShrink: 0 }} />
                                           <Typography variant="caption" sx={{ flex: 1 }}><MT>Memory</MT></Typography>
-                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v.toFixed(1)}%</Typography>
+                                          <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v.toFixed(1)}%</Typography>
                                         </Box>
                                       )})}
                                     </Box>
@@ -846,8 +847,8 @@ export default function NodeTabs(props: any) {
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#06b6d4', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-exchange-line" style={{ fontSize: 13, color: '#06b6d4' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#06b6d4' }}><MT>Network</MT></Typography>
+                                      <i className="ri-exchange-line" style={{ fontSize: 13, color: 'var(--mui-palette-info-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-info-main)' }}><MT>Network</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -887,8 +888,8 @@ export default function NodeTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#f97316', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-bar-chart-line" style={{ fontSize: 13, color: '#f97316' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#f97316' }}><MT>Server Load</MT></Typography>
+                                        <i className="ri-bar-chart-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}><MT>Server Load</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -925,8 +926,8 @@ export default function NodeTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#ef4444', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: '#ef4444' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#ef4444' }}><MT>Disk I/O</MT></Typography>
+                                        <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: 'var(--mui-palette-error-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-error-main)' }}><MT>Disk I/O</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -971,8 +972,8 @@ export default function NodeTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#10b981', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-ram-line" style={{ fontSize: 13, color: '#10b981' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981' }}><MT>Memory Detail</MT></Typography>
+                                        <i className="ri-ram-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}><MT>Memory Detail</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1013,8 +1014,8 @@ export default function NodeTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#f59e0b', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-time-line" style={{ fontSize: 13, color: '#f59e0b' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#f59e0b' }}><MT>IO Wait</MT></Typography>
+                                        <i className="ri-time-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}><MT>IO Wait</MT></Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1022,7 +1023,7 @@ export default function NodeTabs(props: any) {
                                           <Box key={String(entry.dataKey)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f59e0b', flexShrink: 0 }} />
                                             <Typography variant="caption" sx={{ flex: 1 }}><MT>IO Wait</MT></Typography>
-                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: c }}>{v < 1 ? `${v.toFixed(3)}%` : `${v.toFixed(2)}%`}</Typography>
+                                            <Typography variant="caption" sx={{ fontWeight: 600, fontFamily: '"JetBrains Mono", monospace', color: moaviText(c) }}>{v < 1 ? `${v.toFixed(3)}%` : `${v.toFixed(2)}%`}</Typography>
                                           </Box>
                                         )})}
                                       </Box>
@@ -1050,8 +1051,8 @@ export default function NodeTabs(props: any) {
                                   return (
                                     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                       <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#ef4444', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <i className="ri-pulse-line" style={{ fontSize: 13, color: '#ef4444' }} />
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#ef4444' }}>PSI</Typography>
+                                        <i className="ri-pulse-line" style={{ fontSize: 13, color: 'var(--mui-palette-error-main)' }} />
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-error-main)' }}>PSI</Typography>
                                         <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), tf)}</Typography>
                                       </Box>
                                       <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1765,7 +1766,7 @@ export default function NodeTabs(props: any) {
                                                     sx={{ height: 20, fontSize: 10 }} />
                                                 </TableCell>
                                                 <TableCell>{pool.state || '-'}</TableCell>
-                                                <TableCell sx={{ color: scan.hasErrors ? 'error.main' : undefined, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                <TableCell sx={{ color: moaviText(scan.hasErrors ? 'error.main' : undefined), maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                   {scan.label || t('inventory.zfsNeverScrubbed')}
                                                 </TableCell>
                                               </TableRow>
@@ -2047,7 +2048,7 @@ export default function NodeTabs(props: any) {
                                               <TableCell sx={{ fontSize: 11 }}>{cert.notBefore ? new Date(cert.notBefore * 1000).toLocaleDateString() : '-'}</TableCell>
                                               <TableCell>
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                                  <Typography sx={{ fontSize: 11, color: isExpired ? 'error.main' : isExpiringSoon ? 'warning.main' : 'inherit' }}>
+                                                  <Typography sx={{ fontSize: 11, color: moaviText(isExpired ? 'error.main' : isExpiringSoon ? 'warning.main' : 'inherit') }}>
                                                     {cert.notAfter ? new Date(cert.notAfter * 1000).toLocaleDateString() : '-'}
                                                   </Typography>
                                                   {isExpired && <Chip size="small" label="EXPIRED" color="error" sx={{ height: 16, fontSize: 9 }} />}
@@ -2319,7 +2320,7 @@ export default function NodeTabs(props: any) {
                                           key={i} 
                                           component="div"
                                           sx={{ 
-                                            color: isError ? 'error.main' : isWarning ? 'warning.main' : 'inherit',
+                                            color: moaviText(isError ? 'error.main' : isWarning ? 'warning.main' : 'inherit'),
                                             '&:hover': { bgcolor: 'action.hover' }
                                           }}
                                         >
@@ -2853,7 +2854,7 @@ export default function NodeTabs(props: any) {
                                                 color={osd.up ? 'success' : 'error'}
                                                 sx={{ height: 18, fontSize: 10 }}
                                               />
-                                              <span style={{ opacity: 0.5 }}>/</span>
+                                              <span style={{ color: 'var(--mui-palette-text-secondary)' }}>/</span>
                                               <Chip
                                                 size="small"
                                                 label={osd.in ? 'in' : 'out'}
@@ -3168,10 +3169,10 @@ export default function NodeTabs(props: any) {
                                       py: 0.25,
                                       '&:hover': { bgcolor: 'rgba(255,255,255,0.05)' }
                                     },
-                                    '& .log-dbg': { color: '#9e9e9e' },
-                                    '& .log-info': { color: '#4fc3f7' },
+                                    '& .log-dbg': { color: 'var(--mui-palette-text-disabled)' },
+                                    '& .log-info': { color: 'var(--mui-palette-info-main)' },
                                     '& .log-warn': { color: '#ffb74d' },
-                                    '& .log-err': { color: '#ef5350' },
+                                    '& .log-err': { color: 'var(--mui-palette-error-main)' },
                                   }}
                                 >
                                   {(Array.isArray(nodeCephData.log) ? nodeCephData.log : []).length > 0 ? (
@@ -3711,7 +3712,7 @@ export default function NodeTabs(props: any) {
                                         >
                                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                                             {isKernel && (
-                                              <i className="ri-restart-line" style={{ fontSize: 12, color: '#ff9800', flexShrink: 0 }} />
+                                              <i className="ri-restart-line" style={{ fontSize: 12, color: 'var(--mui-palette-warning-main)', flexShrink: 0 }} />
                                             )}
                                             <Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>
                                               {pkgName}
@@ -3756,7 +3757,7 @@ export default function NodeTabs(props: any) {
                                     </Box>
                                     {hasKernel && (
                                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                        <i className="ri-restart-line" style={{ fontSize: 14, color: '#ff9800' }} />
+                                        <i className="ri-restart-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
                                         <Typography variant="caption">
                                           {t('updates.rebootsRequired', { count: 1 })}
                                         </Typography>

@@ -25,6 +25,7 @@ import { conflictingNames, parseDashboardFile, planImport, serializeDashboards }
 import { primedFetch } from '@/lib/moavi/primed'
 import { dateStamp, downloadJson } from '@/lib/export/download'
 import { INHERIT_ON_PRIMARY_SX } from '@/lib/theme/onPrimary'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const GRID_COLS = { lg: 12, md: 12, sm: 12, xs: 12, xxs: 12 }
 const ROW_HEIGHT = 40
@@ -1069,7 +1070,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
             sx={{
               px: 1.5, py: 0.5, borderRadius: '6px 6px 0 0', cursor: 'grab',
               fontSize: 11, fontWeight: currentDashboard === d.name ? 700 : 500,
-              color: currentDashboard === d.name ? tabColor : 'text.secondary',
+              color: moaviText(currentDashboard === d.name ? tabColor : 'text.secondary'),
               bgcolor: currentDashboard === d.name ? `${tabColor}12` : 'transparent',
               borderBottom: currentDashboard === d.name ? '2px solid' : '2px solid transparent',
               borderColor: currentDashboard === d.name ? tabColor : 'transparent',
@@ -1228,7 +1229,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
                 px: 0.75, py: 0.25, borderRadius: 0.75, cursor: 'pointer',
                 fontSize: 10, fontWeight: 700, fontFamily: '"JetBrains Mono", monospace',
                 textAlign: 'center', userSelect: 'none', lineHeight: 1.4,
-                color: timeRange === tr.value ? 'primary.contrastText' : 'text.secondary',
+                color: moaviText(timeRange === tr.value ? 'primary.contrastText' : 'text.secondary'),
                 bgcolor: timeRange === tr.value ? 'primary.main' : 'transparent',
                 '&:hover': {
                   bgcolor: timeRange === tr.value ? 'primary.dark' : 'action.hover',

@@ -17,6 +17,7 @@ import type { RuleFields } from '@/lib/firewall/publishOps'
 
 import { WriteTip } from '../microseg/microsegAccess'
 import { ruleName, ruleService } from './dfwModel'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /** Columns of the table: handle, checkbox, #, enabled, name, source, destination, service, applied to, action, log, hits. */
 export const DFW_COLUMNS = 12
@@ -99,7 +100,7 @@ function ActionCell({ rule, editable, onAction }: { rule: RuleFields; editable: 
     return (
       <TableCell sx={CELL}>
         {/* MOAVI: 동작은 색 알약 */}
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: 5, bgcolor: alpha(colour, 0.14), color: colour, fontWeight: 700, fontSize: 12 }}><Dot colour={colour} />{t(`action.${rule.action}` as 'action.ACCEPT')}</Box>
+        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: 5, bgcolor: alpha(colour, 0.14), color: moaviText(colour), fontWeight: 700, fontSize: 12 }}><Dot colour={colour} />{t(`action.${rule.action}` as 'action.ACCEPT')}</Box>
       </TableCell>
     )
   }
@@ -107,7 +108,7 @@ function ActionCell({ rule, editable, onAction }: { rule: RuleFields; editable: 
     <TableCell sx={CELL}>
       <WriteTip>
         <Select size='small' value={rule.action} onChange={e => onAction(String(e.target.value))} inputProps={{ 'aria-label': t('actionLabel') }}
-          sx={{ ...SMALL_SELECT_SX, fontSize: 13, minWidth: 116, color: colour, fontWeight: 600 }}
+          sx={{ ...SMALL_SELECT_SX, fontSize: 13, minWidth: 116, color: moaviText(colour), fontWeight: 600 }}
           renderValue={v => <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Dot colour={ACTION_COLOURS[v] ?? colour} />{t(`action.${v}` as 'action.ACCEPT')}</Box>}>
           {Object.entries(ACTION_COLOURS).map(([a, c]) => (
             <MenuItem key={a} value={a} sx={{ fontSize: 13, gap: 1 }}><Dot colour={c} />{t(`action.${a}` as 'action.ACCEPT')}</MenuItem>
@@ -174,14 +175,14 @@ function NameCell({ rule, index, state, managed, editable, onOpen, lockTitle, ac
           label={direction}
           sx={{
             height: 18, fontSize: 10, fontWeight: 700, flexShrink: 0, '& .MuiChip-icon': { ml: 0.5, mr: -0.5 },
-            ...(direction === 'IN' ? { color: '#1668E3', bgcolor: alpha('#1668E3', 0.12) } : direction === 'OUT' ? { color: '#7F77DD', bgcolor: alpha('#7F77DD', 0.14) } : {}),
+            ...(direction === 'IN' ? { color: 'var(--mui-palette-primary-main)', bgcolor: alpha('#1668E3', 0.12) } : direction === 'OUT' ? { color: 'color-mix(in srgb, #7f77dd 75%, var(--mui-palette-text-primary))', bgcolor: alpha('#7F77DD', 0.14) } : {}),
           }}
         />
         {managed && lockTitle !== null && <Tooltip title={lockTitle ?? t('managedRule')}><i className='ri-lock-line' aria-label={lockTitle ?? t('managedRule')} style={{ fontSize: 14, flexShrink: 0 }} /></Tooltip>}
         <Tooltip title={name}>
           {editable
             ? <Link component='button' type='button' underline='hover' onClick={onOpen} sx={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{name}</Link>
-            : <Typography component='span' noWrap sx={{ fontSize: 13, color: managed ? 'text.secondary' : 'text.primary', minWidth: 0, textDecoration: struck ? 'line-through' : undefined }}>{name}</Typography>}
+            : <Typography component='span' noWrap sx={{ fontSize: 13, color: moaviText(managed ? 'text.secondary' : 'text.primary'), minWidth: 0, textDecoration: struck ? 'line-through' : undefined }}>{name}</Typography>}
         </Tooltip>
         {state && <Chip size='small' color='warning' variant='outlined' label={t(STATE_BADGE[state] as 'rowAdded')} sx={{ height: 18, fontSize: 10, fontWeight: 600, flexShrink: 0 }} />}
         {rule.enable !== 1 && <Chip size='small' label={t('rowDisabled')} sx={{ height: 18, fontSize: 10, flexShrink: 0 }} />}
@@ -223,7 +224,7 @@ export function RuleRow(props: RuleRowProps) {
         boxShadow: drag.over ? `inset 0 2px 0 ${theme.palette.primary.main}` : undefined,
       }}
     >
-      <TableCell sx={{ ...CELL, width: 28, cursor: drag.enabled ? 'grab' : 'default', color: drag.enabled ? 'text.secondary' : 'text.disabled', boxShadow: `inset 3px 0 0 ${rule.type === 'group' ? theme.palette.divider : ACTION_COLOURS[rule.action] ?? theme.palette.divider}` }}>
+      <TableCell sx={{ ...CELL, width: 28, cursor: drag.enabled ? 'grab' : 'default', color: moaviText(drag.enabled ? 'text.secondary' : 'text.disabled'), boxShadow: `inset 3px 0 0 ${rule.type === 'group' ? theme.palette.divider : ACTION_COLOURS[rule.action] ?? theme.palette.divider}` }}>
         {/* A rule of the engine never moves: no handle at all, its lock says why. */}
         {!managed && <i className='ri-draggable' aria-hidden style={{ fontSize: 14 }} />}
       </TableCell>
@@ -247,7 +248,7 @@ export function RuleRow(props: RuleRowProps) {
           {onLogs && <RuleLogsButton rule={rule} onClick={onLogs} />}
         </Box>
       </TableCell>
-      <TableCell sx={{ ...CELL, width: 90, color: hits ? 'text.primary' : 'text.secondary', fontWeight: hits ? 600 : 400 }}>
+      <TableCell sx={{ ...CELL, width: 90, color: moaviText(hits ? 'text.primary' : 'text.secondary'), fontWeight: hits ? 600 : 400 }}>
         <Tooltip title={hitsTitle}><span data-testid='dfw-hits'>{hits === null ? '-' : hits.toLocaleString()}</span></Tooltip>
       </TableCell>
       <TableCell sx={{ ...CELL, width: DELETE_WIDTH, textAlign: 'right' }}>

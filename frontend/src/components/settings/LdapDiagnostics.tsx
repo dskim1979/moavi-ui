@@ -142,7 +142,7 @@ export function LdapUserLookupDiagnostic({ config, groupMappings, roleLabel, dis
     <Card variant='outlined' data-testid='ldap-user-lookup'>
       <CardContent>
         <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className='ri-user-search-line' style={{ color: '#f59e0b' }} />
+          <i className='ri-user-search-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
           {t('ldap.diag.title')}
         </Typography>
         <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>

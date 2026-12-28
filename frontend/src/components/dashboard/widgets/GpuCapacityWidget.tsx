@@ -7,6 +7,7 @@ import { Box, CircularProgress, Typography, useTheme } from '@mui/material'
 
 import { CapacityBar, deviceLabel } from '@/components/gpu/GpuInventoryPanel'
 import { useGpuReport } from '@/components/gpu/useGpuReport'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const GUEST_STATUS_COLORS: Record<string, string> = { running: '#4caf50', stopped: '#f44336', paused: '#ff9800', suspended: '#ff9800' }
 
@@ -64,7 +65,7 @@ export default function GpuCapacityWidget() {
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1 }}>
         {figures.map(f => (
           <Box key={f.key} data-testid={`gpu-widget-${f.key}`} sx={{ textAlign: 'center' }}>
-            <Typography variant='h6' sx={{ fontWeight: 700, color: f.color, lineHeight: 1.2 }}>{f.value}</Typography>
+            <Typography variant='h6' sx={{ fontWeight: 700, color: moaviText(f.color), lineHeight: 1.2 }}>{f.value}</Typography>
             <Typography variant='caption' color='text.secondary'>{f.label}</Typography>
           </Box>
         ))}

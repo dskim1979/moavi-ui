@@ -12,6 +12,7 @@ import {
 } from '@mui/material'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Colors ──────────────────────────────────────────────────────────────────
 function getHeatColor(pct) {
@@ -72,34 +73,34 @@ function TileTooltip({ vm, mode, isDark }) {
 
   
 return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 140, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 140, color: moaviText(c.tooltipText) }}>
       <div style={{ background: headerColor, color: '#fff', padding: '3px 8px', fontWeight: 700, fontSize: '0.7143rem', display: 'flex', alignItems: 'center', gap: 4, textShadow: '0 0 2px rgba(0,0,0,0.4)' }}>
         <i className={vm.type === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'} style={{ fontSize: '0.7857rem' }} />
         {vm.name || `VM ${vm.vmid}`}
       </div>
       <div style={{ padding: '5px 8px', display: 'flex', gap: 12 }}>
         <div>
-          <div style={{ color: labelColor, fontSize: '0.6429rem' }}><MT>Status</MT></div>
-          <div style={{ fontWeight: 600, color: getStatusColor(vm.status), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{vm.status}</div>
+          <div style={{ color: moaviText(labelColor), fontSize: '0.6429rem' }}><MT>Status</MT></div>
+          <div style={{ fontWeight: 600, color: moaviText(getStatusColor(vm.status)), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{vm.status}</div>
         </div>
         {vm.status === 'running' && (
           <>
             <div>
-              <div style={{ color: labelColor, fontSize: '0.6429rem' }}>CPU</div>
+              <div style={{ color: moaviText(labelColor), fontSize: '0.6429rem' }}>CPU</div>
               <div style={{ fontWeight: mode === 'cpu' ? 700 : 400, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{vm.cpuPct}%</div>
             </div>
             <div>
-              <div style={{ color: labelColor, fontSize: '0.6429rem' }}>RAM</div>
+              <div style={{ color: moaviText(labelColor), fontSize: '0.6429rem' }}>RAM</div>
               <div style={{ fontWeight: mode === 'ram' ? 700 : 400, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{vm.ramPct}%</div>
             </div>
           </>
         )}
         <div>
-          <div style={{ color: labelColor, fontSize: '0.6429rem' }}><MT>Alloc</MT></div>
+          <div style={{ color: moaviText(labelColor), fontSize: '0.6429rem' }}><MT>Alloc</MT></div>
           <div style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatBytes(vm.maxmem)}</div>
         </div>
       </div>
-      <div style={{ padding: '0 8px 4px', fontSize: '0.6429rem', color: footerColor }}>
+      <div style={{ padding: '0 8px 4px', fontSize: '0.6429rem', color: moaviText(footerColor) }}>
         #{vm.vmid} · {vm.type === 'lxc' ? 'LXC' : 'VM'} · {vm.node}
       </div>
     </div>
@@ -289,8 +290,8 @@ return mode === 'cpu' ? vm.cpuPct : vm.ramPct
               <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{stats.total} guests</Typography>
               {mode === 'status' && (
                 <>
-                  <Typography sx={{ fontSize: '0.7143rem', color: '#16A34A', fontWeight: 600 }}>{stats.running} <span style={{ fontWeight: 400, opacity: 0.7 }}>running</span></Typography>
-                  {stats.stopped > 0 && <Typography sx={{ fontSize: '0.7143rem', color: '#94A3B8', fontWeight: 600 }}>{stats.stopped} <span style={{ fontWeight: 400, opacity: 0.7 }}>stopped</span></Typography>}
+                  <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-success-main)', fontWeight: 600 }}>{stats.running} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>running</span></Typography>
+                  {stats.stopped > 0 && <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-text-disabled)', fontWeight: 600 }}>{stats.stopped} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>stopped</span></Typography>}
                 </>
               )}
               {mode !== 'status' && (
@@ -298,7 +299,7 @@ return mode === 'cpu' ? vm.cpuPct : vm.ramPct
                   <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
                     Avg <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{stats.avg}%</span>
                   </Typography>
-                  {stats.hot > 0 && <Typography sx={{ fontSize: '0.7143rem', color: '#DC2626', fontWeight: 600 }}>{stats.hot} hot</Typography>}
+                  {stats.hot > 0 && <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-error-main)', fontWeight: 600 }}>{stats.hot} hot</Typography>}
                 </>
               )}
             </>
@@ -310,7 +311,7 @@ return mode === 'cpu' ? vm.cpuPct : vm.ramPct
           {MODES.map((v) => (
             <Box key={v} onClick={() => setMode(v)} sx={{
               px: 0.75, py: 0.2, borderRadius: 1, cursor: 'pointer', fontSize: '0.7143rem', fontWeight: mode === v ? 700 : 400,
-              color: mode === v ? '#fff' : c.textMuted, bgcolor: mode === v ? c.surfaceActive : 'transparent',
+              color: moaviText(mode === v ? '#fff' : c.textMuted), bgcolor: mode === v ? c.surfaceActive : 'transparent',
               '&:hover': { bgcolor: c.surfaceSubtle },
             }}>{v === 'status' ? 'Status' : v.toUpperCase()}</Box>
           ))}
@@ -319,7 +320,7 @@ return mode === 'cpu' ? vm.cpuPct : vm.ramPct
           {mode !== 'status' && (
             <Box onClick={cycleThreshold} sx={{
               px: 0.75, py: 0.2, borderRadius: 1, cursor: 'pointer', fontSize: '0.7143rem', fontWeight: 600,
-              color: minThreshold > 0 ? '#fff' : c.textMuted,
+              color: moaviText(minThreshold > 0 ? '#fff' : c.textMuted),
               bgcolor: minThreshold > 0 ? c.surfaceActive : c.borderLight,
               '&:hover': { bgcolor: c.surfaceSubtle },
             }}>{minThreshold > 0 ? `>${minThreshold}%` : 'All'}</Box>
@@ -382,7 +383,7 @@ return (
                       {mode !== 'status' && (
                         <Typography sx={{
                           fontSize: '0.5rem', fontWeight: 700, lineHeight: 1,
-                          color: (mode === 'cpu' ? vm.cpuPct : vm.ramPct) > 50 ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.6)',
+                          color: moaviText((mode === 'cpu' ? vm.cpuPct : vm.ramPct) > 50 ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.6)'),
                           textShadow: (mode === 'cpu' ? vm.cpuPct : vm.ramPct) > 50 ? '0 0 1px rgba(0,0,0,0.3)' : 'none',
                         }}>
                           {label}

@@ -12,6 +12,7 @@ import {
 
 import { widgetColors } from './themeColors'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서
 
 function translateAlertMessage(alert, t) {
@@ -281,7 +282,7 @@ function KpiAlertsWidget({ data, loading }) {
             ...(hasCrit && { animation: 'kpiAlertPulse 2s ease-in-out infinite' }),
           }}>
             <i className='ri-alarm-warning-line' style={{
-              fontSize: '1.7143rem', color,
+              fontSize: '1.7143rem', color: moaviText(color),
               ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),
             }} />
           </Box>
@@ -289,7 +290,7 @@ function KpiAlertsWidget({ data, loading }) {
             <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
               {t('dashboard.widgets.alerts')}
             </Typography>
-            <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color, lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+            <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
               {hasCrit ? `${alertsSummary.crit} ${t('alerts.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.warning')}` : t('dashboard.widgets.alertsOk')}
             </Typography>
             <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>

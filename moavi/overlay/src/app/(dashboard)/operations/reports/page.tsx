@@ -442,17 +442,17 @@ export default function MoaviReportsPage() {
                   <iframe title={L.frame} srcDoc={preview} sandbox=''
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, opacity: previewLoading || stale ? 0.55 : 1, transition: 'opacity .2s' }} />
                 ) : previewLoading ? (
-                  <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#5a6477' }}>
+                  <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--mui-palette-text-secondary)' }}>
                     <Box sx={{ textAlign: 'center' }}>
                       <CircularProgress size={28} sx={{ mb: 1.5 }} />
                       <Typography variant='body2'>{L.loading}</Typography>
                     </Box>
                   </Box>
                 ) : (
-                  <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#5a6477', p: 3 }}>
+                  <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--mui-palette-text-secondary)', p: 3 }}>
                     <Box sx={{ textAlign: 'center', maxWidth: 420 }}>
                       <i className='ri-file-chart-line' style={{ fontSize: 44, opacity: 0.55 }} />
-                      <Typography sx={{ fontWeight: 700, mt: 1, color: '#1d2433' }}>{L.emptyTitle}</Typography>
+                      <Typography sx={{ fontWeight: 700, mt: 1, color: 'var(--mui-palette-text-primary)' }}>{L.emptyTitle}</Typography>
                       <Typography variant='body2' sx={{ mt: 0.75, mb: 2 }}>{L.emptyNote}</Typography>
                       <Button variant='contained' disabled={invalid} onClick={generate} startIcon={<i className='ri-file-chart-line' />}>{L.generate}</Button>
                     </Box>

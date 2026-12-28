@@ -74,7 +74,7 @@ export default function MoaviAlertRuleCards({ rules, hits, canManage, onToggle, 
         )
       })}
       {canManage && (
-        <Box component='button' type='button' onClick={onAdd} sx={{ font: 'inherit', cursor: 'pointer', border: '1.5px dashed', borderColor: 'divider', borderRadius: 3, minHeight: 120, bgcolor: 'transparent', color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, fontSize: '0.84rem', '&:hover': { borderColor: '#1668E3', color: '#1668E3' } }}>
+        <Box component='button' type='button' onClick={onAdd} sx={{ font: 'inherit', cursor: 'pointer', border: '1.5px dashed', borderColor: 'divider', borderRadius: 3, minHeight: 120, bgcolor: 'transparent', color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, fontSize: '0.84rem', '&:hover': { borderColor: '#1668E3', color: 'var(--mui-palette-primary-main)' } }}>
           <i className='ri-add-line' aria-hidden='true' />{L.add}
         </Box>
       )}

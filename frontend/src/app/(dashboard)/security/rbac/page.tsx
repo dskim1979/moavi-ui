@@ -41,6 +41,7 @@ import RevokeAssignmentsDialog, { type RevokedTenant } from '@/components/rbac/R
 import ServiceDeskTargetEditor from '@/components/rbac/ServiceDeskTargetEditor'
 import ServiceDeskEditDialog, { type ServiceDeskAssignmentWire } from '@/components/rbac/ServiceDeskEditDialog'
 import { readFailure, revokeErrorText, roleDeleteErrorText, roleSaveErrorText } from './rbacErrors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * A permission's description in the screen language. "vm.config" is a sentence in the
@@ -123,7 +124,7 @@ function permissionIcon(perm: { is_dangerous?: boolean }, reserved: boolean, t: 
     return <Tooltip title={t('rbacPage.catalogue.ceilingHint')} arrow><i className='ri-building-2-line' style={{ fontSize: '1.1rem' }} /></Tooltip>
   }
   if (perm.is_dangerous) {
-    return <Tooltip title={t('rbac.dangerousPermission')} arrow><i className='ri-shield-flash-line' style={{ color: '#f59e0b', fontSize: '1.1rem' }} /></Tooltip>
+    return <Tooltip title={t('rbac.dangerousPermission')} arrow><i className='ri-shield-flash-line' style={{ color: 'var(--mui-palette-warning-main)', fontSize: '1.1rem' }} /></Tooltip>
   }
 
   return <i className='ri-checkbox-blank-circle-line' style={{ opacity: 0.2 }} />
@@ -829,7 +830,7 @@ return
           >
             <MenuItem value='inherit'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-links-line' style={{ color: '#10b981' }} />
+                <i className='ri-links-line' style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbac.scopes.inherit')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.defaultScope.desc')}</Typography>
@@ -838,7 +839,7 @@ return
             </MenuItem>
             <MenuItem value='global'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-global-line' style={{ color: '#6366f1' }} />
+                <i className='ri-global-line' style={{ color: 'color-mix(in srgb, #6366f1 85%, var(--mui-palette-text-primary))' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.globalScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.accessAllResources')}</Typography>
@@ -847,7 +848,7 @@ return
             </MenuItem>
             <MenuItem value='connection'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-server-line' style={{ color: '#8b5cf6' }} />
+                <i className='ri-server-line' style={{ color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.clusterConnection')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToClusters')}</Typography>
@@ -856,7 +857,7 @@ return
             </MenuItem>
             <MenuItem value='node'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-computer-line' style={{ color: '#f59e0b' }} />
+                <i className='ri-computer-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.nodeScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToNodes')}</Typography>
@@ -865,7 +866,7 @@ return
             </MenuItem>
             <MenuItem value='vm'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-instance-line' style={{ color: '#10b981' }} />
+                <i className='ri-instance-line' style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.vmContainer')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToVmsCts')}</Typography>
@@ -874,7 +875,7 @@ return
             </MenuItem>
             <MenuItem value='tag'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-price-tag-3-line' style={{ color: '#ec4899' }} />
+                <i className='ri-price-tag-3-line' style={{ color: 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.tagScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToTag')}</Typography>
@@ -883,7 +884,7 @@ return
             </MenuItem>
             <MenuItem value='pool'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-folder-shared-line' style={{ color: '#14b8a6' }} />
+                <i className='ri-folder-shared-line' style={{ color: 'var(--mui-palette-info-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.poolScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToPool')}</Typography>
@@ -892,7 +893,7 @@ return
             </MenuItem>
             <MenuItem value='storage'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-hard-drive-3-line' style={{ color: '#f97316' }} />
+                <i className='ri-hard-drive-3-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.storageScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToStorage')}</Typography>
@@ -902,7 +903,7 @@ return
             {buildVdcScopeOptions(vdcs, tenantId).length > 0 && (
               <MenuItem value='vdc'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <i className='ri-cloud-line' style={{ color: '#0ea5e9' }} />
+                  <i className='ri-cloud-line' style={{ color: 'var(--mui-palette-info-main)' }} />
                   <Box>
                     <Typography variant='body2'>{t('rbacPage.vdcScope')}</Typography>
                     <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToVdc')}</Typography>
@@ -1186,7 +1187,7 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
                     card header has the same height, with or without a description. */}
                 <Typography
                   variant='body2'
-                  sx={{ opacity: 0.6, mt: 0.25, minHeight: 40, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                  sx={{ color: 'var(--mui-palette-text-secondary)', mt: 0.25, minHeight: 40, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
                 >
                   {role.is_system ? t(`rbac.roleDesc.${role.id}`, { defaultValue: role.description || '' }) : (role.description || '')}
                 </Typography>
@@ -1243,7 +1244,7 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
             {Array.isArray(role.default_scopes) && role.default_scopes.length > 0 && (
               <Box sx={{ mt: 1.5 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <i className='ri-links-line' style={{ fontSize: 14, color: '#10b981' }} />
+                  <i className='ri-links-line' style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                   <Typography variant='overline' sx={{ color: 'text.secondary', fontSize: '0.65rem', letterSpacing: '0.08em', lineHeight: 1.6 }}>
                     {t('rbacPage.defaultScope.title')}
                   </Typography>
@@ -1455,11 +1456,11 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
 
         return (
           <Chip
-            icon={<i className={vdcName ? 'ri-cloud-line' : icon} style={{ fontSize: 14, color: vdcName ? '#0ea5e9' : color }} />}
+            icon={<i className={vdcName ? 'ri-cloud-line' : icon} style={{ fontSize: 14, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }} />}
             label={vdcName ? `vDC: ${vdcName}` : target}
             size='small'
             variant='outlined'
-            sx={{ height: 22, fontSize: '0.75rem', borderColor: vdcName ? '#0ea5e9' : color, color: vdcName ? '#0ea5e9' : color }}
+            sx={{ height: 22, fontSize: '0.75rem', borderColor: vdcName ? '#0ea5e9' : color, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }}
           />
         )
       }
@@ -1467,11 +1468,11 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
       return (
         <Tooltip title={row.scope_targets.map((tgt: string) => row.scope_type === 'pool' && vdcNameByPool.get(tgt) ? `vDC: ${vdcNameByPool.get(tgt)}` : tgt).join(', ')}>
           <Chip
-            icon={<i className={icon} style={{ fontSize: 14, color }} />}
+            icon={<i className={icon} style={{ fontSize: 14, color: moaviText(color) }} />}
             label={`${count} ${row.scope_type === 'tag' ? t('rbacPage.tags') : t('rbacPage.pools')}`}
             size='small'
             variant='outlined'
-            sx={{ height: 22, fontSize: '0.75rem', borderColor: color, color }}
+            sx={{ height: 22, fontSize: '0.75rem', borderColor: color, color: moaviText(color) }}
           />
         </Tooltip>
       )
@@ -2085,7 +2086,7 @@ return
           >
             <MenuItem value='inherit'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-links-line' style={{ color: '#10b981' }} />
+                <i className='ri-links-line' style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbac.scopes.inherit')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.defaultScope.desc')}</Typography>
@@ -2094,7 +2095,7 @@ return
             </MenuItem>
             <MenuItem value='global'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-global-line' style={{ color: '#6366f1' }} />
+                <i className='ri-global-line' style={{ color: 'color-mix(in srgb, #6366f1 85%, var(--mui-palette-text-primary))' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.globalScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.accessAllResources')}</Typography>
@@ -2103,7 +2104,7 @@ return
             </MenuItem>
             <MenuItem value='connection'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-server-line' style={{ color: '#8b5cf6' }} />
+                <i className='ri-server-line' style={{ color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.clusterConnection')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToClusters')}</Typography>
@@ -2112,7 +2113,7 @@ return
             </MenuItem>
             <MenuItem value='node'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-computer-line' style={{ color: '#f59e0b' }} />
+                <i className='ri-computer-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.nodeScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToNodes')}</Typography>
@@ -2121,7 +2122,7 @@ return
             </MenuItem>
             <MenuItem value='vm'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-instance-line' style={{ color: '#10b981' }} />
+                <i className='ri-instance-line' style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.vmContainer')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToVmsCts')}</Typography>
@@ -2130,7 +2131,7 @@ return
             </MenuItem>
             <MenuItem value='tag'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-price-tag-3-line' style={{ color: '#ec4899' }} />
+                <i className='ri-price-tag-3-line' style={{ color: 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.tagScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToTag')}</Typography>
@@ -2139,7 +2140,7 @@ return
             </MenuItem>
             <MenuItem value='pool'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-folder-shared-line' style={{ color: '#14b8a6' }} />
+                <i className='ri-folder-shared-line' style={{ color: 'var(--mui-palette-info-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.poolScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToPool')}</Typography>
@@ -2148,7 +2149,7 @@ return
             </MenuItem>
             <MenuItem value='storage'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-hard-drive-3-line' style={{ color: '#f97316' }} />
+                <i className='ri-hard-drive-3-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.storageScope')}</Typography>
                   <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToStorage')}</Typography>
@@ -2158,7 +2159,7 @@ return
             {buildVdcScopeOptions(vdcs, assignmentGroup?.tenant_id || 'default').length > 0 && (
               <MenuItem value='vdc'>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <i className='ri-cloud-line' style={{ color: '#0ea5e9' }} />
+                  <i className='ri-cloud-line' style={{ color: 'var(--mui-palette-info-main)' }} />
                   <Box>
                     <Typography variant='body2'>{t('rbacPage.vdcScope')}</Typography>
                     <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToVdc')}</Typography>

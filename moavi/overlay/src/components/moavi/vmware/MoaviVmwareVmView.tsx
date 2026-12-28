@@ -108,7 +108,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
     <Box data-testid='vmw-vm-view' sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1, minHeight: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <Chip size='small' label={p.text} sx={{ height: 22, fontSize: 11, fontWeight: 600, color: p.color === 'text.secondary' ? undefined : p.color, bgcolor: 'action.hover' }} />
-        {alarms.length > 0 && <Chip size='small' label={`${P.alarms} ${alarms.length}`} sx={{ height: 22, fontSize: 11, bgcolor: '#FCEBEB', color: '#791F1F' }} />}
+        {alarms.length > 0 && <Chip size='small' label={`${P.alarms} ${alarms.length}`} sx={{ height: 22, fontSize: 11, bgcolor: '#FCEBEB', color: 'var(--mui-palette-error-main)' }} />}
         {host && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{host.name}</Typography>}
         <Box sx={{ flex: 1 }} />
         {actions.can('powerOn') && !on && <ActionButton icon='ri-play-line' label={L.start} onClick={() => actions.ask('powerOn', target)} testId='vmw-btn-start' />}
@@ -121,7 +121,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
       <Tabs value={tab} onChange={(_e, t) => setTab(t)} sx={{ minHeight: 36, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 36, py: 0, fontSize: 13, textTransform: 'none' } }}>
         <Tab value='summary' label={L.summary} />
         <Tab value='snapshots' label={L.snapshots} />
-        {canReplica && <Tab value='replica' label={L.replica} data-testid='vmw-tab-replica' sx={{ color: '#0F6E56' }} />}
+        {canReplica && <Tab value='replica' label={L.replica} data-testid='vmw-tab-replica' sx={{ color: 'var(--mui-palette-success-main)' }} />}
         <Tab value='migrate' label={L.migrate} data-testid='vmw-tab-migrate' />
       </Tabs>
 
@@ -138,7 +138,7 @@ export default function MoaviVmwareVmView({ connId, vmMor, migration, onOpenHost
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.75 }}>{L.info}</Typography>
               {kv(L.guestOs, v.guestOs || '-')}
               {kv(L.ip, v.ip || '-')}
-              {kv(L.tools, <Box component='span' sx={{ color: v.tools === 'guestToolsRunning' ? '#1D9E75' : 'text.secondary' }}>{v.tools === 'guestToolsRunning' ? L.toolsOn : L.toolsOff}</Box>)}
+              {kv(L.tools, <Box component='span' sx={{ color: v.tools === 'guestToolsRunning' ? 'var(--mui-palette-success-main)' : 'text.secondary' }}>{v.tools === 'guestToolsRunning' ? L.toolsOn : L.toolsOff}</Box>)}
               {kv(L.host, host ? <Box component='span' onClick={onOpenHost ? () => onOpenHost(connId, host.mor) : undefined} sx={{ color: onOpenHost ? 'primary.main' : undefined, cursor: onOpenHost ? 'pointer' : 'default' }}>{host.name}</Box> : '-')}
               {kv(P.uptime, on ? fmtUptime(v.uptimeS, ko) : '-')}
             </Card>

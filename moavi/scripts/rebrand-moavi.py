@@ -549,6 +549,18 @@ patch(FE / "src/components/dashboard/widgets/InfraGlobalChartWidget.jsx", [
     (r"'&:hover': \{ bgcolor: c\.surfaceSubtle, color: '#fff' \}", "'&:hover': { bgcolor: c.surfaceSubtle, color: c.textPrimary }", "bgcolor: c.surfaceSubtle, color: c.textPrimary"),
 ])
 
+#   ⑦ 글자에 고정해 둔 색(약 180개 파일 850곳)·반투명 글자 → 테마 색 (2026-12-27, readable_text.py 설명 참고)
+#      overlay 원본은 같은 규칙을 직접 넣어 두므로(python3 moavi/scripts/readable_text.py <파일>) 여기서는 upstream 파일만
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import readable_text  # noqa: E402
+for _f in sorted(list((FE / "src").rglob("*.jsx")) + list((FE / "src").rglob("*.tsx"))):
+    if not from_overlay(_f) and readable_text.apply(_f):
+        changed.append(str(_f.relative_to(ROOT)))
+#   ⑧ 전역 테마(Glassmorphism·Nord·Dracula 등 13개)의 글자·강조색 변수도 그 테마 바탕과 4.5:1 이상으로
+_gt = fe_path(FE / "src/configs/globalThemesConfig.ts")
+if _gt.exists() and readable_text.fix_global_themes(_gt):
+    changed.append(str(_gt.relative_to(ROOT)))
+
 # 화면 글꼴 Pretendard 연결 (글꼴 파일 복사는 3-1)
 PRETENDARD_FACE = (
     "\n/* MOAVI: 화면 글꼴 Pretendard (SIL OFL 1.1) — 이미지에 포함, 격리망에서도 같게 */\n"

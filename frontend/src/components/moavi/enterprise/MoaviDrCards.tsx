@@ -278,7 +278,7 @@ function SiteBox({ e, side, role, L, pal, tid }: { e: DrCardEntry; side: MapSide
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexDirection: mirror ? 'row-reverse' : 'row' }}>
         <Box sx={{ minWidth: 0, flex: 1, textAlign: mirror ? 'right' : 'left' }}>
           <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: '0.75rem', fontWeight: 600, px: 1.1, py: 0.35, borderRadius: 999, maxWidth: '100%',
-            bgcolor: alpha(hue, pal.dark ? 0.2 : 0.12), color: pal.dark ? (role === 'src' ? '#cfe0ff' : '#ffe1b8') : (role === 'src' ? '#0c447c' : '#633806'), border: `1px solid ${alpha(hue, 0.5)}` }}>
+            bgcolor: alpha(hue, pal.dark ? 0.2 : 0.12), color: pal.dark ? (role === 'src' ? '#cfe0ff' : '#ffe1b8') : (role === 'src' ? 'var(--mui-palette-primary-main)' : 'var(--mui-palette-warning-main)'), border: `1px solid ${alpha(hue, 0.5)}` }}>
             <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: hi, flex: 'none' }} />
             <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{role === 'src' ? L.source : L.dr} · {site.location || site.name}</Box>
           </Box>
@@ -335,7 +335,7 @@ function VmTip({ e, L, ko }: { e: DrCardEntry; L: T; ko: boolean }) {
           </Box>
         )
       })}
-      {e.group.vms.length > 12 && <Typography sx={{ fontSize: '0.7rem', opacity: 0.7 }}>{L.more(e.group.vms.length - 12)}</Typography>}
+      {e.group.vms.length > 12 && <Typography sx={{ fontSize: '0.7rem', color: 'var(--mui-palette-text-secondary)' }}>{L.more(e.group.vms.length - 12)}</Typography>}
     </Box>
   )
 }
@@ -357,7 +357,7 @@ function Pipe({ e, L, ko, pal }: { e: DrCardEntry; L: T; ko: boolean; pal: Pal }
         '& .drflow': { animation: flowing ? 'drFlow 1.1s linear infinite' : 'none' },
         '@media (prefers-reduced-motion: reduce)': { '& .drflow, & .drpill': { animation: 'none' } } }}>
         <Box className='drpill' data-testid={`drcard-rpo-${e.group.id}`} sx={{ fontSize: '0.9375rem', fontWeight: 800, px: 2, py: 0.6, borderRadius: 999, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
-          color: pal.dark ? (good ? '#5ff0b0' : col === C.gray ? '#c4cee3' : '#ff8a96') : col, border: `1.5px solid ${alpha(col, 0.85)}`, bgcolor: alpha(col, 0.1),
+          color: pal.dark ? (good ? '#5ff0b0' : col === C.gray ? '#c4cee3' : 'color-mix(in srgb, #ff8a96 55%, var(--mui-palette-text-primary))') : col, border: `1.5px solid ${alpha(col, 0.85)}`, bgcolor: alpha(col, 0.1),
           animation: good || col === C.gray ? 'none' : 'drPulse 2s ease-in-out infinite' }}>
           {rpoPill(e, L, ko)}
         </Box>
@@ -393,12 +393,12 @@ function GroupCard({ e, selected, onSelect, onRunbook, L, ko, pal }: { e: DrCard
   return (
     <Box data-testid={`drcard-${e.group.id}`} onClick={onSelect} sx={{ bgcolor: pal.panel, border: `1px solid ${selected ? alpha(C.blue, 0.7) : pal.line}`, borderLeft: `5px solid ${C.blue}`, borderRadius: '6px 14px 14px 6px', cursor: 'pointer' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, borderBottom: `1px solid ${pal.line}`, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
-        <Box sx={{ width: 34, height: 34, borderRadius: 2, display: 'grid', placeItems: 'center', color: '#7fb0ff', bgcolor: alpha(C.blue, 0.12), flex: 'none' }}><Ic d={P.server} size={18} /></Box>
+        <Box sx={{ width: 34, height: 34, borderRadius: 2, display: 'grid', placeItems: 'center', color: 'color-mix(in srgb, #7fb0ff 55%, var(--mui-palette-text-primary))', bgcolor: alpha(C.blue, 0.12), flex: 'none' }}><Ic d={P.server} size={18} /></Box>
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
             <Typography sx={{ fontSize: '1rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.group.name}</Typography>
             <Box component='span' data-testid={`drcard-state-${e.group.id}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.6, fontSize: '0.75rem', fontWeight: 600, px: 1.25, py: 0.4, borderRadius: 999, flex: 'none',
-              bgcolor: alpha(good ? C.green : col === C.gray ? C.gray : C.orange, 0.16), color: good ? (pal.dark ? '#4fe0a0' : '#0f6e56') : col === C.gray ? pal.muted : (pal.dark ? '#ffb44d' : '#854f0b') }}>
+              bgcolor: alpha(good ? C.green : col === C.gray ? C.gray : C.orange, 0.16), color: good ? (pal.dark ? '#4fe0a0' : 'var(--mui-palette-success-main)') : col === C.gray ? pal.muted : (pal.dark ? '#ffb44d' : 'var(--mui-palette-warning-main)') }}>
               {good ? <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: C.green }} /> : <Ic d={P.warn} size={13} />}
               {e.failedOver ? L.failed : L.state[e.state]}
             </Box>
@@ -549,7 +549,7 @@ function DetailPanel({ e, tab, onTab, actions, snaps, bw, details, L, ko, pal }:
       <Box sx={{ display: 'flex', gap: 3, mt: 2, mb: 1.75, borderBottom: `1px solid ${pal.line}` }}>
         {(['run', 'detail'] as const).map(t => (
           <ButtonBase key={t} onClick={() => onTab(t)} aria-pressed={tab === t} data-testid={`drcards-tab-${t}`}
-            sx={{ pb: 0.75, pt: 0.5, px: 0.5, fontSize: '0.8125rem', color: tab === t ? '#6aa6ff' : pal.muted, borderBottom: tab === t ? `2px solid ${C.blue}` : '2px solid transparent', mb: '-1px' }}>
+            sx={{ pb: 0.75, pt: 0.5, px: 0.5, fontSize: '0.8125rem', color: tab === t ? 'color-mix(in srgb, #6aa6ff 55%, var(--mui-palette-text-primary))' : pal.muted, borderBottom: tab === t ? `2px solid ${C.blue}` : '2px solid transparent', mb: '-1px' }}>
             {t === 'run' ? L.run : L.detail}
           </ButtonBase>
         ))}
@@ -570,7 +570,7 @@ function DetailPanel({ e, tab, onTab, actions, snaps, bw, details, L, ko, pal }:
                   <Box key={`${s.at}-${i}`} sx={{ position: 'relative', mb: 1.25, '&:before': { content: '""', position: 'absolute', left: '-25px', top: '3px', width: '10px', height: '10px', borderRadius: '50%', bgcolor: s.ok ? C.blueHi : C.red, boxShadow: `0 0 0 3px ${alpha(s.ok ? C.blueHi : C.red, 0.25)}` } }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '0.75rem' }}>
                       {fmt(s.at)}
-                      <Box component='span' sx={{ fontSize: '0.6875rem', fontWeight: 600, px: 1, py: 0.1, borderRadius: 999, bgcolor: alpha(s.ok ? C.green : C.red, 0.15), color: s.ok ? (pal.dark ? '#4fe0a0' : '#0f6e56') : C.red }}>{s.ok ? L.okBadge : L.failBadge}</Box>
+                      <Box component='span' sx={{ fontSize: '0.6875rem', fontWeight: 600, px: 1, py: 0.1, borderRadius: 999, bgcolor: alpha(s.ok ? C.green : C.red, 0.15), color: s.ok ? (pal.dark ? '#4fe0a0' : 'var(--mui-palette-success-main)') : C.red }}>{s.ok ? L.okBadge : L.failBadge}</Box>
                     </Box>
                     <Typography sx={{ fontSize: '0.71875rem', color: pal.muted, mt: 0.25 }}>{s.text}</Typography>
                   </Box>

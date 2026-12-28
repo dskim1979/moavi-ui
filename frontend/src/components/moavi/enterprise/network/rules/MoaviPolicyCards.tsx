@@ -147,7 +147,7 @@ export default function MoaviPolicyCards(p: Props) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <Box sx={{ width: 26, borderTop: `2px ${kind ? 'dashed' : 'solid'} ${tone}` }} />
           <Tooltip title={svc.raw} arrow>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.6, borderRadius: 3, bgcolor: alpha(tone, 0.12), color: kind ? (dark ? '#FAC775' : '#854F0B') : (dark ? '#5DCAA5' : '#0F6E56') }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.6, borderRadius: 3, bgcolor: alpha(tone, 0.12), color: kind ? (dark ? '#FAC775' : 'var(--mui-palette-warning-main)') : (dark ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-success-main)') }}>
               <i className={svc.icon} style={{ fontSize: 15 }} /><Typography sx={{ fontWeight: 700, fontSize: '0.76rem', color: 'inherit' }}>{svc.name}</Typography>
             </Box>
           </Tooltip>
@@ -155,7 +155,7 @@ export default function MoaviPolicyCards(p: Props) {
           <i className='ri-arrow-right-s-fill' style={{ color: tone, marginLeft: -10 }} />
         </Box>
         <Box sx={{ minWidth: 0 }}>
-          {kind && <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.2, borderRadius: 5, fontSize: '0.7rem', fontWeight: 700, bgcolor: alpha(AMBER, 0.16), color: dark ? '#FAC775' : '#854F0B' }}>{L.diff[kind]}</Box>}
+          {kind && <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.2, borderRadius: 5, fontSize: '0.7rem', fontWeight: 700, bgcolor: alpha(AMBER, 0.16), color: dark ? '#FAC775' : 'var(--mui-palette-warning-main)' }}>{L.diff[kind]}</Box>}
           {f.comment && <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{f.comment}</Typography>}
         </Box>
         <Box sx={{ display: 'flex' }}>
@@ -227,7 +227,7 @@ export default function MoaviPolicyCards(p: Props) {
             <Box data-testid='moavi-suggested' sx={{ mt: 2.25, p: 1.75, borderRadius: 4, bgcolor: alpha(MOAVI_BLUE, dark ? 0.1 : 0.05), border: '1px solid', borderColor: alpha(MOAVI_BLUE, 0.22) }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <i className='ri-lightbulb-flash-line' style={{ fontSize: 18, color: MOAVI_BLUE }} />
-                <Typography sx={{ fontWeight: 700, color: dark ? '#9FC0F0' : '#185FA5' }}>{L.sugTitle(suggestions.length)}</Typography>
+                <Typography sx={{ fontWeight: 700, color: dark ? '#9FC0F0' : 'var(--mui-palette-primary-main)' }}>{L.sugTitle(suggestions.length)}</Typography>
                 <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sugHint}</Typography>
                 {busy && <CircularProgress size={14} />}
                 {handled > 0 && <Typography sx={{ ml: 'auto', fontSize: '0.74rem', color: GREEN, fontWeight: 600 }}>{L.done(handled)}</Typography>}
@@ -240,7 +240,7 @@ export default function MoaviPolicyCards(p: Props) {
                   <Box key={s.id} data-testid={`moavi-suggestion-${s.id}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mt: 1, p: 1.25, borderRadius: 3, bgcolor: 'background.paper', flexWrap: 'wrap' }}>
                     <Box sx={{ width: 28, height: 28, borderRadius: 2, bgcolor: src ? color(src) : '#888780', color: '#fff', display: 'grid', placeItems: 'center' }}><i className={src ? 'ri-shield-fill' : 'ri-question-line'} style={{ fontSize: 14 }} /></Box>
                     <Typography sx={{ fontSize: '0.78rem', flex: 1, minWidth: 200 }}>
-                      <b>{parts[0]}</b>{parts[1]}<b>{parts[2]}</b>{parts[3]}<Box component='b' sx={{ color: s.kind === 'blocked' ? BLOCK : '#c62828' }}>{parts[4]}</Box>
+                      <b>{parts[0]}</b>{parts[1]}<b>{parts[2]}</b>{parts[3]}<Box component='b' sx={{ color: s.kind === 'blocked' ? BLOCK : 'var(--mui-palette-error-main)' }}>{parts[4]}</Box>
                     </Typography>
                     <Button size='small' variant='contained' disableElevation disabled={busy || p.canWrite === false} onClick={() => void act(s, s.src_zone_id ? 'accept' : 'accept_cidr')} sx={{ textTransform: 'none', borderRadius: 5, bgcolor: MOAVI_BLUE }}>{L.allow}</Button>
                     <Button size='small' disabled={busy || p.canWrite === false} onClick={() => void act(s, 'dismiss')} sx={{ textTransform: 'none', borderRadius: 5, color: 'text.secondary' }}>{L.no}</Button>
@@ -283,7 +283,7 @@ export default function MoaviPolicyCards(p: Props) {
       {p.policy.pending_changes && (
         <Box data-testid='moavi-pending-bar' sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2.75, py: 1.5, bgcolor: alpha(AMBER, dark ? 0.15 : 0.1), borderTop: 1, borderColor: alpha(AMBER, 0.35) }}>
           <i className='ri-sparkling-line' style={{ color: AMBER, fontSize: 18 }} />
-          <Typography sx={{ fontWeight: 700, color: dark ? '#FAC775' : '#854F0B' }}>{L.pending(p.pendingCount)}</Typography>
+          <Typography sx={{ fontWeight: 700, color: dark ? '#FAC775' : 'var(--mui-palette-warning-main)' }}>{L.pending(p.pendingCount)}</Typography>
           <Button variant='contained' disableElevation onClick={p.onOpenPlan} sx={{ ml: 'auto', textTransform: 'none', borderRadius: 5, bgcolor: MOAVI_BLUE, px: 2.5 }} startIcon={<i className='ri-upload-cloud-2-line' />}>{L.apply}</Button>
         </Box>
       )}

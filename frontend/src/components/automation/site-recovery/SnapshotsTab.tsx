@@ -460,7 +460,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                         <Chip
                           label={s.side === 'source' ? t('siteRecovery.snapshots.activeSource') : s.side === 'target' ? t('siteRecovery.snapshots.activeTarget') : t('siteRecovery.snapshots.active')}
                           icon={<i className={s.side === 'target' ? 'ri-download-2-line' : 'ri-upload-2-line'} style={{ fontSize: 12, color: 'inherit' }} />}
-                          size='small' sx={{ height: 22, fontSize: '0.68rem', fontWeight: 600, color: '#1D9E75', bgcolor: alpha('#1D9E75', 0.12), '& .MuiChip-icon': { ml: 0.75, mr: -0.25 } }}
+                          size='small' sx={{ height: 22, fontSize: '0.68rem', fontWeight: 600, color: 'var(--mui-palette-success-main)', bgcolor: alpha('#1D9E75', 0.12), '& .MuiChip-icon': { ml: 0.75, mr: -0.25 } }}
                         />
                       )}
                     </TableCell>
@@ -573,7 +573,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                   ) : (
                     <Chip
                       label={detail.side === 'source' ? t('siteRecovery.snapshots.activeSource') : detail.side === 'target' ? t('siteRecovery.snapshots.activeTarget') : t('siteRecovery.snapshots.active')}
-                      size='small' sx={{ fontWeight: 600, color: '#1D9E75', bgcolor: alpha('#1D9E75', 0.12) }}
+                      size='small' sx={{ fontWeight: 600, color: 'var(--mui-palette-success-main)', bgcolor: alpha('#1D9E75', 0.12) }}
                     />
                   )}
                 </Box>

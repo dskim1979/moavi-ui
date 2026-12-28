@@ -12,6 +12,7 @@ import * as firewallAPI from '@/lib/api/firewall'
 import { microsegApi } from '@/lib/microseg/api'
 
 import { preflightMessage } from './microseg/preflightModel'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const STEPS = ['stepAnalysis', 'stepActivate', 'stepDone'] as const
 
@@ -142,7 +143,7 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, no
   const line = (icon: string, color: string, text: string, testId?: string) => (
     <Box data-testid={testId} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
       <Avatar sx={{ width: 32, height: 32, bgcolor: alpha(color, 0.15) }}>
-        <i className={icon} style={{ fontSize: 16, color }} />
+        <i className={icon} style={{ fontSize: 16, color: moaviText(color) }} />
       </Avatar>
       <Typography variant='body2'>{text}</Typography>
     </Box>
@@ -194,7 +195,7 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, no
   const renderDone = () => (
     <Box sx={{ py: 2, textAlign: 'center' }}>
       <Avatar sx={{ width: 64, height: 64, bgcolor: alpha(activated ? '#22c55e' : theme.palette.text.disabled, 0.15), mx: 'auto', mb: 2 }}>
-        <i className={activated ? 'ri-check-double-line' : 'ri-shield-cross-line'} style={{ fontSize: 32, color: activated ? '#22c55e' : theme.palette.text.disabled }} />
+        <i className={activated ? 'ri-check-double-line' : 'ri-shield-cross-line'} style={{ fontSize: 32, color: moaviText(activated ? 'var(--mui-palette-success-main)' : theme.palette.text.disabled) }} />
       </Avatar>
       <Typography variant='h6' sx={{ fontWeight: 700, mb: 3 }}>{t('doneTitle')}</Typography>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 3, alignItems: 'center' }}>

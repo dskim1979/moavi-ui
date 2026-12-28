@@ -178,6 +178,7 @@ import MoaviVmwareHostView from '@/components/moavi/vmware/MoaviVmwareHostView' 
 import MoaviVmwareConnPanel from '@/components/moavi/vmware/MoaviVmwareConnPanel'
 import MoaviVmwareVmView from '@/components/moavi/vmware/MoaviVmwareVmView'
 import { MoaviHvSummary } from '@/components/moavi/vmware/MoaviTreeRoot'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /**
  * Rang de l'onglet Sauvegardes d'une VM dans `VmDetailTabs` (Résumé, Matériel,
@@ -2244,9 +2245,9 @@ return textExts.includes(ext) || imageExts.includes(ext) || fileName.startsWith(
 
   // Composant icône de tendance
   const TrendIcon = ({ trend }: { trend: 'up' | 'down' | 'stable' }) => {
-    if (trend === 'up') return <i className="ri-arrow-up-line" style={{ color: '#4caf50', fontSize: 14 }} />
-    if (trend === 'down') return <i className="ri-arrow-down-line" style={{ color: '#f44336', fontSize: 14 }} />
-    return <i className="ri-arrow-right-line" style={{ color: '#9e9e9e', fontSize: 14 }} />
+    if (trend === 'up') return <i className="ri-arrow-up-line" style={{ color: 'var(--mui-palette-success-main)', fontSize: 14 }} />
+    if (trend === 'down') return <i className="ri-arrow-down-line" style={{ color: 'var(--mui-palette-error-main)', fontSize: 14 }} />
+    return <i className="ri-arrow-right-line" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 14 }} />
   }
 
   // Charger la config du cluster pour les nodes standalone quand on sélectionne l'onglet Cluster
@@ -3413,7 +3414,7 @@ return vm?.isCluster ?? false
                       <IconButton
                         size="small"
                         onClick={() => toggleFavorite({ id: vmKey, connId, node, type: isLxc ? 'lxc' : 'qemu', vmid, name: data.title })}
-                        sx={{ p: 0.25, flexShrink: 0, color: isFav ? '#ffc107' : 'text.disabled', '&:hover': { color: '#ffc107' } }}
+                        sx={{ p: 0.25, flexShrink: 0, color: moaviText(isFav ? 'var(--mui-palette-warning-main)' : 'text.disabled'), '&:hover': { color: 'var(--mui-palette-warning-main)' } }}
                       >
                         <i className={isFav ? 'ri-star-fill' : 'ri-star-line'} style={{ fontSize: 16 }} />
                       </IconButton>
@@ -3648,7 +3649,7 @@ return vm?.isCluster ?? false
               {/* Warning Ceph */}
               {data.cephHealth && data.cephHealth !== 'HEALTH_OK' && (
                 <MuiTooltip title={`Ceph: ${data.cephHealth === 'HEALTH_WARN' ? t('common.warning') : t('common.error')}`}>
-                  <Box component="span" sx={{ display: 'flex', alignItems: 'center', ml: 0.5, color: data.cephHealth === 'HEALTH_ERR' ? 'error.main' : 'warning.main' }}>
+                  <Box component="span" sx={{ display: 'flex', alignItems: 'center', ml: 0.5, color: moaviText(data.cephHealth === 'HEALTH_ERR' ? 'error.main' : 'warning.main') }}>
                     <i
                       className={data.cephHealth === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'}
                       style={{ fontSize: 16 }}
@@ -3814,7 +3815,7 @@ return vm?.isCluster ?? false
                     bgcolor: 'rgba(76,175,80,0.12)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <i className="ri-play-circle-line" style={{ fontSize: 22, color: '#4caf50' }} />
+                    <i className="ri-play-circle-line" style={{ fontSize: 22, color: 'var(--mui-palette-success-main)' }} />
                   </Box>
                   {t('inventory.exitMaintenance')}
                 </DialogTitle>
@@ -4148,7 +4149,7 @@ return vm?.isCluster ?? false
                   <Card key={s.label} variant="outlined" sx={{ borderRadius: 2 }}>
                     <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 }, display: 'flex', alignItems: 'center', gap: 1.5 }}>
                       <Box sx={{ width: 36, height: 36, borderRadius: 1.5, bgcolor: alpha(s.color, 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <i className={s.icon} style={{ fontSize: 18, color: s.color }} />
+                        <i className={s.icon} style={{ fontSize: 18, color: moaviText(s.color) }} />
                       </Box>
                       <Box>
                         <Typography variant="h6" fontWeight={700} fontSize={18} lineHeight={1}>{s.value}</Typography>
@@ -4572,7 +4573,7 @@ return vm?.isCluster ?? false
                   <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                     <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <Typography fontWeight={900} sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13 }}>
-                        <i className="ri-swap-line" style={{ fontSize: 16, color: '#E65100' }} />
+                        <i className="ri-swap-line" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)' }} />
                         {t('inventoryPage.esxiMigration.migrationToProxmox')}
                       </Typography>
                       {vmMigJob && (
@@ -4630,7 +4631,7 @@ return vm?.isCluster ?? false
                           }}>
                             <i
                               className={waitIconClass(vmMigJob)}
-                              style={{ fontSize: 20, color: awaiting ? theme.palette.primary.main : undefined, opacity: awaiting ? 1 : 0.5 }}
+                              style={{ fontSize: 20, color: moaviText(awaiting ? theme.palette.primary.main : undefined), opacity: awaiting ? 1 : 0.5 }}
                             />
                             <Box sx={{ flex: 1, minWidth: 160 }}>
                               <Typography variant="body2" fontWeight={700}>

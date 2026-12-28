@@ -10,6 +10,7 @@ import useSWR from 'swr'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, LinearProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 export function useT() {
   const en = useLocale() === 'en'
@@ -29,9 +30,6 @@ export async function api<T = any>(url: string, init?: RequestInit): Promise<T> 
   return j?.data as T
 }
 export const BASE = '/api/v1/moavi/kube/clusters'
-/** Proxmox 연결 목록 — 다른 화면(사이트 복구·DRS 등)은 같은 주소를 { data } 째로 SWR 에 담으므로 키를 따로 둠 (같은 키면 그쪽 값이 와서 깨짐) */
-export const PVE_LIST = ['moavi-kube:pve', '/api/v1/connections?type=pve'] as const
-export const pveList = async ([, url]: readonly [string, string]): Promise<{ id: string; name: string }[]> => { const d = await api<any>(url); return Array.isArray(d) ? d : [] }
 
 /** 자주 만나는 오류를 할 일로 바꿔 말함. 나머지는 클러스터가 한 말 그대로 */
 export function explain(e: unknown, t: (ko: string, en: string) => string): string {
@@ -185,6 +183,6 @@ export function Confirm({ title, text, typed, button, danger, children, onRun, o
 
 export const DiffView = ({ lines }: { lines: { op: string; text: string }[] }) => (
   <Box component='pre' sx={{ m: 0, p: 2, fontSize: 12, fontFamily: 'monospace', overflow: 'auto', maxHeight: 360, bgcolor: 'action.hover', borderRadius: 1 }}>
-    {lines.map((l, i) => <Box key={i} component='div' sx={{ color: l.op === '+' ? 'success.main' : l.op === '-' ? 'error.main' : 'text.secondary', whiteSpace: 'pre' }}>{l.op} {l.text}</Box>)}
+    {lines.map((l, i) => <Box key={i} component='div' sx={{ color: moaviText(l.op === '+' ? 'success.main' : l.op === '-' ? 'error.main' : 'text.secondary'), whiteSpace: 'pre' }}>{l.op} {l.text}</Box>)}
   </Box>
 )

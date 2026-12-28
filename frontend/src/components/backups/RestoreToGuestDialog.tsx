@@ -45,6 +45,7 @@ import NumericTextField from '@/components/ui/NumericTextField'
 import { useToast } from '@/contexts/ToastContext'
 import type { GuestRestoreSource } from '@/lib/guestFileRestore/types'
 import { formatBytes } from '@/utils/format'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // Two-line radio labels: keep the button on the title line, not centred on both.
 const RADIO_OPTION_SX = { alignItems: 'flex-start', mb: 0.75, '& .MuiRadio-root': { pt: 0.25 } } as const
@@ -976,7 +977,7 @@ export default function RestoreToGuestDialog({
                 (job?.log || []).map((l, idx) => (
                   <Box
                     key={`${l.at}-${idx}`}
-                    sx={{ color: l.level === 'error' ? 'error.main' : l.level === 'warn' ? 'warning.main' : 'text.primary', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}
+                    sx={{ color: moaviText(l.level === 'error' ? 'error.main' : l.level === 'warn' ? 'warning.main' : 'text.primary'), whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}
                   >
                     {new Date(l.at).toLocaleTimeString()} {l.msg}
                   </Box>

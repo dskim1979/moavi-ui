@@ -58,6 +58,7 @@ import ChartContainer from '@/components/ChartContainer'
 
 import type { InventorySelection, DetailsPayload } from '../types'
 import PbsServerTabs from '../tabs/PbsServerTabs'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -687,7 +688,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                 fontSize: 10,
                                 fontWeight: 600,
                                 bgcolor: pbsTimeframe === opt.value ? 'primary.main' : 'action.hover',
-                                color: pbsTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary',
+                                color: moaviText(pbsTimeframe === opt.value ? 'primary.contrastText' : 'text.secondary'),
                                 '&:hover': { bgcolor: pbsTimeframe === opt.value ? 'primary.dark' : 'action.selected' },
                                 cursor: 'pointer',
                               }}
@@ -713,8 +714,8 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                     return (
                                       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                         <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#3b82f6', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                          <i className="ri-database-2-line" style={{ fontSize: 13, color: '#3b82f6' }} />
-                                          <Typography variant="caption" sx={{ fontWeight: 700, color: '#3b82f6' }}>{t('inventory.pbsStorageUsageBytes')}</Typography>
+                                          <i className="ri-database-2-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                                          <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}>{t('inventory.pbsStorageUsageBytes')}</Typography>
                                           <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                         </Box>
                                         <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -754,8 +755,8 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                     return (
                                       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                         <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#10b981', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                          <i className="ri-speed-line" style={{ fontSize: 13, color: '#10b981' }} />
-                                          <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981' }}>{t('inventory.pbsTransferRate')}</Typography>
+                                          <i className="ri-speed-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                                          <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}>{t('inventory.pbsTransferRate')}</Typography>
                                           <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                         </Box>
                                         <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -795,8 +796,8 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                     return (
                                       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                         <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#f59e0b', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                          <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: '#f59e0b' }} />
-                                          <Typography variant="caption" sx={{ fontWeight: 700, color: '#f59e0b' }}>{t('inventory.pbsIops')}</Typography>
+                                          <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                                          <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}>{t('inventory.pbsIops')}</Typography>
                                           <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                         </Box>
                                         <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -979,7 +980,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                             <i className={isExpanded ? 'ri-subtract-line' : 'ri-add-line'} style={{ fontSize: 16, opacity: 0.5 }} />
                             <i
                               className={isVm ? 'ri-computer-line' : isCt ? 'ri-instance-line' : 'ri-server-line'}
-                              style={{ fontSize: 14, color: isVm ? '#ff9800' : isCt ? '#9c27b0' : '#757575' }}
+                              style={{ fontSize: 14, color: moaviText(isVm ? 'var(--mui-palette-warning-main)' : isCt ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-text-secondary)') }}
                             />
                             <Typography variant="body2" fontWeight={600} noWrap sx={{ fontSize: 11, flex: 1, minWidth: 0 }}>
                               {latestBackup.vmName || groupId} <Typography component="span" sx={{ color: 'text.disabled', fontSize: 9 }}>({groupId})</Typography>
@@ -993,11 +994,11 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                               </Typography>
                               {verifiedCount === groupBackups.length ? (
                                 <MuiTooltip title={t('inventory.pbsAllVerified')}>
-                                  <i className="ri-checkbox-circle-fill" style={{ fontSize: 16, color: '#4caf50' }} />
+                                  <i className="ri-checkbox-circle-fill" style={{ fontSize: 16, color: 'var(--mui-palette-success-main)' }} />
                                 </MuiTooltip>
                               ) : verifiedCount > 0 ? (
                                 <MuiTooltip title={t('inventory.pbsPartiallyVerified', { count: verifiedCount, total: groupBackups.length })}>
-                                  <i className="ri-checkbox-circle-line" style={{ fontSize: 16, color: '#ff9800' }} />
+                                  <i className="ri-checkbox-circle-line" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)' }} />
                                 </MuiTooltip>
                               ) : (
                                 <MuiTooltip title={t('inventory.pbsNotVerified')}>
@@ -1077,7 +1078,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                   <Box sx={{ textAlign: 'center' }}>
                                     {backup.protected ? (
                                       <MuiTooltip title={t('pbs.protected')}>
-                                        <i className="ri-lock-fill" style={{ fontSize: 12, color: '#ff9800' }} />
+                                        <i className="ri-lock-fill" style={{ fontSize: 12, color: 'var(--mui-palette-warning-main)' }} />
                                       </MuiTooltip>
                                     ) : (
                                       <i className="ri-lock-unlock-line" style={{ fontSize: 12, opacity: 0.15 }} />
@@ -1129,7 +1130,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                           setPbsRestoreNodes(allNodes)
                                         } catch {}
                                       }}>
-                                        <i className="ri-inbox-unarchive-line" style={{ fontSize: 13, color: '#2196f3' }} />
+                                        <i className="ri-inbox-unarchive-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
                                       </IconButton>
                                     </MuiTooltip>
                                     <MuiTooltip title={t('common.delete')}>
@@ -1146,7 +1147,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                   <Box sx={{ textAlign: 'center' }}>
                                     {backup.verified ? (
                                       <MuiTooltip title={t('pbs.verified')}>
-                                        <i className="ri-checkbox-circle-fill" style={{ fontSize: 12, color: '#4caf50' }} />
+                                        <i className="ri-checkbox-circle-fill" style={{ fontSize: 12, color: 'var(--mui-palette-success-main)' }} />
                                       </MuiTooltip>
                                     ) : (
                                       <i className="ri-checkbox-blank-circle-line" style={{ fontSize: 12, opacity: 0.15 }} />
@@ -1206,7 +1207,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
           }}>
             <i
               className={pbsRestoreDialog.storageType === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-              style={{ fontSize: 20, color: pbsRestoreDialog.storageType === 'lxc' ? '#9c27b0' : '#ff9800' }}
+              style={{ fontSize: 20, color: moaviText(pbsRestoreDialog.storageType === 'lxc' ? 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' : 'var(--mui-palette-warning-main)') }}
             />
           </Box>
           {t('inventory.pbsRestoreTitle', {
@@ -1439,7 +1440,7 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
       >
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pb: 1, pr: 5 }}>
           <Box sx={{ width: 36, height: 36, borderRadius: 2, bgcolor: alpha('#ff9800', 0.15), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <i className="ri-folder-open-line" style={{ fontSize: 20, color: '#ff9800' }} />
+            <i className="ri-folder-open-line" style={{ fontSize: 20, color: 'var(--mui-palette-warning-main)' }} />
           </Box>
           {t('inventory.pbsFileRestore')}
           <IconButton onClick={() => setPbsFileRestoreDialog({ open: false, backup: null })} sx={{ position: 'absolute', right: 8, top: 8 }}>
@@ -1546,11 +1547,11 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                             <TableCell>
                               <Box sx={{ display: 'flex', alignItems: 'center' }}>
                                 {node.type === 'virtual' ? (
-                                  <i className="ri-hard-drive-2-fill" style={{ color: '#42A5F5', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
+                                  <i className="ri-hard-drive-2-fill" style={{ color: 'var(--mui-palette-primary-main)', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 ) : node.type === 'directory' || isDir ? (
                                   <i className="ri-folder-fill" style={{ color: '#FFB74D', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 ) : (
-                                  <i className="ri-file-fill" style={{ color: '#90A4AE', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
+                                  <i className="ri-file-fill" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 )}
                                 <Typography variant="body2" noWrap sx={{ fontSize: 12 }}>
                                   {nodePath}
@@ -1621,13 +1622,13 @@ const PbsServerPanel = React.forwardRef<PbsServerPanelHandle, PbsServerPanelProp
                                 )}
                                 {/* Icon */}
                                 {node.type === 'virtual' ? (
-                                  <i className="ri-hard-drive-2-fill" style={{ color: '#42A5F5', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
+                                  <i className="ri-hard-drive-2-fill" style={{ color: 'var(--mui-palette-primary-main)', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 ) : node.type === 'directory' || (isDir && !node.isRawDiskImage) ? (
                                   <i className={isExpanded ? 'ri-folder-open-fill' : 'ri-folder-fill'} style={{ color: '#FFB74D', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 ) : node.isRawDiskImage ? (
-                                  <i className="ri-hard-drive-2-fill" style={{ color: '#90A4AE', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
+                                  <i className="ri-hard-drive-2-fill" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 ) : (
-                                  <i className="ri-file-fill" style={{ color: '#90A4AE', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
+                                  <i className="ri-file-fill" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 16, marginRight: 6, flexShrink: 0 }} />
                                 )}
                                 <Typography variant="body2" noWrap sx={{ fontSize: 12 }}>{node.name}</Typography>
                               </Box>

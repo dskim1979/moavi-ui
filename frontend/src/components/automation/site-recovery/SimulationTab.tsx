@@ -462,7 +462,7 @@ function VMChip({ vm, isRedistributed, isLost }: { vm: SimVM; isRedistributed?: 
           {vm.vmid}
         </Typography>
         <Typography component="span" sx={{
-          fontSize: 'inherit', fontFamily: 'inherit', opacity: 0.6,
+          fontSize: 'inherit', fontFamily: 'inherit', color: 'var(--mui-palette-text-secondary)',
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120,
         }}>
           {vm.name}

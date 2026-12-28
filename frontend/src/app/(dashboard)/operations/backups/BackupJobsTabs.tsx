@@ -54,6 +54,7 @@ import {
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
 /* -----------------------------
@@ -1089,7 +1090,7 @@ function PveJobsTab({ pveConnections = [], isVdcTenant = false, createRequest = 
                     {storages.filter(s => s.isPbs || s.type === 'pbs').map(s => (
                       <MenuItem key={s.id} value={s.id}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <i className="ri-server-line" style={{ fontSize: 14, color: '#4CAF50' }} />
+                          <i className="ri-server-line" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                           {s.name}
                         </Box>
                       </MenuItem>
@@ -1649,7 +1650,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
 
   const renderDateCell = (params: GridRenderCellParams<PbsJob, string | number | undefined>) => (
     <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-      <Typography variant="body2" sx={{ opacity: params.value ? 1 : 0.4, fontSize: '0.8rem' }}>
+      <Typography variant="body2" sx={{ color: moaviText(params.value ? undefined : 'var(--mui-palette-text-disabled)'), fontSize: '0.8rem' }}>
         {formatDate(params.value, dateLocale)}
       </Typography>
     </Box>
@@ -1670,7 +1671,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
         <Tooltip title={params.value !== false ? t('common.enabled') : t('common.disabled')}>
           <i
             className={params.value !== false ? 'ri-checkbox-circle-fill' : 'ri-close-circle-line'}
-            style={{ fontSize: 16, color: params.value !== false ? theme.palette.success.main : theme.palette.text.disabled }}
+            style={{ fontSize: 16, color: moaviText(params.value !== false ? theme.palette.success.main : theme.palette.text.disabled) }}
           />
         </Tooltip>
       )
@@ -1748,7 +1749,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
       minWidth: 100,
       renderCell: (params) => (
         <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-          <Typography variant="body2" noWrap sx={{ opacity: params.value ? 1 : 0.4 }} title={params.value}>
+          <Typography variant="body2" noWrap sx={{ color: moaviText(params.value ? undefined : 'var(--mui-palette-text-disabled)') }} title={params.value}>
             {params.value || '—'}
           </Typography>
         </Box>
@@ -1858,7 +1859,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('sync')}
                 disabled={!selectedPbs}
-                sx={{ color: '#2196F3' }}
+                sx={{ color: 'var(--mui-palette-primary-main)' }}
               >
                 <i className="ri-refresh-line" style={{ fontSize: 18 }} />
               </IconButton>
@@ -1871,7 +1872,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('verify')}
                 disabled={!selectedPbs}
-                sx={{ color: '#4CAF50' }}
+                sx={{ color: 'var(--mui-palette-success-main)' }}
               >
                 <i className="ri-shield-check-line" style={{ fontSize: 18 }} />
               </IconButton>
@@ -1884,7 +1885,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('prune')}
                 disabled={!selectedPbs}
-                sx={{ color: '#FF9800' }}
+                sx={{ color: 'var(--mui-palette-warning-main)' }}
               >
                 <i className="ri-scissors-cut-line" style={{ fontSize: 18 }} />
               </IconButton>
@@ -1897,7 +1898,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('tape')}
                 disabled={!selectedPbs}
-                sx={{ color: '#795548' }}
+                sx={{ color: 'color-mix(in srgb, #795548 70%, var(--mui-palette-text-primary))' }}
               >
                 <i className="ri-archive-drawer-line" style={{ fontSize: 18 }} />
               </IconButton>

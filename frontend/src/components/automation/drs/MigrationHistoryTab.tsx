@@ -283,9 +283,9 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                 <Box key={day.key}>
                   <Typography
                     variant='caption'
-                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', opacity: 0.8 }}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--mui-palette-text-secondary)' }}
                   >
-                    <i className='ri-calendar-line' style={{ fontSize: 14, color: '#1668E3' }} aria-hidden='true' />
+                    <i className='ri-calendar-line' style={{ fontSize: 14, color: 'var(--mui-palette-primary-main)' }} aria-hidden='true' />
                     {day.key === 'unknown'
                       ? t('drsPage.historyUnknownDate')
                       : formatDate(day.date, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}

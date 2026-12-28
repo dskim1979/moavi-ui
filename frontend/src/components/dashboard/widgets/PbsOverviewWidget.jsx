@@ -10,6 +10,7 @@ import ChartContainer from '@/components/ChartContainer'
 
 import { widgetColors } from './themeColors'
 import { mapTimeRange, sliceToRange, formatTime } from './timeRangeUtils'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Circular Gauge (animated) ───────────────────────────────────────────────
 function CircularGauge({ value, label, size = 50, strokeWidth = 4, color, sublabel, isDark = true }) {
@@ -56,14 +57,14 @@ function IoTooltip({ active, payload, isDark }) {
 
   
 return (
-    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: c.tooltipText }}>
+    <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: moaviText(c.tooltipText) }}>
       <div style={{ background: '#14B8A6', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-speed-line' style={{ fontSize: '0.7143rem' }} /> IO / NET {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-speed-line' style={{ fontSize: '0.7143rem' }} /> IO / NET {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px' }}>
         {payload.map(e => (
           <div key={e.dataKey} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
-            <span style={{ color: e.color, fontWeight: 700 }}>{e.name}</span>
+            <span style={{ color: moaviText(e.color), fontWeight: 700 }}>{e.name}</span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatRate(e.value)}</span>
           </div>
         ))}
@@ -156,20 +157,20 @@ function PbsCard({ server, theme, t, rrdData }) {
         {/* Stats: OK / Failed / Verify */}
         <Box sx={{ display: 'flex', justifyContent: 'space-around', gap: 0.5 }}>
           <Box sx={{ textAlign: 'center' }}>
-            <Typography sx={{ fontSize: '0.9286rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: '#16A34A', lineHeight: 1 }}>
+            <Typography sx={{ fontSize: '0.9286rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: 'var(--mui-palette-success-main)', lineHeight: 1 }}>
               {okBackups}
             </Typography>
             <Typography sx={{ fontSize: '0.5714rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase' }}>OK 24h</Typography>
           </Box>
           <Box sx={{ textAlign: 'center' }}>
-            <Typography sx={{ fontSize: '0.9286rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: errorBackups > 0 ? '#DC2626' : 'text.disabled', lineHeight: 1 }}>
+            <Typography sx={{ fontSize: '0.9286rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(errorBackups > 0 ? 'var(--mui-palette-error-main)' : 'text.disabled'), lineHeight: 1 }}>
               {errorBackups}
             </Typography>
             <Typography sx={{ fontSize: '0.5714rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase' }}>{t('jobs.failed')}</Typography>
           </Box>
           <Box sx={{ textAlign: 'center' }}>
-            <Typography sx={{ fontSize: '0.9286rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: verifyError > 0 ? '#D97706' : '#1668E3', lineHeight: 1 }}>
-              {verifyOk}{verifyError > 0 && <span style={{ color: '#DC2626', fontSize: '0.7143rem' }}>/{verifyError}</span>}
+            <Typography sx={{ fontSize: '0.9286rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(verifyError > 0 ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-primary-main)'), lineHeight: 1 }}>
+              {verifyOk}{verifyError > 0 && <span style={{ color: 'var(--mui-palette-error-main)', fontSize: '0.7143rem' }}>/{verifyError}</span>}
             </Typography>
             <Typography sx={{ fontSize: '0.5714rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase' }}>
               <i className='ri-verified-badge-fill' style={{ fontSize: '0.5714rem', marginRight: 2 }} /><MT>Verify</MT>
