@@ -53,7 +53,8 @@ function ExtraAddressesDialog({ name, initial, canWrite, onSave, onClose }: Read
       <DialogTitle id='microseg-ipfilter-extra-title' sx={ONE_LINE_SX}>{t('extraTitle', { name })}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5}>
-          <OneLine text={t('extraHint')} />
+          {/* MOAVI: 안내가 길어 한 줄로 자르지 않고 줄바꿈 (VIP 예시가 잘려 보이지 않던 문제) */}
+          <Typography variant='body2' color='text.secondary' sx={{ whiteSpace: 'normal' }}>{t('extraHint')}</Typography>
           <TextField
             value={text}
             onChange={e => setText(e.target.value)}

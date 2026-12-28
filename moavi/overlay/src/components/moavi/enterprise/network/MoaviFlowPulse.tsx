@@ -84,7 +84,7 @@ function peerText(L: Text, p: PulsePeer) {
 /** `onOpenObservation`: 막힌 흐름(관찰) 탭을 그 영역으로 엶 — 차단 · 보호 안 됨 흐름을 허용할지 정하는 곳 */
 /** `filters`: 도구 막대의 '흐름' 체크박스 — 끈 종류의 선은 그리지 않음 (합계는 그대로) */
 /** `compact`: 현황의 작은 지도 — 영역 머리만, 옆 목록 · 합계 줄 없이, 높이 고정 (선을 누르면 `onPickLink`) */
-export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, onPickLink }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
+export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, onPickLink, hideSide = false }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; hideSide?: boolean; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
@@ -445,8 +445,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
       </Box>
 
       {/* 오른쪽: 선택한 흐름 · 흐름 목록 · VM 별 규칙 · 행렬 */}
+      {/* MOAVI: 오른쪽에 VM·영역 패널이 열려 있으면 흐름 목록은 접어 지도를 넓게 (세 칸이면 지도가 너무 작아짐) */}
       {!compact && (
-      <Box sx={{ width: { xs: '100%', md: 340 }, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', maxHeight: { md: '100%' }, bgcolor: 'background.paper' }} data-testid='pulse-side'>
+      <Box sx={{ display: hideSide ? 'none' : undefined, width: { xs: '100%', md: 340 }, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', maxHeight: { md: '100%' }, bgcolor: 'background.paper' }} data-testid='pulse-side'>
         {selLink && (
           <Box data-testid='pulse-detail' sx={{ p: 1.75, borderBottom: 1, borderColor: 'divider' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
