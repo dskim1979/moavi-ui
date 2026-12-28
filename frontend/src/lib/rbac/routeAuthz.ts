@@ -39,6 +39,8 @@ export const ROUTES_WITHOUT_PERMISSION_CHECK: Readonly<Record<string, string>> =
   // MOAVI: 로그인한 모든 사용자 (세션 확인만)
   'v1/moavi/releases': `${EVERY_USER} the release history of the About dialog (public installer releases)`,
   'v1/moavi/session-policy': `${EVERY_USER} the session timeout the idle logout of the interface applies`,
+  // MOAVI: 관리 작업 본인 확인 — 자기 비밀번호를 다시 확인할 뿐, 확인표가 여는 작업은 각 API 가 권한을 봄 (TTA-26-03298 3차 결함 6)
+  'v1/moavi/auth/reauth': `${EVERY_USER} a re-check of their own password before an admin action; the action itself checks its permission`,
   'acme/challenge/[token]': 'Public: the certificate authority fetches the HTTP-01 challenge without credentials',
   'auth/[...nextauth]': 'Public: the NextAuth sign-in handler',
   health: 'Public: readiness probe',

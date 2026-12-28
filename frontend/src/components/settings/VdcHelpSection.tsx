@@ -11,6 +11,7 @@ import { Accordion, AccordionDetails, AccordionSummary, Card, CardContent, Stack
 import { useTranslations } from 'next-intl'
 
 import HelpDiagram, { type HelpDiagramKind } from './VdcHelpDiagrams'
+import { MOAVI_GS_SCOPE } from '@/lib/moavi/version' // MOAVI: GS 판 화면 범위
 
 const SECTIONS: ReadonlyArray<{ key: string; icon: string; items: number; numbered: boolean; diagram?: HelpDiagramKind }> = [
   { key: 'Create', icon: 'ri-add-circle-line', items: 5, numbered: true, diagram: 'vdc' },
@@ -19,6 +20,10 @@ const SECTIONS: ReadonlyArray<{ key: string; icon: string; items: number; number
   { key: 'Troubleshoot', icon: 'ri-tools-line', items: 6, numbered: false },
   { key: 'Glossary', icon: 'ri-book-open-line', items: 6, numbered: false },
 ]
+
+// MOAVI: GS 판(1.1.x)은 숨긴 기능(테넌트 네트워크 확장)의 설명도 뺌 (TTA-26-03298 3차 결함 4)
+const GS_HIDDEN_SECTIONS = new Set(['Stretch'])
+const GS_HIDDEN_ITEMS = new Set(['NetworkItem5', 'TroubleshootItem3', 'TroubleshootItem4'])
 
 export default function VdcHelpSection() {
   const t = useTranslations()
@@ -34,7 +39,7 @@ export default function VdcHelpSection() {
           {t('vdc.helpIntro')}
         </Typography>
 
-        {SECTIONS.map((section, index) => (
+        {SECTIONS.filter(section => !(MOAVI_GS_SCOPE && GS_HIDDEN_SECTIONS.has(section.key))).map((section, index) => (
           <Accordion
             key={section.key}
             defaultExpanded={index === 0}
@@ -51,11 +56,13 @@ export default function VdcHelpSection() {
             <AccordionDetails sx={{ pt: 0 }}>
               {section.diagram && <HelpDiagram kind={section.diagram} />}
               <Stack component={section.numbered ? 'ol' : 'ul'} spacing={1} sx={{ m: 0, pl: 2.5 }}>
-                {Array.from({ length: section.items }, (_, k) => (
-                  <Typography key={k} component="li" variant="body2">
-                    {t(`vdc.help${section.key}Item${k + 1}`)}
-                  </Typography>
-                ))}
+                {Array.from({ length: section.items }, (_, k) => k + 1)
+                  .filter(n => !(MOAVI_GS_SCOPE && GS_HIDDEN_ITEMS.has(`${section.key}Item${n}`)))
+                  .map(n => (
+                    <Typography key={n} component="li" variant="body2">
+                      {t(`vdc.help${section.key}Item${n}`)}
+                    </Typography>
+                  ))}
               </Stack>
             </AccordionDetails>
           </Accordion>

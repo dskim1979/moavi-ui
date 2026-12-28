@@ -15,6 +15,7 @@ import { DEFAULT_TENANT_ID, getCurrentTenantId } from "@/lib/tenant"
 import { demoResponse } from "@/lib/demo/demo-api"
 import { withAudit } from "@/lib/audit/withAudit"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 /**
  * Build the `where` clause for a single-assignment lookup. Provider-tenant
@@ -129,6 +130,10 @@ async function handleDelete(req: Request, context: RouteContext) {
     const writer = await authorizeAdminWrite("admin.rbac")
     if (writer.denied) return writer.denied
 
+    // MOAVI: 역할 회수도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+    const reauthDenied = await requireAdminReauth(await req.json().catch(() => null), "role_unassign")
+    if (reauthDenied) return reauthDenied
+
     const tenantId = await getCurrentTenantId()
 
     const { id } = await context.params
@@ -213,7 +218,11 @@ async function handlePatch(req: Request, context: RouteContext) {
     const tenantId = await getCurrentTenantId()
 
     const { id } = await context.params
-    const body = await req.json()
+    const rawBody = await req.json()
+    // MOAVI: 역할 할당 변경도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+    const reauthDenied = await requireAdminReauth(rawBody, "role_assign_update")
+    if (reauthDenied) return reauthDenied
+    const body = withoutReauth(rawBody)
     const { role_id, scope_type, scope_target, expires_at } = body
 
     // Récupérer l'assignation existante (scoped by tenant)

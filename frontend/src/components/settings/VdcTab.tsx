@@ -73,6 +73,7 @@ import {
   type VxlanTransportMode,
 } from '@/lib/vdc/transport'
 import { EDGE_MODELS, type VdcEdgeModel } from '@/lib/vdc/types'
+import { MOAVI_GS_SCOPE } from '@/lib/moavi/version' // MOAVI: GS 판 화면 범위
 
 const KNOWN_CPU_TYPES = listKnownCpuTypes()
 
@@ -2078,51 +2079,61 @@ export default function VdcTab() {
             </Box>
           }
         />
-        <Tab
-          value="policies"
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-hard-drive-2-line" style={{ fontSize: 18 }} />
-              {t('vdc.storagePoliciesTitle')}
-            </Box>
-          }
-        />
-        <Tab
-          value="networks"
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-git-branch-line" style={{ fontSize: 18 }} />
-              {t('vdc.tenantNetworksTitle')}
-            </Box>
-          }
-        />
-        <Tab
-          value="evpn"
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-share-line" style={{ fontSize: 18 }} />
-              {t('vdc.evpn.title')}
-            </Box>
-          }
-        />
-        <Tab
-          value="usage-history"
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-line-chart-line" style={{ fontSize: 18 }} />
-              {t('vdcUsageHistory.title')}
-            </Box>
-          }
-        />
-        <Tab
-          value="moves"
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-arrow-left-right-line" style={{ fontSize: 18 }} />
-              {t('moveVdc.settings.title')}
-            </Box>
-          }
-        />
+        {!MOAVI_GS_SCOPE && (
+          <Tab
+            value="policies"
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <i className="ri-hard-drive-2-line" style={{ fontSize: 18 }} />
+                {t('vdc.storagePoliciesTitle')}
+              </Box>
+            }
+          />
+        )}
+        {!MOAVI_GS_SCOPE && (
+          <Tab
+            value="networks"
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <i className="ri-git-branch-line" style={{ fontSize: 18 }} />
+                {t('vdc.tenantNetworksTitle')}
+              </Box>
+            }
+          />
+        )}
+        {!MOAVI_GS_SCOPE && (
+          <Tab
+            value="evpn"
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <i className="ri-share-line" style={{ fontSize: 18 }} />
+                {t('vdc.evpn.title')}
+              </Box>
+            }
+          />
+        )}
+        {!MOAVI_GS_SCOPE && (
+          <Tab
+            value="usage-history"
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <i className="ri-line-chart-line" style={{ fontSize: 18 }} />
+                {t('vdcUsageHistory.title')}
+              </Box>
+            }
+          />
+        )}
+        {!MOAVI_GS_SCOPE && (
+          <Tab
+            value="moves"
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <i className="ri-arrow-left-right-line" style={{ fontSize: 18 }} />
+                {t('moveVdc.settings.title')}
+              </Box>
+            }
+          />
+        )}
         <Tab
           value="help"
           label={
@@ -2134,16 +2145,17 @@ export default function VdcTab() {
         />
       </Tabs>
 
-      {activeSection === 'policies' && <StoragePoliciesSection connections={connections} />}
-      {activeSection === 'networks' && <TenantNetworksSection tenants={tenants} vdcs={vdcs} connections={connections} />}
-      {activeSection === 'evpn' && <EvpnZonesSection connections={connections} />}
-      {activeSection === 'usage-history' && (
+      {/* MOAVI: GS 판(1.1.x)은 시험 범위 밖 다섯 기능을 숨김 (TTA-26-03298 3차 결함 4) */}
+      {!MOAVI_GS_SCOPE && activeSection === 'policies' && <StoragePoliciesSection connections={connections} />}
+      {!MOAVI_GS_SCOPE && activeSection === 'networks' && <TenantNetworksSection tenants={tenants} vdcs={vdcs} connections={connections} />}
+      {!MOAVI_GS_SCOPE && activeSection === 'evpn' && <EvpnZonesSection connections={connections} />}
+      {!MOAVI_GS_SCOPE && activeSection === 'usage-history' && (
         <>
           <VdcUsageHistorySettings />
           <DeletedVdcUsageHistory />
         </>
       )}
-      {activeSection === 'moves' && <VdcMoveSettings />}
+      {!MOAVI_GS_SCOPE && activeSection === 'moves' && <VdcMoveSettings />}
       {activeSection === 'help' && <VdcHelpSection />}
 
       {activeSection === 'vdcs' && (

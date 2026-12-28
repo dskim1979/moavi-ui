@@ -1506,6 +1506,13 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
           efficiency
         }, greenConfig) : null,
         greenConfigured: !!greenSettings,
+        // MOAVI: 설정 > 인사이트 > 그린 IT 의 표시 옵션 (TTA-26-03298 3차 결함 5) — 없으면 모두 보임
+        greenDisplay: {
+          showCost: greenSettings?.display?.showCost !== false,
+          showCo2: greenSettings?.display?.showCo2 !== false,
+          showEquivalences: greenSettings?.display?.showEquivalences !== false,
+          showScore: greenSettings?.display?.showScore !== false,
+        },
 
         // F5: Storage per pool (shared once per cluster, local once per node)
         storagePools,

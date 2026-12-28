@@ -41,15 +41,20 @@ import { denyIfAccountIsShared, denyIfTargetIsProtectedAndCallerIsNot, findUserI
 import { DEFAULT_TENANT_ID, getCurrentTenantId } from "@/lib/tenant"
 import { revokeAllSessions } from "@/lib/auth/sessions"
 import { withAudit } from "@/lib/audit/withAudit"
+import { requireAdminReauth, withoutReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증 (TTA-26-03298 3차 결함 6)
 
 export const runtime = "nodejs"
 
 // DELETE /api/v1/admin/users/[id]/sessions — revoke every session of the
 // target user. The target may be the caller themselves: that is allowed and
 // simply logs them out too, same as disabling one's own account would.
-async function handleDelete(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handleDelete(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = await checkPermission(PERMISSIONS.ADMIN_USERS)
   if (denied) return denied
+
+  // MOAVI: 세션 종료도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+  const reauthDenied = await requireAdminReauth(await req.json().catch(() => null), "session_revoke_user")
+  if (reauthDenied) return reauthDenied
 
   const session = await getServerSession(authOptions)
   const { id: targetId } = await ctx.params

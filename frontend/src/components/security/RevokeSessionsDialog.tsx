@@ -14,6 +14,7 @@ import {
 } from '@mui/material'
 
 import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
+import { useAdminReauth } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인
 
 /* --------------------------------
    Revoke Sessions Confirm Dialog
@@ -50,6 +51,7 @@ export default function RevokeSessionsDialog({
 }: RevokeSessionsDialogProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const reauth = useAdminReauth() // MOAVI: 바꿀 때마다 본인 비밀번호 재확인
 
   // Self-targeting is legitimate (a super admin may end their own sessions)
   // but must never be a surprise: warn before the click, and navigate to
@@ -62,9 +64,8 @@ export default function RevokeSessionsDialog({
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`/api/v1/admin/users/${user.id}/sessions`, {
-        method: 'DELETE',
-      })
+      const res = await reauth.fetch(`/api/v1/admin/users/${user.id}/sessions`, { method: 'DELETE' }) // MOAVI: 본인 확인 (TTA-26-03298 3차 결함 6)
+      if (!res) return
       if (res.ok) {
         // "Every session of user X" includes the caller's own when X is the
         // caller: this tab's session is already revoked server-side. Navigate
@@ -116,6 +117,7 @@ export default function RevokeSessionsDialog({
           {t('common.confirm')}
         </Button>
       </DialogActions>
+      {reauth.dialog}
     </Dialog>
   )
 }

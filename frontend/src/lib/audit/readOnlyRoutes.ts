@@ -6,6 +6,7 @@
 export const READ_ONLY_MUTATION_ROUTES: Readonly<Record<string, string>> = {
   'v1/connections/[id]/nodes/[node]/ceph/osd/[osdid]/ok-to-stop': 'Read-only precheck (ceph osd ok-to-stop), changes nothing',
   'v1/moavi/ha/enroll': 'Standby server redeems a one-time enrolment code (no session); every attempt, success or refusal, is written with audit() in the route',
+  'v1/moavi/auth/reauth': 'MOAVI: re-authentication before an admin action (TTA-26-03298 #6) issues a 60 s ticket and changes nothing; a wrong password is written with audit() in lib/moavi/auth/adminReauth.ts, and the action it unlocks is audited by its own route',
   'internal/console/consume': 'One-time console ticket redeemed by the WebSocket proxy; opening the console is audited',
   'internal/shell/consume': 'One-time shell ticket redeemed by the WebSocket proxy; opening the shell is audited',
   'internal/spice/consume': 'One-time SPICE ticket redeemed by the WebSocket proxy; opening the console is audited',

@@ -48,6 +48,9 @@ export type PredictiveAlert = {
   forecastError?: number | null
 }
 
+/** MOAVI: 그린 IT 표시 옵션 (설정 > 인사이트 > 그린 IT) */
+export type GreenDisplay = { showCost: boolean; showCo2: boolean; showEquivalences: boolean; showScore: boolean }
+
 export type GreenMetrics = {
   power: {
     current: number

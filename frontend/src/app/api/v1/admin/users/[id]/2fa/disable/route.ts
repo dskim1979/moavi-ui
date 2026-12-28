@@ -7,12 +7,16 @@ import { audit } from "@/lib/audit"
 import { isEnrollmentRequiredFor } from "@/lib/auth/enforce-2fa"
 import { clearUserTotp, requireSuperAdminCaller } from "@/lib/auth/totp-admin"
 import { withAudit } from "@/lib/audit/withAudit"
+import { requireAdminReauth } from "@/lib/moavi/auth/adminReauth" // MOAVI: 관리 작업 재인증
 
 export const runtime = "nodejs"
 
-async function handlePost(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handlePost(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = await requireSuperAdminCaller()
   if (denied) return denied
+  // MOAVI: 다른 사용자의 2FA 를 바꿀 때도 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
+  const reauthDenied = await requireAdminReauth(await req.json().catch(() => null), "user_2fa_disable")
+  if (reauthDenied) return reauthDenied
 
   const session = await getServerSession(authOptions)
   const { id: targetId } = await ctx.params

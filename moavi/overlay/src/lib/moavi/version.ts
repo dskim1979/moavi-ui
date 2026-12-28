@@ -7,6 +7,13 @@
 
 export const MOAVI_RELEASE_VERSION = '1.2.2' // 민간용 1.2.x (GS 인증용은 1.1.x — moavi/docs/release-lines.md)
 
+/**
+ * GS 인증 판(1.1.x) 화면 범위 — 시험 범위에 없는 기능은 화면에서 숨김 (TTA-26-03298 3차 결함 4)
+ *  지금 숨기는 것: 설정 > 인프라 > 가상 데이터센터의 스토리지 정책 · 테넌트 네트워크 · EVPN 존 · 사용량 기록 · vDC 간 이동
+ *  코드 · API 는 그대로이고, 1.2 (MOAVI_RELEASE_VERSION 1.2.x) 에서는 모두 보임
+ */
+export const MOAVI_GS_SCOPE = MOAVI_RELEASE_VERSION.startsWith('1.1.')
+
 const BUILD = process.env.NEXT_PUBLIC_APP_VERSION || ''
 const IS_RELEASE = /^\d+\.\d+\.\d+$/.test(BUILD)
 

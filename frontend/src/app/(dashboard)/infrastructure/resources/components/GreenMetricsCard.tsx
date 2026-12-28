@@ -17,7 +17,7 @@ import { alpha } from '@mui/material/styles'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 
-import type { GreenMetrics } from '../types'
+import type { GreenDisplay, GreenMetrics } from '../types'
 import { COLORS } from '../constants'
 import { moaviText } from '@/lib/moavi/theme/readableColor'
 import {
@@ -36,7 +36,9 @@ function getCurrencySymbol(code: string): string {
   return CURRENCY_SYMBOLS[code] || code
 }
 
-export default function GreenMetricsCard({ green, greenConfigured = true, loading }: { green: GreenMetrics | null; greenConfigured?: boolean; loading?: boolean }) {
+export default function GreenMetricsCard({ green, greenConfigured = true, loading, display }: { green: GreenMetrics | null; greenConfigured?: boolean; loading?: boolean; display?: GreenDisplay }) {
+  // MOAVI: 표시 옵션에서 끈 칸은 그리지 않음 (TTA-26-03298 3차 결함 5)
+  const show = { showCost: true, showCo2: true, showEquivalences: true, showScore: true, ...display }
   const theme = useTheme()
   const t = useTranslations()
   const router = useRouter()
@@ -94,7 +96,7 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
               <Typography variant="caption" color="text.secondary">{t('resources.estimationsBasedOnInfra')}</Typography>
             </Box>
           </Stack>
-          <Stack direction="row" alignItems="center" spacing={1}>
+          {show.showScore && <Stack direction="row" alignItems="center" spacing={1}>
             <Box sx={{ position: 'relative', display: 'inline-flex' }}>
               <CircularProgress variant="determinate" value={100} size={56} thickness={4} sx={{ color: alpha(scoreColor, 0.15) }} />
               <CircularProgress variant="determinate" value={green.efficiency.score} size={56} thickness={4} sx={{ color: scoreColor, position: 'absolute', left: 0 }} />
@@ -106,7 +108,7 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>{t('resources.greenScoreLabel')}</Typography>
               <Typography variant="caption" fontWeight={700} sx={{ color: moaviText(scoreColor) }}>{t('resources.greenLabel')}</Typography>
             </Box>
-          </Stack>
+          </Stack>}
         </Stack>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
@@ -128,7 +130,7 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
             </Stack>
           </Paper>
 
-          <Paper sx={{ flex: 1, p: 2, bgcolor: alpha('#64748b', 0.04), border: '1px solid', borderColor: alpha('#64748b', 0.15), borderRadius: 2 }}>
+          {show.showCo2 && <Paper sx={{ flex: 1, p: 2, bgcolor: alpha('#64748b', 0.04), border: '1px solid', borderColor: alpha('#64748b', 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
               <Co2Icon sx={{ fontSize: 18, color: 'var(--mui-palette-text-secondary)' }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.co2Emissions')}</Typography>
@@ -144,9 +146,9 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
                 <Typography variant="body2" fontWeight={600}>{green.co2.factor} kg/kWh</Typography>
               </Box>
             </Stack>
-          </Paper>
+          </Paper>}
 
-          <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(greenColor, 0.04), border: '1px solid', borderColor: alpha(greenColor, 0.15), borderRadius: 2 }}>
+          {show.showEquivalences && <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(greenColor, 0.04), border: '1px solid', borderColor: alpha(greenColor, 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
               <ParkIcon sx={{ fontSize: 18, color: moaviText(greenColor) }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.equivalentsPerYear')}</Typography>
@@ -161,9 +163,9 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
                 <Typography variant="body2"><strong>{green.co2.equivalentTrees}</strong> {t('resources.treesToCompensate')}</Typography>
               </Stack>
             </Stack>
-          </Paper>
+          </Paper>}
 
-          <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(COLORS.info, 0.04), border: '1px solid', borderColor: alpha(COLORS.info, 0.15), borderRadius: 2 }}>
+          {show.showCost && <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(COLORS.info, 0.04), border: '1px solid', borderColor: alpha(COLORS.info, 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
               <MoneyIcon currency={green.cost.currency} sx={{ fontSize: 18, color: moaviText(COLORS.info) }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.energyCost')}</Typography>
@@ -179,13 +181,13 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
                 <Typography variant="body2" fontWeight={600}>{green.cost.pricePerKwh} {getCurrencySymbol(green.cost.currency)}</Typography>
               </Box>
             </Stack>
-          </Paper>
+          </Paper>}
         </Stack>
 
         <Stack direction="row" spacing={3} sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
           <Chip size="small" icon={<BoltIcon sx={{ fontSize: 14 }} />} label={`PUE: ${green.efficiency.pue}`} sx={{ bgcolor: alpha(COLORS.warning, 0.1), color: moaviText(COLORS.warning) }} />
           <Chip size="small" icon={<CloudIcon sx={{ fontSize: 14 }} />} label={`${green.efficiency.vmPerKw} VMs/kW`} sx={{ bgcolor: alpha(COLORS.info, 0.1), color: moaviText(COLORS.info) }} />
-          <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>{t('resources.optimizeScore')}</Typography>
+          {show.showScore && <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>{t('resources.optimizeScore')}</Typography>}
         </Stack>
       </CardContent>
     </Card>
