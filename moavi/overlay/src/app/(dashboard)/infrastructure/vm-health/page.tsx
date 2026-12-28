@@ -214,7 +214,7 @@ export default function MoaviVmHealthPage() {
                 <Card key={`${v.connId}:${v.vmid}`} variant='outlined' sx={{ borderLeft: `5px solid ${color}`, bgcolor: `${color}0d` }}>
                   <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 }, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <i className={v.state === 'unexpected-stop' ? 'ri-shut-down-line' : v.state === 'unresponsive' ? 'ri-error-warning-fill' : 'ri-time-line'} style={{ fontSize: 20, color }} />
+                      <i className={v.state === 'unexpected-stop' ? 'ri-shut-down-line' : v.state === 'unresponsive' ? 'ri-error-warning-fill' : 'ri-time-line'} style={{ fontSize: 20, color: moaviText(color) }} />
                       <Typography noWrap sx={{ fontWeight: 800, fontSize: full ? '1.1rem' : '0.95rem', flex: 1, minWidth: 0 }}>{v.name} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>({v.vmid})</span></Typography>
                       <Chip size='small' label={moaviStatusText(v.state, en)} sx={{ bgcolor: color, color: '#fff', fontWeight: 700 }} />
                     </Box>

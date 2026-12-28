@@ -19,6 +19,7 @@ import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { MOAVI_ENTERPRISE_FEATURE } from '@/lib/moavi/edition'
 import { HOST_TEXT, HostDialog, type HostNode } from '@/components/moavi/MoaviGpuHost'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 type Metrics = { util: number | null; memUsedMiB: number | null; memTotalMiB: number | null; tempC: number | null } | null
 type VmRef = { vmid: number; name: string; status: string; slot: string }
@@ -172,7 +173,7 @@ function Stat({ label, value, color }: { label: string; value: any; color?: stri
     <Card variant='outlined' sx={{ flex: '1 1 140px' }}>
       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
         <Typography variant='caption' color='text.secondary' fontWeight={700}>{label}</Typography>
-        <Typography variant='h5' fontWeight={800} sx={{ color }}>{value}</Typography>
+        <Typography variant='h5' fontWeight={800} sx={{ color: moaviText(color) }}>{value}</Typography>
       </CardContent>
     </Card>
   )

@@ -51,7 +51,7 @@ function Stat({ label, value, color, c }) {
   return (
     <Box sx={{ flex: 1, minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: c.surfaceHover }}>
       <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</Typography>
-      <Typography sx={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.2, color, fontVariantNumeric: 'tabular-nums' }}>
+      <Typography sx={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.2, color: moaviText(color), fontVariantNumeric: 'tabular-nums' }}>
         {value}
       </Typography>
     </Box>

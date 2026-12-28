@@ -7,6 +7,7 @@ import { Box, Tooltip, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { otherHvText, useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서
 
 function KpiClustersWidget({ data, loading }) {
@@ -36,14 +37,14 @@ function KpiClustersWidget({ data, loading }) {
       }}
     >
       <CircularGauge value={summary.nodesOnline || summary.nodes || 0} max={summary.nodes || 0} color={color} trackColor={c.surfaceSubtle} size='4em'>
-        <Box component='span' sx={{ fontWeight: 800, fontSize: '0.9em', color, lineHeight: 1 }}>{summary.nodesOnline || summary.nodes || 0}</Box>
+        <Box component='span' sx={{ fontWeight: 800, fontSize: '0.9em', color: moaviText(color), lineHeight: 1 }}>{summary.nodesOnline || summary.nodes || 0}</Box>
         <Box component='span' sx={{ fontSize: '0.45em', color: 'text.secondary', fontWeight: 700 }}>/{summary.nodes || 0}</Box>
       </CircularGauge>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
           {t('inventory.clusters')} / {t('dashboard.widgets.nodes')}
         </Typography>
-        <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color, lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+        <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
           {summary.clusters || 0} / {summary.nodes || 0}
         </Typography>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>

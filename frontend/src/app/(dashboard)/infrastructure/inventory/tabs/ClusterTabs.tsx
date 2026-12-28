@@ -238,7 +238,7 @@ function HaResourceStateCell({ sid, state, group, connId, t }: {
 function GuestStatusRow({ icon, color, label, count }: Readonly<{ icon: string; color: string; label: string; count: number }>) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      <Box component="i" className={icon} sx={{ fontSize: 14, color, flexShrink: 0 }} />
+      <Box component="i" className={icon} sx={{ fontSize: 14, color: moaviText(color), flexShrink: 0 }} />
       <Typography variant="body2">{label}</Typography>
       <Typography variant="body2" fontWeight={700} sx={{ ml: 'auto' }}>{count}</Typography>
     </Box>

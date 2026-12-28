@@ -579,7 +579,7 @@ export default function BackupDashboard({ pbsServers, onPbsClick, onDatastoreCli
                             </Stack>
                             <Stack direction="row" spacing={1} alignItems="center">
                               <Typography variant="caption" sx={{ color: 'text.secondary' }}>{formatBytes(ds.used)} / {formatBytes(ds.total)}</Typography>
-                              <Typography variant="caption" fontWeight={700} sx={{ color, minWidth: 36, textAlign: 'right' }}>{pct.toFixed(1)}%</Typography>
+                              <Typography variant="caption" fontWeight={700} sx={{ color: moaviText(color), minWidth: 36, textAlign: 'right' }}>{pct.toFixed(1)}%</Typography>
                             </Stack>
                           </Stack>
                           <LinearProgress

@@ -1468,11 +1468,11 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
       return (
         <Tooltip title={row.scope_targets.map((tgt: string) => row.scope_type === 'pool' && vdcNameByPool.get(tgt) ? `vDC: ${vdcNameByPool.get(tgt)}` : tgt).join(', ')}>
           <Chip
-            icon={<i className={icon} style={{ fontSize: 14, color }} />}
+            icon={<i className={icon} style={{ fontSize: 14, color: moaviText(color) }} />}
             label={`${count} ${row.scope_type === 'tag' ? t('rbacPage.tags') : t('rbacPage.pools')}`}
             size='small'
             variant='outlined'
-            sx={{ height: 22, fontSize: '0.75rem', borderColor: color, color }}
+            sx={{ height: 22, fontSize: '0.75rem', borderColor: color, color: moaviText(color) }}
           />
         </Tooltip>
       )

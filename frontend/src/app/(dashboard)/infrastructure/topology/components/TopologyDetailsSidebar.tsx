@@ -684,7 +684,7 @@ function SegmentHeader({ data, vmCount }: { data: TopologySegmentFields & { labe
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className={segmentIcon(data.segmentKey, data.vnet)} style={{ fontSize: 20, color }} />
+        <i className={segmentIcon(data.segmentKey, data.vnet)} style={{ fontSize: 20, color: moaviText(color) }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.segmentKey === NO_SEGMENT_KEY ? t('noVlan') : data.label}
         </Typography>

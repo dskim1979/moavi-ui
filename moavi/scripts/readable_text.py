@@ -239,7 +239,8 @@ IMPORT_LINE = "import { moaviText } from '@/lib/moavi/theme/readableColor'"
 def wrap_var_colors(text):
     if not STATUS_HEX.search(text):
         return text
-    out, pos, n = [], 0, 0
+    out, pos = [], 0
+    n = 0
     for m in SPAN_START.finditer(text):
         if m.start() < pos:
             continue
@@ -261,8 +262,17 @@ def wrap_var_colors(text):
             p = ve
             n += 1
         new.append(span[p:])
+        joined = "".join(new)
+        # 줄임 표기 { color } / { …, color, … } → color: moaviText(color)  (가장 바깥 객체만)
+        def _short(mm, src=joined):
+            nonlocal n
+            if not _top_level(src, mm.start(2)):
+                return mm.group(0)
+            n += 1
+            return mm.group(1) + "color: moaviText(color)"
+        joined = re.sub(r"(^\s*|,\s*)(color)(?=\s*(?:,|\}|$))", _short, joined)
         out.append(text[pos:m.end()])
-        out.append("".join(new))
+        out.append(joined)
         pos = end
     out.append(text[pos:])
     text = "".join(out)

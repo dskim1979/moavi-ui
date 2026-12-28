@@ -135,8 +135,8 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
                   onClick={() => handleChange(s)}
                   sx={{ fontSize: 13, py: 0.75, gap: 1 }}
                 >
-                  <i className={icon} style={{ fontSize: 16, color, flexShrink: 0 }} />
-                  <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color, textTransform: 'capitalize' }}>
+                  <i className={icon} style={{ fontSize: 16, color: moaviText(color), flexShrink: 0 }} />
+                  <Typography variant="body2" sx={{ fontWeight: s === displayState ? 700 : 400, color: moaviText(color), textTransform: 'capitalize' }}>
                     {haLabel(s)}
                   </Typography>
                 </MenuItem>
@@ -177,8 +177,8 @@ function HaStateSelector({ haState, haGroup, vmInfo, readOnly, t }: {
                   onClick={() => handleChange(s)}
                   sx={{ fontSize: 13, py: 0.75, gap: 1 }}
                 >
-                  <i className={icon} style={{ fontSize: 16, color, flexShrink: 0 }} />
-                  <Typography variant="body2" sx={{ color, textTransform: 'capitalize' }}>
+                  <i className={icon} style={{ fontSize: 16, color: moaviText(color), flexShrink: 0 }} />
+                  <Typography variant="body2" sx={{ color: moaviText(color), textTransform: 'capitalize' }}>
                     {haLabel(s)}
                   </Typography>
                 </MenuItem>

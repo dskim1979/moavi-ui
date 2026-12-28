@@ -143,7 +143,7 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, no
   const line = (icon: string, color: string, text: string, testId?: string) => (
     <Box data-testid={testId} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
       <Avatar sx={{ width: 32, height: 32, bgcolor: alpha(color, 0.15) }}>
-        <i className={icon} style={{ fontSize: 16, color }} />
+        <i className={icon} style={{ fontSize: 16, color: moaviText(color) }} />
       </Avatar>
       <Typography variant='body2'>{text}</Typography>
     </Box>

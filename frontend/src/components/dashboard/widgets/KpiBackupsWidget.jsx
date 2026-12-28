@@ -7,6 +7,7 @@ import { Box, Typography, useTheme } from '@mui/material'
 
 import { widgetColors } from './themeColors'
 import CircularGauge from './CircularGauge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 function KpiBackupsWidget({ data, loading }) {
   const t = useTranslations()
@@ -31,14 +32,14 @@ function KpiBackupsWidget({ data, loading }) {
       }}
     >
       <CircularGauge value={ok} max={total || (hasServers ? 1 : 0)} color={color} trackColor={c.surfaceSubtle} size='4em'>
-        <Box component='span' sx={{ fontWeight: 800, fontSize: '0.9em', color, lineHeight: 1 }}>{ok}</Box>
+        <Box component='span' sx={{ fontWeight: 800, fontSize: '0.9em', color: moaviText(color), lineHeight: 1 }}>{ok}</Box>
         <Box component='span' sx={{ fontSize: '0.45em', color: 'text.secondary', fontWeight: 700 }}>/{total}</Box>
       </CircularGauge>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
           {t('dashboard.widgets.backups')} PBS (24h)
         </Typography>
-        <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color, lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+        <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
           {total > 0 ? `${ok} / ${total}` : '\u2014'}
         </Typography>
         <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>

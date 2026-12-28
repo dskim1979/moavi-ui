@@ -16,6 +16,7 @@ import { useSWRFetch } from '@/hooks/useSWRFetch'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 const TEXT = {
   ko: {
@@ -46,7 +47,7 @@ function ScoreRing({ score, size = 44, c }) {
         <circle cx='18' cy='18' r='14' fill='none' stroke={color} strokeWidth='3' strokeDasharray={`${(score / 100) * circ} ${circ}`} strokeLinecap='round' style={{ transition: 'stroke-dasharray 0.6s ease' }} />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography variant='body2' sx={{ fontWeight: 800, fontSize: '0.9286rem', color }}>{score}</Typography>
+        <Typography variant='body2' sx={{ fontWeight: 800, fontSize: '0.9286rem', color: moaviText(color) }}>{score}</Typography>
       </Box>
     </Box>
   )
@@ -122,7 +123,7 @@ function MoaviDrWidget() {
 
   const cell = (value, label, color, bg) => (
     <Box sx={{ flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center', bgcolor: bg }}>
-      <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+      <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: moaviText(color), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
       <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{label}</Typography>
     </Box>
   )

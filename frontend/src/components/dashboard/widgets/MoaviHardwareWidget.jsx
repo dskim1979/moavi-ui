@@ -39,7 +39,7 @@ function Stat({ label, value, color, c }) {
   return (
     <Box sx={{ flex: 1, minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: c.surfaceHover }}>
       <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</Typography>
-      <Typography noWrap sx={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.2, color, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+      <Typography noWrap sx={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.2, color: moaviText(color), fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
     </Box>
   )
 }
@@ -124,7 +124,7 @@ function MoaviHardwareWidget() {
                 <Box>
                   {st ? (
                     <>
-                      <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color }}>{L.health[h] || h}</Typography>
+                      <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: moaviText(color) }}>{L.health[h] || h}</Typography>
                       <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary' }}>{/on/i.test(st.powerState) ? L.on : /off/i.test(st.powerState) ? L.off : st.powerState || '—'}</Typography>
                     </>
                   ) : (

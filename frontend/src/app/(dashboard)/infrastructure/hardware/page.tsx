@@ -181,7 +181,7 @@ function SummaryCard({ icon, title, level, main, lines, active, onClick, action 
       <CardActionArea onClick={onClick} disabled={!onClick} sx={{ height: '100%' }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-            <i className={icon} style={{ fontSize: 18, color }} />
+            <i className={icon} style={{ fontSize: 18, color: moaviText(color) }} />
             <Typography variant='body2' fontWeight={700} color='text.secondary'>{title}</Typography>
           </Box>
           <Typography variant='h5' fontWeight={800} sx={{ color: moaviText(level === 'off' ? 'text.disabled' : color) }}>{main}</Typography>

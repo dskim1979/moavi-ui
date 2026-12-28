@@ -14,6 +14,7 @@ import { Box, LinearProgress, Tooltip, Typography } from '@mui/material'
 import { kindOf, KIND_COLOR, KIND_LABEL, KIND_LOGO, type IpMacKind } from '@/lib/moavi/ipmac/kinds'
 import type { HostBoxData, SectionData } from '@/lib/moavi/ipmac/compactTopo'
 import MoaviHwBadge from '@/components/moavi/MoaviHwBadge'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import type {
   HvConnNodeData, HvHealth, HvHostNodeData, HvNetNodeData, HvSummaryNodeData, HvVmNodeData, HvVmStatus,
 } from '@/lib/moavi/ipmac/topoHv'
@@ -129,7 +130,7 @@ function VmNode({ data }: NodeProps) {
         <Typography variant='caption' fontWeight={600} noWrap sx={{ flex: 1, fontSize: '0.7rem' }}>{d.label}</Typography>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <Typography variant='caption' noWrap sx={{ fontSize: '0.6rem', color, fontWeight: 500 }}>{VM_TEXT[en ? 'en' : 'ko'][d.status]}</Typography>
+        <Typography variant='caption' noWrap sx={{ fontSize: '0.6rem', color: moaviText(color), fontWeight: 500 }}>{VM_TEXT[en ? 'en' : 'ko'][d.status]}</Typography>
         <Typography variant='caption' color='text.secondary' noWrap sx={{ fontSize: '0.6rem', fontFamily: 'monospace' }}>{d.ips[0] ?? ''}</Typography>
       </Box>
     </Box>

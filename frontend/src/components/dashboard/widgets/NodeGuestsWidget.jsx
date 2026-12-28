@@ -10,6 +10,7 @@ import { Box, IconButton, Tooltip, Typography, useTheme } from '@mui/material'
 
 import ConnectionFilter from './ConnectionFilter'
 import { widgetColors } from './themeColors'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 // Same thresholds as Top Consumers, so a guest keeps its colour from one
@@ -50,7 +51,7 @@ function MetricBar({ value, c }) {
       <Box sx={{ flex: 1, height: 5, borderRadius: 3, bgcolor: c.surfaceSubtle, overflow: 'hidden' }}>
         <Box sx={{ width: `${v}%`, height: '100%', borderRadius: 3, bgcolor: color, transition: 'width 0.4s ease' }} />
       </Box>
-      <Typography sx={{ fontSize: '0.6786rem', fontWeight: 600, fontFamily: MONO, color, width: 30, textAlign: 'right', flexShrink: 0, lineHeight: 1.2 }}>
+      <Typography sx={{ fontSize: '0.6786rem', fontWeight: 600, fontFamily: MONO, color: moaviText(color), width: 30, textAlign: 'right', flexShrink: 0, lineHeight: 1.2 }}>
         {v}%
       </Typography>
     </Box>

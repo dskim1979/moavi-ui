@@ -65,7 +65,7 @@ return () => clearTimeout(t) }, [])
           style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color, lineHeight: 1 }}>
+        <Typography sx={{ fontSize: '1rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(color), lineHeight: 1 }}>
           {score}
         </Typography>
       </Box>
@@ -98,7 +98,7 @@ return () => clearTimeout(t) }, [])
           style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography sx={{ fontSize: '0.6429rem', fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color }}>{value}%</Typography>
+        <Typography sx={{ fontSize: '0.6429rem', fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', color: moaviText(color) }}>{value}%</Typography>
       </Box>
     </Box>
   )

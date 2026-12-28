@@ -200,7 +200,7 @@ function CephClusterCard({ cluster, isDark, perfData }) {
               const { color, status, opacity } = OSD_STATE_STYLE[state]
               return (
                 <span key={id} title={`OSD.${id} - ${status}`}
-                  style={{ fontSize: '0.8571rem', color, opacity, cursor: 'default', lineHeight: 1 }}>
+                  style={{ fontSize: '0.8571rem', color: moaviText(color), opacity, cursor: 'default', lineHeight: 1 }}>
                   <i className="ri-hard-drive-3-fill" />
                 </span>
               )

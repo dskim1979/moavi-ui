@@ -31,7 +31,7 @@ function ScoreRing({ score, size = 56 }) {
         />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography variant='body2' sx={{ fontWeight: 800, fontSize: '0.9286rem', color }}>
+        <Typography variant='body2' sx={{ fontWeight: 800, fontSize: '0.9286rem', color: moaviText(color) }}>
           {score}
         </Typography>
       </Box>
