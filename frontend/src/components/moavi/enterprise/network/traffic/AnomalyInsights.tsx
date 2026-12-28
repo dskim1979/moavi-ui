@@ -96,7 +96,7 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
           <Box key={a.id} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
             <Box>
               <Chip size='small' icon={<i className={VERDICT_ICON[adv.verdict]} style={{ color: '#fff' }} />} label={adv.title} sx={{ bgcolor: c, color: '#fff', fontWeight: 700 }} />
-              <Typography sx={{ mt: 0.75, fontSize: '0.78rem', fontWeight: 700, color: a.level === 'danger' ? '#E24B4A' : 'text.primary' }}>{kindLabel(a)}</Typography>
+              <Typography sx={{ mt: 0.75, fontSize: '0.78rem', fontWeight: 700, color: a.level === 'danger' ? 'var(--mui-palette-error-main)' : 'text.primary' }}>{kindLabel(a)}</Typography>
               <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', wordBreak: 'break-all' }}>{describe(a)}</Typography>
             </Box>
             <Box sx={{ minWidth: 0 }}>

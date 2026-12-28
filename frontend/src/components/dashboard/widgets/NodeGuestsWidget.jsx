@@ -353,7 +353,7 @@ function NodeGuestsWidget({ data, loading: dashboardLoading, config, onUpdateSet
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5, gap: 0.5, flexWrap: 'wrap' }}>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
           <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{t('dashboard.nodeGuests.guests', { count: stats.total })}</Typography>
-          <Typography sx={{ fontSize: '0.7143rem', color: '#16A34A', fontWeight: 600 }}>{t('dashboard.nodeGuests.running', { count: stats.running })}</Typography>
+          <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-success-main)', fontWeight: 600 }}>{t('dashboard.nodeGuests.running', { count: stats.running })}</Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 0.25, alignItems: 'center' }}>
           <Tooltip title={t('common.expandAll')}>

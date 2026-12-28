@@ -90,7 +90,7 @@ function SiteRecoveryWidget({ data, loading, config }) {
   if (!isEnterprise) {
     return darkShell(
       <>
-        <i className='ri-vip-crown-fill' style={{ fontSize: '2.2857rem', color: '#D97706', marginBottom: 8 }} />
+        <i className='ri-vip-crown-fill' style={{ fontSize: '2.2857rem', color: 'var(--mui-palette-warning-main)', marginBottom: 8 }} />
         <Typography variant='caption' sx={{ color: 'text.secondary' }}>Enterprise</Typography>
       </>
     )
@@ -233,21 +233,21 @@ function SiteRecoveryWidget({ data, loading, config }) {
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
             bgcolor: 'rgba(59,130,246,0.1)',
           }}>
-            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: '#14B8A6', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{totalJobs}</Typography>
+            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: 'var(--mui-palette-info-main)', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{totalJobs}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.jobs')}</Typography>
           </Box>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
             bgcolor: syncing > 0 ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.06)',
           }}>
-            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: '#38BDF8', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{syncing}</Typography>
+            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: 'var(--mui-palette-info-main)', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{syncing}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.syncing')}</Typography>
           </Box>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
             bgcolor: errors > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.06)',
           }}>
-            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: errors > 0 ? '#DC2626' : c.textFaint, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{errors}</Typography>
+            <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: errors > 0 ? 'var(--mui-palette-error-main)' : c.textFaint, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{errors}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.errors')}</Typography>
           </Box>
         </Stack>

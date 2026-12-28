@@ -94,7 +94,7 @@ export default function MoaviVmPickDialog({ open, vms, value, onClose, onSave })
                     <FormControlLabel
                       sx={{ m: 0, px: 1, py: 0.25, width: '100%', bgcolor: 'action.hover' }}
                       control={<Checkbox size='small' checked={on === ks.length} indeterminate={on > 0 && on < ks.length} onChange={e => toggle(ks, e.target.checked)} />}
-                      label={<Typography sx={{ fontSize: '0.8rem', fontWeight: 700 }}>{g.node} <span style={{ fontWeight: 400, opacity: 0.6 }}>· {g.cluster} · {on}/{ks.length}</span></Typography>}
+                      label={<Typography sx={{ fontSize: '0.8rem', fontWeight: 700 }}>{g.node} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>· {g.cluster} · {on}/{ks.length}</span></Typography>}
                     />
                     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, px: 1, pb: 0.5 }}>
                       {g.items.map(v => {

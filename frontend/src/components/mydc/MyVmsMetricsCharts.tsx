@@ -137,7 +137,7 @@ function MetricTooltip({ active, payload, label, isDark, spec }: any) {
         <i className={spec.icon} style={{ fontSize: 11 }} />
         <span style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>{spec.title}</span>
         {label && (
-          <span style={{ fontWeight: 400, opacity: 0.85, marginLeft: 'auto' }}>{label}</span>
+          <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{label}</span>
         )}
       </div>
       <div style={{ padding: '4px 8px', maxHeight: 220, overflowY: 'auto' }}>

@@ -459,7 +459,7 @@ export default function NetworkDetailPanel({ selection, onSelect }: {
           <Chip size="small" label={mt('NETWORK')} icon={<i className="ri-global-line" style={{ fontSize: 14, marginLeft: 8 }} />} />
           <Typography
             variant="body2"
-            sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
+            sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
             onClick={() => onSelect?.({ type: 'net-conn', id: connId })}
           >
             {connName}
@@ -467,7 +467,7 @@ export default function NetworkDetailPanel({ selection, onSelect }: {
           <i className="ri-arrow-right-s-line" style={{ opacity: 0.3 }} />
           <Typography
             variant="body2"
-            sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 }, display: 'flex', alignItems: 'center', gap: 0.5 }}
+            sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 }, display: 'flex', alignItems: 'center', gap: 0.5 }}
             onClick={() => onSelect?.({ type: 'net-node', id: `${connId}:${nodeName}` })}
           >
             <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={14} height={14} />
@@ -653,9 +653,9 @@ export default function NetworkDetailPanel({ selection, onSelect }: {
       <Box sx={{ p: 2.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
           <Chip size="small" label={mt('NETWORK')} icon={<i className="ri-global-line" style={{ fontSize: 14, marginLeft: 8 }} />} />
-          <Typography variant="body2" sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 } }} onClick={() => onSelect?.({ type: 'net-conn', id: connId })}>{connName}</Typography>
+          <Typography variant="body2" sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 } }} onClick={() => onSelect?.({ type: 'net-conn', id: connId })}>{connName}</Typography>
           <i className="ri-arrow-right-s-line" style={{ opacity: 0.3 }} />
-          <Typography variant="body2" sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 }, display: 'flex', alignItems: 'center', gap: 0.5 }} onClick={() => onSelect?.({ type: 'net-node', id: `${connId}:${nodeName}` })}>
+          <Typography variant="body2" sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 }, display: 'flex', alignItems: 'center', gap: 0.5 }} onClick={() => onSelect?.({ type: 'net-node', id: `${connId}:${nodeName}` })}>
             <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={14} height={14} />
             {nodeName}
           </Typography>
@@ -771,7 +771,7 @@ export default function NetworkDetailPanel({ selection, onSelect }: {
           <Chip size="small" label={mt('NETWORK')} icon={<i className="ri-global-line" style={{ fontSize: 14, marginLeft: 8 }} />} />
           <Typography
             variant="body2"
-            sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
+            sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
             onClick={() => onSelect?.({ type: 'net-conn', id: connId })}
           >
             {connName}
@@ -779,7 +779,7 @@ export default function NetworkDetailPanel({ selection, onSelect }: {
           <i className="ri-arrow-right-s-line" style={{ opacity: 0.3 }} />
           <Typography
             variant="body2"
-            sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 }, display: 'flex', alignItems: 'center', gap: 0.5 }}
+            sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 }, display: 'flex', alignItems: 'center', gap: 0.5 }}
             onClick={() => onSelect?.({ type: 'net-node', id: `${connId}:${bridgeNode}` })}
           >
             <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" width={14} height={14} />

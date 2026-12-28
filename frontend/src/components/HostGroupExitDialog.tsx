@@ -138,7 +138,7 @@ export default function HostGroupExitDialog({ connId, nodes, onClose, onStarted,
     <Dialog open onClose={() => { if (!busy) onClose() }} maxWidth="sm" fullWidth data-testid="host-group-exit-dialog">
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Box sx={{ width: 40, height: 40, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(76,175,80,0.12)' }}>
-          <i className="ri-play-circle-line" style={{ fontSize: 22, color: '#4caf50' }} />
+          <i className="ri-play-circle-line" style={{ fontSize: 22, color: 'var(--mui-palette-success-main)' }} />
         </Box>
         {t('hostGroup.exitTitle', { nodes: nodes.join(', ') })}
       </DialogTitle>

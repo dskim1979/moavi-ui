@@ -1854,7 +1854,7 @@ export function MigrateVmDialog({
                       </Typography>
                       {recommended && (
                         <Tooltip title={t('hardware.recommended')} arrow>
-                          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', color: '#ffc107' }}>
+                          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', color: 'var(--mui-palette-warning-main)' }}>
                             <i className="ri-star-fill" style={{ fontSize: 12 }} />
                           </Box>
                         </Tooltip>

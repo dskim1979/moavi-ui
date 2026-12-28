@@ -260,7 +260,7 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
               return (
                 <Box key={key} sx={{ mb: 2, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', opacity: pairDisabled ? 0.6 : 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.75, bgcolor: pairDisabled ? 'action.hover' : alpha(MOAVI_BLUE, 0.06), borderBottom: 1, borderColor: 'divider' }}>
-                    <i className='ri-arrow-right-line' style={{ fontSize: 14, color: pairDisabled ? '#a1a1aa' : MOAVI_BLUE }} />
+                    <i className='ri-arrow-right-line' style={{ fontSize: 14, color: pairDisabled ? 'var(--mui-palette-text-disabled)' : MOAVI_BLUE }} />
                     <Typography variant='caption' sx={{ color: pairDisabled ? 'text.disabled' : 'text.secondary', fontWeight: 600 }}>
                       {connMap[group.source] || group.source} → {connMap[group.target] || group.target}
                     </Typography>

@@ -385,7 +385,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
                   <Typography sx={{ textAlign: 'right', fontWeight: 700, fontSize: '0.8rem', color: r.level === 'danger' ? RED : 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{size(r.now)}</Typography>
                   <Typography sx={{ textAlign: 'right', fontSize: '0.76rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }} title={r.baseKnown ? undefined : L.noBase}>{r.baseKnown ? size(r.base) : '—'}</Typography>
                   <Box sx={{ textAlign: 'center' }}>
-                    <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.3, borderRadius: 1.5, fontWeight: 700, fontSize: '0.76rem', ...(r.level === 'danger' ? { bgcolor: RED, color: '#fff' } : r.level === 'warn' ? { bgcolor: alpha(AMBER, 0.2), color: dark ? '#FAC775' : '#854F0B' } : r.level === 'drop' ? { bgcolor: alpha(MOAVI_BLUE, 0.12), color: MOAVI_BLUE } : { bgcolor: 'action.hover', color: 'text.secondary' }) }}>
+                    <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.3, borderRadius: 1.5, fontWeight: 700, fontSize: '0.76rem', ...(r.level === 'danger' ? { bgcolor: RED, color: '#fff' } : r.level === 'warn' ? { bgcolor: alpha(AMBER, 0.2), color: dark ? '#FAC775' : 'var(--mui-palette-warning-main)' } : r.level === 'drop' ? { bgcolor: alpha(MOAVI_BLUE, 0.12), color: MOAVI_BLUE } : { bgcolor: 'action.hover', color: 'text.secondary' }) }}>
                       {ratioText(r)}
                     </Box>
                   </Box>
@@ -394,7 +394,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
                   </Box>
                   <Box sx={{ display: { xs: 'none', md: 'block' }, minWidth: 0 }}>
                     {dest ? (
-                      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, maxWidth: '100%', px: 1, py: 0.25, borderRadius: 5, fontSize: '0.72rem', fontWeight: 600, bgcolor: dest.isNew ? alpha(RED, 0.12) : 'action.hover', color: dest.isNew ? (dark ? '#FFB3B2' : '#A32D2D') : 'text.secondary' }}>
+                      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, maxWidth: '100%', px: 1, py: 0.25, borderRadius: 5, fontSize: '0.72rem', fontWeight: 600, bgcolor: dest.isNew ? alpha(RED, 0.12) : 'action.hover', color: dest.isNew ? (dark ? '#FFB3B2' : 'var(--mui-palette-error-main)') : 'text.secondary' }}>
                         <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dest.label} · {dest.service}</Box>{dest.isNew && <span>{L.newDest}</span>}
                       </Box>
                     ) : <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{r.level === 'drop' ? L.dropped : L.same}</Typography>}

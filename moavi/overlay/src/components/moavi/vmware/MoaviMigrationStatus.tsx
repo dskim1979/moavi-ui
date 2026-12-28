@@ -278,7 +278,7 @@ export default function MoaviMigrationStatus({ jobs, hypervisors }: { jobs: Stat
                   return (
                     <Box key={s} sx={{ flex: 1, textAlign: 'center', fontSize: 11, py: 0.5, borderRadius: 1,
                       bgcolor: done ? `${REPLICA_GREEN}1F` : cur ? '#1668E31F' : 'action.hover',
-                      color: done ? REPLICA_GREEN : cur ? '#1668E3' : 'text.disabled', fontWeight: cur ? 700 : 400 }}>
+                      color: done ? REPLICA_GREEN : cur ? 'var(--mui-palette-primary-main)' : 'text.disabled', fontWeight: cur ? 700 : 400 }}>
                       {s}{cur && j.progress != null ? ` ${j.progress}%` : ''}
                     </Box>
                   )
@@ -314,7 +314,7 @@ export default function MoaviMigrationStatus({ jobs, hypervisors }: { jobs: Stat
           return (
             <Stack key={j.id} direction='row' alignItems='center' spacing={1.25} onClick={() => openJob(j)} data-testid={`moavi-rec-row-${j.id}`}
               sx={{ px: 1.5, py: 0.9, borderTop: i ? 1 : 0, borderColor: 'divider', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}>
-              <i className={ok ? 'ri-check-line' : j.status === 'cancelled' ? 'ri-close-line' : 'ri-error-warning-line'} style={{ fontSize: 16, color: ok ? REPLICA_GREEN : j.status === 'cancelled' ? '#888' : '#E24B4A' }} />
+              <i className={ok ? 'ri-check-line' : j.status === 'cancelled' ? 'ri-close-line' : 'ri-error-warning-line'} style={{ fontSize: 16, color: ok ? REPLICA_GREEN : j.status === 'cancelled' ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-error-main)' }} />
               <Typography variant='body2' noWrap sx={{ minWidth: 120, maxWidth: 220 }}>{j.sourceVmName || j.sourceVmId}</Typography>
               <Typography variant='body2' noWrap sx={{ color: j.status === 'failed' ? 'error.main' : 'text.secondary', flex: 1, minWidth: 0 }}>{what}</Typography>
               <Typography variant='caption' noWrap sx={{ color: 'text.disabled' }}>

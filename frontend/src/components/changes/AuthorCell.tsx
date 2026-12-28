@@ -87,7 +87,7 @@ export function AuthorCell({ changes }: Readonly<{ changes: readonly JournalChan
         <AttributionIcon level={level} />
         <Typography
           variant='caption'
-          sx={{ opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: unnamed && authors.length === 1 ? 'italic' : 'normal' }}
+          sx={{ color: 'var(--mui-palette-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: unnamed && authors.length === 1 ? 'italic' : 'normal' }}
         >
           {text}
         </Typography>

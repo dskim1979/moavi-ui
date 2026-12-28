@@ -764,9 +764,9 @@ export default function ClusterTabs(props: any) {
   }, [connId, toast, t, confirm, cephFlagFailReason])
 
   const TrendIcon = ({ trend }: { trend: 'up' | 'down' | 'stable' }) => {
-    if (trend === 'up') return <i className="ri-arrow-up-line" style={{ color: '#4caf50', fontSize: 14 }} />
-    if (trend === 'down') return <i className="ri-arrow-down-line" style={{ color: '#f44336', fontSize: 14 }} />
-    return <i className="ri-arrow-right-line" style={{ color: '#9e9e9e', fontSize: 14 }} />
+    if (trend === 'up') return <i className="ri-arrow-up-line" style={{ color: 'var(--mui-palette-success-main)', fontSize: 14 }} />
+    if (trend === 'down') return <i className="ri-arrow-down-line" style={{ color: 'var(--mui-palette-error-main)', fontSize: 14 }} />
+    return <i className="ri-arrow-right-line" style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 14 }} />
   }
 
   return (
@@ -1833,7 +1833,7 @@ export default function ClusterTabs(props: any) {
                                     </Typography>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                       {s.type === 'quorum' && (
-                                        <i className={statusText === 'OK' ? 'ri-checkbox-circle-fill' : 'ri-close-circle-fill'} style={{ fontSize: 16, color: statusText === 'OK' ? '#22c55e' : '#ef4444' }} />
+                                        <i className={statusText === 'OK' ? 'ri-checkbox-circle-fill' : 'ri-close-circle-fill'} style={{ fontSize: 16, color: statusText === 'OK' ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)' }} />
                                       )}
                                       {nodeName && <img src={logoSrc} alt="" width={14} height={14} style={{ opacity: 0.8 }} />}
                                       <Typography variant="body2" sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
@@ -2137,17 +2137,17 @@ export default function ClusterTabs(props: any) {
                                     >
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: rule.disable ? '#9ca3af' : '#22c55e' }} />
+                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-success-main)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: rule.disable ? '#9ca3af' : '#3b82f6' }} />
+                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-primary-main)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.strict ? 'Strict' : 'Not strict'}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.strict ? 'ri-lock-line' : 'ri-lock-unlock-line'} style={{ fontSize: 16, color: rule.strict ? '#f59e0b' : '#9ca3af' }} />
+                                          <i className={rule.strict ? 'ri-lock-line' : 'ri-lock-unlock-line'} style={{ fontSize: 16, color: rule.strict ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-text-disabled)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       {/* Proxmox VE 9.3: a negative rule keeps the resources OFF its nodes. */}
@@ -2156,7 +2156,7 @@ export default function ClusterTabs(props: any) {
                                           aria-label={rule.affinity === 'negative' ? t('inventoryPage.keepOffSelectedNodes') : t('inventoryPage.runOnSelectedNodes')}
                                           sx={{ display: 'flex', justifyContent: 'center' }}
                                         >
-                                          <i className={rule.affinity === 'negative' ? 'ri-forbid-line' : 'ri-map-pin-line'} style={{ fontSize: 16, color: rule.affinity === 'negative' ? '#f59e0b' : '#3b82f6' }} />
+                                          <i className={rule.affinity === 'negative' ? 'ri-forbid-line' : 'ri-map-pin-line'} style={{ fontSize: 16, color: rule.affinity === 'negative' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-primary-main)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       <HaResourceChips resources={rule.resources} allVms={allVms || []} connId={clusterConnId} />
@@ -2250,17 +2250,17 @@ export default function ClusterTabs(props: any) {
                                     >
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: rule.disable ? '#9ca3af' : '#22c55e' }} />
+                                          <i className={rule.disable ? 'ri-close-circle-line' : 'ri-checkbox-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-success-main)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.disable ? t('common.disabled') : t('common.enabled')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: rule.disable ? '#9ca3af' : '#3b82f6' }} />
+                                          <i className={rule.disable ? 'ri-stop-circle-line' : 'ri-play-circle-fill'} style={{ fontSize: 18, color: rule.disable ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-primary-main)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       <MuiTooltip title={rule.affinity === 'positive' ? t('cluster.keepTogether') : t('cluster.keepSeparate')}>
                                         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                          <i className={rule.affinity === 'positive' ? 'ri-link' : 'ri-link-unlink'} style={{ fontSize: 16, color: rule.affinity === 'positive' ? '#3b82f6' : '#f59e0b' }} />
+                                          <i className={rule.affinity === 'positive' ? 'ri-link' : 'ri-link-unlink'} style={{ fontSize: 16, color: rule.affinity === 'positive' ? 'var(--mui-palette-primary-main)' : 'var(--mui-palette-warning-main)' }} />
                                         </Box>
                                       </MuiTooltip>
                                       <HaResourceChips resources={rule.resources} allVms={allVms || []} connId={clusterConnId} />
@@ -2445,7 +2445,7 @@ export default function ClusterTabs(props: any) {
                                             className={check.severity === 'HEALTH_ERR' ? 'ri-close-circle-fill' : 'ri-alert-fill'} 
                                             style={{ 
                                               fontSize: 14, 
-                                              color: check.severity === 'HEALTH_ERR' ? '#f44336' : '#ff9800',
+                                              color: check.severity === 'HEALTH_ERR' ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)',
                                               marginTop: 2
                                             }} 
                                           />
@@ -2598,7 +2598,7 @@ export default function ClusterTabs(props: any) {
                                           <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>{t('cluster.monitor')}: {mon.name}</Typography>
                                           {mon.addr && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.address')}: {mon.addr}</Typography>}
                                           {mon.public_addr && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.publicAddr')}: {mon.public_addr}</Typography>}
-                                          <Typography variant="caption" sx={{ display: 'block', color: '#4caf50' }}>{t('common.status')}: running</Typography>
+                                          <Typography variant="caption" sx={{ display: 'block', color: 'var(--mui-palette-success-main)' }}>{t('common.status')}: running</Typography>
                                         </Box>
                                       }
                                       arrow
@@ -2617,7 +2617,7 @@ export default function ClusterTabs(props: any) {
                                         <Box sx={{ p: 0.5 }}>
                                           <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>{t('cluster.manager')}: {clusterCephData.mgrmap.active_name}</Typography>
                                           {clusterCephData.mgrmap.active_addr && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.address')}: {clusterCephData.mgrmap.active_addr}</Typography>}
-                                          <Typography variant="caption" sx={{ display: 'block', color: '#4caf50' }}>{t('common.status')}: {t('common.active').toLowerCase()}</Typography>
+                                          <Typography variant="caption" sx={{ display: 'block', color: 'var(--mui-palette-success-main)' }}>{t('common.status')}: {t('common.active').toLowerCase()}</Typography>
                                         </Box>
                                       }
                                       arrow
@@ -2632,7 +2632,7 @@ export default function ClusterTabs(props: any) {
                                         <Box sx={{ p: 0.5 }}>
                                           <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>{t('cluster.manager')}: {mgr.name}</Typography>
                                           {mgr.addr && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.address')}: {mgr.addr}</Typography>}
-                                          <Typography variant="caption" sx={{ display: 'block', color: '#ff9800' }}>{t('common.status')}: standby</Typography>
+                                          <Typography variant="caption" sx={{ display: 'block', color: 'var(--mui-palette-warning-main)' }}>{t('common.status')}: standby</Typography>
                                         </Box>
                                       }
                                       arrow
@@ -2657,7 +2657,7 @@ export default function ClusterTabs(props: any) {
                                           {mds.addr && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.address')}: {mds.addr}</Typography>}
                                           {mds.host && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.host')}: {mds.host}</Typography>}
                                           {mds.rank !== undefined && <Typography variant="caption" sx={{ display: 'block' }}>{t('cluster.rank')}: {mds.rank}</Typography>}
-                                          <Typography variant="caption" sx={{ display: 'block', color: mds.state === 'standby' ? '#ff9800' : '#4caf50' }}>
+                                          <Typography variant="caption" sx={{ display: 'block', color: mds.state === 'standby' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-success-main)' }}>
                                             {t('common.status')}: {mds.state || t('common.active').toLowerCase()}
                                           </Typography>
                                         </Box>
@@ -2838,8 +2838,8 @@ export default function ClusterTabs(props: any) {
                                         return (
                                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#3b82f6', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                              <i className="ri-speed-line" style={{ fontSize: 13, color: '#3b82f6' }} />
-                                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#3b82f6' }}><MT>Reads</MT></Typography>
+                                              <i className="ri-speed-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}><MT>Reads</MT></Typography>
                                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{ts}</Typography>
                                             </Box>
                                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -2896,8 +2896,8 @@ export default function ClusterTabs(props: any) {
                                         return (
                                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#8b5cf6', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                              <i className="ri-speed-line" style={{ fontSize: 13, color: '#8b5cf6' }} />
-                                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#8b5cf6' }}><MT>Writes</MT></Typography>
+                                              <i className="ri-speed-line" style={{ fontSize: 13, color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }} />
+                                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }}><MT>Writes</MT></Typography>
                                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{ts}</Typography>
                                             </Box>
                                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -2954,8 +2954,8 @@ export default function ClusterTabs(props: any) {
                                         return (
                                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#10b981', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                              <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: '#10b981' }} />
-                                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981' }}><MT>IOPS Reads</MT></Typography>
+                                              <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}><MT>IOPS Reads</MT></Typography>
                                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{ts}</Typography>
                                             </Box>
                                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -3012,8 +3012,8 @@ export default function ClusterTabs(props: any) {
                                         return (
                                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 160 }}>
                                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#f59e0b', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                              <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: '#f59e0b' }} />
-                                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#f59e0b' }}><MT>IOPS Writes</MT></Typography>
+                                              <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}><MT>IOPS Writes</MT></Typography>
                                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{ts}</Typography>
                                             </Box>
                                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -3168,16 +3168,16 @@ export default function ClusterTabs(props: any) {
                                   <TableCell>{storage.path || storage.server || storage.pool || '—'}</TableCell>
                                   <TableCell align="center">
                                     {storage.shared ? (
-                                      <i className="ri-checkbox-circle-fill" style={{ color: '#4caf50', fontSize: 18 }} />
+                                      <i className="ri-checkbox-circle-fill" style={{ color: 'var(--mui-palette-success-main)', fontSize: 18 }} />
                                     ) : (
                                       <Box component="span" sx={{ color: 'text.secondary' }}>{t('common.no')}</Box>
                                     )}
                                   </TableCell>
                                   <TableCell align="center">
                                     {storage.disable ? (
-                                      <i className="ri-close-circle-fill" style={{ color: '#f44336', fontSize: 18 }} />
+                                      <i className="ri-close-circle-fill" style={{ color: 'var(--mui-palette-error-main)', fontSize: 18 }} />
                                     ) : (
-                                      <i className="ri-checkbox-circle-fill" style={{ color: '#4caf50', fontSize: 18 }} />
+                                      <i className="ri-checkbox-circle-fill" style={{ color: 'var(--mui-palette-success-main)', fontSize: 18 }} />
                                     )}
                                   </TableCell>
                                   {canManageCluster && (
@@ -3570,7 +3570,7 @@ export default function ClusterTabs(props: any) {
                                             </Typography>
                                             {hasKernel && (
                                               <MuiTooltip title={t('updates.rebootRequired')}>
-                                                <i className="ri-restart-line" style={{ fontSize: 14, color: '#ff9800' }} />
+                                                <i className="ri-restart-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
                                               </MuiTooltip>
                                             )}
                                           </Box>
@@ -3677,7 +3677,7 @@ export default function ClusterTabs(props: any) {
                                     </Box>
                                     {totalReboots > 0 && (
                                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                        <i className="ri-restart-line" style={{ fontSize: 14, color: '#ff9800' }} />
+                                        <i className="ri-restart-line" style={{ fontSize: 14, color: 'var(--mui-palette-warning-main)' }} />
                                         <Typography variant="caption">
                                           {t('updates.rebootsRequired', { count: totalReboots })}
                                         </Typography>
@@ -3750,7 +3750,7 @@ export default function ClusterTabs(props: any) {
                       fullWidth
                     >
                       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <i className="ri-download-cloud-line" style={{ fontSize: 24, color: '#ff9800' }} />
+                        <i className="ri-download-cloud-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />
                         {t('updates.updatesOn', { node: updatesDialogNode })}
                       </DialogTitle>
                       <DialogContent>
@@ -3834,7 +3834,7 @@ export default function ClusterTabs(props: any) {
                                   >
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                                       {isKernel && (
-                                        <i className="ri-restart-line" style={{ fontSize: 12, color: '#ff9800', flexShrink: 0 }} />
+                                        <i className="ri-restart-line" style={{ fontSize: 12, color: 'var(--mui-palette-warning-main)', flexShrink: 0 }} />
                                       )}
                                       <Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>
                                         {pkgName}
@@ -3868,7 +3868,7 @@ export default function ClusterTabs(props: any) {
                       fullWidth
                     >
                       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <i className="ri-hard-drive-2-line" style={{ fontSize: 24, color: '#f44336' }} />
+                        <i className="ri-hard-drive-2-line" style={{ fontSize: 24, color: 'var(--mui-palette-error-main)' }} />
                         {t('updates.localVmsOn', { node: localVmsDialogNode })}
                       </DialogTitle>
                       <DialogContent>
@@ -4175,7 +4175,7 @@ export default function ClusterTabs(props: any) {
                                     <Typography variant="body2">{node.id}</Typography>
                                     <Typography variant="body2" component="div" sx={{ display: 'flex', alignItems: 'center' }}>
                                       {node.maintenance ? (
-                                        <i className="ri-tools-fill" style={{ fontSize: 16, color: '#ff9800' }} />
+                                        <i className="ri-tools-fill" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)' }} />
                                       ) : node.online ? (
                                         <Chip size="small" color="success" label="UP" sx={{ height: 20, fontSize: '0.7rem' }} />
                                       ) : (
@@ -4245,7 +4245,7 @@ export default function ClusterTabs(props: any) {
           {/* Dialog Join Information */}
           <Dialog open={joinInfoDialogOpen} onClose={() => setJoinInfoDialogOpen(false)} maxWidth="md" fullWidth>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-key-line" style={{ color: '#2196f3' }} />
+              <i className="ri-key-line" style={{ color: 'var(--mui-palette-primary-main)' }} />
               {t('cluster.clusterJoinInformation')}
             </DialogTitle>
             <DialogContent>
@@ -4320,7 +4320,7 @@ export default function ClusterTabs(props: any) {
           {/* Dialog Create Cluster */}
           <Dialog open={createClusterDialogOpen} onClose={() => setCreateClusterDialogOpen(false)} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-add-circle-line" style={{ color: '#4caf50' }} />
+              <i className="ri-add-circle-line" style={{ color: 'var(--mui-palette-success-main)' }} />
               {t('cluster.createCluster')}
             </DialogTitle>
             <DialogContent>
@@ -4381,7 +4381,7 @@ export default function ClusterTabs(props: any) {
           {/* Dialog Join Cluster */}
           <Dialog open={joinClusterDialogOpen} onClose={() => setJoinClusterDialogOpen(false)} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <i className="ri-links-line" style={{ color: '#2196f3' }} />
+              <i className="ri-links-line" style={{ color: 'var(--mui-palette-primary-main)' }} />
               {t('cluster.clusterJoin')}
             </DialogTitle>
             <DialogContent>
@@ -4391,7 +4391,7 @@ export default function ClusterTabs(props: any) {
                 </Alert>
               )}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <i className="ri-checkbox-circle-line" style={{ color: '#4caf50' }} />
+                <i className="ri-checkbox-circle-line" style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Typography variant="body2">
                   {t('cluster.assistedJoinDescription')}
                 </Typography>

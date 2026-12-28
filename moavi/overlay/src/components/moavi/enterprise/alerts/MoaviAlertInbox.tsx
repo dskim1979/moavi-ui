@@ -74,7 +74,7 @@ export default function MoaviAlertInbox({ alerts, loading, connName, timeAgo, on
   if (!groups.length) {
     return (
       <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
-        <i className='ri-checkbox-circle-line' style={{ fontSize: 36, color: '#1D9E75' }} aria-hidden='true' />
+        <i className='ri-checkbox-circle-line' style={{ fontSize: 36, color: 'var(--mui-palette-success-main)' }} aria-hidden='true' />
         <Typography sx={{ fontSize: '0.85rem', mt: 1 }}>{L.empty}</Typography>
       </Box>
     )

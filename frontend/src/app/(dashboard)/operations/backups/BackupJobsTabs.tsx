@@ -1089,7 +1089,7 @@ function PveJobsTab({ pveConnections = [], isVdcTenant = false, createRequest = 
                     {storages.filter(s => s.isPbs || s.type === 'pbs').map(s => (
                       <MenuItem key={s.id} value={s.id}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <i className="ri-server-line" style={{ fontSize: 14, color: '#4CAF50' }} />
+                          <i className="ri-server-line" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                           {s.name}
                         </Box>
                       </MenuItem>
@@ -1858,7 +1858,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('sync')}
                 disabled={!selectedPbs}
-                sx={{ color: '#2196F3' }}
+                sx={{ color: 'var(--mui-palette-primary-main)' }}
               >
                 <i className="ri-refresh-line" style={{ fontSize: 18 }} />
               </IconButton>
@@ -1871,7 +1871,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('verify')}
                 disabled={!selectedPbs}
-                sx={{ color: '#4CAF50' }}
+                sx={{ color: 'var(--mui-palette-success-main)' }}
               >
                 <i className="ri-shield-check-line" style={{ fontSize: 18 }} />
               </IconButton>
@@ -1884,7 +1884,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('prune')}
                 disabled={!selectedPbs}
-                sx={{ color: '#FF9800' }}
+                sx={{ color: 'var(--mui-palette-warning-main)' }}
               >
                 <i className="ri-scissors-cut-line" style={{ fontSize: 18 }} />
               </IconButton>
@@ -1897,7 +1897,7 @@ export function PbsJobsTab({ pbsConnections = [], isVdcTenant = false, moaviRequ
                 size="small"
                 onClick={() => handleCreate('tape')}
                 disabled={!selectedPbs}
-                sx={{ color: '#795548' }}
+                sx={{ color: 'color-mix(in srgb, #795548 70%, var(--mui-palette-text-primary))' }}
               >
                 <i className="ri-archive-drawer-line" style={{ fontSize: 18 }} />
               </IconButton>

@@ -422,7 +422,7 @@ export default function HardwareTab() {
                       <TableRow key={i}>
                         <TableCell sx={{ width: 24, px: 0.5 }}>
                           <i className={r.used ? 'ri-checkbox-circle-fill' : r.path ? 'ri-checkbox-blank-circle-line' : 'ri-close-circle-line'}
-                            style={{ color: r.used ? '#16A34A' : r.path ? '#94A3B8' : '#DC2626' }} />
+                            style={{ color: r.used ? 'var(--mui-palette-success-main)' : r.path ? 'var(--mui-palette-text-disabled)' : 'var(--mui-palette-error-main)' }} />
                         </TableCell>
                         <TableCell sx={{ fontSize: 12 }}>{r.label}</TableCell>
                         <TableCell sx={{ fontSize: 12, fontFamily: 'monospace', wordBreak: 'break-all' }}>

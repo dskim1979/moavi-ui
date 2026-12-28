@@ -23,7 +23,7 @@ export default function MoaviHwBadge({ connId, node, size = 14 }) {
     <Tooltip placement='right' title={<HwAlertTip alerts={mine} en={en} showNode={!node} />}>
       <Box component='span' aria-label={en ? 'Hardware alert' : '하드웨어 이상'}
         sx={{ display: 'inline-flex', alignItems: 'center', ml: 0.25, cursor: 'help', flexShrink: 0 }}>
-        <i className={crit ? 'ri-error-warning-fill' : 'ri-alert-fill'} style={{ fontSize: size, color: crit ? '#f44336' : '#ff9800' }} />
+        <i className={crit ? 'ri-error-warning-fill' : 'ri-alert-fill'} style={{ fontSize: size, color: crit ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)' }} />
       </Box>
     </Tooltip>
   )

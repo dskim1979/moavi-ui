@@ -602,7 +602,7 @@ function RootInventoryView({
                       {scoreTooltipRows.map(row => (
                         <Box key={row.label} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.25 }}>
                           <span>{row.label}: {trReason(row.reason)}</span>
-                          <span style={{ fontWeight: 700, opacity: 0.8 }}>
+                          <span style={{ fontWeight: 700, color: 'var(--mui-palette-text-secondary)' }}>
                             {row.penalty === 0 ? 'OK' : row.penalty > 0 ? `+${row.penalty}` : row.penalty}
                           </span>
                         </Box>
@@ -826,8 +826,8 @@ function RootInventoryView({
                         return (
                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(33,150,243,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <i className="ri-cpu-line" style={{ fontSize: 13, color: '#2196f3' }} />
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#2196f3' }}>CPU</Typography>
+                              <i className="ri-cpu-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}>CPU</Typography>
                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                             </Box>
                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -881,8 +881,8 @@ function RootInventoryView({
                         return (
                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(156,39,176,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: '#9c27b0' }} />
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#9c27b0' }}><MT>Server Load</MT></Typography>
+                              <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' }} />
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' }}><MT>Server Load</MT></Typography>
                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                             </Box>
                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -933,8 +933,8 @@ function RootInventoryView({
                         return (
                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(76,175,80,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <i className="ri-ram-line" style={{ fontSize: 13, color: '#4caf50' }} />
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#4caf50' }}>RAM</Typography>
+                              <i className="ri-ram-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}>RAM</Typography>
                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                             </Box>
                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -990,8 +990,8 @@ function RootInventoryView({
                         return (
                           <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                             <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(255,152,0,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <i className="ri-wifi-line" style={{ fontSize: 13, color: '#ff9800' }} />
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#ff9800' }}><MT>Network</MT></Typography>
+                              <i className="ri-wifi-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}><MT>Network</MT></Typography>
                               <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                             </Box>
                             <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1076,8 +1076,8 @@ function RootInventoryView({
                       return (
                         <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                           <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(33,150,243,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <i className="ri-cpu-line" style={{ fontSize: 13, color: '#2196f3' }} />
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#2196f3' }}>CPU</Typography>
+                            <i className="ri-cpu-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}>CPU</Typography>
                             <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                           </Box>
                           <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1115,8 +1115,8 @@ function RootInventoryView({
                       return (
                         <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                           <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(156,39,176,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: '#9c27b0' }} />
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#9c27b0' }}><MT>Server Load</MT></Typography>
+                            <i className="ri-dashboard-3-line" style={{ fontSize: 13, color: 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' }} />
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: 'color-mix(in srgb, #9c27b0 65%, var(--mui-palette-text-primary))' }}><MT>Server Load</MT></Typography>
                             <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                           </Box>
                           <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1154,8 +1154,8 @@ function RootInventoryView({
                       return (
                         <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                           <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(76,175,80,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <i className="ri-ram-line" style={{ fontSize: 13, color: '#4caf50' }} />
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#4caf50' }}>RAM</Typography>
+                            <i className="ri-ram-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}>RAM</Typography>
                             <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                           </Box>
                           <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -1195,8 +1195,8 @@ function RootInventoryView({
                       return (
                         <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                           <Box sx={{ px: 1.5, py: 0.75, bgcolor: 'rgba(255,152,0,0.1)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <i className="ri-wifi-line" style={{ fontSize: 13, color: '#ff9800' }} />
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#ff9800' }}><MT>Network</MT></Typography>
+                            <i className="ri-wifi-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}><MT>Network</MT></Typography>
                             <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), infraRrdTf)}</Typography>
                           </Box>
                           <Box sx={{ px: 1.5, py: 0.75 }}>

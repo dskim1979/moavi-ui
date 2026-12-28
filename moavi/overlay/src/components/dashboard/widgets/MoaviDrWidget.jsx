@@ -95,7 +95,7 @@ function MoaviDrWidget() {
 
   if (!licenseLoading && !licensed) {
     return shell(<>
-      <i className='ri-vip-crown-fill' style={{ fontSize: '2.2857rem', color: '#D97706', marginBottom: 8 }} />
+      <i className='ri-vip-crown-fill' style={{ fontSize: '2.2857rem', color: 'var(--mui-palette-warning-main)', marginBottom: 8 }} />
       <Typography variant='caption' sx={{ color: 'text.secondary' }}>Enterprise</Typography>
     </>, true)
   }

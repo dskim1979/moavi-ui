@@ -489,7 +489,7 @@ function CopyableCommand({ command }: { command: string }) {
           '&:hover': { bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)' },
         }}
       >
-        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: copied ? '#2e7d32' : undefined }} />
+        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: copied ? 'var(--mui-palette-success-main)' : undefined }} />
       </IconButton>
     </Box>
   )
@@ -524,7 +524,7 @@ function CopyLogsButton({ getText, sx }: { getText: () => string; sx?: object })
           ...sx,
         }}
       >
-        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: copied ? '#2e7d32' : undefined }} />
+        <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14, color: copied ? 'var(--mui-palette-success-main)' : undefined }} />
       </IconButton>
     </MuiTooltip>
   )
@@ -2554,7 +2554,7 @@ chmod 644 /etc/apt/sources.list.d/pve-no-subscription.sources`}</Box>
                     }}>
                       <i
                         className={nodeActionDialog?.action === 'reboot' ? 'ri-restart-line' : 'ri-shut-down-line'}
-                        style={{ fontSize: 22, color: nodeActionDialog?.action === 'reboot' ? '#f59e0b' : '#c62828' }}
+                        style={{ fontSize: 22, color: nodeActionDialog?.action === 'reboot' ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-error-main)' }}
                       />
                     </Box>
                     {nodeActionDialog?.action === 'reboot' ? t('inventory.nodeReboot') : t('inventory.nodeShutdown')}
@@ -3410,15 +3410,15 @@ return
         fullWidth
       >
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          {confirmAction?.action === 'stop' && <i className="ri-stop-circle-line" style={{ fontSize: 24, color: '#f44336' }} />}
-          {confirmAction?.action === 'shutdown' && <i className="ri-shut-down-line" style={{ fontSize: 24, color: '#ff9800' }} />}
-          {confirmAction?.action === 'suspend' && <i className="ri-pause-circle-line" style={{ fontSize: 24, color: '#2196f3' }} />}
-          {confirmAction?.action === 'reboot' && <i className="ri-restart-line" style={{ fontSize: 24, color: '#ff9800' }} />}
-          {confirmAction?.action === 'info' && <i className="ri-information-line" style={{ fontSize: 24, color: '#ff9800' }} />}
-          {confirmAction?.action === 'delete-snapshot' && <i className="ri-delete-bin-line" style={{ fontSize: 24, color: '#f44336' }} />}
-          {confirmAction?.action === 'delete-all-snapshots' && <i className="ri-delete-bin-line" style={{ fontSize: 24, color: '#f44336' }} />}
-          {confirmAction?.action === 'restore-snapshot' && <i className="ri-history-line" style={{ fontSize: 24, color: '#ff9800' }} />}
-          {confirmAction?.action === 'disable-ha' && <i className="ri-shield-cross-line" style={{ fontSize: 24, color: '#ff9800' }} />}
+          {confirmAction?.action === 'stop' && <i className="ri-stop-circle-line" style={{ fontSize: 24, color: 'var(--mui-palette-error-main)' }} />}
+          {confirmAction?.action === 'shutdown' && <i className="ri-shut-down-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />}
+          {confirmAction?.action === 'suspend' && <i className="ri-pause-circle-line" style={{ fontSize: 24, color: 'var(--mui-palette-primary-main)' }} />}
+          {confirmAction?.action === 'reboot' && <i className="ri-restart-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />}
+          {confirmAction?.action === 'info' && <i className="ri-information-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />}
+          {confirmAction?.action === 'delete-snapshot' && <i className="ri-delete-bin-line" style={{ fontSize: 24, color: 'var(--mui-palette-error-main)' }} />}
+          {confirmAction?.action === 'delete-all-snapshots' && <i className="ri-delete-bin-line" style={{ fontSize: 24, color: 'var(--mui-palette-error-main)' }} />}
+          {confirmAction?.action === 'restore-snapshot' && <i className="ri-history-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />}
+          {confirmAction?.action === 'disable-ha' && <i className="ri-shield-cross-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />}
           {confirmAction?.title}
         </DialogTitle>
         <DialogContent>
@@ -3721,7 +3721,7 @@ return
           fullWidth
         >
           <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className="ri-error-warning-line" style={{ fontSize: 24, color: '#f59e0b' }} />
+            <i className="ri-error-warning-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />
             {t('inventory.unlockError')}
           </DialogTitle>
           <DialogContent>
@@ -4307,11 +4307,11 @@ return
                               }}
                             >
                               {dep.installed ? (
-                                <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: '#2e7d32' }} />
+                                <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                               ) : (
-                                <i className="ri-close-circle-fill" style={{ fontSize: 14, color: dep.required ? '#d32f2f' : '#ed6c02' }} />
+                                <i className="ri-close-circle-fill" style={{ fontSize: 14, color: dep.required ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)' }} />
                               )}
-                              <span><strong>{dep.label}</strong>{dep.note ? <span style={{ opacity: 0.6 }}> — {dep.note}</span> : null}{!dep.required ? <span style={{ opacity: 0.6 }}> (optional)</span> : null}</span>
+                              <span><strong>{dep.label}</strong>{dep.note ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> — {dep.note}</span> : null}{!dep.required ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> (optional)</span> : null}</span>
                             </Box>
                           ))}
                         </Box>
@@ -5519,11 +5519,11 @@ return
                             sx={{ listStyle: 'none', display: 'flex', alignItems: 'center', gap: 1, fontSize: 11, py: 0.25, opacity: dep.required ? 1 : 0.7 }}
                           >
                             {dep.installed ? (
-                              <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: '#2e7d32' }} />
+                              <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                             ) : (
-                              <i className="ri-close-circle-fill" style={{ fontSize: 14, color: dep.required ? '#d32f2f' : '#ed6c02' }} />
+                              <i className="ri-close-circle-fill" style={{ fontSize: 14, color: dep.required ? 'var(--mui-palette-error-main)' : 'var(--mui-palette-warning-main)' }} />
                             )}
-                            <span><strong>{dep.label}</strong>{dep.note ? <span style={{ opacity: 0.6 }}> — {dep.note}</span> : null}{!dep.required ? <span style={{ opacity: 0.6 }}> (optional)</span> : null}</span>
+                            <span><strong>{dep.label}</strong>{dep.note ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> — {dep.note}</span> : null}{!dep.required ? <span style={{ color: 'var(--mui-palette-text-secondary)' }}> (optional)</span> : null}</span>
                           </Box>
                         ))}
                       </Box>

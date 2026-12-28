@@ -691,7 +691,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
             }}>
               <i
                 className={maintenanceTarget?.maintenance ? 'ri-play-circle-line' : 'ri-tools-fill'}
-                style={{ fontSize: 22, color: maintenanceTarget?.maintenance ? '#4caf50' : '#ff9800' }}
+                style={{ fontSize: 22, color: maintenanceTarget?.maintenance ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-warning-main)' }}
               />
             </Box>
             {maintenanceTarget?.maintenance ? t('inventory.exitMaintenance') : t('inventory.enterMaintenance')}
@@ -969,7 +969,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
         fullWidth
       >
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className="ri-error-warning-line" style={{ fontSize: 24, color: '#ef4444' }} />
+          <i className="ri-error-warning-line" style={{ fontSize: 24, color: 'var(--mui-palette-error-main)' }} />
           {t('common.error')}
         </DialogTitle>
         <DialogContent>
@@ -1123,7 +1123,7 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           fullWidth
         >
           <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className="ri-error-warning-line" style={{ fontSize: 24, color: '#f59e0b' }} />
+            <i className="ri-error-warning-line" style={{ fontSize: 24, color: 'var(--mui-palette-warning-main)' }} />
             {t('inventory.unlockError')}
           </DialogTitle>
           <DialogContent>

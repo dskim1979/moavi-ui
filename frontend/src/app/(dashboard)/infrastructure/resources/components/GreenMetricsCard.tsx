@@ -129,10 +129,10 @@ export default function GreenMetricsCard({ green, greenConfigured = true, loadin
 
           <Paper sx={{ flex: 1, p: 2, bgcolor: alpha('#64748b', 0.04), border: '1px solid', borderColor: alpha('#64748b', 0.15), borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <Co2Icon sx={{ fontSize: 18, color: '#64748b' }} />
+              <Co2Icon sx={{ fontSize: 18, color: 'var(--mui-palette-text-secondary)' }} />
               <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.co2Emissions')}</Typography>
             </Stack>
-            <Typography variant="h5" fontWeight={800} sx={{ color: '#64748b' }}>{green.co2.yearly.toLocaleString()} kg/{t('resources.year')}</Typography>
+            <Typography variant="h5" fontWeight={800} sx={{ color: 'var(--mui-palette-text-secondary)' }}>{green.co2.yearly.toLocaleString()} kg/{t('resources.year')}</Typography>
             <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
               <Box>
                 <Typography variant="caption" color="text.secondary">{t('resources.perDay')}</Typography>

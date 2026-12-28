@@ -29,11 +29,11 @@ export function CpuRamTooltip({ active, payload, isDark }: TooltipProps) {
     <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: 10, minWidth: 80, color: c.tooltipText }}>
       <div style={{ background: '#f97316', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: 9, display: 'flex', alignItems: 'center', gap: 4 }}>
         <i className="ri-cpu-line" style={{ fontSize: 10 }} /> CPU / RAM
-        {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {cpu != null && <div><span style={{ color: '#f97316', fontWeight: 700 }}>CPU</span> {cpu}%</div>}
-        {ram != null && <div><span style={{ color: '#3b82f6', fontWeight: 700 }}>RAM</span> {ram}%</div>}
+        {cpu != null && <div><span style={{ color: 'var(--mui-palette-warning-main)', fontWeight: 700 }}>CPU</span> {cpu}%</div>}
+        {ram != null && <div><span style={{ color: 'var(--mui-palette-primary-main)', fontWeight: 700 }}>RAM</span> {ram}%</div>}
       </div>
     </div>
   )
@@ -50,11 +50,11 @@ export function IoNetTooltip({ active, payload, isDark }: TooltipProps) {
     <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: 10, minWidth: 80, color: c.tooltipText }}>
       <div style={{ background: '#ab47bc', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: 9, display: 'flex', alignItems: 'center', gap: 4 }}>
         <i className="ri-exchange-line" style={{ fontSize: 10 }} /> IO / NET
-        {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {netin != null && <div><span style={{ color: '#4caf50', fontWeight: 700 }}><MT>Net In</MT></span> {formatRate(netin)}</div>}
-        {netout != null && <div><span style={{ color: '#f97316', fontWeight: 700 }}><MT>Net Out</MT></span> {formatRate(netout)}</div>}
+        {netin != null && <div><span style={{ color: 'var(--mui-palette-success-main)', fontWeight: 700 }}><MT>Net In</MT></span> {formatRate(netin)}</div>}
+        {netout != null && <div><span style={{ color: 'var(--mui-palette-warning-main)', fontWeight: 700 }}><MT>Net Out</MT></span> {formatRate(netout)}</div>}
       </div>
     </div>
   )

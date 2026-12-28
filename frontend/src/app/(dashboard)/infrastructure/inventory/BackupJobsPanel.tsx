@@ -1259,7 +1259,7 @@ export default function BackupJobsPanel({ connectionId, onError }: BackupJobsPan
                         </Box>
                         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{vm.type === 'lxc' ? 'lxc' : 'qemu'}</Typography>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                          <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: '#4caf50' }} />
+                          <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
                           <Typography variant="body2" sx={{ color: 'success.main' }}>{t('common.yes')}</Typography>
                         </Box>
                       </Box>

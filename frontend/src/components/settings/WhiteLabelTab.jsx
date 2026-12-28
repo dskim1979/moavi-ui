@@ -502,7 +502,7 @@ export default function WhiteLabelTab() {
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {config.footerText || `© ${new Date().getFullYear()} ${config.appName || 'MOAVI'}`}
               {config.poweredByVisible && config.appName && config.appName !== 'MOAVI' && (
-                <span style={{ marginLeft: 8, opacity: 0.6 }}>Powered by MOAVI</span>
+                <span style={{ marginLeft: 8, color: 'var(--mui-palette-text-secondary)' }}>Powered by MOAVI</span>
               )}
             </Typography>
           </Box>

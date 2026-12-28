@@ -204,7 +204,7 @@ export default function MoaviVmHealthPage() {
       <Box>
         <Typography variant='h6' sx={{ fontWeight: 700, mb: 1 }}>{L.problems} {problems.length > 0 && `(${problems.length})`}</Typography>
         {!problems.length ? (
-          <Card variant='outlined'><CardContent sx={{ textAlign: 'center', py: 3, color: 'text.secondary' }}><i className='ri-checkbox-circle-line' style={{ fontSize: 28, color: '#4caf50' }} /><Typography>{L.noProblem}</Typography></CardContent></Card>
+          <Card variant='outlined'><CardContent sx={{ textAlign: 'center', py: 3, color: 'text.secondary' }}><i className='ri-checkbox-circle-line' style={{ fontSize: 28, color: 'var(--mui-palette-success-main)' }} /><Typography>{L.noProblem}</Typography></CardContent></Card>
         ) : (
           <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: full ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)' } }}>
             {problems.map(v => {
@@ -214,7 +214,7 @@ export default function MoaviVmHealthPage() {
                   <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 }, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <i className={v.state === 'unexpected-stop' ? 'ri-shut-down-line' : v.state === 'unresponsive' ? 'ri-error-warning-fill' : 'ri-time-line'} style={{ fontSize: 20, color }} />
-                      <Typography noWrap sx={{ fontWeight: 800, fontSize: full ? '1.1rem' : '0.95rem', flex: 1, minWidth: 0 }}>{v.name} <span style={{ fontWeight: 400, opacity: 0.6 }}>({v.vmid})</span></Typography>
+                      <Typography noWrap sx={{ fontWeight: 800, fontSize: full ? '1.1rem' : '0.95rem', flex: 1, minWidth: 0 }}>{v.name} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>({v.vmid})</span></Typography>
                       <Chip size='small' label={moaviStatusText(v.state, en)} sx={{ bgcolor: color, color: '#fff', fontWeight: 700 }} />
                     </Box>
                     <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{v.cluster} · {v.node} · {fmt(v.since)} {L.since}</Typography>
@@ -241,7 +241,7 @@ export default function MoaviVmHealthPage() {
               </Box>
               {found.map(v => (
                 <Box key={`f-${v.connId}:${v.vmid}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
-                  <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: '0.85rem' }}>{v.name} <span style={{ opacity: 0.6 }}>({v.vmid} · {v.node})</span></Typography>
+                  <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: '0.85rem' }}>{v.name} <span style={{ color: 'var(--mui-palette-text-secondary)' }}>({v.vmid} · {v.node})</span></Typography>
                   {actions(v)}
                 </Box>
               ))}
@@ -251,7 +251,7 @@ export default function MoaviVmHealthPage() {
                 <Box key={`q-${v.connId}:${v.vmid}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
                   <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, bgcolor: v.maintenance ? MOAVI_VM_COLORS.maintenance : '#9e9e9e' }} />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{v.name} <span style={{ fontWeight: 400, opacity: 0.6 }}>({v.vmid} · {v.node})</span></Typography>
+                    <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{v.name} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>({v.vmid} · {v.node})</span></Typography>
                     <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{moaviHealthText(v, en)}</Typography>
                   </Box>
                   {actions(v)}
@@ -275,7 +275,7 @@ export default function MoaviVmHealthPage() {
                         return (
                           <TableRow key={`${e.key}-${e.at}-${i}`}>
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmt(e.at)}</TableCell>
-                            <TableCell>{e.name} <span style={{ opacity: 0.6 }}>({e.vmid})</span></TableCell>
+                            <TableCell>{e.name} <span style={{ color: 'var(--mui-palette-text-secondary)' }}>({e.vmid})</span></TableCell>
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>{e.cluster} · {e.node}</TableCell>
                             <TableCell sx={{ color: c, fontWeight: 600, whiteSpace: 'nowrap' }}>{L.kind[e.kind] || e.kind}</TableCell>
                             <TableCell>{e.by || '—'}</TableCell>

@@ -1443,7 +1443,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <i className='ri-microsoft-line' style={{ fontSize: 18, color: '#0078d4', opacity: 0.8 }} />
+            <i className='ri-microsoft-line' style={{ fontSize: 18, color: 'var(--mui-palette-primary-main)', opacity: 0.8 }} />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -2506,7 +2506,7 @@ function GreenTab() {
       <Card variant='outlined' sx={{ mb: 3 }}>
         <CardContent>
           <Typography variant='subtitle1' fontWeight={700} sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-eye-line' style={{ color: '#06b6d4' }} />
+            <i className='ri-eye-line' style={{ color: 'var(--mui-palette-info-main)' }} />
             {t('settings.displayOptions')}
           </Typography>
 

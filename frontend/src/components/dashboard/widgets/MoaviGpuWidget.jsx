@@ -138,7 +138,7 @@ function MoaviGpuWidget() {
                   ) : g.vgpus?.length ? (
                     <Tooltip title={g.vgpus.map(v => `${v.name} (${v.vmid}) · ${v.profile}`).join('\n')}>
                       <Typography noWrap sx={{ fontSize: '0.78rem' }}>
-                        <Box component='span' sx={{ fontWeight: 700, color: '#7c3aed', mr: 0.5 }}>vGPU ×{g.vgpus.length}</Box>
+                        <Box component='span' sx={{ fontWeight: 700, color: 'color-mix(in srgb, #7c3aed 70%, var(--mui-palette-text-primary))', mr: 0.5 }}>vGPU ×{g.vgpus.length}</Box>
                         <Box component='span' sx={{ color: 'text.secondary' }}>{g.vgpus.map(v => v.name).join(', ')}</Box>
                       </Typography>
                     </Tooltip>
@@ -166,7 +166,7 @@ function MoaviGpuWidget() {
                     {memPct === null ? '—' : `${memPct}%`}
                   </Typography>
                 </Tooltip>
-                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: m?.tempC >= 85 ? '#DC2626' : 'inherit', opacity: m?.tempC ? 1 : 0.45 }}>
+                <Typography sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', color: m?.tempC >= 85 ? 'var(--mui-palette-error-main)' : 'inherit', opacity: m?.tempC ? 1 : 0.45 }}>
                   {m?.tempC ? `${m.tempC}°C` : '—'}
                 </Typography>
               </Box>

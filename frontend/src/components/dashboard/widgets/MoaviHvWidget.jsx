@@ -152,12 +152,12 @@ function MoaviHvWidget({ config, onUpdateSettings }) {
             </Box>
             {rows.map((r) => (
               <Tooltip key={r.id} title={L.open} placement='top-start' enterDelay={600}>
-                <Box onClick={go} data-testid={`hv-row-${r.id}`} sx={{ display: 'grid', gridTemplateColumns: 'minmax(110px,1.6fr) 44px 64px repeat(3, minmax(64px,1fr)) 40px', columnGap: 1, alignItems: 'center', px: 0.5, py: 0.6, borderTop: '1px solid', borderColor: 'divider', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' }, color: r.ok ? 'text.primary' : '#E24B4A' }}>
+                <Box onClick={go} data-testid={`hv-row-${r.id}`} sx={{ display: 'grid', gridTemplateColumns: 'minmax(110px,1.6fr) 44px 64px repeat(3, minmax(64px,1fr)) 40px', columnGap: 1, alignItems: 'center', px: 0.5, py: 0.6, borderTop: '1px solid', borderColor: 'divider', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' }, color: r.ok ? 'text.primary' : 'var(--mui-palette-error-main)' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                     <Box component='img' src={META[r.kind]?.logo || META.vmware.logo} alt='' sx={{ width: 16, height: 16, flexShrink: 0 }} />
                     <Box sx={{ minWidth: 0 }}>
                       <Typography noWrap sx={{ fontSize: '0.78rem', fontWeight: 700 }}>{r.name}</Typography>
-                      <Typography noWrap sx={{ fontSize: '0.64rem', color: r.ok ? 'text.secondary' : '#E24B4A' }}>{r.ok ? (r.version || META[r.kind]?.title) : `${META[r.kind]?.short ?? ''} · ${L.unreachable}`}</Typography>
+                      <Typography noWrap sx={{ fontSize: '0.64rem', color: r.ok ? 'text.secondary' : 'var(--mui-palette-error-main)' }}>{r.ok ? (r.version || META[r.kind]?.title) : `${META[r.kind]?.short ?? ''} · ${L.unreachable}`}</Typography>
                     </Box>
                   </Box>
                   {r.ok ? (
@@ -165,7 +165,7 @@ function MoaviHvWidget({ config, onUpdateSettings }) {
                       <Typography sx={{ fontSize: '0.78rem' }}>{r.hosts}</Typography>
                       <Typography sx={{ fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>{r.vmsOn}/{r.vms}</Typography>
                       <Bar value={r.cpu} /><Bar value={r.mem} /><Bar value={r.storage} />
-                      <Typography sx={{ fontSize: '0.78rem', fontWeight: r.alarms ? 700 : 400, color: r.alarms ? '#EF9F27' : 'text.secondary' }}>{r.alarms}</Typography>
+                      <Typography sx={{ fontSize: '0.78rem', fontWeight: r.alarms ? 700 : 400, color: r.alarms ? 'var(--mui-palette-warning-main)' : 'text.secondary' }}>{r.alarms}</Typography>
                     </>
                   ) : <Typography sx={{ gridColumn: '2 / -1', fontSize: '0.72rem' }} noWrap title={r.error || ''}>—</Typography>}
                 </Box>

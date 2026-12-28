@@ -12,7 +12,7 @@ export default function RiskAcceptanceNote({ acceptance }: { acceptance: Accepta
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, minWidth: 0 }}>
-      <i className="ri-shield-check-line" style={{ fontSize: 16, color: '#0ea5e9', marginTop: 2, flexShrink: 0 }} />
+      <i className="ri-shield-check-line" style={{ fontSize: 16, color: 'var(--mui-palette-info-main)', marginTop: 2, flexShrink: 0 }} />
       <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
         <span>{until ? t('acceptedByUntil', { user, date, until }) : t('acceptedBy', { user, date })}</span>
         {': '}

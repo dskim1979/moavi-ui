@@ -97,7 +97,7 @@ export function MoaviMigrationsRow({ onOpen, selected }: { onOpen: () => void; s
       display: 'flex', alignItems: 'center', gap: 0.75, pl: 1.5, pr: 1, py: 0.6, cursor: 'pointer',
       bgcolor: selected ? alpha('#1668E3', 0.12) : 'transparent', '&:hover': { bgcolor: 'action.hover' },
     }}>
-      <i className='ri-swap-box-line' style={{ fontSize: 14, color: '#1668E3' }} />
+      <i className='ri-swap-box-line' style={{ fontSize: 14, color: 'var(--mui-palette-primary-main)' }} />
       <Typography sx={{ fontSize: 13 }}>{L.migrations}</Typography>
       <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{L.inProgress(Math.max(0, inProgress - activeReps))} · {L.replicas(activeReps)}</Typography>
     </Box>
@@ -117,7 +117,7 @@ export function MoaviHvSummary({ pve, onOpenMigrations }: {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
         <img src={logo} alt='' width={18} height={18} />
         <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{title}</Typography>
-        {warn && <Typography sx={{ ml: 'auto', fontSize: 11, color: '#E24B4A', fontWeight: 600 }}>{warn}</Typography>}
+        {warn && <Typography sx={{ ml: 'auto', fontSize: 11, color: 'var(--mui-palette-error-main)', fontWeight: 600 }}>{warn}</Typography>}
       </Box>
       {lines.map(([k, v, c]) => (
         <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.25 }}>
@@ -154,7 +154,7 @@ export function MoaviHvSummary({ pve, onOpenMigrations }: {
         ], a.cpuTotal ? [[L.cpu, pct(a.cpuUsed, a.cpuTotal)], [L.mem, pct(a.memUsed, a.memTotal)]] : undefined, a.failed ? L.unreachable(a.failed) : null))}
       </Box>
       {onOpenMigrations && (
-        <Box onClick={onOpenMigrations} sx={{ alignSelf: 'flex-start', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 0.75, color: '#1668E3', fontSize: 13 }}>
+        <Box onClick={onOpenMigrations} sx={{ alignSelf: 'flex-start', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 0.75, color: 'var(--mui-palette-primary-main)', fontSize: 13 }}>
           <i className='ri-swap-box-line' />{L.migrations} →
         </Box>
       )}

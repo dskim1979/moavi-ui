@@ -336,7 +336,7 @@ export default function TenantVnetDetailPanel({ selectionId }: Props) {
                                 </Stack>
                               </TableCell>
                               <TableCell sx={{ fontSize: 12, py: 0.75 }}>
-                                {a.vmid != null ? a.vmid : <span style={{ opacity: 0.4 }}>—</span>}
+                                {a.vmid != null ? a.vmid : <span style={{ color: 'var(--mui-palette-text-disabled)' }}>—</span>}
                               </TableCell>
                               <TableCell sx={{ fontSize: 12, py: 0.75 }}>{a.ip}</TableCell>
                               <TableCell sx={{ fontSize: 11, py: 0.75, opacity: 0.85 }}>{a.mac}</TableCell>

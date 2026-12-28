@@ -244,8 +244,8 @@ function NetworkGraph({
                 return (
                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 220 }}>
                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#06b6d4', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                      <i className="ri-exchange-line" style={{ fontSize: 13, color: '#06b6d4' }} />
-                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#06b6d4' }}><MT>Network Traffic</MT></Typography>
+                      <i className="ri-exchange-line" style={{ fontSize: 13, color: 'var(--mui-palette-info-main)' }} />
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-info-main)' }}><MT>Network Traffic</MT></Typography>
                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{formatRrdTooltipTs(Number(label), seriesTf)}</Typography>
                     </Box>
                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -544,7 +544,7 @@ export default function BackupDashboard({ pbsServers, onPbsClick, onDatastoreCli
                         sx={{
                           height: 20, fontSize: 11,
                           bgcolor: isOnline ? alpha('#4caf50', 0.12) : alpha(theme.palette.text.secondary, 0.1),
-                          color: isOnline ? '#4caf50' : 'text.secondary', fontWeight: 600,
+                          color: isOnline ? 'var(--mui-palette-success-main)' : 'text.secondary', fontWeight: 600,
                         }}
                       />
                       <Typography variant="body2" fontWeight={700}>{server.stats.backupCount}</Typography>

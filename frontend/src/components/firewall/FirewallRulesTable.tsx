@@ -212,7 +212,7 @@ export default function FirewallRulesTable({
                             sx={{
                               height: 20, fontSize: 10, fontWeight: 600,
                               bgcolor: isGroup ? alpha('#8b5cf6', 0.22) : rule.type === 'in' ? alpha('#3b82f6', 0.22) : alpha('#ec4899', 0.22),
-                              color: isGroup ? '#8b5cf6' : rule.type === 'in' ? '#3b82f6' : '#ec4899'
+                              color: isGroup ? 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' : rule.type === 'in' ? 'var(--mui-palette-primary-main)' : 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))'
                             }}
                           />
                         </TableCell>
@@ -241,8 +241,8 @@ export default function FirewallRulesTable({
                               size="small"
                               sx={{
                                 height: 22, fontSize: 10, fontWeight: 600,
-                                bgcolor: alpha('#8b5cf6', 0.22), color: '#8b5cf6',
-                                '& .MuiChip-icon': { color: '#8b5cf6' }
+                                bgcolor: alpha('#8b5cf6', 0.22), color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))',
+                                '& .MuiChip-icon': { color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }
                               }}
                             />
                           ) : (

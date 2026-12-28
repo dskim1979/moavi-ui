@@ -153,7 +153,7 @@ const PlanCard = ({ plan, engines, onClick, t, connName }: { plan: RecoveryPlan;
       </Box>
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.9, flexWrap: 'wrap' }}>
-        <Typography variant='caption' sx={{ color: testWarning ? 'warning.main' : '#0F6E56', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 0.4 }}>
+        <Typography variant='caption' sx={{ color: testWarning ? 'warning.main' : 'var(--mui-palette-success-main)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 0.4 }}>
           <i className={testWarning ? 'ri-alert-line' : 'ri-checkbox-circle-line'} style={{ fontSize: 13 }} />
           {plan.last_test ? `${t('siteRecovery.plans.lastTest')} ${srAgo(plan.last_test, en)}` : t('siteRecovery.plans.neverTested')}
         </Typography>

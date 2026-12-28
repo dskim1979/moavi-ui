@@ -563,7 +563,7 @@ return
                   }}>{vmCpuType}</code>
                 </Typography>
                 {vmCpuType === 'host' && allNodesSameCpu && (
-                  <Typography variant="caption" sx={{ opacity: 0.8, color: 'success.main', display: 'block', mt: 0.5 }}>
+                  <Typography variant="caption" sx={{ color: 'success.main', display: 'block', mt: 0.5 }}>
                     ✓ {t('hardware.cpuHostAllIdentical')}
                   </Typography>
                 )}

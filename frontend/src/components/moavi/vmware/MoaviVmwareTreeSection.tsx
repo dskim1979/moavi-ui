@@ -157,7 +157,7 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
                 {dot(HOST_STATE_COLOR[st], st === 'ok')}
               </Box>
               <span style={{ fontSize: 13 }}>{h.name}</span>
-              {cpu !== null && <span style={{ fontSize: 11, opacity: 0.5 }}>{cpu}%</span>}
+              {cpu !== null && <span style={{ fontSize: 11, color: 'var(--mui-palette-text-secondary)' }}>{cpu}%</span>}
             </Box>
           }>
             {vmItems(vms)}
@@ -173,7 +173,7 @@ export default function MoaviVmwareTreeSection({ kind = 'vmware', extConns, sele
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <i className='ri-stack-line' style={{ fontSize: 14, opacity: 0.7 }} />
             <span style={{ fontSize: 13 }}>{cluster}</span>
-            <span style={{ fontSize: 11, opacity: 0.5 }}>({hosts.length})</span>
+            <span style={{ fontSize: 11, color: 'var(--mui-palette-text-secondary)' }}>({hosts.length})</span>
           </Box>
         }>{hostItems}</TreeItem>
       )
@@ -226,14 +226,14 @@ function ConnLabel({ name, vcenter, alarms, count, loading, error, stateColor }:
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
       <Box component='span' sx={{ position: 'relative', display: 'inline-flex', width: 14, height: 14, flexShrink: 0 }}>
-        <i className={vcenter ? 'ri-building-2-line' : 'ri-server-line'} style={{ fontSize: 14, color: '#1668E3' }} />
+        <i className={vcenter ? 'ri-building-2-line' : 'ri-server-line'} style={{ fontSize: 14, color: 'var(--mui-palette-primary-main)' }} />
         {stateColor && dot(stateColor, stateColor === HOST_STATE_COLOR.ok)}
       </Box>
       <span style={{ fontSize: 13 }}>{name}</span>
       {loading ? <CircularProgress size={10} thickness={5} /> : error ? (
-        <Box component='span' title={error} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: '#f44336', fontSize: 11 }}><i className='ri-close-circle-fill' style={{ fontSize: 12 }} />{ko ? '연결 안 됨' : 'unreachable'}</Box>
-      ) : <span style={{ fontSize: 11, opacity: 0.5 }}>{count}</span>}
-      {!!alarms && <Box component='span' sx={{ fontSize: 10, px: 0.6, borderRadius: 1, bgcolor: '#FCEBEB', color: '#791F1F', fontWeight: 700 }}>{alarms}</Box>}
+        <Box component='span' title={error} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'var(--mui-palette-error-main)', fontSize: 11 }}><i className='ri-close-circle-fill' style={{ fontSize: 12 }} />{ko ? '연결 안 됨' : 'unreachable'}</Box>
+      ) : <span style={{ fontSize: 11, color: 'var(--mui-palette-text-secondary)' }}>{count}</span>}
+      {!!alarms && <Box component='span' sx={{ fontSize: 10, px: 0.6, borderRadius: 1, bgcolor: '#FCEBEB', color: 'var(--mui-palette-error-main)', fontWeight: 700 }}>{alarms}</Box>}
     </Box>
   )
 }

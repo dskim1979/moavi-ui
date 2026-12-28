@@ -285,7 +285,7 @@ function GroupTip({ g, L, pal }: { g: MapGroup; L: Text; pal: Pal }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
         <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: pal.state[st] }} />
         <Typography sx={{ fontWeight: 600, fontSize: '13.5px' }}>{g.name}</Typography>
-        <Typography sx={{ ml: 'auto', fontSize: '12px', opacity: 0.75 }}>{L.vms(g.vms.length)} · {L.state[st]}</Typography>
+        <Typography sx={{ ml: 'auto', fontSize: '12px', color: 'var(--mui-palette-text-secondary)' }}>{L.vms(g.vms.length)} · {L.state[st]}</Typography>
       </Box>
       {g.vms.slice(0, MAX).map(v => (
         <Box key={v.id} sx={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto auto', gap: 1, alignItems: 'center', py: 0.3, borderTop: '1px solid', borderColor: alpha('#fff', 0.08), fontSize: '12.5px' }}>
@@ -297,7 +297,7 @@ function GroupTip({ g, L, pal }: { g: MapGroup; L: Text; pal: Pal }) {
           </Box>
         </Box>
       ))}
-      {g.vms.length > MAX && <Typography sx={{ fontSize: '12px', opacity: 0.7, pt: 0.3 }}>{L.andMore(g.vms.length - MAX)}</Typography>}
+      {g.vms.length > MAX && <Typography sx={{ fontSize: '12px', color: 'var(--mui-palette-text-secondary)', pt: 0.3 }}>{L.andMore(g.vms.length - MAX)}</Typography>}
     </Box>
   )
 }

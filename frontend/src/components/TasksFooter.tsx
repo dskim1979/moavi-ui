@@ -794,7 +794,7 @@ export default function TasksFooter({
         return (
           <Typography variant="caption" noWrap title={name ? `${name} (${vmid})` : vmid}>
             {name ? (
-              <>{name} <span style={{ opacity: 0.5 }}>({vmid})</span></>
+              <>{name} <span style={{ color: 'var(--mui-palette-text-secondary)' }}>({vmid})</span></>
             ) : vmid}
           </Typography>
         )

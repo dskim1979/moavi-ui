@@ -54,7 +54,7 @@ export function UsageCard({ icon, label, value, sub }: { icon: string; label: st
     <Card variant='outlined' sx={{ borderRadius: 2, p: 1.5 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.75 }}>
         <Typography sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}><i className={icon} style={{ fontSize: 14 }} />{label}</Typography>
-        <Typography sx={{ fontSize: 14, fontWeight: 700, color: value >= 85 ? '#E24B4A' : 'text.primary' }}>{value}%</Typography>
+        <Typography sx={{ fontSize: 14, fontWeight: 700, color: value >= 85 ? 'var(--mui-palette-error-main)' : 'text.primary' }}>{value}%</Typography>
       </Box>
       <UsageBar value={value} />
       {sub && <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.75 }}>{sub}</Typography>}
@@ -114,7 +114,7 @@ export function MiniBar({ value }: { value: number }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
       <Box sx={{ width: 56 }}><UsageBar value={value} height={5} /></Box>
-      <Typography sx={{ fontSize: 11.5, color: value >= 85 ? '#E24B4A' : 'text.primary' }}>{value}%</Typography>
+      <Typography sx={{ fontSize: 11.5, color: value >= 85 ? 'var(--mui-palette-error-main)' : 'text.primary' }}>{value}%</Typography>
     </Box>
   )
 }
@@ -130,7 +130,7 @@ export function DatastoreList({ items }: { items: VmwDatastore[] }) {
           <Box key={d.mor} data-testid={`vmw-ds-${d.mor}`} sx={{ ...ROW, gridTemplateColumns: 'minmax(0,1fr) 90px auto' }}>
             <Typography noWrap sx={{ fontSize: 12 }}>{d.name}{d.type ? <Box component='span' sx={{ color: 'text.secondary', ml: 0.75, fontSize: 11 }}>{d.type}</Box> : null}</Typography>
             <UsageBar value={used} height={5} />
-            <Typography sx={{ fontSize: 11.5, color: used >= 85 ? '#E24B4A' : 'text.secondary', whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontSize: 11.5, color: used >= 85 ? 'var(--mui-palette-error-main)' : 'text.secondary', whiteSpace: 'nowrap' }}>
               {used >= 85 ? L.free(fmtBytes(d.free)) : `${fmtBytes(d.capacity - d.free)} / ${fmtBytes(d.capacity)}`}
             </Typography>
           </Box>

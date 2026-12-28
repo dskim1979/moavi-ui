@@ -1422,7 +1422,7 @@ export default function VdcTab() {
                     variant="caption"
                     color="text.secondary"
                     noWrap
-                    sx={{ fontSize: '0.7rem', lineHeight: 1.2, opacity: 0.7 }}
+                    sx={{ fontSize: '0.7rem', lineHeight: 1.2, color: 'var(--mui-palette-text-secondary)' }}
                   >
                     {subtitle}
                   </Typography>

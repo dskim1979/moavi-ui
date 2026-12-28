@@ -476,7 +476,7 @@ export default function EmergencyDRTab({
                 {showTier && (
                   <TableCell>
                     <Box component="span" sx={{ fontSize: '0.72rem', fontWeight: 600, px: 1, py: 0.2, borderRadius: 5, whiteSpace: 'nowrap',
-                      color: EMG_TIER_TONE[vm.tier ?? 3] || '#888780', bgcolor: alpha(EMG_TIER_TONE[vm.tier ?? 3] || '#888780', 0.12) }}>
+                      color: EMG_TIER_TONE[vm.tier ?? 3] || 'var(--mui-palette-text-disabled)', bgcolor: alpha(EMG_TIER_TONE[vm.tier ?? 3] || '#888780', 0.12) }}>
                       {tierLabel(vm.tier)}
                     </Box>
                   </TableCell>
@@ -558,7 +558,7 @@ export default function EmergencyDRTab({
       {/* MOAVI: 긴급 안내 띠 + 준비 VM·계획/단독·복제 상태 */}
       <Box sx={{ border: 1, borderColor: alpha('#E24B4A', 0.4), bgcolor: alpha('#E24B4A', 0.06), borderRadius: 3, px: 2, py: 1.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-          <i className="ri-alarm-warning-line" style={{ fontSize: 18, color: '#E24B4A' }} />
+          <i className="ri-alarm-warning-line" style={{ fontSize: 18, color: 'var(--mui-palette-error-main)' }} />
           <Typography variant="body2" sx={{ color: 'text.primary' }}>{EMG_TEXT[en ? 'en' : 'ko'].banner}</Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>

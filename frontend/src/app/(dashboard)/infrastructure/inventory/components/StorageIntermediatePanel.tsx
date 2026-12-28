@@ -383,7 +383,7 @@ export default function StorageIntermediatePanel({ selection, clusterStorages, o
           <Chip size="small" label={mt('STORAGE')} icon={<i className="ri-database-2-fill" style={{ fontSize: 14, marginLeft: 8 }} />} />
           <Typography
             variant="body2"
-            sx={{ opacity: 0.5, cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
+            sx={{ color: 'var(--mui-palette-text-secondary)', cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
             onClick={() => onSelect?.({ type: 'storage-cluster', id: connId })}
           >
             {cs.connName}

@@ -522,7 +522,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
                   <Box key={day.key}>
                     <Typography
                       variant='caption'
-                      sx={{ display: 'block', mb: 1, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', opacity: 0.7 }}
+                      sx={{ display: 'block', mb: 1, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--mui-palette-text-secondary)' }}
                     >
                       {formatDate(day.date, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                     </Typography>

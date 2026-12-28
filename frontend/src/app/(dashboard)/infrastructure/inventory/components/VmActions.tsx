@@ -75,7 +75,7 @@ function VmActions({
             size="small"
             onClick={onStart}
             disabled={disabled || isRunning}
-            sx={{ color: '#2e7d32', '&:hover': { bgcolor: 'rgba(46,125,50,0.12)' } }}
+            sx={{ color: 'var(--mui-palette-success-main)', '&:hover': { bgcolor: 'rgba(46,125,50,0.12)' } }}
           >
             <PlayArrowIcon fontSize="small" />
           </IconButton>
@@ -89,7 +89,7 @@ function VmActions({
             size="small"
             onClick={onShutdown}
             disabled={disabled || !isRunning}
-            sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.12)' } }}
+            sx={{ color: 'var(--mui-palette-warning-main)', '&:hover': { bgcolor: 'rgba(245,158,11,0.12)' } }}
           >
             <PowerSettingsNewIcon fontSize="small" />
           </IconButton>
@@ -103,7 +103,7 @@ function VmActions({
             size="small"
             onClick={onStop}
             disabled={disabled || !isRunning}
-            sx={{ color: '#c62828', '&:hover': { bgcolor: 'rgba(198,40,40,0.12)' } }}
+            sx={{ color: 'var(--mui-palette-error-main)', '&:hover': { bgcolor: 'rgba(198,40,40,0.12)' } }}
           >
             <StopIcon fontSize="small" />
           </IconButton>
@@ -117,7 +117,7 @@ function VmActions({
             size="small"
             onClick={onPause}
             disabled={disabled || !isRunning}
-            sx={{ color: '#1976d2', '&:hover': { bgcolor: 'rgba(25,118,210,0.12)' } }}
+            sx={{ color: 'var(--mui-palette-primary-main)', '&:hover': { bgcolor: 'rgba(25,118,210,0.12)' } }}
           >
             <PauseIcon fontSize="small" />
           </IconButton>
@@ -216,7 +216,7 @@ function VmActions({
                 onClick={onUnlock}
                 disabled={disabled}
                 sx={{ 
-                  color: '#f59e0b',
+                  color: 'var(--mui-palette-warning-main)',
                   '&:hover': { bgcolor: 'rgba(245,158,11,0.12)' } 
                 }}
               >

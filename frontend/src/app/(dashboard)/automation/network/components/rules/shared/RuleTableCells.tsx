@@ -89,7 +89,7 @@ export function RuleRowLeadingCells({ rule, isGroupRule = false, enabled, onTogg
           sx={{
             height: 20, fontSize: 10, fontWeight: 600,
             bgcolor: isGroupRule ? alpha('#8b5cf6', 0.22) : rule.type === 'in' ? alpha('#3b82f6', 0.22) : alpha('#ec4899', 0.22),
-            color: isGroupRule ? '#8b5cf6' : rule.type === 'in' ? '#3b82f6' : '#ec4899'
+            color: isGroupRule ? 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' : rule.type === 'in' ? 'var(--mui-palette-primary-main)' : 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))'
           }}
         />
       </TableCell>
@@ -131,7 +131,7 @@ export function RuleActionCell({ rule, isGroupRule = false }: RuleCellsProps) {
   return (
     <TableCell sx={{ p: 0.5, width: 90 }}>
       {isGroupRule ? (
-        <Chip icon={<i className="ri-shield-line" style={{ fontSize: 10 }} />} label={rule.action} size="small" sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: alpha('#8b5cf6', 0.22), color: '#8b5cf6', '& .MuiChip-icon': { color: '#8b5cf6' } }} />
+        <Chip icon={<i className="ri-shield-line" style={{ fontSize: 10 }} />} label={rule.action} size="small" sx={{ height: 22, fontSize: 10, fontWeight: 600, bgcolor: alpha('#8b5cf6', 0.22), color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))', '& .MuiChip-icon': { color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' } }} />
       ) : (
         <ActionChip action={rule.action || 'ACCEPT'} />
       )}

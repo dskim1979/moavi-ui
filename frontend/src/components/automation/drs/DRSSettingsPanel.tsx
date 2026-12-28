@@ -946,7 +946,7 @@ export default function DRSSettingsPanel({
                     borderRadius: 2,
                     '&.Mui-selected': {
                       bgcolor: alpha('#1668E3', 0.1),
-                      color: '#1668E3',
+                      color: 'var(--mui-palette-primary-main)',
                       '&:hover': { bgcolor: alpha('#1668E3', 0.14) },
                     },
                   }}
@@ -992,7 +992,7 @@ export default function DRSSettingsPanel({
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1.5, mt: 2, px: 2, py: 1.25, border: 1, borderColor: hasChanges ? 'warning.main' : 'divider', borderRadius: 2.5, bgcolor: hasChanges ? (theme) => alpha(theme.palette.warning.main, 0.05) : 'transparent' }}>
         {!hasChanges && (
           <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-            <i className="ri-checkbox-circle-line" style={{ fontSize: 15, color: '#1D9E75' }} />{SAVE_TEXT[lang].saved}
+            <i className="ri-checkbox-circle-line" style={{ fontSize: 15, color: 'var(--mui-palette-success-main)' }} />{SAVE_TEXT[lang].saved}
           </Typography>
         )}
         {hasChanges && (

@@ -144,7 +144,7 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
       {value.kind === 'daily' && (
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
           {value.times.map(t => (
-            <Box key={t} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 3, bgcolor: '#E1F5EE', color: '#085041', fontSize: 12, fontWeight: 600 }}>
+            <Box key={t} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 3, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)', fontSize: 12, fontWeight: 600 }}>
               {t}
               {value.times.length > 1 && <Box component='span' role='button' aria-label='remove' onClick={() => onChange({ ...value, times: value.times.filter(x => x !== t) })} sx={{ cursor: 'pointer', opacity: 0.7 }}>×</Box>}
             </Box>
@@ -300,14 +300,14 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
           ))}
         </Box>
         <FormControlLabel sx={{ mt: 1.5 }} control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
-        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: '#085041' }}>{L.intro} {L.firstNow}</Alert>
+        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)' }}>{L.intro} {L.firstNow}</Alert>
         <Box data-testid='rep-node-check' sx={{ mt: 2, p: 1.25, borderRadius: 1.5, border: 1, borderColor: nodeOk ? '#5DCAA5' : check.data || check.error ? '#EF9F27' : 'divider', bgcolor: nodeOk ? '#E1F5EE' : 'transparent' }}>
           {!check.data && !check.error && <Typography sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1 }}><CircularProgress size={12} />{L.nodeChecking}</Typography>}
           {check.error && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{String(check.error.message || check.error)}</Typography>}
-          {nodeOk && <Typography sx={{ fontSize: 12, color: '#085041', fontWeight: 600 }}>✓ {L.nodeReady} ({node})</Typography>}
+          {nodeOk && <Typography sx={{ fontSize: 12, color: 'var(--mui-palette-success-main)', fontWeight: 600 }}>✓ {L.nodeReady} ({node})</Typography>}
           {check.data && !nodeOk && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <Typography sx={{ fontSize: 12, fontWeight: 600, color: '#854F0B' }}>{L.nodeNotReady} ({node}){check.data.missing?.length ? ` — ${check.data.missing.join(', ')}` : ''}</Typography>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'var(--mui-palette-warning-main)' }}>{L.nodeNotReady} ({node}){check.data.missing?.length ? ` — ${check.data.missing.join(', ')}` : ''}</Typography>
               {autoPrep && <Typography sx={{ fontSize: 12 }} data-testid='rep-autoprep'>{L.autoPrep}</Typography>}
               {check.data.osUnsupported ? <Typography sx={{ fontSize: 12 }}>{L.osOld}</Typography> : check.data.kind === 'vddk' && check.data.vddkSetupAvailable !== false ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -320,7 +320,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
               {prep.error && <Alert severity='error' sx={{ fontSize: 12 }}>{prep.error}</Alert>}
             </Box>
           )}
-          {check.data?.source?.message && <Typography sx={{ fontSize: 11, mt: 0.75, color: check.data.source.blocked ? 'error.main' : '#854F0B' }}>{check.data.source.message}</Typography>}
+          {check.data?.source?.message && <Typography sx={{ fontSize: 11, mt: 0.75, color: check.data.source.blocked ? 'error.main' : 'var(--mui-palette-warning-main)' }}>{check.data.source.message}</Typography>}
         </Box>
         <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{L.needs}</Typography>
         {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12, whiteSpace: 'pre-line' }}>{error}</Alert>}
@@ -456,7 +456,7 @@ export function ReplicaPanel({ connId, vm }: { connId: string; vm: { mor: string
       {!r || (ended && r.status !== 'completed') ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-            <i className={r?.status === 'failed' ? 'ri-error-warning-line' : 'ri-shield-check-line'} style={{ fontSize: 28, color: r?.status === 'failed' ? '#E24B4A' : REPLICA_GREEN }} />
+            <i className={r?.status === 'failed' ? 'ri-error-warning-line' : 'ri-shield-check-line'} style={{ fontSize: 28, color: r?.status === 'failed' ? 'var(--mui-palette-error-main)' : REPLICA_GREEN }} />
             <Box sx={{ flex: 1, minWidth: 200 }}>
               <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{r ? `${L.st[ph!.key]}${r.currentStep && r.status === 'failed' ? ` (${stepLabel(r.currentStep, ko)} ${ko ? '단계' : 'step'})` : ''}` : L.none}</Typography>
               <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{r?.status === 'failed' ? (ko ? '예비본은 만들어지지 않았습니다. 원인을 고친 뒤 새로 복제하세요.' : 'No standby copy was made. Fix the cause and start a new replica.') : L.noneHint}</Typography>

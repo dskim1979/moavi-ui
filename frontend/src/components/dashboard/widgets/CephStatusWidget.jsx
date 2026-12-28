@@ -72,7 +72,7 @@ function ThroughputTooltip({ active, payload, isDark }) {
 return (
     <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: c.tooltipText }}>
       <div style={{ background: '#14B8A6', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-speed-line' style={{ fontSize: '0.7143rem' }} /> Throughput {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-speed-line' style={{ fontSize: '0.7143rem' }} /> Throughput {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px' }}>
         {payload.map(e => (
@@ -95,7 +95,7 @@ function IopsTooltip({ active, payload, isDark }) {
 return (
     <div style={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 6, overflow: 'hidden', fontSize: '0.7143rem', minWidth: 90, color: c.tooltipText }}>
       <div style={{ background: '#38BDF8', color: '#fff', padding: '2px 8px', fontWeight: 700, fontSize: '0.6429rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-        <i className='ri-flashlight-line' style={{ fontSize: '0.7143rem' }} /> IOPS {time && <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 'auto' }}>{time}</span>}
+        <i className='ri-flashlight-line' style={{ fontSize: '0.7143rem' }} /> IOPS {time && <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)', marginLeft: 'auto' }}>{time}</span>}
       </div>
       <div style={{ padding: '4px 8px' }}>
         {payload.map(e => (
@@ -264,11 +264,11 @@ function CephClusterCard({ cluster, isDark, perfData }) {
         {hasIO && (
           <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-              <i className='ri-arrow-down-line' style={{ fontSize: '0.7143rem', color: '#14B8A6' }} />
+              <i className='ri-arrow-down-line' style={{ fontSize: '0.7143rem', color: 'var(--mui-palette-info-main)' }} />
               {formatBps(cluster.readBps)}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: '0.6429rem', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-              <i className='ri-arrow-up-line' style={{ fontSize: '0.7143rem', color: '#1668E3' }} />
+              <i className='ri-arrow-up-line' style={{ fontSize: '0.7143rem', color: 'var(--mui-palette-primary-main)' }} />
               {formatBps(cluster.writeBps)}
             </span>
           </Box>

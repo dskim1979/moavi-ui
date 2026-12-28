@@ -1360,7 +1360,7 @@ export default function RollingUpdateWizard({
                           />
                           {u.kernel_update && (
                             <Tooltip title={t('updates.rebootRequiredTooltip')}>
-                              <i className="ri-restart-line" style={{ fontSize: 16, color: '#ff9800' }} />
+                              <i className="ri-restart-line" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)' }} />
                             </Tooltip>
                           )}
                         </Box>

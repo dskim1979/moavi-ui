@@ -41,7 +41,7 @@ function ThemeLogoWidget() {
           sx={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }}
         />
       ) : isProxcenterLogo ? (
-        <Box sx={{ display: 'flex', alignItems: 'center', color: isDark ? '#e0e0e0' : '#333' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', color: isDark ? '#e0e0e0' : 'var(--mui-palette-text-primary)' }}>
           <LogoIcon size={52} accentColor={currentTheme.main} />
         </Box>
       ) : (

@@ -107,7 +107,7 @@ export default function MoaviHostKeyConfirm({ nodes, defaultPort = 22 }: { nodes
         return (
           <Box key={id} sx={{ ml: 1, mb: 0.75 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-              <i className={ok ? 'ri-shield-check-line' : 'ri-key-2-line'} style={{ color: ok ? '#22c55e' : '#f59e0b' }} />
+              <i className={ok ? 'ri-shield-check-line' : 'ri-key-2-line'} style={{ color: ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-warning-main)' }} />
               <Typography variant='body2'>{r.node} ({r.host})</Typography>
               <Typography variant='caption' color='text.secondary' sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>
                 {r.keyType} {r.fingerprint}

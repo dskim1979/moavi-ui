@@ -47,7 +47,7 @@ function PbsServerNodeComponent({ data }: NodeProps) {
       <Handle type='target' position={Position.Top} style={{ background: '#666' }} />
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <i className='ri-hard-drive-3-line' style={{ fontSize: 16, color: '#26a269', flexShrink: 0 }} />
+        <i className='ri-hard-drive-3-line' style={{ fontSize: 16, color: 'var(--mui-palette-success-main)', flexShrink: 0 }} />
         <Typography variant='body2' fontWeight={700} noWrap sx={{ flex: 1 }}>
           {d.label}
         </Typography>

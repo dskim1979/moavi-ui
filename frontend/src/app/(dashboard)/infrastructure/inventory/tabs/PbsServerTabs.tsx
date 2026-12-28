@@ -292,8 +292,8 @@ export default function PbsServerTabs({
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#2196f3', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-cpu-line" style={{ fontSize: 13, color: '#2196f3' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#2196f3' }}>CPU</Typography>
+                                      <i className="ri-cpu-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-primary-main)' }}>CPU</Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -338,8 +338,8 @@ export default function PbsServerTabs({
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#f59e0b', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-bar-chart-line" style={{ fontSize: 13, color: '#f59e0b' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#f59e0b' }}><MT>Server Load</MT></Typography>
+                                      <i className="ri-bar-chart-line" style={{ fontSize: 13, color: 'var(--mui-palette-warning-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-warning-main)' }}><MT>Server Load</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -383,8 +383,8 @@ export default function PbsServerTabs({
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#10b981', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-ram-line" style={{ fontSize: 13, color: '#10b981' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981' }}><MT>Memory</MT></Typography>
+                                      <i className="ri-ram-line" style={{ fontSize: 13, color: 'var(--mui-palette-success-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-success-main)' }}><MT>Memory</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -429,8 +429,8 @@ export default function PbsServerTabs({
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#8b5cf6', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-swap-line" style={{ fontSize: 13, color: '#8b5cf6' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#8b5cf6' }}><MT>Swap</MT></Typography>
+                                      <i className="ri-swap-line" style={{ fontSize: 13, color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }}><MT>Swap</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -475,8 +475,8 @@ export default function PbsServerTabs({
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#06b6d4', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-exchange-line" style={{ fontSize: 13, color: '#06b6d4' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#06b6d4' }}><MT>Network</MT></Typography>
+                                      <i className="ri-exchange-line" style={{ fontSize: 13, color: 'var(--mui-palette-info-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-info-main)' }}><MT>Network</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -521,8 +521,8 @@ export default function PbsServerTabs({
                                 return (
                                   <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.15)', fontSize: 11, minWidth: 180 }}>
                                     <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha('#ef4444', 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                      <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: '#ef4444' }} />
-                                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#ef4444' }}><MT>Root Disk</MT></Typography>
+                                      <i className="ri-hard-drive-2-line" style={{ fontSize: 13, color: 'var(--mui-palette-error-main)' }} />
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'var(--mui-palette-error-main)' }}><MT>Root Disk</MT></Typography>
                                       <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary' }}>{new Date(Number(label) * 1000).toLocaleTimeString()}</Typography>
                                     </Box>
                                     <Box sx={{ px: 1.5, py: 0.75 }}>

@@ -29,7 +29,7 @@ export function FieldDiff({ field }: Readonly<{ field: { field?: string; oldValu
     <Box sx={{ py: 0.5 }}>
       <Typography
         variant='caption'
-        sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 600, opacity: 0.8, display: 'block', mb: 0.25 }}
+        sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 600, color: 'var(--mui-palette-text-secondary)', display: 'block', mb: 0.25 }}
       >
         {field.field}
       </Typography>
@@ -38,7 +38,7 @@ export function FieldDiff({ field }: Readonly<{ field: { field?: string; oldValu
           <Box sx={{
             px: 1, py: 0.25, borderRadius: 0.5,
             bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(244,67,54,0.15)' : 'rgba(244,67,54,0.1)',
-            color: theme => theme.palette.mode === 'dark' ? '#ef9a9a' : '#c62828',
+            color: theme => theme.palette.mode === 'dark' ? 'color-mix(in srgb, #ef9a9a 55%, var(--mui-palette-text-primary))' : 'var(--mui-palette-error-main)',
             fontFamily: 'JetBrains Mono, monospace', fontSize: '0.7rem',
             textDecoration: 'line-through', wordBreak: 'break-all', whiteSpace: 'pre-wrap'
           }}>
@@ -49,7 +49,7 @@ export function FieldDiff({ field }: Readonly<{ field: { field?: string; oldValu
           <Box sx={{
             px: 1, py: 0.25, borderRadius: 0.5,
             bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(76,175,80,0.15)' : 'rgba(76,175,80,0.1)',
-            color: theme => theme.palette.mode === 'dark' ? '#a5d6a7' : '#2e7d32',
+            color: theme => theme.palette.mode === 'dark' ? '#a5d6a7' : 'var(--mui-palette-success-main)',
             fontFamily: 'JetBrains Mono, monospace', fontSize: '0.7rem',
             wordBreak: 'break-all', whiteSpace: 'pre-wrap'
           }}>

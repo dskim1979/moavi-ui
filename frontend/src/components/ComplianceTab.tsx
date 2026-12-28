@@ -378,7 +378,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                                 </Box>
                               )}
                               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
-                                <i className="ri-information-line" style={{ fontSize: 16, color: '#6366f1', marginTop: 2, flexShrink: 0 }} />
+                                <i className="ri-information-line" style={{ fontSize: 16, color: 'color-mix(in srgb, #6366f1 85%, var(--mui-palette-text-primary))', marginTop: 2, flexShrink: 0 }} />
                                 <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
                                   {check.details || '—'}
                                 </Typography>
@@ -388,7 +388,7 @@ export default function ComplianceTab({ connectionId, node }: ComplianceTabProps
                                 <>
                                   <Divider sx={{ my: 1.5 }} />
                                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                                    <i className="ri-lightbulb-line" style={{ fontSize: 16, color: '#f59e0b', marginTop: 2, flexShrink: 0 }} />
+                                    <i className="ri-lightbulb-line" style={{ fontSize: 16, color: 'var(--mui-palette-warning-main)', marginTop: 2, flexShrink: 0 }} />
                                     <Box>
                                       <Typography variant="caption" fontWeight={600} color="text.secondary" sx={{ display: 'block', mb: 0.25 }}>
                                         {t('compliance.recommendation')}

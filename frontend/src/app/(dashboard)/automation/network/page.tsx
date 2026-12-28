@@ -335,7 +335,7 @@ export default function NetworkAutomationPage() {
               <i className="ri-more-2-line" style={{ opacity: 0.6 }} />
               <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>{NT.moreTitle}</Box>
               <i className="ri-arrow-right-s-line" style={{ opacity: 0.5 }} />
-              <i className={moreShown.icon} style={{ color: '#1668E3' }} />
+              <i className={moreShown.icon} style={{ color: 'var(--mui-palette-primary-main)' }} />
               <Box component="span" sx={{ fontSize: 14, fontWeight: 600 }}>{moreShown.label}</Box>
               <Button size="small" onClick={() => onShellChange(TAB.dashboard)} startIcon={<i className="ri-close-line" />} sx={{ ml: 'auto', textTransform: 'none' }}>{NT.close}</Button>
             </Box>

@@ -378,7 +378,7 @@ export default function AffinityRulesManager({
         <CardContent>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 2, flexWrap: 'wrap' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha('#1668E3', 0.12), color: '#1668E3' }}>
+              <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha('#1668E3', 0.12), color: 'var(--mui-palette-primary-main)' }}>
                 <LocalOfferIcon />
               </Box>
               <Box>
@@ -813,7 +813,7 @@ export default function AffinityRulesManager({
                     {Array.from(new Set(analysis.currentPlacement.map(v => v.node))).map(node => (
                       <Box key={node} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
                         <Box sx={{ px: 1.25, py: 0.5, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                          <i className="ri-server-line" style={{ fontSize: 13, color: '#1668E3' }} />
+                          <i className="ri-server-line" style={{ fontSize: 13, color: 'var(--mui-palette-primary-main)' }} />
                           <Typography sx={{ fontSize: '0.76rem', fontWeight: 600 }} noWrap>{node}</Typography>
                         </Box>
                         <Box sx={{ p: 0.75, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>

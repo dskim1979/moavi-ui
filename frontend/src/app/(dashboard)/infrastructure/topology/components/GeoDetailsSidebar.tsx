@@ -70,8 +70,8 @@ function SparkTooltip({ active, payload }: any) {
       py: 0.5,
       fontSize: '0.65rem',
     }}>
-      <Box sx={{ color: '#e57000', fontWeight: 600 }}>CPU: {payload[0]?.value ?? 0}%</Box>
-      {payload[1] && <Box sx={{ color: '#b35500', fontWeight: 600 }}>RAM: {payload[1]?.value ?? 0}%</Box>}
+      <Box sx={{ color: 'var(--mui-palette-warning-main)', fontWeight: 600 }}>CPU: {payload[0]?.value ?? 0}%</Box>
+      {payload[1] && <Box sx={{ color: 'var(--mui-palette-warning-main)', fontWeight: 600 }}>RAM: {payload[1]?.value ?? 0}%</Box>}
     </Box>
   )
 }
@@ -430,7 +430,7 @@ export default function GeoDetailsSidebar({ cluster, onClose }: GeoDetailsSideba
                     }} />
                     <i
                       className={vm.type === 'lxc' ? 'ri-instance-line' : 'ri-computer-line'}
-                      style={{ fontSize: 14, color: '#8b5cf6', flexShrink: 0 }}
+                      style={{ fontSize: 14, color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))', flexShrink: 0 }}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant='caption' fontWeight={600} noWrap>

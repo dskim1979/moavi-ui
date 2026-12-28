@@ -155,14 +155,14 @@ function StatusDot({ status }: { status: string }) {
 
 function Util({ m, note, L }: { m: Metrics; note: string | null; L: Txt }) {
   if (m?.util === null || m?.util === undefined) {
-    return <Tooltip title={note || ''}><Typography noWrap variant='caption' sx={{ opacity: 0.55 }}>{note || '—'}</Typography></Tooltip>
+    return <Tooltip title={note || ''}><Typography noWrap variant='caption' sx={{ color: 'var(--mui-palette-text-secondary)' }}>{note || '—'}</Typography></Tooltip>
   }
   const mem = m.memTotalMiB ? Math.round(((m.memUsedMiB || 0) / m.memTotalMiB) * 100) : null
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 140 }}>
       <LinearProgress variant='determinate' value={Math.min(100, m.util)} sx={{ flex: 1, height: 6, borderRadius: 3, '& .MuiLinearProgress-bar': { bgcolor: utilColor(m.util) } }} />
       <Typography variant='caption' sx={{ fontFamily: 'monospace', minWidth: 34, textAlign: 'right' }}>{m.util}%</Typography>
-      {mem !== null && <Typography variant='caption' sx={{ opacity: 0.6 }}>{L.memory} {mem}%</Typography>}
+      {mem !== null && <Typography variant='caption' sx={{ color: 'var(--mui-palette-text-secondary)' }}>{L.memory} {mem}%</Typography>}
     </Box>
   )
 }
@@ -308,7 +308,7 @@ function MoaviGpuContent() {
                     </TableCell>
                     <TableCell>
                       <Typography variant='body2'>{g.cluster} / {g.node}</Typography>
-                      <Typography variant='caption' sx={{ opacity: 0.6, fontFamily: 'monospace' }}>
+                      <Typography variant='caption' sx={{ color: 'var(--mui-palette-text-secondary)', fontFamily: 'monospace' }}>
                         {g.pciId.replace(/^0000:/, '')}{g.iommuGroup !== null ? ` · IOMMU ${g.iommuGroup}` : ''}
                       </Typography>
                     </TableCell>
@@ -318,7 +318,7 @@ function MoaviGpuContent() {
                       {!g.mode && <Chip size='small' variant='outlined' label={L.unassigned} />}
                     </TableCell>
                     <TableCell>
-                      {vmRows.length === 0 && <Typography variant='caption' sx={{ opacity: 0.5 }}>—</Typography>}
+                      {vmRows.length === 0 && <Typography variant='caption' sx={{ color: 'var(--mui-palette-text-secondary)' }}>—</Typography>}
                       {vmRows.map(({ v, profile }) => (
                         <Box key={`${v.vmid}/${v.slot}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 28 }}>
                           <Typography variant='body2' noWrap><StatusDot status={v.status} />{v.name} <Box component='span' sx={{ opacity: 0.5 }}>({v.vmid})</Box></Typography>
@@ -331,7 +331,7 @@ function MoaviGpuContent() {
                     </TableCell>
                     <TableCell>
                       {vmRows.length === 0
-                        ? <Typography variant='caption' sx={{ opacity: 0.5 }}>—</Typography>
+                        ? <Typography variant='caption' sx={{ color: 'var(--mui-palette-text-secondary)' }}>—</Typography>
                         : vmRows.map(({ v, m, note }) => <Box key={`${v.vmid}/${v.slot}`} sx={{ minHeight: 28, display: 'flex', alignItems: 'center' }}><Util m={m} note={note} L={L} /></Box>)}
                     </TableCell>
                     <TableCell align='right'>
@@ -430,7 +430,7 @@ function AssignDialog({ gpu, L, onClose, onDone, onHostSetup }: { gpu: Gpu; L: T
 
   return (
     <Dialog open onClose={() => !busy && onClose()} maxWidth='sm' fullWidth>
-      <DialogTitle>{L.assignTitle} — {shortModel(gpu.model)} <Typography component='span' variant='body2' sx={{ opacity: 0.6 }}>({gpu.node} · {gpu.pciId.replace(/^0000:/, '')})</Typography></DialogTitle>
+      <DialogTitle>{L.assignTitle} — {shortModel(gpu.model)} <Typography component='span' variant='body2' sx={{ color: 'var(--mui-palette-text-secondary)' }}>({gpu.node} · {gpu.pciId.replace(/^0000:/, '')})</Typography></DialogTitle>
       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {!info && !loadError && <LinearProgress />}
         {loadError && <Alert severity='error'>{loadError}</Alert>}

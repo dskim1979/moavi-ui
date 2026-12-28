@@ -59,7 +59,7 @@ function BackupCoverageWidget() {
       ) : (
         <>
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1 }}>
-            <Typography variant='h4' sx={{ fontWeight: 800, color: count > 0 ? '#D97706' : '#16A34A' }}>{count}</Typography>
+            <Typography variant='h4' sx={{ fontWeight: 800, color: count > 0 ? 'var(--mui-palette-warning-main)' : 'var(--mui-palette-success-main)' }}>{count}</Typography>
             <Typography variant='caption' sx={{ color: 'text.secondary' }}>
               {count > 0 ? t('dashboard.widgetBackupCoverage.uncovered') : t('backups.coverage.allCovered')}
             </Typography>

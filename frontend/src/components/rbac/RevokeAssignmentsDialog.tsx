@@ -28,7 +28,7 @@ export default function RevokeAssignmentsDialog({ open, roleName, revoked, loadi
   return (
     <Dialog open={open} onClose={onCancel} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
-        <i className='ri-error-warning-line' style={{ color: '#f59e0b', alignSelf: 'center' }} />
+        <i className='ri-error-warning-line' style={{ color: 'var(--mui-palette-warning-main)', alignSelf: 'center' }} />
         <span>{t('rbacPage.catalogue.revokeTitle')}</span>
         <Typography component='span' variant='body2' noWrap title={roleName} sx={{ color: 'text.secondary', minWidth: 0 }}>
           · {roleName}

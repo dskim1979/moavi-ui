@@ -194,7 +194,7 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, no
   const renderDone = () => (
     <Box sx={{ py: 2, textAlign: 'center' }}>
       <Avatar sx={{ width: 64, height: 64, bgcolor: alpha(activated ? '#22c55e' : theme.palette.text.disabled, 0.15), mx: 'auto', mb: 2 }}>
-        <i className={activated ? 'ri-check-double-line' : 'ri-shield-cross-line'} style={{ fontSize: 32, color: activated ? '#22c55e' : theme.palette.text.disabled }} />
+        <i className={activated ? 'ri-check-double-line' : 'ri-shield-cross-line'} style={{ fontSize: 32, color: activated ? 'var(--mui-palette-success-main)' : theme.palette.text.disabled }} />
       </Avatar>
       <Typography variant='h6' sx={{ fontWeight: 700, mb: 3 }}>{t('doneTitle')}</Typography>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 3, alignItems: 'center' }}>

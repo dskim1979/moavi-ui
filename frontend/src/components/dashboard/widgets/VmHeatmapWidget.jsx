@@ -289,8 +289,8 @@ return mode === 'cpu' ? vm.cpuPct : vm.ramPct
               <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{stats.total} guests</Typography>
               {mode === 'status' && (
                 <>
-                  <Typography sx={{ fontSize: '0.7143rem', color: '#16A34A', fontWeight: 600 }}>{stats.running} <span style={{ fontWeight: 400, opacity: 0.7 }}>running</span></Typography>
-                  {stats.stopped > 0 && <Typography sx={{ fontSize: '0.7143rem', color: '#94A3B8', fontWeight: 600 }}>{stats.stopped} <span style={{ fontWeight: 400, opacity: 0.7 }}>stopped</span></Typography>}
+                  <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-success-main)', fontWeight: 600 }}>{stats.running} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>running</span></Typography>
+                  {stats.stopped > 0 && <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-text-disabled)', fontWeight: 600 }}>{stats.stopped} <span style={{ fontWeight: 400, color: 'var(--mui-palette-text-secondary)' }}>stopped</span></Typography>}
                 </>
               )}
               {mode !== 'status' && (
@@ -298,7 +298,7 @@ return mode === 'cpu' ? vm.cpuPct : vm.ramPct
                   <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
                     Avg <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{stats.avg}%</span>
                   </Typography>
-                  {stats.hot > 0 && <Typography sx={{ fontSize: '0.7143rem', color: '#DC2626', fontWeight: 600 }}>{stats.hot} hot</Typography>}
+                  {stats.hot > 0 && <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-error-main)', fontWeight: 600 }}>{stats.hot} hot</Typography>}
                 </>
               )}
             </>

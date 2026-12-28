@@ -174,7 +174,7 @@ function NameCell({ rule, index, state, managed, editable, onOpen, lockTitle, ac
           label={direction}
           sx={{
             height: 18, fontSize: 10, fontWeight: 700, flexShrink: 0, '& .MuiChip-icon': { ml: 0.5, mr: -0.5 },
-            ...(direction === 'IN' ? { color: '#1668E3', bgcolor: alpha('#1668E3', 0.12) } : direction === 'OUT' ? { color: '#7F77DD', bgcolor: alpha('#7F77DD', 0.14) } : {}),
+            ...(direction === 'IN' ? { color: 'var(--mui-palette-primary-main)', bgcolor: alpha('#1668E3', 0.12) } : direction === 'OUT' ? { color: 'color-mix(in srgb, #7f77dd 75%, var(--mui-palette-text-primary))', bgcolor: alpha('#7F77DD', 0.14) } : {}),
           }}
         />
         {managed && lockTitle !== null && <Tooltip title={lockTitle ?? t('managedRule')}><i className='ri-lock-line' aria-label={lockTitle ?? t('managedRule')} style={{ fontSize: 14, flexShrink: 0 }} /></Tooltip>}

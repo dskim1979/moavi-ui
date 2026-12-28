@@ -44,7 +44,7 @@ export default function NotificationSlaRow({ settings, onChange, severity }: Rea
         control={<Switch size='small' checked={enabled} onChange={e => onChange({ enable_sla: e.target.checked })} />}
         label={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <i className='ri-heart-pulse-line' style={{ color: '#ec4899' }} aria-hidden='true' />
+            <i className='ri-heart-pulse-line' style={{ color: 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))' }} aria-hidden='true' />
             {t('title')}
             <NotificationCategoryHelp text={`${t('description')} ${t('alertsNote')}`} />
           </Box>

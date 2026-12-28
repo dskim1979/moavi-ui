@@ -787,7 +787,7 @@ function TagGroupDetails({ data }: { data: TagGroupNodeData }) {
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className='ri-price-tag-3-line' style={{ fontSize: 20, color: '#7b1fa2' }} />
+        <i className='ri-price-tag-3-line' style={{ fontSize: 20, color: 'color-mix(in srgb, #7b1fa2 55%, var(--mui-palette-text-primary))' }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.tag === '__none__' ? t('noTag') : data.label}
         </Typography>
@@ -825,7 +825,7 @@ function ProxCenterDetails({ data }: { data: ProxCenterNodeData }) {
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-        <i className='ri-dashboard-3-line' style={{ fontSize: 20, color: '#1668E3' }} />
+        <i className='ri-dashboard-3-line' style={{ fontSize: 20, color: 'var(--mui-palette-primary-main)' }} />
         <Typography variant='subtitle1' fontWeight={700}>
           {data.label}
         </Typography>

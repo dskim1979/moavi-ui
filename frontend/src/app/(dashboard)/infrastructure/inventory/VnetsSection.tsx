@@ -305,18 +305,18 @@ export default function VnetsSection({ connectionIds }: Props) {
                         )}
                       </TableCell>
                       <TableCell sx={{ py: 1, fontSize: 12 }}>
-                        {sn?.gateway ?? <span style={{ opacity: 0.45 }}>—</span>}
+                        {sn?.gateway ?? <span style={{ color: 'var(--mui-palette-text-disabled)' }}>—</span>}
                       </TableCell>
                       <TableCell sx={{ py: 1, fontSize: 12, opacity: 0.85 }}>
                         {sn && sn.dnsServers.length > 0
                           ? sn.dnsServers.join(', ')
-                          : <span style={{ opacity: 0.45 }}>—</span>}
+                          : <span style={{ color: 'var(--mui-palette-text-disabled)' }}>—</span>}
                       </TableCell>
                       <TableCell align="right" sx={{ py: 1 }}>
                         {(() => {
                           const { used, usable } = r.ipamUsage
                           if (usable === 0) {
-                            return <span style={{ opacity: 0.45, fontSize: 12 }}>—</span>
+                            return <span style={{ color: 'var(--mui-palette-text-disabled)', fontSize: 12 }}>—</span>
                           }
                           const pct = Math.min(100, Math.round((used / usable) * 100))
                           const barColor = pct >= 90

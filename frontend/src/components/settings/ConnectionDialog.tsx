@@ -721,11 +721,11 @@ export default function ConnectionDialog({
         {isNutanix ? (
           <><img src="/images/nutanix-logo.svg" alt="" width={20} height={20} /> {isEdit ? 'Edit Nutanix Connection' : 'Add Nutanix Connection'}</>
         ) : isHyperv ? (
-          <><i className="ri-microsoft-line" style={{ color: '#0078d4' }} /> {isEdit ? 'Edit Hyper-V Server' : 'Add Hyper-V Server'}</>
+          <><i className="ri-microsoft-line" style={{ color: 'var(--mui-palette-primary-main)' }} /> {isEdit ? 'Edit Hyper-V Server' : 'Add Hyper-V Server'}</>
         ) : isXcpng ? (
           <><img src="/images/xcpng-logo.svg" alt="" width={20} height={20} /> {isEdit ? t('settings.editXcpngServer') : t('settings.addXcpngServer')}</>
         ) : isVmware ? (
-          <><i className="ri-cloud-line" style={{ color: '#638C1C' }} /> {isEdit ? t('settings.editVmwareServer') : t('settings.addVmwareServer')}</>
+          <><i className="ri-cloud-line" style={{ color: 'var(--mui-palette-success-main)' }} /> {isEdit ? t('settings.editVmwareServer') : t('settings.addVmwareServer')}</>
         ) : isPbs ? (
           <><i className="ri-hard-drive-2-line" /> {isEdit ? t('settings.editPbsServer') : t('settings.addPbsServer')}</>
         ) : (
@@ -1523,7 +1523,7 @@ export default function ConnectionDialog({
                           <Box key={node.node} sx={{ ml: 1 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                               <i className={node.status === 'ok' ? "ri-check-line" : "ri-close-line"}
-                                 style={{ color: node.status === 'ok' ? '#22c55e' : '#ef4444' }} />
+                                 style={{ color: node.status === 'ok' ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)' }} />
                               <Typography variant="body2">
                                 {node.node} ({source ? `${target}, ${source}` : target})
                               </Typography>

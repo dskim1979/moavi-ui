@@ -1350,7 +1350,7 @@ return
                 <Typography
                   variant="caption"
                   fontWeight={700}
-                  sx={{ display: 'block', opacity: 0.5, mb: 1, mt: 0.5, textTransform: 'uppercase', letterSpacing: 0.5, cursor: 'pointer' }}
+                  sx={{ display: 'block', color: 'var(--mui-palette-text-secondary)', mb: 1, mt: 0.5, textTransform: 'uppercase', letterSpacing: 0.5, cursor: 'pointer' }}
                   onClick={() => setNetAdvancedExpanded(v => !v)}
                 >
                   <i className={netAdvancedExpanded ? 'ri-subtract-line' : 'ri-add-line'} style={{ fontSize: 14, verticalAlign: 'middle', marginRight: 4 }} />

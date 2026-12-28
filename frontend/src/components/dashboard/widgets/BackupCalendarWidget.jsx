@@ -65,11 +65,11 @@ function DayTooltip({ day, isDark }) {
         </div>}
         <div style={{ borderTop: `1px solid ${separatorColor}`, paddingTop: 4, marginTop: 2 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#16A34A' }}><MT>Verified</MT></span>
+            <span style={{ color: 'var(--mui-palette-success-main)' }}><MT>Verified</MT></span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.verified}</span>
           </div>
           {day.unverified > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
-            <span style={{ color: '#D97706' }}><MT>Unverified</MT></span>
+            <span style={{ color: 'var(--mui-palette-warning-main)' }}><MT>Unverified</MT></span>
             <span style={{ fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{day.unverified}</span>
           </div>}
         </div>
@@ -221,11 +221,11 @@ return json?.data?.daily || []
               <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
                 <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{stats.total}</span> <MT>backups</MT>
               </Typography>
-              <Typography sx={{ fontSize: '0.7143rem', color: '#16A34A' }}>
+              <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-success-main)' }}>
                 <span style={{ fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{stats.verified}</span> verified
               </Typography>
               {stats.zeroDays > 0 && (
-                <Typography sx={{ fontSize: '0.7143rem', color: '#D97706' }}>{stats.zeroDays}d empty</Typography>
+                <Typography sx={{ fontSize: '0.7143rem', color: 'var(--mui-palette-warning-main)' }}>{stats.zeroDays}d empty</Typography>
               )}
               {stats.totalSize > 0 && (
                 <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>{formatSize(stats.totalSize)}</Typography>

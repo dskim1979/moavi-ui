@@ -326,7 +326,7 @@ function ReplicaTransfer({ r, ko, compact }: { r: Replica; ko: boolean; compact?
     return (
       <Box data-testid={`dr-transfer-${r.id}`} sx={{ minWidth: compact ? 200 : 260 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-          <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#1668E3' }}>{head} {t.pct != null ? `${t.pct}%` : ''}</Typography>
+          <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--mui-palette-primary-main)' }}>{head} {t.pct != null ? `${t.pct}%` : ''}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{fmtRate(t.bps)}</Typography>
         </Box>
         <LinearProgress variant={t.pct != null ? 'determinate' : 'indeterminate'} value={t.pct ?? 0} sx={{ my: 0.4, height: 6, borderRadius: 3 }} />
@@ -1197,7 +1197,7 @@ function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onC
                   <tr key={r.jobId}>
                     <td style={{ border: '1px solid #999', padding: 6 }}>{r.vmName}</td>
                     <td style={{ border: '1px solid #999', padding: 6 }}>{r.vmid ?? '—'}</td>
-                    <td style={{ border: '1px solid #999', padding: 6, color: r.ok ? '#16A34A' : '#DC2626' }}>{r.ok ? L.passed : L.failed}</td>
+                    <td style={{ border: '1px solid #999', padding: 6, color: r.ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)' }}>{r.ok ? L.passed : L.failed}</td>
                     <td style={{ border: '1px solid #999', padding: 6 }}>{r.bootSec != null ? L.sec(r.bootSec) : '—'}</td>
                     <td style={{ border: '1px solid #999', padding: 6 }}>{r.agent == null ? '—' : r.agent ? L.yes : L.no}</td>
                     <td style={{ border: '1px solid #999', padding: 6 }}>{r.note ?? ''}</td>
@@ -1507,7 +1507,7 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
           <Box data-testid='dr-job-logs' sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
             {logs.map((l, i) => (
               <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-                <i className={l.ok ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'} style={{ fontSize: 15, color: l.ok ? '#1D9E75' : '#E24B4A', marginTop: 1 }} aria-hidden='true' />
+                <i className={l.ok ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'} style={{ fontSize: 15, color: l.ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)', marginTop: 1 }} aria-hidden='true' />
                 <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: l.ok ? 'text.primary' : 'error.main', wordBreak: 'break-word' }}>{l.text}</Typography>
                 <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(l.at).toLocaleString()}>{fmtTime(l.at, ko)}</Typography>
               </Box>
@@ -1692,7 +1692,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           <Box>
             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <i className='ri-flask-line' style={{ fontSize: 18, color: '#1D9E75' }} />
+                <i className='ri-flask-line' style={{ fontSize: 18, color: 'var(--mui-palette-success-main)' }} />
                 <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }}>{L.drillCard}</Typography>
               </Box>
               <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>

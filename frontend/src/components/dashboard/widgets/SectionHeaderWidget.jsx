@@ -79,7 +79,7 @@ function SectionHeaderWidget({ config, data, loading, onUpdateSettings }) {
         <Typography
           onDoubleClick={handleStartEdit}
           sx={{
-            fontSize: '0.7857rem', fontWeight: 700, opacity: 0.6,
+            fontSize: '0.7857rem', fontWeight: 700, color: 'var(--mui-palette-text-secondary)',
             textTransform: 'uppercase', letterSpacing: 0.5,
             flexShrink: 0,
           }}
