@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
 
 import MoaviNetSteps, { currentNetStep, type NetStepsInput } from './MoaviNetSteps'
+import { topBlockedPairs } from './netWatch'
+import type { MicrosegSuggestion } from '@/lib/microseg/types'
 
 const base: NetStepsInput = { observing: 0, enforcing: 3, blocked: 0, wouldBlock: 0, pending: false, appliedAt: null, stopped: false }
 
@@ -27,5 +29,18 @@ describe('MoaviNetSteps', () => {
     expect(onOpen).toHaveBeenCalledWith('observation')
     fireEvent.click(screen.getByTestId('moavi-net-step-apply'))
     expect(onOpen).toHaveBeenCalledWith('history')
+  })
+})
+
+// ── 현황 '막히고 있는 통신' 표 묶기 ──
+
+describe('topBlockedPairs', () => {
+  const s = (o: Partial<MicrosegSuggestion>) => ({ id: Math.random().toString(36), status: 'pending', kind: 'blocked', src_ip: '10.0.0.1', src_key: '', src_zone_id: 'web', dst_ip: '10.0.0.2', dst_zone_id: 'db', proto: 'tcp', dport: '3306', hits: 1, last_seen: '2026-12-28T00:00:00Z', ...o } as MicrosegSuggestion)
+  it('출발 · 목적 · 서비스마다 합쳐 많은 순, 처리한 것은 빼기', () => {
+    const got = topBlockedPairs([s({ hits: 3 }), s({ hits: 4, kind: 'would_block' }), s({ dport: '22', hits: 50, kind: 'would_block' }), s({ hits: 999, status: 'dismissed' })])
+    expect(got.map(p => [p.hits, p.blocked])).toEqual([[50, false], [7, true]])
+  })
+  it('영역 밖 출발은 주소로', () => {
+    expect(topBlockedPairs([s({ src_zone_id: '', src_ip: '192.0.2.9' })])[0].src).toBe('192.0.2.9')
   })
 })

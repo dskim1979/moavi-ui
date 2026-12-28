@@ -81,3 +81,24 @@ export function netWatch(suggestions: readonly MicrosegSuggestion[], limits = { 
     byZone,
   }
 }
+
+// ── 현황의 '막히고 있는 통신' 표: (출발 영역 · 도착 영역 · 서비스)마다 묶어 막힌 횟수 많은 순 ──
+export type BlockedPair = { srcZone: string; src: string; dstZone: string; dst: string; service: string; hits: number; blocked: boolean; lastSeen: string }
+
+/** 보류 중인 관찰 흐름(막힘 · 적용하면 막힘)을 묶음. 출발이 영역 밖이면 주소로. */
+export function topBlockedPairs(suggestions: readonly MicrosegSuggestion[], max = 6): BlockedPair[] {
+  const by = new Map<string, BlockedPair>()
+  for (const s of suggestions) {
+    if (s.status !== 'pending') continue
+    const service = pulseService(s.proto, s.dport)
+    const src = s.src_zone_id ? '' : srcOf(s)
+    const dst = s.dst_zone_id ? '' : s.dst_ip
+    const k = `${s.src_zone_id || src}>${s.dst_zone_id || dst}>${service}`
+    const e = by.get(k) ?? { srcZone: s.src_zone_id, src, dstZone: s.dst_zone_id, dst, service, hits: 0, blocked: false, lastSeen: '' }
+    e.hits += s.hits || 0
+    e.blocked ||= s.kind === 'blocked'
+    if ((s.last_seen || '') > e.lastSeen) e.lastSeen = s.last_seen || ''
+    by.set(k, e)
+  }
+  return [...by.values()].sort((a, b) => b.hits - a.hits || a.service.localeCompare(b.service)).slice(0, max)
+}

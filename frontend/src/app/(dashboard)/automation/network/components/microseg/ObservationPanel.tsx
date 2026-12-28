@@ -93,7 +93,7 @@ function FocusBanner({ testId, text, clearText, onClear }: { testId: string; tex
 
 export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
   // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표
-  const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view')
+  const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view2', 'table')
   const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus
   const { canWrite: inboxWrite } = useMicrosegWrite()
   const t = useTranslations('microsegPilot.observation')

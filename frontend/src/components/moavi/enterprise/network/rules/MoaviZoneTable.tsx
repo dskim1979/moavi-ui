@@ -1,0 +1,85 @@
+'use client'
+
+// MOAVI 객체 · 설정 > 영역 — 영역마다 한 줄: 들어오기 · 나가기(범위) · 구성원끼리 막기 · 적용 방식 · 예외 · 허용 흐름 수
+//  읽기만 하는 표. 고치기는 정책 > 허용 흐름에서 (누르면 그 영역으로 감). 정책은 이미 다른 화면이 읽은 것과 같은 열쇠라 한 번만 읽힘
+// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/rules/ 로 복사합니다. 수정은 moavi/overlay 에서.
+
+import { useLocale } from 'next-intl'
+
+import { Alert, Box, Button, Skeleton, Typography } from '@mui/material'
+
+import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
+import { zoneEgress } from '@/lib/microseg/types'
+
+import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
+import { flowTouches } from './MoaviZoneRail'
+
+const TEXT = {
+  ko: {
+    title: '영역', sub: '영역마다 무엇을 막고 있는지 한 줄로 봅니다. 고치려면 영역 이름을 누르세요(정책 › 허용 흐름).',
+    zone: '영역', in: '들어오기', out: '나가기', scope: '나가기 범위', isolate: '구성원끼리', how: '적용 방식', exc: '예외', flows: '허용 흐름',
+    state: { disabled: '꺼짐', off: '꺼짐', observe: '관찰', enforce: '적용' } as Record<string, string>,
+    scopeAll: '내부망 + 인터넷', scopeLocal: '내부망만', isolateOn: '서로 막음', isolateOff: '서로 허용', guest: 'VM 방화벽', vnet: '가상 네트워크',
+    none: '아직 영역이 없습니다. 정책 › 허용 흐름에서 새 영역을 만드세요.', failed: '정책을 읽지 못했습니다.', open: '정책에서 고치기',
+  },
+  en: {
+    title: 'Zones', sub: 'What each zone blocks, one row each. Click a zone name to change it (Policy › Allowed flows).',
+    zone: 'Zone', in: 'Inbound', out: 'Outbound', scope: 'Outbound scope', isolate: 'Members', how: 'Enforced on', exc: 'Exceptions', flows: 'Allowed flows',
+    state: { disabled: 'off', off: 'off', observe: 'observe', enforce: 'enforce' } as Record<string, string>,
+    scopeAll: 'local network + Internet', scopeLocal: 'local network', isolateOn: 'isolated', isolateOff: 'may talk', guest: 'VM firewall', vnet: 'virtual network',
+    none: 'No zone yet. Create one in Policy › Allowed flows.', failed: 'The policy could not be read.', open: 'Change in Policy',
+  },
+}
+
+const stateColor = (v: string) => (v === 'enforce' ? 'success.main' : v === 'observe' ? 'warning.main' : 'text.secondary')
+
+export default function MoaviZoneTable({ connectionId, onOpenZone }: { connectionId: string | null; onOpenZone: (zoneId?: string) => void }) {
+  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const { data, error, loading } = useMicrosegPolicy(connectionId)
+
+  if (loading && !data) return <Skeleton variant='rounded' height={220} />
+  if (error && !data) return <Alert severity='warning'>{L.failed}</Alert>
+  const zones = data?.zones ?? []
+  const flows = data?.flows ?? []
+  const exceptions = data?.exceptions ?? []
+
+  return (
+    <Box data-testid='moavi-zone-table' sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1.75, pb: 1.25 }}>
+        <Box sx={{ flex: 1 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{L.title} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>{zones.length}</Box></Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{L.sub}</Typography>
+        </Box>
+        <Button size='small' variant='outlined' onClick={() => onOpenZone()} sx={{ textTransform: 'none' }}>{L.open}</Button>
+      </Box>
+      {zones.length === 0 ? <Typography sx={{ px: 2, pb: 2, fontSize: 13, color: 'text.secondary' }}>{L.none}</Typography> : (
+        <Box sx={{ overflowX: 'auto' }}>
+          <Box component='table' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, '& th': { textAlign: 'left', fontWeight: 600, color: 'text.secondary', bgcolor: 'action.hover', px: 2, py: 1, whiteSpace: 'nowrap' }, '& td': { px: 2, py: 1, borderTop: 1, borderColor: 'divider', whiteSpace: 'nowrap' } }}>
+            <thead><tr><th>{L.zone}</th><th>{L.in}</th><th>{L.out}</th><th>{L.scope}</th><th>{L.isolate}</th><th>{L.how}</th><th style={{ textAlign: 'right' }}>{L.exc}</th><th style={{ textAlign: 'right' }}>{L.flows}</th></tr></thead>
+            <tbody>
+              {zones.map(z => {
+                const out = zoneEgress(z)
+                return (
+                  <tr key={z.id} data-testid={`moavi-zone-row-${z.id}`}>
+                    <td>
+                      <Box component='button' type='button' onClick={() => onOpenZone(z.id)} sx={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 1, fontWeight: 700, '&:hover': { color: MOAVI_BLUE, textDecoration: 'underline' }, '&:focus-visible': { outline: `2px solid ${MOAVI_BLUE}`, borderRadius: 1 } }}>
+                        <Box component='span' sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: z.color || MOAVI_BLUE }} />{z.name}
+                      </Box>
+                    </td>
+                    <td><Box component='span' sx={{ color: stateColor(z.state), fontWeight: 600 }}>{L.state[z.state] ?? z.state}</Box></td>
+                    <td><Box component='span' sx={{ color: stateColor(out), fontWeight: 600 }}>{L.state[out]}</Box></td>
+                    <td>{out === 'off' ? '—' : z.egress_mode === 'all' ? L.scopeAll : L.scopeLocal}</td>
+                    <td>{z.isolate_members ? L.isolateOn : L.isolateOff}</td>
+                    <td>{z.enforcement === 'vnet' ? L.vnet : L.guest}</td>
+                    <td style={{ textAlign: 'right' }}>{exceptions.filter(e => e.zone_id === z.id).length}</td>
+                    <td style={{ textAlign: 'right' }}>{flows.filter(f => flowTouches(f, z.id)).length}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </Box>
+        </Box>
+      )}
+    </Box>
+  )
+}
