@@ -102,4 +102,27 @@ describe('useAdminReauth', () => {
     expect(patched).toBe(1)
     expect(asks).toEqual([{ password: 'pw' }, { password: 'pw', totpCode: '000000' }, { password: 'pw', totpCode: '123456' }])
   })
+  it('다시 물을 비밀값이 없는 SSO 계정은 창 없이 확인표를 받아 보냄', async () => {
+    const user = userEvent.setup()
+    const bodies: any[] = []
+    server.use(
+      http.get('*/api/v1/moavi/auth/reauth', () => HttpResponse.json({ ask: 'none' })),
+      http.post('*/api/v1/moavi/auth/reauth', () => HttpResponse.json({ ticket: 'T3', expiresIn: 60 })),
+      http.patch('*/api/v1/users/u1', async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json({ data: {} }) }),
+    )
+    const onDone = vi.fn()
+    renderWithProviders(<Harness onDone={onDone} />)
+    await user.click(screen.getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
+    expect(bodies).toEqual([{ enabled: false, reauth: { ticket: 'T3' } }])
+    expect(screen.queryByTestId('admin-reauth')).toBeNull()
+  })
+
+  it('2FA 계정이면 처음부터 코드 칸을 보임', async () => {
+    const user = userEvent.setup()
+    server.use(http.get('*/api/v1/moavi/auth/reauth', () => HttpResponse.json({ ask: 'totp' })))
+    renderWithProviders(<Harness onDone={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'save' }))
+    expect(await screen.findByTestId('admin-reauth-code')).toBeTruthy()
+  })
 })
