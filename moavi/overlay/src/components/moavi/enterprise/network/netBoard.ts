@@ -58,14 +58,17 @@ export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonl
     }
   }
 
-  const slices = (rows: BoardSlice[]) => {
+  // 많은 순, 넘치면 나머지를 '__rest' 한 조각으로 (서비스 종류의 '기타'(other)와 따로 — 같은 이름이 두 번 나오지 않게 합침)
+  const slices = (rows: BoardSlice[], limit: number) => {
     const sorted = rows.filter(r => r.value > 0).sort((a, b) => b.value - a.value)
-    if (sorted.length <= max.slices) return sorted
-    const rest = sorted.slice(max.slices - 1).reduce((n, r) => n + r.value, 0)
-    return [...sorted.slice(0, max.slices - 1), { key: 'other', label: '', value: rest }]
+    if (sorted.length <= limit) return sorted
+    const restRows = sorted.slice(limit - 1)
+    const rest = restRows.reduce((n, r) => n + r.value, 0)
+    return [...sorted.slice(0, limit - 1), { key: '__rest', label: '', value: rest }]
   }
-  const byZone = slices([...zoneHits].map(([id, v]) => { const z = zoneById.get(id); return { key: id, label: z?.name ?? id, value: v, color: z?.color } }))
-  const byCat = slices([...catHits].map(([cat, v]) => ({ key: cat, label: cat, value: v })))
+  const byZone = slices([...zoneHits].map(([id, v]) => { const z = zoneById.get(id); return { key: id, label: z?.name ?? id, value: v, color: z?.color } }), max.slices)
+  // 서비스 종류는 6가지뿐이라 합치지 않음
+  const byCat = slices([...catHits].map(([cat, v]) => ({ key: cat, label: cat, value: v })), 6)
 
   const states = (pick: (z: MicrosegZone) => string): BoardStates => {
     const out = { enforce: 0, observe: 0, off: 0 }

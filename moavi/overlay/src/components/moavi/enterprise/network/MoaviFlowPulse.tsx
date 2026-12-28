@@ -8,7 +8,7 @@
 //  움직임 줄이기(prefers-reduced-motion)를 켰거나 멈춤을 누르면 점이 멈춘 그림
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useLocale } from 'next-intl'
 
@@ -84,7 +84,7 @@ function peerText(L: Text, p: PulsePeer) {
 /** `onOpenObservation`: 막힌 흐름(관찰) 탭을 그 영역으로 엶 — 차단 · 보호 안 됨 흐름을 허용할지 정하는 곳 */
 /** `filters`: 도구 막대의 '흐름' 체크박스 — 끈 종류의 선은 그리지 않음 (합계는 그대로) */
 /** `compact`: 현황의 작은 지도 — 영역 머리만, 옆 목록 · 합계 줄 없이, 높이 고정 (선을 누르면 `onPickLink`) */
-export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, onPickLink, hideSide = false }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; hideSide?: boolean; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
+export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, onPickLink, hideSide = false, headerAction }: { /** 머리줄 오른쪽에 둘 단추 (흐름 지도의 '정책 및 경로 검색') */ headerAction?: ReactNode; input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; hideSide?: boolean; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
@@ -261,6 +261,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                 {L.focusing(zoneName(zoneOnly))} · {L.focusOff}
               </Button>
             )}
+            {headerAction}
             <Typography variant='caption' color='text.secondary' sx={{ display: { xs: 'none', lg: 'block' } }}>{onSelectVm && !compact ? `${L.clickVm} · ` : ''}{L.zones(built.zones.filter(z => !z.unzoned).length)} · {L.lines(lay.routes.length)}</Typography>
             {reduced ? (
               <Typography variant='caption' color='text.secondary' data-testid='pulse-still'>{L.still}</Typography>
