@@ -34,6 +34,7 @@ import ClusterGroupProbe from './components/microseg/ClusterGroupProbe'
 import { entryOf, selectionAfterDissociation, selectorEntries, sharedConnections, visible } from './components/microseg/clusterModel'
 import { ConnectionKindsContext, ConnectionsLabel, useConnectionKinds } from './components/microseg/ConnectionGlyph'
 import { MicrosegWriteContext, useCanManageMicroseg } from './components/microseg/microsegAccess'
+import MoaviZoneTable from '@/components/moavi/enterprise/network/rules/MoaviZoneTable'
 import { connectionOfVm, parseNetworkLink, pickConnection, readStoredConnection, storeConnection, TAB } from './networkLink'
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -46,17 +47,19 @@ import { connectionOfVm, parseNetworkLink, pickConnection, readStoredConnection,
 //  틀의 탭 값: 보통 탭은 원래 번호(TAB), 마이크로세그 하위 탭은 100 + 순서, 흐름 하위 탭은 200 + 순서
 const MS_BASE = 100
 const FLOW_BASE = 200
+/** MOAVI 객체 · 설정 > 영역 (읽기만 하는 영역 표) */
+const ZONES_TAB = 90
 const NET_TEXT = {
   ko: {
     fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`,
-    overview: '현황', zones: '정책', traffic: '통신 기록', firewall: '객체 · 설정',
+    overview: '현황', zones: '정책', traffic: '통신 기록', firewall: '객체 · 설정', zoneTable: '영역',
     summary: '한눈에 보기', anomaly: '이상 트래픽', map: '흐름 지도 (영역)', ruleList: '허용 흐름', decide: '막힌 통신', flowOverview: 'sFlow 양', fwRules: 'Proxmox 방화벽 규칙', vmMap: '흐름 지도 (VM)',
     more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도',
     groups: '보안 그룹', ipsets: 'IP 세트', aliases: '별칭', objects: '객체',
   },
   en: {
     fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`,
-    overview: 'Summary', zones: 'Policy', traffic: 'Traffic log', firewall: 'Objects & settings',
+    overview: 'Summary', zones: 'Policy', traffic: 'Traffic log', firewall: 'Objects & settings', zoneTable: 'Zones',
     summary: 'At a glance', anomaly: 'Anomalies', map: 'Flow map (zones)', ruleList: 'Allowed flows', decide: 'Blocked traffic', flowOverview: 'sFlow volume', fwRules: 'Proxmox firewall rules', vmMap: 'Flow map (VMs)',
     more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map',
     groups: 'Security groups', ipsets: 'IP sets', aliases: 'Aliases', objects: 'Objects',
@@ -247,6 +250,7 @@ export default function NetworkAutomationPage() {
       { value: TAB.logging, label: NT.logs, icon: 'ri-terminal-box-line' },
     ] },
     { key: 'firewall', label: NT.firewall, icon: 'ri-settings-3-line', tabs: [
+      { value: ZONES_TAB, label: NT.zoneTable, icon: 'ri-layout-grid-line' },
       { value: TAB.groups, label: NT.groups, icon: 'ri-shield-check-line' },
       { value: TAB.ipsets, label: NT.ipsets, icon: 'ri-database-2-line' },
       { value: TAB.aliases, label: NT.aliases, icon: 'ri-price-tag-3-line' },
@@ -402,6 +406,11 @@ export default function NetworkAutomationPage() {
           {/* Tab: Aliases */}
           {activeTab === TAB.aliases && (
             <ObjectsTab {...objectsProps} view="aliases" />
+          )}
+
+          {/* MOAVI: 객체 · 설정 > 영역 — 영역마다 무엇을 막는지 한 줄 (고치기는 정책에서) */}
+          {activeTab === ZONES_TAB && (
+            <MoaviZoneTable connectionId={enterpriseConnection} onOpenZone={() => onShellChange(msValue('policy'))} />
           )}
 
           {/* Tab: IP Sets */}

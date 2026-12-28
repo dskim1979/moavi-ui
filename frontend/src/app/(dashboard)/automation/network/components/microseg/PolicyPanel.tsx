@@ -23,6 +23,7 @@ import type { ZoneFormValues } from './zoneForm'
 import ZoneList from './ZoneList'
 import MoaviPolicyCards from '@/components/moavi/enterprise/network/rules/MoaviPolicyCards'
 import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import MoaviZoneRail, { ALL_ZONES, flowTouches } from '@/components/moavi/enterprise/network/rules/MoaviZoneRail'
 import { zoneMembers } from './zoneModel'
 import { ZoneStateConfirm, useEgressChange, useFlowEditor } from './ZonePanelActions'
 import { useZoneUncovered } from './useZoneUncovered'
@@ -66,6 +67,8 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   // Every state change goes through a dialog: it is applied at once, with the whole draft (UA30).
   const [changing, setChanging] = useState<{ zone: MicrosegZone; state: ZoneState } | null>(null)
   const [assigning, setAssigning] = useState<MicrosegZone | null>(null)
+  // MOAVI 표 보기: 왼쪽에서 고른 영역 (처음엔 첫 영역 — 영역과 그 VM 이 바로 보이게)
+  const [railPick, setRailPick] = useState<string | null>(null)
   const removal = useDialogAction()
   const edits = useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onOpenPlan, clusterName })
   const flowEditor = useFlowEditor(edits)
@@ -73,7 +76,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   const { diff, count: pendingCount } = usePendingChanges(connectionId, policy)
   // MOAVI: 그림 보기(규칙 카드) / 표 보기 — 페이지 틀 안에서만, 기본 그림
   // MOAVI: 기본은 표(영역 목록 + 허용 흐름 표) — 상용 방화벽 정책 화면처럼
-  const [view, setView] = useMoaviView('microseg.policy.view', 'table')
+  const [view, setView] = useMoaviView('microseg.policy.view2', 'table')
   const ko = useLocale() !== 'en'
   const cards = !!moaviView && view === 'cards'
   const { canWrite } = useMicrosegWrite()
@@ -153,10 +156,16 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
           onOpenPlan={onOpenPlan}
         />
       )}
-      {!cards && <>
-      <ZoneList
+      {!cards && (() => {
+      // MOAVI: 왼쪽 영역 목록 · 오른쪽 고른 영역(VM · 상태)과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로
+      const rail = !!moaviView && policy.zones.length > 0
+      const picked = !rail ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
+      const shownZones = picked === ALL_ZONES ? (rail ? [] : policy.zones) : policy.zones.filter(z => z.id === picked)
+      const shownFlows = picked === ALL_ZONES ? policy.flows : policy.flows.filter(f => flowTouches(f, picked))
+      const right = <>
+      {(!rail || shownZones.length > 0) && <ZoneList
         connectionId={connectionId}
-        zones={policy.zones}
+        zones={shownZones}
         flows={policy.flows}
         tagPrefix={policy.policy.tag_prefix}
         guests={guests}
@@ -179,9 +188,9 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         onAssign={setAssigning}
         onRemoveMember={(ref, cluster) => edits.changeMember(ref, '', cluster)}
         removeBusy={edits.memberBusy}
-      />
+      />}
       <FlowTable
-        flows={policy.flows}
+        flows={shownFlows}
         zones={policy.zones}
         diff={diff}
         uncovered={uncovered.byZone}
@@ -190,7 +199,22 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         onEdit={flowEditor.edit}
         onDelete={flowEditor.remove}
       />
-      </>}
+      </>
+      if (!rail) return right
+      return (
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '300px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
+          <MoaviZoneRail
+            zones={policy.zones}
+            flows={policy.flows}
+            selected={picked}
+            membersOf={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).length : null)}
+            onSelect={setRailPick}
+            onAdd={canWrite ? () => setZoneDialog({ item: null }) : undefined}
+          />
+          <Box sx={{ minWidth: 0 }}>{right}</Box>
+        </Box>
+      )
+      })()}
 
       {zoneDialog && <ZoneDialog zone={zoneDialog.item} connectionId={connectionId} readyAfterHours={edits.readyAfterHours} onSave={saveZone(zoneDialog.item)} flows={edits.flows} policy={edits.policy} clusterName={clusterName} onClose={() => setZoneDialog(null)} gate={zoneGateOf(edits, () => setZoneDialog(null))} />}
       {flowEditor.dialogs}
