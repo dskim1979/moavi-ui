@@ -64,6 +64,7 @@ import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enter
 import MoaviAlertRuleCards from '@/components/moavi/enterprise/alerts/MoaviAlertRuleCards'
 import { ruleHits } from '@/components/moavi/enterprise/alerts/alertsModel'
 import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import MoaviAlertFeatureHelp, { alertFeatureText } from '@/components/moavi/alerts/MoaviAlertFeatureHelp' // MOAVI: 기능 설명 (TTA-26-03298 3차 결함 10)
 import { AlertMessageCell, IncidentButtons, IncidentCell, summarizeDeletes } from './AlertIncidentParts'
 import IncidentsTab from './IncidentsTab'
 import { useAlertIncidents } from './useAlertIncidents'
@@ -954,9 +955,11 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 </Button>
               )}
               {canManageAlerts && moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
+                <Tooltip title={alertFeatureText(moaviLocale === 'en').restore}>
                 <Button size="small" variant="text" data-testid="hv-restore" onClick={() => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))}>
                   <i className="ri-arrow-go-back-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? `Restore removed hypervisor alarms (${moaviVmwDeleted.length})` : `지운 하이퍼바이저 경보 되돌리기 (${moaviVmwDeleted.length})`}
                 </Button>
+                </Tooltip>
               )}
               {canManageAlerts && selectedAlertIds.length > 0 && (
                 <Stack direction="row" spacing={1}>
@@ -976,6 +979,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                   </Button>
                 </Stack>
               )}
+              <MoaviAlertFeatureHelp showIncidents={incidentsEnabled} showRestore={canManageAlerts} />
               <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={alertView} onChange={setAlertView} /></Box>
             </Stack>
             <Box sx={{ flex: 1, minHeight: 0 }}>
@@ -1043,6 +1047,10 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
             >
               <Typography variant="caption" sx={{ px: 2, py: 0.5, color: 'text.secondary', display: 'block' }}>
                 {t('alerts.muteDuration')}
+              </Typography>
+              {/* MOAVI: 잠시 끄기가 무엇을 하는지 (TTA-26-03298 3차 결함 10) */}
+              <Typography variant="caption" data-testid="mute-help" sx={{ px: 2, pb: 0.75, color: 'text.secondary', display: 'block', maxWidth: 280, lineHeight: 1.45 }}>
+                {alertFeatureText(moaviLocale === 'en').muteMenu}
               </Typography>
               {MUTE_DURATIONS.map(({ key, labelKey }) => (
                 <MenuItem key={key} onClick={() => handleMuteSelect(key)} dense>

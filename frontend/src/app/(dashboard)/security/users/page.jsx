@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useSession } from 'next-auth/react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert,
@@ -53,6 +53,7 @@ import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
 import { assignmentOrigin, summarizeUserRoles } from '@/lib/rbac/userRoleSummary'
 import { isValidUserEmail, userWriteErrorText } from './userErrors'
 import { useAdminReauth } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인 (TTA-26-03298 3차 결함 6)
+import { InviteUsersDialog, SendEmailLinkDialog, useMailReady } from '@/components/moavi/security/UserEmailLinkDialogs' // MOAVI: 초대 · 재설정 링크 (3차 결함 2 · 11)
 
 /* --------------------------------
    Helpers
@@ -1567,6 +1568,12 @@ return () => setPageInfo('', '', '')
     setUserDialogOpen(true)
   }
 
+  // MOAVI: 사용자 초대 · 초대 다시 보내기 · 비밀번호 재설정 링크 (TTA-26-03298 3차 결함 2 · 11)
+  const mailReady = useMailReady(isAdmin !== false)
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [linkTarget, setLinkTarget] = useState(null) // { user, kind }
+  const ko = useLocale() !== 'en'
+
   const [disable2FADialogOpen, setDisable2FADialogOpen] = useState(false)
   const [userToDisable2FA, setUserToDisable2FA] = useState(null)
 
@@ -1761,15 +1768,29 @@ return () => setPageInfo('', '', '')
       {
         field: 'enabled',
         headerName: t('common.status'),
-        width: 100,
-        renderCell: params => (
-          <Chip
-            size='small'
-            label={params.row.enabled ? t('common.active') : t('common.inactive')}
-            color={params.row.enabled ? 'success' : 'default'}
-            variant='outlined'
-          />
-        ),
+        width: 130,
+        renderCell: params => {
+          // MOAVI: 초대 메일을 받고 아직 비밀번호를 정하지 않은 사용자
+          const invited = params.row.auth_provider === 'credentials' && params.row.password_set === false
+          if (invited && params.row.enabled) {
+            const live = !!params.row.invite_expires_at
+            return (
+              <Tooltip title={live ? (ko ? `초대 링크 ${new Date(params.row.invite_expires_at).toLocaleString()} 까지` : `Invitation link until ${new Date(params.row.invite_expires_at).toLocaleString()}`) : (ko ? '초대 링크 기간이 지났습니다 — 다시 보내기' : 'The invitation link expired — resend it')}>
+                <Chip size='small' variant='outlined' color={live ? 'info' : 'warning'} data-testid='user-invite-status'
+                  icon={<i className='ri-mail-line' style={{ fontSize: 14 }} />}
+                  label={live ? (ko ? '초대됨 · 수락 대기' : 'Invited') : (ko ? '초대 만료' : 'Invite expired')} />
+              </Tooltip>
+            )
+          }
+          return (
+            <Chip
+              size='small'
+              label={params.row.enabled ? t('common.active') : t('common.inactive')}
+              color={params.row.enabled ? 'success' : 'default'}
+              variant='outlined'
+            />
+          )
+        },
       },
       {
         field: 'last_login_at',
@@ -1808,7 +1829,7 @@ return () => setPageInfo('', '', '')
       {
         field: 'actions',
         headerName: t('common.actions'),
-        width: 120,
+        width: 150,
         sortable: false,
         renderCell: params => (
           <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -1817,6 +1838,22 @@ return () => setPageInfo('', '', '')
                 <i className='ri-edit-line' />
               </IconButton>
             </Tooltip>
+            {/* MOAVI: 초대 다시 보내기 (수락 전) · 비밀번호 재설정 링크 보내기 (로컬 비밀번호 계정, 본인 제외) */}
+            {params.row.auth_provider === 'credentials' && params.row.enabled && params.row.id !== session?.user?.id && (
+              params.row.password_set === false ? (
+                <Tooltip title={ko ? '초대 다시 보내기' : 'Resend invitation'}>
+                  <IconButton size='small' color='info' data-testid='user-resend-invite' onClick={() => setLinkTarget({ user: params.row, kind: 'invite' })}>
+                    <i className='ri-mail-send-line' />
+                  </IconButton>
+                </Tooltip>
+              ) : (
+                <Tooltip title={ko ? '비밀번호 재설정 링크 보내기' : 'Send password reset link'}>
+                  <IconButton size='small' data-testid='user-send-reset-link' onClick={() => setLinkTarget({ user: params.row, kind: 'reset' })}>
+                    <i className='ri-lock-password-line' />
+                  </IconButton>
+                </Tooltip>
+              )
+            )}
             {/* Disable 2FA: only visible when the row has 2FA enabled and is not the current session user */}
             {params.row.totp_enabled && params.row.id !== session?.user?.id && (
               <Tooltip title={t('twoFactor.adminDisableMenu')}>
@@ -1869,7 +1906,7 @@ return () => setPageInfo('', '', '')
         ),
       },
     ],
-    [t, showRbac, showTenants, session?.user?.id, handleDisable2FA, handleRequire2FA, handleClearRequire2FA]
+    [t, ko, showRbac, showTenants, session?.user?.id, handleDisable2FA, handleRequire2FA, handleClearRequire2FA]
   )
 
   return (
@@ -1889,14 +1926,25 @@ return () => setPageInfo('', '', '')
                 <Typography variant='body2' sx={{ color: 'text.secondary' }}>
                   {users.length} {t('navigation.users').toLowerCase()}
                 </Typography>
-                <Button
-                  variant='contained'
-                  size='small'
-                  startIcon={<i className='ri-add-line' />}
-                  onClick={handleAdd}
-                >
-                  {t('common.add')}
-                </Button>
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                  {/* MOAVI: 사용자 초대 — 메일 발송(설정 > 알림 > 메일)이 준비되지 않았으면 막고 까닭을 보임 */}
+                  <Tooltip title={!mailReady.loading && !mailReady.ready ? (mailReady.message || (ko ? '메일 발송이 설정되지 않았습니다' : 'Email is not set up')) : ''}>
+                    <span>
+                      <Button variant='outlined' size='small' data-testid='users-invite' startIcon={<i className='ri-mail-send-line' />}
+                        disabled={mailReady.loading || !mailReady.ready} onClick={() => setInviteOpen(true)}>
+                        {ko ? '초대' : 'Invite'}
+                      </Button>
+                    </span>
+                  </Tooltip>
+                  <Button
+                    variant='contained'
+                    size='small'
+                    startIcon={<i className='ri-add-line' />}
+                    onClick={handleAdd}
+                  >
+                    {t('common.add')}
+                  </Button>
+                </Box>
               </Box>
 
               {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
@@ -1955,6 +2003,9 @@ return () => setPageInfo('', '', '')
         enableTenantMgmt={enableTenantMgmt}
         tenantsList={tenantsList}
       />
+
+      <InviteUsersDialog open={inviteOpen} onClose={() => setInviteOpen(false)} onDone={revalidateAll} mail={mailReady} />
+      <SendEmailLinkDialog open={!!linkTarget} onClose={() => { setLinkTarget(null); revalidateAll() }} user={linkTarget?.user ?? null} kind={linkTarget?.kind ?? 'reset'} mail={mailReady} />
 
       <DeleteDialog
         open={deleteDialogOpen}

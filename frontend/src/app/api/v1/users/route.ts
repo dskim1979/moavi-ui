@@ -127,6 +127,10 @@ async function handleGet() {
     const sessionCountByUser = new Map<string, number>(
       sessionCounts.map(row => [row.userId, row._count]),
     )
+    // MOAVI: 초대 메일을 받고 아직 비밀번호를 정하지 않은 사용자 (TTA-26-03298 3차 결함 2)
+    const { pendingInvites } = await import("@/lib/moavi/auth/emailLinks")
+    const invitePending = await pendingInvites(memberships.filter(m => !m.user.password && m.user.authProvider === "credentials").map(m => m.userId))
+      .catch(() => new Map<string, string>())
 
     const users = memberships.map(m => ({
       id: m.user.id,
@@ -143,6 +147,9 @@ async function handleGet() {
       updated_at: m.user.updatedAt.toISOString(),
       is_super_admin: superAdminIds.has(m.user.id),
       active_session_count: sessionCountByUser.get(m.user.id) ?? 0,
+      // MOAVI: 초대 수락 대기 (만료 시각) · 비밀번호를 아직 정하지 않은 로컬 계정 (초대가 지났으면 다시 보내기)
+      invite_expires_at: invitePending.get(m.user.id) ?? null,
+      password_set: !!m.user.password,
       tenants: (tenantsByUser.get(m.user.id) ?? []).sort((a, b) => {
         if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1
         return a.name.localeCompare(b.name)
