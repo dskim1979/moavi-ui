@@ -1586,6 +1586,8 @@ function drDemo(url: URL, en: boolean): any {
 export function moaviDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
   const edition = editionResponse(req, path, method)
   if (edition) return edition
+  // 관리 작업 본인 확인: 데모는 비밀번호를 확인하지 않고 확인표를 줌 (없으면 창이 계속 '비밀번호가 맞지 않습니다'). 뒤의 저장은 데모 안내로 막힘
+  if (method === 'POST' && path === '/api/v1/moavi/auth/reauth') return json({ ticket: 'demo', expiresIn: 60 })
   if (method === 'POST' && path === '/api/v1/resources/analyze') return resourcesAnalyze(req)
   if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview()
   if (method === 'GET' && path === '/api/v1/resources/forecast-insights') return forecastInsights(req)
