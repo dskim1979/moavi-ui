@@ -185,10 +185,10 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     <Box data-testid='net-board' sx={{
       display: 'grid', gap: 1.25,
       gridTemplateColumns: { xs: '1fr', lg: '1.05fr 1fr 1.15fr' },
-      // 한 화면: 머리(메뉴 · 탭) 빼고 남은 높이를 세 줄로 — 페이지 스크롤이 생기지 않게
-      gridTemplateRows: { lg: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr)' },
+      // 한 화면: 머리(메뉴 · 탭) · 아래 작업 막대 빼고 남은 높이를 세 줄로 — 페이지 스크롤이 생기지 않게 (153 실측: 위 183px, 아래 막대 · 여백 65px)
+      gridTemplateRows: { lg: 'minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.1fr)' },
       gridTemplateAreas: { lg: '"rank dist status" "rank dist zones" "live time anomaly"' },
-      height: { lg: 'calc(100vh - 205px)' }, minHeight: { lg: 600 },
+      height: { lg: 'calc(100vh - 248px)' }, minHeight: { lg: 560 },
     }}>
       {/* 막힌 통신 순위 */}
       <Panel title={L.rank} sub={L.rankSub} testid='board-rank' sx={{ gridArea: { lg: 'rank' } }}>
