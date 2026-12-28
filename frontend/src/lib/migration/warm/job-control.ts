@@ -82,6 +82,8 @@ export function cancelRemovesTarget(jobId: string): boolean { return cancelledJo
 
 /** Cooperative "cutover now" signal for a warm job (called by the cutover route). */
 export function requestWarmCutover(jobId: string) { cutoverRequests.add(jobId) }
+/** MOAVI: 1.6.1 공간이 모자라 시작하지 않은 전환 요청을 거둠 (기록의 신호도 지워 감시가 다시 켜지 않게) */
+export async function withdrawWarmCutover(jobId: string, prisma: any) { cutoverRequests.delete(jobId); await prisma.migrationJob.updateMany({ where: { id: jobId }, data: { cutoverRequestedAt: null } }).catch(() => {}) }
 
 /** Operator asked to power the source off hard, from the awaiting_power_off wait. */
 export function requestWarmForcePowerOff(jobId: string) { forcePowerOffRequests.add(jobId) }

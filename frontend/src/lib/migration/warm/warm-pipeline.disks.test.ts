@@ -355,9 +355,9 @@ describe("runWarmMigration guest conversion at cutover (#1000)", () => {
     vi.mocked(executeSSH).mockImplementation(async (c: string, h: any, command: string, t?: number, opts?: SSHExecOpts) => {
       if (command.startsWith("test -x /usr/bin/virt-v2v-in-place")) { sshCommands.push(command); return { success: true, output: prereqs } }
       if (command.startsWith("nohup bash")) { sshCommands.push(command); return { success: true, output: "777\n" } }
-      if (command.startsWith("cat '/tmp/moavi-convert-") && command.includes("/commit-exit")) return { success: true, output: "ok\n" }
-      if (command.startsWith("cat '/tmp/moavi-convert-") && command.includes("/exit")) return { success: true, output: "0\n" }
-      if (command.startsWith("cat '/tmp/moavi-convert-")) return { success: true, output: v2vLog(drivers) }
+      if (command.startsWith("cat '/var/tmp/moavi-convert-") && command.includes("/commit-exit")) return { success: true, output: "ok\n" }
+      if (command.startsWith("cat '/var/tmp/moavi-convert-") && command.includes("/exit")) return { success: true, output: "0\n" }
+      if (command.startsWith("cat '/var/tmp/moavi-convert-")) return { success: true, output: v2vLog(drivers) }
       return sshRouter(c, h, command, t, opts)
     })
   }
@@ -377,7 +377,7 @@ describe("runWarmMigration guest conversion at cutover (#1000)", () => {
     expect(netpin).toContain("NICS='00:50:56:00:00:09 ens192'")
     // overlays on the three copied volumes, committed once the drivers are in
     const commit = sshCommands.find(c => c.startsWith("nohup bash") && c.includes("qemu-img commit"))!
-    expect(commit).toContain("/tmp/moavi-convert-warm-conv-1")
+    expect(commit).toContain("/var/tmp/moavi-convert-warm-conv-1")
     expect(commit.match(/qemu-img commit -q "\$D\/disk\d\.qcow2"/g)).toHaveLength(3)
     expect(messages().some(m => /^Guest converted in \d+s \(Rocky Linux 9\.8 \(Blue Onyx\)\)/.test(m))).toBe(true)
     expect(attach()).toMatchObject({ diskSlots: ["scsi0", "scsi1", "scsi2"], bootDiskSlot: "scsi0", nets: { net0: "virtio,bridge=vmbr0,macaddr=00:50:56:00:00:09" } })

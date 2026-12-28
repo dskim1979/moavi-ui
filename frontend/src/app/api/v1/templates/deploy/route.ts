@@ -27,7 +27,7 @@ import { resolveVdcForTenant, checkAndReserveVdcQuota } from "@/lib/vdc/quota"
 import { validateCpuAgainstPolicy, isPolicyRestrictive, resolveAllowedCpuModels, pickPolicyDefaultModel, parseCpuProperty } from "@/lib/vdc/computePolicy"
 import { getAllowedNetworksForTenant, validateNetAgainstScope, resolveSubnetForBridge } from "@/lib/vdc/vnets"
 import { generatePveMacAddress } from "@/lib/vdc/sdn"
-import { allocateIp, allocateIpTracked, releaseIp, IpamExhaustedError } from "@/lib/vdc/ipam"
+import { allocateIp, allocateIpTracked, releaseIp, IpamExhaustedError, IpamHintUnavailableError } from "@/lib/vdc/ipam" // MOAVI: 1.6.1 고정 IP 예약
 import { scanUsedIpsForSubnet, scannedToIntSet } from "@/lib/vdc/ipamScan"
 import { parseCidr } from "@/lib/vdc/network"
 import { waitForTask } from "@/lib/proxmox/tasks"
@@ -590,7 +590,7 @@ async function handlePost(req: Request, ctx?: { principal?: Principal }) {
               filename: urlFilename,
               node: body.node,
               storage: downloadStorage,
-              "verify-certificates": "0",
+              "verify-certificates": "1", // MOAVI: 1.6.1 이미지 서버 인증서 확인
             })
 
             const downloadResult = await downloadToStorage(conn, body.node, downloadStorage, downloadParams)
@@ -628,6 +628,11 @@ async function handlePost(req: Request, ctx?: { principal?: Principal }) {
 
         const subnet = await resolveSubnetForBridge(body.connectionId, hw.networkBridge)
         if (subnet) {
+          // MOAVI: 1.6.1 cloud-init 으로 준 고정 IP 가 손님이 실제로 쓰는 주소 — 첫 빈 주소가 아니라 그것을 예약
+          const callerIpconfig0 = (body.cloudInit?.ipconfig0 || '').trim()
+          const callerStaticIp = callerIpconfig0 && callerIpconfig0 !== 'ip=dhcp'
+            ? (await import("@/lib/vdc/ipamScan")).parseIpconfigLine(callerIpconfig0).ip
+            : null
           const mac = generatePveMacAddress()
           // Pin the MAC into the model token so PVE doesn't roll its own
           // and our IPAM record stays in sync across rebuilds.
@@ -658,6 +663,7 @@ async function handlePost(req: Request, ctx?: { principal?: Principal }) {
               vmid: body.vmid,
               hostname: body.vmName || `vm-${body.vmid}`,
               externalIps,
+              ...(callerStaticIp ? { hint: callerStaticIp } : {}), // MOAVI: 1.6.1
             })
             ipamAllocation = { subnetId: subnet.subnetId, ip: allocated.ip }
             const cidrInfo = parseCidr(subnet.cidr)
@@ -668,9 +674,11 @@ async function handlePost(req: Request, ctx?: { principal?: Principal }) {
             ].join(',')
             ipamDns = subnet.dnsServers
           } catch (err: any) {
-            const msg = err instanceof IpamExhaustedError
-              ? `Subnet ${subnet.cidr} is full — no free IP available`
-              : `IPAM allocation failed: ${err?.message ?? String(err)}`
+            let msg = `IPAM allocation failed: ${err?.message ?? String(err)}`
+            if (err instanceof IpamExhaustedError) msg = `Subnet ${subnet.cidr} is full — no free IP available`
+            if (err instanceof IpamHintUnavailableError) { // MOAVI: 1.6.1
+              msg = `IP ${err.hint} passed in cloud-init ipconfig0 cannot be reserved in subnet ${subnet.cidr}: outside the subnet, the gateway, or already in use`
+            }
             // The outer catch persists the original IPAM message in Deployment.error.
             throw new Error(msg)
           }
@@ -913,7 +921,7 @@ async function runIsoDeploy(args: {
         filename: isoFilename,
         node: body.node,
         storage: isoStorage,
-        "verify-certificates": "0",
+        "verify-certificates": "1", // MOAVI: 1.6.1 ISO 서버 인증서 확인
       })
       const downloadResult = await downloadToStorage(conn, body.node, isoStorage, downloadParams)
       if (downloadResult) {

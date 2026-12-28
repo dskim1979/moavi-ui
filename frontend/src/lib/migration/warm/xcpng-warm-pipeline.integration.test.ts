@@ -524,7 +524,7 @@ describe("runXcpngWarmMigration CBT path", () => {
     const netpin = Buffer.from(/([A-Za-z0-9+/=]{20,})\W+\| base64 -d > "\$D\/netpin\.sh"/.exec(launch)![1], "base64").toString()
     expect(netpin).toContain("NICS='aa:bb:cc:dd:ee:01 eth0 enX0\naa:bb:cc:dd:ee:02 eth1 enX1'")
     const commit = sshCommands.find(c => c.startsWith("nohup bash") && c.includes("qemu-img commit"))!
-    expect(commit).toContain(`/tmp/moavi-convert-${jobId}`)
+    expect(commit).toContain(`/var/tmp/moavi-convert-${jobId}`)
     expect(commit).toContain('qemu-img commit -q "$D/disk0.qcow2"')
     expect(hasLog("Guest converted in")).toBe(true)
     expect(hasLog("Guest network: eth0 (aa:bb:cc:dd:ee:01), eth1 (aa:bb:cc:dd:ee:02) keep the name they had on the source")).toBe(true)

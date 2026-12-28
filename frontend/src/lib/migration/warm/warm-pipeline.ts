@@ -822,6 +822,11 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       const latest = await readJobConfig(jobId).catch(() => ({} as Record<string, any>))
       return typeof latest.convertGuest === "boolean" ? latest.convertGuest : config.convertGuest !== false
     }
+    // MOAVI: 1.6.1 원본을 끄기 전 대상 노드 임시 공간 확인 (lib/migration/warm/cutover-space)
+    const cutoverSpace = (await import("./cutover-space")).createCutoverSpaceGate({
+      jobId, connectionId: config.targetConnectionId, nodeIp, wantsConversion,
+      syncIntervalSec: config.syncIntervalSec, sourceConnectionId: config.sourceConnectionId,
+    })
     // A test of the waiting copy (migration-test.ts): the copied volumes, the
     // conversion and the hardware the cutover would use.
     const migrationTest: HoldTest = {
@@ -850,6 +855,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
     }
 
     if (useCbt) {
+      if (!replica && !resume) await cutoverSpace.warnBeforeCopy() // MOAVI: 1.6.1 복사 시작 때 미리 경고
       let throughput: number
       let copyRateBytesPerSec: number
       if (resume) {
@@ -907,6 +913,7 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       let lastPassEndMs: number | undefined
       // MOAVI: 화면 서버가 다시 떠 이어 받은 복제는 다음 예약 시각까지 기다림 (재시작마다 복제가 한 번 더 돌지 않게)
       if (resume && !(await awaitReplicaResume(jobId, config, migrationTest))) { await appendLog(jobId, "Operator requested cutover: proceeding to final delta", "info"); operatorCutover = true }
+      for (;;) { // MOAVI: 1.6.1 전환 전 공간 확인에서 막히면 복제 패스로 돌아감
       while (!operatorCutover) {
         if (isCancelled(jobId)) throw new Error("Migration cancelled")
         if (isCutoverRequested(jobId)) { await appendLog(jobId, "Operator requested cutover — proceeding to final delta", "info"); operatorCutover = true; break }
@@ -973,6 +980,11 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
         }
         pass++
       }
+      // MOAVI: 1.6.1 원본을 끄기 전 마지막 확인 — 모자라면 원본은 켠 채 복제를 이어 감 (복제 보호·DR 은 그대로)
+      if (replica || await cutoverSpace.mayCutOver(operatorCutover ? "operator" : "engine")) break
+      operatorCutover = false
+      pass++
+      }
 
       // MOAVI: 복제의 '장애 시 Proxmox 에서 켜기' — 원본에 손대지 않고 마지막 복제본으로
       if (replica && operatorCutover) {
@@ -1016,6 +1028,10 @@ export async function runWarmMigration(jobId: string, config: WarmMigrationConfi
       // off for the entire transfer (#587 field feedback).
       await updateJob(jobId, "full_copy", { currentStep: "source_shutdown", progress: 10 })
       await appendStep(jobId, "full_copy", "Full copy (checksum, source powered off)")
+      { // MOAVI: 1.6.1 이 경로는 원본을 먼저 끄므로, 노드 공간이 모자라면 여기서 끝냄 (아직 복사 전)
+        const short = replica ? null : await cutoverSpace.shortage()
+        if (short) throw new Error(`${short}. The source VM was not stopped: free up space there and start the migration again, or migrate without the guest conversion`)
+      }
       staticIps = await readWindowsStaticIps()
       await cleanShutdownAndConfirm(jobId, powerOffOps,
         "Checksum fallback: requesting clean guest shutdown of the source BEFORE the copy — the VM stays powered off until the migration completes (CBT unavailable)…", "full_copy")

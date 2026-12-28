@@ -443,7 +443,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
       const convertResult = await executeSSHWithTimeout(
         prisma, config.targetConnectionId, nodeIp,
         `qemu-img convert -f vpc -O raw ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(devicePath)} 2>&1 && echo CONVERT_OK`,
-        14400000
+        (await import("./disk-copy-timeout")).diskCopyTimeoutMs(vmConfig.disks[i].sizeBytes), // MOAVI: 1.6.1 크기에 맞춘 시간 제한 (블록 장치)
       )
       // Clean up VHD regardless of result
       await executeSSH(config.targetConnectionId, nodeIp, `rm -f ${shellEscape(`${tmpFile}.vhd`)}`)
@@ -636,7 +636,7 @@ export async function runXcpngMigrationPipeline(jobId: string, config: Migration
       const convertResult = await executeSSHWithTimeout(
         prisma, config.targetConnectionId, nodeIp,
         `qemu-img convert -f vpc -O ${importFormat} ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(`${tmpFile}.${importFormat}`)} 2>&1 && echo CONVERT_OK`,
-        14400000
+        (await import("./disk-copy-timeout")).diskCopyTimeoutMs(vmConfig.disks[i].sizeBytes), // MOAVI: 1.6.1 크기에 맞춘 시간 제한 (파일)
       )
       if (!convertResult.success || !convertResult.output?.includes("CONVERT_OK")) {
         await executeSSH(config.targetConnectionId, nodeIp, `rm -f ${shellEscape(`${tmpFile}.vhd`)} ${shellEscape(`${tmpFile}.${importFormat}`)}`)

@@ -105,8 +105,11 @@ vi.mock('@/lib/vdc/vnets', async (io) => {
   }
 })
 vi.mock('@/lib/vdc/sdn', () => ({ generatePveMacAddress: () => 'BC:24:11:00:00:01' }))
-vi.mock('@/lib/vdc/ipam', () => ({ allocateIp: vi.fn(), allocateIpTracked: vi.fn(), releaseIp: vi.fn(), IpamExhaustedError: class extends Error {} }))
-vi.mock('@/lib/vdc/ipamScan', () => ({ scanUsedIpsForSubnet: vi.fn(), scannedToIntSet: vi.fn(() => new Set()) }))
+vi.mock('@/lib/vdc/ipam', () => ({ allocateIp: vi.fn(), allocateIpTracked: vi.fn(), releaseIp: vi.fn(), IpamExhaustedError: class extends Error {}, IpamHintUnavailableError: class extends Error { hint = '' } })) // MOAVI: 1.6.1
+vi.mock('@/lib/vdc/ipamScan', async (io) => ({ // MOAVI: 1.6.1 고정 IP 예약은 진짜 parseIpconfigLine
+  parseIpconfigLine: (await io<typeof import('@/lib/vdc/ipamScan')>()).parseIpconfigLine,
+  scanUsedIpsForSubnet: vi.fn(), scannedToIntSet: vi.fn(() => new Set()),
+}))
 vi.mock('@/lib/vdc/network', () => ({ parseCidr: () => null }))
 vi.mock('@/lib/proxmox/tasks', () => ({ waitForTask: vi.fn() }))
 const getVdcScopeMock = vi.fn<(...args: any[]) => Promise<any>>()

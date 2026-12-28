@@ -43,6 +43,8 @@ export const MAX_THROTTLE_ROWS = 10_000
  */
 export async function getLockoutPolicy(): Promise<LockoutPolicy | null> {
   try {
+    const lockoutDefault = await import("@/lib/moavi/auth/lockoutDefault") // MOAVI: 1.6.1 잠금 기본 켜짐 (기존 설치는 한 번만 0 → 5)
+    await lockoutDefault.ensureLockoutDefault()
     const row = await prisma.securityPolicy.findFirst({
       where: { id: "default", tenantId: "default" },
       select: {
@@ -52,10 +54,10 @@ export async function getLockoutPolicy(): Promise<LockoutPolicy | null> {
         loginLockoutDurationMinutes: true,
       },
     })
-    const maxAttempts = Number(row?.loginMaxFailedAttempts) > 0 ? Number(row?.loginMaxFailedAttempts) : 0
+    const maxAttempts = !row ? lockoutDefault.DEFAULT_LOGIN_MAX_FAILED_ATTEMPTS : Number(row?.loginMaxFailedAttempts) > 0 ? Number(row?.loginMaxFailedAttempts) : 0 // MOAVI: 1.6.1 정책 행이 없으면(새 설치) 5회
     const ipMaxAttempts = Number(row?.loginIpMaxFailedAttempts) > 0 ? Number(row?.loginIpMaxFailedAttempts) : 0
     const trustedProxies = Number(row?.loginTrustedProxies) >= 0 ? Number(row?.loginTrustedProxies) : 1
-    const minutes = Number(row?.loginLockoutDurationMinutes)
+    const minutes = !row ? lockoutDefault.DEFAULT_LOGIN_LOCKOUT_MINUTES : Number(row?.loginLockoutDurationMinutes) // MOAVI: 1.6.1 새 설치 15분
     if ((maxAttempts === 0 && ipMaxAttempts === 0) || !(minutes > 0)) return null
     return { maxAttempts, ipMaxAttempts, trustedProxies, durationMs: minutes * 60_000 }
   } catch (e) {
