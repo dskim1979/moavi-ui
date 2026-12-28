@@ -36,7 +36,7 @@ const TEXT = {
     noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다', scan: '스캔 의심', scanNote: (n: number) => `포트 ${n}개를 두드렸습니다. 포트 스캔으로 보입니다.`,
     moreLinks: (n: number) => `선 ${n}개 더 — 막힌 흐름 탭에서 모두 볼 수 있습니다`, moreRules: (n: number) => `VM ${n}대 더`, moreEntries: (n: number) => `외 ${n}개`, plus: (n: number) => `+${n}`,
     pause: '움직임 멈춤', play: '움직임 다시', still: '움직임 줄이기 설정이 켜져 있어 멈춘 그림으로 보여 줍니다',
-    region: '영역 사이 통신 흐름 그림', zoneHint: '누르면 영역 상세', focusZone: '이 영역만 보기', focusOff: '모든 영역 보기', focusing: (n: string) => `${n} 영역만 보는 중`,
+    region: '영역 사이 통신 흐름 그림', zoneHint: '누르면 영역 상세', vmHint: '누르면 이 VM 의 규칙·주소 설정', clickVm: 'VM 을 누르면 그 VM 의 규칙·주소 설정이 열립니다', focusZone: '이 영역만 보기', focusOff: '모든 영역 보기', focusing: (n: string) => `${n} 영역만 보는 중`,
     samePair: '같은 두 영역 사이 다른 흐름', lines: (n: number) => `선 ${n}`, zones: (n: number) => `영역 ${n}`, hover: '선을 누르면 상세 · 영역의 ◎ 로 그 영역만', none: '—', lastSeen: '최근 관찰',
   },
   en: {
@@ -53,7 +53,7 @@ const TEXT = {
     noRules: 'No rule — every inbound flow is blocked', scan: 'Likely scan', scanNote: (n: number) => `${n} ports were tried: this looks like a port scan.`,
     moreLinks: (n: number) => `${n} more lines — see them all in Blocked flows`, moreRules: (n: number) => `${n} more VMs`, moreEntries: (n: number) => `+${n} more`, plus: (n: number) => `+${n}`,
     pause: 'Pause motion', play: 'Resume motion', still: 'Reduced motion is on: the picture is still',
-    region: 'Traffic between zones', zoneHint: 'Click for the zone', focusZone: 'Show this zone only', focusOff: 'Show all zones', focusing: (n: string) => `Showing ${n} only`,
+    region: 'Traffic between zones', zoneHint: 'Click for the zone', vmHint: 'Click for the rules and addresses of this VM', clickVm: 'Click a VM for its rules and addresses', focusZone: 'Show this zone only', focusOff: 'Show all zones', focusing: (n: string) => `Showing ${n} only`,
     samePair: 'Other flows between these two', lines: (n: number) => `${n} lines`, zones: (n: number) => `${n} zones`, hover: 'Click a line for details · ◎ on a zone to show it alone', none: '—', lastSeen: 'Last seen',
   },
 }
@@ -84,7 +84,7 @@ function peerText(L: Text, p: PulsePeer) {
 /** `onOpenObservation`: 막힌 흐름(관찰) 탭을 그 영역으로 엶 — 차단 · 보호 안 됨 흐름을 허용할지 정하는 곳 */
 /** `filters`: 도구 막대의 '흐름' 체크박스 — 끈 종류의 선은 그리지 않음 (합계는 그대로) */
 /** `compact`: 현황의 작은 지도 — 영역 머리만, 옆 목록 · 합계 줄 없이, 높이 고정 (선을 누르면 `onPickLink`) */
-export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation, filters, compact = false, onPickLink }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
+export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, onPickLink }: { input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
@@ -236,7 +236,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation,
                 {L.focusing(zoneName(zoneOnly))} · {L.focusOff}
               </Button>
             )}
-            <Typography variant='caption' color='text.secondary' sx={{ display: { xs: 'none', lg: 'block' } }}>{L.zones(built.zones.filter(z => !z.unzoned).length)} · {L.lines(lay.routes.length)}</Typography>
+            <Typography variant='caption' color='text.secondary' sx={{ display: { xs: 'none', lg: 'block' } }}>{onSelectVm && !compact ? `${L.clickVm} · ` : ''}{L.zones(built.zones.filter(z => !z.unzoned).length)} · {L.lines(lay.routes.length)}</Typography>
             {reduced ? (
               <Typography variant='caption' color='text.secondary' data-testid='pulse-still'>{L.still}</Typography>
             ) : (
@@ -289,7 +289,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation,
                 const state: PulseKind | null = mine.some(l => l.kind === 'unprotected') ? 'unprotected' : mine.some(l => l.kind === 'blocked') ? 'blocked' : mine.length ? 'allowed' : null
                 const accent = z.unzoned ? sub : z.color
                 return (
-                  <g key={z.id} data-testid={`pulse-zone-${z.id}`} style={{ opacity: zoneLit(z.id) ? 1 : 0.3, transition: 'opacity .15s' }}>
+                  <g key={z.id} data-testid={`pulse-zone-${z.id}`} style={{ opacity: zoneLit(z.id) ? 1 : 0.5, transition: 'opacity .15s' }}>
                     <rect x={t.x0} y={t.y0} width={w} height={h} rx={14} fill={tileBg}
                       stroke={focus === `zone:${z.id}` ? accent : state && state !== 'allowed' ? alpha(C[state], 0.85) : line}
                       strokeWidth={state && state !== 'allowed' ? 1.6 : 1} strokeDasharray={z.unzoned ? '5 4' : undefined} data-state={state ?? 'none'} data-testid={`pulse-zone-box-${z.id}`} />
@@ -321,9 +321,10 @@ export default function MoaviFlowPulse({ input, onSelectZone, onOpenObservation,
                       const y = t.y0 + HEAD + i * (VM_H + VM_GAP)
                       const hit = built.links.some(l => l.kind !== 'allowed' && l.toVms.includes(v.key))
                       return (
-                        <g key={v.key} {...hoverProps(`vm:${v.key}`)} tabIndex={0} role='img' aria-label={`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}`}
-                          style={{ opacity: vmLit(z.id, v.key) ? 1 : 0.35, transition: 'opacity .15s', outline: 'none' }} data-testid={`pulse-vm-${v.key}`}>
-                          <title>{`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}`}</title>
+                        <g key={v.key} {...hoverProps(`vm:${v.key}`)} tabIndex={0} role={onSelectVm ? 'button' : 'img'} aria-label={`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}${onSelectVm ? ` — ${L.vmHint}` : ''}`}
+                          {...(onSelectVm ? press(() => onSelectVm(v.key)) : {})}
+                          style={{ opacity: vmLit(z.id, v.key) ? 1 : 0.6, transition: 'opacity .15s', outline: 'none', cursor: onSelectVm ? 'pointer' : 'default' }} data-testid={`pulse-vm-${v.key}`}>
+                          <title>{`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}${onSelectVm ? ` — ${L.vmHint}` : ''}`}</title>
                           <rect x={t.x0 + 10} y={y} width={w - 20} height={VM_H} rx={8} fill={focus === `vm:${v.key}` ? alpha(accent, 0.16) : rowBg}
                             stroke={hit ? alpha(C.blocked, 0.5) : 'none'} />
                           <circle cx={t.x0 + 23} cy={y + VM_H / 2} r={3.5} fill={v.running ? C.allowed : sub} />
