@@ -33,7 +33,7 @@ const theme = (settings: Pick<Settings, 'skin'>, mode: SystemMode, direction: Di
       }
     },
     shadows: shadows(mode),
-    typography: typography(`Paperlogy, "Pretendard Variable", Pretendard, Inter, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif`), // MOAVI: 한글 글꼴 Pretendard 우선
+    typography: typography(`"Pretendard Variable", Pretendard, Inter, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif`), // MOAVI: 한글 글꼴 Pretendard 우선
     customShadows: customShadows(mode),
     mainColorChannels: {
       light: '46 38 61',

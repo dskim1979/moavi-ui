@@ -195,7 +195,7 @@ export default function MoaviPolicyCards(p: Props) {
               <i className='ri-shield-fill' style={{ fontSize: 26 }} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 180 }}>
-              <Typography sx={{ fontSize: '1rem', fontWeight: 800 }}>{zone.name}</Typography>
+              <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{zone.name}</Typography>
               <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>
                 {L.vms(members)}{p.blockedByZone?.get(zone.id) ? ` · ${L.blocked24(p.blockedByZone.get(zone.id)!)}` : ''}{zone.label ? ` · ${zone.label}` : ''}
               </Typography>

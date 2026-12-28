@@ -49,7 +49,7 @@ export default function MoaviNetKpis({ input, loading, onOpen }: { input: NetKpi
       <ButtonBase key={key} onClick={() => onOpen(target)} data-testid={`moavi-kpi-${key}`}
         sx={{ display: 'block', textAlign: 'left', p: 1.75, borderRadius: 3, border: 1, borderColor: c ? alpha(c.main, 0.45) : 'divider', bgcolor: c ? alpha(c.main, dark ? 0.14 : 0.07) : 'background.paper', '&:hover': { borderColor: c ? c.main : 'text.secondary' } }}>
         <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: c ? c[dark ? 'light' : 'dark'] : 'text.secondary' }}>{label}</Typography>
-        {loading ? <Skeleton width={80} height={34} /> : <Typography sx={{ fontSize: 26, fontWeight: 800, lineHeight: 1.25, color: c ? c[dark ? 'light' : 'dark'] : 'text.primary' }}>{value}</Typography>}
+        {loading ? <Skeleton width={80} height={34} /> : <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, color: c ? c[dark ? 'light' : 'dark'] : 'text.primary' }}>{value}</Typography>}
         <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }} noWrap>{sub}</Typography>
       </ButtonBase>
     )

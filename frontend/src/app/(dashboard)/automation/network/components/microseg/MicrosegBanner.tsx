@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Box, Button, Chip, Paper, Tooltip, Typography } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -33,6 +33,8 @@ type Props = {
   onOpenDrifts?: () => void
   /** The clusters sharing the policy once the group is known: each one's status is read for its own firewall state. */
   clusterIds?: string[]
+  /** MOAVI: 정책 탭의 동작 단추(지금 점검 · 긴급 중지 · 적용 · ⋮) — 수집 로그 칩 줄 오른쪽에, 그 줄이 없으면 띠 맨 위 오른쪽에 */
+  actions?: ReactNode
 }
 
 const NO_CLUSTERS: string[] = []
@@ -100,7 +102,7 @@ function ClusterStatusLines({ lines, icon, color, testId }: StatusLinesProps) {
  * nothing is drawn, not even an empty strip (UA27). The Emergency stop button is in the sub-tabs row; the engine
  * state and the coverage are on the page's Dashboard tab. The confirmation dialog is always mounted here.
  */
-export default function MicrosegBanner({ connectionId, policy, controls, onOpenPlan, onOpenDrifts, clusterIds }: Props) {
+export default function MicrosegBanner({ connectionId, policy, controls, onOpenPlan, onOpenDrifts, clusterIds, actions }: Props) {
   const t = useTranslations()
   // A shared policy: the status of every cluster (one read each, the tab's one shared with the controls); one cluster
   // reads only the controls' status, as it always did.
@@ -260,6 +262,10 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
 
   return (
     <>
+      {/* MOAVI: 알릴 것이 없어도 동작 단추는 보임 — 띠 없이 단추만 오른쪽에 */}
+      {!hasContent && actions && (
+        <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', mb: 2 }}>{actions}</Box>
+      )}
       {hasContent && (
         <Paper variant='outlined' sx={{ p: 2, mb: 2, '& > *:not(:last-child)': { mb: 2 }, '& > *:last-child': { mb: 0 } }}>
           {stopOn && (
@@ -328,8 +334,8 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
             </Box>
           )}
 
-          {(pausedShown || stale || logBehind || logForwarded) && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4 }}>
+          {(pausedShown || stale || logBehind || logForwarded || actions) && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: actions ? 1.5 : 4 }}>
               {pausedShown && (
                 <Chip
                   size='small'
@@ -359,6 +365,9 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
                     label={logTrouble > 0 ? t('microsegPilot.banner.logForwarderTrouble', { count: logTrouble }) : t('microsegPilot.banner.logForwarder')}
                   />
                 </Tooltip>
+              )}
+              {actions && (
+                <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0 }}>{actions}</Box>
               )}
             </Box>
           )}

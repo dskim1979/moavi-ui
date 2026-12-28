@@ -160,7 +160,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           <g data-testid='blast-start'>
             <circle cx={cx} cy={cy} r={46} fill={alpha(RED, 0.18)} stroke={RED} strokeWidth={3} />
             <circle cx={cx} cy={cy} r={58} fill='none' stroke={alpha(RED, 0.35)} strokeWidth={2} />
-            <text x={cx} y={cy - 2} textAnchor='middle' style={{ fontSize: 14, fontWeight: 800, fill: dark ? '#FFB3B2' : '#A32D2D' }}>{result.start.name}</text>
+            <text x={cx} y={cy - 2} textAnchor='middle' style={{ fontSize: 14, fontWeight: 700, fill: dark ? '#FFB3B2' : '#A32D2D' }}>{result.start.name}</text>
             <text x={cx} y={cy + 15} textAnchor='middle' style={{ fontSize: 11, fill: dark ? '#FFB3B2' : '#A32D2D' }}>{L.origin}</text>
           </g>
           {result.steps.map(s => {
@@ -209,7 +209,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
       <Box sx={{ borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', bgcolor: 'background.paper', p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box>
           <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{L.ifBreached}</Typography>
-          <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 800, color: result.reachedVms ? RED : 'var(--mui-palette-success-main)', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
+          <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 700, color: result.reachedVms ? RED : 'var(--mui-palette-success-main)', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{result.steps.length ? L.zones(result.reachedZones, pct) : L.contained}</Typography>
         </Box>
         {Array.from({ length: result.maxLevel }, (_, i) => i + 1).map(lv => {

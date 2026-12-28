@@ -252,7 +252,6 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
 
   return (
     <Box sx={{ px: 3, pb: 3 }}>
-      {moaviView && <MoaviViewSwitch value={moaviShown} onChange={setMoaviShown} />}
       <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
       {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}
       {service && <FocusBanner testId='observation-service-filter' text={t('serviceBanner', { service: service.label, ports: service.tokens.join(', ') })} clearText={t('serviceBannerClear')} onClear={clearService} />}
@@ -272,6 +271,8 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
         <ObservationLegend onOpenSettings={onOpenSettings} />
         {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}
         <Box sx={{ flex: 1 }} />
+        {/* MOAVI: 그림으로 · 표로 는 따로 줄을 두지 않고 쪽 넘김 옆에 */}
+        {moaviView && <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />}
         {data && <PrevNextPager page={page} hasNext={hasNext} onPage={goToPage} />}
       </Box>
 
@@ -287,6 +288,8 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
           {rows.length === 0 ? (
             <Typography color='text.secondary' sx={{ py: 2 }}>{t('empty')}</Typography>
           ) : (
+            // MOAVI: 표는 흰 카드 안에 (페이지 바탕과 구분)
+            <Box sx={moaviView ? { bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden' } : undefined}>
             <ObservationTable
               rows={rows}
               zones={zonesById}
@@ -308,6 +311,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
               onToggleGroup={toggleGroup}
               clusterOf={clusterOf}
             />
+            </Box>
           )}
         </>
       )}

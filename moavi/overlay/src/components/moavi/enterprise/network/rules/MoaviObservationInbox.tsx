@@ -109,7 +109,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
     <Box data-testid='moavi-inbox' sx={{ border: 1, borderColor: 'divider', borderRadius: 5, bgcolor: 'background.paper', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box>
-          <Typography sx={{ fontSize: '1rem', fontWeight: 800 }}>{L.title(items.length)}</Typography>
+          <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{L.title(items.length)}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
         </Box>
         {handled > 0 && (

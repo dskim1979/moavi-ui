@@ -588,9 +588,8 @@ PAPERLOGY_FACE = "\n/* MOAVI: 화면 글꼴 Paperlogy (SIL OFL 1.1, MOAVI Desk �
 patch(FE / "src/app/globals.css", [
     (r"(@import \"tailwindcss/utilities\.css\" layer\(utilities\) important;\n)", lambda m: m.group(1) + PAPERLOGY_FACE, "MOAVI: 화면 글꼴 Paperlogy"),
 ])
-patch(FE / "src/@core/theme/index.js", [
-    (r"typography: typography\(`\"Pretendard Variable\"", 'typography: typography(`Paperlogy, "Pretendard Variable"', 'typography(`Paperlogy, "Pretendard Variable"'),
-])
+# 2026-12-28: 본문 글꼴은 Pretendard 로 되돌림 — Paperlogy 는 폭이 넓고 둥근 제목용 글꼴이라 업무 화면에서 크고 가볍게 보임
+#   (사용자 확인 "좀 안어울리잖아"). Paperlogy 글꼴 파일 · @font-face 는 그대로 두고 화면 기본 글꼴 목록에서만 뺌
 
 # 빌드·화면에서 Google Fonts 를 받지 않음 (로컬 글꼴만)
 #   ① next/font/google 의 Inter: 빌드할 때 Google 에서 글꼴을 받아 넣는데, 받기에 실패하면 빌드가 통째로 실패
@@ -2747,11 +2746,7 @@ patch(FE / "src/components/theme/index.jsx", [
 ])
 #   글꼴(Paperlogy) 보통 굵기는 Windows 100% 화면의 흰 바탕에서 획이 가늘어 작은 글자가 흐려 보임
 #   → 라이트 모드에서만 글자 획을 아주 조금(0.2px) 굵게 (어두운 바탕에서는 밝은 글자가 번져 보여 넣지 않음)
-patch(FE / "src/components/theme/index.jsx", [
-    (r"(\n([ \t]*)<GlobalStyles styles=\{globalStyles\} />\n)",
-     r"\1\2<GlobalStyles styles={{ 'html[data-light] body': { WebkitTextStroke: '0.2px currentColor' } }} /> {/* MOAVI: 라이트 모드 가는 획 보정 */}" + "\n",
-     "MOAVI: 라이트 모드 가는 획 보정"),
-])
+#   2026-12-28: 위 보정은 뺌 — Pretendard 는 보통 굵기도 흰 바탕에서 또렷하고, 0.2px 를 더하면 글자가 뭉툭하고 두꺼워 보임
 #   upstream 시험(#754)은 고른 색이 그대로 주색이길 기대 → 고른 색을 같은 대비 맞춤에 넣은 값과 비교
 patch(FE / "src/components/theme/brandingPrimaryColor.test.tsx", [
     (r"(import \{ useTheme \} from '@mui/material/styles'\n)",

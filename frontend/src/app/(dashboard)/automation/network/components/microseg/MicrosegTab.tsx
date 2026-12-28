@@ -213,45 +213,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
     anchor: group.loading ? undefined : group.anchor, clusterIds: group.ids, clusterName,
   }
 
-  return (
-    <MicrosegAccessProvider value={access}>
-    <NamedNetworksProvider networks={policy?.policy.settings?.networks}>
-    <MicrosegActionsSlot.Provider value={actionsSlot}>
-    <RunsInProgressProvider value={inProgress}>
-    <Box sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <MicrosegBanner
-        connectionId={connectionId}
-        policy={policy}
-        controls={controls}
-        onOpenPlan={onOpenPlan}
-        onOpenDrifts={() => goToSubTab('drifts')}
-        clusterIds={group.loading ? undefined : group.ids}
-      />
-      <RunStrip connectionId={connectionId} runs={runs} onFinished={runFinished} onRemove={removeRun} clusterName={clusterName} inactiveClusters={inactiveClusters} />
-      {firstRun && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-        {!onSubTabChange && <Tabs
-          value={subTab}
-          onChange={(_, v: MicrosegSubTab) => goToSubTab(v)}
-          variant='scrollable'
-          scrollButtons='auto'
-          aria-label={t('subTabs.label')}
-          // Never narrower than the five sub-tabs from md up: the actions go to the next line instead of the tabs scrolling.
-          sx={{ flex: '1 1 auto', minWidth: { xs: 0, md: 'max-content' } }}
-        >
-          {MICROSEG_SUBTABS.map(tab => (
-            <Tab
-              key={tab}
-              value={tab}
-              id={`microseg-tab-${tab}`}
-              aria-controls={`microseg-panel-${tab}`}
-              label={t(`subTabs.${tab}`)}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
-            />
-          ))}
-        </Tabs>}
-        {/* The actions of the row as one group: it wraps whole, to the right, when the row is too narrow. */}
-        <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0, flex: '1 1 auto' }}>
+  const actionButtons = (<>
           <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />
           <CheckNowButton
             connectionId={connectionId}
@@ -286,7 +248,49 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
             </IconButton>
           </Tooltip>
           )}
-        </Box>
+  </>)
+
+  return (
+    <MicrosegAccessProvider value={access}>
+    <NamedNetworksProvider networks={policy?.policy.settings?.networks}>
+    <MicrosegActionsSlot.Provider value={actionsSlot}>
+    <RunsInProgressProvider value={inProgress}>
+    <Box sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <MicrosegBanner
+        connectionId={connectionId}
+        policy={policy}
+        controls={controls}
+        onOpenPlan={onOpenPlan}
+        onOpenDrifts={() => goToSubTab('drifts')}
+        clusterIds={group.loading ? undefined : group.ids}
+        actions={onSubTabChange ? actionButtons : undefined}
+      />
+      <RunStrip connectionId={connectionId} runs={runs} onFinished={runFinished} onRemove={removeRun} clusterName={clusterName} inactiveClusters={inactiveClusters} />
+      {firstRun && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        {!onSubTabChange && <Tabs
+          value={subTab}
+          onChange={(_, v: MicrosegSubTab) => goToSubTab(v)}
+          variant='scrollable'
+          scrollButtons='auto'
+          aria-label={t('subTabs.label')}
+          // Never narrower than the five sub-tabs from md up: the actions go to the next line instead of the tabs scrolling.
+          sx={{ flex: '1 1 auto', minWidth: { xs: 0, md: 'max-content' } }}
+        >
+          {MICROSEG_SUBTABS.map(tab => (
+            <Tab
+              key={tab}
+              value={tab}
+              id={`microseg-tab-${tab}`}
+              aria-controls={`microseg-panel-${tab}`}
+              label={t(`subTabs.${tab}`)}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            />
+          ))}
+        </Tabs>}
+        {/* The actions of the row as one group: it wraps whole, to the right, when the row is too narrow.
+            MOAVI: 하위 탭을 페이지가 그리면(onSubTabChange) 단추는 위 띠(수집 로그 줄 오른쪽)로 — 빈 줄 하나를 없앰 */}
+        {!onSubTabChange && <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0, flex: '1 1 auto' }}>{actionButtons}</Box>}
       </Box>
       <SubTabContent tab={subTab} {...contentProps} />
       <PlanDialog

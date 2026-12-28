@@ -282,7 +282,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography sx={{ fontSize: 12.5 }}>
                     <Box component='span' sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', mr: 1 }}>{stamp(e.lastSeen)}</Box>
-                    <Box component='span' sx={{ fontWeight: 800, color: e.blocked ? red : amber, mr: 1 }}>{e.blocked ? L.isBlocked : L.isWould}</Box>
+                    <Box component='span' sx={{ fontWeight: 700, color: e.blocked ? red : amber, mr: 1 }}>{e.blocked ? L.isBlocked : L.isWould}</Box>
                     {zdot(e.srcZone)}{zname(e.srcZone, e.src)} → {zdot(e.dstZone)}{zname(e.dstZone, e.dst)}
                   </Typography>
                   <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{e.service} · {L.times(e.hits)}</Typography>
@@ -320,7 +320,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 <i className='ri-alarm-warning-line' style={{ color: a.level === 'danger' ? red : a.level === 'warn' ? amber : theme.palette.text.secondary, marginTop: 2 }} />
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={{ fontSize: 12.5 }}>
-                    <Box component='span' sx={{ fontWeight: 800, color: a.level === 'danger' ? red : a.level === 'warn' ? amber : 'text.primary', mr: 1 }}>{L.kinds[a.kind]}</Box>
+                    <Box component='span' sx={{ fontWeight: 700, color: a.level === 'danger' ? red : a.level === 'warn' ? amber : 'text.primary', mr: 1 }}>{L.kinds[a.kind]}</Box>
                     {a.who}{a.target ? ` → ${a.target}` : ''}
                   </Typography>
                   {(a.service || a.count) && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{[a.service, a.count ? `${a.count}` : ''].filter(Boolean).join(' · ')}</Typography>}
