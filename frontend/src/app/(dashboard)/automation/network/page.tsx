@@ -49,15 +49,15 @@ const FLOW_BASE = 200
 const NET_TEXT = {
   ko: {
     fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`,
-    overview: '현황', zones: '영역과 규칙', traffic: '트래픽', firewall: '방화벽',
-    summary: '한눈에 보기', anomaly: '이상 트래픽', map: '지도', ruleList: '규칙 목록', decide: '막힌 흐름', flowOverview: 'sFlow 흐름', fwRules: '방화벽 규칙',
+    overview: '현황', zones: '정책', traffic: '통신 기록', firewall: '객체 · 설정',
+    summary: '한눈에 보기', anomaly: '이상 트래픽', map: '흐름 지도 (영역)', ruleList: '허용 흐름', decide: '막힌 통신', flowOverview: 'sFlow 양', fwRules: 'Proxmox 방화벽 규칙', vmMap: '흐름 지도 (VM)',
     more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도',
     groups: '보안 그룹', ipsets: 'IP 세트', aliases: '별칭', objects: '객체',
   },
   en: {
     fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`,
-    overview: 'Summary', zones: 'Zones & rules', traffic: 'Traffic', firewall: 'Firewall',
-    summary: 'At a glance', anomaly: 'Anomalies', map: 'Map', ruleList: 'Rule list', decide: 'Blocked flows', flowOverview: 'sFlow flows', fwRules: 'Firewall rules',
+    overview: 'Summary', zones: 'Policy', traffic: 'Traffic log', firewall: 'Objects & settings',
+    summary: 'At a glance', anomaly: 'Anomalies', map: 'Flow map (zones)', ruleList: 'Allowed flows', decide: 'Blocked traffic', flowOverview: 'sFlow volume', fwRules: 'Proxmox firewall rules', vmMap: 'Flow map (VMs)',
     more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map',
     groups: 'Security groups', ipsets: 'IP sets', aliases: 'Aliases', objects: 'Objects',
   },
@@ -224,38 +224,37 @@ export default function NetworkAutomationPage() {
     if (v >= MS_BASE) { if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
     changeTab(v)
   }
-  // MOAVI: 꼭 필요한 네 가지만 위에 — 현황 · 영역과 규칙 · 트래픽 · 방화벽. 나머지는 더보기 (지우지 않음)
+  // MOAVI: 일하는 순서대로 네 묶음 — 현황(보기) · 정책(허용 흐름 정하고 적용) · 통신 기록(막힌 · 이상 · 양 · 로그) · 객체 · 설정.
+  //  지운 화면은 없음: 예전 '더보기'의 화면도 모두 이 네 묶음 안으로 옮김
   const msValue = (sub: MicrosegSubTab) => MS_BASE + MICROSEG_SUBTABS.indexOf(sub)
   const netGroups: MoaviModuleGroup[] = [
     { key: 'overview', label: NT.overview, icon: 'ri-dashboard-3-line', tabs: [
       { value: TAB.dashboard, label: NT.summary, icon: 'ri-dashboard-line' },
-    ] },
-    { key: 'zones', label: NT.zones, icon: 'ri-shape-2-line', tabs: [
       { value: msValue('overview'), label: NT.map, icon: 'ri-map-2-line' },
+      ...(flowsLicensed ? [{ value: FLOW_BASE + 1, label: NT.vmMap, icon: 'ri-flow-chart' }] : []),
+    ] },
+    { key: 'zones', label: NT.zones, icon: 'ri-shield-check-line', tabs: [
       { value: msValue('policy'), label: NT.ruleList, icon: 'ri-list-check-3' },
+      { value: msValue('history'), label: NT.history, icon: 'ri-history-line' },
+      { value: msValue('drifts'), label: NT.drifts, icon: 'ri-error-warning-line' },
     ] },
     { key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
-      ...(flowsLicensed ? [] : [{ value: msValue('observation'), label: NT.decide, icon: 'ri-hand' }]),
+      { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
       ...(flowsLicensed ? [
         { value: FLOW_BASE + 2, label: NT.anomaly, icon: 'ri-radar-line' },
-        { value: FLOW_BASE + 1, label: NT.flowMap, icon: 'ri-flow-chart' },
-        { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
         { value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' },
       ] : []),
+      { value: TAB.logging, label: NT.logs, icon: 'ri-terminal-box-line' },
     ] },
-    { key: 'firewall', label: NT.firewall, icon: 'ri-fire-line', tabs: [
+    { key: 'firewall', label: NT.firewall, icon: 'ri-settings-3-line', tabs: [
+      { value: TAB.groups, label: NT.groups, icon: 'ri-shield-check-line' },
+      { value: TAB.ipsets, label: NT.ipsets, icon: 'ri-database-2-line' },
+      { value: TAB.aliases, label: NT.aliases, icon: 'ri-price-tag-3-line' },
       { value: TAB.firewalling, label: NT.fwRules, icon: 'ri-shield-flash-line' },
     ] },
   ]
-  // 더보기 — 위 네 묶음에 없는 화면
-  const moreItems: { value: number; label: string; icon: string }[] = [
-    { value: TAB.logging, label: NT.logs, icon: 'ri-terminal-box-line' },
-    { value: msValue('drifts'), label: NT.drifts, icon: 'ri-error-warning-line' },
-    { value: msValue('history'), label: NT.history, icon: 'ri-history-line' },
-    { value: TAB.groups, label: NT.groups, icon: 'ri-shield-check-line' },
-    { value: TAB.ipsets, label: NT.ipsets, icon: 'ri-database-2-line' },
-    { value: TAB.aliases, label: NT.aliases, icon: 'ri-price-tag-3-line' },
-  ]
+  // 예전 '더보기' 항목은 모두 위 묶음으로 옮김 — 빈 목록이면 단추를 그리지 않음
+  const moreItems: { value: number; label: string; icon: string }[] = []
   const moreShown = moreItems.find(m => m.value === shellValue)
 
   return (
@@ -307,7 +306,8 @@ export default function NetworkAutomationPage() {
                   <IconButton onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
                     <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} />
                   </IconButton>
-                  {/* MOAVI: 더보기 — 위 네 묶음에 없는 화면 */}
+                  {/* MOAVI: 더보기 — 위 네 묶음에 없는 화면 (지금은 없음) */}
+                  {moreItems.length > 0 && <>
                   <Button
                     size="small" variant="outlined" color="inherit"
                     endIcon={<i className="ri-arrow-down-s-line" />}
@@ -325,6 +325,7 @@ export default function NetworkAutomationPage() {
                       </MenuItem>,
                     ])}
                   </Menu>
+                  </>}
                 </Box>
           }
         >

@@ -128,20 +128,17 @@ afterEach(() => {
 })
 
 
-// MOAVI: 위에는 네 묶음(Summary · Zones & rules · Traffic · Firewall), 나머지 화면은 More 메뉴
-const GROUP_OF: Record<string, string> = {
-  Dashboard: 'Summary', 'Micro-segmentation': 'Zones & rules', 'Network Flows': 'Traffic', Firewalling: 'Firewall',
+// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에
+const GROUP_OF: Record<string, [string, string?]> = {
+  Dashboard: ['Summary'], 'Micro-segmentation': ['Policy'], 'Network Flows': ['Traffic log', 'sFlow volume'],
+  Firewalling: ['Objects & settings', 'Proxmox firewall rules'], Logging: ['Traffic log', 'Firewall logs'],
+  'Security Groups': ['Objects & settings', 'Security groups'], 'IP Sets': ['Objects & settings', 'IP sets'], Aliases: ['Objects & settings', 'Aliases'],
 }
-const MORE_OF: Record<string, string> = { Logging: 'Firewall logs', 'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases' }
 function goTo(tab: string) {
-  if (MORE_OF[tab]) {
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: MORE_OF[tab] }))
-    return
-  }
-  const group = screen.getByRole('tab', { name: GROUP_OF[tab] })
+  const [groupName, sub] = GROUP_OF[tab]
+  const group = screen.getByRole('tab', { name: groupName })
   if (group.getAttribute('aria-selected') !== 'true') fireEvent.click(group)
-  if (tab === 'Network Flows') fireEvent.click(screen.getByRole('tab', { name: 'sFlow flows' }))
+  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))
 }
 
 describe('?tab=', () => {
@@ -163,19 +160,19 @@ describe('the Network flows tab', () => {
   it('is its own section, second, and groups the pairs by the zones of the connection selected on the page', async () => {
     open('tab=flows&connection=dr')
     expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')
-    // MOAVI: the four sections, then the tabs of the section shown (blocked flows and sFlow flows)
+    // MOAVI: the four sections, then the tabs of the section shown (blocked · anomalies · sFlow · firewall logs)
     expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([
-      'Summary', 'Zones & rules', 'Traffic', 'Firewall', 'Anomalies', 'Flow map', 'Blocked flows', 'sFlow flows',
+      'Summary', 'Policy', 'Traffic log', 'Objects & settings', 'Blocked traffic', 'Anomalies', 'sFlow volume', 'Firewall logs',
     ])
-    expect(screen.getByRole('tab', { name: 'Traffic' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'sFlow flows' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Traffic log' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'sFlow volume' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('is absent without the sFlow licence, and a link to it opens the Dashboard', async () => {
     licence.sflow = false
     open('tab=flows')
     expect(await screen.findByText('dashboard tab')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'sFlow flows' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'sFlow volume' })).toBeNull()
     expect(screen.queryByText('flows tab')).toBeNull()
     goTo('Firewalling')
     expect(await screen.findByText('rules tab')).toBeInTheDocument()
@@ -228,7 +225,8 @@ describe('?vm=', () => {
     await waitFor(() => expect(screen.getByTestId('microseg').dataset.connection).toBe('dr'))
     expect(screen.getByTestId('microseg').dataset.subtab).toBe('overview')
     expect(screen.getByTestId('microseg').dataset.vm).toBe('98010')
-    expect(screen.getByRole('tab', { name: 'Zones & rules' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Flow map (zones)' })).toHaveAttribute('aria-selected', 'true')
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/inventory', expect.anything())
     // Nothing was computed for another connection while the guest was looked up.
     expect(asked.firewall.filter(Boolean)).not.toContain('a5000')

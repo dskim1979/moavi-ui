@@ -13,9 +13,9 @@ import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 
 export type MoaviView = 'cards' | 'table'
 
-export function useMoaviView(key: string): [MoaviView, (v: MoaviView) => void] {
+export function useMoaviView(key: string, initial: MoaviView = 'cards'): [MoaviView, (v: MoaviView) => void] {
   const [view, setView] = useState<MoaviView>(() => {
-    try { return window.localStorage.getItem(key) === 'table' ? 'table' : 'cards' } catch { return 'cards' }
+    try { const v = window.localStorage.getItem(key); return v === 'table' || v === 'cards' ? v : initial } catch { return initial }
   })
   const change = useCallback((v: MoaviView) => {
     setView(v)

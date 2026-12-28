@@ -2,7 +2,7 @@
 
 import { useContext, useMemo, useState } from 'react'
 import { Box, Button } from '@mui/material'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import type { MicrosegZone, ZoneState } from '@/lib/microseg/types'
 import { clustersToRead, useMergedClusters } from '@/lib/microseg/useMerged'
@@ -72,7 +72,9 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   const egressChange = useEgressChange(edits)
   const { diff, count: pendingCount } = usePendingChanges(connectionId, policy)
   // MOAVI: 그림 보기(규칙 카드) / 표 보기 — 페이지 틀 안에서만, 기본 그림
-  const [view, setView] = useMoaviView('microseg.policy.view')
+  // MOAVI: 기본은 표(영역 목록 + 허용 흐름 표) — 상용 방화벽 정책 화면처럼
+  const [view, setView] = useMoaviView('microseg.policy.view', 'table')
+  const ko = useLocale() !== 'en'
   const cards = !!moaviView && view === 'cards'
   const { canWrite } = useMicrosegWrite()
   // Each cluster of a shared policy logs the traffic of its own guests: the history of every one of them is summed.
@@ -122,6 +124,14 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       {edits.memberError != null && <MicrosegErrorAlert error={edits.memberError} onClose={edits.clearMemberError} />}
       {guestsStatus === 'ready' && <GroupGuestsUnread errors={guestErrors} clusterName={clusterName} />}
 
+      {/* MOAVI: 이 화면이 무엇인지 한 줄로 — 허용 흐름만 지나가고, 막는 규칙은 따로 없음 */}
+      {moaviView && (
+        <Box data-testid='moavi-policy-intro' sx={{ mb: 1.5, px: 2, py: 1.25, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'action.hover', fontSize: 13, lineHeight: 1.6, color: 'text.primary' }}>
+          {ko
+            ? <><b>제로 트러스트</b> — 아래 <b>허용 흐름</b>에 적은 통신만 지나갑니다. 그 밖의 통신은 영역이 <b>적용</b>이면 막고, <b>관찰</b>이면 막지 않고 기록만 합니다. 막는 규칙은 따로 만들지 않습니다. 막히는 통신은 <b>통신 기록 › 막힌 통신</b>에서 골라 허용 흐름으로 만들 수 있습니다.</>
+            : <><b>Zero trust</b> — only the <b>allowed flows</b> below pass. Other traffic is blocked in an <b>enforced</b> zone and only logged in an <b>observed</b> one. There are no deny rules to write: pick blocked traffic in <b>Traffic log › Blocked traffic</b> to allow it.</>}
+        </Box>
+      )}
       {moaviView && <MoaviViewSwitch value={view} onChange={setView} />}
       {cards && (
         <MoaviPolicyCards

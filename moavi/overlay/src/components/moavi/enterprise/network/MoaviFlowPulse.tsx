@@ -34,7 +34,7 @@ const TEXT = {
     zoomIn: '확대', zoomOut: '축소', fit: '화면에 맞춤', from: '출발', to: '도착', flowList: '흐름', noFlowShown: '고른 판정의 흐름이 없습니다', filterHint: '눌러서 이 판정만 보기 · 다시 누르면 모두',
     legend: { allowed: '허용됨 — 끝까지 감', blocked: '차단됨 — 영역 경계 ✕ 에서 멈춤', unprotected: '보호되지 않음 — 규칙 없음' } as Record<PulseKind, string>, weight: '선 굵기 = 관찰 횟수', border: '영역 테두리 = 그 영역의 가장 나쁜 흐름',
     noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다', scan: '스캔 의심', scanNote: (n: number) => `포트 ${n}개를 두드렸습니다. 포트 스캔으로 보입니다.`,
-    moreLinks: (n: number) => `선 ${n}개 더 — 막힌 흐름 탭에서 모두 볼 수 있습니다`, moreRules: (n: number) => `VM ${n}대 더`, moreEntries: (n: number) => `외 ${n}개`, plus: (n: number) => `+${n}`,
+    moreLinks: (n: number) => `선 ${n}개 더 — 통신 기록 › 막힌 통신에서 모두 볼 수 있습니다`, moreRules: (n: number) => `VM ${n}대 더`, moreEntries: (n: number) => `외 ${n}개`, plus: (n: number) => `+${n}`,
     pause: '움직임 멈춤', play: '움직임 다시', still: '움직임 줄이기 설정이 켜져 있어 멈춘 그림으로 보여 줍니다',
     region: '영역 사이 통신 흐름 그림', zoneHint: '누르면 영역 상세', vmHint: '누르면 이 VM 의 규칙·주소 설정', clickVm: 'VM 을 누르면 그 VM 의 규칙·주소 설정이 열립니다', focusZone: '이 영역만 보기', focusOff: '모든 영역 보기', focusing: (n: string) => `${n} 영역만 보는 중`,
     samePair: '같은 두 영역 사이 다른 흐름', lines: (n: number) => `선 ${n}`, zones: (n: number) => `영역 ${n}`, hover: '선을 누르면 상세 · 영역의 ◎ 로 그 영역만', none: '—', lastSeen: '최근 관찰',
