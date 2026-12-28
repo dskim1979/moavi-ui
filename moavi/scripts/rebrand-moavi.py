@@ -5896,6 +5896,14 @@ patch(FE / "vitest.config.ts", [
 ])
 # ==== MOAVI-NATIONAL-MODE-END ====
 
+# 로그인 화면 탭: '밝은 바탕' 전체 규칙(.MuiTabs-root 크림색 !important)이 어두운 로그인 화면의 탭 줄을 밝은 띠로 칠하던 것 (2026-12-28)
+patch(FE / "src/components/login/LoginAuthTabs.tsx", [
+    (r"(        variant='fullWidth'\n)(      >)",
+     r"\1        // MOAVI: 로그인 화면은 어두운 바탕 — '밝은 바탕' 전체 규칙(.MuiTabs-root 크림색 !important)이 탭 줄만 밝은 띠로 칠하던 것을 막음\n"
+     r"        sx={{ '&&': { backgroundColor: 'transparent !important' } }}\n\2",
+     "'&&': { backgroundColor: 'transparent !important' }"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
