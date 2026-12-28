@@ -1,4 +1,4 @@
-// MOAVI 현황 관제 — 작은 지도 · 스캔 의심 · 최근 막힌 흐름 · 많이 막힌 포트, 누르면 그곳으로
+// MOAVI 현황 관제 — 작은 지도 · 스캔 의심, 누르면 그곳으로
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -18,14 +18,14 @@ const seen = (id: string, dport: string, src = '10.0.0.1'): MicrosegSuggestion =
 })
 
 describe('MoaviNetWatch', () => {
-  it('draws the small map, the latest blocked flows and the most blocked ports, and opens the map', () => {
+  it('draws the small map without VM columns or the old recent/ports panels, and opens the map', () => {
     const onOpenMap = vi.fn()
     renderWithProviders(<MoaviNetWatch zones={[zone('web'), zone('db')]} flows={[]} suggestions={[seen('a', '22')]} onOpenMap={onOpenMap} onOpenObservation={() => {}} />)
     expect(screen.getByTestId('flow-pulse')).toBeInTheDocument()
     expect(screen.queryByTestId('pulse-side')).toBeNull()
     expect(screen.queryByTestId('pulse-vm-qemu/1')).toBeNull()
-    expect(screen.getByTestId('net-watch-recent')).toHaveTextContent('web → db')
-    expect(screen.getByTestId('net-watch-ports')).toHaveTextContent('SSH 22')
+    expect(screen.queryByTestId('net-watch-recent')).toBeNull()
+    expect(screen.queryByTestId('net-watch-ports')).toBeNull()
     expect(screen.queryByTestId('net-watch-scan')).toBeNull()
     fireEvent.click(screen.getByTestId('net-watch-map'))
     expect(onOpenMap).toHaveBeenCalled()

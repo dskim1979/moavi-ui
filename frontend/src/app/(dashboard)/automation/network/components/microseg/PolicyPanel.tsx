@@ -21,9 +21,8 @@ import ZoneDialog from './ZoneDialog'
 import { zoneGateOf } from './zoneGate'
 import type { ZoneFormValues } from './zoneForm'
 import ZoneList from './ZoneList'
-import MoaviPolicyCards from '@/components/moavi/enterprise/network/rules/MoaviPolicyCards'
-import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
 import MoaviZoneRail, { ALL_ZONES, flowTouches } from '@/components/moavi/enterprise/network/rules/MoaviZoneRail'
+import MoaviZoneFocus from '@/components/moavi/enterprise/network/rules/MoaviZoneFocus'
 import { zoneMembers } from './zoneModel'
 import { ZoneStateConfirm, useEgressChange, useFlowEditor } from './ZonePanelActions'
 import { useZoneUncovered } from './useZoneUncovered'
@@ -76,9 +75,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   const { diff, count: pendingCount } = usePendingChanges(connectionId, policy)
   // MOAVI: 그림 보기(규칙 카드) / 표 보기 — 페이지 틀 안에서만, 기본 그림
   // MOAVI: 기본은 표(영역 목록 + 허용 흐름 표) — 상용 방화벽 정책 화면처럼
-  const [view, setView] = useMoaviView('microseg.policy.view2', 'table')
   const ko = useLocale() !== 'en'
-  const cards = !!moaviView && view === 'cards'
   const { canWrite } = useMicrosegWrite()
   // Each cluster of a shared policy logs the traffic of its own guests: the history of every one of them is summed.
   const trafficIds = useMemo(() => clustersToRead(connectionId, { anchor, clusterIds }), [connectionId, anchor, clusterIds])
@@ -116,7 +113,8 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
     // The zone details read the traffic of every cluster of the policy, as the cards' uncovered counts do.
     <TrafficClustersContext.Provider value={trafficIds}>
     <Box>
-      {onOpenPreflight && (
+      {/* MOAVI 화면에서는 사전 점검이 위쪽 ⋯ 메뉴에 있음 */}
+      {onOpenPreflight && !moaviView && (
         <SlotActions order={1}>
           {/* In place (no slot): its own right-aligned row above the sections. */}
           <Box sx={{ display: inSlot ? 'contents' : 'flex', justifyContent: 'flex-end', mb: inSlot ? 0 : 1 }}>
@@ -129,34 +127,15 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
 
       {/* MOAVI: 이 화면이 무엇인지 한 줄로 — 허용 흐름만 지나가고, 막는 규칙은 따로 없음 */}
       {moaviView && (
-        <Box data-testid='moavi-policy-intro' sx={{ mb: 1.5, px: 2, py: 1.25, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'action.hover', fontSize: 13, lineHeight: 1.6, color: 'text.primary' }}>
-          {ko
-            ? <><b>제로 트러스트</b> — 아래 <b>허용 흐름</b>에 적은 통신만 지나갑니다. 그 밖의 통신은 영역이 <b>적용</b>이면 막고, <b>관찰</b>이면 막지 않고 기록만 합니다. 막는 규칙은 따로 만들지 않습니다. 막히는 통신은 <b>통신 기록 › 막힌 통신</b>에서 골라 허용 흐름으로 만들 수 있습니다.</>
-            : <><b>Zero trust</b> — only the <b>allowed flows</b> below pass. Other traffic is blocked in an <b>enforced</b> zone and only logged in an <b>observed</b> one. There are no deny rules to write: pick blocked traffic in <b>Traffic log › Blocked traffic</b> to allow it.</>}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1.5, flexWrap: 'wrap' }}>
+          <Box data-testid='moavi-policy-intro' sx={{ flex: 1, minWidth: 260, fontSize: 13, color: 'text.secondary' }}>
+            {ko
+              ? <><b>제로 트러스트</b> · 허용 흐름에 적은 통신만 지나가고, 나머지는 <b>적용</b>이면 막고 <b>관찰</b>이면 기록만 합니다.</>
+              : <><b>Zero trust</b> · only the allowed flows pass; the rest is blocked when <b>enforced</b>, logged when <b>observed</b>.</>}
+          </Box>
         </Box>
       )}
-      {moaviView && <MoaviViewSwitch value={view} onChange={setView} />}
-      {cards && (
-        <MoaviPolicyCards
-          connectionId={connectionId}
-          policy={policy}
-          reloadPolicy={reloadPolicy}
-          diff={diff}
-          pendingCount={pendingCount}
-          membersOf={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).length : null)}
-          blockedByZone={uncovered.byZone}
-          canWrite={canWrite}
-          onAddZone={() => setZoneDialog({ item: null })}
-          onEditZone={zone => setZoneDialog({ item: zone })}
-          onSetState={onSetState}
-          onAssign={setAssigning}
-          onAddFlow={initial => flowEditor.create(initial)}
-          onEditFlow={flowEditor.edit}
-          onDeleteFlow={flowEditor.remove}
-          onOpenPlan={onOpenPlan}
-        />
-      )}
-      {!cards && (() => {
+      {(() => {
       // MOAVI: 왼쪽 영역 목록 · 오른쪽 고른 영역(VM · 상태)과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로
       const rail = !!moaviView && policy.zones.length > 0
       const picked = !rail ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
@@ -201,6 +180,36 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       />
       </>
       if (!rail) return right
+      const focusZone = picked === ALL_ZONES ? null : policy.zones.find(z => z.id === picked) ?? null
+      const focus = focusZone && (
+        <MoaviZoneFocus
+          zone={focusZone}
+          zones={policy.zones}
+          flows={policy.flows}
+          members={guestsStatus === 'ready'
+            ? zoneMembers(focusZone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => ({
+              key: `${m.connectionId}/${m.ref.type}/${m.ref.vmid}`,
+              name: m.guest?.name || `${m.ref.type === 'lxc' ? 'CT' : 'VM'} ${m.ref.vmid}`,
+              pending: m.pending,
+              leaving: !!m.change,
+              onRemove: m.change ? undefined : () => edits.changeMember(m.ref, '', m.connectionId),
+            }))
+            : null}
+          flowDiff={diff?.flows}
+          connectionId={connectionId}
+          canWrite={canWrite}
+          onSetState={onSetState}
+          onSetEgress={(zone, action) => { edits.clearMemberError(); egressChange.ask(zone, action) }}
+          onEdit={zone => setZoneDialog({ item: zone })}
+          onDelete={zone => { removal.reset(); setDeleting(zone) }}
+          onOpenDrifts={zone => goToSubTab('drifts', { zoneId: zone.id })}
+          onOpenBlocked={zone => goToSubTab('observation', { zoneId: zone.id })}
+          onAssign={setAssigning}
+          onAddFlow={initial => flowEditor.create(initial)}
+          onEditFlow={flowEditor.edit}
+          onDeleteFlow={flowEditor.remove}
+        />
+      )
       return (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '300px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
           <MoaviZoneRail
@@ -208,10 +217,11 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
             flows={policy.flows}
             selected={picked}
             membersOf={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).length : null)}
+            memberNames={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => m.guest?.name ?? '') : [])}
             onSelect={setRailPick}
             onAdd={canWrite ? () => setZoneDialog({ item: null }) : undefined}
           />
-          <Box sx={{ minWidth: 0 }}>{right}</Box>
+          <Box sx={{ minWidth: 0 }}>{focus || right}</Box>
         </Box>
       )
       })()}

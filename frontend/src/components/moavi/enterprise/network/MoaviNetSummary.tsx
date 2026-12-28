@@ -50,7 +50,7 @@ const TEXT = {
     how: '100점에서 뺀 점수',
     part: { coverage: '방화벽 없는 VM', wouldBlock: '적용하면 막힐 흐름', unknown: '영역 밖 출발지', policy: '정책 상태' } as Record<NetScorePart['key'], string>,
     noFw: (n: number) => `방화벽 없는 VM ${n}대`, noFwSub: (on: number, all: number) => `${all}대 중 ${on}대만 보호 중`, allFw: '모든 VM 이 방화벽으로 보호됨',
-    blocked: (n: number) => `막힌 흐름 ${n}개`, blockedSub: '의도한 차단인지 확인', noBlocked: '막힌 흐름 없음',
+    blocked: (n: number) => `막힌 통신 ${n}종류`, blockedSub: '업무 통신이면 허용', noBlocked: '막힌 통신 없음',
     would: (n: number) => `적용하면 막힐 흐름 ${n}개`, wouldSub: '허용할지 정해야 함', noWould: '적용하면 막힐 흐름 없음',
     unknown: (n: number) => `영역 밖 출발지 ${n.toLocaleString()}회`, unknownSub: '모르는 주소에서 온 통신', noUnknown: '영역 밖 출발지 없음',
     stopped: '비상 정지 중', stoppedSub: '마이크로세그가 꺼져 있음', never: '아직 적용 안 함', neverSub: '영역을 만든 뒤 적용해야 지켜짐',
