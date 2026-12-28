@@ -12,6 +12,7 @@ import { pveFetch } from '@/lib/proxmox/client'
 import { getTenantInfrastructureScope } from '@/lib/tenant/infraScope'
 import { safeLog } from '@/lib/log/sanitize'
 
+import { tenantGuestParamError } from './guestParams'
 import { loadTenantSlugs, resolveUploadOwner } from './scope'
 
 import {
@@ -19,7 +20,12 @@ import {
   type DriveQosCaps,
 } from './drives'
 
-export class DriveScopeError extends Error {}
+export class DriveScopeError extends Error {
+  /** 403 for what is not the tenant's, 400 for a body that says nothing usable. */
+  constructor(message: string, readonly status: 400 | 403 = 403) {
+    super(message)
+  }
+}
 
 /** A validated drive carrying an import-from option (spec Finding I2): PVE
  *  allocates the SOURCE volume's full size regardless of the declared
@@ -50,6 +56,12 @@ export async function enforceTenantDrives(args: {
    *  existing volume owned by this guest; references to other guests' volumes
    *  on shared storage are refused. */
   targetVmid: string
+  /** The body creates the guest: every option of it is forwarded. */
+  create?: boolean
+  /** The configuration of the guest before an update. */
+  currentConfig?: Record<string, unknown> | null
+  /** The configuration the guest runs with, which a `revert` gives back. */
+  runningConfig?: Record<string, unknown> | null
 }): Promise<DriveEnforcement | null> {
   const infra = await getTenantInfrastructureScope(args.tenantId, { ignoreVdcContext: true })
   if (infra.kind !== 'iaas') return null
@@ -69,6 +81,11 @@ export async function enforceTenantDrives(args: {
   const addStorageMbByStorage: Record<string, number> = {}
   let totalAddMb = 0
   const importRefs: ImportRef[] = []
+
+  // Host devices, `args` and, on a creation, any option not listed (v1.6.1).
+  const reverted = typeof args.body.revert === 'string' ? args.body.revert.split(',').map(key => [key.trim(), args.runningConfig?.[key.trim()]]) : []
+  const paramError = tenantGuestParamError(args.type, { ...Object.fromEntries(reverted), ...args.body }, args)
+  if (paramError) throw new DriveScopeError(paramError.error, paramError.status)
 
   // CD-ROM ownership (#894): on a library shared between tenants the listing
   // hides other tenants' uploads, but a forged `ideN=lib:iso/custom-other-…`

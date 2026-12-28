@@ -437,3 +437,28 @@ describe('POST guests create: the vDC quota stays reserved until the task ends (
     expect(afterCbs).toHaveLength(0)
   })
 })
+
+describe('POST guests create: the options of a vDC tenant (upstream v1.6.1)', () => {
+  beforeEach(() => {
+    getTenantInfrastructureScopeMock.mockResolvedValue(iaasInfra(['ceph-nvme']))
+    resolveVdcForTenantMock.mockResolvedValue({ poolName: 'pool-x', quota: null, allowBlankVms: true, storagePolicies: [] })
+  })
+  const create = async (params: any, body: Record<string, unknown>) => (await callRoute(await loadPost(), { params, body })).status
+  const reached = () => pveFetchMock.mock.calls.some(c => c[2]?.method === 'POST')
+
+  it.each([
+    [qemuParams, { hookscript: 'ceph-nvme:snippets/a.pl' }],
+    [qemuParams, { virtiofs0: 'dirid=x' }],
+    [qemuParams, { serial0: '/dev/ttyS0' }],
+    [qemuParams, { args: '-S' }],
+  ])('403 before Proxmox: %j %j', async (params, body) => {
+    expect(await create(params, { vmid: 105, ...body })).toBe(403)
+    expect(reached()).toBe(false)
+  })
+
+  it('the provider keeps every Proxmox option', async () => {
+    getTenantInfrastructureScopeMock.mockResolvedValue({ kind: 'provider' })
+    resolveVdcForTenantMock.mockResolvedValue(null)
+    expect(await create(qemuParams, { vmid: 105, hookscript: 'local:snippets/a.pl' })).toBe(200)
+  })
+})

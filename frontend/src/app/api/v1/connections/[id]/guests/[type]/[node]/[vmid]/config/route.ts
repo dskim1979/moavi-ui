@@ -260,7 +260,7 @@ async function putHandler(
     // .nic.link, .hardware, .boot) and check the union. Tenant MAC and VLAN
     // changes add explicit rights that broad vm.config / vm.config.nic cannot grant.
     let runningConfig: Record<string, unknown> | undefined
-    if (tenantId !== 'default' && hasNicRevert(body)) {
+    if (tenantId !== 'default' && typeof body.revert === 'string' && body.revert) {
       runningConfig = await pveFetch<Record<string, unknown>>(conn,
         `/nodes/${encodeURIComponent(node)}/${type}/${encodeURIComponent(vmid)}/config?current=1`)
       if (currentConfig.digest && runningConfig.digest !== currentConfig.digest) {
@@ -416,7 +416,7 @@ async function putHandler(
     // Disk storage allow-list + storage-policy QoS stamping + quota metering
     // (pre-existing hole: disk keys used to flow verbatim to PVE).
     try {
-      const drives = await enforceTenantDrives({ tenantId, connectionId: id, type: type as 'qemu' | 'lxc', body, targetVmid: vmid })
+      const drives = await enforceTenantDrives({ tenantId, connectionId: id, type: type as 'qemu' | 'lxc', body, targetVmid: vmid, currentConfig, runningConfig })
       if (drives && vdcInfo) {
         // Import-from metering (Finding I2): PVE allocates a full-size
         // volume for scsiN: "gold:0,import-from=gold:vm-100-disk-0", so meter
@@ -441,7 +441,7 @@ async function putHandler(
       }
     } catch (e: any) {
       if (e instanceof DriveScopeError) {
-        return NextResponse.json({ error: e.message }, { status: 403 })
+        return NextResponse.json({ error: e.message }, { status: e.status })
       }
       throw e
     }

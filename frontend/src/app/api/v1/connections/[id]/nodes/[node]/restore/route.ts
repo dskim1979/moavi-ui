@@ -27,6 +27,7 @@ import { resolveVisibleConnectionIds } from "@/lib/api-tokens/scope"
 import { withAudit } from "@/lib/audit/withAudit"
 import { archiveGpuConfig, contingentRefusal, restoreContingentCheck } from "@/lib/gpu/vdcGuard"
 import { holdVdcLock } from "@/lib/gpu/vdcLock"
+import { guardTenantRestore } from "@/lib/vdc/restoreGuard"
 import { releaseWhenTaskStops, reserveVdcGpus } from "@/lib/gpu/vdcPending"
 
 export const runtime = "nodejs"
@@ -41,6 +42,9 @@ async function handler(
   // check until PVE accepted the restore, then they stay reserved until the
   // VM sits in its pool.
   let releaseGpuLock: (() => void) | null = null
+  // Quota of a vDC tenant's restored guest: reserved from the check until the
+  // task ends, released here when the restore is not started.
+  let releaseQuota: (() => void) | null = null
   try {
     const { id, node } = await ctx.params
 
@@ -71,6 +75,9 @@ async function handler(
     if (!vmid) {
       return NextResponse.json({ error: "VMID is required" }, { status: 400 })
     }
+    if (storage !== undefined && storage !== null && typeof storage !== 'string') {
+      return NextResponse.json({ error: "storage must be a string" }, { status: 400 })
+    }
 
     // Tenant scoping. Resolved up-front so every later branch (pbsBackup
     // path, direct-archive path, target storage) goes through the same
@@ -88,6 +95,7 @@ async function handler(
     let allowedStorages: Set<string> | null = null
     let writableStorages: Set<string> | null = null
     let vdcTenant = false
+    let vdc: Awaited<ReturnType<typeof resolveVdcForTenant>> = null
     if (infra.kind === 'iaas') {
       // Verify the target node is in the tenant's vDC. resolveVdcForTenant
       // throws NODE_NOT_AUTHORIZED when the node is outside the allow list;
@@ -106,6 +114,7 @@ async function handler(
         return NextResponse.json({ error: 'No vDC on this connection — restore not allowed' }, { status: 403 })
       }
       vdcTenant = true
+      vdc = vdcInfo
       const scope = infra.vdcScope
       if (!scope) {
         // Cannot happen for a non-default tenant after the v1.4.0 scope
@@ -178,6 +187,7 @@ async function handler(
     //    `pbsBackup: { pbsId, datastore, namespace, backupPath }` and we
     //    look up the PVE storage that targets this (datastore, namespace)
     //    pair, then compose `<storageName>:<backupPath>`.
+    let sourceVerified = false
     let archive: string | null = typeof archiveDirect === 'string' && archiveDirect ? archiveDirect : null
     if (!archive && pbsBackup && typeof pbsBackup === 'object') {
       const { pbsId, datastore, namespace, backupPath } = pbsBackup as {
@@ -207,6 +217,7 @@ async function handler(
           if (!ok) {
             return NextResponse.json({ error: 'PBS backup source is not authorised for this tenant' }, { status: 403 })
           }
+          sourceVerified = true
         }
       }
       // Look up the PBS connection to know which server the PVE storage
@@ -349,6 +360,20 @@ async function handler(
     }
     const targetPool = targetVdc?.pvePoolName ?? null
 
+    // The backup itself (one of the tenant's own guests), the VMID, the
+    // networks, the devices of the host and the quota of a vDC tenant's
+    // restore (lib/vdc/restoreGuard, upstream v1.6.1).
+    if (infra.kind === 'iaas') {
+      if (!vdc) return NextResponse.json({ error: 'No vDC on this connection — restore not allowed' }, { status: 403 })
+      const verdict = await guardTenantRestore({
+        tenantId, connectionId: id, conn, infra, vdc, node,
+        type: type === 'lxc' ? 'lxc' : 'qemu', vmid: String(vmid), archive, sourceVerified,
+        targetStorage, overwritten, overrides: { memory, cores, sockets },
+      })
+      if ('denied' in verdict) return verdict.denied
+      releaseQuota = verdict.release
+    }
+
     // GPUs (#672): the VM a vDC tenant restores holds the GPUs of the backed-up
     // config, drawn on the contingent of the vDC whose pool receives it; a
     // forced restore gives back the GPUs of the VM it overwrites. A config that
@@ -444,6 +469,12 @@ async function handler(
       : null
     releaseGpuLock?.()
     releaseGpuLock = null
+    if (releaseQuota) {
+      const release = releaseQuota
+      releaseQuota = null
+      if (result) after(() => releaseWhenTaskStops(conn, String(result), node, release))
+      else release()
+    }
 
     // roadmap#192: the restored guest shows on the next reload (locked while
     // the task runs), not after the inventory TTL.
@@ -580,6 +611,7 @@ async function handler(
     return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })
   } finally {
     releaseGpuLock?.()
+    releaseQuota?.()
   }
 }
 

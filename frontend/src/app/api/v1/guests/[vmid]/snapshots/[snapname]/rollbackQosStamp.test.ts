@@ -58,6 +58,8 @@ vi.mock('@/lib/vdc/vnets', async (io) => {
 })
 vi.mock('@/lib/proxmox/tasks', () => ({ waitForTask: (...a: any[]) => waitForTaskMock(...a) }))
 vi.mock('@/lib/audit', () => ({ audit: vi.fn() }))
+// The vDC device check of a rollback (copiedDevices) has its own tests; no vDC here.
+vi.mock('@/lib/vdc/quota', () => ({ resolveVdcForTenant: async () => null }))
 
 async function loadPost() {
   const mod = await import('./route')

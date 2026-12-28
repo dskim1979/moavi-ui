@@ -86,6 +86,10 @@ vi.mock("@/lib/tenant/infraScope", async (io) => ({
 vi.mock("@/lib/vdc/quota", () => ({
   resolveVdcForTenant: (...a: any[]) => resolveVdcForTenantMock(...a),
 }))
+// What a vDC tenant may restore has its own tests (lib/vdc/restoreGuard).
+const { restoreGuardMock, releaseQuotaMock } = vi.hoisted(() => ({ restoreGuardMock: vi.fn(), releaseQuotaMock: vi.fn() }))
+vi.mock("@/lib/vdc/restoreGuard", () => ({ guardTenantRestore: (...a: any[]) => restoreGuardMock(...a) }))
+beforeEach(() => { restoreGuardMock.mockReset().mockResolvedValue({ release: releaseQuotaMock }) })
 // Only exercised by the pbsBackup path, which none of these tests take.
 // Spread the real module: the route also imports the pure helpers
 // writableStoragesFor / readOnlyLibraryError (#894); only the PBS access

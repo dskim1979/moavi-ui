@@ -189,10 +189,17 @@ async function handler(
     }
 
     let drives: Awaited<ReturnType<typeof enforceTenantDrives>> = null
+    // A GPU is refused with its own answer (the GPU section of the vDC), any
+    // other device of the host by the option list below.
+    if (type === 'qemu' && Object.keys(hostpciEntries(body)).length > 0) {
+      const vdc = await resolveVdcForTenant(tenantId, id, node).catch(() => null)
+      const gpuRefused = vdc && gpuAddRefusal(await tenantAddsGpu(id, node, hostpciEntries(body), {}))
+      if (gpuRefused) return gpuRefused
+    }
     try {
-      drives = await enforceTenantDrives({ tenantId, connectionId: id, type, body, targetVmid: String(body.vmid ?? '') })
+      drives = await enforceTenantDrives({ tenantId, connectionId: id, type, body, targetVmid: String(body.vmid ?? ''), create: true })
     } catch (e: any) {
-      if (e instanceof DriveScopeError) return NextResponse.json({ error: e.message }, { status: 403 })
+      if (e instanceof DriveScopeError) return NextResponse.json({ error: e.message }, { status: e.status })
       throw e
     }
 

@@ -27,6 +27,7 @@ import {
   DATA_DISK_KEY_RE, LXC_DISK_KEY_RE, parseDriveString, parsePveSizeToMb,
 } from "@/lib/vdc/drives"
 import { restampGuestDrives } from "@/lib/vdc/driveGuard"
+import { copiedDeviceRefusal } from "@/lib/vdc/copiedDevices"
 import { guardSessionGuest } from "@/lib/vdc/guestGuard"
 import { beginProvisioning } from "@/lib/vdc/guestProvisioning"
 import { safeLog } from "@/lib/log/sanitize"
@@ -127,6 +128,14 @@ async function handler(
           conn,
           `/nodes/${encodeURIComponent(node)}/${type}/${encodeURIComponent(vmid)}/config`
         )
+        // A device of the host or `args` the source carries is not handed to
+        // a clone in a vDC; a guest waiting for its next start is judged on
+        // both configurations (upstream v1.6.1).
+        const pendingConfig = await pveFetch<any>(conn, `/nodes/${encodeURIComponent(node)}/${type}/${encodeURIComponent(vmid)}/config?current=1`)
+        for (const source of [vmConfig ?? {}, pendingConfig ?? {}]) {
+          const deviceDenied = await copiedDeviceRefusal({ connectionId: id, type, source, now: { args: vmConfig?.args }, gpuNode: node })
+          if (deviceDenied) return deviceDenied
+        }
         const vcpus = (vmConfig?.cores || 1) * (vmConfig?.sockets || 1)
         // PVE sends `memory` as a property string ("2048", "current=2048"):
         // added raw to the vDC usage it concatenated (5760 + "256" = "5760256") and

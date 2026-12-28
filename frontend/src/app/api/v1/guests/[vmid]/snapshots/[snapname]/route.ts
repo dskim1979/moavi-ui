@@ -15,6 +15,8 @@ import { guardSessionGuest, parseGuestKey, type GuestTarget } from "@/lib/vdc/gu
 import { safeLog } from "@/lib/log/sanitize"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
 import { withAudit } from "@/lib/audit/withAudit"
+import { resolveVdcForTenant } from "@/lib/vdc/quota"
+import { copiedDeviceRefusal } from "@/lib/vdc/copiedDevices"
 
 export const runtime = "nodejs"
 
@@ -115,6 +117,23 @@ async function postHandler(
             { status: 403 },
           )
         }
+      }
+    }
+
+    // A rollback also brings back the devices of the host the guest had then,
+    // which the provider may have taken back (upstream v1.6.1).
+    if (rollbackTenantId !== DEFAULT_TENANT_ID) {
+      try {
+        const vdc = await resolveVdcForTenant(rollbackTenantId, connId, node)
+        if (vdc) {
+          const [source, now] = await Promise.all([snapshotPath(key, snapname, 'config'), `/nodes/${encodeURIComponent(node)}/${type}/${encodeURIComponent(vmid)}/config`]
+            .map(path => pveFetch<Record<string, unknown>>(conn, path)))
+          const deviceDenied = await copiedDeviceRefusal({ connectionId: connId, type: type === 'lxc' ? 'lxc' : 'qemu', source: source ?? {}, now })
+          if (deviceDenied) return deviceDenied
+        }
+      } catch (e: any) {
+        if (e?.message === 'NODE_NOT_AUTHORIZED') return NextResponse.json({ error: 'This node is not authorized for your vDC' }, { status: 403 })
+        throw e
       }
     }
 

@@ -3,18 +3,14 @@ import { NextResponse } from "next/server"
 import { pveFetch } from "@/lib/proxmox/client"
 import { getConnectionById } from "@/lib/connections/getConnection"
 import { buildStorageResourceId, checkPermission, PERMISSIONS } from "@/lib/rbac"
-import { guardTenantStorageWrite, loadTenantSlugs, resolveUploadOwner } from "@/lib/vdc/scope"
-import { getTenantInfrastructureScope, maskingScope } from "@/lib/tenant/infraScope"
+import { guardTenantStorageWrite } from "@/lib/vdc/scope"
+import { tenantVolumeRefusal } from "@/lib/vdc/volumeGuard"
+import { getTenantInfrastructureScope } from "@/lib/tenant/infraScope"
 import { getCurrentTenantId } from "@/lib/tenant"
 import { withPublicApiGuard } from "@/lib/api-tokens/routeGuard"
 import { withAudit } from "@/lib/audit/withAudit"
 
 export const runtime = "nodejs"
-
-// Content types where we enforce filename-prefix ownership for tenants —
-// kept in sync with the listing route so a tenant can't delete a sibling
-// tenant's ISO/import even by guessing the volid.
-const TENANT_FILTERED_CONTENT = new Set(['iso', 'import'])
 
 // DELETE /api/v1/connections/{id}/nodes/{node}/storage/{storage}/content/{volid}
 // Delete a volume from Proxmox storage
@@ -34,9 +30,7 @@ async function deleteHandler(
     // a file named "a%20b.iso" into "a b.iso", and fail on a bare "%".
     const decodedVolid = volid
     // Volid format is "<storage>:<contentType>/<filename>".
-    const volidMatch = decodedVolid.match(/^[^:]+:([^/]+)\/(.+)$/)
-    const itemContent = volidMatch?.[1] || ''
-    const filename = volidMatch?.[2] || ''
+    const filename = /^[^:]+:[^/]+\/(.+)$/.exec(decodedVolid)?.[1] || ''
 
     // The guard needs the target filename: on an ISO library that allows
     // uploads a tenant may only delete its own `custom-<slug>-*` files (#894).
@@ -45,23 +39,13 @@ async function deleteHandler(
 
     const conn = await getConnectionById(id)
 
-    // Tenant-ownership guard for the controlled content types: refuse delete
-    // on iso/import volumes whose filename doesn't match
-    // `custom-<tenantSlug>-*`. Super admins (scope===null) skip this.
+    // provider + msp own the full cluster; a vDC tenant deletes its own
+    // volumes only (disks and backups of its guests included). Judged on all
+    // of its vDCs, whatever the view context.
     const tenantId = await getCurrentTenantId()
-    // provider + msp own the full cluster (maskingScope null → no prefix guard);
-    // iaas tenants keep the per-tenant filename-ownership check below.
-    const scope = maskingScope(await getTenantInfrastructureScope(tenantId))
-    if (scope) {
-      if (TENANT_FILTERED_CONTENT.has(itemContent)) {
-        // Longest-slug ownership: `custom-acme-prod-x` is acme-prod's, not acme's.
-        const { mine, all } = await loadTenantSlugs(tenantId)
-        const owner = resolveUploadOwner(filename, all)
-        if (owner.kind !== 'tenant' || owner.slug !== mine) {
-          return NextResponse.json({ error: "Volume not accessible" }, { status: 403 })
-        }
-      }
-    }
+    const infra = await getTenantInfrastructureScope(tenantId, { ignoreVdcContext: true })
+    const notOwned = await tenantVolumeRefusal({ tenantId, connectionId: id, conn, infra, node, storage, volid: decodedVolid })
+    if (notOwned) return notOwned
 
     await pveFetch<any>(
       conn,
