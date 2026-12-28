@@ -326,8 +326,8 @@ export { PROTECTED_ROLE_IDS, PROVIDER_ONLY_ROLE_IDS }
  * accounts — a provider_admin has equivalent blast radius and deserves the
  * same hiding from tenant operators.
  */
-export async function isUserProtected(userId: string): Promise<boolean> {
-  const row = await prisma.rbacUserRole.findFirst({
+export async function isUserProtected(userId: string, db: Pick<typeof prisma, 'rbacUserRole'> = prisma): Promise<boolean> {
+  const row = await db.rbacUserRole.findFirst({
     where: {
       userId,
       roleId: { in: [...PROTECTED_ROLE_IDS] },

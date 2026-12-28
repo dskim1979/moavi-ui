@@ -43,8 +43,14 @@ vi.mock("@/lib/moavi/auth/national", () => ({
 }))
 vi.mock("@/lib/auth/sessions", () => ({ revokeAllSessions: revokeAllSessionsMock }))
 vi.mock("@/lib/audit", () => ({ audit: auditMock }))
+// The lock and the re-checks under it: accountPlacementRace.db.test.ts, with real rows.
+vi.mock("@/lib/auth/currentSession", () => ({ currentSid: async () => "sid" }))
+vi.mock("@/lib/auth/accountLock", () => ({
+  sessionStillOpen: async () => true,
+  withAccountLock: async (_id: string, run: (tx: any) => unknown) => run((await import("@/lib/db/prisma")).prisma),
+}))
 vi.mock("@/lib/db/prisma", () => ({
-  prisma: { user: { findUnique: userFindUniqueMock, update: userUpdateMock } },
+  prisma: { user: { findUnique: userFindUniqueMock, update: userUpdateMock }, session: { updateMany: vi.fn() } },
 }))
 vi.mock("@/lib/rbac", () => ({
   checkPermission: checkPermissionMock,

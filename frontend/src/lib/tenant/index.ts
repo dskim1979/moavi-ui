@@ -599,10 +599,11 @@ export async function deleteTenant(id: string): Promise<boolean> {
  * membership becomes the user's default automatically (so login lands here
  * instead of falling back to the provider tenant).
  */
-export async function addUserToTenant(userId: string, tenantId: string, isDefault = false): Promise<void> {
+export async function addUserToTenant(userId: string, tenantId: string, isDefault = false, within?: Prisma.TransactionClient): Promise<void> {
   const now = new Date()
 
-  await prisma.$transaction(async tx => {
+  // `within` writes in the transaction of the caller (upstream v1.6.1).
+  const write = async (tx: Prisma.TransactionClient) => {
     let markDefault = isDefault
     if (!markDefault) {
       const existingDefault = await tx.userTenant.findFirst({
@@ -653,7 +654,9 @@ export async function addUserToTenant(userId: string, tenantId: string, isDefaul
         data: { isDefault: true },
       })
     }
-  })
+  }
+
+  await (within ? write(within) : prisma.$transaction(write))
 }
 
 export class TenantMembershipError extends Error {
@@ -664,6 +667,22 @@ export class TenantMembershipError extends Error {
     super(message)
     this.name = "TenantMembershipError"
   }
+}
+
+/**
+ * Sign out a user who leaves a tenant: a session runs in the default
+ * membership, and an account of the tenant's own IdP was signed in by it,
+ * whichever tenant it then worked in (upstream v1.6.1).
+ */
+export async function endSessionsOnLeaving(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  left: { tenantId: string; isDefault: boolean },
+): Promise<void> {
+  const signedInByTenant = left.tenantId !== DEFAULT_TENANT_ID &&
+    (await tx.user.count({ where: { id: userId, oidcConnectionId: left.tenantId } })) > 0
+  if (!left.isDefault && !signedInByTenant) return
+  await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
 }
 
 /**
@@ -728,6 +747,7 @@ export async function removeUserFromTenant(userId: string, tenantId: string): Pr
     // Drop role and direct-permission grants scoped to the removed tenant.
     await tx.rbacUserRole.deleteMany({ where: { userId, tenantId } })
     await tx.rbacUserPermission.deleteMany({ where: { userId, tenantId } })
+    await endSessionsOnLeaving(tx, userId, { tenantId, isDefault: existing.isDefault })
   })
 }
 

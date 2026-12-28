@@ -101,6 +101,16 @@ export function ownRolesError(writer: Pick<AdminWriter, "isToken">, verb: "chang
   return writer.isToken ? `An API token cannot ${verb} the roles of its creator` : `You cannot ${verb} your own roles`
 }
 
+/**
+ * Gate of a role given or removed along the way, by a route that manages users
+ * or tenant members: it needs the right of the role assignments themselves,
+ * admin.rbac (upstream v1.6.1). MOAVI: a token holds it through rbac:write,
+ * there are no separate rbac:assign / rbac:revoke scopes in this version.
+ */
+export async function authorizeRoleChange(_operation: "assign" | "revoke"): Promise<Response | null> {
+  return checkPermission("admin.rbac")
+}
+
 export type TokenCaller = { creatorUserId: string | null }
 
 /**

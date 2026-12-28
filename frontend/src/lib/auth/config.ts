@@ -9,6 +9,7 @@ import { nanoid } from "nanoid"
 import { prisma } from "@/lib/db/prisma"
 import { verifyPassword, hashPassword, needsRehash, burnPasswordCheck } from "./password"
 import { auditKeptForLastSuperAdmin, isExternalProvider, isLastLocalSuperAdmin, localPasswordOnExternalSignIn } from "./localLogin"
+import { handOverAccount } from "./accountHandover"
 import { readGroupsClaim, isLdapGroupAllowed } from "./groupMapping"
 import { authenticateLdapDetailed, isLdapEnabled, getLdapConfig, resolveLdapRole, syncLdapRoleAssignment } from "./ldap"
 import { getOidcConfig, holdsMappedGroup, oidcSeedRoleId, syncOidcRoleAssignment, type OidcConfig } from "./oidc"
@@ -429,7 +430,7 @@ export const authOptions: NextAuthOptions = {
         // Chercher ou créer l'utilisateur (Postgres)
         let user = await prisma.user.findUnique({
           where: { email },
-          select: { id: true, email: true, name: true, role: true, enabled: true, password: true, localLoginAllowed: true, oidcConnectionId: true },
+          select: { id: true, email: true, name: true, role: true, enabled: true, password: true, localLoginAllowed: true, oidcConnectionId: true, authProvider: true, totpEnabled: true },
         })
 
         // An account a tenant's own IdP provisioned belongs to that IdP
@@ -469,11 +470,36 @@ export const authOptions: NextAuthOptions = {
             create: { userId: id, tenantId: "default", isDefault: true, joinedAt: now },
           })
 
-          user = { id, email, name: ldapUser.name, role: "viewer", enabled: true, password: null, localLoginAllowed: false, oidcConnectionId: null }
+          user = { id, email, name: ldapUser.name, role: "viewer", enabled: true, password: null, localLoginAllowed: false, oidcConnectionId: null, authProvider: "ldap", totpEnabled: false }
         } else {
           if (!user.enabled) {
             await logLdapRefusal(credentials.username, "account_disabled") // MOAVI: 이유는 감사 기록에만
             throw new Error("Invalid LDAP credentials") // MOAVI: 실패 이유(비활성 계정)를 알리지 않음
+          }
+
+          // The second factor comes before any write: until it is proven, the
+          // directory neither takes the account over nor gives it a role
+          // (upstream v1.6.1).
+          if (user.totpEnabled) {
+            // Before the second factor (see credentials above).
+            if (await isSessionTenantDisabled(user.id)) {
+              await logLdapRefusal(credentials.username, "tenant_disabled") // MOAVI: 이유는 감사 기록에만
+              throw new Error("Invalid LDAP credentials")
+            }
+            if (!credentials.totpCode) {
+              throw new Error("TOTP_REQUIRED")
+            }
+            const accountId = user.id
+            const { verifyTotpOrRecovery } = await import("@/lib/auth/verify-second-factor")
+            // Same always-on floor as the credentials provider above.
+            const outcome = await withTotpThrottle(accountId, "login", () =>
+              verifyTotpOrRecovery(accountId, credentials.totpCode, null),
+            )
+            if (outcome !== "ok") {
+              await attempt.fail(true)
+              await logLdapRefusal(credentials.username, outcome === "throttled" ? "totp_throttled" : "invalid_totp") // MOAVI: 이유는 감사 기록에만
+              throw new Error("Invalid LDAP credentials")
+            }
           }
 
           // The directory now owns the account: it becomes an LDAP account and
@@ -481,18 +507,23 @@ export const authOptions: NextAuthOptions = {
           const localPassword = await localPasswordOnExternalSignIn(user, now)
 
           // Mettre à jour les infos LDAP, avatar et last_login_at
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              name: ldapUser.name,
-              avatar: ldapUser.avatar,
-              ldapDn: ldapUser.dn,
-              authProvider: "ldap",
-              lastLoginAt: now,
-              updatedAt: now,
-              ...localPassword.data,
-            },
-          })
+          const ldapData = {
+            name: ldapUser.name,
+            avatar: ldapUser.avatar,
+            ldapDn: ldapUser.dn,
+            authProvider: "ldap",
+            lastLoginAt: now,
+            updatedAt: now,
+            ...localPassword.data,
+          }
+          if (!isExternalProvider(user.authProvider) || "password" in localPassword.data) {
+            // First directory sign-in of a local account: its sessions end. A
+            // second factor that is on was proven just above, by the holder of
+            // the directory password: it stays.
+            await handOverAccount(user.id, ldapData, { dropSecondFactor: false })
+          } else {
+            await prisma.user.update({ where: { id: user.id }, data: ldapData })
+          }
           if (localPassword.kept === "last_super_admin" && !user.localLoginAllowed) {
             await auditKeptForLastSuperAdmin(user.email, "ldap")
           }
@@ -540,31 +571,11 @@ export const authOptions: NextAuthOptions = {
           })
         }
 
-        // After the group sync (it can move the user between tenants), before
-        // the second factor (see credentials above).
+        // After the group sync: it can move the user between tenants. The
+        // second factor was checked before any write (upstream v1.6.1).
         if (await isSessionTenantDisabled(user.id)) {
           await logLdapRefusal(credentials.username, "tenant_disabled") // MOAVI: 이유는 감사 기록에만
           throw new Error("Invalid LDAP credentials")
-        }
-
-        const localUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { totpEnabled: true },
-        })
-        if (localUser?.totpEnabled) {
-          if (!credentials.totpCode) {
-            throw new Error("TOTP_REQUIRED")
-          }
-          const { verifyTotpOrRecovery } = await import("@/lib/auth/verify-second-factor")
-          // Same always-on floor as the credentials provider above.
-          const outcome = await withTotpThrottle(user.id, "login", () =>
-            verifyTotpOrRecovery(user.id, credentials.totpCode, null),
-          )
-          if (outcome !== "ok") {
-            await attempt.fail(true)
-            await logLdapRefusal(credentials.username, outcome === "throttled" ? "totp_throttled" : "invalid_totp") // MOAVI: 이유는 감사 기록에만
-            throw new Error("Invalid LDAP credentials")
-          }
         }
 
         await attempt.succeed()
@@ -628,7 +639,7 @@ export const authOptions: NextAuthOptions = {
           // accounts always carry their tenant id.
           where: { oidcSub: sub, OR: [{ oidcConnectionId: PROVIDER_CONNECTION_ID }, { oidcConnectionId: null }] },
           orderBy: { oidcConnectionId: { sort: "asc", nulls: "last" } },
-          select: { id: true, email: true, name: true, role: true, enabled: true, oidcSub: true, password: true, localLoginAllowed: true },
+          select: { id: true, email: true, name: true, role: true, enabled: true, oidcSub: true, password: true, localLoginAllowed: true, authProvider: true },
         })
 
         const matchedByEmail = !existing
@@ -636,7 +647,7 @@ export const authOptions: NextAuthOptions = {
         if (!existing) {
           existing = await prisma.user.findUnique({
             where: { email },
-            select: { id: true, email: true, name: true, role: true, enabled: true, oidcSub: true, password: true, localLoginAllowed: true },
+            select: { id: true, email: true, name: true, role: true, enabled: true, oidcSub: true, password: true, localLoginAllowed: true, authProvider: true },
           })
         }
 
@@ -681,18 +692,25 @@ export const authOptions: NextAuthOptions = {
           // Update existing user. The legacy users.role column is left as-is
           // (mirrors LDAP); the authoritative RBAC assignment is re-synced from
           // the current groups below (issue #383).
-          await prisma.user.update({
-            where: { id: existing.id },
-            data: {
-              name,
-              oidcSub: sub,
-              oidcConnectionId: PROVIDER_CONNECTION_ID,
-              lastLoginAt: now,
-              updatedAt: now,
-              authProvider: "oidc",
-              ...localPassword.data,
-            },
-          })
+          const oidcData = {
+            name,
+            oidcSub: sub,
+            oidcConnectionId: PROVIDER_CONNECTION_ID,
+            lastLoginAt: now,
+            updatedAt: now,
+            authProvider: "oidc",
+            ...localPassword.data,
+          }
+          const wasLocal = !isExternalProvider(existing.authProvider) || "password" in localPassword.data
+          if (matchedByEmail || wasLocal) {
+            // First sign-in of this identity on the account (upstream v1.6.1):
+            // its sessions end. The second factor of a local account goes too,
+            // unless it guards a password kept as emergency access: this
+            // sign-in never asked for it.
+            await handOverAccount(existing.id, oidcData, { dropSecondFactor: wasLocal && !localPassword.kept })
+          } else {
+            await prisma.user.update({ where: { id: existing.id }, data: oidcData })
+          }
           if (localPassword.kept === "last_super_admin" && !existing.localLoginAllowed) {
             await auditKeptForLastSuperAdmin(existing.email, "oidc")
           }
