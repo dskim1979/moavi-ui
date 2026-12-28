@@ -12,6 +12,7 @@ function licenseName(row, held, t) {
   if (held?.label) return held.label
   if (row.role === 'option') return row.capabilities?.length ? row.capabilities.map(optionDisplayName).join(', ') : t('settings.licenseTab.licenses.roleOption')
   if (row.edition === 'enterprise' || row.edition === 'enterprise_plus') return t('settings.licenseTab.summary.enterprise')
+  if (row.edition === 'standard') return t('settings.licenseTab.summary.standard') // MOAVI: Standard 판 이름
   if (row.edition) return row.edition
 
   return row.label || t('settings.licenseTab.licenses.unknown')

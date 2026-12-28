@@ -110,6 +110,8 @@ MOAVI 는 Proxmox VE API 토큰으로 클러스터에 연결합니다. Proxmox �
 
 라이선스는 설치 ID(설치 지문)와 관리하는 Proxmox 클러스터에 묶이며, **인터넷 없이** 활성화합니다. 판과 라이선스 정책은 [판과 라이선스](editions.md) 를 보세요.
 
+화면 맨 위 카드의 이름은 등록한 키의 판입니다(**MOAVI Standard**, **MOAVI Enterprise**, 키가 없으면 **MOAVI Community**). 알림·네트워크 보안 같은 화면 오른쪽 위 배지도 이 서버의 판(**MOAVI STANDARD** 또는 **MOAVI ENTERPRISE**)을 보여 줍니다.
+
 ### 라이선스 활성화 (오프라인)
 
 1. **설정 > 시스템 > 라이선스** 에서 **인터넷에 연결되지 않은 서버인가요?** 를 누릅니다.

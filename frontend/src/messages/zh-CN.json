@@ -4312,6 +4312,7 @@
     "licenseTab": {
       "summary": {
         "enterprise": "MOAVI Enterprise",
+        "standard": "MOAVI Standard",
         "community": "MOAVI Community",
         "awaiting": "等待许可证",
         "awaitingDesc": "已连接到 proxcenter.io，尚未分配许可证",

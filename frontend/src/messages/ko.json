@@ -4322,6 +4322,7 @@
     "licenseTab": {
       "summary": {
         "enterprise": "MOAVI Enterprise",
+        "standard": "MOAVI Standard",
         "community": "MOAVI Community",
         "awaiting": "라이선스 대기 중",
         "awaitingDesc": "라이선스 서버에 연결됨, 아직 할당된 라이선스 없음",

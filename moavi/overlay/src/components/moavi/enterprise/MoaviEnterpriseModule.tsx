@@ -11,6 +11,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 import { useLocale } from 'next-intl'
 
+import { useLicense } from '@/contexts/LicenseContext'
+
 import { Box, Tab, Tabs, Typography, alpha, useTheme } from '@mui/material'
 
 /** MOAVI 제품 색 (로고 그라디언트의 양 끝) */
@@ -77,6 +79,9 @@ export default function MoaviEnterpriseModule({
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  // 배지는 이 서버 라이선스의 판 (Standard 서버의 알림 화면에 ENTERPRISE 로 나오던 문제), 라이선스 없으면 숨김
+  const edition = useLicense().status?.edition
+  const badge = edition === 'standard' ? 'MOAVI STANDARD' : edition === 'enterprise' || edition === 'enterprise_plus' ? L.badge : null
   const current = groupOf(groups, value)
   const lastByGroup = useRef<Record<string, number>>({})
 
@@ -139,9 +144,11 @@ export default function MoaviEnterpriseModule({
               <Typography sx={{ fontSize: '0.76rem', fontWeight: 600, color: status.tone === 'idle' ? 'text.secondary' : TONE_DOT[status.tone] }}>{status.label}</Typography>
             </Box>
           )}
-          <Box component='span' sx={{ fontSize: '0.62rem', fontWeight: 600, letterSpacing: '0.04em', color: '#fff', bgcolor: MOAVI_BLUE, px: 1, py: 0.35, borderRadius: 5 }}>
-            {L.badge}
+          {badge && (
+          <Box component='span' sx={{ fontSize: '0.62rem', fontWeight: 600, letterSpacing: '0.04em', color: '#fff', bgcolor: MOAVI_BLUE, px: 1, py: 0.35, borderRadius: 5 }} data-testid='moavi-edition-badge'>
+            {badge}
           </Box>
+          )}
           {flat && actions}
         </Box>
         </Box>

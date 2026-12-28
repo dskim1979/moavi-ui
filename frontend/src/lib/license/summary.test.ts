@@ -27,6 +27,11 @@ const row = (over: Partial<LicenseTableRow>): LicenseTableRow => ({
 const ids = (status: LicenseStatus, extra = {}) => buildLicenseAlerts(status, extra, NOW).map(a => a.id)
 
 describe('buildLicenseSummary', () => {
+  it('keeps the edition of a Standard key for its name (MOAVI)', () => {
+    const s = buildLicenseSummary(base({ edition: 'standard' }), [row({ edition: 'standard' })], NOW)
+    expect(s).toMatchObject({ state: 'licensed', plan: 'standard' })
+  })
+
   it('describes a connected Enterprise license with its own limit, expiry and last sync (nominal)', () => {
     const s = buildLicenseSummary(base(), [row({})], NOW)
 

@@ -81,6 +81,8 @@ export interface LicenseSummary {
   // awaiting: connected to proxcenter.io but holding no license yet.
   state: 'community' | 'awaiting' | 'licensed' | 'expired'
   edition: 'enterprise' | 'community'
+  // MOAVI: 키에 적힌 판 (standard·enterprise·enterprise_plus). 화면의 라이선스 이름은 이것으로 — edition 은 기능 판정용이라 standard 도 'community' 로 묶임
+  plan?: string
   customer: string | null
   // used is null when the orchestrator did not count the nodes.
   nodes: { used: number | null; max: number; unlimited: boolean; fleet: boolean } | null
@@ -195,6 +197,7 @@ export function buildLicenseSummary(status: LicenseStatus, rows: LicenseTableRow
   return {
     state,
     edition: enterprise ? 'enterprise' : 'community',
+    plan: status.edition || undefined,
     customer: customerName(status),
     nodes,
     validUntil,
