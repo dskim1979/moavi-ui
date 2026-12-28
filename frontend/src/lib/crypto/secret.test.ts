@@ -71,4 +71,10 @@ describe('encryptSecret / decryptSecret', () => {
     parts[1] = Buffer.from('0000000000000000').toString('base64')
     expect(() => decryptSecret(parts.join('.'))).toThrow()
   })
+
+  it('refuses a truncated authentication tag', () => {
+    const parts = encryptSecret('hello').split('.')
+    parts[1] = Buffer.from(parts[1], 'base64').subarray(0, 4).toString('base64')
+    expect(() => decryptSecret(parts.join('.'))).toThrow()
+  })
 })

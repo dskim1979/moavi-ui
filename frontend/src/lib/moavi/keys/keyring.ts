@@ -95,7 +95,9 @@ export function unsealValue(sealed: string, kek: Buffer, name: string): Buffer {
 
   if (parts.length !== 3 || parts.some(p => !p)) throw new Error(`${name}: 봉인 형식이 아닙니다`)
   const [iv, tag, data] = parts.map(p => Buffer.from(p, "base64"))
-  const d = createDecipheriv("aes-256-gcm", kek, iv)
+  // MOAVI: 잘린 GCM 태그 거부 — 짧은 태그는 앞 몇 바이트만 확인됨
+  if (tag.length !== 16) throw new Error(`${name}: 봉인 형식이 아닙니다`)
+  const d = createDecipheriv("aes-256-gcm", kek, iv, { authTagLength: 16 })
 
   d.setAAD(Buffer.from(name, "utf8"))
   d.setAuthTag(tag)

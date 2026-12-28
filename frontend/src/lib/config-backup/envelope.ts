@@ -97,8 +97,11 @@ export async function openBackup<T = unknown>(raw: string, passphrase: string): 
 
   let plain: Buffer
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'base64'))
-    decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'))
+    // A truncated GCM tag would be checked on its first bytes only.
+    const tag = Buffer.from(envelope.tag, 'base64')
+    if (tag.length !== 16) throw new Error('invalid authentication tag length')
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'base64'), { authTagLength: 16 })
+    decipher.setAuthTag(tag)
     plain = Buffer.concat([decipher.update(Buffer.from(envelope.data, 'base64')), decipher.final()])
   } catch (e) {
     // MOAVI: 암호 연산 실패로 감사 기록 (연산 유형 backup_decrypt, 암호 값은 넣지 않음) — 보안기능 확인서 7.1.1

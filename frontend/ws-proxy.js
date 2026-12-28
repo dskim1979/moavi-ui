@@ -70,7 +70,9 @@ function internalSecret() {
   const kek = Buffer.from(require('node:fs').readFileSync(src.replace(/^file:/, ''), 'utf8').trim(), 'hex')
   try {
     const [iv, tag, data] = sealed.slice(4).split('.').map(p => Buffer.from(p, 'base64'))
-    const d = crypto.createDecipheriv('aes-256-gcm', kek, iv)
+    // MOAVI: 잘린 GCM 태그 거부
+    if (!tag || tag.length !== 16) throw new Error('APP_SECRET_SEALED: invalid authentication tag length')
+    const d = crypto.createDecipheriv('aes-256-gcm', kek, iv, { authTagLength: 16 })
     d.setAAD(Buffer.from('APP_SECRET', 'utf8'))
     d.setAuthTag(tag)
     const plain = Buffer.concat([d.update(data), d.final()])

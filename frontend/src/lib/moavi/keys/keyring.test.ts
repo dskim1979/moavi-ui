@@ -62,6 +62,13 @@ describe("봉인 (KEK)", () => {
     expect(() => unsealValue(s, randomBytes(32), "APP_SECRET")).toThrow(/풀리지 않습니다/)
   })
 
+  it("잘린 GCM 태그는 거부", () => {
+    const [iv, tag, data] = sealValue("비밀", kek, "APP_SECRET").slice(4).split(".")
+    const short = "mk1." + [iv, Buffer.from(tag, "base64").subarray(0, 4).toString("base64"), data].join(".")
+
+    expect(() => unsealValue(short, kek, "APP_SECRET")).toThrow(/봉인 형식이 아닙니다/)
+  })
+
   it("wipe 는 버퍼 내용을 바꿈", () => {
     const b = Buffer.alloc(32, 7)
 

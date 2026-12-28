@@ -40,12 +40,18 @@ export function decryptSecret(payload: string) {
   const iv = Buffer.from(ivB64, "base64")
   const tag = Buffer.from(tagB64, "base64")
   const data = Buffer.from(dataB64, "base64")
+  // A truncated GCM tag would be checked on its first bytes only.
+  if (tag.length !== 16) {
+    const err = new Error("Invalid secret payload")
+    noteCryptoFailure("decrypt", err) // MOAVI: 잘린 GCM 태그도 암호 연산 실패로 감사 기록
+    throw err
+  }
   // MOAVI: 현재 키 → 교체 중인 키 → (다시 암호화가 끝나기 전) 예전 키. GCM 인증 태그가 맞는 키가 그 값의 키
   let lastErr: unknown = new Error("No data encryption key")
 
   for (const key of dataKeysForDecrypt()) {
     try {
-      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv)
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 })
 
       decipher.setAuthTag(tag)
 

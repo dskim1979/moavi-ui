@@ -44,6 +44,13 @@ describe('backup envelope', () => {
     await expect(openBackup(JSON.stringify(raw), 'correct horse battery')).rejects.toMatchObject({ code: 'wrong-passphrase' })
   })
 
+  it('rejects a file whose authentication tag was truncated', async () => {
+    const raw = JSON.parse(await sealBackup(payload, 'correct horse battery', '1.4.12'))
+    raw.tag = Buffer.from(raw.tag, 'base64').subarray(0, 4).toString('base64')
+
+    await expect(openBackup(JSON.stringify(raw), 'correct horse battery')).rejects.toMatchObject({ code: 'wrong-passphrase' })
+  })
+
   // MOAVI: 보안기능 확인서 7.1.1 — 복호화 실패는 암호 연산 실패(backup_decrypt)로 감사 기록, 암호 값은 남지 않음
   it('notes a failed decryption as a crypto failure of type backup_decrypt, without the passphrase', async () => {
     ;(globalThis as any).__moaviCryptoFailures = undefined
