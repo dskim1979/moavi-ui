@@ -92,6 +92,16 @@ export async function issueReauthTicket(body: { password?: unknown; totpCode?: u
   return NextResponse.json({ ticket, expiresIn: Math.round(REAUTH_TICKET_TTL_MS / 1000) })
 }
 
+/**
+ * GET /api/v1/moavi/auth/reauth 의 본체: 창에서 무엇을 물을지.
+ *  none = 다시 물을 비밀값이 없음(로컬 비밀번호 · 2FA 없는 SSO 계정, 창 없이 확인표를 받음), password, totp(비밀번호 + 코드)
+ */
+export async function reauthMode(): Promise<NextResponse> {
+  const caller = await sessionCaller()
+  if (!caller) return NextResponse.json({ error: "Re-authentication is only for signed-in users" }, { status: 400 })
+  return NextResponse.json({ ask: caller.totpEnabled ? "totp" : caller.password ? "password" : "none" })
+}
+
 type ReauthBody = { reauth?: { ticket?: unknown } } | null | undefined
 
 /**

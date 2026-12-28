@@ -85,8 +85,17 @@ export function useAdminReauth(): {
   const ticket = useCallback(async (title = '') => {
     let error = ''
     let totp = false
+    // 무엇을 물을지 먼저: 다시 물을 비밀값이 없는 SSO 계정은 창 없이 확인표를 받음, 2FA 계정은 처음부터 코드 칸
+    let skipAsk = false
+    try {
+      const m = await window.fetch('/api/v1/moavi/auth/reauth', { method: 'GET' })
+      const d = m.ok ? await m.json().catch(() => ({})) : {}
+      skipAsk = d?.ask === 'none'
+      totp = d?.ask === 'totp'
+    } catch { /* 모르면 그냥 물음 */ }
     for (;;) {
-      const cred = await askOnce({ title, error, totp })
+      const cred: Cred | null = skipAsk ? { password: '' } : await askOnce({ title, error, totp })
+      skipAsk = false
       if (!cred) { setAsk(null); return null }
       setBusy(true)
       try {
