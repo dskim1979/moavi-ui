@@ -405,7 +405,7 @@ function PointPicker({ points, value, onChange, byTime, ko }: { points: { id: st
   if (!points.length) return null
   const fmt = (at: string) => new Date(at).toLocaleString(ko ? 'ko-KR' : 'en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
   return (
-    <TextField select size='small' label={ko ? '복구 시점' : 'Recovery point'} value={value} onChange={e => onChange(e.target.value)} sx={{ minWidth: 300 }} SelectProps={{ displayEmpty: true, inputProps: { 'data-testid': 'dr-point' } }} InputLabelProps={{ shrink: true }}>
+    <TextField select size='small' label={ko ? '복구 시점' : 'Recovery point'} value={value} onChange={e => onChange(e.target.value)} sx={{ minWidth: 'min(300px,100%)' }} SelectProps={{ displayEmpty: true, inputProps: { 'data-testid': 'dr-point' } }} InputLabelProps={{ shrink: true }}>
       <MenuItem value=''>{ko ? '마지막 복제본 (가장 최근)' : 'Latest replica'}</MenuItem>
       {points.map(p => <MenuItem key={p.id} value={byTime ? p.at : p.id}>{fmt(p.at)}{p.quiesced ? (ko ? ' · 앱 일관성' : ' · app-consistent') : ''}</MenuItem>)}
     </TextField>
@@ -455,9 +455,23 @@ function useOptions(jobId: string | null) {
 }
 
 /** 테스트 VM 만들기 (VM 하나 또는 그룹 전체) */
-function TestDialog({ target, onClose, onDone, L }: { target: { replica?: Replica; group?: Group } | null; onClose: () => void; onDone: () => void; L: L }) {
+function TestDialog({
+  target,
+  group,
+  choose,
+  onClose,
+  onDone,
+  L
+}: {
+  group?: Group
+  choose: (target: { replica?: Replica; group?: Group }) => void
+  target: { replica?: Replica; group?: Group } | null
+  onClose: () => void
+  onDone: () => void
+  L: L
+}) {
   const toast = useToast()
-  const jobId = target?.replica?.id ?? target?.group?.members.find(m => m.replica?.hasCopy)?.jobId ?? null
+  const jobId = target?.replica?.id ?? target?.group?.members.find((m) => m.replica?.hasCopy)?.jobId ?? null
   const { data: opt, error: optionsError } = useOptions(jobId)
   const o = opt?.data
   const g = target?.group
@@ -473,62 +487,165 @@ function TestDialog({ target, onClose, onDone, L }: { target: { replica?: Replic
   const ko = useLocale() !== 'en'
   useEffect(() => {
     if (!target) return
-    setNet(g?.testNetwork ?? { mode: 'down' }); setKeep(g ? g.testKeepHours : 8); setStart(true); setCopyStorage(g?.copyStorage ?? ''); setIdOn(false); setIdentity(null); setBusy(false); setPoint('')
+    setNet(g?.testNetwork ?? { mode: 'down' })
+    setKeep(g ? g.testKeepHours : 8)
+    setStart(true)
+    setCopyStorage(g?.copyStorage ?? '')
+    setIdOn(false)
+    setIdentity(null)
+    setBusy(false)
+    setPoint('')
   }, [target, g])
   if (!target) return null
   const rs = o?.replicaStorages ?? []
-  const fast = !copyStorage && rs.length > 0 && rs.every(s => s.method !== 'copy')
+  const fast = !copyStorage && rs.length > 0 && rs.every((s) => s.method !== 'copy')
   const submit = async () => {
     setBusy(true)
     try {
-      if (g) await post({ action: 'groupTest', groupId: g.id, network: net, keepHours: keep, start, useIdentity: useMemberId, at: point || null })
-      else await post({ action: 'createTest', jobId, network: net, keepHours: keep, start, copyStorage: point ? null : copyStorage || null, identity: idOn ? identity : null, pointId: point || null })
+      if (g)
+        await post({ action: 'groupTest', groupId: g.id, network: net, keepHours: keep, start, useIdentity: useMemberId, at: point || null })
+      else
+        await post({
+          action: 'createTest',
+          jobId,
+          network: net,
+          keepHours: keep,
+          start,
+          copyStorage: point ? null : copyStorage || null,
+          identity: idOn ? identity : null,
+          pointId: point || null
+        })
       toast.success(L.done)
-      onDone(); onClose()
+      onDone()
+      onClose()
     } catch (e: any) {
-      toast.error(String(e?.message || e)); setBusy(false)
+      toast.error(String(e?.message || e))
+      setBusy(false)
     }
   }
   return (
-    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{g ? L.tGroupTitle(g.name) : L.tTitle(target.replica!.name)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
-        <Typography variant='body2' color='text.secondary'>{L.tLead}</Typography>
-        {optionsError && <Alert severity='error'>{L.optionsError}</Alert>}
-        {!o && optionsError ? null : !o ? <CircularProgress size={22} /> : (
-          <>
-            <PointPicker ko={ko} byTime={!!g} value={point} onChange={setPoint}
-              points={g ? groupPoints(g) : target.replica?.points ?? []} />
-            {!g && !point && (
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
+      <RecoveryTitle
+        icon='flask-line'
+        title={g ? L.tGroupTitle(g.name) : L.tTitle(target.replica!.name)}
+        subtitle={'VMware → Proxmox'}
+        onClose={onClose}
+      />
+      <DialogContent
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}
+      >
+        <Alert severity='info'>{L.tLead}</Alert>
+        <NetPanel title={ko ? '테스트 대상' : 'Test target'} icon='stack-line'>
+          <Box sx={formBody}>
+            {group ? (
+              <TextField
+                select
+                size='small'
+                label={ko ? '대상' : 'Target'}
+                disabled={busy}
+                value={g ? '' : (jobId ?? '')}
+                SelectProps={{ displayEmpty: true }}
+                InputLabelProps={{ shrink: true }}
+                onChange={(e) => {
+                  const id = e.target.value
+                  const replica = group.members.find((m) => m.jobId === id)?.replica
+                  if (!id) choose({ group })
+                  else if (replica) choose({ replica })
+                }}
+              >
+                <MenuItem value=''>
+                  {group.name} · {ko ? '전체' : 'All'}
+                </MenuItem>
+                {group.members.map((m) => (
+                  <MenuItem key={m.jobId} value={m.jobId} disabled={!m.replica?.hasCopy || !!m.replica.failover}>
+                    {m.replica?.name ?? L.goneVm}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : (
+              <b>{target.replica?.name ?? g?.name}</b>
+            )}
+            <PointPicker ko={ko} byTime={!!g} value={point} onChange={setPoint} points={g ? groupPoints(g) : (target.replica?.points ?? [])} />
+            {optionsError && <Alert severity='error'>{L.optionsError}</Alert>}
+            {!o && !optionsError && <CircularProgress size={22} />}
+            {o && !g && !point && (
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField select size='small' label={L.copyTo} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 'min(260px, 100%)', maxWidth: '100%' }}>
-                  <MenuItem value=''>{L.sameStorage} ({rs.map(s => s.id).join(', ')})</MenuItem>
-                  {o.storages.map(s => <MenuItem key={s.id} value={s.id}>{s.id} · {s.type}{s.shared ? ` · ${L.shared}` : ''}{s.volumeChain ? ` · ${L.vchain}` : ''} · {gib(s.availBytes)}</MenuItem>)}
+                <TextField
+                  select
+                  size='small'
+                  label={L.copyTo}
+                  value={copyStorage}
+                  onChange={(e) => setCopyStorage(e.target.value)}
+                  sx={{ minWidth: 'min(260px, 100%)', maxWidth: '100%' }}
+                >
+                  <MenuItem value=''>
+                    {L.sameStorage} ({rs.map((s) => s.id).join(', ')})
+                  </MenuItem>
+                  {o.storages.map((s) => (
+                    <MenuItem key={s.id} value={s.id}>
+                      {s.id} · {s.type}
+                      {s.shared ? ` · ${L.shared}` : ''}
+                      {s.volumeChain ? ` · ${L.vchain}` : ''} · {gib(s.availBytes)}
+                    </MenuItem>
+                  ))}
                 </TextField>
-                <Chip size='small' color={fast ? 'success' : 'warning'} variant='outlined' label={`${L.method}: ${fast ? L.fast(rs.map(s => s.type).join('·')) : L.full(gib(o.diskBytes))}`} />
+                <Chip
+                  size='small'
+                  color={fast ? 'success' : 'warning'}
+                  variant='outlined'
+                  label={`${L.method}: ${fast ? L.fast(rs.map((s) => s.type).join('·')) : L.full(gib(o.diskBytes))}`}
+                />
               </Box>
             )}
-            {net.mode === 'map'
-              ? <Alert severity='info' sx={{ py: 0 }}>{ko ? `포트그룹마다 정한 테스트망: ${(net.map ?? []).map(r => `${r.source} → ${r.mode === 'bridge' ? r.bridge : '끊김'}`).join(', ')}` : `Per port group: ${(net.map ?? []).map(r => `${r.source} → ${r.mode === 'bridge' ? r.bridge : 'down'}`).join(', ')}`}</Alert>
-              : <NetPicker value={net} onChange={setNet} bridges={o.bridges} L={L} />}
-            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-              <KeepPicker value={keep} onChange={setKeep} L={L} />
-              <FormControlLabel control={<Switch checked={start} onChange={e => setStart(e.target.checked)} />} label={L.startNow} />
-            </Box>
-            {g
-              ? <FormControlLabel control={<Checkbox checked={useMemberId} onChange={e => setUseMemberId(e.target.checked)} />} label={L.useMemberId} />
-              : (
+            {o && !g && !point && !fast && (
+              <Typography variant='caption'>
+                {ko ? '전체 복사가 끝날 때까지 다음 복제가 대기합니다.' : 'The next replication waits for the full copy.'}
+              </Typography>
+            )}
+          </Box>
+        </NetPanel>
+        {o && (
+          <NetPanel title={ko ? '격리와 보관' : 'Isolation and retention'} icon='global-line'>
+            <Box sx={formBody}>
+              {net.mode === 'map' ? (
+                <Alert severity='info' sx={{ py: 0 }}>
+                  {ko
+                    ? `포트그룹마다 정한 테스트망: ${(net.map ?? []).map((r) => `${r.source} → ${r.mode === 'bridge' ? r.bridge : '끊김'}`).join(', ')}`
+                    : `Per port group: ${(net.map ?? []).map((r) => `${r.source} → ${r.mode === 'bridge' ? r.bridge : 'down'}`).join(', ')}`}
+                </Alert>
+              ) : (
+                <NetPicker value={net} onChange={setNet} bridges={o.bridges} L={L} />
+              )}
+              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                <KeepPicker value={keep} onChange={setKeep} L={L} />
+                <FormControlLabel control={<Switch checked={start} onChange={(e) => setStart(e.target.checked)} />} label={L.startNow} />
+              </Box>
+              {g ? (
+                <FormControlLabel
+                  control={<Checkbox checked={useMemberId} onChange={(e) => setUseMemberId(e.target.checked)} />}
+                  label={L.useMemberId}
+                />
+              ) : (
                 <>
-                  <FormControlLabel control={<Switch checked={idOn} onChange={e => setIdOn(e.target.checked)} />} label={L.identity} />
-                  {idOn && <IdentityEditor value={identity} onChange={setIdentity} nics={o.nics} L={L} />}
+                  <FormControlLabel control={<Switch checked={idOn} onChange={(e) => setIdOn(e.target.checked)} />} label={L.identity} />
                 </>
               )}
-          </>
+            </Box>
+          </NetPanel>
+        )}
+        {o && !g && idOn && (
+          <NetPanel title={o.name + (ko ? ' · 첫 부팅 설정' : ' · First boot')} icon='computer-line'>
+            <Box sx={formBody}>
+              <IdentityEditor value={identity} onChange={setIdentity} nics={o.nics} L={L} />
+            </Box>
+          </NetPanel>
         )}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button variant='contained' disabled={busy || !o} onClick={submit}>{L.create}</Button>
+        <Button variant='contained' disabled={busy || !o} onClick={submit}>
+          {L.create}
+        </Button>
       </DialogActions>
     </Dialog>
   )
@@ -3694,7 +3811,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           </DialogActions>
         </Dialog>
       )}
-      <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
+      <TestDialog target={testTarget} choose={setTestTarget}
+        group={testTarget?.group??(testTarget?.replica?d.groups.find(g=>g.members.some(m=>m.jobId===testTarget.replica!.id)):undefined)} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
       {planPick && (
         <Dialog open onClose={() => setPlanPick(false)} maxWidth='xs' fullWidth data-testid='dr-plan-pick'>
           <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{ko ? '복구 계획 만들기 — 복제 작업 고르기' : 'New recovery plan — pick a replication job'}</DialogTitle>
