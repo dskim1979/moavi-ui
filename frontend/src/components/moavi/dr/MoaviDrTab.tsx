@@ -1,10 +1,9 @@
 'use client'
 
 import { useRecoveryList } from '@/components/automation/site-recovery/RecoveryList'
-import { NetSelect } from '@/components/moavi/enterprise/network/NetPanels'
-import { NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetSelect, netBorder, netRow, netHead, NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
-// MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware 에서 Proxmox 로 복제한 VM 의 DR (XCP-ng 원본은 v1.2.x 에서)
+// MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware 에서 Proxmox 로 복제한 VM 의 DR
 //  ① 보호 그룹: VM 을 묶어 같은 예약 · 켜는 순서 · 훈련 설정 / 그룹 없는 복제도 보임
 //  ② 테스트 VM: 복제본에서 사본을 떠 켬 (새 MAC · 격리망 · 자동 삭제 · IP·호스트 이름 바꾸기) — 복제는 계속
 //     운영으로 전환: 테스트 VM 을 복제본에서 떼어 운영 VM 으로
@@ -30,7 +29,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { useConfirm } from '@/components/common/useConfirm'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
-import MoaviDrCards, { cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
+import { ClusterDiagram, ClusterDetails, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
 import { srBytes } from '@/components/moavi/enterprise/srDashboard'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
@@ -1367,6 +1366,262 @@ const routeOf = (g: Group) => {
   return r ? { src: r.sourceConnectionId, tgt: r.targetConnectionId ?? '' } : { src: '', tgt: '' }
 }
 
+const nodesOf = (rs: Replica[]) => [...new Set(rs.map((r) => r.targetNode).filter(Boolean))].join(', ')
+
+// VM별 최근 이력은 개수가 제한돼 있어 전체 24시간 합계와 구분한다.
+function recentBytes(rs: Replica[]) {
+  const runs = rs.flatMap((r) => r.recent ?? []).filter((x) => Date.parse(x.at) >= Date.now() - 86400000)
+  return runs.length ? runs.reduce((sum, x) => sum + x.bytes, 0) : null
+}
+
+function ProtectionBoard({
+  entries,
+  groups,
+  replicas,
+  ko,
+  dash,
+  view,
+  onView,
+  selected,
+  onSelect,
+  panelTab,
+  onPanelTab,
+  actions,
+  onRunbook,
+  historyFor
+}: Omit<MoaviDrCardsProps, 'models' | 'snapshots' | 'bandwidth'> & {
+  entries: DrCardEntry[]
+  dash: Dashboard
+  groups: Group[]
+  replicas: (id: string) => Replica[]
+  historyFor: (e: DrCardEntry) => { snapshots: DrCardSnap[]; bandwidth: DrCardBw[] }
+}) {
+  const tr = useNetText()
+  const summary = cardSummary(entries)
+  const latest = entries.find((e) => summary.last && latestSync(e.group) === summary.last)
+  const states = {
+    ok: tr('정상', 'Synced'),
+    sync: tr('복사 중', 'Copying'),
+    idle: tr('멈춤', 'Idle'),
+    warn: tr('늦음', 'Late'),
+    bad: tr('오류', 'Error'),
+    over: tr('장애 전환됨', 'Failed over')
+  }
+  const state = (e: DrCardEntry) => (e.failedOver ? 'over' : e.state)
+  const healthy = (e: DrCardEntry) => !e.failedOver && ['ok', 'sync'].includes(e.state)
+  const group = (e: DrCardEntry) => groups.find((g) => g.id === e.group.id)
+  const target = (e: DrCardEntry) => {
+    const g = group(e)
+    return g ? jobFigures(g).target : null
+  }
+  const nodes = (e: DrCardEntry) => nodesOf(replicas(e.group.id))
+  const diagram = (e: DrCardEntry, active: boolean, select: () => void) => (
+    <Box
+      key={e.key}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
+          event.preventDefault()
+          select()
+        }
+      }}
+    >
+      <ClusterDiagram entry={e} ko={ko} selected={active} onSelect={select} onRunbook={() => onRunbook?.(e)} />
+    </Box>
+  )
+  const charts = (n: number) => {
+    const region = document.getElementById('dr-overview-charts')
+    region?.focus({ preventScroll: true })
+    region?.children[n]?.scrollIntoView?.({ block: 'center' })
+  }
+  const k = dash.kpis
+  const list = useRecoveryList(entries, {
+    title: tr('보호 그룹', 'Protection groups'),
+    icon: 'shield-line',
+    id: (e) => e.key,
+    selected,
+    onSelect: (e) => onSelect(e.key),
+    search: (e) => [e.group.name, nodes(e), ...e.group.vms.map((v) => v.name)].join(' '),
+    rowTestId: (e) => 'drcards-row-' + e.group.id,
+    controls: (['cards', 'list'] as const).map((v) => (
+      <Button
+        key={v}
+        size='small'
+        data-testid={'drcards-view-' + v}
+        aria-pressed={view === v}
+        variant={view === v ? 'contained' : 'outlined'}
+        onClick={() => onView(v)}
+      >
+        {v === 'cards' ? tr('구성도', 'Diagram') : tr('목록', 'List')}
+      </Button>
+    )),
+    renderRows:
+      view === 'cards'
+        ? (shown, active, select) => (
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,365px),1fr))', gap: 1, p: 1 }}>
+              {shown.map((e) => diagram(e, e === active, () => select(e)))}
+            </Box>
+          )
+        : undefined,
+    filters: [
+      ['good', tr('정상 그룹', 'Healthy groups'), healthy],
+      ['need', tr('확인 필요', 'Needs attention'), (e) => !healthy(e)],
+      ...Object.entries(states).map(([key, label]): [string, string, (e: DrCardEntry) => boolean] => [key, label, (e) => state(e) === key])
+    ],
+    metrics: [
+      {
+        filter: '',
+        testid: 'drcards-sum-total',
+        label: tr('전체 보호 그룹', 'Protection groups'),
+        value: summary.total,
+        icon: 'shield-line',
+        hint: tr('대상 노드 ', 'Target nodes ') + new Set(entries.flatMap((e) => replicas(e.group.id).map((r) => r.targetNode))).size
+      },
+      {
+        filter: 'good',
+        testid: 'drcards-sum-ok',
+        label: tr('정상 그룹', 'Healthy groups'),
+        value: summary.ok,
+        total: summary.total,
+        icon: 'checkbox-circle-line',
+        color: 'success.main',
+        hint: tr('복사 중 ', 'Copying ') + entries.filter((e) => state(e) === 'sync').length
+      },
+      {
+        filter: 'need',
+        testid: 'drcards-sum-late',
+        label: tr('확인 필요', 'Needs attention'),
+        value: summary.late,
+        total: summary.total,
+        icon: 'alert-line',
+        color: 'error.main',
+        hint: tr('오류 ', 'Errors ') + entries.filter((e) => state(e) === 'bad').length
+      },
+      {
+        testid: 'drcards-sum-last',
+        label: tr('최근 복제', 'Latest copy'),
+        value: relTime(summary.last, ko, ko ? JT.ko : JT.en),
+        hint: latest?.group.name,
+        icon: 'time-line',
+        onClick: latest
+          ? () => {
+              list.showFirst(latest)
+              onPanelTab('detail')
+            }
+          : undefined
+      },
+      {
+        label: tr('보호 VM', 'Protected VMs'),
+        value: k.protected_vms,
+        total: k.protected_vms + k.unprotected_vms,
+        hint: tr('미보호 ', 'Unprotected ') + k.unprotected_vms,
+        icon: 'computer-line',
+        onClick: () => charts(0)
+      },
+      {
+        label: tr('24시간 복제량', 'Replicated in 24 h'),
+        value: srBytes(k.replicated_bytes),
+        hint: tr('동시 실행 ', 'Running ') + k.concurrent_jobs,
+        icon: 'pulse-line',
+        onClick: () => charts(1)
+      }
+    ],
+    columns: [
+      { label: tr('보호 그룹', 'Group'), value: (e) => e.group.name, view: (e) => <b>{e.group.name}</b> },
+      { label: 'VM', value: (e) => e.group.vms.length },
+      {
+        label: tr('상태', 'State'),
+        value: (e) => states[state(e)],
+        view: (e) => (
+          <Chip
+            size='small'
+            variant='outlined'
+            color={healthy(e) ? 'success' : state(e) === 'bad' ? 'error' : 'warning'}
+            label={states[state(e)]}
+          />
+        )
+      },
+      { label: tr('대상 노드', 'Target node'), value: nodes },
+      { label: tr('RPO 목표', 'RPO target'), value: (e) => target(e) ?? -1, view: (e) => fmtDur(target(e), ko) },
+      { label: tr('최근 복제', 'Latest copy'), value: (e) => latestSync(e.group) ?? '', view: (e) => fmtTime(latestSync(e.group), ko) },
+      {
+        label: tr('최근 기록 복제량', 'Recent bytes'),
+        value: (e) => recentBytes(replicas(e.group.id)) ?? -1,
+        view: (e) => fmtSize(recentBytes(replicas(e.group.id)))
+      },
+      {
+        label: tr('동작', 'Actions'),
+        view: (e) => (
+          <>
+            {group(e) && (
+              <Button
+                size='small'
+                variant='outlined'
+                onClick={() => {
+                  list.select(e)
+                  onRunbook?.(e)
+                }}
+              >
+                {tr('런북', 'Runbook')}
+              </Button>
+            )}
+            <IconButton
+              size='small'
+              aria-label={tr('그룹 상세 정보', 'Group details')}
+              onClick={() => {
+                list.select(e)
+                onPanelTab('detail')
+              }}
+            >
+              <i className='ri-arrow-right-s-line' />
+            </IconButton>
+          </>
+        )
+      }
+    ]
+  })
+  const active = list.active
+  return (
+    <Box
+      data-testid='drcards'
+      sx={{
+        '& [data-testid^="drcard-"], & [data-testid^="drcards-"], & .MuiButtonBase-root': { borderRadius: '3px' },
+        '& [data-testid="drcards-panel"] > div:first-child': { ...netHead, mx: -1.75, mt: -1.5 },
+        '& [data-testid^="drcard-src-"], & [data-testid^="drcard-dr-"]': {
+          p: 0.75,
+          boxShadow: 'none',
+          '& > div:first-child': { flexDirection: 'column-reverse', alignItems: 'stretch' }
+        },
+        '& [data-testid^="drcard-rpo-"]': { fontSize: 12, px: 0.5, textAlign: 'center' },
+        '& [data-testid^="drcard-"]:has(> div > [data-testid^="drcard-pipe-"]) > div:last-child': {
+          gridTemplateColumns: 'minmax(0,1fr) minmax(68px,0.7fr) minmax(0,1fr)',
+          gap: 0.5,
+          p: 1
+        }
+      }}
+    >
+      {list.summary}
+      <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) minmax(370px,35%)' } }}>
+        {list.table}
+        {active && (
+          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)' }}>
+            {view === 'list' && diagram(active, true, () => list.select(active))}
+            <ClusterDetails
+              entry={active}
+              ko={ko}
+              panelTab={panelTab}
+              onPanelTab={onPanelTab}
+              actions={actions}
+              {...historyFor(active)}
+              details={<MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} />}
+            />
+          </Box>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
 function JobCard({ g, J, ko, onOpen, onEdit, disabled }: { g: Group; J: JL; ko: boolean; onOpen: () => void; onEdit: () => void; disabled: boolean }) {
   const st = jobState(g)
   const f = jobFigures(g)
@@ -1667,7 +1922,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const [stFilter, setStFilter] = useState('all')
   const [jobOpen, setJobOpen] = useState<string | null>(null)
   // 현황 맨 위 보호 그룹 카드 — 구성도/목록 · 고른 카드 · 오른쪽 탭
-  const [cardsView, setCardsView] = useState<DrCardsView>('cards')
+  const [cardsView, setCardsView] = useState<DrCardsView>('list')
   const [cardSel, setCardSel] = useState<string | null>(null)
   const [cardTab, setCardTab] = useState<'run' | 'detail'>('run')
   const ko = useLocale() !== 'en'
@@ -1738,13 +1993,14 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const drillHistory = d.drills.filter(r => historyDays === '0' || Date.parse(r.startedAt) >= Date.now() - Number(historyDays) * 86400000)
   const compact = view === 'simulation'
   // 보호 그룹 카드 오른쪽 — 고른 그룹 VM 들의 최근 복제 실행 (스냅샷 · 대역폭). 묶이지 않은 VM 카드는 그 VM 들
-  const cardEntryNow = cardEntries(mapModels).find(e => e.key === cardSel) ?? cardEntries(mapModels)[0] ?? null
+  const entries = cardEntries(mapModels)
   const cardReplicas = (gid: string | undefined): Replica[] => {
     if (!gid) return []
     const g = d.groups.find(x => x.id === gid)
     if (g) return g.members.map(m => m.replica).filter((r): r is Replica => !!r)
     return gid === '_ungrouped' ? ungrouped : []
   }
+  const historyFor = (cardEntryNow: DrCardEntry) => {
   const cardRuns = cardReplicas(cardEntryNow?.group.id).flatMap(r => (r.recent ?? []).map(x => ({ ...x, vm: r.name })))
     .filter(x => Number.isFinite(Date.parse(x.at))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const cardSnaps: DrCardSnap[] = cardRuns.map(x => ({
@@ -1753,6 +2009,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   }))
   // 대역폭: 실행마다의 평균 속도를 시간순으로 이음 (24시간 안)
   const cardBw: DrCardBw[] = cardRuns.filter(x => x.ok && x.bps != null && Date.now() - Date.parse(x.at) < 86_400_000).map(x => ({ at: x.at, bps: Number(x.bps) || 0 }))
+  return { snapshots: cardSnaps, bandwidth: cardBw }
+  }
   const cardActions = (e: DrCardEntry) => {
     const g = d.groups.find(x => x.id === e.group.id) ?? null
     const rs = cardReplicas(e.group.id)
@@ -1813,36 +2071,32 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         <>
           {/* 보호 그룹 카드 — 요약 줄 · 그룹마다 원본(왼쪽)/DR(오른쪽) · DR 세부 정보(테스트 전환 · 계획 전환 · 지금 동기화). 쌍이 없으면 예전 토폴로지 */}
           {mapModels.length ? (
-            <MoaviDrCards models={mapModels} ko={ko} view={cardsView} onView={setCardsView} selected={cardSel} onSelect={setCardSel} panelTab={cardTab} onPanelTab={setCardTab}
-              actions={cardActions} snapshots={cardSnaps} bandwidth={cardBw} details={<MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} />}
-              onRunbook={e => { if (d.groups.some(x => x.id === e.group.id)) setJobOpen(e.group.id) }} />
+            <ProtectionBoard entries={entries} dash={dash} groups={d.groups} replicas={cardReplicas}
+              ko={ko} view={cardsView} onView={setCardsView} selected={cardSel} onSelect={setCardSel} panelTab={cardTab} onPanelTab={setCardTab}
+              actions={cardActions} historyFor={historyFor} onRunbook={e => { if (d.groups.some(x => x.id === e.group.id)) setJobOpen(e.group.id) }} />
           ) : (
             <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
               connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
           )}
           {/* Proxmox 사이트 복구와 같은 줄: 보호 상태 · 복제 대역폭 (서버 기록, 24시간 · 7일 · 30일) */}
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1.4fr)' } }}>
+          <Box id='dr-overview-charts' tabIndex={-1} sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1.4fr)', xl: '1fr 1.4fr 1.1fr' },
+            '& > div': { borderRadius: '3px', border: netBorder, p: 1.5 },
+            '& > div > div:first-child': { ...netHead, mx: -1.5, mt: -1.5 },
+            '& > div:last-child': { gridColumn: { md: '1/-1', xl: 'auto' } }
+          }}>
             <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />
             <MoaviSrBandwidth jobs={dash.jobs} connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} throughputUrl={replicaThroughputUrl} />
+            <MoaviSrActivity activity={dash.activity} />
           </Box>
-          {/* DR 훈련 · 테스트 VM (VMware → Proxmox DR 에만 있는 칸) */}
-          <Box>
-            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, minHeight: 32 }}>
-                <i className='ri-flask-line' style={{ fontSize: 18, color: 'var(--mui-palette-success-main)' }} />
-                <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }}>{L.drillCard}</Typography>
-              </Box>
-              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-                <Kpi label={L.lastDrill} value={k.lastDrill ? (k.lastDrill.state === 'passed' ? L.passed : L.failed) : L.none}
-                  sub={k.lastDrill ? `${fmtTime(k.lastDrill.at, ko)} · ${L.vmsChecked(k.lastDrill.vms, k.lastDrill.passed)}` : undefined}
-                  tone={k.lastDrill ? (k.lastDrill.state === 'passed' ? 'ok' : 'error') : undefined} />
-                <Kpi label={L.nextDrill} value={k.nextDrillAt ? fmtTime(k.nextDrillAt, ko) : L.none} />
-                <Kpi label={L.testsLive} value={k.testsRunning} sub={k.nextExpiry ? `${L.nextExpiry} ${fmtTime(k.nextExpiry, ko)}` : undefined} />
-              </Box>
+          <NetPanel title={L.drillCard} icon='flask-line'>
+            <Box sx={{ ...netRow, p: 1.5, '& .MuiCard-root': { borderRadius: '3px' } }}>
+              <Kpi label={L.lastDrill} value={k.lastDrill ? (k.lastDrill.state === 'passed' ? L.passed : L.failed) : L.none}
+                sub={k.lastDrill ? `${fmtTime(k.lastDrill.at, ko)} · ${L.vmsChecked(k.lastDrill.vms, k.lastDrill.passed)}` : undefined}
+                tone={k.lastDrill ? (k.lastDrill.state === 'passed' ? 'ok' : 'error') : undefined} />
+              <Kpi label={L.nextDrill} value={k.nextDrillAt ? fmtTime(k.nextDrillAt, ko) : L.none} />
+              <Kpi label={L.testsLive} value={k.testsRunning} sub={k.nextExpiry ? `${L.nextExpiry} ${fmtTime(k.nextExpiry, ko)}` : undefined} />
             </Box>
-          </Box>
-          {/* 최근 활동은 맨 아래 */}
-          <MoaviSrActivity activity={dash.activity} />
+          </NetPanel>
         </>
       )}
 

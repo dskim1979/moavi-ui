@@ -152,6 +152,14 @@ describe('MoaviDrTab', () => {
     expect(screen.getAllByText(/VMware vSphere/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Proxmox VE/).length).toBeGreaterThan(0)
     expect(screen.getByText('erp-db: 복제 완료')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('drcards-view-cards'))
+    expect(screen.getByTestId('drcard-g1')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('drcards-view-list'))
+    fireEvent.change(within(screen.getByTestId('drcards')).getByRole('searchbox'), { target: { value: 'missing' } })
+    expect(screen.queryByTestId('drcards-row-g1')).toBeNull()
+    fireEvent.click(screen.getByTestId('drcards-sum-last'))
+    expect(screen.getByTestId('drcards-row-g1')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('drcards-detail')).toBeInTheDocument()
     data.dashboard = null
   })
 

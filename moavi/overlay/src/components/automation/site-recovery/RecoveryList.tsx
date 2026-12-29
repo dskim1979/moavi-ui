@@ -33,6 +33,10 @@ export function useRecoveryList<T>(
     icon?: string
     rowTestId?: (item: T) => string
     selected?: string | null
+    controls?: ReactNode
+    searchTestId?: string
+    filterTestId?: string
+    renderRows?: (shown: T[], active: T | undefined, select: (item: T) => void) => ReactNode
     onSelect?: (item: T) => void
   }
 ) {
@@ -102,6 +106,7 @@ export function useRecoveryList<T>(
       title={title + ' · ' + matches.length}
       action={
         <>
+          <Box data-testid={config.searchTestId} sx={{ maxWidth: '100%' }}>
           <NetSearch
             label={title + tr(' 검색', ' search')}
             value={query}
@@ -110,6 +115,8 @@ export function useRecoveryList<T>(
               setPage(1)
             }}
           />
+          </Box>
+          <Box data-testid={config.filterTestId} sx={{ maxWidth: '100%' }}>
           <NetSelect
             label={tr('상태', 'Status')}
             value={filter}
@@ -119,13 +126,15 @@ export function useRecoveryList<T>(
             ]}
             onChange={set}
           />
+          </Box>
+          {config.controls}
           <ButtonBase sx={{ px: 1, height: 32 }} onClick={reset}>
             {tr('초기화', 'Reset')}
           </ButtonBase>
         </>
       }
     >
-      <Box sx={{ overflowX: 'auto' }}>
+      {config.renderRows ? config.renderRows(shown, active, select) : <Box sx={{ overflowX: 'auto' }}>
         <Box
           component='table'
           aria-label={title}
@@ -198,7 +207,7 @@ export function useRecoveryList<T>(
             ))}
           </tbody>
         </Box>
-      </Box>
+      </Box>}
       {!matches.length && (
         <Box sx={{ p: 3, fontSize: 14, color: 'text.secondary' }}>
           {tr('표시할 항목이 없습니다.', 'No matching items.')}
@@ -225,5 +234,11 @@ export function useRecoveryList<T>(
       </Box>
     </NetPanel>
   )
-  return { summary, table, active, select, reset }
+  const showFirst = (item: T) => {
+    reset()
+    choose(id(item))
+    setPage(1 + Math.floor(rows.indexOf(item) / size))
+    config.onSelect?.(item)
+  }
+  return { summary, table, active, select, reset, showFirst, query }
 }
