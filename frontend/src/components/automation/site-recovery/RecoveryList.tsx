@@ -46,7 +46,14 @@ export function useRecoveryList<T>(rows: T[], config: {
   const current = Math.min(page, pages)
   const shown = matches.slice((current-1)*size, current*size)
   const active = shown.find(item => id(item) === (config.selected ?? choice)) ?? shown[0]
-  const select = (item: T) => { choose(id(item)); config.onSelect?.(item) }
+  const select = (item: T) => {
+    // 같은 계획의 다른 VM이 현재 필터나 페이지 밖에 있어도 선택한 행으로 이동한다.
+    const index = matches.indexOf(item)
+    if (index < 0) reset()
+    setPage(1 + Math.floor((index < 0 ? rows.indexOf(item) : index) / size))
+    choose(id(item))
+    config.onSelect?.(item)
+  }
   const reset = () => {
     search(''); set(''); setSort({ index: -1, desc: false }); choose(undefined)
   }
