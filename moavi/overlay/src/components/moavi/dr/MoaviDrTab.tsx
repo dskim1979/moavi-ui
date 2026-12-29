@@ -18,7 +18,7 @@ import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
   FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
-  ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery, useTheme,
 } from '@mui/material'
 import { useLocale } from 'next-intl'
 import { AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
@@ -333,7 +333,7 @@ function ReplicaTransfer({ r, ko, compact }: { r: Replica; ko: boolean; compact?
           <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--mui-palette-primary-main)' }}>{head} {t.pct != null ? `${t.pct}%` : ''}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{fmtRate(t.bps)}</Typography>
         </Box>
-        <LinearProgress variant={t.pct != null ? 'determinate' : 'indeterminate'} value={t.pct ?? 0} sx={{ my: 0.4, height: 6, borderRadius: 3 }} />
+        <LinearProgress variant={t.pct != null ? 'determinate' : 'indeterminate'} value={t.pct ?? 0} sx={{ my: 0.4, height: 6, borderRadius: '3px' }} />
         <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
           {t.totalBytes != null ? (ko ? `${fmtSize(t.doneBytes)} / ${fmtSize(t.totalBytes)} · 남은 ${fmtSize(t.remainingBytes)}` : `${fmtSize(t.doneBytes)} / ${fmtSize(t.totalBytes)} · ${fmtSize(t.remainingBytes)} left`) : ''}
           {t.etaSec != null ? (ko ? ` · 약 ${fmtDur(t.etaSec, ko)} 남음` : ` · about ${fmtDur(t.etaSec, ko)} left`) : ''}
@@ -2889,7 +2889,7 @@ function jobFigures(g: Group) {
     bps: tr.reduce((s, t) => s + (t.bps || 0), 0), pct: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
   }
 }
-const rpoTone = (ratio: number | null) => (ratio == null ? undefined : ratio <= 1 ? '#1D9E75' : ratio <= 2 ? '#EF9F27' : '#E24B4A')
+const rpoTone = (ratio: number | null) => (ratio == null ? undefined : ratio <= 1 ? 'success.main' : ratio <= 2 ? 'warning.main' : 'error.main')
 const relTime = (iso: string | null | undefined, ko: boolean, J: JL, future = false) => {
   if (!iso) return '—'
   const s = Math.round(Math.abs(Date.parse(iso) - Date.now()) / 1000)
@@ -2906,6 +2906,19 @@ const nodesOf = (rs: Replica[]) => [...new Set(rs.map((r) => r.targetNode).filte
 function recentBytes(rs: Replica[]) {
   const runs = rs.flatMap((r) => r.recent ?? []).filter((x) => Date.parse(x.at) >= Date.now() - 86400000)
   return runs.length ? runs.reduce((sum, x) => sum + x.bytes, 0) : null
+}
+
+// 상세 영역이 표 아래로 내려가는 폭에서는 선택 직후 상세로 이동한다.
+function useBoardDetails() {
+  const theme = useTheme()
+  const stacked = useMediaQuery(theme.breakpoints.down('lg'))
+  const ref = useRef<HTMLDivElement>(null)
+  const reveal = () => {
+    if (!stacked) return
+    ref.current?.focus({ preventScroll: true })
+    ref.current?.scrollIntoView?.({ block: 'start' })
+  }
+  return { ref, reveal }
 }
 
 function ProtectionBoard({
@@ -2930,6 +2943,7 @@ function ProtectionBoard({
   replicas: (id: string) => Replica[]
   historyFor: (e: DrCardEntry) => { snapshots: DrCardSnap[]; bandwidth: DrCardBw[] }
 }) {
+  const details = useBoardDetails()
   const tr = useNetText()
   const summary = cardSummary(entries)
   const latest = entries.find((e) => summary.last && latestSync(e.group) === summary.last)
@@ -2952,6 +2966,7 @@ function ProtectionBoard({
   const diagram = (e: DrCardEntry, active: boolean, select: () => void) => (
     <Box
       key={e.key}
+      sx={{ '& > div > div:last-child': { gridTemplateColumns: 'minmax(0,1fr) minmax(68px,0.7fr) minmax(0,1fr)', gap: 0.5, p: 1 } }}
       tabIndex={0}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
@@ -2974,7 +2989,10 @@ function ProtectionBoard({
     icon: 'shield-line',
     id: (e) => e.key,
     selected,
-    onSelect: (e) => onSelect(e.key),
+    onSelect: (e) => {
+      onSelect(e.key)
+      details.reveal()
+    },
     search: (e) => [e.group.name, nodes(e), ...e.group.vms.map((v) => v.name)].join(' '),
     rowTestId: (e) => 'drcards-row-' + e.group.id,
     controls: (['cards', 'list'] as const).map((v) => (
@@ -3004,7 +3022,10 @@ function ProtectionBoard({
     ],
     metrics: [
       {
-        filter: '',
+        onClick: () => {
+          list.reset()
+          onSelect(entries[0].key)
+        },
         testid: 'drcards-sum-total',
         label: tr('전체 보호 그룹', 'Protection groups'),
         value: summary.total,
@@ -3126,19 +3147,14 @@ function ProtectionBoard({
           boxShadow: 'none',
           '& > div:first-child': { flexDirection: 'column-reverse', alignItems: 'stretch' }
         },
-        '& [data-testid^="drcard-rpo-"]': { fontSize: 12, px: 0.5, textAlign: 'center' },
-        '& [data-testid^="drcard-"]:has(> div > [data-testid^="drcard-pipe-"]) > div:last-child': {
-          gridTemplateColumns: 'minmax(0,1fr) minmax(68px,0.7fr) minmax(0,1fr)',
-          gap: 0.5,
-          p: 1
-        }
+        '& [data-testid^="drcard-rpo-"]': { fontSize: 12, px: 0.5, textAlign: 'center' }
       }}
     >
       {list.summary}
       <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) minmax(370px,35%)' } }}>
         {list.table}
         {active && (
-          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)' }}>
+          <Box ref={details.ref} tabIndex={-1} sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)', scrollMarginTop: 80 }}>
             {view === 'list' && diagram(active, true, () => list.select(active))}
             <ClusterDetails
               entry={active}
@@ -3224,7 +3240,7 @@ function JobList({
     ],
     metrics: [
       {
-        filter: '',
+        onClick: () => list.reset(),
         label: tr('전체 복제 작업', 'Replication jobs'),
         value: total,
         icon: 'stack-line',
@@ -3424,6 +3440,7 @@ function Facts({ items }: { items: [string, React.ReactNode][] }) {
 }
 
 function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (r: Replica) => void; reprotect: (g: Group) => void }) {
+  const details = useBoardDetails()
   const tr = useNetText()
   const [expanded, expand] = useState('')
   const rows = d.replicas
@@ -3454,6 +3471,7 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
     title: tr('VM별 복원 지점', 'Restore points by VM'),
     icon: 'time-line',
     id: (x) => x.r.id,
+    onSelect: details.reveal,
     rowTestId: (x) => 'dr-points-' + x.r.id,
     search: ({ r, job }) => [r.name, r.targetNode, r.targetVmid, job?.name].join(' '),
     ...summarize(
@@ -3533,71 +3551,73 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
       <Box sx={netSplit}>
         {list.table}
         {x && (
-          <NetPanel
-            title={x.r.name}
-            icon='computer-line'
-            action={
-              x.job && (
-                <Button size='small' onClick={() => open(x.job!.id)}>
-                  {tr('작업 상세', 'Job details')}
-                </Button>
-              )
-            }
-          >
-            <Facts
-              items={[
-                [tr('복제 작업', 'Job'), x.job?.name ?? '—'],
-                [tr('복구 대상', 'Target'), [x.r.targetNode, x.r.targetVmid].filter(Boolean).join(' · ')],
-                [tr('보관 중인 지점', 'Points'), x.count],
-                [L.colState, <RpoChip r={x.r} L={L} />]
-              ]}
-            />
-            <Box sx={netHead}>
-              {tr('최근 복원 지점', 'Recent restore points')}
-              {x.pts.length > 6 && (
-                <Button
-                  size='small'
-                  sx={{ ml: 'auto' }}
-                  aria-expanded={expanded === x.r.id}
-                  onClick={() => expand(expanded === x.r.id ? '' : x.r.id)}
-                >
-                  {expanded === x.r.id ? tr('접기', 'Collapse') : tr('전체 보기', 'View all')}
-                </Button>
+          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+            <NetPanel
+              title={x.r.name}
+              icon='computer-line'
+              action={
+                x.job && (
+                  <Button size='small' onClick={() => open(x.job!.id)}>
+                    {tr('작업 상세', 'Job details')}
+                  </Button>
+                )
+              }
+            >
+              <Facts
+                items={[
+                  [tr('복제 작업', 'Job'), x.job?.name ?? '—'],
+                  [tr('복구 대상', 'Target'), [x.r.targetNode, x.r.targetVmid].filter(Boolean).join(' · ')],
+                  [tr('보관 중인 지점', 'Points'), x.count],
+                  [L.colState, <RpoChip r={x.r} L={L} />]
+                ]}
+              />
+              <Box sx={netHead}>
+                {tr('최근 복원 지점', 'Recent restore points')}
+                {x.pts.length > 6 && (
+                  <Button
+                    size='small'
+                    sx={{ ml: 'auto' }}
+                    aria-expanded={expanded === x.r.id}
+                    onClick={() => expand(expanded === x.r.id ? '' : x.r.id)}
+                  >
+                    {expanded === x.r.id ? tr('접기', 'Collapse') : tr('전체 보기', 'View all')}
+                  </Button>
+                )}
+              </Box>
+              {x.pts.length ? (
+                x.pts
+                  .slice(0, expanded === x.r.id ? undefined : 6)
+                  .map((p, i) => (
+                    <Stage
+                      key={p.id}
+                      index={i}
+                      title={fmtTime(p.at, ko)}
+                      end={
+                        <Chip
+                          size='small'
+                          variant='outlined'
+                          color={p.quiesced ? 'success' : 'default'}
+                          label={p.quiesced ? tr('앱 일관성', 'App consistent') : tr('일반', 'Standard')}
+                        />
+                      }
+                    />
+                  ))
+              ) : (
+                <Box sx={{ p: 2 }}>{x.r.hasCopy ? tr('마지막 복제본만', 'Latest copy only') : L.noCopy}</Box>
               )}
-            </Box>
-            {x.pts.length ? (
-              x.pts
-                .slice(0, expanded === x.r.id ? undefined : 6)
-                .map((p, i) => (
-                  <Stage
-                    key={p.id}
-                    index={i}
-                    title={fmtTime(p.at, ko)}
-                    end={
-                      <Chip
-                        size='small'
-                        variant='outlined'
-                        color={p.quiesced ? 'success' : 'default'}
-                        label={p.quiesced ? tr('앱 일관성', 'App consistent') : tr('일반', 'Standard')}
-                      />
-                    }
-                  />
-                ))
-            ) : (
-              <Box sx={{ p: 2 }}>{x.r.hasCopy ? tr('마지막 복제본만', 'Latest copy only') : L.noCopy}</Box>
-            )}
-            <Box sx={{ p: 1.5 }}>
-              {x.r.failover && (
-                <Alert severity='warning'>
-                  {tr(
-                    '복제가 멈추고 DR에서 운영 중입니다. 다시 보호하면 새 지점부터 쌓입니다.',
-                    'Replication stopped. Reprotect to start new points.'
-                  )}
-                </Alert>
-              )}
-              {action(x)}
-            </Box>
-          </NetPanel>
+              <Box sx={{ p: 1.5 }}>
+                {x.r.failover && (
+                  <Alert severity='warning'>
+                    {tr(
+                      '복제가 멈추고 DR에서 운영 중입니다. 다시 보호하면 새 지점부터 쌓입니다.',
+                      'Replication stopped. Reprotect to start new points.'
+                    )}
+                  </Alert>
+                )}
+                {action(x)}
+              </Box>
+            </NetPanel>
+          </Box>
         )}
       </Box>
       {!rows.length && <Alert severity='info'>{L.noReplicas}</Alert>}
@@ -3623,6 +3643,7 @@ function PlanBoard({
   test: (g: Group) => void
   report: (id: string) => void
 }) {
+  const details = useBoardDetails()
   const tr = useNetText()
   const network = (g: Group) => g.testNetwork?.mode === 'bridge' || !!g.testNetwork?.map?.some((x) => x.mode === 'bridge')
   const ip = (g: Group) => g.policy?.ipRules?.length ?? 0
@@ -3643,6 +3664,7 @@ function PlanBoard({
     title: tr('작업별 복구 계획', 'Recovery plans by job'),
     icon: 'shield-line',
     id: (g) => g.id,
+    onSelect: details.reveal,
     rowTestId: (g) => 'dr-plan-' + g.id,
     search: (g) => [g.name, netLabel(g.testNetwork, L), ...g.members.map((m) => m.replica?.name)].join(' '),
     ...summarize(
@@ -3699,55 +3721,59 @@ function PlanBoard({
       <Box sx={netSplit}>
         {list.table}
         {g && (
-          <NetPanel
-            title={g.name}
-            icon='stack-line'
-            action={
-              <Button size='small' onClick={() => open(g.id)}>
-                {tr('작업 상세', 'Job details')}
-              </Button>
-            }
-          >
-            <GroupRoute g={g} />
-            <Box sx={netHead}>
-              {tr('시작 순서', 'Boot order')} · {g.members.length}
-              <Button sx={{ ml: 'auto' }} disabled={!d.licensed} size='small' onClick={() => edit(g, 0)}>
-                {tr('계획 편집', 'Edit plan')}
-              </Button>
-            </Box>
-            {g.members.map((m, i) => (
-              <Stage
-                key={m.jobId}
-                index={i}
-                title={m.replica?.name ?? L.goneVm}
-                hint={
-                  i === g.members.length - 1 ? tr('마지막 VM', 'Last VM') : tr('다음 VM까지 ', 'Delay to next VM ') + m.delaySec + tr('초', ' s')
-                }
-              />
-            ))}
-            <Box sx={netHead}>
-              {tr('최근 훈련', 'Recent drill')} {result(g)}
-            </Box>
-            <Facts
-              items={[
-                [tr('부팅 확인', 'Boot checks'), drill ? drill.results.filter((r) => r.ok).length + ' / ' + drill.results.length : '—'],
-                [L.colDrillSched, schedule ? describeDrillSchedule(schedule, ko) : L.noSched]
-              ]}
-            />
-            <Box sx={{ ...netRow, p: 1.5 }}>
-              <Button size='small' disabled={!d.licensed} onClick={() => edit(g, 4)}>
-                {tr('예약 훈련 설정', 'Schedule drill')}
-              </Button>
-              {g.lastDrill && (
-                <Button size='small' onClick={() => report(g.lastDrill!.id)}>
-                  {tr('훈련 결과 보고서', 'Drill report')}
+          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+            <NetPanel
+              title={g.name}
+              icon='stack-line'
+              action={
+                <Button size='small' onClick={() => open(g.id)}>
+                  {tr('작업 상세', 'Job details')}
                 </Button>
-              )}
-              <Button variant='contained' size='small' disabled={!d.licensed} onClick={() => test(g)}>
-                {L.testVm}
-              </Button>
-            </Box>
-          </NetPanel>
+              }
+            >
+              <GroupRoute g={g} />
+              <Box sx={netHead}>
+                {tr('시작 순서', 'Boot order')} · {g.members.length}
+                <Button sx={{ ml: 'auto' }} disabled={!d.licensed} size='small' onClick={() => edit(g, 0)}>
+                  {tr('계획 편집', 'Edit plan')}
+                </Button>
+              </Box>
+              {g.members.map((m, i) => (
+                <Stage
+                  key={m.jobId}
+                  index={i}
+                  title={m.replica?.name ?? L.goneVm}
+                  hint={
+                    i === g.members.length - 1
+                      ? tr('마지막 VM', 'Last VM')
+                      : tr('다음 VM까지 ', 'Delay to next VM ') + m.delaySec + tr('초', ' s')
+                  }
+                />
+              ))}
+              <Box sx={netHead}>
+                {tr('최근 훈련', 'Recent drill')} {result(g)}
+              </Box>
+              <Facts
+                items={[
+                  [tr('부팅 확인', 'Boot checks'), drill ? drill.results.filter((r) => r.ok).length + ' / ' + drill.results.length : '—'],
+                  [L.colDrillSched, schedule ? describeDrillSchedule(schedule, ko) : L.noSched]
+                ]}
+              />
+              <Box sx={{ ...netRow, p: 1.5 }}>
+                <Button size='small' disabled={!d.licensed} onClick={() => edit(g, 4)}>
+                  {tr('예약 훈련 설정', 'Schedule drill')}
+                </Button>
+                {g.lastDrill && (
+                  <Button size='small' onClick={() => report(g.lastDrill!.id)}>
+                    {tr('훈련 결과 보고서', 'Drill report')}
+                  </Button>
+                )}
+                <Button variant='contained' size='small' disabled={!d.licensed} onClick={() => test(g)}>
+                  {L.testVm}
+                </Button>
+              </Box>
+            </NetPanel>
+          </Box>
         )}
       </Box>
       {!d.groups.length && (
@@ -3775,6 +3801,7 @@ function EmergencyBoard({
   recover: (g: Group, jobId: string | null) => void
   reprotect: (g: Group) => void
 }) {
+  const details = useBoardDetails()
   const tr = useNetText()
   const rows = d.groups.flatMap((g) => g.members.map((m, i) => ({ g, m, i, r: m.replica })))
   const ready = ({ r }: (typeof rows)[number]) => !!r?.hasCopy && !r.failover
@@ -3786,6 +3813,7 @@ function EmergencyBoard({
     title: tr('복구 대상 VM', 'Recovery VMs'),
     icon: 'alert-line',
     id: (x) => x.g.id + '/' + x.m.jobId,
+    onSelect: details.reveal,
     rowTestId: (x) => 'dr-emergency-' + x.g.id + (x.i ? '-' + x.m.jobId : ''),
     search: ({ g, r }) => [g.name, r?.name, r?.targetVmid, r?.targetNode].join(' '),
     ...summarize(
@@ -3851,61 +3879,69 @@ function EmergencyBoard({
       <Box sx={netSplit}>
         {list.table}
         {x && g && (
-          <NetPanel
-            title={g.name}
-            icon='stack-line'
-            action={
-              <Button size='small' onClick={() => open(g.id)}>
-                {tr('작업 상세', 'Job details')}
-              </Button>
-            }
-          >
-            <GroupRoute g={g} />
-            <Facts
-              items={[
-                [J.rpoTarget, fmtDur(goal(x), ko)],
-                [J.rpoActual, fmtDur(x.r?.rpo.ageSec, ko)],
-                [J.last, fmtTime(x.r?.lastSyncAt, ko)]
-              ]}
-            />
-            <Box sx={netHead}>
-              {tr('복구 순서', 'Recovery order')} · {g.members.length}
-            </Box>
-            {g.members.map((m, i) => (
-              <Stage
-                index={i}
-                key={m.jobId}
-                title={m.replica?.name ?? L.goneVm}
-                hint={[m.replica?.targetNode, m.replica?.targetVmid].filter(Boolean).join(' · ')}
-                end={m.jobId === x.m.jobId ? <Chip size='small' color='primary' label={tr('선택', 'Selected')} /> : badge(m.replica)}
-              />
-            ))}
-            <Box sx={{ ...netRow, p: 1.5 }}>
-              <Button
-                variant='contained'
-                size='small'
-                color='error'
-                disabled={!d.licensed || jobState(g) === 'failed_over' || !g.members.some((m) => m.replica?.hasCopy)}
-                onClick={() => recover(g, null)}
-                data-testid={'dr-recover-' + g.id}
-              >
-                {tr('작업 전체 복구', 'Recover entire job')}
-              </Button>
-              {g.members.some((m) => canReprotect(m.replica)) && (
-                <Button size='small' variant='outlined' disabled={!d.licensed} data-testid={'dr-reprotect-' + g.id} onClick={() => reprotect(g)}>
-                  {tr('다시 보호', 'Protect again')}
+          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+            <NetPanel
+              title={g.name}
+              icon='stack-line'
+              action={
+                <Button size='small' onClick={() => open(g.id)}>
+                  {tr('작업 상세', 'Job details')}
                 </Button>
-              )}
-            </Box>
-            <Box sx={netHead}>
-              {tr('Proxmox에서 운영 중', 'Running on Proxmox')} · {over.length}
-            </Box>
-            {over.map((y) => (
-              <Button key={y.g.id + '/' + y.m.jobId} size='small' fullWidth onClick={() => list.select(y)}>
-                {y.g.name} · {y.r?.name} · {y.r?.targetVmid}
-              </Button>
-            ))}
-          </NetPanel>
+              }
+            >
+              <GroupRoute g={g} />
+              <Facts
+                items={[
+                  [J.rpoTarget, fmtDur(goal(x), ko)],
+                  [J.rpoActual, fmtDur(x.r?.rpo.ageSec, ko)],
+                  [J.last, fmtTime(x.r?.lastSyncAt, ko)]
+                ]}
+              />
+              <Box sx={netHead}>
+                {tr('복구 순서', 'Recovery order')} · {g.members.length}
+              </Box>
+              {g.members.map((m, i) => (
+                <Stage
+                  index={i}
+                  key={m.jobId}
+                  title={m.replica?.name ?? L.goneVm}
+                  hint={[m.replica?.targetNode, m.replica?.targetVmid].filter(Boolean).join(' · ')}
+                  end={m.jobId === x.m.jobId ? <Chip size='small' color='primary' label={tr('선택', 'Selected')} /> : badge(m.replica)}
+                />
+              ))}
+              <Box sx={{ ...netRow, p: 1.5 }}>
+                <Button
+                  variant='contained'
+                  size='small'
+                  color='error'
+                  disabled={!d.licensed || jobState(g) === 'failed_over' || !g.members.some((m) => m.replica?.hasCopy)}
+                  onClick={() => recover(g, null)}
+                  data-testid={'dr-recover-' + g.id}
+                >
+                  {tr('작업 전체 복구', 'Recover entire job')}
+                </Button>
+                {g.members.some((m) => canReprotect(m.replica)) && (
+                  <Button
+                    size='small'
+                    variant='outlined'
+                    disabled={!d.licensed}
+                    data-testid={'dr-reprotect-' + g.id}
+                    onClick={() => reprotect(g)}
+                  >
+                    {tr('다시 보호', 'Protect again')}
+                  </Button>
+                )}
+              </Box>
+              <Box sx={netHead}>
+                {tr('Proxmox에서 운영 중', 'Running on Proxmox')} · {over.length}
+              </Box>
+              {over.map((y) => (
+                <Button key={y.g.id + '/' + y.m.jobId} size='small' fullWidth onClick={() => list.select(y)}>
+                  {y.g.name} · {y.r?.name} · {y.r?.targetVmid}
+                </Button>
+              ))}
+            </NetPanel>
+          </Box>
         )}
       </Box>
       {!rows.length && (
@@ -3975,6 +4011,7 @@ function TestsBoard({
   create: (target: { group?: Group; replica?: Replica }) => void
   setPromote: (t: Test) => void
 }) {
+  const details = useBoardDetails()
   const tr = useNetText()
   const [full, setFull] = useState(true)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -3996,6 +4033,7 @@ function TestsBoard({
     title: L.tests,
     icon: 'flask-line',
     id: (t) => t.id,
+    onSelect: details.reveal,
     rowTestId: (t) => 'dr-test-row-' + t.id,
     search: (t) => [t.vmid, t.vmName, source(t), t.node, netLabel(t.network, L)].join(' '),
     controls: (
@@ -4124,84 +4162,86 @@ function TestsBoard({
       <Box sx={netSplit}>
         {list.table}
         {t && (
-          <NetPanel
-            title={
-              <span>
-                {t.vmid} · <span>{t.vmName}</span>
-              </span>
-            }
-            icon='computer-line'
-            action={status(t)}
-          >
-            <Facts
-              items={[
-                [L.colSrc, source(t)],
-                [tr('대상 노드', 'Target node'), t.node],
-                [L.colNet, netLabel(t.network, L)],
-                [L.colExpire, expiry(t)]
-              ]}
-            />
-            <Box sx={{ ...netRow, p: 1.5 }}>
-              {' '}
+          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+            <NetPanel
+              title={
+                <span>
+                  {t.vmid} · <span>{t.vmName}</span>
+                </span>
+              }
+              icon='computer-line'
+              action={status(t)}
+            >
+              <Facts
+                items={[
+                  [L.colSrc, source(t)],
+                  [tr('대상 노드', 'Target node'), t.node],
+                  [L.colNet, netLabel(t.network, L)],
+                  [L.colExpire, expiry(t)]
+                ]}
+              />
+              <Box sx={{ ...netRow, p: 1.5 }}>
+                {' '}
+                {t.state === 'ready' && (
+                  <>
+                    {t.phase === 'running' ? (
+                      <Button
+                        size='small'
+                        startIcon={<i className='ri-shut-down-line' />}
+                        onClick={() => act({ action: 'powerTest', id: t.id, op: 'shutdown' })}
+                        data-testid={`dr-test-off-${t.id}`}
+                      >
+                        {L.powerOff}
+                      </Button>
+                    ) : (
+                      <Button
+                        size='small'
+                        startIcon={<i className='ri-play-line' />}
+                        onClick={() => act({ action: 'powerTest', id: t.id, op: 'start' })}
+                        data-testid={`dr-test-on-${t.id}`}
+                      >
+                        {L.powerOn}
+                      </Button>
+                    )}
+                    <ExtendTest key={t.id} t={t} disabled={disabled} L={L} act={act} />
+                  </>
+                )}
+                {['ready', 'failed'].includes(t.state) && (
+                  <Button
+                    size='small'
+                    color='error'
+                    onClick={async () => {
+                      if (await askConfirm({ message: L.confirmDel(t.vmName, t.vmid) })) void act({ action: 'removeTest', id: t.id })
+                    }}
+                    data-testid={`dr-test-remove-${t.id}`}
+                  >
+                    {L.remove}
+                  </Button>
+                )}
+              </Box>
+              <Box sx={netHead}>
+                {tr('작업 기록', 'Activity')}
+                <Button sx={{ ml: 'auto' }} size='small' onClick={() => setLogOf(t.id)}>
+                  {tr('기록 보기', 'View log')} ›
+                </Button>
+              </Box>
+              {t.lastLog && (
+                <Box sx={{ p: 1.5, fontSize: 13 }}>
+                  {fmtTime(t.lastLog.at, ko)} · {t.lastLog.msg}
+                </Box>
+              )}
               {t.state === 'ready' && (
-                <>
-                  {t.phase === 'running' ? (
-                    <Button
-                      size='small'
-                      startIcon={<i className='ri-shut-down-line' />}
-                      onClick={() => act({ action: 'powerTest', id: t.id, op: 'shutdown' })}
-                      data-testid={`dr-test-off-${t.id}`}
-                    >
-                      {L.powerOff}
-                    </Button>
-                  ) : (
-                    <Button
-                      size='small'
-                      startIcon={<i className='ri-play-line' />}
-                      onClick={() => act({ action: 'powerTest', id: t.id, op: 'start' })}
-                      data-testid={`dr-test-on-${t.id}`}
-                    >
-                      {L.powerOn}
-                    </Button>
-                  )}
-                  <ExtendTest key={t.id} t={t} disabled={disabled} L={L} act={act} />
-                </>
+                <Box sx={{ p: 1.5 }}>
+                  <Alert severity='info' sx={{ mb: 1 }}>
+                    {tr('테스트 중에도 VMware 원본의 복제는 계속됩니다.', 'VMware replication continues during testing.')}
+                  </Alert>
+                  <Button size='small' variant='contained' disabled={disabled} onClick={() => setPromote(t)}>
+                    {L.promote}
+                  </Button>
+                </Box>
               )}
-              {['ready', 'failed'].includes(t.state) && (
-                <Button
-                  size='small'
-                  color='error'
-                  onClick={async () => {
-                    if (await askConfirm({ message: L.confirmDel(t.vmName, t.vmid) })) void act({ action: 'removeTest', id: t.id })
-                  }}
-                  data-testid={`dr-test-remove-${t.id}`}
-                >
-                  {L.remove}
-                </Button>
-              )}
-            </Box>
-            <Box sx={netHead}>
-              {tr('작업 기록', 'Activity')}
-              <Button sx={{ ml: 'auto' }} size='small' onClick={() => setLogOf(t.id)}>
-                {tr('기록 보기', 'View log')} ›
-              </Button>
-            </Box>
-            {t.lastLog && (
-              <Box sx={{ p: 1.5, fontSize: 13 }}>
-                {fmtTime(t.lastLog.at, ko)} · {t.lastLog.msg}
-              </Box>
-            )}
-            {t.state === 'ready' && (
-              <Box sx={{ p: 1.5 }}>
-                <Alert severity='info' sx={{ mb: 1 }}>
-                  {tr('테스트 중에도 VMware 원본의 복제는 계속됩니다.', 'VMware replication continues during testing.')}
-                </Alert>
-                <Button size='small' variant='contained' disabled={disabled} onClick={() => setPromote(t)}>
-                  {L.promote}
-                </Button>
-              </Box>
-            )}
-          </NetPanel>
+            </NetPanel>
+          </Box>
         )}
       </Box>
       {!rows.length && <Alert severity='info'>{L.noTests}</Alert>}
@@ -4630,7 +4670,7 @@ function JobDialog({
                       overflow: 'auto',
                       border: 1,
                       borderColor: 'divider',
-                      borderRadius: 1.5,
+                      borderRadius: '3px',
                       px: 1.25,
                       py: 0.5
                     }}
