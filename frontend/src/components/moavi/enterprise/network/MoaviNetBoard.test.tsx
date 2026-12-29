@@ -20,6 +20,23 @@ const seen = (id: string, dport: string, hits: number): MicrosegSuggestion => ({
 } as MicrosegSuggestion)
 
 describe('MoaviNetBoard', () => {
+  it('does not report an empty policy or no blocked traffic after a failed read', () => {
+    renderWithProviders(<MoaviNetBoard zones={[]} flows={[]} suggestions={[]} coverage={null} pendingChanges={null}
+      unavailable policyUnavailable onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load')
+    expect(screen.queryByText('Nothing blocked')).toBeNull()
+    expect(screen.queryByText('No change')).toBeNull()
+    expect(screen.getByTestId('board-sum-zones')).toHaveTextContent('Unavailable')
+  })
+
+  it('shows the service split even when there is no target zone', () => {
+    renderWithProviders(<MoaviNetBoard zones={[]} flows={[]} suggestions={[{ ...seen('a', '22', 30), dst_zone_id: '' }]}
+      coverage={null} pendingChanges={null} onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />)
+    expect(screen.getByTestId('board-dist')).toHaveTextContent('No traffic has a target zone')
+    fireEvent.click(screen.getByRole('button', { name: 'By service kind' }))
+    expect(screen.getByTestId('board-dist')).toHaveTextContent('100.0%')
+  })
+
   it('draws the panels, resolves from the live list and opens the screens', async () => {
     const onResolve = vi.fn().mockResolvedValue(true)
     const onOpenObservation = vi.fn(), onOpenAnomaly = vi.fn(), onOpenPolicy = vi.fn()

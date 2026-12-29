@@ -24,7 +24,7 @@ const VERDICT_ICON: Record<Verdict, string> = { block: 'ri-forbid-2-line', restr
 
 const T = {
   ko: {
-    title: '탐지 결과와 권고', sub: '탐지마다 막아야 하는지, 확인 후 판단할지를 알려 줍니다', none: '지금 기간에 찾은 이상이 없습니다',
+    title: '탐지 결과와 권고', sub: '탐지마다 막아야 하는지, 확인 후 판단할지를 알려 줍니다', none: '선택한 기간에 탐지된 이상 트래픽이 없습니다.',
     block: '막기', isolate: '격리 (마이크로세그멘테이션)', restrict: '허용할 주소만 남기기 (방화벽)', ack: '정상으로 표시', show: 'VM 보기',
     criteria: '탐지 정책 · 알림', alertsOnShort: '알림 켜짐', alertsOffShort: '알림 꺼짐', critTitle: '이상 탐지 정책과 알림', critLead: '평소 = 지난 7일 동안 같은 길이 기간의 평균. 양이 작으면 배수가 커도 알리지 않습니다. 이 기준은 화면과 알림(서버가 5분마다 판정)에 같이 쓰입니다.',
     exfil: '유출 의심 — 바깥 주소로 (MB 이상)', exfilRatio: '… 그리고 새 주소이거나 평소의 (배 이상)',
@@ -83,7 +83,7 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
   const L = T[ko ? 'ko' : 'en']
   return (
     <Box data-testid='anomaly-advice' sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 44, gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
         <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.title}</Typography>
         <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
       </Box>

@@ -88,7 +88,9 @@ const DAY_MS = DAY_MINUTES * 60_000
 /** About five time labels under the bars, never two on the same bucket. */
 function tickIndexes(count: number, slots = 4): number[] {
   if (count <= 1) return [0]
-  const n = Math.max(1, Math.min(slots, count - 1))
+  // 반올림해도 끝의 두 눈금이 최소 간격보다 가까워지지 않게 합니다.
+  const stride = Math.ceil((count - 1) / Math.max(1, slots))
+  const n = Math.floor((count - 1) / stride)
   return [...new Set(Array.from({ length: n + 1 }, (_, k) => Math.round((k * (count - 1)) / n)))]
 }
 
@@ -197,8 +199,8 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
             <path d={p.line} fill='none' stroke={p.colour} strokeWidth={1.75} strokeLinejoin='round' strokeLinecap='round' />
           </g>
         ))}
-        {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 115 : 85))))).map(i => (
-          <text key={i} x={xs[i]} y={height - 4} textAnchor={tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}</text>
+        {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 135 : 95))))).map(i => (
+          <text key={i} x={xs[i]} y={height - 4} textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}</text>
         ))}
         {hovered && (
           <line data-testid='timeline-guide' x1={guideX} x2={guideX} y1={TOP} y2={TOP + box.height} stroke={theme.palette.text.secondary} strokeWidth={1} strokeDasharray='3 3' pointerEvents='none' />

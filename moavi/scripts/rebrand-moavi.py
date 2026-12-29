@@ -292,8 +292,9 @@ def patch(path: Path, pairs, flags=0):
 
 # 네트워크 보안 — 그래프와 범례가 겹치지 않게 하고 선택한 단위에 맞는 영역 이름을 표시
 patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
-    ('const n = Math.max(2, Math.min(slots, count - 1))', 'const n = Math.max(1, Math.min(slots, count - 1))'),
-    ('Math.max(4, Math.min(10, Math.floor(box.width / 110)))', 'Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 115 : 85))))'),
+    ('  const n = Math.max(2, Math.min(slots, count - 1))', '  // 반올림해도 끝의 두 눈금이 최소 간격보다 가까워지지 않게 합니다.\n  const stride = Math.ceil((count - 1) / Math.max(1, slots))\n  const n = Math.floor((count - 1) / stride)'),
+    ('textAnchor={tickAnchor(i, buckets.length)}', "textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)}"),
+    ('Math.max(4, Math.min(10, Math.floor(box.width / 110)))', 'Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 135 : 95))))'),
     ('left: tipLeft, width: TIP_WIDTH, pointerEvents', "left: tipLeft, width: TIP_WIDTH, maxWidth: '100%', pointerEvents"),
     ("display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>\n            <i", "display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, minWidth: 0 }}>\n            <i"),
     ("variant='caption' noWrap sx={{ ml: 'auto', color: 'text.secondary', flexShrink: 0 }}>{span}", "variant='caption' sx={{ ml: 'auto', color: 'text.secondary' }}>{span}"),
@@ -305,6 +306,12 @@ patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.ts
     ('gap: 0.75, minWidth: 0 }}>\n        {captionLine}', "gap: 0.75, minWidth: 0, ...(fill && { flex: '1 0 auto' }) }}>\n        {captionLine}"),
     ('  if (compact) {\n    // The groups', "  if (compact) {\n    const legend = unit === 'bytes' ? volume : phase === 'ready' ? timeline : null\n    const below = unit === 'events' ? mirror : null\n    // The groups"),
     ("{phase === 'ready' && (timeline.total > 0 || !!mirror?.total) && <LegendChips timeline={timeline} below={mirror} />}", '{legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}'),
+]])
+
+# 네트워크 보안 — 연결 미선택과 정책·통신 조회 실패를 빈 목록과 구분
+patch(FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [(re.escape(old), new, new) for old, new in [
+    ('if (!selectedConnection) return <Box sx={{ p: 3 }} />', "if (!selectedConnection) return <Box role='status' sx={{ p: 3, color: 'text.secondary' }}>\n    {locale === 'en' ? 'Select a connection to see network security status.' : '네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요.'}\n  </Box>"),
+    ("loading: listsPhase === 'loading',", "loading: listsPhase === 'loading',\n          unavailable: listsPhase === 'unavailable',\n          policyUnavailable: !policy && !!microsegPolicy.error,"),
 ]])
 
 # 4-0) PDF 변환 이미지(moavi-weasyprint): 한글 글꼴(나눔고딕·나눔명조, Debian fonts-nanum)을 이미지에 포함

@@ -310,7 +310,9 @@ export default function DashboardTab({
   const coverageShown = shown.map(id => coverage.byCluster[id]).filter((c): c is NonNullable<typeof c> => !!c)
   const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
 
-  if (!selectedConnection) return <Box sx={{ p: 3 }} />
+  if (!selectedConnection) return <Box role='status' sx={{ p: 3, color: 'text.secondary' }}>
+    {locale === 'en' ? 'Select a connection to see network security status.' : '네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요.'}
+  </Box>
 
   return (
     <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -324,6 +326,8 @@ export default function DashboardTab({
           flows: policy?.flows ?? NO_FLOWS,
           suggestions: observed ?? NO_SUGGESTIONS,
           loading: listsPhase === 'loading',
+          unavailable: listsPhase === 'unavailable',
+          policyUnavailable: !policy && !!microsegPolicy.error,
           coverage: postureCoverage,
           canWrite: msAccess.canWrite,
           onResolve: policy ? async (ids: string[], action: 'accept' | 'dismiss') => !!(await resolveObserved(ids, action))?.resolved : undefined,
