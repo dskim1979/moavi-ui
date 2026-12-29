@@ -8,6 +8,7 @@ import { ClusterIcon } from '../../../inventory/components/TreeIcons'
 import type { ClusterCapacity, NodeCapacity, ResourceThresholds } from '../../types'
 import type { ClusterRunway } from '../../algorithms/capacityPlanning'
 import { COLORS } from '../../constants'
+import { tableLayout } from './tableLayout'
 import { EmptyState, PagedTable, SectionCard, UsageBar, focusRowSx, formatDays, type RowFocus } from './ui'
 
 function NPlusOneChip({ cluster }: { cluster: ClusterCapacity }) {
@@ -36,26 +37,22 @@ export default function ClusterCapacityTable({ clusters, nodes, runways, thresho
 }) {
   const t = useTranslations()
 
+  const labels = [
+    t('resources.cluster'), t('resources.cockpit.colNodes'), 'CPU', 'RAM', t('resources.storageLabel'), 'vCPU:pCPU', t('resources.cockpit.colRunway'), 'N+1', t('resources.cockpit.colImbalance'),
+  ]
+
   return (
     <SectionCard id="cockpit-clusters" icon="ri-server-line" title={t('resources.cockpit.clusters')} subtitle={t('resources.cockpit.clustersSub')} flush>
       {clusters.length === 0 ? (
         <EmptyState icon="ri-server-line" text={t('resources.cockpit.noClusters')} />
       ) : (
-        <TableContainer>
+        <TableContainer sx={{ overflow: 'visible' }}>
           <PagedTable items={clusters} focusIndex={focus ? clusters.findIndex(c => c.id === focus.key) : undefined} focusNonce={focus?.nonce}>
             {rows => (
-              <Table size="small">
+              <Table size="small" sx={tableLayout(labels)}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ pl: 2.5 }}>{t('resources.cluster')}</TableCell>
-                    <TableCell>{t('resources.cockpit.colNodes')}</TableCell>
-                    <TableCell>CPU</TableCell>
-                    <TableCell>RAM</TableCell>
-                    <TableCell>{t('resources.storageLabel')}</TableCell>
-                    <TableCell>vCPU:pCPU</TableCell>
-                    <TableCell>{t('resources.cockpit.colRunway')}</TableCell>
-                    <TableCell>N+1</TableCell>
-                    <TableCell sx={{ pr: 2.5 }}>{t('resources.cockpit.colImbalance')}</TableCell>
+                    {labels.map(label => <TableCell key={label}>{label}</TableCell>)}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -67,7 +64,7 @@ export default function ClusterCapacityTable({ clusters, nodes, runways, thresho
                     const clusterNodes = nodes.filter(n => n.connectionId === cluster.id).map(n => ({ status: n.online ? 'online' : 'offline' }))
 
                     return (
-                      <TableRow key={`${cluster.id}:${focus?.key === cluster.id ? focus.nonce : 0}`} hover sx={focusRowSx(focus?.key === cluster.id)}>
+                      <TableRow key={`${cluster.id}:${focus?.key === cluster.id ? focus.nonce : 0}`} hover data-focused={focus?.key === cluster.id} sx={focusRowSx(focus?.key === cluster.id)}>
                         <TableCell sx={{ pl: 2.5, whiteSpace: 'nowrap' }}>
                           <Stack direction="row" alignItems="center" spacing={1}>
                             <ClusterIcon nodes={clusterNodes} />

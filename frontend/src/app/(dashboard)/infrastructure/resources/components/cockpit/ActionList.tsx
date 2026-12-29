@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { Box, Button, Chip, Stack, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
@@ -8,21 +8,26 @@ import { useTranslations } from 'next-intl'
 
 import PagedRows from '@/components/ui/PagedRows'
 
-import type { ActionItem, ActionSeverity } from '../../algorithms/capacityPlanning'
+import type { ActionItem } from '../../algorithms/capacityPlanning'
 import { COLORS } from '../../constants'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { EmptyState, SectionCard } from './ui'
 
-const SEVERITY: Record<ActionSeverity, { color: string; icon: string }> = {
-  critical: { color: COLORS.error, icon: 'ri-error-warning-fill' },
-  warning: { color: COLORS.warning, icon: 'ri-alert-fill' },
-  info: { color: COLORS.info, icon: 'ri-information-fill' },
-}
+const SEVERITY = { critical: COLORS.error, warning: '#c16b0c', info: COLORS.info }
 
-export default function ActionList({ items, onOpen }: { items: ActionItem[]; onOpen: (item: ActionItem) => void }) {
+export default function ActionList({ noData, items, onOpen, open, onToggle, aiOpen, aiDisabled, onToggleAi, children }: {
+  noData?: boolean
+  items: ActionItem[]
+  onOpen: (item: ActionItem) => void
+  open: boolean
+  onToggle: () => void
+  aiOpen: boolean
+  aiDisabled?: boolean
+  onToggleAi: () => void
+  children?: ReactNode
+}) {
   const t = useTranslations()
   const critical = items.filter(i => i.severity === 'critical').length
-  // Folded by default: the count in the header says whether it is worth opening.
-  const [open, setOpen] = useState(false)
 
   // MOAVI: the button names where it leads (a table, the simulator, the savings band).
   const destination = (item: ActionItem) => {
@@ -31,7 +36,7 @@ export default function ActionList({ items, onOpen }: { items: ActionItem[]; onO
       case 'nodes': return t('resources.cockpit.nodeMap')
       case 'pools': return t('resources.cockpit.pools')
       case 'simulator': return t('resources.cockpit.tabs.simulation')
-      default: return t('resources.rightsizing.goSavings')
+      default: return t('resources.overview.summary')
     }
   }
 
@@ -47,34 +52,42 @@ export default function ActionList({ items, onOpen }: { items: ActionItem[]; onO
 
   return (
     <SectionCard
+      id="cockpit-todo"
       icon="ri-list-check-3"
-      title={t('resources.cockpit.toHandle')}
-      subtitle={t('resources.cockpit.toHandleSub')}
-      open={open}
-      onToggle={() => setOpen(prev => !prev)}
-      action={items.length > 0 && (
-        <Chip
-          size="small"
-          label={t('resources.cockpit.toHandleCount', { count: items.length, critical })}
-          sx={{ fontWeight: 600, ...(critical > 0 && { bgcolor: alpha(COLORS.error, 0.12), color: COLORS.error }) }}
-        />
+      title={t('resources.overview.todo')}
+      subtitle={(
+        <Stack direction="row" alignItems="center" gap="8px">
+          <Chip size="small" color="primary" variant="outlined" label={items.length} sx={{ height: 22, fontWeight: 700 }} />
+          <Box component="span" color={critical ? 'error.main' : 'text.secondary'}>{t('resources.overview.criticalCount', { count: critical })}</Box>
+        </Stack>
       )}
+      open={open}
+      onToggle={onToggle}
+      action={(
+        <Button size="small" variant="outlined" aria-expanded={aiOpen} disabled={aiDisabled} onClick={onToggleAi}
+          startIcon={<i className="ri-sparkling-line" />} sx={{ color: moaviText(COLORS.ram), borderColor: alpha(COLORS.ram, 0.4),
+            bgcolor: alpha(COLORS.ram, 0.06), fontSize: 12, px: '10px', minHeight: 30 }}>
+          {t(aiOpen ? 'resources.overview.hideAi' : 'resources.overview.showAi')}
+        </Button>
+      )}
+      flush
+      footer={children}
     >
       {items.length === 0 ? (
-        <EmptyState icon="ri-checkbox-circle-line" text={t('resources.cockpit.nothingToHandle')} />
+        <EmptyState icon="ri-checkbox-circle-line" text={t(noData ? 'resources.overview.empty' : 'resources.cockpit.nothingToHandle')} />
       ) : (
-        <Box sx={{ maxHeight: 340, overflowY: 'auto' }}>
+        <Box sx={{ px: '18px' }}>
           <PagedRows items={items}>
             {item => {
-              const { color, icon } = SEVERITY[item.severity]
+              const color = SEVERITY[item.severity]
 
               return (
-                <Stack key={item.id} direction="row" alignItems="center" spacing={1.5} sx={{ py: 0.75, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
-                  <Box sx={{ width: 24, height: 24, borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(color, 0.12), color, flexShrink: 0 }}>
-                    <i className={icon} style={{ fontSize: 14 }} />
+                <Stack key={item.id} direction="row" alignItems="center" gap="10px" sx={{ py: '7px', minHeight: 57, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
+                  <Box component="span" sx={{ px: '8px', py: '3px', fontSize: 12, fontWeight: 700, borderRadius: '5px', bgcolor: alpha(color, 0.11), color: moaviText(color), flexShrink: 0 }}>
+                    {t(`resources.overview.${item.severity}`)}
                   </Box>
-                  <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>{describe(item)}</Typography>
-                  <Button size="small" onClick={() => onOpen(item)} endIcon={<i className="ri-arrow-right-s-line" />} sx={{ flexShrink: 0 }}>
+                  <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontSize: 14 }}>{describe(item)}</Typography>
+                  <Button size="small" onClick={() => onOpen(item)} endIcon={<i className="ri-arrow-right-s-line" />} sx={{ flexShrink: 0, fontSize: 12, px: 0, maxWidth: '34%' }}>
                     {destination(item)}
                   </Button>
                 </Stack>

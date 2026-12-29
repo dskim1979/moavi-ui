@@ -35,20 +35,24 @@ const items: ActionItem[] = [
   },
 ]
 
-describe('ActionList', () => {
-  it('starts folded with the item count and the critical count in the header', () => {
-    renderWithProviders(<ActionList items={items} onOpen={vi.fn()} />)
+const controls = { open: true, onToggle: vi.fn(), aiOpen: false, onToggleAi: vi.fn() }
 
-    expect(screen.getByText('To handle')).toBeInTheDocument()
-    expect(screen.getByText('3 items, 1 critical')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Expand' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText(/losing pve1/)).toBeNull()
+describe('ActionList', () => {
+  it('starts expanded with the item count and the critical count in the header', () => {
+    renderWithProviders(<ActionList {...controls} items={items} onOpen={vi.fn()} />)
+
+    expect(screen.getByText('To do now')).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('1 critical')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show AI recommendations' }))
+    expect(controls.onToggleAi).toHaveBeenCalledTimes(1)
+    expect(controls.onToggle).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(controls.onToggle).toHaveBeenCalledTimes(1)
   })
 
   it('lists each item in words once opened, the runway resource translated', () => {
-    renderWithProviders(<ActionList items={items} onOpen={vi.fn()} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    renderWithProviders(<ActionList {...controls} items={items} onOpen={vi.fn()} />)
 
     expect(screen.getByText('prod: losing pve1 would push the other nodes to 97% RAM and 60% CPU')).toBeInTheDocument()
     expect(screen.getByText('prod: RAM reaches 90% in 21 days')).toBeInTheDocument()
@@ -56,11 +60,10 @@ describe('ActionList', () => {
     expect(screen.getByRole('button', { name: 'Collapse' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('hands the clicked item to the page, its button naming the tab it leads to', () => {
+  it('hands the clicked item to the page, its button naming the card it leads to', () => {
     const onOpen = vi.fn()
 
-    renderWithProviders(<ActionList items={items} onOpen={onOpen} />)
-    fireEvent.click(screen.getByText('To handle'))
+    renderWithProviders(<ActionList {...controls} items={items} onOpen={onOpen} />)
 
     expect(screen.getByRole('button', { name: 'Simulation' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'VM savings' })).toBeInTheDocument()
@@ -73,18 +76,16 @@ describe('ActionList', () => {
   it('leaves a runway resource that is not a known key untranslated', () => {
     const odd: ActionItem = { ...items[1], id: 'runway:odd', params: { cluster: 'lab', resource: 7, days: 3, threshold: 80 } }
 
-    renderWithProviders(<ActionList items={[odd]} onOpen={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    renderWithProviders(<ActionList {...controls} items={[odd]} onOpen={vi.fn()} />)
 
     expect(screen.getByText('lab: 7 reaches 80% in 3 days')).toBeInTheDocument()
-    expect(screen.getByText('1 items, 0 critical')).toBeInTheDocument()
+    expect(screen.getByText('0 critical')).toBeInTheDocument()
   })
 
-  it('says there is nothing to handle, without a count', () => {
-    renderWithProviders(<ActionList items={[]} onOpen={vi.fn()} />)
+  it('says there is nothing to handle, with zero items', () => {
+    renderWithProviders(<ActionList {...controls} items={[]} onOpen={vi.fn()} />)
 
-    expect(screen.queryByText(/items,/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    expect(screen.getByText('0')).toBeInTheDocument()
     expect(screen.getByText('Nothing to handle: every cluster and pool is within its thresholds')).toBeInTheDocument()
   })
 })
