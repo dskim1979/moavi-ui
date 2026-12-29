@@ -82,8 +82,8 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
   const ko = useLocale() !== 'en'
   const L = T[ko ? 'ko' : 'en']
   return (
-    <Box data-testid='anomaly-advice' sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 44, gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+    <Box data-testid='anomaly-advice' sx={{ border: 1, borderColor: 'divider', borderRadius: '3px', bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 42, gap: 1, flexWrap: 'wrap', px: 1.5, py: '4px', borderBottom: 1, borderColor: 'divider' }}>
         <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.title}</Typography>
         <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
       </Box>
@@ -93,7 +93,7 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
         const adv = adviceOf(a, ko)
         const c = VERDICT_COLOR[adv.verdict]
         return (
-          <Box key={a.id} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
+          <Box key={a.id} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
             <Box>
               <Chip size='small' icon={<i className={VERDICT_ICON[adv.verdict]} style={{ color: '#fff' }} />} label={adv.title} sx={{ bgcolor: c, color: '#fff', fontWeight: 700 }} />
               <Typography sx={{ mt: 0.75, fontSize: '0.78rem', fontWeight: 700, color: a.level === 'danger' ? 'var(--mui-palette-error-main)' : 'text.primary' }}>{kindLabel(a)}</Typography>
