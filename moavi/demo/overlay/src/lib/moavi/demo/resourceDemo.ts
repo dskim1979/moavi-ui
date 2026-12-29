@@ -41,6 +41,8 @@ export function resourceSavings(conn: string, connName: string, vms: any[], node
       recommendedCpu, recommendedRamGB, potentialSavings: { cpu: cpu - recommendedCpu, ramGB: ram - recommendedRamGB },
     }
   })
+  // 제품의 목록 기준: 메모리 2 GB 또는 vCPU 2개 이상 줄일 수 있는 VM
+  const savings = candidates.filter(v => v.potentialSavings.ramGB >= 2 || v.potentialSavings.cpu >= 2)
 
   return {
     overprovisioning: {
@@ -56,8 +58,12 @@ export function resourceSavings(conn: string, connName: string, vms: any[], node
           cpuAllocated: own.cpu, cpuPhysical: n.maxcpu || 0, ramAllocated: Math.round(own.ram), ramPhysical: Math.round(ram),
         }
       }),
-      topOverprovisioned: candidates
-        .filter(v => v.potentialSavings.ramGB > 0 || v.potentialSavings.cpu > 0)
+      // 카드·PDF 의 회수 가능량: 제품처럼 켜진 VM 마다 줄일 양을 더한 합
+      recoverable: {
+        ramGB: sum(candidates, v => v.potentialSavings.ramGB), cpu: sum(candidates, v => v.potentialSavings.cpu),
+        vms: candidates.filter(v => v.potentialSavings.ramGB > 0 || v.potentialSavings.cpu > 0).length,
+      },
+      topOverprovisioned: savings
         .sort((a, b) => b.potentialSavings.ramGB - a.potentialSavings.ramGB || b.potentialSavings.cpu - a.potentialSavings.cpu)
         .slice(0, 10),
     },
