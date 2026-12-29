@@ -60,7 +60,8 @@ export function NetPanel({
       <Box sx={netHead}>
         <Box component='i' aria-hidden className={'ri-' + icon} sx={{ fontSize: 17, color: 'primary.main' }} />
         {title}
-        {action && <Box sx={{ ...netRow, ml: 'auto' }}>{action}</Box>}
+        {/* MOAVI: 남은 폭을 다 써서 오른쪽 정렬 — 내용 폭으로만 잡히면 검색칸·단추가 자리가 있어도 아래 줄로 내려감 */}
+        {action && <Box sx={{ ...netRow, ml: 'auto', flex: '1 1 auto', justifyContent: 'flex-end' }}>{action}</Box>}
       </Box>
       <Box
         sx={{

@@ -678,7 +678,8 @@ export default function SecurityGroupsPanel({
       ]} />
       {/* Toolbar */}
       <Box sx={{ ...netHead, justifyContent: 'space-between', mb: 1 }}>
-        <Box sx={netRow}>
+        {/* MOAVI: 왼쪽 묶음이 남은 폭을 써야 '모두 접기'가 아래 줄로 내려가지 않음 */}
+        <Box sx={{ ...netRow, flex: '1 1 auto' }}>
           <TextField
             size="small" placeholder={t('networkPage.searchPolicies')} value={search}
             onChange={e => setSearch(e.target.value)}

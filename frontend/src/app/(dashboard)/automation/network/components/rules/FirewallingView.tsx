@@ -5,7 +5,7 @@ import { NetMetrics, NetSelect, NetPanel, netHead, netSplit, netRow, useNetText 
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Alert, Box, IconButton, LinearProgress, Link, Menu, MenuItem, Paper, Table, TableBody, TableContainer, Typography, useTheme } from '@mui/material'
+import { Alert, Box, IconButton, LinearProgress, Link, Menu, MenuItem, Paper, Table, TableBody, TableContainer, Tooltip, Typography, useTheme } from '@mui/material'
 
 import * as firewallAPI from '@/lib/api/firewall'
 import type { VMFirewallInfo } from '@/hooks/useVMFirewallRules'
@@ -700,6 +700,15 @@ export default function FirewallingView(p: FirewallingViewProps) {
         onScope={setScope}
         filter={filter}
         onFilter={value => { setFilter(value); pager.reset() }}
+        extraFilters={<>
+          <NetSelect label={tr('규칙 동작', 'Filter by action')} value={decision} onChange={v => { setDecision(v); pager.reset() }}
+            options={[[ '',tr('모든 동작', 'All actions') ], ['ACCEPT',tr('허용','Allow')], ['deny',tr('차단','Deny')]]} />
+          <NetSelect label={tr('규칙 상태','Filter by state')} value={ruleState} onChange={v => { setRuleState(v); pager.reset() }}
+            options={[[ '',tr('모든 상태','All states') ], ['enabled',tr('활성','Enabled')], ['disabled',tr('비활성','Disabled')], ['draft',tr('초안','Draft')]]} />
+          <Tooltip title={tr('범위를 펼치면 해당 규칙을 읽어 지표에 반영합니다.', 'Expand a section to include its rules in the totals.')} arrow>
+            <Box component='i' className='ri-information-line' aria-label={tr('범위를 펼치면 해당 규칙을 읽어 지표에 반영합니다.', 'Expand a section to include its rules in the totals.')} sx={{ fontSize: 16, color: 'text.secondary', cursor: 'help' }} />
+          </Tooltip>
+        </>}
         menu={[
           ...clusterIfAny.map(() => ({ label: t('clusterOptions'), onClick: () => setOptionsFor('cluster') })),
           { label: tg('common.expandAll'), onClick: () => setOpen(new Set(['cluster', ...zoneList.map(z => z.key)])) },
@@ -707,13 +716,6 @@ export default function FirewallingView(p: FirewallingViewProps) {
         ]}
       />
 
-      <Box sx={netRow}>
-        <NetSelect label={tr('규칙 동작', 'Filter by action')} value={decision} onChange={v => { setDecision(v); pager.reset() }}
-          options={[[ '',tr('모든 동작', 'All actions') ], ['ACCEPT',tr('허용','Allow')], ['deny',tr('차단','Deny')]]} />
-        <NetSelect label={tr('규칙 상태','Filter by state')} value={ruleState} onChange={v => { setRuleState(v); pager.reset() }}
-          options={[[ '',tr('모든 상태','All states') ], ['enabled',tr('활성','Enabled')], ['disabled',tr('비활성','Disabled')], ['draft',tr('초안','Draft')]]} />
-        <Typography variant="caption" color="text.secondary">{tr('범위를 펼치면 해당 규칙을 읽어 지표에 반영합니다.', 'Expand a section to include its rules in the totals.')}</Typography>
-      </Box>
       </Box>
       <Notices error={fw.error} onCloseError={fw.clearError} notice={notice} onCloseNotice={() => setNotice(null)}
         onDiscardScope={errorDiscard()} />

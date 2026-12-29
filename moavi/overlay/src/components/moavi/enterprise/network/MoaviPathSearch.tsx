@@ -10,7 +10,7 @@ import { NetPanel, netBorder, useNetText } from './NetPanels'
 import NetObserved from './NetObserved'
 import { useLocale } from 'next-intl'
 
-import { Box, Button, IconButton, MenuItem, TextField, Typography, alpha, useTheme } from '@mui/material'
+import { Box, Button, Dialog, DialogContent, IconButton, MenuItem, TextField, Typography, alpha, useTheme } from '@mui/material'
 
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
@@ -21,6 +21,7 @@ const TEXT = {
   ko: {
     title: '정책 및 경로 검색',
     sub: '정책을 기준으로 통신 허용 여부와 차단 지점을 확인합니다.',
+    empty: '왼쪽에 출발지·도착지·서비스를 넣고 검색을 누르면 지나가는지, 어디서 막히는지가 여기에 나옵니다.',
     close: '닫기',
     src: '출발지',
     dst: '도착지',
@@ -59,6 +60,7 @@ const TEXT = {
   en: {
     title: 'Policy & path search',
     sub: 'Check which policy allows or blocks the traffic.',
+    empty: 'Enter a source, destination and service on the left, then search: whether it passes and where it stops shows here.',
     close: 'Close',
     src: 'From',
     dst: 'To',
@@ -234,32 +236,27 @@ export default function MoaviPathSearch({
         : theme.palette.success[shade]
   const endText = (e: PathEnd) => (e.zoneId ? name(e.zoneId) : (e.ip ?? ''))
 
+  // MOAVI: 지도 위에 반쯤 걸치던 옆 판 대신 화면 가운데 대화 상자 — 다른 팝업과 같은 모양, 뒤 화면은 어둡게
   return (
-    <Box
-      data-testid="path-search"
-      sx={{
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        bottom: 0,
-        width: 'min(100%, 1024px)',
-        boxSizing: 'border-box',
-        containerType: 'inline-size',
-        zIndex: 8,
-        bgcolor: 'background.paper',
-        borderLeft: netBorder,
-        boxShadow: '-8px 0 24px rgba(15,27,51,.12)',
-        p: 2,
-        overflow: 'auto'
-      }}
+    <Dialog
+      open
+      onClose={onClose}
+      maxWidth="lg"
+      fullWidth
+      aria-labelledby="path-search-title"
+      PaperProps={{ 'data-testid': 'path-search', sx: { containerType: 'inline-size' } } as any}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 16, flex: 1 }}>{L.title}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 2, pb: 1.5, borderBottom: netBorder }}>
+        <i className="ri-route-line" style={{ fontSize: 18, color: theme.palette.primary.main }} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography id="path-search-title" sx={{ fontWeight: 700, fontSize: 16 }}>{L.title}</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.sub}</Typography>
+        </Box>
         <IconButton size="small" aria-label={L.close} onClick={onClose}>
           <i className="ri-close-line" />
         </IconButton>
       </Box>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 2 }}>{L.sub}</Typography>
+      <DialogContent sx={{ p: 2.5 }}>
       <Box
         sx={{
           display: 'grid',
@@ -322,7 +319,12 @@ export default function MoaviPathSearch({
           </Box>
         </NetPanel>
         <NetPanel title={tr('정책 판정', 'Policy verdict')} icon="route-line">
-          {!shown && <Typography sx={{ p: 2 }}>{L.sub}</Typography>}
+          {!shown && (
+            <Box sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 1.5, color: 'text.secondary' }}>
+              <i className="ri-route-line" style={{ fontSize: 28, opacity: 0.6 }} />
+              <Typography sx={{ fontSize: 13 }}>{L.empty}</Typography>
+            </Box>
+          )}
           {shown && (
             <Box
               data-testid="path-result"
@@ -483,6 +485,7 @@ export default function MoaviPathSearch({
           <NetObserved rows={related} name={name} />
         </Box>
       )}
-    </Box>
+      </DialogContent>
+    </Dialog>
   )
 }
