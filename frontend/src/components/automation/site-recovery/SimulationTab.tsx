@@ -1,5 +1,7 @@
 'use client'
 
+import { useRecoveryList } from './RecoveryList'
+import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -20,12 +22,6 @@ import {
   MenuItem,
   Paper,
   Select,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Tooltip,
   Typography,
   alpha,
@@ -182,76 +178,6 @@ const fetcher = (url: string) => fetch(url).then(res => {
 
 // ── Sub-components ───────────────────────────────────────────────
 
-function SummaryBar({ hosts, totalHosts, avgCpu, avgMem, vms, failedCount, cephWarning }: {
-  hosts: number; totalHosts: number; avgCpu: number; avgMem: number; vms: number; failedCount: number; cephWarning?: string | null
-}) {
-  const t = useTranslations()
-  const theme = useTheme()
-
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: failedCount > 0 ? 'repeat(4, 1fr) auto' : 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper', '& > * + *': { borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderColor: { md: 'divider' } } }}>
-        <StatChip
-          icon="ri-server-line"
-          label={t('siteRecovery.simulation.hosts')}
-          value={`${hosts}/${totalHosts}`}
-          color={failedCount > 0 ? theme.palette.warning.main : theme.palette.text.primary}
-        />
-        <StatChip
-          icon="ri-cpu-line"
-          label={t('siteRecovery.simulation.avgCpu')}
-          value={`${avgCpu}%`}
-          color={avgCpu > 80 ? theme.palette.error.main : avgCpu > 60 ? theme.palette.warning.main : theme.palette.success.main}
-        />
-        <StatChip
-          icon="ri-ram-line"
-          label={t('siteRecovery.simulation.avgMemory')}
-          value={`${avgMem}%`}
-          color={avgMem > 85 ? theme.palette.error.main : avgMem > 70 ? theme.palette.warning.main : theme.palette.success.main}
-        />
-        <StatChip
-          icon="ri-instance-line"
-          label={t('siteRecovery.simulation.vmsAssigned')}
-          value={String(vms)}
-          color={theme.palette.text.primary}
-        />
-        {failedCount > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1.5 }}>
-          <Chip
-            size="small"
-            icon={<i className="ri-alert-line" style={{ fontSize: 14 }} />}
-            label={t('siteRecovery.simulation.nodesDown', { count: failedCount })}
-            color="error"
-            sx={{ fontWeight: 600 }}
-          />
-          </Box>
-        )}
-      </Box>
-      {cephWarning && (
-        <Alert severity="warning" icon={<i className="ri-database-2-line" style={{ fontSize: 20 }} />} sx={{ py: 0.5 }}>
-          <Typography variant="body2">{cephWarning}</Typography>
-        </Alert>
-      )}
-    </Box>
-  )
-}
-
-function StatChip({ icon, label, value, color }: { icon: string; label: string; value: string; color: string }) {
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5 }}>
-      <Box sx={{ width: 34, height: 34, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(MOAVI_BLUE, 0.1), color: MOAVI_BLUE, flexShrink: 0 }}>
-        <i className={icon} style={{ fontSize: 18 }} aria-hidden="true" />
-      </Box>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{label}</Typography>
-        <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color }}>
-          {value}
-        </Typography>
-      </Box>
-    </Box>
-  )
-}
-
 function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
   node: SimNode
   redistributedVMs: SimVM[]
@@ -267,15 +193,19 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
 
   return (
     <Paper
+      role='button' tabIndex={0} aria-pressed={node.isFailed} aria-label={node.name}
+      onKeyDown={e => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onToggleFail() }
+      }}
       onClick={onToggleFail}
       sx={{
         flex: `1 1 ${nodeCount <= 3 ? '280px' : nodeCount <= 5 ? '220px' : '180px'}`,
-        maxWidth: nodeCount === 2 ? '50%' : undefined,
+        '&:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)' },
         minHeight: 200,
         cursor: 'pointer',
         position: 'relative',
         overflow: 'hidden',
-        borderRadius: 2.5,
+        borderRadius: '3px',
         boxShadow: 'none',
         border: '1px solid',
         borderColor: node.isFailed
@@ -320,7 +250,7 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
 
       {/* Header */}
       <Box sx={{
-        px: 1.5, py: 1,
+        px: 1.5, py: 1, minHeight: 42,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         borderBottom: '1px solid',
         borderColor: 'divider',
@@ -329,11 +259,11 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
           <i className="ri-server-line" style={{ fontSize: 15, color: node.isFailed ? SIM_RED : MOAVI_BLUE }} />
           <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.85rem' }} noWrap>
-            {node.name}
+            {node.name} · VM {node.vms.length + redistributedVMs.length}
           </Typography>
         </Box>
         {!node.isFailed && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.9, py: 0.2, borderRadius: 5, bgcolor: alpha(SIM_GREEN, 0.12) }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.9, py: 0.2, borderRadius: '3px', bgcolor: alpha(SIM_GREEN, 0.12) }}>
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: SIM_GREEN }} />
             <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: SIM_GREEN }}>{SIMT.normal}</Typography>
           </Box>
@@ -350,7 +280,7 @@ function NodeCard({ node, redistributedVMs, onToggleFail, nodeCount }: {
 
       {/* VMs list */}
       {!node.isFailed && (
-        <Box sx={{ px: 1, pb: 1, display: 'flex', flexDirection: 'column', gap: 0.4 }}>
+        <Box sx={{ px: 1, pb: 1, display: 'flex', flexDirection: 'column', gap: 0.4, maxHeight: 150, overflow: 'auto' }}>
           {node.vms.map(vm => (
             <VMChip key={vm.vmid} vm={vm} />
           ))}
@@ -399,9 +329,9 @@ function ResourceBar({ label, value, suffix }: { label: string; value: number; s
         value={clampedValue}
         sx={{
           height: 4,
-          borderRadius: 2,
+          borderRadius: '3px',
           bgcolor: alpha(color, 0.15),
-          '& .MuiLinearProgress-bar': { bgcolor: color, borderRadius: 2 },
+          '& .MuiLinearProgress-bar': { bgcolor: color, borderRadius: '3px' },
         }}
       />
     </Box>
@@ -441,7 +371,7 @@ function VMChip({ vm, isRedistributed, isLost }: { vm: SimVM; isRedistributed?: 
           gap: 0.5,
           px: 0.75,
           py: 0.25,
-          borderRadius: 1,
+          borderRadius: '3px',
           border: '1px solid',
           borderColor: isRedistributed || isLost ? borderColor : alpha(theme.palette.divider, 0.4),
           bgcolor: isRedistributed
@@ -688,75 +618,6 @@ function VerdictBanner({ verdict, stats, cephVerdict, simNodesAfter, selectedHas
   )
 }
 
-function AffectedVMsTable({ redistributed, lost }: { redistributed: SimVM[]; lost: SimVM[] }) {
-  const t = useTranslations()
-  const theme = useTheme()
-
-  const allVMs = [
-    ...redistributed.map(v => ({ ...v, outcome: 'redistributed' as const })),
-    ...lost.map(v => ({ ...v, outcome: 'lost' as const })),
-  ]
-
-  return (
-    <Paper variant="outlined">
-      <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-          <i className="ri-list-check-2" style={{ fontSize: 16, marginRight: 8, verticalAlign: 'text-bottom' }} />
-          {t('siteRecovery.simulation.affectedVms')} ({allVMs.length})
-        </Typography>
-      </Box>
-      <TableContainer sx={{ maxHeight: 320 }}>
-        <Table size="small" stickyHeader>
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>{t('siteRecovery.simulation.vmid')}</TableCell>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>{t('siteRecovery.simulation.vmName')}</TableCell>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>{t('siteRecovery.simulation.vcpus')}</TableCell>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>{t('siteRecovery.simulation.ram')}</TableCell>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>{t('siteRecovery.simulation.originalNode')}</TableCell>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>{t('siteRecovery.simulation.targetNode')}</TableCell>
-              <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}><MT>Status</MT></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {allVMs.map(vm => (
-              <TableRow key={vm.vmid}>
-                <TableCell sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem' }}>
-                  {vm.vmid}
-                </TableCell>
-                <TableCell sx={{ fontSize: '0.8rem' }}>{vm.name}</TableCell>
-                <TableCell sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem' }}>
-                  {vm.maxcpu}
-                </TableCell>
-                <TableCell sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem' }}>
-                  {vm.maxmem > 0 ? formatBytes(vm.maxmem) : '—'}
-                </TableCell>
-                <TableCell sx={{ fontSize: '0.8rem' }}>{vm.originalNode}</TableCell>
-                <TableCell sx={{ fontSize: '0.8rem' }}>
-                  {vm.outcome === 'redistributed' ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <i className="ri-checkbox-circle-fill" style={{ fontSize: 14, color: theme.palette.success.main }} />
-                      {vm.targetNode}
-                    </Box>
-                  ) : '—'}
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    size="small"
-                    label={t(`siteRecovery.simulation.${vm.outcome}`)}
-                    color={vm.outcome === 'redistributed' ? 'success' : 'error'}
-                    variant="outlined"
-                    sx={{ height: 20, fontSize: '0.65rem' }}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Paper>
-  )
-}
 
 // ── Main Component ───────────────────────────────────────────────
 
@@ -1110,12 +971,6 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
     return { ok: false, message: t(`siteRecovery.simulation.cephDanger${suffix}`, params) }
   }, [selectedHasCeph, cephTolerance, failedNodes, t, crushTopology])
 
-  // Ceph warning shown in summary bar (before any node is failed)
-  const cephSummaryWarning = useMemo(() => {
-    if (!selectedHasCeph || !cephTolerance) return null
-    if (failedNodes.size === 0) return null
-    return null // only shown via cephVerdict in the verdict banner
-  }, [selectedHasCeph, cephTolerance, failedNodes])
 
   // ── Handlers ───────────────────────────────────────────────────
 
@@ -1146,6 +1001,7 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
   }
 
   const handleClusterChange = (id: string) => {
+    list.reset()
     setSelectedClusterId(id)
     setFailedNodes(new Set())
   }
@@ -1163,36 +1019,48 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
 
   // ── Render ─────────────────────────────────────────────────────
 
+
+  const tr = useNetText()
+  const affected = [
+    ...(simulation?.redistributed || []).map(v => ({ ...v, outcome: 'redistributed' as const })),
+    ...(simulation?.lost || []).map(v => ({ ...v, outcome: 'lost' as const }))
+  ]
+  const before = (v: number, unit = '') => tr('장애 전 ','Before ') + v + unit
+  const list = useRecoveryList(affected, {
+    title: t('siteRecovery.simulation.affectedVms'), icon: 'computer-line',
+    id: vm => String(vm.vmid), search: v => [v.vmid,v.name,v.originalNode,v.targetNode].join(' '),
+    filters: ['redistributed','lost'].map(key => [key,t(`siteRecovery.simulation.${key}`),v => v.outcome === key]),
+    metrics: stats ? [
+      { label: tr('건강 점수','Health score'), icon: 'shield-line', value: stats.healthAfter.score, total: 100,
+        color: stats.healthAfter.score < 50 ? 'error.main' : 'success.main', hint: before(stats.healthBefore.score) },
+      { label: tr('중단 노드','Nodes down'), icon: 'server-line', value: stats.hostsBefore-stats.hostsAfter, total: stats.hostsBefore,
+        color: 'warning.main', hint: tr('정상 ','Online ') + stats.hostsAfter + ' / ' + stats.hostsBefore },
+      { label: tr('평균 CPU','Average CPU'), icon: 'pulse-line', value: stats.hostsAfter ? stats.avgCpuAfter+'%' : '—', hint: before(stats.avgCpuBefore,'%') },
+      { label: tr('평균 메모리','Average memory'), icon: 'pie-chart-line', value: stats.hostsAfter ? stats.avgMemAfter+'%' : '—', hint: before(stats.avgMemBefore,'%') },
+      { label: tr('재배치 VM','Moved VMs'), icon: 'route-line', value: simulation?.redistributed.length ?? 0, total: affected.length,
+        filter: 'redistributed', hint: tr('영향을 받는 VM ','Affected VMs ') + affected.length },
+      { label: tr('손실 VM','Lost VMs'), icon: 'alert-line', value: stats.lostVMs, total: stats.totalVMs, filter: 'lost',
+        hint: tr('유지 ','Active ') + stats.activeVMs + ' / ' + stats.totalVMs, color: stats.lostVMs ? 'error.main' : 'success.main' }
+    ] : [],
+    columns: [
+      { label: t('siteRecovery.simulation.vmid'), value: v => v.vmid },
+      { label: t('siteRecovery.simulation.vmName'), value: v => v.name },
+      { label: t('siteRecovery.simulation.vcpus'), value: v => v.maxcpu },
+      { label: t('siteRecovery.simulation.ram'), value: v => v.maxmem, view: v => v.maxmem > 0 ? formatBytes(v.maxmem) : '—' },
+      { label: t('siteRecovery.simulation.originalNode'), value: v => v.originalNode },
+      { label: t('siteRecovery.simulation.targetNode'), value: v => v.targetNode || '—' },
+      { label: tr('결과','Result'), value: v => v.outcome, view: v => <Chip size='small' variant='outlined'
+        label={t(`siteRecovery.simulation.${v.outcome}`)} color={v.outcome === 'redistributed' ? 'success' : 'error'} /> }
+    ]
+  })
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      {/* MOAVI: 안내 + 클러스터 고르기 */}
-      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, px: 2, py: 1.5, bgcolor: alpha(MOAVI_BLUE, 0.05), borderBottom: 1, borderColor: 'divider' }}>
-        <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(MOAVI_BLUE, 0.12), color: MOAVI_BLUE, flexShrink: 0 }}>
-          <i className="ri-flask-line" style={{ fontSize: 19 }} aria-hidden="true" />
-        </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.9rem', fontWeight: 600 }}>{SIMT.title}</Typography>
-          <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{SIMT.body}</Typography>
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, alignSelf: 'center' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: alpha(failedNodes.size > 0 ? SIM_RED : SIM_GREEN, 0.12) }}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: failedNodes.size > 0 ? SIM_RED : SIM_GREEN }} />
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 600, color: failedNodes.size > 0 ? SIM_RED : SIM_GREEN }}>
-              {failedNodes.size > 0 ? SIMT.running(failedNodes.size) : SIMT.healthy}
-            </Typography>
-          </Box>
-          {failedNodes.size > 0 && (
-            <Button size="small" startIcon={<i className="ri-restart-line" />} onClick={() => setFailedNodes(new Set())} sx={{ textTransform: 'none' }}>
-              {SIMT.reset}
-            </Button>
-          )}
-        </Box>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', px: 2, py: 1.5 }}>
-        <FormControl size="small" sx={{ minWidth: 280 }}>
+      {stats && list.summary}
+      <NetPanel title={tr('장애를 가정할 노드','Simulate a node failure')} icon='server-line' action={
+        <FormControl size="small" sx={{ minWidth: 200, maxWidth: '100%' }}>
           <InputLabel>{t('siteRecovery.simulation.selectCluster')}</InputLabel>
           <Select
+            inputProps={{ 'aria-label': t('siteRecovery.simulation.selectCluster') }}
             value={selectedClusterId}
             onChange={e => handleClusterChange(e.target.value)}
             label={t('siteRecovery.simulation.selectCluster')}
@@ -1214,6 +1082,22 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
             ))}
           </Select>
         </FormControl>
+      }>
+        <Box sx={{ ...netRow, p: 1.5 }}>
+          <Typography variant='body2' sx={{ flex: '1 1 280px' }}>{SIMT.body}</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, alignSelf: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: '3px', bgcolor: alpha(failedNodes.size > 0 ? SIM_RED : SIM_GREEN, 0.12) }}>
+            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: failedNodes.size > 0 ? SIM_RED : SIM_GREEN }} />
+            <Typography sx={{ fontSize: '0.74rem', fontWeight: 600, color: failedNodes.size > 0 ? SIM_RED : SIM_GREEN }}>
+              {failedNodes.size > 0 ? SIMT.running(failedNodes.size) : SIMT.healthy}
+            </Typography>
+          </Box>
+          {failedNodes.size > 0 && (
+            <Button size="small" startIcon={<i className="ri-restart-line" />} onClick={() => { list.reset(); setFailedNodes(new Set()) }} sx={{ textTransform: 'none' }}>
+              {SIMT.reset}
+            </Button>
+          )}
+        </Box>
         {selectedHasCeph && cephTolerance && (
           <Chip
             size="small"
@@ -1238,11 +1122,10 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
           />
         )}
       </Box>
-      </Box>
-
+      </NetPanel>
       {/* Empty state */}
       {!selectedClusterId && (
-        <Paper variant="outlined" sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, borderStyle: 'dashed' }}>
+        <Paper variant="outlined" sx={{ p: 6, textAlign: 'center', borderRadius: '3px', borderStyle: 'dashed' }}>
           <i className="ri-flask-line" style={{ fontSize: 48, color: MOAVI_BLUE, opacity: 0.35 }} />
           <Typography color="text.secondary" sx={{ mt: 1 }}>
             {t('siteRecovery.simulation.noSimulation')}
@@ -1253,22 +1136,7 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
       {/* Simulation UI */}
       {selectedClusterId && simNodes.length > 0 && (
         <>
-          {/* Summary bar */}
-          <SummaryBar
-            hosts={failedNodes.size > 0 ? (stats?.hostsAfter ?? simNodes.length) : simNodes.length}
-            totalHosts={simNodes.length}
-            avgCpu={failedNodes.size > 0 ? (stats?.avgCpuAfter ?? 0) : (stats?.avgCpuBefore ?? 0)}
-            avgMem={failedNodes.size > 0 ? (stats?.avgMemAfter ?? 0) : (stats?.avgMemBefore ?? 0)}
-            vms={failedNodes.size > 0 ? (stats?.activeVMs ?? 0) : (stats?.totalVMs ?? 0)}
-            failedCount={failedNodes.size}
-            cephWarning={cephSummaryWarning}
-          />
-
-          {/* Verdict banner — shown at the top when simulation is active */}
-          {verdict && stats && (
-            <VerdictBanner verdict={verdict} stats={stats} cephVerdict={cephVerdict} simNodesAfter={simNodesAfter} selectedHasCeph={selectedHasCeph} />
-          )}
-
+          <Box sx={{ display: 'grid', gap: 1.5 }}>
           {/* Node cards — grouped by datacenter when CRUSH topology available */}
           {crushTopology && cephTolerance?.failureDomain === 'datacenter' ? (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
@@ -1277,7 +1145,7 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
                 if (dcNodes.length === 0) return null
                 const allFailed = dcNodes.every(n => n.isFailed)
                 return (
-                  <Box key={dcName} sx={{ border: 1, borderColor: allFailed ? alpha(SIM_RED, 0.5) : 'divider', borderRadius: 3, p: 2, bgcolor: allFailed ? alpha(SIM_RED, 0.03) : alpha(MOAVI_BLUE, 0.02) }}>
+                  <Box key={dcName} sx={{ border: 1, borderColor: allFailed ? alpha(SIM_RED, 0.5) : 'divider', borderRadius: '3px', p: 2, bgcolor: allFailed ? alpha(SIM_RED, 0.03) : alpha(MOAVI_BLUE, 0.02) }}>
                     <Box sx={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                       mb: 1.5, px: 0.5,
@@ -1358,13 +1226,17 @@ export default function SimulationTab({ connections, isEnterprise }: SimulationT
               ))}
             </Box>
           )}
-
-          {/* Affected VMs table */}
-          {simulation && (simulation.redistributed.length > 0 || simulation.lost.length > 0) && (
-            <AffectedVMsTable
-              redistributed={simulation.redistributed}
-              lost={simulation.lost}
-            />
+          </Box>
+          {simulation ? list.table : <Alert severity='info'>{tr('노드를 선택하면 VM별 재배치 결과가 표시됩니다.', 'Select a node to preview VM placement.')}</Alert>}
+          {list.active && <NetPanel title={list.active.name + ' · VM ' + list.active.vmid} icon='computer-line'>
+            <Box sx={{ ...netRow, p: 1.5, fontSize: 14 }}>
+              <b>{list.active.originalNode} → {list.active.targetNode || '—'}</b>
+              {list.active.maxcpu} vCPU · {formatBytes(list.active.maxmem)}
+              {t(`siteRecovery.simulation.${list.active.outcome}`)}
+            </Box>
+          </NetPanel>}
+          {verdict && stats && (
+            <VerdictBanner verdict={verdict} stats={stats} cephVerdict={cephVerdict} simNodesAfter={simNodesAfter} selectedHasCeph={selectedHasCeph} />
           )}
         </>
       )}
