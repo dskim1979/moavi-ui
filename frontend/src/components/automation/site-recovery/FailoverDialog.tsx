@@ -218,7 +218,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
     <Dialog open={open} onClose={isExecuting && !isReverseSyncPhase ? undefined : onClose} maxWidth={false} fullWidth sx={sheet(!!execution)}>
       <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1.25 }}>
         {/* MOAVI: 유형별 색 아이콘 상자 */}
-        <Box sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: accent, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <Box sx={{ width: 34, height: 34, borderRadius: '3px', bgcolor: accent, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <i className={config.icon} style={{ fontSize: 18 }} />
         </Box>
         {execution ? tr('실행 상세','Execution details') + ' · ' : ''}{config.title}
@@ -251,12 +251,11 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
             </Alert>}
           </>}
           {type === 'test' && <RouteStrip from={sourceClusterName} to={drClusterName}
-            label={tr('테스트 VM 시작','Boot test VMs')}
+            label={execution ? tr('테스트 전환','Test failover') : tr('테스트 VM 시작','Boot test VMs')}
             hint={(execution ? execution.network_isolated !== false : networkIsolated)
               ? tr('격리망 · 원본 유지','Isolated · originals stay online')
               : tr('네트워크 연결 · 원본 유지','Connected · originals stay online')} />}
-          {type !== 'failover' && !execution && <Alert severity={config.severity}>{config.description}</Alert>}
-          {steps.length > 1 && type === 'test' && <StepBar steps={steps} accent={accent} />}
+          {type === 'failback' && !execution && <Alert severity={config.severity}>{config.description}</Alert>}
 
           {restorePointsError && !execution && type !== 'failback' && (
             <Alert severity='info'>{t('siteRecovery.failover.restorePointsLoadFailed')}</Alert>
@@ -330,10 +329,10 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                           label={`T${vm.tier}`}
                           color={vm.tier === 1 ? 'error' : vm.tier === 2 ? 'warning' : 'default'}
                           variant='outlined'
-                          sx={{ height: 18, fontSize: '0.6rem', minWidth: 32 }}
+                          sx={{ height: 18, fontSize: 12, minWidth: 32 }}
                         />
                         <i className='ri-computer-line' style={{ fontSize: 14, opacity: 0.65 }} />
-                        <Typography variant='body2' sx={{ fontWeight: 500, fontSize: '0.8rem', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <Typography variant='body2' sx={{ fontWeight: 500, fontSize: '0.8rem', flex: '1 1 110px', minWidth: 0, overflowWrap: 'anywhere' }}>
                           {vmNameMap?.[vm.vm_id] || (vm.vm_name && !vm.vm_name.startsWith('VM ') ? vm.vm_name : `VM ${vm.vm_id}`)}
                         </Typography>
                         {res && <Typography variant='caption'>{res.status === 'pending' ? tr('대기','Pending') : executionLabel[res.status]}</Typography>}
@@ -369,7 +368,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                                       return next
                                     })
                                   }}
-                                  sx={{ minWidth: 170, fontSize: '0.75rem' }}
+                                  sx={{ minWidth: 170, maxWidth: '100%', fontSize: 13 }}
                                 >
                                   <MenuItem value=''>{t('siteRecovery.failover.restorePointLatest')}</MenuItem>
                                   {vmRestore.restore_points.map(rp => (
@@ -453,7 +452,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                     }
                   />
                   <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>
-                    {t('siteRecovery.failover.networkIsolationHelp')}
+                    {networkIsolated ? t('siteRecovery.failover.networkIsolationHelp') : tr('테스트 VM이 대상 네트워크에 연결됩니다.', 'Test VMs will connect to the destination network.')}
                   </Typography>
                 </Box>
                 <TextField
@@ -660,7 +659,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                   {drClusterName}
                 </Typography>
                 <Box sx={{
-                  flex: 1, height: 2, borderRadius: 1, minWidth: 24,
+                  flex: 1, height: 2, borderRadius: '3px', minWidth: 24,
                   background: theme => `repeating-linear-gradient(90deg, ${theme.palette.warning.main} 0 6px, transparent 6px 12px)`,
                   backgroundSize: '12px 2px',
                   animation: 'failbackFlow 1.2s linear infinite',
@@ -759,7 +758,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                         variant={vm.status === 'running' ? 'indeterminate' : 'determinate'}
                         value={vm.progress_percent}
                         color={vm.status === 'failed' ? 'error' : vm.status === 'completed' ? 'success' : 'primary'}
-                        sx={{ height: 3, borderRadius: 1 }}
+                        sx={{ height: 3, borderRadius: '3px' }}
                       />
                       {vm.error && (
                         <Typography variant='caption' sx={{ color: 'error.main', fontSize: '0.65rem' }}>{vm.error}</Typography>
