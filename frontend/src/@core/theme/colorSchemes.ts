@@ -71,26 +71,26 @@ const colorSchemes = (skin: Skin) => {
         },
         text: {
           primary: '#0F172A',
-          secondary: '#2C394D',
-          disabled: '#566176', // MOAVI: 흐린 글자도 읽히게 (흰 바탕 6.2:1)
+          secondary: '#1E293B', // MOAVI: 회색 글자가 흐려 보여 더 진하게 (흰 바탕 14.6:1)
+          disabled: '#3F4A5E', // MOAVI: 흐린 글자도 또렷하게 (흰 바탕 9.0:1)
           primaryChannel: '15 23 42',
-          secondaryChannel: '44 57 77'
+          secondaryChannel: '30 41 59'
         },
-        divider: '#CFD6E1',
-        dividerChannel: '207 214 225',
+        divider: '#C3CCD9', // MOAVI: 라이트에서 칸 경계가 흐려 조금 진하게
+        dividerChannel: '195 204 217',
         background: {
           default: skin === 'bordered' ? '#F4F6FA' : '#E9EDF3',
           paper: '#FFFFFF'
         },
         action: {
-          active: '#64748B',
+          active: '#334155', // MOAVI: 아이콘 단추가 회색으로 흐려 보여 진하게
           hover: 'rgba(0, 0, 0, 0.04)',
           selected: 'rgba(0, 0, 0, 0.08)',
-          disabled: '#94A3B8',
+          disabled: '#7A8699', // MOAVI: 라이트에서 쓸 수 없는 것도 알아보게
           disabledBackground: 'rgba(0, 0, 0, 0.12)',
           focus: 'rgba(0, 0, 0, 0.12)',
           focusOpacity: 0.12,
-          activeChannel: '100 116 139',
+          activeChannel: '51 65 85',
           selectedChannel: '0 0 0'
         },
         Alert: {
@@ -230,8 +230,8 @@ const colorSchemes = (skin: Skin) => {
         },
         text: {
           primary: '#E6EAF2', // MOAVI: 불투명 글자색
-          secondary: '#BCC6D8',
-          disabled: '#95A2B9', // MOAVI: 흐린 글자도 읽히게 (남색 바탕 6.3:1)
+          secondary: '#D3DBE8', // MOAVI: 다크에서도 더 또렷하게
+          disabled: '#AEB9CC', // MOAVI: 흐린 글자도 읽히게 (남색 바탕 6.3:1)
           primaryChannel: 'var(--mui-mainColorChannels-dark)',
           secondaryChannel: 'var(--mui-mainColorChannels-dark)'
         },
@@ -242,7 +242,7 @@ const colorSchemes = (skin: Skin) => {
           paper: '#0E1E42'
         },
         action: {
-          active: `rgb(var(--mui-mainColorChannels-dark) / 0.6)`,
+          active: `rgb(var(--mui-mainColorChannels-dark) / 0.85)`, // MOAVI: 아이콘 진하게
           hover: `rgb(var(--mui-mainColorChannels-dark) / 0.06)`,
           selected: `rgb(var(--mui-mainColorChannels-dark) / 0.08)`,
           disabled: `rgb(var(--mui-mainColorChannels-dark) / 0.3)`,

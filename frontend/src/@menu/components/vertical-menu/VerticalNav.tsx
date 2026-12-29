@@ -31,7 +31,7 @@ import type { VerticalNavProps } from '../../types'
 const VerticalNav = (props: VerticalNavProps) => {
   // Props
   const {
-    width = 260,
+    width = 220, // MOAVI: 메뉴 이름이 짧은 한국어라 260px 은 오른쪽이 비어 220px (상용 제품 200~260px)
     collapsedWidth = 80,
     defaultCollapsed = false,
     backgroundColor = 'white',

@@ -114,6 +114,9 @@ const menuItemStyles = (verticalNavOptions: VerticalNavState, theme: Theme): Men
       marginInlineEnd: theme.spacing(2)
     },
     label: ({ level }) => ({
+      // MOAVI: 사이드바 메뉴 글자가 작고 가늘어 보여 15.5px · 중간 굵기
+      fontSize: '15.5px',
+      fontWeight: 500,
       ...((!isPopoutWhenCollapsed || popoutExpanded || (popoutCollapsed && level === 0)) && {
         transition: `opacity ${transitionDuration}ms ease-in-out`,
         ...(collapsedNotHovered && {

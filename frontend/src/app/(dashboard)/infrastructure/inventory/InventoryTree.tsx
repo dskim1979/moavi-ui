@@ -3869,9 +3869,10 @@ return (
         {/* ── Proxmox VE Section ── */}
         {filteredClusters.length > 0 && (
           <Box
+            data-tree-fit=""
             onClick={() => onSelect({ type: 'root', id: 'root' })}
             sx={{
-              display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75,
+              display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, flexWrap: 'nowrap',
               bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
               borderTop: '1px solid', borderBottom: '1px solid', borderColor: 'divider',
               cursor: 'pointer', '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)' },
@@ -3886,11 +3887,12 @@ return (
                 style={{ fontSize: 14, opacity: 0.7 }}
               />
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {/* MOAVI: 이름 · 개수 모두 한 줄 그대로 — 칸이 모자라면 화면이 트리 칸을 자동으로 넓힘 (data-tree-fit) */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
               <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" style={{ width: 14, height: 14 }} />
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>{t('inventory.headerProxmoxVe')}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{t('inventory.headerProxmoxVe')}</Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
               ({(() => {
                 const realClusters = filteredClusters.filter(c => c.isCluster).length
                 const totalNodes = filteredClusters.reduce((acc, c) => acc + c.nodes.length, 0)

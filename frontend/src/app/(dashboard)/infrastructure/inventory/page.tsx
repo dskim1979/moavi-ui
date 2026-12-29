@@ -40,6 +40,8 @@ type MigratingVm = {
 const MIN_LEFT_WIDTH = 200
 const MAX_LEFT_WIDTH = 500
 const DEFAULT_LEFT_WIDTH = 340
+// MOAVI: 사용자가 직접 끌어서 폭을 정했는지 — 정했으면 자동으로 넓히지 않음
+const TREE_WIDTH_MANUAL_KEY = 'moavi-inventory-tree-width-manual'
 const COLLAPSED_WIDTH = 52
 
 type EnrichedGuest = { ip?: string | null; snapshots?: number | null; osInfo?: AllVmItem['osInfo'] }
@@ -537,6 +539,7 @@ return () => setPageInfo('', '', '')
 
     const handleMouseUp = () => {
       setIsResizing(false)
+      try { localStorage.setItem(TREE_WIDTH_MANUAL_KEY, '1') } catch { /* 저장 못 해도 동작에는 지장 없음 */ }
     }
 
     document.addEventListener('mousemove', handleMouseMove)
@@ -554,6 +557,34 @@ return () => setPageInfo('', '', '')
     if (isResizing || typeof window === 'undefined') return
     localStorage.setItem('pxc-inventory-tree-width', String(leftWidth))
   }, [isResizing, leftWidth])
+
+  // MOAVI: 트리 머리 줄(PROXMOX VE · 개수 등)이 칸보다 길면 잘리지 않게 칸을 그만큼 자동으로 넓힘 (최대 MAX_LEFT_WIDTH).
+  // 사용자가 직접 폭을 정했으면 그 폭을 따름.
+  const treeCardRef = useRef<HTMLDivElement>(null)
+  const leftWidthRef = useRef(leftWidth)
+  leftWidthRef.current = leftWidth
+  useEffect(() => {
+    const card = treeCardRef.current
+    if (!card || isTreeCollapsed || typeof window === 'undefined') return
+    let frame = 0
+    const fit = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (localStorage.getItem(TREE_WIDTH_MANUAL_KEY)) return
+        // 넓은 화면(lg)에서만, 폭이 바뀌는 중(transition)에는 재지 않음 — 다 바뀐 뒤 transitionend 로 다시
+        if (window.innerWidth < 1200) return
+        if (Math.abs(card.getBoundingClientRect().width - leftWidthRef.current) > 2) return
+        let over = 0
+        card.querySelectorAll<HTMLElement>('[data-tree-fit]').forEach(el => { over = Math.max(over, el.scrollWidth - el.clientWidth) })
+        if (over > 1) setLeftWidth(w => Math.min(MAX_LEFT_WIDTH, w + Math.ceil(over) + 4))
+      })
+    }
+    fit()
+    const watch = new MutationObserver(fit)
+    watch.observe(card, { childList: true, subtree: true, characterData: true })
+    card.addEventListener('transitionend', fit)
+    return () => { watch.disconnect(); card.removeEventListener('transitionend', fit); cancelAnimationFrame(frame) }
+  }, [isTreeCollapsed])
 
   // Persiste l'état replié du panneau (#538).
   useEffect(() => {
@@ -653,6 +684,7 @@ return () => setPageInfo('', '', '')
     >
       {/* LEFT: Tree */}
       <Card
+        ref={treeCardRef}
         variant='outlined'
         sx={{
           minHeight: 0,

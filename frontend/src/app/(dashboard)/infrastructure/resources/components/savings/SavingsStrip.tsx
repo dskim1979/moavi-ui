@@ -72,7 +72,7 @@ export default function SavingsStrip({ data, recoverable, stopped, kpis, healthS
     <Card id="cockpit-savings" variant="outlined" sx={{
       borderRadius: 1.5, scrollMarginTop: 88, display: 'grid',
       gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1.35fr 1fr 1fr 1fr' },
-      '& > *:not(:first-of-type)': { borderLeft: { lg: 1 }, borderTop: { xs: 1, lg: 0 }, borderColor: { xs: 'divider', lg: 'divider' } },
+      '& > *:not(:first-of-type)': { borderLeft: { lg: '1px solid var(--mui-palette-divider)' }, borderTop: { xs: '1px solid var(--mui-palette-divider)', lg: 0 }, borderColor: { xs: 'divider', lg: 'divider' } },
     }}>
       <Cell
         highlight

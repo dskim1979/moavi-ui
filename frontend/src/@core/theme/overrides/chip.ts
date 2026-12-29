@@ -6,6 +6,8 @@ const chip: ThemeComponents = {
       root: ({ ownerState, theme }) => ({
         ...theme.typography.body2,
         fontWeight: theme.typography.fontWeightMedium,
+        // MOAVI: 알약 모양 대신 업무 솔루션 태그처럼 각진 모서리
+        borderRadius: 'var(--mui-shape-customBorderRadius-md)',
         '& .MuiChip-deleteIcon': {
           ...(ownerState.size === 'small'
             ? {

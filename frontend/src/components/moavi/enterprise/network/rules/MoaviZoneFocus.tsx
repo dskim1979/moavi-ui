@@ -131,16 +131,18 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   // 업무 화면 패널 셋(영역 · VM · 허용 흐름)을 따로: 진한 회색 테두리, 연회색 머리 줄
   const line = dark ? 'divider' : '#D0D5DD'
   const headBg = dark ? alpha('#fff', 0.04) : '#F7F8FA'
-  const panel = { border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' } as const
-  const head = { display: 'flex', alignItems: 'center', gap: 1, px: 1.5, height: 40, bgcolor: headBg, borderBottom: 1, borderColor: line } as const
+  // 고른 영역의 색으로 패널 셋을 묶음: 왼쪽 굵은 색 띠 + 머리 줄 옅은 영역 색 바탕
+  const zoneTint = alpha(color, dark ? 0.2 : 0.1)
+  const panel = { border: 1, borderColor: line, borderLeft: `4px solid ${color}`, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' } as const
+  const head = { display: 'flex', alignItems: 'center', gap: 1, px: 1.5, height: 40, bgcolor: zoneTint, borderBottom: 1, borderColor: line } as const
   const headTitle = (t: string, n: number | string) => <Typography sx={{ fontWeight: 600, fontSize: 14, flex: 1 }}>{t} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, ml: 0.5 }}>{n}</Box></Typography>
 
   return (
     <Box data-testid='moavi-zone-focus' sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {/* 영역 패널: 이름 · 적용 여부 · 고치기 · 더보기, 그 아래 상태 줄 */}
       <Box data-testid='moavi-zone-panel' sx={panel}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', px: 1.5, py: 1.1, borderBottom: 1, borderColor: 'divider' }}>
-          <Box sx={{ width: 11, height: 11, borderRadius: '50%', bgcolor: color }} />
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', px: 1.5, py: 1.1, borderBottom: 1, borderColor: line, bgcolor: alpha(color, dark ? 0.26 : 0.16) }}>
+          <Box sx={{ width: 11, height: 11, borderRadius: '50%', bgcolor: color, boxShadow: `0 0 0 2px ${dark ? 'rgba(0,0,0,0.3)' : '#fff'}` }} />
           <Typography sx={{ fontSize: 15, fontWeight: 700, minWidth: 0 }} noWrap>{z.name}</Typography>
           <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
           <Box sx={{ flex: 1 }} />

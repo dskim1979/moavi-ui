@@ -272,7 +272,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
           { icon: 'ri-hard-drive-3-line', label: ST.cow, value: formatBytes(totals.cow), hint: ST.cowHint, color: '#7F77DD' },
           { icon: 'ri-server-line', label: ST.clusters, value: String(totals.clusters), hint: ST.clustersHint, color: '#888780' },
         ].map((k, i) => (
-          <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.6, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider' }}>
+          <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.6, borderLeft: { md: i ? '1px solid var(--mui-palette-divider)' : 0 }, borderTop: { xs: i > 1 ? '1px solid var(--mui-palette-divider)' : 0, md: 0 }, borderColor: 'divider' }}>
             <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(k.color, 0.12), color: k.color, flexShrink: 0 }}>
               <i className={k.icon} style={{ fontSize: 19 }} aria-hidden='true' />
             </Box>

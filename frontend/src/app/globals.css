@@ -291,3 +291,28 @@ code {
 /* MOAVI: 화이트라벨 카드 빈칸 없이 */
 .moavi-settings-body .moavi-wl-grid { display: block; columns: 2 480px; column-gap: 1rem; }
 .moavi-settings-body .moavi-wl-grid > .MuiCard-root { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 1rem; }
+
+/* MOAVI: 글자를 투명도로 흐리게 만든 곳(opacity 0.5~0.7)이 화면 곳곳에서 회색처럼 보여 읽기 어려움
+   — 글자 요소는 투명도를 쓰지 않음. 보조 글자는 테마의 text.secondary(진한 남색)로 구분 */
+.MuiTypography-root,
+.MuiTableCell-root,
+.MuiListItemText-root,
+.MuiFormHelperText-root {
+  opacity: 1 !important;
+}
+
+/* MOAVI: 검색 칸 안내 글자와 아이콘도 회색으로 흐려 보이지 않게 */
+.MuiInputBase-input::placeholder {
+  color: var(--mui-palette-text-secondary) !important;
+  opacity: 0.9 !important;
+}
+.MuiInputAdornment-root,
+.MuiInputAdornment-root i {
+  color: var(--mui-palette-text-secondary);
+  opacity: 1 !important;
+}
+/* 글자 옆 아이콘(Remix)은 투명도로 흐리게 하지 않음 — 색은 감싼 글자를 따름 */
+i[class^="ri-"],
+i[class*=" ri-"] {
+  opacity: 1 !important;
+}

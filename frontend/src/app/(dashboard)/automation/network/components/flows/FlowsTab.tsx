@@ -154,6 +154,23 @@ function FlowPanelEmptyState({ totalFlows, activeVMs }: { totalFlows: number; ac
  * The Network flows tab of Network Security. `connectionId` is the connection picked in the selector of the page: the
  * zones of its policy group the pairs. Without it (rendered alone), the tab offers its own choice of connection.
  */
+// MOAVI: 업무 화면 패널 — 진한 테두리, 왼쪽 4px 구역 색 띠, 머리 줄은 회색 띠 (영역마다 확실히 나뉘게)
+const panelSx = (accent: string) => ({
+  borderRadius: 1.5, borderColor: 'var(--moavi-panel-line)', borderLeft: `4px solid ${accent}`,
+  boxShadow: '0 1px 3px rgba(16,24,40,0.08)', overflow: 'hidden',
+}) as const
+const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
+const panelTitleSx = { fontSize: 14.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.75 } as const
+
+// MOAVI: 표 글자 — 작고 얇아 회색처럼 보이던 것, 13px · 본문색 · 머리 줄 회색 띠
+const flowTableSx = {
+  '& td': { fontSize: '13px !important' },
+  '& td .MuiTypography-body2': { fontSize: '13px !important', color: 'text.primary', fontWeight: 500 },
+  '& td .MuiTypography-caption': { fontSize: 12, color: 'text.secondary' },
+  '& th': { fontSize: '12.5px !important', fontWeight: 700, color: 'text.primary', bgcolor: 'var(--moavi-panel-head, #EEF2F7)', borderBottom: '1px solid var(--moavi-panel-line, #C9D1DD)' },
+  '& td .MuiChip-label': { fontSize: 12, fontWeight: 600 },
+} as const
+
 export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabChange, anomalyOnlyAtStart = false }: Readonly<{
   connectionId?: string
   /** MOAVI: 흐름 지도를 이상 경로만으로 열기 (이상 트래픽 화면에서 넘어올 때) */
@@ -581,21 +598,21 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
 
           {/* KPI — MOAVI: 한 줄 요약 칸 (아이콘 상자 · 큰 숫자) */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', borderRadius: 1.5, overflow: 'hidden', bgcolor: 'background.paper', boxShadow: '0 1px 3px rgba(16,24,40,0.08)' }}>
             {[
               { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
               { icon: 'ri-computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
               { icon: 'ri-exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
               { icon: 'ri-radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
             ].map((k, i) => (
-              <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider', minWidth: 0 }}>
+              <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderLeft: { md: i ? '1px solid var(--mui-palette-divider)' : 0 }, borderTop: { xs: i > 1 ? '1px solid var(--mui-palette-divider)' : 0, md: 0 }, borderColor: 'divider', minWidth: 0 }}>
                 <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${k.color}1F`, color: k.color, flexShrink: 0 }}>
                   <i className={k.icon} style={{ fontSize: 19 }} aria-hidden="true" />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
-                  <Typography sx={{ fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.2, color: k.color === '#888780' ? 'text.primary' : undefined }}>{k.value}</Typography>
-                  <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+                  <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.primary' }} noWrap>{k.label}</Typography>
+                  <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2, color: 'text.primary' }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>{k.hint}</Typography>
                 </Box>
               </Box>
             ))}
@@ -611,15 +628,15 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
           )}
           {!agentsLoading && nodeAgents.length > 0 && (
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
+            <Card variant="outlined" sx={{ ...panelSx('#1D9E75'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                 <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, py: 1.5, cursor: 'pointer', userSelect: 'none', '&:hover': { bgcolor: 'action.hover' } }}
+                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 46, cursor: 'pointer', userSelect: 'none', bgcolor: 'var(--moavi-panel-head)', '&:hover': { bgcolor: 'action.hover' } }}
                   onClick={() => setAgentsExpanded(prev => !prev)}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <i className="ri-radar-line" style={{ fontSize: 16 }} />
-                    <Typography variant="subtitle2" fontWeight={700}>
+                    <i className="ri-radar-line" style={{ fontSize: 18, color: '#1D9E75' }} />
+                    <Typography sx={panelTitleSx}>
                       {t('networkFlows.sflowAgents')}
                     </Typography>
                     <Chip
@@ -727,7 +744,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 )}
                 <Collapse in={agentsExpanded}>
                   <TableContainer sx={{ px: 1, pb: 1.5 }}>
-                    <Table size="small">
+                    <Table size="small" sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Node</TableCell>
@@ -881,11 +898,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: lens ? '1fr' : '1fr 1fr' }, gap: 2 }}>
 
             {/* Top Talkers */}
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
+            <Card variant="outlined" sx={{ ...panelSx('#1668E3'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography variant="subtitle2" fontWeight={700}>
-                    <i className="ri-bar-chart-horizontal-line" style={{ fontSize: 16, marginRight: 6 }} />
+                <Box sx={panelHeadSx}>
+                  <Typography sx={panelTitleSx}>
+                    <i className="ri-bar-chart-horizontal-line" style={{ fontSize: 18, color: '#1668E3' }} />
                     {t('networkFlows.topTalkers')}
                   </Typography>
                   <Chip label={`${status?.total_flows || 0} flows`} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
@@ -906,7 +923,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />
                 ) : (
                   <TableContainer sx={{ maxHeight: 400 }}>
-                    <Table size="small" stickyHeader>
+                    <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>VM</TableCell>
@@ -974,12 +991,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
 
             {/* Top Pairs */}
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
+            <Card variant="outlined" sx={{ ...panelSx('#7F77DD'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
-                  <i className="ri-arrow-left-right-line" style={{ fontSize: 16, marginRight: 6 }} />
-                  {t('networkFlows.topPairs')}
-                </Typography>
+                <Box sx={panelHeadSx}>
+                  <Typography sx={panelTitleSx}>
+                    <i className="ri-arrow-left-right-line" style={{ fontSize: 18, color: '#7F77DD' }} />
+                    {t('networkFlows.topPairs')}
+                  </Typography>
+                </Box>
                 <TextField
                   size="small"
                   placeholder={t('common.search')}
@@ -1003,7 +1022,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 ) : (
                   <MicrosegAccessProvider value={microsegAccess}>
                   <TableContainer sx={{ maxHeight: 400 }}>
-                    <Table size="small" stickyHeader>
+                    <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Source</TableCell>
@@ -1060,11 +1079,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           </Box>
 
           {/* Top Ports */}
-          <Card variant="outlined" sx={{ borderRadius: 3 }}>
+          <Card variant="outlined" sx={{ ...panelSx('#EF9F27'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
             <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-                <Typography variant="subtitle2" fontWeight={700}>
-                  <i className="ri-router-line" style={{ fontSize: 16, marginRight: 6, color: '#1668E3' }} />
+              <Box sx={panelHeadSx}>
+                <Typography sx={panelTitleSx}>
+                  <i className="ri-router-line" style={{ fontSize: 18, color: '#EF9F27' }} />
                   {t('networkFlows.topPorts')}
                 </Typography>
                 <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -1339,7 +1358,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 </Box>
               ) : (
                 <TableContainer>
-                  <Table size="small">
+                  <Table size="small" sx={flowTableSx}>
                     <TableHead>
                       <TableRow>
                         <TableCell sx={{ fontWeight: 600, fontSize: 12 }}>{t('networkFlows.source')}</TableCell>
