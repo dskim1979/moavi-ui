@@ -1743,7 +1743,7 @@ function JobList({
         value: (x) => x.g.name,
         view: (x) => (
           <>
-            <b>{x.g.name}</b>
+            <Button size='small' sx={{ p: 0, minWidth: 0, textTransform: 'none' }} onClick={() => open(x.g.id)}>{x.g.name}</Button>
             <Typography display='block' variant='caption'>
               {x.route}
             </Typography>
@@ -3081,7 +3081,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       <GroupDialog open={groupEdit.open} group={groupEdit.group} preset={groupEdit.preset} startStep={groupEdit.startStep} groups={d.groups} replicas={d.replicas.filter(r => r.active && r.engine === 'vmware')} taken={taken} onClose={() => setGroupEdit({ open: false, group: null })} onDone={() => void mutate()} L={L} />
       {openJob && (
         <JobDialog g={openJob} names={siteName} J={J} ko={ko} disabled={disabled} onClose={() => setJobOpen(null)} onChanged={() => void mutate()}
-          onEdit={() => setGroupEdit({ open: true, group: openJob })} onAddVm={() => setGroupEdit({ open: true, group: openJob })}
+          onEdit={() => setGroupEdit({ open: true, group: openJob })} onAddVm={() => setGroupEdit({ open: true, group: openJob, startStep: 0 })}
           onDelete={() => setDelGroup(openJob)} onRemoveVm={(jobId, name) => setRemoveMember({ group: openJob, jobId, name })} />
       )}
       <ReprotectDialog group={reprotectGroup} onClose={() => setReprotectGroup(null)} onDone={() => void mutate()} L={L} />
