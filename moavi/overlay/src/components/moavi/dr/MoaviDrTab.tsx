@@ -1,5 +1,7 @@
 'use client'
 
+import { NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 // MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware 에서 Proxmox 로 복제한 VM 의 DR (XCP-ng 원본은 v1.2.x 에서)
 //  ① 보호 그룹: VM 을 묶어 같은 예약 · 켜는 순서 · 훈련 설정 / 그룹 없는 복제도 보임
 //  ② 테스트 VM: 복제본에서 사본을 떠 켬 (새 MAC · 격리망 · 자동 삭제 · IP·호스트 이름 바꾸기) — 복제는 계속
@@ -541,6 +543,9 @@ function MemberIdentity({ jobId, value, onChange, L }: { jobId: string; value: I
 /** 원본 VMware · VM 고르기 → 기존 복제 설정 창 (인벤토리의 Proxmox 복제 탭과 같은 것) → 시작된 복제의 id */
 function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolean; onClose: () => void; onAdded: (jobIds: string[]) => void; taken: Set<string>; L: L; job?: ComponentProps<typeof ReplicaDialog>['job'] }) {
   const { data, error, isLoading } = useSWR<{ data: Source[] }>(open ? `${API}?sources=1` : null, fetcher, { revalidateOnFocus: false })
+  const tr = useNetText()
+  const [page, setPage] = useState(0)
+  const [ascending, setAscending] = useState(true)
   const [connId, setConnId] = useState('')
   const [q, setQ] = useState('')
   // 여러 대를 한꺼번에 — 고른 VM (mor → 이름)
@@ -549,52 +554,89 @@ function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolea
   const sources = (data?.data ?? []).filter(x => x.type === 'vmware')
   const src = sources.find(x => x.id === connId) ?? null
   const vms = (src?.vms ?? []).filter(v => !q || v.name.toLowerCase().includes(q.toLowerCase()))
-  const close = () => { setStep('pick'); setPicked(new Map()); setQ(''); onClose() }
+  const pageCount = Math.ceil(vms.length / 10)
+  const current = Math.max(0, Math.min(page, pageCount - 1))
+  const rows = [...vms].sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric: true }) * (ascending ? 1 : -1)).slice(current * 10, current * 10 + 10)
+  const close = () => { setPage(0); setStep('pick'); setPicked(new Map()); setQ(''); onClose() }
   const toggle = (mor: string, name: string) => setPicked(m => { const n = new Map(m); if (n.has(mor)) n.delete(mor); else n.set(mor, name); return n })
   const free = vms.filter(v => !taken.has(`${src?.id}/${v.mor}`))
   const allOn = free.length > 0 && free.every(v => picked.has(v.mor))
   if (!open) return null
   const list = [...picked].map(([mor, name]) => ({ mor, name }))
   if (step === 'replica' && src && list.length) {
-    return <ReplicaDialog open connId={src.id} vm={list[0]} vms={list} job={job} onClose={close} onStarted={ids => onAdded(ids)} />
+    return <ReplicaDialog open sourceName={src.name} onBack={() => setStep('pick')} connId={src.id} vm={list[0]} vms={list} job={job} onClose={close} onStarted={ids => onAdded(ids)} />
   }
   return (
-    <Dialog open onClose={close} maxWidth='sm' fullWidth>
+    <Dialog open onClose={close} maxWidth='lg' fullWidth sx={netDialog}>
       <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.addVmTitle}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
+      <DialogContent>
+        <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1.4fr) minmax(0,1fr)' } }}>
+        <NetPanel title={tr('원본 VMware', 'VMware source')} icon='computer-line'>
+        <Box sx={{ p: 2, display: 'grid', gap: 2 }}>
         <Typography variant='body2' color='text.secondary'>{L.addVmLead}</Typography>
         {isLoading ? <CircularProgress size={22} /> : error ? <Alert severity='error'>{L.sourceError}</Alert> : sources.length === 0 ? <Alert severity='info'>{L.noSources}</Alert> : (
           <>
-            <TextField select size='small' label={L.source} value={connId} onChange={e => { setConnId(e.target.value); setPicked(new Map()) }} inputProps={{ 'data-testid': 'dr-src' }}>
+            <TextField select size='small' label={L.source} value={connId} onChange={e => { setConnId(e.target.value); setPage(0); setQ(''); setPicked(new Map()) }} inputProps={{ 'data-testid': 'dr-src' }}>
               {sources.map(x => <MenuItem key={x.id} value={x.id} disabled={!x.ok}>{x.name}{x.ok ? ` · VM ${x.vms.length}` : ` · ${L.srcErr}`}</MenuItem>)}
             </TextField>
             {src && (
               <>
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                  <TextField size='small' label={L.search} value={q} onChange={e => setQ(e.target.value)} sx={{ flex: 1 }} />
+                  <TextField size='small' label={L.search} value={q} onChange={e => { setQ(e.target.value); setPage(0) }} sx={{ flex: 1 }} />
                   <FormControlLabel control={<Checkbox size='small' checked={allOn} onChange={() => setPicked(m => { const n = new Map(m); for (const v of free) { if (allOn) n.delete(v.mor); else n.set(v.mor, v.name) } return n })} />} label={L.selectAll} data-testid='dr-vm-all' />
                 </Box>
-                <Box sx={{ maxHeight: 300, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
-                  {!vms.length && <Typography role='status' sx={{ p: 1.5 }} variant='body2'>{q ? L.noMatch : L.noVms}</Typography>}
-                  {vms.map(v => {
+                <Box sx={{ maxHeight: 425, overflow: 'auto' }}>
+                  <Table size='small' stickyHeader>
+                  <TableHead><TableRow>
+                    <TableCell aria-sort={ascending ? 'ascending' : 'descending'}><Button size='small' onClick={() => setAscending(a => !a)}>{tr('이름', 'Name')} {ascending ? '↑' : '↓'}</Button></TableCell>
+                    <TableCell>{tr('전원', 'Power')}</TableCell><TableCell>{tr('보호 상태', 'Protection')}</TableCell>
+                  </TableRow></TableHead>
+                  <TableBody>
+                  {!vms.length && <TableRow><TableCell colSpan={3}><Typography role='status' sx={{ p: 1.5 }} variant='body2'>{q ? L.noMatch : L.noVms}</Typography></TableCell></TableRow>}
+                  {rows.map(v => {
                     const used = taken.has(`${src.id}/${v.mor}`)
                     const on = picked.has(v.mor)
                     return (
-                      <Box key={v.mor} onClick={() => !used && toggle(v.mor, v.name)} data-testid='dr-vm'
-                        sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.5, cursor: used ? 'default' : 'pointer', opacity: used ? 0.5 : 1,
-                          bgcolor: on ? 'action.selected' : undefined, '&:hover': { bgcolor: used ? undefined : 'action.hover' } }}>
+                      <TableRow hover selected={on} key={v.mor} onClick={() => !used && toggle(v.mor, v.name)} data-testid='dr-vm'
+                        sx={{ cursor: used ? 'default' : 'pointer' }}>
+                        <TableCell><Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                         <Checkbox size='small' checked={on} disabled={used} sx={{ p: 0.25 }} inputProps={{ 'aria-label': v.name }} />
-                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: /on|running/i.test(v.power ?? '') ? 'success.main' : 'text.disabled' }} />
-                        <Typography variant='body2' sx={{ flex: 1 }}>{v.name}</Typography>
-                        {used && <Typography variant='caption' color='text.secondary'>{L.already}</Typography>}
-                      </Box>
+                        <Typography variant='body2'>{v.name}</Typography>
+                        </Box></TableCell>
+                        <TableCell>{!v.power ? '—' : /^(poweredOn|on|running)$/i.test(v.power) ? tr('켜짐', 'On') : /^(poweredOff|off|stopped)$/i.test(v.power) ? tr('꺼짐', 'Off') : v.power}</TableCell>
+                        <TableCell>{used ? L.already : on ? tr('선택됨','Selected') : '—'}</TableCell>
+                      </TableRow>
                     )
                   })}
+                  </TableBody>
+                  </Table>
                 </Box>
+                {pageCount > 1 && <Box sx={{ display:'flex', gap:1, alignItems:'center', justifyContent:'flex-end' }}>
+                  <Button size='small' disabled={!current} onClick={() => setPage(current - 1)}>{tr('이전','Previous')}</Button>
+                  {current + 1} / {pageCount}
+                  <Button size='small' disabled={current + 1 === pageCount} onClick={() => setPage(current + 1)}>{tr('다음 쪽','Next page')}</Button>
+                </Box>}
               </>
             )}
           </>
         )}
+        </Box>
+        </NetPanel>
+        <Box sx={{ display: 'grid', gap: 1.5 }}>
+          <NetPanel title={tr('복제할 VM', 'VMs to replicate') + ' · ' + picked.size}>
+            <Box sx={{ p: 2, display:'flex', flexWrap:'wrap', gap:1 }}>
+              {!picked.size && <Typography variant='body2'>{L.addVmTitle}</Typography>}
+              {list.map(v => <Chip key={v.mor} label={v.name} onDelete={() => toggle(v.mor,v.name)} size='small' />)}
+            </Box>
+          </NetPanel>
+          <NetPanel title={tr('Proxmox 복제 대상','Proxmox target')} icon='server-line'>
+            <Box sx={{ p: 2, fontSize: 13 }}>
+              {job?.target && <strong>{job.target.node} · {job.target.storage}</strong>}
+              <Typography variant='body2'>{tr('다음 단계에서 대상 노드와 저장소를 선택하고 게스트 변환 준비 상태를 확인합니다.', 'Select a target node and storage and check conversion readiness in the next step.')}</Typography>
+            </Box>
+          </NetPanel>
+        </Box>
+        </Box>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={close}>{L.cancel}</Button>
