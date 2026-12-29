@@ -152,7 +152,7 @@ export type ActionSeverity = 'critical' | 'warning' | 'info'
 export type ActionTab = 'capacity' | 'simulation' | 'efficiency'
 
 /** Where an item leads on the page: a section, and the row (or row group) to point at. */
-export type ActionSection = 'clusters' | 'nodes' | 'pools' | 'simulator' | 'efficiency'
+export type ActionSection = 'clusters' | 'nodes' | 'pools' | 'simulator' | 'savings'
 
 export type ActionTarget = { section: ActionSection; key?: string }
 
@@ -247,8 +247,9 @@ export function buildActionItems(input: {
       severity: 'info',
       kind: 'dormant',
       params: { count: stopped.count, ramGiB: Math.round(stopped.ramBytes / GiB), vcpu: stopped.vcpu },
-      tab: 'efficiency',
-      target: { section: 'efficiency' },
+      // MOAVI: the savings band on the first tab shows what stopped guests hold.
+      tab: 'capacity',
+      target: { section: 'savings' },
     })
   }
 

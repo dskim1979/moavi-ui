@@ -3,9 +3,6 @@
 import { useState } from 'react'
 import {
   Box,
-  Card,
-  CardContent,
-  Chip,
   Skeleton,
   Stack,
   ToggleButton,
@@ -13,7 +10,6 @@ import {
   Typography,
   useTheme,
 } from '@mui/material'
-import { alpha } from '@mui/material/styles'
 import { useLocale, useTranslations } from 'next-intl'
 import { XAxis, YAxis, Tooltip as RTooltip, ReferenceLine, ComposedChart, Line, Area } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
@@ -22,7 +18,7 @@ import { getDateLocale } from '@/lib/i18n/date'
 import type { ResourceTrend } from '../types'
 import { COLORS } from '../constants'
 import { HISTORY_WINDOW_DAYS, effectiveWindow, isHistoryWindowDays, isWindowUseful, type HistoryWindowDays } from '../algorithms/historyWindow'
-import { InsightsIcon } from './icons'
+import { SectionCard } from './cockpit/ui'
 
 export default function ProjectionChart({ data, loading, period, windowDays, availableDays, onWindowDaysChange }: {
   data: ResourceTrend[]
@@ -38,17 +34,6 @@ export default function ProjectionChart({ data, loading, period, windowDays, ava
   const dateLocale = getDateLocale(useLocale())
   const [selectedResource, setSelectedResource] = useState<'all' | 'cpu' | 'ram' | 'storage'>('all')
 
-  if (loading) {
-    return (
-      <Card variant="outlined" sx={{ height: '100%' }}>
-        <CardContent>
-          <Skeleton variant="text" width="50%" height={32} sx={{ mb: 2 }} />
-          <Skeleton variant="rectangular" height={300} sx={{ borderRadius: 2 }} />
-        </CardContent>
-      </Card>
-    )
-  }
-
   const historicalCount = Math.max(0, data.length - 30)
   const historyDays = availableDays ?? Number.POSITIVE_INFINITY
   const shortHistory = HISTORY_WINDOW_DAYS.some(days => !isWindowUseful(days, historyDays))
@@ -61,46 +46,33 @@ export default function ProjectionChart({ data, loading, period, windowDays, ava
     return `${startDate.toLocaleDateString(dateLocale, formatOptions)} → ${endDate.toLocaleDateString(dateLocale, formatOptions)}`
   }
 
-  return (
-    <Card variant="outlined" sx={{ height: '100%' }}>
-      <CardContent>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }} flexWrap="wrap" useFlexGap spacing={1}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <InsightsIcon sx={{ color: COLORS.primary }} />
-            <Typography variant="h6" fontWeight={700}>
-              {t('resources.evolutionProjections')}
-              {period && period.start && (
-                <Typography component="span" variant="body2" sx={{ ml: 1, color: 'text.secondary', fontWeight: 400 }}>
-                  ({formatPeriod()}, {period.daysCount}{t('resources.daysUnit')})
-                </Typography>
-              )}
-            </Typography>
-          </Stack>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
-          {windowDays !== undefined && onWindowDaysChange && (
-            <ToggleButtonGroup
-              value={effectiveWindow(windowDays, historyDays)}
-              exclusive
-              onChange={(_, v) => { if (isHistoryWindowDays(v)) onWindowDaysChange(v) }}
-              size="small"
-              aria-label={t('resources.historyWindow')}
-              title={shortHistory ? t('resources.historyAvailable', { days: availableDays ?? 0 }) : t('resources.historyWindow')}
-            >
-              {HISTORY_WINDOW_DAYS.map(days => (
-                <ToggleButton key={days} value={days} disabled={!isWindowUseful(days, historyDays)} sx={{ px: 1.5, py: 0.5, textTransform: 'none' }}>{`${days}${t('resources.daysUnit')}`}</ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          )}
-          <ToggleButtonGroup value={selectedResource} exclusive onChange={(_, v) => v && setSelectedResource(v)} size="small">
-            <ToggleButton value="all" sx={{ px: 1.5, py: 0.5, textTransform: 'none' }}>{t('resources.filterAll')}</ToggleButton>
-            <ToggleButton value="cpu" sx={{ px: 1.5, py: 0.5, textTransform: 'none' }}>CPU</ToggleButton>
-            <ToggleButton value="ram" sx={{ px: 1.5, py: 0.5, textTransform: 'none' }}>RAM</ToggleButton>
-            <ToggleButton value="storage" sx={{ px: 1.5, py: 0.5, textTransform: 'none' }}>{t('resources.storageLabel')}</ToggleButton>
-          </ToggleButtonGroup>
-          </Stack>
-        </Stack>
+  // MOAVI: same card header as the rest of the page; the window choice sits in it.
+  const windowChoice = windowDays !== undefined && onWindowDaysChange && (
+    <ToggleButtonGroup
+      value={effectiveWindow(windowDays, historyDays)}
+      exclusive
+      onChange={(_, v) => { if (isHistoryWindowDays(v)) onWindowDaysChange(v) }}
+      size="small"
+      aria-label={t('resources.historyWindow')}
+      title={shortHistory ? t('resources.historyAvailable', { days: availableDays ?? 0 }) : t('resources.historyWindow')}
+      sx={{ height: 26 }}
+    >
+      {HISTORY_WINDOW_DAYS.map(days => (
+        <ToggleButton key={days} value={days} disabled={!isWindowUseful(days, historyDays)} sx={{ px: 1.25, py: 0, textTransform: 'none', fontSize: 12 }}>{`${days}${t('resources.daysUnit')}`}</ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  )
 
-        <Box sx={{ width: '100%', height: 320 }}>
+  return (
+    <SectionCard
+      icon="ri-line-chart-line"
+      title={t('resources.evolutionProjections')}
+      subtitle={period && period.start ? `(${formatPeriod()}, ${period.daysCount}${t('resources.daysUnit')})` : undefined}
+      action={windowChoice}
+    >
+      {loading ? <Skeleton variant="rectangular" height={250} /> : (
+        <>
+        <Box sx={{ width: '100%', height: 250 }}>
           <ChartContainer>
             <ComposedChart data={data}>
               <defs>
@@ -145,13 +117,22 @@ export default function ProjectionChart({ data, loading, period, windowDays, ava
           </ChartContainer>
         </Box>
 
-        <Stack direction="row" spacing={3} justifyContent="center" sx={{ mt: 2 }}>
-          {(selectedResource === 'all' || selectedResource === 'cpu') && <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 3, bgcolor: COLORS.cpu, borderRadius: 1 }} /><Typography variant="caption">CPU</Typography></Stack>}
-          {(selectedResource === 'all' || selectedResource === 'ram') && <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 3, bgcolor: COLORS.ram, borderRadius: 1 }} /><Typography variant="caption">RAM</Typography></Stack>}
-          {(selectedResource === 'all' || selectedResource === 'storage') && <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 3, bgcolor: COLORS.storage, borderRadius: 1 }} /><Typography variant="caption">{t('resources.storageLabel')}</Typography></Stack>}
-          <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 2, borderTop: '2px dashed', borderColor: 'text.secondary' }} /><Typography variant="caption" color="text.secondary">{t('resources.projection')}</Typography></Stack>
+        <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
+          <ToggleButtonGroup value={selectedResource} exclusive onChange={(_, v) => v && setSelectedResource(v)} size="small" sx={{ height: 26 }}>
+            <ToggleButton value="all" sx={{ px: 1.25, py: 0, textTransform: 'none', fontSize: 12 }}>{t('resources.filterAll')}</ToggleButton>
+            <ToggleButton value="cpu" sx={{ px: 1.25, py: 0, textTransform: 'none', fontSize: 12 }}>CPU</ToggleButton>
+            <ToggleButton value="ram" sx={{ px: 1.25, py: 0, textTransform: 'none', fontSize: 12 }}>RAM</ToggleButton>
+            <ToggleButton value="storage" sx={{ px: 1.25, py: 0, textTransform: 'none', fontSize: 12 }}>{t('resources.storageLabel')}</ToggleButton>
+          </ToggleButtonGroup>
+          <Stack direction="row" spacing={2}>
+            {(selectedResource === 'all' || selectedResource === 'cpu') && <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 3, bgcolor: COLORS.cpu, borderRadius: 1 }} /><Typography variant="caption">CPU</Typography></Stack>}
+            {(selectedResource === 'all' || selectedResource === 'ram') && <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 3, bgcolor: COLORS.ram, borderRadius: 1 }} /><Typography variant="caption">RAM</Typography></Stack>}
+            {(selectedResource === 'all' || selectedResource === 'storage') && <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 3, bgcolor: COLORS.storage, borderRadius: 1 }} /><Typography variant="caption">{t('resources.storageLabel')}</Typography></Stack>}
+            <Stack direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 12, height: 2, borderTop: '2px dashed', borderColor: 'text.secondary' }} /><Typography variant="caption" color="text.secondary">{t('resources.projection')}</Typography></Stack>
+          </Stack>
         </Stack>
-      </CardContent>
-    </Card>
+        </>
+      )}
+    </SectionCard>
   )
 }

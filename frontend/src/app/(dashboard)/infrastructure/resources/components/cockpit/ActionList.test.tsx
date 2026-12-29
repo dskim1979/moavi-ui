@@ -30,8 +30,8 @@ const items: ActionItem[] = [
     severity: 'info',
     kind: 'dormant',
     params: { count: 4, ramGiB: 96, vcpu: 12 },
-    tab: 'efficiency',
-    target: { section: 'efficiency' },
+    tab: 'capacity',
+    target: { section: 'savings' },
   },
 ]
 
@@ -63,9 +63,9 @@ describe('ActionList', () => {
     fireEvent.click(screen.getByText('To handle'))
 
     expect(screen.getByRole('button', { name: 'Simulation' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Efficiency' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'VM savings' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capacity' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Capacity per cluster' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenCalledWith(items[1])
   })

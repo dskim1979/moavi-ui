@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState } from 'react'
 
-import { Box, Card, CardContent, CircularProgress, Collapse, IconButton, Stack, TablePagination, Typography } from '@mui/material'
-import { alpha } from '@mui/material/styles'
+import { Box, Card, CircularProgress, Collapse, IconButton, Stack, TablePagination, Typography } from '@mui/material'
+import { alpha, type Theme } from '@mui/material/styles'
 import { useTranslations } from 'next-intl'
 
 import { PAGE_SIZES, STICKY_PAGER_SX } from '@/components/ui/PagedRows'
@@ -53,10 +53,34 @@ export function UsageBar({ pct, warning, critical, width = 120 }: { pct: number;
   )
 }
 
+/** Inside a tab panel that draws its own header, a section shows only its body. */
+const BareSectionContext = createContext(false)
+
+export function BareSections({ children }: { children: React.ReactNode }) {
+  return <BareSectionContext.Provider value>{children}</BareSectionContext.Provider>
+}
+
+/** MOAVI: one header height for every card of the page, with or without controls. */
+export const SECTION_HEADER_HEIGHT = 42
+
+export const sectionHeaderSx = {
+  height: SECTION_HEADER_HEIGHT,
+  px: 1.5,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 1,
+  borderBottom: 1,
+  borderColor: 'divider',
+  bgcolor: (theme: Theme) => (theme.palette.mode === 'light' ? '#f8fafc' : alpha('#fff', 0.03)),
+  overflow: 'hidden',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+} as const
+
 /**
- * Card with an icon title and an optional right-hand slot, shared by every cockpit
- * section. With `onToggle`, the header folds the body away: `open` says whether it
- * shows.
+ * MOAVI card: a fixed-height header strip (icon, title, a short note, controls on the
+ * right) over the body. With `onToggle`, the header folds the body away: `open` says
+ * whether it shows.
  */
 export function SectionCard({ id, icon, title, subtitle, action, children, flush = false, fill = false, open = true, onToggle }: {
   /** Anchor the "To handle" list scrolls to. */
@@ -68,45 +92,39 @@ export function SectionCard({ id, icon, title, subtitle, action, children, flush
   subtitle?: string
   action?: React.ReactNode
   children: React.ReactNode
-  /** Body edge to edge (a table), the header keeping its padding. */
+  /** Body edge to edge (a table). */
   flush?: boolean
   open?: boolean
   onToggle?: () => void
 }) {
   const t = useTranslations()
+  const bare = useContext(BareSectionContext)
   const foldable = Boolean(onToggle)
 
+  if (bare) return <Box id={id} sx={{ scrollMarginTop: 88, p: flush ? 0 : 2 }}>{children}</Box>
+
   return (
-    <Card id={id} variant="outlined" sx={{ height: '100%', scrollMarginTop: 88, ...(fill && { display: 'flex', flexDirection: 'column' }) }}>
-      <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 }, ...(flush && { px: 0 }), ...(fill && { flex: 1, display: 'flex', flexDirection: 'column' }) }}>
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={1.5}
-          onClick={onToggle}
-          sx={{ mb: open ? 2 : 0, px: flush ? 2.5 : 0, transition: 'margin 150ms', ...(foldable && { cursor: 'pointer', userSelect: 'none' }) }}
-        >
-          <Box sx={{ width: 32, height: 32, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(COLORS.primary, 0.1), color: COLORS.primary, flexShrink: 0 }}>
-            <i className={icon} style={{ fontSize: 18 }} />
-          </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="subtitle1" fontWeight={700} noWrap>{title}</Typography>
-            {subtitle && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }} noWrap>{subtitle}</Typography>}
-          </Box>
-          {action}
-          {foldable && (
-            <IconButton
-              size="small"
-              aria-expanded={open}
-              aria-label={open ? t('resources.cockpit.collapse') : t('resources.cockpit.expand')}
-              onClick={e => { e.stopPropagation(); onToggle?.() }}
-            >
-              <i className={open ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} style={{ fontSize: 20 }} />
-            </IconButton>
-          )}
-        </Stack>
+    <Card id={id} variant="outlined" sx={{ height: '100%', scrollMarginTop: 88, display: 'flex', flexDirection: 'column', borderRadius: 1.5 }}>
+      <Box onClick={onToggle} sx={{ ...sectionHeaderSx, ...(!open && { borderBottom: 0 }), ...(foldable && { cursor: 'pointer', userSelect: 'none' }) }}>
+        <i className={icon} aria-hidden style={{ fontSize: 17, color: COLORS.primary }} />
+        <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, flexShrink: 0 }}>{title}</Typography>
+        {subtitle && <Typography variant="caption" color="text.secondary" noWrap sx={{ minWidth: 0 }}>{subtitle}</Typography>}
+        <Box sx={{ flex: 1 }} />
+        {action && <Box onClick={e => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>{action}</Box>}
+        {foldable && (
+          <IconButton
+            size="small"
+            aria-expanded={open}
+            aria-label={open ? t('resources.cockpit.collapse') : t('resources.cockpit.expand')}
+            onClick={e => { e.stopPropagation(); onToggle?.() }}
+          >
+            <i className={open ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} style={{ fontSize: 20 }} />
+          </IconButton>
+        )}
+      </Box>
+      <Box sx={{ p: flush ? 0 : 2, ...(fill && { flex: 1, display: 'flex', flexDirection: 'column' }) }}>
         {foldable ? <Collapse in={open} unmountOnExit>{children}</Collapse> : children}
-      </CardContent>
+      </Box>
     </Card>
   )
 }

@@ -53,13 +53,16 @@ const { stub } = vi.hoisted(() => ({
   }),
 }))
 
-vi.mock('./components/GlobalHealthScore', () => stub('health'))
 vi.mock('./components/PredictiveAlertsCard', () => stub('forecast-dials'))
 vi.mock('./components/ProjectionChart', () => stub('chart'))
 vi.mock('./components/GreenMetricsCard', () => stub('green'))
-vi.mock('./components/OverprovisioningCard', () => stub('overprovisioning'))
 vi.mock('./components/NetworkIoCard', () => stub('network'))
-vi.mock('./components/cockpit/HealthTrendCard', () => stub('health-trend'))
+vi.mock('./components/savings/SavingsStrip', () => stub('savings'))
+vi.mock('./components/savings/RightsizingTable', () => ({
+  default: ({ onOpenVm }: { onOpenVm: (vm: { name: string }) => void }) => <button onClick={() => onOpenVm({ name: 'db-01' })}>open db-01</button>,
+}))
+vi.mock('./components/savings/AllocationCard', () => stub('allocation'))
+vi.mock('./components/savings/ScoreDrawer', () => stub('score'))
 vi.mock('./components/cockpit/ClusterCapacityTable', () => stub('clusters'))
 vi.mock('./components/cockpit/NodeHeatmap', () => stub('nodes'))
 vi.mock('./components/cockpit/StoragePoolsTable', () => stub('pools'))
@@ -155,17 +158,35 @@ afterEach(() => {
 })
 
 describe('ResourcesPage', () => {
-  it('opens on the capacity tab and reads only the forecast with the model', () => {
+  it('opens on the savings and capacity tab, savings first, without calling the model', () => {
     renderPage()
 
-    expect(screen.getByTestId('chart')).toBeInTheDocument()
-    expect(screen.getByTestId('pools')).toBeInTheDocument()
+    const order = ['savings', 'allocation', 'chart', 'forecast-dials'].map(id => screen.getByTestId(id))
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
     expect(props('forecast-dials').alerts).toHaveLength(3)
-    expect(lastAi('/api/v1/resources/forecast-insights')).toEqual(['/api/v1/resources/forecast-insights', undefined, true])
+    expect(props('savings').toHandle).toBe(0)
+    expect(lastAi('/api/v1/resources/forecast-insights')).toEqual(['/api/v1/resources/forecast-insights', undefined, false])
     expect(lastAi('/api/v1/resources/optimization-plan')).toEqual(['/api/v1/resources/optimization-plan', undefined, false])
+  })
 
-    fireEvent.click(screen.getByText('regenerate forecast'))
-    expect(h.regenerate).toHaveBeenCalled()
+  it('opens a VM to resize in the VM drawer', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByText('open db-01'))
+    expect(screen.getByTestId('drawer')).toHaveTextContent('db-01')
+  })
+
+  it('shows one detail table at a time under the forecast', () => {
+    renderPage()
+
+    expect(screen.getByText('open pool')).toBeInTheDocument()
+    expect(screen.queryByTestId('clusters')).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Capacity per cluster' }))
+    expect(screen.getByTestId('clusters')).toBeInTheDocument()
+    expect(screen.queryByTestId('pools')).toBeNull()
   })
 
   it('scopes the data, the AI readings and the PDF to the picked cluster', () => {
@@ -189,14 +210,15 @@ describe('ResourcesPage', () => {
     expect(h.replace).toHaveBeenCalledWith('/?tab=ai', { scroll: false })
   })
 
-  it('reads the optimisation plan only on the AI tab', () => {
+  it('reads the plan and the forecast with the model only on the AI tab', () => {
     h.tab = 'ai'
     renderPage()
 
     expect(lastAi('/api/v1/resources/optimization-plan')?.[2]).toBe(true)
-    expect(lastAi('/api/v1/resources/forecast-insights')?.[2]).toBe(false)
+    expect(lastAi('/api/v1/resources/forecast-insights')?.[2]).toBe(true)
     fireEvent.click(screen.getByText('regenerate plan'))
-    expect(h.regenerate).toHaveBeenCalled()
+    fireEvent.click(screen.getByText('regenerate forecast'))
+    expect(h.regenerate).toHaveBeenCalledTimes(2)
   })
 
   it('opens a guest of the efficiency tab in the VM drawer', () => {
@@ -222,7 +244,8 @@ describe('ResourcesPage', () => {
 
   it('sends a "To handle" item to its tab, scrolls to it and presets the simulator on its cluster', () => {
     vi.useFakeTimers()
-    h.tab = 'simulation'
+    // The page reads its tab back from the URL it writes.
+    h.replace.mockImplementation((url: string) => { h.tab = new URLSearchParams(url.split('?')[1]).get('tab') })
     renderPage()
 
     fireEvent.click(screen.getByText('open simulator'))
@@ -239,7 +262,7 @@ describe('ResourcesPage', () => {
     fireEvent.click(screen.getByText('open pool'))
 
     expect(props('pools').focus).toMatchObject({ key: 'prod::ceph' })
-    expect(props('clusters').focus).toBeNull()
+    expect(screen.queryByTestId('clusters')).toBeNull()
   })
 
   it('shows a skeleton on the first load and the load error', () => {
