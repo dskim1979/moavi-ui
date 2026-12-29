@@ -3576,7 +3576,8 @@ export default function VdcTab() {
                   </Box>
 
                   {/* Stretched tenant networks (#901), read-only: same card as the sections above. */}
-                  {editingVdc && (
+                  {/* MOAVI: GS 판(1.1)은 테넌트 네트워크 탭이 없으므로 이 칸도 숨김 */}
+                  {editingVdc && !MOAVI_GS_SCOPE && (
                     <Box sx={{ mt: 2, p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                       <Typography variant="subtitle2" sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                         <i className="ri-git-branch-line" />
