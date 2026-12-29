@@ -2,13 +2,14 @@
 
 import { NetMetrics, NetPanel, NetSearch, NetSelect, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
-import { paletteAlpha } from './paletteAlpha'
+import { netDialog } from '@/components/moavi/enterprise/network/NetPanels'
+import PolicyPager, { usePaged } from './microseg/PolicyPager'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
   Box, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions,
-  IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer,
+  IconButton, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Tooltip, Typography, useTheme, alpha
 } from '@mui/material'
 
@@ -88,6 +89,26 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
 
   // The zone objects (pcz-*) are the micro-segmentation engine's: read-only here, as in the Firewalling table.
   const isZoneObject = (name: string) => name.toLowerCase().startsWith(ZONE_GROUP_PREFIX)
+  const [searchSet, setSearchSet] = useState('')
+  const [source, setSource] = useState('')
+  const [picked, setPicked] = useState('')
+  const managed = ipsets.filter(item => isZoneObject(item.name)).length
+  const setList = usePaged(ipsets.filter(item =>
+    (!source || isZoneObject(item.name) === (source === 'zone')) &&
+    [item.name, item.comment, ...((item.members ?? []).map(entry => entry.cidr))].join(' ').toLowerCase().includes(searchSet.trim().toLowerCase())
+  ))
+  const selected = setList.rows.find(item => item.name === picked) ?? setList.rows[0]
+  useEffect(() => {
+    setSearchSet('')
+    setSource('')
+    setPicked('')
+    setIPSetDialogOpen(false)
+    setEditingIPSet(null)
+    setNewIPSet({ name: '', comment: '' })
+    setIPSetEntryDialog({ open: false, ipsetName: '' })
+    setNewIPSetEntry({ cidr: '', comment: '' })
+    setToDelete(null)
+  }, [selectedConnection])
   const zoneLock = t('networkPage.zoneObjectLocked')
   const lockTip = (name: string) => (isZoneObject(name) ? { allowed: false, hint: zoneLock } : {})
   const objectWritable = (name: string) => writable && !isZoneObject(name)
@@ -321,39 +342,33 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       </Box>}
 
       {/* ── IP Sets Section ── */}
-      {(!view || view === 'ipsets') && <Paper sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
-        <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 54, borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('firewall.ipSets')}</Typography>
-            <Chip label={t('networkPage.setsAndEntries', { sets: ipsets.length, entries: totalIPSetEntries })} size="small" />
-          </Box>
-          <WriteTip>
-            <Button variant="contained" startIcon={<i className="ri-add-line" />} onClick={() => setIPSetDialogOpen(true)} disabled={!writable}>
-              {t('networkPage.new')}
-            </Button>
-          </WriteTip>
-        </Box>
-
-        <Box sx={{ p: 2 }}>
-          <Stack spacing={2}>
-            {ipsets.map((ipset) => {
-              const colour = objectColour(ipset.name, zones)
-              return (
-              <Paper key={ipset.name} sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}`, overflow: 'hidden' }}>
-                <Box
-                  data-testid={`ipset-header-${ipset.name}`}
-                  sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, overflowWrap: 'anywhere', bgcolor: alpha(theme.palette.background.default, 0.5), borderLeft: `4px solid ${colour}` }}
-                >
-                  <Box sx={{ minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                      <Box component="span" data-testid={`ipset-dot-${ipset.name}`} sx={objectDotSx(colour)} />
-                      <span style={{ fontSize: 14, fontWeight: 600 }}>{ipset.name}</span>
-                      {lockChip(ipset.name)}
-                    </Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 12, display: 'block' }}>{ipset.comment || t('networkPage.noDescription')}</Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Chip label={`${ipset.members?.length || 0} ${t('networkPage.entries')}`} size="small" />
+      {(!view || view === 'ipsets') && <Box>
+        <NetMetrics items={[
+          { label: tr('전체 세트', 'All sets'), value: ipsets.length, active: !source, onClick: () => setSource('') },
+          { label: tr('영역 관리', 'Zone managed'), value: managed, total: ipsets.length, icon: 'lock-line', active: source === 'zone', onClick: () => setSource('zone') },
+          { label: tr('직접 관리', 'Manual'), value: ipsets.length - managed, total: ipsets.length, icon: 'edit-line', active: source === 'manual', onClick: () => setSource('manual') },
+          { label: tr('주소 항목', 'Addresses'), value: totalIPSetEntries, icon: 'list-check' }
+        ]} />
+        <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0, 1.3fr) minmax(0, 1fr)' } }}>
+          <NetPanel title={t('firewall.ipSets')} action={<>
+            <NetSearch label={tr('세트 이름, 설명, 주소 검색', 'Search sets, descriptions, addresses')} value={searchSet} onChange={v => { setSearchSet(v); setList.setPage(0) }} />
+            <WriteTip><Button size='small' variant='contained' onClick={() => setIPSetDialogOpen(true)} disabled={!writable}>{t('networkPage.new')}</Button></WriteTip>
+          </>}>
+            <Box sx={{ p: 1.5, fontSize: 12 }}>{t('networkPage.setsAndEntries', { sets: ipsets.length, entries: totalIPSetEntries })}</Box>
+            <Table size='small'>
+              <TableHead><TableRow><TableCell>{t('common.name')}</TableCell><TableCell>{t('common.description')}</TableCell><TableCell>{t('networkPage.entries')}</TableCell><TableCell align='right'>{tr('동작', 'Actions')}</TableCell></TableRow></TableHead>
+              <TableBody>{setList.rows.map(ipset => {
+                const colour = objectColour(ipset.name, zones)
+                return <TableRow hover selected={ipset === selected} key={ipset.name} onClick={() => setPicked(ipset.name)}
+                  data-testid={`ipset-header-${ipset.name}`} sx={{ cursor: 'pointer', borderLeft: `4px solid ${colour}` }}>
+                  <TableCell>
+                    <Button size='small' aria-pressed={ipset === selected} sx={{ textTransform: 'none' }} onClick={() => setPicked(ipset.name)}>
+                      <Box component='span' data-testid={`ipset-dot-${ipset.name}`} sx={objectDotSx(colour)} />{ipset.name}
+                    </Button>{lockChip(ipset.name)}
+                  </TableCell>
+                  <TableCell>{ipset.comment || t('networkPage.noDescription')}</TableCell>
+                  <TableCell>{ipset.members?.length ?? 0}</TableCell>
+                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
                     <WriteTip {...lockTip(ipset.name)}>
                       <Button size="small" startIcon={<i className="ri-add-line" />} disabled={!objectWritable(ipset.name)} onClick={() => setIPSetEntryDialog({ open: true, ipsetName: ipset.name })}>
                         {t('networkPage.add')}
@@ -369,36 +384,43 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                         <i className="ri-delete-bin-line" />
                       </IconButton>
                     </WriteTip>
-                  </Box>
-                </Box>
-                {ipset.members && ipset.members.length > 0 && (
-                  <Box sx={{ p: 2, pt: 1 }}>
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                      {ipset.members.map((member, idx) => (
-                        <Chip
-                          key={idx}
-                          label={<span style={{ fontSize: 12 }}>{member.cidr}</span>}
-                          size="small"
-                          variant="outlined"
-                          onDelete={objectWritable(ipset.name) ? () => askDelete('ipsetEntry', ipset.name, member.cidr) : undefined}
-                          data-testid={`ipset-entry-${ipset.name}`}
-                          sx={objectChipSx(colour, theme)}
-                        />
-                      ))}
-                    </Box>
-                  </Box>
-                )}
-              </Paper>
-              )
-            })}
-            {ipsets.length === 0 && !loading && (
-              <Paper sx={{ p: 4, textAlign: 'center', border: `1px dashed ${paletteAlpha(theme, 'divider', 0.4)}` }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('networkPage.noIpSetConfigured')}</Typography>
-              </Paper>
-            )}
-          </Stack>
+
+                  </TableCell>
+                </TableRow>
+              })}</TableBody>
+            </Table>
+            {!setList.count && !loading && !loadError && <Box sx={{ p: 2 }}>{ipsets.length ? tr('검색 결과가 없습니다.', 'No matches.') : t('networkPage.noIpSetConfigured')}</Box>}
+            <PolicyPager {...setList} onPage={setList.setPage} />
+          </NetPanel>
+          {selected && <Stack spacing={1.5}>
+            <NetPanel title={tr('선택한 세트', 'Selected set')} icon='settings-3-line'>
+              <Box sx={{ p: 2, fontSize: 13 }}>
+                <strong>{tr('이름', 'Name')} · {selected.name}</strong>
+                {isZoneObject(selected.name) && <Typography variant='body2'>{zoneLock}</Typography>}
+                {selected.comment && <Typography variant='body2'>{t('common.description')} · {selected.comment}</Typography>}
+              </Box>
+            </NetPanel>
+            <NetPanel title={tr('주소 목록', 'Address list') + ' · ' + (selected.members?.length ?? 0)}
+              action={<WriteTip {...lockTip(selected.name)}><Button size='small' variant='outlined' disabled={!objectWritable(selected.name)}
+                onClick={() => setIPSetEntryDialog({ open: true, ipsetName: selected.name })}>{tr('항목 추가', 'Add entry')}</Button></WriteTip>}>
+              <Table size='small'>
+                <TableHead><TableRow><TableCell>{t('firewall.cidr')}</TableCell><TableCell>{t('networkPage.comment')}</TableCell></TableRow></TableHead>
+                <TableBody>{selected.members?.map(member => (
+                  <TableRow key={member.cidr}>
+                    <TableCell><Chip size='small' label={member.cidr} variant='outlined'
+                      onDelete={objectWritable(selected.name) ? () => askDelete('ipsetEntry', selected.name, member.cidr) : undefined}
+                      data-testid={`ipset-entry-${selected.name}`} sx={objectChipSx(objectColour(selected.name, zones), theme)} />
+                      {member.nomatch && tr('제외', 'Excluded')}
+                    </TableCell>
+                    <TableCell>{member.comment || '—'}</TableCell>
+                  </TableRow>
+                ))}</TableBody>
+              </Table>
+              {!selected.members?.length && <Box sx={{ p: 2 }}>{tr('등록된 주소가 없습니다.', 'No addresses.')}</Box>}
+            </NetPanel>
+          </Stack>}
         </Box>
-      </Paper>}
+      </Box>}
 
       {/* ══ DIALOGS ══ */}
 
@@ -420,7 +442,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       />
 
       {/* Create IP Set */}
-      <Dialog open={ipsetDialogOpen} onClose={() => setIPSetDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog sx={netDialog} open={ipsetDialogOpen} onClose={() => setIPSetDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{t('networkPage.createIpSetTitle')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
@@ -436,7 +458,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       </Dialog>
 
       {/* Edit IP Set */}
-      <Dialog open={!!editingIPSet} onClose={() => setEditingIPSet(null)} maxWidth="sm" fullWidth>
+      <Dialog sx={netDialog} open={!!editingIPSet} onClose={() => setEditingIPSet(null)} maxWidth="sm" fullWidth>
         <DialogTitle>{t('networkPage.editIpSet')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>
@@ -451,7 +473,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       </Dialog>
 
       {/* Add IP Set Entry */}
-      <Dialog open={ipsetEntryDialog.open} onClose={() => setIPSetEntryDialog({ open: false, ipsetName: '' })} maxWidth="sm" fullWidth>
+      <Dialog sx={netDialog} open={ipsetEntryDialog.open} onClose={() => setIPSetEntryDialog({ open: false, ipsetName: '' })} maxWidth="sm" fullWidth>
         <DialogTitle>{t('networkPage.addToTitle', { name: ipsetEntryDialog.ipsetName })}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 2 }}>

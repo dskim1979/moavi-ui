@@ -255,9 +255,9 @@ describe('ObjectsTab', () => {
   it('edits an IP set description, keeping its name read-only', async () => {
     renderTab({ view: 'ipsets' })
 
-    const card = screen.getByText('trusted').closest('div')!
+    const card = screen.getByTestId('ipset-header-trusted')
 
-    fireEvent.click(within(card.parentElement!.parentElement!).getByRole('button', { name: 'Edit' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(screen.getByText('Edit IP Set')).toBeInTheDocument())
 
     expect(dialog().getByLabelText('Name')).toHaveValue('trusted')
@@ -279,9 +279,9 @@ describe('ObjectsTab', () => {
   it('keeps the IP set dialog open and says why when PVE refuses the comment', async () => {
     renderTab({ view: 'ipsets' })
 
-    const card = screen.getByText('trusted').closest('div')!
+    const card = screen.getByTestId('ipset-header-trusted')
 
-    fireEvent.click(within(card.parentElement!.parentElement!).getByRole('button', { name: 'Edit' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(screen.getByText('Edit IP Set')).toBeInTheDocument())
 
     api.updateIPSetComment.mockRejectedValue(new Error("no such IPSet 'trusted'"))
@@ -369,9 +369,9 @@ describe('ObjectsTab', () => {
 
     renderTab({ view: 'ipsets' })
 
-    const card = screen.getByText('blocklist').closest('div')!
+    const card = screen.getByTestId('ipset-header-blocklist')
 
-    fireEvent.click(within(card.parentElement!.parentElement!).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Delete' }))
 
     const ask = await screen.findByRole('dialog')
     expect(within(ask).getByText('Delete IP Set "blocklist"?')).toBeInTheDocument()
