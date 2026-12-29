@@ -58,6 +58,7 @@ export function moaviBmcSummary(b: { rows: any[] }, s: any) {
     total_active: (base.total_active || 0) + b.rows.length,
     critical: (base.critical || 0) + b.rows.filter(r => r.severity === 'critical').length,
     warning: (base.warning || 0) + b.rows.filter(r => r.severity === 'warning').length,
+    info: (base.info || 0) + b.rows.filter(r => r.severity === 'info').length,
     acknowledged: (base.acknowledged || 0) + b.rows.filter(r => r.status === 'acknowledged').length,
   }
 }

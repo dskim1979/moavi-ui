@@ -23,8 +23,8 @@ MOAVI 에 누가 들어올 수 있고, 들어와서 무엇을 할 수 있는지 
 ## 사용자
 
 <figure markdown="span">
-  ![보안 및 액세스 > 사용자](../assets/manual/screens/users.webp){ loading=lazy }
-  <figcaption>보안 및 액세스 > 사용자</figcaption>
+  ![보안 및 액세스 > 사용자 — 오른쪽 위 초대·추가, 초대한 사용자는 '초대됨 · 수락 대기'](../assets/manual/screens/users.webp){ loading=lazy }
+  <figcaption>보안 및 액세스 > 사용자 — 오른쪽 위 초대·추가, 초대한 사용자는 '초대됨 · 수락 대기'</figcaption>
 </figure>
 
 **보안 및 액세스 > 사용자** 화면에는 **사용자** 탭과 **전체 세션** 탭이 있습니다. 목록에는 이름, 이메일, 역할, 인증 방식(**로컬**·**LDAP**·**OIDC**), 2FA, 상태, 세션 수 등이 나옵니다.

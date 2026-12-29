@@ -42,7 +42,8 @@ export default function MoaviAlertsSummary({ summary, alerts, now, loading = fal
   const dark = theme.palette.mode === 'dark'
   const buckets = useMemo(() => hourlyBuckets(alerts, now), [alerts, now])
   const peak = Math.max(1, ...buckets.map(b => b.count))
-  const { critical, warning, info, acknowledged } = summary
+  // 등급 수가 빠진 요약(예: 정보 수가 없는 응답)도 'undefined' 가 아니라 0 으로 보이게
+  const { critical = 0, warning = 0, info = 0, acknowledged = 0 } = summary
   const sum = critical + warning + info
   const [title, dot] = critical > 0 ? [L.critical(critical), SEV_COLOR.critical]
     : warning > 0 ? [L.warning(warning), SEV_COLOR.warning]

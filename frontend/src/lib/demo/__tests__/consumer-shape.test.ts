@@ -166,7 +166,7 @@ describe('demo mock: shapes the screens actually read', () => {
         expect(a, `alert ${a.id} missing ${k}`).toHaveProperty(k)
       }
     }
-    const summary = get('GET:/api/v1/orchestrator/alerts/summary').data
+    const summary = get('GET:/api/v1/orchestrator/alerts/summary')
     const active = alerts.filter((a: any) => a.status === 'active')
     expect(summary.total_active).toBe(active.length)
     expect(summary.critical).toBe(active.filter((a: any) => a.severity === 'critical').length)
