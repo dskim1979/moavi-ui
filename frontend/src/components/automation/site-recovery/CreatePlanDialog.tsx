@@ -165,14 +165,13 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
 
   const toggleVM = (vm: ReplicatedVM, source: string, target: string) => {
     if (vmAssignments.find(v => v.vm_id === vm.vm_id && v.replication_job_id === vm.replication_job_id)) {
-      // Remove
-      setVmAssignments(prev => prev.filter(v => !(v.vm_id === vm.vm_id && v.replication_job_id === vm.replication_job_id)).map((v, i) => ({ ...v, boot_order: i + 1 })))
+      removeVM(vm)
     } else {
       // Add
       setVmAssignments(prev => [...prev, {
         ...vm,
         tier: 3,
-        boot_order: prev.length + 1,
+        boot_order: prev.reduce((last, v) => Math.max(last, v.boot_order), 0) + 1,
         source_cluster: source,
         target_cluster: target
       }])
@@ -180,7 +179,10 @@ export default function CreatePlanDialog({ open, onClose, onSubmit, connections,
   }
 
   const removeVM = (vm: ReplicatedVM) => {
-    setVmAssignments(prev => prev.filter(v => !(v.vm_id === vm.vm_id && v.replication_job_id === vm.replication_job_id)).map((v, i) => ({ ...v, boot_order: i + 1 })))
+    setVmAssignments(prev => prev
+      .filter(v => !(v.vm_id === vm.vm_id && v.replication_job_id === vm.replication_job_id))
+      .sort((a, b) => a.boot_order - b.boot_order)
+      .map((v, i) => ({ ...v, boot_order: i + 1 })))
   }
 
   const updateTier = (vm: ReplicatedVM, tier: 1 | 2 | 3) => {

@@ -198,3 +198,27 @@ describe('CreatePlanDialog surfacing guests already in another plan', () => {
     expect(screen.queryByText(/Also in plan/)).not.toBeInTheDocument()
   })
 })
+
+it('preserves a custom boot order through adding and removing a guest', async () => {
+  const submit = vi.fn()
+  const job = { ...jobs[0], vm_ids: [100, 101, 102], vm_names: ['one', 'two', 'three'] }
+
+  renderWithProviders(<CreatePlanDialog open onClose={vi.fn()} onSubmit={submit} connections={connections} jobs={[job]} />)
+  await userEvent.type(screen.getByLabelText(/Plan Name/), 'DR plan')
+  for (const name of [/one.*Protection/, /two.*Protection/]) {
+    await userEvent.click(screen.getByRole('checkbox', { name }))
+  }
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'one order' }), { target: { value: '5' } })
+  const third = screen.getByRole('checkbox', { name: /three.*Protection/ })
+
+  await userEvent.click(third)
+  expect(screen.getByRole('spinbutton', { name: 'three order' })).toHaveValue(6)
+  await userEvent.click(third)
+  await userEvent.click(screen.getByRole('button', { name: 'Create Plan' }))
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({
+    vms: [
+      expect.objectContaining({ vm_id: 101, boot_order: 1 }),
+      expect.objectContaining({ vm_id: 100, boot_order: 2 })
+    ]
+  }))
+})
