@@ -409,7 +409,7 @@ export default function AffinityRulesManager({
                 value: rules.filter(r => r.type === type).length, hint: RT.picture[type],
               })),
             ].map((k, i) => (
-              <Box key={k.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2, py: 1.25, borderLeft: { md: i ? 1 : 0 }, borderTop: { xs: i > 1 ? 1 : 0, md: 0 }, borderColor: 'divider' }}>
+              <Box key={k.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2, py: 1.25, borderLeft: { md: i ? '1px solid var(--mui-palette-divider)' : 0 }, borderTop: { xs: i > 1 ? '1px solid var(--mui-palette-divider)' : 0, md: 0 }, borderColor: 'divider' }}>
                 <Box sx={{ width: 32, height: 32, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: alpha(k.color, 0.12), color: k.color, flexShrink: 0 }}>
                   <i className={k.icon} style={{ fontSize: 17 }} aria-hidden="true" />
                 </Box>

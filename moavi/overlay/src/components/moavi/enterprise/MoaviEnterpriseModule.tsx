@@ -119,14 +119,16 @@ export default function MoaviEnterpriseModule({
                   const target = tabForGroup(group, lastByGroup.current)
                   if (target !== undefined) onChange(target)
                 }}
+                // 묶음 탭은 줄 전체를 나눠 가짐 (예전처럼 크게) — 고른 것은 흰 바탕 + 파란 밑줄
                 sx={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.9,
-                  px: { xs: 1.5, md: 2.75 }, cursor: disabled ? 'default' : 'pointer',
-                  font: 'inherit', fontSize: '0.95rem', fontWeight: 700,
+                  flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.9,
+                  px: { xs: 1.5, md: 2.75 }, minHeight: 52, cursor: disabled ? 'default' : 'pointer',
+                  font: 'inherit', fontSize: 15.5, fontWeight: 700,
                   color: active ? accentText : 'text.secondary',
                   bgcolor: active ? 'background.paper' : 'transparent',
                   border: 0, borderBottom: '3px solid', borderColor: active ? MOAVI_BLUE : 'transparent',
                   borderTop: '3px solid transparent',
+                  '&:not(:last-of-type)': { borderRight: '1px solid', borderRightColor: line },
                   opacity: disabled ? 0.45 : 1,
                   transition: 'background-color .15s, color .15s, border-color .15s',
                   '&:hover': disabled || active ? {} : { color: 'text.primary', bgcolor: alpha(MOAVI_BLUE, 0.05), borderBottomColor: alpha(MOAVI_BLUE, 0.35) },
@@ -163,11 +165,16 @@ export default function MoaviEnterpriseModule({
             onChange={(_, v) => onChange(v)}
             variant='scrollable'
             scrollButtons='auto'
+            // 하위 탭: 글자 15px 굵게, 고른 탭은 옅은 파랑 알약 바탕 + 파란 글자 · 아이콘 + 밑줄 3px
             sx={{
-              flex: 1, minHeight: 44,
-              '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontSize: '0.85rem' },
-              '& .MuiTabs-indicator': single ? { display: 'none' } : { bgcolor: MOAVI_BLUE, height: 2.5, borderRadius: 2 },
-              '& .Mui-selected': { color: `${accentText} !important`, fontWeight: 600 },
+              flex: 1, minHeight: 50,
+              '& .MuiTabs-flexContainer': { gap: 0.5 },
+              '& .MuiTab-root': {
+                minHeight: 50, textTransform: 'none', fontSize: 15, fontWeight: 600, color: 'text.secondary', px: 2, gap: 0.25,
+                '&:hover': { color: 'text.primary', bgcolor: alpha(MOAVI_BLUE, 0.05) },
+              },
+              '& .MuiTabs-indicator': single ? { display: 'none' } : { bgcolor: MOAVI_BLUE, height: 3, borderRadius: '3px 3px 0 0' },
+              '& .Mui-selected': { color: `${accentText} !important`, fontWeight: 700, bgcolor: alpha(MOAVI_BLUE, dark ? 0.18 : 0.08), '& i': { color: MOAVI_BLUE } },
               ...(single ? { '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontSize: '0.92rem', cursor: 'default', px: 0.5 } } : {}),
             }}
           >
@@ -177,7 +184,7 @@ export default function MoaviEnterpriseModule({
                 value={tab.value}
                 disabled={tab.disabled}
                 label={tab.label}
-                icon={tab.icon ? <i className={tab.icon} style={{ fontSize: 17 }} /> : undefined}
+                icon={tab.icon ? <i className={tab.icon} style={{ fontSize: 19 }} /> : undefined}
                 iconPosition='start'
               />
             ))}

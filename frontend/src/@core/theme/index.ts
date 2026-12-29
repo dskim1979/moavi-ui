@@ -22,14 +22,16 @@ const theme = (settings: Pick<Settings, 'skin'>, mode: SystemMode, direction: Di
     components: overrides(settings.skin),
     colorSchemes: colorSchemes(settings.skin),
     ...spacing,
+    // MOAVI: 둥근 상자가 가벼워 보여 업무 솔루션처럼 각지게 — 기준 6px → 2px
+    //  (sx 의 borderRadius 1 · 2 · 3 이 2 · 4 · 6px 이 됨. 원 · 알약 모양은 50% · 큰 값이라 그대로)
     shape: {
-      borderRadius: 6,
+      borderRadius: 2,
       customBorderRadius: {
         xs: 2,
-        sm: 4,
-        md: 6,
-        lg: 8,
-        xl: 10
+        sm: 3,
+        md: 4,
+        lg: 4,
+        xl: 6
       }
     },
     shadows: shadows(mode),

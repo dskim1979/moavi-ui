@@ -190,7 +190,7 @@ function SummaryBar({ hosts, totalHosts, avgCpu, avgMem, vms, failedCount, cephW
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: failedCount > 0 ? 'repeat(4, 1fr) auto' : 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper', '& > * + *': { borderLeft: { md: 1 }, borderColor: { md: 'divider' } } }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: failedCount > 0 ? 'repeat(4, 1fr) auto' : 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper', '& > * + *': { borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderColor: { md: 'divider' } } }}>
         <StatChip
           icon="ri-server-line"
           label={t('siteRecovery.simulation.hosts')}

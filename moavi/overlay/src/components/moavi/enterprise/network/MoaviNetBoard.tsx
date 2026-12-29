@@ -221,7 +221,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
 
   // ── 1단: 한 줄 요약
   const cell = (key: string, icon: string, color: string, label: string, value: ReactNode, unit: ReactNode, sub: ReactNode, onClick?: () => void, extra?: ReactNode, hero = false) => (
-    <ButtonBase key={key} data-testid={`board-sum-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'block', textAlign: 'left', px: 2, py: 1.4, minWidth: 0, borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: line, '&:first-of-type': { borderLeft: 0, borderTop: 0 }, background: hero ? `linear-gradient(90deg, ${alpha(red, dark ? 0.16 : 0.09)}, transparent)` : undefined, '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
+    <ButtonBase key={key} data-testid={`board-sum-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'block', textAlign: 'left', px: 2, py: 1.4, minWidth: 0, borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderTop: { xs: '1px solid var(--mui-palette-divider)', md: 0 }, borderColor: line, '&:first-of-type': { borderLeft: 0, borderTop: 0 }, background: hero ? `linear-gradient(90deg, ${alpha(red, dark ? 0.16 : 0.09)}, transparent)` : undefined, '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
       <Typography component='div' sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600, display: 'flex', gap: 0.6, alignItems: 'center' }}><i className={icon} style={{ color }} />{label}</Typography>
       <Typography component='div' sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, mt: 0.4, fontVariantNumeric: 'tabular-nums', color: hero ? (dark ? 'error.light' : 'error.dark') : 'text.primary' }}>
         {value}<Box component='span' sx={{ fontSize: 13, fontWeight: 700, color: 'text.secondary', ml: 0.5 }}>{unit}</Box>
@@ -382,7 +382,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                   </tbody>
                 </Box>
               </ButtonBase>
-              <ButtonBase onClick={p.onOpenGuests} disabled={!p.onOpenGuests} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.5, textAlign: 'left', borderLeft: { md: 1 }, borderColor: 'divider' }}>
+              <ButtonBase onClick={p.onOpenGuests} disabled={!p.onOpenGuests} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.5, textAlign: 'left', borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderColor: 'divider' }}>
                 {iconCell('ri-computer-line', L.vms)}
                 <Box component='table' sx={matrixSx}>
                   <thead><tr><th>{L.kind}</th><th>{L.fwOn}</th><th>{L.fwOff}</th><th>{L.total}</th></tr></thead>

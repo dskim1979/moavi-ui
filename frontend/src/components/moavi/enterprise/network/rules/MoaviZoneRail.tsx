@@ -61,11 +61,13 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
   const dark = useTheme().palette.mode === 'dark'
   const needle = q.trim().toLowerCase()
   const shown = needle ? zones.filter(z => z.name.toLowerCase().includes(needle) || (memberNames?.(z) ?? []).some(n => n.toLowerCase().includes(needle))) : zones
-  // 한 줄: 고르면 왼쪽 파란 띠와 옅은 바탕
-  const row = (on: boolean) => ({
+  // 한 줄: 영역마다 제 색의 왼쪽 띠와 옅은 바탕으로 나눔, 고르면 더 진한 바탕
+  const row = (on: boolean, c: string = MOAVI_BLUE) => ({
     width: '100%', display: 'flex', alignItems: 'center', gap: 1.25, textAlign: 'left', px: 1.75, py: 1.1,
-    borderLeft: 3, borderColor: on ? MOAVI_BLUE : 'transparent', borderBottom: 1, borderBottomColor: 'divider',
-    bgcolor: on ? alpha(MOAVI_BLUE, dark ? 0.2 : 0.12) : 'transparent', '&:hover': { bgcolor: alpha(MOAVI_BLUE, on ? 0.14 : 0.05) },
+    borderLeft: 4, borderColor: c, borderBottom: 1, borderBottomColor: dark ? 'divider' : '#E4E7EC',
+    bgcolor: alpha(c, on ? (dark ? 0.3 : 0.2) : (dark ? 0.1 : 0.06)),
+    boxShadow: on ? `inset 0 0 0 1px ${alpha(c, 0.55)}` : 'none',
+    '&:hover': { bgcolor: alpha(c, on ? (dark ? 0.3 : 0.2) : (dark ? 0.16 : 0.12)) },
   }) as const
   const chevron = <i className='ri-arrow-right-s-line' style={{ fontSize: 18, opacity: 0.55 }} />
   // 업무 화면 패널: 진한 회색 테두리 · 연회색 머리 줄 (영역 한 장과 같은 규칙)
@@ -83,7 +85,7 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
         <InputBase fullWidth value={q} onChange={e => setQ(e.target.value)} placeholder={L.search} inputProps={{ 'aria-label': L.search }} startAdornment={<i className='ri-search-line' style={{ marginRight: 8, opacity: 0.6 }} />} sx={{ px: 1.25, py: 0.25, border: 1, borderColor: line, borderRadius: 1, fontSize: 13 }} />
       </Box>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', borderTop: 1, borderColor: 'divider' }}>
-        <ButtonBase onClick={() => onSelect(ALL_ZONES)} aria-current={selected === ALL_ZONES ? 'true' : undefined} data-testid='moavi-zone-rail-all' sx={row(selected === ALL_ZONES)}>
+        <ButtonBase onClick={() => onSelect(ALL_ZONES)} aria-current={selected === ALL_ZONES ? 'true' : undefined} data-testid='moavi-zone-rail-all' sx={row(selected === ALL_ZONES, '#667085')}>
           <i className='ri-list-check-2' style={{ fontSize: 15, opacity: 0.7 }} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{L.all}</Typography>
@@ -96,7 +98,7 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
           const on = selected === z.id
           const out = zoneEgress(z)
           return (
-            <ButtonBase key={z.id} onClick={() => onSelect(z.id)} aria-current={on ? 'true' : undefined} data-testid={`moavi-zone-rail-${z.id}`} sx={row(on)}>
+            <ButtonBase key={z.id} onClick={() => onSelect(z.id)} aria-current={on ? 'true' : undefined} data-testid={`moavi-zone-rail-${z.id}`} sx={row(on, z.color || MOAVI_BLUE)}>
               <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: z.color || MOAVI_BLUE, flexShrink: 0 }} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 600 }} noWrap>{z.name}</Typography>

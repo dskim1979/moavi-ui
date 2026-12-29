@@ -45,7 +45,7 @@ const menuSectionStyles = (verticalNavOptions: VerticalNavState, theme: Theme): 
       },
       [`& .${menuClasses.menuSectionLabel}`]: {
         flexGrow: 0,
-        fontSize: '13px',
+        fontSize: '14px', // MOAVI: 묶음 제목도 조금 크게
         lineHeight: 1.38462,
         ...(collapsedNotHovered && {
           display: 'none'
