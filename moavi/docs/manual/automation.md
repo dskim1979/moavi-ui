@@ -129,8 +129,8 @@
 ### 네트워크 보안 화면 구성 {#네트워크-보안-화면-구성}
 
 <figure markdown="span">
-  ![네트워크 보안 — 보안 점수와 영역별 트래픽](../assets/manual/screens/network.webp){ loading=lazy }
-  <figcaption>네트워크 보안 — 보안 점수와 영역별 트래픽</figcaption>
+  ![네트워크 보안 > 현황 > 한눈에 보기 — 막힌 통신 순위·분포, 영역과 VM 상태, 실시간 감시](../assets/manual/screens/network.webp){ loading=lazy }
+  <figcaption>네트워크 보안 > 현황 > 한눈에 보기 — 막힌 통신 순위·분포, 영역과 VM 상태, 실시간 감시</figcaption>
 </figure>
 
 맨 위에 연결(클러스터)을 고르는 목록과 방화벽 상태(예: **방화벽 켜짐 · 들어오기 막음**)가 나옵니다. 아래 네 묶음은 일하는 순서대로 놓여 있습니다. 예전 **더보기**에 있던 화면도 모두 이 안으로 옮겼고, 없어진 화면은 없습니다.
@@ -180,6 +180,11 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 
 마이크로세그멘테이션은 **제로 트러스트** 방식입니다. **허용 흐름**에 적은 통신만 지나가고, 그 밖의 통신은 영역이 **적용**이면 막고 **관찰**이면 막지 않고 기록만 합니다. 막는 규칙은 따로 만들지 않습니다. 영역 안 VM 끼리는 영역의 **구성원 간 격리**로 막고, 꼭 필요한 VM 끼리만 예외로 엽니다.
 
+<figure markdown="span">
+  ![정책 > 허용 흐름 — 왼쪽 영역 목록, 오른쪽 고른 영역의 VM 과 허용 흐름](../assets/manual/screens/network-policy.webp){ loading=lazy }
+  <figcaption>정책 > 허용 흐름 — 왼쪽 영역 목록, 오른쪽 고른 영역의 VM 과 허용 흐름</figcaption>
+</figure>
+
 **정책 > 허용 흐름**은 처음 열면 **표로** 보입니다. 맨 위에는 숫자 칸 네 개가 있습니다.
 
 | 칸 | 뜻 | 누르면 |
@@ -198,6 +203,11 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
  왼쪽 맨 위 **모든 허용 흐름**을 눌러도 흐름 표 전체가 나옵니다.
 
 **통신 기록 > 막힌 통신**도 처음 열면 **표로** 보입니다.
+
+<figure markdown="span">
+  ![통신 기록 > 막힌 통신 — 목적 영역별로 묶은 표, 줄 끝에서 허용·무시](../assets/manual/screens/network-blocked.webp){ loading=lazy }
+  <figcaption>통신 기록 > 막힌 통신 — 목적 영역별로 묶은 표, 줄 끝에서 허용·무시</figcaption>
+</figure>
 
 **새 허용 흐름** 창에서 출발지와 목적지를 영역으로 고르면 아래 두 칸이 함께 나옵니다.
 
@@ -238,6 +248,11 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 4. 막히는데 같은 통신이 관찰돼 있으면 **관찰된 이 통신 허용**으로 바로 허용합니다(적용 대기). 아니면 **정책에서 허용 흐름 만들기**로 정책 화면을 엽니다.
 
 영역 예외(특정 VM 끼리)와 Proxmox 의 다른 방화벽 규칙(클러스터 · 호스트 · VM 규칙)은 이 검색에 들지 않습니다.
+
+<figure markdown="span">
+  ![정책 및 경로 검색 — web 에서 app 으로 가는 tcp/22 가 app 들어오기에서 막힘](../assets/manual/screens/network-path-search.webp){ loading=lazy }
+  <figcaption>정책 및 경로 검색 — web 에서 app 으로 가는 tcp/22 가 app 들어오기에서 막힘</figcaption>
+</figure>
 
 ### 지도에서 흐름 한눈에 보기 {#흐름-한눈에}
 

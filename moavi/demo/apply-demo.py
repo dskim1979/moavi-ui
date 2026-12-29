@@ -159,9 +159,9 @@ users = (mock.get("/api/v1/users") or {}).get("data") or []
 if not users:
     fail("데모 사용자 목록을 찾지 못함 (upstream 구조 변경)")
 if not any(u["id"] == "demo-user-invited" for u in users):
-    users.append({**users[-1], "id": "demo-user-invited", "email": "new.user@demo.proxcenter.io", "name": "", "role": "user",
+    users.append({**users[-1], "id": "demo-user-invited", "email": "new.user@demo.moavi.local", "name": "", "role": "user",
                   "is_super_admin": False, "password_set": False, "last_login_at": None,
-                  "tenants": [{"id": "default", "name": "MOAVI Demo MSP", "isDefault": True}]})
+                  "tenants": [{"id": "default", "name": "MOAVI 데모 (관리 기관)", "isDefault": True}]})
     write(mock_path, json.dumps(mock, ensure_ascii=False, indent=2) + "\n")
     print("  ~  frontend/src/lib/demo/mock-data.json (초대 대기 사용자 1명)")
 s = read(api)
