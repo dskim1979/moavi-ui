@@ -1,5 +1,7 @@
 'use client'
 
+import { RouteStrip, sheet } from './RecoveryLayout'
+import { netCard, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 import { useState, useEffect } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -92,6 +94,7 @@ interface FailoverDialogProps {
 
 export default function FailoverDialog({ open, onClose, plan, type, onConfirm, onCleanup, cleanupLoading, cleanupResult, execution, errorMessage, errorStatus, targetConnId, connections, vmNameMap, restorePoints, restorePointsLoading, restorePointsError, onFailbackCutover, onFailbackCancel }: FailoverDialogProps) {
   const t = useTranslations()
+  const tr = useNetText()
   const L = FO_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [confirmText, setConfirmText] = useState('')
   const [selectedPoints, setSelectedPoints] = useState<Record<number, string>>({})
@@ -204,7 +207,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
   const stepNo = (label: string) => steps.indexOf(label) + 1 || undefined
 
   return (
-    <Dialog open={open} onClose={isExecuting && !isReverseSyncPhase ? undefined : onClose} maxWidth='md' fullWidth>
+    <Dialog open={open} onClose={isExecuting && !isReverseSyncPhase ? undefined : onClose} maxWidth={false} fullWidth sx={sheet(!!execution)}>
       <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1.25 }}>
         {/* MOAVI: 유형별 색 아이콘 상자 */}
         <Box sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: accent, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -214,8 +217,15 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
-          <Alert severity={config.severity}>{config.description}</Alert>
-          {steps.length > 1 && <StepBar steps={steps} accent={accent} />}
+          <Box sx={netRow}>
+            <strong>{plan.name}</strong>
+            <Chip size='small' label={tr('계획 전체','Entire plan')} />
+            <Box sx={{ ml: 'auto', fontSize: 13 }}>{L.vms} · {plan.vms.length}</Box>
+          </Box>
+          {type === 'failover' && <RouteStrip from={sourceClusterName} to={drClusterName}
+            label={tr('운영 전환','Production failover')} hint={tr('원본 → 예비본','Source → replica')} />}
+          {type !== 'failover' && <Alert severity={config.severity}>{config.description}</Alert>}
+          {steps.length > 1 && type !== 'failover' && <StepBar steps={steps} accent={accent} />}
 
           {restorePointsError && !execution && type !== 'failback' && (
             <Alert severity='info'>{t('siteRecovery.failover.restorePointsLoadFailed')}</Alert>
@@ -232,16 +242,20 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
           {/* Plan Summary — VM list with per-VM status + noVNC console button */}
           <SectionHead n={execution ? undefined : stepNo(type === 'failback' ? L.vms : L.points)} icon='ri-computer-line'
             title={execution ? L.progress : type === 'failback' ? L.vms : L.points} accent={accent} />
-          <Box sx={{ p: 1, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+          <Box sx={{ ...netCard, p: 1 }}>
             {/* VM list with per-VM status + noVNC console button */}
             {(() => {
               const resultsByVMID: Record<number, RecoveryVMResult> = {}
               for (const r of (execution?.vm_results || [])) resultsByVMID[r.vm_id] = r
-              const sortedVMs = [...plan.vms].sort((a, b) => (a.boot_order || 0) - (b.boot_order || 0))
+              const sortedVMs = [...plan.vms].sort((a, b) => (a.tier - b.tier) || (a.boot_order || 0) - (b.boot_order || 0))
               const showRestoreSelector = !execution && type !== 'failback'
               return (
                 <Stack spacing={0.5} sx={{ maxHeight: 260, overflow: 'auto' }}>
-                  {sortedVMs.map(vm => {
+                  {!execution && <Box sx={{ ...netRow, p: 1, bgcolor: 'action.hover', fontSize: 12, color: 'text.secondary' }}>
+                    {tr('부팅 순서 · 등급 · 대상 VM','Boot order · Tier · VM')}
+                    {showRestoreSelector && <Box sx={{ ml: 'auto' }}>{tr('복구 시점','Recovery point')}</Box>}
+                  </Box>}
+                  {sortedVMs.map((vm, index) => {
                     const res = resultsByVMID[vm.vm_id]
                     // Once a cleanup is in play the boot status is history:
                     // what the operator needs on each row is whether that
@@ -269,7 +283,8 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                       && res.target_vmid != null
                       && (res.status === 'running' || res.status === 'completed')
                     return (
-                      <Box key={vm.vm_id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5, px: 0.75, borderRadius: 0.5, '&:hover': { bgcolor: 'action.hover' } }}>
+                      <Box key={vm.vm_id} sx={{ ...netRow, minHeight: 42, borderBottom: '1px solid var(--mui-palette-divider)', py: 0.5, px: 0.75, '&:hover': { bgcolor: 'action.hover' } }}>
+                        {!execution && <Box sx={{ minWidth: 24, fontSize: 13, fontWeight: 700, color: 'primary.main' }}>{index+1}</Box>}
                         {statusIcon && (
                           <Tooltip title={statusIcon.title} disableHoverListener={!statusIcon.title} arrow>
                             <Box sx={{ width: 16, textAlign: 'center', color: statusIcon.color, fontSize: 14, display: 'inline-flex', justifyContent: 'center' }}>
@@ -310,6 +325,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                                 <Select
                                   size='small'
                                   displayEmpty
+                                  inputProps={{ 'aria-label': `${vmNameMap?.[vm.vm_id] || vm.vm_name || vm.vm_id} · ${L.points}` }}
                                   value={selectedPoints[vm.vm_id] || ''}
                                   onChange={e => {
                                     const val = e.target.value
@@ -445,14 +461,21 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
             <Alert severity='warning'>{t('siteRecovery.failover.restorePointRebaseWarning')}</Alert>
           )}
 
+          {type === 'failover' && !execution && <Alert severity='error'>
+            <strong>{tr('계획 전체의 운영이 전환됩니다.', 'Production switches for the entire plan.')}</strong>
+            <Box>{config.description}</Box>
+            {tr('복귀할 때까지 해당 VM의 복제가 중지됩니다. 시작한 전환은 취소할 수 없습니다.', 'Replication pauses until failback. You cannot cancel once failover starts.')}
+          </Alert>}
+
           {/* Confirm field for destructive operations */}
           {isDestructive && !isExecuting && !execution && <SectionHead n={stepNo(L.confirm)} title={L.confirm} accent={accent} />}
           {isDestructive && !isExecuting && !execution && (
-            <Box>
+            <Box sx={{ ...netCard, p: 1.5 }}>
               <Typography variant='body2' sx={{ mb: 1 }}>
                 {t('siteRecovery.failover.typeToConfirm', { name: plan.name })}
               </Typography>
               <TextField
+                inputProps={{ 'aria-label': tr('계획 이름','Plan name') }}
                 value={confirmText}
                 onChange={e => setConfirmText(e.target.value)}
                 placeholder={plan.name}
