@@ -161,7 +161,7 @@ describe('ResourcesPage', () => {
   it('opens on the savings and capacity tab, savings first, without calling the model', () => {
     renderPage()
 
-    const order = ['savings', 'allocation', 'chart', 'forecast-dials'].map(id => screen.getByTestId(id))
+    const order = ['savings', 'chart', 'forecast-dials', 'allocation'].map(id => screen.getByTestId(id))
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }

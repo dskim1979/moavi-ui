@@ -221,7 +221,7 @@ export default function ResourcesPage() {
           </Tabs>
         </Box>
 
-        {/* MOAVI: what the guests could give back first, then the forecast, then the detail tables. */}
+        {/* MOAVI: what the guests could give back, the trend and forecast, the VMs to resize, then the detail tables. */}
         {tab === 'capacity' && (
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 12 }}>
@@ -237,16 +237,16 @@ export default function ResourcesPage() {
               />
             </Grid>
             <Grid size={{ xs: 12, lg: 8 }}>
-              <RightsizingTable data={overprovisioning} loading={loading} onOpenVm={setDrawerVm} />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
-              <AllocationCard data={overprovisioning} recoverable={recoverable} loading={loading} />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 8 }}>
               <ProjectionChart data={projectedTrends} loading={loading} period={trendsPeriod} windowDays={historyDays} availableDays={historyAvailableDays} onWindowDaysChange={setHistoryDays} />
             </Grid>
             <Grid size={{ xs: 12, lg: 4 }}>
               <PredictiveAlertsCard alerts={alerts} loading={loading} />
+            </Grid>
+            <Grid size={{ xs: 12, lg: 8 }}>
+              <RightsizingTable data={overprovisioning} loading={loading} onOpenVm={setDrawerVm} />
+            </Grid>
+            <Grid size={{ xs: 12, lg: 4 }}>
+              <AllocationCard data={overprovisioning} recoverable={recoverable} loading={loading} />
             </Grid>
             <Grid size={{ xs: 12 }}>
               <TabbedCard<BottomTab>
