@@ -1,0 +1,99 @@
+'use client'
+
+import { useState, type ReactNode } from 'react'
+import { Box, ButtonBase, Pagination } from '@mui/material'
+import { NetMetrics, NetPanel, NetSearch, NetSelect, netBorder, netRow, useNetText, type NetMetric } from '@/components/moavi/enterprise/network/NetPanels'
+
+export type Column<T> = {
+  label: string
+  value?: (item: T) => string | number
+  view?: (item: T) => ReactNode
+}
+
+type Filter<T> = [string, string, (item: T) => boolean]
+
+export function useRecoveryList<T>(rows: T[], config: {
+  title: string
+  id: (item: T) => string
+  columns: Column<T>[]
+  search: (item: T) => string
+  filters: Filter<T>[]
+  metrics: (NetMetric & { filter?: string })[]
+  icon?: string
+  tools?: ReactNode
+  selected?: string | null
+  onSelect?: (item: T) => void
+}) {
+  const tr = useNetText()
+  const [query, search] = useState('')
+  const [filter, setFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(10)
+  const [sort, setSort] = useState({ index: -1, desc: false })
+  const [choice, choose] = useState<string>()
+  const { columns, id, filters, metrics, title, tools, icon } = config
+  const set = (v: string) => { setPage(1); setFilter(v) }
+  const match = filters.find(([key]) => key === filter)?.[2]
+  const q = query.trim().toLowerCase()
+  const matches = rows.filter(item => (!match || match(item)) && (!q || config.search(item).toLowerCase().includes(q)))
+  const value = columns[sort.index]?.value
+  if (value) matches.sort((a,b) => {
+    const x = value(a), y = value(b)
+    return (sort.desc ? -1 : 1) * (typeof x === 'number' && typeof y === 'number' ? x - y
+      : String(x).localeCompare(String(y), tr('ko','en'), { numeric: true }))
+  })
+  const pages = Math.max(1, Math.ceil(matches.length / size))
+  const current = Math.min(page, pages)
+  const shown = matches.slice((current-1)*size, current*size)
+  const active = shown.find(item => id(item) === (config.selected ?? choice)) ?? shown[0]
+  const select = (item: T) => { choose(id(item)); config.onSelect?.(item) }
+  const reset = () => {
+    search(''); set(''); setSort({ index: -1, desc: false }); choose(undefined)
+  }
+  const summary = <NetMetrics items={metrics.map(({ filter: key, ...item }) => key === undefined ? item :
+    { ...item, active: key !== '' && key === filter, onClick: () => set(key === filter ? '' : key) })} />
+  const table = (
+    <NetPanel icon={icon} title={title + ' · ' + matches.length} action={<>
+      <NetSearch label={title + tr(' 검색',' search')} value={query} onChange={v => { search(v); setPage(1) }} />
+      <NetSelect label={tr('상태','Status')} value={filter} options={[[ '',tr('전체 상태','All states') ],...filters.map(([k,label]): [string,string] => [k,label])]} onChange={set} />
+      {tools}
+      <ButtonBase sx={{ px: 1, height: 32 }} onClick={reset}>{tr('초기화','Reset')}</ButtonBase>
+    </>}>
+      <Box sx={{ overflowX: 'auto' }}>
+        <Box component='table' aria-label={title} sx={{
+          width: '100%', textAlign: 'left', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums',
+          '& th, & td': { borderBottom: netBorder, whiteSpace: 'nowrap', height: 42 },
+          '& th': { height: 34, color: 'text.secondary' },
+          '& td:not(:last-child)': { maxWidth: 280, whiteSpace: 'normal', overflowWrap: 'anywhere' },
+          '& tbody tr': { cursor: 'pointer' },
+          '& tbody tr:hover, & tr[aria-selected=true]': { bgcolor: 'action.selected' },
+          '& tr:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)', outlineOffset: '-2px' }
+        }}>
+          <thead><tr>{columns.map((col,i) => (
+            <th key={i} aria-sort={sort.index !== i ? 'none' : sort.desc ? 'descending' : 'ascending'}>
+              {!col.value ? col.label : <ButtonBase sx={{ font: 'inherit', gap: 0.5 }} onClick={() => {
+                setPage(1); setSort({ index: i, desc: sort.index === i ? !sort.desc : false })
+              }}>{col.label}<i aria-hidden className={sort.index !== i ? 'ri-expand-up-down-line' : sort.desc ? 'ri-arrow-down-line' : 'ri-arrow-up-line'} /></ButtonBase>}
+            </th>
+          ))}</tr></thead>
+          <tbody>{shown.map(item => (
+            <tr key={id(item)} tabIndex={0} aria-selected={item === active}
+              onClick={e => { if (!(e.target as Element).closest('button,a,input,select,label')) select(item) }}
+              onKeyDown={e => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(item) }
+              }}>
+              {columns.map((col,i) => <td key={i}>{col.view ? col.view(item) : col.value?.(item)}</td>)}
+            </tr>
+          ))}</tbody>
+        </Box>
+      </Box>
+      {!matches.length && <Box sx={{ p: 3, fontSize: 14, color: 'text.secondary' }}>{tr('표시할 항목이 없습니다.','No matching items.')}</Box>}
+      <Box sx={{ ...netRow, p: 1, fontSize: 13 }}>
+        <NetSelect label={tr('페이지당 행','Rows per page')} options={[5,10,20,50].map(n => [String(n), n + tr('개씩',' per page')])}
+          value={String(size)} onChange={v => { setPage(1); setSize(Number(v)) }} />
+        <Pagination sx={{ ml: 'auto' }} size='small' shape='rounded' count={pages} page={current} onChange={(_,v) => setPage(v)} />
+      </Box>
+    </NetPanel>
+  )
+  return { summary, table, active, select, reset, setFilter: set }
+}
