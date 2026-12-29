@@ -255,7 +255,7 @@ const WZ = {
     steps: ['VM · 순서', '대상', '네트워크', 'IP 바꾸기', '보호 정책', '사전 점검', '요약'],
     lead: [
       '복제 작업에 넣을 VM 과 켜는 순서를 정합니다. 복제 중인 VM 에서 고르거나, 새 VM 을 복제해서 넣으세요.',
-      'VM 마다 복제본이 있는 Proxmox 노드 · 저장소입니다. ZFS · LVM-thin · Ceph RBD 저장소면 복구 지점을 여러 개 남길 수 있습니다.',
+      'VM별 복제 대상과 저장소의 여유 공간, 여러 복원 지점을 보관할 수 있는지 확인하세요.',
       '원본 VMware 포트그룹마다 장애 전환 때 붙을 브리지 · VLAN 과, 테스트 VM · DR 훈련 때 붙을 격리망을 정합니다.',
       '복구 사이트에서 IP 가 다르면 규칙(앞자리 바꾸기)을 정하고 적용하세요. 원본의 고정 IP(VMware Tools)에 규칙을 적용해 VM 마다 채웁니다.',
       '복제 주기 · 복구 시점 목표 · 복구 지점 개수 · 앱 일관성 · 대역폭 · 훈련 예약을 정합니다.',
@@ -285,7 +285,7 @@ const WZ = {
     steps: ['VMs · order', 'Target', 'Network', 'Re-IP', 'Protection', 'Preflight', 'Summary'],
     lead: [
       'Choose the VMs of this replication job and their boot order. Pick from running replicas or replicate a new VM.',
-      'The Proxmox node and storage holding each replica. On ZFS, LVM-thin or Ceph RBD several recovery points can be kept.',
+      'Check each target node, storage, free space and support for multiple restore points.',
       'For each source VMware port group, the bridge and VLAN used at failover, and the isolated network used by test VMs and DR drills.',
       'If IPs differ at the recovery site, set prefix rules and apply them. They are applied to the static IPs the source reports through VMware Tools.',
       'Replication schedule, recovery point objective, recovery points, application consistency, bandwidth and drill schedule.',
@@ -817,6 +817,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const inOthers = replicas.filter(r => !members.some(m => m.jobId === r.id) && otherGroupOf.has(r.id))
   // 새로 복제해서 넣는 VM 의 대상 — 작업에 이미 든 VM 과 같은 클러스터·노드·저장소
   const firstRep = members.map(m => replicas.find(r => r.id === m.jobId)).find(Boolean)
+  const targetNodes=[...new Set(members.map(m=>replicas.find(r=>r.id===m.jobId)?.targetNode??pfOf(m.jobId)?.targetNode).filter(Boolean))].join(', ')
   const firstTarget = firstRep?.targetConnectionId ? { cluster: firstRep.targetConnectionId, node: firstRep.targetNode, storage: firstRep.targetStorage ?? '' } : null
   const sched = policy.replicaSchedule
   const schedMode: 'none' | 'daily' | 'every' | 'other' = !sched ? 'none' : sched.kind === 'daily' ? 'daily' : sched.kind === 'every' ? 'every' : 'other'
@@ -952,23 +953,26 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
         {step === 1 && (
           <>
             {pfLoading && <LinearProgress />}
-            <Table size='small'>
-              <TableHead><TableRow><TableCell>VM</TableCell><TableCell>{W.tNode}</TableCell><TableCell>{W.tStorage}</TableCell><TableCell>{W.tPoints}</TableCell></TableRow></TableHead>
-              <TableBody>
-                {members.map(m => {
-                  const r = replicas.find(x => x.id === m.jobId); const p = pfOf(m.jobId)
-                  return (
-                    <TableRow key={m.jobId}>
-                      <TableCell>{nameOf(m.jobId)}</TableCell>
-                      <TableCell>{r?.targetNode ?? p?.targetNode ?? '—'}</TableCell>
-                      <TableCell>{p?.storages?.map(x => `${x.id} · ${x.type} · ${gib(x.availBytes)}`).join(', ') || r?.targetStorage || '—'}</TableCell>
-                      <TableCell>{!p ? (pfLoading ? '…' : '—') : <Chip size='small' variant='outlined' color={p.pointsSupported ? 'success' : 'default'} label={p.pointsSupported ? W.yes : W.onlyLast} />}</TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-            <Typography variant='caption' color='text.secondary'>{W.targetHint}</Typography>
+            <NetPanel title={tr('Proxmox 복제 대상','Proxmox target')} icon='server-line'>
+              <RouteStrip from='VMware' to='Proxmox VE' label={'VM '+members.length} hint={targetNodes}/>
+            </NetPanel>
+            <NetPanel title={tr('VM별 대상 저장소','Target storage by VM')+' · '+members.length} icon='database-line'>
+             <Table size='small'>
+              <TableHead><TableRow>{['VM',W.tNode,tr('저장소','Storage'),tr('유형','Type'),tr('여유 공간','Free space'),W.tPoints].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+              <TableBody>{members.map(m=>{
+                const r=replicas.find(x=>x.id===m.jobId)
+                const p=pfOf(m.jobId)
+                const storage=p?.storages??[]
+                return <TableRow key={m.jobId}><TableCell>{nameOf(m.jobId)}</TableCell><TableCell>{r?.targetNode??p?.targetNode??'—'}</TableCell>
+                  <TableCell>{storage.map(x=>x.id).join(', ')||r?.targetStorage||'—'}</TableCell>
+                  <TableCell>{storage.map(x=>x.type).join(', ')||'—'}</TableCell>
+                  <TableCell>{storage.map(x=>x.availBytes!=null?gib(x.availBytes):'—').join(', ')||'—'}</TableCell>
+                  <TableCell>{!p?.found?(pfLoading?'…':'—'):<Chip size='small' variant='outlined' color={p.pointsSupported?'success':'default'} label={p.pointsSupported?W.yes:W.onlyLast}/>}</TableCell>
+                </TableRow>
+              })}</TableBody>
+             </Table>
+            </NetPanel>
+            <Alert severity='info'>{W.targetHint}</Alert>
             <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ maxWidth: 360 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
               <MenuItem value=''>{L.pCopySame}</MenuItem>
               {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
