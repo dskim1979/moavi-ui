@@ -15,17 +15,22 @@ import { renderPdf } from "@/lib/reporting/weasyprintClient"
 import { safeLog } from "@/lib/log/sanitize"
 import { calculateImprovedPredictions } from "@/app/(dashboard)/infrastructure/resources/algorithms/improvedPrediction"
 import { calculateHealthScoreWithDetails } from "@/app/(dashboard)/infrastructure/resources/algorithms/healthScore"
-import { computeClusterRunway } from "@/app/(dashboard)/infrastructure/resources/algorithms/capacityPlanning"
+import { buildActionItems, computeClusterRunway, type ActionItem } from "@/app/(dashboard)/infrastructure/resources/algorithms/capacityPlanning"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth/config"
+import { MOAVI_VERSION } from "@/lib/moavi/version"
 import { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"
 
 export const runtime = "nodejs"
 
 type Locale = (typeof locales)[number]
 
-async function reportTranslator(locale: Locale): Promise<ReportTranslator> {
+// `base` is the branch of `resources` the keys start from (the report's own words, or
+// the page's, for the "to handle" sentences).
+async function reportTranslator(locale: Locale, base: 'report' | 'cockpit' = 'report'): Promise<ReportTranslator> {
   const messages = (await import(`@/messages/${locale}.json`)).default as any
   const fallback = locale === 'en' ? messages : (await import('@/messages/en.json')).default as any
-  const lookup = (bag: any, key: string) => key.split('.').reduce((node, part) => node?.[part], bag?.resources?.report)
+  const lookup = (bag: any, key: string) => key.split('.').reduce((node, part) => node?.[part], bag?.resources?.[base])
 
   return (key, params) => {
     const template = lookup(messages, key) ?? lookup(fallback, key) ?? key
@@ -69,20 +74,45 @@ export async function GET(request: Request) {
     if (!scopeName) return NextResponse.json({ error: 'connection not found' }, { status: 404 })
 
     const trends = (data.trends ?? []).slice(-DEFAULT_HISTORY_WINDOW_DAYS)
-    const { alerts } = calculateImprovedPredictions(data.kpis, trends, data.thresholds, undefined, dateLocale)
+    const { projectedTrends, alerts } = calculateImprovedPredictions(data.kpis, trends, data.thresholds, undefined, dateLocale)
     const healthScore = calculateHealthScoreWithDetails(data.kpis, alerts, data.thresholds).score
-    const clusters = (data.clusters ?? []).map((cluster: any) => {
-      const { soonest } = computeClusterRunway(cluster, data.thresholds, DEFAULT_HISTORY_WINDOW_DAYS)
+    const runways = (data.clusters ?? []).map((cluster: any) => computeClusterRunway(cluster, data.thresholds, DEFAULT_HISTORY_WINDOW_DAYS))
+    const clusters = (data.clusters ?? []).map((cluster: any, i: number) => {
+      const { soonest } = runways[i]
 
       return { ...cluster, runwayDays: soonest?.daysToThreshold ?? null, runwayResource: soonest?.resource ?? null }
     })
 
+    // MOAVI: the "to handle" list of the page, in words, with what to do about each.
+    const tc = await reportTranslator(locale, 'cockpit')
+    const actionItems: ActionItem[] = buildActionItems({
+      clusters: data.clusters ?? [], runways, nodes: data.nodes ?? [], pools: data.storagePools ?? [], stopped: data.stoppedAllocation ?? null, thresholds: data.thresholds,
+    })
+    const actions = actionItems.map(item => {
+      const params = { ...item.params }
+      if (item.kind === 'runway' && typeof params.resource === 'string') params.resource = tc(`resource.${params.resource}`)
+      const target = String(item.params.node ?? item.params.pool ?? item.params.cluster ?? scopeName)
+
+      return { severity: item.severity, target, text: tc(`actions.${item.kind}`, params), todo: t(`todo.${item.kind}`) }
+    })
+
+    const session = await getServerSession(authOptions).catch(() => null)
+    const author = (session?.user as { name?: string; email?: string } | undefined)?.name || (session?.user as { email?: string } | undefined)?.email || ''
+    const day = (iso?: string) => (iso ? iso.slice(0, 10) : '')
+    const first = trends[0]?.d
+    const last = trends.at(-1)?.d
+    const period = first && last ? { start: day(first), end: day(last), days: trends.length } : null
+
     const { brandColor, logoDataUri, appName } = await resolveReportBranding()
-    const generatedAt = new Date().toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' })
+    const generatedAt = new Date().toLocaleString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
     const html = capacityReportHtml({
       scope: scopeName,
+      scopeClusters: filterConnectionId ? undefined : (data.connections ?? []).map((c: { name: string }) => c.name),
       generatedAt,
+      author,
+      productVersion: MOAVI_VERSION,
+      period,
       brandColor,
       logoDataUri,
       appName,
@@ -95,6 +125,10 @@ export async function GET(request: Request) {
         vmsRunning: data.kpis.vms.running,
         vmsTotal: data.kpis.vms.total,
       },
+      overprovisioning: data.overprovisioning ?? null,
+      largestStopped: data.largestStopped ?? [],
+      trends: projectedTrends,
+      actions,
       alerts,
       clusters,
       nodes: data.nodes ?? [],

@@ -24,6 +24,8 @@ vi.mock('@/lib/reporting/reportBranding', () => ({
   resolveReportBranding: async () => ({ brandColor: '#123456', logoDataUri: 'data:image/png;base64,AAAA', appName: 'ProxCenter' }),
 }))
 vi.mock('@/lib/reporting/weasyprintClient', () => ({ renderPdf: (...a: unknown[]) => renderPdfMock(...a) }))
+vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: { name: 'admin <x>' } }) }))
+vi.mock('@/lib/auth/config', () => ({ authOptions: {} }))
 
 import { GET } from './route'
 
@@ -68,6 +70,13 @@ const data = {
   storagePools: pools,
   connections: [{ id: 'prod', name: 'Datacenter Île-de-France <b>' }],
   stoppedAllocation: { count: 2, vcpu: 4, ramBytes: 16 * GiB, diskBytes: 100 * GiB },
+  overprovisioning: {
+    cpu: { allocated: 64, used: 20, physical: 32, ratio: 2, efficiency: 31 },
+    ram: { allocated: 140, used: 40, physical: 128, ratio: 1.1, efficiency: 28 },
+    perNode: [{ name: 'pve1', connectionId: 'prod', cpuRatio: 2, ramRatio: 1.09, cpuAllocated: 32, cpuPhysical: 16, ramAllocated: 70, ramPhysical: 64 }],
+    topOverprovisioned: [{ id: 'prod:qemu:pve1:101', vmid: '101', name: 'erp-db <1>', node: 'pve1', connName: 'PVE-PROD', cpuAllocated: 8, cpuUsedPct: 5, ramAllocatedGB: 32, ramUsedPct: 10, recommendedCpu: 1, recommendedRamGB: 4, potentialSavings: { cpu: 7, ramGB: 28 } }],
+  },
+  largestStopped: [{ id: 'prod:qemu:pve1:200', name: 'old-test', node: 'pve1', connName: 'PVE-PROD', vcpu: 2, ramBytes: 8 * GiB }],
 }
 
 const get = (query = '') => new Request(`http://test.local/api/v1/resources/report${query}`)
@@ -96,6 +105,27 @@ describe('GET /api/v1/resources/report', () => {
     expect(html()).not.toContain('<b></strong>')
     expect(html()).toContain('ProxCenter')
     expect(html()).toContain('pve3')
+  })
+
+  it('lays the report out savings first, with the sign-off box, the author and the actions', async () => {
+    cookieMock.mockReturnValue({ value: 'ko' })
+    await GET(get())
+    const page = html()
+
+    expect(page).toContain('자원 용량 · 절감 보고서')
+    expect(page).toContain('결재')
+    expect(page).toContain('admin &lt;x&gt;')
+    expect(page).toContain('erp-db &lt;1&gt;')
+    expect(page).toContain('−28 GB')
+    expect(page).toContain('old-test')
+    // Memory to give back: 140 - ceil(40 × 1.2) = 92 GB.
+    expect(page).toContain('92<small>GB</small>')
+    expect(page).toContain('<svg')
+    expect(page).toContain('2026-10-01')
+    // The "to handle" list of the page, in words.
+    expect(page).toContain('노드 추가')
+    const order = ['1.</span>요약', '2.</span>VM 자원 절감', '3.</span>용량 예측', '4.</span>처리할 항목', '부록 A.</span>'].map(s => page.indexOf(s))
+    expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true)
   })
 
   it('falls back to English for an unknown UI language and names the whole estate', async () => {
