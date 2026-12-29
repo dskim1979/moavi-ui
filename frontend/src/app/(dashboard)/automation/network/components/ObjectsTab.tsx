@@ -3,7 +3,7 @@
 import { NetMetrics, NetPanel, NetSearch, NetSelect, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 import { paletteAlpha } from './paletteAlpha'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
@@ -53,6 +53,14 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
   const tr = useNetText()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('')
+  useEffect(() => {
+    setAliasDialogOpen(false)
+    setEditingAlias(null)
+    setNewAlias({ name: '', cidr: '', comment: '' })
+    setQuery('')
+    setKind('')
+  }, [selectedConnection])
+
   const ranges = aliases.filter(a => a.cidr.includes('/')).length
   const single = tr('단일 주소', 'Single address')
   const range = tr('주소 대역', 'Address range')

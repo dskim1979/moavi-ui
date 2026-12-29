@@ -147,6 +147,19 @@ describe('ObjectsTab', () => {
     expect(screen.queryByText('Aliases')).not.toBeInTheDocument()
   })
 
+  it('closes the inline alias editor and clears the filter on a connection change', () => {
+    const p = props({ view: 'aliases' })
+    const { rerender } = renderWithProviders(<ObjectsTab {...p} />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'management' } })
+    expect(screen.queryByText('net-dmz')).not.toBeInTheDocument()
+    fireEvent.click(within(rowOf('net-mgmt')).getByRole('button', { name: 'Edit' }))
+    expect(dialog().getByRole('button', { name: 'Save' })).toBeEnabled()
+    rerender(<ObjectsTab {...p} selectedConnection="conn-2" />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('net-dmz')).toBeInTheDocument()
+    expect(api.updateAlias).not.toHaveBeenCalled()
+  })
+
   it('creates an alias from the New dialog', async () => {
     const p = renderTab({ view: 'aliases' })
 
