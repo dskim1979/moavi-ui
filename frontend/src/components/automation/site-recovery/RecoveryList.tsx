@@ -21,6 +21,7 @@ export function useRecoveryList<T>(rows: T[], config: {
   metrics: (NetMetric & { filter?: string })[]
   icon?: string
   tools?: ReactNode
+  rowTestId?: (item: T) => string
   selected?: string | null
   onSelect?: (item: T) => void
 }) {
@@ -84,7 +85,7 @@ export function useRecoveryList<T>(rows: T[], config: {
             </th>
           ))}</tr></thead>
           <tbody>{shown.map(item => (
-            <tr key={id(item)} tabIndex={0} aria-selected={item === active}
+            <tr key={id(item)} data-testid={config.rowTestId?.(item)} tabIndex={0} aria-selected={item === active}
               onClick={e => { if (!(e.target as Element).closest('button,a,input,select,label')) select(item) }}
               onKeyDown={e => {
                 if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(item) }

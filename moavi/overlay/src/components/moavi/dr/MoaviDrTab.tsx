@@ -1,5 +1,7 @@
 'use client'
 
+import { useRecoveryList } from '@/components/automation/site-recovery/RecoveryList'
+import { NetSelect } from '@/components/moavi/enterprise/network/NetPanels'
 import { NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 // MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware 에서 Proxmox 로 복제한 VM 의 DR (XCP-ng 원본은 v1.2.x 에서)
@@ -1586,12 +1588,81 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
 /** 사이트 복구 탭 이름 — Proxmox 클러스터 간 DR 과 같은 여섯 칸 */
 export type DrView = 'dashboard' | 'jobs' | 'points' | 'plans' | 'emergency' | 'simulation' | 'all'
 
+
+function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, history }: {
+  d: Data; ko: boolean; L: L; setReport: (id: string) => void; edit: (group: Group | null) => void
+  act: (body: Record<string,unknown>) => Promise<void>
+  askConfirm: ReturnType<typeof useConfirm>['confirm']; history: DrillRec[]
+}) {
+  const tr = useNetText()
+  const disabled = !d.licensed
+  const rows = d.groups.map(g => {
+    const sch = g.drill?.enabled ? parseDrillSchedule(g.drill.schedule) : null
+    const running = d.drills.find(x => x.groupId === g.id && x.state === 'running')
+    return { g, sch, running, state: running ? 'running' : g.lastDrill?.state ?? 'none' }
+  })
+  const scheduled = rows.filter(x => x.sch).length
+  const total = rows.length
+  const list = useRecoveryList(rows, {
+    title: L.drGroupsT, icon: 'flask-line', id: r => r.g.id, rowTestId: r => `dr-drill-group-${r.g.id}`,
+    search: ({ g }) => [g.name,...g.members.map(m => m.replica?.name)].join(' '),
+    filters: [
+      ['scheduled',L.scheduled,x => !!x.sch], ['manual',L.manual,x => !x.sch],
+      ['running',L.running,x => !!x.running], ['passed',L.passed,x => x.state === 'passed'], ['failed',L.failed,x => x.state === 'failed']
+    ],
+    metrics: [
+      { label: tr('복제 작업','Replication jobs'), value: total, filter: '', icon: 'shield-line',
+        hint: 'VMware → Proxmox · VM ' + rows.reduce((n,x) => n+x.g.members.length,0) },
+      { label: tr('예약 훈련','Scheduled drills'), value: scheduled, filter: 'scheduled', total, icon: 'calendar-line',
+        hint: tr('수동 전용 ','Manual only ') + (total-scheduled) },
+      { label: tr('훈련 진행 중','Drills running'), value: rows.filter(x => x.running).length, total, filter: 'running', icon: 'play-line' },
+      { label: tr('최근 훈련 통과','Last drill passed'), value: rows.filter(x => x.state === 'passed').length, total, filter: 'passed', icon: 'check-line', color: 'success.main' },
+      { label: tr('훈련 실패','Failed drills'), value: rows.filter(x => x.state === 'failed').length, total, filter: 'failed', icon: 'alert-line', color: 'error.main' },
+      { label: L.drills, value: history.length, icon: 'file-list-line', hint: L.manual + ' ' + history.filter(r => r.trigger !== 'schedule').length,
+        onClick: () => document.getElementById('drill-history')?.focus() }
+    ],
+    columns: [
+      { label: L.colGroup, value: x => x.g.name, view: x => <b>{x.g.name}</b> },
+      { label: L.colVms, value: x => x.g.members.length, view: x => x.g.members.length || L.emptyGroup },
+      { label: L.colDrillSched, value: x => x.sch ? describeDrillSchedule(x.sch,ko) : L.noSched },
+      { label: L.colNext, value: x => x.g.nextDrillAt || '', view: ({ g, sch }) => sch && g.nextDrillAt ? fmtTime(g.nextDrillAt,ko) : '—' },
+      { label: L.colLastRes, value: x => x.state, view: ({ g, running }) =>
+                        running ? <Chip size='small' color='info' label={L.running} />
+                          : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
+                          : '—'
+      },
+      { label: L.colAct, view: ({ g, running, sch }) => (
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {running
+                            ? <Button size='small' color='inherit' onClick={() => void act({ action: 'cancelDrill', id: running.id })}>{L.stopDrill}</Button>
+                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={async () => { if (await askConfirm({ title: L.drillTitle, message: <Box component='span' sx={{ whiteSpace: 'pre-line' }}>{L.drillConfirm(g.name, g.members.length)}{'\n'}{L.drillNet} · {netLabel(g.drill.network, L)}</Box>, confirmLabel: L.drillNow, color: 'primary' })) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
+                          <Button size='small' disabled={disabled} startIcon={<i className='ri-calendar-schedule-line' />} onClick={() => edit(g)} data-testid={`dr-drill-sched-${g.id}`}>{L.setSched}</Button>
+                          {sch && <Button size='small' color='inherit' disabled={disabled} onClick={() => void act({ action: 'saveGroup', id: g.id, name: g.name, members: g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity })), testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: { ...g.drill, enabled: false } })} data-testid={`dr-drill-off-${g.id}`}>{L.setSchedOff}</Button>}
+                        </Box>
+      ) }
+    ]
+  })
+  return <Box data-testid='dr-drill-groups'>
+    {list.summary}
+    <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{L.drGroupsSub}</Typography>
+    {!total ? (
+            <Alert severity='info' action={<Button size='small' disabled={disabled} onClick={() => edit(null)} data-testid='dr-drill-make-group'>{L.makeGroup}</Button>}>{L.noGroupsDrill}</Alert>
+    ) : list.table}
+    {list.active && <Box sx={{ p: 1, fontSize: 13, overflowWrap: 'anywhere', color: 'text.secondary' }}>
+      <b>{list.active.g.name}</b> · {list.active.g.members.map(m => m.replica?.name ?? m.jobId).join(', ') || L.emptyGroup}
+    </Box>}
+  </Box>
+}
+
 /** 사이트 복구의 'VMware → Proxmox DR' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
 export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSignal = 0 }: { view?: DrView; newJobSignal?: number; newPlanSignal?: number }) {
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const J: JL = useLocale() !== 'en' ? JT.ko : JT.en
   // 지우기·훈련 시작 확인 — 브라우저 확인 창 대신 제품 확인 창 (대상 이름을 보여 줌)
   const { confirm: askConfirm, confirmDialog } = useConfirm()
+  const [historyDays, setHistoryDays] = useState('0')
+  const [fullHistory, setFullHistory] = useState(false)
+  const [fullTests, setFullTests] = useState(false)
   const [q, setQ] = useState('')
   const [stFilter, setStFilter] = useState('all')
   const [jobOpen, setJobOpen] = useState<string | null>(null)
@@ -1664,6 +1735,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     onOpenGroup: id => { if (d.groups.some(x => x.id === id)) setJobOpen(id) },
   }) : []
   const liveTests = d.tests.filter(t => t.state !== 'removed')
+  const drillHistory = d.drills.filter(r => historyDays === '0' || Date.parse(r.startedAt) >= Date.now() - Number(historyDays) * 86400000)
+  const compact = view === 'simulation'
   // 보호 그룹 카드 오른쪽 — 고른 그룹 VM 들의 최근 복제 실행 (스냅샷 · 대역폭). 묶이지 않은 VM 카드는 그 VM 들
   const cardEntryNow = cardEntries(mapModels).find(e => e.key === cardSel) ?? cardEntries(mapModels)[0] ?? null
   const cardReplicas = (gid: string | undefined): Replica[] => {
@@ -1957,30 +2030,36 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         </CardContent>
       </Card>}
 
-      {/* 테스트 VM */}
-      {show('simulation') && <Card variant='outlined'>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-            <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.tests}</Typography>
-            <Typography variant='body2' color='text.secondary'>{L.testsSub}</Typography>
-          </Box>
+      {compact && <DrillJobs d={d} ko={ko} L={L} setReport={setReport} askConfirm={askConfirm} act={act}
+        history={drillHistory} edit={group => setGroupEdit({ open: true, group })} />}
+      {show('simulation') && <Box sx={{
+        display: 'grid', gap: 1.5, alignItems: 'start',
+        gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: compact && !fullTests ? 'minmax(0, 0.94fr) minmax(0,1.3fr)' : 'minmax(0,1fr)' },
+        '& .MuiButton-root, & .MuiChip-root, & .MuiOutlinedInput-root': { borderRadius: '3px' }
+      }}>
+        <NetPanel title={L.tests + ' · ' + liveTests.length} icon='computer-line' action={compact && !!liveTests.length &&
+          <Button size='small' aria-expanded={fullTests} onClick={() => setFullTests(v => !v)}>
+            {fullTests ? (ko ? '간단히 보기' : 'Collapse') : (ko ? '모두 보기' : 'View all')}
+          </Button>}>
+          <Typography variant='body2' color='text.secondary' sx={{ p: 1.5 }}>{L.testsSub}</Typography>
+          {compact && <Typography sx={{ px: 1.5, pb: 1, fontSize: 13 }}>{ko ? '직접 만든 테스트 VM은 훈련 기록에 포함되지 않습니다.' : 'Manually created test VMs are excluded from drill history.'}</Typography>}
           {liveTests.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noTests}</Typography> : (
             <Box sx={{ overflowX: 'auto' }}>
-            <Table size='small' sx={{ minWidth: 900 }}>
-              <TableHead><TableRow>{[L.colVm, L.colSrc, L.colState, L.colNet, L.colExpire, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+            <Table size='small' sx={{ minWidth: compact && !fullTests ? 420 : 900 }}>
+              <TableHead><TableRow>{(compact && !fullTests ? [L.colVm, L.colState, L.colExpire, L.colAct] : [L.colVm, L.colSrc, L.colState, L.colNet, L.colExpire, L.colAct]).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
               <TableBody>
                 {liveTests.map(t => (
                   <TableRow key={t.id}>
                     <TableCell>{t.vmid ? `${t.vmid} · ` : ''}{t.vmName}<Typography variant='caption' display='block' color='text.secondary'>{t.node}{t.kind === 'drill' ? (ko ? ' · 훈련' : ' · Drill') : ''}</Typography></TableCell>
-                    <TableCell>{nameOfJob(t.jobId)}</TableCell>
-                    <TableCell sx={{ minWidth: 180 }}>
+                    {(!compact || fullTests) && <TableCell>{nameOfJob(t.jobId)}</TableCell>}
+                    <TableCell sx={{ minWidth: compact && !fullTests ? 92 : 180 }}>
                       <Chip size='small' variant='outlined' color={t.state === 'ready' ? 'success' : t.state === 'failed' ? 'error' : t.state === 'promoted' ? 'primary' : 'info'} label={L.state[t.state] ?? t.state} />
                       {t.phase && !['running', 'stopped'].includes(t.phase) && <Typography variant='caption' sx={{ ml: 1 }}>{L.phase[t.phase] ?? t.phase}</Typography>}
                       {t.phase && ['running', 'stopped'].includes(t.phase) && <Typography variant='caption' sx={{ ml: 1 }} color='text.secondary'>{L.phase[t.phase]}</Typography>}
                       {t.progress != null && <LinearProgress variant='determinate' value={t.progress} sx={{ mt: 0.5 }} />}
                       {t.error && <Typography variant='caption' color='error' display='block'>{t.error}</Typography>}
                     </TableCell>
-                    <TableCell>{netLabel(t.network, L)}</TableCell>
+                    {(!compact || fullTests) && <TableCell>{netLabel(t.network, L)}</TableCell>}
                     <TableCell>{t.state === 'promoted' ? '—' : t.expiresAt ? fmtTime(t.expiresAt, ko) : L.never}</TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
@@ -2006,69 +2085,29 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
             </Table>
             </Box>
           )}
-        </CardContent>
-      </Card>}
 
-      {/* DR 훈련 기록 */}
-      {/* 그룹별 훈련 — 이 탭에서 바로 훈련·예약 (훈련은 그룹 단위) */}
-      {view === 'simulation' && <Card variant='outlined' data-testid='dr-drill-groups'>
-        <CardContent>
-          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.drGroupsT}</Typography>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{L.drGroupsSub}</Typography>
-          {d.groups.length === 0 ? (
-            <Alert severity='info' action={<Button size='small' disabled={disabled} onClick={() => setGroupEdit({ open: true, group: null })} data-testid='dr-drill-make-group'>{L.makeGroup}</Button>}>{L.noGroupsDrill}</Alert>
-          ) : (
-            <Box sx={{ overflowX: 'auto' }}>
-            <Table size='small' sx={{ minWidth: 760 }}>
-              <TableHead><TableRow>{[L.colGroup, L.colVms, L.colDrillSched, L.colNext, L.colLastRes, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-              <TableBody>
-                {d.groups.map(g => {
-                  const sch = g.drill?.enabled ? parseDrillSchedule(g.drill.schedule) : null
-                  const running = d.drills.find(x => x.groupId === g.id && x.state === 'running')
-                  return (
-                    <TableRow key={g.id} data-testid={`dr-drill-group-${g.id}`}>
-                      <TableCell><b>{g.name}</b></TableCell>
-                      <TableCell>{g.members.length || L.emptyGroup}</TableCell>
-                      <TableCell>{sch ? describeDrillSchedule(sch, ko) : <Typography variant='body2' color='text.secondary'>{L.noSched}</Typography>}</TableCell>
-                      <TableCell>{sch && g.nextDrillAt ? fmtTime(g.nextDrillAt, ko) : '—'}</TableCell>
-                      <TableCell>
-                        {running ? <Chip size='small' color='info' label={L.running} />
-                          : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
-                          : '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          {running
-                            ? <Button size='small' color='inherit' onClick={() => void act({ action: 'cancelDrill', id: running.id })}>{L.stopDrill}</Button>
-                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={async () => { if (await askConfirm({ title: L.drillTitle, message: <Box component='span' sx={{ whiteSpace: 'pre-line' }}>{L.drillConfirm(g.name, g.members.length)}{'\n'}{L.drillNet} · {netLabel(g.drill.network, L)}</Box>, confirmLabel: L.drillNow, color: 'primary' })) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
-                          <Button size='small' disabled={disabled} startIcon={<i className='ri-calendar-schedule-line' />} onClick={() => setGroupEdit({ open: true, group: g })} data-testid={`dr-drill-sched-${g.id}`}>{L.setSched}</Button>
-                          {sch && <Button size='small' color='inherit' disabled={disabled} onClick={() => void act({ action: 'saveGroup', id: g.id, name: g.name, members: g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity })), testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: { ...g.drill, enabled: false } })} data-testid={`dr-drill-off-${g.id}`}>{L.setSchedOff}</Button>}
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-            </Box>
-          )}
-        </CardContent>
-      </Card>}
-
-      {show('simulation') && <Card variant='outlined'>
-        <CardContent>
-          <Typography variant='subtitle1' sx={{ fontWeight: 600, mb: 1 }}>{L.drills}</Typography>
-          {d.drills.length === 0 ? (
+        </NetPanel>
+        <Box id='drill-history' tabIndex={-1} sx={{ minWidth: 0 }}>
+          <NetPanel title={L.drills + ' · ' + drillHistory.length} icon='file-list-line' action={<>
+            <NetSelect label={ko ? '훈련 기간' : 'Drill period'} value={historyDays}
+              options={[[ '0',ko ? '전체 기간' : 'All time' ], ['1',ko ? '24시간' : '24 hours'], ['7',ko ? '7일' : '7 days'], ['30',ko ? '30일' : '30 days']]}
+              onChange={v => { setHistoryDays(v); setFullHistory(false) }} />
+            {drillHistory.length > 4 && <Button size='small' onClick={() => setFullHistory(v => !v)}>
+              {fullHistory ? (ko ? '간단히 보기' : 'Collapse') : (ko ? '전체 보기' : 'View all')}
+            </Button>}
+          </>}>
+          {!drillHistory.length && !!d.drills.length ? <Box sx={{ p: 2 }}>{ko ? '선택한 기간의 훈련 기록이 없습니다.' : 'No drills in this period.'}</Box> :
+          d.drills.length === 0 ? (
             <Box data-testid='dr-drills-empty'>
               <Typography variant='body2' sx={{ fontWeight: 600 }}>{L.noDrills}</Typography>
               <Typography variant='body2' color='text.secondary'>{L.noDrillsHow}</Typography>
             </Box>
           ) : (
             <Box sx={{ overflowX: 'auto' }}>
-            <Table size='small' sx={{ minWidth: 700 }}>
+            <Table size='small' sx={{ minWidth: 510 }}>
               <TableHead><TableRow>{[L.colWhen, L.colGroup, L.colTrig, L.colResult, ''].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
               <TableBody>
-                {d.drills.map(x => (
+                {(fullHistory ? drillHistory : drillHistory.slice(0,4)).map(x => (
                   <TableRow key={x.id}>
                     <TableCell>{fmtTime(x.startedAt, ko)}</TableCell>
                     <TableCell>{x.groupName}</TableCell>
@@ -2087,8 +2126,9 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
             </Table>
             </Box>
           )}
-        </CardContent>
-      </Card>}
+          </NetPanel>
+        </Box>
+      </Box>}
 
       {/* 작업에 안 든 VM → 기존 복제 작업에 넣기 또는 새 복제 작업 */}
       <Menu anchorEl={joinMenu?.el ?? null} open={!!joinMenu} onClose={() => setJoinMenu(null)}>
