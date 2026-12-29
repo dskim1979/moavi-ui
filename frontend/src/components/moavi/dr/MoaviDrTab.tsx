@@ -1045,7 +1045,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
         )}
         {step === 3 && (
           <>
-            <Typography variant='subtitle2'>{W.ipRules}</Typography>
+            <NetPanel title={W.ipRules+' · '+ipRules.length} icon='route-line'><Box sx={formBody}>
             {ipRules.map((r, i) => (
               <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <TextField size='small' label={W.ipFrom} placeholder='10.10.30.' value={r.from} onChange={e => setIpRules(rs => rs.map((x, k) => k === i ? { ...x, from: e.target.value } : x))} sx={{ width: 150 }} />
@@ -1061,19 +1061,22 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
               <Button size='small' variant='contained' disabled={!ipRules.some(r => r.from && r.to) || !pf} onClick={applyRules} data-testid='dr-wz-apply-ip'>{W.ipApply}</Button>
             </Box>
             <Typography variant='caption' color='text.secondary'>{W.ipHint}</Typography>
-            <Divider />
+            </Box></NetPanel>
             <Typography variant='subtitle2'>{W.ipPerVm}</Typography>
             {members.map(m => {
               const p = pfOf(m.jobId)
               return (
-                <Box key={m.jobId} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1 }}>
-                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                    <Typography sx={{ flex: 1, fontWeight: 500 }}>{nameOf(m.jobId)}</Typography>
-                    <Typography variant='caption' color='text.secondary'>{p?.guestIps?.length ? W.srcIp(p.guestIps.map(x => `${x.address}/${x.prefix}`).join(', ')) : p ? W.noSrcIp : ''}</Typography>
-                    <Button size='small' onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>{L.memberId}{m.identity ? ' ✓' : ''}</Button>
+                <NetPanel key={m.jobId} icon='computer-line' title={nameOf(m.jobId)}
+                 action={<Button size='small' aria-expanded={openId===m.jobId} onClick={()=>setOpenId(openId===m.jobId?null:m.jobId)}>{L.memberId}{m.identity?' ✓':''}</Button>}>
+                 <Box sx={formBody}>
+                  <Box sx={{...netRow,fontSize:13}}>
+                   <Box sx={{color:'text.secondary'}}>{p?.guestIps?.length?W.srcIp(p.guestIps.map(x=>x.address+'/'+x.prefix).join(', ')):p?W.noSrcIp:'—'}</Box>
+                   <i aria-hidden className='ri-arrow-right-line'/>
+                   <b>{[m.identity?.hostname,...(m.identity?.nics??[]).map(n=>n.address?n.address+'/'+n.prefix:'')].filter(Boolean).join(' · ')||tr('변경 없음','Unchanged')}</b>
                   </Box>
-                  {openId === m.jobId && <Box sx={{ mt: 1 }}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, identity: v } : x))} L={L} /></Box>}
-                </Box>
+                  {openId===m.jobId&&<MemberIdentity jobId={m.jobId} value={m.identity} onChange={v=>setMembers(ms=>ms.map(x=>x.jobId===m.jobId?{...x,identity:v}:x))} L={L}/>}
+                 </Box>
+                </NetPanel>
               )
             })}
           </>
