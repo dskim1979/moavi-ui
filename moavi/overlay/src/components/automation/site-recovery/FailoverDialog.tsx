@@ -224,8 +224,17 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
           </Box>
           {type === 'failover' && <RouteStrip from={sourceClusterName} to={drClusterName}
             label={tr('운영 전환','Production failover')} hint={tr('원본 → 예비본','Source → replica')} />}
+          {type === 'failback' && <>
+            {!isReverseSyncPhase && <RouteStrip from={drClusterName} to={sourceClusterName}
+              label={tr('원래 사이트로 복귀','Return to original site')} />}
+            <StepBar steps={[tr('역방향 동기화','Reverse sync'), tr('최종 전환','Final cutover')]} accent={accent} />
+            {isReverseSyncPhase && <Alert severity={cutoverNotReady ? 'info' : 'warning'}>
+              {cutoverNotReady ? t('siteRecovery.failback.cutoverNotReady')
+                : tr('최종 전환 시 대상 VM이 중지되고 서비스가 잠시 중단됩니다. 시작 후에는 취소할 수 없습니다.', 'Final cutover stops the recovery VMs and briefly interrupts service. It cannot be cancelled once started.')}
+            </Alert>}
+          </>}
           {type !== 'failover' && <Alert severity={config.severity}>{config.description}</Alert>}
-          {steps.length > 1 && type !== 'failover' && <StepBar steps={steps} accent={accent} />}
+          {steps.length > 1 && type === 'test' && <StepBar steps={steps} accent={accent} />}
 
           {restorePointsError && !execution && type !== 'failback' && (
             <Alert severity='info'>{t('siteRecovery.failover.restorePointsLoadFailed')}</Alert>
@@ -240,6 +249,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
           )}
 
           {/* Plan Summary — VM list with per-VM status + noVNC console button */}
+          {!isReverseSyncPhase && <>
           <SectionHead n={execution ? undefined : stepNo(type === 'failback' ? L.vms : L.points)} icon='ri-computer-line'
             title={execution ? L.progress : type === 'failback' ? L.vms : L.points} accent={accent} />
           <Box sx={{ ...netCard, p: 1 }}>
@@ -386,6 +396,8 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
               )
             })()}
           </Box>
+
+          </>}
 
           {/* Test options, editable until the run starts: network isolation
               (on by default) and the post-boot screenshot delay. */}
@@ -601,7 +613,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                 sx={{
                   display: 'flex', alignItems: 'center', gap: 1,
                   height: 48, px: 1.5, mb: 1.5,
-                  borderRadius: 1, border: '1px solid', borderColor: 'divider',
+                  borderRadius: '3px', border: '1px solid var(--mui-palette-divider)',
                   bgcolor: 'action.hover'
                 }}
               >
