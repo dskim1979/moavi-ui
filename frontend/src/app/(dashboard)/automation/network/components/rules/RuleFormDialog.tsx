@@ -1,5 +1,7 @@
 'use client'
 
+import { NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useTranslations } from 'next-intl'
 
@@ -58,6 +60,7 @@ export default function RuleFormDialog({
 }: RuleFormDialogProps) {
   const t = useTranslations()
 
+  const tr = useNetText()
   const isGroup = rule.type === 'group'
   const scopeColor = scopeColors[scope.type] || '#3b82f6'
   const scopeLabel = scopeLabelOf(scope, t)
@@ -78,7 +81,7 @@ export default function RuleFormDialog({
   const autocompleteOptions = useAliasIpsetOptions(aliases, ipsets)
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth sx={netDialog}>
       <DialogTitle sx={{ pb: 1 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <i className={scope.type === 'cluster' ? 'ri-cloud-line' : 'ri-shield-line'} style={{ fontSize: 20 }} />
@@ -88,7 +91,10 @@ export default function RuleFormDialog({
       </DialogTitle>
       <DialogContent sx={{ pt: '20px !important' }}>
         {header}
-        <Grid container spacing={2}>
+        <Box sx={netSplit}>
+        <Box sx={{ display: 'grid', gap: 1.5 }}>
+        <NetPanel title={tr('규칙 조건', 'Rule conditions')} icon='shield-line'>
+        <Grid container spacing={2} sx={{ p: 2 }}>
           <Grid size={{ xs: 12, sm: 4 }}>
             <FormControl fullWidth size="small">
               <InputLabel>{t('firewall.type')}</InputLabel>
@@ -124,8 +130,11 @@ export default function RuleFormDialog({
               </Select>
             </FormControl>
           </Grid>
+        </Grid>
+        </NetPanel>
           {!isGroup && (
-            <>
+            <NetPanel title={tr('출발과 도착', 'Endpoints')} icon='route-line'>
+            <Grid container spacing={2} sx={{ p: 2 }}>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>{t('network.protocol')}</InputLabel>
@@ -166,15 +175,37 @@ export default function RuleFormDialog({
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField fullWidth size="small" label={t('firewall.interface')} value={rule.iface} onChange={(e) => set('iface', e.target.value)} placeholder="vmbr0, eth0..." />
               </Grid>
+            </Grid>
+            </NetPanel>
+          )}
+          <NetPanel title={tr('기록 및 설명', 'Logging and description')} icon='settings-3-line'>
+          <Grid container spacing={2} sx={{ p: 2 }}>
+            {!isGroup && (
               <Grid size={{ xs: 12, sm: 4 }}>
                 <LogLevelSelect value={rule.log} onChange={(v) => set('log', v)} />
               </Grid>
-            </>
           )}
           <Grid size={{ xs: 12 }}>
             <TextField fullWidth size="small" label={t('network.comment')} value={rule.comment} onChange={(e) => set('comment', e.target.value)} error={!!errors.comment} helperText={errorText('comment')} />
           </Grid>
         </Grid>
+          </NetPanel>
+        </Box>
+        <NetPanel title={tr('규칙 요약', 'Rule summary')}>
+          <Box sx={{ p: 2, display: 'grid', gap: 1.5, fontSize: 13 }} aria-live='polite'>
+            <strong>{scopeLabel} · {rule.type.toUpperCase()} · {rule.action}</strong>
+            <Box sx={{ color: rule.enable ? 'success.main' : 'text.secondary' }}>{tr('상태', 'Status')} · {t(rule.enable ? 'networkPage.active' : 'networkPage.inactive')}</Box>
+            {!isGroup && <>
+              <Box>{t('network.source')} · {rule.source || tr('전체', 'Any')} {rule.sport}</Box>
+              <Box>{t('network.destination')} · {rule.dest || tr('전체', 'Any')} {rule.dport}</Box>
+              <Box>{tr('서비스 유형', 'Service type')} · {rule.proto || tr('전체', 'Any')}</Box>
+              {rule.iface && <Box>{t('firewall.interface')} · {rule.iface}</Box>}
+              {rule.log && <Box>{tr('로그 수준', 'Log level')} · {rule.log}</Box>}
+            </>}
+            {rule.comment && <Box>{t('network.comment')} · {rule.comment}</Box>}
+          </Box>
+        </NetPanel>
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
