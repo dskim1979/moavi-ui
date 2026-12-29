@@ -2685,7 +2685,12 @@ function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onC
     w.document.write(
       `<html><head><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;font-size:13px;text-align:left}</style></head><body>${el.innerHTML}</body></html>`
     )
-    w.document.title = L.rTitle(d?.groupName ?? '')
+    const heading = w.document.createElement('h2')
+    heading.textContent = L.rTitle(d?.groupName ?? '')
+    const times = w.document.createElement('p')
+    times.textContent = [d?.trigger === 'schedule' ? L.scheduled : L.manual, fmtTime(d?.startedAt, ko), fmtTime(d?.finishedAt, ko)].join(' · ')
+    w.document.body.prepend(heading, times)
+    w.document.title = heading.textContent
     w.document.close()
     w.focus()
     w.print()
