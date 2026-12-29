@@ -18,9 +18,9 @@ import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
   FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
-  ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery, useTheme,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
@@ -28,12 +28,13 @@ import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrT
 
 import { useToast } from '@/contexts/ToastContext'
 import { useConfirm } from '@/components/common/useConfirm'
-import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
+import MoaviDrTopology from '@/components/moavi/enterprise/MoaviDrTopology'
 import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
-import { ClusterDiagram, ClusterDetails, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
+import RecoveryFlow, { type DailyCount } from '@/components/moavi/enterprise/RecoveryFlow'
+import { RecentSnapshots, ClusterDiagram, ClusterDetails, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
 import { chartStack, RecoveryOverview, ViewButtons } from '@/components/moavi/enterprise/RecoveryOverview'
 import { headingStyle, cardStyle, useDashboardStyle } from '@/components/moavi/enterprise/DashboardParts'
-import { srBytes } from '@/components/moavi/enterprise/srDashboard'
+import { srBytes, srRate } from '@/components/moavi/enterprise/srDashboard'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
 import { ReplicaDialog } from '@/components/moavi/vmware/MoaviVmwareReplica'
@@ -317,7 +318,7 @@ const WZ = {
 
 const GiB = 1024 ** 3
 const fmtSize = (b: number | null | undefined) => (b == null ? '—' : b >= GiB ? `${(b / GiB).toFixed(1)} GB` : b >= 1024 ** 2 ? `${Math.round(b / 1024 ** 2)} MB` : `${Math.round(b / 1024)} KB`)
-const fmtRate = (bps: number | null | undefined) => (bps ? `${bps >= GiB ? (bps / GiB).toFixed(1) + ' GB' : Math.round(bps / 1024 ** 2) + ' MB'}/s` : '—')
+const fmtRate = (bps: number | null | undefined) => bps == null ? '—' : srRate(bps)
 const fmtDur = (sec: number | null | undefined, ko: boolean) => {
   if (sec == null || !Number.isFinite(sec)) return '—'
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60)
@@ -873,7 +874,7 @@ function GroupDialog({
   const pf = pfData?.data
   const pfOf = (id: string) => pf?.members?.find((x) => x.jobId === id)
   if (!open) return null
-  const nameOf = (id: string) => replicas.find((r) => r.id === id)?.name ?? id
+  const nameOf = (id: string) => replicas.find((r) => r.id === id)?.name || L.goneVm
   // 다른 그룹에 든 VM — 한 VM 은 한 그룹에만
   const otherGroupOf = new Map<string, string>()
   for (const g of groups) if (g.id !== group?.id) for (const m of g.members) otherGroupOf.set(m.jobId, g.name)
@@ -2314,7 +2315,7 @@ function FailoverDialog({
                       disabled={!usable(m)}
                       checked={sel.has(m.jobId)}
                       onChange={() => toggle(m.jobId)}
-                      inputProps={{ 'aria-label': m.replica?.name ?? m.jobId, 'data-testid': 'dr-failover-vm-' + m.jobId } as any}
+                      inputProps={{ 'aria-label': m.replica?.name || L.goneVm, 'data-testid': 'dr-failover-vm-' + m.jobId } as any}
                     />
                   </TableCell>
                   <TableCell>
@@ -2322,7 +2323,7 @@ function FailoverDialog({
                     {i < group.members.length - 1 && !!m.delaySec && ' · ' + L.sec(m.delaySec)}
                   </TableCell>
                   <TableCell>
-                    {m.replica?.name ?? m.jobId}
+                    {m.replica?.name || L.goneVm}
                     {m.replica?.failover
                       ? ko
                         ? ' · 이미 장애 전환됨'
@@ -2372,7 +2373,7 @@ function FailoverDialog({
         </NetPanel>
         <Typography variant='body2' aria-live='polite' data-testid='dr-recovery-selection'>
           {ko ? `복구 대상 ${selected.length}대` : `VMs to recover (${selected.length})`} ·{' '}
-          {selected.map((m) => m.replica?.name ?? m.jobId).join(', ') || '—'}
+          {selected.map((m) => m.replica?.name || L.goneVm).join(', ') || '—'}
         </Typography>
         <TextField
           sx={verifyStyle}
@@ -2467,7 +2468,7 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
             <TableBody>
               {vms.map((m) => (
                 <TableRow key={m.jobId}>
-                  <TableCell>{m.replica?.name ?? m.jobId}</TableCell>
+                  <TableCell>{m.replica?.name || L.goneVm}</TableCell>
                   <TableCell>{m.replica?.targetNode}</TableCell>
                   <TableCell sx={{ fontWeight: 700, color: 'error.main' }}>{m.replica?.targetVmid ?? '—'}</TableCell>
                   <TableCell>VMware · {m.replica?.name}</TableCell>
@@ -2891,7 +2892,7 @@ function jobFigures(g: Group) {
     bps: tr.reduce((s, t) => s + (t.bps || 0), 0), pct: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
   }
 }
-const rpoTone = (ratio: number | null) => (ratio == null ? undefined : ratio <= 1 ? 'success.main' : ratio <= 2 ? 'warning.main' : 'error.main')
+const rpoTone = (ratio: number | null) => (ratio == null ? undefined : ratio <= 1 ? 'success.main' : 'error.main')
 const relTime = (iso: string | null | undefined, ko: boolean, J: JL, future = false) => {
   if (!iso) return '—'
   const s = Math.round(Math.abs(Date.parse(iso) - Date.now()) / 1000)
@@ -2910,24 +2911,11 @@ function recentBytes(rs: Replica[]) {
   return runs.length ? runs.reduce((sum, x) => sum + x.bytes, 0) : null
 }
 
-// 상세 영역이 표 아래로 내려가는 폭에서는 선택 직후 상세로 이동한다.
-function useBoardDetails() {
-  const theme = useTheme()
-  const stacked = useMediaQuery(theme.breakpoints.down('lg'))
-  const ref = useRef<HTMLDivElement>(null)
-  const reveal = () => {
-    if (!stacked) return
-    ref.current?.focus({ preventScroll: true })
-    ref.current?.scrollIntoView?.({ block: 'start' })
-  }
-  return { ref, reveal }
-}
-
-function DashboardCharts({ dash }: { dash: Dashboard }) {
+function DashboardCharts({ dash, onDailyCount }: { dash: Dashboard; onDailyCount?: (count: DailyCount) => void }) {
   return (
     <Box id='dr-overview-charts' tabIndex={-1} sx={chartStack}>
-      <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />
-      <MoaviSrBandwidth jobs={dash.jobs} connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} throughputUrl={replicaThroughputUrl} />
+      {!onDailyCount && <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />}
+      <MoaviSrBandwidth onDailyCount={onDailyCount} jobs={dash.jobs} connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} throughputUrl={replicaThroughputUrl} />
       <MoaviSrActivity activity={dash.activity} />
     </Box>
   )
@@ -2955,7 +2943,10 @@ function ProtectionBoard({
   replicas: (id: string) => Replica[]
   historyFor: (e: DrCardEntry) => { snapshots: DrCardSnap[]; bandwidth: DrCardBw[] }
 }) {
-  const details = useBoardDetails()
+  const [count, setCount] = useState<DailyCount>()
+  const w = useTranslations('siteRecovery.workspace')
+  const detail = (e: DrCardEntry) => <ClusterDetails entry={e} ko={ko} panelTab={panelTab}
+    onPanelTab={onPanelTab} actions={actions} {...historyFor(e)} />
   const tr = useNetText()
   const summary = cardSummary(entries)
   const latest = entries.find((e) => summary.last && latestSync(e.group) === summary.last)
@@ -2987,13 +2978,9 @@ function ProtectionBoard({
       }}
     >
       <ClusterDiagram entry={e} ko={ko} selected={active} onSelect={select} onRunbook={() => onRunbook?.(e)} />
+      {active && detail(e)}
     </Box>
   )
-  const charts = (n: number) => {
-    const region = document.getElementById('dr-overview-charts')
-    region?.focus({ preventScroll: true })
-    region?.children[n]?.scrollIntoView?.({ block: 'center' })
-  }
   const k = dash.kpis
   const list = useRecoveryList(entries, {
     overview: true,
@@ -3001,10 +2988,8 @@ function ProtectionBoard({
     icon: 'shield-line',
     id: (e) => e.key,
     selected,
-    onSelect: (e) => {
-      onSelect(e.key)
-      details.reveal()
-    },
+    onSelect: (e) => onSelect(e.key),
+    onClose: () => onSelect(''),
     search: (e) => [e.group.name, nodes(e), ...e.group.vms.map((v) => v.name)].join(' '),
     rowTestId: (e) => 'drcards-row-' + e.group.id,
     controls: (
@@ -3026,7 +3011,7 @@ function ProtectionBoard({
     renderRows:
       view === 'cards'
         ? (shown, active, select) => (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,365px),1fr))', gap: 1, p: 1 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1, p: 1 }}>
               {shown.map((e) => diagram(e, e === active, () => select(e)))}
             </Box>
           )
@@ -3067,7 +3052,7 @@ function ProtectionBoard({
         total: summary.total,
         icon: 'alert-line',
         color: 'error.main',
-        hint: tr('오류 ', 'Errors ') + entries.filter((e) => state(e) === 'bad').length
+        hint: entries.find(e => !healthy(e))?.group.name
       },
       {
         testid: 'drcards-sum-last',
@@ -3087,15 +3072,13 @@ function ProtectionBoard({
         value: k.protected_vms,
         total: k.protected_vms + k.unprotected_vms,
         hint: tr('미보호 ', 'Unprotected ') + k.unprotected_vms,
-        icon: 'computer-line',
-        onClick: () => charts(0)
+        icon: 'computer-line'
       },
       {
         label: tr('24시간 복제량', 'Replicated in 24 h'),
         value: srBytes(k.replicated_bytes),
         hint: tr('동시 실행 ', 'Running ') + k.concurrent_jobs,
-        icon: 'pulse-line',
-        onClick: () => charts(1)
+        icon: 'pulse-line'
       }
     ],
     columns: [
@@ -3123,50 +3106,24 @@ function ProtectionBoard({
       },
       {
         label: tr('동작', 'Actions'),
-        view: (e) => (
-          <>
-            {group(e) && (
-              <Button
-                size='small'
-                variant='outlined'
-                onClick={() => {
-                  list.select(e)
-                  onRunbook?.(e)
-                }}
-              >
-                {tr('런북', 'Runbook')}
-              </Button>
-            )}
-            <IconButton
-              size='small'
-              aria-label={tr('그룹 상세 정보', 'Group details')}
-              onClick={() => {
-                list.select(e)
-                onPanelTab('detail')
-              }}
-            >
-              <i className='ri-arrow-right-s-line' />
-            </IconButton>
-          </>
-        )
+        view: (e, open) => <Button size='small' aria-expanded={open} onClick={() => list.toggle(e)}>
+          {w(open ? 'close' : 'details')}
+        </Button>
       }
     ]
   })
   const active = list.active
+  const focus = active ?? list.shown[0]
+  const job = focus && group(focus)
+  const figures = job && jobFigures(job)
   return (
-    <RecoveryOverview summary={list.summary} table={list.table} charts={<DashboardCharts dash={dash} />} detailsRef={details.ref}>
-      {active && <>
-        {view === 'list' && diagram(active, true, () => list.select(active))}
-        <ClusterDetails
-          entry={active}
-          ko={ko}
-          panelTab={panelTab}
-          onPanelTab={onPanelTab}
-          actions={actions}
-          {...historyFor(active)}
-          details={<MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} />}
-        />
-      </>}
+    <RecoveryOverview summary={<>
+      {focus && <RecoveryFlow entry={focus} status={states[state(focus)]} kpis={k} count={count}
+        actual={figures?.actual} target={figures?.target} actions={actions(focus)}
+        onRunbook={job ? () => onRunbook?.(focus) : undefined} />}
+      {list.summary}
+    </>} table={list.withDetail(active && detail(active))} charts={<DashboardCharts dash={dash} onDailyCount={setCount} />}>
+      {focus && <RecentSnapshots ko={ko} snaps={historyFor(focus).snapshots} />}
     </RecoveryOverview>
   )
 }
@@ -3185,205 +3142,90 @@ function jobSchedule(g: Group) {
   )
 }
 
-function JobList({
-  d,
-  free,
-  ko,
-  names,
-  J,
-  L,
-  open,
-  edit,
-  renderVm
-}: {
-  d: Data
+function JobList({ d, free, ko, names, J, L, open, edit, renderVm, renderJob, test, reprotect }: BoardProps & {
   free: Replica[]
-  ko: boolean
   names: Record<string, string>
   J: JL
-  L: L
-  open: (id: string) => void
   edit: (g: Group, startStep?: number) => void
   renderVm: (r: Replica, id: string) => React.ReactNode
+  renderJob: (g: Group, close: () => void, points: React.ReactNode) => React.ReactNode
+  test: (r: Replica) => void
+  reprotect: (g: Group) => void
 }) {
+  const w = useTranslations('siteRecovery.workspace')
   const tr = useNetText()
-  const rows = d.groups.map((g) => {
-    const f = jobFigures(g)
-    const route = routeOf(g)
-    return {
-      g,
-      f,
-      st: jobState(g),
-      bytes: recentBytes(f.rs),
-      nodes: nodesOf(f.rs),
-      route: [names[route.src], names[route.tgt]].filter(Boolean).join(' → ')
-    }
-  })
-  const good = (x: (typeof rows)[number]) => ['syncing', 'synced'].includes(x.st)
-  const count = (st: string) => rows.filter((x) => x.st === st).length
-  const total = rows.length
-  const vm = rows.reduce((n, x) => n + x.g.members.length, 0)
+  const assigned = new Set(d.groups.flatMap(g => g.members.map(m => m.jobId)))
+  const others = [...free, ...d.replicas.filter(r => r.failover && !r.active && !assigned.has(r.id))]
+  // 같은 이름으로 남은 복제본도 각자의 복제 ID로 연다.
+  const rows = [
+    ...d.groups.map(g => ({ g, rs: jobFigures(g).rs, name: g.name, id: 'group/' + g.id, st: jobState(g) })),
+    ...others.map(r => ({ g: null, rs: [r], name: r.name, id: 'vm/' + r.id, st: replicaState(r) }))
+  ]
+  const good = (x: (typeof rows)[number]) => ['syncing','synced'].includes(x.st)
+  const route = (rs: Replica[]) => [...new Set(rs.map(r =>
+    [names[r.sourceConnectionId], names[r.targetConnectionId || '']].filter(Boolean).join(' → ')))].join(', ')
   const list = useRecoveryList(rows, {
-    title: tr('복제 작업', 'Replication jobs'),
-    icon: 'stack-line',
-    id: (x) => x.g.id,
-    searchTestId: 'dr-job-search',
-    filterTestId: 'dr-job-filter',
-    rowTestId: (x) => 'dr-job-card-' + x.g.id,
-    search: (x) => [x.g.name, x.nodes, x.route, ...x.f.rs.map((r) => r.name)].join(' '),
-    onSelect: (x) => open(x.g.id),
+    title: w('jobs'), icon: 'stack-line', id: x => x.id,
+    searchTestId: 'dr-job-search', filterTestId: 'dr-job-filter',
+    rowTestId: x => x.g ? 'dr-job-card-' + x.g.id : 'dr-free-' + x.rs[0].id,
+    search: x => [x.name, route(x.rs), nodesOf(x.rs), ...x.rs.flatMap(r => [r.name, r.targetVmid]), !x.g && w('free')].join(' '),
     filters: [
-      ['good', tr('정상 작업', 'Healthy jobs'), good],
-      ['need', tr('확인 필요', 'Needs attention'), (x) => !good(x)],
-      ...Object.entries(J.st).map(([key, label]): [string, string, (x: (typeof rows)[number]) => boolean] => [key, label, (x) => x.st === key])
+      ['free', w('free'), x => !x.g],
+      ['good', tr('정상 작업','Healthy jobs'), good],
+      ['need', tr('확인 필요','Needs attention'), x => !good(x)],
+      ...Object.entries(J.st).map(([key,label]): [string,string,(x: (typeof rows)[number]) => boolean] => [key,label,x => x.st === key])
     ],
     metrics: [
-      {
-        onClick: () => list.reset(),
-        label: tr('전체 복제 작업', 'Replication jobs'),
-        value: total,
-        icon: 'stack-line',
-        hint: tr('대상 노드 ', 'Target nodes ') + new Set(rows.flatMap((x) => x.f.rs.map((r) => r.targetNode))).size
-      },
-      {
-        filter: 'good',
-        label: tr('정상 작업', 'Healthy jobs'),
-        value: rows.filter(good).length,
-        total,
-        icon: 'checkbox-circle-line',
-        color: 'success.main',
-        hint: J.st.synced + ' ' + count('synced')
-      },
-      {
-        filter: 'need',
-        label: tr('확인 필요', 'Needs attention'),
-        value: total - rows.filter(good).length,
-        total,
-        color: 'error.main',
-        icon: 'alert-line',
-        hint: J.st.error + ' ' + count('error') + ' · ' + J.st.late + ' ' + count('late')
-      },
-      { filter: 'syncing', label: J.st.syncing, value: count('syncing'), total, icon: 'refresh-line' },
-      {
-        label: tr('작업에 포함된 VM', 'Assigned VMs'),
-        value: vm,
-        total: vm + free.length,
-        hint: tr('미배정 ', 'Unassigned ') + free.length,
-        icon: 'computer-line',
-        onClick: () => {
-          list.reset()
-          document.getElementById('dr-unassigned')?.focus()
-        }
-      },
-      ...(d.dashboard?.kpis.replicated_bytes != null
-        ? [
-            {
-              label: tr('24시간 복제량', 'Replicated in 24 h'),
-              value: srBytes(d.dashboard.kpis.replicated_bytes),
-              icon: 'pulse-line',
-              hint: tr('전체 복제 기준', 'All replicas')
-            }
-          ]
-        : [])
+      { label: w('jobs'), value: d.groups.length, icon: 'stack-line', onClick: () => list.reset() },
+      { label: w('free'), filter: 'free', value: others.length, icon: 'computer-line' },
+      { label: J.st.syncing, filter: 'syncing', value: rows.filter(x => x.st === 'syncing').length, icon: 'refresh-line' }
     ],
     columns: [
-      {
-        label: tr('작업 이름', 'Job name'),
-        value: (x) => x.g.name,
-        view: (x) => (
-          <>
-            <Button size='small' sx={{ p: 0, minWidth: 0, textTransform: 'none' }} onClick={() => open(x.g.id)}>{x.g.name}</Button>
-            <Typography display='block' variant='caption'>
-              {x.route}
-            </Typography>
-          </>
-        )
-      },
-      { label: 'VM', value: (x) => x.g.members.length },
-      { label: tr('대상 노드', 'Target node'), value: (x) => x.nodes },
-      { label: tr('복제 주기', 'Schedule'), value: (x) => jobSchedule(x.g) },
-      {
-        label: tr('최근 복제', 'Latest copy'),
-        value: (x) => x.f.last ?? '',
-        view: (x) => (
-          <>
-            {fmtTime(x.f.last, ko)}
-            {x.f.next && x.st !== 'paused' && x.st !== 'syncing' && (
-              <Typography variant='caption' display='block'>
-                {J.next} {relTime(x.f.next, ko, J, true)}
-              </Typography>
-            )}
-          </>
-        )
-      },
-      {
-        label: L.colState,
-        value: (x) => J.st[x.st],
-        view: ({ st, f }) => (
-          <>
-            <Chip size='small' variant='outlined' color={JOB_CHIP[st]} label={J.st[st]} />
-            {st === 'syncing' ? (
-              <Box>
-                {f.pct != null ? f.pct + '% ' : ''}
-                {fmtRate(f.bps)}
-                <LinearProgress variant={f.pct == null ? 'indeterminate' : 'determinate'} value={f.pct ?? 0} />
-              </Box>
-            ) : (
-              <Typography variant='caption' display='block' color={rpoTone(f.ratio)}>
-                RPO {fmtDur(f.actual, ko)} / {fmtDur(f.target, ko)}
-              </Typography>
-            )}
-          </>
-        )
-      },
-      { label: tr('최근 기록 복제량', 'Recent bytes'), value: (x) => x.bytes ?? -1, view: (x) => fmtSize(x.bytes) },
-      {
-        label: L.colAct,
-        view: ({ g }) => (
-          <>
-            <Button size='small' disabled={!d.licensed} data-testid={'dr-job-edit-' + g.id} onClick={() => edit(g)}>
-              {tr('정책 편집', 'Edit policy')}
-            </Button>
-            <Button size='small' variant='outlined' disabled={!d.licensed} onClick={() => edit(g, 0)}>
-              {J.addVm}
-            </Button>
-            <Button size='small' onClick={() => open(g.id)}>
-              {tr('상세', 'Details')} ›
-            </Button>
-          </>
-        )
-      }
+      { label: tr('작업 이름','Job name'), value: x => x.name, view: x => <>
+        <Button size='small' onClick={() => list.toggle(x)}>{x.name || w('unknown')}</Button>
+        <Typography display='block' variant='caption'>{x.g ? route(x.rs) : w('free')}</Typography>
+      </> },
+      { label: 'VM', value: x => x.g?.members.length ?? 1 },
+      { label: tr('대상 노드','Target node'), value: x => nodesOf(x.rs) || '—' },
+      { label: w('cycle'), value: x => x.g ? jobSchedule(x.g) : x.rs[0].scheduleText || '—',
+        view: x => {
+          const intervals = [...new Set(x.rs.map(r => r.intervalSec))]
+          return intervals.length === 1 && intervals[0] ? fmtDur(intervals[0], ko) : x.g ? jobSchedule(x.g) : x.rs[0].scheduleText || '—'
+        } },
+      { label: w('rpo'), value: x => (x.g ? jobFigures(x.g).actual : x.rs[0].rpo.ageSec) ?? -1,
+        view: x => {
+          const age = x.g ? jobFigures(x.g).actual : x.rs[0].rpo.ageSec
+          const goal = x.g ? jobFigures(x.g).target : x.rs[0].rpoTargetSec
+          return <Box sx={{ color: rpoTone(age != null && goal ? age / goal : null) }}>{fmtDur(age, ko)}</Box>
+        } },
+      { label: J.last, value: x => (x.g ? jobFigures(x.g).last : x.rs[0].lastSyncAt) || '',
+        view: x => fmtTime(x.g ? jobFigures(x.g).last : x.rs[0].lastSyncAt, ko) },
+      { label: L.colState, value: x => J.st[x.st], view: x => <Chip size='small' variant='outlined' color={JOB_CHIP[x.st]} label={J.st[x.st]} /> },
+      { label: tr('최근 기록 복제량','Recent bytes'), value: x => recentBytes(x.rs) ?? -1, view: x => fmtSize(recentBytes(x.rs)) },
+      { label: L.colAct, view: (x, expanded) => <Box sx={netRow}>
+        {x.g && <Button size='small' disabled={!d.licensed} data-testid={'dr-job-edit-' + x.g.id} onClick={() => edit(x.g!)}>{tr('정책 편집','Edit policy')}</Button>}
+        <Button size='small' onClick={() => list.toggle(x)}>{w(expanded ? 'close' : 'details')}</Button>
+      </Box> }
     ]
   })
-  const visible = free.filter((r) => [r.name, r.targetNode].join(' ').toLowerCase().includes(list.query.trim().toLowerCase()))
-  return (
-    <Box>
-      {list.summary}
-      {list.table}
-      <Box id='dr-unassigned' tabIndex={-1} sx={{ mt: 1.5 }}>
-        <NetPanel
-          title={L.ungrouped + ' · ' + visible.length}
-          icon='computer-line'
-          action={<small>{tr('추가하면 해당 작업의 정책을 따릅니다.', 'Added VMs follow the job policy.')}</small>}
-        >
-          {visible.length ? (
-            <Table size='small'>
-              <TableHead>
-                <TableRow>
-                  {['VM', L.colRoute, L.colSched, L.colLast, L.colAct].map((h) => (
-                    <TableCell key={h}>{h}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>{visible.map((r) => renderVm(r, r.id))}</TableBody>
-            </Table>
-          ) : (
-            <Box sx={{ p: 2, fontSize: 13 }}>{tr('표시할 VM이 없습니다.', 'No VMs to show.')}</Box>
-          )}
-        </NetPanel>
-      </Box>
-    </Box>
-  )
+  const x = list.active
+  const ids = new Set(x?.g ? x.g.members.map(m => m.jobId) : x?.rs.map(r => r.id))
+  const points = x && <PointsBoard d={d} ids={ids} ko={ko} L={L} open={open} test={test} reprotect={reprotect} />
+  return <Box>
+    {list.summary}
+    {list.withDetail(x && (x.g ? renderJob(x.g, () => list.toggle(x), points) : <>
+      {x.rs[0].active && <Table size='small'><TableHead><TableRow>
+        {['VM', L.colRoute, L.colSched, L.colLast, L.colAct].map(h => <TableCell key={h}>{h}</TableCell>)}
+      </TableRow></TableHead><TableBody>{renderVm(x.rs[0], x.rs[0].id)}</TableBody></Table>}
+      {points}
+      <details><summary>{w('details')}</summary>
+        {x.rs[0].recent?.map((run,i) => <Box key={i} sx={{ ...netRow, p: 1 }}>
+          {fmtTime(run.at, ko)} · {run.ok ? J.st.synced : J.st.error} · {fmtSize(run.bytes)} · {fmtRate(run.bps)} · {fmtDur(run.durationSec, ko)}
+        </Box>)}
+        {x.rs[0].lastError || (!x.rs[0].recent?.length && w('noData'))}
+      </details>
+    </>))}
+  </Box>
 }
 
 type BoardProps = { d: Data; ko: boolean; L: L; open: (id: string) => void }
@@ -3438,12 +3280,11 @@ function Facts({ items }: { items: [string, React.ReactNode][] }) {
   )
 }
 
-function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (r: Replica) => void; reprotect: (g: Group) => void }) {
-  const details = useBoardDetails()
+function PointsBoard({ d, ko, L, open, test, reprotect, ids }: BoardProps & { ids?: Set<string>; test: (r: Replica) => void; reprotect: (g: Group) => void }) {
   const tr = useNetText()
   const [expanded, expand] = useState('')
   const rows = d.replicas
-    .filter((r) => r.active || r.failover)
+    .filter((r) => (!ids || ids.has(r.id)) && (r.active || r.failover))
     .map((r) => {
       const pts = r.points ?? []
       const job = d.groups.find((g) => g.members.some((m) => m.jobId === r.id))
@@ -3470,7 +3311,6 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
     title: tr('VM별 복원 지점', 'Restore points by VM'),
     icon: 'time-line',
     id: (x) => x.r.id,
-    onSelect: details.reveal,
     rowTestId: (x) => 'dr-points-' + x.r.id,
     search: ({ r, job }) => [r.name, r.targetNode, r.targetVmid, job?.name].join(' '),
     ...summarize(
@@ -3514,19 +3354,7 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
       {
         label: tr('지점', 'Points'),
         value: (x) => x.count,
-        view: ({ count, job }) =>
-          count ? (
-            <>
-              {count}
-              <LinearProgress
-                variant='determinate'
-                color={count === 1 ? 'warning' : 'primary'}
-                value={(100 * count) / Math.max(count, job?.policy?.points?.keep ?? 0, ...rows.map((x) => x.count))}
-              />
-            </>
-          ) : (
-            L.noCopy
-          )
+        view: ({ count }) => count || L.noCopy
       },
       { label: tr('가장 최근', 'Newest'), value: (x) => x.newest ?? '', view: (x) => fmtTime(x.newest, ko) },
       { label: tr('가장 오래된 지점', 'Oldest'), value: (x) => x.oldest ?? '', view: (x) => fmtTime(x.oldest, ko) },
@@ -3535,7 +3363,7 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
         view: (x) => (
           <>
             {action(x)}
-            <IconButton size='small' aria-label={tr('지점 보기', 'View points')} onClick={() => list.select(x)}>
+            <IconButton size='small' aria-label={tr('지점 보기', 'View points')} onClick={() => list.toggle(x)}>
               <i className='ri-arrow-right-s-line' />
             </IconButton>
           </>
@@ -3547,15 +3375,13 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
   return (
     <Box data-testid='dr-points'>
       {list.summary}
-      <Box sx={netSplit}>
-        {list.table}
-        {x && (
-          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+      {list.withDetail(x && (
+          <Box sx={{ minWidth: 0 }}>
             <NetPanel
               title={x.r.name}
               icon='computer-line'
               action={
-                x.job && (
+                !ids && x.job && (
                   <Button size='small' onClick={() => open(x.job!.id)}>
                     {tr('작업 상세', 'Job details')}
                   </Button>
@@ -3617,8 +3443,7 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
               </Box>
             </NetPanel>
           </Box>
-        )}
-      </Box>
+      ))}
       {!rows.length && <Alert severity='info'>{L.noReplicas}</Alert>}
     </Box>
   )
@@ -3636,13 +3461,14 @@ function PlanBoard({
   open,
   edit,
   test,
-  report
+  recover, reprotect, report
 }: BoardProps & {
+  recover: (g: Group) => void
+  reprotect: (g: Group) => void
   edit: (g: Group, step: number) => void
   test: (g: Group) => void
   report: (id: string) => void
 }) {
-  const details = useBoardDetails()
   const tr = useNetText()
   const network = (g: Group) => g.testNetwork?.mode === 'bridge' || !!g.testNetwork?.map?.some((x) => x.mode === 'bridge')
   const ip = (g: Group) => g.policy?.ipRules?.length ?? 0
@@ -3663,7 +3489,6 @@ function PlanBoard({
     title: tr('작업별 복구 계획', 'Recovery plans by job'),
     icon: 'shield-line',
     id: (g) => g.id,
-    onSelect: details.reveal,
     rowTestId: (g) => 'dr-plan-' + g.id,
     search: (g) => [g.name, netLabel(g.testNetwork, L), ...g.members.map((m) => m.replica?.name)].join(' '),
     ...summarize(
@@ -3703,7 +3528,7 @@ function PlanBoard({
             <Button size='small' disabled={!d.licensed} data-testid={'dr-plan-edit-' + g.id} onClick={() => edit(g, 0)}>
               {L.edit}
             </Button>
-            <IconButton size='small' aria-label={tr('시작 순서 보기', 'View boot order')} onClick={() => list.select(g)}>
+            <IconButton size='small' aria-label={tr('시작 순서 보기', 'View boot order')} onClick={() => list.toggle(g)}>
               <i className='ri-arrow-right-s-line' />
             </IconButton>
           </>
@@ -3717,10 +3542,8 @@ function PlanBoard({
   return (
     <Box data-testid='dr-plans'>
       {list.summary}
-      <Box sx={netSplit}>
-        {list.table}
-        {g && (
-          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+      {list.withDetail(g && (
+          <Box sx={{ minWidth: 0 }}>
             <NetPanel
               title={g.name}
               icon='stack-line'
@@ -3759,6 +3582,20 @@ function PlanBoard({
                 ]}
               />
               <Box sx={{ ...netRow, p: 1.5 }}>
+                {jobState(g) !== 'failed_over' && g.members.some(m => m.replica?.hasCopy) && (
+                <Button
+                  variant='contained'
+                  size='small'
+                  color='error'
+                  disabled={!d.licensed}
+                  onClick={() => recover(g)}
+                  data-testid={'dr-recover-' + g.id}
+                >
+                  {tr('작업 전체 복구', 'Recover entire job')}
+                </Button>
+                )}
+                {g.members.some(m => canReprotect(m.replica)) &&
+                  <Button size='small' disabled={!d.licensed} onClick={() => reprotect(g)}>{tr('다시 보호', 'Protect again')}</Button>}
                 <Button size='small' disabled={!d.licensed} onClick={() => edit(g, 4)}>
                   {tr('예약 훈련 설정', 'Schedule drill')}
                 </Button>
@@ -3773,8 +3610,7 @@ function PlanBoard({
               </Box>
             </NetPanel>
           </Box>
-        )}
-      </Box>
+      ))}
       {!d.groups.length && (
         <Alert severity='info'>
           {tr(
@@ -3800,7 +3636,6 @@ function EmergencyBoard({
   recover: (g: Group, jobId: string | null) => void
   reprotect: (g: Group) => void
 }) {
-  const details = useBoardDetails()
   const tr = useNetText()
   const rows = d.groups.flatMap((g) => g.members.map((m, i) => ({ g, m, i, r: m.replica })))
   const ready = ({ r }: (typeof rows)[number]) => !!r?.hasCopy && !r.failover
@@ -3812,7 +3647,6 @@ function EmergencyBoard({
     title: tr('복구 대상 VM', 'Recovery VMs'),
     icon: 'alert-line',
     id: (x) => x.g.id + '/' + x.m.jobId,
-    onSelect: details.reveal,
     rowTestId: (x) => 'dr-emergency-' + x.g.id + (x.i ? '-' + x.m.jobId : ''),
     search: ({ g, r }) => [g.name, r?.name, r?.targetVmid, r?.targetNode].join(' '),
     ...summarize(
@@ -3842,7 +3676,7 @@ function EmergencyBoard({
         label: L.colAct,
         view: (x) => (
           <>
-            <Button
+            {ready(x) && <Button
               size='small'
               color='error'
               data-testid={'dr-recover-vm-' + x.m.jobId}
@@ -3850,13 +3684,13 @@ function EmergencyBoard({
               onClick={() => recover(x.g, x.m.jobId)}
             >
               {tr('이 VM만', 'This VM')}
-            </Button>
+            </Button>}
             {canReprotect(x.r) && (
               <Button size='small' disabled={!d.licensed} onClick={() => reprotect(x.g)}>
                 {tr('작업 다시 보호', 'Reprotect job')}
               </Button>
             )}
-            <IconButton size='small' aria-label={tr('작업 보기', 'View job')} onClick={() => list.select(x)}>
+            <IconButton size='small' aria-label={tr('작업 보기', 'View job')} onClick={() => list.toggle(x)}>
               <i className='ri-arrow-right-s-line' />
             </IconButton>
           </>
@@ -3869,16 +3703,8 @@ function EmergencyBoard({
   return (
     <Box data-testid='dr-emergency'>
       {list.summary}
-      <Alert severity='warning' sx={{ mb: 1.5 }}>
-        {tr(
-          '원본 사이트 장애 시 Proxmox 복제본을 켭니다. VMware 원본 VM은 끄거나 바꾸지 않습니다. 원본의 전원 상태를 모르면 IP 충돌을 피하기 위해 네트워크 연결을 끊고 시작하세요.',
-          'Starts Proxmox replicas during an outage. VMware sources are neither stopped nor changed. If their power state is unknown, start disconnected to avoid IP conflicts.'
-        )}
-      </Alert>
-      <Box sx={netSplit}>
-        {list.table}
-        {x && g && (
-          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+      {list.withDetail(x && g && (
+          <Box sx={{ minWidth: 0 }}>
             <NetPanel
               title={g.name}
               icon='stack-line'
@@ -3909,16 +3735,6 @@ function EmergencyBoard({
                 />
               ))}
               <Box sx={{ ...netRow, p: 1.5 }}>
-                <Button
-                  variant='contained'
-                  size='small'
-                  color='error'
-                  disabled={!d.licensed || jobState(g) === 'failed_over' || !g.members.some((m) => m.replica?.hasCopy)}
-                  onClick={() => recover(g, null)}
-                  data-testid={'dr-recover-' + g.id}
-                >
-                  {tr('작업 전체 복구', 'Recover entire job')}
-                </Button>
                 {g.members.some((m) => canReprotect(m.replica)) && (
                   <Button
                     size='small'
@@ -3931,9 +3747,9 @@ function EmergencyBoard({
                   </Button>
                 )}
               </Box>
-              <Box sx={netHead}>
+              {!!over.length && <Box sx={netHead}>
                 {tr('Proxmox에서 운영 중', 'Running on Proxmox')} · {over.length}
-              </Box>
+              </Box>}
               {over.map((y) => (
                 <Button key={y.g.id + '/' + y.m.jobId} size='small' fullWidth onClick={() => list.select(y)}>
                   {y.g.name} · {y.r?.name} · {y.r?.targetVmid}
@@ -3941,8 +3757,7 @@ function EmergencyBoard({
               ))}
             </NetPanel>
           </Box>
-        )}
-      </Box>
+      ))}
       {!rows.length && (
         <Alert severity='info'>
           {tr(
@@ -3992,7 +3807,7 @@ function ExtendTest({ t, disabled, L, act }: { t: Test; disabled: boolean; L: L;
 }
 
 function TestsBoard({
-  create,
+  mode, setMode, children, create,
   d,
   ko,
   L,
@@ -4001,6 +3816,9 @@ function TestsBoard({
   setLogOf,
   setPromote
 }: {
+  mode: string
+  setMode: (mode: string) => void
+  children: React.ReactNode
   d: Data
   ko: boolean
   L: L
@@ -4010,7 +3828,6 @@ function TestsBoard({
   create: (target: { group?: Group; replica?: Replica }) => void
   setPromote: (t: Test) => void
 }) {
-  const details = useBoardDetails()
   const tr = useNetText()
   const [full, setFull] = useState(true)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -4018,7 +3835,8 @@ function TestsBoard({
   const jobs = d.groups.filter((g) => g.members.some((m) => available.some((r) => r.id === m.jobId)))
   const disabled = !d.licensed
   const rows = d.tests.filter((t) => t.state !== 'removed')
-  const source = (t: Test) => d.replicas.find((r) => r.id === t.jobId)?.name ?? t.jobId
+  const w = useTranslations('siteRecovery.workspace')
+  const source = (t: Test) => d.replicas.find((r) => r.id === t.jobId)?.name || w('unknownSource')
   const expiry = (t: Test) => (t.state === 'promoted' ? '—' : t.expiresAt ? fmtTime(t.expiresAt, ko) : L.never)
   const status = (t: Test) => (
     <Chip
@@ -4032,7 +3850,6 @@ function TestsBoard({
     title: L.tests,
     icon: 'flask-line',
     id: (t) => t.id,
-    onSelect: details.reveal,
     rowTestId: (t) => 'dr-test-row-' + t.id,
     search: (t) => [t.vmid, t.vmName, source(t), t.node, netLabel(t.network, L)].join(' '),
     controls: (
@@ -4110,15 +3927,12 @@ function TestsBoard({
     <Box>
       <Box sx={{ ...netRow, mb: 1.5 }}>
         <Typography variant='h6' sx={{ mr: 'auto' }}>
-          {L.tests}
+          {w(mode === 'tests' ? 'testVMs' : mode === 'history' ? 'drillHistory' : 'drillJobs')}
         </Typography>
-        <Button
-          size='small'
-          variant='outlined'
-          onClick={() => (document.getElementById('dr-drills') ?? document.getElementById('drill-history'))?.focus()}
-        >
-          {tr('훈련 목록', 'Drills')}
-        </Button>
+        {mode !== 'jobs' && <Button variant='outlined' size='small' onClick={() => setMode('jobs')}>{tr('훈련 목록','Drills')}</Button>}
+        {mode !== 'history' && <Button size='small' variant='outlined' data-testid='dr-go-history' onClick={() => setMode('history')}>
+          {w('drillHistory')} · {d.drills.length}
+        </Button>}
         <Button
           size='small'
           variant='contained'
@@ -4154,14 +3968,15 @@ function TestsBoard({
           ))}
         </Menu>
       </Box>
+      {children}
+      {mode !== 'tests' ? <Button data-testid='dr-go-tests' fullWidth variant='outlined' sx={{ mt: 1.5, p: 2, justifyContent: 'flex-start', bgcolor: 'background.paper' }}
+        endIcon={<i className='ri-arrow-right-s-line' />} onClick={() => setMode('tests')}>{w('testVMs')} · {rows.length}</Button> : <>
       {list.summary}
       <Typography sx={{ mb: 1, fontSize: 13 }} color='text.secondary'>
         {L.testsSub} {tr('직접 만든 테스트 VM은 훈련 기록에 포함되지 않습니다.', 'Manually created test VMs are excluded from drill history.')}
       </Typography>
-      <Box sx={netSplit}>
-        {list.table}
-        {t && (
-          <Box ref={details.ref} tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
+      {list.withDetail(t && (
+          <Box sx={{ minWidth: 0 }}>
             <NetPanel
               title={
                 <span>
@@ -4241,9 +4056,9 @@ function TestsBoard({
               )}
             </NetPanel>
           </Box>
-        )}
-      </Box>
+      ))}
       {!rows.length && <Alert severity='info'>{L.noTests}</Alert>}
+      </>}
     </Box>
   )
 }
@@ -4267,7 +4082,7 @@ function replicaState(r: Replica | null) {
 }
 
 function JobDialog({
-  g,
+  inline, points, g,
   names,
   J,
   ko,
@@ -4279,6 +4094,8 @@ function JobDialog({
   onAddVm,
   onChanged
 }: {
+  inline?: boolean
+  points?: React.ReactNode
   g: Group
   names: Record<string, string>
   J: JL
@@ -4390,13 +4207,9 @@ function JobDialog({
   const left =
     transfers.length && transfers.every((t) => t.remainingBytes != null) ? transfers.reduce((sum, t) => sum + t.remainingBytes!, 0) : null
   const stores = [...new Set(f.rs.map((r) => r.targetStorage).filter(Boolean))].join(', ')
-  return (
-    <Dialog open onClose={onClose} fullWidth maxWidth='lg' data-testid='dr-job-dialog' sx={sheet(true)}>
-      <AppDialogTitle icon={<i className='ri-stack-line' />} onClose={onClose}>
-        {g.name} · {J.replication}
-      </AppDialogTitle>
-      <DialogContent sx={{ bgcolor: 'background.default' }}>
-        <NetMetrics
+  const w = useTranslations('siteRecovery.workspace')
+  const content = <>
+        {!inline && <NetMetrics
           items={[
             { label: tr('구성원 VM', 'Member VMs'), value: g.members.length, hint: nodesOf(f.rs), icon: 'computer-line' },
             {
@@ -4420,10 +4233,13 @@ function JobDialog({
             { label: J.thr, value: fmtRate(f.bps), hint: f.pct != null ? f.pct + '%' : undefined, icon: 'pulse-line' },
             { label: tr('최근 기록 복제량', 'Recent bytes'), value: fmtSize(recentBytes(f.rs)), icon: 'bar-chart-line' }
           ]}
-        />
+        />}
         {errs.length > 0 && (
           <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-error-warning-line' />}>
-            {errs.map((r) => `${r.name}: ${r.lastError}`).join(' · ')}
+            {errs.map(r => <details key={r.id}>
+              <summary>{r.name} · {/disk path|path .*disk|\.vmdk|\/dev\//i.test(r.lastError || '') ? w('diskError') : J.st.error} · {w('details')}</summary>
+              {r.lastError}
+            </details>)}
           </Alert>
         )}
 
@@ -4464,8 +4280,7 @@ function JobDialog({
                 ))}
               </Box>
               <Box sx={{ ...netRow, p: 1, borderTop: netBorder }}>
-                {' '}
-                <Button
+                {failedOver ? <span>{w('pausedSync')}</span> : <Button
                   variant='contained'
                   size='small'
                   startIcon={<i className='ri-refresh-line' />}
@@ -4479,7 +4294,7 @@ function JobDialog({
                   }
                 >
                   {J.syncNow}
-                </Button>
+                </Button>}
                 {paused ? (
                   <Button
                     variant='outlined'
@@ -4559,7 +4374,7 @@ function JobDialog({
                   return (
                     <TableRow key={jobId} data-testid={'dr-member-' + jobId}>
                       <TableCell>
-                        {i + 1}. {r?.name ?? jobId}
+                        {i + 1}. {r?.name || w('unknownSource')}
                       </TableCell>
                       <TableCell>{r?.targetVmid ?? '—'}</TableCell>
                       <TableCell>
@@ -4573,7 +4388,7 @@ function JobDialog({
                             size='small'
                             aria-label={J.removeVm}
                             data-testid={'dr-member-remove-' + jobId}
-                            onClick={() => onRemoveVm(jobId, r?.name ?? jobId)}
+                            onClick={() => onRemoveVm(jobId, r?.name || w('unknownSource'))}
                           >
                             <i className='ri-close-line' />
                           </IconButton>
@@ -4585,7 +4400,9 @@ function JobDialog({
               </TableBody>
             </Table>
           </NetPanel>
-          <Box sx={split}>
+          {points}
+          <details><summary>{w('details')} · {w('logs')}</summary>
+          <Box sx={{ ...split, alignItems: 'start' }}>
             <NetPanel
               title={J.bw}
               icon='pulse-line'
@@ -4612,7 +4429,7 @@ function JobDialog({
                 ) : th && th.length >= 2 ? (
                   <Box sx={{ width: '100%', height: 200 }} data-testid='dr-job-bw'>
                     <ChartContainer>
-                      <AreaChart data={th} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                      <AreaChart data={th} margin={{ top: 16, right: 40, left: 6, bottom: 10 }}>
                         <defs>
                           <linearGradient id='drJobBw' x1='0' y1='0' x2='0' y2='1'>
                             <stop offset='0%' stopColor='var(--mui-palette-primary-main)' stopOpacity={0.3} />
@@ -4634,7 +4451,7 @@ function JobDialog({
                             )
                           }
                         />
-                        <YAxis domain={[0, 'dataMax']} width={64} tick={{ fontSize: 10 }} tickFormatter={(v) => fmtRate(Number(v))} />
+                        <YAxis domain={[0, 'dataMax']} width={86} tick={{ fontSize: 13 }} tickFormatter={(v) => fmtRate(Number(v))} />
                         <RTooltip
                           formatter={(v: any) => [fmtRate(Number(v)), J.thr]}
                           labelFormatter={(v) => new Date(Number(v)).toLocaleString(ko ? 'ko-KR' : 'en-US')}
@@ -4665,8 +4482,7 @@ function JobDialog({
                   <Box
                     data-testid='dr-job-logs'
                     sx={{
-                      maxHeight: { xs: 200, md: '26vh' },
-                      overflow: 'auto',
+                      overflowWrap: 'anywhere',
                       border: 1,
                       borderColor: 'divider',
                       borderRadius: '3px',
@@ -4714,17 +4530,22 @@ function JobDialog({
               </Box>
             </NetPanel>
           </Box>
+          </details>
         </Box>
-      </DialogContent>
+  </>
+  return inline ? <Box data-testid='dr-job-dialog'>{content}</Box> : (
+    <Dialog open onClose={onClose} fullWidth maxWidth='lg' data-testid='dr-job-dialog' sx={sheet(true)}>
+      <AppDialogTitle icon={<i className='ri-stack-line' />} onClose={onClose}>{g.name} · {J.replication}</AppDialogTitle>
+      <DialogContent sx={{ bgcolor: 'background.default' }}>{content}</DialogContent>
     </Dialog>
   )
 }
 
-/** 사이트 복구 탭 이름 — Proxmox 클러스터 간 DR 과 같은 여섯 칸 */
 export type DrView = 'dashboard' | 'jobs' | 'points' | 'plans' | 'emergency' | 'simulation' | 'all'
 
 
-function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, history }: {
+function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, showHistory, history }: {
+  showHistory: () => void
   d: Data; ko: boolean; L: L; setReport: (id: string) => void; edit: (group: Group | null) => void
   act: (body: Record<string,unknown>) => Promise<void>
   askConfirm: ReturnType<typeof useConfirm>['confirm']; history: DrillRec[]
@@ -4754,7 +4575,7 @@ function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, history }: {
       { label: tr('최근 훈련 통과','Last drill passed'), value: rows.filter(x => x.state === 'passed').length, total, filter: 'passed', icon: 'check-line', color: 'success.main' },
       { label: tr('훈련 실패','Failed drills'), value: rows.filter(x => x.state === 'failed').length, total, filter: 'failed', icon: 'alert-line', color: 'error.main' },
       { label: L.drills, value: history.length, icon: 'file-list-line', hint: L.manual + ' ' + history.filter(r => r.trigger !== 'schedule').length,
-        onClick: () => document.getElementById('drill-history')?.focus() }
+        onClick: showHistory }
     ],
     columns: [
       { label: L.colGroup, value: x => x.g.name, view: x => <b>{x.g.name}</b> },
@@ -4766,15 +4587,7 @@ function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, history }: {
                           : g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} />
                           : '—'
       },
-      { label: L.colAct, view: ({ g, running, sch }) => (
-                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          {running
-                            ? <Button size='small' color='inherit' onClick={() => void act({ action: 'cancelDrill', id: running.id })}>{L.stopDrill}</Button>
-                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={async () => { if (await askConfirm({ title: L.drillTitle, message: <Box component='span' sx={{ whiteSpace: 'pre-line' }}>{L.drillConfirm(g.name, g.members.length)}{'\n'}{L.drillNet} · {netLabel(g.drill.network, L)}</Box>, confirmLabel: L.drillNow, color: 'primary' })) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
-                          <Button size='small' disabled={disabled} startIcon={<i className='ri-calendar-schedule-line' />} onClick={() => edit(g)} data-testid={`dr-drill-sched-${g.id}`}>{L.setSched}</Button>
-                          {sch && <Button size='small' color='inherit' disabled={disabled} onClick={() => void act({ action: 'saveGroup', id: g.id, name: g.name, members: g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity })), testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: { ...g.drill, enabled: false } })} data-testid={`dr-drill-off-${g.id}`}>{L.setSchedOff}</Button>}
-                        </Box>
-      ) }
+      { label: L.colAct, view: x => <Button size='small' onClick={() => list.toggle(x)}>{tr('훈련 상세','Drill details')}</Button> }
     ]
   })
   return <Box data-testid='dr-drill-groups'>
@@ -4782,20 +4595,30 @@ function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, history }: {
     <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{L.drGroupsSub}</Typography>
     {!total ? (
             <Alert severity='info' action={<Button size='small' disabled={disabled} onClick={() => edit(null)} data-testid='dr-drill-make-group'>{L.makeGroup}</Button>}>{L.noGroupsDrill}</Alert>
-    ) : list.table}
-    {list.active && <Box sx={{ p: 1, fontSize: 13, overflowWrap: 'anywhere', color: 'text.secondary' }}>
-      <b>{list.active.g.name}</b> · {list.active.g.members.map(m => m.replica?.name ?? m.jobId).join(', ') || L.emptyGroup}
-    </Box>}
+    ) : list.withDetail(list.active && (({g,running,sch}) => <Box sx={{ display: 'grid', gap: 1 }}>
+      <b>{g.name} · {g.members.map(m => m.replica?.name || L.goneVm).join(', ') || L.emptyGroup}</b>
+      <span>{L.drillNet} · {netLabel(g.drill.network, L)}</span>
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {running
+                            ? <Button size='small' color='inherit' onClick={() => void act({ action: 'cancelDrill', id: running.id })}>{L.stopDrill}</Button>
+                            : <Button size='small' variant='outlined' disabled={disabled || g.members.length === 0} onClick={async () => { if (await askConfirm({ title: L.drillTitle, message: <Box component='span' sx={{ whiteSpace: 'pre-line' }}>{L.drillConfirm(g.name, g.members.length)}{'\n'}{L.drillNet} · {netLabel(g.drill.network, L)}</Box>, confirmLabel: L.drillNow, color: 'primary' })) void act({ action: 'drill', groupId: g.id }) }} data-testid={`dr-drill-now-${g.id}`}>{L.drillNow}</Button>}
+                          <Button size='small' disabled={disabled} startIcon={<i className='ri-calendar-schedule-line' />} onClick={() => edit(g)} data-testid={`dr-drill-sched-${g.id}`}>{L.setSched}</Button>
+                          {sch && <Button size='small' color='inherit' disabled={disabled} onClick={() => void act({ action: 'saveGroup', id: g.id, name: g.name, members: g.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity })), testNetwork: g.testNetwork, testKeepHours: g.testKeepHours, copyStorage: g.copyStorage, drill: { ...g.drill, enabled: false } })} data-testid={`dr-drill-off-${g.id}`}>{L.setSchedOff}</Button>}
+                        </Box>
+    </Box>)(list.active))}
   </Box>
 }
 
 /** 사이트 복구의 'VMware → Proxmox DR' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
 export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSignal = 0 }: { view?: DrView; newJobSignal?: number; newPlanSignal?: number }) {
+  const tr = useNetText()
+  const w = useTranslations('siteRecovery.workspace')
   const dashboardStyle = useDashboardStyle()
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const J: JL = useLocale() !== 'en' ? JT.ko : JT.en
   // 지우기·훈련 시작 확인 — 브라우저 확인 창 대신 제품 확인 창 (대상 이름을 보여 줌)
   const { confirm: askConfirm, confirmDialog } = useConfirm()
+  const [mode, setMode] = useState('jobs')
   const [historyDays, setHistoryDays] = useState('0')
   const [fullHistory, setFullHistory] = useState(false)
 
@@ -4878,8 +4701,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     onOpenGroup: id => { if (d.groups.some(x => x.id === id)) setJobOpen(id) },
   }) : []
 
-  const drillHistory = d.drills.filter(r => historyDays === '0' || Date.parse(r.startedAt) >= Date.now() - Number(historyDays) * 86400000)
-  const compact = view === 'simulation'
+  const drillHistory = mode !== 'history' ? [...d.drills].sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,3) : d.drills.filter(r => historyDays === '0' || Date.parse(r.startedAt) >= Date.now() - Number(historyDays) * 86400000)
+  const compact = view === 'simulation' || view === 'all'
   // 보호 그룹 카드 오른쪽 — 고른 그룹 VM 들의 최근 복제 실행 (스냅샷 · 대역폭). 묶이지 않은 VM 카드는 그 VM 들
   const entries = cardEntries(mapModels)
   const cardReplicas = (gid: string | undefined): Replica[] => {
@@ -4936,7 +4759,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
 
   const replicaRow = (r: Replica | null, jobId: string, indent = false) => (
     <TableRow key={jobId}>
-      <TableCell sx={{ pl: indent ? 4 : 2 }}>{r?.name ?? jobId}</TableCell>
+      <TableCell sx={{ pl: indent ? 4 : 2 }}>{r?.name || w('unknownSource')}</TableCell>
       <TableCell>{r ? `${r.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'} → ${r.targetNode}` : '—'}</TableCell>
       <TableCell>{r?.scheduleText ?? '—'}</TableCell>
       <TableCell><RpoChip r={r} L={L} />{r && <Box sx={{ mt: 0.5 }}><ReplicaTransfer r={r} ko={ko} compact /></Box>}</TableCell>
@@ -4975,6 +4798,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
             <><MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
               connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} /><DashboardCharts dash={dash} /></>
           )}
+          <Box component='details' sx={{ ...dashboardStyle, ...cardStyle }}><summary>{L.drillCard} · {k.lastDrill ? fmtTime(k.lastDrill.at, ko) : L.none}</summary>
           <NetPanel title={L.drillCard} icon='flask-line' sx={{ ...dashboardStyle, ...cardStyle,
             '& > div:first-of-type': { ...headingStyle, bgcolor: 'background.paper' },
             '& .MuiTypography-caption': { fontSize: 13, color: 'var(--dash-sub)' },
@@ -4988,34 +4812,45 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
               <Kpi label={L.testsLive} value={k.testsRunning} sub={k.nextExpiry ? `${L.nextExpiry} ${fmtTime(k.nextExpiry, ko)}` : undefined} />
             </Box>
           </NetPanel>
+          </Box>
         </>
       )}
 
       {(show('dashboard') || show('jobs')) && d.replicas.length === 0 && (
-        <Alert severity='info' action={!disabled && <Button size='small' onClick={() => setGroupEdit({ open: true, group: null })} data-testid='dr-empty-new-job'>{L.newGroup}</Button>}><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
+        <Alert severity='info' action={show('jobs') && !disabled && <Button size='small' onClick={() => setGroupEdit({ open: true, group: null })} data-testid='dr-empty-new-job'>{L.newGroup}</Button>}><Typography variant='subtitle2'>{L.noReplicas}</Typography>{L.noReplicasHint}</Alert>
       )}
 
       {show('jobs') && <JobList d={d} free={ungrouped} ko={ko} names={siteName} J={J} L={L}
-        open={setJobOpen} edit={(group,startStep)=>setGroupEdit({open:true,group,startStep})} renderVm={replicaRow} />}
+        open={setJobOpen} edit={(group,startStep)=>setGroupEdit({open:true,group,startStep})} renderVm={replicaRow}
+        test={replica=>setTestTarget({replica})} reprotect={setReprotectGroup}
+        renderJob={(g,close,points) => <JobDialog key={g.id} g={g} inline points={points} names={siteName} J={J} ko={ko} disabled={disabled}
+          onClose={close} onChanged={() => void mutate()} onEdit={() => setGroupEdit({open:true,group:g})}
+          onAddVm={() => setGroupEdit({open:true,group:g,startStep:0})} onDelete={() => setDelGroup(g)}
+          onRemoveVm={(jobId,name) => setRemoveMember({group:g,jobId,name})} />} />}
 
       {show('points') && <PointsBoard d={d} ko={ko} L={L} open={setJobOpen} test={replica=>setTestTarget({replica})} reprotect={setReprotectGroup}/>}
 
+      {(show('plans') || show('emergency')) && (
+      <Alert severity='warning' sx={{ mb: 1.5 }}>
+        {tr(
+          '원본 사이트 장애 시 Proxmox 복제본을 켭니다. VMware 원본 VM은 끄거나 바꾸지 않습니다. 원본의 전원 상태를 모르면 IP 충돌을 피하기 위해 네트워크 연결을 끊고 시작하세요.',
+          'Starts Proxmox replicas during an outage. VMware sources are neither stopped nor changed. If their power state is unknown, start disconnected to avoid IP conflicts.'
+        )}
+      </Alert>
+      )}
       {show('plans') && <PlanBoard d={d} ko={ko} L={L} open={setJobOpen} edit={(group,startStep)=>setGroupEdit({open:true,group,startStep})}
+        recover={g=>{setFailoverOnly(null);setFailoverGroup(g)}} reprotect={setReprotectGroup}
         test={group=>setTestTarget({group})} report={setReport}/>}
 
       {show('emergency') && <EmergencyBoard d={d} ko={ko} L={L} J={J} open={setJobOpen} reprotect={setReprotectGroup}
         recover={(group,jobId)=>{setFailoverOnly(jobId);setFailoverGroup(group)}}/>}
 
-      {compact && <Box id='dr-drills' tabIndex={-1}><DrillJobs d={d} ko={ko} L={L} setReport={setReport} askConfirm={askConfirm} act={act}
-        history={drillHistory} edit={group => setGroupEdit({ open: true, group })} /></Box>}
-      {show('simulation') && <Box sx={{
-        display: 'grid', gap: 1.5, alignItems: 'start',
-        gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr)' },
-        '& .MuiButton-root, & .MuiChip-root, & .MuiOutlinedInput-root': { borderRadius: '3px' }
-      }}>
-        <TestsBoard create={setTestTarget} d={d} ko={ko} L={L} act={act} askConfirm={askConfirm} setLogOf={setLogOf} setPromote={setPromote}/>
+      {compact && <TestsBoard mode={mode} setMode={setMode} create={setTestTarget} d={d} ko={ko} L={L} act={act} askConfirm={askConfirm} setLogOf={setLogOf} setPromote={setPromote}>
+        {mode === 'jobs' && <Box id='dr-drills' sx={{ mb: 1.5 }}><DrillJobs d={d} ko={ko} L={L} setReport={setReport} askConfirm={askConfirm} act={act}
+          history={d.drills} showHistory={() => setMode('history')} edit={group => setGroupEdit({ open: true, group })} /></Box>}
+        {mode !== 'tests' &&
         <Box id='drill-history' tabIndex={-1} sx={{ minWidth: 0 }}>
-          <NetPanel title={L.drills + ' · ' + drillHistory.length} icon='file-list-line' action={<>
+          <NetPanel title={mode === 'history' ? L.drills + ' · ' + drillHistory.length : w('latest')} icon='file-list-line' action={mode === 'history' && <>
             <NetSelect label={ko ? '훈련 기간' : 'Drill period'} value={historyDays}
               options={[[ '0',ko ? '전체 기간' : 'All time' ], ['1',ko ? '24시간' : '24 hours'], ['7',ko ? '7일' : '7 days'], ['30',ko ? '30일' : '30 days']]}
               onChange={v => { setHistoryDays(v); setFullHistory(false) }} />
@@ -5054,8 +4889,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
             </Box>
           )}
           </NetPanel>
-        </Box>
-      </Box>}
+        </Box>}
+      </TestsBoard>}
 
       {/* 작업에 안 든 VM → 기존 복제 작업에 넣기 또는 새 복제 작업 */}
       <Menu anchorEl={joinMenu?.el ?? null} open={!!joinMenu} onClose={() => setJoinMenu(null)}>

@@ -18,7 +18,7 @@ import {
 export type Column<T> = {
   label: string
   value?: (item: T) => string | number
-  view?: (item: T) => ReactNode
+  view?: (item: T, expanded: boolean) => ReactNode
 }
 
 type Filter<T> = [string, string, (item: T) => boolean]
@@ -229,7 +229,7 @@ export function useRecoveryList<T>(
                 }}
               >
                 {columns.map((col, i) => (
-                  <td key={i} data-label={col.label}>{col.view ? col.view(item) : col.value?.(item)}</td>
+                  <td key={i} data-label={col.label}>{col.view ? col.view(item, item === active) : col.value?.(item)}</td>
                 ))}
               </tr>
               {item === active && detail && <tr>
@@ -274,5 +274,5 @@ export function useRecoveryList<T>(
     setPage(1 + Math.floor(rows.indexOf(item) / size))
     config.onSelect?.(item)
   }
-  return { summary, table: withDetail(), withDetail, active, select, toggle, reset, showFirst, query }
+  return { summary, get table() { return withDetail() }, withDetail, active, shown, select, toggle, reset, showFirst, query }
 }

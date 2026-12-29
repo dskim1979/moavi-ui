@@ -7624,7 +7624,17 @@
       "simulation": "Failure simulation",
       "logs": "Bandwidth history and recent logs",
       "free": "Unassigned VMs",
-      "cycle": "Schedule"
+      "cycle": "Schedule",
+      "sync": "Sync now",
+      "testSwitch": "Test failover",
+      "countHint": "Counted from 24-hour bandwidth records.",
+      "diskError": "Disk path unavailable.",
+      "switched": "Started production at the recovery site.",
+      "partial": "Some records unavailable",
+      "loading": "Loading",
+      "hours": "{n}h",
+      "minutes": "{n}m",
+      "seconds": "{n}s"
     },
     "title": "Site Recovery",
     "subtitle": "Réplication inter-clusters et reprise d’activité pour Ceph RBD et ZFS",

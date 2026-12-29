@@ -33,9 +33,21 @@ function show(j: ReplicationJob) {
 }
 
 describe('현황 보호 그룹 카드', () => {
+  it('연결 키는 숨기고 정상 복제의 흐름과 행 바로 아래의 상세를 표시한다', () => {
+    show(job({ source_cluster: 'missing-cluster-key', status: 'synced' }))
+    const flow = screen.getByTestId('recovery-flow')
+    expect(flow).not.toHaveTextContent('missing-cluster-key')
+    expect(flow.querySelector('[data-moving]')).toHaveAttribute('data-moving', 'true')
+    expect(screen.queryByTestId('drcards-panel')).toBeNull()
+    fireEvent.click(screen.getByTestId('drcards-row-j1'))
+    expect(screen.getByTestId('drcards-panel').closest('tr')?.previousElementSibling).toBe(screen.getByTestId('drcards-row-j1'))
+    fireEvent.click(screen.getByTestId('drcards-row-j1'))
+    expect(screen.queryByTestId('drcards-panel')).toBeNull()
+  })
+
   it('멈춘 작업: 재개 · 지금 동기화', async () => {
     const calls = show(job({}))
-    fireEvent.click(screen.getByTestId('drcard-runbook-j1'))
+    fireEvent.click(screen.getByTestId('flow-runbook-j1'))
     expect(await screen.findByTestId('sr-map-job-dialog')).toBeInTheDocument()
     expect(screen.queryByTestId('sr-map-job-pause')).toBeNull()
     fireEvent.click(screen.getByTestId('sr-map-job-resume'))
@@ -44,7 +56,7 @@ describe('현황 보호 그룹 카드', () => {
 
   it('오류 난 작업: 오류 문구와 지금 동기화', async () => {
     const calls = show(job({ status: 'error', error_message: 'ssh timeout' } as any))
-    fireEvent.click(screen.getByTestId('drcard-runbook-j1'))
+    fireEvent.click(screen.getByTestId('flow-runbook-j1'))
     expect(within(await screen.findByTestId('sr-map-job-dialog')).getByText('ssh timeout')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('sr-map-job-sync'))
     await waitFor(() => expect(calls).toContain('/api/v1/orchestrator/replication/jobs/j1/sync'))
@@ -52,14 +64,17 @@ describe('현황 보호 그룹 카드', () => {
 
   it('카드: 노드 1대는 랙 · 2대 이상은 클러스터, 원본 왼쪽', async () => {
     show(job({ status: 'synced' }))
+    fireEvent.click(screen.getByTestId('drcards-view-cards'))
     expect(screen.getByTestId('drcard-j1')).toBeInTheDocument()
     expect(within(screen.getByTestId('drcard-src-j1')).getByTestId('drcard-server')).toBeInTheDocument()
     expect(screen.getByTestId('drcard-arrow-fwd')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /검색 및 필터|Search and filters/ }))
     expect(screen.getByTestId('drcards-sum-total').textContent).toContain('1')
   })
 
   it('작업 실행: 지금 동기화는 바로 요청하고 결과를 카드에, 복구 계획이 없으면 전환 카드는 흐림', async () => {
     const calls = show(job({ status: 'synced' }))
+    fireEvent.click(screen.getByTestId('drcards-row-j1'))
     expect(screen.getByTestId('drcards-act-test')).toBeDisabled()
     expect(screen.getByTestId('drcards-act-planned')).toBeDisabled()
     fireEvent.click(screen.getByTestId('drcards-act-sync'))
@@ -71,17 +86,19 @@ describe('현황 보호 그룹 카드', () => {
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) => init?.method === 'POST'
       ? new Response(JSON.stringify({ error: 'job is failed over' }), { status: 409 }) : new Response('[]', { status: 200 })))
     renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('drcards-row-j1'))
     fireEvent.click(screen.getByTestId('drcards-act-sync'))
     expect((await screen.findByTestId('drcards-act-sync-note')).textContent).toContain('job is failed over')
   })
 
-  it('복구 계획에 든 작업: 테스트 전환은 복구 계획 탭으로', async () => {
+  it('복구 계획에 든 작업: 테스트 전환은 훈련 탭으로', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
     const onOpenTab = vi.fn()
     const plan = { id: 'p1', name: 'ERP 계획', vms: [{ vm_id: 101, tier: 1, boot_order: 1, replication_job_id: 'j1' }] }
     renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} plans={[plan as any]} onOpenTab={onOpenTab} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('drcards-row-j1'))
     fireEvent.click(screen.getByTestId('drcards-act-test'))
-    expect(onOpenTab).toHaveBeenCalledWith(3)
+    expect(onOpenTab).toHaveBeenCalledWith(5)
   })
 
   it('목록 보기로 바꾸면 표', async () => {
@@ -93,6 +110,7 @@ describe('현황 보호 그룹 카드', () => {
     fireEvent.click(screen.getByTestId('drcards-view-list'))
     expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).queryByTestId('drcard-j1')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /검색 및 필터|Search and filters/ }))
     fireEvent.click(screen.getByTestId('drcards-sum-late'))
     expect(screen.queryByTestId('drcards-row-j1')).toBeNull()
     expect(screen.queryByTestId('drcards-act-sync')).toBeNull()
@@ -100,13 +118,17 @@ describe('현황 보호 그룹 카드', () => {
     expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
   })
 
-  it('페일오버된 작업: 화살표 반대, 되돌리기(페일백)는 긴급 복구 탭으로, 동기화는 흐림', async () => {
+  it('페일오버된 작업: 화살표 반대, 되돌리기(페일백)는 긴급 복구 탭으로, 동기화는 숨김', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
     const onOpenTab = vi.fn()
     renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'failed_over' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} onOpenTab={onOpenTab} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('drcards-row-j1'))
+    fireEvent.click(screen.getByTestId('drcards-view-cards'))
     expect(screen.getByTestId('drcard-arrow-back')).toBeInTheDocument()
     expect(screen.getByTestId('drcard-state-j1').textContent).toMatch(/장애 전환됨|Failed over/)
-    expect(screen.getByTestId('drcards-act-sync')).toBeDisabled()
+    expect(screen.queryByTestId('drcards-act-sync')).toBeNull()
+    expect(screen.queryByTestId('flow-sync')).toBeNull()
+    expect(screen.getByTestId('recovery-flow').querySelector('[data-moving]')).toHaveAttribute('data-moving', 'false')
     expect(screen.getByTestId('drcards-act-planned').textContent).toMatch(/되돌리기|Fail back/)
     fireEvent.click(screen.getByTestId('drcards-act-planned'))
     expect(onOpenTab).toHaveBeenCalledWith(4)
@@ -116,6 +138,7 @@ describe('현황 보호 그룹 카드', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('/connections/dr/storage')
       ? { data: [{ storage: 'tank', type: 'zfspool', node: 'dr1', usedPct: 41, total: 100 }] } : { data: [] }), { status: 200 })))
     renderWithProviders(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} /></ToastProvider></SWRConfig>)
+    fireEvent.click(screen.getByTestId('drcards-view-cards'))
     expect(await within(screen.getByTestId('drcard-dr-j1')).findByText('41%')).toBeInTheDocument()
   })
 })
@@ -144,6 +167,7 @@ it('다크 모드에서 여러 그룹의 대역폭 기록을 구분하고 조회
   expect(await screen.findByText('최근 스냅샷을 불러오지 못했습니다.')).toBeInTheDocument()
   expect(screen.queryByText('최근 스냅샷 없음')).toBeNull()
   expect(getComputedStyle(screen.getByTestId('drcards')).getPropertyValue('--dash-blue')).toBe(theme.palette.primary.light)
+  fireEvent.click(screen.getByRole('button', { name: /검색 및 필터|Search and filters/ }))
   expect(screen.getByTestId('drcards-sum-total')).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByTestId('drcards-row-j1'))
   await waitFor(() => expect(screen.getByTestId('drcards-bw')).toHaveTextContent('어제 05:26 → 오늘 05:14 106 KB/s'))

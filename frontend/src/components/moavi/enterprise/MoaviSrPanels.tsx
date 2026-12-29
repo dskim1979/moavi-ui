@@ -7,7 +7,7 @@
 //  MoaviSrFailedJobs  실패한 작업 (오류가 있을 때만): 오류·재시도 예정·지금 동기화
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 
 import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
@@ -54,7 +54,7 @@ function Card({ icon, iconColor, title, right, children, sx }: { icon: string; i
   const style = useDashboardStyle()
   return (
     <Box sx={{ ...style, ...cardStyle, overflowWrap: 'anywhere', ...sx }}>
-      <Box sx={headingStyle}>
+      <Box sx={{ ...headingStyle, minHeight: 48 }}>
         <i className={icon} style={{ color: iconColor }} aria-hidden />
         <span>{title}</span>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>{right}</Box>
@@ -139,7 +139,7 @@ const SR_THROUGHPUT = (id: string, win: string) => `/api/v1/orchestrator/replica
 
 /** 복제 대역폭 — 서버의 동기화 기록으로 과거까지
  *  throughputUrl: 작업 하나의 기록 주소 — 기본은 Proxmox 사이트 복구, VMware → Proxmox DR 은 /api/v1/moavi/replicas/{id}/throughput (같은 모양) */
-export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGHPUT }: { jobs: ReplicationJob[]; connections?: { id: string; name: string }[]; throughputUrl?: (id: string, win: string) => string }) {
+export function MoaviSrBandwidth({ onDailyCount, jobs, connections, throughputUrl = SR_THROUGHPUT }: { onDailyCount?: (n: number | null | undefined) => void; jobs: ReplicationJob[]; connections?: { id: string; name: string }[]; throughputUrl?: (id: string, win: string) => string }) {
   const L = useText()
   const en = useLocale() === 'en'
   const theme = useTheme()
@@ -153,7 +153,7 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
       const res = await fetch(throughputUrl(j.id, win), { cache: 'no-store' }).catch(() => null)
       const list = res && res.ok ? await res.json().catch(() => null) : null
       if (!Array.isArray(list)) { missing++; return }
-      const pair = `${nameOf.get(j.source_cluster) || j.source_cluster} → ${nameOf.get(j.target_cluster) || j.target_cluster}`
+      const pair = `${nameOf.get(j.source_cluster) || '—'} → ${nameOf.get(j.target_cluster) || '—'}`
       out[pair] = [...(out[pair] || []), ...list]
     }))
     return { series: out, missing }
@@ -168,6 +168,11 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
     keys.forEach((k, i) => { const key = i < 5 ? k : L.other; merged[key] = [...(merged[key] || []), ...series[k]] })
     return srBucketThroughput(merged, win)
   }, [data, win, L.other])
+
+  const fill = useId().replace(/:/g, '')
+  useEffect(() => {
+    if (win === '24h') onDailyCount?.(data?.missing ? null : data ? chart.count : isLoading ? undefined : 0)
+  }, [win, data, isLoading, chart.count, onDailyCount])
 
   const clock = useDashboardClock()
   const start = chart.rows[0]?.t
@@ -203,16 +208,22 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
       ) : (
         <Box sx={{ width: '100%', aspectRatio: '4 / 1', minHeight: 150, maxHeight: 212 }}>
           <ChartContainer>
-            <AreaChart data={chart.rows} margin={{ top: 12, right: 45, bottom: 0, left: 0 }}>
+            <AreaChart data={chart.rows} margin={{ top: 18, right: 48, bottom: 10, left: 6 }}>
+              <defs>{chart.keys.map((key, i) => (
+                <linearGradient key={key} id={fill + '-' + i} x1='0' x2='0' y1='0' y2='1'>
+                  <stop offset='0%' stopColor={SERIES[i % SERIES.length]} stopOpacity={0.43} />
+                  <stop offset='100%' stopColor={SERIES[i % SERIES.length]} stopOpacity={0.03} />
+                </linearGradient>
+              ))}</defs>
               <CartesianGrid stroke='var(--dash-line)' vertical={false} />
               <XAxis dataKey='t' type='number' domain={['dataMin', 'dataMax']} scale='time' ticks={ticks} height={32} tickMargin={10}
                 tickFormatter={tick} tick={axis} interval='preserveStartEnd' minTickGap={12} tickLine={false} axisLine={false} />
-              <YAxis tickFormatter={v => srRate(Number(v))} tick={axis} width={81} domain={[0, 'auto']} tickCount={5}
+              <YAxis tickFormatter={v => srRate(Number(v))} tick={axis} width={92} domain={[0, 'auto']} tickCount={5}
                 tickMargin={10} tickLine={false} axisLine={false} />
               <RTooltip labelFormatter={v => new Date(Number(v)).toLocaleString(en ? 'en-US' : 'ko-KR')} formatter={(v: any, name: any) => [srRate(Number(v)), name]}
                 contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, fontSize: 12 }} />
               {chart.keys.map((k, i) => (
-                <Area key={k} type='monotoneX' baseValue={0} dataKey={k} name={k} stroke={SERIES[i % SERIES.length]} fill={alpha(SERIES[i % SERIES.length], 0.18)} strokeWidth={2} isAnimationActive={false} />
+                <Area key={k} type='monotoneX' baseValue={0} dataKey={k} name={k} stroke={SERIES[i % SERIES.length]} fill={'url(#' + fill + '-' + i + ')'} strokeWidth={2} isAnimationActive={false} />
               ))}
             </AreaChart>
           </ChartContainer>
@@ -235,25 +246,35 @@ export function MoaviSrActivity({ activity }: { activity?: ReplicationActivity[]
   const L = useText()
   const en = useLocale() === 'en'
   const list = activity || []
+  const w = useTranslations('siteRecovery.workspace')
+  const render = (a: ReplicationActivity, i: number) => {
+    const { text, kind } = srActivityText(a.message, en)
+    const summary = /disk path|path .*disk|\/dev\/|\.vmdk|\.qcow2/i.test(text) && (kind === 'fail' || a.severity === 'error') ? w('diskError')
+      : /failed over to|failover (?:completed|succeeded)|: failover$/i.test(text) ? w('switched') : null
+    const k = a.severity === 'error' && kind === 'info' ? 'fail' : kind
+    const st = KIND_STYLE[k]
+    return (
+      <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: 47, px: '14px', py: '4px', borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+        <i className={st.icon} style={{ fontSize: 17, color: st.color, marginTop: 1 }} aria-hidden='true' />
+        <Typography sx={{ flex: 1, minWidth: 0, fontSize: 13, color: k === 'fail' ? 'var(--dash-error)' : 'var(--dash-ink)', wordBreak: 'break-word' }} component='div'>
+          {summary || text.length > 110 ? <details><summary>{summary ?? text.slice(0, 95) + '…'} · {w('details')}</summary>{text}</details> : text}
+        </Typography>
+        <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)', flexShrink: 0 }} title={new Date(a.timestamp).toLocaleString(en ? 'en-US' : 'ko-KR')}>{srAgo(a.timestamp, en)}</Typography>
+      </Box>
+    )
+  }
   return (
     <Card icon='ri-history-line' iconColor={GRAY} title={L.activity}
       right={list.length ? <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)' }}>{L.events(list.length)}</Typography> : null}>
       {!list.length ? (
         <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)', py: 2, textAlign: 'center' }}>{L.noActivity}</Typography>
       ) : (
-        <Box sx={{ maxHeight: 'var(--activity-height, 165px)', overflowY: 'auto' }}>
-          {list.map((a, i) => {
-            const { text, kind } = srActivityText(a.message, en)
-            const k = a.severity === 'error' && kind === 'info' ? 'fail' : kind
-            const st = KIND_STYLE[k]
-            return (
-              <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: 33, px: '14px', py: '4px', borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-                <i className={st.icon} style={{ fontSize: 17, color: st.color, marginTop: 1 }} aria-hidden='true' />
-                <Typography sx={{ flex: 1, minWidth: 0, fontSize: 13, color: k === 'fail' ? 'var(--dash-error)' : 'var(--dash-ink)', wordBreak: 'break-word' }}>{text}</Typography>
-                <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)', flexShrink: 0 }} title={new Date(a.timestamp).toLocaleString(en ? 'en-US' : 'ko-KR')}>{srAgo(a.timestamp, en)}</Typography>
-              </Box>
-            )
-          })}
+        <Box>
+          {list.slice(0, 4).map(render)}
+          {list.length > 4 && <details>
+            <summary>{w('details')} · {L.events(list.length)}</summary>
+            {list.slice(4).map(render)}
+          </details>}
         </Box>
       )}
     </Card>
@@ -271,7 +292,7 @@ export function MoaviSrFailedJobs({ jobs, vmNamesByConn, onSyncJob }: {
   const failed = (jobs || []).filter(j => j.status === 'error').slice(0, 5)
   if (!failed.length) return null
   return (
-    <Card icon='ri-error-warning-line' iconColor={RED} title={L.failed} sx={{ borderColor: alpha(RED, 0.5), bgcolor: alpha(RED, 0.03) }}
+    <Card icon='ri-error-warning-line' iconColor={RED} title={L.failed} sx={{ gridColumn: "1 / -1", borderColor: alpha(RED, 0.5), bgcolor: alpha(RED, 0.03) }}
       right={<Box component='span' sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#fff', bgcolor: RED, px: 0.9, borderRadius: 5 }}>{failed.length}</Box>}>
       {failed.map((j, i) => {
         const label = j.name || (j.tags?.length ? j.tags.map(tag => `#${tag}`).join(', ') : (j.vm_ids || []).slice(0, 2).map(id => vmNamesByConn?.[j.source_cluster]?.[id] || `VM ${id}`).join(', '))

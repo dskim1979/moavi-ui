@@ -965,6 +965,14 @@ if _sr_test.exists() and 'fireEvent.click(bodyRow())' not in _sr_test.read_text(
         ("\n    expect(screen.getByText('1 of 2 guests failed over')).toBeInTheDocument()\n", "\n    fireEvent.click(bodyRow())\n    expect(screen.getByText('1 of 2 guests failed over')).toBeInTheDocument()\n"),
     ]])
 
+
+_sr_test = FE / 'src/components/automation/site-recovery/DashboardTab.test.tsx'
+if _sr_test.exists() and 'drcards-view-cards' not in _sr_test.read_text(encoding="utf-8"):
+    patch(_sr_test, [(re.escape(a), lambda match, value=b: value, None) for a, b in [
+        ("import { afterEach, describe, expect, it, vi } from 'vitest'\nimport { cleanup } from '@testing-library/react'\n\n", "import { afterEach, describe, expect, it, vi } from 'vitest'\nimport { cleanup, fireEvent } from '@testing-library/react'\n\n"),
+        ("  renderWithProviders(<DashboardTab health={value} loading={false} jobs={jobs as ReplicationJob[]} connections={[]} onSyncJob={vi.fn()} />)\n  expect(screen.getAllByRole('img', { name: 'ZFS' }).length).toBeGreaterThanOrEqual(2)\n  expect(screen.getByText(/local-zfs · dr1/)).toBeInTheDocument()\n  if (mode === 'mixed') expect(screen.getAllByRole('img', { name: 'Ceph RBD' }).length).toBeGreaterThanOrEqual(2)\n", "  renderWithProviders(<DashboardTab health={value} loading={false} jobs={jobs as ReplicationJob[]} connections={[]} onSyncJob={vi.fn()} />)\n  fireEvent.click(screen.getByTestId('drcards-view-cards'))\n  expect(screen.getAllByRole('img', { name: 'ZFS' }).length).toBeGreaterThanOrEqual(2)\n  expect(screen.getAllByText(/local-zfs · dr1/)[0]).toBeInTheDocument()\n  if (mode === 'mixed') expect(screen.getAllByRole('img', { name: 'Ceph RBD' }).length).toBeGreaterThanOrEqual(2)\n"),
+    ]])
+
 # 사이트 복구 화면 문구 (기존 번역 파일의 다른 항목과 서식은 유지)
 _sr_labels = _json.loads((KIT / "i18n/site-recovery.json").read_text(encoding="utf-8"))
 for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):

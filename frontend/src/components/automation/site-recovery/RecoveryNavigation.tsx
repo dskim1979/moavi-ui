@@ -48,7 +48,7 @@ export default function RecoveryNavigation({ tab, select, available, hasPlans, s
     '& .MuiButton-root': { textTransform: 'none', borderRadius: '6px' },
     '& .MuiChip-root': { height: 'auto', minHeight: 24, maxWidth: '100%' },
     '& .MuiChip-label': { whiteSpace: 'normal' },
-    '& div:has(> div:first-child > i[aria-hidden=true]:first-child):has(> div:nth-child(2):last-child) > div:first-child:has(> i[class*=ri-])': {
+    '& div:first-child:has(> i.MuiBox-root[aria-hidden=true]:first-child):has(+ div:last-child)': {
       minHeight: 48
     }
   }}>

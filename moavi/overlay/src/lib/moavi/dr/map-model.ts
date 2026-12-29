@@ -106,7 +106,7 @@ export function vmwareMapModels(a: {
     const ms = a.map?.sites ?? {}
     const hosts = ms[src]?.hosts ?? s?.node_count ?? null
     const siteA: MapSite = {
-      name: s?.name ?? src, location: ms[src]?.location ?? null, product: xcp ? 'Citrix XenServer' : 'VMware vSphere', host: ms[src]?.host || null,
+      name: s?.name || '—', location: ms[src]?.location ?? null, product: xcp ? 'Citrix XenServer' : 'VMware vSphere', host: ms[src]?.host || null,
       engine: xcp ? (ko ? 'XAPI 내보내기' : 'XAPI export') : (ko ? 'CBT 읽기 · VDDK' : 'CBT reads · VDDK'),
       facts: xcp ? [hosts ? (ko ? `호스트 ${hosts}대` : `${hosts} hosts`) : 'Citrix XenServer', ko ? '스토리지 저장소' : 'Storage repositories']
         : [ko ? 'vCenter · ESXi' : 'vCenter · ESXi', hosts ? (ko ? `ESXi ${hosts}대` : `${hosts} ESXi hosts`) : null, ko ? 'VMFS 데이터스토어' : 'VMFS datastores', 'VMware Tools'].filter((x): x is string => !!x),
@@ -116,7 +116,7 @@ export function vmwareMapModels(a: {
       .map(x => ({ name: tgtName(x), usedPct: x.usedPct, engine: ENGINE_OF[x.type] ?? null }))))
     const nodes = [...new Set(inPair.map(r => r.targetNode))]
     const siteB: MapSite = {
-      name: t?.name ?? tgt, location: ms[tgt]?.location ?? null, product: 'Proxmox VE', host: ms[tgt]?.host || null,
+      name: t?.name || '—', location: ms[tgt]?.location ?? null, product: 'Proxmox VE', host: ms[tgt]?.host || null,
       engine: ko ? '받는 쪽 · 복구 지점' : 'receiver · recovery points',
       facts: [t?.node_count ? (ko ? `Proxmox VE ${t.node_count}노드` : `Proxmox VE · ${t.node_count} nodes`) : 'Proxmox VE', ko ? `대상 노드 ${nodes.join(', ')}` : `target ${nodes.join(', ')}`, ko ? '네트워크 매핑 · 게스트 에이전트' : 'network map · guest agent'],
       nodes: t?.node_count ?? null,
@@ -171,7 +171,7 @@ export function pveJobState(j: PveJobIn, now = Date.now()): MapState {
 export function jobLabel(j: PveJobIn): string {
   const vms = j.vm_names?.length ? j.vm_names : j.vm_ids.map(id => `VM ${id}`)
 
-  return j.name || [vms.slice(0, 2).join(', '), vms.length > 2 ? `+${vms.length - 2}` : ''].filter(Boolean).join(' ') || j.id
+  return j.name || [vms.slice(0, 2).join(', '), vms.length > 2 ? `+${vms.length - 2}` : ''].filter(Boolean).join(' ') || '—'
 }
 
 export function pveMapModels(a: {
@@ -220,7 +220,7 @@ export function pveMapModels(a: {
     const mk = (id: string): MapSite => {
       const s = site(id)
       return {
-        name: s?.name ?? id, location: a.locations?.[id] ?? null, product: 'Proxmox VE', host: a.hosts?.[id] ?? null,
+        name: s?.name || '—', location: a.locations?.[id] ?? null, product: 'Proxmox VE', host: a.hosts?.[id] ?? null,
         engine: jobs.some(j => j.source_cluster === id) && jobs.some(j => j.target_cluster === id) ? (ko ? '보내기 · 받기' : 'send · receive')
           : jobs.some(j => j.source_cluster === id) ? (ko ? `${engines(id)} 증분 보내기` : `${engines(id)} incremental send`) : (ko ? '받는 쪽 · 스냅샷' : 'receiver · snapshots'),
         facts: [s ? (ko ? `노드 ${s.node_count}개` : `${s.node_count} nodes`) : null, s ? (ko ? `VM ${s.vm_count}대` : `${s.vm_count} VMs`) : null, engines(id), ko ? '네트워크 매핑' : 'network map'].filter((x): x is string => !!x),

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, fireEvent } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 import type { ReplicationHealthStatus, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
@@ -140,8 +140,9 @@ it.each(['single', 'multiple', 'mixed'] as const)('renders engine glyphs and ZFS
   const value = health()
   value.sites.push({ ...value.sites[0], cluster_id: 'dr', name: 'DR', role: 'dr' })
   renderWithProviders(<DashboardTab health={value} loading={false} jobs={jobs as ReplicationJob[]} connections={[]} onSyncJob={vi.fn()} />)
+  fireEvent.click(screen.getByTestId('drcards-view-cards'))
   expect(screen.getAllByRole('img', { name: 'ZFS' }).length).toBeGreaterThanOrEqual(2)
-  expect(screen.getByText(/local-zfs · dr1/)).toBeInTheDocument()
+  expect(screen.getAllByText(/local-zfs · dr1/)[0]).toBeInTheDocument()
   if (mode === 'mixed') expect(screen.getAllByRole('img', { name: 'Ceph RBD' }).length).toBeGreaterThanOrEqual(2)
   else expect(screen.queryByRole('img', { name: 'Ceph RBD' })).not.toBeInTheDocument()
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode, Ref } from 'react'
+import type { ReactNode } from 'react'
 import { Box } from '@mui/material'
 
 import type { NetMetric } from './network/NetPanels'
@@ -30,38 +30,24 @@ export function ViewButtons({ children }: { children: ReactNode }) {
 const column = { display: 'flex', flexDirection: 'column', minWidth: 0, gap: dashboardGap }
 
 // 작은 화면에서는 목록 다음에 바로 선택한 그룹을 보여 준다.
-export function RecoveryOverview({ summary, table, charts, children, detailsRef }: {
-  summary: ReactNode; table: ReactNode; charts: ReactNode; children: ReactNode; detailsRef?: Ref<HTMLDivElement>
+export function RecoveryOverview({ summary, table, charts, children }: {
+  summary: ReactNode; table: ReactNode; charts: ReactNode; children: ReactNode
 }) {
   const style = useDashboardStyle()
   return (
     <Box data-testid='drcards' sx={{ ...style, ...column }}>
       {summary}
-      <Box sx={{
-        display: 'grid', alignItems: 'start', gap: dashboardGap,
-        gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: children ? 'minmax(0,1.58fr) minmax(454px,1fr)' : 'minmax(0,1fr)' },
-        // 빈 스냅샷을 억지로 늘리지 않고 활동 목록의 첫 세 항목 뒤부터 스크롤한다.
-        '&:has([data-empty-snapshots])': { '--activity-height': { lg: '99px' } },
-      }}>
-        <Box sx={{ ...column, display: { xs: 'contents', lg: 'flex' } }}>
-          <Box sx={groupListStyle}>{table}</Box>
-          <Box sx={{ order: 1, minWidth: 0 }}>{charts}</Box>
-        </Box>
-        {children && (
-          <Box ref={detailsRef} tabIndex={detailsRef ? -1 : undefined} sx={{
-            ...column, scrollMarginTop: 80,
-            // 선택 표시는 목록에서만 강조한다. 오른쪽에는 한 그룹만 나온다.
-            '--diagram-border': 'var(--dash-line)',
-          }}>
-            {children}
-          </Box>
-        )}
-      </Box>
+      <Box sx={groupListStyle}>{table}</Box>
+      {charts}
+      {children}
     </Box>
   )
 }
 
-export const chartStack = { ...column, '& > *': { minWidth: 0 } }
+export const chartStack = {
+  display: 'grid', alignItems: 'start', gap: dashboardGap, '& > *': { minWidth: 0 },
+  gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.55fr) minmax(0,1fr)' }
+}
 
 // 기존 목록의 검색·정렬·쪽 이동은 그대로 쓰고 이 화면 안에서만 크기와 색을 맞춘다.
 const groupListStyle = {

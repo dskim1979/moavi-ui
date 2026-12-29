@@ -11,21 +11,21 @@ import { NetPanel, NetSearch, NetSelect, useNetText } from '@/components/moavi/e
 //  맨 위는 보호 그룹 카드(MoaviDrCards — 요약 줄 · 작업마다 원본/DR 카드 · DR 세부 정보). 테스트 전환 · 계획 전환은 그 작업이 든 복구 계획 탭에서
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/automation/site-recovery/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import useSWR, { mutate as mutateGlobal } from 'swr'
 import { useLocale, useTranslations } from 'next-intl'
 
-import { Alert, Box, Button, Chip, Dialog, DialogContent, Pagination, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, IconButton, Dialog, DialogContent, Pagination, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 
 import { RecoveryMetrics, RecoveryOverview, ViewButtons, chartStack } from '@/components/moavi/enterprise/RecoveryOverview'
-import EngineGlyph from './EngineGlyph'
+import RecoveryFlow, { type DailyCount } from '@/components/moavi/enterprise/RecoveryFlow'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { useToast } from '@/contexts/ToastContext'
 
 import EmptyState from '@/components/EmptyState'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { srBytes, srDuration } from '@/components/moavi/enterprise/srDashboard'
-import { ClusterDiagram, ClusterDetails, cardEntries, cardSummary, latestSync, ageText, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
+import { RecentSnapshots, ClusterDiagram, ClusterDetails, cardEntries, cardSummary, latestSync, ageText, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
 import type { DrMapModel } from '@/components/moavi/enterprise/MoaviDrMap'
 import { pveMapModels, type PveStorageIn } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrFailedJobs, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
@@ -50,12 +50,15 @@ const EMERGENCY_TAB = 4
 const jsonFetch = (u: string) => fetch(u, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null)
 
 /** 맨 위 보호 그룹 카드 — 고른 작업의 스냅샷 · 대역폭은 고를 때만 불러옴 */
-function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts, details }: {
+function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts, details }: {
+  count: DailyCount
   kpis: ReplicationHealthStatus['kpis']
   models: DrMapModel[]; jobs: ReplicationJob[]; plans: RecoveryPlan[]; ko: boolean
   onOpenTab?: (tab: number) => void; onOpenJob: (id: string) => void; charts: ReactNode; details: ReactNode
 }) {
   const tr = useNetText()
+  const w = useTranslations('siteRecovery.workspace')
+  const [searching, setSearching] = useState(false)
   const [view, setView] = useState<DrCardsView>('list')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -112,7 +115,9 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
   const pages = Math.max(1, Math.ceil(matches.length / 7))
   const current = Math.min(page, pages)
   const shown = matches.slice((current - 1) * 7, current * 7)
-  const active = shown.find(e => e.key === selected) ?? shown[0]
+  const expanded = shown.find(e => e.key === selected)
+  const active = expanded ?? shown[0]
+  const toggle = (entry: DrCardEntry) => setSelected(expanded === entry ? null : entry.key)
   const jobId = active?.group.id ?? null
   const selectFilter = (value: string) => { setPage(1); setFilter(value) }
   const recent = () => {
@@ -128,7 +133,7 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
   const snapshots: DrCardSnap[] | null = snapRows === undefined ? null : (Array.isArray(snapRows) ? snapRows : [])
     .filter((r: any) => !r.warning && r.job_id === jobId && r.side !== 'source' && r.created_iso)
     .sort((a: any, b: any) => (b.created_ts ?? 0) - (a.created_ts ?? 0))
-    .map((r: any) => ({ at: r.created_iso, ok: true, text: `${ko ? '스냅샷 수신' : 'Snapshot received'} · ${r.cluster_name || r.cluster_id}${r.vmid ? ` · VM ${r.vmid}` : ''}` }))
+    .map((r: any) => ({ at: r.created_iso, ok: true, text: `${ko ? '스냅샷 수신' : 'Snapshot received'} · ${r.cluster_name || w('unknown')}${r.vmid ? ` · VM ${r.vmid}` : ''}` }))
   const snapshotFailed = !!snapError || (snapRows !== undefined && !Array.isArray(snapRows)) ||
     (!snapshots?.length && Array.isArray(snapRows) && snapRows.some(r =>
       r.warning && (r.job_id === jobId || (jobId && r.cluster_id === lookup.get(jobId)?.target_cluster))))
@@ -138,9 +143,9 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
   const actions = (e: DrCardEntry) => {
     const job = jobs.find(j => j.id === e.group.id)
     const plan = plans.find(p => (p.vms || []).some((v: any) => v.replication_job_id === e.group.id))
-    const viaPlan = (what: string) => plan && onOpenTab
-      ? { onClick: () => onOpenTab(PLANS_TAB), desc: ko ? `복구 계획 '${plan.name}' 에서 ${what}` : `${what} in recovery plan '${plan.name}'` }
-      : { desc: ko ? '이 작업이 든 복구 계획이 없습니다 (복구 계획 탭에서 만듦)' : 'No recovery plan holds this job (create one in Recovery plans)' }
+    const viaPlan = (what: string, tab = PLANS_TAB) => plan && onOpenTab
+      ? { onClick: () => onOpenTab(tab), desc: ko ? `복구 계획 '${plan.name}' 에서 ${what}` : `${what} in recovery plan '${plan.name}'` }
+      : { desc: ko ? '이 작업이 든 복구 계획이 없습니다 (복구에서 생성)' : 'No recovery plan holds this job (create one in Recovery plans)' }
     const sync = !job ? { desc: '—' }
       : job.status === 'paused' ? { onClick: () => onOpenJob(job.id), desc: ko ? '일시 중지됨 — 눌러서 재개' : 'Paused — open to resume' }
       : job.status === 'syncing' ? { desc: ko ? '지금 복제 중입니다' : 'Replicating now' }
@@ -148,11 +153,11 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
           note: syncNote?.id === job.id ? syncNote : null }
 
     // 계획이 DR 로 전환된 뒤에는 원래 사이트로 되돌리기(페일백) — 복구 계획 탭의 페일백. 그동안 복제 · 테스트는 하지 않음
-    //  계획 없이 VM 하나씩 전환한 작업(긴급 복구)은 긴급 복구 탭의 페일백
+    //  계획 없이 VM 하나씩 전환한 작업(긴급 복구)은 VM 하나만 바로 켜기의 페일백
     const st = plan?.status
     const planOver = st === 'failed_over' || st === 'partially_failed_over' || st === 'failing_back'
     if (onOpenTab && (planOver || job?.status === 'failed_over')) {
-      const where = plan && planOver ? (ko ? `복구 계획 '${plan.name}'` : `recovery plan '${plan.name}'`) : (ko ? '긴급 복구 탭' : 'the Emergency DR tab')
+      const where = plan && planOver ? (ko ? `복구 계획 '${plan.name}'` : `recovery plan '${plan.name}'`) : (ko ? 'VM 하나만 바로 켜기' : 'Start a single VM')
       const back = st === 'failing_back'
         ? { onClick: () => onOpenTab(PLANS_TAB), desc: ko ? `${where} 되돌리는 중 — 진행 보기` : `Failing back ${where} — view progress` }
         : { onClick: () => onOpenTab(plan && planOver ? PLANS_TAB : EMERGENCY_TAB), desc: ko ? `DR 에서 운영 중 — ${where}에서 원래 사이트로 되돌리기(페일백: DR 에서 바뀐 부분을 원래 사이트로 보낸 뒤 원래대로 복제)` : `Running at DR — fail back from ${where} (sends DR changes back, then replicates as before)` }
@@ -160,17 +165,27 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
       return { test: { desc: ko ? 'DR 에서 운영 중에는 테스트하지 않습니다' : 'Not while running at DR' }, planned: back, plannedTitle: ko ? '되돌리기 (페일백)' : 'Fail back', sync: { desc: ko ? 'DR 에서 운영 중에는 이 방향으로 복제하지 않습니다' : 'No replication in this direction while at DR' } }
     }
 
-    return { test: viaPlan(ko ? '테스트 전환' : 'test failover'), planned: viaPlan(ko ? '계획 전환' : 'planned failover'), sync }
+    return { test: viaPlan(ko ? '테스트 전환' : 'test failover', 5), planned: viaPlan(ko ? '계획 전환' : 'planned failover'), sync }
   }
 
   const fields = [
     ['name', tr('보호 그룹','Protection group')], ['vm','VM'], ['state',tr('상태','Status')],
-    ['node',tr('대상 노드','Target node')], ['rpo', tr('RPO 목표','Target RPO')], ['last',tr('최근 복제','Last sync')]
+    ['node',w('to')], ['rpo', tr('RPO 목표','Target RPO')], ['last',tr('최근 복제','Last sync')]
   ]
-  const diagram = (entry: DrCardEntry) => <ClusterDiagram key={entry.key} entry={entry} ko={ko} selected={active === entry}
-    onSelect={() => setSelected(entry.key)} onRunbook={() => onOpenJob(entry.group.id)} />
+  const detail = expanded && <ClusterDetails entry={expanded} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
+    bandwidthFailed={bandwidthFailed} snapshots={snapshots} bandwidth={bandwidth} details={details} />
+  const diagram = (entry: DrCardEntry) => <Fragment key={entry.key}>
+    <ClusterDiagram entry={entry} ko={ko} selected={expanded === entry}
+      onSelect={() => toggle(entry)} onRunbook={() => onOpenJob(entry.group.id)} />
+    {expanded === entry && detail}
+  </Fragment>
+  const job = jobId ? lookup.get(jobId) : undefined
   return (
-    <RecoveryOverview charts={charts} summary={
+    <RecoveryOverview charts={charts} summary={<>
+      {active && <RecoveryFlow entry={active} status={states[state(active)]} kpis={kpis} count={count}
+        target={job?.rpo_target} paused={job?.status === 'paused'} actions={actions(active)}
+        onRunbook={job ? () => onOpenJob(job.id) : undefined} />}
+      {searching &&
       <RecoveryMetrics items={[
         { testid: 'drcards-sum-total', label: tr('전체 보호 그룹','Protection groups'), value: summary.total, icon: 'shield-line',
           active: !filter, onClick: () => { setQuery(''); selectFilter('') } },
@@ -184,12 +199,18 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
           hint: kpis && tr('미보호 ', 'Unprotected ') + kpis.unprotected_vms, total: kpis && kpis.protected_vms + kpis.unprotected_vms },
         { label: tr('24시간 복제량','Replicated in 24 h'), value: kpis?.replicated_bytes != null ? srBytes(kpis.replicated_bytes) : '—',
           hint: kpis && tr('동시 실행 ', 'Running ') + kpis.concurrent_jobs, icon: 'pulse-line' }
-      ]} />
-    } table={
+      ]} />}
+    </>} table={
         <NetPanel title={tr('보호 그룹', 'Protection groups') + ' · ' + matches.length} icon='shield-line' action={<>
+          <IconButton aria-label={w('search')} aria-expanded={searching} onClick={() => setSearching(!searching)}>
+            <i className='ri-search-line' aria-hidden />
+          </IconButton>
+          {searching && <>
           <NetSearch label={tr('그룹, VM, 노드 검색','Group, VM or node')} value={query} onChange={v => { setQuery(v); setPage(1) }} />
           <NetSelect label={tr('작업 상태','Job status')} value={filter} onChange={selectFilter}
             options={[['',tr('상태 전체','All states')],['healthy',tr('정상 그룹','Healthy groups')],['need',tr('확인 필요','Needs attention')], ...Object.entries(states)]} />
+          <Button onClick={() => { setQuery(''); selectFilter('') }}>{tr('초기화','Reset')}</Button>
+          </>}
           <ViewButtons>{(['cards','list'] as const).map(mode => <Button key={mode} size='small' data-testid={'drcards-view-' + mode} aria-pressed={view === mode}
             variant={view === mode ? 'contained' : 'outlined'} onClick={() => setView(mode)}>
             {mode === 'cards' ? tr('구성도','Diagram') : tr('목록','List')}
@@ -199,7 +220,11 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
             : view === 'cards' ? <Stack spacing={1.5} sx={{p:1.5}}>{shown.map(diagram)}</Stack> :
             <Table size='small' aria-label={tr('보호 그룹','Protection groups')} sx={{
               '& .MuiTableCell-root': { px: { xs: 0.6, sm: 1.5 } },
-              '& .MuiButton-root': { minWidth: 0 }, '& td:last-child': { whiteSpace: 'nowrap' }
+              '& .MuiButton-root': { minWidth: 0 },
+              '@media (max-width: 760px)': {
+                '& > thead': { display: 'none' }, '& > tbody > tr': { display: 'flex', flexWrap: 'wrap', alignItems: 'center' },
+                '& > tbody > tr > td': { height: 'auto', whiteSpace: 'normal' }, '& td[colspan]': { width: '100%' }
+              }
             }}>
               <TableHead><TableRow>{fields.map(([key,label]) => <TableCell key={key} sortDirection={sort.key === key ? sort.desc ? 'desc' : 'asc' : false}>
                 <Button size='small' color='inherit' sx={{ minWidth: 0, p: 0 }} onClick={() => { setSort({ key, desc: sort.key === key && !sort.desc }); setPage(1) }}>
@@ -209,31 +234,32 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts,
               <TableBody>{shown.map(entry => {
                 const job = lookup.get(entry.group.id)
                 const when = latestSync(entry.group)
-                return <TableRow key={entry.key} selected={entry === active} hover sx={{ cursor: 'pointer' }} data-testid={'drcards-row-' + entry.group.id} onClick={() => setSelected(entry.key)}>
-                  <TableCell><Stack direction='row' alignItems='center' spacing={0.5}>
-                    {job?.storage_engine && <EngineGlyph engine={job.storage_engine} size={15} />}
-                    <Button size='small' sx={{ textTransform:'none', overflowWrap: 'anywhere' }} aria-pressed={entry === active} onClick={() => setSelected(entry.key)}>{entry.group.name}</Button>
-                  </Stack></TableCell>
+                const open = entry === expanded
+                return <Fragment key={entry.key}>
+                <TableRow selected={open} aria-expanded={open} hover sx={{ cursor: 'pointer' }}
+                  data-testid={'drcards-row-' + entry.group.id} onClick={() => toggle(entry)}
+                  tabIndex={0} onKeyDown={event => {
+                    if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
+                      event.preventDefault()
+                      toggle(entry)
+                    }
+                  }}>
+                  <TableCell>{entry.group.name}</TableCell>
                   <TableCell>{entry.group.vms.length}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap', color: healthy(entry) ? 'var(--dash-good)' : entry.state === 'bad' ? 'var(--dash-error)' : 'warning.main' }}>{healthy(entry) && <i aria-hidden className='ri-checkbox-circle-line' />} {states[state(entry)]}</TableCell>
-                  <TableCell><Stack direction='row' alignItems='center' spacing={0.5}>
-                    {job?.storage_engine && <EngineGlyph engine={job.storage_engine} size={15} />}
-                    <span>{job?.target_node || '—'}</span>
-                  </Stack></TableCell>
+                  <TableCell><Chip size='small' color={healthy(entry) ? 'success' : entry.state === 'bad' ? 'error' : 'warning'} label={states[state(entry)]} /></TableCell>
+                  <TableCell>{job?.target_node || entry.model[entry.source === 'a' ? 'b' : 'a'].name}</TableCell>
                   <TableCell sx={{ whiteSpace:'nowrap' }}>{job?.rpo_target ? srDuration(job.rpo_target,!ko) : '—'}</TableCell>
                   <TableCell sx={{ whiteSpace:'nowrap' }} title={when ?? undefined}>{ageText(when,ko) ?? '—'}</TableCell>
-                  <TableCell><Button size='small' variant='outlined' onClick={() => onOpenJob(entry.group.id)}>{tr('런북','Runbook')}</Button></TableCell>
+                  <TableCell><Button aria-expanded={open} size='small'>{w(open ? 'close' : 'details')}</Button></TableCell>
                 </TableRow>
+                {open && <TableRow><TableCell colSpan={7} sx={{ whiteSpace: 'normal !important' }}>{detail}</TableCell></TableRow>}
+                </Fragment>
               })}</TableBody>
             </Table>}
           {pages > 1 && <Pagination count={pages} page={current} onChange={(_,p)=>setPage(p)} sx={{p:1}}/>}
         </NetPanel>
     }>
-      {active && <>
-        {view === 'list' && diagram(active)}
-        <ClusterDetails entry={active} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
-          snapshotFailed={snapshotFailed} bandwidthFailed={bandwidthFailed} snapshots={snapshots} bandwidth={bandwidth} details={details} />
-      </>}
+      {active && <RecentSnapshots ko={ko} snaps={snapshots} snapshotFailed={snapshotFailed} />}
     </RecoveryOverview>
   )
 }
@@ -251,6 +277,7 @@ function JobActionsDialog({ job, ko, onClose }: { job: ReplicationJob; ko: boole
     : { sync: 'Sync now', resume: 'Resume', pause: 'Pause', last: 'Last sync', never: 'never', done: 'Requested',
         st: { synced: 'Synced', syncing: 'Syncing', pending: 'Pending', error: 'Error', paused: 'Paused', partial: 'Partial', no_match: 'No VM' } as Record<string, string>,
         hint: 'Resume restarts the schedule; Sync now sends the changes right away.' }
+  const w = useTranslations('siteRecovery.workspace')
   const paused = job.status === 'paused'
   const run = async (action: JobAction) => {
     setBusy(action)
@@ -264,20 +291,21 @@ function JobActionsDialog({ job, ko, onClose }: { job: ReplicationJob; ko: boole
   }
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth='xs' data-testid='sr-map-job-dialog'>
-      <AppDialogTitle icon={<i className='ri-loop-right-line' />} onClose={onClose}>{job.name || job.vm_names?.join(', ') || job.id}</AppDialogTitle>
+      <AppDialogTitle icon={<i className='ri-loop-right-line' />} onClose={onClose}>{job.name || job.vm_names?.join(', ') || w('unknown')}</AppDialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-          <Chip size='small' label={L.st[job.status] ?? job.status} color={job.status === 'error' ? 'error' : paused ? 'default' : job.status === 'synced' ? 'success' : 'primary'} variant={paused ? 'outlined' : 'filled'} />
+          <Chip size='small' label={job.status === 'failed_over' ? w('failedOver') : L.st[job.status] ?? job.status} color={job.status === 'error' ? 'error' : paused ? 'default' : job.status === 'synced' ? 'success' : 'primary'} variant={paused ? 'outlined' : 'filled'} />
           <Typography variant='body2' color='text.secondary'>{L.last} {job.last_sync ? new Date(job.last_sync).toLocaleString(ko ? 'ko-KR' : 'en-US') : L.never}</Typography>
         </Box>
         {job.error_message && <Alert severity='error' sx={{ mb: 1.5 }}>{job.error_message}</Alert>}
+        {job.status === 'failed_over' ? w('pausedSync') : <>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} disabled={!!busy || job.status === 'syncing'} onClick={() => void run('sync')} data-testid='sr-map-job-sync'>{L.sync}</Button>
           {paused
             ? <Button variant='outlined' size='small' startIcon={<i className='ri-play-circle-line' />} disabled={!!busy} onClick={() => void run('resume')} data-testid='sr-map-job-resume'>{L.resume}</Button>
             : <Button variant='outlined' size='small' startIcon={<i className='ri-pause-line' />} disabled={!!busy} onClick={() => void run('pause')} data-testid='sr-map-job-pause'>{L.pause}</Button>}
         </Box>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1.5 }}>{L.hint}</Typography>
+        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1.5 }}>{L.hint}</Typography></>}
       </DialogContent>
     </Dialog>
   )
@@ -287,7 +315,8 @@ const connFetcher = (u: string) => fetch(u).then(r => (r.ok ? r.json() : { data:
 
 export default function DashboardTab({ health, loading, jobs, connections, vmNamesByConn, onSyncJob, plans, onOpenTab }: DashboardTabProps) {
   const t = useTranslations()
-  const ko = useLocale() !== 'en'
+  const ko = useLocale() === 'ko'
+  const [count, setCount] = useState<DailyCount>()
   const [openJobId, setOpenJobId] = useState<string | null>(null)
   const openJob = openJobId ? (jobs || []).find(j => j.id === openJobId) ?? null : null
   // 구성도의 지역 이름 · 주소 — 연결 설정(위치)에서. 페이지가 이미 같은 주소로 받아 둔 것을 SWR 이 함께 씀
@@ -310,7 +339,7 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
       locations[c.id] = c.locationLabel ?? null
       try { if (c.baseUrl) hosts[c.id] = new URL(c.baseUrl).hostname } catch { /* 주소가 이상하면 비움 */ }
     }
-    const sites = health.sites.map(s => ({ ...s, name: s.name || connections?.find(c => c.id === s.cluster_id)?.name || s.cluster_id }))
+    const sites = health.sites.map(s => ({ ...s, name: s.name || connections?.find(c => c.id === s.cluster_id)?.name || "" }))
     return pveMapModels({ sites, jobs: (jobs || []) as any, locations, hosts, vmNamesByConn, latencyMs: health.latency_ms, ko, onOpenJob: setOpenJobId, storage })
   }, [health, jobs, connData, connections, vmNamesByConn, ko, storage])
 
@@ -352,8 +381,8 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
   const charts = (
     <Box sx={chartStack}>
       <MoaviSrFailedJobs jobs={jobs || []} vmNamesByConn={vmNamesByConn} onSyncJob={onSyncJob} />
-      <MoaviSrProtection kpis={kpis} summary={jobSummary} />
-      <MoaviSrBandwidth jobs={jobs || []} connections={connections} />
+      {!mapModels.length && <MoaviSrProtection kpis={kpis} summary={jobSummary} />}
+      <MoaviSrBandwidth onDailyCount={setCount} jobs={jobs || []} connections={connections} />
       <MoaviSrActivity activity={health.recent_activity} />
     </Box>
   )
@@ -361,7 +390,7 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
   return (
     <Stack spacing={2} sx={{ flex: 1 }}>
       {mapModels.length ? (
-        <PveCards kpis={health.kpis} models={mapModels} jobs={jobs || []} plans={plans || []} ko={ko} onOpenTab={onOpenTab} onOpenJob={setOpenJobId} charts={charts}
+        <PveCards count={count} kpis={health.kpis} models={mapModels} jobs={jobs || []} plans={plans || []} ko={ko} onOpenTab={onOpenTab} onOpenJob={setOpenJobId} charts={charts}
           details={<MoaviDrKpiStrip kpis={kpis} jobs={jobs} />} />
       ) : (
         <><MoaviDrTopology sites={health.sites} connectivity={health.connectivity} latencyMs={health.latency_ms} jobs={jobs} connections={connections} kpis={kpis} />{charts}</>

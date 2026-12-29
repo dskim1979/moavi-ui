@@ -3,7 +3,7 @@
 // MOAVI 사이트 복구 현황 — 보호 그룹 카드 (두 탭 공통: Proxmox 클러스터 간 DR · VMware → Proxmox DR)
 //  위: 요약 줄(전체 보호 그룹 · 정상 · 지연 · 최근 복제) + 구성도 / 목록 보기
 //  구성도는 같은 서버 아이콘을 쓰고 장애 전환 시 화살표 방향과 상태 표시를 바꾼다.
-//  오른쪽: DR 세부 정보 — 작업 실행(테스트 전환 · 계획 전환 · 지금 동기화) / 상세 정보, 최근 스냅샷, 대역폭 로그
+//  행 상세: DR 세부 정보 — 작업 실행(테스트 전환 · 계획 전환 · 지금 동기화) / 상세 정보, 최근 스냅샷, 대역폭 로그
 //  그림에 쓰는 값은 모두 호출하는 쪽이 넘긴 모델(DrMapModel)과 자료에서 옴 — 이 파일은 데이터를 가져오지 않음. 자료가 없으면 빈 문구
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -302,7 +302,7 @@ function Pipe({ e, L, ko, pal }: { e: DrCardEntry; L: T; ko: boolean; pal: Pal }
           position: 'relative', height: 2, color: stroke, my: '11px',
           backgroundImage: 'repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 10px)',
           '@keyframes drFlow': { to: { backgroundPositionX: '20px' } },
-          '@media (prefers-reduced-motion: no-preference)': { animation: e.state === 'idle' ? 'none' : 'drFlow 1.1s linear infinite' },
+          '@media (prefers-reduced-motion: no-preference)': { animation: !good || reverse ? 'none' : 'drFlow 1.1s linear infinite' },
           transform: reverse ? 'rotate(180deg)' : undefined,
           '&::after': { content: '""', position: 'absolute', right: 0, top: -5, border: '6px solid transparent', borderLeft: '9px solid currentColor', borderRight: 0 },
           '@container (max-width: 400px)': { width: 32, mx: 'auto', my: '22px', transform: reverse ? 'rotate(-90deg)' : 'rotate(90deg)' },
@@ -392,7 +392,7 @@ function ListView({ entries, selected, onSelect, L, ko, pal }: { entries: DrCard
   )
 }
 
-// ── 오른쪽: DR 세부 정보 ────────────────────────────────────────
+// ── 행 상세: DR 세부 정보 ────────────────────────────────────────
 
 export interface DrCardAction {
   /** 누르면 하는 일 — 없으면 흐리게 */
@@ -439,12 +439,42 @@ export function bandwidthLog(samples: DrCardBw[]) {
 
 type ReadErrors = { snapshotFailed?: boolean; bandwidthFailed?: boolean }
 
-function DetailPanel({ e, tab, onTab, actions, snaps, bw, details, L, ko, pal, snapshotFailed, bandwidthFailed }: ReadErrors & {
-  e: DrCardEntry | null; tab: 'run' | 'detail'; onTab: (t: 'run' | 'detail') => void
+export function RecentSnapshots({ ko, snaps, snapshotFailed }: {
+  ko: boolean; snaps: DrCardSnap[] | null; snapshotFailed?: boolean
+}) {
+  const pal = usePal()
+  const L = text(ko)
+  const fmt = (iso: string) => new Date(iso).toLocaleString(ko ? 'ko-KR' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const t = useTranslations('dashboardDisplay')
+  return <Box component='details' sx={cardStyle}>
+    <Box component='summary' sx={{ ...headingStyle, minHeight: 48, cursor: 'pointer' }}>
+      <i className='ri-camera-line' aria-hidden />{L.snaps}
+      {snaps?.[0] && <small>{fmt(snaps[0].at)}</small>}
+      <i className='ri-arrow-down-s-line' aria-hidden style={{ marginLeft: 'auto' }} />
+    </Box>
+      <Box data-testid='drcards-snaps' sx={{ fontSize: 13 }}>
+        {snapshotFailed ? <Box role='status' sx={{ p: '14px', color: pal.muted }}>{t('snapshotError')}</Box>
+          : snaps == null ? <Box role='status' aria-busy sx={{ p: '14px' }}>{t('snapshotLoading')}</Box>
+          : !snaps.length ? <Box data-empty-snapshots role='status' sx={{ p: '12px 14px', color: pal.muted }}>{t('snapshotEmpty')}</Box>
+          : snaps.slice(0, 3).map((s, i) => (
+            <Box key={s.at + i} sx={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: 55, px: '14px', py: '6px',
+              borderTop: i ? '1px solid ' + pal.line : 0 }}>
+              <Box component='time' sx={{ color: pal.muted, flexShrink: 0 }}>{fmt(s.at)}</Box>
+              <Box sx={{ whiteSpace: 'nowrap', color: s.ok ? 'var(--dash-good)' : 'var(--dash-error)', fontWeight: 650 }}>
+                <i className={s.ok ? 'ri-checkbox-circle-line' : 'ri-error-warning-line'} aria-hidden /> {s.ok ? L.okBadge : L.failBadge}
+              </Box>
+              <span>{s.text}</span>
+            </Box>
+          ))}
+      </Box>
+  </Box>
+}
+
+function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, ko, pal, snapshotFailed, bandwidthFailed }: ReadErrors & {
+  embedded?: boolean; e: DrCardEntry | null; tab: 'run' | 'detail'; onTab: (t: 'run' | 'detail') => void
   actions: DrCardActions | null
   snaps: DrCardSnap[] | null; bw: DrCardBw[] | null; details?: ReactNode; L: T; ko: boolean; pal: Pal
 }) {
-  const fmt = (iso: string) => new Date(iso).toLocaleString(ko ? 'ko-KR' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const t = useTranslations('dashboardDisplay')
   const clock = useDashboardClock()
   const log = bandwidthLog(bw ?? [])
@@ -469,7 +499,7 @@ function DetailPanel({ e, tab, onTab, actions, snaps, bw, details, L, ko, pal, s
         <>
           <ActionCard icon={P.flask} color='#a78bfa' title={L.test} a={actions.test} tid='drcards-act-test' pal={pal} />
           <ActionCard icon={P.cal} color='#3ddc97' title={actions.plannedTitle ?? L.planned} a={actions.planned} tid='drcards-act-planned' pal={pal} />
-          <ActionCard icon={P.sync} color='#5aa2ff' title={L.sync} a={actions.sync} tid='drcards-act-sync' pal={pal} />
+          {!e.failedOver && <ActionCard icon={P.sync} color='#5aa2ff' title={L.sync} a={actions.sync} tid='drcards-act-sync' pal={pal} />}
 
           <Box data-testid='drcards-bw' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', px: '14px', minHeight: 45, fontSize: 13 }}>
             <b><i className='ri-pulse-line' aria-hidden /> {L.bw}</b>
@@ -501,24 +531,7 @@ function DetailPanel({ e, tab, onTab, actions, snaps, bw, details, L, ko, pal, s
         </Box>
       )}
     </Box>
-    {run && <Box sx={panel}>
-      <Box sx={headingStyle}><i className='ri-camera-line' aria-hidden />{L.snaps}</Box>
-      <Box data-testid='drcards-snaps' sx={{ fontSize: 13 }}>
-        {snapshotFailed ? <Box role='status' sx={{ p: '14px', color: pal.muted }}>{t('snapshotError')}</Box>
-          : snaps == null ? <Box role='status' aria-busy sx={{ p: '14px' }}>{t('snapshotLoading')}</Box>
-          : !snaps.length ? <Box data-empty-snapshots role='status' sx={{ p: '12px 14px', color: pal.muted }}>{t('snapshotEmpty')}</Box>
-          : snaps.slice(0, 3).map((s, i) => (
-            <Box key={s.at + i} sx={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: 55, px: '14px', py: '6px',
-              borderTop: i ? '1px solid ' + pal.line : 0 }}>
-              <Box component='time' sx={{ color: pal.muted, flexShrink: 0 }}>{fmt(s.at)}</Box>
-              <Box sx={{ whiteSpace: 'nowrap', color: s.ok ? 'var(--dash-good)' : 'var(--dash-error)', fontWeight: 650 }}>
-                <i className={s.ok ? 'ri-checkbox-circle-line' : 'ri-error-warning-line'} aria-hidden /> {s.ok ? L.okBadge : L.failBadge}
-              </Box>
-              <span>{s.text}</span>
-            </Box>
-          ))}
-      </Box>
-    </Box>}
+    {run && !embedded && <RecentSnapshots ko={ko} snaps={snaps} snapshotFailed={snapshotFailed} />}
     </Box>
   )
 }
@@ -556,7 +569,7 @@ export function ClusterDiagram({ entry, selected, ko, onSelect, onRunbook }: {
 export function ClusterDetails({ entry, ko, panelTab, onPanelTab, actions, snapshots, bandwidth, details, ...errors }: ReadErrors &
   Pick<MoaviDrCardsProps, 'ko' | 'panelTab' | 'onPanelTab' | 'actions' | 'snapshots' | 'bandwidth' | 'details'> & { entry: DrCardEntry }) {
   const pal = usePal()
-  return <DetailPanel {...errors} e={entry} tab={panelTab} onTab={onPanelTab} actions={actions(entry)} snaps={snapshots} bw={bandwidth} details={details} L={text(ko)} ko={ko} pal={pal} />
+  return <DetailPanel embedded {...errors} e={entry} tab={panelTab} onTab={onPanelTab} actions={actions(entry)} snaps={snapshots} bw={bandwidth} details={details} L={text(ko)} ko={ko} pal={pal} />
 }
 
 export default function MoaviDrCards({ models, ko, view, onView, selected, onSelect, panelTab, onPanelTab, actions, snapshots, bandwidth, details, onRunbook }: MoaviDrCardsProps) {

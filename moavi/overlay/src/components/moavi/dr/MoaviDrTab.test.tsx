@@ -64,8 +64,10 @@ describe('MoaviDrTab', () => {
   it('shows groups, test VMs and drills, and opens the drill report', async () => {
     stub()
     renderWithProviders(wrap())
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
     expect(await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)).toBeInTheDocument()
     expect(screen.getAllByText('ERP').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('dr-go-history'))
     fireEvent.click(screen.getAllByRole('button', { name: /보고서|Report/ })[0])
     const report = within(await screen.findByRole('dialog'))
     expect(await report.findByText(/1대 중 1대 통과|1 of 1 passed/)).toBeInTheDocument()
@@ -76,6 +78,7 @@ describe('MoaviDrTab', () => {
   it('creates a test VM for one replica with the chosen network', async () => {
     const posts = stub()
     renderWithProviders(wrap('plans'))
+    fireEvent.click(await screen.findByTestId('dr-plan-g1'))
     // 복구 계획 줄의 '테스트 VM' (작업 전체)
     fireEvent.click((await screen.findAllByRole('button', { name: /^(테스트 VM|Test VM)$/ }))[0])
     await screen.findByText(/작업 전체|whole job/)
@@ -101,6 +104,8 @@ describe('MoaviDrTab', () => {
   it('only applies retention after confirming it and keeps the selected test ID', async () => {
     const posts = stub()
     renderWithProviders(wrap('simulation'), { locale: 'ko' })
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
+    fireEvent.click(await screen.findByTestId('dr-test-row-t1'))
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: '연장 시간' }))
     fireEvent.click(await screen.findByRole('option', { name: '4시간 뒤' }))
     expect(posts).toEqual([])
@@ -114,6 +119,8 @@ describe('MoaviDrTab', () => {
     try {
       renderWithProviders(wrap('simulation'), { locale: 'ko' })
       expect(await screen.findByRole('button', { name: '테스트 VM 만들기' })).toBeDisabled()
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
+    fireEvent.click(await screen.findByTestId('dr-test-row-t1'))
       expect(screen.getByRole('button', { name: '운영으로 전환' })).toBeDisabled()
       expect(screen.getByRole('button', { name: '연장' })).toBeDisabled()
       expect(screen.getByTestId('dr-test-remove-t1')).toBeEnabled()
@@ -125,6 +132,7 @@ describe('MoaviDrTab', () => {
   it('searches jobs by node, filters by state and opens a matching row with the keyboard', async () => {
     stub()
     renderWithProviders(wrap('jobs'), { locale: 'ko' })
+    fireEvent.click(await screen.findByRole('button', { name: /검색 및 필터|Search and filters/ }))
     const query = within(await screen.findByTestId('dr-job-search')).getByRole('searchbox')
     const filter = within(screen.getByTestId('dr-job-filter')).getByRole('combobox')
     fireEvent.change(query, { target: { value: 'missing' } })
@@ -141,6 +149,8 @@ describe('MoaviDrTab', () => {
   it('removing a test VM asks in the product dialog and names the VM', async () => {
     const posts = stub()
     renderWithProviders(wrap())
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
+    fireEvent.click(await screen.findByTestId('dr-test-row-t1'))
     fireEvent.click(await screen.findByTestId('dr-test-remove-t1'))
     const ask = await screen.findByTestId('confirm-dialog')
     expect(ask).toHaveTextContent('Remove the test VM "erp-db-test-1204" (VMID 9201)?')
@@ -154,6 +164,8 @@ describe('MoaviDrTab', () => {
   it('asks for the VM id before promoting a test VM', async () => {
     const posts = stub()
     renderWithProviders(wrap())
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
+    fireEvent.click(await screen.findByTestId('dr-test-row-t1'))
     await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)
     fireEvent.click(screen.getByRole('button', { name: /운영으로 전환|Promote to production/ }))
     const go = await screen.findAllByRole('button', { name: /운영으로 전환|Promote to production/ })
@@ -205,10 +217,15 @@ describe('MoaviDrTab', () => {
     expect(await screen.findByTestId('drcards')).toBeInTheDocument()
     const board = screen.getByTestId('drcards')
     expect(getComputedStyle(board).getPropertyValue('--dash-ink')).toBe(theme.palette.text.primary)
+    expect(screen.getByTestId('recovery-flow')).toHaveTextContent('vcenter-01')
+    expect(screen.queryByTestId('drcards-panel')).toBeNull()
+    fireEvent.click(within(board).getByRole('button', { name: /검색 및 필터|Search and filters/ }))
+    fireEvent.click(screen.getByTestId('drcards-row-g1'))
     expect(screen.getByTestId('drcards-sum-total')).toHaveAttribute('aria-pressed', 'true')
     expect(board).toContainElement(document.getElementById('dr-overview-charts'))
     expect(board).toContainElement(screen.getByTestId('drcards-bw'))
     expect(screen.getByTestId('drcards-bw').querySelector('svg')).toBeNull()
+    fireEvent.click(screen.getByTestId('drcards-view-cards'))
     const src = screen.getAllByTestId(/^drcard-src-/)[0]
     expect(src.textContent).toContain('vcenter-01')
     expect(src.textContent).toContain('VMware vSphere')
@@ -250,6 +267,7 @@ describe('MoaviDrTab', () => {
   it('shows one part per tab, like the other protection tabs', async () => {
     stub()
     renderWithProviders(wrap('simulation'))
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
     expect(await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)).toBeInTheDocument()
     expect(screen.queryByTestId('dr-job-card-g1')).toBeNull()
     expect(screen.queryByTestId('dr-points')).toBeNull()
@@ -319,6 +337,7 @@ describe('MoaviDrTab', () => {
     const groups = data.groups
     data.groups = []
     renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-free-r1'))
     fireEvent.click(await screen.findByTestId('dr-end-r1'))
     fireEvent.click(await screen.findByLabelText(/예비본|standby copy/))
     fireEvent.click(screen.getByTestId('dr-end-confirm'))
@@ -331,6 +350,8 @@ describe('MoaviDrTab', () => {
     const drills = data.drills
     data.drills = [{ ...data.drills[0], id: 'd2', state: 'running', finishedAt: null }]
     renderWithProviders(wrap('simulation'))
+    fireEvent.click(await screen.findByTestId('dr-go-tests'))
+    fireEvent.click(await screen.findByTestId('dr-test-row-t1'))
     fireEvent.click(await screen.findByTestId('dr-test-off-t1'))
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'powerTest', id: 't1', op: 'shutdown' }))
     cleanup()
@@ -349,7 +370,8 @@ describe('MoaviDrTab', () => {
     expect(await screen.findByTestId('dr-drills-empty')).toHaveTextContent(/지금 훈련|Drill now/)
     const row = screen.getByTestId('dr-drill-group-g1')
     expect(row).toHaveTextContent(/마지막 일요일 03:00|last Sunday of each month at 03:00/)
-    fireEvent.click(within(row).getByTestId('dr-drill-now-g1'))
+    fireEvent.click(row)
+    fireEvent.click(screen.getByTestId('dr-drill-now-g1'))
     // 화면 확인 창 — 그룹 이름과 VM 수를 보여 주고, 확인해야 훈련을 보냄
     const ask = await screen.findByTestId('confirm-dialog')
     expect(ask).toHaveTextContent(/1 VM of group "ERP"/)
@@ -357,7 +379,7 @@ describe('MoaviDrTab', () => {
     expect(posts.some(p => p.action === 'drill')).toBe(false)
     fireEvent.click(within(ask).getByRole('button', { name: 'Drill now' }))
     await waitFor(() => expect(posts.some(p => p.action === 'drill' && p.groupId === 'g1')).toBe(true))
-    fireEvent.click(within(row).getByTestId('dr-drill-off-g1'))
+    fireEvent.click(screen.getByTestId('dr-drill-off-g1'))
     await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({ id: 'g1', name: 'ERP', members: [{ jobId: 'r1' }], drill: { enabled: false } }))
     data.drills = keep.drills; data.groups = [keep.g]
   })
@@ -401,7 +423,9 @@ describe('MoaviDrTab', () => {
     expect(screen.getByText(/다른 복제 작업 'WEB'|in job 'WEB'/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /취소|Cancel/ }))
     // 작업에 안 든 mail-01 → WEB 에 넣기 (WEB 의 정책 그대로)
+    fireEvent.click(await screen.findByTestId('dr-free-r4'))
     expect(screen.queryByTestId('dr-join-r4')).toBeNull()
+    fireEvent.click(await screen.findByTestId('dr-free-r3'))
     fireEvent.click(await screen.findByTestId('dr-join-r3'))
     fireEvent.click(await screen.findByTestId('dr-join-to-g2'))
     await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({ id: 'g2', name: 'WEB', members: [{ jobId: 'r2' }, { jobId: 'r3' }] }))
@@ -540,12 +564,14 @@ describe('MoaviDrTab', () => {
     stub()
     const keep = data.replicas
     data.replicas = [{ ...replica, points: [{ id: 'p1', at: ago(60), quiesced: true }, { id: 'p2', at: ago(120), quiesced: false }] }] as any
-    renderWithProviders(wrap('points'))
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
     expect(await screen.findByTestId('dr-points-r1')).toHaveTextContent(/ERP/)
     cleanup()
     // 장애 전환된 VM 도 지점을 보여 줌 (예전엔 빠졌음) — 테스트 VM 대신 다시 보호 안내
     data.replicas = [{ ...replica, active: false, failover: { at: ago(600) }, points: [{ id: 'p1', at: ago(900), quiesced: false }] }] as any
-    renderWithProviders(wrap('points'))
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
     expect(await screen.findByTestId('dr-points-r1')).toHaveTextContent(/다시 보호|Reprotect/)
     expect(screen.getByTestId('dr-points-fo-r1')).toHaveTextContent(/장애 전환됨|Failed over/)
     cleanup()
@@ -554,7 +580,10 @@ describe('MoaviDrTab', () => {
     cleanup()
     renderWithProviders(wrap('emergency'))
     // VMware 원본에는 손대지 않는다는 안내 · 복구는 기존 장애 전환 창
-    expect(await screen.findByTestId('dr-emergency')).toHaveTextContent(/원본 VM은 끄거나 바꾸지 않습니다|neither stopped nor changed/)
+    expect((await screen.findByTestId('dr-emergency')).ownerDocument.body).toHaveTextContent(/원본 VM은 끄거나 바꾸지 않습니다|neither stopped nor changed/)
+    cleanup()
+    renderWithProviders(wrap('plans'))
+    fireEvent.click(await screen.findByTestId('dr-plan-g1'))
     fireEvent.click(screen.getByTestId('dr-recover-g1'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     data.replicas = keep
@@ -616,6 +645,8 @@ describe('MoaviDrTab', () => {
     const fo = { ...replica, status: 'completed', active: false, currentStep: 'failover', failover: { at: ago(30), networkDown: true } }
     data.groups = [{ ...data.groups[0], members: [{ jobId: 'r1', delaySec: 0, identity: null, replica: fo }] }] as any
     renderWithProviders(wrap('emergency'))
+    fireEvent.click(await screen.findByTestId('dr-emergency-g1'))
+    expect(screen.queryByTestId('dr-recover-vm-r1')).toBeNull()
     fireEvent.click(await screen.findByTestId('dr-reprotect-g1'))
     const dlg = await screen.findByRole('dialog')
     expect(dlg).toHaveTextContent(/DR에서 바뀐 데이터는 모두 사라집니다|data changed at DR since the failover is lost/)
@@ -629,7 +660,8 @@ describe('MoaviDrTab', () => {
 
   it('a job not failed over has no "Protect again"', async () => {
     stub()
-    renderWithProviders(wrap('emergency'))
+    renderWithProviders(wrap('plans'))
+    fireEvent.click(await screen.findByTestId('dr-plan-g1'))
     expect(await screen.findByTestId('dr-recover-g1')).toBeInTheDocument()
     expect(screen.queryByTestId('dr-reprotect-g1')).toBeNull()
   })
@@ -647,6 +679,9 @@ describe('MoaviDrTab', () => {
       summary: { synced: 0, syncing: 0, pending: 0, error: 0, paused: 0, no_match: 0, partial: 0 }, activity: [],
     }
     renderWithProviders(wrap())
+    fireEvent.click(await screen.findByTestId('drcards-row-g1'))
+    expect(screen.queryByTestId('flow-sync')).toBeNull()
+    expect(screen.queryByTestId('drcards-act-sync')).toBeNull()
     const planned = await screen.findByTestId('drcards-act-planned')
     expect(planned).toHaveTextContent(/다시 보호 \(VMware 기준\)|Protect again \(from VMware\)/)
     fireEvent.click(planned)
