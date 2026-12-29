@@ -487,8 +487,8 @@ function TestDialog({ target, onClose, onDone, L }: { target: { replica?: Replic
   }
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle>{g ? L.tGroupTitle(g.name) : L.tTitle(target.replica!.name)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{g ? L.tGroupTitle(g.name) : L.tTitle(target.replica!.name)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Typography variant='body2' color='text.secondary'>{L.tLead}</Typography>
         {optionsError && <Alert severity='error'>{L.optionsError}</Alert>}
         {!o && optionsError ? null : !o ? <CircularProgress size={22} /> : (
@@ -497,7 +497,7 @@ function TestDialog({ target, onClose, onDone, L }: { target: { replica?: Replic
               points={g ? groupPoints(g) : target.replica?.points ?? []} />
             {!g && !point && (
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField select size='small' label={L.copyTo} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 260 }}>
+                <TextField select size='small' label={L.copyTo} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 'min(260px, 100%)', maxWidth: '100%' }}>
                   <MenuItem value=''>{L.sameStorage} ({rs.map(s => s.id).join(', ')})</MenuItem>
                   {o.storages.map(s => <MenuItem key={s.id} value={s.id}>{s.id} · {s.type}{s.shared ? ` · ${L.shared}` : ''}{s.volumeChain ? ` · ${L.vchain}` : ''} · {gib(s.availBytes)}</MenuItem>)}
                 </TextField>
@@ -522,7 +522,7 @@ function TestDialog({ target, onClose, onDone, L }: { target: { replica?: Replic
           </>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
         <Button variant='contained' disabled={busy || !o} onClick={submit}>{L.create}</Button>
       </DialogActions>
@@ -560,8 +560,8 @@ function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolea
   }
   return (
     <Dialog open onClose={close} maxWidth='sm' fullWidth>
-      <DialogTitle>{L.addVmTitle}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.addVmTitle}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Typography variant='body2' color='text.secondary'>{L.addVmLead}</Typography>
         {isLoading ? <CircularProgress size={22} /> : error ? <Alert severity='error'>{L.sourceError}</Alert> : sources.length === 0 ? <Alert severity='info'>{L.noSources}</Alert> : (
           <>
@@ -596,7 +596,7 @@ function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolea
           </>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={close}>{L.cancel}</Button>
         <Button variant='contained' disabled={!picked.size} onClick={() => setStep('replica')} data-testid='dr-src-next'>{picked.size ? L.nextN(picked.size) : L.next}</Button>
       </DialogActions>
@@ -721,8 +721,8 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle sx={{ pb: 1 }}>{L.gTitle(!!group)}</DialogTitle>
-      <Box sx={{ px: 3, pt: 1, pb: 1.5, overflow: 'visible' }}>
-        <Stepper activeStep={step} alternativeLabel nonLinear>
+      <Box sx={{ px: 3, py: 1.5, overflowX: 'auto', flexShrink: 0 }}>
+        <Stepper activeStep={step} alternativeLabel nonLinear sx={{ minWidth: 630 }}>
           {steps.map((t, i) => (
             <Step key={t} completed={i < step}>
               <StepButton onClick={() => (i <= step || (name.trim() && members.length)) && setStep(i)} data-testid={`dr-wz-step-${i}`}><Typography variant='caption'>{t}</Typography></StepButton>
@@ -730,10 +730,10 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
           ))}
         </Stepper>
       </Box>
-      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 380 }}>
+      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, flexBasis: 380, overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Typography variant='body2' color='text.secondary'>{W.lead[step]}</Typography>
         {pfError && step > 0 && <Alert severity='error'>{locale === 'en' ? 'Could not load VM checks. Run the check again in step 6.' : 'VM 점검 정보를 불러오지 못했습니다. 6단계에서 다시 점검하세요.'}</Alert>}
-        {optionsError && step === 4 && <Alert severity='error'>{L.optionsError}</Alert>}
+        {optionsError && (step === 1 || step === 4) && <Alert severity='error'>{L.optionsError}</Alert>}
         {step === 0 && (
           <>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -754,8 +754,8 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
               <Typography sx={{ flex: 1, fontWeight: 500 }}>{nameOf(m.jobId)}</Typography>
               {i < members.length - 1 && <TextField size='small' type='number' label={L.gDelay} value={m.delaySec} onChange={e => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, delaySec: Number(e.target.value) || 0 } : x))} sx={{ width: 150 }} />}
               <Button size='small' onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>{L.memberId}{m.identity ? ' ✓' : ''}</Button>
-              <IconButton size='small' disabled={i === 0} onClick={() => move(i, -1)}><i className='ri-arrow-up-line' /></IconButton>
-              <IconButton size='small' disabled={i === members.length - 1} onClick={() => move(i, 1)}><i className='ri-arrow-down-line' /></IconButton>
+              <IconButton size='small' aria-label={locale === 'en' ? 'Move up' : '위로 이동'} disabled={i === 0} onClick={() => move(i, -1)}><i className='ri-arrow-up-line' /></IconButton>
+              <IconButton size='small' aria-label={locale === 'en' ? 'Move down' : '아래로 이동'} disabled={i === members.length - 1} onClick={() => move(i, 1)}><i className='ri-arrow-down-line' /></IconButton>
               <Tooltip title={L.remove}><IconButton size='small' aria-label={L.remove} onClick={() => setMembers(ms => ms.filter(x => x.jobId !== m.jobId))}><i className='ri-close-line' /></IconButton></Tooltip>
             </Box>
             {openId === m.jobId && <Box sx={{ mt: 1 }}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, identity: v } : x))} L={L} /></Box>}
@@ -804,7 +804,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
                       <TableCell>{nameOf(m.jobId)}</TableCell>
                       <TableCell>{r?.targetNode ?? p?.targetNode ?? '—'}</TableCell>
                       <TableCell>{p?.storages?.map(x => `${x.id} · ${x.type} · ${gib(x.availBytes)}`).join(', ') || r?.targetStorage || '—'}</TableCell>
-                      <TableCell>{!p ? '…' : <Chip size='small' variant='outlined' color={p.pointsSupported ? 'success' : 'default'} label={p.pointsSupported ? W.yes : W.onlyLast} />}</TableCell>
+                      <TableCell>{!p ? (pfLoading ? '…' : '—') : <Chip size='small' variant='outlined' color={p.pointsSupported ? 'success' : 'default'} label={p.pointsSupported ? W.yes : W.onlyLast} />}</TableCell>
                     </TableRow>
                   )
                 })}
@@ -1019,7 +1019,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
           </Table>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
         <Box sx={{ flex: 1 }} />
         {step > 0 && <Button onClick={() => setStep(s => s - 1)}>{W.back}</Button>}
@@ -1057,8 +1057,8 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
   const toggle = (id: string) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   return (
     <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle>{L.fTitle(group.name)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.fTitle(group.name)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Alert severity='warning'>{L.fLead}</Alert>
         <Box>
           <Typography variant='caption' color='text.secondary'>{ko ? `복구할 VM — 고른 VM 만 정한 순서대로 켭니다 (${sel.size}/${all})` : `VMs to recover — only the picked ones, in their order (${sel.size}/${all})`}</Typography>
@@ -1077,7 +1077,7 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
         {group.members.some(m => m.identity) && <FormControlLabel control={<Checkbox checked={useId} onChange={e => setUseId(e.target.checked)} />} label={ko ? `정해 둔 복구 사이트 IP · 호스트 이름으로 켜기 (${group.members.filter(m => m.identity).length}대)` : `Start with the recovery site IP and host name set (${group.members.filter(m => m.identity).length} VMs)`} />}
         <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} />
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
         <Button color='error' variant='contained' disabled={busy || confirm !== group.name || !sel.size} data-testid='dr-failover-run' startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined} onClick={async () => {
           setBusy(true)
@@ -1102,8 +1102,8 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
   const vms = group.members.filter(m => canReprotect(m.replica))
   return (
     <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle>{ko ? `VMware 기준으로 다시 보호 — ${group.name}` : `Protect again from VMware — ${group.name}`}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{ko ? `VMware 기준으로 다시 보호 — ${group.name}` : `Protect again from VMware — ${group.name}`}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Alert severity='error'>{ko
           ? '아래 Proxmox VM을 종료하고 디스크와 함께 삭제합니다. 장애 전환 뒤 DR에서 바뀐 데이터는 모두 사라집니다. VMware 원본에서 첫 복제가 완료될 때까지 보호되지 않습니다.'
           : 'The VMs started at DR (Proxmox) are stopped and removed with their disks. All data changed at DR since the failover is lost. The VMware VMs are then copied again from the start (not protected until the first copy ends).'}</Alert>
@@ -1117,7 +1117,7 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
         </Box>
         <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} inputProps={{ 'data-testid': 'dr-reprotect-confirm' }} />
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
         <Button color='error' variant='contained' disabled={busy || confirm !== group.name || !vms.length} data-testid='dr-reprotect-run' onClick={async () => {
           setBusy(true)
@@ -1147,13 +1147,13 @@ function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClos
   if (!test) return null
   return (
     <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle>{L.pTitle(test.vmName)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.pTitle(test.vmName)}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Typography variant='body2'>{L.pLead}</Typography>
         <Alert severity='warning'>{L.pWarn}</Alert>
         {optionsError && <Alert severity='error'>{L.optionsError}</Alert>}
         <TextField size='small' label={L.pName} value={name} onChange={e => setName(e.target.value)} />
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <TextField select={!!opt?.data?.bridges.length} size='small' label={L.pBridge} value={bridge} onChange={e => setBridge(e.target.value)} sx={{ minWidth: 140 }}>
             {(opt?.data?.bridges ?? []).map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
           </TextField>
@@ -1164,7 +1164,7 @@ function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClos
         <FormControlLabel control={<Checkbox checked={onboot} onChange={e => setOnboot(e.target.checked)} />} label={L.pOnboot} />
         <TextField size='small' label={L.pConfirm(test.vmid)} value={confirm} onChange={e => setConfirm(e.target.value)} />
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
         <Button color='warning' variant='contained' disabled={busy || confirm !== String(test.vmid)} data-testid='dr-promote-run' startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined} onClick={async () => {
           setBusy(true)
@@ -1193,8 +1193,8 @@ function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onC
   }
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle>{L.rTitle(d?.groupName ?? '')}</DialogTitle>
-      <DialogContent>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.rTitle(d?.groupName ?? '')}</DialogTitle>
+      <DialogContent sx={{ overflowWrap: 'anywhere' }}>
         {(error || (!isLoading && !d)) && <Alert severity='error'>{ko ? '훈련 보고서를 불러오지 못했습니다. 잠시 후 다시 확인하세요.' : 'Could not load the drill report. Check again shortly.'}</Alert>}
         {!d ? (isLoading && <CircularProgress size={22} />) : (
           <Box id='moavi-dr-report'>
@@ -1221,7 +1221,7 @@ function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onC
           </Box>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={printIt} disabled={!d} startIcon={<i className='ri-printer-line' />}>{L.print}</Button>
         <Button onClick={onClose}>{L.close}</Button>
       </DialogActions>
@@ -1234,8 +1234,8 @@ function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose:
   if (!testId) return null
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle>{L.log} — {data?.data?.vmName ?? ''}</DialogTitle>
-      <DialogContent>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.log} — {data?.data?.vmName ?? ''}</DialogTitle>
+      <DialogContent sx={{ overflowWrap: 'anywhere' }}>
         {error ? <Alert severity='error'>{ko ? '테스트 VM 기록을 불러오지 못했습니다. 잠시 후 다시 확인하세요.' : 'Could not load test VM logs. Check again shortly.'}</Alert>
           : isLoading ? <CircularProgress size={22} />
           : !data?.data?.log?.length && <Typography variant='body2'>{ko ? '아직 테스트 VM 기록이 없습니다.' : 'No test VM logs yet.'}</Typography>}
@@ -1245,7 +1245,7 @@ function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose:
           </Typography>
         ))}
       </DialogContent>
-      <DialogActions><Button onClick={onClose}>{L.close}</Button></DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}><Button onClick={onClose}>{L.close}</Button></DialogActions>
     </Dialog>
   )
 }
@@ -1329,7 +1329,8 @@ function JobCard({ g, J, ko, onOpen, onEdit, disabled }: { g: Group; J: JL; ko: 
         transition: 'border-color .15s, background-color .15s', '&:hover': { borderColor: alpha(tone, 0.6), borderLeftColor: tone, bgcolor: 'action.hover' } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
         <ProductLogo product={engine} size={16} color='#78B829' dark={false} />
-        <Typography variant='body2' sx={{ flex: 1, minWidth: 0, fontWeight: 700, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Typography>
+        <Typography component='button' type='button' variant='body2' onClick={e => { e.stopPropagation(); onOpen() }} title={g.name}
+          sx={{ flex: 1, minWidth: 0, textAlign: 'start', border: 0, p: 0, bgcolor: 'transparent', color: 'inherit', cursor: 'pointer', fontWeight: 700, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Typography>
         <Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={st === 'paused' ? 'outlined' : 'filled'} />
         <Tooltip title={J.edit} arrow>
           <span>
@@ -1413,11 +1414,11 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
       PaperProps={{ sx: { m: { xs: 0, sm: 4 }, width: { xs: '100%', sm: 'auto' }, maxWidth: { xs: '100%', sm: 1180 }, height: { xs: '100%', sm: 'auto' }, maxHeight: { sm: '90vh' }, borderRadius: { xs: 0, sm: 1 } } }}>
       <AppDialogTitle icon={<ProductLogo product={engine} size={24} color='#78B829' dark={false} />} onClose={onClose}>
         <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
-          <Box component='span' sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Box>
+          <Box component='span' title={g.name} sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Box>
           <Box component='span' sx={{ flexShrink: 0, color: 'text.secondary', fontWeight: 400 }}>- {engine === 'VMware' ? J.replication : J.replication.replace('VMware', engine)}</Box>
         </Box>
       </AppDialogTitle>
-      <Box sx={{ px: 2.5, pb: 2.5, pt: 0.5, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
+      <Box sx={{ px: 2.5, pb: 2.5, pt: 0.5, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
           <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} disabled={disabled || failedOver || !f.rs.length} data-testid='dr-job-sync'
             onClick={() => void each('syncNow', f.rs.filter(r => r.active))}>{J.syncNow}</Button>
@@ -1467,15 +1468,15 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
                 const s = !r ? 'error' : r.failover ? 'failed_over' : r.transfer ? 'syncing' : r.rpo.reason === 'error' ? 'error' : r.paused ? 'paused' : !r.hasCopy ? 'pending' : r.rpo.ok ? 'synced' : 'late'
                 const c = JOB_CHIP[s]
                 return (
-                  <Box key={m.jobId} data-testid={`dr-member-${m.jobId}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
+                  <Box key={m.jobId} data-testid={`dr-member-${m.jobId}`} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
                     <Tooltip title={`${J.st[s]}${r?.lastError ? `: ${r.lastError}` : ''}`} arrow>
                       <Box component='span' sx={{ position: 'relative', display: 'inline-flex', flexShrink: 0, lineHeight: 0, fontSize: '1.05rem', color: 'text.secondary' }}>
                         <i className='ri-computer-line' />
                         <Box component='span' sx={{ position: 'absolute', bottom: -1, right: -2, width: 7, height: 7, borderRadius: '50%', border: '1.5px solid', borderColor: 'background.paper', bgcolor: c === 'default' ? 'text.disabled' : `${c}.main` }} />
                       </Box>
                     </Tooltip>
-                    <Typography variant='body2' sx={{ fontWeight: 600, flexShrink: 0 }}>{`${i + 1}. ${r?.targetVmid ? `${r.targetVmid} · ` : ''}${r?.name ?? m.jobId}`}</Typography>
-                    <Box sx={{ flex: 1, minWidth: 0, px: 1 }}>
+                    <Typography variant='body2' sx={{ fontWeight: 600, overflowWrap: 'anywhere', maxWidth: '75%' }}>{`${i + 1}. ${r?.targetVmid ? `${r.targetVmid} · ` : ''}${r?.name ?? m.jobId}`}</Typography>
+                    <Box sx={{ flex: '1 1 160px', minWidth: 0, px: 1 }}>
                       {r ? <ReplicaTransfer r={r} ko={ko} compact /> : null}
                     </Box>
                     {!disabled && (
@@ -1492,7 +1493,7 @@ function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRem
           </Box>
 
           <Box sx={{ minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', mb: 1 }}>
               <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>{J.bw}</Typography>
               <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
                 {(['1h', '6h', '24h', '7d'] as const).map(w => <ToggleButton key={w} value={w}>{J.win[w]}</ToggleButton>)}
@@ -1673,7 +1674,6 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       <TableCell>{r ? `${r.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'} → ${r.targetNode}` : '—'}</TableCell>
       <TableCell>{r?.scheduleText ?? '—'}</TableCell>
       <TableCell><RpoChip r={r} L={L} />{r && <Box sx={{ mt: 0.5 }}><ReplicaTransfer r={r} ko={ko} compact /></Box>}</TableCell>
-      <TableCell />
       <TableCell>
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
           {r?.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}
@@ -1685,7 +1685,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0, overflowWrap: 'anywhere', '& .MuiTableCell-root': { whiteSpace: 'normal' } }}>
       {!d.licensed && <Alert severity='info'>{L.needLicense}</Alert>}
       {/* 보호 그룹 카드 → 보호 상태 · 복제 대역폭 → DR 훈련 → 최근 활동 */}
       {show('dashboard') && !dash && d.replicas.length > 0 && <Alert severity='info'>{ko ? '현황에 표시할 사이트 정보가 없습니다. 복제 작업에서 VM별 상태를 확인하세요.' : 'No site details available. Check individual VM status in Replication jobs.'}</Alert>}
@@ -1708,7 +1708,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           {/* DR 훈련 · 테스트 VM (VMware → Proxmox DR 에만 있는 칸) */}
           <Box>
             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, minHeight: 32 }}>
                 <i className='ri-flask-line' style={{ fontSize: 18, color: 'var(--mui-palette-success-main)' }} />
                 <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }}>{L.drillCard}</Typography>
               </Box>
@@ -1740,10 +1740,10 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         const free = ungrouped.filter(r => !ql || r.name.toLowerCase().includes(ql))
         return (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Box sx={{ display: 'flex', gap: 1, p: 1, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
-              <TextField size='small' fullWidth placeholder={J.search} value={q} onChange={e => setQ(e.target.value)} data-testid='dr-job-search'
+            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, p: 1, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
+              <TextField size='small' fullWidth inputProps={{ 'aria-label': J.search }} placeholder={J.search} value={q} onChange={e => setQ(e.target.value)} data-testid='dr-job-search'
                 InputProps={{ startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment> }} />
-              <Select size='small' value={stFilter} onChange={e => setStFilter(String(e.target.value))} sx={{ minWidth: 140 }} data-testid='dr-job-filter'>
+              <Select size='small' inputProps={{ 'aria-label': L.colState }} value={stFilter} onChange={e => setStFilter(String(e.target.value))} sx={{ minWidth: 140 }} data-testid='dr-job-filter'>
                 <MenuItem value='all'>{J.allStates}</MenuItem>
                 {['synced', 'syncing', 'late', 'error', 'paused', 'pending', 'failed_over'].map(x => <MenuItem key={x} value={x}>{J.st[x]}</MenuItem>)}
               </Select>
@@ -1770,7 +1770,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                   <Typography variant='caption' color='text.secondary'>{L.ungrouped}</Typography>
                   <Box sx={{ overflowX: 'auto' }}>
                     <Table size='small' sx={{ minWidth: 900 }}>
-                      <TableHead><TableRow>{[L.colGroup, L.colRoute, L.colSched, L.colLast, '', L.colAct].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
+                      <TableHead><TableRow>{[L.colGroup, L.colRoute, L.colSched, L.colLast, L.colAct].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
                       <TableBody>{free.map(r => replicaRow(r, r.id))}</TableBody>
                     </Table>
                   </Box>
@@ -1913,7 +1913,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       {/* 테스트 VM */}
       {show('simulation') && <Card variant='outlined'>
         <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
             <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{L.tests}</Typography>
             <Typography variant='body2' color='text.secondary'>{L.testsSub}</Typography>
           </Box>
@@ -2017,7 +2017,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
               <Typography variant='body2' color='text.secondary'>{L.noDrillsHow}</Typography>
             </Box>
           ) : (
-            <Table size='small'>
+            <Box sx={{ overflowX: 'auto' }}>
+            <Table size='small' sx={{ minWidth: 700 }}>
               <TableHead><TableRow>{[L.colWhen, L.colGroup, L.colTrig, L.colResult, ''].map((h, i) => <TableCell key={i}>{h}</TableCell>)}</TableRow></TableHead>
               <TableBody>
                 {d.drills.map(x => (
@@ -2037,6 +2038,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                 ))}
               </TableBody>
             </Table>
+            </Box>
           )}
         </CardContent>
       </Card>}
@@ -2055,13 +2057,13 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       </Menu>
       {endTarget && (
         <Dialog open onClose={() => setEndTarget(null)} maxWidth='xs' fullWidth>
-          <DialogTitle>{L.endTitle(endTarget.name)}</DialogTitle>
+          <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.endTitle(endTarget.name)}</DialogTitle>
           <DialogContent>
             <Typography variant='body2'>{L.endText}</Typography>
             <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={endRemove} onChange={e => setEndRemove(e.target.checked)} />} label={L.endRemove} />
             {endRemove && <Alert severity='error'>{ko ? 'Proxmox 예비본과 디스크를 삭제하면 되돌릴 수 없습니다.' : 'Deleting the Proxmox standby VM and its disks cannot be undone.'}</Alert>}
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             <Button onClick={() => setEndTarget(null)}>{L.cancel}</Button>
             <Button color='error' variant='contained' data-testid='dr-end-confirm' onClick={async () => { const t = endTarget; const rm = endRemove; setEndTarget(null); setEndRemove(false); await endReplica(t.id, rm) }}>{L.endProtect}</Button>
           </DialogActions>
@@ -2069,12 +2071,12 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       )}
       {removeMember && (
         <Dialog open onClose={() => setRemoveMember(null)} maxWidth='xs' fullWidth>
-          <DialogTitle>{L.removeMemberTitle(removeMember.name, removeMember.group.name)}</DialogTitle>
+          <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.removeMemberTitle(removeMember.name, removeMember.group.name)}</DialogTitle>
           <DialogContent>
             <Typography variant='body2'>{L.removeMemberText}</Typography>
             <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={alsoEnd} onChange={e => setAlsoEnd(e.target.checked)} />} label={L.alsoEnd} />
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             <Button onClick={() => setRemoveMember(null)}>{L.cancel}</Button>
             <Button color='error' variant='contained' data-testid='dr-member-remove-confirm' onClick={async () => {
               const { group: g, jobId } = removeMember
@@ -2091,9 +2093,9 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       )}
       {delGroup && (
         <Dialog open onClose={() => setDelGroup(null)} maxWidth='xs' fullWidth>
-          <DialogTitle>{L.delTitle(delGroup.name)}</DialogTitle>
+          <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.delTitle(delGroup.name)}</DialogTitle>
           <DialogContent><Typography variant='body2'>{L.delText}</Typography></DialogContent>
-          <DialogActions>
+          <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             <Button onClick={() => setDelGroup(null)}>{L.cancel}</Button>
             <Button color='error' variant='contained' data-testid='dr-group-del-confirm' onClick={async () => { const g = delGroup; setDelGroup(null); await act({ action: 'deleteGroup', id: g.id }) }}>{L.del}</Button>
           </DialogActions>
@@ -2102,7 +2104,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       <TestDialog target={testTarget} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
       {planPick && (
         <Dialog open onClose={() => setPlanPick(false)} maxWidth='xs' fullWidth data-testid='dr-plan-pick'>
-          <DialogTitle>{ko ? '복구 계획 만들기 — 복제 작업 고르기' : 'New recovery plan — pick a replication job'}</DialogTitle>
+          <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{ko ? '복구 계획 만들기 — 복제 작업 고르기' : 'New recovery plan — pick a replication job'}</DialogTitle>
           <DialogContent>
             <Typography variant='body2' color='text.secondary' sx={{ mb: 1.5 }}>
               {ko ? '복구 계획(켜는 순서 · 기다리는 시간 · 네트워크 · IP 바꾸기)은 복제 작업마다 하나입니다. 작업을 고르면 그 순서부터 정합니다.' : 'A recovery plan (boot order, delays, network, IP changes) belongs to a replication job. Pick the job to set its order.'}
@@ -2120,7 +2122,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
               </Box>
             )}
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             {d.groups.length === 0 && !disabled && <Button onClick={() => { setPlanPick(false); setGroupEdit({ open: true, group: null }) }}>{L.newGroup}</Button>}
             <Button onClick={() => setPlanPick(false)}>{L.close}</Button>
           </DialogActions>

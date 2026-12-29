@@ -222,7 +222,7 @@ describe('MoaviDrTab', () => {
   it('removes a VM from a group right on its row, keeping the rest of the group', async () => {
     const posts = stub()
     renderWithProviders(wrap('jobs'))
-    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
+    fireEvent.click(within(await screen.findByTestId('dr-job-card-g1')).getByRole('button', { name: 'ERP' }))
     fireEvent.click(await screen.findByTestId('dr-member-remove-r1'))
     fireEvent.click(await screen.findByTestId('dr-member-remove-confirm'))
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'saveGroup', id: 'g1', name: 'ERP', members: [], testKeepHours: 8 }))
