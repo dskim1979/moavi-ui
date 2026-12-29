@@ -178,17 +178,13 @@ export default function ResourcesPage() {
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.GREEN_METRICS} featureName={t('resources.greenMetricsFeature')}>
       <Box sx={{ p: 3 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2, '&:empty': { display: 'none' } }} flexWrap="wrap" useFlexGap spacing={1}>
-          <ClusterSelector connections={connections} value={selectedConnection} onChange={setSelectedConnection} />
-        </Stack>
-
         {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
         {loading && !kpis ? (
           <PageSkeleton />
         ) : (
         <>
-        {/* MOAVI: 탭 줄 오른쪽에 보고서 만들기 · 새로 고침 (위에 따로 두면 빈 줄이 생김) */}
+        {/* MOAVI: 탭 줄 오른쪽에 클러스터 선택 · 보고서 만들기 · 새로 고침 (위에 따로 두면 빈 줄이 생김) */}
         <Box id="cockpit-tabs" sx={{ display: 'flex', alignItems: 'center', gap: 1, borderBottom: 1, borderColor: 'divider', mb: 2, scrollMarginTop: 88 }}>
           <Tabs value={tab} onChange={(_e, next: PageTab) => openTab(next)} variant="scrollable" allowScrollButtonsMobile sx={{ flex: 1, minWidth: 0 }}>
             <Tab value="capacity" label={t('resources.cockpit.tabs.capacity')} icon={<i className="ri-scissors-cut-line" />} iconPosition="start" />
@@ -197,7 +193,8 @@ export default function ResourcesPage() {
             <Tab value="sustainability" label={t('resources.cockpit.tabs.sustainability')} icon={<i className="ri-leaf-line" />} iconPosition="start" />
             <Tab value="ai" label={t('resources.cockpit.tabs.ai')} icon={<i className="ri-sparkling-line" />} iconPosition="start" />
           </Tabs>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, pr: 0.5 }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, pr: 0.5, py: 0.75 }}>
+            <ClusterSelector connections={connections} value={selectedConnection} onChange={setSelectedConnection} />
             {/* MOAVI: a labelled button, the report is a document of its own */}
             <Button
               component="a"
