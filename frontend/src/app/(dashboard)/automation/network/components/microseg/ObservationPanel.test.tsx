@@ -775,7 +775,7 @@ describe('allow this flow only: an exception from an observed flow', () => {
     expect(screen.queryByRole('dialog', { name: /web → db/ })).toBeNull()
     expect(within(exceptionDialog).getByTestId('exception-sources-value').textContent).toContain('app-01')
     expect(within(exceptionDialog).getByTestId('exception-destinations-value').textContent).toContain('db-01')
-    expect(within(exceptionDialog).getByText('PostgreSQL')).toBeTruthy()
+    expect(within(exceptionDialog).getByTestId('exception-services-value').textContent).toBe('PostgreSQL')
 
     const before = listCalls().length
     fireEvent.click(within(exceptionDialog).getByRole('button', { name: 'Add' }))
@@ -828,7 +828,7 @@ describe('allow this flow only: an exception from an observed flow', () => {
     const exceptionDialog = await screen.findByRole('dialog', { name: 'New exception' })
     expect(within(exceptionDialog).getByTestId('exception-sources-value').textContent).toContain('app-01')
     expect(within(exceptionDialog).getByTestId('exception-destinations-value').textContent).toContain('db-01')
-    expect(within(exceptionDialog).getByText('PostgreSQL')).toBeTruthy()
+    expect(within(exceptionDialog).getByTestId('exception-services-value').textContent).toBe('PostgreSQL')
     fireEvent.click(within(exceptionDialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls('POST /exceptions')).toHaveLength(0)
