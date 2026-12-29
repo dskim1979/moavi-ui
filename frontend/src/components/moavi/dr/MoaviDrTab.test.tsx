@@ -66,7 +66,10 @@ describe('MoaviDrTab', () => {
     expect(await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)).toBeInTheDocument()
     expect(screen.getAllByText('ERP').length).toBeGreaterThan(0)
     fireEvent.click(screen.getAllByRole('button', { name: /보고서|Report/ })[0])
-    expect(await screen.findByText(/1대 중 1대 통과|1 of 1 passed/)).toBeInTheDocument()
+    const report = within(await screen.findByRole('dialog'))
+    expect(await report.findByText(/1대 중 1대 통과|1 of 1 passed/)).toBeInTheDocument()
+    expect(report.getByText(/VM별 부팅 시간|Boot time by VM/)).toBeInTheDocument()
+    expect(report.getByRole('table')).toHaveTextContent('erp-db')
   })
 
   it('creates a test VM for one replica with the chosen network', async () => {
@@ -77,6 +80,61 @@ describe('MoaviDrTab', () => {
     await screen.findByText(/작업 전체|whole job/)
     fireEvent.click(screen.getByRole('button', { name: /^(만들기|Create)$/ }))
     await waitFor(() => expect(posts[0]).toMatchObject({ action: 'groupTest', groupId: 'g1', network: { mode: 'down' }, keepHours: 8 }))
+  })
+
+  it('creates a single VM from a job in the Korean test list, using the existing replica defaults', async () => {
+    const posts = stub()
+    renderWithProviders(wrap('simulation'), { locale: 'ko' })
+    fireEvent.click(await screen.findByRole('button', { name: '테스트 VM 만들기' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /ERP · 작업 전체/ }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.mouseDown(dialog.getByRole('combobox', { name: '대상' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'erp-db' }))
+    expect(await dialog.findByText(/테스트 VM 만들기 — erp-db/)).toBeInTheDocument()
+    const submit = dialog.getByRole('button', { name: '만들기' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    await waitFor(() => expect(posts[0]).toMatchObject({ action: 'createTest', jobId: 'r1', network: { mode: 'down' }, keepHours: 8, start: true }))
+  })
+
+  it('only applies retention after confirming it and keeps the selected test ID', async () => {
+    const posts = stub()
+    renderWithProviders(wrap('simulation'), { locale: 'ko' })
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: '연장 시간' }))
+    fireEvent.click(await screen.findByRole('option', { name: '4시간 뒤' }))
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '연장' }))
+    await waitFor(() => expect(posts).toEqual([{ action: 'keepTest', id: 't1', keepHours: 4 }]))
+  })
+
+  it('preserves the license restrictions for creation, promotion and retention and keeps cleanup available', async () => {
+    stub()
+    data.licensed = false
+    try {
+      renderWithProviders(wrap('simulation'), { locale: 'ko' })
+      expect(await screen.findByRole('button', { name: '테스트 VM 만들기' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '운영으로 전환' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '연장' })).toBeDisabled()
+      expect(screen.getByTestId('dr-test-remove-t1')).toBeEnabled()
+    } finally {
+      data.licensed = true
+    }
+  })
+
+  it('searches jobs by node, filters by state and opens a matching row with the keyboard', async () => {
+    stub()
+    renderWithProviders(wrap('jobs'), { locale: 'ko' })
+    const query = within(await screen.findByTestId('dr-job-search')).getByRole('searchbox')
+    const filter = within(screen.getByTestId('dr-job-filter')).getByRole('combobox')
+    fireEvent.change(query, { target: { value: 'missing' } })
+    expect(screen.queryByTestId('dr-job-card-g1')).toBeNull()
+    fireEvent.change(query, { target: { value: 'pve-1' } })
+    expect(screen.getByTestId('dr-job-card-g1')).toHaveTextContent('ERP')
+    fireEvent.change(filter, { target: { value: 'error' } })
+    expect(screen.queryByTestId('dr-job-card-g1')).toBeNull()
+    fireEvent.change(filter, { target: { value: 'good' } })
+    fireEvent.keyDown(screen.getByTestId('dr-job-card-g1'), { key: 'Enter' })
+    expect(await screen.findByTestId('dr-job-dialog')).toHaveTextContent('ERP')
   })
 
   it('removing a test VM asks in the product dialog and names the VM', async () => {
@@ -374,6 +432,9 @@ describe('MoaviDrTab', () => {
     })
     renderWithProviders(wrap('jobs'))
     fireEvent.click(await screen.findByTestId('dr-job-edit-g1'))
+    fireEvent.click(await screen.findByTestId('dr-wz-step-1'))
+    expect(await screen.findByText('local-zfs')).toBeInTheDocument()
+    expect(screen.getByText('0.0 GiB')).toBeInTheDocument()
     // ③ 네트워크
     fireEvent.click(await screen.findByTestId('dr-wz-step-2'))
     const nm = await screen.findByTestId('dr-wz-netmap')
@@ -400,6 +461,8 @@ describe('MoaviDrTab', () => {
     expect(screen.getByText(/여유 공간이 적습니다|Low free space/)).toHaveTextContent('0.0 GiB')
     // ⑦ 요약 → 저장
     fireEvent.click(screen.getByTestId('dr-wz-step-6'))
+    expect(await screen.findByTestId('dr-wz-summary')).toHaveTextContent('10.20.30.11')
+    expect(screen.getByTestId('dr-wz-summary')).toHaveTextContent('pve-1')
     fireEvent.click(await screen.findByTestId('dr-wz-save'))
     await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({
       id: 'g1',
@@ -517,6 +580,13 @@ describe('MoaviDrTab', () => {
     expect(screen.getByTestId('dr-failover-vm-r2')).toBeChecked()
     expect(screen.getByTestId('dr-recovery-selection')).toHaveTextContent('erp-web')
     expect(screen.getByTestId('dr-recovery-selection')).not.toHaveTextContent('erp-db')
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: /전체 선택|Select all/ }))
+    expect(screen.getByTestId('dr-failover-vm-r1')).toBeChecked()
+    fireEvent.click(dialog.getByRole('button', { name: /전체 해제|Clear all/ }))
+    expect(screen.getByTestId('dr-failover-vm-r2')).not.toBeChecked()
+    expect(screen.getByTestId('dr-failover-run')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('dr-failover-vm-r2'))
     const network = screen.getByLabelText(/네트워크 연결을 끊고 시작|Start with the network disconnected/)
     expect(network).toBeChecked()
     fireEvent.click(network)
