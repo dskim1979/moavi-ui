@@ -63,7 +63,7 @@ describe('MoaviDrTab', () => {
   it('shows groups, test VMs and drills, and opens the drill report', async () => {
     stub()
     renderWithProviders(wrap())
-    expect(await screen.findByText(/erp-db-test-1204/)).toBeInTheDocument()
+    expect(await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)).toBeInTheDocument()
     expect(screen.getAllByText('ERP').length).toBeGreaterThan(0)
     fireEvent.click(screen.getAllByRole('button', { name: /보고서|Report/ })[0])
     expect(await screen.findByText(/1대 중 1대 통과|1 of 1 passed/)).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('MoaviDrTab', () => {
   it('asks for the VM id before promoting a test VM', async () => {
     const posts = stub()
     renderWithProviders(wrap())
-    await screen.findByText(/erp-db-test-1204/)
+    await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)
     fireEvent.click(screen.getByRole('button', { name: /운영으로 전환|Promote to production/ }))
     const go = await screen.findAllByRole('button', { name: /운영으로 전환|Promote to production/ })
     const confirmBtn = go[go.length - 1]
@@ -181,7 +181,7 @@ describe('MoaviDrTab', () => {
   it('shows one part per tab, like the other protection tabs', async () => {
     stub()
     renderWithProviders(wrap('simulation'))
-    expect(await screen.findByText(/erp-db-test-1204/)).toBeInTheDocument()
+    expect(await within(await screen.findByTestId('dr-test-row-t1')).findByText(/erp-db-test-1204/)).toBeInTheDocument()
     expect(screen.queryByTestId('dr-job-card-g1')).toBeNull()
     expect(screen.queryByTestId('dr-points')).toBeNull()
     cleanup()

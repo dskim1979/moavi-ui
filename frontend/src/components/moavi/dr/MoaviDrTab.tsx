@@ -2908,6 +2908,216 @@ function EmergencyBoard({
   )
 }
 
+function TestsBoard({
+  d,
+  ko,
+  L,
+  act,
+  askConfirm,
+  setLogOf,
+  setPromote
+}: {
+  d: Data
+  ko: boolean
+  L: L
+  act: (body: Record<string, unknown>) => Promise<void>
+  askConfirm: ReturnType<typeof useConfirm>['confirm']
+  setLogOf: (id: string) => void
+  setPromote: (t: Test) => void
+}) {
+  const tr = useNetText()
+  const [full, setFull] = useState(true)
+  const disabled = !d.licensed
+  const rows = d.tests.filter((t) => t.state !== 'removed')
+  const source = (t: Test) => d.replicas.find((r) => r.id === t.jobId)?.name ?? t.jobId
+  const expiry = (t: Test) => (t.state === 'promoted' ? '—' : t.expiresAt ? fmtTime(t.expiresAt, ko) : L.never)
+  const status = (t: Test) => (
+    <Chip
+      size='small'
+      variant='outlined'
+      color={t.state === 'ready' ? 'success' : t.state === 'failed' ? 'error' : 'info'}
+      label={L.state[t.state] ?? t.state}
+    />
+  )
+  const list = useRecoveryList(rows, {
+    title: L.tests,
+    icon: 'flask-line',
+    id: (t) => t.id,
+    rowTestId: (t) => 'dr-test-row-' + t.id,
+    search: (t) => [t.vmid, t.vmName, source(t), t.node, netLabel(t.network, L)].join(' '),
+    controls: (
+      <Button size='small' aria-expanded={full} onClick={() => setFull((v) => !v)}>
+        {full ? tr('간단히 보기', 'Collapse') : tr('모두 보기', 'View all')}
+      </Button>
+    ),
+    ...summarize(
+      rows,
+      { label: L.tests, value: rows.length, icon: 'flask-line', hint: tr('원본 VM ', 'Source VMs ') + new Set(rows.map((t) => t.jobId)).size },
+      [
+        ['on', L.phase.running, (t) => t.state === 'ready' && t.phase === 'running', 'play-line', 'success.main'],
+        ['build', L.state.creating, (t) => t.state === 'creating', 'refresh-line', 'primary.main'],
+        ['stop', L.phase.stopped, (t) => t.state === 'ready' && t.phase === 'stopped', 'pause-line', 'info.main'],
+        ['failed', L.state.failed, (t) => t.state === 'failed', 'alert-line', 'error.main'],
+        ['expiry', tr('자동 삭제 예정', 'Auto-delete scheduled'), (t) => !!t.expiresAt && t.state !== 'promoted', 'time-line', 'warning.main']
+      ]
+    ),
+    columns: [
+      { label: tr('번호', 'ID'), value: (t) => t.vmid ?? '—' },
+      {
+        label: L.colVm,
+        value: (t) => t.vmName,
+        view: (t) => (
+          <>
+            <b>{t.vmName}</b>
+            {t.kind === 'drill' && tr(' · 훈련', ' · Drill')}
+          </>
+        )
+      },
+      { label: tr('노드', 'Node'), value: (t) => t.node },
+      ...(full ? [{ label: L.colSrc, value: source }] : []),
+      {
+        label: L.colState,
+        value: (t) => t.phase ?? t.state,
+        view: (t) => (
+          <>
+            {status(t)} {t.phase && (L.phase[t.phase] ?? t.phase)}
+            {t.progress != null && <LinearProgress variant='determinate' value={t.progress} />}
+            {t.error && (
+              <Typography variant='caption' display='block' color='error'>
+                {t.error}
+              </Typography>
+            )}
+          </>
+        )
+      },
+      ...(full ? [{ label: L.colNet, value: (t: Test) => netLabel(t.network, L) }] : []),
+      { label: L.colExpire, value: (t) => t.expiresAt ?? '', view: expiry },
+      {
+        label: L.colAct,
+        view: (t) => (
+          <Button
+            size='small'
+            onClick={() => {
+              list.select(t)
+              setLogOf(t.id)
+            }}
+          >
+            {L.log} ›
+          </Button>
+        )
+      }
+    ]
+  })
+  const t = list.active
+  return (
+    <Box>
+      {list.summary}
+      <Typography sx={{ mb: 1, fontSize: 13 }} color='text.secondary'>
+        {L.testsSub} {tr('직접 만든 테스트 VM은 훈련 기록에 포함되지 않습니다.', 'Manually created test VMs are excluded from drill history.')}
+      </Typography>
+      <Box sx={netSplit}>
+        {list.table}
+        {t && (
+          <NetPanel
+            title={
+              <span>
+                {t.vmid} · <span>{t.vmName}</span>
+              </span>
+            }
+            icon='computer-line'
+            action={status(t)}
+          >
+            <Facts
+              items={[
+                [L.colSrc, source(t)],
+                [tr('대상 노드', 'Target node'), t.node],
+                [L.colNet, netLabel(t.network, L)],
+                [L.colExpire, expiry(t)]
+              ]}
+            />
+            <Box sx={{ ...netRow, p: 1.5 }}>
+              {' '}
+              {t.state === 'ready' && (
+                <>
+                  {t.phase === 'running' ? (
+                    <Button
+                      size='small'
+                      startIcon={<i className='ri-shut-down-line' />}
+                      onClick={() => act({ action: 'powerTest', id: t.id, op: 'shutdown' })}
+                      data-testid={`dr-test-off-${t.id}`}
+                    >
+                      {L.powerOff}
+                    </Button>
+                  ) : (
+                    <Button
+                      size='small'
+                      startIcon={<i className='ri-play-line' />}
+                      onClick={() => act({ action: 'powerTest', id: t.id, op: 'start' })}
+                      data-testid={`dr-test-on-${t.id}`}
+                    >
+                      {L.powerOn}
+                    </Button>
+                  )}
+                  <TextField
+                    select
+                    size='small'
+                    value=''
+                    label={L.extend}
+                    onChange={(e) => act({ action: 'keepTest', id: t.id, keepHours: Number(e.target.value) || null })}
+                    sx={{ width: 100 }}
+                    disabled={disabled}
+                  >
+                    {KEEP_CHOICES.map((h) => (
+                      <MenuItem key={h} value={h}>
+                        {h >= 24 ? L.days(h / 24) : L.hours(h)}
+                      </MenuItem>
+                    ))}
+                    <MenuItem value={0}>{L.keepForever}</MenuItem>
+                  </TextField>
+                </>
+              )}
+              {['ready', 'failed'].includes(t.state) && (
+                <Button
+                  size='small'
+                  color='error'
+                  onClick={async () => {
+                    if (await askConfirm({ message: L.confirmDel(t.vmName, t.vmid) })) void act({ action: 'removeTest', id: t.id })
+                  }}
+                  data-testid={`dr-test-remove-${t.id}`}
+                >
+                  {L.remove}
+                </Button>
+              )}
+            </Box>
+            <Box sx={netHead}>
+              {tr('작업 기록', 'Activity')}
+              <Button sx={{ ml: 'auto' }} size='small' onClick={() => setLogOf(t.id)}>
+                {tr('기록 보기', 'View log')} ›
+              </Button>
+            </Box>
+            {t.lastLog && (
+              <Box sx={{ p: 1.5, fontSize: 13 }}>
+                {fmtTime(t.lastLog.at, ko)} · {t.lastLog.msg}
+              </Box>
+            )}
+            {t.state === 'ready' && (
+              <Box sx={{ p: 1.5 }}>
+                <Alert severity='info' sx={{ mb: 1 }}>
+                  {tr('테스트 중에도 VMware 원본의 복제는 계속됩니다.', 'VMware replication continues during testing.')}
+                </Alert>
+                <Button size='small' variant='contained' disabled={disabled} onClick={() => setPromote(t)}>
+                  {L.promote}
+                </Button>
+              </Box>
+            )}
+          </NetPanel>
+        )}
+      </Box>
+      {!rows.length && <Alert severity='info'>{L.noTests}</Alert>}
+    </Box>
+  )
+}
+
 function replicaState(r: Replica | null) {
   return !r
     ? 'error'
@@ -3457,7 +3667,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const { confirm: askConfirm, confirmDialog } = useConfirm()
   const [historyDays, setHistoryDays] = useState('0')
   const [fullHistory, setFullHistory] = useState(false)
-  const [fullTests, setFullTests] = useState(false)
+
   const [jobOpen, setJobOpen] = useState<string | null>(null)
   // 현황 맨 위 보호 그룹 카드 — 구성도/목록 · 고른 카드 · 오른쪽 탭
   const [cardsView, setCardsView] = useState<DrCardsView>('list')
@@ -3510,7 +3720,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const taken = useMemo(() => new Set((d?.replicas ?? []).filter(r => r.active).map(r => `${r.sourceConnectionId}/${r.sourceVmId}`)), [d])
   const grouped = useMemo(() => new Set((d?.groups ?? []).flatMap(g => g.members.map(m => m.jobId))), [d])
   const ungrouped = (d?.replicas ?? []).filter(r => !grouped.has(r.id) && r.active)
-  const nameOfJob = (id: string) => d?.replicas.find(r => r.id === id)?.name ?? id
+
 
   if (isLoading) return <Box sx={{ p: 3 }}><CircularProgress size={24} /></Box>
   if (error || !d) return <Alert severity='error'>{ko ? '사이트 복구 정보를 불러오지 못했습니다. 잠시 후 새로고침하세요.' : 'Could not load site recovery data. Refresh the page shortly.'} {error?.message}</Alert>
@@ -3527,7 +3737,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     // 구성도의 그룹을 누르면 작업 창 (지금 동기화 · 재개 · 일시 중지 · 편집) — 멈추거나 오류 난 복제를 여기서 바로 다시 돌림
     onOpenGroup: id => { if (d.groups.some(x => x.id === id)) setJobOpen(id) },
   }) : []
-  const liveTests = d.tests.filter(t => t.state !== 'removed')
+
   const drillHistory = d.drills.filter(r => historyDays === '0' || Date.parse(r.startedAt) >= Date.now() - Number(historyDays) * 86400000)
   const compact = view === 'simulation'
   // 보호 그룹 카드 오른쪽 — 고른 그룹 VM 들의 최근 복제 실행 (스냅샷 · 대역폭). 묶이지 않은 VM 카드는 그 VM 들
@@ -3657,59 +3867,10 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         history={drillHistory} edit={group => setGroupEdit({ open: true, group })} />}
       {show('simulation') && <Box sx={{
         display: 'grid', gap: 1.5, alignItems: 'start',
-        gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: compact && !fullTests ? 'minmax(0, 0.94fr) minmax(0,1.3fr)' : 'minmax(0,1fr)' },
+        gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr)' },
         '& .MuiButton-root, & .MuiChip-root, & .MuiOutlinedInput-root': { borderRadius: '3px' }
       }}>
-        <NetPanel title={L.tests + ' · ' + liveTests.length} icon='computer-line' action={compact && !!liveTests.length &&
-          <Button size='small' aria-expanded={fullTests} onClick={() => setFullTests(v => !v)}>
-            {fullTests ? (ko ? '간단히 보기' : 'Collapse') : (ko ? '모두 보기' : 'View all')}
-          </Button>}>
-          <Typography variant='body2' color='text.secondary' sx={{ p: 1.5 }}>{L.testsSub}</Typography>
-          {compact && <Typography sx={{ px: 1.5, pb: 1, fontSize: 13 }}>{ko ? '직접 만든 테스트 VM은 훈련 기록에 포함되지 않습니다.' : 'Manually created test VMs are excluded from drill history.'}</Typography>}
-          {liveTests.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noTests}</Typography> : (
-            <Box sx={{ overflowX: 'auto' }}>
-            <Table size='small' sx={{ minWidth: compact && !fullTests ? 420 : 900 }}>
-              <TableHead><TableRow>{(compact && !fullTests ? [L.colVm, L.colState, L.colExpire, L.colAct] : [L.colVm, L.colSrc, L.colState, L.colNet, L.colExpire, L.colAct]).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-              <TableBody>
-                {liveTests.map(t => (
-                  <TableRow key={t.id}>
-                    <TableCell>{t.vmid ? `${t.vmid} · ` : ''}{t.vmName}<Typography variant='caption' display='block' color='text.secondary'>{t.node}{t.kind === 'drill' ? (ko ? ' · 훈련' : ' · Drill') : ''}</Typography></TableCell>
-                    {(!compact || fullTests) && <TableCell>{nameOfJob(t.jobId)}</TableCell>}
-                    <TableCell sx={{ minWidth: compact && !fullTests ? 92 : 180 }}>
-                      <Chip size='small' variant='outlined' color={t.state === 'ready' ? 'success' : t.state === 'failed' ? 'error' : t.state === 'promoted' ? 'primary' : 'info'} label={L.state[t.state] ?? t.state} />
-                      {t.phase && !['running', 'stopped'].includes(t.phase) && <Typography variant='caption' sx={{ ml: 1 }}>{L.phase[t.phase] ?? t.phase}</Typography>}
-                      {t.phase && ['running', 'stopped'].includes(t.phase) && <Typography variant='caption' sx={{ ml: 1 }} color='text.secondary'>{L.phase[t.phase]}</Typography>}
-                      {t.progress != null && <LinearProgress variant='determinate' value={t.progress} sx={{ mt: 0.5 }} />}
-                      {t.error && <Typography variant='caption' color='error' display='block'>{t.error}</Typography>}
-                    </TableCell>
-                    {(!compact || fullTests) && <TableCell>{netLabel(t.network, L)}</TableCell>}
-                    <TableCell>{t.state === 'promoted' ? '—' : t.expiresAt ? fmtTime(t.expiresAt, ko) : L.never}</TableCell>
-                    <TableCell>
-                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                        {t.state === 'ready' && (
-                          <>
-                            {t.phase === 'running'
-                              ? <Button size='small' startIcon={<i className='ri-shut-down-line' />} onClick={() => act({ action: 'powerTest', id: t.id, op: 'shutdown' })} data-testid={`dr-test-off-${t.id}`}>{L.powerOff}</Button>
-                              : <Button size='small' startIcon={<i className='ri-play-line' />} onClick={() => act({ action: 'powerTest', id: t.id, op: 'start' })} data-testid={`dr-test-on-${t.id}`}>{L.powerOn}</Button>}
-                            <TextField select size='small' value='' label={L.extend} onChange={e => act({ action: 'keepTest', id: t.id, keepHours: Number(e.target.value) || null })} sx={{ width: 100 }} disabled={disabled}>
-                              {KEEP_CHOICES.map(h => <MenuItem key={h} value={h}>{h >= 24 ? L.days(h / 24) : L.hours(h)}</MenuItem>)}
-                              <MenuItem value={0}>{L.keepForever}</MenuItem>
-                            </TextField>
-                            <Button size='small' color='warning' disabled={disabled} onClick={() => setPromote(t)}>{L.promote}</Button>
-                          </>
-                        )}
-                        {['ready', 'failed'].includes(t.state) && <Button size='small' color='error' onClick={async () => { if (await askConfirm({ message: L.confirmDel(t.vmName, t.vmid) })) void act({ action: 'removeTest', id: t.id }) }} data-testid={`dr-test-remove-${t.id}`}>{L.remove}</Button>}
-                        <Button size='small' onClick={() => setLogOf(t.id)}>{L.log}</Button>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            </Box>
-          )}
-
-        </NetPanel>
+        <TestsBoard d={d} ko={ko} L={L} act={act} askConfirm={askConfirm} setLogOf={setLogOf} setPromote={setPromote}/>
         <Box id='drill-history' tabIndex={-1} sx={{ minWidth: 0 }}>
           <NetPanel title={L.drills + ' · ' + drillHistory.length} icon='file-list-line' action={<>
             <NetSelect label={ko ? '훈련 기간' : 'Drill period'} value={historyDays}
