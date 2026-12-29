@@ -1,5 +1,7 @@
 'use client'
 
+import { NetMetrics, NetSearch, NetSelect, netCard, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 // MOAVI 흐름 한눈에 — 영역 사이 실제 통신을 관제 화면처럼
 //  영역은 격자로 놓은 타일(색 머리띠 · VM 줄), 선은 영역 사이 통로를 따라 꺾여 감, 점이 움직임
 //  허용(초록)은 끝까지 가고, 차단(파랑)은 목적지 영역 경계의 ✕ 에서 멈춤, 보호되지 않음(빨간 점선)은 끝까지 감
@@ -120,7 +122,11 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     return { ...built, links, external: links.some(l => l.from.kind === 'external' || l.to.kind === 'external'), outside: links.some(l => l.from.kind === 'outside' || l.to.kind === 'outside') }
   }, [built, only, filters, zoneOnly])
   const lay: GridLayout = useMemo(() => pulseGrid(model, l => linkLabel(L, l), new Set(model.expandable), compact), [model, L, compact])
-  const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix'>('flows')
+  const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix' | 'scan' | 'ungroup'>('flows')
+  const tr = useNetText()
+  const [query, setQuery] = useState('')
+  const [service, setService] = useState('')
+  const inspector = useRef<HTMLDivElement>(null)
   // 확대 · 축소 · 이동: 그림 크기는 그대로 두고 안쪽만 옮김. 휠은 마우스 자리를 중심으로, 끌면 옮김, 단추는 가운데 중심.
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement | null>(null)
@@ -189,7 +195,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>{L.cat[g.cat]}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
             {g.items.slice(0, each).map(t => (
-              <Box key={t} component='span' sx={{ px: 0.75, py: 0.1, borderRadius: 0.75, fontSize: 11.5, bgcolor: rowBg, color: 'text.primary', whiteSpace: 'nowrap' }}>{t}</Box>
+              <Box key={t} component='span' sx={{ px: 0.75, py: 0.1, borderRadius: '3px', fontSize: 11.5, bgcolor: rowBg, color: 'text.primary', whiteSpace: 'nowrap' }}>{t}</Box>
             ))}
             {g.items.length > each && <Box component='span' sx={{ px: 0.75, fontSize: 11.5, color: 'text.secondary' }}>{L.plus(g.items.length - each)}</Box>}
           </Box>
@@ -211,7 +217,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
 
   const sideBox = (r: { x0: number; y0: number; x1: number; y1: number }, text: string, kind: string) => (
     <g {...hoverProps(`end:${kind}`)} style={{ opacity: !focus || model.links.some(l => touches(l, focus) && (l.from.kind === kind || l.to.kind === kind)) ? 1 : 0.35, transition: 'opacity .15s' }} data-testid={`pulse-${kind}`}>
-      <rect x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={12} fill={tileBg} stroke={line} />
+      <rect x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={3} fill={tileBg} stroke={line} />
       <g transform={`translate(${(r.x0 + r.x1) / 2 - 8} ${r.y0 + 11})`} stroke={sub} strokeWidth={1.3} fill='none'>
         <circle cx={8} cy={8} r={7.5} />
         <path d='M0.5 8 H15.5 M8 0.5 C4 4 4 12 8 15.5 M8 0.5 C12 4 12 12 8 15.5' />
@@ -229,32 +235,36 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
   const cellOf = (a: string, b: string) => built.links.filter(l => l.from.zone === a && l.to.zone === b)
   const worst = (ls: PulseLink[]): PulseKind | null => (ls.some(l => l.kind === 'blocked') ? 'blocked' : ls.some(l => l.kind === 'unprotected') ? 'unprotected' : ls.length ? 'allowed' : null)
 
+  const guests = [...(input.members?.values() ?? [])].flat().concat(input.unzoned ?? [])
+  const byKey = new Map(guests.map(g => [g.key, g]))
+  const matches = (fields: unknown[]) => fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const rows = model.links.filter(l => (panel !== 'scan' || l.scan) && (!service || l.services.some(s => s.cat === service))
+    && matches([endText(l.from), endText(l.to), ...l.services.map(s => s.text), ...[...l.fromVms, ...l.toVms].map(k => [byKey.get(k)?.name, byKey.get(k)?.ips].join(' '))]))
+  const top = model.links.filter(l => l.hits != null).sort((a,b) => b.hits! - a.hits!).slice(0,5)
+  const choose = (id: string) => {
+    pick(id)
+    inspector.current?.scrollIntoView?.({ block: 'nearest' })
+  }
+  const switchKind = (kind: PulseKind | null) => { setOnly(kind); setSelected(null); setPanel('flows') }
+  const unassigned = (input.unzoned ?? []).filter(g => matches([g.name, g.node, g.ips]))
+  const rulesShown = built.rules.filter(r => matches([r.vm, r.zone, byKey.get(r.vmKey)?.ips, ...r.entries.map(e => e.service)]))
+
   return (
-    <Box sx={{ flex: 1, display: 'flex', gap: 2, p: compact ? 0 : 2, flexWrap: { xs: 'wrap', md: 'nowrap' }, minHeight: compact ? 380 : 0, overflow: 'auto', height: compact ? 'auto' : { md: 'max(600px, calc(100vh - 260px))' }, boxSizing: 'border-box' }} data-testid='flow-pulse'>
-      <Box sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', bgcolor: 'background.paper' }}>
-        {/* 머리줄: 판정별 합계 (눌러서 거르기) · 스캔 의심 · 움직임 */}
-        <Box sx={{ display: compact ? 'none' : 'flex', alignItems: 'stretch', flexWrap: 'wrap', flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>
-          {kinds.map(k => (k !== 'unprotected' || built.totals.unprotected > 0) && (
-            <Tooltip key={k} title={`${L.kindHint[k]} — ${L.filterHint}`}>
-              <Box data-testid={`pulse-total-${k}`} role='button' tabIndex={0} aria-pressed={only === k} {...press(() => setOnly(o => (o === k ? null : k)))}
-                sx={{
-                  px: 2.25, py: 1.25, minWidth: 128, cursor: 'pointer', userSelect: 'none', borderRight: 1, borderColor: 'divider',
-                  boxShadow: only === k ? `inset 0 -3px 0 ${C[k]}` : 'none', bgcolor: only === k ? alpha(C[k], dark ? 0.1 : 0.06) : 'transparent',
-                  opacity: only && only !== k ? 0.5 : 1, '&:hover': { bgcolor: 'action.hover' }, transition: 'opacity .15s, background-color .15s',
-                }}>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 500 }}>{dot(k)}{L.kind[k]}</Typography>
-                <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{built.totals[k].toLocaleString()}</Typography>
-              </Box>
-            </Tooltip>
-          ))}
-          {built.scans > 0 && (
-            <Box data-testid='pulse-total-scan' sx={{ px: 2.25, py: 1.25, minWidth: 128, borderRight: 1, borderColor: 'divider' }}>
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 500 }}>
-                <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: WARN }} />{L.scan}
-              </Typography>
-              <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, color: WARN }}>{built.scans}</Typography>
-            </Box>
-          )}
+    <Box sx={{ flex: 1, minWidth: 0, p: compact ? 0 : 1.5, overflow: 'auto', minHeight: compact ? 380 : 0 }} data-testid='flow-pulse'>
+      {!compact && <NetMetrics items={[
+        { label: tr('보안 영역', 'Security zones'), value: input.zones.length, icon: 'layout-grid-line' },
+        ...kinds.filter(k => k !== 'unprotected' || built.totals[k] > 0).map(k => ({
+          label: L.kind[k], value: built.totals[k], hint: L.kindHint[k], color: C[k], active: only === k,
+          icon: k === 'allowed' ? 'shield-check-line' : k === 'blocked' ? 'forbid-line' : 'eye-line',
+          testid: 'pulse-total-' + k, onClick: () => switchKind(only === k ? null : k),
+        })),
+        { label: L.scan, value: built.scans, testid: 'pulse-total-scan', icon: 'alarm-warning-line', color: 'warning.main', active: panel === 'scan', onClick: () => { setOnly(null); setPanel('scan') } },
+        { label: tr('가상 머신', 'Virtual machines'), value: input.members ? guests.length : '—', hint: L.unzoned + ' · ' + (input.unzoned?.length ?? '—'), icon: 'computer-line', active: panel === 'ungroup', onClick: () => setPanel('ungroup') },
+      ]} />}
+      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: compact || hideSide ? 'minmax(0,1fr)' : 'minmax(0,1fr) 320px' } }}>
+      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column', minHeight: compact ? 380 : 440, overflow: 'auto' }}>
+        <Box sx={{ ...netHead, display: compact ? 'none' : 'flex' }}>
+          {L.title}
           <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 1.5, py: 0.75, overflowWrap: 'anywhere' }}>
             {zoneOnly && (
               <Button size='small' variant='outlined' color='inherit' startIcon={<i className='ri-focus-2-line' />} onClick={() => setZoneOnly(null)} data-testid='pulse-zone-only' sx={{ textTransform: 'none' }}>
@@ -330,7 +340,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                 const accent = z.unzoned ? sub : z.color
                 return (
                   <g key={z.id} data-testid={`pulse-zone-${z.id}`} style={{ opacity: zoneLit(z.id) ? 1 : 0.5, transition: 'opacity .15s' }}>
-                    <rect x={t.x0} y={t.y0} width={w} height={h} rx={14} fill={tileBg}
+                    <rect x={t.x0} y={t.y0} width={w} height={h} rx={3} fill={tileBg}
                       stroke={focus === `zone:${z.id}` ? accent : state && state !== 'allowed' ? alpha(C[state], 0.85) : line}
                       strokeWidth={state && state !== 'allowed' ? 1.6 : 1} strokeDasharray={z.unzoned ? '5 4' : undefined} data-state={state ?? 'none'} data-testid={`pulse-zone-box-${z.id}`} />
                     {/* 머리띠: 영역 색을 옅게 */}
@@ -365,7 +375,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                           {...(onSelectVm ? press(() => onSelectVm(v.key)) : {})}
                           style={{ opacity: vmLit(z.id, v.key) ? 1 : 0.6, transition: 'opacity .15s', outline: 'none', cursor: onSelectVm ? 'pointer' : 'default' }} data-testid={`pulse-vm-${v.key}`}>
                           <title>{`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}${onSelectVm ? ` — ${L.vmHint}` : ''}`}</title>
-                          <rect x={t.x0 + 10} y={y} width={w - 20} height={VM_H} rx={8} fill={focus === `vm:${v.key}` ? alpha(accent, 0.16) : rowBg}
+                          <rect x={t.x0 + 10} y={y} width={w - 20} height={VM_H} rx={3} fill={focus === `vm:${v.key}` ? alpha(accent, 0.16) : rowBg}
                             stroke={hit ? alpha(C.blocked, 0.5) : 'none'} />
                           <circle cx={t.x0 + 23} cy={y + VM_H / 2} r={3.5} fill={v.running ? C.allowed : sub} />
                           <text x={t.x0 + 34} y={y + VM_H / 2 + 4} fill={ink} fontSize={12} fontWeight={600}>{fitText(v.name, 12, v.ip && w > 200 ? w - 130 : w - 50)}</text>
@@ -384,7 +394,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
               })}
               {lay.others && (
                 <g {...hoverProps('end:others')} data-testid='pulse-others'>
-                  <rect x={lay.others.x0} y={lay.others.y0} width={lay.others.x1 - lay.others.x0} height={lay.others.y1 - lay.others.y0} rx={14} fill='none' stroke={line} strokeDasharray='5 5' />
+                  <rect x={lay.others.x0} y={lay.others.y0} width={lay.others.x1 - lay.others.x0} height={lay.others.y1 - lay.others.y0} rx={3} fill='none' stroke={line} strokeDasharray='5 5' />
                   <text x={(lay.others.x0 + lay.others.x1) / 2} y={(lay.others.y0 + lay.others.y1) / 2 + 4} fill={sub} fontSize={12.5} textAnchor='middle'>{L.others(built.hiddenZones)}</text>
                 </g>
               )}
@@ -488,11 +498,18 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
       {/* 오른쪽: 선택한 흐름 · 흐름 목록 · VM 별 규칙 · 행렬 */}
       {/* MOAVI: 오른쪽에 VM·영역 패널이 열려 있으면 흐름 목록은 접어 지도를 넓게 (세 칸이면 지도가 너무 작아짐) */}
       {!compact && (
-      <Box sx={{ display: hideSide ? 'none' : undefined, width: { xs: '100%', md: 'min(38%, 340px)' }, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', maxHeight: { md: '100%' }, bgcolor: 'background.paper' }} data-testid='pulse-side'>
+      <Box ref={inspector} sx={{ ...netCard, display: hideSide ? 'none' : 'block', overflow: 'auto', maxHeight: 540 }} data-testid='pulse-side'>
+        {!selLink && <>
+          <Box sx={netHead}>{tr('관찰 횟수 상위 흐름', 'Most observed flows')}</Box>
+          {top.map(l => <Button key={l.id} fullWidth color="inherit" onClick={() => pick(l.id)} sx={{ ...netRow, justifyContent: 'space-between', p: 1.5, fontSize: 13, textAlign: 'left', borderBottom: '1px solid var(--mui-palette-divider)' }}>
+            {dot(l.kind)} {endText(l.from)} → {endText(l.to)} <b>{L.hits(l.hits!)}</b>
+          </Button>)}
+          {!top.length && <Box sx={{ p: 2, fontSize: 13 }}>{tr('지도에서 연결선을 선택하세요.', 'Select a line on the map.')}</Box>}
+        </>}
         {selLink && (
           <Box data-testid='pulse-detail' sx={{ p: 1.75, borderBottom: 1, borderColor: 'divider' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-              <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: 5, bgcolor: alpha(C[selLink.kind], dark ? 0.18 : 0.1), color: C[selLink.kind], fontSize: 12, fontWeight: 700 }}>
+              <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: '3px', bgcolor: alpha(C[selLink.kind], dark ? 0.18 : 0.1), color: C[selLink.kind], fontSize: 12, fontWeight: 700 }}>
                 {dot(selLink.kind, 7)}{L.kind[selLink.kind]}
               </Box>
               <Typography variant='caption' color='text.secondary' sx={{ flex: 1, fontWeight: 600 }}>{L.detail}</Typography>
@@ -508,7 +525,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
               {selLink.hits !== null ? `${selLink.fromVms.length || selLink.toVms.length ? ' · ' : ''}${L.hits(selLink.hits)}` : ''}
             </Typography>
             {selLink.scan && (
-              <Box data-testid='pulse-scan-note' sx={{ mt: 1.25, p: 1, borderRadius: 1.5, bgcolor: alpha(WARN, dark ? 0.14 : 0.1), color: dark ? 'warning.light' : 'warning.dark', fontSize: 12, display: 'flex', gap: 1 }}>
+              <Box data-testid='pulse-scan-note' sx={{ mt: 1.25, p: 1, borderRadius: '3px', bgcolor: alpha(WARN, dark ? 0.14 : 0.1), color: dark ? 'warning.light' : 'warning.dark', fontSize: 12, display: 'flex', gap: 1 }}>
                 <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
               </Box>
             )}
@@ -518,7 +535,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
               <Box data-testid='pulse-pair' sx={{ mt: 1.25, pt: 1, borderTop: 1, borderColor: 'divider' }}>
                 <Typography variant='caption' color='text.secondary' sx={{ fontWeight: 600 }}>{L.samePair}</Typography>
                 {pairOthers.map(x => (
-                  <Box key={x.id} role='button' tabIndex={0} {...press(() => setSelected(x.id))} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, cursor: 'pointer', borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}>
+                  <Box key={x.id} role='button' tabIndex={0} {...press(() => setSelected(x.id))} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, cursor: 'pointer', borderRadius: '3px', '&:hover': { bgcolor: 'action.hover' } }}>
                     {dot(x.kind, 7)}
                     <Typography variant='caption' noWrap sx={{ flex: 1, minWidth: 0 }}>{endText(x.from)} → {endText(x.to)}</Typography>
                     <Typography variant='caption' color={x.scan ? 'warning.main' : 'text.secondary'} noWrap>{x.scan ? `⚠ ${linkLabel(L, x)}` : linkLabel(L, x)}</Typography>
@@ -538,18 +555,33 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
             </Box>
           </Box>
         )}
-        <Box sx={{ borderBottom: 1, borderColor: 'divider', position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 1 }}>
-          <Tabs value={panel} onChange={(_e, v) => setPanel(v)} variant='fullWidth' sx={{ minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
+      </Box>)}
+      </Box>
+      {!compact && !hideSide && (<Box sx={{ ...netCard, mt: 1.5 }}>
+        <Box sx={netHead}>
+          <Tabs value={panel} onChange={(_e, v) => setPanel(v)} variant='scrollable' sx={{ maxWidth: '100%', minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
             <Tab value='flows' label={`${L.flowList} ${model.links.length + built.hiddenLinks}`} />
             <Tab value='rules' label={L.rules} />
+            <Tab value='scan' label={L.scan} />
+            <Tab value='ungroup' label={L.unzoned} />
             <Tab value='matrix' label={L.matrix} />
           </Tabs>
+          {panel !== 'matrix' && <NetSearch label={tr('영역, 주소, 서비스 검색', 'Zone, address, service')} value={query} onChange={setQuery} />}
+          {(panel === 'flows' || panel === 'scan') && <>
+            <NetSelect label={tr('판정', 'Verdict')} value={only ?? ''} onChange={v => switchKind(v as PulseKind || null)} options={[[ '', tr('모든 판정', 'All verdicts') ], ...kinds.map((k): [string,string] => [k,L.kind[k]])]} />
+            <NetSelect label={tr('서비스', 'Service')} value={service} onChange={setService} options={[[ '', tr('모든 서비스', 'All services') ], ...Object.entries(L.cat)]} />
+          </>}
+          {onOpenObservation && <Button size="small" onClick={() => onOpenObservation()}>{tr('막힌 통신 검토', 'Review blocked traffic')}</Button>}
         </Box>
-        {panel === 'flows' && (
+        {panel === 'ungroup' && <Box sx={{ p: 1.5 }}>
+          {unassigned.map(g => <Button key={g.key} disabled={!onSelectVm} onClick={() => onSelectVm?.(g.key)}>{g.name} · {g.node} · {g.ips.join(', ')}</Button>)}
+          {!unassigned.length && (input.unzoned ? tr('표시할 대상이 없습니다.', 'No matching guests.') : L.loadingVms)}
+        </Box>}
+        {(panel === 'flows' || panel === 'scan') && (
           <Box data-testid='pulse-flows'>
-            {model.links.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', p: 2 }}>{only ? L.noFlowShown : L.noFlow}</Typography>}
-            {model.links.map((l, i) => (
-              <Box key={l.id} {...hoverProps(`link:${l.id}`)} data-testid={`pulse-flow-row-${i}`} role='button' tabIndex={0} aria-pressed={selected === l.id} {...press(() => pick(l.id))}
+            {rows.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', p: 2 }}>{model.links.length || only ? L.noFlowShown : L.noFlow}</Typography>}
+            {rows.map((l, i) => (
+              <Box key={l.id} {...hoverProps(`link:${l.id}`)} data-testid={`pulse-flow-row-${i}`} role='button' tabIndex={0} aria-pressed={selected === l.id} {...press(() => choose(l.id))}
                 sx={{
                   display: 'flex', gap: 1.25, alignItems: 'flex-start', px: 1.75, py: 1, borderBottom: 1, borderColor: 'divider',
                   cursor: 'pointer', bgcolor: selected === l.id ? 'action.selected' : 'transparent', '&:hover': { bgcolor: 'action.hover' },
@@ -562,6 +594,10 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                     {l.scan ? `⚠ ${linkLabel(L, l)} · ${L.scan}` : l.services.length <= 2 ? l.services.map(s => s.text).join(', ') : linkLabel(L, l)}
                   </Typography>
                 </Box>
+                <Box sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
+                  {[vmNames(l.fromVms).join(', '), vmNames(l.toVms).join(', ')].filter(Boolean).join(' → ')}
+                  {l.lastSeen && <div>{new Date(l.lastSeen).toLocaleString()}</div>}
+                </Box>
                 <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{L.kind[l.kind]}</Typography>
                   {l.hits !== null && <Typography variant='caption' sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{l.hits.toLocaleString()}</Typography>}
@@ -573,7 +609,8 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         )}
         {panel === 'rules' && (
           <Box data-testid='pulse-rules'>
-            {built.rules.map(r => (
+            {!rulesShown.length && <Box sx={{ p: 2 }}>{L.noRules}</Box>}
+            {rulesShown.map(r => (
               <Box key={r.vmKey} {...hoverProps(`vm:${r.vmKey}`)} data-testid={`pulse-rule-${r.vmKey}`}
                 sx={{ px: 1.75, py: 1, borderBottom: 1, borderColor: 'divider', opacity: !focus || vmLit(r.zoneId, r.vmKey) ? 1 : 0.45, transition: 'opacity .15s', '&:hover': { bgcolor: 'action.hover' } }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -619,7 +656,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                           {...(k ? press(() => pick(ls.find(l => l.kind === k)!.id)) : {})} {...(k ? hoverProps(`link:${ls.find(l => l.kind === k)!.id}`) : {})}
                           aria-label={k ? `${a.name} → ${b.name} · ${L.kind[k]} · ${n}` : undefined}
                           title={k ? `${a.name} → ${b.name} · ${L.kind[k]} · ${n}` : undefined}
-                          sx={{ width: 40, height: 30, textAlign: 'center', borderRadius: 1, fontWeight: 700, cursor: k ? 'pointer' : 'default', fontVariantNumeric: 'tabular-nums',
+                          sx={{ width: 40, height: 30, textAlign: 'center', borderRadius: '3px', fontWeight: 700, cursor: k ? 'pointer' : 'default', fontVariantNumeric: 'tabular-nums',
                             bgcolor: a.id === b.id ? 'transparent' : k ? alpha(C[k], dark ? 0.28 : 0.16) : rowBg, color: k ? C[k] : 'text.disabled',
                             outline: ls.some(l => l.scan) ? `2px solid ${WARN}` : 'none' }}>
                           {a.id === b.id ? '' : k ? n : L.none}
