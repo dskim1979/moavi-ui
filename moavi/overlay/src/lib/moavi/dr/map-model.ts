@@ -13,6 +13,8 @@ export type VmwReplicaIn = {
   sourceConnectionId: string; targetConnectionId?: string; targetNode: string; targetStorage: string
   diskBytes: number; lastSyncAt: string | null; lastError: string | null
   rpo: { ok: boolean; reason: string }; failover: any
+  /** 복제 작업(migration job) 상태 — 'failed' 이고 안 도는 것은 남은 작업 */
+  status?: string
   transfer?: { bps: number | null } | null
   recent?: Array<{ ok: boolean; bps: number | null }>
   points?: unknown[]
@@ -88,8 +90,16 @@ export function vmwareMapModels(a: {
         onOpen: a.onOpenGroup ? () => a.onOpenGroup!(g.id) : undefined,
       })
     }
-    const rest = inPair.filter(r => !grouped.has(r.id))
-    if (rest.length) groups.push({ id: '_ungrouped', name: a.ungroupedName, home: 'a', source: 'a', vms: rest.map(vmOf), lastSyncAt: rest.map(r => r.lastSyncAt).filter((x): x is string => !!x).sort()[0] ?? null })
+    const restAll = inPair.filter(r => !grouped.has(r.id))
+    // MOAVI: 실패하고 남은 예전 작업(같은 VM 을 지금 다른 작업이 복제 중)은 카드 상태 · 마지막 복제 계산에서 뺌
+    //  — 예전엔 이것 하나로 정상 복제까지 '멈춤 · n일' 로 보였음. 대신 이름에 '정리 필요 n' 을 붙임
+    const leftover = (r: VmwReplicaIn) => !r.active && r.status === 'failed' && restAll.some(o => o.id !== r.id && o.active && o.name === r.name)
+    const left = restAll.filter(leftover)
+    const rest = left.length < restAll.length ? restAll.filter(r => !leftover(r)) : restAll
+    if (rest.length) groups.push({
+      id: '_ungrouped', name: left.length && rest !== restAll ? `${a.ungroupedName} · ${ko ? `정리 필요 ${left.length}` : `${left.length} to clean up`}` : a.ungroupedName,
+      home: 'a', source: 'a', vms: rest.map(vmOf), lastSyncAt: rest.map(r => r.lastSyncAt).filter((x): x is string => !!x).sort()[0] ?? null,
+    })
     const s = a.sites.find(x => x.cluster_id === src)
     const t = a.sites.find(x => x.cluster_id === tgt)
     const xcp = inPair.every(r => r.engine === 'xcpng')

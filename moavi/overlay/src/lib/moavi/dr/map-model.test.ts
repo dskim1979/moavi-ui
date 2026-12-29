@@ -112,3 +112,23 @@ describe('이름 없는 복제 작업', () => {
     expect(byUrgency(m.groups).map(g => g.name).sort()).toEqual(['VM 1, VM 2 +1', 'web, db +1'])
   })
 })
+
+describe('복제 작업에 안 든 VM — 실패하고 남은 작업', () => {
+  it('같은 VM 이 다른 작업으로 정상 복제 중이면 남은 실패 작업은 상태 · 마지막 복제에서 빼고 정리 필요로 알림', () => {
+    const now = rep({ id: 'new', name: 'Ubuntu26 (1)', lastSyncAt: '2026-12-29T08:58:00Z' })
+    const old = rep({ id: 'old', name: 'Ubuntu26 (1)', active: false, status: 'failed', failover: { at: '2026-12-26T09:00:00Z' }, lastSyncAt: '2026-12-26T09:01:00Z', rpo: { ok: false, reason: 'late' } })
+    const [m] = vmwareMapModels({ ko: true, ungroupedName: '복제 작업에 안 든 VM', groups: [], replicas: [now, old], sites: [] })
+    const g = m.groups.find(x => x.id === '_ungrouped')!
+    expect(g.vms.map(v => v.id)).toEqual(['new'])
+    expect(g.lastSyncAt).toBe('2026-12-29T08:58:00Z')
+    expect(g.name).toBe('복제 작업에 안 든 VM · 정리 필요 1')
+    expect(groupState(g)).toBe('ok')
+  })
+
+  it('따로 장애 전환한 VM(같은 VM 의 다른 복제 없음)은 그대로 보임', () => {
+    const fo = rep({ id: 'fo', name: 'web', active: false, status: 'completed', failover: { at: 'x' } })
+    const [m] = vmwareMapModels({ ko: true, ungroupedName: 'u', groups: [], replicas: [fo], sites: [] })
+    expect(m.groups[0].vms.map(v => v.id)).toEqual(['fo'])
+    expect(m.groups[0].name).toBe('u')
+  })
+})
