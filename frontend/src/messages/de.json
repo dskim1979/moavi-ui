@@ -7614,7 +7614,17 @@
       "loading": "Loading",
       "hours": "{n}h",
       "minutes": "{n}m",
-      "seconds": "{n}s"
+      "seconds": "{n}s",
+      "down": "Simulated outage",
+      "restoreNode": "Restore node",
+      "memory": "Memory",
+      "used": "Used",
+      "imbalance": "Load imbalance",
+      "risk": "Some data may be inaccessible.",
+      "placement": "Moved {moved} · Unable to move {lost}",
+      "unplaced": "Unable to move",
+      "evidence": "Score, load and storage",
+      "noGuests": "No VMs"
     },
     "title": "Site Recovery",
     "subtitle": "Clusterübergreifende Replikation und Disaster Recovery für Ceph RBD und ZFS",
