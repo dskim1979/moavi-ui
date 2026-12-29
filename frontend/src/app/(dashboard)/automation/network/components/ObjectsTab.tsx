@@ -1,5 +1,7 @@
 'use client'
 
+import { NetMetrics, NetPanel, NetSearch, NetSelect, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { paletteAlpha } from './paletteAlpha'
 import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
@@ -47,6 +49,15 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
   const [aliasDialogOpen, setAliasDialogOpen] = useState(false)
   const [editingAlias, setEditingAlias] = useState<firewallAPI.Alias | null>(null)
   const [newAlias, setNewAlias] = useState({ name: '', cidr: '', comment: '' })
+
+  const tr = useNetText()
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState('')
+  const ranges = aliases.filter(a => a.cidr.includes('/')).length
+  const single = tr('단일 주소', 'Single address')
+  const range = tr('주소 대역', 'Address range')
+  const visible = aliases.filter(a => (!kind || (a.cidr.includes('/') ? 'range' : 'single') === kind)
+    && [a.name, a.cidr, a.comment].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
 
   // IP Set state
   const [ipsetDialogOpen, setIPSetDialogOpen] = useState(false)
@@ -182,31 +193,37 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
       <FirewallLoadAlert error={loadError} onRetry={reload} />
 
       {/* ── Aliases Section ── */}
-      {(!view || view === 'aliases') && <Paper sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}`, mb: 3 }}>
-        <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 54, borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('firewall.aliases')}</Typography>
-            <Chip label={t('firewall.aliasesCount', { count: aliases.length })} size="small" />
-          </Box>
+      {(!view || view === 'aliases') && <Box sx={{ mb: 2 }}>
+        <NetMetrics items={[
+          { label: tr('전체 별칭', 'Total aliases'), value: aliases.length, icon: 'price-tag-3-line', onClick: () => setKind(''), active: !kind },
+          { label: single, value: aliases.length - ranges, total: aliases.length, color: 'success.main', onClick: () => setKind('single'), active: kind === 'single' },
+          { label: range, value: ranges, total: aliases.length, icon: 'global-line', onClick: () => setKind('range'), active: kind === 'range' },
+          { label: tr('설명 등록', 'Documented'), value: aliases.filter(a => a.comment?.trim()).length, total: aliases.length, icon: 'file-text-line' },
+        ]} />
+        <Box sx={netSplit}>
+        <NetPanel title={t('firewall.aliases')} action={<>
+          <Chip label={t('firewall.aliasesCount', { count: aliases.length })} size="small" />
+          <NetSearch label={tr('이름, 주소, 설명 검색', 'Name, address, description')} value={query} onChange={setQuery} />
+          <NetSelect label={tr('유형', 'Type')} value={kind} onChange={setKind} options={[['', tr('모든 유형', 'All types')], ['single', single], ['range', range]]} />
           <WriteTip>
-            <Button variant="contained" startIcon={<i className="ri-add-line" />} onClick={() => setAliasDialogOpen(true)} disabled={!writable}>
+            <Button variant="contained" startIcon={<i className="ri-add-line" />} onClick={() => { setEditingAlias(null); setAliasDialogOpen(true) }} disabled={!writable || busy}>
               {t('networkPage.new')}
             </Button>
           </WriteTip>
-        </Box>
-
+        </>}>
         <TableContainer>
           <Table size="small">
             <TableHead>
               <TableRow sx={{ bgcolor: alpha(theme.palette.background.default, 0.6) }}>
                 <TableCell sx={{ fontWeight: 700 }}>{t('common.name')}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('firewall.cidr')}</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>{tr('유형', 'Type')}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('firewall.description')}</TableCell>
                 <TableCell sx={{ width: 100 }}></TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {aliases.map((alias) => (
+              {visible.map((alias) => (
                 <TableRow key={alias.name} hover>
                   <TableCell>
                     <Chip
@@ -219,11 +236,12 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                     {lockChip(alias.name)}
                   </TableCell>
                   <TableCell><span style={{ fontSize: 13 }}>{alias.cidr}</span></TableCell>
+                  <TableCell>{alias.cidr.includes('/') ? range : single}</TableCell>
                   <TableCell sx={{ color: 'text.secondary', fontSize: 13 }}>{alias.comment || '-'}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', gap: 0.5 }}>
                       <WriteTip title={t('networkPage.edit')} {...lockTip(alias.name)}>
-                        <IconButton size="small" aria-label={t('networkPage.edit')} disabled={!objectWritable(alias.name)} onClick={() => setEditingAlias({ ...alias })}>
+                        <IconButton size="small" aria-label={t('networkPage.edit')} disabled={!objectWritable(alias.name) || busy} onClick={() => { setAliasDialogOpen(false); setEditingAlias({ ...alias }) }}>
                           <i className="ri-edit-line" style={{ fontSize: 16 }} />
                         </IconButton>
                       </WriteTip>
@@ -236,17 +254,63 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
                   </TableCell>
                 </TableRow>
               ))}
-              {aliases.length === 0 && (
+              {visible.length === 0 && !loading && !loadError && (
                 <TableRow>
-                  <TableCell colSpan={4} sx={{ textAlign: 'center', py: 4, color: 'text.secondary' }}>
-                    {t('networkPage.noAliasConfiguredLabel')}
+                  <TableCell colSpan={5} sx={{ textAlign: 'center', py: 4, color: 'text.secondary' }}>
+                    {aliases.length ? tr('검색 결과가 없습니다.', 'No matches.') : t('networkPage.noAliasConfiguredLabel')}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
         </TableContainer>
-      </Paper>}
+        </NetPanel>
+        <Stack spacing={1.5}>
+      {/* Create Alias */}
+       {aliasDialogOpen && <Box role="dialog" aria-label={t('networkPage.createAliasTitle')}>
+        <NetPanel title={t('networkPage.createAliasTitle')} icon="edit-line">
+        <Box sx={{ px: 2 }}>
+          <Stack spacing={2} sx={{ mt: 2 }}>
+            <TextField autoFocus label={t('common.name')} value={newAlias.name} onChange={(e) => setNewAlias({ ...newAlias, name: e.target.value })} placeholder="net-mgmt" fullWidth size="small"
+              error={!!nameError(newAlias.name)} helperText={nameError(newAlias.name)} />
+            <TextField label={t('firewall.cidr')} value={newAlias.cidr} onChange={(e) => setNewAlias({ ...newAlias, cidr: e.target.value })} placeholder="10.99.99.0/24" fullWidth size="small"
+              error={!!cidrError(newAlias.cidr)} helperText={cidrError(newAlias.cidr)} />
+            <TextField label={t('common.description')} value={newAlias.comment} onChange={(e) => setNewAlias({ ...newAlias, comment: e.target.value })} fullWidth size="small" />
+          </Stack>
+          <Typography sx={{ my: 2, fontSize: 12, color: 'text.secondary' }}>{tr('규칙의 출발지와 도착지에 사용할 주소나 대역을 입력하세요.', 'Enter an address or range to use as a rule source or destination.')}</Typography>
+        </Box>
+        <DialogActions>
+          <Button onClick={() => setAliasDialogOpen(false)}>{t('common.cancel')}</Button>
+          <Button variant="contained" onClick={() => { void handleCreateAlias() }} disabled={!writable || busy || !newAlias.name || !newAlias.cidr || !!nameError(newAlias.name) || !!cidrError(newAlias.cidr)}>{t('networkPage.createButton')}</Button>
+        </DialogActions>
+        </NetPanel>
+      </Box>}
+
+      {/* Edit Alias */}
+       {!!editingAlias && <Box role="dialog" aria-label={t('networkPage.editAlias')}>
+        <NetPanel title={t('networkPage.editAlias')} icon="edit-line">
+        <Box sx={{ px: 2 }}>
+          <Stack spacing={2} sx={{ mt: 2 }}>
+            <TextField label={t('common.name')} value={editingAlias?.name || ''} disabled fullWidth size="small" />
+            <TextField autoFocus label={t('firewall.cidr')} value={editingAlias?.cidr || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, cidr: e.target.value } : null)} fullWidth size="small"
+              error={!!cidrError(editingAlias?.cidr || '')} helperText={cidrError(editingAlias?.cidr || '')} />
+            <TextField label={t('common.description')} value={editingAlias?.comment || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, comment: e.target.value } : null)} fullWidth size="small" />
+          </Stack>
+          <Typography sx={{ my: 2, fontSize: 12, color: 'text.secondary' }}>{tr('규칙의 출발지와 도착지에 사용할 주소나 대역을 입력하세요.', 'Enter an address or range to use as a rule source or destination.')}</Typography>
+        </Box>
+        <DialogActions>
+          <Button onClick={() => setEditingAlias(null)}>{t('common.cancel')}</Button>
+          <Button variant="contained" onClick={() => { void handleUpdateAlias() }} disabled={!editingAlias || !objectWritable(editingAlias.name) || busy || !editingAlias?.cidr || !!cidrError(editingAlias?.cidr || '')}>{t('common.save')}</Button>
+        </DialogActions>
+        </NetPanel>
+      </Box>}
+
+          <NetPanel title={tr('등록한 주소', 'Registered addresses')} icon="global-line">
+            <Box sx={{ p: 2, fontSize: 13 }}>{tr('IP 세트', 'IP sets')} {ipsets.length}</Box>
+          </NetPanel>
+        </Stack>
+        </Box>
+      </Box>}
 
       {/* ── IP Sets Section ── */}
       {(!view || view === 'ipsets') && <Paper sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
@@ -346,41 +410,6 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         onConfirm={() => { void confirmDelete() }}
         onCancel={() => setToDelete(null)}
       />
-
-      {/* Create Alias */}
-      <Dialog open={aliasDialogOpen} onClose={() => setAliasDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{t('networkPage.createAliasTitle')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 2 }}>
-            <TextField label={t('common.name')} value={newAlias.name} onChange={(e) => setNewAlias({ ...newAlias, name: e.target.value })} placeholder="net-mgmt" fullWidth size="small"
-              error={!!nameError(newAlias.name)} helperText={nameError(newAlias.name)} />
-            <TextField label={t('firewall.cidr')} value={newAlias.cidr} onChange={(e) => setNewAlias({ ...newAlias, cidr: e.target.value })} placeholder="10.99.99.0/24" fullWidth size="small"
-              error={!!cidrError(newAlias.cidr)} helperText={cidrError(newAlias.cidr)} />
-            <TextField label={t('common.description')} value={newAlias.comment} onChange={(e) => setNewAlias({ ...newAlias, comment: e.target.value })} fullWidth size="small" />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAliasDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={() => { void handleCreateAlias() }} disabled={busy || !newAlias.name || !newAlias.cidr || !!nameError(newAlias.name) || !!cidrError(newAlias.cidr)}>{t('networkPage.createButton')}</Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Edit Alias */}
-      <Dialog open={!!editingAlias} onClose={() => setEditingAlias(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>{t('networkPage.editAlias')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 2 }}>
-            <TextField label={t('common.name')} value={editingAlias?.name || ''} disabled fullWidth size="small" />
-            <TextField label={t('firewall.cidr')} value={editingAlias?.cidr || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, cidr: e.target.value } : null)} fullWidth size="small"
-              error={!!cidrError(editingAlias?.cidr || '')} helperText={cidrError(editingAlias?.cidr || '')} />
-            <TextField label={t('common.description')} value={editingAlias?.comment || ''} onChange={(e) => setEditingAlias(prev => prev ? { ...prev, comment: e.target.value } : null)} fullWidth size="small" />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setEditingAlias(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={() => { void handleUpdateAlias() }} disabled={busy || !editingAlias?.cidr || !!cidrError(editingAlias?.cidr || '')}>{t('common.save')}</Button>
-        </DialogActions>
-      </Dialog>
 
       {/* Create IP Set */}
       <Dialog open={ipsetDialogOpen} onClose={() => setIPSetDialogOpen(false)} maxWidth="sm" fullWidth>
