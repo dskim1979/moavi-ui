@@ -126,17 +126,17 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
   const hoverProps = (id: string) => ({ onMouseEnter: () => setHover(id), onMouseLeave: () => setHover(null) })
 
   return (
-    <Box data-testid='zone-blast' sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 280px' }, bgcolor: dark ? '#0F1626' : '#F6F8FC' }}>
+    <Box data-testid='zone-blast' sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 280px' }, bgcolor: dark ? '#0F1626' : '#F6F8FC' }}>
       <Box sx={{ position: 'relative', minHeight: 420 }}>
-        <Box sx={{ position: 'absolute', top: 10, left: 12, zIndex: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: RED, color: '#fff', fontSize: 12, fontWeight: 700 }}>
             <i className='ri-focus-3-line' aria-hidden='true' />{L.title}
           </Box>
-          <Select size='small' value={result.start.id} onChange={e => setPicked(String(e.target.value))} inputProps={{ 'aria-label': L.start }} sx={{ bgcolor: 'background.paper', fontSize: 13, height: 30, minWidth: 150 }}>
+          <Select size='small' value={result.start.id} onChange={e => setPicked(String(e.target.value))} inputProps={{ 'aria-label': L.start }} sx={{ bgcolor: 'background.paper', fontSize: 13, height: 30, minWidth: 150, maxWidth: '100%' }}>
             {zones.map(z => <MenuItem key={z.id} value={z.id}>{z.name}</MenuItem>)}
           </Select>
         </Box>
-        <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: W, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto', pt: 5 }} role='img' aria-label={`${L.title}: ${result.start.name}`}>
+        <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: W, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto' }} role='img' aria-label={`${L.title}: ${result.start.name}`}>
           <defs>
             {LEVEL_COLOR.map((c, i) => (
               <marker key={i} id={`blast-arrow-${i}`} viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill={c} /></marker>
@@ -219,7 +219,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
             <Box key={lv} sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
               <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: c, color: '#fff', fontSize: 11, fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{lv}</Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700 }} noWrap>{here.map(s => s.zone.name).join(', ')}</Typography>
+                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{here.map(s => s.zone.name).join(', ')}</Typography>
                 <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{lv === 1 ? L.direct : L.through(lv)}</Typography>
               </Box>
               <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', flexShrink: 0 }}>{L.vms(here.reduce((n, s) => n + s.zone.members, 0))}</Typography>

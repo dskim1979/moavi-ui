@@ -28,6 +28,15 @@ describe('MoaviPathSearch', () => {
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith(['s1']))
   })
 
+  it('marks missing addresses on the IP fields and leaves the valid service alone', () => {
+    renderWithProviders(<MoaviPathSearch zones={[]} flows={[]} onOpenPolicy={vi.fn()} onClose={vi.fn()} />)
+    fireEvent.change(screen.getByTestId('path-svc'), { target: { value: '443' } })
+    fireEvent.click(screen.getByTestId('path-go'))
+    expect(screen.getByTestId('path-src-ip')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTestId('path-dst-ip')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTestId('path-svc')).toHaveAttribute('aria-invalid', 'false')
+  })
+
   it('says when the service cannot be read', () => {
     renderWithProviders(<MoaviPathSearch zones={[zone('web'), zone('db')]} flows={flows} onOpenPolicy={() => {}} onClose={() => {}} />)
     fireEvent.change(screen.getByTestId('path-svc'), { target: { value: 'web' } })

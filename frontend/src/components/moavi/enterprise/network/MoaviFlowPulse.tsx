@@ -231,9 +231,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
 
   return (
     <Box sx={{ flex: 1, display: 'flex', gap: 2, p: compact ? 0 : 2, flexWrap: { xs: 'wrap', md: 'nowrap' }, minHeight: compact ? 380 : 0, overflow: 'auto', height: compact ? 'auto' : { md: 'max(600px, calc(100vh - 260px))' }, boxSizing: 'border-box' }} data-testid='flow-pulse'>
-      <Box sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' }}>
+      <Box sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', bgcolor: 'background.paper' }}>
         {/* 머리줄: 판정별 합계 (눌러서 거르기) · 스캔 의심 · 움직임 */}
-        <Box sx={{ display: compact ? 'none' : 'flex', alignItems: 'stretch', borderBottom: 1, borderColor: 'divider' }}>
+        <Box sx={{ display: compact ? 'none' : 'flex', alignItems: 'stretch', flexWrap: 'wrap', flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>
           {kinds.map(k => (k !== 'unprotected' || built.totals.unprotected > 0) && (
             <Tooltip key={k} title={`${L.kindHint[k]} — ${L.filterHint}`}>
               <Box data-testid={`pulse-total-${k}`} role='button' tabIndex={0} aria-pressed={only === k} {...press(() => setOnly(o => (o === k ? null : k)))}
@@ -255,7 +255,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
               <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, color: WARN }}>{built.scans}</Typography>
             </Box>
           )}
-          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 1.5 }}>
+          <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 1.5, py: 0.75, overflowWrap: 'anywhere' }}>
             {zoneOnly && (
               <Button size='small' variant='outlined' color='inherit' startIcon={<i className='ri-focus-2-line' />} onClick={() => setZoneOnly(null)} data-testid='pulse-zone-only' sx={{ textTransform: 'none' }}>
                 {L.focusing(zoneName(zoneOnly))} · {L.focusOff}
@@ -275,7 +275,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           </Box>
         </Box>
 
-        <Box sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ position: 'relative', flex: 1, minHeight: 280, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ position: 'absolute', right: 12, bottom: 12, zIndex: 2, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
             <IconButton size='small' aria-label={L.zoomIn} onClick={() => zoomBy(1.25)}><i className='ri-add-line' /></IconButton>
             <IconButton size='small' aria-label={L.zoomOut} onClick={() => zoomBy(0.8)}><i className='ri-subtract-line' /></IconButton>
@@ -488,7 +488,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
       {/* 오른쪽: 선택한 흐름 · 흐름 목록 · VM 별 규칙 · 행렬 */}
       {/* MOAVI: 오른쪽에 VM·영역 패널이 열려 있으면 흐름 목록은 접어 지도를 넓게 (세 칸이면 지도가 너무 작아짐) */}
       {!compact && (
-      <Box sx={{ display: hideSide ? 'none' : undefined, width: { xs: '100%', md: 340 }, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', maxHeight: { md: '100%' }, bgcolor: 'background.paper' }} data-testid='pulse-side'>
+      <Box sx={{ display: hideSide ? 'none' : undefined, width: { xs: '100%', md: 'min(38%, 340px)' }, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'auto', maxHeight: { md: '100%' }, bgcolor: 'background.paper' }} data-testid='pulse-side'>
         {selLink && (
           <Box data-testid='pulse-detail' sx={{ p: 1.75, borderBottom: 1, borderColor: 'divider' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
