@@ -1,5 +1,7 @@
 'use client'
 
+import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 // Logging tab of the Network Security page (ui#1114): the firewall log of one
 // element of the infrastructure at a time, picked in a single list (the
 // cluster's host rules, a node, a guest, a security group). Reading every log
@@ -10,7 +12,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Autocomplete, Box, InputAdornment, TextField, Tooltip, Typography, useTheme } from '@mui/material'
+import { Autocomplete, Box, Button, InputAdornment, TextField, Tooltip, Typography, useTheme } from '@mui/material'
 
 import { GuestGlyph, NodeGlyph } from '@/components/ui/glyphs'
 import FirewallLogView from '@/components/firewall/FirewallLogView'
@@ -87,6 +89,8 @@ function useInventory(connectionId: string) {
 export default function LoggingTab({ selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {
   const theme = useTheme()
   const t = useTranslations()
+  const tr = useNetText()
+  const [kind, setKind] = useState<Target['kind'] | ''>('')
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
 
@@ -148,7 +152,7 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
   // The log picker: first on the row of the filters once a log is picked, alone above the hint before.
   const picker = (
     <Autocomplete
-      options={options}
+      options={options.filter(o => !kind || kind === o.kind)}
       value={target}
       onChange={(_, v) => { if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}
       getOptionDisabled={o => o.kind === 'microseg' && !microsegAvailable}
@@ -200,7 +204,26 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
   )
 
   return (
-    <Box sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto',
+      '& .MuiOutlinedInput-root, & .MuiButton-root': { borderRadius: '3px' },
+      '& .MuiTableCell-head': { fontWeight: 700, fontSize: 12 },
+      '& .MuiTableCell-body': { fontSize: 13 } }}>
+      <Box sx={netHead}>
+        <i className='ri-file-list-3-line' aria-hidden />
+        {target?.kind === 'microseg' ? tr('영역 이벤트', 'Zone events') : tr('방화벽 기록', 'Firewall records')}
+        {(['', 'cluster', 'node', 'vm', 'group', 'microseg'] as const).map(key => {
+          const available = options.filter(option => !key || option.kind === key)
+          if (key === 'cluster' && !available.length) return null
+          return <Button key={key} size='small' aria-pressed={kind === key} variant={kind === key ? 'contained' : 'text'}
+            disabled={key === 'microseg' ? !microsegAvailable : !available.length}
+            onClick={() => {
+              setKind(key)
+              setTarget(key === 'cluster' || key === 'microseg' ? available[0] : null)
+            }}>
+            {key ? groupLabel(key) : tr('전체 대상', 'All targets')}
+          </Button>
+        })}
+      </Box>
       {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}
 
       {target?.kind === 'microseg' ? (
