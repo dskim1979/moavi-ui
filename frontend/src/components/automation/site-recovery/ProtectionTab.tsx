@@ -640,7 +640,7 @@ export default function ProtectionTab({
                 {!selectedOrphan && <>
                 {selected.status !== 'failed_over' && <Tooltip title='' arrow>
                   <span>
-                    <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} onClick={() => onSyncJob(selected.id)} disabled={selected.status === 'failed_over'}>
+                    <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} onClick={() => onSyncJob(selected.id)} disabled={(selected.status as string) === 'failed_over'}>
                       {t('siteRecovery.protection.syncNow')}
                     </Button>
                   </span>

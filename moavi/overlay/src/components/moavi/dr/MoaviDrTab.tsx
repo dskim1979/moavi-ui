@@ -85,6 +85,9 @@ type Replica = {
   /** 복구 지점 (새 것이 앞) */
   points?: { id: string; at: string; quiesced: boolean }[]
 }
+/** MOAVI: 화면에 보일 VM 이름 — 원본 이름을 못 받아 내부 ID 가 이름 자리에 온 경우에는 Proxmox VM 번호로 */
+const vmLabel = (r: Replica | null | undefined, fallback: string) =>
+  r?.name && r.name !== r.sourceVmId && r.name !== r.id ? r.name : r?.targetVmid ? `VM ${r.targetVmid}` : fallback
 type Member = { jobId: string; delaySec: number; identity?: Identity; replica: Replica | null }
 /** 보호 그룹 정책 — 복제 주기 · 복구 시점 목표 · 훈련 결과 메일 */
 type Policy = {
@@ -282,7 +285,7 @@ const WZ = {
     cPoints: '복구 지점을 남길 수 있는 저장소', cNoPoints: '이 저장소는 스냅샷을 못 써서 마지막 복제본만 남습니다',
     cUnmapped: (s: string) => `복제 시작 때 정한 브리지를 그대로 쓰는 포트그룹: ${s}`,
     pfOk: '모두 통과', pfWarns: (n: number) => `주의 ${n}건`, pfErrors: (n: number) => `오류 ${n}건`, recheck: '다시 점검',
-    idCount: (n: number, t: number) => `${t}대 중 ${n}대 IP 정함`, back: '이전', create: '만들기',
+    idCount: (n: number, t: number) => (n ? `${t}대 중 ${n}대 바꿈` : '바꾸지 않음 (원래 IP 그대로)'), back: '이전', create: '만들기',
   },
   en: {
     steps: ['VMs · order', 'Target', 'Network', 'Re-IP', 'Protection', 'Preflight', 'Summary'],
@@ -312,7 +315,7 @@ const WZ = {
     cPoints: 'Storage can keep recovery points', cNoPoints: 'This storage has no snapshots: only the latest replica is kept',
     cUnmapped: (s: string) => `Port groups on the bridge chosen at replication start: ${s}`,
     pfOk: 'All passed', pfWarns: (n: number) => `${n} warnings`, pfErrors: (n: number) => `${n} errors`, recheck: 'Check again',
-    idCount: (n: number, t: number) => `IP set for ${n} of ${t}`, back: 'Back', create: 'Create',
+    idCount: (n: number, t: number) => (n ? `Changed for ${n} of ${t}` : 'Not changed (original IPs)'), back: 'Back', create: 'Create',
   },
 }
 
@@ -359,7 +362,8 @@ function ReplicaTransfer({ r, ko, compact }: { r: Replica; ko: boolean; compact?
 }
 
 const fmtTime = (iso: string | null | undefined, ko: boolean) => (iso ? new Date(iso).toLocaleString(ko ? 'ko-KR' : 'en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
-const gib = (b: number) => `${(b / 1024 ** 3).toFixed(b > 100 * 1024 ** 3 ? 0 : 1)} GiB`
+// MOAVI: 1 TiB 넘으면 TiB 로 (14368 GiB → 14.0 TiB), 그 아래는 천 단위 쉼표
+const gib = (b: number) => (b >= 1024 ** 4 ? `${(b / 1024 ** 4).toFixed(1)} TiB` : `${(b / 1024 ** 3).toLocaleString('en-US', { minimumFractionDigits: b > 100 * 1024 ** 3 ? 0 : 1, maximumFractionDigits: b > 100 * 1024 ** 3 ? 0 : 1 })} GiB`)
 const netLabel = (n: Net | null | undefined, L: L) => (!n || n.mode === 'down' ? L.netDown
   : n.mode === 'map' ? n.map?.map(r => `${r.source} → ${r.mode === 'down' ? L.netDown : L.isolated(r.bridge || '—', r.vlan)}`).join(' · ') || '—'
   : L.isolated(n.bridge || '—', n.vlan))
@@ -388,7 +392,7 @@ function RpoChip({ r, L }: { r: Replica | null; L: L }) {
 /** 네트워크 고르기 */
 function NetPicker({ value, onChange, bridges, L }: { value: Net; onChange: (n: Net) => void; bridges: string[]; L: L }) {
   return (
-    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+    <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: value.mode === 'bridge' ? 'repeat(auto-fit, minmax(140px, 1fr))' : 'minmax(0,1fr)', alignItems: 'center' }}>
       <TextField select size='small' label={L.network} value={value.mode} onChange={e => onChange({ ...value, mode: e.target.value as Net['mode'], bridge: value.bridge || bridges[0] || null })} sx={{ minWidth: 170 }}>
         <MenuItem value='down'>{L.mNone}</MenuItem>
         <MenuItem value='bridge'>{L.mBridge}</MenuItem>
@@ -532,7 +536,7 @@ function TestDialog({
     <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
       <RecoveryTitle
         icon='flask-line'
-        title={g ? L.tGroupTitle(g.name) : L.tTitle(target.replica!.name)}
+        title={g ? L.tGroupTitle(g.name) : L.tTitle(vmLabel(target.replica, L.goneVm))}
         subtitle={'VMware → Proxmox'}
         onClose={onClose}
       />
@@ -563,25 +567,28 @@ function TestDialog({
                 </MenuItem>
                 {group.members.map((m) => (
                   <MenuItem key={m.jobId} value={m.jobId} disabled={!m.replica?.hasCopy || !!m.replica.failover}>
-                    {m.replica?.name ?? L.goneVm}
+                    {vmLabel(m.replica, L.goneVm)}
                   </MenuItem>
                 ))}
               </TextField>
             ) : (
-              <b>{target.replica?.name ?? g?.name}</b>
+              <b>{target.replica ? vmLabel(target.replica, L.goneVm) : g?.name}</b>
             )}
             <PointPicker ko={ko} byTime={!!g} value={point} onChange={setPoint} points={g ? groupPoints(g) : (target.replica?.points ?? [])} />
             {optionsError && <Alert severity='error'>{L.optionsError}</Alert>}
             {!o && !optionsError && <CircularProgress size={22} />}
             {o && !g && !point && (
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Box sx={{ display: 'grid', gap: 0.75 }}>
+                {/* MOAVI: 다른 칸과 같은 폭, 비어 있어도 '같은 저장소'가 보이게 (전에는 이름표만 칸 안에 떠 있었음) */}
                 <TextField
                   select
+                  fullWidth
                   size='small'
                   label={L.copyTo}
                   value={copyStorage}
                   onChange={(e) => setCopyStorage(e.target.value)}
-                  sx={{ minWidth: 'min(260px, 100%)', maxWidth: '100%' }}
+                  SelectProps={{ displayEmpty: true }}
+                  InputLabelProps={{ shrink: true }}
                 >
                   <MenuItem value=''>
                     {L.sameStorage} ({rs.map((s) => s.id).join(', ')})
@@ -594,12 +601,10 @@ function TestDialog({
                     </MenuItem>
                   ))}
                 </TextField>
-                <Chip
-                  size='small'
-                  color={fast ? 'success' : 'warning'}
-                  variant='outlined'
-                  label={`${L.method}: ${fast ? L.fast(rs.map((s) => s.type).join('·')) : L.full(gib(o.diskBytes))}`}
-                />
+                <Typography variant='caption' sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: fast ? 'success.main' : 'warning.main' }}>
+                  <i className={fast ? 'ri-flashlight-line' : 'ri-time-line'} />
+                  {`${L.method}: ${fast ? L.fast(rs.map((s) => s.type).join('·')) : L.full(gib(o.diskBytes))}`}
+                </Typography>
               </Box>
             )}
             {o && !g && !point && !fast && (
@@ -621,20 +626,19 @@ function TestDialog({
               ) : (
                 <NetPicker value={net} onChange={setNet} bridges={o.bridges} L={L} />
               )}
-              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-                <KeepPicker value={keep} onChange={setKeep} L={L} />
+              <KeepPicker value={keep} onChange={setKeep} L={L} />
+              {/* MOAVI: 켜고 끄는 것은 입력 칸 옆이 아니라 한 줄에 모아서 */}
+              <Box sx={{ display: 'flex', columnGap: 3, rowGap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
                 <FormControlLabel control={<Switch checked={start} onChange={(e) => setStart(e.target.checked)} />} label={L.startNow} />
-              </Box>
-              {g ? (
-                <FormControlLabel
-                  control={<Checkbox checked={useMemberId} onChange={(e) => setUseMemberId(e.target.checked)} />}
-                  label={L.useMemberId}
-                />
-              ) : (
-                <>
+                {g ? (
+                  <FormControlLabel
+                    control={<Checkbox checked={useMemberId} onChange={(e) => setUseMemberId(e.target.checked)} />}
+                    label={L.useMemberId}
+                  />
+                ) : (
                   <FormControlLabel control={<Switch checked={idOn} onChange={(e) => setIdOn(e.target.checked)} />} label={L.identity} />
-                </>
-              )}
+                )}
+              </Box>
             </Box>
           </NetPanel>
         )}
@@ -876,7 +880,7 @@ function GroupDialog({
   const pf = pfData?.data
   const pfOf = (id: string) => pf?.members?.find((x) => x.jobId === id)
   if (!open) return null
-  const nameOf = (id: string) => replicas.find((r) => r.id === id)?.name || L.goneVm
+  const nameOf = (id: string) => vmLabel(replicas.find((r) => r.id === id), L.goneVm)
   // 다른 그룹에 든 VM — 한 VM 은 한 그룹에만
   const otherGroupOf = new Map<string, string>()
   for (const g of groups) if (g.id !== group?.id) for (const m of g.members) otherGroupOf.set(m.jobId, g.name)
@@ -1306,7 +1310,7 @@ function GroupDialog({
                             <TableCell>
                               <FormControlLabel
                                 disabled={otherGroupOf.has(r.id)}
-                                label={r.name}
+                                label={vmLabel(r, L.goneVm)}
                                 control={
                                   <Checkbox
                                     size='small'
@@ -1811,7 +1815,7 @@ function GroupDialog({
                       setPolicy((p) => ({ ...p, copyRateLimit: v > 0 ? { ...(p.copyRateLimit ?? {}), mbps: v } : null }))
                     }}
                     sx={{ width: 200 }}
-                    InputProps={{ endAdornment: <Typography variant='caption'>MB/s</Typography> }}
+                    InputProps={{ endAdornment: <Typography variant='caption' sx={{ whiteSpace: 'nowrap', ml: 0.5 }}>MB/s</Typography> }}
                   />
                   <FormControlLabel
                     control={
@@ -2140,7 +2144,7 @@ function GroupDialog({
                         : sched.kind === 'daily'
                           ? L.pDaily + ' ' + sched.times?.join(', ')
                           : sched.kind === 'every'
-                            ? L.hours(sched.hours)
+                            ? L.every(sched.hours)
                             : (group?.policyText?.replicaSchedule ?? '—')
                     ],
                     [L.pRpo, policy.rpoTargetMin ? L.pRpoMin(policy.rpoTargetMin) : L.pRpoAuto],
@@ -2225,7 +2229,8 @@ function RecoveryTitle({
 }
 
 const formBody = { display: 'grid', gap: 1.5, p: 1.75, gridTemplateColumns: 'minmax(0,1fr)' }
-const verifyStyle = { bgcolor: 'action.hover', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'error.main' } }
+// MOAVI: 배경은 입력 칸에만 — 전체에 깔면 이름표·아래 글까지 빨간 칸 안처럼 보였음
+const verifyStyle = { '& .MuiOutlinedInput-root': { bgcolor: 'action.hover' }, '& .MuiOutlinedInput-notchedOutline': { borderColor: 'error.main' } }
 
 function FailoverDialog({
   group,
@@ -2317,7 +2322,7 @@ function FailoverDialog({
                       disabled={!usable(m)}
                       checked={sel.has(m.jobId)}
                       onChange={() => toggle(m.jobId)}
-                      inputProps={{ 'aria-label': m.replica?.name || L.goneVm, 'data-testid': 'dr-failover-vm-' + m.jobId } as any}
+                      inputProps={{ 'aria-label': vmLabel(m.replica, L.goneVm), 'data-testid': 'dr-failover-vm-' + m.jobId } as any}
                     />
                   </TableCell>
                   <TableCell>
@@ -2325,7 +2330,7 @@ function FailoverDialog({
                     {i < group.members.length - 1 && !!m.delaySec && ' · ' + L.sec(m.delaySec)}
                   </TableCell>
                   <TableCell>
-                    {m.replica?.name || L.goneVm}
+                    {vmLabel(m.replica, L.goneVm)}
                     {m.replica?.failover
                       ? ko
                         ? ' · 이미 장애 전환됨'
@@ -2375,15 +2380,16 @@ function FailoverDialog({
         </NetPanel>
         <Typography variant='body2' aria-live='polite' data-testid='dr-recovery-selection'>
           {ko ? `복구 대상 ${selected.length}대` : `VMs to recover (${selected.length})`} ·{' '}
-          {selected.map((m) => m.replica?.name || L.goneVm).join(', ') || '—'}
+          {selected.map((m) => vmLabel(m.replica, L.goneVm)).join(', ') || '—'}
         </Typography>
         <TextField
           sx={verifyStyle}
           autoComplete='off'
           size='small'
           label={L.fConfirm(group.name)}
-          helperText={group.name}
-          FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }}
+          placeholder={group.name}
+          InputLabelProps={{ shrink: true }}
+          fullWidth
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
         />
@@ -2470,10 +2476,10 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
             <TableBody>
               {vms.map((m) => (
                 <TableRow key={m.jobId}>
-                  <TableCell>{m.replica?.name || L.goneVm}</TableCell>
+                  <TableCell>{vmLabel(m.replica, L.goneVm)}</TableCell>
                   <TableCell>{m.replica?.targetNode}</TableCell>
                   <TableCell sx={{ fontWeight: 700, color: 'error.main' }}>{m.replica?.targetVmid ?? '—'}</TableCell>
-                  <TableCell>VMware · {m.replica?.name}</TableCell>
+                  <TableCell>VMware · {vmLabel(m.replica, L.goneVm)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -2501,8 +2507,9 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
           autoComplete='off'
           size='small'
           label={L.fConfirm(group.name)}
-          helperText={group.name}
-          FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }}
+          placeholder={group.name}
+          InputLabelProps={{ shrink: true }}
+          fullWidth
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           inputProps={{ 'data-testid': 'dr-reprotect-confirm' }}
@@ -3219,7 +3226,7 @@ function JobList({ d, free, ko, names, J, L, open, edit, renderVm, renderJob, te
     ]
   })
   const x = list.active
-  const ids = new Set(x?.g ? x.g.members.map(m => m.jobId) : x?.rs.map(r => r.id))
+  const ids = new Set<string>(x?.g ? x.g.members.map(m => m.jobId) : x?.rs.map(r => r.id))
   const points = x && <PointsBoard d={d} ids={ids} ko={ko} L={L} open={open} test={test} reprotect={reprotect} />
   return <Box>
     {list.summary}
@@ -3526,7 +3533,7 @@ function PlanBoard({
         view: (g) =>
           g.members
             .slice(0, 2)
-            .map((m, i) => i + 1 + '. ' + (m.replica?.name ?? L.goneVm))
+            .map((m, i) => i + 1 + '. ' + vmLabel(m.replica, L.goneVm))
             .join(' → ') + (g.members.length > 2 ? ' +' + (g.members.length - 2) : '')
       },
       { label: tr('테스트망', 'Test network'), value: (g) => netLabel(g.testNetwork, L) },
@@ -3575,7 +3582,7 @@ function PlanBoard({
                 <Stage
                   key={m.jobId}
                   index={i}
-                  title={m.replica?.name ?? L.goneVm}
+                  title={vmLabel(m.replica, L.goneVm)}
                   hint={
                     i === g.members.length - 1
                       ? tr('마지막 VM', 'Last VM')
@@ -3740,7 +3747,7 @@ function EmergencyBoard({
                 <Stage
                   index={i}
                   key={m.jobId}
-                  title={m.replica?.name ?? L.goneVm}
+                  title={vmLabel(m.replica, L.goneVm)}
                   hint={[m.replica?.targetNode, m.replica?.targetVmid].filter(Boolean).join(' · ')}
                   end={m.jobId === x.m.jobId ? <Chip size='small' color='primary' label={tr('선택', 'Selected')} /> : badge(m.replica)}
                 />
@@ -4484,7 +4491,7 @@ function JobDialog({
                     </ChartContainer>
                   </Box>
                 ) : (
-                  <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
                     {J.bwEmpty}
                   </Typography>
                 )}
@@ -4538,7 +4545,7 @@ function JobDialog({
                     ))}
                   </Box>
                 ) : (
-                  <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
                     {J.noLogs}
                   </Typography>
                 )}
@@ -4612,7 +4619,7 @@ function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, showHistory, hi
     {!total ? (
             <Alert severity='info' action={<Button size='small' disabled={disabled} onClick={() => edit(null)} data-testid='dr-drill-make-group'>{L.makeGroup}</Button>}>{L.noGroupsDrill}</Alert>
     ) : list.withDetail(list.active && (({g,running,sch}) => <Box sx={{ display: 'grid', gap: 1 }}>
-      <b>{g.name} · {g.members.map(m => m.replica?.name || L.goneVm).join(', ') || L.emptyGroup}</b>
+      <b>{g.name} · {g.members.map(m => vmLabel(m.replica, L.goneVm)).join(', ') || L.emptyGroup}</b>
       <span>{L.drillNet} · {netLabel(g.drill.network, L)}</span>
                         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                           {running
