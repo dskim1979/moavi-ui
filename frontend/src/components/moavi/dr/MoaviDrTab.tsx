@@ -2228,6 +2228,164 @@ function PlanBoard({
   )
 }
 
+function EmergencyBoard({
+  d,
+  ko,
+  L,
+  open,
+  J,
+  recover,
+  reprotect
+}: BoardProps & {
+  J: JL
+  recover: (g: Group, jobId: string | null) => void
+  reprotect: (g: Group) => void
+}) {
+  const tr = useNetText()
+  const rows = d.groups.flatMap((g) => g.members.map((m, i) => ({ g, m, i, r: m.replica })))
+  const ready = ({ r }: (typeof rows)[number]) => !!r?.hasCopy && !r.failover
+  const over = rows.filter((x) => x.r?.failover)
+  const goal = ({ r, g }: (typeof rows)[number]) =>
+    g.policy?.rpoTargetMin ? g.policy.rpoTargetMin * 60 : (r?.rpoTargetSec ?? r?.intervalSec ?? null)
+  const badge = (r: Replica | null) => <Chip size='small' variant='outlined' label={J.st[replicaState(r)]} color={JOB_CHIP[replicaState(r)]} />
+  const list = useRecoveryList(rows, {
+    title: tr('복구 대상 VM', 'Recovery VMs'),
+    icon: 'alert-line',
+    id: (x) => x.g.id + '/' + x.m.jobId,
+    rowTestId: (x) => 'dr-emergency-' + x.g.id + (x.i ? '-' + x.m.jobId : ''),
+    search: ({ g, r }) => [g.name, r?.name, r?.targetVmid, r?.targetNode].join(' '),
+    ...summarize(
+      rows,
+      { label: tr('전체 VM', 'All VMs'), value: rows.length, icon: 'computer-line', hint: tr('복제 작업 ', 'Jobs ') + d.groups.length },
+      [
+        ['ready', tr('복구 가능', 'Recoverable'), ready, 'shield-line', 'success.main'],
+        ['over', tr('장애 전환됨', 'Failed over'), (x) => !!x.r?.failover, 'route-line', 'warning.main'],
+        [
+          'late',
+          tr('목표 초과', 'RPO exceeded'),
+          (x) => !x.r?.failover && (x.r?.rpo.ageSec ?? -1) > (goal(x) ?? Infinity),
+          'time-line',
+          'error.main'
+        ],
+        ['copy', tr('복사 중', 'Copying'), (x) => !!x.r?.transfer, 'refresh-line', 'primary.main'],
+        ['err', tr('복제 오류', 'Copy failed'), (x) => x.r?.rpo.reason === 'error', 'error-warning-line', 'error.main']
+      ]
+    ),
+    columns: [
+      { label: tr('복제 작업', 'Job'), value: (x) => x.g.name, view: (x) => <b>{x.g.name}</b> },
+      { label: 'VM', value: (x) => x.r?.name ?? L.goneVm },
+      { label: tr('대상 노드', 'Target node'), value: (x) => x.r?.targetNode ?? '—' },
+      { label: tr('복구 시점', 'Recovery point'), value: (x) => x.r?.lastSyncAt ?? '', view: (x) => fmtTime(x.r?.lastSyncAt, ko) },
+      { label: L.colState, value: (x) => J.st[replicaState(x.r)], view: (x) => badge(x.r) },
+      {
+        label: L.colAct,
+        view: (x) => (
+          <>
+            <Button
+              size='small'
+              color='error'
+              data-testid={'dr-recover-vm-' + x.m.jobId}
+              disabled={!d.licensed || !ready(x)}
+              onClick={() => recover(x.g, x.m.jobId)}
+            >
+              {tr('이 VM만', 'This VM')}
+            </Button>
+            {canReprotect(x.r) && (
+              <Button size='small' disabled={!d.licensed} onClick={() => reprotect(x.g)}>
+                {tr('작업 다시 보호', 'Reprotect job')}
+              </Button>
+            )}
+            <IconButton size='small' aria-label={tr('작업 보기', 'View job')} onClick={() => list.select(x)}>
+              <i className='ri-arrow-right-s-line' />
+            </IconButton>
+          </>
+        )
+      }
+    ]
+  })
+  const x = list.active
+  const g = x?.g
+  return (
+    <Box data-testid='dr-emergency'>
+      {list.summary}
+      <Alert severity='warning' sx={{ mb: 1.5 }}>
+        {tr(
+          '원본 사이트 장애 시 Proxmox 복제본을 켭니다. VMware 원본 VM은 끄거나 바꾸지 않습니다. 원본의 전원 상태를 모르면 IP 충돌을 피하기 위해 네트워크 연결을 끊고 시작하세요.',
+          'Starts Proxmox replicas during an outage. VMware sources are neither stopped nor changed. If their power state is unknown, start disconnected to avoid IP conflicts.'
+        )}
+      </Alert>
+      <Box sx={netSplit}>
+        {list.table}
+        {x && g && (
+          <NetPanel
+            title={g.name}
+            icon='stack-line'
+            action={
+              <Button size='small' onClick={() => open(g.id)}>
+                {tr('작업 상세', 'Job details')}
+              </Button>
+            }
+          >
+            <GroupRoute g={g} />
+            <Facts
+              items={[
+                [J.rpoTarget, fmtDur(goal(x), ko)],
+                [J.rpoActual, fmtDur(x.r?.rpo.ageSec, ko)],
+                [J.last, fmtTime(x.r?.lastSyncAt, ko)]
+              ]}
+            />
+            <Box sx={netHead}>
+              {tr('복구 순서', 'Recovery order')} · {g.members.length}
+            </Box>
+            {g.members.map((m, i) => (
+              <Stage
+                index={i}
+                key={m.jobId}
+                title={m.replica?.name ?? L.goneVm}
+                hint={[m.replica?.targetNode, m.replica?.targetVmid].filter(Boolean).join(' · ')}
+                end={m.jobId === x.m.jobId ? <Chip size='small' color='primary' label={tr('선택', 'Selected')} /> : badge(m.replica)}
+              />
+            ))}
+            <Box sx={{ ...netRow, p: 1.5 }}>
+              <Button
+                variant='contained'
+                size='small'
+                color='error'
+                disabled={!d.licensed || jobState(g) === 'failed_over' || !g.members.some((m) => m.replica?.hasCopy)}
+                onClick={() => recover(g, null)}
+                data-testid={'dr-recover-' + g.id}
+              >
+                {tr('작업 전체 복구', 'Recover entire job')}
+              </Button>
+              {g.members.some((m) => canReprotect(m.replica)) && (
+                <Button size='small' variant='outlined' disabled={!d.licensed} data-testid={'dr-reprotect-' + g.id} onClick={() => reprotect(g)}>
+                  {tr('다시 보호', 'Protect again')}
+                </Button>
+              )}
+            </Box>
+            <Box sx={netHead}>
+              {tr('Proxmox에서 운영 중', 'Running on Proxmox')} · {over.length}
+            </Box>
+            {over.map((y) => (
+              <Button key={y.g.id + '/' + y.m.jobId} size='small' fullWidth onClick={() => list.select(y)}>
+                {y.g.name} · {y.r?.name} · {y.r?.targetVmid}
+              </Button>
+            ))}
+          </NetPanel>
+        )}
+      </Box>
+      {!rows.length && (
+        <Alert severity='info'>
+          {tr(
+            '복구할 작업이 없습니다. 복제 작업에 VM을 추가하고 첫 복제를 완료하세요.',
+            'No jobs to recover. Add VMs to a job and complete the first copy.'
+          )}
+        </Alert>
+      )}
+    </Box>
+  )
+}
+
 function replicaState(r: Replica | null) {
   return !r
     ? 'error'
@@ -2970,52 +3128,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       {show('plans') && <PlanBoard d={d} ko={ko} L={L} open={setJobOpen} edit={(group,startStep)=>setGroupEdit({open:true,group,startStep})}
         test={group=>setTestTarget({group})} report={setReport}/>}
 
-      {/* 긴급 복구 — 장애 때 Proxmox 쪽 복제본을 켬 (VMware 원본에는 손대지 않음) */}
-      {show('emergency') && <Card variant='outlined' data-testid='dr-emergency'>
-        <CardContent>
-          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '긴급 복구' : 'Emergency recovery'}</Typography>
-          <Alert severity='warning' sx={{ my: 1 }}>{ko ? '원본 사이트 장애 시 Proxmox 복제본을 켭니다. VMware 원본 VM은 끄거나 바꾸지 않습니다. 원본의 전원 상태를 모르면 IP 충돌을 피하기 위해 네트워크 연결을 끊고 시작하세요.' : 'Starts the Proxmox replicas when the source site is down. The VMware source VMs are neither stopped nor changed — if the source is still up, start with the network down.'}</Alert>
-          {d.groups.length === 0 ? <Typography variant='body2' color='text.secondary'>{ko ? '복구할 작업이 없습니다. 복제 작업에 VM을 추가하고 첫 복제를 완료하세요.' : 'No jobs to recover. Add VMs to a replication job and complete the first copy.'}</Typography> : (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size='small' sx={{ minWidth: 760 }}>
-                <TableHead><TableRow>{(ko ? ['복제 작업', 'VM', '복구 시점', '상태', '동작'] : ['Job', 'VMs', 'Recovery point', 'State', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-                <TableBody>
-                  {d.groups.map(g => {
-                    const st = jobState(g)
-                    const f = jobFigures(g)
-                    return (
-                      <TableRow key={g.id} data-testid={`dr-emergency-${g.id}`}>
-                        <TableCell><b>{g.name}</b></TableCell>
-                        <TableCell>
-                          {/* VM 별 복구 — 그 VM 만 고른 채로 같은 창을 엶 */}
-                          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-                            {g.members.map(m => (
-                              <Box key={m.jobId} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography variant='body2' sx={{ flex: 1 }}>{m.replica?.name ?? L.goneVm}{m.replica?.failover ? (ko ? ' · 장애 전환됨' : ' · failed over') : ''}</Typography>
-                                <Button size='small' color='error' sx={{ minWidth: 0, py: 0 }} disabled={disabled || !m.replica?.hasCopy || !!m.replica?.failover}
-                                  onClick={() => { setFailoverOnly(m.jobId); setFailoverGroup(g) }} data-testid={`dr-recover-vm-${m.jobId}`}>{ko ? '이 VM만' : 'This VM'}</Button>
-                              </Box>
-                            ))}
-                          </Box>
-                        </TableCell>
-                        <TableCell>{fmtTime(f.last, ko)}</TableCell>
-                        <TableCell><Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={st === 'paused' ? 'outlined' : 'filled'} /></TableCell>
-                        <TableCell>
-                          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                            <Button size='small' variant='outlined' color='error' disabled={disabled || st === 'failed_over' || !f.rs.some(r => r.hasCopy)} onClick={() => { setFailoverOnly(null); setFailoverGroup(g) }} data-testid={`dr-recover-${g.id}`}>{L.recover}</Button>
-                            {/* 장애 전환의 짝 — VMware 가 살아나면 DR 변경을 버리고 다시 복제 */}
-                            {g.members.some(m => canReprotect(m.replica)) && <Button size='small' variant='outlined' startIcon={<i className='ri-shield-check-line' />} disabled={disabled} onClick={() => setReprotectGroup(g)} data-testid={`dr-reprotect-${g.id}`}>{ko ? '다시 보호' : 'Protect again'}</Button>}
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </Box>
-          )}
-        </CardContent>
-      </Card>}
+      {show('emergency') && <EmergencyBoard d={d} ko={ko} L={L} J={J} open={setJobOpen} reprotect={setReprotectGroup}
+        recover={(group,jobId)=>{setFailoverOnly(jobId);setFailoverGroup(group)}}/>}
 
       {compact && <DrillJobs d={d} ko={ko} L={L} setReport={setReport} askConfirm={askConfirm} act={act}
         history={drillHistory} edit={group => setGroupEdit({ open: true, group })} />}
