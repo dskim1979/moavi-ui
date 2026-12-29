@@ -7787,7 +7787,10 @@
       "reseedFailed": "无法将完整复制加入队列。",
       "vmSyncDuration": "上次同步耗时",
       "vmBandwidth": "过去 24 小时的带宽，峰值 {peak}/s",
-      "deleteConfirmTarget": "要删除复制作业 \"{name}\" 吗？"
+      "deleteConfirmTarget": "要删除复制作业 \"{name}\" 吗？",
+      "deletePurgeLabel": "Also delete restore points",
+      "deletePurgeHint": "Deletes the restore points (snapshots) this job made on the source and target storage. Points used by a test failover are kept.",
+      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from orphaned snapshots in the Snapshots tab."
     },
     "jobs": {
       "failedOver": "已故障转移",

@@ -597,7 +597,7 @@ return { data, status: 200 }
   /**
    * DELETE request - retourne { data: T }
    */
-  async delete<T = any>(path: string, options: Pick<OrchestratorRequestOptions, 'encodedSlash'> = {}): Promise<OrchestratorResponse<T>> {
+  async delete<T = any>(path: string, options: Pick<OrchestratorRequestOptions, 'encodedSlash' | 'timeout'> = {}): Promise<OrchestratorResponse<T>> {
     const data = await orchestratorFetch<T>(path, { method: 'DELETE', ...options })
 
     
@@ -801,8 +801,10 @@ return this.get<ClusterMetrics[]>(`${orchestratorPath`/metrics/${connectionId}/h
     return this.put<any>(orchestratorPath`/replication/jobs/${id}`, body)
   }
 
-  deleteReplicationJob(id: string) {
-    return this.delete<{ status: string; purged_snapshots?: number }>(orchestratorPath`/replication/jobs/${id}`)
+  deleteReplicationJob(id: string, opts: { purgeSnapshots?: boolean } = {}) {
+    return this.delete<{ status: string; purged_snapshots?: number; purge_failed?: number }>(`${orchestratorPath`/replication/jobs/${id}`}${opts.purgeSnapshots ? '?purge_snapshots=1' : ''}`,
+      // 복원 지점을 함께 지우면 양쪽 클러스터를 훑고 하나씩 지우므로 기본 30초보다 넉넉히
+      opts.purgeSnapshots ? { timeout: 300_000 } : {})
   }
 
   // The orchestrator applies these filters before touching any node, so passing
