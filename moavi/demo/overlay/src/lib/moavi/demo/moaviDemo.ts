@@ -12,6 +12,7 @@ import { NextResponse } from 'next/server'
 import { kubeDemoResponse } from './kubeDemo' // 쿠버네티스 화면 가짜 응답
 import { hvDemoAddresses, hvDemoConns } from './hvDemo' // Hyper-V · Nutanix · XenServer 가짜 자료
 import { guestNetworks } from './guestNet' // Proxmox VM 의 MAC·IP·네트워크
+import { resourceReport, resourceSavings } from './resourceDemo' // 리소스 화면 절감 자료 · PDF 보고서
 import { moavi12DemoResponse } from './moavi12Demo' // 1.2 화면(SDN 편집·컨테이너 이동·vMotion·cloud-init) 가짜 응답
 
 import mockDataJson from '@/lib/demo/mock-data.json'
@@ -834,14 +835,32 @@ function greenMetrics(data: any) {
   }
 }
 
-function resourcesOverview() {
+// 기본 overview 에 데모 VM 목록으로 계산한 절감 자료를 얹음 (화면·예측·계획·PDF 가 같은 자료를 씀)
+function overviewData() {
   const data = (EXTRA_MOCKS['GET:/api/v1/resources/overview'] as any).data
+  const guests = demoVms().filter((v: any) => !v.template)
+  const running = guests.filter((v: any) => v.status === 'running').length
+  const trends = data.trends ?? []
+  return {
+    ...data,
+    ...resourceSavings(CONN, clusterName(), demoVms(), demoNodes()),
+    kpis: { ...data.kpis, vms: { total: guests.length, running, stopped: guests.length - running } },
+    // 기본 자료는 하루치 시각이라 날짜가 이틀뿐 → 점마다 하루씩 (오늘까지)
+    trends: trends.map((p: any, i: number) => {
+      const day = new Date(Date.now() - (trends.length - 1 - i) * DAY).toISOString().slice(0, 10)
+      return { ...p, t: day, d: day }
+    }),
+  }
+}
+
+function resourcesOverview() {
+  const data = overviewData()
   return json({ data: { ...data, green: greenMetrics(data), greenConfigured: true } })
 }
 
 function forecastInsights(req: Request) {
   const en = isEn(req)
-  const data = (EXTRA_MOCKS['GET:/api/v1/resources/overview'] as any).data
+  const data = overviewData()
   const windowDays = DEFAULT_HISTORY_WINDOW_DAYS
   const trends = data.trends ?? []
   const { alerts } = calculateImprovedPredictions(data.kpis, trends.slice(-windowDays), data.thresholds, undefined, en ? 'en-US' : 'ko-KR')
@@ -872,18 +891,11 @@ function forecastInsights(req: Request) {
 
 function optimizationPlan(req: Request) {
   const en = isEn(req)
-  const data = (EXTRA_MOCKS['GET:/api/v1/resources/overview'] as any).data
-  const vms = demoVms()
-  const guestId = (vmid: unknown, node: string, type = 'qemu') => `${CONN}:${type}:${node}:${vmid}`
-  const over = data.overprovisioning
-  const stoppedCount = data.stoppedAllocation?.count ?? 0
+  const data = overviewData()
   const levers = buildPlanLevers({
-    // 데모 overview 의 과할당 VM·정지 VM 목록에는 실제 overview 의 id·목록이 없어 여기서 채움 (없으면 해당 항목이 빠짐)
-    overprovisioning: over && { ...over, topOverprovisioned: (over.topOverprovisioned ?? []).map((vm: any) => ({ ...vm, id: guestId(vm.vmid, vm.node), connName: clusterName() })) },
+    overprovisioning: data.overprovisioning,
     stopped: data.stoppedAllocation ?? null,
-    largestStopped: vms.filter((v: any) => v.status === 'stopped' && !v.template).slice(0, stoppedCount).map((v: any) => ({
-      id: guestId(v.vmid, v.node, v.type), name: v.name, node: v.node, connName: clusterName(), vcpu: v.maxcpu ?? 0, ramBytes: v.maxmem ?? 0,
-    })),
+    largestStopped: data.largestStopped,
     clusters: data.clusters ?? [],
     nodes: data.nodes ?? [],
     thresholds: data.thresholds,
@@ -1615,6 +1627,7 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   if (mail) return mail
   if (method === 'POST' && path === '/api/v1/resources/analyze') return resourcesAnalyze(req)
   if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview()
+  if (method === 'GET' && path === '/api/v1/resources/report') return resourceReport(req, overviewData(), isEn(req))
   if (method === 'GET' && path === '/api/v1/resources/forecast-insights') return forecastInsights(req)
   if (method === 'GET' && path === '/api/v1/resources/optimization-plan') return optimizationPlan(req)
   if (method === 'GET' && /^\/api\/v1\/pbs\/[^/]+\/backups\/trends$/.test(path)) return json(pbsTrends(new URL(req.url)))
