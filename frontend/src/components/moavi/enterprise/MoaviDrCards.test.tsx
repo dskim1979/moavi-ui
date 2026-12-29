@@ -40,7 +40,7 @@ describe('순수 판단', () => {
     const es = cardEntries([model([group({ id: 'ok', name: 'A' }), group({ id: 'bad', name: 'B', state: 'bad' }), group({ id: 'fo', name: 'C', home: 'b' })])])
     expect(es.map(e => e.group.id)).toEqual(['bad', 'ok', 'fo'])
     expect(es.find(e => e.group.id === 'fo')!.failedOver).toBe(true)
-    expect(cardSummary(es)).toMatchObject({ total: 3, ok: 2, late: 2 })
+    expect(cardSummary(es)).toMatchObject({ total: 3, ok: 1, late: 2 })
   })
 
   it('지난 시간 글', () => {
@@ -109,6 +109,12 @@ describe('화면', () => {
     expect(within(screen.getByTestId('drcards-snaps')).getByText('erp-db · 증분 복제 완료')).toBeInTheDocument()
     expect(screen.getByText('실패')).toBeInTheDocument()
     expect(screen.getByTestId('drcards-bw')).toBeInTheDocument()
+  })
+
+  it.each(['cards', 'list'] as const)('%s 보기에서 그룹 이름 단추로 선택', view => {
+    const p = render([model([group({})])], { view })
+    fireEvent.click(screen.getByRole('button', { name: 'ERP', pressed: true }))
+    expect(p.onSelect).toHaveBeenCalledTimes(1)
   })
 
   it('DR 런북 열기는 작업 창, 상세 정보 탭은 VM 별 상태', () => {

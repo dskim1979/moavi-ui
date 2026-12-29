@@ -73,7 +73,7 @@ export function ageText(iso: string | null | undefined, ko: boolean, now = Date.
 
 /** 요약 줄 숫자 */
 export function cardSummary(entries: DrCardEntry[]) {
-  const ok = entries.filter(e => e.state === 'ok' || e.state === 'sync').length
+  const ok = entries.filter(e => !e.failedOver && (e.state === 'ok' || e.state === 'sync')).length
   const late = entries.filter(e => e.state === 'warn' || e.state === 'bad' || e.state === 'idle' || e.failedOver).length
   const last = entries.map(e => latestSync(e.group)).filter((x): x is string => !!x).sort().at(-1) ?? null
   return { total: entries.length, ok, late, last }
@@ -134,7 +134,7 @@ function SiteArt({ nodes, tone, still }: { nodes: number | null | undefined; ton
 function text(ko: boolean) {
   return ko
     ? {
-        total: '전체 보호 그룹', ok: '정상', late: '지연', last: '최근 복제', ago: (a: string) => `${a} 전`, none: '없음',
+        total: '전체 보호 그룹', ok: '정상', late: '확인 필요', last: '최근 복제', ago: (a: string) => `${a} 전`, none: '없음',
         cards: '구성도', list: '목록', source: '원본', dr: 'DR',
         state: { ok: '정상', sync: '복사 중', warn: '늦음', bad: '오류', idle: '멈춤' } as Record<MapState, string>,
         failed: '장애 전환됨', runbook: 'DR 런북 열기', rpo: 'RPO', lastSync: '최근 복제', never: '아직 없음',
@@ -147,7 +147,7 @@ function text(ko: boolean) {
         empty: '보호 그룹이 없습니다', group: '보호 그룹', stateCol: '상태', path: '경로', method: '방식',
       }
     : {
-        total: 'Protection groups', ok: 'Healthy', late: 'Late', last: 'Last sync', ago: (a: string) => `${a} ago`, none: 'none',
+        total: 'Protection groups', ok: 'Healthy', late: 'Needs attention', last: 'Last sync', ago: (a: string) => `${a} ago`, none: 'none',
         cards: 'Map', list: 'List', source: 'Source', dr: 'DR',
         state: { ok: 'Healthy', sync: 'Copying', warn: 'Late', bad: 'Failing', idle: 'Paused' } as Record<MapState, string>,
         failed: 'Failed over', runbook: 'Open DR runbook', rpo: 'RPO', lastSync: 'Last sync', never: 'never',
@@ -216,17 +216,17 @@ function SummaryBar({ entries, view, onView, L, ko, pal }: { entries: DrCardEntr
   const s = cardSummary(entries)
   const last = ageText(s.last, ko)
   const cell = (icon: ReactNode, label: string, value: ReactNode, tid: string, last = false) => (
-    <Box data-testid={tid} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0, px: 2, borderRight: last ? 0 : `1px solid ${pal.line}`, '&:first-of-type': { pl: 0 } }}>
+    <Box data-testid={tid} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: '1 1 145px', minWidth: 0, px: 2, borderRight: last ? 0 : `1px solid ${pal.line}`, '&:first-of-type': { pl: 0 } }}>
       {icon}
       <Box sx={{ minWidth: 0 }}>
         <Typography sx={{ fontSize: '0.75rem', color: pal.muted }}>{label}</Typography>
-        <Typography sx={{ fontSize: '1.375rem', fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{value}</Typography>
+        <Typography sx={{ fontSize: '1.375rem', fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{value}</Typography>
       </Box>
     </Box>
   )
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', md: 'nowrap' }, rowGap: 2, bgcolor: pal.panel, border: `1px solid ${pal.line}`, borderRadius: 3, px: 2.25, py: 1.25 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 2, bgcolor: pal.panel, border: `1px solid ${pal.line}`, borderRadius: 3, px: 2.25, py: 1.25 }}>
       {cell(<svg width='28' height='31' viewBox='0 0 40 44' aria-hidden><path d='M20 2l16 6v12c0 10-7 18-16 22C11 38 4 30 4 20V8z' fill={C.blue} /><path d='M13 22l5 5 9-10' fill='none' stroke='#fff' strokeWidth='3.5' strokeLinecap='round' strokeLinejoin='round' /></svg>, L.total, s.total, 'drcards-sum-total')}
       {cell(<svg width='26' height='26' viewBox='0 0 36 36' aria-hidden><circle cx='18' cy='18' r='16' fill={C.green} /><path d='M11 18l5 5 9-10' fill='none' stroke='#062a1a' strokeWidth='3.5' strokeLinecap='round' strokeLinejoin='round' /></svg>, L.ok, s.ok, 'drcards-sum-ok')}
       {cell(<svg width='28' height='25' viewBox='0 0 38 34' aria-hidden><path d='M19 2L36 32H2z' fill={C.red} /><path d='M19 12v9M19 26h.01' stroke='#fff' strokeWidth='3.5' strokeLinecap='round' /></svg>, L.late, s.late, 'drcards-sum-late')}
@@ -280,14 +280,14 @@ function SiteBox({ e, side, role, L, pal, tid }: { e: DrCardEntry; side: MapSide
           <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: '0.75rem', fontWeight: 600, px: 1.1, py: 0.35, borderRadius: 999, maxWidth: '100%',
             bgcolor: alpha(hue, pal.dark ? 0.2 : 0.12), color: pal.dark ? (role === 'src' ? '#cfe0ff' : '#ffe1b8') : (role === 'src' ? 'var(--mui-palette-primary-main)' : 'var(--mui-palette-warning-main)'), border: `1px solid ${alpha(hue, 0.5)}` }}>
             <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: hi, flex: 'none' }} />
-            <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{role === 'src' ? L.source : L.dr} · {site.location || site.name}</Box>
+            <Box component='span' title={site.location || site.name} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{role === 'src' ? L.source : L.dr} · {site.location || site.name}</Box>
           </Box>
           <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, mt: 0.9, lineHeight: 1.3 }}>{site.product}</Typography>
-          <Typography sx={{ fontSize: '0.8125rem', color: pal.dark ? '#c9d3e6' : pal.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{site.host || site.name}</Typography>
+          <Typography title={site.host || site.name} sx={{ fontSize: '0.8125rem', color: pal.dark ? '#c9d3e6' : pal.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{site.host || site.name}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: mirror ? 'flex-end' : 'flex-start', columnGap: 1.5, rowGap: 0.25, fontSize: '0.75rem', color: pal.dark ? '#c9d3e6' : pal.text, mt: 0.9 }}>
             {site.nodes != null && <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Ic d={P.server} size={14} />{vmware ? L.esxi(site.nodes) : L.nodes(site.nodes)}</Box>}
             <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Ic d={P.monitor} size={14} />{L.vms(e.group.vms.length)}</Box>
-            {st.name && <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>{st.engine ? <EngineGlyph engine={st.engine} size={14} /> : <Ic d={P.db} size={14} />}<Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st.name}</Box></Box>}
+            {st.name && <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>{st.engine ? <EngineGlyph engine={st.engine} size={14} /> : <Ic d={P.db} size={14} />}<Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={st.name}>{st.name}</Box></Box>}
           </Box>
         </Box>
         {art}
@@ -392,11 +392,11 @@ function GroupCard({ e, selected, onSelect, onRunbook, L, ko, pal }: { e: DrCard
 
   return (
     <Box data-testid={`drcard-${e.group.id}`} onClick={onSelect} sx={{ bgcolor: pal.panel, border: `1px solid ${selected ? alpha(C.blue, 0.7) : pal.line}`, borderLeft: `5px solid ${C.blue}`, borderRadius: '6px 14px 14px 6px', cursor: 'pointer' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, borderBottom: `1px solid ${pal.line}`, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, borderBottom: `1px solid ${pal.line}`, flexWrap: 'wrap' }}>
         <Box sx={{ width: 34, height: 34, borderRadius: 2, display: 'grid', placeItems: 'center', color: 'color-mix(in srgb, #7fb0ff 55%, var(--mui-palette-text-primary))', bgcolor: alpha(C.blue, 0.12), flex: 'none' }}><Ic d={P.server} size={18} /></Box>
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-            <Typography sx={{ fontSize: '1rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.group.name}</Typography>
+            <Typography component='button' type='button' aria-pressed={selected} title={e.group.name} sx={{ p: 0, border: 0, background: 'transparent', cursor: 'pointer', color: 'inherit', fontSize: '1rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.group.name}</Typography>
             <Box component='span' data-testid={`drcard-state-${e.group.id}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.6, fontSize: '0.75rem', fontWeight: 600, px: 1.25, py: 0.4, borderRadius: 999, flex: 'none',
               bgcolor: alpha(good ? C.green : col === C.gray ? C.gray : C.orange, 0.16), color: good ? (pal.dark ? '#4fe0a0' : 'var(--mui-palette-success-main)') : col === C.gray ? pal.muted : (pal.dark ? '#ffb44d' : 'var(--mui-palette-warning-main)') }}>
               {good ? <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: C.green }} /> : <Ic d={P.warn} size={13} />}
@@ -405,14 +405,14 @@ function GroupCard({ e, selected, onSelect, onRunbook, L, ko, pal }: { e: DrCard
           </Box>
           <Tooltip arrow placement='bottom-start' title={<VmTip e={e} L={L} ko={ko} />}><Typography data-testid={`drcard-vms-${e.group.id}`} sx={{ fontSize: '0.75rem', color: pal.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'default', width: 'fit-content', maxWidth: '100%' }}>{vmLine(e.group, L)}</Typography></Tooltip>
         </Box>
-        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5, fontSize: '0.8125rem', flex: 'none' }}>
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5, fontSize: '0.8125rem', flexWrap: 'wrap', maxWidth: '100%' }}>
           <Ic d={good ? P.trend : P.warn} size={15} color={good ? '#6aa6ff' : C.red} />
           <span>{good ? `${L.rpo} ${rpo ?? L.never}` : rpoPill(e, L, ko)}</span>
           <Box sx={{ width: '1px', height: 16, bgcolor: pal.line }} />
           <span>{L.lastSync}: {last ? L.ago(last) : L.never}</span>
           <ButtonBase onClick={ev => { ev.stopPropagation(); onSelect(); onRunbook?.() }} data-testid={`drcard-runbook-${e.group.id}`}
             sx={{ border: `1px solid ${pal.dark ? '#33456a' : pal.line}`, borderRadius: 2, px: 1.25, py: 0.6, display: 'flex', alignItems: 'center', gap: 0.75, fontSize: '0.8125rem' }}>
-            {L.runbook}<Ic d={P.down} size={14} />
+            {onRunbook && e.group.id !== '_ungrouped' ? L.runbook : L.panel}<Ic d={P.down} size={14} />
           </ButtonBase>
         </Box>
       </Box>
@@ -440,7 +440,7 @@ function ListView({ entries, selected, onSelect, L, ko, pal }: { entries: DrCard
 
             return (
               <Box component='tr' key={e.key} onClick={() => onSelect(e.key)} data-testid={`drcards-row-${e.group.id}`} sx={{ cursor: 'pointer', bgcolor: selected === e.key ? alpha(C.blue, 0.1) : 'transparent' }}>
-                <td><b>{e.group.name}</b> <Box component='span' sx={{ color: pal.muted }}>{vmLine(e.group, L)}</Box></td>
+                <td><ButtonBase aria-pressed={selected === e.key} sx={{ fontWeight: 700, '&:focus-visible': { outline: '2px solid currentColor' } }}>{e.group.name}</ButtonBase> <Box component='span' sx={{ color: pal.muted }}>{vmLine(e.group, L)}</Box></td>
                 <td><Box component='span' sx={{ color: stateColor(e.state, e.failedOver) }}>{e.failedOver ? L.failed : L.state[e.state]}</Box></td>
                 <td>{rpoPill(e, L, ko)}</td>
                 <td>{last ? L.ago(last) : L.never}</td>
@@ -541,10 +541,10 @@ function DetailPanel({ e, tab, onTab, actions, snaps, bw, details, L, ko, pal }:
   const fmt = (iso: string) => new Date(iso).toLocaleString(ko ? 'ko-KR' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
   return (
-    <Box data-testid='drcards-panel' sx={{ bgcolor: pal.panel, border: `1px solid ${pal.line}`, borderRadius: 3, px: 1.75, py: 1.5, alignSelf: 'start', position: { lg: 'sticky' }, top: { lg: 16 } }}>
+    <Box data-testid='drcards-panel' sx={{ minWidth: 0, overflowWrap: 'anywhere', bgcolor: pal.panel, border: `1px solid ${pal.line}`, borderRadius: 3, px: 1.75, py: 1.5, alignSelf: 'start', position: { lg: 'sticky' }, top: { lg: 16 } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
         <svg width='26' height='22' viewBox='0 0 26 22' aria-hidden><rect x='1' y='1' width='24' height='6' rx='2' fill={C.orange} /><rect x='1' y='9' width='24' height='5' rx='2' fill='#ffb44d' /><rect x='1' y='16' width='24' height='5' rx='2' fill={C.orange} /></svg>
-        <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{L.panel}{e ? ` · ${e.group.name}` : ''}</Typography>
+        <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, minWidth: 0 }}>{L.panel}{e ? ` · ${e.group.name}` : ''}</Typography>
       </Box>
       <Box sx={{ display: 'flex', gap: 3, mt: 2, mb: 1.75, borderBottom: `1px solid ${pal.line}` }}>
         {(['run', 'detail'] as const).map(t => (
