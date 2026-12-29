@@ -693,7 +693,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
               {/* Flow animation */}
               <defs>
-                <style>{`@keyframes flowDash { to { stroke-dashoffset: -40; } }`}</style>
+                <style>{`@keyframes flowDash { to { stroke-dashoffset: -40; } } .moavi-flow-band:focus { outline: none; } .moavi-flow-band:focus-visible { stroke-opacity: 0.9; }`}</style>
               </defs>
 
               <g transform={`translate(${margin.left},${margin.top})`}>
@@ -733,6 +733,8 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPath(idx) }
                         }}
                         onClick={() => selectPath(idx)}
+                        // MOAVI: 누르면 브라우저 초점 상자(다크에서 하얀 사각형)가 띠 전체를 감싸던 것 — 키보드 초점은 띠를 진하게
+                        className="moavi-flow-band"
                         style={{ cursor: 'pointer', transition: 'stroke-opacity 0.2s' }}
                       />
                       {/* Animated flow particles (dashes) */}
