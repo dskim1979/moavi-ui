@@ -83,7 +83,7 @@ describe("replica", () => {
   it("maps an existing Ceph volume again", async () => {
     ssh.executeSSH.mockImplementation(async (_c: string, _n: string, cmd: string) => {
       if (cmd.startsWith("pvesm path")) return { success: true, output: "rbd:rbd/vm-9103-disk-0:conf=/etc/pve/ceph.conf\n" }
-      if (cmd.startsWith("rbd map")) return { success: true, output: "/dev/rbd3\n" }
+      if (cmd.includes("rbd map")) return { success: true, output: "/dev/rbd3\n" }
       if (cmd.startsWith("test -b")) return { success: true, output: "ok\n" }
       return { success: false, output: "" }
     })

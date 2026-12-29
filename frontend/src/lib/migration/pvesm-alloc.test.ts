@@ -239,7 +239,7 @@ describe("PVE CLI warnings on stderr (roadmap#57)", () => {
       if (cmd.startsWith("pvesm path")) {
         return "rbd:ceph30/vm-74001208-disk-1:conf=/etc/pve/ceph.conf:id=admin:keyring=/etc/pve/priv/ceph/ceph30.keyring"
       }
-      if (cmd.startsWith("rbd map")) return "/dev/rbd0"
+      if (cmd.includes("rbd map")) return "/dev/rbd0"
       return ""
     })
 

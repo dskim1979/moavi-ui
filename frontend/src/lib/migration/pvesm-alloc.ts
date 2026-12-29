@@ -4,6 +4,46 @@ import type { SshTarget } from "@/lib/ssh/node-endpoint-core"
 /** `/dev/pve/vm-100-disk-0`, `/dev/rbd3`, `/dev/zvol/rpool/data/vm-100-disk-0`, `/dev/rbd-pve/<fsid>/<pool>/<image>`. */
 export const DEVICE_PATH_RE = /^\/[A-Za-z0-9._:@+/-]{1,1023}$/
 
+const RBD_DEVICE_RE = /^\/dev\/rbd\d+$/
+
+/**
+ * MOAVI: librbd(krbd 0) 볼륨을 커널 장치(/dev/rbdN)로 — 이미 연결돼 있으면 그 장치를 다시 씀.
+ *
+ * 예전에는 매번 `rbd map` 만 불렀는데, 앞 주기에 풀리지 않은 연결이 있으면 Ceph 가
+ * "rbd: warning: image already mapped as /dev/rbd40 ..." 를 장치 경로 앞에 찍어
+ * 'Invalid device path' 로 복제가 실패하고, 실패할 때마다 연결이 하나씩 더 쌓였음.
+ *  - 노드의 /sys/bus/rbd/devices 에서 같은 pool · (namespace) · image 의 스냅샷 아닌 연결을 찾아 있으면 그대로 씀
+ *  - 없을 때만 `rbd map`, 출력에서 경고는 버리고 /dev/rbdN 줄만 읽음
+ *  - 같은 이미지에 연결이 여럿 남아 있으면 첫 장치만 두고 나머지는 풂
+ */
+export async function mapRbdDevice(
+  connectionId: string, nodeIp: SshTarget, rbdSpec: string,
+  onLog?: (line: string) => Promise<void> | void,
+): Promise<{ devicePath: string; reused: boolean }> {
+  const parts = rbdSpec.split("/")
+  const [pool, ns, image] = parts.length === 3 ? parts : [parts[0], "", parts[1]]
+  if (!pool || !image) throw new Error(`Cannot parse RBD spec: ${rbdSpec}`)
+  const q = shellEscape
+  const find = `for d in /sys/bus/rbd/devices/*; do [ -r "$d/name" ] || continue; `
+    + `[ "$(cat "$d/pool")" = ${q(pool)} ] && [ "$(cat "$d/name")" = ${q(image)} ] && [ "$(cat "$d/current_snap")" = "-" ] `
+    + `&& [ "$(cat "$d/pool_ns" 2>/dev/null)" = ${q(ns)} ] && echo "/dev/rbd\${d##*/}"; done`
+  const cmd = `found=$(${find}); if [ -n "$found" ]; then echo "MOAVI_REUSED"; echo "$found"; else rbd map ${q(rbdSpec)} 2>&1; fi`
+  const r = await executeSSH(connectionId, nodeIp, cmd)
+  const lines = (r.output || "").split("\n").map(l => l.trim()).filter(Boolean)
+  const devices = [...new Set(lines.filter(l => RBD_DEVICE_RE.test(l)))]
+  const reused = lines.includes("MOAVI_REUSED")
+  if (!r.success || devices.length === 0) {
+    throw new Error(`Failed to rbd map ${rbdSpec}: ${(r.output || r.error || "").trim()}`)
+  }
+  const [devicePath, ...extra] = devices
+  for (const dev of extra) {
+    const u = await executeSSH(connectionId, nodeIp, `rbd unmap ${q(dev)} 2>&1`).catch(() => null)
+    await onLog?.(u?.success ? `RBD ${rbdSpec}: unmapped leftover ${dev}` : `RBD ${rbdSpec}: could not unmap leftover ${dev}`)
+  }
+  if (reused) await onLog?.(`RBD ${rbdSpec} already mapped → ${devicePath} (reused)`)
+  return { devicePath, reused }
+}
+
 export interface AllocateAndResolveResult {
   volumeId: string
   devicePath: string
@@ -221,16 +261,13 @@ export async function allocateAndMapBlockVolume(args: AllocateAndMapArgs): Promi
   if (devicePath.startsWith("rbd:")) {
     const rbdSpec = devicePath.split(":")[1]
     if (!rbdSpec) throw new Error(`Cannot parse RBD path: ${devicePath}`)
-    const mapped = await executeSSH(connectionId, nodeIp, `rbd map ${shellEscape(rbdSpec)} 2>&1`)
-    if (!mapped.success || !mapped.output?.trim()) {
-      throw new Error(`Failed to rbd map ${rbdSpec}: ${(mapped.output || mapped.error || "").trim()}`)
-    }
-    devicePath = mapped.output.trim()
+    devicePath = (await mapRbdDevice(connectionId, nodeIp, rbdSpec, onLog)).devicePath
     rbdMapped = true
     await onLog?.(`RBD mapped ${rbdSpec} → ${devicePath}`)
   } else if (krbdMatch) {
     const rbdSpec = `${krbdMatch[1]}/${krbdMatch[2]}`
-    const mapped = await executeSSH(connectionId, nodeIp, `rbd device map ${shellEscape(rbdSpec)} 2>&1`)
+    // MOAVI: 이미 연결돼 있으면(장치 파일이 있으면) 다시 연결하지 않음 — 같은 이미지가 여러 번 연결되지 않게
+    const mapped = await executeSSH(connectionId, nodeIp, `test -b ${shellEscape(devicePath)} || rbd device map ${shellEscape(rbdSpec)} 2>&1`)
     if (!mapped.success) {
       throw new Error(`Failed to rbd device map ${rbdSpec}: ${(mapped.output || mapped.error || "").trim()}`)
     }
