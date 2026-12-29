@@ -258,8 +258,14 @@ describe('MoaviFlowPulse', () => {
     renderWithProviders(<MoaviFlowPulse input={{ ...input(), suggestions: many }} />)
     expect(screen.getByTestId('pulse-total-scan')).toHaveTextContent('1')
     expect(screen.getByTestId('pulse-scan-label')).toHaveTextContent('⚠ 25 ports')
+    fireEvent.click(screen.getByTestId('pulse-total-scan'))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Verdict' }), { target: { value: 'blocked' } })
+    expect(screen.getByRole('tab', { name: 'Likely scan' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '10.0.2.11' } })
+    expect(screen.getByTestId('pulse-flow-row-0')).toHaveTextContent('db-01')
     fireEvent.click(screen.getByTestId('pulse-link-0'))
     expect(screen.getByTestId('pulse-scan-note')).toHaveTextContent('25 ports were tried')
+    expect(screen.getByTestId('pulse-detail')).toHaveTextContent('db-01 · 10.0.2.11')
   })
 
   it('shows one zone only from its ◎, and all again', () => {

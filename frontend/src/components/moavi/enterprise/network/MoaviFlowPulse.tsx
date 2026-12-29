@@ -245,7 +245,11 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     pick(id)
     inspector.current?.scrollIntoView?.({ block: 'nearest' })
   }
-  const switchKind = (kind: PulseKind | null) => { setOnly(kind); setSelected(null); setPanel('flows') }
+  const switchKind = (kind: PulseKind | null) => { setOnly(kind); setSelected(null) }
+  const vmAddresses = (keys: string[]) => keys.flatMap(key => {
+    const guest = byKey.get(key)
+    return guest?.ips.length ? [guest.name + ' · ' + guest.ips.join(', ')] : []
+  })
   const unassigned = (input.unzoned ?? []).filter(g => matches([g.name, g.node, g.ips]))
   const rulesShown = built.rules.filter(r => matches([r.vm, r.zone, byKey.get(r.vmKey)?.ips, ...r.entries.map(e => e.service)]))
 
@@ -256,9 +260,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         ...kinds.filter(k => k !== 'unprotected' || built.totals[k] > 0).map(k => ({
           label: L.kind[k], value: built.totals[k], hint: L.kindHint[k], color: C[k], active: only === k,
           icon: k === 'allowed' ? 'shield-check-line' : k === 'blocked' ? 'forbid-line' : 'eye-line',
-          testid: 'pulse-total-' + k, onClick: () => switchKind(only === k ? null : k),
+          testid: 'pulse-total-' + k, onClick: () => { switchKind(only === k ? null : k); setPanel('flows') },
         })),
-        { label: L.scan, value: built.scans, testid: 'pulse-total-scan', icon: 'alarm-warning-line', color: 'warning.main', active: panel === 'scan', onClick: () => { setOnly(null); setPanel('scan') } },
+        { label: L.scan, value: built.scans, testid: 'pulse-total-scan', icon: 'alarm-warning-line', color: 'warning.main', active: panel === 'scan', onClick: () => { switchKind(null); setPanel('scan') } },
         { label: tr('가상 머신', 'Virtual machines'), value: input.members ? guests.length : '—', hint: L.unzoned + ' · ' + (input.unzoned?.length ?? '—'), icon: 'computer-line', active: panel === 'ungroup', onClick: () => setPanel('ungroup') },
       ]} />}
       <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: compact || hideSide ? 'minmax(0,1fr)' : 'minmax(0,1fr) 320px' } }}>
@@ -495,7 +499,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         </Box>
       </Box>
 
-      {/* 오른쪽: 선택한 흐름 · 흐름 목록 · VM 별 규칙 · 행렬 */}
+      {/* 오른쪽에 상위 흐름 또는 선택한 흐름의 상세를 표시 */}
       {/* MOAVI: 오른쪽에 VM·영역 패널이 열려 있으면 흐름 목록은 접어 지도를 넓게 (세 칸이면 지도가 너무 작아짐) */}
       {!compact && (
       <Box ref={inspector} sx={{ ...netCard, display: hideSide ? 'none' : 'block', overflow: 'auto', maxHeight: 540 }} data-testid='pulse-side'>
@@ -524,6 +528,15 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
               {[vmNames(selLink.fromVms).slice(0, 2).join(', '), vmNames(selLink.toVms).slice(0, 2).join(', ')].filter(Boolean).join(' → ')}
               {selLink.hits !== null ? `${selLink.fromVms.length || selLink.toVms.length ? ' · ' : ''}${L.hits(selLink.hits)}` : ''}
             </Typography>
+            {([['from', selLink.fromVms], ['to', selLink.toVms]] as const).map(([side, keys]) => {
+              const addresses = vmAddresses(keys)
+              return addresses.length > 0 && (
+                <Box key={side} sx={{ mt: 1, fontSize: 12, maxHeight: 96, overflowY: 'auto' }}>
+                  <b>{L[side]} · {tr('VM 주소', 'VM addresses')}</b>
+                  {addresses.map((address, index) => <div key={index}>{address}</div>)}
+                </Box>
+              )
+            })}
             {selLink.scan && (
               <Box data-testid='pulse-scan-note' sx={{ mt: 1.25, p: 1, borderRadius: '3px', bgcolor: alpha(WARN, dark ? 0.14 : 0.1), color: dark ? 'warning.light' : 'warning.dark', fontSize: 12, display: 'flex', gap: 1 }}>
                 <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
