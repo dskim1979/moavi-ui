@@ -88,7 +88,7 @@ const DAY_MS = DAY_MINUTES * 60_000
 /** About five time labels under the bars, never two on the same bucket. */
 function tickIndexes(count: number, slots = 4): number[] {
   if (count <= 1) return [0]
-  const n = Math.max(2, Math.min(slots, count - 1))
+  const n = Math.max(1, Math.min(slots, count - 1))
   return [...new Set(Array.from({ length: n + 1 }, (_, k) => Math.round((k * (count - 1)) / n)))]
 }
 
@@ -197,7 +197,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
             <path d={p.line} fill='none' stroke={p.colour} strokeWidth={1.75} strokeLinejoin='round' strokeLinecap='round' />
           </g>
         ))}
-        {tickIndexes(buckets.length, Math.max(4, Math.min(10, Math.floor(box.width / 110)))).map(i => (
+        {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 115 : 85))))).map(i => (
           <text key={i} x={xs[i]} y={height - 4} textAnchor={tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}</text>
         ))}
         {hovered && (
@@ -223,14 +223,14 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         <Box
           data-testid='timeline-tip'
           sx={{
-            position: 'absolute', top: 0, left: tipLeft, width: TIP_WIDTH, pointerEvents: 'none', zIndex: 1, overflow: 'hidden',
+            position: 'absolute', top: 0, left: tipLeft, width: TIP_WIDTH, maxWidth: '100%', pointerEvents: 'none', zIndex: 1, overflow: 'hidden',
             bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
           }}
         >
-          <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(theme.palette.primary.main, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+          <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(theme.palette.primary.main, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
             <i className={unit === 'bytes' ? 'ri-exchange-line' : 'ri-pulse-line'} style={{ fontSize: 13, color: theme.palette.primary.main, flexShrink: 0 }} />
             <Typography variant='caption' noWrap sx={{ fontWeight: 700, color: 'primary.main', minWidth: 0 }}>{events(below ? hovered.total + (hoveredBelow?.total ?? 0) : hovered.total)}</Typography>
-            <Typography variant='caption' noWrap sx={{ ml: 'auto', color: 'text.secondary', flexShrink: 0 }}>{span}</Typography>
+            <Typography variant='caption' sx={{ ml: 'auto', color: 'text.secondary' }}>{span}</Typography>
           </Box>
           <Box sx={{ px: 1.5, py: 0.75 }}>
             {below ? (
@@ -250,7 +250,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   )
 }
 
-/** The groups of a compact chart as one row of chips (dot and name), cut at the end of the row; ↓ in, ↑ out when mirrored. */
+/** The groups of a compact chart as wrapping chips (dot and name); ↓ in, ↑ out when mirrored. */
 function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; below?: PostureTimeline | null }) {
   const nameOf = useSliceName()
   const chips = [
@@ -258,7 +258,7 @@ function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; be
     ...(below?.series ?? []).map(s => ({ s, id: `out:${s.key}`, mark: '↑ ' })),
   ]
   return (
-    <Box data-testid='timeline-legend' sx={{ display: 'flex', gap: 0.5, overflow: 'hidden', flexWrap: 'nowrap', minWidth: 0 }}>
+    <Box data-testid='timeline-legend' sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', flexShrink: 0, minWidth: 0 }}>
       {chips.map(({ s, id, mark }) => (
         <Chip
           key={id}
@@ -266,7 +266,7 @@ function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; be
           variant='outlined'
           icon={<Box component='span' sx={{ ...objectDotSx(s.color), ml: 1 }} />}
           label={`${mark}${nameOf(s)}`}
-          sx={{ flexShrink: 0, height: 22, fontSize: 11 }}
+          sx={{ minHeight: 22, height: 'auto', fontSize: 11, '& .MuiChip-label': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         />
       ))}
     </Box>
@@ -289,7 +289,8 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   const measured = size?.width ?? null
   let base = TIMELINE_HEIGHT
   if (compact) base = tall ? COMPACT_TALL_HEIGHT : Math.min(COMPACT_TIMELINE_MAX_HEIGHT, Math.max(COMPACT_TIMELINE_HEIGHT, Math.round((size?.width ?? 0) * COMPACT_RATIO)))
-  const height = fill ? Math.max(base, size?.height ?? 0) : base
+  const minimum = fill && compact && !tall ? TIMELINE_HEIGHT : base
+  const height = fill ? Math.max(minimum, size?.height ?? 0) : base
 
   let body: React.ReactNode
   if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={volume} measured={measured} unit='bytes' height={height} /> : <Typography variant='body2' color='text.secondary' data-testid='volume-empty'>{t('postureVolumeEmpty', { range: t(RANGE_LABEL[range]) })}</Typography>
@@ -407,9 +408,11 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
     </>
   )
   const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact} data-testid='timeline-caption'>{caption}</Typography>
-  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>
+  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum }) }}>{body}</Box>
 
   if (compact) {
+    const legend = unit === 'bytes' ? volume : phase === 'ready' ? timeline : null
+    const below = unit === 'events' ? mirror : null
     // The groups of controls share the full width, their buttons at the small size: two rows in a map panel, one row
     // in the expanded dialog, never scrolled sideways. What the chart counts, its range, its direction and, for the
     // connections only, the verdict.
@@ -420,7 +423,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
       </ToggleButtonGroup>
     )
     return (
-      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}>
+      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0, ...(fill && { flex: '1 0 auto' }) }}>
         {captionLine}
         <Box data-testid='timeline-toggles' sx={{ display: 'flex', alignItems: 'center', columnGap: 1, rowGap: 0.75, flexWrap: 'wrap', minWidth: 0, '& > *': { flex: '1 1 auto' } }}>
           {unitToggle}
@@ -429,7 +432,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
           {verdictControl}
         </Box>
         {chart}
-        {phase === 'ready' && (timeline.total > 0 || !!mirror?.total) && <LegendChips timeline={timeline} below={mirror} />}
+        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}
       </Box>
     )
   }

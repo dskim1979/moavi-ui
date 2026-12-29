@@ -104,7 +104,7 @@ function Panel({ title, sub, action, children, testid, sx }: { title: ReactNode;
         <Typography component='div' sx={{ fontWeight: 700, fontSize: 13.5 }}>{title}</Typography>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, fontSize: 11.5, color: 'text.secondary' }}>{sub}{action}</Box>
       </Box>
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</Box>
+      <Box sx={{ flex: '1 0 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>{children}</Box>
     </Box>
   )
 }
@@ -256,17 +256,17 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       {/* 2단: 막힌 통신 추이(넓게) · 영역별 통신 */}
       <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
         {p.timeline && (
-          <Panel title={L.trend} testid='board-time' sx={{ height: { lg: 380 } }}>
-            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', p: 1 }}>{p.timeline}</Box>
+          <Panel title={L.trend} testid='board-time' sx={{ minHeight: { lg: 380 } }}>
+            <Box sx={{ flex: '1 0 auto', display: 'flex', flexDirection: 'column', p: 1 }}>{p.timeline}</Box>
           </Panel>
         )}
-        <Panel title={L.zoneBars} testid='board-zones' sx={{ height: { lg: 380 }, gridColumn: p.timeline ? undefined : { lg: '1 / -1' } }}
+        <Panel title={L.zoneBars} testid='board-zones' sx={{ minHeight: { lg: 380 }, gridColumn: p.timeline ? undefined : { lg: '1 / -1' } }}
           sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{L.allowFlows}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{L.blockedKinds}</>}>
           {p.loading ? skeleton : b.zoneBars.length === 0 ? empty(L.noZones) : (
-            <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
+            <Box sx={{ p: 1.5, overflow: 'auto', flex: '1 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
               {b.zoneBars.map(z => (
                 <ButtonBase key={z.id} data-testid={`board-zone-${z.id}`} onClick={() => p.onOpenObservation({ zoneId: z.id })} title={`${z.name} · ${L.allowFlows} ${z.flows} · ${L.blockedKinds} ${z.blocked}`}
-                  sx={{ width: '100%', display: 'grid', gridTemplateColumns: '84px 1fr 78px', gap: 1, alignItems: 'center', my: 0.6, textAlign: 'left', fontSize: 12, borderRadius: 0.5, '&:hover': { color: 'primary.main' } }}>
+                  sx={{ width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0, 84px) minmax(24px, 1fr) max-content', gap: 1, alignItems: 'center', my: 0.6, textAlign: 'left', fontSize: 12, borderRadius: 0.5, '&:hover': { color: 'primary.main' } }}>
                   <Box sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><Box component='span' sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', bgcolor: z.color || blue, mr: 0.6 }} />{z.name}</Box>
                   <Box sx={{ display: 'flex', height: 12, borderRadius: 0.5, overflow: 'hidden', bgcolor: alpha(theme.palette.text.primary, 0.06) }}>
                     <Box sx={{ width: `${(z.flows / zmax) * 100}%`, bgcolor: barBlue }} />

@@ -290,6 +290,23 @@ def patch(path: Path, pairs, flags=0):
         changed.append(str(path.relative_to(ROOT)))
 
 
+# 네트워크 보안 — 그래프와 범례가 겹치지 않게 하고 선택한 단위에 맞는 영역 이름을 표시
+patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
+    ('const n = Math.max(2, Math.min(slots, count - 1))', 'const n = Math.max(1, Math.min(slots, count - 1))'),
+    ('Math.max(4, Math.min(10, Math.floor(box.width / 110)))', 'Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 115 : 85))))'),
+    ('left: tipLeft, width: TIP_WIDTH, pointerEvents', "left: tipLeft, width: TIP_WIDTH, maxWidth: '100%', pointerEvents"),
+    ("display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>\n            <i", "display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, minWidth: 0 }}>\n            <i"),
+    ("variant='caption' noWrap sx={{ ml: 'auto', color: 'text.secondary', flexShrink: 0 }}>{span}", "variant='caption' sx={{ ml: 'auto', color: 'text.secondary' }}>{span}"),
+    ('as one row of chips (dot and name), cut at the end of the row', 'as wrapping chips (dot and name)'),
+    ("gap: 0.5, overflow: 'hidden', flexWrap: 'nowrap', minWidth: 0", "gap: 0.5, flexWrap: 'wrap', flexShrink: 0, minWidth: 0"),
+    ('sx={{ flexShrink: 0, height: 22, fontSize: 11 }}', "sx={{ minHeight: 22, height: 'auto', fontSize: 11, '& .MuiChip-label': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}"),
+    ('const height = fill ? Math.max(base, size?.height ?? 0) : base', 'const minimum = fill && compact && !tall ? TIMELINE_HEIGHT : base\n  const height = fill ? Math.max(minimum, size?.height ?? 0) : base'),
+    ("flex: '1 1 0', minHeight: base, overflow: 'hidden'", "flex: '1 0 auto', flexBasis: minimum, minHeight: minimum"),
+    ('gap: 0.75, minWidth: 0 }}>\n        {captionLine}', "gap: 0.75, minWidth: 0, ...(fill && { flex: '1 0 auto' }) }}>\n        {captionLine}"),
+    ('  if (compact) {\n    // The groups', "  if (compact) {\n    const legend = unit === 'bytes' ? volume : phase === 'ready' ? timeline : null\n    const below = unit === 'events' ? mirror : null\n    // The groups"),
+    ("{phase === 'ready' && (timeline.total > 0 || !!mirror?.total) && <LegendChips timeline={timeline} below={mirror} />}", '{legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}'),
+]])
+
 # 4-0) PDF 변환 이미지(moavi-weasyprint): 한글 글꼴(나눔고딕·나눔명조, Debian fonts-nanum)을 이미지에 포함
 #      → 설치 때 글꼴을 따로 받지 않아도 됨 (moavi-backend 워크플로가 weasyprint/ 를 빌드)
 #      fonts-nanum-extra: 보고서 제목·KPI 숫자에 쓰는 나눔고딕 ExtraBold(800)
