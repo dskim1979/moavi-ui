@@ -1,6 +1,6 @@
 'use client'
 
-import { sheet, split } from '@/components/automation/site-recovery/RecoveryLayout'
+import { RouteStrip, sheet, split } from '@/components/automation/site-recovery/RecoveryLayout'
 import { useRecoveryList } from '@/components/automation/site-recovery/RecoveryList'
 import { NetSelect, NetMetrics, netBorder, netRow, netHead, NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
@@ -2071,6 +2071,163 @@ function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (
   )
 }
 
+function GroupRoute({ g }: { g: Group }) {
+  const tr = useNetText()
+  const rs = jobFigures(g).rs
+  return <RouteStrip from='VMware' to='Proxmox VE' label={tr('VM ', 'VMs ') + g.members.length} hint={nodesOf(rs)} />
+}
+function PlanBoard({
+  d,
+  ko,
+  L,
+  open,
+  edit,
+  test,
+  report
+}: BoardProps & {
+  edit: (g: Group, step: number) => void
+  test: (g: Group) => void
+  report: (id: string) => void
+}) {
+  const tr = useNetText()
+  const network = (g: Group) => g.testNetwork?.mode === 'bridge' || !!g.testNetwork?.map?.some((x) => x.mode === 'bridge')
+  const ip = (g: Group) => g.policy?.ipRules?.length ?? 0
+  const last = (g: Group) => g.lastDrill
+  const result = (g: Group) =>
+    g.lastDrill ? (
+      <Chip
+        size='small'
+        variant='outlined'
+        color={g.lastDrill.state === 'passed' ? 'success' : 'error'}
+        label={(g.lastDrill.state === 'passed' ? L.passed : L.failed) + ' · ' + fmtTime(g.lastDrill.at, ko)}
+        onClick={() => report(g.lastDrill!.id)}
+      />
+    ) : (
+      tr('기록 없음', 'No record')
+    )
+  const list = useRecoveryList(d.groups, {
+    title: tr('작업별 복구 계획', 'Recovery plans by job'),
+    icon: 'shield-line',
+    id: (g) => g.id,
+    rowTestId: (g) => 'dr-plan-' + g.id,
+    search: (g) => [g.name, netLabel(g.testNetwork, L), ...g.members.map((m) => m.replica?.name)].join(' '),
+    ...summarize(
+      d.groups,
+      {
+        label: tr('복구 계획', 'Recovery plans'),
+        value: d.groups.length,
+        icon: 'shield-line',
+        hint: 'VM ' + d.groups.reduce((n, g) => n + g.members.length, 0)
+      },
+      [
+        ['net', tr('테스트망 지정', 'Test network'), network, 'global-line', 'primary.main'],
+        ['ip', tr('IP 규칙 사용', 'IP rules'), (g) => ip(g) > 0, 'route-line', 'info.main'],
+        ['pass', tr('최근 훈련 통과', 'Last drill passed'), (g) => last(g)?.state === 'passed', 'checkbox-circle-line', 'success.main'],
+        ['fail', tr('훈련 실패', 'Drill failed'), (g) => last(g)?.state === 'failed', 'alert-line', 'error.main'],
+        ['none', tr('훈련 기록 없음', 'No drill record'), (g) => !last(g), 'time-line', 'warning.main']
+      ]
+    ),
+    columns: [
+      { label: tr('복제 작업', 'Job'), value: (g) => g.name, view: (g) => <b>{g.name}</b> },
+      {
+        label: tr('켜는 순서', 'Boot order'),
+        value: (g) => g.members.length,
+        view: (g) =>
+          g.members
+            .slice(0, 2)
+            .map((m, i) => i + 1 + '. ' + (m.replica?.name ?? L.goneVm))
+            .join(' → ') + (g.members.length > 2 ? ' +' + (g.members.length - 2) : '')
+      },
+      { label: tr('테스트망', 'Test network'), value: (g) => netLabel(g.testNetwork, L) },
+      { label: tr('IP 변경', 'IP changes'), value: ip, view: (g) => (ip(g) ? tr('규칙 ', 'Rules ') + ip(g) : tr('그대로', 'Unchanged')) },
+      { label: tr('마지막 훈련', 'Last drill'), value: (g) => last(g)?.at ?? '', view: result },
+      {
+        label: L.colAct,
+        view: (g) => (
+          <>
+            <Button size='small' disabled={!d.licensed} data-testid={'dr-plan-edit-' + g.id} onClick={() => edit(g, 0)}>
+              {L.edit}
+            </Button>
+            <IconButton size='small' aria-label={tr('시작 순서 보기', 'View boot order')} onClick={() => list.select(g)}>
+              <i className='ri-arrow-right-s-line' />
+            </IconButton>
+          </>
+        )
+      }
+    ]
+  })
+  const g = list.active
+  const drill = g?.lastDrill && d.drills.find((x) => x.id === g.lastDrill?.id)
+  const schedule = g?.drill?.enabled ? parseDrillSchedule(g.drill.schedule) : null
+  return (
+    <Box data-testid='dr-plans'>
+      {list.summary}
+      <Box sx={netSplit}>
+        {list.table}
+        {g && (
+          <NetPanel
+            title={g.name}
+            icon='stack-line'
+            action={
+              <Button size='small' onClick={() => open(g.id)}>
+                {tr('작업 상세', 'Job details')}
+              </Button>
+            }
+          >
+            <GroupRoute g={g} />
+            <Box sx={netHead}>
+              {tr('시작 순서', 'Boot order')} · {g.members.length}
+              <Button sx={{ ml: 'auto' }} disabled={!d.licensed} size='small' onClick={() => edit(g, 0)}>
+                {tr('계획 편집', 'Edit plan')}
+              </Button>
+            </Box>
+            {g.members.map((m, i) => (
+              <Stage
+                key={m.jobId}
+                index={i}
+                title={m.replica?.name ?? L.goneVm}
+                hint={
+                  i === g.members.length - 1 ? tr('마지막 VM', 'Last VM') : tr('다음 VM까지 ', 'Delay to next VM ') + m.delaySec + tr('초', ' s')
+                }
+              />
+            ))}
+            <Box sx={netHead}>
+              {tr('최근 훈련', 'Recent drill')} {result(g)}
+            </Box>
+            <Facts
+              items={[
+                [tr('부팅 확인', 'Boot checks'), drill ? L.rSummary(drill.results.filter((r) => r.ok).length, drill.results.length) : '—'],
+                [L.colDrillSched, schedule ? describeDrillSchedule(schedule, ko) : L.noSched]
+              ]}
+            />
+            <Box sx={{ ...netRow, p: 1.5 }}>
+              <Button size='small' disabled={!d.licensed} onClick={() => edit(g, 4)}>
+                {tr('예약 훈련 설정', 'Schedule drill')}
+              </Button>
+              {g.lastDrill && (
+                <Button size='small' onClick={() => report(g.lastDrill!.id)}>
+                  {tr('훈련 결과 보고서', 'Drill report')}
+                </Button>
+              )}
+              <Button variant='contained' size='small' disabled={!d.licensed} onClick={() => test(g)}>
+                {L.testVm}
+              </Button>
+            </Box>
+          </NetPanel>
+        )}
+      </Box>
+      {!d.groups.length && (
+        <Alert severity='info'>
+          {tr(
+            '복제 작업을 먼저 만들면 작업별로 복구 순서와 네트워크를 설정할 수 있습니다.',
+            'Create a replication job first to configure boot order and networking.'
+          )}
+        </Alert>
+      )}
+    </Box>
+  )
+}
+
 function replicaState(r: Replica | null) {
   return !r
     ? 'error'
@@ -2810,41 +2967,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
 
       {show('points') && <PointsBoard d={d} ko={ko} L={L} open={setJobOpen} test={replica=>setTestTarget({replica})} reprotect={setReprotectGroup}/>}
 
-      {/* 복구 계획 — 복제 작업마다 켜는 순서 · 네트워크 · IP 바꾸기 (편집은 복제 작업 편집) */}
-      {show('plans') && <Card variant='outlined' data-testid='dr-plans'>
-        <CardContent>
-          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '복구 계획' : 'Recovery plans'}</Typography>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{ko ? '복제 작업마다 VM 을 켜는 순서 · 기다리는 시간 · 네트워크 · IP 바꾸기입니다. 장애 전환 · 테스트 · 훈련이 이 순서를 따릅니다.' : 'Per job: boot order, delays, network and IP changes. Failover, tests and drills follow it.'}</Typography>
-          {d.groups.length === 0 ? <Typography variant='body2' color='text.secondary'>{ko ? '복제 작업을 먼저 만들면 작업별로 복구 순서와 네트워크를 설정할 수 있습니다.' : 'Create a replication job first to configure boot order and networking.'}</Typography> : (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size='small' sx={{ minWidth: 860 }}>
-                <TableHead><TableRow>{(ko ? ['복제 작업', '켜는 순서', '테스트 네트워크', 'IP 바꾸기', '마지막 테스트', '동작'] : ['Job', 'Boot order', 'Test network', 'IP changes', 'Last test', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-                <TableBody>
-                  {d.groups.map(g => (
-                    <TableRow key={g.id} data-testid={`dr-plan-${g.id}`}>
-                      <TableCell><b>{g.name}</b></TableCell>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          {g.members.map((m, i) => <Chip key={m.jobId} size='small' variant='outlined' label={`${i + 1}. ${m.replica?.name ?? L.goneVm}${i > 0 && m.delaySec ? ` (+${m.delaySec}s)` : ''}`} />)}
-                        </Box>
-                      </TableCell>
-                      <TableCell>{netLabel(g.testNetwork, L)}</TableCell>
-                      <TableCell>{g.policy?.ipRules?.length ? (ko ? `${g.policy.ipRules.length}개 규칙` : `${g.policy.ipRules.length} rules`) : (ko ? '그대로' : 'unchanged')}</TableCell>
-                      <TableCell>{g.lastDrill ? <Chip size='small' variant='outlined' color={g.lastDrill.state === 'passed' ? 'success' : 'error'} label={`${g.lastDrill.state === 'passed' ? L.passed : L.failed} · ${fmtTime(g.lastDrill.at, ko)}`} onClick={() => setReport(g.lastDrill!.id)} /> : '—'}</TableCell>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          <Button size='small' disabled={disabled} startIcon={<i className='ri-edit-line' />} onClick={() => setGroupEdit({ open: true, group: g, startStep: 0 })} data-testid={`dr-plan-edit-${g.id}`}>{L.edit}</Button>
-                          <Button size='small' disabled={disabled} onClick={() => setTestTarget({ group: g })}>{L.testVm}</Button>
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
-          )}
-        </CardContent>
-      </Card>}
+      {show('plans') && <PlanBoard d={d} ko={ko} L={L} open={setJobOpen} edit={(group,startStep)=>setGroupEdit({open:true,group,startStep})}
+        test={group=>setTestTarget({group})} report={setReport}/>}
 
       {/* 긴급 복구 — 장애 때 Proxmox 쪽 복제본을 켬 (VMware 원본에는 손대지 않음) */}
       {show('emergency') && <Card variant='outlined' data-testid='dr-emergency'>
