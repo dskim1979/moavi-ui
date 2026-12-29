@@ -83,8 +83,9 @@ const FLOW_COLORS = [
 
 // With a query the orchestrator filters before its top-N cut, so a quiet VM
 // outside the global top flows is still found.
-async function fetchIPPairs(query = ''): Promise<IPPair[]> {
-  const q = query ? `&q=${encodeURIComponent(query)}` : ''
+// MOAVI: 고른 연결(클러스터)의 흐름만 — 없으면 다른 클러스터의 VM 까지 섞여 보였음
+async function fetchIPPairs(query = '', connectionId?: string): Promise<IPPair[]> {
+  const q = (query ? `&q=${encodeURIComponent(query)}` : '') + (connectionId ? `&connection_id=${encodeURIComponent(connectionId)}` : '')
   const res = await fetch(`/api/v1/orchestrator/sflow?endpoint=ip-pairs&n=100${q}`)
   if (!res.ok) return []
   const data = await res.json()
@@ -128,6 +129,8 @@ type Props = {
   anomalyKeys?: ReadonlySet<string> | null
   /** MOAVI: 처음부터 이상 경로만 보기 (이상 트래픽 화면에서 넘어올 때) */
   anomalyOnlyAtStart?: boolean
+  /** MOAVI: 페이지에서 고른 연결 — 그 클러스터의 흐름만 그림 */
+  connectionId?: string
 }
 
 // MOAVI: 보내는 쪽마다 같은 색 (띠는 보내는 쪽 색으로 물듦), 이상 경로는 빨강
@@ -140,7 +143,7 @@ const colorOfName = (name: string) => {
 }
 const SHOW_LIMITS = [10, 20, MAX_FLOWS] as const
 
-export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys = null, anomalyOnlyAtStart = false }: Props = {}) {
+export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys = null, anomalyOnlyAtStart = false, connectionId }: Props = {}) {
   const t = useTranslations()
   const ko = useLocale() !== 'en'
   const anomalyLabel = ko ? '이상만 보기' : 'Anomalies only'
@@ -170,7 +173,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const [top, matched] = await Promise.all([fetchIPPairs(), query ? fetchIPPairs(query) : Promise.resolve([])])
+      const [top, matched] = await Promise.all([fetchIPPairs('', connectionId), query ? fetchIPPairs(query, connectionId) : Promise.resolve([])])
       if (cancelled) return
       setPairs(top)
       setMatchedPairs(matched)
@@ -184,7 +187,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
       cancelled = true
       clearInterval(interval)
     }
-  }, [query])
+  }, [query, connectionId])
 
   const endpointIndex = useMemo(() => buildEndpointIndex([...pairs, ...matchedPairs]), [pairs, matchedPairs])
   const q = normalizeQuery(query)

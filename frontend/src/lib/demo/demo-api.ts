@@ -2071,7 +2071,8 @@ export const EXTRA_MOCKS: MockDataMap = {
     return { data, total: data.length }
   },
   get 'GET:/api/v1/orchestrator/alerts/summary'() {
-    return { data: summariseDemoAlerts(generateOrchestratorAlerts()) }
+    // 실제 route.ts 와 같은 모양(감싸지 않은 객체) — 감싸면 알림 화면이 '정보 undefined' 를 보임
+    return summariseDemoAlerts(generateOrchestratorAlerts())
   },
   get 'GET:/api/v1/orchestrator/alerts/rules'() {
     return {

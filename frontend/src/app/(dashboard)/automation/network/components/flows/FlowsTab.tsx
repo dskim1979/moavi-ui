@@ -226,6 +226,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const [groupBy, setGroupBy] = useGroupBy()
   const lensConnection = useLensConnection()
   const lensConnectionId = connectionId || lensConnection.connectionId
+  // MOAVI: 개요·흐름 지도의 VM·짝·포트는 고른 연결(클러스터)의 것만 — 다른 클러스터의 VM 이 섞이지 않게
+  const scope = useMemo((): Record<string, string> => (lensConnectionId ? { connection_id: lensConnectionId } : {}), [lensConnectionId])
   const lensRead = useTrafficLens(lensConnectionId, lensConnection.connections)
   const lens = groupBy === 'zone' ? lensRead.lens : null
   // In Zone mode the reply direction of a pair is folded into it (the firewall is stateful): one row per connection.
@@ -451,9 +453,9 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
       setError(null)
       const [statusData, talkersData, pairsData, portsData] = await Promise.all([
         fetchSFlow('status'),
-        fetchSFlow('top-talkers', { n: '100' }),
-        fetchSFlow('ip-pairs', { n: '500' }),
-        fetchSFlow('top-ports', { n: '10' }),
+        fetchSFlow('top-talkers', { n: '100', ...scope }),
+        fetchSFlow('ip-pairs', { n: '500', ...scope }),
+        fetchSFlow('top-ports', { n: '10', ...scope }),
         loadHealth(),
       ])
       setStatus(statusData)
@@ -465,7 +467,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
     } finally {
       setLoading(false)
     }
-  }, [loadHealth])
+  }, [loadHealth, scope])
 
   useEffect(() => {
     void loadData()
@@ -1115,7 +1117,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
 
       {/* Sankey Flow Diagram sub-tab */}
       {subTab === 1 && (
-        <SankeyChart groupBy={shownGroupBy} lens={lens} anomalyKeys={anomalyKeys} anomalyOnlyAtStart={anomalyOnlyAtStart} />
+        <SankeyChart groupBy={shownGroupBy} lens={lens} anomalyKeys={anomalyKeys} anomalyOnlyAtStart={anomalyOnlyAtStart} connectionId={lensConnectionId || undefined} />
       )}
 
 
