@@ -18,6 +18,7 @@ import { AreaChart, Area, CartesianGrid, Tooltip as RTooltip, XAxis, YAxis } fro
 import ChartContainer from '@/components/ChartContainer'
 import type { JobStatusSummary, ReplicationActivity, ReplicationHealthKPIs, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
 
+import { cardStyle, controlHeight, headingStyle, useDashboardClock, useDashboardStyle } from './DashboardParts'
 import { MOAVI_BLUE } from './MoaviEnterpriseModule'
 import { BW_WINDOWS, srActivityText, srAgo, srBucketThroughput, srRate, type BwSample, type BwWindow } from './srDashboard'
 
@@ -50,11 +51,12 @@ type Text = typeof TEXT.ko
 const useText = () => TEXT[useLocale() === 'en' ? 'en' : 'ko']
 
 function Card({ icon, iconColor, title, right, children, sx }: { icon: string; iconColor?: string; title: ReactNode; right?: ReactNode; children: ReactNode; sx?: any }) {
+  const style = useDashboardStyle()
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0, overflowWrap: 'anywhere', ...sx }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, minHeight: 32, flexWrap: 'wrap' }}>
-        <i className={icon} style={{ fontSize: 16, color: iconColor || MOAVI_BLUE }} aria-hidden='true' />
-        <Typography sx={{ fontSize: '0.88rem', fontWeight: 600 }}>{title}</Typography>
+    <Box sx={{ ...style, ...cardStyle, overflowWrap: 'anywhere', ...sx }}>
+      <Box sx={headingStyle}>
+        <i className={icon} style={{ color: iconColor }} aria-hidden />
+        <span>{title}</span>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>{right}</Box>
       </Box>
       {children}
@@ -65,7 +67,7 @@ function Card({ icon, iconColor, title, right, children, sx }: { icon: string; i
 function StackBar({ parts }: { parts: Array<{ key: string; count: number; color: string }> }) {
   const total = parts.reduce((s, p) => s + p.count, 0)
   return (
-    <Box sx={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', bgcolor: 'action.hover' }}>
+    <Box sx={{ display: 'flex', height: 7, borderRadius: '5px', overflow: 'hidden', bgcolor: 'action.hover' }}>
       {total > 0 && parts.filter(p => p.count > 0).map(p => <Box key={p.key} sx={{ width: `${(p.count / total) * 100}%`, bgcolor: p.color }} />)}
     </Box>
   )
@@ -73,11 +75,11 @@ function StackBar({ parts }: { parts: Array<{ key: string; count: number; color:
 
 function Legend({ items }: { items: Array<{ key: string; label: string; count: number; color: string }> }) {
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.25, mt: 0.75 }}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: '8px', rowGap: '2px' }}>
       {items.map(i => (
         <Box key={i.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: i.color }} />
-          <Typography variant='caption' sx={{ color: 'text.secondary' }}>{i.label}: <strong>{i.count}</strong></Typography>
+          {items.length > 1 && i.key !== 'p' && i.key !== 'u' && <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: i.color }} />}
+          <Typography variant='caption' sx={{ fontSize: 13, color: 'var(--dash-sub)' }}>{i.label}: <strong>{i.count}</strong></Typography>
         </Box>
       ))}
     </Box>
@@ -89,10 +91,11 @@ export function MoaviSrProtection({ kpis, summary }: { kpis: ReplicationHealthKP
   const t = useTranslations()
   const L = useText()
   const pct = Math.max(0, Math.min(100, Math.round(kpis.rpo_compliance || 0)))
-  const ringColor = pct >= 90 ? GREEN : pct >= 70 ? AMBER : RED
+  const healthy = useTheme().palette.mode === 'dark' ? GREEN : '#3576D4'
+  const ringColor = pct >= 90 ? healthy : pct >= 70 ? AMBER : RED
   const C = 2 * Math.PI * 34
   const states = [
-    { key: 'synced', count: summary.synced || 0, color: GREEN, label: t('siteRecovery.status.synced') },
+    { key: 'synced', count: summary.synced || 0, color: healthy, label: t('siteRecovery.status.synced') },
     { key: 'syncing', count: summary.syncing || 0, color: MOAVI_BLUE, label: t('siteRecovery.status.syncing') },
     { key: 'pending', count: summary.pending || 0, color: AMBER, label: t('siteRecovery.status.pending') },
     { key: 'error', count: summary.error || 0, color: RED, label: t('siteRecovery.status.error') },
@@ -106,24 +109,26 @@ export function MoaviSrProtection({ kpis, summary }: { kpis: ReplicationHealthKP
     { key: 'u', count: kpis.unprotected_vms || 0, color: RED, label: L.unprotectedVms },
   ]
   return (
-    <Card icon='ri-shield-check-line' iconColor={GREEN} title={L.protection}>
-      <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
-        <Box sx={{ textAlign: 'center', flexShrink: 0 }}>
-          <Box component='svg' viewBox='0 0 84 84' sx={{ width: 92, height: 92, display: 'block' }} role='img' aria-label={`${L.rpo} ${pct}%`}>
-            <circle cx='42' cy='42' r='34' fill='none' stroke='currentColor' strokeOpacity='0.1' strokeWidth='9' />
-            <circle cx='42' cy='42' r='34' fill='none' stroke={ringColor} strokeWidth='9' strokeLinecap='round'
-              strokeDasharray={`${(pct / 100) * C} ${C}`} transform='rotate(-90 42 42)' />
-            <text x='42' y='47' textAnchor='middle' fontSize='17' fontWeight='700' fill='currentColor'>{pct}%</text>
+    <Card icon='ri-shield-check-line' title={L.protection}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1.25fr 1.45fr' },
+        minHeight: 88, alignItems: 'center', gap: 'clamp(12px, 1.6vw, 26px)', p: '10px 20px' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Box component='svg' viewBox='3 3 78 78' sx={{ width: 64, height: 64, flexShrink: 0 }} role='img' aria-label={L.rpo + ' ' + pct + '%'}>
+            <circle cx='42' cy='42' r='34' fill='none' stroke='currentColor' strokeOpacity='0.1' strokeWidth='8' />
+            <circle cx='42' cy='42' r='34' fill='none' stroke={ringColor} strokeWidth='8' strokeLinecap='round'
+              strokeDasharray={(pct / 100) * C + ' ' + C} transform='rotate(-90 42 42)' />
+            <text x='42' y='48' textAnchor='middle' fontSize='19' fontWeight='700' fill='currentColor'>{pct}%</text>
           </Box>
-          <Typography title={L.rpoHint} sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: 0.5 }}>{L.rpo}</Typography>
+          <b title={L.rpoHint}>{L.rpo}</b>
         </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mb: 0.5 }}>{L.jobs}</Typography>
-          {shown.length ? <><StackBar parts={states} /><Legend items={shown} /></> : <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{L.noJobs}</Typography>}
-          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 1.75, mb: 0.5 }}>{L.coverage}</Typography>
-          <StackBar parts={vms} />
-          <Legend items={vms} />
-        </Box>
+        {[{ title: L.jobs, items: shown }, { title: L.coverage, items: vms }].map(({ title, items }) => (
+          <Box key={title}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', mb: '8px', flexWrap: 'wrap' }}>
+              <b>{title}</b><Legend items={items} />
+            </Box>
+            {items.length ? <StackBar parts={items} /> : <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)' }}>{L.noJobs}</Typography>}
+          </Box>
+        ))}
       </Box>
     </Card>
   )
@@ -164,10 +169,20 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
     return srBucketThroughput(merged, win)
   }, [data, win, L.other])
 
-  const tick = (ms: number) => new Date(ms).toLocaleString(en ? 'en-US' : 'ko-KR', win === '24h' ? { hour: '2-digit', minute: '2-digit', hour12: false } : { month: 'numeric', day: 'numeric' })
+  const clock = useDashboardClock()
+  const start = chart.rows[0]?.t
+  const end = chart.rows[chart.rows.length - 1]?.t
+  const dates = new Date(start).toDateString() !== new Date(end).toDateString()
+  const tick = (ms: number) => win === '24h' ? clock(ms, dates && (ms === start || ms === end))
+    : new Date(ms).toLocaleDateString(en ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric' })
+  // 처음과 끝은 실제 버킷 시각을 사용한다. 폭이 좁으면 중간 눈금만 생략한다.
+  const steps = win === '24h' ? 8 : win === '7d' ? 7 : 6
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => start + (end - start) * i / steps)
+  const axis = { fontSize: 13, fill: 'var(--dash-sub)' }
   const right = (
     <>
-      <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
+      <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { height: controlHeight, px: '10px', fontSize: 13, textTransform: 'none', borderColor: 'var(--dash-control)', color: 'var(--dash-ink)',
+        '&.Mui-selected': { bgcolor: 'var(--dash-selected)', color: 'var(--dash-blue)', fontWeight: 700 } } }}>
         {(Object.keys(BW_WINDOWS) as BwWindow[]).map(w => <ToggleButton key={w} value={w}>{L.windows[w]}</ToggleButton>)}
       </ToggleButtonGroup>
     </>
@@ -175,27 +190,29 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
   return (
     <Card icon='ri-pulse-line' title={L.bandwidth} right={right}>
       {chart.count > 0 && (
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.5 }}>
-          {L.peak} <b>{srRate(chart.peak)}</b> · {L.avg} <b>{srRate(chart.avg)}</b> · {L.syncs(chart.count)}
-        </Typography>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px', minHeight: 48, px: '16px', fontSize: 13, color: 'var(--dash-sub)',
+          '& b': { color: 'var(--dash-ink)' }, '& span + span': { pl: '14px', borderLeft: '1px solid var(--dash-line)' } }}>
+          <span>{L.peak} <b>{srRate(chart.peak)}</b></span><span>{L.avg} <b>{srRate(chart.avg)}</b></span><span>{L.syncs(chart.count)}</span>
+        </Box>
       )}
       {!!data?.missing && chart.count > 0 && <Typography role='status' variant='body2' color='text.secondary'>{L.partial(data.missing)}</Typography>}
       {chart.count === 0 ? (
-        <Box sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 0.75, color: 'text.secondary' }}>
-          <i className='ri-line-chart-line' style={{ fontSize: 26 }} aria-hidden='true' />
-          <Typography sx={{ fontSize: '0.8rem' }}>{!ids.length ? L.noJobs : isLoading && !data ? L.bwLoading : data?.missing === ids.length ? L.bwError : data?.missing ? L.partial(data.missing) : L.noBw}</Typography>
+        <Box sx={{ p: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 0.75, color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: 13 }}>{!ids.length ? L.noJobs : isLoading && !data ? L.bwLoading : data?.missing === ids.length ? L.bwError : data?.missing ? L.partial(data.missing) : L.noBw}</Typography>
         </Box>
       ) : (
-        <Box sx={{ width: '100%', height: 200 }}>
+        <Box sx={{ width: '100%', aspectRatio: '4 / 1', minHeight: 150, maxHeight: 212 }}>
           <ChartContainer>
-            <AreaChart data={chart.rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray='3 3' stroke={theme.palette.divider} vertical={false} />
-              <XAxis dataKey='t' type='number' domain={['dataMin', 'dataMax']} scale='time' tickFormatter={tick} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} minTickGap={36} />
-              <YAxis tickFormatter={v => srRate(Number(v))} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} width={72} />
+            <AreaChart data={chart.rows} margin={{ top: 12, right: 45, bottom: 0, left: 0 }}>
+              <CartesianGrid stroke='var(--dash-line)' vertical={false} />
+              <XAxis dataKey='t' type='number' domain={['dataMin', 'dataMax']} scale='time' ticks={ticks} height={32} tickMargin={10}
+                tickFormatter={tick} tick={axis} interval='preserveStartEnd' minTickGap={12} tickLine={false} axisLine={false} />
+              <YAxis tickFormatter={v => srRate(Number(v))} tick={axis} width={81} domain={[0, 'auto']} tickCount={5}
+                tickMargin={10} tickLine={false} axisLine={false} />
               <RTooltip labelFormatter={v => new Date(Number(v)).toLocaleString(en ? 'en-US' : 'ko-KR')} formatter={(v: any, name: any) => [srRate(Number(v)), name]}
                 contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, fontSize: 12 }} />
               {chart.keys.map((k, i) => (
-                <Area key={k} type='monotone' dataKey={k} name={k} stroke={SERIES[i % SERIES.length]} fill={alpha(SERIES[i % SERIES.length], 0.18)} strokeWidth={1.5} isAnimationActive={false} />
+                <Area key={k} type='monotoneX' baseValue={0} dataKey={k} name={k} stroke={SERIES[i % SERIES.length]} fill={alpha(SERIES[i % SERIES.length], 0.18)} strokeWidth={2} isAnimationActive={false} />
               ))}
             </AreaChart>
           </ChartContainer>
@@ -220,20 +237,20 @@ export function MoaviSrActivity({ activity }: { activity?: ReplicationActivity[]
   const list = activity || []
   return (
     <Card icon='ri-history-line' iconColor={GRAY} title={L.activity}
-      right={list.length ? <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.events(list.length)}</Typography> : null}>
+      right={list.length ? <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)' }}>{L.events(list.length)}</Typography> : null}>
       {!list.length ? (
-        <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', py: 2, textAlign: 'center' }}>{L.noActivity}</Typography>
+        <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)', py: 2, textAlign: 'center' }}>{L.noActivity}</Typography>
       ) : (
-        <Box sx={{ maxHeight: 320, overflowY: 'auto' }}>
+        <Box sx={{ maxHeight: 'var(--activity-height, 165px)', overflowY: 'auto' }}>
           {list.map((a, i) => {
             const { text, kind } = srActivityText(a.message, en)
             const k = a.severity === 'error' && kind === 'info' ? 'fail' : kind
             const st = KIND_STYLE[k]
             return (
-              <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, py: 0.9, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+              <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: 33, px: '14px', py: '4px', borderTop: i ? 1 : 0, borderColor: 'divider' }}>
                 <i className={st.icon} style={{ fontSize: 17, color: st.color, marginTop: 1 }} aria-hidden='true' />
-                <Typography sx={{ flex: 1, minWidth: 0, fontSize: '0.82rem', color: k === 'fail' ? RED : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
-                <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', flexShrink: 0 }} title={new Date(a.timestamp).toLocaleString(en ? 'en-US' : 'ko-KR')}>{srAgo(a.timestamp, en)}</Typography>
+                <Typography sx={{ flex: 1, minWidth: 0, fontSize: 13, color: k === 'fail' ? 'var(--dash-error)' : 'var(--dash-ink)', wordBreak: 'break-word' }}>{text}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'var(--dash-sub)', flexShrink: 0 }} title={new Date(a.timestamp).toLocaleString(en ? 'en-US' : 'ko-KR')}>{srAgo(a.timestamp, en)}</Typography>
               </Box>
             )
           })}
@@ -261,7 +278,7 @@ export function MoaviSrFailedJobs({ jobs, vmNamesByConn, onSyncJob }: {
         // eslint-disable-next-line react-hooks/purity
         const retryMin = j.next_retry_at && (j.retry_count || 0) < 3 ? Math.max(0, Math.round((new Date(j.next_retry_at).getTime() - Date.now()) / 60_000)) : null
         return (
-          <Box key={j.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+          <Box key={j.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1, px: '14px', borderTop: i ? 1 : 0, borderColor: 'divider' }}>
             <Box sx={{ width: 3, alignSelf: 'stretch', bgcolor: RED, borderRadius: 2 }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{label}</Typography>

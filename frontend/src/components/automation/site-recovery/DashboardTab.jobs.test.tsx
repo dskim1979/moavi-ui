@@ -8,6 +8,9 @@ import type { ReplicationHealthStatus, ReplicationJob } from '@/lib/orchestrator
 
 import { ToastProvider } from '@/contexts/ToastContext'
 
+import { createTheme, ThemeProvider } from '@mui/material/styles'
+import koMessages from '@/messages/ko.json'
+import { SWRConfig } from 'swr'
 import DashboardTab from './DashboardTab'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -50,7 +53,7 @@ describe('현황 보호 그룹 카드', () => {
   it('카드: 노드 1대는 랙 · 2대 이상은 클러스터, 원본 왼쪽', async () => {
     show(job({ status: 'synced' }))
     expect(screen.getByTestId('drcard-j1')).toBeInTheDocument()
-    expect(within(screen.getByTestId('drcard-src-j1')).getByTestId('drcard-art-rack')).toBeInTheDocument()
+    expect(within(screen.getByTestId('drcard-src-j1')).getByTestId('drcard-server')).toBeInTheDocument()
     expect(screen.getByTestId('drcard-arrow-fwd')).toBeInTheDocument()
     expect(screen.getByTestId('drcards-sum-total').textContent).toContain('1')
   })
@@ -112,8 +115,39 @@ describe('현황 보호 그룹 카드', () => {
   it('저장소 사용률: 대상 풀과 같은 저장소의 사용률', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('/connections/dr/storage')
       ? { data: [{ storage: 'tank', type: 'zfspool', node: 'dr1', usedPct: 41, total: 100 }] } : { data: [] }), { status: 200 })))
-    const { SWRConfig } = await import('swr')
     renderWithProviders(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} /></ToastProvider></SWRConfig>)
     expect(await within(screen.getByTestId('drcard-dr-j1')).findByText('41%')).toBeInTheDocument()
   })
+})
+
+it('다크 모드에서 여러 그룹의 대역폭 기록을 구분하고 조회 실패를 빈 스냅샷으로 표시하지 않는다', async () => {
+  const now = new Date()
+  now.setHours(5, 14, 0, 0)
+  const start = new Date(now)
+  start.setDate(now.getDate() - 1)
+  start.setMinutes(26)
+  const theme = createTheme({ palette: { mode: 'dark' } })
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/snapshots')) return new Response(null, { status: 503 })
+    if (url.includes('/throughput')) return new Response(JSON.stringify([
+      { timestamp: now.toISOString(), bytes_per_sec: url.includes('/j1/') ? 106 * 1024 : 9 * 1024 },
+      { timestamp: start.toISOString(), bytes_per_sec: 0 },
+    ]))
+    return new Response(JSON.stringify({ data: [] }))
+  }))
+  renderWithProviders(<ThemeProvider theme={theme}>
+    <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+      <ToastProvider><DashboardTab health={health} loading={false} jobs={[job({}), job({ id: 'j2', name: 'db' })]} /></ToastProvider>
+    </SWRConfig>
+  </ThemeProvider>, { locale: 'ko', messages: koMessages })
+  expect(screen.getByTestId('drcards-snaps')).toHaveTextContent('불러오는 중')
+  expect(await screen.findByText('최근 스냅샷을 불러오지 못했습니다.')).toBeInTheDocument()
+  expect(screen.queryByText('최근 스냅샷 없음')).toBeNull()
+  expect(getComputedStyle(screen.getByTestId('drcards')).getPropertyValue('--dash-blue')).toBe(theme.palette.primary.light)
+  expect(screen.getByTestId('drcards-sum-total')).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByTestId('drcards-row-j1'))
+  await waitFor(() => expect(screen.getByTestId('drcards-bw')).toHaveTextContent('어제 05:26 → 오늘 05:14 106 KB/s'))
+  fireEvent.click(screen.getByTestId('drcards-row-j2'))
+  await waitFor(() => expect(screen.getByTestId('drcards-bw')).toHaveTextContent('9.0 KB/s'))
+  expect(screen.getByTestId('drcards-bw')).not.toHaveTextContent('106 KB/s')
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { NetPanel, NetMetrics, NetSearch, NetSelect, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetPanel, NetSearch, NetSelect, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 // Site Recovery 대시보드 탭
 // MOAVI: 본문은 MOAVI 엔터프라이즈 디자인 (components/moavi/enterprise)
@@ -17,6 +17,7 @@ import { useLocale, useTranslations } from 'next-intl'
 
 import { Alert, Box, Button, Chip, Dialog, DialogContent, Pagination, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 
+import { RecoveryMetrics, RecoveryOverview, ViewButtons, chartStack } from '@/components/moavi/enterprise/RecoveryOverview'
 import EngineGlyph from './EngineGlyph'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { useToast } from '@/contexts/ToastContext'
@@ -49,10 +50,10 @@ const EMERGENCY_TAB = 4
 const jsonFetch = (u: string) => fetch(u, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null)
 
 /** 맨 위 보호 그룹 카드 — 고른 작업의 스냅샷 · 대역폭은 고를 때만 불러옴 */
-function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJob, details }: {
+function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, charts, details }: {
   kpis: ReplicationHealthStatus['kpis']
   models: DrMapModel[]; jobs: ReplicationJob[]; plans: RecoveryPlan[]; ko: boolean
-  onOpenTab?: (tab: number) => void; onOpenJob: (id: string) => void; onSyncJob?: (id: string) => void; details: ReactNode
+  onOpenTab?: (tab: number) => void; onOpenJob: (id: string) => void; charts: ReactNode; details: ReactNode
 }) {
   const tr = useNetText()
   const [view, setView] = useState<DrCardsView>('list')
@@ -121,12 +122,16 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJ
     setSort({ key: 'last', desc: true })
     setSelected(latest.key)
   }
-  const { data: snapRows } = useSWR(jobId ? '/api/v1/orchestrator/replication/snapshots' : null, jsonFetch, { refreshInterval: 120_000 })
-  const { data: bwRows } = useSWR(jobId ? `/api/v1/orchestrator/replication/jobs/${encodeURIComponent(jobId)}/throughput?window=24h` : null, jsonFetch, { refreshInterval: 60_000 })
+  const { data: snapRows, error: snapError } = useSWR(jobId ? '/api/v1/orchestrator/replication/snapshots' : null, jsonFetch, { refreshInterval: 120_000 })
+  const { data: bwRows, error: bwError } = useSWR(jobId ? `/api/v1/orchestrator/replication/jobs/${encodeURIComponent(jobId)}/throughput?window=24h` : null, jsonFetch, { refreshInterval: 60_000 })
+  const bandwidthFailed = !!bwError || (bwRows !== undefined && !Array.isArray(bwRows) && !Array.isArray(bwRows?.data))
   const snapshots: DrCardSnap[] | null = snapRows === undefined ? null : (Array.isArray(snapRows) ? snapRows : [])
     .filter((r: any) => !r.warning && r.job_id === jobId && r.side !== 'source' && r.created_iso)
     .sort((a: any, b: any) => (b.created_ts ?? 0) - (a.created_ts ?? 0))
     .map((r: any) => ({ at: r.created_iso, ok: true, text: `${ko ? '스냅샷 수신' : 'Snapshot received'} · ${r.cluster_name || r.cluster_id}${r.vmid ? ` · VM ${r.vmid}` : ''}` }))
+  const snapshotFailed = !!snapError || (snapRows !== undefined && !Array.isArray(snapRows)) ||
+    (!snapshots?.length && Array.isArray(snapRows) && snapRows.some(r =>
+      r.warning && (r.job_id === jobId || (jobId && r.cluster_id === lookup.get(jobId)?.target_cluster))))
   const bandwidth: DrCardBw[] | null = bwRows === undefined ? null : (Array.isArray(bwRows) ? bwRows : Array.isArray(bwRows?.data) ? bwRows.data : [])
     .filter((x: any) => x?.timestamp).map((x: any) => ({ at: x.timestamp, bps: Number(x.bytes_per_sec) || 0 }))
 
@@ -165,8 +170,8 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJ
   const diagram = (entry: DrCardEntry) => <ClusterDiagram key={entry.key} entry={entry} ko={ko} selected={active === entry}
     onSelect={() => setSelected(entry.key)} onRunbook={() => onOpenJob(entry.group.id)} />
   return (
-    <Box data-testid='drcards' sx={{ minWidth: 0, '& .MuiButton-root, & .MuiButtonBase-root': { borderRadius: '3px' } }}>
-      <NetMetrics items={[
+    <RecoveryOverview charts={charts} summary={
+      <RecoveryMetrics items={[
         { testid: 'drcards-sum-total', label: tr('전체 보호 그룹','Protection groups'), value: summary.total, icon: 'shield-line',
           active: !filter, onClick: () => { setQuery(''); selectFilter('') } },
         { testid: 'drcards-sum-ok', label: tr('정상 그룹','Healthy groups'), value: summary.ok, total: summary.total, icon: 'checkbox-circle-line',
@@ -180,20 +185,15 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJ
         { label: tr('24시간 복제량','Replicated in 24 h'), value: kpis?.replicated_bytes != null ? srBytes(kpis.replicated_bytes) : '—',
           hint: kpis && tr('동시 실행 ', 'Running ') + kpis.concurrent_jobs, icon: 'pulse-line' }
       ]} />
-      <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) minmax(384px,36%)' },
-        '& [data-testid^="drcard-"], & [data-testid="drcards-panel"]': { borderRadius: '3px' },
-        '& [data-testid="drcards-panel"]': {
-          alignSelf: 'stretch', border: '1px solid var(--mui-palette-divider)',
-          '& > div:first-child': { minHeight: 42, mx: -1.75, mt: -1.5, px: 1.75, bgcolor: 'action.hover', borderBottom: '1px solid var(--mui-palette-divider)' }
-        } }}>
+    } table={
         <NetPanel title={tr('보호 그룹', 'Protection groups') + ' · ' + matches.length} icon='shield-line' action={<>
           <NetSearch label={tr('그룹, VM, 노드 검색','Group, VM or node')} value={query} onChange={v => { setQuery(v); setPage(1) }} />
           <NetSelect label={tr('작업 상태','Job status')} value={filter} onChange={selectFilter}
             options={[['',tr('상태 전체','All states')],['healthy',tr('정상 그룹','Healthy groups')],['need',tr('확인 필요','Needs attention')], ...Object.entries(states)]} />
-          {(['cards','list'] as const).map(mode => <Button key={mode} size='small' data-testid={'drcards-view-' + mode} aria-pressed={view === mode}
+          <ViewButtons>{(['cards','list'] as const).map(mode => <Button key={mode} size='small' data-testid={'drcards-view-' + mode} aria-pressed={view === mode}
             variant={view === mode ? 'contained' : 'outlined'} onClick={() => setView(mode)}>
             {mode === 'cards' ? tr('구성도','Diagram') : tr('목록','List')}
-          </Button>)}
+          </Button>)}</ViewButtons>
         </>}>
           {!shown.length ? <Typography role='status' sx={{ p: 3 }}>{tr('조건에 맞는 보호 그룹이 없습니다.', 'No matching protection groups.')}</Typography>
             : view === 'cards' ? <Stack spacing={1.5} sx={{p:1.5}}>{shown.map(diagram)}</Stack> :
@@ -215,7 +215,7 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJ
                     <Button size='small' sx={{ textTransform:'none', overflowWrap: 'anywhere' }} aria-pressed={entry === active} onClick={() => setSelected(entry.key)}>{entry.group.name}</Button>
                   </Stack></TableCell>
                   <TableCell>{entry.group.vms.length}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap', color: healthy(entry) ? 'success.main' : entry.state === 'bad' ? 'error.main' : 'warning.main' }}>{states[state(entry)]}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap', color: healthy(entry) ? 'var(--dash-good)' : entry.state === 'bad' ? 'var(--dash-error)' : 'warning.main' }}>{healthy(entry) && <i aria-hidden className='ri-checkbox-circle-line' />} {states[state(entry)]}</TableCell>
                   <TableCell><Stack direction='row' alignItems='center' spacing={0.5}>
                     {job?.storage_engine && <EngineGlyph engine={job.storage_engine} size={15} />}
                     <span>{job?.target_node || '—'}</span>
@@ -228,18 +228,13 @@ function PveCards({ kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, onSyncJ
             </Table>}
           {pages > 1 && <Pagination count={pages} page={current} onChange={(_,p)=>setPage(p)} sx={{p:1}}/>}
         </NetPanel>
-        {active && <Stack spacing={1.5} sx={{ minWidth:0 }}>
-          {view === 'list' && <Box sx={{
-            '& > div > div:last-child': { gridTemplateColumns: 'minmax(0,1fr) minmax(68px,0.7fr) minmax(0,1fr)', gap: 0.5, p: 1 },
-            '& [data-testid^="drcard-src-"], & [data-testid^="drcard-dr-"]': { p: 0.75, boxShadow: 'none', '& > div:first-child': { flexDirection: 'column-reverse', alignItems:'stretch' } },
-            '& [data-testid^="drcard-rpo-"]': { fontSize: 12, px: 0.5, textAlign: 'center' },
-            overflowWrap: 'anywhere'
-          }}>{diagram(active)}</Box>}
-          <ClusterDetails entry={active} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
-            snapshots={snapshots} bandwidth={bandwidth} details={details} />
-        </Stack>}
-      </Box>
-    </Box>
+    }>
+      {active && <>
+        {view === 'list' && diagram(active)}
+        <ClusterDetails entry={active} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
+          snapshotFailed={snapshotFailed} bandwidthFailed={bandwidthFailed} snapshots={snapshots} bandwidth={bandwidth} details={details} />
+      </>}
+    </RecoveryOverview>
   )
 }
 
@@ -354,24 +349,24 @@ export default function DashboardTab({ health, loading, jobs, connections, vmNam
     )
   }
 
+  const charts = (
+    <Box sx={chartStack}>
+      <MoaviSrFailedJobs jobs={jobs || []} vmNamesByConn={vmNamesByConn} onSyncJob={onSyncJob} />
+      <MoaviSrProtection kpis={kpis} summary={jobSummary} />
+      <MoaviSrBandwidth jobs={jobs || []} connections={connections} />
+      <MoaviSrActivity activity={health.recent_activity} />
+    </Box>
+  )
+
   return (
     <Stack spacing={2} sx={{ flex: 1 }}>
       {mapModels.length ? (
-        <PveCards kpis={health.kpis} models={mapModels} jobs={jobs || []} plans={plans || []} ko={ko} onOpenTab={onOpenTab} onOpenJob={setOpenJobId} onSyncJob={onSyncJob}
+        <PveCards kpis={health.kpis} models={mapModels} jobs={jobs || []} plans={plans || []} ko={ko} onOpenTab={onOpenTab} onOpenJob={setOpenJobId} charts={charts}
           details={<MoaviDrKpiStrip kpis={kpis} jobs={jobs} />} />
       ) : (
-        <MoaviDrTopology sites={health.sites} connectivity={health.connectivity} latencyMs={health.latency_ms} jobs={jobs} connections={connections} kpis={kpis} />
+        <><MoaviDrTopology sites={health.sites} connectivity={health.connectivity} latencyMs={health.latency_ms} jobs={jobs} connections={connections} kpis={kpis} />{charts}</>
       )}
-      <MoaviSrFailedJobs jobs={jobs || []} vmNamesByConn={vmNamesByConn} onSyncJob={onSyncJob} />
       {openJob && <JobActionsDialog job={openJob} ko={ko} onClose={() => setOpenJobId(null)} />}
-      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)' },
-        '& > div': { borderRadius:'3px', p: 1.5 },
-        '& > div > div:first-child': { minHeight:42, mx:-1.5, mt:-1.5, px:1.5, bgcolor:'action.hover', borderBottom:'1px solid var(--mui-palette-divider)' }
-      }}>
-        <MoaviSrProtection kpis={kpis} summary={jobSummary} />
-        <MoaviSrBandwidth jobs={jobs || []} connections={connections} />
-        <MoaviSrActivity activity={health.recent_activity} />
-      </Box>
     </Stack>
   )
 }

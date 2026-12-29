@@ -1,7 +1,11 @@
 {
   "dashboardDisplay": {
     "today": "오늘",
-    "yesterday": "어제"
+    "yesterday": "어제",
+    "snapshotEmpty": "최근 스냅샷 없음",
+    "snapshotLoading": "최근 스냅샷을 불러오는 중…",
+    "snapshotError": "최근 스냅샷을 불러오지 못했습니다.",
+    "bandwidthError": "대역폭 로그를 불러오지 못했습니다."
   },
   "platformStatus": {
     "ha": {

@@ -1,7 +1,11 @@
 {
   "dashboardDisplay": {
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "snapshotEmpty": "No recent snapshots",
+    "snapshotLoading": "Loading recent snapshots…",
+    "snapshotError": "Could not load recent snapshots.",
+    "bandwidthError": "Could not load the bandwidth log."
   },
   "platformStatus": {
     "ha": {

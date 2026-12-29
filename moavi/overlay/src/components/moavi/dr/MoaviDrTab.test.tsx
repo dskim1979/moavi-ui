@@ -199,12 +199,12 @@ describe('MoaviDrTab', () => {
       activity: [{ timestamp: ago(30), type: 'sync', severity: 'success', message: 'erp-db: 복제 완료' }],
     }
     renderWithProviders(wrap())
-    // 보호 그룹 카드 — VMware(왼쪽, 원본)에서 Proxmox(오른쪽, DR)로. ESXi 3대 · Proxmox 4노드라 둘 다 클러스터 그림
+    // 보호 그룹 카드 — VMware(왼쪽, 원본)에서 Proxmox(오른쪽, DR)로. 양쪽에 같은 서버 아이콘을 쓴다.
     expect(await screen.findByTestId('drcards')).toBeInTheDocument()
     const src = screen.getAllByTestId(/^drcard-src-/)[0]
     expect(src.textContent).toContain('vcenter-01')
     expect(src.textContent).toContain('VMware vSphere')
-    expect(within(src).getByTestId('drcard-art-cluster')).toBeInTheDocument()
+    expect(within(src).getByTestId('drcard-server')).toBeInTheDocument()
     expect(screen.getAllByTestId(/^drcard-dr-/)[0].textContent).toContain('Proxmox VE')
     expect(screen.getByTestId('drcards-act-planned')).toHaveTextContent(/원본은 자동으로 꺼지지 않음|VMware stays on if running/)
     expect(screen.getAllByText(/VMware vSphere/).length).toBeGreaterThan(0)

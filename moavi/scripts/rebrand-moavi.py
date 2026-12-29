@@ -393,8 +393,8 @@ patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.ts
 
 # 현황 화면의 날짜 표기
 for _lang, _labels in (
-    ("ko.json", {"today": "오늘", "yesterday": "어제"}),
-    ("en.json", {"today": "Today", "yesterday": "Yesterday"}),
+    ("ko.json", {"today": "오늘", "yesterday": "어제", "snapshotEmpty": "최근 스냅샷 없음", "snapshotLoading": "최근 스냅샷을 불러오는 중…", "snapshotError": "최근 스냅샷을 불러오지 못했습니다.", "bandwidthError": "대역폭 로그를 불러오지 못했습니다."}),
+    ("en.json", {"today": "Today", "yesterday": "Yesterday", "snapshotEmpty": "No recent snapshots", "snapshotLoading": "Loading recent snapshots…", "snapshotError": "Could not load recent snapshots.", "bandwidthError": "Could not load the bandwidth log."}),
 ):
     _anchor = '  "platformStatus": {'
     _display = _json.dumps({"dashboardDisplay": _labels}, ensure_ascii=False, indent=2)[2:-2]

@@ -1,11 +1,12 @@
-// MOAVI 보호 그룹 카드 — 순수 판단 · 사이트 그림 고르기 · 장애 전환 화살표 · 빈 문구 · 대역폭 그래프
+// MOAVI 보호 그룹 카드 — 순수 판단 · 사이트 표시 · 장애 전환 화살표 · 빈 문구 · 대역폭 로그
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/ 로 복사합니다. 수정은 moavi/overlay 에서.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, within } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
-import MoaviDrCards, { ageText, bwPath, cardEntries, cardSummary, clusterSvg, rackSvg, type MoaviDrCardsProps } from './MoaviDrCards'
+import koMessages from '@/messages/ko.json'
+import MoaviDrCards, { ageText, bandwidthLog, cardEntries, cardSummary, type MoaviDrCardsProps } from './MoaviDrCards'
 import type { DrMapModel, MapGroup } from './MoaviDrMap'
 
 afterEach(() => cleanup())
@@ -31,7 +32,7 @@ function render(models: DrMapModel[], o: Partial<MoaviDrCardsProps> = {}) {
     actions: () => ({ test: { desc: 'x' }, planned: { onClick: vi.fn(), desc: 'y' }, sync: { onClick: vi.fn(), desc: 'z' } }),
     snapshots: [], bandwidth: [], ...o,
   }
-  renderWithProviders(<MoaviDrCards {...props} />)
+  renderWithProviders(<MoaviDrCards {...props} />, { locale: 'ko', messages: koMessages })
   return props
 }
 
@@ -49,29 +50,23 @@ describe('순수 판단', () => {
     expect(ageText(null, true, NOW)).toBeNull()
   })
 
-  it('그림마다 id 가 겹치지 않음', () => {
-    const a = rackSvg('x1', { t1: '#1', t2: '#2', l: '#3', r: '#4', a: '#5', led: '#6', glow: '#7' })
-    expect(a).toContain('id="glx1"')
-    expect(a.match(/<circle class="led"[^>]*cx="52"/g)).toHaveLength(8)
-    const c = clusterSvg('y2', { t1: '#1', t2: '#2', l: '#3', r: '#4', a: '#5', led: '#6', glow: '#7' })
-    expect(c).toContain('id="tpy2"')
-    expect(c.match(/translate\(/g)).toHaveLength(3)
-  })
-
-  it('대역폭 선: 시간순, 마지막 값', () => {
-    const p = bwPath([{ at: ago(10), bps: 200 }, { at: ago(30), bps: 100 }], 100, 50)!
-    expect(p.lastValue).toBe(200)
-    expect(p.line.startsWith('M0.0')).toBe(true)
-    expect(bwPath([], 100, 50)).toBeNull()
+  it('대역폭 로그는 순서가 다른 기록에서도 실제 시작과 끝, 마지막 속도를 구한다', () => {
+    const end = ago(10), start = ago(30)
+    expect(bandwidthLog([{ at: end, bps: 200 }, { at: start, bps: 100 }, { at: '', bps: 0 }]))
+      .toEqual({ start: Date.parse(start), end: Date.parse(end), rate: 200 })
+    expect(bandwidthLog([{ at: end, bps: 0 }])).toEqual({ start: Date.parse(end), end: Date.parse(end), rate: 0 })
+    expect(bandwidthLog([])).toBeNull()
   })
 })
 
 describe('화면', () => {
-  it('노드 1대는 랙, 2대 이상은 클러스터 · 원본 왼쪽 · 정방향 화살표', () => {
+  it('두 사이트에 같은 서버 아이콘과 실제 노드 수 표시 · 원본 왼쪽 · 정방향 화살표', () => {
     render([model([group({})])])
-    expect(within(screen.getByTestId('drcard-src-g1')).getByTestId('drcard-art-rack')).toBeInTheDocument()
-    expect(within(screen.getByTestId('drcard-dr-g1')).getByTestId('drcard-art-cluster')).toBeInTheDocument()
+    expect(within(screen.getByTestId('drcard-src-g1')).getByTestId('drcard-server')).toBeInTheDocument()
+    expect(within(screen.getByTestId('drcard-dr-g1')).getByTestId('drcard-server')).toBeInTheDocument()
     expect(screen.getByTestId('drcard-src-g1').textContent).toContain('VMware vSphere')
+    expect(screen.getByTestId('drcard-src-g1')).toHaveTextContent('ESXi 1대')
+    expect(screen.getByTestId('drcard-dr-g1')).toHaveTextContent('3 노드')
     expect(screen.getByTestId('drcard-arrow-fwd')).toBeInTheDocument()
     expect(screen.getByTestId('drcard-rpo-g1').textContent).toMatch(/^RPO \d+분$/)
   })
@@ -90,7 +85,7 @@ describe('화면', () => {
 
   it('자료가 없으면 빈 문구, 예시 값 없음', () => {
     render([model([group({ lastSyncAt: null, vms: [{ id: 'v1', name: 'erp-db', state: 'sync', lastSyncAt: null } as any] })], null, null)])
-    expect(screen.getByText('아직 스냅샷이 없습니다')).toBeInTheDocument()
+    expect(screen.getByText('최근 스냅샷 없음')).toBeInTheDocument()
     expect(screen.getByText('최근 24시간 전송 기록이 없습니다')).toBeInTheDocument()
     expect(screen.getByTestId('drcards-sum-last').textContent).toContain('아직 없음')
   })
@@ -104,11 +99,12 @@ describe('화면', () => {
     expect(p.actions(cardEntries(p.models)[0]).planned.onClick).toBeDefined()
   })
 
-  it('스냅샷 · 대역폭 그래프', () => {
+  it('스냅샷 · 대역폭 로그', () => {
     render([model([group({})])], { snapshots: [{ at: ago(5), ok: true, text: 'erp-db · 증분 복제 완료' }, { at: ago(65), ok: false, text: 'erp-db · 복제 실패' }], bandwidth: [{ at: ago(60), bps: 1e6 }, { at: ago(5), bps: 4e6 }] })
     expect(within(screen.getByTestId('drcards-snaps')).getByText('erp-db · 증분 복제 완료')).toBeInTheDocument()
     expect(screen.getByText('실패')).toBeInTheDocument()
-    expect(screen.getByTestId('drcards-bw')).toBeInTheDocument()
+    expect(screen.getByTestId('drcards-bw')).toHaveTextContent('3.8 MB/s')
+    expect(screen.getByTestId('drcards-bw').querySelector('svg')).toBeNull()
   })
 
   it.each(['cards', 'list'] as const)('%s 보기에서 그룹 이름 단추로 선택', view => {
