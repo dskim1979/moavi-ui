@@ -536,6 +536,24 @@ describe('ProtectionTab: a job whose connection was deleted (ui#1394)', () => {
     expect(screen.getByTestId('replication-delete-target')).toHaveTextContent('Delete the replication job "100 - web-01"?')
   })
 
+  it('deletes the restore points with the job by default, and keeps them when unticked (MOAVI)', async () => {
+    const onDeleteJob = vi.fn()
+    const { unmount } = renderWithProviders(<Harness jobs={[orphan()]} onDeleteJob={onDeleteJob} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const purge = within(await screen.findByTestId('replication-delete-purge')).getByRole('checkbox')
+    expect(purge).toBeChecked()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    expect(onDeleteJob).toHaveBeenLastCalledWith(orphan().id, true)
+    unmount()
+
+    renderWithProviders(<Harness jobs={[orphan()]} onDeleteJob={onDeleteJob} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(await screen.findByTestId('replication-delete-purge')).getByRole('checkbox'))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    expect(onDeleteJob).toHaveBeenLastCalledWith(orphan().id, false)
+  })
+
   it('shows the retry badge beside the status of a job that can still retry, on the same line', () => {
     renderTab([job({ status: 'error', retry_count: 1, next_retry_at: new Date(Date.now() + 60000).toISOString() })])
 
