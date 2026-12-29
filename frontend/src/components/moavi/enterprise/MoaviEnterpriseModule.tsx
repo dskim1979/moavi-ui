@@ -90,17 +90,19 @@ export default function MoaviEnterpriseModule({
   }, [current, value])
 
   const accentText = dark ? '#9FC0F0' : MOAVI_NAVY
+  const line = dark ? 'divider' : '#DFE5EE'
+  const headBg = dark ? alpha('#fff', 0.04) : '#F1F4F9'
   // 탭이 하나뿐인 묶음은 탭처럼 보이지 않게 — 밑줄 없이 그 화면 제목으로
   const single = (current?.tabs.length ?? 0) === 1
   // 모든 묶음에 탭이 하나뿐이면 (DRS) 아래 줄 없이 한 줄로 — 작업 버튼은 윗줄 오른쪽
   const flat = groups.every(g => g.tabs.length === 1)
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
-        {/* 업무 묶음 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, pt: 1.75, pb: flat ? 1.75 : 0, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
-        <Box role='tablist' aria-label={`${title} — ${L.groups}`} sx={{ display: 'flex', gap: 1, flex: 1, minWidth: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Box sx={{ border: 1, borderColor: line, borderRadius: 1.5, overflow: 'hidden', bgcolor: 'background.paper' }}>
+        {/* 업무 묶음 — 짙은 머리 띠 위 큰 탭 (고른 묶음은 흰 바탕 + 파란 밑줄 3px · 파란 글자), 리소스 화면 위쪽 탭과 같은 규칙 */}
+        <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 1.5, px: { xs: 1, sm: 1.5 }, minHeight: 50, bgcolor: headBg, borderBottom: flat ? 0 : 1, borderColor: line, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+        <Box role='tablist' aria-label={`${title} — ${L.groups}`} sx={{ display: 'flex', alignItems: 'stretch', gap: 0.5, flex: 1, minWidth: 0 }}>
           {groups.map(group => {
             const active = current?.key === group.key
             const disabled = !group.tabs.some(tab => !tab.disabled)
@@ -118,26 +120,27 @@ export default function MoaviEnterpriseModule({
                   if (target !== undefined) onChange(target)
                 }}
                 sx={{
-                  flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75,
-                  py: 1.15, px: 1, borderRadius: 2, cursor: disabled ? 'default' : 'pointer',
-                  font: 'inherit', fontSize: '0.86rem', fontWeight: active ? 600 : 500,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.9,
+                  px: { xs: 1.5, md: 2.75 }, cursor: disabled ? 'default' : 'pointer',
+                  font: 'inherit', fontSize: '0.95rem', fontWeight: 700,
                   color: active ? accentText : 'text.secondary',
-                  bgcolor: active ? alpha(MOAVI_BLUE, dark ? 0.18 : 0.08) : 'transparent',
-                  border: '1px solid', borderColor: active ? alpha(MOAVI_BLUE, 0.45) : 'divider',
+                  bgcolor: active ? 'background.paper' : 'transparent',
+                  border: 0, borderBottom: '3px solid', borderColor: active ? MOAVI_BLUE : 'transparent',
+                  borderTop: '3px solid transparent',
                   opacity: disabled ? 0.45 : 1,
-                  transition: 'background-color .15s, border-color .15s',
-                  '&:hover': disabled || active ? {} : { bgcolor: 'action.hover', borderColor: alpha(MOAVI_BLUE, 0.3) },
-                  '&:focus-visible': { outline: `2px solid ${MOAVI_BLUE}`, outlineOffset: 2 },
+                  transition: 'background-color .15s, color .15s, border-color .15s',
+                  '&:hover': disabled || active ? {} : { color: 'text.primary', bgcolor: alpha(MOAVI_BLUE, 0.05), borderBottomColor: alpha(MOAVI_BLUE, 0.35) },
+                  '&:focus-visible': { outline: `2px solid ${MOAVI_BLUE}`, outlineOffset: -2 },
                 }}
               >
-                <i className={group.icon} style={{ fontSize: 17 }} aria-hidden='true' />
+                <i className={group.icon} style={{ fontSize: 19, color: active ? MOAVI_BLUE : undefined }} aria-hidden='true' />
                 {group.label}
               </Box>
             )
           })}
         </Box>
         {/* 상태 · MOAVI ENTERPRISE */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, py: 1 }}>
           {status && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: alpha(TONE_DOT[status.tone], 0.12) }}>
               <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: TONE_DOT[status.tone] }} />
@@ -154,7 +157,7 @@ export default function MoaviEnterpriseModule({
         </Box>
 
         {/* 하위 탭 + 작업 */}
-        {!flat && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: { xs: 1, sm: 2 }, mt: 0.5 }}>
+        {!flat && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: { xs: 1, sm: 2 } }}>
           <Tabs
             value={current ? value : false}
             onChange={(_, v) => onChange(v)}

@@ -86,10 +86,14 @@ const RANGE_LOCK_MESSAGE = { grouping: 'postureRangeGrouping', unavailable: 'pos
 const DAY_MS = DAY_MINUTES * 60_000
 
 /** About five time labels under the bars, never two on the same bucket. */
-function tickIndexes(count: number): number[] {
+function tickIndexes(count: number, slots = 4): number[] {
   if (count <= 1) return [0]
-  return [...new Set([0, 1, 2, 3, 4].map(k => Math.round((k * (count - 1)) / 4)))]
+  const n = Math.max(2, Math.min(slots, count - 1))
+  return [...new Set(Array.from({ length: n + 1 }, (_, k) => Math.round((k * (count - 1)) / n)))]
 }
+
+/** MOAVI: 가로 눈금선 수 (리소스 추이 그래프처럼 0 · 25 · 50 · 75 · 100 %) */
+const GRID_STEPS = 4
 
 /** The last time label ends on the last bucket instead of being centred on it, where the edge of the chart cut it. */
 export function tickAnchor(index: number, count: number): 'middle' | 'end' {
@@ -170,6 +174,18 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         aria-label={unit === 'bytes' ? t('postureVolumeLabel') : t('postureTimelineLabel')}
         style={{ display: 'block' }}
       >
+        {/* MOAVI: 가로 눈금선과 값 (리소스 추이 그래프처럼) — 맨 위 · 0 은 아래 글자가 그림 */}
+        {Array.from({ length: GRID_STEPS - 1 }, (_, k) => k + 1).map(k => {
+          const y = TOP + (half * (GRID_STEPS - k)) / GRID_STEPS
+          const v = (max * k) / GRID_STEPS
+          return (
+            <g key={`grid-${k}`}>
+              <line x1={box.left} x2={box.left + box.width} y1={y} y2={y} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />
+              {!below && <text x={left - 6} y={y + 3} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>{unit === 'bytes' ? formatBytes(v, 0) : format.number(Math.round(v), { notation: 'compact' })}</text>}
+            </g>
+          )
+        })}
+        <line x1={box.left} x2={box.left + box.width} y1={TOP} y2={TOP} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />
         <line data-testid='timeline-baseline' x1={box.left} x2={box.left + box.width} y1={baseline} y2={baseline} stroke={paletteAlpha(theme, 'text.primary', 0.3)} />
         <text x={left - 6} y={TOP + 4} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary} data-testid='timeline-max'>{scaleText}</text>
         <text x={left - 6} y={baseline + (below ? 3 : 0)} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>0</text>
@@ -177,11 +193,11 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         {layers.map(p => (
           <g key={p.id} data-testid={`area-${p.id}`}>
             {/* As the inventory charts: a light fill under a 2 px line. */}
-            <path d={p.area} fill={p.colour} fillOpacity={0.18} stroke='none' />
-            <path d={p.line} fill='none' stroke={p.colour} strokeWidth={2} strokeLinejoin='round' strokeLinecap='round' />
+            <path d={p.area} fill={p.colour} fillOpacity={0.14} stroke='none' />
+            <path d={p.line} fill='none' stroke={p.colour} strokeWidth={1.75} strokeLinejoin='round' strokeLinecap='round' />
           </g>
         ))}
-        {tickIndexes(buckets.length).map(i => (
+        {tickIndexes(buckets.length, Math.max(4, Math.min(10, Math.floor(box.width / 110)))).map(i => (
           <text key={i} x={xs[i]} y={height - 4} textAnchor={tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}</text>
         ))}
         {hovered && (
@@ -276,7 +292,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   const height = fill ? Math.max(base, size?.height ?? 0) : base
 
   let body: React.ReactNode
-  if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={volume} measured={measured} unit='bytes' height={height} /> : <Typography variant='body2' color='text.secondary' data-testid='volume-empty'>{t('postureVolumeEmpty')}</Typography>
+  if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={volume} measured={measured} unit='bytes' height={height} /> : <Typography variant='body2' color='text.secondary' data-testid='volume-empty'>{t('postureVolumeEmpty', { range: t(RANGE_LABEL[range]) })}</Typography>
   else if (phase === 'loading') body = <Skeleton data-testid='timeline-loading' variant='rounded' height={height} />
   else if (phase === 'unavailable') body = <Typography variant='body2' color='text.secondary' data-testid='timeline-unavailable'>{t('postureTimelineUnavailable')}</Typography>
   else if (timeline.total === 0 && !mirror?.total) {
@@ -311,14 +327,16 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   // in both themes (the default selected tint is too faint on a dark paper).
   const toggleSx = {
     '& .MuiToggleButton-root': {
-      ...(compact ? { py: 0, px: 1, height: 30, fontSize: '0.8125rem', flex: '1 1 auto' } : { py: 0.25, px: 1, fontSize: 12 }),
+      ...(compact ? { py: 0, px: 1.25, height: 26, fontSize: 12, flex: '1 1 auto' } : { py: 0.25, px: 1, fontSize: 12 }),
       textTransform: 'none',
       color: 'text.secondary',
     },
+    // MOAVI: 꽉 찬 파랑 대신 옅은 파랑 바탕 + 파란 글자 (리소스 화면의 전환 단추와 같게, 다크에서는 밝은 파랑 글자)
     '& .MuiToggleButton-root.Mui-selected': {
-      bgcolor: 'primary.main',
-      color: 'primary.contrastText',
-      '&:hover': { bgcolor: 'primary.dark' },
+      bgcolor: (th: { palette: { primary: { main: string } } }) => alpha(th.palette.primary.main, 0.14),
+      color: (th: { palette: { mode: string; primary: { main: string; light: string } } }) => (th.palette.mode === 'dark' ? th.palette.primary.light : th.palette.primary.main),
+      fontWeight: 700,
+      '&:hover': { bgcolor: (th: { palette: { primary: { main: string } } }) => alpha(th.palette.primary.main, 0.2) },
     },
   }
   const chips = (
