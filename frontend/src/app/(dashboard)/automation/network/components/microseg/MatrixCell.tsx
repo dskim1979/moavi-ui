@@ -1,5 +1,7 @@
 'use client'
 
+import { useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { paletteAlpha } from '../paletteAlpha'
 import { memo, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { Box, Chip, Tooltip, Typography, alpha, type Theme } from '@mui/material'
@@ -49,6 +51,7 @@ function ChipLine({ items, color, dashed, draft, shown }: { items: ChipItem[]; c
 /** What a cell holds: the hits in its corner, the bytes sFlow measured in the other, the allowed ports, the unprotected ones, the blocked ones. */
 function CellBody({ view, chips, volume }: { view: CellView; chips: number; volume: VolumeFigure | null }) {
   const t = useTranslations('microsegPilot.overview.matrix')
+  const tr = useNetText()
   const allowed = view.services.map(s => ({ key: s, label: serviceTokenLabel(s), tip: serviceTokenTitle(s) }))
   const chip = (c: ObservedChip) => ({ key: c.service, label: serviceTokenLabel(c.service), tip: t('observedChip', { service: serviceTokenTitle(c.service), count: c.hits }) })
   return (
@@ -63,6 +66,15 @@ function CellBody({ view, chips, volume }: { view: CellView; chips: number; volu
           {volumeText(volume, 1)}
         </Typography>
       )}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, justifyContent: 'center', fontWeight: 700, fontSize: 11 }}>
+        {!!allowed.length && <Box sx={{ color: 'success.main' }}>{tr('허용', 'Allowed')} {allowed.length}</Box>}
+        {(['blocked', 'unprotected'] as const).map(kind => {
+          const count = view.observedChips.filter(c => c.kind === kind).length
+          return count ? <Box key={kind} sx={{ color: kind === 'blocked' ? 'error.main' : 'warning.main' }}>
+            {kind === 'blocked' ? tr('차단', 'Blocked') : tr('적용 시 차단', 'Would block')} {count}
+          </Box> : null
+        })}
+      </Box>
       <ChipLine items={allowed} color={EDGE_COLORS.allowed} dashed={false} draft={view.draft} shown={chips} />
       <ChipLine items={view.observedChips.filter(c => c.kind === 'unprotected').map(c => chip(c))} color={EDGE_COLORS.unprotected} dashed shown={chips} />
       <ChipLine items={view.observedChips.filter(c => c.kind === 'blocked').map(c => chip(c))} color={EDGE_COLORS.blocked} dashed shown={chips} />
@@ -149,7 +161,7 @@ export function MatrixCellView({ id, r, c, rowId, colId, view, aria, selected, t
       })}
     >
       {marker && <TargetMarker label={marker} />}
-      {view ? <CellBody view={view} chips={chips} volume={volume ?? null} /> : <Typography variant='caption' color='text.disabled' aria-hidden sx={{ textAlign: 'center' }}>·</Typography>}
+      {view ? <CellBody view={view} chips={chips} volume={volume ?? null} /> : <Typography variant='caption' color='text.disabled' aria-hidden sx={{ textAlign: 'center' }}>—</Typography>}
     </Box>
   )
 }

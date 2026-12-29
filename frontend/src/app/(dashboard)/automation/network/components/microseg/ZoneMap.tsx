@@ -578,6 +578,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
             )}
             {matrix && !sankey && (
               <ZoneMatrix
+                onOpenPath={() => setPathOpen(true)}
                 model={matrix}
                 filters={filters}
                 unapplied={unapplied}
@@ -635,7 +636,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
               </Typography>
             )}
             {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}
-            {!matrix && shown === 'pulse' && pathOpen && (
+            {((matrix && !sankey) || (!matrix && shown === 'pulse')) && pathOpen && (
               <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}
                 onResolve={async ids => !!(await resolvePath(ids, 'accept'))?.resolved}
                 onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
