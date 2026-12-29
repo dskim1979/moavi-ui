@@ -1,5 +1,7 @@
 'use client'
 
+import { NetSearch, NetSelect, NetPanel, netCard, netSplit, netHead, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box, Button, Chip, CircularProgress, Drawer, IconButton, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
@@ -87,7 +89,7 @@ function RevisionRuns({ runs, clusterOf, onDetails }: { runs: MicrosegRun[]; clu
 }
 
 /** A revision on one row: when, "Revision applied v9", who, its counts and diff, Applied (Latest), Restore. */
-function RevisionLine({ row, latestId, onRestore, onDetails, clusterOf }: RowProps & { row: Extract<HistoryRow, { type: 'revision' }> }) {
+function RevisionLine({ selected, pick, row, latestId, onRestore, onDetails, clusterOf }: RowProps & { selected: boolean; pick: () => void; row: Extract<HistoryRow, { type: 'revision' }> }) {
   const t = useTranslations('microsegPilot.history')
   const [open, setOpen] = useState(false)
   const clusterRuns = clusterOf && row.runs && row.runs.length > 0 ? row.runs : null
@@ -103,8 +105,8 @@ function RevisionLine({ row, latestId, onRestore, onDetails, clusterOf }: RowPro
   const author = revision.author?.trim()
   return (
     <>
-    <TableRow aria-label={version} data-row='revision'>
-      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatWhen(format, revision.created_at)}</TableCell>
+    <TableRow selected={selected} hover onClick={pick} sx={{ cursor: 'pointer' }} aria-label={version} data-row='revision'>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}><Button size='small' aria-pressed={selected} onClick={pick}>{formatWhen(format, revision.created_at)}</Button></TableCell>
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <i className='ri-history-line' aria-hidden />
@@ -139,7 +141,7 @@ function RevisionLine({ row, latestId, onRestore, onDetails, clusterOf }: RowPro
 }
 
 /** A run on one row: when, "Run: Apply", the engine or an administrator, what an engine run read then its writes and calls (its error), its status, its duration, Details when the row does not say it all. */
-function RunLine({ row, onDetails, clusterOf }: Pick<RowProps, 'onDetails' | 'clusterOf'> & { row: Extract<HistoryRow, { type: 'run' }> }) {
+function RunLine({ selected, pick, row, onDetails, clusterOf }: Pick<RowProps, 'onDetails' | 'clusterOf'> & { selected: boolean; pick: () => void; row: Extract<HistoryRow, { type: 'run' }> }) {
   const t = useTranslations('microsegPilot.history')
   const tb = useTranslations('microsegPilot.banner.runStatus')
   const format = useFormatter()
@@ -162,8 +164,8 @@ function RunLine({ row, onDetails, clusterOf }: Pick<RowProps, 'onDetails' | 'cl
     actorTip = t('table.actorPeer')
   }
   return (
-    <TableRow aria-label={t('runs.rowLabel', { kind, time: started })} data-row='run'>
-      <TableCell sx={{ whiteSpace: 'nowrap' }}>{started}</TableCell>
+    <TableRow selected={selected} hover onClick={pick} sx={{ cursor: 'pointer' }} aria-label={t('runs.rowLabel', { kind, time: started })} data-row='run'>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}><Button size='small' aria-pressed={selected} onClick={pick}>{started}</Button></TableCell>
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <i className='ri-play-circle-line' aria-hidden />
@@ -228,7 +230,24 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
   const rows = useMemo(() => historyRows(revisions.data ?? [], runs.data ?? [], kind, { grouped: shared }), [revisions.data, runs.data, kind, shared])
   // As many rows as the height holds (Auto), or the size chosen; the table body scrolls inside the sub-tab.
   const { ref: scrollRef, size: pageSize, choice: rowsChoice, setChoice: setRowsChoice } = useRowsPerPage(HISTORY_ROWS_KEY)
-  const paged = usePaged(rows, pageSize)
+  const tr = useNetText()
+  const { canWrite: canRestore } = useMicrosegWrite()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const [picked, setPicked] = useState('')
+  const visible = rows.filter(row => {
+    const run = row.type === 'run' ? row.run : null
+    const actor = run?.result?.trigger === 'peer' ? 'peer' : run && ENGINE_KINDS.has(run.kind) && run.result?.trigger !== 'check' ? 'engine' : 'admin'
+    const description = row.type === 'revision'
+      ? [row.revision.author, 'v' + row.revision.version, t('revisions.version', { version: row.revision.version })]
+      : [t('table.' + actor), run?.error, run && (KNOWN_RUN_KINDS.has(run.kind) ? t('runs.kind.' + run.kind) : run.kind)]
+    return (!status || (run?.status ?? 'done') === status) && description.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  })
+  const paged = usePaged(visible, pageSize)
+  const current = paged.rows.find(row => row.type + row.id === picked) ?? paged.rows[0]
+  const tb = useTranslations('microsegPilot.banner.runStatus')
+  const duration = useDuration()
+  const format = useFormatter()
 
   // The draft is re-read when a run ends (the tab does it); a new head there means a revision was recorded.
   const seenLatest = useRef(latestId)
@@ -269,9 +288,12 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
   const emptyText: Record<HistoryKind, string> = { all: t('table.empty'), revisions: t('revisions.empty'), runs: t('runs.empty') }
 
   return (
-    <Box sx={{ px: 3, pb: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 40, mb: 1, flexWrap: 'wrap' }}>
-        <Typography variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>{t('table.title')}</Typography>
+    <Box sx={{ ...netSplit, px: 2, pb: 2, overflow: 'auto', minHeight: 0, flex: 1, alignItems: 'stretch' }}>
+      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ ...netHead }}>
+        <Typography variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>{t('table.title')} · {visible.length}</Typography>
+        <NetSearch label={tr('버전, 실행자 검색', 'Version or actor')} value={query} onChange={setQuery} />
+        <NetSelect label={tr('결과', 'Result')} value={status} onChange={setStatus} options={[['', tr('전체 결과', 'All results')], ['done', tb('done')], ['failed', tb('failed')], ['running', tb('running')]]} />
         <ToggleButtonGroup
           size='small'
           exclusive
@@ -293,7 +315,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
         </Box>
       )}
       {empty && <Typography color='text.secondary' sx={{ py: 2 }}>{emptyText[kind]}</Typography>}
-      {rows.length > 0 && (
+      {!!rows.length && !visible.length && <Typography sx={{ p: 2 }}>{tr('조건에 맞는 이력이 없습니다.', 'No matching records.')}</Typography>}
+      {visible.length > 0 && (
         <>
           <Box ref={scrollRef} data-testid='history-scroll' sx={{ flex: '1 1 0', minHeight: 240, overflow: 'auto' }}>
             <Table size='small' stickyHeader aria-label={t('table.title')} sx={{ '& td, & th': { px: 1 } }}>
@@ -310,8 +333,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
               </TableHead>
               <TableBody>
                 {paged.rows.map(row => (row.type === 'revision'
-                  ? <RevisionLine key={`rev:${row.id}`} row={row} latestId={latestId} onRestore={r => { restore.reset(); setRestoring(r) }} onDetails={setDetails} clusterOf={clusterOf} />
-                  : <RunLine key={`run:${row.id}`} row={row} onDetails={setDetails} clusterOf={clusterOf} />))}
+                  ? <RevisionLine key={`rev:${row.id}`} selected={current === row} pick={() => setPicked(row.type + row.id)} row={row} latestId={latestId} onRestore={r => { restore.reset(); setRestoring(r) }} onDetails={setDetails} clusterOf={clusterOf} />
+                  : <RunLine key={`run:${row.id}`} selected={current === row} pick={() => setPicked(row.type + row.id)} row={row} onDetails={setDetails} clusterOf={clusterOf} />))}
               </TableBody>
             </Table>
           </Box>
@@ -326,6 +349,31 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
         </>
       )}
 
+      </Box>
+      <Box sx={{ display: 'grid', alignContent: 'start', gap: 1.5 }}>
+        {current?.type === 'revision' && (
+          <NetPanel icon='shield-line' title={t('revisions.version', { version: current.revision.version })}>
+            <Box sx={{ p: 2, display: 'grid', gap: 1, fontSize: 13 }}>
+              <strong>{current.revision.author} · {formatWhen(format, current.revision.created_at)}</strong>
+              {current.zones !== null && current.flows !== null && t('revisions.countsWithExceptions', { counts: t('revisions.counts', { zones: current.zones, flows: current.flows }), exceptions: current.exceptions })}
+              <Box>{current.revision.snapshot?.zones?.map(zone => zone.name).join(', ')}</Box>
+              {current.diff && <Box>{t('table.diff', { added: current.diff.added, removed: current.diff.removed, changed: current.diff.changed })}</Box>}
+              <WriteTip><Button size='small' disabled={!canRestore} variant='outlined' onClick={() => { restore.reset(); setRestoring(current.revision) }}>{tr('이 버전 복원', 'Restore this version')}</Button></WriteTip>
+            </Box>
+          </NetPanel>
+        )}
+        {(current?.type === 'run' ? [current.run] : (runs.data ?? []).filter(run => current && run.revision_id === current.id)).map(run => (
+          <NetPanel key={run.connection_id + run.id} icon='server-line' title={tr('실행 상세', 'Run summary')} action={clusterOf?.(run).name}>
+            <Box sx={{ p: 2, display: 'grid', gap: 1, fontSize: 13 }}>
+              <strong>{tb(run.status)} · {duration(run)}</strong>
+              {formatWhen(format, run.started_at)}
+              <Box>{t('runs.writes', { count: run.writes })}</Box>
+              {run.error && <Typography color='error'>{run.error}</Typography>}
+              {runHasDetails(run) && <Button size='small' onClick={() => setDetails(run)}>{tr('단계별 결과', 'View steps')}</Button>}
+            </Box>
+          </NetPanel>
+        ))}
+      </Box>
       <Drawer anchor='right' open={details !== null} onClose={() => setDetails(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 520 }, p: 2.5 } } }}>
         {details && (
           <Box role='region' aria-label={t('table.detailsOf', { kind: KNOWN_RUN_KINDS.has(details.kind) ? t(`runs.kind.${details.kind}`) : details.kind })}>
