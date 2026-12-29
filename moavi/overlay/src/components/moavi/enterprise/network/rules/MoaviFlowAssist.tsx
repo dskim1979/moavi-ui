@@ -76,13 +76,19 @@ export default function MoaviFlowAssist({ connectionId, flows, zones, values, ed
                   <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.75 }}>{L.observedHint}</Typography>
                   <Box component='ul' sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                     {observed.map(o => {
+                      const lastSeen = Date.parse(o.lastSeen)
                       const on = o.proto === values.proto && o.dport === values.dport
                       return (
                         <Box component='li' key={`${o.proto}/${o.dport}`}>
                           <ButtonBase onClick={() => onPick(o.proto, o.dport)} aria-pressed={on} data-testid={`moavi-observed-${o.proto}-${o.dport}`}
-                            sx={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: 1, px: 1.25, py: 0.75, borderRadius: '3px', border: 1, borderColor: on ? MOAVI_BLUE : 'divider', bgcolor: on ? alpha(MOAVI_BLUE, 0.08) : 'background.paper', fontSize: 13 }}>
+                            sx={{ width: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 1, px: 1.25, py: 0.75, borderRadius: '3px', border: 1, borderColor: on ? MOAVI_BLUE : 'divider', bgcolor: on ? alpha(MOAVI_BLUE, 0.08) : 'background.paper', fontSize: 13 }}>
                             <Box component='span' sx={{ fontWeight: on ? 700 : 500 }}>{service(o.proto, o.dport)}</Box>
                             <Box component='span' sx={{ color: 'error.main' }}>{L.times(o.hits)} · {o.blocked ? L.blocked : L.wouldBlock}</Box>
+                            {Number.isFinite(lastSeen) && (
+                              <Box component="time" dateTime={o.lastSeen} sx={{ fontSize: 12, color: 'text.secondary' }}>
+                                {ko ? '최근 통신' : 'Last seen'} · {new Date(lastSeen).toLocaleString(ko ? 'ko-KR' : 'en-US')}
+                              </Box>
+                            )}
                           </ButtonBase>
                         </Box>
                       )
