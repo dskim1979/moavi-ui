@@ -187,7 +187,7 @@ describe('MoaviFlowPulse', () => {
   it('zooms in and out and fits back', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={input()} />)
-    const svg = screen.getByRole('img', { name: 'Traffic between zones' })
+    const svg = screen.getByRole('group', { name: 'Traffic between zones' })
     expect(svg).toHaveAttribute('data-zoom', 'fit')
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     expect(svg).toHaveAttribute('data-zoom', '1.25')
@@ -199,7 +199,7 @@ describe('MoaviFlowPulse', () => {
     reducedMotion(false)
     const onSelectZone = vi.fn()
     renderWithProviders(<MoaviFlowPulse input={input()} onSelectZone={onSelectZone} />)
-    const svg = screen.getByRole('img', { name: 'Traffic between zones' })
+    const svg = screen.getByRole('group', { name: 'Traffic between zones' })
     fireEvent.wheel(svg, { deltaY: -100, clientX: 0, clientY: 0 })
     expect(svg).toHaveAttribute('data-zoom', '1.15')
     fireEvent.wheel(svg, { deltaY: 100, clientX: 0, clientY: 0 })
@@ -272,6 +272,16 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(1)
     fireEvent.click(screen.getByTestId('pulse-zone-only'))
     expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(2)
+  })
+
+  it('distinguishes matrix columns sharing a prefix and names their actions', () => {
+    reducedMotion(false)
+    const zones = input().zones.map(z => ({ ...z, name: 'production-' + z.id }))
+    renderWithProviders(<MoaviFlowPulse input={{ ...input(), zones }} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Matrix' }))
+    expect(screen.getByRole('columnheader', { name: 'production-db' })).toBeVisible()
+    expect(screen.getByTestId('pulse-cell-web-db')).toHaveAccessibleName(/production-web → production-db/)
+    expect(screen.getByTestId('pulse-link-0')).toHaveAttribute('role', 'button')
   })
 
   it('puts the pairs of zones in a matrix, coloured by their worst flow', () => {

@@ -283,7 +283,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           </Box>
           <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'start', overflow: 'auto', p: 1.5, bgcolor: canvas, backgroundImage: `radial-gradient(${grid} 1px, transparent 1px)`, backgroundSize: '22px 22px' }}>
             <svg
-              role='img'
+              role='group'
               aria-label={L.region}
               viewBox={`0 0 ${lay.width} ${lay.height}`}
               ref={svgRef}
@@ -427,7 +427,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                 const showLabel = label && (!quiet || hot)
                 return (
                   <Tooltip key={l.id} title={<Box>{links.slice(0, 3).map(x => <Box key={x.id} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>{card(x)}</Box>)}{links.length > 3 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.25, pb: 1 }}>{L.moreEntries(links.length - 3)}</Typography>}</Box>} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
-                    <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='img' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ')}
+                    <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='button' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ')}
                       {...press(() => pick(l.id))} aria-pressed={links.some(x => selected === x.id)}
                       data-testid={`pulse-link-${i}`} data-kind={l.kind} data-flows={links.length} data-scan={l.scan || undefined} style={{ opacity: anyLit ? 1 : 0.1, transition: 'opacity .15s', outline: 'none', cursor: 'pointer' }}>
                       <path d={d} fill='none' stroke='transparent' strokeWidth={14} />
@@ -597,17 +597,19 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         )}
         {panel === 'matrix' && (
           <Box data-testid='pulse-matrix' sx={{ p: 1.5, overflowX: 'auto' }}>
-            <Box component='table' sx={{ borderCollapse: 'separate', borderSpacing: 3, fontSize: 11.5 }}>
+            <Box component='table' sx={{ borderCollapse: 'separate', borderSpacing: '3px', fontSize: 11.5,
+              '& th:first-child': { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper' },
+              '& td:focus-visible': { boxShadow: 'inset 0 0 0 2px currentColor' } }}>
               <thead>
                 <tr>
                   <Box component='th' sx={{ color: 'text.secondary', fontWeight: 500, textAlign: 'left', pr: 0.5 }}>{L.from} ╲ {L.to}</Box>
-                  {mzones.map(z => <Box component='th' key={z.id} title={z.name} sx={{ fontWeight: 600, maxWidth: 44, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.secondary' }}>{z.name.slice(0, 6)}</Box>)}
+                  {mzones.map(z => <Box component='th' key={z.id} scope='col' title={z.name} sx={{ fontWeight: 600, minWidth: 56, maxWidth: 104, overflowWrap: 'anywhere', color: 'text.secondary' }}>{z.name}</Box>)}
                 </tr>
               </thead>
               <tbody>
                 {mzones.map(a => (
                   <tr key={a.id}>
-                    <Box component='th' title={a.name} sx={{ textAlign: 'left', fontWeight: 600, whiteSpace: 'nowrap', pr: 0.5, maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</Box>
+                    <Box component='th' scope='row' title={a.name} sx={{ textAlign: 'left', fontWeight: 600, pr: 0.5, minWidth: 80, maxWidth: 104, overflowWrap: 'anywhere' }}>{a.name}</Box>
                     {mzones.map(b => {
                       const ls = cellOf(a.id, b.id)
                       const k = worst(ls)
@@ -615,6 +617,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                       return (
                         <Box component='td' key={b.id} data-testid={`pulse-cell-${a.id}-${b.id}`} role={k ? 'button' : undefined} tabIndex={k ? 0 : undefined}
                           {...(k ? press(() => pick(ls.find(l => l.kind === k)!.id)) : {})} {...(k ? hoverProps(`link:${ls.find(l => l.kind === k)!.id}`) : {})}
+                          aria-label={k ? `${a.name} → ${b.name} · ${L.kind[k]} · ${n}` : undefined}
                           title={k ? `${a.name} → ${b.name} · ${L.kind[k]} · ${n}` : undefined}
                           sx={{ width: 40, height: 30, textAlign: 'center', borderRadius: 1, fontWeight: 700, cursor: k ? 'pointer' : 'default', fontVariantNumeric: 'tabular-nums',
                             bgcolor: a.id === b.id ? 'transparent' : k ? alpha(C[k], dark ? 0.28 : 0.16) : rowBg, color: k ? C[k] : 'text.disabled',
