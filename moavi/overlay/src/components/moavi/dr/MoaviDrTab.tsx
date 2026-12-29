@@ -1769,17 +1769,24 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         <CardContent>
           <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '복원 지점' : 'Restore points'}</Typography>
           <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{ko ? '복제가 끝날 때마다 Proxmox 쪽 복제본에 남긴 시점입니다. 테스트 VM · 장애 전환 때 고를 수 있습니다.' : 'Points kept on the Proxmox replica after each sync. Pick one for a test VM or a failover.'}</Typography>
-          {d.replicas.filter(r => r.active).length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noReplicas}</Typography> : (
+          {/* 장애 전환된 VM 도 — DR 에서 켤 때 쓴 지점과 남은 지점을 봐야 함 (예전엔 복제 중인 것만 보여 TEST 같은 그룹이 빠졌음) */}
+          {d.replicas.filter(r => r.active || r.failover).length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noReplicas}</Typography> : (
             <Box sx={{ overflowX: 'auto' }}>
               <Table size='small' sx={{ minWidth: 820 }}>
                 <TableHead><TableRow>{(ko ? ['VM', '복제 작업', '지점', '가장 최근', '가장 오래된', '동작'] : ['VM', 'Job', 'Points', 'Newest', 'Oldest', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
                 <TableBody>
-                  {d.replicas.filter(r => r.active).map(r => {
+                  {d.replicas.filter(r => r.active || r.failover).map(r => {
                     const pts = r.points ?? []
                     const job = d.groups.find(g => g.members.some(m => m.jobId === r.id))
+                    const fo = r.failover as { at?: string; point?: string | null; recoveryPoint?: string | null } | null
                     return (
                       <TableRow key={r.id} data-testid={`dr-points-${r.id}`}>
-                        <TableCell>{r.targetVmid ? `${r.targetVmid} · ` : ''}{r.name}</TableCell>
+                        <TableCell>
+                          {r.targetVmid ? `${r.targetVmid} · ` : ''}{r.name}
+                          {fo && <Typography variant='caption' color='warning.main' sx={{ display: 'block', fontWeight: 600 }} data-testid={`dr-points-fo-${r.id}`}>
+                            {ko ? `장애 전환됨${fo.at ? ` · ${fmtTime(fo.at, ko)}` : ''} — 복제 멈춤, DR 에서 운영 중` : `Failed over${fo.at ? ` · ${fmtTime(fo.at, ko)}` : ''}: replication stopped, running in DR`}
+                          </Typography>}
+                        </TableCell>
                         <TableCell>{job?.name ?? '—'}</TableCell>
                         <TableCell>
                           <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
@@ -1790,7 +1797,8 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                         </TableCell>
                         <TableCell>{pts[0] ? fmtTime(pts[0].at, ko) : fmtTime(r.lastSyncAt, ko)}</TableCell>
                         <TableCell>{pts.length ? fmtTime(pts[pts.length - 1].at, ko) : '—'}</TableCell>
-                        <TableCell>{r.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}</TableCell>
+                        <TableCell>{fo ? <Typography variant='caption' color='text.secondary'>{ko ? '다시 보호하면 새 지점부터' : 'Reprotect to start new points'}</Typography>
+                          : r.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}</TableCell>
                       </TableRow>
                     )
                   })}

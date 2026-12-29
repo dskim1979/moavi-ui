@@ -445,6 +445,12 @@ describe('MoaviDrTab', () => {
     renderWithProviders(wrap('points'))
     expect(await screen.findByTestId('dr-points-r1')).toHaveTextContent(/ERP/)
     cleanup()
+    // 장애 전환된 VM 도 지점을 보여 줌 (예전엔 빠졌음) — 테스트 VM 대신 다시 보호 안내
+    data.replicas = [{ ...replica, active: false, failover: { at: ago(600) }, points: [{ id: 'p1', at: ago(900), quiesced: false }] }] as any
+    renderWithProviders(wrap('points'))
+    expect(await screen.findByTestId('dr-points-r1')).toHaveTextContent(/다시 보호|Reprotect/)
+    expect(screen.getByTestId('dr-points-fo-r1')).toHaveTextContent(/장애 전환됨|Failed over/)
+    cleanup()
     renderWithProviders(wrap('plans'))
     expect(await screen.findByTestId('dr-plan-g1')).toHaveTextContent(/1\. erp-db/)
     cleanup()
