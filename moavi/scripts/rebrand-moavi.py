@@ -365,6 +365,11 @@ patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.ts
 
 # 네트워크 보안 — 연결 미선택과 정책·통신 조회 실패를 빈 목록과 구분
 patch(FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [(re.escape(old), new, new) for old, new in [
+    ("          coverage: postureCoverage,", "          coverage: postureCoverage && coverageShown.length === shown.length ? {\n            ...postureCoverage,\n            disabled: coverageShown.reduce((n, c) => n + c.disabled, 0),\n            unknown: coverageShown.reduce((n, c) => n + c.unknown, 0),\n          } : null,\n          tagPrefix: policy?.policy.tag_prefix,\n          guestRows: shown.flatMap(id => (coverage.byCluster[id]?.guests ?? []).map(g => ({ ...g, cluster: id }))),"),
+    ("          suggestions: observed ?? NO_SUGGESTIONS,", "          suggestions: observed ?? NO_SUGGESTIONS,\n          range, onRange: setRange, rangeLock,\n          refreshing: pending.validating,\n          refreshError: !!pending.error || !!microsegPolicy.error,\n          onRefresh: () => Promise.all([pending.reload(), microsegPolicy.reload()]),\n          onOpenMap: () => openMicroseg('overview'),"),
+    ("timeline: <TrafficTimeline fill compact phase=", "timeline: <TrafficTimeline fill compact showRange={!!rangeLock} phase="),
+    ("count => <MoaviNetBoard {...props} pendingChanges={count}", "(count, _, diff) => <MoaviNetBoard key={JSON.stringify([connection, policyId, shownKey])} {...props} diff={diff} pendingChanges={count}"),
+    ("<MoaviNetBoard {...props} pendingChanges={null}", "<MoaviNetBoard key={connection} {...props} pendingChanges={null}"),
     ('if (!selectedConnection) return <Box sx={{ p: 3 }} />', "if (!selectedConnection) return <Box role='status' sx={{ p: 3, color: 'text.secondary' }}>\n    {locale === 'en' ? 'Select a connection to see network security status.' : '네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요.'}\n  </Box>"),
     ("loading: listsPhase === 'loading',", "loading: listsPhase === 'loading',\n          unavailable: listsPhase === 'unavailable',\n          policyUnavailable: !policy && !!microsegPolicy.error,"),
 ]])

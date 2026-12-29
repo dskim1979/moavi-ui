@@ -325,21 +325,32 @@ export default function DashboardTab({
           zones: policy?.zones ?? NO_ZONES,
           flows: policy?.flows ?? NO_FLOWS,
           suggestions: observed ?? NO_SUGGESTIONS,
+          range, onRange: setRange, rangeLock,
+          refreshing: pending.validating,
+          refreshError: !!pending.error || !!microsegPolicy.error,
+          onRefresh: () => Promise.all([pending.reload(), microsegPolicy.reload()]),
+          onOpenMap: () => openMicroseg('overview'),
           loading: listsPhase === 'loading',
           unavailable: listsPhase === 'unavailable',
           policyUnavailable: !policy && !!microsegPolicy.error,
-          coverage: postureCoverage,
+          coverage: postureCoverage && coverageShown.length === shown.length ? {
+            ...postureCoverage,
+            disabled: coverageShown.reduce((n, c) => n + c.disabled, 0),
+            unknown: coverageShown.reduce((n, c) => n + c.unknown, 0),
+          } : null,
+          tagPrefix: policy?.policy.tag_prefix,
+          guestRows: shown.flatMap(id => (coverage.byCluster[id]?.guests ?? []).map(g => ({ ...g, cluster: id }))),
           canWrite: msAccess.canWrite,
           onResolve: policy ? async (ids: string[], action: 'accept' | 'dismiss') => !!(await resolveObserved(ids, action))?.resolved : undefined,
           onOpenObservation: (focus?: { zoneId?: string; kind?: 'blocked' }) => openMicroseg('observation', focus),
           onOpenAnomaly,
           onOpenPolicy: () => openMicroseg('policy'),
           onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
-          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
+          timeline: <TrafficTimeline fill compact showRange={!!rangeLock} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
         }
         return policy && connection
-          ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>
-          : <MoaviNetBoard {...props} pendingChanges={null} />
+          ? <MoaviPendingCount connectionId={connection} policy={policy}>{(count, _, diff) => <MoaviNetBoard key={JSON.stringify([connection, policyId, shownKey])} {...props} diff={diff} pendingChanges={count} />}</MoaviPendingCount>
+          : <MoaviNetBoard key={connection} {...props} pendingChanges={null} />
       })()}
 
       {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}

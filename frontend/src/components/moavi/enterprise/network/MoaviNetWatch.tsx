@@ -50,6 +50,8 @@ const TEXT = {
 }
 
 export type NetWatchProps = {
+  mapOnly?: boolean
+  onZone?: (id: string) => void
   zones: MicrosegZone[]
   flows: MicrosegFlow[]
   suggestions: MicrosegSuggestion[]
@@ -65,7 +67,7 @@ export type NetWatchProps = {
   canWrite?: boolean
 }
 
-export default function MoaviNetWatch({ zones, flows, suggestions, loading, onOpenMap, onOpenObservation, onOpenPolicy, onResolve, canWrite = true }: NetWatchProps) {
+export default function MoaviNetWatch({ mapOnly, onZone, zones, flows, suggestions, loading, onOpenMap, onOpenObservation, onOpenPolicy, onResolve, canWrite = true }: NetWatchProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [doing, setDoing] = useState<string | null>(null)
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
@@ -91,6 +93,20 @@ export default function MoaviNetWatch({ zones, flows, suggestions, loading, onOp
     <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
       <Typography sx={{ fontWeight: 700, fontSize: '0.86rem', flex: 1 }}>{text}</Typography>
       {extra}
+    </Box>
+  )
+
+  if (mapOnly) return (
+    <Box data-testid='net-watch' sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column',
+      '& [data-testid="flow-pulse"]': { minHeight: 220 },
+      '& [data-testid="flow-pulse"] > div': { borderRadius: '2px' },
+    }}>
+      {loading ? <Skeleton height={300} /> : !zones.length ? (
+        <Typography sx={{ p: 2, color: 'text.secondary' }}>{L.noZones}</Typography>
+      ) : (
+        <MoaviFlowPulse compact input={input} onSelectZone={onZone} onPickLink={onOpenMap}
+          onOpenObservation={id => id && onZone ? onZone(id) : onOpenMap()} />
+      )}
     </Box>
   )
 
