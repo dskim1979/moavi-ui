@@ -45,6 +45,7 @@ export default function RecoveryNavigation({ tab, select, available, hasPlans, s
   return <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: 'minmax(0,1fr)', fontSize: 14,
     overflowWrap: 'anywhere', '& summary': { cursor: 'pointer', fontSize: 14, fontWeight: 650, padding: '12px 16px' },
     '& summary:focus-visible, & button:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+    '& .MuiButtonBase-root, & input, & select': { fontFamily: 'inherit' },
     '& .MuiButton-root': { textTransform: 'none', borderRadius: '6px' },
     '& .MuiChip-root': { height: 'auto', minHeight: 24, maxWidth: '100%' },
     '& .MuiChip-label': { whiteSpace: 'normal' },
@@ -53,7 +54,7 @@ export default function RecoveryNavigation({ tab, select, available, hasPlans, s
     }
   }}>
     <Box sx={{ ...netRow, bgcolor: 'background.paper', borderBottom: netBorder, columnGap: 3, minHeight: 66, px: 1 }}>
-      <Box role='group' aria-label={t('source')} sx={{ display: 'flex', p: '3px', border: netBorder, borderRadius: '8px', bgcolor: 'action.hover',
+      <Box role='group' aria-label={t('source')} sx={{ display: 'flex', maxWidth: '100%', flexWrap: { xs: 'wrap', sm: 'nowrap' }, p: '3px', border: netBorder, borderRadius: '8px', bgcolor: 'action.hover',
         '& button': { gap: 1, fontSize: 14, fontWeight: 700, border: '1px solid transparent', borderRadius: '6px', px: 1.5, py: 0.75, color: 'text.secondary' },
         '& button[aria-pressed=true]': { borderColor: 'primary.main', color: 'primary.main', bgcolor: 'background.paper', boxShadow: 1 }
       }}>

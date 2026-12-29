@@ -171,7 +171,8 @@ export function useRecoveryList<T>(
             '& tr[aria-selected]': { cursor: 'pointer' },
             '& tr[aria-selected]:hover, & tr[aria-selected=true]': { bgcolor: 'action.selected' },
             '@media (max-width: 850px)': {
-              '& > thead > tr': { display: 'flex', flexWrap: 'wrap' },
+              '& > thead > tr': { display: 'flex', flexWrap: 'wrap', bgcolor: 'action.hover' },
+              '& > thead > tr > th': { height: 'auto', px: 1, py: 0.5, bgcolor: 'transparent' },
               '& > tbody > tr': { display: 'block', borderBottom: netBorder },
               '& > tbody > tr > td': { display: 'block', height: 'auto', border: 0 },
               '& > tbody > tr > td[data-label]::before': { content: 'attr(data-label)', color: 'text.secondary', display: 'inline-block', minWidth: '35%', pr: 1 }

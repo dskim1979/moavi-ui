@@ -108,7 +108,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
 
   const [snaps, setSnaps] = useState<MirrorSnapshot[] | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ failed?: number; total?: number; reason: string } | null>(null)
   const [q, setQ] = useState('')
   const [clusterFilter, setClusterFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'orphan' | 'active' | 'source' | 'target'>('all')
@@ -133,7 +133,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
   const [warnings, setWarnings] = useState<MirrorSnapshot[]>([])
   const load = useCallback(async () => {
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       const res = await fetch('/api/v1/orchestrator/replication/snapshots', { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -142,7 +142,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
       setWarnings(rows.filter(row => row.warning))
       setSnaps(rows.filter(row => !row.warning))
     } catch (e: any) {
-      setError(e?.message || 'Failed to load snapshots')
+      setError({ reason: e?.message || '' })
       setSnaps([])
     } finally {
       setLoading(false)
@@ -163,6 +163,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
       const vmName = s.vmid ? vmNamesByConn?.[s.cluster_id]?.[s.vmid] : undefined
       return (
         s.cluster_name?.toLowerCase().includes(qq) ||
+        connections.find(c => c.id === s.cluster_id)?.name?.toLowerCase().includes(qq) ||
         s.pool?.toLowerCase().includes(qq) ||
         s.image?.toLowerCase().includes(qq) ||
         s.snapshot?.toLowerCase().includes(qq) ||
@@ -177,7 +178,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
       return (sort.desc ? -1 : 1) * (typeof x === 'number' && typeof y === 'number' ? x - y
         : String(x ?? '').localeCompare(String(y ?? ''), undefined, { numeric: true }))
     })
-  }, [scoped, q, clusterFilter, statusFilter, vmNamesByConn, sort])
+  }, [connections, scoped, q, clusterFilter, statusFilter, vmNamesByConn, sort])
 
   const points = useMemo(() => {
     if (!job) return filtered.map(s => [s])
@@ -284,7 +285,8 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
     if (failures.length > 0) {
       // The reason matters: "snapshot has dependent clones" tells the operator a
       // test failover still holds it, a bare list of names does not.
-      setError(`${failures.length}/${items.length} snapshot(s) failed to delete: ${failures.map(f => `${f.item.snapshot} (${f.reason})`).join(', ')}`)
+      setError({ failed: failures.length, total: items.length,
+        reason: failures.map(f => f.item.snapshot + ' (' + f.reason + ')').join(', ') })
     }
     setDeleting(false)
     setConfirmDelete(null)
@@ -366,12 +368,12 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
               </Box>
             </Box>
           </NetPanel>
-          <NetPanel title={tr('삭제 가능 여부','Deletion eligibility')} icon='shield-line' action={!job &&
-            <Button size='small' onClick={() => { setPage(0); setStatusFilter('orphan') }}>{tr('남은 항목만 보기','Show unreferenced only')}</Button>
+          <NetPanel title={w('deletable')} icon='shield-line' action={!job &&
+            <Button size='small' onClick={() => { setPage(0); setStatusFilter('orphan') }}>{w('remaining')}</Button>
           }>
             <Stack spacing={1.5} sx={{ p: 2 }}>
               <Alert severity='warning'>{t('siteRecovery.snapshots.cannotDeleteActive')}</Alert>
-              {!job && <b>{tr('선택한 항목','Selected')} · {selectedList.length}</b>}
+              {!job && <b>{w('selected')} · {selectedList.length}</b>}
               <Box>
                 <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.status')}</Typography>
                 <Box sx={{ mt: 0.5 }}>
@@ -386,7 +388,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
                 </Box>
                 {detail.job_id && (
                   <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', mt: 0.5, fontFamily: 'monospace', fontSize: '0.65rem' }}>
-                    {tr('참조 작업','Job')} · {(job?.id === detail.job_id ? job : jobs?.find(j => j.id === detail.job_id))?.name || w('unknown')}
+                    {w('reference')} · {(job?.id === detail.job_id ? job : jobs?.find(j => j.id === detail.job_id))?.name || w('unknown')}
                   </Typography>
                 )}
               </Box>
@@ -478,7 +480,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
               <MenuItem value='source'>{tr('원본 지점','Source points')}</MenuItem>
               <MenuItem value='target'>{tr('대상 지점','Target points')}</MenuItem>
             </Select>
-            <Button size='small' onClick={() => { setQ(''); setClusterFilter('all'); setStatusFilter('all'); setSort({ field: '', desc: false }); setPage(0) }}>{tr('초기화','Reset')}</Button>
+            <Button size='small' onClick={() => { setQ(''); setClusterFilter('all'); setStatusFilter('all'); setSort({ field: '', desc: false }); setPage(0) }}>{w('reset')}</Button>
           </>}
             <Button size='small' startIcon={<i className='ri-refresh-line' />} onClick={load} disabled={loading}>
               {t('common.refresh')}
@@ -494,7 +496,10 @@ export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: 
               </Button>
             )}
         </>}>
-      {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <Alert severity='error' sx={{ mb: 2 }}>
+        {error.failed && error.total ? w('snapshotDelete', { failed: error.failed, total: error.total }) : w('snapshotRead')}
+        {error.reason && <details><summary>{w('details')}</summary>{error.reason}</details>}
+      </Alert>}
       {warnings.length > 0 && (
         <Alert severity='warning' sx={{ mb: 2 }}>
           {t('siteRecovery.snapshots.partialInventory')}

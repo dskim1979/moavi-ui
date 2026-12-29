@@ -54,7 +54,7 @@ const groupListStyle = {
   minWidth: 0,
   '& > div': cardStyle,
   '& > div > div:first-of-type': {
-    ...headingStyle, py: 0, bgcolor: 'background.paper', color: 'var(--dash-ink)',
+    ...headingStyle, minHeight: 48, py: 0, bgcolor: 'background.paper', color: 'var(--dash-ink)',
     '& > div': { flex: '1 1 310px', justifyContent: 'flex-end', gap: '7px', py: '4px' },
     '& input[type=search], & div:has(> input[type=search]):not(:has(select))': {
       maxWidth: 'clamp(130px,14vw,220px)', flex: '1 1 105px', minWidth: 105,
@@ -78,6 +78,6 @@ const groupListStyle = {
       '& td:first-of-type, & td:first-of-type button': { fontWeight: 700, color: 'var(--dash-blue)' },
     },
     '& td:first-of-type button': { fontSize: 14, p: 0 },
-    '& td:last-of-type .MuiButton-root': { minWidth: 0, height: 30, px: '9px', fontSize: 13, whiteSpace: 'nowrap', borderRadius: '5px' },
+    '& td[data-label]:last-of-type .MuiButton-root': { minWidth: 0, height: 30, px: '9px', fontSize: 13, whiteSpace: 'nowrap', borderRadius: '5px' },
   },
 }

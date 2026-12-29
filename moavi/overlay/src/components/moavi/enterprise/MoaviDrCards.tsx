@@ -231,7 +231,7 @@ function SiteBox({ e, side, role, L, pal, tid }: { e: DrCardEntry; side: MapSide
       </Box>
       <Box>
         <Box sx={{ color: 'var(--dash-ink)', fontWeight: 670, fontSize: 14 }}>{site.product}</Box>
-        <Box title={site.host || site.name} sx={{ minHeight: 19, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{site.host || site.name}</Box>
+        <Box title={site.host || site.name} sx={{ minHeight: 19, overflowWrap: 'anywhere' }}>{site.host || site.name}</Box>
       </Box>
       <Box sx={{ ...row, flexWrap: 'wrap', columnGap: '10px', mt: '3px' }}>
         {site.nodes != null && <Box sx={row}><Ic d={P.server} size={14} />{vmware ? L.esxi(site.nodes) : L.nodes(site.nodes)}</Box>}
@@ -239,7 +239,7 @@ function SiteBox({ e, side, role, L, pal, tid }: { e: DrCardEntry; side: MapSide
       </Box>
       {st.name && <Box sx={row}>
         {st.engine ? <EngineGlyph engine={st.engine} size={14} /> : <Ic d={P.db} size={14} />}
-        <Box title={st.name} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st.name}</Box>
+        <Box title={st.name} sx={{ overflowWrap: 'anywhere' }}>{st.name}</Box>
       </Box>}
       {pct != null && <Box sx={{ ...row, mt: 'auto' }}>
         <Box aria-label={L.usage + ' ' + pct + '%'} sx={{ flex: 1, height: 7, borderRadius: '5px', bgcolor: pal.dark ? '#22304d' : '#E6EDF6' }}>
@@ -332,7 +332,7 @@ function GroupCard({ e, selected, onSelect, onRunbook, L, ko, pal }: { e: DrCard
       ...cardStyle, containerType: 'inline-size', cursor: 'pointer', overflowWrap: 'anywhere', bgcolor: pal.panel,
       borderColor: selected ? 'var(--diagram-border, var(--dash-accent))' : pal.line,
     }}>
-      <Box sx={headingStyle}>
+      <Box sx={{ ...headingStyle, minHeight: 48 }}>
         <Ic d={P.server} color='var(--dash-blue)' />
         <ButtonBase aria-pressed={selected} title={e.group.name} sx={{ minWidth: 0, font: 'inherit', maxWidth: '100%', overflowWrap: 'anywhere' }}>{e.group.name}</ButtonBase>
         <Box data-testid={'drcard-state-' + e.group.id} sx={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 13,
@@ -484,7 +484,7 @@ function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, 
   return (
     <Box sx={{ display: 'grid', gap: dashboardGap, gridTemplateColumns: 'minmax(0,1fr)' }}>
     <Box data-testid='drcards-panel' sx={panel}>
-      <Box sx={headingStyle}><i className='ri-stack-line' aria-hidden />{L.panel}{e ? ' · ' + e.group.name : ''}</Box>
+      <Box sx={{ ...headingStyle, minHeight: 48 }}><i className='ri-stack-line' aria-hidden />{L.panel}{e ? ' · ' + e.group.name : ''}</Box>
       <Box sx={{ display: 'flex', px: '6px', borderBottom: '1px solid ' + pal.line }}>
         {(['run', 'detail'] as const).map(t => (
           <ButtonBase key={t} onClick={() => onTab(t)} aria-pressed={tab === t} data-testid={`drcards-tab-${t}`}

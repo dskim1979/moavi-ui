@@ -105,7 +105,7 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
     switch (sort.key) {
       case 'name': return entry.group.name
       case 'vm': return entry.group.vms.length
-      case 'node': return job?.target_node || ''
+      case 'node': return job?.target_node || entry.model[entry.source === 'a' ? 'b' : 'a'].name
       case 'rpo': return job?.rpo_target ?? -1
       case 'last': return latestSync(entry.group) ?? ''
       default: return ['bad', 'warn', 'over', 'idle', 'sync', 'ok'].indexOf(state(entry))
@@ -145,7 +145,7 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
     const plan = plans.find(p => (p.vms || []).some((v: any) => v.replication_job_id === e.group.id))
     const viaPlan = (what: string, tab = PLANS_TAB) => plan && onOpenTab
       ? { onClick: () => onOpenTab(tab), desc: ko ? `복구 계획 '${plan.name}' 에서 ${what}` : `${what} in recovery plan '${plan.name}'` }
-      : { desc: ko ? '이 작업이 든 복구 계획이 없습니다 (복구에서 생성)' : 'No recovery plan holds this job (create one in Recovery plans)' }
+      : { desc: w('noPlan') }
     const sync = !job ? { desc: '—' }
       : job.status === 'paused' ? { onClick: () => onOpenJob(job.id), desc: ko ? '일시 중지됨 — 눌러서 재개' : 'Paused — open to resume' }
       : job.status === 'syncing' ? { desc: ko ? '지금 복제 중입니다' : 'Replicating now' }
@@ -157,7 +157,7 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
     const st = plan?.status
     const planOver = st === 'failed_over' || st === 'partially_failed_over' || st === 'failing_back'
     if (onOpenTab && (planOver || job?.status === 'failed_over')) {
-      const where = plan && planOver ? (ko ? `복구 계획 '${plan.name}'` : `recovery plan '${plan.name}'`) : (ko ? 'VM 하나만 바로 켜기' : 'Start a single VM')
+      const where = plan && planOver ? (ko ? `복구 계획 '${plan.name}'` : `recovery plan '${plan.name}'`) : w('one')
       const back = st === 'failing_back'
         ? { onClick: () => onOpenTab(PLANS_TAB), desc: ko ? `${where} 되돌리는 중 — 진행 보기` : `Failing back ${where} — view progress` }
         : { onClick: () => onOpenTab(plan && planOver ? PLANS_TAB : EMERGENCY_TAB), desc: ko ? `DR 에서 운영 중 — ${where}에서 원래 사이트로 되돌리기(페일백: DR 에서 바뀐 부분을 원래 사이트로 보낸 뒤 원래대로 복제)` : `Running at DR — fail back from ${where} (sends DR changes back, then replicates as before)` }
@@ -209,7 +209,7 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
           <NetSearch label={tr('그룹, VM, 노드 검색','Group, VM or node')} value={query} onChange={v => { setQuery(v); setPage(1) }} />
           <NetSelect label={tr('작업 상태','Job status')} value={filter} onChange={selectFilter}
             options={[['',tr('상태 전체','All states')],['healthy',tr('정상 그룹','Healthy groups')],['need',tr('확인 필요','Needs attention')], ...Object.entries(states)]} />
-          <Button onClick={() => { setQuery(''); selectFilter('') }}>{tr('초기화','Reset')}</Button>
+          <Button onClick={() => { setQuery(''); selectFilter('') }}>{w('reset')}</Button>
           </>}
           <ViewButtons>{(['cards','list'] as const).map(mode => <Button key={mode} size='small' data-testid={'drcards-view-' + mode} aria-pressed={view === mode}
             variant={view === mode ? 'contained' : 'outlined'} onClick={() => setView(mode)}>

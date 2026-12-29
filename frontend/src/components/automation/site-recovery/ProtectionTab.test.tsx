@@ -63,7 +63,7 @@ function Harness({ jobs, onDeleteJob = vi.fn() }: { jobs: ReplicationJob[]; onDe
       loading={false}
       logs={[]}
       logsLoading={false}
-      connections={[]}
+      connections={[{ id: 'dst', name: 'Recovery site' }]}
       onSyncJob={vi.fn()}
       onPauseJob={vi.fn()}
       onResumeJob={vi.fn()}
@@ -223,7 +223,7 @@ it('shows ZFS glyphs and target node in the job row and detail drawer without a 
   await openDrawer('100 - web-01')
   // Detail header and both ends of the route.
   expect(within(screen.getByRole('region', { name: 'Job details' })).getAllByRole('img', { name: 'ZFS' })).toHaveLength(3)
-  expect(screen.getByText('dst / local-zfs · dr1')).toBeInTheDocument()
+  expect(screen.getByText('Recovery site / local-zfs · dr1')).toBeInTheDocument()
   expect(screen.queryByRole('tooltip', { name: 'ZFS' })).not.toBeInTheDocument()
 })
 

@@ -58,17 +58,17 @@ function vmStatusIcon(status: string): string {
   }
 }
 
-function jobLabel(job: ReplicationJob, vmNameMap?: Record<number, string>): string {
+function jobLabel(job: ReplicationJob, vmNameMap: Record<number, string> | undefined, count: string, fallback: string): string {
   const tags = job.tags || []
   const ids = job.vm_ids || []
 
   // Tag-based jobs: show tags + VM count
   if (tags.length > 0) {
     const tagStr = tags.map(t => `#${t}`).join(', ')
-    return `${tagStr} (${ids.length} VM${ids.length !== 1 ? 's' : ''})`
+    return tagStr + ' (' + count + ')'
   }
 
-  if (ids.length === 0) return 'Replication Job'
+  if (ids.length === 0) return fallback
 
   const labels = ids.map(id => {
     const name = vmNameMap?.[id] || (job.vm_names || [])[ids.indexOf(id)]
@@ -76,7 +76,7 @@ function jobLabel(job: ReplicationJob, vmNameMap?: Record<number, string>): stri
   })
 
   if (labels.length <= 3) return labels.join(', ')
-  return `${ids.length} VMs (${labels.slice(0, 2).join(', ')}…)`
+  return count + ' (' + labels.slice(0, 2).join(', ') + '…)'
 }
 
 // ── Sub-components ─────────────────────────────────────────────────────
@@ -139,7 +139,7 @@ const BandwidthSparkline = ({ data, size = 'small' }: { data: ThroughputPoint[];
         <AreaChart data={chartData} margin={isLarge ? { top: 4, right: 4, left: 4, bottom: 4 } : { top: 2, right: 2, left: 2, bottom: 2 }}>
           <defs>
             <linearGradient id={gradientId} x1='0' y1='0' x2='0' y2='1'>
-              <stop offset='0%' stopColor={color} stopOpacity={0.3} />
+              <stop offset='0%' stopColor={color} stopOpacity={theme.palette.mode === 'dark' ? 0.52 : 0.36} />
               <stop offset='100%' stopColor={color} stopOpacity={0.02} />
             </linearGradient>
           </defs>
@@ -221,7 +221,8 @@ export default function ProtectionTab({
   const [more, setMore] = useState<HTMLElement | null>(null)
   const formatDuration = (seconds?: number | null) => seconds == null || !Number.isFinite(seconds) ? '—' : srDuration(seconds, en)
   // The bandwidth history takes the theme colour, like the job cards' sparklines.
-  const chartColor = useTheme().palette.primary.main
+  const palette = useTheme().palette
+  const chartColor = palette.primary.main
   const tr = useNetText()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -385,7 +386,7 @@ export default function ProtectionTab({
     return ids
   }, [jobs])
 
-  const connName = (id: string) => connMap[id] || (deletedConnIds.has(id) ? t('siteRecovery.orphan.connectionName') : id)
+  const connName = (id: string) => connMap[id] || (deletedConnIds.has(id) ? t('siteRecovery.orphan.connectionName') : t('siteRecovery.workspace.unknown'))
 
   const selected = useMemo(() => (jobs || []).find(j => j.id === selectedJobId), [jobs, selectedJobId])
   const selectedOrphan = !!selected?.missing_connections?.length
@@ -482,14 +483,16 @@ export default function ProtectionTab({
     ['paused',t('siteRecovery.status.paused'),'pause-line','info.main'],
     ['pending',t('siteRecovery.status.pending')], ['no_match',t('siteRecovery.status.noMatch')], ['failed_over',t('siteRecovery.jobs.failedOver')]
   ]
-  const nameOf = (j: ReplicationJob) => j.name || jobLabel(j, vmNamesByConn?.[j.source_cluster])
+  const fallbackName = (j: ReplicationJob) => jobLabel(j, vmNamesByConn?.[j.source_cluster],
+    t('siteRecovery.workspace.jobVmCount', { n: j.vm_ids?.length ?? 0 }), t('siteRecovery.workspace.jobFallback'))
+  const nameOf = (j: ReplicationJob) => j.name || fallbackName(j)
   const route = (j: ReplicationJob) => `${connName(j.source_cluster)} → ${connName(j.target_cluster)}`
   const rows = jobsByEngine(jobs || []).flatMap(([,group]) => group)
   const list = useRecoveryList(rows, {
     title: tr('작업 목록','Replication jobs'), icon: 'refresh-line', id: j => j.id,
     onClose: closeDrawer, onSelect: j => openJob(j.id), selected: drawerOpen ? selectedJobId : null,
     filters: groups.map(([key,label]) => [key,label,j => j.status === key]),
-    search: j => [nameOf(j),route(j),jobLabel(j,vmNamesByConn?.[j.source_cluster]),j.target_node,...(j.vm_names || []),
+    search: j => [nameOf(j),route(j),fallbackName(j),j.target_node,...(j.vm_names || []),
       ...(j.vm_ids || []).flatMap(id => [id,vmNamesByConn?.[j.source_cluster]?.[id]])].join(' '),
     metrics: [
       { label: tr('복제 작업','Jobs'), value: rows.length, filter: '', icon: 'shield-line', hint: 'VM ' + rows.reduce((n,j) => n+(j.vm_ids?.length || 0),0) },
@@ -618,7 +621,7 @@ export default function ProtectionTab({
             >
               <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0, maxWidth: '100%' }}>
                 <Box component='span' sx={{ minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
-                  {selected.name || jobLabel(selected, vmNamesByConn?.[selected.source_cluster])}
+                  {nameOf(selected)}
                 </Box>
                 {/* The engine reads off the existing siteRecovery.engine catalogue,
                     the same wording the create dialog uses, rather than a second
@@ -927,10 +930,10 @@ export default function ProtectionTab({
                 ) : (thSamples && thSamples.length >= 2) ? (
                   <Box sx={{ width: '100%', height: 170 }}>
                     <ChartContainer>
-                      <AreaChart data={thSamples.map(s => ({ ts: new Date(s.timestamp).getTime(), bps: s.bytes_per_sec }))} margin={{ top: 16, right: 38, left: 6, bottom: 10 }}>
+                      <AreaChart accessibilityLayer data={thSamples.map(s => ({ ts: new Date(s.timestamp).getTime(), bps: s.bytes_per_sec }))} margin={{ top: 16, right: 38, left: 6, bottom: 10 }}>
                         <defs>
                           <linearGradient id='thGrad' x1='0' y1='0' x2='0' y2='1'>
-                            <stop offset='0%' stopColor={chartColor} stopOpacity={0.3} />
+                            <stop offset='0%' stopColor={chartColor} stopOpacity={palette.mode === 'dark' ? 0.52 : 0.36} />
                             <stop offset='100%' stopColor={chartColor} stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
@@ -1006,7 +1009,7 @@ export default function ProtectionTab({
           <Stack spacing={2} sx={{ py: 2 }}>
             {confirmDeleteJob && (
               <Typography data-testid='replication-delete-target'>
-                {t('siteRecovery.protection.deleteConfirmTarget', { name: confirmDeleteJob.name || jobLabel(confirmDeleteJob, vmNamesByConn?.[confirmDeleteJob.source_cluster]) })}
+                {t('siteRecovery.protection.deleteConfirmTarget', { name: nameOf(confirmDeleteJob) })}
               </Typography>
             )}
             <Alert severity='warning' sx={{ py: 1.5 }}>

@@ -208,10 +208,10 @@ export function MoaviSrBandwidth({ onDailyCount, jobs, connections, throughputUr
       ) : (
         <Box sx={{ width: '100%', aspectRatio: '4 / 1', minHeight: 150, maxHeight: 212 }}>
           <ChartContainer>
-            <AreaChart data={chart.rows} margin={{ top: 18, right: 48, bottom: 10, left: 6 }}>
+            <AreaChart accessibilityLayer data={chart.rows} margin={{ top: 18, right: 48, bottom: 10, left: 6 }}>
               <defs>{chart.keys.map((key, i) => (
                 <linearGradient key={key} id={fill + '-' + i} x1='0' x2='0' y1='0' y2='1'>
-                  <stop offset='0%' stopColor={SERIES[i % SERIES.length]} stopOpacity={0.43} />
+                  <stop offset='0%' stopColor={SERIES[i % SERIES.length]} stopOpacity={theme.palette.mode === 'dark' ? 0.55 : 0.4} />
                   <stop offset='100%' stopColor={SERIES[i % SERIES.length]} stopOpacity={0.03} />
                 </linearGradient>
               ))}</defs>
@@ -249,8 +249,10 @@ export function MoaviSrActivity({ activity }: { activity?: ReplicationActivity[]
   const w = useTranslations('siteRecovery.workspace')
   const render = (a: ReplicationActivity, i: number) => {
     const { text, kind } = srActivityText(a.message, en)
-    const summary = /disk path|path .*disk|\/dev\/|\.vmdk|\.qcow2/i.test(text) && (kind === 'fail' || a.severity === 'error') ? w('diskError')
-      : /failed over to|failover (?:completed|succeeded)|: failover$/i.test(text) ? w('switched') : null
+    const name = text.includes(': ') ? text.split(': ')[0] + ' · ' : ''
+    const summary = /disk path|path .*disk|\/dev\/|\.vmdk|\.qcow2/i.test(text) && (kind === 'fail' || a.severity === 'error') ? name + w('diskError')
+      : /failed over to|장애 시 Proxmox 에서 켬|failover (?:completed|succeeded)|: failover$/i.test(text)
+        ? name + w(a.severity === 'error' ? 'switchFailed' : 'switched') : null
     const k = a.severity === 'error' && kind === 'info' ? 'fail' : kind
     const st = KIND_STYLE[k]
     return (
@@ -302,8 +304,12 @@ export function MoaviSrFailedJobs({ jobs, vmNamesByConn, onSyncJob }: {
           <Box key={j.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1, px: '14px', borderTop: i ? 1 : 0, borderColor: 'divider' }}>
             <Box sx={{ width: 3, alignSelf: 'stretch', bgcolor: RED, borderRadius: 2 }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{label}</Typography>
-              {j.error_message && <Typography noWrap title={j.error_message} sx={{ fontSize: '0.75rem', color: RED }}>{j.error_message}</Typography>}
+              <Typography sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{label}</Typography>
+              {j.error_message && <Box sx={{ fontSize: 13, color: 'error.main', overflowWrap: 'anywhere' }}>
+                {j.error_message.length > 110
+                  ? <details><summary>{t('siteRecovery.workspace.details')}</summary>{j.error_message}</details>
+                  : j.error_message}
+              </Box>}
               {retryMin !== null && <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{t('siteRecovery.dashboard.retryIn', { in: retryMin })}</Typography>}
             </Box>
             {onSyncJob && (

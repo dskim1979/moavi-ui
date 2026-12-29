@@ -179,7 +179,7 @@ export default function RecoveryPlansTab({
       if (p.missing_connections?.includes('source')) deleted.add(p.source_cluster)
       if (p.missing_connections?.includes('target')) deleted.add(p.target_cluster)
     }
-    return (id: string) => map.get(id) || (deleted.has(id) ? t('siteRecovery.orphan.connectionName') : id)
+    return (id: string) => map.get(id) || (deleted.has(id) ? t('siteRecovery.orphan.connectionName') : t('siteRecovery.workspace.unknown'))
   }, [connections, plans, t])
 
 

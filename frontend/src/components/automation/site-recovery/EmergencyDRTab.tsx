@@ -566,7 +566,7 @@ export default function EmergencyDRTab({
       {
         label: t('emergencyDR.tier'),
         value: v => v.tier ?? 0,
-        view: vm => vm.tier && (
+        view: vm => !!vm.tier && (
           <Box
             component='span'
             sx={{
@@ -622,11 +622,11 @@ export default function EmergencyDRTab({
         <NetPanel icon='shield-line' title={(group?.plan.name ?? t('emergencyDR.standaloneTitle')) + ' · ' + team.length}
           action={group && <Chip size='small' label={planStatusLabel(group.plan)} color={planStatusColor(group.plan.status)} />}>
           <Box sx={{ p: 1.5, fontSize: 13 }}>
-            {group && <b>{connMap[group.plan.source_cluster] || group.plan.source_cluster} → {connMap[group.plan.target_cluster] || group.plan.target_cluster}</b>}
+            {group && <b>{connMap[group.plan.source_cluster] || t('workspace.unknown')} → {connMap[group.plan.target_cluster] || t('workspace.unknown')}</b>}
             <Box>
               {team.map(member => <Box key={id(member)} sx={{ ...netRow, py: 1, borderBottom: '1px solid var(--mui-palette-divider)' }}>
                 <Button size='small' onClick={() => list.select(member)}>{member.vmName}</Button>
-                {member.vmId}{member.vmId !== member.targetVmId && ' → ' + member.targetVmId}{member.tier && ' · ' + tierLabel(member.tier)}
+                {member.vmId}{member.vmId !== member.targetVmId && ' → ' + member.targetVmId}{!!member.tier && ' · ' + tierLabel(member.tier)}
                 <Box sx={{ ml: 'auto' }}>{replicaChip(replicaState(member))}</Box>
               </Box>)}
             </Box>
@@ -676,7 +676,7 @@ export default function EmergencyDRTab({
         </NetPanel>
         <NetPanel icon='server-line' title={vm.vmName + tr(' · 예비본 시작 및 중지',' · Replica power')} action={replicaChip(replicaState(vm))}>
           <Box sx={{ p: 1.5, display: 'grid', gap: 1.5, fontSize: 13 }}>
-            <b>{connMap[vm.targetCluster] || vm.targetCluster} · VM {vm.targetVmId}</b>
+            <b>{connMap[vm.targetCluster] || t('workspace.unknown')} · VM {vm.targetVmId}</b>
             <Typography variant='body2'>{tr('시작할 때 복구 시점을 선택합니다. 복제본이 켜져 있는 동안 이 VM의 복제가 중지됩니다.', 'Choose a restore point when starting. Replication for this VM pauses while the replica is up.')}</Typography>
             <span>{t('emergencyDR.lastSync')} {formatLastSync(vm.lastSync)} · {t('emergencyDR.rpo')} {vm.rpoTarget ? srDuration(vm.rpoTarget, en) : '—'}</span>
             {controls(vm,true)}

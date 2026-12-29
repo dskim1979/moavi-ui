@@ -36,7 +36,7 @@ export default function RecoveryFlow({ entry, status, kpis, count, actual, targe
   const meets = age == null || !target ? null : age <= target
   const color = meets == null ? 'text.secondary' : meets ? dark ? '#52efb2' : '#06754f' : dark ? '#ff8999' : '#c32d43'
   const healthy = !paused && !failedOver && (state === 'ok' || state === 'sync')
-  const moving = healthy && meets !== false
+  const moving = healthy && age != null && meets !== false
   const vmware = model[source].product?.includes('VMware')
   const orange = '#ff7900'
   const brand = vmware ? '#90ba18' : orange
@@ -64,7 +64,7 @@ export default function RecoveryFlow({ entry, status, kpis, count, actual, targe
     ['ri-refresh-line', '#8261e7', t('syncs'), count === undefined ? t('loading') : count == null ? t('partial') : count ? t('times', { n: count }) : t('noData')]
   ]
   return <Box data-testid='recovery-flow' sx={cardStyle}>
-    <Box sx={{ p: '18px 24px 26px', background: 'linear-gradient(100deg,' + brand + '1a,transparent 44%,transparent 56%,' + orange + '1a)' }}>
+    <Box sx={{ p: '18px 24px 26px', background: 'linear-gradient(100deg,' + brand + '22,transparent 44%,transparent 56%,' + orange + '22)' }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', fontSize: 18 }}>
         <i aria-hidden className='ri-shield-check-line' /><strong>{group.name}</strong>
         <Chip size='small' label={status} color={healthy ? 'success' : failedOver ? 'warning' : state === 'bad' ? 'error' : 'default'} />
@@ -80,7 +80,7 @@ export default function RecoveryFlow({ entry, status, kpis, count, actual, targe
       <Box sx={{ display: 'grid', alignItems: 'center', gap: '24px', mt: '18px', gridTemplateColumns: { xs: '1fr', md: '1fr 1.2fr 1fr' } }}>
         {site(true)}
         <Box sx={{ textAlign: 'center', color: 'text.secondary' }}>
-          {t('rpo')} <Box component='strong' data-testid='flow-rpo' sx={{ color, fontSize: 32, ml: 1 }}>{age == null ? t('noData') : duration(age)}</Box>
+          {t('rpo')} <Box component='strong' data-testid='flow-rpo' sx={{ color, fontSize: { xs: 28, md: 36 }, ml: 1 }}>{age == null ? t('noData') : duration(age)}</Box>
           <Box aria-hidden data-moving={moving} sx={{ my: '12px', height: 3, position: 'relative', color: orange,
             background: moving ? 'linear-gradient(90deg,' + brand + ',' + orange + ')' : 'repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 11px)',
             '&:after': { content: '""', position: 'absolute', right: -4, top: -5, border: '6px solid transparent', borderRight: 0, borderLeft: '10px solid currentColor' },

@@ -669,7 +669,7 @@ describe('MoaviDrTab', () => {
   it('the group card turns "planned failover" into "Protect again (from VMware)" once the VMs run at DR', async () => {
     stub()
     const keepG = data.groups, keepR = data.replicas
-    const fo = { ...replica, status: 'completed', active: false, currentStep: 'failover', failover: { at: ago(30), networkDown: true } }
+    const fo = { ...replica, intervalSec: 7200, rpo: { ...replica.rpo, ageSec: 27420, ok: false }, status: 'completed', active: false, currentStep: 'failover', failover: { at: ago(30), networkDown: true } }
     data.groups = [{ ...data.groups[0], members: [{ jobId: 'r1', delaySec: 0, identity: null, replica: fo }] }] as any
     data.replicas = [fo] as any
     data.dashboard = {
@@ -680,6 +680,9 @@ describe('MoaviDrTab', () => {
     }
     renderWithProviders(wrap())
     fireEvent.click(await screen.findByTestId('drcards-row-g1'))
+    expect(screen.getByTestId('flow-rpo')).toHaveTextContent('7h 37m')
+    expect(screen.getByTestId('recovery-flow')).toHaveTextContent('Target 3h')
+    expect(screen.getByTestId('recovery-flow').querySelector('[data-moving]')).toHaveAttribute('data-moving', 'false')
     expect(screen.queryByTestId('flow-sync')).toBeNull()
     expect(screen.queryByTestId('drcards-act-sync')).toBeNull()
     const planned = await screen.findByTestId('drcards-act-planned')
