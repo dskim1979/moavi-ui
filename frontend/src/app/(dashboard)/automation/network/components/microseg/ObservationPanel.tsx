@@ -266,8 +266,8 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
       )}
       {exceptionSaved && <Alert severity='success' onClose={() => setExceptionSaved(false)} sx={{ mb: 1.5 }}>{t('exceptionSaved')}</Alert>}
 
-      {/* One row: the legend, the bulk actions of a selection, the pager. */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 40 }}>
+      {/* Allow the legend, bulk actions and pager to wrap on narrow screens. */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 40, flexWrap: 'wrap' }}>
         <ObservationLegend onOpenSettings={onOpenSettings} />
         {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}
         <Box sx={{ flex: 1 }} />
@@ -285,7 +285,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
 
       {data && (
         <>
-          {rows.length === 0 ? (
+          {rows.length === 0 ? error ? null : (
             <Typography color='text.secondary' sx={{ py: 2 }}>{t('empty')}</Typography>
           ) : (
             // MOAVI: 표는 흰 카드 안에 (페이지 바탕과 구분)

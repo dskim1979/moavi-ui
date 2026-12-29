@@ -259,8 +259,8 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
     <Box sx={{ px: 3, pb: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {!shared && !!error && <MicrosegErrorAlert error={error} onRetry={reload} />}
       <ClusterUnreadLines errors={failed} tabConnection={connectionId} clusterName={clusterName} />
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 36, mb: 1 }}>
-        <Typography noWrap variant='body2' color='text.secondary' sx={{ flex: 1, minWidth: 0 }}>{asOf}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 40, flexWrap: 'wrap', mb: 1 }}>
+        <Typography variant='body2' color='text.secondary' sx={{ flex: '1 1 200px', minWidth: 0 }}>{asOf}</Typography>
         {filterZone && (
           <Chip
             size='small'
@@ -280,7 +280,7 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
       </Box>
 
       {waiting && <Alert severity='info' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{tm('waitingFirstCheck')}</Alert>}
-      {!waiting && visible.length === 0 && <Alert severity='success' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{t('empty')}</Alert>}
+      {!waiting && !error && visible.length === 0 && <Alert severity='success' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{t('empty')}</Alert>}
       {!waiting && visible.length > 0 && (
         <>
           <Box data-testid='drift-kinds' role='toolbar' aria-label={t('kindsLabel')} sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
@@ -311,8 +311,8 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
             </Table>
           </Box>
           {chosen.length > 0 && (
-            <Box data-testid='drift-bulk' sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 40, px: 1.5, mt: 1, flexShrink: 0, borderRadius: 1, bgcolor: 'action.selected' }}>
-              <Typography variant='body2' fontWeight={600} sx={{ flex: 1, minWidth: 0 }} noWrap>{t('bulkSelected', { count: chosen.length })}</Typography>
+            <Box data-testid='drift-bulk' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, minHeight: 40, px: 1.5, mt: 1, flexShrink: 0, borderRadius: 1, bgcolor: 'action.selected' }}>
+              <Typography variant='body2' fontWeight={600} sx={{ flex: '1 1 auto' }}>{t('bulkSelected', { count: chosen.length })}</Typography>
               {chosenGuests.length > 0 && (
                 <WriteTip allowed={canWrite} title={policy.zones.length ? '' : t('noZone')}>
                   <Button

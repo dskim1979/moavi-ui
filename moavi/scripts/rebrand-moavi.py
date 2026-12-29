@@ -290,6 +290,38 @@ def patch(path: Path, pairs, flags=0):
         changed.append(str(path.relative_to(ROOT)))
 
 
+# 네트워크 보안 — 조회 실패를 빈 결과와 구분하고 좁은 화면에서 도구 줄바꿈
+patch(FE / "src/app/(dashboard)/automation/network/components/microseg/HistoryPanel.tsx", [(re.escape(old), new, new) for old, new in [
+    ('const empty = !loading && rows.length === 0', "const unread = (kind !== 'runs' && !!revisions.error) || (kind !== 'revisions' && Object.keys(runReads.errors).length > 0)\n  const empty = !loading && !unread && rows.length === 0"),
+    ('revisions.error && !revisions.data && <MicrosegErrorAlert', 'revisions.error && <MicrosegErrorAlert'),
+    ('!!runs.error && !runs.data && <MicrosegErrorAlert', '!!runs.error && <MicrosegErrorAlert'),
+    ("data-testid='history-footer' sx={{ display: 'flex',", "data-testid='history-footer' sx={{ display: 'flex', flexWrap: 'wrap',"),
+    ('sx={{ flex: 1, minWidth: 0 }} noWrap>\n              {((revisions', "sx={{ flex: '1 1 auto', minWidth: 0, maxWidth: '100%' }}>\n              {((revisions"),
+]])
+
+patch(FE / "src/app/(dashboard)/automation/network/components/microseg/DriftsPanel.tsx", [(re.escape(old), new, new) for old, new in [
+    ('gap: 1, minHeight: 36, mb: 1', "gap: 1, minHeight: 40, flexWrap: 'wrap', mb: 1"),
+    ("noWrap variant='body2' color='text.secondary' sx={{ flex: 1, minWidth: 0 }}>{asOf}", "variant='body2' color='text.secondary' sx={{ flex: '1 1 200px', minWidth: 0 }}>{asOf}"),
+    ('!waiting && visible.length === 0', '!waiting && !error && visible.length === 0'),
+    ("data-testid='drift-bulk' sx={{ display: 'flex',", "data-testid='drift-bulk' sx={{ display: 'flex', flexWrap: 'wrap',"),
+    ("sx={{ flex: 1, minWidth: 0 }} noWrap>{t('bulkSelected'", "sx={{ flex: '1 1 auto' }}>{t('bulkSelected'"),
+]])
+
+patch(FE / "src/app/(dashboard)/automation/network/components/microseg/ObservationPanel.tsx", [(re.escape(old), new, new) for old, new in [
+    ('One row: the legend, the bulk actions of a selection, the pager.', 'Allow the legend, bulk actions and pager to wrap on narrow screens.'),
+    ('gap: 2, minHeight: 40 }}>\n        <ObservationLegend', "gap: 2, minHeight: 40, flexWrap: 'wrap' }}>\n        <ObservationLegend"),
+    ('          {rows.length === 0 ? (', '          {rows.length === 0 ? error ? null : ('),
+]])
+
+patch(FE / "src/app/(dashboard)/automation/network/components/microseg/ObservationActions.tsx", [(re.escape(old), new, new) for old, new in [
+    ("gap: 0.75, minWidth: 0, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.selected'", "gap: 0.75, flexWrap: 'wrap', minWidth: 0, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.selected'"),
+]])
+
+patch(FE / "src/app/(dashboard)/automation/network/components/microseg/DriftsPanel.test.tsx", [(re.escape(old), new, new) for old, new in [
+    ("findByText('No drift: Proxmox matches the policy.')", 'findByText(/^No drift: the cluster firewall is on[.]/)'),
+    ("queryByText('No drift: Proxmox matches the policy.')", 'queryByText(/^No drift: the cluster firewall is on[.]/)'),
+]])
+
 # 네트워크 보안 — 그래프와 범례가 겹치지 않게 하고 선택한 단위에 맞는 영역 이름을 표시
 patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
     ('  const n = Math.max(2, Math.min(slots, count - 1))', '  // 반올림해도 끝의 두 눈금이 최소 간격보다 가까워지지 않게 합니다.\n  const stride = Math.ceil((count - 1) / Math.max(1, slots))\n  const n = Math.floor((count - 1) / stride)'),
