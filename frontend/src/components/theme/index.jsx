@@ -144,7 +144,10 @@ const getGlobalThemeStyles = (globalTheme, mode, customBorderRadius, blurIntensi
     ? Math.max(customBorderRadius - 2, 0)
     : themeStyles.button.borderRadius
 
-  const badgeRadius = Math.max(buttonRadius * 2, 12)
+  // MOAVI: 테마가 칩 둥글기를 정하면 그 값(기본 테마는 각진 3px), 아니면 예전처럼 알약 모양
+  const badgeRadius = customBorderRadius == null && themeStyles.badge?.borderRadius != null
+    ? themeStyles.badge.borderRadius
+    : Math.max(buttonRadius * 2, 12)
 
   const inputRadius = customBorderRadius !== null && customBorderRadius !== undefined
     ? Math.max(customBorderRadius - 2, 0)

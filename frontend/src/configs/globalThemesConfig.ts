@@ -39,6 +39,7 @@ export interface GlobalTheme {
     card: StyleBlock
     button: StyleBlock
     input: StyleBlock
+    badge?: StyleBlock
     density: DensityName
     transitions: TransitionName
   }
@@ -71,21 +72,25 @@ const globalThemesConfig: GlobalTheme[] = [
       cardBg: 'linear-gradient(135deg, #0E1E42 0%, #081530 100%)',
       accent: '#1668E3'
     },
+    // MOAVI: 업무 솔루션처럼 각지게 — 카드 8 → 3, 단추 · 입력 6 → 2, 칩은 알약 대신 3
     styles: {
       card: {
-        borderRadius: 8,
+        borderRadius: 3,
         boxShadow: '0 2px 12px 0 rgba(0,0,0,0.2)',
         backdropFilter: 'none',
         background: 'var(--mui-palette-background-paper)',
         border: 'none'
       },
       button: {
-        borderRadius: 6,
+        borderRadius: 2,
         textTransform: 'none',
         fontWeight: 500
       },
       input: {
-        borderRadius: 6
+        borderRadius: 2
+      },
+      badge: {
+        borderRadius: 3
       },
       density: 'comfortable',
       transitions: 'normal'
