@@ -54,7 +54,9 @@ const { stub } = vi.hoisted(() => ({
 }))
 
 vi.mock('./components/PredictiveAlertsCard', () => stub('forecast-dials'))
-vi.mock('./components/ProjectionChart', () => stub('chart'))
+vi.mock('./components/ProjectionChart', () => ({
+  default: ({ children }: { children: ReactNode }) => <div data-testid="chart">{children}</div>,
+}))
 vi.mock('./components/GreenMetricsCard', () => stub('green'))
 vi.mock('./components/NetworkIoCard', () => stub('network'))
 vi.mock('./components/savings/SavingsStrip', () => stub('savings'))
@@ -66,7 +68,9 @@ vi.mock('./components/savings/ScoreDrawer', () => stub('score'))
 vi.mock('./components/cockpit/ClusterCapacityTable', () => stub('clusters'))
 vi.mock('./components/cockpit/NodeHeatmap', () => stub('nodes'))
 vi.mock('./components/cockpit/StoragePoolsTable', () => stub('pools'))
-vi.mock('./components/cockpit/CapacitySimulator', () => stub('simulator'))
+vi.mock('./components/cockpit/CapacitySimulator', () => ({
+  default: (props: Record<string, unknown>) => <div id="cockpit-simulator" data-testid="simulator" data-props={JSON.stringify(props)} />,
+}))
 vi.mock('./components/VmDetailDrawer', () => ({
   default: ({ vm }: { vm: { name: string } | null }) => <div data-testid="drawer">{vm?.name ?? ''}</div>,
 }))
@@ -74,8 +78,10 @@ vi.mock('./components/ClusterSelector', () => ({
   default: ({ onChange }: { onChange: (id: string) => void }) => <button onClick={() => onChange('prod')}>pick prod</button>,
 }))
 vi.mock('./components/cockpit/ActionList', () => ({
-  default: ({ onOpen }: { onOpen: (item: ActionItem) => void }) => (
+  default: ({ onOpen, children, onToggleAi }: { onOpen: (item: ActionItem) => void; children: ReactNode; onToggleAi: () => void }) => (
     <>
+      <button onClick={onToggleAi}>AI recommendations</button>
+      {children}
       <button onClick={() => onOpen({ id: 'a', severity: 'critical', kind: 'nPlusOne', params: {}, tab: 'simulation', target: { section: 'simulator', key: 'prod' } })}>open simulator</button>
       <button onClick={() => onOpen({ id: 'b', severity: 'warning', kind: 'poolRunway', params: {}, tab: 'capacity', target: { section: 'pools', key: 'prod::ceph' } })}>open pool</button>
     </>
@@ -158,10 +164,11 @@ afterEach(() => {
 })
 
 describe('ResourcesPage', () => {
-  it('opens on the savings and capacity tab, savings first, without calling the model', () => {
+  it('shows the overview in order without calling the model', () => {
     renderPage()
 
-    const order = ['savings', 'chart', 'forecast-dials', 'allocation'].map(id => screen.getByTestId(id))
+    expect(screen.queryByRole('tab')).toBeNull()
+    const order = ['savings', 'chart', 'forecast-dials', 'green', 'allocation', 'network'].map(id => screen.getByTestId(id))
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
@@ -178,13 +185,15 @@ describe('ResourcesPage', () => {
     expect(screen.getByTestId('drawer')).toHaveTextContent('db-01')
   })
 
-  it('shows one detail table at a time under the forecast', () => {
+  it('opens detail tables independently', () => {
     renderPage()
 
     expect(screen.getByText('open pool')).toBeInTheDocument()
     expect(screen.queryByTestId('clusters')).toBeNull()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Capacity per cluster' }))
+    fireEvent.click(screen.getByText('Capacity per cluster'))
+    fireEvent.click(screen.getByText('Node map'))
+    expect(screen.getByTestId('nodes')).toBeInTheDocument()
     expect(screen.getByTestId('clusters')).toBeInTheDocument()
     expect(screen.queryByTestId('pools')).toBeNull()
   })
@@ -200,25 +209,38 @@ describe('ResourcesPage', () => {
     expect(screen.getByRole('link', { name: 'Export PDF' })).toHaveAttribute('href', '/api/v1/resources/report?connectionId=prod')
   })
 
-  it('reloads on refresh and puts a tab change in the URL', () => {
+  it('reloads on refresh and toggles the simulator without leaving the page', () => {
     renderPage()
-
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-    expect(h.loadData).toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('tab', { name: /AI/ }))
-    expect(h.replace).toHaveBeenCalledWith('/?tab=ai', { scroll: false })
+    expect(h.loadData).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Simulation' }))
+    expect(screen.getByTestId('simulator')).toBeInTheDocument()
+    expect(h.replace).toHaveBeenCalledWith('/?tab=simulation', { scroll: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Close simulation' }))
+    expect(screen.queryByTestId('simulator')).toBeNull()
+    expect(h.aiArgs.every(args => args[2] === false)).toBe(true)
   })
 
-  it('reads the plan and the forecast with the model only on the AI tab', () => {
-    h.tab = 'ai'
+  it.each([null, 'ai'])('requests both readings only on a click, including a link to %s', tab => {
+    h.tab = tab
     renderPage()
-
+    expect(h.aiArgs.every(args => args[2] === false)).toBe(true)
+    if (tab === 'ai') expect(screen.getByText(/Select Show AI/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'AI recommendations' }))
+    if (!tab) expect(h.replace).toHaveBeenCalledWith('/?tab=ai', { scroll: false })
     expect(lastAi('/api/v1/resources/optimization-plan')?.[2]).toBe(true)
     expect(lastAi('/api/v1/resources/forecast-insights')?.[2]).toBe(true)
     fireEvent.click(screen.getByText('regenerate plan'))
     fireEvent.click(screen.getByText('regenerate forecast'))
     expect(h.regenerate).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByText('pick prod'))
+    expect(lastAi('/api/v1/resources/optimization-plan')).toEqual(['/api/v1/resources/optimization-plan', 'prod', false])
+    expect(lastAi('/api/v1/resources/forecast-insights')?.[2]).toBe(false)
+    expect(screen.queryByText('regenerate plan')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'AI recommendations' }))
+    expect(lastAi('/api/v1/resources/forecast-insights')?.[2]).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'AI recommendations' }))
+    expect(lastAi('/api/v1/resources/forecast-insights')?.[2]).toBe(false)
   })
 
   it('opens a guest of the efficiency tab in the VM drawer', () => {
@@ -242,10 +264,8 @@ describe('ResourcesPage', () => {
     expect(props('simulator').assumptions).toEqual({ vmVcpu: 2, vmRamGb: 4 })
   })
 
-  it('sends a "To handle" item to its tab, scrolls to it and presets the simulator on its cluster', () => {
+  it('sends a "To handle" item to its card, scrolls to it and presets the simulator on its cluster', () => {
     vi.useFakeTimers()
-    // The page reads its tab back from the URL it writes.
-    h.replace.mockImplementation((url: string) => { h.tab = new URLSearchParams(url.split('?')[1]).get('tab') })
     renderPage()
 
     fireEvent.click(screen.getByText('open simulator'))
@@ -262,6 +282,10 @@ describe('ResourcesPage', () => {
     fireEvent.click(screen.getByText('open pool'))
 
     expect(props('pools').focus).toMatchObject({ key: 'prod::ceph' })
+    const nonce = props('pools').focus.nonce
+    fireEvent.click(screen.getByText('open pool'))
+    expect(props('pools').focus.nonce).toBeGreaterThan(nonce)
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
     expect(screen.queryByTestId('clusters')).toBeNull()
   })
 

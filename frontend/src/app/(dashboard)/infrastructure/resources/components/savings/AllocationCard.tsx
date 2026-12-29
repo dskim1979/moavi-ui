@@ -7,30 +7,32 @@ import { useLocale, useTranslations } from 'next-intl'
 import type { OverprovisioningData } from '../../types'
 import type { Recoverable } from '../../algorithms/rightsizing'
 import { COLORS } from '../../constants'
-import { SectionCard } from '../cockpit/ui'
+import { moaviText } from '@/lib/moavi/theme/readableColor'
+import { PagedTable, SectionCard } from '../cockpit/ui'
 
 // Allocation ratios past which a node is crowded (same scale as before the redesign).
 const RAM_RATIO_WARN = 1.3
 const CPU_RATIO_WARN = 4
 
 function ratioColor(ratio: number, warn: number): string | undefined {
-  if (ratio > warn) return COLORS.error
-  if (ratio > warn * 0.85) return COLORS.warning
+  if (ratio > warn) return 'error.main'
+  if (ratio > warn * 0.85) return 'warning.main'
 
   return undefined
 }
 
-function Split({ title, physical, ratio, usedPct, color }: { title: string; physical: string; ratio: string; usedPct: number; color: string }) {
+function Split({ title, physical, ratio, usedPct, color, detail }: { detail: string; title: string; physical: string; ratio: string; usedPct: number; color: string }) {
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
-        <Typography variant="body2"><Box component="b" sx={{ color }}>{title}</Box>{` · ${physical}`}</Typography>
+        <Typography variant="body2"><Box component="b" sx={{ color: moaviText(color) }}>{title}</Box>{` · ${physical}`}</Typography>
         <Typography variant="body2" fontWeight={700}>{ratio}</Typography>
       </Stack>
-      <Box sx={{ display: 'flex', height: 20, borderRadius: 1, overflow: 'hidden' }}>
-        <Box sx={{ width: `${usedPct}%`, bgcolor: color }} />
-        <Box sx={{ flex: 1, bgcolor: alpha(color, 0.3) }} />
+      <Box sx={{ display: 'flex', height: 11, borderRadius: '6px', my: '6px', overflow: 'hidden' }}>
+        <Box sx={{ width: `${usedPct}%`, background: `linear-gradient(90deg, ${color}aa, ${color})` }} />
+        <Box sx={{ flex: 1, bgcolor: alpha(color, 0.2) }} />
       </Box>
+      <Typography variant="caption" color="text.secondary">{detail}</Typography>
     </Box>
   )
 }
@@ -47,46 +49,48 @@ export default function AllocationCard({ data, recoverable, loading }: {
   const r = (value: number, digits = 2) => `${value.toFixed(digits)} : 1`
   const nodes = [...(data?.perNode ?? [])].sort((a, b) => b.ramRatio - a.ramRatio)
 
+  const detail = (metric: { used: number; allocated: number }, unit: string) => t('resources.overview.usedIdle', {
+    used: n(metric.used) + unit, idle: n(Math.max(0, metric.allocated - metric.used)) + unit,
+  })
+
   return (
-    <SectionCard icon="ri-pie-chart-2-line" title={t('resources.rightsizing.allocTitle')} subtitle={t('resources.rightsizing.allocSub')} fill>
+    <SectionCard id="cockpit-allocation" icon="ri-pie-chart-2-line" title={t('resources.overview.allocation')} fill>
       {loading ? <Skeleton variant="rectangular" height={260} /> : !data || !recoverable ? (
         <Typography variant="body2" color="text.secondary">{t('resources.overprovisioningDataNotAvailable')}</Typography>
       ) : (
-        <Stack spacing={1.75} sx={{ flex: 1, minHeight: 0 }}>
-          <Split title={t('resources.rightsizing.memory')} physical={t('resources.rightsizing.physicalGb', { gb: n(data.ram.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(recoverable.ramRatio) })} usedPct={recoverable.ramUsedPct} color={COLORS.ram} />
-          <Split title="CPU" physical={t('resources.rightsizing.physicalCores', { cores: n(data.cpu.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(data.cpu.ratio) })} usedPct={recoverable.cpuUsedPct} color={COLORS.cpu} />
-          <Stack direction="row" spacing={1.5} sx={{ color: 'text.secondary' }}>
-            <Typography variant="caption"><Box component="span" sx={{ display: 'inline-block', width: 9, height: 9, borderRadius: 0.5, bgcolor: 'text.secondary', mr: 0.5 }} />{t('resources.rightsizing.legendUsed')}</Typography>
-            <Typography variant="caption"><Box component="span" sx={{ display: 'inline-block', width: 9, height: 9, borderRadius: 0.5, bgcolor: 'action.selected', mr: 0.5 }} />{t('resources.rightsizing.legendIdle')}</Typography>
-          </Stack>
+        <Stack spacing="14px" sx={{ flex: 1, minHeight: 0 }}>
+          <Split detail={detail(data.ram, ' GB')} title={t('resources.rightsizing.memory')} physical={t('resources.rightsizing.physicalGb', { gb: n(data.ram.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(recoverable.ramRatio) })} usedPct={recoverable.ramUsedPct} color={COLORS.ram} />
+          <Split detail={detail(data.cpu, t('resources.rightsizing.vcpuUnit'))} title="CPU" physical={t('resources.rightsizing.physicalCores', { cores: n(data.cpu.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(data.cpu.ratio) })} usedPct={recoverable.cpuUsedPct} color={COLORS.info} />
           {recoverable.ramGB > 0 && (
             <Box sx={{ px: 1.25, py: 1, borderRadius: 1, bgcolor: alpha(COLORS.ram, 0.08), border: 1, borderColor: alpha(COLORS.ram, 0.25) }}>
               <Typography variant="caption" component="div" sx={{ lineHeight: 1.6 }}>
                 <i className="ri-lightbulb-line" aria-hidden style={{ marginRight: 4 }} />
-                {t('resources.rightsizing.after', { before: r(recoverable.ramRatio), after: r(recoverable.ramRatioAfter) })}
+                {t('resources.overview.after', { before: recoverable.ramRatio.toFixed(2), after: recoverable.ramRatioAfter.toFixed(2) })}
               </Typography>
             </Box>
           )}
           {nodes.length > 0 && (
-            <Box sx={{ flex: '1 1 0', minHeight: 160, overflowY: 'auto' }}>{/* MOAVI: 옆 표 높이만큼 채움 */}
-              <Table size="small" stickyHeader>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t('resources.rightsizing.colNode')}</TableCell>
-                    <TableCell align="right">{t('resources.rightsizing.colRamRatio')}</TableCell>
-                    <TableCell align="right">{t('resources.rightsizing.colCpuRatio')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {nodes.map(node => (
-                    <TableRow key={`${node.connectionId ?? ''}:${node.name}`}>
-                      <TableCell>{node.name}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, color: ratioColor(node.ramRatio, RAM_RATIO_WARN) }}>{r(node.ramRatio)}</TableCell>
-                      <TableCell align="right" sx={{ color: ratioColor(node.cpuRatio, CPU_RATIO_WARN) }}>{r(node.cpuRatio, 1)}</TableCell>
+            <Box sx={{ mx: '-16px', mb: '-16px' }}>
+              <PagedTable items={nodes}>{rows => (
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('resources.rightsizing.colNode')}</TableCell>
+                      <TableCell align="right">{t('resources.rightsizing.colRamRatio')}</TableCell>
+                      <TableCell align="right">{t('resources.rightsizing.colCpuRatio')}</TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHead>
+                  <TableBody>
+                    {rows.map(node => (
+                      <TableRow key={`${node.connectionId ?? ''}:${node.name}`}>
+                        <TableCell>{node.name}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: ratioColor(node.ramRatio, RAM_RATIO_WARN) }}>{r(node.ramRatio)}</TableCell>
+                        <TableCell align="right" sx={{ color: ratioColor(node.cpuRatio, CPU_RATIO_WARN) }}>{r(node.cpuRatio, 1)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}</PagedTable>
             </Box>
           )}
         </Stack>

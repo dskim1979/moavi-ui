@@ -7,7 +7,7 @@ import { gradientColorAt } from '../../inventory/components/UsageBar'
 import type { PredictiveAlert } from '../types'
 import { COLORS } from '../constants'
 import { formatPct } from '../helpers'
-import { SectionCard } from './cockpit/ui'
+import { EmptyState, SectionCard } from './cockpit/ui'
 
 const FORECAST_DAYS = 30
 
@@ -45,7 +45,7 @@ const ARC_PATH = arcPath(0, 100)
  * as a faded extension, and the arc past the critical threshold tinted red, the
  * way a rev counter marks its red zone.
  */
-function ForecastDial({ current, predicted, threshold }: { current: number; predicted: number; threshold: number }) {
+function ForecastDial({ current, predicted, threshold, color }: { color?: string; current: number; predicted: number; threshold: number }) {
   const now = clampPct(current)
   const later = clampPct(Math.max(current, predicted))
   const critical = clampPct(threshold)
@@ -59,10 +59,10 @@ function ForecastDial({ current, predicted, threshold }: { current: number; pred
         <path d={arcPath(critical, 100)} fill="none" strokeWidth={STROKE} strokeLinecap="round" stroke={COLORS.error} strokeOpacity={0.3} />
       )}
       {later > now && (
-        <path d={ARC_PATH} fill="none" strokeWidth={STROKE} pathLength={100} strokeDasharray={`0 ${now} ${later - now} 100`} stroke={gradientColorAt(later)} strokeOpacity={0.35} />
+        <path d={ARC_PATH} fill="none" strokeWidth={STROKE} pathLength={100} strokeDasharray={`0 ${now} ${later - now} 100`} stroke={color ?? gradientColorAt(later)} strokeOpacity={0.35} />
       )}
       {now > 0 && (
-        <path d={ARC_PATH} fill="none" strokeWidth={STROKE} strokeLinecap="round" pathLength={100} strokeDasharray={`${now} 100`} stroke={gradientColorAt(now)} />
+        <path d={ARC_PATH} fill="none" strokeWidth={STROKE} strokeLinecap="round" pathLength={100} strokeDasharray={`${now} 100`} stroke={color ?? gradientColorAt(now)} />
       )}
     </Box>
   )
@@ -74,7 +74,7 @@ const RESOURCE_ICON: Record<string, { icon: string; color: string }> = {
   storage: { icon: 'ri-hard-drive-3-line', color: COLORS.storage },
 }
 
-export default function PredictiveAlertsCard({ alerts, loading }: { alerts: PredictiveAlert[]; loading?: boolean }) {
+export default function PredictiveAlertsCard({ alerts, loading, compact }: { compact?: boolean; alerts: PredictiveAlert[]; loading?: boolean }) {
   const t = useTranslations()
   const locale = useLocale()
   const points = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)
@@ -108,20 +108,60 @@ export default function PredictiveAlertsCard({ alerts, loading }: { alerts: Pred
   // What the forecast missed by, 14 days ahead, when rerun from past days.
   const errors = alerts.map(a => a.forecastError).filter((e): e is number => typeof e === 'number').map(e => Math.round(e * 10) / 10)
   let measured = ''
+  let range = ''
   if (errors.length > 0) {
     const min = Math.min(...errors)
     const max = Math.max(...errors)
 
+    range = min === max ? points(min) : `${points(min)}–${points(max)}`
     measured = min === max
       ? t('resources.forecastCard.errorOne', { value: points(min) })
       : t('resources.forecastCard.error', { min: points(min), max: points(max) })
   }
 
+  const dialHint = (alert: PredictiveAlert) => {
+    const { text } = runway(alert)
+    const slope = (alert.predictedValue - alert.currentValue) / FORECAST_DAYS
+    return (
+      <Box sx={{ fontSize: '0.75rem' }}>
+        <div>{text}</div>
+        {alert.trendType && <div>{t('resources.forecastCard.trend', { type: trendLabel[alert.trendType] ?? alert.trendType })}</div>}
+        <div>{t('resources.forecastCard.slope', { value: `${slope >= 0 ? '+' : ''}${slope.toFixed(2)}` })}</div>
+        {typeof alert.forecastError === 'number' && <div>{t('resources.forecastCard.errorHint', { value: points(alert.forecastError) })}</div>}
+      </Box>
+    )
+
+  }
+
+  if (!loading && !alerts.length) return <EmptyState icon="ri-time-line" text={t('resources.noTrendData')} />
+  if (compact) return (
+    <Stack direction="row" alignItems="center" flexWrap="wrap" gap="8px" sx={{ px: '16px', py: '8px', minHeight: 58, borderTop: 1, borderColor: 'divider' }}>
+      <Box sx={{ pr: '10px', borderRight: 1, borderColor: 'divider' }}>
+        <Typography fontSize={12} fontWeight={700}>{t('resources.forecastCard.legendForecast', { days: FORECAST_DAYS })}</Typography>
+        {range && <Tooltip title={t('resources.forecastCard.errorExplain')} arrow>
+          <Typography tabIndex={0} fontSize={11} color="text.secondary">{t('resources.overview.errorRange', { range })} ⓘ</Typography>
+        </Tooltip>}
+      </Box>
+      {alerts.map(alert => (
+        <Tooltip key={alert.resource} title={dialHint(alert)} arrow>
+          <Stack tabIndex={0} direction="row" alignItems="center" justifyContent="center" gap="6px" sx={{ flex: '1 0 112px', cursor: 'help' }}>
+            <Box sx={{ width: 40 }}>
+              <ForecastDial current={alert.currentValue} predicted={alert.predictedValue} threshold={alert.threshold} color={COLORS[alert.resource]} />
+            </Box>
+            <Box>
+              <Typography fontSize={12} color="text.secondary">{t(`resources.cockpit.resource.${alert.resource}`)}</Typography>
+              <Typography fontSize={13} fontWeight={700}>{formatPct(alert.currentValue)} → {formatPct(alert.predictedValue)}</Typography>
+            </Box>
+          </Stack>
+        </Tooltip>
+      ))}
+    </Stack>
+  )
+
   return (
     <SectionCard
       icon="ri-time-line"
       title={t('resources.forecastCard.title', { days: FORECAST_DAYS })}
-      subtitle={t('resources.forecastCard.subtitle')}
       action={measured && !loading ? (
         <Tooltip title={t('resources.forecastCard.errorExplain')} arrow>
           <Typography variant="caption" color="text.secondary" noWrap sx={{ cursor: 'help' }}>{measured}</Typography>
@@ -138,18 +178,10 @@ export default function PredictiveAlertsCard({ alerts, loading }: { alerts: Pred
           <Box sx={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, alignItems: 'center' }}>
             {alerts.map(alert => {
               const { text, color } = runway(alert)
-              const slope = (alert.predictedValue - alert.currentValue) / FORECAST_DAYS
-              const hint = (
-                <Box sx={{ fontSize: '0.75rem' }}>
-                  {alert.trendType && <div>{t('resources.forecastCard.trend', { type: trendLabel[alert.trendType] ?? alert.trendType })}</div>}
-                  <div>{t('resources.forecastCard.slope', { value: `${slope >= 0 ? '+' : ''}${slope.toFixed(2)}` })}</div>
-                  {typeof alert.forecastError === 'number' && <div>{t('resources.forecastCard.errorHint', { value: points(alert.forecastError) })}</div>}
-                </Box>
-              )
-
+              const hint = dialHint(alert)
               return (
                 <Tooltip key={alert.resource} title={hint} arrow>
-                  <Stack alignItems="center" sx={{ cursor: 'help', minWidth: 0 }}>
+                  <Stack tabIndex={0} alignItems="center" sx={{ cursor: 'help', minWidth: 0 }}>
                     <Box sx={{ position: 'relative', width: '100%', maxWidth: DIAL_MAX }}>
                       <ForecastDial current={alert.currentValue} predicted={alert.predictedValue} threshold={alert.threshold} />
                       <Stack alignItems="center" justifyContent="center" sx={{ position: 'absolute', inset: 0, pb: 0.5 }}>
@@ -161,7 +193,7 @@ export default function PredictiveAlertsCard({ alerts, loading }: { alerts: Pred
                       </Stack>
                     </Box>
                     <Typography variant="body2" fontWeight={700} noWrap sx={{ mt: -1 }}>{label(alert.resource)}</Typography>
-                    <Typography variant="caption" fontWeight={600} noWrap sx={{ color, maxWidth: '100%' }}>{text}</Typography>
+                    <Typography variant="caption" fontWeight={600} sx={{ textAlign: 'center', color, maxWidth: '100%' }}>{text}</Typography>
                   </Stack>
                 </Tooltip>
               )

@@ -1,195 +1,86 @@
 'use client'
 
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Paper,
-  Skeleton,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material'
-import { alpha } from '@mui/material/styles'
-import { useTranslations } from 'next-intl'
+import { Box, Button, Chip, Skeleton, Stack, Typography } from '@mui/material'
+import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 
 import type { GreenDisplay, GreenMetrics } from '../types'
-import { COLORS } from '../constants'
-import { moaviText } from '@/lib/moavi/theme/readableColor'
-import {
-  EnergySavingsLeafIcon, ElectricBoltIcon, Co2Icon, ParkIcon,
-  DirectionsCarIcon, MoneyIcon, BoltIcon, CloudIcon,
-} from './icons'
+import { EmptyState, SectionCard } from './cockpit/ui'
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  EUR: '€', USD: '$', GBP: '£', CHF: 'CHF', CAD: 'CA$', AUD: 'A$',
-  JPY: '¥', CNY: '¥', SEK: 'kr', NOK: 'kr', DKK: 'kr', PLN: 'zł',
-  CZK: 'Kč', HUF: 'Ft', RON: 'lei', BGN: 'лв', HRK: 'kn',
-  BRL: 'R$', INR: '₹', KRW: '₩', TRY: '₺', ZAR: 'R', MXN: 'MX$',
-}
-
-function getCurrencySymbol(code: string): string {
-  return CURRENCY_SYMBOLS[code] || code
-}
-
-export default function GreenMetricsCard({ green, greenConfigured = true, loading, display }: { green: GreenMetrics | null; greenConfigured?: boolean; loading?: boolean; display?: GreenDisplay }) {
-  // MOAVI: 표시 옵션에서 끈 칸은 그리지 않음 (TTA-26-03298 3차 결함 5)
-  const show = { showCost: true, showCo2: true, showEquivalences: true, showScore: true, ...display }
-  const theme = useTheme()
+export function usePowerCost() {
+  const locale = useLocale()
   const t = useTranslations()
+
+  return (amount: number, currency: string) => {
+    const won = currency === 'KRW' && locale === 'ko'
+    const symbol = /^[A-Z]{3}$/.test(currency)
+      ? new Intl.NumberFormat(locale, { style: 'currency', currency }).formatToParts(amount).find(part => part.type === 'currency')?.value
+      : currency
+    const unit = won ? t('resources.overview.won') : symbol ?? currency
+    const value = amount.toLocaleString(locale, { maximumFractionDigits: 4 })
+    return { value, unit, formatted: value + (won ? '' : ' ') + unit }
+  }
+}
+
+function Metric({ icon, name, value, detail }: { icon: string; name: string; value: string; detail: string }) {
+  return (
+    <Stack gap="4px" sx={{ px: '18px', borderInlineStart: 1, borderColor: 'divider', '&:first-of-type': { border: 0 } }}>
+      <Typography variant="caption" color="text.secondary" fontWeight={600}>
+        <i className={icon} aria-hidden style={{ color: '#10b981', verticalAlign: 'middle', marginRight: 6 }} />{name}
+      </Typography>
+      <Typography fontWeight={750} fontSize={18}>{value}</Typography>
+      <Typography variant="caption" color="text.secondary">{detail}</Typography>
+    </Stack>
+  )
+}
+
+export default function GreenMetricsCard({ green, greenConfigured = true, loading, display }: {
+  green: GreenMetrics | null
+  greenConfigured?: boolean
+  loading?: boolean
+  display?: GreenDisplay
+}) {
+  const t = useTranslations()
+  const locale = useLocale()
   const router = useRouter()
-
-  const greenColor = '#22c55e'
-
-  if (!greenConfigured && !loading) {
-    return (
-      <Card sx={{ background: `linear-gradient(135deg, ${alpha(greenColor, 0.05)} 0%, ${alpha(theme.palette.background.paper, 0.98)} 100%)`, border: '1px solid', borderColor: alpha(greenColor, 0.2) }}>
-        <CardContent sx={{ p: 4, textAlign: 'center' }}>
-          <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha(greenColor, 0.1), color: moaviText(greenColor), display: 'inline-flex', mb: 2 }}>
-            <EnergySavingsLeafIcon sx={{ fontSize: 32 }} />
-          </Box>
-          <Typography variant="h6" fontWeight={700} sx={{ mb: 1 }}>{t('resources.greenNotConfiguredTitle')}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3, maxWidth: 480, mx: 'auto' }}>
-            {t('resources.greenNotConfiguredDesc')}
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<i className="ri-settings-3-line" style={{ fontSize: 18 }} />}
-            onClick={() => router.push('/settings?tab=green')}
-            sx={{ bgcolor: greenColor, '&:hover': { bgcolor: alpha(greenColor, 0.85) } }}
-          >
-            {t('resources.configureGreenIt')}
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (loading || !green) {
-    return (
-      <Card sx={{ background: `linear-gradient(135deg, ${alpha(greenColor, 0.08)} 0%, ${alpha(theme.palette.background.paper, 0.98)} 100%)`, border: '1px solid', borderColor: alpha(greenColor, 0.2) }}>
-        <CardContent sx={{ p: 3 }}>
-          <Skeleton variant="text" width="40%" height={32} sx={{ mb: 2 }} />
-          <Stack direction="row" spacing={2}>
-            {[1, 2, 3, 4].map(i => <Skeleton key={i} variant="rectangular" width="25%" height={120} sx={{ borderRadius: 2 }} />)}
-          </Stack>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const scoreColor = green.efficiency.score >= 70 ? greenColor : green.efficiency.score >= 50 ? COLORS.warning : COLORS.error
+  const cost = usePowerCost()
+  const n = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 5 })
+  const money = (amount: number) => green ? cost(amount, green.cost.currency).formatted : ''
 
   return (
-    <Card sx={{ background: `linear-gradient(135deg, ${alpha(greenColor, 0.05)} 0%, ${alpha(theme.palette.background.paper, 0.98)} 50%, ${alpha(greenColor, 0.02)} 100%)`, border: '1px solid', borderColor: alpha(greenColor, 0.25), overflow: 'hidden', position: 'relative' }}>
-      <Box sx={{ position: 'absolute', top: -30, right: -30, width: 150, height: 150, borderRadius: '50%', background: `radial-gradient(circle, ${alpha(greenColor, 0.08)} 0%, transparent 70%)`, pointerEvents: 'none' }} />
-      <CardContent sx={{ p: 3, position: 'relative' }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2.5 }}>
-          <Stack direction="row" alignItems="center" spacing={1.5}>
-            <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(greenColor, 0.1), color: moaviText(greenColor), display: 'flex' }}><EnergySavingsLeafIcon /></Box>
-            <Box>
-              <Typography variant="h6" fontWeight={700}>{t('resources.environmentalImpact')}</Typography>
-              <Typography variant="caption" color="text.secondary">{t('resources.estimationsBasedOnInfra')}</Typography>
-            </Box>
-          </Stack>
-          {show.showScore && <Stack direction="row" alignItems="center" spacing={1}>
-            <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-              <CircularProgress variant="determinate" value={100} size={56} thickness={4} sx={{ color: alpha(scoreColor, 0.15) }} />
-              <CircularProgress variant="determinate" value={green.efficiency.score} size={56} thickness={4} sx={{ color: scoreColor, position: 'absolute', left: 0 }} />
-              <Box sx={{ top: 0, left: 0, bottom: 0, right: 0, position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Typography variant="body2" fontWeight={800} sx={{ color: moaviText(scoreColor) }}>{green.efficiency.score}</Typography>
-              </Box>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>{t('resources.greenScoreLabel')}</Typography>
-              <Typography variant="caption" fontWeight={700} sx={{ color: moaviText(scoreColor) }}>{t('resources.greenLabel')}</Typography>
-            </Box>
-          </Stack>}
+    <SectionCard id="cockpit-green" icon="ri-leaf-line" title={t('resources.overview.green')}
+      subtitle={t('resources.overview.greenHint')} flush
+      action={greenConfigured && green && display?.showScore !== false && (
+        <>
+          <Chip size="small" color="success" variant="outlined"
+            label={`${t('resources.overview.score')} ${green.efficiency.score}${t('resources.overview.points')}`} />
+          <Typography variant="caption" color="text.secondary">{t('resources.overview.improve')}</Typography>
+        </>
+      )}>
+      {loading ? <Skeleton height={92} /> : !greenConfigured ? (
+        <Stack direction="row" alignItems="center" gap="12px" flexWrap="wrap" sx={{ p: '16px' }}>
+          <Typography variant="body2">{t('resources.overview.greenSetup')}</Typography>
+          <Button variant="outlined" onClick={() => router.push('/settings?tab=green')}>{t('resources.overview.configure')}</Button>
         </Stack>
-
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(COLORS.warning, 0.04), border: '1px solid', borderColor: alpha(COLORS.warning, 0.15), borderRadius: 2 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <ElectricBoltIcon sx={{ fontSize: 18, color: moaviText(COLORS.warning) }} />
-              <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.consumption')}</Typography>
-            </Stack>
-            <Typography variant="h5" fontWeight={800} sx={{ color: moaviText(COLORS.warning) }}>{green.power.current.toLocaleString()} W</Typography>
-            <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{t('resources.monthly')}</Typography>
-                <Typography variant="body2" fontWeight={600}>{green.power.monthly.toLocaleString()} kWh</Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{t('resources.yearly')}</Typography>
-                <Typography variant="body2" fontWeight={600}>{green.power.yearly.toLocaleString()} kWh</Typography>
-              </Box>
-            </Stack>
-          </Paper>
-
-          {show.showCo2 && <Paper sx={{ flex: 1, p: 2, bgcolor: alpha('#64748b', 0.04), border: '1px solid', borderColor: alpha('#64748b', 0.15), borderRadius: 2 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <Co2Icon sx={{ fontSize: 18, color: 'var(--mui-palette-text-secondary)' }} />
-              <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.co2Emissions')}</Typography>
-            </Stack>
-            <Typography variant="h5" fontWeight={800} sx={{ color: 'var(--mui-palette-text-secondary)' }}>{green.co2.yearly.toLocaleString()} kg/{t('resources.year')}</Typography>
-            <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{t('resources.perDay')}</Typography>
-                <Typography variant="body2" fontWeight={600}>{green.co2.daily} kg</Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{t('resources.factor')}</Typography>
-                <Typography variant="body2" fontWeight={600}>{green.co2.factor} kg/kWh</Typography>
-              </Box>
-            </Stack>
-          </Paper>}
-
-          {show.showEquivalences && <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(greenColor, 0.04), border: '1px solid', borderColor: alpha(greenColor, 0.15), borderRadius: 2 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <ParkIcon sx={{ fontSize: 18, color: moaviText(greenColor) }} />
-              <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.equivalentsPerYear')}</Typography>
-            </Stack>
-            <Stack spacing={1}>
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <DirectionsCarIcon sx={{ fontSize: 16, opacity: 0.6 }} />
-                <Typography variant="body2"><strong>{green.co2.equivalentKmCar.toLocaleString()}</strong> {t('resources.kmByCar')}</Typography>
-              </Stack>
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <ParkIcon sx={{ fontSize: 16, opacity: 0.6 }} />
-                <Typography variant="body2"><strong>{green.co2.equivalentTrees}</strong> {t('resources.treesToCompensate')}</Typography>
-              </Stack>
-            </Stack>
-          </Paper>}
-
-          {show.showCost && <Paper sx={{ flex: 1, p: 2, bgcolor: alpha(COLORS.info, 0.04), border: '1px solid', borderColor: alpha(COLORS.info, 0.15), borderRadius: 2 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-              <MoneyIcon currency={green.cost.currency} sx={{ fontSize: 18, color: moaviText(COLORS.info) }} />
-              <Typography variant="caption" fontWeight={600} color="text.secondary">{t('resources.energyCost')}</Typography>
-            </Stack>
-            <Typography variant="h5" fontWeight={800} sx={{ color: moaviText(COLORS.info) }}>{green.cost.yearly.toLocaleString()} {getCurrencySymbol(green.cost.currency)}/{t('resources.year')}</Typography>
-            <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{t('resources.monthly')}</Typography>
-                <Typography variant="body2" fontWeight={600}>{green.cost.monthly} {getCurrencySymbol(green.cost.currency)}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{t('resources.priceKwh')}</Typography>
-                <Typography variant="body2" fontWeight={600}>{green.cost.pricePerKwh} {getCurrencySymbol(green.cost.currency)}</Typography>
-              </Box>
-            </Stack>
-          </Paper>}
-        </Stack>
-
-        <Stack direction="row" spacing={3} sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Chip size="small" icon={<BoltIcon sx={{ fontSize: 14 }} />} label={`PUE: ${green.efficiency.pue}`} sx={{ bgcolor: alpha(COLORS.warning, 0.1), color: moaviText(COLORS.warning) }} />
-          <Chip size="small" icon={<CloudIcon sx={{ fontSize: 14 }} />} label={`${green.efficiency.vmPerKw} VMs/kW`} sx={{ bgcolor: alpha(COLORS.info, 0.1), color: moaviText(COLORS.info) }} />
-          {show.showScore && <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>{t('resources.optimizeScore')}</Typography>}
-        </Stack>
-      </CardContent>
-    </Card>
+      ) : !green ? (
+        <EmptyState icon="ri-leaf-line" text={t('resources.overview.empty')} />
+      ) : (
+        <Box sx={{ display: 'grid', py: '15px', rowGap: '16px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(205px, 100%), 1fr))' }}>
+          <Metric icon="ri-flashlight-line" name={t('resources.overview.power')} value={n(green.power.current) + ' W'}
+            detail={t('resources.overview.energy', { month: n(green.power.monthly), year: n(green.power.yearly) })} />
+          {display?.showCo2 !== false && <Metric icon="ri-cloud-line" name={t('resources.co2Emissions')}
+            value={n(green.co2.yearly) + ' kg/' + t('resources.year')}
+            detail={t('resources.overview.emissions', { daily: n(green.co2.daily), factor: n(green.co2.factor) })} />}
+          {display?.showEquivalences !== false && <Metric icon="ri-car-line" name={t('resources.overview.equivalents')}
+            value={t('resources.overview.car', { km: n(green.co2.equivalentKmCar) })}
+            detail={t('resources.overview.trees', { count: n(green.co2.equivalentTrees) })} />}
+          {display?.showCost !== false && <Metric icon="ri-money-dollar-circle-line" name={t('resources.overview.annualCost')}
+            value={money(green.cost.yearly)}
+            detail={t('resources.overview.costDetail', { month: money(green.cost.monthly), price: money(green.cost.pricePerKwh) })} />}
+          <Metric icon="ri-speed-up-line" name={t('resources.overview.efficiency')} value={'PUE ' + n(green.efficiency.pue)}
+            detail={t('resources.overview.perKw', { count: n(green.efficiency.vmPerKw) })} />
+        </Box>
+      )}
+    </SectionCard>
   )
 }

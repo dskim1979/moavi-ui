@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { NodeIcon } from '../../../inventory/components/TreeIcons'
 import type { NodeCapacity, ResourceThresholds, StoragePool } from '../../types'
 import { formatBytes } from '../../helpers'
+import { tableLayout } from './tableLayout'
 import { EmptyState, PagedTable, SectionCard, UsageBar, focusRowSx, formatDays, type RowFocus } from './ui'
 
 export default function StoragePoolsTable({ pools, nodes, thresholds, showClusters, focus }: {
@@ -18,30 +19,27 @@ export default function StoragePoolsTable({ pools, nodes, thresholds, showCluste
   const t = useTranslations()
   const nodeOnline = (pool: StoragePool) => nodes.find(n => n.connectionId === pool.connectionId && n.node === pool.node)?.online
 
+  const labels = [
+    t('resources.cockpit.colPool'), ...(showClusters ? [t('resources.cluster')] : []), t('resources.cockpit.colScope'), t('resources.cockpit.colType'), t('resources.cockpit.colUsage'), t('resources.cockpit.colCapacity'), t('resources.cockpit.colGrowth'), t('resources.cockpit.colRunway'),
+  ]
+
   return (
     <SectionCard id="cockpit-pools" icon="ri-database-2-line" title={t('resources.cockpit.pools')} subtitle={t('resources.cockpit.poolsSub')} flush>
       {pools.length === 0 ? (
         <EmptyState icon="ri-database-2-line" text={t('resources.cockpit.noPools')} />
       ) : (
-        <TableContainer>
+        <TableContainer sx={{ overflow: 'visible' }}>
           <PagedTable items={pools} focusIndex={focus ? pools.findIndex(p => p.key === focus.key) : undefined} focusNonce={focus?.nonce}>
             {rows => (
-              <Table size="small">
+              <Table size="small" sx={tableLayout(labels)}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ pl: 2.5 }}>{t('resources.cockpit.colPool')}</TableCell>
-                    {showClusters && <TableCell>{t('resources.cluster')}</TableCell>}
-                    <TableCell>{t('resources.cockpit.colScope')}</TableCell>
-                    <TableCell>{t('resources.cockpit.colType')}</TableCell>
-                    <TableCell>{t('resources.cockpit.colUsage')}</TableCell>
-                    <TableCell>{t('resources.cockpit.colCapacity')}</TableCell>
-                    <TableCell>{t('resources.cockpit.colGrowth')}</TableCell>
-                    <TableCell sx={{ pr: 2.5 }}>{t('resources.cockpit.colRunway')}</TableCell>
+                    {labels.map(label => <TableCell key={label}>{label}</TableCell>)}
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {rows.map(pool => (
-                    <TableRow key={`${pool.key}:${focus?.key === pool.key ? focus.nonce : 0}`} hover sx={focusRowSx(focus?.key === pool.key)}>
+                    <TableRow key={`${pool.key}:${focus?.key === pool.key ? focus.nonce : 0}`} hover data-focused={focus?.key === pool.key} sx={focusRowSx(focus?.key === pool.key)}>
                       <TableCell sx={{ pl: 2.5, whiteSpace: 'nowrap' }}>
                         <Stack direction="row" alignItems="center" spacing={1}>
                           <i className={pool.shared ? 'ri-share-line' : 'ri-hard-drive-2-line'} style={{ fontSize: 15, opacity: 0.7 }} />

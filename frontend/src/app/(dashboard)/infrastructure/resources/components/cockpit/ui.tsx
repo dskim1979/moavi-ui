@@ -2,14 +2,13 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react'
 
-import { Box, Card, CircularProgress, Collapse, IconButton, Stack, TablePagination, Typography } from '@mui/material'
-import { alpha, type Theme } from '@mui/material/styles'
+import { Box, Card, CircularProgress, IconButton, Stack, TablePagination, Typography } from '@mui/material'
+import { alpha } from '@mui/material/styles'
 import { useTranslations } from 'next-intl'
 
 import { PAGE_SIZES, STICKY_PAGER_SX } from '@/components/ui/PagedRows'
 import { pageOf } from '@/lib/paging'
 
-import { GRADIENT_GLASS, gradientSx } from '../../../inventory/components/UsageBar'
 import { COLORS } from '../../constants'
 
 export function usageColor(pct: number, warning: number, critical: number): string {
@@ -18,11 +17,7 @@ export function usageColor(pct: number, warning: number, critical: number): stri
   return COLORS.success
 }
 
-/**
- * Track + fill of a usage gauge, with the progressive green to red gradient of the
- * inventory gauges: the colour comes from how far the fill goes.
- */
-function GaugeTrack({ pct, height }: { pct: number; height: number }) {
+function GaugeTrack({ pct, height, color }: { pct: number; height: number; color: string }) {
   const fill = Math.min(100, Math.max(0, pct))
 
   return (
@@ -31,21 +26,21 @@ function GaugeTrack({ pct, height }: { pct: number; height: number }) {
       bgcolor: theme => (theme.palette.mode === 'light' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.12)'),
     }}>
       <Box aria-hidden sx={{
-        position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fill}%`, ...gradientSx(fill), transition: 'width 300ms ease',
-        '&::after': { content: '""', position: 'absolute', inset: 0, background: GRADIENT_GLASS, pointerEvents: 'none' },
+        position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fill}%`, background: `linear-gradient(90deg, ${color}b3, ${color})`,
+        transition: 'width 300ms ease',
       }} />
     </Box>
   )
 }
 
 /**
- * Usage percentage with its gauge. The gauge colour is progressive; the figure
+ * Usage percentage with its gauge. The figure
  * turns orange or red once it passes the configured warning or critical threshold.
  */
-export function UsageBar({ pct, warning, critical, width = 120 }: { pct: number; warning: number; critical: number; width?: number }) {
+export function UsageBar({ pct, warning, critical, width }: { pct: number; warning: number; critical: number; width?: number }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: width }}>
-      <Box sx={{ flex: 1 }}><GaugeTrack pct={pct} height={8} /></Box>
+    <Stack direction="row" alignItems="center" spacing={1} sx={{ width: '100%', minWidth: 0, maxWidth: width ?? '100%' }}>
+      <Box sx={{ flex: 1 }}><GaugeTrack pct={pct} height={7} color={pct >= warning ? usageColor(pct, warning, critical) : COLORS.info} /></Box>
       <Typography variant="body2" sx={{ minWidth: 44, textAlign: 'right', fontWeight: 600, color: pct >= warning ? usageColor(pct, warning, critical) : 'text.primary' }}>
         {Math.round(pct)}%
       </Typography>
@@ -53,7 +48,7 @@ export function UsageBar({ pct, warning, critical, width = 120 }: { pct: number;
   )
 }
 
-/** Inside a tab panel that draws its own header, a section shows only its body. */
+/** Inside a detail card that draws its own header, a section shows only its body. */
 const BareSectionContext = createContext(false)
 
 export function BareSections({ children }: { children: React.ReactNode }) {
@@ -61,35 +56,35 @@ export function BareSections({ children }: { children: React.ReactNode }) {
 }
 
 /** MOAVI: one header height for every card of the page, with or without controls. */
-export const SECTION_HEADER_HEIGHT = 42
+export const SECTION_HEADER_HEIGHT = 50
 
 export const sectionHeaderSx = {
-  height: SECTION_HEADER_HEIGHT,
-  px: 1.5,
+  minHeight: SECTION_HEADER_HEIGHT,
+  px: '18px',
+  py: '6px',
+  flexWrap: 'wrap',
   display: 'flex',
   alignItems: 'center',
-  gap: 1,
+  gap: '8px',
   borderBottom: 1,
   borderColor: 'divider',
-  bgcolor: (theme: Theme) => (theme.palette.mode === 'light' ? '#f8fafc' : alpha('#fff', 0.03)),
-  overflow: 'hidden',
-  whiteSpace: 'nowrap',
   flexShrink: 0,
 } as const
 
 /**
- * MOAVI card: a fixed-height header strip (icon, title, a short note, controls on the
+ * MOAVI card: a common header strip (icon, title, a short note, controls on the
  * right) over the body. With `onToggle`, the header folds the body away: `open` says
  * whether it shows.
  */
-export function SectionCard({ id, icon, title, subtitle, action, children, flush = false, fill = false, open = true, onToggle }: {
+export function SectionCard({ id, icon, title, subtitle, action, children, footer, flush = false, fill = false, open = true, onToggle }: {
   /** Anchor the "To handle" list scrolls to. */
   id?: string
   /** The body takes the card's whole height (a card beside a taller one). */
   fill?: boolean
   icon: string
   title: string
-  subtitle?: string
+  subtitle?: React.ReactNode
+  footer?: React.ReactNode
   action?: React.ReactNode
   children: React.ReactNode
   /** Body edge to edge (a table). */
@@ -101,20 +96,21 @@ export function SectionCard({ id, icon, title, subtitle, action, children, flush
   const bare = useContext(BareSectionContext)
   const foldable = Boolean(onToggle)
 
-  if (bare) return <Box id={id} sx={{ scrollMarginTop: 88, p: flush ? 0 : 2 }}>{children}</Box>
+  if (bare) return <>{children}</>
 
   return (
-    <Card id={id} variant="outlined" sx={{ height: '100%', scrollMarginTop: 88, display: 'flex', flexDirection: 'column', borderRadius: 1.5 }}>
+    <Card id={id} variant="outlined" sx={{ minWidth: 0, scrollMarginTop: 88, display: 'flex', flexDirection: 'column', borderRadius: 1.5 }}>
       <Box onClick={onToggle} sx={{ ...sectionHeaderSx, ...(!open && { borderBottom: 0 }), ...(foldable && { cursor: 'pointer', userSelect: 'none' }) }}>
-        <i className={icon} aria-hidden style={{ fontSize: 17, color: COLORS.primary }} />
-        <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, flexShrink: 0 }}>{title}</Typography>
-        {subtitle && <Typography variant="caption" color="text.secondary" noWrap sx={{ minWidth: 0 }}>{subtitle}</Typography>}
+        <i className={icon} aria-hidden style={{ fontSize: 17, color: icon === 'ri-leaf-line' ? '#10b981' : 'var(--mui-palette-primary-main)' }} />
+        <Typography component="h3" sx={{ fontSize: 16, fontWeight: 700 }}>{title}</Typography>
+        {subtitle && <Typography variant="caption" component="div" color="text.secondary" sx={{ minWidth: 0, fontSize: 12 }}>{subtitle}</Typography>}
         <Box sx={{ flex: 1 }} />
-        {action && <Box onClick={e => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>{action}</Box>}
+        {action && <Box onClick={e => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minWidth: 0 }}>{action}</Box>}
         {foldable && (
           <IconButton
             size="small"
             aria-expanded={open}
+            aria-description={title}
             aria-label={open ? t('resources.cockpit.collapse') : t('resources.cockpit.expand')}
             onClick={e => { e.stopPropagation(); onToggle?.() }}
           >
@@ -122,9 +118,12 @@ export function SectionCard({ id, icon, title, subtitle, action, children, flush
           </IconButton>
         )}
       </Box>
-      <Box sx={{ p: flush ? 0 : 2, ...(fill && { flex: 1, display: 'flex', flexDirection: 'column' }) }}>
-        {foldable ? <Collapse in={open} unmountOnExit>{children}</Collapse> : children}
-      </Box>
+      {open && (
+        <Box sx={{ p: flush ? 0 : '16px', ...(fill && { flex: 1, display: 'flex', flexDirection: 'column' }) }}>
+          {children}
+        </Box>
+      )}
+      {footer}
     </Card>
   )
 }
@@ -141,6 +140,7 @@ export function focusRowSx(active: boolean) {
           '100%': { backgroundColor: 'transparent' },
         },
         animation: 'cockpitFocus 2.4s ease-out',
+        '@media (prefers-reduced-motion: reduce)': { animationTimingFunction: 'steps(1, end)' },
       }
     : {}
 }
@@ -156,7 +156,7 @@ export function PagedTable<T>({ items, children, focusIndex, focusNonce }: {
   focusNonce?: number
 }) {
   const t = useTranslations()
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useState(() => Math.floor(Math.max(0, focusIndex ?? 0) / PAGE_SIZES[0]))
   const [perPage, setPerPage] = useState(PAGE_SIZES[0])
   const { rows, page: current } = pageOf(items, page, perPage)
 

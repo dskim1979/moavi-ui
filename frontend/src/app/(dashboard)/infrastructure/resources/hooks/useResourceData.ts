@@ -19,6 +19,8 @@ import { DEFAULT_HISTORY_WINDOW_DAYS, sliceTrendsToWindow } from '../algorithms/
 // The overview carries up to a year of daily trends; each caller picks how much of
 // it feeds the forecast, from the same cached response (no extra Proxmox call).
 // Stable empty list, so memoised consumers do not recompute on every render.
+export type StoppedVm = { id: string; name: string; node: string; connName?: string; vcpu: number; ramBytes: number }
+
 const EMPTY: never[] = []
 
 export function useResourceData(connectionId?: string, historyDays: number = DEFAULT_HISTORY_WINDOW_DAYS) {
@@ -84,6 +86,7 @@ export function useResourceData(connectionId?: string, historyDays: number = DEF
     clusters,
     nodes,
     stoppedAllocation,
+    largestStopped: (json?.data?.largestStopped ?? EMPTY) as StoppedVm[],
     loadData,
   }
 }

@@ -37,9 +37,9 @@ export default function HealthTrendCard({ history }: { history: HealthScoreHisto
       {points.length < 2 ? (
         <EmptyState icon="ri-time-line" text={t('resources.cockpit.healthTrendEmpty')} />
       ) : (
-        <Box sx={{ mx: -1 }}>
+        <Box>
           <ChartContainer height={150}>
-            <AreaChart data={points} margin={{ top: 4, right: 8, left: -24, bottom: 0 }}>
+            <AreaChart data={points} margin={{ top: 12, right: 18, left: 0, bottom: 4 }}>
               <defs>
                 <linearGradient id="healthTrendFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={COLORS.primary} stopOpacity={0.35} />
@@ -47,7 +47,7 @@ export default function HealthTrendCard({ history }: { history: HealthScoreHisto
                 </linearGradient>
               </defs>
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: theme.palette.text.secondary }} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis domain={[(min: number) => Math.max(0, Math.floor((min - 5) / 10) * 10), 100]} allowDecimals={false} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} tickLine={false} axisLine={false} />
+              <YAxis width={36} domain={[(min: number) => Math.max(0, Math.floor((min - 5) / 10) * 10), 100]} allowDecimals={false} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} tickLine={false} axisLine={false} />
               <RTooltip
                 cursor={{ stroke: theme.palette.divider }}
                 contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8, fontSize: 12 }}
