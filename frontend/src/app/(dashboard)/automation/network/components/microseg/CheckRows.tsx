@@ -1,5 +1,7 @@
 'use client'
 
+import { netRow } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useState } from 'react'
 import { Box, Button, Chip, CircularProgress, Collapse, IconButton, Tooltip, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
@@ -43,13 +45,13 @@ function CheckLine({ row, guests, onOpenDrifts }: RowProps) {
 
   return (
     <Box role='listitem' aria-label={`${label}: ${statusText}`} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 44, minWidth: 0 }}>
+      <Box sx={{ ...netRow, minHeight: 44, py: 0.5 }}>
         <IconButton size='small' aria-expanded={open} aria-label={open ? tp('hideDetails') : tp('showDetails')} onClick={() => setOpen(v => !v)}>
           <i className={open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />
         </IconButton>
         <StatusGlyph status={row.status} />
-        <TruncatedText text={label} fontWeight={600} sx={{ flex: '0 0 auto', width: 200 }} />
-        <TruncatedText text={figure} color='text.secondary' sx={{ flex: '1 1 0', minWidth: 0 }} />
+        <TruncatedText text={label} fontWeight={600} sx={{ flex: '0 1 170px', minWidth: 0 }} />
+        <TruncatedText text={figure} color='text.secondary' sx={{ flex: '1 1 140px', minWidth: 0 }} />
         {row.id === 'drifts' && row.status === 'warn' && (
           <Button size='small' variant='outlined' onClick={onOpenDrifts} sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{t('rows.drifts.open')}</Button>
         )}
@@ -92,9 +94,9 @@ export function CheckLog({ steps, guests }: { steps: LoggedStep[]; guests: Polic
           const full = [step.kind, target, step.summary, step.error].filter(Boolean).join(' · ')
           return (
             <Tooltip key={step.index} title={full}>
-              <Box role='listitem' sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 32, minWidth: 0, borderBottom: 1, borderColor: 'divider' }}>
+              <Box role='listitem' sx={{ ...netRow, minHeight: 36, borderBottom: 1, borderColor: 'divider' }}>
                 <Chip size='small' variant='outlined' color={OUTCOME_COLOR[step.outcome]} label={t(`outcome.${step.outcome}`)} sx={{ flexShrink: 0 }} />
-                <Typography noWrap variant='body2' fontWeight={600} sx={{ flex: '0 0 auto', width: 150 }}>{step.kind}</Typography>
+                <Typography noWrap variant='body2' fontWeight={600} sx={{ flex: '0 1 125px', minWidth: 0 }}>{step.kind}</Typography>
                 <Typography noWrap variant='body2' color='text.secondary' sx={{ flex: '1 1 0', minWidth: 0 }}>{target}</Typography>
                 {step.error && <Typography noWrap variant='body2' color='error' sx={{ flex: '1 1 0', minWidth: 0 }}>{step.error}</Typography>}
               </Box>

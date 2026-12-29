@@ -1,7 +1,9 @@
 'use client'
 
+import { NetPanel, NetMetrics, NetSelect, netSplit, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Typography } from '@mui/material'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { MicrosegApiError, microsegErrorKeyOf } from '@/lib/microseg/api'
@@ -109,13 +111,33 @@ function Outcome({ check, connectionId, onOpenDrifts }: { check: MicrosegCheck; 
   const { guests } = useZoneGuests(connectionId)
   const run = check.run as MicrosegRun
   const failed = run.status === 'failed'
+  const tr = useNetText()
+  const [status, setStatus] = useState('')
+  const rows = checkRows(run, check.companions)
+  const visible = rows.filter(row => !status || row.status === status)
+  const log = check.companions.log
+  const steps = stepLog(run)
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
       <OneLine text={t('doneSummary', { seconds: seconds(run.duration_ms), calls: run.api_calls })} />
       {failed && <DialogErrorLine message={run.error ? t('failed', { error: run.error }) : t('failedNoError')} />}
-      <CheckRowList rows={checkRows(run, check.companions)} guests={guests} onOpenDrifts={onOpenDrifts} />
-      <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{t('log')}</Typography>
-      <CheckLog steps={stepLog(run)} guests={guests} />
+      <NetMetrics items={[
+        { label: tr('점검한 VM', 'Guests checked'), value: run.result?.guests ?? '—', icon: 'computer-line' },
+        { label: tr('설정 불일치', 'Detected drifts'), value: run.result?.drifts ?? '—', color: 'warning.main', icon: 'alert-line' },
+        { label: tr('수집한 기록', 'Log events'), value: log?.result?.events ?? '—', icon: 'file-list-line' },
+        { label: tr('실행 단계', 'Logged steps'), value: steps.length, icon: 'list-check' },
+        { label: tr('점검 시작', 'Check started'), value: new Date(run.started_at).toLocaleTimeString(), icon: 'time-line' },
+      ]} />
+      <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0, 3fr) minmax(0, 2fr)' } }}>
+        <NetPanel title={tr('최근 점검', 'Latest check')} icon="shield-check-line" action={<NetSelect label={tr('결과', 'Result')} value={status} onChange={setStatus}
+          options={[[ '',tr('모든 결과','All results') ], ...Array.from(new Set(rows.map(r => r.status)), (key): [string, string] => [key,t('status.' + key)])]} />}>
+          <Box sx={{ px: 1.5 }}><CheckRowList rows={visible} guests={guests} onOpenDrifts={onOpenDrifts} /></Box>
+          {!visible.length && <Box sx={{ p: 2 }}>{tr('조건에 맞는 항목이 없습니다.', 'No matching results.')}</Box>}
+        </NetPanel>
+        <NetPanel title={t('log')} icon="file-list-line">
+          <Box sx={{ p: 1.5 }}><CheckLog steps={steps} guests={guests} /></Box>
+        </NetPanel>
+      </Box>
     </Box>
   )
 }
@@ -181,14 +203,23 @@ function GroupBody({ group, connectionId, clusterName, onOpenDrifts }: { group: 
   const guestIds = group.clusters.length > 0 ? group.clusters.map(c => c.connection_id) : [connectionId]
   const { guests } = useGroupGuests(guestIds)
   const ended = group.clusters.filter(c => c.phase === 'failed' || group.polled.find(p => p.connection_id === c.connection_id)?.ended)
+  const tr = useNetText()
+  const [cluster, setCluster] = useState('')
   const checked = group.polled.filter(p => p.run?.status === 'done').length
   const summary = group.done ? t('group.done', { done: checked, total: group.clusters.length }) : t('group.running', { count: group.clusters.length })
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+      <NetMetrics items={[
+        { label: tr('연결 클러스터', 'Clusters'), value: group.clusters.length, icon: 'server-line' },
+        { label: tr('점검 종료', 'Finished'), value: ended.length, total: group.clusters.length },
+        { label: tr('점검 성공', 'Successful checks'), value: checked, total: group.clusters.length, color: 'success.main' },
+        { label: tr('실패', 'Failed checks'), value: ended.filter(c => c.phase === 'failed' || group.polled.some(p => p.connection_id === c.connection_id && p.run?.status === 'failed')).length, color: 'error.main' },
+      ]} />
+      <NetSelect label={tr('클러스터', 'Cluster')} value={cluster} onChange={setCluster} options={[[ '',tr('모든 클러스터', 'All clusters') ], ...group.clusters.map((c): [string,string] => [c.connection_id,shownClusterName(c.connection_id,connectionId,clusterName,tAll('microsegPilot.plan.cluster.other'))])]} />
       <OneLine text={summary} />
       {!group.done && <LinearProgress aria-label={summary} variant='determinate' value={Math.round((ended.length / Math.max(1, group.clusters.length)) * 100)} />}
       <Box role='list' aria-label={t('group.clusters')}>
-        {group.clusters.map(c => {
+        {group.clusters.filter(c => !cluster || cluster === c.connection_id).map(c => {
           const p = group.polled.find(r => r.connection_id === c.connection_id)
           const { status, text } = lineOf(c, p)
           const run = p?.run
@@ -239,7 +270,7 @@ export default function CheckDialog({ check, group, connectionId, clusterName, o
   const ended = group ? group.started && !group.active : !check.active && check.phase.kind !== 'idle'
 
   return (
-    <Dialog open onClose={onClose} maxWidth='md' fullWidth aria-labelledby='microseg-check-title'>
+    <Dialog sx={netDialog} open onClose={onClose} maxWidth='lg' fullWidth aria-labelledby='microseg-check-title'>
       <DialogTitle id='microseg-check-title' sx={ONE_LINE_SX}>{t('title')}</DialogTitle>
       <DialogContent>
         {/* MUI sets no top padding under a title: the first line keeps 8 px from it. */}
