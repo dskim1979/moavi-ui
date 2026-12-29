@@ -1327,32 +1327,107 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const ko = useLocale() !== 'en'
-  useEffect(() => { setConfirm(''); setBusy(false) }, [group])
+  useEffect(() => {
+    setConfirm('')
+    setBusy(false)
+  }, [group])
   if (!group) return null
-  const vms = group.members.filter(m => canReprotect(m.replica))
+  const vms = group.members.filter((m) => canReprotect(m.replica))
   return (
-    <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{ko ? `VMware 기준으로 다시 보호 — ${group.name}` : `Protect again from VMware — ${group.name}`}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
-        <Alert severity='error'>{ko
-          ? '아래 Proxmox VM을 종료하고 디스크와 함께 삭제합니다. 장애 전환 뒤 DR에서 바뀐 데이터는 모두 사라집니다. VMware 원본에서 첫 복제가 완료될 때까지 보호되지 않습니다.'
-          : 'The VMs started at DR (Proxmox) are stopped and removed with their disks. All data changed at DR since the failover is lost. The VMware VMs are then copied again from the start (not protected until the first copy ends).'}</Alert>
-        <Typography variant='body2' color='text.secondary'>{ko
-          ? '필요한 변경 데이터는 실행 전에 따로 옮겨 두세요. VMware 연결과 원본 VM의 존재 여부를 먼저 확인하며, 확인에 실패하면 삭제하지 않습니다.'
-          : 'The VMware VMs are checked first. If VMware is not reached or a VM is missing, nothing is removed. If you need the data changed at DR, move it before this.'}</Typography>
-        <Box data-testid='dr-reprotect-vms'>
-          {vms.map(m => (
-            <Typography key={m.jobId} variant='body2'>• {m.replica?.name ?? m.jobId}{m.replica?.targetVmid ? ` — ${ko ? 'DR VM' : 'DR VM'} ${m.replica.targetVmid} ${ko ? '삭제 대상' : 'to be deleted'}` : ''}</Typography>
-          ))}
-        </Box>
-        <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} inputProps={{ 'data-testid': 'dr-reprotect-confirm' }} />
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
+      <RecoveryTitle
+        icon='shield-line'
+        title={ko ? '다시 보호 · ' + group.name : 'Protect again · ' + group.name}
+        subtitle={ko ? 'VMware 원본에서 처음부터 다시 복제합니다.' : 'Start a full copy from VMware.'}
+        onClose={onClose}
+        risk
+      />
+      <DialogContent
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}
+      >
+        <Alert severity='error'>
+          {ko
+            ? '아래 Proxmox VM을 종료하고 디스크와 함께 삭제합니다. 장애 전환 뒤 DR에서 바뀐 데이터는 모두 사라집니다. VMware 원본에서 첫 복제가 완료될 때까지 보호되지 않습니다.'
+            : 'The VMs started at DR (Proxmox) are stopped and removed with their disks. All data changed at DR since the failover is lost. The VMware VMs are then copied again from the start (not protected until the first copy ends).'}
+        </Alert>
+        <NetPanel title={(ko ? '삭제 대상 ' : 'Deletion targets ') + vms.length} icon='server-line'>
+          <Table size='small' data-testid='dr-reprotect-vms'>
+            <TableHead>
+              <TableRow>
+                {(ko ? ['VM', '대상 노드', '삭제할 VM 번호', '다시 복제할 원본'] : ['VM', 'Target node', 'VM ID to delete', 'Source']).map(
+                  (h) => (
+                    <TableCell key={h}>{h}</TableCell>
+                  )
+                )}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {vms.map((m) => (
+                <TableRow key={m.jobId}>
+                  <TableCell>{m.replica?.name ?? m.jobId}</TableCell>
+                  <TableCell>{m.replica?.targetNode}</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: 'error.main' }}>{m.replica?.targetVmid ?? '—'}</TableCell>
+                  <TableCell>VMware · {m.replica?.name}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </NetPanel>
+        <NetPanel title={ko ? '다시 보호하는 순서' : 'Reprotection steps'} icon='list-ordered'>
+          <Stage
+            index={0}
+            title={ko ? 'VMware 연결과 원본 VM 확인' : 'Check VMware and the original VM'}
+            hint={ko ? '확인에 실패하면 삭제하지 않습니다.' : 'Nothing is deleted if this check fails.'}
+          />
+          <Stage
+            index={1}
+            title={ko ? 'Proxmox VM과 디스크 삭제' : 'Remove the Proxmox VM and disks'}
+            hint={ko ? '필요한 변경 데이터는 실행 전에 따로 옮겨 두세요.' : 'Save any changes you need before proceeding.'}
+          />
+          <Stage
+            index={2}
+            title={ko ? '원본에서 전체 복제 시작' : 'Start full replication from the source'}
+            hint={ko ? '첫 복제 완료 전까지 보호되지 않습니다.' : 'Protection resumes after the first copy.'}
+          />
+        </NetPanel>
+        <TextField
+          sx={verifyStyle}
+          autoComplete='off'
+          size='small'
+          label={L.fConfirm(group.name)}
+          helperText={group.name}
+          FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          inputProps={{ 'data-testid': 'dr-reprotect-confirm' }}
+        />
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button color='error' variant='contained' disabled={busy || confirm !== group.name || !vms.length} data-testid='dr-reprotect-run' onClick={async () => {
-          setBusy(true)
-          try { await post({ action: 'reprotect', groupId: group.id, confirm }); toast.success(ko ? '다시 보호를 시작했습니다 — DR VM 을 지운 뒤 처음부터 복제합니다' : 'Protecting again — the DR VMs are removed, then copied from the start'); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)); setBusy(false) }
-        }}>{ko ? `${vms.length}대 다시 보호` : `Protect ${vms.length} again`}</Button>
+        <Button
+          color='error'
+          variant='contained'
+          disabled={busy || confirm !== group.name || !vms.length}
+          data-testid='dr-reprotect-run'
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await post({ action: 'reprotect', groupId: group.id, confirm })
+              toast.success(
+                ko
+                  ? '다시 보호를 시작했습니다 — DR VM 을 지운 뒤 처음부터 복제합니다'
+                  : 'Protecting again — the DR VMs are removed, then copied from the start'
+              )
+              onDone()
+              onClose()
+            } catch (e: any) {
+              toast.error(String(e?.message || e))
+              setBusy(false)
+            }
+          }}
+        >
+          {ko ? `${vms.length}대 다시 보호` : `Protect ${vms.length} again`}
+        </Button>
       </DialogActions>
     </Dialog>
   )
