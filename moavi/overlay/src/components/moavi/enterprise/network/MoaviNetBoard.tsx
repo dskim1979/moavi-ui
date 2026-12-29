@@ -130,8 +130,8 @@ function Donut({ slices, colorOf, labelOf, totalLabel }: { slices: BoardSlice[];
   const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
   return (
     // 칸 높이(옆 순위 표와 같음)에 맞춰 도넛을 키움 — 아래 빈자리 없이
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 46%) 1fr', gap: 2, alignItems: 'center', flex: 1, minHeight: 200, px: 2, py: 1.5 }}>
-      <Box component='svg' viewBox='0 0 120 120' role='img' aria-hidden sx={{ width: '100%', height: '100%', maxHeight: 260, display: 'block' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 46%) 1fr', gap: 2, alignItems: 'center', flex: 1, minHeight: 0, px: 2, py: 1.25 }}>
+      <Box component='svg' viewBox='0 0 120 120' role='img' aria-hidden sx={{ width: '100%', height: '100%', maxHeight: 220, display: 'block' }}>
         {slices.map((s, i) => {
           const len = (s.value / total) * c
           const el = <circle key={s.key} cx={60} cy={60} r={r} fill='none' stroke={colorOf(s, i)} strokeWidth={18} strokeDasharray={`${len} ${c}`} strokeDashoffset={-acc} transform='rotate(-90 60 60)' />
@@ -196,7 +196,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   }
 
   const tableSx = { width: '100%', borderCollapse: 'collapse', fontSize: 12.5,
-    '& th': { textAlign: 'left', color: 'text.secondary', fontWeight: 600, bgcolor: headBg, px: 1, py: 0.75, borderBottom: 1, borderColor: line, whiteSpace: 'nowrap' },
+    '& thead tr': { height: 32 }, '& th': { textAlign: 'left', color: 'text.secondary', fontWeight: 600, bgcolor: headBg, px: 1, py: 0.75, borderBottom: 1, borderColor: line, whiteSpace: 'nowrap' },
     '& td': { px: 1, py: 0.75, borderBottom: 1, borderColor: 'divider', verticalAlign: 'middle', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
     '& tbody tr': { cursor: 'pointer' }, '& tbody tr:hover td': { bgcolor: alpha(blue, 0.04) }, '& .num': { textAlign: 'right' } } as const
   const meter = (v: number, max: number) => (
@@ -256,11 +256,11 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       {/* 2단: 막힌 통신 추이(넓게) · 영역별 통신 */}
       <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
         {p.timeline && (
-          <Panel title={L.trend} testid='board-time' sx={{ height: { lg: 300 } }}>
+          <Panel title={L.trend} testid='board-time' sx={{ height: { lg: 380 } }}>
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', p: 1 }}>{p.timeline}</Box>
           </Panel>
         )}
-        <Panel title={L.zoneBars} testid='board-zones' sx={{ height: { lg: 300 }, gridColumn: p.timeline ? undefined : { lg: '1 / -1' } }}
+        <Panel title={L.zoneBars} testid='board-zones' sx={{ height: { lg: 380 }, gridColumn: p.timeline ? undefined : { lg: '1 / -1' } }}
           sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{L.allowFlows}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{L.blockedKinds}</>}>
           {p.loading ? skeleton : b.zoneBars.length === 0 ? empty(L.noZones) : (
             <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
@@ -282,10 +282,10 @@ export default function MoaviNetBoard(p: NetBoardProps) {
 
       {/* 3단: 막힌 통신 순위 표 · 분포 도넛 */}
       <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
-        <Panel title={L.rank} testid='board-rank' sub={L.rankSub}
+        <Panel title={L.rank} testid='board-rank' sub={L.rankSub} sx={{ height: { lg: 300 } }}
           action={<Seg<'pair' | 'svc'> testid='board-rank-by' value={rankBy} onChange={setRankBy} items={[['pair', L.byPair], ['svc', L.bySvc]]} />}>
           {p.loading ? skeleton : rankBy === 'pair' ? (b.pairs.length === 0 ? empty(L.none) : (
-            <Box component='table' data-testid='board-rank-pairs' sx={tableSx}>
+            <Box component='table' data-testid='board-rank-pairs' sx={{ ...tableSx, height: '100%' }}>
               <thead><tr><th>{L.colNo}</th><th>{L.colPair}</th><th>{L.colSvc}</th><th style={{ width: '30%' }}>{L.colHits}</th><th className='num'>{L.colTimes}</th><th aria-label='actions' /></tr></thead>
               <tbody>
                 {b.pairs.map((r, i) => (
@@ -301,7 +301,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               </tbody>
             </Box>
           )) : (b.services.length === 0 ? empty(L.none) : (
-            <Box component='table' data-testid='board-rank-services' sx={tableSx}>
+            <Box component='table' data-testid='board-rank-services' sx={{ ...tableSx, height: '100%' }}>
               <thead><tr><th>{L.colNo}</th><th>{L.bySvc}</th><th style={{ width: '45%' }}>{L.colHits}</th><th className='num'>{L.colTimes}</th></tr></thead>
               <tbody>
                 {b.services.map((r, i) => (
@@ -313,7 +313,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             </Box>
           ))}
         </Panel>
-        <Panel title={L.dist} testid='board-dist'
+        <Panel title={L.dist} testid='board-dist' sx={{ height: { lg: 300 } }}
           action={<Seg<'zone' | 'cat'> testid='board-dist-by' value={distBy} onChange={setDistBy} items={[['zone', L.byZone], ['cat', L.byCat]]} />}>
           {p.loading ? skeleton : b.byZone.length === 0 ? empty(L.none) : distBy === 'zone'
             ? <Donut slices={b.byZone} colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]} labelOf={s => s.label || L.other} totalLabel={L.sum} />
@@ -340,7 +340,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
           {tab === 'live' && (p.loading ? skeleton : b.events.length === 0 ? empty(L.liveNone) : (
             <Box component='table' data-testid='board-live' sx={tableSx}>
-              <thead><tr><th>{L.colTime}</th><th>{L.colFrom}</th><th /><th>{L.colTo}</th><th>{L.colSvc}</th><th className='num'>{L.colTimes}</th><th>{L.colState}</th><th aria-label='actions' /></tr></thead>
+              <thead><tr><th style={{ width: 90 }}>{L.colTime}</th><th style={{ width: '18%' }}>{L.colFrom}</th><th style={{ width: 16 }} /><th style={{ width: '18%' }}>{L.colTo}</th><th>{L.colSvc}</th><th className='num'>{L.colTimes}</th><th>{L.colState}</th><th aria-label='actions' /></tr></thead>
               <tbody>
                 {b.events.map(e => (
                   <tr key={e.id} data-testid='board-event' onClick={() => p.onOpenObservation({ zoneId: e.dstZone || undefined })}>
