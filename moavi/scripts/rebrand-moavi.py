@@ -384,7 +384,7 @@ patch(FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx",
 ]])
 
 # 네트워크 보안 — 통신량 표·상세와 검색 결과 안내
-patch(FE / "src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [(re.escape(old), new, new) for old, new in [
+network_before_panels(FE / "src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [(re.escape(old), new, new) for old, new in [
     ('topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch)).map((talker)', 'visibleTalkers.map((talker)'),
     ('(lensRows ?? topPairs)\n                          .filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))\n                          .map((pair, idx)', 'visiblePairs.map((pair, idx)'),
     ('  const talkerMax =', '  const visibleTalkers = topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch))\n  const visiblePairs = (lensRows ?? topPairs).filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))\n  const talkerMax ='),
