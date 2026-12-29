@@ -52,7 +52,7 @@ export default function AllocationCard({ data, recoverable, loading }: {
       {loading ? <Skeleton variant="rectangular" height={260} /> : !data || !recoverable ? (
         <Typography variant="body2" color="text.secondary">{t('resources.overprovisioningDataNotAvailable')}</Typography>
       ) : (
-        <Stack spacing={1.75}>
+        <Stack spacing={1.75} sx={{ flex: 1, minHeight: 0 }}>
           <Split title={t('resources.rightsizing.memory')} physical={t('resources.rightsizing.physicalGb', { gb: n(data.ram.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(recoverable.ramRatio) })} usedPct={recoverable.ramUsedPct} color={COLORS.ram} />
           <Split title="CPU" physical={t('resources.rightsizing.physicalCores', { cores: n(data.cpu.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(data.cpu.ratio) })} usedPct={recoverable.cpuUsedPct} color={COLORS.cpu} />
           <Stack direction="row" spacing={1.5} sx={{ color: 'text.secondary' }}>
@@ -68,7 +68,7 @@ export default function AllocationCard({ data, recoverable, loading }: {
             </Box>
           )}
           {nodes.length > 0 && (
-            <Box sx={{ maxHeight: 220, overflowY: 'auto' }}>
+            <Box sx={{ flex: '1 1 0', minHeight: 160, overflowY: 'auto' }}>{/* MOAVI: 옆 표 높이만큼 채움 */}
               <Table size="small" stickyHeader>
                 <TableHead>
                   <TableRow>

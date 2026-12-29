@@ -18,19 +18,24 @@ export type Recoverable = {
   cpuUsedPct: number
 }
 
-/** What resizing every running guest to its use plus a margin would free. */
+/**
+ * What resizing every running guest to its use plus a margin would free: the sum of
+ * the per-VM savings, so it always matches the list. An older server without that
+ * sum gives the sum of the listed guests.
+ */
 export function computeRecoverable(data: OverprovisioningData | null): Recoverable | null {
   if (!data) return null
   const { cpu, ram } = data
-  const ramGB = Math.max(0, Math.round(ram.allocated - Math.ceil(ram.used * RAM_MARGIN)))
-  const vcpu = Math.max(0, cpu.allocated - Math.ceil(cpu.used * CPU_MARGIN))
+  const listed = data.topOverprovisioned
+  const ramGB = Math.round(data.recoverable?.ramGB ?? listed.reduce((s, vm) => s + vm.potentialSavings.ramGB, 0))
+  const vcpu = data.recoverable?.cpu ?? listed.reduce((s, vm) => s + vm.potentialSavings.cpu, 0)
   const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / whole) * 100) : 0)
 
   return {
     ramGB,
     vcpu,
     ramRatio: ram.physical > 0 ? ram.allocated / ram.physical : 0,
-    ramRatioAfter: ram.physical > 0 ? (ram.allocated - ramGB) / ram.physical : 0,
+    ramRatioAfter: ram.physical > 0 ? Math.max(0, ram.allocated - ramGB) / ram.physical : 0,
     ramUsedPct: share(ram.used, ram.allocated),
     cpuUsedPct: share(cpu.used, cpu.allocated),
   }

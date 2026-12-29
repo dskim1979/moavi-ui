@@ -122,6 +122,8 @@ export type OverprovisioningData = {
     recommendedRamGB: number
     potentialSavings: { cpu: number; ramGB: number }
   }[]
+  /** MOAVI: sum of the per-VM savings over every running VM (older servers: absent). */
+  recoverable?: { ramGB: number; cpu: number; vms: number }
 }
 
 export type ResourceThresholds = {

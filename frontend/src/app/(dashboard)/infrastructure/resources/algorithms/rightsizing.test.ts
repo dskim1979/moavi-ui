@@ -16,21 +16,28 @@ const data: OverprovisioningData = {
 }
 
 describe('computeRecoverable', () => {
-  it('frees what the guests do not use beyond the margin', () => {
-    const r = computeRecoverable(data)!
+  it('adds up the per-VM savings the server sums over every running VM', () => {
+    const r = computeRecoverable({ ...data, recoverable: { ramGB: 702.4, cpu: 148, vms: 31 } })!
 
-    expect(r.ramGB).toBe(1184 - Math.ceil(402 * 1.2))
-    expect(r.vcpu).toBe(412 - Math.ceil(202 * 1.3))
+    expect(r.ramGB).toBe(702)
+    expect(r.vcpu).toBe(148)
     expect(r.ramRatio).toBeCloseTo(1.156, 2)
-    expect(r.ramRatioAfter).toBeCloseTo(Math.ceil(402 * 1.2) / 1024, 3)
+    expect(r.ramRatioAfter).toBeCloseTo((1184 - 702) / 1024, 3)
     expect(r.ramUsedPct).toBeCloseTo(33.95, 1)
   })
 
-  it('never goes below zero and survives an empty estate', () => {
-    const tight = { ...data, cpu: { ...data.cpu, allocated: 10, used: 10, physical: 0 }, ram: { ...data.ram, allocated: 10, used: 10, physical: 0 } }
-    const r = computeRecoverable(tight)!
+  it('does not hide idle VMs behind busy ones: the estate-wide use is high, the listed VMs still free memory', () => {
+    // 153 case: 484 GB allocated, 410 GB used (410 × 1.2 > 484), yet VMs that can shrink.
+    const busy = { ...data, ram: { ...data.ram, allocated: 484, used: 410 } }
 
-    expect(r).toMatchObject({ ramGB: 0, vcpu: 0, ramRatio: 0, ramRatioAfter: 0 })
+    expect(computeRecoverable(busy)!.ramGB).toBe(24)
+    expect(computeRecoverable(busy)!.vcpu).toBe(18)
+  })
+
+  it('survives an empty estate', () => {
+    const empty = { ...data, topOverprovisioned: [], cpu: { ...data.cpu, physical: 0 }, ram: { ...data.ram, physical: 0 } }
+
+    expect(computeRecoverable(empty)).toMatchObject({ ramGB: 0, vcpu: 0, ramRatio: 0, ramRatioAfter: 0 })
     expect(computeRecoverable(null)).toBeNull()
   })
 })
