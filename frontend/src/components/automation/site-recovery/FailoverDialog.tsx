@@ -1,6 +1,6 @@
 'use client'
 
-import { RouteStrip, sheet } from './RecoveryLayout'
+import { RouteStrip, sheet, split } from './RecoveryLayout'
 import { netCard, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 import { useState, useEffect } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -233,7 +233,12 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                 : tr('최종 전환 시 대상 VM이 중지되고 서비스가 잠시 중단됩니다. 시작 후에는 취소할 수 없습니다.', 'Final cutover stops the recovery VMs and briefly interrupts service. It cannot be cancelled once started.')}
             </Alert>}
           </>}
-          {type !== 'failover' && <Alert severity={config.severity}>{config.description}</Alert>}
+          {type === 'test' && <RouteStrip from={sourceClusterName} to={drClusterName}
+            label={tr('테스트 VM 시작','Boot test VMs')}
+            hint={(execution ? execution.network_isolated !== false : networkIsolated)
+              ? tr('격리망 · 원본 유지','Isolated · originals stay online')
+              : tr('네트워크 연결 · 원본 유지','Connected · originals stay online')} />}
+          {type !== 'failover' && !execution && <Alert severity={config.severity}>{config.description}</Alert>}
           {steps.length > 1 && type === 'test' && <StepBar steps={steps} accent={accent} />}
 
           {restorePointsError && !execution && type !== 'failback' && (
@@ -403,8 +408,8 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
               (on by default) and the post-boot screenshot delay. */}
           {type === 'test' && !execution && <SectionHead n={stepNo(L.options)} title={L.options} accent={accent} />}
           {type === 'test' && !execution && (
-            <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
-              <Stack spacing={1.5}>
+            <Box sx={{ ...netCard, p: 2 }}>
+              <Box sx={split}>
                 <Box>
                   <FormControlLabel
                     sx={{ ml: 0 }}
@@ -433,9 +438,6 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                     {t('siteRecovery.failover.networkIsolationHelp')}
                   </Typography>
                 </Box>
-                {!networkIsolated && (
-                  <Alert severity='warning'>{t('siteRecovery.failover.networkConnectedWarning')}</Alert>
-                )}
                 <TextField
                   size='small'
                   type='number'
@@ -451,9 +453,14 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                     : t('siteRecovery.failover.screenshotDelayHelp', { seconds: DEFAULT_SCREENSHOT_DELAY_SECONDS })}
                   InputProps={{ endAdornment: <Typography variant='caption' sx={{ color: 'text.secondary' }}>s</Typography> }}
                   inputProps={{ min: MIN_SCREENSHOT_DELAY_SECONDS, max: MAX_SCREENSHOT_DELAY_SECONDS, step: 5 }}
-                  sx={{ maxWidth: 280 }}
+                  sx={{ width: '100%' }}
                 />
-              </Stack>
+              </Box>
+              <Alert sx={{ mt: 1 }} severity={networkIsolated ? 'warning' : 'error'}>
+                {networkIsolated
+                  ? tr('원본은 계속 실행됩니다. 격리를 해제하면 운영망에서 주소 충돌이 발생할 수 있습니다.', 'The original VMs stay online. Disabling isolation may cause address conflicts in production.')
+                  : t('siteRecovery.failover.networkConnectedWarning')}
+              </Alert>
             </Box>
           )}
           {type === 'test' && execution && (
