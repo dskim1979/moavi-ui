@@ -1,7 +1,9 @@
 'use client'
 
 import { paletteAlpha } from './paletteAlpha'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'
+import { useDashboardClock } from '@/components/moavi/enterprise/DashboardParts'
 import { alpha, Box, Chip, FormControl, Link, MenuItem, Select, Skeleton, Tab, Tabs, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -136,8 +138,13 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const t = useTranslations('networkPage.dashboard')
   const [hover, setHover] = useState<number | null>(null)
   const { buckets, max } = timeline
-  const left = unit === 'bytes' ? LEFT_BYTES : LEFT
-  const box = { left, width: Math.max(40, width - left - RIGHT), top: TOP, height: height - TOP - BOTTOM }
+  const overview = useContext(OverviewTitle)
+  const boardClock = useDashboardClock()
+  const first = buckets[0]?.start
+  const last = buckets[buckets.length - 1]?.start
+  const dates = overview && new Date(first).toDateString() !== new Date(last).toDateString()
+  const left = overview ? (unit === 'bytes' ? 81 : 52) : unit === 'bytes' ? LEFT_BYTES : LEFT
+  const box = { left, width: Math.max(40, width - left - (overview ? 20 : RIGHT)), top: TOP, height: height - TOP - (overview ? 30 : BOTTOM) }
   const half = below ? box.height / 2 : box.height
   const baseline = TOP + half
   const xs = bucketXs(buckets.length, box)
@@ -199,8 +206,10 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
             <path d={p.line} fill='none' stroke={p.colour} strokeWidth={1.75} strokeLinejoin='round' strokeLinecap='round' />
           </g>
         ))}
-        {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 135 : 95))))).map(i => (
-          <text key={i} x={xs[i]} y={height - 4} textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}</text>
+        {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (dates || longRange ? 135 : 95))))).map(i => (
+          <text key={i} x={xs[i]} y={height - (overview ? 8 : 4)} textAnchor={(overview || longRange) && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={overview ? 13 : 10} fill={theme.palette.text.secondary}>
+            {overview ? boardClock(buckets[i].start, !!dates && (longRange || i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}
+          </text>
         ))}
         {hovered && (
           <line data-testid='timeline-guide' x1={guideX} x2={guideX} y1={TOP} y2={TOP + box.height} stroke={theme.palette.text.secondary} strokeWidth={1} strokeDasharray='3 3' pointerEvents='none' />
@@ -292,7 +301,9 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   let base = TIMELINE_HEIGHT
   if (compact) base = tall ? COMPACT_TALL_HEIGHT : Math.min(COMPACT_TIMELINE_MAX_HEIGHT, Math.max(COMPACT_TIMELINE_HEIGHT, Math.round((size?.width ?? 0) * COMPACT_RATIO)))
   const minimum = fill && compact && !tall ? TIMELINE_HEIGHT : base
-  const height = fill ? Math.max(minimum, size?.height ?? 0) : base
+  const overview = useContext(OverviewTitle)
+  const height = overview ? Math.max(140, Math.round((measured ?? FALLBACK_WIDTH) / 3.35))
+    : fill ? Math.max(minimum, size?.height ?? 0) : base
 
   let body: React.ReactNode
   if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={volume} measured={measured} unit='bytes' height={height} /> : <Typography variant='body2' color='text.secondary' data-testid='volume-empty'>{t('postureVolumeEmpty', { range: t(RANGE_LABEL[range]) })}</Typography>
@@ -410,7 +421,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
     </>
   )
   const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact} data-testid='timeline-caption'>{caption}</Typography>
-  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum }) }}>{body}</Box>
+  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && !overview && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum }) }}>{body}</Box>
 
   if (compact) {
     const legend = unit === 'bytes' ? volume : phase === 'ready' ? timeline : null
@@ -423,6 +434,12 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
         <ToggleButton value='events'>{t('postureUnitEvents')}</ToggleButton>
         <ToggleButton value='bytes' data-testid='volume-tab'>{t('postureColVolume')}</ToggleButton>
       </ToggleButtonGroup>
+    )
+    if (overview) return (
+      <OverviewTrend title={overview} caption={captionLine} controls={<>{unitToggle}{toggles}</>}>
+        {chart}
+        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}
+      </OverviewTrend>
     )
     return (
       <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0, ...(fill && { flex: '1 0 auto' }) }}>

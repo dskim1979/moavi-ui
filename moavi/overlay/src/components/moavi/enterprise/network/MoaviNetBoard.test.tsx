@@ -1,4 +1,5 @@
 // MOAVI 현황 관제판 — 칸들이 그려지고, 감시 줄에서 허용 · 무시, 누르면 그 화면으로
+import { createTheme, ThemeProvider } from '@mui/material/styles'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 
@@ -141,4 +142,18 @@ describe('MoaviNetBoard', () => {
     expect(within(screen.getByTestId('board-tabs')).getByRole('status')).toHaveAttribute('aria-busy','true')
     expect(screen.queryByText('Nothing to decide')).toBeNull()
   })
+})
+
+it('uses dark theme text and surfaces while retaining both decision controls', () => {
+  const theme = createTheme({ palette: { mode: 'dark' } })
+  renderWithProviders(<ThemeProvider theme={theme}>
+    <MoaviNetBoard zones={[]} flows={[]} suggestions={[seen('a', '80', 1)]}
+      coverage={null} pendingChanges={0} canWrite onResolve={vi.fn()} onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />
+  </ThemeProvider>)
+  const style = getComputedStyle(screen.getByTestId('net-board'))
+  expect(style.getPropertyValue('--dash-ink')).toBe(theme.palette.text.primary)
+  expect(style.getPropertyValue('--dash-sub')).toBe(theme.palette.text.secondary.replaceAll(' ', ''))
+  expect(style.getPropertyValue('--dash-error')).toBe(theme.palette.error.light)
+  expect(screen.getAllByRole('button', { name: 'Allow' })).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'Dismiss' })).toHaveLength(2)
 })

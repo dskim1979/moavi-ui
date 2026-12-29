@@ -98,13 +98,12 @@ export default function MoaviNetWatch({ mapOnly, onZone, zones, flows, suggestio
 
   if (mapOnly) return (
     <Box data-testid='net-watch' sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column',
-      '& [data-testid="flow-pulse"]': { minHeight: 220 },
-      '& [data-testid="flow-pulse"] > div': { borderRadius: '2px' },
+      '& [data-testid="flow-pulse"]': { display: 'grid' },
     }}>
       {loading ? <Skeleton height={300} /> : !zones.length ? (
         <Typography sx={{ p: 2, color: 'text.secondary' }}>{L.noZones}</Typography>
       ) : (
-        <MoaviFlowPulse compact input={input} onSelectZone={onZone} onPickLink={onOpenMap}
+        <MoaviFlowPulse compact overview input={input} onSelectZone={onZone} onPickLink={onOpenMap}
           onOpenObservation={id => id && onZone ? onZone(id) : onOpenMap()} />
       )}
     </Box>

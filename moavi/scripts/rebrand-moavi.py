@@ -355,7 +355,14 @@ patch(FE / "src/app/(dashboard)/automation/network/components/flows/SankeyChart.
 ]])
 
 # 네트워크 보안 — 그래프와 범례가 겹치지 않게 하고 선택한 단위에 맞는 영역 이름을 표시
-patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
+_timeline_done = {
+    "textAnchor={tickAnchor(i, buckets.length)}": "textAnchor={(overview || longRange)",
+    "Math.max(4, Math.min(10, Math.floor(box.width / 110)))": "box.width / (dates || longRange",
+    "const height = fill ? Math.max(base, size?.height ?? 0) : base": "const height = overview ?",
+}
+_timeline_path = FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx"
+_timeline_patched = _timeline_path.exists() and "import { OverviewTitle, OverviewTrend }" in _timeline_path.read_text(encoding="utf-8")
+patch(_timeline_path, [(re.escape(old), new, _timeline_done.get(old, new) if _timeline_patched else new) for old, new in [
     ('  const n = Math.max(2, Math.min(slots, count - 1))', '  // 반올림해도 끝의 두 눈금이 최소 간격보다 가까워지지 않게 합니다.\n  const stride = Math.ceil((count - 1) / Math.max(1, slots))\n  const n = Math.floor((count - 1) / stride)'),
     ('textAnchor={tickAnchor(i, buckets.length)}', "textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)}"),
     ('Math.max(4, Math.min(10, Math.floor(box.width / 110)))', 'Math.max(1, Math.min(10, Math.floor(box.width / (longRange ? 135 : 95))))'),
@@ -371,6 +378,27 @@ patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.ts
     ('  if (compact) {\n    // The groups', "  if (compact) {\n    const legend = unit === 'bytes' ? volume : phase === 'ready' ? timeline : null\n    const below = unit === 'events' ? mirror : null\n    // The groups"),
     ("{phase === 'ready' && (timeline.total > 0 || !!mirror?.total) && <LegendChips timeline={timeline} below={mirror} />}", '{legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}'),
 ]])
+
+# 네트워크 한눈에 보기에서만 그래프 비율과 눈금, 머리줄을 조정
+patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
+    ("import { useState } from 'react'", "import { useContext, useState } from 'react'\nimport { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'\nimport { useDashboardClock } from '@/components/moavi/enterprise/DashboardParts'"),
+    ("  const left = unit === 'bytes' ? LEFT_BYTES : LEFT", "  const overview = useContext(OverviewTitle)\n  const boardClock = useDashboardClock()\n  const first = buckets[0]?.start\n  const last = buckets[buckets.length - 1]?.start\n  const dates = overview && new Date(first).toDateString() !== new Date(last).toDateString()\n  const left = overview ? (unit === 'bytes' ? 81 : 52) : unit === 'bytes' ? LEFT_BYTES : LEFT"),
+    ('width - left - RIGHT), top: TOP, height: height - TOP - BOTTOM', 'width - left - (overview ? 20 : RIGHT)), top: TOP, height: height - TOP - (overview ? 30 : BOTTOM)'),
+    ('box.width / (longRange ? 135 : 95)', 'box.width / (dates || longRange ? 135 : 95)'),
+    ("y={height - 4} textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}", "y={height - (overview ? 8 : 4)} textAnchor={(overview || longRange) && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={overview ? 13 : 10} fill={theme.palette.text.secondary}>\n            {overview ? boardClock(buckets[i].start, !!dates && (longRange || i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}\n          "),
+    ('  const height = fill ? Math.max(minimum, size?.height ?? 0) : base', '  const overview = useContext(OverviewTitle)\n  const height = overview ? Math.max(140, Math.round((measured ?? FALLBACK_WIDTH) / 3.35))\n    : fill ? Math.max(minimum, size?.height ?? 0) : base'),
+    ("...(fill && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum })", "...(fill && !overview && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum })"),
+    ("    return (\n      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75", "    if (overview) return (\n      <OverviewTrend title={overview} caption={captionLine} controls={<>{unitToggle}{toggles}</>}>\n        {chart}\n        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}\n      </OverviewTrend>\n    )\n    return (\n      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75"),
+]])
+
+# 현황 화면의 날짜 표기
+for _lang, _labels in (
+    ("ko.json", {"today": "오늘", "yesterday": "어제"}),
+    ("en.json", {"today": "Today", "yesterday": "Yesterday"}),
+):
+    _anchor = '  "platformStatus": {'
+    _display = _json.dumps({"dashboardDisplay": _labels}, ensure_ascii=False, indent=2)[2:-2]
+    patch(FE / "src/messages" / _lang, [(re.escape(_anchor), _display + ",\n" + _anchor, '"dashboardDisplay":')])
 
 # 네트워크 보안 — 연결 미선택과 정책·통신 조회 실패를 빈 목록과 구분
 patch(FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [(re.escape(old), new, new) for old, new in [

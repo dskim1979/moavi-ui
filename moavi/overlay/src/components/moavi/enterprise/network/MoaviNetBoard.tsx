@@ -8,6 +8,8 @@ import { Alert, Chip, IconButton, Snackbar, Box, Button, ButtonBase, Skeleton, T
 
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
+import { cardStyle, controlHeight, dashboardGap, DashboardMetric, headingStyle, metricsStyle, useDashboardStyle } from '../DashboardParts'
+import { OverviewTitle } from './OverviewTrend'
 import { netBoard, type BoardSlice } from './netBoard'
 import type { GuestCoverageRow } from '@/lib/firewall/guestCoverage'
 import type { PolicyDiff } from '@/lib/microseg/pendingChanges'
@@ -186,8 +188,8 @@ const CAT_COLORS: Record<string, string> = {
 }
 const SLICE_FALLBACK = ['#3d8be0', '#ef8a3c', '#a3a3a3', '#f5c542', '#6aa5e8']
 
-const border = '1px solid var(--mui-palette-divider)'
-const inputSx = { border, borderRadius: '3px', px: 1, height: 32, fontSize: 13, color: 'text.primary', bgcolor: 'background.paper' }
+const border = '1px solid var(--dash-line)'
+const inputSx = { border: '1px solid var(--dash-control)', borderRadius: '5px', px: '9px', height: controlHeight, fontSize: 13, color: 'var(--dash-ink)', bgcolor: 'background.paper' }
 const hours = { '1h': 1, '6h': 6, '24h': 24, '7d': 168 }
 type Range = keyof typeof hours
 type Tab = 'vm' | 'live' | 'status' | 'history' | 'anomaly' | 'pending'
@@ -233,68 +235,16 @@ function stamp(iso: string): string {
     : `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-/** 업무 화면 패널: 연회색 머리 줄(42px) · 회색 테두리 (리소스 화면과 같은 규칙) */
-function Panel({
-  title,
-  sub,
-  action,
-  children,
-  testid,
-  sx,
-}: {
-  title: ReactNode
-  sub?: ReactNode
-  action?: ReactNode
-  children: ReactNode
-  testid?: string
-  sx?: object
+function Panel({ icon, title, sub, action, children, testid }: {
+  icon: string; title: ReactNode; sub?: ReactNode; action?: ReactNode; children: ReactNode; testid?: string
 }) {
   return (
-    <Box
-      data-testid={testid}
-      sx={{
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: '3px',
-        bgcolor: 'background.paper',
-        display: 'flex',
-        flexDirection: 'column',
-        minWidth: 0,
-        minHeight: 0,
-        overflow: 'hidden',
-        '@supports (grid-template-rows: subgrid)': {
-          display: { lg: 'grid' },
-          gridRow: { lg: 'span 2' },
-          gridTemplateRows: 'subgrid',
-          gridTemplateColumns: 'minmax(0, 1fr)',
-          rowGap: 0,
-        },
-        ...sx,
-      }}
-    >
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          columnGap: 1,
-          rowGap: 0.5,
-          flexWrap: 'wrap',
-          px: 1.5,
-          py: '4px',
-          minHeight: 42,
-          flexShrink: 0,
-          borderBottom: 1,
-          borderColor: 'divider',
-          bgcolor: 'action.hover',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        <Typography component='div' sx={{ fontWeight: 700, fontSize: 13.5 }}>
-          {title}
-        </Typography>
-        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, fontSize: 11.5, color: 'text.secondary' }}>
-          {sub}
-          {action}
+    <Box data-testid={testid} sx={{ ...cardStyle, display: 'flex', flexDirection: 'column' }}>
+      <Box sx={headingStyle}>
+        <i className={icon} aria-hidden />{title}
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '7px',
+          fontSize: 13, fontWeight: 550, color: 'var(--dash-sub)' }}>
+          {sub}{action}
         </Box>
       </Box>
       <Box sx={{ containerType: 'inline-size', flex: '1 0 auto', minWidth: 0, overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
@@ -304,7 +254,6 @@ function Panel({
   )
 }
 
-/** 머리 줄 안의 작은 전환 단추 (26px) */
 function Seg<T extends string>({
   value,
   onChange,
@@ -316,12 +265,11 @@ function Seg<T extends string>({
   items: [T, string][]
   testid?: string
 }) {
-  const theme = useTheme()
   return (
     <Box
       data-testid={testid}
       role='group'
-      sx={{ display: 'inline-flex', border: 1, borderColor: 'divider', borderRadius: '3px', overflow: 'hidden', height: 26 }}
+      sx={{ display: 'inline-flex', border: 1, borderColor: 'var(--dash-control)', borderRadius: '5px', overflow: 'hidden', height: controlHeight }}
     >
       {items.map(([k, label], i) => (
         <ButtonBase
@@ -329,14 +277,14 @@ function Seg<T extends string>({
           aria-pressed={value === k}
           onClick={() => onChange(k)}
           sx={{
-            px: 1.1,
+            px: '7px', whiteSpace: 'nowrap',
             fontFamily: 'inherit',
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: 600,
             borderLeft: i ? 1 : 0,
             borderColor: 'divider',
-            color: value === k ? 'primary.main' : 'text.secondary',
-            bgcolor: value === k ? alpha(theme.palette.primary.main, 0.1) : 'transparent',
+            color: value === k ? 'var(--dash-blue)' : 'var(--dash-ink)',
+            bgcolor: value === k ? 'var(--dash-selected)' : 'transparent',
           }}
         >
           {label}
@@ -360,27 +308,19 @@ function Donut({
   labelOf: (s: BoardSlice) => string
   totalLabel: string
 }) {
-  const theme = useTheme()
   const total = slices.reduce((n, s) => n + s.value, 0) || 1
   const r = 46,
     c = 2 * Math.PI * r
   let acc = 0
   const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
   return (
-    // 칸 높이(옆 순위 표와 같음)에 맞춰 도넛을 키움 — 아래 빈자리 없이
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(110px, 38%) minmax(0, 1fr)',
-        gap: 1,
-        alignItems: 'center',
-        flex: '1 0 auto',
-        '@container (max-width: 375px)': { gridTemplateColumns: 'minmax(0, 1fr)', '& svg': { maxHeight: 142 } },
-        px: 2,
-        py: 1.25,
-      }}
-    >
-      <Box component='svg' viewBox='0 0 120 120' role='img' aria-hidden sx={{ width: '100%', height: '100%', maxHeight: 220, display: 'block' }}>
+    <Box sx={{
+      display: 'grid', gridTemplateColumns: 'minmax(94px, 38%) minmax(0, 1fr)',
+      gap: '8px', alignItems: 'center', p: '12px 10px',
+      '@container (max-width: 305px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+    }}>
+      <Box component='svg' viewBox='4 4 112 112' role='img' aria-hidden
+        sx={{ width: '100%', aspectRatio: '1', maxWidth: 160, justifySelf: 'center', display: 'block' }}>
         {slices.map((s, i) => {
           const len = (s.value / total) * c
           const el = (
@@ -400,10 +340,10 @@ function Donut({
           acc += len
           return el
         })}
-        <text x={60} y={56} textAnchor='middle' fontSize={9} fill={theme.palette.text.secondary}>
+        <text x={60} y={56} textAnchor='middle' fontSize={13} fill='var(--dash-sub)'>
           {totalLabel}
         </text>
-        <text x={60} y={71} textAnchor='middle' fontSize={13} fontWeight={800} fill={theme.palette.text.primary}>
+        <text x={60} y={71} textAnchor='middle' fontSize={16} fontWeight={740} fill='var(--dash-ink)'>
           {short(total)}
         </text>
       </Box>
@@ -412,9 +352,9 @@ function Donut({
         sx={{
           width: '100%',
           borderCollapse: 'collapse',
-          fontSize: 12.5,
-          '& td': { py: 0.6, px: 0.5 },
-          '& td.n': { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'text.secondary' },
+          fontSize: 13,
+          '& td': { height: 36, px: '2px' },
+          '& td.n': { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'var(--dash-sub)' },
         }}
       >
         <tbody>
@@ -444,6 +384,7 @@ function Donut({
 
 export default function MoaviNetBoard(p: NetBoardProps) {
   const theme = useTheme()
+  const dashboard = useDashboardStyle()
   const dark = theme.palette.mode === 'dark'
   const en = useLocale() === 'en'
   const t = (ko: string, english: string) => (en ? english : ko)
@@ -490,14 +431,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const zoneById = useMemo(() => new Map(p.zones.map((z) => [z.id, z])), [p.zones])
   const anomalies = useAnomalies(p.connectionId, 3600, !!p.connectionId)
   const anomalyList = anomalies.data?.anomalies ?? []
-  const green = theme.palette.success.main,
-    amber = theme.palette.warning.main,
+  const amber = theme.palette.warning.main,
     red = theme.palette.error.main,
     blue = theme.palette.primary.main
   const barBlue = blue,
     barRed = red
   const line = 'divider'
-  const headBg = 'action.hover'
+  const headBg = 'var(--dash-alt)'
   const zname = (id: string, fallback = '') => (id ? (zoneById.get(id)?.name ?? id) : fallback || L.outside)
   const zdot = (id: string) => {
     const c = id ? zoneById.get(id)?.color : undefined
@@ -523,7 +463,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     !p.canWrite || !p.onResolve ? (
       <span>{t('읽기 전용', 'Read only')}</span>
     ) : (
-      <Box sx={{ display: 'flex', gap: 0.75 }}>
+      <Box sx={{ display: 'flex', gap: '6px' }}>
         {(['accept', 'dismiss'] as const).map((action) => (
           <Button
             key={action}
@@ -535,7 +475,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               e.stopPropagation()
               void resolve(ids, action)
             }}
-            sx={{ minWidth: 0, px: 1.25, py: 0.25, fontSize: 12 }}
+            sx={{
+              minWidth: 49, height: controlHeight, px: en ? '8px' : 0, fontSize: 14, fontWeight: 630,
+              letterSpacing: 'normal', whiteSpace: 'nowrap', textTransform: 'none', borderRadius: '5px',
+              ...(!dark && !busy && (action === 'accept'
+                ? { color: '#144F9F', borderColor: '#6589BC', bgcolor: '#F7FAFF', '&:hover': { bgcolor: '#EEF5FF' } }
+                : { color: '#14243F', borderColor: '#8492A5' })),
+            }}
           >
             {action === 'accept' ? L.allow : L.dismiss}
           </Button>
@@ -674,7 +620,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           field(
             t('통신 상태', 'Traffic state'),
             state,
-            <Box component='span' sx={{ color: (blocked ? 'error' : 'warning') + (dark ? '.light' : '.dark'), fontWeight: 700 }}>
+            <Box component='span' sx={{ fontSize: 13, color: blocked ? 'var(--dash-error)' : dark ? 'warning.light' : 'warning.dark', fontWeight: 660 }}>
               <i className={blocked ? 'ri-forbid-2-line' : 'ri-eye-line'} /> {state}
             </Box>,
           ),
@@ -799,35 +745,36 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const tableSx = {
     width: '100%',
     borderCollapse: 'collapse',
-    fontSize: 12.5,
-    '& thead tr': { height: 32 },
+    fontSize: 13,
+    '& thead tr': { height: 35 },
+    '& tbody tr': { height: 42, cursor: 'pointer' },
+    '& tr:last-child td': { borderBottom: 0 },
     '& th': {
       textAlign: 'left',
-      color: 'text.secondary',
+      color: 'var(--dash-sub)',
       fontWeight: 600,
       bgcolor: headBg,
-      px: 1,
-      py: 0.75,
+      px: '5px',
+      py: '3px',
       borderBottom: 1,
       borderColor: line,
       whiteSpace: 'nowrap',
     },
     '& td': {
-      px: 1,
-      py: 0.75,
+      px: '5px',
+      py: '3px',
       borderBottom: 1,
       borderColor: 'divider',
       verticalAlign: 'middle',
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',
     },
-    '& tbody tr': { cursor: 'pointer' },
-    '& td:nth-of-type(2)': { whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 85 },
+    '& td:nth-of-type(2)': { whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 110 },
     '& tbody tr:hover td': { bgcolor: alpha(blue, 0.04) },
     '& .num': { textAlign: 'right' },
   } as const
   const meter = (v: number, max: number) => (
-    <Box sx={{ height: 6, minWidth: 60, bgcolor: alpha(theme.palette.text.primary, 0.07), borderRadius: '3px', position: 'relative' }}>
+    <Box sx={{ height: 6, minWidth: 34, bgcolor: alpha(theme.palette.text.primary, 0.07), borderRadius: '3px', position: 'relative' }}>
       <Box sx={{ position: 'absolute', inset: 0, width: `${(v / Math.max(1, max)) * 100}%`, bgcolor: barRed, borderRadius: '3px' }} />
     </Box>
   )
@@ -839,7 +786,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       <Skeleton height={22} />
     </Box>
   )
-  const empty = (t: string) => <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{t}</Typography>
+  const empty = (t: string) => <Typography sx={{ p: 1.5, fontSize: 13, color: 'var(--dash-sub)' }}>{t}</Typography>
   const unprotected = p.coverage ? (p.coverage.disabled ?? Math.max(0, p.coverage.total - p.coverage.enabled)) : null
   const nz = p.zones.length
   const blocked = pending.filter((s) => s.kind === 'blocked').length
@@ -868,57 +815,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     unit: string,
     sub: ReactNode,
     onClick?: () => void,
-    parts: number[] = [],
-    colors: string[] = [blue, amber, red],
   ) => {
     const active = filters.metric === label || (key === 'vms' && filters.metric === L.fwOff)
-    return (
-      <ButtonBase
-        data-testid={'board-sum-' + key}
-        disabled={!onClick}
-        aria-pressed={active}
-        onClick={onClick}
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'stretch',
-          textAlign: 'left',
-          gap: 0.5,
-          p: 1.5,
-          minWidth: 0,
-          bgcolor: active ? 'action.selected' : 'background.paper',
-          border,
-          borderColor: active ? 'primary.main' : 'divider',
-          borderLeft: '3px solid ' + colors[0],
-          borderRadius: '3px',
-          '&:hover': { bgcolor: 'action.hover' },
-          overflowWrap: 'anywhere',
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 13, fontWeight: 700, minHeight: 24 }}>
-          <i className={icon} style={{ color: colors[0] }} />
-          {label}
-        </Box>
-        <Box sx={{ fontWeight: 800, fontSize: 27, lineHeight: 1.3, color: key === 'live' && value ? 'error.main' : 'text.primary' }}>
-          {(key === 'anomaly' ? anomalies.loading : p.loading) && value == null ? '…' : (value ?? '—')}{' '}
-          <Box component='span' sx={{ fontSize: 13, color: 'text.secondary' }}>
-            {value != null && unit}
-          </Box>
-        </Box>
-        <Box sx={{ fontSize: 12, color: 'text.secondary', flex: 1 }}>
-          {value == null
-            ? key === 'anomaly' && anomalies.error
-              ? L.anomalyOff
-              : (key === 'anomaly' ? anomalies.loading : p.loading)
-                ? t('불러오는 중', 'Loading')
-                : L.unknown
-            : sub}
-        </Box>
-        <Box aria-hidden sx={{ display: 'flex', gap: 0.4, height: 5, mt: 0.5 }}>
-          {parts.map((n, i) => n > 0 && <Box key={i} sx={{ flex: n, bgcolor: colors[i % colors.length], borderRadius: '2px' }} />)}
-        </Box>
-      </ButtonBase>
-    )
+    const loading = key === 'anomaly' ? anomalies.loading : p.loading
+    const problem = key === 'blocked' ? !missing && b.totals.hits > 0 : (key === 'live' || key === 'anomaly') && !!value
+    return <DashboardMetric testid={'board-sum-' + key} {...{ icon, label, active, problem, onClick }}
+      value={value ?? (loading ? '…' : '—')} unit={value != null ? unit : undefined}
+      hint={value != null ? sub : key === 'anomaly' && anomalies.error ? L.anomalyOff : loading ? t('불러오는 중', 'Loading') : L.unknown} />
   }
   const missing = p.loading || p.unavailable
   const noAnomaly = anomalies.loading || !!anomalies.error
@@ -968,8 +871,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     </Box>
   )
   const task = (
-    <Box data-testid='board-tabs' ref={work} sx={{ border, borderRadius: '3px', bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', px: 1.5, gap: 1, py: 0.75, borderBottom: border }}>
+    <Box data-testid='board-tabs' ref={work} sx={cardStyle}>
+      <Box sx={{ ...headingStyle, pl: '2px', pr: '8px', fontWeight: 500 }}>
         <Box role='tablist' sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mr: 'auto' }}>
           {(['live', 'anomaly', 'status', 'history', 'pending', 'vm'] as const).map((k) =>
             (k === 'pending' || k === 'vm') && tab !== k ? null : (
@@ -981,17 +884,17 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 onClick={() => change(k)}
                 sx={{
                   fontWeight: 700,
-                  fontSize: 13,
-                  minHeight: 34,
-                  px: 1,
+                  fontSize: 14,
+                  minHeight: 45,
+                  px: '10px',
                   gap: 0.75,
                   borderBottom: '2px solid',
                   borderColor: tab === k ? 'primary.main' : 'transparent',
-                  color: tab === k ? 'primary.main' : 'text.secondary',
+                  color: tab === k ? 'var(--dash-blue)' : 'var(--dash-sub)',
                 }}
               >
                 {k === 'live' && filters.metric === L.sumBlocked ? L.sumBlocked : labels[k]}
-                <Box component='span' sx={{ px: 0.75, bgcolor: 'action.hover', borderRadius: '3px' }}>
+                <Box component='span' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                   {(k === 'anomaly' ? noAnomaly : k !== 'history' && missing) ? '—' : (counts[k] ?? '—')}
                 </Box>
               </ButtonBase>
@@ -1013,7 +916,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           }
           value={filters.query ?? ''}
           onChange={(e) => filter('query', (e.target as HTMLInputElement).value)}
-          sx={{ ...inputSx, width: 195, maxWidth: '100%' }}
+          sx={{ ...inputSx, width: 192, maxWidth: '100%', '&::placeholder': { color: 'var(--dash-sub)', opacity: 1 } }}
         />
         {(tab === 'anomaly' || (isFlow && (showRisk || filters.risk))) && select('risk', riskLabel, riskNames)}
         {isFlow && select('status', t('상태', 'State'), [L.isBlocked, L.isWould])}
@@ -1048,7 +951,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       ) : unavailable ? (
         empty(tab === 'anomaly' ? L.anomalyOff : L.unknown)
       ) : !rows.length ? (
-        <Box role='status' sx={{ p: 4, minHeight: 220, display: 'grid', placeContent: 'center', textAlign: 'center', color: 'text.secondary' }}>
+        <Box role='status' sx={{ p: 2, display: 'grid', placeContent: 'center', textAlign: 'center', color: 'var(--dash-sub)' }}>
           {tab === 'vm' ? (
             <>
               {t('조건에 맞는 VM이 없습니다', 'No matching guests')}
@@ -1122,14 +1025,17 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       data-testid='net-board'
       sx={{
         display: 'grid',
+        ...dashboard,
         gridTemplateColumns: 'minmax(0,1fr)',
-        gap: 1.5,
-        '& .MuiButton-root, & .MuiPaginationItem-root': { borderRadius: '3px', textTransform: 'none' },
+        gap: dashboardGap,
+        '& .MuiTypography-caption': { fontSize: 13, color: 'var(--dash-sub)' },
+        '& .MuiButton-root': { minHeight: controlHeight, fontSize: 14 },
+        '& .MuiButton-root, & .MuiPaginationItem-root': { borderRadius: '5px', textTransform: 'none' },
         '& .MuiButtonBase-root:focus-visible, & tr:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)', outlineOffset: -2 },
       }}
     >
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Typography component='h1' variant='h5' sx={{ mr: 'auto', fontWeight: 700 }}>
+        <Typography component='h1' variant='h5' sx={{ mr: 'auto', fontWeight: 700, fontSize: 18 }}>
           {t('한눈에 보기', 'Overview')}
         </Typography>
         {p.onRefresh && (
@@ -1148,7 +1054,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             role='group'
             aria-label={t('조회 기간', 'Time range')}
             data-testid={p.rangeLock ? undefined : 'timeline-range-wrap'}
-            sx={{ display: 'flex', border, borderRadius: '3px' }}
+            sx={{ display: 'flex', border: '1px solid var(--dash-control)', overflow: 'hidden', borderRadius: '5px' }}
           >
             {(Object.keys(hours) as Range[]).map((k) => (
               <ButtonBase
@@ -1158,10 +1064,10 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 onClick={() => p.onRange?.(k)}
                 sx={{
                   fontSize: 13,
-                  px: 1.5,
-                  height: 32,
-                  fontWeight: 600,
-                  bgcolor: p.range === k ? 'action.selected' : 'background.paper',
+                  px: '10px',
+                  height: controlHeight - 2,
+                  fontWeight: 600, '& + button': { borderLeft: border },
+                  bgcolor: p.range === k ? 'var(--dash-selected)' : 'background.paper',
                   color: p.range === k ? 'primary.main' : 'text.primary',
                 }}
               >
@@ -1185,14 +1091,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         </Alert>
       )}
       <Snackbar open={!!notice} message={notice} autoHideDuration={4000} onClose={() => setNotice('')} />
-      <Box
-        data-testid='board-summary'
-        sx={{
-          display: 'grid',
-          gap: 1,
-          gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', md: 'repeat(3,minmax(0,1fr))', lg: 'repeat(6,minmax(0,1fr))' },
-        }}
-      >
+      <Box data-testid='board-summary' sx={metricsStyle}>
         {metric(
           'live',
           'ri-list-check-2',
@@ -1206,8 +1105,6 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 .join(' · ')
             : L.sumBlockedSub(b.totals.kinds),
           choose('live'),
-          missing ? [] : levels,
-          [red, amber, blue],
         )}
         {metric(
           'anomaly',
@@ -1217,8 +1114,6 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           L.unitCases,
           anomalies.error ? L.anomalyOff : L.anomalySub,
           choose('anomaly'),
-          noAnomaly ? [] : [2, 1, 0].map((n) => anomalyList.filter((a) => severity[a.level] === n).length),
-          [red, amber, blue],
         )}
         {metric(
           'blocked',
@@ -1228,8 +1123,6 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           t('회 누적', 'total hits'),
           L.isBlocked + ' ' + blocked + ' · ' + L.isWould + ' ' + (pending.length - blocked),
           () => change('live', { metric: L.sumBlocked }),
-          missing ? [] : [blocked, pending.length - blocked],
-          [red, amber],
         )}
         {metric(
           'pending',
@@ -1239,8 +1132,6 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           L.unitCount,
           L.sumPendingSub(p.pendingChanges),
           choose('pending'),
-          Array(Math.min(12, p.pendingChanges ?? 0)).fill(1),
-          [blue],
         )}
         {metric(
           'zones',
@@ -1250,8 +1141,6 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           L.sumZonesOf(nz),
           L.sumZonesSub(b.ingress.observe, b.ingress.off, b.egress.enforce),
           () => change('status', { metric: L.sumZones }),
-          p.loading || p.policyUnavailable ? [] : [b.ingress.enforce, b.ingress.observe, b.ingress.off],
-          [blue, amber, theme.palette.text.disabled],
         )}
         <Box data-testid='board-vms' sx={{ display: 'contents' }}>
           {metric(
@@ -1262,8 +1151,6 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             L.sumVmsOf(p.coverage?.total ?? 0),
             L.sumVmsSub(unprotected ?? 0) + (p.coverage?.unknown ? ' · ' + L.unknown + ' ' + p.coverage.unknown : ''),
             p.guestRows?.length ? () => change('vm', { metric: L.fwOff }) : p.onOpenGuests,
-            [p.coverage?.enabled ?? 0, unprotected ?? 0],
-            [green, amber],
           )}
         </Box>
       </Box>
@@ -1271,17 +1158,17 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       <Box
         sx={{
           display: 'grid',
-          gap: 1.5,
-          gridTemplateRows: { lg: 'max-content 1fr' },
-          gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: p.timeline ? 'minmax(0,1.3fr) minmax(0,1fr)' : 'minmax(0,1fr)' },
+          gap: dashboardGap,
+          gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: p.timeline ? 'minmax(0,1.13fr) minmax(0,1fr)' : 'minmax(0,1fr)' },
         }}
       >
         {p.timeline && (
-          <Panel title={L.trend} testid='board-time'>
-            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: 1 }}>{p.timeline}</Box>
-          </Panel>
+          <Box sx={cardStyle} data-testid='board-time'>
+            <OverviewTitle.Provider value={L.trend}>{p.timeline}</OverviewTitle.Provider>
+          </Box>
         )}
         <Panel
+          icon='ri-node-tree'
           title={t('흐름 지도', 'Flow map')}
           sub={L.allowShort + ' · ✕ ' + L.blockedShort + ' · ' + L.observe}
           action={
@@ -1311,16 +1198,15 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       <Box
         sx={{
           display: 'grid',
-          gap: 1.5,
-          gridTemplateRows: { lg: 'max-content 1fr' },
-          gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)' },
+          gap: dashboardGap,
+          gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.6fr) minmax(0,1.02fr) minmax(0,1fr)' },
         }}
       >
         <Panel
+          icon='ri-sort-desc'
           title={L.rank}
           testid='board-rank'
           sub={L.rankSub}
-          sx={{ minHeight: { lg: 300 } }}
           action={
             <Seg<'pair' | 'svc'>
               testid='board-rank-by'
@@ -1349,7 +1235,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                     <th>{L.colSvc}</th>
                     <th style={{ width: '30%' }}>{L.colHits}</th>
                     <th className='num'>{L.colTimes}</th>
-                    <th aria-label={L.actions} />
+                    <th style={{ textAlign: 'right' }}>{t('결정', 'Decision')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1396,9 +1282,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           )}
         </Panel>
         <Panel
+          icon='ri-pie-chart-line'
           title={L.dist}
           testid='board-dist'
-          sx={{ minHeight: { lg: 300 } }}
           action={
             <Seg<'zone' | 'cat'>
               testid='board-dist-by'
@@ -1438,9 +1324,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           )}
         </Panel>
         <Panel
+          icon='ri-bar-chart-box-line'
           title={L.zoneBars}
           testid='board-zones'
-          sx={{ minHeight: { lg: 300 } }}
           sub={
             <>
               <Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: '3px' }} />
@@ -1468,12 +1354,12 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                     width: '100%',
                     fontFamily: 'inherit',
                     display: 'grid',
-                    gridTemplateColumns: 'minmax(0, 35%) minmax(24px, 1fr) max-content',
+                    gridTemplateColumns: 'minmax(0, 24%) minmax(24px, 1fr) max-content',
                     gap: 1,
                     alignItems: 'center',
-                    my: 0.6,
+                    my: '4px',
                     textAlign: 'left',
-                    fontSize: 12,
+                    fontSize: 13,
                     borderRadius: '3px',
                     '&:hover': { color: 'primary.main' },
                   }}
@@ -1497,7 +1383,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                     <Box sx={{ width: `${(z.flows / zmax) * 100}%`, bgcolor: barBlue }} />
                     <Box sx={{ width: `${(z.blocked / zmax) * 100}%`, bgcolor: barRed }} />
                   </Box>
-                  <Box sx={{ textAlign: 'right', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  <Box sx={{ textAlign: 'right', color: 'var(--dash-sub)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                     {z.flows} ·{' '}
                     <Box
                       component='span'

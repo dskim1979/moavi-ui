@@ -55,7 +55,7 @@ export default function MoaviBoardTable({
   const detail = en ? 'Details' : '상세 보기'
   return (
     <>
-      <Box sx={{ overflowX: 'auto', minHeight: 243 }}>
+      <Box sx={{ overflowX: 'auto', minWidth: 0 }}>
         <Box
           component='table'
           data-testid={testid}
@@ -63,11 +63,11 @@ export default function MoaviBoardTable({
           sx={{
             width: '100%',
             borderCollapse: 'collapse',
-            fontSize: 13,
+            fontSize: 14,
             textAlign: 'left',
             fontVariantNumeric: 'tabular-nums',
-            '& th, & td': { px: 1.5, py: 0.65, borderBottom: border, whiteSpace: 'nowrap', height: 42 },
-            '& th': { height: 34, color: 'text.secondary', bgcolor: 'action.hover' },
+            '& th, & td': { px: '12px', py: '4px', borderBottom: border, whiteSpace: 'nowrap', height: 45 },
+            '& th': { height: 35, fontSize: 13, color: 'var(--dash-sub)', bgcolor: 'var(--dash-alt)' },
             '& td:not(:last-of-type)': { maxWidth: 245, whiteSpace: 'normal', overflowWrap: 'anywhere' },
             '& tbody tr': { cursor: 'pointer' },
             '& tbody tr:hover, & tbody tr:focus-visible, & tr[aria-selected=true]': { bgcolor: 'action.selected' },
@@ -118,12 +118,12 @@ export default function MoaviBoardTable({
                 }}
               >
                 {row.fields.map((f, i) => (
-                  <td key={i} style={{ textAlign: f.numeric ? 'right' : 'left', fontWeight: f.numeric ? 700 : 400 }}>
+                  <td key={i} style={{ textAlign: f.numeric ? 'right' : 'left', fontWeight: f.numeric ? 650 : 500 }}>
                     {f.view ?? f.value}
                   </td>
                 ))}
                 <td>
-                  <Box sx={{ display: 'flex', gap: 0.75, justifyContent: 'flex-end', alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
                     {row.action}
                     <IconButton size='small' aria-label={detail}>
                       <i className='ri-arrow-right-s-line' />
@@ -135,7 +135,7 @@ export default function MoaviBoardTable({
           </tbody>
         </Box>
       </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, px: 1.5, py: 1, fontSize: 12, color: 'text.secondary' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '7px', px: '12px', minHeight: 40, fontSize: 13, color: 'var(--dash-sub)' }}>
         <b>
           {en ? 'Total ' : '총 '}
           {rows.length.toLocaleString()}

@@ -1,4 +1,5 @@
 // 한눈에 보기와 영역 상세가 공유하는 시간대 그래프
+import { OverviewTitle } from './OverviewTrend'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent } from '@testing-library/react'
 
@@ -25,4 +26,16 @@ it('keeps the full zone name and follows the displayed series when switching uni
   fireEvent.click(screen.getByTestId('volume-tab'))
   expect(screen.getByTestId('timeline-legend')).toHaveTextContent('storage')
   expect(screen.getByTestId('timeline-legend')).not.toHaveTextContent(zone)
+})
+
+it('labels the two dates at midnight on the overview only', () => {
+  const data = series('db')
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  data.buckets = [-1, 0].map(i => ({ ...data.buckets[0], start: today.getTime() + i * 60_000 }))
+  renderWithProviders(<OverviewTitle.Provider value='Trend'>
+    <TrafficTimeline compact fill phase='ready' timeline={data} verdict='all' onVerdict={vi.fn()} range='1h' onRange={vi.fn()} />
+  </OverviewTitle.Provider>)
+  expect(screen.getByText('Yesterday 23:59')).toHaveAttribute('font-size', '13')
+  expect(screen.getByText('Today 00:00')).toHaveAttribute('text-anchor', 'end')
 })

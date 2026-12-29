@@ -1,4 +1,8 @@
 {
+  "dashboardDisplay": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
   "platformStatus": {
     "ha": {
       "title": "Cluster nodes",
