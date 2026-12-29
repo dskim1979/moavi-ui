@@ -31,6 +31,8 @@ import { useConfirm } from '@/components/common/useConfirm'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
 import { ClusterDiagram, ClusterDetails, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
+import { chartStack, RecoveryOverview, ViewButtons } from '@/components/moavi/enterprise/RecoveryOverview'
+import { headingStyle, cardStyle, useDashboardStyle } from '@/components/moavi/enterprise/DashboardParts'
 import { srBytes } from '@/components/moavi/enterprise/srDashboard'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
@@ -2921,6 +2923,16 @@ function useBoardDetails() {
   return { ref, reveal }
 }
 
+function DashboardCharts({ dash }: { dash: Dashboard }) {
+  return (
+    <Box id='dr-overview-charts' tabIndex={-1} sx={chartStack}>
+      <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />
+      <MoaviSrBandwidth jobs={dash.jobs} connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} throughputUrl={replicaThroughputUrl} />
+      <MoaviSrActivity activity={dash.activity} />
+    </Box>
+  )
+}
+
 function ProtectionBoard({
   entries,
   groups,
@@ -2966,7 +2978,6 @@ function ProtectionBoard({
   const diagram = (e: DrCardEntry, active: boolean, select: () => void) => (
     <Box
       key={e.key}
-      sx={{ '& > div > div:last-child': { gridTemplateColumns: 'minmax(0,1fr) minmax(68px,0.7fr) minmax(0,1fr)', gap: 0.5, p: 1 } }}
       tabIndex={0}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
@@ -2985,6 +2996,7 @@ function ProtectionBoard({
   }
   const k = dash.kpis
   const list = useRecoveryList(entries, {
+    overview: true,
     title: tr('보호 그룹', 'Protection groups'),
     icon: 'shield-line',
     id: (e) => e.key,
@@ -2995,18 +3007,22 @@ function ProtectionBoard({
     },
     search: (e) => [e.group.name, nodes(e), ...e.group.vms.map((v) => v.name)].join(' '),
     rowTestId: (e) => 'drcards-row-' + e.group.id,
-    controls: (['cards', 'list'] as const).map((v) => (
-      <Button
-        key={v}
-        size='small'
-        data-testid={'drcards-view-' + v}
-        aria-pressed={view === v}
-        variant={view === v ? 'contained' : 'outlined'}
-        onClick={() => onView(v)}
-      >
-        {v === 'cards' ? tr('구성도', 'Diagram') : tr('목록', 'List')}
-      </Button>
-    )),
+    controls: (
+      <ViewButtons>
+        {(['cards', 'list'] as const).map((v) => (
+          <Button
+            key={v}
+            size='small'
+            data-testid={'drcards-view-' + v}
+            aria-pressed={view === v}
+            variant={view === v ? 'contained' : 'outlined'}
+            onClick={() => onView(v)}
+          >
+            {v === 'cards' ? tr('구성도', 'Diagram') : tr('목록', 'List')}
+          </Button>
+        ))}
+      </ViewButtons>
+    ),
     renderRows:
       view === 'cards'
         ? (shown, active, select) => (
@@ -3026,6 +3042,7 @@ function ProtectionBoard({
           list.reset()
           onSelect(entries[0].key)
         },
+        filter: '',
         testid: 'drcards-sum-total',
         label: tr('전체 보호 그룹', 'Protection groups'),
         value: summary.total,
@@ -3137,38 +3154,20 @@ function ProtectionBoard({
   })
   const active = list.active
   return (
-    <Box
-      data-testid='drcards'
-      sx={{
-        '& [data-testid^="drcard-"], & [data-testid^="drcards-"], & .MuiButtonBase-root': { borderRadius: '3px' },
-        '& [data-testid="drcards-panel"] > div:first-child': { ...netHead, mx: -1.75, mt: -1.5 },
-        '& [data-testid^="drcard-src-"], & [data-testid^="drcard-dr-"]': {
-          p: 0.75,
-          boxShadow: 'none',
-          '& > div:first-child': { flexDirection: 'column-reverse', alignItems: 'stretch' }
-        },
-        '& [data-testid^="drcard-rpo-"]': { fontSize: 12, px: 0.5, textAlign: 'center' }
-      }}
-    >
-      {list.summary}
-      <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) minmax(370px,35%)' } }}>
-        {list.table}
-        {active && (
-          <Box ref={details.ref} tabIndex={-1} sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)', scrollMarginTop: 80 }}>
-            {view === 'list' && diagram(active, true, () => list.select(active))}
-            <ClusterDetails
-              entry={active}
-              ko={ko}
-              panelTab={panelTab}
-              onPanelTab={onPanelTab}
-              actions={actions}
-              {...historyFor(active)}
-              details={<MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} />}
-            />
-          </Box>
-        )}
-      </Box>
-    </Box>
+    <RecoveryOverview summary={list.summary} table={list.table} charts={<DashboardCharts dash={dash} />} detailsRef={details.ref}>
+      {active && <>
+        {view === 'list' && diagram(active, true, () => list.select(active))}
+        <ClusterDetails
+          entry={active}
+          ko={ko}
+          panelTab={panelTab}
+          onPanelTab={onPanelTab}
+          actions={actions}
+          {...historyFor(active)}
+          details={<MoaviDrKpiStrip kpis={dash.kpis} jobs={dash.jobs} />}
+        />
+      </>}
+    </RecoveryOverview>
   )
 }
 
@@ -4792,6 +4791,7 @@ function DrillJobs({ d, ko, L, setReport, edit, act, askConfirm, history }: {
 
 /** 사이트 복구의 'VMware → Proxmox DR' 묶음 — 기존 보호(대시보드 · 복제 · 스냅샷)처럼 탭마다 한 화면 */
 export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSignal = 0 }: { view?: DrView; newJobSignal?: number; newPlanSignal?: number }) {
+  const dashboardStyle = useDashboardStyle()
   const show = (v: Exclude<DrView, 'all'>) => view === 'all' || view === v
   const J: JL = useLocale() !== 'en' ? JT.ko : JT.en
   // 지우기·훈련 시작 확인 — 브라우저 확인 창 대신 제품 확인 창 (대상 이름을 보여 줌)
@@ -4895,7 +4895,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       at: x.at, ok: x.ok,
       text: `${x.vm} · ${x.kind === 'reprotect' ? (x.ok ? (ko ? 'VMware 기준으로 다시 보호' : 'Protected again from VMware') : (ko ? '다시 보호 실패' : 'Protect again failed')) : x.kind === 'failover' ? (x.ok ? (ko ? 'DR 에서 켬' : 'Failed over to DR') : (ko ? '장애 전환 실패' : 'Failover failed')) : x.ok ? (ko ? `${x.kind === 'full' ? '전체' : '증분'} 복제 완료` : `${x.kind === 'full' ? 'Full' : 'Incremental'} copy done`) : (ko ? '복제 실패' : 'Copy failed')}${x.ok && x.bytes ? ` · ${srBytes(x.bytes)}` : ''}`,
     }))
-    // 대역폭: 실행마다의 평균 속도를 시간순으로 이음 (24시간 안)
+    // 선택한 그룹의 최근 24시간 실행 기록에서 구간과 마지막 속도를 표시
     const cardBw: DrCardBw[] = cardRuns.filter(x => x.ok && x.bps != null && Date.now() - Date.parse(x.at) < 86_400_000).map(x => ({ at: x.at, bps: Number(x.bps) || 0 }))
     return { snapshots: cardSnaps, bandwidth: cardBw }
   }
@@ -4951,8 +4951,10 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, overflowWrap: 'anywhere', '& .MuiButton-root, & .MuiChip-root, & .MuiAlert-root': { borderRadius: '3px' }, '& .MuiTableCell-root': { whiteSpace: 'normal' } }}>
-      <Box sx={{...netRow,justifyContent:'flex-end',fontSize:12,color:'text.secondary'}}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: view === 'dashboard' ? '10px' : 1.5, minWidth: 0, overflowWrap: 'anywhere', '& .MuiButton-root, & .MuiChip-root, & .MuiAlert-root': { borderRadius: '3px' }, '& .MuiTableCell-root': { whiteSpace: 'normal' } }}>
+      <Box sx={{ ...netRow, justifyContent: 'flex-end', fontSize: 12, color: 'text.secondary',
+        ...(show('dashboard') && { ...dashboardStyle, fontSize: 13, color: 'var(--dash-sub)',
+          '& .MuiButton-root': { height: 32, fontSize: 14, borderRadius: '5px' } }) }}>
         {updatedAt && <span>{ko?'목록 갱신':'List updated'} {updatedAt.toLocaleTimeString(ko?'ko-KR':'en-GB',{hour12:false})}</span>}
         <Button size='small' variant='outlined' aria-pressed={autoRefresh} onClick={()=>setAutoRefresh(v=>!v)}>
           {ko?'자동 새로 고침':'Auto refresh'} · {autoRefresh?L.sec(d.replicas.some(r=>r.transfer)?5:15):(ko?'멈춤':'Paused')}
@@ -4960,7 +4962,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         {refresh}
       </Box>
       {!d.licensed && <Alert severity='info'>{L.needLicense}</Alert>}
-      {/* 보호 그룹 카드 → 보호 상태 · 복제 대역폭 → DR 훈련 → 최근 활동 */}
+      {/* 보호 그룹과 전체 현황 아래에 DR 훈련 정보를 표시한다. */}
       {show('dashboard') && !dash && d.replicas.length > 0 && <Alert severity='info'>{ko ? '현황에 표시할 사이트 정보가 없습니다. 복제 작업에서 VM별 상태를 확인하세요.' : 'No site details available. Check individual VM status in Replication jobs.'}</Alert>}
       {show('dashboard') && dash && (
         <>
@@ -4970,20 +4972,14 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
               ko={ko} view={cardsView} onView={setCardsView} selected={cardSel} onSelect={setCardSel} panelTab={cardTab} onPanelTab={setCardTab}
               actions={cardActions} historyFor={historyFor} onRunbook={e => { if (d.groups.some(x => x.id === e.group.id)) setJobOpen(e.group.id) }} />
           ) : (
-            <MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
-              connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} />
+            <><MoaviDrTopology sites={dash.sites} connectivity={dash.connectivity} latencyMs={0} jobs={dash.jobs}
+              connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} kpis={dash.kpis} /><DashboardCharts dash={dash} /></>
           )}
-          {/* Proxmox 사이트 복구와 같은 줄: 보호 상태 · 복제 대역폭 (서버 기록, 24시간 · 7일 · 30일) */}
-          <Box id='dr-overview-charts' tabIndex={-1} sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1.4fr)', xl: '1fr 1.4fr 1.1fr' },
-            '& > div': { borderRadius: '3px', border: netBorder, p: 1.5 },
-            '& > div > div:first-child': { ...netHead, mx: -1.5, mt: -1.5 },
-            '& > div:last-child': { gridColumn: { md: '1/-1', xl: 'auto' } }
+          <NetPanel title={L.drillCard} icon='flask-line' sx={{ ...dashboardStyle, ...cardStyle,
+            '& > div:first-of-type': { ...headingStyle, bgcolor: 'background.paper' },
+            '& .MuiTypography-caption': { fontSize: 13, color: 'var(--dash-sub)' },
+            '& .MuiCardContent-root': { p: '12px' },
           }}>
-            <MoaviSrProtection kpis={dash.kpis} summary={dash.summary} />
-            <MoaviSrBandwidth jobs={dash.jobs} connections={dash.sites.map(x => ({ id: x.cluster_id, name: x.name }))} throughputUrl={replicaThroughputUrl} />
-            <MoaviSrActivity activity={dash.activity} />
-          </Box>
-          <NetPanel title={L.drillCard} icon='flask-line'>
             <Box sx={{ ...netRow, p: 1.5, '& .MuiCard-root': { borderRadius: '3px' } }}>
               <Kpi label={L.lastDrill} value={k.lastDrill ? (k.lastDrill.state === 'passed' ? L.passed : L.failed) : L.none}
                 sub={k.lastDrill ? `${fmtTime(k.lastDrill.at, ko)} · ${L.vmsChecked(k.lastDrill.vms, k.lastDrill.passed)}` : undefined}

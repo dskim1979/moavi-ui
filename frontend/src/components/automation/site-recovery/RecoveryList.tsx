@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { Box, ButtonBase, Pagination } from '@mui/material'
+import { RecoveryMetrics } from '@/components/moavi/enterprise/RecoveryOverview'
 import {
   NetMetrics,
   NetPanel,
@@ -24,6 +25,7 @@ type Filter<T> = [string, string, (item: T) => boolean]
 export function useRecoveryList<T>(
   rows: T[],
   config: {
+    overview?: boolean
     title: string
     id: (item: T) => string
     columns: Column<T>[]
@@ -85,12 +87,14 @@ export function useRecoveryList<T>(
     setSort({ index: -1, desc: false })
     choose(undefined)
   }
+  const Metrics = config.overview ? RecoveryMetrics : NetMetrics
   const summary = (
-    <NetMetrics
+    <Metrics
       items={metrics.map(({ filter: key, ...item }) =>
         key === undefined
           ? item
-          : { ...item, active: key !== '' && key === filter, onClick: () => set(key === filter ? '' : key) }
+          : { ...item, active: (config.overview || key !== '') && key === filter,
+              onClick: config.overview && item.onClick ? item.onClick : () => set(key === filter ? '' : key) }
       )}
     />
   )
@@ -140,7 +144,7 @@ export function useRecoveryList<T>(
           aria-label={title}
           sx={{
             width: '100%',
-            minWidth: columns.length * 95,
+            minWidth: config.overview ? 0 : columns.length * 95,
             textAlign: 'left',
             borderCollapse: 'collapse',
             fontVariantNumeric: 'tabular-nums',

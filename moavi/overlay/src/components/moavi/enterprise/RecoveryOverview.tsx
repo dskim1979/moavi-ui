@@ -47,9 +47,15 @@ export function RecoveryOverview({ summary, table, charts, children, detailsRef 
           <Box sx={groupListStyle}>{table}</Box>
           <Box sx={{ order: 1, minWidth: 0 }}>{charts}</Box>
         </Box>
-        {children && <Box ref={detailsRef} tabIndex={detailsRef ? -1 : undefined} sx={{ ...column, scrollMarginTop: 80 }}>
-          {children}
-        </Box>}
+        {children && (
+          <Box ref={detailsRef} tabIndex={detailsRef ? -1 : undefined} sx={{
+            ...column, scrollMarginTop: 80,
+            // 선택 표시는 목록에서만 강조한다. 오른쪽에는 한 그룹만 나온다.
+            '--diagram-border': 'var(--dash-line)',
+          }}>
+            {children}
+          </Box>
+        )}
       </Box>
     </Box>
   )
@@ -65,7 +71,7 @@ const groupListStyle = {
     ...headingStyle, py: 0, bgcolor: 'background.paper', color: 'var(--dash-ink)',
     '& > div': { flex: '1 1 310px', justifyContent: 'flex-end', gap: '7px', py: '4px' },
     '& input[type=search], & div:has(> input[type=search]):not(:has(select))': {
-      width: 'clamp(130px,14vw,220px)', flex: '0 1 auto', minWidth: 105,
+      maxWidth: 'clamp(130px,14vw,220px)', flex: '1 1 105px', minWidth: 105,
     },
     '& div:has(> input[type=search]):not(:has(select)) input[type=search]': { width: '100%' },
     '& input[type=search], & select': {

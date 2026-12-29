@@ -210,6 +210,7 @@ function storeOf(e: DrCardEntry, side: MapSide) {
 function SiteBox({ e, side, role, L, pal, tid }: { e: DrCardEntry; side: MapSide; role: 'src' | 'dr'; L: T; pal: Pal; tid: string }) {
   const site: MapSite = side === 'a' ? e.model.a : e.model.b
   const source = role === 'src'
+  const location = site.location || site.name
   const color = pal.dark ? (source ? '#cfe0ff' : '#ffe1b8') : source ? 'var(--dash-blue)' : '#354964'
   const st = storeOf(e, side)
   const pct = st.usedPct != null ? Math.max(0, Math.min(100, Math.round(st.usedPct))) : null
@@ -226,11 +227,11 @@ function SiteBox({ e, side, role, L, pal, tid }: { e: DrCardEntry; side: MapSide
     }}>
       <Box sx={{ ...row, color, fontWeight: 680, fontSize: 14, mb: '5px' }}>
         <Box data-testid='drcard-server' sx={{ display: 'flex' }}><Ic d={P.server} size={21} /></Box>
-        <span>{source ? L.source : L.dr} · {site.location || site.name}</span>
+        <span>{source ? L.source : L.dr}{location && ' · ' + location}</span>
       </Box>
       <Box>
         <Box sx={{ color: 'var(--dash-ink)', fontWeight: 670, fontSize: 14 }}>{site.product}</Box>
-        <Box title={site.host || site.name} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{site.host || site.name}</Box>
+        <Box title={site.host || site.name} sx={{ minHeight: 19, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{site.host || site.name}</Box>
       </Box>
       <Box sx={{ ...row, flexWrap: 'wrap', columnGap: '10px', mt: '3px' }}>
         {site.nodes != null && <Box sx={row}><Ic d={P.server} size={14} />{vmware ? L.esxi(site.nodes) : L.nodes(site.nodes)}</Box>}
@@ -329,7 +330,7 @@ function GroupCard({ e, selected, onSelect, onRunbook, L, ko, pal }: { e: DrCard
   return (
     <Box data-testid={'drcard-' + e.group.id} onClick={onSelect} sx={{
       ...cardStyle, containerType: 'inline-size', cursor: 'pointer', overflowWrap: 'anywhere', bgcolor: pal.panel,
-      borderColor: selected ? 'var(--dash-accent)' : pal.line,
+      borderColor: selected ? 'var(--diagram-border, var(--dash-accent))' : pal.line,
     }}>
       <Box sx={headingStyle}>
         <Ic d={P.server} color='var(--dash-blue)' />

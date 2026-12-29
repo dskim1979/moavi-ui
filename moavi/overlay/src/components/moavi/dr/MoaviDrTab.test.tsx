@@ -1,5 +1,6 @@
 // MOAVI 사이트 복구 > 다른 하이퍼바이저 보호 — 그려지는지 · 테스트 VM 만들기 · 운영으로 전환 확인 입력
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { createTheme, ThemeProvider } from '@mui/material/styles'
 import { SWRConfig } from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -198,14 +199,24 @@ describe('MoaviDrTab', () => {
       summary: { synced: 1, syncing: 0, pending: 0, error: 0, paused: 0, no_match: 0, partial: 0 },
       activity: [{ timestamp: ago(30), type: 'sync', severity: 'success', message: 'erp-db: 복제 완료' }],
     }
-    renderWithProviders(wrap())
+    const theme = createTheme({ palette: { mode: 'dark' } })
+    renderWithProviders(<ThemeProvider theme={theme}>{wrap()}</ThemeProvider>)
     // 보호 그룹 카드 — VMware(왼쪽, 원본)에서 Proxmox(오른쪽, DR)로. 양쪽에 같은 서버 아이콘을 쓴다.
     expect(await screen.findByTestId('drcards')).toBeInTheDocument()
+    const board = screen.getByTestId('drcards')
+    expect(getComputedStyle(board).getPropertyValue('--dash-ink')).toBe(theme.palette.text.primary)
+    expect(screen.getByTestId('drcards-sum-total')).toHaveAttribute('aria-pressed', 'true')
+    expect(board).toContainElement(document.getElementById('dr-overview-charts'))
+    expect(board).toContainElement(screen.getByTestId('drcards-bw'))
+    expect(screen.getByTestId('drcards-bw').querySelector('svg')).toBeNull()
     const src = screen.getAllByTestId(/^drcard-src-/)[0]
     expect(src.textContent).toContain('vcenter-01')
     expect(src.textContent).toContain('VMware vSphere')
     expect(within(src).getByTestId('drcard-server')).toBeInTheDocument()
-    expect(screen.getAllByTestId(/^drcard-dr-/)[0].textContent).toContain('Proxmox VE')
+    const target = screen.getAllByTestId(/^drcard-dr-/)[0]
+    expect(target).toHaveTextContent('Proxmox VE')
+    expect(within(target).getByTestId('drcard-server')).toBeInTheDocument()
+    expect(target).not.toHaveTextContent('DR · Proxmox VE')
     expect(screen.getByTestId('drcards-act-planned')).toHaveTextContent(/원본은 자동으로 꺼지지 않음|VMware stays on if running/)
     expect(screen.getAllByText(/VMware vSphere/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Proxmox VE/).length).toBeGreaterThan(0)
