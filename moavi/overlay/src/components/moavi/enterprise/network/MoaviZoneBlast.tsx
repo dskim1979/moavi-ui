@@ -1,5 +1,7 @@
 'use client'
 
+import { NetMetrics, NetPanel, NetSearch, NetSelect, netCard, netHead, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 // MOAVI 침해 확산 범위 — 출발 영역을 고르면, 그 영역이 뚫렸을 때 허용 규칙을 타고 닿는 영역을 단계별 고리로
 //  계산은 netBlast (화면과 분리 — 시험 대상). 고리 위 영역을 누르면 그 영역을 출발점으로 다시 셈
 //  마우스를 올리면 기존 지도처럼 그 경로만 진하게 + 설명 카드. 영역 상자·서비스 글자는 서로 겹치지 않게 자리를 잡음
@@ -48,12 +50,17 @@ function fitName(name: string, size: number, width: number) {
   return label + '…'
 }
 
-export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
+export default function MoaviZoneBlast( { zones, flows, onOpenZone, members, onOpenVm }: {
+  members?: ReadonlyMap<string, { key: string; name: string; ips: string[] }[]> | null
+  onOpenVm?: (key: string) => void
   zones: BlastZone[]
   flows: BlastFlow[]
   onOpenZone?: (zoneId: string) => void
 }) {
   const theme = useTheme()
+  const tr = useNetText()
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('')
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const widest = useMemo(() => widestBlast(zones, flows), [zones, flows])
@@ -132,15 +139,25 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
   })
   const taken = [...boxes]
   const labelAt = new Map(lines.map(l => [l.s.zone.id, l.text ? placeLabel(t => ({ x: l.A.x + (l.B.x - l.A.x) * t, y: l.A.y + (l.B.y - l.A.y) * t }), textWidth(l.text, 10.5) + 14, 18, taken) : null]))
+  const rows = zones.filter(z => !filter || filter === z.id).flatMap(z => (members?.get(z.id) ?? [])
+    .filter(vm => [vm.name, z.name, ...vm.ips].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    .map(vm => ({ z, vm, step: stepOf.get(z.id) })))
   const hoverProps = (id: string) => ({ onMouseEnter: () => setHover(id), onMouseLeave: () => setHover(null) })
 
   return (
-    <Box data-testid='zone-blast' sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 280px' }, bgcolor: dark ? '#0F1626' : '#F6F8FC' }}>
-      <Box sx={{ position: 'relative', minHeight: 420 }}>
-        <Box sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: RED, color: '#fff', fontSize: 12, fontWeight: 700 }}>
-            <i className='ri-focus-3-line' aria-hidden='true' />{L.title}
-          </Box>
+    <Box data-testid="zone-blast" sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 1.5 }}>
+      <NetMetrics items={[
+        { label: L.start, value: result.start.name, hint: L.vms(result.start.members), icon: 'focus-3-line' },
+        { label: tr('도달 가능 영역', 'Reachable zones'), value: result.reachedZones, total: zones.length - 1, color: 'error.main' },
+        { label: tr('도달 가능 VM', 'Reachable VMs'), value: result.reachedVms, total: result.totalVms, icon: 'computer-line', color: 'error.main' },
+        { label: tr('바로 도달', 'Directly reachable'), value: result.steps.filter(s => s.level === 1).length, icon: 'route-line' },
+        { label: tr('최대 확산 단계', 'Maximum steps'), value: result.maxLevel, icon: 'git-branch-line' },
+        { label: L.unreached, value: unreached.length, total: zones.length - 1, color: 'success.main', icon: 'shield-check-line' },
+      ]} />
+      <Box sx={netSplit}>
+      <Box sx={{ ...netCard, position: 'relative', minHeight: 420 }}>
+        <Box sx={netHead}>
+          {L.title}
           <Select size='small' value={result.start.id} onChange={e => setPicked(String(e.target.value))} inputProps={{ 'aria-label': L.start }} sx={{ bgcolor: 'background.paper', fontSize: 13, height: 30, minWidth: 150, maxWidth: '100%' }}>
             {zones.map(z => <MenuItem key={z.id} value={z.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{z.name}</MenuItem>)}
           </Select>
@@ -230,9 +247,9 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
       </Box>
 
       {/* 오른쪽 요약 */}
-      <Box sx={{ borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderTop: { xs: '1px solid var(--mui-palette-divider)', md: 0 }, borderColor: 'divider', bgcolor: 'background.paper', p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column', gap: 1.5, pb: 2, '& > :not(:first-child)': { mx: 1.5 } }}>
+        <Box sx={netHead}>{L.ifBreached}</Box>
         <Box>
-          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{L.ifBreached}</Typography>
           <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 700, color: result.reachedVms ? 'error.main' : 'var(--mui-palette-success-main)', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{result.steps.length ? L.zones(result.reachedZones, pct) : L.contained}</Typography>
         </Box>
@@ -251,7 +268,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           )
         })}
         {cut && (
-          <Box data-testid='blast-cut' sx={{ overflowWrap: 'anywhere', mt: 0.5, p: 1.5, borderRadius: 3, bgcolor: alpha(MOAVI_BLUE, 0.07) }}>
+          <Box data-testid='blast-cut' sx={{ overflowWrap: 'anywhere', mt: 0.5, p: 1.5, borderRadius: '3px', bgcolor: alpha(MOAVI_BLUE, 0.07) }}>
             <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: MOAVI_BLUE, display: 'flex', alignItems: 'center', gap: 0.5 }}><i className='ri-lightbulb-flash-line' aria-hidden='true' />{L.cut}</Typography>
             <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: 0.5 }}>{L.cutText(name(cut.flow.src_zone_id), name(cut.flow.dst_zone_id), flowService(cut.flow), cut.saves)}</Typography>
           </Box>
@@ -260,6 +277,21 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           <Button size='small' variant='outlined' onClick={() => onOpenZone(result.start.id)} sx={{ mt: 'auto', textTransform: 'none', alignSelf: 'flex-start' }}>{L.open}</Button>
         )}
       </Box>
+      </Box>
+      {members && <NetPanel sx={{ mt: 1.5 }} title={tr('VM별 도달 범위', 'Reachability by VM')} icon="route-line" action={<>
+        <NetSearch label={tr('영역, VM 검색', 'Zone or VM')} value={query} onChange={setQuery} />
+        <NetSelect label={tr('영역', 'Zone')} value={filter} options={[[ '', tr('전체 영역','All zones') ], ...zones.map((z): [string,string] => [z.id,z.name])]} onChange={setFilter} />
+      </>}>
+        <Box component="table" sx={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', '& td': { borderTop: '1px solid var(--mui-palette-divider)' } }}>
+          <thead><tr><th>VM</th><th>{tr('소속 영역','Zone')}</th><th>{tr('도달 단계','Step')}</th><th>{L.path}</th><th>{L.via}</th></tr></thead>
+          <tbody>{rows.map(({vm,z,step}) => <Box component="tr" key={vm.key} {...hoverProps(z.id)} sx={{ '&:hover': { bgcolor: 'action.hover' } }}>
+            <td>{onOpenVm ? <Button size="small" onClick={() => onOpenVm(vm.key)}>{vm.name}</Button> : vm.name}</td><td>{z.name}</td>
+            <td>{step ? L.level(step.level) : z.id === startId ? L.origin : L.unreached}</td>
+            <td>{step ? chainTo(z.id).map(name).join(' → ') : '—'}</td><td>{step?.via.services.join(', ') || '—'}</td>
+          </Box>)}</tbody>
+        </Box>
+        {!rows.length && <Box sx={{ p: 2 }}>{tr('표시할 VM이 없습니다.', 'No matching VMs.')}</Box>}
+      </NetPanel>}
     </Box>
   )
 }

@@ -487,6 +487,11 @@ network_view('microseg/MicrosegTab.tsx', '          connectionName={connectionNa
     ('        <DeploymentWizard\n          open={wizardOpen}\n', '        <DeploymentWizard\n          connectionName={connectionName}\n          open={wizardOpen}\n'),
 ])
 
+
+network_view('microseg/ZoneMap.tsx', '                members={input.members}', [
+    ('              <MoaviZoneBlast\n                zones={zones.map(z => ({ id: z.id, name: z.name, color: z.color, isolate: z.isolate_members, members: membersByZone.get(z.id)?.length ?? 0 }))}\n', '              <MoaviZoneBlast\n                members={input.members}\n                onOpenVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }}\n                zones={zones.map(z => ({ id: z.id, name: z.name, color: z.color, isolate: z.isolate_members, members: membersByZone.get(z.id)?.length ?? 0 }))}\n'),
+])
+
 # 4-0) PDF 변환 이미지(moavi-weasyprint): 한글 글꼴(나눔고딕·나눔명조, Debian fonts-nanum)을 이미지에 포함
 #      → 설치 때 글꼴을 따로 받지 않아도 됨 (moavi-backend 워크플로가 weasyprint/ 를 빌드)
 #      fonts-nanum-extra: 보고서 제목·KPI 숫자에 쓰는 나눔고딕 ExtraBold(800)

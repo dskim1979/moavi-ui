@@ -650,6 +650,8 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
             )}
             {!matrix && shown === 'blast' && (
               <MoaviZoneBlast
+                members={input.members}
+                onOpenVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }}
                 zones={zones.map(z => ({ id: z.id, name: z.name, color: z.color, isolate: z.isolate_members, members: membersByZone.get(z.id)?.length ?? 0 }))}
                 flows={policy.flows}
                 onOpenZone={selectZone}
