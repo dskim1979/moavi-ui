@@ -1,5 +1,7 @@
 'use client'
 
+import { NetMetrics, NetPanel, netSplit, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { paletteAlpha } from '../paletteAlpha'
 import { Fragment, useRef, useState, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
@@ -136,6 +138,9 @@ export default function SecurityGroupsPanel({
 
   // ── State ──
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set())
+  const tr = useNetText()
+  const [focus, setFocus] = useState('')
+  const [usage, setUsage] = useState<'all' | 'used' | 'unused' | 'zone'>('all')
   const [search, setSearch] = useState('')
 
   // Rule CRUD
@@ -209,19 +214,27 @@ export default function SecurityGroupsPanel({
     })
   }, [securityGroups, vmFirewallData, deployedSnapshot, groupUsage, zoneTags])
 
+  const known = (s: PolicySection) => !membersPending(s.id) && s.appliedToKnown !== false && guestsNotScanned === 0 && !loadError
+  const linked = new Set(sections.flatMap(s => s.appliedTo.map(vm => vm.vmid)))
+  const used = sections.filter(s => s.appliedTo.length > 0)
+  const unused = sections.filter(s => known(s) && s.appliedTo.length === 0)
+  const managed = sections.filter(s => isZoneGroup(s.id))
   // ── Filter by search ──
   const filteredSections = useMemo(() => {
-    if (!search.trim()) return sections
+    const source = usage === 'all' ? sections : usage === 'zone' ? managed : usage === 'used' ? used : unused
+    if (!search.trim()) return source
     const q = search.toLowerCase()
-    return sections.filter(s =>
+    return source.filter(s =>
       s.name.toLowerCase().includes(q) ||
       s.comment?.toLowerCase().includes(q) ||
       s.rules.some(r => r.comment?.toLowerCase().includes(q) || r.source?.toLowerCase().includes(q) || r.dest?.toLowerCase().includes(q))
     )
-  }, [sections, search])
+  }, [sections, search, usage, managed, used, unused])
+  const selectedGroup = filteredSections.find(s => s.id === focus)
 
   // ── Section expand/collapse ──
   const toggleSection = (id: string) => {
+    setFocus(id)
     setExpandedSections(prev => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -496,6 +509,11 @@ export default function SecurityGroupsPanel({
           cursor: 'pointer',
           '& td': { borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }
         }}
+        tabIndex={0}
+        aria-expanded={isExpanded}
+        onKeyDown={e => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSection(section.id) }
+        }}
         onClick={() => toggleSection(section.id)}
       >
         <TableCell
@@ -650,9 +668,17 @@ export default function SecurityGroupsPanel({
         </Alert>
       )}
 
+      <NetMetrics items={[
+        { label: tr('보안 그룹', 'Security groups'), value: sections.length, icon: 'shield-line', active: usage === 'all', onClick: () => setUsage('all') },
+        { label: tr('그룹 규칙', 'Group rules'), value: sections.reduce((n,s) => n + s.ruleCount, 0), icon: 'list-check' },
+        { label: tr('연결된 VM', 'Linked guests'), value: sections.every(known) ? linked.size : linked.size ? linked.size + '+' : '—', icon: 'computer-line' },
+        { label: tr('영역 관리', 'Managed by zones'), value: managed.length, total: sections.length, active: usage === 'zone', onClick: () => setUsage(usage === 'zone' ? 'all' : 'zone') },
+        { label: tr('미사용 그룹', 'No linked guests'), value: unused.length, total: sections.length, color: 'warning.main', hint: tr('조회 완료 기준','Verified groups only'), active: usage === 'unused', onClick: () => setUsage(usage === 'unused' ? 'all' : 'unused') },
+        { label: tr('사용 중인 그룹', 'Groups in use'), value: used.length, total: sections.length, color: 'success.main', active: usage === 'used', onClick: () => setUsage(usage === 'used' ? 'all' : 'used') },
+      ]} />
       {/* Toolbar */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Box sx={{ ...netHead, justifyContent: 'space-between', mb: 1 }}>
+        <Box sx={netRow}>
           <TextField
             size="small" placeholder={t('networkPage.searchPolicies')} value={search}
             onChange={e => setSearch(e.target.value)}
@@ -660,7 +686,7 @@ export default function SecurityGroupsPanel({
               startAdornment: <i className="ri-search-line" style={{ marginRight: 6, fontSize: 16, color: theme.palette.text.disabled }} />,
               sx: { fontSize: 13 }
             }}
-            sx={{ width: 240 }}
+            sx={{ width: 'min(240px,100%)' }}
           />
           <Button size="small" variant="outlined" onClick={expandAll}>{t('common.expandAll')}</Button>
           <Button size="small" variant="outlined" onClick={collapseAll}>{t('common.collapseAll')}</Button>
@@ -677,9 +703,10 @@ export default function SecurityGroupsPanel({
         </Box>
       </Box>
 
+      <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', xl: selectedGroup ? 'minmax(0,1fr) 300px' : 'minmax(0,1fr)' } }}>
       {/* SG flat table */}
       {filteredSections.length > 0 ? (
-        <TableContainer component={Paper} sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.1)}` }}>
+        <TableContainer component={Paper} sx={{ borderRadius: '3px', border: `1px solid ${paletteAlpha(theme, 'divider', 0.1)}` }}>
           <Table size="small">
             <RulesTableHead withLogs />
             <TableBody>
@@ -699,6 +726,23 @@ export default function SecurityGroupsPanel({
         </Paper>
       )}
 
+      {selectedGroup && <NetPanel title={tr('그룹 상세', 'Group details')} icon="shield-line">
+        <Box sx={{ p: 1.5, fontSize: 13 }}>
+          <b>{tr('이름', 'Name')} · {selectedGroup.name}</b>
+          <Box sx={{ color: 'text.secondary', my: 1 }}>{selectedGroup.comment}</Box>
+          {isZoneGroup(selectedGroup.id) && <Alert severity="info">{zoneLock}</Alert>}
+          <Box sx={{ my: 1 }}>{tr('활성 규칙', 'Enabled rules')} · {selectedGroup.activeRuleCount} / {selectedGroup.ruleCount}</Box>
+          <Box sx={netHead}>{tr('연결된 VM', 'Linked guests')}</Box>
+          {selectedGroup.appliedTo.map(vm => <Box key={vm.vmid} sx={{ py: 1, borderBottom: '1px solid var(--mui-palette-divider)' }}>{vm.name} · {vm.vmid} · {vm.node}</Box>)}
+          {!known(selectedGroup) ? <Typography variant="caption">{t('networkPage.rulesOnDemand.membersUnknown')}</Typography> : !selectedGroup.appliedTo.length && <Typography variant="caption">{t('networkPage.noVmsReferencing')}</Typography>}
+          <Box sx={{ ...netRow, mt: 1.5 }}>
+            <Button size="small" variant="outlined" onClick={() => setMembersOf(selectedGroup.id)}>{tr('구성원 보기','View members')}</Button>
+            <Button size="small" onClick={() => setLogsOf(selectedGroup.id)}>{tr('방화벽 기록 보기','View firewall logs')}</Button>
+            <Button size="small" color="inherit" onClick={() => setFocus('')}>{tr('상세 닫기','Hide details')}</Button>
+          </Box>
+        </Box>
+      </NetPanel>}
+      </Box>
       {/* ══ DIALOGS ══ */}
 
       {/* Rule form dialog */}
