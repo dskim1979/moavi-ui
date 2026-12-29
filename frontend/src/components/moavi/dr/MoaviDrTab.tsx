@@ -1435,6 +1435,7 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
 
 function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClose: () => void; onDone: () => void; L: L }) {
   const toast = useToast()
+  const ko = useLocale() !== 'en'
   const { data: opt, error: optionsError } = useOptions(test?.jobId ?? null)
   const [name, setName] = useState('')
   const [bridge, setBridge] = useState('')
@@ -1444,40 +1445,123 @@ function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClos
   const [onboot, setOnboot] = useState(true)
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setBusy(false) }, [test])
+  useEffect(() => {
+    setBusy(false)
+  }, [test])
   useEffect(() => {
     const n = opt?.data?.nics?.[0]
-    setName(opt?.data?.name ?? ''); setBridge(n?.bridge ?? ''); setVlan(n?.vlan ?? ''); setRestoreMac(false); setQcow2(false); setOnboot(true); setConfirm('')
+    setName(opt?.data?.name ?? '')
+    setBridge(n?.bridge ?? '')
+    setVlan(n?.vlan ?? '')
+    setRestoreMac(false)
+    setQcow2(false)
+    setOnboot(true)
+    setConfirm('')
   }, [test, opt])
   if (!test) return null
   return (
-    <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.pTitle(test.vmName)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
-        <Typography variant='body2'>{L.pLead}</Typography>
-        <Alert severity='warning'>{L.pWarn}</Alert>
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
+      <RecoveryTitle
+        icon='route-line'
+        title={L.pTitle(test.vmName)}
+        subtitle={ko ? '테스트 VM · 운영망 연결' : 'Test VM · production network'}
+        onClose={onClose}
+        risk
+      />
+      <DialogContent
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}
+      >
+        <Alert severity='error'>
+          {L.pLead} {ko ? '운영 전환은 되돌릴 수 없습니다.' : 'Promotion cannot be undone.'}
+        </Alert>
+        <NetMetrics
+          items={[
+            { label: ko ? '테스트 VM' : 'Test VM', value: test.vmid ?? '—', hint: test.vmName, icon: 'computer-line' },
+            { label: L.colNet, value: netLabel(test.network, L), icon: 'global-line' },
+            { label: L.colExpire, value: ko ? '전환 시 해제' : 'Removed on promotion', icon: 'time-line' }
+          ]}
+        />
         {optionsError && <Alert severity='error'>{L.optionsError}</Alert>}
-        <TextField size='small' label={L.pName} value={name} onChange={e => setName(e.target.value)} />
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          <TextField select={!!opt?.data?.bridges.length} size='small' label={L.pBridge} value={bridge} onChange={e => setBridge(e.target.value)} sx={{ minWidth: 140 }}>
-            {(opt?.data?.bridges ?? []).map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
-          </TextField>
-          <TextField size='small' type='number' label={L.vlan} value={vlan} onChange={e => setVlan(e.target.value ? Number(e.target.value) : '')} sx={{ width: 150 }} />
-        </Box>
-        <FormControlLabel control={<Checkbox checked={restoreMac} onChange={e => setRestoreMac(e.target.checked)} />} label={L.pRestoreMac} />
-        <FormControlLabel control={<Checkbox checked={qcow2} onChange={e => setQcow2(e.target.checked)} />} label={L.pQcow2} />
-        <FormControlLabel control={<Checkbox checked={onboot} onChange={e => setOnboot(e.target.checked)} />} label={L.pOnboot} />
-        <TextField size='small' label={L.pConfirm(test.vmid)} value={confirm} onChange={e => setConfirm(e.target.value)} />
+        <NetPanel title={ko ? '운영 VM 설정' : 'Production VM settings'} icon='settings-3-line'>
+          <Box sx={formBody}>
+            <Box sx={{ ...netRow, '& .MuiTextField-root': { flex: '1 1 160px' } }}>
+              <TextField size='small' label={L.pName} value={name} onChange={(e) => setName(e.target.value)} />
+              <TextField
+                select={!!opt?.data?.bridges.length}
+                size='small'
+                label={L.pBridge}
+                value={bridge}
+                onChange={(e) => setBridge(e.target.value)}
+                sx={{ minWidth: 140 }}
+              >
+                {(opt?.data?.bridges ?? []).map((b) => (
+                  <MenuItem key={b} value={b}>
+                    {b}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                size='small'
+                type='number'
+                label={L.vlan}
+                value={vlan}
+                onChange={(e) => setVlan(e.target.value ? Number(e.target.value) : '')}
+                sx={{ width: 150 }}
+              />
+            </Box>
+            <Box sx={netRow}>
+              <FormControlLabel
+                control={<Checkbox checked={restoreMac} onChange={(e) => setRestoreMac(e.target.checked)} />}
+                label={L.pRestoreMac}
+              />
+              <FormControlLabel control={<Checkbox checked={qcow2} onChange={(e) => setQcow2(e.target.checked)} />} label={L.pQcow2} />
+              <FormControlLabel control={<Checkbox checked={onboot} onChange={(e) => setOnboot(e.target.checked)} />} label={L.pOnboot} />
+            </Box>
+          </Box>
+        </NetPanel>
+        <Alert severity='warning'>{L.pWarn}</Alert>
+        <TextField
+          sx={verifyStyle}
+          autoComplete='off'
+          size='small'
+          label={L.pConfirm(test.vmid)}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button color='warning' variant='contained' disabled={busy || confirm !== String(test.vmid)} data-testid='dr-promote-run' startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined} onClick={async () => {
-          setBusy(true)
-          try {
-            await post({ action: 'promoteTest', id: test.id, name, bridge: bridge || null, vlan: vlan || null, restoreMac, qcow2, onboot, confirm })
-            toast.success(L.done); onDone(); onClose()
-          } catch (e: any) { toast.error(String(e?.message || e)); setBusy(false) }
-        }}>{L.promote}</Button>
+        <Button
+          color='error'
+          variant='contained'
+          disabled={busy || confirm !== String(test.vmid)}
+          data-testid='dr-promote-run'
+          startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined}
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await post({
+                action: 'promoteTest',
+                id: test.id,
+                name,
+                bridge: bridge || null,
+                vlan: vlan || null,
+                restoreMac,
+                qcow2,
+                onboot,
+                confirm
+              })
+              toast.success(L.done)
+              onDone()
+              onClose()
+            } catch (e: any) {
+              toast.error(String(e?.message || e))
+              setBusy(false)
+            }
+          }}
+        >
+          {L.promote}
+        </Button>
       </DialogActions>
     </Dialog>
   )
