@@ -511,6 +511,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const telemetryCounts = summarizeTelemetry(health?.agents)
   const expectedAgents = health?.agents?.length ?? 0
   // MOAVI: 많이 주고받은 VM 막대의 기준
+  const visibleTalkers = topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch))
+  const visiblePairs = (lensRows ?? topPairs).filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))
   const talkerMax = Math.max(1, ...topTalkers.map(t => t.bytes_in + t.bytes_out))
   const activeAgents = expectedAgents > 0 ? (telemetryCounts.receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
   const totalAgents = expectedAgents > 0 ? expectedAgents : (status?.agents?.length || 0)
@@ -747,14 +749,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <Table size="small" sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Node</TableCell>
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.node')}</TableCell>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>IP</TableCell>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>OVS</TableCell>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.telemetryColumn')}</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Target</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Sampling</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Flow Rate</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Samples</TableCell>
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.target')}</TableCell>
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.sampling')}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.flowRate')}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.samples')}</TableCell>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.lastReceived')}</TableCell>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}></TableCell>
                         </TableRow>
@@ -895,7 +897,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           )}
 
           {/* Top Talkers + Top Sources/Destinations */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: lens ? '1fr' : '1fr 1fr' }, gap: 2 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: lens ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
 
             {/* Top Talkers */}
             <Card variant="outlined" sx={{ ...panelSx('#1668E3'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
@@ -905,11 +907,12 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <i className="ri-bar-chart-horizontal-line" style={{ fontSize: 18, color: '#1668E3' }} />
                     {t('networkFlows.topTalkers')}
                   </Typography>
-                  <Chip label={`${status?.total_flows || 0} flows`} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
+                  <Chip label={t('networkFlows.flowCount', { count: status?.total_flows || 0 })} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
                 </Box>
                 <TextField
                   size="small"
                   placeholder={t('common.search')}
+                  inputProps={{ 'aria-label': t('networkFlows.searchVM') }}
                   value={talkerSearch}
                   onChange={(e) => setTalkerSearch(e.target.value)}
                   sx={{ mb: 1 }}
@@ -921,19 +924,21 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 />
                 {topTalkers.length === 0 ? (
                   <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />
+                ) : !visibleTalkers.length ? (
+                  <Typography role="status" color="text.secondary" sx={{ p: 2 }}>{t('networkFlows.noSearchMatch')}</Typography>
                 ) : (
                   <TableContainer sx={{ maxHeight: 400 }}>
                     <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>VM</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>In</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Out</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5, width: 70 }}>Trend</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.received')}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.sent')}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5, width: 70 }}>{t('networkFlows.trend')}</TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch)).map((talker) => (
+                        {visibleTalkers.map((talker) => (
                           <TableRow key={talker.vmid} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedVM(talker)}>
                             <TableCell sx={{ py: 0.75, fontSize: '0.8rem' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -1002,6 +1007,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 <TextField
                   size="small"
                   placeholder={t('common.search')}
+                  inputProps={{ 'aria-label': t('networkFlows.searchPair') }}
                   value={pairSearch}
                   onChange={(e) => setPairSearch(e.target.value)}
                   sx={{ mb: 1 }}
@@ -1019,24 +1025,24 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 )}
                 {topPairs.length === 0 ? (
                   <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />
+                ) : !visiblePairs.length ? (
+                  <Typography role="status" color="text.secondary" sx={{ p: 2 }}>{t('networkFlows.noSearchMatch')}</Typography>
                 ) : (
                   <MicrosegAccessProvider value={microsegAccess}>
                   <TableContainer sx={{ maxHeight: 400 }}>
                     <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Source</TableCell>
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.source')}</TableCell>
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Destination</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Bytes</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>Proto</TableCell>
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.destination')}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.volume')}</TableCell>
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.protocol')}</TableCell>
                           {lens && <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('microsegPilot.tab.title')}</TableCell>}
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {(lensRows ?? topPairs)
-                          .filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))
-                          .map((pair, idx) => (
+                        {visiblePairs.map((pair, idx) => (
                           <TableRow key={idx} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedPair(pair)}>
                             <TableCell sx={{ py: 0.75, maxWidth: 260 }}>
                               {lens ? (
@@ -1155,11 +1161,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           {selectedVM && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               {/* Traffic summary */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, overflowWrap: 'anywhere' }}>
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, textAlign: 'center' }}>
                     <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                      <i className="ri-arrow-down-line" style={{ fontSize: 12, color: theme.palette.success.main }} /> Inbound
+                      <i className="ri-arrow-down-line" style={{ fontSize: 12, color: theme.palette.success.main }} /> {t('networkFlows.received')}
                     </Typography>
                     <Typography variant="h6" fontWeight={800} color="success.main">
                       {formatBytes(selectedVM.bytes_in)}
@@ -1169,7 +1175,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, textAlign: 'center' }}>
                     <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                      <i className="ri-arrow-up-line" style={{ fontSize: 12, color: theme.palette.warning.main }} /> Outbound
+                      <i className="ri-arrow-up-line" style={{ fontSize: 12, color: theme.palette.warning.main }} /> {t('networkFlows.sent')}
                     </Typography>
                     <Typography variant="h6" fontWeight={800} color="warning.main">
                       {formatBytes(selectedVM.bytes_out)}
@@ -1199,7 +1205,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                         <YAxis tickFormatter={(v) => `${formatBytes(v)}/s`} tick={{ fontSize: 10 }} width={70} />
                         <RechartsTooltip
                           labelFormatter={(v) => new Date(v as number).toLocaleTimeString()}
-                          formatter={(value: number, name: string) => [`${formatBytes(value)}/s`, name === 'in' ? '↓ Inbound' : '↑ Outbound']}
+                          formatter={(value: number, name: string) => [`${formatBytes(value)}/s`, name === 'in' ? `↓ ${t('networkFlows.received')}` : `↑ ${t('networkFlows.sent')}`]}
                           contentStyle={{ fontSize: 11, borderRadius: 8, backgroundColor: theme.palette.background.paper, borderColor: theme.palette.divider, color: theme.palette.text.primary }}
                         />
                         <Area type="monotone" dataKey="in" stroke={theme.palette.success.main} fill={`${theme.palette.success.main}30`} strokeWidth={1.5} isAnimationActive={false} />
@@ -1251,7 +1257,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               </Box>
 
               {/* KPIs */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 2, mb: 2 }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, gap: 2, mb: 2, overflowWrap: 'anywhere' }}>
                 <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.volume')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>{formatBytes(selectedPair.bytes)}</Typography>

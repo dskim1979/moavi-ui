@@ -314,6 +314,71 @@ patch(FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx",
     ("loading: listsPhase === 'loading',", "loading: listsPhase === 'loading',\n          unavailable: listsPhase === 'unavailable',\n          policyUnavailable: !policy && !!microsegPolicy.error,"),
 ]])
 
+# 네트워크 보안 — 통신량 표·상세와 검색 결과 안내
+patch(FE / "src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [(re.escape(old), new, new) for old, new in [
+    ('topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch)).map((talker)', 'visibleTalkers.map((talker)'),
+    ('(lensRows ?? topPairs)\n                          .filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))\n                          .map((pair, idx)', 'visiblePairs.map((pair, idx)'),
+    ('  const talkerMax =', '  const visibleTalkers = topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch))\n  const visiblePairs = (lensRows ?? topPairs).filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))\n  const talkerMax ='),
+    ('                ) : (\n                  <TableContainer sx={{ maxHeight: 400 }}>', '                ) : !visibleTalkers.length ? (\n                  <Typography role="status" color="text.secondary" sx={{ p: 2 }}>{t(\'networkFlows.noSearchMatch\')}</Typography>\n                ) : (\n                  <TableContainer sx={{ maxHeight: 400 }}>'),
+    ('                ) : (\n                  <MicrosegAccessProvider value={microsegAccess}>', '                ) : !visiblePairs.length ? (\n                  <Typography role="status" color="text.secondary" sx={{ p: 2 }}>{t(\'networkFlows.noSearchMatch\')}</Typography>\n                ) : (\n                  <MicrosegAccessProvider value={microsegAccess}>'),
+    ('value={talkerSearch}', "inputProps={{ 'aria-label': t('networkFlows.searchVM') }}\n                  value={talkerSearch}"),
+    ('value={pairSearch}', "inputProps={{ 'aria-label': t('networkFlows.searchPair') }}\n                  value={pairSearch}"),
+    ('label={`${status?.total_flows || 0} flows`}', "label={t('networkFlows.flowCount', { count: status?.total_flows || 0 })}"),
+    ("gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 2, mb: 2", "gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, gap: 2, mb: 2, overflowWrap: 'anywhere'"),
+    ("gridTemplateColumns: '1fr 1fr', gap: 2", "gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, overflowWrap: 'anywhere'"),
+    ("md: lens ? '1fr' : '1fr 1fr'", "md: lens ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))'"),
+    (' /> Inbound', " /> {t('networkFlows.received')}"),
+    (' /> Outbound', " /> {t('networkFlows.sent')}"),
+    ("name === 'in' ? '↓ Inbound' : '↑ Outbound'", "name === 'in' ? `↓ ${t('networkFlows.received')}` : `↑ ${t('networkFlows.sent')}`"),
+    ('>In</TableCell>', ">{t('networkFlows.received')}</TableCell>"),
+    ('>Out</TableCell>', ">{t('networkFlows.sent')}</TableCell>"),
+    ('>Trend</TableCell>', ">{t('networkFlows.trend')}</TableCell>"),
+    ('py: 0.5 }}>Source</TableCell>', "py: 0.5 }}>{t('networkFlows.source')}</TableCell>"),
+    ('py: 0.5 }}>Destination</TableCell>', "py: 0.5 }}>{t('networkFlows.destination')}</TableCell>"),
+    ('>Proto</TableCell>', ">{t('networkFlows.protocol')}</TableCell>"),
+    ('py: 0.5 }}>Bytes</TableCell>', "py: 0.5 }}>{t('networkFlows.volume')}</TableCell>"),
+    ('>Node</TableCell>', ">{t('networkFlows.node')}</TableCell>"),
+    ('>Target</TableCell>', ">{t('networkFlows.target')}</TableCell>"),
+    ('>Sampling</TableCell>', ">{t('networkFlows.sampling')}</TableCell>"),
+    ('>Flow Rate</TableCell>', ">{t('networkFlows.flowRate')}</TableCell>"),
+    ('>Samples</TableCell>', ">{t('networkFlows.samples')}</TableCell>"),
+]])
+
+# 네트워크 보안 — 통신량 표와 검색 안내 번역
+patch(FE / "src/messages/ko.json", [(re.escape(old), new, new) for old, new in [
+    ('  "networkFlows": {', '  "networkFlows": {\n    "received": "수신",\n    "sent": "송신",\n    "trend": "추이",\n    "node": "노드",\n    "sampling": "표본 비율",\n    "samples": "표본 수",\n    "searchVM": "VM 이름 또는 번호 검색",\n    "searchPair": "출발지·목적지 IP 또는 목적지 포트 검색",\n    "noSearchMatch": "검색 결과가 없습니다. 검색어를 변경하거나 지우세요.",\n    "flowCount": "흐름 {count, number}개",'),
+    ('"source": "소스",\n    "application": "애플리케이션",\n    "destination": "목적지",', '"source": "출발지",\n    "application": "애플리케이션",\n    "destination": "목적지",'),
+    ('"volume": "볼륨",\n    "flowDetails": "플로우 상세"', '"volume": "통신량",\n    "flowDetails": "통신 흐름 상세"'),
+]])
+
+# 네트워크 보안 — 통신량 표와 검색 안내 번역
+patch(FE / "src/messages/en.json", [(re.escape(old), new, new) for old, new in [
+    ('  "networkFlows": {', '  "networkFlows": {\n    "received": "Inbound",\n    "sent": "Outbound",\n    "trend": "Trend",\n    "node": "Node",\n    "sampling": "Sampling",\n    "samples": "Samples",\n    "searchVM": "Search by VM name or ID",\n    "searchPair": "Search by source or destination IP or destination port",\n    "noSearchMatch": "No matches. Change or clear the search.",\n    "flowCount": "{count, plural, one {# flow} other {# flows}}",'),
+]])
+
+# 네트워크 보안 — 별칭과 IP 세트 제목 및 편집 단추 줄바꿈
+patch(FE / "src/app/(dashboard)/automation/network/components/ObjectsTab.tsx", [(re.escape(old), new, new) for old, new in [
+    ("justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(theme.palette.background.default, 0.5), borderLeft:", "justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, overflowWrap: 'anywhere', bgcolor: alpha(theme.palette.background.default, 0.5), borderLeft:"),
+    ("display: 'flex', gap: 1, alignItems: 'center' }}>\n                    <Chip label={`${ipset.members", "display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>\n                    <Chip label={`${ipset.members"),
+    ('display: \'flex\', alignItems: \'center\', gap: 1 }}>\n                      <Box component="span" data-testid={`ipset-dot-', 'display: \'flex\', alignItems: \'center\', gap: 1, flexWrap: \'wrap\' }}>\n                      <Box component="span" data-testid={`ipset-dot-'),
+    ('alignItems: \'center\', borderBottom: `1px solid ${paletteAlpha(theme, \'divider\', 0.15)}` }}>\n          <Box sx={{ display: \'flex\', alignItems: \'center\', gap: 2 }}>\n            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t(\'firewall.aliases\')}', 'alignItems: \'center\', flexWrap: \'wrap\', gap: 1, minHeight: 54, borderBottom: `1px solid ${paletteAlpha(theme, \'divider\', 0.15)}` }}>\n          <Box sx={{ display: \'flex\', flexWrap: \'wrap\', alignItems: \'center\', gap: 2 }}>\n            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t(\'firewall.aliases\')}'),
+    ('alignItems: \'center\', borderBottom: `1px solid ${paletteAlpha(theme, \'divider\', 0.15)}` }}>\n          <Box sx={{ display: \'flex\', alignItems: \'center\', gap: 2 }}>\n            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t(\'firewall.ipSets\')}', 'alignItems: \'center\', flexWrap: \'wrap\', gap: 1, minHeight: 54, borderBottom: `1px solid ${paletteAlpha(theme, \'divider\', 0.15)}` }}>\n          <Box sx={{ display: \'flex\', flexWrap: \'wrap\', alignItems: \'center\', gap: 2 }}>\n            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t(\'firewall.ipSets\')}'),
+]])
+
+# 네트워크 보안 — 로그 대상 이름과 선택 안내 가독성
+patch(FE / "src/app/(dashboard)/automation/network/components/LoggingTab.tsx", [(re.escape(old), new, new) for old, new in [
+    ('maxWidth: 520, flexShrink: 0', "maxWidth: 'min(520px, 100%)', flexShrink: 0"),
+    ('variant="body2" noWrap>{o.label}', 'variant="body2" noWrap title={o.label}>{o.label}'),
+    ('variant="caption" noWrap sx={{ color: \'text.disabled\', ml: \'auto\', pl: 2 }}>', 'variant="caption" noWrap title={caption(o)} sx={{ color: \'text.secondary\', ml: \'auto\', pl: 2 }}>'),
+    ("color: 'text.disabled', display: 'block', mt: 0.5, maxWidth: 520", "color: 'text.secondary', display: 'block', mt: 0.5, maxWidth: 520"),
+]])
+
+# 네트워크 보안 — 보안 그룹 이름과 설명을 읽을 수 있게 표시
+patch(FE / "src/app/(dashboard)/automation/network/components/rules/SecurityGroupsPanel.tsx", [(re.escape(old), new, new) for old, new in [
+    ('variant="caption" sx={{ color: \'text.secondary\', whiteSpace: \'nowrap\', overflow: \'hidden\', textOverflow: \'ellipsis\' }}>\n                  · {section.comment}', 'variant="caption" title={section.comment} sx={{ color: \'text.secondary\', whiteSpace: \'nowrap\', overflow: \'hidden\', textOverflow: \'ellipsis\' }}>\n                  · {section.comment}'),
+    ("fontWeight: 700, whiteSpace: 'nowrap' }}>{section.name}", "fontWeight: 700, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{section.name}"),
+]])
+
 # 4-0) PDF 변환 이미지(moavi-weasyprint): 한글 글꼴(나눔고딕·나눔명조, Debian fonts-nanum)을 이미지에 포함
 #      → 설치 때 글꼴을 따로 받지 않아도 됨 (moavi-backend 워크플로가 weasyprint/ 를 빌드)
 #      fonts-nanum-extra: 보고서 제목·KPI 숫자에 쓰는 나눔고딕 ExtraBold(800)

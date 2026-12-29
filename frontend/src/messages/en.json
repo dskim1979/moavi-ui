@@ -12142,6 +12142,16 @@
     "es": "Spanish"
   },
   "networkFlows": {
+    "received": "Inbound",
+    "sent": "Outbound",
+    "trend": "Trend",
+    "node": "Node",
+    "sampling": "Sampling",
+    "samples": "Samples",
+    "searchVM": "Search by VM name or ID",
+    "searchPair": "Search by source or destination IP or destination port",
+    "noSearchMatch": "No matches. Change or clear the search.",
+    "flowCount": "{count, plural, one {# flow} other {# flows}}",
     "tabFlows": "Flows",
     "setupDescription": "Enable sFlow monitoring to visualize network traffic between VMs, detect anomalies, and analyze bandwidth usage across your infrastructure.",
     "configuring": "Configuring sFlow...",

@@ -510,14 +510,14 @@ export default function SecurityGroupsPanel({
                 style={{ fontSize: 20, color: theme.palette.text.secondary, flexShrink: 0 }}
               />
               <Box component="span" data-testid={`sg-dot-${section.id}`} sx={objectDotSx(objectColour(section.id, microsegPolicy?.zones))} />
-              <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>{section.name}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{section.name}</span>
               {isZoneGroup(section.id) && (
                 <Tooltip title={zoneLock}>
                   <Chip size="small" variant="outlined" data-testid={`sg-locked-${section.id}`} icon={<i className="ri-lock-line" style={{ fontSize: 12 }} />} label={t('networkPage.zoneObjectChip')} sx={{ height: 20, fontSize: 10 }} />
                 </Tooltip>
               )}
               {section.comment && (
-                <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <Typography variant="caption" title={section.comment} sx={{ color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   · {section.comment}
                 </Typography>
               )}

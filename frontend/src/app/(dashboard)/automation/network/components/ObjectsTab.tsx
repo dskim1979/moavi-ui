@@ -183,8 +183,8 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
 
       {/* ── Aliases Section ── */}
       {(!view || view === 'aliases') && <Paper sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}`, mb: 3 }}>
-        <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 54, borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('firewall.aliases')}</Typography>
             <Chip label={t('firewall.aliasesCount', { count: aliases.length })} size="small" />
           </Box>
@@ -250,8 +250,8 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
 
       {/* ── IP Sets Section ── */}
       {(!view || view === 'ipsets') && <Paper sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
-        <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 54, borderBottom: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}` }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('firewall.ipSets')}</Typography>
             <Chip label={t('networkPage.setsAndEntries', { sets: ipsets.length, entries: totalIPSetEntries })} size="small" />
           </Box>
@@ -270,17 +270,17 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
               <Paper key={ipset.name} sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.15)}`, overflow: 'hidden' }}>
                 <Box
                   data-testid={`ipset-header-${ipset.name}`}
-                  sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(theme.palette.background.default, 0.5), borderLeft: `4px solid ${colour}` }}
+                  sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, overflowWrap: 'anywhere', bgcolor: alpha(theme.palette.background.default, 0.5), borderLeft: `4px solid ${colour}` }}
                 >
                   <Box sx={{ minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                       <Box component="span" data-testid={`ipset-dot-${ipset.name}`} sx={objectDotSx(colour)} />
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{ipset.name}</span>
                       {lockChip(ipset.name)}
                     </Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 12, display: 'block' }}>{ipset.comment || t('networkPage.noDescription')}</Typography>
                   </Box>
-                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Chip label={`${ipset.members?.length || 0} ${t('networkPage.entries')}`} size="small" />
                     <WriteTip {...lockTip(ipset.name)}>
                       <Button size="small" startIcon={<i className="ri-add-line" />} disabled={!objectWritable(ipset.name)} onClick={() => setIPSetEntryDialog({ open: true, ipsetName: ipset.name })}>
