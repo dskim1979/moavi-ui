@@ -182,6 +182,17 @@ describe('MoaviDrTab', () => {
     expect(screen.queryByText(/erp-db-test-1204/)).toBeNull()
   })
 
+  it('distinguishes an unavailable VMware source list from an empty one', async () => {
+    stub()
+    const fetchData = globalThis.fetch
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => url.includes('sources=')
+      ? Promise.resolve(new Response('{}', { status: 503 })) : fetchData(url, init))
+    openNewJob()
+    fireEvent.click(await screen.findByTestId('dr-group-addnew'))
+    expect(await screen.findByText(/Could not load VMware connections/)).toBeInTheDocument()
+    expect(screen.getByTestId('dr-src-next')).toBeDisabled()
+  })
+
   it('protects several VMs at once with the same replica settings', async () => {
     stub()
     openNewJob()
@@ -258,13 +269,14 @@ describe('MoaviDrTab', () => {
     data.drills = []
     data.groups = [{ ...keep.g, lastDrill: null, drill: { ...keep.g.drill, enabled: true, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz: 'Asia/Seoul' } }, nextDrillAt: ago(-600) }] as any
     renderWithProviders(wrap('simulation'))
-    expect(await screen.findByTestId('dr-drills-empty')).toHaveTextContent(/훈련 지금|Drill now/)
+    expect(await screen.findByTestId('dr-drills-empty')).toHaveTextContent(/지금 훈련|Drill now/)
     const row = screen.getByTestId('dr-drill-group-g1')
     expect(row).toHaveTextContent(/마지막 일요일 03:00|last Sunday of each month at 03:00/)
     fireEvent.click(within(row).getByTestId('dr-drill-now-g1'))
     // 화면 확인 창 — 그룹 이름과 VM 수를 보여 주고, 확인해야 훈련을 보냄
     const ask = await screen.findByTestId('confirm-dialog')
-    expect(ask).toHaveTextContent(/1 VMs of group "ERP"/)
+    expect(ask).toHaveTextContent(/1 VM of group "ERP"/)
+    expect(ask).toHaveTextContent(/Drill network/)
     expect(posts.some(p => p.action === 'drill')).toBe(false)
     fireEvent.click(within(ask).getByRole('button', { name: 'Drill now' }))
     await waitFor(() => expect(posts.some(p => p.action === 'drill' && p.groupId === 'g1')).toBe(true))
@@ -301,16 +313,18 @@ describe('MoaviDrTab', () => {
     const keep = { g: data.groups, r: data.replicas }
     const r2 = { ...replica, id: 'r2', name: 'web-01', sourceVmId: 'vm-7' }
     const r3 = { ...replica, id: 'r3', name: 'mail-01', sourceVmId: 'vm-8' }
-    data.replicas = [replica, r2, r3] as any
+    data.replicas = [replica, r2, r3, { ...r3, id: 'r4', engine: 'xcpng', name: 'other-source' }] as any
     data.groups = [keep.g[0], { ...keep.g[0], id: 'g2', name: 'WEB', members: [{ jobId: 'r2', delaySec: 0, identity: null, replica: r2 }], lastDrill: null }] as any
     renderWithProviders(wrap('jobs'))
     fireEvent.click(await screen.findByTestId('dr-job-edit-g1'))
     // 편집은 보호 정책 단계로 열림 → 첫 단계(VM · 순서)로
     fireEvent.click(await screen.findByTestId('dr-wz-step-0'))
     fireEvent.click(await screen.findByTestId('dr-group-pick'))
+    expect(within(screen.getByRole('dialog')).queryByText(/other-source/)).toBeNull()
     expect(screen.getByText(/다른 복제 작업 'WEB'|in job 'WEB'/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /취소|Cancel/ }))
     // 작업에 안 든 mail-01 → WEB 에 넣기 (WEB 의 정책 그대로)
+    expect(screen.queryByTestId('dr-join-r4')).toBeNull()
     fireEvent.click(await screen.findByTestId('dr-join-r3'))
     fireEvent.click(await screen.findByTestId('dr-join-to-g2'))
     await waitFor(() => expect(posts.find(p => p.action === 'saveGroup')).toMatchObject({ id: 'g2', name: 'WEB', members: [{ jobId: 'r2' }, { jobId: 'r3' }] }))
