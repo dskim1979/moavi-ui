@@ -272,7 +272,7 @@ const WZ = {
     ipPerVm: 'VM 마다 복구 사이트 IP', srcIp: (s: string) => `원본 ${s}`, noSrcIp: '원본 고정 IP 없음 (DHCP 이거나 VMware Tools 없음)',
     protect: '보호', pointsKeep: '복구 지점', pointsLast: '마지막 복제본만 (1개)', pointsN: (n: number) => `최근 ${n}개`, daily: '하루 1개 더 남기기', days: (d: number) => `${d}일`,
     pointsHint: '복제가 끝날 때마다 대상 저장소 스냅샷으로 시점을 남깁니다. 장애 전환 · 테스트 VM 에서 시점을 고를 수 있습니다 (랜섬웨어 · 잘못된 변경 대비). 스냅샷은 바뀐 블록만 차지합니다 — 대략 한 번 복제의 변경량 × 개수. 1개로 줄이면 다음 복제 때 남은 지점을 지웁니다.',
-    quiesce: '앱 일관성 (VMware Tools quiesce)', quiesceHint: '복제 스냅샷 때 게스트 파일 시스템 · DB 를 멈춰 일관된 시점을 만듭니다. 실패하면 일반 스냅샷으로 계속합니다.',
+    quiesce: '앱 일관성', quiesceHint: '복제 스냅샷 때 게스트 파일 시스템 · DB 를 멈춰 일관된 시점을 만듭니다. 실패하면 일반 스냅샷으로 계속합니다.',
     rate: '복사 대역폭 상한', rpoMail: 'RPO 목표를 넘으면 메일',
     cMissing: '복제를 찾을 수 없습니다', cCopy: '복제본 있음', cNoCopy: '첫 복제가 아직 끝나지 않았습니다', cErr: (e: string) => `마지막 복제 오류: ${e}`, cFailed: '이미 장애 전환된 VM 입니다',
     cCbt: 'CBT 기준점이 없어 다음 복제는 전체 복사가 됩니다', cSpace: (f: string) => `대상 저장소 여유 공간이 적습니다 (${f})`, cSpaceOk: (s: string) => `대상 저장소 ${s}`,
@@ -302,7 +302,7 @@ const WZ = {
     ipPerVm: 'Recovery site IP per VM', srcIp: (s: string) => `source ${s}`, noSrcIp: 'no static IP on the source (DHCP, or no VMware Tools)',
     protect: 'Protection', pointsKeep: 'Recovery points', pointsLast: 'Latest replica only (1)', pointsN: (n: number) => `Last ${n}`, daily: 'Also keep one a day for', days: (d: number) => `${d} days`,
     pointsHint: 'A target storage snapshot is kept after every sync. Failover and test VMs can pick a point in time (ransomware, bad changes). Snapshots only hold changed blocks — roughly the changes of one sync × the count. Set back to 1 and the next sync removes the points left.',
-    quiesce: 'Application consistency (VMware Tools quiesce)', quiesceHint: 'Quiesces the guest file systems and databases for the replication snapshot. Falls back to a normal snapshot if it fails.',
+    quiesce: 'Application consistency', quiesceHint: 'Quiesces the guest file systems and databases for the replication snapshot. Falls back to a normal snapshot if it fails.',
     rate: 'Copy bandwidth cap', rpoMail: 'Mail when the RPO target is missed',
     cMissing: 'Replica not found', cCopy: 'Replica present', cNoCopy: 'The first copy has not finished', cErr: (e: string) => `Last sync error: ${e}`, cFailed: 'Already failed over',
     cCbt: 'No CBT baseline: the next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
@@ -1083,11 +1083,9 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
         )}
         {step === 4 && (
           <>
-        <Box data-testid='dr-group-policy' sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          <Box>
-            <Typography variant='subtitle2'>{L.gPolicy}</Typography>
-            <Typography variant='caption' color='text.secondary'>{L.gPolicyLead}</Typography>
-          </Box>
+        <NetPanel title={tr('복제와 보관','Replication and retention')} icon='shield-line'>
+        <Box data-testid='dr-group-policy' sx={formBody}>
+          <Typography variant='caption' color='text.secondary'>{L.gPolicyLead}</Typography>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
             <TextField select size='small' label={L.pSched} value={schedMode} onChange={e => setSchedMode(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-sched' } }}>
               <MenuItem value='none'>{L.pSchedNone}</MenuItem>
@@ -1106,19 +1104,8 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
               {[15, 30, 60, 120, 240, 480, 720, 1440, 2880].map(m => <MenuItem key={m} value={m}>{L.pRpoMin(m)}</MenuItem>)}
             </TextField>
           </Box>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
-              <MenuItem value=''>{L.pCopySame}</MenuItem>
-              {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
-              {(opt?.data?.storages ?? []).map(x => <MenuItem key={x.id} value={x.id}>{x.id} · {x.type}</MenuItem>)}
-            </TextField>
-            <TextField select size='small' label={L.pMail} value={policy.mail} onChange={e => setPolicy(p => ({ ...p, mail: e.target.value as Policy['mail'] }))} sx={{ minWidth: 200 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-mail' } }}>
-              <MenuItem value='fail'>{L.pMailFail}</MenuItem><MenuItem value='always'>{L.pMailAlways}</MenuItem><MenuItem value='off'>{L.pMailOff}</MenuItem>
-            </TextField>
-          </Box>
         </Box>
-            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }} data-testid='dr-wz-protect'>
-              <Typography variant='subtitle2'>{W.protect}</Typography>
+            <Box sx={{...formBody,pt:0}} data-testid='dr-wz-protect'>
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <TextField select size='small' label={W.pointsKeep} value={pts?.keep ?? 1} onChange={e => { const k = Number(e.target.value); setPolicy(p => ({ ...p, points: k > 1 ? { keep: k, dailyDays: p.points?.dailyDays ?? 0 } : null })) }} sx={{ minWidth: 220 }} SelectProps={{ inputProps: { 'data-testid': 'dr-wz-points' } }}>
                   <MenuItem value={1}>{W.pointsLast}</MenuItem>
@@ -1135,29 +1122,42 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
                 <FormControlLabel control={<Checkbox checked={policy.rpoMail !== false} onChange={e => setPolicy(p => ({ ...p, rpoMail: e.target.checked }))} />} label={W.rpoMail} />
               </Box>
             </Box>
-            <Typography variant='subtitle2'>{L.gTestDefaults}</Typography>
-            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+            </NetPanel>
+            <NetPanel title={L.gTestDefaults} icon='flask-line'>
+            <Box sx={{...netRow,p:1.75}}>
+            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+              <MenuItem value=''>{L.pCopySame}</MenuItem>
+              {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
+              {(opt?.data?.storages ?? []).map(x => <MenuItem key={x.id} value={x.id}>{x.id} · {x.type}</MenuItem>)}
+            </TextField>
+              {Object.keys(testMap).length>0&&<Typography variant='body2'>{tr('3단계 포트그룹 대응 사용','Using port group mapping from step 3')}</Typography>}
               {Object.keys(testMap).length === 0 && <NetPicker value={testNet} onChange={setTestNet} bridges={bridges} L={L} />}
               <KeepPicker value={testKeep} onChange={setTestKeep} L={L} />
             </Box>
-            <Divider />
-        <FormControlLabel control={<Switch checked={drill.enabled} onChange={e => setDrill(d => ({ ...d, enabled: e.target.checked }))} />} label={<Typography variant='subtitle2'>{L.gDrill}</Typography>} />
+            </NetPanel>
+            <NetPanel title={L.gDrill} icon='time-line'><Box sx={formBody}>
+            <Box sx={netRow}>
+            <TextField select size='small' label={L.pMail} value={policy.mail} onChange={e => setPolicy(p => ({ ...p, mail: e.target.value as Policy['mail'] }))} sx={{ minWidth: 200 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-mail' } }}>
+              <MenuItem value='fail'>{L.pMailFail}</MenuItem><MenuItem value='always'>{L.pMailAlways}</MenuItem><MenuItem value='off'>{L.pMailOff}</MenuItem>
+            </TextField>
+        <FormControlLabel control={<Switch checked={drill.enabled} onChange={e => setDrill(d => ({ ...d, enabled: e.target.checked }))} />} label={tr('예약 훈련 켜기','Enable scheduled drills')} /></Box>
         {drill.enabled && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <TextField select size='small' value={s.kind} onChange={e => setS({ kind: e.target.value })} sx={{ width: 110 }}>
+              <TextField select size='small' label={tr('주기','Frequency')} value={s.kind} onChange={e => setS({ kind: e.target.value })} sx={{ width: 110 }}>
                 <MenuItem value='weekly'>{L.weekly}</MenuItem><MenuItem value='monthly'>{L.monthly}</MenuItem>
               </TextField>
               {s.kind === 'monthly' && (
-                <TextField select size='small' value={String(s.week)} onChange={e => setS({ week: e.target.value === 'last' ? 'last' : Number(e.target.value) })} sx={{ width: 110 }}>
+                <TextField select size='small' label={tr('차수','Week')} value={String(s.week)} onChange={e => setS({ week: e.target.value === 'last' ? 'last' : Number(e.target.value) })} sx={{ width: 110 }}>
                   {['1', '2', '3', '4', 'last'].map(w => <MenuItem key={w} value={w}>{L.week[w]}</MenuItem>)}
                 </TextField>
               )}
-              <TextField select size='small' value={s.day} onChange={e => setS({ day: Number(e.target.value) })} sx={{ width: 120 }}>
+              <TextField select size='small' label={tr('요일','Weekday')} value={s.day} onChange={e => setS({ day: Number(e.target.value) })} sx={{ width: 120 }}>
                 {L.day.map((d, i) => <MenuItem key={i} value={i}>{d}</MenuItem>)}
               </TextField>
               <TextField size='small' type='time' label={L.time} value={s.time} onChange={e => setS({ time: e.target.value })} sx={{ width: 130 }} InputLabelProps={{ shrink: true }} />
             </Box>
+            {Object.keys(testMap).length>0&&<Alert severity='info'>{tr('포트그룹별 테스트망을 지정하면 훈련에도 해당 설정이 적용됩니다.','Test port group mappings also apply to drills.')}</Alert>}
             <NetPicker value={drill.network} onChange={n => setDrill(d => ({ ...d, network: n }))} bridges={bridges} L={{ ...L, network: L.drillNet } as L} />
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
               <TextField size='small' type='number' label={L.bootWait} value={drill.bootTimeoutMin} onChange={e => setDrill(d => ({ ...d, bootTimeoutMin: Number(e.target.value) || 10 }))} sx={{ width: 200 }} />
@@ -1166,6 +1166,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             <FormControlLabel control={<Checkbox checked={drill.useIdentity} onChange={e => setDrill(d => ({ ...d, useIdentity: e.target.checked }))} />} label={L.useId} />
           </Box>
         )}
+          </Box></NetPanel>
           </>
         )}
         {step === 5 && (
