@@ -396,3 +396,22 @@ it('asks before deleting a plan, naming it, and deletes only once confirmed (TTA
   await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
   expect(onDeletePlan).toHaveBeenCalledWith('plan-1')
 })
+
+
+it('keeps history actions on the plan selected by keyboard, filter and search', async () => {
+  renderTab([plan(), plan({ id: 'plan-2', name: 'Billing', status: 'failed_over' })], [execution()])
+  const row = screen.getByText('Billing').closest('tr')!
+  row.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(row).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Clear history' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('Billing')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Ready plans/ }))
+  expect(screen.queryByText('Billing')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+  await userEvent.type(screen.getByRole('searchbox'), 'bill')
+  expect(screen.queryByText('Prod DR')).not.toBeInTheDocument()
+  expect(screen.getByText('Billing').closest('tr')).toHaveAttribute('aria-selected', 'true')
+})

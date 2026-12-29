@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent,
   DialogContentText, DialogTitle,
-  IconButton, Stack, Tooltip, Typography, alpha
+  Stack, Tooltip, Typography, alpha
 } from '@mui/material'
 
 import EmptyState from '@/components/EmptyState'
@@ -141,7 +141,7 @@ export default function RecoveryPlansTab({
   const X = EXEC_TEXT[en ? 'en' : 'ko']
   const tr = useNetText()
   const [expanded, expand] = useState<string>()
-  const [confirmClearHistory, setConfirmClearHistory] = useState(false)
+  const [clearTarget, setClearTarget] = useState<string | null>(null)
 
   const selected = useMemo(() => (plans || []).find(p => p.id === selectedPlanId), [plans, selectedPlanId])
   const selectedOrphan = !!selected?.missing_connections?.length
@@ -234,13 +234,16 @@ export default function RecoveryPlansTab({
   })
   const activeId = list.active?.id ?? null
   useEffect(() => {
-    if (!loading && selectedPlanId !== activeId) onSelectPlan(activeId)
+    if (!loading && selectedPlanId !== activeId) {
+      setClearTarget(null)
+      onSelectPlan(activeId)
+    }
   }, [loading, selectedPlanId, activeId, onSelectPlan])
 
   const handleClearHistory = async () => {
-    setConfirmClearHistory(false)
+    setClearTarget(null)
 
-    if (!selected) return
+    if (!selected || clearTarget !== selected.id) return
 
     await fetch(`/api/v1/orchestrator/replication/plans/${selected.id}/history`, { method: 'DELETE' })
     onHistoryCleared?.()
@@ -433,20 +436,20 @@ export default function RecoveryPlansTab({
             </Box>
           </NetPanel>
           <NetPanel title={t('siteRecovery.plans.executionHistory')} icon='file-list-line' action={!!history?.length &&
-                      <IconButton
+                      <Button
                         size='small'
-                        color='inherit'
+                        color='error'
                         aria-label={t('siteRecovery.plans.clearHistory')}
-                        onClick={() => setConfirmClearHistory(true)}
+                        onClick={() => setClearTarget(selected.id)}
                         sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
                       >
-                        <i className='ri-delete-bin-line' />
-                      </IconButton>
+                        {t('siteRecovery.plans.clearHistory')}
+                      </Button>
           }>
             {historyLoading || !history?.length ? <Box sx={{ p: 2, fontSize: 13 }}>
               {historyLoading ? t('common.loading') : tr('실행 기록이 없습니다.','No executions.')}
             </Box> : <Box sx={{ maxHeight: 520, overflow: 'auto' }}>
-                      {history.slice(0, 10).map((exec, i) => {
+                      {history.map((exec, i) => {
                         const tone = EXEC_TONE[exec.status] || '#888780'
                         const took = exec.completed_at ? (Date.parse(exec.completed_at) - Date.parse(exec.started_at)) / 1000 : null
                         return (
@@ -467,7 +470,7 @@ export default function RecoveryPlansTab({
                               {tr('실행 상세','Execution details')}
                             </Button>
                             {expanded === exec.id && <ExecutionTrace executionId={exec.id} status={exec.status} steps={[]} />}
-                            {exec.type === 'test' && (
+                            {exec.type === 'test' && (i < 10 || expanded === exec.id) && (
                               <ExecutionScreenshots
                                 executionId={exec.id}
                                 vmNameMap={Object.fromEntries((selected.vms || []).map(v => [v.vm_id, v.vm_name]))}
@@ -481,13 +484,14 @@ export default function RecoveryPlansTab({
         </Box>
       )}
       {/* Clear history confirmation */}
-      <Dialog open={confirmClearHistory} onClose={() => setConfirmClearHistory(false)} maxWidth='sm' fullWidth>
+      <Dialog open={!!clearTarget && clearTarget === selected?.id} onClose={() => setClearTarget(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{t('siteRecovery.plans.clearHistory')}</DialogTitle>
         <DialogContent>
+          <DialogContentText component='div'><b>{selected?.name}</b></DialogContentText>
           <DialogContentText>{t('siteRecovery.plans.clearHistoryConfirm')}</DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConfirmClearHistory(false)}>{t('common.cancel')}</Button>
+          <Button onClick={() => setClearTarget(null)}>{t('common.cancel')}</Button>
           <Button variant='contained' color='error' onClick={handleClearHistory}>
             {t('common.confirm')}
           </Button>
