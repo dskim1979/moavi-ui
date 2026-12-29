@@ -1,5 +1,7 @@
 'use client'
 
+import { netHead } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import { Box, Card, CardContent, Tooltip, Typography } from '@mui/material'
@@ -19,7 +21,7 @@ const percentText = (percent: number) => `${percent.toFixed(percent > 0 && perce
 /** One figure of the strip: its label, its share of the bytes and its volume, on one line each. */
 function ShareTile({ label, value, testId }: { label: string; value: TrafficShare; testId: string }) {
   return (
-    <Box data-testid={testId} sx={{ minWidth: 0, p: 1.25, borderRadius: 1.5, bgcolor: 'action.hover' }}>
+    <Box data-testid={testId} sx={{ minWidth: 0, p: 1.25, borderRadius: '3px', bgcolor: 'action.hover' }}>
       <Typography variant='caption' color='text.secondary' noWrap component='div'>{label}</Typography>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
         <Typography variant='h6' fontWeight={700} fontSize={18}>{percentText(value.percent)}</Typography>
@@ -82,13 +84,13 @@ export default function TrafficByZoneStrip({ pairs, lens }: { pairs: LensPair[];
   const slices = useMemo(() => sourceZoneSlices(pairs, lens.resolve), [pairs, lens])
 
   return (
-    <Card variant='outlined' sx={{ borderRadius: 2 }} data-testid='traffic-by-zone'>
+    <Card variant='outlined' sx={{ borderRadius: '3px' }} data-testid='traffic-by-zone'>
       <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-        <Typography variant='subtitle2' fontWeight={700} sx={{ mb: 1.5 }}>
+        <Typography variant='subtitle2' fontWeight={700} sx={{ ...netHead, mx: -2, mt: -2, mb: 1.5 }}>
           <i className='ri-shield-keyhole-line' style={{ fontSize: 16, marginRight: 6 }} />
           {t('title')}
         </Typography>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: 2, alignItems: 'center' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 2, alignItems: 'center' }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1.5 }}>
             <ShareTile testId='share-intra' label={t('intra')} value={distribution.intra} />
             <ShareTile testId='share-between' label={t('between')} value={distribution.between} />

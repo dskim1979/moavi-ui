@@ -4,7 +4,9 @@ import { NetMetrics, NetPanel, NetSearch, NetSelect, netDialog, netHead, netSpli
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslations } from 'next-intl'
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'
+import TrafficTrend from '@/components/moavi/enterprise/network/traffic/TrafficTrend'
+import { groupKeyOf, sourceZoneSlices } from '@/lib/microseg/trafficLens'
+import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
 import {
@@ -158,10 +160,10 @@ function FlowPanelEmptyState({ totalFlows, activeVMs }: { totalFlows: number; ac
  */
 // MOAVI: 업무 화면 패널 — 진한 테두리, 왼쪽 4px 구역 색 띠, 머리 줄은 회색 띠 (영역마다 확실히 나뉘게)
 const panelSx = (accent: string) => ({
-  borderRadius: 1.5, borderColor: 'var(--moavi-panel-line)', borderLeft: `4px solid ${accent}`,
+  borderRadius: '3px', borderColor: 'divider', borderLeft: `4px solid ${accent}`,
   boxShadow: '0 1px 3px rgba(16,24,40,0.08)', overflow: 'hidden',
 }) as const
-const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
+const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 42, flexWrap: 'wrap', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
 const panelTitleSx = { fontSize: 14.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.75 } as const
 
 // MOAVI: 표 글자 — 작고 얇아 회색처럼 보이던 것, 13px · 본문색 · 머리 줄 회색 띠
@@ -231,6 +233,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
 
   // Search filters
   const [talkerSearch, setTalkerSearch] = useState('')
+  const [origin, setOrigin] = useState('')
   const [pairSearch, setPairSearch] = useState('')
 
   // Mini time-series for VM detail dialog
@@ -518,7 +521,15 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const expectedAgents = health?.agents?.length ?? 0
   // MOAVI: 많이 주고받은 VM 막대의 기준
   const visibleTalkers = topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch))
-  const visiblePairs = (lensRows ?? topPairs).filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))
+  const originRows = lens && lensRows ? sourceZoneSlices(lensRows, lens.resolve, lensRows.length) : []
+  const source = originRows.some(row => row.key === origin) ? origin : ''
+  const names = new Map(topTalkers.map(vm => [vm.vmid, vm.vm_name]))
+  const visiblePairs = (lensRows ?? topPairs).filter(p => {
+    if (source && lens && groupKeyOf(lens.resolve(p.src_ip, p.src_vmid)) !== source) return false
+    return [p.src_ip, p.dst_ip, p.dst_port, p.src_vmid && names.get(p.src_vmid), p.dst_vmid && names.get(p.dst_vmid),
+      lens?.labelOf(groupKeyOf(lens.resolve(p.src_ip, p.src_vmid))), lens?.labelOf(groupKeyOf(lens.resolve(p.dst_ip, p.dst_vmid)))]
+      .join(' ').toLowerCase().includes(pairSearch.trim().toLowerCase())
+  })
   const talkerMax = Math.max(1, ...topTalkers.map(t => t.bytes_in + t.bytes_out))
   const activeAgents = expectedAgents > 0 ? (telemetryCounts.receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
   const totalAgents = expectedAgents > 0 ? expectedAgents : (status?.agents?.length || 0)
@@ -611,33 +622,18 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
       />
       </Box>
 
-      {lens && lensRows && lensRows.length > 0 && <TrafficByZoneStrip pairs={lensRows} lens={lens} />}
+      {subTab !== 0 && lens && lensRows && lensRows.length > 0 && <TrafficByZoneStrip pairs={lensRows} lens={lens} />}
 
       {/* Overview sub-tab */}
       {subTab === 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
 
-          {/* KPI — MOAVI: 한 줄 요약 칸 (아이콘 상자 · 큰 숫자) */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', borderRadius: 1.5, overflow: 'hidden', bgcolor: 'background.paper', boxShadow: '0 1px 3px rgba(16,24,40,0.08)' }}>
-            {[
-              { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
-              { icon: 'ri-computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
-              { icon: 'ri-exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
-              { icon: 'ri-radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
-            ].map((k, i) => (
-              <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderLeft: { md: i ? '1px solid var(--mui-palette-divider)' : 0 }, borderTop: { xs: i > 1 ? '1px solid var(--mui-palette-divider)' : 0, md: 0 }, borderColor: 'divider', minWidth: 0 }}>
-                <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${k.color}1F`, color: k.color, flexShrink: 0 }}>
-                  <i className={k.icon} style={{ fontSize: 19 }} aria-hidden="true" />
-                </Box>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.primary' }} noWrap>{k.label}</Typography>
-                  <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2, color: 'text.primary' }}>{k.value}</Typography>
-                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>{k.hint}</Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-
+          <NetMetrics items={[
+              { icon: 'speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
+              { icon: 'computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
+              { icon: 'exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
+              { icon: 'radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
+          ]} />
           {/* sFlow Agents Status */}
           {agentsLoading && (
             <Card variant="outlined" sx={{ borderRadius: 2 }}>
@@ -952,8 +948,27 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
           )}
 
+          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: lens ? 'repeat(3,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))' } }}>
+            <TrafficTrend ids={topTalkers.slice(0,10).map(vm => vm.vmid)} samples={sparklineData} />
+            <NetPanel title={t('networkFlows.topPorts')} icon='bar-chart-horizontal-line'>
+              <Box sx={{ p: 1.5, maxHeight: 250, overflow: 'auto' }}>
+                {!topPorts.length && <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />}
+                {topPorts.map(port => (
+                  <Button key={port.protocol + port.port} fullWidth onClick={() => void handlePortClick(port)}
+                    sx={{ display: 'grid', gridTemplateColumns: 'minmax(62px,1fr) minmax(50px,2fr) auto', gap: 1, textAlign: 'left', textTransform: 'none', color: 'text.primary', fontSize: 12 }}>
+                    <span>{port.port} {port.service}</span>
+                    <Box sx={{ height: 7, bgcolor: 'action.selected' }}>
+                      <Box sx={{ height: 1, width: (100 * port.bytes / Math.max(1, ...topPorts.map(x => x.bytes))) + '%', bgcolor: RISKY_PORTS.has(Number(port.port)) ? 'warning.main' : 'primary.main' }} />
+                    </Box>
+                    {formatBytes(port.bytes)}
+                  </Button>
+                ))}
+              </Box>
+            </NetPanel>
+            {lens && lensRows && lensRows.length > 0 && <TrafficByZoneStrip pairs={lensRows} lens={lens} />}
+          </Box>
           {/* Top Talkers + Top Sources/Destinations */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: lens ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1.25fr) minmax(0,1fr)' }, gap: 2 }}>
 
             {/* Top Talkers */}
             <Card variant="outlined" sx={{ ...panelSx('#1668E3'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
@@ -995,7 +1010,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       </TableHead>
                       <TableBody>
                         {visibleTalkers.map((talker) => (
-                          <TableRow key={talker.vmid} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedVM(talker)}>
+                          <TableRow key={talker.vmid} hover tabIndex={0} onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') setSelectedVM(talker) }} sx={{ cursor: 'pointer' }} onClick={() => setSelectedVM(talker)}>
                             <TableCell sx={{ py: 0.75, fontSize: '0.8rem' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                 <i className="ri-computer-line" style={{ fontSize: 14, opacity: 0.5 }} />
@@ -1052,13 +1067,16 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
 
             {/* Top Pairs */}
-            <Card variant="outlined" sx={{ ...panelSx('#7F77DD'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
+            <Card variant="outlined" sx={{ order: -1, ...panelSx('#7F77DD'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
                 <Box sx={panelHeadSx}>
                   <Typography sx={panelTitleSx}>
                     <i className="ri-arrow-left-right-line" style={{ fontSize: 18, color: '#7F77DD' }} />
                     {t('networkFlows.topPairs')}
                   </Typography>
+                  {lens && <NetSelect label={tr('출발 영역', 'Source zone')} value={source} onChange={setOrigin}
+                    options={[['', tr('전체 출발 영역','All source zones')], ...originRows.map((row): [string,string] => [row.key, lens.labelOf(row.key)])]} />}
+                  <Button size='small' variant='outlined' onClick={() => (onSubTabChange ?? setSubTab)(1)}>{tr('흐름 지도', 'Flow map')}</Button>
                 </Box>
                 <TextField
                   size="small"
@@ -1099,7 +1117,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       </TableHead>
                       <TableBody>
                         {visiblePairs.map((pair, idx) => (
-                          <TableRow key={idx} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedPair(pair)}>
+                          <TableRow key={idx} hover tabIndex={0} onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') setSelectedPair(pair) }} sx={{ cursor: 'pointer' }} onClick={() => setSelectedPair(pair)}>
                             <TableCell sx={{ py: 0.75, maxWidth: 260 }}>
                               {lens ? (
                                 <ZoneEndpointCell ip={pair.src_ip} endpoint={lens.resolve(pair.src_ip, pair.src_vmid)} lens={lens} />
@@ -1140,58 +1158,6 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
           </Box>
 
-          {/* Top Ports */}
-          <Card variant="outlined" sx={{ ...panelSx('#EF9F27'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
-            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-              <Box sx={panelHeadSx}>
-                <Typography sx={panelTitleSx}>
-                  <i className="ri-router-line" style={{ fontSize: 18, color: '#EF9F27' }} />
-                  {t('networkFlows.topPorts')}
-                </Typography>
-                <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <Box component="span" sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: '#EF9F27' }} />RDP · SMB · DB …
-                </Typography>
-              </Box>
-              {topPorts.length === 0 ? (
-                <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />
-              ) : (
-                <Box sx={{ height: Math.max(200, topPorts.length * 32 + 40) }}>
-                  <ChartContainer>
-                    <BarChart
-                      data={topPorts.map(p => ({
-                        name: `${p.port}/${p.protocol}${p.service ? ` (${p.service})` : ''}`,
-                        bytes: p.bytes,
-                        percent: p.percent,
-                      }))}
-                      layout="vertical"
-                      margin={{ top: 5, right: 60, left: 10, bottom: 5 }}
-                    >
-                      <XAxis type="number" tickFormatter={(v) => formatBytes(v)} tick={{ fontSize: 11 }} />
-                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={140} />
-                      <RechartsTooltip
-                        cursor={{ fill: theme.palette.action.hover }}
-                        formatter={(value: number) => [formatBytes(value), 'Traffic']}
-                        contentStyle={{
-                          fontSize: 12,
-                          borderRadius: 8,
-                          backgroundColor: theme.palette.background.paper,
-                          borderColor: theme.palette.divider,
-                          color: theme.palette.text.primary,
-                        }}
-                        itemStyle={{ color: theme.palette.text.primary }}
-                        labelStyle={{ color: theme.palette.text.secondary }}
-                      />
-                      <Bar dataKey="bytes" radius={[0, 4, 4, 0]} maxBarSize={20} onClick={(_data: any, idx: number) => handlePortClick(topPorts[idx])} style={{ cursor: 'pointer' }}>
-                        {topPorts.map((_, idx) => (
-                          <Cell key={idx} fill={RISKY_PORTS.has(Number(topPorts[idx].port)) ? '#EF9F27' : idx === 0 ? '#1D9E75' : `#1D9E75${Math.max(40, 99 - idx * 8)}`} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ChartContainer>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
         </Box>
       )}
 
