@@ -1268,7 +1268,7 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
     const MIN_CPU_SAVINGS = 2  // Minimum 2 vCPUs à économiser pour être listé
     const MIN_RAM_SAVINGS_GB = 2  // Minimum 2 GB à économiser
 
-    const topOverprovisioned = runningVmsList
+    const rightsized = runningVmsList
       .map(vm => {
         const cpuAllocated = vm.cpuAllocated || 0
         const cpuUsedPct = vm.cpu || 0
@@ -1305,6 +1305,16 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
           priorityScore: cpuSavings * 10 + ramSavingsGB
         }
       })
+
+    // MOAVI: what every running VM could give back, the sum of the per-VM savings
+    // (not one sum over the estate: a busy VM must not hide what an idle one wastes).
+    const recoverable = {
+      ramGB: Math.round(rightsized.reduce((sum, vm) => sum + vm.potentialSavings.ramGB, 0) * 10) / 10,
+      cpu: rightsized.reduce((sum, vm) => sum + vm.potentialSavings.cpu, 0),
+      vms: rightsized.filter(vm => vm.potentialSavings.ramGB > 0 || vm.potentialSavings.cpu > 0).length,
+    }
+
+    const topOverprovisioned = rightsized
       .filter(vm => vm.potentialSavings.cpu >= MIN_CPU_SAVINGS || vm.potentialSavings.ramGB >= MIN_RAM_SAVINGS_GB)
       .sort((a, b) => b.priorityScore - a.priorityScore)
       .slice(0, 10)
@@ -1333,7 +1343,8 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
         efficiency: Math.round(ramAllocationEfficiency * 10) / 10
       },
       perNode: perNodeOverprovisioning,
-      topOverprovisioned
+      topOverprovisioned,
+      recoverable
     }
     
     // Calculer les moyennes pondérées globales à partir des données de tous les nodes

@@ -144,6 +144,16 @@ describe('getResourcesOverview', () => {
     expect(web).toMatchObject({ id: 'prod:qemu:pve1:101', connName: 'PVE-PROD' })
   })
 
+  it('sums what every running guest could give back, so the total matches the guests', async () => {
+    const { data } = await getResourcesOverview(request())
+    const { recoverable, topOverprovisioned } = data.overprovisioning
+    const listedRam = topOverprovisioned.reduce((s: number, v: { potentialSavings: { ramGB: number } }) => s + v.potentialSavings.ramGB, 0)
+
+    expect(recoverable.ramGB).toBeGreaterThanOrEqual(Math.round(listedRam * 10) / 10)
+    expect(recoverable.cpu).toBeGreaterThanOrEqual(0)
+    expect(recoverable.vms).toBeGreaterThanOrEqual(topOverprovisioned.length)
+  })
+
   it('records the score of the whole estate and of each cluster from the global view', async () => {
     await getResourcesOverview(request({ tenantId: 'tenant-snap' }))
     const dates = upsertMock.mock.calls.map(([args]) => (args as { create: { date: string; connectionId: string | null } }).create)

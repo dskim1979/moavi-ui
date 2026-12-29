@@ -7545,7 +7545,7 @@
     },
     "rightsizing": {
       "ramTitle": "Memory the VMs could give back",
-      "ramNote": "Running VMs hold {allocated} GB and use {used} GB · 20% margin kept",
+      "ramNote": "Sum over {vms} running VMs resized to use + 20% · allocated {allocated} GB, used {used} GB",
       "cpuTitle": "vCPUs the VMs could give back",
       "vcpuUnit": "vCPU",
       "cpuNote": "Allocated {allocated} · average use {used} · 30% margin kept",

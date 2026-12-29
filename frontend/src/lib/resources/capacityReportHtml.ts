@@ -65,6 +65,8 @@ export type CapacityReportInput = {
     ram: { allocated: number; used: number; physical: number }
     perNode: { name: string; connectionId?: string; ramRatio: number }[]
     topOverprovisioned: ReportRightsize[]
+    /** Sum of the per-VM savings over every running VM (the page shows the same). */
+    recoverable?: { ramGB: number; cpu: number; vms: number }
   } | null
   largestStopped?: ReportStoppedGuest[]
   /** History then the 30 projected days, as the page chart draws them. */
@@ -79,9 +81,6 @@ export type CapacityReportInput = {
 }
 
 const GiB = 1024 ** 3
-// Same margins as the per-VM advice of the overview and the resources page.
-const RAM_MARGIN = 1.2
-const CPU_MARGIN = 1.3
 const PROJECTION_DAYS = 30
 
 export function formatBytes(bytes: number): string {
@@ -141,10 +140,13 @@ export function capacityReportHtml(input: CapacityReportInput, t: ReportTranslat
   const resource = (r: string) => t(`resource.${r}`)
   const title = t('title')
   const over = input.overprovisioning ?? null
-  const ramFree = over ? Math.max(0, Math.round(over.ram.allocated - Math.ceil(over.ram.used * RAM_MARGIN))) : null
-  const cpuFree = over ? Math.max(0, over.cpu.allocated - Math.ceil(over.cpu.used * CPU_MARGIN)) : null
+  // MOAVI: the sum of the per-VM savings, so the figure matches the list of VMs
+  // (one sum over the estate let busy VMs hide what idle ones waste).
+  const listed = over?.topOverprovisioned ?? []
+  const ramFree = over ? Math.round(over.recoverable?.ramGB ?? listed.reduce((s, vm) => s + vm.potentialSavings.ramGB, 0)) : null
+  const cpuFree = over ? (over.recoverable?.cpu ?? listed.reduce((s, vm) => s + vm.potentialSavings.cpu, 0)) : null
   const ramRatio = over && over.ram.physical > 0 ? over.ram.allocated / over.ram.physical : null
-  const ramRatioAfter = over && ramFree !== null && over.ram.physical > 0 ? (over.ram.allocated - ramFree) / over.ram.physical : null
+  const ramRatioAfter = over && ramFree !== null && over.ram.physical > 0 ? Math.max(0, over.ram.allocated - ramFree) / over.ram.physical : null
   const cpuRatio = over && over.cpu.physical > 0 ? over.cpu.allocated / over.cpu.physical : null
   const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / whole) * 100) : 0)
   const ratio = (value: number | null, digits = 2) => (value === null ? '-' : `${value.toFixed(digits)} : 1`)

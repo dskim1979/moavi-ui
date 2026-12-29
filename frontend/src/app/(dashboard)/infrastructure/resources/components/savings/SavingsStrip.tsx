@@ -81,7 +81,7 @@ export default function SavingsStrip({ data, recoverable, stopped, kpis, healthS
         label={t('resources.rightsizing.ramTitle')}
         value={recoverable ? n(recoverable.ramGB) : '-'}
         unit="GB"
-        note={data ? t('resources.rightsizing.ramNote', { allocated: n(data.ram.allocated), used: n(data.ram.used) }) : t('resources.overprovisioningDataNotAvailable')}
+        note={data ? t('resources.rightsizing.ramNote', { vms: data.recoverable?.vms ?? data.topOverprovisioned.length, allocated: n(data.ram.allocated), used: n(data.ram.used) }) : t('resources.overprovisioningDataNotAvailable')}
       />
       <Cell
         icon="ri-cpu-line"

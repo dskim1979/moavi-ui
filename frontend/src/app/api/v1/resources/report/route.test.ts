@@ -118,8 +118,8 @@ describe('GET /api/v1/resources/report', () => {
     expect(page).toContain('erp-db &lt;1&gt;')
     expect(page).toContain('−28 GB')
     expect(page).toContain('old-test')
-    // Memory to give back: 140 - ceil(40 × 1.2) = 92 GB.
-    expect(page).toContain('92<small>GB</small>')
+    // Memory to give back: the sum of the per-VM savings, here the one listed VM.
+    expect(page).toContain('28<small>GB</small>')
     expect(page).toContain('<svg')
     expect(page).toContain('2026-10-01')
     // The "to handle" list of the page, in words.

@@ -7702,7 +7702,7 @@
     },
     "rightsizing": {
       "ramTitle": "VM 에서 회수할 수 있는 메모리",
-      "ramNote": "켜진 VM 할당 {allocated} GB 중 실제 사용 {used} GB · 여유 20% 남기고 계산",
+      "ramNote": "켜진 VM {vms}대를 사용량 + 여유 20% 로 줄인 합계 · 할당 {allocated} GB 중 사용 {used} GB",
       "cpuTitle": "회수할 수 있는 vCPU",
       "vcpuUnit": "개",
       "cpuNote": "할당 {allocated} · 평균 사용 {used} · 여유 30%",
