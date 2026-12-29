@@ -14,7 +14,7 @@ vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showToast: () => 
 import MoaviVmwareHostView from './MoaviVmwareHostView'
 import MoaviVmwareVmView from './MoaviVmwareVmView'
 import { actionEnabled } from './MoaviVmwareActions'
-import { ReplicaPanel, replicaPhase } from './MoaviVmwareReplica'
+import { ReplicaDialog, ReplicaPanel, replicaPhase } from './MoaviVmwareReplica'
 import { isReplicaAlertId, replicaAlertRows } from './replicaAlerts'
 import MoaviVmwareTreeSection from './MoaviVmwareTreeSection'
 import { hostState, isVmwareAlertId, VMW_ALL_URL, vmCpuPct, vmwareAlertRows, vmwareTotals, type VmwConn } from './vmwareModel'
@@ -209,6 +209,15 @@ describe('Proxmox replica', () => {
     renderWithProviders(<SWRConfig value={{ fallback: { [replicaKey]: { data: fo } } }}><ReplicaPanel connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} /></SWRConfig>)
     await waitFor(() => expect(screen.getByTestId('rep-panel')).toBeInTheDocument())
     expect(screen.queryByTestId('rep-reprotect')).toBeNull()
+  })
+
+  it('shows only VMware requirements and an empty target hint for a site recovery job', () => {
+    renderWithProviders(<SWRConfig value={{ fallback: { '/api/v1/connections?type=pve': { data: [] } } }}>
+      <ReplicaDialog open onClose={() => {}} connId='c1' vm={{ mor: 'vm-1', name: 'erp-db' }} job={{ name: 'ERP', schedule: null }} />
+    </SWRConfig>, { locale: 'ko' })
+    expect(screen.getByText(/VMware 원본은/)).toBeInTheDocument()
+    expect(screen.queryByText(/Citrix XenServer/)).toBeNull()
+    expect(screen.getByText(/사용할 수 있는 Proxmox 연결/)).toBeInTheDocument()
   })
 
   it('offers to start a replica when there is none', async () => {

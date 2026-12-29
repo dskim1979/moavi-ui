@@ -267,14 +267,19 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
   const sel = { size: 'small' as const, fullWidth: true, select: true }
   return (
     <Dialog open={open} onClose={() => !busy && onClose()} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{job ? (ko ? `보낼 노드 정하기 — 복제 작업 '${job.name}'` : `Choose the target — job '${job.name}'`) : L.title} — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</DialogTitle>
-      <DialogContent>
+      <DialogTitle sx={{ fontSize: 16, overflowWrap: 'anywhere', display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{job ? (ko ? `보낼 노드 정하기 — 복제 작업 '${job.name}'` : `Choose the target — job '${job.name}'`) : L.title} — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</DialogTitle>
+      <DialogContent sx={{ overflowWrap: 'anywhere' }}>
         {list.length > 1 && (
           <Box data-testid='rep-many' sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
-            {list.map(v => <Chip key={v.mor} size='small' label={v.name} />)}
+            {list.map(v => <Chip key={v.mor} size='small' title={v.name} label={v.name} />)}
           </Box>
         )}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2, rowGap: 2.5, pt: 1.5 }}>
+        {job && (conns.error || nodes.error || storages.error || nets.error) && (
+          <Alert severity='error'>{ko ? '복제 대상 정보를 모두 불러오지 못했습니다. 창을 닫고 다시 시도하세요.' : 'Could not load all replication target details. Close this dialog and try again.'}</Alert>
+        )}
+        {job && conns.data && !conns.error && !clusterList.length && <Alert severity='info'>{ko ? '사용할 수 있는 Proxmox 연결이 없습니다. 설정에서 연결을 확인하세요.' : 'No Proxmox connections available. Check Connections in Settings.'}</Alert>}
+        {job && nodes.data && !nodes.error && !nodeList.length && <Alert severity='info'>{ko ? '선택한 클러스터에 사용할 수 있는 노드가 없습니다.' : 'No nodes available in the selected cluster.'}</Alert>}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2.5, pt: 1.5 }}>
           <TextField {...sel} label={L.cluster} value={cluster} onChange={e => { setCluster(e.target.value); setNode(''); setStorage(''); setBridge('') }} inputProps={{ 'data-testid': 'rep-cluster' }}>
             {clusterList.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </TextField>
@@ -300,7 +305,7 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
           ))}
         </Box>
         <FormControlLabel sx={{ mt: 1.5 }} control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
-        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)' }}>{L.intro} {L.firstNow}</Alert>
+        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)' }}>{L.intro}</Alert>
         <Box data-testid='rep-node-check' sx={{ mt: 2, p: 1.25, borderRadius: 1.5, border: 1, borderColor: nodeOk ? '#5DCAA5' : check.data || check.error ? '#EF9F27' : 'divider', bgcolor: nodeOk ? '#E1F5EE' : 'transparent' }}>
           {!check.data && !check.error && <Typography sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1 }}><CircularProgress size={12} />{L.nodeChecking}</Typography>}
           {check.error && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{String(check.error.message || check.error)}</Typography>}
@@ -322,10 +327,12 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
           )}
           {check.data?.source?.message && <Typography sx={{ fontSize: 11, mt: 0.75, color: check.data.source.blocked ? 'error.main' : 'var(--mui-palette-warning-main)' }}>{check.data.source.message}</Typography>}
         </Box>
-        <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{L.needs}</Typography>
+        <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{job
+          ? (ko ? 'VMware 원본은 ESXi 또는 vCenter 6.5 이상이어야 합니다. 첫 복제 전에 원본 VM에 스냅샷이 없는지 확인하세요. 복제에는 디스크 변경 추적(CBT)을 사용합니다.' : 'VMware requires ESXi or vCenter 6.5 or later. Check that the source VM has no snapshots before the first copy. Replication uses changed block tracking (CBT).')
+          : L.needs}</Typography>
         {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12, whiteSpace: 'pre-line' }}>{error}</Alert>}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose} disabled={busy}>{L.cancel}</Button>
         <Button variant='contained' onClick={start} disabled={busy || !cluster || !node || !storage || !canStart} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-start'>
           {busy ? <CircularProgress size={16} color='inherit' /> : L.start}
