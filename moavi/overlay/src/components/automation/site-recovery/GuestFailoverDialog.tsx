@@ -172,7 +172,7 @@ function FlowEnd({ testId, caption, title, site, placement, busy }: FlowEndProps
   return (
     <Box
       data-testid={testId}
-      sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 1, borderRadius: 1, border: '1px solid', borderColor: 'divider', minWidth: 0, flex: '0 1 230px' }}
+      sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 1, borderRadius: '3px', border: '1px solid', borderColor: 'divider', minWidth: 0, flex: '0 1 230px' }}
     >
       <Box sx={{ position: 'relative', width: 30, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <GuestGlyph status={placement?.status} dotBorder={dotBorder} />
@@ -222,7 +222,7 @@ function ReverseSyncFlow({ name, drVmId, drSite, drPlacement, sourceVmId, source
   const t = useTranslations()
 
   return (
-    <Box data-testid='guest-reverse-sync' sx={{ px: 1.25, py: 1.25, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+    <Box data-testid='guest-reverse-sync' sx={{ px: 1.25, py: 1.25, borderRadius: '3px', border: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
         <FlowEnd
           testId='reverse-sync-from'
@@ -331,7 +331,7 @@ export default function GuestFailoverDialog({
             variant={result?.status === 'running' || result?.status === 'pending' ? 'indeterminate' : 'determinate'}
             value={result?.progress_percent ?? 0}
             color={PROGRESS_COLORS[result?.status ?? ''] ?? 'primary'}
-            sx={{ height: 3, borderRadius: 1 }}
+            sx={{ height: 3, borderRadius: '3px' }}
           />
           {result?.error && (
             <Typography variant='caption' sx={{ color: 'error.main', fontSize: '0.65rem' }}>{result.error}</Typography>
