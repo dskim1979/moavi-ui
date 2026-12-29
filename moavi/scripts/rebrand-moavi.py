@@ -883,6 +883,177 @@ network_view('flows/TrafficByZoneStrip.tsx', "import { netHead } from '@/compone
     ("        </Typography>\n        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: 2, alignItems: 'center' }}>\n          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1.5 }}>\n", "        </Typography>\n        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 2, alignItems: 'center' }}>\n          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1.5 }}>\n"),
 ])
 
+# 탭 개편은 기존 네트워크 화면 패치 다음에 적용한다.
+def network_layout(file, marker, pairs):
+    path = FE / "src/app/(dashboard)/automation/network" / file
+    if path.is_file() and marker in path.read_text(encoding="utf-8"):
+        return
+    patch(path, [(pattern, lambda match, value=new: value, None) for pattern, new in pairs])
+
+
+# 네트워크 보안 B안 — 탭과 화면 이동
+for _lang in ('ko', 'en', 'de', 'es', 'fr', 'zh-CN'):
+    _layout = '''{
+    "summary": "현황",
+    "policy": "정책",
+    "records": "기록",
+    "home": "한눈에 보기",
+    "map": "흐름 지도",
+    "vmMap": "VM 흐름 지도",
+    "stats": "통신 분석",
+    "vms": "VM 보호 상태",
+    "allowed": "허용 흐름",
+    "history": "적용 이력",
+    "drifts": "설정 불일치",
+    "zones": "영역",
+    "groups": "보안 그룹",
+    "ipsets": "IP 세트",
+    "aliases": "별칭",
+    "rules": "Proxmox 방화벽 규칙",
+    "blocked": "막힌 통신",
+    "anomaly": "이상 트래픽",
+    "flows": "sFlow 양",
+    "logs": "방화벽 로그",
+    "events": "영역 이벤트",
+    "decisions": "처리 내역",
+    "objects": "규칙과 객체",
+    "related": "관련 기록",
+    "navigate": "화면 이동",
+    "details": "상세 보기",
+    "close": "닫기",
+    "refresh": "새로 고침",
+    "fwOn": "방화벽 켜짐",
+    "fwOff": "방화벽 꺼짐",
+    "inbound": "들어오기 {policy, select, ACCEPT {허용} REJECT {거부} other {막음}}",
+    "firewall": "방화벽",
+    "suspect": "의심 흐름",
+    "all": "전체 보기",
+    "path": "정책 및 경로 검색",
+    "expand": "지도 크게 보기",
+    "settings": "정책 설정",
+    "version": "정책 v{version}",
+    "updated": "{time} 기준",
+    "updating": "통신 목록 자동 갱신 · 1분",
+    "showList": "목록 보기",
+    "change": "적용 대기",
+    "filters": "필터",
+    "tools": "정책 도구",
+    "unavailable": "확인할 수 없음",
+    "connect": "네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요."
+  }''' if _lang == 'ko' else '''{
+    "summary": "Summary",
+    "policy": "Policy",
+    "records": "Records",
+    "home": "Overview",
+    "map": "Flow map",
+    "vmMap": "VM flow map",
+    "stats": "Traffic analysis",
+    "vms": "VM protection",
+    "allowed": "Allowed flows",
+    "history": "Apply history",
+    "drifts": "Drifts",
+    "zones": "Zones",
+    "groups": "Security groups",
+    "ipsets": "IP sets",
+    "aliases": "Aliases",
+    "rules": "Proxmox firewall rules",
+    "blocked": "Blocked traffic",
+    "anomaly": "Anomalies",
+    "flows": "sFlow volume",
+    "logs": "Firewall logs",
+    "events": "Zone events",
+    "decisions": "Decisions",
+    "objects": "Rules and objects",
+    "related": "Related records",
+    "navigate": "Go to view",
+    "details": "Details",
+    "close": "Close",
+    "refresh": "Refresh firewall data",
+    "fwOn": "Firewall on",
+    "fwOff": "Firewall off",
+    "inbound": "Inbound {policy, select, ACCEPT {accept} REJECT {reject} other {drop}}",
+    "firewall": "Firewall",
+    "suspect": "Suspicious flows",
+    "all": "See all",
+    "path": "Policy and path search",
+    "expand": "Open full map",
+    "settings": "Policy settings",
+    "version": "Policy v{version}",
+    "updated": "As of {time}",
+    "updating": "Traffic list refreshes every minute",
+    "showList": "Open list",
+    "change": "Pending changes",
+    "filters": "Filters",
+    "tools": "Policy tools",
+    "unavailable": "Unavailable",
+    "connect": "Select a connection to see network security status."
+  }'''
+    _key = '  "networkPage": {'
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (re.escape(_key), '  "networkLayout": ' + _layout + ',\n' + _key, '"networkLayout":'),
+    ])
+
+network_layout('page.tsx', 'import NetworkShell,', [
+    (re.escape("import { useLocale, useTranslations } from 'next-intl'\n\nimport {\n  Alert, Box, Button, Card, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,\n  Select, useTheme, alpha\n"), "import { useTranslations } from 'next-intl'\n\nimport {\n  Alert, Box, Card, FormControl, IconButton, MenuItem, Select\n"),
+    (re.escape("import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'\n"), "import NetworkShell, {\n  DECISIONS, EVENTS, FLOW_BASE, MS_BASE, STATS, VMS, ZONES_TAB, msValue,\n} from '@/components/moavi/enterprise/network/NetworkShell'\n"),
+    (re.escape('/* ═══════════════════════════════════════════════════════════════════════════\n   MAIN PAGE, 8 tabs:') + r'(?s:.*?)' + re.escape("seTranslations()\n  const NT = NET_TEXT[useLocale() === 'en' ? 'en' : 'ko']\n"), "export default function NetworkAutomationPage() {\n  const { setPageInfo } = usePageTitle()\n  const t = useTranslations()\n  const nt = useTranslations('networkLayout')\n"),
+    (re.escape('  const [rulesSubTab, setRulesSubTab] = useState(0)\n'), '  const dashboardView = [TAB.dashboard, STATS, VMS, DECISIONS].includes(activeTab)\n  const [rulesSubTab, setRulesSubTab] = useState(0)\n'),
+    (re.escape('  const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)\n'), ''),
+    (re.escape('  const groupsShown = (activeTab === TAB.microseg || activeTab === TAB.dashboard) && connections.length > 1\n'), '  const groupsShown = (activeTab === TAB.microseg || dashboardView) && connections.length > 1\n'),
+    (re.escape("      ? { label: `${NT.fwOn} · ${NT.policyIn(currentOptions.policy_in || 'DROP')}`, tone: 'ok' as const }\n      : { label: NT.fwOff, tone: 'warn' as const }\n"), "      ? { label: `${nt('fwOn')} · ${nt('inbound', { policy: currentOptions.policy_in || 'DROP' })}`, tone: 'ok' as const }\n      : { label: nt('fwOff'), tone: 'warn' as const }\n"),
+    (re.escape('  // MOAVI: 일하는 순서대로 네 묶음 — 현황(보기) · 정책(허용 흐름 정하고 적용) · 통신 기록(막힌 · 이상 · 양 · 로그) · 객체 · 설정.\n  //  지운 ') + r'(?s:.*?)' + re.escape('g }[] = []\n  const moreShown = moreItems.find(m => m.value === shellValue)\n'), ''),
+    (re.escape("        <MoaviEnterpriseModule\n          title={t('network.title')}\n          status={netStatus}\n          groups={netGroups}\n"), "        <NetworkShell\n          title={t('network.title')}\n          status={netStatus}\n          flowsLicensed={flowsLicensed}\n"),
+    (re.escape("                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0, pt: 0.75 }}") + r'(?s:.*?)' + re.escape(')}\n                  </Menu>\n                  </>}\n                </Box>\n'), '            <>\n              <FormControl size="small" sx={{ width: { xs: 150, sm: 185 }, maxWidth: \'100%\' }}>\n                {/* A group\'s label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}\n                <Select\n                  value={selectorValue}\n                  inputProps={{ \'aria-label\': t(\'firewall.connection\') }}\n                  onChange={(e) => {\n                    setPickedConnection(e.target.value)\n                    setVMFirewallData([])\n                  }}\n                  renderValue={(value) => {\n                    const entry = selectorItems.find(c => c.value === value)\n                    return entry ? <ConnectionsLabel connections={visible(entry.ids, connections)} kinds={connectionKinds} title={entry.label} /> : null\n                  }}\n                  sx={{ bgcolor: \'background.paper\', borderRadius: \'8px\', minHeight: 37 }}\n                >\n                  {selectorItems.map((c) => (\n                    <MenuItem key={c.value} value={c.value} title={c.label} sx={{ maxWidth: 420 }}>\n                      <ConnectionsLabel connections={visible(c.ids, connections)} kinds={connectionKinds} />\n                    </MenuItem>\n                  ))}\n                </Select>\n              </FormControl>\n              {groupsShown && connections.map(c => <ClusterGroupProbe key={c.id} connectionId={c.id} onGroup={reportGroup} />)}\n              <IconButton aria-label={nt(\'refresh\')} title={nt(\'refresh\')} sx={{ border: 1, borderColor: \'divider\', bgcolor: \'background.paper\', borderRadius: \'8px\', width: 37, height: 37 }} onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">\n                <i className={`ri-refresh-line ${loading ? \'animate-spin\' : \'\'}`} />\n              </IconButton>\n            </>\n'),
+    (re.escape('          {/* MOAVI: 더보기에서 연 화면 — 위치와 닫기 */}\n          {moreShown && (\n            <Box data-testid=') + r'(?s:.*?)' + re.escape('        {/* Tab: Dashboard */}\n          {activeTab === TAB.dashboard && (\n'), '          {/* Tab: Dashboard */}\n          {dashboardView && (\n'),
+    (re.escape('              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}\n'), '              onOpenAnomaly={flowsLicensed ? () => onShellChange(FLOW_BASE + 2) : undefined}\n'),
+    (re.escape('          {/* MOAVI: 객체 · 설정 > 영역 — 영역마다 무엇을 막는지 한 줄 (고치기는 정책에서) */}\n'), '          {/* MOAVI: 정책 > 영역 — 영역마다 무엇을 막는지 한 줄 (고치기는 정책에서) */}\n'),
+    (re.escape('          {activeTab === TAB.logging && selectedConnection && (\n            <LoggingTab\n              key={selectedConnection}\n'), '          {(activeTab === TAB.logging || activeTab === EVENTS) && selectedConnection && (\n            <LoggingTab\n              key={JSON.stringify([selectedConnection, activeTab])}\n              openEvents={activeTab === EVENTS}\n'),
+    (re.escape('        </MoaviEnterpriseModule>\n'), '        </NetworkShell>\n'),
+])
+
+network_layout('page.links.test.tsx', 'const DESTINATION:', [
+    (re.escape('/**\n'), "import { within } from '@testing-library/react'\n/**\n"),
+    (re.escape('// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에\nconst GROUP') + r'(?s:.*?)' + re.escape("(group)\n  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))\n"), "const DESTINATION: Record<string, string> = {\n  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',\n  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',\n}\nasync function goTo(tab: string) {\n  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {\n    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))\n    return\n  }\n  fireEvent.click(screen.getByTestId('network-picker'))\n  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))\n  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())\n"),
+    (re.escape("  it('is its own section, second, and groups the pairs by the zones of the connection selected on th") + r'(?s:.*?)' + re.escape("'tab', { name: 'sFlow volume' })).toHaveAttribute('aria-selected', 'true')\n"), "  it('opens in Records and groups the pairs by the zones of the connection selected on the page', async () => {\n    open('tab=flows&connection=dr')\n    expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')\n    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])\n    expect(screen.getByRole('tab', { name: 'Records' })).toHaveAttribute('aria-selected', 'true')\n    expect(screen.getByTestId('network-picker')).toHaveTextContent('sFlow volume')\n    for (const name of ['Blocked traffic', 'Anomalies', 'Firewall logs', 'Zone events', 'Decisions'])\n      expect(screen.getByRole('button', { name })).toBeEnabled()\n"),
+    (re.escape("    expect(screen.queryByRole('tab', { name: 'sFlow volume' })).toBeNull()\n    expect(screen.queryByText('flows tab')).toBeNull()\n    goTo('Firewalling')\n"), "    fireEvent.click(screen.getByTestId('network-picker'))\n    for (const name of ['sFlow volume', 'VM flow map', 'Anomalies'])\n      expect(within(screen.getByRole('dialog')).queryByRole('button', { name })).toBeNull()\n    fireEvent.click(screen.getByRole('button', { name: 'Close' }))\n    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())\n    expect(screen.queryByText('flows tab')).toBeNull()\n    await goTo('Firewalling')\n"),
+    (re.escape("  it('opens Micro-segmentation on the sub-tab of the link, over the one remembered', async () => {\n"), "  it.each([\n    ['overview', 'Summary', 'Flow map'], ['policy', 'Policy', 'Allowed flows'],\n    ['observation', 'Records', 'Blocked traffic'], ['history', 'Policy', 'Apply history'], ['drifts', 'Policy', 'Drifts'],\n  ])('keeps the old %s destination and returns to the section start', (sub, group, title) => {\n    open(`tab=microseg&sub=${sub}`)\n    const tab = screen.getByRole('tab', { name: group })\n    expect(tab).toHaveAttribute('aria-selected', 'true')\n    expect(screen.getByTestId('network-picker')).toHaveTextContent(title)\n    fireEvent.click(tab)\n    expect(screen.getByTestId('network-picker')).toHaveTextContent(group === 'Summary' ? 'Details' : group === 'Policy' ? 'Allowed flows' : 'Blocked traffic')\n  })\n\n  it('opens Micro-segmentation on the sub-tab of the link, over the one remembered', async () => {\n"),
+    (re.escape("    expect(screen.getByRole('tab', { name: 'Flow map (zones)' })).toHaveAttribute('aria-selected', 'true')\n"), "    expect(screen.getByTestId('network-picker')).toHaveTextContent('Flow map')\n"),
+    (re.escape("    goTo('Micro-segmentation')\n    expect((await screen.findByTestId('microseg')).dataset.connection).toBe('dr')\n    expect(selectedName()).toBe('PVE-DR + PVE9-A5000')\n    goTo('Dashboard')\n"), "    await goTo('Micro-segmentation')\n    expect((await screen.findByTestId('microseg')).dataset.connection).toBe('dr')\n    expect(selectedName()).toBe('PVE-DR + PVE9-A5000')\n    await goTo('Dashboard')\n"),
+    (re.escape("    goTo('Firewalling')\n"), "    await goTo('Firewalling')\n"),
+])
+
+network_layout('page.test.tsx', 'const DESTINATION:', [
+    (re.escape('/**\n'), "import { waitFor, within } from '@testing-library/react'\n/**\n"),
+    (re.escape('// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에\nconst GROUP') + r'(?s:.*?)' + re.escape("(group)\n  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))\n"), "const DESTINATION: Record<string, string> = {\n  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',\n  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',\n}\nasync function goTo(tab: string) {\n  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {\n    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))\n    return\n  }\n  fireEvent.click(screen.getByTestId('network-picker'))\n  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))\n  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())\n"),
+    (re.escape("  it('puts the connection selector on the row of the tabs, at its right end', async () => {\n    rend") + r'(?s:.*?)' + re.escape('))\n    expect(children[children.length - 1].contains(selector)).toBe(true)\n'), "  it('keeps the connection, refresh and navigation together above three tabs', async () => {\n    renderWithProviders(<NetworkAutomationPage />)\n    await screen.findByText(/dashboard tab/)\n    const header = within(screen.getByTestId('network-header'))\n    expect(header.getByRole('combobox')).toHaveTextContent('lab')\n    expect(header.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()\n    expect(header.getByRole('button', { name: 'Details' })).toBeEnabled()\n    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])\n"),
+    (re.escape("    expect(screen.getByRole('button', { name: '' })).toBeEnabled()\n"), "    expect(screen.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()\n"),
+    (re.escape('      goTo(tab)\n      expect(await screen.findByText(new RegExp(content))).toBeInTheDocument()\n'), '      await goTo(tab)\n      expect(await screen.findByText(new RegExp(content))).toBeInTheDocument()\n'),
+    (re.escape('      goTo(tab)\n'), '      await goTo(tab)\n'),
+    (re.escape("    // MOAVI: 객체 · 설정 묶음은 보안 그룹이 첫 탭(그 탭도 게스트 목록을 읽음) — 방화벽 규칙 탭으로 옮긴 뒤의 읽기만 셈\n    fireEvent.click(screen.getByRole('tab', { name: 'Objects & settings' }))\n    loadVMFirewallData.mockClear()\n    fireEvent.click(screen.getByRole('tab', { name: 'Proxmox firewall rules' }))\n"), "    fireEvent.click(screen.getByRole('tab', { name: 'Policy' }))\n    expect(loadVMFirewallData).not.toHaveBeenCalled()\n    fireEvent.click(screen.getByRole('button', { name: 'Proxmox firewall rules' }))\n"),
+    (re.escape("    goTo('Security Groups')\n"), "    await goTo('Security Groups')\n"),
+    (re.escape("    goTo('Dashboard')\n    goTo('Firewalling')\n"), "    await goTo('Dashboard')\n    await goTo('Firewalling')\n"),
+    (re.escape("    await screen.findByRole('tab', { name: 'Objects & settings' })\n    goTo('Firewalling')\n"), "    await screen.findByRole('tab', { name: 'Policy' })\n    await goTo('Firewalling')\n"),
+])
+
+network_layout('components/LoggingTab.tsx', 'openEvents?: boolean', [
+    (re.escape('  selectedConnection: string\n'), '  openEvents?: boolean\n  selectedConnection: string\n'),
+    (re.escape('export default function LoggingTab({ selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {\n'), 'export default function LoggingTab({ openEvents, selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {\n'),
+    (re.escape('  // Without the licence the relay refuses with FEATURE_REQUIRED: say that, not "apply a revision first".\n'), '  const [awaitingEvents, setAwaitingEvents] = useState(!!openEvents)\n  useEffect(() => {\n    if (!awaitingEvents || !microsegAvailable) return\n    setKind(\'microseg\')\n    setTarget({ kind: \'microseg\', key: \'microseg\', label: t(\'firewallLog.microseg.option\') })\n    setAwaitingEvents(false)\n  }, [awaitingEvents, microsegAvailable, t])\n  // Without the licence the relay refuses with FEATURE_REQUIRED: say that, not "apply a revision first".\n'),
+    (re.escape("      onChange={(_, v) => { if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}\n"), "      onChange={(_, v) => { setAwaitingEvents(false); if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}\n"),
+    (re.escape("    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto',\n"), "    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0,\n"),
+    (re.escape('              setKind(key)\n'), '              setAwaitingEvents(false)\n              setKind(key)\n'),
+    (re.escape('      {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}\n'), '      {awaitingEvents && (policy || policyError) && <Typography role="status" sx={{ px: 2, pt: 2 }}>{unavailableReason}</Typography>}\n      {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}\n'),
+])
+
+network_layout('components/LoggingTab.test.tsx', 'openEvents={openEvents}', [
+    (re.escape("function renderTab(firewallMode: 'cluster' | 'standalone' = 'cluster') {\n"), "function renderTab(firewallMode: 'cluster' | 'standalone' = 'cluster', openEvents = false) {\n"),
+    (re.escape('        selectedConnection="conn-1"\n'), '        openEvents={openEvents}\n        selectedConnection="conn-1"\n'),
+    (re.escape("  it('lists the cluster, the nodes, the guests and the groups, and reads nothing yet', async () => {\n"), "  it('opens zone events from Records only after a revision is available', async () => {\n    renderTab('cluster', true)\n    await waitFor(() => expect(eventReads()).toBeGreaterThan(0))\n    expect(api.getFirewallLog).not.toHaveBeenCalled()\n    cleanup()\n    policy = { ...POLICY, last_revision: null }\n    fetchMock.mockClear()\n    renderTab('cluster', true)\n    expect(await screen.findByRole('status')).toHaveTextContent(/revision|policy/i)\n    expect(eventReads()).toBe(0)\n  })\n\n  it('lists the cluster, the nodes, the guests and the groups, and reads nothing yet', async () => {\n"),
+])
+
+# 네트워크 보안 B안 끝
+
+
 
 # 사이트 복구 페이지의 표시 부분만 바꾼다. 요청·실행 처리기는 upstream을 유지한다.
 _sr_page = FE / 'src/app/(dashboard)/automation/site-recovery/page.tsx'
