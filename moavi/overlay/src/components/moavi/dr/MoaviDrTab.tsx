@@ -1837,6 +1837,240 @@ function JobList({
   )
 }
 
+type BoardProps = { d: Data; ko: boolean; L: L; open: (id: string) => void }
+function summarize<T>(
+  rows: T[],
+  first: { label: string; value: number; icon: string; hint?: string },
+  criteria: [string, string, (row: T) => boolean, string, string, string?][]
+) {
+  return {
+    filters: criteria.map(([key, label, test]): [string, string, (row: T) => boolean] => [key, label, test]),
+    metrics: [
+      { ...first, filter: '' },
+      ...criteria.map(([filter, label, test, icon, color, hint]) => ({
+        filter,
+        label,
+        value: rows.filter(test).length,
+        total: rows.length,
+        icon,
+        color,
+        hint
+      }))
+    ]
+  }
+}
+
+function Stage({ index, title, hint, end }: { index: number; title: string; hint?: string; end?: React.ReactNode }) {
+  return (
+    <Box sx={{ ...netRow, p: 1.5, borderBottom: netBorder, fontSize: 13 }}>
+      <Box sx={{ bgcolor: 'action.selected', color: 'primary.main', fontWeight: 700, p: 0.75, borderRadius: '3px' }}>
+        {String(index + 1).padStart(2, '0')}
+      </Box>
+      <Box sx={{ flex: '1 1 95px' }}>
+        <b>{title}</b>
+        <Typography display='block' variant='caption'>
+          {hint}
+        </Typography>
+      </Box>
+      {end}
+    </Box>
+  )
+}
+function Facts({ items }: { items: [string, React.ReactNode][] }) {
+  return (
+    <Box sx={{ px: 1.5 }}>
+      {items.map(([label, value]) => (
+        <Box key={label} sx={{ ...netRow, justifyContent: 'space-between', borderBottom: netBorder, py: 1.15, fontSize: 13 }}>
+          <Box sx={{ color: 'text.secondary' }}>{label}</Box>
+          <b>{value}</b>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+function PointsBoard({ d, ko, L, open, test, reprotect }: BoardProps & { test: (r: Replica) => void; reprotect: (g: Group) => void }) {
+  const tr = useNetText()
+  const [expanded, expand] = useState('')
+  const rows = d.replicas
+    .filter((r) => r.active || r.failover)
+    .map((r) => {
+      const pts = r.points ?? []
+      const job = d.groups.find((g) => g.members.some((m) => m.jobId === r.id))
+      return { r, job, pts, newest: pts[0]?.at ?? r.lastSyncAt, oldest: pts.at(-1)?.at, count: pts.length || (r.hasCopy ? 1 : 0) }
+    })
+  const now = Date.now()
+  const action = ({ r, job }: (typeof rows)[number]) =>
+    r.failover ? (
+      job && canReprotect(r) ? (
+        <Button size='small' color='error' disabled={!d.licensed} onClick={() => reprotect(job)}>
+          {tr('작업 다시 보호', 'Reprotect job')}
+        </Button>
+      ) : (
+        <small>{tr('다시 보호하면 새 지점부터', 'Reprotect to start new points')}</small>
+      )
+    ) : (
+      r.hasCopy && (
+        <Button size='small' variant='outlined' disabled={!d.licensed} onClick={() => test(r)}>
+          {L.testVm}
+        </Button>
+      )
+    )
+  const list = useRecoveryList(rows, {
+    title: tr('VM별 복원 지점', 'Restore points by VM'),
+    icon: 'time-line',
+    id: (x) => x.r.id,
+    rowTestId: (x) => 'dr-points-' + x.r.id,
+    search: ({ r, job }) => [r.name, r.targetNode, r.targetVmid, job?.name].join(' '),
+    ...summarize(
+      rows,
+      {
+        label: tr('전체 복원 지점', 'Restore points'),
+        value: rows.reduce((n, x) => n + x.count, 0),
+        icon: 'time-line',
+        hint: 'VM ' + rows.length
+      },
+      [
+        ['multi', tr('여러 지점 보관', 'Multiple points'), (x) => x.count > 1, 'list-check', 'success.main'],
+        ['one', tr('마지막 복제본만', 'Latest copy only'), (x) => x.count === 1, 'stack-line', 'warning.main'],
+        ['over', tr('장애 전환됨', 'Failed over'), (x) => !!x.r.failover, 'alert-line', 'error.main'],
+        ['new', tr('1시간 이내', 'Within 1 h'), (x) => !!x.count && Date.parse(x.newest ?? '') >= now - 3600000, 'refresh-line', 'primary.main'],
+        [
+          'old',
+          tr('12시간 이상 보관', 'Kept for 12 h or more'),
+          (x) => Date.parse(x.oldest ?? '') <= now - 43200000,
+          'database-line',
+          'info.main'
+        ]
+      ]
+    ),
+    columns: [
+      {
+        label: 'VM',
+        value: (x) => x.r.name,
+        view: ({ r }) => (
+          <>
+            <b>{r.name}</b>
+            {r.failover && (
+              <Typography variant='caption' display='block' color='warning.main' data-testid={'dr-points-fo-' + r.id}>
+                {tr('장애 전환됨', 'Failed over')} · {fmtTime(r.failover.at, ko)}
+              </Typography>
+            )}
+          </>
+        )
+      },
+      { label: tr('복제 작업', 'Job'), value: (x) => x.job?.name ?? '—' },
+      {
+        label: tr('지점', 'Points'),
+        value: (x) => x.count,
+        view: ({ count, job }) =>
+          count ? (
+            <>
+              {count}
+              <LinearProgress
+                variant='determinate'
+                color={count === 1 ? 'warning' : 'primary'}
+                value={(100 * count) / Math.max(count, job?.policy?.points?.keep ?? 0, ...rows.map((x) => x.count))}
+              />
+            </>
+          ) : (
+            L.noCopy
+          )
+      },
+      { label: tr('가장 최근', 'Newest'), value: (x) => x.newest ?? '', view: (x) => fmtTime(x.newest, ko) },
+      { label: tr('가장 오래된 지점', 'Oldest'), value: (x) => x.oldest ?? '', view: (x) => fmtTime(x.oldest, ko) },
+      {
+        label: L.colAct,
+        view: (x) => (
+          <>
+            {action(x)}
+            <IconButton size='small' aria-label={tr('지점 보기', 'View points')} onClick={() => list.select(x)}>
+              <i className='ri-arrow-right-s-line' />
+            </IconButton>
+          </>
+        )
+      }
+    ]
+  })
+  const x = list.active
+  return (
+    <Box data-testid='dr-points'>
+      {list.summary}
+      <Box sx={netSplit}>
+        {list.table}
+        {x && (
+          <NetPanel
+            title={x.r.name}
+            icon='computer-line'
+            action={
+              x.job && (
+                <Button size='small' onClick={() => open(x.job!.id)}>
+                  {tr('작업 상세', 'Job details')}
+                </Button>
+              )
+            }
+          >
+            <Facts
+              items={[
+                [tr('복제 작업', 'Job'), x.job?.name ?? '—'],
+                [tr('복구 대상', 'Target'), [x.r.targetNode, x.r.targetVmid].filter(Boolean).join(' · ')],
+                [tr('보관 중인 지점', 'Points'), x.count],
+                [L.colState, <RpoChip r={x.r} L={L} />]
+              ]}
+            />
+            <Box sx={netHead}>
+              {tr('최근 복원 지점', 'Recent restore points')}
+              {x.pts.length > 6 && (
+                <Button
+                  size='small'
+                  sx={{ ml: 'auto' }}
+                  aria-expanded={expanded === x.r.id}
+                  onClick={() => expand(expanded === x.r.id ? '' : x.r.id)}
+                >
+                  {expanded === x.r.id ? tr('접기', 'Collapse') : tr('전체 보기', 'View all')}
+                </Button>
+              )}
+            </Box>
+            {x.pts.length ? (
+              x.pts
+                .slice(0, expanded === x.r.id ? undefined : 6)
+                .map((p, i) => (
+                  <Stage
+                    key={p.id}
+                    index={i}
+                    title={fmtTime(p.at, ko)}
+                    end={
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        color={p.quiesced ? 'success' : 'default'}
+                        label={p.quiesced ? tr('앱 일관성', 'App consistent') : tr('일반', 'Standard')}
+                      />
+                    }
+                  />
+                ))
+            ) : (
+              <Box sx={{ p: 2 }}>{x.r.hasCopy ? tr('마지막 복제본만', 'Latest copy only') : L.noCopy}</Box>
+            )}
+            <Box sx={{ p: 1.5 }}>
+              {x.r.failover && (
+                <Alert severity='warning'>
+                  {tr(
+                    '복제가 멈추고 DR에서 운영 중입니다. 다시 보호하면 새 지점부터 쌓입니다.',
+                    'Replication stopped. Reprotect to start new points.'
+                  )}
+                </Alert>
+              )}
+              {action(x)}
+            </Box>
+          </NetPanel>
+        )}
+      </Box>
+      {!rows.length && <Alert severity='info'>{L.noReplicas}</Alert>}
+    </Box>
+  )
+}
+
 function replicaState(r: Replica | null) {
   return !r
     ? 'error'
@@ -2574,50 +2808,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       {show('jobs') && <JobList d={d} free={ungrouped} ko={ko} names={siteName} J={J} L={L}
         open={setJobOpen} edit={(group,startStep)=>setGroupEdit({open:true,group,startStep})} renderVm={replicaRow} />}
 
-      {/* 복원 지점 — VM 마다 Proxmox 쪽에 남긴 시점 (원본에는 손대지 않음) */}
-      {show('points') && <Card variant='outlined' data-testid='dr-points'>
-        <CardContent>
-          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '복원 지점' : 'Restore points'}</Typography>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>{ko ? '복제가 끝날 때마다 Proxmox 쪽 복제본에 남긴 시점입니다. 테스트 VM · 장애 전환 때 고를 수 있습니다.' : 'Points kept on the Proxmox replica after each sync. Pick one for a test VM or a failover.'}</Typography>
-          {/* 장애 전환된 VM 도 — DR 에서 켤 때 쓴 지점과 남은 지점을 봐야 함 (예전엔 복제 중인 것만 보여 TEST 같은 그룹이 빠졌음) */}
-          {d.replicas.filter(r => r.active || r.failover).length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noReplicas}</Typography> : (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size='small' sx={{ minWidth: 820 }}>
-                <TableHead><TableRow>{(ko ? ['VM', '복제 작업', '지점', '가장 최근', '가장 오래된', '동작'] : ['VM', 'Job', 'Points', 'Newest', 'Oldest', 'Actions']).map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-                <TableBody>
-                  {d.replicas.filter(r => r.active || r.failover).map(r => {
-                    const pts = r.points ?? []
-                    const job = d.groups.find(g => g.members.some(m => m.jobId === r.id))
-                    const fo = r.failover as { at?: string; point?: string | null; recoveryPoint?: string | null } | null
-                    return (
-                      <TableRow key={r.id} data-testid={`dr-points-${r.id}`}>
-                        <TableCell>
-                          {r.targetVmid ? `${r.targetVmid} · ` : ''}{r.name}
-                          {fo && <Typography variant='caption' color='warning.main' sx={{ display: 'block', fontWeight: 600 }} data-testid={`dr-points-fo-${r.id}`}>
-                            {ko ? `장애 전환됨${fo.at ? ` · ${fmtTime(fo.at, ko)}` : ''} — 복제 멈춤, DR 에서 운영 중` : `Failed over${fo.at ? ` · ${fmtTime(fo.at, ko)}` : ''}: replication stopped, running in DR`}
-                          </Typography>}
-                        </TableCell>
-                        <TableCell>{job?.name ?? '—'}</TableCell>
-                        <TableCell>
-                          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                            {pts.length ? pts.slice(0, 8).map(p => <Chip key={p.id} size='small' variant='outlined' label={`${fmtTime(p.at, ko)}${p.quiesced ? ' ✓' : ''}`} title={p.quiesced ? (ko ? '앱 일관성' : 'application-consistent') : undefined} />)
-                              : <Typography variant='caption' color='text.secondary'>{r.hasCopy ? (ko ? '마지막 복제본만' : 'latest copy only') : L.noCopy}</Typography>}
-                            {pts.length > 8 && <Chip size='small' label={`+${pts.length - 8}`} />}
-                          </Box>
-                        </TableCell>
-                        <TableCell>{pts[0] ? fmtTime(pts[0].at, ko) : fmtTime(r.lastSyncAt, ko)}</TableCell>
-                        <TableCell>{pts.length ? fmtTime(pts[pts.length - 1].at, ko) : '—'}</TableCell>
-                        <TableCell>{fo ? <Typography variant='caption' color='text.secondary'>{ko ? '다시 보호하면 새 지점부터' : 'Reprotect to start new points'}</Typography>
-                          : r.hasCopy && <Button size='small' disabled={disabled} onClick={() => setTestTarget({ replica: r })}>{L.testVm}</Button>}</TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </Box>
-          )}
-        </CardContent>
-      </Card>}
+      {show('points') && <PointsBoard d={d} ko={ko} L={L} open={setJobOpen} test={replica=>setTestTarget({replica})} reprotect={setReprotectGroup}/>}
 
       {/* 복구 계획 — 복제 작업마다 켜는 순서 · 네트워크 · IP 바꾸기 (편집은 복제 작업 편집) */}
       {show('plans') && <Card variant='outlined' data-testid='dr-plans'>
