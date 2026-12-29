@@ -1,8 +1,10 @@
 'use client'
 
+import { NetPanel, netDialog, NetSearch, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useId, useMemo, useState } from 'react'
 import {
-  Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, IconButton, ListItemText,
+  Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, IconButton, ListItemText,
   Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import { useTranslations } from 'next-intl'
@@ -343,6 +345,8 @@ function ExceptionsRow({ values, guests, members, zoneState, guestsKnown, cluste
  */
 export default function ZoneDialog({ zone, connectionId, readyAfterHours, onSave, onClose, gate, flows = [], policy, clusterName }: Props) {
   const t = useTranslations()
+  const tr = useNetText()
+  const [query, setQuery] = useState('')
   const editing = zone !== null
   const nameId = useId()
   const labelId = useId()
@@ -406,6 +410,7 @@ export default function ZoneDialog({ zone, connectionId, readyAfterHours, onSave
       }
     })
   }
+  const visible = members.filter(m => [m.guest?.name, m.ref.vmid, m.guest?.node, ...(m.guest?.ips ?? [])].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const submit = () => {
     if (Object.keys(errors).length > 0) return
     if ((changes.inbound || changes.outbound) && !reopenOnly) setConfirming(true)
@@ -413,7 +418,7 @@ export default function ZoneDialog({ zone, connectionId, readyAfterHours, onSave
   }
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth aria-labelledby='microseg-zone-title'>
+    <Dialog open onClose={busy ? undefined : onClose} maxWidth='lg' fullWidth sx={netDialog} aria-labelledby='microseg-zone-title'>
       <DialogTitle id='microseg-zone-heading' sx={{ ...ONE_LINE_SX, display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-shield-fill' data-testid='zone-dialog-icon' style={{ fontSize: 18, flexShrink: 0, color: values.color || undefined }} />
         <Box component='span' id='microseg-zone-title' sx={{ ...ONE_LINE_SX, flexShrink: 0 }}>
@@ -421,8 +426,10 @@ export default function ZoneDialog({ zone, connectionId, readyAfterHours, onSave
         </Box>
         {values.name.trim() ? <Box component='span' data-testid='zone-dialog-name' sx={{ ...ONE_LINE_SX, minWidth: 0, fontWeight: 700 }}>{`\u00B7 ${values.name.trim()}`}</Box> : null}
       </DialogTitle>
-      <DialogContent sx={{ '&&': { pt: 5 } }}>
-        <Stack spacing={4}>
+      <DialogContent sx={{ '&&': { pt: 1 } }}>
+        <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.2fr) minmax(0,1fr)' } }}>
+        <NetPanel title={tr('보호 설정', 'Protection settings')} icon='shield-line'>
+        <Stack spacing={2} sx={{ p: 2 }}>
           <FormRow label={t('microsegPilot.policy.zoneDialog.name')} htmlFor={nameId}>
             <TextField
               id={nameId}
@@ -461,13 +468,46 @@ export default function ZoneDialog({ zone, connectionId, readyAfterHours, onSave
             disabled={busy}
             onManage={() => setManaging(true)}
           />
-          <GatewayRows values={values} zoneId={zone?.id ?? null} flows={flows} disabled={busy} error={errors.gateway} set={set} />
-          <Divider />
           {/* A new zone is created disabled: its states are changed once it exists. */}
           {editing && <StateRows values={values} disabled={busy} set={set} />}
           <EgressModeRow values={values} disabled={modeDisabled} set={set} />
           {error && <DialogErrorLine message={error} />}
         </Stack>
+        </NetPanel>
+        <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+          <NetPanel title={tr('게이트웨이 허용', 'Gateway access')} icon='route-line'>
+            <Stack spacing={2} sx={{ p: 2 }}>
+          <GatewayRows values={values} zoneId={zone?.id ?? null} flows={flows} disabled={busy} error={errors.gateway} set={set} />
+            </Stack>
+          </NetPanel>
+          {zone && policy && <>
+            <NetPanel title={tr('적용 준비', 'Before applying')}>
+              <Box sx={{ display: 'grid', p: 1.5, gap: 1, fontSize: 13 }}>
+                <Box>{tr('적용 방식', 'Enforced on')} · {zone.enforcement === 'vnet' ? tr('가상 네트워크', 'Virtual network') : tr('VM 방화벽', 'VM firewall')}</Box>
+                <Box>{tr('들어오는 흐름', 'Inbound flows')} · {policy.flows.filter(f => f.dst_zone_id === zone.id).length}</Box>
+                <Box>{tr('나가는 흐름', 'Outbound flows')} · {policy.flows.filter(f => f.src_zone_id === zone.id).length}</Box>
+                {gate?.count != null && <Box>{tr('전체 정책 변경 대기', 'Pending policy changes')} · {gate.count}</Box>}
+              </Box>
+            </NetPanel>
+            <NetPanel title={tr('영역 구성원', 'Zone members')} icon='computer-line'
+              action={<NetSearch label={tr('VM, 노드, 주소 검색', 'Search VM, node or address')} value={query} onChange={setQuery} />}>
+              {guestsStatus !== 'ready' ? <Box sx={{ p: 2 }}>{guestsStatus === 'error' ? tr('구성원을 읽지 못했습니다.', 'Unable to read members.') : tr('구성원 조회 중', 'Loading members')}</Box> :
+                <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
+                  <Box component='table' sx={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
+                    <thead><tr><th>VM</th><th>{tr('노드', 'Node')}</th><th>{tr('주소', 'Address')}</th><th>{tr('변경', 'Change')}</th></tr></thead>
+                    <tbody>{visible.map(m => <tr key={m.connectionId + '/' + m.ref.type + '/' + m.ref.vmid}>
+                      <td>{m.guest?.name} #{m.ref.vmid}</td>
+                      <td>{clusterName?.(m.connectionId)} {m.guest?.node}</td>
+                      <td>{m.guest?.ips?.join(', ') || '—'}</td>
+                      <td>{m.change ? tr('제외 예정', 'Leaving') : m.pending ? tr('추가 예정', 'Joining') : '—'}</td>
+                    </tr>)}</tbody>
+                  </Box>
+                  {!visible.length && <Box sx={{ p: 2 }}>{tr('표시할 구성원이 없습니다.', 'No members to display.')}</Box>}
+                </Box>}
+            </NetPanel>
+          </>}
+        </Stack>
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
