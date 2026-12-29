@@ -1,5 +1,7 @@
 'use client'
 
+import { NetPanel, NetMetrics, netSplit, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
@@ -172,11 +174,25 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
     ? groupState.applicable && !groupState.stale && !busy && !applyRuns && offIds.length === 0
     : null
   // A disabled button shows no tooltip: why Apply is refused is said on the line, next to it.
+  const tr = useNetText()
+  const stepsByCluster = planPolled.map(p => planState(p.run, policy.version, policy.pending_changes, conflict))
+  const ready = stepsByCluster.length > 0 && stepsByCluster.every(state => state.showDiff)
+  const running = applyRuns ? applyPolled : planPolled
   const blockReason = group && !applyRuns && canWrite ? groupState.blockReason : null
 
   return (
     <>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+      <DialogContent>
+        <NetMetrics items={[
+          { label: tr('정책 버전', 'Policy version'), value: policy.version, icon: 'git-branch-line' },
+          { label: tr('대상 클러스터', 'Target clusters'), value: planRuns?.length ?? '—', icon: 'server-line' },
+          { label: tr('변경 단계', 'Planned changes'), value: ready ? stepsByCluster.reduce((n,p) => n + p.steps.length, 0) : '—', icon: 'list-check' },
+          { label: tr('대상 VM', 'Affected guests'), value: ready ? stepsByCluster.reduce((n,p) => n + groupPlanSteps(p.steps).byGuest.length, 0) : '—', icon: 'computer-line' },
+          { label: tr('방화벽 꺼짐 감지', 'Disabled firewalls detected'), value: Object.keys(firewall).length ? offIds.length : '—', color: 'warning.main', icon: 'shield-line' },
+        ]} />
+        <Box sx={netSplit}>
+        <NetPanel title={applyRuns ? tr('적용 결과', 'Application result') : tr('적용할 변경', 'Changes to apply')} icon="list-check">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 1.5 }}>
         {error instanceof MicrosegApiError && error.code === 'CLUSTER_FIREWALL_OFF'
           ? <FirewallOffRefusal error={error} nameOf={nameOf} />
           : !!error && <MicrosegErrorAlert error={error} onRetry={planRuns ? undefined : recompute} />}
@@ -215,6 +231,25 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
               findings={firewall[connectionId]}
             />
           )}
+        </Box>
+        </NetPanel>
+        <Box sx={{ display: 'grid', gap: 1.5 }}>
+          <NetPanel title={tr('사전 점검', 'Preflight')} icon="shield-check-line">
+            <Box sx={{ p: 1.5, fontSize: 13 }}>
+              {tr('점검 결과 수신', 'Checks received')} · {Object.keys(firewall).length} / {planRuns?.length ?? '—'}
+              <Box sx={{ mt: 1 }}>{tr('방화벽 서비스 중지 노드', 'Nodes with stopped firewall service')} · {Object.keys(firewall).length ? Object.values(firewall).reduce((n, f) => n + f.serviceNodes.length, 0) : '—'}</Box>
+            </Box>
+          </NetPanel>
+          <NetPanel title={tr('실행 상태', 'Run status')} icon="pulse-line">
+            <Box sx={{ p: 1.5, fontSize: 13 }}>
+              {running.map(p => <Box key={p.connection_id} sx={{ mb: 1 }}>
+                {nameOf(p.connection_id)} · {p.run?.status === 'failed' || p.error || p.fatal ? tr('실패', 'Failed') : p.run?.status === 'done' ? tr('완료', 'Complete') : p.run?.status === 'running' ? tr('진행 중', 'In progress') : tr('대기', 'Waiting')}
+              </Box>)}
+              {!applyRuns && <Typography variant="body2" color="text.secondary">{tr('변경한 규칙에 따라 기존 연결이 끊길 수 있습니다. 적용할 대상과 변경 내용을 확인하세요.', 'Rule changes can interrupt existing connections. Check the targets and changes before applying.')}</Typography>}
+            </Box>
+          </NetPanel>
+        </Box>
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('close')}</Button>
@@ -411,7 +446,7 @@ type Props = BodyProps & { open: boolean }
 export default function PlanDialog({ open, onClose, ...body }: Props) {
   const t = useTranslations('microsegPilot.plan')
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth aria-labelledby='microseg-plan-title'>
+    <Dialog sx={netDialog} open={open} onClose={onClose} maxWidth='lg' fullWidth aria-labelledby='microseg-plan-title'>
       <DialogTitle id='microseg-plan-title' sx={ONE_LINE_SX}>{t('title')}</DialogTitle>
       <PlanBody {...body} onClose={onClose} />
     </Dialog>
