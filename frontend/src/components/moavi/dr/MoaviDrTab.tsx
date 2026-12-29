@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react
 import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
-  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Select, Step, StepButton, Stepper, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
+  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Select, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import { useLocale } from 'next-intl'
@@ -779,7 +779,8 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
-  const [pickOpen, setPickOpen] = useState(false)
+  const picker = useRef<HTMLDivElement>(null)
+  const tr = useNetText()
   const [pickIds, setPickIds] = useState<Set<string>>(new Set())
   const locale = useLocale()
   const W = WZ[locale === 'en' ? 'en' : 'ko']
@@ -796,7 +797,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
     setTestNet(group?.testNetwork ?? { mode: 'down' }); setTestKeep(group ? group.testKeepHours : 8)
     setPolicy(group?.policy ?? { ...DEFAULT_POLICY, replicaSchedule: { kind: 'daily', times: ['02:00'], tz } }); setCopyStorage(group?.copyStorage ?? ''); setCopiedFrom(null)
     setDrill(group?.drill?.schedule ? group.drill : { enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: group?.drill?.network ?? { mode: 'down' }, keepMinutes: group?.drill?.keepMinutes ?? 0, bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10, useIdentity: group?.drill?.useIdentity ?? true })
-    setOpenId(null); setBusy(false); setStep(startStep ?? (group ? 4 : 0))
+    setOpenId(null); setPickIds(new Set()); setBusy(false); setStep(startStep ?? (group ? 4 : 0))
     const pol: any = group?.policy ?? {}
     setFailMap(Object.fromEntries((pol.networkMap ?? []).map((r: any) => [r.source, { bridge: r.bridge, vlan: r.vlanTag ?? null }])))
     const tn: any = group?.testNetwork
@@ -880,18 +881,19 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const checkStatus = !members.length ? (locale === 'en' ? 'No VMs to check' : '점검할 VM 없음') : pfError ? (locale === 'en' ? 'Check unavailable' : '점검 결과 없음')
     : pfLoading ? (locale === 'en' ? 'Checking…' : '점검 중…') : errors ? W.pfErrors(errors) : warns ? W.pfWarns(warns) : W.pfOk
   return (
-    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle sx={{ pb: 1 }}>{L.gTitle(!!group)}</DialogTitle>
-      <Box sx={{ px: 3, py: 1.5, overflowX: 'auto', flexShrink: 0 }}>
-        <Stepper activeStep={step} alternativeLabel nonLinear sx={{ minWidth: 630 }}>
-          {steps.map((t, i) => (
-            <Step key={t} completed={i < step}>
-              <StepButton onClick={() => (i <= step || (name.trim() && members.length)) && setStep(i)} data-testid={`dr-wz-step-${i}`}><Typography variant='caption'>{t}</Typography></StepButton>
-            </Step>
-          ))}
-        </Stepper>
+    <Dialog open onClose={onClose} maxWidth='lg' fullWidth sx={sheet(true)}>
+      <RecoveryTitle icon='shield-line' title={L.gTitle(!!group)} subtitle={[name, 'VM '+members.length, steps[step]].filter(Boolean).join(' · ')} onClose={onClose}/>
+      <Box sx={{display:'flex',overflowX:'auto',flexShrink:0,borderBottom:netBorder}}>
+        {steps.map((t,i)=><Button key={t} aria-current={step===i?'step':undefined}
+          disabled={i>step&&(!name.trim()||!members.length)}
+          onClick={()=>setStep(i)} data-testid={'dr-wz-step-'+i} color={step===i?'primary':i<step?'success':'inherit'}
+          sx={{flex:'1 0 auto',py:1.25,px:1,gap:1,fontSize:13,borderRadius:0,bgcolor:i===step?'action.selected':undefined,
+            borderBottom:i===step?'2px solid var(--mui-palette-primary-main)':'2px solid transparent'}}>
+          <Box component='span' sx={{minWidth:23,p:0.25,bgcolor:'action.hover',borderRadius:'3px'}}>{i<step?'✓':i+1}</Box>{t}
+        </Button>)}
       </Box>
-      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, flexBasis: 380, overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
+      <DialogContent key={step} sx={{display:'flex',flexDirection:'column',gap:1.5,minHeight:0,flexBasis:'min(580px,62vh)',bgcolor:'background.default',
+        '& > *':{flexShrink:0},'& .MuiTextField-root':{maxWidth:'100%'}}}>
         <Typography variant='body2' color='text.secondary'>{W.lead[step]}</Typography>
         {pfError && step > 0 && <Alert severity='error'>{locale === 'en' ? 'Could not load VM checks. Run the check again in step 6.' : 'VM 점검 정보를 불러오지 못했습니다. 6단계에서 다시 점검하세요.'}</Alert>}
         {optionsError && (step === 1 || step === 4) && <Alert severity='error'>{L.optionsError}</Alert>}
@@ -907,47 +909,42 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
           )}
         </Box>
         {copiedFrom && <Alert severity='info' sx={{ py: 0 }} onClose={() => setCopiedFrom(null)}>{L.pCopied(copiedFrom)}</Alert>}
-        <Typography variant='subtitle2'>{L.gMembers} · {W.orderHint}</Typography>
-        {members.map((m, i) => (
-          <Box key={m.jobId} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1 }}>
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Typography sx={{ minWidth: 24 }}>{i + 1}.</Typography>
-              <Typography sx={{ flex: 1, fontWeight: 500 }}>{nameOf(m.jobId)}</Typography>
-              {i < members.length - 1 && <TextField size='small' type='number' label={L.gDelay} value={m.delaySec} onChange={e => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, delaySec: Number(e.target.value) || 0 } : x))} sx={{ width: 150 }} />}
-              <Button size='small' onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>{L.memberId}{m.identity ? ' ✓' : ''}</Button>
-              <IconButton size='small' aria-label={locale === 'en' ? 'Move up' : '위로 이동'} disabled={i === 0} onClick={() => move(i, -1)}><i className='ri-arrow-up-line' /></IconButton>
-              <IconButton size='small' aria-label={locale === 'en' ? 'Move down' : '아래로 이동'} disabled={i === members.length - 1} onClick={() => move(i, 1)}><i className='ri-arrow-down-line' /></IconButton>
-              <Tooltip title={L.remove}><IconButton size='small' aria-label={L.remove} onClick={() => setMembers(ms => ms.filter(x => x.jobId !== m.jobId))}><i className='ri-close-line' /></IconButton></Tooltip>
-            </Box>
-            {openId === m.jobId && <Box sx={{ mt: 1 }}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v => setMembers(ms => ms.map(x => x.jobId === m.jobId ? { ...x, identity: v } : x))} L={L} /></Box>}
-          </Box>
-        ))}
-        {replicas.length === 0 && members.length === 0 && <Alert severity='info'>{L.gNoReplicas}</Alert>}
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-          {(free.length > 0 || inOthers.length > 0) && <Button size='small' variant='outlined' startIcon={<i className='ri-checkbox-multiple-line' />} onClick={() => setPickOpen(v => !v)} data-testid='dr-group-pick'>{L.gPick} ({free.length})</Button>}
-          {inOthers.length > 0 && <Typography variant='caption' color='text.secondary'>{L.oneGroup}</Typography>}
-          <Button size='small' variant='outlined' startIcon={<i className='ri-add-line' />} onClick={() => setAddOpen(true)} data-testid='dr-group-addnew'>{L.gAddNew}</Button>
-        </Box>
-        {pickOpen && (free.length > 0 || inOthers.length > 0) && (
-          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, maxHeight: 260, overflowY: 'auto' }}>
-            {free.map(r => (
-              <FormControlLabel key={r.id} sx={{ display: 'flex', mx: 0, px: 1, '&:hover': { bgcolor: 'action.hover' } }}
-                control={<Checkbox size='small' checked={pickIds.has(r.id)} onChange={() => setPickIds(s => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n })} />}
-                label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· VMware → {r.targetNode}</Typography></Typography>} />
-            ))}
-            {inOthers.map(r => (
-              <FormControlLabel key={r.id} disabled sx={{ display: 'flex', mx: 0, px: 1 }} control={<Checkbox size='small' checked={false} />}
-                label={<Typography variant='body2'>{r.name} <Typography component='span' variant='caption' color='text.secondary'>· {L.inOther(otherGroupOf.get(r.id)!)}</Typography></Typography>} />
-            ))}
-            <Box sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', p: 1, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 1 }}>
-              <Button size='small' onClick={() => setPickIds(new Set(free.map(r => r.id)))}>{L.selectAll}</Button>
-              <Button size='small' variant='contained' disabled={!pickIds.size} data-testid='dr-group-pick-add'
-                onClick={() => { setMembers(ms => [...ms, ...[...pickIds].filter(id => !ms.some(m => m.jobId === id)).map(id => ({ jobId: id, delaySec: 120, identity: null }))]); setPickIds(new Set()); setPickOpen(false) }}>
-                {L.gAddN(pickIds.size)}
-              </Button>
-            </Box>
-          </Box>
-        )}
+        <NetPanel title={W.orderHint+' · '+members.length} icon='list-ordered' action={<>
+         {!!(free.length+inOthers.length)&&<Button size='small' data-testid='dr-group-pick' onClick={()=>picker.current?.focus()}>{L.gPick} ({free.length})</Button>}
+         <Button size='small' variant='outlined' startIcon={<i className='ri-add-line'/>} onClick={()=>setAddOpen(true)} data-testid='dr-group-addnew'>{L.gAddNew}</Button>
+        </>}>
+        {members.length?<Table size='small'>
+         <TableHead><TableRow>{[tr('순서','Order'),'VM',L.gDelay,L.memberId,tr('순서 변경','Move'),L.remove].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+         {members.map((m,i)=><TableBody key={m.jobId}>
+          <TableRow><TableCell>{i+1}</TableCell><TableCell>{nameOf(m.jobId)}</TableCell>
+           <TableCell>{i<members.length-1?<TextField size='small' type='number' inputProps={{min:0,'aria-label':nameOf(m.jobId)+' '+L.gDelay}} value={m.delaySec}
+            onChange={e=>setMembers(ms=>ms.map(x=>x.jobId===m.jobId?{...x,delaySec:Number(e.target.value)||0}:x))} sx={{width:115}}/>:'—'}</TableCell>
+           <TableCell><Button size='small' aria-expanded={openId===m.jobId} onClick={()=>setOpenId(openId===m.jobId?null:m.jobId)}>{L.memberId}{m.identity?' ✓':''}</Button></TableCell>
+           <TableCell sx={{whiteSpace:'nowrap'}}>{[-1,1].map(delta=><Button key={delta} size='small' variant='outlined' disabled={i+delta<0||i+delta>=members.length}
+              onClick={()=>move(i,delta)}>{delta<0?tr('위로','Up'):tr('아래로','Down')}</Button>)}</TableCell>
+           <TableCell><IconButton size='small' color='error' aria-label={L.remove+' '+nameOf(m.jobId)} onClick={()=>setMembers(ms=>ms.filter(x=>x.jobId!==m.jobId))}><i className='ri-close-line'/></IconButton></TableCell>
+          </TableRow>
+          {openId===m.jobId&&<TableRow><TableCell colSpan={6}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v=>setMembers(ms=>ms.map(x=>x.jobId===m.jobId?{...x,identity:v}:x))} L={L}/></TableCell></TableRow>}
+         </TableBody>)}
+        </Table>:<Box sx={{p:2,fontSize:13}}>{replicas.length?tr('아래 목록에서 VM을 추가하세요.','Add VMs from the list below.'):L.gNoReplicas}</Box>}
+        </NetPanel>
+        {!!(free.length+inOthers.length)&&<Box ref={picker} tabIndex={-1}>
+         <NetPanel title={L.gPick} icon='computer-line' action={<>
+          <Button size='small' onClick={()=>setPickIds(new Set(free.map(r=>r.id)))}>{L.selectAll}</Button>
+          <Button size='small' variant='contained' disabled={!pickIds.size} data-testid='dr-group-pick-add'
+           onClick={()=>{setMembers(ms=>[...ms,...[...pickIds].filter(id=>free.some(r=>r.id===id)).map(id=>({jobId:id,delaySec:120,identity:null}))]);setPickIds(new Set())}}>{L.gAddN(pickIds.size)}</Button>
+         </>}>
+          <Box sx={{maxHeight:260,overflow:'auto'}}><Table size='small' stickyHeader>
+           <TableHead><TableRow>{['VM',W.tNode,tr('소속','Job')].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+           <TableBody>{[...free,...inOthers].map(r=><TableRow key={r.id}>
+             <TableCell><FormControlLabel disabled={otherGroupOf.has(r.id)} label={r.name}
+              control={<Checkbox size='small' checked={pickIds.has(r.id)} onChange={()=>setPickIds(prev=>{const n=new Set(prev);if(n.has(r.id))n.delete(r.id);else n.add(r.id);return n})}/>}/></TableCell>
+             <TableCell>{r.targetNode}</TableCell><TableCell>{otherGroupOf.has(r.id)?L.inOther(otherGroupOf.get(r.id)!):tr('미배정','Unassigned')}</TableCell>
+           </TableRow>)}</TableBody>
+          </Table></Box>
+          {!!inOthers.length&&<Typography sx={{p:1.5}} variant='caption'>{L.oneGroup}</Typography>}
+         </NetPanel>
+        </Box>}
         <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} job={{ name: name.trim() || L.thisJob, schedule: policy.replicaSchedule, target: firstTarget }}
           onAdded={ids => { onDone(); if (ids.length) setMembers(ms => [...ms, ...ids.filter(id => !ms.some(m => m.jobId === id)).map(id => ({ jobId: id, delaySec: 120, identity: null }))]) }} />
           </>
