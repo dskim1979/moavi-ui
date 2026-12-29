@@ -222,8 +222,8 @@ interface TasksFooterProps {
   maxHeight?: number
 }
 
-// MOAVI: 짙은 작업 막대 위 '진행 중' 칩 — 진한 파랑 테두리 글자는 안 보여 밝은 파랑 바탕 · 글자로
-const RUNNING_CHIP_SX = { color: '#CFE0FF', bgcolor: 'rgba(91,149,240,0.22)', borderColor: 'rgba(143,183,255,0.75)', fontWeight: 600 } as const
+// MOAVI: 짙은 작업 막대 위 '진행 중' 칩 — 진한 파랑 테두리 글자는 안 보여 파랑 바탕 + 흰 글자로
+const RUNNING_CHIP_SX = { color: '#fff', bgcolor: '#2F6FE0', borderColor: '#2F6FE0', fontWeight: 600 } as const
 
 export default function TasksFooter({
   defaultExpanded = false,
@@ -1033,9 +1033,10 @@ export default function TasksFooter({
                 onClick={(e) => { e.stopPropagation(); setActiveTab('proxmox') }}
                 sx={{
                   px: 1.25, py: 0.25, cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
-                  bgcolor: activeTab === 'proxmox' ? 'rgba(231,227,252,0.12)' : 'transparent',
-                  opacity: activeTab === 'proxmox' ? 1 : 0.7,
-                  '&:hover': { opacity: 1 },
+                  // MOAVI: 이름은 바탕을 깔고 흰 글자 — 고른 쪽은 파랑 바탕
+                  color: '#fff',
+                  bgcolor: activeTab === 'proxmox' ? '#2F6FE0' : 'rgba(255,255,255,0.12)',
+                  '&:hover': { bgcolor: activeTab === 'proxmox' ? '#2F6FE0' : 'rgba(255,255,255,0.2)' },
                   display: 'flex', alignItems: 'center', gap: 0.5,
                 }}
               >
@@ -1046,9 +1047,10 @@ export default function TasksFooter({
                 onClick={(e) => { e.stopPropagation(); setActiveTab('proxcenter') }}
                 sx={{
                   px: 1.25, py: 0.25, cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
-                  bgcolor: activeTab === 'proxcenter' ? 'rgba(231,227,252,0.12)' : 'transparent',
-                  opacity: activeTab === 'proxcenter' ? 1 : 0.7,
-                  '&:hover': { opacity: 1 },
+                  // MOAVI: 이름은 바탕을 깔고 흰 글자 — 고른 쪽은 파랑 바탕
+                  color: '#fff',
+                  bgcolor: activeTab === 'proxcenter' ? '#2F6FE0' : 'rgba(255,255,255,0.12)',
+                  '&:hover': { bgcolor: activeTab === 'proxcenter' ? '#2F6FE0' : 'rgba(255,255,255,0.2)' },
                   display: 'flex', alignItems: 'center', gap: 0.5,
                   borderLeft: '1px solid rgba(231,227,252,0.15)',
                 }}
@@ -1122,7 +1124,7 @@ export default function TasksFooter({
                     height: 18,
                     fontSize: '0.7rem',
                     color: '#fff',
-                    bgcolor: 'rgba(231,227,252,0.2)',
+                    bgcolor: 'rgba(255,255,255,0.18)',
                     '& .MuiChip-label': { px: 0.75 }
                   }}
                 />
@@ -1168,7 +1170,7 @@ export default function TasksFooter({
                   height: 18,
                   fontSize: '0.7rem',
                   color: '#fff',
-                  bgcolor: 'rgba(231,227,252,0.2)',
+                  bgcolor: 'rgba(255,255,255,0.18)',
                   '& .MuiChip-label': { px: 0.75 }
                 }}
               />
