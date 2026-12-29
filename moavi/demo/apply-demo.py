@@ -58,6 +58,22 @@ if "moaviDemoBlocked" not in s:
     write(di, s)
     print("  ~  frontend/src/components/DemoInterceptor.tsx (차단 알림 언어)")
 
+# 1-2) 쿠버네티스 만들기 창: 보기 값을 채워 둠 — 방문자가 주소나 SSH 공개키를 몰라도 '다음' 만 눌러 끝까지 볼 수 있게
+bw = SRC / "components/moavi/kube/BuildWizard.tsx"
+s = read(bw)
+if "moavi-demo-fill" not in s:
+    # 공개키는 보기용 (짝이 되는 개인키는 버렸음)
+    for old, new in (
+        ("useState('')\n  const [connection, setConnection] = useState('')", "useState(forAccordion ? 'accordion' : 'my-k8s') // moavi-demo-fill\n  const [connection, setConnection] = useState('demo-pve-cluster-001')"),
+        ("first: '', prefix: '24', gateway: '', dns: '', vip: '' })", "...(forAccordion ? { first: '10.10.50.21', gateway: '10.10.50.1', vip: '10.10.50.20' } : { first: '10.10.40.21', gateway: '10.10.40.1', vip: '10.10.40.20' }), prefix: '24', dns: '' })"),
+        ("const [sshKey, setSshKey] = useState('')", "const [sshKey, setSshKey] = useState(forAccordion ? 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMUO2lyHaoyu99Gs4hizbMb80g4hLTSp/qw5iOwcUGxi demo@moavi' : '')"),
+    ):
+        if s.count(old) != 1:
+            fail("BuildWizard.tsx 의 처음 값을 찾지 못함 (만들기 창 구조 변경): " + old[:60])
+        s = s.replace(old, new, 1)
+    write(bw, s)
+    print("  ~  frontend/src/components/moavi/kube/BuildWizard.tsx (만들기 창에 보기 값)")
+
 # 2) demo-api.ts 에 MOAVI 가짜 응답 연결
 api = SRC / "lib/demo/demo-api.ts"
 s = read(api)

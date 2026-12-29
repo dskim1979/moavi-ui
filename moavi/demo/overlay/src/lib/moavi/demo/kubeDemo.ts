@@ -9,6 +9,7 @@
 //   · 대외 서비스 (관리형) — 조회 전용, VM 연결 없음
 import { NextResponse } from 'next/server'
 import { lossOf, type NodePlace } from '@/lib/moavi/kube/placement'
+import { buildOf, chartsOf, dropMade, isDone, madeOf, startMade, versionOf, type Made } from './kubeMade' // '새로 만들기' 를 끝까지
 
 const HDR = { 'Cache-Control': 'no-store' }
 const json = (body: any, status = 200) => NextResponse.json(body, { status, headers: HDR })
@@ -30,6 +31,8 @@ type NodeDef = { name: string; cp: boolean; vmid?: number; host?: string; cpu: n
 type ClusterDef = {
   id: string; name: string; server: string; version: string; distro: 'rke2' | 'k3s' | 'eks'; readOnly: boolean; podAccess: boolean
   connectionIds: string[]; nodes: NodeDef[]; createdDays: number
+  /** 방문자가 데모에서 방금 만든 것 */
+  made?: Made
 }
 
 const PROD: ClusterDef = {
@@ -73,7 +76,19 @@ const CLUSTERS = [PROD, DEV, EDGE]
 /** 쿠버네티스 노드 VM 의 IP (VMID → IP) — 네트워크 구성·IP·MAC 관리와 맞춤 */
 export const kubeNodeIps = (): Record<number, string> =>
   Object.fromEntries(CLUSTERS.flatMap(c => c.nodes.filter(n => n.vmid).map(n => [n.vmid as number, n.ip])))
-const byId = (id: string) => CLUSTERS.find(c => c.id === id)
+
+/** 이 방문자가 만든 것. 요청마다 kubeDemoResponse 가 정함 (응답은 기다림 없이 만들어지므로 다른 방문자의 것과 섞이지 않음) */
+let made: Made[] = []
+const clusterOf = (m: Made): ClusterDef => {
+  const v = m.input
+  return {
+    id: m.clusterId, name: v.name, server: `https://${v.vip || v.nodes[0].ip}:6443`, version: versionOf(v), distro: v.distro ?? 'k3s', readOnly: false, podAccess: true,
+    connectionIds: [v.connectionId], createdDays: (Date.now() - m.at) / 86_400_000, made: m,
+    nodes: v.nodes.map((n, i) => { const cp = n.role === 'server', size = cp ? v.serverSize : v.workerSize; return { name: n.name, cp, vmid: n.vmid, host: n.host, cpu: size.cores, memGi: Math.round(size.memory / 1024), ip: n.ip, use: [(cp ? 14 : 8) + (i % 3), (cp ? 33 : 21) + (i % 4)] as [number, number] } }),
+  }
+}
+const all = (): ClusterDef[] => [...CLUSTERS, ...made.filter(m => !m.input.purpose && isDone(m)).map(clusterOf)]
+const byId = (id: string) => all().find(c => c.id === id)
 
 // ---------------------------------------------------------------- 앱(워크로드)
 type AppDef = { kind: 'Deployment' | 'StatefulSet' | 'DaemonSet'; ns: string; name: string; want: number; bad?: number; pin?: string[]; image: string; chart?: string; cpu: number; mem: number; port?: number; ingress?: string }
@@ -112,7 +127,12 @@ const EDGE_APPS: AppDef[] = [
   { kind: 'Deployment', ns: 'public', name: 'notice-board', want: 2, image: '123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/notice:1.3.2', cpu: 0.25, mem: 512, port: 8080 },
   { kind: 'Deployment', ns: 'kube-system', name: 'coredns', want: 2, image: '602401143452.dkr.ecr.ap-northeast-2.amazonaws.com/eks/coredns:v1.11.3', cpu: 0.1, mem: 128, port: 53 },
 ]
-const appsOf = (c: ClusterDef) => (c === PROD ? PROD_APPS : c === DEV ? DEV_APPS : EDGE_APPS)
+/** 갓 만든 클러스터: 기본 부품과 함께 고른 앱만 */
+const madeApps = (m: Made): AppDef[] => [
+  ...DEV_APPS.filter(a => a.ns === 'kube-system' && (m.input.distro !== 'rke2' || a.name !== 'traefik')),
+  ...chartsOf(m).map((a): AppDef => ({ kind: 'Deployment', ns: a.namespace, name: a.release, want: 1, image: `${a.chart}:${a.version}`, chart: a.chart, cpu: 0.2, mem: 256 })),
+]
+const appsOf = (c: ClusterDef) => (c.made ? madeApps(c.made) : c === PROD ? PROD_APPS : c === DEV ? DEV_APPS : EDGE_APPS)
 const SYSTEM_NS = /^(kube-(system|public|node-lease|flannel)|.*-system|tigera-operator|local-path-storage)$/
 
 const workers = (c: ClusterDef) => { const w = c.nodes.filter(n => !n.cp); return w.length ? w : c.nodes }
@@ -178,6 +198,7 @@ function dashState(c: ClusterDef) {
 function eventsOf(c: ClusterDef) {
   if (c === EDGE) return [{ type: 'Normal', reason: 'ScalingReplicaSet', message: 'Scaled up replica set open-api-gateway-7d9c to 3', count: 1, at: ago(180), kind: 'Deployment', name: 'open-api-gateway', namespace: 'public' }]
   const ev = (min: number, type: string, reason: string, message: string, kind: string, name: string, namespace: string, count = 1) => ({ type, reason, message, count, at: ago(min), kind, name, namespace })
+  if (c.made) return c.nodes.map(n => ({ ...ev(0, 'Normal', 'RegisteredNode', `Node ${n.name} event: Registered Node ${n.name} in Controller`, 'Node', n.name, ''), at: ago(c.createdDays * 1440) }))
   if (c === DEV) return [ev(14, 'Normal', 'Pulled', 'Successfully pulled image "harbor.city.go.kr/shop/storefront:2.15.0-rc1"', 'Pod', 'storefront', 'dev'), ev(90, 'Normal', 'ScalingReplicaSet', 'Scaled up replica set jenkins-5c8f to 1', 'Deployment', 'jenkins', 'ci')]
   const pg = podsOf(c, PROD_APPS[5]).at(-1)!, ow = podsOf(c, PROD_APPS[2]).at(-1)!
   return [
@@ -191,7 +212,7 @@ function eventsOf(c: ClusterDef) {
 }
 
 function trend(range: string, id: string) {
-  const k = id === DEV.id ? 0.55 : id === EDGE.id ? 1.1 : 1
+  const k = id === DEV.id ? 0.55 : id === EDGE.id ? 1.1 : id === PROD.id ? 1 : 0.3
   const span = range === '24h' ? 24 * 60 : range === '6h' ? 360 : 60
   const steps = 60, t0 = now() - span * 60_000
   const pts = (base: number, amp: number) => Array.from({ length: steps + 1 }, (_, i) => [Math.round(t0 + (i * span * 60_000) / steps), Math.round((base + amp * Math.sin(i / 6) + (i % 7) * 0.6) * 10) / 10])
@@ -272,7 +293,7 @@ function appViews(c: ClusterDef, ns?: string | null) {
     const lv = list.some(a => levelOfApp(a) === 'bad') ? 'bad' : list.some(a => levelOfApp(a) === 'warn') ? 'warn' : 'ok'
     const first = list[0]
     return {
-      key, name: first.chart ?? first.name, namespace: first.ns, manager: first.chart ? 'Helm' : first.ns.startsWith('kube') ? 'rke2' : 'Argo CD',
+      key, name: first.chart ?? first.name, namespace: first.ns, manager: first.chart ? 'Helm' : first.ns.startsWith('kube') ? c.distro : 'Argo CD',
       version: first.image.split(':').pop() ?? '', level: lv, workloads: list.length, pods: pods.length,
       hosts: list.filter(a => a.ingress).map(a => a.ingress!),
       members: list.flatMap(a => graphOf(c, a).nodes.map(n => n.id)),
@@ -518,6 +539,7 @@ function release(c: ClusterDef, name: string, ns: string, chart: string, chartVe
   return { name, namespace: ns, revision, status, chart, chartVersion, appVersion, updated: ago(min), description: status === 'deployed' ? 'Upgrade complete' : 'Install failed: context deadline exceeded' }
 }
 function helmReleases(c: ClusterDef) {
+  if (c.made) return chartsOf(c.made).map(a => release(c, a.release, a.namespace, a.chart, a.version, a.version, 1, c.createdDays * 1440))
   if (c === PROD) return [
     release(c, 'monitoring', 'monitoring', 'kube-prometheus-stack', '96.5.0', 'v0.79.2', 4, 60 * 24 * 12),
     release(c, 'ingress-nginx', 'ingress-nginx', 'ingress-nginx', '4.12.0', '1.12.0', 3, 60 * 24 * 30),
@@ -660,12 +682,12 @@ const registry = (c: ClusterDef) => ({
 
 // ---------------------------------------------------------------- 함대 (여러 클러스터)
 function fleetApps() {
-  return CLUSTERS.map(c => ({ id: c.id, name: c.name, readOnly: c.readOnly, state: c.readOnly ? 'denied' : 'ok', apps: c.readOnly ? [] : helmReleases(c).map(r => ({ name: r.name, namespace: r.namespace, chart: r.chart, version: r.chartVersion, status: r.status })) }))
+  return all().map(c => ({ id: c.id, name: c.name, readOnly: c.readOnly, state: c.readOnly ? 'denied' : 'ok', apps: c.readOnly ? [] : helmReleases(c).map(r => ({ name: r.name, namespace: r.namespace, chart: r.chart, version: r.chartVersion, status: r.status })) }))
 }
 function search(q: string) {
   const s = q.toLowerCase().replace(/^image:/, '')
   const hits: any[] = []
-  for (const c of CLUSTERS) {
+  for (const c of all()) {
     for (const a of appsOf(c)) {
       if (a.name.includes(s) || a.ns.includes(s) || (q.startsWith('image:') && a.image.includes(s)))
         hits.push({ clusterId: c.id, cluster: c.name, kind: a.kind, namespace: a.ns, name: a.name, state: `${a.want - (a.bad ?? 0)}/${a.want}`, level: levelOfApp(a) })
@@ -718,7 +740,7 @@ const buildOptions = () => ({
   hosts: ['pve-node-01', 'pve-node-02', 'pve-node-04', 'pve-node-05', 'pve-node-08', 'pve-node-12'].map((name, i) => ({ name, online: true, free: (180 - i * 17) * GiB, cores: 64, image: i < 3 })),
   storages: [{ name: 'ceph-rbd', hosts: ['pve-node-01', 'pve-node-02', 'pve-node-04', 'pve-node-05', 'pve-node-08', 'pve-node-12'], shared: true, free: 18.4 * 1024 * GiB }, { name: 'local-lvm', hosts: ['pve-node-01'], shared: false, free: 1.2 * 1024 * GiB }],
   bridges: [{ name: 'vmbr0', hosts: ['pve-node-01', 'pve-node-02', 'pve-node-04', 'pve-node-05', 'pve-node-08', 'pve-node-12'] }, { name: 'vmbr1', hosts: ['pve-node-01', 'pve-node-02', 'pve-node-04', 'pve-node-05', 'pve-node-08', 'pve-node-12'] }],
-  nextVmid: 300, usedVmids: [208, 209, 210, 211, 212, 213, 214, 215, 216, 221, 222, 223, 265, 266, 267], unread: [],
+  nextVmid: 300, usedVmids: [...made.flatMap(m => m.input.nodes.map(n => n.vmid)), 208, 209, 210, 211, 212, 213, 214, 215, 216, 221, 222, 223, 265, 266, 267], unread: [],
 })
 const repos = () => [{ id: 'repo-harbor', name: 'harbor-charts', url: 'https://harbor.city.go.kr/chartrepo/platform', username: 'robot$charts', hasCa: true, createdAt: ago(60 * 24 * 80) }]
 
@@ -769,10 +791,37 @@ async function helmPost(req: Request, c: ClusterDef) {
   }
 }
 
+/** 갓 만든 클러스터에는 아직 없는 것들 (업무 앱의 점검 결과·권한·백업 …). 없으면 undefined → 다른 클러스터와 같은 답 */
+function freshView(c: ClusterDef, view: string): any {
+  switch (view) {
+    case 'security': return { findings: [], total: 0, access: [{ who: 'moavi:moavi', kind: 'ServiceAccount', role: 'cluster-admin', scope: '*', binding: 'moavi' }] }
+    case 'rbac': return { items: [], defaults: [] }
+    case 'backups': return { ...backups(EDGE), installed: c.made!.charts.includes('velero') }
+    case 'access': return { rows: [] }
+    case 'certificates': return { ...certificates(c), certManager: c.made!.charts.includes('cert-manager') }
+    case 'cis': return { ...cis(c), nodes: [] }
+    case 'policy': return { ...policy(c), rules: policy(c).rules.map(r => ({ ...r, mode: 'off' })), skip: [], violations: [], preview: {} }
+    case 'storage': return { ...storage(c), link: null, classes: [{ name: 'local-path', driver: 'rancher.io/local-path', storage: '', fs: '', keep: false, isDefault: true, ours: false, used: 0 }] }
+    case 'registry': return { registries: [] }
+    case 'vmbackup': return { ...vmbackup(c), rows: vmbackup(c).rows.map(r => ({ ...r, inJob: false, last: null, level: 'bad', why: 'nojob' })) }
+  }
+}
+
 // ---------------------------------------------------------------- 입구
 /** GET /api/v1/moavi/kube/** 면 가짜 응답, 아니면 null */
 export function kubeDemoResponse(req: Request, path: string, method: string): Response | Promise<Response> | null {
   if (!path.startsWith('/api/v1/moavi/kube/')) return null
+  made = madeOf(req)
+  if (method === 'POST' && path === '/api/v1/moavi/kube/builds') {
+    const taken = { names: [...CLUSTERS.map(c => c.name), ...builds().map(b => b.input.name)], vmids: CLUSTERS.flatMap(c => c.nodes.flatMap(n => (n.vmid ? [n.vmid] : []))) }
+    return req.clone().json().catch(() => null).then(v => {
+      const r = startMade(req, v, taken), res = json(r.body, r.status)
+      if (r.cookie) res.headers.set('Set-Cookie', r.cookie)
+      return res
+    })
+  }
+  const gone = method === 'DELETE' && /^\/api\/v1\/moavi\/kube\/(?:builds|clusters)\/([^/]+)$/.exec(path)
+  if (gone) return dropMade(req, gone[1]) ? ok({}) : null
   if (method === 'POST') {
     // 바꾸지 않는 Helm 읽기만 (버전 목록·차트·현재 값·미리보기). 설치·삭제 등은 null → 데모에서 막힘
     const m = /^\/api\/v1\/moavi\/kube\/clusters\/([^/]+)\/helm$/.exec(path), c = m && byId(decodeURIComponent(m[1]))
@@ -787,12 +836,14 @@ export function kubeDemoResponse(req: Request, path: string, method: string): Re
 
   switch (rest[0]) {
     case 'clusters': {
-      if (rest.length === 1) return ok(CLUSTERS.map(clusterRow))
+      if (rest.length === 1) return ok(all().map(clusterRow))
       const c = byId(rest[1])
       if (!c) return json({ error: en ? 'Cluster not found' : '클러스터를 찾을 수 없습니다' }, 404)
       const sub = rest[2]
       if (!sub) {
         const view = q.get('view') || 'overview', ns = q.get('ns'), kind = q.get('kind') || 'Pod', name = q.get('name') || ''
+        const fresh = c.made && freshView(c, view)
+        if (fresh) return ok(fresh)
         switch (view) {
           case 'overview': return ok(overview(c))
           case 'topology': return ok(topology(c))
@@ -821,6 +872,8 @@ export function kubeDemoResponse(req: Request, path: string, method: string): Re
           default: return json({ error: 'unknown view' }, 404)
         }
       }
+      const fresh = c.made && !q.get('options') && freshView(c, sub)
+      if (fresh) return ok(fresh)
       switch (sub) {
         case 'placement': return ok(placement(c))
         case 'outages': return ok(outages(c))
@@ -842,7 +895,7 @@ export function kubeDemoResponse(req: Request, path: string, method: string): Re
     case 'dashboard': {
       const t = q.get('trend')
       if (t) return ok(trend(q.get('range') || '1h', t))
-      return ok(CLUSTERS.map(c => ({ id: c.id, name: c.name, readOnly: c.readOnly, state: dashState(c) })))
+      return ok(all().map(c => ({ id: c.id, name: c.name, readOnly: c.readOnly, state: dashState(c) })))
     }
     case 'apps': return ok(fleetApps())
     case 'search': return ok(search(q.get('q') || ''))
@@ -853,11 +906,11 @@ export function kubeDemoResponse(req: Request, path: string, method: string): Re
       return ok(compare(a, b))
     }
     case 'builds': {
-      if (rest.length === 1) return ok(q.get('connection') ? buildOptions() : builds())
-      const b = builds().find(x => x.id === rest[1])
+      if (rest.length === 1) return ok(q.get('connection') ? buildOptions() : [...builds(), ...made.map(m => buildOf(m))])
+      const b = [...builds(), ...made.filter(m => !m.input.purpose && isDone(m)).map(m => buildOf(m))].find(x => x.id === rest[1])
       if (!b) return json({ error: 'build not found' }, 404)
-      const c = byId(b.clusterId)!
-      if (q.get('snapshots')) return ok(snapshots())
+      const c = byId(b.clusterId!)!
+      if (q.get('snapshots')) return ok(c.made ? [] : snapshots())
       if (q.get('leaving')) return ok({ moves: 4, blocked: [], volumes: [], ready: true, lastWorker: workers(c).length <= 1 })
       if (q.get('download')) return json({ error: en ? 'Not available in demo mode.' : '데모에서는 내려받을 수 없습니다.' }, 403)
       return ok(care(c))
