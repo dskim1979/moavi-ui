@@ -16,17 +16,19 @@ import { flowTouches } from './MoaviZoneRail'
 
 const TEXT = {
   ko: {
-    title: '영역', sub: '영역마다 무엇을 막고 있는지 한 줄로 봅니다. 고치려면 영역 이름을 누르세요(정책 › 허용 흐름).',
+    title: '영역', sub: '영역별 정책을 확인합니다. 영역 이름을 누르면 정책 › 허용 흐름이 열립니다. 변경할 영역은 목록에서 선택하세요.',
     zone: '영역', in: '들어오기', out: '나가기', scope: '나가기 범위', isolate: '구성원끼리', how: '적용 방식', exc: '예외', flows: '허용 흐름',
     state: { disabled: '꺼짐', off: '꺼짐', observe: '관찰', enforce: '적용' } as Record<string, string>,
     scopeAll: '내부망 + 인터넷', scopeLocal: '내부망만', isolateOn: '서로 막음', isolateOff: '서로 허용', guest: 'VM 방화벽', vnet: '가상 네트워크',
+    select: '영역을 보려면 상단에서 연결을 선택하세요.', stale: '정책을 갱신하지 못했습니다. 이전에 읽은 영역 정보를 표시합니다.',
     none: '아직 영역이 없습니다. 정책 › 허용 흐름에서 새 영역을 만드세요.', failed: '정책을 읽지 못했습니다.', open: '정책에서 고치기',
   },
   en: {
-    title: 'Zones', sub: 'What each zone blocks, one row each. Click a zone name to change it (Policy › Allowed flows).',
+    title: 'Zones', sub: 'Click a zone name to open Policy › Allowed flows, then select the zone to edit.',
     zone: 'Zone', in: 'Inbound', out: 'Outbound', scope: 'Outbound scope', isolate: 'Members', how: 'Enforced on', exc: 'Exceptions', flows: 'Allowed flows',
     state: { disabled: 'off', off: 'off', observe: 'observe', enforce: 'enforce' } as Record<string, string>,
     scopeAll: 'local network + Internet', scopeLocal: 'local network', isolateOn: 'isolated', isolateOff: 'may talk', guest: 'VM firewall', vnet: 'virtual network',
+    select: 'Select a connection above to see zones.', stale: 'Policy refresh failed. Showing the last available zone information.',
     none: 'No zone yet. Create one in Policy › Allowed flows.', failed: 'The policy could not be read.', open: 'Change in Policy',
   },
 }
@@ -37,6 +39,7 @@ export default function MoaviZoneTable({ connectionId, onOpenZone }: { connectio
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const { data, error, loading } = useMicrosegPolicy(connectionId)
 
+  if (!connectionId) return <Alert severity='info' role='status'>{L.select}</Alert>
   if (loading && !data) return <Skeleton variant='rounded' height={220} />
   if (error && !data) return <Alert severity='warning'>{L.failed}</Alert>
   const zones = data?.zones ?? []
@@ -45,8 +48,9 @@ export default function MoaviZoneTable({ connectionId, onOpenZone }: { connectio
 
   return (
     <Box data-testid='moavi-zone-table' sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1.75, pb: 1.25 }}>
-        <Box sx={{ flex: 1 }}>
+      {!!error && <Alert severity='warning'>{L.stale}</Alert>}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, px: 2, pt: 1.75, pb: 1.25 }}>
+        <Box sx={{ flex: '1 1 260px' }}>
           <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{L.title} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>{zones.length}</Box></Typography>
           <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{L.sub}</Typography>
         </Box>
@@ -54,7 +58,9 @@ export default function MoaviZoneTable({ connectionId, onOpenZone }: { connectio
       </Box>
       {zones.length === 0 ? <Typography sx={{ px: 2, pb: 2, fontSize: 13, color: 'text.secondary' }}>{L.none}</Typography> : (
         <Box sx={{ overflowX: 'auto' }}>
-          <Box component='table' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, '& th': { textAlign: 'left', fontWeight: 600, color: 'text.secondary', bgcolor: 'action.hover', px: 2, py: 1, whiteSpace: 'nowrap' }, '& td': { px: 2, py: 1, borderTop: 1, borderColor: 'divider', whiteSpace: 'nowrap' } }}>
+          <Box component='table' sx={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 13,
+            '& tr > :first-child': { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', borderRight: 1, borderColor: 'divider' },
+            '& th': { textAlign: 'left', fontWeight: 600, color: 'text.secondary', bgcolor: 'action.hover', px: 2, py: 1, whiteSpace: 'nowrap' }, '& td': { px: 2, py: 1, borderTop: 1, borderColor: 'divider', whiteSpace: 'nowrap' } }}>
             <thead><tr><th>{L.zone}</th><th>{L.in}</th><th>{L.out}</th><th>{L.scope}</th><th>{L.isolate}</th><th>{L.how}</th><th style={{ textAlign: 'right' }}>{L.exc}</th><th style={{ textAlign: 'right' }}>{L.flows}</th></tr></thead>
             <tbody>
               {zones.map(z => {
@@ -62,8 +68,8 @@ export default function MoaviZoneTable({ connectionId, onOpenZone }: { connectio
                 return (
                   <tr key={z.id} data-testid={`moavi-zone-row-${z.id}`}>
                     <td>
-                      <Box component='button' type='button' onClick={() => onOpenZone(z.id)} sx={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 1, fontWeight: 700, '&:hover': { color: MOAVI_BLUE, textDecoration: 'underline' }, '&:focus-visible': { outline: `2px solid ${MOAVI_BLUE}`, borderRadius: 1 } }}>
-                        <Box component='span' sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: z.color || MOAVI_BLUE }} />{z.name}
+                      <Box component='button' type='button' onClick={() => onOpenZone(z.id)} sx={{ all: 'unset', maxWidth: 'min(36vw, 240px)', whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 1, fontWeight: 700, '&:hover': { color: MOAVI_BLUE, textDecoration: 'underline' }, '&:focus-visible': { outline: `2px solid ${MOAVI_BLUE}`, borderRadius: 1 } }}>
+                        <Box component='span' sx={{ width: 10, height: 10, flexShrink: 0, borderRadius: '50%', bgcolor: z.color || MOAVI_BLUE }} />{z.name}
                       </Box>
                     </td>
                     <td><Box component='span' sx={{ color: stateColor(z.state), fontWeight: 600 }}>{L.state[z.state] ?? z.state}</Box></td>
