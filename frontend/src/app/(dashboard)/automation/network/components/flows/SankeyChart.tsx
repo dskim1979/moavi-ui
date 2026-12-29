@@ -1,11 +1,13 @@
 'use client'
 
+import { NetPanel, netSplit, netCard, netHead, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { sankey, sankeyLinkHorizontal } from 'd3-sankey'
 import {
   Box,
-  Card,
+  Button, Pagination, Card,
   CardContent,
   Chip,
   CircularProgress,
@@ -146,6 +148,9 @@ const SHOW_LIMITS = [10, 20, MAX_FLOWS] as const
 export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys = null, anomalyOnlyAtStart = false, connectionId }: Props = {}) {
   const t = useTranslations()
   const ko = useLocale() !== 'en'
+  const tr = useNetText()
+  const [picked, pick] = useState('')
+  const [page, setPage] = useState(1)
   const anomalyLabel = ko ? '이상만 보기' : 'Anomalies only'
   const topLabel = ko ? '상위' : 'Top'
   const allLabel = ko ? '전체' : 'All'
@@ -206,7 +211,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
   const svgWidth = Math.max(400, containerWidth)
   // Viewport height - page header(64) - tabs(48) - card header(40) - paddings(48), read again on every render
   // (a width change, an orientation change, a hover)
-  const svgHeight = Math.max(350, typeof window === 'undefined' ? 500 : window.innerHeight - 200)
+  const svgHeight = Math.max(350, Math.min(570, typeof window === 'undefined' ? 440 : window.innerHeight * 0.48))
 
   // Build Sankey data
   const sankeyData = useMemo(() => {
@@ -495,6 +500,22 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
   const layoutNodes = (layout?.nodes ?? []) as any[]
   const layoutLinks = (layout?.links ?? []) as any[]
+  // 한 경로의 두 띠를 한 행으로 묶고 갱신 후에도 주소와 서비스로 선택을 유지한다.
+  const paths = layoutLinks.flatMap((link, i) => {
+    const next = layoutLinks[i + 1]
+    if (i % 2 || !next) return []
+    const id = JSON.stringify([link.source.name, link.target.name, next.target.name])
+    return [{ id, i, link, from: link.source, to: next.target, service: link.target.name as string }]
+  }).sort((a, b) => Number(b.link.matched) - Number(a.link.matched) || b.link.value - a.link.value)
+  const selected = paths.find(path => path.id === picked) ?? paths[0]
+  const pages = Math.ceil(paths.length / 7)
+  const shownPage = Math.min(page, pages)
+  const selectPath = (index: number) => {
+    const at = paths.findIndex(path => path.i === index - index % 2)
+    if (at < 0) return
+    pick(paths[at].id)
+    setPage(Math.floor(at / 7) + 1)
+  }
   const margin = layout?.margin ?? { top: 30, right: 120, bottom: 10, left: 120 }
   const linkPathGenerator = sankeyLinkHorizontal()
 
@@ -525,9 +546,10 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
   return (
     <>
-      <Card variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden', width: '100%' }}>
+      <Box sx={netSplit}>
+      <Card variant="outlined" sx={{ ...netCard, overflow: 'hidden', width: '100%' }}>
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+          <Box sx={{ ...netHead, mx: -2, mt: -2, mb: 1.5 }}>
             <Typography variant="subtitle2" fontWeight={700}>
               <i className="ri-flow-chart" style={{ fontSize: 16, marginRight: 6 }} />
               {t('networkFlows.flowDiagram')}
@@ -623,7 +645,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             const odd = firsts.filter(l => l.anomaly).length
             const SVC_COLORS = ['#1668E3', '#85B7EB', '#7F77DD', '#B4B2A9']
             return (
-              <Box data-testid="sankey-summary" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.3fr 1fr auto' }, gap: 2, alignItems: 'center', mb: 1.5, px: 1.5, py: 1, borderRadius: 2.5, bgcolor: 'action.hover' }}>
+              <Box data-testid="sankey-summary" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.3fr 1fr auto' }, gap: 2, alignItems: 'center', mb: 1.5, px: 1.5, py: 1, borderRadius: '3px', bgcolor: 'action.hover' }}>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ko ? '통신량이 가장 많은 경로' : 'Busiest path'}</Typography>
                   {top && (
@@ -635,12 +657,12 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ko ? '서비스 비율' : 'By service'}</Typography>
-                  <Box sx={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', my: 0.5 }}>
+                  <Box sx={{ display: 'flex', height: 8, borderRadius: '3px', overflow: 'hidden', my: 0.5 }}>
                     {svcs.map(([name, v], i) => <Box key={name} sx={{ width: `${(v / total) * 100}%`, bgcolor: SVC_COLORS[i] }} />)}
                   </Box>
                   <Typography sx={{ fontSize: 11, color: 'text.secondary', overflowWrap: 'anywhere' }}>{svcs.map(([name, v]) => `${name} ${Math.round((v / total) * 100)}%`).join(' · ')}</Typography>
                 </Box>
-                <Box sx={{ px: 1.25, py: 0.5, borderRadius: 2, bgcolor: odd ? `${ANOMALY_RED}1F` : 'transparent', color: moaviText(odd ? ANOMALY_RED : 'text.secondary'), fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                <Box sx={{ px: 1.25, py: 0.5, borderRadius: '3px', bgcolor: odd ? `${ANOMALY_RED}1F` : 'transparent', color: moaviText(odd ? ANOMALY_RED : 'text.secondary'), fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
                   {ko ? `이상 경로 ${odd}` : `${odd} anomalous`}
                 </Box>
               </Box>
@@ -700,10 +722,17 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                         fill="none"
                         stroke={color}
                         strokeWidth={linkWidth}
-                        strokeOpacity={baseOpacity}
+                        strokeOpacity={!hovering && selected?.id === picked && selected.i === idx - idx % 2 ? 0.85 : baseOpacity}
                         onMouseEnter={() => setHoveredLink(idx)}
                         onMouseLeave={() => setHoveredLink(null)}
-                        onClick={() => handleLinkClick(link, idx)}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={link.source.label + ' → ' + link.target.label}
+                        aria-pressed={selected?.i === idx - idx % 2}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPath(idx) }
+                        }}
+                        onClick={() => selectPath(idx)}
                         style={{ cursor: 'pointer', transition: 'stroke-opacity 0.2s' }}
                       />
                       {/* Animated flow particles (dashes) */}
@@ -782,13 +811,53 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
         </CardContent>
       </Card>
 
+      {selected && <NetPanel title={tr('선택한 통신', 'Selected connection')} icon='route-line'>
+        <Box sx={{ p: 2, display: 'grid', gap: 1.5, fontSize: 13 }} aria-live='polite'>
+          <strong>{selected.from.label} → {selected.to.label}</strong>
+          {!lens && <Box sx={{ color: 'text.secondary' }}>{selected.from.name} → {selected.to.name}</Box>}
+          {selected.link.anomaly && <Box sx={{ color: 'error.main' }}>{tr('이상 통신', 'Anomaly')}</Box>}
+          <Box>{tr('서비스', 'Service')} · {selected.service}</Box>
+          <Box>{tr('통신량', 'Traffic')} · {formatBytes(selected.link.value)}</Box>
+          {Number.isFinite(selected.link.packets) && <Box>{tr('패킷', 'Packets')} · {selected.link.packets.toLocaleString()}</Box>}
+          {totalBytes > 0 && <Box>{tr('표시 경로 중 비중', 'Share of visible paths')} · {(100 * selected.link.value / totalBytes).toFixed(1)}%</Box>}
+          <Button size='small' variant='contained' onClick={() => handleLinkClick(selected.link, selected.i)}>{tr('연결 상세', 'Connection details')}</Button>
+          <Button size='small' variant='outlined' onClick={() => handleNodeClick(selected.from, selected.from.index)}>{tr('출발지 상세', 'Source details')}</Button>
+        </Box>
+      </NetPanel>}
+      </Box>
+      {selected && <Box sx={{ ...netSplit, mt: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.3fr) minmax(0,1fr)' } }}>
+        <NetPanel title={tr('통신 쌍', 'Connections') + ' · ' + paths.length} icon='list-check'>
+          <Table size='small'>
+            <TableHead><TableRow><TableCell>{tr('출발', 'Source')}</TableCell><TableCell>{tr('도착', 'Destination')}</TableCell><TableCell>{tr('통신량', 'Traffic')}</TableCell><TableCell>{tr('서비스', 'Service')}</TableCell></TableRow></TableHead>
+            <TableBody>{paths.slice((shownPage - 1) * 7, shownPage * 7).map(path => (
+              <TableRow key={path.id} hover selected={selected.id === path.id} sx={{ cursor: 'pointer' }} onClick={() => selectPath(path.i)}>
+                <TableCell><Button size='small' aria-pressed={selected.id === path.id} sx={{ textTransform: 'none' }} onClick={() => selectPath(path.i)}>{path.from.label}</Button></TableCell>
+                <TableCell>{path.to.label}</TableCell>
+                <TableCell>{formatBytes(path.link.value)}</TableCell>
+                <TableCell>{path.service} {path.link.anomaly && tr('이상', 'Anomaly')}</TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+          {pages > 1 && <Pagination size='small' count={pages} page={shownPage} onChange={(_, v) => setPage(v)} sx={{ p: 1 }} />}
+        </NetPanel>
+        <NetPanel title={tr('출발지의 연결별 통신량', 'Connections from source')} icon='bar-chart-line'>
+          <Box sx={{ p: 1.5, display: 'grid', gap: 1, maxHeight: 340, overflow: 'auto' }}>
+            <strong>{selected.from.label}</strong>
+            {paths.filter(path => path.from.name === selected.from.name).map(path => (
+              <Button size='small' key={path.id} onClick={() => handleLinkClick(path.link, path.i)} sx={{ justifyContent: 'space-between', textTransform: 'none', gap: 1 }}>
+                {path.to.label} · {path.service}<strong>{formatBytes(path.link.value)}</strong>
+              </Button>
+            ))}
+          </Box>
+        </NetPanel>
+      </Box>}
       {/* Detail Modal */}
       <Dialog
         open={detail !== null}
         onClose={() => setDetail(null)}
         maxWidth="sm"
         fullWidth
-        PaperProps={{ sx: { borderRadius: 2 } }}
+        sx={netDialog}
       >
         {detail?.type === 'node' && (
           <>
@@ -819,15 +888,15 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             <DialogContent>
               {/* KPI summary */}
               <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
-                <Box sx={{ flex: 1, p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ flex: 1, p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.totalTraffic')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>{formatBytes(detail.totalBytes)}</Typography>
                 </Box>
-                <Box sx={{ flex: 1, p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ flex: 1, p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.packets')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>{detail.totalPackets.toLocaleString()}</Typography>
                 </Box>
-                <Box sx={{ flex: 1, p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ flex: 1, p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.connections')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>{detail.connections.length}</Typography>
                 </Box>
@@ -889,10 +958,10 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                               value={pct}
                               sx={{
                                 height: 6,
-                                borderRadius: 3,
+                                borderRadius: '3px',
                                 bgcolor: theme.palette.action.hover,
                                 '& .MuiLinearProgress-bar': {
-                                  borderRadius: 3,
+                                  borderRadius: '3px',
                                   bgcolor: conn.direction === 'out' ? theme.palette.info.main : theme.palette.success.main,
                                 },
                               }}
@@ -923,7 +992,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
               {/* Full flow path: Source IP → Service → Destination IP */}
               <Box sx={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, p: 2, mb: 2, flexWrap: 'wrap', overflowWrap: 'anywhere',
-                borderRadius: 1.5, bgcolor: theme.palette.action.hover,
+                borderRadius: '3px', bgcolor: theme.palette.action.hover,
               }}>
                 <Box sx={{ textAlign: 'center' }}>
                   <Typography variant="caption" color="text.secondary" display="block">{t('networkFlows.source')}</Typography>
@@ -952,21 +1021,21 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
               {/* Flow metrics */}
               <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 2 }}>
-                <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.volume')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>{formatBytes(detail.bytes)}</Typography>
                 </Box>
-                <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.packets')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>{detail.packets.toLocaleString()}</Typography>
                 </Box>
-                <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.protocol')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>
                     {detail.protocol.toUpperCase()}
                   </Typography>
                 </Box>
-                <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
+                <Box sx={{ p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.port')}</Typography>
                   <Typography variant="h6" fontWeight={700} fontSize={16}>
                     {detail.port}
@@ -976,7 +1045,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
               {/* Share of total */}
               {detail.totalBytes > 0 && (
-                <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover, mb: 2 }}>
+                <Box sx={{ p: 1.5, borderRadius: '3px', bgcolor: theme.palette.action.hover, mb: 2 }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                     <Typography variant="caption" color="text.secondary">{t('networkFlows.shareOfTotal')}</Typography>
                     <Typography variant="caption" fontWeight={700}>
@@ -988,9 +1057,9 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                     value={(detail.bytes / detail.totalBytes) * 100}
                     sx={{
                       height: 8,
-                      borderRadius: 4,
+                      borderRadius: '3px',
                       bgcolor: theme.palette.action.hover,
-                      '& .MuiLinearProgress-bar': { borderRadius: 4 },
+                      '& .MuiLinearProgress-bar': { borderRadius: '3px' },
                     }}
                   />
                 </Box>
