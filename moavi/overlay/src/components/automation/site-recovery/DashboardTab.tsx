@@ -17,7 +17,7 @@ import { useLocale, useTranslations } from 'next-intl'
 
 import { Alert, Box, Button, Chip, IconButton, Dialog, DialogContent, Pagination, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 
-import { RecoveryMetrics, RecoveryOverview, ViewButtons, chartStack } from '@/components/moavi/enterprise/RecoveryOverview'
+import { RecoveryMetrics, RecoveryOverview, chartStack } from '@/components/moavi/enterprise/RecoveryOverview'
 import RecoveryFlow, { type DailyCount } from '@/components/moavi/enterprise/RecoveryFlow'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { useToast } from '@/contexts/ToastContext'
@@ -25,7 +25,7 @@ import { useToast } from '@/contexts/ToastContext'
 import EmptyState from '@/components/EmptyState'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { srBytes, srDuration } from '@/components/moavi/enterprise/srDashboard'
-import { RecentSnapshots, ClusterDiagram, ClusterDetails, cardEntries, cardSummary, latestSync, ageText, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, DrRowActions } from '@/components/moavi/enterprise/MoaviDrCards'
+import { RecentSnapshots, ClusterDetails, cardEntries, cardSummary, latestSync, ageText, type DrCardBw, type DrCardEntry, type DrCardSnap, DrRowActions } from '@/components/moavi/enterprise/MoaviDrCards'
 import type { DrMapModel } from '@/components/moavi/enterprise/MoaviDrMap'
 import { pveMapModels, type PveStorageIn } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrFailedJobs, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
@@ -59,7 +59,6 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
   const tr = useNetText()
   const w = useTranslations('siteRecovery.workspace')
   const [searching, setSearching] = useState(false)
-  const [view, setView] = useState<DrCardsView>('list')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(1)
@@ -174,12 +173,6 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
   ]
   const detail = expanded && <ClusterDetails entry={expanded} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
     bandwidthFailed={bandwidthFailed} snapshots={snapshots} bandwidth={bandwidth} details={details} />
-  const diagram = (entry: DrCardEntry) => <Fragment key={entry.key}>
-    <ClusterDiagram entry={entry} ko={ko} selected={expanded === entry}
-      onSelect={() => toggle(entry)} onRunbook={() => onOpenJob(entry.group.id)} />
-    {expanded === entry && <ClusterDetails headActions entry={expanded} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
-      bandwidthFailed={bandwidthFailed} snapshots={snapshots} bandwidth={bandwidth} details={details} />}
-  </Fragment>
   const job = jobId ? lookup.get(jobId) : undefined
   return (
     <RecoveryOverview charts={charts} summary={<>
@@ -212,13 +205,9 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
             options={[['',tr('상태 전체','All states')],['healthy',tr('정상 그룹','Healthy groups')],['need',tr('확인 필요','Needs attention')], ...Object.entries(states)]} />
           <Button onClick={() => { setQuery(''); selectFilter('') }}>{w('reset')}</Button>
           </>}
-          <ViewButtons>{(['cards','list'] as const).map(mode => <Button key={mode} size='small' data-testid={'drcards-view-' + mode} aria-pressed={view === mode}
-            variant={view === mode ? 'contained' : 'outlined'} onClick={() => setView(mode)}>
-            {mode === 'cards' ? tr('구성도','Diagram') : tr('목록','List')}
-          </Button>)}</ViewButtons>
         </>}>
           {!shown.length ? <Typography role='status' sx={{ p: 3 }}>{tr('조건에 맞는 보호 그룹이 없습니다.', 'No matching protection groups.')}</Typography>
-            : view === 'cards' ? <Stack spacing={1.5} sx={{p:1.5}}>{shown.map(diagram)}</Stack> :
+            :
             <Table size='small' aria-label={tr('보호 그룹','Protection groups')} sx={{
               '& .MuiTableCell-root': { px: { xs: 0.6, sm: 1.5 } },
               '& .MuiButton-root': { minWidth: 0 },

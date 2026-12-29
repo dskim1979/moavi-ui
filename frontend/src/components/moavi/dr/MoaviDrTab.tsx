@@ -31,8 +31,8 @@ import { useConfirm } from '@/components/common/useConfirm'
 import MoaviDrTopology from '@/components/moavi/enterprise/MoaviDrTopology'
 import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
 import RecoveryFlow, { type DailyCount } from '@/components/moavi/enterprise/RecoveryFlow'
-import { RecentSnapshots, ClusterDiagram, ClusterDetails, DrRowActions, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
-import { chartStack, RecoveryOverview, ViewButtons } from '@/components/moavi/enterprise/RecoveryOverview'
+import { RecentSnapshots, ClusterDetails, DrRowActions, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
+import { chartStack, RecoveryOverview } from '@/components/moavi/enterprise/RecoveryOverview'
 import { headingStyle, cardStyle, useDashboardStyle } from '@/components/moavi/enterprise/DashboardParts'
 import { srBytes, srRate, srDuration } from '@/components/moavi/enterprise/srDashboard'
 import { vmwareMapModels } from '@/lib/moavi/dr/map-model'
@@ -2982,21 +2982,6 @@ function ProtectionBoard({
     return targets.size === 1 ? [...targets][0] : null
   }
   const nodes = (e: DrCardEntry) => nodesOf(replicas(e.group.id))
-  const diagram = (e: DrCardEntry, active: boolean, select: () => void) => (
-    <Box
-      key={e.key}
-      tabIndex={0}
-      onKeyDown={(event) => {
-        if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
-          event.preventDefault()
-          select()
-        }
-      }}
-    >
-      <ClusterDiagram entry={e} ko={ko} selected={active} onSelect={select} onRunbook={() => onRunbook?.(e)} />
-      {active && detail(e, true)}
-    </Box>
-  )
   const k = dash.kpis
   const list = useRecoveryList(entries, {
     overview: true,
@@ -3008,30 +2993,6 @@ function ProtectionBoard({
     onClose: () => onSelect(''),
     search: (e) => [e.group.name, nodes(e), ...e.group.vms.map((v) => v.name)].join(' '),
     rowTestId: (e) => 'drcards-row-' + e.group.id,
-    controls: (
-      <ViewButtons>
-        {(['cards', 'list'] as const).map((v) => (
-          <Button
-            key={v}
-            size='small'
-            data-testid={'drcards-view-' + v}
-            aria-pressed={view === v}
-            variant={view === v ? 'contained' : 'outlined'}
-            onClick={() => onView(v)}
-          >
-            {v === 'cards' ? tr('구성도', 'Diagram') : tr('목록', 'List')}
-          </Button>
-        ))}
-      </ViewButtons>
-    ),
-    renderRows:
-      view === 'cards'
-        ? (shown, active, select) => (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1, p: 1 }}>
-              {shown.map((e) => diagram(e, e === active, () => select(e)))}
-            </Box>
-          )
-        : undefined,
     filters: [
       ['good', tr('정상 그룹', 'Healthy groups'), healthy],
       ['need', tr('확인 필요', 'Needs attention'), (e) => !healthy(e)],

@@ -62,16 +62,6 @@ describe('현황 보호 그룹 카드', () => {
     await waitFor(() => expect(calls).toContain('/api/v1/orchestrator/replication/jobs/j1/sync'))
   })
 
-  it('카드: 노드 1대는 랙 · 2대 이상은 클러스터, 원본 왼쪽', async () => {
-    show(job({ status: 'synced' }))
-    fireEvent.click(screen.getByTestId('drcards-view-cards'))
-    expect(screen.getByTestId('drcard-j1')).toBeInTheDocument()
-    expect(within(screen.getByTestId('drcard-src-j1')).getByTestId('drcard-server')).toBeInTheDocument()
-    expect(screen.getByTestId('drcard-arrow-fwd')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /검색 및 필터|Search and filters/ }))
-    expect(screen.getByTestId('drcards-sum-total').textContent).toContain('1')
-  })
-
   it('작업 실행: 지금 동기화는 바로 요청하고 결과를 카드에, 복구 계획이 없으면 전환 카드는 흐림', async () => {
     const calls = show(job({ status: 'synced' }))
     fireEvent.click(screen.getByTestId('drcards-row-j1'))
@@ -101,14 +91,11 @@ describe('현황 보호 그룹 카드', () => {
     expect(onOpenTab).toHaveBeenCalledWith(5)
   })
 
-  it('목록 보기로 바꾸면 표', async () => {
+  it('보호 그룹은 표 하나만 (구성도 보기 없음, MOAVI)', async () => {
     show(job({ status: 'synced' }))
     expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('drcards-view-cards'))
-    expect(screen.getByTestId('drcard-j1')).toBeInTheDocument()
-    expect(screen.queryByTestId('drcards-row-j1')).toBeNull()
-    fireEvent.click(screen.getByTestId('drcards-view-list'))
-    expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
+    expect(screen.queryByTestId('drcards-view-cards')).toBeNull()
+    expect(screen.getByTestId('drcards-act-sync')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).queryByTestId('drcard-j1')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /검색 및 필터|Search and filters/ }))
     fireEvent.click(screen.getByTestId('drcards-sum-late'))
@@ -123,9 +110,6 @@ describe('현황 보호 그룹 카드', () => {
     const onOpenTab = vi.fn()
     renderWithProviders(<ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'failed_over' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} onOpenTab={onOpenTab} /></ToastProvider>)
     fireEvent.click(screen.getByTestId('drcards-row-j1'))
-    fireEvent.click(screen.getByTestId('drcards-view-cards'))
-    expect(screen.getByTestId('drcard-arrow-back')).toBeInTheDocument()
-    expect(screen.getByTestId('drcard-state-j1').textContent).toMatch(/장애 전환됨|Failed over/)
     expect(screen.queryByTestId('drcards-act-sync')).toBeNull()
     expect(screen.queryByTestId('flow-sync')).toBeNull()
     expect(screen.getByTestId('recovery-flow').querySelector('[data-moving]')).toHaveAttribute('data-moving', 'false')
@@ -134,13 +118,6 @@ describe('현황 보호 그룹 카드', () => {
     expect(onOpenTab).toHaveBeenCalledWith(4)
   })
 
-  it('저장소 사용률: 대상 풀과 같은 저장소의 사용률', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('/connections/dr/storage')
-      ? { data: [{ storage: 'tank', type: 'zfspool', node: 'dr1', usedPct: 41, total: 100 }] } : { data: [] }), { status: 200 })))
-    renderWithProviders(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnMount: true }}><ToastProvider><DashboardTab health={health} loading={false} jobs={[job({ status: 'synced' })]} connections={[]} vmNamesByConn={{}} onSyncJob={vi.fn()} /></ToastProvider></SWRConfig>)
-    fireEvent.click(screen.getByTestId('drcards-view-cards'))
-    expect(await within(screen.getByTestId('drcard-dr-j1')).findByText('41%')).toBeInTheDocument()
-  })
 })
 
 it('다크 모드에서 여러 그룹의 대역폭 기록을 구분하고 조회 실패를 빈 스냅샷으로 표시하지 않는다', async () => {

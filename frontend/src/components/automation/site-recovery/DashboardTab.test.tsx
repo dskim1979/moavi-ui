@@ -131,18 +131,3 @@ describe('DashboardTab job status distribution', () => {
   })
 })
 
-it.each(['single', 'multiple', 'mixed'] as const)('renders engine glyphs and ZFS target nodes for %s replication pairs', mode => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]')))
-  const base = { id: 'j1', name: 'ZFS job', storage_engine: 'zfs', source_cluster: 'source-cluster', target_cluster: 'dr', target_pool: 'local-zfs', target_node: 'dr1', status: 'synced', vm_ids: [100], vm_names: ['web'], tags: [], rpo_target: 900, throughput_bps: 0, progress_percent: 0 }
-  const jobs = [base]
-  if (mode === 'multiple') jobs.push({ ...base, id: 'j2', target_cluster: 'dr2', target_node: 'dr2' })
-  if (mode === 'mixed') jobs.push({ ...base, id: 'j2', storage_engine: 'rbd', target_pool: 'rbd', target_node: '' })
-  const value = health()
-  value.sites.push({ ...value.sites[0], cluster_id: 'dr', name: 'DR', role: 'dr' })
-  renderWithProviders(<DashboardTab health={value} loading={false} jobs={jobs as ReplicationJob[]} connections={[]} onSyncJob={vi.fn()} />)
-  fireEvent.click(screen.getByTestId('drcards-view-cards'))
-  expect(screen.getAllByRole('img', { name: 'ZFS' }).length).toBeGreaterThanOrEqual(2)
-  expect(screen.getAllByText(/local-zfs · dr1/)[0]).toBeInTheDocument()
-  if (mode === 'mixed') expect(screen.getAllByRole('img', { name: 'Ceph RBD' }).length).toBeGreaterThanOrEqual(2)
-  else expect(screen.queryByRole('img', { name: 'Ceph RBD' })).not.toBeInTheDocument()
-})
