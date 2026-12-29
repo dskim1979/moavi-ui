@@ -1083,7 +1083,57 @@ function groupPoints(g: Group) {
   return [...seen.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
-function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group | null; onlyJob?: string | null; onClose: () => void; onDone: () => void; L: L }) {
+function RecoveryTitle({
+  icon,
+  title,
+  subtitle,
+  onClose,
+  risk
+}: {
+  icon: string
+  title: string
+  subtitle: string
+  onClose: () => void
+  risk?: boolean
+}) {
+  const tr = useNetText()
+  return (
+    <DialogTitle>
+      <Box
+        component='i'
+        aria-hidden
+        className={'ri-' + icon}
+        sx={{ p: 1, color: risk ? 'error.main' : 'primary.main', bgcolor: 'action.selected', borderRadius: '3px' }}
+      />
+      <Box component='span' sx={{ flex: 1, minWidth: 0, fontWeight: 700 }}>
+        {title}
+        <Typography component='span' variant='caption' display='block' color='text.secondary'>
+          {subtitle}
+        </Typography>
+      </Box>
+      <IconButton aria-label={tr('닫기', 'Close')} onClick={onClose}>
+        <i className='ri-close-line' />
+      </IconButton>
+    </DialogTitle>
+  )
+}
+
+const formBody = { display: 'grid', gap: 1.5, p: 1.75, gridTemplateColumns: 'minmax(0,1fr)' }
+const verifyStyle = { bgcolor: 'action.hover', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'error.main' } }
+
+function FailoverDialog({
+  group,
+  onlyJob,
+  onClose,
+  onDone,
+  L
+}: {
+  group: Group | null
+  onlyJob?: string | null
+  onClose: () => void
+  onDone: () => void
+  L: L
+}) {
   const toast = useToast()
   const [down, setDown] = useState(true)
   const [confirm, setConfirm] = useState('')
@@ -1095,43 +1145,174 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
   const [sel, setSel] = useState<Set<string>>(new Set())
   const ko = useLocale() !== 'en'
   const usable = (m: Group['members'][number]) => !!m.replica?.hasCopy && !m.replica?.failover
-  useEffect(() => { setBusy(false); setDown(true); setConfirm(''); setAt(''); setUseId(!!group?.members.some(m => m.identity)); setSel(new Set(onlyJob ? [onlyJob] : (group?.members.filter(usable).map(m => m.jobId) ?? []))) }, [group, onlyJob])
+  useEffect(() => {
+    setBusy(false)
+    setDown(true)
+    setConfirm('')
+    setAt('')
+    setUseId(!!group?.members.some((m) => m.identity))
+    setSel(new Set(onlyJob ? [onlyJob] : (group?.members.filter(usable).map((m) => m.jobId) ?? [])))
+  }, [group, onlyJob])
   if (!group) return null
   const all = group.members.filter(usable).length
-  const selected = group.members.filter(m => sel.has(m.jobId))
-  const identityCount = selected.filter(m => m.identity).length
-  const toggle = (id: string) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const selected = group.members.filter((m) => sel.has(m.jobId))
+  const identityCount = selected.filter((m) => m.identity).length
+  const toggle = (id: string) =>
+    setSel((s) => {
+      const n = new Set(s)
+      n.has(id) ? n.delete(id) : n.add(id)
+      return n
+    })
   return (
-    <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.fTitle(group.name)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
-        <Alert severity='warning'>{L.fLead}</Alert>
-        <Box>
-          <Typography variant='caption' color='text.secondary'>{ko ? `복구할 VM — 고른 VM 만 정한 순서대로 켭니다 (${sel.size}/${all})` : `VMs to recover — only the picked ones, in their order (${sel.size}/${all})`}</Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column' }} data-testid='dr-failover-vms'>
-            {group.members.map((m, i) => (
-              <FormControlLabel key={m.jobId} sx={{ m: 0 }} disabled={!usable(m)}
-                control={<Checkbox size='small' checked={sel.has(m.jobId)} onChange={() => toggle(m.jobId)} inputProps={{ 'data-testid': `dr-failover-vm-${m.jobId}` } as any} />}
-                label={<Typography variant='body2'>{i + 1}. {m.replica?.name ?? m.jobId}{i < group.members.length - 1 && m.delaySec ? ` → ${m.delaySec}s` : ''}{m.replica?.failover ? (ko ? ' · 이미 장애 전환됨' : ' · already failed over') : !m.replica?.hasCopy ? (ko ? ' · 복제본 없음' : ' · no copy yet') : ''}</Typography>} />
-            ))}
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
+      <RecoveryTitle
+        icon='route-line'
+        title={L.fTitle(group.name)}
+        subtitle={ko ? '긴급 복구 · VMware → Proxmox' : 'Emergency recovery · VMware → Proxmox'}
+        onClose={onClose}
+        risk
+      />
+      <DialogContent
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}
+      >
+        <Alert severity='error'>
+          {L.fLead} {ko ? '동일한 IP로 두 VM이 연결되지 않도록 원본 상태를 확인하세요.' : 'Check the source to prevent IP conflicts.'}
+        </Alert>
+        <NetPanel
+          icon='list-ordered'
+          title={(ko ? '복구 대상 ' : 'Recovery targets ') + sel.size + ' / ' + all}
+          action={
+            <Button
+              size='small'
+              disabled={!all}
+              onClick={() => setSel(new Set(sel.size === all ? [] : group.members.filter(usable).map((m) => m.jobId)))}
+            >
+              {sel.size === all ? (ko ? '전체 해제' : 'Clear all') : ko ? '전체 선택' : 'Select all'}
+            </Button>
+          }
+        >
+          <Table data-testid='dr-failover-vms' size='small'>
+            <TableHead>
+              <TableRow>
+                {(ko
+                  ? ['선택', '시작 순서', '복구할 VM', '대상 노드 · 번호', '최근 복제']
+                  : ['Select', 'Order', 'VM', 'Node · ID', 'Last sync']
+                ).map((h) => (
+                  <TableCell key={h}>{h}</TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {group.members.map((m, i) => (
+                <TableRow key={m.jobId} selected={sel.has(m.jobId)}>
+                  <TableCell>
+                    <Checkbox
+                      size='small'
+                      disabled={!usable(m)}
+                      checked={sel.has(m.jobId)}
+                      onChange={() => toggle(m.jobId)}
+                      inputProps={{ 'aria-label': m.replica?.name ?? m.jobId, 'data-testid': 'dr-failover-vm-' + m.jobId } as any}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    {i + 1}
+                    {i < group.members.length - 1 && !!m.delaySec && ' · ' + L.sec(m.delaySec)}
+                  </TableCell>
+                  <TableCell>
+                    {m.replica?.name ?? m.jobId}
+                    {m.replica?.failover
+                      ? ko
+                        ? ' · 이미 장애 전환됨'
+                        : ' · already failed over'
+                      : !m.replica?.hasCopy
+                        ? ko
+                          ? ' · 복제본 없음'
+                          : ' · no copy yet'
+                        : ''}
+                  </TableCell>
+                  <TableCell>{[m.replica?.targetNode, m.replica?.targetVmid].filter(Boolean).join(' · ') || '—'}</TableCell>
+                  <TableCell>{fmtTime(m.replica?.lastSyncAt, ko)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </NetPanel>
+        <NetPanel title={ko ? '복구 시점과 시작 옵션' : 'Recovery point and startup'} icon='time-line'>
+          <Box sx={formBody}>
+            <PointPicker ko={ko} byTime value={at} onChange={setAt} points={groupPoints(group)} />
+            {at && (
+              <Alert severity='error'>
+                {ko
+                  ? 'VM별로 선택한 시각과 같거나 그보다 앞선 마지막 지점으로 복구합니다. 이후의 복구 지점은 삭제됩니다.'
+                  : 'Each VM is rolled back to its latest point at or before this time, then started. Newer points are removed.'}
+              </Alert>
+            )}
+            <FormControlLabel control={<Checkbox checked={down} onChange={(e) => setDown(e.target.checked)} />} label={L.fNetDown} />
+            {!down && (
+              <Alert severity='warning'>
+                {ko
+                  ? '네트워크에 연결된 상태로 시작합니다. VMware 원본과 IP가 충돌하지 않는지 확인하세요.'
+                  : 'VMs will start connected to the network. Check for IP conflicts with the VMware originals.'}
+              </Alert>
+            )}
+            {group.members.some((m) => m.identity) && (
+              <FormControlLabel
+                control={<Checkbox checked={useId} onChange={(e) => setUseId(e.target.checked)} />}
+                label={
+                  ko
+                    ? `정해 둔 복구 사이트 IP · 호스트 이름으로 켜기 (${identityCount}대)`
+                    : `Start with the recovery site IP and host name set (${identityCount} VMs)`
+                }
+              />
+            )}
           </Box>
-        </Box>
-        <PointPicker ko={ko} byTime value={at} onChange={setAt} points={groupPoints(group)} />
-        {at && <Alert severity='error'>{ko ? 'VM별로 선택한 시각과 같거나 그보다 앞선 마지막 지점으로 복구합니다. 이후의 복구 지점은 삭제됩니다.' : 'Each VM is rolled back to its latest point at or before this time, then started. Newer points are removed.'}</Alert>}
-        <FormControlLabel control={<Checkbox checked={down} onChange={e => setDown(e.target.checked)} />} label={L.fNetDown} />
-        {!down && <Alert severity='warning'>{ko ? '네트워크에 연결된 상태로 시작합니다. VMware 원본과 IP가 충돌하지 않는지 확인하세요.' : 'VMs will start connected to the network. Check for IP conflicts with the VMware originals.'}</Alert>}
-        {group.members.some(m => m.identity) && <FormControlLabel control={<Checkbox checked={useId} onChange={e => setUseId(e.target.checked)} />} label={ko ? `정해 둔 복구 사이트 IP · 호스트 이름으로 켜기 (${identityCount}대)` : `Start with the recovery site IP and host name set (${identityCount} VMs)`} />}
+        </NetPanel>
         <Typography variant='body2' aria-live='polite' data-testid='dr-recovery-selection'>
-          {ko ? `복구 대상 ${selected.length}대` : `VMs to recover (${selected.length})`} · {selected.map(m => m.replica?.name ?? m.jobId).join(', ') || '—'}
+          {ko ? `복구 대상 ${selected.length}대` : `VMs to recover (${selected.length})`} ·{' '}
+          {selected.map((m) => m.replica?.name ?? m.jobId).join(', ') || '—'}
         </Typography>
-        <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} />
+        <TextField
+          sx={verifyStyle}
+          autoComplete='off'
+          size='small'
+          label={L.fConfirm(group.name)}
+          helperText={group.name}
+          FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
-        <Button color='error' variant='contained' disabled={busy || confirm !== group.name || !sel.size} data-testid='dr-failover-run' startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined} onClick={async () => {
-          setBusy(true)
-          try { await post({ action: 'failover', groupId: group.id, networkDown: down, confirm, at: at || null, useIdentity: useId, jobIds: group.members.filter(m => sel.has(m.jobId)).map(m => m.jobId) }); toast.success(L.done); onDone(); onClose() } catch (e: any) { toast.error(String(e?.message || e)); setBusy(false) }
-        }}>{sel.size && sel.size < all ? (ko ? `${sel.size}대 복구` : `Recover ${sel.size}`) : L.run}</Button>
+        <Button
+          color='error'
+          variant='contained'
+          disabled={busy || confirm !== group.name || !sel.size}
+          data-testid='dr-failover-run'
+          startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined}
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await post({
+                action: 'failover',
+                groupId: group.id,
+                networkDown: down,
+                confirm,
+                at: at || null,
+                useIdentity: useId,
+                jobIds: group.members.filter((m) => sel.has(m.jobId)).map((m) => m.jobId)
+              })
+              toast.success(L.done)
+              onDone()
+              onClose()
+            } catch (e: any) {
+              toast.error(String(e?.message || e))
+              setBusy(false)
+            }
+          }}
+        >
+          {sel.size && sel.size < all ? (ko ? `${sel.size}대 복구` : `Recover ${sel.size}`) : L.run}
+        </Button>
       </DialogActions>
     </Dialog>
   )
