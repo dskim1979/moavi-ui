@@ -130,7 +130,7 @@ const TXT = {
     cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
     // 테스트 VM 창
     tTitle: (n: string) => `테스트 VM 만들기 — ${n}`, tGroupTitle: (n: string) => `테스트 VM 만들기 — ${n} (작업 전체)`,
-    tLead: '복제본에서 사본을 떠 새 VM 으로 켭니다. 복제본은 건드리지 않고 복제도 계속됩니다. MAC 주소는 항상 새로 만듭니다.',
+    tLead: '복제본에서 새 MAC 주소로 테스트 VM을 만듭니다. 브리지를 선택할 때는 운영망과 분리된 네트워크인지 확인하세요.',
     method: '사본 방식', fast: (t: string) => `저장소 스냅샷 (${t}) — 몇 초`, full: (gb: string) => `전체 복사 ${gb} — 복사하는 동안 다음 복제는 기다림`,
     copyTo: '사본 저장소', sameStorage: '복제본과 같은 저장소', vchain: '볼륨 체인', shared: '공유',
     network: '네트워크', mNone: '끊음 (링크 내림)', mBridge: '브리지 · VLAN', bridge: '브리지', vlan: 'VLAN (없으면 비움)',
@@ -146,10 +146,10 @@ const TXT = {
     drillNet: '훈련 네트워크', useId: '훈련 때 VM 별 IP·이름 쓰기', memberId: 'IP·이름', applySched: '복제 예약 한꺼번에 바꾸기', applyBtn: '작업의 모든 VM 에 적용',
     daily: '매일', every: (h: number) => `${h}시간마다`,
     // 복구 · 운영 전환
-    fTitle: (n: string) => `복구 — ${n}`, fLead: '작업의 VM 을 정한 순서대로 Proxmox 에서 켭니다 (장애 시 켜기). 원본 VMware 에는 손대지 않습니다. 켠 복제는 그 자리에서 끝나고 운영 VM 이 됩니다.',
-    fNetDown: '네트워크 끊은 채로 켜기 (원본이 아직 살아 있을 수 있을 때)', fConfirm: (n: string) => `확인하려면 작업 이름 '${n}' 을 입력하세요`,
-    pTitle: (n: string) => `운영으로 전환 — ${n}`, pLead: '이 테스트 VM 을 그동안 쓴 데이터 그대로 운영 VM 으로 바꿉니다: 복제본에서 떼고(ZFS promote · Ceph flatten), 테스트 표시와 자동 삭제를 풀고, 운영망에 연결합니다.',
-    pWarn: '원본 VM 이 아직 켜져 있으면 IP 가 겹칩니다. 원본을 끄거나, 다른 IP 로 바꾼 테스트 VM 만 운영으로 쓰세요. 복제는 그대로 계속되며, 필요 없으면 인벤토리의 복제 탭에서 끝내세요.',
+    fTitle: (n: string) => `복구 — ${n}`, fLead: '선택한 VM의 복제본을 Proxmox에서 차례로 켜고 운영 VM으로 전환합니다. 해당 VM의 복제는 종료됩니다. VMware 원본은 자동으로 꺼지지 않습니다.',
+    fNetDown: '네트워크 연결을 끊고 시작', fConfirm: (n: string) => `확인하려면 작업 이름 '${n}' 을 입력하세요`,
+    pTitle: (n: string) => `운영으로 전환 — ${n}`, pLead: '현재 테스트 VM의 데이터를 유지한 채 복제본에서 분리하고 운영망에 연결합니다. 테스트 표시와 자동 삭제 설정이 해제됩니다. VMware 원본의 복제는 계속됩니다.',
+    pWarn: '운영망에 연결하기 전에 원본 VM을 끄거나 서로 다른 IP를 사용하는지 확인하세요. 원본 MAC 주소는 원본 VM이 꺼져 있을 때만 복원하세요.',
     pName: 'VM 이름', pBridge: '운영 브리지', pRestoreMac: '원본 VM 의 MAC 으로 되돌리기 (원본이 꺼져 있을 때만)', pQcow2: 'PVE 스냅샷이 되게 디스크를 qcow2 로 옮기기 (볼륨 체인 LVM · 디렉터리 등)', pOnboot: '노드 부팅 때 자동 시작',
     pConfirm: (v: number | null) => `확인하려면 VM 번호 ${v ?? ''} 를 입력하세요`,
     rTitle: (n: string) => `DR 훈련 보고서 — ${n}`, rVm: 'VM', rTest: '훈련 VM', rBoot: '부팅', rAgent: '게스트 에이전트', rNote: '메모', yes: '응답', no: '없음', sec: (s: number) => `${s}초`,
@@ -175,7 +175,7 @@ const TXT = {
     noDrillsHow: '훈련 기록은 위 복제 작업에서 [훈련 지금] 을 누르거나, 작업에 예약한 시각이 되면 생깁니다. 테스트 VM 탭에서 하나씩 만든 테스트 VM 은 여기 기록되지 않습니다.',
     drillConfirm: (n: string, c: number) => `"${n}" 그룹의 VM ${c}대를 격리망에서 켜 보는 DR 훈련을 지금 시작할까요?\n복제는 계속되고 운영 VM 에는 영향이 없습니다. 끝나면 테스트 VM 은 정리됩니다.`,
     addMember: 'VM', goneVm: '끝낸 복제', removeMember: '빼기', removeMemberTitle: (vm: string, g: string) => `'${vm}' 을(를) '${g}' 에서 뺄까요?`,
-    removeMemberText: '이 복제 작업에서만 뺍니다. 그 VM 의 Proxmox 복제와 예비본은 그대로 계속되고, 작업에 안 든 VM 목록에 나옵니다.',
+    removeMemberText: '기본적으로 이 작업에서만 VM을 제외하며 복제는 계속됩니다. 아래에서 보호 해제를 선택하면 복제도 종료됩니다.',
     delTitle: (n: string) => `복제 작업 '${n}' 삭제`, delText: '작업 설정(켜는 순서 · 테스트 VM 기본값 · 예약 훈련)만 지웁니다. 작업에 든 VM 의 복제와 예비본, 테스트 VM 은 그대로 남습니다.',
     drillCard: 'DR 훈련 · 테스트 VM', testsLive: '켜져 있는 테스트 VM', nextExpiry: '다음 자동 삭제',
   },
@@ -195,7 +195,7 @@ const TXT = {
     needLicense: 'Site recovery for other hypervisors (replication, test VMs, DR drills) is an Enterprise feature. Existing test VMs can still be removed.',
     cancel: 'Cancel', save: 'Save', create: 'Create', run: 'Run', close: 'Close', print: 'Print / PDF',
     tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole job)`,
-    tLead: 'Copies the replica into a new VM and starts it. The replica is not touched and keeps syncing. MAC addresses are always new.',
+    tLead: 'The test VM is created from the replica with a new MAC address. If you select a bridge, verify that it is isolated from production.',
     method: 'Copy method', fast: (t: string) => `storage snapshot (${t}) — seconds`, full: (gb: string) => `full copy of ${gb} — the next sync waits for it`,
     copyTo: 'Copy to storage', sameStorage: 'same storage as the replica', vchain: 'volume chain', shared: 'shared',
     network: 'Network', mNone: 'down (link off)', mBridge: 'bridge / VLAN', bridge: 'Bridge', vlan: 'VLAN (optional)',
@@ -209,10 +209,10 @@ const TXT = {
     day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], time: 'Time', keepAfter: 'Keep after the drill (min, 0 = remove at once)', bootWait: 'Boot wait per VM (min)',
     drillNet: 'Drill network', useId: "Use each VM's IP/name during drills", memberId: 'IP/name', applySched: 'Change the replica schedule of every VM', applyBtn: 'Apply to the job',
     daily: 'Daily', every: (h: number) => `every ${h} h`,
-    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Starts the VMs of the job on Proxmox in their order (failover). The source VMware is not touched. Each replica ends there and becomes a production VM.',
-    fNetDown: 'Start with the network down (when the source may still be alive)', fConfirm: (n: string) => `Type the job name '${n}' to confirm`,
-    pTitle: (n: string) => `Promote to production — ${n}`, pLead: 'Turns this test VM, with the data it has written, into a production VM: detaches it from the replica (ZFS promote, Ceph flatten), clears the test tag and auto-delete, and connects it to production.',
-    pWarn: 'If the source VM still runs, the IPs collide. Stop the source, or only promote a test VM with a different IP. Replication keeps running; end it from the inventory replica tab if it is no longer needed.',
+    fTitle: (n: string) => `Recover — ${n}`, fLead: 'Selected replicas start in order as production VMs on Proxmox. Replication ends for these VMs. The VMware originals are not shut down automatically.',
+    fNetDown: 'Start with the network disconnected', fConfirm: (n: string) => `Type the job name '${n}' to confirm`,
+    pTitle: (n: string) => `Promote to production — ${n}`, pLead: 'The test VM keeps its data, detaches from the replica and connects to production. The test tag and automatic deletion are removed. Replication from VMware continues.',
+    pWarn: 'Before connecting to production, shut down the source VM or verify that the IP addresses differ. Restore the original MAC address only if the source VM is off.',
     pName: 'VM name', pBridge: 'Production bridge', pRestoreMac: 'Restore the source MAC addresses (only when the source is off)', pQcow2: 'Move the disks to qcow2 for PVE snapshots (volume-chain LVM, directory…)', pOnboot: 'Start at node boot',
     pConfirm: (v: number | null) => `Type the VM id ${v ?? ''} to confirm`,
     rTitle: (n: string) => `DR drill report — ${n}`, rVm: 'VM', rTest: 'Drill VM', rBoot: 'Boot', rAgent: 'Guest agent', rNote: 'Note', yes: 'answered', no: 'none', sec: (s: number) => `${s} s`,
@@ -238,7 +238,7 @@ const TXT = {
     noDrillsHow: "Drill records appear when you press [Drill now] on a job above, or when a job's scheduled time comes. Test VMs created one by one in the Test VMs tab are not recorded here.",
     drillConfirm: (n: string, c: number) => `Start a DR drill now that boots the ${c} VMs of group "${n}" on an isolated network?\nReplication continues and production VMs are not affected. Test VMs are cleaned up afterwards.`,
     addMember: 'VM', goneVm: 'ended replica', removeMember: 'Remove', removeMemberTitle: (vm: string, g: string) => `Remove '${vm}' from '${g}'?`,
-    removeMemberText: 'Only removed from the job. The replica of that VM keeps running and shows under replicas without a job.',
+    removeMemberText: 'Removing the VM from this job leaves replication running unless you also select Unprotect below.',
     delTitle: (n: string) => `Delete replication job '${n}'`, delText: 'Only the job settings (boot order, test VM defaults, scheduled drills) are removed. The replicas of its VMs, their standby copies and test VMs stay.',
     drillCard: 'DR drills · test VMs', testsLive: 'Test VMs running', nextExpiry: 'Next auto-delete',
   },
@@ -1061,10 +1061,11 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
           </Box>
         </Box>
         <PointPicker ko={ko} byTime value={at} onChange={setAt} points={groupPoints(group)} />
-        {at && <Typography variant='caption' color='text.secondary'>{ko ? 'VM 마다 이 시각 이전의 가장 늦은 복구 지점으로 되돌린 뒤 켭니다. 그보다 새 지점은 지워집니다.' : 'Each VM is rolled back to its latest point at or before this time, then started. Newer points are removed.'}</Typography>}
+        {at && <Alert severity='error'>{ko ? 'VM별로 선택한 시각과 같거나 그보다 앞선 마지막 지점으로 복구합니다. 이후의 복구 지점은 삭제됩니다.' : 'Each VM is rolled back to its latest point at or before this time, then started. Newer points are removed.'}</Alert>}
         <FormControlLabel control={<Checkbox checked={down} onChange={e => setDown(e.target.checked)} />} label={L.fNetDown} />
+        {!down && <Alert severity='warning'>{ko ? '네트워크에 연결된 상태로 시작합니다. VMware 원본과 IP가 충돌하지 않는지 확인하세요.' : 'VMs will start connected to the network. Check for IP conflicts with the VMware originals.'}</Alert>}
         {group.members.some(m => m.identity) && <FormControlLabel control={<Checkbox checked={useId} onChange={e => setUseId(e.target.checked)} />} label={ko ? `정해 둔 복구 사이트 IP · 호스트 이름으로 켜기 (${group.members.filter(m => m.identity).length}대)` : `Start with the recovery site IP and host name set (${group.members.filter(m => m.identity).length} VMs)`} />}
-        <TextField size='small' label={L.fConfirm(group.name)} value={confirm} onChange={e => setConfirm(e.target.value)} />
+        <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{L.cancel}</Button>
@@ -1094,17 +1095,17 @@ function ReprotectDialog({ group, onClose, onDone, L }: { group: Group | null; o
       <DialogTitle>{ko ? `VMware 기준으로 다시 보호 — ${group.name}` : `Protect again from VMware — ${group.name}`}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
         <Alert severity='error'>{ko
-          ? 'DR(Proxmox)에서 켠 VM 을 끄고 디스크째 지웁니다. 장애 전환 뒤 DR 에서 바뀐 데이터는 모두 사라집니다. 그런 다음 VMware 의 VM 을 처음부터 다시 복제합니다 (첫 복사가 끝날 때까지 보호되지 않음).'
+          ? '아래 Proxmox VM을 종료하고 디스크와 함께 삭제합니다. 장애 전환 뒤 DR에서 바뀐 데이터는 모두 사라집니다. VMware 원본에서 첫 복제가 완료될 때까지 보호되지 않습니다.'
           : 'The VMs started at DR (Proxmox) are stopped and removed with their disks. All data changed at DR since the failover is lost. The VMware VMs are then copied again from the start (not protected until the first copy ends).'}</Alert>
         <Typography variant='body2' color='text.secondary'>{ko
-          ? '먼저 VMware 의 VM 이 살아 있는지 확인합니다. VMware 에 닿지 않거나 VM 이 없으면 아무것도 지우지 않습니다. DR 에서 바뀐 데이터가 필요하면 이 작업 전에 따로 옮겨 두세요.'
+          ? '필요한 변경 데이터는 실행 전에 따로 옮겨 두세요. VMware 연결과 원본 VM의 존재 여부를 먼저 확인하며, 확인에 실패하면 삭제하지 않습니다.'
           : 'The VMware VMs are checked first. If VMware is not reached or a VM is missing, nothing is removed. If you need the data changed at DR, move it before this.'}</Typography>
         <Box data-testid='dr-reprotect-vms'>
           {vms.map(m => (
-            <Typography key={m.jobId} variant='body2'>• {m.replica?.name ?? m.jobId}{m.replica?.targetVmid ? ` — ${ko ? 'DR VM' : 'DR VM'} ${m.replica.targetVmid} ${ko ? '지움' : 'removed'}` : ''}</Typography>
+            <Typography key={m.jobId} variant='body2'>• {m.replica?.name ?? m.jobId}{m.replica?.targetVmid ? ` — ${ko ? 'DR VM' : 'DR VM'} ${m.replica.targetVmid} ${ko ? '삭제 대상' : 'to be deleted'}` : ''}</Typography>
           ))}
         </Box>
-        <TextField size='small' label={L.fConfirm(group.name)} value={confirm} onChange={e => setConfirm(e.target.value)} inputProps={{ 'data-testid': 'dr-reprotect-confirm' }} />
+        <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} inputProps={{ 'data-testid': 'dr-reprotect-confirm' }} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{L.cancel}</Button>
@@ -1624,14 +1625,14 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     const off = (why: string) => ({ desc: why })
     const noGroup = ko ? '보호 그룹에 넣은 VM 만 할 수 있습니다' : 'Only for VMs in a protection group'
     const test = disabled ? off(L.needLicense) : !copy ? off(ko ? '아직 DR 쪽 복사본이 없습니다' : 'No copy at DR yet')
-      : { onClick: () => setTestTarget(g ? { group: g } : { replica: rs.find(r => r.hasCopy) }), desc: ko ? '운영에 영향 없이 격리 네트워크에서 켜 보기' : 'Boot in an isolated network without touching production' }
+      : { onClick: () => setTestTarget(g ? { group: g } : { replica: rs.find(r => r.hasCopy) }), desc: ko ? '복제본으로 테스트 VM 만들기' : 'Create a test VM from the replica' }
     // 장애 전환한 VM 이 있으면 계획 전환 자리에 그 짝 — VMware 기준으로 다시 보호
     const back = rs.some(canReprotect)
     const planned = disabled ? off(L.needLicense) : !g ? off(noGroup)
       : back ? { onClick: () => setReprotectGroup(g), desc: ko ? 'DR 변경을 버리고 VMware 에서 다시 복제' : 'Discard DR changes and copy from VMware again' }
       : failed ? off(ko ? '이미 DR 에서 운영 중입니다' : 'Already running at DR')
       : !copy ? off(ko ? '아직 DR 쪽 복사본이 없습니다' : 'No copy at DR yet')
-      : { onClick: () => { setFailoverOnly(null); setFailoverGroup(g) }, desc: ko ? '원본을 멈추고 DR 에서 운영 시작' : 'Stop the source and run at DR' }
+      : { onClick: () => { setFailoverOnly(null); setFailoverGroup(g) }, desc: ko ? 'Proxmox에서 운영 시작 · VMware 원본은 자동으로 꺼지지 않음' : 'Start production on Proxmox. VMware stays on if running.' }
     const live = rs.filter(r => r.active)
     const sync = disabled ? off(L.needLicense) : failed ? off(ko ? '장애 전환된 동안은 복제하지 않습니다' : 'No replication while failed over')
       : !live.length ? off(ko ? '복제 중인 VM 이 없습니다' : 'No active replication')
@@ -1849,7 +1850,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       {show('emergency') && <Card variant='outlined' data-testid='dr-emergency'>
         <CardContent>
           <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>{ko ? '긴급 복구' : 'Emergency recovery'}</Typography>
-          <Alert severity='warning' sx={{ my: 1 }}>{ko ? '원본 사이트에 장애가 났을 때 Proxmox 쪽 복제본을 켭니다. VMware 원본 VM 은 끄거나 바꾸지 않습니다 — 원본이 살아 있으면 IP 가 겹치지 않게 네트워크를 끊은 채로 켜는 것을 권합니다.' : 'Starts the Proxmox replicas when the source site is down. The VMware source VMs are neither stopped nor changed — if the source is still up, start with the network down.'}</Alert>
+          <Alert severity='warning' sx={{ my: 1 }}>{ko ? '원본 사이트 장애 시 Proxmox 복제본을 켭니다. VMware 원본 VM은 끄거나 바꾸지 않습니다. 원본의 전원 상태를 모르면 IP 충돌을 피하기 위해 네트워크 연결을 끊고 시작하세요.' : 'Starts the Proxmox replicas when the source site is down. The VMware source VMs are neither stopped nor changed — if the source is still up, start with the network down.'}</Alert>
           {d.groups.length === 0 ? <Typography variant='body2' color='text.secondary'>{L.noGroupsDrill}</Typography> : (
             <Box sx={{ overflowX: 'auto' }}>
               <Table size='small' sx={{ minWidth: 760 }}>
@@ -2041,6 +2042,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
           <DialogContent>
             <Typography variant='body2'>{L.endText}</Typography>
             <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={endRemove} onChange={e => setEndRemove(e.target.checked)} />} label={L.endRemove} />
+            {endRemove && <Alert severity='error'>{ko ? 'Proxmox 예비본과 디스크를 삭제하면 되돌릴 수 없습니다.' : 'Deleting the Proxmox standby VM and its disks cannot be undone.'}</Alert>}
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setEndTarget(null)}>{L.cancel}</Button>

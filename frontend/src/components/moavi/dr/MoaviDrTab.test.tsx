@@ -100,6 +100,7 @@ describe('MoaviDrTab', () => {
     const go = await screen.findAllByRole('button', { name: /운영으로 전환|Promote to production/ })
     const confirmBtn = go[go.length - 1]
     expect(confirmBtn).toBeDisabled()
+    expect(screen.getByRole('dialog')).toHaveTextContent(/복제는 계속됩니다|Replication from VMware continues/)
     fireEvent.change(screen.getByLabelText(/9201/), { target: { value: '9201' } })
     expect(confirmBtn).not.toBeDisabled()
     fireEvent.click(confirmBtn)
@@ -147,7 +148,7 @@ describe('MoaviDrTab', () => {
     expect(src.textContent).toContain('VMware vSphere')
     expect(within(src).getByTestId('drcard-art-cluster')).toBeInTheDocument()
     expect(screen.getAllByTestId(/^drcard-dr-/)[0].textContent).toContain('Proxmox VE')
-    expect(screen.getByTestId('drcards-act-planned')).toBeInTheDocument()
+    expect(screen.getByTestId('drcards-act-planned')).toHaveTextContent(/원본은 자동으로 꺼지지 않음|VMware stays on if running/)
     expect(screen.getAllByText(/VMware vSphere/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Proxmox VE/).length).toBeGreaterThan(0)
     expect(screen.getByText('erp-db: 복제 완료')).toBeInTheDocument()
@@ -456,7 +457,7 @@ describe('MoaviDrTab', () => {
     cleanup()
     renderWithProviders(wrap('emergency'))
     // VMware 원본에는 손대지 않는다는 안내 · 복구는 기존 장애 전환 창
-    expect(await screen.findByTestId('dr-emergency')).toHaveTextContent(/원본 VM 은 끄거나 바꾸지 않습니다|neither stopped nor changed/)
+    expect(await screen.findByTestId('dr-emergency')).toHaveTextContent(/원본 VM은 끄거나 바꾸지 않습니다|neither stopped nor changed/)
     fireEvent.click(screen.getByTestId('dr-recover-g1'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     data.replicas = keep
@@ -491,6 +492,11 @@ describe('MoaviDrTab', () => {
     await screen.findByRole('dialog')
     expect(screen.getByTestId('dr-failover-vm-r1')).not.toBeChecked()
     expect(screen.getByTestId('dr-failover-vm-r2')).toBeChecked()
+    const network = screen.getByLabelText(/네트워크 연결을 끊고 시작|Start with the network disconnected/)
+    expect(network).toBeChecked()
+    fireEvent.click(network)
+    expect(screen.getByRole('dialog')).toHaveTextContent(/IP가 충돌|IP conflicts/)
+    fireEvent.click(network)
     fireEvent.change(screen.getByLabelText(/작업 이름 'ERP'|job name 'ERP'/), { target: { value: 'ERP' } })
     fireEvent.click(screen.getByTestId('dr-failover-run'))
     fireEvent.click(screen.getByTestId('dr-failover-run'))  // 두 번 눌러도 한 번만
@@ -506,7 +512,7 @@ describe('MoaviDrTab', () => {
     renderWithProviders(wrap('emergency'))
     fireEvent.click(await screen.findByTestId('dr-reprotect-g1'))
     const dlg = await screen.findByRole('dialog')
-    expect(dlg).toHaveTextContent(/DR 에서 바뀐 데이터는 모두 사라집니다|data changed at DR since the failover is lost/)
+    expect(dlg).toHaveTextContent(/DR에서 바뀐 데이터는 모두 사라집니다|data changed at DR since the failover is lost/)
     expect(screen.getByTestId('dr-reprotect-vms')).toHaveTextContent(/erp-db.*9101/)
     expect(screen.getByTestId('dr-reprotect-run')).toBeDisabled()
     fireEvent.change(screen.getByTestId('dr-reprotect-confirm'), { target: { value: 'ERP' } })
