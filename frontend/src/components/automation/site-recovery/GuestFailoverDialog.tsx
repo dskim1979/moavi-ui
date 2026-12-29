@@ -1,5 +1,8 @@
 'use client'
 
+import { sheet, RouteStrip } from './RecoveryLayout'
+import { NetPanel, netCard, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -271,6 +274,7 @@ export default function GuestFailoverDialog({
   onClose, onFailover, onStartFailback, onCutover, onCancelFailback,
 }: GuestFailoverDialogProps) {
   const t = useTranslations()
+  const tr = useNetText()
   const GF = GF_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [confirmText, setConfirmText] = useState('')
   const [restorePoint, setRestorePoint] = useState('')
@@ -338,29 +342,41 @@ export default function GuestFailoverDialog({
   )
 
   return (
-    <Dialog open={open} onClose={isRunning && !isReverseSync ? undefined : onClose} maxWidth='sm' fullWidth data-testid='guest-dr-dialog'>
+    <Dialog open={open} onClose={isRunning && !isReverseSync ? undefined : onClose} maxWidth={false} sx={sheet()} fullWidth data-testid='guest-dr-dialog'>
       <MoaviDialogHead
         icon={icon}
         title={title}
         accent={mode === 'failover' ? '#E24B4A' : '#EF9F27'}
         subtitle={mode === 'failover' ? GF.failoverSub(target.siblingCount) : GF.failbackSub}
         right={execution ? (
-          <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 5, flexShrink: 0, fontSize: '0.74rem', fontWeight: 600, color: GF_TONE[execution.status], bgcolor: `${GF_TONE[execution.status]}1F` }}>
+          <Box component='span' sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.4, borderRadius: '3px', flexShrink: 0, fontSize: '0.74rem', fontWeight: 600, color: GF_TONE[execution.status], bgcolor: `${GF_TONE[execution.status]}1F` }}>
             <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: GF_TONE[execution.status] }} />
             {GF[execution.status]}
           </Box>
         ) : undefined}
       />
       <DialogContent>
-        <Stack spacing={2} sx={{ mt: 2 }}>
+        <Stack spacing={2}>
+          <Box sx={netRow}>
+            <strong>{target.planName}</strong>
+            <Box sx={{ ml: 'auto', fontSize: 13 }}>{tr('단일 VM','Single VM')} · {name}</Box>
+          </Box>
+          {!isReverseSync && <RouteStrip
+            from={mode === 'failover' ? target.sourceSite || tr('원본','Source') : target.targetSite || 'DR'}
+            to={mode === 'failover' ? target.targetSite || 'DR' : target.sourceSite || tr('원본','Source')}
+            label={mode === 'failover' ? tr('운영 전환','Failover') : tr('원래 사이트로 복귀','Failback')}
+            hint={mode === 'failover' ? `VM ${target.vmId} → ${target.targetVmId}` : `VM ${target.targetVmId} → ${target.vmId}`}
+          />}
+          {mode === 'failback' && <Box sx={{ ...netCard, ...netRow, p: 1.5, fontSize: 14 }}>
+            <Box sx={{ fontWeight: !isCutover && !failbackTerminal ? 700 : 400 }}>{tr('1 역방향 동기화','1 Reverse sync')}</Box>
+            <i aria-hidden className='ri-arrow-right-line' />
+            <Box sx={{ fontWeight: isCutover ? 700 : 400 }}>{tr('2 최종 전환','2 Cutover')}</Box>
+          </Box>}
           {/* Failover: confirm screen */}
           {mode === 'failover' && !execution && (
             <>
-              <Alert severity='warning'>{t('siteRecovery.guestDR.failoverDescription', { vmid: target.targetVmId })}</Alert>
-              <Typography variant='body2' color='text.secondary'>
-                {t('siteRecovery.guestDR.failoverSiblings', { count: target.siblingCount })}
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <NetPanel title={tr('복구 시점','Recovery point')} icon='time-line'>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', p: 1.5 }}>
                 <Typography variant='body2' fontWeight={500}>{t('siteRecovery.failover.restorePoint')}</Typography>
                 {restorePoints.loading ? <CircularProgress size={18} /> : (
                   (restorePoints.data?.restore_points?.length || 0) === 0 ? (
@@ -388,7 +404,12 @@ export default function GuestFailoverDialog({
                   )
                 )}
               </Box>
-              {!!restorePoint && <Alert severity='info'>{t('siteRecovery.failover.restorePointRebaseWarning')}</Alert>}
+              </NetPanel>
+              <Alert severity='warning'>{t('siteRecovery.guestDR.failoverDescription', { vmid: target.targetVmId })}</Alert>
+              <Typography variant='body2' color='text.secondary'>
+                {t('siteRecovery.guestDR.failoverSiblings', { count: target.siblingCount })}
+              </Typography>
+              {!!restorePoint && <Alert severity='warning'>{t('siteRecovery.failover.restorePointRebaseWarning')}</Alert>}
               <TextField
                 size='small'
                 fullWidth
@@ -418,7 +439,11 @@ export default function GuestFailoverDialog({
 
           {/* Failback: start screen */}
           {mode === 'failback' && !execution && (
-            <Alert severity='warning'>{t('siteRecovery.guestDR.failbackDescription', { name })}</Alert>
+            <>
+              <Alert severity='warning'>{t('siteRecovery.guestDR.failbackDescription', { name })}</Alert>
+              <TextField size='small' fullWidth autoComplete='off' label={t('siteRecovery.guestDR.typeToConfirm', { name })}
+                value={confirmText} onChange={e => setConfirmText(e.target.value)} />
+            </>
           )}
 
           {/* Failback: reverse-sync monitor */}
@@ -491,7 +516,7 @@ export default function GuestFailoverDialog({
             <Button
               variant='contained'
               color='warning'
-              disabled={guestState !== 'failed_over'}
+              disabled={guestState !== 'failed_over' || confirmText !== name}
               startIcon={<i className='ri-arrow-go-back-line' />}
               onClick={onStartFailback}
             >
