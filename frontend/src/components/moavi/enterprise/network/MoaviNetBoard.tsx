@@ -316,9 +316,10 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             : anomalies.loading ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.anomalyLoading}</Typography>
             : anomalyList.length === 0 ? <Typography sx={{ p: 1.5, fontSize: 12.5, color: 'text.secondary' }}>{L.anomalyNone}</Typography>
             : anomalyList.slice(0, 20).map(a => (
-              <ButtonBase key={a.id} onClick={p.onOpenAnomaly} data-testid='board-anomaly-row' sx={{ width: '100%', display: 'flex', gap: 1, alignItems: 'flex-start', px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', textAlign: 'left', '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
-                <i className='ri-alarm-warning-line' style={{ color: a.level === 'danger' ? red : a.level === 'warn' ? amber : theme.palette.text.secondary, marginTop: 2 }} />
-                <Box sx={{ minWidth: 0 }}>
+              <ButtonBase key={a.id} onClick={p.onOpenAnomaly} data-testid='board-anomaly-row' sx={{ width: '100%', display: 'flex', gap: 1, alignItems: 'flex-start', justifyContent: 'flex-start', px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', textAlign: 'left', '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
+                <i className='ri-alarm-warning-line' style={{ color: a.level === 'danger' ? red : a.level === 'warn' ? amber : theme.palette.text.secondary, marginTop: 2, flexShrink: 0 }} />
+                {/* MOAVI: ButtonBase 는 기본이 가운데 정렬 — 줄마다 글 길이에 따라 들쭉날쭉하던 것을 왼쪽으로 */}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography sx={{ fontSize: 12.5 }}>
                     <Box component='span' sx={{ fontWeight: 700, color: a.level === 'danger' ? red : a.level === 'warn' ? amber : 'text.primary', mr: 1 }}>{L.kinds[a.kind]}</Box>
                     {a.who}{a.target ? ` → ${a.target}` : ''}
