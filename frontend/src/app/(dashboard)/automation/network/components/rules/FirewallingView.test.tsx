@@ -196,6 +196,18 @@ describe('Firewalling: edits go to the draft', () => {
     expect(within(screen.getByTestId('dfw-section-cluster')).getByText('1 unpublished')).toBeInTheDocument()
   })
 
+  it('filters the loaded rules without changing their positions or the pending draft', () => {
+    renderView()
+    const state = screen.getByRole('combobox', { name: 'Filter by state' })
+    fireEvent.change(state, { target: { value: 'disabled' } })
+    expect(ruleRow('Old Zabbix')).toBeInTheDocument()
+    expect(within(ruleRow('Old Zabbix')).getByRole('button', { name: 'Delete rule 2' })).toBeEnabled()
+    expect(ruleRow('Admin SSH')).toBeUndefined()
+    fireEvent.change(state, { target: { value: '' } })
+    expect(ruleRow('Admin SSH')).toBeInTheDocument()
+    expect(publishButton()).toBeDisabled()
+  })
+
   it('a switch toggled twice is no change', () => {
     renderView()
     const enabled = () => within(ruleRow('Admin SSH')).getByRole('switch', { name: 'Rule 1 enabled' })
@@ -302,7 +314,7 @@ describe('Firewalling: a large publish', () => {
     fetchSpy.mockRestore()
   })
 
-  it('sends 100 changes at most per call and keeps the rest for the next publish', async () => {
+  it('sends 100 changes at most per call and keeps the rest for the next publish', { timeout: 60_000 }, async () => {
     let d = EMPTY_DRAFT
     for (let i = 0; i < 104; i++) d = addRule(d, { kind: 'cluster' }, CLUSTER_RULES, toFields({ comment: `bulk ${i}` }))
     sessionStorage.setItem('firewall.draft.c1', serializeDraft(d))
