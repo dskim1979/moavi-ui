@@ -21,6 +21,7 @@ const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 
 
 const TEXT = {
   ko: {
+    failed: '통신 기록을 불러오지 못했습니다.', waiting: '변경 내역 확인 중…',
     members: '영역에 든 VM', membersSub: (z: number) => `영역 ${z}개 · 들어간 VM / 전체 VM`,
     blocked: '막힌 통신', kinds: (n: number) => `${n}종류`, blockedSub: '허용 흐름 밖이라 막혔거나(적용) 막힐(관찰) 통신',
     pending: '적용 대기', pendingSub: (n: number) => (n > 0 ? '적용해야 Proxmox 에 반영됨' : '변경 요청 없음'),
@@ -28,6 +29,7 @@ const TEXT = {
     ago: (m: number) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
   },
   en: {
+    failed: 'Could not load traffic records.', waiting: 'Checking changes…',
     members: 'VMs in zones', membersSub: (z: number) => `${z} zones · VMs in a zone / all VMs`,
     blocked: 'Blocked traffic', kinds: (n: number) => `${n} kinds`, blockedSub: 'outside the allowed flows: blocked (enforce) or to be (observe)',
     pending: 'Pending', pendingSub: (n: number) => (n > 0 ? 'reaches Proxmox once applied' : 'no change'),
@@ -60,19 +62,19 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
   // 한 줄 요약 표: 칸막이로 나눈 네 칸 (업무 화면처럼 카드 · 둥근 아이콘 없이), 막힌 통신만 빨간 숫자
   const line = dark ? 'divider' : '#D0D5DD'
   const card = (key: string, _icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
-    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'block', textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
+    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'block', textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:nth-of-type(3)': { borderLeft: { xs: 0, lg: 1 }, borderColor: line }, '&:nth-of-type(n+3)': { borderTop: { xs: 1, lg: 0 }, borderColor: line }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Typography>
       <Typography component='div' sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.35, color: tinted ? (dark ? 'error.light' : 'error.dark') : 'text.primary' }}>{value}</Typography>
-      <Typography sx={{ fontSize: 11.5, color: 'text.disabled' }} noWrap>{sub}</Typography>
+      <Typography sx={{ fontSize: 11.5, color: 'text.secondary', overflowWrap: 'anywhere' }}>{sub}</Typography>
     </ButtonBase>
   )
   const n = (v: number | null) => (v == null ? '…' : v.toLocaleString())
 
   return (
-    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' }}>
+    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' }}>
       {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, fontSize: 12 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
-      {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, L.blocked, blocked == null ? '…' : L.kinds(blocked), L.blockedSub, onOpenBlocked, (blocked ?? 0) > 0)}
-      {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, L.pending, n(pendingCount), L.pendingSub(pendingCount ?? 0), onOpenPending)}
+      {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, L.blocked, blocked == null ? (pending.error ? '—' : '…') : L.kinds(blocked), pending.error && blocked == null ? L.failed : L.blockedSub, onOpenBlocked, (blocked ?? 0) > 0)}
+      {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, L.pending, n(pendingCount), pendingCount == null ? L.waiting : L.pendingSub(pendingCount), onOpenPending)}
       {card('last', 'ri-calendar-check-fill', '#7C5CFC', L.last, minutes == null ? L.never : L.ago(minutes), L.lastSub, onOpenHistory)}
     </Box>
   )

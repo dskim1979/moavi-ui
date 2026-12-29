@@ -54,6 +54,17 @@ describe('MoaviPolicyCards', () => {
 })
 
 describe('MoaviObservationInbox', () => {
+  it('distinguishes an empty filter from an empty inbox', () => {
+    lists.data = [sug('b1', 'blocked', 'web', 'db', 42)]
+    renderWithProviders(<MoaviObservationInbox connectionId='c' policy={policy()} reloadPolicy={vi.fn()} />)
+    const filter = screen.getByTestId('moavi-inbox-filter-urgent')
+    fireEvent.click(filter)
+    expect(filter).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('No traffic matches this filter')
+    fireEvent.click(filter)
+    expect(screen.getByTestId('moavi-inbox-b1')).toBeInTheDocument()
+  })
+
   it('lists the urgent first and resolves with the existing actions', async () => {
     lists.data = [sug('b1', 'blocked', 'web', 'db', 18500), sug('w1', 'would_block', 'web', 'db', 1200), sug('u1', 'blocked', '', 'web', 15, '203.0.113.8')]
     renderWithProviders(<MoaviObservationInbox connectionId='c' policy={policy()} reloadPolicy={vi.fn()} />)
