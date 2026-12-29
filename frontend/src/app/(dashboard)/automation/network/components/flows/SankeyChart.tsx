@@ -202,20 +202,8 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     return groupBy === 'ip' ? name : endpointLabel(name, endpointIndex.get(name))
   }, [lens, groupBy, endpointIndex])
 
-  // Track container width (the container only mounts once data is loaded)
-  useEffect(() => {
-    if (!containerRef.current) return
-    const observer = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        setContainerWidth(Math.max(400, Math.floor(entry.contentRect.width)))
-      }
-    })
-    observer.observe(containerRef.current)
-    return () => observer.disconnect()
-  }, [loading])
-
-  // SVG dimensions: full width, height = fill remaining viewport
-  const svgWidth = containerWidth || 900
+  // SVG dimensions (responsive): full width, height = fill remaining viewport
+  const svgWidth = Math.max(400, containerWidth)
   // Viewport height - page header(64) - tabs(48) - card header(40) - paddings(48), read again on every render
   // (a width change, an orientation change, a hover)
   const svgHeight = Math.max(350, typeof window === 'undefined' ? 500 : window.innerHeight - 200)
@@ -473,6 +461,19 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     return (link.source as any).index === nodeIdx || (link.target as any).index === nodeIdx
   }
 
+  const hasLayout = !!layout
+  // Track container width (the container only mounts once data is loaded)
+  useEffect(() => {
+    if (!containerRef.current) return
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        setContainerWidth(Math.max(400, Math.floor(entry.contentRect.width)))
+      }
+    })
+    observer.observe(containerRef.current)
+    return () => observer.disconnect()
+  }, [hasLayout])
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
@@ -481,10 +482,10 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     )
   }
 
-  if (pairs.length === 0 || (!layout && !q)) {
+  if (pairs.length === 0 && !anomalyOnly && !q) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
-        <Box sx={{ textAlign: 'center', opacity: 0.5 }}>
+        <Box role="status" sx={{ textAlign: 'center', color: 'text.secondary' }}>
           <i className="ri-flow-chart" style={{ fontSize: 48 }} />
           <Typography variant="body2" sx={{ mt: 1 }}>{t('networkFlows.waitingForData')}</Typography>
         </Box>
@@ -533,11 +534,12 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
               {/* MOAVI: 이상만 보기 · 보여 줄 수 */}
-              {!!anomalyKeys?.size && (
+              {(anomalyOnly || !!anomalyKeys?.size) && (
                 <Chip
                   size="small"
                   clickable
                   data-testid="sankey-anomaly-only"
+                  aria-pressed={anomalyOnly}
                   onClick={() => setAnomalyOnly(v => !v)}
                   icon={<i className="ri-radar-line" style={{ fontSize: 14, color: moaviText(anomalyOnly ? '#fff' : ANOMALY_RED) }} />}
                   label={`${anomalyOnly ? '✓ ' : ''}${anomalyLabel}`}
@@ -568,7 +570,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                     startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 14, opacity: 0.5 }} /></InputAdornment>,
                     endAdornment: search ? (
                       <InputAdornment position="end">
-                        <IconButton size="small" aria-label="clear" onClick={() => setSearch('')}>
+                        <IconButton size="small" aria-label={ko ? '검색어 지우기' : 'Clear search'} onClick={() => setSearch('')}>
                           <i className="ri-close-line" style={{ fontSize: 14 }} />
                         </IconButton>
                       </InputAdornment>
@@ -597,9 +599,15 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
           {!layout && (
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-              <Box sx={{ textAlign: 'center', opacity: 0.5 }}>
+              <Box role="status" sx={{ textAlign: 'center', color: 'text.secondary', overflowWrap: 'anywhere' }}>
                 <i className="ri-search-line" style={{ fontSize: 40 }} />
-                <Typography variant="body2" sx={{ mt: 1 }}>{t('networkFlows.searchNoMatch', { query })}</Typography>
+                <Typography variant="body2" sx={{ mt: 1 }}>
+                  {!pairs.length ? t('networkFlows.waitingForData')
+                    : sankeyData?.links.length ? (ko ? '흐름 지도를 그리지 못했습니다.' : 'Could not draw the flow map.')
+                      : q ? t('networkFlows.searchNoMatch', { query })
+                        : anomalyOnly ? (ko ? '현재 표시할 이상 경로가 없습니다. 이상만 보기를 해제하면 전체 흐름을 볼 수 있습니다.' : 'No anomalous paths to display. Turn off Anomalies only to see all flows.')
+                          : t('networkFlows.noSearchMatch')}
+                </Typography>
               </Box>
             </Box>
           )}
@@ -617,9 +625,9 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             return (
               <Box data-testid="sankey-summary" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.3fr 1fr auto' }, gap: 2, alignItems: 'center', mb: 1.5, px: 1.5, py: 1, borderRadius: 2.5, bgcolor: 'action.hover' }}>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ko ? '가장 큰 길' : 'Busiest path'}</Typography>
+                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ko ? '통신량이 가장 많은 경로' : 'Busiest path'}</Typography>
                   {top && (
-                    <Typography noWrap sx={{ fontSize: 13, fontWeight: 700 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 700, overflowWrap: 'anywhere' }}>
                       {(top.source as any).label} → {(top.target as any).name} → {(layout.links as any[])[(layout.links as any[]).indexOf(top) + 1] ? ((layout.links as any[])[(layout.links as any[]).indexOf(top) + 1].target as any).label : ''}
                       <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary', ml: 1 }}>{formatBytes(top.value)} · {Math.round((top.value / total) * 100)}%</Box>
                     </Typography>
@@ -630,7 +638,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                   <Box sx={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', my: 0.5 }}>
                     {svcs.map(([name, v], i) => <Box key={name} sx={{ width: `${(v / total) * 100}%`, bgcolor: SVC_COLORS[i] }} />)}
                   </Box>
-                  <Typography noWrap sx={{ fontSize: 11, color: 'text.secondary' }}>{svcs.map(([name, v]) => `${name} ${Math.round((v / total) * 100)}%`).join(' · ')}</Typography>
+                  <Typography sx={{ fontSize: 11, color: 'text.secondary', overflowWrap: 'anywhere' }}>{svcs.map(([name, v]) => `${name} ${Math.round((v / total) * 100)}%`).join(' · ')}</Typography>
                 </Box>
                 <Box sx={{ px: 1.25, py: 0.5, borderRadius: 2, bgcolor: odd ? `${ANOMALY_RED}1F` : 'transparent', color: moaviText(odd ? ANOMALY_RED : 'text.secondary'), fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
                   {ko ? `이상 경로 ${odd}` : `${odd} anomalous`}
@@ -640,11 +648,11 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
           })()}
 
           {layout && (
-          <Box ref={containerRef} sx={{ width: '100%', minWidth: 0, overflow: 'hidden', minHeight: 100 }}>
+          <Box ref={containerRef} sx={{ width: '100%', minWidth: 0, overflowX: 'auto', minHeight: 100 }}>
             <svg
               width={svgWidth}
               height={svgHeight}
-              style={{ display: 'block', maxWidth: '100%' }}
+              style={{ display: 'block' }}
             >
               {/* Column headers */}
               {categories.map((cat, i) => (
@@ -785,7 +793,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
         {detail?.type === 'node' && (
           <>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flexWrap: 'wrap', overflowWrap: 'anywhere' }}>
                 <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: categoryColors[detail.category] }} />
                 <Typography variant="h6" fontFamily="JetBrains Mono, monospace" fontSize={16}>
                   {detail.label}
@@ -804,7 +812,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                   }}
                 />
               </Box>
-              <IconButton size="small" onClick={() => setDetail(null)}>
+              <IconButton size="small" aria-label={t('common.close')} onClick={() => setDetail(null)}>
                 <i className="ri-close-line" />
               </IconButton>
             </DialogTitle>
@@ -907,14 +915,14 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                 <i className="ri-route-line" style={{ fontSize: 20 }} />
                 <Typography variant="h6" fontSize={16}>{t('networkFlows.flowDetails')}</Typography>
               </Box>
-              <IconButton size="small" onClick={() => setDetail(null)}>
+              <IconButton size="small" aria-label={t('common.close')} onClick={() => setDetail(null)}>
                 <i className="ri-close-line" />
               </IconButton>
             </DialogTitle>
             <DialogContent>
               {/* Full flow path: Source IP → Service → Destination IP */}
               <Box sx={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, p: 2, mb: 2,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, p: 2, mb: 2, flexWrap: 'wrap', overflowWrap: 'anywhere',
                 borderRadius: 1.5, bgcolor: theme.palette.action.hover,
               }}>
                 <Box sx={{ textAlign: 'center' }}>

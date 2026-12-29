@@ -322,6 +322,29 @@ patch(FE / "src/app/(dashboard)/automation/network/components/microseg/DriftsPan
     ("queryByText('No drift: Proxmox matches the policy.')", 'queryByText(/^No drift: the cluster firewall is on[.]/)'),
 ]])
 
+# 네트워크 보안 — VM 흐름 지도에서 빈 결과에도 필터를 유지하고 긴 경로를 줄바꿈
+patch(FE / "src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [(re.escape(old), new, new) for old, new in [
+    ('if (pairs.length === 0 || (!layout && !q))', 'if (pairs.length === 0 && !anomalyOnly && !q)'),
+    ('!!anomalyKeys?.size && (', '(anomalyOnly || !!anomalyKeys?.size) && ('),
+    ('data-testid="sankey-anomaly-only"', 'data-testid="sankey-anomaly-only"\n                  aria-pressed={anomalyOnly}'),
+    ('aria-label="clear"', "aria-label={ko ? '검색어 지우기' : 'Clear search'}"),
+    ('<Box sx={{ textAlign: \'center\', opacity: 0.5 }}>\n          <i className="ri-flow-chart" ', '<Box role="status" sx={{ textAlign: \'center\', color: \'text.secondary\' }}>\n          <i className="ri-flow-chart" '),
+    ('<Box sx={{ textAlign: \'center\', opacity: 0.5 }}>\n                <i className="ri-search-line" ', '<Box role="status" sx={{ textAlign: \'center\', color: \'text.secondary\', overflowWrap: \'anywhere\' }}>\n                <i className="ri-search-line" '),
+    ('<Typography variant="body2" sx={{ mt: 1 }}>{t(\'networkFlows.searchNoMatch\', { query })}</Typography>', '<Typography variant="body2" sx={{ mt: 1 }}>\n                  {!pairs.length ? t(\'networkFlows.waitingForData\')\n                    : sankeyData?.links.length ? (ko ? \'흐름 지도를 그리지 못했습니다.\' : \'Could not draw the flow map.\')\n                      : q ? t(\'networkFlows.searchNoMatch\', { query })\n                        : anomalyOnly ? (ko ? \'현재 표시할 이상 경로가 없습니다. 이상만 보기를 해제하면 전체 흐름을 볼 수 있습니다.\' : \'No anomalous paths to display. Turn off Anomalies only to see all flows.\')\n                          : t(\'networkFlows.noSearchMatch\')}\n                </Typography>'),
+    ("ko ? '가장 큰 길'", "ko ? '통신량이 가장 많은 경로'"),
+    ('<Typography noWrap sx={{ fontSize: 13, fontWeight: 700 }}>', "<Typography sx={{ fontSize: 13, fontWeight: 700, overflowWrap: 'anywhere' }}>"),
+    ("<Typography noWrap sx={{ fontSize: 11, color: 'text.secondary' }}>{svcs", "<Typography sx={{ fontSize: 11, color: 'text.secondary', overflowWrap: 'anywhere' }}>{svcs"),
+    ("<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>\n                <Box sx={{ width: 10", "<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flexWrap: 'wrap', overflowWrap: 'anywhere' }}>\n                <Box sx={{ width: 10"),
+    ("justifyContent: 'center', gap: 1.5, p: 2, mb: 2,", "justifyContent: 'center', gap: 1.5, p: 2, mb: 2, flexWrap: 'wrap', overflowWrap: 'anywhere',"),
+    ("ref={containerRef} sx={{ width: '100%', minWidth: 0, overflow: 'hidden'", "ref={containerRef} sx={{ width: '100%', minWidth: 0, overflowX: 'auto'"),
+    ("style={{ display: 'block', maxWidth: '100%' }}", "style={{ display: 'block' }}"),
+    ('const svgWidth = containerWidth || 900', 'const svgWidth = Math.max(400, containerWidth)'),
+    ('                />\n              </Box>\n              <IconButton size="small" onClick={() => setDetail(null)}>', '                />\n              </Box>\n              <IconButton size="small" aria-label={t(\'common.close\')} onClick={() => setDetail(null)}>'),
+    ('                <Typography variant="h6" fontSize={16}>{t(\'networkFlows.flowDetails\')}</Typography>\n              </Box>\n              <IconButton size="small" onClick={() => setDetail(null)}>', '                <Typography variant="h6" fontSize={16}>{t(\'networkFlows.flowDetails\')}</Typography>\n              </Box>\n              <IconButton size="small" aria-label={t(\'common.close\')} onClick={() => setDetail(null)}>'),
+    ('  // Track container width (the container only mounts once data is loaded)\n  useEffect(() => {\n    if (!containerRef.current) return\n    const observer = new ResizeObserver(entries => {\n      for (const entry of entries) {\n        setContainerWidth(Math.max(400, Math.floor(entry.contentRect.width)))\n      }\n    })\n    observer.observe(containerRef.current)\n    return () => observer.disconnect()\n  }, [loading])\n\n  // SVG dimensions', '  // SVG dimensions (responsive)'),
+    ('  if (loading) {', '  const hasLayout = !!layout\n  // Track container width (the container only mounts once data is loaded)\n  useEffect(() => {\n    if (!containerRef.current) return\n    const observer = new ResizeObserver(entries => {\n      for (const entry of entries) {\n        setContainerWidth(Math.max(400, Math.floor(entry.contentRect.width)))\n      }\n    })\n    observer.observe(containerRef.current)\n    return () => observer.disconnect()\n  }, [hasLayout])\n\n  if (loading) {'),
+]])
+
 # 네트워크 보안 — 그래프와 범례가 겹치지 않게 하고 선택한 단위에 맞는 영역 이름을 표시
 patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
     ('  const n = Math.max(2, Math.min(slots, count - 1))', '  // 반올림해도 끝의 두 눈금이 최소 간격보다 가까워지지 않게 합니다.\n  const stride = Math.ceil((count - 1) / Math.max(1, slots))\n  const n = Math.floor((count - 1) / stride)'),
