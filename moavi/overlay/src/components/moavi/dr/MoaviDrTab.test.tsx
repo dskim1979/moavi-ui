@@ -359,7 +359,7 @@ describe('MoaviDrTab', () => {
     vi.mocked(fetch).mockImplementation(async (u: any, init?: any) => {
       if (String(u).includes('preflight=')) return new Response(JSON.stringify({ data: { bridges: ['vmbr0', 'vmbr9'], members: [{
         jobId: 'r1', found: true, name: 'erp-db', engine: 'vmware', hasCopy: true, failedOver: false, lastError: null, cbt: true,
-        networks: ['PG-DB'], storages: [{ id: 'local-zfs', type: 'zfspool', availBytes: 500 * 1024 ** 3, points: true }], diskBytes: 40 * 1024 ** 3, pointsSupported: true,
+        networks: ['PG-DB'], storages: [{ id: 'local-zfs', type: 'zfspool', availBytes: 0, points: true }], diskBytes: 40 * 1024 ** 3, pointsSupported: true,
         guestIps: [{ index: 0, mac: '00:50:56:00:00:01', address: '10.10.30.11', prefix: 24, gateway: '10.10.30.1', dns: ['10.10.30.2'] }],
       }] } }), { status: 200 })
       return base(u, init)
@@ -389,6 +389,7 @@ describe('MoaviDrTab', () => {
     // ⑥ 사전 점검
     fireEvent.click(screen.getByTestId('dr-wz-step-5'))
     expect(await screen.findByText(/복구 지점을 남길 수 있는 저장소|Storage can keep recovery points/)).toBeInTheDocument()
+    expect(screen.getByText(/여유 공간이 적습니다|Low free space/)).toHaveTextContent('0.0 GiB')
     // ⑦ 요약 → 저장
     fireEvent.click(screen.getByTestId('dr-wz-step-6'))
     fireEvent.click(await screen.findByTestId('dr-wz-save'))
@@ -506,6 +507,8 @@ describe('MoaviDrTab', () => {
     await screen.findByRole('dialog')
     expect(screen.getByTestId('dr-failover-vm-r1')).not.toBeChecked()
     expect(screen.getByTestId('dr-failover-vm-r2')).toBeChecked()
+    expect(screen.getByTestId('dr-recovery-selection')).toHaveTextContent('erp-web')
+    expect(screen.getByTestId('dr-recovery-selection')).not.toHaveTextContent('erp-db')
     const network = screen.getByLabelText(/네트워크 연결을 끊고 시작|Start with the network disconnected/)
     expect(network).toBeChecked()
     fireEvent.click(network)

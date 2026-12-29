@@ -701,8 +701,8 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
     if (p.lastError) items.push({ sev: 'error', text: W.cErr(p.lastError) })
     if (p.failedOver) items.push({ sev: 'warn', text: W.cFailed })
     if (p.cbt === false) items.push({ sev: 'warn', text: W.cCbt })
-    const free = Math.min(...(p.storages ?? []).map(x => x.availBytes || Infinity))
-    if (Number.isFinite(free) && p.diskBytes && free < p.diskBytes * 0.2) items.push({ sev: 'warn', text: W.cSpace(gib(free)) })
+    const free = Math.min(...(p.storages ?? []).map(x => x.availBytes ?? Infinity))
+    if (free === 0 || (Number.isFinite(free) && p.diskBytes && free < p.diskBytes * 0.2)) items.push({ sev: 'warn', text: W.cSpace(gib(free)) })
     else if (p.storages?.length) items.push({ sev: 'ok', text: W.cSpaceOk(p.storages.map(x => `${x.id}(${x.type})`).join(', ')) })
     if (policy.points?.keep && policy.points.keep > 1) items.push(p.pointsSupported ? { sev: 'ok', text: W.cPoints } : { sev: 'warn', text: W.cNoPoints })
     const unmapped = (p.networks ?? []).filter(n => !failMap[n]?.bridge)
@@ -716,7 +716,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const pts = policy.points ?? null
   const rate = policy.copyRateLimit ?? null
   const steps = W.steps
-  const checkStatus = pfError ? (locale === 'en' ? 'Check unavailable' : '점검 결과 없음')
+  const checkStatus = !members.length ? (locale === 'en' ? 'No VMs to check' : '점검할 VM 없음') : pfError ? (locale === 'en' ? 'Check unavailable' : '점검 결과 없음')
     : pfLoading ? (locale === 'en' ? 'Checking…' : '점검 중…') : errors ? W.pfErrors(errors) : warns ? W.pfWarns(warns) : W.pfOk
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
@@ -902,7 +902,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             <Typography variant='caption' color='text.secondary'>{L.gPolicyLead}</Typography>
           </Box>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-            <TextField select size='small' label={L.pSched} value={schedMode} onChange={e => setSchedMode(e.target.value)} sx={{ minWidth: 280 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-sched' } }}>
+            <TextField select size='small' label={L.pSched} value={schedMode} onChange={e => setSchedMode(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-sched' } }}>
               <MenuItem value='none'>{L.pSchedNone}</MenuItem>
               <MenuItem value='daily'>{L.pDaily}</MenuItem>
               <MenuItem value='every'>{L.pEvery}</MenuItem>
@@ -920,7 +920,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             </TextField>
           </Box>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 280 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
               <MenuItem value=''>{L.pCopySame}</MenuItem>
               {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
               {(opt?.data?.storages ?? []).map(x => <MenuItem key={x.id} value={x.id}>{x.id} · {x.type}</MenuItem>)}
@@ -984,7 +984,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
         {step === 5 && (
           <>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <Chip size='small' color={pfError ? 'error' : pfLoading ? 'default' : errors ? 'error' : warns ? 'warning' : 'success'} label={checkStatus} />
+              <Chip size='small' color={!members.length ? 'default' : pfError ? 'error' : pfLoading ? 'default' : errors ? 'error' : warns ? 'warning' : 'success'} label={checkStatus} />
               <Box sx={{ flex: 1 }} />
               <Button size='small' startIcon={<i className='ri-refresh-line' />} onClick={() => void pfReload()}>{W.recheck}</Button>
             </Box>
@@ -1008,7 +1008,7 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
               <TableRow><TableCell>{W.steps[0]}</TableCell><TableCell>{members.map((m, i) => `${i + 1}. ${nameOf(m.jobId)}${i < members.length - 1 && m.delaySec ? ` (+${m.delaySec}s)` : ''}`).join('  ')}</TableCell></TableRow>
               <TableRow><TableCell>{W.steps[2]}</TableCell><TableCell>{portgroups.length ? portgroups.map(pg => `${pg} → ${failMap[pg]?.bridge ? `${failMap[pg].bridge}${failMap[pg].vlan ? `.${failMap[pg].vlan}` : ''}` : W.nDefault} / ${W.test} ${testMap[pg]?.mode === 'bridge' ? testMap[pg].bridge : L.mNone}`).join(' · ') : '—'}</TableCell></TableRow>
               <TableRow><TableCell>{W.steps[3]}</TableCell><TableCell>{W.idCount(members.filter(m => m.identity).length, members.length)}{ipRules.filter(r => r.from && r.to).length ? ` · ${ipRules.filter(r => r.from && r.to).map(r => `${r.from}* → ${r.to}*`).join(', ')}` : ''}</TableCell></TableRow>
-              <TableRow><TableCell>{L.pSched}</TableCell><TableCell>{!sched ? L.pSchedNone : sched.kind === 'daily' ? `${L.pDaily} ${sched.times?.[0]}` : sched.kind === 'every' ? `${sched.hours}${locale === 'en' ? ' ' : ''}${L.pHours}` : group?.policyText?.replicaSchedule ?? ''}</TableCell></TableRow>
+              <TableRow><TableCell>{L.pSched}</TableCell><TableCell>{!sched ? L.pSchedNone : sched.kind === 'daily' ? `${L.pDaily} ${sched.times?.join(', ')}` : sched.kind === 'every' ? `${sched.hours}${locale === 'en' ? ' ' : ''}${L.pHours}` : group?.policyText?.replicaSchedule ?? ''}</TableCell></TableRow>
               <TableRow><TableCell>{L.pRpo}</TableCell><TableCell>{policy.rpoTargetMin ? L.pRpoMin(policy.rpoTargetMin) : L.pRpoAuto}{policy.rpoMail !== false ? ` · ${W.rpoMail}` : ''}</TableCell></TableRow>
               <TableRow><TableCell>{W.pointsKeep}</TableCell><TableCell>{pts ? `${W.pointsN(pts.keep)}${pts.dailyDays ? ` + ${W.days(pts.dailyDays)}` : ''}` : W.pointsLast}</TableCell></TableRow>
               <TableRow><TableCell>{W.quiesce}</TableCell><TableCell>{policy.quiesce ? W.yes : W.no}</TableCell></TableRow>
@@ -1054,6 +1054,8 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
   useEffect(() => { setBusy(false); setDown(true); setConfirm(''); setAt(''); setUseId(!!group?.members.some(m => m.identity)); setSel(new Set(onlyJob ? [onlyJob] : (group?.members.filter(usable).map(m => m.jobId) ?? []))) }, [group, onlyJob])
   if (!group) return null
   const all = group.members.filter(usable).length
+  const selected = group.members.filter(m => sel.has(m.jobId))
+  const identityCount = selected.filter(m => m.identity).length
   const toggle = (id: string) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   return (
     <Dialog open onClose={onClose} maxWidth='sm' fullWidth>
@@ -1066,7 +1068,7 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
             {group.members.map((m, i) => (
               <FormControlLabel key={m.jobId} sx={{ m: 0 }} disabled={!usable(m)}
                 control={<Checkbox size='small' checked={sel.has(m.jobId)} onChange={() => toggle(m.jobId)} inputProps={{ 'data-testid': `dr-failover-vm-${m.jobId}` } as any} />}
-                label={<Typography variant='body2'>{i + 1}. {m.replica?.name ?? m.jobId}{i < group.members.length - 1 && m.delaySec ? ` → ${m.delaySec}s` : ''}{m.replica?.failover ? (ko ? ' · 이미 켬' : ' · already failed over') : !m.replica?.hasCopy ? (ko ? ' · 복제본 없음' : ' · no copy yet') : ''}</Typography>} />
+                label={<Typography variant='body2'>{i + 1}. {m.replica?.name ?? m.jobId}{i < group.members.length - 1 && m.delaySec ? ` → ${m.delaySec}s` : ''}{m.replica?.failover ? (ko ? ' · 이미 장애 전환됨' : ' · already failed over') : !m.replica?.hasCopy ? (ko ? ' · 복제본 없음' : ' · no copy yet') : ''}</Typography>} />
             ))}
           </Box>
         </Box>
@@ -1074,7 +1076,10 @@ function FailoverDialog({ group, onlyJob, onClose, onDone, L }: { group: Group |
         {at && <Alert severity='error'>{ko ? 'VM별로 선택한 시각과 같거나 그보다 앞선 마지막 지점으로 복구합니다. 이후의 복구 지점은 삭제됩니다.' : 'Each VM is rolled back to its latest point at or before this time, then started. Newer points are removed.'}</Alert>}
         <FormControlLabel control={<Checkbox checked={down} onChange={e => setDown(e.target.checked)} />} label={L.fNetDown} />
         {!down && <Alert severity='warning'>{ko ? '네트워크에 연결된 상태로 시작합니다. VMware 원본과 IP가 충돌하지 않는지 확인하세요.' : 'VMs will start connected to the network. Check for IP conflicts with the VMware originals.'}</Alert>}
-        {group.members.some(m => m.identity) && <FormControlLabel control={<Checkbox checked={useId} onChange={e => setUseId(e.target.checked)} />} label={ko ? `정해 둔 복구 사이트 IP · 호스트 이름으로 켜기 (${group.members.filter(m => m.identity).length}대)` : `Start with the recovery site IP and host name set (${group.members.filter(m => m.identity).length} VMs)`} />}
+        {group.members.some(m => m.identity) && <FormControlLabel control={<Checkbox checked={useId} onChange={e => setUseId(e.target.checked)} />} label={ko ? `정해 둔 복구 사이트 IP · 호스트 이름으로 켜기 (${identityCount}대)` : `Start with the recovery site IP and host name set (${identityCount} VMs)`} />}
+        <Typography variant='body2' aria-live='polite' data-testid='dr-recovery-selection'>
+          {ko ? `복구 대상 ${selected.length}대` : `VMs to recover (${selected.length})`} · {selected.map(m => m.replica?.name ?? m.jobId).join(', ') || '—'}
+        </Typography>
         <TextField size='small' label={L.fConfirm(group.name)} helperText={group.name} FormHelperTextProps={{ sx: { overflowWrap: 'anywhere' } }} value={confirm} onChange={e => setConfirm(e.target.value)} />
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
@@ -1884,9 +1889,9 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
                           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                             {g.members.map(m => (
                               <Box key={m.jobId} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography variant='body2' sx={{ flex: 1 }}>{m.replica?.name ?? L.goneVm}{m.replica?.failover ? (ko ? ' · 켬' : ' · failed over') : ''}</Typography>
+                                <Typography variant='body2' sx={{ flex: 1 }}>{m.replica?.name ?? L.goneVm}{m.replica?.failover ? (ko ? ' · 장애 전환됨' : ' · failed over') : ''}</Typography>
                                 <Button size='small' color='error' sx={{ minWidth: 0, py: 0 }} disabled={disabled || !m.replica?.hasCopy || !!m.replica?.failover}
-                                  onClick={() => { setFailoverOnly(m.jobId); setFailoverGroup(g) }} data-testid={`dr-recover-vm-${m.jobId}`}>{ko ? '이 VM 만' : 'This VM'}</Button>
+                                  onClick={() => { setFailoverOnly(m.jobId); setFailoverGroup(g) }} data-testid={`dr-recover-vm-${m.jobId}`}>{ko ? '이 VM만' : 'This VM'}</Button>
                               </Box>
                             ))}
                           </Box>
