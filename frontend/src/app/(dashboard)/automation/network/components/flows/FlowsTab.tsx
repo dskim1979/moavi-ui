@@ -1,5 +1,7 @@
 'use client'
 
+import { NetMetrics, NetPanel, NetSearch, NetSelect, netDialog, netHead, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'
@@ -207,6 +209,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const [configResult, setConfigResult] = useState<{
     configured: number; total: number; failures: Array<{ node: string; error?: string }>
   } | null>(null)
+  const tr = useNetText()
+  const [agentQuery, setAgentQuery] = useState('')
+  const [agentState, setAgentState] = useState('')
+  const [targetNode, setTargetNode] = useState('')
   const [agentsLoading, setAgentsLoading] = useState(true)
   const [agentsExpanded, setAgentsExpanded] = useState(false) // MOAVI: 기본은 접음 — 머리줄의 수신 상태만
   const [configuringNodes, setConfiguringNodes] = useState(false)
@@ -523,6 +529,18 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   // route to the collector: samples then arrived under an address the table
   // never showed, and the node looked configured but silent. Active ones only:
   // the collector keeps an agent forever, also after the node was reconfigured.
+  const agentChip = (agent: typeof nodeAgents[number]) => telemetryChip(agent, telemetryOf(health, agent), collectorEnabled)
+  const agentStates = new Map(nodeAgents.map(agent => {
+    const chip = agentChip(agent)
+    return [chip.kind, t('networkFlows.' + chip.labelKey)] as const
+  }))
+  const agentKey = (agent: typeof nodeAgents[number]) => JSON.stringify([agent.connectionId, agent.node])
+  const configurable = nodeAgents.filter(agent => agent.hasOvs)
+  const selectedNode = configurable.find(agent => agentKey(agent) === targetNode)
+  const visibleAgents = nodeAgents.filter(a => (!agentState || agentChip(a).kind === agentState)
+    && [a.node, a.ip, a.connectionName].join(' ').toLowerCase().includes(agentQuery.trim().toLowerCase()))
+  const samples = status?.agents?.filter(a => a.active).reduce((sum,a) => sum + a.sample_count, 0)
+  const rates = new Set(nodeAgents.filter(a => a.sflowConfigured && a.sflowSampling > 0).map(a => a.sflowSampling))
   const unmatchedAgents = (status?.agents || []).filter(a => a.active && !nodeAgents.some(n => n.ip === a.agent_ip))
 
   return (
@@ -630,14 +648,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             </Card>
           )}
           {!agentsLoading && nodeAgents.length > 0 && (
-            <Card variant="outlined" sx={{ ...panelSx('#1D9E75'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
+            <Card variant="outlined" sx={{ ...panelSx('#1D9E75'), borderRadius: '3px', '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                 <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 46, cursor: 'pointer', userSelect: 'none', bgcolor: 'var(--moavi-panel-head)', '&:hover': { bgcolor: 'action.hover' } }}
+                  sx={{ ...netHead, justifyContent: 'space-between', cursor: 'pointer' }}
                   onClick={() => setAgentsExpanded(prev => !prev)}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <i className="ri-radar-line" style={{ fontSize: 18, color: '#1D9E75' }} />
+                  <Box component="button" type="button" aria-expanded={agentsExpanded} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, color: 'inherit', bgcolor: 'transparent', cursor: 'pointer', border: 0 }}>
+                    <i className="ri-radar-line"  style={{ fontSize: 18, color: '#1D9E75' }} />
                     <Typography sx={panelTitleSx}>
                       {t('networkFlows.sflowAgents')}
                     </Typography>
@@ -664,7 +682,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     })}
                     <i className={agentsExpanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} style={{ fontSize: 18, opacity: 0.5 }} />
                   </Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                     {collectorEnabled && nodeAgents.some(n => n.hasOvs && n.sflowConfigured) && (
                       <MuiTooltip title={t('networkFlows.verifyReceptionHelp')}>
                         <Button
@@ -745,6 +763,20 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   </Alert>
                 )}
                 <Collapse in={agentsExpanded}>
+                  <Box sx={{ p: 1.5 }}>
+                  <NetMetrics items={[
+                    { label: tr('전체 노드', 'Total nodes'), value: nodeAgents.length, icon: 'server-line' },
+                    { label: tr('수신 중', 'Receiving now'), value: health?.agents ? nodeAgents.filter(a => agentChip(a).kind === 'receiving').length : '—', total: nodeAgents.length, color: 'success.main' },
+                    { label: tr('수신 대기', 'Awaiting data'), value: health?.agents ? nodeAgents.filter(a => agentChip(a).kind === 'awaiting').length : '—', total: nodeAgents.length, color: 'warning.main', icon: 'time-line' },
+                    { label: tr('수신 표본', 'Collected samples'), value: samples ?? '—', icon: 'pulse-line' },
+                    { label: tr('표본 비율', 'Sampling ratio'), value: rates.size === 1 ? '1 : ' + [...rates][0].toLocaleString() : rates.size ? tr('노드별 상이', 'Varies by node') : '—' },
+                    { label: tr('미연결 에이전트', 'Unmatched agents'), value: status?.agents ? unmatchedAgents.length : '—', icon: 'link-unlink' },
+                  ]} />
+                  <Box sx={netSplit}>
+                  <NetPanel title={tr('노드 수신 상태', 'Node reception')} icon="server-line" action={<>
+                    <NetSearch label={tr('노드, 주소 검색', 'Search node or IP')} value={agentQuery} onChange={setAgentQuery} />
+                    <NetSelect label={tr('수신 상태','Reception state')} value={agentState} onChange={setAgentState} options={[[ '', tr('모든 상태', 'All states') ], ...agentStates.entries()]} />
+                  </>}>
                   <TableContainer sx={{ px: 1, pb: 1.5 }}>
                     <Table size="small" sx={flowTableSx}>
                       <TableHead>
@@ -762,8 +794,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {Array.from(new Set(nodeAgents.map(a => a.connectionName))).map((connName) => {
-                          const connAgents = nodeAgents.filter(a => a.connectionName === connName)
+                        {Array.from(new Set(visibleAgents.map(a => a.connectionName))).map((connName) => {
+                          const connAgents = visibleAgents.filter(a => a.connectionName === connName)
                           const multipleConnections = new Set(nodeAgents.map(a => a.connectionName)).size > 1
                           return [
                             multipleConnections && (
@@ -780,11 +812,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                               </TableRow>
                             ),
                             ...connAgents.map((agent) => (
-                              <TableRow key={agent.ip}>
+                              <TableRow key={agentKey(agent)} selected={agent === selectedNode} hover>
                                 <TableCell sx={{ py: 0.75, fontSize: '0.8rem' }}>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt="" style={{ width: 14, height: 14, opacity: 0.7 }} />
-                                    {agent.node}
+                                    <Button size="small" color="inherit" disabled={!agent.hasOvs} onClick={() => setTargetNode(agentKey(agent))}>{agent.node}</Button>
                                   </Box>
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace' }}>
@@ -891,6 +923,30 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       </TableBody>
                     </Table>
                   </TableContainer>
+                  {!visibleAgents.length && <Box sx={{ p: 2 }}>{t('networkFlows.noSearchMatch')}</Box>}
+                  </NetPanel>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>
+                    <NetPanel title={tr('수집기 설정','Collector settings')} icon="equalizer-line">
+                      <Box sx={{ p: 1.5, display: 'grid', gap: 1.5 }}>
+                        <NetSelect label={tr('구성 대상', 'Configuration target')} value={targetNode} onChange={setTargetNode}
+                          options={[[ '',tr('미구성 노드 전체','All unconfigured nodes') ], ...configurable.map((a): [string, string] => [agentKey(a), a.connectionName + ' · ' + a.node])]} />
+                        <TextField size="small" label={t('networkFlows.collectorTarget')} value={collectorTarget} onChange={e => setCollectorTarget(e.target.value)} />
+                        <NumericTextField size="small" type="number" label={t('networkFlows.sampling')} value={samplingRate} onChange={setSamplingRate} fallback={512} min={SFLOW_MIN_SAMPLING} />
+                        <Button variant="outlined" disabled={configuringNodes || (targetNode ? !selectedNode : !configurable.some(a => !a.sflowConfigured))}
+                          onClick={() => { handleOpenConfigDialog(); if (selectedNode) setConfigSingleNode(selectedNode) }}>{tr('구성 대상 확인', 'Review configuration')}</Button>
+                      </Box>
+                    </NetPanel>
+                    <NetPanel title={tr('수신 진단','Reception diagnostics')} icon="pulse-line">
+                      <Box sx={{ p: 1.5, fontSize: 13 }}>
+                        {tr('경보','Alerts')} · {health?.alerts_enabled == null ? '—' : health.alerts_enabled ? tr('켜짐','On') : tr('꺼짐','Off')}
+                        {health?.evaluated_at && <div>{tr('확인 시각', 'Checked')} · {new Date(health.evaluated_at).toLocaleString()}</div>}
+                        {nodeAgents.filter(a => ['missing','awaiting','identity_unknown'].includes(agentChip(a).kind)).map(a =>
+                          <Box key={agentKey(a)} sx={{ mt: 1 }}>{a.node} · {t('networkFlows.' + agentChip(a).labelKey)}</Box>)}
+                      </Box>
+                    </NetPanel>
+                  </Box>
+                  </Box>
+                  </Box>
                 </Collapse>
               </CardContent>
             </Card>
@@ -1424,7 +1480,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
       </Dialog>
 
       {/* Configure sFlow Dialog */}
-      <Dialog open={configDialogOpen} onClose={() => setConfigDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog sx={netDialog} open={configDialogOpen} onClose={() => setConfigDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <i className="ri-settings-3-line" style={{ fontSize: 20 }} />
           {t('networkFlows.configureSflowTitle')}
@@ -1448,7 +1504,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             fullWidth
             size="small"
             type="number"
-            label="Sampling Rate"
+            label={t('networkFlows.sampling')}
             value={samplingRate}
             onChange={setSamplingRate}
             fallback={512}
@@ -1504,7 +1560,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             startIcon={configuringNodes ? <CircularProgress size={16} color="inherit" /> : <i className="ri-play-circle-line" />}
             onClick={handleConfigureNodes}
           >
-            {t('networkFlows.configureAll')}
+            {configSingleNode ? t('networkFlows.configure') : t('networkFlows.configureAll')}
           </Button>
         </DialogActions>
       </Dialog>
