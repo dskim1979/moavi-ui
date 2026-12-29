@@ -129,7 +129,7 @@ const TXT = {
     netDown: '끊음', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: '유지',
     state: { creating: '만드는 중', ready: '준비됨', promoting: '운영 전환 중', promoted: '운영 VM', removing: '지우는 중', removed: '지워짐', failed: '실패' } as Record<string, string>,
     phase: { queued: '대기', create: 'VM 만들기', wait_replica: '복제 끝나길 기다림', clone: '사본 뜨기', convert: '게스트 변환', identity: 'IP·이름 넣기', attach: '디스크 연결', start: '켜기', running: '켜짐', stopped: '꺼짐', remove: '지우기', detach: '복제본에서 떼기', configure: '구성', qcow2: 'qcow2 로 옮기기' } as Record<string, string>,
-    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '[복제 작업 만들기] 에서 복제 정책을 정하고, VMware 의 VM 을 고른 뒤 보낼 노드를 정하세요.',
+    noReplicas: '아직 Proxmox 로 복제 중인 VM 이 없습니다', noReplicasHint: '복제 작업을 만들고 VMware VM과 보낼 노드를 선택한 뒤 보호 정책을 확인하세요.',
     needLicense: 'VMware → Proxmox DR(복제 · 테스트 VM · DR 훈련)은 Enterprise 기능입니다. 지금 있는 테스트 VM 은 지울 수 있습니다.',
     cancel: '취소', save: '저장', create: '만들기', run: '실행', close: '닫기', print: '인쇄 · PDF',
     // 테스트 VM 창
@@ -154,7 +154,7 @@ const TXT = {
     fNetDown: '네트워크 연결을 끊고 시작', fConfirm: (n: string) => `확인하려면 작업 이름 '${n}' 을 입력하세요`,
     pTitle: (n: string) => `운영으로 전환 — ${n}`, pLead: '현재 테스트 VM의 데이터를 유지한 채 복제본에서 분리하고 운영망에 연결합니다. 테스트 표시와 자동 삭제 설정이 해제됩니다. VMware 원본의 복제는 계속됩니다.',
     pWarn: '운영망에 연결하기 전에 원본 VM을 끄거나 서로 다른 IP를 사용하는지 확인하세요. 원본 MAC 주소는 원본 VM이 꺼져 있을 때만 복원하세요.',
-    pName: 'VM 이름', pBridge: '운영 브리지', pRestoreMac: '원본 VM 의 MAC 으로 되돌리기 (원본이 꺼져 있을 때만)', pQcow2: 'PVE 스냅샷이 되게 디스크를 qcow2 로 옮기기 (볼륨 체인 LVM · 디렉터리 등)', pOnboot: '노드 부팅 때 자동 시작',
+    pName: 'VM 이름', pBridge: '운영 브리지', pRestoreMac: '원본 VM 의 MAC 으로 되돌리기 (원본이 꺼져 있을 때만)', pQcow2: '스냅샷을 위해 디스크 형식 변환', pOnboot: '노드 부팅 때 자동 시작',
     pConfirm: (v: number | null) => `확인하려면 VM 번호 ${v ?? ''} 를 입력하세요`,
     rTitle: (n: string) => `DR 훈련 보고서 — ${n}`, rVm: 'VM', rTest: '훈련 VM', rBoot: '부팅', rAgent: '게스트 에이전트', rNote: '메모', yes: '응답', no: '없음', sec: (s: number) => `${s}초`,
     rSummary: (p: number, n: number) => `${n}대 중 ${p}대 통과`, started: '시작', finished: '끝', trigger: '방식',
@@ -195,7 +195,7 @@ const TXT = {
     netDown: 'down', isolated: (b: string, v?: number | null) => `${b}${v ? ` VLAN ${v}` : ''}`, never: 'kept',
     state: { creating: 'creating', ready: 'ready', promoting: 'promoting', promoted: 'production VM', removing: 'removing', removed: 'removed', failed: 'failed' } as Record<string, string>,
     phase: { queued: 'queued', create: 'creating VM', wait_replica: 'waiting for the replica sync', clone: 'copying', convert: 'converting guest', identity: 'setting IP/name', attach: 'attaching disks', start: 'starting', running: 'running', stopped: 'stopped', remove: 'removing', detach: 'detaching', configure: 'configuring', qcow2: 'moving to qcow2' } as Record<string, string>,
-    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "In [New replication job], set the replication policy, pick VMware VMs, then choose the target node.",
+    noReplicas: 'No VM is being replicated to Proxmox yet', noReplicasHint: "Create a replication job, choose VMware VMs and a target node, then review the protection policy.",
     needLicense: 'Site recovery for other hypervisors (replication, test VMs, DR drills) is an Enterprise feature. Existing test VMs can still be removed.',
     cancel: 'Cancel', save: 'Save', create: 'Create', run: 'Run', close: 'Close', print: 'Print / PDF',
     tTitle: (n: string) => `Create a test VM — ${n}`, tGroupTitle: (n: string) => `Create test VMs — ${n} (whole job)`,
@@ -217,7 +217,7 @@ const TXT = {
     fNetDown: 'Start with the network disconnected', fConfirm: (n: string) => `Type the job name '${n}' to confirm`,
     pTitle: (n: string) => `Promote to production — ${n}`, pLead: 'The test VM keeps its data, detaches from the replica and connects to production. The test tag and automatic deletion are removed. Replication from VMware continues.',
     pWarn: 'Before connecting to production, shut down the source VM or verify that the IP addresses differ. Restore the original MAC address only if the source VM is off.',
-    pName: 'VM name', pBridge: 'Production bridge', pRestoreMac: 'Restore the source MAC addresses (only when the source is off)', pQcow2: 'Move the disks to qcow2 for PVE snapshots (volume-chain LVM, directory…)', pOnboot: 'Start at node boot',
+    pName: 'VM name', pBridge: 'Production bridge', pRestoreMac: 'Restore the source MAC addresses (only when the source is off)', pQcow2: 'Convert disk format for snapshots', pOnboot: 'Start at node boot',
     pConfirm: (v: number | null) => `Type the VM id ${v ?? ''} to confirm`,
     rTitle: (n: string) => `DR drill report — ${n}`, rVm: 'VM', rTest: 'Drill VM', rBoot: 'Boot', rAgent: 'Guest agent', rNote: 'Note', yes: 'answered', no: 'none', sec: (s: number) => `${s} s`,
     rSummary: (p: number, n: number) => `${p} of ${n} passed`, started: 'Started', finished: 'Finished', trigger: 'Trigger',
@@ -276,7 +276,7 @@ const WZ = {
     rate: '복사 대역폭 상한', rpoMail: 'RPO 목표를 넘으면 메일',
     cMissing: '복제를 찾을 수 없습니다', cCopy: '복제본 있음', cNoCopy: '첫 복제가 아직 끝나지 않았습니다', cErr: (e: string) => `마지막 복제 오류: ${e}`, cFailed: '이미 장애 전환된 VM 입니다',
     cCbt: '변경 추적 기준점이 없어 다음 복제는 전체 복사가 됩니다', cSpace: (f: string) => `대상 저장소 여유 공간이 적습니다 (${f})`, cSpaceOk: (s: string) => `대상 저장소 ${s}`,
-    cPoints: '복구 지점을 남길 수 있는 저장소', cNoPoints: '이 저장소는 스냅샷을 못 써서 마지막 복제본만 남습니다 (ZFS · LVM-thin · Ceph RBD 필요)',
+    cPoints: '복구 지점을 남길 수 있는 저장소', cNoPoints: '이 저장소는 스냅샷을 못 써서 마지막 복제본만 남습니다',
     cUnmapped: (s: string) => `복제 시작 때 정한 브리지를 그대로 쓰는 포트그룹: ${s}`,
     pfOk: '모두 통과', pfWarns: (n: number) => `주의 ${n}건`, pfErrors: (n: number) => `오류 ${n}건`, recheck: '다시 점검',
     idCount: (n: number, t: number) => `${t}대 중 ${n}대 IP 정함`, back: '이전', create: '만들기',
@@ -305,8 +305,8 @@ const WZ = {
     quiesce: 'Application consistency', quiesceHint: 'Quiesces the guest file systems and databases for the replication snapshot. Falls back to a normal snapshot if it fails.',
     rate: 'Copy bandwidth cap', rpoMail: 'Mail when the RPO target is missed',
     cMissing: 'Replica not found', cCopy: 'Replica present', cNoCopy: 'The first copy has not finished', cErr: (e: string) => `Last sync error: ${e}`, cFailed: 'Already failed over',
-    cCbt: 'No change tracking baseline. the next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
-    cPoints: 'Storage can keep recovery points', cNoPoints: 'This storage has no snapshots: only the latest replica is kept (needs ZFS, LVM-thin or Ceph RBD)',
+    cCbt: 'No change tracking baseline. The next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
+    cPoints: 'Storage can keep recovery points', cNoPoints: 'This storage has no snapshots: only the latest replica is kept',
     cUnmapped: (s: string) => `Port groups on the bridge chosen at replication start: ${s}`,
     pfOk: 'All passed', pfWarns: (n: number) => `${n} warnings`, pfErrors: (n: number) => `${n} errors`, recheck: 'Check again',
     idCount: (n: number, t: number) => `IP set for ${n} of ${t}`, back: 'Back', create: 'Create',
@@ -2785,22 +2785,45 @@ function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onC
 }
 
 function LogDialog({ testId, onClose, L, ko }: { testId: string | null; onClose: () => void; L: L; ko: boolean }) {
-  const { data, error, isLoading } = useSWR<{ data: { vmName: string; log: { at: string; level: string; msg: string }[] } }>(testId ? `${API}?test=${testId}` : null, fetcher, { refreshInterval: 4000 })
+  const { data, error, isLoading } = useSWR<{ data: { vmName: string; log: { at: string; level: string; msg: string }[] } }>(
+    testId ? `${API}?test=${testId}` : null,
+    fetcher,
+    { refreshInterval: 4000 }
+  )
   if (!testId) return null
   return (
-    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.log} — {data?.data?.vmName ?? ''}</DialogTitle>
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>
+        {L.log} — {data?.data?.vmName ?? ''}
+      </DialogTitle>
       <DialogContent sx={{ overflowWrap: 'anywhere' }}>
-        {error ? <Alert severity='error'>{ko ? '테스트 VM 기록을 불러오지 못했습니다. 잠시 후 다시 확인하세요.' : 'Could not load test VM logs. Check again shortly.'}</Alert>
-          : isLoading ? <CircularProgress size={22} />
-          : !data?.data?.log?.length && <Typography variant='body2'>{ko ? '아직 테스트 VM 기록이 없습니다.' : 'No test VM logs yet.'}</Typography>}
+        {error ? (
+          <Alert severity='error'>
+            {ko ? '테스트 VM 기록을 불러오지 못했습니다. 잠시 후 다시 확인하세요.' : 'Could not load test VM logs. Check again shortly.'}
+          </Alert>
+        ) : isLoading ? (
+          <CircularProgress size={22} />
+        ) : (
+          !data?.data?.log?.length && <Typography variant='body2'>{ko ? '아직 테스트 VM 기록이 없습니다.' : 'No test VM logs yet.'}</Typography>
+        )}
         {(data?.data?.log ?? []).map((l, i) => (
-          <Typography key={i} variant='body2' sx={{ fontFamily: 'monospace', fontSize: 12, color: l.level === 'error' ? 'error.main' : l.level === 'warn' ? 'warning.main' : l.level === 'success' ? 'success.main' : undefined }}>
-            {fmtTime(l.at, ko)}  {l.msg}
+          <Typography
+            key={i}
+            variant='body2'
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: 12,
+              color:
+                l.level === 'error' ? 'error.main' : l.level === 'warn' ? 'warning.main' : l.level === 'success' ? 'success.main' : undefined
+            }}
+          >
+            {fmtTime(l.at, ko)} {l.msg}
           </Typography>
         ))}
       </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}><Button onClick={onClose}>{L.close}</Button></DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        <Button onClick={onClose}>{L.close}</Button>
+      </DialogActions>
     </Dialog>
   )
 }
@@ -4740,7 +4763,12 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
   const L: L = ko ? TXT.ko : (TXT.en as unknown as L)
   const toast = useToast()
   // 복사 중인 VM 이 있으면 5초마다 (진행률·속도), 아니면 15초
-  const { data, error, isLoading, mutate } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, { refreshInterval: d => (d?.data?.replicas?.some(r => r.transfer) ? 5000 : 15_000) })
+  const [autoRefresh, setAutoRefresh] = useState(true)
+  const [updatedAt, setUpdatedAt] = useState<Date>()
+  const { data, error, isLoading, mutate, isValidating } = useSWR<{ data: Data }>(`${API}?lang=${ko ? 'ko' : 'en'}`, fetcher, {
+    refreshInterval: current => autoRefresh ? (current?.data?.replicas?.some(r => r.transfer) ? 5000 : 15_000) : 0,
+    onSuccess: () => setUpdatedAt(new Date())
+  })
   const [testTarget, setTestTarget] = useState<{ replica?: Replica; group?: Group } | null>(null)
   const [groupEdit, setGroupEdit] = useState<{ open: boolean; group: Group | null; preset?: string[]; startStep?: number }>({ open: false, group: null })
   const [failoverGroup, setFailoverGroup] = useState<Group | null>(null)
@@ -4786,7 +4814,11 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
 
 
   if (isLoading) return <Box sx={{ p: 3 }}><CircularProgress size={24} /></Box>
-  if (error || !d) return <Alert severity='error'>{ko ? '사이트 복구 정보를 불러오지 못했습니다. 잠시 후 새로고침하세요.' : 'Could not load site recovery data. Refresh the page shortly.'} {error?.message}</Alert>
+  const refreshLabel = ko ? '지금 새로 고침' : 'Refresh now'
+  const refresh = <IconButton size='small' disabled={isValidating} title={refreshLabel} aria-label={refreshLabel} onClick={() => void mutate()}>
+    <i className='ri-refresh-line' />
+  </IconButton>
+  if (error || !d) return <Alert severity='error' action={refresh}>{ko ? '사이트 복구 정보를 불러오지 못했습니다. 잠시 후 새로고침하세요.' : 'Could not load site recovery data. Refresh the page shortly.'} {error?.message}</Alert>
   const act = async (body: Record<string, unknown>) => {
     try { await post(body); toast.success(L.done); void mutate() } catch (e: any) { toast.error(String(e?.message || e)) }
   }
@@ -4812,15 +4844,15 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
     return gid === '_ungrouped' ? ungrouped : []
   }
   const historyFor = (cardEntryNow: DrCardEntry) => {
-  const cardRuns = cardReplicas(cardEntryNow?.group.id).flatMap(r => (r.recent ?? []).map(x => ({ ...x, vm: r.name })))
-    .filter(x => Number.isFinite(Date.parse(x.at))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  const cardSnaps: DrCardSnap[] = cardRuns.map(x => ({
-    at: x.at, ok: x.ok,
-    text: `${x.vm} · ${x.kind === 'reprotect' ? (x.ok ? (ko ? 'VMware 기준으로 다시 보호' : 'Protected again from VMware') : (ko ? '다시 보호 실패' : 'Protect again failed')) : x.kind === 'failover' ? (x.ok ? (ko ? 'DR 에서 켬' : 'Failed over to DR') : (ko ? '장애 전환 실패' : 'Failover failed')) : x.ok ? (ko ? `${x.kind === 'full' ? '전체' : '증분'} 복제 완료` : `${x.kind === 'full' ? 'Full' : 'Incremental'} copy done`) : (ko ? '복제 실패' : 'Copy failed')}${x.ok && x.bytes ? ` · ${srBytes(x.bytes)}` : ''}`,
-  }))
-  // 대역폭: 실행마다의 평균 속도를 시간순으로 이음 (24시간 안)
-  const cardBw: DrCardBw[] = cardRuns.filter(x => x.ok && x.bps != null && Date.now() - Date.parse(x.at) < 86_400_000).map(x => ({ at: x.at, bps: Number(x.bps) || 0 }))
-  return { snapshots: cardSnaps, bandwidth: cardBw }
+    const cardRuns = cardReplicas(cardEntryNow?.group.id).flatMap(r => (r.recent ?? []).map(x => ({ ...x, vm: r.name })))
+      .filter(x => Number.isFinite(Date.parse(x.at))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    const cardSnaps: DrCardSnap[] = cardRuns.map(x => ({
+      at: x.at, ok: x.ok,
+      text: `${x.vm} · ${x.kind === 'reprotect' ? (x.ok ? (ko ? 'VMware 기준으로 다시 보호' : 'Protected again from VMware') : (ko ? '다시 보호 실패' : 'Protect again failed')) : x.kind === 'failover' ? (x.ok ? (ko ? 'DR 에서 켬' : 'Failed over to DR') : (ko ? '장애 전환 실패' : 'Failover failed')) : x.ok ? (ko ? `${x.kind === 'full' ? '전체' : '증분'} 복제 완료` : `${x.kind === 'full' ? 'Full' : 'Incremental'} copy done`) : (ko ? '복제 실패' : 'Copy failed')}${x.ok && x.bytes ? ` · ${srBytes(x.bytes)}` : ''}`,
+    }))
+    // 대역폭: 실행마다의 평균 속도를 시간순으로 이음 (24시간 안)
+    const cardBw: DrCardBw[] = cardRuns.filter(x => x.ok && x.bps != null && Date.now() - Date.parse(x.at) < 86_400_000).map(x => ({ at: x.at, bps: Number(x.bps) || 0 }))
+    return { snapshots: cardSnaps, bandwidth: cardBw }
   }
   const cardActions = (e: DrCardEntry) => {
     const g = d.groups.find(x => x.id === e.group.id) ?? null
@@ -4875,6 +4907,13 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, overflowWrap: 'anywhere', '& .MuiButton-root, & .MuiChip-root, & .MuiAlert-root': { borderRadius: '3px' }, '& .MuiTableCell-root': { whiteSpace: 'normal' } }}>
+      <Box sx={{...netRow,justifyContent:'flex-end',fontSize:12,color:'text.secondary'}}>
+        {updatedAt && <span>{ko?'목록 갱신':'List updated'} {updatedAt.toLocaleTimeString(ko?'ko-KR':'en-GB',{hour12:false})}</span>}
+        <Button size='small' variant='outlined' aria-pressed={autoRefresh} onClick={()=>setAutoRefresh(v=>!v)}>
+          {ko?'자동 새로 고침':'Auto refresh'} · {autoRefresh?L.sec(d.replicas.some(r=>r.transfer)?5:15):(ko?'멈춤':'Paused')}
+        </Button>
+        {refresh}
+      </Box>
       {!d.licensed && <Alert severity='info'>{L.needLicense}</Alert>}
       {/* 보호 그룹 카드 → 보호 상태 · 복제 대역폭 → DR 훈련 → 최근 활동 */}
       {show('dashboard') && !dash && d.replicas.length > 0 && <Alert severity='info'>{ko ? '현황에 표시할 사이트 정보가 없습니다. 복제 작업에서 VM별 상태를 확인하세요.' : 'No site details available. Check individual VM status in Replication jobs.'}</Alert>}
@@ -4990,7 +5029,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         <MenuItem data-testid='dr-join-new' onClick={() => { const id = joinMenu!.jobId; setJoinMenu(null); setGroupEdit({ open: true, group: null, preset: [id] }) }}>{L.joinNew}</MenuItem>
       </Menu>
       {endTarget && (
-        <Dialog open onClose={() => setEndTarget(null)} maxWidth='xs' fullWidth>
+        <Dialog open onClose={() => setEndTarget(null)} maxWidth='xs' fullWidth sx={netDialog}>
           <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.endTitle(endTarget.name)}</DialogTitle>
           <DialogContent>
             <Typography variant='body2'>{L.endText}</Typography>
@@ -5004,7 +5043,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         </Dialog>
       )}
       {removeMember && (
-        <Dialog open onClose={() => setRemoveMember(null)} maxWidth='xs' fullWidth>
+        <Dialog open onClose={() => setRemoveMember(null)} maxWidth='xs' fullWidth sx={netDialog}>
           <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.removeMemberTitle(removeMember.name, removeMember.group.name)}</DialogTitle>
           <DialogContent>
             <Typography variant='body2'>{L.removeMemberText}</Typography>
@@ -5026,7 +5065,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
         </Dialog>
       )}
       {delGroup && (
-        <Dialog open onClose={() => setDelGroup(null)} maxWidth='xs' fullWidth>
+        <Dialog open onClose={() => setDelGroup(null)} maxWidth='xs' fullWidth sx={netDialog}>
           <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.delTitle(delGroup.name)}</DialogTitle>
           <DialogContent><Typography variant='body2'>{L.delText}</Typography></DialogContent>
           <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
@@ -5038,7 +5077,7 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       <TestDialog target={testTarget} choose={setTestTarget}
         group={testTarget?.group??(testTarget?.replica?d.groups.find(g=>g.members.some(m=>m.jobId===testTarget.replica!.id)):undefined)} onClose={() => setTestTarget(null)} onDone={() => void mutate()} L={L} />
       {planPick && (
-        <Dialog open onClose={() => setPlanPick(false)} maxWidth='xs' fullWidth data-testid='dr-plan-pick'>
+        <Dialog open onClose={() => setPlanPick(false)} maxWidth='xs' fullWidth sx={netDialog} data-testid='dr-plan-pick'>
           <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{ko ? '복구 계획 만들기 — 복제 작업 고르기' : 'New recovery plan — pick a replication job'}</DialogTitle>
           <DialogContent>
             <Typography variant='body2' color='text.secondary' sx={{ mb: 1.5 }}>
