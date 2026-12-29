@@ -1625,7 +1625,8 @@ export default function VdcTab() {
         return renderQuotaDonut('ri-hard-drive-2-line', usedGb, maxGb, 'GB', params.row.usage?.lastSyncedAt)
       },
     },
-    {
+    // MOAVI: GS 판(1.1)은 스토리지 정책 기능을 제공하지 않음 — 목록 열도 숨김 (TTA-26-03298 3차 결함 4)
+    ...(MOAVI_GS_SCOPE ? [] : [{
       field: 'storagePolicies',
       headerName: t('vdc.storagePoliciesTitle'),
       width: 130,
@@ -1657,7 +1658,7 @@ export default function VdcTab() {
           </Tooltip>
         )
       },
-    },
+    } as GridColDef]),
     {
       field: 'quotaVms',
       headerName: t('vdc.vms'),
@@ -2474,8 +2475,8 @@ export default function VdcTab() {
                     )
                   })()}
 
-                  {/* Storage policy assignments (storage policies + QoS, P3) */}
-                  <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                  {/* Storage policy assignments (storage policies + QoS, P3) — MOAVI: GS 판(1.1)에서는 숨김 */}
+                  {!MOAVI_GS_SCOPE && <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                     <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
                       <Typography variant="subtitle2" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <i className="ri-database-2-line" />
@@ -2554,7 +2555,7 @@ export default function VdcTab() {
                         )
                       })}
                     </Stack>
-                  </Box>
+                  </Box>}
 
                   {/* ISO library (#894): read-only ISO storages the tenant may
                       mount on a CD/DVD drive. Excludes the primary storage and
