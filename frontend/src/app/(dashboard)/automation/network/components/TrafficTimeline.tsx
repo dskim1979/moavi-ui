@@ -222,7 +222,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         ))}
         {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (dates || longRange ? 135 : 95))))).map(i => (
           <text key={i} x={xs[i]} y={height - (overview ? 8 : 4)} textAnchor={(overview || longRange) && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={overview ? 13 : 10} fill={theme.palette.text.secondary}>
-            {overview ? boardClock(buckets[i].start, !!dates && (longRange || i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}
+            {overview && !longRange ? boardClock(buckets[i].start, !!dates && (i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}
           </text>
         ))}
         {hovered && (

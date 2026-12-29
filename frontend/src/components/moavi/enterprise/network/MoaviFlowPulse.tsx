@@ -89,7 +89,7 @@ function peerText(L: Text, p: PulsePeer) {
 export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, overview = false, onPickLink, hideSide = false, headerAction }: { /** 머리줄 오른쪽에 둘 단추 (흐름 지도의 '정책 및 경로 검색') */ headerAction?: ReactNode; input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; hideSide?: boolean; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; overview?: boolean; onPickLink?: (link: PulseLink) => void }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [paused, setPaused] = useState(false)
   const still = reduced || paused
@@ -254,7 +254,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
   const rulesShown = built.rules.filter(r => matches([r.vm, r.zone, byKey.get(r.vmKey)?.ips, ...r.entries.map(e => e.service)]))
 
   return (
-    <Box sx={{ flex: 1, minWidth: 0, p: compact ? 0 : 1.5, overflow: 'auto', minHeight: compact && !overview ? 380 : 0 }} data-testid='flow-pulse'>
+    <Box sx={{ flex: 1, minWidth: 0, p: compact ? 0 : 1.5, overflow: 'visible', minHeight: compact && !overview ? 380 : 0 }} data-testid='flow-pulse'>
       {!compact && <NetMetrics items={[
         { label: tr('보안 영역', 'Security zones'), value: input.zones.length, icon: 'layout-grid-line' },
         ...kinds.filter(k => k !== 'unprotected' || built.totals[k] > 0).map(k => ({
@@ -266,7 +266,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         { label: tr('가상 머신', 'Virtual machines'), value: input.members ? guests.length : '—', hint: L.unzoned + ' · ' + (input.unzoned?.length ?? '—'), icon: 'computer-line', active: panel === 'ungroup', onClick: () => setPanel('ungroup') },
       ]} />}
       <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: compact || hideSide ? 'minmax(0,1fr)' : 'minmax(0,1fr) 320px' } }}>
-      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column', minHeight: overview ? 0 : compact ? 380 : 440, ...(overview && { border: 0 }), overflow: 'auto' }}>
+      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column', minHeight: overview ? 0 : compact ? 380 : 440, ...(overview && { border: 0 }), overflow: 'hidden' }}>
         <Box sx={{ ...netHead, display: compact ? 'none' : 'flex' }}>
           {L.title}
           <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 1.5, py: 0.75, overflowWrap: 'anywhere' }}>
@@ -289,13 +289,13 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           </Box>
         </Box>
 
-        <Box sx={{ position: 'relative', flex: 1, minHeight: overview ? 182 : 280, display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ position: 'relative', flex: 1, minHeight: overview ? 285 : 280, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ position: 'absolute', right: overview ? 5 : 12, bottom: overview ? 5 : 12, zIndex: 2, display: 'flex', flexDirection: overview ? 'row' : 'column', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
             <IconButton size='small' aria-label={L.zoomIn} onClick={() => zoomBy(1.25)}><i className='ri-add-line' /></IconButton>
             <IconButton size='small' aria-label={L.zoomOut} onClick={() => zoomBy(0.8)}><i className='ri-subtract-line' /></IconButton>
             <IconButton size='small' aria-label={L.fit} onClick={() => setView({ k: 1, x: 0, y: 0 })}><i className='ri-fullscreen-line' /></IconButton>
           </Box>
-          <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'start', overflow: 'auto', p: overview ? '4px' : 1.5, bgcolor: canvas, backgroundImage: `radial-gradient(${grid} 1px, transparent 1px)`, backgroundSize: '22px 22px' }}>
+          <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', overflow: 'hidden', p: overview ? '4px' : 1.5, bgcolor: canvas, backgroundImage: `radial-gradient(${grid} 1px, transparent 1px)`, backgroundSize: '22px 22px' }}>
             <svg
               role='group'
               aria-label={L.region}

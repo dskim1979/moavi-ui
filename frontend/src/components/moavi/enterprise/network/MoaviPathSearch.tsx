@@ -123,7 +123,7 @@ export default function MoaviPathSearch({
   onResult
 }: PathSearchProps) {
   const theme = useTheme()
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [srcSel, setSrcSel] = useState(zones[0]?.id ?? ADDR)
   const [dstSel, setDstSel] = useState(zones[1]?.id ?? zones[0]?.id ?? ADDR)
   const [srcIp, setSrcIp] = useState('')

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Box } from '@mui/material'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 
 import * as firewallAPI from '@/lib/api/firewall'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
@@ -241,7 +241,7 @@ export default function DashboardTab({
   selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
 }: DashboardTabProps) {
   const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
-  const locale = useLocale()
+  const nt = useTranslations('networkLayout')
   // Once a grouping by VLAN or node asked for the guests, they stay (a zone grouping then tells the unzoned apart).
   const [guestsWanted, setGuestsWanted] = useState(() => !isZoneGrouping(groupBy))
   const [verdict, setVerdict] = useState<TimelineVerdict>('all')
@@ -311,12 +311,28 @@ export default function DashboardTab({
   const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
 
   if (!selectedConnection) return <Box role='status' sx={{ p: 3, color: 'text.secondary' }}>
-    {locale === 'en' ? 'Select a connection to see network security status.' : '네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요.'}
+    {nt('connect')}
   </Box>
 
   return (
-    <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box data-testid='dashboard' sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
+
+      {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}
+      {scope.shared && policy?.clusters && policyId && (
+        <Box sx={{ mb: 2.5 }}>
+          <ClusterStrip
+            connectionId={selectedConnection}
+            connectionName={connectionName}
+            links={policy.clusters}
+            connections={connections}
+            selected={filter}
+            missing={missing}
+            onSelect={cluster => setPicked(cluster ? { policyId, cluster } : null)}
+            onOpenDrifts={() => openMicroseg('drifts')}
+          />
+        </Box>
+      )}
 
       {/* MOAVI: 관제판 — 막힌 통신 순위 · 분포 · 현황 · 영역별 통신 · 실시간 막힌 통신 감시 · 이상 트래픽 감시 (이미 읽은 정책 · 관찰 흐름) */}
       {(() => {
@@ -352,23 +368,6 @@ export default function DashboardTab({
           ? <MoaviPendingCount connectionId={connection} policy={policy}>{(count, _, diff) => <MoaviNetBoard key={JSON.stringify([connection, policyId, shownKey])} {...props} diff={diff} pendingChanges={count} />}</MoaviPendingCount>
           : <MoaviNetBoard key={connection} {...props} pendingChanges={null} />
       })()}
-
-      {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}
-      {scope.shared && policy?.clusters && policyId && (
-        <Box sx={{ mb: 2.5 }}>
-          <ClusterStrip
-            connectionId={selectedConnection}
-            connectionName={connectionName}
-            links={policy.clusters}
-            connections={connections}
-            selected={filter}
-            missing={missing}
-            onSelect={cluster => setPicked(cluster ? { policyId, cluster } : null)}
-            onOpenDrifts={() => openMicroseg('drifts')}
-          />
-        </Box>
-      )}
-
     </Box>
   )
 }
