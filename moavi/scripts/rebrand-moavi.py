@@ -665,6 +665,13 @@ network_view('ObjectsTab.tsx', "import { useEffect, useRef, useState } from 'rea
     ("  const [kind, setKind] = useState('')\n  const ranges = aliases.filter(a => a.cidr.includes('/')).length\n", "  const [kind, setKind] = useState('')\n  useEffect(() => {\n    setAliasDialogOpen(false)\n    setEditingAlias(null)\n    setNewAlias({ name: '', cidr: '', comment: '' })\n    setQuery('')\n    setKind('')\n  }, [selectedConnection])\n\n  const ranges = aliases.filter(a => a.cidr.includes('/')).length\n"),
 ])
 
+
+network_view('DeploymentWizard.test.tsx', 'function renderWizard(onComplete = vi.fn(), connectionName?: string) {', [
+    ('\nfunction renderWizard(onComplete = vi.fn()) {\n  return renderWithProviders(\n', '\nfunction renderWizard(onComplete = vi.fn(), connectionName?: string) {\n  return renderWithProviders(\n'),
+    ("      selectedConnection='conn-1'\n      clusterOptions={null}\n", "      selectedConnection='conn-1'\n      connectionName={connectionName}\n      clusterOptions={null}\n"),
+    ("    expect(screen.queryByTestId('wizard-nodes-follow')).toBeNull()\n  })\n", "    expect(screen.queryByTestId('wizard-nodes-follow')).toBeNull()\n  })\n\n  it('rechecks without writing and requires the selected site name before activation', async () => {\n    nodes()\n    api.updateClusterOptions.mockResolvedValue(undefined)\n    renderWizard(vi.fn(), 'Site A')\n    await waitFor(() => expect(screen.getByRole('button', { name: 'Recheck' })).toBeEnabled())\n    fireEvent.click(screen.getByRole('button', { name: 'Recheck' }))\n    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())\n    expect(api.getNodeOptions).toHaveBeenCalledTimes(6)\n    expect(getPreflight).toHaveBeenCalledTimes(2)\n    fireEvent.click(screen.getByRole('button', { name: 'Next' }))\n    const activate = screen.getByRole('button', { name: 'Activate' })\n    expect(activate).toBeDisabled()\n    const field = screen.getByRole('textbox', { name: 'Confirm site name' })\n    fireEvent.change(field, { target: { value: 'Site B' } })\n    expect(activate).toBeDisabled()\n    fireEvent.change(field, { target: { value: 'Site A' } })\n    expect(activate).toBeEnabled()\n    expect(api.updateClusterOptions).not.toHaveBeenCalled()\n    fireEvent.click(activate)\n    expect(await screen.findByText('Cluster firewall enabled')).toBeInTheDocument()\n    expect(api.updateClusterOptions).toHaveBeenCalledTimes(1)\n    expect(api.updateClusterOptions).toHaveBeenCalledWith('conn-1', { enable: 1 })\n  })\n"),
+])
+
 # 4-0) PDF 변환 이미지(moavi-weasyprint): 한글 글꼴(나눔고딕·나눔명조, Debian fonts-nanum)을 이미지에 포함
 #      → 설치 때 글꼴을 따로 받지 않아도 됨 (moavi-backend 워크플로가 weasyprint/ 를 빌드)
 #      fonts-nanum-extra: 보고서 제목·KPI 숫자에 쓰는 나눔고딕 ExtraBold(800)

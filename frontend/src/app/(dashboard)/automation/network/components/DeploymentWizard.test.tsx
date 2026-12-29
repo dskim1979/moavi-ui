@@ -23,12 +23,13 @@ import DeploymentWizard, { nodeFirewallOf } from './DeploymentWizard'
 
 const api = firewallAPI as unknown as Record<'addClusterRule' | 'addNodeRule' | 'updateNodeOptions' | 'getNodeOptions' | 'updateClusterOptions', ReturnType<typeof vi.fn>>
 
-function renderWizard(onComplete = vi.fn()) {
+function renderWizard(onComplete = vi.fn(), connectionName?: string) {
   return renderWithProviders(
     <DeploymentWizard
       open
       onClose={vi.fn()}
       selectedConnection='conn-1'
+      connectionName={connectionName}
       clusterOptions={null}
       clusterRules={[]}
       nodesList={['pve1', 'pve2', 'pve3']}
@@ -90,6 +91,30 @@ describe('DeploymentWizard', () => {
     renderWizard()
     expect((await screen.findByTestId('wizard-node-firewalls')).textContent).toContain('The firewall of every node is off')
     expect(screen.queryByTestId('wizard-nodes-follow')).toBeNull()
+  })
+
+  it('rechecks without writing and requires the selected site name before activation', async () => {
+    nodes()
+    api.updateClusterOptions.mockResolvedValue(undefined)
+    renderWizard(vi.fn(), 'Site A')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Recheck' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Recheck' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())
+    expect(api.getNodeOptions).toHaveBeenCalledTimes(6)
+    expect(getPreflight).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    const activate = screen.getByRole('button', { name: 'Activate' })
+    expect(activate).toBeDisabled()
+    const field = screen.getByRole('textbox', { name: 'Confirm site name' })
+    fireEvent.change(field, { target: { value: 'Site B' } })
+    expect(activate).toBeDisabled()
+    fireEvent.change(field, { target: { value: 'Site A' } })
+    expect(activate).toBeEnabled()
+    expect(api.updateClusterOptions).not.toHaveBeenCalled()
+    fireEvent.click(activate)
+    expect(await screen.findByText('Cluster firewall enabled')).toBeInTheDocument()
+    expect(api.updateClusterOptions).toHaveBeenCalledTimes(1)
+    expect(api.updateClusterOptions).toHaveBeenCalledWith('conn-1', { enable: 1 })
   })
 
   it('turns the cluster firewall on and writes nothing else: no rule, no policy, nothing on the nodes', async () => {
