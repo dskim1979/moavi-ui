@@ -372,9 +372,9 @@ export default function SiteRecoveryPage() {
 
   const handleResumeJob = useCallback((id: string) => handleJobAction(id, 'resume'), [handleJobAction])
 
-  const handleDeleteJob = useCallback(async (id: string) => {
+  const handleDeleteJob = useCallback(async (id: string, purgeSnapshots = false) => {
     try {
-      const response = await fetch(`/api/v1/orchestrator/replication/jobs/${id}`, { method: 'DELETE' })
+      const response = await fetch(`/api/v1/orchestrator/replication/jobs/${id}${purgeSnapshots ? '?purge_snapshots=1' : ''}`, { method: 'DELETE' })
       if (!response.ok) {
         const data = await response.json().catch(() => ({}))
         if (response.status === 409 && data.code === 'job_in_use_by_plan') {
@@ -386,7 +386,9 @@ export default function SiteRecoveryPage() {
         }
         return
       }
-      setOperationError(null)
+      const result = await response.json().catch(() => ({}))
+      // 지우지 못한 복원 지점이 있으면 알림 (스냅샷 탭의 고아 정리로 마저 지움)
+      setOperationError(purgeSnapshots && Number(result?.purge_failed) > 0 ? t('siteRecovery.protection.deletePurgeLeft', { count: Number(result.purge_failed) }) : null)
       void mutateJobs()
     } catch (error) {
       setOperationError(error instanceof Error ? error.message : String(error))

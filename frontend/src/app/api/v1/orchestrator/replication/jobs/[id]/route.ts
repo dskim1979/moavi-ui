@@ -85,7 +85,7 @@ async function handlePut(request: NextRequest, { params }: { params: Promise<{ i
   }
 }
 
-async function handleDelete(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDelete(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const denied = await checkPermission(PERMISSIONS.AUTOMATION_MANAGE, "global", "*")
 
@@ -99,7 +99,9 @@ async function handleDelete(_request: NextRequest, { params }: { params: Promise
     }
 
     const client = getOrchestratorClient()
-    const response = await client.deleteReplicationJob(id)
+    // MOAVI: '복원 지점도 함께 지우기' — 감사 기록의 query 에 purge_snapshots 가 남음
+    const purgeSnapshots = ['1', 'true'].includes(request.nextUrl.searchParams.get('purge_snapshots') || '')
+    const response = await client.deleteReplicationJob(id, { purgeSnapshots })
 
     return NextResponse.json(response.data)
   } catch (e: any) {

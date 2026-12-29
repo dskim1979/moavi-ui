@@ -54,7 +54,7 @@ function job(overrides: Partial<ReplicationJob> = {}): ReplicationJob {
 // ProtectionTab is controlled: which job is selected (drawer open/closed)
 // lives with the parent. This harness plays that role so clicking a card
 // actually opens the drawer, matching RecoveryPlansTab.test.tsx's pattern.
-function Harness({ jobs }: { jobs: ReplicationJob[] }) {
+function Harness({ jobs, onDeleteJob = vi.fn() }: { jobs: ReplicationJob[]; onDeleteJob?: (id: string, purge: boolean) => void }) {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
 
   return (
@@ -67,7 +67,7 @@ function Harness({ jobs }: { jobs: ReplicationJob[] }) {
       onSyncJob={vi.fn()}
       onPauseJob={vi.fn()}
       onResumeJob={vi.fn()}
-      onDeleteJob={vi.fn()}
+      onDeleteJob={onDeleteJob}
       onEditJob={vi.fn()}
       selectedJobId={selectedJobId}
       onSelectJob={setSelectedJobId}
@@ -530,6 +530,24 @@ describe('ProtectionTab: a job whose connection was deleted (ui#1394)', () => {
     expect(await screen.findByText(/Delete replication job|delete this replication job/i)).toBeInTheDocument()
     // The confirmation names the job (its VMs when the job has no name)
     expect(screen.getByTestId('replication-delete-target')).toHaveTextContent('Delete the replication job "100 - web-01"?')
+  })
+
+  it('deletes the restore points with the job by default, and keeps them when unticked (MOAVI)', async () => {
+    const onDeleteJob = vi.fn()
+    const { unmount } = renderWithProviders(<Harness jobs={[orphan()]} onDeleteJob={onDeleteJob} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const purge = within(await screen.findByTestId('replication-delete-purge')).getByRole('checkbox')
+    expect(purge).toBeChecked()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    expect(onDeleteJob).toHaveBeenLastCalledWith(orphan().id, true)
+    unmount()
+
+    renderWithProviders(<Harness jobs={[orphan()]} onDeleteJob={onDeleteJob} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(await screen.findByTestId('replication-delete-purge')).getByRole('checkbox'))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    expect(onDeleteJob).toHaveBeenLastCalledWith(orphan().id, false)
   })
 
   it('shows the retry badge beside the status of a job that can still retry, on the same line', () => {

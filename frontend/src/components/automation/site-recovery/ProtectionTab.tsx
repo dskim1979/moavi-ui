@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton,
+  Alert, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  FormControlLabel, IconButton,
   LinearProgress, Stack, TablePagination, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   alpha, useTheme
 } from '@mui/material'
@@ -212,7 +212,7 @@ interface ProtectionTabProps {
   onSyncJob: (id: string) => void
   onPauseJob: (id: string) => void
   onResumeJob: (id: string) => void
-  onDeleteJob: (id: string) => void
+  onDeleteJob: (id: string, purgeSnapshots: boolean) => void
   onEditJob: (id: string) => void
   selectedJobId: string | null
   onSelectJob: (id: string | null) => void
@@ -231,6 +231,9 @@ export default function ProtectionTab({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [confirmDeleteJob, setConfirmDeleteJob] = useState<ReplicationJob | null>(null)
+  // MOAVI: 작업을 지울 때 그 작업의 복원 지점(원본·대상 스냅샷)도 함께 지움 — 기본 켜짐, 끄면 예전처럼 남김
+  const [purgeSnapshots, setPurgeSnapshots] = useState(true)
+  useEffect(() => { if (confirmDeleteJob) setPurgeSnapshots(true) }, [confirmDeleteJob])
   type VMStatusRow = {
     job_id: string
     vmid: number
@@ -1017,9 +1020,18 @@ export default function ProtectionTab({
             <Alert severity='warning' sx={{ py: 1.5 }}>
               {t('siteRecovery.protection.deleteConfirmDesc')}
             </Alert>
-            <Alert severity='info' sx={{ py: 1.5 }} icon={<i className='ri-information-line' />}>
-              {t('siteRecovery.protection.deleteOrphansNote')}
-            </Alert>
+            <FormControlLabel
+              control={<Checkbox checked={purgeSnapshots} onChange={e => setPurgeSnapshots(e.target.checked)} data-testid='replication-delete-purge' />}
+              label={
+                <Box>
+                  <Typography variant='body2' sx={{ fontWeight: 600 }}>{t('siteRecovery.protection.deletePurgeLabel')}</Typography>
+                  <Typography variant='caption' color='text.secondary'>
+                    {purgeSnapshots ? t('siteRecovery.protection.deletePurgeHint') : t('siteRecovery.protection.deleteOrphansNote')}
+                  </Typography>
+                </Box>
+              }
+              sx={{ alignItems: 'flex-start', mx: 0, '& .MuiCheckbox-root': { pt: 0.25 } }}
+            />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -1029,7 +1041,7 @@ export default function ProtectionTab({
             startIcon={<i className='ri-delete-bin-line' />}
             onClick={() => {
               if (confirmDeleteJob) {
-                onDeleteJob(confirmDeleteJob.id)
+                onDeleteJob(confirmDeleteJob.id, purgeSnapshots)
                 setConfirmDeleteJob(null)
                 closeDrawer()
               }

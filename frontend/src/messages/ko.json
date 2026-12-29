@@ -7917,7 +7917,7 @@
       "bandwidthHistoryEmpty": "아직 샘플이 없습니다. 작업이 동기화되면서 차트가 채워집니다.",
       "deleteConfirmTitle": "복제 작업 삭제",
       "deleteConfirmDesc": "복제 작업·로컬 기록 제거. VM·디스크는 유지",
-      "deleteOrphansNote": "스토리지에 미러 스냅샷이 남을 수 있음. 스냅샷 탭에서 고아 스냅샷 확인",
+      "deleteOrphansNote": "스토리지에 복원 지점(스냅샷)이 남습니다. 스냅샷 탭의 고아 스냅샷 정리로 지울 수 있습니다.",
       "source": "소스",
       "target": "대상",
       "schedule": "스케줄",
@@ -7945,7 +7945,10 @@
       "reseedFailed": "전체 복제를 대기열에 추가하지 못했습니다.",
       "vmSyncDuration": "마지막 동기화 소요 시간",
       "vmBandwidth": "최근 24시간 대역폭, 최대 {peak}/s",
-      "deleteConfirmTarget": "\"{name}\" 복제 작업을 삭제할까요?"
+      "deleteConfirmTarget": "\"{name}\" 복제 작업을 삭제할까요?",
+      "deletePurgeLabel": "복원 지점도 함께 지우기",
+      "deletePurgeHint": "이 작업이 원본·대상 스토리지에 만든 복원 지점(스냅샷)을 함께 지웁니다. 시험 장애 조치가 쓰는 것은 남깁니다.",
+      "deletePurgeLeft": "작업은 지웠지만 복원 지점 {count}개를 지우지 못했습니다. 스냅샷 탭의 고아 스냅샷 정리로 지울 수 있습니다."
     },
     "jobs": {
       "failedOver": "페일오버됨",

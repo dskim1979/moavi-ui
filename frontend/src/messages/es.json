@@ -7780,7 +7780,10 @@
       "reseedFailed": "No se pudo poner en cola la replicación completa.",
       "vmSyncDuration": "Duración de la última sincronización",
       "vmBandwidth": "Ancho de banda de las últimas 24 h, pico {peak}/s",
-      "deleteConfirmTarget": "¿Eliminar el trabajo de replicación \"{name}\"?"
+      "deleteConfirmTarget": "¿Eliminar el trabajo de replicación \"{name}\"?",
+      "deletePurgeLabel": "Also delete restore points",
+      "deletePurgeHint": "Deletes the restore points (snapshots) this job made on the source and target storage. Points used by a test failover are kept.",
+      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from orphaned snapshots in the Snapshots tab."
     },
     "jobs": {
       "failedOver": "Conmutado",

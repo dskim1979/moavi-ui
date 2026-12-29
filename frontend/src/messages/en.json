@@ -7898,7 +7898,7 @@
       "bandwidthHistoryEmpty": "No samples yet. The chart fills as the job syncs.",
       "deleteConfirmTitle": "Delete replication job",
       "deleteConfirmDesc": "This will remove the replication job and its local history. VMs and their disks are not touched.",
-      "deleteOrphansNote": "Mirror snapshots may remain on the storage. Review orphaned snapshots in the Snapshots tab.",
+      "deleteOrphansNote": "Restore points (snapshots) stay on the storage. Clean them up from orphaned snapshots in the Snapshots tab.",
       "source": "Source",
       "target": "Target",
       "schedule": "Schedule",
@@ -7926,7 +7926,10 @@
       "reseedFailed": "Failed to queue full replication.",
       "vmSyncDuration": "Duration of the last sync",
       "vmBandwidth": "Bandwidth over the last 24 h, peak {peak}/s",
-      "deleteConfirmTarget": "Delete the replication job \"{name}\"?"
+      "deleteConfirmTarget": "Delete the replication job \"{name}\"?",
+      "deletePurgeLabel": "Also delete restore points",
+      "deletePurgeHint": "Deletes the restore points (snapshots) this job made on the source and target storage. Points used by a test failover are kept.",
+      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from orphaned snapshots in the Snapshots tab."
     },
     "jobs": {
       "failedOver": "Failed over",
