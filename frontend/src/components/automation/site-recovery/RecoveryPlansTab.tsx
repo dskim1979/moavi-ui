@@ -106,6 +106,7 @@ const TierChips = ({ vms, t }: { vms: RecoveryPlan['vms']; t: any }) => (
 )
 
 interface RecoveryPlansTabProps {
+  training?: boolean
   plans: RecoveryPlan[]
   loading: boolean
   history: RecoveryExecution[]
@@ -124,7 +125,7 @@ interface RecoveryPlansTabProps {
 }
 
 export default function RecoveryPlansTab({
-  plans, loading, history, historyLoading,
+  training = false, plans, loading, history, historyLoading,
   selectedPlanId, onSelectPlan,
   onTestFailover, onFailover, onFailback, onEditPlan, onDeletePlan, onCleanupTest, onHistoryCleared,
   connections, jobs = []
@@ -193,8 +194,8 @@ export default function RecoveryPlansTab({
     ...(['failed','degraded','executing','not_ready','partially_failed_over'] as const).map(k => [k,t(`siteRecovery.planStatus.${k}`)])
   ]
   const list = useRecoveryList(plans || [], {
-    title: tr('계획 목록','Recovery plans'), icon: 'shield-line', id: p => p.id,
-    selected: selectedPlanId, onSelect: p => onSelectPlan(p.id),
+    title: training ? t('siteRecovery.workspace.test') : tr('계획 목록','Recovery plans'), icon: 'shield-line', id: p => p.id,
+    selected: selectedPlanId, onClose: () => onSelectPlan(null), onSelect: p => onSelectPlan(p.id),
     search: p => [p.name,p.description,connName(p.source_cluster),connName(p.target_cluster),...p.vms.flatMap(v => [v.vm_id,v.vm_name])].join(' '),
     filters: groups.map(([k,label]) => [k,label,p => state(p) === k]),
     metrics: [
@@ -224,12 +225,9 @@ export default function RecoveryPlansTab({
         {p.active_test_execution_id && <Chip size='small' color={p.status === 'executing' ? 'info' : 'warning'}
           label={p.status === 'executing' ? t('siteRecovery.plans.testRunning') : t('siteRecovery.plans.cleanupPending')} />}
       </Box> },
-      { label: tr('동작','Actions'), view: p => <Box sx={netRow}>
-        {p.status === 'ready' && !p.active_test_execution_id && !p.missing_connections?.length ? <>
-          <Button size='small' variant='outlined' onClick={() => onEditPlan(p.id)}>{tr('편집','Edit')}</Button>
-          <Button size='small' onClick={() => onTestFailover(p.id)}>{tr('테스트 전환','Test run')}</Button>
-        </> : <Button size='small' onClick={() => onSelectPlan(p.id)}>{tr('상세','Details')}</Button>}
-      </Box> }
+      { label: tr('동작','Actions'), view: p =>
+        <Button size='small' onClick={() => list.toggle(p)}>{t(p.id === selectedPlanId ? 'siteRecovery.workspace.close' : 'siteRecovery.workspace.details')}</Button>
+      }
     ]
   })
   const activeId = list.active?.id ?? null
@@ -273,9 +271,7 @@ export default function RecoveryPlansTab({
           size='large'
         />
       ) : (
-        list.table
-      )}
-      {selected && activeId === selected.id && (
+        list.withDetail(selected && activeId === selected.id && (
         <Box sx={{ ...split, mt: 1.5 }}>
           <NetPanel title={selected.name + ' · ' + t('siteRecovery.dashboard.protectedVms')} icon='shield-line'>
             <Box sx={{ display: 'grid', gap: 1, p: 1 }}>
@@ -328,7 +324,7 @@ export default function RecoveryPlansTab({
                     })}
                   </Box>
             <Box sx={{ ...netRow, p: 1.5 }}>
-              {selectedOrphan ? (
+              {training && (selectedOrphan || selected.status === 'failing_back') ? null : selectedOrphan ? (
                 <Button
                   variant='outlined' size='small' color='error'
                   startIcon={<i className='ri-delete-bin-line' />}
@@ -355,7 +351,7 @@ export default function RecoveryPlansTab({
                 </>
               ) : (
                 <>
-                  <Button
+                  {!training && <><Button
                     variant='outlined' size='small' color='error'
                     startIcon={<i className='ri-delete-bin-line' />}
                     onClick={() => void deletePlanAsked(selected)}
@@ -386,7 +382,8 @@ export default function RecoveryPlansTab({
                   >
                     {t('siteRecovery.plans.failback')}
                   </Button>
-                  <Tooltip
+                  </>}
+                  {training && <><Tooltip
                     title={selected.status === 'failed_over' || selected.status === 'partially_failed_over' ? t('siteRecovery.plans.failedOverTooltip') : t('siteRecovery.plans.testActiveTooltip')}
                     disableHoverListener={!(selected.active_test_execution_id || selected.status === 'executing' || selected.status === 'failed_over' || selected.status === 'partially_failed_over')}
                     arrow
@@ -413,6 +410,8 @@ export default function RecoveryPlansTab({
                       {t('siteRecovery.failover.cleanup')}
                     </Button>
                   )}
+                  </>}
+                  {!training && <>
                   {/* While a failover runs (the plan is 'executing' from its first
                       guest on) a second one is refused by the engine: say so here */}
                   <Tooltip
@@ -430,7 +429,7 @@ export default function RecoveryPlansTab({
                         {t('siteRecovery.plans.failover')}
                       </Button>
                     </span>
-                  </Tooltip>
+                  </Tooltip></>}
                 </>
               )}
             </Box>
@@ -448,7 +447,7 @@ export default function RecoveryPlansTab({
           }>
             {historyLoading || !history?.length ? <Box sx={{ p: 2, fontSize: 13 }}>
               {historyLoading ? t('common.loading') : tr('실행 기록이 없습니다.','No executions.')}
-            </Box> : <Box sx={{ maxHeight: 520, overflow: 'auto' }}>
+            </Box> : <Box sx={{ overflowWrap: 'anywhere' }}>
                       {history.map((exec, i) => {
                         const tone = EXEC_TONE[exec.status] || '#888780'
                         const took = exec.completed_at ? (Date.parse(exec.completed_at) - Date.parse(exec.started_at)) / 1000 : null
@@ -482,7 +481,7 @@ export default function RecoveryPlansTab({
             </Box>}
           </NetPanel>
         </Box>
-      )}
+      )))}
       {/* Clear history confirmation */}
       <Dialog open={!!clearTarget && clearTarget === selected?.id} onClose={() => setClearTarget(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{t('siteRecovery.plans.clearHistory')}</DialogTitle>

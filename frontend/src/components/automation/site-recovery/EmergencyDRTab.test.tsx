@@ -549,6 +549,7 @@ describe('EmergencyDRTab: row actions follow the replica power state', () => {
 describe('EmergencyDRTab: recovery plan header', () => {
   it('fails the whole plan over on demand while the plan is ready, and keeps failback shut', async () => {
     const { props } = harness({ plans: [plan()] })
+    fireEvent.click(bodyRow())
 
     expect(screen.getByText('Tier-1 apps')).toBeInTheDocument()
     expect(screen.getByText('Ready')).toBeInTheDocument()
@@ -560,6 +561,7 @@ describe('EmergencyDRTab: recovery plan header', () => {
 
   it('opens the failback of a plan that has failed over, and refuses a second failover', async () => {
     const { props } = harness({ plans: [plan({ status: 'failed_over' })] })
+    fireEvent.click(bodyRow())
 
     expect(screen.getByText('Failed Over')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Emergency Failover' })).toBeDisabled()
@@ -570,6 +572,7 @@ describe('EmergencyDRTab: recovery plan header', () => {
 
   it('reopens the failback already under way instead of offering to start one', async () => {
     const { props } = harness({ plans: [plan({ status: 'failing_back' })] })
+    fireEvent.click(bodyRow())
 
     expect(screen.getByText('Failing back')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Emergency Failover' })).toBeDisabled()
@@ -581,6 +584,7 @@ describe('EmergencyDRTab: recovery plan header', () => {
 
   it('refuses another failover while one is executing', () => {
     harness({ plans: [plan({ status: 'executing' })] })
+    fireEvent.click(bodyRow())
 
     expect(screen.getByText('Executing')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Emergency Failover' })).toBeDisabled()
@@ -589,12 +593,14 @@ describe('EmergencyDRTab: recovery plan header', () => {
 
   it('keeps an unknown plan status readable rather than dropping it', () => {
     harness({ plans: [plan({ status: 'brand-new-state' as RecoveryPlan['status'] })] })
+    fireEvent.click(bodyRow())
 
     expect(screen.getByText('brand-new-state')).toBeInTheDocument()
   })
 
   it('names both sides of the plan with the connection names the operator knows', () => {
     harness({ plans: [plan()] })
+    fireEvent.click(bodyRow())
 
     expect(screen.getByText('Paris → Lyon')).toBeInTheDocument()
   })
@@ -687,6 +693,7 @@ describe('EmergencyDRTab: per-guest failover and failback', () => {
       onGuestFailover: vi.fn(), onGuestFailback: vi.fn(),
     })
 
+    fireEvent.click(bodyRow())
     expect(screen.getByText('1 of 2 guests failed over')).toBeInTheDocument()
     const planFailback = screen.getByRole('button', { name: 'Plan failback' })
 

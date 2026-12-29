@@ -32,7 +32,7 @@ import {
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 
-import { srAgo } from '@/components/moavi/enterprise/srDashboard'
+import { srAgo, srDuration } from '@/components/moavi/enterprise/srDashboard'
 
 import type { ReplicationJob, RecoveryPlan, RecoveryPlanGuestState, VMRestorePoints } from '@/lib/orchestrator/site-recovery.types'
 import { countGuestsFailedOver, guestStateOf } from '@/lib/site-recovery/emergencyActions'
@@ -423,7 +423,7 @@ export default function EmergencyDRTab({
 
     return (
       <Box sx={netRow}>
-        <Tooltip title={startTitle}>
+        {(!powerOnly || !replicaStarted) && <Tooltip title={startTitle}>
           <span>
             <Button
               size='small'
@@ -440,8 +440,8 @@ export default function EmergencyDRTab({
               {powerOnly && tr('예비본 시작', 'Start replica')}
             </Button>
           </span>
-        </Tooltip>
-        <Tooltip title={stopTitle}>
+        </Tooltip>}
+        {(!powerOnly || !replicaStopped) && <Tooltip title={stopTitle}>
           <span>
             <Button
               size='small'
@@ -458,7 +458,7 @@ export default function EmergencyDRTab({
               {powerOnly && tr('예비본 중지', 'Stop replica')}
             </Button>
           </span>
-        </Tooltip>
+        </Tooltip>}
         {!powerOnly && (
           <>
             {/* Production failover and failback of this ONE guest (ui#943):
@@ -560,13 +560,13 @@ export default function EmergencyDRTab({
         label: t('emergencyDR.rpo'),
         value: v => v.rpoTarget,
         view: v =>
-          v.rpoTarget < 60 ? v.rpoTarget + 's' : v.rpoTarget % 3600 ? v.rpoTarget / 60 + 'm' : v.rpoTarget / 3600 + 'h'
+          v.rpoTarget ? srDuration(v.rpoTarget, en) : '—'
       },
       { label: tr('복구 계획', 'Recovery plan'), value: v => v.planName || '—' },
       {
         label: t('emergencyDR.tier'),
         value: v => v.tier ?? 0,
-        view: vm => (
+        view: vm => vm.tier && (
           <Box
             component='span'
             sx={{
@@ -618,16 +618,15 @@ export default function EmergencyDRTab({
     <Box sx={{ '& .MuiButton-root, & .MuiChip-root': { borderRadius: '3px' } }}>
       {list.summary}
       <Alert severity='warning' sx={{ mb: 1.5 }}>{EMG_TEXT[en ? 'en' : 'ko'].banner}</Alert>
-      {list.table}
-      {vm && <Box sx={{ ...split, mt: 1.5 }}>
+      {list.withDetail(vm && <Box sx={{ ...split, mt: 1.5 }}>
         <NetPanel icon='shield-line' title={(group?.plan.name ?? t('emergencyDR.standaloneTitle')) + ' · ' + team.length}
           action={group && <Chip size='small' label={planStatusLabel(group.plan)} color={planStatusColor(group.plan.status)} />}>
           <Box sx={{ p: 1.5, fontSize: 13 }}>
             {group && <b>{connMap[group.plan.source_cluster] || group.plan.source_cluster} → {connMap[group.plan.target_cluster] || group.plan.target_cluster}</b>}
-            <Box sx={{ maxHeight: 240, overflow: 'auto' }}>
+            <Box>
               {team.map(member => <Box key={id(member)} sx={{ ...netRow, py: 1, borderBottom: '1px solid var(--mui-palette-divider)' }}>
                 <Button size='small' onClick={() => list.select(member)}>{member.vmName}</Button>
-                {member.vmId} → {member.targetVmId} · {tierLabel(member.tier)}
+                {member.vmId}{member.vmId !== member.targetVmId && ' → ' + member.targetVmId}{member.tier && ' · ' + tierLabel(member.tier)}
                 <Box sx={{ ml: 'auto' }}>{replicaChip(replicaState(member))}</Box>
               </Box>)}
             </Box>
@@ -679,10 +678,11 @@ export default function EmergencyDRTab({
           <Box sx={{ p: 1.5, display: 'grid', gap: 1.5, fontSize: 13 }}>
             <b>{connMap[vm.targetCluster] || vm.targetCluster} · VM {vm.targetVmId}</b>
             <Typography variant='body2'>{tr('시작할 때 복구 시점을 선택합니다. 복제본이 켜져 있는 동안 이 VM의 복제가 중지됩니다.', 'Choose a restore point when starting. Replication for this VM pauses while the replica is up.')}</Typography>
+            <span>{t('emergencyDR.lastSync')} {formatLastSync(vm.lastSync)} · {t('emergencyDR.rpo')} {vm.rpoTarget ? srDuration(vm.rpoTarget, en) : '—'}</span>
             {controls(vm,true)}
           </Box>
         </NetPanel>
-      </Box>}
+      </Box>)}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={5000}

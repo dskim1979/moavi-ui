@@ -1,0 +1,182 @@
+{
+  "source": [
+    "복제 환경",
+    "Replication environment"
+  ],
+  "cluster": [
+    "Proxmox 클러스터 간",
+    "Between Proxmox clusters"
+  ],
+  "overview": [
+    "현황",
+    "Overview"
+  ],
+  "replicate": [
+    "복제",
+    "Replication"
+  ],
+  "recover": [
+    "복구",
+    "Recovery"
+  ],
+  "drill": [
+    "훈련",
+    "Drills"
+  ],
+  "plan": [
+    "계획대로 전체 복구",
+    "Recover the full plan"
+  ],
+  "one": [
+    "VM 하나만 바로 켜기",
+    "Start a single VM"
+  ],
+  "planHint": [
+    "정해 둔 순서로 VM을 시작합니다.",
+    "Start VMs in the configured order."
+  ],
+  "oneHint": [
+    "복원 지점을 선택해 VM 한 대를 시작합니다.",
+    "Choose a restore point for a single VM."
+  ],
+  "manage": [
+    "관리",
+    "Manage"
+  ],
+  "jobs": [
+    "복제 작업",
+    "Replication jobs"
+  ],
+  "back": [
+    "작업 목록",
+    "Job list"
+  ],
+  "points": [
+    "복원 지점",
+    "Restore points"
+  ],
+  "test": [
+    "테스트 전환과 정리",
+    "Test failover and cleanup"
+  ],
+  "search": [
+    "검색 및 필터",
+    "Search and filters"
+  ],
+  "details": [
+    "자세히",
+    "Details"
+  ],
+  "close": [
+    "접기",
+    "Collapse"
+  ],
+  "unknown": [
+    "이름 확인 불가",
+    "Name unavailable"
+  ],
+  "unknownSource": [
+    "원본 이름 확인 불가",
+    "Source name unavailable"
+  ],
+  "rpo": [
+    "실제 RPO",
+    "Actual RPO"
+  ],
+  "goal": [
+    "목표",
+    "Target"
+  ],
+  "from": [
+    "원본",
+    "Source"
+  ],
+  "to": [
+    "복구 대상",
+    "Recovery target"
+  ],
+  "runbook": [
+    "런북",
+    "Runbook"
+  ],
+  "protected": [
+    "보호 VM",
+    "Protected VMs"
+  ],
+  "bytes": [
+    "24시간 복제량",
+    "Replicated in 24 hours"
+  ],
+  "syncs": [
+    "24시간 동기화",
+    "Syncs in 24 hours"
+  ],
+  "times": [
+    "{n}회",
+    "{n}"
+  ],
+  "vms": [
+    "{n}대",
+    "{n}"
+  ],
+  "snapshots": [
+    "최근 스냅샷",
+    "Recent snapshots"
+  ],
+  "noData": [
+    "기록 없음",
+    "No records"
+  ],
+  "failedOver": [
+    "장애 전환됨",
+    "Failed over"
+  ],
+  "pausedSync": [
+    "장애 전환된 동안은 복제하지 않습니다.",
+    "Replication is suspended during failover."
+  ],
+  "drillHistory": [
+    "훈련 기록",
+    "Drill history"
+  ],
+  "drillJobs": [
+    "DR 훈련",
+    "DR drills"
+  ],
+  "testVMs": [
+    "테스트 VM",
+    "Test VMs"
+  ],
+  "latest": [
+    "최근 훈련",
+    "Recent drills"
+  ],
+  "jobAll": [
+    "작업 전체 복구",
+    "Recover entire job"
+  ],
+  "single": [
+    "이 VM만",
+    "This VM only"
+  ],
+  "orphan": [
+    "고아 스냅샷 정리",
+    "Clean up orphan snapshots"
+  ],
+  "other": [
+    "기타",
+    "More"
+  ],
+  "simulation": [
+    "장애 시뮬레이션",
+    "Failure simulation"
+  ],
+  "logs": [
+    "대역폭 기록 · 최근 로그",
+    "Bandwidth history and recent logs"
+  ],
+  "free": [
+    "미배정 VM",
+    "Unassigned VMs"
+  ]
+}

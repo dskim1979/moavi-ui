@@ -884,6 +884,103 @@ network_view('flows/TrafficByZoneStrip.tsx', "import { netHead } from '@/compone
 ])
 
 
+# 사이트 복구 페이지의 표시 부분만 바꾼다. 요청·실행 처리기는 upstream을 유지한다.
+_sr_page = FE / 'src/app/(dashboard)/automation/site-recovery/page.tsx'
+_sr_source = _sr_page.read_text(encoding="utf-8")
+if 'import RecoveryNavigation ' not in _sr_source:
+    for _start, _end, _replacement in [
+        ('import MoaviEnterpriseModule', 'import ProviderTenantGuard', """import RecoveryNavigation from '@/components/automation/site-recovery/RecoveryNavigation'
+import type { MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+"""),
+        ('  // MOAVI: 복제하는 쪽에 따라', '  const moduleStatus', ''),
+        ('        <MoaviEnterpriseModule', '        {tab < 6 && discoveryLoading', """        <RecoveryNavigation tab={tab} select={setTab} available={canAccessRecovery} hasPlans={!!plans?.length}
+          status={moduleStatus} errors={errorCount}
+          createJob={<Button variant='contained' startIcon={<i className='ri-add-line' />}
+            disabled={tab < 6 && !canCreateProtection} data-testid={tab >= 6 ? 'dr-header-new-job' : undefined}
+            onClick={() => tab >= 6 ? setHvNewJob(n => n + 1) : setCreateJobOpen(true)}>
+            {t('siteRecovery.createJob.title')}
+          </Button>}
+          createPlan={<Button variant='contained' startIcon={<i className='ri-add-line' />}
+            disabled={tab < 6 && !jobs?.length} data-testid={tab >= 6 ? 'dr-header-new-plan' : undefined}
+            onClick={() => tab >= 6 ? setHvNewPlan(n => n + 1) : setCreatePlanOpen(true)}>
+            {t('siteRecovery.createPlan.title')}
+          </Button>}
+        >
+"""),
+        ('        {tab === 3 && canAccessRecovery', '            plans={plans', """        {(tab === 3 || (tab === 5 && !!plans?.length)) && canAccessRecovery && (
+          <RecoveryPlansTab
+            training={tab === 5}
+"""),
+        ('        </MoaviEnterpriseModule>', '        {/* Dialogs */}', """        </RecoveryNavigation>
+
+"""),
+        ('  Alert, Box, Button, Chip,', ' CircularProgress', """  Alert, Box, Button,"""),
+        ('    clusterDr:', 'subtitle:', """    """),
+        ('    clusterDr:', 'subtitle:', """    """),
+        ('    overview:', '    ok:', ''),
+        ('    overview:', '    ok:', ''),
+    ]:
+        _i = _sr_source.index(_start)
+        _j = _sr_source.index(_end, _i + len(_start))
+        _sr_source = _sr_source[:_i] + _replacement + _sr_source[_j:]
+    _sr_page.write_text(_sr_source, encoding="utf-8")
+    changed.append(str(_sr_page.relative_to(ROOT)))
+
+
+_sr_test = FE / 'src/app/(dashboard)/automation/site-recovery/page.test.tsx'
+if _sr_test.exists() and 'keeps the selected task across products' not in _sr_test.read_text(encoding="utf-8"):
+    patch(_sr_test, [(re.escape(a), lambda match, value=b: value, None) for a, b in [
+        ("\n// MOAVI: 탭은 묶음(클러스터 간 DR · VMware → Proxmox DR) 안에 있음 — 묶음을 먼저 고른 뒤 탭을 엶\nasync function openSection(group: string, tab: string) {\n  await userEvent.click(screen.getByRole('tab', { name: group }))\n  await userEvent.click(screen.getByRole('tab', { name: tab }))\n}\n", "\nvi.mock('@/components/moavi/dr/MoaviDrTab', () => ({ default: ({ view }: { view: string }) => <div>VMware {view}</div> }))\n\nasync function openSection(group: string, tab: string) {\n  await userEvent.click(screen.getByRole('button', { name: group }))\n  const recovery = tab === 'Recovery plans' || tab === 'Emergency recovery'\n  await userEvent.click(screen.getByRole('tab', { name: recovery ? 'Recovery' : tab }))\n  if (recovery) await userEvent.click(screen.getByRole('button', { name: tab === 'Recovery plans' ? 'Recover the full plan' : 'Start a single VM' }))\n}\n"),
+        ("\n  await openSection('Cluster-to-cluster DR', 'Emergency recovery')\n\n", "\n  await openSection('Between Proxmox clusters', 'Emergency recovery')\n\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  await waitFor(() => expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeEnabled())\n", "  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Between Proxmox clusters', 'Replication')\n  await waitFor(() => expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeEnabled())\n"),
+        ("  expect(screen.getByText('Create job dialog')).toBeInTheDocument()\n  await openSection('Cluster-to-cluster DR', 'Failure simulation')\n  expect(screen.getByText('Simulation: false')).toBeInTheDocument()\n", "  expect(screen.getByText('Create job dialog')).toBeInTheDocument()\n  await openSection('Between Proxmox clusters', 'Drills')\n  expect(screen.getByText('Simulation: false')).toBeInTheDocument()\n"),
+        ("  expect(screen.queryByRole('button', { name: 'Create Replication Job' })).not.toBeInTheDocument()\n  // MOAVI: 복구 기능을 쓸 수 없으면 클러스터 간 DR 의 탭은 막히고 장애 시뮬레이션만 열림 (VMware → Proxmox DR 묶음은 따로 열림)\n  expect(screen.getByRole('tab', { name: 'Replication jobs' })).toBeDisabled()\n  expect(screen.getByRole('tab', { name: 'Recovery plans' })).toBeDisabled()\n  expect(screen.getByRole('tab', { name: 'Failure simulation' })).toHaveAttribute('aria-selected', 'true')\n  expect(screen.getByRole('tab', { name: 'VMware → Proxmox DR' })).not.toBeDisabled()\n})\n", "  expect(screen.queryByRole('button', { name: 'Create Replication Job' })).not.toBeInTheDocument()\n  // MOAVI: 복구 기능을 쓸 수 없으면 클러스터 간 DR 의 탭은 막히고 장애 시뮬레이션만 열림 (VMware → Proxmox 묶음은 따로 열림)\n  expect(screen.getByRole('tab', { name: 'Replication' })).toBeDisabled()\n  expect(screen.getByRole('tab', { name: 'Recovery' })).toBeDisabled()\n  expect(screen.getByRole('tab', { name: 'Drills' })).toHaveAttribute('aria-selected', 'true')\n  expect(screen.getByRole('button', { name: 'VMware → Proxmox' })).not.toBeDisabled()\n})\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Cluster-to-cluster DR', 'Recovery plans')\n  expect(screen.getByText('Recovery plans content')).toBeInTheDocument()\n  await openSection('Cluster-to-cluster DR', 'Emergency recovery')\n  expect(screen.getByText('Emergency content')).toBeInTheDocument()\n  expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()\n", "  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Between Proxmox clusters', 'Recovery plans')\n  expect(screen.getByText('Recovery plans content')).toBeInTheDocument()\n  await openSection('Between Proxmox clusters', 'Emergency recovery')\n  expect(screen.getByText('Emergency content')).toBeInTheDocument()\n  await openSection('Between Proxmox clusters', 'Replication')\n  expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Cluster-to-cluster DR', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))\n", "  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Between Proxmox clusters', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))\n"),
+        ("  await screen.findByText(/Storage discovery failed for a connection/)\n  expect(screen.getByRole('tab', { name: 'Cluster-to-cluster DR' })).toBeEnabled()\n  await userEvent.click(screen.getByRole('tab', { name: 'Cluster-to-cluster DR' }))\n  expect(screen.getByRole('tab', { name: 'Recovery plans' })).toBeEnabled()\n  expect(screen.getByRole('tab', { name: 'Emergency recovery' })).toBeEnabled()\n  expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()\n", "  await screen.findByText(/Storage discovery failed for a connection/)\n  expect(screen.getByRole('button', { name: 'Between Proxmox clusters' })).toBeEnabled()\n  await userEvent.click(screen.getByRole('button', { name: 'Between Proxmox clusters' }))\n  expect(screen.getByRole('tab', { name: 'Recovery' })).toBeEnabled()\n  await openSection('Between Proxmox clusters', 'Emergency recovery')\n  expect(screen.getByRole('button', { name: 'Start a single VM' })).toBeEnabled()\n  await openSection('Between Proxmox clusters', 'Replication')\n  expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()\n"),
+        ("  view.rerender(<SiteRecoveryPage />)\n  await waitFor(() => expect(screen.getByRole('tab', { name: 'Failure simulation' })).toHaveAttribute('aria-selected', 'true'))\n})\n", "  view.rerender(<SiteRecoveryPage />)\n  await waitFor(() => expect(screen.getByRole('tab', { name: 'Drills' })).toHaveAttribute('aria-selected', 'true'))\n})\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  if (label === 'Resume job') await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))\n  await userEvent.click(screen.getByRole('button', { name: label }))\n", "  renderWithProviders(<SiteRecoveryPage />)\n  if (label === 'Resume job') await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))\n  await userEvent.click(screen.getByRole('button', { name: label }))\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))\n  await userEvent.click(screen.getByRole('button', { name: 'Pause job' }))\n", "  renderWithProviders(<SiteRecoveryPage />)\n  await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))\n  await userEvent.click(screen.getByRole('button', { name: 'Pause job' }))\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))\n  await userEvent.click(screen.getByRole('button', { name: 'Pause job' }))\n", "  renderWithProviders(<SiteRecoveryPage />)\n  await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))\n  await userEvent.click(screen.getByRole('button', { name: 'Pause job' }))\n"),
+        ("  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Cluster-to-cluster DR', 'Emergency recovery')\n  await userEvent.click(screen.getByRole('button', { name: 'Start DR VM' }))\n", "  renderWithProviders(<SiteRecoveryPage />)\n  await openSection('Between Proxmox clusters', 'Emergency recovery')\n  await userEvent.click(screen.getByRole('button', { name: 'Start DR VM' }))\n"),
+        ("\n  await userEvent.click(screen.getByRole('button', { name: 'Create Recovery Plan' }))\n", "\n  await openSection('Between Proxmox clusters', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Create Recovery Plan' }))\n"),
+        ("\n  await openSection('Cluster-to-cluster DR', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))\n", "\n  await openSection('Between Proxmox clusters', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))\n"),
+        ("\n  await openSection('Cluster-to-cluster DR', 'Recovery plans')\n  expect(screen.queryByRole('button', { name: 'Submit plan' })).not.toBeInTheDocument()\n", "\n  await openSection('Between Proxmox clusters', 'Recovery plans')\n  expect(screen.queryByRole('button', { name: 'Submit plan' })).not.toBeInTheDocument()\n"),
+        ("\n  await openSection('Cluster-to-cluster DR', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))\n", "\n  await openSection('Between Proxmox clusters', 'Recovery plans')\n  await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))\n"),
+        ("\n  await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))\n  expect(screen.queryByText(/Edit job dialog/)).not.toBeInTheDocument()\n", "\n  await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))\n  expect(screen.queryByText(/Edit job dialog/)).not.toBeInTheDocument()\n"),
+        ('})\n', "})\n\nit('keeps the selected task across products and limits creation to its task', async () => {\n  state.discovery = { src: storage(['zfs']), dst: storage(['zfs']) }\n  renderWithProviders(<SiteRecoveryPage />)\n  expect(screen.getAllByRole('tab')).toHaveLength(4)\n  expect(screen.queryByRole('button', { name: 'Create Replication Job' })).toBeNull()\n  await openSection('Between Proxmox clusters', 'Replication')\n  await userEvent.click(screen.getByRole('button', { name: 'VMware → Proxmox' }))\n  expect(screen.getByText('VMware jobs')).toBeVisible()\n  await userEvent.click(screen.getByRole('tab', { name: 'Drills' }))\n  await userEvent.click(screen.getByRole('button', { name: 'Between Proxmox clusters' }))\n  expect(screen.getByRole('tab', { name: 'Drills' })).toHaveAttribute('aria-selected', 'true')\n})\n\nit('opens the VMware overview from the dashboard link', async () => {\n  window.history.replaceState(null, '', '?tab=hypervisor')\n  try {\n    state.discovery = discovered()\n    renderWithProviders(<SiteRecoveryPage />)\n    expect(await screen.findByText('VMware dashboard')).toBeVisible()\n  } finally {\n    window.history.replaceState(null, '', window.location.pathname)\n  }\n})\n"),
+    ]])
+
+
+_sr_test = FE / 'src/components/automation/site-recovery/EmergencyDRTab.test.tsx'
+if _sr_test.exists() and 'fireEvent.click(bodyRow())' not in _sr_test.read_text(encoding="utf-8"):
+    patch(_sr_test, [(re.escape(a), lambda match, value=b: value, None) for a, b in [
+        ('    const { props } = harness({ plans: [plan()] })\n\n', '    const { props } = harness({ plans: [plan()] })\n    fireEvent.click(bodyRow())\n\n'),
+        ("    const { props } = harness({ plans: [plan({ status: 'failed_over' })] })\n\n", "    const { props } = harness({ plans: [plan({ status: 'failed_over' })] })\n    fireEvent.click(bodyRow())\n\n"),
+        ("    const { props } = harness({ plans: [plan({ status: 'failing_back' })] })\n\n", "    const { props } = harness({ plans: [plan({ status: 'failing_back' })] })\n    fireEvent.click(bodyRow())\n\n"),
+        ("    harness({ plans: [plan({ status: 'executing' })] })\n\n", "    harness({ plans: [plan({ status: 'executing' })] })\n    fireEvent.click(bodyRow())\n\n"),
+        ("    harness({ plans: [plan({ status: 'brand-new-state' as RecoveryPlan['status'] })] })\n\n", "    harness({ plans: [plan({ status: 'brand-new-state' as RecoveryPlan['status'] })] })\n    fireEvent.click(bodyRow())\n\n"),
+        ('    harness({ plans: [plan()] })\n\n', '    harness({ plans: [plan()] })\n    fireEvent.click(bodyRow())\n\n'),
+        ("\n    expect(screen.getByText('1 of 2 guests failed over')).toBeInTheDocument()\n", "\n    fireEvent.click(bodyRow())\n    expect(screen.getByText('1 of 2 guests failed over')).toBeInTheDocument()\n"),
+    ]])
+
+# 사이트 복구 화면 문구 (기존 번역 파일의 다른 항목과 서식은 유지)
+_sr_labels = _json.loads((KIT / "i18n/site-recovery.json").read_text(encoding="utf-8"))
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _file = FE / f"src/messages/{_lang}.json"
+    _before = _file.read_text(encoding="utf-8")
+    _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _sr_labels.items()}
+    _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n    ")
+    _after = re.sub(r'(^  "siteRecovery": \{\n)(?:    "workspace": \{\n.*?^    \},\n)?',
+                    lambda m: m[1] + '    "workspace": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    if _lang == "ko":
+        _after = _after.replace("스냅샷 탭의 고아 스냅샷 정리", "복제 탭의 관리 > 고아 스냅샷 정리")
+    if _after != _before:
+        _json.loads(_after)
+        _file.write_text(_after, encoding="utf-8")
+        changed.append(str(_file.relative_to(ROOT)))
+# 사이트 복구 화면 끝
+
 # 사이트 복구의 목록과 전환 창은 6-1에서 overlay 원본을 복사한다.
 # 여러 창에서 공유하는 실행 기록과 캡처는 upstream 구현에 표시 변경만 적용한다.
 component_view('automation/site-recovery/ExecutionTrace.tsx', "role='log'", [

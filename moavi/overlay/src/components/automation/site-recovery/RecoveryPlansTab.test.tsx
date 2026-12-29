@@ -48,7 +48,7 @@ function Harness({
   onFailback,
   onEditPlan,
   onDeletePlan,
-  jobs = [],
+  training, jobs = [],
 }: {
   plans: RecoveryPlan[]
   history?: RecoveryExecution[]
@@ -58,12 +58,13 @@ function Harness({
   onFailback?: (id: string) => void
   onEditPlan?: (id: string) => void
   onDeletePlan?: (id: string) => void
+  training?: boolean
   jobs?: ReplicationJob[]
 }) {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
 
   return (
-    <RecoveryPlansTab
+    <RecoveryPlansTab training={training}
       plans={plans}
       jobs={jobs}
       loading={false}
@@ -83,13 +84,13 @@ function Harness({
   )
 }
 
-function renderTab(plans: RecoveryPlan[], history: RecoveryExecution[] = []) {
+function renderTab(plans: RecoveryPlan[], history: RecoveryExecution[] = [], training = false) {
   const onTestFailover = vi.fn()
   const onCleanupTest = vi.fn()
   const onHistoryCleared = vi.fn()
 
   renderWithProviders(
-    <Harness
+    <Harness training={training}
       plans={plans}
       history={history}
       onTestFailover={onTestFailover}
@@ -117,7 +118,7 @@ function execution(overrides: Partial<RecoveryExecution> = {}): RecoveryExecutio
 
 describe('RecoveryPlansTab — cleanup pending indicators', () => {
   it('shows the "Cleanup pending" chip and a disabled Test Failover + Cleanup button when a test is active', async () => {
-    const { onCleanupTest } = renderTab([plan({ active_test_execution_id: 'exec-1' })])
+    const { onCleanupTest } = renderTab([plan({ active_test_execution_id: 'exec-1' })], [], true)
 
     expect(screen.getByText('Cleanup pending')).toBeInTheDocument()
 
@@ -131,7 +132,7 @@ describe('RecoveryPlansTab — cleanup pending indicators', () => {
   })
 
   it('shows the "Test failover in progress" chip and no Cleanup button while the test is still executing', async () => {
-    renderTab([plan({ active_test_execution_id: 'exec-1', status: 'executing' })])
+    renderTab([plan({ active_test_execution_id: 'exec-1', status: 'executing' })], [], true)
 
     expect(screen.getByText('Test failover in progress')).toBeInTheDocument()
     expect(screen.queryByText('Cleanup pending')).not.toBeInTheDocument()
@@ -143,7 +144,7 @@ describe('RecoveryPlansTab — cleanup pending indicators', () => {
   })
 
   it('shows no chip, an enabled Test Failover button and no Cleanup button when no test is active', async () => {
-    renderTab([plan({ active_test_execution_id: null })])
+    renderTab([plan({ active_test_execution_id: null })], [], true)
 
     expect(screen.queryByText('Cleanup pending')).not.toBeInTheDocument()
 
@@ -160,7 +161,7 @@ describe('RecoveryPlansTab — failed-over lockdown', () => {
 
     await openDrawer()
 
-    expect(screen.getByRole('button', { name: 'Test Failover' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Test Failover' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Failover' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Failback' })).not.toBeDisabled()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
@@ -183,12 +184,12 @@ describe('RecoveryPlansTab — failed-over lockdown', () => {
     expect(screen.getByRole('button', { name: 'Failover' })).not.toBeDisabled()
   })
 
-  it('leaves Test Failover and Failover enabled for a ready plan', async () => {
+  it('leaves production Failover enabled for a ready plan', async () => {
     renderTab([plan({ status: 'ready' })])
 
     await openDrawer()
 
-    expect(screen.getByRole('button', { name: 'Test Failover' })).not.toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Test Failover' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Failover' })).not.toBeDisabled()
   })
 })
@@ -408,10 +409,25 @@ it('keeps history actions on the plan selected by keyboard, filter and search', 
   const dialog = screen.getByRole('dialog')
   expect(dialog).toHaveTextContent('Billing')
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Search and filters/ }))
   await userEvent.click(await screen.findByRole('button', { name: /Ready plans/ }))
   expect(screen.queryByText('Billing')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
   await userEvent.type(screen.getByRole('searchbox'), 'bill')
   expect(screen.queryByText('Prod DR')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByText('Billing'))
   expect(screen.getByText('Billing').closest('tr')).toHaveAttribute('aria-selected', 'true')
+})
+
+it.each(['failed_over', 'ready'] as const)('guards test failover in training for %s', async status => {
+  const { onTestFailover } = renderTab([plan({ status })], [], true)
+  await openDrawer()
+  const button = screen.getByRole('button', { name: 'Test Failover' })
+  if (status === 'failed_over') expect(button).toBeDisabled()
+  else {
+    expect(button).toBeEnabled()
+    await userEvent.click(button)
+    expect(onTestFailover).toHaveBeenCalledWith('plan-1')
+  }
+  expect(screen.queryByRole('button', { name: 'Failover' })).toBeNull()
 })
