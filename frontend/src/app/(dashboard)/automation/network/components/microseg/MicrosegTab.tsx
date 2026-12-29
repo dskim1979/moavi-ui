@@ -341,6 +341,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
       )}
       {firewall && (
         <DeploymentWizard
+          connectionName={connectionName}
           open={wizardOpen}
           onClose={() => setWizardOpen(false)}
           selectedConnection={connectionId}
