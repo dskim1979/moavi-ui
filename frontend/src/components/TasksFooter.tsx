@@ -1030,7 +1030,7 @@ export default function TasksFooter({
                 sx={{
                   px: 1.25, py: 0.25, cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
                   bgcolor: activeTab === 'proxmox' ? 'rgba(231,227,252,0.12)' : 'transparent',
-                  opacity: activeTab === 'proxmox' ? 1 : 0.5,
+                  opacity: activeTab === 'proxmox' ? 1 : 0.7,
                   '&:hover': { opacity: 1 },
                   display: 'flex', alignItems: 'center', gap: 0.5,
                 }}
@@ -1043,7 +1043,7 @@ export default function TasksFooter({
                 sx={{
                   px: 1.25, py: 0.25, cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
                   bgcolor: activeTab === 'proxcenter' ? 'rgba(231,227,252,0.12)' : 'transparent',
-                  opacity: activeTab === 'proxcenter' ? 1 : 0.5,
+                  opacity: activeTab === 'proxcenter' ? 1 : 0.7,
                   '&:hover': { opacity: 1 },
                   display: 'flex', alignItems: 'center', gap: 0.5,
                   borderLeft: '1px solid rgba(231,227,252,0.15)',
@@ -1102,9 +1102,11 @@ export default function TasksFooter({
                 fontSize: '0.75rem',
                 color: 'inherit',
                 borderRadius: 1,
-                border: '1px solid rgba(231,227,252,0.15)',
-                bgcolor: 'rgba(231,227,252,0.04)',
-                '&.Mui-focused': { borderColor: 'rgba(231,227,252,0.4)' },
+                // MOAVI: 짙은 작업 막대에서 안내 글자 · 테두리가 거의 안 보이던 것
+                border: '1px solid rgba(231,227,252,0.32)',
+                bgcolor: 'rgba(231,227,252,0.06)',
+                '& input::placeholder': { color: 'rgba(231,227,252,0.78)', opacity: 1 },
+                '&.Mui-focused': { borderColor: 'rgba(231,227,252,0.6)' },
               }}
             />
             {activeTab === 'proxmox' && (
@@ -1115,6 +1117,8 @@ export default function TasksFooter({
                   sx={{
                     height: 18,
                     fontSize: '0.7rem',
+                    color: '#fff',
+                    bgcolor: 'rgba(231,227,252,0.2)',
                     '& .MuiChip-label': { px: 0.75 }
                   }}
                 />
@@ -1128,9 +1132,10 @@ export default function TasksFooter({
                       height: 18,
                       fontSize: '0.7rem',
                       gap: 0.5,
-                      color: theme.palette.primary.main,
-                      borderColor: alpha(theme.palette.primary.main, 0.5),
-                      '& .MuiChip-icon': { ml: 0.5, mr: -0.25, color: theme.palette.primary.main },
+                      // MOAVI: 짙은 막대 위 진한 파랑은 안 보여 — 밝은 파랑
+                      color: theme.palette.primary.light,
+                      borderColor: alpha(theme.palette.primary.light, 0.7),
+                      '& .MuiChip-icon': { ml: 0.5, mr: -0.25, color: theme.palette.primary.light },
                       '& .MuiChip-label': { px: 0.75 }
                     }}
                   />
@@ -1159,6 +1164,8 @@ export default function TasksFooter({
                 sx={{
                   height: 18,
                   fontSize: '0.7rem',
+                  color: '#fff',
+                  bgcolor: 'rgba(231,227,252,0.2)',
                   '& .MuiChip-label': { px: 0.75 }
                 }}
               />

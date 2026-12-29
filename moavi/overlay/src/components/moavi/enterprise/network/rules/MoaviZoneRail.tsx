@@ -10,7 +10,7 @@ import { useState } from 'react'
 
 import { useLocale } from 'next-intl'
 
-import { Box, Button, ButtonBase, IconButton, InputBase, Typography, alpha } from '@mui/material'
+import { Box, Button, ButtonBase, IconButton, InputBase, Typography, alpha, useTheme } from '@mui/material'
 
 import { zoneEgress, type MicrosegFlow, type MicrosegZone } from '@/lib/microseg/types'
 
@@ -58,26 +58,29 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
 }) {
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [q, setQ] = useState('')
+  const dark = useTheme().palette.mode === 'dark'
   const needle = q.trim().toLowerCase()
   const shown = needle ? zones.filter(z => z.name.toLowerCase().includes(needle) || (memberNames?.(z) ?? []).some(n => n.toLowerCase().includes(needle))) : zones
   // 한 줄: 고르면 왼쪽 파란 띠와 옅은 바탕
   const row = (on: boolean) => ({
     width: '100%', display: 'flex', alignItems: 'center', gap: 1.25, textAlign: 'left', px: 1.75, py: 1.1,
     borderLeft: 3, borderColor: on ? MOAVI_BLUE : 'transparent', borderBottom: 1, borderBottomColor: 'divider',
-    bgcolor: on ? alpha(MOAVI_BLUE, 0.08) : 'transparent', '&:hover': { bgcolor: alpha(MOAVI_BLUE, on ? 0.1 : 0.04) },
+    bgcolor: on ? alpha(MOAVI_BLUE, dark ? 0.2 : 0.12) : 'transparent', '&:hover': { bgcolor: alpha(MOAVI_BLUE, on ? 0.14 : 0.05) },
   }) as const
   const chevron = <i className='ri-arrow-right-s-line' style={{ fontSize: 18, opacity: 0.55 }} />
+  // 업무 화면 패널: 진한 회색 테두리 · 연회색 머리 줄 (영역 한 장과 같은 규칙)
+  const line = dark ? 'divider' : '#D0D5DD'
+  const headBg = dark ? alpha('#fff', 0.04) : '#F7F8FA'
 
   return (
-    <Box data-testid='moavi-zone-rail' component='nav' aria-label={L.title} sx={{ display: 'flex', flexDirection: 'column', border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden', minHeight: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.75, pt: 1.5, pb: 1 }}>
-        <Box sx={{ width: 30, height: 30, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: alpha(MOAVI_BLUE, 0.1), color: MOAVI_BLUE }}><i className='ri-layout-grid-line' /></Box>
-        <Typography sx={{ fontWeight: 600, fontSize: 15, flex: 1 }}>{L.title} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>({zones.length})</Box></Typography>
+    <Box data-testid='moavi-zone-rail' component='nav' aria-label={L.title} sx={{ display: 'flex', flexDirection: 'column', border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden', minHeight: 0 }}>
+      <Box data-testid='moavi-zone-rail-head' sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, height: 40, flexShrink: 0, bgcolor: headBg, borderBottom: 1, borderColor: line }}>
+        <Typography sx={{ fontWeight: 600, fontSize: 14, flex: 1 }}>{L.title} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, ml: 0.5 }}>{zones.length}</Box></Typography>
         {onAdd && <Button size='small' onClick={onAdd} startIcon={<i className='ri-add-line' />} sx={{ textTransform: 'none', minWidth: 0 }}>{L.add}</Button>}
         {onReload && <IconButton size='small' aria-label={L.reload} onClick={onReload}><i className='ri-refresh-line' /></IconButton>}
       </Box>
-      <Box sx={{ px: 1.75, pb: 1.25 }}>
-        <InputBase fullWidth value={q} onChange={e => setQ(e.target.value)} placeholder={L.search} inputProps={{ 'aria-label': L.search }} startAdornment={<i className='ri-search-line' style={{ marginRight: 8, opacity: 0.6 }} />} sx={{ px: 1.25, py: 0.5, border: 1, borderColor: 'divider', borderRadius: 2, fontSize: 13 }} />
+      <Box sx={{ px: 1.25, py: 1 }}>
+        <InputBase fullWidth value={q} onChange={e => setQ(e.target.value)} placeholder={L.search} inputProps={{ 'aria-label': L.search }} startAdornment={<i className='ri-search-line' style={{ marginRight: 8, opacity: 0.6 }} />} sx={{ px: 1.25, py: 0.25, border: 1, borderColor: line, borderRadius: 1, fontSize: 13 }} />
       </Box>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', borderTop: 1, borderColor: 'divider' }}>
         <ButtonBase onClick={() => onSelect(ALL_ZONES)} aria-current={selected === ALL_ZONES ? 'true' : undefined} data-testid='moavi-zone-rail-all' sx={row(selected === ALL_ZONES)}>
@@ -110,7 +113,7 @@ export default function MoaviZoneRail({ zones, flows, selected, membersOf, membe
           )
         })}
       </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.75, py: 1, borderTop: 1, borderColor: 'divider', fontSize: 12, color: 'text.secondary' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.9, borderTop: 1, borderColor: line, bgcolor: headBg, fontSize: 12, color: 'text.secondary' }}>
         <i className='ri-information-line' style={{ color: MOAVI_BLUE }} />{L.foot(zones.length, selected === ALL_ZONES)}
       </Box>
     </Box>
