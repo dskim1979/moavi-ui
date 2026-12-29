@@ -1,7 +1,8 @@
 'use client'
 
+import { sheet, split } from '@/components/automation/site-recovery/RecoveryLayout'
 import { useRecoveryList } from '@/components/automation/site-recovery/RecoveryList'
-import { NetSelect, netBorder, netRow, netHead, NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetSelect, NetMetrics, netBorder, netRow, netHead, NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 // MOAVI 사이트 복구 > 'VMware → Proxmox DR' 묶음 — VMware 에서 Proxmox 로 복제한 VM 의 DR
 //  ① 보호 그룹: VM 을 묶어 같은 예약 · 켜는 순서 · 훈련 설정 / 그룹 없는 복제도 보임
@@ -1836,170 +1837,474 @@ function JobList({
   )
 }
 
-function JobDialog({ g, names, J, ko, disabled, onClose, onEdit, onDelete, onRemoveVm, onAddVm, onChanged }: {
-  g: Group; names: Record<string, string>; J: JL; ko: boolean; disabled: boolean; onClose: () => void; onEdit: () => void; onDelete: () => void
-  onRemoveVm: (jobId: string, name: string) => void; onAddVm: () => void; onChanged: () => void
+function replicaState(r: Replica | null) {
+  return !r
+    ? 'error'
+    : r.failover
+      ? 'failed_over'
+      : r.transfer
+        ? 'syncing'
+        : r.rpo.reason === 'error'
+          ? 'error'
+          : r.paused
+            ? 'paused'
+            : !r.hasCopy
+              ? 'pending'
+              : r.rpo.ok
+                ? 'synced'
+                : 'late'
+}
+
+function JobDialog({
+  g,
+  names,
+  J,
+  ko,
+  disabled,
+  onClose,
+  onEdit,
+  onDelete,
+  onRemoveVm,
+  onAddVm,
+  onChanged
+}: {
+  g: Group
+  names: Record<string, string>
+  J: JL
+  ko: boolean
+  disabled: boolean
+  onClose: () => void
+  onEdit: () => void
+  onDelete: () => void
+  onRemoveVm: (jobId: string, name: string) => void
+  onAddVm: () => void
+  onChanged: () => void
 }) {
   const toast = useToast()
   const [win, setWin] = useState<'1h' | '6h' | '24h' | '7d'>('24h')
   const st = jobState(g)
   const f = jobFigures(g)
-  const ids = f.rs.map(r => r.id)
+  const ids = f.rs.map((r) => r.id)
   const { data: th, isLoading: thLoading } = useSWR(ids.length ? ['dr-job-th', win, ...ids] : null, async () => {
-    const all = await Promise.all(ids.map(id => fetcher(replicaThroughputUrl(id, win)).then(j => (Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [])).catch(() => [])))
-    return all.flat().map((p: any) => ({ ts: Date.parse(p.timestamp), bps: Number(p.bytes_per_sec) || 0 })).filter(p => Number.isFinite(p.ts)).sort((a, b) => a.ts - b.ts)
+    const all = await Promise.all(
+      ids.map((id) =>
+        fetcher(replicaThroughputUrl(id, win))
+          .then((j) => (Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : []))
+          .catch(() => [])
+      )
+    )
+    return all
+      .flat()
+      .map((p: any) => ({ ts: Date.parse(p.timestamp), bps: Number(p.bytes_per_sec) || 0 }))
+      .filter((p) => Number.isFinite(p.ts))
+      .sort((a, b) => a.ts - b.ts)
   })
   const each = async (action: string, list: Replica[]) => {
     try {
       for (const r of list) {
-        const res = await fetch(`/api/v1/moavi/replicas/${encodeURIComponent(r.id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
-        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(`${r.name}: ${j?.error || res.status}`) }
+        const res = await fetch(`/api/v1/moavi/replicas/${encodeURIComponent(r.id)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        })
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}))
+          throw new Error(`${r.name}: ${j?.error || res.status}`)
+        }
       }
-      toast.success(ko ? '요청했습니다' : 'Requested'); onChanged()
-    } catch (e: any) { toast.error(String(e?.message || e)) }
+      toast.success(ko ? '요청했습니다' : 'Requested')
+      onChanged()
+    } catch (e: any) {
+      toast.error(String(e?.message || e))
+    }
   }
   const failedOver = st === 'failed_over'
   const paused = st === 'paused'
   const src = routeOf(g)
   const engine = f.rs[0]?.engine === 'xcpng' ? 'Citrix XenServer' : 'VMware'
-  const link: LinkState = st === 'syncing' ? 'syncing' : st === 'error' ? 'error' : st === 'paused' || failedOver ? 'paused' : st === 'late' || st === 'pending' ? 'degraded' : 'ok'
-  const caption = st === 'syncing' ? `${f.pct != null ? `${f.pct}%` : '…'}${f.bps ? ` · ${fmtRate(f.bps)}` : ''}` : f.last ? `${J.last} ${relTime(f.last, ko, J)}` : '—'
-  const errs = f.rs.filter(r => r.lastError && r.rpo.reason === 'error')
-  const logs = f.rs.flatMap(r => (r.recent ?? []).map(x => ({ at: x.at, ok: x.ok, text: x.ok ? J.logOk(r.name, x.kind, fmtSize(x.bytes), fmtDur(x.durationSec, ko)) : J.logFail(r.name) })))
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 50)
+  const link: LinkState =
+    st === 'syncing'
+      ? 'syncing'
+      : st === 'error'
+        ? 'error'
+        : st === 'paused' || failedOver
+          ? 'paused'
+          : st === 'late' || st === 'pending'
+            ? 'degraded'
+            : 'ok'
+  const caption =
+    st === 'syncing'
+      ? `${f.pct != null ? `${f.pct}%` : '…'}${f.bps ? ` · ${fmtRate(f.bps)}` : ''}`
+      : f.last
+        ? `${J.last} ${relTime(f.last, ko, J)}`
+        : '—'
+  const errs = f.rs.filter((r) => r.lastError && r.rpo.reason === 'error')
+  const logs = f.rs
+    .flatMap((r) =>
+      (r.recent ?? []).map((x) => ({
+        at: x.at,
+        ok: x.ok,
+        text: x.ok ? J.logOk(r.name, x.kind, fmtSize(x.bytes), fmtDur(x.durationSec, ko)) : J.logFail(r.name)
+      }))
+    )
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, 50)
   const end = (label: string, logo: string, name: string, accent: string) => (
-    <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 8px 8px', px: 1.25, py: 1, minWidth: 0, bgcolor: 'background.paper' }}>
-      <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
+    <Box
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderTop: `3px solid ${accent}`,
+        borderRadius: '3px',
+        px: 1.25,
+        py: 1,
+        minWidth: 0,
+        bgcolor: 'background.paper'
+      }}
+    >
+      <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>
+        {label}
+      </Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
         <ProductLogo product={logo} size={16} color={accent} dark={false} />
-        <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+        <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {name}
+        </Typography>
       </Box>
     </Box>
   )
-  const stores = [...new Set(f.rs.map(r => r.targetStorage).filter(Boolean))].join(', ')
+  const tr = useNetText()
+  const transfers = f.rs.flatMap((r) => (r.transfer ? [r.transfer] : []))
+  const done = transfers.length && transfers.every((t) => t.doneBytes != null) ? transfers.reduce((sum, t) => sum + t.doneBytes!, 0) : null
+  const left =
+    transfers.length && transfers.every((t) => t.remainingBytes != null) ? transfers.reduce((sum, t) => sum + t.remainingBytes!, 0) : null
+  const stores = [...new Set(f.rs.map((r) => r.targetStorage).filter(Boolean))].join(', ')
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth='lg' data-testid='dr-job-dialog'
-      PaperProps={{ sx: { m: { xs: 0, sm: 4 }, width: { xs: '100%', sm: 'auto' }, maxWidth: { xs: '100%', sm: 1180 }, height: { xs: '100%', sm: 'auto' }, maxHeight: { sm: '90vh' }, borderRadius: { xs: 0, sm: 1 } } }}>
-      <AppDialogTitle icon={<ProductLogo product={engine} size={24} color='#78B829' dark={false} />} onClose={onClose}>
-        <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
-          <Box component='span' title={g.name} sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</Box>
-          <Box component='span' sx={{ flexShrink: 0, color: 'text.secondary', fontWeight: 400 }}>- {engine === 'VMware' ? J.replication : J.replication.replace('VMware', engine)}</Box>
-        </Box>
+    <Dialog open onClose={onClose} fullWidth maxWidth='lg' data-testid='dr-job-dialog' sx={sheet(true)}>
+      <AppDialogTitle icon={<i className='ri-stack-line' />} onClose={onClose}>
+        {g.name} · {J.replication}
       </AppDialogTitle>
-      <Box sx={{ px: 2.5, pb: 2.5, pt: 0.5, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto', overflowWrap: 'anywhere', '& > *': { flexShrink: 0 } }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-          <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} disabled={disabled || failedOver || !f.rs.length} data-testid='dr-job-sync'
-            onClick={() => void each('syncNow', f.rs.filter(r => r.active))}>{J.syncNow}</Button>
-          {paused
-            ? <Button variant='outlined' size='small' startIcon={<i className='ri-play-circle-line' />} disabled={disabled} data-testid='dr-job-resume' onClick={() => void each('resume', f.rs.filter(r => r.paused))}>{J.resume}</Button>
-            : <Button variant='outlined' size='small' startIcon={<i className='ri-pause-line' />} disabled={disabled || failedOver || !f.rs.length} data-testid='dr-job-pause' onClick={() => void each('pause', f.rs.filter(r => r.active && !r.paused))}>{J.pause}</Button>}
-          <Tooltip title={J.edit} arrow><span><IconButton size='small' aria-label={J.edit} disabled={disabled} onClick={onEdit} data-testid='dr-group-edit'><i className='ri-edit-line' /></IconButton></span></Tooltip>
-          <Tooltip title={J.del} arrow><IconButton size='small' color='error' aria-label={J.del} onClick={onDelete} data-testid='dr-group-del'><i className='ri-delete-bin-line' /></IconButton></Tooltip>
-          <Box sx={{ ml: 'auto' }}><Chip size='small' label={J.st[st]} color={JOB_CHIP[st]} variant={paused ? 'outlined' : 'filled'} /></Box>
-        </Box>
-        {errs.length > 0 && <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-error-warning-line' />}>{errs.map(r => `${r.name}: ${r.lastError}`).join(' · ')}</Alert>}
+      <DialogContent sx={{ bgcolor: 'background.default' }}>
+        <NetMetrics
+          items={[
+            { label: tr('구성원 VM', 'Member VMs'), value: g.members.length, hint: nodesOf(f.rs), icon: 'computer-line' },
+            {
+              label: J.rpoActual,
+              value: fmtDur(f.actual, ko),
+              hint: J.rpoTarget + ' ' + fmtDur(f.target, ko),
+              color: rpoTone(f.ratio),
+              icon: 'time-line'
+            },
+            { label: J.sched, value: jobSchedule(g), hint: J.last + ' ' + fmtTime(f.last, ko), icon: 'calendar-line' },
+            ...(done != null
+              ? [
+                  {
+                    label: tr('복사 완료', 'Copied'),
+                    value: fmtSize(done),
+                    hint: left != null ? tr('남음 ', 'Left ') + fmtSize(left) : undefined,
+                    icon: 'database-line'
+                  }
+                ]
+              : []),
+            { label: J.thr, value: fmtRate(f.bps), hint: f.pct != null ? f.pct + '%' : undefined, icon: 'pulse-line' },
+            { label: tr('최근 기록 복제량', 'Recent bytes'), value: fmtSize(recentBytes(f.rs)), icon: 'bar-chart-line' }
+          ]}
+        />
+        {errs.length > 0 && (
+          <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-error-warning-line' />}>
+            {errs.map((r) => `${r.name}: ${r.lastError}`).join(' · ')}
+          </Alert>
+        )}
 
-        <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, mb: 2, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
-          gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, max-content) minmax(80px, 1fr) minmax(0, max-content)' } }}>
-          {end(J.source, engine, names[src.src] ?? src.src ?? '—', '#1668E3')}
-          <Box data-testid='dr-job-flow' data-state={link} sx={{ textAlign: 'center', minWidth: 0 }}>
-            <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600 }}>{caption}</Typography>
-            <FlowLine state={link} height={24} compact />
-          </Box>
-          {end(J.target, 'proxmox', `${names[src.tgt] ?? src.tgt ?? '—'}${stores ? ` / ${stores}` : ''}`, '#1D9E75')}
-        </Box>
-
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 3, rowGap: 2 }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Box sx={{ display: 'grid', gap: 1.5, py: 1.25, borderTop: 1, borderBottom: 1, borderColor: 'divider', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' } }}>
-              {[
-                [J.sched, g.policyText?.replicaSchedule ?? ([...new Set(f.rs.map(r => r.scheduleText).filter(Boolean))].join(', ') || '—')],
-                [J.rpoTarget, fmtDur(f.target, ko)],
-                [J.rpoActual, fmtDur(f.actual, ko), rpoTone(f.ratio)],
-                [J.thr, f.bps ? fmtRate(f.bps) : '—'],
-                [J.last, relTime(f.last, ko, J)],
-                [J.next, f.next && !paused ? relTime(f.next, ko, J, true) : '—'],
-              ].map(([label, value, color]) => (
-                <Box key={label as string} sx={{ minWidth: 0 }}>
-                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>{label}</Typography>
-                  <Typography sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.3, color: (color as string) || 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(value)}>{value}</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>
+          <Box sx={split}>
+            <NetPanel title={g.name} action={<Chip size='small' color={JOB_CHIP[st]} label={J.st[st]} />} icon='server-line'>
+              <Box
+                sx={{
+                  display: 'grid',
+                  alignItems: 'center',
+                  gap: 1,
+                  p: 2,
+                  gridTemplateColumns: 'minmax(0,1fr) minmax(70px,0.8fr) minmax(0,1fr)'
+                }}
+              >
+                {end(J.source, engine, names[src.src] || engine, 'var(--mui-palette-primary-main)')}
+                <Box data-testid='dr-job-flow' data-state={link} sx={{ textAlign: 'center' }}>
+                  <Typography variant='caption'>{caption}</Typography>
+                  <FlowLine state={link} height={24} compact />
                 </Box>
-              ))}
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, mb: 1 }}>
-              <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, flex: 1 }}>{J.perVm}</Typography>
-              {!disabled && <Button size='small' startIcon={<i className='ri-add-line' />} onClick={onAddVm} data-testid={`dr-member-add-${g.id}`}>{J.addVm}</Button>}
-            </Box>
-            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }} data-testid={`dr-job-vms-${g.id}`}>
-              {g.members.map((m, i) => {
-                const r = m.replica
-                const s = !r ? 'error' : r.failover ? 'failed_over' : r.transfer ? 'syncing' : r.rpo.reason === 'error' ? 'error' : r.paused ? 'paused' : !r.hasCopy ? 'pending' : r.rpo.ok ? 'synced' : 'late'
-                const c = JOB_CHIP[s]
-                return (
-                  <Box key={m.jobId} data-testid={`dr-member-${m.jobId}`} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
-                    <Tooltip title={`${J.st[s]}${r?.lastError ? `: ${r.lastError}` : ''}`} arrow>
-                      <Box component='span' sx={{ position: 'relative', display: 'inline-flex', flexShrink: 0, lineHeight: 0, fontSize: '1.05rem', color: 'text.secondary' }}>
-                        <i className='ri-computer-line' />
-                        <Box component='span' sx={{ position: 'absolute', bottom: -1, right: -2, width: 7, height: 7, borderRadius: '50%', border: '1.5px solid', borderColor: 'background.paper', bgcolor: c === 'default' ? 'text.disabled' : `${c}.main` }} />
-                      </Box>
-                    </Tooltip>
-                    <Typography variant='body2' sx={{ fontWeight: 600, overflowWrap: 'anywhere', maxWidth: '75%' }}>{`${i + 1}. ${r?.targetVmid ? `${r.targetVmid} · ` : ''}${r?.name ?? m.jobId}`}</Typography>
-                    <Box sx={{ flex: '1 1 160px', minWidth: 0, px: 1 }}>
-                      {r ? <ReplicaTransfer r={r} ko={ko} compact /> : null}
-                    </Box>
-                    {!disabled && (
-                      <Tooltip title={J.removeVm} arrow>
-                        <IconButton size='small' aria-label={J.removeVm} data-testid={`dr-member-remove-${m.jobId}`} onClick={() => onRemoveVm(m.jobId, r?.name ?? m.jobId)} sx={{ p: 0.25 }}>
-                          <i className='ri-close-line' style={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </Box>
-                )
-              })}
-            </Box>
-          </Box>
-
-          <Box sx={{ minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', mb: 1 }}>
-              <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>{J.bw}</Typography>
-              <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
-                {(['1h', '6h', '24h', '7d'] as const).map(w => <ToggleButton key={w} value={w}>{J.win[w]}</ToggleButton>)}
-              </ToggleButtonGroup>
-            </Box>
-            {thLoading && !th ? <LinearProgress sx={{ mb: 1 }} /> : th && th.length >= 2 ? (
-              <Box sx={{ width: '100%', height: 200 }} data-testid='dr-job-bw'>
-                <ChartContainer>
-                  <AreaChart data={th} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                    <defs><linearGradient id='drJobBw' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stopColor='#1668E3' stopOpacity={0.3} /><stop offset='100%' stopColor='#1668E3' stopOpacity={0.02} /></linearGradient></defs>
-                    <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='rgba(128,128,128,0.2)' />
-                    <XAxis dataKey='ts' type='number' scale='time' domain={['dataMin', 'dataMax']} minTickGap={36} tick={{ fontSize: 10 }}
-                      tickFormatter={v => new Date(Number(v)).toLocaleString(ko ? 'ko-KR' : 'en-US', win === '7d' ? { month: 'numeric', day: 'numeric' } : { hour: '2-digit', minute: '2-digit', hour12: false })} />
-                    <YAxis domain={[0, 'dataMax']} width={64} tick={{ fontSize: 10 }} tickFormatter={v => fmtRate(Number(v))} />
-                    <RTooltip formatter={(v: any) => [fmtRate(Number(v)), J.thr]} labelFormatter={v => new Date(Number(v)).toLocaleString(ko ? 'ko-KR' : 'en-US')} />
-                    <Area type='monotone' dataKey='bps' stroke='#1668E3' strokeWidth={1.5} fill='url(#drJobBw)' dot={false} isAnimationActive={false} />
-                  </AreaChart>
-                </ChartContainer>
+                {end(J.target, 'proxmox', names[src.tgt] || nodesOf(f.rs) || 'Proxmox', 'var(--mui-palette-warning-main)')}
               </Box>
-            ) : <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>{J.bwEmpty}</Typography>}
+            </NetPanel>
+            <NetPanel title={tr('복제 정책', 'Replication policy')} icon='time-line'>
+              <Box sx={{ ...split, gap: 1, p: 1.5, fontSize: 13 }}>
+                {[
+                  [J.sched, jobSchedule(g)],
+                  [J.rpoTarget, fmtDur(f.target, ko)],
+                  [J.rpoActual, fmtDur(f.actual, ko)],
+                  [J.last, fmtTime(f.last, ko)],
+                  [J.next, !paused ? fmtTime(f.next, ko) : '—'],
+                  [tr('저장소', 'Storage'), stores || '—']
+                ].map(([label, val]) => (
+                  <Box key={label} sx={{ ...netRow, justifyContent: 'space-between' }}>
+                    {label}
+                    <b>{val}</b>
+                  </Box>
+                ))}
+              </Box>
+              <Box sx={{ ...netRow, p: 1, borderTop: netBorder }}>
+                {' '}
+                <Button
+                  variant='contained'
+                  size='small'
+                  startIcon={<i className='ri-refresh-line' />}
+                  disabled={disabled || failedOver || !f.rs.length}
+                  data-testid='dr-job-sync'
+                  onClick={() =>
+                    void each(
+                      'syncNow',
+                      f.rs.filter((r) => r.active)
+                    )
+                  }
+                >
+                  {J.syncNow}
+                </Button>
+                {paused ? (
+                  <Button
+                    variant='outlined'
+                    size='small'
+                    startIcon={<i className='ri-play-circle-line' />}
+                    disabled={disabled}
+                    data-testid='dr-job-resume'
+                    onClick={() =>
+                      void each(
+                        'resume',
+                        f.rs.filter((r) => r.paused)
+                      )
+                    }
+                  >
+                    {J.resume}
+                  </Button>
+                ) : (
+                  <Button
+                    variant='outlined'
+                    size='small'
+                    startIcon={<i className='ri-pause-line' />}
+                    disabled={disabled || failedOver || !f.rs.length}
+                    data-testid='dr-job-pause'
+                    onClick={() =>
+                      void each(
+                        'pause',
+                        f.rs.filter((r) => r.active && !r.paused)
+                      )
+                    }
+                  >
+                    {J.pause}
+                  </Button>
+                )}
+                <Tooltip title={J.edit} arrow>
+                  <span>
+                    <IconButton size='small' aria-label={J.edit} disabled={disabled} onClick={onEdit} data-testid='dr-group-edit'>
+                      <i className='ri-edit-line' />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title={J.del} arrow>
+                  <IconButton size='small' color='error' aria-label={J.del} onClick={onDelete} data-testid='dr-group-del'>
+                    <i className='ri-delete-bin-line' />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            </NetPanel>
+          </Box>
+          <NetPanel
+            title={J.perVm + ' · ' + g.members.length}
+            icon='computer-line'
+            action={
+              !disabled && (
+                <Button size='small' variant='outlined' onClick={onAddVm} data-testid={'dr-member-add-' + g.id}>
+                  {J.addVm}
+                </Button>
+              )
+            }
+          >
+            <Table size='small' data-testid={'dr-job-vms-' + g.id}>
+              <TableHead>
+                <TableRow>
+                  {[
+                    'VM',
+                    tr('대상 번호', 'VM ID'),
+                    tr('상태', 'Status'),
+                    tr('진행 · 복사량 · 속도 · 남은 시간', 'Progress · size · speed · ETA'),
+                    tr('동작', 'Action')
+                  ].map((label) => (
+                    <TableCell key={label}>{label}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {g.members.map(({ jobId, replica: r }, i) => {
+                  const state = replicaState(r)
+                  return (
+                    <TableRow key={jobId} data-testid={'dr-member-' + jobId}>
+                      <TableCell>
+                        {i + 1}. {r?.name ?? jobId}
+                      </TableCell>
+                      <TableCell>{r?.targetVmid ?? '—'}</TableCell>
+                      <TableCell>
+                        <Chip size='small' variant='outlined' label={J.st[state]} color={JOB_CHIP[state]} title={r?.lastError ?? undefined} />
+                      </TableCell>
+                      <TableCell>{r && <ReplicaTransfer r={r} ko={ko} compact />}</TableCell>
+                      <TableCell>
+                        {!disabled && (
+                          <IconButton
+                            color='error'
+                            size='small'
+                            aria-label={J.removeVm}
+                            data-testid={'dr-member-remove-' + jobId}
+                            onClick={() => onRemoveVm(jobId, r?.name ?? jobId)}
+                          >
+                            <i className='ri-close-line' />
+                          </IconButton>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </NetPanel>
+          <Box sx={split}>
+            <NetPanel
+              title={J.bw}
+              icon='pulse-line'
+              action={
+                <ToggleButtonGroup
+                  size='small'
+                  exclusive
+                  value={win}
+                  onChange={(_, v) => v && setWin(v)}
+                  sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}
+                >
+                  {(['1h', '6h', '24h', '7d'] as const).map((w) => (
+                    <ToggleButton key={w} value={w}>
+                      {J.win[w]}
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+              }
+            >
+              <Box sx={{ p: 1 }}>
+                {' '}
+                {thLoading && !th ? (
+                  <LinearProgress sx={{ mb: 1 }} />
+                ) : th && th.length >= 2 ? (
+                  <Box sx={{ width: '100%', height: 200 }} data-testid='dr-job-bw'>
+                    <ChartContainer>
+                      <AreaChart data={th} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id='drJobBw' x1='0' y1='0' x2='0' y2='1'>
+                            <stop offset='0%' stopColor='var(--mui-palette-primary-main)' stopOpacity={0.3} />
+                            <stop offset='100%' stopColor='var(--mui-palette-primary-main)' stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='rgba(128,128,128,0.2)' />
+                        <XAxis
+                          dataKey='ts'
+                          type='number'
+                          scale='time'
+                          domain={['dataMin', 'dataMax']}
+                          minTickGap={36}
+                          tick={{ fontSize: 10 }}
+                          tickFormatter={(v) =>
+                            new Date(Number(v)).toLocaleString(
+                              ko ? 'ko-KR' : 'en-US',
+                              win === '7d' ? { month: 'numeric', day: 'numeric' } : { hour: '2-digit', minute: '2-digit', hour12: false }
+                            )
+                          }
+                        />
+                        <YAxis domain={[0, 'dataMax']} width={64} tick={{ fontSize: 10 }} tickFormatter={(v) => fmtRate(Number(v))} />
+                        <RTooltip
+                          formatter={(v: any) => [fmtRate(Number(v)), J.thr]}
+                          labelFormatter={(v) => new Date(Number(v)).toLocaleString(ko ? 'ko-KR' : 'en-US')}
+                        />
+                        <Area
+                          type='monotone'
+                          dataKey='bps'
+                          stroke='var(--mui-palette-primary-main)'
+                          strokeWidth={1.5}
+                          fill='url(#drJobBw)'
+                          dot={false}
+                          isAnimationActive={false}
+                        />
+                      </AreaChart>
+                    </ChartContainer>
+                  </Box>
+                ) : (
+                  <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
+                    {J.bwEmpty}
+                  </Typography>
+                )}
+              </Box>
+            </NetPanel>
+            <NetPanel title={J.logs} icon='history-line'>
+              <Box sx={{ p: 1 }}>
+                {' '}
+                {logs.length ? (
+                  <Box
+                    data-testid='dr-job-logs'
+                    sx={{
+                      maxHeight: { xs: 200, md: '26vh' },
+                      overflow: 'auto',
+                      border: 1,
+                      borderColor: 'divider',
+                      borderRadius: 1.5,
+                      px: 1.25,
+                      py: 0.5
+                    }}
+                  >
+                    {logs.map((l, i) => (
+                      <Box
+                        key={i}
+                        sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}
+                      >
+                        <i
+                          className={l.ok ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'}
+                          style={{
+                            fontSize: 15,
+                            color: l.ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)',
+                            marginTop: 1
+                          }}
+                          aria-hidden='true'
+                        />
+                        <Typography
+                          variant='caption'
+                          sx={{
+                            flex: 1,
+                            minWidth: 0,
+                            fontSize: '0.75rem',
+                            color: l.ok ? 'text.primary' : 'error.main',
+                            wordBreak: 'break-word'
+                          }}
+                        >
+                          {l.text}
+                        </Typography>
+                        <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(l.at).toLocaleString()}>
+                          {fmtTime(l.at, ko)}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Box>
+                ) : (
+                  <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
+                    {J.noLogs}
+                  </Typography>
+                )}
+              </Box>
+            </NetPanel>
           </Box>
         </Box>
-
-        {/* 최근 로그 — 아래 전체 폭 */}
-        <Divider sx={{ my: 2 }} />
-        <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, mb: 1, display: 'block' }}>{J.logs}</Typography>
-        {logs.length ? (
-          <Box data-testid='dr-job-logs' sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
-            {logs.map((l, i) => (
-              <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-                <i className={l.ok ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'} style={{ fontSize: 15, color: l.ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)', marginTop: 1 }} aria-hidden='true' />
-                <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: l.ok ? 'text.primary' : 'error.main', wordBreak: 'break-word' }}>{l.text}</Typography>
-                <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(l.at).toLocaleString()}>{fmtTime(l.at, ko)}</Typography>
-              </Box>
-            ))}
-          </Box>
-        ) : <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>{J.noLogs}</Typography>}
-      </Box>
+      </DialogContent>
     </Dialog>
   )
 }
