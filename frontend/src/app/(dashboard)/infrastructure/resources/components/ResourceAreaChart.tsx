@@ -42,7 +42,7 @@ export default function ResourceAreaChart<T extends { t: number | string }>({ da
           labelFormatter={timeframe ? v => formatRrdTooltipTs(Number(v), timeframe) : undefined}
           formatter={v => percent ? Number(v).toFixed(1) + '%' : formatBps(Number(v))} />
         {lines.map(({ key, label, color }) => (
-          <Area key={key} type="monotone" dataKey={key} name={label} stroke={color} fill={`url(#${id + key})`}
+          <Area key={key} type="monotone" dataKey={key as any} name={label} stroke={color} fill={`url(#${id + key})`}
             strokeWidth={2} dot={data.length === 1} isAnimationActive={false} />
         ))}
       </AreaChart>
