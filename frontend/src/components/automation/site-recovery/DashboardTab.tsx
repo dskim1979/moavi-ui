@@ -25,7 +25,7 @@ import { useToast } from '@/contexts/ToastContext'
 import EmptyState from '@/components/EmptyState'
 import MoaviDrTopology, { MoaviDrKpiStrip } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { srBytes, srDuration } from '@/components/moavi/enterprise/srDashboard'
-import { RecentSnapshots, ClusterDiagram, ClusterDetails, cardEntries, cardSummary, latestSync, ageText, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView } from '@/components/moavi/enterprise/MoaviDrCards'
+import { RecentSnapshots, ClusterDiagram, ClusterDetails, cardEntries, cardSummary, latestSync, ageText, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, DrRowActions } from '@/components/moavi/enterprise/MoaviDrCards'
 import type { DrMapModel } from '@/components/moavi/enterprise/MoaviDrMap'
 import { pveMapModels, type PveStorageIn } from '@/lib/moavi/dr/map-model'
 import { MoaviSrActivity, MoaviSrBandwidth, MoaviSrFailedJobs, MoaviSrProtection } from '@/components/moavi/enterprise/MoaviSrPanels'
@@ -177,7 +177,8 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
   const diagram = (entry: DrCardEntry) => <Fragment key={entry.key}>
     <ClusterDiagram entry={entry} ko={ko} selected={expanded === entry}
       onSelect={() => toggle(entry)} onRunbook={() => onOpenJob(entry.group.id)} />
-    {expanded === entry && detail}
+    {expanded === entry && <ClusterDetails headActions entry={expanded} ko={ko} panelTab={panelTab} onPanelTab={setPanelTab} actions={actions}
+      bandwidthFailed={bandwidthFailed} snapshots={snapshots} bandwidth={bandwidth} details={details} />}
   </Fragment>
   const job = jobId ? lookup.get(jobId) : undefined
   return (
@@ -250,7 +251,13 @@ function PveCards({ count, kpis, models, jobs, plans, ko, onOpenTab, onOpenJob, 
                   <TableCell>{job?.target_node || entry.model[entry.source === 'a' ? 'b' : 'a'].name}</TableCell>
                   <TableCell sx={{ whiteSpace:'nowrap' }}>{job?.rpo_target ? srDuration(job.rpo_target,!ko) : '—'}</TableCell>
                   <TableCell sx={{ whiteSpace:'nowrap' }} title={when ?? undefined}>{ageText(when,ko) ?? '—'}</TableCell>
-                  <TableCell><Button aria-expanded={open} size='small'>{w(open ? 'close' : 'details')}</Button></TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {/* MOAVI: 테스트 전환 · 계획 전환 · 지금 동기화는 행에서 바로, 펼치면 상세만 */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <DrRowActions actions={actions(entry)} failedOver={entry.failedOver} ko={ko} />
+                      <Button aria-expanded={open} size='small'>{w(open ? 'close' : 'details')}</Button>
+                    </Box>
+                  </TableCell>
                 </TableRow>
                 {open && <TableRow><TableCell colSpan={7} sx={{ whiteSpace: 'normal !important' }}>{detail}</TableCell></TableRow>}
                 </Fragment>

@@ -31,7 +31,7 @@ import { useConfirm } from '@/components/common/useConfirm'
 import MoaviDrTopology from '@/components/moavi/enterprise/MoaviDrTopology'
 import { ProductLogo } from '@/components/moavi/enterprise/MoaviDrMap'
 import RecoveryFlow, { type DailyCount } from '@/components/moavi/enterprise/RecoveryFlow'
-import { RecentSnapshots, ClusterDiagram, ClusterDetails, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
+import { RecentSnapshots, ClusterDiagram, ClusterDetails, DrRowActions, cardSummary, latestSync, cardEntries, type DrCardBw, type DrCardEntry, type DrCardSnap, type DrCardsView, type MoaviDrCardsProps } from '@/components/moavi/enterprise/MoaviDrCards'
 import { chartStack, RecoveryOverview, ViewButtons } from '@/components/moavi/enterprise/RecoveryOverview'
 import { headingStyle, cardStyle, useDashboardStyle } from '@/components/moavi/enterprise/DashboardParts'
 import { srBytes, srRate, srDuration } from '@/components/moavi/enterprise/srDashboard'
@@ -2959,7 +2959,7 @@ function ProtectionBoard({
 }) {
   const [count, setCount] = useState<DailyCount>()
   const w = useTranslations('siteRecovery.workspace')
-  const detail = (e: DrCardEntry) => <ClusterDetails entry={e} ko={ko} panelTab={panelTab}
+  const detail = (e: DrCardEntry, headActions = false) => <ClusterDetails headActions={headActions} entry={e} ko={ko} panelTab={panelTab}
     onPanelTab={onPanelTab} actions={actions} {...historyFor(e)} />
   const tr = useNetText()
   const summary = cardSummary(entries)
@@ -2994,7 +2994,7 @@ function ProtectionBoard({
       }}
     >
       <ClusterDiagram entry={e} ko={ko} selected={active} onSelect={select} onRunbook={() => onRunbook?.(e)} />
-      {active && detail(e)}
+      {active && detail(e, true)}
     </Box>
   )
   const k = dash.kpis
@@ -3122,9 +3122,13 @@ function ProtectionBoard({
       },
       {
         label: tr('동작', 'Actions'),
-        view: (e, open) => <Button size='small' aria-expanded={open} onClick={() => list.toggle(e)}>
-          {w(open ? 'close' : 'details')}
-        </Button>
+        view: (e, open) => <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap' }}>
+          {/* MOAVI: 테스트 전환 · 계획 전환 · 지금 동기화는 행에서 바로, 펼치면 상세만 */}
+          <DrRowActions actions={actions(e)} failedOver={e.failedOver} ko={ko} />
+          <Button size='small' aria-expanded={open} onClick={(ev) => { ev.stopPropagation(); list.toggle(e) }}>
+            {w(open ? 'close' : 'details')}
+          </Button>
+        </Box>
       }
     ]
   })

@@ -9,7 +9,7 @@
 
 import { useMemo, type ReactNode } from 'react'
 
-import { Box, ButtonBase, Chip, Skeleton, Tooltip, Typography, useTheme } from '@mui/material'
+import { Box, Button, ButtonBase, Chip, Skeleton, Tooltip, Typography, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 
 import { groupState, type DrMapModel, type MapGroup, type MapSide, type MapSite, type MapState } from './MoaviDrMap'
@@ -429,6 +429,40 @@ function ActionCard({ icon, color, title, a, tid, pal }: { icon: string; color: 
   )
 }
 
+/** MOAVI: 목록 행의 동작 칸 — 테스트 전환 · 계획 전환(또는 되돌리기) · 지금 동기화를 행에서 바로. 설명은 풀이(툴팁)로, 결과 한 줄은 단추 아래 */
+export function DrRowActions({ actions, failedOver, ko }: { actions: DrCardActions; failedOver?: boolean; ko: boolean }) {
+  const L = text(ko)
+  const items: [string, string, DrCardAction, string][] = [
+    ['test', 'ri-flask-line', actions.test, L.test],
+    ['planned', 'ri-calendar-check-line', actions.planned, actions.plannedTitle ?? L.planned],
+    ...(failedOver ? [] : [['sync', 'ri-refresh-line', actions.sync, L.sync] as [string, string, DrCardAction, string]])
+  ]
+  const notes = items.filter(([, , a]) => a.note)
+  return (
+    <Box onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()} sx={{ display: 'grid', gap: 0.25 }}>
+      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'nowrap', alignItems: 'center' }}>
+        {items.map(([k, icon, a, title]) => {
+          const off = !a.onClick || !!a.busy
+          return (
+            <Tooltip key={k} title={a.desc} arrow>
+              <span>
+                <Button size='small' variant='outlined' disabled={off} onClick={a.onClick} data-testid={'drcards-act-' + k} aria-busy={!!a.busy}
+                  startIcon={<i className={a.busy ? 'ri-loader-4-line animate-spin' : icon} aria-hidden />} sx={{ whiteSpace: 'nowrap', textTransform: 'none' }}>
+                  {title}
+                  <Box component='span' sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}> — {a.desc}</Box>
+                </Button>
+              </span>
+            </Tooltip>
+          )
+        })}
+      </Box>
+      {notes.map(([k, , a]) => (
+        <Typography key={k} role='status' data-testid={`drcards-act-${k}-note`} sx={{ fontSize: 12, fontWeight: 600, color: a.note!.ok ? 'var(--dash-good)' : 'var(--dash-error)', whiteSpace: 'normal' }}>{a.note!.text}</Typography>
+      ))}
+    </Box>
+  )
+}
+
 export function bandwidthLog(samples: DrCardBw[]) {
   const pts = samples.map(s => ({ t: Date.parse(s.at), v: Math.max(0, Number(s.bps) || 0) }))
     .filter(p => Number.isFinite(p.t)).sort((a, b) => a.t - b.t)
@@ -470,8 +504,8 @@ export function RecentSnapshots({ ko, snaps, snapshotFailed }: {
   </Box>
 }
 
-function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, ko, pal, snapshotFailed, bandwidthFailed }: ReadErrors & {
-  embedded?: boolean; e: DrCardEntry | null; tab: 'run' | 'detail'; onTab: (t: 'run' | 'detail') => void
+function DetailPanel({ embedded, headActions, e, tab, onTab, actions, snaps, bw, details, L, ko, pal, snapshotFailed, bandwidthFailed }: ReadErrors & {
+  embedded?: boolean; headActions?: boolean; e: DrCardEntry | null; tab: 'run' | 'detail'; onTab: (t: 'run' | 'detail') => void
   actions: DrCardActions | null
   snaps: DrCardSnap[] | null; bw: DrCardBw[] | null; details?: ReactNode; L: T; ko: boolean; pal: Pal
 }) {
@@ -480,12 +514,26 @@ function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, 
   const log = bandwidthLog(bw ?? [])
   const dates = !!log && new Date(log.start).toDateString() !== new Date(log.end).toDateString()
   const panel = { ...cardStyle, bgcolor: pal.panel, overflowWrap: 'anywhere' }
+  // MOAVI: 목록 안에 펼칠 때(embedded)는 동작이 행의 단추로 나가 있으므로 탭 없이 상세 + 대역폭 기록만
+  if (embedded) tab = 'detail'
   const run = !!e && tab === 'run' && !!actions
+  const bwLine = (
+    <Box data-testid='drcards-bw' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', px: '14px', minHeight: 45, fontSize: 13, borderTop: embedded ? '1px solid ' + pal.line : 0 }}>
+      <b><i className='ri-pulse-line' aria-hidden /> {L.bw}</b>
+      {bandwidthFailed ? <span role='status'>{t('bandwidthError')}</span> : bw == null ? <Skeleton width='50%' /> : !log ? L.noBw : <>
+        <Box component='span' sx={{ color: pal.muted }}>{clock(log.start, dates)} → {clock(log.end, dates)}</Box>
+        {' '}<Box component='b' sx={{ ml: 'auto', fontSize: 14 }}>{srRate(log.rate)}</Box>
+      </>}
+    </Box>
+  )
   return (
     <Box sx={{ display: 'grid', gap: dashboardGap, gridTemplateColumns: 'minmax(0,1fr)' }}>
     <Box data-testid='drcards-panel' sx={panel}>
-      <Box sx={{ ...headingStyle, minHeight: 48 }}><i className='ri-stack-line' aria-hidden />{L.panel}{e ? ' · ' + e.group.name : ''}</Box>
-      <Box sx={{ display: 'flex', px: '6px', borderBottom: '1px solid ' + pal.line }}>
+      <Box sx={{ ...headingStyle, minHeight: 48 }}><i className='ri-stack-line' aria-hidden />{L.panel}{e ? ' · ' + e.group.name : ''}
+        {/* MOAVI: 구성도 보기에는 행이 없으므로 동작 단추를 상세 제목 줄 오른쪽에 */}
+        {headActions && e && actions && <Box sx={{ ml: 'auto' }}><DrRowActions actions={actions} failedOver={e.failedOver} ko={ko} /></Box>}
+      </Box>
+      {!embedded && <Box sx={{ display: 'flex', px: '6px', borderBottom: '1px solid ' + pal.line }}>
         {(['run', 'detail'] as const).map(t => (
           <ButtonBase key={t} onClick={() => onTab(t)} aria-pressed={tab === t} data-testid={`drcards-tab-${t}`}
             sx={{ height: 39, px: '14px', fontSize: 14, fontWeight: 650, color: tab === t ? 'var(--dash-blue)' : pal.muted,
@@ -493,7 +541,7 @@ function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, 
             {t === 'run' ? L.run : L.detail}
           </ButtonBase>
         ))}
-      </Box>
+      </Box>}
       {!e && <Typography sx={{ fontSize: '0.8125rem', color: pal.muted, py: 2 }}>{L.pick}</Typography>}
       {run && actions && (
         <>
@@ -501,13 +549,7 @@ function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, 
           <ActionCard icon={P.cal} color='#3ddc97' title={actions.plannedTitle ?? L.planned} a={actions.planned} tid='drcards-act-planned' pal={pal} />
           {!e.failedOver && <ActionCard icon={P.sync} color='#5aa2ff' title={L.sync} a={actions.sync} tid='drcards-act-sync' pal={pal} />}
 
-          <Box data-testid='drcards-bw' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', px: '14px', minHeight: 45, fontSize: 13 }}>
-            <b><i className='ri-pulse-line' aria-hidden /> {L.bw}</b>
-            {bandwidthFailed ? <span role='status'>{t('bandwidthError')}</span> : bw == null ? <Skeleton width='50%' /> : !log ? L.noBw : <>
-              <Box component='span' sx={{ color: pal.muted }}>{clock(log.start, dates)} → {clock(log.end, dates)}</Box>
-              {' '}<Box component='b' sx={{ ml: 'auto', fontSize: 14 }}>{srRate(log.rate)}</Box>
-            </>}
-          </Box>
+          {bwLine}
         </>
       )}
       {e && tab === 'detail' && (
@@ -530,6 +572,7 @@ function DetailPanel({ embedded, e, tab, onTab, actions, snaps, bw, details, L, 
           {details}
         </Box>
       )}
+      {e && embedded && bwLine}
     </Box>
     {run && !embedded && <RecentSnapshots ko={ko} snaps={snaps} snapshotFailed={snapshotFailed} />}
     </Box>
@@ -566,10 +609,10 @@ export function ClusterDiagram({ entry, selected, ko, onSelect, onRunbook }: {
   return <GroupCard e={entry} selected={selected} onSelect={onSelect} onRunbook={onRunbook} L={text(ko)} ko={ko} pal={pal} />
 }
 
-export function ClusterDetails({ entry, ko, panelTab, onPanelTab, actions, snapshots, bandwidth, details, ...errors }: ReadErrors &
-  Pick<MoaviDrCardsProps, 'ko' | 'panelTab' | 'onPanelTab' | 'actions' | 'snapshots' | 'bandwidth' | 'details'> & { entry: DrCardEntry }) {
+export function ClusterDetails({ entry, ko, panelTab, onPanelTab, actions, snapshots, bandwidth, details, headActions, ...errors }: ReadErrors &
+  Pick<MoaviDrCardsProps, 'ko' | 'panelTab' | 'onPanelTab' | 'actions' | 'snapshots' | 'bandwidth' | 'details'> & { entry: DrCardEntry; headActions?: boolean }) {
   const pal = usePal()
-  return <DetailPanel embedded {...errors} e={entry} tab={panelTab} onTab={onPanelTab} actions={actions(entry)} snaps={snapshots} bw={bandwidth} details={details} L={text(ko)} ko={ko} pal={pal} />
+  return <DetailPanel embedded headActions={headActions} {...errors} e={entry} tab={panelTab} onTab={onPanelTab} actions={actions(entry)} snaps={snapshots} bw={bandwidth} details={details} L={text(ko)} ko={ko} pal={pal} />
 }
 
 export default function MoaviDrCards({ models, ko, view, onView, selected, onSelect, panelTab, onPanelTab, actions, snapshots, bandwidth, details, onRunbook }: MoaviDrCardsProps) {
