@@ -1,13 +1,18 @@
 'use client'
 
-import { useContext, useMemo, useState } from 'react'
-import { Box, Button } from '@mui/material'
+import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
+import { useContext, useMemo, useRef, useState } from 'react'
+import { Alert, Box, Button } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
 import type { MicrosegZone, ZoneState } from '@/lib/microseg/types'
 import { clustersToRead, useMergedClusters } from '@/lib/microseg/useMerged'
 import { useCachedMicrosegStatus } from '@/lib/microseg/useMicrosegStatus'
 
+import { FlowActions } from './ObservationActions'
+import { useResolveSuggestions } from './observationParts'
+import DiscardDraft from './DiscardDraft'
 import AssignGuestsDialog from './AssignGuestsDialog'
 import { zoneDeleteBody } from './exceptionModel'
 import { shownClusterName } from './ClusterRunRow'
@@ -76,6 +81,9 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   const { diff, count: pendingCount } = usePendingChanges(connectionId, policy)
   // MOAVI: 그림 보기(규칙 카드) / 표 보기 — 페이지 틀 안에서만, 기본 그림
   // MOAVI: 기본은 표(영역 목록 + 허용 흐름 표) — 상용 방화벽 정책 화면처럼
+  const tr = useNetText()
+  const reloadList = useRef<() => Promise<unknown>>(async () => undefined)
+  const suggestions = useResolveSuggestions(connectionId, policy.version, reloadPolicy, () => reloadList.current())
   const ko = useLocale() !== 'en'
   const { canWrite } = useMicrosegWrite()
   // Each cluster of a shared policy logs the traffic of its own guests: the history of every one of them is summed.
@@ -200,7 +208,23 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       const focusZone = picked === ALL_ZONES ? null : policy.zones.find(z => z.id === picked) ?? null
       const focus = focusZone && (
         <MoaviZoneFocus
+          key={focusZone.id}
           zone={focusZone}
+          renderActions={(suggestion, source, reload) => (
+            <FlowActions suggestion={suggestion} source={source} destination={focusZone.name} busy={suggestions.busy}
+              onResolve={(action, prefix) => {
+                reloadList.current = reload
+                void suggestions.resolve([suggestion.id], action, prefix)
+              }} />
+          )}
+          pendingPanel={<NetPanel title={tr('전체 정책 변경 대기', 'Pending policy changes')} icon='time-line'>
+            <Box sx={{ ...netRow, p: 1.5 }}>
+              <strong>{pendingCount ?? '—'}</strong>
+              {!!pendingCount && <DiscardDraft connectionId={connectionId} policy={policy} count={pendingCount} />}
+              <Button size='small' variant='contained' disabled={!canWrite || !pendingCount || !onOpenPlan} onClick={onOpenPlan}>{tr('미리 보고 적용', 'Preview and apply')}</Button>
+              {onOpenPreflight && <Button size='small' onClick={onOpenPreflight}>{t('preflightButton')}</Button>}
+            </Box>
+          </NetPanel>}
           zones={policy.zones}
           flows={policy.flows}
           members={guestsStatus === 'ready'
@@ -240,7 +264,9 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
             onAdd={canWrite ? () => setZoneDialog({ item: null }) : undefined}
             onReload={reloadPolicy}
           />
-          <Box sx={{ minWidth: 0 }}>{focus || right}</Box>
+          <Box sx={{ minWidth: 0 }}>
+            {suggestions.failure && <Alert severity='error' onClose={suggestions.clearFailure}>{suggestions.failure}</Alert>}
+            {focus || right}</Box>
         </Box>
       )
       })()}
