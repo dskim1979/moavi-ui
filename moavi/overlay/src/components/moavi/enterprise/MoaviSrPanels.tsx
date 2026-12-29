@@ -32,7 +32,7 @@ const TEXT = {
     protection: '보호 상태', rpo: 'RPO 준수', rpoHint: 'RPO 목표를 지킨 작업 비율', jobs: '작업 상태', noJobs: '복제 작업이 없습니다',
     coverage: 'VM 보호 범위', protectedVms: '보호', unprotectedVms: '미보호',
     bandwidth: '복제 대역폭', windows: { '24h': '24시간', '7d': '7일', '30d': '30일' } as Record<BwWindow, string>,
-    peak: '최고', avg: '평균', syncs: (n: number) => `동기화 ${n}회`, noBw: '선택한 기간에 데이터를 보낸 동기화가 없습니다', bwLoading: '기록을 불러오는 중…', other: '기타',
+    peak: '최고', avg: '평균', syncs: (n: number) => `동기화 ${n}회`, noBw: '선택한 기간에 데이터를 보낸 동기화가 없습니다', bwError: '복제 대역폭 기록을 불러오지 못했습니다. 잠시 후 다시 확인하세요.', partial: (n: number) => `작업 ${n}개의 기록을 불러오지 못했습니다. 조회된 기록만 표시합니다.`, bwLoading: '기록을 불러오는 중…', other: '기타',
     activity: '최근 활동', events: (n: number) => `${n}건`, noActivity: '최근 활동이 없습니다',
     failed: '실패한 작업',
   },
@@ -40,7 +40,7 @@ const TEXT = {
     protection: 'Protection', rpo: 'RPO compliance', rpoHint: 'Share of jobs meeting their RPO target', jobs: 'Job status', noJobs: 'No replication job',
     coverage: 'VM coverage', protectedVms: 'Protected', unprotectedVms: 'Unprotected',
     bandwidth: 'Replication bandwidth', windows: { '24h': '24 h', '7d': '7 days', '30d': '30 days' } as Record<BwWindow, string>,
-    peak: 'Peak', avg: 'Average', syncs: (n: number) => `${n} sync${n === 1 ? '' : 's'}`, noBw: 'No sync sent data in this period', bwLoading: 'Loading history…', other: 'Other',
+    peak: 'Peak', avg: 'Average', syncs: (n: number) => `${n} sync${n === 1 ? '' : 's'}`, noBw: 'No sync sent data in this period', bwError: 'Could not load bandwidth history. Check again later.', partial: (n: number) => `Missing history for ${n} job(s). Showing available records only.`, bwLoading: 'Loading history…', other: 'Other',
     activity: 'Recent activity', events: (n: number) => `${n} event${n === 1 ? '' : 's'}`, noActivity: 'No recent activity',
     failed: 'Failed jobs',
   },
@@ -51,8 +51,8 @@ const useText = () => TEXT[useLocale() === 'en' ? 'en' : 'ko']
 
 function Card({ icon, iconColor, title, right, children, sx }: { icon: string; iconColor?: string; title: ReactNode; right?: ReactNode; children: ReactNode; sx?: any }) {
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0, ...sx }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, minHeight: 28 }}>
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', p: { xs: 1.75, sm: 2 }, minWidth: 0, overflowWrap: 'anywhere', ...sx }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, minHeight: 32, flexWrap: 'wrap' }}>
         <i className={icon} style={{ fontSize: 16, color: iconColor || MOAVI_BLUE }} aria-hidden='true' />
         <Typography sx={{ fontSize: '0.88rem', fontWeight: 600 }}>{title}</Typography>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>{right}</Box>
@@ -119,7 +119,7 @@ export function MoaviSrProtection({ kpis, summary }: { kpis: ReplicationHealthKP
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mb: 0.5 }}>{L.jobs}</Typography>
-          {shown.length ? <><StackBar parts={states} /><Legend items={shown} /></> : <Typography sx={{ fontSize: '0.78rem', color: 'text.disabled' }}>{L.noJobs}</Typography>}
+          {shown.length ? <><StackBar parts={states} /><Legend items={shown} /></> : <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{L.noJobs}</Typography>}
           <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 1.75, mb: 0.5 }}>{L.coverage}</Typography>
           <StackBar parts={vms} />
           <Legend items={vms} />
@@ -143,17 +143,19 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
   const ids = (jobs || []).map(j => j.id).sort()
   const { data, isLoading } = useSWR(ids.length ? ['moavi-sr-bw', throughputUrl('', win), ids.join(',')] : null, async () => {
     const out: Record<string, BwSample[]> = {}
+    let missing = 0
     await Promise.all((jobs || []).map(async j => {
       const res = await fetch(throughputUrl(j.id, win), { cache: 'no-store' }).catch(() => null)
-      const list = res && res.ok ? await res.json().catch(() => []) : []
+      const list = res && res.ok ? await res.json().catch(() => null) : null
+      if (!Array.isArray(list)) { missing++; return }
       const pair = `${nameOf.get(j.source_cluster) || j.source_cluster} → ${nameOf.get(j.target_cluster) || j.target_cluster}`
-      out[pair] = [...(out[pair] || []), ...(Array.isArray(list) ? list : [])]
+      out[pair] = [...(out[pair] || []), ...list]
     }))
-    return out
-  }, { refreshInterval: 60_000, keepPreviousData: true })
+    return { series: out, missing }
+  }, { refreshInterval: 60_000 })
 
   const chart = useMemo(() => {
-    const series = data || {}
+    const series = data?.series || {}
     // 경로가 많으면 최고 속도 순 5개 + 기타
     const peakOf = (k: string) => Math.max(0, ...(series[k] || []).map(s => Number(s.bytes_per_sec) || 0))
     const keys = Object.keys(series).sort((a, b) => peakOf(b) - peakOf(a))
@@ -165,11 +167,6 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
   const tick = (ms: number) => new Date(ms).toLocaleString(en ? 'en-US' : 'ko-KR', win === '24h' ? { hour: '2-digit', minute: '2-digit', hour12: false } : { month: 'numeric', day: 'numeric' })
   const right = (
     <>
-      {chart.count > 0 && (
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', display: { xs: 'none', md: 'block' } }}>
-          {L.peak} <b>{srRate(chart.peak)}</b> · {L.avg} <b>{srRate(chart.avg)}</b> · {L.syncs(chart.count)}
-        </Typography>
-      )}
       <ToggleButtonGroup size='small' exclusive value={win} onChange={(_, v) => v && setWin(v)} sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
         {(Object.keys(BW_WINDOWS) as BwWindow[]).map(w => <ToggleButton key={w} value={w}>{L.windows[w]}</ToggleButton>)}
       </ToggleButtonGroup>
@@ -177,10 +174,16 @@ export function MoaviSrBandwidth({ jobs, connections, throughputUrl = SR_THROUGH
   )
   return (
     <Card icon='ri-pulse-line' title={L.bandwidth} right={right}>
+      {chart.count > 0 && (
+        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.5 }}>
+          {L.peak} <b>{srRate(chart.peak)}</b> · {L.avg} <b>{srRate(chart.avg)}</b> · {L.syncs(chart.count)}
+        </Typography>
+      )}
+      {!!data?.missing && chart.count > 0 && <Typography role='status' variant='body2' color='text.secondary'>{L.partial(data.missing)}</Typography>}
       {chart.count === 0 ? (
-        <Box sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 0.75, color: 'text.disabled' }}>
+        <Box sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 0.75, color: 'text.secondary' }}>
           <i className='ri-line-chart-line' style={{ fontSize: 26 }} aria-hidden='true' />
-          <Typography sx={{ fontSize: '0.8rem' }}>{isLoading && !data ? L.bwLoading : L.noBw}</Typography>
+          <Typography sx={{ fontSize: '0.8rem' }}>{!ids.length ? L.noJobs : isLoading && !data ? L.bwLoading : data?.missing === ids.length ? L.bwError : data?.missing ? L.partial(data.missing) : L.noBw}</Typography>
         </Box>
       ) : (
         <Box sx={{ width: '100%', height: 200 }}>
@@ -219,7 +222,7 @@ export function MoaviSrActivity({ activity }: { activity?: ReplicationActivity[]
     <Card icon='ri-history-line' iconColor={GRAY} title={L.activity}
       right={list.length ? <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.events(list.length)}</Typography> : null}>
       {!list.length ? (
-        <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 2, textAlign: 'center' }}>{L.noActivity}</Typography>
+        <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', py: 2, textAlign: 'center' }}>{L.noActivity}</Typography>
       ) : (
         <Box sx={{ maxHeight: 320, overflowY: 'auto' }}>
           {list.map((a, i) => {
