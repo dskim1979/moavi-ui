@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, IconButton,
+  FormControlLabel, IconButton, Menu, MenuItem,
   LinearProgress, Stack, TablePagination, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   alpha, useTheme
 } from '@mui/material'
@@ -16,8 +16,9 @@ import {
 import { AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
+import SnapshotsTab from './SnapshotsTab'
 import EngineGlyph from './EngineGlyph'
-import { srActivityText, srAgo, srIn } from '@/components/moavi/enterprise/srDashboard'
+import { srActivityText, srAgo, srIn, srDuration } from '@/components/moavi/enterprise/srDashboard'
 import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrTopology'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import EmptyState from '@/components/EmptyState'
@@ -36,18 +37,10 @@ function formatBytes(bytes: number | undefined | null): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
 }
 
-function formatDuration(seconds: number | undefined | null): string {
-  if (seconds == null || Number.isNaN(seconds)) return '—'
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
-
-  return `${(seconds / 3600).toFixed(1)}h`
-}
-
 function computeRpoActual(lastSync: string | null | undefined): number | null {
   if (!lastSync) return null
   const diff = Math.floor((Date.now() - new Date(lastSync).getTime()) / 1000)
-  return diff > 0 ? diff : null
+  return Number.isFinite(diff) ? Math.max(0, diff) : null
 }
 
 // Per-VM replication state as a glyph, shown at the end of the row. Must stay
@@ -117,7 +110,7 @@ const StatusChip = ({ status, t }: { status: ReplicationJobStatus; t: any }) => 
 const JobFact = ({ label, value, color, title }: { label: string; value: ReactNode; color?: string; title?: string }) => (
   <Box sx={{ minWidth: 0 }} title={title}>
     <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>{label}</Typography>
-    <Typography sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.3, color: color || 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</Typography>
+    <Typography sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.3, color: color || 'text.primary', overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{value}</Typography>
   </Box>
 )
 
@@ -225,6 +218,8 @@ export default function ProtectionTab({
 }: ProtectionTabProps) {
   const t = useTranslations()
   const en = useLocale() === 'en'
+  const [more, setMore] = useState<HTMLElement | null>(null)
+  const formatDuration = (seconds?: number | null) => seconds == null || !Number.isFinite(seconds) ? '—' : srDuration(seconds, en)
   // The bandwidth history takes the theme colour, like the job cards' sparklines.
   const chartColor = useTheme().palette.primary.main
   const tr = useNetText()
@@ -281,10 +276,7 @@ export default function ProtectionTab({
       setReseedBusy(false)
     }
   }
-  // The per-VM list fills the left column down to the bottom of the logs and
-  // pages by however many rows that height holds, five at least. It is laid
-  // out out of flow, so its rows never stretch the dialog: the dialog itself
-  // still never scrolls however many guests a tag-based job carries.
+  // 화면 높이로 쪽 크기만 정한다. 행이 여러 줄이면 문서가 함께 늘어난다.
   const VM_MIN_ROWS = 5
   const VM_PAGINATION_HEIGHT = 40
   const [vmPage, setVmPage] = useState(0)
@@ -295,8 +287,8 @@ export default function ProtectionTab({
     vmListObserver.current?.disconnect()
     vmListObserver.current = null
     if (!el || typeof ResizeObserver === 'undefined') return
-    vmListObserver.current = new ResizeObserver(([entry]) => setVmListHeight(entry.contentRect.height))
-    vmListObserver.current.observe(el)
+    vmListObserver.current = new ResizeObserver(([entry]) => setVmListHeight(Math.min(520, entry.contentRect.height)))
+    vmListObserver.current.observe(document.documentElement)
   }, [])
   const vmRowRef = useCallback((el: HTMLDivElement | null) => {
     if (el?.offsetHeight) setVmRowHeight(el.offsetHeight)
@@ -460,6 +452,7 @@ export default function ProtectionTab({
 
   const closeDrawer = () => {
     setDrawerOpen(false)
+    setMore(null)
     onSelectJob(null)
   }
 
@@ -473,18 +466,11 @@ export default function ProtectionTab({
     }
   }, [logs])
 
-  const formatRPO = (seconds: number) => {
-    if (seconds < 60) return `${seconds}s`
-    if (seconds < 3600) return `${Math.round(seconds / 60)}m`
-    if (seconds < 86400) return `${Math.round(seconds / 3600)}h`
-    return `${Math.round(seconds / 86400)}d`
-  }
-
   const planningLabel = (j: typeof jobs[0]) => {
     if (j.schedule_spec) {
       return scheduleToLabel(j.schedule_spec, j.timezone || '', t)
     }
-    return `${t('siteRecovery.rpoTargetLabel')}: ${formatRPO(j.rpo_target)}`
+    return `${t('siteRecovery.rpoTargetLabel')}: ${formatDuration(j.rpo_target)}`
   }
 
 
@@ -501,7 +487,7 @@ export default function ProtectionTab({
   const rows = jobsByEngine(jobs || []).flatMap(([,group]) => group)
   const list = useRecoveryList(rows, {
     title: tr('작업 목록','Replication jobs'), icon: 'refresh-line', id: j => j.id,
-    onSelect: j => openJob(j.id), selected: selectedJobId,
+    onClose: closeDrawer, onSelect: j => openJob(j.id), selected: drawerOpen ? selectedJobId : null,
     filters: groups.map(([key,label]) => [key,label,j => j.status === key]),
     search: j => [nameOf(j),route(j),jobLabel(j,vmNamesByConn?.[j.source_cluster]),j.target_node,...(j.vm_names || []),
       ...(j.vm_ids || []).flatMap(id => [id,vmNamesByConn?.[j.source_cluster]?.[id]])].join(' '),
@@ -553,13 +539,12 @@ export default function ProtectionTab({
         </Box>
         )}</>
       }},
-      { label: tr('목표','Target RPO'), value: j => j.rpo_target, view: j => formatDuration(j.rpo_target) },
+      { label: t('siteRecovery.workspace.cycle'), value: j => j.rpo_target, view: j => j.schedule_spec ? planningLabel(j) : formatDuration(j.rpo_target) },
       { label: tr('실제','Actual RPO'), value: j => computeRpoActual(j.last_sync) ?? -1, view: j => {
         const actual = computeRpoActual(j.last_sync)
         const ratio = actual != null && j.rpo_target > 0 ? actual / j.rpo_target : null
         return <Box sx={{ color: ratio == null ? 'text.secondary' : ratio > 1 ? 'error.main' : 'success.main', fontWeight: 700 }}>
           {formatDuration(actual)}
-          {ratio != null && <LinearProgress color='inherit' variant='determinate' value={Math.min(100,ratio*100)} />}
         </Box>
       }},
       { label: tr('최근 동기화','Last sync'), value: j => j.last_sync || '', view: j => j.last_sync ? <span title={new Date(j.last_sync).toLocaleString()}>{srAgo(j.last_sync,en)}</span> : '—' },
@@ -570,7 +555,7 @@ export default function ProtectionTab({
         const onDelete = () => setConfirmDeleteJob(job)
         const onEdit = () => onEditJob(job.id)
         return <Box sx={netRow}>
-          <Button size='small' onClick={() => openJob(job.id)}>{tr('상세','Details')}</Button>
+          <Button size='small' onClick={() => list.toggle(job)}>{t(drawerOpen && job.id === selectedJobId ? 'siteRecovery.workspace.close' : 'siteRecovery.workspace.details')}</Button>
           {!(drawerOpen && selectedJobId === job.id) && <>
         {isOrphan ? (
           <Tooltip title={t('common.delete')} arrow>
@@ -625,15 +610,14 @@ export default function ProtectionTab({
           description={(jobs || []).length === 0 ? t('siteRecovery.protection.noJobsDesc') : t('siteRecovery.protection.noJobFoundDesc')}
           size='large'
         />
-      ) : list.table}
-      {drawerOpen && selected && selected.id === activeId && (
+      ) : list.withDetail(drawerOpen && selected && selected.id === activeId && (
         <Box component='section' aria-label={tr('작업 상세','Job details')} sx={{ mt: 1.5 }}>
             <AppDialogTitle
               icon={<EngineGlyph engine={selected.storage_engine} size={24} />}
               onClose={closeDrawer}
             >
               <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0, maxWidth: '100%' }}>
-                <Box component='span' sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Box component='span' sx={{ minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
                   {selected.name || jobLabel(selected, vmNamesByConn?.[selected.source_cluster])}
                 </Box>
                 {/* The engine reads off the existing siteRecovery.engine catalogue,
@@ -651,13 +635,13 @@ export default function ProtectionTab({
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
                 {/* A job whose connection was deleted can only be deleted (ui#1394) */}
                 {!selectedOrphan && <>
-                <Tooltip title={selected.status === 'failed_over' ? t('siteRecovery.jobs.failedOverTooltip') : ''} arrow>
+                {selected.status !== 'failed_over' && <Tooltip title='' arrow>
                   <span>
                     <Button variant='contained' size='small' startIcon={<i className='ri-refresh-line' />} onClick={() => onSyncJob(selected.id)} disabled={selected.status === 'failed_over'}>
                       {t('siteRecovery.protection.syncNow')}
                     </Button>
                   </span>
-                </Tooltip>
+                </Tooltip>}
                 {selected.status === 'failed_over' ? (
                   <Tooltip title={t('siteRecovery.jobs.failedOverTooltip')} arrow>
                     <span>
@@ -677,9 +661,13 @@ export default function ProtectionTab({
                   </span>
                 </Tooltip>
                 </>}
-                <Tooltip title={t('common.delete')} arrow>
-                  <IconButton size='small' color='error' aria-label={t('common.delete')} onClick={() => setConfirmDeleteJob(selected)}><i className='ri-delete-bin-line' /></IconButton>
-                </Tooltip>
+                <Button variant='outlined' size='small' aria-haspopup='menu' aria-expanded={!!more}
+                  onClick={e => setMore(e.currentTarget)} startIcon={<i className='ri-more-line' />}>
+                  {t('siteRecovery.workspace.other')}
+                </Button>
+                <Menu anchorEl={more} open={!!more} onClose={() => setMore(null)}>
+                  <MenuItem sx={{ color: 'error.main' }} onClick={() => { setMore(null); setConfirmDeleteJob(selected) }}>{t('common.delete')}</MenuItem>
+                </Menu>
                 <Box sx={{ ml: 'auto' }}>
                   <StatusChip status={selected.status} t={t} />
                 </Box>
@@ -705,7 +693,7 @@ export default function ProtectionTab({
                     <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                       <EngineGlyph engine={selected.storage_engine} />
-                      <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
+                      <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{name}</Typography>
                     </Box>
                   </Box>
                 )
@@ -722,9 +710,9 @@ export default function ProtectionTab({
                 )
               })()}
 
-              <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', xl: 'minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)' } }}>
+              <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)' }}>
                 <NetPanel title={t('siteRecovery.protection.perVmTitle')} icon='computer-line'>
-                <Box sx={{ minWidth: 480, display: 'flex', flexDirection: 'column', p: 1 }}>
+                <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', p: 1 }}>
                 {/* MOAVI: 수치 띠 — 일정·RPO 목표·실제 RPO(목표 대비 색)·처리량·마지막/다음 동기화(상대 시각, 마우스를 올리면 정확한 시각) */}
                 {(() => {
                   const actual = computeRpoActual(selected.last_sync)
@@ -734,7 +722,7 @@ export default function ProtectionTab({
                       <JobFact label={t('siteRecovery.protection.schedule')} value={planningLabel(selected)} title={planningLabel(selected)} />
                       <JobFact label={t('siteRecovery.protection.rpoTarget')} value={formatDuration(selected.rpo_target)} />
                       <JobFact label={t('siteRecovery.protection.rpoActual')} value={formatDuration(actual)}
-                        color={ratio == null ? undefined : ratio <= 1 ? '#0F6E56' : ratio <= 2 ? '#854F0B' : '#A32D2D'} />
+                        color={ratio == null ? undefined : ratio <= 1 ? 'success.main' : 'error.main'} />
                       <JobFact label={t('siteRecovery.protection.throughput')} value={selected.throughput_bps > 0 ? `${formatBytes(selected.throughput_bps)}/s` : '—'} />
                       <JobFact label={t('siteRecovery.protection.lastSync')} value={selected.last_sync ? srAgo(selected.last_sync, en) : '—'}
                         title={selected.last_sync ? new Date(selected.last_sync).toLocaleString() : undefined} />
@@ -754,8 +742,8 @@ export default function ProtectionTab({
                         {t('siteRecovery.protection.perVmEmpty')}
                       </Typography>
                     ) : vmStatuses && (
-                      <Box ref={vmListRef} data-testid='per-vm-list' sx={{ position: 'relative', flex: 1, minHeight: VM_MIN_ROWS * vmRowHeight + 2 + (vmStatuses.length > VM_MIN_ROWS ? VM_PAGINATION_HEIGHT : 0) }}>
-                      <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
+                      <Box ref={vmListRef} data-testid='per-vm-list'>
+                      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '3px' }}>
                         {vmStatuses.slice(vmPageShown * vmRowsPerPage, vmPageShown * vmRowsPerPage + vmRowsPerPage).map((row, index) => {
                           // A suspended guest is not failing, but it is not
@@ -778,7 +766,7 @@ export default function ProtectionTab({
                                The tooltip names the state, which the dot alone
                                cannot, and carries the error when there is one so
                                nothing is lost by folding the row up. */
-                            <Box key={row.vmid} ref={index === 0 ? vmRowRef : undefined} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
+                            <Box key={row.vmid} ref={index === 0 ? vmRowRef : undefined} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
                               <Tooltip title={statusTooltip} arrow>
                                 <Box
                                   component='span'
@@ -807,7 +795,7 @@ export default function ProtectionTab({
                               </Typography>
                               <Typography
                                 variant='caption'
-                                sx={{ flex: 1, px: 1, textAlign: 'center', color: inlineReason ? 'warning.main' : 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                sx={{ flex: 1, px: 1, textAlign: 'center', color: inlineReason ? 'warning.main' : 'text.secondary', minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }}
                               >
                                 {inlineReason && row.last_error}
                                 {showFigures && (
@@ -889,6 +877,9 @@ export default function ProtectionTab({
 
                 </Box>
                 </NetPanel>
+                {!selectedOrphan && <SnapshotsTab key={selected.id} job={selected} connections={connections} vmNamesByConn={vmNamesByConn} />}
+                <Box component='details' sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '10px' }}>
+                <summary>{t('siteRecovery.workspace.details')} · {t('siteRecovery.workspace.logs')}</summary>
                 <NetPanel title={t('siteRecovery.protection.recentLogs')} icon='file-list-line' action={
               logs && logs.length > 0 && (
                 <Tooltip title={copied ? (en ? 'Copied' : '복사했습니다') : (en ? 'Copy logs' : '기록 복사 (원문)')} arrow>
@@ -899,7 +890,7 @@ export default function ProtectionTab({
                )
                 }>
             {logs && logs.length > 0 ? (
-              <Box sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: '3px', px: 1.25, py: 0.5 }}>
+              <Box sx={{ overflowWrap: 'anywhere', border: 1, borderColor: 'divider', borderRadius: '3px', px: 1.25, py: 0.5 }}>
                 {/* MOAVI: 엔진 기록을 화면 언어 문장으로 (복사는 원문) */}
                 {logs.slice(0, 50).map((log, i) => {
                   const { text, kind } = srActivityText(log.message, en)
@@ -936,7 +927,7 @@ export default function ProtectionTab({
                 ) : (thSamples && thSamples.length >= 2) ? (
                   <Box sx={{ width: '100%', height: 170 }}>
                     <ChartContainer>
-                      <AreaChart data={thSamples.map(s => ({ ts: new Date(s.timestamp).getTime(), bps: s.bytes_per_sec }))} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                      <AreaChart data={thSamples.map(s => ({ ts: new Date(s.timestamp).getTime(), bps: s.bytes_per_sec }))} margin={{ top: 16, right: 38, left: 6, bottom: 10 }}>
                         <defs>
                           <linearGradient id='thGrad' x1='0' y1='0' x2='0' y2='1'>
                             <stop offset='0%' stopColor={chartColor} stopOpacity={0.3} />
@@ -945,9 +936,9 @@ export default function ProtectionTab({
                         </defs>
                         {/* MOAVI: 시간·속도 축 */}
                         <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='rgba(128,128,128,0.2)' />
-                        <XAxis dataKey='ts' type='number' scale='time' domain={['dataMin', 'dataMax']} minTickGap={36} tick={{ fontSize: 10 }}
+                        <XAxis dataKey='ts' type='number' scale='time' domain={['dataMin', 'dataMax']} minTickGap={36} tick={{ fontSize: 13 }}
                           tickFormatter={v => new Date(Number(v)).toLocaleString(en ? 'en-US' : 'ko-KR', thWindow === '7d' ? { month: 'numeric', day: 'numeric' } : { hour: '2-digit', minute: '2-digit', hour12: false })} />
-                        <YAxis domain={[0, 'dataMax']} width={64} tick={{ fontSize: 10 }} tickFormatter={v => `${formatBytes(Number(v))}/s`} />
+                        <YAxis domain={[0, 'dataMax']} width={84} tick={{ fontSize: 13 }} tickFormatter={v => `${formatBytes(Number(v))}/s`} />
                         <RTooltip
                           wrapperStyle={{ backgroundColor: 'transparent' }}
                           content={({ active, payload }) => {
@@ -975,7 +966,7 @@ export default function ProtectionTab({
                           type='monotone'
                           dataKey='bps'
                           stroke={chartColor}
-                          strokeWidth={1.5}
+                          strokeWidth={2}
                           fill='url(#thGrad)'
                           dot={false}
                           isAnimationActive={false}
@@ -990,10 +981,11 @@ export default function ProtectionTab({
                 )}
                 </Box>
                 </NetPanel>
+                </Box>
               </Box>
             </Box>
         </Box>
-      )}
+      ))}
 
       <Dialog open={!!reseedGuest} onClose={() => { if (!reseedBusy) setReseedGuest(null) }} maxWidth='sm' fullWidth>
         <DialogTitle>{t('siteRecovery.protection.reseedTitle', { guest: reseedGuest?.name || '' })}</DialogTitle>

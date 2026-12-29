@@ -859,7 +859,7 @@ export default function SiteRecoveryPage() {
         )}
 
         {tab === 2 && canAccessRecovery && (
-          <SnapshotsTab connections={connections} vmNamesByConn={vmNamesByConn} />
+          <SnapshotsTab jobs={jobs || []} connections={connections} vmNamesByConn={vmNamesByConn} />
         )}
 
         {(tab === 3 || (tab === 5 && !!plans?.length)) && canAccessRecovery && (

@@ -178,5 +178,9 @@
   "free": [
     "미배정 VM",
     "Unassigned VMs"
+  ],
+  "cycle": [
+    "복제 주기",
+    "Schedule"
   ]
 }

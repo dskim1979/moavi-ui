@@ -907,6 +907,7 @@ import type { MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpr
           </Button>}
         >
 """),
+        ('<SnapshotsTab connections=', '{connections}', '<SnapshotsTab jobs={jobs || []} connections='),
         ('        {tab === 3 && canAccessRecovery', '            plans={plans', """        {(tab === 3 || (tab === 5 && !!plans?.length)) && canAccessRecovery && (
           <RecoveryPlansTab
             training={tab === 5}
@@ -975,6 +976,9 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
                     lambda m: m[1] + '    "workspace": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
     if _lang == "ko":
         _after = _after.replace("스냅샷 탭의 고아 스냅샷 정리", "복제 탭의 관리 > 고아 스냅샷 정리")
+    _after = _after.replace('스냅샷 탭에서 정리하세요.', '복제 → 관리에서 정리하세요.')
+    _after = _after.replace('orphaned snapshots in the Snapshots tab', 'Replication → Manage')
+    _after = _after.replace('clean them up from the Snapshots tab', 'clean them up under Replication → Manage')
     if _after != _before:
         _json.loads(_after)
         _file.write_text(_after, encoding="utf-8")

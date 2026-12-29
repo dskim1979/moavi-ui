@@ -7623,7 +7623,8 @@
       "other": "More",
       "simulation": "Failure simulation",
       "logs": "Bandwidth history and recent logs",
-      "free": "Unassigned VMs"
+      "free": "Unassigned VMs",
+      "cycle": "Schedule"
     },
     "title": "Site Recovery",
     "subtitle": "Replicación entre clústeres y recuperación ante desastres con Ceph RBD y ZFS",
@@ -7830,7 +7831,7 @@
       "deleteConfirmTarget": "¿Eliminar el trabajo de replicación \"{name}\"?",
       "deletePurgeLabel": "Also delete restore points",
       "deletePurgeHint": "Deletes the restore points (snapshots) this job made on the source and target storage. Points used by a test failover are kept.",
-      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from orphaned snapshots in the Snapshots tab."
+      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from Replication → Manage."
     },
     "jobs": {
       "failedOver": "Conmutado",

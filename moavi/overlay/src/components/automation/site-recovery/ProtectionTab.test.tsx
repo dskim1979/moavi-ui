@@ -54,7 +54,7 @@ function job(overrides: Partial<ReplicationJob> = {}): ReplicationJob {
 // ProtectionTab is controlled: which job is selected (drawer open/closed)
 // lives with the parent. This harness plays that role so clicking a card
 // actually opens the drawer, matching RecoveryPlansTab.test.tsx's pattern.
-function Harness({ jobs }: { jobs: ReplicationJob[] }) {
+function Harness({ jobs, onDeleteJob = vi.fn() }: { jobs: ReplicationJob[]; onDeleteJob?: (id: string, purge: boolean) => void }) {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
 
   return (
@@ -67,7 +67,7 @@ function Harness({ jobs }: { jobs: ReplicationJob[] }) {
       onSyncJob={vi.fn()}
       onPauseJob={vi.fn()}
       onResumeJob={vi.fn()}
-      onDeleteJob={vi.fn()}
+      onDeleteJob={onDeleteJob}
       onEditJob={vi.fn()}
       selectedJobId={selectedJobId}
       onSelectJob={setSelectedJobId}
@@ -93,6 +93,7 @@ type VMStatus = {
 // Opening the drawer triggers both requests for every job that protects a VM.
 function stubDrawerFetch(vmStatuses: VMStatus[] = []) {
   server.use(
+    http.get('/api/v1/orchestrator/replication/snapshots', () => HttpResponse.json([])),
     http.get('/api/v1/orchestrator/replication/jobs/:id/throughput', () => HttpResponse.json([])),
     http.get('/api/v1/orchestrator/replication/jobs/:id/vms', () => HttpResponse.json(vmStatuses)),
   )
@@ -127,10 +128,11 @@ describe('ProtectionTab — failed-over job lockdown', () => {
 
     await openDrawer('100 - web-01')
 
-    expect(await screen.findByRole('button', { name: 'Sync Now' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Sync Now' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Delete' })).not.toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).not.toBeDisabled()
   })
 
   it('keeps Sync now and Resume enabled in the drawer for a paused (not failed-over) job', async () => {
@@ -161,6 +163,7 @@ describe('ProtectionTab: no matching VMs status (issue #687)', () => {
       job({ id: 'job-pending', status: 'pending', vm_ids: [201], vm_names: ['pending-vm'] }),
     ])
 
+    await userEvent.click(screen.getByRole('button', { name: /Search and filters/ }))
     const status = screen.getByRole('combobox', { name: 'Status' })
     const noMatchOption = await screen.findByRole('option', { name: 'No matching VMs' })
     expect(noMatchOption).toBeInTheDocument()
@@ -193,6 +196,7 @@ describe('ProtectionTab: partially synced status', () => {
       job({ id: 'job-synced', status: 'synced', vm_ids: [221], vm_names: ['sarbacane'] }),
     ])
 
+    await userEvent.click(screen.getByRole('button', { name: /Search and filters/ }))
     const status = screen.getByRole('combobox', { name: 'Status' })
     await userEvent.selectOptions(status, await screen.findByRole('option', { name: 'Partially synced' }))
 
@@ -547,9 +551,25 @@ describe('ProtectionTab: a job whose connection was deleted (ui#1394)', () => {
     await openDrawer('100 - web-01')
 
     expect(await screen.findByText(/it can no longer run/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete' })).not.toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).not.toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Sync Now' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
   })
+})
+
+it.each([true, false])('keeps purge choice %s through confirmation', async purge => {
+  stubDrawerFetch()
+  const onDeleteJob = vi.fn()
+  renderWithProviders(<Harness jobs={[job({ id: 'selected' })]} onDeleteJob={onDeleteJob} />)
+  await openDrawer('100 - web-01')
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  const checkbox = within(await screen.findByTestId('replication-delete-purge')).getByRole('checkbox')
+  expect(checkbox).toBeChecked()
+  if (!purge) await userEvent.click(checkbox)
+  expect(onDeleteJob).not.toHaveBeenCalled()
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+  expect(onDeleteJob).toHaveBeenCalledWith('selected', purge)
 })

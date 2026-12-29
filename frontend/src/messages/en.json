@@ -7769,7 +7769,8 @@
       "other": "More",
       "simulation": "Failure simulation",
       "logs": "Bandwidth history and recent logs",
-      "free": "Unassigned VMs"
+      "free": "Unassigned VMs",
+      "cycle": "Schedule"
     },
     "title": "Site Recovery",
     "subtitle": "Cross-cluster replication and disaster recovery for Ceph RBD and ZFS",
@@ -7945,7 +7946,7 @@
       "bandwidthHistoryEmpty": "No samples yet. The chart fills as the job syncs.",
       "deleteConfirmTitle": "Delete replication job",
       "deleteConfirmDesc": "This will remove the replication job and its local history. VMs and their disks are not touched.",
-      "deleteOrphansNote": "Restore points (snapshots) stay on the storage. Clean them up from orphaned snapshots in the Snapshots tab.",
+      "deleteOrphansNote": "Restore points (snapshots) stay on the storage. Clean them up from Replication → Manage.",
       "source": "Source",
       "target": "Target",
       "schedule": "Schedule",
@@ -7976,7 +7977,7 @@
       "deleteConfirmTarget": "Delete the replication job \"{name}\"?",
       "deletePurgeLabel": "Also delete restore points",
       "deletePurgeHint": "Deletes the restore points (snapshots) this job made on the source and target storage. Points used by a test failover are kept.",
-      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from orphaned snapshots in the Snapshots tab."
+      "deletePurgeLeft": "The job was deleted, but {count} restore point(s) could not be removed. Clean them up from Replication → Manage."
     },
     "jobs": {
       "failedOver": "Failed over",
@@ -8143,7 +8144,7 @@
       "replicaNameHelp": "Applied on the next sync: the replica's configuration is rewritten from the source at every cycle, so no disk is copied again.",
       "guests": "Guests",
       "guestTags": "Tags selecting the guests",
-      "guestsHelp": "Only guests with a disk on the job storage are listed. A guest leaving the job keeps its replica and its mirror snapshots on the DR site: clean them up from the Snapshots tab if you no longer need them. A guest joining is seeded in full at the next run.",
+      "guestsHelp": "Only guests with a disk on the job storage are listed. A guest leaving the job keeps its replica and its mirror snapshots on the DR site: clean them up under Replication → Manage if you no longer need them. A guest joining is seeded in full at the next run.",
       "searchGuest": "Search a guest",
       "noGuestFound": "No guest of this source cluster has a disk this job can replicate",
       "heldByJob": "replicated by {job}",
