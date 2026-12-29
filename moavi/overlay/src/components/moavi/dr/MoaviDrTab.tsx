@@ -765,7 +765,29 @@ function AddProtection({ open, onClose, onAdded, taken, L, job }: { open: boolea
   )
 }
 
-function GroupDialog({ open, group, groups = [], preset, startStep, replicas, taken, onClose, onDone, L }: { open: boolean; group: Group | null; groups?: Group[]; preset?: string[]; startStep?: number; replicas: Replica[]; taken: Set<string>; onClose: () => void; onDone: () => void; L: L }) {
+function GroupDialog({
+  open,
+  group,
+  groups = [],
+  preset,
+  startStep,
+  replicas,
+  taken,
+  onClose,
+  onDone,
+  L
+}: {
+  open: boolean
+  group: Group | null
+  groups?: Group[]
+  preset?: string[]
+  startStep?: number
+  replicas: Replica[]
+  taken: Set<string>
+  onClose: () => void
+  onDone: () => void
+  L: L
+}) {
   const toast = useToast()
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'
   const [name, setName] = useState('')
@@ -775,7 +797,14 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY)
   const [copyStorage, setCopyStorage] = useState('')
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null)
-  const [drill, setDrill] = useState<Drill>({ enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: { mode: 'down' }, keepMinutes: 0, bootTimeoutMin: 10, useIdentity: true })
+  const [drill, setDrill] = useState<Drill>({
+    enabled: false,
+    schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz },
+    network: { mode: 'down' },
+    keepMinutes: 0,
+    bootTimeoutMin: 10,
+    useIdentity: true
+  })
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
@@ -793,201 +822,603 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   useEffect(() => {
     if (!open) return
     setName(group?.name ?? '')
-    setMembers(group?.members.map(m => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })) ?? (preset ?? []).map(id => ({ jobId: id, delaySec: 120, identity: null })))
-    setTestNet(group?.testNetwork ?? { mode: 'down' }); setTestKeep(group ? group.testKeepHours : 8)
-    setPolicy(group?.policy ?? { ...DEFAULT_POLICY, replicaSchedule: { kind: 'daily', times: ['02:00'], tz } }); setCopyStorage(group?.copyStorage ?? ''); setCopiedFrom(null)
-    setDrill(group?.drill?.schedule ? group.drill : { enabled: false, schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }, network: group?.drill?.network ?? { mode: 'down' }, keepMinutes: group?.drill?.keepMinutes ?? 0, bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10, useIdentity: group?.drill?.useIdentity ?? true })
-    setOpenId(null); setPickIds(new Set()); setBusy(false); setStep(startStep ?? (group ? 4 : 0))
+    setMembers(
+      group?.members.map((m) => ({ jobId: m.jobId, delaySec: m.delaySec, identity: m.identity ?? null })) ??
+        (preset ?? []).map((id) => ({ jobId: id, delaySec: 120, identity: null }))
+    )
+    setTestNet(group?.testNetwork ?? { mode: 'down' })
+    setTestKeep(group ? group.testKeepHours : 8)
+    setPolicy(group?.policy ?? { ...DEFAULT_POLICY, replicaSchedule: { kind: 'daily', times: ['02:00'], tz } })
+    setCopyStorage(group?.copyStorage ?? '')
+    setCopiedFrom(null)
+    setDrill(
+      group?.drill?.schedule
+        ? group.drill
+        : {
+            enabled: false,
+            schedule: { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz },
+            network: group?.drill?.network ?? { mode: 'down' },
+            keepMinutes: group?.drill?.keepMinutes ?? 0,
+            bootTimeoutMin: group?.drill?.bootTimeoutMin ?? 10,
+            useIdentity: group?.drill?.useIdentity ?? true
+          }
+    )
+    setOpenId(null)
+    setPickIds(new Set())
+    setBusy(false)
+    setStep(startStep ?? (group ? 4 : 0))
     const pol: any = group?.policy ?? {}
     setFailMap(Object.fromEntries((pol.networkMap ?? []).map((r: any) => [r.source, { bridge: r.bridge, vlan: r.vlanTag ?? null }])))
     const tn: any = group?.testNetwork
-    setTestMap(tn?.mode === 'map' ? Object.fromEntries((tn.map ?? []).map((r: any) => [r.source, { mode: r.mode, bridge: r.bridge ?? '', vlan: r.vlan ?? null }])) : {})
+    setTestMap(
+      tn?.mode === 'map'
+        ? Object.fromEntries((tn.map ?? []).map((r: any) => [r.source, { mode: r.mode, bridge: r.bridge ?? '', vlan: r.vlan ?? null }]))
+        : {}
+    )
     setIpRules(pol.ipRules ?? [])
   }, [open, group, preset, startStep, tz])
-  const ids = members.map(m => m.jobId)
-  const { data: pfData, error: pfError, isLoading: pfLoading, mutate: pfReload } = useSWR<{ data: { members: Preflight[]; bridges: string[] } }>(open && ids.length && step >= 1 ? `${API}?preflight=${encodeURIComponent(ids.join(','))}` : null, fetcher, { revalidateOnFocus: false })
+  const ids = members.map((m) => m.jobId)
+  const {
+    data: pfData,
+    error: pfError,
+    isLoading: pfLoading,
+    mutate: pfReload
+  } = useSWR<{ data: { members: Preflight[]; bridges: string[] } }>(
+    open && ids.length && step >= 1 ? `${API}?preflight=${encodeURIComponent(ids.join(','))}` : null,
+    fetcher,
+    { revalidateOnFocus: false }
+  )
   const pf = pfData?.data
-  const pfOf = (id: string) => pf?.members?.find(x => x.jobId === id)
+  const pfOf = (id: string) => pf?.members?.find((x) => x.jobId === id)
   if (!open) return null
-  const nameOf = (id: string) => replicas.find(r => r.id === id)?.name ?? id
+  const nameOf = (id: string) => replicas.find((r) => r.id === id)?.name ?? id
   // 다른 그룹에 든 VM — 한 VM 은 한 그룹에만
   const otherGroupOf = new Map<string, string>()
   for (const g of groups) if (g.id !== group?.id) for (const m of g.members) otherGroupOf.set(m.jobId, g.name)
-  const free = replicas.filter(r => !members.some(m => m.jobId === r.id) && !otherGroupOf.has(r.id))
-  const inOthers = replicas.filter(r => !members.some(m => m.jobId === r.id) && otherGroupOf.has(r.id))
+  const free = replicas.filter((r) => !members.some((m) => m.jobId === r.id) && !otherGroupOf.has(r.id))
+  const inOthers = replicas.filter((r) => !members.some((m) => m.jobId === r.id) && otherGroupOf.has(r.id))
   // 새로 복제해서 넣는 VM 의 대상 — 작업에 이미 든 VM 과 같은 클러스터·노드·저장소
-  const firstRep = members.map(m => replicas.find(r => r.id === m.jobId)).find(Boolean)
-  const targetNodes=[...new Set(members.map(m=>replicas.find(r=>r.id===m.jobId)?.targetNode??pfOf(m.jobId)?.targetNode).filter(Boolean))].join(', ')
-  const firstTarget = firstRep?.targetConnectionId ? { cluster: firstRep.targetConnectionId, node: firstRep.targetNode, storage: firstRep.targetStorage ?? '' } : null
+  const firstRep = members.map((m) => replicas.find((r) => r.id === m.jobId)).find(Boolean)
+  const targetNodes = [
+    ...new Set(members.map((m) => replicas.find((r) => r.id === m.jobId)?.targetNode ?? pfOf(m.jobId)?.targetNode).filter(Boolean))
+  ].join(', ')
+  const firstTarget = firstRep?.targetConnectionId
+    ? { cluster: firstRep.targetConnectionId, node: firstRep.targetNode, storage: firstRep.targetStorage ?? '' }
+    : null
   const sched = policy.replicaSchedule
-  const schedMode: 'none' | 'daily' | 'every' | 'other' = !sched ? 'none' : sched.kind === 'daily' ? 'daily' : sched.kind === 'every' ? 'every' : 'other'
-  const setSchedMode = (m: string) => setPolicy(p => ({ ...p, replicaSchedule: m === 'none' ? null : m === 'daily' ? { kind: 'daily', times: [p.replicaSchedule?.times?.[0] ?? '02:00'], tz } : m === 'every' ? { kind: 'every', hours: p.replicaSchedule?.hours ?? 4, tz } : p.replicaSchedule }))
+  const schedMode: 'none' | 'daily' | 'every' | 'other' = !sched
+    ? 'none'
+    : sched.kind === 'daily'
+      ? 'daily'
+      : sched.kind === 'every'
+        ? 'every'
+        : 'other'
+  const setSchedMode = (m: string) =>
+    setPolicy((p) => ({
+      ...p,
+      replicaSchedule:
+        m === 'none'
+          ? null
+          : m === 'daily'
+            ? { kind: 'daily', times: [p.replicaSchedule?.times?.[0] ?? '02:00'], tz }
+            : m === 'every'
+              ? { kind: 'every', hours: p.replicaSchedule?.hours ?? 4, tz }
+              : p.replicaSchedule
+    }))
   const copyFrom = (id: string) => {
-    const g = groups.find(x => x.id === id); if (!g) return
-    setPolicy(g.policy ?? DEFAULT_POLICY); setCopyStorage(g.copyStorage ?? ''); setTestNet(g.testNetwork); setTestKeep(g.testKeepHours)
-    setDrill(d => ({ ...(g.drill?.schedule ? g.drill : d) }))
+    const g = groups.find((x) => x.id === id)
+    if (!g) return
+    setPolicy(g.policy ?? DEFAULT_POLICY)
+    setCopyStorage(g.copyStorage ?? '')
+    setTestNet(g.testNetwork)
+    setTestKeep(g.testKeepHours)
+    setDrill((d) => ({ ...(g.drill?.schedule ? g.drill : d) }))
     setCopiedFrom(g.name)
   }
-  const move = (i: number, d: number) => setMembers(ms => { const a = [...ms]; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); return a })
+  const move = (i: number, d: number) =>
+    setMembers((ms) => {
+      const a = [...ms]
+      const [x] = a.splice(i, 1)
+      a.splice(i + d, 0, x)
+      return a
+    })
   const s = drill.schedule ?? { kind: 'monthly', week: 'last', day: 0, time: '03:00', tz }
-  const setS = (patch: any) => setDrill(d => ({ ...d, schedule: { ...s, ...patch, tz } }))
+  const setS = (patch: any) => setDrill((d) => ({ ...d, schedule: { ...s, ...patch, tz } }))
   const submit = async () => {
     setBusy(true)
     try {
       // 네트워크 단계 → 장애 시 대응표 · 테스트·훈련 망 (포트그룹마다)
-      const networkMap = Object.entries(failMap).filter(([, v]) => v.bridge).map(([source, v]) => ({ source, bridge: v.bridge, ...(v.vlan && { vlanTag: v.vlan }) }))
-      const mapRows = Object.entries(testMap).map(([source, v]) => ({ source, mode: v.mode, ...(v.mode === 'bridge' && { bridge: v.bridge, ...(v.vlan && { vlan: v.vlan }) }) }))
+      const networkMap = Object.entries(failMap)
+        .filter(([, v]) => v.bridge)
+        .map(([source, v]) => ({ source, bridge: v.bridge, ...(v.vlan && { vlanTag: v.vlan }) }))
+      const mapRows = Object.entries(testMap).map(([source, v]) => ({
+        source,
+        mode: v.mode,
+        ...(v.mode === 'bridge' && { bridge: v.bridge, ...(v.vlan && { vlan: v.vlan }) })
+      }))
       const testNetwork: Net = mapRows.length ? { mode: 'map', map: mapRows } : testNet
-      const pol = { ...policy, networkMap, ipRules: ipRules.filter(r => r.from && r.to).map(r => ({ ...r, dns: dnsList(r.dns) })) }
-      await post({ action: 'saveGroup', id: group?.id, name, members, testNetwork, testKeepHours: testKeep, drill: { ...drill, network: mapRows.length ? testNetwork : drill.network }, policy: pol, copyStorage: copyStorage || null })
-      toast.success(L.done); onDone(); onClose()
+      const pol = { ...policy, networkMap, ipRules: ipRules.filter((r) => r.from && r.to).map((r) => ({ ...r, dns: dnsList(r.dns) })) }
+      await post({
+        action: 'saveGroup',
+        id: group?.id,
+        name,
+        members,
+        testNetwork,
+        testKeepHours: testKeep,
+        drill: { ...drill, network: mapRows.length ? testNetwork : drill.network },
+        policy: pol,
+        copyStorage: copyStorage || null
+      })
+      toast.success(L.done)
+      onDone()
+      onClose()
     } catch (e: any) {
-      toast.error(String(e?.message || e)); setBusy(false)
+      toast.error(String(e?.message || e))
+      setBusy(false)
     }
   }
-  const bridges = pf?.bridges?.length ? pf.bridges : opt?.data?.bridges ?? []
-  const portgroups = [...new Set((pf?.members ?? []).flatMap(x => x?.networks ?? []))].sort()
+  const bridges = pf?.bridges?.length ? pf.bridges : (opt?.data?.bridges ?? [])
+  const portgroups = [...new Set((pf?.members ?? []).flatMap((x) => x?.networks ?? []))].sort()
   // IP 규칙 → VM 마다 복구 사이트 IP (원본 고정 IP 에 규칙을 적용해 채움, VM 마다 고칠 수 있음)
-  const applyRules = () => setMembers(ms => ms.map(m => {
-    const p = pfOf(m.jobId); if (!p?.guestIps?.length) return m
-    const nics = p.guestIps.flatMap(ip => {
-      const r = ipRules.find(x => x.from && ip.address.startsWith(x.from)); if (!r) return []
-      return [{ index: ip.index, address: r.to + ip.address.slice(r.from.length), prefix: ip.prefix, gateway: r.gateway || ip.gateway || '', dns: (dnsList(r.dns).length ? dnsList(r.dns) : ip.dns).join(', ') }]
-    })
-    return nics.length ? { ...m, identity: { hostname: m.identity?.hostname ?? '', nics } } : m
-  }))
-  const checks = members.map(m => {
+  const applyRules = () =>
+    setMembers((ms) =>
+      ms.map((m) => {
+        const p = pfOf(m.jobId)
+        if (!p?.guestIps?.length) return m
+        const nics = p.guestIps.flatMap((ip) => {
+          const r = ipRules.find((x) => x.from && ip.address.startsWith(x.from))
+          if (!r) return []
+          return [
+            {
+              index: ip.index,
+              address: r.to + ip.address.slice(r.from.length),
+              prefix: ip.prefix,
+              gateway: r.gateway || ip.gateway || '',
+              dns: (dnsList(r.dns).length ? dnsList(r.dns) : ip.dns).join(', ')
+            }
+          ]
+        })
+        return nics.length ? { ...m, identity: { hostname: m.identity?.hostname ?? '', nics } } : m
+      })
+    )
+  const checks = members.map((m) => {
     const p = pfOf(m.jobId)
-    const items: Array<{ category:string; sev: 'ok' | 'info' | 'warn' | 'error'; text: string }> = []
-    if (!p || !p.found) { items.push({ sev: 'error', category:'copy', text: W.cMissing }); return { m, p, items } }
-    items.push(p.hasCopy ? { sev: 'ok', category:'copy', text: W.cCopy } : { sev: 'warn', category:'copy', text: W.cNoCopy })
-    if (p.lastError) items.push({ sev: 'error', category:'error', text: W.cErr(p.lastError) })
-    if (p.failedOver) items.push({ sev: 'warn', category:'over', text: W.cFailed })
-    if(p.cbt===true) items.push({category:'tracking',sev:'ok',text:tr('기준점 있음','Baseline available')})
-    if (p.cbt === false) items.push({ sev: 'warn', category:'tracking', text: W.cCbt })
-    const free = Math.min(...(p.storages ?? []).map(x => x.availBytes ?? Infinity))
-    if (free === 0 || (Number.isFinite(free) && p.diskBytes && free < p.diskBytes * 0.2)) items.push({ sev: 'warn', category:'storage', text: W.cSpace(gib(free)) })
-    else if (p.storages?.length) items.push({ sev: 'ok', category:'storage', text: W.cSpaceOk(p.storages.map(x => `${x.id} · ${x.availBytes==null?'—':gib(x.availBytes)}`).join(', ')) })
-    if (policy.points?.keep && policy.points.keep > 1) items.push(p.pointsSupported ? { sev: 'ok', category:'points', text: W.cPoints } : { sev: 'warn', category:'points', text: W.cNoPoints })
-    const unmapped = (p.networks ?? []).filter(n => !failMap[n]?.bridge)
+    const items: Array<{ category: string; sev: 'ok' | 'info' | 'warn' | 'error'; text: string }> = []
+    if (!p || !p.found) {
+      items.push({ sev: 'error', category: 'copy', text: W.cMissing })
+      return { m, p, items }
+    }
+    items.push(p.hasCopy ? { sev: 'ok', category: 'copy', text: W.cCopy } : { sev: 'warn', category: 'copy', text: W.cNoCopy })
+    if (p.lastError) items.push({ sev: 'error', category: 'error', text: W.cErr(p.lastError) })
+    if (p.failedOver) items.push({ sev: 'warn', category: 'over', text: W.cFailed })
+    if (p.cbt === true) items.push({ category: 'tracking', sev: 'ok', text: tr('기준점 있음', 'Baseline available') })
+    if (p.cbt === false) items.push({ sev: 'warn', category: 'tracking', text: W.cCbt })
+    const free = Math.min(...(p.storages ?? []).map((x) => x.availBytes ?? Infinity))
+    if (free === 0 || (Number.isFinite(free) && p.diskBytes && free < p.diskBytes * 0.2))
+      items.push({ sev: 'warn', category: 'storage', text: W.cSpace(gib(free)) })
+    else if (p.storages?.length)
+      items.push({
+        sev: 'ok',
+        category: 'storage',
+        text: W.cSpaceOk(p.storages.map((x) => `${x.id} · ${x.availBytes == null ? '—' : gib(x.availBytes)}`).join(', '))
+      })
+    if (policy.points?.keep && policy.points.keep > 1)
+      items.push(p.pointsSupported ? { sev: 'ok', category: 'points', text: W.cPoints } : { sev: 'warn', category: 'points', text: W.cNoPoints })
+    const unmapped = (p.networks ?? []).filter((n) => !failMap[n]?.bridge)
     // 정하지 않은 포트그룹은 복제 시작 때 브리지 그대로 — 주의가 아니라 알림
-    if (unmapped.length) items.push({ sev: 'info', category:'network', text: W.cUnmapped(unmapped.join(', ')) })
-    else if(p.networks?.length) items.push({category:'network',sev:'ok',text:tr('대응 완료','Mapped')})
+    if (unmapped.length) items.push({ sev: 'info', category: 'network', text: W.cUnmapped(unmapped.join(', ')) })
+    else if (p.networks?.length) items.push({ category: 'network', sev: 'ok', text: tr('대응 완료', 'Mapped') })
     return { m, p, items }
   })
-  const categories = {copy:tr('복제본','Replica'),error:tr('오류','Error'),over:tr('운영 위치','Active site'),tracking:tr('변경 추적','Change tracking'),storage:W.tStorage,points:W.tPoints,network:W.steps[2]}
-  const targetStorage=[...new Set(members.flatMap(m=>pfOf(m.jobId)?.storages?.map(x=>x.id)??[replicas.find(r=>r.id===m.jobId)?.targetStorage]).filter(Boolean))].join(', ')
+  const categories = {
+    copy: tr('복제본', 'Replica'),
+    error: tr('오류', 'Error'),
+    over: tr('운영 위치', 'Active site'),
+    tracking: tr('변경 추적', 'Change tracking'),
+    storage: W.tStorage,
+    points: W.tPoints,
+    network: W.steps[2]
+  }
+  const targetStorage = [
+    ...new Set(
+      members
+        .flatMap((m) => pfOf(m.jobId)?.storages?.map((x) => x.id) ?? [replicas.find((r) => r.id === m.jobId)?.targetStorage])
+        .filter(Boolean)
+    )
+  ].join(', ')
 
-  const errors = checks.reduce((n, c) => n + c.items.filter(i => i.sev === 'error').length, 0)
-  const warns = checks.reduce((n, c) => n + c.items.filter(i => i.sev === 'warn').length, 0)
+  const errors = checks.reduce((n, c) => n + c.items.filter((i) => i.sev === 'error').length, 0)
+  const warns = checks.reduce((n, c) => n + c.items.filter((i) => i.sev === 'warn').length, 0)
   const canNext = step === 0 ? !!name.trim() && members.length > 0 : true
   const pts = policy.points ?? null
   const rate = policy.copyRateLimit ?? null
   const steps = W.steps
-  const mapped = (pg:string, test:boolean) => {
+  const mapped = (pg: string, test: boolean) => {
     const row = test ? testMap[pg] : failMap[pg]
-    if(test && !Object.keys(testMap).length) return netLabel(testNet,L)
-    if(!row?.bridge || (test && testMap[pg]?.mode!=='bridge')) return test?L.mNone:W.nDefault
-    return row.bridge+(row.vlan?' · VLAN '+row.vlan:'')
+    if (test && !Object.keys(testMap).length) return netLabel(testNet, L)
+    if (!row?.bridge || (test && testMap[pg]?.mode !== 'bridge')) return test ? L.mNone : W.nDefault
+    return row.bridge + (row.vlan ? ' · VLAN ' + row.vlan : '')
   }
-  const checkStatus = !members.length ? (locale === 'en' ? 'No VMs to check' : '점검할 VM 없음') : pfError ? (locale === 'en' ? 'Check unavailable' : '점검 결과 없음')
-    : pfLoading ? (locale === 'en' ? 'Checking…' : '점검 중…') : errors ? W.pfErrors(errors) : warns ? W.pfWarns(warns) : W.pfOk
+  const checkStatus = !members.length
+    ? locale === 'en'
+      ? 'No VMs to check'
+      : '점검할 VM 없음'
+    : pfError
+      ? locale === 'en'
+        ? 'Check unavailable'
+        : '점검 결과 없음'
+      : pfLoading
+        ? locale === 'en'
+          ? 'Checking…'
+          : '점검 중…'
+        : errors
+          ? W.pfErrors(errors)
+          : warns
+            ? W.pfWarns(warns)
+            : W.pfOk
   return (
     <Dialog open onClose={onClose} maxWidth='lg' fullWidth sx={sheet(true)}>
-      <RecoveryTitle icon='shield-line' title={L.gTitle(!!group)} subtitle={[name, 'VM '+members.length, steps[step]].filter(Boolean).join(' · ')} onClose={onClose}/>
-      <Box sx={{display:'flex',overflowX:'auto',flexShrink:0,borderBottom:netBorder}}>
-        {steps.map((t,i)=><Button key={t} aria-current={step===i?'step':undefined}
-          disabled={i>step&&(!name.trim()||!members.length)}
-          onClick={()=>setStep(i)} data-testid={'dr-wz-step-'+i} color={step===i?'primary':i<step?'success':'inherit'}
-          sx={{flex:'1 0 auto',py:1.25,px:1,gap:1,fontSize:13,borderRadius:0,bgcolor:i===step?'action.selected':undefined,
-            borderBottom:i===step?'2px solid var(--mui-palette-primary-main)':'2px solid transparent'}}>
-          <Box component='span' sx={{minWidth:23,p:0.25,bgcolor:'action.hover',borderRadius:'3px'}}>{i<step?'✓':i+1}</Box>{t}
-        </Button>)}
+      <RecoveryTitle
+        icon='shield-line'
+        title={L.gTitle(!!group)}
+        subtitle={[name, 'VM ' + members.length, steps[step]].filter(Boolean).join(' · ')}
+        onClose={onClose}
+      />
+      <Box sx={{ display: 'flex', overflowX: 'auto', flexShrink: 0, borderBottom: netBorder }}>
+        {steps.map((t, i) => (
+          <Button
+            key={t}
+            aria-current={step === i ? 'step' : undefined}
+            disabled={i > step && (!name.trim() || !members.length)}
+            onClick={() => setStep(i)}
+            data-testid={'dr-wz-step-' + i}
+            color={step === i ? 'primary' : i < step ? 'success' : 'inherit'}
+            sx={{
+              flex: '1 0 auto',
+              py: 1.25,
+              px: 1,
+              gap: 1,
+              fontSize: 13,
+              borderRadius: 0,
+              bgcolor: i === step ? 'action.selected' : undefined,
+              borderBottom: i === step ? '2px solid var(--mui-palette-primary-main)' : '2px solid transparent'
+            }}
+          >
+            <Box component='span' sx={{ minWidth: 23, p: 0.25, bgcolor: 'action.hover', borderRadius: '3px' }}>
+              {i < step ? '✓' : i + 1}
+            </Box>
+            {t}
+          </Button>
+        ))}
       </Box>
-      <DialogContent key={step} sx={{display:'flex',flexDirection:'column',gap:1.5,minHeight:0,flexBasis:'min(580px,62vh)',bgcolor:'background.default',
-        '& > *':{flexShrink:0},'& .MuiTextField-root':{maxWidth:'100%'}}}>
-        <Typography variant='body2' color='text.secondary'>{W.lead[step]}</Typography>
-        {pfError && step > 0 && <Alert severity='error'>{locale === 'en' ? 'Could not load VM checks. Run the check again in step 6.' : 'VM 점검 정보를 불러오지 못했습니다. 6단계에서 다시 점검하세요.'}</Alert>}
+      <DialogContent
+        key={step}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          minHeight: 0,
+          flexBasis: 'min(580px,62vh)',
+          bgcolor: 'background.default',
+          '& > *': { flexShrink: 0 },
+          '& .MuiTextField-root': { maxWidth: '100%' }
+        }}
+      >
+        {step !== 6 && (
+          <Typography variant='body2' color='text.secondary'>
+            {W.lead[step]}
+          </Typography>
+        )}
+        {pfError && step > 0 && (
+          <Alert severity='error'>
+            {locale === 'en'
+              ? 'Could not load VM checks. Run the check again in step 6.'
+              : 'VM 점검 정보를 불러오지 못했습니다. 6단계에서 다시 점검하세요.'}
+          </Alert>
+        )}
         {optionsError && (step === 1 || step === 4) && <Alert severity='error'>{L.optionsError}</Alert>}
         {step === 0 && (
           <>
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-          <TextField size='small' label={L.gName} value={name} onChange={e => setName(e.target.value)} sx={{ width: 360, maxWidth: '100%' }} />
-          <Box sx={{ flex: 1 }} />
-          {groups.some(g => g.id !== group?.id) && (
-            <TextField select size='small' label={L.pCopyFrom} value='' onChange={e => copyFrom(e.target.value)} sx={{ minWidth: 240 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-copy' } }}>
-              {groups.filter(g => g.id !== group?.id).map(g => <MenuItem key={g.id} value={g.id}>{g.name}</MenuItem>)}
-            </TextField>
-          )}
-        </Box>
-        {copiedFrom && <Alert severity='info' sx={{ py: 0 }} onClose={() => setCopiedFrom(null)}>{L.pCopied(copiedFrom)}</Alert>}
-        <NetPanel title={W.orderHint+' · '+members.length} icon='list-ordered' action={<>
-         {!!(free.length+inOthers.length)&&<Button size='small' data-testid='dr-group-pick' onClick={()=>picker.current?.focus()}>{L.gPick} ({free.length})</Button>}
-         <Button size='small' variant='outlined' startIcon={<i className='ri-add-line'/>} onClick={()=>setAddOpen(true)} data-testid='dr-group-addnew'>{L.gAddNew}</Button>
-        </>}>
-        {members.length?<Table size='small'>
-         <TableHead><TableRow>{[tr('순서','Order'),'VM',L.gDelay,L.memberId,tr('순서 변경','Move'),L.remove].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-         {members.map((m,i)=><TableBody key={m.jobId}>
-          <TableRow><TableCell>{i+1}</TableCell><TableCell>{nameOf(m.jobId)}</TableCell>
-           <TableCell>{i<members.length-1?<TextField size='small' type='number' inputProps={{min:0,'aria-label':nameOf(m.jobId)+' '+L.gDelay}} value={m.delaySec}
-            onChange={e=>setMembers(ms=>ms.map(x=>x.jobId===m.jobId?{...x,delaySec:Number(e.target.value)||0}:x))} sx={{width:115}}/>:'—'}</TableCell>
-           <TableCell><Button size='small' aria-expanded={openId===m.jobId} onClick={()=>setOpenId(openId===m.jobId?null:m.jobId)}>{L.memberId}{m.identity?' ✓':''}</Button></TableCell>
-           <TableCell sx={{whiteSpace:'nowrap'}}>{[-1,1].map(delta=><Button key={delta} size='small' variant='outlined' disabled={i+delta<0||i+delta>=members.length}
-              onClick={()=>move(i,delta)}>{delta<0?tr('위로','Up'):tr('아래로','Down')}</Button>)}</TableCell>
-           <TableCell><IconButton size='small' color='error' aria-label={L.remove+' '+nameOf(m.jobId)} onClick={()=>setMembers(ms=>ms.filter(x=>x.jobId!==m.jobId))}><i className='ri-close-line'/></IconButton></TableCell>
-          </TableRow>
-          {openId===m.jobId&&<TableRow><TableCell colSpan={6}><MemberIdentity jobId={m.jobId} value={m.identity} onChange={v=>setMembers(ms=>ms.map(x=>x.jobId===m.jobId?{...x,identity:v}:x))} L={L}/></TableCell></TableRow>}
-         </TableBody>)}
-        </Table>:<Box sx={{p:2,fontSize:13}}>{replicas.length?tr('아래 목록에서 VM을 추가하세요.','Add VMs from the list below.'):L.gNoReplicas}</Box>}
-        </NetPanel>
-        {!!(free.length+inOthers.length)&&<Box ref={picker} tabIndex={-1}>
-         <NetPanel title={L.gPick} icon='computer-line' action={<>
-          <Button size='small' onClick={()=>setPickIds(new Set(free.map(r=>r.id)))}>{L.selectAll}</Button>
-          <Button size='small' variant='contained' disabled={!pickIds.size} data-testid='dr-group-pick-add'
-           onClick={()=>{setMembers(ms=>[...ms,...[...pickIds].filter(id=>free.some(r=>r.id===id)).map(id=>({jobId:id,delaySec:120,identity:null}))]);setPickIds(new Set())}}>{L.gAddN(pickIds.size)}</Button>
-         </>}>
-          <Box sx={{maxHeight:260,overflow:'auto'}}><Table size='small' stickyHeader>
-           <TableHead><TableRow>{['VM',W.tNode,tr('소속','Job')].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-           <TableBody>{[...free,...inOthers].map(r=><TableRow key={r.id}>
-             <TableCell><FormControlLabel disabled={otherGroupOf.has(r.id)} label={r.name}
-              control={<Checkbox size='small' checked={pickIds.has(r.id)} onChange={()=>setPickIds(prev=>{const n=new Set(prev);if(n.has(r.id))n.delete(r.id);else n.add(r.id);return n})}/>}/></TableCell>
-             <TableCell>{r.targetNode}</TableCell><TableCell>{otherGroupOf.has(r.id)?L.inOther(otherGroupOf.get(r.id)!):tr('미배정','Unassigned')}</TableCell>
-           </TableRow>)}</TableBody>
-          </Table></Box>
-          {!!inOthers.length&&<Typography sx={{p:1.5}} variant='caption'>{L.oneGroup}</Typography>}
-         </NetPanel>
-        </Box>}
-        <AddProtection open={addOpen} onClose={() => setAddOpen(false)} taken={taken} L={L} job={{ name: name.trim() || L.thisJob, schedule: policy.replicaSchedule, target: firstTarget }}
-          onAdded={ids => { onDone(); if (ids.length) setMembers(ms => [...ms, ...ids.filter(id => !ms.some(m => m.jobId === id)).map(id => ({ jobId: id, delaySec: 120, identity: null }))]) }} />
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+              <TextField
+                size='small'
+                label={L.gName}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                sx={{ width: 360, maxWidth: '100%' }}
+              />
+              <Box sx={{ flex: 1 }} />
+              {groups.some((g) => g.id !== group?.id) && (
+                <TextField
+                  select
+                  size='small'
+                  label={L.pCopyFrom}
+                  value=''
+                  onChange={(e) => copyFrom(e.target.value)}
+                  sx={{ minWidth: 240 }}
+                  SelectProps={{ inputProps: { 'data-testid': 'dr-policy-copy' } }}
+                >
+                  {groups
+                    .filter((g) => g.id !== group?.id)
+                    .map((g) => (
+                      <MenuItem key={g.id} value={g.id}>
+                        {g.name}
+                      </MenuItem>
+                    ))}
+                </TextField>
+              )}
+            </Box>
+            {copiedFrom && (
+              <Alert severity='info' sx={{ py: 0 }} onClose={() => setCopiedFrom(null)}>
+                {L.pCopied(copiedFrom)}
+              </Alert>
+            )}
+            <NetPanel
+              title={W.orderHint + ' · ' + members.length}
+              icon='list-ordered'
+              action={
+                <>
+                  {!!(free.length + inOthers.length) && (
+                    <Button size='small' data-testid='dr-group-pick' onClick={() => picker.current?.focus()}>
+                      {L.gPick} ({free.length})
+                    </Button>
+                  )}
+                  <Button
+                    size='small'
+                    variant='outlined'
+                    startIcon={<i className='ri-add-line' />}
+                    onClick={() => setAddOpen(true)}
+                    data-testid='dr-group-addnew'
+                  >
+                    {L.gAddNew}
+                  </Button>
+                </>
+              }
+            >
+              {members.length ? (
+                <Table size='small'>
+                  <TableHead>
+                    <TableRow>
+                      {[tr('순서', 'Order'), 'VM', L.gDelay, L.memberId, tr('순서 변경', 'Move'), L.remove].map((h) => (
+                        <TableCell key={h}>{h}</TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  {members.map((m, i) => (
+                    <TableBody key={m.jobId}>
+                      <TableRow>
+                        <TableCell>{i + 1}</TableCell>
+                        <TableCell>{nameOf(m.jobId)}</TableCell>
+                        <TableCell>
+                          {i < members.length - 1 ? (
+                            <TextField
+                              size='small'
+                              type='number'
+                              inputProps={{ min: 0, 'aria-label': nameOf(m.jobId) + ' ' + L.gDelay }}
+                              value={m.delaySec}
+                              onChange={(e) =>
+                                setMembers((ms) => ms.map((x) => (x.jobId === m.jobId ? { ...x, delaySec: Number(e.target.value) || 0 } : x)))
+                              }
+                              sx={{ width: 115 }}
+                            />
+                          ) : (
+                            '—'
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Button size='small' aria-expanded={openId === m.jobId} onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>
+                            {L.memberId}
+                            {m.identity ? ' ✓' : ''}
+                          </Button>
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {[-1, 1].map((delta) => (
+                            <Button
+                              key={delta}
+                              size='small'
+                              variant='outlined'
+                              disabled={i + delta < 0 || i + delta >= members.length}
+                              onClick={() => move(i, delta)}
+                            >
+                              {delta < 0 ? tr('위로', 'Up') : tr('아래로', 'Down')}
+                            </Button>
+                          ))}
+                        </TableCell>
+                        <TableCell>
+                          <IconButton
+                            size='small'
+                            color='error'
+                            aria-label={L.remove + ' ' + nameOf(m.jobId)}
+                            onClick={() => setMembers((ms) => ms.filter((x) => x.jobId !== m.jobId))}
+                          >
+                            <i className='ri-close-line' />
+                          </IconButton>
+                        </TableCell>
+                      </TableRow>
+                      {openId === m.jobId && (
+                        <TableRow>
+                          <TableCell colSpan={6}>
+                            <MemberIdentity
+                              jobId={m.jobId}
+                              value={m.identity}
+                              onChange={(v) => setMembers((ms) => ms.map((x) => (x.jobId === m.jobId ? { ...x, identity: v } : x)))}
+                              L={L}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  ))}
+                </Table>
+              ) : (
+                <Box sx={{ p: 2, fontSize: 13 }}>
+                  {replicas.length ? tr('아래 목록에서 VM을 추가하세요.', 'Add VMs from the list below.') : L.gNoReplicas}
+                </Box>
+              )}
+            </NetPanel>
+            {!!(free.length + inOthers.length) && (
+              <Box ref={picker} tabIndex={-1}>
+                <NetPanel
+                  title={L.gPick}
+                  icon='computer-line'
+                  action={
+                    <>
+                      <Button size='small' onClick={() => setPickIds(new Set(free.map((r) => r.id)))}>
+                        {L.selectAll}
+                      </Button>
+                      <Button
+                        size='small'
+                        variant='contained'
+                        disabled={!pickIds.size}
+                        data-testid='dr-group-pick-add'
+                        onClick={() => {
+                          setMembers((ms) => [
+                            ...ms,
+                            ...[...pickIds]
+                              .filter((id) => free.some((r) => r.id === id))
+                              .map((id) => ({ jobId: id, delaySec: 120, identity: null }))
+                          ])
+                          setPickIds(new Set())
+                        }}
+                      >
+                        {L.gAddN(pickIds.size)}
+                      </Button>
+                    </>
+                  }
+                >
+                  <Box sx={{ maxHeight: 260, overflow: 'auto' }}>
+                    <Table size='small' stickyHeader>
+                      <TableHead>
+                        <TableRow>
+                          {['VM', W.tNode, tr('소속', 'Job')].map((h) => (
+                            <TableCell key={h}>{h}</TableCell>
+                          ))}
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {[...free, ...inOthers].map((r) => (
+                          <TableRow key={r.id}>
+                            <TableCell>
+                              <FormControlLabel
+                                disabled={otherGroupOf.has(r.id)}
+                                label={r.name}
+                                control={
+                                  <Checkbox
+                                    size='small'
+                                    checked={pickIds.has(r.id)}
+                                    onChange={() =>
+                                      setPickIds((prev) => {
+                                        const n = new Set(prev)
+                                        if (n.has(r.id)) n.delete(r.id)
+                                        else n.add(r.id)
+                                        return n
+                                      })
+                                    }
+                                  />
+                                }
+                              />
+                            </TableCell>
+                            <TableCell>{r.targetNode}</TableCell>
+                            <TableCell>{otherGroupOf.has(r.id) ? L.inOther(otherGroupOf.get(r.id)!) : tr('미배정', 'Unassigned')}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </Box>
+                  {!!inOthers.length && (
+                    <Typography sx={{ p: 1.5 }} variant='caption'>
+                      {L.oneGroup}
+                    </Typography>
+                  )}
+                </NetPanel>
+              </Box>
+            )}
+            <AddProtection
+              open={addOpen}
+              onClose={() => setAddOpen(false)}
+              taken={taken}
+              L={L}
+              job={{ name: name.trim() || L.thisJob, schedule: policy.replicaSchedule, target: firstTarget }}
+              onAdded={(ids) => {
+                onDone()
+                if (ids.length)
+                  setMembers((ms) => [
+                    ...ms,
+                    ...ids.filter((id) => !ms.some((m) => m.jobId === id)).map((id) => ({ jobId: id, delaySec: 120, identity: null }))
+                  ])
+              }}
+            />
           </>
         )}
         {step === 1 && (
           <>
             {pfLoading && <LinearProgress />}
-            <NetPanel title={tr('Proxmox 복제 대상','Proxmox target')} icon='server-line'>
-              <RouteStrip from='VMware' to='Proxmox VE' label={'VM '+members.length} hint={targetNodes}/>
+            <NetPanel title={tr('Proxmox 복제 대상', 'Proxmox target')} icon='server-line'>
+              <RouteStrip from='VMware' to='Proxmox VE' label={'VM ' + members.length} hint={targetNodes} />
             </NetPanel>
-            <NetPanel title={tr('VM별 대상 저장소','Target storage by VM')+' · '+members.length} icon='database-line'>
-             <Table size='small'>
-              <TableHead><TableRow>{['VM',W.tNode,tr('저장소','Storage'),tr('유형','Type'),tr('여유 공간','Free space'),W.tPoints].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-              <TableBody>{members.map(m=>{
-                const r=replicas.find(x=>x.id===m.jobId)
-                const p=pfOf(m.jobId)
-                const storage=p?.storages??[]
-                return <TableRow key={m.jobId}><TableCell>{nameOf(m.jobId)}</TableCell><TableCell>{r?.targetNode??p?.targetNode??'—'}</TableCell>
-                  <TableCell>{storage.map(x=>x.id).join(', ')||r?.targetStorage||'—'}</TableCell>
-                  <TableCell>{storage.map(x=>x.type).join(', ')||'—'}</TableCell>
-                  <TableCell>{storage.map(x=>x.availBytes!=null?gib(x.availBytes):'—').join(', ')||'—'}</TableCell>
-                  <TableCell>{!p?.found?(pfLoading?'…':'—'):<Chip size='small' variant='outlined' color={p.pointsSupported?'success':'default'} label={p.pointsSupported?W.yes:W.onlyLast}/>}</TableCell>
-                </TableRow>
-              })}</TableBody>
-             </Table>
+            <NetPanel title={tr('VM별 대상 저장소', 'Target storage by VM') + ' · ' + members.length} icon='database-line'>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    {['VM', W.tNode, tr('저장소', 'Storage'), tr('유형', 'Type'), tr('여유 공간', 'Free space'), W.tPoints].map((h) => (
+                      <TableCell key={h}>{h}</TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {members.map((m) => {
+                    const r = replicas.find((x) => x.id === m.jobId)
+                    const p = pfOf(m.jobId)
+                    const storage = p?.storages ?? []
+                    return (
+                      <TableRow key={m.jobId}>
+                        <TableCell>{nameOf(m.jobId)}</TableCell>
+                        <TableCell>{r?.targetNode ?? p?.targetNode ?? '—'}</TableCell>
+                        <TableCell>{storage.map((x) => x.id).join(', ') || r?.targetStorage || '—'}</TableCell>
+                        <TableCell>{storage.map((x) => x.type).join(', ') || '—'}</TableCell>
+                        <TableCell>{storage.map((x) => (x.availBytes != null ? gib(x.availBytes) : '—')).join(', ') || '—'}</TableCell>
+                        <TableCell>
+                          {!p?.found ? (
+                            pfLoading ? (
+                              '…'
+                            ) : (
+                              '—'
+                            )
+                          ) : (
+                            <Chip
+                              size='small'
+                              variant='outlined'
+                              color={p.pointsSupported ? 'success' : 'default'}
+                              label={p.pointsSupported ? W.yes : W.onlyLast}
+                            />
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
             </NetPanel>
             <Alert severity='info'>{W.targetHint}</Alert>
-            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ maxWidth: 360 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+            <TextField
+              select
+              size='small'
+              label={L.pCopy}
+              value={copyStorage}
+              onChange={(e) => setCopyStorage(e.target.value)}
+              sx={{ maxWidth: 360 }}
+              SelectProps={{ displayEmpty: true }}
+              InputLabelProps={{ shrink: true }}
+            >
               <MenuItem value=''>{L.pCopySame}</MenuItem>
-              {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
-              {(opt?.data?.storages ?? []).map(x => <MenuItem key={x.id} value={x.id}>{x.id} · {x.type}</MenuItem>)}
+              {copyStorage && !(opt?.data?.storages ?? []).some((x) => x.id === copyStorage) && (
+                <MenuItem value={copyStorage}>{copyStorage}</MenuItem>
+              )}
+              {(opt?.data?.storages ?? []).map((x) => (
+                <MenuItem key={x.id} value={x.id}>
+                  {x.id} · {x.type}
+                </MenuItem>
+              ))}
             </TextField>
           </>
         )}
@@ -997,90 +1428,249 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             {!pfError && !pfLoading && portgroups.length === 0 && <Alert severity='info'>{W.noPg}</Alert>}
             {portgroups.length > 0 && (
               <>
-              <NetMetrics items={[
-                {label:W.nSource,value:portgroups.length,icon:'global-line'},
-                {label:W.nFail,value:portgroups.filter(pg=>!!failMap[pg]?.bridge).length,hint:tr('브리지 지정','Assigned bridges'),icon:'route-line'},
-                {label:W.nTest,value:portgroups.filter(pg=>testMap[pg]?.mode==='bridge').length,hint:tr('포트그룹별 브리지 지정','Per-port-group bridges'),icon:'flask-line'}
-              ]}/>
-              <NetPanel title={tr('포트그룹 대응','Port group mapping')} icon='route-line'>
-              <Table size='small' data-testid='dr-wz-netmap'>
-                <TableHead><TableRow><TableCell>{W.nSource}</TableCell><TableCell>{W.nFail}</TableCell><TableCell>{W.nTest}</TableCell></TableRow></TableHead>
-                <TableBody>
-                  {portgroups.map(pg => {
-                    const f = failMap[pg] ?? { bridge: '', vlan: null }
-                    const t = testMap[pg] ?? { mode: 'down' as const, bridge: '', vlan: null }
-                    return (
-                      <TableRow key={pg}>
-                        <TableCell><Typography variant='body2' sx={{ fontWeight: 500 }}>{pg}</Typography></TableCell>
-                        <TableCell>
-                          <Box sx={{ display: 'flex', gap: 1 }}>
-                            <TextField select size='small' SelectProps={{displayEmpty:true,inputProps:{'aria-label':pg+' '+W.nFail}}} value={f.bridge} onChange={e => setFailMap(x => ({ ...x, [pg]: { ...f, bridge: e.target.value } }))} sx={{ minWidth: 130 }}>
-                              <MenuItem value=''><em>{W.nDefault}</em></MenuItem>
-                              {bridges.map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
-                            </TextField>
-                            <TextField size='small' type='number' label='VLAN' inputProps={{'aria-label':pg+' '+W.nFail+' VLAN'}} value={f.vlan ?? ''} disabled={!f.bridge} onChange={e => setFailMap(x => ({ ...x, [pg]: { ...f, vlan: e.target.value ? Number(e.target.value) : null } }))} sx={{ width: 90 }} />
-                          </Box>
-                        </TableCell>
-                        <TableCell>
-                          <Box sx={{ display: 'flex', gap: 1 }}>
-                            <TextField select size='small' SelectProps={{displayEmpty:true,inputProps:{'aria-label':pg+' '+W.nTest}}} value={t.mode === 'down' ? '' : t.bridge} onChange={e => setTestMap(x => ({ ...x, [pg]: e.target.value ? { ...t, mode: 'bridge', bridge: e.target.value } : { ...t, mode: 'down' } }))} sx={{ minWidth: 150 }}>
-                              <MenuItem value=''>{L.mNone}</MenuItem>
-                              {bridges.map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
-                            </TextField>
-                            <TextField size='small' type='number' label='VLAN' inputProps={{'aria-label':pg+' '+W.nTest+' VLAN'}} value={t.vlan ?? ''} disabled={t.mode !== 'bridge'} onChange={e => setTestMap(x => ({ ...x, [pg]: { ...t, vlan: e.target.value ? Number(e.target.value) : null } }))} sx={{ width: 90 }} />
-                          </Box>
-                        </TableCell>
+                <NetMetrics
+                  items={[
+                    { label: W.nSource, value: portgroups.length, icon: 'global-line' },
+                    {
+                      label: W.nFail,
+                      value: portgroups.filter((pg) => !!failMap[pg]?.bridge).length,
+                      hint: tr('브리지 지정', 'Assigned bridges'),
+                      icon: 'route-line'
+                    },
+                    {
+                      label: W.nTest,
+                      value: portgroups.filter((pg) => testMap[pg]?.mode === 'bridge').length,
+                      hint: tr('포트그룹별 브리지 지정', 'Per-port-group bridges'),
+                      icon: 'flask-line'
+                    }
+                  ]}
+                />
+                <NetPanel title={tr('포트그룹 대응', 'Port group mapping')} icon='route-line'>
+                  <Table size='small' data-testid='dr-wz-netmap'>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>{W.nSource}</TableCell>
+                        <TableCell>{W.nFail}</TableCell>
+                        <TableCell>{W.nTest}</TableCell>
                       </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table></NetPanel>
-              <NetPanel title={tr('연결할 VM','VM connections')} icon='computer-line'>
-               <Table size='small'><TableHead><TableRow>{['VM',W.nSource,W.nFail,W.nTest].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-               <TableBody>{members.map(m=>{
-                 const ports=pfOf(m.jobId)?.networks??[]
-                 return <TableRow key={m.jobId}><TableCell>{nameOf(m.jobId)}</TableCell><TableCell>{ports.join(', ')||'—'}</TableCell>
-                  <TableCell>{ports.map(pg=>mapped(pg,false)).join(', ')||'—'}</TableCell>
-                  <TableCell>{ports.map(pg=>mapped(pg,true)).join(', ')||'—'}</TableCell></TableRow>
-               })}</TableBody></Table>
-              </NetPanel></>
+                    </TableHead>
+                    <TableBody>
+                      {portgroups.map((pg) => {
+                        const f = failMap[pg] ?? { bridge: '', vlan: null }
+                        const t = testMap[pg] ?? { mode: 'down' as const, bridge: '', vlan: null }
+                        return (
+                          <TableRow key={pg}>
+                            <TableCell>
+                              <Typography variant='body2' sx={{ fontWeight: 500 }}>
+                                {pg}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Box sx={{ display: 'flex', gap: 1 }}>
+                                <TextField
+                                  select
+                                  size='small'
+                                  SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': pg + ' ' + W.nFail } }}
+                                  value={f.bridge}
+                                  onChange={(e) => setFailMap((x) => ({ ...x, [pg]: { ...f, bridge: e.target.value } }))}
+                                  sx={{ minWidth: 130 }}
+                                >
+                                  <MenuItem value=''>
+                                    <em>{W.nDefault}</em>
+                                  </MenuItem>
+                                  {bridges.map((b) => (
+                                    <MenuItem key={b} value={b}>
+                                      {b}
+                                    </MenuItem>
+                                  ))}
+                                </TextField>
+                                <TextField
+                                  size='small'
+                                  type='number'
+                                  label='VLAN'
+                                  inputProps={{ 'aria-label': pg + ' ' + W.nFail + ' VLAN' }}
+                                  value={f.vlan ?? ''}
+                                  disabled={!f.bridge}
+                                  onChange={(e) =>
+                                    setFailMap((x) => ({ ...x, [pg]: { ...f, vlan: e.target.value ? Number(e.target.value) : null } }))
+                                  }
+                                  sx={{ width: 90 }}
+                                />
+                              </Box>
+                            </TableCell>
+                            <TableCell>
+                              <Box sx={{ display: 'flex', gap: 1 }}>
+                                <TextField
+                                  select
+                                  size='small'
+                                  SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': pg + ' ' + W.nTest } }}
+                                  value={t.mode === 'down' ? '' : t.bridge}
+                                  onChange={(e) =>
+                                    setTestMap((x) => ({
+                                      ...x,
+                                      [pg]: e.target.value ? { ...t, mode: 'bridge', bridge: e.target.value } : { ...t, mode: 'down' }
+                                    }))
+                                  }
+                                  sx={{ minWidth: 150 }}
+                                >
+                                  <MenuItem value=''>{L.mNone}</MenuItem>
+                                  {bridges.map((b) => (
+                                    <MenuItem key={b} value={b}>
+                                      {b}
+                                    </MenuItem>
+                                  ))}
+                                </TextField>
+                                <TextField
+                                  size='small'
+                                  type='number'
+                                  label='VLAN'
+                                  inputProps={{ 'aria-label': pg + ' ' + W.nTest + ' VLAN' }}
+                                  value={t.vlan ?? ''}
+                                  disabled={t.mode !== 'bridge'}
+                                  onChange={(e) =>
+                                    setTestMap((x) => ({ ...x, [pg]: { ...t, vlan: e.target.value ? Number(e.target.value) : null } }))
+                                  }
+                                  sx={{ width: 90 }}
+                                />
+                              </Box>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </NetPanel>
+                <NetPanel title={tr('연결할 VM', 'VM connections')} icon='computer-line'>
+                  <Table size='small'>
+                    <TableHead>
+                      <TableRow>
+                        {['VM', W.nSource, W.nFail, W.nTest].map((h) => (
+                          <TableCell key={h}>{h}</TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {members.map((m) => {
+                        const ports = pfOf(m.jobId)?.networks ?? []
+                        return (
+                          <TableRow key={m.jobId}>
+                            <TableCell>{nameOf(m.jobId)}</TableCell>
+                            <TableCell>{ports.join(', ') || '—'}</TableCell>
+                            <TableCell>{ports.map((pg) => mapped(pg, false)).join(', ') || '—'}</TableCell>
+                            <TableCell>{ports.map((pg) => mapped(pg, true)).join(', ') || '—'}</TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </NetPanel>
+              </>
             )}
             <Alert severity='info'>{W.netHint}</Alert>
           </>
         )}
         {step === 3 && (
           <>
-            <NetPanel title={W.ipRules+' · '+ipRules.length} icon='route-line'><Box sx={formBody}>
-            {ipRules.map((r, i) => (
-              <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField size='small' label={W.ipFrom} placeholder='10.10.30.' value={r.from} onChange={e => setIpRules(rs => rs.map((x, k) => k === i ? { ...x, from: e.target.value } : x))} sx={{ width: 150 }} />
-                <i className='ri-arrow-right-line' />
-                <TextField size='small' label={W.ipTo} placeholder='10.20.30.' value={r.to} onChange={e => setIpRules(rs => rs.map((x, k) => k === i ? { ...x, to: e.target.value } : x))} sx={{ width: 150 }} />
-                <TextField size='small' label={L.gw} value={r.gateway ?? ''} onChange={e => setIpRules(rs => rs.map((x, k) => k === i ? { ...x, gateway: e.target.value } : x))} sx={{ width: 150 }} />
-                <TextField size='small' label={L.dns} value={Array.isArray(r.dns) ? r.dns.join(', ') : r.dns ?? ''} onChange={e => setIpRules(rs => rs.map((x, k) => k === i ? { ...x, dns: e.target.value } : x))} sx={{ width: 180 }} />
-                <IconButton size='small' aria-label={L.remove} onClick={() => setIpRules(rs => rs.filter((_, k) => k !== i))}><i className='ri-close-line' /></IconButton>
+            <NetPanel title={W.ipRules + ' · ' + ipRules.length} icon='route-line'>
+              <Box sx={formBody}>
+                {ipRules.map((r, i) => (
+                  <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <TextField
+                      size='small'
+                      label={W.ipFrom}
+                      placeholder='10.10.30.'
+                      value={r.from}
+                      onChange={(e) => setIpRules((rs) => rs.map((x, k) => (k === i ? { ...x, from: e.target.value } : x)))}
+                      sx={{ width: 150 }}
+                    />
+                    <i className='ri-arrow-right-line' />
+                    <TextField
+                      size='small'
+                      label={W.ipTo}
+                      placeholder='10.20.30.'
+                      value={r.to}
+                      onChange={(e) => setIpRules((rs) => rs.map((x, k) => (k === i ? { ...x, to: e.target.value } : x)))}
+                      sx={{ width: 150 }}
+                    />
+                    <TextField
+                      size='small'
+                      label={L.gw}
+                      value={r.gateway ?? ''}
+                      onChange={(e) => setIpRules((rs) => rs.map((x, k) => (k === i ? { ...x, gateway: e.target.value } : x)))}
+                      sx={{ width: 150 }}
+                    />
+                    <TextField
+                      size='small'
+                      label={L.dns}
+                      value={Array.isArray(r.dns) ? r.dns.join(', ') : (r.dns ?? '')}
+                      onChange={(e) => setIpRules((rs) => rs.map((x, k) => (k === i ? { ...x, dns: e.target.value } : x)))}
+                      sx={{ width: 180 }}
+                    />
+                    <IconButton size='small' aria-label={L.remove} onClick={() => setIpRules((rs) => rs.filter((_, k) => k !== i))}>
+                      <i className='ri-close-line' />
+                    </IconButton>
+                  </Box>
+                ))}
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                  <Button
+                    size='small'
+                    variant='outlined'
+                    startIcon={<i className='ri-add-line' />}
+                    onClick={() => setIpRules((rs) => [...rs, { from: '', to: '', gateway: '', dns: [] }])}
+                  >
+                    {W.ipAdd}
+                  </Button>
+                  <Button
+                    size='small'
+                    variant='contained'
+                    disabled={!ipRules.some((r) => r.from && r.to) || !pf}
+                    onClick={applyRules}
+                    data-testid='dr-wz-apply-ip'
+                  >
+                    {W.ipApply}
+                  </Button>
+                </Box>
+                <Typography variant='caption' color='text.secondary'>
+                  {W.ipHint}
+                </Typography>
               </Box>
-            ))}
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <Button size='small' variant='outlined' startIcon={<i className='ri-add-line' />} onClick={() => setIpRules(rs => [...rs, { from: '', to: '', gateway: '', dns: [] }])}>{W.ipAdd}</Button>
-              <Button size='small' variant='contained' disabled={!ipRules.some(r => r.from && r.to) || !pf} onClick={applyRules} data-testid='dr-wz-apply-ip'>{W.ipApply}</Button>
-            </Box>
-            <Typography variant='caption' color='text.secondary'>{W.ipHint}</Typography>
-            </Box></NetPanel>
+            </NetPanel>
             <Typography variant='subtitle2'>{W.ipPerVm}</Typography>
-            {members.map(m => {
+            {members.map((m) => {
               const p = pfOf(m.jobId)
               return (
-                <NetPanel key={m.jobId} icon='computer-line' title={nameOf(m.jobId)}
-                 action={<Button size='small' aria-expanded={openId===m.jobId} onClick={()=>setOpenId(openId===m.jobId?null:m.jobId)}>{L.memberId}{m.identity?' ✓':''}</Button>}>
-                 <Box sx={formBody}>
-                  <Box sx={{...netRow,fontSize:13}}>
-                   <Box sx={{color:'text.secondary'}}>{p?.guestIps?.length?W.srcIp(p.guestIps.map(x=>x.address+'/'+x.prefix).join(', ')):p?W.noSrcIp:'—'}</Box>
-                   <i aria-hidden className='ri-arrow-right-line'/>
-                   <b>{[m.identity?.hostname,...(m.identity?.nics??[]).map(n=>n.address?n.address+'/'+n.prefix:'')].filter(Boolean).join(' · ')||tr('변경 없음','Unchanged')}</b>
+                <NetPanel
+                  key={m.jobId}
+                  icon='computer-line'
+                  title={nameOf(m.jobId)}
+                  action={
+                    <Button size='small' aria-expanded={openId === m.jobId} onClick={() => setOpenId(openId === m.jobId ? null : m.jobId)}>
+                      {L.memberId}
+                      {m.identity ? ' ✓' : ''}
+                    </Button>
+                  }
+                >
+                  <Box sx={formBody}>
+                    <Box sx={{ ...netRow, fontSize: 13 }}>
+                      <Box sx={{ color: 'text.secondary' }}>
+                        {p?.guestIps?.length ? W.srcIp(p.guestIps.map((x) => x.address + '/' + x.prefix).join(', ')) : p ? W.noSrcIp : '—'}
+                      </Box>
+                      <i aria-hidden className='ri-arrow-right-line' />
+                      <b>
+                        {[m.identity?.hostname, ...(m.identity?.nics ?? []).map((n) => (n.address ? n.address + '/' + n.prefix : ''))]
+                          .filter(Boolean)
+                          .join(' · ') || tr('변경 없음', 'Unchanged')}
+                      </b>
+                    </Box>
+                    {openId === m.jobId && (
+                      <MemberIdentity
+                        jobId={m.jobId}
+                        value={m.identity}
+                        onChange={(v) => setMembers((ms) => ms.map((x) => (x.jobId === m.jobId ? { ...x, identity: v } : x)))}
+                        L={L}
+                      />
+                    )}
                   </Box>
-                  {openId===m.jobId&&<MemberIdentity jobId={m.jobId} value={m.identity} onChange={v=>setMembers(ms=>ms.map(x=>x.jobId===m.jobId?{...x,identity:v}:x))} L={L}/>}
-                 </Box>
                 </NetPanel>
               )
             })}
@@ -1088,146 +1678,506 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
         )}
         {step === 4 && (
           <>
-        <NetPanel title={tr('복제와 보관','Replication and retention')} icon='shield-line'>
-        <Box data-testid='dr-group-policy' sx={formBody}>
-          <Typography variant='caption' color='text.secondary'>{L.gPolicyLead}</Typography>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-            <TextField select size='small' label={L.pSched} value={schedMode} onChange={e => setSchedMode(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-sched' } }}>
-              <MenuItem value='none'>{L.pSchedNone}</MenuItem>
-              <MenuItem value='daily'>{L.pDaily}</MenuItem>
-              <MenuItem value='every'>{L.pEvery}</MenuItem>
-              {schedMode === 'other' && <MenuItem value='other'>{L.pKeepOther(group?.policyText?.replicaSchedule ?? '')}</MenuItem>}
-            </TextField>
-            {schedMode === 'daily' && <TextField size='small' type='time' label={L.pTime} value={sched.times[0]} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'daily', times: [e.target.value || '02:00'], tz } }))} sx={{ width: 140 }} InputLabelProps={{ shrink: true }} inputProps={{ 'data-testid': 'dr-policy-time' }} />}
-            {schedMode === 'every' && (
-              <TextField select size='small' label={L.pHours} value={sched.hours} onChange={e => setPolicy(p => ({ ...p, replicaSchedule: { kind: 'every', hours: Number(e.target.value), tz } }))} sx={{ width: 140 }}>
-                {[1, 2, 3, 4, 6, 8, 12, 24].map(h => <MenuItem key={h} value={h}>{h}</MenuItem>)}
-              </TextField>
-            )}
-            <TextField select size='small' label={L.pRpo} value={policy.rpoTargetMin ?? 0} onChange={e => setPolicy(p => ({ ...p, rpoTargetMin: Number(e.target.value) || null }))} sx={{ minWidth: 220 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-rpo' } }}>
-              <MenuItem value={0}>{L.pRpoAuto}</MenuItem>
-              {[15, 30, 60, 120, 240, 480, 720, 1440, 2880].map(m => <MenuItem key={m} value={m}>{L.pRpoMin(m)}</MenuItem>)}
-            </TextField>
-          </Box>
-        </Box>
-            <Box sx={{...formBody,pt:0}} data-testid='dr-wz-protect'>
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField select size='small' label={W.pointsKeep} value={pts?.keep ?? 1} onChange={e => { const k = Number(e.target.value); setPolicy(p => ({ ...p, points: k > 1 ? { keep: k, dailyDays: p.points?.dailyDays ?? 0 } : null })) }} sx={{ minWidth: 220 }} SelectProps={{ inputProps: { 'data-testid': 'dr-wz-points' } }}>
-                  <MenuItem value={1}>{W.pointsLast}</MenuItem>
-                  {[4, 8, 12, 24, 48, 72, 168].map(k => <MenuItem key={k} value={k}>{W.pointsN(k)}</MenuItem>)}
-                </TextField>
-                <TextField select size='small' label={W.daily} value={pts?.dailyDays ?? 0} disabled={!pts} onChange={e => setPolicy(p => ({ ...p, points: p.points ? { ...p.points, dailyDays: Number(e.target.value) } : null }))} sx={{ minWidth: 200 }}>
-                  {[0, 7, 14, 30, 60, 90].map(d => <MenuItem key={d} value={d}>{d ? W.days(d) : W.none}</MenuItem>)}
-                </TextField>
+            <NetPanel title={tr('복제와 보관', 'Replication and retention')} icon='shield-line'>
+              <Box data-testid='dr-group-policy' sx={formBody}>
+                <Typography variant='caption' color='text.secondary'>
+                  {L.gPolicyLead}
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <TextField
+                    select
+                    size='small'
+                    label={L.pSched}
+                    value={schedMode}
+                    onChange={(e) => setSchedMode(e.target.value)}
+                    sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }}
+                    SelectProps={{ inputProps: { 'data-testid': 'dr-policy-sched' } }}
+                  >
+                    <MenuItem value='none'>{L.pSchedNone}</MenuItem>
+                    <MenuItem value='daily'>{L.pDaily}</MenuItem>
+                    <MenuItem value='every'>{L.pEvery}</MenuItem>
+                    {schedMode === 'other' && <MenuItem value='other'>{L.pKeepOther(group?.policyText?.replicaSchedule ?? '')}</MenuItem>}
+                  </TextField>
+                  {schedMode === 'daily' && (
+                    <TextField
+                      size='small'
+                      type='time'
+                      label={L.pTime}
+                      value={sched.times[0]}
+                      onChange={(e) => setPolicy((p) => ({ ...p, replicaSchedule: { kind: 'daily', times: [e.target.value || '02:00'], tz } }))}
+                      sx={{ width: 140 }}
+                      InputLabelProps={{ shrink: true }}
+                      inputProps={{ 'data-testid': 'dr-policy-time' }}
+                    />
+                  )}
+                  {schedMode === 'every' && (
+                    <TextField
+                      select
+                      size='small'
+                      label={L.pHours}
+                      value={sched.hours}
+                      onChange={(e) => setPolicy((p) => ({ ...p, replicaSchedule: { kind: 'every', hours: Number(e.target.value), tz } }))}
+                      sx={{ width: 140 }}
+                    >
+                      {[1, 2, 3, 4, 6, 8, 12, 24].map((h) => (
+                        <MenuItem key={h} value={h}>
+                          {h}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  )}
+                  <TextField
+                    select
+                    size='small'
+                    label={L.pRpo}
+                    value={policy.rpoTargetMin ?? 0}
+                    onChange={(e) => setPolicy((p) => ({ ...p, rpoTargetMin: Number(e.target.value) || null }))}
+                    sx={{ minWidth: 220 }}
+                    SelectProps={{ inputProps: { 'data-testid': 'dr-policy-rpo' } }}
+                  >
+                    <MenuItem value={0}>{L.pRpoAuto}</MenuItem>
+                    {[15, 30, 60, 120, 240, 480, 720, 1440, 2880].map((m) => (
+                      <MenuItem key={m} value={m}>
+                        {L.pRpoMin(m)}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Box>
               </Box>
-              <Typography variant='caption' color='text.secondary'>{W.pointsHint}</Typography>
-              <FormControlLabel control={<Switch checked={!!policy.quiesce} onChange={e => setPolicy(p => ({ ...p, quiesce: e.target.checked }))} />} label={<Box><Typography variant='body2'>{W.quiesce}</Typography><Typography variant='caption' color='text.secondary'>{W.quiesceHint}</Typography></Box>} />
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField size='small' type='number' label={W.rate} value={rate?.mbps ?? ''} onChange={e => { const v = Number(e.target.value); setPolicy(p => ({ ...p, copyRateLimit: v > 0 ? { ...(p.copyRateLimit ?? {}), mbps: v } : null })) }} sx={{ width: 200 }} InputProps={{ endAdornment: <Typography variant='caption'>MB/s</Typography> }} />
-                <FormControlLabel control={<Checkbox checked={policy.rpoMail !== false} onChange={e => setPolicy(p => ({ ...p, rpoMail: e.target.checked }))} />} label={W.rpoMail} />
+              <Box sx={{ ...formBody, pt: 0 }} data-testid='dr-wz-protect'>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <TextField
+                    select
+                    size='small'
+                    label={W.pointsKeep}
+                    value={pts?.keep ?? 1}
+                    onChange={(e) => {
+                      const k = Number(e.target.value)
+                      setPolicy((p) => ({ ...p, points: k > 1 ? { keep: k, dailyDays: p.points?.dailyDays ?? 0 } : null }))
+                    }}
+                    sx={{ minWidth: 220 }}
+                    SelectProps={{ inputProps: { 'data-testid': 'dr-wz-points' } }}
+                  >
+                    <MenuItem value={1}>{W.pointsLast}</MenuItem>
+                    {[4, 8, 12, 24, 48, 72, 168].map((k) => (
+                      <MenuItem key={k} value={k}>
+                        {W.pointsN(k)}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField
+                    select
+                    size='small'
+                    label={W.daily}
+                    value={pts?.dailyDays ?? 0}
+                    disabled={!pts}
+                    onChange={(e) => setPolicy((p) => ({ ...p, points: p.points ? { ...p.points, dailyDays: Number(e.target.value) } : null }))}
+                    sx={{ minWidth: 200 }}
+                  >
+                    {[0, 7, 14, 30, 60, 90].map((d) => (
+                      <MenuItem key={d} value={d}>
+                        {d ? W.days(d) : W.none}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Box>
+                <Typography variant='caption' color='text.secondary'>
+                  {W.pointsHint}
+                </Typography>
+                <FormControlLabel
+                  control={<Switch checked={!!policy.quiesce} onChange={(e) => setPolicy((p) => ({ ...p, quiesce: e.target.checked }))} />}
+                  label={
+                    <Box>
+                      <Typography variant='body2'>{W.quiesce}</Typography>
+                      <Typography variant='caption' color='text.secondary'>
+                        {W.quiesceHint}
+                      </Typography>
+                    </Box>
+                  }
+                />
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <TextField
+                    size='small'
+                    type='number'
+                    label={W.rate}
+                    value={rate?.mbps ?? ''}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      setPolicy((p) => ({ ...p, copyRateLimit: v > 0 ? { ...(p.copyRateLimit ?? {}), mbps: v } : null }))
+                    }}
+                    sx={{ width: 200 }}
+                    InputProps={{ endAdornment: <Typography variant='caption'>MB/s</Typography> }}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox checked={policy.rpoMail !== false} onChange={(e) => setPolicy((p) => ({ ...p, rpoMail: e.target.checked }))} />
+                    }
+                    label={W.rpoMail}
+                  />
+                </Box>
               </Box>
-            </Box>
             </NetPanel>
             <NetPanel title={L.gTestDefaults} icon='flask-line'>
-            <Box sx={{...netRow,p:1.75}}>
-            <TextField select size='small' label={L.pCopy} value={copyStorage} onChange={e => setCopyStorage(e.target.value)} sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
-              <MenuItem value=''>{L.pCopySame}</MenuItem>
-              {copyStorage && !(opt?.data?.storages ?? []).some(x => x.id === copyStorage) && <MenuItem value={copyStorage}>{copyStorage}</MenuItem>}
-              {(opt?.data?.storages ?? []).map(x => <MenuItem key={x.id} value={x.id}>{x.id} · {x.type}</MenuItem>)}
-            </TextField>
-              {Object.keys(testMap).length>0&&<Typography variant='body2'>{tr('3단계 포트그룹 대응 사용','Using port group mapping from step 3')}</Typography>}
-              {Object.keys(testMap).length === 0 && <NetPicker value={testNet} onChange={setTestNet} bridges={bridges} L={L} />}
-              <KeepPicker value={testKeep} onChange={setTestKeep} L={L} />
-            </Box>
-            </NetPanel>
-            <NetPanel title={L.gDrill} icon='time-line'><Box sx={formBody}>
-            <Box sx={netRow}>
-            <TextField select size='small' label={L.pMail} value={policy.mail} onChange={e => setPolicy(p => ({ ...p, mail: e.target.value as Policy['mail'] }))} sx={{ minWidth: 200 }} SelectProps={{ inputProps: { 'data-testid': 'dr-policy-mail' } }}>
-              <MenuItem value='fail'>{L.pMailFail}</MenuItem><MenuItem value='always'>{L.pMailAlways}</MenuItem><MenuItem value='off'>{L.pMailOff}</MenuItem>
-            </TextField>
-        <FormControlLabel control={<Switch checked={drill.enabled} onChange={e => setDrill(d => ({ ...d, enabled: e.target.checked }))} />} label={tr('예약 훈련 켜기','Enable scheduled drills')} /></Box>
-        {drill.enabled && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <TextField select size='small' label={tr('주기','Frequency')} value={s.kind} onChange={e => setS({ kind: e.target.value })} sx={{ width: 110 }}>
-                <MenuItem value='weekly'>{L.weekly}</MenuItem><MenuItem value='monthly'>{L.monthly}</MenuItem>
-              </TextField>
-              {s.kind === 'monthly' && (
-                <TextField select size='small' label={tr('차수','Week')} value={String(s.week)} onChange={e => setS({ week: e.target.value === 'last' ? 'last' : Number(e.target.value) })} sx={{ width: 110 }}>
-                  {['1', '2', '3', '4', 'last'].map(w => <MenuItem key={w} value={w}>{L.week[w]}</MenuItem>)}
+              <Box sx={{ ...netRow, p: 1.75 }}>
+                <TextField
+                  select
+                  size='small'
+                  label={L.pCopy}
+                  value={copyStorage}
+                  onChange={(e) => setCopyStorage(e.target.value)}
+                  sx={{ minWidth: 'min(280px, 100%)', maxWidth: '100%' }}
+                  SelectProps={{ displayEmpty: true }}
+                  InputLabelProps={{ shrink: true }}
+                >
+                  <MenuItem value=''>{L.pCopySame}</MenuItem>
+                  {copyStorage && !(opt?.data?.storages ?? []).some((x) => x.id === copyStorage) && (
+                    <MenuItem value={copyStorage}>{copyStorage}</MenuItem>
+                  )}
+                  {(opt?.data?.storages ?? []).map((x) => (
+                    <MenuItem key={x.id} value={x.id}>
+                      {x.id} · {x.type}
+                    </MenuItem>
+                  ))}
                 </TextField>
-              )}
-              <TextField select size='small' label={tr('요일','Weekday')} value={s.day} onChange={e => setS({ day: Number(e.target.value) })} sx={{ width: 120 }}>
-                {L.day.map((d, i) => <MenuItem key={i} value={i}>{d}</MenuItem>)}
-              </TextField>
-              <TextField size='small' type='time' label={L.time} value={s.time} onChange={e => setS({ time: e.target.value })} sx={{ width: 130 }} InputLabelProps={{ shrink: true }} />
-            </Box>
-            {Object.keys(testMap).length>0&&<Alert severity='info'>{tr('포트그룹별 테스트망을 지정하면 훈련에도 해당 설정이 적용됩니다.','Test port group mappings also apply to drills.')}</Alert>}
-            <NetPicker value={drill.network} onChange={n => setDrill(d => ({ ...d, network: n }))} bridges={bridges} L={{ ...L, network: L.drillNet } as L} />
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <TextField size='small' type='number' label={L.bootWait} value={drill.bootTimeoutMin} onChange={e => setDrill(d => ({ ...d, bootTimeoutMin: Number(e.target.value) || 10 }))} sx={{ width: 200 }} />
-              <TextField size='small' type='number' label={L.keepAfter} value={drill.keepMinutes} onChange={e => setDrill(d => ({ ...d, keepMinutes: Number(e.target.value) || 0 }))} sx={{ width: 300 }} />
-            </Box>
-            <FormControlLabel control={<Checkbox checked={drill.useIdentity} onChange={e => setDrill(d => ({ ...d, useIdentity: e.target.checked }))} />} label={L.useId} />
-          </Box>
-        )}
-          </Box></NetPanel>
+                {Object.keys(testMap).length > 0 && (
+                  <Typography variant='body2'>{tr('3단계 포트그룹 대응 사용', 'Using port group mapping from step 3')}</Typography>
+                )}
+                {Object.keys(testMap).length === 0 && <NetPicker value={testNet} onChange={setTestNet} bridges={bridges} L={L} />}
+                <KeepPicker value={testKeep} onChange={setTestKeep} L={L} />
+              </Box>
+            </NetPanel>
+            <NetPanel title={L.gDrill} icon='time-line'>
+              <Box sx={formBody}>
+                <Box sx={netRow}>
+                  <TextField
+                    select
+                    size='small'
+                    label={L.pMail}
+                    value={policy.mail}
+                    onChange={(e) => setPolicy((p) => ({ ...p, mail: e.target.value as Policy['mail'] }))}
+                    sx={{ minWidth: 200 }}
+                    SelectProps={{ inputProps: { 'data-testid': 'dr-policy-mail' } }}
+                  >
+                    <MenuItem value='fail'>{L.pMailFail}</MenuItem>
+                    <MenuItem value='always'>{L.pMailAlways}</MenuItem>
+                    <MenuItem value='off'>{L.pMailOff}</MenuItem>
+                  </TextField>
+                  <FormControlLabel
+                    control={<Switch checked={drill.enabled} onChange={(e) => setDrill((d) => ({ ...d, enabled: e.target.checked }))} />}
+                    label={tr('예약 훈련 켜기', 'Enable scheduled drills')}
+                  />
+                </Box>
+                {drill.enabled && (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      <TextField
+                        select
+                        size='small'
+                        label={tr('주기', 'Frequency')}
+                        value={s.kind}
+                        onChange={(e) => setS({ kind: e.target.value })}
+                        sx={{ width: 110 }}
+                      >
+                        <MenuItem value='weekly'>{L.weekly}</MenuItem>
+                        <MenuItem value='monthly'>{L.monthly}</MenuItem>
+                      </TextField>
+                      {s.kind === 'monthly' && (
+                        <TextField
+                          select
+                          size='small'
+                          label={tr('차수', 'Week')}
+                          value={String(s.week)}
+                          onChange={(e) => setS({ week: e.target.value === 'last' ? 'last' : Number(e.target.value) })}
+                          sx={{ width: 110 }}
+                        >
+                          {['1', '2', '3', '4', 'last'].map((w) => (
+                            <MenuItem key={w} value={w}>
+                              {L.week[w]}
+                            </MenuItem>
+                          ))}
+                        </TextField>
+                      )}
+                      <TextField
+                        select
+                        size='small'
+                        label={tr('요일', 'Weekday')}
+                        value={s.day}
+                        onChange={(e) => setS({ day: Number(e.target.value) })}
+                        sx={{ width: 120 }}
+                      >
+                        {L.day.map((d, i) => (
+                          <MenuItem key={i} value={i}>
+                            {d}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                      <TextField
+                        size='small'
+                        type='time'
+                        label={L.time}
+                        value={s.time}
+                        onChange={(e) => setS({ time: e.target.value })}
+                        sx={{ width: 130 }}
+                        InputLabelProps={{ shrink: true }}
+                      />
+                    </Box>
+                    {Object.keys(testMap).length > 0 && (
+                      <Alert severity='info'>
+                        {tr('포트그룹별 테스트망을 지정하면 훈련에도 해당 설정이 적용됩니다.', 'Test port group mappings also apply to drills.')}
+                      </Alert>
+                    )}
+                    <NetPicker
+                      value={drill.network}
+                      onChange={(n) => setDrill((d) => ({ ...d, network: n }))}
+                      bridges={bridges}
+                      L={{ ...L, network: L.drillNet } as L}
+                    />
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      <TextField
+                        size='small'
+                        type='number'
+                        label={L.bootWait}
+                        value={drill.bootTimeoutMin}
+                        onChange={(e) => setDrill((d) => ({ ...d, bootTimeoutMin: Number(e.target.value) || 10 }))}
+                        sx={{ width: 200 }}
+                      />
+                      <TextField
+                        size='small'
+                        type='number'
+                        label={L.keepAfter}
+                        value={drill.keepMinutes}
+                        onChange={(e) => setDrill((d) => ({ ...d, keepMinutes: Number(e.target.value) || 0 }))}
+                        sx={{ width: 300 }}
+                      />
+                    </Box>
+                    <FormControlLabel
+                      control={
+                        <Checkbox checked={drill.useIdentity} onChange={(e) => setDrill((d) => ({ ...d, useIdentity: e.target.checked }))} />
+                      }
+                      label={L.useId}
+                    />
+                  </Box>
+                )}
+              </Box>
+            </NetPanel>
           </>
         )}
-        {step === 5 && <>
-          <Alert severity={!members.length||pfLoading?'info':pfError||errors?'error':warns?'warning':'success'}>{steps[5]} · {checkStatus}</Alert>
-          <NetPanel title={tr('VM별 점검 결과','Checks by VM')} icon='list-check' action={
-            <Button size='small' onClick={()=>void pfReload()} startIcon={<i className='ri-refresh-line'/>}>{W.recheck}</Button>}>
-           {pfError?null:pfLoading?<LinearProgress/>:<Table size='small'>
-            <TableHead><TableRow><TableCell>{tr('점검 항목','Check')}</TableCell>
-             {checks.map(({m})=><TableCell key={m.jobId} data-testid='dr-wz-check'>{nameOf(m.jobId)}</TableCell>)}<TableCell>{L.colResult}</TableCell>
-            </TableRow></TableHead>
-            <TableBody>{Object.entries(categories).map(([key,label])=>{
-              const items=checks.map(c=>c.items.find(x=>x.category===key))
-              if(!items.some(Boolean))return null
-              const error=items.some(it=>it?.sev==='error'),warn=items.some(it=>it?.sev==='warn')
-              const info=items.some(it=>!it||it.sev==='info')
-              return <TableRow key={key}><TableCell>{label}</TableCell>{items.map((it,i)=>
-               <TableCell key={checks[i].m.jobId} sx={{minWidth:150,color:it?.sev==='error'?'error.main':'text.primary'}}>{it?.text??'—'}</TableCell>)}
-               <TableCell><Chip size='small' variant='outlined' color={error?'error':warn?'warning':info?'info':'success'}
-                 label={error?tr('오류','Error'):warn?tr('주의','Warning'):info?tr('참고','Info'):L.passed}/></TableCell></TableRow>
-            })}</TableBody>
-           </Table>}
-          </NetPanel>
-          <NetMetrics items={[{label:tr('복제 대상','VMs'),value:members.length,icon:'computer-line'},{label:W.tNode,value:targetNodes||'—',icon:'server-line'},{label:tr('대상 저장소','Storage'),value:targetStorage||'—',icon:'database-line'}]}/>
-        </>}
+        {step === 5 && (
+          <>
+            <Alert severity={!members.length || pfLoading ? 'info' : pfError || errors ? 'error' : warns ? 'warning' : 'success'}>
+              {steps[5]} · {checkStatus}
+            </Alert>
+            <NetPanel
+              title={tr('VM별 점검 결과', 'Checks by VM')}
+              icon='list-check'
+              action={
+                <Button size='small' onClick={() => void pfReload()} startIcon={<i className='ri-refresh-line' />}>
+                  {W.recheck}
+                </Button>
+              }
+            >
+              {pfError ? null : pfLoading ? (
+                <LinearProgress />
+              ) : (
+                <Table size='small'>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{tr('점검 항목', 'Check')}</TableCell>
+                      {checks.map(({ m }) => (
+                        <TableCell key={m.jobId} data-testid='dr-wz-check'>
+                          {nameOf(m.jobId)}
+                        </TableCell>
+                      ))}
+                      <TableCell>{L.colResult}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {Object.entries(categories).map(([key, label]) => {
+                      const items = checks.map((c) => c.items.find((x) => x.category === key))
+                      if (!items.some(Boolean)) return null
+                      const error = items.some((it) => it?.sev === 'error'),
+                        warn = items.some((it) => it?.sev === 'warn')
+                      const info = items.some((it) => !it || it.sev === 'info')
+                      return (
+                        <TableRow key={key}>
+                          <TableCell>{label}</TableCell>
+                          {items.map((it, i) => (
+                            <TableCell
+                              key={checks[i].m.jobId}
+                              sx={{ minWidth: 150, color: it?.sev === 'error' ? 'error.main' : 'text.primary' }}
+                            >
+                              {it?.text ?? '—'}
+                            </TableCell>
+                          ))}
+                          <TableCell>
+                            <Chip
+                              size='small'
+                              variant='outlined'
+                              color={error ? 'error' : warn ? 'warning' : info ? 'info' : 'success'}
+                              label={error ? tr('오류', 'Error') : warn ? tr('주의', 'Warning') : info ? tr('참고', 'Info') : L.passed}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </NetPanel>
+            <NetMetrics
+              items={[
+                { label: tr('복제 대상', 'VMs'), value: members.length, icon: 'computer-line' },
+                { label: W.tNode, value: targetNodes || '—', icon: 'server-line' },
+                { label: tr('대상 저장소', 'Storage'), value: targetStorage || '—', icon: 'database-line' }
+              ]}
+            />
+          </>
+        )}
         {step === 6 && (
-          <Table size='small' data-testid='dr-wz-summary'>
-            <TableBody>
-              <TableRow><TableCell sx={{ width: 200 }}>{L.gName}</TableCell><TableCell>{name}</TableCell></TableRow>
-              <TableRow><TableCell>{W.steps[0]}</TableCell><TableCell>{members.map((m, i) => `${i + 1}. ${nameOf(m.jobId)}${i < members.length - 1 && m.delaySec ? ` (+${m.delaySec}s)` : ''}`).join('  ')}</TableCell></TableRow>
-              <TableRow><TableCell>{W.steps[2]}</TableCell><TableCell>{portgroups.length ? portgroups.map(pg => `${pg} → ${failMap[pg]?.bridge ? `${failMap[pg].bridge}${failMap[pg].vlan ? `.${failMap[pg].vlan}` : ''}` : W.nDefault} / ${W.test} ${testMap[pg]?.mode === 'bridge' ? testMap[pg].bridge : L.mNone}`).join(' · ') : '—'}</TableCell></TableRow>
-              <TableRow><TableCell>{W.steps[3]}</TableCell><TableCell>{W.idCount(members.filter(m => m.identity).length, members.length)}{ipRules.filter(r => r.from && r.to).length ? ` · ${ipRules.filter(r => r.from && r.to).map(r => `${r.from}* → ${r.to}*`).join(', ')}` : ''}</TableCell></TableRow>
-              <TableRow><TableCell>{L.pSched}</TableCell><TableCell>{!sched ? L.pSchedNone : sched.kind === 'daily' ? `${L.pDaily} ${sched.times?.join(', ')}` : sched.kind === 'every' ? `${sched.hours}${locale === 'en' ? ' ' : ''}${L.pHours}` : group?.policyText?.replicaSchedule ?? ''}</TableCell></TableRow>
-              <TableRow><TableCell>{L.pRpo}</TableCell><TableCell>{policy.rpoTargetMin ? L.pRpoMin(policy.rpoTargetMin) : L.pRpoAuto}{policy.rpoMail !== false ? ` · ${W.rpoMail}` : ''}</TableCell></TableRow>
-              <TableRow><TableCell>{W.pointsKeep}</TableCell><TableCell>{pts ? `${W.pointsN(pts.keep)}${pts.dailyDays ? ` + ${W.days(pts.dailyDays)}` : ''}` : W.pointsLast}</TableCell></TableRow>
-              <TableRow><TableCell>{W.quiesce}</TableCell><TableCell>{policy.quiesce ? W.yes : W.no}</TableCell></TableRow>
-              <TableRow><TableCell>{W.rate}</TableCell><TableCell>{rate?.mbps ? `${rate.mbps} MB/s` : W.none}</TableCell></TableRow>
-              <TableRow><TableCell>{L.gDrill}</TableCell><TableCell>{drill.enabled ? (d => d ? describeDrillSchedule(d, locale !== 'en') : W.no)(parseDrillSchedule(drill.schedule)) : W.no}</TableCell></TableRow>
-              <TableRow><TableCell>{W.steps[5]}</TableCell><TableCell>{checkStatus}</TableCell></TableRow>
-            </TableBody>
-          </Table>
+          <>
+            <NetMetrics
+              items={[
+                { label: L.gName, value: name, icon: 'stack-line' },
+                { label: tr('대상 VM', 'Target VMs'), value: members.length, icon: 'computer-line' },
+                {
+                  label: steps[5],
+                  value: checkStatus,
+                  icon: 'list-check',
+                  color: pfLoading ? 'text.secondary' : errors || pfError ? 'error.main' : warns ? 'warning.main' : 'success.main'
+                }
+              ]}
+            />
+            <NetPanel
+              title={tr('시작 순서', 'Boot order')}
+              icon='list-ordered'
+              action={
+                <Button size='small' onClick={() => setStep(0)}>
+                  {L.edit}
+                </Button>
+              }
+            >
+              <Table size='small' data-testid='dr-wz-summary'>
+                <TableHead>
+                  <TableRow>
+                    {[tr('순서', 'Order'), 'VM', L.gDelay, W.tNode, W.ipPerVm].map((h) => (
+                      <TableCell key={h}>{h}</TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {members.map((m, i) => (
+                    <TableRow key={m.jobId}>
+                      <TableCell>{i + 1}</TableCell>
+                      <TableCell>{nameOf(m.jobId)}</TableCell>
+                      <TableCell>{i === members.length - 1 ? tr('마지막 VM', 'Last VM') : L.sec(m.delaySec)}</TableCell>
+                      <TableCell>{replicas.find((r) => r.id === m.jobId)?.targetNode ?? pfOf(m.jobId)?.targetNode ?? '—'}</TableCell>
+                      <TableCell>
+                        {[m.identity?.hostname, ...(m.identity?.nics ?? []).map((n) => n.address)].filter(Boolean).join(', ') || '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </NetPanel>
+            <Box sx={split}>
+              <NetPanel
+                title={tr('네트워크와 훈련', 'Network and drills')}
+                icon='global-line'
+                action={
+                  <Button size='small' onClick={() => setStep(2)}>
+                    {L.edit}
+                  </Button>
+                }
+              >
+                <Facts
+                  items={[
+                    [W.nSource, portgroups.join(', ') || '—'],
+                    [W.nFail, portgroups.map((pg) => pg + ' → ' + mapped(pg, false)).join(', ') || '—'],
+                    [
+                      W.nTest,
+                      Object.keys(testMap).length
+                        ? Object.keys(testMap)
+                            .map((pg) => pg + ' → ' + mapped(pg, true))
+                            .join(', ')
+                        : netLabel(testNet, L)
+                    ],
+                    [W.steps[3], W.idCount(members.filter((m) => m.identity).length, members.length)],
+                    [
+                      W.ipRules,
+                      ipRules
+                        .filter((r) => r.from && r.to)
+                        .map((r) => r.from + '* → ' + r.to + '*')
+                        .join(', ') || W.none
+                    ],
+                    [
+                      L.gDrill,
+                      drill.enabled ? ((d) => (d ? describeDrillSchedule(d, locale !== 'en') : W.no))(parseDrillSchedule(drill.schedule)) : W.no
+                    ],
+                    [L.pMail, policy.mail === 'fail' ? L.pMailFail : policy.mail === 'always' ? L.pMailAlways : L.pMailOff]
+                  ]}
+                />
+              </NetPanel>
+              <NetPanel
+                title={W.steps[4]}
+                icon='shield-line'
+                action={
+                  <Button size='small' onClick={() => setStep(4)}>
+                    {L.edit}
+                  </Button>
+                }
+              >
+                <Facts
+                  items={[
+                    [
+                      L.pSched,
+                      !sched
+                        ? L.pSchedNone
+                        : sched.kind === 'daily'
+                          ? L.pDaily + ' ' + sched.times?.join(', ')
+                          : sched.kind === 'every'
+                            ? L.hours(sched.hours)
+                            : (group?.policyText?.replicaSchedule ?? '—')
+                    ],
+                    [L.pRpo, policy.rpoTargetMin ? L.pRpoMin(policy.rpoTargetMin) : L.pRpoAuto],
+                    [W.rpoMail, policy.rpoMail !== false ? W.yes : W.no],
+                    [W.pointsKeep, pts ? W.pointsN(pts.keep) + (pts.dailyDays ? ' + ' + W.days(pts.dailyDays) : '') : W.pointsLast],
+                    [W.quiesce, policy.quiesce ? W.yes : W.no],
+                    [W.rate, rate?.mbps ? rate.mbps + ' MB/s' : W.none],
+                    [L.pCopy, copyStorage || L.pCopySame],
+                    [L.autoDel, testKeep == null ? L.keepForever : testKeep >= 24 ? L.days(testKeep / 24) : L.hours(testKeep)]
+                  ]}
+                />
+              </NetPanel>
+            </Box>
+            <Alert severity='warning'>{W.lead[step]}</Alert>
+          </>
         )}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose}>{L.cancel}</Button>
         <Box sx={{ flex: 1 }} />
-        {step > 0 && <Button onClick={() => setStep(s => s - 1)}>{W.back}</Button>}
-        {group && step < 6 && <Button disabled={busy || !name.trim() || members.length === 0} onClick={submit}>{L.save}</Button>}
-        {step < 6
-          ? <Button variant='contained' disabled={!canNext} onClick={() => setStep(s => s + 1)} data-testid='dr-wz-next'>{L.next}</Button>
-          : <Button variant='contained' disabled={busy || !name.trim() || members.length === 0} onClick={submit} data-testid='dr-wz-save'>{group ? L.save : W.create}</Button>}
+        {step > 0 && <Button onClick={() => setStep((s) => s - 1)}>{W.back}</Button>}
+        {group && step < 6 && (
+          <Button disabled={busy || !name.trim() || members.length === 0} onClick={submit}>
+            {L.save}
+          </Button>
+        )}
+        {step < 6 ? (
+          <Button variant='contained' disabled={!canNext} onClick={() => setStep((s) => s + 1)} data-testid='dr-wz-next'>
+            {L.next}
+          </Button>
+        ) : (
+          <Button variant='contained' disabled={busy || !name.trim() || members.length === 0} onClick={submit} data-testid='dr-wz-save'>
+            {group ? L.save : W.create}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   )
 }
 
 /** 그룹의 복구 지점 시각 — 첫 VM 의 지점 (모두 같은 주기로 남음) */
+
 function groupPoints(g: Group) {
   const seen = new Map<string, { id: string; at: string; quiesced: boolean }>()
   for (const m of g.members) for (const p of m.replica?.points ?? []) if (!seen.has(p.at.slice(0, 16))) seen.set(p.at.slice(0, 16), p)
