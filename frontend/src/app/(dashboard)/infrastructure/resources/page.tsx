@@ -11,6 +11,7 @@ import { Features } from '@/contexts/LicenseContext'
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   Grid,
   IconButton,
@@ -40,16 +41,13 @@ import {
 } from './algorithms/capacityPlanning'
 
 import { RefreshIcon } from './components/icons'
-import GlobalHealthScore from './components/GlobalHealthScore'
 import PredictiveAlertsCard from './components/PredictiveAlertsCard'
 import ProjectionChart from './components/ProjectionChart'
 import GreenMetricsCard from './components/GreenMetricsCard'
-import OverprovisioningCard from './components/OverprovisioningCard'
 import ClusterSelector from './components/ClusterSelector'
 import NetworkIoCard from './components/NetworkIoCard'
 import VmDetailDrawer from './components/VmDetailDrawer'
 import ActionList from './components/cockpit/ActionList'
-import HealthTrendCard from './components/cockpit/HealthTrendCard'
 import ClusterCapacityTable from './components/cockpit/ClusterCapacityTable'
 import NodeHeatmap from './components/cockpit/NodeHeatmap'
 import StoragePoolsTable from './components/cockpit/StoragePoolsTable'
@@ -57,11 +55,22 @@ import TopConsumersCard from './components/cockpit/TopConsumersCard'
 import CapacitySimulator from './components/cockpit/CapacitySimulator'
 import ForecastInsightsCard from './components/cockpit/ForecastInsightsCard'
 import OptimizationPlanCard from './components/cockpit/OptimizationPlanCard'
+import SavingsStrip from './components/savings/SavingsStrip'
+import RightsizingTable from './components/savings/RightsizingTable'
+import AllocationCard from './components/savings/AllocationCard'
+import TabbedCard from './components/savings/TabbedCard'
+import ScoreDrawer from './components/savings/ScoreDrawer'
+import { computeRecoverable } from './algorithms/rightsizing'
 import type { VmIdentity } from './types'
 
 const TABS = ['capacity', 'simulation', 'efficiency', 'sustainability', 'ai'] as const
 
 type PageTab = (typeof TABS)[number]
+
+// MOAVI: the tables under the forecast share one card, a tab each.
+const BOTTOM_TABS = ['todo', 'clusters', 'nodes', 'pools'] as const
+
+type BottomTab = (typeof BOTTOM_TABS)[number]
 
 const isPageTab = (value: string | null | undefined): value is PageTab => TABS.includes(value as PageTab)
 
@@ -74,6 +83,8 @@ export default function ResourcesPage() {
 
   const [selectedConnection, setSelectedConnection] = useState('all')
   const [drawerVm, setDrawerVm] = useState<VmIdentity | null>(null)
+  const [scoreOpen, setScoreOpen] = useState(false)
+  const [bottomTab, setBottomTab] = useState<BottomTab>('todo')
   const [historyDays, setHistoryDays] = useHistoryWindow()
   const [assumptions, setAssumptions] = usePlanningAssumptions()
   const tabParam = searchParams?.get('tab')
@@ -94,7 +105,7 @@ export default function ResourcesPage() {
 
   // The AI readings call a model: each one only once its tab is opened.
   const scopeId = selectedConnection === 'all' ? undefined : selectedConnection
-  const forecast = useAiReading<ForecastInsights>('/api/v1/resources/forecast-insights', scopeId, Boolean(kpis) && tab === 'capacity')
+  const forecast = useAiReading<ForecastInsights>('/api/v1/resources/forecast-insights', scopeId, Boolean(kpis) && tab === 'ai')
   const plan = useAiReading<OptimizationPlan>('/api/v1/resources/optimization-plan', scopeId, Boolean(kpis) && tab === 'ai')
 
   const openTab = useCallback((next: PageTab | ActionTab) => {
@@ -113,6 +124,8 @@ export default function ResourcesPage() {
     const nonce = Date.now()
 
     openTab(item.tab)
+    const section = item.target.section
+    if (section === 'clusters' || section === 'nodes' || section === 'pools') setBottomTab(section)
     if (item.target.section === 'simulator') setSimulatorPreset({ clusterId: item.target.key, nonce })
     setFocus({ ...item.target, nonce })
   }, [openTab])
@@ -152,6 +165,7 @@ export default function ResourcesPage() {
     [clusters, runways, nodes, storagePools, stoppedAllocation, thresholds],
   )
   const multiCluster = clusters.length > 1
+  const recoverable = useMemo(() => computeRecoverable(overprovisioning), [overprovisioning])
 
   const handleRefresh = () => {
     loadData()
@@ -167,13 +181,20 @@ export default function ResourcesPage() {
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }} flexWrap="wrap" useFlexGap spacing={1}>
           <ClusterSelector connections={connections} value={selectedConnection} onChange={setSelectedConnection} />
           <Stack direction="row" spacing={1}>
-            <Tooltip title={t('resources.exportPdf')} arrow>
-              <span>
-                <IconButton component="a" href={reportHref} download aria-label={t('resources.exportPdf')} disabled={loading || !kpis} color="primary">
-                  <i className="ri-file-pdf-2-line" style={{ fontSize: 20 }} />
-                </IconButton>
-              </span>
-            </Tooltip>
+            {/* MOAVI: a labelled button, the report is a document of its own */}
+            <Button
+              component="a"
+              href={reportHref}
+              download
+              variant="contained"
+              size="small"
+              disabled={loading || !kpis}
+              startIcon={<i className="ri-file-chart-line" />}
+              aria-label={t('resources.exportPdf')}
+              title={t('resources.rightsizing.reportHint')}
+            >
+              {t('resources.rightsizing.reportButton')}
+            </Button>
             <Tooltip title={t('common.refresh')} arrow>
               <span>
                 <IconButton aria-label={t('common.refresh')} onClick={handleRefresh} disabled={loading} color="primary">
@@ -190,22 +211,9 @@ export default function ResourcesPage() {
           <PageSkeleton />
         ) : (
         <>
-        {/* Cockpit: where the estate stands and what needs a decision */}
-        <Grid container spacing={3} sx={{ mb: 3 }}>
-          <Grid size={{ xs: 12, lg: 8 }}>
-            <GlobalHealthScore score={healthScore} kpis={kpis} alerts={alerts} breakdown={healthBreakdown} loading={loading} />
-          </Grid>
-          <Grid size={{ xs: 12, lg: 4 }}>
-            <HealthTrendCard history={healthScoreHistory} />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <ActionList items={actions} onOpen={openAction} />
-          </Grid>
-        </Grid>
-
-        <Box id="cockpit-tabs" sx={{ borderBottom: 1, borderColor: 'divider', mb: 3, scrollMarginTop: 88 }}>
+        <Box id="cockpit-tabs" sx={{ borderBottom: 1, borderColor: 'divider', mb: 2, scrollMarginTop: 88 }}>
           <Tabs value={tab} onChange={(_e, next: PageTab) => openTab(next)} variant="scrollable" allowScrollButtonsMobile>
-            <Tab value="capacity" label={t('resources.cockpit.tabs.capacity')} icon={<i className="ri-stack-line" />} iconPosition="start" />
+            <Tab value="capacity" label={t('resources.cockpit.tabs.capacity')} icon={<i className="ri-scissors-cut-line" />} iconPosition="start" />
             <Tab value="simulation" label={t('resources.cockpit.tabs.simulation')} icon={<i className="ri-flask-line" />} iconPosition="start" />
             <Tab value="efficiency" label={t('resources.cockpit.tabs.efficiency')} icon={<i className="ri-scales-3-line" />} iconPosition="start" />
             <Tab value="sustainability" label={t('resources.cockpit.tabs.sustainability')} icon={<i className="ri-leaf-line" />} iconPosition="start" />
@@ -213,8 +221,27 @@ export default function ResourcesPage() {
           </Tabs>
         </Box>
 
+        {/* MOAVI: what the guests could give back first, then the forecast, then the detail tables. */}
         {tab === 'capacity' && (
-          <Grid container spacing={3}>
+          <Grid container spacing={1.5}>
+            <Grid size={{ xs: 12 }}>
+              <SavingsStrip
+                data={overprovisioning}
+                recoverable={recoverable}
+                stopped={stoppedAllocation}
+                kpis={kpis}
+                healthScore={healthScore}
+                history={healthScoreHistory}
+                toHandle={actions.length}
+                onOpenScore={() => setScoreOpen(true)}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, lg: 8 }}>
+              <RightsizingTable data={overprovisioning} loading={loading} onOpenVm={setDrawerVm} />
+            </Grid>
+            <Grid size={{ xs: 12, lg: 4 }}>
+              <AllocationCard data={overprovisioning} recoverable={recoverable} loading={loading} />
+            </Grid>
             <Grid size={{ xs: 12, lg: 8 }}>
               <ProjectionChart data={projectedTrends} loading={loading} period={trendsPeriod} windowDays={historyDays} availableDays={historyAvailableDays} onWindowDaysChange={setHistoryDays} />
             </Grid>
@@ -222,23 +249,22 @@ export default function ResourcesPage() {
               <PredictiveAlertsCard alerts={alerts} loading={loading} />
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <ForecastInsightsCard
-                insights={forecast.reading}
-                loading={forecast.loading}
-                failed={forecast.failed}
-                onRegenerate={() => void forecast.regenerate()}
-                nodes={nodes}
-                isAllScope={selectedConnection === 'all'}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <ClusterCapacityTable clusters={clusters} nodes={nodes} runways={runways} thresholds={thresholds} focus={rowFocus('clusters')} />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <NodeHeatmap nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('nodes')} />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <StoragePoolsTable pools={storagePools} nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('pools')} />
+              <TabbedCard<BottomTab>
+                id="cockpit-detail"
+                value={bottomTab}
+                onChange={setBottomTab}
+                tabs={[
+                  { value: 'todo', label: t('resources.cockpit.toHandle'), badge: actions.length },
+                  { value: 'clusters', label: t('resources.cockpit.clusters') },
+                  { value: 'nodes', label: t('resources.cockpit.nodeMap') },
+                  { value: 'pools', label: t('resources.cockpit.pools') },
+                ]}
+              >
+                {bottomTab === 'todo' && <ActionList items={actions} onOpen={openAction} />}
+                {bottomTab === 'clusters' && <ClusterCapacityTable clusters={clusters} nodes={nodes} runways={runways} thresholds={thresholds} focus={rowFocus('clusters')} />}
+                {bottomTab === 'nodes' && <NodeHeatmap nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('nodes')} />}
+                {bottomTab === 'pools' && <StoragePoolsTable pools={storagePools} nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('pools')} />}
+              </TabbedCard>
             </Grid>
           </Grid>
         )}
@@ -246,7 +272,7 @@ export default function ResourcesPage() {
         {/* Single-card tabs sit in a grid too: a card with height 100% outside one
             stretches to the bottom of the page. */}
         {tab === 'simulation' && (
-          <Grid container spacing={3}>
+          <Grid container spacing={1.5}>
             <Grid size={{ xs: 12 }}>
               <CapacitySimulator
                 key={simulatorPreset?.nonce ?? 0}
@@ -263,10 +289,7 @@ export default function ResourcesPage() {
         )}
 
         {tab === 'efficiency' && (
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-              <OverprovisioningCard data={overprovisioning} loading={loading} />
-            </Grid>
+          <Grid container spacing={1.5}>
             <Grid size={{ xs: 12 }}>
               <TopConsumersCard topCpu={topCpuVms} topRam={topRamVms} thresholds={thresholds} onOpenVm={setDrawerVm} />
             </Grid>
@@ -279,7 +302,7 @@ export default function ResourcesPage() {
         )}
 
         {tab === 'sustainability' && (
-          <Grid container spacing={3}>
+          <Grid container spacing={1.5}>
             <Grid size={{ xs: 12 }}>
               <GreenMetricsCard green={green} greenConfigured={greenConfigured} display={greenDisplay} loading={loading} />
             </Grid>
@@ -287,7 +310,17 @@ export default function ResourcesPage() {
         )}
 
         {tab === 'ai' && (
-          <Grid container spacing={3}>
+          <Grid container spacing={1.5}>
+            <Grid size={{ xs: 12 }}>
+              <ForecastInsightsCard
+                insights={forecast.reading}
+                loading={forecast.loading}
+                failed={forecast.failed}
+                onRegenerate={() => void forecast.regenerate()}
+                nodes={nodes}
+                isAllScope={selectedConnection === 'all'}
+              />
+            </Grid>
             <Grid size={{ xs: 12 }}>
               <OptimizationPlanCard plan={plan.reading} loading={plan.loading} failed={plan.failed} onRegenerate={() => void plan.regenerate()} onOpenVm={setDrawerVm} />
             </Grid>
@@ -295,6 +328,7 @@ export default function ResourcesPage() {
         )}
 
         <VmDetailDrawer vm={drawerVm} onClose={() => setDrawerVm(null)} />
+        <ScoreDrawer open={scoreOpen} onClose={() => setScoreOpen(false)} score={healthScore} kpis={kpis} alerts={alerts} breakdown={healthBreakdown} history={healthScoreHistory} />
         </>
         )}
       </Box>

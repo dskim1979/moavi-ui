@@ -24,6 +24,17 @@ export default function ActionList({ items, onOpen }: { items: ActionItem[]; onO
   // Folded by default: the count in the header says whether it is worth opening.
   const [open, setOpen] = useState(false)
 
+  // MOAVI: the button names where it leads (a table, the simulator, the savings band).
+  const destination = (item: ActionItem) => {
+    switch (item.target.section) {
+      case 'clusters': return t('resources.cockpit.clusters')
+      case 'nodes': return t('resources.cockpit.nodeMap')
+      case 'pools': return t('resources.cockpit.pools')
+      case 'simulator': return t('resources.cockpit.tabs.simulation')
+      default: return t('resources.rightsizing.goSavings')
+    }
+  }
+
   const describe = (item: ActionItem) => {
     const params = { ...item.params }
 
@@ -64,7 +75,7 @@ export default function ActionList({ items, onOpen }: { items: ActionItem[]; onO
                   </Box>
                   <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>{describe(item)}</Typography>
                   <Button size="small" onClick={() => onOpen(item)} endIcon={<i className="ri-arrow-right-s-line" />} sx={{ flexShrink: 0 }}>
-                    {t(`resources.cockpit.tabs.${item.tab}`)}
+                    {destination(item)}
                   </Button>
                 </Stack>
               )

@@ -145,6 +145,6 @@ describe('buildActionItems', () => {
     expect(target('imbalance')).toEqual({ section: 'nodes', key: 'c1' })
     expect(target('nodeOffline')).toEqual({ section: 'nodes', key: 'c1:pve9' })
     expect(target('poolFull')).toEqual({ section: 'pools', key: 'a' })
-    expect(target('dormant')).toEqual({ section: 'efficiency' })
+    expect(target('dormant')).toEqual({ section: 'savings' })
   })
 })
