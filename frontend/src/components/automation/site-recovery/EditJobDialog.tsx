@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
 import {
   Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent,
-  InputAdornment, MenuItem, Select, Stack, Tab, Tabs, TextField, Tooltip, Typography
+  InputAdornment, MenuItem, Select, Stack, TextField, Tooltip, Typography
 } from '@mui/material'
 import ScheduleBuilder from './schedule/ScheduleBuilder'
 import { defaultTimezone, type ScheduleBuilderValue } from './schedule/types'
@@ -13,7 +13,9 @@ import { cadenceSeconds, formatWindow, retentionWindowSeconds } from './schedule
 import BandwidthWindowsEditor from './BandwidthWindowsEditor'
 import RetentionSlider from './RetentionSlider'
 import EngineGlyph from './EngineGlyph'
-import { MoaviDialogHead } from '@/components/moavi/enterprise/MoaviDialogParts'
+import { sheet, split } from './RecoveryLayout'
+import { netCard, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'
 
 // MOAVI: 작업 편집 창 부제 (화면 언어)
 const EJ_TEXT = {
@@ -33,15 +35,6 @@ const fetcher = (url: string) => fetch(url).then(res => {
 interface Connection {
   id: string
   name: string
-}
-
-/** Same shape as the vDC dialog of Settings, so a long form reads the same way. */
-function TabPanel({ value, index, children }: { value: number; index: number; children: ReactNode }) {
-  return (
-    <Box role='tabpanel' hidden={value !== index} sx={{ display: value === index ? 'flex' : 'none', flexDirection: 'column', gap: 2.5, mt: 1 }}>
-      {children}
-    </Box>
-  )
 }
 
 interface InventoryVM {
@@ -80,7 +73,8 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
   const [vmIds, setVmIds] = useState<number[]>([])
   const [tags, setTags] = useState<string[]>([])
   const [guestSearch, setGuestSearch] = useState('')
-  const [tab, setTab] = useState(0)
+  const tr = useNetText()
+  const [bulkTag, chooseTag] = useState('')
 
   // Which guests of the source cluster this job's storage can actually
   // replicate. A guest with no disk on that storage syncs to nothing and the
@@ -130,7 +124,7 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
     setVmIds(job.vm_ids || [])
     setTags(job.tags || [])
     setGuestSearch('')
-    setTab(0)
+    chooseTag('')
     setError('')
     setIs409(false)
   }, [job])
@@ -150,12 +144,11 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
 
   const engine = job.storage_engine || 'rbd'
   const search = guestSearch.trim().toLowerCase()
-  const selectableGuests = allVMs
+  const sourceGuests = allVMs
     .filter(vm => vm.connId === job.source_cluster && vm.type === 'qemu')
     // A guest the storage cannot replicate is hidden, unless the job already
     // carries it: then it stays visible so it can be taken back out.
     .filter(vm => replicable.has(vm.vmid) || vmIds.includes(vm.vmid))
-    .filter(vm => !search || vm.name?.toLowerCase().includes(search) || String(vm.vmid).includes(search))
     .map(vm => {
       const entry = replicable.get(vm.vmid)
       const blocked = !entry
@@ -166,10 +159,12 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
             ? 'mixed'
             : ''
 
-      return { vmid: vm.vmid, name: vm.name || `VM ${vm.vmid}`, heldBy: heldByJob.get(vm.vmid), blocked }
+      return { vmid: vm.vmid, name: vm.name || `VM ${vm.vmid}`, tags: vm.tags || [], size: entry?.diskGb, heldBy: heldByJob.get(vm.vmid), blocked }
     })
     .sort((a, b) => a.vmid - b.vmid)
 
+  const selectableGuests = sourceGuests.filter(vm => [vm.name, vm.vmid, ...vm.tags].join(' ').toLowerCase().includes(search))
+  const byTag = sourceGuests.filter(vm => !vm.heldBy && !vm.blocked && vm.tags.includes(bulkTag))
   const availableTags = Array.from(
     new Set(allVMs.filter(vm => vm.connId === job.source_cluster).flatMap(vm => vm.tags || []).map(tag => tag.trim()).filter(Boolean))
   ).sort((a, b) => a.localeCompare(b))
@@ -215,26 +210,17 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+    <Dialog open={open} onClose={onClose} maxWidth={false} fullWidth sx={sheet(true)}>
       <MoaviDialogHead icon='ri-edit-2-line' title={t('siteRecovery.editJob.title')} subtitle={EJ.sub} />
       <DialogContent>
-        <Tabs
-          value={tab}
-          onChange={(_, value) => setTab(value)}
-          variant='scrollable'
-          allowScrollButtonsMobile
-          sx={{ borderBottom: 1, borderColor: 'divider', mb: 1, minHeight: 44, '& .MuiTab-root': { minHeight: 44, textTransform: 'none' }, '& .MuiTabs-indicator': { bgcolor: '#1668E3', height: 2.5 }, '& .Mui-selected': { fontWeight: 600 } }}
-        >
-          <Tab icon={<i className='ri-information-line' />} iconPosition='start' label={t('siteRecovery.editJob.tabGeneral')} />
-          <Tab icon={<i className='ri-time-line' />} iconPosition='start' label={t('siteRecovery.editJob.tabSchedule')} />
-          <Tab icon={<i className='ri-history-line' />} iconPosition='start' label={t('siteRecovery.editJob.tabRetention')} />
-        </Tabs>
-
-        <TabPanel value={tab} index={0}>
+        <Box sx={split}>
+        <Stack spacing={2}>
+          <MoaviSection n={1} title={tr('원본과 VM 선택','Source and VMs')} />
           {/* Job Name */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.name')}</Typography>
             <TextField
+              inputProps={{ 'aria-label': t('siteRecovery.createJob.name') }}
               value={name}
               onChange={e => setName(e.target.value)}
               size='small'
@@ -279,14 +265,27 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
               </Stack>
             ) : (
               <Stack spacing={1}>
+                <Box sx={netRow}>
+                  {!!availableTags.length && <>
+                    <Select size='small' value={bulkTag} displayEmpty inputProps={{ 'aria-label': tr('태그 선택','Select tag') }} onChange={e => chooseTag(e.target.value)}>
+                      <MenuItem value=''>{tr('태그 선택','Select tag')}</MenuItem>
+                      {availableTags.map(tag => <MenuItem key={tag} value={tag}>{tag}</MenuItem>)}
+                    </Select>
+                    <Button variant='outlined' disabled={!byTag.length} onClick={() => setVmIds(prev => [...new Set([...prev,...byTag.map(vm => vm.vmid)])])}>
+                      {tr('태그로 추가','Add by tag')}
+                    </Button>
+                  </>}
                 <TextField
+                  sx={{ flex: '1 1 140px' }}
+                  inputProps={{ 'aria-label': t('siteRecovery.editJob.searchGuest') }}
                   size='small'
                   placeholder={t('siteRecovery.editJob.searchGuest')}
                   value={guestSearch}
                   onChange={e => setGuestSearch(e.target.value)}
                   InputProps={{ startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment> }}
                 />
-                <Box sx={{ maxHeight: 200, overflowY: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 0.5 }}>
+                </Box>
+                <Box sx={{ ...netCard, maxHeight: 320, overflow: 'auto', p: 0.5 }}>
                   {replicableLoading && (
                     <Typography variant='body2' color='text.secondary' sx={{ p: 1 }}>
                       {t('siteRecovery.editJob.loadingGuests')}
@@ -318,7 +317,8 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
                           setVmIds(prev => (prev.includes(guest.vmid) ? prev.filter(id => id !== guest.vmid) : [...prev, guest.vmid]))
                         }}
                         sx={{
-                          display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, borderRadius: 1,
+                          ...netRow, px: 0.5, gap: 0.5, minHeight: 42, borderBottom: '1px solid var(--mui-palette-divider)',
+                          bgcolor: checked ? 'action.selected' : undefined,
                           cursor: disabled ? 'default' : 'pointer',
                           opacity: disabled ? 0.45 : 1,
                           '&:hover': disabled ? {} : { bgcolor: 'action.hover' },
@@ -338,6 +338,9 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
                         <i className='ri-computer-line' style={{ fontSize: 14, opacity: 0.7 }} />
                         <Typography variant='body2' noWrap>{guest.name}</Typography>
                         <Typography variant='caption' sx={{ color: 'text.disabled', ml: 0.5 }}>({guest.vmid})</Typography>
+                        <Typography variant='caption' color='text.secondary'>{guest.tags.join(', ')}</Typography>
+                        {guest.size != null && <Typography variant='caption' sx={{ ml: 'auto' }}>{guest.size} GB</Typography>}
+                        {!note && <Typography variant='caption' color='success.main'>{tr('가능','Available')}</Typography>}
                         {note && (
                           <Typography variant='caption' noWrap sx={{ ml: 'auto', color: 'text.disabled' }}>
                             {note}
@@ -355,7 +358,7 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
           </Box>
 
           {/* Immutable block */}
-          <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1, p: 2, bgcolor: 'action.hover' }}>
+          <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: '3px', p: 2, bgcolor: 'action.hover' }}>
             <Tooltip title={t('siteRecovery.editJob.immutableTooltip')} placement='top-start'>
               <Typography variant='caption' sx={{ color: 'text.secondary', mb: 1, display: 'block' }}>
                 <i className='ri-lock-line' style={{ verticalAlign: 'middle', marginRight: 4 }} />
@@ -364,7 +367,7 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
             </Tooltip>
             <Stack spacing={0.5}>
               <Typography variant='body2'>
-                <b>Source → Target:</b> {connName(job.source_cluster)} → {connName(job.target_cluster)}
+                <b>{tr('원본 → 대상','Source → Target')}</b> {connName(job.source_cluster)} → {connName(job.target_cluster)}
               </Typography>
               <Typography variant='body2' component='div'>
                 <b>{t('siteRecovery.createJob.engine')}:</b> <EngineGlyph engine={job.storage_engine} /> {t(`siteRecovery.engine.${job.storage_engine || 'rbd'}`)}
@@ -374,34 +377,15 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
               </Typography>
               {job.storage_engine === 'zfs' && <Typography variant='body2'><b>{t('siteRecovery.createJob.targetNode')}:</b> {job.target_node}</Typography>}
               {job.vmid_prefix > 0 && (
-                <Typography variant='body2'><b>VMID prefix:</b> {job.vmid_prefix}</Typography>
+                <Typography variant='body2'><b>{tr('VM 번호 접두사','VMID prefix')}</b> {job.vmid_prefix}</Typography>
               )}
             </Stack>
           </Box>
-        </TabPanel>
-
-        <TabPanel value={tab} index={1}>
-          {/* Schedule builder */}
+        </Stack>
+        <Stack spacing={2}>
+          <MoaviSection n={2} title={tr('예약과 복구 시점 목표','Schedule and recovery point objective')} />
           <ScheduleBuilder value={scheduleValue} onChange={setScheduleValue} />
-
-          {/* Rate limit */}
-          <Box>
-            <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
-              {t('siteRecovery.createJob.rateLimit')}
-            </Typography>
-            <NumericTextField
-              type='number' size='small' fullWidth
-              value={rateLimit}
-              onChange={setRateLimit}
-              fallback={0}
-              min={0}
-              helperText={t('siteRecovery.editJob.rateLimitHelp')}
-            />
-          </Box>
-          <BandwidthWindowsEditor value={bandwidthWindows} onChange={setBandwidthWindows} staticRateMbps={rateLimit} />
-        </TabPanel>
-
-        <TabPanel value={tab} index={2}>
+          <MoaviSection n={3} title={tr('보관 지점과 VM 이름','Retention and VM names')} />
           {/* Snapshot retention */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.snapshotRetention')}</Typography>
@@ -462,14 +446,35 @@ export default function EditJobDialog({ open, job, onClose, onSubmit, connection
               </Typography>
             )}
           </Box>
-        </TabPanel>
+          <MoaviSection n={4} title={tr('대역폭 제한','Bandwidth limits')} />
+          {/* Rate limit */}
+          <Box>
+            <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
+              {t('siteRecovery.createJob.rateLimit')}
+            </Typography>
+            <NumericTextField
+              type='number' size='small' fullWidth
+              label={tr('기본 상한','Default limit')}
+              value={rateLimit}
+              onChange={setRateLimit}
+              fallback={0}
+              min={0}
+              helperText={t('siteRecovery.editJob.rateLimitHelp')}
+            />
+          </Box>
+          <BandwidthWindowsEditor value={bandwidthWindows} onChange={setBandwidthWindows} staticRateMbps={rateLimit} />
+        </Stack>
+        </Box>
 
           {is409 && <Alert severity='warning'>{t('siteRecovery.editJob.syncingAlert')}</Alert>}
           {error && <Alert severity='error'>{error}</Alert>}
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Box sx={{ mr: 'auto', fontSize: 13 }}>
+          {tagBased ? tr('태그','Tags') + ' ' + tags.length : 'VM ' + vmIds.length} · {connName(job.source_cluster)} → {connName(job.target_cluster)}
+        </Box>
         <Button onClick={onClose} disabled={submitting}>{t('common.cancel')}</Button>
-        <Button variant='contained' disableElevation startIcon={<i className='ri-save-3-line' />} onClick={handleSave} disabled={submitting || !!namePrefixError || !!nameSuffixError}>
+        <Button variant='contained' disableElevation startIcon={<i className='ri-save-3-line' />} onClick={handleSave} disabled={submitting || !(tagBased ? tags.length : vmIds.length) || !!namePrefixError || !!nameSuffixError}>
           {t('siteRecovery.editJob.save')}
         </Button>
       </DialogActions>
