@@ -1,7 +1,7 @@
 'use client'
 
 import { RouteStrip, sheet, split } from './RecoveryLayout'
-import { netCard, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetPanel, netCard, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 import { useState, useEffect } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -115,6 +115,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
   const isExecuting = !!execution && execution.status === 'running'
   const [stabilizeRemainingSeconds, setStabilizeRemainingSeconds] = useState<number | null>(null)
   const [confirmCancelFailback, setConfirmCancelFailback] = useState(false)
+  const [cleanupId, askCleanup] = useState<string | null>(null)
   const [confirmCutover, setConfirmCutover] = useState(false)
   // Test-failover options, editable until the run starts.
   const [networkIsolated, setNetworkIsolated] = useState(true)
@@ -122,6 +123,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
 
   useEffect(() => {
     if (!open) {
+      askCleanup(null)
       setConfirmText('')
       setSelectedPoints({})
       setConfirmCancelFailback(false)
@@ -201,6 +203,12 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
   }
 
   const config = typeConfig[type]
+  const cleanupImpact = tr('테스트 VM을 중지하고 테스트 중 변경한 내용을 삭제한 뒤 복제를 재개합니다. 원본 VM은 유지됩니다.',
+    'Cleanup stops the test VMs, discards changes made during the test and resumes replication. The original VMs are kept.')
+  const executionLabel = {
+    running: tr('진행 중','Running'), completed: tr('완료','Completed'),
+    failed: tr('실패','Failed'), cancelled: tr('취소됨','Cancelled')
+  }
   const accent = FO_ACCENT[type]
   // MOAVI: 실행 전 단계 — 화면에 나오는 순서 그대로
   const steps = execution ? [] : [type === 'failback' ? L.vms : L.points, ...(type === 'test' ? [L.options] : []), ...(isDestructive ? [L.confirm] : [])]
@@ -213,12 +221,17 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
         <Box sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: accent, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <i className={config.icon} style={{ fontSize: 18 }} />
         </Box>
-        {config.title}
+        {execution ? tr('실행 상세','Execution details') + ' · ' : ''}{config.title}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Box sx={netRow}>
             <strong>{plan.name}</strong>
+            {execution && <>
+              <Chip size='small' variant='outlined' label={executionLabel[execution.status]}
+                color={execution.status === 'completed' ? 'success' : execution.status === 'failed' ? 'error' : 'default'} />
+              {execution.started_at && <Typography variant='caption'>{new Date(execution.started_at).toLocaleString(tr('ko-KR','en-GB'), { dateStyle: 'medium', timeStyle: 'medium' })}</Typography>}
+            </>}
             <Chip size='small' label={tr('계획 전체','Entire plan')} />
             <Box sx={{ ml: 'auto', fontSize: 13 }}>{L.vms} · {plan.vms.length}</Box>
           </Box>
@@ -228,6 +241,10 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
             {!isReverseSyncPhase && <RouteStrip from={drClusterName} to={sourceClusterName}
               label={tr('원래 사이트로 복귀','Return to original site')} />}
             <StepBar steps={[tr('역방향 동기화','Reverse sync'), tr('최종 전환','Final cutover')]} accent={accent} />
+            {isReverseSyncPhase && <Box sx={netRow}>
+              {plan.vms.map(vm => <Chip key={vm.vm_id} size='small' variant='outlined'
+                label={vmNameMap?.[vm.vm_id] || vm.vm_name || `VM ${vm.vm_id}`} />)}
+            </Box>}
             {isReverseSyncPhase && <Alert severity={cutoverNotReady ? 'info' : 'warning'}>
               {cutoverNotReady ? t('siteRecovery.failback.cutoverNotReady')
                 : tr('최종 전환 시 대상 VM이 중지되고 서비스가 잠시 중단됩니다. 시작 후에는 취소할 수 없습니다.', 'Final cutover stops the recovery VMs and briefly interrupts service. It cannot be cancelled once started.')}
@@ -319,6 +336,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                         <Typography variant='body2' sx={{ fontWeight: 500, fontSize: '0.8rem', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {vmNameMap?.[vm.vm_id] || (vm.vm_name && !vm.vm_name.startsWith('VM ') ? vm.vm_name : `VM ${vm.vm_id}`)}
                         </Typography>
+                        {res && <Typography variant='caption'>{res.status === 'pending' ? tr('대기','Pending') : executionLabel[res.status]}</Typography>}
                         {res?.target_node && <Typography variant='caption' color='text.secondary'>{res.target_node}</Typography>}
                         {showRestoreSelector && !restorePointsError && (
                           restorePointsLoading ? (
@@ -505,6 +523,12 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
             </Box>
           )}
 
+          {type === 'test' && execution && <Box sx={split}>
+            <NetPanel title={tr('실행 기록','Execution log')} icon='file-list-3-line'>
+              <Box sx={{ p: 1.5 }}><ExecutionTrace key={execution.id} executionId={execution.id} status={execution.status} steps={[]} /></Box>
+            </NetPanel>
+            <NetPanel title={tr('정리 진행','Cleanup progress')} icon='delete-bin-line'>
+              {!showCleanupState && <Alert severity='warning'>{cleanupImpact}</Alert>}
           {/* Cleanup progress and verdict */}
           {(cleanupResult || cleanupRunning) && (() => {
             const errs = cleanupResult?.errors || []
@@ -548,6 +572,7 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
                 {total > 0 && (
                   <Typography variant='caption' component='div' sx={{ display: 'block' }}>
                     {t('siteRecovery.failover.cleanupProgress', { cleaned, total })}
+                    <LinearProgress variant='determinate' value={Math.min(100, cleaned / total * 100)} sx={{ my: 1 }} />
                   </Typography>
                 )}
                 {cleanupResult && (
@@ -564,6 +589,9 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
               </Alert>
             )
           })()}
+
+            </NetPanel>
+          </Box>}
 
           {/* Failover completion summary */}
           {execution && execution.status === 'completed' && type === 'failover' && (() => {
@@ -870,8 +898,8 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
               <Button
                 variant='outlined'
                 color='warning'
-                onClick={onCleanup}
-                disabled={cleanupLoading}
+                onClick={() => askCleanup(execution.id)}
+                disabled={cleanupRunning}
                 startIcon={cleanupLoading
                   ? <i className='ri-loader-4-line' />
                   : <i className='ri-delete-back-2-line' />
@@ -884,6 +912,19 @@ export default function FailoverDialog({ open, onClose, plan, type, onConfirm, o
           </>
         )}
       </DialogActions>
+
+      {open && type === 'test' && execution && execution.id === cleanupId && onCleanup && !isExecuting && !cleanupRunning && !cleanupResult?.all_cleaned &&
+        <Dialog open onClose={() => askCleanup(null)} maxWidth='sm' fullWidth sx={sheet()}>
+          <DialogTitle>{t('siteRecovery.failover.cleanup')} · {plan.name}</DialogTitle>
+          <DialogContent>
+            <Alert severity='warning'>{cleanupImpact}</Alert>
+            <Typography sx={{ mt: 2 }}>{plan.vms.map(vm => vmNameMap?.[vm.vm_id] || vm.vm_name || vm.vm_id).join(', ')}</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => askCleanup(null)}>{t('common.cancel')}</Button>
+            <Button color='error' variant='contained' onClick={() => { askCleanup(null); onCleanup() }}>{tr('정리 실행','Confirm cleanup')}</Button>
+          </DialogActions>
+        </Dialog>}
 
       {/* Nested confirm: cancel failback */}
       <Dialog open={confirmCancelFailback} onClose={() => setConfirmCancelFailback(false)} maxWidth='sm' fullWidth>
