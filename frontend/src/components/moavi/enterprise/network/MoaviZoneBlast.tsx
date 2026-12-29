@@ -15,18 +15,18 @@ import { MOAVI_BLUE } from '../MoaviEnterpriseModule'
 import { edgeOfBox, overlaps, placeLabel, textWidth, type Box as LabelBox } from './mapLabels'
 import { blastBestCut, blastRadius, flowService, widestBlast, type BlastFlow, type BlastZone } from './netBlast'
 
-const RED = '#E24B4A'
-const AMBER = '#EF9F27'
-const LEVEL_COLOR = [RED, RED, AMBER, '#D4A72C', '#9C8F55']
+const RED = '#BF3434'
+const AMBER = '#A45008'
+const LEVEL_COLOR = [RED, RED, AMBER, '#846408', '#69603A']
 
 const TEXT = {
   ko: {
-    title: '침해 확산 범위', start: '출발 영역', hint: '허용 규칙만 따라감 · 영역을 누르면 그곳에서 다시 셈',
-    ifBreached: '이 영역이 뚫리면', vms: (n: number) => `VM ${n}대`, zones: (z: number, pct: number) => `영역 ${z}곳까지 (전체 VM 의 ${pct}%)`,
+    title: '침해 확산 범위', start: '출발 영역', hint: '허용 규칙을 따라 확산 범위를 계산합니다. 영역을 선택하면 출발점이 바뀝니다.',
+    ifBreached: '출발 영역이 침해되면', vms: (n: number) => `VM ${n}대`, zones: (z: number, pct: number) => `영역 ${z}곳까지 (전체 VM 의 ${pct}%)`,
     level: (n: number) => `${n}단계`, direct: '바로', through: (n: number) => `${n - 1}번 거쳐서`,
-    contained: '다른 영역으로 가는 허용 규칙이 없습니다 — 여기서 막힙니다', unreached: '닿지 않음',
+    contained: '다른 영역으로 가는 허용 규칙이 없습니다 — 여기서 막힙니다', unreached: '도달하지 않는 영역',
     cut: '줄이는 방법', cutText: (from: string, to: string, svc: string, n: number) => `${from} → ${to} (${svc}) 규칙을 좁히면 VM ${n}대 줄어듦`,
-    open: '이 영역 열기', noZones: '영역이 없습니다', origin: '출발점', path: '경로', via: '허용 서비스',
+    open: '이 영역 열기', noZones: '정책에서 영역을 만들면 확산 범위를 확인할 수 있습니다.', origin: '출발점', path: '경로', via: '허용 서비스',
   },
   en: {
     title: 'Blast radius', start: 'Start zone', hint: 'Follows allow rules only · click a zone to start from it',
@@ -34,8 +34,18 @@ const TEXT = {
     level: (n: number) => `Step ${n}`, direct: 'directly', through: (n: number) => `via ${n - 1} zone${n - 1 === 1 ? '' : 's'}`,
     contained: 'No allow rule leads to another zone — it stops here', unreached: 'Not reached',
     cut: 'How to shrink it', cutText: (from: string, to: string, svc: string, n: number) => `Narrow ${from} → ${to} (${svc}) to cut ${n} VMs`,
-    open: 'Open this zone', noZones: 'No zone', origin: 'start', path: 'Path', via: 'Allowed services',
+    open: 'Open this zone', noZones: 'Create a zone in Policy to see its blast radius.', origin: 'start', path: 'Path', via: 'Allowed services',
   },
+}
+
+function fitName(name: string, size: number, width: number) {
+  if (textWidth(name, size) <= width) return name
+  let label = ''
+  for (const ch of name) {
+    if (textWidth(label + ch + '…', size) > width) break
+    label += ch
+  }
+  return label + '…'
 }
 
 export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
@@ -63,9 +73,8 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
   const W = 640, H = 460, cx = W / 2, cy = H / 2
   const ringR = (lv: number) => 78 + (lv / levels) * 140
   const ink = dark ? '#E8EDF5' : '#1F2633'
-  const sub = dark ? '#9AA5B8' : '#667085'
   const paper = dark ? '#1B2436' : '#fff'
-  const boxW = (z: BlastZone) => Math.max(78, textWidth(z.name, 12.5) + 30)
+  const boxW = (z: BlastZone) => Math.min(150, Math.max(78, textWidth(z.name, 12.5) + 30))
   const BOX_H = 34
 
   // 자리: 같은 고리 위에 고르게, 다른 상자와 겹치면 고리를 따라 조금씩 돌림
@@ -103,7 +112,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
     const s = stepOf.get(id)
     if (!s) return ''
     return (
-      <Box sx={{ p: 0.5 }}>
+      <Box sx={{ p: 0.5, overflowWrap: 'anywhere' }}>
         <Typography sx={{ fontSize: '0.8rem', fontWeight: 700 }}>{s.zone.name} · {L.level(s.level)} · {L.vms(s.zone.members)}</Typography>
         <Typography sx={{ fontSize: '0.74rem', mt: 0.25 }}>{L.path}: {chainTo(id).map(name).join(' → ')}</Typography>
         <Typography sx={{ fontSize: '0.74rem' }}>{L.via}: {s.via.services.join(', ')}</Typography>
@@ -133,10 +142,10 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
             <i className='ri-focus-3-line' aria-hidden='true' />{L.title}
           </Box>
           <Select size='small' value={result.start.id} onChange={e => setPicked(String(e.target.value))} inputProps={{ 'aria-label': L.start }} sx={{ bgcolor: 'background.paper', fontSize: 13, height: 30, minWidth: 150, maxWidth: '100%' }}>
-            {zones.map(z => <MenuItem key={z.id} value={z.id}>{z.name}</MenuItem>)}
+            {zones.map(z => <MenuItem key={z.id} value={z.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{z.name}</MenuItem>)}
           </Select>
         </Box>
-        <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: W, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto' }} role='img' aria-label={`${L.title}: ${result.start.name}`}>
+        <Box component='svg' viewBox={`0 0 ${W} ${H}`} sx={{ width: W, maxWidth: '100%', height: 'auto', display: 'block', mx: 'auto' }} role='group' aria-label={`${L.title}: ${result.start.name}`}>
           <defs>
             {LEVEL_COLOR.map((c, i) => (
               <marker key={i} id={`blast-arrow-${i}`} viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill={c} /></marker>
@@ -158,9 +167,10 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           })}
           {/* 출발점 */}
           <g data-testid='blast-start'>
+            <title>{result.start.name}</title>
             <circle cx={cx} cy={cy} r={46} fill={alpha(RED, 0.18)} stroke={RED} strokeWidth={3} />
             <circle cx={cx} cy={cy} r={58} fill='none' stroke={alpha(RED, 0.35)} strokeWidth={2} />
-            <text x={cx} y={cy - 2} textAnchor='middle' style={{ fontSize: 14, fontWeight: 700, fill: dark ? '#FFB3B2' : '#A32D2D' }}>{result.start.name}</text>
+            <text x={cx} y={cy - 2} textAnchor='middle' style={{ fontSize: 14, fontWeight: 700, fill: dark ? '#FFB3B2' : '#A32D2D' }}>{fitName(result.start.name, 14, 80)}</text>
             <text x={cx} y={cy + 15} textAnchor='middle' style={{ fontSize: 11, fill: dark ? '#FFB3B2' : '#A32D2D' }}>{L.origin}</text>
           </g>
           {result.steps.map(s => {
@@ -170,9 +180,18 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
             const on = onChain(s.zone.id)
             return (
               <Tooltip key={s.zone.id} title={tipOf(s.zone.id)} disableInteractive>
-                <g data-testid={`blast-zone-${s.zone.id}`} data-level={s.level} style={{ cursor: 'pointer', opacity: on ? 1 : 0.3, transition: 'opacity .2s' }} onClick={() => setPicked(s.zone.id)} {...hoverProps(s.zone.id)}>
+                <g data-testid={`blast-zone-${s.zone.id}`} data-level={s.level}
+                  role='button' tabIndex={0} aria-label={s.zone.name}
+                  onFocus={() => setHover(s.zone.id)} onBlur={() => setHover(null)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setPicked(s.zone.id)
+                    }
+                  }}
+                  style={{ cursor: 'pointer', opacity: on ? 1 : 0.3, transition: 'opacity .2s' }} onClick={() => setPicked(s.zone.id)} {...hoverProps(s.zone.id)}>
                   <rect x={p.x - w / 2} y={p.y - BOX_H / 2} width={w} height={BOX_H} rx={12} fill={c} stroke={hover === s.zone.id ? ink : 'none'} strokeWidth={2} />
-                  <text x={p.x} y={p.y - 1} textAnchor='middle' style={{ fontSize: 12.5, fontWeight: 700, fill: '#fff' }}>{s.zone.name}</text>
+                  <text x={p.x} y={p.y - 1} textAnchor='middle' style={{ fontSize: 12.5, fontWeight: 700, fill: '#fff' }}>{fitName(s.zone.name, 12.5, w - 24)}</text>
                   <text x={p.x} y={p.y + 12} textAnchor='middle' style={{ fontSize: 10, fill: '#fff', opacity: 0.9 }}>VM {s.zone.members}</text>
                 </g>
               </Tooltip>
@@ -191,17 +210,22 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
               </Tooltip>
             )
           })}
-          {unreached.map((z, i) => {
-            const x = 24 + i * 96, y = H - 26
-            return (
-              <g key={z.id} style={{ cursor: 'pointer' }} onClick={() => setPicked(z.id)}>
-                <rect x={x} y={y - 14} width={88} height={26} rx={10} fill={paper} stroke={dark ? '#3A4660' : '#D6DCE6'} />
-                <text x={x + 44} y={y + 3} textAnchor='middle' style={{ fontSize: 11, fill: sub }}>{z.name}</text>
-              </g>
-            )
-          })}
-          {unreached.length > 0 && <text x={24} y={H - 48} style={{ fontSize: 11, fill: sub }}>{L.unreached}</text>}
-          <text x={W - 14} y={24} textAnchor='end' style={{ fontSize: 11, fill: sub }}>{L.hint}</text>
+        </Box>
+        <Box sx={{ px: 2, pb: 2 }}>
+          <Typography variant='caption' color='text.secondary'>{L.hint}</Typography>
+          {unreached.length > 0 && (
+            <Box sx={{ mt: 1.5 }}>
+              <Typography variant='body2' fontWeight={600}>{L.unreached}</Typography>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+                {unreached.map(z => (
+                  <Button key={z.id} size='small' variant='outlined' color='inherit' onClick={() => setPicked(z.id)}
+                    sx={{ maxWidth: '100%', overflowWrap: 'anywhere', textTransform: 'none', bgcolor: paper }}>
+                    {z.name}
+                  </Button>
+                ))}
+              </Box>
+            </Box>
+          )}
         </Box>
       </Box>
 
@@ -209,7 +233,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
       <Box sx={{ borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderTop: { xs: '1px solid var(--mui-palette-divider)', md: 0 }, borderColor: 'divider', bgcolor: 'background.paper', p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box>
           <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{L.ifBreached}</Typography>
-          <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 700, color: result.reachedVms ? RED : 'var(--mui-palette-success-main)', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
+          <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 700, color: result.reachedVms ? 'error.main' : 'var(--mui-palette-success-main)', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{result.steps.length ? L.zones(result.reachedZones, pct) : L.contained}</Typography>
         </Box>
         {Array.from({ length: result.maxLevel }, (_, i) => i + 1).map(lv => {
@@ -227,7 +251,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
           )
         })}
         {cut && (
-          <Box data-testid='blast-cut' sx={{ mt: 0.5, p: 1.5, borderRadius: 3, bgcolor: alpha(MOAVI_BLUE, 0.07) }}>
+          <Box data-testid='blast-cut' sx={{ overflowWrap: 'anywhere', mt: 0.5, p: 1.5, borderRadius: 3, bgcolor: alpha(MOAVI_BLUE, 0.07) }}>
             <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: MOAVI_BLUE, display: 'flex', alignItems: 'center', gap: 0.5 }}><i className='ri-lightbulb-flash-line' aria-hidden='true' />{L.cut}</Typography>
             <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: 0.5 }}>{L.cutText(name(cut.flow.src_zone_id), name(cut.flow.dst_zone_id), flowService(cut.flow), cut.saves)}</Typography>
           </Box>
