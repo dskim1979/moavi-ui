@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi, afterEach, onTestFinished } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
-import { renderWithProviders, screen, userEvent, fireEvent, within, waitFor } from '@/__tests__/setup/renderWithProviders'
+import { renderWithProviders, screen, userEvent, within, waitFor } from '@/__tests__/setup/renderWithProviders'
 import { server, http, HttpResponse } from '@/__tests__/setup/msw-server'
 import type { ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
 
@@ -104,7 +104,7 @@ describe('ProtectionTab — failed-over job lockdown', () => {
   it('shows a distinct "Failed over" chip with the warning color and shield icon', () => {
     renderTab([job({ status: 'failed_over' })])
 
-    const chipLabel = screen.getByText('Failed over')
+    const chipLabel = within(screen.getByRole('table')).getByText('Failed over')
     const chip = chipLabel.closest('.MuiChip-root')
     expect(chip).toBeInTheDocument()
     expect(chip).toHaveClass('MuiChip-colorWarning')
@@ -148,7 +148,7 @@ describe('ProtectionTab: no matching VMs status (issue #687)', () => {
   it('shows the "No matching VMs" chip for a no_match job', () => {
     renderTab([job({ status: 'no_match' })])
 
-    const chipLabel = screen.getByText('No matching VMs')
+    const chipLabel = within(screen.getByRole('table')).getByText('No matching VMs')
     const chip = chipLabel.closest('.MuiChip-root')
     expect(chip).toBeInTheDocument()
     expect(chip).toHaveClass('MuiChip-colorWarning')
@@ -161,10 +161,10 @@ describe('ProtectionTab: no matching VMs status (issue #687)', () => {
       job({ id: 'job-pending', status: 'pending', vm_ids: [201], vm_names: ['pending-vm'] }),
     ])
 
-    fireEvent.mouseDown(screen.getByRole('combobox'))
+    const status = screen.getByRole('combobox', { name: 'Status' })
     const noMatchOption = await screen.findByRole('option', { name: 'No matching VMs' })
     expect(noMatchOption).toBeInTheDocument()
-    await userEvent.click(noMatchOption)
+    await userEvent.selectOptions(status, noMatchOption)
 
     expect(screen.getByText('200 - no-match-vm')).toBeInTheDocument()
     expect(screen.queryByText('201 - pending-vm')).not.toBeInTheDocument()
@@ -179,7 +179,7 @@ describe('ProtectionTab: partially synced status', () => {
   it('shows the "Partially synced" warning chip for a partial job', () => {
     renderTab([job({ status: 'partial', error_message: '1 of 6 VMs failed: VM 279: failed to create snapshot' })])
 
-    const chipLabel = screen.getByText('Partially synced')
+    const chipLabel = within(screen.getByRole('table')).getByText('Partially synced')
     const chip = chipLabel.closest('.MuiChip-root')
     expect(chip).toBeInTheDocument()
     expect(chip).toHaveClass('MuiChip-colorWarning')
@@ -193,8 +193,8 @@ describe('ProtectionTab: partially synced status', () => {
       job({ id: 'job-synced', status: 'synced', vm_ids: [221], vm_names: ['sarbacane'] }),
     ])
 
-    fireEvent.mouseDown(screen.getByRole('combobox'))
-    await userEvent.click(await screen.findByRole('option', { name: 'Partially synced' }))
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    await userEvent.selectOptions(status, await screen.findByRole('option', { name: 'Partially synced' }))
 
     expect(screen.getByText('279 - git-ia')).toBeInTheDocument()
     expect(screen.queryByText('221 - sarbacane')).not.toBeInTheDocument()
@@ -217,9 +217,8 @@ it('shows ZFS glyphs and target node in the job row and detail drawer without a 
   expect(screen.getByRole('img', { name: 'ZFS' })).toBeInTheDocument()
   expect(screen.queryByText('local-zfs · dr1')).not.toBeInTheDocument()
   await openDrawer('100 - web-01')
-  // Drawer header, then the source and target of its route block; the open
-  // drawer hides the list behind it from assistive technology.
-  expect(screen.getAllByRole('img', { name: 'ZFS' })).toHaveLength(3)
+  // Detail header and both ends of the route.
+  expect(within(screen.getByRole('region', { name: 'Job details' })).getAllByRole('img', { name: 'ZFS' })).toHaveLength(3)
   expect(screen.getByText('dst / local-zfs · dr1')).toBeInTheDocument()
   expect(screen.queryByRole('tooltip', { name: 'ZFS' })).not.toBeInTheDocument()
 })
@@ -231,6 +230,7 @@ it('uses the Ceph glyph for a legacy job without an engine field', () => {
 
 it('paginates long job lists', async () => {
   renderTab(Array.from({ length: 26 }, (_, index) => job({ id: `job-${index}`, name: `Protection ${index}` })))
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '20')
   expect(screen.getByText('Protection 0')).toBeInTheDocument()
   expect(screen.queryByText('Protection 25')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
@@ -238,13 +238,15 @@ it('paginates long job lists', async () => {
   expect(screen.queryByText('Protection 0')).not.toBeInTheDocument()
 })
 
-it('separates Ceph and ZFS jobs of the same cluster pair with one labelled section per engine', () => {
+it('labels and orders Ceph and ZFS jobs of the same cluster pair by engine', () => {
   renderTab([
     job({ id: 'zfs-1', vm_ids: [102], vm_names: ['win'], storage_engine: 'zfs', target_pool: 'ZFS-Pool', target_node: 'pve2-dr' }),
     job({ id: 'rbd-1', storage_engine: 'rbd' }),
   ])
-  const separators = screen.getAllByRole('separator')
-  expect(separators.map(s => s.getAttribute('aria-label'))).toEqual(['Ceph RBD', 'ZFS'])
+  const engines = screen.getAllByRole('img')
+  expect(engines).toHaveLength(2)
+  expect(engines[0]).toHaveAccessibleName('Ceph RBD')
+  expect(engines[1]).toHaveAccessibleName('ZFS')
   const rows = screen.getAllByText(/100 - web-01|102 - win/)
   expect(rows.map(r => r.textContent)).toEqual(['100 - web-01', '102 - win'])
 })
@@ -261,7 +263,7 @@ describe('ProtectionTab job details', () => {
 
     await openDrawer('Nightly DR')
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('region', { name: 'Job details' })
     expect(screen.getByRole('heading')).toHaveTextContent('Nightly DR- Ceph RBD Replication')
     // MOAVI: 원본 → 대상 연결선이 흐르는 상태 (원 제품의 0101 흐름 대신)
     expect(within(dialog).getByTestId('sr-job-flow')).toHaveAttribute('data-state', 'syncing')
@@ -273,7 +275,7 @@ describe('ProtectionTab job details', () => {
 
     await openDrawer('100 - web-01')
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('region', { name: 'Job details' })
     expect(screen.getByRole('heading')).toHaveTextContent('100 - web-01- ZFS Replication')
     // MOAVI: 동기화 중이 아닌 작업은 흐름이 느린 '정상' 연결선 — 진행률 대신 마지막 동기화
     expect(within(dialog).getByTestId('sr-job-flow')).not.toHaveAttribute('data-state', 'syncing')
@@ -398,7 +400,7 @@ describe('ProtectionTab job details', () => {
 
     expect(await screen.findByText('200 · guest-1')).toBeInTheDocument()
     expect(screen.queryByText('206 · guest-7')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'Job details' })).getByRole('button', { name: 'Go to next page' }))
     expect(screen.getByText('206 · guest-7')).toBeInTheDocument()
     expect(screen.queryByText('200 · guest-1')).not.toBeInTheDocument()
   })
@@ -533,7 +535,7 @@ describe('ProtectionTab: a job whose connection was deleted (ui#1394)', () => {
   it('shows the retry badge beside the status of a job that can still retry, on the same line', () => {
     renderTab([job({ status: 'error', retry_count: 1, next_retry_at: new Date(Date.now() + 60000).toISOString() })])
 
-    const status = screen.getByText('Error').closest('.MuiChip-root')!.parentElement!
+    const status = within(screen.getByRole('table')).getByText('Error').closest('.MuiChip-root')!.parentElement!
     expect(status).toHaveStyle({ flexDirection: 'row' })
     expect(status.textContent).toMatch(/1\/3/)
   })

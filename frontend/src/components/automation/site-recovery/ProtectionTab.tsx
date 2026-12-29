@@ -1,13 +1,15 @@
 'use client'
 
+import { useRecoveryList } from './RecoveryList'
+import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  Divider, IconButton,
-  InputAdornment, LinearProgress, MenuItem, Select, Stack, TablePagination, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  IconButton,
+  LinearProgress, Stack, TablePagination, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   alpha, useTheme
 } from '@mui/material'
 
@@ -156,7 +158,7 @@ const BandwidthSparkline = ({ data, size = 'small' }: { data: ThroughputPoint[];
                 const p = payload[0].payload as ThroughputPoint
 
                 return (
-                  <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1, px: 1.5, py: 0.75, boxShadow: 2 }}>
+                  <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '3px', px: 1.5, py: 0.75, boxShadow: 2 }}>
                     <Typography variant='caption' sx={{ fontFamily: '"JetBrains Mono", monospace', fontWeight: 600 }}>
                       {formatBytes(p.bps)}/s
                     </Typography>
@@ -180,125 +182,6 @@ const BandwidthSparkline = ({ data, size = 'small' }: { data: ThroughputPoint[];
           />
         </AreaChart>
       </ChartContainer>
-    </Box>
-  )
-}
-
-// MOAVI: 작업 카드 — 왼쪽 상태 색 띠 · 이름 · 원본 → 대상 · 실제 RPO 와 목표 비교 막대 · 마지막/다음 동기화
-//  원본·대상은 카드 위 묶음 제목에 있으므로 카드에는 엔진·VM 수. 동기화 중에는 진행 막대와 전송 속도. 편집·삭제 버튼과 막히는 규칙(페일오버됨·연결 삭제됨)은 원래대로
-const JOB_TONE: Record<string, string> = {
-  synced: '#1D9E75', syncing: '#1668E3', error: '#E24B4A', partial: '#EF9F27', pending: '#EF9F27',
-  no_match: '#BA7517', failed_over: '#EF9F27', paused: '#888780',
-}
-
-const JobCard = ({ job, onClick, onEdit, onDelete, vmNameMap, throughputHistory, t }: { job: ReplicationJob; onClick: () => void; onEdit: () => void; onDelete: () => void; vmNameMap?: Record<number, string>; throughputHistory?: ThroughputPoint[]; t: any }) => {
-  const en = useLocale() === 'en'
-  const progress = job.progress_percent || 0
-  const isSyncing = job.status === 'syncing'
-  const isFailedOver = job.status === 'failed_over'
-  // Its connection was deleted (ui#1394): the job can only be deleted.
-  const isOrphan = !!job.missing_connections?.length
-  const rpoActual = computeRpoActual(job.last_sync)
-  const ratio = rpoActual != null && job.rpo_target > 0 ? rpoActual / job.rpo_target : null
-  const tone = JOB_TONE[job.status] || '#888780'
-  const rpoColor = ratio == null ? undefined : ratio <= 1 ? '#1D9E75' : ratio <= 2 ? '#EF9F27' : '#E24B4A'
-
-  return (
-    <Box
-      onClick={onClick}
-      sx={{
-        position: 'relative', cursor: 'pointer', minWidth: 0, bgcolor: 'background.paper',
-        border: 1, borderColor: 'divider', borderLeft: `3px solid ${tone}`, borderRadius: '0 10px 10px 0',
-        px: 1.75, py: 1.4, transition: 'border-color .15s, background-color .15s',
-        '&:hover': { borderColor: alpha(tone, 0.6), borderLeftColor: tone, bgcolor: 'action.hover' },
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-        <EngineGlyph engine={job.storage_engine} size={16} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          {/* The job's name carries the card; the guests it protects are listed, with their state, in the details dialog. */}
-          {job.name ? (
-            <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.name}</Typography>
-          ) : (
-            <Typography variant='body2' sx={{ fontWeight: 600, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jobLabel(job, vmNameMap)}</Typography>
-          )}
-        </Box>
-        {/* Status + retry indicator side by side, so the retry reads as part of the state.
-            No retry on an orphan: it can never run again. */}
-        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-          <StatusChip status={job.status} t={t} />
-          {!isOrphan && job.status === 'error' && job.next_retry_at && (job.retry_count || 0) < 3 && (
-            <Tooltip title={t('siteRecovery.protection.retryTooltip', { count: job.retry_count, max: 3, at: new Date(job.next_retry_at).toLocaleString() })} arrow>
-              <Chip
-                size='small'
-                icon={<i className='ri-refresh-line' style={{ fontSize: 12 }} />}
-                label={t('siteRecovery.protection.retryBadge', { count: job.retry_count, max: 3, in: formatDuration(Math.max(0, Math.round((new Date(job.next_retry_at).getTime() - Date.now()) / 1000))) })}
-                variant='outlined'
-                sx={{ height: 18, fontSize: '0.6rem', borderColor: 'warning.main', color: 'warning.main' }}
-              />
-            </Tooltip>
-          )}
-        </Box>
-        {/* Edit (does not open the dialog). An orphan has nothing to edit: Delete, its only action, takes the slot. */}
-        {isOrphan ? (
-          <Tooltip title={t('common.delete')} arrow>
-            <IconButton size='small' aria-label={t('common.delete')} onClick={e => { e.stopPropagation(); onDelete() }}
-              sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
-              <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
-            </IconButton>
-          </Tooltip>
-        ) : (
-          <Tooltip title={isFailedOver ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
-            <span>
-              <IconButton size='small' disabled={isFailedOver} aria-label={t('common.edit')} onClick={e => { e.stopPropagation(); onEdit() }}
-                sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'primary.main' } }}>
-                <i className='ri-edit-line' style={{ fontSize: 16 }} />
-              </IconButton>
-            </span>
-          </Tooltip>
-        )}
-      </Box>
-
-      {/* The cluster pair is the group header above the cards: the card names the engine and the guests instead. */}
-      <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {t(`siteRecovery.engine.${job.storage_engine || 'rbd'}`)} · VM {(job.vm_ids || []).length}
-      </Typography>
-
-      {isSyncing ? (
-        <Box sx={{ mt: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant='caption' sx={{ color: 'primary.main', fontWeight: 700 }}>
-              {progress > 0 ? `${Math.round(progress)}%` : '…'}
-              {job.throughput_bps > 0 && <span style={{ fontWeight: 500, marginLeft: 6 }}>{formatBytes(job.throughput_bps)}/s</span>}
-            </Typography>
-            <Box sx={{ ml: 'auto' }}>
-              {throughputHistory && throughputHistory.length >= 2 && <BandwidthSparkline data={throughputHistory} size='small' />}
-            </Box>
-          </Box>
-          <LinearProgress variant='determinate' value={progress} sx={{ height: 5, borderRadius: 3, mt: 0.5 }} />
-        </Box>
-      ) : (
-        <Box sx={{ mt: 1 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Typography variant='caption' sx={{ color: rpoColor || 'text.secondary', fontWeight: 600 }}>
-              {t('siteRecovery.protection.rpoActual')} {formatDuration(rpoActual)}
-            </Typography>
-            <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-              {t('siteRecovery.protection.rpoTarget')} {formatDuration(job.rpo_target)}
-            </Typography>
-          </Box>
-          <Box sx={{ height: 5, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden', mt: 0.4 }}>
-            {ratio != null && <Box sx={{ width: `${Math.min(100, Math.max(3, ratio * 100))}%`, height: '100%', bgcolor: rpoColor }} />}
-          </Box>
-        </Box>
-      )}
-
-      <Box sx={{ mt: 0.75 }}>
-        <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-          {t('siteRecovery.protection.lastSync')} {job.last_sync ? srAgo(job.last_sync, en) : '—'}
-          {job.next_sync && job.status !== 'paused' && !isSyncing ? ` · ${t('siteRecovery.protection.nextSync')} ${srIn(job.next_sync, en)}` : ''}
-        </Typography>
-      </Box>
     </Box>
   )
 }
@@ -344,9 +227,7 @@ export default function ProtectionTab({
   const en = useLocale() === 'en'
   // The bandwidth history takes the theme colour, like the job cards' sparklines.
   const chartColor = useTheme().palette.primary.main
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(0)
-  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const tr = useNetText()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [confirmDeleteJob, setConfirmDeleteJob] = useState<ReplicationJob | null>(null)
@@ -511,38 +392,14 @@ export default function ProtectionTab({
 
   const connName = (id: string) => connMap[id] || (deletedConnIds.has(id) ? t('siteRecovery.orphan.connectionName') : id)
 
-  const filtered = useMemo(() => {
-    const qq = q.trim().toLowerCase()
-
-    return (jobs || []).filter(j => {
-      const label = jobLabel(j, vmNamesByConn?.[j.source_cluster])
-      const matchQ = !qq || label.toLowerCase().includes(qq) ||
-        (j.name || '').toLowerCase().includes(qq) ||
-        connName(j.source_cluster).toLowerCase().includes(qq) || connName(j.target_cluster).toLowerCase().includes(qq)
-
-      return matchQ && (statusFilter === 'all' || j.status === statusFilter)
-    })
-  }, [jobs, q, statusFilter, connName, vmNamesByConn])
-
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / 25) - 1))
-  const grouped = useMemo(() => {
-    const map = new Map<string, ReplicationJob[]>()
-
-    for (const job of filtered.slice(currentPage * 25, currentPage * 25 + 25)) {
-      const key = `${job.source_cluster}::${job.target_cluster}`
-
-      if (!map.has(key)) map.set(key, [])
-      map.get(key)!.push(job)
-    }
-
-    return map
-  }, [filtered, currentPage])
-
   const selected = useMemo(() => (jobs || []).find(j => j.id === selectedJobId), [jobs, selectedJobId])
   const selectedOrphan = !!selected?.missing_connections?.length
 
   const openJob = (id: string) => {
     onSelectJob(id)
+    if (id === selectedJobId && drawerOpen) return
+    setVmStatuses(null)
+    setThSamples(null)
     setDrawerOpen(true)
     setVmPage(0)
     setReseedQueued(false)
@@ -627,11 +484,127 @@ export default function ProtectionTab({
     return `${t('siteRecovery.rpoTargetLabel')}: ${formatRPO(j.rpo_target)}`
   }
 
+
+  const groups = [
+    ['synced',t('siteRecovery.status.synced'),'check-line','success.main'],
+    ['syncing',t('siteRecovery.status.syncing'),'refresh-line','primary.main'],
+    ['partial',t('siteRecovery.status.partial'),'alert-line','warning.main'],
+    ['error',t('siteRecovery.status.error'),'error-warning-line','error.main'],
+    ['paused',t('siteRecovery.status.paused'),'pause-line','info.main'],
+    ['pending',t('siteRecovery.status.pending')], ['no_match',t('siteRecovery.status.noMatch')], ['failed_over',t('siteRecovery.jobs.failedOver')]
+  ]
+  const nameOf = (j: ReplicationJob) => j.name || jobLabel(j, vmNamesByConn?.[j.source_cluster])
+  const route = (j: ReplicationJob) => `${connName(j.source_cluster)} → ${connName(j.target_cluster)}`
+  const rows = jobsByEngine(jobs || []).flatMap(([,group]) => group)
+  const list = useRecoveryList(rows, {
+    title: tr('작업 목록','Replication jobs'), icon: 'refresh-line', id: j => j.id,
+    onSelect: j => openJob(j.id), selected: selectedJobId,
+    filters: groups.map(([key,label]) => [key,label,j => j.status === key]),
+    search: j => [nameOf(j),route(j),jobLabel(j,vmNamesByConn?.[j.source_cluster]),j.target_node,...(j.vm_names || []),
+      ...(j.vm_ids || []).flatMap(id => [id,vmNamesByConn?.[j.source_cluster]?.[id]])].join(' '),
+    metrics: [
+      { label: tr('복제 작업','Jobs'), value: rows.length, filter: '', icon: 'shield-line', hint: 'VM ' + rows.reduce((n,j) => n+(j.vm_ids?.length || 0),0) },
+      ...groups.slice(0,5).map(([key,label,icon,color]) => {
+        const matching = rows.filter(j => j.status === key)
+        return { filter: key, label, icon, color, total: rows.length, value: matching.length,
+          hint: key === 'syncing' ? formatBytes(matching.reduce((sum,j) => sum+(j.throughput_bps || 0),0)) + '/s'
+            : key === 'paused' ? tr('일치 VM 없음 ','No matches ') + rows.filter(j => j.status === 'no_match').length
+            : key === 'partial' ? tr('VM별 결과 확인','Review VM results') : rows.length ? Math.round(matching.length*100/rows.length)+'%' : '—' }
+      })
+    ],
+    columns: [
+      { label: tr('작업 이름','Job name'), value: nameOf, view: j => <Box sx={netRow}><EngineGlyph engine={j.storage_engine} /><b>{nameOf(j)}</b></Box> },
+      { label: 'VM', value: j => j.vm_ids?.length ?? 0 },
+      { label: tr('원본 → 대상','Source → target'), value: route },
+      { label: tr('상태','Status'), value: j => j.status, view: job => {
+        const isOrphan = !!job.missing_connections?.length
+        const progress = job.progress_percent || 0
+        const throughputHistory = throughputHistoryRef.current.get(job.id)
+        return <>
+        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+          <StatusChip status={job.status} t={t} />
+          {!isOrphan && job.status === 'error' && job.next_retry_at && (job.retry_count || 0) < 3 && (
+            <Tooltip title={t('siteRecovery.protection.retryTooltip', { count: job.retry_count, max: 3, at: new Date(job.next_retry_at).toLocaleString() })} arrow>
+              <Chip
+                size='small'
+                icon={<i className='ri-refresh-line' style={{ fontSize: 12 }} />}
+                label={t('siteRecovery.protection.retryBadge', { count: job.retry_count, max: 3, in: formatDuration(Math.max(0, Math.round((new Date(job.next_retry_at).getTime() - Date.now()) / 1000))) })}
+                variant='outlined'
+                sx={{ height: 18, fontSize: '0.6rem', borderColor: 'warning.main', color: 'warning.main' }}
+              />
+            </Tooltip>
+          )}
+        </Box>
+        {job.status === 'syncing' && (
+        <Box sx={{ mt: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant='caption' sx={{ color: 'primary.main', fontWeight: 700 }}>
+              {progress > 0 ? `${Math.round(progress)}%` : '…'}
+              {job.throughput_bps > 0 && <span style={{ fontWeight: 500, marginLeft: 6 }}>{formatBytes(job.throughput_bps)}/s</span>}
+            </Typography>
+            <Box sx={{ ml: 'auto' }}>
+              {throughputHistory && throughputHistory.length >= 2 && <BandwidthSparkline data={throughputHistory} size='small' />}
+            </Box>
+          </Box>
+          <LinearProgress variant='determinate' value={progress} sx={{ height: 5, borderRadius: '3px', mt: 0.5 }} />
+        </Box>
+        )}</>
+      }},
+      { label: tr('목표','Target RPO'), value: j => j.rpo_target, view: j => formatDuration(j.rpo_target) },
+      { label: tr('실제','Actual RPO'), value: j => computeRpoActual(j.last_sync) ?? -1, view: j => {
+        const actual = computeRpoActual(j.last_sync)
+        const ratio = actual != null && j.rpo_target > 0 ? actual / j.rpo_target : null
+        return <Box sx={{ color: ratio == null ? 'text.secondary' : ratio > 1 ? 'error.main' : 'success.main', fontWeight: 700 }}>
+          {formatDuration(actual)}
+          {ratio != null && <LinearProgress color='inherit' variant='determinate' value={Math.min(100,ratio*100)} />}
+        </Box>
+      }},
+      { label: tr('최근 동기화','Last sync'), value: j => j.last_sync || '', view: j => j.last_sync ? <span title={new Date(j.last_sync).toLocaleString()}>{srAgo(j.last_sync,en)}</span> : '—' },
+      { label: tr('다음 동기화','Next sync'), value: j => j.next_sync || '', view: j => j.next_sync && !['paused','syncing','no_match'].includes(j.status) ? <span title={new Date(j.next_sync).toLocaleString()}>{srIn(j.next_sync,en)}</span> : '—' },
+      { label: tr('동작','Actions'), view: job => {
+        const isOrphan = !!job.missing_connections?.length
+        const isFailedOver = job.status === 'failed_over'
+        const onDelete = () => setConfirmDeleteJob(job)
+        const onEdit = () => onEditJob(job.id)
+        return <Box sx={netRow}>
+          <Button size='small' onClick={() => openJob(job.id)}>{tr('상세','Details')}</Button>
+          {!(drawerOpen && selectedJobId === job.id) && <>
+        {isOrphan ? (
+          <Tooltip title={t('common.delete')} arrow>
+            <IconButton size='small' aria-label={t('common.delete')} onClick={e => { e.stopPropagation(); onDelete() }}
+              sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+              <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+        ) : (
+          <Tooltip title={isFailedOver ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
+            <span>
+              <IconButton size='small' disabled={isFailedOver} aria-label={t('common.edit')} onClick={e => { e.stopPropagation(); onEdit() }}
+                sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'primary.main' } }}>
+                <i className='ri-edit-line' style={{ fontSize: 16 }} />
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
+          </>}
+          {!isOrphan && ['error','partial'].includes(job.status) && <Button size='small' onClick={() => onSyncJob(job.id)}>{tr('재시도','Retry')}</Button>}
+          {!isOrphan && job.status === 'paused' && !drawerOpen && <Button size='small' onClick={() => onResumeJob(job.id)}>{t('siteRecovery.protection.resume')}</Button>}
+        </Box>
+      }}
+    ]
+  })
+  const activeId = list.active?.id
+  useEffect(() => {
+    if (drawerOpen && selectedJobId && activeId !== selectedJobId) {
+      setDrawerOpen(false)
+      onSelectJob(null)
+    }
+  }, [drawerOpen, activeId, selectedJobId, onSelectJob])
   if (loading) {
     return (
       <Stack spacing={2}>
         {[1, 2, 3, 4].map(i => (
-          <Card key={i} variant='outlined' sx={{ borderRadius: 2, height: 120 }}>
+          <Card key={i} variant='outlined' sx={{ borderRadius: '3px', height: 120 }}>
             <CardContent><LinearProgress /></CardContent>
           </Card>
         ))}
@@ -641,125 +614,17 @@ export default function ProtectionTab({
 
   return (
     <Box>
-      {/* Filter Bar */}
-      <Card variant='outlined' sx={{ borderRadius: 3, mb: 2 }}>
-        <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-            <TextField
-              value={q}
-              onChange={e => { setQ(e.target.value); setPage(0) }}
-              placeholder={t('siteRecovery.protection.searchPlaceholder')}
-              size='small'
-              sx={{ flex: 1, minWidth: 200 }}
-              InputProps={{ startAdornment: <InputAdornment position='start'><i className='ri-search-line' style={{ opacity: 0.5 }} /></InputAdornment> }}
-            />
-            <Select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(0) }} size='small' sx={{ minWidth: 140 }}>
-              <MenuItem value='all'>{t('siteRecovery.status.all')}</MenuItem>
-              <MenuItem value='synced'>{t('siteRecovery.status.synced')}</MenuItem>
-              <MenuItem value='syncing'>{t('siteRecovery.status.syncing')}</MenuItem>
-              <MenuItem value='paused'>{t('siteRecovery.status.paused')}</MenuItem>
-              <MenuItem value='error'>{t('siteRecovery.status.error')}</MenuItem>
-              <MenuItem value='no_match'>{t('siteRecovery.status.noMatch')}</MenuItem>
-              <MenuItem value='partial'>{t('siteRecovery.status.partial')}</MenuItem>
-            </Select>
-            {(q || statusFilter !== 'all') && (
-              <Button size='small' onClick={() => { setQ(''); setStatusFilter('all') }} startIcon={<i className='ri-close-line' />}>
-                {t('common.reset')}
-              </Button>
-            )}
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Jobs List */}
-      {filtered.length === 0 ? (
+      {list.summary}
+      {!rows.length ? (
         <EmptyState
           icon=''
           title={(jobs || []).length === 0 ? t('siteRecovery.protection.noJobs') : t('siteRecovery.protection.noJobFound')}
           description={(jobs || []).length === 0 ? t('siteRecovery.protection.noJobsDesc') : t('siteRecovery.protection.noJobFoundDesc')}
           size='large'
         />
-      ) : (
-        // MOAVI: 쌍마다 작업이 적으면(2개 이하) 쌍 묶음을 옆으로 나란히 — 한 줄에 카드 하나만 있고 오른쪽이 비지 않게
-        <Box sx={{ display: 'grid', columnGap: 2.5, rowGap: 2.5, gridTemplateColumns: { xs: '1fr', lg: Array.from(grouped.values()).every(g => g.length <= 2) ? 'repeat(auto-fill, minmax(460px, 1fr))' : '1fr' } }}>
-          {Array.from(grouped.entries()).map(([key, groupJobs]) => {
-            const [sourceId, targetId] = key.split('::')
-
-            return (
-              <Box key={key} sx={{ minWidth: 0 }}>
-                {/* Group header */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                  <i className='ri-server-line' style={{ opacity: 0.5 }} />
-                  <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
-                    {connName(sourceId)} → {connName(targetId)}
-                  </Typography>
-                  <Chip size='small' label={`${groupJobs.length} job${groupJobs.length > 1 ? 's' : ''}`} variant='outlined' sx={{ height: 20, fontSize: '0.65rem' }} />
-                </Box>
-                {/* Group jobs, one section per storage engine when the pair mixes them */}
-                {(() => {
-                  const sections = jobsByEngine(groupJobs)
-                  return sections.map(([engine, list]) => (
-                    <Box key={engine} sx={{ mb: sections.length > 1 ? 1.5 : 0 }}>
-                      {sections.length > 1 && (
-                        <Divider textAlign='center' role='separator' aria-label={t(`siteRecovery.engine.${engine}`)} sx={{ mb: 1 }}>
-                          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                            <EngineGlyph engine={engine} size={14} />
-                            <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                              {t(`siteRecovery.engine.${engine}`)}
-                            </Typography>
-                            <Chip size='small' label={list.length} variant='outlined' sx={{ height: 18, fontSize: '0.6rem' }} />
-                          </Box>
-                        </Divider>
-                      )}
-                      {/* MOAVI: 카드 격자 */}
-                      <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fit, minmax(320px, 1fr))' } }}>
-                        {list.map(j => (
-                          <JobCard key={j.id} job={j} onClick={() => openJob(j.id)} onEdit={() => onEditJob(j.id)} onDelete={() => setConfirmDeleteJob(j)} vmNameMap={vmNamesByConn?.[j.source_cluster]} throughputHistory={throughputHistoryRef.current.get(j.id)} t={t} />
-                        ))}
-                      </Box>
-                    </Box>
-                  ))
-                })()}
-              </Box>
-            )
-          })}
-        </Box>
-      )}
-
-      {filtered.length > 25 && <TablePagination component='div' count={filtered.length} page={currentPage} rowsPerPage={25} rowsPerPageOptions={[25]} onPageChange={(_, value) => setPage(value)} />}
-
-      {/* Job details. A centred dialog rather than the 450 px side drawer this
-          replaces: the per-VM list, the bandwidth chart and the log lines each
-          want width, and stacking them in a narrow column turned the panel into
-          one long scroll. Below sm the Paper takes the whole screen, where a
-          centred box would only lose its margins. */}
-      <Dialog
-        open={drawerOpen}
-        onClose={closeDrawer}
-        fullWidth
-        maxWidth='lg'
-        PaperProps={{
-          sx: {
-            m: { xs: 0, sm: 4 },
-            // MOAVI: VMware → Proxmox DR 작업 창과 같은 너비 (내용에 맞춰 줄어들지 않게)
-            width: { xs: '100%', sm: 'calc(100% - 64px)' },
-            maxWidth: { xs: '100%', sm: 1200 },
-            height: { xs: '100%', sm: 'auto' },
-            maxHeight: { sm: '90vh' },
-            borderRadius: { xs: 0, sm: 1 }
-          }
-        }}
-      >
-        {!selected ? (
-          <Box sx={{ p: 2.5 }}>
-            <Alert severity='info'>{t('siteRecovery.protection.selectJob')}</Alert>
-          </Box>
-        ) : (
-          <>
-            {/* The shared dialog header, as everywhere else in the app. The job
-                name alone: the guests it carries are listed with their state
-                further down, and repeating them here said the same thing three
-                times over. */}
+      ) : list.table}
+      {drawerOpen && selected && selected.id === activeId && (
+        <Box component='section' aria-label={tr('작업 상세','Job details')} sx={{ mt: 1.5 }}>
             <AppDialogTitle
               icon={<EngineGlyph engine={selected.storage_engine} size={24} />}
               onClose={closeDrawer}
@@ -833,7 +698,7 @@ export default function ProtectionTab({
                   ? `${Math.round(selected.progress_percent || 0)}%${selected.throughput_bps > 0 ? ` · ${formatBytes(selected.throughput_bps)}/s` : ''}`
                   : selected.last_sync ? `${t('siteRecovery.protection.lastSync')} ${srAgo(selected.last_sync, en)}` : '—'
                 const end = (label: string, name: ReactNode, accent: string) => (
-                  <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 8px 8px', px: 1.25, py: 1, minWidth: 0, bgcolor: 'background.paper' }}>
+                  <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '3px', px: 1.25, py: 1, minWidth: 0, bgcolor: 'background.paper' }}>
                     <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                       <EngineGlyph engine={selected.storage_engine} />
@@ -842,7 +707,7 @@ export default function ProtectionTab({
                   </Box>
                 )
                 return (
-                  <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, mb: 2, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
+                  <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, mb: 2, p: 1.5, borderRadius: '3px', border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
                     gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, max-content) minmax(80px, 1fr) minmax(0, max-content)' } }}>
                     {end(t('siteRecovery.protection.source'), connName(selected.source_cluster), '#1668E3')}
                     <Box data-testid='sr-job-flow' data-state={st} sx={{ textAlign: 'center', minWidth: 0 }}>
@@ -854,12 +719,9 @@ export default function ProtectionTab({
                 )
               })()}
 
-              {/* Two columns from md: the figures and the guests on the left,
-                  the chart and the log tail on the right. Stacked, the same
-                  content forced the dialog to scroll on a laptop; side by
-                  side it fits, and each long block is bounded on its own. */}
-              <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 3, alignItems: { xs: 'start', md: 'stretch' } }}>
-                <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', xl: 'minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)' } }}>
+                <NetPanel title={t('siteRecovery.protection.perVmTitle')} icon='computer-line'>
+                <Box sx={{ minWidth: 480, display: 'flex', flexDirection: 'column', p: 1 }}>
                 {/* MOAVI: 수치 띠 — 일정·RPO 목표·실제 RPO(목표 대비 색)·처리량·마지막/다음 동기화(상대 시각, 마우스를 올리면 정확한 시각) */}
                 {(() => {
                   const actual = computeRpoActual(selected.last_sync)
@@ -882,10 +744,6 @@ export default function ProtectionTab({
                 {/* Per-VM breakdown, single-guest jobs included */}
                 {(selected.vm_ids || []).length > 0 && (
                   <>
-                    <Divider sx={{ my: 2 }} />
-                    <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600, mb: 1, display: 'block' }}>
-                      {t('siteRecovery.protection.perVmTitle')}
-                    </Typography>
                     {reseedQueued && <Alert severity='success' sx={{ mb: 1 }}>{t('siteRecovery.protection.reseedQueued')}</Alert>}
                     {vmStatusesLoading && !vmStatuses && <LinearProgress sx={{ mb: 1 }} />}
                     {vmStatuses && vmStatuses.length === 0 ? (
@@ -895,7 +753,7 @@ export default function ProtectionTab({
                     ) : vmStatuses && (
                       <Box ref={vmListRef} data-testid='per-vm-list' sx={{ position: 'relative', flex: 1, minHeight: VM_MIN_ROWS * vmRowHeight + 2 + (vmStatuses.length > VM_MIN_ROWS ? VM_PAGINATION_HEIGHT : 0) }}>
                       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
-                      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '3px' }}>
                         {vmStatuses.slice(vmPageShown * vmRowsPerPage, vmPageShown * vmRowsPerPage + vmRowsPerPage).map((row, index) => {
                           // A suspended guest is not failing, but it is not
                           // being protected right now either, so it reads as a
@@ -1027,21 +885,49 @@ export default function ProtectionTab({
                 )}
 
                 </Box>
-
-                <Box sx={{ minWidth: 0 }}>
-                {/* Bandwidth history (server-sourced) */}
-                <Divider sx={{ my: 2, display: { xs: 'block', md: 'none' } }} />
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                    {t('siteRecovery.protection.bandwidthHistory')}
-                  </Typography>
+                </NetPanel>
+                <NetPanel title={t('siteRecovery.protection.recentLogs')} icon='file-list-line' action={
+              logs && logs.length > 0 && (
+                <Tooltip title={copied ? (en ? 'Copied' : '복사했습니다') : (en ? 'Copy logs' : '기록 복사 (원문)')} arrow>
+                  <IconButton size='small' onClick={copyLogs} sx={{ p: 0.5 }}>
+                    <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14 }} />
+                  </IconButton>
+                </Tooltip>
+               )
+                }>
+            {logs && logs.length > 0 ? (
+              <Box sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: '3px', px: 1.25, py: 0.5 }}>
+                {/* MOAVI: 엔진 기록을 화면 언어 문장으로 (복사는 원문) */}
+                {logs.slice(0, 50).map((log, i) => {
+                  const { text, kind } = srActivityText(log.message, en)
+                  const k = log.level === 'error' ? 'fail' : log.level === 'warning' && kind === 'info' ? 'warn' : kind
+                  const st = LOG_STYLE[k]
+                  return (
+                    <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                      <i className={st.icon} style={{ fontSize: 15, color: st.color, marginTop: 1 }} aria-hidden='true' />
+                      <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: k === 'fail' ? 'error.main' : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
+                      <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(log.created_at).toLocaleString()}>
+                        {new Date(log.created_at).toLocaleTimeString(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                      </Typography>
+                    </Box>
+                  )
+                })}
+              </Box>
+            ) : (
+              <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
+                <MT>No logs available</MT>
+              </Typography>
+            )}
+                </NetPanel>
+                <NetPanel title={t('siteRecovery.protection.bandwidthHistory')} icon='pulse-line' action={
                   <ToggleButtonGroup size='small' exclusive value={thWindow} onChange={(_, v) => v && setThWindow(v)}
                     sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}>
                     {(['1h', '6h', '24h', '7d'] as const).map(w => (
                       <ToggleButton key={w} value={w}>{en ? w : ({ '1h': '1시간', '6h': '6시간', '24h': '24시간', '7d': '7일' } as const)[w]}</ToggleButton>
                     ))}
                   </ToggleButtonGroup>
-                </Box>
+                }>
+                <Box sx={{ p: 1 }}>
                 {thLoading && !thSamples ? (
                   <LinearProgress sx={{ mb: 1 }} />
                 ) : (thSamples && thSamples.length >= 2) ? (
@@ -1065,7 +951,7 @@ export default function ProtectionTab({
                             if (!active || !payload?.[0]) return null
                             const p = payload[0].payload as { ts: number; bps: number }
                             return (
-                              <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1, px: 1.25, py: 0.75, boxShadow: 2 }}>
+                              <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '3px', px: 1.25, py: 0.75, boxShadow: 2 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.25 }}>
                                   <i className='ri-speed-line' style={{ fontSize: 14, opacity: 0.7 }} />
                                   <Typography variant='caption' sx={{ fontWeight: 700, fontSize: '0.7rem' }}>
@@ -1099,52 +985,12 @@ export default function ProtectionTab({
                     {t('siteRecovery.protection.bandwidthHistoryEmpty')}
                   </Typography>
                 )}
-
-
                 </Box>
+                </NetPanel>
               </Box>
-            {/* Logs — MOAVI: 아래 전체 폭 */}
-            <Divider sx={{ my: 2 }} />
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-              <Typography variant='overline' sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                {t('siteRecovery.protection.recentLogs')}
-              </Typography>
-              {logs && logs.length > 0 && (
-                <Tooltip title={copied ? (en ? 'Copied' : '복사했습니다') : (en ? 'Copy logs' : '기록 복사 (원문)')} arrow>
-                  <IconButton size='small' onClick={copyLogs} sx={{ p: 0.5 }}>
-                    <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14 }} />
-                  </IconButton>
-                </Tooltip>
-              )}
             </Box>
-            {logs && logs.length > 0 ? (
-              <Box sx={{ maxHeight: { xs: 200, md: '26vh' }, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1.5, px: 1.25, py: 0.5 }}>
-                {/* MOAVI: 엔진 기록을 화면 언어 문장으로 (복사는 원문) */}
-                {logs.slice(0, 50).map((log, i) => {
-                  const { text, kind } = srActivityText(log.message, en)
-                  const k = log.level === 'error' ? 'fail' : log.level === 'warning' && kind === 'info' ? 'warn' : kind
-                  const st = LOG_STYLE[k]
-                  return (
-                    <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.6, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-                      <i className={st.icon} style={{ fontSize: 15, color: st.color, marginTop: 1 }} aria-hidden='true' />
-                      <Typography variant='caption' sx={{ flex: 1, minWidth: 0, fontSize: '0.75rem', color: k === 'fail' ? 'error.main' : 'text.primary', wordBreak: 'break-word' }}>{text}</Typography>
-                      <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(log.created_at).toLocaleString()}>
-                        {new Date(log.created_at).toLocaleTimeString(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' })}
-                      </Typography>
-                    </Box>
-                  )
-                })}
-              </Box>
-            ) : (
-              <Typography variant='caption' sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
-                <MT>No logs available</MT>
-              </Typography>
-            )}
-
-            </Box>
-          </>
-        )}
-      </Dialog>
+        </Box>
+      )}
 
       <Dialog open={!!reseedGuest} onClose={() => { if (!reseedBusy) setReseedGuest(null) }} maxWidth='sm' fullWidth>
         <DialogTitle>{t('siteRecovery.protection.reseedTitle', { guest: reseedGuest?.name || '' })}</DialogTitle>
