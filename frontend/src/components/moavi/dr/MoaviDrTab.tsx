@@ -1568,50 +1568,115 @@ function PromoteDialog({ test, onClose, onDone, L }: { test: Test | null; onClos
 }
 
 function ReportDialog({ drillId, onClose, L, ko }: { drillId: string | null; onClose: () => void; L: L; ko: boolean }) {
-  const { data, error, isLoading } = useSWR<{ data: DrillRec & { tests: any[] } }>(drillId ? `${API}?drill=${drillId}` : null, fetcher, { refreshInterval: 5000 })
+  const { data, error, isLoading } = useSWR<{ data: DrillRec & { tests: any[] } }>(drillId ? `${API}?drill=${drillId}` : null, fetcher, {
+    refreshInterval: 5000
+  })
   if (!drillId) return null
   const d = data?.data
-  const passed = d?.results.filter(r => r.ok).length ?? 0
+  const maxBoot = Math.max(1, ...(d?.results ?? []).map((r) => r.bootSec ?? 0))
+  const duration = d?.finishedAt ? (Date.parse(d.finishedAt) - Date.parse(d.startedAt)) / 1000 : null
+  const passed = d?.results.filter((r) => r.ok).length ?? 0
   const printIt = () => {
     const el = document.getElementById('moavi-dr-report')
     if (!el) return
     const w = window.open('', '_blank', 'width=900,height=1000')
     if (!w) return
-    w.document.write(`<html><head><title>${L.rTitle(d?.groupName ?? '')}</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;font-size:13px;text-align:left}</style></head><body>${el.innerHTML}</body></html>`)
-    w.document.close(); w.focus(); w.print()
+    w.document.write(
+      `<html><head><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;font-size:13px;text-align:left}</style></head><body>${el.innerHTML}</body></html>`
+    )
+    w.document.title = L.rTitle(d?.groupName ?? '')
+    w.document.close()
+    w.focus()
+    w.print()
   }
   return (
-    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{L.rTitle(d?.groupName ?? '')}</DialogTitle>
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth sx={sheet()}>
+      <RecoveryTitle
+        icon='file-list-line'
+        title={L.rTitle(d?.groupName ?? '')}
+        subtitle={
+          d ? (d.trigger === 'schedule' ? L.scheduled : L.manual) + ' · ' + fmtTime(d.startedAt, ko) + ' – ' + fmtTime(d.finishedAt, ko) : ''
+        }
+        onClose={onClose}
+      />
       <DialogContent sx={{ overflowWrap: 'anywhere' }}>
-        {(error || (!isLoading && !d)) && <Alert severity='error'>{ko ? '훈련 보고서를 불러오지 못했습니다. 잠시 후 다시 확인하세요.' : 'Could not load the drill report. Check again shortly.'}</Alert>}
-        {!d ? (isLoading && <CircularProgress size={22} />) : (
+        {(error || (!isLoading && !d)) && (
+          <Alert severity='error'>
+            {ko ? '훈련 보고서를 불러오지 못했습니다. 잠시 후 다시 확인하세요.' : 'Could not load the drill report. Check again shortly.'}
+          </Alert>
+        )}
+        {!d ? (
+          isLoading && <CircularProgress size={22} />
+        ) : (
           <Box id='moavi-dr-report'>
-            <h3 style={{ margin: '0 0 8px' }}>{L.rTitle(d.groupName)}</h3>
-            <p style={{ margin: '0 0 12px' }}>
-              {L.started}: {fmtTime(d.startedAt, ko)} · {L.finished}: {fmtTime(d.finishedAt, ko)} · {L.trigger}: {d.trigger === 'schedule' ? L.scheduled : L.manual} ·{' '}
-              <b>{d.state === 'running' ? L.running : L.rSummary(passed, d.results.length)}</b>{d.error ? ` · ${d.error}` : ''}
-            </p>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-              <thead><tr>{[L.rVm, L.rTest, L.colResult, L.rBoot, L.rAgent, L.rNote].map(h => <th key={h} style={{ border: '1px solid #999', padding: 6, textAlign: 'left' }}>{h}</th>)}</tr></thead>
-              <tbody>
-                {d.results.map((r: any) => (
-                  <tr key={r.jobId}>
-                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.vmName}</td>
-                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.vmid ?? '—'}</td>
-                    <td style={{ border: '1px solid #999', padding: 6, color: r.ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)' }}>{r.ok ? L.passed : L.failed}</td>
-                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.bootSec != null ? L.sec(r.bootSec) : '—'}</td>
-                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.agent == null ? '—' : r.agent ? L.yes : L.no}</td>
-                    <td style={{ border: '1px solid #999', padding: 6 }}>{r.note ?? ''}</td>
+            <NetMetrics
+              items={[
+                {
+                  label: L.colResult,
+                  value: d.state === 'running' ? L.running : d.state === 'passed' ? L.passed : L.failed,
+                  icon: 'shield-line',
+                  color: d.state === 'passed' ? 'success.main' : d.state === 'running' ? 'primary.main' : 'error.main'
+                },
+                { label: ko ? '부팅 확인' : 'Boot checks', value: L.rSummary(passed, d.results.length), icon: 'computer-line' },
+                { label: ko ? '훈련 시간' : 'Drill duration', value: fmtDur(duration, ko), icon: 'time-line' }
+              ]}
+            />
+            {d.error && <Alert severity='error'>{d.error}</Alert>}
+            <NetPanel title={(ko ? 'VM별 결과' : 'VM results') + ' · ' + d.results.length} icon='computer-line'>
+              <Box
+                component='table'
+                sx={{ borderCollapse: 'collapse', width: '100%', '& th,& td': { borderBottom: netBorder, textAlign: 'left' } }}
+              >
+                <thead>
+                  <tr>
+                    {[L.rVm, L.rTest, L.colResult, L.rBoot, L.rAgent, L.rNote].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.results.map((r: any) => (
+                    <tr key={r.jobId}>
+                      <td>{r.vmName}</td>
+                      <td>{r.vmid ?? '—'}</td>
+                      <td style={{ color: r.ok ? 'var(--mui-palette-success-main)' : 'var(--mui-palette-error-main)' }}>
+                        {r.ok ? L.passed : L.failed}
+                      </td>
+                      <td>{r.bootSec != null ? L.sec(r.bootSec) : '—'}</td>
+                      <td>{r.agent == null ? '—' : r.agent ? L.yes : L.no}</td>
+                      <td>{r.note ?? ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Box>
+            </NetPanel>
+            <NetPanel sx={{ mt: 1.5 }} title={ko ? 'VM별 부팅 시간' : 'Boot time by VM'} icon='time-line'>
+              {d.results.map((r) => (
+                <Box
+                  key={r.jobId}
+                  sx={{ display: 'grid', gridTemplateColumns: 'minmax(85px,25%) 1fr auto', gap: 2, p: 1.5, fontSize: 13, alignItems: 'center' }}
+                >
+                  <b>{r.vmName}</b>
+                  <Box sx={{ height: 8, bgcolor: 'action.hover' }}>
+                    <div
+                      style={{
+                        height: 8,
+                        width: ((r.bootSec ?? 0) * 100) / maxBoot + '%',
+                        backgroundColor: r.ok ? 'var(--mui-palette-success-main,green)' : 'var(--mui-palette-error-main,red)'
+                      }}
+                    />
+                  </Box>
+                  <b>{r.bootSec != null ? L.sec(r.bootSec) : '—'}</b>
+                </Box>
+              ))}
+            </NetPanel>
           </Box>
         )}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-        <Button onClick={printIt} disabled={!d} startIcon={<i className='ri-printer-line' />}>{L.print}</Button>
+        <Button variant='contained' onClick={printIt} disabled={!d} startIcon={<i className='ri-printer-line' />}>
+          {L.print}
+        </Button>
         <Button onClick={onClose}>{L.close}</Button>
       </DialogActions>
     </Dialog>
@@ -2536,7 +2601,7 @@ function PlanBoard({
             </Box>
             <Facts
               items={[
-                [tr('부팅 확인', 'Boot checks'), drill ? L.rSummary(drill.results.filter((r) => r.ok).length, drill.results.length) : '—'],
+                [tr('부팅 확인', 'Boot checks'), drill ? drill.results.filter((r) => r.ok).length + ' / ' + drill.results.length : '—'],
                 [L.colDrillSched, schedule ? describeDrillSchedule(schedule, ko) : L.noSched]
               ]}
             />
