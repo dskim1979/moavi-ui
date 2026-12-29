@@ -843,7 +843,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
           {pages > 1 && <Pagination size='small' count={pages} page={shownPage} onChange={(_, v) => setPage(v)} sx={{ p: 1 }} />}
         </NetPanel>
         <NetPanel title={tr('출발지의 연결별 통신량', 'Connections from source')} icon='bar-chart-line'>
-          <Box sx={{ p: 1.5, display: 'grid', gap: 1, maxHeight: 340, overflow: 'auto' }}>
+          <Box sx={{ p: 1.5, display: 'grid', gap: 1, minWidth: 0 }}>
             <strong>{selected.from.label}</strong>
             {paths.filter(path => path.from.name === selected.from.name).map(path => (
               <Button size='small' key={path.id} onClick={() => handleLinkClick(path.link, path.i)} sx={{ justifyContent: 'space-between', textTransform: 'none', gap: 1 }}>

@@ -1,6 +1,6 @@
 'use client'
 
-import { NetMetrics, NetSearch, NetPanel, netSplit, netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetDialog, NetMetrics, NetSearch, NetPanel, netSplit, netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 import { useMemo, useState } from 'react'
 import { Alert, Button, Box, CircularProgress, Typography } from '@mui/material'
@@ -95,7 +95,9 @@ function FocusBanner({ testId, text, clearText, onClear }: { testId: string; tex
 }
 
 export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
-  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표
+  const nt = useTranslations('networkLayout')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 표. 현황에서 특정 영역·종류로 열면 그 표
   const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view2', 'table')
   const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus
   const { canWrite: inboxWrite } = useMicrosegWrite()
@@ -253,7 +255,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   const hits = rows.reduce((sum, r) => sum + r.hits, 0)
   if (inbox) {
     return (
-      <Box sx={{ px: 3, pb: 3 }}>
+      <Box sx={{ px: moaviView ? 0 : 3, pb: moaviView ? 0 : 3 }}>
         <MoaviViewSwitch value={moaviShown} onChange={setMoaviShown} />
         <MoaviObservationInbox connectionId={connectionId} policy={policy} reloadPolicy={reloadPolicy} canWrite={inboxWrite} />
       </Box>
@@ -261,7 +263,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   }
 
   return (
-    <Box sx={{ px: 3, pb: 3 }}>
+    <Box sx={{ px: moaviView ? 0 : 3, pb: moaviView ? 0 : 3 }}>
       {data && <NetMetrics items={[
         { label: tr('결정할 통신','Pending decisions'), value: rows.filter(r => r.status === 'pending').length, hint: tr('현재 페이지','Current page'), icon: 'inbox-line' },
         { label: tr('차단 종류','Blocked flows'), value: rows.filter(r => r.kind === 'blocked').length, color: 'error.main', total: rows.length, icon: 'forbid-line' },
@@ -270,9 +272,18 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
         { label: tr('통신 횟수','Observed hits'), value: hits, icon: 'pulse-line' },
         { label: tr('처리됨','Resolved flows'), value: rows.filter(r => r.status !== 'pending').length, total: rows.length, color: 'success.main', icon: 'check-line' },
       ]} />}
-      <Box sx={{ ...netCard, p: 1.5, mb: 1.5 }}>
-      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
-      <NetSearch label={tr('현재 쪽 영역, 주소, 서비스 검색','Search this page by zone, address or service')} value={query} onChange={v => { setQuery(v); setSelected(new Set()) }} />
+      <Box sx={{ ...netCard, ...netHead, mb: 1.5 }}>
+        {moaviView && <><i className='ri-shield-cross-line' /><strong style={{ marginRight: 'auto' }}>{nt('blocked')}</strong></>}
+        <NetSearch label={tr('현재 쪽 영역, 주소, 서비스 검색','Search this page by zone, address or service')} value={query} onChange={v => { setQuery(v); setSelected(new Set()) }} />
+        {moaviView ? <>
+          <Button size='small' variant='outlined' startIcon={<i className='ri-filter-line' />} aria-haspopup='dialog' onClick={() => setFiltersOpen(true)}>
+            {nt('filters')} · {Object.values(filters).filter(Boolean).length}
+          </Button>
+          <NetDialog open={filtersOpen} title={nt('filters')} close={() => setFiltersOpen(false)}>
+            <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
+          </NetDialog>
+          <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />
+        </> : <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />}
       </Box>
       {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}
       {service && <FocusBanner testId='observation-service-filter' text={t('serviceBanner', { service: service.label, ports: service.tokens.join(', ') })} clearText={t('serviceBannerClear')} onClear={clearService} />}
@@ -292,8 +303,6 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
         <ObservationLegend onOpenSettings={onOpenSettings} />
         {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}
         <Box sx={{ flex: 1 }} />
-        {/* MOAVI: 그림으로 · 표로 는 따로 줄을 두지 않고 쪽 넘김 옆에 */}
-        {moaviView && <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />}
         {data && <PrevNextPager page={page} hasNext={hasNext} onPage={goToPage} />}
       </Box>
 

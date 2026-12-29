@@ -505,7 +505,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
       {/* 오른쪽에 상위 흐름 또는 선택한 흐름의 상세를 표시 */}
       {/* MOAVI: 오른쪽에 VM·영역 패널이 열려 있으면 흐름 목록은 접어 지도를 넓게 (세 칸이면 지도가 너무 작아짐) */}
       {!compact && (
-      <Box ref={inspector} sx={{ ...netCard, display: hideSide ? 'none' : 'block', overflow: 'auto', maxHeight: 540 }} data-testid='pulse-side'>
+      <Box ref={inspector} sx={{ ...netCard, display: hideSide ? 'none' : 'block', minWidth: 0 }} data-testid='pulse-side'>
         {!selLink && <>
           <Box sx={netHead}>{tr('관찰 횟수 상위 흐름', 'Most observed flows')}</Box>
           {top.map(l => <Button key={l.id} fullWidth color="inherit" onClick={() => pick(l.id)} sx={{ ...netRow, justifyContent: 'space-between', p: 1.5, fontSize: 13, textAlign: 'left', borderBottom: '1px solid var(--mui-palette-divider)' }}>
@@ -534,7 +534,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
             {([['from', selLink.fromVms], ['to', selLink.toVms]] as const).map(([side, keys]) => {
               const addresses = vmAddresses(keys)
               return addresses.length > 0 && (
-                <Box key={side} sx={{ mt: 1, fontSize: 12, maxHeight: 96, overflowY: 'auto' }}>
+                <Box key={side} sx={{ mt: 1, fontSize: 12, overflowWrap: 'anywhere' }}>
                   <b>{L[side]} · {tr('VM 주소', 'VM addresses')}</b>
                   {addresses.map((address, index) => <div key={index}>{address}</div>)}
                 </Box>

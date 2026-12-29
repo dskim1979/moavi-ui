@@ -4,7 +4,7 @@ import { NetSearch, NetSelect, NetPanel, netCard, netSplit, netHead, useNetText 
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Box, Button, Chip, CircularProgress, Drawer, IconButton, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Box, Button, Chip, CircularProgress, Dialog, IconButton, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -288,7 +288,7 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
   const emptyText: Record<HistoryKind, string> = { all: t('table.empty'), revisions: t('revisions.empty'), runs: t('runs.empty') }
 
   return (
-    <Box sx={{ ...netSplit, px: 2, pb: 2, overflow: 'auto', minHeight: 0, flex: 1, alignItems: 'stretch' }}>
+    <Box sx={{ ...netSplit, minHeight: 0, flex: 1, alignItems: 'stretch' }}>
       <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ ...netHead }}>
         <Typography variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>{t('table.title')} · {visible.length}</Typography>
@@ -318,7 +318,7 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
       {!!rows.length && !visible.length && <Typography sx={{ p: 2 }}>{tr('조건에 맞는 이력이 없습니다.', 'No matching records.')}</Typography>}
       {visible.length > 0 && (
         <>
-          <Box ref={scrollRef} data-testid='history-scroll' sx={{ flex: '1 1 0', minHeight: 240, overflow: 'auto' }}>
+          <Box ref={scrollRef} data-testid='history-scroll' sx={{ flex: '1 1 auto', minHeight: 240, overflowX: 'auto' }}>
             <Table size='small' stickyHeader aria-label={t('table.title')} sx={{ '& td, & th': { px: 1 } }}>
               <TableHead>
                 <TableRow>
@@ -374,11 +374,11 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
           </NetPanel>
         ))}
       </Box>
-      <Drawer anchor='right' open={details !== null} onClose={() => setDetails(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 520 }, p: 2.5 } } }}>
+      <Dialog fullWidth maxWidth='md' scroll='body' open={details !== null} onClose={() => setDetails(null)} aria-labelledby='run-detail-title' slotProps={{ paper: { sx: { p: 2.5 } } }}>
         {details && (
           <Box role='region' aria-label={t('table.detailsOf', { kind: KNOWN_RUN_KINDS.has(details.kind) ? t(`runs.kind.${details.kind}`) : details.kind })}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-              <Typography variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>
+              <Typography id='run-detail-title' variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>
                 {t('table.detailsOf', { kind: KNOWN_RUN_KINDS.has(details.kind) ? t(`runs.kind.${details.kind}`) : details.kind })}
               </Typography>
               <IconButton size='small' aria-label={t('table.closeDetails')} onClick={() => setDetails(null)}><i className='ri-close-line' /></IconButton>
@@ -387,7 +387,7 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
             <RunDetail connectionId={rowCluster(details, connectionId)} runId={details.id} />
           </Box>
         )}
-      </Drawer>
+      </Dialog>
 
       <MicrosegConfirmDialog
         open={restoring !== null}

@@ -1,24 +1,24 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Box, ButtonBase, Typography } from '@mui/material'
-import { useLocale } from 'next-intl'
+import { Box, ButtonBase, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
+import { useLocale, useTranslations } from 'next-intl'
 
 export const netBorder = '1px solid var(--mui-palette-divider)'
 export const netRow = { display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', minWidth: 0 }
 export const netCard = {
   border: netBorder,
-  borderRadius: '3px',
+  borderRadius: 'var(--network-radius, 3px)',
   minWidth: 0,
   bgcolor: 'background.paper',
   overflowWrap: 'anywhere'
 }
 export const netHead = {
   ...netRow,
-  minHeight: 42,
+  minHeight: 'var(--network-heading, 42px)',
   px: 1.5,
   py: '4px',
-  bgcolor: 'action.hover',
+  bgcolor: 'var(--network-head-bg, var(--mui-palette-action-hover))',
   borderBottom: netBorder,
   fontWeight: 700,
   fontSize: 13.5
@@ -38,8 +38,25 @@ export const netDialog = {
   '& .MuiAlert-root, & .MuiOutlinedInput-root, & .MuiButton-root': { borderRadius: '3px' }
 }
 export function useNetText() {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   return (ko: string, english: string) => (en ? english : ko)
+}
+
+export function NetDialog({ title, open, close, children }: {
+  title: string; open: boolean; close: () => void; children: ReactNode
+}) {
+  const nt = useTranslations('networkLayout')
+  // 연결 전환 시 이전 연결의 입력 폼을 즉시 제거한다.
+  if (!open) return null
+  return (
+    <Dialog open={open} onClose={close} maxWidth='sm' fullWidth scroll='body' aria-label={title} sx={netDialog}>
+      <DialogTitle>
+        {title}
+        <IconButton size='small' aria-label={nt('close')} onClick={close} sx={{ ml: 'auto' }}><i className='ri-close-line' /></IconButton>
+      </DialogTitle>
+      <DialogContent>{children}</DialogContent>
+    </Dialog>
+  )
 }
 
 export function NetPanel({

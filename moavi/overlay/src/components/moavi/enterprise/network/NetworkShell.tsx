@@ -82,7 +82,12 @@ export default function NetworkShell({ title, status, flowsLicensed, value, onCh
 
   return (
     <NetworkView.Provider value={{ value, status, clock, navigate: onChange }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: '16px' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: '16px',
+        '--network-heading': '50px', '--network-radius': '12px', '--network-head-bg': 'transparent',
+        '& .MuiButton-root': { textTransform: 'none', borderRadius: '7px' },
+        '& .MuiButton-root, & .MuiTab-root': { lineHeight: 1.4 },
+        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+      }}>
         <Box>
           <Box data-testid='network-header' sx={{ ...netRow, gap: '10px' }}>
             <Typography component='h1' sx={{ fontSize: 24, fontWeight: 750 }}>{title}</Typography>
