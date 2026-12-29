@@ -10366,6 +10366,8 @@
       "postureVolumeCaptionSent": "gesendete Bytes pro Gruppe, letzte {range} (sFlow)",
       "postureVolumeCaptionReceived": "empfangene Bytes pro Gruppe, letzte {range} (sFlow)",
       "postureVolumeEmpty": "Kein sFlow-Volumen in den letzten {range}",
+      "postureVolumeEmptyHint": "sFlow measures only the bridges it is turned on for. Turn sFlow on, on the nodes, for the bridges the zone VMs are attached to (SDN VNets included) to see the volume here.",
+      "postureAxisCount": "{value}",
       "postureVolumeLabel": "sFlow-Bytes im Zeitverlauf, nach Gruppe gestapelt",
       "postureTimelineWindowHours": "abgedecktes Fenster: {hours, plural, one {letzte Stunde} other {letzte # Stunden}} (Speicher des Orchestrators)",
       "postureRange1h": "1 Std.",
