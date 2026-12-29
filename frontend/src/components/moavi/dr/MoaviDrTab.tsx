@@ -879,6 +879,12 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   const pts = policy.points ?? null
   const rate = policy.copyRateLimit ?? null
   const steps = W.steps
+  const mapped = (pg:string, test:boolean) => {
+    const row = test ? testMap[pg] : failMap[pg]
+    if(test && !Object.keys(testMap).length) return netLabel(testNet,L)
+    if(!row?.bridge || (test && testMap[pg]?.mode!=='bridge')) return test?L.mNone:W.nDefault
+    return row.bridge+(row.vlan?' · VLAN '+row.vlan:'')
+  }
   const checkStatus = !members.length ? (locale === 'en' ? 'No VMs to check' : '점검할 VM 없음') : pfError ? (locale === 'en' ? 'Check unavailable' : '점검 결과 없음')
     : pfLoading ? (locale === 'en' ? 'Checking…' : '점검 중…') : errors ? W.pfErrors(errors) : warns ? W.pfWarns(warns) : W.pfOk
   return (
@@ -985,6 +991,13 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
             {pfLoading && <LinearProgress />}
             {!pfError && !pfLoading && portgroups.length === 0 && <Alert severity='info'>{W.noPg}</Alert>}
             {portgroups.length > 0 && (
+              <>
+              <NetMetrics items={[
+                {label:W.nSource,value:portgroups.length,icon:'global-line'},
+                {label:W.nFail,value:portgroups.filter(pg=>!!failMap[pg]?.bridge).length,hint:tr('브리지 지정','Assigned bridges'),icon:'route-line'},
+                {label:W.nTest,value:portgroups.filter(pg=>testMap[pg]?.mode==='bridge').length,hint:tr('포트그룹별 브리지 지정','Per-port-group bridges'),icon:'flask-line'}
+              ]}/>
+              <NetPanel title={tr('포트그룹 대응','Port group mapping')} icon='route-line'>
               <Table size='small' data-testid='dr-wz-netmap'>
                 <TableHead><TableRow><TableCell>{W.nSource}</TableCell><TableCell>{W.nFail}</TableCell><TableCell>{W.nTest}</TableCell></TableRow></TableHead>
                 <TableBody>
@@ -996,29 +1009,38 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
                         <TableCell><Typography variant='body2' sx={{ fontWeight: 500 }}>{pg}</Typography></TableCell>
                         <TableCell>
                           <Box sx={{ display: 'flex', gap: 1 }}>
-                            <TextField select size='small' value={f.bridge} onChange={e => setFailMap(x => ({ ...x, [pg]: { ...f, bridge: e.target.value } }))} sx={{ minWidth: 130 }} SelectProps={{ displayEmpty: true }}>
+                            <TextField select size='small' SelectProps={{displayEmpty:true,inputProps:{'aria-label':pg+' '+W.nFail}}} value={f.bridge} onChange={e => setFailMap(x => ({ ...x, [pg]: { ...f, bridge: e.target.value } }))} sx={{ minWidth: 130 }}>
                               <MenuItem value=''><em>{W.nDefault}</em></MenuItem>
                               {bridges.map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
                             </TextField>
-                            <TextField size='small' type='number' placeholder='VLAN' value={f.vlan ?? ''} disabled={!f.bridge} onChange={e => setFailMap(x => ({ ...x, [pg]: { ...f, vlan: e.target.value ? Number(e.target.value) : null } }))} sx={{ width: 90 }} />
+                            <TextField size='small' type='number' label='VLAN' inputProps={{'aria-label':pg+' '+W.nFail+' VLAN'}} value={f.vlan ?? ''} disabled={!f.bridge} onChange={e => setFailMap(x => ({ ...x, [pg]: { ...f, vlan: e.target.value ? Number(e.target.value) : null } }))} sx={{ width: 90 }} />
                           </Box>
                         </TableCell>
                         <TableCell>
                           <Box sx={{ display: 'flex', gap: 1 }}>
-                            <TextField select size='small' value={t.mode === 'down' ? '' : t.bridge} onChange={e => setTestMap(x => ({ ...x, [pg]: e.target.value ? { ...t, mode: 'bridge', bridge: e.target.value } : { ...t, mode: 'down' } }))} sx={{ minWidth: 150 }} SelectProps={{ displayEmpty: true }}>
+                            <TextField select size='small' SelectProps={{displayEmpty:true,inputProps:{'aria-label':pg+' '+W.nTest}}} value={t.mode === 'down' ? '' : t.bridge} onChange={e => setTestMap(x => ({ ...x, [pg]: e.target.value ? { ...t, mode: 'bridge', bridge: e.target.value } : { ...t, mode: 'down' } }))} sx={{ minWidth: 150 }}>
                               <MenuItem value=''>{L.mNone}</MenuItem>
                               {bridges.map(b => <MenuItem key={b} value={b}>{b}</MenuItem>)}
                             </TextField>
-                            <TextField size='small' type='number' placeholder='VLAN' value={t.vlan ?? ''} disabled={t.mode !== 'bridge'} onChange={e => setTestMap(x => ({ ...x, [pg]: { ...t, vlan: e.target.value ? Number(e.target.value) : null } }))} sx={{ width: 90 }} />
+                            <TextField size='small' type='number' label='VLAN' inputProps={{'aria-label':pg+' '+W.nTest+' VLAN'}} value={t.vlan ?? ''} disabled={t.mode !== 'bridge'} onChange={e => setTestMap(x => ({ ...x, [pg]: { ...t, vlan: e.target.value ? Number(e.target.value) : null } }))} sx={{ width: 90 }} />
                           </Box>
                         </TableCell>
                       </TableRow>
                     )
                   })}
                 </TableBody>
-              </Table>
+              </Table></NetPanel>
+              <NetPanel title={tr('연결할 VM','VM connections')} icon='computer-line'>
+               <Table size='small'><TableHead><TableRow>{['VM',W.nSource,W.nFail,W.nTest].map(h=><TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+               <TableBody>{members.map(m=>{
+                 const ports=pfOf(m.jobId)?.networks??[]
+                 return <TableRow key={m.jobId}><TableCell>{nameOf(m.jobId)}</TableCell><TableCell>{ports.join(', ')||'—'}</TableCell>
+                  <TableCell>{ports.map(pg=>mapped(pg,false)).join(', ')||'—'}</TableCell>
+                  <TableCell>{ports.map(pg=>mapped(pg,true)).join(', ')||'—'}</TableCell></TableRow>
+               })}</TableBody></Table>
+              </NetPanel></>
             )}
-            <Typography variant='caption' color='text.secondary'>{W.netHint}</Typography>
+            <Alert severity='info'>{W.netHint}</Alert>
           </>
         )}
         {step === 3 && (
