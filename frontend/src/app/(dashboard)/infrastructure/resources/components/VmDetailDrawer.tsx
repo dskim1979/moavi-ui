@@ -10,14 +10,16 @@ import {
   IconButton,
   Stack,
   Typography,
-  useTheme,
+  ToggleButtonGroup,
+  ToggleButton,
 } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
 import type { VmIdentity } from '../types'
 import type { RrdTimeframe, SeriesPoint } from '../../inventory/types'
 import { fetchRrd, buildSeriesFromRrd } from '../../inventory/helpers'
-import { AreaPctChart, AreaBpsChart2 } from '../../inventory/components/RrdCharts'
+import ResourceAreaChart, { type Series } from './ResourceAreaChart'
+import { SectionCard } from './cockpit/ui'
 import { COLORS } from '../constants'
 
 type Props = {
@@ -34,8 +36,21 @@ const TIMEFRAME_OPTIONS: { label: string; value: RrdTimeframe }[] = [
 ]
 
 export default function VmDetailDrawer({ vm, onClose }: Props) {
-  const theme = useTheme()
   const t = useTranslations()
+  const charts: { title: string; icon: string; percent?: boolean; lines: Series<SeriesPoint>[] }[] = [
+    { title: t('resources.cpuUsage'), icon: 'ri-cpu-line', percent: true,
+      lines: [{ key: 'cpuPct', color: COLORS.cpu, label: 'CPU' }] },
+    { title: t('resources.memoryUsage'), icon: 'ri-ram-2-line', percent: true,
+      lines: [{ key: 'ramPct', color: COLORS.ram, label: 'RAM' }] },
+    { title: t('resources.networkIoDetail'), icon: 'ri-exchange-line', lines: [
+      { key: 'netInBps', color: COLORS.info, label: t('resources.netIn') },
+      { key: 'netOutBps', color: COLORS.network, label: t('resources.netOut') },
+    ] },
+    { title: t('resources.diskIoDetail'), icon: 'ri-hard-drive-2-line', lines: [
+      { key: 'diskReadBps', color: COLORS.info, label: t('resources.diskRead') },
+      { key: 'diskWriteBps', color: COLORS.network, label: t('resources.diskWrite') },
+    ] },
+  ]
   const [tf, setTf] = useState<RrdTimeframe>('hour')
   const [series, setSeries] = useState<SeriesPoint[]>([])
   const [loading, setLoading] = useState(false)
@@ -70,11 +85,12 @@ export default function VmDetailDrawer({ vm, onClose }: Props) {
       open={!!vm}
       onClose={onClose}
       PaperProps={{
-        sx: { width: { xs: '100%', sm: 520 }, p: 0 },
+        sx: { width: 'min(810px, 100%)', top: { sm: 16 }, maxHeight: { sm: 'calc(100dvh - 32px)' }, height: 'auto',
+          borderRadius: { sm: '14px 0 0 14px' }, overflowWrap: 'anywhere' },
       }}
     >
       {vm && (
-        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ minWidth: 0 }}>
           {/* Header */}
           <Stack
             direction="row"
@@ -100,33 +116,21 @@ export default function VmDetailDrawer({ vm, onClose }: Props) {
                 </Stack>
               </Box>
             </Stack>
-            <IconButton onClick={onClose} size="small">
+            <IconButton aria-label={t('common.close')} onClick={onClose} size="small">
               <i className="ri-close-line" style={{ fontSize: 20 }} />
             </IconButton>
           </Stack>
 
-          {/* Timeframe selector */}
-          <Stack direction="row" spacing={0.5} sx={{ px: 2.5, py: 1.5 }}>
+          <ToggleButtonGroup exclusive size="small" value={tf} aria-label={t('availability.periods.label')}
+            onChange={(_, next) => { if (next) setTf(next) }} sx={{ m: '16px', flexWrap: 'wrap' }}>
             {TIMEFRAME_OPTIONS.map(opt => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                size="small"
-                onClick={() => setTf(opt.value)}
-                sx={{
-                  height: 24,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  bgcolor: tf === opt.value ? 'primary.main' : 'action.hover',
-                  color: tf === opt.value ? 'primary.contrastText' : 'text.secondary',
-                  '&:hover': { bgcolor: tf === opt.value ? 'primary.dark' : 'action.selected' },
-                }}
-              />
+              <ToggleButton key={opt.value} value={opt.value} sx={{ px: '10px', py: '4px', textTransform: 'none' }}>
+                {t(`availability.periods.${opt.label}`)}
+              </ToggleButton>
             ))}
-          </Stack>
+          </ToggleButtonGroup>
 
-          {/* Charts */}
-          <Box sx={{ flex: 1, overflow: 'auto', px: 2.5, pb: 3 }}>
+          <Box sx={{ px: '18px', pb: '18px' }}>
             {loading ? (
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 10 }}>
                 <CircularProgress size={28} />
@@ -136,44 +140,21 @@ export default function VmDetailDrawer({ vm, onClose }: Props) {
                 <Typography variant="body2" color="text.secondary">{t('resources.noTrendData')}</Typography>
               </Box>
             ) : (
-              <Stack spacing={2}>
-                <AreaPctChart
-                  title={t('resources.cpuUsage')}
-                  data={series}
-                  dataKey="cpuPct"
-                  color={COLORS.cpu}
-                  height={200}
-                />
-                <AreaPctChart
-                  title={t('resources.memoryUsage')}
-                  data={series}
-                  dataKey="ramPct"
-                  color={COLORS.ram}
-                  height={200}
-                />
-                <AreaBpsChart2
-                  title={t('resources.networkIoDetail')}
-                  data={series}
-                  keyA="netInBps"
-                  keyB="netOutBps"
-                  labelA={t('resources.netIn')}
-                  labelB={t('resources.netOut')}
-                  colorA={COLORS.info}
-                  colorB={COLORS.network}
-                  height={200}
-                />
-                <AreaBpsChart2
-                  title={t('resources.diskIoDetail')}
-                  data={series}
-                  keyA="diskReadBps"
-                  keyB="diskWriteBps"
-                  labelA={t('resources.diskRead')}
-                  labelB={t('resources.diskWrite')}
-                  colorA={COLORS.success}
-                  colorB={COLORS.warning}
-                  height={200}
-                />
-              </Stack>
+              <Box sx={{ display: 'grid', gap: '16px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))' }}>
+                {charts.map(({ title, icon, lines, percent }) => (
+                  <SectionCard key={title} title={title} icon={icon} flush
+                    subtitle={!percent && lines.map(line => (
+                      <Box key={line.key} component="span" sx={{ mr: '8px' }}>
+                        <Box component="span" sx={{ display: 'inline-block', mr: '4px', width: 9, height: 9, bgcolor: line.color, borderRadius: '50%' }} />
+                        {line.label}
+                      </Box>
+                    ))}>
+                    <Box sx={{ height: 180 }}>
+                      <ResourceAreaChart data={series} lines={lines} timeframe={tf} percent={percent} />
+                    </Box>
+                  </SectionCard>
+                ))}
+              </Box>
             )}
           </Box>
         </Box>
