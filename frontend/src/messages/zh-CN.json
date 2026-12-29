@@ -10428,6 +10428,8 @@
       "postureVolumeCaptionSent": "每组发送的字节，最近 {range}（sFlow）",
       "postureVolumeCaptionReceived": "每组接收的字节，最近 {range}（sFlow）",
       "postureVolumeEmpty": "最近 {range} 没有 sFlow 流量",
+      "postureVolumeEmptyHint": "sFlow measures only the bridges it is turned on for. Turn sFlow on, on the nodes, for the bridges the zone VMs are attached to (SDN VNets included) to see the volume here.",
+      "postureAxisCount": "{value}",
       "postureVolumeLabel": "随时间变化的 sFlow 字节，按组堆叠",
       "postureTimelineWindowHours": "覆盖窗口：{hours, plural, other {最近 # 小时}}（编排器内存）",
       "postureRange1h": "1 小时",

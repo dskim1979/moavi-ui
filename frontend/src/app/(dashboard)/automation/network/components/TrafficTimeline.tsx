@@ -1,7 +1,7 @@
 'use client'
 
 import { paletteAlpha } from './paletteAlpha'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { alpha, Box, Chip, FormControl, Link, MenuItem, Select, Skeleton, Tab, Tabs, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -9,7 +9,7 @@ import { SMALL_SELECT_SX } from '@/components/settings/destinations/DestinationD
 import { formatBytes } from '@/utils/format'
 
 import type { BlockPhase } from './dashboardModel'
-import { RANGE_LABEL, TIMELINE_RANGES, areaPaths, bucketXs, nearestBucket, type PostureTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
+import { RANGE_LABEL, TIMELINE_RANGES, areaPaths, bucketXs, nearestBucket, withoutOpenBucket, type PostureTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { objectDotSx } from './microseg/objectColour'
 import { useBoxSize } from './microseg/useBoxSize'
 import { useSliceName } from './TrafficByZone'
@@ -133,8 +133,9 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const format = useFormatter()
   const t = useTranslations('networkPage.dashboard')
   const [hover, setHover] = useState<number | null>(null)
+  const gradient = useId().replace(/:/g, '')
   const { buckets, max } = timeline
-  const left = unit === 'bytes' ? LEFT_BYTES : LEFT
+  const left = unit === 'bytes' ? LEFT_BYTES : LEFT + 8
   const box = { left, width: Math.max(40, width - left - RIGHT), top: TOP, height: height - TOP - BOTTOM }
   const half = below ? box.height / 2 : box.height
   const baseline = TOP + half
@@ -144,7 +145,9 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
     ...(below ? areaPaths(below, { ...box, top: baseline, height: half }, true).map(p => ({ ...p, id: `out:${p.key}`, colour: below.series.find(s => s.key === p.key)?.color })) : []),
   ]
   const value = (n: number) => (unit === 'bytes' ? formatBytes(n, 1) : format.number(n))
-  const scaleText = unit === 'bytes' ? formatBytes(max, 0) : format.number(max, { notation: 'compact' })
+  // MOAVI: the counts carry their unit on the axis ("674회"), as the byte scale does.
+  const countText = (n: number) => t('postureAxisCount', { value: format.number(n, { notation: 'compact' }) })
+  const scaleText = unit === 'bytes' ? formatBytes(max, 0) : countText(max)
   // Up to a day the labels are times; over a longer range they carry the weekday (the tooltip the date).
   const longRange = buckets.length > 1 && buckets[buckets.length - 1].start - buckets[0].start > DAY_MS
   const clock = (at: number) => format.dateTime(new Date(at), longRange ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' })
@@ -181,7 +184,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
           return (
             <g key={`grid-${k}`}>
               <line x1={box.left} x2={box.left + box.width} y1={y} y2={y} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />
-              {!below && <text x={left - 6} y={y + 3} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>{unit === 'bytes' ? formatBytes(v, 0) : format.number(Math.round(v), { notation: 'compact' })}</text>}
+              {!below && <text x={left - 6} y={y + 3} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>{unit === 'bytes' ? formatBytes(v, 0) : countText(Math.round(v))}</text>}
             </g>
           )
         })}
@@ -190,11 +193,22 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         <text x={left - 6} y={TOP + 4} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary} data-testid='timeline-max'>{scaleText}</text>
         <text x={left - 6} y={baseline + (below ? 3 : 0)} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>0</text>
         {below && <text x={left - 6} y={TOP + box.height} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary} data-testid='timeline-max-below'>{scaleText}</text>}
-        {layers.map(p => (
+        {/* MOAVI: each band fades from its line down (as the replication bandwidth chart), a 2 px line on top. */}
+        <defs>
+          {layers.map((p, i) => {
+            const inverted = p.id.startsWith('out:')
+            return (
+              <linearGradient key={p.id} id={`${gradient}-${i}`} x1='0' y1={inverted ? '1' : '0'} x2='0' y2={inverted ? '0' : '1'}>
+                <stop offset='0%' stopColor={p.colour} stopOpacity={theme.palette.mode === 'dark' ? 0.42 : 0.34} />
+                <stop offset='100%' stopColor={p.colour} stopOpacity={0.04} />
+              </linearGradient>
+            )
+          })}
+        </defs>
+        {layers.map((p, i) => (
           <g key={p.id} data-testid={`area-${p.id}`}>
-            {/* As the inventory charts: a light fill under a 2 px line. */}
-            <path d={p.area} fill={p.colour} fillOpacity={0.14} stroke='none' />
-            <path d={p.line} fill='none' stroke={p.colour} strokeWidth={1.75} strokeLinejoin='round' strokeLinecap='round' />
+            <path d={p.area} fill={`url(#${gradient}-${i})`} stroke='none' />
+            <path d={p.line} fill='none' stroke={p.colour} strokeWidth={2} strokeLinejoin='round' strokeLinecap='round' />
           </g>
         ))}
         {tickIndexes(buckets.length, Math.max(4, Math.min(10, Math.floor(box.width / 110)))).map(i => (
@@ -291,8 +305,27 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   if (compact) base = tall ? COMPACT_TALL_HEIGHT : Math.min(COMPACT_TIMELINE_MAX_HEIGHT, Math.max(COMPACT_TIMELINE_HEIGHT, Math.round((size?.width ?? 0) * COMPACT_RATIO)))
   const height = fill ? Math.max(base, size?.height ?? 0) : base
 
+  // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).
+  const now = Date.now()
+  const drawn = withoutOpenBucket(timeline, now)
+  const drawnVolume = volume && withoutOpenBucket(volume, now)
+  let drawnMirror = mirror && withoutOpenBucket(mirror, now)
+  if (drawnMirror && mirror && mirror.max === timeline.max) {
+    // A mirrored chart keeps one scale for both sides.
+    const shared = Math.max(drawn.max, drawnMirror.max)
+    drawnMirror = { ...drawnMirror, max: shared }
+  }
+  const drawnMain = drawnMirror && mirror && mirror.max === timeline.max ? { ...drawn, max: drawnMirror.max } : drawn
+
   let body: React.ReactNode
-  if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={volume} measured={measured} unit='bytes' height={height} /> : <Typography variant='body2' color='text.secondary' data-testid='volume-empty'>{t('postureVolumeEmpty', { range: t(RANGE_LABEL[range]) })}</Typography>
+  if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={drawnVolume ?? volume} measured={measured} unit='bytes' height={height} /> : (
+    // MOAVI: why it is empty, in the chart's room: sFlow measures only the bridges it is turned on for.
+    <Box data-testid='volume-empty' sx={{ minHeight: height, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.75, px: 2, textAlign: 'center' }}>
+      <i className='ri-radar-line' aria-hidden style={{ fontSize: 26, opacity: 0.55 }} />
+      <Typography variant='body2' sx={{ fontWeight: 600 }}>{t('postureVolumeEmpty', { range: t(RANGE_LABEL[range]) })}</Typography>
+      <Typography variant='caption' color='text.secondary' sx={{ maxWidth: 520 }}>{t('postureVolumeEmptyHint')}</Typography>
+    </Box>
+  )
   else if (phase === 'loading') body = <Skeleton data-testid='timeline-loading' variant='rounded' height={height} />
   else if (phase === 'unavailable') body = <Typography variant='body2' color='text.secondary' data-testid='timeline-unavailable'>{t('postureTimelineUnavailable')}</Typography>
   else if (timeline.total === 0 && !mirror?.total) {
@@ -310,7 +343,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
       </Typography>
     )
   }
-  else body = <Areas timeline={timeline} below={mirror} measured={measured} unit='events' height={height} />
+  else body = <Areas timeline={drawnMain} below={drawnMirror} measured={measured} unit='events' height={height} />
 
   let caption: string | null = null
   if (unit === 'bytes') caption = t(volumeSent ? 'postureVolumeCaptionSent' : 'postureVolumeCaptionReceived', { range: t(RANGE_LABEL[range]) })
