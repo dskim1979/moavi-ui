@@ -259,7 +259,7 @@ const WZ = {
       '원본 VMware 포트그룹마다 장애 전환 때 붙을 브리지 · VLAN 과, 테스트 VM · DR 훈련 때 붙을 격리망을 정합니다.',
       '복구 사이트에서 IP 가 다르면 규칙(앞자리 바꾸기)을 정하고 적용하세요. 원본의 고정 IP(VMware Tools)에 규칙을 적용해 VM 마다 채웁니다.',
       '복제 주기 · 복구 시점 목표 · 복구 지점 개수 · 앱 일관성 · 대역폭 · 훈련 예약을 정합니다.',
-      '저장 전에 복제 상태 · CBT · 대상 여유 공간 · 복구 지점 가능 여부 · 네트워크 대응을 확인합니다.',
+      '저장 전에 복제 상태와 변경 추적, 대상 여유 공간, 복구 지점과 네트워크 설정을 확인합니다.',
       '정한 내용을 확인하고 저장하세요. 저장하면 정책은 작업의 모든 VM 에 바로 적용됩니다.',
     ],
     orderHint: '위에서부터 차례로 켜집니다', tNode: '대상 노드', tStorage: '저장소 · 여유', tPoints: '복구 지점 여러 개', yes: '예', no: '아니오', none: '없음', onlyLast: '마지막 복제본만',
@@ -275,7 +275,7 @@ const WZ = {
     quiesce: '앱 일관성', quiesceHint: '복제 스냅샷 때 게스트 파일 시스템 · DB 를 멈춰 일관된 시점을 만듭니다. 실패하면 일반 스냅샷으로 계속합니다.',
     rate: '복사 대역폭 상한', rpoMail: 'RPO 목표를 넘으면 메일',
     cMissing: '복제를 찾을 수 없습니다', cCopy: '복제본 있음', cNoCopy: '첫 복제가 아직 끝나지 않았습니다', cErr: (e: string) => `마지막 복제 오류: ${e}`, cFailed: '이미 장애 전환된 VM 입니다',
-    cCbt: 'CBT 기준점이 없어 다음 복제는 전체 복사가 됩니다', cSpace: (f: string) => `대상 저장소 여유 공간이 적습니다 (${f})`, cSpaceOk: (s: string) => `대상 저장소 ${s}`,
+    cCbt: '변경 추적 기준점이 없어 다음 복제는 전체 복사가 됩니다', cSpace: (f: string) => `대상 저장소 여유 공간이 적습니다 (${f})`, cSpaceOk: (s: string) => `대상 저장소 ${s}`,
     cPoints: '복구 지점을 남길 수 있는 저장소', cNoPoints: '이 저장소는 스냅샷을 못 써서 마지막 복제본만 남습니다 (ZFS · LVM-thin · Ceph RBD 필요)',
     cUnmapped: (s: string) => `복제 시작 때 정한 브리지를 그대로 쓰는 포트그룹: ${s}`,
     pfOk: '모두 통과', pfWarns: (n: number) => `주의 ${n}건`, pfErrors: (n: number) => `오류 ${n}건`, recheck: '다시 점검',
@@ -289,7 +289,7 @@ const WZ = {
       'For each source VMware port group, the bridge and VLAN used at failover, and the isolated network used by test VMs and DR drills.',
       'If IPs differ at the recovery site, set prefix rules and apply them. They are applied to the static IPs the source reports through VMware Tools.',
       'Replication schedule, recovery point objective, recovery points, application consistency, bandwidth and drill schedule.',
-      'Before saving: replica state, CBT, free space on the target, recovery point support and network mapping.',
+      'Check replica state, change tracking, free space, recovery points and network mapping before saving.',
       'Check and save. The policy applies to every VM of the job right away.',
     ],
     orderHint: 'booted top to bottom', tNode: 'Target node', tStorage: 'Storage · free', tPoints: 'Multiple recovery points', yes: 'Yes', no: 'No', none: 'None', onlyLast: 'Latest replica only',
@@ -305,7 +305,7 @@ const WZ = {
     quiesce: 'Application consistency', quiesceHint: 'Quiesces the guest file systems and databases for the replication snapshot. Falls back to a normal snapshot if it fails.',
     rate: 'Copy bandwidth cap', rpoMail: 'Mail when the RPO target is missed',
     cMissing: 'Replica not found', cCopy: 'Replica present', cNoCopy: 'The first copy has not finished', cErr: (e: string) => `Last sync error: ${e}`, cFailed: 'Already failed over',
-    cCbt: 'No CBT baseline: the next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
+    cCbt: 'No change tracking baseline. the next sync copies everything', cSpace: (f: string) => `Low free space on the target storage (${f})`, cSpaceOk: (s: string) => `Target storage ${s}`,
     cPoints: 'Storage can keep recovery points', cNoPoints: 'This storage has no snapshots: only the latest replica is kept (needs ZFS, LVM-thin or Ceph RBD)',
     cUnmapped: (s: string) => `Port groups on the bridge chosen at replication start: ${s}`,
     pfOk: 'All passed', pfWarns: (n: number) => `${n} warnings`, pfErrors: (n: number) => `${n} errors`, recheck: 'Check again',
@@ -858,21 +858,26 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
   }))
   const checks = members.map(m => {
     const p = pfOf(m.jobId)
-    const items: Array<{ sev: 'ok' | 'info' | 'warn' | 'error'; text: string }> = []
-    if (!p || !p.found) { items.push({ sev: 'error', text: W.cMissing }); return { m, p, items } }
-    items.push(p.hasCopy ? { sev: 'ok', text: W.cCopy } : { sev: 'warn', text: W.cNoCopy })
-    if (p.lastError) items.push({ sev: 'error', text: W.cErr(p.lastError) })
-    if (p.failedOver) items.push({ sev: 'warn', text: W.cFailed })
-    if (p.cbt === false) items.push({ sev: 'warn', text: W.cCbt })
+    const items: Array<{ category:string; sev: 'ok' | 'info' | 'warn' | 'error'; text: string }> = []
+    if (!p || !p.found) { items.push({ sev: 'error', category:'copy', text: W.cMissing }); return { m, p, items } }
+    items.push(p.hasCopy ? { sev: 'ok', category:'copy', text: W.cCopy } : { sev: 'warn', category:'copy', text: W.cNoCopy })
+    if (p.lastError) items.push({ sev: 'error', category:'error', text: W.cErr(p.lastError) })
+    if (p.failedOver) items.push({ sev: 'warn', category:'over', text: W.cFailed })
+    if(p.cbt===true) items.push({category:'tracking',sev:'ok',text:tr('기준점 있음','Baseline available')})
+    if (p.cbt === false) items.push({ sev: 'warn', category:'tracking', text: W.cCbt })
     const free = Math.min(...(p.storages ?? []).map(x => x.availBytes ?? Infinity))
-    if (free === 0 || (Number.isFinite(free) && p.diskBytes && free < p.diskBytes * 0.2)) items.push({ sev: 'warn', text: W.cSpace(gib(free)) })
-    else if (p.storages?.length) items.push({ sev: 'ok', text: W.cSpaceOk(p.storages.map(x => `${x.id}(${x.type})`).join(', ')) })
-    if (policy.points?.keep && policy.points.keep > 1) items.push(p.pointsSupported ? { sev: 'ok', text: W.cPoints } : { sev: 'warn', text: W.cNoPoints })
+    if (free === 0 || (Number.isFinite(free) && p.diskBytes && free < p.diskBytes * 0.2)) items.push({ sev: 'warn', category:'storage', text: W.cSpace(gib(free)) })
+    else if (p.storages?.length) items.push({ sev: 'ok', category:'storage', text: W.cSpaceOk(p.storages.map(x => `${x.id} · ${x.availBytes==null?'—':gib(x.availBytes)}`).join(', ')) })
+    if (policy.points?.keep && policy.points.keep > 1) items.push(p.pointsSupported ? { sev: 'ok', category:'points', text: W.cPoints } : { sev: 'warn', category:'points', text: W.cNoPoints })
     const unmapped = (p.networks ?? []).filter(n => !failMap[n]?.bridge)
     // 정하지 않은 포트그룹은 복제 시작 때 브리지 그대로 — 주의가 아니라 알림
-    if (unmapped.length) items.push({ sev: 'info', text: W.cUnmapped(unmapped.join(', ')) })
+    if (unmapped.length) items.push({ sev: 'info', category:'network', text: W.cUnmapped(unmapped.join(', ')) })
+    else if(p.networks?.length) items.push({category:'network',sev:'ok',text:tr('대응 완료','Mapped')})
     return { m, p, items }
   })
+  const categories = {copy:tr('복제본','Replica'),error:tr('오류','Error'),over:tr('운영 위치','Active site'),tracking:tr('변경 추적','Change tracking'),storage:W.tStorage,points:W.tPoints,network:W.steps[2]}
+  const targetStorage=[...new Set(members.flatMap(m=>pfOf(m.jobId)?.storages?.map(x=>x.id)??[replicas.find(r=>r.id===m.jobId)?.targetStorage]).filter(Boolean))].join(', ')
+
   const errors = checks.reduce((n, c) => n + c.items.filter(i => i.sev === 'error').length, 0)
   const warns = checks.reduce((n, c) => n + c.items.filter(i => i.sev === 'warn').length, 0)
   const canNext = step === 0 ? !!name.trim() && members.length > 0 : true
@@ -1169,26 +1174,28 @@ function GroupDialog({ open, group, groups = [], preset, startStep, replicas, ta
           </Box></NetPanel>
           </>
         )}
-        {step === 5 && (
-          <>
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <Chip size='small' color={!members.length ? 'default' : pfError ? 'error' : pfLoading ? 'default' : errors ? 'error' : warns ? 'warning' : 'success'} label={checkStatus} />
-              <Box sx={{ flex: 1 }} />
-              <Button size='small' startIcon={<i className='ri-refresh-line' />} onClick={() => void pfReload()}>{W.recheck}</Button>
-            </Box>
-            {pfError ? null : pfLoading ? <LinearProgress /> : checks.map(({ m, items }) => (
-              <Box key={m.jobId} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1 }} data-testid='dr-wz-check'>
-                <Typography variant='body2' sx={{ fontWeight: 500, mb: 0.5 }}>{nameOf(m.jobId)}</Typography>
-                {items.map((it, k) => (
-                  <Box key={k} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                    <Box component='i' className={it.sev === 'ok' ? 'ri-checkbox-circle-line' : it.sev === 'info' ? 'ri-information-line' : it.sev === 'warn' ? 'ri-error-warning-line' : 'ri-close-circle-line'} sx={{ color: `${it.sev === 'ok' ? 'success' : it.sev === 'info' ? 'info' : it.sev === 'warn' ? 'warning' : 'error'}.main`, mt: '2px' }} />
-                    <Typography variant='body2'>{it.text}</Typography>
-                  </Box>
-                ))}
-              </Box>
-            ))}
-          </>
-        )}
+        {step === 5 && <>
+          <Alert severity={!members.length||pfLoading?'info':pfError||errors?'error':warns?'warning':'success'}>{steps[5]} · {checkStatus}</Alert>
+          <NetPanel title={tr('VM별 점검 결과','Checks by VM')} icon='list-check' action={
+            <Button size='small' onClick={()=>void pfReload()} startIcon={<i className='ri-refresh-line'/>}>{W.recheck}</Button>}>
+           {pfError?null:pfLoading?<LinearProgress/>:<Table size='small'>
+            <TableHead><TableRow><TableCell>{tr('점검 항목','Check')}</TableCell>
+             {checks.map(({m})=><TableCell key={m.jobId} data-testid='dr-wz-check'>{nameOf(m.jobId)}</TableCell>)}<TableCell>{L.colResult}</TableCell>
+            </TableRow></TableHead>
+            <TableBody>{Object.entries(categories).map(([key,label])=>{
+              const items=checks.map(c=>c.items.find(x=>x.category===key))
+              if(!items.some(Boolean))return null
+              const error=items.some(it=>it?.sev==='error'),warn=items.some(it=>it?.sev==='warn')
+              const info=items.some(it=>!it||it.sev==='info')
+              return <TableRow key={key}><TableCell>{label}</TableCell>{items.map((it,i)=>
+               <TableCell key={checks[i].m.jobId} sx={{minWidth:150,color:it?.sev==='error'?'error.main':'text.primary'}}>{it?.text??'—'}</TableCell>)}
+               <TableCell><Chip size='small' variant='outlined' color={error?'error':warn?'warning':info?'info':'success'}
+                 label={error?tr('오류','Error'):warn?tr('주의','Warning'):info?tr('참고','Info'):L.passed}/></TableCell></TableRow>
+            })}</TableBody>
+           </Table>}
+          </NetPanel>
+          <NetMetrics items={[{label:tr('복제 대상','VMs'),value:members.length,icon:'computer-line'},{label:W.tNode,value:targetNodes||'—',icon:'server-line'},{label:tr('대상 저장소','Storage'),value:targetStorage||'—',icon:'database-line'}]}/>
+        </>}
         {step === 6 && (
           <Table size='small' data-testid='dr-wz-summary'>
             <TableBody>
