@@ -1,5 +1,7 @@
 'use client'
 
+import { NetPanel, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { useMemo, useState } from 'react'
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Select, Stack,
@@ -89,7 +91,7 @@ function FlowSide({ side, kind, zoneId, cidr, zones, error, disabled, cidrBlocke
   const cidrLabel = t(side === 'src' ? 'srcCidr' : 'dstCidr')
 
   return (
-    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', minWidth: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start', minWidth: 0 }}>
       <ToggleButtonGroup
         exclusive
         size='small'
@@ -150,6 +152,7 @@ function useZoneMembers(clusterIds: readonly string[] | undefined): IPFilterGues
 export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, onClose, connectionId, flows }: Props) {
   const t = useTranslations()
   const td = useTranslations('microsegPilot.policy.flowDialog')
+  const tr = useNetText()
   const editing = flow !== null
   const [srcKind, setSrcKind] = useState<Kind>(flow?.src_cidr ? 'cidr' : 'zone')
   const [dstKind, setDstKind] = useState<Kind>(flow?.dst_cidr ? 'cidr' : 'zone')
@@ -182,29 +185,32 @@ export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, o
   }
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth aria-labelledby='microseg-flow-title'>
+    <Dialog sx={netDialog} open onClose={busy ? undefined : onClose} maxWidth='lg' fullWidth aria-labelledby='microseg-flow-title'>
       <DialogTitle id='microseg-flow-title' sx={ONE_LINE_SX}>{editing ? td('editTitle') : td('createTitle')}</DialogTitle>
       {/* MUI zeroes the top padding of a content right under its title: the label of the first field would be cut. */}
       <DialogContent sx={{ '&&': { pt: 2.5 } }}>
-        <Stack spacing={2}>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: '1fr 1fr' }, mb: 1.5 }}>
+          <NetPanel title={tr('출발', 'Source')} icon="arrow-right-up-line">
+          <Box sx={{ p: 2 }}>
           <FlowSide
             side='src' kind={srcKind} zoneId={src.zone} cidr={src.cidr} zones={zones} error={shown('src')} disabled={busy}
             cidrBlocked={dstKind === 'cidr'} hint={hintOf(srcKind, src.cidr)}
             onKind={setSrcKind} onZone={zone => setSrc(prev => ({ ...prev, zone }))} onCidr={cidr => setSrc(prev => ({ ...prev, cidr }))}
           />
+          </Box></NetPanel>
+          <NetPanel title={tr('도착', 'Destination')} icon="arrow-right-down-line">
+          <Box sx={{ p: 2 }}>
           <FlowSide
             side='dst' kind={dstKind} zoneId={dst.zone} cidr={dst.cidr} zones={zones} error={shown('dst')} disabled={busy}
             cidrBlocked={srcKind === 'cidr'} hint={hintOf(dstKind, dst.cidr)}
             onKind={setDstKind} onZone={zone => setDst(prev => ({ ...prev, zone }))} onCidr={cidr => setDst(prev => ({ ...prev, cidr }))}
           />
-          {/* MOAVI: 실제로 오간 통신(누르면 아래 칸을 채움) · 이미 있는 흐름 · 적용하면 풀리는 것 */}
-          {connectionId && flows && (
-            <MoaviFlowAssist
-              connectionId={connectionId} flows={flows} zones={zones} values={values} editingId={flow?.id}
-              onPick={(p, port) => { setProto(p); setDport(port) }}
-            />
-          )}
-          <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
+          </Box></NetPanel>
+        </Box>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', md: connectionId && flows ? '1fr 1fr' : '1fr' } }}>
+          <NetPanel title={tr('서비스', 'Service')} icon="plug-line">
+          <Stack spacing={2} sx={{ p: 2 }}>
+          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start' }}>
             <FormControl size='small' sx={{ ...SMALL_SELECT_SX, width: 140, flexShrink: 0 }} disabled={busy}>
               <InputLabel id='flow-proto-label'>{td('proto')}</InputLabel>
               <Select
@@ -230,9 +236,22 @@ export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, o
           </Box>
           <TextField label={td('comment')} value={comment} onChange={e => setComment(e.target.value)} disabled={busy} size='small' fullWidth slotProps={{ htmlInput: { maxLength: 200 } }} />
           {error && <DialogErrorLine message={error} />}
-        </Stack>
+          <Box sx={{ color: 'text.secondary', fontSize: 13, overflowWrap: 'anywhere' }}>
+            {zones.find(z => z.id === values.src_zone_id)?.name || values.src_cidr || '—'} → {zones.find(z => z.id === values.dst_zone_id)?.name || values.dst_cidr || '—'} · {proto} {dport}
+          </Box>
+          </Stack>
+          </NetPanel>
+          {/* MOAVI: 실제로 오간 통신(누르면 서비스 칸을 채움) · 이미 있는 흐름 · 적용하면 풀리는 것 */}
+          {connectionId && flows && (
+            <MoaviFlowAssist
+              connectionId={connectionId} flows={flows} zones={zones} values={values} editingId={flow?.id}
+              onPick={(p, port) => { setProto(p); setDport(port) }}
+            />
+          )}
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Box sx={{ mr: 'auto', color: 'text.secondary', fontSize: 13 }}>{tr('저장한 흐름은 정책을 적용한 뒤 허용됩니다.', 'The saved flow is allowed once you apply the policy.')}</Box>
         <Button onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
         <Button onClick={submit} variant='contained' disabled={busy || Object.keys(errors).length > 0}>
           {editing ? td('save') : td('create')}
