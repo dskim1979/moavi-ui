@@ -334,7 +334,20 @@ install_ha_tls() { # ca.crt server.crt server.key
 }
 
 # 새 주 서버(PEER)에서 DB 를 통째로 다시 받아 대기 서버가 됨 — 지금 데이터는 한 벌만 남겨 둠 (postgres_data_before_rejoin)
+# 다시 받기는 한 번에 하나만 — 자동 감시(10초)·화면 요청·sudo moavi-ha rejoin 이 겹치면 서로 받던 DB 를 지움
+#  잠금(fd 8)은 이 프로세스가 끝날 때 풀리고, 받는 컨테이너에는 이름을 붙여 클라이언트가 끊겨도 남아 돌면 알아봄
+BASEBACKUP_CT=moavi-ha-basebackup
+take_rejoin_lock() {
+  mkdir -p "$RUN_DIR"
+  exec 8>"$RUN_DIR/rejoin.lock"
+  flock -n 8 || return 1
+  [ -z "$(docker ps -q -f "name=^${BASEBACKUP_CT}\$" 2>/dev/null)" ]
+}
+my_priority() { awk '$1 == "priority" { print $2; exit }' /etc/keepalived/keepalived.conf 2>/dev/null; }
+vip_unheld() { ! holds_vip && ! ping -c2 -W1 "${VIP%/*}" >/dev/null 2>&1; }
+
 base_backup_from_peer() {
+  take_rejoin_lock || die "DB 를 다시 받는 작업이 이미 진행 중입니다 — 끝날 때까지 기다리세요 (sudo moavi-ha status)"
   [ -s "$TLS_DIR/ca.crt" ] || die "복제용 인증서가 없습니다 ($TLS_DIR) — 이중화를 다시 구성하세요"
   # 지금 DB 를 건드리기 전에 주 서버 접속과 복제 인증부터 확인 — 안 되면 아무것도 바꾸지 않음
   peer_pg_up || die "주 서버($PEER) 5432 에 닿지 않습니다 — 지금 DB 는 그대로 둡니다"
@@ -343,6 +356,12 @@ base_backup_from_peer() {
     -XAtc "IDENTIFY_SYSTEM" >/dev/null 2>&1 \
     || die "주 서버($PEER)가 이 서버의 복제 접속을 받지 않습니다 (인증서·복제 계정·접속 규칙) — 지금 DB 는 그대로 둡니다"
   log "주 서버 $PEER 에서 DB 를 받는 중…"
+  # 지금 DB 를 지우기 전에 표시 — 중간에 끊겨도(Ctrl-C·전원) 이 서버는 주인이 될 수 없고 감시가 다시 받음
+  mkdir -p "$STATE_DIR"
+  local had_flag=false
+  [ -f "$STATE_DIR/needs_rejoin" ] && had_flag=true
+  touch "$STATE_DIR/needs_rejoin" "$STATE_DIR/rejoin_wiped"
+  [ -f "$STATE_DIR/rejoin_since" ] || date +%s > "$STATE_DIR/rejoin_since"
   compose stop postgres >/dev/null 2>&1 || true
   docker volume create postgres_data_before_rejoin >/dev/null
   # 보관본은 지금 DB 가 있을 때만 바꿈 — 지난 시도가 실패해 비어 있으면(받다 만 것 포함) 앞의 보관본을 그대로 둠
@@ -360,17 +379,18 @@ base_backup_from_peer() {
     saved) log "지금 DB 를 postgres_data_before_rejoin 볼륨에 보관했습니다" ;;
     kept)  log "지금 DB 가 비어 있어(지난 시도 실패) 앞의 보관본을 그대로 둡니다" ;;
     *) compose up -d postgres >/dev/null 2>&1 || true
+       rm -f "$STATE_DIR/rejoin_wiped"; $had_flag || rm -f "$STATE_DIR/needs_rejoin" "$STATE_DIR/rejoin_since"   # 지우지 않았으니 표시도 되돌림
        die "지금 DB 를 보관하지 못해 멈춥니다 — DB 는 그대로입니다 (디스크 여유를 확인하세요)" ;;
   esac
   # TLS + 주 서버 인증서 확인(verify-full). -R 이 이 접속 정보(sslmode·sslrootcert)를 그대로 primary_conninfo 에 적음
-  docker run --rm --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data -v "$TLS_DIR:$PG_TLS:ro" "$(pg_image)" \
+  docker run --rm --name "$BASEBACKUP_CT" --network host -e PGPASSWORD="$REPL_PASSWORD" -v postgres_data:/var/lib/postgresql/data -v "$TLS_DIR:$PG_TLS:ro" "$(pg_image)" \
     sh -c "pg_basebackup -d 'host=$PEER port=5432 user=$REPL_USER sslmode=verify-full sslrootcert=$PG_TLS/ca.crt' -D /var/lib/postgresql/data -R -X stream -c fast && chown -R postgres:postgres /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data" \
     || die "DB 를 받지 못했습니다 — 주 서버($PEER) 5432 포트와 복제 계정을 확인하세요 (이전 데이터: postgres_data_before_rejoin 볼륨)"
   compose up -d postgres >/dev/null
   wait_pg 120 || die "받은 DB 로 PostgreSQL 이 뜨지 않았습니다"
   in_recovery || die "받은 DB 가 복제본(대기) 상태가 아닙니다"
   allow_replication   # 받은 pg_hba 는 상대 것 — 이 서버 기준으로 다시 맞춤
-  rm -f "$STATE_DIR/needs_rejoin" "$STATE_DIR/rejoin_since"
+  rm -f "$STATE_DIR/needs_rejoin" "$STATE_DIR/rejoin_since" "$STATE_DIR/rejoin_wiped"
   log "대기 서버로 다시 맞춤 완료 (주 서버 $PEER)"
 }
 
@@ -587,6 +607,26 @@ become_backup() {
   fi
 }
 
+# 증인이 몇 초씩 끊겼다 이어지면 두 서버가 번갈아 VIP 를 잡았다 놓으며 서로를 '예전 주 서버'로 표시해
+#  둘 다 다시 맞출 대상이 되고 아무도 VIP 를 갖지 못할 수 있음 → 아무도 VIP 를 갖지 않은 채로 오래 가면 풀어 줌
+#   · 아직 DB 를 지우지 않은(다시 받기 전) 서버만 — 받다 만 서버는 절대 풀지 않음
+#   · 처음 주 서버로 구성한 쪽(우선순위 150)은 1분 뒤, 다른 쪽은 3분 뒤 그리고 상대 DB 가 닿지 않을 때만
+#     → 둘 다 살아 있으면 늘 같은 쪽이 주인이 되고, 다른 쪽은 그 뒤 거기서 DB 를 받아 대기 서버가 됨
+release_if_both_stuck() {
+  if [ -f "$STATE_DIR/rejoin_wiped" ] || ! vip_unheld || ! witness_ok; then
+    rm -f "$RUN_DIR/vip_unheld_since"; return 0
+  fi
+  [ -f "$RUN_DIR/vip_unheld_since" ] || date +%s > "$RUN_DIR/vip_unheld_since"
+  local waited grace=180
+  waited=$(( $(date +%s) - $(cat "$RUN_DIR/vip_unheld_since") ))
+  [ "$(my_priority)" = 150 ] && grace=60
+  [ "$waited" -ge "$grace" ] || return 0
+  [ "$grace" = 60 ] || ! peer_pg_up || return 0
+  rm -f "$STATE_DIR/needs_rejoin" "$STATE_DIR/rejoin_since" "$RUN_DIR/vip_unheld_since"
+  log "가상 IP ${VIP%/*} 를 ${waited}초 동안 아무도 갖지 않음 — 상대도 주인이 될 수 없는 상태라 이 서버가 지금 DB 그대로 다시 주인 후보가 됨"
+  pg_running || compose up -d postgres >/dev/null 2>&1 || true
+}
+
 # ---------------------------------------------------------------- 10초마다 (systemd 타이머)
 cmd_watch() {
   [ -f "$CONF" ] || exit 0
@@ -599,11 +639,16 @@ cmd_watch() {
   if [ -f "$STATE_DIR/needs_rejoin" ]; then
     local since
     since=$(cat "$STATE_DIR/rejoin_since" 2>/dev/null || date +%s)
+    take_rejoin_lock || exit 0   # 다른 다시 받기가 진행 중
     if peer_holds_vip && peer_pg_up && [ $(( $(date +%s) - since )) -ge 60 ]; then
+      rm -f "$RUN_DIR/vip_unheld_since"
       base_backup_from_peer && systemctl restart keepalived || true
+      exit 0
     fi
+    release_if_both_stuck
     exit 0
   fi
+  rm -f "$RUN_DIR/vip_unheld_since"
 
   # 가상 IP 를 가진 주 서버의 DB 컨테이너가 멈춰 있으면 먼저 다시 켬 (안 되면 점검이 30초 뒤 대기 서버에 넘김)
   if ! pg_running && holds_vip && ! in_maintenance; then
