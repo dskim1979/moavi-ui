@@ -27,19 +27,28 @@ describe('MoaviNetBoard', () => {
       coverage={{ enabled: 25, total: 73 }} pendingChanges={2} canWrite onResolve={onResolve}
       onOpenObservation={onOpenObservation} onOpenAnomaly={onOpenAnomaly} onOpenPolicy={onOpenPolicy} timeline={<div data-testid='the-timeline' />} />)
     expect(screen.getByTestId('board-time')).toContainElement(screen.getByTestId('the-timeline'))
-    expect(screen.getByTestId('board-rank-pairs')).toHaveTextContent('web → db · SSH 22')
-    expect(screen.getByTestId('board-rank-services')).toHaveTextContent('HTTP 80')
+    // 한 줄 요약: 막힌 횟수 합 · VM 방화벽
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('35')
     expect(screen.getByTestId('board-vms')).toHaveTextContent('25')
     expect(screen.getByTestId('board-vms')).toHaveTextContent('48')
+    // 순위: 출발 → 목적 표, 단추로 서비스 · 포트
+    expect(screen.getByTestId('board-rank-pairs')).toHaveTextContent('web → db')
+    expect(screen.getByTestId('board-rank-pairs')).toHaveTextContent('SSH 22')
+    fireEvent.click(screen.getByRole('button', { name: 'Service · port' }))
+    expect(screen.getByTestId('board-rank-services')).toHaveTextContent('HTTP 80')
+    // 아래 탭: 실시간 막힌 통신에서 허용
     expect(screen.getAllByTestId('board-event')).toHaveLength(2)
-    expect(screen.getByTestId('board-anomaly-row')).toHaveTextContent('203.0.113.7 → web')
     fireEvent.click(screen.getAllByRole('button', { name: 'Allow' })[0])
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith(['a'], 'accept'))
     await screen.findByText('allowed · waiting to apply')
     fireEvent.click(screen.getByTestId('board-zone-db'))
     expect(onOpenObservation).toHaveBeenCalledWith({ zoneId: 'db' })
+    fireEvent.click(screen.getByTestId('board-tab-anomaly'))
+    expect(screen.getByTestId('board-anomaly-row')).toHaveTextContent('203.0.113.7 → web')
     fireEvent.click(screen.getByTestId('board-anomaly-row'))
     expect(onOpenAnomaly).toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('board-tab-status'))
+    expect(screen.getByTestId('board-status')).toHaveTextContent('Inbound')
   })
 
   it('has no allow button without the write right', () => {
