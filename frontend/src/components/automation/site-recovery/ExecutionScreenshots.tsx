@@ -4,7 +4,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { useTranslations } from 'next-intl'
 
-import { Box, Tooltip } from '@mui/material'
+import { Box, ButtonBase, Tooltip } from '@mui/material'
 
 import ImagePreviewDialog from '@/components/ui/ImagePreviewDialog'
 
@@ -72,15 +72,15 @@ export default function ExecutionScreenshots({ executionId, vmNameMap }: {
           title={`${label(s)} · ${t('siteRecovery.screenshots.capturedAt')} ${new Date(s.captured_at).toLocaleString()}`}
           arrow
         >
+          <ButtonBase onClick={() => setPreview(s)} sx={{ borderRadius: '3px', '&:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)' } }}>
           <Box
             component='img'
             src={screenshotUrl(executionId, s.vm_id)}
             alt={label(s)}
-            onClick={() => setPreview(s)}
             sx={{
               // MOAVI: 부팅 화면 미리보기 — 조금 크게, 둥글게, 올리면 떠오름
               height: 54,
-              borderRadius: 1.5,
+              borderRadius: '3px',
               border: '1px solid',
               borderColor: 'divider',
               bgcolor: '#000',
@@ -90,6 +90,7 @@ export default function ExecutionScreenshots({ executionId, vmNameMap }: {
               '&:hover': { borderColor: '#1668E3', transform: 'translateY(-2px)', boxShadow: '0 4px 12px rgba(22,104,227,0.25)' }
             }}
           />
+          </ButtonBase>
         </Tooltip>
       ))}
       <ScreenshotPreviewDialog

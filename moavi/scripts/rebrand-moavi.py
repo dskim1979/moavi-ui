@@ -856,6 +856,26 @@ network_view('flows/TrafficByZoneStrip.tsx', "import { netHead } from '@/compone
 ])
 
 
+# 사이트 복구의 목록과 전환 창은 6-1에서 overlay 원본을 복사한다.
+# 여러 창에서 공유하는 실행 기록과 캡처는 upstream 구현에 표시 변경만 적용한다.
+component_view('automation/site-recovery/ExecutionTrace.tsx', "role='log'", [
+    ("borderColor: 'divider', borderRadius: 2", "borderColor: 'divider', borderRadius: '3px'"),
+    ('px: 0.75, borderRadius: 1', "px: 0.75, borderRadius: '3px'"),
+    ("data-testid='trace-log'", "data-testid='trace-log'\n          role='log'\n          aria-label={t('siteRecovery.guestDR.traceLog')}\n          tabIndex={0}"),
+    ("            borderRadius: 2,\n            // MOAVI: 기록은 어두운 콘솔 모양 (밝은 테마에서도)\n            bgcolor: '#0F1B33',\n            color: '#DCE6F5',\n            border: '1px solid rgba(255,255,255,0.06)',\n            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',\n            fontSize: '0.72rem',", "            borderRadius: '3px',\n            bgcolor: 'background.paper',\n            color: 'text.primary',\n            border: '1px solid var(--mui-palette-divider)',\n            fontSize: 13,\n            '& > [data-level]': { py: 0.75, borderBottom: '1px solid var(--mui-palette-divider)' },"),
+    ("color: '#8FA3C0', fontFamily", "color: 'text.secondary', fontFamily"),
+    ("color: '#8FA3C0', flexShrink", "color: 'text.secondary', flexShrink"),
+    ("event.level === 'error' ? '#FF8A8A' : event.level === 'warning' ? '#FFC870' : 'inherit', wordBreak: 'break-word'", "event.level === 'error' ? 'error.main' : 'inherit', fontWeight: event.level === 'warning' ? 700 : 400, overflowWrap: 'anywhere'"),
+])
+
+component_view('automation/site-recovery/ExecutionScreenshots.tsx', 'import { Box, ButtonBase, Tooltip }', [
+    ('import { Box, Tooltip }', 'import { Box, ButtonBase, Tooltip }'),
+    ("          <Box\n            component='img'", "          <ButtonBase onClick={() => setPreview(s)} sx={{ borderRadius: '3px', '&:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)' } }}>\n          <Box\n            component='img'"),
+    ('            onClick={() => setPreview(s)}\n', ''),
+    ('              borderRadius: 1.5,', "              borderRadius: '3px',"),
+    ('          />\n        </Tooltip>', '          />\n          </ButtonBase>\n        </Tooltip>'),
+])
+
 component_view('automation/site-recovery/CreateJobDialog.tsx', "import { NetPanel, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'", [
     ("'use client'\n\n", "'use client'\n\nimport { NetPanel, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n\n"),
     ("import EngineGlyph from './EngineGlyph'\nimport { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'\n\n", "import EngineGlyph from './EngineGlyph'\nimport { MoaviDialogHead } from '@/components/moavi/enterprise/MoaviDialogParts'\n\n"),
