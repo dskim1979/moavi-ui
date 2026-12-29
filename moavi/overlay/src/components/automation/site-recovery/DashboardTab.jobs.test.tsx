@@ -83,9 +83,18 @@ describe('현황 보호 그룹 카드', () => {
 
   it('목록 보기로 바꾸면 표', async () => {
     show(job({ status: 'synced' }))
+    expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('drcards-view-cards'))
+    expect(screen.getByTestId('drcard-j1')).toBeInTheDocument()
+    expect(screen.queryByTestId('drcards-row-j1')).toBeNull()
     fireEvent.click(screen.getByTestId('drcards-view-list'))
     expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
-    expect(screen.queryByTestId('drcard-j1')).toBeNull()
+    expect(within(screen.getByRole('table')).queryByTestId('drcard-j1')).toBeNull()
+    fireEvent.click(screen.getByTestId('drcards-sum-late'))
+    expect(screen.queryByTestId('drcards-row-j1')).toBeNull()
+    expect(screen.queryByTestId('drcards-act-sync')).toBeNull()
+    fireEvent.click(screen.getByTestId('drcards-sum-total'))
+    expect(screen.getByTestId('drcards-row-j1')).toBeInTheDocument()
   })
 
   it('페일오버된 작업: 화살표 반대, 되돌리기(페일백)는 긴급 복구 탭으로, 동기화는 흐림', async () => {

@@ -628,6 +628,20 @@ export interface MoaviDrCardsProps {
   onRunbook?: (e: DrCardEntry) => void
 }
 
+// 클러스터 현황의 목록과 구성도에서 같은 작업과 상세 창을 사용한다.
+export function ClusterDiagram({ entry, selected, ko, onSelect, onRunbook }: {
+  entry: DrCardEntry; selected: boolean; ko: boolean; onSelect: () => void; onRunbook: () => void
+}) {
+  const pal = usePal()
+  return <GroupCard e={entry} selected={selected} onSelect={onSelect} onRunbook={onRunbook} L={text(ko)} ko={ko} pal={pal} />
+}
+
+export function ClusterDetails({ entry, ko, panelTab, onPanelTab, actions, snapshots, bandwidth, details }:
+  Pick<MoaviDrCardsProps, 'ko' | 'panelTab' | 'onPanelTab' | 'actions' | 'snapshots' | 'bandwidth' | 'details'> & { entry: DrCardEntry }) {
+  const pal = usePal()
+  return <DetailPanel e={entry} tab={panelTab} onTab={onPanelTab} actions={actions(entry)} snaps={snapshots} bw={bandwidth} details={details} L={text(ko)} ko={ko} pal={pal} />
+}
+
 export default function MoaviDrCards({ models, ko, view, onView, selected, onSelect, panelTab, onPanelTab, actions, snapshots, bandwidth, details, onRunbook }: MoaviDrCardsProps) {
   const L = text(ko)
   const pal = usePal()
