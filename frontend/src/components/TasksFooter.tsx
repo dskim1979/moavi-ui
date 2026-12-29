@@ -222,6 +222,9 @@ interface TasksFooterProps {
   maxHeight?: number
 }
 
+// MOAVI: 짙은 작업 막대 위 '진행 중' 칩 — 진한 파랑 테두리 글자는 안 보여 밝은 파랑 바탕 · 글자로
+const RUNNING_CHIP_SX = { color: '#CFE0FF', bgcolor: 'rgba(91,149,240,0.22)', borderColor: 'rgba(143,183,255,0.75)', fontWeight: 600 } as const
+
 export default function TasksFooter({
   defaultExpanded = false,
   maxHeight = 250
@@ -851,8 +854,9 @@ export default function TasksFooter({
             sx={{
               height: 20,
               fontSize: '0.7rem',
-              '& .MuiChip-icon': { ml: 0.5, mr: -0.25 },
-              '& .MuiChip-label': { px: 1 }
+              '& .MuiChip-icon': { ml: 0.5, mr: -0.25, ...(isRunning ? { color: RUNNING_CHIP_SX.color } : {}) },
+              '& .MuiChip-label': { px: 1 },
+              ...(isRunning ? RUNNING_CHIP_SX : {}),
             }}
             icon={isRunning ? (
               <i
@@ -1133,9 +1137,8 @@ export default function TasksFooter({
                       fontSize: '0.7rem',
                       gap: 0.5,
                       // MOAVI: 짙은 막대 위 진한 파랑은 안 보여 — 밝은 파랑
-                      color: theme.palette.primary.light,
-                      borderColor: alpha(theme.palette.primary.light, 0.7),
-                      '& .MuiChip-icon': { ml: 0.5, mr: -0.25, color: theme.palette.primary.light },
+                      ...RUNNING_CHIP_SX,
+                      '& .MuiChip-icon': { ml: 0.5, mr: -0.25, color: RUNNING_CHIP_SX.color },
                       '& .MuiChip-label': { px: 0.75 }
                     }}
                   />
@@ -1281,7 +1284,7 @@ export default function TasksFooter({
                         icon={task.status === 'running' ? (
                           <i className="ri-loader-4-line" style={{ fontSize: 12, animation: 'spin 1s linear infinite' }} />
                         ) : undefined}
-                        sx={{ height: 20, fontSize: '0.7rem', '& .MuiChip-icon': { ml: 0.5, mr: -0.25 }, '& .MuiChip-label': { px: 1 } }}
+                        sx={{ height: 20, fontSize: '0.7rem', '& .MuiChip-icon': { ml: 0.5, mr: -0.25, ...(task.status === 'running' ? { color: RUNNING_CHIP_SX.color } : {}) }, '& .MuiChip-label': { px: 1 }, ...(task.status === 'running' ? RUNNING_CHIP_SX : {}) }}
                       />
                       {/* Stop (#974). The width is held whatever the row can
                           do, so the status chips stay aligned in the column. */}
