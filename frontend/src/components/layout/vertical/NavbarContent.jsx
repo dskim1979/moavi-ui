@@ -670,7 +670,8 @@ return () => window.removeEventListener('keydown', onKeyDown)
                   <Typography
                     component='span'
                     sx={{
-                      opacity: 0.3,
+                      // MOAVI: 짙은 머리 띠 위에서 흐려 안 보이던 것 — 또렷하게
+                      opacity: 0.6,
                       mx: 0.5,
                       fontSize: '0.9rem',
                       lineHeight: 1
@@ -681,7 +682,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
                   <Typography
                     variant='body2'
                     sx={{
-                      opacity: 0.5,
+                      opacity: 0.82,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
