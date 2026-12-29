@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react
 import useSWR from 'swr'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
-  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Select, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
+  FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import { useLocale } from 'next-intl'
@@ -3892,7 +3892,44 @@ function EmergencyBoard({
   )
 }
 
+function ExtendTest({ t, disabled, L, act }: { t: Test; disabled: boolean; L: L; act: (body: Record<string, unknown>) => Promise<void> }) {
+  const tr = useNetText()
+  const [hours, setHours] = useState('')
+  return (
+    <Box sx={netRow}>
+      <TextField
+        select
+        size='small'
+        value={hours}
+        label={tr('연장 시간', 'Extension')}
+        onChange={(e) => setHours(String(e.target.value))}
+        sx={{ width: 150 }}
+        disabled={disabled}
+      >
+        {KEEP_CHOICES.map((h) => (
+          <MenuItem key={h} value={h}>
+            {h >= 24 ? L.days(h / 24) : L.hours(h)}
+          </MenuItem>
+        ))}
+        <MenuItem value={0}>{L.keepForever}</MenuItem>
+      </TextField>
+      <Button
+        size='small'
+        variant='outlined'
+        disabled={disabled || !hours}
+        onClick={() => {
+          void act({ action: 'keepTest', id: t.id, keepHours: Number(hours) || null })
+          setHours('')
+        }}
+      >
+        {L.extend}
+      </Button>
+    </Box>
+  )
+}
+
 function TestsBoard({
+  create,
   d,
   ko,
   L,
@@ -3907,10 +3944,14 @@ function TestsBoard({
   act: (body: Record<string, unknown>) => Promise<void>
   askConfirm: ReturnType<typeof useConfirm>['confirm']
   setLogOf: (id: string) => void
+  create: (target: { group?: Group; replica?: Replica }) => void
   setPromote: (t: Test) => void
 }) {
   const tr = useNetText()
   const [full, setFull] = useState(true)
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const available = d.replicas.filter((r) => r.engine === 'vmware' && r.active && r.hasCopy && !r.failover)
+  const jobs = d.groups.filter((g) => g.members.some((m) => available.some((r) => r.id === m.jobId)))
   const disabled = !d.licensed
   const rows = d.tests.filter((t) => t.state !== 'removed')
   const source = (t: Test) => d.replicas.find((r) => r.id === t.jobId)?.name ?? t.jobId
@@ -3930,7 +3971,14 @@ function TestsBoard({
     rowTestId: (t) => 'dr-test-row-' + t.id,
     search: (t) => [t.vmid, t.vmName, source(t), t.node, netLabel(t.network, L)].join(' '),
     controls: (
-      <Button size='small' aria-expanded={full} onClick={() => setFull((v) => !v)}>
+      <Button
+        size='small'
+        aria-expanded={full}
+        onClick={() => {
+          list.reset()
+          setFull((v) => !v)
+        }}
+      >
         {full ? tr('간단히 보기', 'Collapse') : tr('모두 보기', 'View all')}
       </Button>
     ),
@@ -3995,6 +4043,52 @@ function TestsBoard({
   const t = list.active
   return (
     <Box>
+      <Box sx={{ ...netRow, mb: 1.5 }}>
+        <Typography variant='h6' sx={{ mr: 'auto' }}>
+          {L.tests}
+        </Typography>
+        <Button
+          size='small'
+          variant='outlined'
+          onClick={() => (document.getElementById('dr-drills') ?? document.getElementById('drill-history'))?.focus()}
+        >
+          {tr('훈련 목록', 'Drills')}
+        </Button>
+        <Button
+          size='small'
+          variant='contained'
+          disabled={disabled || !available.length}
+          aria-haspopup='menu'
+          aria-expanded={!!anchor}
+          onClick={(e) => setAnchor(e.currentTarget)}
+        >
+          {tr('테스트 VM 만들기', 'Create test VM')}
+        </Button>
+        <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+          {jobs.map((group) => (
+            <MenuItem
+              key={'g-' + group.id}
+              onClick={() => {
+                setAnchor(null)
+                create({ group })
+              }}
+            >
+              {group.name} · {tr('작업 전체', 'Whole job')}
+            </MenuItem>
+          ))}
+          {available.map((replica) => (
+            <MenuItem
+              key={'r-' + replica.id}
+              onClick={() => {
+                setAnchor(null)
+                create({ replica })
+              }}
+            >
+              {replica.name} · {replica.targetNode}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Box>
       {list.summary}
       <Typography sx={{ mb: 1, fontSize: 13 }} color='text.secondary'>
         {L.testsSub} {tr('직접 만든 테스트 VM은 훈련 기록에 포함되지 않습니다.', 'Manually created test VMs are excluded from drill history.')}
@@ -4042,22 +4136,7 @@ function TestsBoard({
                       {L.powerOn}
                     </Button>
                   )}
-                  <TextField
-                    select
-                    size='small'
-                    value=''
-                    label={L.extend}
-                    onChange={(e) => act({ action: 'keepTest', id: t.id, keepHours: Number(e.target.value) || null })}
-                    sx={{ width: 100 }}
-                    disabled={disabled}
-                  >
-                    {KEEP_CHOICES.map((h) => (
-                      <MenuItem key={h} value={h}>
-                        {h >= 24 ? L.days(h / 24) : L.hours(h)}
-                      </MenuItem>
-                    ))}
-                    <MenuItem value={0}>{L.keepForever}</MenuItem>
-                  </TextField>
+                  <ExtendTest key={t.id} t={t} disabled={disabled} L={L} act={act} />
                 </>
               )}
               {['ready', 'failed'].includes(t.state) && (
@@ -4847,14 +4926,14 @@ export default function MoaviDrTab({ view = 'all', newJobSignal = 0, newPlanSign
       {show('emergency') && <EmergencyBoard d={d} ko={ko} L={L} J={J} open={setJobOpen} reprotect={setReprotectGroup}
         recover={(group,jobId)=>{setFailoverOnly(jobId);setFailoverGroup(group)}}/>}
 
-      {compact && <DrillJobs d={d} ko={ko} L={L} setReport={setReport} askConfirm={askConfirm} act={act}
-        history={drillHistory} edit={group => setGroupEdit({ open: true, group })} />}
+      {compact && <Box id='dr-drills' tabIndex={-1}><DrillJobs d={d} ko={ko} L={L} setReport={setReport} askConfirm={askConfirm} act={act}
+        history={drillHistory} edit={group => setGroupEdit({ open: true, group })} /></Box>}
       {show('simulation') && <Box sx={{
         display: 'grid', gap: 1.5, alignItems: 'start',
         gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr)' },
         '& .MuiButton-root, & .MuiChip-root, & .MuiOutlinedInput-root': { borderRadius: '3px' }
       }}>
-        <TestsBoard d={d} ko={ko} L={L} act={act} askConfirm={askConfirm} setLogOf={setLogOf} setPromote={setPromote}/>
+        <TestsBoard create={setTestTarget} d={d} ko={ko} L={L} act={act} askConfirm={askConfirm} setLogOf={setLogOf} setPromote={setPromote}/>
         <Box id='drill-history' tabIndex={-1} sx={{ minWidth: 0 }}>
           <NetPanel title={L.drills + ' · ' + drillHistory.length} icon='file-list-line' action={<>
             <NetSelect label={ko ? '훈련 기간' : 'Drill period'} value={historyDays}
