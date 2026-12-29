@@ -21,7 +21,7 @@ import { describeHardwareChanges, isWindowsVm, mapEsxiToPveConfig, withoutVirtio
 import { isWindowsXoVm, mapXoToPveConfig } from "../xcpngConfigMapper"
 import { neutralizeXenPvDrivers, unlockLogLine, unlockWindowsVolume, xenPvLogLine } from "../xen-pv-drivers"
 import { diskDriveOptions } from "../target-overrides"
-import type { AllocatedVolume } from "../pvesm-alloc"
+import { mapRbdDevice, type AllocatedVolume } from "../pvesm-alloc"
 import { getNodeSshEndpointForMigration, waitForPveTask } from "../pve-tasks"
 import { registerJob, unregisterJob, updateJob, appendLog, appendStep } from "./job-control"
 import { attachDisksAndBoot, unmapTargetVolumes } from "./finish"
@@ -56,9 +56,8 @@ export async function mapExistingBlockVolume(connectionId: string, nodeIp: SshTa
   const krbd = devicePath.match(/^\/dev\/rbd-pve\/[^/]+\/([^/]+)\/([^/]+)$/)
   if (devicePath.startsWith("rbd:")) {
     const spec = devicePath.split(":")[1]
-    const m = await executeSSH(connectionId, nodeIp, `rbd map ${shellEscape(spec)} 2>&1`)
-    if (!m.success || !m.output?.trim()) throw new Error(`Failed to rbd map ${spec}: ${(m.output || m.error || "").trim()}`)
-    devicePath = m.output.trim()
+    // MOAVI: 앞 주기에 남은 연결이 있으면 그대로 씀 (예전엔 'already mapped' 경고가 섞여 Invalid device path 로 실패하며 연결이 쌓였음)
+    devicePath = (await mapRbdDevice(connectionId, nodeIp, spec)).devicePath
     rbdMapped = true
   } else if (krbd) {
     const spec = `${krbd[1]}/${krbd[2]}`
