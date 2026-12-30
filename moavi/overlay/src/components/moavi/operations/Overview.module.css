@@ -1,0 +1,430 @@
+.page {
+  --blue: #1664e5;
+  --red: #d82844;
+  --amber: #a85000;
+  --green: #008056;
+  --teal: #007e76;
+  --purple: #7540df;
+  --indigo: #465de0;
+  --paper: var(--mui-palette-background-paper, #fff);
+  --line: var(--mui-palette-divider, #dfe7f4);
+  --ink: var(--mui-palette-text-primary, #152844);
+  --muted: var(--mui-palette-text-secondary, #516886);
+  --wash: color-mix(in srgb, var(--blue) 5%, var(--paper));
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 20px;
+  font-size: 13px;
+  container-type: inline-size;
+}
+.page[data-mode='dark'] {
+  --blue: #79b2ff;
+  --red: #ff8094;
+  --amber: #ffc276;
+  --green: #50d8a8;
+  --teal: #4dd8cd;
+  --purple: #bca0ff;
+  --indigo: #99a7ff;
+  color-scheme: dark;
+}
+.page [data-tone='red'] {
+  --tone: var(--red);
+}
+.page [data-tone='blue'] {
+  --tone: var(--blue);
+}
+.page [data-tone='amber'] {
+  --tone: var(--amber);
+}
+.page [data-tone='purple'] {
+  --tone: var(--purple);
+}
+.page [data-tone='teal'] {
+  --tone: var(--teal);
+}
+.page [data-tone='green'] {
+  --tone: var(--green);
+}
+.page [data-tone='indigo'] {
+  --tone: var(--indigo);
+}
+.header,
+.actions,
+.heading,
+.filters,
+.summary strong,
+.review button,
+.review button > span:last-child,
+.search,
+.actions small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.header {
+  min-height: 40px;
+  flex-wrap: wrap;
+}
+.header h1 {
+  font-size: 25px;
+  margin: 0 6px 0 0;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.page small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.actions :global(.MuiButton-root),
+.filters :global(.MuiButton-root) {
+  height: 36px;
+  white-space: nowrap;
+  font-size: 13px;
+  padding-inline: 14px;
+}
+.actions :global(.MuiIconButton-root),
+.filters :global(.MuiIconButton-root) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--blue);
+  width: 37px;
+  height: 36px;
+}
+.actions i,
+.filters i,
+.heading > i {
+  font-size: 17px;
+  flex-shrink: 0;
+}
+.actions small i {
+  font-size: 14px;
+}
+.card,
+.summary {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  min-width: 0;
+  box-shadow: 0 2px 5px #21356304;
+  scroll-margin-top: 78px;
+}
+.card {
+  overflow: clip;
+}
+.summary {
+  display: flex;
+  background: linear-gradient(
+    112deg,
+    var(--wash),
+    var(--paper) 30%,
+    var(--paper) 65%,
+    color-mix(in srgb, var(--purple) 5%, var(--paper))
+  );
+}
+.summary button,
+.review button,
+.bars button,
+.heading button,
+.segments button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  background: none;
+  border: none;
+}
+.summary button {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px 18px;
+  min-height: 125px;
+  min-width: 0;
+  border-radius: 12px;
+}
+.summary button:first-child {
+  flex: 1.25;
+}
+.summary button + button:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  border-left: 1px solid var(--line);
+}
+.summary strong,
+.summary button > small,
+.review strong,
+.review small,
+.search input {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.summary button > small i,
+.review span i {
+  font-size: 13px;
+  vertical-align: middle;
+}
+.summary strong i,
+.review button > i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--tone);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.summary b {
+  color: var(--tone);
+  font-size: 30px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.summary b small {
+  font-size: 15px;
+  margin-left: 4px;
+}
+.summary button:hover,
+.summary button[aria-pressed='true'],
+.review button:hover,
+.bars button:hover,
+.bars button[aria-pressed='true'] {
+  background: var(--wash);
+}
+.ring {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  position: absolute;
+  right: 18px;
+  top: 48px;
+  mask: radial-gradient(transparent 44%, black 47%);
+}
+.highlights {
+  display: grid;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  gap: 16px;
+}
+.heading {
+  padding: 0 18px;
+  min-height: 50px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.heading > i,
+.heading button {
+  color: var(--blue);
+}
+.heading small,
+.heading button {
+  margin-left: auto;
+}
+.badge {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.review {
+  padding: 0 18px;
+  min-height: 196px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.review button {
+  gap: 12px;
+  padding: 0;
+  min-height: 65px;
+  width: 100%;
+}
+.review button + button {
+  border-top: 1px solid var(--line);
+}
+.review button > span {
+  min-width: 0;
+}
+.review button > span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--blue);
+  font-size: 12px;
+  gap: 3px;
+  font-weight: 600;
+}
+.review strong,
+.review small {
+  display: block;
+}
+.review strong {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.filters {
+  padding: 13px 18px;
+}
+.filters select,
+.search {
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--muted) 38%, transparent);
+  border-radius: 7px;
+  padding: 0 10px;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  min-width: 0;
+}
+.filters select {
+  flex: 0 1 145px;
+  cursor: pointer;
+}
+.search {
+  flex: 1 1 50%;
+  color: var(--muted);
+}
+.search:focus-within {
+  outline: 2px solid var(--blue);
+}
+.search input {
+  border: none;
+  outline: none;
+  background: none;
+  flex: 1;
+  color: var(--ink);
+  font: inherit;
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 24px;
+  padding: 10px 18px;
+}
+.bars button {
+  display: grid;
+  grid-template-columns: 16px minmax(95px, auto) minmax(30px, 1fr) 20px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.bars b {
+  text-align: right;
+}
+.bars span {
+  border-radius: 8px;
+  height: 10px;
+  background: var(--wash);
+}
+.bars em {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 60%, var(--paper)), var(--tone));
+}
+.segments {
+  margin-left: auto;
+  background: var(--wash);
+  border-radius: 8px;
+  padding: 3px;
+}
+.segments button {
+  font-size: 12px;
+  padding: 5px 10px;
+  color: var(--muted);
+}
+.segments button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--blue);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px #17244c19;
+}
+@container (max-width:1040px) {
+  .summary button {
+    padding-inline: 10px;
+  }
+  .ring {
+    display: none;
+  }
+  .heading {
+    padding: 6px 10px;
+  }
+  .filters {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .bars {
+    gap: 4px 12px;
+    padding-inline: 10px;
+  }
+}
+@container (max-width:860px) {
+  .highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary,
+  .filters {
+    flex-wrap: wrap;
+  }
+  .summary button,
+  .summary button:first-child {
+    flex: 1 0 30%;
+  }
+  .filters select,
+  .search {
+    flex: 1 1 135px;
+  }
+  .actions small,
+  .heading small {
+    display: none;
+  }
+}
+@container (max-width:480px) {
+  .summary button,
+  .summary button:first-child {
+    flex-basis: 48%;
+  }
+  .bars {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions {
+    margin: 0;
+  }
+  .review {
+    padding-inline: 8px;
+  }
+  .review button > i {
+    display: none;
+  }
+}
