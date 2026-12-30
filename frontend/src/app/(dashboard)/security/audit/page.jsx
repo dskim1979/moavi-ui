@@ -29,6 +29,7 @@ import { toCsv } from './csv'
 import { dateStamp, downloadCsv } from '@/lib/export/download'
 import MoaviAuditFilters, {
   MOAVI_AUDIT_EMPTY,
+  validAuditTime,
   moaviActionCodes,
   moaviAuditParams
 } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2
@@ -296,7 +297,7 @@ export default function AuditPage() {
   const { setPageInfo } = usePageTitle()
 
   useEffect(() => {
-    setPageInfo(t('audit.title'), t('navigation.auditLogs'), 'ri-file-search-line')
+    setPageInfo(t('securityGlance.audit'), t('navigation.securityAccess'), 'ri-file-search-line')
 
     return () => setPageInfo('', '', '')
   }, [setPageInfo, t])
@@ -353,7 +354,7 @@ export default function AuditPage() {
   // MOAVI: 알려진 오류는 화면 말로
   const errorText = data => (data?.code === 'E_AUDIT_DATE' ? t('audit.invalidDate') : data?.error || t('common.error'))
 
-  const [counts, setCounts] = useState(null)
+  const [summary, setSummary] = useState(null)
   const first = () => setPaginationModel(prev => ({ ...prev, page: 0 }))
   useEffect(() => {
     if (input === search) return
@@ -376,24 +377,32 @@ export default function AuditPage() {
     async function read() {
       setLoading(true)
       setError('')
-      setTotal(null)
-      setLogs([])
+
       try {
         const res = await fetch('/api/v1/audit?' + request, { signal })
         const data = await res.json()
         if (signal.aborted) return
         if (!res.ok) {
           setError(errorText(data))
+          setTotal(null)
+          setLogs([])
           return
         }
         if (!Number.isFinite(data.meta?.total) || !Array.isArray(data.data)) throw Error()
-        setSource(prev => prev && prev.key === key && prev.total === data.meta.total && prev.revision === revision
-          ? prev : { key, total: data.meta.total, rows: data.data, revision })
+        setSource(prev =>
+          prev && prev.key === key && prev.total === data.meta.total && prev.revision === revision
+            ? prev
+            : { key, total: data.meta.total, rows: data.data, revision }
+        )
         setTotal(data.meta.total)
         setLogs(data.data)
         mark(Date.now())
       } catch {
-        if (!signal.aborted) setError(t('errors.loadingError'))
+        if (!signal.aborted) {
+          setTotal(null)
+          setLogs([])
+          setError(t('errors.loadingError'))
+        }
       } finally {
         if (!signal.aborted) setLoading(false)
       }
@@ -403,13 +412,13 @@ export default function AuditPage() {
   }, [request, revision])
   useEffect(() => {
     if (!source) return
-    setCounts(null)
     const controller = new AbortController()
     auditSummary(source.key, source.rows, source.total, controller.signal).then(stats => {
-      if (!controller.signal.aborted) setCounts(stats)
+      if (!controller.signal.aborted) setSummary({ source, stats })
     })
     return () => controller.abort()
   }, [source])
+  const counts = summary?.source === source && source?.key === key ? summary?.stats : null
   function reset() {
     setInput('')
     setSearch('')
@@ -424,6 +433,7 @@ export default function AuditPage() {
   }
   function narrow(status, login = false) {
     setStatus(status)
+    if (login && moaviF.match === 'any') setMoaviF(prev => ({ ...prev, match: 'all' }))
     setLoginOnly(login)
     first()
     cards.go('logs')
@@ -601,7 +611,8 @@ export default function AuditPage() {
       : []
   const ratio = n => (n != null && total ? g('percent', { n: Math.round((n * 100) / total) }) : '')
   const active = Object.entries(moaviF).filter(([k, v]) => v && v !== MOAVI_AUDIT_EMPTY[k])
-  const condition = ([k, v]) => g(k) + ' · ' + (['from', 'to'].includes(k) ? stamp(v, dateLocale) : v)
+  const condition = ([k, v]) =>
+    g(k) + ' · ' + (['from', 'to'].includes(k) ? stamp(v, dateLocale) : k === 'match' ? 'OR' : v)
   const headers = columns.filter(c => c.field !== 'details').map(c => c.headerName)
   return (
     <div className='sg'>
@@ -849,6 +860,7 @@ export default function AuditPage() {
             <>
               <Button onClick={() => setDraft(MOAVI_AUDIT_EMPTY)}>{g('reset')}</Button>
               <Button
+                disabled={!validAuditTime(draft.from) || !validAuditTime(draft.to)}
                 variant='contained'
                 onClick={() => {
                   setMoaviF(draft)

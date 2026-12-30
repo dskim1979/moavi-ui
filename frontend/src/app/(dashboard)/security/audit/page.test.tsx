@@ -126,3 +126,30 @@ it('does not broaden an OR query to compute failure counts', async () => {
   expect(stats?.today).toBe(5)
   expect(stats?.days).toHaveLength(7)
 })
+
+it('applies the final second of a local period and keeps invalid calendar dates out of the request', async () => {
+  const calls: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      calls.push(url)
+      return new Response(JSON.stringify({ data: [row(1)], meta: { total: 1 } }))
+    })
+  )
+  renderWithProviders(<AuditPage />)
+  await screen.findByText('a@x')
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced search' }))
+  const to = screen.getByRole('textbox', { name: 'To' })
+  fireEvent.change(to, { target: { value: '2026-02-31 13:15' } })
+  expect(screen.getByRole('button', { name: 'Apply filters' })).toBeDisabled()
+  fireEvent.change(to, { target: { value: '2026-12-30 13:15:14' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }))
+  await waitFor(() =>
+    expect(
+      calls.some(
+        url =>
+          new URL(url, 'http://x').searchParams.get('endDate') === new Date('2026-12-30T13:15:14.999').toISOString()
+      )
+    ).toBe(true)
+  )
+})
