@@ -7698,6 +7698,27 @@ patch(FE / "src/components/login/LoginAuthTabs.tsx", [
      "'&&': { backgroundColor: 'transparent !important' }"),
 ])
 
+# 보안 및 액세스 한눈에 — 사용자·권한·감사 기록·규정 준수
+# 이전 화면용 치환이 끝난 뒤 대체한 페이지와 공통 컴포넌트를 원본 그대로 유지한다.
+for _dir in ("app/(dashboard)/security", "components/moavi/security"):
+    for _source in (KIT / "overlay/src" / _dir).rglob("*"):
+        if _source.is_file():
+            copy(_source, FE / _source.relative_to(KIT / "overlay"))
+
+_security_labels = _json.loads((KIT / "i18n/security-glance.json").read_text(encoding="utf-8"))
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _file = FE / f"src/messages/{_lang}.json"
+    _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _security_labels.items()}
+    _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    _before = _file.read_text(encoding="utf-8")
+    _after = re.sub(r'^\{\n(?:  "securityGlance": \{\n.*?^  \},\n)?',
+                    lambda m: '{\n  "securityGlance": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    if _json.loads(_after)["securityGlance"] != _labels:
+        sys.exit(f"{_file} 보안 화면 문구 위치를 확인하세요.")
+    if _after != _before:
+        _file.write_text(_after, encoding="utf-8")
+        changed.append(str(_file.relative_to(ROOT)))
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

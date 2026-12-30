@@ -36,7 +36,7 @@ export function useMailReady(active = true): MailReady & { reload: () => void } 
 
 const SETTINGS_HREF = '/settings?tab=notifications'
 
-function MailNotReady({ mail, en }: { mail: MailReady; en: boolean }) {
+export function MailNotReady({ mail, en }: { mail: MailReady; en: boolean }) {
   if (mail.loading || mail.ready) return null
   return (
     <Alert severity='warning' data-testid='mail-not-ready' sx={{ mb: 2 }}
@@ -52,7 +52,7 @@ type InviteResult = { email: string; status: 'sent' | 'exists' | 'invalid' | 'fa
 
 /** 사용자 초대: 쉼표 · 세미콜론 · 줄바꿈으로 여러 주소 */
 export function InviteUsersDialog({ open, onClose, onDone, mail }: { open: boolean; onClose: () => void; onDone: () => void; mail: MailReady }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const say = (ko: string, e: string) => (en ? e : ko)
   const reauth = useAdminReauth()
   const [raw, setRaw] = useState('')
@@ -146,7 +146,7 @@ export function InviteUsersDialog({ open, onClose, onDone, mail }: { open: boole
 export function SendEmailLinkDialog({ open, onClose, user, kind, mail }: {
   open: boolean; onClose: () => void; user: { id: string; email: string } | null; kind: 'invite' | 'reset'; mail: MailReady
 }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const say = (ko: string, e: string) => (en ? e : ko)
   const reauth = useAdminReauth()
   const [busy, setBusy] = useState(false)

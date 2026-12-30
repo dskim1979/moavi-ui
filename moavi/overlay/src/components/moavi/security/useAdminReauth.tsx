@@ -33,7 +33,7 @@ const TEXT = {
 }
 
 function ReauthDialog({ ask, busy, onSubmit, onCancel }: { ask: Ask; busy: boolean; onSubmit: (c: Cred) => void; onCancel: () => void }) {
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const ready = password !== '' && (!ask.totp || code.trim() !== '')
@@ -68,7 +68,7 @@ export function useAdminReauth(): {
   fetch: (url: string, init: { method: string; body?: Record<string, unknown> }, title?: string) => Promise<Response | null>
   dialog: ReactNode
 } {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const [ask, setAsk] = useState<Ask | null>(null)
   const [busy, setBusy] = useState(false)
   const waiting = useRef<((c: Cred | null) => void) | null>(null)
