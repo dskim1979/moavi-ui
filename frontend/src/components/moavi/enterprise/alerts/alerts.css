@@ -4,7 +4,7 @@
   --red: #c32240; --orange: #984d05; --purple: #7750d3; --teal: #007f8c;
   --hot: #ee5365; --warm: #f5ac39;
   display: flex; flex-direction: column; gap: 16px; min-width: 0;
-  font-size: 14px; line-height: 1.45; font-weight: 500; font-variant-numeric: tabular-nums;
+  font-size: 13px; line-height: 1.45; font-weight: 500; font-variant-numeric: tabular-nums;
   letter-spacing: -.015em; color: var(--fg); container-type: inline-size;
 }
 .ma-page[data-theme=dark] {
@@ -13,10 +13,10 @@
   --blue: #89beff; --red: #ff8998; --orange: #ffc567; --purple: #bda1ff; --teal: #5adae4;
 }
 .ma-page :is(h1,h2,h3,p) { margin: 0; color: inherit }
-.ma-page h1 { font-size: 26px; letter-spacing: -.045em }
-.ma-page h2 { font-size: 16px; letter-spacing: -.03em }
-.ma-page h3 { font-size: 20px; letter-spacing: -.035em }
-.ma-page small { font-size: 12.5px; color: var(--muted); font-weight: 500 }
+.ma-page h1 { font-size: 20px; letter-spacing: -.045em }
+.ma-page h2 { font-size: 14px; letter-spacing: -.03em }
+.ma-page h3 { font-size: 15px; letter-spacing: -.035em }
+.ma-page small { font-size: 12px; color: var(--muted); font-weight: 500 }
 .ma-page i[class^=ri-] { font-size: 1.14em; vertical-align: middle; flex-shrink: 0 }
 .ma-page .ma-btn {
   display: inline-flex; justify-content: center; align-items: center; gap: 6px; cursor: pointer;
@@ -40,8 +40,8 @@
 .ma-critical { --tone: var(--red); --bar: var(--hot) }
 .ma-warning { --tone: var(--orange); --bar: var(--warm) }
 .ma-info { --tone: var(--blue); --bar: var(--blue) }
-.ma-now strong { font-size: 16px; color: var(--tone) }
-.ma-now .ma-old { min-width: 180px; max-width: 52%; justify-content: flex-start; flex: 1; padding-left: 18px; border-left: 1px solid var(--line); border-radius: 0; font-size: 14px }
+.ma-now strong { font-size: 14px; color: var(--tone) }
+.ma-now .ma-old { min-width: 180px; max-width: 52%; justify-content: flex-start; flex: 1; padding-left: 18px; border-left: 1px solid var(--line); border-radius: 0; font-size: 13px }
 .ma-summary { background: linear-gradient(110deg, color-mix(in srgb,var(--paper) 60%,var(--soft)),var(--paper) 35%,var(--paper) 70%,color-mix(in srgb,var(--paper) 95%,var(--purple))) }
 .ma-trend { padding: 12px 20px }
 .ma-trend div { display: flex; height: 64px; align-items: end; gap: 3px; margin-top: 20px }
@@ -51,12 +51,12 @@
 .ma-tiles .ma-tile { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; margin: 0 8px; padding: 4px 12px; text-align: left; position: relative; white-space: normal }
 .ma-tile+.ma-tile:before { content: ''; position: absolute; left: -9px; width: 1px; height: 88%; background: var(--edge) }
 .ma-tile[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--blue); background: var(--soft) }
-.ma-tile>b { font-size: 15px; overflow-wrap: anywhere }
-.ma-tile strong { font-size: 26px; line-height: 1.2; letter-spacing: -.03em }
-.ma-tile strong small { margin-left: 4px; font-size: 14px }
+.ma-tile>b { font-size: 13px; overflow-wrap: anywhere }
+.ma-tile strong { font-size: 22px; line-height: 1.2; letter-spacing: -.03em }
+.ma-tile strong small { margin-left: 4px; font-size: 12px }
 .ma-bubble,.ma-chip { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; justify-content: center; color: var(--tone,var(--blue)); background: color-mix(in srgb,currentColor 10%,transparent) }
-.ma-chip { font-size: 12.5px; padding: 3px 8px; border-radius: 6px; font-weight: 700; white-space: nowrap }
-.ma-bubble { width: 34px; height: 34px; border-radius: 50%; font-size: 16px }
+.ma-chip { font-size: 12px; padding: 3px 8px; border-radius: 6px; font-weight: 700; white-space: nowrap }
+.ma-bubble { width: 34px; height: 34px; border-radius: 50%; font-size: 14px }
 .ma-page :is([data-kind=vm],[data-kind=gpu]) .ma-bubble { --tone: var(--purple) }
 .ma-page [data-kind=storage] .ma-bubble { --tone: var(--teal) }
 .ma-rail,.ma-keys { grid-column: 1/-1; display: flex; gap: 3px }
@@ -70,7 +70,7 @@
 .ma-filters { padding: 12px 18px; border-bottom: 1px solid var(--edge) }
 .ma-filters label { position: relative; flex: 1; min-width: 140px }
 .ma-filters i { position: absolute; left: 10px; top: 9px; color: var(--muted) }
-.ma-filters input,.ma-filters select,.ma-body select { background: var(--paper); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; height: 35px; min-width: 0; max-width: 100%; padding: 0 9px; font: inherit; font-size: 13.5px }
+.ma-filters input,.ma-filters select,.ma-body select { background: var(--paper); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; height: 35px; min-width: 0; max-width: 100%; padding: 0 9px; font: inherit; font-size: 13px }
 .ma-filters input { width: 100%; padding-left: 36px }
 .ma-filters input::placeholder { color: var(--muted) }
 .ma-rows { max-height: max(448px,100dvh - 452px); overflow-y: auto }
@@ -78,14 +78,14 @@
 .ma-row+.ma-row { border-top: 1px solid var(--edge) }
 .ma-row[aria-pressed=true] { background: var(--soft); box-shadow: inset 4px 0 var(--blue) }
 .ma-row[aria-pressed=true] :is(.ma-main b,.ma-main .ma-chip),.ma-row[aria-pressed=true]>i { color: var(--blue) }
-.ma-main { flex: 1; min-width: 0; font-size: 15.5px }
-.ma-main .ma-chip { color: var(--muted); padding: 2px 7px; font-size: 12px }
-.ma-age { text-align: right; font-size: 13.5px }
+.ma-main { flex: 1; min-width: 0; font-size: 13.5px }
+.ma-main .ma-chip { color: var(--muted); padding: 2px 7px; font-size: 11.5px }
+.ma-age { text-align: right; font-size: 12.5px }
 .ma-row small,.ma-resource small,.ma-hint b,.ma-actions small { display: block; margin-top: 3px }
 .ma-body,.ma-actions { padding: 15px 20px; overflow-wrap: anywhere }
 .ma-body p { color: var(--muted); margin-top: 7px; line-height: 1.6 }
 .ma-body select { width: 100%; margin-top: 9px }
-.ma-resource { padding: 11px 14px; border-radius: 9px; margin: 14px 0; background: var(--sub); font-size: 15px }
+.ma-resource { padding: 11px 14px; border-radius: 9px; margin: 14px 0; background: var(--sub); font-size: 13.5px }
 .ma-body dl { margin: 17px 0; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 11px }
 .ma-body dt { color: var(--muted); gap: 6px }
 .ma-body dd { margin: 0; text-align: right; font-weight: 650 }
@@ -93,7 +93,7 @@
 .ma-gauge { grid-column: 1/-1; height: 5px; border-radius: 4px; background: var(--edge); position: relative }
 .ma-gauge span { display: block; height: 100%; background: var(--warm); border-radius: 4px }
 .ma-gauge i { position: absolute; top: -2px; width: 2px; height: 9px; background: var(--fg) }
-.ma-hint { padding: 11px 14px; font-size: 13.5px; line-height: 1.55; border-radius: 9px; background: color-mix(in srgb,var(--soft) 72%,var(--paper)) }
+.ma-hint { padding: 11px 14px; font-size: 13px; line-height: 1.55; border-radius: 9px; background: color-mix(in srgb,var(--soft) 72%,var(--paper)) }
 .ma-hint b { color: var(--blue); margin: 0 0 4px }
 .ma-actions { border-top: 1px solid var(--edge) }
 .ma-actions small { margin: 0 0 10px }
@@ -106,7 +106,7 @@
   .ma-order { visibility: hidden; width: 0; height: 0 }
   .ma-tiles .ma-tile { margin: 0 4px; padding: 5px; gap: 5px }
   .ma-tile+.ma-tile:before { left: -5px }
-  .ma-tile strong { font-size: 20px }
+  .ma-tile strong { font-size: 18px }
   .ma-keys { gap: 6px; font-size: 12px }
   .ma-rows .ma-row { padding: 8px 11px; gap: 8px }
 }
@@ -123,7 +123,7 @@
   .ma-tile .ma-bubble,.ma-row>i,.ma-old small { display: none }
   .ma-tiles .ma-tile { grid-template-columns: 1fr auto }
   .ma-row .ma-main .ma-flex { flex-wrap: wrap; gap: 3px }
-  .ma-main { font-size: 14px }
+  .ma-main { font-size: 13px }
   .ma-age { font-size: 12px }
   .ma-actions .ma-flex,.ma-batch>div { flex-wrap: wrap }
   .ma-actions .ma-btn { min-width: 84px }
