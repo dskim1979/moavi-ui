@@ -4115,6 +4115,21 @@ patch(FE / "src/app/(dashboard)/settings/page.jsx", [
      "new Event('moavi-ai-settings')"),
 ])
 
+# 하드웨어 상태 한눈에 보기
+_hardware_labels = _json.loads((KIT / "i18n/hardware.json").read_text(encoding="utf-8"))
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _file = FE / f"src/messages/{_lang}.json"
+    _before = _file.read_text(encoding="utf-8")
+    _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _hardware_labels.items()}
+    _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    _after = re.sub(r'^\{\n(?:  "hardwareHealth": \{\n.*?^  \},\n)?',
+                    lambda m: '{\n  "hardwareHealth": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    if _json.loads(_after)["hardwareHealth"] != _labels:
+        sys.exit(f"{_file} 하드웨어 상태 문구 위치를 확인하세요.")
+    if _after != _before:
+        _file.write_text(_after, encoding="utf-8")
+        changed.append(str(_file.relative_to(ROOT)))
+
 # 리소스 한눈에 보기. 화면과 UI 시험은 6-1의 overlay에서 복사한다.
 _resource_labels = _json.loads((KIT / "i18n/resources.json").read_text(encoding="utf-8"))
 for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):

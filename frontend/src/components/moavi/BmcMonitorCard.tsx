@@ -107,7 +107,7 @@ export default function BmcMonitorCard({ refreshKey = 0, serverLink }: {
     }
   }
 
-  if (!view || !form) return <Card variant='outlined'><CardContent><CircularProgress size={20} /></CardContent></Card>
+  if (!view || !form) return msg ? <Alert severity='error'>{msg.text}</Alert> : <Card variant='outlined'><CardContent><CircularProgress size={20} /></CardContent></Card>
 
   const set = (k: string, v: any) => setForm(f => (f ? { ...f, [k]: v } : f))
   const fmt = (ms: number | null) => (ms ? new Date(ms).toLocaleString(locale === 'en' ? 'en-GB' : 'ko-KR', { hour12: false }) : '-')
