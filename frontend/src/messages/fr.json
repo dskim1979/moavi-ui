@@ -11092,6 +11092,15 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "cidr": "Plage d’adresses",
+    "impact": "Impact de la règle",
+    "matching": "Observations correspondantes",
+    "sample": "Paires des 200 dernières observations en attente au plus. Le résultat peut varier.",
+    "snapshot": "Chaque plage actuelle est enregistrée séparément. Les modifications de VM ou de liste ne sont pas suivies.",
+    "single": "Sélectionnez une seule plage lors de la modification.",
+    "exception": "Vérifier l’exception VM",
+    "pairHint": "Choisissez des VM du même cluster et une seule zone de destination.",
+    "partialWrite": "Enregistrement partiel possible. Vérifiez le brouillon.",
     "newZone": "Créer une zone",
     "zoneSearch": "Rechercher une zone",
     "vmSearch": "Nom, ID ou adresse de VM",

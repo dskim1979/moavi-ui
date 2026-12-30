@@ -11207,6 +11207,15 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "cidr": "Address range",
+    "impact": "Rule impact",
+    "matching": "Matching observations",
+    "sample": "Based on address pairs in up to 200 pending observations. Actual results may differ.",
+    "snapshot": "Each current address range is saved separately. Changes to the VM or list do not update the rules.",
+    "single": "Select one address range when editing.",
+    "exception": "Review VM exception",
+    "pairHint": "Choose VMs in the same cluster. Destinations must belong to one zone.",
+    "partialWrite": "Some entries may have been saved. Close and check the draft.",
     "newZone": "Create zone",
     "zoneSearch": "Search zones",
     "vmSearch": "Search VM name, ID or address",

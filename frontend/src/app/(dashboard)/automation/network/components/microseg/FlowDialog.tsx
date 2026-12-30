@@ -2,7 +2,7 @@
 
 import { NetPanel, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Select, Stack,
   TextField, ToggleButton, ToggleButtonGroup, Tooltip,
@@ -17,6 +17,9 @@ import type { IPFilterGuest, MicrosegFlow, MicrosegZone } from '@/lib/microseg/t
 import { DialogErrorLine, ONE_LINE_SX, useDialogAction } from './dialogParts'
 import { flowZoneHint, type FlowZoneHint } from './flowZoneHint'
 import { FLOW_PROTOS, maskedCidr, validateFlowForm } from './zoneForm'
+import type { ZoneEdits } from './useZoneEdits'
+import { AdminContext } from '@/components/moavi/enterprise/network/NetworkShell'
+import RuleComposer from '@/components/moavi/enterprise/network/rules/RuleComposer'
 import MoaviFlowAssist from '@/components/moavi/enterprise/network/rules/MoaviFlowAssist'
 
 /** What the dialog hands to onSave: the strict body of POST/PUT /flows without the draft version. */
@@ -31,7 +34,8 @@ export type FlowSaveValues = {
   origin: string
 }
 
-type Props = {
+export type FlowDialogProps = {
+  edits?: ZoneEdits
   flow: MicrosegFlow | null
   zones: MicrosegZone[]
   /** What a new flow starts from (ignored when editing): the Network flows page prefills the zones and the service. */
@@ -67,9 +71,10 @@ type SideProps = {
 }
 
 /** One side of a flow: a zone or a CIDR, on one line. */
-function FlowSide({ side, kind, zoneId, cidr, zones, error, disabled, cidrBlocked, hint, onKind, onZone, onCidr }: SideProps) {
+export function FlowSide({ side, kind, zoneId, cidr, zones, error, disabled, cidrBlocked, hint, onKind, onZone, onCidr }: SideProps) {
   const t = useTranslations('microsegPilot.policy.flowDialog')
   const tv = useTranslations()
+  const admin = useContext(AdminContext)
   const masked = kind === 'cidr' ? maskedCidr(cidr) : null
   const message = error ? tv(error, { masked: masked ?? '' }) : undefined
   const shownHint = kind === 'cidr' && !message ? hint : null
@@ -92,7 +97,7 @@ function FlowSide({ side, kind, zoneId, cidr, zones, error, disabled, cidrBlocke
 
   return (
     <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start', minWidth: 0 }}>
-      <ToggleButtonGroup
+      {!admin && <ToggleButtonGroup
         exclusive
         size='small'
         value={kind}
@@ -107,7 +112,7 @@ function FlowSide({ side, kind, zoneId, cidr, zones, error, disabled, cidrBlocke
             <ToggleButton value='cidr' disabled={disabled || blocked} sx={{ textTransform: 'none', px: 1.5 }}>{t('kindCidr')}</ToggleButton>
           </Box>
         </Tooltip>
-      </ToggleButtonGroup>
+      </ToggleButtonGroup>}
       {kind === 'zone' ? (
         <FormControl size='small' fullWidth error={!!message} sx={SMALL_SELECT_SX} disabled={disabled}>
           <InputLabel id={`flow-${side}-zone-label`}>{zoneLabel}</InputLabel>
@@ -140,7 +145,7 @@ function FlowSide({ side, kind, zoneId, cidr, zones, error, disabled, cidrBlocke
  * The zone members of the clusters, with their addresses, as the engine's last full run saw them. A cluster not yet
  * computed, or whose read failed, gives none: the dialog then offers no zone, nothing else changes.
  */
-function useZoneMembers(clusterIds: readonly string[] | undefined): IPFilterGuest[] {
+export function useZoneMembers(clusterIds: readonly string[] | undefined): IPFilterGuest[] {
   const reads = useMergedClusters(clusterIds ?? [], useClusterIPFilter)
   return useMemo(() => (clusterIds ?? []).flatMap(id => {
     const data = reads.byCluster[id]
@@ -149,7 +154,13 @@ function useZoneMembers(clusterIds: readonly string[] | undefined): IPFilterGues
 }
 
 /** Create or edit a flow: source, destination, protocol, ports, comment. */
-export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, onClose, connectionId, flows }: Props) {
+export default function FlowDialog(props: FlowDialogProps) {
+  const admin = useContext(AdminContext)
+  if (admin && props.edits) return <RuleComposer {...props} edits={props.edits} ipsets={admin.ipsets} />
+  return <BasicFlowDialog {...props} />
+}
+
+function BasicFlowDialog({ flow, zones, initial, clusterIds, onSave, onClose, connectionId, flows }: FlowDialogProps) {
   const t = useTranslations()
   const td = useTranslations('microsegPilot.policy.flowDialog')
   const tr = useNetText()

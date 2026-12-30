@@ -11052,6 +11052,15 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "cidr": "Adressbereich",
+    "impact": "Regelauswirkung",
+    "matching": "Passende Beobachtungen",
+    "sample": "Adresspaare aus bis zu 200 offenen Beobachtungen. Ergebnisse können abweichen.",
+    "snapshot": "Aktuelle Bereiche werden einzeln gespeichert. Änderungen an VM oder Liste aktualisieren sie nicht.",
+    "single": "Beim Bearbeiten einen Bereich wählen.",
+    "exception": "VM-Ausnahme prüfen",
+    "pairHint": "VMs desselben Clusters wählen. Ziele müssen in einer Zone liegen.",
+    "partialWrite": "Mögliche Teilspeicherung. Entwurf prüfen.",
     "newZone": "Zone erstellen",
     "zoneSearch": "Zonen suchen",
     "vmSearch": "VM-Name, ID oder Adresse",

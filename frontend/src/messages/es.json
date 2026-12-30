@@ -11092,6 +11092,15 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "cidr": "Rango de direcciones",
+    "impact": "Impacto de la regla",
+    "matching": "Observaciones coincidentes",
+    "sample": "Pares de hasta 200 observaciones pendientes. El resultado puede variar.",
+    "snapshot": "Se guarda cada rango actual. Los cambios en la VM o lista no lo actualizan.",
+    "single": "Seleccione un rango al editar.",
+    "exception": "Revisar excepción de VM",
+    "pairHint": "Elija VM del mismo clúster con destinos de una misma zona.",
+    "partialWrite": "Puede haber cambios guardados. Revise el borrador.",
     "newZone": "Crear zona",
     "zoneSearch": "Buscar zonas",
     "vmSearch": "Nombre, ID o dirección",
