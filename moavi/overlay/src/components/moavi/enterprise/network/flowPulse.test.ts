@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, groupPorts, portCat, pulseService, topCats } from './flowPulse'
+import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, filterPulseInput, groupPorts, portCat, pulseService, topCats } from './flowPulse'
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
 const vm = (vmid: number, name: string, ip: string, status = 'running'): MapMember => ({ key: `qemu/${vmid}`, name, vmid, node: 'n1', type: 'qemu', status, ips: [ip], pending: false })
@@ -152,4 +152,20 @@ describe('buildFlowPulse', () => {
     const m = buildFlowPulse({ ...input(), members: null })
     expect(m.zones.every(z => z.unknown && z.vms.length === 0)).toBe(true)
   })
+})
+
+it('filters individual observations before joining ports, counts, VM addresses and timestamps', () => {
+  const data = input()
+  const now = Date.parse('2026-12-30T10:00:00Z')
+  const latest = { ...data.suggestions[0], last_seen: '2026-12-30T09:30:00Z' }
+  data.suggestions = [
+    latest, { ...latest, hits: 7, dport: '443' },
+    { ...latest, hits: 23, dport: '3389', last_seen: '2026-12-30T08:00:00Z' },
+    { ...latest, hits: 2, last_seen: '' },
+  ]
+  const result = buildFlowPulse(filterPulseInput(data, 'remote', '1h', now))
+  expect(result.links).toMatchObject([{ services: [{ port: 22 }], hits: 42, lastSeen: latest.last_seen }])
+  expect(result.totals).toEqual({ allowed: 0, blocked: 2, unprotected: 0 })
+  expect(data.suggestions).toHaveLength(4)
+  expect(filterPulseInput(data, '', '1h', now).flows).toHaveLength(3)
 })

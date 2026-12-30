@@ -6,7 +6,7 @@
 
 import type { MicrosegFlow, MicrosegSuggestion } from '@/lib/microseg/types'
 import { serviceName } from '@/lib/network/serviceNames'
-import { bareIp, byGuestPair, type MapInput, type MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
+import { bareIp, byGuestPair, type MapInput, type MapMember, type SeenPeriod } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
 export type PulseKind = 'allowed' | 'blocked' | 'unprotected'
 /** 선의 한쪽 끝: 영역(id), 외부 네트워크(출발지 · 도착지 주소), 그리지 않은 영역 묶음 */
@@ -127,8 +127,22 @@ const endKey = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}`
 /** 관찰된 흐름의 kind → 그림의 kind (차단됨 / 정책을 켜면 막힐 것 = 지금은 보호 안 됨) */
 const observedKind = (s: MicrosegSuggestion): PulseKind => (s.kind === 'blocked' ? 'blocked' : 'unprotected')
 
+// 최근 관찰 시각 기준. 날짜가 없는 관찰과 시각이 없는 허용 규칙은 기존 지도처럼 남긴다.
+const PERIOD_MS = { '1h': 3_600_000, '24h': 86_400_000, '7d': 604_800_000 }
+
+export function filterPulseInput(input: MapInput, service: string, period: SeenPeriod, now: number): MapInput {
+  if (!service && period === 'all') return input
+  const matches = (flow: { dport: string }) => !service || portCat(/^\d+$/.test(flow.dport.trim()) ? Number(flow.dport) : null) === service
+  const since = period === 'all' ? -Infinity : now - PERIOD_MS[period]
+  return {
+    ...input,
+    flows: input.flows.filter(matches),
+    suggestions: input.suggestions.filter(s => matches(s) && !(Date.parse(s.last_seen) < since)),
+  }
+}
+
 /** `expanded`: VM 을 모두 펼친 영역 (+N 을 누른 영역) */
-export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set()): PulseModel {
+export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set(), priority?: { zone?: string | null; vm?: string | null }): PulseModel {
   const zonesById = new Map(input.zones.map(z => [z.id, z]))
   const members = input.members ?? null
   // 영역마다 주소 → VM
@@ -171,7 +185,7 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
   const order = new Map(input.zones.map((z, i) => [z.id, i]))
   const picked = new Set(
     [...input.zones]
-      .sort((a, b) => (touches.get(b.id) ?? 0) - (touches.get(a.id) ?? 0) || order.get(a.id)! - order.get(b.id)!)
+      .sort((a, b) => Number(b.id === priority?.zone) - Number(a.id === priority?.zone) || (touches.get(b.id) ?? 0) - (touches.get(a.id) ?? 0) || order.get(a.id)! - order.get(b.id)!)
       .slice(0, limits.zones)
       .map(z => z.id),
   )
@@ -186,7 +200,7 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
   ]
   const zonesOut: PulseZone[] = shownZones.map(z => {
     const all = z.id === PULSE_UNZONED ? unzoned : members?.get(z.id) ?? null
-    const sorted = [...(all ?? [])].sort((a, b) => Number(linked.has(b.key)) - Number(linked.has(a.key))
+    const sorted = [...(all ?? [])].sort((a, b) => Number(b.key === priority?.vm) - Number(a.key === priority?.vm) || Number(linked.has(b.key)) - Number(linked.has(a.key))
       || Number(b.status === 'running') - Number(a.status === 'running') || byText(a.name, b.name))
     const vms = sorted.slice(0, expanded.has(z.id) ? Math.max(limits.vms, PULSE_EXPANDED_VMS) : limits.vms).map(m => ({ key: m.key, name: m.name || `${m.vmid}`, running: m.status === 'running', ip: m.ips[0] ? bareIp(m.ips[0]) : '' }))
     const blockedIn = input.suggestions.filter(x => x.status === 'pending' && x.kind === 'blocked' && x.dst_zone_id === z.id).length
@@ -248,13 +262,19 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
     return name || e.zone !== PULSE_UNZONED ? { kind: 'zone', name } : { kind: 'unzoned' }
   }
   const rows: PulseRuleRow[] = []
+  const byRecipient = new Map<string, Raw[]>()
+  for (const r of raw) {
+    if (!r.toVm) continue
+    const seen = byRecipient.get(r.toVm) ?? []
+    seen.push(r)
+    byRecipient.set(r.toVm, seen)
+  }
   for (const z of zonesOut) {
     const inbound: PulseEntry[] = input.flows
       .filter((f: MicrosegFlow) => f.dst_zone_id === z.id && !f.dst_cidr)
       .map(f => ({ kind: 'allowed' as const, dir: 'in' as const, peer: f.src_cidr ? { kind: 'external' as const, name: /^(0\.0\.0\.0|::)\/0$/.test(f.src_cidr) ? undefined : f.src_cidr } : { kind: 'zone' as const, name: zonesById.get(f.src_zone_id)?.name }, service: pulseService(f.proto, f.dport) }))
     for (const vm of z.vms) {
-      const seen: PulseEntry[] = raw
-        .filter(r => r.kind !== 'allowed' && r.toVm === vm.key)
+      const seen: PulseEntry[] = (byRecipient.get(vm.key) ?? [])
         .map(r => ({ kind: r.kind, dir: 'in' as const, peer: peerOf(r.from, r.fromVm), service: r.svc.text }))
       const entries: PulseEntry[] = []
       const keys = new Set<string>()
