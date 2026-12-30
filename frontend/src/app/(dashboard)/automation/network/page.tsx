@@ -29,6 +29,7 @@ import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
 import MoaviDriftNotice, { DriftTabLabel } from '@/components/moavi/enterprise/network/MoaviDriftNotice'
 import { MonitoringShortcuts, TabActions } from '@/components/moavi/enterprise/network/overview/Overview'
+import { useCollectionSettings } from '@/components/moavi/enterprise/network/overview/useCollectionSettings'
 import { linkedView, type View } from '@/components/moavi/enterprise/network/overview/model'
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
@@ -67,7 +68,8 @@ export default function NetworkAutomationPage() {
   const [link] = useState(() => parseNetworkLink(params))
   const [initialView, setInitialView] = useState<View | undefined>(() => linkedView(params?.get('tab'), params?.get('sub'), link.vm))
   const [chosenTab, setActiveTab] = useState(initialView ? TAB.dashboard : link.tab ?? 0)
-  const [action, setAction] = useState<'guide' | 'rule'>()
+  const [action, setAction] = useState<'guide'>()
+  const collection = useCollectionSettings()
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
   const [tools, setTools] = useState<'zone' | 'vm' | 'plan' | 'preflight'>()
   const [target, setTarget] = useState(link.vm)
@@ -328,7 +330,7 @@ export default function NetworkAutomationPage() {
                 {one(records ? 'backToRecords' : 'recordDetails')}
               </Button>}
             {flowsLicensed && selectedConnection &&
-              <MonitoringShortcuts key={selectedConnection} collection={() => onShellChange(FLOW_BASE)} />}
+              <MonitoringShortcuts key={selectedConnection} collection={collection} />}
           </>}
           groups={netGroups}
           value={shellValue}
@@ -338,7 +340,10 @@ export default function NetworkAutomationPage() {
                   {activeTab === TAB.dashboard ? <div ref={setHeader} /> :
                     <TabActions key={selectedConnection} connection={selectedConnection || ''} connections={connections}
                       licensed={flowsLicensed} firewall={!loadError && currentOptions?.enable === 1}
-                      onOpen={next => { changeTab(TAB.dashboard); setAction(next) }} />}
+                      onOpen={next => {
+                        if (next === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
+                        else { changeTab(TAB.dashboard); setAction(next) }
+                      }} />}
                   <FormControl size="small" sx={{ minWidth: 200 }}>
                     <InputLabel>{t('firewall.connection')}</InputLabel>
                     {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
@@ -413,12 +418,11 @@ export default function NetworkAutomationPage() {
             <DashboardTab
               key={selectedConnection}
               overview={{
-                records, header, action, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
+                records, header, action, collection, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
                 firewall: !loadError && currentOptions?.enable === 1,
                 open: where => {
                   if (where === 'drifts') openMicroseg('drifts')
                   else if (where === 'zones') changeTab(ZONES_TAB)
-                  else if (where === 'collection') onShellChange(FLOW_BASE)
                   else if (where === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
                   else setTools(where)
                 },

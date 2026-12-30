@@ -9,12 +9,14 @@ import { useRBAC } from '@/contexts/RBACContext'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import type { FirewallCoverage } from '@/hooks/useZeroTrust'
 import type { TelemetryHealth } from '@/lib/sflow/telemetryState'
+import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
+import { POSTURE_SUGGESTIONS_LIMIT } from '@/app/(dashboard)/automation/network/components/dashboardPosture'
 import { FLOW_WINDOW } from './FlowSearch'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
 import { useGroupGuests } from '@/app/(dashboard)/automation/network/components/microseg/useGroupGuests'
-import { mergeClusterEvents, policyScope } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
+import { mergeClusterEvents, policyScope, shownFlows } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
 import { EVENTS_PAGE, EVENTS_PAGES } from '@/app/(dashboard)/automation/network/components/postureTimeline'
-import { usePolicyEvents } from '@/app/(dashboard)/automation/network/components/usePolicyReads'
+import { usePolicyCoverage, usePolicyEvents } from '@/app/(dashboard)/automation/network/components/usePolicyReads'
 import { useZoneEdits } from '@/app/(dashboard)/automation/network/components/microseg/useZoneEdits'
 import { useNow } from '@/app/(dashboard)/automation/network/components/microseg/useNow'
 import { useStoredChoice } from '@/app/(dashboard)/automation/network/components/microseg/useStoredChoice'
@@ -56,11 +58,12 @@ export type OverviewControls = {
   header: HTMLElement | null
   records?: boolean
   initialView?: View
-  action?: 'guide' | 'rule'
+  action?: 'guide'
+  collection?: () => void
   targetVm?: number
   odd: boolean
   firewall: boolean
-  open: (target: 'preflight' | 'plan' | 'zone' | 'vm' | 'collection' | 'drifts' | 'zones' | 'firewall') => void
+  open: (target: 'preflight' | 'plan' | 'zone' | 'vm' | 'drifts' | 'zones' | 'firewall') => void
 }
 type Props = {
   controls: OverviewControls
@@ -114,14 +117,16 @@ export function OverviewLoading({ controls, failed, retry }: { controls: Overvie
 }
 
 /** 객체·설정에서도 현황과 같은 수집 설정과 탐지 정책을 연다. */
-export function MonitoringShortcuts({ collection }: { collection: () => void }) {
+export function MonitoringShortcuts({ collection }: { collection?: () => void }) {
   const t = useTranslations('networkOne')
   const [opened, setOpened] = useState(false)
   return (
     <>
-      <Button size='small' onClick={collection}>
-        {t('action1')}
-      </Button>
+      {collection && (
+        <Button size='small' onClick={collection}>
+          {t('action1')}
+        </Button>
+      )}
       <Button size='small' onClick={() => setOpened(true)}>
         {t('criteria')}
       </Button>
@@ -177,7 +182,64 @@ function HeaderActions({
   )
 }
 
-/** 다른 묶음에서는 구성 진행도에 필요한 자료만 읽고, 작업은 현황의 같은 창으로 연결한다. */
+// 규칙 창이 열린 동안에만 현황과 같은 범위의 미리보기 자료를 구독한다.
+function TabRule({
+  connection,
+  policy,
+  scope,
+  guests,
+  licensed,
+  canWrite,
+  reload,
+  close,
+  saved,
+  firewall,
+}: {
+  connection: string
+  policy: MicrosegPolicy
+  scope: ReturnType<typeof policyScope>
+  guests: PolicyGuest[]
+  licensed: boolean
+  canWrite: boolean
+  reload: Props['reload']
+  close: () => void
+  saved: () => void
+  firewall: () => void
+}) {
+  const tracked = useTrackedRuns()
+  const edits = useZoneEdits({ connectionId: connection, policy, reloadPolicy: reload, startRun: tracked.startRun })
+  const pending = useMicrosegSuggestions(connection, { status: 'pending', limit: POSTURE_SUGGESTIONS_LIMIT })
+  const traffic = useAnomalies(connection, FLOW_WINDOW, licensed)
+  const coverage = usePolicyCoverage(scope.readIds)
+  const hosts = useMemo(() => inventory(policy, guests, coverage.byCluster), [policy, guests, coverage.byCluster])
+  const rows = shownFlows(pending.data, scope, scope.readIds) || []
+  const graph = paths(
+    policy,
+    hosts,
+    rows,
+    connection,
+    traffic.currentPairs || [],
+    traffic.data?.talkersNow || [],
+    traffic.data?.anomalies || [],
+  )
+  return (
+    <RuleDialog
+      policy={policy}
+      vm={hosts.vm}
+      routes={graph.vm}
+      initial={blankRule(policy)}
+      preview={false}
+      edits={edits}
+      close={close}
+      saved={saved}
+      firewall={firewall}
+      canWrite={canWrite}
+      partial={pending.loading || !!pending.error || rows.length >= POSTURE_SUGGESTIONS_LIMIT}
+    />
+  )
+}
+
+/** 다른 묶음에서도 규칙 창은 지금 탭 위에 연다. */
 export function TabActions({
   connection,
   connections,
@@ -189,9 +251,11 @@ export function TabActions({
   connections: Props['connections']
   licensed: boolean
   firewall: boolean
-  onOpen: (action: 'guide' | 'rule') => void
+  onOpen: (action: 'guide' | 'firewall') => void
 }) {
   const t = useTranslations('networkOne')
+  const [rule, setRule] = useState(false)
+  const [saved, setSaved] = useState(false)
   const now = useNow(30000)
   const read = useMicrosegPolicy(connection || null)
   const policy = read.error ? undefined : read.data
@@ -220,8 +284,31 @@ export function TabActions({
         expanded={false}
         toggleGuide={() => onOpen('guide')}
         canWrite={!!policy && !rbac?.loading && access.canWrite}
-        newRule={() => onOpen('rule')}
+        newRule={() => setRule(true)}
       />
+      {rule && policy && (
+        <MicrosegAccessProvider value={access}>
+          <TabRule
+            connection={connection}
+            policy={policy}
+            scope={scope}
+            guests={group.guests}
+            licensed={licensed}
+            canWrite={!rbac.loading && access.canWrite}
+            reload={read.reload}
+            close={() => setRule(false)}
+            saved={() => {
+              setRule(false)
+              setSaved(true)
+            }}
+            firewall={() => {
+              setRule(false)
+              onOpen('firewall')
+            }}
+          />
+        </MicrosegAccessProvider>
+      )}
+      <Snackbar open={saved} autoHideDuration={4500} message={t('saved')} onClose={() => setSaved(false)} />
     </>
   )
 }
@@ -343,9 +430,7 @@ export default function Overview(p: Props) {
     [actual, setActual] = useState(false)
   const [criteria, setCriteria] = useState(false),
     [auto, setAuto] = useState(false)
-  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>(() =>
-    controls.action === 'rule' ? { value: blankRule(policy), preview: false } : undefined,
-  )
+  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>()
   const [response, setResponse] = useState<Response>()
   const [notice, setNotice] = useState('')
   const hero = useRef<HTMLDivElement>(null)
@@ -420,7 +505,7 @@ export default function Overview(p: Props) {
   }
   const setupActions = [
     () => open('preflight'),
-    () => open('collection'),
+    licensed ? controls.collection : undefined,
     empty ? policyPage : () => setAuto(true),
     () => (setup.watching ? board.onOpenObservation() : policyPage()),
     () => board.onOpenObservation({}),
@@ -661,14 +746,12 @@ export default function Overview(p: Props) {
                 {t('criteria')}
               </button>
             )}
-            <button
-              className={'btn ' + (!done && step === i ? 'primary' : '')}
-              disabled={i === 1 && !licensed}
-              onClick={setupActions[i]}
-            >
-              {t(i === 2 && empty ? 'createZone' : 'action' + i)}
-              <Icon name='chev' size={13} />
-            </button>
+            {setupActions[i] && (
+              <button className={'btn ' + (!done && step === i ? 'primary' : '')} onClick={setupActions[i]}>
+                {t(i === 2 && empty ? 'createZone' : 'action' + i)}
+                <Icon name='chev' size={13} />
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -943,10 +1026,12 @@ export default function Overview(p: Props) {
                 </span>
                 <strong className={hasData ? 'green' : ''}>{t(hasData ? 'clean' : 'noSamples')}</strong>
                 <p>{hasData ? b('anomalyNone') : read('empty')}</p>
-                <button className='btn blue' onClick={() => open('collection')}>
-                  <Icon name='gear' />
-                  {t('action1')}
-                </button>
+                {setupActions[1] && (
+                  <button className='btn blue' onClick={setupActions[1]}>
+                    <Icon name='gear' />
+                    {t('action1')}
+                  </button>
+                )}
               </div>
               <div className='health'>
                 <div className='between'>
@@ -1073,14 +1158,16 @@ export default function Overview(p: Props) {
           <div className='track'>
             <i style={{ width: Math.min(100, 100 * (step === 3 ? setup.elapsed / setup.hours : setup.count / 6)) + '%' }} />
           </div>
-          {collection && step !== 1 && (
+          {collection && step !== 1 && setupActions[1] && (
             <button className='link' onClick={setupActions[1]}>
               {t('action1')}
             </button>
           )}
-          <button className='btn sm end' onClick={setupActions[step]} disabled={step === 1 && !licensed}>
-            {t('action' + step)}
-          </button>
+          {setupActions[step] && (
+            <button className='btn sm end' onClick={setupActions[step]}>
+              {t('action' + step)}
+            </button>
+          )}
           <button className='link' onClick={toggleGuide}>
             {t('unfold')}
             <Icon name='chev' />

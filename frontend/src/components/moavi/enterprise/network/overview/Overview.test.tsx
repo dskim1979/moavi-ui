@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
-import Overview, { OverviewLoading } from './Overview'
+import Overview, { MonitoringShortcuts, OverviewLoading } from './Overview'
 
 const state = vi.hoisted(() => ({ capped: false, eventsFailed: false, fail: false, clean: false, empty: false }))
 vi.mock('@/contexts/RBACContext', () => ({
@@ -62,13 +62,21 @@ const guests = zones.map(({ name }, i) => ({
   tags: ['z-' + name],
   ips: ['10.0.0.' + (i + 1)],
 }))
+const collection = vi.fn()
 const reload = vi.fn().mockResolvedValue(undefined)
 const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ agents: [], version: 2 }))
-function mount(empty = false, write = true, observationLimit?: number, records = false) {
+function mount(empty = false, write = true, observationLimit?: number, records = false, allowCollection = true) {
   const p = empty ? { ...policy, zones: [] } : policy
   return renderWithProviders(
     <Overview
-      controls={{ records, header: null, open: vi.fn(), odd: false, firewall: true }}
+      controls={{
+        records,
+        collection: allowCollection ? collection : undefined,
+        header: null,
+        open: vi.fn(),
+        odd: false,
+        firewall: true,
+      }}
       policy={p}
       known
       guests={guests}
@@ -124,6 +132,19 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 describe('현황 한 페이지', () => {
+  it('처음 구성·빈 상태·하위 탭 줄이 같은 수집 설정 동작을 사용하고 권한 없이는 숨긴다', () => {
+    state.clean = state.empty = true
+    mount(true)
+    renderWithProviders(<MonitoringShortcuts collection={collection} />)
+    const buttons = screen.getAllByRole('button', { name: 'Collection settings' })
+    expect(buttons).toHaveLength(3)
+    for (const button of buttons) fireEvent.click(button)
+    expect(collection).toHaveBeenCalledTimes(3)
+    cleanup()
+    mount(true, true, undefined, false, false)
+    renderWithProviders(<MonitoringShortcuts />)
+    expect(screen.queryByRole('button', { name: 'Collection settings' })).toBeNull()
+  })
   it('정책 조회 실패 후 수치를 대신 표시하지 않고 다시 읽는다', () => {
     const retry = vi.fn()
     renderWithProviders(

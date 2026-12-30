@@ -11828,6 +11828,87 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      '& svg [tabindex]:focus-visible'),
 ])
 
+# n7 · 수집 설정은 설정 페이지로 이동하고 규칙 창은 현재 탭에 연다.
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ('import { linkedView, type View }',
+     "import { useCollectionSettings } from '@/components/moavi/enterprise/network/overview/useCollectionSettings'\nimport { linkedView, type View }",
+     'import { useCollectionSettings }'),
+    ("  const [action, setAction] = useState<'guide' | 'rule'>()",
+     "  const [action, setAction] = useState<'guide'>()\n  const collection = useCollectionSettings()",
+     'const collection = useCollectionSettings()'),
+    ('collection={() => onShellChange(FLOW_BASE)}',
+     'collection={collection}',
+     'collection={collection}'),
+    ('onOpen={next => { changeTab(TAB.dashboard); setAction(next) }}',
+     "onOpen={next => {\n                        if (next === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }\n                        else { changeTab(TAB.dashboard); setAction(next) }\n                      }}",
+     "if (next === 'firewall')"),
+    ('records, header, action, initialView',
+     'records, header, action, collection, initialView',
+     'records, header, action, collection, initialView'),
+    ("else if (where === 'zones') changeTab(ZONES_TAB)\n                  else if (where === 'collection') onShellChange(FLOW_BASE)\n                  else if (where === 'firewall')",
+     "else if (where === 'zones') changeTab(ZONES_TAB)\n                  else if (where === 'firewall')",
+     "changeTab(ZONES_TAB)\n                  else if (where === 'firewall')"),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ('import { byteAxis }',
+     "import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'\nimport { byteAxis }",
+     "import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'"),
+    ('import {\n  formatElapsed,\n  summarizeTelemetry,',
+     'import {\n  summarizeTelemetry,',
+     'import {\n  summarizeTelemetry,'),
+    ("  const detailOf = (detail?: string) => {\n    const match = detail?.match(/nothing received for (\\d+)s/i)\n    return detail && match ? detail.replace(match[0], t('networkOne.silent', { n: match[1] })) : detail\n  }",
+     "  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))",
+     "  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))"),
+    ('formatElapsed(verdict?.seconds_since_seen)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)'),
+])
+
+n7("src/components/settings/SFlowSettingsTab.tsx", [
+    ("import { useTranslations } from 'next-intl'",
+     "import { useLocale, useTimeZone, useTranslations } from 'next-intl'\nimport { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'",
+     "import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'"),
+    ('import { formatElapsed, summarizeTelemetry,',
+     'import { summarizeTelemetry,',
+     'import { summarizeTelemetry,'),
+    ('  const t = useTranslations()',
+     "  const t = useTranslations()\n  const locale = useLocale()\n  const timeZone = useTimeZone()\n  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))",
+     "  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))"),
+    ('title={verdict?.detail ||',
+     'title={detailOf(verdict?.detail) ||',
+     'title={detailOf(verdict?.detail)'),
+    ('{a.detail}',
+     '{detailOf(a.detail)}',
+     '{detailOf(a.detail)}'),
+    ('formatElapsed(verdict?.seconds_since_seen)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)'),
+    ('new Date(lastSeen).toLocaleTimeString()',
+     "new Date(lastSeen).toLocaleTimeString(locale, { timeZone, hourCycle: 'h23' })",
+     "new Date(lastSeen).toLocaleTimeString(locale, { timeZone, hourCycle: 'h23' })"),
+])
+
+def _net_lines(values):
+    return '\n'.join(_json.dumps(values, ensure_ascii=False, indent=4).splitlines()[1:-1]) + ','
+
+
+_net_setup = [
+    ('ko', '{duration} 동안 받지 못함', '수집 설정'),
+    ('en', 'Nothing received for {duration}', 'Collection settings'),
+    ('de', 'Seit {duration} nichts empfangen', 'Erfassungseinstellungen'),
+    ('es', 'Sin recibir datos durante {duration}', 'Configuración de recopilación'),
+    ('fr', 'Aucune donnée depuis {duration}', 'Paramètres de collecte'),
+    ('zh-CN', '已 {duration} 未收到数据', '采集设置'),
+]
+for _idx, (_lang, _silent, _collection) in enumerate(_net_setup):
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines({'silent': _one_page_text['silent'][_idx]}),
+         _net_lines({'silent': _silent}), _net_lines({'silent': _silent})),
+        (_net_lines({'action1': _one_page_text['action1'][_idx]}),
+         _net_lines({'action1': _collection}), _net_lines({'action1': _collection})),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

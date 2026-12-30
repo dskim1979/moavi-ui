@@ -12007,7 +12007,7 @@
     "checkFailed": "无法确认",
     "partialAgents": "部分采集 {n}/{total}",
     "noTelemetry": "未收到遥测数据",
-    "silent": "已 {n} 秒未收到数据",
+    "silent": "已 {duration} 未收到数据",
     "zoneLinks": "{n} 条区域连线",
     "vmLinks": "{n} 条虚拟机/IP 路径",
     "flowLinks": "{n} 条服务流",

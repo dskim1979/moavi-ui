@@ -12141,7 +12141,7 @@
     "checkFailed": "확인 못 함",
     "partialAgents": "일부 수집 {n}/{total}",
     "noTelemetry": "텔레메트리 미수신",
-    "silent": "{n}초 동안 받지 못함",
+    "silent": "{duration} 동안 받지 못함",
     "zoneLinks": "영역 연결선 {n}개",
     "vmLinks": "VM·주소 경로 {n}개",
     "flowLinks": "서비스 흐름 {n}개",
