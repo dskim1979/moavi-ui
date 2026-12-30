@@ -14,13 +14,15 @@ import { Box, ButtonBase, Typography, alpha, useTheme } from '@mui/material'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
 import type { ListSuggestionsParams } from '@/lib/microseg/api'
 
+import { blockedKindCount } from '../netBoard'
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 
 /** 영역 한 장 · 지도 · 현황과 같은 읽기 */
 const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 }
 
-export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, pendingCount, lastApplied, onOpenBlocked, onOpenPending, onOpenHistory, now = Date.now() }: {
+export default function MoaviPolicyKpis({ connectionId, clusterIds, zones, inZones, guests, pendingCount, lastApplied, onOpenBlocked, onOpenPending, onOpenHistory, now = Date.now() }: {
   connectionId: string
+  clusterIds?: readonly string[]
   zones: number
   /** 영역에 든 VM 수 · 전체 VM 수 (게스트를 다 읽기 전엔 null) */
   inZones: number | null
@@ -36,8 +38,13 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
   const t = useTranslations('networkPolicyCards')
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const one = useTranslations('networkOne')
   const pending = useMicrosegSuggestions(connectionId, PENDING_OBSERVED)
-  const blocked = useMemo(() => (pending.data ? new Set(pending.data.map(s => `${s.src_zone_id || s.src_ip}>${s.dst_zone_id || s.dst_ip}>${s.proto}/${s.dport}`)).size : null), [pending.data])
+  const blocked = useMemo(() => {
+    if (pending.error || !pending.data) return null
+    return blockedKindCount(pending.data.filter(s => s.status === 'pending' &&
+      (!clusterIds || clusterIds.includes(s.connection_id || connectionId))))
+  }, [pending.data, pending.error, connectionId, clusterIds])
   const appliedAt = Date.parse(lastApplied ?? '')
   const minutes = Math.max(0, Math.floor((now - appliedAt) / 60_000))
   const applied = !lastApplied ? t('never') : !Number.isFinite(minutes) ? '—'
@@ -58,7 +65,7 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
   return (
     <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' }}>
       {card('members', 'ri-shield-check-fill', MOAVI_BLUE, t('members'), <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, fontSize: 12 }}>/ {n(guests)}</Box></>, t('membersSub', { n: zones }), undefined)}
-      {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, t('blocked'), blocked == null ? (pending.error ? '—' : '…') : t('kinds', { n: blocked }), pending.error ? t('error') : t('blockedSub'), onOpenBlocked, (blocked ?? 0) > 0)}
+      {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, t('blocked'), blocked == null ? (pending.error ? '—' : '…') : t('kinds', { n: blocked }), pending.error ? t('error') : pending.data?.length >= PENDING_OBSERVED.limit ? one('atLimit') : t('blockedSub'), onOpenBlocked, (blocked ?? 0) > 0)}
       {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, t('pending'), n(pendingCount), pendingCount == null ? '—' : t(pendingCount > 0 ? 'pendingSub' : 'noChanges'), onOpenPending)}
       {card('last', 'ri-calendar-check-fill', '#7C5CFC', t('last'), applied, t('lastSub'), onOpenHistory)}
     </Box>

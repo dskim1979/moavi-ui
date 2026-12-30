@@ -64,11 +64,11 @@ const guests = zones.map(({ name }, i) => ({
 }))
 const reload = vi.fn().mockResolvedValue(undefined)
 const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ agents: [], version: 2 }))
-function mount(empty = false, write = true, observationLimit?: number) {
+function mount(empty = false, write = true, observationLimit?: number, records = false) {
   const p = empty ? { ...policy, zones: [] } : policy
   return renderWithProviders(
     <Overview
-      controls={{ header: null, open: vi.fn(), odd: false, firewall: true }}
+      controls={{ records, header: null, open: vi.fn(), odd: false, firewall: true }}
       policy={p}
       known
       guests={guests}
@@ -150,8 +150,13 @@ describe('현황 한 페이지', () => {
   it('2,000건 상한은 실시간 표에만 적용하고 순위·분포·카드는 보류 관찰 횟수를 쓴다', () => {
     state.capped = true
     mount()
-    for (const id of ['sum-blocked', 'rank-pairs', 'dist']) expect(screen.getByTestId('board-' + id)).toHaveTextContent('4,686,083')
+    for (const id of ['sum-blocked', 'rank-pairs']) expect(screen.getByTestId('board-' + id)).toHaveTextContent('4,686,083')
     expect(screen.getByTestId('board-sum-blocked')).not.toHaveTextContent('Query limit reached')
+    for (const id of ['dist', 'zones', 'live', 'tabs']) expect(screen.queryByTestId('board-' + id)).toBeNull()
+    expect(screen.getByText('View all traffic records')).toBeInTheDocument()
+    cleanup()
+    mount(false, true, undefined, true)
+    expect(screen.getByTestId('board-dist')).toHaveTextContent('4,686,083')
     expect(screen.getAllByTestId('board-event')).toHaveLength(30)
     expect(screen.getAllByTestId('board-event')[0].querySelector('.num')).toHaveTextContent('1')
     expect(screen.getByTestId('board-live')).not.toHaveTextContent('4,686,083')
@@ -184,7 +189,9 @@ describe('현황 한 페이지', () => {
     next()
     next()
     expect(screen.getByTestId('rule-next')).toBeDisabled()
-    fireEvent.change(within(screen.getByRole('dialog')).getAllByRole('combobox')[0], { target: { value: '443' } })
+    const service = within(screen.getByRole('dialog')).getAllByRole('combobox')[0]
+    fireEvent.change(service, { target: { value: '443' } })
+    fireEvent.click(await screen.findByRole('option', { name: /443/ }))
     next()
     expect(document.querySelector('.dialog .choices button')).toHaveAttribute('aria-pressed', 'true')
     next()
@@ -200,7 +207,7 @@ describe('현황 한 페이지', () => {
     ['rank-pairs', 'web'],
     ['live', 'web-01'],
   ])('표 %s 의 출발·목적·서비스를 미리 채운다', (id, name) => {
-    mount()
+    mount(false, true, undefined, id === 'live')
     fireEvent.click(within(screen.getByTestId('board-' + id)).getByRole('button', { name: 'Allow rule' }))
     const summary = document.querySelector('.dialog .summaryline')
     expect(summary).toHaveTextContent(name)

@@ -35,6 +35,7 @@ import {
   inventory,
   paths,
   progress,
+  reception,
   recentEvents,
   reachFrom,
   views,
@@ -52,6 +53,7 @@ import { overviewStyles } from './styles'
 
 export type OverviewControls = {
   header: HTMLElement | null
+  records?: boolean
   initialView?: View
   action?: 'guide' | 'rule'
   targetVm?: number
@@ -199,7 +201,7 @@ export function TabActions({
   const settings = useAnomalySettings(licensed && !!connection)
   const telemetry = useTelemetry(licensed && !!connection)
   const enabled = !settings.error && kinds.some((k) => settings.data?.data?.settings?.rules?.kinds?.[k])
-  const receiving = !telemetry.error && telemetry.data?.agents.some((a) => a.connection_id === connection && a.state === 'receiving')
+  const receiving = !telemetry.error && reception(telemetry.data?.agents, connection).complete
   const assigned = useMemo(
     () =>
       policy &&
@@ -258,7 +260,8 @@ export default function Overview(p: Props) {
   const anomalies = useAnomalies(conn, 3600, licensed)
   const telemetry = useTelemetry(licensed)
   const agents = telemetry.error ? [] : telemetry.data?.agents.filter((a) => a.connection_id === conn) || []
-  const receiving = agents.some((a) => a.state === 'receiving')
+  const { n, total, complete: receiving } = reception(agents, conn)
+  const collection = n && !receiving ? t('partialAgents', { n, total }) : ''
   const last = agents
     .map((a) => a.last_seen)
     .filter((s) => Number.isFinite(Date.parse(s)))
@@ -270,7 +273,7 @@ export default function Overview(p: Props) {
   const data = error ? null : anomalies.data
   const issues = data?.anomalies || []
   const hasData = !!(data?.pairsNow?.length || data?.talkersNow?.length || issues.length)
-  const rings = usePolicyEvents(p.shown)
+  const rings = usePolicyEvents(controls.records ? p.shown : [])
   const failed = Object.keys(rings.errors).length > 0
   const records = useMemo(
     () =>
@@ -410,14 +413,14 @@ export default function Overview(p: Props) {
     () => open('collection'),
     empty ? policyPage : () => setAuto(true),
     () => (setup.watching ? board.onOpenObservation() : policyPage()),
-    () => board.onOpenObservation({ kind: 'blocked' }),
+    () => board.onOpenObservation({}),
     plan,
   ]
   const observe =
     setup.hours % 24
       ? t('hours', { n: setup.elapsed, total: setup.hours })
       : t('days', { n: Math.floor(setup.elapsed / 24), total: setup.hours / 24 })
-  const step = Math.max(0, setup.next)
+  const step = setup.next
   const heading = t('progress', { n: setup.count })
   const zones = policy.zones
   const title = (id: string) =>
@@ -436,8 +439,12 @@ export default function Overview(p: Props) {
       node.style.setProperty('--available', Math.floor(window.innerHeight - y - 16) + 'px')
     }
     size()
+    // 본문이 차례로 도착하거나 글꼴이 바뀐 뒤에도 화면 상단에서 실제로 차지한 공간을 반영한다.
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null
     if (node.parentElement) observer?.observe(node.parentElement)
+    const shell = node.closest('[data-testid="net-board"]')?.parentElement
+    if (shell) observer?.observe(shell)
+    if (node.parentElement) for (const row of Array.from(node.parentElement.children)) if (row !== node) observer?.observe(row)
     if (controls.header) observer?.observe(controls.header)
     window.addEventListener('resize', size)
     return () => {
@@ -515,7 +522,7 @@ export default function Overview(p: Props) {
         'blocked',
         'ban',
         summary.totals.hits ? 'red' : 'green',
-        b('sumBlocked'),
+        b('sumBlocked') + ' · ' + t('cumulative'),
         board.observationsError || board.policyError ? '—' : board.loading ? '…' : summary.totals.hits.toLocaleString(locale),
         b('unitHits'),
         board.policyError
@@ -526,7 +533,7 @@ export default function Overview(p: Props) {
               ? '…'
               : b('sumBlockedSub', { k: summary.totals.kinds }),
         v('decide'),
-        () => board.onOpenObservation({ kind: 'blocked' }),
+        () => board.onOpenObservation({}),
       )}
       {stat(
         'pending',
@@ -603,11 +610,11 @@ export default function Overview(p: Props) {
       )}
       {stat(
         'drift',
-        'info',
+        'list',
         drift.count || drift.failed ? 'orange' : 'green',
         v('drifts'),
-        drift.count || (drift.known ? t('none') : '—'),
-        drift.count ? b('unitCases') : '',
+        drift.failed ? t('checkFailed') : drift.count || (drift.known ? t('none') : '—'),
+        !drift.failed && drift.count ? b('unitCases') : '',
         drift.failed ? d('driftUnavailable') : drift.count ? t('reviewFw') : drift.known ? d('driftCount', { count: 0 }) : '—',
         v('drifts'),
         () => open('drifts'),
@@ -631,6 +638,8 @@ export default function Overview(p: Props) {
                 <h3>{t('step' + i)}</h3>
                 {done ? (
                   <span className='tag green'>{t('done')}</span>
+                ) : i === 1 && collection ? (
+                  <span className='tag orange'>{collection}</span>
                 ) : step === i ? (
                   <span className='tag blue'>{i === 3 && setup.watching ? observe : t('now')}</span>
                 ) : null}
@@ -642,7 +651,11 @@ export default function Overview(p: Props) {
                 {t('criteria')}
               </button>
             )}
-            <button className={'btn ' + (step === i ? 'primary' : '')} disabled={i === 1 && !licensed} onClick={setupActions[i]}>
+            <button
+              className={'btn ' + (!done && step === i ? 'primary' : '')}
+              disabled={i === 1 && !licensed}
+              onClick={setupActions[i]}
+            >
               {t(i === 2 && empty ? 'createZone' : 'action' + i)}
               <Icon name='chev' size={13} />
             </button>
@@ -723,7 +736,7 @@ export default function Overview(p: Props) {
               {p.known ? t('fwOff', { n: list.filter((g) => g.firewall === false).length }) : '—'}
               {list.some((g) => g.firewall == null) ? ' + ?' : ''}
             </b>
-            <h3>{t('matches', { n: links.length })}</h3>
+            <h3>{t('zoneDetails', { n: links.length })}</h3>
             <div>
               {links.map((r, i) => (
                 <button className='between listline' style={{ width: '100%' }} key={i} onClick={() => setDetail({ edge: r })}>
@@ -868,7 +881,7 @@ export default function Overview(p: Props) {
           {responseBar()}
         </>
       )
-    const status = telemetry.error || !telemetry.data ? '—' : receiving ? t('receiving') : t('noSamples')
+    const status = telemetry.error || !telemetry.data ? '—' : collection || (receiving ? t('receiving') : t('noSamples'))
     return (
       <>
         <Cap
@@ -1045,10 +1058,16 @@ export default function Overview(p: Props) {
             {t('setup')}
           </b>
           {heading}
+          {collection && <b className='orange'>{collection}</b>}
           <b className='blue'>{step === 3 && setup.watching ? observe : t('step' + step)}</b>
           <div className='track'>
             <i style={{ width: Math.min(100, 100 * (step === 3 ? setup.elapsed / setup.hours : setup.count / 6)) + '%' }} />
           </div>
+          {collection && step !== 1 && (
+            <button className='link' onClick={setupActions[1]}>
+              {t('action1')}
+            </button>
+          )}
           <button className='btn sm end' onClick={setupActions[step]} disabled={step === 1 && !licensed}>
             {t('action' + step)}
           </button>
@@ -1134,9 +1153,10 @@ export default function Overview(p: Props) {
         {...board}
         pendingChanges={pending.count}
         canWrite={canWrite}
-        hero={top}
+        records={controls.records}
+        hero={controls.records ? undefined : top}
         endpointName={endpointName}
-        recent={records}
+        recent={controls.records ? records : undefined}
         partial={partial}
         recentError={failed}
         recentLoading={rings.loading}

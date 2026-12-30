@@ -154,12 +154,15 @@ export const overviewStyles = `
 .moavi-net .dialog .btn{min-height:36px}
 .moavi-net .dialogBody{padding:22px 24px;display:flex;flex-direction:column;gap:18px}
 .moavi-net .dialogBody p{font-size:14px;line-height:1.65}
-.moavi-net .dialog.wizard{width:min(730px,95vw);height:min(566px,92dvh)}
+.moavi-net .dialog.wizard{width:min(730px,95vw);max-height:90dvh}
 .moavi-net .dialog.wizard{display:flex;flex-direction:column}
-.moavi-net .wizard .dialogBody{flex:1;gap:15px;overflow:auto;min-height:0}
+.moavi-net .wizard .dialogBody{flex:1 1 auto;gap:15px;overflow:auto;min-height:0}
 .moavi-net .wizard .dialogBody>*{flex:none}
 .moavi-net .wizard footer{flex:none}
-.moavi-net .wizard .note{margin-top:auto}
+.moavi-net .wizard .protocol{align-items:end}
+.moavi-net .wizard .MuiAutocomplete-root{margin-top:6px;min-width:0}
+.moavi-net .wizard .MuiAutocomplete-root input.MuiAutocomplete-input{border:0;min-height:0;background:transparent;padding:5px 8px;font-size:14px;outline:none}
+.moavi-net .wizard .MuiAutocomplete-root .MuiIconButton-root{min-height:0;padding:3px;border:0;color:var(--muted)}
 .moavi-net .wizard .impact{padding:12px 16px}
 .moavi-net .impact .listline{padding:7px 0}
 .moavi-net .impact .listline:last-child{border-bottom:0}
@@ -198,7 +201,7 @@ export const overviewStyles = `
 .moavi-net .net-setupRow+.net-primary{margin-top:10px}
 .moavi-net .legend{gap:15px}
 .moavi-net .legend .link{font-size:12px}
-.moavi-net .route.spot .path{opacity:1;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--risk) 55%,transparent))}
+.moavi-net .route.spot .path{opacity:1;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--block) 35%,transparent))}
 .moavi-net .zone .route.spot .path{stroke-width:4.5px}
 .moavi-net .subdued.vmNode{opacity:.84}
 .moavi-net .vmNode.spot rect:first-child{stroke:var(--risk);stroke-width:2px;fill:var(--redbg)}
@@ -337,7 +340,13 @@ export const overviewStyles = `
 .moavi-net .net-scene.zone{overflow:hidden}
 .moavi-net .zone .net-canvas{min-width:0;min-height:0;width:100%;height:100%}
 .moavi-net .zone .net-canvas>svg{overflow:hidden}
-.moavi-net .zone .area{overflow:hidden}
+.moavi-net .zone .area{overflow:hidden;z-index:1}
+.moavi-net .area.outside{cursor:pointer}
+.moavi-net .area.outside small{display:flex;align-items:center;justify-content:center;color:var(--blue);font-weight:600}
+.moavi-net .zone .dense .outside .clip{line-height:1.1}
+.moavi-net .zone .dense .outside small{font-size:11px}
+.moavi-net .area.focus-path{border-color:var(--blue);box-shadow:0 0 0 2px var(--pale)}
+.moavi-net .vmNode.focus-path rect:first-child{stroke:var(--blue);stroke-width:2px}
 .moavi-net .zone .area .top,.moavi-net .zone .area .vms{gap:4px;padding-inline:7px}
 .moavi-net .zone .area .chip{min-width:0;max-width:none;padding:2px 4px}
 .moavi-net .zone .area .moreVM{flex:none;white-space:nowrap;color:var(--muted)}
@@ -347,7 +356,7 @@ export const overviewStyles = `
 .moavi-net .zone .narrow .area .chip{font-size:12px}
 .moavi-net .zone .narrow .area.outside{gap:4px}
 .moavi-net .zone .narrow .outside>.ico{width:18px}
-.moavi-net .zone .dense .area .vms,.moavi-net .zone .dense .outside :is(br,small,.ico){display:none}
+.moavi-net .zone .dense .area .vms,.moavi-net .zone .dense .outside>.ico{display:none}
 .moavi-net .zone .dense .top{border-radius:8px;padding-inline:6px;gap:1px 4px;flex-wrap:wrap;align-content:center;line-height:1.3}
 .moavi-net .zone .dense .area strong{width:100%;text-align:left;font-size:13px}
 .moavi-net .zone .dense .area .flag{padding:1px 3px}
@@ -362,7 +371,8 @@ export const overviewStyles = `
 }
 @media(max-height:800px) and (min-width:1101px){
  .moavi-net{--head:48px;--gap:10px}
- .moavi-net .net-primary{grid-template-rows:clamp(380px,var(--available,55vh),705px)}
+ .moavi-net .net-primary{grid-template-rows:clamp(310px,var(--available,55vh),705px)}
+ .moavi-net .net-setupRow{min-height:36px;margin-top:6px}
  .moavi-net .stat{min-height:100px;padding-block:8px}
  .moavi-net .notice{min-height:36px;margin-top:7px}
  .moavi-net .legend{min-height:38px;padding-block:4px}

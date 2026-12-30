@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { MicrosegPolicy, MicrosegSuggestion } from '@/lib/microseg/types'
-import { combine, paths, linkedView, major, other, progress, reachFrom, recentEvents, type Route, type Guest } from './model'
+import {
+  isMulticast,
+  reception,
+  combine,
+  paths,
+  linkedView,
+  major,
+  other,
+  progress,
+  reachFrom,
+  recentEvents,
+  type Route,
+  type Guest,
+} from './model'
+import { rankedTimeline } from '@/app/(dashboard)/automation/network/components/postureTimeline'
 import { zoneFit } from './zoneFit'
 import { blankRule, fromRow, planRule, validService } from './rule'
 const now = Date.parse('2026-10-20T13:00Z')
@@ -156,4 +170,28 @@ describe('허용 흐름 초안', () => {
     expect(planRule(block, { ...policy, flows: [flow, flow] }, []).problem).toBe('noExact')
     expect(planRule(block, { ...policy, flows: [flow] }, []).remove).toBe(flow)
   })
+})
+
+it('수집은 선택한 연결의 에이전트가 모두 수신 중일 때만 완료한다', () => {
+  const agents = Array.from({ length: 12 }, (_, i) => ({ connection_id: 'c', state: i < 9 ? 'receiving' : 'missing' }))
+  expect(reception(agents, 'c')).toEqual({ n: 9, total: 12, complete: false })
+  expect(reception(agents.slice(0, 9), 'c').complete).toBe(true)
+  expect(reception(agents, 'another').complete).toBe(false)
+})
+
+it('표시 구간의 상위 출발지와 기타는 구간별 총합과 일치한다', () => {
+  const series = ['a', 'b', 'c', 'd'].map((key) => ({ key, name: key, kind: 'zone' as const, color: '#000' }))
+  const buckets = [
+    { start: 0, total: 17, counts: { a: 1, b: 2, c: 10, d: 4 } },
+    { start: 1, total: 11, counts: { a: 2, b: 7, c: 1, d: 1 } },
+  ]
+  const ranked = rankedTimeline({ series, buckets, stepMs: 1, total: 32, max: 17, windowMinutes: 1 }, 2)
+  expect(ranked.series.map((s) => s.name)).toEqual(['c', 'b', ''])
+  expect(ranked.total).toBe(28)
+  for (const bucket of ranked.buckets) expect(Object.values(bucket.counts).reduce((a, b) => a + b, 0)).toBe(bucket.total)
+})
+
+it('IPv4·IPv6 멀티캐스트를 외부 호스트와 구별한다', () => {
+  expect(['224.0.0.1', '228.0.0.4', '239.255.255.255', 'ff02::fb', 'FF05::1'].every(isMulticast)).toBe(true)
+  expect(['192.168.0.101', '240.0.0.1', 'fe80::1'].some(isMulticast)).toBe(false)
 })

@@ -20,6 +20,12 @@ export function linkedView(tab: string | null, sub: string | null, vm: number | 
   if (sub === 'sankey') return 'volume'
 }
 
+export function reception(agents: readonly { connection_id: string; state: string }[] | undefined, connection: string) {
+  const scoped = agents?.filter((a) => a.connection_id === connection) ?? []
+  const n = scoped.filter((a) => a.state === 'receiving').length
+  return { n, total: scoped.length, complete: n > 0 && n === scoped.length }
+}
+
 export function progress(policy: MicrosegPolicy, firewall: boolean, telemetry: boolean, assigned: boolean, now: number) {
   const watching = policy.zones.filter((z) => z.state === 'observe')
   const enforcing = policy.zones.some((z) => z.state === 'enforce')
@@ -85,6 +91,12 @@ export function inventory(policy: MicrosegPolicy, guests: PolicyGuest[], coverag
     )
   }
   return { vm, members }
+}
+
+export function isMulticast(ip: string) {
+  if (/^ff[0-9a-f]{2}:/i.test(ip)) return true
+  const parts = ip.split('.')
+  return parts.length === 4 && +parts[0] >= 224 && +parts[0] <= 239
 }
 
 export const outside = '@outside'

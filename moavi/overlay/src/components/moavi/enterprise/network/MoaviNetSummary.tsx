@@ -186,7 +186,7 @@ export default function MoaviNetSummary({ input, zones, totalHits, outsideHits, 
   }
   if (flows) {
     items.push(flows.wouldBlock > 0
-      ? { key: 'would', tone: RED, icon: 'ri-error-warning-line', title: L.would(flows.wouldBlock), sub: L.wouldSub, target: 'wouldBlock' }
+      ? { key: 'would', tone: RED, icon: 'ri-alert-line', title: L.would(flows.wouldBlock), sub: L.wouldSub, target: 'wouldBlock' }
       : { key: 'would', tone: null, icon: '', title: L.noWould })
     items.push(flows.blocked > 0
       ? { key: 'blocked', tone: BLOCK_BLUE, icon: 'ri-hand', title: L.blocked(flows.blocked), sub: L.blockedSub, target: 'blocked' }

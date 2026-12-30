@@ -129,7 +129,7 @@ export function AutoAssignDialog({ connectionId, zones, canWrite, onSaved, onClo
                 {preview.length === 0 ? L.none : `${L.found(preview.length)}: ${preview.slice(0, 20).map(g => `${g.name} (${g.vmid})`).join(', ')}${preview.length > 20 ? ` ${L.more(preview.length - 20)}` : ''}`}
               </Alert>
             )}
-            {config.last_at && <Typography variant='caption' color='text.secondary' component='p' sx={{ mt: 1 }}>{L.last(new Date(config.last_at).toLocaleString(locale, { timeZone }), config.last_count ?? 0)}</Typography>}
+            {config.last_at && <Typography variant='caption' color='text.secondary' component='p' sx={{ mt: 1 }}>{L.last(new Date(config.last_at).toLocaleString(locale, { timeZone, hourCycle: 'h23' }), config.last_count ?? 0)}</Typography>}
             {config.last_error && <Alert severity='warning' sx={{ mt: 1 }}>{L.error}: {config.last_error}</Alert>}
           </>
         )}

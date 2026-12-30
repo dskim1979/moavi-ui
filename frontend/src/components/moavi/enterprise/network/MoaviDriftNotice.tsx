@@ -37,6 +37,23 @@ export function useDriftCount(connectionId: string, connections: Props['connecti
   return { count, failed, known }
 }
 
+export function DriftTabLabel({ connectionId, connections }: Omit<Props, 'onOpenDrifts'>) {
+  const t = useTranslations('networkOne')
+  const label = useTranslations('networkView')('drifts')
+  const { count, known, failed } = useDriftCount(connectionId, connections)
+  return (
+    <Box component='span' data-testid='drift-tab' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+      {label}
+      {(failed || (known && count > 0)) && (
+        <Box component='span' sx={{ px: 1.5, borderRadius: 5, fontSize: 13, fontWeight: 700,
+          bgcolor: 'action.selected', color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
+          {failed ? t('checkFailed') : count}
+        </Box>
+      )}
+    </Box>
+  )
+}
+
 export default function MoaviDriftNotice({ connectionId, connections, onOpenDrifts }: Props) {
   const t = useTranslations('networkDrift')
   const dark = useTheme().palette.mode === 'dark'
@@ -50,7 +67,7 @@ export default function MoaviDriftNotice({ connectionId, connections, onOpenDrif
       border: '1px solid', borderRadius: 1.5, borderColor: dark ? '#99632c' : '#efb576',
       bgcolor: dark ? '#392b21' : '#fff5e8', color: dark ? '#ffd39c' : '#853900',
     }}>
-      <i className='ri-error-warning-fill' aria-hidden='true' style={{ fontSize: 18, flexShrink: 0 }} />
+      <i className='ri-file-list-3-line' aria-hidden='true' style={{ fontSize: 18, flexShrink: 0 }} />
       <Box sx={{ flex: 1, overflowWrap: 'anywhere' }}>
         {count > 0 ? <>
           <strong>{t('driftCount', { count })}</strong> — {t('driftReason')}

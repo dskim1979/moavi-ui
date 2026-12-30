@@ -45,7 +45,7 @@ const guests = [1, 2, 11, 12, 15].map((i) => ({
 const policy = { zones: guests.map((g) => ({ name: g.zone, id: g.zone })), flows: [] } as unknown as MicrosegPolicy
 const graph = paths(policy, { vm: guests, members: new Map() }, [], 'test', pairs, [], issues)
 const onEdge = vi.fn()
-function TestMap() {
+function TestMap({ data = graph }: { data?: typeof graph }) {
   const [view, change] = useState<View>('volume')
   return (
     <Maps
@@ -54,7 +54,7 @@ function TestMap() {
       view={view}
       change={change}
       issues={issues}
-      graph={graph}
+      graph={data}
       zones={policy.zones}
       vm={guests}
       known
@@ -82,6 +82,22 @@ afterEach(() => {
 })
 
 describe('sFlow 흐름량', () => {
+  it('영역 밖의 세 주소를 펼치고 해당 경로의 상세로 이동한다', async () => {
+    const traffic = [100, 101, 102].map((id) => ({ ...sample(id, 1, 1000), src_vmid: undefined, src_name: undefined }))
+    const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', traffic, [], [])
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <TestMap data={data} />
+      </SWRConfig>,
+    )
+    fireEvent.click(document.querySelector('.controls button'))
+    fireEvent.click(await screen.findByText('3 external addresses'))
+    const dialog = await screen.findByRole('dialog')
+    for (const row of traffic) expect(within(dialog).getByText(row.src_ip)).toBeTruthy()
+    fireEvent.click(within(dialog).getAllByRole('button')[0])
+    expect(onEdge).toHaveBeenCalledWith(expect.objectContaining({ from: expect.objectContaining({ ip: '10.0.0.100' }) }))
+  })
+
   it('같은 주소의 다른 포트를 보존하고 검색 응답 중복을 걷어낸다', () => {
     expect(unionPairs([pairs[0]], [pairs[0], pairs[3]])).toEqual([pairs[0], pairs[3]])
     const { sortedFlows } = sankeyFlows(pairs, null, new Set([key]), false, 20)

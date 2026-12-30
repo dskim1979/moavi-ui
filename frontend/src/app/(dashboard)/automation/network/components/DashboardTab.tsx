@@ -20,7 +20,7 @@ import {
 import { policyPeerOf, topConversations, type Conversation, type RemotePeer } from './dashboardConversations'
 import type { BlockPhase } from './dashboardModel'
 import {
-  GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
+  GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, zoneSeries, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
 import Overview, { OverviewLoading, type OverviewControls } from '@/components/moavi/enterprise/network/overview/Overview'
@@ -183,8 +183,10 @@ function useTimelineFigures(
   scope: PolicyScope, shown: string[],
 ) {
   const { groupBy, verdict, addresses, range } = view
+  const groups = useMemo(() => isZoneGrouping(groupBy) ? zoneSeries(policy?.zones ?? NO_ZONES) : posture.traffic.slices,
+    [groupBy, policy?.zones, posture.traffic.slices])
   const { timeline, answer, rangeLock, missing, pending } = useTrafficTimeline({
-    connection, zones: policy?.zones ?? NO_ZONES, slices: posture.traffic.slices, groupBy, verdict, range, guests, addresses,
+    connection, zones: policy?.zones ?? NO_ZONES, slices: groups, groupBy, verdict, range, guests, addresses,
     clusters: scope.shared ? scope.readIds : undefined, shown: scope.shared ? shown : undefined,
   })
   // The sFlow volume of the range between the zones (zone groupings only: it is kept per pair of zones), the shown
@@ -194,8 +196,8 @@ function useTimelineFigures(
     const step = stepMsOf(volumes.range) / 1000
     const merged = mergeVolume(shown.flatMap(id => { const a = volumes.byCluster[id]; return a && a.step === step ? [a] : [] }))
     if (!merged?.covered) return null
-    return volumeTimeline({ volume: merged, range: volumes.range, zones: policy?.zones ?? NO_ZONES, slices: posture.traffic.slices, by: groupBy === 'zone' ? 'src' : 'dst' })
-  }, [volumes, shown, policy?.zones, posture.traffic.slices, groupBy])
+    return volumeTimeline({ volume: merged, range: volumes.range, zones: policy?.zones ?? NO_ZONES, slices: groups, by: groupBy === 'zone' ? 'src' : 'dst' })
+  }, [volumes, shown, policy?.zones, groups, groupBy])
   return { timeline, volume, answer, rangeLock, missing, pending }
 }
 
@@ -339,7 +341,7 @@ export default function DashboardTab({
           onOpenAnomaly,
           onOpenPolicy: () => openMicroseg('policy'),
           onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
-          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
+          timeline: <TrafficTimeline fill compact sourceLimit={overview && groupBy === 'zone' ? 5 : undefined} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
         }
         if (overview && (!policy || !connection)) {
           return <OverviewLoading controls={overview} failed={!!microsegPolicy.error || !connection} retry={() => void microsegPolicy.reload()} />

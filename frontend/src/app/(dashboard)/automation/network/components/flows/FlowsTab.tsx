@@ -540,14 +540,23 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const collectorEnabled = !!status?.enabled
   // The agents KPI counts the configured nodes the collector hears from, not
   // the addresses it ever heard: the verdict, when there is one.
-  const telemetryCounts = summarizeTelemetry(health?.agents)
-  const expectedAgents = health?.agents?.length ?? 0
+  // 수신 유예 중에도 현재 미수신인 것은 같다. 상세의 상태 판정과 경보는 그대로 둔다.
+  const scoped = health?.agents?.filter(a => !connectionId || a.connection_id === connectionId) ?? []
+  const allAgents = health?.agents ?? []
+  const telemetryCounts = summarizeTelemetry(allAgents)
+  const multipleConnections = new Set(nodeAgents.map(a => a.connectionId)).size > 1
+  const silent = (telemetryCounts.awaiting ?? 0) + (telemetryCounts.missing ?? 0)
+  const detailOf = (detail?: string) => {
+    const match = detail?.match(/nothing received for (\d+)s/i)
+    return detail && match ? detail.replace(match[0], t('networkOne.silent', { n: match[1] })) : detail
+  }
+  const expectedAgents = scoped.length
   // MOAVI: 많이 주고받은 VM 막대의 기준
   const talkerMax = Math.max(1, ...topTalkers.map(t => t.bytes_in + t.bytes_out))
-  const activeAgents = expectedAgents > 0 ? (telemetryCounts.receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
+  const activeAgents = expectedAgents > 0 ? (summarizeTelemetry(scoped).receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
   const totalAgents = expectedAgents > 0 ? expectedAgents : (status?.agents?.length || 0)
-  const telemetrySummary = (['receiving', 'awaiting', 'missing', 'identity_unknown', 'host_offline'] as TelemetryState[])
-    .filter(state => (telemetryCounts[state] ?? 0) > 0)
+  const telemetrySummary = (['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable'] as TelemetryState[])
+    .filter(state => state === 'missing' ? silent > 0 : (telemetryCounts[state] ?? 0) > 0)
   // Agents the collector hears from that no node row is keyed on. Before #1066
   // the agent address was left to Open vSwitch, which reports the source of its
   // route to the collector: samples then arrived under an address the table
@@ -669,7 +678,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <i className="ri-radar-line" style={{ fontSize: 18, color: '#1D9E75' }} />
                     <Typography sx={panelTitleSx}>
-                      {t('networkFlows.sflowAgents')}
+                      {t('networkFlows.sflowAgents')}{multipleConnections && ' · ' + t('topology.allConnections')}
                     </Typography>
                     <Chip
                       label={nodeAgents.length}
@@ -684,9 +693,9 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                         <Chip
                           key={state}
                           data-testid={`telemetry-summary-${state}`}
-                          label={`${telemetryCounts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}
+                          label={state === 'missing' ? `${silent} ${t('networkOne.noTelemetry')}` : `${telemetryCounts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}
                           size="small"
-                          color={chip.color}
+                          color={state === 'missing' ? 'warning' : chip.color}
                           variant={chip.variant}
                           sx={{ height: 20, fontSize: '0.65rem' }}
                         />
@@ -745,19 +754,19 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     the alert and the notification carry, so the operator
                     reads the diagnostics without opening the Alerts page. */}
                 {collectorEnabled && (() => {
-                  const missing = (health?.agents ?? []).filter(a => a.state === 'missing')
+                  const missing = allAgents.filter(a => a.state === 'missing')
                   // Never heard, while an unknown address is: a diagnostic, listed
                   // with its explanation, never an alert.
-                  const unknown = (health?.agents ?? []).filter(a => a.state === 'identity_unknown')
+                  const unknown = allAgents.filter(a => a.state === 'identity_unknown')
                   if (missing.length === 0 && unknown.length === 0) return null
                   return (
                     <Alert severity={missing.length > 0 ? 'error' : 'warning'} sx={{ mx: 1, mb: 1 }} data-testid="telemetry-missing-alert">
                       {missing.length > 0 && (
-                        <AlertTitle sx={{ fontSize: '0.85rem' }}>{t('networkFlows.telemetryMissingTitle', { count: missing.length })}</AlertTitle>
+                        <AlertTitle sx={{ fontSize: '0.85rem' }}>{missing.length + ' ' + t('networkOne.noTelemetry')}</AlertTitle>
                       )}
                       {[...missing, ...unknown].map(a => (
                         <Typography key={`${a.connection_id}-${a.node}`} variant="body2" sx={{ mb: 0.5 }}>
-                          <strong>{a.node}</strong> ({a.agent_ip}): {a.detail}
+                          <strong>{a.node}</strong> ({a.agent_ip}): {detailOf(a.detail)}
                         </Typography>
                       ))}
                       {missing.length > 0 && !health?.alerts_enabled && (
@@ -794,7 +803,6 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       <TableBody>
                         {Array.from(new Set(nodeAgents.map(a => a.connectionName))).map((connName) => {
                           const connAgents = nodeAgents.filter(a => a.connectionName === connName)
-                          const multipleConnections = new Set(nodeAgents.map(a => a.connectionName)).size > 1
                           return [
                             multipleConnections && (
                               <TableRow key={`header-${connName}`}>
@@ -834,14 +842,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     const verdict = telemetryOf(health, agent)
                                     const chip = telemetryChip(agent, verdict, collectorEnabled)
                                     return (
-                                      <MuiTooltip title={verdict?.detail || (chip.kind === 'configured' && agent.sflowConfigured ? t('networkFlows.telemetryNotEvaluated') : '')}>
+                                      <MuiTooltip title={detailOf(verdict?.detail) || (chip.kind === 'configured' && agent.sflowConfigured ? t('networkFlows.telemetryNotEvaluated') : '')}>
                                         <Chip
                                           data-testid={`telemetry-${agent.node}`}
                                           data-state={chip.kind}
-                                          label={t(`networkFlows.${chip.labelKey}`)}
+                                          label={chip.kind === 'awaiting' || chip.kind === 'missing' ? t('networkOne.noTelemetry') : t(`networkFlows.${chip.labelKey}`)}
                                           size="small"
-                                          color={chip.color}
-                                          variant={chip.variant}
+                                          color={chip.kind === 'awaiting' || chip.kind === 'missing' ? 'warning' : chip.color}
+                                          variant={chip.kind === 'awaiting' ? 'filled' : chip.variant}
                                           sx={{ height: 20, fontSize: '0.65rem' }}
                                         />
                                       </MuiTooltip>

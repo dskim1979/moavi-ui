@@ -79,11 +79,11 @@ function PairExceptions({ edits, zone, members, membersKnown, exceptions, size }
 }
 
 /** The look of the pair's status chip: the edge legend's wording, coloured as the map draws it. */
-const STATUS_LOOK: Record<MapEdgeKind, { color: 'success' | 'error' | 'info' | 'default'; icon: string; legend: string }> = {
+const STATUS_LOOK: Record<MapEdgeKind, { color: 'success' | 'warning' | 'info' | 'default'; icon: string; legend: string }> = {
   allowed: { color: 'success', icon: 'ri-checkbox-circle-line', legend: 'allowed' },
   exception: { color: 'success', icon: 'ri-checkbox-circle-line', legend: 'exception' },
   outside: { color: 'default', icon: 'ri-cloud-line', legend: 'allowed' },
-  unprotected: { color: 'error', icon: 'ri-error-warning-line', legend: 'unprotected' },
+  unprotected: { color: 'warning', icon: 'ri-shield-cross-line', legend: 'unprotected' },
   blocked: { color: 'info', icon: 'ri-forbid-line', legend: 'blocked' },
 }
 

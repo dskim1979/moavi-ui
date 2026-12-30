@@ -383,7 +383,7 @@ export function Volume({ search, connection, connections, issue, unknown, initia
           </span>
         ))}
         <span>
-          {count > MAX_FLOWS && flows.length === MAX_FLOWS ? t('maxFlows', { n: MAX_FLOWS }) : t('shown', { n: flows.length })}
+          {count > MAX_FLOWS && flows.length === MAX_FLOWS ? t('maxFlows', { n: MAX_FLOWS }) : t('flowLinks', { n: flows.length })}
         </span>
         {search.limited && !search.q && <small>{t('atLimit')}</small>}
         <button

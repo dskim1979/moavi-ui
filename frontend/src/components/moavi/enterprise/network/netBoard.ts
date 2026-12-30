@@ -32,6 +32,11 @@ export type NetBoard = {
 const srcOf = (s: MicrosegSuggestion) => s.src_ip || s.src_key || ''
 const portOf = (dport: string) => { const n = parseInt(dport, 10); return Number.isFinite(n) ? n : null }
 
+/** 정책과 현황에서 같은 출발·목적·프로토콜·포트를 한 종류로 센다. */
+export function blockedKindCount(rows: readonly MicrosegSuggestion[]) {
+  return new Set(rows.map(s => [s.src_zone_id || srcOf(s), s.dst_zone_id || s.dst_ip, s.proto.toLowerCase(), s.dport].join('|'))).size
+}
+
 export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonly MicrosegFlow[]; suggestions: readonly MicrosegSuggestion[]; recent?: readonly MicrosegSuggestion[] }, max = { rank: 6, zones: 8, events: 30, slices: 5 }): NetBoard {
   const pending = input.suggestions.filter(s => s.status === 'pending')
   const zoneById = new Map(input.zones.map(z => [z.id, z]))
@@ -92,7 +97,7 @@ export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonl
       service: pulseService(s.proto, s.dport), hits: s.hits || 0,
     }))
 
-  const kinds = new Set(pending.map(s => `${s.src_zone_id || srcOf(s)}>${s.dst_zone_id || s.dst_ip}>${pulseService(s.proto, s.dport)}`)).size
+  const kinds = blockedKindCount(pending)
 
   return {
     pairs: topBlockedPairs(pending, max.rank),
