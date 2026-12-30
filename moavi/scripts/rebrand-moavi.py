@@ -7772,6 +7772,217 @@ for _ops_locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
     _ops_text = _ops_json.dumps({"opsOverview": {k: v[0 if _ops_locale == "ko" else 1] for k,v in _ops_strings.items()}}, ensure_ascii=False, indent=2)[2:-2]
     patch(FE / "src/messages" / (_ops_locale + ".json"), [(r"^\{\n", "{\n" + _ops_text + ",\n", '"opsOverview":')])
 
+# MOAVI app/(dashboard)/operations/events/page.jsx — 한눈에
+if 'EventTrend' not in fe_path(FE / "src/app/(dashboard)/operations/events/page.jsx").read_text(encoding="utf-8"):
+    patch(FE / "src/app/(dashboard)/operations/events/page.jsx", [
+        (re.escape('import { useTranslations }'), 'import { useLocale, useTranslations }', None),
+        (re.escape('  Card,\n  CardContent,\n  Chip,\n  FormControl,\n  InputAdornment,\n  MenuItem,\n  Select,\n  Stack,\n  TextField,\n  ToggleButton,\n  ToggleButtonGroup,\n  Tooltip,\n  Typography,\n  alpha,\n  useTheme\n'), """  Chip,
+  Tooltip,
+  Typography
+""", None),
+        (re.escape("import { DataGrid } from '@mui/x-data-grid'"), """import { Choice, Header, Highlights, Overview, Panel, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import EventTrend from '@/components/moavi/operations/EventTrend'
+import OperationsGrid from '@/components/moavi/operations/OperationsGrid'""", None),
+        (re.escape("import EmptyState from '@/components/EmptyState'\nimport { CardsSkeleton, TableSkeleton } from '@/components/skeletons'\nimport { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'\n"), """import { CardsSkeleton } from '@/components/skeletons'
+""", None),
+        (re.escape('  const theme = useTheme()'), """  const locale = useLocale()
+  const [hours, setHours] = useState(6)
+  const [slot, setSlot] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const tr = useTranslations('opsOverview')""", None),
+        (re.escape("isLoading, mutate } = useSWRFetch(view === 'recent' ? '/api/v1/events?limit=500' : null"), "isLoading, isValidating, mutate } = useSWRFetch('/api/v1/events?limit=500'", None),
+        (re.escape('  const loading = isLoading'), """  useEffect(() => {
+    if (view === 'archive' && !isLoading) reveal('task-archive')
+  }, [view, isLoading])
+  useEffect(() => {
+    if (!isValidating && !error && !slot) setNow(Date.now())
+  }, [isValidating, error, slot])""", None),
+        (re.escape('  const filtered = useMemo'), '  const base = useMemo', None),
+        (re.escape('const matchLevel = levelFilter'), "const matchLevel = running ? e.status === 'running' : levelFilter", None),
+        (re.escape('}, [events, q, levelFilter, categoryFilter, connectionFilter])'), """}, [events, q, levelFilter, categoryFilter, connectionFilter, running])
+
+  const filtered = slot ? base.filter(e => Date.parse(e.ts) >= slot.from && Date.parse(e.ts) < slot.to) : base""", None),
+        (re.escape("  // Stats\n  const stats = useMemo(() => {\n    const total = filtered.length\n    const errors = filtered.filter(e => e.level === 'error').length\n    const warnings = filtered.filter(e => e.level === 'warning').length\n    const running = filtered.filter(e => e.status === 'running').length\n\n\nreturn { total, errors, warnings, running }\n  }, [filtered])\n\n"), '', None),
+        (re.escape('if (!status) return null'), "if (!status) return '—'", None),
+        (re.escape('sx={{ minWidth: 70 }}'), 'variant="outlined"', None),
+        (re.escape('new Date(params.row.ts).toLocaleString()'), 'new Date(params.row.ts).toLocaleString(locale, clockOptions(locale))', None),
+        (re.escape("field: 'ts',\n        headerName: t('eventsPage.columnDate'),\n        width: 120,\n        "), """field: 'ts',
+        headerName: t('eventsPage.columnDate'),
+        flex: 0.88, minWidth: 73,
+        """, None),
+        (re.escape("field: 'level',\n        headerName: t('eventsPage.columnLevel'),\n        width: 100,\n        "), """field: 'level',
+        headerName: t('eventsPage.columnLevel'),
+        flex: 0.74, minWidth: 61,
+        """, None),
+        (re.escape("field: 'category',\n        headerName: t('eventsPage.columnType'),\n        width: 100,\n        "), """field: 'category',
+        headerName: t('eventsPage.columnType'),
+        flex: 0.78, minWidth: 65,
+        """, None),
+        (re.escape("field: 'typeLabel',\n        headerName: t('eventsPage.columnAction'),\n        width: 160,\n        "), """field: 'typeLabel',
+        headerName: t('eventsPage.columnAction'),
+        flex: 1.02, minWidth: 85,
+        """, None),
+        (re.escape("field: 'entity',\n        headerName: t('eventsPage.columnEntity'),\n        width: 120,\n        "), """field: 'entity',
+        headerName: t('eventsPage.columnEntity'),
+        flex: 1.15, minWidth: 95,
+        """, None),
+        (re.escape("field: 'node',\n        headerName: t('eventsPage.columnNode'),\n        width: 150,\n        "), """field: 'node',
+        headerName: t('eventsPage.columnNode'),
+        flex: 1.0, minWidth: 83,
+        """, None),
+        (re.escape("field: 'status',\n        headerName: t('eventsPage.columnStatus'),\n        width: 110,\n        "), """field: 'status',
+        headerName: t('eventsPage.columnStatus'),
+        flex: 0.9, minWidth: 75,
+        """, None),
+        (re.escape("field: 'duration',\n        headerName: t('eventsPage.columnDuration'),\n        width: 80,\n        "), """field: 'duration',
+        headerName: t('eventsPage.columnDuration'),
+        flex: 0.88, minWidth: 73,
+        """, None),
+        (re.escape("field: 'user',\n        headerName: t('eventsPage.columnUser'),\n        width: 200,\n        "), """field: 'user',
+        headerName: t('eventsPage.columnUser'),
+        flex: 1.32, minWidth: 110,
+        """, None),
+        (re.escape('minWidth: 250'), 'minWidth: 145', None),
+        (re.escape("          <Typography variant='body2' sx={{ color: 'text.secondary' }}>\n            {params.row.node}\n          </Typography>"), """          <Box sx={{ minWidth: 0 }}>
+              <Typography variant='body2'>{params.row.node || '—'}</Typography>
+              <Typography variant='caption' display='block' title={params.row.connectionName}>{params.row.connectionName}</Typography>
+            </Box>""", None),
+        (re.escape('    [t]\n  )\n\n  // Header Actions, shared by both views\n  const header = (') + r"[\s\S]*?" + re.escape(": 'divider'\n                  }\n                }}\n              />\n            </Box>\n          )}\n        </Box>\n      </Card>\n\n") + r"(?=" + re.escape('      {/* Task Detail Dialog */}\n      <TaskDetailDialog\n        open={dialogOpen}\n        task={selectedTask}') + ")", """    [t, locale]
+  )
+
+  const levels = { all: t('eventsPage.allLevels'), error: t('eventsPage.levelError'), warning: t('eventsPage.levelWarning'), info: t('eventsPage.levelInfo') }
+  const categories = { all: t('eventsPage.allTypes'), task: t('eventsPage.tasks'), log: t('eventsPage.logs') }
+  const chooseLevel = value => {
+    setRunning(value === 'running')
+    setLevelFilter(value === 'running' ? 'all' : value)
+  }
+  const show = value => {
+    chooseLevel(value)
+    reveal('recent-events')
+  }
+  const total = filtered.length
+  const tasks = filtered.filter(row => row.category === 'task').length
+  const distribution = ['error', 'warning', 'info'].map((key, i) => {
+    const value = filtered.filter(row => row.level === key).length
+    const percentage = total ? (value / total).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 }) + ' · ' : ''
+
+    return {
+      label: levels[key], value, tone: ['red', 'amber', 'teal'][i],
+      icon: ['ri-error-warning-line', 'ri-alert-line', 'ri-information-line'][i],
+      hint: percentage + tr('only', { level: levels[key] }), active: levelFilter === key, onClick: () => show(key)
+    }
+  })
+  const items = [
+    { label: tr('recent'), value: total, icon: 'ri-pulse-line', tone: 'blue', hint: tr('mix', { tasks, logs: total - tasks }), onClick: () => show('all') },
+    { label: t('eventsPage.statusRunning'), value: filtered.filter(row => row.status === 'running').length, icon: 'ri-loader-4-line', tone: 'blue', hint: tr('progress'), active: running, onClick: () => show('running') },
+    ...distribution
+  ]
+  const actions = [
+    filtered.find(row => row.level === 'error'), filtered.find(row => row.level === 'warning'),
+    filtered.find(row => row.status === 'running')
+  ].filter((row, i, all) => row && all.indexOf(row) === i).map(row => ({
+    title: row.category === 'task' ? [row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,
+    detail: [row.connectionName, row.node, row.category === 'task' && row.message].filter(Boolean).join(' · '),
+    tone: row.level === 'error' ? 'red' : row.level === 'warning' ? 'amber' : 'blue',
+    icon: row.status === 'running' ? 'ri-swap-line' : 'ri-error-warning-line',
+    label: row.category === 'task' ? (row.status === 'running' ? tr('progress') : t('tasks.viewLog')) : tr('only', { level: levels[row.level] }),
+    onClick: () => row.category === 'task' ? handleRowDoubleClick({ row }) : show(row.level)
+  }))
+  const ready = Array.isArray(eventsResponse?.data) && !error
+  const archive = view === 'archive'
+  const openArchive = () => archive ? reveal('task-archive') : setView('archive')
+
+  return (
+    <Overview>
+      <Header title={t('events.title')} interval={eventsRefreshInterval} refresh={() => mutate()} busy={isValidating}
+        danger badge={ready && distribution[0].value > 0 && tr('errors', { count: distribution[0].value })}>
+        <Button variant='contained' startIcon={<i className='ri-history-line' />} onClick={openArchive}>{tr('archive')}</Button>
+      </Header>
+      {isLoading && !eventsResponse ? <CardsSkeleton count={3} /> : !ready ?
+        <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>{error?.message || tr('missing')}</Alert> :
+        <>
+          <Summary items={items} segments={distribution} />
+          <Highlights actions={actions}>
+            <EventTrend rows={base} hours={hours} now={now} setHours={setHours} slot={slot} setSlot={setSlot} />
+          </Highlights>
+          <Panel id='recent-events' title={tr('recent')} icon='ri-calendar-event-line' count={total} extra={<>
+            {slot && <Chip size='small' label={[slot.from,slot.to].map(ms => new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })).join(' – ')} onDelete={() => setSlot(null)} />}
+            <small>{tr('eventHint')}</small>
+          </>}>
+            <OperationsGrid rows={filtered} columns={columns} openRow={handleRowDoubleClick} isDetail={row => row.category === 'task'}
+              sizes={[25, 50, 100]} search={{ value: q, set: setQ, label: tr('eventSearch') }}
+              filtersKey={JSON.stringify([q, levelFilter, running, categoryFilter, connectionFilter, slot])}
+              groupOptions={{ level: tr('level'), connectionName: tr('connection'), node: tr('node'), category: tr('type') }}
+              groupLabel={(row, key) => key === 'level' ? levels[row.level] : key === 'category' ? categories[row.category] : row[key]}
+              reset={() => { setQ(''); chooseLevel('all'); setCategoryFilter('all'); setConnectionFilter('all'); setSlot(null) }}
+              rowClass={({ row }) => 'row-' + row.level}>
+              <Choice label={t('eventsPage.columnLevel')} value={running ? 'running' : levelFilter} set={chooseLevel} options={{ ...levels, running: t('eventsPage.statusRunning') }} />
+              <Choice label={t('eventsPage.columnType')} value={categoryFilter} set={setCategoryFilter} options={categories} />
+              <Choice label={t('eventsPage.allConnections')} value={connectionFilter} set={setConnectionFilter}
+                options={Object.fromEntries(connections.map(c => [c, c === 'all' ? t('eventsPage.allConnections') : c]))} />
+            </OperationsGrid>
+          </Panel>
+        </>
+      }
+      <Panel id='task-archive' title={tr('archive')} icon='ri-history-line' extra={<>
+        {archive && <button type='button' onClick={() => setArchiveRefreshedAt(Date.now())}><i className='ri-refresh-line'/> {t('common.refresh')}</button>}
+        <button type='button' aria-expanded={archive} onClick={() => setView(archive ? 'recent' : 'archive')}>
+          {t(archive ? 'changes.collapse' : 'changes.expand')} <i className={archive ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'}/>
+        </button>
+      </>}>
+        {archive && <TaskArchive refreshedAt={archiveRefreshedAt} />}
+      </Panel>
+
+""", None),
+        (re.escape('    </Box>\n  )\n}'), """    </Overview>
+  )
+}""", None),
+    ])
+
+# MOAVI components/events/TaskArchive.tsx — 한눈에
+if 'clockOptions' not in fe_path(FE / "src/components/events/TaskArchive.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/events/TaskArchive.tsx", [
+        (re.escape("import { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'"), "import { clockOptions } from '@/components/moavi/operations/Overview'", None),
+        (re.escape('const summary = meta?.summary ?? { total: 0, ok: 0, warning: 0, error: 0, running: 0 }'), 'const summary = meta?.summary', None),
+        (re.escape("      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' ") + r"[\s\S]*?" + re.escape("('eventsPage.archive.statusError')} value={summary.error} total={summary.total} color={theme.palette.error.main} />\n      </Box>\n\n") + r"(?=" + re.escape("      <Card variant='outlined' sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow") + ")", """      <Stack direction='row' spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', px: 2, pt: 1.5 }}>
+        {summary ? <>
+          <strong>{t('eventsPage.archive.total')} {summary.total}</strong>
+          <span style={{color: 'var(--green)'}}>{t('eventsPage.archive.statusOk')} {summary.ok}</span>
+          <span style={{color: 'var(--red)'}}>{t('eventsPage.archive.statusError')} {summary.error}</span>
+          <span style={{color: 'var(--amber)'}}>{t('eventsPage.archive.statusWarning')} {summary.warning}</span>
+          <span style={{color: 'var(--blue)'}}>{t('eventsPage.statusRunning')} {summary.running}</span>
+        </> : <span>{t('opsOverview.missing')}</span>}
+        <TaskHistoryRetention />
+      </Stack>
+
+""", None),
+        (re.escape('            <TaskHistoryRetention />\n'), '', None),
+        (re.escape("<Card variant='outlined' sx={{ flex: 1,"), "<Card variant='outlined' sx={{ border: 0, boxShadow: 'none',", None),
+        (re.escape("          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>"), """          <Box sx={{
+            display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center',
+            '& > .MuiTextField-root': { flex: '1 1 115px', minWidth: 0 },
+            '& .MuiInputBase-root': { height: 36, fontSize: 13 },
+            '& > .MuiTextField-root:has(input[type=datetime-local])': { order: 2, flexBasis: '45%', mt: 1 }
+          }}>""", None),
+        (re.escape("        {/* Absolute scroller: the rows never size the page, only this card. */}\n        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>\n          <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', px: 2, pb: 1 }}>\n"), """        <Box>
+          <Box sx={{ px: 2, pb: 1 }}>
+""", None),
+        (re.escape('gridTemplateColumns: ROW_COLUMNS,'), "gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: ROW_COLUMNS },", None),
+        (re.escape("minmax(110px, 1.3fr) 72px 24px'"), "minmax(110px, 1.3fr) 72px 24px 18px'", None),
+        (re.escape('{statusGlyph(row)}'), """{statusGlyph(row)}
+                            <i className='ri-arrow-right-s-line' />""", None),
+        (re.escape("{ hour: '2-digit', minute: '2-digit' }"), "{ ...clockOptions(locale), hour: '2-digit', minute: '2-digit' }", None),
+    ])
+
+# MOAVI components/events/TaskArchive.test.tsx — 한눈에
+if 'eventsPage.archive.total 45' not in fe_path(FE / "src/components/events/TaskArchive.test.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/events/TaskArchive.test.tsx", [
+        (re.escape("vi.mock('@/components/charts/DonutStatCards', () => ({\n  DonutTotalCard: ({ title, value }: any) => <div data-testid='donut-total'>{`${title}:${value}`}</div>,\n  DonutStatCard: ({ title, value }: any) => <div data-testid='donut'>{`${title}:${value}`}</div>,\n}))\n"), '', None),
+        (re.escape("expect(screen.getByTestId('donut-total')).toHaveTextContent('eventsPage.archive.total:45')"), """expect(screen.getByText('eventsPage.archive.total 45')).toBeInTheDocument()
+    expect(screen.getByText('eventsPage.statusRunning 1')).toBeInTheDocument()""", None),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

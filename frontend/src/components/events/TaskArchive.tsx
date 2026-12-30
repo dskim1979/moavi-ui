@@ -23,7 +23,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import EmptyState from '@/components/EmptyState'
 import TaskDetailDialog from '@/components/TaskDetailDialog'
 import TaskHistoryRetention from '@/components/events/TaskHistoryRetention'
-import { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'
+import { clockOptions } from '@/components/moavi/operations/Overview'
 import { GuestGlyph, NodeGlyph } from '@/components/ui/glyphs'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
 import { formatDate, formatTime } from '@/lib/i18n/date'
@@ -65,7 +65,7 @@ const ALL = 'all'
 // One grid for every row: time, task, target, node, cluster, user, duration,
 // status. The text columns share the width in proportion, so the row spans the
 // whole card on a wide screen instead of leaving a gap before the duration.
-const ROW_COLUMNS = '64px minmax(140px, 1.3fr) minmax(150px, 1.6fr) minmax(90px, 1fr) minmax(90px, 1fr) minmax(110px, 1.3fr) 72px 24px'
+const ROW_COLUMNS = '64px minmax(140px, 1.3fr) minmax(150px, 1.6fr) minmax(90px, 1fr) minmax(90px, 1fr) minmax(110px, 1.3fr) 72px 24px 18px'
 
 // Same height for selects and text fields on one line.
 const SMALL_SELECT_SX = { '& .MuiInputBase-input.MuiSelect-select': { minHeight: '1.4375em', lineHeight: '1.4375em' } }
@@ -196,7 +196,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
 
   const rows = useMemo(() => (url ? data?.data ?? [] : []), [url, data])
   const meta = url ? data?.meta : undefined
-  const summary = meta?.summary ?? { total: 0, ok: 0, warning: 0, error: 0, running: 0 }
+  const summary = meta?.summary
   const connections = meta?.connections ?? []
   const nodeOptions = useMemo(() => {
     const all = meta?.nodes ?? []
@@ -307,26 +307,26 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' }, gap: 2, flexShrink: 0 }}>
-        <DonutTotalCard
-          title={t('eventsPage.archive.total')}
-          value={summary.total}
-          segments={[
-            { value: summary.ok, color: theme.palette.success.main },
-            { value: summary.warning, color: theme.palette.warning.main },
-            { value: summary.error, color: theme.palette.error.main },
-            { value: summary.running, color: theme.palette.info.main }
-          ]}
-        />
-        <DonutStatCard title={t('eventsPage.archive.statusOk')} value={summary.ok} total={summary.total} color={theme.palette.success.main} />
-        <DonutStatCard title={t('eventsPage.archive.statusWarning')} value={summary.warning} total={summary.total} color={theme.palette.warning.main} />
-        <DonutStatCard title={t('eventsPage.archive.statusError')} value={summary.error} total={summary.total} color={theme.palette.error.main} />
-      </Box>
+      <Stack direction='row' spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', px: 2, pt: 1.5 }}>
+        {summary ? <>
+          <strong>{t('eventsPage.archive.total')} {summary.total}</strong>
+          <span style={{color: 'var(--green)'}}>{t('eventsPage.archive.statusOk')} {summary.ok}</span>
+          <span style={{color: 'var(--red)'}}>{t('eventsPage.archive.statusError')} {summary.error}</span>
+          <span style={{color: 'var(--amber)'}}>{t('eventsPage.archive.statusWarning')} {summary.warning}</span>
+          <span style={{color: 'var(--blue)'}}>{t('eventsPage.statusRunning')} {summary.running}</span>
+        </> : <span>{t('opsOverview.missing')}</span>}
+        <TaskHistoryRetention />
+      </Stack>
 
-      <Card variant='outlined' sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
+      <Card variant='outlined' sx={{ border: 0, boxShadow: 'none', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
         {isValidating && data && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2 }} />}
         <CardContent sx={{ flexShrink: 0, pb: 1 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+          <Box sx={{
+            display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center',
+            '& > .MuiTextField-root': { flex: '1 1 115px', minWidth: 0 },
+            '& .MuiInputBase-root': { height: 36, fontSize: 13 },
+            '& > .MuiTextField-root:has(input[type=datetime-local])': { order: 2, flexBasis: '45%', mt: 1 }
+          }}>
             <TextField
               select
               size='small'
@@ -475,7 +475,6 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
               }}
             />
 
-            <TaskHistoryRetention />
           </Box>
 
           {(unavailable.length > 0 || meta?.truncated) && (
@@ -498,9 +497,8 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
           )}
         </CardContent>
 
-        {/* Absolute scroller: the rows never size the page, only this card. */}
-        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-          <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', px: 2, pb: 1 }}>
+        <Box>
+          <Box sx={{ px: 2, pb: 1 }}>
             {error && (
               <Typography variant='body2' color='error' sx={{ py: 2 }}>
                 {t('common.error')}: {error.message}
@@ -542,7 +540,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
                             }}
                             sx={{
                               display: 'grid',
-                              gridTemplateColumns: ROW_COLUMNS,
+                              gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: ROW_COLUMNS },
                               columnGap: 2,
                               alignItems: 'center',
                               py: 0.75,
@@ -557,7 +555,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
                             }}
                           >
                             <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                              {formatTime(new Date(row.ts), locale, { hour: '2-digit', minute: '2-digit' })}
+                              {formatTime(new Date(row.ts), locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })}
                             </Typography>
 
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
@@ -599,6 +597,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
                             </Typography>
 
                             {statusGlyph(row)}
+                            <i className='ri-arrow-right-s-line' />
                           </Box>
                         )
                       })}

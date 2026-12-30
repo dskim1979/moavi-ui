@@ -157,7 +157,7 @@ export const OverviewStyle = styled('div')`
   min-width: 0;
   border-radius: 12px;
 }
-.ops-summary button:first-child {
+.ops-summary button:first-of-type {
   flex: 1.25;
 }
 .ops-summary button + button:before {
@@ -401,7 +401,7 @@ export const OverviewStyle = styled('div')`
     flex-wrap: wrap;
   }
   .ops-summary button,
-  .ops-summary button:first-child {
+  .ops-summary button:first-of-type {
     flex: 1 0 30%;
   }
   .ops-filters select,
@@ -415,7 +415,7 @@ export const OverviewStyle = styled('div')`
 }
 @container (max-width:480px) {
   .ops-summary button,
-  .ops-summary button:first-child {
+  .ops-summary button:first-of-type {
     flex-basis: 48%;
   }
   .ops-bars {

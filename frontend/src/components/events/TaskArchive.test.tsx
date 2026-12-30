@@ -19,10 +19,6 @@ vi.mock('next-intl', () => {
   return { useTranslations: () => t, useLocale: () => 'en' }
 })
 vi.mock('@/hooks/useSWRFetch', () => ({ useSWRFetch: (...a: any[]) => swrMock(...a) }))
-vi.mock('@/components/charts/DonutStatCards', () => ({
-  DonutTotalCard: ({ title, value }: any) => <div data-testid='donut-total'>{`${title}:${value}`}</div>,
-  DonutStatCard: ({ title, value }: any) => <div data-testid='donut'>{`${title}:${value}`}</div>,
-}))
 vi.mock('@/components/events/TaskHistoryRetention', () => ({ default: () => <div data-testid='retention' /> }))
 vi.mock('@/components/TaskDetailDialog', () => ({
   default: ({ open, task }: any) => (open ? <div data-testid='task-dialog'>{task.typeLabel}</div> : null),
@@ -118,7 +114,8 @@ describe('TaskArchive', () => {
   it('renders the summary, the rows and the warnings of the reply', () => {
     render(<TaskArchive refreshedAt={0} />)
 
-    expect(screen.getByTestId('donut-total')).toHaveTextContent('eventsPage.archive.total:45')
+    expect(screen.getByText('eventsPage.archive.total 45')).toBeInTheDocument()
+    expect(screen.getByText('eventsPage.statusRunning 1')).toBeInTheDocument()
     expect(screen.getByText('events.taskTypes.qmigrate')).toBeInTheDocument()
     expect(screen.getByText('aptupdate')).toBeInTheDocument()
     expect(screen.getByText('eventsPage.archive.nodeLevel')).toBeInTheDocument()
