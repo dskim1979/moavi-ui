@@ -150,6 +150,7 @@ interface AffinityRulesManagerProps {
   onUpdateRule: (id: string, rule: Partial<AffinityRule>) => Promise<void>
   onDeleteRule: (id: string) => Promise<void>
   onEnforceRule?: (ruleId: string) => Promise<any>
+  onAnalysis?: (rule: AffinityRule, satisfied: boolean) => void
   loading?: boolean
 }
 
@@ -208,6 +209,7 @@ export default function AffinityRulesManager({
   onUpdateRule,
   onDeleteRule,
   onEnforceRule,
+  onAnalysis,
   loading = false,
 }: AffinityRulesManagerProps) {
   const t = useTranslations()
@@ -325,6 +327,7 @@ export default function AffinityRulesManager({
 
   const openAnalyzeDialog = (rule: AffinityRule) => {
     const result = analyzeRule(rule, vms, nodes)
+    onAnalysis?.(rule, result.satisfied)
     setAnalyzingRule(rule)
     setAnalysis(result)
     setAnalyzeDialogOpen(true)

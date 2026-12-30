@@ -123,7 +123,8 @@ import DRSSettingsPanel, {
   defaultDRSSettings, 
   type DRSSettings
 } from '@/components/automation/drs/DRSSettingsPanel'
-import PlacementConstraintsCard, {
+import { DrsPlacement, useDrsRuleChecks } from '@/components/moavi/enterprise/drs/DrsPlacement'
+import {
   type PinnedGuest,
   type BalancingDomain,
   type RestrictedGuest,
@@ -856,7 +857,7 @@ return () => setPageInfo('', '', '')
   const [migrationsProgress, setMigrationsProgress] = useState<Record<string, MigrationProgress>>({})
 
   // Data fetching (only when Enterprise mode is active)
-  const { data: status, mutate: mutateStatus, isLoading: statusLoading } = useDRSStatus(isEnterprise)
+  const { data: status, mutate: mutateStatus, isLoading: statusLoading, error: statusError } = useDRSStatus(isEnterprise)
 
   // Already tenant-filtered by /api/v1/orchestrator/drs/status; default to
   // empty so an older orchestrator simply renders nothing extra.
@@ -892,7 +893,7 @@ return () => setPageInfo('', '', '')
 
   const { data: drsSettings, mutate: mutateSettings } = useDRSSettings(isEnterprise)
 
-  const { data: affinityRulesRaw, mutate: mutateRules } = useDRSRules(isEnterprise)
+  const { data: affinityRulesRaw, mutate: mutateRules, error: rulesError } = useDRSRules(isEnterprise)
 
   const affinityRules: any[] = ensureArray(affinityRulesRaw as any).map((r: any) => {
     // Parse vmids: could be an array, a JSON string (vm_ids_json), or undefined
@@ -1422,6 +1423,8 @@ return Object.entries(metricsData as any)
   const metricsLoading = !metricsData && !metricsError
 
   // ── MOAVI: 지금 상태 (결론 · 서버별 막대 · 옮기면 좋은 VM · 누가 옮기나요 · 자세히 보기) ──
+  const checks = useDrsRuleChecks(allVMs)
+  const [constraintCluster, setConstraintCluster] = useState<string | null>(null)
   const [mapClusterId, setMapClusterId] = useState('')
   const [mapMetric, setMapMetric] = useState<DrsMetric>('memory')
   const [modeSaving, setModeSaving] = useState(false)
@@ -1609,6 +1612,7 @@ return Object.entries(metricsData as any)
                     excludedCluster={drsSettings?.excluded_clusters?.includes(mapCluster.id)}
                     mode={mapMode}
                     domains={inMapCluster(balancingDomains)}
+                    onConstraints={() => setConstraintCluster(mapCluster.id)}
                     recommendations={mapRecs.length}
                     jump={sections.jump}
                     metric={mapMetric}
@@ -1617,18 +1621,23 @@ return Object.entries(metricsData as any)
                   />
                   <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id}
                     cluster={mapCluster.metrics as any} migrations={Array.isArray(allMigrationsRaw) ? historyMigrations : undefined} />
-                  <Box id="drs-placement" tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
-                    <PlacementConstraintsCard
-                      pinnedGuests={inMapCluster(pinnedGuests)}
-                      balancingDomains={inMapCluster(balancingDomains)}
-                      restrictedGuests={inMapCluster(restrictedGuests)}
-                      excludedGuests={inMapCluster(excludedGuests)}
-                      connectionNames={connectionNames}
-                      vmStatus={historyVmStatus}
-                      nodeStatus={historyNodeStatus}
-                    />
-                  </Box>
-                  {/* MOAVI: 비교표 진입은 지도 아래에 유지 */}
+                  <DrsPlacement key={mapCluster.id}
+                    rules={affinityRules.filter(r => r.connectionId === mapCluster.id)}
+                    vms={allVMs.filter(v => v.connectionId === mapCluster.id)}
+                    checked={checks.result}
+                    loading={statusLoading || (!affinityRulesRaw && !rulesError)}
+                    error={!!statusError || !!rulesError}
+                    open={constraintCluster === mapCluster.id}
+                    onOpen={open => setConstraintCluster(open ? mapCluster.id : null)}
+                    onRules={() => { setSelectedCluster(mapCluster.id); sections.jump('rules') }}
+                    pinnedGuests={inMapCluster(pinnedGuests)}
+                    balancingDomains={inMapCluster(balancingDomains)}
+                    restrictedGuests={inMapCluster(restrictedGuests)}
+                    excludedGuests={inMapCluster(excludedGuests)}
+                    connectionNames={connectionNames}
+                    vmStatus={historyVmStatus}
+                    nodeStatus={historyNodeStatus}
+                  />
               </DrsFold>
             </>
       ))}
@@ -1646,6 +1655,7 @@ return Object.entries(metricsData as any)
             onUpdateRule={handleUpdateRule}
             onDeleteRule={handleDeleteRule}
             onEnforceRule={handleEnforceRule}
+            onAnalysis={checks.record}
             loading={!affinityRulesRaw}
           />
       </DrsFold>

@@ -253,7 +253,6 @@
   .drs-a .da-toolbar .da-rules-jump {padding-inline:7px; gap:4px; font-size:13px}
 }
 .da-cell:last-child strong small {display:inline-flex}
-.da-servers .da-head,#drs-placement .da-head {border-bottom:var(--line)}
 .drs-a .da-groups {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:22px; align-items:start}
 .da-groups>.MuiTypography-root,.da-groups>.MuiDivider-root {grid-column:1/-1}
 .da-groups>div:only-of-type {grid-column:1/-1}
@@ -370,3 +369,13 @@
   .da-score {flex-direction:row; flex-wrap:wrap; align-items:center; gap:9px}
   .da-plot output {left:50%!important}
 }
+.da-placement-table {margin-top:4px; font-size:13px}
+.da-placement-table th:first-child {width:17%; border-radius:6px 0 0 6px}
+.da-placement-table th:nth-child(2) {width:26%}
+.da-placement-table th:last-child {border-radius:0 6px 6px 0}
+.da-placement-table tr td {height:43px}
+.da-placement-table strong {display:inline-flex; gap:8px; align-items:center}
+.da-placement-table i {color:var(--color); font-size:16px}
+.da-placement-foot {justify-content:space-between; margin-top:8px}
+.drs-a .da-constraint-detail .MuiCard-root {border:0; background:transparent; box-shadow:none}
+.drs-a .da-constraint-detail .da-groups {grid-template-columns:minmax(0,1fr)}

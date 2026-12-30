@@ -14,6 +14,7 @@ export type ServerInfo = {
   mode: string
   domains: BalancingDomain[]
   recommendations: number
+  onConstraints?: () => void
   jump: (target: DrsTarget) => void
   tiles: HostTile[]
 }
@@ -97,7 +98,7 @@ export function DrsServers({ info, close, onNode, onScore }: {
     <div className="da-pad"><small>{t('roleHint')}</small></div>
     <div className="da-footer">
       {summary && <button className="da-link" onClick={onScore}>{t('scoreInfo')}</button>}
-      <button className="da-link" onClick={() => go('placement')}>{t('limits')}</button>
+      <button className="da-link" onClick={() => { close(); info.onConstraints ? info.onConstraints() : jump('placement') }}>{t('limits')}</button>
       {recommendations > 0 && <button className="da-btn primary" onClick={() => go('moves')}>{t('recommendations', { n: recommendations })}</button>}
     </div>
   </DrsDialog>

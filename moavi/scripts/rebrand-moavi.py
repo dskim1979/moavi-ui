@@ -10190,6 +10190,98 @@ n7("src/app/(dashboard)/automation/drs/page.tsx", [
      'formatDate(selectedRec.created_at, dateLocale, timeZone)'),
 ])
 
+# DRS 노드 상세 A — 배치 제약 요약과 직접 점검 결과
+n7("src/messages/ko.json", [
+    ('  "drsOverview": {',
+     '  "drsPlacement": {\n    "rules": "배치 규칙 보기",\n    "required": "필수 규칙 {n}개",\n    "limited": "자원 제한 {n}대",\n    "excluded": "분산 제외 {n}대",\n    "counts": "균형 영역 {n}개\u3000·\u3000이동할 수 없는 VM {pinned}대",\n    "kind": "종류",\n    "guest": "대상 VM",\n    "condition": "배치 조건",\n    "apart": "따로 두기",\n    "together": "함께 두기",\n    "fixed": "노드 고정",\n    "allowed": "{nodes}에서만 실행 가능",\n    "unchecked": "미점검",\n    "ok": "준수",\n    "violation": "위반",\n    "network": "네트워크",\n    "storage": "스토리지",\n    "exclude": "분산 제외",\n    "ignored": "제외",\n    "pinned": "이동 불가",\n    "limit": "이동 제한",\n    "empty": "표시할 배치 제약이 없습니다.",\n    "error": "배치 정보를 일부 불러오지 못했습니다."\n  },\n  "drsOverview": {',
+     '  "drsPlacement": {'),
+])
+n7("src/messages/en.json", [
+    ('  "drsOverview": {',
+     '  "drsPlacement": {\n    "rules": "View placement rules",\n    "required": "Required rules {n}",\n    "limited": "Resource limits {n}",\n    "excluded": "Excluded {n}",\n    "counts": "Balancing domains {n} · immovable VMs {pinned}",\n    "kind": "Type",\n    "guest": "Affected VMs",\n    "condition": "Placement condition",\n    "apart": "Keep apart",\n    "together": "Keep together",\n    "fixed": "Host affinity",\n    "allowed": "Only on {nodes}",\n    "unchecked": "Unchecked",\n    "ok": "Compliant",\n    "violation": "Violation",\n    "network": "Network",\n    "storage": "Storage",\n    "exclude": "Excluded from balancing",\n    "ignored": "Excluded",\n    "pinned": "Cannot move",\n    "limit": "Restricted",\n    "empty": "No placement constraints to show.",\n    "error": "Some placement data is unavailable."\n  },\n  "drsOverview": {',
+     '  "drsPlacement": {'),
+])
+n7("src/messages/de.json", [
+    ('  "drsOverview": {',
+     '  "drsPlacement": {\n    "rules": "Regeln anzeigen",\n    "required": "Pflichtregeln {n}",\n    "limited": "Ressourcenlimits {n}",\n    "excluded": "Ausgeschlossen {n}",\n    "counts": "Ausgleichsbereiche {n} · nicht verschiebbar {pinned}",\n    "kind": "Typ",\n    "guest": "Betroffene VMs",\n    "condition": "Platzierungsbedingung",\n    "apart": "Getrennt halten",\n    "together": "Zusammen halten",\n    "fixed": "Hostbindung",\n    "allowed": "Nur auf {nodes}",\n    "unchecked": "Ungeprüft",\n    "ok": "Erfüllt",\n    "violation": "Verstoß",\n    "network": "Netzwerk",\n    "storage": "Speicherplatz",\n    "exclude": "Vom Ausgleich ausgenommen",\n    "ignored": "Ausgeschlossen",\n    "pinned": "Nicht verschiebbar",\n    "limit": "Eingeschränkt",\n    "empty": "Keine Einschränkungen vorhanden.",\n    "error": "Einige Platzierungsdaten fehlen."\n  },\n  "drsOverview": {',
+     '  "drsPlacement": {'),
+])
+n7("src/messages/es.json", [
+    ('  "drsOverview": {',
+     '  "drsPlacement": {\n    "rules": "Ver reglas de ubicación",\n    "required": "Reglas obligatorias {n}",\n    "limited": "Límites de recursos {n}",\n    "excluded": "Excluidas {n}",\n    "counts": "Dominios de equilibrio {n} · VM sin destino {pinned}",\n    "kind": "Tipo",\n    "guest": "VM afectadas",\n    "condition": "Condición de ubicación",\n    "apart": "Separar",\n    "together": "Mantener juntas",\n    "fixed": "Afinidad de nodo",\n    "allowed": "Solo en {nodes}",\n    "unchecked": "Sin comprobar",\n    "ok": "Se cumple",\n    "violation": "Incumplida",\n    "network": "Red",\n    "storage": "Almacenamiento",\n    "exclude": "Fuera del equilibrio",\n    "ignored": "Excluida",\n    "pinned": "Sin destino",\n    "limit": "Restringida",\n    "empty": "Sin restricciones de ubicación.",\n    "error": "Faltan datos de ubicación."\n  },\n  "drsOverview": {',
+     '  "drsPlacement": {'),
+])
+n7("src/messages/fr.json", [
+    ('  "drsOverview": {',
+     '  "drsPlacement": {\n    "rules": "Voir les règles",\n    "required": "Règles obligatoires {n}",\n    "limited": "Ressources limitées {n}",\n    "excluded": "Exclues {n}",\n    "counts": "Domaines d’équilibrage {n} · VM sans destination {pinned}",\n    "kind": "Type",\n    "guest": "VM concernées",\n    "condition": "Condition de placement",\n    "apart": "Séparer",\n    "together": "Regrouper",\n    "fixed": "Affinité de nœud",\n    "allowed": "Uniquement sur {nodes}",\n    "unchecked": "Non vérifiée",\n    "ok": "Respectée",\n    "violation": "Non respectée",\n    "network": "Réseau",\n    "storage": "Stockage",\n    "exclude": "Hors équilibrage",\n    "ignored": "Exclue",\n    "pinned": "Migration impossible",\n    "limit": "Limitée",\n    "empty": "Aucune contrainte à afficher.",\n    "error": "Certaines données de placement sont indisponibles."\n  },\n  "drsOverview": {',
+     '  "drsPlacement": {'),
+])
+n7("src/messages/zh-CN.json", [
+    ('  "drsOverview": {',
+     '  "drsPlacement": {\n    "rules": "查看放置规则",\n    "required": "必需规则 {n} 条",\n    "limited": "资源限制 {n} 台",\n    "excluded": "排除 {n} 台",\n    "counts": "均衡域 {n} 个 · 无法迁移 {pinned} 台",\n    "kind": "类型",\n    "guest": "目标虚拟机",\n    "condition": "放置条件",\n    "apart": "分开放置",\n    "together": "放在一起",\n    "fixed": "节点绑定",\n    "allowed": "仅限 {nodes}",\n    "unchecked": "未检查",\n    "ok": "符合",\n    "violation": "违反",\n    "network": "网络",\n    "storage": "存储",\n    "exclude": "不参与均衡",\n    "ignored": "已排除",\n    "pinned": "无法迁移",\n    "limit": "迁移受限",\n    "empty": "暂无放置限制。",\n    "error": "部分放置信息不可用。"\n  },\n  "drsOverview": {',
+     '  "drsPlacement": {'),
+])
+n7("src/app/(dashboard)/automation/drs/page.tsx", [
+    ('import PlacementConstraintsCard, {',
+     "import { DrsPlacement, useDrsRuleChecks } from '@/components/moavi/enterprise/drs/DrsPlacement'\nimport {",
+     'import { DrsPlacement, useDrsRuleChecks }'),
+    ('  const [mapClusterId, setMapClusterId]',
+     '  const checks = useDrsRuleChecks(allVMs)\n  const [constraintCluster, setConstraintCluster] = useState<string | null>(null)\n  const [mapClusterId, setMapClusterId]',
+     'const checks = useDrsRuleChecks'),
+    ('  const { data: affinityRulesRaw, mutate: mutateRules }',
+     '  const { data: affinityRulesRaw, mutate: mutateRules, error: rulesError }',
+     'mutate: mutateRules, error: rulesError'),
+    ('data: status, mutate: mutateStatus, isLoading: statusLoading',
+     'data: status, mutate: mutateStatus, isLoading: statusLoading, error: statusError',
+     'statusLoading, error: statusError'),
+    ('                    domains={inMapCluster(balancingDomains)}',
+     '                    domains={inMapCluster(balancingDomains)}\n                    onConstraints={() => setConstraintCluster(mapCluster.id)}',
+     'onConstraints={() => setConstraintCluster'),
+    ('                  <Box id="drs-placement" tabIndex={-1} sx={{ scrollMarginTop: 80 }}>\n                    <PlacementConstraintsCard\n                      pinnedGuests={inMapCluster(pinnedGuests)}\n                      balancingDomains={inMapCluster(balancingDomains)}\n                      restrictedGuests={inMapCluster(restrictedGuests)}\n                      excludedGuests={inMapCluster(excludedGuests)}\n                      connectionNames={connectionNames}\n                      vmStatus={historyVmStatus}\n                      nodeStatus={historyNodeStatus}\n                    />\n                  </Box>\n                  {/* MOAVI: 비교표 진입은 지도 아래에 유지 */}\n',
+     "                  <DrsPlacement key={mapCluster.id}\n                    rules={affinityRules.filter(r => r.connectionId === mapCluster.id)}\n                    vms={allVMs.filter(v => v.connectionId === mapCluster.id)}\n                    checked={checks.result}\n                    loading={statusLoading || (!affinityRulesRaw && !rulesError)}\n                    error={!!statusError || !!rulesError}\n                    open={constraintCluster === mapCluster.id}\n                    onOpen={open => setConstraintCluster(open ? mapCluster.id : null)}\n                    onRules={() => { setSelectedCluster(mapCluster.id); sections.jump('rules') }}\n                    pinnedGuests={inMapCluster(pinnedGuests)}\n                    balancingDomains={inMapCluster(balancingDomains)}\n                    restrictedGuests={inMapCluster(restrictedGuests)}\n                    excludedGuests={inMapCluster(excludedGuests)}\n                    connectionNames={connectionNames}\n                    vmStatus={historyVmStatus}\n                    nodeStatus={historyNodeStatus}\n                  />\n",
+     '<DrsPlacement key={mapCluster.id}'),
+    ('            onEnforceRule={handleEnforceRule}',
+     '            onEnforceRule={handleEnforceRule}\n            onAnalysis={checks.record}',
+     'onAnalysis={checks.record}'),
+])
+n7("src/components/automation/drs/AffinityRulesManager.tsx", [
+    ('  onEnforceRule?: (ruleId: string) => Promise<any>',
+     '  onEnforceRule?: (ruleId: string) => Promise<any>\n  onAnalysis?: (rule: AffinityRule, satisfied: boolean) => void',
+     'onAnalysis?: (rule: AffinityRule'),
+    ('  onEnforceRule,\n  loading = false,',
+     '  onEnforceRule,\n  onAnalysis,\n  loading = false,',
+     '  onAnalysis,\n  loading'),
+    ('    const result = analyzeRule(rule, vms, nodes)',
+     '    const result = analyzeRule(rule, vms, nodes)\n    onAnalysis?.(rule, result.satisfied)',
+     'onAnalysis?.(rule, result.satisfied)'),
+])
+n7("src/components/automation/drs/PlacementConstraintsCard.tsx", [
+    ('interface Props {\n  pinnedGuests:',
+     'interface Props {\n  detail?: boolean\n  pinnedGuests:',
+     'detail?: boolean'),
+    ('const PlacementConstraintsCard = ({\n  pinnedGuests,',
+     'const PlacementConstraintsCard = ({\n  detail = false,\n  pinnedGuests,',
+     '  detail = false,'),
+    ('    const ids = new Set<string>()',
+     '    const ids = new Set<string>()\n    // MOAVI: 명시적으로 연 상세 창에서는 단일 영역·유형 제외도 보여 준다.\n    if (detail) {\n      for (const id of domainsByCluster.keys()) ids.add(id)\n      for (const id of excludedByCluster.keys()) ids.add(id)\n    }',
+     '명시적으로 연 상세 창에서는'),
+    ('  }, [pinnedGuests, balancingDomains, restrictedGuests, excludedGuests, connectionNames])',
+     '  }, [pinnedGuests, balancingDomains, restrictedGuests, excludedGuests, connectionNames, detail])',
+     'connectionNames, detail])'),
+    ('      <div className="da-head"><i className="ri-git-branch-line" /><h2>{t(\'drsOverview.constraints\')}</h2></div>',
+     '      {!detail && <div className="da-head"><i className="ri-git-branch-line" /><h2>{t(\'drsOverview.constraints\')}</h2></div>}',
+     '{!detail && <div className="da-head">'),
+    ("        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>\n          {t('drsPage.placementConstraintsDesc')}\n        </Typography>",
+     "        {(!detail || restrictedGuests.length > 0 || pinnedGuests.length > 0) &&\n          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>\n            {t('drsPage.placementConstraintsDesc')}\n          </Typography>}",
+     '(!detail || restrictedGuests.length > 0'),
+    ('  const visible = paged ? rows.slice(page * size, page * size + size) : rows',
+     '  const currentPage = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1))\n  const visible = paged ? rows.slice(currentPage * size, (currentPage + 1) * size) : rows',
+     'const currentPage = Math.min(page,'),
+    ('          page={page}',
+     '          page={currentPage}',
+     'page={currentPage}'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
