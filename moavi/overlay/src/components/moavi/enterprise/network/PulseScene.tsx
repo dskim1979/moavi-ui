@@ -119,12 +119,11 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
       )
     })}
     {/* 이름표는 모든 곡선 위에 둬서 뒤에 그린 경로가 클릭을 가로채지 않게 한다. */}
-    {layout.routes.map(({ link: l, label, text, offset }) => label && (
+    {layout.routes.map(({ link: l, label, text }) => label && (
       <g key={l.id} transform={`translate(${label.x} ${label.y})`} data-testid={l.scan ? 'pulse-scan-label' : 'pulse-label'}
         aria-hidden style={{ cursor: 'pointer', opacity: active(l) ? 1 : .12, transition: 'opacity .15s' }}
         onMouseEnter={() => hover('link:' + l.id)} onMouseLeave={() => hover(null)} onClick={() => select(l.id)}>
         <title>{describe(l)}</title>
-        {offset !== 0 && <path d={`M0 0 V${-offset}`} fill='none' stroke={colors[l.kind]} strokeWidth={1.5} strokeDasharray='2 2'/>}
         <rect x={-label.w / 2} y={-12} width={label.w} height={24} rx={12} fill={paper} stroke={colors[l.kind]} strokeOpacity={.68} />
         <text textAnchor='middle' y={4.5} fontSize={14} fontWeight={700} fill={labelColors[l.kind]}>{l.scan ? '⚠ ' + text : text}</text>
       </g>

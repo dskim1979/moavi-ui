@@ -1181,6 +1181,7 @@ return () => document.removeEventListener('fullscreenchange', handler)
             cols={GRID_COLS}
             rowHeight={ROW_HEIGHT}
             margin={MARGIN}
+            containerPadding={fullscreen ? MARGIN : [0, MARGIN[1]]}
             isDraggable={editMode}
             isResizable={editMode}
             draggableHandle=".widget-drag-handle"

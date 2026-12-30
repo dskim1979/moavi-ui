@@ -7,7 +7,7 @@ import { NetSearch, NetSelect, netCard, netHead, netRow, useNetText } from '@/co
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useLocale } from 'next-intl'
-import { flowTime } from './flowTime'
+import { useFlowTime } from './flowTime'
 
 import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
@@ -20,7 +20,7 @@ import { HEAD, pulseGrid, type GridLayout } from './pulseGrid'
 
 import type { MicrosegVolume } from '@/lib/microseg/types'
 import { PulseScale, usePulseDescription } from './PulseScale'
-import { pulseMetric } from './pulseVolume'
+import { bundledObservations, pulseMetric, pulseReading } from './pulseVolume'
 import { useNocMode } from './useNocMode'
 import PulseNoc, { type NocContext } from './PulseNoc'
 import PulseScene from './PulseScene'
@@ -38,7 +38,7 @@ const TEXT = {
     hits: (n: number) => `${n.toLocaleString()}회 관찰`, rules: 'VM 별 규칙', matrix: '행렬', unzoned: '영역 없는 게스트', unzonedHint: '어느 영역에도 들지 않은 켜진 VM — 마이크로세그멘테이션 규칙이 적용되지 않습니다', noZoneRule: '영역에 없어 규칙이 적용되지 않습니다', decide: '막힌 흐름에서 결정하기',
     zoneState: { allowed: '허용 흐름만 있음', blocked: '막힌 통신 있음', unprotected: '규칙 없는 흐름 있음' } as Record<PulseKind, string>, detail: '선택한 흐름', close: '선택 풀기', blockedBadge: (n: number) => `차단 ${n}`, vms: (n: number) => `VM ${n}`, outsideRules: '규칙 밖',
     zoomIn: '확대', zoomOut: '축소', fit: '화면에 맞춤', from: '출발', to: '도착', flowList: '흐름', noFlowShown: '고른 판정의 흐름이 없습니다', filterHint: '눌러서 이 판정만 보기 · 다시 누르면 모두',
-    legend: { allowed: '허용됨 — 끝까지 감', blocked: '차단됨 — 영역 경계 ✕ 에서 멈춤', unprotected: '보호되지 않음 — 규칙 없음' } as Record<PulseKind, string>, weight: '선 굵기 = 관찰 횟수', border: '영역 테두리 = 그 영역의 가장 나쁜 흐름',
+    legend: { allowed: '허용됨 — 끝까지 감', blocked: '차단됨 — 영역 경계 ✕ 에서 멈춤', unprotected: '보호되지 않음 — 규칙 없음' } as Record<PulseKind, string>, border: '영역 테두리 = 그 영역의 가장 나쁜 흐름',
     noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다', scan: '스캔 의심', scanNote: (n: number) => `포트 ${n}개를 두드렸습니다. 포트 스캔으로 보입니다.`,
     moreLinks: (n: number) => `선 ${n}개 더 — 통신 기록 › 막힌 통신에서 모두 볼 수 있습니다`, moreRules: (n: number) => `VM ${n}대 더`, moreEntries: (n: number) => `외 ${n}개`, plus: (n: number) => `+${n}`,
     pause: '움직임 멈춤', play: '움직임 다시', still: '움직임 줄이기 설정이 켜져 있어 멈춘 그림으로 보여 줍니다',
@@ -55,7 +55,7 @@ const TEXT = {
     hits: (n: number) => `seen ${n.toLocaleString()} times`, rules: 'Rules per VM', matrix: 'Matrix', unzoned: 'Guests in no zone', unzonedHint: 'Running VMs in no zone: no micro-segmentation rule applies to them', noZoneRule: 'In no zone: no rule applies', decide: 'Decide in Blocked flows',
     zoneState: { allowed: 'Allowed flows only', blocked: 'Has blocked flows', unprotected: 'Has flows with no rule' } as Record<PulseKind, string>, detail: 'Selected flow', close: 'Clear selection', blockedBadge: (n: number) => `${n} blocked`, vms: (n: number) => `${n} VMs`, outsideRules: 'No rule',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit to view', from: 'From', to: 'To', flowList: 'Flows', noFlowShown: 'No flow of the verdicts picked', filterHint: 'Click to show this verdict only · again for all',
-    legend: { allowed: 'Allowed — goes through', blocked: 'Blocked — stops at the zone edge ✕', unprotected: 'Unprotected — no rule' } as Record<PulseKind, string>, weight: 'Line width = times seen', border: 'Zone outline = its worst flow',
+    legend: { allowed: 'Allowed — goes through', blocked: 'Blocked — stops at the zone edge ✕', unprotected: 'Unprotected — no rule' } as Record<PulseKind, string>, border: 'Zone outline = its worst flow',
     noRules: 'No rule — every inbound flow is blocked', scan: 'Likely scan', scanNote: (n: number) => `${n} ports were tried: this looks like a port scan.`,
     moreLinks: (n: number) => `${n} more lines — see them all in Blocked flows`, moreRules: (n: number) => `${n} more VMs`, moreEntries: (n: number) => `+${n} more`, plus: (n: number) => `+${n}`,
     pause: 'Pause motion', play: 'Resume motion', still: 'Reduced motion is on: the picture is still',
@@ -172,7 +172,7 @@ function flowDetails(L: Text, setFocus: (key: string | null) => void, C: Record<
       ))}
     </Box>
   )
-  const card = (l: PulseLink) => (
+  const card = (l: PulseLink, showHits = true) => (
     <Box sx={{ p: 1.25, minWidth: 240 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
         {dot(l.kind)}
@@ -180,7 +180,7 @@ function flowDetails(L: Text, setFocus: (key: string | null) => void, C: Record<
       </Box>
       <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.75 }}>{endText(l.from)} → {endText(l.to)}</Typography>
       {portGroups(l, 3)}
-      {l.hits !== null && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>{L.hits(l.hits)}</Typography>}
+      {showHits && l.hits !== null && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>{L.hits(l.hits)}</Typography>}
     </Box>
   )
 
@@ -201,6 +201,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const locale = useLocale()
+  const { dateTime } = useFlowTime()
   const L = locale === 'ko' ? mapText.ko : mapText.en
   const { C, tone } = useMemo(() => pulseColors(dark), [dark])
   const rowBg = theme.palette.action.hover
@@ -418,7 +419,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
             </Box> : <PulseViewport key={layout.width + '/' + layout.height} toggleFull={noc ? mode.enter : undefined} layout={layout} colors={C} clear={clear} legend={legend} tools={tools}>
               <PulseScene input={input} model={model} layout={layout} colors={C} L={L} focus={focus} hover={setFocus}
                 selected={selLink?.id ?? null} active={lit} select={pick} still={paused || reduced} metric={metric}
-                tooltip={l => <>{card(l)}<Box sx={{ px: 1.25, pb: 1.25, maxWidth: 340, fontSize: 13 }}>{describeVolume(l)}</Box></>}
+                tooltip={l => <>{card(l, false)}<Box sx={{ px: 1.25, pb: 1.25, maxWidth: 340, fontSize: 13 }}>{describeVolume(l)}</Box></>}
                 describe={l => L.kind[l.kind] + ' · ' + endText(l.from) + ' → ' + endText(l.to) + ' · ' + linkLabel(L, l) + ' · ' + describeVolume(l)}
                 zoneOnly={zoneOnly} isolate={setZoneOnly} expand={id => { clear(); setLimit(pageSize); setExpanded(id) }}
                 selectZone={onSelectZone && (id => { setSelected(null); setShowTop(false); if (id === activeZone) clear(); else onSelectZone(id) })}
@@ -472,7 +473,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
                       <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
                     </Box>
                   )}
-                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + flowTime(selLink.lastSeen, locale)
+                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + dateTime(selLink.lastSeen)
                       : selLink.hits === null ? tr('허용 규칙만 있음', 'Rule only') : ''}</Typography>
                     {portGroups(selLink, Infinity)}</Box>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{L.kindHint[selLink.kind]}</Typography>
@@ -542,7 +543,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
                   {[vmNames(l.fromVms).join(', '), vmNames(l.toVms).join(', ')].filter(Boolean).join(' → ')}
-                  {l.lastSeen && <div>{flowTime(l.lastSeen, locale)}</div>}
+                  {l.lastSeen && <div>{dateTime(l.lastSeen)}</div>}
                 </Box>
                 <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{L.kind[l.kind]}</Typography>
@@ -667,6 +668,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
     const l = onPickLink && built.links.find(x => x.id === id)
     if (l) onPickLink!(l)
   }
+  const describeVolume = usePulseDescription('hits')
   const built = useMemo(() => buildFlowPulse(input), [input])
   const [zoneOnly, setZoneOnly] = useState<string | null>(null)
   const model: PulseModel = useMemo(() => {
@@ -708,7 +710,9 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
   })
 
   // 다른 화면 · 도구 막대 범례와 같은 색: 보호되지 않음 빨강, 차단됨 파랑, 허용됨 초록 (스캔 의심은 주황)
-  const C: Record<PulseKind, string> = { allowed: EDGE_COLORS.allowed, blocked: EDGE_COLORS.blocked, unprotected: EDGE_COLORS.unprotected }
+  const C: Record<PulseKind, string> = dark
+    ? { allowed: '#58d7ac', blocked: '#74b8ff', unprotected: '#ff8998' }
+    : { allowed: EDGE_COLORS.allowed, blocked: EDGE_COLORS.blocked, unprotected: EDGE_COLORS.unprotected }
   const WARN = theme.palette.warning.main
   const ink = theme.palette.text.primary
   const sub = theme.palette.text.secondary
@@ -729,6 +733,11 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
   const lit = (l: PulseLink) => !focus || touches(l, focus)
   const zoneLit = (id: string) => !focus || focus === `zone:${id}` || model.links.some(l => touches(l, focus) && (l.from.zone === id || l.to.zone === id))
   const { hoverProps, press, card } = flowDetails(L, setFocus, C, rowBg, endText)
+  const bundleTip = (links: PulseLink[], description: string) => <Box>
+    <Box sx={{ p: 1.25, fontSize: 13 }}>{description}</Box>
+    {links.slice(0, 3).map(x => <Box key={x.id} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>{card(x)}</Box>)}
+    {links.length > 3 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.25, pb: 1 }}>{L.moreEntries(links.length - 3)}</Typography>}
+  </Box>
   const sideBox = (r: { x0: number; y0: number; x1: number; y1: number }, text: string, kind: string) => (
     <g {...hoverProps(`end:${kind}`)} style={{ opacity: !focus || model.links.some(l => touches(l, focus) && (l.from.kind === kind || l.to.kind === kind)) ? 1 : 0.35, transition: 'opacity .15s' }} data-testid={`pulse-${kind}`}>
       <rect x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={3} fill={tileBg} stroke={line} />
@@ -838,7 +847,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
               {lay.outside && sideBox(lay.outside, L.outside, 'outside')}
 
               {/* 선 · 움직이는 점 · ✕ · 이름표 */}
-              {lay.routes.map(({ link: l, links, back, d, start, end, label, quiet, text }, i) => {
+              {lay.routes.map(({ link: l, links, back, d, start, end }, i) => {
                 const color = C[l.kind]
                 const fwd = links.filter(x => !back.includes(x))
                 // 이 쪽으로 가는 흐름이 모두 막혔으면 점이 끝에서 사라지고 ✕, 하나라도 지나가면 화살표
@@ -846,9 +855,9 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                 const backStops = back.length > 0 && back.every(x => x.kind === 'blocked')
                 const anyLit = links.some(lit)
                 const hot = links.some(x => focus === `link:${x.id}` || selected === x.id)
-                const hits = links.reduce((s, x) => s + (x.hits ?? 0), 0)
-                // 선 굵기: 관찰 횟수가 많을수록 조금 굵게
-                const weight = 1.8 + (hits ? Math.min(2.4, Math.log10(hits + 1) * 0.75) : 0) + (hot ? 1 : 0)
+                const observations = bundledObservations(links)
+                const { width: weight } = pulseReading(observations, 'hits')
+                const description = describeVolume(observations)
                 const dur = 2.4
                 const cross = (p: { x: number; y: number }, k: string, warn: boolean) => (
                   <g key={k} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`} data-testid='pulse-cross'>
@@ -870,14 +879,13 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                       {stops && <animate attributeName='opacity' values={`${[1, 0.5, 0.25][j]};${[1, 0.5, 0.25][j]};0`} keyTimes='0;0.9;1' dur={`${dur}s`} begin={`${-(begin + lag)}s`} repeatCount='indefinite' />}
                     </circle>
                   )))
-                const showLabel = label && (!quiet || hot)
                 return (
-                  <Tooltip key={l.id} title={<Box>{links.slice(0, 3).map(x => <Box key={x.id} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>{card(x)}</Box>)}{links.length > 3 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.25, pb: 1 }}>{L.moreEntries(links.length - 3)}</Typography>}</Box>} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
-                    <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='button' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ')}
+                  <Tooltip key={l.id} title={bundleTip(links, description)} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
+                    <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='button' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ') + ' · ' + description}
                       {...press(() => pick(l.id))} aria-pressed={links.some(x => selected === x.id)}
-                      data-testid={`pulse-link-${i}`} data-kind={l.kind} data-flows={links.length} data-scan={l.scan || undefined} style={{ opacity: anyLit ? 1 : 0.1, transition: 'opacity .15s', outline: 'none', cursor: 'pointer' }}>
+                      data-testid={`pulse-link-${i}`} data-kind={l.kind} data-flows={links.length} data-scan={links.some(x => x.scan) || undefined} style={{ opacity: anyLit ? 1 : 0.1, transition: 'opacity .15s', outline: 'none', cursor: 'pointer' }}>
                       <path d={d} fill='none' stroke='transparent' strokeWidth={14} />
-                      <path d={d} fill='none' stroke={color} strokeWidth={weight} strokeOpacity={hot ? 1 : 0.75} strokeLinejoin='round' strokeLinecap='round'
+                      <path d={d} fill='none' stroke={color} vectorEffect='non-scaling-stroke' strokeWidth={weight} strokeOpacity={hot ? 1 : 0.75} strokeLinejoin='round' strokeLinecap='round'
                         strokeDasharray={l.kind === 'unprotected' ? '6 5' : undefined}
                         markerEnd={fwdStops ? undefined : `url(#pulse-arrow-${uid}-${fwd.find(x => x.kind !== 'blocked')!.kind})`}
                         markerStart={back.length && !backStops ? `url(#pulse-back-${uid}-${back.find(x => x.kind !== 'blocked')!.kind})` : undefined} />
@@ -885,21 +893,30 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                       {back.length > 0 && dots(true, backStops, C[back[0].kind])}
                       {fwd.some(x => x.kind === 'blocked') && cross(end, 'e', fwd.some(x => x.scan))}
                       {back.some(x => x.kind === 'blocked') && cross(start, 's', back.some(x => x.scan))}
-                      {showLabel && (
-                        <g data-testid={l.scan ? 'pulse-scan-label' : 'pulse-label'}>
-                          <rect x={label.x - label.w / 2} y={label.y - label.h / 2} width={label.w} height={label.h} rx={label.h / 2}
-                            fill={l.scan ? (dark ? '#3a2a0c' : '#fff4e0') : paper} stroke={l.scan ? WARN : hot ? color : line} />
-                          {l.scan
-                            ? <text x={label.x} y={label.y + 4} fill={dark ? theme.palette.warning.light : theme.palette.warning.dark} fontSize={11.5} fontWeight={700} textAnchor='middle'>{`⚠ ${text}`}</text>
-                            : <>
-                              <circle cx={label.x - label.w / 2 + 10} cy={label.y} r={3.2} fill={color} />
-                              <text x={label.x + 5} y={label.y + 4} fill={ink} fontSize={11.5} fontWeight={600} textAnchor='middle'>{text}</text>
-                            </>}
-                        </g>
-                      )}
                     </g>
                   </Tooltip>
                 )
+              })}
+              {/* 뒤에 그리는 굵은 선이 먼저 그린 이름표를 가리지 않도록 모두 위에 표시한다. */}
+              {lay.routes.map(({ link: l, links, label, text }) => {
+                if (!label) return null
+                const scan = links.some(x => x.scan)
+                const color = C[l.kind]
+                const hot = links.some(x => focus === 'link:' + x.id || selected === x.id)
+                return <Tooltip key={l.id} title={bundleTip(links, describeVolume(bundledObservations(links)))}
+                  slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
+                  <g aria-hidden data-testid={scan ? 'pulse-scan-label' : 'pulse-label'} {...hoverProps('link:' + l.id)}
+                    onClick={() => pick(l.id)} style={{ cursor: 'pointer', opacity: links.some(lit) ? 1 : .1 }}>
+                    <rect x={label.x - label.w / 2} y={label.y - label.h / 2} width={label.w} height={label.h} rx={label.h / 2}
+                      fill={scan ? (dark ? '#3a2a0c' : '#fff4e0') : paper} stroke={scan ? WARN : hot ? color : line} />
+                    {scan
+                      ? <text x={label.x} y={label.y + 4} fill={dark ? theme.palette.warning.light : theme.palette.warning.dark} fontSize={11.5} fontWeight={700} textAnchor='middle'>{`⚠ ${text}`}</text>
+                      : <>
+                        <circle cx={label.x - label.w / 2 + 10} cy={label.y} r={3.2} fill={color} />
+                        <text x={label.x + 5} y={label.y + 4} fill={ink} fontSize={11.5} fontWeight={600} textAnchor='middle'>{text}</text>
+                      </>}
+                  </g>
+                </Tooltip>
               })}
               </g>
             </svg>
@@ -909,7 +926,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
         {/* 범례 */}
         <Box data-testid='pulse-legend' sx={{ display: 'flex', alignItems: 'center', gap: 2.5, flexWrap: 'wrap', px: 2, py: 1,
           ...(overview && { columnGap: '10px', rowGap: '3px', px: '10px', py: '6px',
-            '& svg': { width: 19 }, '& .MuiTypography-caption': { fontSize: 13, lineHeight: '19px' } }),
+            '& > div > svg': { width: 19 }, '& .MuiTypography-caption': { fontSize: 13, lineHeight: '19px' } }),
           borderTop: 1, borderColor: 'divider' }}>
           {kinds.map(k => (
             <Box key={k} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -926,7 +943,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
               <Typography variant='caption' color='text.secondary' title={overview ? L.legend[k] : undefined}>{overview ? L.kind[k] : L.legend[k]}</Typography>
             </Box>
           ))}
-          {!overview && <Typography variant='caption' color='text.secondary'>{L.weight}</Typography>}
+          <Typography component='div' variant='caption' color='text.secondary'><PulseScale metric='hits' /></Typography>
           <Box sx={{ flex: 1 }} />
           {!model.links.length && <Typography variant='caption' color='text.secondary'>{L.noFlow}</Typography>}
           {built.hiddenLinks > 0 && <Typography variant='caption' color='text.secondary' data-testid='pulse-more-links'>{L.moreLinks(built.hiddenLinks)}</Typography>}

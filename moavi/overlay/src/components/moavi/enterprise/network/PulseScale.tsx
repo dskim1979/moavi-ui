@@ -1,6 +1,5 @@
 import { useTranslations } from 'next-intl'
-import type { PulseLink } from './flowPulse'
-import { PULSE_SCALE, pulseReading, type PulseMetric } from './pulseVolume'
+import { PULSE_SCALE, pulseReading, type PulseMetric, type ReadingInput } from './pulseVolume'
 
 const number = (n?: number | null) => n == null || !Number.isFinite(n) ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: 4 })
 
@@ -18,12 +17,13 @@ export function PulseScale({ metric }: { metric: PulseMetric }) {
 
 export function usePulseDescription(metric: PulseMetric) {
   const t = useTranslations('pulseScale')
-  return (l: PulseLink) => {
+  return (l: ReadingInput) => {
     const { value, level } = pulseReading(l, metric)
     const packets = l.volume?.packets
     const reading = value == null ? t('missing') : number(value) + ' ' + t(metric)
-    return [t('level', { n: level + 1 }), reading, t('counts', {
+    const counts = metric === 'hits' ? t('total', { hits: number(l.hits) }) : t('counts', {
       packets: number(packets && packets > 0 ? packets : null), bytes: number(l.volume?.bytes), hits: number(l.hits),
-    })].join(' · ')
+    })
+    return [t('level', { n: level + 1 }), reading, counts].join(' · ')
   }
 }

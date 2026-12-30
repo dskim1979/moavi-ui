@@ -1,7 +1,7 @@
 // 영역 지도 전용. 축소 지도의 격자와 달리 방향과 판정별로 독립된 곡선을 만든다.
 import { PULSE_UNZONED, type PulseEnd, type PulseLink, type PulseModel } from './flowPulse'
 import { edgeOfBox, placeLabel, quadAt, textWidth, type Box, type Pt } from './mapLabels'
-import { roundedPath } from './pulseGrid'
+import { pairLabel, roundedPath } from './pulseGrid'
 
 export const endpoint = (e: PulseEnd) => e.zone ? 'zone:' + e.zone : 'end:' + e.kind
 export const pairKey = (l: PulseLink) => JSON.stringify([endpoint(l.from), endpoint(l.to)].sort())
@@ -19,7 +19,7 @@ function arrange(model: PulseModel) {
   const n = keys.length + Number(model.external) + Number(model.outside) + Number(!!left)
   const rows = Math.max(model.external && left ? 2 : 1, Math.round(Math.sqrt(n / 1.65)))
   const cols = Math.max(1, Math.ceil(n / rows))
-  const width = 2 * 48 + CARD + (cols - 1) * 300
+  const width = 2 * 48 + CARD + (cols - 1) * (model.links.some(l => l.scan) ? 366 : 336)
   const height = 2 * PAD + HEIGHT + (rows - 1) * 220
   const nodes = new Map<string, PulseNode>()
   const movable: string[] = []
@@ -155,24 +155,18 @@ export function pulseLayout(model: PulseModel, label: (link: PulseLink) => strin
     if (offset !== undefined) bends.set(pairKey(link), [...used, sign * offset])
     const path = offset === undefined ? detour(a, b, lane, stop, width, obstacles) : curve(a, b, offset, stop)
     taken.push({ ...path.end, w: 24, h: 24 })
-    return { ...path, link, text: label(link), label: null as Box | null, offset: 0 }
+    return { ...path, link, text: pairLabel(group, label), label: null as Box | null }
   })
   // 스캔, 짧은 선 순으로 배정한다. 자리가 없으면 툴팁과 상세에만 표시한다.
   const length = (r: typeof routes[number]) => Math.hypot(r.end.x - r.start.x, r.end.y - r.start.y)
+  const placed = new Set<string>()
   for (const r of [...routes].sort((a, b) => Number(b.link.scan) - Number(a.link.scan) || length(a) - length(b))) {
+    const key = pairKey(r.link)
+    if (placed.has(key) || (!r.link.scan && pairs.get(key)!.some(l => l.scan))) continue
     const w = Math.ceil(textWidth(r.text, 14) + (r.link.scan ? 37 : 19))
     if (w > 185) continue
-    let box = placeLabel(r.at, w, 24, taken)
-    // 특히 스캔 경고가 짧은 선보다 넓을 때는 선에 가장 가까운 여백을 쓴다.
-    for (const dy of [-24, 24, -48, 48, -72, 72]) {
-      if (box) break
-      box = placeLabel(t => {
-        const p = r.at(t)
-        return { x: p.x, y: p.y + dy }
-      }, w, 24, taken)
-      if (box) r.offset = dy
-    }
-    r.label = box
+    r.label = placeLabel(r.at, w, 24, taken, 10)
+    if (r.label) placed.add(key)
   }
   return { nodes, width, height, routes }
 }

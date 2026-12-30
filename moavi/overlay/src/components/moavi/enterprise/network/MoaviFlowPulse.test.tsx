@@ -2,6 +2,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NextIntlClientProvider } from 'next-intl'
 import { cleanup, fireEvent } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
@@ -362,21 +363,24 @@ it('caps motion and switches from grouped to all 50 cards, including the targete
 it('shows absolute samples, observed totals, level and capped motion on the line', () => {
   reducedMotion(false)
   const data = input()
-  data.suggestions[0].hits = 12345
+  data.suggestions[0] = { ...blocked, hits: 12345, first_seen: '2026-12-30T00:00Z', last_seen: '2026-12-30T10:00Z' }
   renderWithProviders(<MoaviFlowPulse input={data} />)
   const line = screen.getByTestId('pulse-link-0')
   expect(screen.getByTestId('pulse-scale').querySelectorAll('svg')).toHaveLength(4)
   expect(screen.getByTestId('pulse-scale')).toHaveTextContent('≥ 1,000')
-  expect(line.getAttribute('aria-label')).toContain('Level 4 · 12,345 observations')
+  expect(line.getAttribute('aria-label')).toContain('Level 4 · 1,234.5 observations/hour · Total observations 12,345')
   expect(line.querySelectorAll('animateMotion')).toHaveLength(4)
   fireEvent.mouseEnter(line)
   expect(line.querySelector('path[vector-effect]')).toHaveAttribute('stroke-width', '8')
 })
 
-it('shows the last observation in Korean date order and 24-hour Korea time in both views', () => {
+it('shows the last observation in Korean date order and 24-hour server time in both views', () => {
   const data = { ...input(), suggestions: [{ ...blocked, last_seen: '2026-12-30T01:26:48Z' }] }
-  renderWithProviders(<MoaviFlowPulse input={data} />, { locale: 'ko' })
-  expect(screen.getByTestId('pulse-flows')).toHaveTextContent('2026. 12. 30. 10:26:48')
+  renderWithProviders(
+    <NextIntlClientProvider locale='ko' timeZone='America/New_York'><MoaviFlowPulse input={data} /></NextIntlClientProvider>,
+    { locale: 'ko' },
+  )
+  expect(screen.getByTestId('pulse-flows')).toHaveTextContent('2026. 12. 29. 20:26:48')
   fireEvent.click(screen.getByTestId('pulse-link-0'))
-  expect(screen.getByTestId('pulse-detail')).toHaveTextContent('2026. 12. 30. 10:26:48')
+  expect(screen.getByTestId('pulse-detail')).toHaveTextContent('2026. 12. 29. 20:26:48')
 })

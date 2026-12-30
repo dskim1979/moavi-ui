@@ -7,7 +7,7 @@ const pair = {
 export const overviewStyles = {
   ...pair,
   containerType: 'inline-size',
-  padding: 'clamp(12px, 1.7vw, 24px)',
+  paddingBlock: 'clamp(12px, 1.7vw, 24px)',
   fontVariantNumeric: 'tabular-nums',
   overflowWrap: 'anywhere',
   '& [id^="cockpit-"]': { scrollMarginTop: 88, outline: '2px solid transparent', outlineOffset: 2 },

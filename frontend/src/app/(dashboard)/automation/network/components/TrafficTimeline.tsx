@@ -3,6 +3,7 @@
 import { paletteAlpha } from './paletteAlpha'
 import { useContext, useId, useState } from 'react'
 import { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'
+import { countAxis } from '@/components/moavi/enterprise/network/OverviewTrend'
 import { useDashboardClock } from '@/components/moavi/enterprise/DashboardParts'
 import { alpha, Box, Chip, FormControl, Link, MenuItem, Select, Skeleton, Tab, Tabs, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -138,8 +139,10 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const t = useTranslations('networkPage.dashboard')
   const [hover, setHover] = useState<number | null>(null)
   const gradient = useId().replace(/:/g, '')
-  const { buckets, max } = timeline
+  const { buckets } = timeline
   const overview = useContext(OverviewTitle)
+  const { max, steps } = overview && unit === 'events' && !below
+    ? countAxis(timeline.max, GRID_STEPS) : { max: timeline.max, steps: GRID_STEPS }
   const boardClock = useDashboardClock()
   const first = buckets[0]?.start
   const last = buckets[buckets.length - 1]?.start
@@ -150,7 +153,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const baseline = TOP + half
   const xs = bucketXs(buckets.length, box)
   const layers = [
-    ...areaPaths(timeline, { ...box, height: half }).map(p => ({ ...p, id: below ? `in:${p.key}` : p.key, colour: timeline.series.find(s => s.key === p.key)?.color })),
+    ...areaPaths({ ...timeline, max }, { ...box, height: half }).map(p => ({ ...p, id: below ? `in:${p.key}` : p.key, colour: timeline.series.find(s => s.key === p.key)?.color })),
     ...(below ? areaPaths(below, { ...box, top: baseline, height: half }, true).map(p => ({ ...p, id: `out:${p.key}`, colour: below.series.find(s => s.key === p.key)?.color })) : []),
   ]
   const value = (n: number) => (unit === 'bytes' ? formatBytes(n, 1) : format.number(n))
@@ -187,9 +190,9 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         style={{ display: 'block' }}
       >
         {/* MOAVI: 가로 눈금선과 값 (리소스 추이 그래프처럼) — 맨 위 · 0 은 아래 글자가 그림 */}
-        {Array.from({ length: GRID_STEPS - 1 }, (_, k) => k + 1).map(k => {
-          const y = TOP + (half * (GRID_STEPS - k)) / GRID_STEPS
-          const v = (max * k) / GRID_STEPS
+        {Array.from({ length: steps - 1 }, (_, k) => k + 1).map(k => {
+          const y = TOP + (half * (steps - k)) / steps
+          const v = (max * k) / steps
           return (
             <g key={`grid-${k}`}>
               <line x1={box.left} x2={box.left + box.width} y1={y} y2={y} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />

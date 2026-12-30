@@ -1,13 +1,27 @@
 // 한눈에 보기와 영역 상세가 공유하는 시간대 그래프
-import { OverviewTitle } from './OverviewTrend'
+import { countAxis, OverviewTitle } from './OverviewTrend'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent } from '@testing-library/react'
 
+import ko from '@/messages/ko.json'
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 import TrafficTimeline from '@/app/(dashboard)/automation/network/components/TrafficTimeline'
 import type { PostureTimeline } from '@/app/(dashboard)/automation/network/components/postureTimeline'
 
 afterEach(cleanup)
+
+it('rounds the overview count scale without changing the recorded peak', () => {
+  expect(countAxis(1, 4)).toEqual({ max: 1, steps: 1 })
+  expect(countAxis(988, 4)).toEqual({ max: 1000, steps: 2 })
+  const data = series('db')
+  data.max = data.total = data.buckets[0].total = data.buckets[0].counts.one = 3952
+  renderWithProviders(<OverviewTitle.Provider value='추이'>
+    <TrafficTimeline compact fill phase='ready' timeline={data} verdict='all' onVerdict={vi.fn()} range='1h' onRange={vi.fn()} />
+  </OverviewTitle.Provider>, { locale: 'ko', messages: ko })
+  expect(screen.getByTestId('timeline-max')).toHaveTextContent('4천회')
+  expect(screen.getByText('1천회')).toBeInTheDocument()
+  expect(data.max).toBe(3952)
+})
 
 function series(name: string): PostureTimeline {
   return {

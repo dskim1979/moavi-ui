@@ -3,7 +3,7 @@
 //  선마다 상자 가장자리에 붙는 자리를 따로 · 같은 통로를 지나는 선은 칸을 달리해 서로 겹치지 않게
 //  막힌 흐름은 목적지 영역 경계에서 끝남 (그 자리에 ✕)
 //  같은 두 곳 사이 흐름(오가는 방향 · 판정이 달라도)은 선 하나로 — 가장 나쁜 판정의 색, 양쪽 끝에 화살표나 ✕
-//  선이 많으면 이름표는 스캔 의심에만 늘 붙이고, 나머지는 마우스를 올렸을 때
+//  이름표가 겹치면 선을 따라 옮기고, 자리가 없으면 선의 툴팁에서 확인
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { placeLabel, textWidth, type Box as LabelBox, type Pt } from './mapLabels'
@@ -41,8 +41,6 @@ export type Routed = {
   end: Pt
   endSide: Side
   label: LabelBox | null
-  /** 이름표를 늘 보이지 않고 마우스를 올렸을 때만 */
-  quiet: boolean
   text: string
 }
 export type GridLayout = {
@@ -69,6 +67,15 @@ type Box = Rect & { col: number; row: number; key: string }
 /** 선의 이름표 글자 — 화면이 정함 (포트 종류 이름은 언어마다) */
 export type LabelOf = (l: PulseLink) => string
 
+// 방향과 판정은 개별 선에 남기고 이름표에서만 중복 서비스를 한 번 센다.
+export function pairLabel(links: PulseLink[], labelOf: LabelOf) {
+  const first = links[0]
+  if (links.length === 1) return labelOf(first)
+  const services = [...new Map(links.flatMap(l => l.services).map(s => [s.text, s])).values()]
+  const both = links.some(l => l.from.kind !== first.from.kind || l.from.zone !== first.from.zone)
+  return (both ? '↔ ' : '') + labelOf({ ...first, services, scan: links.some(l => l.scan) })
+}
+
 /** `compact`: 영역 타일에 VM 줄 없이 머리만 (현황의 작은 지도) */
 export function pulseGrid(model: PulseModel, labelOf: LabelOf, expandable: ReadonlySet<string> = new Set(model.expandable), compact = false): GridLayout {
   // 작은 지도: 타일이 낮은 만큼 줄 사이를 넓혀 세로 자리를 씀
@@ -83,7 +90,6 @@ export function pulseGrid(model: PulseModel, labelOf: LabelOf, expandable: Reado
   }
   // 묶음이 많으면 통로를 넓힘 (선마다 칸이 필요)
   const GX = Math.min(170, 96 + Math.max(0, bundles.size - 8) * 5)
-  const labelAll = bundles.size <= 10
   const regular = model.zones.filter(z => !z.unzoned)
   const unz = model.zones.find(z => z.unzoned) ?? null
   const hasOthers = model.links.some(l => l.from.kind === 'others' || l.to.kind === 'others')
@@ -213,17 +219,11 @@ export function pulseGrid(model: PulseModel, labelOf: LabelOf, expandable: Reado
     }
     pts.push(B)
     const clean = pts.filter((q, i) => i === 0 || Math.abs(q.x - pts[i - 1].x) + Math.abs(q.y - pts[i - 1].y) > 0.5)
-    const text = labelOf(p.link)
-    const w = textWidth(text, 11.5) + (p.link.scan ? 30 : 24)
-    const quiet = !labelAll && !p.link.scan
-    if (quiet) {
-      const q = labelPoint(clean, 0.5)
-      return { link: p.link, links: p.links, back: p.links.filter(l => ek(l.from) !== ek(p.link.from)), pts: clean, d: roundedPath(clean, 10), start: A, end: B, endSide: p.in, label: { x: q.x, y: q.y, w, h: 20 }, quiet, text }
-    }
-    // 가장 긴 마디 위 → 선 전체 어디든 → 그래도 없으면 통로 가운데에 (이름표를 빼먹지 않음)
-    const label = placeLabel(t => labelPoint(clean, t), w, 20, taken) ?? placeLabel(t => alongPath(clean, t), w, 20, taken)
-      ?? (() => { const q = alongPath(clean, 0.5); const box = { x: q.x, y: q.y, w, h: 20 }; taken.push(box); return box })()
-    return { link: p.link, links: p.links, back: p.links.filter(l => ek(l.from) !== ek(p.link.from)), pts: clean, d: roundedPath(clean, 10), start: A, end: B, endSide: p.in, label, quiet, text }
+    const text = pairLabel(p.links, labelOf)
+    const w = textWidth(text, 11.5) + (p.links.some(l => l.scan) ? 30 : 24)
+    const label = placeLabel(t => labelPoint(clean, t), w, 20, taken, 10)
+      ?? placeLabel(t => alongPath(clean, t), w, 20, taken, 10)
+    return { link: p.link, links: p.links, back: p.links.filter(l => ek(l.from) !== ek(p.link.from)), pts: clean, d: roundedPath(clean, 10), start: A, end: B, endSide: p.in, label, text }
   })
 
   const all: number[][] = [

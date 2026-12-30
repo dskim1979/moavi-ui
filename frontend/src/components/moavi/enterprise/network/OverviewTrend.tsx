@@ -7,6 +7,15 @@ import { headingStyle, controlHeight } from '../DashboardParts'
 export const OverviewRange = createContext<ReactNode>(null)
 export const OverviewTitle = createContext('')
 
+// 관찰 횟수는 정수 눈금만 쓴다. 꼭대기까지 필요한 칸만 남겨 낮은 값도 구분한다.
+export function countAxis(peak: number, slots: number) {
+  const target = Math.max(1, peak / slots)
+  const base = 10 ** Math.floor(Math.log10(target))
+  const step = [1, 2, 5, 10].find(n => n * base >= target)! * base
+  const steps = Math.max(1, Math.ceil(peak / step))
+  return { max: steps * step, steps }
+}
+
 export function OverviewTrend({ title, caption, controls, children }: {
   title: string; caption: ReactNode; controls: ReactNode; children: ReactNode
 }) {

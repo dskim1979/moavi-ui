@@ -3,9 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Box, Modal, ThemeProvider, createTheme } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
-import { formatDate, formatTime } from '@/lib/i18n/date'
-import { KST_TZ } from '@/lib/i18n/kst'
-import { flowTime } from './flowTime'
+import { useFlowTime } from './flowTime'
+import { countAxis } from './OverviewTrend'
 import type { MapInput } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 import type { PulseEnd, PulseKind, PulseLink, PulseModel } from './flowPulse'
 import type { PulseText } from './MoaviFlowPulse'
@@ -36,35 +35,53 @@ type Props = {
 
 const night = createTheme({ palette: { mode: 'dark' }, typography: { fontFamily: 'inherit' } })
 const tones = ['#ff8194', '#ffc971', '#c3a5ff', '#78bcff']
-const clock = (date: Date | number, seconds = true) => formatTime(date, 'en', {
-  timeZone: KST_TZ, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined,
-})
 
 function Clock() {
-  const locale = useLocale()
+  const { date, clock } = useFlowTime()
   const [time, setTime] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000)
     return () => clearInterval(timer)
   }, [])
-  return <><span>{formatDate(time, locale, { dateStyle: 'full', timeZone: KST_TZ })}</span>
+  return <><span>{date(time)}</span>
     <strong style={{ fontSize: '1.48em' }}>{clock(time)}</strong></>
 }
 
-function Trend({ values, color, large = false }: { values: number[]; color: string; large?: boolean }) {
+// 5분별 횟수의 범위를 정수 눈금까지 넓힌다. 일정한 값도 축 안에 표시한다.
+function trendTicks(values: number[]) {
+  const low = Math.min(...values)
+  const high = Math.max(...values)
+  if (low === high) return low === 0 ? [0, 1] : [low - 1, low, low + 1]
+  const axis = countAxis(high - low, 3)
+  const step = axis.max / axis.steps
+  const first = Math.floor(low / step)
+  const last = Math.ceil(high / step)
+  // 높이가 낮은 관제 그래프에서는 최대 네 줄만 표시한다.
+  const stride = last - first === 4 ? 2 : 1
+  return Array.from({ length: (last - first) / stride + 1 }, (_, i) => (first + i * stride) * step)
+}
+
+function Trend({ values, color, ticks }: { values: number[]; color: string; ticks?: number[] }) {
   const id = useId().replace(/:/g, '')
-  const max = Math.max(1, ...values)
-  const width = large ? 1200 : 100
-  const points = values.map((v, i) => [values.length === 1 ? width : width * i / (values.length - 1), 37 - 34 * v / max])
-  return <svg aria-hidden viewBox={'0 0 ' + width + ' 40'} preserveAspectRatio='none'
-    style={{ width: large ? '100%' : '39%', height: large ? '100%' : '3.5vh', overflow: 'visible' }}>
+  const scale = ticks ?? trendTicks(values)
+  const min = scale[0]
+  const max = scale[scale.length - 1]
+  const width = ticks ? 1200 : 160
+  const height = ticks ? 60 : 20
+  const y = (v: number) => height * (max - v) / (max - min)
+  // 하단 그래프의 점은 각 구간의 시각·횟수 한가운데에 맞춘다.
+  const inset = ticks ? width / (2 * values.length) : 0
+  const dx = (width - 2 * inset) / Math.max(1, values.length - 1)
+  const points = values.map((v, i) => [inset + i * dx, y(v)])
+  return <svg aria-hidden viewBox={'0 0 ' + width + ' ' + height} preserveAspectRatio='none'
+    style={{ display: 'block', width: '100%', height: '100%', overflow: 'visible' }}>
     <defs><linearGradient id={id} x2='0' y2='1'>
       <stop stopColor={color} stopOpacity={.38}/><stop offset='1' stopColor={color} stopOpacity={.01}/>
     </linearGradient></defs>
-    {large && [3, 20, 37].map(y => <path key={y} d={'M0 '+ y +'H1200'} stroke='#2a425e' strokeDasharray='3 4' vectorEffect='non-scaling-stroke'/>)}
-    {points.length > 1 && <polygon points={'0,40 ' + points.join(' ') + ' ' + width + ',40'} fill={'url(#'+id+')'}/>}
-    <polyline points={points.join(' ')} fill='none' stroke={color} strokeWidth={large ? 3 : 2} strokeLinejoin='round' vectorEffect='non-scaling-stroke'/>
-    {points.map(([x,y],i) => <circle key={i} cx={x} cy={y} r={large ? 1.9 : 2} fill={color}/>)}
+    {ticks?.map(v => <path key={v} d={'M0 '+ y(v) +'H'+width} stroke='#36516e' strokeDasharray='3 4' vectorEffect='non-scaling-stroke'/>)}
+    {points.length > 1 && <polygon points={`${inset},${height} ${points.join(' ')} ${width - inset},${height}`} fill={'url(#'+id+')'}/>}
+    <polyline points={points.join(' ')} fill='none' stroke={color} strokeWidth={ticks ? 3 : 2} strokeLinejoin='round' vectorEffect='non-scaling-stroke'/>
+    {points.map(([x,y],i) => <circle key={i} cx={x} cy={y} r={2} fill={color}/>)}
   </svg>
 }
 
@@ -72,11 +89,11 @@ const style = {
   position: 'fixed', inset: 0, display: 'grid', gap: '1.1vh', p: '0 1.2vh 1.2vh', overflow: 'auto',
   bgcolor: '#071322', color: '#f1f6ff', colorScheme: 'dark', fontSize: 'clamp(14px, .98vw, 27px)', lineHeight: 1.35,
   fontVariantNumeric: 'tabular-nums', gridTemplateColumns: 'minmax(0, 1fr) max(326px, 25vw)',
-  gridTemplateRows: 'max(52px, 6.7vh) minmax(540px, 1fr) max(120px, 16vh)', outline: 'none',
+  gridTemplateRows: 'max(52px, 6.7vh) minmax(520px, 1fr) max(120px, 16vh)', outline: 'none',
   '& .pane': { bgcolor: '#101f34', border: '1px solid #263c56', borderRadius: '12px', minWidth: 0, minHeight: 0, overflow: 'hidden' },
   '& .hdr': { display: 'flex', gap: '1em', alignItems: 'center', whiteSpace: 'nowrap', minWidth: 0 },
   '& strong': { fontSize: '1.14em', fontWeight: 700 },
-  '& small': { fontSize: '.88em', color: '#afc5de' },
+  '& small, & .trend': { fontSize: '.88em', color: '#afc5de' },
   '& .cut': { minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' },
   '& button': { font: 'inherit', color: 'inherit', cursor: 'pointer', border: 0, background: 'none', padding: '.3em' },
   '& button:hover, & button:focus-visible': { bgcolor: '#234366', borderRadius: '5px' },
@@ -97,6 +114,7 @@ type Detail = { title: string; lines: string[] }
 
 export default function PulseNoc({ mode, context, input, model, layout, metric, L, colors, endText, reduced, paused, pause, filtered }: Props) {
   const locale = useLocale()
+  const { clock, dateTime } = useFlowTime()
   const t = useTranslations('pulseNoc')
   const describe = usePulseDescription(metric)
   const data = useNocData(context)
@@ -131,7 +149,7 @@ export default function PulseNoc({ mode, context, input, model, layout, metric, 
   useEffect(() => { if (detail) cleared.current?.focus() }, [detail])
 
   const route = (l: PulseLink) => endText(l.from) + ' → ' + endText(l.to)
-  const summary = (l: PulseLink) => [route(l), L.kind[l.kind], describe(l)].join(' · ')
+  const summary = (l: PulseLink) => [route(l), L.kind[l.kind], l.scan ? L.ports(l.services.length) : l.services.map(s => s.text).join(', '), describe(l)].join(' · ')
   const linkDetails = (id: string) => {
     const l = model.links.find(l => l.id === id)
     if (l) setDetail({ title: route(l), lines: [L.kind[l.kind], describe(l), l.services.map(s => s.text).join(', ')] })
@@ -152,6 +170,7 @@ export default function PulseNoc({ mode, context, input, model, layout, metric, 
       const text = [a.who, a.target, a.service].filter(Boolean).join(' · ')
       return { id: a.id, title, text, click: () => setDetail({ title, lines: [text, a.srcIp, a.bytes != null ? a.bytes.toLocaleString(locale) + ' B' : ''].filter(Boolean) as string[] }) }
     })]
+  const ticks = data.history.length ? trendTicks(data.history) : []
   const muted = reduced || paused
   const active = (l: PulseLink) => !hover || hover === 'link:' + l.id || [l.from,l.to].some(e => hover === (e.zone ? 'zone:' + e.zone : 'end:' + e.kind))
     || (hover.startsWith('vm:') && [...l.fromVms,...l.toVms].includes(hover.slice(3)))
@@ -200,44 +219,62 @@ export default function PulseNoc({ mode, context, input, model, layout, metric, 
             {detail.lines.map((s,i) => <p key={i}>{s}</p>)}
           </Box>}
         </div>
-        <div style={{ display: 'grid', gap: '1.1vh', gridTemplateRows: '26% minmax(0,1fr) 20%', minHeight: 0 }}>
-          <div className='pane' style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-            {data.metrics.map(({ label, value, series, state }, i) => <div key={label}
-              title={value == null ? t(state) : t(label === 'blocked' ? 'hour' : 'sample')}
-              style={{ padding: '.5vh 1vw', display: 'grid', alignContent: 'center', border: '1px solid #1e324c' }}>
-              <span>{t(label)}</span>
-              <div className='hdr' style={{ justifyContent: 'space-between', gap: 4, color: tones[i] }}>
-                <b className='cut' style={{ fontSize: 'min(2.3vw, 4.8vh)' }}>{value?.toLocaleString(locale) ?? '—'}</b>
-                {series.length > 1 && <Trend color={tones[i]} values={series}/>}
+        <div style={{ display: 'grid', gap: '1.1vh', gridTemplateRows: alerts.length ? 'auto minmax(0,1fr) 20%' : 'auto minmax(0,1fr) auto', minHeight: 0 }}>
+          <div className='pane' style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }}>
+            {data.metrics.map(({ label, value, series, state }, i) => {
+              const text = value?.toLocaleString(locale) ?? '—'
+              // 구분 기호까지 한 글자에 약 0.7em을 확보해 칸 너비에 맞춘다.
+              const fit = 100 / (.7 * text.length)
+              return <div key={label} title={value == null ? t(state) : t(label === 'blocked' ? 'hour' : 'sample')}
+                style={{ padding: '.7vh .8em', containerType: 'inline-size', border: '1px solid #1e324c' }}>
+                <span>{t(label)}</span>
+                <b style={{ display: 'block', color: tones[i], lineHeight: 1.1, whiteSpace: 'nowrap',
+                  fontSize: `min(clamp(24px, min(2.3vw, 4.3vh), 64px), ${fit}cqi)` }}>{text}</b>
+                <div style={{ height: 'clamp(12px, 1.7vh, 30px)', marginTop: 4 }}>
+                  {series.length > 1 && <Trend color={tones[i]} values={series}/>}
+                </div>
               </div>
-            </div>)}
+            })}
           </div>
           <div className='pane' style={{ display: 'flex', flexDirection: 'column', padding: '.75em' }}>
             <div className='hdr' style={{ marginBottom: '.5em' }}><strong>{t('recent')}</strong><small>{t('ten')}</small></div>
             {!data.events.length && <small>{t(data.eventsState)}</small>}
             {data.events.map(e => <button className='record incoming' key={e.id} style={{ flex: '0 1 10%', minHeight: 0 }}
-              onClick={() => setDetail({ title: e.route, lines: [flowTime(e.ts, locale), e.address, e.service] })}>
+              onClick={() => setDetail({ title: e.route, lines: [dateTime(e.ts), e.address, e.service] })}>
               <small>{clock(new Date(e.ts))}</small>
               <span className='cut' style={{ flex: 1 }}>{e.route}</span>
               <b style={{ color: tones[0], whiteSpace: 'nowrap' }}>{e.service}</b>
             </button>)}
           </div>
           <div className='pane' style={{ padding: '.75em', overflowY: 'auto' }}>
-            <strong>{t('alerts')}</strong>
-            {!alerts.length && <div><small>{t(data.anomalyState)}</small></div>}
+            <div className='hdr' style={{ flexWrap: 'wrap' }}>
+              <strong>{t('alerts')}</strong>
+              {!alerts.length && <small>{t(data.anomalyState)}</small>}
+            </div>
             {alerts.map(a => <button key={a.id} className='record' onClick={a.click}>
               <b style={{ flexShrink: 0, color: tones[1] }}>{a.title}</b><span className='cut'>{a.text}</span>
             </button>)}
           </div>
         </div>
-        <div className='pane' style={{ gridColumn: '1/-1', display: 'grid', gridTemplateRows: 'auto minmax(0,1fr) auto', gap: 5, padding: '.6em 1em' }}>
+        <div className='pane' style={{ gridColumn: '1/-1', display: 'grid', gridTemplateRows: 'auto minmax(0,1fr)', gap: 5, padding: '.6em 1em' }}>
           <div className='hdr'><strong>{t('trend')}</strong><small>{t('hour')}</small>
             {data.trend && <b style={{ marginLeft: 'auto', color: tones[0] }}>{t('sum',{ n: data.trend.total.toLocaleString(locale) })}</b>}
           </div>
-          {data.history.length ? <Trend large values={data.history} color={tones[0]}/> : <small>{t(data.historyState)}</small>}
-          <div className='hdr' style={{ justifyContent: 'space-between', overflowX: 'auto' }}>
-            {data.trend?.buckets.map(({ start, total }) => <small key={start} title={t('hits', { n: total })}>{clock(start, false)} · {total}</small>)}
-          </div>
+          {ticks.length ? <div className='trend' style={{ overflowX: 'auto', scrollbarWidth: 'thin' }}>
+            <div style={{ height: '100%', display: 'grid', gridTemplateColumns: 'auto minmax(max-content,1fr)', gridTemplateRows: 'minmax(0,1fr) 1.6em' }}>
+              <div data-testid='noc-axis' style={{ position: 'sticky', left: 0, zIndex: 1, background: '#101f34', paddingRight: '.75em',
+                display: 'flex', flexDirection: 'column-reverse', justifyContent: 'space-between', textAlign: 'right', lineHeight: 1 }}>
+                {ticks.map(v => <span key={v}>{v.toLocaleString(locale)}</span>)}
+              </div>
+              <div style={{ marginBlock: '.5em', contain: 'size' }}>
+                <Trend values={data.history} color={tones[0]} ticks={ticks}/>
+              </div>
+              <div style={{ gridColumn: 2, display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', alignItems: 'end', textAlign: 'center' }}>
+                {data.trend?.buckets.map(({ start, total }) => <span key={start} style={{ whiteSpace: 'nowrap', paddingInline: '.3em' }}
+                  title={t('hits', { n: total })}>{clock(start, false)} · {total}</span>)}
+              </div>
+            </div>
+          </div> : <small>{t(data.historyState)}</small>}
         </div>
       </Box>
     </Modal>

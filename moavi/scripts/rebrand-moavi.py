@@ -7704,6 +7704,61 @@ patch(FE / "src/i18n/request.ts", [
     (r"  return \{\n    locale,\n", "  return {\n    locale,\n    // MOAVI: 화면 시각은 서버 시간대 기준 (엔진 TZ 와 같은 규칙)\n    timeZone: process.env.MOAVI_TZ || process.env.TZ || 'Asia/Seoul',\n", "timeZone: process.env.MOAVI_TZ"),
 ])
 
+# 흐름 지도에서 누적 관찰과 시간당 횟수를 구분한다.
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _old, _rate, _total = ("관찰 횟수", "회/시간", "누적 {hits}회") if _lang == "ko" else ("observations", "observations/hour", "Total observations {hits}")
+    n7(f"src/messages/{_lang}.json", [
+        (f'"hits": "{_old}",\n    "under":', f'"hits": "{_rate}",\n    "total": "{_total}",\n    "under":', f'"total": "{_total}"'),
+    ])
+
+# 세로 메뉴의 본문 여백은 한 곳에서 지정한다. 관제 포털과 전체 화면 콘솔은 본문 밖에 있다.
+n7("src/@layouts/styles/shared/StyledMain.tsx", [
+    ('''  /* Docked vertical nav (wider than its 1200px breakpoint): the content sits against it so the
+     selected menu item runs straight into the page block */
+  @media (min-width: 1201px) {
+    &.${verticalLayoutClasses.content}:not(.${verticalLayoutClasses.contentCompact}) {
+      padding-inline-start: 0;
+    }
+  }''', '''  &.${verticalLayoutClasses.content} {
+    padding-inline: 16px;
+
+    @media (max-width: 600px) {
+      padding-inline: 8px;
+    }
+  }''', "padding-inline: 16px;"),
+])
+# 위젯 사이의 간격은 유지하고 격자 바깥쪽의 가로 간격만 없앤다.
+n7("src/components/dashboard/WidgetGrid.jsx", [
+    ("            margin={MARGIN}", "            margin={MARGIN}\n            containerPadding={fullscreen ? MARGIN : [0, MARGIN[1]]}", "containerPadding={fullscreen ? MARGIN"),
+])
+
+# 현황의 막힌 통신은 보기 좋은 정수 눈금에 맞춰 그래프와 축을 함께 조정한다.
+n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
+    ("import { useDashboardClock }", "import { countAxis } from '@/components/moavi/enterprise/network/OverviewTrend'\nimport { useDashboardClock }", "import { countAxis }"),
+    ("  const { buckets, max } = timeline\n  const overview = useContext(OverviewTitle)",
+     '''  const { buckets } = timeline
+  const overview = useContext(OverviewTitle)
+  const { max, steps } = overview && unit === 'events' && !below
+    ? countAxis(timeline.max, GRID_STEPS) : { max: timeline.max, steps: GRID_STEPS }''', "countAxis(timeline.max, GRID_STEPS)"),
+    ("...areaPaths(timeline, { ...box", "...areaPaths({ ...timeline, max }, { ...box", "areaPaths({ ...timeline, max }"),
+    ("length: GRID_STEPS - 1", "length: steps - 1", "length: steps - 1"),
+    ("(half * (GRID_STEPS - k)) / GRID_STEPS", "(half * (steps - k)) / steps", "(half * (steps - k)) / steps"),
+    ("(max * k) / GRID_STEPS", "(max * k) / steps", "(max * k) / steps"),
+])
+
+# 네트워크 현황에서 통신 자료가 없는 경우와 이상이 없는 경우를 구분한다.
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _ko = _lang == "ko"
+    _title = '    "suspect": "의심 흐름",' if _ko else '    "suspect": "Suspicious flows",'
+    _hints = """    "noSamples": "분석할 sFlow 기록이 없습니다",
+    "scanCriteria": "스캔 감지 기준",
+    "scanThreshold": "한 출발지에서 목적지 {targets}개 이상 또는 포트 {ports}개 이상으로 통신",""" if _ko else """    "noSamples": "No sFlow records to analyze",
+    "scanCriteria": "Scan detection threshold",
+    "scanThreshold": "One source contacts at least {targets} destinations or {ports} ports","""
+    n7(f"src/messages/{_lang}.json", [
+        (_title, _title + "\n" + _hints, '"scanCriteria":'),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
