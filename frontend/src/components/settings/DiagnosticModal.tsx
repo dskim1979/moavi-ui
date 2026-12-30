@@ -57,6 +57,7 @@ interface DiagnosticModalProps {
   open: boolean
   connectionId: string | null
   connectionName: string
+  productType?: string
   onClose: () => void
 }
 
@@ -190,6 +191,7 @@ export default function DiagnosticModal({
   open,
   connectionId,
   connectionName,
+  productType,
   onClose,
 }: DiagnosticModalProps) {
   const t = useTranslations('settings.diagnostics')
@@ -273,7 +275,7 @@ export default function DiagnosticModal({
         sx: { bgcolor: 'background.paper' },
       }}
     >
-      <ConnectionDialogTitle icon='ri-heart-pulse-line' title={t('title')} connectionName={connectionName} onClose={onClose} />
+      <ConnectionDialogTitle productType={productType} icon='ri-heart-pulse-line' title={t('title')} connectionName={connectionName} onClose={onClose} />
 
       <Divider />
 

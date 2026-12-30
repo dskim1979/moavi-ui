@@ -1,73 +1,170 @@
 'use client'
 
-// MOAVI 설정 화면 위쪽 탭 — 기반 v1.4.13 의 왼쪽 묶음 메뉴(SettingsNav) 대신
-//  왼쪽 주 메뉴와 겹쳐 사이드바가 두 겹이 되고 작업 영역이 좁아지던 것 → 위쪽 두 줄 (2026-11-03 사용자 제안)
-//   윗줄: 묶음(인프라·액세스 및 보안·모니터링·인사이트·개인 설정·시스템) / 아랫줄: 고른 묶음의 메뉴만 → 한 줄에 다 넣어 좌우로 넘기던 것 없앰
-//  SettingsNav 와 같은 props(tabs·value·onChange)라 설정 화면은 import 만 바꿈 (rebrand-moavi.py)
-//  묶음 순서·이름은 원래 화면과 같게 (groupSettingsTabs, settings.navGroups.* 번역)
-// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
+import { useEffect, useRef, useState } from 'react'
 
-import { useEffect, useState } from 'react'
-
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Box, Tab, Tabs } from '@mui/material'
+import { Alert, Box, Button, ButtonBase, Chip, ClickAwayListener, Dialog, DialogActions, DialogContent,
+  DialogTitle, IconButton, InputAdornment, Paper, Tab, Tabs, TextField, Typography } from '@mui/material'
 
-import { groupSettingsTabs } from '@/components/settings/SettingsNav'
+import { useLicense, Features } from '@/contexts/LicenseContext'
+import { ProductLogo } from './ConnectionProduct'
+import { catalog, searchItems } from './settingsCatalog'
+import { Restriction, SettingsOverview, SetupGuide, useConnectionNames } from './SettingsOverview'
 
-export default function MoaviSettingsTabs({ tabs, value, onChange }) {
-  const t = useTranslations()
-  const groups = groupSettingsTabs(tabs)
-  const current = groups.find(g => g.items.some(it => it.index === value)) || groups[0]
-  const [groupKey, setGroupKey] = useState(current?.key)
+const normalize = value => value.toLocaleLowerCase().replace(/[\s·-]/g, '')
 
-  // 주소(?tab=)로 다른 묶음의 메뉴가 열리면 윗줄도 따라감
+function Search({ results, open }) {
+  const h = useTranslations('settingsHub')
+  const input = useRef(null)
+  const [query, setQuery] = useState('')
+  const [index, setIndex] = useState(0)
+  const needle = normalize(query)
+  const matches = !needle ? [] : results.filter(result =>
+    [result.label, result.aliases, result.path].some(value => value && normalize(value).includes(needle)))
+  // Prefer an exact field name over an incidental match in a path or card hint.
+  matches.sort((a, b) => Number(normalize(b.label) === needle) - Number(normalize(a.label) === needle))
+  const current = matches[index] || matches[0]
+  const reset = () => { setQuery(''); setIndex(0) }
+  const choose = result => { reset(); open(result.tab, result.target, result.id) }
+
   useEffect(() => {
-    if (current?.key) setGroupKey(current.key)
-  }, [current?.key])
+    const shortcut = event => {
+      if (event.defaultPrevented || event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('[role="dialog"]')) return
+      if (event.target.closest?.('input, textarea, select, [contenteditable=true], [role=textbox]')) return
+      event.preventDefault()
+      input.current?.focus()
+    }
+    document.addEventListener('keydown', shortcut)
+    return () => document.removeEventListener('keydown', shortcut)
+  }, [])
 
-  const group = groups.find(g => g.key === groupKey) || current
-  if (!group) return null
-  const inGroup = group.items.some(it => it.index === value)
+  const navigate = event => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape') { reset(); return }
+    if (!current) return
+    if (event.key === 'Enter') { event.preventDefault(); choose(current) }
+    if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault()
+      const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length
+      setIndex(next)
+      document.getElementById('settings-result-' + next)?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }
 
   return (
-    <Box sx={{ borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}>
-      <Tabs
-        value={group.key}
-        onChange={(_, key) => {
-          setGroupKey(key)
-          const g = groups.find(x => x.key === key)
-          if (g?.items[0]) onChange(g.items[0].index) // 묶음을 고르면 그 묶음의 첫 메뉴
-        }}
-        variant='scrollable'
-        scrollButtons='auto'
-        sx={{ minHeight: 44, '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontSize: '0.95rem', fontWeight: 600 } }}
-      >
-        {groups.map(g => (
-          <Tab key={g.key} value={g.key} label={t(`settings.navGroups.${g.key}`)} />
-        ))}
-      </Tabs>
-      <Box sx={{ bgcolor: 'action.hover', borderTop: 1, borderColor: 'divider' }}>
-        <Tabs
-          value={inGroup ? value : false}
-          onChange={(_, v) => onChange(v)}
-          variant='scrollable'
-          scrollButtons='auto'
-          sx={{ minHeight: 42, '& .MuiTab-root': { minHeight: 42, textTransform: 'none', fontSize: '0.88rem' } }}
-        >
-          {group.items.map(({ tab, index }) => (
-            <Tab
-              key={tab.name || index}
-              value={index}
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                  <i className={tab.icon} style={{ fontSize: 16 }} />
-                  <span>{tab.label}</span>
+    <ClickAwayListener onClickAway={reset}>
+      <Box sx={{ position: 'relative', width: { xs: '100%', md: 'min(46%,460px)' } }}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) reset() }}>
+        <TextField fullWidth inputRef={input} size='small' value={query} placeholder={h('search')}
+          onChange={e => { setQuery(e.target.value); setIndex(0) }} onKeyDown={navigate}
+          slotProps={{
+            htmlInput: { role: 'combobox', 'aria-label': h('search'), 'aria-expanded': !!needle, 'aria-controls': needle ? 'settings-results' : undefined,
+              'aria-activedescendant': current ? 'settings-result-' + matches.indexOf(current) : undefined, autoComplete: 'off' },
+            input: {
+              startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment>,
+              endAdornment: <InputAdornment position='end'><kbd>/</kbd></InputAdornment>
+            }
+          }} sx={{ '& .MuiInputBase-root': { bgcolor: 'background.paper', borderRadius: '9px', minHeight: 42 } }} />
+        {needle && (
+          <Paper role='listbox' id='settings-results' elevation={8}
+            sx={{ position: 'absolute', top: '110%', insetInlineEnd: 0, width: '100%', maxHeight: '55vh', overflow: 'auto', zIndex: 10 }}>
+            {!current && <Typography sx={{ p: 3 }}>{h('empty')}</Typography>}
+            {matches.map((result, i) => (
+              <ButtonBase key={i} role='option' id={'settings-result-' + i} aria-selected={current === result} tabIndex={-1}
+                onMouseDown={e => e.preventDefault()} onClick={() => choose(result)}
+                sx={{ textAlign: 'start', width: '100%', p: 2.5, gap: 2, justifyContent: 'flex-start',
+                  bgcolor: current === result ? 'action.selected' : undefined, '&:hover': { bgcolor: 'action.hover' } }}>
+                <ProductLogo type={result.type} />
+                <Box sx={{ flex: 1, overflowWrap: 'anywhere' }}>{result.label}
+                  <Typography component='div' variant='caption' color='text.secondary'>{result.path}</Typography>
                 </Box>
-              }
-            />
-          ))}
-        </Tabs>
+                <Restriction tab={result.tab} />
+              </ButtonBase>
+            ))}
+          </Paper>
+        )}
       </Box>
+    </ClickAwayListener>
+  )
+}
+
+export default function MoaviSettingsTabs({ tabs, scope }) {
+  const t = useTranslations()
+  const h = useTranslations('settingsHub')
+  const router = useRouter()
+  const params = useSearchParams()
+  const { status, error, isLicensed, hasFeature } = useLicense()
+  const edition = status?.edition?.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) || h('unknown')
+  const [notice, setNotice] = useState(null)
+  const [jump, setJump] = useState(null)
+  useEffect(() => {
+    const clear = () => { setJump(null); setNotice(null) }
+    window.addEventListener('popstate', clear)
+    return () => window.removeEventListener('popstate', clear)
+  }, [])
+  const groups = catalog(tabs, h)
+  const items = groups.flatMap(group => group.items)
+  const name = params.get('tab') || (params.get('connection') ? 'connections' : '')
+  const item = items.find(x => x.members.some(tab => tab.name === name))
+  const tab = item?.members.find(x => x.name === name)
+  const canList = tabs.some(x => x.name === 'connections' && !x.restricted && !x.locked)
+  const connections = useConnectionNames(canList, hasFeature(Features.VMWARE_MIGRATION), !item)
+  const results = searchItems(items, connections || [], h, t, {
+    migration: hasFeature(Features.VMWARE_MIGRATION), logs: hasFeature(Features.MICROSEGMENTATION), actions: hasFeature(Features.AI_ACTIONS)
+  })
+  const onboarding = params.get('onboarding') === 'true'
+  const open = (next, target, id) => {
+    if (next?.lock) { setNotice(next); return }
+    const search = new URLSearchParams(params.toString())
+    for (const key of ['tab', 'sub', 'connection', 'connectionTab']) search.delete(key)
+    if (next) search.set('tab', next.name)
+    if (target && ['access-control', 'ai'].includes(next?.name)) search.set('sub', target)
+    setJump(next && { name: next.name, target, id })
+    if (search.toString() !== params.toString()) {
+      router.push('/settings' + (search.size ? '?' + search : ''), { scroll: false })
+    }
+    if (body.current) body.current.scrollTop = 0
+  }
+  const reason = entry => entry.restricted ? h('denied') : h('locked', { edition: entry.lock })
+  const Component = tab?.component
+  const body = useRef(null)
+  useEffect(() => {
+    if (body.current) body.current.scrollTop = 0
+  }, [name])
+
+  return (
+    <Box sx={{ height: 'calc(100dvh - 136px)', minHeight: 340, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+        {item && <IconButton aria-label={t('settings.title')} onClick={() => open()}><i className='ri-arrow-left-line' /></IconButton>}
+        <Typography variant='h5' component='h1' fontWeight={700}>{item?.title || t('settings.title')}</Typography>
+        <Chip variant='outlined' size='small' label={edition} />
+        <Box sx={{ flex: 1 }} />
+        <Search results={results} open={open} />
+      </Box>
+      <Box ref={body} sx={{ flex: 1, minHeight: 0, overflow: 'auto', pb: 3 }}>
+        {!item ? <>
+          <SetupGuide storageKey={'moavi.setup.v1.' + scope} items={items} connections={connections} onboarding={onboarding} open={open} />
+          <SettingsOverview groups={groups} connections={connections} license={{ edition, isLicensed, error }} open={open} />
+        </> : <>
+          {item.members.length > 1 && (
+            <Tabs value={name} onChange={(_, value) => open(item.members.find(x => x.name === value))}
+              variant='scrollable' scrollButtons='auto' sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+              {item.members.map(member => <Tab key={member.name} value={member.name}
+                label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>{member.title}<Restriction tab={member} /></Box>} />)}
+            </Tabs>
+          )}
+          {tab.lock ? <Alert severity='info'>{reason(tab)}</Alert> : (
+            <Box className='moavi-settings-body' key={name}>
+              <Component jump={jump?.name === name ? jump : undefined} connectionNames={connections} />
+            </Box>
+          )}
+        </>}
+      </Box>
+      <Dialog open={!!notice} onClose={() => setNotice(null)}>
+        {notice && <><DialogTitle>{notice.title}</DialogTitle><DialogContent>{reason(notice)}</DialogContent></>}
+        <DialogActions><Button onClick={() => setNotice(null)}>{t('common.close')}</Button></DialogActions>
+      </Dialog>
     </Box>
   )
 }

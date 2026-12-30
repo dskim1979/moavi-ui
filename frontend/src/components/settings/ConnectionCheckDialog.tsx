@@ -128,7 +128,7 @@ export default function ConnectionCheckDialog({ open, connectionId, connectionNa
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth PaperProps={{ sx: { bgcolor: 'background.paper' } }}>
-      <ConnectionDialogTitle icon='ri-shield-check-line' title={t('title')} connectionName={connectionName} onClose={onClose} />
+      <ConnectionDialogTitle productType='pve' icon='ri-shield-check-line' title={t('title')} connectionName={connectionName} onClose={onClose} />
 
       <Divider />
 

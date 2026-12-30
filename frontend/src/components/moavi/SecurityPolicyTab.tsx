@@ -359,7 +359,9 @@ function NationalNotice({ gaps, en, onApply }: { gaps: string[]; en: boolean; on
 
 type AccessIp = { ip: string; note: string }
 
-export function AccessIpsCard({ en }: { en: boolean }) {
+export function AccessIpsCard() {
+  const t = useTranslations()
+  const d = useTranslations('settingsDetail')
   const [rows, setRows] = useState<AccessIp[] | null>(null)
   const [yourIp, setYourIp] = useState<string | null>(null)
   const [max, setMax] = useState(20)
@@ -398,7 +400,7 @@ export function AccessIpsCard({ en }: { en: boolean }) {
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'Error')
       setRows(j.data.ips || [])
-      setMsg({ type: 'success', text: en ? 'Saved — applies within 30 seconds' : '저장했습니다 — 30초 안에 적용됩니다' })
+      setMsg({ type: 'success', text: d('ipSaved') })
       return true
     } catch (e: any) {
       setMsg({ type: 'error', text: e?.message || 'Error' })
@@ -419,17 +421,15 @@ export function AccessIpsCard({ en }: { en: boolean }) {
 
   return (
     <Card>
-      <CardContent>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+      <CardContent sx={{ pt: 0, '& > :first-child': { px: 0 } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minHeight: 62, px: '18px' }}>
           <i className='ri-shield-user-line' style={{ fontSize: 20 }} />
-          <Typography variant='h6'>{en ? 'Allowed access IPs' : '접속 허용 IP'}</Typography>
-          {yourIp && <Chip size='small' variant='outlined' label={(en ? 'Your IP: ' : '지금 접속한 IP: ') + yourIp} sx={{ ml: 'auto' }} />}
+          <Typography variant='h6'>{t('settingsHub.ips')}</Typography>
+          {yourIp && <Chip size='small' variant='outlined' label={(d('yourIP') + ' · ') + yourIp} sx={{ ml: 'auto' }} />}
         </Box>
         <Divider sx={{ mb: 2 }} />
         <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
-          {en
-            ? `Only these administrator terminals can reach MOAVI (sign-in page, screens and API). At least one must stay registered. Single IP addresses only (no range, wildcard or 0.0.0.0), up to ${max}. Adding or removing one saves it immediately.`
-            : `이 관리용 단말기 IP 에서만 MOAVI 에 접속할 수 있습니다 (로그인 화면·모든 화면·API). 최소 1개는 남아 있어야 합니다. IP 주소 하나씩만(범위·대역·와일드카드·0.0.0.0 안 됨), 최대 ${max}개. 추가하거나 빼면 바로 저장됩니다.`}
+          {d('ipInfo', { max })}
         </Typography>
         {msg && <Alert severity={msg.type} onClose={() => setMsg(null)} sx={{ mb: 2 }}>{msg.text}</Alert>}
         {rows === null ? (
@@ -439,19 +439,19 @@ export function AccessIpsCard({ en }: { en: boolean }) {
             {rows.length === 0 && (
               <Typography variant='body2' color='text.secondary'>
                 {enforced
-                  ? (en ? 'Nothing registered — every access is blocked.' : '등록된 IP 없음 — 모든 접속이 차단됩니다.')
-                  : (en ? 'Not started yet — the IP of the next administrator sign-in is registered automatically.' : '아직 시작 전 — 다음 관리자 로그인의 IP 가 자동으로 등록됩니다.')}
+                  ? (d('blocked'))
+                  : (d('firstIP'))}
               </Typography>
             )}
             {rows.map((r) => (
               <Box key={r.ip} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Typography variant='body2' sx={{ fontFamily: 'monospace', minWidth: 160 }}>{r.ip}</Typography>
+                <Typography variant='body2' sx={{ fontFamily: 'monospace', minWidth: 110, overflowWrap: 'anywhere' }}>{r.ip}</Typography>
                 <Typography variant='body2' color='text.secondary' sx={{ flex: 1 }}>{r.note}</Typography>
                 <IconButton
                   size='small'
                   disabled={saving || rows.length <= 1}
-                  aria-label={en ? 'Remove' : '빼기'}
-                  title={en ? 'Remove' : '빼기'}
+                  aria-label={d('remove')}
+                  title={d('remove')}
                   onClick={() => save(rows.filter((x) => x.ip !== r.ip))}
                 >
                   <i className='ri-delete-bin-line' />
@@ -459,18 +459,18 @@ export function AccessIpsCard({ en }: { en: boolean }) {
               </Box>
             ))}
             <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-              <TextField size='small' label={en ? 'IP address' : 'IP 주소'} value={ip} onChange={(e) => setIp(e.target.value)}
+              <TextField size='small' label={d('ip')} value={ip} onChange={(e) => setIp(e.target.value)}
                 placeholder={yourIp || '10.0.0.10'} sx={{ width: 200 }} />
-              <TextField size='small' label={en ? 'Note' : '메모'} value={note} onChange={(e) => setNote(e.target.value)}
-                sx={{ flex: 1, minWidth: 160 }} inputProps={{ maxLength: 100 }} />
+              <TextField size='small' label={d('note')} value={note} onChange={(e) => setNote(e.target.value)}
+                sx={{ flex: 1, minWidth: 110, overflowWrap: 'anywhere' }} inputProps={{ maxLength: 100 }} />
               {yourIp && !rows.some((r) => r.ip === yourIp) && (
-                <Button size='small' disabled={saving} onClick={() => { setIp(yourIp); if (!note) setNote(en ? 'My PC' : '내 PC') }}>
-                  {en ? 'Use my IP' : '내 IP 넣기'}
+                <Button size='small' disabled={saving} onClick={() => { setIp(yourIp); if (!note) setNote(d('pc')) }}>
+                  {d('useIP')}
                 </Button>
               )}
               <Button variant='outlined' size='small' disabled={saving || !ip.trim() || rows.length >= max} onClick={add}
                 startIcon={<i className='ri-add-line' />}>
-                {en ? 'Add' : '추가'}
+                {t('common.add')}
               </Button>
             </Box>
           </Box>

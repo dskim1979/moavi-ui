@@ -4,7 +4,7 @@
 
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState, useEffect, useMemo } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useTheme } from '@mui/material/styles'
 
 import {
@@ -56,6 +56,7 @@ import { sudoProfilesFor, type SudoCheck } from '@/lib/ssh/sudo'
 import SudoCheckLines, { NotDeployedLine, profilesAbsentEverywhere, uniformSudoCheck } from './SudoCheckLines'
 import { useLicense, Features } from '@/contexts/LicenseContext'
 import LogCollectionTab from './connection/LogCollectionTab'
+import { ProductLogo, products } from '@/components/moavi/ConnectionProduct'
 import { isZeroRateLimitValid, ZERO_RATE_LIMIT_MAX_MBPS } from '@/lib/migration/warm/zero-rate'
 import ZeroRateSlider from '@/components/migration/ZeroRateSlider'
 import CopyRateLimitField from '@/components/migration/CopyRateLimitField'
@@ -702,6 +703,7 @@ export default function ConnectionDialog({
   // setting of an existing Proxmox VE cluster (its nodes are what the
   // forwarders are installed on), under the micro-segmentation licence.
   const logsConnectionId = type === 'pve' && isEdit && hasFeature(Features.MICROSEGMENTATION) ? initialData?.id : undefined
+  const logsLocale = useLocale()
   const visibleTabs: { id: ConnectionTabId; label: string; icon: string }[] = [
     { id: 'general', label: t('settings.connectionTabGeneral'), icon: 'ri-settings-3-line' },
     { id: 'auth', label: t('settings.connectionTabAuth'), icon: 'ri-key-2-line' },
@@ -709,7 +711,7 @@ export default function ConnectionDialog({
     ...(type === 'pve' ? [{ id: 'siteRecovery' as const, label: t('settings.siteRecovery'), icon: 'ri-refresh-line' }] : []),
     ...(showMigrationsTab ? [{ id: 'migrations' as const, label: t('settings.connectionTabMigrations'), icon: 'ri-exchange-line' }] : []),
     ...(!isExternalHypervisor ? [{ id: 'location' as const, label: t('settings.location'), icon: 'ri-map-pin-line' }] : []),
-    ...(logsConnectionId ? [{ id: 'logs' as const, label: t('settings.connectionTabLogs'), icon: 'ri-file-list-3-line' }] : []),
+    ...(logsConnectionId ? [{ id: 'logs' as const, label: logsLocale === 'ko' ? t('settingsHub.collect') : t('settings.connectionTabLogs'), icon: 'ri-file-list-3-line' }] : []),
   ]
   // A tab that no longer applies (e.g. ESXi switched to vCenter) falls back to General.
   const currentTab: ConnectionTabId = visibleTabs.some(tb => tb.id === tab) ? tab : 'general'
@@ -718,19 +720,12 @@ export default function ConnectionDialog({
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {isNutanix ? (
-          <><img src="/images/nutanix-logo.svg" alt="" width={20} height={20} /> {isEdit ? 'Edit Nutanix Connection' : 'Add Nutanix Connection'}</>
-        ) : isHyperv ? (
-          <><i className="ri-microsoft-line" style={{ color: 'var(--mui-palette-primary-main)' }} /> {isEdit ? 'Edit Hyper-V Server' : 'Add Hyper-V Server'}</>
-        ) : isXcpng ? (
-          <><img src="/images/xcpng-logo.svg" alt="" width={20} height={20} /> {isEdit ? t('settings.editXcpngServer') : t('settings.addXcpngServer')}</>
-        ) : isVmware ? (
-          <><i className="ri-cloud-line" style={{ color: 'var(--mui-palette-success-main)' }} /> {isEdit ? t('settings.editVmwareServer') : t('settings.addVmwareServer')}</>
-        ) : isPbs ? (
-          <><i className="ri-hard-drive-2-line" /> {isEdit ? t('settings.editPbsServer') : t('settings.addPbsServer')}</>
-        ) : (
-          <><i className="ri-server-line" /> {isEdit ? t('settings.editPveServer') : t('settings.addPveServer')}</>
-        )}
+        <ProductLogo type={type} size={20} />
+        {isNutanix || isHyperv || isXcpng
+          ? (isEdit ? t('common.edit') : t('settingsHub.add')) + ' · ' + products[type]
+          : isVmware ? (isEdit ? t('settings.editVmwareServer') : t('settings.addVmwareServer'))
+          : isPbs ? (isEdit ? t('settings.editPbsServer') : t('settings.addPbsServer'))
+          : (isEdit ? t('settings.editPveServer') : t('settings.addPveServer'))}
       </DialogTitle>
       
       {/* One tab per section: the dialog had grown into one long scroll. Every

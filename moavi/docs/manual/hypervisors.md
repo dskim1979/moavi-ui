@@ -66,13 +66,13 @@ Hyper-V 는 등록 전에 Hyper-V 서버에서 관리자 PowerShell 로 WinRM �
 ### 등록 절차
 
 <figure markdown="span">
-  ![설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·Citrix XenServer·Nutanix·Hyper-V 를 골라 등록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
-  <figcaption>설정 > 인프라 > 연결 — 위쪽 탭에서 VMware ESXi·Citrix XenServer·Nutanix·Hyper-V 를 골라 등록</figcaption>
+  ![설정 > 인프라 연결 > 연결 관리 — 제품 필터에서 VMware·Citrix XenServer·Nutanix·Hyper-V 를 골라 등록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
+  <figcaption>설정 > 인프라 연결 > 연결 관리 — 제품 필터에서 VMware·Citrix XenServer·Nutanix·Hyper-V 를 골라 등록</figcaption>
 </figure>
 
-1. **설정** > **인프라** > **연결**로 갑니다.
-2. 위쪽 탭에서 **VMware ESXi**, **Citrix XenServer**, **Nutanix**, **Hyper-V** 중 하나를 고릅니다.
-3. **추가 ESXi**(또는 **추가 XenServer**, **추가 Nutanix**, **추가 Hyper-V**)를 누릅니다.
+1. **설정 > 인프라 연결 > 연결 관리**로 갑니다.
+2. 제품 필터에서 **VMware**, **Citrix XenServer**, **Nutanix**, **Hyper-V** 중 하나를 고릅니다.
+3. **연결 추가**를 누릅니다. **전체** 목록에서는 **연결 추가**를 먼저 누르고 제품을 골라도 됩니다.
 4. 창의 **일반** 탭을 채웁니다.
     - VMware: 위쪽에서 **ESXi (Direct)** 또는 **vCenter** 를 고릅니다. vSAN 이나 여러 호스트(클러스터)를 쓰면 vCenter 를 고릅니다.
     - XenServer: **연결 모드**에서 **Citrix XenServer 풀 (직접 XAPI)** 를 고르고 **풀 마스터 주소**를 넣습니다.
@@ -222,7 +222,7 @@ vCenter·Hyper-V·Nutanix·Citrix XenServer 의 경보는 **모니터링·보고
 
 **설정에서 VMware·Hyper-V 탭을 누를 수 없습니다.**
 
-Community 판입니다. 다른 하이퍼바이저 연결은 Standard 이상에서 등록합니다. **설정** > **라이선스**에서 라이선스를 활성화하세요. 자세히: [판과 라이선스](editions.md)
+Community 판입니다. 다른 하이퍼바이저 연결은 Standard 이상에서 등록합니다. **설정 > 제품과 지원 > 라이선스**에서 라이선스를 활성화하세요. 자세히: [판과 라이선스](editions.md)
 
 **ESXi 에서 VM 복제 메뉴가 흐립니다.**
 
