@@ -46,6 +46,7 @@ export interface MoaviEnterpriseModuleProps {
   onChange: (value: number) => void
   /** 하위 탭 줄 오른쪽 (만들기 버튼 등) */
   actions?: ReactNode
+  compactSingle?: boolean
   children?: ReactNode
 }
 
@@ -74,7 +75,7 @@ export function tabForGroup(group: MoaviModuleGroup, lastByGroup: Record<string,
 }
 
 export default function MoaviEnterpriseModule({
-  title, status, groups, value, onChange, actions, children,
+  title, status, groups, value, onChange, actions, children, compactSingle,
 }: MoaviEnterpriseModuleProps) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
@@ -95,13 +96,13 @@ export default function MoaviEnterpriseModule({
   // 탭이 하나뿐인 묶음은 탭처럼 보이지 않게 — 밑줄 없이 그 화면 제목으로
   const single = (current?.tabs.length ?? 0) === 1
   // 모든 묶음에 탭이 하나뿐이면 (DRS) 아래 줄 없이 한 줄로 — 작업 버튼은 윗줄 오른쪽
-  const flat = groups.every(g => g.tabs.length === 1)
+  const flat = (compactSingle && single) || groups.every(g => g.tabs.length === 1)
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box sx={{ border: 1, borderColor: line, borderRadius: 1.5, overflow: 'hidden', bgcolor: 'background.paper' }}>
         {/* 업무 묶음 — 짙은 머리 띠 위 큰 탭 (고른 묶음은 흰 바탕 + 파란 밑줄 3px · 파란 글자), 리소스 화면 위쪽 탭과 같은 규칙 */}
-        <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 1.5, px: { xs: 1, sm: 1.5 }, minHeight: 50, bgcolor: headBg, borderBottom: flat ? 0 : 1, borderColor: line, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+        <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 1.5, px: { xs: 1, sm: 1.5 }, minHeight: 50, bgcolor: headBg, borderBottom: flat ? 0 : 1, borderColor: line, flexWrap: { xs: 'wrap', md: 'nowrap' }, ...(compactSingle && flat ? { flexWrap: 'wrap', bgcolor: 'background.paper', '& [role=tablist]': { minWidth: 'min(100%, 410px)', overflowX: 'auto' }, '& [role=tab]': { flex: '0 0 auto' } } : {}) }}>
         <Box role='tablist' aria-label={`${title} — ${L.groups}`} sx={{ display: 'flex', alignItems: 'stretch', gap: 0.5, flex: 1, minWidth: 0 }}>
           {groups.map(group => {
             const active = current?.key === group.key
@@ -142,14 +143,14 @@ export default function MoaviEnterpriseModule({
           })}
         </Box>
         {/* 상태 · MOAVI ENTERPRISE */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, py: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, py: 1, ...(compactSingle && flat ? { flexWrap: 'wrap', flexShrink: 1 } : {}) }}>
           {status && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 5, bgcolor: alpha(TONE_DOT[status.tone], 0.12) }}>
               <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: TONE_DOT[status.tone] }} />
               <Typography sx={{ fontSize: '0.76rem', fontWeight: 600, color: status.tone === 'idle' ? 'text.secondary' : TONE_DOT[status.tone] }}>{status.label}</Typography>
             </Box>
           )}
-          {badge && (
+          {badge && !(compactSingle && flat) && (
           <Box component='span' sx={{ fontSize: '0.62rem', fontWeight: 600, letterSpacing: '0.04em', color: '#fff', bgcolor: MOAVI_BLUE, px: 1, py: 0.35, borderRadius: 5 }} data-testid='moavi-edition-badge'>
             {badge}
           </Box>

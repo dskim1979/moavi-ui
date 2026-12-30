@@ -119,14 +119,15 @@ describe('network page header', () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)
 
-    // MOAVI: the row of the tabs of the section shown (the sections are a row of their own above it)
-    const tablist = screen.getAllByRole('tablist').find(el => el.closest('.MuiTabs-root'))!
+    // 현황은 상위 탭 한 줄에 연결 선택을 둔다.
+    const tablist = screen.getByRole('tablist')
+    expect(screen.getAllByRole('tab')).toHaveLength(4)
     const selector = screen.getByRole('combobox')
-    const row = tablist.closest('.MuiTabs-root')!.parentElement!
+    const row = tablist.parentElement!
     expect(row.contains(selector)).toBe(true)
     expect(row.contains(screen.getByRole('button', { name: 'Refresh' }))).toBe(true)
     const children = [...row.children]
-    expect(children[0]).toBe(tablist.closest('.MuiTabs-root'))
+    expect(children[0]).toBe(tablist)
     expect(children[children.length - 1].contains(selector)).toBe(true)
   })
 

@@ -69,6 +69,7 @@ type Props = {
   /** What the deployment wizard needs; without it a failed pre-flight check has no wizard to open. */
   firewall?: FirewallWizardData
   /** The sub-tab to open on, from a link or a line of the Dashboard's "To do" list; else the one last shown. */
+  initialTool?: 'zone' | 'plan' | 'preflight'
   initialSubTab?: MicrosegSubTab
   /** MOAVI: 하위 탭을 페이지 틀(묶음 탭)이 그릴 때 — 고른 하위 탭과 바꿀 때 알림. 주면 안쪽 탭 줄은 그리지 않음 */
   subTab?: MicrosegSubTab
@@ -89,7 +90,7 @@ const NO_CONNECTIONS: NamedConnection[] = []
 const NOT_GROUPED: string[] = []
 
 /** The Micro-segmentation tab of /automation/network: banner, first run guide and the five sub-tabs. */
-export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
+export default function MicrosegTab({ connectionId, connectionName, firewall, initialTool, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
   const t = useTranslations('microsegPilot')
   const { data: policy, loading, error, reload } = useMicrosegPolicy(connectionId || null)
   // The clusters sharing the policy of the selected connection (the connection alone until the backend answers).
@@ -120,13 +121,13 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   // Resumed on every cluster of the group, once the group has answered.
   useResumeRuns(connectionId, connectionName || connectionId, startRun, { ids: group.ids, loading: group.loading, clusterName })
   // The plan window is opened by the banner, the pending changes bar and the first run guide.
-  const [planOpen, setPlanOpen] = useState(false)
+  const [planOpen, setPlanOpen] = useState(initialTool === 'plan')
   const onOpenPlan = useCallback(() => setPlanOpen(true), [])
   const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null)
   const moaviKo = useLocale() !== 'en'
   const [settingsOpen, setSettingsOpen] = useState(false)
   const onOpenSettings = useCallback(() => setSettingsOpen(true), [])
-  const [preflightOpen, setPreflightOpen] = useState(false)
+  const [preflightOpen, setPreflightOpen] = useState(initialTool === 'preflight')
   const onOpenPreflight = useCallback(() => setPreflightOpen(true), [])
   const [wizardOpen, setWizardOpen] = useState(false)
   // The zone a zone panel opened the Drifts sub-tab on (cleared by any other way to a sub-tab).

@@ -23,6 +23,7 @@ import {
   GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
+import Overview, { OverviewLoading, type OverviewControls } from '@/components/moavi/enterprise/network/overview/Overview'
 import MoaviNetBoard from '@/components/moavi/enterprise/network/MoaviNetBoard'
 import MoaviPendingCount from '@/components/moavi/enterprise/network/MoaviPendingCount'
 import TrafficTimeline from './TrafficTimeline'
@@ -43,6 +44,7 @@ import { TAB } from '../networkLink'
 export type GuestFilter = 'unprotected'
 
 interface DashboardTabProps {
+  overview?: OverviewControls
   // Data
   securityGroups: firewallAPI.SecurityGroup[]
   clusterOptions: firewallAPI.ClusterOptions | null
@@ -238,7 +240,7 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  */
 
 export default function DashboardTab({
-  selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
+  overview, selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
 }: DashboardTabProps) {
   const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
   const locale = useLocale()
@@ -268,8 +270,10 @@ export default function DashboardTab({
   // MOAVI: 현황의 막히는 통신 표에서 바로 허용 · 무시 — 막힌 통신 화면과 같은 처리 · 같은 권한(마이크로세그 쓰기)
   const msAccess = useMicrosegAccess(connection ?? '', scope.readIds)
   const { resolve: resolveObserved } = useResolveSuggestions(connection ?? '', policy?.version ?? 0, microsegPolicy.reload, pending.reload)
-  const zoneGuests = useZoneGuests(guestsWanted ? connection : null)
+  const zoneGuests = useZoneGuests((guestsWanted || overview) && !scope.shared ? connection : null)
   const guestList = scope.shared ? remote.group : zoneGuests
+  const hasOverview = !!overview
+  const overviewGuests = useMemo(() => hasOverview ? guestList.guests.filter(g => shown.includes(g.connectionId)) : [], [hasOverview, guestList.guests, shown])
 
   const addresses = guestsWanted && guestList.status === 'ready'
   const listsPhase = microsegPhase([microsegPolicy, pending])
@@ -313,7 +317,7 @@ export default function DashboardTab({
   if (!selectedConnection) return <Box sx={{ p: 3 }} />
 
   return (
-    <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box data-testid='dashboard' sx={{ p: overview ? 0 : 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
 
       {/* MOAVI: 관제판 — 막힌 통신 순위 · 분포 · 현황 · 영역별 통신 · 실시간 막힌 통신 감시 · 이상 트래픽 감시 (이미 읽은 정책 · 관찰 흐름) */}
@@ -336,6 +340,14 @@ export default function DashboardTab({
           onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
           timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
         }
+        if (overview && (!policy || !connection)) {
+          return <OverviewLoading controls={overview} failed={!!microsegPolicy.error || !connection} retry={() => void microsegPolicy.reload()} />
+        }
+        if (overview && policy && connection) return (
+          <Overview controls={overview} board={{ ...props, pendingChanges: null }} connections={connections}
+            policy={policy} reload={microsegPolicy.reload} shown={shown} coverage={coverage.byCluster}
+            guests={overviewGuests} known={guestList.status === 'ready' && !missing.size && !Object.keys(groupErrors).length} />
+        )
         return policy && connection
           ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>
           : <MoaviNetBoard {...props} pendingChanges={null} />

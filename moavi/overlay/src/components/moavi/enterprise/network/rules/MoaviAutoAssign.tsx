@@ -43,7 +43,7 @@ interface Props { connectionId: string; zones: { id: string; name: string; label
 const CONDITIONS = ['name', 'tag', 'pool', 'node'] as const
 const complete = (r: Rule) => !!r.zone_id && CONDITIONS.some(k => (r[k] ?? '').replace(/[\s*]/g, '') !== '')
 
-function AutoAssignDialog({ connectionId, zones, canWrite, onSaved, onClose }: Props & { onClose: () => void }) {
+export function AutoAssignDialog({ connectionId, zones, canWrite, onSaved, onClose }: Props & { onClose: () => void }) {
   const locale = useLocale()
   const timeZone = useTimeZone()
   const L = T[locale === 'en' ? 'en' : 'ko']
