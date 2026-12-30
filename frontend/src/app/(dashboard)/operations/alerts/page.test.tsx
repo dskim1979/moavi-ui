@@ -59,6 +59,8 @@ vi.mock('@mui/x-data-grid', () => ({
   gridPaginatedVisibleSortedGridRowIdsSelector: () => [],
 }))
 
+vi.mock('@/components/moavi/enterprise/alerts/alerts.css', () => ({}))
+
 import AlertsPage from './page'
 
 const alert = (id: string, status = 'active') => ({
@@ -103,7 +105,7 @@ const toasts = () => state.showToast.mock.calls
 const lastToast = () => toasts().at(-1)
 
 async function openRulesTab() {
-  await userEvent.click(screen.getByRole('tab', { name: 'Rules' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Rules' }))
 }
 
 describe('single alert actions', () => {
@@ -138,7 +140,7 @@ describe('single alert actions', () => {
     state.alerts = [alert('a3', 'silenced')]
     answer = () => refused('unmute refused')
     renderWithProviders(<AlertsPage />)
-    await userEvent.click(screen.getByRole('radio', { name: 'Muted' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'silenced')
     await userEvent.click(row('a3').getByRole('button', { name: 'Unmute this alert' }))
 
     await waitFor(() => expect(lastToast()).toEqual(['Error: unmute refused', 'error']))
@@ -296,5 +298,41 @@ describe('event rules without alerts.manage (roadmap#278)', () => {
     expect(row('rule-1').getByRole('switch')).toBeEnabled()
     expect(row('rule-1').getByRole('button', { name: 'Edit' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
+  })
+})
+
+describe('filtered table actions', () => {
+  it('resolves only filtered eligible originals, with confirmation and partial failure reporting', async () => {
+    state.alerts.push(alert('rep-extra'), { ...alert('unrelated'), resource: 'other' })
+    state.bmcRows = [alert('bmc-extra')]
+    answer = (_, url) => url.includes('/a2/') ? refused('locked') : accepted
+    renderWithProviders(<AlertsPage />)
+    await userEvent.type(screen.getByRole('searchbox'), 'pve2')
+    await userEvent.click(screen.getByTestId('resolve-all'))
+    expect(fetchMock).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(lastToast()?.[1]).toBe('error'))
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      '/api/v1/orchestrator/alerts/a1/resolve', '/api/v1/orchestrator/alerts/a2/resolve',
+    ])
+  })
+
+  it('does not resolve another row if the confirmed set disappears', async () => {
+    const { rerender } = renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByTestId('resolve-all'))
+    state.alerts = [alert('a3')]
+    rerender(<AlertsPage />)
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(lastToast()?.[1]).toBe('warning')
+  })
+
+  it('keeps incident-protected alerts distinct from other refused deletes', async () => {
+    answer = () => ({ status: 409, body: { code: 'ALERT_IN_INCIDENT' } })
+    renderWithProviders(<AlertsPage />)
+    await userEvent.click(row('a1').getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(lastToast()?.[1]).toBe('warning'))
+    expect(lastToast()?.[0]).toMatch(/incident/i)
   })
 })

@@ -10323,6 +10323,7 @@ n7("src/components/automation/drs/migrationHistory.ts", [
      'date: serverDay ? date :'),
 ])
 
+
 # MOAVI 설정: 업무별 첫 화면과 검색, 처음 구성 안내
 n7("src/messages/ko.json", [
     ('{\n  "networkCards": {', '{\n  "settingsHub": {\n    "infra": "인프라 연결",\n    "security": "로그인과 보안",\n    "alerts": "알림과 공지",\n    "system": "시스템과 복원",\n    "analytics": "분석과 연동",\n    "product": "제품과 지원",\n    "connections": "연결 관리",\n    "hardware": "하드웨어 감시",\n    "organizations": "테넌트와 가상 데이터센터",\n    "tenants": "테넌트",\n    "vdc": "가상 데이터센터",\n    "login": "로그인 방식",\n    "identity": "ID 공급자",\n    "security-policy": "보안 정책",\n    "access-control": "접속 · 인증서",\n    "notifications": "알림 발송",\n    "alert-thresholds": "알림 임계값",\n    "broadcast": "공지",\n    "platform": "플랫폼 상태",\n    "backup": "구성 백업",\n    "guest-file-restore": "게스트 파일 복원",\n    "green": "그린 IT",\n    "logs": "로그와 트래픽",\n    "intelligence": "인공지능과 MCP",\n    "ai": "인공지능",\n    "mcp": "MCP 연동",\n    "license": "라이선스",\n    "support": "지원 번들",\n    "display": "화면 모양",\n    "appearance": "개인 설정",\n    "white-label": "화이트라벨",\n    "all": "전체 보기",\n    "disks": "BMC · UPS · 디스크",\n    "quota": "조직 · 할당량",\n    "password": "비밀번호 · 세션",\n    "ips": "접속 허용 IP",\n    "certs": "서버 인증서",\n    "locks": "잠긴 계정 · IP",\n    "fingerprint": "지문 확인",\n    "recipients": "기본 수신자",\n    "severity": "경고 · 위험",\n    "banner": "화면 배너",\n    "ha": "관리 서버 이중화",\n    "export": "내보내기 · 복원",\n    "agent": "에이전트 · SSH",\n    "energy": "에너지 · 탄소",\n    "model": "모델",\n    "actions": "허용 작업",\n    "activate": "활성화 · 갱신",\n    "diagnostics": "진단 자료 수집",\n    "theme": "테마 · 로고",\n    "search": "설정 검색  ·  수신자, SSH 포트, 인증서",\n    "empty": "일치하는 설정이 없습니다.",\n    "readonly": "읽기 전용",\n    "denied": "이 계정은 항목 이름만 볼 수 있습니다. 설정값은 관리자에게 문의하세요.",\n    "locked": "{edition} 이상에서 사용할 수 있습니다.",\n    "checking": "확인 중",\n    "unknown": "확인 불가",\n    "registered": "등록한 연결",\n    "count": "등록한 연결 {count}개",\n    "review": "확인할 서버 인증서 {count}개",\n    "missing": "기본 수신자가 없습니다",\n    "mailOn": "메일 발송 사용",\n    "mailOff": "메일 발송 안 함",\n    "start": "처음 구성",\n    "add": "연결 추가",\n    "required": "필수",\n    "recommended": "권장",\n    "skip": "건너뛰기",\n    "later": "나중에 하기",\n    "done": "안내 완료",\n    "guideNote": "안내만 완료합니다. 설정을 저장하거나 인증서를 승인하지 않습니다.",\n    "notifyStep": "알림 설정",\n    "certStep": "인증서 확인",\n    "port": "SSH 포트",\n    "smtpPort": "SMTP 포트",\n    "retention": "보존 기간",\n    "channels": "채널과 기록",\n    "types": "받을 알림",\n    "collect": "로그 수집",\n    "personal": "화면 테마",\n    "logo": "기관 로고",\n    "valid": "라이선스 유효",\n    "choose": "연결을 선택하세요"\n  },\n  "networkCards": {', '"settingsHub": {'),
@@ -10531,6 +10532,1644 @@ n7("src/components/settings/VdcTab.tsx", [
     ('export default function VdcTab() {', 'export default function VdcTab({ jump }: { jump?: { target?: string } } = {}) {', 'export default function VdcTab({ jump }: { jump?: { target?: string } } = {}) {'),
     ("  const [activeSection, setActiveSection] = useState<'vdcs' | 'policies' | 'networks' | 'evpn' | 'usage-history' | 'moves' | 'help'>('vdcs')", "  const [activeSection, setActiveSection] = useState<'vdcs' | 'policies' | 'networks' | 'evpn' | 'usage-history' | 'moves' | 'help'>('vdcs')\n  useEffect(() => {\n    if (!jump || MOAVI_GS_SCOPE) return\n    const target = jump.target\n    setActiveSection(target === 'policies' || target === 'networks' || target === 'usage-history' ? target : 'vdcs')\n  }, [jump])", 'if (!jump || MOAVI_GS_SCOPE)'),
 ])
+# MOAVI 알림 A — 확인 대기 요약, 원인별 목록과 상세, 기존 표 및 관리 동작
+n7("src/app/(dashboard)/operations/alerts/page.tsx", [
+    ("import { useSession } from 'next-auth/react'\nimport { useSWRConfig } from 'swr'\n\n",
+     "import { useSession } from 'next-auth/react'\nimport useSWR, { useSWRConfig } from 'swr'\n\n",
+     "import useSWR, { useSWRConfig } from 'swr'"),
+    ('  Card,\n  CardContent,\n  Chip,\n',
+     '  Card,\n  Chip,\n',
+     '  Card,\n  Chip,\n'),
+    ('  FormControlLabel,\n  InputAdornment,\n  InputLabel,\n',
+     '  FormControlLabel,\n  InputLabel,\n',
+     '  FormControlLabel,\n  InputLabel,\n'),
+    ('  Select,\n  Slider,\n  Stack,\n',
+     '  Select,\n  Stack,\n',
+     '  Select,\n  Stack,\n'),
+    ("} from '@mui/material'\nimport { DataGrid, GridColDef, GridRowSelectionModel, gridPaginatedVisibleSortedGridRowIdsSelector, useGridApiRef } from '@mui/x-data-grid'\n\n",
+     '''} from '@mui/material'
+import { DataGrid, GridColDef, GridRowSelectionModel, gridFilteredSortedRowIdsSelector, gridPaginatedVisibleSortedGridRowIdsSelector, useGridApiRef } from '@mui/x-data-grid'
+
+''',
+     "import { DataGrid, GridColDef, GridRowSelectionModel, gridFilteredSortedRowIdsSelector, gridPaginatedVisibleSortedGridRowIdsSelector, useGridApiRef } from '@mui/x-data-grid'"),
+    ('''import { useToast } from '@/contexts/ToastContext'
+import { useOrchestratorAlerts, useAlertsSummary, useAlertRules } from '@/hooks/useAlerts'
+import { useConnections } from '@/hooks/useConnections'
+import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcSummary, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보
+import { resolveSelectedRowIds } from '@/utils/gridSelection'
+import EmptyState from '@/components/EmptyState'
+import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
+import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
+import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
+''',
+     '''import { useToast } from '@/contexts/ToastContext'
+import { useOrchestratorAlerts, useAlertRules } from '@/hooks/useAlerts'
+import { useConnections } from '@/hooks/useConnections'
+import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보
+import { resolveSelectedRowIds } from '@/utils/gridSelection'
+import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
+import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
+''',
+     "import { useOrchestratorAlerts, useAlertRules } from '@/hooks/useAlerts'"),
+    ('''import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
+import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
+import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
+import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
+import MoaviAlertRuleCards from '@/components/moavi/enterprise/alerts/MoaviAlertRuleCards'
+import { ruleHits } from '@/components/moavi/enterprise/alerts/alertsModel'
+import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import MoaviAlertFeatureHelp, { alertFeatureText } from '@/components/moavi/alerts/MoaviAlertFeatureHelp' // MOAVI: 기능 설명 (TTA-26-03298 3차 결함 10)
+import { AlertMessageCell, IncidentButtons, IncidentCell, summarizeDeletes } from './AlertIncidentParts'
+''',
+     '''import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
+import { useTheme } from '@mui/material/styles'
+import { useAlertDisplay } from '@/components/moavi/enterprise/alerts/useAlertDisplay'
+import AlertIncidentLink from '@/components/moavi/enterprise/alerts/AlertIncidentLink'
+import '@/components/moavi/enterprise/alerts/alerts.css'
+import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
+import MoaviAlertInbox from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
+import MoaviAlertRuleCards from '@/components/moavi/enterprise/alerts/MoaviAlertRuleCards'
+import { ruleHits, inventoryLink, kindOf, sourceOf, uniqueAlerts, type Kind } from '@/components/moavi/enterprise/alerts/alertsModel'
+import { useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import MoaviAlertFeatureHelp from '@/components/moavi/alerts/MoaviAlertFeatureHelp' // MOAVI: 기능 설명 (TTA-26-03298 3차 결함 10)
+import { AlertMessageCell, IncidentButtons, IncidentCell, summarizeDeletes } from './AlertIncidentParts'
+''',
+     "import { useTheme } from '@mui/material/styles'"),
+    ("import { useAlertIncidents } from './useAlertIncidents'\nimport { useIncidentList } from './useIncidentList'\n\n",
+     "import { useAlertIncidents } from './useAlertIncidents'\n\n",
+     "import { useAlertIncidents } from './useAlertIncidents'\n\n"),
+    ('''  rule_id?: string
+}
+
+interface AlertSummary {
+  total_active: number
+  critical: number
+  warning: number
+  info: number
+  acknowledged: number
+  resolved_today: number
+}
+
+interface EventRule {
+''',
+     '  rule_id?: string\n}\n\ninterface EventRule {\n',
+     '  rule_id?: string\n}\n\ninterface EventRule {\n'),
+    ("  return (date: string) => {\n    if (!date) return ''\n    const now = new Date()\n",
+     "  return (date: string) => {\n    if (!date || !Number.isFinite(Date.parse(date))) return '—'\n    const now = new Date()\n",
+     "if (!date || !Number.isFinite(Date.parse(date))) return '—'"),
+    ('''  const config: Record<string, { labelKey: string; color: 'error' | 'warning' | 'info' }> = {
+    critical: { labelKey: 'alerts.criticalSeverity', color: 'error' },
+    warning: { labelKey: 'alerts.warningLevel', color: 'warning' },
+    info: { labelKey: 'alerts.infoLevel', color: 'info' }
+  }
+''',
+     '''  const config: Record<string, { labelKey: string; color: 'error' | 'warning' | 'info' }> = {
+    critical: { labelKey: 'alerts.inboxA.critical', color: 'error' },
+    warning: { labelKey: 'alerts.inboxA.warning', color: 'warning' },
+    info: { labelKey: 'alerts.inboxA.info', color: 'info' }
+  }
+''',
+     "critical: { labelKey: 'alerts.inboxA.critical', color: 'error' },"),
+    ('''  const config: Record<string, { labelKey: string; color: 'error' | 'warning' | 'success' | 'default'; variant: 'filled' | 'outlined' }> = {
+    active: { labelKey: 'alerts.activeStatus', color: 'error', variant: 'filled' },
+    acknowledged: { labelKey: 'alerts.acknowledgedStatus', color: 'warning', variant: 'outlined' },
+    resolved: { labelKey: 'alerts.resolvedStatus', color: 'success', variant: 'outlined' },
+    silenced: { labelKey: 'alerts.silencedStatus', color: 'default', variant: 'outlined' }
+  }
+''',
+     '''  const config: Record<string, { labelKey: string; color: 'error' | 'warning' | 'success' | 'default'; variant: 'filled' | 'outlined' }> = {
+    active: { labelKey: 'alerts.inboxA.active', color: 'error', variant: 'filled' },
+    acknowledged: { labelKey: 'alerts.inboxA.acknowledged', color: 'warning', variant: 'outlined' },
+    resolved: { labelKey: 'alerts.inboxA.resolved', color: 'success', variant: 'outlined' },
+    silenced: { labelKey: 'alerts.inboxA.silenced', color: 'default', variant: 'outlined' }
+  }
+''',
+     "active: { labelKey: 'alerts.inboxA.active', color: 'error', variant: 'filled' },"),
+    ('''  const isVdcTenant = !!currentTenant && currentTenant.id !== 'default'
+  const visibleTaskTypes = useMemo(
+    () => isVdcTenant ? TASK_TYPES.filter(tt => tt.group === 'VM') : TASK_TYPES,
+    [isVdcTenant],
+  )
+  const [mounted, setMounted] = useState(false)
+''',
+     '''  const isVdcTenant = !!currentTenant && currentTenant.id !== 'default'
+  const visibleTaskTypes = useMemo(() => {
+    const groups: Record<string, string> = { Container: 'drsPage.container', Backup: 'reports.types.backup', System: 'settings.system' }
+    const types = isVdcTenant ? TASK_TYPES.filter(tt => tt.group === 'VM') : TASK_TYPES
+    return types.map(tt => {
+      const key = ['events.taskTypes.', 'tasks.types.'].map(prefix => prefix + tt.id).find(k => t.has(k))
+      return { ...tt, label: key ? t(key) : tt.id, group: groups[tt.group] && t.has(groups[tt.group]) ? t(groups[tt.group]) : tt.group }
+    })
+  }, [isVdcTenant, t])
+  const [mounted, setMounted] = useState(false)
+''',
+     'const visibleTaskTypes = useMemo(() => {'),
+    ('  const searchParams = useSearchParams()\n  const { hasPermission } = useRBAC()\n  const { mutate: globalMutate } = useSWRConfig()\n',
+     '''  const searchParams = useSearchParams()
+  const { hasPermission, hasPermissionOn } = useRBAC()
+  const display = useAlertDisplay()
+  const tx = display.t
+  const theme = useTheme()
+  const [kind, setKind] = useState<Kind | null>(null)
+  const [selected, setSelected] = useState<string>()
+  const [muteId, setMuteId] = useState<string>()
+  const [confirming, setConfirming] = useState(false)
+  const { mutate: globalMutate } = useSWRConfig()
+''',
+     'const { hasPermission, hasPermissionOn } = useRBAC()'),
+    ("    message: string\n    onConfirm: () => void\n  }>({ open: false, title: '', message: '', onConfirm: () => {} })\n",
+     "    message: string\n    targets?: string[]\n    resolving?: boolean\n    onConfirm: () => void | Promise<void>\n  }>({ open: false, title: '', message: '', onConfirm: () => {} })\n",
+     'targets?: string[]'),
+    ("  useEffect(() => {\n    setPageInfo(t('alerts.title'), t('alerts.title'), 'ri-notification-3-line')\n",
+     '''  useEffect(() => {
+    if (!incidentsEnabled) {
+      setTab(current => current === 2 ? 0 : current)
+      setIncidentDialog(null)
+    }
+  }, [incidentsEnabled])
+
+  useEffect(() => {
+    setPageInfo(t('alerts.title'), t('alerts.title'), 'ri-notification-3-line')
+''',
+     'if (!incidentsEnabled) {'),
+    ('\n  const {\n    data: summaryData,\n    mutate: mutateSummary\n  } = useAlertsSummary(isEnterprise)\n\n',
+     '''
+  // 상태별 서버 조회를 유지하면서 상단 집계에는 항상 확인 대기 원본을 쓴다.
+  const pendingQuery = useOrchestratorAlerts(isEnterprise && statusFilter !== 'active', 'active')
+  const pendingData = statusFilter === 'active' ? alertsData : pendingQuery.data
+
+''',
+     '// 상태별 서버 조회를 유지하면서 상단 집계에는 항상 확인 대기 원본을 쓴다.'),
+    ('    data: rulesData,\n    mutate: mutateRules\n',
+     '    data: rulesData,\n    isLoading: rulesLoading,\n    error: rulesError,\n    mutate: mutateRules\n',
+     'isLoading: rulesLoading,'),
+    ('  const { data: connectionsResp } = useConnections()\n\n',
+     "  const { data: connectionsResp } = useConnections()\n  const ruleConnections = (connectionsResp?.data ?? []).filter((c: { type?: string }) => c.type === 'pve')\n\n",
+     "const ruleConnections = (connectionsResp?.data ?? []).filter((c: { type?: string }) => c.type === 'pve')"),
+    ('''  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])
+  const moaviRepRows = useReplicaAlertRows(moaviLocale !== 'en') // MOAVI: Proxmox 복제
+  const moaviNet = useNetAnomalyAlertRows(moaviLocale !== 'en') // MOAVI: 이상 트래픽
+  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[]), ...(moaviRepRows as any[]), ...(moaviNet.rows as any[])]
+  const orchestratorAvailable = !alertsError
+  const loading = alertsLoading
+
+  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
+    total_active: 0, critical: 0, warning: 0, info: 0, acknowledged: 0, resolved_today: 0
+  }
+
+''',
+     '''  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])
+  const moaviRepRows = useReplicaAlertRows(moaviLocale === 'ko') // MOAVI: Proxmox 복제
+  const moaviNet = useNetAnomalyAlertRows(moaviLocale === 'ko') // MOAVI: 이상 트래픽
+  // 두 어댑터는 행만 반환하므로 같은 SWR 캐시에서 로딩과 오류만 구독한다.
+  const replicaFeed = useSWR('/api/v1/moavi/replicas', null)
+  const trafficFeed = useSWR('/api/v1/moavi/net-anomaly', null)
+  const extraRows = [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows]
+  const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>
+    uniqueAlerts([...(Array.isArray(data?.data) ? data.data : []), ...extraRows])
+  const alerts = mergeRows(alertsData)
+  const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')
+  const extraError = !!(moaviBmc.error || moaviVmw.error || moaviVmw.conns.some(c => c.error || c.ok === false) ||
+    replicaFeed.error || trafficFeed.error)
+  const extraLoading = !!(moaviBmc.isLoading || moaviVmw.loading || replicaFeed.isLoading || trafficFeed.isLoading)
+  const loading = alertsLoading || extraLoading
+  const pendingLoading = (statusFilter === 'active' ? alertsLoading : pendingQuery.isLoading) || extraLoading
+  const unavailable = extraError || !!(alertsError || alertsData?.error) || (!loading && !Array.isArray(alertsData?.data))
+  const pendingError = statusFilter === 'active' ? unavailable :
+    extraError || !!(pendingQuery.error || pendingData?.error) || (!pendingLoading && !Array.isArray(pendingData?.data))
+
+''',
+     "const moaviRepRows = useReplicaAlertRows(moaviLocale === 'ko') // MOAVI: Proxmox 복제"),
+    ('    void mutateAlerts()\n    void mutateSummary()\n    void mutateRules()\n  }, [mutateAlerts, mutateSummary, mutateRules])\n\n',
+     "    void mutateAlerts()\n    if (statusFilter !== 'active') void pendingQuery.mutate()\n    void mutateRules()\n  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules])\n\n",
+     "if (statusFilter !== 'active') void pendingQuery.mutate()"),
+    ('  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 })\n  const [visibleAlertIds, setVisibleAlertIds] = useState<string[]>([])\n',
+     '''  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 })
+  const [columnFilterIds, setColumnFilterIds] = useState<string[] | null>(null)
+  const [visibleAlertIds, setVisibleAlertIds] = useState<string[]>([])
+''',
+     'const [columnFilterIds, setColumnFilterIds] = useState<string[] | null>(null)'),
+    ('\n      setVisibleAlertIds(prev => (prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids))\n',
+     '''
+      // 사건 열은 현재 쪽만, 일괄 처리는 표의 열 필터까지 적용한 모든 쪽을 본다.
+      const matching = gridApiRef.current.state.filter?.filterModel?.items.length
+        ? gridFilteredSortedRowIdsSelector(gridApiRef).map(String) : null
+      setColumnFilterIds(prev => prev && matching && prev.length === matching.length &&
+        prev.every((id, i) => id === matching[i]) ? prev : matching)
+      setVisibleAlertIds(prev => (prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids))
+''',
+     '// 사건 열은 현재 쪽만, 일괄 처리는 표의 열 필터까지 적용한 모든 쪽을 본다.'),
+    ('''  }, [gridApiRef])
+
+  const { data: incidentTotal } = useIncidentList('all', 1, incidentsEnabled)
+  const incidentCount = incidentTotal?.total ?? 0
+
+  const refreshIncidents = useCallback(() => {
+''',
+     '  }, [gridApiRef])\n\n  const refreshIncidents = useCallback(() => {\n',
+     '  }, [gridApiRef])\n\n  const refreshIncidents = useCallback(() => {\n'),
+    ('''    return alerts.filter(alert => {
+      if (search) {
+        const s = search.toLowerCase()
+
+        if (!alert.message?.toLowerCase().includes(s) && !alert.resource?.toLowerCase().includes(s)) return false
+      }
+''',
+     '''    return alerts.filter(alert => {
+      if (kind && kindOf(alert) !== kind) return false
+      if (search) {
+        const s = search.trim().toLowerCase()
+
+        if (![alert.message, alert.resource, alert.resource_name, display.reason(alert), connNameById.get(alert.connection_id)]
+          .some(value => String(value ?? '').toLowerCase().includes(s))) return false
+      }
+''',
+     'if (kind && kindOf(alert) !== kind) return false'),
+    ('    })\n  }, [alerts, search, severityFilter, statusFilter])\n\n',
+     '''    })
+  }, [alerts, search, severityFilter, statusFilter, kind, display, connNameById])
+
+  useEffect(() => {
+    if (tab !== 0 || !filteredAlerts.length) setColumnFilterIds(null)
+  }, [tab, filteredAlerts.length])
+
+  const batchRows = useMemo(() => {
+    if (alertView !== 'table' || !columnFilterIds) return filteredAlerts
+    const ids = new Set(columnFilterIds)
+    return filteredAlerts.filter(a => ids.has(a.id))
+  }, [alertView, columnFilterIds, filteredAlerts])
+
+''',
+     '}, [alerts, search, severityFilter, statusFilter, kind, display, connNameById])'),
+    ('  const selectedAlertIds = useMemo(\n    () => resolveSelectedRowIds(selectionModel, filteredAlerts),\n    [selectionModel, filteredAlerts]\n  )\n',
+     '''  const selectedAlertIds = useMemo(
+    () => {
+      const ids = new Set(resolveSelectedRowIds(selectionModel, batchRows))
+      return batchRows.filter(a => ids.has(a.id) && !isReplicaAlertId(a.id)).map(a => a.id)
+    },
+    [selectionModel, batchRows]
+  )
+''',
+     'const ids = new Set(resolveSelectedRowIds(selectionModel, batchRows))'),
+    ("      title: t('alerts.resolveAll'),\n      message: t('alerts.resolveConfirm', { count: ids.length }),\n      onConfirm: async () => {\n",
+     "      title: t('alerts.resolveAll'),\n      message: t('alerts.resolveConfirm', { count: ids.length }) + ' ' + tx('bulk'),\n      targets: ids, resolving: true,\n      onConfirm: async () => {\n",
+     "message: t('alerts.resolveConfirm', { count: ids.length }) + ' ' + tx('bulk'),"),
+    ("        let firstError = ''\n        if (hv.length) await moaviHv('delete', hv, true)\n        if (net.length && !(await netAction(deleteNetAnomalyAlerts, net))) failed += net.length\n",
+     '''        let firstError = ''
+        if (hv.length && !(await moaviHv('delete', hv, true))) failed += hv.length
+        if (net.length && !(await netAction(deleteNetAnomalyAlerts, net))) failed += net.length
+''',
+     "if (hv.length && !(await moaviHv('delete', hv, true))) failed += hv.length"),
+    ('''  // MOAVI: 복제 경보는 다음 복제가 성공하면 저절로 풀림
+  const isVmwareAlertId = (id: unknown) => isReplicaAlertId(id)
+  const moaviVmwNote = (_id?: unknown) => showToast(moaviLocale === 'en' ? 'Replica alerts clear by themselves on the next successful sync (VM > Proxmox replica tab).' : '복제 경보는 다음 복제가 성공하면 저절로 풀립니다 (VM 화면 > Proxmox 복제 탭).', 'info')
+  const moaviHv = async (action: 'ack' | 'unack' | 'delete' | 'restore', ids: unknown[], quiet = false) => {
+''',
+     '''  // MOAVI: 복제 경보는 다음 복제가 성공하면 저절로 풀림
+  const moaviVmwNote = (_id?: unknown) => showToast(tx('replica'), 'info')
+  const moaviHv = async (action: 'ack' | 'unack' | 'delete' | 'restore', ids: unknown[], quiet = false) => {
+''',
+     "const moaviVmwNote = (_id?: unknown) => showToast(tx('replica'), 'info')"),
+    ("      if (!quiet) showToast(t('common.success'), 'success')\n    } catch (e) { showToast(errorText(e), 'error') }\n  }\n",
+     "      if (!quiet) showToast(t('common.success'), 'success')\n      return true\n    } catch (e) { showToast(errorText(e), 'error'); return false }\n  }\n",
+     "} catch (e) { showToast(errorText(e), 'error'); return false }"),
+    ('''    if (isVcenterAlertId(id)) { await moaviHv('ack', [id]); return } // MOAVI: 하이퍼바이저 경보 확인 (MOAVI 안에서)
+    if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
+    if (isBmcAlertId(id)) { const ok = await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(ok ? t('common.success') : t('alerts.errors.bmcActionFailed'), ok ? 'success' : 'error'); return } // MOAVI: BMC 확인 (실패하면 false)
+''',
+     '''    if (isVcenterAlertId(id)) { await moaviHv('ack', [id]); return } // MOAVI: 하이퍼바이저 경보 확인 (MOAVI 안에서)
+    if (isReplicaAlertId(id)) { moaviVmwNote(id); return }
+    if (isBmcAlertId(id)) { const ok = await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(ok ? t('common.success') : t('alerts.errors.bmcActionFailed'), ok ? 'success' : 'error'); return } // MOAVI: BMC 확인 (실패하면 false)
+''',
+     'if (isReplicaAlertId(id)) { moaviVmwNote(id); return }'),
+    ('''    if (isVcenterAlertId(id)) { await moaviHv('delete', [id]); return } // MOAVI: 하이퍼바이저 경보 해결 = MOAVI 목록에서 지움 (다시 생기면 새 경보)
+    if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
+    if (isNetAnomalyAlertId(id)) { const ok = await netAction(deleteNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 해결 처리
+''',
+     '''    if (isVcenterAlertId(id)) { await moaviHv('delete', [id]); return } // MOAVI: 하이퍼바이저 경보 해결 = MOAVI 목록에서 지움 (다시 생기면 새 경보)
+    if (isReplicaAlertId(id)) { moaviVmwNote(id); return }
+    if (isNetAnomalyAlertId(id)) { const ok = await netAction(deleteNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 해결 처리
+''',
+     "    if (isVcenterAlertId(id)) { await moaviHv('delete', [id]); return } // MOAVI: 하이퍼바이저 경보 해결 = MOAVI 목록에서 지움 (다시 생기면 새 경보)\n    if (isReplicaAlertId(id)) { moaviVmwNote(id); return }\n    if (isNetAnomalyAlertId(id)) { const ok = await netAction(deleteNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 해결 처리\n"),
+    ('''  // (하이퍼바이저 · 복제 · 이상 트래픽 판별 함수가 위에서 정의된 뒤에 셈)
+  const resolvableIds = filteredAlerts
+    .filter(a => a.status === 'active' || a.status === 'acknowledged')
+    .map(a => a.id)
+    .filter(id => !isBmcAlertId(id) && !isVmwareAlertId(id) && (isVcenterAlertId(id) || isNetAnomalyAlertId(id) || isEnterprise))
+
+  const handleDeleteAlerts = async (ids: string[]) => {
+    if (ids.some(isVcenterAlertId)) { await moaviHv('delete', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 삭제 (MOAVI 목록에서만)
+    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
+    if (ids.some(isBmcAlertId)) { const ok = await deleteBmcAlerts(ids.filter(isBmcAlertId)); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움, 실패하면 알림)
+    if (ids.some(isNetAnomalyAlertId)) { const ok = await netAction(deleteNetAnomalyAlerts, ids); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 이상 트래픽 삭제 (실패하면 알림)
+    if (!isEnterprise || ids.length === 0) return
+''',
+     '''  // (하이퍼바이저 · 복제 · 이상 트래픽 판별 함수가 위에서 정의된 뒤에 셈)
+  const resolvableIds = batchRows
+    .filter(a => a.status === 'active' || a.status === 'acknowledged')
+    .map(a => a.id)
+    .filter(id => !isBmcAlertId(id) && !isReplicaAlertId(id) && (isVcenterAlertId(id) || isNetAnomalyAlertId(id) || isEnterprise))
+
+  // 출처마다 다른 기존 처리 경로를 쓰되, 일부 거절을 뒤의 성공 안내로 덮지 않는다.
+  const handleExternal = async (action: 'ack' | 'delete', ids: string[]) => {
+    const hv = ids.filter(isVcenterAlertId)
+    const bmc = ids.filter(isBmcAlertId)
+    const net = ids.filter(isNetAnomalyAlertId)
+    const rest = ids.filter(id => !isVcenterAlertId(id) && !isBmcAlertId(id) && !isNetAnomalyAlertId(id) && !isReplicaAlertId(id))
+    let failed = 0
+    if (hv.length && !(await moaviHv(action, hv, true))) failed += hv.length
+    if (bmc.length) {
+      const ok = await (action === 'ack' ? ackBmcAlerts : deleteBmcAlerts)(bmc)
+      void moaviBmc.mutate()
+      if (!ok) {
+        failed += bmc.length
+        showToast(t('alerts.errors.bmcActionFailed'), 'error')
+      }
+    }
+    if (net.length && !(await netAction(action === 'ack' ? ackNetAnomalyAlerts : deleteNetAnomalyAlerts, net))) failed += net.length
+    if (ids.length > rest.length + failed) setSelectionModel({ type: 'include', ids: new Set() })
+    if (!rest.length && !failed && (action === 'ack' || hv.length)) showToast(t('common.success'), 'success')
+    return { rest, failed }
+  }
+
+  const handleDeleteAlerts = async (targets: string[]) => {
+    const { rest: ids, failed: externalFailures } = await handleExternal('delete', targets)
+    if (!isEnterprise || ids.length === 0) return
+''',
+     'const resolvableIds = batchRows'),
+    ("    try {\n      const responses = await Promise.all(ids.map(id => fetch(`/api/v1/orchestrator/alerts/${id}`, jsonInit('DELETE'))))\n\n",
+     "    try {\n      const responses = await Promise.all(ids.map(id => fetch(`/api/v1/orchestrator/alerts/${id}`, jsonInit('DELETE')).catch(() => Response.error())))\n\n",
+     "const responses = await Promise.all(ids.map(id => fetch(`/api/v1/orchestrator/alerts/${id}`, jsonInit('DELETE')).catch(() => Response.error())))"),
+    ('      revalidateAll()\n      reportBatch({ succeeded: deleted, failed, firstError }, ids.length, false)\n    } catch (e) {\n',
+     '      revalidateAll()\n      reportBatch({ succeeded: deleted, failed: failed + externalFailures, firstError }, targets.length, false)\n    } catch (e) {\n',
+     'reportBatch({ succeeded: deleted, failed: failed + externalFailures, firstError }, targets.length, false)'),
+    ('''
+  const handleAcknowledgeSelected = async (ids: string[]) => {
+    if (ids.some(isVcenterAlertId)) { await moaviHv('ack', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 확인
+    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
+    if (ids.some(isBmcAlertId)) { const ok = await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: BMC 확인 (실패하면 알림)
+    if (ids.some(isNetAnomalyAlertId)) { const ok = await netAction(ackNetAnomalyAlerts, ids); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: 이상 트래픽 확인 (실패하면 알림)
+    if (!isEnterprise || ids.length === 0) return
+''',
+     "\n  const handleAcknowledgeSelected = async (targets: string[]) => {\n    const { rest: ids, failed } = await handleExternal('ack', targets)\n    if (!isEnterprise || ids.length === 0) return\n",
+     'const handleAcknowledgeSelected = async (targets: string[]) => {'),
+    ('    revalidateAll()\n    reportBatch(counts, ids.length, true)\n  }\n',
+     '    revalidateAll()\n    reportBatch({ ...counts, failed: counts.failed + failed }, targets.length, true)\n  }\n',
+     'reportBatch({ ...counts, failed: counts.failed + failed }, targets.length, true)'),
+    ("      message: t('alerts.deleteConfirm', { count: ids.length }),\n      onConfirm: () => {\n",
+     "      message: t('alerts.deleteConfirm', { count: ids.length }),\n      targets: ids,\n      onConfirm: () => {\n",
+     "      message: t('alerts.deleteConfirm', { count: ids.length }),\n      targets: ids,\n      onConfirm: () => {\n"),
+    ('\n  const handleMuteClick = (event: React.MouseEvent<HTMLElement>, fingerprint: string) => {\n    setMuteAnchorEl(event.currentTarget)\n',
+     '\n  const handleMuteClick = (event: React.MouseEvent<HTMLElement>, fingerprint: string, id: string) => {\n    setMuteId(id)\n    setMuteAnchorEl(event.currentTarget)\n',
+     'const handleMuteClick = (event: React.MouseEvent<HTMLElement>, fingerprint: string, id: string) => {'),
+    ('    setMuteAnchorEl(null)\n    if (!muteTargetFingerprint || !isEnterprise) return\n\n',
+     '''    setMuteAnchorEl(null)
+    if (!muteTargetFingerprint || !isEnterprise || !canManageAlerts) return
+    if (!filteredAlerts.some(a => a.id === muteId && a._fingerprint === muteTargetFingerprint &&
+      (a.status === 'active' || a.status === 'acknowledged'))) return showToast(tx('pick'), 'warning')
+
+''',
+     'if (!muteTargetFingerprint || !isEnterprise || !canManageAlerts) return'),
+    ('      renderCell: (p) => {\n        const vmName = p.row.resource_name\n        const connName = connNameById.get(p.row.connection_id)\n',
+     '      renderCell: (p) => {\n        const vmName = p.row.resource_name !== p.value && p.row.resource_name\n        const connName = connNameById.get(p.row.connection_id)\n',
+     'const vmName = p.row.resource_name !== p.value && p.row.resource_name'),
+    ('''    },
+    { field: 'current_value', headerName: t('alerts.value'), width: 80, renderCell: (p) => p.value ? formatAlertValue(p.value, p.row.unit) : '—' },
+    { field: 'last_seen_at', headerName: t('alerts.lastSeen'), width: 120, renderCell: (p) => <Tooltip title={new Date(p.value).toLocaleString()}><span>{timeAgo(p.value)}</span></Tooltip> },
+    {
+''',
+     '''    },
+    { field: 'current_value', headerName: t('alerts.value'), width: 80, renderCell: (p) => p.value || p.row.unit ? display.value(p.value, p.row.unit) : '—' },
+    { field: 'last_seen_at', headerName: t('alerts.lastSeen'), width: 120, renderCell: (p) => <Tooltip title={display.date(p.value)}><span>{timeAgo(p.value)}</span></Tooltip> },
+    {
+''',
+     "{ field: 'current_value', headerName: t('alerts.value'), width: 80, renderCell: (p) => p.value || p.row.unit ? display.value(p.value, p.row.unit) : '—' },"),
+    ("\n        if (!canManageAlerts && status !== 'silenced') return null\n",
+     '\n        if (isReplicaAlertId(id)) return <Tooltip title={tx(\'replica\')}><i className="ri-information-line" /></Tooltip>\n        if (!canManageAlerts && status !== \'silenced\') return null\n',
+     'if (isReplicaAlertId(id)) return <Tooltip title={tx(\'replica\')}><i className="ri-information-line" /></Tooltip>'),
+    ('''                <Tooltip title={t('alerts.muteAlert')}>
+                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint)}>
+                    <i className="ri-volume-mute-line" />
+                  </Button>
+                </Tooltip>
+              )}
+              <Tooltip title={t('common.delete')}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
+                  <i className="ri-delete-bin-line" />
+                </Button>
+              </Tooltip>
+            </Box>
+          )
+        }
+
+        if (status === 'acknowledged') {
+''',
+     '''                <Tooltip title={t('alerts.muteAlert')}>
+                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint, id)}>
+                    <i className="ri-volume-mute-line" />
+                  </Button>
+                </Tooltip>
+              )}
+              <Tooltip title={t('common.delete')}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
+                  <i className="ri-delete-bin-line" />
+                </Button>
+              </Tooltip>
+            </Box>
+          )
+        }
+
+        if (status === 'acknowledged') {
+''',
+     '<Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint, id)}>'),
+    ('''                <Tooltip title={t('alerts.muteAlert')}>
+                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint)}>
+                    <i className="ri-volume-mute-line" />
+                  </Button>
+                </Tooltip>
+              )}
+              <Tooltip title={t('common.delete')}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
+                  <i className="ri-delete-bin-line" />
+                </Button>
+              </Tooltip>
+            </Box>
+          )
+        }
+
+        if (status === 'silenced') {
+''',
+     '''                <Tooltip title={t('alerts.muteAlert')}>
+                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint, id)}>
+                    <i className="ri-volume-mute-line" />
+                  </Button>
+                </Tooltip>
+              )}
+              <Tooltip title={t('common.delete')}>
+                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>
+                  <i className="ri-delete-bin-line" />
+                </Button>
+              </Tooltip>
+            </Box>
+          )
+        }
+
+        if (status === 'silenced') {
+''',
+     '                <Tooltip title={t(\'alerts.muteAlert\')}>\n                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint, id)}>\n                    <i className="ri-volume-mute-line" />\n                  </Button>\n                </Tooltip>\n              )}\n              <Tooltip title={t(\'common.delete\')}>\n                <Button size="small" color="error" onClick={() => requestDeleteSelected([id])}>\n                  <i className="ri-delete-bin-line" />\n                </Button>\n              </Tooltip>\n            </Box>\n          )\n        }\n\n        if (status === \'silenced\') {\n'),
+    ("          const tooltipText = silencedUntil\n            ? t('alerts.silencedUntil', { date: new Date(silencedUntil).toLocaleString() })\n            : t('alerts.silencedIndefinite')\n",
+     "          const tooltipText = silencedUntil\n            ? t('alerts.silencedUntil', { date: display.date(silencedUntil) })\n            : t('alerts.silencedIndefinite')\n",
+     "? t('alerts.silencedUntil', { date: display.date(silencedUntil) })"),
+    ('''              <Tooltip title={tooltipText}>
+                <Chip size="small" icon={<i className="ri-volume-mute-line" />} label={silencedUntil ? timeAgo(silencedUntil) : '∞'} variant="outlined" sx={{ fontSize: '0.7rem' }} />
+              </Tooltip>
+''',
+     '''              <Tooltip title={tooltipText}>
+                <Chip size="small" icon={<i className="ri-volume-mute-line" />} label={silencedUntil ? display.date(silencedUntil) : '∞'} variant="outlined" sx={{ fontSize: '0.7rem' }} />
+              </Tooltip>
+''',
+     '<Chip size="small" icon={<i className="ri-volume-mute-line" />} label={silencedUntil ? display.date(silencedUntil) : \'∞\'} variant="outlined" sx={{ fontSize: \'0.7rem\' }} />'),
+    ('''    { field: 'category', headerName: t('alerts.category'), width: 100, renderCell: (p) => {
+      const labels: Record<string, string> = { task: t('alerts.tasksOnly'), log: 'Log', all: t('common.all') }
+
+''',
+     '''    { field: 'category', headerName: t('alerts.category'), width: 100, renderCell: (p) => {
+      const labels: Record<string, string> = { task: t('alerts.tasksOnly'), log: t('alerts.logsOnly'), all: t('common.all') }
+
+''',
+     "const labels: Record<string, string> = { task: t('alerts.tasksOnly'), log: t('alerts.logsOnly'), all: t('common.all') }"),
+    ('''    { field: 'severity', headerName: t('alerts.alertSeverity'), width: 120, renderCell: (p) => <SeverityChip severity={p.value} t={t} /> },
+    { field: 'notify_email', headerName: 'Email', width: 80, renderCell: (p) => p.value ? <i className="ri-mail-check-line" style={{ color: 'var(--mui-palette-success-main)' }} /> : <i className="ri-mail-close-line" style={{ opacity: 0.3 }} /> },
+    ...(canManageRules ? [{ field: 'actions', headerName: t('common.actions'), width: 120, sortable: false, renderCell: (p) => (
+''',
+     '''    { field: 'severity', headerName: t('alerts.alertSeverity'), width: 120, renderCell: (p) => <SeverityChip severity={p.value} t={t} /> },
+    { field: 'notify_email', headerName: tx('mail'), width: 80, renderCell: (p) => p.value ? <i className="ri-mail-check-line" style={{ color: 'var(--mui-palette-success-main)' }} /> : <i className="ri-mail-close-line" style={{ opacity: 0.3 }} /> },
+    ...(canManageRules ? [{ field: 'actions', headerName: t('common.actions'), width: 120, sortable: false, renderCell: (p) => (
+''',
+     '{ field: \'notify_email\', headerName: tx(\'mail\'), width: 80, renderCell: (p) => p.value ? <i className="ri-mail-check-line" style={{ color: \'var(--mui-palette-success-main)\' }} /> : <i className="ri-mail-close-line" style={{ opacity: 0.3 }} /> },'),
+    ('''  // MOAVI: 묶음·상태·규칙별 울린 수
+  const ko = moaviLocale !== 'en'
+  const moaviGroups: MoaviModuleGroup[] = [
+    { key: 'inbox', label: ko ? '받은 알림' : 'Inbox', icon: 'ri-inbox-line', tabs: [{ value: 0, label: t('alerts.alertsTab', { count: summary.total_active }) }] },
+    ...(incidentsEnabled ? [{ key: 'incidents', label: ko ? '사건' : 'Incidents', icon: 'ri-alarm-warning-line', tabs: [{ value: 2, label: t('incidents.tab', { count: incidentCount }) }] }] : []),
+    { key: 'rules', label: ko ? '규칙' : 'Rules', icon: 'ri-list-settings-line', tabs: [{ value: 1, label: t('alerts.eventRules', { count: rules.length }) }] },
+  ]
+  const moaviStatus = summary.critical > 0
+    ? { label: ko ? `긴급 ${summary.critical}` : `${summary.critical} critical`, tone: 'error' as const }
+    : summary.warning > 0
+      ? { label: ko ? `주의 ${summary.warning}` : `${summary.warning} warning`, tone: 'warn' as const }
+      : { label: ko ? '조용함' : 'All quiet', tone: 'ok' as const }
+  const moaviRuleHits = ruleHits(alerts as any)
+
+''',
+     '''  // MOAVI: 묶음·상태·규칙별 울린 수
+  const moaviRuleHits = ruleHits(pending)
+  const ackIds = filteredAlerts.filter(a => a.status === 'active' && selectedAlertIds.includes(a.id)).map(a => a.id)
+  const resetSelection = () => {
+    setSelected(undefined)
+    setSelectionModel({ type: 'include', ids: new Set() })
+    setPaginationModel(prev => ({ ...prev, page: 0 }))
+  }
+  const showPending = (next: Kind | null, id?: string) => {
+    resetSelection()
+    setKind(next)
+    setSearch('')
+    setSeverityFilter('all')
+    setStatusFilter('active')
+    if (id) { setAlertView('cards'); setSelected(id) }
+  }
+  const confirmAction = async () => {
+    const valid = new Set(confirmDialog.resolving ? resolvableIds : batchRows.map(a => a.id))
+    if (!canManageAlerts || confirmDialog.targets?.some(id => !valid.has(id))) {
+      setConfirmDialog(d => ({ ...d, open: false }))
+      showToast(tx('pick'), 'warning')
+      return
+    }
+    setConfirming(true)
+    try { await confirmDialog.onConfirm() } finally { setConfirming(false) }
+  }
+  const restoreLabel = tx('restore') + ' (' + moaviVmwDeleted.length + ')'
+  const restoreAll = () => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))
+  const switchView = (rules: boolean) => {
+    const table = (rules ? ruleView : alertView) === 'table'
+    return <button className="ma-btn ma-link" data-testid={table ? 'moavi-view-cards' : 'moavi-view-table'}
+      onClick={() => {
+        if (!rules) setColumnFilterIds(null)
+        const change = rules ? setRuleView : setAlertView
+        change(table ? 'cards' : 'table')
+      }}>
+      <i className={table ? 'ri-layout-grid-line' : 'ri-table-line'} />{tx(table ? 'cards' : 'table')}
+    </button>
+  }
+
+''',
+     'const moaviRuleHits = ruleHits(pending)'),
+    ('''    <EnterpriseGuard requiredFeature={Features.ALERTS} featureName={t('alerts.title')}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
+      {!orchestratorAvailable && (
+        <Alert severity="warning" sx={{ flexShrink: 0 }}>
+          {t('alerts.orchestratorUnavailable')}
+        </Alert>
+      )}
+
+      {/* MOAVI: 받은 알림 · 사건 · 규칙 묶음 (도넛 카드 대신 한 줄 요약) */}
+      <MoaviEnterpriseModule
+        title={t('alerts.title')}
+        status={moaviStatus}
+        groups={moaviGroups}
+        value={tab}
+        onChange={setTab}
+      >
+      {tab === 0 && <MoaviAlertsSummary summary={summary} alerts={alerts as any} loading={loading && !alertsData} />}
+
+      <Card variant="outlined" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: tab === 2 || (tab === 0 ? alertView : ruleView) === 'table' ? 560 : 0, borderRadius: 3 }}>
+        {tab === 0 && (
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, p: 2 }}>
+            <Stack direction="row" spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+              <TextField size="small" placeholder={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} sx={{ minWidth: 200 }}
+                InputProps={{ startAdornment: <InputAdornment position="start"><i className="ri-search-line" /></InputAdornment> }} />
+              <MoaviAlertStatusPills value={statusFilter} onChange={setStatusFilter} />
+              <FormControl size="small" sx={{ minWidth: 140 }}>
+                <Select value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)}>
+                  <MenuItem value="all">{t('alerts.allSeverities')}</MenuItem>
+                  <MenuItem value="critical">{t('alerts.criticalSeverity')}</MenuItem>
+                  <MenuItem value="warning">{t('alerts.warningLevel')}</MenuItem>
+                  <MenuItem value="info">{t('alerts.infoLevel')}</MenuItem>
+                </Select>
+              </FormControl>
+              <Box sx={{ flex: 1 }} />
+              {canManageAlerts && resolvableIds.length > 0 && ( // MOAVI: 모두 해결 (TTA-26-03298 3차 결함 1)
+''',
+     '''    <EnterpriseGuard requiredFeature={Features.ALERTS} featureName={t('alerts.title')}>
+    <Box className="ma-page" data-theme={theme.palette.mode}>
+      <div className="ma-toolbar">
+        <h1>{tab === 0 ? t('alerts.title') : tx(tab === 2 ? 'incidents' : 'rules')}</h1>
+        <MoaviAlertFeatureHelp showIncidents={incidentsEnabled} showRestore={canManageAlerts} />
+        <small className="ma-end"><i className="ri-time-line" /> {tx('server')} · {display.serverDate} {display.zone}</small>
+        <button className="ma-btn" aria-label={t('common.refresh')} onClick={() => {
+          revalidateAll()
+          void moaviNet.mutate()
+          void moaviVmw.reload()
+          void globalMutate('/api/v1/moavi/replicas')
+          if (incidentsEnabled) refreshIncidents()
+        }}><i className="ri-refresh-line" /></button>
+        {tab !== 0 && <button className="ma-btn ma-outline" onClick={() => {
+          setTab(0)
+          if (wantsIncidentsTab) router.replace('/operations/alerts')
+        }}><i className="ri-arrow-left-line" />{tx('inbox')}</button>}
+        {incidentsEnabled && tab !== 2 && <button className="ma-btn ma-outline" onClick={() => setTab(2)}>
+          <i className="ri-folder-open-line" />{tx('incidents')}
+        </button>}
+        {tab !== 1 && <button className="ma-btn ma-outline" onClick={() => setTab(1)}>
+          <i className="ri-settings-3-line" />{tx('rules')}
+        </button>}
+      </div>
+      {tab === 0 && (<>
+        {(unavailable || pendingError) && <Alert severity="warning">{tx('partial')}</Alert>}
+        <MoaviAlertsSummary alerts={pending} display={display} kind={kind} loading={pendingLoading} unavailable={pendingError}
+          onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />
+        <MoaviAlertInbox
+          display={display} alerts={filteredAlerts} loading={loading} unavailable={unavailable}
+          pending={statusFilter === 'active'} selected={selected} select={setSelected}
+          connName={id => connNameById.get(id)}
+          href={a => connNameById.has(a.connection_id) && hasPermissionOn ? inventoryLink(a, hasPermissionOn) : undefined}
+          timeAgo={timeAgo}
+          onAck={handleAcknowledgeSingle} onResolve={handleResolveSingle} onMute={handleMuteClick}
+          onUnmute={handleUnmute} onDelete={id => requestDeleteSelected([id])} canManage={canManageAlerts}
+          extra={incidentsEnabled ? a => alertIncidents[a.id] ? (
+            <button className="ma-btn ma-link" onClick={() => setIncidentDialog({ incidentId: alertIncidents[a.id].id })}>
+              <i className="ri-links-line" />{tx('linked')}
+            </button>
+          ) : canManageAlerts && sourceOf(a) === 'orchestrator' && (
+            <AlertIncidentLink key={a.id} alertId={a.id} refresh={refreshIncidents}
+              onOpen={(incidentId, seedAlertId) => setIncidentDialog({ incidentId, seedAlertId })} />
+          ) : undefined}
+          restore={canManageAlerts && moaviVmwDeleted.length > 0 && <MenuItem onClick={restoreAll}>{restoreLabel}</MenuItem>}
+          viewButton={switchView(false)}
+          filters={<div className="ma-filters">
+            <label><i className="ri-search-line" />
+              <input type="search" placeholder={tx('search')} aria-label={tx('search')} value={search} onChange={e => { resetSelection(); setSearch(e.target.value) }} />
+            </label>
+            <select aria-label={t('common.status')} value={statusFilter} onChange={e => { resetSelection(); setStatusFilter(e.target.value) }}>
+              {['active', 'acknowledged', 'silenced', 'resolved', 'all'].map(k => <option value={k} key={k}>{tx(k)}</option>)}
+            </select>
+            <select aria-label={t('alerts.severity')} value={severityFilter} onChange={e => { resetSelection(); setSeverityFilter(e.target.value) }}>
+              <option value="all">{t('alerts.allSeverities')}</option>
+              {['critical', 'warning', 'info'].map(k => <option value={k} key={k}>{tx(k)}</option>)}
+            </select>
+          </div>}
+          table={alertView === 'table' && <>
+            <div className="ma-batch">
+              {canManageAlerts && resolvableIds.length > 0 && ( // MOAVI: 모두 해결 (TTA-26-03298 3차 결함 1)
+''',
+     '<Box className="ma-page" data-theme={theme.palette.mode}>'),
+    ('''              {canManageAlerts && moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
+                <Tooltip title={alertFeatureText(moaviLocale === 'en').restore}>
+                <Button size="small" variant="text" data-testid="hv-restore" onClick={() => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))}>
+                  <i className="ri-arrow-go-back-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? `Restore removed hypervisor alarms (${moaviVmwDeleted.length})` : `지운 하이퍼바이저 경보 되돌리기 (${moaviVmwDeleted.length})`}
+                </Button>
+                </Tooltip>
+              )}
+''',
+     '''              {canManageAlerts && moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
+                <Tooltip title={tx('hypervisor')}><Button size="small" data-testid="hv-restore" onClick={restoreAll}>{restoreLabel}</Button></Tooltip>
+              )}
+''',
+     '<Tooltip title={tx(\'hypervisor\')}><Button size="small" data-testid="hv-restore" onClick={restoreAll}>{restoreLabel}</Button></Tooltip>'),
+    ('''                      <Button size="small" variant="outlined" data-testid="hv-unack" onClick={() => { void moaviHv('unack', un); setSelectionModel({ type: 'include', ids: new Set() }) }}>
+                        <i className="ri-close-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? 'Unacknowledge' : '확인 취소'} ({un.length})
+                      </Button>
+''',
+     '''                      <Button size="small" variant="outlined" data-testid="hv-unack" onClick={() => { void moaviHv('unack', un); setSelectionModel({ type: 'include', ids: new Set() }) }}>
+                        <i className="ri-close-line" style={{ marginRight: 4 }} /> {tx('unack')} ({un.length})
+                      </Button>
+''',
+     '<i className="ri-close-line" style={{ marginRight: 4 }} /> {tx(\'unack\')} ({un.length})'),
+    ('''                  })()}
+                  <Button size="small" variant="outlined" color="warning" onClick={() => handleAcknowledgeSelected(selectedAlertIds)}>
+                    <i className="ri-check-line" style={{ marginRight: 4 }} /> {t('alerts.acknowledgeSelected')} ({selectedAlertIds.length})
+                  </Button>
+''',
+     '''                  })()}
+                  <Button size="small" variant="outlined" color="warning" disabled={!ackIds.length} onClick={() => handleAcknowledgeSelected(ackIds)}>
+                    <i className="ri-check-line" style={{ marginRight: 4 }} /> {t('alerts.acknowledgeSelected')} ({ackIds.length})
+                  </Button>
+''',
+     '<Button size="small" variant="outlined" color="warning" disabled={!ackIds.length} onClick={() => handleAcknowledgeSelected(ackIds)}>'),
+    ('''              )}
+              <MoaviAlertFeatureHelp showIncidents={incidentsEnabled} showRestore={canManageAlerts} />
+              <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={alertView} onChange={setAlertView} /></Box>
+            </Stack>
+            <Box sx={{ flex: 1, minHeight: 0 }}>
+              {alertView === 'cards' ? (
+                <MoaviAlertInbox
+                  alerts={filteredAlerts as any}
+                  loading={loading}
+                  connName={id => connNameById.get(id)}
+                  timeAgo={timeAgo}
+                  onAck={id => void handleAcknowledgeSingle(id)}
+                  onResolve={id => void handleResolveSingle(id)}
+                  onMute={(e, fp) => handleMuteClick(e as any, fp)}
+                  onUnmute={fp => void handleUnmute(fp)}
+                  onDelete={id => requestDeleteSelected([id])}
+                  canManage={canManageAlerts}
+                  extra={incidentsEnabled ? (a => alertIncidents[a.id] ? (
+                    <IncidentCell summary={alertIncidents[a.id]} onOpen={incidentId => setIncidentDialog({ incidentId })} />
+                  ) : (
+                    <IncidentButtons
+                      alert={a as any}
+                      summary={alertIncidents[a.id]}
+                      canManage={hasPermission('alerts.manage')}
+                      onOpen={(incidentId, seedAlertId) => setIncidentDialog({ incidentId, seedAlertId })}
+                      onAvailability={href => router.push(href)}
+                    />
+                  )) : undefined}
+                />
+              ) : !loading && filteredAlerts.length === 0 ? (
+                <EmptyState
+                  icon="ri-checkbox-circle-line"
+                  title={t('emptyState.noAlerts')}
+                  description={t('emptyState.noAlertsDesc')}
+                  size="large"
+                />
+              ) : (
+              <DataGrid
+''',
+     '''              )}
+            </div>
+            {!loading && !filteredAlerts.length ? <div className="ma-empty">{tx(unavailable ? 'partial' : 'none')}</div> :
+            <Box sx={{ height: 500 }}>
+              <DataGrid
+''',
+     '{!loading && !filteredAlerts.length ? <div className="ma-empty">{tx(unavailable ? \'partial\' : \'none\')}</div> :'),
+    ('                onStateChange={syncVisibleAlertIds}\n                checkboxSelection={canManageAlerts}\n',
+     '''                onStateChange={syncVisibleAlertIds}
+                disableRowSelectionExcludeModel
+                isRowSelectable={params => !isReplicaAlertId(params.id)}
+                checkboxSelection={canManageAlerts}
+''',
+     'disableRowSelectionExcludeModel'),
+    ('              />\n              )}\n            </Box>\n            <Menu\n',
+     '              />\n\n            </Box>}\n          </>}\n        />\n        <small className="ma-caption"><i className="ri-information-line" /> {tx(\'scope\')}</small>\n            <Menu\n',
+     '<small className="ma-caption"><i className="ri-information-line" /> {tx(\'scope\')}</small>'),
+    ('''              <Typography variant="caption" data-testid="mute-help" sx={{ px: 2, pb: 0.75, color: 'text.secondary', display: 'block', maxWidth: 280, lineHeight: 1.45 }}>
+                {alertFeatureText(moaviLocale === 'en').muteMenu}
+              </Typography>
+''',
+     '''              <Typography variant="caption" data-testid="mute-help" sx={{ px: 2, pb: 0.75, color: 'text.secondary', display: 'block', maxWidth: 280, lineHeight: 1.45 }}>
+                {tx('silence')}
+              </Typography>
+''',
+     "{tx('silence')}"),
+    ('''            </Menu>
+          </Box>
+        )}
+
+        {tab === 1 && (
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, p: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('alerts.rulesDescription')}</Typography>
+''',
+     '''            </Menu>
+          </>
+        )}
+
+        {tab !== 0 && <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column', minHeight: 560 }}>
+        {tab === 1 && (
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 520, p: 2 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('alerts.rulesDescription')}</Typography>
+''',
+     '{tab !== 0 && <Card variant="outlined" sx={{ display: \'flex\', flexDirection: \'column\', minHeight: 560 }}>'),
+    ('''                {canManageRules && ruleView === 'table' && <Button variant="contained" size="small" onClick={openNewRuleDialog} startIcon={<i className="ri-add-line" />}>{t('common.add')}</Button>}
+                <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={ruleView} onChange={setRuleView} /></Box>
+              </Box>
+            </Box>
+            {ruleView === 'cards' ? (
+              <MoaviAlertRuleCards
+''',
+     '''                {canManageRules && ruleView === 'table' && <Button variant="contained" size="small" onClick={openNewRuleDialog} startIcon={<i className="ri-add-line" />}>{t('common.add')}</Button>}
+                {switchView(true)}
+              </Box>
+            </Box>
+            {rulesError ? <Alert severity="warning">{t('common.error')}</Alert> : rulesLoading ? <CircularProgress /> : ruleView === 'cards' ? (
+              <MoaviAlertRuleCards
+''',
+     '{switchView(true)}'),
+    ('                columns={ruleColumns}\n                loading={loading}\n                density="compact"\n',
+     '                columns={ruleColumns}\n                loading={rulesLoading}\n                density="compact"\n',
+     'loading={rulesLoading}'),
+    ('        )}\n      </Card>\n      </MoaviEnterpriseModule>\n\n',
+     '        )}\n      </Card>}\n\n',
+     '        )}\n      </Card>}\n\n'),
+    ('            </Box>\n            <Autocomplete\n',
+     '''            </Box>
+            <details open={!!(editingRule?.task_types || editingRule?.pattern || editingRule?.exclude_pattern || editingRule?.connection_id || editingRule?.node_pattern)}>
+              <summary style={{ cursor: 'pointer' }}>{tx('filters')}</summary>
+              <Stack spacing={2} sx={{ mt: 2 }}>
+            <Autocomplete
+''',
+     '<details open={!!(editingRule?.task_types || editingRule?.pattern || editingRule?.exclude_pattern || editingRule?.connection_id || editingRule?.node_pattern)}>'),
+    ('''              placeholder={t('alerts.excludePatternPlaceholder')} helperText={moaviRegexBroken(ruleForm.exclude_pattern) ? t('alerts.regexInvalidLiteral') : t('alerts.excludePatternHelp')} />
+            <FormControl fullWidth>
+''',
+     '''              placeholder={t('alerts.excludePatternPlaceholder')} helperText={moaviRegexBroken(ruleForm.exclude_pattern) ? t('alerts.regexInvalidLiteral') : t('alerts.excludePatternHelp')} />
+            {!isVdcTenant && <>
+            <TextField select label={tx('connection')} value={ruleForm.connection_id || ''} onChange={e => setRuleForm({ ...ruleForm, connection_id: e.target.value })}>
+              <MenuItem value="">—</MenuItem>
+              {ruleConnections.map((c: { id: string; name: string }) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+            </TextField>
+            <TextField label={tx('nodePattern')} value={ruleForm.node_pattern || ''} onChange={e => setRuleForm({ ...ruleForm, node_pattern: e.target.value })} />
+            </>}
+              </Stack>
+            </details>
+            <FormControl fullWidth>
+''',
+     '{!isVdcTenant && <>'),
+    ('          </Button>\n          <Button variant="contained" color="error" onClick={confirmDialog.onConfirm}>\n            {t(\'common.confirm\')}\n',
+     '          </Button>\n          <Button variant="contained" color="error" disabled={confirming || !canManageAlerts} onClick={confirmAction}>\n            {t(\'common.confirm\')}\n',
+     '<Button variant="contained" color="error" disabled={confirming || !canManageAlerts} onClick={confirmAction}>'),
+])
+
+n7("src/app/(dashboard)/operations/alerts/page.test.tsx", [
+    ("\nimport AlertsPage from './page'\n",
+     "\nvi.mock('@/components/moavi/enterprise/alerts/alerts.css', () => ({}))\n\nimport AlertsPage from './page'\n",
+     "vi.mock('@/components/moavi/enterprise/alerts/alerts.css', () => ({}))"),
+    ("async function openRulesTab() {\n  await userEvent.click(screen.getByRole('tab', { name: 'Rules' }))\n}\n",
+     "async function openRulesTab() {\n  await userEvent.click(screen.getByRole('button', { name: 'Rules' }))\n}\n",
+     "await userEvent.click(screen.getByRole('button', { name: 'Rules' }))"),
+    ('''    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('radio', { name: 'Muted' }))
+    await userEvent.click(row('a3').getByRole('button', { name: 'Unmute this alert' }))
+''',
+     '''    renderWithProviders(<AlertsPage />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'silenced')
+    await userEvent.click(row('a3').getByRole('button', { name: 'Unmute this alert' }))
+''',
+     "await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'silenced')"),
+    ("    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()\n  })\n})\n",
+     '''    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
+  })
+})
+
+describe('filtered table actions', () => {
+  it('resolves only filtered eligible originals, with confirmation and partial failure reporting', async () => {
+    state.alerts.push(alert('rep-extra'), { ...alert('unrelated'), resource: 'other' })
+    state.bmcRows = [alert('bmc-extra')]
+    answer = (_, url) => url.includes('/a2/') ? refused('locked') : accepted
+    renderWithProviders(<AlertsPage />)
+    await userEvent.type(screen.getByRole('searchbox'), 'pve2')
+    await userEvent.click(screen.getByTestId('resolve-all'))
+    expect(fetchMock).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(lastToast()?.[1]).toBe('error'))
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      '/api/v1/orchestrator/alerts/a1/resolve', '/api/v1/orchestrator/alerts/a2/resolve',
+    ])
+  })
+
+  it('does not resolve another row if the confirmed set disappears', async () => {
+    const { rerender } = renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByTestId('resolve-all'))
+    state.alerts = [alert('a3')]
+    rerender(<AlertsPage />)
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(lastToast()?.[1]).toBe('warning')
+  })
+
+  it('keeps incident-protected alerts distinct from other refused deletes', async () => {
+    answer = () => ({ status: 409, body: { code: 'ALERT_IN_INCIDENT' } })
+    renderWithProviders(<AlertsPage />)
+    await userEvent.click(row('a1').getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(lastToast()?.[1]).toBe('warning'))
+    expect(lastToast()?.[0]).toMatch(/incident/i)
+  })
+})
+''',
+     "describe('filtered table actions', () => {"),
+])
+
+n7("src/app/(dashboard)/operations/alerts/moaviViews.test.tsx", [
+    ('  mutate: vi.fn(),\n  alerts: [] as Array<Record<string, unknown>>,\n',
+     '  mutate: vi.fn(),\n  incidents: false,\n  error: false,\n  alerts: [] as Array<Record<string, unknown>>,\n',
+     'incidents: false,'),
+    ('''vi.mock('@/components/guards/EnterpriseGuard', () => ({ default: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/contexts/LicenseContext', () => ({ Features: { ALERTS: 'alerts' }, useLicense: () => ({ isEnterprise: true, hasFeature: () => false }) }))
+vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showToast: state.showToast }) }))
+''',
+     '''vi.mock('@/components/guards/EnterpriseGuard', () => ({ default: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/contexts/LicenseContext', () => ({ Features: { ALERTS: 'alerts' }, useLicense: () => ({ isEnterprise: true, hasFeature: () => state.incidents }) }))
+vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ showToast: state.showToast }) }))
+''',
+     "vi.mock('@/contexts/LicenseContext', () => ({ Features: { ALERTS: 'alerts' }, useLicense: () => ({ isEnterprise: true, hasFeature: () => state.incidents }) }))"),
+    ('''vi.mock('@/hooks/useAlerts', () => ({
+  useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: undefined, isLoading: false, mutate: state.mutate }),
+  useAlertsSummary: () => ({ data: { total_active: 3, critical: 1, warning: 2, info: 0, acknowledged: 1, resolved_today: 0 }, mutate: state.mutate }),
+''',
+     '''vi.mock('@/hooks/useAlerts', () => ({
+  useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),
+  useAlertsSummary: () => ({ data: { total_active: 3, critical: 1, warning: 2, info: 0, acknowledged: 1, resolved_today: 0 }, mutate: state.mutate }),
+''',
+     'useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),'),
+    ("vi.mock('@mui/x-data-grid', () => ({ DataGrid: () => <div data-testid='grid' />, useGridApiRef: () => ({ current: null }), gridPaginatedVisibleSortedGridRowIdsSelector: () => [] }))\n\n",
+     '''vi.mock('@mui/x-data-grid', () => ({ DataGrid: () => <div data-testid='grid' />, useGridApiRef: () => ({ current: null }), gridPaginatedVisibleSortedGridRowIdsSelector: () => [] }))
+
+vi.mock('@/components/moavi/enterprise/alerts/alerts.css', () => ({}))
+
+''',
+     "vi.mock('@/components/moavi/enterprise/alerts/alerts.css', () => ({}))"),
+    ('  state.rules = [RULE]\n  state.canManage = true\n',
+     '  state.rules = [RULE]\n  state.incidents = false\n  state.error = false\n  state.canManage = true\n',
+     'state.incidents = false'),
+    ('''describe('MOAVI alert views', () => {
+  it('opens on the summary and the inbox grouped by resource, the worst group first', async () => {
+    renderWithProviders(<AlertsPage />)
+    expect(screen.getByTestId('alerts-summary-title')).toHaveTextContent('1 critical alert waiting')
+    expect(screen.queryByTestId('grid')).toBeNull()
+    // opens on the open alerts: the acknowledged one waits under "All"
+    expect(screen.getAllByTestId('alert-group')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    const groups = screen.getAllByTestId('alert-group')
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toHaveTextContent('pve2')
+    expect(groups[1]).toHaveTextContent('web-01')
+    expect(screen.getAllByTestId('alert-gauge').length).toBeGreaterThan(0)
+''',
+     '''describe('MOAVI alert views', () => {
+  it('opens on the summary and the inbox grouped by cause and severity, the worst group first', async () => {
+    renderWithProviders(<AlertsPage />)
+    expect(screen.getByTestId('alerts-summary-title')).toHaveTextContent(/Pending.*Critical 1.*Warning 1/)
+    expect(screen.queryByTestId('grid')).toBeNull()
+    // opens on the open alerts: the acknowledged one waits under "All"
+    expect(screen.getAllByTestId('alert-group')).toHaveLength(2)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'all')
+    const groups = screen.getAllByTestId('alert-group')
+    expect(groups).toHaveLength(3)
+    expect(groups[0]).toHaveTextContent('pve2')
+    expect(groups[2]).toHaveTextContent('web-01')
+    expect(screen.getAllByTestId('alert-gauge').length).toBeGreaterThan(0)
+''',
+     "it('opens on the summary and the inbox grouped by cause and severity, the worst group first', async () => {"),
+    ('''    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    const rows = screen.getAllByTestId('alert-row')
+    await userEvent.click(within(rows[0]).getByRole('button', { name: 'Acknowledge' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/orchestrator/alerts/a1/acknowledge', expect.objectContaining({ method: 'POST' })))
+    const acked = rows.find(r => r.textContent?.includes('Alert b1'))!
+    await userEvent.click(within(acked).getByRole('button', { name: 'Resolve' }))
+''',
+     '''    renderWithProviders(<AlertsPage />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'all')
+    const rows = screen.getAllByTestId('alert-group')
+    await userEvent.click(within(screen.getByTestId('alert-detail')).getByRole('button', { name: 'Acknowledge' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/orchestrator/alerts/a1/acknowledge', expect.objectContaining({ method: 'POST' })))
+    await userEvent.click(rows.find(r => r.textContent?.includes('web-01'))!)
+    const acked = screen.getByTestId('alert-detail')
+    await userEvent.click(within(acked).getByRole('button', { name: 'Resolve' }))
+''',
+     "const rows = screen.getAllByTestId('alert-group')"),
+    ('''    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    for (const r of screen.getAllByTestId('alert-row')) {
+      expect(within(r).queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+      expect(within(r).queryByRole('button', { name: 'Resolve' })).toBeNull()
+      expect(within(r).queryByRole('button', { name: 'Mute' })).toBeNull()
+      expect(within(r).queryByRole('button', { name: 'Delete' })).toBeNull()
+    }
+''',
+     '''    renderWithProviders(<AlertsPage />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'all')
+    for (const r of screen.getAllByTestId('alert-group')) {
+      await userEvent.click(r)
+      const panel = within(screen.getByTestId('alert-detail'))
+      expect(panel.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+      expect(panel.queryByRole('button', { name: 'Resolve' })).toBeNull()
+      expect(panel.queryByRole('button', { name: 'Mute' })).toBeNull()
+      expect(panel.queryByRole('button', { name: 'Delete' })).toBeNull()
+    }
+''',
+     "for (const r of screen.getAllByTestId('alert-group')) {"),
+    ('''    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('tab', { name: 'Rules' }))
+    const card = screen.getByTestId('alert-rule-card')
+    expect(card).toHaveTextContent('When vzdump task fails')
+    expect(card).toHaveTextContent('3 open alerts')
+    await userEvent.click(within(card).getByRole('switch', { name: 'Turn Backups failing on/off' }))
+''',
+     '''    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('button', { name: 'Rules' }))
+    const card = screen.getByTestId('alert-rule-card')
+    expect(card).toHaveTextContent('When vzdump task fails')
+    expect(card).toHaveTextContent('2 pending alerts')
+    await userEvent.click(within(card).getByRole('switch', { name: 'Turn Backups failing on/off' }))
+''',
+     "await userEvent.click(screen.getByRole('button', { name: 'Rules' }))"),
+    ('  })\n})\n',
+     '''  })
+
+  it('keeps pending counts when filtering and drills into one original fingerprint', async () => {
+    state.alerts.push(alert('a3', { resource: 'pve3', occurrences: 22927 }))
+    renderWithProviders(<AlertsPage />)
+    const node = screen.getByRole('button', { name: /^Nodes/ })
+    await userEvent.click(node)
+    expect(node).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getAllByTestId('alert-group')[1])
+    expect(screen.getAllByTestId('alert-group')[1]).toHaveTextContent('22,930')
+    const detail = within(screen.getByTestId('alert-detail'))
+    const picker = detail.getByRole('combobox')
+    await userEvent.selectOptions(picker, 'a3')
+    expect(picker).toHaveFocus()
+    expect(detail.getByText('22,927×')).toBeInTheDocument()
+    await userEvent.click(detail.getByRole('button', { name: 'Resolve' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    await userEvent.click(detail.getByRole('button', { name: 'Mute' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: '1 hour' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/alerts/silence', expect.objectContaining({ body: JSON.stringify({ fingerprint: 'fp-a3', duration: '1h' }) }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Storage/ }))
+    expect(screen.queryByTestId('alert-group')).toBeNull()
+    expect(screen.getByTestId('alerts-summary-title')).toHaveTextContent('Warning 2')
+  })
+
+  it('pins selection through refresh and requires reselection after disappearance', async () => {
+    const { rerender } = renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getAllByTestId('alert-group')[1])
+    state.alerts = [alert('earlier', { first_seen_at: '2024-01-01' }), ...state.alerts]
+    rerender(<AlertsPage />)
+    expect(screen.getByTestId('alert-detail')).toHaveTextContent('Alert a2')
+    state.alerts = [alert('earlier')]
+    rerender(<AlertsPage />)
+    expect(screen.queryByTestId('alert-detail')).toBeNull()
+    expect(screen.getByText('Select an alert again.')).toBeInTheDocument()
+  })
+
+  it('distinguishes failed reads from empty results', () => {
+    state.alerts = []
+    state.error = true
+    renderWithProviders(<AlertsPage />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Some alerts could not be loaded')
+    expect(screen.getByTestId('alerts-summary-title')).not.toHaveTextContent('Critical 0')
+  })
+
+  it('offers the incident log and creation only when incidents are available', async () => {
+    state.incidents = true
+    renderWithProviders(<AlertsPage />)
+    await userEvent.click(screen.getByRole('button', { name: 'Incident log' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Inbox' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link incident' }))
+    expect(screen.getByRole('button', { name: 'Create incident' })).toBeInTheDocument()
+    expect(screen.getByText('Link to an open incident')).toBeInTheDocument()
+  })
+})
+''',
+     "it('keeps pending counts when filtering and drills into one original fingerprint', async () => {"),
+])
+
+n7("src/messages/ko.json", [('\n  "alerts": {\n', '''
+  "alerts": {
+    "inboxA": {
+      "inbox": "받은 알림",
+      "incidents": "사건 기록",
+      "rules": "알림 규칙",
+      "server": "서버 시각",
+      "help": "기능 설명",
+      "range": "조회된 범위",
+      "partial": "일부 알림을 읽지 못했습니다. 조회된 알림만 표시합니다.",
+      "oldest": "가장 오래된 알림",
+      "trend": "24시간 추이",
+      "trendHint": "마지막 발생 시각별 확인 대기 건수",
+      "critical": "긴급",
+      "warning": "주의",
+      "info": "정보",
+      "active": "확인 대기",
+      "acknowledged": "확인함",
+      "silenced": "잠시 끔",
+      "resolved": "해결됨",
+      "all": "모든 상태",
+      "node": "노드",
+      "vm": "VM",
+      "storage": "스토리지",
+      "network": "네트워크",
+      "gpu": "GPU",
+      "other": "기타",
+      "total": "{n}건",
+      "devices": "{n}대",
+      "items": "{n}개",
+      "first": "먼저 볼 것",
+      "list": "알림 목록",
+      "groups": "{n}묶음",
+      "sort": "심각도순 · 같은 등급은 오래된 순",
+      "table": "표로 보기",
+      "cards": "묶어 보기",
+      "search": "알림 또는 자원 검색",
+      "times": "{n}회",
+      "recent": "최근 {ago}",
+      "age": "{span}째",
+      "days": "{n}일",
+      "hours": "{n}시간",
+      "minutes": "{n}분",
+      "detail": "알림 상세",
+      "pick": "목록에서 알림을 다시 선택하세요.",
+      "none": "조건에 맞는 알림이 없습니다.",
+      "go": "자원 보기",
+      "start": "처음 발생",
+      "sum": "누적 발생",
+      "check": "먼저 확인할 곳",
+      "one": "{name} 알림 한 건에 적용됩니다.",
+      "ack": "확인",
+      "unack": "확인 취소",
+      "ackFirst": "먼저 확인을 누른 뒤 확인함에서 해결하세요.",
+      "mute": "잠시 끄기",
+      "unmute": "다시 켜기",
+      "more": "더보기",
+      "restore": "지운 하이퍼바이저 경보 되돌리기",
+      "attach": "사건 연결",
+      "linked": "연결된 사건",
+      "newIncident": "새 사건 만들기",
+      "existing": "진행 중인 사건에 연결",
+      "filters": "세부 조건",
+      "nodePattern": "노드 패턴",
+      "scope": "상단은 조회된 확인 대기 기준입니다. 큰 숫자는 자원 수, 긴급·주의는 알림 수입니다.",
+      "bulk": "표에서 현재 조건에 맞게 조회된 확인 대기·확인함만 처리합니다. BMC와 복제는 제외합니다.",
+      "silence": "같은 지문의 알림만 잠시 끕니다. 잠시 끔에서 언제든 다시 켤 수 있습니다.",
+      "incidentHelp": "상세에서 같은 장애의 알림을 연결하고 사건 기록에서 진행 내역·사후 분석·보고서를 관리합니다.",
+      "hypervisor": "VMware · Nutanix · Hyper-V · Citrix XenServer 경보 확인과 제거는 MOAVI에만 적용됩니다. 표에서 확인 취소와 복원이 가능합니다.",
+      "traffic": "이상 트래픽은 확인하면 7일간 정상으로 표시합니다. 해결·삭제하면 같은 이상을 24시간 숨깁니다.",
+      "replica": "VM의 Proxmox 복제 기록을 확인하세요. 다음 복제가 성공하면 자동으로 해제됩니다.",
+      "bmc": "하드웨어 상태에서 센서와 장비 기록을 확인하세요. 정상으로 돌아오면 자동 해제됩니다.",
+      "cpu": "CPU 사용량 높음",
+      "memory": "메모리 사용량 높음",
+      "ha": "HA 자동 복구 실패",
+      "san": "SAN 경로 끊김",
+      "iscsi": "iSCSI 연결 실패",
+      "sflow": "sFlow 수집 지연",
+      "heat": "GPU 온도 높음",
+      "hintHA": "노드의 HA 상태와 작업 기록에서 재시작에 실패한 VM을 확인하세요.",
+      "hintNode": "노드 사용량 추이와 같은 시간에 실행된 작업을 확인하세요.",
+      "hintVM": "VM 성능 그래프와 최근 작업 기록을 확인하세요.",
+      "hintStorage": "스토리지 상태와 노드별 연결 경로를 확인하세요.",
+      "hintNetwork": "네트워크 보안에서 해당 시간대의 트래픽 기록을 확인하세요.",
+      "hintGPU": "GPU 사용량과 장비 온도, 냉각 상태를 확인하세요.",
+      "hintOther": "처음 발생한 시각 전후의 이벤트와 작업 기록을 확인하세요.",
+      "connection": "연결",
+      "toggle": "{name} 켜기/끄기",
+      "hits": "대기 알림 {n}건",
+      "screen": "화면에만",
+      "mail": "메일",
+      "off": "꺼 둠"
+    },
+''', '"inboxA": {')])
+n7("src/messages/en.json", [('\n  "alerts": {\n', '''
+  "alerts": {
+    "inboxA": {
+      "inbox": "Inbox",
+      "incidents": "Incident log",
+      "rules": "Rules",
+      "server": "Server time",
+      "help": "How it works",
+      "range": "Loaded alerts",
+      "partial": "Some alerts could not be loaded. Only available alerts are shown.",
+      "oldest": "Oldest",
+      "trend": "24h trend",
+      "trendHint": "Pending alerts by last occurrence",
+      "critical": "Critical",
+      "warning": "Warning",
+      "info": "Info",
+      "active": "Pending",
+      "acknowledged": "Acknowledged",
+      "silenced": "Muted",
+      "resolved": "Resolved",
+      "all": "All",
+      "node": "Nodes",
+      "vm": "VMs",
+      "storage": "Storage",
+      "network": "Network",
+      "gpu": "GPUs",
+      "other": "Other",
+      "total": "{n}",
+      "devices": "{n}",
+      "items": "{n}",
+      "first": "Review first",
+      "list": "Alerts",
+      "groups": "Groups · {n}",
+      "sort": "Severity, then oldest first",
+      "table": "Table",
+      "cards": "Group alerts",
+      "search": "Find alerts or resources",
+      "times": "{n}×",
+      "recent": "Last {ago}",
+      "age": "For {span}",
+      "days": "{n}d",
+      "hours": "{n}h",
+      "minutes": "{n}m",
+      "detail": "Alert details",
+      "pick": "Select an alert again.",
+      "none": "No matching alerts.",
+      "go": "View resource",
+      "start": "First seen",
+      "sum": "Occurrences",
+      "check": "Check first",
+      "one": "Applies to this alert on {name}.",
+      "ack": "Acknowledge",
+      "unack": "Unacknowledge",
+      "ackFirst": "Acknowledge first, then resolve under Acknowledged.",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "more": "More",
+      "restore": "Restore removed hypervisor alarms",
+      "attach": "Link incident",
+      "linked": "Linked incident",
+      "newIncident": "Create incident",
+      "existing": "Link to an open incident",
+      "filters": "Advanced conditions",
+      "nodePattern": "Node pattern",
+      "scope": "The top shows loaded pending alerts. Large numbers count resources, severity counts alerts.",
+      "bulk": "Only loaded pending or acknowledged alerts matching the table filters are included. BMC and replicas are excluded.",
+      "silence": "Only alerts with the same fingerprint are muted. Restore them under Muted at any time.",
+      "incidentHelp": "Link related alerts in details. Manage the journal, review and report in the incident log.",
+      "hypervisor": "Acknowledging or removing VMware, Nutanix, Hyper-V and Citrix XenServer alarms only affects MOAVI. Undo in the table.",
+      "traffic": "Acknowledging marks traffic as normal for 7 days. Resolving or deleting hides the anomaly for 24 hours.",
+      "replica": "Check the VM’s Proxmox replication log. The alert clears after the next successful sync.",
+      "bmc": "Check sensors and logs under Hardware status. The alert clears on recovery.",
+      "cpu": "High CPU usage",
+      "memory": "High memory usage",
+      "ha": "HA recovery failed",
+      "san": "SAN path down",
+      "iscsi": "iSCSI connection failed",
+      "sflow": "sFlow collection delayed",
+      "heat": "High GPU temperature",
+      "hintHA": "Check HA status and the node task log for failed VM restarts.",
+      "hintNode": "Review node usage and tasks running at that time.",
+      "hintVM": "Check VM performance graphs and recent tasks.",
+      "hintStorage": "Check storage status and paths on each node.",
+      "hintNetwork": "Review traffic at that time in Network security.",
+      "hintGPU": "Check GPU usage, temperature and cooling.",
+      "hintOther": "Review events and tasks around the first occurrence.",
+      "connection": "Connection",
+      "toggle": "Turn {name} on/off",
+      "hits": "{n, plural, one {# pending alert} other {# pending alerts}}",
+      "screen": "Screen only",
+      "mail": "Email",
+      "off": "Off"
+    },
+''', '"inboxA": {')])
+n7("src/messages/de.json", [('\n  "alerts": {\n', '''
+  "alerts": {
+    "inboxA": {
+      "inbox": "Posteingang",
+      "incidents": "Vorfälle",
+      "rules": "Alarmregeln",
+      "server": "Serverzeit",
+      "help": "Hilfe",
+      "range": "Geladene Alarme",
+      "partial": "Einige Alarme konnten nicht geladen werden. Nur verfügbare Alarme werden angezeigt.",
+      "oldest": "Ältester Alarm",
+      "trend": "24-Stunden-Trend",
+      "trendHint": "Offene Alarme nach letztem Auftreten",
+      "critical": "Kritisch",
+      "warning": "Warnung",
+      "info": "Info",
+      "active": "Offen",
+      "acknowledged": "Bestätigt",
+      "silenced": "Stumm",
+      "resolved": "Gelöst",
+      "all": "Alle",
+      "node": "Knoten",
+      "vm": "VMs",
+      "storage": "Speicher",
+      "network": "Netzwerk",
+      "gpu": "GPUs",
+      "other": "Sonstige",
+      "total": "{n}",
+      "devices": "{n}",
+      "items": "{n}",
+      "first": "Zuerst prüfen",
+      "list": "Alarmliste",
+      "groups": "Gruppen · {n}",
+      "sort": "Schweregrad, dann älteste zuerst",
+      "table": "Tabelle",
+      "cards": "Gruppieren",
+      "search": "Alarme oder Ressourcen suchen",
+      "times": "{n}×",
+      "recent": "Zuletzt {ago}",
+      "age": "Seit {span}",
+      "days": "{n} T.",
+      "hours": "{n} Std.",
+      "minutes": "{n} Min.",
+      "detail": "Alarmdetails",
+      "pick": "Wählen Sie den Alarm erneut aus.",
+      "none": "Keine passenden Alarme.",
+      "go": "Ressource öffnen",
+      "start": "Erstmals",
+      "sum": "Vorkommen",
+      "check": "Zuerst prüfen",
+      "one": "Gilt für diesen Alarm auf {name}.",
+      "ack": "Bestätigen",
+      "unack": "Bestätigung aufheben",
+      "ackFirst": "Zuerst bestätigen, dann unter „Bestätigt“ lösen.",
+      "mute": "Stummschalten",
+      "unmute": "Aktivieren",
+      "more": "Mehr",
+      "restore": "Entfernte Hypervisor-Alarme wiederherstellen",
+      "attach": "Vorfall verknüpfen",
+      "linked": "Verknüpfter Vorfall",
+      "newIncident": "Vorfall erstellen",
+      "existing": "Mit offenem Vorfall verknüpfen",
+      "filters": "Weitere Bedingungen",
+      "nodePattern": "Knotenmuster",
+      "scope": "Oben stehen geladene offene Alarme. Große Zahlen zählen Ressourcen, die Stufen zählen Alarme.",
+      "bulk": "Nur geladene offene und bestätigte Alarme im Tabellenfilter, ohne BMC und Replikation.",
+      "silence": "Nur Alarme mit gleichem Fingerabdruck werden stummgeschaltet. Unter „Stumm“ jederzeit aktivierbar.",
+      "incidentHelp": "Alarme in den Details verknüpfen. Protokoll, Analyse und Bericht unter Vorfälle verwalten.",
+      "hypervisor": "Bestätigung und Entfernung von Alarmen für VMware, Nutanix, Hyper-V und Citrix XenServer gelten nur in MOAVI. In der Tabelle rückgängig machen.",
+      "traffic": "Bestätigen markiert den Verkehr 7 Tage als normal. Lösen oder Löschen blendet die Anomalie 24 Stunden aus.",
+      "replica": "Proxmox-Replikationsprotokoll der VM prüfen. Nach erfolgreicher Synchronisierung erlischt der Alarm.",
+      "bmc": "Sensoren und Protokolle im Hardwarestatus prüfen. Bei Erholung erlischt der Alarm.",
+      "cpu": "Hohe CPU-Last",
+      "memory": "Hohe Speicherauslastung",
+      "ha": "HA-Wiederherstellung fehlgeschlagen",
+      "san": "SAN-Pfad ausgefallen",
+      "iscsi": "iSCSI-Verbindung fehlgeschlagen",
+      "sflow": "sFlow-Erfassung verzögert",
+      "heat": "Hohe GPU-Temperatur",
+      "hintHA": "HA-Status und Knotenaufgaben auf fehlgeschlagene VM-Neustarts prüfen.",
+      "hintNode": "Knotenauslastung und gleichzeitige Aufgaben prüfen.",
+      "hintVM": "VM-Leistungsdiagramme und letzte Aufgaben prüfen.",
+      "hintStorage": "Speicherstatus und Pfade je Knoten prüfen.",
+      "hintNetwork": "Datenverkehr zu diesem Zeitpunkt unter Netzwerksicherheit prüfen.",
+      "hintGPU": "GPU-Last, Temperatur und Kühlung prüfen.",
+      "hintOther": "Ereignisse und Aufgaben beim ersten Auftreten prüfen.",
+      "connection": "Verbindung",
+      "toggle": "{name} umschalten",
+      "hits": "Offene Alarme · {n}",
+      "screen": "Nur Anzeige",
+      "mail": "E-Mail",
+      "off": "Aus"
+    },
+''', '"inboxA": {')])
+n7("src/messages/es.json", [('\n  "alerts": {\n', '''
+  "alerts": {
+    "inboxA": {
+      "inbox": "Bandeja de entrada",
+      "incidents": "Registro de incidentes",
+      "rules": "Reglas de alerta",
+      "server": "Hora del servidor",
+      "help": "Ayuda",
+      "range": "Alertas cargadas",
+      "partial": "No se pudieron cargar algunas alertas. Solo se muestran las disponibles.",
+      "oldest": "Más antigua",
+      "trend": "Últimas 24 h",
+      "trendHint": "Alertas pendientes por última aparición",
+      "critical": "Crítica",
+      "warning": "Aviso",
+      "info": "Info",
+      "active": "Pendientes",
+      "acknowledged": "Confirmadas",
+      "silenced": "Silenciadas",
+      "resolved": "Resueltas",
+      "all": "Todos los estados",
+      "node": "Nodos",
+      "vm": "VM",
+      "storage": "Almacenamiento",
+      "network": "Red",
+      "gpu": "GPU",
+      "other": "Otras",
+      "total": "{n}",
+      "devices": "{n}",
+      "items": "{n}",
+      "first": "Revisar primero",
+      "list": "Alertas",
+      "groups": "Grupos · {n}",
+      "sort": "Gravedad y antigüedad",
+      "table": "Tabla",
+      "cards": "Agrupar",
+      "search": "Buscar alertas o recursos",
+      "times": "{n}×",
+      "recent": "Última vez {ago}",
+      "age": "Desde hace {span}",
+      "days": "{n} d",
+      "hours": "{n} h",
+      "minutes": "{n} min",
+      "detail": "Detalle de la alerta",
+      "pick": "Vuelva a seleccionar una alerta.",
+      "none": "No hay alertas coincidentes.",
+      "go": "Ver recurso",
+      "start": "Primera aparición",
+      "sum": "Apariciones",
+      "check": "Qué revisar",
+      "one": "Se aplica a esta alerta de {name}.",
+      "ack": "Confirmar",
+      "unack": "Deshacer confirmación",
+      "ackFirst": "Confirme primero y resuelva en Confirmadas.",
+      "mute": "Silenciar",
+      "unmute": "Reactivar",
+      "more": "Más",
+      "restore": "Restaurar alarmas del hipervisor",
+      "attach": "Vincular incidente",
+      "linked": "Incidente vinculado",
+      "newIncident": "Crear incidente",
+      "existing": "Vincular a un incidente abierto",
+      "filters": "Condiciones avanzadas",
+      "nodePattern": "Patrón de nodo",
+      "scope": "Arriba se muestran las alertas pendientes cargadas. Los números grandes cuentan recursos y los niveles cuentan alertas.",
+      "bulk": "Solo alertas pendientes o confirmadas cargadas según los filtros de la tabla. Se excluyen BMC y réplicas.",
+      "silence": "Solo se silencian alertas con la misma huella. Reactívelas en Silenciadas.",
+      "incidentHelp": "Vincule alertas desde el detalle. Gestione historial, análisis e informe en el registro de incidentes.",
+      "hypervisor": "Confirmar o quitar alarmas de VMware, Nutanix, Hyper-V y Citrix XenServer solo afecta a MOAVI. Deshaga en la tabla.",
+      "traffic": "Confirmar marca el tráfico como normal 7 días. Resolver o eliminar oculta la anomalía 24 horas.",
+      "replica": "Revise el registro de replicación Proxmox de la VM. La siguiente sincronización correcta elimina la alerta.",
+      "bmc": "Revise sensores y registros en Estado del hardware. La alerta desaparece al recuperarse.",
+      "cpu": "Uso alto de CPU",
+      "memory": "Uso alto de memoria",
+      "ha": "Error de recuperación de HA",
+      "san": "Ruta SAN caída",
+      "iscsi": "Error de conexión iSCSI",
+      "sflow": "Retraso en sFlow",
+      "heat": "Temperatura alta de GPU",
+      "hintHA": "Revise el estado HA y los reinicios fallidos de VM en el registro del nodo.",
+      "hintNode": "Revise el uso del nodo y las tareas simultáneas.",
+      "hintVM": "Revise el rendimiento de la VM y las tareas recientes.",
+      "hintStorage": "Revise el almacenamiento y las rutas de cada nodo.",
+      "hintNetwork": "Revise el tráfico de ese período en Seguridad de red.",
+      "hintGPU": "Revise el uso de GPU, la temperatura y la refrigeración.",
+      "hintOther": "Revise eventos y tareas de la primera aparición.",
+      "connection": "Conexión",
+      "toggle": "Activar o desactivar {name}",
+      "hits": "Pendientes · {n}",
+      "screen": "Solo pantalla",
+      "mail": "Correo",
+      "off": "Desactivada"
+    },
+''', '"inboxA": {')])
+n7("src/messages/fr.json", [('\n  "alerts": {\n', '''
+  "alerts": {
+    "inboxA": {
+      "inbox": "Alertes reçues",
+      "incidents": "Journal des incidents",
+      "rules": "Règles d’alerte",
+      "server": "Heure du serveur",
+      "help": "Aide",
+      "range": "Alertes chargées",
+      "partial": "Certaines alertes n’ont pas été chargées. Seules les alertes disponibles sont affichées.",
+      "oldest": "Plus ancienne",
+      "trend": "Dernières 24 h",
+      "trendHint": "Alertes en attente par dernière occurrence",
+      "critical": "Critique",
+      "warning": "Alerte",
+      "info": "Info",
+      "active": "En attente",
+      "acknowledged": "Acquittées",
+      "silenced": "En sourdine",
+      "resolved": "Résolues",
+      "all": "Tous les états",
+      "node": "Nœuds",
+      "vm": "VM",
+      "storage": "Stockage",
+      "network": "Réseau",
+      "gpu": "GPU",
+      "other": "Autres",
+      "total": "{n}",
+      "devices": "{n}",
+      "items": "{n}",
+      "first": "À vérifier en priorité",
+      "list": "Alertes",
+      "groups": "Groupes · {n}",
+      "sort": "Gravité puis ancienneté",
+      "table": "Tableau",
+      "cards": "Regrouper",
+      "search": "Rechercher une alerte ou ressource",
+      "times": "{n}×",
+      "recent": "Dernière fois {ago}",
+      "age": "Depuis {span}",
+      "days": "{n} j",
+      "hours": "{n} h",
+      "minutes": "{n} min",
+      "detail": "Détail de l’alerte",
+      "pick": "Sélectionnez à nouveau une alerte.",
+      "none": "Aucune alerte correspondante.",
+      "go": "Voir la ressource",
+      "start": "Première occurrence",
+      "sum": "Occurrences",
+      "check": "À vérifier",
+      "one": "S’applique à cette alerte de {name}.",
+      "ack": "Acquitter",
+      "unack": "Annuler l’acquittement",
+      "ackFirst": "Acquittez d’abord, puis résolvez dans Acquittées.",
+      "mute": "Suspendre",
+      "unmute": "Réactiver",
+      "more": "Plus",
+      "restore": "Restaurer les alarmes de l’hyperviseur",
+      "attach": "Lier un incident",
+      "linked": "Incident lié",
+      "newIncident": "Créer un incident",
+      "existing": "Lier à un incident ouvert",
+      "filters": "Conditions avancées",
+      "nodePattern": "Motif de nœud",
+      "scope": "En haut figurent les alertes en attente chargées. Les grands chiffres comptent les ressources et les niveaux les alertes.",
+      "bulk": "Seules les alertes chargées en attente ou acquittées du tableau filtré sont traitées, hors BMC et réplication.",
+      "silence": "Seules les alertes de même empreinte sont suspendues. Réactivez-les dans En sourdine.",
+      "incidentHelp": "Liez les alertes dans le détail. Gérez le suivi, l’analyse et le rapport dans le journal des incidents.",
+      "hypervisor": "L’acquittement et le retrait des alarmes VMware, Nutanix, Hyper-V et Citrix XenServer ne concernent que MOAVI. Annulation dans le tableau.",
+      "traffic": "Acquitter marque le trafic comme normal pendant 7 jours. Résoudre ou supprimer masque l’anomalie 24 heures.",
+      "replica": "Vérifiez le journal de réplication Proxmox de la VM. La prochaine synchronisation réussie efface l’alerte.",
+      "bmc": "Vérifiez les capteurs et journaux du matériel. L’alerte disparaît au retour à la normale.",
+      "cpu": "Utilisation CPU élevée",
+      "memory": "Utilisation mémoire élevée",
+      "ha": "Échec de récupération HA",
+      "san": "Chemin SAN indisponible",
+      "iscsi": "Échec de connexion iSCSI",
+      "sflow": "Retard de collecte sFlow",
+      "heat": "Température GPU élevée",
+      "hintHA": "Vérifiez l’état HA et les redémarrages de VM en échec dans les tâches du nœud.",
+      "hintNode": "Vérifiez l’utilisation du nœud et les tâches simultanées.",
+      "hintVM": "Vérifiez les graphiques de performances de la VM et les tâches récentes.",
+      "hintStorage": "Vérifiez le stockage et les chemins de chaque nœud.",
+      "hintNetwork": "Consultez le trafic de cette période dans Sécurité réseau.",
+      "hintGPU": "Vérifiez la charge GPU, la température et le refroidissement.",
+      "hintOther": "Examinez les événements et tâches lors de la première occurrence.",
+      "connection": "Connexion",
+      "toggle": "Activer ou désactiver {name}",
+      "hits": "En attente · {n}",
+      "screen": "Écran uniquement",
+      "mail": "E-mail",
+      "off": "Désactivée"
+    },
+''', '"inboxA": {')])
+n7("src/messages/zh-CN.json", [('\n  "alerts": {\n', '''
+  "alerts": {
+    "inboxA": {
+      "inbox": "收到的告警",
+      "incidents": "事件记录",
+      "rules": "告警规则",
+      "server": "服务器时间",
+      "help": "功能说明",
+      "range": "已加载范围",
+      "partial": "部分告警加载失败。仅显示已加载的告警。",
+      "oldest": "最早告警",
+      "trend": "24 小时趋势",
+      "trendHint": "按最后发生时间统计的待确认告警数",
+      "critical": "紧急",
+      "warning": "警告",
+      "info": "信息",
+      "active": "待确认",
+      "acknowledged": "已确认",
+      "silenced": "已静默",
+      "resolved": "已解决",
+      "all": "所有状态",
+      "node": "节点",
+      "vm": "虚拟机",
+      "storage": "存储",
+      "network": "网络",
+      "gpu": "GPU",
+      "other": "其他",
+      "total": "{n} 条",
+      "devices": "{n} 台",
+      "items": "{n} 个",
+      "first": "优先查看",
+      "list": "告警列表",
+      "groups": "{n} 组",
+      "sort": "按严重程度及发生时间排序",
+      "table": "表格视图",
+      "cards": "分组视图",
+      "search": "搜索告警或资源",
+      "times": "{n} 次",
+      "recent": "最近 {ago}",
+      "age": "已持续 {span}",
+      "days": "{n} 天",
+      "hours": "{n} 小时",
+      "minutes": "{n} 分钟",
+      "detail": "告警详情",
+      "pick": "请重新选择告警。",
+      "none": "没有匹配的告警。",
+      "go": "查看资源",
+      "start": "首次发生",
+      "sum": "累计发生",
+      "check": "优先检查",
+      "one": "仅处理 {name} 的这一条告警。",
+      "ack": "确认",
+      "unack": "取消确认",
+      "ackFirst": "请先确认，再到“已确认”中解决。",
+      "mute": "静默",
+      "unmute": "取消静默",
+      "more": "更多",
+      "restore": "恢复已移除的虚拟化平台告警",
+      "attach": "关联事件",
+      "linked": "关联的事件",
+      "newIncident": "新建事件",
+      "existing": "关联到进行中的事件",
+      "filters": "详细条件",
+      "nodePattern": "节点模式",
+      "scope": "顶部统计已加载的待确认告警。大号数字为资源数，紧急和警告为告警数。",
+      "bulk": "仅处理表格中已加载且符合筛选条件的待确认和已确认告警。排除 BMC 和复制告警。",
+      "silence": "仅静默指纹相同的告警。可随时在“已静默”中恢复。",
+      "incidentHelp": "在详情中关联同一故障的告警，在事件记录中管理日志、复盘和报告。",
+      "hypervisor": "对 VMware、Nutanix、Hyper-V 和 Citrix XenServer 告警的确认和移除仅在 MOAVI 中生效。可在表格中撤销。",
+      "traffic": "确认后 7 天内将流量标为正常。解决或删除后隐藏相同异常 24 小时。",
+      "replica": "检查虚拟机的 Proxmox 复制记录。下次同步成功后自动清除告警。",
+      "bmc": "在硬件状态中检查传感器和日志。恢复正常后告警自动解除。",
+      "cpu": "CPU 使用率过高",
+      "memory": "内存使用率过高",
+      "ha": "高可用自动恢复失败",
+      "san": "SAN 路径中断",
+      "iscsi": "iSCSI 连接失败",
+      "sflow": "sFlow 采集延迟",
+      "heat": "GPU 温度过高",
+      "hintHA": "检查节点 HA 状态和任务记录中重启失败的虚拟机。",
+      "hintNode": "检查节点使用趋势和同时运行的任务。",
+      "hintVM": "检查虚拟机性能图和近期任务。",
+      "hintStorage": "检查存储状态和各节点连接路径。",
+      "hintNetwork": "在网络安全中查看该时段的流量记录。",
+      "hintGPU": "检查 GPU 使用率、温度和散热状态。",
+      "hintOther": "检查首次发生前后的事件和任务记录。",
+      "connection": "连接",
+      "toggle": "启用或停用 {name}",
+      "hits": "待确认 {n} 条",
+      "screen": "仅屏幕",
+      "mail": "邮件",
+      "off": "已关闭"
+    },
+''', '"inboxA": {')])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
