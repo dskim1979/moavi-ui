@@ -182,6 +182,13 @@ export function useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onO
 
   const saveFlow = (flow: MicrosegFlow | null, values: FlowSaveValues) => write(() => api.saveFlow({ id: flow?.id, version, ...values }))
 
+  // Each draft operation consumes the version returned by the previous write.
+  // Always refresh, including when only the first rows succeeded.
+  const deleteFlows = (flows: MicrosegFlow[]) => write(async () => {
+    let next = version
+    for (const f of flows) next = (await api.deleteFlow(f.id, next)).version
+  })
+
   const deleteFlow = (flow: MicrosegFlow) => write(() => api.deleteFlow(flow.id, version))
 
   /** One exception of a zone written alone (the zone panel): created without id, updated with one, through its cluster. */
@@ -242,6 +249,7 @@ export function useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onO
     deleteZone,
     saveFlow,
     deleteFlow,
+    deleteFlows,
     saveException,
     deleteException,
     setZoneState,

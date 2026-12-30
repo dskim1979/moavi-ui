@@ -57,3 +57,26 @@ export function flowOverlap(flows: readonly MicrosegFlow[], v: FlowSides, editin
 export function unblockedBy(observed: readonly ObservedService[], proto: string, dport: string): ObservedService[] {
   return observed.filter(o => o.proto === proto && (o.dport === '' || portCovered(o.dport, dport)))
 }
+
+// Compare services only for identical endpoints. A partial port intersection counts too.
+export function ruleChecks(flows: MicrosegFlow[]) {
+  const checks = new Map<string, Set<string>>()
+  const groups = new Map<string, MicrosegFlow[]>()
+  const ranges = (value: string) => ports(value || '1:65535').map(p => {
+    const [lo, hi = lo] = p.split(/[:-]/).map(Number)
+    return [lo, hi]
+  })
+  for (const f of flows) {
+    const key = JSON.stringify([f.src_zone_id, f.src_cidr, f.dst_zone_id, f.dst_cidr])
+    const prior = groups.get(key) ?? []
+    for (const g of prior) {
+      if (f.proto !== g.proto && f.proto !== 'any' && g.proto !== 'any') continue
+      const same = f.proto === g.proto && ports(f.dport).sort().join() === ports(g.dport).sort().join()
+      if (!same && !ranges(f.dport).some(([a,b]) => ranges(g.dport).some(([c,d]) => a <= d && c <= b))) continue
+      for (const id of [f.id,g.id]) checks.set(id,(checks.get(id) ?? new Set<string>()).add(same ? 'duplicate' : 'overlap'))
+    }
+    prior.push(f)
+    groups.set(key,prior)
+  }
+  return checks
+}

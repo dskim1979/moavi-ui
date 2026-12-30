@@ -35,7 +35,7 @@ type Props = {
   flow: MicrosegFlow | null
   zones: MicrosegZone[]
   /** What a new flow starts from (ignored when editing): the Network flows page prefills the zones and the service. */
-  initial?: Partial<Pick<FlowSaveValues, 'src_zone_id' | 'dst_zone_id' | 'proto' | 'dport'>>
+  initial?: Partial<Omit<FlowSaveValues, 'origin'>>
   /** The clusters of the policy whose zone members a single-host CIDR is matched against (GET /ipfilter, no Proxmox call). */
   clusterIds?: readonly string[]
   onSave: (values: FlowSaveValues) => Promise<void>
@@ -154,14 +154,14 @@ export default function FlowDialog({ flow, zones, initial, clusterIds, onSave, o
   const td = useTranslations('microsegPilot.policy.flowDialog')
   const tr = useNetText()
   const editing = flow !== null
-  const [srcKind, setSrcKind] = useState<Kind>(flow?.src_cidr ? 'cidr' : 'zone')
-  const [dstKind, setDstKind] = useState<Kind>(flow?.dst_cidr ? 'cidr' : 'zone')
   const seed = flow ?? initial
-  const [src, setSrc] = useState({ zone: seed?.src_zone_id ?? '', cidr: flow?.src_cidr ?? '' })
-  const [dst, setDst] = useState({ zone: seed?.dst_zone_id ?? '', cidr: flow?.dst_cidr ?? '' })
+  const [srcKind, setSrcKind] = useState<Kind>(seed?.src_cidr ? 'cidr' : 'zone')
+  const [dstKind, setDstKind] = useState<Kind>(seed?.dst_cidr ? 'cidr' : 'zone')
+  const [src, setSrc] = useState({ zone: seed?.src_zone_id ?? '', cidr: seed?.src_cidr ?? '' })
+  const [dst, setDst] = useState({ zone: seed?.dst_zone_id ?? '', cidr: seed?.dst_cidr ?? '' })
   const [proto, setProto] = useState(seed?.proto ?? 'tcp')
   const [dport, setDport] = useState(seed?.dport ?? '')
-  const [comment, setComment] = useState(flow?.comment ?? '')
+  const [comment, setComment] = useState(seed?.comment ?? '')
   const { busy, error, run } = useDialogAction()
   const members = useZoneMembers(clusterIds)
 
