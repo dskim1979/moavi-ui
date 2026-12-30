@@ -7,6 +7,7 @@ import { getSessionPrisma } from "@/lib/tenant"
 import { prisma as globalPrisma } from "@/lib/db/prisma"
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { aggregateStorage } from "@/lib/proxmox/storage"
+import { collectStorageInfo, type StorageOverviewInfo } from "@/lib/moavi/storage/observations"
 import { canReadFleetStorage } from "@/lib/storage/fleetScope"
 import { buildTenantFacets, selectableTenants } from "@/lib/storage/tenantFacets"
 import { withPublicApiGuard, type GuardedRouteContext } from "@/lib/api-tokens/routeGuard"
@@ -116,6 +117,7 @@ async function handler(req: Request, ctx: GuardedRouteContext) {
     }
 
     const allStorages: any[] = []
+    const overview = new Map<string, StorageOverviewInfo>()
     const unavailable: UnavailableConnection[] = []
 
     const markUnavailable = (conn: PveConnectionRow) => {
@@ -167,6 +169,7 @@ async function handler(req: Request, ctx: GuardedRouteContext) {
           }
 
           // Mapper les storages
+          collectStorageInfo(overview, conn.id, resources, configMap)
           for (const r of storageResources) {
             const config = configMap.get(r.storage) || {}
 
@@ -229,7 +232,7 @@ async function handler(req: Request, ctx: GuardedRouteContext) {
     }
 
     return NextResponse.json({
-      data: result,
+      data: result.map(s => ({ ...s, overview: overview.get(s.id) })),
       stats,
       connections: connections.map(c => ({ id: c.id, name: c.name, tenantId: c.tenantId })),
       unavailable,

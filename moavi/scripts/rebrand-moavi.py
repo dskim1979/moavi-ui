@@ -2993,6 +2993,16 @@ patch(FE / "src/app/globals.css", [
 ])
 sub_file(FE / "src/components/settings/NotificationsTab.jsx", r"opacity: settings\.email\?\.enabled \? 1 : 0\.5,", "opacity: settings.email?.enabled ? 1 : 0.75,")
 
+# 스토리지 현황에서만 쓸 설정과 관측값. 공용 집계, 순서, 통계는 유지한다.
+patch(FE / "src/app/api/v1/storage/route.ts", [(re.escape(old), new, new) for old, new in [
+    ('import { aggregateStorage } from "@/lib/proxmox/storage"',
+     'import { aggregateStorage } from "@/lib/proxmox/storage"\nimport { collectStorageInfo, type StorageOverviewInfo } from "@/lib/moavi/storage/observations"'),
+    ('const allStorages: any[] = []', 'const allStorages: any[] = []\n    const overview = new Map<string, StorageOverviewInfo>()'),
+    ('          for (const r of storageResources) {',
+     '          collectStorageInfo(overview, conn.id, resources, configMap)\n          for (const r of storageResources) {'),
+    ('data: result,', 'data: result.map(s => ({ ...s, overview: overview.get(s.id) })),'),
+]])
+
 # 스토리지 화면에 공유 스토리지 탭 (SAN 상태 · 공유 스토리지 추가 · 멀티패스 설정) — 메뉴 항목은 늘리지 않음
 #   overlay components/moavi/MoaviStorageTabs.tsx · MoaviSharedStorage.tsx, API api/v1/moavi/storage/{shared,san}
 patch(FE / "src/app/(dashboard)/storage/overview/page.jsx", [
