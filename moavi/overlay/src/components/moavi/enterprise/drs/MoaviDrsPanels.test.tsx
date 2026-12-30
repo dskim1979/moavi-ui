@@ -1,3 +1,6 @@
+import { NextIntlClientProvider } from 'next-intl'
+import { SWRConfig } from 'swr'
+import { MoaviDrsTrend } from './MoaviDrsPanels'
 // MOAVI DRS 지금 상태 — 결론 문장 · 서버 막대(지금/옮긴 뒤) · 골라서 옮기기 · 자동 전환 확인 · VM 배치 지도
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/drs/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -187,5 +190,42 @@ describe('DRS summary dialogs', () => {
     rerender(<MoaviDrsOverview {...base} rows={[rec, rec2]} onApply={onApply} />)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move 1 VM' }))
     expect(onApply).toHaveBeenCalledWith(['r1'])
+  })
+})
+
+describe('MoaviDrsTrend', () => {
+  const now = Date.parse('2026-12-30T06:00:00Z')
+  const collected_at = '2026-12-30T05:30:00Z'
+  const started_at = '2026-12-30T02:00:00Z'
+  const onHistory = vi.fn()
+  const show = (rows: unknown[], summary = true) => renderWithProviders(
+    <NextIntlClientProvider timeZone="Asia/Seoul" locale="en" messages={en}>
+      <SWRConfig value={{ fallbackData: rows }}>
+        <MoaviDrsTrend cluster={{ ...cluster, summary: summary ? cluster.summary : null, collected_at }}
+          now={now} connectionId="a" onHistory={onHistory}
+          migrations={['failed', 'completed', 'running'].map(status => ({ connection_id: 'a', status, started_at }))} />
+      </SWRConfig>
+    </NextIntlClientProvider>,
+  )
+
+  it('separates metrics from the last sample, uses server time and opens history from an event', () => {
+    show([{ ...cluster, collected_at: started_at }, { ...cluster, collected_at: '2026-12-30T05:00:00Z' }])
+    const trend = screen.getByTestId('drs-trend')
+    expect(trend).toHaveTextContent('55 / 100 points')
+    expect(trend).toHaveTextContent(/Metrics .*14:30:00/)
+    expect(trend).toHaveTextContent(/Last sample .*14:00:00/)
+    expect(trend).toHaveTextContent('Completed 1Failed 1')
+    const slider = screen.getByRole('slider')
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(slider.getAttribute('aria-valuetext')).toContain('11:00:00')
+    fireEvent.keyDown(screen.getByRole('button', { name: /11:00:00.*Failed/ }), { key: 'Enter' })
+    expect(onHistory).toHaveBeenCalledOnce()
+  })
+
+  it('does not turn missing metrics into a perfect score', () => {
+    show([{ collected_at }, { ...cluster, collected_at: started_at }], false)
+    expect(screen.getByText(en.drsTrend.empty)).toBeInTheDocument()
+    expect(screen.getByText(en.drsDetail.missing)).toBeInTheDocument()
+    expect(screen.queryByRole('slider')).toBeNull()
   })
 })

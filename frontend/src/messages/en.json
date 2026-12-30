@@ -10670,6 +10670,22 @@
     "limits": "View constraints",
     "domains": "Balancing domains {count} · restricted VMs {restricted}"
   },
+  "drsTrend": {
+    "period": "Last 24 hours",
+    "limited": "24 h within last 200",
+    "baseline": "Reference 80",
+    "done": "Completed {n}",
+    "failed": "Failed {n}",
+    "current": "Current balance score",
+    "points": "{n} points",
+    "now": "Now",
+    "yesterday": "Yesterday",
+    "latest": "Metrics {time}",
+    "history": "Last sample {time}",
+    "error": "Could not load score history.",
+    "empty": "At least two samples are needed.",
+    "thresholds": "85 or higher is balanced, 60–84 needs optimization and below 60 is unbalanced. The dashed line marks 80."
+  },
   "drsOverview": {
     "balance": "Cluster balance",
     "balanced": "Balanced",

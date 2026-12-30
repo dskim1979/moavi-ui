@@ -138,7 +138,7 @@ describe('DRS single-page sections', () => {
   it('keeps keys and placeholders in sync and localizes node details in all six languages', () => {
     expect(Object.keys(ko.drsOverview).sort()).toEqual(Object.keys(en.drsOverview).sort())
     for (const messages of [ko, de, fr, es, zh]) {
-      for (const name of ['drsOverview', 'drsDetail'] as const) {
+      for (const name of ['drsOverview', 'drsDetail', 'drsTrend'] as const) {
         expect(Object.keys(messages[name]).sort()).toEqual(Object.keys(en[name]).sort())
         for (const [key, value] of Object.entries(messages[name])) {
           const params = (s: string) => [...s.matchAll(/\{(\w+)(?:,|\})/g)].map(m => m[1]).sort()

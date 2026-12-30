@@ -10555,6 +10555,22 @@
     "limits": "Voir les contraintes",
     "domains": "Domaines d’équilibrage {count} · VM limitées {restricted}"
   },
+  "drsTrend": {
+    "period": "Dernières 24 h",
+    "limited": "24 h parmi les 200 dernières",
+    "baseline": "Repère 80",
+    "done": "Terminées {n}",
+    "failed": "Échecs {n}",
+    "current": "Score actuel",
+    "points": "{n} points",
+    "now": "Maintenant",
+    "yesterday": "Hier",
+    "latest": "Mesures {time}",
+    "history": "Dernier point {time}",
+    "error": "Impossible de charger l’historique.",
+    "empty": "Au moins deux mesures sont nécessaires.",
+    "thresholds": "Équilibre à partir de 85, optimisation nécessaire de 60 à 84 et déséquilibre sous 60. Le pointillé indique 80."
+  },
   "drsOverview": {
     "balance": "Cluster balance",
     "balanced": "Balanced",

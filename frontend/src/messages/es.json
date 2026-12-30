@@ -10555,6 +10555,22 @@
     "limits": "Ver restricciones",
     "domains": "Dominios de equilibrio {count} · VM restringidas {restricted}"
   },
+  "drsTrend": {
+    "period": "Últimas 24 horas",
+    "limited": "24 h entre las últimas 200",
+    "baseline": "Referencia 80",
+    "done": "Completadas {n}",
+    "failed": "Fallidas {n}",
+    "current": "Equilibrio actual",
+    "points": "{n} puntos",
+    "now": "Ahora",
+    "yesterday": "Ayer",
+    "latest": "Métricas {time}",
+    "history": "Último registro {time}",
+    "error": "No se pudo cargar el historial.",
+    "empty": "Se requieren al menos dos muestras.",
+    "thresholds": "Desde 85 hay equilibrio, de 60 a 84 se necesita optimizar y por debajo de 60 hay desequilibrio. La línea discontinua marca 80."
+  },
   "drsOverview": {
     "balance": "Cluster balance",
     "balanced": "Balanced",

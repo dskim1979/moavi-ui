@@ -10138,6 +10138,58 @@ n7("src/app/(dashboard)/automation/drs/page.tsx", [
      '비교표 진입은 지도 아래에'),
 ])
 
+# DRS 노드 상세 A — 균형 점수와 이동 시각
+n7("src/messages/ko.json", [
+    ('  "drsOverview": {',
+     '  "drsTrend": {\n    "period": "최근 24시간",\n    "limited": "최근 200건 내 24시간",\n    "baseline": "기준 80점",\n    "done": "이동 완료 {n}건",\n    "failed": "실패 {n}건",\n    "current": "현재 균형 점수",\n    "points": "{n}점",\n    "now": "지금",\n    "yesterday": "어제",\n    "latest": "최신 지표 {time}",\n    "history": "마지막 기록 {time}",\n    "error": "점수 기록을 불러오지 못했습니다.",\n    "empty": "추이를 표시하려면 수집 기록이 두 건 이상 필요합니다.",\n    "thresholds": "85점 이상은 균형, 60~84점은 최적화 필요, 60점 미만은 불균형입니다. 점선은 80점 참고선입니다."\n  },\n  "drsOverview": {',
+     '  "drsTrend": {'),
+])
+n7("src/messages/en.json", [
+    ('  "drsOverview": {',
+     '  "drsTrend": {\n    "period": "Last 24 hours",\n    "limited": "24 h within last 200",\n    "baseline": "Reference 80",\n    "done": "Completed {n}",\n    "failed": "Failed {n}",\n    "current": "Current balance score",\n    "points": "{n} points",\n    "now": "Now",\n    "yesterday": "Yesterday",\n    "latest": "Metrics {time}",\n    "history": "Last sample {time}",\n    "error": "Could not load score history.",\n    "empty": "At least two samples are needed.",\n    "thresholds": "85 or higher is balanced, 60–84 needs optimization and below 60 is unbalanced. The dashed line marks 80."\n  },\n  "drsOverview": {',
+     '  "drsTrend": {'),
+])
+n7("src/messages/de.json", [
+    ('  "drsOverview": {',
+     '  "drsTrend": {\n    "period": "Letzte 24 Stunden",\n    "limited": "24 h der letzten 200",\n    "baseline": "Referenz 80",\n    "done": "Abgeschlossen {n}",\n    "failed": "Fehlgeschlagen {n}",\n    "current": "Aktuelle Bewertung",\n    "points": "{n} Punkte",\n    "now": "Jetzt",\n    "yesterday": "Gestern",\n    "latest": "Messwerte {time}",\n    "history": "Letzter Eintrag {time}",\n    "error": "Verlauf nicht verfügbar.",\n    "empty": "Mindestens zwei Messwerte erforderlich.",\n    "thresholds": "Ab 85 ausgeglichen, 60–84 optimierungsbedürftig, unter 60 unausgeglichen. Die gestrichelte Linie markiert 80."\n  },\n  "drsOverview": {',
+     '  "drsTrend": {'),
+])
+n7("src/messages/es.json", [
+    ('  "drsOverview": {',
+     '  "drsTrend": {\n    "period": "Últimas 24 horas",\n    "limited": "24 h entre las últimas 200",\n    "baseline": "Referencia 80",\n    "done": "Completadas {n}",\n    "failed": "Fallidas {n}",\n    "current": "Equilibrio actual",\n    "points": "{n} puntos",\n    "now": "Ahora",\n    "yesterday": "Ayer",\n    "latest": "Métricas {time}",\n    "history": "Último registro {time}",\n    "error": "No se pudo cargar el historial.",\n    "empty": "Se requieren al menos dos muestras.",\n    "thresholds": "Desde 85 hay equilibrio, de 60 a 84 se necesita optimizar y por debajo de 60 hay desequilibrio. La línea discontinua marca 80."\n  },\n  "drsOverview": {',
+     '  "drsTrend": {'),
+])
+n7("src/messages/fr.json", [
+    ('  "drsOverview": {',
+     '  "drsTrend": {\n    "period": "Dernières 24 h",\n    "limited": "24 h parmi les 200 dernières",\n    "baseline": "Repère 80",\n    "done": "Terminées {n}",\n    "failed": "Échecs {n}",\n    "current": "Score actuel",\n    "points": "{n} points",\n    "now": "Maintenant",\n    "yesterday": "Hier",\n    "latest": "Mesures {time}",\n    "history": "Dernier point {time}",\n    "error": "Impossible de charger l’historique.",\n    "empty": "Au moins deux mesures sont nécessaires.",\n    "thresholds": "Équilibre à partir de 85, optimisation nécessaire de 60 à 84 et déséquilibre sous 60. Le pointillé indique 80."\n  },\n  "drsOverview": {',
+     '  "drsTrend": {'),
+])
+n7("src/messages/zh-CN.json", [
+    ('  "drsOverview": {',
+     '  "drsTrend": {\n    "period": "最近 24 小时",\n    "limited": "最近 200 条中的 24 小时",\n    "baseline": "参考值 80 分",\n    "done": "迁移完成 {n} 次",\n    "failed": "失败 {n} 次",\n    "current": "当前均衡评分",\n    "points": "{n} 分",\n    "now": "现在",\n    "yesterday": "昨天",\n    "latest": "最新指标 {time}",\n    "history": "最后记录 {time}",\n    "error": "无法加载评分记录。",\n    "empty": "至少需要两条数据才能显示趋势。",\n    "thresholds": "85 分及以上为均衡，60 至 84 分需要优化，低于 60 分为不均衡。虚线为 80 分参考线。"\n  },\n  "drsOverview": {',
+     '  "drsTrend": {'),
+])
+n7("src/app/(dashboard)/automation/drs/page.tsx", [
+    ("                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id} migrations={historyMigrations} />",
+     "                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id}\n                    cluster={mapCluster.metrics as any} migrations={Array.isArray(allMigrationsRaw) ? historyMigrations : undefined} />",
+     'cluster={mapCluster.metrics as any} migrations='),
+    ("import { useLocale, useTranslations } from 'next-intl'",
+     "import { useLocale, useTimeZone, useTranslations } from 'next-intl'",
+     'useLocale, useTimeZone, useTranslations'),
+    ('const formatDate = (iso: string, locale?: string) => {',
+     'const formatDate = (iso: string, locale: string, timeZone: string) => {',
+     'iso: string, locale: string, timeZone: string'),
+    ('return new Date(iso).toLocaleString(locale, {',
+     'return new Date(iso).toLocaleString(locale, {\n    timeZone,',
+     'toLocaleString(locale, {\n    timeZone,'),
+    ('  const dateLocale = getDateLocale(locale)',
+     '  const dateLocale = getDateLocale(locale)\n  const timeZone = useTimeZone() ?? "UTC"',
+     'const timeZone = useTimeZone() ?? "UTC"'),
+    ('formatDate(selectedRec.created_at, dateLocale)',
+     'formatDate(selectedRec.created_at, dateLocale, timeZone)',
+     'formatDate(selectedRec.created_at, dateLocale, timeZone)'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

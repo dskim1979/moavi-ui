@@ -186,6 +186,7 @@ export function drsTileLayout(blocks: HostBlock[], slots = 8): { shown: Array<{ 
 /** 지난 수집 기록 → 균형 점수 줄 [{ t(ms), score }] (시간 순) */
 export function drsScoreSeries(history: Array<{ collected_at?: string; nodes?: DrsNodeIn[]; summary?: DrsClusterIn['summary'] }>) {
   return (history || [])
+    .filter(h => h?.summary != null)
     .map(h => ({ t: Date.parse(String(h.collected_at || '')), score: computeDrsHealthScore(h.summary || null, h.nodes || []).score }))
     .filter(p => Number.isFinite(p.t))
     .sort((a, b) => a.t - b.t)

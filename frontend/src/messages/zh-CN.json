@@ -10555,6 +10555,22 @@
     "limits": "查看限制详情",
     "domains": "均衡域 {count} 个 · 受限虚拟机 {restricted} 台"
   },
+  "drsTrend": {
+    "period": "最近 24 小时",
+    "limited": "最近 200 条中的 24 小时",
+    "baseline": "参考值 80 分",
+    "done": "迁移完成 {n} 次",
+    "failed": "失败 {n} 次",
+    "current": "当前均衡评分",
+    "points": "{n} 分",
+    "now": "现在",
+    "yesterday": "昨天",
+    "latest": "最新指标 {time}",
+    "history": "最后记录 {time}",
+    "error": "无法加载评分记录。",
+    "empty": "至少需要两条数据才能显示趋势。",
+    "thresholds": "85 分及以上为均衡，60 至 84 分需要优化，低于 60 分为不均衡。虚线为 80 分参考线。"
+  },
   "drsOverview": {
     "balance": "Cluster balance",
     "balanced": "Balanced",

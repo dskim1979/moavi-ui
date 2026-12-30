@@ -227,10 +227,6 @@
   .drs-a .da-log {display:flex; flex-wrap:wrap; white-space:normal; gap:6px 12px}
   .drs-a .da-constraints>div {display:flex; flex-wrap:wrap; gap:8px}
 }
-.da-trend-key span:first-child:before {width:16px; height:3px}
-.da-trend-key span:nth-child(2):before,.da-trend-key span:nth-child(3):before {border:0; width:8px; height:8px; border-radius:50%; background:#347ff7}
-.da-trend-key span:nth-child(3):before {background:#ed5466}
-.da-trend-foot {justify-content:space-between; padding:8px 18px; border-top:var(--line)}
 .drs-a .da-cell:first-child strong {max-width:100%}
 .da-chart:has(.da-bar small) .da-bar>span:last-child {display:grid; justify-content:end; text-align:right; gap:0; line-height:1.25}
 .da-verdict>span:not(.da-sr) {display:block; font-weight:650}
@@ -352,4 +348,25 @@
   .da-size-key {order:3; width:100%; margin:0}
   .da-map-foot .da-end {flex-wrap:wrap}
   .drs-a .da-vm {padding-inline:7px}
+}
+#drs-trend,#drs-placement {padding-bottom:15px}
+.da-trend-key {color:var(--muted); font-size:12.5px; flex-wrap:wrap}
+.da-trend-key span {display:flex; align-items:center; gap:6px}
+.da-trend-key span:before {content:""; width:8px; height:8px; border-radius:50%; background:var(--teal)}
+.da-trend-key span:first-child:before {width:18px; height:0; border-radius:0; border-top:2px dashed currentColor}
+.da-trend-key span:last-of-type:before {border-radius:1px; background:var(--red); transform:rotate(45deg)}
+.da-trend-body {display:grid; grid-template-columns:177px minmax(0,1fr); align-items:center; gap:18px; padding-top:2px}
+.da-score {display:flex; align-items:flex-start; flex-direction:column; gap:4px}
+.da-score strong {font-size:40px; line-height:1.16; letter-spacing:-.04em; font-weight:760}
+.da-score strong small {font-size:16px; letter-spacing:0; font-weight:600}
+.da-score .da-link {margin-left:-5px}
+.da-plot {position:relative; color:var(--muted); min-width:0}
+.da-plot:has(input:focus-visible) {outline:2px solid var(--blue)}
+.da-plot svg {display:block; overflow:visible; fill:currentColor; font-size:12.5px}
+.da-plot output {position:absolute; top:0; transform:translateX(-50%); padding:5px 9px; white-space:nowrap; border-radius:6px; background:var(--fg); color:var(--paper); font-size:12px; pointer-events:none}
+.da-plot>small {display:block; text-align:center}
+@container (max-width:690px) {
+  .da-trend-body {grid-template-columns:minmax(0,1fr)}
+  .da-score {flex-direction:row; flex-wrap:wrap; align-items:center; gap:9px}
+  .da-plot output {left:50%!important}
 }

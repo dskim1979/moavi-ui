@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { formatBytes } from '@/utils/format'
 import { getDateLocale } from '@/lib/i18n/date'
 
@@ -355,10 +355,11 @@ return res.json()
 
 const pct = (v: number) => Math.max(0, Math.min(100, Number(v ?? 0)))
 
-const formatDate = (iso: string, locale?: string) => {
+const formatDate = (iso: string, locale: string, timeZone: string) => {
   if (!iso) return '—'
 
 return new Date(iso).toLocaleString(locale, {
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -819,6 +820,7 @@ export default function DRSPage() {
   const t = useTranslations()
   const locale = useLocale()
   const dateLocale = getDateLocale(locale)
+  const timeZone = useTimeZone() ?? "UTC"
   const DT = DRS_TEXT[locale === 'ko' ? 'ko' : 'en']
   const { confirm, confirmDialog } = useConfirm()
   const failMsg = useCallback((key: string, e: unknown, values?: Record<string, string | number>) =>
@@ -1613,7 +1615,8 @@ return Object.entries(metricsData as any)
                     onMetric={setMapMetric}
                     onOpenRec={(id) => { const r = pendingRecs.find(x => x.id === id); if (r) void openRecommendation(r) }}
                   />
-                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id} migrations={historyMigrations} />
+                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id}
+                    cluster={mapCluster.metrics as any} migrations={Array.isArray(allMigrationsRaw) ? historyMigrations : undefined} />
                   <Box id="drs-placement" tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
                     <PlacementConstraintsCard
                       pinnedGuests={inMapCluster(pinnedGuests)}
@@ -1684,7 +1687,7 @@ return Object.entries(metricsData as any)
               status={DT.recStatus[selectedRec.status] || selectedRec.status}
               score={DT.scoreValue(selectedRec.score.toFixed(0))}
               reason={drsReasonText(selectedRec, t)}
-              created={formatDate(selectedRec.created_at, dateLocale)}
+              created={formatDate(selectedRec.created_at, dateLocale, timeZone)}
             />
             {/* Maintenance badge */}
             {selectedRec.maintenance_evacuation && (

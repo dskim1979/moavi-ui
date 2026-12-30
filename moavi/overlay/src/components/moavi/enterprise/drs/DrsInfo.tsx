@@ -30,6 +30,7 @@ export function DrsScoreInfo({ cluster, close, trend }: {
   cluster: DrsClusterIn; close: () => void; trend: () => void
 }) {
   const t = useTranslations('drsOverview')
+  const trendText = useTranslations('drsTrend')
   const s = computeDrsHealthScore(cluster.summary, cluster.nodes)
   const factors = [
     [t('memSpread'), s.memSpread.toFixed(1) + t('pp'), s.memSpreadPenalty],
@@ -46,6 +47,7 @@ export function DrsScoreInfo({ cluster, close, trend }: {
         <tbody>{factors.map(([label, value, penalty]) =>
           <tr key={label}><td>{label}</td><td>{value}</td><td>{penalty}</td></tr>)}</tbody>
       </table>
+      <small>{trendText('thresholds')}</small>
     </div>}
     <div className="da-footer">
       <button className="da-btn primary" onClick={() => { close(); trend() }}>{t('seeTrend')}</button>

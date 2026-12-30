@@ -10531,6 +10531,22 @@
     "limits": "Einschränkungen anzeigen",
     "domains": "Ausgleichsbereiche {count} · eingeschränkte VMs {restricted}"
   },
+  "drsTrend": {
+    "period": "Letzte 24 Stunden",
+    "limited": "24 h der letzten 200",
+    "baseline": "Referenz 80",
+    "done": "Abgeschlossen {n}",
+    "failed": "Fehlgeschlagen {n}",
+    "current": "Aktuelle Bewertung",
+    "points": "{n} Punkte",
+    "now": "Jetzt",
+    "yesterday": "Gestern",
+    "latest": "Messwerte {time}",
+    "history": "Letzter Eintrag {time}",
+    "error": "Verlauf nicht verfügbar.",
+    "empty": "Mindestens zwei Messwerte erforderlich.",
+    "thresholds": "Ab 85 ausgeglichen, 60–84 optimierungsbedürftig, unter 60 unausgeglichen. Die gestrichelte Linie markiert 80."
+  },
   "drsOverview": {
     "balance": "Cluster balance",
     "balanced": "Balanced",

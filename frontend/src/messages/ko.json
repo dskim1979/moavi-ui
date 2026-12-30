@@ -10689,6 +10689,22 @@
     "limits": "제약 상세 보기",
     "domains": "균형 영역 {count}개 · 일부 노드에서만 실행 가능한 VM {restricted}대"
   },
+  "drsTrend": {
+    "period": "최근 24시간",
+    "limited": "최근 200건 내 24시간",
+    "baseline": "기준 80점",
+    "done": "이동 완료 {n}건",
+    "failed": "실패 {n}건",
+    "current": "현재 균형 점수",
+    "points": "{n}점",
+    "now": "지금",
+    "yesterday": "어제",
+    "latest": "최신 지표 {time}",
+    "history": "마지막 기록 {time}",
+    "error": "점수 기록을 불러오지 못했습니다.",
+    "empty": "추이를 표시하려면 수집 기록이 두 건 이상 필요합니다.",
+    "thresholds": "85점 이상은 균형, 60~84점은 최적화 필요, 60점 미만은 불균형입니다. 점선은 80점 참고선입니다."
+  },
   "drsOverview": {
     "balance": "클러스터 균형",
     "balanced": "균형 양호",
