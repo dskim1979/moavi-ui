@@ -12008,6 +12008,8 @@
     "partialAgents": "部分采集 {n}/{total}",
     "noTelemetry": "未收到遥测数据",
     "silent": "已 {duration} 未收到数据",
+    "sourceRank": "优先显示累计排名前 {n} 的源区域及其他",
+    "sourceAbsent": "此时段无排名第一的源区域数据",
     "zoneLinks": "{n} 条区域连线",
     "vmLinks": "{n} 条虚拟机/IP 路径",
     "flowLinks": "{n} 条服务流",

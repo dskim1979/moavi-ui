@@ -11968,6 +11968,8 @@
     "partialAgents": "Teilempfang {n}/{total}",
     "noTelemetry": "Keine Telemetrie empfangen",
     "silent": "Seit {duration} nichts empfangen",
+    "sourceRank": "{n} Quellen nach Gesamtrang + sonstige",
+    "sourceAbsent": "Keine Daten für die führende Quelle im Zeitraum",
     "zoneLinks": "{n} Zonenverbindungen",
     "vmLinks": "{n} VM/IP-Pfade",
     "flowLinks": "{n} Dienstflüsse",

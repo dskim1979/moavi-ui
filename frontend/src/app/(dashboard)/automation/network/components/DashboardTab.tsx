@@ -26,6 +26,8 @@ import FirewallLoadAlert from './FirewallLoadAlert'
 import Overview, { OverviewLoading, type OverviewControls } from '@/components/moavi/enterprise/network/overview/Overview'
 import MoaviNetBoard from '@/components/moavi/enterprise/network/MoaviNetBoard'
 import MoaviPendingCount from '@/components/moavi/enterprise/network/MoaviPendingCount'
+import { EXTERNAL_KEY, zoneKey } from '@/lib/microseg/trafficGroups'
+import { topBlockedPairs } from '@/components/moavi/enterprise/network/netWatch'
 import TrafficTimeline from './TrafficTimeline'
 import { stepMsOf, volumeTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { useTimelineRange } from './useTimelineRange'
@@ -244,7 +246,8 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
 export default function DashboardTab({
   overview, selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
 }: DashboardTabProps) {
-  const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
+  const [storedGroupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
+  const groupBy = overview ? 'zone' : storedGroupBy
   const locale = useLocale()
   // Once a grouping by VLAN or node asked for the guests, they stay (a zone grouping then tells the unzoned apart).
   const [guestsWanted, setGuestsWanted] = useState(() => !isZoneGrouping(groupBy))
@@ -292,6 +295,9 @@ export default function DashboardTab({
   const { timeline, volume, answer, rangeLock, missing: timelineMissing, pending: timelinePending } = useTimelineFigures(
     connection, policy, posture, guests, { groupBy, verdict, addresses, range }, scope, shown,
   )
+  const sourcePriority = useMemo(() => overview && !pending.error
+    ? [...new Set(topBlockedPairs(observed ?? []).map(row => row.srcZone ? zoneKey(row.srcZone) : EXTERNAL_KEY))]
+    : [], [overview, pending.error, observed])
   const answered = microsegPhase([microsegPolicy, answer])
   const timelinePhase = answered === 'ready' && (timelinePending || (guestsPending && !isZoneGrouping(groupBy))) ? 'loading' : answered
   // The clusters whose figures are missing (a read that failed): their tile says so, the others are shown.
@@ -341,7 +347,7 @@ export default function DashboardTab({
           onOpenAnomaly,
           onOpenPolicy: () => openMicroseg('policy'),
           onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
-          timeline: <TrafficTimeline fill compact sourceLimit={overview && groupBy === 'zone' ? 5 : undefined} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
+          timeline: <TrafficTimeline fill compact sourceLimit={overview ? 5 : undefined} sourcePriority={sourcePriority} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
         }
         if (overview && (!policy || !connection)) {
           return <OverviewLoading controls={overview} failed={!!microsegPolicy.error || !connection} retry={() => void microsegPolicy.reload()} />

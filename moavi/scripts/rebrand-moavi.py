@@ -11161,7 +11161,7 @@ n7("src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [
      '          observationLimit: pending.data?.length >= POSTURE_SUGGESTIONS_LIMIT ? POSTURE_SUGGESTIONS_LIMIT : undefined,'),
     ("          onOpenPolicy: () => openMicroseg('policy'),\n          onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },\n          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,\n        }\n        return policy && connection\n          ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>\n",
      "          onOpenPolicy: () => openMicroseg('policy'),\n          onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },\n          timeline: <TrafficTimeline fill compact sourceLimit={overview && groupBy === 'zone' ? 5 : undefined} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,\n        }\n        if (overview && (!policy || !connection)) {\n          return <OverviewLoading controls={overview} failed={!!microsegPolicy.error || !connection} retry={() => void microsegPolicy.reload()} />\n        }\n        if (overview && policy && connection) return (\n          <Overview controls={overview} board={{ ...props, pendingChanges: null }} connections={connections}\n            policy={policy} reload={microsegPolicy.reload} shown={shown} coverage={coverage.byCluster}\n            guests={overviewGuests} known={guestList.status === 'ready' && !missing.size && !Object.keys(groupErrors).length} />\n        )\n        return policy && connection\n          ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>\n",
-     "          timeline: <TrafficTimeline fill compact sourceLimit={overview && groupBy === 'zone' ? 5 : undefined} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,"),
+     'timeline: <TrafficTimeline fill compact sourceLimit='),
 ])
 
 n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
@@ -11185,10 +11185,10 @@ n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
      "    ...[...timeline.series].reverse().map(s => ({ s, id: below ? `in:${s.key}` : s.key, mark: below ? '↓ ' : '' })),"),
     (" * for the connection.\n */\nexport default function TrafficTimeline({ phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {\n  const t = useTranslations('networkPage.dashboard')\n  const [ref, size] = useBoxSize<HTMLDivElement>()\n",
      " * for the connection.\n */\nexport default function TrafficTimeline({ sourceLimit, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {\n  const t = useTranslations('networkPage.dashboard')\n  const [ref, size] = useBoxSize<HTMLDivElement>()\n",
-     'export default function TrafficTimeline({ sourceLimit, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {'),
+     'export default function TrafficTimeline({ sourceLimit,'),
     ('  // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).\n  const now = Date.now()\n  const drawn = withoutOpenBucket(timeline, now)\n  const drawnVolume = volume && withoutOpenBucket(volume, now)\n  let drawnMirror = mirror && withoutOpenBucket(mirror, now)\n  if (drawnMirror && mirror && mirror.max === timeline.max) {\n',
      "  // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).\n  const now = Date.now()\n  const one = useTranslations('networkOne')\n  const visible = (data: PostureTimeline) => {\n    const closed = withoutOpenBucket(data, now)\n    return sourceLimit ? rankedTimeline(closed, sourceLimit) : closed\n  }\n  const drawn = visible(timeline)\n  const drawnVolume = volume && visible(volume)\n  let drawnMirror = mirror && withoutOpenBucket(mirror, now)\n  if (drawnMirror && mirror && mirror.max === timeline.max) {\n",
-     '  const visible = (data: PostureTimeline) => {'),
+     '  const visible = (data: PostureTimeline'),
     ("    </>\n  )\n  const legend = unit === 'bytes' && volume ? volume : timeline\n  const legendBelow = unit === 'bytes' ? null : mirror\n  const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact} title={caption} data-testid='timeline-caption'>{caption}</Typography>\n  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>\n\n",
      "    </>\n  )\n  const legend = unit === 'bytes' && drawnVolume ? drawnVolume : drawn\n  const totals = sourceLimit && unit === 'events' && phase === 'ready' && drawn.total\n    ? [one('periodHits', { n: drawn.total.toLocaleString() }),\n      drawn.series.length > sourceLimit ? one('sourceTop', { n: sourceLimit }) : ''].filter(Boolean).join(' · ')\n    : null\n  const legendBelow = unit === 'bytes' ? null : mirror\n  const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact && !sourceLimit} title={caption}>\n    <span data-testid='timeline-caption'>{caption}</span>{totals && <> · <span data-testid='timeline-total'>{totals}</span></>}\n  </Typography>\n  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>\n\n",
      "  const legend = unit === 'bytes' && drawnVolume ? drawnVolume : drawn"),
@@ -11907,6 +11907,62 @@ for _idx, (_lang, _silent, _collection) in enumerate(_net_setup):
          _net_lines({'silent': _silent}), _net_lines({'silent': _silent})),
         (_net_lines({'action1': _one_page_text['action1'][_idx]}),
          _net_lines({'action1': _collection}), _net_lines({'action1': _collection})),
+    ])
+
+# n7 · 출발 영역별 추이와 누적 순위
+# 누적 순위의 출발지를 먼저 배치하고 추이 수치는 선택 기간에 한정한다.
+n7("src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [
+    ("import TrafficTimeline from './TrafficTimeline'",
+     "import { EXTERNAL_KEY, zoneKey } from '@/lib/microseg/trafficGroups'\nimport { topBlockedPairs } from '@/components/moavi/enterprise/network/netWatch'\nimport TrafficTimeline from './TrafficTimeline'",
+     'import { topBlockedPairs }'),
+    ("  const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')",
+     "  const [storedGroupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')\n  const groupBy = overview ? 'zone' : storedGroupBy",
+     "const groupBy = overview ? 'zone'"),
+    ('  const answered = microsegPhase([microsegPolicy, answer])',
+     '  const sourcePriority = useMemo(() => overview && !pending.error\n    ? [...new Set(topBlockedPairs(observed ?? []).map(row => row.srcZone ? zoneKey(row.srcZone) : EXTERNAL_KEY))]\n    : [], [overview, pending.error, observed])\n  const answered = microsegPhase([microsegPolicy, answer])',
+     'const sourcePriority = useMemo'),
+    ("sourceLimit={overview && groupBy === 'zone' ? 5 : undefined}",
+     'sourceLimit={overview ? 5 : undefined} sourcePriority={sourcePriority}',
+     'sourcePriority={sourcePriority}'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/postureTimeline.ts", [
+    ('export function rankedTimeline(chart: PostureTimeline, limit: number): PostureTimeline {',
+     'export function rankedTimeline(chart: PostureTimeline, limit: number, priority: readonly string[] = []): PostureTimeline {\n  const rank = new Map(priority.map((key, i) => [key, i]))',
+     'priority: readonly string[] = []'),
+    ('    .sort((a, b) => sums.get(b.key)! - sums.get(a.key)!).slice(0, limit)',
+     '    .sort((a, b) => (rank.get(a.key) ?? priority.length) - (rank.get(b.key) ?? priority.length)\n      || sums.get(b.key)! - sums.get(a.key)!).slice(0, limit)',
+     'rank.get(a.key) ?? priority.length'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
+    ('  sourceLimit?: number',
+     '  sourceLimit?: number\n  sourcePriority?: readonly string[]',
+     'sourcePriority?: readonly string[]'),
+    ('function TrafficTimeline({ sourceLimit, phase',
+     'function TrafficTimeline({ sourceLimit, sourcePriority, phase',
+     'sourceLimit, sourcePriority, phase'),
+    ('  const visible = (data: PostureTimeline) => {\n    const closed = withoutOpenBucket(data, now)\n    return sourceLimit ? rankedTimeline(closed, sourceLimit) : closed\n  }\n  const drawn = visible(timeline)\n',
+     '  const visible = (data: PostureTimeline, priority?: readonly string[]) => {\n    const closed = withoutOpenBucket(data, now)\n    if (!sourceLimit) return closed\n    const ranked = rankedTimeline(closed, sourceLimit, priority)\n    // 아래부터 쌓는 그래프와 위부터 읽는 범례 모두 첫 출발지가 위에 오도록 한다.\n    return { ...ranked, series: [...ranked.series].reverse() }\n  }\n  const drawn = visible(timeline, sourcePriority)\n',
+     'const drawn = visible(timeline, sourcePriority)'),
+    ("drawn.series.length > sourceLimit ? one('sourceTop', { n: sourceLimit }) : ''",
+     "drawn.series.length > sourceLimit ? one(sourcePriority?.length ? 'sourceRank' : 'sourceTop', { n: sourceLimit }) : '',\n      sourcePriority?.length && !drawn.series.some(s => s.key === sourcePriority[0]) ? one('sourceAbsent') : ''",
+     "one('sourceAbsent')"),
+])
+
+_net_rank = {
+    'ko': ('누적 순위 출발 영역 우선 {n}개 + 기타', '1위 출발지의 표시 구간 자료 없음'),
+    'en': ('Top {n} sources, prioritizing cumulative ranks, plus others', 'No data for the top-ranked source in this period'),
+    'de': ('{n} Quellen nach Gesamtrang + sonstige', 'Keine Daten für die führende Quelle im Zeitraum'),
+    'es': ('{n} orígenes según la clasificación acumulada y otros', 'Sin datos del primer origen en este período'),
+    'fr': ('{n} sources prioritaires selon le classement cumulé + autres', 'Aucune donnée sur cette période pour la première source'),
+    'zh-CN': ('优先显示累计排名前 {n} 的源区域及其他', '此时段无排名第一的源区域数据'),
+}
+for _lang, _silent, _collection in _net_setup:
+    _rank, _absent = _net_rank[_lang]
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines({'silent': _silent}),
+         _net_lines({'silent': _silent, 'sourceRank': _rank, 'sourceAbsent': _absent}), '    "sourceRank":'),
     ])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

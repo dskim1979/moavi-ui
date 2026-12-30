@@ -12123,6 +12123,8 @@
     "partialAgents": "Partial collection {n}/{total}",
     "noTelemetry": "No telemetry received",
     "silent": "Nothing received for {duration}",
+    "sourceRank": "Top {n} sources, prioritizing cumulative ranks, plus others",
+    "sourceAbsent": "No data for the top-ranked source in this period",
     "zoneLinks": "{n} zone links",
     "vmLinks": "{n} VM/IP paths",
     "flowLinks": "{n} service flows",

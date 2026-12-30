@@ -12008,6 +12008,8 @@
     "partialAgents": "Réception partielle {n}/{total}",
     "noTelemetry": "Aucune télémétrie reçue",
     "silent": "Aucune donnée depuis {duration}",
+    "sourceRank": "{n} sources prioritaires selon le classement cumulé + autres",
+    "sourceAbsent": "Aucune donnée sur cette période pour la première source",
     "zoneLinks": "{n} liens entre zones",
     "vmLinks": "{n} trajets VM/IP",
     "flowLinks": "{n} flux de service",

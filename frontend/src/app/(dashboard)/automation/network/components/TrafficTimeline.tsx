@@ -17,6 +17,7 @@ import { useSliceName } from './TrafficByZone'
 
 type Props = {
   sourceLimit?: number
+  sourcePriority?: readonly string[]
   phase: BlockPhase
   timeline: PostureTimeline
   verdict: TimelineVerdict
@@ -300,7 +301,7 @@ function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; be
  * second tab, "Volume (sFlow)", shows the sFlow bytes of the same groups over the same range, only when sFlow has data
  * for the connection.
  */
-export default function TrafficTimeline({ sourceLimit, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {
+export default function TrafficTimeline({ sourceLimit, sourcePriority, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {
   const t = useTranslations('networkPage.dashboard')
   const [ref, size] = useBoxSize<HTMLDivElement>()
   const read = useTranslations('networkRead')
@@ -316,11 +317,14 @@ export default function TrafficTimeline({ sourceLimit, phase, timeline, verdict,
   // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).
   const now = Date.now()
   const one = useTranslations('networkOne')
-  const visible = (data: PostureTimeline) => {
+  const visible = (data: PostureTimeline, priority?: readonly string[]) => {
     const closed = withoutOpenBucket(data, now)
-    return sourceLimit ? rankedTimeline(closed, sourceLimit) : closed
+    if (!sourceLimit) return closed
+    const ranked = rankedTimeline(closed, sourceLimit, priority)
+    // 아래부터 쌓는 그래프와 위부터 읽는 범례 모두 첫 출발지가 위에 오도록 한다.
+    return { ...ranked, series: [...ranked.series].reverse() }
   }
-  const drawn = visible(timeline)
+  const drawn = visible(timeline, sourcePriority)
   const drawnVolume = volume && visible(volume)
   let drawnMirror = mirror && withoutOpenBucket(mirror, now)
   if (drawnMirror && mirror && mirror.max === timeline.max) {
@@ -453,7 +457,8 @@ export default function TrafficTimeline({ sourceLimit, phase, timeline, verdict,
   const legend = unit === 'bytes' && drawnVolume ? drawnVolume : drawn
   const totals = sourceLimit && unit === 'events' && phase === 'ready' && drawn.total
     ? [one('periodHits', { n: drawn.total.toLocaleString() }),
-      drawn.series.length > sourceLimit ? one('sourceTop', { n: sourceLimit }) : ''].filter(Boolean).join(' · ')
+      drawn.series.length > sourceLimit ? one(sourcePriority?.length ? 'sourceRank' : 'sourceTop', { n: sourceLimit }) : '',
+      sourcePriority?.length && !drawn.series.some(s => s.key === sourcePriority[0]) ? one('sourceAbsent') : ''].filter(Boolean).join(' · ')
     : null
   const legendBelow = unit === 'bytes' ? null : mirror
   const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact && !sourceLimit} title={caption}>

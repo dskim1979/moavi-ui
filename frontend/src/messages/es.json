@@ -12008,6 +12008,8 @@
     "partialAgents": "Recepción parcial {n}/{total}",
     "noTelemetry": "Sin telemetría recibida",
     "silent": "Sin recibir datos durante {duration}",
+    "sourceRank": "{n} orígenes según la clasificación acumulada y otros",
+    "sourceAbsent": "Sin datos del primer origen en este período",
     "zoneLinks": "{n} enlaces de zonas",
     "vmLinks": "{n} rutas VM/IP",
     "flowLinks": "{n} flujos de servicio",
