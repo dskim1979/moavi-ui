@@ -198,7 +198,7 @@ export default function CephOverview(props: CockpitTabProps & { onFlags: () => v
                 className='ca-panel'
                 sx={{
                   '@container ceph (max-width: 1000px)': Object.fromEntries(
-                    (columns[id as keyof typeof columns] ?? []).map((label, index) => [
+                    (columns[id as keyof typeof columns] ?? []).map((label, index): [string, Record<string, string | number>] => [
                       `& td:not([colspan]):nth-child(${index + 1})::before`,
                       {
                         content: JSON.stringify(label),
