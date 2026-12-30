@@ -790,6 +790,25 @@ network_view('microseg/ZoneMap.tsx', '                onOpenPath={() => setPathO
     ("            {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}\n            {!matrix && shown === 'pulse' && pathOpen && (\n              <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}\n", "            {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}\n            {((matrix && !sankey) || (!matrix && shown === 'pulse')) && pathOpen && (\n              <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}\n"),
 ])
 
+# 영역 지도에만 대상·판정·기간 도구를 넣고 기존 선택 패널과 연결한다.
+network_view('microseg/ZoneMap.tsx', 'onFilters={setFilters} period={seenPeriod}', [
+    ('import MapToolbar, { useExternalAddresses', 'import MapToolbar, { ViewSwitch, useExternalAddresses'),
+    ('const filterEmpty = filtering && (matrix ?', "const filterEmpty = filtering && (shown === 'pulse' ? !shownInput.zones.length && !shownInput.unzoned?.length : matrix ?"),
+    ('  const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)', '  const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)\n  const targetPicker = <TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />'),
+    ('            lead={<TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />}', '            lead={targetPicker}'),
+    ("        <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>\n          <MapToolbar", "        {shown !== 'pulse' && <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>\n          <MapToolbar"),
+    ('            onAddresses={setAddresses}\n          />\n        </Box>', '            onAddresses={setAddresses}\n          />\n        </Box>}'),
+    ("{shown !== 'matrix' && shown !== 'sankey' && (", "{shown !== 'matrix' && shown !== 'sankey' && shown !== 'pulse' && ("),
+    ("minHeight: 560, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden'", "minHeight: 560, border: shown === 'pulse' ? 0 : 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden'"),
+    ('{partial && (', "{partial && shown !== 'pulse' && ("),
+    ('<MoaviFlowPulse input={shownInput} filters={filters} headerAction={pathOpen ? null : (', "<MoaviFlowPulse key={connectionId} input={shownInput}\n              filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}\n              activeZone={selectedZone?.id} targetKey={targetKey} targetZone={targetZone}\n              onClearPanel={() => { clear(); hidePanel() }}\n              lead={<>\n                {partial && <Typography role='note' data-testid='map-partial' variant='caption'>{partial}</Typography>}\n                {targetPicker}\n                <ViewSwitch view={view} onView={changeView} />\n              </>}\n              headerAction={pathOpen ? null : ("),
+    ("locale === 'en' ? 'Policy & path search' : '정책 및 경로 검색'", "locale === 'ko' ? '정책 및 경로 검색' : 'Policy & path search'"),
+    ('!matrix && !lock && selectedNode && !insideCentreSelected', "shown !== 'pulse' && !matrix && !lock && selectedNode && !insideCentreSelected"),
+    ('activeZone={selectedZone?.id}', "activeZone={selectedZone?.id} emptyMessage={filterEmpty ? t('target.empty') : undefined}"),
+    ('{filterEmpty && (', "{filterEmpty && shown !== 'pulse' && ("),
+    ('                {targetPicker}\n                <ViewSwitch view={view} onView={changeView} />', "                <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>\n                  {targetPicker}\n                </Box>\n                <ViewSwitch view={view} onView={changeView} />"),
+])
+
 network_view('microseg/ZoneMatrix.tsx', "import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'", [
     ("\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n", "\nimport { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n\nimport NetObserved from '@/components/moavi/enterprise/network/NetObserved'\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, Button, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n"),
     ('type Props = {\n  model: MatrixModel\n', 'type Props = {\n  onOpenPath?: () => void\n  model: MatrixModel\n'),
@@ -1009,6 +1028,16 @@ for _lang in ('ko', 'en', 'de', 'es', 'fr', 'zh-CN'):
     _key = '  "networkPage": {'
     patch(FE / "src/messages" / (_lang + ".json"), [
         (re.escape(_key), '  "networkLayout": ' + _layout + ',\n' + _key, '"networkLayout":'),
+    ])
+
+
+    # 흐름 지도(영역)에는 오른쪽 고정 규칙 목록 대신 아래 탭과 선택 상세가 있다.
+    _pulse = '흐름 한눈에' if _lang == 'ko' else 'Flows at a glance'
+    _pulse_hint = ('카드에서 영역과 VM을 확인하고 곡선을 눌러 상세를 엽니다. VM 별 규칙은 지도 아래에 있습니다.'
+                   if _lang == 'ko' else 'Select a card or VM dot for details, or a curve to inspect a flow. Rules per VM are below the map.')
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (r'"pulse": "[^"]*"', f'"pulse": "{_pulse}"', None),
+        (r'"pulseHint": "[^"]*"', f'"pulseHint": "{_pulse_hint}"', None),
     ])
 
 network_layout('page.tsx', 'import NetworkShell,', [

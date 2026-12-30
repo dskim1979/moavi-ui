@@ -21,7 +21,7 @@ import GuestPanel from './GuestPanel'
 import GuestViewBar from './GuestViewBar'
 import { defaultCentre } from './guestViewModel'
 import { EdgeVolumeContext, MapNamesContext, edgeAria, type EdgeT, type MapNames } from './FlowEdge'
-import MapToolbar, { useExternalAddresses, useFlowFilters, useMapView, type MapView } from './MapToolbar'
+import MapToolbar, { ViewSwitch, useExternalAddresses, useFlowFilters, useMapView, type MapView } from './MapToolbar'
 import MoaviZoneIso from '@/components/moavi/enterprise/network/MoaviZoneIso'
 import MoaviZoneBlast from '@/components/moavi/enterprise/network/MoaviZoneBlast'
 import MoaviFlowPulse from '@/components/moavi/enterprise/network/MoaviFlowPulse'
@@ -496,7 +496,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   if (shown === 'nodes' && guestsStatus === 'error') nodesNote = 'unavailable'
   else if (shown === 'nodes' && membersKnown && graph.nodes.length === 0 && !filtering) nodesNote = 'none'
   // A filter that keeps nothing of this rendering says so, instead of an empty box.
-  const filterEmpty = filtering && (matrix ? matrix.cells.size === 0 && shownInput.zones.length === 0 : graph.nodes.length === 0)
+  const filterEmpty = filtering && (shown === 'pulse' ? !shownInput.zones.length && !shownInput.unzoned?.length : matrix ? matrix.cells.size === 0 && shownInput.zones.length === 0 : graph.nodes.length === 0)
   const targetPanel = !!target && mapTarget.panelOpen && !selectedZone && !selectedEdge
   // A guest clicked on the views around a zone opens its panel (its firewall log); on the node view a click targets it.
   const guestNode = selection?.kind === 'guest' && shown !== 'nodes' ? graph.nodes.find(n => n.id === selection.id)?.data as unknown as MapNodeData | undefined : undefined
@@ -504,22 +504,23 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   const panelOpen = !!selectedZone || !!selectedEdge || targetPanel || !!selectedGuest
   // Inside a zone every flow drawn is one of its own: the zone selected isolates nothing, so the map does not offer it.
   const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)
+  const targetPicker = <TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />
   return (
     <Box sx={{ px: 3, pb: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1, flexWrap: 'wrap' }}>
-        <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
+        {shown !== 'pulse' && <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
           <MapToolbar
             view={insideZone ? null : view}
             onView={changeView}
-            lead={<TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />}
+            lead={targetPicker}
             filters={filters}
             onFilters={setFilters}
             addresses={shown === 'guests' || shown === 'inside' ? addresses : undefined}
             onAddresses={setAddresses}
           />
-        </Box>
+        </Box>}
         {/* What the map keeps of the flows, on the row of the sub-tabs next to Check now (in place outside the tab). */}
-        {shown !== 'matrix' && shown !== 'sankey' && (
+        {shown !== 'matrix' && shown !== 'sankey' && shown !== 'pulse' && (
           <SlotActions order={1}>
             <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
               <ServiceFilter services={services} hidden={hiddenServices} onHidden={setHiddenServices} />
@@ -561,7 +562,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
           <Box
             role='region'
             aria-label={t('mapLabel')}
-            sx={{ position: 'relative', flex: '1 1 0', minWidth: 0, width: '100%', minHeight: 560, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}
+            sx={{ position: 'relative', flex: '1 1 0', minWidth: 0, width: '100%', minHeight: 560, border: shown === 'pulse' ? 0 : 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}
           >
             {sankey && (
               <ZoneSankey
@@ -599,7 +600,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                   {t('inside.back')}
                 </Button>
               )}
-              {!matrix && !lock && selectedNode && !insideCentreSelected && (
+              {shown !== 'pulse' && !matrix && !lock && selectedNode && !insideCentreSelected && (
                 <Box
                   data-testid='map-isolation'
                   sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1.5, pr: 0.5, py: 0.25, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 5, boxShadow: 1 }}
@@ -612,7 +613,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
               )}
             </Box>
             {/* Top right of the map: the map draws only the first page of pending flows, said on hover. */}
-            {partial && (
+            {partial && shown !== 'pulse' && (
               <Tooltip title={partial}>
                 <Box
                   role='note'
@@ -625,7 +626,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 </Box>
               </Tooltip>
             )}
-            {filterEmpty && (
+            {filterEmpty && shown !== 'pulse' && (
               <Typography data-testid='map-filter-empty' color='text.secondary' sx={{ position: 'absolute', inset: 0, zIndex: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2, textAlign: 'center', pointerEvents: 'none' }}>
                 {t('target.empty')}
               </Typography>
@@ -641,9 +642,20 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 onResolve={async ids => !!(await resolvePath(ids, 'accept'))?.resolved}
                 onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
             )}
-            {!matrix && shown === 'pulse' && <MoaviFlowPulse input={shownInput} filters={filters} headerAction={pathOpen ? null : (
+            {!matrix && shown === 'pulse' && <MoaviFlowPulse key={connectionId} input={shownInput}
+              filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}
+              activeZone={selectedZone?.id} emptyMessage={filterEmpty ? t('target.empty') : undefined} targetKey={targetKey} targetZone={targetZone}
+              onClearPanel={() => { clear(); hidePanel() }}
+              lead={<>
+                {partial && <Typography role='note' data-testid='map-partial' variant='caption'>{partial}</Typography>}
+                <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>
+                  {targetPicker}
+                </Box>
+                <ViewSwitch view={view} onView={changeView} />
+              </>}
+              headerAction={pathOpen ? null : (
               <Button size='small' variant='contained' disableElevation onClick={() => setPathOpen(true)} startIcon={<i className='ri-route-line' />} data-testid='path-open' sx={{ textTransform: 'none', flexShrink: 0 }}>
-                {locale === 'en' ? 'Policy & path search' : '정책 및 경로 검색'}
+                {locale === 'ko' ? '정책 및 경로 검색' : 'Policy & path search'}
               </Button>
             )} onSelectZone={selectZone} onSelectVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }} hideSide={panelOpen} onOpenObservation={zoneId => goToSubTab('observation', { zoneId })} />}
             {!matrix && shown === 'iso' && (

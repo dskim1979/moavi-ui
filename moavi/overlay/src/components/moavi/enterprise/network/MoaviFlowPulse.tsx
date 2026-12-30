@@ -1,27 +1,25 @@
 'use client'
 
-import { NetMetrics, NetSearch, NetSelect, netCard, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetSearch, NetSelect, netCard, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
-// MOAVI 흐름 한눈에 — 영역 사이 실제 통신을 관제 화면처럼
-//  영역은 격자로 놓은 타일(색 머리띠 · VM 줄), 선은 영역 사이 통로를 따라 꺾여 감, 점이 움직임
-//  허용(초록)은 끝까지 가고, 차단(파랑)은 목적지 영역 경계의 ✕ 에서 멈춤, 보호되지 않음(빨간 점선)은 끝까지 감
-//  포트가 많아도: 선 위에는 포트 종류와 개수만 ("DB·감시 7"), 아주 많으면 "⚠ 포트 120" (스캔 의심), 상세에서 종류별로 묶어 보임
-//  선 · VM · 영역에 마우스를 올리면 닿는 흐름만 진하게, 선을 누르면 오른쪽에 상세, 영역 하나만 볼 수도 있음
-//  움직임 줄이기(prefers-reduced-motion)를 켰거나 멈춤을 누르면 점이 멈춘 그림
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useLocale } from 'next-intl'
 
 import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
 import { EDGE_CARD_TOOLTIP } from '@/app/(dashboard)/automation/network/components/microseg/FlowEdge'
-import { EDGE_COLORS, type FlowFilters, type MapInput } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
+import { EDGE_COLORS, type FlowFilters, type MapInput, type SeenPeriod } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
 import { textWidth } from './mapLabels'
-import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, groupPorts, topCats, type PortCat, type PulseEnd, type PulseKind, type PulseLink, type PulseModel, type PulsePeer } from './flowPulse'
-import { HEAD, VM_GAP, VM_H, pulseGrid, type GridLayout } from './pulseGrid'
+import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, filterPulseInput, groupPorts, topCats, type PortCat, type PulseEnd, type PulseKind, type PulseLink, type PulseModel, type PulsePeer } from './flowPulse'
+import { HEAD, pulseGrid, type GridLayout } from './pulseGrid'
+
+import PulseScene from './PulseScene'
+import PulseViewport from './PulseViewport'
+import { pairKey, pulseLayout } from './pulseLayout'
 
 const TEXT = {
   ko: {
@@ -83,16 +81,568 @@ function peerText(L: Text, p: PulsePeer) {
   return p.name ?? '?'
 }
 
-/** `onOpenObservation`: 막힌 흐름(관찰) 탭을 그 영역으로 엶 — 차단 · 보호 안 됨 흐름을 허용할지 정하는 곳 */
-/** `filters`: 도구 막대의 '흐름' 체크박스 — 끈 종류의 선은 그리지 않음 (합계는 그대로) */
-/** `compact`: 현황의 작은 지도 — 영역 머리만, 옆 목록 · 합계 줄 없이, 높이 고정 (선을 누르면 `onPickLink`) */
-export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, overview = false, onPickLink, hideSide = false, headerAction }: { /** 머리줄 오른쪽에 둘 단추 (흐름 지도의 '정책 및 경로 검색') */ headerAction?: ReactNode; input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; hideSide?: boolean; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; overview?: boolean; onPickLink?: (link: PulseLink) => void }) {
+
+const mapText = {
+  ko: {
+    ...TEXT.ko,
+    lines: (n: number) => `흐름 ${n}개`,
+    kind: { allowed: '허용', blocked: '막힘', unprotected: '적용하면 막힘' },
+    legend: { allowed: '파란 실선 · 허용 규칙', blocked: '빨간 실선 · 막힌 곳에 ×', unprotected: '주황 점선 · 적용하면 막힘' },
+    vms: (n: number) => `VM ${n}대`, blockedBadge: (n: number) => `수신 막힘 ${n}건`,
+    noFlowShown: '현재 조건에 맞는 흐름이 없습니다.',
+    moreLinks: (n: number) => `지도에서 생략한 흐름 ${n}개는 아래 목록에서 선택할 수 있습니다.`,
+  },
+  en: {
+    ...TEXT.en,
+    lines: (n: number) => `${n} flows`,
+    kind: { allowed: 'Allowed', blocked: 'Blocked', unprotected: 'Would block' },
+    legend: { allowed: 'Blue arrow · allowed rule', blocked: 'Red line · blocked at ×', unprotected: 'Orange dashes · blocked if enforced' },
+    noFlowShown: 'No flows match the current filters.',
+    moreLinks: (n: number) => `Select the ${n} remaining flows in the list below.`,
+  },
+}
+export type PulseText = Text
+
+type Props = {
+  input: MapInput
+  headerAction?: ReactNode
+  emptyMessage?: string
+  lead?: ReactNode
+  onSelectZone?: (id: string) => void
+  onSelectVm?: (id: string) => void
+  onOpenObservation?: (id?: string) => void
+  onClearPanel?: () => void
+  hideSide?: boolean
+  activeZone?: string
+  targetKey?: string | null
+  targetZone?: string | null
+  filters?: FlowFilters
+  onFilters?: (next: FlowFilters) => void
+  period?: SeenPeriod
+  onPeriod?: (next: SeenPeriod) => void
+  now?: number
+  compact?: boolean
+  overview?: boolean
+  onPickLink?: (link: PulseLink) => void
+}
+
+export default function MoaviFlowPulse(props: Props) {
+  return props.compact ? <CompactPulse {...props} /> : <ZonePulse {...props} />
+}
+
+const kinds: PulseKind[] = ['allowed', 'blocked', 'unprotected']
+const periods: SeenPeriod[] = ['all', '1h', '24h', '7d']
+const pageSize = 30
+
+function actions(setFocus: (key: string | null) => void) {
+  const hoverProps = (id: string) => ({
+    onMouseEnter: () => setFocus(id), onMouseLeave: () => setFocus(null), onFocus: () => setFocus(id), onBlur: () => setFocus(null),
+  })
+  const press = (fn: () => void) => ({
+    onClick: fn, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } },
+  })
+
+  return { hoverProps, press }
+}
+
+function flowDetails(L: Text, setFocus: (key: string | null) => void, C: Record<PulseKind, string>, rowBg: string, endText: (end: PulseEnd) => string) {
+  const { hoverProps, press } = actions(setFocus)
+  const dot = (k: PulseKind, size = 8) => <Box component='span' sx={{ width: size, height: size, borderRadius: '50%', bgcolor: C[k], flexShrink: 0, display: 'inline-block' }} />
+  // 포트를 종류별로 (종류마다 앞의 몇 개, 나머지는 +N)
+  const portGroups = (l: PulseLink, each = 4) => (
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.25, rowGap: 0.5, alignItems: 'baseline' }}>
+      {groupPorts(l.services).map(g => (
+        <Box key={g.cat} sx={{ display: 'contents' }}>
+          <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>{L.cat[g.cat]}</Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+            {g.items.slice(0, each).map(t => (
+              <Box key={t} component='span' sx={{ px: 0.75, py: 0.1, borderRadius: '3px', fontSize: 11.5, bgcolor: rowBg, color: 'text.primary', whiteSpace: 'nowrap' }}>{t}</Box>
+            ))}
+            {g.items.length > each && <Box component='span' sx={{ px: 0.75, fontSize: 11.5, color: 'text.secondary' }}>{L.plus(g.items.length - each)}</Box>}
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  )
+  const card = (l: PulseLink) => (
+    <Box sx={{ p: 1.25, minWidth: 240 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
+        {dot(l.kind)}
+        <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary' }}>{L.kind[l.kind]}{l.scan ? ` · ${L.scan}` : ''}</Typography>
+      </Box>
+      <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.75 }}>{endText(l.from)} → {endText(l.to)}</Typography>
+      {portGroups(l, 3)}
+      {l.hits !== null && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>{L.hits(l.hits)}</Typography>}
+    </Box>
+  )
+
+  return { hoverProps, dot, press, portGroups, card }
+}
+
+function pulseColors(dark: boolean) {
+  const C = dark ? { allowed: '#519eff', blocked: '#ff586e', unprotected: '#ffb347' }
+    : { allowed: '#2379ff', blocked: '#ef324d', unprotected: '#ef8900' }
+  const tone = dark ? { allowed: '#79baff', blocked: '#ff889a', unprotected: '#ffc267' }
+    : { allowed: '#075bd5', blocked: '#c81934', unprotected: '#934900' }
+  return { C, tone }
+}
+
+function ZonePulse({ input, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
+  targetZone, emptyMessage, headerAction, lead, hideSide, onClearPanel, onSelectZone, onSelectVm, onOpenObservation, onPickLink }: Props) {
+  const tr = useNetText()
+  const theme = useTheme()
+  const dark = theme.palette.mode === 'dark'
+  const L = useLocale() === 'ko' ? mapText.ko : mapText.en
+  const { C, tone } = useMemo(() => pulseColors(dark), [dark])
+  const rowBg = theme.palette.action.hover
+  const [local, setLocal] = useState<FlowFilters>({ allowed: true, blocked: true, unprotected: true })
+  const filters = stored ?? local
+  const [localPeriod, setLocalPeriod] = useState<SeenPeriod>('all')
+  const period = savedPeriod ?? localPeriod
+  const [service, setService] = useState('')
+  const [allZones, setAllZones] = useState(false)
+  const [only, setOnly] = useState<PulseKind | null>(null)
+  const [isolate, setZoneOnly] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [hoverFocus, setFocus] = useState<string | null>(null)
+  const [legendOpen, setLegendOpen] = useState(false)
+  const [showTop, setShowTop] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+  const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix' | 'scan' | 'ungroup'>('flows')
+  const [query, setQuery] = useState('')
+  const [fullscreen, setFull] = useState(false)
+  const full = fullscreen && !hideSide
+  const [limit, setLimit] = useState(pageSize)
+  const inspector = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const { guests, byKey } = useMemo(() => {
+    const guests = [...(input.members?.values() ?? [])].flat().concat(input.unzoned ?? [])
+    return { guests, byKey: new Map(guests.map(g => [g.key, g])) }
+  }, [input.members, input.unzoned])
+  const limits = useMemo(() => ({ ...PULSE_LIMITS, zones: allZones ? input.zones.length : PULSE_LIMITS.zones,
+    vms: Infinity, links: Infinity, rules: Infinity, entries: Infinity }), [allZones, input.zones.length])
+  const priority = useMemo(() => ({ zone: activeZone ?? targetZone, vm: targetKey }), [activeZone, targetZone, targetKey])
+  const total = useMemo(() => buildFlowPulse(input, limits, undefined, priority), [input, limits, priority])
+  const [openedAt] = useState(() => Date.now())
+  const clock = period === 'all' ? 0 : now ?? openedAt
+  const built = useMemo(() => {
+    const filtered = filterPulseInput(input, service, period, clock)
+    return filtered === input ? total : buildFlowPulse(filtered, limits, undefined, priority)
+  }, [input, service, period, clock, total, limits, priority])
+  const zoneById = useMemo(() => new Map(built.zones.map(z => [z.id, z])), [built])
+  const zoneOnly = isolate && zoneById.has(isolate) ? isolate : null
+  const openZone = expanded ? zoneById.get(expanded) : undefined
+  const model = useMemo(() => {
+    const visible = (k: PulseKind) => only ? only === k : filters[k]
+    const links = built.links.filter(l => visible(l.kind) && (!zoneOnly || l.from.zone === zoneOnly || l.to.zone === zoneOnly))
+    return { ...built, links, rules: built.rules.filter(r => !zoneOnly || r.zoneId === zoneOnly).map(r => ({
+      ...r, entries: r.entries.filter(e => visible(e.kind)),
+    })) }
+  }, [built, filters, only, zoneOnly])
+  const selLink = !hideSide && selected ? model.links.find(l => l.id === selected) : undefined
+  const selectedExtra = selLink && model.links.indexOf(selLink) >= PULSE_LIMITS.links ? selLink : null
+  const shownLinks = useMemo(() => {
+    const lines = model.links.slice(0, PULSE_LIMITS.links)
+    if (selectedExtra) lines[lines.length - 1] = selectedExtra
+    return lines
+  }, [model, selectedExtra])
+  const layout = useMemo(() => pulseLayout({ ...model, links: shownLinks }, l =>
+    l.services.length === 1 && l.services[0].port !== null ? String(l.services[0].port) : linkLabel(L, l)), [model, shownLinks, L])
+  const focus = hoverFocus ?? (selLink ? 'link:' + selLink.id : activeZone ? 'zone:' + activeZone : targetKey ? 'vm:' + targetKey : null)
+  const clear = () => {
+    setLegendOpen(false)
+    setSelected(null)
+    setFocus(null)
+    setShowTop(false)
+    setExpanded(null)
+    onClearPanel?.()
+  }
+  const pick = useCallback((id: string) => {
+    onClearPanel?.()
+    setShowTop(false)
+    setExpanded(null)
+    setSelected(selLink?.id === id ? null : id)
+    setFocus(null)
+    const link = model.links.find(l => l.id === id)
+    if (link) onPickLink?.(link)
+    if (!full && window.matchMedia?.('(max-width: 1199px)').matches) {
+      requestAnimationFrame(() => inspector.current?.scrollIntoView?.({ block: 'nearest' }))
+    }
+  }, [onClearPanel, selLink, model, onPickLink, full])
+  const choose = useCallback((id: string) => {
+    pick(id)
+    requestAnimationFrame(() => inspector.current?.scrollIntoView?.({ block: 'nearest' }))
+  }, [pick])
+  const side = !hideSide && (!!selLink || showTop)
+  const switchKind = (kind: PulseKind | null) => { setOnly(kind); setSelected(null) }
+  const more = (count: number) => count > limit && (
+    <Button size='small' onClick={() => setLimit(n => n + pageSize)}>{tr('더 보기', 'Show more')} (+{count - limit})</Button>
+  )
+  if (!built.zones.length) {
+    return <Box sx={netCard}>
+      <Box sx={netHead}>{lead}{headerAction}</Box>
+      <Box sx={{ p: 3, color: 'text.secondary', textAlign: 'center' }}>{emptyMessage ?? L.empty}</Box>
+    </Box>
+  }
+  const zoneName = (id?: string) => (id === PULSE_UNZONED ? L.unzoned : zoneById.get(id ?? '')?.name ?? '')
+  const endText = (e: PulseEnd) => (e.kind === 'zone' ? zoneName(e.zone) : e.kind === 'others' ? L.others(built.hiddenZones) : e.kind === 'external' ? L.external : L.outside)
+  const lit = (l: PulseLink) => !focus || touches(l, focus)
+  const vmLit = (zoneId: string, key: string) => !focus || focus === `vm:${key}` || focus === `zone:${zoneId}` || model.links.some(l => touches(l, focus) && (l.fromVms.includes(key) || l.toVms.includes(key)))
+  const { hoverProps, dot, press, portGroups, card } = flowDetails(L, setFocus, C, rowBg, endText)
+  const top = showTop ? model.links.filter(l => l.hits != null).sort((a, b) => b.hits! - a.hits!).slice(0, 5) : []
+  const vmAddresses = (keys: string[]) => keys.flatMap(key => {
+    const guest = byKey.get(key)
+    return guest?.ips.length ? [guest.name + ' · ' + guest.ips.join(', ')] : []
+  })
+  const pairOthers = selLink ? model.links.filter(l => l !== selLink && pairKey(l) === pairKey(selLink)) : []
+  const vmNames = (keys: string[]) => keys.map(k => byKey.get(k)?.name).filter(Boolean)
+  const matches = (fields: unknown[]) => fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const rows = panel !== 'flows' && panel !== 'scan' ? [] : model.links.filter(l => (panel !== 'scan' || l.scan) && (!query ||
+    matches([endText(l.from), endText(l.to), ...l.services.map(s => s.text), ...[...l.fromVms, ...l.toVms].map(k => [byKey.get(k)?.name, byKey.get(k)?.ips].join(' '))])))
+  const unassigned = panel === 'ungroup' ? (input.unzoned ?? []).filter(g => matches([g.name, g.node, g.ips])) : []
+  const rulesShown = panel === 'rules' ? model.rules.filter(r => !query || matches([r.vm, r.zone, byKey.get(r.vmKey)?.ips, ...r.entries.map(e => e.service)])) : []
+  const jump = (tab: 'scan' | 'ungroup') => {
+    clear()
+    switchKind(null)
+    setQuery('')
+    setFull(false)
+    setLimit(pageSize)
+    setPanel(tab)
+    requestAnimationFrame(() => list.current?.scrollIntoView?.({ block: 'nearest' }))
+  }
+  const legend = <Box data-testid='pulse-legend' sx={{ ...netRow, gap: 1.5, color: 'text.secondary' }}>
+    <strong><i className='ri-pulse-line' /> {L.lines(shownLinks.length)}</strong>
+    <svg width={30} height={10} aria-hidden><path d='M1 5L29 1V9Z' fill={C.allowed}/></svg>{L.weight}
+    {dot('allowed')} VM
+    <Tooltip open={legendOpen} onOpen={() => setLegendOpen(true)} onClose={() => setLegendOpen(false)} title={<>{kinds.map(k => <div key={k}>{L.legend[k]}</div>)}<div>{L.clickVm}</div><div>{L.hover}</div></>}>
+      <Button size='small' onClick={() => setLegendOpen(true)} endIcon={<i className='ri-question-line'/>}>{tr('범례', 'Legend')}</Button>
+    </Tooltip>
+  </Box>
+  const tools = <>
+    <Button variant='outlined' size='small' color='inherit' startIcon={<i className='ri-list-ordered'/>}
+      aria-pressed={showTop} onClick={() => { clear(); setShowTop(!showTop) }}>{tr('상위 흐름', 'Top flows')}</Button>
+    {reduced ? <span data-testid='pulse-still'>{L.still}</span> : (
+      <Tooltip title={paused ? L.play : L.pause}>
+        <IconButton size='small' aria-label={paused ? L.play : L.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
+          <i className={paused ? 'ri-play-line' : 'ri-pause-line'} />
+        </IconButton>
+      </Tooltip>
+    )}
+  </>
+  return (
+    <Box data-testid='flow-pulse' onKeyDown={e => { if (e.key === 'Escape') { if (full) setFull(false); else clear() } }} sx={{ minWidth: 0,
+      ...(full && { position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', overflow: 'auto' }),
+      '& .MuiAutocomplete-root': { maxWidth: '100%' },
+      '& select, & input': { fontFamily: 'inherit' },
+      '& :focus:not(:focus-visible)': { outline: 'none' },
+      '& [tabindex]:not(svg *):focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
+      <Box sx={{ ...netCard, overflow: 'hidden', ...(full && { display: 'flex', flexDirection: 'column', flex: '1 0 auto' }) }}>
+        <Box sx={{ ...netHead, gap: 1.5 }}>
+          <i className='ri-node-tree' aria-hidden />
+          <strong style={{ fontSize: 17 }}>{tr('흐름 지도', 'Flow map')}</strong>
+          <span>{L.zones(input.zones.length)}</span>
+          <span>{input.members ? L.vms(guests.length) : L.loadingVms}</span>
+          {input.zones.length > PULSE_LIMITS.zones && <Button size='small' onClick={() => { clear(); setAllZones(!allZones) }}>
+            {allZones ? tr('주요 영역 보기', 'Show main zones') : tr('전체 영역 보기', 'Show all zones')}
+          </Button>}
+          {zoneOnly && <Button size='small' onClick={() => setZoneOnly(null)} data-testid='pulse-zone-only'>
+            {L.focusing(zoneName(zoneOnly))} · {L.focusOff}
+          </Button>}
+          <Box sx={{ ...netRow, ml: 'auto', maxWidth: '100%' }}>{lead}{headerAction}</Box>
+        </Box>
+        <Box sx={{ ...netHead, columnGap: 1.8, bgcolor: dark ? '#142946' : '#f8fbff', fontSize: 13 }}>
+          {kinds.map(k => <Box key={k} sx={{ ...netRow, gap: .4 }}>
+            <input type='checkbox' aria-label={L.kind[k]} checked={only ? only === k : filters[k]}
+              style={{ margin: 0, height: 16, width: 16, accentColor: C[k], cursor: 'pointer' }}
+              onChange={e => {
+                const update = onFilters ?? setLocal
+                const next = only ? { allowed: only === 'allowed', blocked: only === 'blocked', unprotected: only === 'unprotected' } : filters
+                update({ ...next, [k]: e.target.checked })
+                switchKind(null)
+              }}/>
+            <Tooltip title={L.kindHint[k] + ' · ' + L.filterHint}>
+              <Button size='small' color='inherit' data-testid={'pulse-total-' + k} aria-pressed={only === k}
+                sx={{ gap: .7, bgcolor: only === k ? 'action.selected' : undefined, fontWeight: 650, px: .4 }}
+                onClick={() => { switchKind(only === k ? null : k); setPanel('flows') }}>
+                <span style={{ width: 20, borderTop: '3px ' + (k === 'unprotected' ? 'dashed ' : 'solid ') + C[k] }}/>
+                {L.kind[k]} <b style={{ color: tone[k], fontSize: 18 }}>{total.totals[k]}</b>
+              </Button>
+            </Tooltip>
+          </Box>)}
+          <Button size='small' color='inherit' data-testid='pulse-total-scan' aria-pressed={panel === 'scan'}
+            startIcon={<i className='ri-radar-line'/>} onClick={() => jump('scan')}>{L.scan} <b style={{ marginLeft: 7, color: tone.blocked }}>{total.scans}</b></Button>
+          <Button size='small' color='inherit' aria-pressed={panel === 'ungroup'} startIcon={<i className='ri-computer-line'/>}
+            onClick={() => jump('ungroup')}>{tr('미배정', 'Unassigned')} {input.unzoned?.length ?? '—'}</Button>
+          <Box sx={{ ...netRow, ml: 'auto' }}>
+            <NetSelect label={tr('서비스', 'Service')} value={service} onChange={v => { setService(v); setSelected(null) }}
+              options={[[ '', tr('모든 서비스', 'All services') ], ...Object.entries(L.cat)]} />
+            <NetSelect label={tr('최근 관찰 기간', 'Last seen')} value={period}
+              onChange={v => { (onPeriod ?? setLocalPeriod)(v as SeenPeriod); setSelected(null) }}
+              options={periods.map((p, i): [string, string] => [p, tr(['전체 기간', '최근 1시간', '최근 24시간', '최근 7일'][i], ['Any time', 'Last hour', 'Last 24 hours', 'Last 7 days'][i])])} />
+          </Box>
+        </Box>
+        <Box sx={{ display: 'grid', flex: 1, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: side ? 'minmax(0,1fr) 306px' : 'minmax(0,1fr)' } }}>
+          <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            {openZone ? <Box sx={{ p: 2, minHeight: 340, bgcolor: 'action.hover' }}>
+              <Box sx={{ ...netRow, mb: 2 }}>
+                <Button size='small' data-testid={'pulse-more-' + openZone.id} onClick={() => setExpanded(null)} startIcon={<i className='ri-arrow-left-line'/>}>
+                  {tr('지도로 돌아가기', 'Back to map')}
+                </Button>
+                <b>{zoneName(openZone.id)} · {L.vms(openZone.vms.length)}</b>
+              </Box>
+              <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(238px,100%),1fr))' }}>
+                {openZone.vms.slice(0, limit).map(v => <Button key={v.key} data-testid={'pulse-vm-' + v.key} color='inherit'
+                  onClick={() => onSelectVm?.(v.key)} disabled={!v.running || !onSelectVm}
+                  sx={{ ...netCard, justifyContent: 'flex-start', textAlign: 'left', p: 1.5, gap: 1 }}>
+                  <i className='ri-computer-line' style={{ color: v.running ? openZone.color : undefined }} />
+                  <span><b>{v.name}</b><br/>{byKey.get(v.key)?.ips.join(', ')} · {byKey.get(v.key)?.node}
+                    {!v.running && ' · ' + tr('중지됨', 'Stopped')}</span>
+                </Button>)}
+              </Box>
+              {more(openZone.vms.length)}
+            </Box> : <PulseViewport key={layout.width + '/' + layout.height} full={full} toggleFull={() => setFull(!full)} layout={layout} colors={C} clear={clear} legend={legend} tools={tools}>
+              <PulseScene input={input} model={model} layout={layout} colors={C} L={L} focus={focus} hover={setFocus}
+                selected={selLink?.id ?? null} active={lit} select={pick} still={paused || reduced} tooltip={card}
+                describe={l => L.kind[l.kind] + ' · ' + endText(l.from) + ' → ' + endText(l.to) + ' · ' + linkLabel(L, l)}
+                zoneOnly={zoneOnly} isolate={setZoneOnly} expand={id => { clear(); setFull(false); setLimit(pageSize); setExpanded(id) }}
+                selectZone={onSelectZone && (id => { setFull(false); setSelected(null); setShowTop(false); if (id === activeZone) clear(); else onSelectZone(id) })}
+                selectVm={onSelectVm && (id => { setFull(false); setSelected(null); setShowTop(false); setFocus(null); onSelectVm(id) })} />
+            </PulseViewport>}
+            {!model.links.length && <Box sx={{ px: 2, py: 1, fontSize: 13 }}>{total.links.length ? L.noFlowShown : L.noFlow}</Box>}
+            {model.links.length > shownLinks.length && <Box sx={{ px: 2, py: 1, fontSize: 13 }} data-testid='pulse-more-links'>
+              {L.moreLinks(model.links.length - shownLinks.length)}
+            </Box>}
+          </Box>
+          {side && (
+            <Box ref={inspector} sx={{ ...netCard, borderRadius: 0, overflowY: 'auto', maxHeight: full ? '80vh' : 'clamp(400px, 58vh, 690px)' }} data-testid='pulse-side'>
+              {!selLink && <>
+                <Box sx={netHead}>{tr('관찰 횟수 상위 흐름', 'Most observed flows')}
+                  <IconButton sx={{ ml: 'auto' }} size='small' aria-label={L.close} onClick={() => setShowTop(false)}><i className='ri-close-line'/></IconButton>
+                </Box>
+                {top.map(l => <Button key={l.id} fullWidth color="inherit" {...hoverProps(`link:${l.id}`)} onClick={() => pick(l.id)} sx={{ ...netRow, justifyContent: 'space-between', p: 1.5, fontSize: 13, textAlign: 'left', borderBottom: '1px solid var(--mui-palette-divider)' }}>
+                  {dot(l.kind)} {endText(l.from)} → {endText(l.to)} <b>{L.hits(l.hits!)}</b>
+                </Button>)}
+                {!top.length && <Box sx={{ p: 2, fontSize: 13 }}>{tr('지도에서 연결선을 선택하세요.', 'Select a line on the map.')}</Box>}
+              </>}
+              {selLink && (
+                <Box data-testid='pulse-detail' sx={{ p: 1.75, borderBottom: 1, borderColor: 'divider' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                    <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: '3px', bgcolor: alpha(C[selLink.kind], dark ? 0.18 : 0.1), color: tone[selLink.kind], fontSize: 12, fontWeight: 700 }}>
+                      {dot(selLink.kind, 7)}{L.kind[selLink.kind]}
+                    </Box>
+                    <Typography variant='caption' color='text.secondary' sx={{ flex: 1, fontWeight: 600 }}>{L.detail}</Typography>
+                    <Tooltip title={L.close}>
+                      <IconButton size='small' aria-label={L.close} onClick={() => setSelected(null)}><i className='ri-close-line' style={{ fontSize: 16 }} /></IconButton>
+                    </Tooltip>
+                  </Box>
+                  <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
+                    {endText(selLink.from)} <Box component='span' sx={{ color: 'text.disabled', mx: 0.5 }}>→</Box> {endText(selLink.to)}
+                  </Typography>
+                  <Typography variant='caption' color='text.secondary' component='div' sx={{ mt: 0.25 }}>
+                    {[vmNames(selLink.fromVms).slice(0, 2).join(', '), vmNames(selLink.toVms).slice(0, 2).join(', ')].filter(Boolean).join(' → ')}
+                    {selLink.hits !== null ? `${selLink.fromVms.length || selLink.toVms.length ? ' · ' : ''}${L.hits(selLink.hits)}` : ''}
+                  </Typography>
+                  {([['from', selLink.fromVms], ['to', selLink.toVms]] as const).map(([side, keys]) => {
+                    const addresses = vmAddresses(keys)
+                    return addresses.length > 0 && (
+                      <Box key={side} sx={{ mt: 1, fontSize: 12, overflowWrap: 'anywhere' }}>
+                        <b>{L[side]} · {tr('VM 주소', 'VM addresses')}</b>
+                        {addresses.map((address, index) => <div key={index}>{address}</div>)}
+                      </Box>
+                    )
+                  })}
+                  {selLink.scan && (
+                    <Box data-testid='pulse-scan-note' sx={{ mt: 1.25, p: 1, borderRadius: '3px', bgcolor: alpha(theme.palette.warning.main, dark ? 0.14 : 0.1), color: dark ? 'warning.light' : 'warning.dark', fontSize: 12, display: 'flex', gap: 1 }}>
+                      <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
+                    </Box>
+                  )}
+                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + new Date(selLink.lastSeen).toLocaleString()
+                      : selLink.hits === null ? tr('허용 규칙만 있음', 'Rule only') : ''}</Typography>
+                    {portGroups(selLink, Infinity)}</Box>
+                  <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{L.kindHint[selLink.kind]}</Typography>
+                  {pairOthers.length > 0 && (
+                    <Box data-testid='pulse-pair' sx={{ mt: 1.25, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+                      <Typography variant='caption' color='text.secondary' sx={{ fontWeight: 600 }}>{L.samePair}</Typography>
+                      {pairOthers.map(x => (
+                        <Box key={x.id} role='button' tabIndex={0} {...press(() => setSelected(x.id))} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, cursor: 'pointer', borderRadius: '3px', '&:hover': { bgcolor: 'action.hover' } }}>
+                          {dot(x.kind, 7)}
+                          <Typography variant='caption' noWrap sx={{ flex: 1, minWidth: 0 }}>{endText(x.from)} → {endText(x.to)}</Typography>
+                          <Typography variant='caption' color={x.scan ? 'warning.main' : 'text.secondary'} noWrap>{x.scan ? `⚠ ${linkLabel(L, x)}` : linkLabel(L, x)}</Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  )}
+                  <Box sx={{ display: 'flex', gap: 1, mt: 1.25, flexWrap: 'wrap' }}>
+                    {onOpenObservation && selLink.kind !== 'allowed' && (
+                      <Button size='small' variant='contained' disableElevation sx={{ textTransform: 'none', flex: 1 }} startIcon={<i className='ri-hand' />}
+                        onClick={() => onOpenObservation(selLink.to.zone === PULSE_UNZONED ? undefined : selLink.to.zone)}>{L.decide}</Button>
+                    )}
+                    {selLink.to.zone && selLink.to.zone !== PULSE_UNZONED && (
+                      <Button size='small' variant='outlined' color='inherit' sx={{ textTransform: 'none' }} startIcon={<i className='ri-focus-2-line' />}
+                        onClick={() => setZoneOnly(selLink.to.zone!)}>{L.focusZone}</Button>
+                    )}
+                  </Box>
+                </Box>
+              )}
+            </Box>)}
+        </Box>
+      </Box>
+      {!hideSide && !full && (<Box ref={list} sx={{ ...netCard, mt: 1.5 }}>
+        <Box sx={netHead}>
+          <Tabs value={panel} onChange={(_e, v) => { setPanel(v); setLimit(pageSize) }} variant='scrollable' sx={{ maxWidth: '100%', minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
+            <Tab value='flows' label={`${L.flowList} ${model.links.length}`} />
+            <Tab value='rules' label={L.rules} />
+            <Tab value='scan' label={L.scan} />
+            <Tab value='ungroup' label={L.unzoned} />
+            <Tab value='matrix' label={L.matrix} />
+          </Tabs>
+          {panel !== 'matrix' && <NetSearch label={tr('영역, 주소, 서비스 검색', 'Zone, address, service')} value={query} onChange={v => { setQuery(v); setLimit(pageSize) }} />}
+          {(panel === 'flows' || panel === 'scan') && <>
+            <NetSelect label={tr('판정', 'Verdict')} value={only ?? ''} onChange={v => switchKind(v as PulseKind || null)} options={[[ '', tr('모든 판정', 'All verdicts') ], ...kinds.map((k): [string,string] => [k,L.kind[k]])]} />
+          </>}
+          {onOpenObservation && <Button size="small" onClick={() => onOpenObservation()}>{tr('막힌 통신 검토', 'Review blocked traffic')}</Button>}
+        </Box>
+        {panel === 'ungroup' && <Box sx={{ p: 1.5 }}>
+          {unassigned.slice(0, limit).map(g => <Button key={g.key} disabled={!onSelectVm} onClick={() => onSelectVm?.(g.key)}>{g.name} · {g.node} · {g.ips.join(', ')}</Button>)}
+          {more(unassigned.length)}
+          {!unassigned.length && (input.unzoned ? tr('표시할 대상이 없습니다.', 'No matching guests.') : L.loadingVms)}
+        </Box>}
+        {(panel === 'flows' || panel === 'scan') && (
+          <Box data-testid='pulse-flows'>
+            {rows.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', p: 2 }}>{total.links.length ? L.noFlowShown : L.noFlow}</Typography>}
+            {rows.slice(0, limit).map((l, i) => (
+              <Box key={l.id} {...hoverProps(`link:${l.id}`)} data-testid={`pulse-flow-row-${i}`} role='button' tabIndex={0} aria-pressed={selected === l.id} {...press(() => choose(l.id))}
+                sx={{
+                  display: 'flex', gap: 1.25, alignItems: 'flex-start', px: 1.75, py: 1, borderBottom: 1, borderColor: 'divider',
+                  cursor: 'pointer', bgcolor: selected === l.id ? 'action.selected' : 'transparent', '&:hover': { bgcolor: 'action.hover' },
+                  opacity: !focus || touches(l, focus) ? 1 : 0.45, transition: 'opacity .15s',
+                }}>
+                <Box sx={{ pt: '6px' }}>{dot(l.kind)}</Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant='body2' noWrap sx={{ fontWeight: 600 }}>{endText(l.from)} <Box component='span' sx={{ color: 'text.disabled' }}>→</Box> {endText(l.to)}</Typography>
+                  <Typography variant='caption' color={l.scan ? 'warning.main' : 'text.secondary'} noWrap component='div' sx={{ fontWeight: l.scan ? 700 : 400 }}>
+                    {l.scan ? `⚠ ${linkLabel(L, l)} · ${L.scan}` : l.services.length <= 2 ? l.services.map(s => s.text).join(', ') : linkLabel(L, l)}
+                  </Typography>
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
+                  {[vmNames(l.fromVms).join(', '), vmNames(l.toVms).join(', ')].filter(Boolean).join(' → ')}
+                  {l.lastSeen && <div>{new Date(l.lastSeen).toLocaleString()}</div>}
+                </Box>
+                <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                  <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{L.kind[l.kind]}</Typography>
+                  {l.hits !== null && <Typography variant='caption' sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{l.hits.toLocaleString()}</Typography>}
+                </Box>
+              </Box>
+            ))}
+            {more(rows.length)}
+          </Box>
+        )}
+        {panel === 'rules' && (
+          <Box data-testid='pulse-rules'>
+            {!rulesShown.length && <Box sx={{ p: 2 }}>{L.noFlowShown}</Box>}
+            {rulesShown.slice(0, limit).map(r => (
+              <Box key={r.vmKey} {...hoverProps(`vm:${r.vmKey}`)} data-testid={`pulse-rule-${r.vmKey}`}
+                {...(onSelectVm && byKey.get(r.vmKey)?.status === 'running' ? { role: 'button', tabIndex: 0, ...press(() => onSelectVm(r.vmKey)) } : {})}
+                sx={{ px: 1.75, py: 1, borderBottom: 1, borderColor: 'divider', opacity: !focus || vmLit(r.zoneId, r.vmKey) ? 1 : 0.45, transition: 'opacity .15s', '&:hover': { bgcolor: 'action.hover' } }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: r.zoneId === PULSE_UNZONED ? 'text.disabled' : r.color, flexShrink: 0 }} />
+                  <Typography variant='body2' noWrap sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{r.vm}</Typography>
+                  <Typography variant='caption' color='text.secondary' noWrap>{r.zoneId === PULSE_UNZONED ? L.unzoned : r.zone}</Typography>
+                </Box>
+                {r.entries.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ pl: 2 }}>{r.zoneId === PULSE_UNZONED ? L.noZoneRule : service || only || !filters.allowed ? L.noFlowShown : L.noRules}</Typography>}
+                {r.entries.slice(0, PULSE_LIMITS.entries).map((e, ei) => (
+                  <Box key={ei} sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 2, mt: 0.25 }}>
+                    {dot(e.kind, 6)}
+                    <Typography variant='caption' color='text.secondary' noWrap sx={{ flex: 1, minWidth: 0 }}>{peerText(L, e.peer)} → {r.vm}</Typography>
+                    <Typography variant='caption' noWrap>{e.service}</Typography>
+                  </Box>
+                ))}
+                {r.entries.length > PULSE_LIMITS.entries && <Typography variant='caption' color='text.secondary' sx={{ pl: 2 }}>{L.moreEntries(r.entries.length - PULSE_LIMITS.entries)}</Typography>}
+              </Box>
+            ))}
+            {more(rulesShown.length)}
+          </Box>
+        )}
+        {panel === 'matrix' && (
+          <PulseMatrix model={model} L={L} choose={choose} setFocus={setFocus} />
+        )}
+      </Box>
+      )}
+    </Box>
+  )
+}
+
+// 포인터가 이동할 때마다 큰 행렬을 다시 그리지 않는다.
+const PulseMatrix = memo(function PulseMatrix({ model, L, choose, setFocus }: {
+  model: PulseModel
+  L: Text
+  choose: (id: string) => void
+  setFocus: (key: string | null) => void
+}) {
+  const theme = useTheme()
+  const dark = theme.palette.mode === 'dark'
+  const { C, tone } = pulseColors(dark)
+  const WARN = theme.palette.warning.main
+  const rowBg = theme.palette.action.hover
+  const { hoverProps, press } = actions(setFocus)
+  const mzones = model.zones.filter(z => !z.unzoned)
+  const cells = new Map<string, PulseLink[]>()
+  for (const l of model.links) {
+    const key = JSON.stringify([l.from.zone, l.to.zone])
+    cells.set(key, [...(cells.get(key) ?? []), l])
+  }
+  const cellOf = (a: string, b: string) => cells.get(JSON.stringify([a, b])) ?? []
+  return (
+    <Box data-testid='pulse-matrix' sx={{ p: 1.5, overflowX: 'auto' }}>
+      <Box component='table' sx={{ borderCollapse: 'separate', borderSpacing: '3px', fontSize: 11.5,
+        '& th:first-child': { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper' },
+        '& td:focus-visible': { boxShadow: 'inset 0 0 0 2px currentColor' } }}>
+        <thead>
+          <tr>
+            <Box component='th' sx={{ color: 'text.secondary', fontWeight: 500, textAlign: 'left', pr: 0.5 }}>{L.from} ╲ {L.to}</Box>
+            {mzones.map(z => <Box component='th' key={z.id} scope='col' title={z.name} sx={{ fontWeight: 600, minWidth: 56, maxWidth: 104, overflowWrap: 'anywhere', color: 'text.secondary' }}>{z.name}</Box>)}
+          </tr>
+        </thead>
+        <tbody>
+          {mzones.map(a => (
+            <tr key={a.id}>
+              <Box component='th' scope='row' title={a.name} sx={{ textAlign: 'left', fontWeight: 600, pr: 0.5, minWidth: 80, maxWidth: 104, overflowWrap: 'anywhere' }}>{a.name}</Box>
+              {mzones.map(b => {
+                const ls = cellOf(a.id, b.id)
+                const k = ls[0]?.kind
+                if (!k) return <td key={b.id} data-testid={`pulse-cell-${a.id}-${b.id}`}
+                  style={{ textAlign: 'center', color: theme.palette.text.disabled, background: a.id === b.id ? 'transparent' : rowBg }}>
+                  {a.id === b.id ? '' : L.none}
+                </td>
+                const n = new Set(ls.flatMap(l => l.services.map(s => s.text))).size
+                return (
+                  <Box component='td' key={b.id} data-testid={`pulse-cell-${a.id}-${b.id}`} role='button' tabIndex={0}
+                    {...press(() => choose(ls[0].id))} {...hoverProps('link:' + ls[0].id)}
+                    aria-label={`${a.name} → ${b.name} · ${L.kind[k]} · ${n}`}
+                    title={`${a.name} → ${b.name} · ${L.kind[k]} · ${n}`}
+                    sx={{ width: 40, height: 30, textAlign: 'center', borderRadius: '3px', fontWeight: 700, cursor: 'pointer', fontVariantNumeric: 'tabular-nums',
+                      bgcolor: alpha(C[k], dark ? 0.28 : 0.16), color: tone[k],
+                      outline: ls.some(l => l.scan) ? `2px solid ${WARN}` : 'none' }}>
+                    {n}
+                  </Box>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </Box>
+    </Box>
+  )
+})
+
+// 한눈에 보기와 관제판은 방향을 묶은 기존 축소 지도를 유지한다.
+function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLink }: Props) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
-  const [paused, setPaused] = useState(false)
-  const still = reduced || paused
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [hoverFocus, setFocus] = useState<string | null>(null)
   // 누른 선은 고정 선택 (다시 누르거나 풀기) — 오른쪽에 상세
   const [selected, setSelected] = useState<string | null>(null)
@@ -103,30 +653,16 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     const l = onPickLink && built.links.find(x => x.id === id)
     if (l) onPickLink!(l)
   }
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const toggle = (zoneId: string) => setExpanded(prev => {
-    const next = new Set(prev)
-    if (next.has(zoneId)) next.delete(zoneId)
-    else next.add(zoneId)
-    return next
-  })
-  const built = useMemo(() => buildFlowPulse(input, PULSE_LIMITS, expanded), [input, expanded])
-  // 판정 필터 (요약을 누름) · 도구 막대 체크박스 · 영역 하나만: 고른 선만 그림 — 합계는 그대로
-  const [only, setOnly] = useState<PulseKind | null>(null)
+  const built = useMemo(() => buildFlowPulse(input), [input])
   const [zoneOnly, setZoneOnly] = useState<string | null>(null)
   const model: PulseModel = useMemo(() => {
-    const shown = (l: PulseLink) => (only ? l.kind === only : true) && (!filters || filters[l.kind])
+    const shown = (l: PulseLink) => (!filters || filters[l.kind])
       && (!zoneOnly || l.from.zone === zoneOnly || l.to.zone === zoneOnly)
-    if (!only && !filters && !zoneOnly) return built
+    if (!filters && !zoneOnly) return built
     const links = built.links.filter(shown)
     return { ...built, links, external: links.some(l => l.from.kind === 'external' || l.to.kind === 'external'), outside: links.some(l => l.from.kind === 'outside' || l.to.kind === 'outside') }
-  }, [built, only, filters, zoneOnly])
-  const lay: GridLayout = useMemo(() => pulseGrid(model, l => linkLabel(L, l), new Set(model.expandable), compact), [model, L, compact])
-  const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix' | 'scan' | 'ungroup'>('flows')
-  const tr = useNetText()
-  const [query, setQuery] = useState('')
-  const [service, setService] = useState('')
-  const inspector = useRef<HTMLDivElement>(null)
+  }, [built, filters, zoneOnly])
+  const lay: GridLayout = useMemo(() => pulseGrid(model, l => linkLabel(L, l), new Set(model.expandable), true), [model, L])
   // 확대 · 축소 · 이동: 그림 크기는 그대로 두고 안쪽만 옮김. 휠은 마우스 자리를 중심으로, 끌면 옮김, 단추는 가운데 중심.
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement | null>(null)
@@ -176,46 +712,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
   const zoneById = new Map(built.zones.map(z => [z.id, z]))
   const zoneName = (id?: string) => (id === PULSE_UNZONED ? L.unzoned : zoneById.get(id ?? '')?.name ?? '')
   const endText = (e: PulseEnd) => (e.kind === 'zone' ? zoneName(e.zone) : e.kind === 'others' ? L.others(built.hiddenZones) : e.kind === 'external' ? L.external : L.outside)
-  const vmNames = (keys: string[]) => keys.map(k => built.zones.flatMap(z => z.vms).find(v => v.key === k)?.name).filter(Boolean) as string[]
   const lit = (l: PulseLink) => !focus || touches(l, focus)
   const zoneLit = (id: string) => !focus || focus === `zone:${id}` || model.links.some(l => touches(l, focus) && (l.from.zone === id || l.to.zone === id))
-  const vmLit = (zoneId: string, key: string) => !focus || focus === `vm:${key}` || focus === `zone:${zoneId}` || model.links.some(l => touches(l, focus) && (l.fromVms.includes(key) || l.toVms.includes(key)))
-  const hoverProps = (id: string) => ({
-    onMouseEnter: () => setFocus(id), onMouseLeave: () => setFocus(null), onFocus: () => setFocus(id), onBlur: () => setFocus(null),
-  })
-  const dot = (k: PulseKind, size = 8) => <Box component='span' sx={{ width: size, height: size, borderRadius: '50%', bgcolor: C[k], flexShrink: 0, display: 'inline-block' }} />
-  const press = (fn: () => void) => ({
-    onClick: fn, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } },
-  })
-
-  // 포트를 종류별로 (종류마다 앞의 몇 개, 나머지는 +N)
-  const portGroups = (l: PulseLink, each = 4) => (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.25, rowGap: 0.5, alignItems: 'baseline' }}>
-      {groupPorts(l.services).map(g => (
-        <Box key={g.cat} sx={{ display: 'contents' }}>
-          <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>{L.cat[g.cat]}</Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {g.items.slice(0, each).map(t => (
-              <Box key={t} component='span' sx={{ px: 0.75, py: 0.1, borderRadius: '3px', fontSize: 11.5, bgcolor: rowBg, color: 'text.primary', whiteSpace: 'nowrap' }}>{t}</Box>
-            ))}
-            {g.items.length > each && <Box component='span' sx={{ px: 0.75, fontSize: 11.5, color: 'text.secondary' }}>{L.plus(g.items.length - each)}</Box>}
-          </Box>
-        </Box>
-      ))}
-    </Box>
-  )
-  const card = (l: PulseLink) => (
-    <Box sx={{ p: 1.25, minWidth: 240 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
-        {dot(l.kind)}
-        <Typography variant='caption' sx={{ fontWeight: 600, color: 'text.secondary' }}>{L.kind[l.kind]}{l.scan ? ` · ${L.scan}` : ''}</Typography>
-      </Box>
-      <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.75 }}>{endText(l.from)} → {endText(l.to)}</Typography>
-      {portGroups(l, 3)}
-      {l.hits !== null && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>{L.hits(l.hits)}</Typography>}
-    </Box>
-  )
-
+  const { hoverProps, press, card } = flowDetails(L, setFocus, C, rowBg, endText)
   const sideBox = (r: { x0: number; y0: number; x1: number; y1: number }, text: string, kind: string) => (
     <g {...hoverProps(`end:${kind}`)} style={{ opacity: !focus || model.links.some(l => touches(l, focus) && (l.from.kind === kind || l.to.kind === kind)) ? 1 : 0.35, transition: 'opacity .15s' }} data-testid={`pulse-${kind}`}>
       <rect x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={3} fill={tileBg} stroke={line} />
@@ -227,69 +726,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     </g>
   )
 
-  const kinds: PulseKind[] = ['allowed', 'blocked', 'unprotected']
-  const selLink = selected ? built.links.find(l => l.id === selected) ?? null : null
-  // 같은 두 곳 사이의 다른 흐름 (지도에서는 한 선)
-  const pairOthers = selLink ? lay.routes.find(r => r.links.some(x => x.id === selLink.id))?.links.filter(x => x.id !== selLink.id) ?? [] : []
-  // 행렬: 출발 영역 × 도착 영역, 칸은 가장 나쁜 판정의 색과 포트 수
-  const mzones = built.zones.filter(z => !z.unzoned)
-  const cellOf = (a: string, b: string) => built.links.filter(l => l.from.zone === a && l.to.zone === b)
-  const worst = (ls: PulseLink[]): PulseKind | null => (ls.some(l => l.kind === 'blocked') ? 'blocked' : ls.some(l => l.kind === 'unprotected') ? 'unprotected' : ls.length ? 'allowed' : null)
-
-  const guests = [...(input.members?.values() ?? [])].flat().concat(input.unzoned ?? [])
-  const byKey = new Map(guests.map(g => [g.key, g]))
-  const matches = (fields: unknown[]) => fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  const rows = model.links.filter(l => (panel !== 'scan' || l.scan) && (!service || l.services.some(s => s.cat === service))
-    && matches([endText(l.from), endText(l.to), ...l.services.map(s => s.text), ...[...l.fromVms, ...l.toVms].map(k => [byKey.get(k)?.name, byKey.get(k)?.ips].join(' '))]))
-  const top = model.links.filter(l => l.hits != null).sort((a,b) => b.hits! - a.hits!).slice(0,5)
-  const choose = (id: string) => {
-    pick(id)
-    inspector.current?.scrollIntoView?.({ block: 'nearest' })
-  }
-  const switchKind = (kind: PulseKind | null) => { setOnly(kind); setSelected(null) }
-  const vmAddresses = (keys: string[]) => keys.flatMap(key => {
-    const guest = byKey.get(key)
-    return guest?.ips.length ? [guest.name + ' · ' + guest.ips.join(', ')] : []
-  })
-  const unassigned = (input.unzoned ?? []).filter(g => matches([g.name, g.node, g.ips]))
-  const rulesShown = built.rules.filter(r => matches([r.vm, r.zone, byKey.get(r.vmKey)?.ips, ...r.entries.map(e => e.service)]))
-
   return (
-    <Box sx={{ flex: 1, minWidth: 0, p: compact ? 0 : 1.5, overflow: 'visible', minHeight: compact && !overview ? 380 : 0 }} data-testid='flow-pulse'>
-      {!compact && <NetMetrics items={[
-        { label: tr('보안 영역', 'Security zones'), value: input.zones.length, icon: 'layout-grid-line' },
-        ...kinds.filter(k => k !== 'unprotected' || built.totals[k] > 0).map(k => ({
-          label: L.kind[k], value: built.totals[k], hint: L.kindHint[k], color: C[k], active: only === k,
-          icon: k === 'allowed' ? 'shield-check-line' : k === 'blocked' ? 'forbid-line' : 'eye-line',
-          testid: 'pulse-total-' + k, onClick: () => { switchKind(only === k ? null : k); setPanel('flows') },
-        })),
-        { label: L.scan, value: built.scans, testid: 'pulse-total-scan', icon: 'alarm-warning-line', color: 'warning.main', active: panel === 'scan', onClick: () => { switchKind(null); setPanel('scan') } },
-        { label: tr('가상 머신', 'Virtual machines'), value: input.members ? guests.length : '—', hint: L.unzoned + ' · ' + (input.unzoned?.length ?? '—'), icon: 'computer-line', active: panel === 'ungroup', onClick: () => setPanel('ungroup') },
-      ]} />}
-      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: compact || hideSide ? 'minmax(0,1fr)' : 'minmax(0,1fr) 320px' } }}>
-      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column', minHeight: overview ? 0 : compact ? 380 : 440, ...(overview && { border: 0 }), overflow: 'hidden' }}>
-        <Box sx={{ ...netHead, display: compact ? 'none' : 'flex' }}>
-          {L.title}
-          <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 1.5, py: 0.75, overflowWrap: 'anywhere' }}>
-            {zoneOnly && (
-              <Button size='small' variant='outlined' color='inherit' startIcon={<i className='ri-focus-2-line' />} onClick={() => setZoneOnly(null)} data-testid='pulse-zone-only' sx={{ textTransform: 'none' }}>
-                {L.focusing(zoneName(zoneOnly))} · {L.focusOff}
-              </Button>
-            )}
-            {headerAction}
-            <Typography variant='caption' color='text.secondary' sx={{ display: { xs: 'none', lg: 'block' } }}>{onSelectVm && !compact ? `${L.clickVm} · ` : ''}{L.zones(built.zones.filter(z => !z.unzoned).length)} · {L.lines(lay.routes.length)}</Typography>
-            {reduced ? (
-              <Typography variant='caption' color='text.secondary' data-testid='pulse-still'>{L.still}</Typography>
-            ) : (
-              <Tooltip title={paused ? L.play : L.pause}>
-                <IconButton size='small' aria-label={paused ? L.play : L.pause} aria-pressed={paused} onClick={() => setPaused(p => !p)}>
-                  <i className={paused ? 'ri-play-line' : 'ri-pause-line'} style={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Box>
-        </Box>
-
+    <Box sx={{ flex: 1, minWidth: 0, overflow: 'visible', minHeight: overview ? 0 : 380 }} data-testid='flow-pulse'>
+      <Box sx={{ ...netCard, display: 'flex', flexDirection: 'column', minHeight: overview ? 0 : 380, ...(overview && { border: 0 }), overflow: 'hidden' }}>
         <Box sx={{ position: 'relative', flex: 1, minHeight: overview ? 285 : 280, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ position: 'absolute', right: overview ? 5 : 12, bottom: overview ? 5 : 12, zIndex: 2, display: 'flex', flexDirection: overview ? 'row' : 'column', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
             <IconButton size='small' aria-label={L.zoomIn} onClick={() => zoomBy(1.25)}><i className='ri-add-line' /></IconButton>
@@ -358,8 +797,8 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                       <circle cx={t.x0 + 17} cy={t.y0 + 18} r={5} fill={accent} />
                       <text x={t.x0 + 29} y={t.y0 + 23} fill={ink} fontSize={14} fontWeight={700}>{fitText(zName, 14, w - 70)}</text>
                       <text x={t.x0 + 29} y={t.y0 + 39} fill={sub} fontSize={11}>
-                        {compact ? (z.unknown ? '' : L.vms(z.vms.length + z.more)) : z.unknown ? L.loadingVms : L.vms(z.vms.length + z.more)}
-                        {z.blockedIn > 0 && <tspan fill={C.blocked} fontWeight={700} data-testid={`pulse-blocked-in-${z.id}`}>{`${compact && z.unknown ? '' : '  ·  '}${L.blockedBadge(z.blockedIn)}`}</tspan>}
+                        {z.unknown ? '' : L.vms(z.vms.length + z.more)}
+                        {z.blockedIn > 0 && <tspan fill={C.blocked} fontWeight={700} data-testid={`pulse-blocked-in-${z.id}`}>{`${z.unknown ? '' : '  ·  '}${L.blockedBadge(z.blockedIn)}`}</tspan>}
                         {z.unzoned && <tspan fill={C.unprotected} fontWeight={700}>{`  ·  ${L.outsideRules}`}</tspan>}
                       </text>
                     </g>
@@ -371,28 +810,6 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                         <circle cx={t.x1 - 20} cy={t.y0 + 22} r={6} fill='none' stroke={zoneOnly === z.id ? accent : sub} strokeWidth={1.4} />
                         <circle cx={t.x1 - 20} cy={t.y0 + 22} r={1.8} fill={zoneOnly === z.id ? accent : sub} />
                       </g>
-                    )}
-                    {!compact && z.vms.map((v, i) => {
-                      const y = t.y0 + HEAD + i * (VM_H + VM_GAP)
-                      const hit = built.links.some(l => l.kind !== 'allowed' && l.toVms.includes(v.key))
-                      return (
-                        <g key={v.key} {...hoverProps(`vm:${v.key}`)} tabIndex={0} role={onSelectVm ? 'button' : 'img'} aria-label={`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}${onSelectVm ? ` — ${L.vmHint}` : ''}`}
-                          {...(onSelectVm ? press(() => onSelectVm(v.key)) : {})}
-                          style={{ opacity: vmLit(z.id, v.key) ? 1 : 0.6, transition: 'opacity .15s', outline: 'none', cursor: onSelectVm ? 'pointer' : 'default' }} data-testid={`pulse-vm-${v.key}`}>
-                          <title>{`${zName} · ${v.name}${v.ip ? ` · ${v.ip}` : ''}${onSelectVm ? ` — ${L.vmHint}` : ''}`}</title>
-                          <rect x={t.x0 + 10} y={y} width={w - 20} height={VM_H} rx={3} fill={focus === `vm:${v.key}` ? alpha(accent, 0.16) : rowBg}
-                            stroke={hit ? alpha(C.blocked, 0.5) : 'none'} />
-                          <circle cx={t.x0 + 23} cy={y + VM_H / 2} r={3.5} fill={v.running ? C.allowed : sub} />
-                          <text x={t.x0 + 34} y={y + VM_H / 2 + 4} fill={ink} fontSize={12} fontWeight={600}>{fitText(v.name, 12, v.ip && w > 200 ? w - 130 : w - 50)}</text>
-                          {v.ip && w > 200 && <text x={t.x1 - 18} y={y + VM_H / 2 + 4} fill={sub} fontSize={10.5} textAnchor='end' style={{ fontVariantNumeric: 'tabular-nums' }}>{v.ip}</text>}
-                        </g>
-                      )
-                    })}
-                    {!compact && built.expandable.includes(z.id) && (
-                      <text x={(t.x0 + t.x1) / 2} y={t.y0 + HEAD + z.vms.length * (VM_H + VM_GAP) + 12} fill={theme.palette.primary.main} fontSize={12} fontWeight={600} textAnchor='middle'
-                        role='button' tabIndex={0} style={{ cursor: 'pointer' }} data-testid={`pulse-more-${z.id}`} {...press(() => toggle(z.id))}>
-                        {z.more > 0 ? L.more(z.more) : L.fold}
-                      </text>
                     )}
                   </g>
                 )
@@ -497,200 +914,15 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           ))}
           {!overview && <Typography variant='caption' color='text.secondary'>{L.weight}</Typography>}
           <Box sx={{ flex: 1 }} />
-          {!model.links.length && <Typography variant='caption' color='text.secondary'>{only ? L.noFlowShown : L.noFlow}</Typography>}
+          {!model.links.length && <Typography variant='caption' color='text.secondary'>{L.noFlow}</Typography>}
           {built.hiddenLinks > 0 && <Typography variant='caption' color='text.secondary' data-testid='pulse-more-links'>{L.moreLinks(built.hiddenLinks)}</Typography>}
           {!overview && <Typography variant='caption' color='text.secondary'>{L.border}</Typography>}
         </Box>
       </Box>
-
-      {/* 오른쪽에 상위 흐름 또는 선택한 흐름의 상세를 표시 */}
-      {/* MOAVI: 오른쪽에 VM·영역 패널이 열려 있으면 흐름 목록은 접어 지도를 넓게 (세 칸이면 지도가 너무 작아짐) */}
-      {!compact && (
-      <Box ref={inspector} sx={{ ...netCard, display: hideSide ? 'none' : 'block', minWidth: 0 }} data-testid='pulse-side'>
-        {!selLink && <>
-          <Box sx={netHead}>{tr('관찰 횟수 상위 흐름', 'Most observed flows')}</Box>
-          {top.map(l => <Button key={l.id} fullWidth color="inherit" onClick={() => pick(l.id)} sx={{ ...netRow, justifyContent: 'space-between', p: 1.5, fontSize: 13, textAlign: 'left', borderBottom: '1px solid var(--mui-palette-divider)' }}>
-            {dot(l.kind)} {endText(l.from)} → {endText(l.to)} <b>{L.hits(l.hits!)}</b>
-          </Button>)}
-          {!top.length && <Box sx={{ p: 2, fontSize: 13 }}>{tr('지도에서 연결선을 선택하세요.', 'Select a line on the map.')}</Box>}
-        </>}
-        {selLink && (
-          <Box data-testid='pulse-detail' sx={{ p: 1.75, borderBottom: 1, borderColor: 'divider' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-              <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.25, borderRadius: '3px', bgcolor: alpha(C[selLink.kind], dark ? 0.18 : 0.1), color: C[selLink.kind], fontSize: 12, fontWeight: 700 }}>
-                {dot(selLink.kind, 7)}{L.kind[selLink.kind]}
-              </Box>
-              <Typography variant='caption' color='text.secondary' sx={{ flex: 1, fontWeight: 600 }}>{L.detail}</Typography>
-              <Tooltip title={L.close}>
-                <IconButton size='small' aria-label={L.close} onClick={() => setSelected(null)}><i className='ri-close-line' style={{ fontSize: 16 }} /></IconButton>
-              </Tooltip>
-            </Box>
-            <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
-              {endText(selLink.from)} <Box component='span' sx={{ color: 'text.disabled', mx: 0.5 }}>→</Box> {endText(selLink.to)}
-            </Typography>
-            <Typography variant='caption' color='text.secondary' component='div' sx={{ mt: 0.25 }}>
-              {[vmNames(selLink.fromVms).slice(0, 2).join(', '), vmNames(selLink.toVms).slice(0, 2).join(', ')].filter(Boolean).join(' → ')}
-              {selLink.hits !== null ? `${selLink.fromVms.length || selLink.toVms.length ? ' · ' : ''}${L.hits(selLink.hits)}` : ''}
-            </Typography>
-            {([['from', selLink.fromVms], ['to', selLink.toVms]] as const).map(([side, keys]) => {
-              const addresses = vmAddresses(keys)
-              return addresses.length > 0 && (
-                <Box key={side} sx={{ mt: 1, fontSize: 12, overflowWrap: 'anywhere' }}>
-                  <b>{L[side]} · {tr('VM 주소', 'VM addresses')}</b>
-                  {addresses.map((address, index) => <div key={index}>{address}</div>)}
-                </Box>
-              )
-            })}
-            {selLink.scan && (
-              <Box data-testid='pulse-scan-note' sx={{ mt: 1.25, p: 1, borderRadius: '3px', bgcolor: alpha(WARN, dark ? 0.14 : 0.1), color: dark ? 'warning.light' : 'warning.dark', fontSize: 12, display: 'flex', gap: 1 }}>
-                <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
-              </Box>
-            )}
-            <Box sx={{ mt: 1.25 }}>{portGroups(selLink)}</Box>
-            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{L.kindHint[selLink.kind]}</Typography>
-            {pairOthers.length > 0 && (
-              <Box data-testid='pulse-pair' sx={{ mt: 1.25, pt: 1, borderTop: 1, borderColor: 'divider' }}>
-                <Typography variant='caption' color='text.secondary' sx={{ fontWeight: 600 }}>{L.samePair}</Typography>
-                {pairOthers.map(x => (
-                  <Box key={x.id} role='button' tabIndex={0} {...press(() => setSelected(x.id))} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, cursor: 'pointer', borderRadius: '3px', '&:hover': { bgcolor: 'action.hover' } }}>
-                    {dot(x.kind, 7)}
-                    <Typography variant='caption' noWrap sx={{ flex: 1, minWidth: 0 }}>{endText(x.from)} → {endText(x.to)}</Typography>
-                    <Typography variant='caption' color={x.scan ? 'warning.main' : 'text.secondary'} noWrap>{x.scan ? `⚠ ${linkLabel(L, x)}` : linkLabel(L, x)}</Typography>
-                  </Box>
-                ))}
-              </Box>
-            )}
-            <Box sx={{ display: 'flex', gap: 1, mt: 1.25, flexWrap: 'wrap' }}>
-              {onOpenObservation && selLink.kind !== 'allowed' && (
-                <Button size='small' variant='contained' disableElevation sx={{ textTransform: 'none', flex: 1 }} startIcon={<i className='ri-hand' />}
-                  onClick={() => onOpenObservation(selLink.to.zone)}>{L.decide}</Button>
-              )}
-              {selLink.to.zone && selLink.to.zone !== PULSE_UNZONED && (
-                <Button size='small' variant='outlined' color='inherit' sx={{ textTransform: 'none' }} startIcon={<i className='ri-focus-2-line' />}
-                  onClick={() => setZoneOnly(selLink.to.zone!)}>{L.focusZone}</Button>
-              )}
-            </Box>
-          </Box>
-        )}
-      </Box>)}
-      </Box>
-      {!compact && !hideSide && (<Box sx={{ ...netCard, mt: 1.5 }}>
-        <Box sx={netHead}>
-          <Tabs value={panel} onChange={(_e, v) => setPanel(v)} variant='scrollable' sx={{ maxWidth: '100%', minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
-            <Tab value='flows' label={`${L.flowList} ${model.links.length + built.hiddenLinks}`} />
-            <Tab value='rules' label={L.rules} />
-            <Tab value='scan' label={L.scan} />
-            <Tab value='ungroup' label={L.unzoned} />
-            <Tab value='matrix' label={L.matrix} />
-          </Tabs>
-          {panel !== 'matrix' && <NetSearch label={tr('영역, 주소, 서비스 검색', 'Zone, address, service')} value={query} onChange={setQuery} />}
-          {(panel === 'flows' || panel === 'scan') && <>
-            <NetSelect label={tr('판정', 'Verdict')} value={only ?? ''} onChange={v => switchKind(v as PulseKind || null)} options={[[ '', tr('모든 판정', 'All verdicts') ], ...kinds.map((k): [string,string] => [k,L.kind[k]])]} />
-            <NetSelect label={tr('서비스', 'Service')} value={service} onChange={setService} options={[[ '', tr('모든 서비스', 'All services') ], ...Object.entries(L.cat)]} />
-          </>}
-          {onOpenObservation && <Button size="small" onClick={() => onOpenObservation()}>{tr('막힌 통신 검토', 'Review blocked traffic')}</Button>}
-        </Box>
-        {panel === 'ungroup' && <Box sx={{ p: 1.5 }}>
-          {unassigned.map(g => <Button key={g.key} disabled={!onSelectVm} onClick={() => onSelectVm?.(g.key)}>{g.name} · {g.node} · {g.ips.join(', ')}</Button>)}
-          {!unassigned.length && (input.unzoned ? tr('표시할 대상이 없습니다.', 'No matching guests.') : L.loadingVms)}
-        </Box>}
-        {(panel === 'flows' || panel === 'scan') && (
-          <Box data-testid='pulse-flows'>
-            {rows.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', p: 2 }}>{model.links.length || only ? L.noFlowShown : L.noFlow}</Typography>}
-            {rows.map((l, i) => (
-              <Box key={l.id} {...hoverProps(`link:${l.id}`)} data-testid={`pulse-flow-row-${i}`} role='button' tabIndex={0} aria-pressed={selected === l.id} {...press(() => choose(l.id))}
-                sx={{
-                  display: 'flex', gap: 1.25, alignItems: 'flex-start', px: 1.75, py: 1, borderBottom: 1, borderColor: 'divider',
-                  cursor: 'pointer', bgcolor: selected === l.id ? 'action.selected' : 'transparent', '&:hover': { bgcolor: 'action.hover' },
-                  opacity: !focus || touches(l, focus) ? 1 : 0.45, transition: 'opacity .15s',
-                }}>
-                <Box sx={{ pt: '6px' }}>{dot(l.kind)}</Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant='body2' noWrap sx={{ fontWeight: 600 }}>{endText(l.from)} <Box component='span' sx={{ color: 'text.disabled' }}>→</Box> {endText(l.to)}</Typography>
-                  <Typography variant='caption' color={l.scan ? 'warning.main' : 'text.secondary'} noWrap component='div' sx={{ fontWeight: l.scan ? 700 : 400 }}>
-                    {l.scan ? `⚠ ${linkLabel(L, l)} · ${L.scan}` : l.services.length <= 2 ? l.services.map(s => s.text).join(', ') : linkLabel(L, l)}
-                  </Typography>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
-                  {[vmNames(l.fromVms).join(', '), vmNames(l.toVms).join(', ')].filter(Boolean).join(' → ')}
-                  {l.lastSeen && <div>{new Date(l.lastSeen).toLocaleString()}</div>}
-                </Box>
-                <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                  <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{L.kind[l.kind]}</Typography>
-                  {l.hits !== null && <Typography variant='caption' sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{l.hits.toLocaleString()}</Typography>}
-                </Box>
-              </Box>
-            ))}
-            {built.hiddenLinks > 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.75, py: 1 }}>{L.moreLinks(built.hiddenLinks)}</Typography>}
-          </Box>
-        )}
-        {panel === 'rules' && (
-          <Box data-testid='pulse-rules'>
-            {!rulesShown.length && <Box sx={{ p: 2 }}>{L.noRules}</Box>}
-            {rulesShown.map(r => (
-              <Box key={r.vmKey} {...hoverProps(`vm:${r.vmKey}`)} data-testid={`pulse-rule-${r.vmKey}`}
-                sx={{ px: 1.75, py: 1, borderBottom: 1, borderColor: 'divider', opacity: !focus || vmLit(r.zoneId, r.vmKey) ? 1 : 0.45, transition: 'opacity .15s', '&:hover': { bgcolor: 'action.hover' } }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: r.zoneId === PULSE_UNZONED ? 'text.disabled' : r.color, flexShrink: 0 }} />
-                  <Typography variant='body2' noWrap sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{r.vm}</Typography>
-                  <Typography variant='caption' color='text.secondary' noWrap>{r.zoneId === PULSE_UNZONED ? L.unzoned : r.zone}</Typography>
-                </Box>
-                {r.entries.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ pl: 2 }}>{r.zoneId === PULSE_UNZONED ? L.noZoneRule : L.noRules}</Typography>}
-                {r.entries.map((e, ei) => (
-                  <Box key={ei} sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 2, mt: 0.25 }}>
-                    {dot(e.kind, 6)}
-                    <Typography variant='caption' color='text.secondary' noWrap sx={{ flex: 1, minWidth: 0 }}>{peerText(L, e.peer)} → {r.vm}</Typography>
-                    <Typography variant='caption' noWrap>{e.service}</Typography>
-                  </Box>
-                ))}
-                {r.more > 0 && <Typography variant='caption' color='text.secondary' sx={{ pl: 2 }}>{L.moreEntries(r.more)}</Typography>}
-              </Box>
-            ))}
-            {built.moreRules > 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.75, py: 1 }}>{L.moreRules(built.moreRules)}</Typography>}
-          </Box>
-        )}
-        {panel === 'matrix' && (
-          <Box data-testid='pulse-matrix' sx={{ p: 1.5, overflowX: 'auto' }}>
-            <Box component='table' sx={{ borderCollapse: 'separate', borderSpacing: '3px', fontSize: 11.5,
-              '& th:first-child': { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper' },
-              '& td:focus-visible': { boxShadow: 'inset 0 0 0 2px currentColor' } }}>
-              <thead>
-                <tr>
-                  <Box component='th' sx={{ color: 'text.secondary', fontWeight: 500, textAlign: 'left', pr: 0.5 }}>{L.from} ╲ {L.to}</Box>
-                  {mzones.map(z => <Box component='th' key={z.id} scope='col' title={z.name} sx={{ fontWeight: 600, minWidth: 56, maxWidth: 104, overflowWrap: 'anywhere', color: 'text.secondary' }}>{z.name}</Box>)}
-                </tr>
-              </thead>
-              <tbody>
-                {mzones.map(a => (
-                  <tr key={a.id}>
-                    <Box component='th' scope='row' title={a.name} sx={{ textAlign: 'left', fontWeight: 600, pr: 0.5, minWidth: 80, maxWidth: 104, overflowWrap: 'anywhere' }}>{a.name}</Box>
-                    {mzones.map(b => {
-                      const ls = cellOf(a.id, b.id)
-                      const k = worst(ls)
-                      const n = ls.reduce((s, l) => s + l.services.length, 0)
-                      return (
-                        <Box component='td' key={b.id} data-testid={`pulse-cell-${a.id}-${b.id}`} role={k ? 'button' : undefined} tabIndex={k ? 0 : undefined}
-                          {...(k ? press(() => pick(ls.find(l => l.kind === k)!.id)) : {})} {...(k ? hoverProps(`link:${ls.find(l => l.kind === k)!.id}`) : {})}
-                          aria-label={k ? `${a.name} → ${b.name} · ${L.kind[k]} · ${n}` : undefined}
-                          title={k ? `${a.name} → ${b.name} · ${L.kind[k]} · ${n}` : undefined}
-                          sx={{ width: 40, height: 30, textAlign: 'center', borderRadius: '3px', fontWeight: 700, cursor: k ? 'pointer' : 'default', fontVariantNumeric: 'tabular-nums',
-                            bgcolor: a.id === b.id ? 'transparent' : k ? alpha(C[k], dark ? 0.28 : 0.16) : rowBg, color: k ? C[k] : 'text.disabled',
-                            outline: ls.some(l => l.scan) ? `2px solid ${WARN}` : 'none' }}>
-                          {a.id === b.id ? '' : k ? n : L.none}
-                        </Box>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </Box>
-          </Box>
-        )}
-      </Box>
-      )}
     </Box>
   )
 }
+
 
 /** 글자 폭에 맞춰 자름 (한글 · 영문 섞여도) */
 function fitText(t: string, size: number, maxW: number) {

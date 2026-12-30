@@ -6,9 +6,9 @@ import { roundedPath } from './pulseGrid'
 export const endpoint = (e: PulseEnd) => e.zone ? 'zone:' + e.zone : 'end:' + e.kind
 export const pairKey = (l: PulseLink) => JSON.stringify([endpoint(l.from), endpoint(l.to)].sort())
 export type PulseNode = Box & { key: string }
-const CARD = 188
-const HEIGHT = 88
-const PAD = 52
+const CARD = 200
+const HEIGHT = 92
+const PAD = 92
 
 // 행마다 다른 간격으로 공간을 채운 뒤, 허용 경로가 짧고 왼쪽에서 오른쪽으로
 // 이어지는 자리를 고른다. 외부와 미배정은 왼쪽, 외부 목적지는 오른쪽에 둔다.
@@ -18,14 +18,14 @@ function arrange(model: PulseModel) {
   if (model.hiddenZones) keys.push('end:others')
   const n = keys.length + Number(model.external) + Number(model.outside) + Number(!!left)
   const rows = Math.max(model.external && left ? 2 : 1, Math.round(Math.sqrt(n / 1.65)))
-  const cols = Math.ceil(n / rows)
-  const width = 2 * PAD + CARD + (cols - 1) * 298
+  const cols = Math.max(1, Math.ceil(n / rows))
+  const width = 2 * 48 + CARD + (cols - 1) * 300
   const height = 2 * PAD + HEIGHT + (rows - 1) * 220
   const nodes = new Map<string, PulseNode>()
   const movable: string[] = []
   for (let row = 0; row < rows; row++) {
     const count = Math.floor((row + 1) * n / rows) - Math.floor(row * n / rows)
-    const gap = Math.min(366, (width - 2 * PAD - CARD) / Math.max(1, count - 1))
+    const gap = Math.min(366, (width - 2 * 48 - CARD) / Math.max(1, count - 1))
     for (let col = 0; col < count; col++) {
       const fixed = row === 0 && !col && model.external ? 'end:external'
         : row === rows - 1 && !col && left ? left
@@ -93,16 +93,24 @@ function curve(a: PulseNode, b: PulseNode, bend: number, stop: boolean) {
 }
 
 // 긴 선이 중간 카드를 가로지르면 출발·도착 행 사이의 빈 공간을 따라 우회한다.
-function detour(a: PulseNode, b: PulseNode, lane: number, stop: boolean, width: number) {
+function detour(a: PulseNode, b: PulseNode, lane: number, stop: boolean, width: number, obstacles: PulseNode[]) {
   const sign = b.y > a.y ? 1 : -1
-  const side = b.x > a.x ? 1 : -1
-  const gutter = side > 0 ? width - 24 : 24
+
   const via = (p: Pt, direction: number) => ({ x: p.x + lane * 8, y: p.y + direction * 92 + lane * 6 })
   const sameRow = Math.abs(a.y - b.y) < 50
   const first = via(a, sameRow ? -1 : sign)
   const last = via(b, sameRow ? -1 : -sign)
   const start = anchor(a, first, 3), end = anchor(b, last, stop ? 12 : 5)
-  const middle = Math.abs(first.y - last.y) > 90 ? [{ x: gutter, y: first.y }, { x: gutter, y: last.y }] : []
+  // 여러 행을 건너뛸 때는 가운데와 가장 가까운 빈 세로 통로를 찾는다.
+  const middle: Pt[] = []
+  if (Math.abs(first.y - last.y) > 90) {
+    const between = obstacles.filter(o => o.y > Math.min(first.y, last.y) && o.y < Math.max(first.y, last.y))
+    const mid = (first.x + last.x) / 2
+    const gaps = [24, width - 24, mid, ...between.flatMap(o => [o.x - o.w / 2 - 25, o.x + o.w / 2 + 25])]
+    const x = gaps.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))
+      .find(x => x >= 12 && x <= width - 12 && between.every(o => Math.abs(x - o.x) > o.w / 2 + 16)) ?? 24
+    middle.push({ x, y: first.y }, { x, y: last.y })
+  }
   const pts = [start, first, ...middle, last, end]
   const at = (t: number) => ({ x: first.x + ((middle[0] ?? last).x - first.x) * t, y: first.y + ((middle[0] ?? last).y - first.y) * t })
   return { start, end, at, d: roundedPath(pts, 34) }
@@ -111,7 +119,11 @@ function detour(a: PulseNode, b: PulseNode, lane: number, stop: boolean, width: 
 export function pulseLayout(model: PulseModel, label: (link: PulseLink) => string) {
   const { nodes, width, height } = arrange(model)
   const boxes = [...nodes.values()]
-  const taken: Box[] = boxes.map(b => ({ ...b, h: b.h + 32, w: b.w + 12 }))
+  const taken: Box[] = [
+    ...boxes.map(b => ({ ...b, h: b.h + 32, w: b.w + 12 })),
+    { x: width / 2, y: 0, w: width, h: 0 }, { x: width / 2, y: height, w: width, h: 0 },
+    { x: 0, y: height / 2, w: 0, h: height }, { x: width, y: height / 2, w: 0, h: height },
+  ]
   const pairs = new Map<string, PulseLink[]>()
   for (const link of model.links) {
     const key = pairKey(link)
@@ -136,18 +148,27 @@ export function pulseLayout(model: PulseModel, label: (link: PulseLink) => strin
     let path = curve(a, b, bend, stop)
     if (!clear(path.at)) {
       const alternate = [132, -132, 248, -248, 360, -360].map(delta => curve(a, b, bend + delta, stop))
-      path = alternate.find(p => clear(p.at)) ?? detour(a, b, lane, stop, width)
+      path = alternate.find(p => clear(p.at)) ?? detour(a, b, lane, stop, width, obstacles)
     }
     taken.push({ ...path.end, w: 24, h: 24 })
-    return { ...path, link, text: label(link), label: null as Box | null }
+    return { ...path, link, text: label(link), label: null as Box | null, offset: 0 }
   })
   // 스캔, 짧은 선 순으로 배정한다. 자리가 없으면 툴팁과 상세에만 표시한다.
   const length = (r: typeof routes[number]) => Math.hypot(r.end.x - r.start.x, r.end.y - r.start.y)
   for (const r of [...routes].sort((a, b) => Number(b.link.scan) - Number(a.link.scan) || length(a) - length(b))) {
-    const w = Math.ceil(textWidth(r.text, 13) + (r.link.scan ? 37 : 19))
+    const w = Math.ceil(textWidth(r.text, 14) + (r.link.scan ? 37 : 19))
     if (w > 185) continue
-    const box = placeLabel(r.at, w, 24, taken)
-    if (box && box.x >= w / 2 && box.x <= width - w / 2 && box.y >= 12 && box.y <= height - 12) r.label = box
+    let box = placeLabel(r.at, w, 24, taken)
+    // 특히 스캔 경고가 짧은 선보다 넓을 때는 선에 가장 가까운 여백을 쓴다.
+    for (const dy of [-24, 24, -48, 48, -72, 72]) {
+      if (box) break
+      box = placeLabel(t => {
+        const p = r.at(t)
+        return { x: p.x, y: p.y + dy }
+      }, w, 24, taken)
+      if (box) r.offset = dy
+    }
+    r.label = box
   }
   return { nodes, width, height, routes }
 }
