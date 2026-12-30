@@ -11319,6 +11319,13 @@
     "unavailable": "Unavailable",
     "connect": "Select a connection to see network security status."
   },
+  "networkDrift": {
+    "driftCount": "{count, number} 项配置偏差",
+    "driftReason": "Proxmox 防火墙设置与 MOAVI 策略不一致。",
+    "driftUnavailable": "无法检查配置偏差",
+    "driftPartial": "部分集群无法检查",
+    "driftReview": "查看"
+  },
   "networkPage": {
     "loadError": "部分防火墙数据无法加载，下方列表可能不完整：{error}",
     "devNoticeTitle": "功能正在开发中",

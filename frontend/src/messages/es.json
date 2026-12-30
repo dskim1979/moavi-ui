@@ -11319,6 +11319,13 @@
     "unavailable": "Unavailable",
     "connect": "Select a connection to see network security status."
   },
+  "networkDrift": {
+    "driftCount": "{count, plural, one {# discrepancia de configuración} other {# discrepancias de configuración}}",
+    "driftReason": "La configuración del cortafuegos de Proxmox difiere de la política de MOAVI.",
+    "driftUnavailable": "No se pudieron comprobar las discrepancias de configuración",
+    "driftPartial": "No se pudieron comprobar algunos clústeres",
+    "driftReview": "Revisar"
+  },
   "networkPage": {
     "loadError": "No se pudieron cargar algunos datos del cortafuegos, por lo que las listas siguientes pueden estar incompletas: {error}",
     "devNoticeTitle": "Función en desarrollo activo",

@@ -8740,6 +8740,52 @@ n7("src/app/(dashboard)/automation/network/components/microseg/MicrosegTab.tsx",
     ("          <CheckNowButton\n", "          <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />\n          <CheckNowButton\n", "<MoaviAutoAssign "),
 ])
 
+# 네트워크 보안 · 현황과 두 흐름 지도에 설정 불일치 합계 및 조회 실패 표시
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ("import MicrosegTab from './components/microseg/MicrosegTab'\nimport MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'\nimport MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'\n",
+     "import MicrosegTab from './components/microseg/MicrosegTab'\nimport MoaviDriftNotice from '@/components/moavi/enterprise/network/MoaviDriftNotice'\nimport MoaviEnterpriseModule, { groupOf, type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'\nimport MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'\n",
+     "import MoaviDriftNotice from '@/components/moavi/enterprise/network/MoaviDriftNotice'"),
+    ('    setObservationFocus(null)\n  }\n',
+     '    setObservationFocus(null)\n  }\n\n  const openMicroseg = (subTab?: MicrosegSubTab, focus?: ObservationFocus) => {\n    changeTab(TAB.microseg)\n    setMicrosegSubTab(subTab ?? null)\n    if (subTab) setMsSub(subTab)\n    setObservationFocus(focus ?? null)\n  }\n',
+     '  const openMicroseg = (subTab?: MicrosegSubTab, focus?: ObservationFocus) => {'),
+    ('\n          {/* Tab: Dashboard */}\n',
+     "\n          {enterpriseConnection && groupOf(netGroups, shellValue)?.key === 'overview' && (\n            <MoaviDriftNotice connectionId={enterpriseConnection} connections={connections} onOpenDrifts={() => openMicroseg('drifts')} />\n          )}\n\n          {/* Tab: Dashboard */}\n",
+     "          {enterpriseConnection && groupOf(netGroups, shellValue)?.key === 'overview' && ("),
+    ('              onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}\n              onOpenMicroseg={(subTab, focus) => { changeTab(TAB.microseg); setMicrosegSubTab(subTab ?? null); if (subTab) setMsSub(subTab); setObservationFocus(focus ?? null) }}\n              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}\n',
+     '              onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}\n              onOpenMicroseg={openMicroseg}\n              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}\n',
+     '              onOpenMicroseg={openMicroseg}'),
+])
+n7("src/messages/de.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# Konfigurationsabweichung} other {# Konfigurationsabweichungen}}",\n    "driftReason": "Die Proxmox-Firewall-Einstellungen weichen von der MOAVI-Richtlinie ab.",\n    "driftUnavailable": "Konfigurationsabweichungen konnten nicht geprüft werden",\n    "driftPartial": "Einige Cluster konnten nicht geprüft werden",\n    "driftReview": "Prüfen"\n  },\n  "networkPage": {\n',
+     '  "networkDrift": {'),
+])
+n7("src/messages/en.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# configuration drift} other {# configuration drifts}}",\n    "driftReason": "Proxmox firewall settings differ from the MOAVI policy.",\n    "driftUnavailable": "Could not check for configuration drift",\n    "driftPartial": "Some clusters could not be checked",\n    "driftReview": "Review"\n  },\n  "networkPage": {\n',
+     '  "networkDrift": {'),
+])
+n7("src/messages/es.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# discrepancia de configuración} other {# discrepancias de configuración}}",\n    "driftReason": "La configuración del cortafuegos de Proxmox difiere de la política de MOAVI.",\n    "driftUnavailable": "No se pudieron comprobar las discrepancias de configuración",\n    "driftPartial": "No se pudieron comprobar algunos clústeres",\n    "driftReview": "Revisar"\n  },\n  "networkPage": {\n',
+     '  "networkDrift": {'),
+])
+n7("src/messages/fr.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# écart de configuration} other {# écarts de configuration}}",\n    "driftReason": "Les paramètres du pare-feu Proxmox diffèrent de la politique MOAVI.",\n    "driftUnavailable": "Impossible de vérifier les écarts de configuration",\n    "driftPartial": "Impossible de vérifier certains clusters",\n    "driftReview": "Vérifier"\n  },\n  "networkPage": {\n',
+     '  "networkDrift": {'),
+])
+n7("src/messages/ko.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkDrift": {\n    "driftCount": "설정 불일치 {count, number}건",\n    "driftReason": "Proxmox 방화벽 설정이 MOAVI 정책과 다릅니다.",\n    "driftUnavailable": "설정 불일치 확인 못 함",\n    "driftPartial": "일부 클러스터 확인 못 함",\n    "driftReview": "확인"\n  },\n  "networkPage": {\n',
+     '  "networkDrift": {'),
+])
+n7("src/messages/zh-CN.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkDrift": {\n    "driftCount": "{count, number} 项配置偏差",\n    "driftReason": "Proxmox 防火墙设置与 MOAVI 策略不一致。",\n    "driftUnavailable": "无法检查配置偏差",\n    "driftPartial": "部分集群无法检查",\n    "driftReview": "查看"\n  },\n  "networkPage": {\n',
+     '  "networkDrift": {'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

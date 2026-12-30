@@ -11434,6 +11434,13 @@
     "unavailable": "Unavailable",
     "connect": "Select a connection to see network security status."
   },
+  "networkDrift": {
+    "driftCount": "{count, plural, one {# configuration drift} other {# configuration drifts}}",
+    "driftReason": "Proxmox firewall settings differ from the MOAVI policy.",
+    "driftUnavailable": "Could not check for configuration drift",
+    "driftPartial": "Some clusters could not be checked",
+    "driftReview": "Review"
+  },
   "networkPage": {
     "loadError": "Some firewall data could not be loaded, so the lists below may be incomplete: {error}",
     "devNoticeTitle": "Feature under active development",

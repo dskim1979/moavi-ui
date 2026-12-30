@@ -11279,6 +11279,13 @@
     "unavailable": "Unavailable",
     "connect": "Select a connection to see network security status."
   },
+  "networkDrift": {
+    "driftCount": "{count, plural, one {# Konfigurationsabweichung} other {# Konfigurationsabweichungen}}",
+    "driftReason": "Die Proxmox-Firewall-Einstellungen weichen von der MOAVI-Richtlinie ab.",
+    "driftUnavailable": "Konfigurationsabweichungen konnten nicht geprüft werden",
+    "driftPartial": "Einige Cluster konnten nicht geprüft werden",
+    "driftReview": "Prüfen"
+  },
   "networkPage": {
     "loadError": "Einige Firewall-Daten konnten nicht geladen werden, die folgenden Listen sind möglicherweise unvollständig: {error}",
     "devNoticeTitle": "Feature under aktiv development",

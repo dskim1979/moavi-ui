@@ -27,7 +27,8 @@ import ObjectsTab from './components/ObjectsTab'
 import SecurityGroupsPanel from './components/rules/SecurityGroupsPanel'
 import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
-import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+import MoaviDriftNotice from '@/components/moavi/enterprise/network/MoaviDriftNotice'
+import MoaviEnterpriseModule, { groupOf, type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
 import FlowsTab from './components/flows/FlowsTab'
 import ClusterGroupProbe from './components/microseg/ClusterGroupProbe'
@@ -99,6 +100,13 @@ export default function NetworkAutomationPage() {
     setGuestFilter(null)
     setMicrosegSubTab(null)
     setObservationFocus(null)
+  }
+
+  const openMicroseg = (subTab?: MicrosegSubTab, focus?: ObservationFocus) => {
+    changeTab(TAB.microseg)
+    setMicrosegSubTab(subTab ?? null)
+    if (subTab) setMsSub(subTab)
+    setObservationFocus(focus ?? null)
   }
 
   // ── Connections ──
@@ -347,6 +355,10 @@ export default function NetworkAutomationPage() {
             </Box>
           )}
 
+          {enterpriseConnection && groupOf(netGroups, shellValue)?.key === 'overview' && (
+            <MoaviDriftNotice connectionId={enterpriseConnection} connections={connections} onOpenDrifts={() => openMicroseg('drifts')} />
+          )}
+
           {/* Tab: Dashboard */}
           {activeTab === TAB.dashboard && (
             <DashboardTab
@@ -369,7 +381,7 @@ export default function NetworkAutomationPage() {
               onNavigateTab={changeTab}
               onNavigateRulesSubTab={setRulesSubTab}
               onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}
-              onOpenMicroseg={(subTab, focus) => { changeTab(TAB.microseg); setMicrosegSubTab(subTab ?? null); if (subTab) setMsSub(subTab); setObservationFocus(focus ?? null) }}
+              onOpenMicroseg={openMicroseg}
               onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}
             />
           )}

@@ -11319,6 +11319,13 @@
     "unavailable": "Unavailable",
     "connect": "Select a connection to see network security status."
   },
+  "networkDrift": {
+    "driftCount": "{count, plural, one {# écart de configuration} other {# écarts de configuration}}",
+    "driftReason": "Les paramètres du pare-feu Proxmox diffèrent de la politique MOAVI.",
+    "driftUnavailable": "Impossible de vérifier les écarts de configuration",
+    "driftPartial": "Impossible de vérifier certains clusters",
+    "driftReview": "Vérifier"
+  },
   "networkPage": {
     "loadError": "Une partie des données du pare-feu n'a pas pu être chargée, les listes ci-dessous peuvent être incomplètes : {error}",
     "devNoticeTitle": "Fonctionnalité en cours de développement",
