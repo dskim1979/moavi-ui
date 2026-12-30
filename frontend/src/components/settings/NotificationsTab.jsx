@@ -1,7 +1,7 @@
 'use client'
 
 import { mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 
 import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
@@ -48,7 +48,9 @@ async function fetchJson(url, init) {
 return json
 }
 
-export default function NotificationsTab() {
+export default function NotificationsTab({ jump } = {}) {
+  const root = useRef(null)
+  const mail = useTranslations('settingsMail')
   const t = useTranslations()
   const locale = useLocale()
   const en = locale === 'en'
@@ -165,6 +167,33 @@ return
     loadSettings()
   }, [])
 
+  // Search switches panels in place so drafts and save boundaries survive.
+  useEffect(() => {
+    if (!jump) return
+    setTab(jump.target === 'types' ? 1 : ['channels', 'retention', 'url'].includes(jump.target) ? 3 : 0)
+  }, [jump])
+
+  useEffect(() => {
+    if (loading || !jump?.target || !root.current) return
+    const fields = {
+      recipients: en ? 'notifications.emailAddresses' : 'notifications.defaultRecipients',
+      smtpPort: 'notifications.smtp.port', smtp: 'notifications.smtp.server',
+      sender: 'notifications.smtp.senderEmail', url: 'notifications.publicUrl', retention: 'notifications.retention.label'
+    }
+    const label = fields[jump.target]
+    const panel = root.current.querySelectorAll('[role=tabpanel]')[tab]
+    if (!panel || !label) return
+    const input = Array.from(panel.querySelectorAll('input')).find(el => el.getAttribute('aria-label') === t(label))
+    if (!input) return
+    const focus = () => { input.focus(); input.scrollIntoView?.({ block: 'center' }) }
+    if (!input.disabled) { focus(); return }
+    const observer = new MutationObserver(() => {
+      if (!input.disabled) { observer.disconnect(); focus() }
+    })
+    observer.observe(input, { attributes: true, attributeFilter: ['disabled'] })
+    return () => observer.disconnect()
+  }, [jump, loading, tab, en, t])
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 300 }}>
@@ -256,7 +285,15 @@ return
   const numberSx = { '&&': { m: 0 }, width: 84, '& input': { py: 0.5, px: 1, textAlign: 'right' } }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} data-testid='notification-settings'>
+    <Box ref={root} sx={{
+      display: 'flex', flexDirection: 'column', gap: '16px', '--settings-title-height': '62px',
+      '--settings-row-height': '52px', '--settings-title-size': '16px',
+      '& [role=tabpanel]': { gap: '16px' },
+      '& h3': { fontWeight: 700 },
+      '& input:focus': { outlineOffset: 2 },
+      '& .MuiInputBase-root.Mui-focused': { bgcolor: 'action.hover' },
+      '& > :last-child:not([role=tabpanel])': { bottom: 0, p: 2.5, bgcolor: 'background.paper', borderRadius: '12px', border: 1, borderColor: 'divider' }
+    }} data-testid='notification-settings'>
       {message && (
         <Alert severity={message.type} onClose={() => setMessage(null)}>
           {message.text}
@@ -266,15 +303,18 @@ return
       <SettingTabs
         value={tab} onChange={setTab}
         tabs={[
-          { icon: 'ri-mail-send-line', label: en ? 'Mail' : '메일' },
-          { icon: 'ri-notification-3-line', label: en ? 'What to notify' : '받을 알림' },
-          { icon: 'ri-server-line', label: en ? 'Hardware (BMC)' : '하드웨어(BMC)', hidden: noBmc },
-          { icon: 'ri-webhook-line', label: en ? 'Channels and history' : '채널과 기록' }
+          { icon: 'ri-mail-send-line', label: mail('mail') },
+          { icon: 'ri-notification-3-line', label: t('settingsHub.types') },
+          { icon: 'ri-server-line', label: mail('hardware'), hidden: noBmc },
+          { icon: 'ri-webhook-line', label: t('settingsHub.channels') }
         ]}
       />
 
       {/* 1. 메일 */}
       <SettingTabPanel active={tab === 0}>
+        {settings.email?.enabled && !settings.email?.default_recipients?.length && (
+          <Alert severity='warning'>{mail('warning')}</Alert>
+        )}
         <SettingColumns>
           <SettingSection
             icon='ri-mail-send-line' title={t('notifications.smtpConfig')}
@@ -291,7 +331,7 @@ return
                 value={settings.email?.smtp_host || ''} onChange={v => setEmail({ smtp_host: v })} />
               {/* ?? and not ||: with || a committed 0 is laundered back to 587 on
                   the way in, and the field snaps to 587 under the cursor. */}
-              <SettingRow label={t('notifications.smtp.port')} hint={t('notifications.smtp.portHelper')}>
+              <SettingRow label={t('notifications.smtp.port')} hint='587 / 465'>
                 <NumericTextField
                   type='number' size='small' value={settings.email?.smtp_port ?? 587} onChange={port => setEmail({ smtp_port: port })}
                   fallback={587} inputProps={{ 'aria-label': t('notifications.smtp.port') }} sx={numberSx}
@@ -301,17 +341,28 @@ return
                 value={settings.email?.smtp_user || ''} onChange={v => setEmail({ smtp_user: v })} />
               <TextRow label={t('notifications.smtp.password')} placeholder='••••••••' secret autoComplete='new-password'
                 value={settings.email?.smtp_password || ''} onChange={v => setEmail({ smtp_password: v })} />
-              <SwitchRow label={t('notifications.smtp.starttls')} checked={settings.email?.use_starttls ?? true}
+              <Typography variant='subtitle2' sx={{ mx: 3, mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }}>{mail('security')}</Typography>
+              <SwitchRow label={mail('upgrade')} checked={settings.email?.use_starttls ?? true}
                 onChange={v => setEmail({ use_starttls: v, use_tls: false })} />
-              <SwitchRow label={t('notifications.smtp.tlsDirect')} checked={settings.email?.use_tls || false}
+              <SwitchRow label={mail('direct')} checked={settings.email?.use_tls || false}
                 onChange={v => setEmail({ use_tls: v, use_starttls: false })} />
               <SwitchRow label={t('notifications.smtp.skipCertErrors')} help={t('notifications.smtp.skipCertWarning')}
                 checked={settings.email?.skip_verify || false} onChange={v => setEmail({ skip_verify: v })} />
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 3 }}>
+                <Button
+                  variant='outlined'
+                  onClick={testConnection}
+                  disabled={testingConnection || !settings.email?.smtp_host}
+                  startIcon={testingConnection ? <CircularProgress size={16} /> : <i className='ri-link' />}
+                >
+                  {t('notifications.smtp.testConnection')}
+                </Button>
+              </Box>
             </Box>
           </SettingSection>
 
           <SettingStack>
-            <SettingSection icon='ri-group-line' title={en ? 'Sender and recipients' : '보내는 사람과 받는 사람'}>
+            <SettingSection icon='ri-group-line' title={mail('sender')}>
               <Box sx={mailSx}>
                 <TextRow label={t('notifications.smtp.senderEmail')} placeholder='noreply@example.go.kr'
                   value={settings.email?.smtp_from || ''} onChange={v => setEmail({ smtp_from: v })} />
@@ -363,11 +414,11 @@ return
                   onChange={limit => setSettings(s => ({ ...s, rate_limit_per_hour: limit }))}
                   fallback={100} inputProps={{ 'aria-label': t('notifications.rateLimit') }} sx={numberSx}
                 />
-                <Typography variant='caption' color='text.secondary'>{en ? 'emails' : '통'}</Typography>
+                <Typography variant='caption' color='text.secondary'>{mail('unit')}</Typography>
               </SettingRow>
             </SettingSection>
 
-            <SettingSection icon='ri-send-plane-line' title={en ? 'Test' : '시험'}>
+            <SettingSection icon='ri-send-plane-line' title={mail('test')}>
               <Box sx={{ ...mailSx, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, px: 3, py: 1 }}>
                 <TextField
                   size='small'
@@ -387,15 +438,7 @@ return
                 >
                   {t('notifications.smtp.sendTest')}
                 </Button>
-                <Button
-                  variant='outlined'
-                  onClick={testConnection}
-                  disabled={testingConnection || !settings.email?.smtp_host}
-                  startIcon={testingConnection ? <CircularProgress size={16} /> : <i className='ri-link' />}
-                >
-                  {t('notifications.smtp.testConnection')}
-                </Button>
-              </Box>
+              </Box>{/* MOAVI: 메일 발송 시험 */}
             </SettingSection>
           </SettingStack>
         </SettingColumns>
@@ -403,13 +446,13 @@ return
 
       {/* 2. 받을 알림 */}
       <SettingTabPanel active={tab === 1}>
-        <SettingSection icon='ri-filter-3-line' title={en ? 'Default' : '기본값'}>
+        <SettingSection icon='ri-filter-3-line' title={mail('default')}>
           <SettingRow
-            label={en ? 'Default minimum severity' : '기본 최소 심각도'}
+            label={mail('severity')}
             hint={t('notifications.categorySeverityHelper')}
           >
             <SmallSelect
-              label={en ? 'Default minimum severity' : '기본 최소 심각도'} width={210}
+              label={mail('severity')} width={210}
               value={settings.min_severity || 'warning'} onChange={v => setSettings(s => ({ ...s, min_severity: v }))}
             >
               {severityItems}
@@ -417,7 +460,7 @@ return
           </SettingRow>
         </SettingSection>
 
-        <SettingSection icon='ri-notification-3-line' title={en ? 'Notification types' : '알림 종류'}>
+        <SettingSection icon='ri-notification-3-line' title={mail('kinds')}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2.5 }}>
             {renderCategoryRow({
               typeKey: 'alert',
@@ -515,7 +558,7 @@ return
         <NotificationChannelsCard />
         <SettingColumns>
           {/* Address the channel messages link back to; empty = no link. */}
-          <SettingSection icon='ri-global-line' title={en ? 'Link in messages' : '메시지 안의 링크'}>
+          <SettingSection icon='ri-global-line' title={mail('link')}>
             <TextRow label={t('notifications.publicUrl')} help={t('notifications.publicUrlHelper')} placeholder='https://moavi.example.com'
               value={settings.public_url || ''} onChange={v => setSettings(s => ({ ...s, public_url: v }))} />
           </SettingSection>
@@ -524,10 +567,7 @@ return
       </SettingTabPanel>
 
       {tab !== 2 && (
-        <SettingActionBar note={tab === 3
-          ? (en ? 'Channels and the retention save on their own. The button saves the URL and the other tabs.' : '채널과 보존 기간은 각자 저장됩니다. 저장 버튼은 공개 URL과 다른 탭의 값을 저장합니다.')
-          : (en ? 'Save stores the values of every tab at once.' : '저장을 누르면 모든 탭의 값이 함께 저장됩니다.')}
-        >
+        <SettingActionBar note={mail('save')}>
           <Button variant='outlined' color='secondary' onClick={loadSettings} disabled={saving} startIcon={<i className='ri-refresh-line' />}>
             {t('common.reset')}
           </Button>

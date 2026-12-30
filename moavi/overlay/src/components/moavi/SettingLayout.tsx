@@ -7,7 +7,7 @@
 
 import { useState, type ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { Box, IconButton, Select, Switch, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material'
 
 const CONTROL_SX = { '&&': { m: 0 }, '& .MuiInputBase-input': { py: 1.25, px: 2 } } as const
@@ -31,10 +31,10 @@ export function SettingSection({ icon, title, desc, action, children }: {
 }) {
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', overflow: 'hidden', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 1, borderBottom: 1, borderColor: 'divider' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 'var(--settings-title-height, 42px)', flexWrap: 'wrap', px: 3, py: 1, borderBottom: 1, borderColor: 'divider' }}>
         <i className={icon} style={{ fontSize: 18 }} />
-        <Typography variant='subtitle2' component='h3' sx={{ color: 'text.primary', fontWeight: 600, flexShrink: 0 }}>{title}</Typography>
-        <Typography variant='caption' color='text.secondary' component='div' sx={{ flex: 1, minWidth: 0 }}>{desc}</Typography>
+        <Typography variant='subtitle2' component='h3' sx={{ color: 'text.primary', fontWeight: 600, fontSize: 'var(--settings-title-size, 0.875rem)' }}>{title}</Typography>
+        <Typography variant='caption' color='text.secondary' component='div' sx={{ flex: 1, minWidth: desc ? 'min(100%,180px)' : 0 }}>{desc}</Typography>
         {action}
       </Box>
       <Box sx={{ py: 0.5 }}>{children}</Box>
@@ -50,8 +50,8 @@ export function SettingRow({ label, hint, help, labelWidth, top, children }: {
     <Typography variant='body2' component='span' color='text.primary' sx={help ? { cursor: 'help' } : undefined}>{label}</Typography>
   )
   return (
-    <Box sx={{ display: 'flex', alignItems: top ? 'flex-start' : 'center', gap: 1.5, px: 3, minHeight: 42, ...(top && { py: 1 }) }}>
-      <Box sx={{ flex: labelWidth ? `0 0 ${labelWidth}px` : 1, minWidth: 0, ...(top && { pt: 1 }) }}>
+    <Box sx={{ display: 'flex', alignItems: top ? 'flex-start' : 'center', gap: 1.5, px: 3, minHeight: 'var(--settings-row-height, 42px)', ...(top && { py: 1 }) }}>
+      <Box sx={{ flex: labelWidth ? `0 0 min(40%, ${labelWidth}px)` : 1, minWidth: 0, ...(top && { pt: 1 }) }}>
         {help ? <Tooltip title={help} placement='top-start' describeChild>{name}</Tooltip> : name}
         {hint && <Typography variant='caption' color='text.secondary' component='span' sx={{ ml: 2.5 }}>{hint}</Typography>}
       </Box>
@@ -67,9 +67,9 @@ export function TextRow({ label, help, value, onChange, secret, multiline, mono,
   secret?: boolean; multiline?: boolean; mono?: boolean; error?: boolean; errorText?: string
   placeholder?: string; disabled?: boolean; autoComplete?: string; onFocus?: () => void; onBlur?: () => void
 }) {
-  const en = useLocale() === 'en'
+  const t = useTranslations('settingsMail')
   const [shown, setShown] = useState(false)
-  const toggle = shown ? (en ? 'Hide' : '숨기기') : (en ? 'Show' : '보기')
+  const toggle = t(shown ? 'hide' : 'show')
   return (
     <SettingRow label={label} help={help} labelWidth={LABEL_WIDTH} top={multiline || !!errorText}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
