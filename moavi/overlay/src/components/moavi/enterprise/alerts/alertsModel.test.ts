@@ -59,6 +59,9 @@ describe('cause groups', () => {
   it('links only supported addresses with a matching grant', () => {
     expect(inventoryLink(a('x'), () => false)).toBeUndefined()
     expect(inventoryLink(a('vmw-1'), () => true)).toBeUndefined()
+    expect(inventoryLink(a('x', { resource_type: 'storage' }), () => true)).toBeUndefined()
+    expect(inventoryLink(a('x', { resource_type: 'storage', storage_id: 'local' }), () => true))
+      .toBe('/infrastructure/inventory?selectType=storage&selectId=c%3Alocal')
     expect(inventoryLink(a('x'), (p, k, id) => p === 'node.view' && k === 'node' && id === 'c:pve1'))
       .toBe('/infrastructure/inventory?selectType=node&selectId=c%3Apve1')
     expect(inventoryLink(a('x', { resource_type: 'vm', resource: '102' }), () => true))

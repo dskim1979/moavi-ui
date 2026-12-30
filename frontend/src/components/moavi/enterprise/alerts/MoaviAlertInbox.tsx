@@ -1,187 +1,168 @@
 'use client'
 
-import { Fragment, useMemo, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Menu, MenuItem } from '@mui/material'
 
-import { useLocale } from 'next-intl'
-import { Box, Button, IconButton, Skeleton, Tooltip, Typography } from '@mui/material'
-import { alpha, useTheme } from '@mui/material/styles'
+import { byCause, gaugeOf, kindOf, repeats, resourceLabel, sourceOf, type InboxAlert } from './alertsModel'
+import { icons, type AlertDisplay } from './useAlertDisplay'
 
-import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
-
-import { gaugeOf, groupByResource, type AlertStatus, type InboxAlert } from './alertsModel'
-import { SEV_COLOR } from './MoaviAlertsSummary'
-
-const TEXT = {
-  ko: {
-    kinds: { node: '노드', vm: 'VM', qemu: 'VM', lxc: '컨테이너', storage: '저장소', server: '서버', cluster: '클러스터', ceph: 'Ceph' } as Record<string, string>,
-    count: (n: number) => `알림 ${n}`,
-    since: (t: string) => `${t}부터`,
-    repeat: (n: number) => `${n}번 반복`,
-    ackBy: (by: string) => `${by} 확인함`,
-    acked: '확인함',
-    silencedUntil: (d: string) => `${d}까지 끔`,
-    silencedForever: '계속 끔',
-    resolved: '해결됨',
-    limit: (v: string) => `기준 ${v}`,
-    ack: '확인', resolve: '해결로', mute: '잠시 끄기', unmute: '다시 켜기', del: '삭제',
-    empty: '이 조건에 맞는 알림이 없어요',
-  },
-  en: {
-    kinds: { node: 'Node', vm: 'VM', qemu: 'VM', lxc: 'Container', storage: 'Storage', server: 'Server', cluster: 'Cluster', ceph: 'Ceph' } as Record<string, string>,
-    count: (n: number) => `${n} alert${n === 1 ? '' : 's'}`,
-    since: (t: string) => `since ${t}`,
-    repeat: (n: number) => `${n}× repeated`,
-    ackBy: (by: string) => `acknowledged by ${by}`,
-    acked: 'acknowledged',
-    silencedUntil: (d: string) => `muted until ${d}`,
-    silencedForever: 'muted',
-    resolved: 'resolved',
-    limit: (v: string) => `limit ${v}`,
-    ack: 'Acknowledge', resolve: 'Resolve', mute: 'Mute', unmute: 'Unmute', del: 'Delete',
-    empty: 'No alerts match',
-  },
-}
-
-const KIND_ICON: Record<string, string> = { node: 'ri-server-line', vm: 'ri-computer-line', qemu: 'ri-computer-line', lxc: 'ri-instance-line', storage: 'ri-hard-drive-2-line', server: 'ri-cpu-line', cluster: 'ri-stack-line', ceph: 'ri-database-2-line' }
-
-export interface MoaviAlertInboxProps {
+type Props = {
   alerts: InboxAlert[]
-  loading?: boolean
+  loading: boolean
+  unavailable: boolean
+  display: AlertDisplay
+  timeAgo: (s: string) => string
   connName: (id: string) => string | undefined
-  timeAgo: (iso: string) => string
+  href: (a: InboxAlert) => string | undefined
+  canManage: boolean
   onAck: (id: string) => void
   onResolve: (id: string) => void
-  onMute: (e: MouseEvent<HTMLElement>, fingerprint: string) => void
+  onMute: (event: MouseEvent<HTMLElement>, fingerprint: string, id: string) => void
   onUnmute: (fingerprint: string) => void
   onDelete: (id: string) => void
-  /** 사건 버튼 등 줄 끝에 더 붙일 것 */
   extra?: (a: InboxAlert) => ReactNode
-  /** alerts.manage 가 없으면 확인·해결·끄기·삭제 버튼을 감춤 (서버도 거절) */
-  canManage?: boolean
+  restore?: ReactNode
+  filters: ReactNode
+  table?: ReactNode
+  viewButton: ReactNode
+  pending: boolean
+  selected?: string
+  select: (id: string) => void
 }
 
-/** 받은 알림 — 자원별로 묶고, 줄마다 색 띠·게이지·꼭 필요한 버튼만 */
-export default function MoaviAlertInbox({ alerts, loading, connName, timeAgo, onAck, onResolve, onMute, onUnmute, onDelete, extra, canManage = true }: MoaviAlertInboxProps) {
-  const locale = useLocale()
-  const L = TEXT[locale === 'en' ? 'en' : 'ko']
-  const theme = useTheme()
-  const dark = theme.palette.mode === 'dark'
-  const groups = useMemo(() => groupByResource(alerts), [alerts])
-
-  if (loading && !alerts.length) {
-    return <Box sx={{ display: 'grid', gap: 1 }}>{[0, 1, 2].map(i => <Skeleton key={i} variant='rounded' height={64} />)}</Box>
-  }
-  if (!groups.length) {
-    return (
-      <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
-        <i className='ri-checkbox-circle-line' style={{ fontSize: 36, color: 'var(--mui-palette-success-main)' }} aria-hidden='true' />
-        <Typography sx={{ fontSize: '0.85rem', mt: 1 }}>{L.empty}</Typography>
-      </Box>
-    )
-  }
-
-  const sub = (a: InboxAlert) => {
-    const parts: string[] = []
-    if (a.status === 'active') parts.push(L.since(timeAgo(a.first_seen_at || a.last_seen_at)))
-    else parts.push(timeAgo(a.last_seen_at))
-    if (a.occurrences > 1) parts.push(L.repeat(a.occurrences))
-    if (a.status === 'acknowledged') parts.push(a.acknowledged_by ? L.ackBy(a.acknowledged_by) : L.acked)
-    if (a.status === 'silenced') parts.push(a.silenced_until ? L.silencedUntil(new Date(a.silenced_until).toLocaleString(locale === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : L.silencedForever)
-    if (a.status === 'resolved') parts.push(L.resolved)
-    return parts.join(' · ')
-  }
-
-  const btn = { textTransform: 'none', fontSize: '0.76rem', py: 0.25, px: 1.25, minWidth: 0, whiteSpace: 'nowrap' } as const
-  const actions = (a: InboxAlert) => {
-    const st: AlertStatus = a.status
-    return (
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-        {extra?.(a)}
-        {canManage && st === 'active' && <Button size='small' variant='outlined' sx={btn} onClick={() => onAck(a.id)}>{L.ack}</Button>}
-        {canManage && st === 'acknowledged' && <Button size='small' variant='outlined' color='success' sx={btn} onClick={() => onResolve(a.id)}>{L.resolve}</Button>}
-        {canManage && (st === 'active' || st === 'acknowledged') && a._fingerprint && (
-          <Button size='small' variant='text' sx={{ ...btn, color: 'text.secondary' }} onClick={e => onMute(e, a._fingerprint!)} endIcon={<i className='ri-arrow-down-s-line' />}>{L.mute}</Button>
-        )}
-        {canManage && st === 'silenced' && a._fingerprint && <Button size='small' variant='text' sx={btn} onClick={() => onUnmute(a._fingerprint!)}>{L.unmute}</Button>}
-        {canManage && <Tooltip title={L.del}>
-          <IconButton size='small' aria-label={L.del} onClick={() => onDelete(a.id)} sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}>
-            <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
-          </IconButton>
-        </Tooltip>}
-      </Box>
-    )
-  }
-
-  return (
-    <Box data-testid='alert-inbox' sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden', bgcolor: 'background.paper' }}>
-      {groups.map((g, gi) => {
-        const conn = connName(g.connectionId)
-        const kind = L.kinds[g.resourceType] ?? g.resourceType
-        const named = g.name !== g.resource && g.resource ? `${kind} ${g.resource}` : kind
-        return (
-          <Fragment key={g.key}>
-            <Box data-testid='alert-group' sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.75, py: 0.9, bgcolor: dark ? alpha('#fff', 0.03) : alpha('#0A2A66', 0.03), borderTop: gi ? 1 : 0, borderColor: 'divider' }}>
-              <i className={KIND_ICON[g.resourceType] ?? 'ri-alarm-warning-line'} style={{ fontSize: 16, opacity: 0.7 }} aria-hidden='true' />
-              <Typography sx={{ fontWeight: 700, fontSize: '0.84rem' }}>{g.name}</Typography>
-              <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>{[named, conn, L.count(g.alerts.length)].filter(Boolean).join(' · ')}</Typography>
-            </Box>
-            {g.alerts.map(a => {
-              const gauge = gaugeOf(a)
-              const c = SEV_COLOR[a.severity] ?? SEV_COLOR.info
-              const quiet = a.status !== 'active'
-              return (
-                <Box key={a.id} data-testid='alert-row' sx={{ display: 'grid', gridTemplateColumns: { xs: '4px minmax(0,1fr)', md: '4px minmax(0,1fr) 150px auto' }, columnGap: 1.5, rowGap: 0.75, alignItems: 'center', pr: 1.5, py: 1, borderTop: 1, borderColor: 'divider' }}>
-                  <Box sx={{ alignSelf: 'stretch', bgcolor: c, opacity: quiet ? 0.45 : 1, gridRow: { xs: 'span 3', md: 'auto' } }} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontSize: '0.82rem', fontWeight: 600, color: quiet ? 'text.secondary' : 'text.primary' }}>{a.message}</Typography>
-                    <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{sub(a)}</Typography>
-                  </Box>
-                  <Box sx={{ minWidth: 0 }}>
-                    {gauge ? (
-                      <Tooltip title={`${formatAlertValue(a.current_value, a.unit)} / ${formatAlertValue(a.threshold, a.unit)}`} disableInteractive>
-                        <Box data-testid='alert-gauge'>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'text.secondary' }}>
-                            <Box component='span' sx={{ fontWeight: 700, color: gauge.over ? c : 'text.secondary' }}>{formatAlertValue(a.current_value, a.unit)}</Box>
-                            <span>{L.limit(formatAlertValue(a.threshold, a.unit))}</span>
-                          </Box>
-                          <Box sx={{ position: 'relative', height: 6, borderRadius: 3, bgcolor: 'action.hover', mt: 0.4 }}>
-                            <Box sx={{ width: `${gauge.valuePct}%`, height: '100%', borderRadius: 3, bgcolor: c, opacity: quiet ? 0.5 : 1 }} />
-                            <Box sx={{ position: 'absolute', left: `${gauge.thresholdPct}%`, top: -2, width: 1.5, height: 10, bgcolor: 'text.primary' }} />
-                          </Box>
-                        </Box>
-                      </Tooltip>
-                    ) : null}
-                  </Box>
-                  {actions(a)}
-                </Box>
-              )
-            })}
-          </Fragment>
-        )
-      })}
-    </Box>
-  )
+function Severity({ alert, display }: { alert: InboxAlert; display: AlertDisplay }) {
+  const level = alert.severity
+  return <span className={'ma-chip ma-' + level}>
+    <i className={level === 'critical' ? 'ri-error-warning-line' : level === 'warning' ? 'ri-alert-line' : 'ri-information-line'} />
+    {display.t(level)}
+  </span>
 }
 
-/** 상태 알약 — 확인 안 함 / 확인함 / 해결됨 / 잠시 끔 / 전체 */
-export function MoaviAlertStatusPills({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ko = useLocale() !== 'en'
-  const items: Array<[string, string]> = ko
-    ? [['active', '확인 안 함'], ['acknowledged', '확인함'], ['resolved', '해결됨'], ['silenced', '잠시 끔'], ['all', '전체']]
-    : [['active', 'Open'], ['acknowledged', 'Acknowledged'], ['resolved', 'Resolved'], ['silenced', 'Muted'], ['all', 'All']]
-  return (
-    <Box role='radiogroup' aria-label={ko ? '상태' : 'Status'} sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-      {items.map(([v, label]) => {
-        const on = value === v
-        return (
-          <Box key={v} component='button' type='button' role='radio' aria-checked={on} onClick={() => onChange(v)}
-            sx={{ font: 'inherit', fontSize: '0.76rem', fontWeight: on ? 700 : 500, cursor: 'pointer', px: 1.25, py: 0.4, borderRadius: 5, border: 1,
-              borderColor: on ? 'transparent' : 'divider', bgcolor: on ? 'action.selected' : 'transparent', color: on ? 'text.primary' : 'text.secondary',
-              '&:hover': { bgcolor: 'action.hover' }, '&:focus-visible': { outline: '2px solid #1668E3', outlineOffset: 2 } }}>
-            {label}
-          </Box>
-        )
-      })}
-    </Box>
-  )
+const hints = { node: 'hintNode', vm: 'hintVM', network: 'hintNetwork', storage: 'hintStorage', gpu: 'hintGPU', other: 'hintOther' }
+
+function Detail({ alert: a, group, props }: { alert: InboxAlert; group: InboxAlert[]; props: Props }) {
+  const { display, timeAgo, canManage, onAck, onResolve, onMute, onUnmute, onDelete } = props
+  const { t, common, number, date, age, reason } = display
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [guide, setGuide] = useState(false)
+  const kind = kindOf(a)
+  const source = sourceOf(a)
+  const name = resourceLabel(a)
+  const link = props.href(a)
+  const gauge = gaugeOf(a)
+  const fp = a._fingerprint
+  const active = a.status === 'active'
+  const manageable = canManage && source !== 'replica'
+  const raw = a.resource_name && a.resource_name !== a.resource ? (name === a.resource ? a.resource_name : a.resource) : ''
+  const ack = [a.acknowledged_by, a.acknowledged_at && date(a.acknowledged_at)].filter(Boolean).join(' · ')
+  return <section className="ma-panel ma-detail" data-testid="alert-detail">
+    <div className="ma-head">
+      <i className="ri-file-list-3-line" /><h2>{t('detail')}</h2>
+      <span className="ma-chip">{t(a.status)}</span>
+      <div className="ma-end ma-flex">{props.extra?.(a)}</div>
+      {canManage && (manageable || props.restore) && <>
+        <button className="ma-btn" aria-label={t('more')} aria-haspopup="menu" aria-expanded={!!anchor} onClick={e => setAnchor(e.currentTarget)}>
+          <i className="ri-more-line" />
+        </button>
+        <Menu open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} onClick={() => setAnchor(null)}>
+          {manageable && <MenuItem onClick={() => onDelete(a.id)}>{common('common.delete')}</MenuItem>}
+          {props.restore}
+        </Menu>
+      </>}
+    </div>
+    <div className="ma-body">
+      <div className="ma-flex"><Severity alert={a} display={display} /><h3>{reason(a)}</h3></div>
+      {a.message !== reason(a) && <p>{a.message}</p>}
+      {group.length > 1 && <select aria-label={common('alerts.resource')} value={a.id} onChange={e => { setGuide(false); props.select(e.target.value) }}>
+        {group.map((row, i) => <option key={row.id} value={row.id}>{i + 1}. {resourceLabel(row)} · {t('times', { n: number(repeats(row)) })}</option>)}
+      </select>}
+      <div className="ma-flex ma-resource" data-kind={kind}>
+        <span className="ma-bubble"><i className={icons[kind]} /></span>
+        <div><b>{name}</b><small>{[props.connName(a.connection_id), t(kind), raw].filter(Boolean).join(' · ')}</small></div>
+        {link && <a href={link} className="ma-btn ma-end">{t('go')} <i className="ri-external-link-line" /></a>}
+      </div>
+      <dl>
+        <dt><i className="ri-time-line" />{t('start')}</dt><dd>{date(a.first_seen_at)} <small>{age(a.first_seen_at)}</small></dd>
+        <dt><i className="ri-history-line" />{common('alerts.lastSeen')}</dt><dd>{date(a.last_seen_at)} <small>{timeAgo(a.last_seen_at)}</small></dd>
+        <dt><i className="ri-repeat-line" />{t('sum')}</dt><dd>{t('times', { n: number(repeats(a)) })}</dd>
+        {(a.unit || gauge || a.current_value > 0) && <>
+          <dt><i className="ri-pulse-line" />{common('alerts.detail.currentValue')}</dt>
+          <dd>{display.value(a.current_value, a.unit)} {gauge && <small>{common('alerts.detail.threshold')} {display.value(a.threshold, a.unit)}</small>}</dd>
+          {gauge && <dd className="ma-gauge" data-testid="alert-gauge"><span style={{ width: gauge.valuePct + '%' }} /><i style={{ left: gauge.thresholdPct + '%' }} /></dd>}
+        </>}
+        {ack && <><dt>{t('acknowledged')}</dt><dd>{ack}</dd></>}
+        {a.status === 'silenced' && <><dt>{t('silenced')}</dt><dd>{a.silenced_until ? common('alerts.silencedUntil', { date: date(a.silenced_until) }) : common('alerts.silencedIndefinite')}</dd></>}
+      </dl>
+      <div className="ma-hint">
+        <b><i className="ri-search-eye-line" /> {t('check')}</b>
+        {t(a.type === 'ha_recovery_failed' ? 'hintHA' : hints[kind])}
+        {source !== 'orchestrator' && <p>{t(source)}</p>}
+      </div>
+    </div>
+    {manageable && a.status !== 'resolved' && <div className="ma-actions">
+      <small role="status">{guide ? t('ackFirst') : t('one', { name })}</small>
+      <div className="ma-flex">
+        {active && <button className="ma-btn ma-primary" onClick={() => onAck(a.id)}><i className="ri-check-line" />{t('ack')}</button>}
+        {(active || a.status === 'acknowledged') && <>
+          {source !== 'bmc' && <button className="ma-btn" onClick={() => active ? setGuide(true) : onResolve(a.id)}>
+            <i className="ri-checkbox-circle-line" />{common('alerts.resolve')}
+          </button>}
+          {fp && <button className="ma-btn" onClick={e => onMute(e, fp, a.id)}><i className="ri-pause-circle-line" />{t('mute')}</button>}
+        </>}
+        {a.status === 'silenced' && fp && <button className="ma-btn" onClick={() => onUnmute(fp)}>{t('unmute')}</button>}
+      </div>
+    </div>}
+  </section>
+}
+
+export default function MoaviAlertInbox(props: Props) {
+  const { alerts, display, timeAgo, select, selected, table, pending } = props
+  const { t, common, number, age, reason } = display
+  const groups = table ? [] : byCause(alerts)
+  const id = selected ?? groups[0]?.first.id
+  const group = groups.find(g => g.alerts.some(a => a.id === id))
+  const current = group?.alerts.find(a => a.id === id)
+  const list = useRef<HTMLDivElement>(null)
+  // 최초 선택도 ID로 고정한다. 갱신으로 사라진 행 대신 다른 행을 자동 선택하지 않는다.
+  useEffect(() => {
+    if (!table && selected === undefined && id) select(id)
+    const row = list.current?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (row && list.current) {
+      const box = list.current.getBoundingClientRect()
+      const rect = row.getBoundingClientRect()
+      if (rect.top < box.top || rect.bottom > box.bottom) list.current.scrollTop += rect.top - box.top
+    }
+  }, [selected, id, select, table])
+  return <div className={table ? 'ma-table' : 'ma-split'} data-testid="alert-inbox">
+    <section className="ma-panel">
+      <div className="ma-head">
+        <i className="ri-list-check-2" /><h2>{t(pending && !table ? 'first' : 'list')}</h2>
+        <span className="ma-chip">{table ? t('total', { n: number(alerts.length) }) : t('groups', { n: number(groups.length) })}</span>
+        <small className="ma-end ma-order">{!table && t('sort')}</small>{props.viewButton}
+      </div>
+      {props.filters}
+      {table || <div className="ma-rows" ref={list}>
+        {!groups.length && <div className="ma-empty" role="status">{props.loading ? common('common.loading') : t(props.unavailable ? 'partial' : 'none')}</div>}
+        {groups.map(g => {
+          const a = g.first
+          const names = [...new Set(g.alerts.map(resourceLabel))]
+          const kind = kindOf(a)
+          return <button className="ma-btn ma-row" key={g.key} data-testid="alert-group" aria-pressed={group === g}
+            onClick={() => select(group === g && current ? current.id : a.id)}>
+            <Severity alert={a} display={display} />
+            <span className="ma-main">
+              <span className="ma-flex"><b className="ma-cut" title={reason(a)}>{reason(a)}</b>
+                <span className="ma-chip"><i className="ri-repeat-line" />{t('times', { n: number(g.count) })}</span>
+              </span>
+              <small className="ma-cut"><i className={icons[kind]} /> {t(kind)} · {names.slice(0, 2).join(', ')}{names.length > 2 && ' +' + (names.length - 2)}{!pending && ' · ' + t(a.status)}</small>
+            </span>
+            <span className="ma-age">{age(a.first_seen_at)}<small>{t('recent', { ago: timeAgo(g.latest.last_seen_at) })}</small></span>
+            <i className="ri-arrow-right-s-line" />
+          </button>
+        })}
+      </div>}
+    </section>
+    {!table && (current && group ? <Detail key={group.key} props={props} group={group.alerts} alert={current} />
+      : <section className="ma-panel ma-empty">{selected ? t('pick') : t('detail')}</section>)}
+  </div>
 }

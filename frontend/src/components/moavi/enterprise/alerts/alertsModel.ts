@@ -28,6 +28,7 @@ export interface InboxAlert {
   resource_id?: number | string
   event_code?: string
   event_type?: string
+  storage_id?: string
   metric?: string
   acknowledged_by?: string
 }
@@ -178,7 +179,8 @@ export const firstTime = (a: InboxAlert) => time(a.first_seen_at) || Infinity
 // 포괄적인 유형이나 메시지 문구만으로 서로 다른 장애를 합치지 않는다.
 const metricTypes = new Set([
   'cpu', 'memory', 'disk', 'disk_latency', 'storage_usage', 'node_down', 'vm_down',
-  'cluster_quorum', 'ha_recovery_failed', 'iscsi_failure', 'san_path_down',
+  'cluster_quorum', 'replication_rpo', 'replication_failed', 'osd_latency',
+  'ha_recovery_failed', 'iscsi_failure', 'san_path_down',
   'sflow_telemetry', 'sflow_missing', 'gpu_temperature', 'gpu_temp', 'snapshot_age',
 ])
 
@@ -208,13 +210,14 @@ export function byCause(rows: InboxAlert[]) {
 
 export function inventoryLink(a: InboxAlert, allowed: (permission: string, kind: 'node' | 'vm' | 'storage', id: string) => boolean) {
   const conn = a.connection_id
-  const resource = a.resource
-  if (!conn || !resource || !['orchestrator', 'bmc'].includes(sourceOf(a))) return
+  // 일부 스토리지 경보의 resource는 노드 이름이다. 명시된 저장소 ID만 사용한다.
+  const resource = a.resource_type === 'storage' ? a.storage_id : a.resource
+  if (!conn || (!resource && !a.resource_id) || !['orchestrator', 'bmc'].includes(sourceOf(a))) return
   const base = '/infrastructure/inventory?'
   if (a.resource_type === 'node' || a.resource_type === 'storage') {
     const kind = a.resource_type
     const id = conn + ':' + resource
-    if (/^[^:/]+$/.test(resource) && allowed(kind + '.view', kind, id))
+    if (resource && /^[^:/]+$/.test(resource) && allowed(kind + '.view', kind, id))
       return base + new URLSearchParams({ selectType: kind, selectId: id })
   }
   const vmid = String(a.resource_id || resource)
