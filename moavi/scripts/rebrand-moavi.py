@@ -5951,7 +5951,7 @@ patch(FE / "src/app/api/v1/audit/route.ts", [
      r'\1import { textParam } from "@/lib/moavi/audit/query" // MOAVI: 국가용 7.2.2' "\n", "import { textParam }"),
 ])
 AUD = FE / "src/app/(dashboard)/security/audit/page.jsx"
-patch(AUD, [
+patch(AUD, [] if from_overlay(AUD) else [
     (r"(import \{ toCsv \} from './csv'\n)",
      r"\1import MoaviAuditFilters, { MOAVI_AUDIT_EMPTY, moaviAuditParams } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2" "\n",
      "import MoaviAuditFilters"),
