@@ -1,5 +1,6 @@
 'use client'
 
+import { DrsHistoryTools } from '@/components/moavi/enterprise/drs/DrsLayout'
 import { useMemo, useState } from 'react'
 
 import Box from '@mui/material/Box'
@@ -222,8 +223,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
 
       <Card variant='outlined' sx={{ borderRadius: 3 }}>
         <CardContent>
-          {/* Filters */}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
+          <DrsHistoryTools active={[cluster !== ALL, status !== ALL, search.trim()].filter(Boolean).length}>
             {clusterOptions.length > 1 && (
               <FormControl size='small' sx={{ minWidth: 220 }}>
                 <InputLabel id='drs-history-cluster-label'>{t('drsPage.clusterLabel')}</InputLabel>
@@ -271,7 +271,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                 )
               }}
             />
-          </Box>
+          </DrsHistoryTools>
 
           {days.length === 0 ? (
             <Typography variant='body2' color='text.secondary' sx={{ py: 2, textAlign: 'center' }}>
@@ -301,6 +301,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                       return (
                         <Box
                           key={entry.id}
+                          className="da-log"
                           sx={{
                             display: 'grid',
                             gridTemplateColumns: ROW_COLUMNS,

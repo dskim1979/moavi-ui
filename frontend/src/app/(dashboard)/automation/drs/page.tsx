@@ -8,19 +8,20 @@ import { getDateLocale } from '@/lib/i18n/date'
 
 import { useDRSStatus, useDRSRecommendations as useDRSRecsHook, useDRSMigrations, useDRSAllMigrations, useDRSMetrics, useDRSSettings, useDRSRules, useMigrationProgress } from '@/hooks/useDRS'
 import useSWR from 'swr'
-import { BarChart, Bar, XAxis, YAxis, Cell } from 'recharts'
-import ChartContainer from '@/components/ChartContainer'
 
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import { useConfirm } from '@/components/common/useConfirm'
 import { drsFailMessage } from '@/components/automation/drs/drsError'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
-import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+import { DrsDialog, DrsFold, DrsFoldTools, DrsRulesButton, DrsScope, useDrsSections } from '@/components/moavi/enterprise/drs/DrsLayout'
+import { DrsMaintenance } from '@/components/moavi/enterprise/drs/DrsInfo'
+import DrsRecommendation from '@/components/moavi/enterprise/drs/DrsRecommendation'
+import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'
 import MoaviDrsHostMap from '@/components/moavi/enterprise/drs/MoaviDrsHostMap'
 import MoaviDrsOverview, { type DrsMode, type DrsMoveRow } from '@/components/moavi/enterprise/drs/MoaviDrsOverview'
 import { MoaviDrsTrend } from '@/components/moavi/enterprise/drs/MoaviDrsPanels'
-import { drsHostTiles, drsRecImpact, type DrsMetric } from '@/components/moavi/enterprise/drs/drsModel'
+import { drsHostTiles, type DrsMetric } from '@/components/moavi/enterprise/drs/drsModel'
 
 // MOAVI: DRS 화면 묶음·안내 글 (화면 언어)
 const DRS_TEXT = {
@@ -78,11 +79,9 @@ import {
   CircularProgress,
   Collapse,
   Divider,
-  Drawer,
   IconButton,
   LinearProgress,
   MenuItem,
-  Paper,
   Select,
   Skeleton,
   Snackbar,
@@ -375,21 +374,6 @@ const getPriorityLabel = (priority: number | string): string => {
 return typeof priority === 'number' ? labels[priority] || 'low' : priority
 }
 
-const getPriorityColor = (priority: number | string): 'error' | 'warning' | 'info' | 'default' => {
-  const p = getPriorityLabel(priority)
-
-  const colors: Record<string, 'error' | 'warning' | 'info' | 'default'> = {
-    critical: 'error',
-    high: 'warning',
-    medium: 'info',
-    low: 'default'
-  }
-
-  
-return colors[p] || 'default'
-}
-
-
 // Helper pour s'assurer qu'on a un tableau (évite les erreurs .filter is not a function)
 const ensureArray = <T,>(data: T[] | undefined | null | { error?: string }): T[] => {
   if (Array.isArray(data)) return data
@@ -446,7 +430,7 @@ const UsageMeter = ({
           height: barHeight,
           borderRadius: barHeight,
           bgcolor: alpha(color, 0.15),
-          '& .MuiLinearProgress-bar': { borderRadius: barHeight, bgcolor: color }
+          '& .MuiLinearProgress-bar': { borderRadius: barHeight, background: `linear-gradient(90deg, ${alpha(color, 0.6)}, ${color})` }
         }}
       />
     </Box>
@@ -576,7 +560,7 @@ return 'neutral'
   }
 
   return (
-    <Card
+    <Card className="da-card da-servers"
       variant="outlined"
       sx={{
         borderRadius: 2,
@@ -585,7 +569,7 @@ return 'neutral'
         borderColor: isClusterExcluded ? 'text.disabled' : clusterRecs.length > 0 ? alpha(theme.palette.warning.main, 0.5) : 'divider'
       }}
     >
-      {/* Header cliquable */}
+      <DrsMaintenance />
       <Box
         onClick={onToggle}
         sx={{
@@ -594,7 +578,7 @@ return 'neutral'
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          flexWrap: { xs: 'wrap', md: 'nowrap' },
+          flexWrap: 'wrap',
           rowGap: 1.5,
           columnGap: 2,
           cursor: 'pointer',
@@ -622,7 +606,7 @@ return 'neutral'
               <Chip
                 size="small"
                 variant="outlined"
-                label={DRS_TEXT[locale === 'en' ? 'en' : 'ko'].modes[drsMode] || drsMode}
+                label={DRS_TEXT[locale === 'ko' ? 'ko' : 'en'].modes[drsMode] || drsMode}
                 color={drsMode === 'automatic' ? 'success' : drsMode === 'partial' ? 'warning' : 'info'}
                 sx={{ height: 20, fontSize: '0.65rem', fontWeight: 600 }}
               />
@@ -661,7 +645,7 @@ return 'neutral'
         </Box>
 
         {/* Fixed-width slots so the figures line up from one cluster card to the next */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, ml: 'auto' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, ml: 'auto', flexWrap: 'wrap' }}>
           <Box sx={{ width: 72, display: { xs: 'none', sm: 'flex' }, justifyContent: 'flex-end' }}>
             {clusterRecs.length > 0 && (
               <Tooltip title={t('drsPage.showRecommendations')} arrow disableInteractive>
@@ -682,10 +666,10 @@ return 'neutral'
           <Tooltip title={
             <Box sx={{ fontSize: '0.75rem' }}>
               <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>{t('drsPage.healthScore')}: {healthScore}/100</Typography>
-              {healthBreakdown.memSpreadPenalty !== 0 && <Box>RAM spread {healthBreakdown.memSpread.toFixed(1)}pp → {healthBreakdown.memSpreadPenalty}</Box>}
-              {healthBreakdown.cpuSpreadPenalty !== 0 && <Box>CPU spread {healthBreakdown.cpuSpread.toFixed(1)}pp → {healthBreakdown.cpuSpreadPenalty}</Box>}
-              {healthBreakdown.memPenalty !== 0 && <Box>RAM avg {Math.round(healthBreakdown.avgMem)}% → {healthBreakdown.memPenalty}</Box>}
-              {healthBreakdown.cpuPenalty !== 0 && <Box>CPU avg {Math.round(healthBreakdown.avgCpu)}% → {healthBreakdown.cpuPenalty}</Box>}
+              {healthBreakdown.memSpreadPenalty !== 0 && <Box>{t('drsOverview.memSpread')} {healthBreakdown.memSpread.toFixed(1)}pp → {healthBreakdown.memSpreadPenalty}</Box>}
+              {healthBreakdown.cpuSpreadPenalty !== 0 && <Box>{t('drsOverview.cpuSpread')} {healthBreakdown.cpuSpread.toFixed(1)}pp → {healthBreakdown.cpuSpreadPenalty}</Box>}
+              {healthBreakdown.memPenalty !== 0 && <Box>{t('drsOverview.memAvg')} {Math.round(healthBreakdown.avgMem)}% → {healthBreakdown.memPenalty}</Box>}
+              {healthBreakdown.cpuPenalty !== 0 && <Box>{t('drsOverview.cpuAvg')} {Math.round(healthBreakdown.avgCpu)}% → {healthBreakdown.cpuPenalty}</Box>}
               {healthBreakdown.imbalancePenalty !== 0 && <Box>CV {healthBreakdown.imbalance.toFixed(1)}% → {healthBreakdown.imbalancePenalty}</Box>}
               {healthScore === 100 && <Box>{t('drsPage.balanced')}</Box>}
             </Box>
@@ -783,7 +767,7 @@ return 'neutral'
                 <Box
                   key={node.node}
                   sx={{
-                    display: 'flex',
+                    display: 'flex', flexWrap: 'wrap',
                     alignItems: 'center',
                     gap: 2,
                     px: 1.5,
@@ -839,7 +823,7 @@ return 'neutral'
                   </Box>
 
                   {/* Barres CPU & RAM */}
-                  <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 3 }}>
+                  <Box sx={{ flex: '1 1 180px', minWidth: 0, display: 'flex', gap: 3 }}>
                     <UsageMeter value={node.cpu_usage} label="CPU" barHeight={6} />
                     <UsageMeter value={node.memory_usage} label="RAM" barHeight={6} />
                   </Box>
@@ -979,23 +963,7 @@ const ActiveMigrationRow = ({
   )
 }
 
-// MOAVI: 권고 한 건을 적용했을 때 출발·도착 노드 메모리 — 작은 전후 막대
-type RecImpact = { from: { before: number; after: number }; to: { before: number; after: number } } | null
-
-const ImpactBar = ({ before, after, tone }: { before: number; after: number; tone: string }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5 }}>
-    <Box sx={{ position: 'relative', flex: 1, height: 5, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden' }}>
-      <Box sx={{ position: 'absolute', inset: 0, width: `${Math.min(100, before)}%`, bgcolor: alpha(tone, 0.3) }} />
-      <Box sx={{ position: 'absolute', inset: 0, width: `${Math.min(100, after)}%`, bgcolor: tone }} />
-    </Box>
-    <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-      {Math.round(before)}→<Box component="span" sx={{ color: tone, fontWeight: 700 }}>{Math.round(after)}%</Box>
-    </Typography>
-  </Box>
-)
-
-// ============================================
-// Storage Warning Component pour le Drawer
+// Storage Warning Component
 // ============================================
 
 const StorageWarningPanel = ({
@@ -1310,14 +1278,15 @@ export default function DRSPage() {
   const t = useTranslations()
   const locale = useLocale()
   const dateLocale = getDateLocale(locale)
-  const DT = DRS_TEXT[locale === 'en' ? 'en' : 'ko']
+  const DT = DRS_TEXT[locale === 'ko' ? 'ko' : 'en']
   const { confirm, confirmDialog } = useConfirm()
   const failMsg = useCallback((key: string, e: unknown, values?: Record<string, string | number>) =>
     drsFailMessage(t(key, values), e, t('drsPage.actionForbidden')), [t])
   const { isEnterprise: licensedEnterprise, hasFeature } = useLicense()
   const isEnterprise = licensedEnterprise === true || hasFeature?.(Features.DRS) === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)
-  const [tab, setTab] = useState(0)
-  const [expandedClusters, setExpandedClusters] = useState<Set<string>>(new Set())
+  const overview = useTranslations('drsOverview')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [collapsedClusters, setCollapsedClusters] = useState<Set<string>>(new Set())
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Why the last recommendation action did not go through, shown in a dialog.
   const [actionNotice, setActionNotice] = useState<string | null>(null)
@@ -1539,7 +1508,7 @@ return Object.entries(metricsData as any)
     }
   }, [clusters, selectedCluster])
 
-  // All clusters collapsed by default — no auto-expand
+  // 노드 상세 안에서 서버별 표를 따로 접을 수 있다.
 
   // Detect PVE HA groups / affinity rules that may conflict with DRS
   const clusterIds = useMemo(() => clusters.map(c => c.id).sort((a, b) => a.localeCompare(b)).join(','), [clusters])
@@ -1697,7 +1666,7 @@ return Object.entries(metricsData as any)
 
   // Handlers
   const toggleCluster = (id: string) => {
-    setExpandedClusters(prev => {
+    setCollapsedClusters(prev => {
       const next = new Set(prev)
 
       if (next.has(id)) {
@@ -1926,7 +1895,10 @@ return next
   const [mapClusterId, setMapClusterId] = useState('')
   const [mapMetric, setMapMetric] = useState<DrsMetric>('memory')
   const [modeSaving, setModeSaving] = useState(false)
-  const [showDetails, setShowDetails] = useState(false)
+  const sections = useDrsSections(!metricsLoading)
+  const ruleCluster = clusters.find(c => c.id === selectedCluster)
+  const ruleCount = (id: string) => affinityRules.filter(r => r.connectionId === id).length
+  const ruleLabel = (id: string, name: string) => overview('ruleCount', { cluster: name, n: ruleCount(id) })
   const mapCluster = clusters.find(c => c.id === mapClusterId) || clusters[0]
   const mapRecs = useMemo(() => (mapCluster ? pendingRecs.filter(r => r.connection_id === mapCluster.id) : []), [mapCluster, pendingRecs])
   const mapTiles = useMemo(
@@ -1936,6 +1908,7 @@ return next
   const mapAvg = (mapMetric === 'memory' ? mapCluster?.metrics?.summary?.avg_memory_usage : mapCluster?.metrics?.summary?.avg_cpu_usage) ?? 0
   const mapRows: DrsMoveRow[] = mapRecs.map(r => ({
     id: r.id, vmid: r.vmid, vm_name: r.vm_name, guest_type: r.guest_type, source_node: r.source_node, target_node: r.target_node, status: r.status,
+    priority: getPriorityLabel(r.priority),
     maintenance_evacuation: r.maintenance_evacuation, rule_violation: r.rule_violation,
     reason: DT.reasons[r.reason_code || ''] || drsReasonText(r, t),
     haNote: getHAConflictStatus(r.vmid, r.target_node, r.connection_id, haDataMap) === 'conflict' ? t('drsPage.haWarningVm') : undefined,
@@ -1983,12 +1956,6 @@ return next
     }
   }, [mutateMigrations, mutateRecs, DT])
 
-  const drsGroups: MoaviModuleGroup[] = [
-    { key: 'now', label: DT.now, icon: 'ri-scales-3-line', tabs: [{ value: 0, label: DT.now }] },
-    { key: 'rules', label: DT.rules, icon: 'ri-links-line', tabs: [{ value: 3, label: DT.rules }] },
-    { key: 'history', label: DT.history, icon: 'ri-history-line', tabs: [{ value: 2, label: DT.history }] },
-    { key: 'settings', label: DT.settings, icon: 'ri-settings-3-line', tabs: [{ value: 4, label: DT.settings }] },
-  ]
   const drsStatus = drsSettings && drsSettings.enabled === false
     ? { label: DT.statusOff, tone: 'idle' as const }
     : activeMigrations.length > 0
@@ -2000,28 +1967,34 @@ return next
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.DRS} featureName={`${t('drs.title')} (${t('drs.subtitle')})`}>
-      <Box sx={{ p: 3 }}>
-      <MoaviEnterpriseModule
-        title={t('drs.title')}
-        status={drsStatus}
-        groups={drsGroups}
-        value={tab}
-        onChange={setTab}
-        actions={
-          <Button
-            size="small" variant="outlined"
-            startIcon={actionLoading === 'evaluate' ? <CircularProgress size={14} /> : <i className="ri-refresh-line" />}
-            onClick={handleTriggerEvaluation}
-            disabled={!!actionLoading}
-            sx={{ textTransform: 'none' }}
-          >
-            {DT.evaluate}
-          </Button>
-        }
-      >
-      {/* Tab: Load Overview */}
-      {/* While the first metrics load, the layout's shape rather than an empty verdict */}
-      {tab === 0 && metricsLoading && (
+      <div className="drs-a da-stack" data-theme={theme.palette.mode}>
+      {sections.location}
+      <div id="drs-overview" tabIndex={-1} className="da-toolbar">
+        <h1>DRS</h1>
+        {mapCluster && <>
+          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({
+            id: c.id, label: c.name + ' · ' + overview('count', { n: c.recommendations.length }),
+          }))} />
+          <small>{overview('nodes', { n: mapCluster.metrics.nodes.length })}
+            {mapCluster.metrics.summary?.total_vms != null && '　·　' + overview('guests', { n: mapCluster.metrics.summary.total_vms })}
+          </small>
+        </>}
+        <span role="status" className={drsStatus.tone === 'warn' && pendingRecs.length === mapRows.length
+          ? 'da-sr' : 'da-chip ' + (drsStatus.tone === 'ok' ? 'teal' : 'amber')}>{drsStatus.label}</span>
+        <DrsRulesButton count={mapCluster && Array.isArray(affinityRulesRaw) ? ruleCount(mapCluster.id) : undefined}
+          onClick={() => {
+            if (mapCluster) setSelectedCluster(mapCluster.id)
+            sections.jump('rules')
+          }} />
+        <button className="da-btn" aria-label={DT.settings} title={DT.settings}
+          onClick={() => setSettingsOpen(true)}><i className="ri-settings-3-line" /><span>{DT.settings}</span></button>
+        <button className="da-btn primary" onClick={handleTriggerEvaluation} disabled={!!actionLoading}
+          aria-label={DT.evaluate} title={DT.evaluate}>
+          {actionLoading === 'evaluate' ? <CircularProgress size={14} color="inherit" /> : <i className="ri-refresh-line" />}
+          <span>{DT.evaluate}</span>
+        </button>
+      </div>
+      {metricsLoading && (
         <Stack spacing={2} aria-busy="true">
           <Card variant="outlined">
             <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
@@ -2038,10 +2011,7 @@ return next
         </Stack>
       )}
 
-      {tab === 0 && !metricsLoading && (
-        <Stack spacing={2}>
-          {/* MOAVI: 클러스터 하나씩 — 결론 · 막대 · 옮기면 좋은 VM · 누가 옮기나요 · 자세히 보기 */}
-          {!mapCluster ? (
+      {!metricsLoading && (!mapCluster ? (
             <EmptyState
               illustration={<DRSBalancingIllustration />}
               title={t('emptyState.noDrs')}
@@ -2050,26 +2020,15 @@ return next
             />
           ) : (
             <>
-              {clusters.length > 1 && (
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }} role="tablist" aria-label={t('drsPage.clusterLabel')}>
-                  {clusters.map(c => {
-                    const on = c.id === mapCluster.id
-                    const n = pendingRecs.filter(r => r.connection_id === c.id).length
-                    return (
-                      <Button
-                        key={c.id} size="small" role="tab" aria-selected={on}
-                        variant={on ? 'contained' : 'outlined'} disableElevation
-                        onClick={() => setMapClusterId(c.id)}
-                        startIcon={<i className="ri-server-line" />}
-                        sx={{ textTransform: 'none', borderRadius: 5, ...(on ? { bgcolor: '#1668E3' } : {}) }}
-                      >
-                        {c.name}{n > 0 ? ` · ${n}` : ''}
-                      </Button>
-                    )
-                  })}
-                </Box>
-              )}
               <MoaviDrsOverview
+                clusterName={mapCluster.name}
+                recent={Array.isArray(allMigrationsRaw) ? drsRecentMoves(historyMigrations, mapCluster.id) : undefined}
+                spreadLimit={drsSettings?.homogenization_enabled ? drsSettings.max_load_spread : undefined}
+                concurrentLimit={drsSettings?.max_concurrent_migrations_per_cluster}
+                excluded={drsSettings?.excluded_clusters?.includes(mapCluster.id)}
+                jump={sections.jump}
+                onSettings={() => setSettingsOpen(true)}
+                onExecute={id => { void handleRecommendationAction(id, 'execute') }}
                 key={mapCluster.id}
                 cluster={mapCluster.metrics as any}
                 rows={mapRows}
@@ -2083,46 +2042,27 @@ return next
                 disabled={drsSettings?.enabled === false}
                 running={mapRunning.length}
                 pinned={inMapCluster(pinnedGuests).length}
-                onWhyPinned={() => {
-                  setShowDetails(true)
-                  setTimeout(() => document.getElementById('drs-placement')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
-                }}
+                onWhyPinned={() => sections.jump('placement')}
                 onApply={mapMode === 'automatic' ? undefined : (ids) => { void handleApplySelected(ids) }}
                 onOpen={(id) => { const r = pendingRecs.find(x => x.id === id); if (r) void openRecommendation(r) }}
                 onClear={() => { void handleClearRecs(mapCluster.id, mapCluster.name) }}
-                busy={actionLoading === 'execute-selected'}
+                busy={!!actionLoading}
                 clearing={actionLoading === 'clear-recs'}
               >
                 {mapRunning.length > 0 && (
-                  <Card variant="outlined" sx={{ borderRadius: 3, borderColor: 'info.main' }}>
-                    <CardContent>
-                      <Typography variant="subtitle2" sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <CircularProgress size={16} />
-                        {t('drsPage.migrationsInProgress', { count: mapRunning.length })}
-                      </Typography>
-                      <Stack spacing={1}>
+                  <section className="da-card">
+                    <div className="da-head"><i className="ri-exchange-line" />
+                      <h2>{t('drsPage.migrationsInProgress', { count: mapRunning.length })}</h2>
+                    </div>
+                    <div className="da-progress">
                         {mapRunning.map(m => (
                           <ActiveMigrationRow key={m.id} migration={m} progress={migrationsProgress[m.id] || null} statuses={glyphStatuses(m)} />
                         ))}
-                      </Stack>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </section>
                 )}
               </MoaviDrsOverview>
-
-              <Box>
-                <Button
-                  onClick={() => setShowDetails(v => !v)}
-                  aria-expanded={showDetails}
-                  startIcon={showDetails ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                  sx={{ textTransform: 'none' }}
-                >
-                  {DT.details}
-                  <Typography component="span" sx={{ ml: 1, fontSize: '0.78rem', color: 'text.secondary' }}>{DT.detailsHint}</Typography>
-                </Button>
-              </Box>
-              <Collapse in={showDetails} unmountOnExit>
-                <Stack spacing={2}>
+              <DrsFold {...sections.fold('details')} hint={overview('detailsHint')}>
                   <MoaviDrsHostMap
                     tiles={mapTiles}
                     metric={mapMetric}
@@ -2130,8 +2070,8 @@ return next
                     avg={mapAvg}
                     onOpenRec={(id) => { const r = pendingRecs.find(x => x.id === id); if (r) void openRecommendation(r) }}
                   />
-                  <MoaviDrsTrend key={mapCluster.id} connectionId={mapCluster.id} migrations={historyMigrations} />
-                  <Box id="drs-placement" sx={{ scrollMarginTop: 80 }}>
+                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id} migrations={historyMigrations} />
+                  <Box id="drs-placement" tabIndex={-1} sx={{ scrollMarginTop: 80 }}>
                     <PlacementConstraintsCard
                       pinnedGuests={inMapCluster(pinnedGuests)}
                       balancingDomains={inMapCluster(balancingDomains)}
@@ -2147,57 +2087,22 @@ return next
                     clusterName={mapCluster.name}
                     metrics={mapCluster.metrics}
                     recommendations={pendingRecs}
-                    expanded={expandedClusters.has(mapCluster.id)}
+                    expanded={!collapsedClusters.has(mapCluster.id)}
                     onToggle={() => toggleCluster(mapCluster.id)}
                     excludedNodeNames={drsSettings?.excluded_nodes?.[mapCluster.id] || []}
                     isClusterExcluded={drsSettings?.excluded_clusters?.includes(mapCluster.id) || false}
                     drsMode={mapMode}
                     balancingDomains={balancingDomains}
-                    onShowRecommendations={() => document.getElementById('drs-moves')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    onShowRecommendations={() => sections.jump('moves')}
                   />
-                </Stack>
-              </Collapse>
+              </DrsFold>
             </>
-          )}
-        </Stack>
-      )}
+      ))}
 
-      {/* Tab: History */}
-      {tab === 2 && (
-        <MigrationHistoryTab
-          migrations={historyMigrations}
-          connectionNames={connectionNames}
-          vmStatus={historyVmStatus}
-          nodeStatus={historyNodeStatus}
-          loading={historyLoading}
-        />
-      )}
-
-      {/* Tab: Affinity Rules */}
-      {tab === 3 && (
-        <Box>
-          {/* Cluster selector — MOAVI: 부하 현황과 같은 단추 */}
-          {clusters.length > 1 && (
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }} role="tablist" aria-label={t('drsPage.clusterLabel')}>
-              {clusters.map(c => {
-                const on = c.id === selectedCluster
-                const n = affinityRules.filter(r => r.connectionId === c.id).length
-                return (
-                  <Button
-                    key={c.id} size="small" role="tab" aria-selected={on}
-                    variant={on ? 'contained' : 'outlined'} disableElevation
-                    onClick={() => setSelectedCluster(c.id)}
-                    startIcon={<i className="ri-server-line" />}
-                    sx={{ textTransform: 'none', borderRadius: 5, ...(on ? { bgcolor: '#1668E3' } : {}) }}
-                  >
-                    {c.name}{n > 0 ? ` · ${n}` : ''}
-                  </Button>
-                )
-              })}
-            </Box>
-          )}
-          
+      <DrsFold {...sections.fold('rules')} hint={ruleCluster && affinityRulesRaw && ruleLabel(ruleCluster.id, ruleCluster.name)}>
           <AffinityRulesManager
+            scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={setSelectedCluster}
+              options={clusters.map(c => ({ id: c.id, label: ruleLabel(c.id, c.name) }))} />}
             rules={affinityRules.filter(r => r.connectionId === selectedCluster)}
             vms={allVMs.filter(v => v.connectionId === selectedCluster)}
             nodes={clusters.find(c => c.id === selectedCluster)?.metrics.nodes?.map(n => n.node) || []}
@@ -2208,13 +2113,31 @@ return next
             onEnforceRule={handleEnforceRule}
             loading={!affinityRulesRaw}
           />
-        </Box>
-      )}
-
-      {/* Tab: Configuration */}
-      {tab === 4 && (
-        <Card variant="outlined" sx={{ borderRadius: 2 }}>
-          <CardContent>
+      </DrsFold>
+      <DrsFold {...sections.fold('history')} hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>
+        <MigrationHistoryTab
+          migrations={historyMigrations}
+          connectionNames={connectionNames}
+          vmStatus={historyVmStatus}
+          nodeStatus={historyNodeStatus}
+          loading={historyLoading}
+        />
+      </DrsFold>
+      <DrsFold {...sections.fold('settings')} hint={overview('settingsHint')}>
+        <DrsFoldTools>
+          <button className="da-btn" onClick={() => setSettingsOpen(true)}>
+            <i className="ri-settings-3-line" />{overview('openSettings')}
+          </button>
+        </DrsFoldTools>
+        <div className="da-inline">
+          {drsSettings?.mode && <>{overview('defaultMode')} <span className="da-chip blue">{overview(drsSettings.mode)}</span></>}
+          {drsSettings?.rebalance_schedule === 'daily'
+            ? overview('daily', { time: drsSettings.rebalance_time })
+            : drsSettings?.rebalance_interval && overview('interval', { interval: drsSettings.rebalance_interval })}
+        </div>
+      </DrsFold>
+      <DrsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={overview('settings')} icon="ri-settings-3-line" width={1060}>
+        <div className="da-pad">
             <DRSSettingsPanel
               settings={drsSettings || defaultDRSSettings}
               clusterNodes={Object.fromEntries(clusters.map(c => [c.id, c.metrics.nodes?.map(n => n.node) || []]))}
@@ -2226,43 +2149,22 @@ return next
               onSave={handleSaveSettings}
               loading={!drsSettings}
             />
-          </CardContent>
-        </Card>
-      )}
-
-      </MoaviEnterpriseModule>
-
-      {/* Drawer for recommendation details */}
-      <Drawer
-        anchor="right"
-        open={drawerOpen}
-        onClose={handleCloseDrawer}
-        PaperProps={{ sx: { width: { xs: '100%', sm: 440 } } }}
-      >
+        </div>
+      </DrsDialog>
+      <DrsDialog open={drawerOpen} onClose={handleCloseDrawer} title={overview('detailTitle')} icon="ri-route-line" width={750}>
         {selectedRec && (
-          <Box>
-          {/* MOAVI: 서랍 머리 — 우선순위 색 띠 · 색 아이콘 */}
-          {(() => {
-            const pc = getPriorityColor(selectedRec.priority)
-            const tone = pc === 'error' ? theme.palette.error.main : pc === 'warning' ? theme.palette.warning.main : '#1668E3'
-            return (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 2, borderBottom: 1, borderColor: 'divider', bgcolor: alpha(tone, 0.06), boxShadow: `inset 0 3px 0 ${tone}` }}>
-                <Box sx={{ width: 38, height: 38, borderRadius: 2, bgcolor: tone, color: '#fff', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                  <i className="ri-arrow-left-right-line" style={{ fontSize: 20 }} />
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 700, fontSize: '1.02rem' }}>{t('drsPage.recommendedMigration')}</Typography>
-                  <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }} noWrap>{connectionNames[selectedRec.connection_id] || selectedRec.connection_id}</Typography>
-                </Box>
-                <Chip size="small" label={DT.priority[getPriorityLabel(selectedRec.priority)] || getPriorityLabel(selectedRec.priority)} color={pc} sx={{ fontWeight: 700, height: 22, fontSize: '0.68rem' }} />
-                <IconButton onClick={handleCloseDrawer} size="small">
-                  <CloseIcon />
-                </IconButton>
-              </Box>
-            )
-          })()}
-          <Stack spacing={3} sx={{ p: 3 }}>
-
+          <div className="da-stack da-pad">
+            <DrsRecommendation
+              rec={selectedRec}
+              cluster={metricsData?.[selectedRec.connection_id]}
+              clusterName={connectionNames[selectedRec.connection_id] || selectedRec.connection_id}
+              statuses={glyphStatuses(selectedRec)}
+              priority={DT.priority[getPriorityLabel(selectedRec.priority)] || getPriorityLabel(selectedRec.priority)}
+              status={DT.recStatus[selectedRec.status] || selectedRec.status}
+              score={DT.scoreValue(selectedRec.score.toFixed(0))}
+              reason={drsReasonText(selectedRec, t)}
+              created={formatDate(selectedRec.created_at, dateLocale)}
+            />
             {/* Maintenance badge */}
             {selectedRec.maintenance_evacuation && (
               <Alert severity="warning" icon={<BuildIcon />}>
@@ -2277,23 +2179,7 @@ return next
               targetNode={selectedRec.target_node}
             />
 
-            {/* VM Info */}
-            <Box>
-              <Typography variant="overline" sx={{ color: 'text.secondary' }}>
-                {selectedRec.guest_type === 'lxc' ? t('drsPage.container') : t('drsPage.vm')}
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <GuestGlyph type={selectedRec.guest_type} status={glyphStatuses(selectedRec).guest} dotBorder={theme.palette.background.paper} />
-                <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                  {selectedRec.vm_name || `VM ${selectedRec.vmid}`}
-                </Typography>
-              </Box>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {selectedRec.guest_type === 'lxc' ? t('drsPage.ctidLabel') : t('drsPage.vmidLabel')}: {selectedRec.vmid}
-              </Typography>
-            </Box>
 
-            {/* HA warning */}
             {selectedRec && getHAConflictStatus(selectedRec.vmid, selectedRec.target_node, selectedRec.connection_id, haDataMap) === 'conflict' && (
               <Alert severity="warning" icon={<i className="ri-shield-star-line" style={{ fontSize: 20 }} />}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
@@ -2305,156 +2191,16 @@ return next
               </Alert>
             )}
 
-            {/* Migration visualization */}
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5, bgcolor: alpha('#1668E3', 0.03) }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-                <Box sx={{ textAlign: 'center' }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('drsPage.source')}</Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
-                    <NodeGlyph status={glyphStatuses(selectedRec).source} dark={theme.palette.mode === 'dark'} dotBorder={theme.palette.background.paper} />
-                    <Typography sx={{ fontWeight: 600, color: 'error.main' }}>
-                      {selectedRec.source_node}
-                    </Typography>
-                  </Box>
-                </Box>
-                <i className="ri-arrow-right-line" style={{ fontSize: 26, color: 'var(--mui-palette-primary-main)' }} />
-                <Box sx={{ textAlign: 'center' }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('drsPage.target')}</Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
-                    <NodeGlyph status={glyphStatuses(selectedRec).target} dark={theme.palette.mode === 'dark'} dotBorder={theme.palette.background.paper} />
-                    <Typography sx={{ fontWeight: 600, color: 'success.main' }}>
-                      {selectedRec.target_node}
-                    </Typography>
-                  </Box>
-                </Box>
-              </Box>
-              {/* MOAVI: 옮긴 뒤 두 노드 메모리 (추정) */}
-              {(() => {
-                const c = clusters.find(x => x.id === selectedRec.connection_id)
-                const im = c ? drsRecImpact(c.metrics as any, selectedRec) : null
-                if (!im) return null
-                return (
-                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-                    <Box><Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>{DT.memory}</Typography><ImpactBar before={im.from.before} after={im.from.after} tone={theme.palette.success.main} /></Box>
-                    <Box><Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>{DT.memory}</Typography><ImpactBar before={im.to.before} after={im.to.after} tone="#1668E3" /></Box>
-                  </Box>
-                )
-              })()}
-            </Paper>
 
-            {/* Cluster memory balance — all nodes, highlighting source/target */}
-            {(() => {
-              const clusterMetrics = (metricsData as any)?.[selectedRec.connection_id]
-              if (!clusterMetrics?.nodes || clusterMetrics.nodes.length < 2) return null
-              const nodes = (clusterMetrics.nodes as NodeMetrics[]).slice().sort((a, b) => b.memory_usage - a.memory_usage)
-              const avgMem = nodes.reduce((s, n) => s + n.memory_usage, 0) / nodes.length
-
-              const chartNodes = nodes.map(n => ({
-                name: n.node.length > 10 ? n.node.slice(0, 10) + '…' : n.node,
-                fullName: n.node,
-                RAM: Math.round(n.memory_usage * 10) / 10,
-                isSource: n.node === selectedRec.source_node,
-                isTarget: n.node === selectedRec.target_node,
-              }))
-
-              return (
-                <Paper sx={{ p: 2, bgcolor: alpha(theme.palette.primary.main, 0.02) }} variant="outlined">
-                  <Typography variant="caption" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
-                    {t('drsPage.clusterBalance')}
-                  </Typography>
-                  <ChartContainer height={140}>
-                    <BarChart data={chartNodes} barCategoryGap="20%">
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-                      <YAxis domain={[0, 100]} tickFormatter={v => `${v}%`} tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-                      {/* Average line */}
-                      <Bar dataKey="RAM" radius={[4, 4, 0, 0]} animationDuration={600}>
-                        {chartNodes.map((entry, i) => (
-                          <Cell
-                            key={i}
-                            fill={entry.isSource ? theme.palette.error.main : entry.isTarget ? theme.palette.success.main : theme.palette.primary.main}
-                            fillOpacity={entry.isSource || entry.isTarget ? 0.9 : 0.3}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ChartContainer>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, mt: 0.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: 1, bgcolor: theme.palette.error.main }} />
-                      <Typography variant="caption" sx={{ fontSize: 10 }}>{t('drsPage.source')}</Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: 1, bgcolor: theme.palette.success.main }} />
-                      <Typography variant="caption" sx={{ fontSize: 10 }}>{t('drsPage.target')}</Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: 1, bgcolor: theme.palette.primary.main, opacity: 0.3 }} />
-                      <Typography variant="caption" sx={{ fontSize: 10 }}>{t('drsPage.otherNodes')}</Typography>
-                    </Box>
-                    <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
-                      Avg: {avgMem.toFixed(1)}%
-                    </Typography>
-                  </Box>
-                </Paper>
-              )
-            })()}
-
-            {/* Details */}
-            <Stack spacing={1.5}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('drsPage.priority')}</Typography>
-                <Chip
-                  size="small"
-                  label={DT.priority[getPriorityLabel(selectedRec.priority)] || getPriorityLabel(selectedRec.priority)}
-                  color={getPriorityColor(selectedRec.priority)}
-                />
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{DT.score}</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {DT.scoreValue(selectedRec.score.toFixed(0))}
-                </Typography>
-              </Box>
-              {(selectedRec.confirmation_count ?? 0) > 1 && (
-                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('drsPage.confirmations')}</Typography>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    color="info"
-                    label={t('drsPage.confirmationTooltip', { count: selectedRec.confirmation_count })}
-                  />
-                </Box>
-              )}
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('drsPage.reason')}</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  {drsReasonText(selectedRec, t)}
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('common.status')}</Typography>
-                <Chip size="small" label={DT.recStatus[selectedRec.status] || selectedRec.status} variant="outlined" />
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('drsPage.createdOn')}</Typography>
-                <Typography variant="body2">{formatDate(selectedRec.created_at, dateLocale)}</Typography>
-              </Box>
-            </Stack>
-
-            <Divider />
-
-            {/* Actions */}
             {(selectedRec.status === 'pending' || selectedRec.status === 'approved') && (
-              <Stack spacing={1.5}>
+              <div className="da-actions">
                 <Alert severity="info" data-testid="drs-mode-hint">
                   {(DT.modeHint[clusterModeOf(selectedRec.connection_id) || drsSettings?.mode || status?.mode || 'manual'] || DT.modeHint.manual).replace('{exec}', t('drsPage.executeMigration'))}
                 </Alert>
                 <Button
-                  fullWidth
                   variant="contained"
                   color="primary"
-                  size="large"
+                  sx={{ order: 1 }}
                   startIcon={actionLoading === `execute-${selectedRec.id}` ? <CircularProgress size={20} /> : <PlayArrowIcon />}
                   onClick={() => handleRecommendationAction(selectedRec.id, 'execute')}
                   disabled={!!actionLoading}
@@ -2486,7 +2232,7 @@ return next
                     </Button>
                   </Box>
                 )}
-              </Stack>
+              </div>
             )}
 
             {selectedRec.status === 'executed' && (
@@ -2526,10 +2272,9 @@ return next
                 </Button>
               </Box>
             )}
-          </Stack>
-          </Box>
+          </div>
         )}
-      </Drawer>
+      </DrsDialog>
       <DrsActionNoticeDialog message={actionNotice} onClose={() => setActionNotice(null)} />
       {confirmDialog}
       <Snackbar
@@ -2547,7 +2292,7 @@ return next
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </div>
     </EnterpriseGuard>
     </ProviderTenantGuard>
   )

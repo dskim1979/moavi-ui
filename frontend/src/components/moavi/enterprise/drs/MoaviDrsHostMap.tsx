@@ -11,10 +11,10 @@ import { useLocale } from 'next-intl'
 import { Box, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
 import { MOAVI_BLUE } from '../MoaviEnterpriseModule'
+import { DrsFoldTools } from './DrsLayout'
 import { drsLoadTone, drsTileLayout, type DrsMetric, type HostTile } from './drsModel'
 
 const TONE = { hot: '#E24B4A', warm: '#EF9F27', ok: '#1D9E75' } as const
-const INK = { hot: '#fff', warm: '#2b1a00', ok: '#fff' } as const
 
 const TEXT = {
   ko: {
@@ -42,7 +42,7 @@ export interface MoaviDrsHostMapProps {
 export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRec }: MoaviDrsHostMapProps) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() === 'ko' ? 'ko' : 'en']
 
   const moves = tiles.flatMap(tile => tile.blocks.flatMap(b => (b.kind === 'incoming' ? [{ vmid: b.vmid, name: b.name, from: b.from, to: tile.node, rec: b.rec }] : [])))
   const numberOf = new Map(moves.map((m, i) => [m.rec, i + 1]))
@@ -91,12 +91,9 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
   const fmt = (v: number) => `${Math.round(v)}%`
 
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden' }} data-testid='drs-host-map'>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
-        <i className='ri-node-tree' style={{ fontSize: 18, color: MOAVI_BLUE }} aria-hidden='true' />
-        <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }}>{L.title}</Typography>
-        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>{metric === 'memory' ? L.hint : L.hintCpu}</Typography>
-        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', ml: 'auto' }}>{L.avg(avg)}</Typography>
+    <Box id='drs-map' tabIndex={-1} data-testid='drs-host-map' aria-label={L.title}>
+      <DrsFoldTools>
+        <small>{L.avg(avg)}</small>
         {moves.length > 0 && (
           <Tooltip title={playing ? L.pause : L.play} arrow>
             <IconButton size='small' aria-label={playing ? L.pause : L.play} onClick={() => setChoice(!playing)} sx={{ color: MOAVI_BLUE }}>
@@ -111,10 +108,11 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
           <ToggleButton value='memory'>{L.memory}</ToggleButton>
           <ToggleButton value='cpu'>{L.cpu}</ToggleButton>
         </ToggleButtonGroup>
-      </Box>
+      </DrsFoldTools>
 
-      <Box ref={wrap} sx={{ p: 2, position: 'relative' }}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(220px, 1fr))`, gap: 1.5 }}>
+      <Box ref={wrap} sx={{ position: 'relative' }}>
+        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', mb: 1 }}>{L.title} · {metric === 'memory' ? L.hint : L.hintCpu}</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, 315px), 1fr))`, gap: 1.5 }}>
           {tiles.map(tile => {
             const level = drsLoadTone(tile.usage, avg)
             const tone = !tile.online ? null : TONE[level]
@@ -139,7 +137,7 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
                   )}
                 </Box>
                 <Box sx={{ height: 4, bgcolor: 'action.hover' }}>
-                  <Box sx={{ height: '100%', width: `${Math.min(100, tile.usage)}%`, bgcolor: color }} />
+                  <Box sx={{ height: '100%', width: `${Math.min(100, tile.usage)}%`, background: `linear-gradient(90deg, ${alpha(color, 0.55)}, ${color})` }} />
                 </Box>
                 <Box sx={{ height: 109, p: 0.75, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridAutoRows: 22, gridAutoFlow: 'row dense', gap: '3px', overflow: 'hidden' }}>
                   {shown.length === 0 && <Typography sx={{ fontSize: '0.72rem', color: 'text.disabled', gridColumn: 'span 2', gridRow: 'span 4', placeSelf: 'center' }}>{L.empty}</Typography>}
@@ -152,19 +150,20 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
                     return (
                       <Tooltip key={`${b.kind}-${b.vmid}`} title={tip} arrow disableInteractive>
                         <Box
+                          component={recId && onOpenRec ? 'button' : 'div'}
                           onClick={recId && onOpenRec ? () => onOpenRec(recId) : undefined}
                           data-move-from={b.kind === 'vm' ? recId : undefined}
                           data-move-to={incoming ? recId : undefined}
                           data-testid={incoming ? `drs-incoming-${b.vmid}` : recId ? `drs-moving-${b.vmid}` : undefined}
                           sx={{
-                            gridColumn: `span ${cols}`, gridRow: `span ${rows}`, minWidth: 0, borderRadius: 0.75, px: 0.6, py: 0.2,
+                            border: 0, gridColumn: `span ${cols}`, gridRow: `span ${rows}`, minWidth: 0, borderRadius: 0.75, px: 0.6, py: 0.2,
                             fontSize: '0.68rem', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                             cursor: recId && onOpenRec ? 'pointer' : 'default',
                             ...(incoming
-                              ? { border: `1.5px dashed ${MOAVI_BLUE}`, lineHeight: '15px', color: MOAVI_BLUE, bgcolor: alpha(MOAVI_BLUE, 0.06), fontWeight: 600 }
+                              ? { border: `1.5px dashed ${MOAVI_BLUE}`, lineHeight: '15px', color: dark ? '#45d3cb' : '#00847f', bgcolor: alpha('#15b69b', 0.12), fontWeight: 600 }
                               : {
-                                  color: off ? 'text.secondary' : INK[level],
-                                  bgcolor: off ? 'action.disabledBackground' : alpha(color, 0.85),
+                                  color: off ? 'text.secondary' : 'text.primary',
+                                  bgcolor: off ? 'action.disabledBackground' : alpha(recId ? MOAVI_BLUE : color, dark ? 0.23 : 0.1),
                                   outline: recId ? `2px dashed ${MOAVI_BLUE}` : 'none', outlineOffset: -2,
                                 }),
                           }}
@@ -201,7 +200,7 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
               >
                 <MoveNo n={numberOf.get(m.rec)!} />
                 <Box component='span' sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mr: 1 }}>{m.name}</Box>
-                <Box component='span' sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>{m.from} → {m.to}</Box>
+                <Box component='span' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{m.from} → {m.to}</Box>
               </Box>
             ))}
           </Box>

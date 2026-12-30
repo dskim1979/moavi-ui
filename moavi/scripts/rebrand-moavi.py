@@ -4416,6 +4416,479 @@ sub_file(_drs, r"<Grid container spacing=\{2\.5\} sx=\{\{ mb: 1 \}\}>", "<Grid c
 sub_file(_drs, r"step=\{0\.1\}\n(\s*)valueLabelDisplay=\"auto\"", r"step={0.1}\n\1marks={WEIGHT_MARKS}\n\1sx={edgeMarkSx(3)}\n\1valueLabelDisplay=\"auto\"")
 sub_file(_drs, r"<Stack direction=\{\{ xs: 'column', sm: 'row' \}\} spacing=\{2\.5\}>", "<Stack direction={{ xs: 'column', sm: 'row' }} spacing={5}>")
 
+# DRS 한눈에 — 공통 문구가 없는 언어는 영어로 제공
+_DRS_OVERVIEW = {
+    "ko": {
+        "balance": "클러스터 균형",
+        "balanced": "균형 양호",
+        "optimize": "최적화 권장",
+        "spread": "노드 부하 편차",
+        "pending": "대기 중인 추천",
+        "highCount": "높은 우선순위 {n}건",
+        "recent": "최근 24시간 이동",
+        "limited": "최근 200건 내 24시간",
+        "outcome": "완료 {done}건 · 실패 {failed}건",
+        "mode": "자동화 모드",
+        "manual": "수동",
+        "partial": "부분",
+        "automatic": "자동",
+        "override": "클러스터별 설정",
+        "inherit": "전체 설정에서 상속 방식 바꾸기",
+        "load": "노드 부하",
+        "memory": "메모리",
+        "cpu": "CPU",
+        "mean": "{metric} 평균 {value}%",
+        "band": "목표 ±{value}%p",
+        "estimate": "추정",
+        "preview": "이동 미리보기",
+        "map": "배치 지도",
+        "projection": "선택한 이동을 모두 반영한 {metric} 추정치",
+        "extra": "외 {n}건",
+        "effect": "게스트 {n}대를 옮기면 {metric} 편차가 {before}%p에서 <strong>{after}%p</strong>로 {change}.",
+        "less": "줄어듭니다",
+        "same": "유지됩니다",
+        "more": "늘어납니다",
+        "empty": "대기 중인 이동 없음",
+        "none": "선택한 게스트 없음",
+        "todo": "지금 할 일",
+        "count": "{n}건",
+        "total": "전체 {n}건",
+        "selectAll": "전체 선택",
+        "guest": "게스트",
+        "path": "이동 경로",
+        "reason": "추천 이유",
+        "actions": "작업",
+        "run": "실행",
+        "selected": "선택한 {n}대 옮기기",
+        "delta": "출발 노드 메모리 변화",
+        "limit": "클러스터에서 동시에 최대 {n}대까지 옮길 수 있습니다.",
+        "details": "노드 상세",
+        "detailsHint": "VM 배치 지도 · 균형 점수 추이 · 배치 제약 · 서버별 상세",
+        "rules": "배치 규칙",
+        "rulesHint": "배치 규칙 열기 · 함께 두기, 따로 두기, 노드 고정",
+        "addRule": "규칙 추가",
+        "historyFilters": "검색 및 필터",
+        "ruleCount": "{cluster} · {n}개",
+        "history": "이동 기록",
+        "settings": "DRS 설정",
+        "settingsHint": "작동 방식 · 기준값 · 배치 규칙 · 고급",
+        "openSettings": "설정 열기",
+        "defaultMode": "기본 모드",
+        "nodes": "노드 {n}대",
+        "guests": "VM {n}대",
+        "maintenance": "호스트를 비우려면 자원 관리 > 인벤토리에서 노드를 오른쪽 클릭하고 유지 관리 모드 시작 또는 모든 VM 마이그레이션을 선택하세요. 결과는 작업 센터에서 확인합니다.",
+        "detailTitle": "이동 추천 상세",
+        "nodeMemory": "현재 노드별 메모리",
+        "avgLine": "점선은 평균 {value}% · 회색은 다른 노드",
+        "from": "출발",
+        "to": "도착",
+        "historyLink": "이동 {n}건 보기",
+        "scoreTrend": "균형 점수 추이",
+        "hours": "−{n}시간",
+        "baseline": "점선은 80점 기준입니다.",
+        "off": "꺼짐",
+        "excluded": "DRS에서 제외한 클러스터입니다.",
+        "pp": "%p",
+        "unit": "건",
+        "warm": "높음",
+        "high": "높음",
+        "critical": "긴급",
+        "medium": "보통",
+        "low": "낮음",
+        "score": "추천 점수",
+        "scoreTitle": "클러스터 균형 점수",
+        "scoreHint": "100점에 가까울수록 부하가 고릅니다.",
+        "factor": "평가 항목",
+        "value": "측정값",
+        "penalty": "감점",
+        "memSpread": "메모리 편차",
+        "cpuSpread": "CPU 편차",
+        "memAvg": "평균 메모리",
+        "cpuAvg": "평균 CPU",
+        "imbalance": "불균형",
+        "seeTrend": "24시간 추이 보기",
+        "metricHint": "온라인 노드 중 사용률이 가장 높은 노드와 가장 낮은 노드의 차이입니다.",
+        "targetHint": "점선은 평균입니다. 연한 띠는 최대 편차 {n}%p를 평균 양쪽으로 반씩 나눈 참고 범위입니다.",
+        "noBand": "점선은 평균입니다. 균등화가 꺼져 있거나 최대 편차 정보가 없으면 참고 범위를 표시하지 않습니다.",
+        "toneHint": "평균보다 15%p 이상 높거나 사용률이 90% 이상이면 몰림, 평균보다 5%p 이상 높거나 사용률이 80% 이상이면 높음으로 표시합니다.",
+        "resource": "기준",
+        "after": "선택한 이동 후",
+        "servers": "서버별 상세",
+        "maintenanceLink": "유지 보수 안내",
+        "drain": "점검 전 호스트 비우기",
+        "drainMode": "유지 관리 모드 시작은 새 게스트 배치를 막고 노드를 비웁니다. 연결에 SSH 설정이 필요합니다. 게스트 비우기를 끄면 HA 관리 게스트만 옮깁니다. 모든 VM 마이그레이션은 게스트만 옮기고 새 배치는 계속 받습니다.",
+        "drainSteps": "자동 분산 또는 단일 대상, 병렬 수, 메모리 상한과 중지된 게스트 포함 여부를 정하세요. 게스트마다 대상을 바꾸거나 원래 노드에 남길 수 있습니다. 예상 부하를 확인한 뒤 드레인을 시작하세요. 점검을 마치면 인벤토리에서 유지 관리 모드를 종료하세요.",
+        "constraints": "배치 제약",
+        "interval": "평가 주기　{interval}마다",
+        "daily": "평가 주기　매일 {time}",
+        "vmType": "가상 서버(QEMU)",
+        "ctType": "컨테이너(LXC)",
+        "ruleExample": "예시　DB 클러스터 분리"
+    },
+    "en": {
+        "balance": "Cluster balance",
+        "balanced": "Balanced",
+        "optimize": "Optimize",
+        "spread": "Node load spread",
+        "pending": "Pending moves",
+        "highCount": "High priority {n}",
+        "recent": "Moves in 24 h",
+        "limited": "24 h in last 200",
+        "outcome": "{done} completed · {failed} failed",
+        "mode": "Automation mode",
+        "manual": "Manual",
+        "partial": "Partial",
+        "automatic": "Automatic",
+        "override": "Cluster override",
+        "inherit": "Change inheritance in settings",
+        "load": "Node load",
+        "memory": "Memory",
+        "cpu": "CPU",
+        "mean": "{metric} average {value}%",
+        "band": "Target ±{value} pp",
+        "estimate": "Estimate",
+        "preview": "Move preview",
+        "map": "Host map",
+        "projection": "Estimated {metric} after all selected moves",
+        "extra": "+{n} more",
+        "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",
+        "less": "reduces",
+        "same": "keeps",
+        "more": "increases",
+        "empty": "No pending moves",
+        "none": "No guests selected",
+        "todo": "To do",
+        "count": "{n}",
+        "total": "{n} total",
+        "selectAll": "Select all",
+        "guest": "Guest",
+        "path": "Route",
+        "reason": "Reason",
+        "actions": "Actions",
+        "run": "Run",
+        "selected": "Move {n, plural, one {# guest} other {# guests}}",
+        "delta": "Source memory change",
+        "limit": "Up to {n} concurrent moves in this cluster.",
+        "details": "Node details",
+        "detailsHint": "Host map · balance trend · placement constraints · host details",
+        "rules": "Placement rules",
+        "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",
+        "addRule": "Add rule",
+        "historyFilters": "Search and filters",
+        "ruleCount": "{cluster} · {n}",
+        "history": "Move history",
+        "settings": "DRS settings",
+        "settingsHint": "General · thresholds · placement rules · advanced",
+        "openSettings": "Open settings",
+        "defaultMode": "Default mode",
+        "nodes": "{n} nodes",
+        "guests": "{n} VMs",
+        "maintenance": "To drain a host, right-click the node in Resource management > Inventory and choose Start maintenance mode or Migrate all VMs. Check the results in Task center.",
+        "detailTitle": "Move recommendation",
+        "nodeMemory": "Current memory per node",
+        "avgLine": "Dashed line at {value}% average · other nodes in grey",
+        "from": "From",
+        "to": "To",
+        "historyLink": "View moves ({n})",
+        "scoreTrend": "Balance score trend",
+        "hours": "−{n} h",
+        "baseline": "The dashed line marks 80 points.",
+        "off": "Off",
+        "excluded": "This cluster is excluded from DRS.",
+        "pp": "pp",
+        "unit": "moves",
+        "warm": "High",
+        "high": "High",
+        "critical": "Critical",
+        "medium": "Medium",
+        "low": "Low",
+        "score": "Recommendation score",
+        "scoreTitle": "Cluster balance score",
+        "scoreHint": "A score closer to 100 means a more even load.",
+        "factor": "Factor",
+        "value": "Value",
+        "penalty": "Penalty",
+        "memSpread": "Memory spread",
+        "cpuSpread": "CPU spread",
+        "memAvg": "Average memory",
+        "cpuAvg": "Average CPU",
+        "imbalance": "Imbalance",
+        "seeTrend": "View 24-hour trend",
+        "metricHint": "The difference between the highest and lowest usage across online nodes.",
+        "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",
+        "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",
+        "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",
+        "resource": "Metric",
+        "after": "After selected moves",
+        "servers": "Host details",
+        "maintenanceLink": "Maintenance guide",
+        "drain": "Drain a host before maintenance",
+        "drainMode": "Start maintenance mode blocks new placements and drains the node. SSH must be configured. Turning off guest evacuation moves only HA-managed guests. Migrate all VMs allows new placements.",
+        "drainSteps": "Choose automatic distribution or a single destination, concurrency, a memory limit and whether to include stopped guests. Override individual destinations or keep guests in place. Review the projected load before starting the drain. End maintenance mode in Inventory after the work is complete.",
+        "constraints": "Placement constraints",
+        "interval": "Evaluation interval　Every {interval}",
+        "daily": "Daily evaluation at {time}",
+        "vmType": "VMs (QEMU)",
+        "ctType": "Containers (LXC)",
+        "ruleExample": "Example　DB cluster anti-affinity"
+    },
+}
+for _locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _overview = _DRS_OVERVIEW.get(_locale, _DRS_OVERVIEW["en"])
+    _overview_json = _json.dumps({"drsOverview": _overview}, ensure_ascii=False, indent=2)[2:-2]
+    patch(FE / f"src/messages/{_locale}.json", [
+        (r'  "drsPage": {', lambda m: _overview_json + ",\n" + m.group(), '"drsOverview":'),
+    ])
+
+# DRS 한눈에. 조회·검증·권한·작업 핸들러를 남기고 화면과 진입 경로만 바꾼다.
+_drs_page = FE / "src/app/(dashboard)/automation/drs/page.tsx"
+_drs_components = FE / "src/components/automation/drs"
+for _view in (_drs_page, _drs, _drs_components / "AffinityRulesManager.tsx"):
+    sub_file(_view, r"=== 'en' \? 'en' : 'ko'", "=== 'ko' ? 'ko' : 'en'")
+
+if _drs_page.is_file() and 'id="drs-overview"' not in _drs_page.read_text(encoding="utf-8"):
+    patch(_drs_page, [
+        (r"import MoaviEnterpriseModule[^\n]+",
+     """import { DrsDialog, DrsFold, DrsFoldTools, DrsRulesButton, DrsScope, useDrsSections } from '@/components/moavi/enterprise/drs/DrsLayout'
+import { DrsMaintenance } from '@/components/moavi/enterprise/drs/DrsInfo'
+import DrsRecommendation from '@/components/moavi/enterprise/drs/DrsRecommendation'
+import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'""", "import { DrsDialog, DrsFold"),
+        (r"  const \[tab, setTab\] = useState\(0\)", """  const overview = useTranslations('drsOverview')
+  const [settingsOpen, setSettingsOpen] = useState(false)""", "const [settingsOpen, setSettingsOpen]"),
+        (r"  const \[showDetails, setShowDetails\] = useState\(false\)", """  const sections = useDrsSections(!metricsLoading)
+  const ruleCluster = clusters.find(c => c.id === selectedCluster)
+  const ruleCount = (id: string) => affinityRules.filter(r => r.connectionId === id).length
+  const ruleLabel = (id: string, name: string) => overview('ruleCount', { cluster: name, n: ruleCount(id) })""", "const sections = useDrsSections"),
+        (r"    maintenance_evacuation: r.maintenance_evacuation, rule_violation: r.rule_violation,",
+     "    priority: getPriorityLabel(r.priority),\n    maintenance_evacuation: r.maintenance_evacuation, rule_violation: r.rule_violation,",
+     "priority: getPriorityLabel(r.priority)"),
+        (r"      <Box sx=\{\{ p: 3 \}\}>\n      <MoaviEnterpriseModule.*?\{tab === 0 && metricsLoading && \(",
+     """      <div className="drs-a da-stack" data-theme={theme.palette.mode}>
+      {sections.location}
+      <div id="drs-overview" tabIndex={-1} className="da-toolbar">
+        <h1>DRS</h1>
+        {mapCluster && <>
+          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({
+            id: c.id, label: c.name + ' · ' + overview('count', { n: c.recommendations.length }),
+          }))} />
+          <small>{overview('nodes', { n: mapCluster.metrics.nodes.length })}
+            {mapCluster.metrics.summary?.total_vms != null && '　·　' + overview('guests', { n: mapCluster.metrics.summary.total_vms })}
+          </small>
+        </>}
+        <span role="status" className={drsStatus.tone === 'warn' && pendingRecs.length === mapRows.length
+          ? 'da-sr' : 'da-chip ' + (drsStatus.tone === 'ok' ? 'teal' : 'amber')}>{drsStatus.label}</span>
+        <DrsRulesButton count={mapCluster && Array.isArray(affinityRulesRaw) ? ruleCount(mapCluster.id) : undefined}
+          onClick={() => {
+            if (mapCluster) setSelectedCluster(mapCluster.id)
+            sections.jump('rules')
+          }} />
+        <button className="da-btn" aria-label={DT.settings} title={DT.settings}
+          onClick={() => setSettingsOpen(true)}><i className="ri-settings-3-line" /><span>{DT.settings}</span></button>
+        <button className="da-btn primary" onClick={handleTriggerEvaluation} disabled={!!actionLoading}
+          aria-label={DT.evaluate} title={DT.evaluate}>
+          {actionLoading === 'evaluate' ? <CircularProgress size={14} color="inherit" /> : <i className="ri-refresh-line" />}
+          <span>{DT.evaluate}</span>
+        </button>
+      </div>
+      {metricsLoading && (""", 'id="drs-overview"'),
+        (r"      \{tab === 0 && !metricsLoading && \(.*?\{!mapCluster \? \(", "      {!metricsLoading && (!mapCluster ? (", "{!metricsLoading && (!mapCluster"),
+        (r"              \{clusters.length > 1 && \(.*?              <MoaviDrsOverview\n",
+     """              <MoaviDrsOverview
+                clusterName={mapCluster.name}
+                recent={Array.isArray(allMigrationsRaw) ? drsRecentMoves(historyMigrations, mapCluster.id) : undefined}
+                spreadLimit={drsSettings?.homogenization_enabled ? drsSettings.max_load_spread : undefined}
+                concurrentLimit={drsSettings?.max_concurrent_migrations_per_cluster}
+                excluded={drsSettings?.excluded_clusters?.includes(mapCluster.id)}
+                jump={sections.jump}
+                onSettings={() => setSettingsOpen(true)}
+                onExecute={id => { void handleRecommendationAction(id, 'execute') }}
+""", "recent={Array.isArray(allMigrationsRaw)"),
+        (r"                onWhyPinned=\{\(\) => \{.*?\n                \}\}",
+     "                onWhyPinned={() => sections.jump('placement')}", "onWhyPinned={() => sections.jump"),
+        (r"busy=\{actionLoading === 'execute-selected'\}", "busy={!!actionLoading}", "busy={!!actionLoading}"),
+        (r'                  <Card variant="outlined" sx=\{\{ borderRadius: 3, borderColor: .info.main.*?<Stack spacing=\{1\}>',
+     """                  <section className="da-card">
+                    <div className="da-head"><i className="ri-exchange-line" />
+                      <h2>{t('drsPage.migrationsInProgress', { count: mapRunning.length })}</h2>
+                    </div>
+                    <div className="da-progress">""", 'className="da-progress"'),
+        (r'                      </Stack>\n                    </CardContent>\n                  </Card>\n                \)\}\n              </MoaviDrsOverview>.*?                  <MoaviDrsHostMap',
+     """                    </div>
+                  </section>
+                )}
+              </MoaviDrsOverview>
+              <DrsFold {...sections.fold('details')} hint={overview('detailsHint')}>
+                  <MoaviDrsHostMap""", "sections.fold('details')"),
+        (r'<MoaviDrsTrend key=', "<MoaviDrsTrend onHistory={() => sections.jump('history')} key=", '<MoaviDrsTrend onHistory='),
+        (r'<Box id="drs-placement"', '<Box id="drs-placement" tabIndex={-1}', 'id="drs-placement" tabIndex'),
+        (r"                  onShowRecommendations=\{\(\) => document.*?\n                  />.*?          <AffinityRulesManager",
+     """                  onShowRecommendations={() => sections.jump('moves')}
+                  />
+              </DrsFold>
+            </>
+      ))}
+
+      <DrsFold {...sections.fold('rules')} hint={ruleCluster && affinityRulesRaw && ruleLabel(ruleCluster.id, ruleCluster.name)}>
+          <AffinityRulesManager
+            scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={setSelectedCluster}
+              options={clusters.map(c => ({ id: c.id, label: ruleLabel(c.id, c.name) }))} />}""", "sections.fold('rules')"),
+        (r"            loading=\{!affinityRulesRaw\}.*?            <DRSSettingsPanel",
+     """            loading={!affinityRulesRaw}
+          />
+      </DrsFold>
+      <DrsFold {...sections.fold('history')} hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>
+        <MigrationHistoryTab
+          migrations={historyMigrations}
+          connectionNames={connectionNames}
+          vmStatus={historyVmStatus}
+          nodeStatus={historyNodeStatus}
+          loading={historyLoading}
+        />
+      </DrsFold>
+      <DrsFold {...sections.fold('settings')} hint={overview('settingsHint')}>
+        <DrsFoldTools>
+          <button className="da-btn" onClick={() => setSettingsOpen(true)}>
+            <i className="ri-settings-3-line" />{overview('openSettings')}
+          </button>
+        </DrsFoldTools>
+        <div className="da-inline">
+          {drsSettings?.mode && <>{overview('defaultMode')} <span className="da-chip blue">{overview(drsSettings.mode)}</span></>}
+          {drsSettings?.rebalance_schedule === 'daily'
+            ? overview('daily', { time: drsSettings.rebalance_time })
+            : drsSettings?.rebalance_interval && overview('interval', { interval: drsSettings.rebalance_interval })}
+        </div>
+      </DrsFold>
+      <DrsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={overview('settings')} icon="ri-settings-3-line" width={1060}>
+        <div className="da-pad">
+            <DRSSettingsPanel""", "sections.fold('settings')"),
+        (r'              loading=\{!drsSettings\}.*?            \{/\* Maintenance badge \*/\}',
+     """              loading={!drsSettings}
+            />
+        </div>
+      </DrsDialog>
+      <DrsDialog open={drawerOpen} onClose={handleCloseDrawer} title={overview('detailTitle')} icon="ri-route-line" width={750}>
+        {selectedRec && (
+          <div className="da-stack da-pad">
+            <DrsRecommendation
+              rec={selectedRec}
+              cluster={metricsData?.[selectedRec.connection_id]}
+              clusterName={connectionNames[selectedRec.connection_id] || selectedRec.connection_id}
+              statuses={glyphStatuses(selectedRec)}
+              priority={DT.priority[getPriorityLabel(selectedRec.priority)] || getPriorityLabel(selectedRec.priority)}
+              status={DT.recStatus[selectedRec.status] || selectedRec.status}
+              score={DT.scoreValue(selectedRec.score.toFixed(0))}
+              reason={drsReasonText(selectedRec, t)}
+              created={formatDate(selectedRec.created_at, dateLocale)}
+            />
+            {/* Maintenance badge */}""", '<DrsRecommendation\n'),
+        (r'            \{/\* VM Info \*/\}.*?            \{/\* HA warning \*/\}', '', None),
+        (r'            \{/\* Migration visualization \*/\}.*?            \{/\* Actions \*/\}', '', None),
+        (r'          </Stack>\n          </Box>\n        \)\}\n      </Drawer>', """          </div>
+        )}
+      </DrsDialog>""", '      </DrsDialog>\n      <DrsActionNoticeDialog'),
+        (r'    </Box>\n    </EnterpriseGuard>', '    </div>\n    </EnterpriseGuard>', '    </div>\n    </EnterpriseGuard>'),
+        (r"  const drsGroups: MoaviModuleGroup\[\] = .*?  const drsStatus =", "  const drsStatus =", None),
+        (r"import \{ BarChart, Bar, XAxis, YAxis, Cell \} from 'recharts'\nimport ChartContainer [^\n]*\n", "", None),
+        (r"  Drawer,\n", "", None),
+        (r"  Paper,\n", "", None),
+        (r"drsHostTiles, drsRecImpact, type DrsMetric", "drsHostTiles, type DrsMetric", None),
+        (r"const getPriorityColor = .*?// Helper pour", "// Helper pour", None),
+        (r"// MOAVI: 권고 한 건을 적용했을 때.*?// Storage Warning Component pour le Drawer", "// Storage Warning Component", None),
+        (r"<Stack spacing=\{1.5\}>\n                <Alert severity=\"info\" data-testid=\"drs-mode-hint\">",
+     '<div className="da-actions">\n                <Alert severity="info" data-testid="drs-mode-hint">', None),
+        (r"              </Stack>\n            \)\}\n\n            \{selectedRec.status === 'executed'",
+     "              </div>\n            )}\n\n            {selectedRec.status === 'executed'", None),
+        (r"                  fullWidth\n                  variant=\"contained\"\n                  color=\"primary\"\n                  size=\"large\"",
+     """                  variant="contained"
+                  color="primary"
+                  sx={{ order: 1 }}""", None),
+        (r"          flexWrap: \{ xs: 'wrap', md: 'nowrap' \}", "          flexWrap: 'wrap'", None),
+        (r"gap: 2, ml: 'auto' \}\}>\n          <Box sx=\{\{ width: 72", "gap: 2, ml: 'auto', flexWrap: 'wrap' }}>\n          <Box sx={{ width: 72", None),
+        (r"key=\{node.node\}\n                  sx=\{\{\n                    display: 'flex',",
+     r"\g<0> flexWrap: 'wrap',", None),
+        (r"flex: 1, minWidth: 0, display: 'flex', gap: 3", "flex: '1 1 180px', minWidth: 0, display: 'flex', gap: 3", None),
+        (r"      \{/\* Header cliquable \*/\}", "      <DrsMaintenance />", None),
+        (r"""    <Card\n      variant="outlined"\n      sx=\{\{\n        borderRadius: 2,""",
+     """    <Card className="da-card da-servers"
+      variant="outlined"
+      sx={{
+        borderRadius: 2,""", None),
+        (r"expanded=\{expandedClusters.has", "expanded={!collapsedClusters.has", None),
+        (r"const \[expandedClusters, setExpandedClusters\]", "const [collapsedClusters, setCollapsedClusters]", None),
+        (r"setExpandedClusters\(prev", "setCollapsedClusters(prev", None),
+        (r"// All clusters collapsed by default — no auto-expand", "// 노드 상세 안에서 서버별 표를 따로 접을 수 있다.", None),
+        (r"RAM spread \{", "{t('drsOverview.memSpread')} {", None),
+        (r"CPU spread \{", "{t('drsOverview.cpuSpread')} {", None),
+        (r"RAM avg \{", "{t('drsOverview.memAvg')} {", None),
+        (r"CPU avg \{", "{t('drsOverview.cpuAvg')} {", None),
+        (r"borderRadius: barHeight, bgcolor: color", "borderRadius: barHeight, background: `linear-gradient(90deg, ${alpha(color, 0.6)}, ${color})`", None),
+    ], flags=re.S)
+
+# 큰 화면에서만 열을 고정하고 작은 화면에서는 페이지 흐름에 맞춘다.
+patch(_drs_components / "AffinityRulesManager.tsx", [
+    (r"interface AffinityRulesManagerProps {", "interface AffinityRulesManagerProps {\n  scope?: React.ReactNode", "scope?: React.ReactNode"),
+    (r"function AffinityRulesManager\({", "function AffinityRulesManager({\n  scope,", "  scope,"),
+])
+
+# 접는 카드 제목은 DrsFold가 한 번만 그린다. 각 패널의 도구는 같은 줄에 표시한다.
+_drs_tools_import = "import { DrsFoldTools } from '@/components/moavi/enterprise/drs/DrsLayout'"
+_drs_rules = _drs_components / "AffinityRulesManager.tsx"
+if _drs_rules.is_file() and _drs_tools_import not in _drs_rules.read_text(encoding="utf-8"):
+    patch(_drs_rules, [
+        (r"import \{ useState \}", _drs_tools_import + "\nimport { useState }", None),
+        (r"  Card,\n  CardContent,\n", "", None),
+        (r"const AddIcon = [^\n]+\n", "", None),
+        (r"const LocalOfferIcon = [^\n]+\n", "", None),
+        (r'      <Card variant="outlined" sx=\{\{ borderRadius: 2 \}\}>.*?      </Card>',
+         """      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress />
+      </Box>""", None),
+        (r'      <Card variant="outlined" sx=\{\{ borderRadius: 3 \}\}>.*?\{t\(.drs.addRule.\)\}.*?</Button>\n          </Box>',
+         """      <DrsFoldTools>
+        {scope}
+        <button type="button" className="da-btn primary" onClick={openCreateDialog}>
+          <i className="ri-add-line" aria-hidden="true" />{t('drsOverview.addRule')}
+        </button>
+      </DrsFoldTools>""", None),
+        (r"        </CardContent>\n      </Card>\n", "", None),
+    ], flags=re.S)
+    sub_file(_drs_rules, r"    sub: '[^\n]+\n", "")
+
+_drs_history = _drs_components / "MigrationHistoryTab.tsx"
+_drs_history_import = "import { DrsHistoryTools } from '@/components/moavi/enterprise/drs/DrsLayout'"
+patch(_drs_history, [
+    (r"import \{ useMemo, useState \}", _drs_history_import + "\nimport { useMemo, useState }", _drs_history_import),
+    (r"          \{/\* Filters \*/\}\n          <Box [^\n]+>", "          <DrsHistoryTools active={[cluster !== ALL, status !== ALL, search.trim()].filter(Boolean).length}>", "<DrsHistoryTools "),
+    (r"          </Box>\n\n          \{days.length", "          </DrsHistoryTools>\n\n          {days.length", "</DrsHistoryTools>"),
+])
+sub_file(_drs_components / "AffinityRulesManager.tsx", r"<Dialog(?!\w| scroll=)", '<Dialog scroll="body"')
+patch(_drs_components / "PlacementConstraintsCard.tsx", [
+    (r"""<Box sx=\{\{ overflowX: 'auto' \}\}>\s*<Box sx=\{\{ minWidth: 640 \}\}>\{body\}</Box>\s*</Box>""",
+     '<Box className="da-constraints">{body}</Box>', 'className="da-constraints"'),
+])
+patch(_drs_components / "MigrationHistoryTab.tsx", [
+    (r"key=\{entry.id\}\n                          sx=", 'key={entry.id}\n                          className="da-log"\n                          sx=', 'className="da-log"'),
+])
+patch(_drs, [
+    (r'            variant="scrollable"\n            scrollButtons="auto".*?\n          >',
+     """            sx={{ mb: 2, borderBottom: 1, borderColor: 'divider', '& .MuiTabs-list': { flexWrap: 'wrap' } }}
+          >""", "'& .MuiTabs-list'"),
+], flags=re.S)
+patch(_drs_components / "PlacementConstraintsCard.tsx", [
+    (r"      <CardContent>\s*<Typography variant='subtitle2'.*?</Typography>",
+     """      <div className="da-head"><i className="ri-git-branch-line" /><h2>{t('drsOverview.constraints')}</h2></div>
+      <CardContent>""", 'drsOverview.constraints'),
+    (r'<Box key=\{cluster.id\}>', '<Box key={cluster.id} className="da-groups">', 'className="da-groups"'),
+], flags=re.S)
+sub_file(_drs, r"<Box key=\{cluster.id\} sx=", '<Box key={cluster.id} className="da-setting-row" sx=')
+sub_file(_drs, r"import \{ mt \} from '@/components/moavi/MT'[^\n]*\n", "")
+sub_file(_drs, r"mt\('VMs \(QEMU\)'\)", "t('drsOverview.vmType')")
+sub_file(_drs, r"mt\('Containers \(LXC\)'\)", "t('drsOverview.ctType')")
+patch(_drs_components / "AffinityRulesManager.tsx", [
+    (r'placeholder="Ex: DB Cluster Anti-Affinity"', """placeholder={t('drsOverview.ruleExample')}""", "drsOverview.ruleExample"),
+])
+
+
 # SSH 연결 시험: 원래는 orchestrator 에 연결이 안 될 때만 직접(ssh2) 시험 — MOAVI 엔진은 연결은 되지만 SSH 시험을 대신하지 않음(501)
 #   → 501 이면 직접 시험으로 (그래야 노드 호스트 키를 확인·등록할 수 있음. 안 그러면 'This feature is not available…' 만 보이고
 #     SAN 상태·멀티패스가 '호스트 키 미확인'으로 실패)

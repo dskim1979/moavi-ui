@@ -33,7 +33,7 @@ describe('MoaviDrsOverview', () => {
   it('says what is wrong, then shows the result after the moves', () => {
     renderWithProviders(<MoaviDrsOverview {...base} onApply={vi.fn()} />)
     expect(screen.getByTestId('drs-verdict')).toHaveTextContent('1 host is crowded on memory')
-    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('from 60% to 0%')
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('from 60 pp to 0 pp')
     expect(screen.getByTestId('drs-bar-pve-a')).toHaveTextContent('80%')
     fireEvent.click(screen.getByRole('button', { name: 'After' }))
     expect(screen.getByTestId('drs-bar-pve-a')).toHaveTextContent('80% → 50%')
@@ -44,7 +44,7 @@ describe('MoaviDrsOverview', () => {
     const onApply = vi.fn()
     renderWithProviders(<MoaviDrsOverview {...base} rows={[rec, rec2]} onApply={onApply} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'web' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move 1 VM' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move 1 guest' }))
     expect(onApply).not.toHaveBeenCalled()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move 1 VM' }))
     expect(onApply).toHaveBeenCalledWith(['r1'])
@@ -52,7 +52,7 @@ describe('MoaviDrsOverview', () => {
 
   it('warns that a container restarts', () => {
     renderWithProviders(<MoaviDrsOverview {...base} rows={[{ ...rec, guest_type: 'lxc' }]} onApply={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Move 1 VM' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move 1 guest' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('1 container will restart')
     expect(screen.getByRole('dialog')).not.toHaveTextContent('Running VMs stay on')
   })
@@ -60,9 +60,10 @@ describe('MoaviDrsOverview', () => {
   it('asks before letting DRS move by itself, not for the other levels', () => {
     const onModeChange = vi.fn()
     renderWithProviders(<MoaviDrsOverview {...base} onModeChange={onModeChange} />)
+    fireEvent.click(screen.getByRole('button', { name: /Automation mode/ }))
     fireEvent.click(screen.getByRole('radio', { name: /Move by itself/ }))
     expect(onModeChange).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toHaveTextContent('1 pending recommendation will be moved right away')
+    expect(screen.getByText(/1 pending recommendation will be moved right away/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
     expect(onModeChange).toHaveBeenCalledWith('automatic')
   })
@@ -70,6 +71,7 @@ describe('MoaviDrsOverview', () => {
   it('switches to the approval level without asking', () => {
     const onModeChange = vi.fn()
     renderWithProviders(<MoaviDrsOverview {...base} onModeChange={onModeChange} />)
+    fireEvent.click(screen.getByRole('button', { name: /Automation mode/ }))
     fireEvent.click(screen.getByRole('radio', { name: /Move once approved/ }))
     expect(onModeChange).toHaveBeenCalledWith('partial')
   })
@@ -83,7 +85,7 @@ describe('MoaviDrsOverview', () => {
   it('says DRS is off and offers no move', () => {
     renderWithProviders(<MoaviDrsOverview {...base} disabled onApply={vi.fn()} />)
     expect(screen.getByTestId('drs-verdict')).toHaveTextContent('DRS is turned off')
-    expect(screen.queryByRole('button', { name: 'Move 1 VM' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move 1 guest' })).not.toBeInTheDocument()
   })
 })
 
@@ -102,5 +104,68 @@ describe('MoaviDrsHostMap', () => {
     fireEvent.click(screen.getByTestId('drs-incoming-1'))
     expect(onOpenRec).toHaveBeenCalledWith('r1')
     expect(screen.getByTestId('drs-host-pve-a')).toHaveTextContent('80% → 50%')
+  })
+})
+
+describe('DRS overview and routes', () => {
+  it('uses the complete selection for each route, including a shared source', () => {
+    const onOpen = vi.fn()
+    renderWithProviders(<MoaviDrsOverview {...base} rows={[rec, rec2]} onOpen={onOpen} onApply={vi.fn()} spreadLimit={10} />)
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.getByText('Target ±5 pp')).toBeInTheDocument()
+    const preview = screen.getByRole('button', { name: /pve-a.*db.*pve-b/ })
+    expect(preview).toHaveTextContent('80% → 40%')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'web' }))
+    expect(preview).toHaveTextContent('80% → 50%')
+    fireEvent.click(preview)
+    expect(onOpen).toHaveBeenCalledWith('r1')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    expect(screen.getByRole('button', { name: 'After' })).toBeDisabled()
+  })
+
+  it('does not report a partial estimate as the effect of all moves', () => {
+    renderWithProviders(<MoaviDrsOverview {...base} rows={[rec, { ...rec2, vmid: 101 }]} onApply={vi.fn()} />)
+    expect(screen.getByTestId('drs-verdict')).toHaveTextContent('cannot be estimated')
+    expect(screen.getByRole('button', { name: 'After' })).toBeDisabled()
+  })
+
+  it('keeps a row action separate from bulk execution', () => {
+    const onApply = vi.fn()
+    const onExecute = vi.fn()
+    renderWithProviders(<MoaviDrsOverview {...base} rows={[rec, rec2]} onApply={onApply} onExecute={onExecute} />)
+    fireEvent.click(screen.getByRole('button', { name: 'web Run' }))
+    expect(onExecute).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move 1 VM' }))
+    expect(onExecute).toHaveBeenCalledWith('r2')
+    expect(onApply).not.toHaveBeenCalled()
+  })
+
+  it('keeps automatic moves read-only in the list and opens the map', () => {
+    const jump = vi.fn()
+    renderWithProviders(<MoaviDrsOverview {...base} mode="automatic" jump={jump} />)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Host map' }))
+    expect(jump).toHaveBeenCalledWith('map')
+  })
+})
+
+describe('DRS summary dialogs', () => {
+  it('shows the real score breakdown before jumping to the trend', () => {
+    const jump = vi.fn()
+    renderWithProviders(<MoaviDrsOverview {...base} jump={jump} />)
+    fireEvent.click(screen.getByRole('button', { name: /Cluster balance/ }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('60.0pp')
+    fireEvent.click(screen.getByRole('button', { name: 'View 24-hour trend' }))
+    expect(jump).toHaveBeenCalledWith('trend')
+  })
+
+  it('does not silently add a new recommendation to an open confirmation', () => {
+    const onApply = vi.fn()
+    const { rerender } = renderWithProviders(<MoaviDrsOverview {...base} onApply={onApply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move 1 guest' }))
+    rerender(<MoaviDrsOverview {...base} rows={[rec, rec2]} onApply={onApply} />)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move 1 VM' }))
+    expect(onApply).toHaveBeenCalledWith(['r1'])
   })
 })

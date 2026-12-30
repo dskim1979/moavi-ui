@@ -1,0 +1,289 @@
+/* DRS 한눈에. 대화 상자는 별도 포털이므로 같은 색상 범위를 적용한다. */
+.drs-a {
+  --paper:#fff; --bg:#f3f6fb; --fg:#152742; --muted:#586b85; --edge:#e2e8f1; --soft:#eef5ff;
+  --track:#eaf0f7; --blue:#1668e3; --teal:#00847f; --amber:#ac5a00; --violet:#7747db; --indigo:#475ed6; --red:#cf354c;
+  --color:var(--blue); --line:1px solid var(--edge); --control:1px solid color-mix(in srgb,var(--edge),var(--muted) 15%);
+  color:var(--fg); font-family:"Pretendard Variable",Pretendard,sans-serif; font-size:14px; font-weight:500; line-height:1.45; letter-spacing:-.015em;
+  word-break:keep-all; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; container-type:inline-size;
+}
+[data-dark] .drs-a,.drs-a[data-theme=dark] {
+  color-scheme:dark; --paper:#132644; --bg:#0a1830; --fg:#edf4ff; --muted:#b4c5df; --edge:#293e5c;
+  --track:#2c415e; --soft:#1b365d; --blue:#77b2ff; --teal:#45d3cb; --amber:#ffc06b;
+  --violet:#bb9aff; --indigo:#a2b4ff; --red:#ff889a;
+}
+.drs-a.da-stack {max-width:1740px; padding:20px 24px 32px; margin:auto}
+.drs-a [id^=drs-] {scroll-margin-top:80px}
+.drs-a .blue,.drs-a .medium {--color:var(--blue)}
+.drs-a .violet {--color:var(--violet)}
+.drs-a .amber,.drs-a .high {--color:var(--amber)}
+.drs-a .critical {--color:var(--red)}
+.drs-a .teal {--color:var(--teal)}
+.drs-a .indigo {--color:var(--indigo)}
+.drs-a .low {--color:var(--muted)}
+.drs-a :where(button[class^=da-],.da-seg button,.da-scope select) {
+  font:inherit; letter-spacing:inherit; cursor:pointer; color:inherit; background:none; border:0; padding:0;
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; font-weight:600; min-width:0;
+}
+.drs-a :is(button[class^=da-],.da-seg button):hover,.drs-a [data-lit=true],.da-table tbody tr:hover {background:var(--soft)}
+.drs-a :is(button[class^=da-],.da-seg button):disabled {opacity:.5; cursor:default}
+.drs-a :focus-visible {outline:2px solid var(--blue); outline-offset:-2px}
+.drs-a small {font-size:12.5px; color:var(--muted); font-weight:500}
+.da-sr {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden}
+.da-stack {display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0}
+.da-toolbar,.da-end,.da-head,.da-scope,.da-footer,.da-inline {display:flex; align-items:center; gap:10px}
+.da-toolbar {gap:15px; min-height:40px; margin-bottom:2px; flex-wrap:wrap}
+.da-toolbar .da-btn {flex:none}
+.da-rules-jump {margin-left:auto}
+.da-count {min-width:21px; padding:1px 6px; border-radius:12px; font-size:12px; color:var(--blue); background:var(--soft)}
+.da-toolbar h1 {font-size:26px; letter-spacing:-.045em; margin:0}
+.da-end,.da-head>.da-link,.da-choice i:last-child {margin-left:auto}
+.drs-a .da-btn,.drs-a .da-scope {
+  border:var(--control); height:37px; border-radius:8px; background:var(--paper); padding:0 14px;
+  white-space:nowrap; box-shadow:0 2px 5px #0d315305;
+}
+.drs-a .da-scope {width:211px; max-width:100%; padding-right:8px; gap:8px; flex-shrink:1}
+.drs-a .da-scope select {width:100%; background:var(--paper)}
+.drs-a .da-btn.primary {background:linear-gradient(115deg,#1668e3,#195cce); color:white; border:0; box-shadow:0 3px 7px #1668e329}
+.drs-a .da-btn.primary:hover {filter:brightness(1.12)}
+.da-scope>i,.da-head>i,.da-toolbar .da-btn:not(.primary) i,.da-verdict b,.da-table b i {color:var(--blue)}
+.drs-a .da-link {color:var(--blue); padding:5px; border-radius:6px; font-size:13px; gap:5px}
+.drs-a .da-muted,.da-guest i {color:var(--muted)}
+.drs-a .da-card {background:var(--paper); border:var(--line); border-radius:13px; box-shadow:0 2px 5px #0d315305; min-width:0}
+.drs-a .da-head {min-height:50px; padding:0 18px; gap:9px; flex-wrap:wrap}
+.da-card>.da-head {border-bottom:var(--line)}
+.da-head h2 {font-size:16px; letter-spacing:-.03em; margin:0; font-weight:730}
+.da-head>i,.da-cell i,.da-endpoint i {font-size:18px; flex:none}
+.da-head .da-end {gap:12px}
+.da-fold-head,.da-fold-tools {display:flex; align-items:center; gap:10px}
+.da-fold-head h2 {flex:none; margin:0; min-width:0; font-size:15.5px}
+.drs-a .da-toggle {width:100%; justify-content:flex-start; gap:9px; padding:0 18px; min-height:52px; border-radius:12px; font-weight:720; white-space:nowrap}
+.da-toggle i {font-size:18px; color:var(--blue); flex:none}
+.da-toggle i:last-child {color:var(--muted)}
+.da-toggle[aria-expanded=false] i:last-child {margin-left:auto}
+.da-toggle small {margin-left:8px; overflow:hidden; text-overflow:ellipsis}
+.da-fold-head:has(.da-fold-tools:empty) h2 {flex:auto}
+.da-fold-tools {margin-left:auto; min-width:0; padding-right:18px}
+.da-fold-tools:empty {display:none}
+.da-fold-tools .da-scope {min-width:0}
+.da-fold-tools .da-btn {flex:none}
+.da-fold-body {border-top:var(--line); padding:16px 18px}
+.da-tools-history:has(.MuiFormControl-root) {flex:0 1 660px}
+.da-tools-history .MuiFormControl-root {min-width:0; flex:1}
+.da-tools-history .MuiTextField-root {flex:1.3}
+.da-tools-history .MuiInputBase-root {font-size:13px}
+.da-chip {display:inline-flex; align-items:center; border-radius:6px; height:23px; font-size:12.5px; font-weight:720; padding:0 9px; white-space:nowrap; color:var(--color); background:color-mix(in srgb,var(--color) 10%,var(--paper))}
+.drs-a .da-summary {
+  display:grid; grid-template-columns:1.15fr repeat(4,1fr);
+  background:linear-gradient(112deg,color-mix(in srgb,#317fff 10%,var(--paper)),var(--paper) 32%,var(--paper) 61%,color-mix(in srgb,#9063ff 7%,var(--paper)));
+}
+.drs-a .da-cell {position:relative; flex-direction:column; align-items:flex-start; padding:12px 22px; gap:4px; border-radius:11px; text-align:left}
+.da-cell+.da-cell:before {content:""; position:absolute; left:0; top:16%; height:68%; border-left:var(--line)}
+.da-cell>span:first-child,.da-cell strong {display:flex; align-items:center; gap:8px; font-weight:650}
+.da-cell>span:first-child .da-icon {display:grid; place-items:center; color:var(--color); width:32px; height:32px; border-radius:50%; background:color-mix(in srgb,var(--color) 12%,var(--paper))}
+.da-cell strong {font-size:32px; line-height:40px; font-weight:790; color:var(--color); letter-spacing:-.042em; gap:5px}
+.da-cell strong small {font-size:15px; line-height:1.45; font-weight:650; align-self:flex-end; margin-bottom:4px; letter-spacing:-.01em}
+.da-cell:last-child strong {font-size:25px}
+.da-cell:last-child strong small {color:inherit; margin:0; align-self:center}
+.da-ring {display:grid; place-items:center; position:absolute; right:24px; top:32px; width:66px; height:66px; border-radius:50%; color:var(--blue)}
+.da-ring:before {content:""; position:absolute; inset:7px; background:color-mix(in srgb,#317fff 5%,var(--paper)); border-radius:50%}
+.da-ring i {z-index:1; font-size:23px}
+.da-pair {display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:14px}
+.da-seg {display:flex; padding:3px; background:var(--bg); border-radius:7px}
+.drs-a .da-seg button {color:var(--muted); font-size:12.5px; height:25px; padding:0 11px; border-radius:5px}
+.drs-a .da-seg [aria-pressed=true] {color:var(--blue); background:var(--paper); box-shadow:0 1px 4px #00285621; font-weight:750}
+.da-legend {display:flex; flex-wrap:wrap; justify-content:center; gap:6px 22px; font-size:12.5px; color:var(--muted); margin:13px 8px 0}
+.da-legend span {display:flex; align-items:center; gap:6px}
+.da-legend span:before {content:""; width:10px; height:10px; border-radius:3px; background:#357ff0}
+.da-legend span:nth-child(2):before {background:#13b4aa}
+.da-legend span:nth-child(3):before {background:none; border-top:2px dashed var(--muted); height:1px; width:18px}
+.da-legend span:nth-child(4):before {background:#28b68c26; border:1px solid #28b68c77}
+.da-chart {--start:100px; --end:86px; position:relative; margin:14px 21px 46px; min-height:200px; display:grid; grid-auto-rows:minmax(33px,1fr)}
+.da-chart:has(.da-bar small) {--end:111px}
+.da-grid {position:absolute; inset:0 var(--end) 0 var(--start); background:linear-gradient(to right,var(--edge) 1px,transparent 1px) 0 0/20% 100%; border-right:var(--line); pointer-events:none}
+.da-grid span,.da-grid i {position:absolute; top:0; bottom:0; background:#28b68c20}
+.da-grid i {z-index:1; border-left:1.5px dashed var(--muted)}
+.da-grid small {position:absolute; top:calc(100% + 11px); transform:translateX(-50%); white-space:nowrap}
+.da-bar {display:grid; grid-template-columns:var(--start) 1fr var(--end); align-items:center; font-size:13px; position:relative}
+.da-bar>span {display:flex; align-items:center; justify-content:space-between; gap:4px; padding-right:18px}
+.da-bar em {font-style:normal; font-size:12px; color:var(--amber); font-weight:750}
+.da-bar>div {display:grid; gap:4px}
+.da-bar>div div {height:8px; background:var(--track); border-radius:4px}
+.da-bar>div i {display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#70b9ff,#2264e8)}
+.da-bar>div div+div i {background:linear-gradient(90deg,#50decd,#059b99)}
+.da-bar>span:last-child {padding:0 0 0 11px; color:var(--blue)}
+.da-bar>span:last-child b+b {color:var(--teal)}
+.da-bar>span:has(small) {display:grid; justify-content:end; gap:0; text-align:right}
+.da-preview {display:flex; flex-direction:column}
+.da-verdict {padding:13px 10px; margin:14px 17px 6px; text-align:center; border-radius:9px; background:linear-gradient(105deg,var(--soft),color-mix(in srgb,#07c8a8 8%,var(--paper))); font-size:14.5px}
+.da-flow {display:grid; gap:8px; padding:7px 20px}
+.drs-a .da-route {width:100%; gap:0; border-radius:9px}
+.da-endpoint {display:flex; align-items:center; text-align:left; gap:8px; width:121px; padding:6px 10px; border-radius:9px; border:1px solid color-mix(in srgb,var(--color) 22%,var(--paper)); background:color-mix(in srgb,var(--color) 5%,var(--paper))}
+.da-endpoint i,.da-endpoint b {color:var(--color)}
+.da-endpoint small {display:block; font-size:12px}
+.da-arrow {flex:1; position:relative; color:var(--muted); font-size:12.5px; padding:0 4px 9px}
+.da-arrow i {position:absolute; bottom:3px; height:2px; left:0; right:3px; background:linear-gradient(90deg,#4d94fb,#12baa9)}
+.da-arrow i:after {content:""; position:absolute; border:solid #12baa9; border-width:2px 2px 0 0; right:0; width:7px; height:7px; top:-3.5px; transform:rotate(45deg)}
+.da-arrow i:before {content:""; position:absolute; left:0; width:7px; height:7px; top:-2.5px; border-radius:50%; background:#4d94fb}
+.da-preview>small {text-align:center; margin:auto 5px 14px}
+.da-table {width:100%; border-spacing:0; text-align:left; font-size:13.5px}
+.da-table :is(td,th) {padding:7px 12px; vertical-align:middle}
+.da-table th {font-size:12.5px; color:var(--muted); background:color-mix(in srgb,var(--bg) 76%,var(--paper)); height:35px; font-weight:650; white-space:nowrap}
+.da-table :is(td,th):first-child {padding-left:18px}
+.da-table :is(td,th):last-child {padding-right:18px; text-align:right}
+.da-table :is(td,th):has(input) {width:43px; padding-right:2px}
+.da-table td {height:49px; max-width:28cqi}
+.da-table tr+tr td {border-top:var(--line)}
+.da-table input {accent-color:#1969e5; width:16px; height:16px; vertical-align:middle; margin:0; cursor:pointer}
+.da-table td .da-chip {margin-left:5px; font-size:12px; height:22px}
+.da-table .da-end,.da-footer {justify-content:flex-end}
+.drs-a .da-end .da-btn,.drs-a .da-head .da-btn {height:31px; font-size:13px; padding:0 11px; gap:5px}
+.drs-a .da-table .da-btn {color:var(--blue); height:29px}
+.da-table b i {margin:0 9px}
+.da-empty,.drs-a .da-more {text-align:center; width:100%; padding:22px; color:var(--muted); margin:auto}
+.drs-a.da-modal {border:var(--line); border-radius:13px; background:var(--paper); max-width:calc(100% - 28px); margin:24px 12px; overflow:visible}
+.da-modal>.da-head {background:linear-gradient(100deg,var(--soft),var(--paper)); border-radius:13px 13px 0 0; border-bottom:var(--line)}
+.da-pad {padding:20px 22px}
+.da-inline,.da-footer {flex-wrap:wrap}
+.da-footer {border-top:var(--line); padding:14px 21px}
+.drs-a .da-choice,.da-box {border:var(--line); padding:13px 16px; border-radius:10px; text-align:left; justify-content:flex-start}
+.da-choice i {font-size:22px; color:var(--blue)}
+.da-choice small {display:block; margin-top:3px}
+.drs-a .da-choice[aria-checked=true] {border-color:var(--blue); background:var(--soft)}
+.da-note {background:color-mix(in srgb,var(--amber) 8%,var(--paper)); padding:11px 13px; border-radius:8px; color:var(--amber)}
+@container (max-width:1100px) {
+  .drs-a .da-cell {padding:12px}
+  .da-ring {width:44px; height:44px; right:12px; top:45px}
+  .da-endpoint {width:103px; gap:4px; padding:6px}
+  .da-flow {padding:7px 10px}
+  .da-legend {gap:10px}
+  .da-toolbar {gap:8px}
+  .da-head .da-end {gap:5px}
+  .da-chart {margin-inline:12px}
+}
+@container (max-width:960px) {
+  .da-pair {grid-template-columns:1fr}
+  .da-toolbar>small,.da-ring,.da-cell>span:first-child .da-icon {display:none}
+  .da-table :is(th,td) {padding-inline:7px}
+  .da-cell:last-child strong {font-size:20px}
+  .da-cell strong {font-size:26px}
+}
+@container (max-width:760px) {
+  .drs-a .da-summary {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .drs-a .da-cell {padding:10px}
+  .da-toolbar .da-chip,.da-toggle small {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden}
+  .drs-a .da-head {padding:8px 12px}
+  .da-table,.da-table tbody,.da-table :is(td,th) {display:block}
+  .da-table thead th:not(:has(input)) {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden}
+  .da-table tr {display:flex; align-items:center; flex-wrap:wrap; padding:4px 10px}
+  .da-table tr+tr {border-top:var(--line)}
+  .da-table tr td,.da-table tr+tr td {max-width:100%; height:auto; border:0; padding:4px}
+  .da-table td:last-child {margin-left:auto}
+  .da-chart {--start:78px; --end:72px}
+  .da-bar>span:first-child {padding-right:7px; flex-wrap:wrap}
+  .da-bar>span:last-child {padding-left:6px}
+  .da-toolbar h1 {font-size:20px}
+  .drs-a .da-scope {min-width:0}
+}
+@container (max-width:540px) {
+  .drs-a .da-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .da-toolbar .da-btn:not(.da-rules-jump) span,.da-endpoint i,.da-grid small:nth-of-type(even):not(:last-child) {display:none}
+  .drs-a .da-toolbar .da-btn {padding-inline:10px}
+  .da-toolbar {gap:5px}
+  .da-toolbar .da-scope {padding-inline:5px}
+  .drs-a .da-seg button {padding:0 7px}
+  .da-endpoint {width:32%; padding:5px 3px}
+  .da-head .da-end {flex-wrap:wrap}
+  .da-bar>span:last-child {display:grid; justify-content:end; gap:0; text-align:right}
+  .da-chart {--start:62px; --end:46px}
+  .da-chart:has(.da-bar small) {--end:86px}
+  .da-bar>span:last-child small {font-size:11px}
+  .da-grid small {font-size:10px}
+  .da-pad {padding:12px}
+}
+@media (max-width:640px) { .drs-a.da-stack {padding:12px 8px} }
+.da-ends {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:14px}
+.da-memory {display:grid; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); text-align:center; font-size:12px; row-gap:12px}
+.da-column {height:73px; margin:28px auto 4px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end}
+.da-column i {position:absolute; left:0; width:100%; border-top:1px dashed var(--muted)}
+.da-column span {position:relative; background:var(--paper); padding-inline:3px}
+.da-column b {width:40%; background:linear-gradient(var(--color),color-mix(in srgb,var(--color),white 40%)); border-radius:4px; flex:none}
+.da-progress>div {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:18px; padding:12px 20px; border:0; background:none}
+.da-progress>div>div:first-child,.da-progress>div>div:first-child>div:last-child {flex-wrap:wrap; min-width:0}
+.da-progress .MuiLinearProgress-root,.da-modal .MuiLinearProgress-root {border-radius:6px}
+.da-progress .MuiLinearProgress-bar {background:linear-gradient(90deg,#70b9ff,#2264e8)}
+.da-modal .MuiAlert-root {margin-bottom:0}
+.da-modal .MuiAlert-message {overflow:visible; min-width:0}
+.da-modal .da-actions {display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; align-items:center}
+.da-modal .da-actions .MuiAlert-root {width:100%}
+.da-modal .da-actions .MuiButton-root {width:auto; font-size:14px; height:37px}
+.drs-a .MuiTablePagination-toolbar {flex-wrap:wrap; padding:0}
+.drs-a .MuiTableContainer-root {overflow:visible}
+@container (max-width:940px) {
+  .da-progress>div {grid-template-columns:minmax(0,1fr)}
+  .drs-a .MuiTable-root :is(thead,tbody,tr) {display:block}
+  .drs-a .MuiTable-root thead {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden}
+  .drs-a .MuiTable-root tr {display:flex; flex-wrap:wrap; border-bottom:var(--line)}
+  .drs-a .MuiTable-root td {display:block; border:0; max-width:100%}
+  .drs-a .da-log {display:flex; flex-wrap:wrap; white-space:normal; gap:6px 12px}
+  .drs-a .da-constraints>div {display:flex; flex-wrap:wrap; gap:8px}
+}
+.da-trend-key span:first-child:before {width:16px; height:3px}
+.da-trend-key span:nth-child(2):before,.da-trend-key span:nth-child(3):before {border:0; width:8px; height:8px; border-radius:50%; background:#347ff7}
+.da-trend-key span:nth-child(3):before {background:#ed5466}
+.da-trend-foot {justify-content:space-between; padding:8px 18px; border-top:var(--line)}
+.drs-a .da-cell:first-child strong {max-width:100%}
+.da-chart:has(.da-bar small) .da-bar>span:last-child {display:grid; justify-content:end; text-align:right; gap:0; line-height:1.25}
+.da-verdict>span:not(.da-sr) {display:block; font-weight:650}
+.da-modal .da-table tr :is(td,th) {max-width:none}
+.da-modal .da-table tr td {height:37px}
+.da-modal .da-table tr th {white-space:normal}
+.da-modal .da-table tr {display:table-row}
+.da-modal .da-table thead th:not(:has(input)),.da-modal .da-table :is(td,th) {display:table-cell; position:static; clip-path:none; width:auto; height:auto; padding:8px}
+.da-modal .da-table {display:table; table-layout:fixed}
+.da-modal .da-table tbody {display:table-row-group}
+@container (max-width:1120px) {
+  .da-summary:lang(en) .da-ring {display:none}
+}
+@container (max-width:540px) {
+  .da-modal .da-table tr :is(td,th) {font-size:12px; padding:5px}
+  .da-fold-head {gap:4px}
+  .da-fold-head h2 {font-size:14px}
+  .drs-a .da-toggle {padding:0 9px; gap:5px}
+  .da-fold-tools {gap:5px; padding-right:9px}
+  .drs-a .da-fold-tools :is(.da-scope,.da-btn) {padding-inline:6px; font-size:12px; gap:3px}
+  .da-fold-tools .da-scope i,.da-tools-details small {display:none}
+  .da-fold-body {padding:12px 9px}
+  .drs-a .da-toolbar .da-scope {width:auto; flex:1 1 110px}
+  .drs-a .da-toolbar .da-rules-jump {padding-inline:7px; gap:4px; font-size:13px}
+}
+.da-cell:last-child strong small {display:inline-flex}
+.da-servers .da-head,#drs-placement .da-head {border-bottom:var(--line)}
+.drs-a .da-groups {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:22px; align-items:start}
+.da-groups>.MuiTypography-root,.da-groups>.MuiDivider-root {grid-column:1/-1}
+.da-groups>div:only-of-type {grid-column:1/-1}
+.da-constraints>div:not(.MuiTablePagination-root):has(>:nth-child(4)) {grid-template-columns:1.25fr .8fr 1fr 1.1fr}
+.da-constraints>div:not(.MuiTablePagination-root):has(>:nth-child(3):last-child) {grid-template-columns:1.25fr .8fr 1fr}
+.da-constraints>div:not(.MuiTablePagination-root)>div {flex-wrap:wrap; min-width:0}
+.da-constraints .MuiTypography-root {white-space:normal; overflow-wrap:anywhere}
+@container (max-width:1000px) {
+  .drs-a .da-groups {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:540px) {
+  .da-head .da-muted span,#drs-trend .da-head small {display:none}
+  .drs-a .da-head {gap:5px; padding:6px 9px}
+  .da-head h2 {font-size:14px}
+  .drs-a .da-head .da-btn {font-size:12px; padding-inline:6px}
+  .da-head .da-seg button {font-size:12px; padding:0 5px}
+}
+.da-modal .da-setting-row {flex-wrap:wrap}
+.da-modal .da-setting-row>.MuiAutocomplete-root {min-width:min(100%,210px)}
+.da-modal .da-setting-row>.MuiFormControl-root {max-width:100%; min-width:min(100%,220px)}
+.da-modal .MuiGrid-root {min-width:0}
+.da-modal .MuiSelect-select .MuiTypography-root {white-space:normal}
+@container (max-width:640px) {
+  .da-modal .da-setting-row {flex-direction:column; align-items:stretch}
+  .da-modal .da-setting-row>.MuiAutocomplete-root {width:100%}
+  .da-modal .MuiTab-root {min-width:0; width:50%}
+  .da-modal .MuiTabs-indicator {display:none}
+  .da-modal .MuiTab-root.Mui-selected {background:var(--soft); border-radius:6px}
+}

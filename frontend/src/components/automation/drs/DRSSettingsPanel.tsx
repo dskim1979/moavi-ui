@@ -1,6 +1,5 @@
 'use client'
 
-import { mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState, useEffect } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
 import { useLocale, useTranslations } from 'next-intl'
@@ -206,7 +205,7 @@ export default function DRSSettingsPanel({
   loading = false
 }: DRSSettingsPanelProps) {
   const t = useTranslations()
-  const lang = useLocale() === 'en' ? 'en' : 'ko'
+  const lang = useLocale() === 'ko' ? 'ko' : 'en'
   const muiTheme = useTheme()
   const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'))
   // A field the answer leaves out (older engine, demo) takes its default:
@@ -391,7 +390,7 @@ export default function DRSSettingsPanel({
             </Typography>
             <Stack spacing={1}>
               {activeClusters.map(cluster => (
-                <Box key={cluster.id} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box key={cluster.id} className="da-setting-row" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 140 }}>
                     <ClusterIcon nodes={cluster.nodes || []} size={16} />
                     <Typography variant="body2" sx={{ fontWeight: 500 }}>{cluster.name}</Typography>
@@ -461,7 +460,7 @@ export default function DRSSettingsPanel({
                 if (nodesForCluster.length === 0) return null
                 const nodeInfo = new Map((cluster.nodes || []).map(n => [n.node, n]))
                 return (
-                  <Box key={cluster.id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                  <Box key={cluster.id} className="da-setting-row" sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 140, mt: 1 }}>
                       <ClusterIcon nodes={cluster.nodes || []} size={16} />
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>{cluster.name}</Typography>
@@ -588,7 +587,7 @@ export default function DRSSettingsPanel({
         </Typography>
         <Stack direction="row" spacing={1}>
           <Chip
-            label={mt('VMs (QEMU)')}
+            label={t('drsOverview.vmType')}
             icon={<i className="ri-computer-line" style={{ fontSize: 16 }} />}
             color={settings.balance_types.includes('vm') ? 'primary' : 'default'}
             onClick={() => handleChange('balance_types', toggleBalanceType(settings.balance_types, 'vm'))}
@@ -596,7 +595,7 @@ export default function DRSSettingsPanel({
             sx={{ cursor: 'pointer' }}
           />
           <Chip
-            label={mt('Containers (LXC)')}
+            label={t('drsOverview.ctType')}
             icon={<i className="ri-instance-line" style={{ fontSize: 16 }} />}
             color={settings.balance_types.includes('ct') ? 'primary' : 'default'}
             onClick={() => handleChange('balance_types', toggleBalanceType(settings.balance_types, 'ct'))}
@@ -902,9 +901,7 @@ export default function DRSSettingsPanel({
           <Tabs
             value={activeSection}
             onChange={(_, v) => setActiveSection(v)}
-            variant="scrollable"
-            scrollButtons="auto"
-            sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+            sx={{ mb: 2, borderBottom: 1, borderColor: 'divider', '& .MuiTabs-list': { flexWrap: 'wrap' } }}
           >
             {SECTIONS.map(s => (
               <Tab

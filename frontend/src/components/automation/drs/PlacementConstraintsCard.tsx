@@ -279,19 +279,14 @@ const PlacementConstraintsCard = ({
         <i className={icon} style={{ fontSize: 14 }} />
         {title}
       </Typography>
-      <Box sx={{ overflowX: 'auto' }}>
-        <Box sx={{ minWidth: 640 }}>{body}</Box>
-      </Box>
+      <Box className="da-constraints">{body}</Box>
     </Box>
   )
 
   return (
     <Card variant='outlined' sx={{ borderRadius: 2, borderColor: hasPinned ? 'warning.main' : 'divider' }}>
+      <div className="da-head"><i className="ri-git-branch-line" /><h2>{t('drsOverview.constraints')}</h2></div>
       <CardContent>
-        <Typography variant='subtitle2' sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className='ri-route-line' style={{ fontSize: 18 }} />
-          {t('drsPage.placementConstraints')}
-        </Typography>
         <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>
           {t('drsPage.placementConstraintsDesc')}
         </Typography>
@@ -301,7 +296,7 @@ const PlacementConstraintsCard = ({
             const restricted = [...cluster.domains.flatMap(d => d.guestsNamed), ...cluster.orphanRestricted]
 
             return (
-              <Box key={cluster.id}>
+              <Box key={cluster.id} className="da-groups">
                 {index > 0 && <Divider sx={{ mb: 2 }} />}
                 <Typography variant='body2' sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
                   <i className='ri-server-line' style={{ fontSize: 16, opacity: 0.8 }} />
