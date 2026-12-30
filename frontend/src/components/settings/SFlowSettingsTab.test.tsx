@@ -104,6 +104,10 @@ describe('Settings > sFlow', () => {
     })
     render()
     expect((await screen.findByTestId('telemetry-missing-alert')).textContent).toContain('No datagram from pve2')
+    expect(screen.getByTestId('telemetry-summary-missing')).toHaveTextContent('1 No telemetry received')
+    expect(screen.getByTestId('telemetry-summary-missing')).toHaveClass('MuiChip-colorWarning')
+    expect(screen.getByTestId('telemetry-pve1')).toHaveClass('MuiChip-colorWarning')
+    expect(screen.getByRole('columnheader', { name: 'Virtual switch (OVS)' })).toBeTruthy()
     expect(await screen.findByText(/10\.9\.9\.9/)).toBeTruthy()
   })
 

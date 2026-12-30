@@ -12011,6 +12011,72 @@ n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
 ])
 
 
+# n7 · sFlow 수신 상태와 표 머리글
+# 설정과 네트워크 보안에 같은 텔레메트리 문구와 표 머리글을 쓴다.
+_net_agent_labels = {
+    'ko': ['노드', 'IP 주소', '가상 스위치(OVS)'],
+    'en': ['Node', 'IP address', 'Virtual switch (OVS)'],
+    'de': ['Knoten', 'IP-Adresse', 'Virtueller Switch (OVS)'],
+    'es': ['Nodo', 'Dirección IP', 'Conmutador virtual (OVS)'],
+    'fr': ['Nœud', 'Adresse IP', 'Commutateur virtuel (OVS)'],
+    'zh-CN': ['节点', 'IP 地址', '虚拟交换机 (OVS)'],
+}
+for _lang, _labels in _net_agent_labels.items():
+    _prior = {'flowBasis': _net_map_labels[_lang][-1]}
+    _add = dict(zip(('agentNode', 'agentIp', 'agentSwitch'), _labels))
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines(_prior), _net_lines({**_prior, **_add}), '    "agentSwitch":'),
+    ])
+
+n7("src/components/settings/SFlowSettingsTab.tsx", [
+    ('import { elapsedTime, telemetryDetail }',
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'\nimport { elapsedTime, telemetryDetail }",
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'"),
+    ("const SUMMARY_STATES: TelemetryState[] = ['receiving', 'awaiting', 'missing', 'identity_unknown', 'host_offline']",
+     "const SUMMARY_STATES: TelemetryState[] = ['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable']",
+     "const SUMMARY_STATES: TelemetryState[] = ['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable']"),
+    ('  const summary = SUMMARY_STATES.filter(state => (counts[state] ?? 0) > 0)',
+     "  const silent = (counts.awaiting ?? 0) + (counts.missing ?? 0)\n  const summary = SUMMARY_STATES.filter(state => state === 'missing' ? silent > 0 : (counts[state] ?? 0) > 0)",
+     'const silent = (counts.awaiting'),
+    ("['Node', 'IP', 'OVS', t('networkFlows.telemetryColumn'), t('settings.sflow.target'), t('settings.sflow.sampling'), t('settings.sflow.flowRate'), t('settings.sflow.samples'), t('networkFlows.lastReceived'), ''].map",
+     "[...agentColumns.map(key => t(key)), ''].map",
+     "[...agentColumns.map(key => t(key)), ''].map"),
+    ("label={t(`networkFlows.${chip.labelKey}`)} size='small' color={chip.color} variant={chip.variant}",
+     "label={chip.kind === 'awaiting' || chip.kind === 'missing' ? t('networkOne.noTelemetry') : t(`networkFlows.${chip.labelKey}`)} size='small' color={chip.kind === 'awaiting' || chip.kind === 'missing' ? 'warning' : chip.color} variant={chip.kind === 'awaiting' ? 'filled' : chip.variant}",
+     "chip.kind === 'awaiting' || chip.kind === 'missing'"),
+    ("label={`${counts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}\n                    size='small'\n                    color={chip.color}",
+     "label={state === 'missing' ? `${silent} ${t('networkOne.noTelemetry')}` : `${counts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}\n                    size='small'\n                    color={state === 'missing' ? 'warning' : chip.color}",
+     "color={state === 'missing' ? 'warning'"),
+    ("t('networkFlows.telemetryMissingTitle', { count: missing.length })",
+     "missing.length + ' ' + t('networkOne.noTelemetry')",
+     "missing.length + ' ' + t('networkOne.noTelemetry')"),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ('import { elapsedTime, telemetryDetail }',
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'\nimport { elapsedTime, telemetryDetail }",
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'"),
+    ("fontFamily: 'monospace', color: 'text.secondary' }}>\n                                      {sflowAgent ? t('networkView.flowRate'",
+     "fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>\n                                      {sflowAgent ? t('networkView.flowRate'",
+     "fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>\n                                      {sflowAgent ? t('networkView.flowRate'"),
+    ('                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Node</MT></TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>IP</TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>OVS</TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>{t(\'networkFlows.telemetryColumn\')}</TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Target</MT></TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Sampling</MT></TableCell>\n                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Flow Rate</MT></TableCell>\n                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Samples</MT></TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>{t(\'networkFlows.lastReceived\')}</TableCell>\n',
+     "                          {agentColumns.map((key, index) => (\n                            <TableCell key={key} align={index === 6 || index === 7 ? 'right' : 'left'} sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t(key)}</TableCell>\n                          ))}\n",
+     '{agentColumns.map((key, index)'),
+    ('label={`${connAgents.length} nodes`}',
+     "label={t('settings.sflow.nodes', { count: connAgents.length })}",
+     "label={t('settings.sflow.nodes', { count: connAgents.length })}"),
+    ('label="No OVS"',
+     "label={t('settings.sflow.noOvs')}",
+     "label={t('settings.sflow.noOvs')}"),
+])
+
+n7("src/components/settings/SFlowSettingsTab.test.tsx", [
+    ("    expect((await screen.findByTestId('telemetry-missing-alert')).textContent).toContain('No datagram from pve2')",
+     "    expect((await screen.findByTestId('telemetry-missing-alert')).textContent).toContain('No datagram from pve2')\n    expect(screen.getByTestId('telemetry-summary-missing')).toHaveTextContent('1 No telemetry received')\n    expect(screen.getByTestId('telemetry-summary-missing')).toHaveClass('MuiChip-colorWarning')\n    expect(screen.getByTestId('telemetry-pve1')).toHaveClass('MuiChip-colorWarning')\n    expect(screen.getByRole('columnheader', { name: 'Virtual switch (OVS)' })).toBeTruthy()",
+     '1 No telemetry received'),
+])
+
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

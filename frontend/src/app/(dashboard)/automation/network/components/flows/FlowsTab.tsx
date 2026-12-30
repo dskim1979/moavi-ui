@@ -37,6 +37,7 @@ import {
   useTheme,
 } from '@mui/material'
 
+import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'
 import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'
 import { byteAxis } from '@/components/moavi/enterprise/network/networkDisplay'
 import { formatBytes } from '@/utils/format'
@@ -785,15 +786,9 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <Table size="small" sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Node</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>IP</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>OVS</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.telemetryColumn')}</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Target</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Sampling</MT></TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Flow Rate</MT></TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Samples</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.lastReceived')}</TableCell>
+                          {agentColumns.map((key, index) => (
+                            <TableCell key={key} align={index === 6 || index === 7 ? 'right' : 'left'} sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t(key)}</TableCell>
+                          ))}
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}></TableCell>
                         </TableRow>
                       </TableHead>
@@ -809,7 +804,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                       {connName}
                                     </Typography>
-                                    <Chip label={`${connAgents.length} nodes`} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
+                                    <Chip label={t('settings.sflow.nodes', { count: connAgents.length })} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
                                   </Box>
                                 </TableCell>
                               </TableRow>
@@ -831,7 +826,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                       <Chip label={agent.ovsVersion ? `OVS ${agent.ovsVersion}` : 'OVS'} size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                                     </MuiTooltip>
                                   ) : (
-                                    <Chip label="No OVS" size="small" color="default" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
+                                    <Chip label={t('settings.sflow.noOvs')} size="small" color="default" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                                   )}
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75 }}>
@@ -880,7 +875,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                   // to the samples.
                                   const datagrams = verdict?.datagram_count ?? sflowAgent?.datagram_count
                                   return (<>
-                                    <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
+                                    <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>
                                       {sflowAgent ? t('networkView.flowRate', { count: sflowAgent.flow_rate }) : '—'}
                                     </TableCell>
                                     <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
