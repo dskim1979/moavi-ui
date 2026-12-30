@@ -12668,6 +12668,266 @@ n7('src/messages/zh-CN.json', [
 ])
 
 
+# MOAVI 대시보드 위젯 외관 통일 — 안쪽 회색 면·이중 테두리 없앰, 장비 사이에만 선, 상태색은 아이콘·숫자에만, 알림 KPI 원·물결 없앰
+n7('src/components/dashboard/widgets/ActivityFeedWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/AlertsListWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "bgcolor: 'transparent',"),
+    ("              <Box sx={{\n                px: 0.5, py: 0.1, borderRadius: 0.5, flexShrink: 0,\n                bgcolor: `${sevColor}18`, color: moaviText(sevColor),\n                fontSize: '0.5714rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,\n              }}>\n                {sevLabel}\n",
+     "              <Box sx={{\n                display: 'flex', alignItems: 'center', gap: 0.4, flexShrink: 0, // MOAVI: 심각도는 아이콘 색으로, 명칭은 본문색\n                color: 'text.primary', fontSize: '0.7143rem', fontWeight: 700, lineHeight: 1.4,\n              }}>\n                <i className={alert.severity === 'crit' ? 'ri-error-warning-line' : alert.severity === 'warn' ? 'ri-alert-line' : 'ri-information-line'}\n                  aria-hidden style={{ fontSize: '1rem', color: moaviText(sevColor) }} />\n                {sevLabel}\n",
+     "<i className={alert.severity === 'crit' ? 'ri-error-warning-line' : alert.severity === 'warn' ? 'ri-alert-line' : 'ri-information-line'}"),
+])
+n7('src/components/dashboard/widgets/BackupCalendarWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }"),
+])
+n7('src/components/dashboard/widgets/BackupCoverageWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        display: 'flex', flexDirection: 'column', minHeight: 0,\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        display: 'flex', flexDirection: 'column', minHeight: 0,\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/BackupRecentWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', flexDirection: 'column', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', flexDirection: 'column', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n      }}\n",
+     "bgcolor: 'transparent',"),
+    ("            borderBottom: idx < items.length - 1 ? '1px solid' : 'none',\n            borderColor: 'rgba(255,255,255,0.06)'\n          }}\n",
+     "            borderBottom: idx < items.length - 1 ? '1px solid' : 'none',\n            borderColor: isDark ? '#2A4064' : '#DFE5EE' // MOAVI: 라이트에서도 보이는 행 선\n          }}\n",
+     "borderColor: isDark ? '#2A4064' : '#DFE5EE' // MOAVI: 라이트에서도 보이는 행 선"),
+])
+n7('src/components/dashboard/widgets/CephStatusWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column',\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("          px: 0.5, py: 0.15, borderRadius: 0.5,\n          bgcolor: `${healthColor}18`, color: moaviText(healthColor),\n          fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,\n",
+     "          px: 0.5, py: 0.15, borderRadius: 0.5,\n          bgcolor: 'transparent', color: moaviText(healthColor),\n          fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,\n",
+     "bgcolor: 'transparent', color: moaviText(healthColor),"),
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "bgcolor: 'transparent',"),
+    ("      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',\n      gap: 1, p: 0.5,\n    }}>\n",
+     "      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',\n      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n    }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/ClusterHealthWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+])
+n7('src/components/dashboard/widgets/ClustersGaugesWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("          </Typography>\n          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>\n            {score}\n",
+     "          </Typography>\n          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>\n            {score}\n",
+     "<Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>"),
+    ("        gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',\n        gap: 1, p: 0.5,\n      }}>\n",
+     "        gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',\n        gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n      }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/ClustersListWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid',\n          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+])
+n7('src/components/dashboard/widgets/DrsStatusWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',\n      gap: 1, p: 0.5,\n    }}>\n",
+     "      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',\n      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n    }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/GuestsSummaryWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        display: 'grid',\n        gridTemplateColumns: '1fr 1fr',\n        gap: 2,\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        display: 'grid',\n        gridTemplateColumns: '1fr 1fr',\n        gap: 2,\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/InfraGlobalChartWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiAlertsWidget.jsx', [
+    ('        <style>{`\n          @keyframes kpiAlertPulse {\n            0% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.45); }\n            70% { box-shadow: 0 0 0 10px rgba(244, 67, 54, 0); }\n            100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }\n          }\n          @keyframes kpiIconShake {\n',
+     '        <style>{`\n          @keyframes kpiIconShake {\n',
+     '<style>{`\n          @keyframes kpiIconShake {'),
+    ('          }\n        `}</style>\n',
+     '          }\n          @media (prefers-reduced-motion: reduce) { .moavi-kpi-alert-icon { animation: none !important; } }\n        `}</style>\n',
+     '@media (prefers-reduced-motion: reduce) { .moavi-kpi-alert-icon { animation: none !important; } }'),
+    ("          sx={{\n            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n            border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n            borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "          sx={{\n            bgcolor: 'transparent',\n            border: 0,\n            borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+    ("            width: 56, height: 56, borderRadius: '50%',\n            bgcolor: `${color}18`,\n            display: 'flex', alignItems: 'center', justifyContent: 'center',\n            flexShrink: 0,\n            ...(hasCrit && { animation: 'kpiAlertPulse 2s ease-in-out infinite' }),\n          }}>\n            <i className='ri-alarm-warning-line' style={{\n              fontSize: '1.7143rem', color: moaviText(color),\n              ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),\n",
+     "            width: 56, height: 56, borderRadius: '50%',\n            bgcolor: 'transparent', // MOAVI: 원 배경·물결 없이 아이콘 색으로\n            display: 'flex', alignItems: 'center', justifyContent: 'center',\n            flexShrink: 0,\n          }}>\n            <i className='ri-alarm-warning-line moavi-kpi-alert-icon' aria-hidden style={{\n              fontSize: '2.2143rem', color: moaviText(color),\n              ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),\n",
+     "<i className='ri-alarm-warning-line moavi-kpi-alert-icon' aria-hidden style={{"),
+])
+n7('src/components/dashboard/widgets/KpiBackupsWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiClustersWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiLxcWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiVmsWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/NodeGuestsWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: c.borderLight,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: c.borderHover, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/NodesGaugesWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("            <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatUptime(node.uptime)}</Typography>\n            <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>\n          </Box>\n",
+     "            <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatUptime(node.uptime)}</Typography>\n            <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>\n          </Box>\n",
+     "<Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>"),
+    ("        gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',\n        gap: 1, p: 0.5,\n      }}>\n",
+     "        gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',\n        gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n      }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/NodesTableWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        overflow: 'hidden',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        overflow: 'hidden',\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/PbsOverviewWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column',\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column',\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("      gridAutoRows: '1fr',\n      gap: 1, p: 0.5,\n    }}>\n",
+     "      gridAutoRows: '1fr',\n      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n    }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/QuickStatsWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+])
+n7('src/components/dashboard/widgets/ResourcesGaugesWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/SiteRecoveryWidget.jsx', [
+    ("  const darkShell = (children) => (\n    <Box\n      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "  const darkShell = (children) => (\n    <Box\n      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+    ("        sx={{\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid',\n          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)',\n          p: 1.5,\n          height: '100%',\n          display: 'flex',\n          flexDirection: 'column',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': {\n            borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)',\n            boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n          },\n        }}\n",
+     "        sx={{\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)',\n          p: 1.5,\n          height: '100%',\n          display: 'flex',\n          flexDirection: 'column',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("  return (\n    <Box\n      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "  return (\n    <Box\n      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)',\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+    ("            display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1,\n            bgcolor: `${statColor(srScore, 80, 50)}10`,\n            border: '1px solid',\n            borderColor: `${statColor(srScore, 80, 50)}25`,\n          }}>\n",
+     "            display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1,\n            bgcolor: 'transparent', border: 0, // MOAVI: 점수색은 숫자·링에만\n          }}>\n",
+     "bgcolor: 'transparent', border: 0, // MOAVI: 점수색은 숫자·링에만"),
+    ("              </Typography>\n              <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: '#fff' }}>\n                {srScore >= 80 ? t('dashboard.widgetSr.healthy') : srScore >= 50 ? t('dashboard.widgetSr.attention') : t('dashboard.widgetSr.critical')}\n",
+     "              </Typography>\n              <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: 'text.primary' /* MOAVI: 라이트에서 흰 글자 안 보임 */ }}>\n                {srScore >= 80 ? t('dashboard.widgetSr.healthy') : srScore >= 50 ? t('dashboard.widgetSr.attention') : t('dashboard.widgetSr.critical')}\n",
+     "<Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: 'text.primary' /* MOAVI: 라이트에서 흰 글자 안 보임 */ }}>"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: `${statColor(coveragePct, 80, 50)}12`,\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: `${statColor(rpoCompliance, 90, 60)}12`,\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'rgba(59,130,246,0.1)',\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: syncing > 0 ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.06)',\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: errors > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.06)',\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/StorageLatencyWidget.jsx', [
+    ("        height: '100%', display: 'flex', flexDirection: 'column', gap: 0.75,\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%', display: 'flex', flexDirection: 'column', gap: 0.75,\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/StoragePoolsWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "bgcolor: 'transparent',"),
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/ThemeLogoWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/TopConsumersWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n        display: 'flex',\n        flexDirection: 'column',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n        display: 'flex',\n        flexDirection: 'column',\n        '&:hover': {\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/UptimeNodesWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid',\n          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        overflow: 'auto',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        overflow: 'auto',\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/VmHeatmapWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }"),
+])
+n7('src/components/dashboard/widgets/ZfsArcWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

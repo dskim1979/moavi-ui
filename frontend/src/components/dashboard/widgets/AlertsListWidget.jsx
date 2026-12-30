@@ -187,11 +187,9 @@ return '#14B8A6'
   }
 
   const darkCard = {
-    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+    bgcolor: 'transparent',
+    border: 0,
     borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,
-    transition: 'border-color 0.2s, box-shadow 0.2s',
-    '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
   }
 
   if (alerts.length === 0) {
@@ -236,10 +234,11 @@ return '#14B8A6'
             >
               {/* Severity badge */}
               <Box sx={{
-                px: 0.5, py: 0.1, borderRadius: 0.5, flexShrink: 0,
-                bgcolor: `${sevColor}18`, color: moaviText(sevColor),
-                fontSize: '0.5714rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,
+                display: 'flex', alignItems: 'center', gap: 0.4, flexShrink: 0, // MOAVI: 심각도는 아이콘 색으로, 명칭은 본문색
+                color: 'text.primary', fontSize: '0.7143rem', fontWeight: 700, lineHeight: 1.4,
               }}>
+                <i className={alert.severity === 'crit' ? 'ri-error-warning-line' : alert.severity === 'warn' ? 'ri-alert-line' : 'ri-information-line'}
+                  aria-hidden style={{ fontSize: '1rem', color: moaviText(sevColor) }} />
                 {sevLabel}
               </Box>
 

@@ -37,7 +37,7 @@ const GRID = 'minmax(130px,1.7fr) 64px 70px 58px 58px 62px'
 
 function Stat({ label, value, color, c }) {
   return (
-    <Box sx={{ flex: 1, minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: c.surfaceHover }}>
+    <Box sx={{ flex: 1, minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: 'transparent' /* MOAVI: 안쪽 면 없음 */ }}>
       <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</Typography>
       <Typography noWrap sx={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.2, color: moaviText(color), fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
     </Box>
@@ -113,7 +113,7 @@ function MoaviHardwareWidget() {
             <Tooltip key={r.id} title={<Box sx={{ whiteSpace: 'pre-line', fontSize: '0.75rem' }}>{tip}</Box>} placement='top-start'>
               <Box sx={{ display: 'grid', gridTemplateColumns: GRID, columnGap: 1, alignItems: 'center', px: 0.5, py: 0.75, fontSize: '0.78rem', borderTop: '1px solid', borderColor: 'divider' }}>
                 <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                  <Box sx={{ width: 8, height: 8, flexShrink: 0, borderRadius: '50%', bgcolor: color, boxShadow: h && h !== 'OK' ? `0 0 0 3px ${color}33` : 'none' }} />
+                  <Box sx={{ width: 8, height: 8, flexShrink: 0, borderRadius: '50%', bgcolor: color, boxShadow: 'none' }} />
                   <Box sx={{ minWidth: 0 }}>
                     <Typography noWrap sx={{ fontSize: '0.8rem', fontWeight: 700 }}>{r.name}</Typography>
                     <Typography noWrap sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>

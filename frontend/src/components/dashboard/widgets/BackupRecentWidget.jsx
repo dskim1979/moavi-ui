@@ -50,12 +50,10 @@ function BackupRecentWidget({ data, loading }) {
       <Box
         sx={{
           height: '100%',
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+          bgcolor: 'transparent',
+          border: 0,
           borderRadius: 'var(--proxcenter-card-radius)', p: 2,
           display: 'flex', flexDirection: 'column', justifyContent: 'center',
-          transition: 'border-color 0.2s, box-shadow 0.2s',
-          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
         }}
       >
         <Box sx={{ textAlign: 'center' }}>
@@ -91,12 +89,10 @@ function BackupRecentWidget({ data, loading }) {
       <Box
         sx={{
           height: '100%',
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+          bgcolor: 'transparent',
+          border: 0,
           borderRadius: 'var(--proxcenter-card-radius)', p: 2,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'border-color 0.2s, box-shadow 0.2s',
-          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
         }}
       >
         <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('common.noData')}</Typography>
@@ -108,12 +104,10 @@ function BackupRecentWidget({ data, loading }) {
     <Box
       sx={{
         height: '100%',
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,
         overflow: 'auto',
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
       }}
     >
       {items.map((item, idx) => (
@@ -122,7 +116,7 @@ function BackupRecentWidget({ data, loading }) {
           sx={{
             py: 0.75,
             borderBottom: idx < items.length - 1 ? '1px solid' : 'none',
-            borderColor: 'rgba(255,255,255,0.06)'
+            borderColor: isDark ? '#2A4064' : '#DFE5EE' // MOAVI: 라이트에서도 보이는 행 선
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>

@@ -265,11 +265,6 @@ function KpiAlertsWidget({ data, loading }) {
     <>
       {hasCrit && (
         <style>{`
-          @keyframes kpiAlertPulse {
-            0% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.45); }
-            70% { box-shadow: 0 0 0 10px rgba(244, 67, 54, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }
-          }
           @keyframes kpiIconShake {
             0%, 100% { transform: rotate(0deg); }
             20% { transform: rotate(-8deg); }
@@ -277,6 +272,7 @@ function KpiAlertsWidget({ data, loading }) {
             60% { transform: rotate(-5deg); }
             80% { transform: rotate(5deg); }
           }
+          @media (prefers-reduced-motion: reduce) { .moavi-kpi-alert-icon { animation: none !important; } }
         `}</style>
       )}
       <ButtonBase
@@ -287,21 +283,20 @@ function KpiAlertsWidget({ data, loading }) {
       >
         <Box
           sx={{
-            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-            border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+            bgcolor: 'transparent',
+            border: 0,
             borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',
             display: 'flex', alignItems: 'center', gap: 1.5,
           }}
         >
           <Box sx={{
             width: 56, height: 56, borderRadius: '50%',
-            bgcolor: `${color}18`,
+            bgcolor: 'transparent', // MOAVI: 원 배경·물결 없이 아이콘 색으로
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             flexShrink: 0,
-            ...(hasCrit && { animation: 'kpiAlertPulse 2s ease-in-out infinite' }),
           }}>
-            <i className='ri-alarm-warning-line' style={{
-              fontSize: '1.7143rem', color: moaviText(color),
+            <i className='ri-alarm-warning-line moavi-kpi-alert-icon' aria-hidden style={{
+              fontSize: '2.2143rem', color: moaviText(color),
               ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),
             }} />
           </Box>

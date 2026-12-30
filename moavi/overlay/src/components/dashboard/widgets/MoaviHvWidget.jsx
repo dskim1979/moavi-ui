@@ -79,7 +79,7 @@ function Bar({ value }) {
 
 function Stat({ label, value, sub, color, c }) {
   return (
-    <Box sx={{ flex: 1, minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: c.surfaceHover }}>
+    <Box sx={{ flex: 1, minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1, bgcolor: 'transparent' /* MOAVI: 안쪽 면 없음 */ }}>
       <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</Typography>
       <Typography sx={{ fontSize: '1.1rem', fontWeight: 800, lineHeight: 1.2, color }}>
         {value}{sub && <Box component='span' sx={{ fontSize: '0.7rem', fontWeight: 600, ml: 0.5, color: sub.color ?? 'text.secondary' }}>{sub.text}</Box>}

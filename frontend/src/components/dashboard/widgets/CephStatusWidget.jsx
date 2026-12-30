@@ -150,11 +150,9 @@ function CephClusterCard({ cluster, isDark, perfData }) {
   return (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
-        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column',
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
+        bgcolor: 'transparent',
+        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선
+        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column',
       }}
     >
       {/* Top content */}
@@ -174,7 +172,7 @@ function CephClusterCard({ cluster, isDark, perfData }) {
         </Typography>
         <Box sx={{
           px: 0.5, py: 0.15, borderRadius: 0.5,
-          bgcolor: `${healthColor}18`, color: moaviText(healthColor),
+          bgcolor: 'transparent', color: moaviText(healthColor),
           fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,
         }}>
           {cluster.health?.replace('HEALTH_', '') || '?'}
@@ -381,8 +379,8 @@ return {
       <Box
         sx={{
           height: '100%',
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+          bgcolor: 'transparent',
+          border: 0,
           borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', opacity: 0.65,
         }}
@@ -398,7 +396,7 @@ return {
       height: '100%', overflow: 'auto',
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-      gap: 1, p: 0.5,
+      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선
     }}>
       {clusters.map((cluster, idx) => (
         <CephClusterCard
