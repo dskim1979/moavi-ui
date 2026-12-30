@@ -53,7 +53,7 @@ export function DrsServers({ info, close, onNode, onScore }: {
   const summary = cluster.summary
   const avg = summary?.avg_memory_usage
   const ordered = [...tiles].sort((a, b) => (b.memory ?? -1) - (a.memory ?? -1))
-  const spread = ordered.length ? ordered[0].memory - ordered[ordered.length - 1].memory : NaN
+  const spread = ordered.length && ordered.every(tile => Number.isFinite(tile.memory)) ? ordered[0].memory - ordered[ordered.length - 1].memory : NaN
   const kinds = new Set(domains.flatMap(d => d.constraints || []))
   const widest = Math.max(...domains.map(d => d.nodes.length))
   const restricted = domains.filter(d => d.nodes.length < widest).reduce((n, d) => n + d.guests, 0)
@@ -89,7 +89,7 @@ export function DrsServers({ info, close, onNode, onScore }: {
           return <tr key={tile.node}>
             <td><button className="da-link" onClick={() => onNode(tile.node)}>{tile.node}</button></td>
             <td><HostStatus full tile={tile} excluded={excluded} /></td><td>{role}</td>
-            <td className="da-memory">{percent(tile.memory)}</td><td className="da-cpu">{percent(tile.cpu)}</td>
+            <td className="da-host-memory">{percent(tile.memory)}</td><td className="da-cpu">{percent(tile.cpu)}</td>
             <td>{tile.running} / {tile.vmCount}</td>
           </tr>
         })}</tbody>

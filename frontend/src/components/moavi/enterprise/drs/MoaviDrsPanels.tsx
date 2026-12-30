@@ -148,7 +148,7 @@ export function MoaviDrsTrend({ connectionId, cluster, migrations, onHistory, no
             aria-valuetext={stamp((point ?? last).t) + ' · ' + t('points', { n: (point ?? last).score })}
             onFocus={() => setCursor(series.length - 1)} onBlur={() => setCursor(null)}
             onChange={e => setCursor(Number(e.target.value))} />
-          {point && <output style={{ left: x(point.t) }}>{stamp(point.t)} · {t('points', { n: point.score })}</output>}
+          {point && <output style={{ left: Math.max(82, Math.min(W - 82, x(point.t))) }}>{stamp(point.t)} · {t('points', { n: point.score })}</output>}
         </>}
       </div>
     </div>

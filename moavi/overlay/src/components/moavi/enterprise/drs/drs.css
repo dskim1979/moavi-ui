@@ -308,11 +308,11 @@
 .da-measures {margin:9px 0 12px; gap:15px}
 .da-measures b {font-size:14px; margin-left:2px}
 .da-measures span+span {border-left:var(--line); padding-left:15px}
-.da-memory {color:var(--blue)}
+.da-host-memory {color:var(--blue)}
 .da-cpu {color:var(--teal)}
 .da-blocks,.da-blocks>div {display:flex; gap:5px}
 .da-blocks {min-height:153px; margin-top:auto; align-items:stretch}
-.da-hosts:not(:has(.da-blocks>div:nth-child(2) .da-vm:nth-child(2),.da-blocks>div .da-vm:nth-child(2))) .da-blocks {min-height:88px}
+.da-hosts:not(:has(.da-blocks>div .da-vm:nth-child(2))) .da-blocks {min-height:88px}
 .da-blocks>small {margin:auto}
 .da-blocks>div {flex-direction:column; flex-basis:0; min-width:min(118px,48%)}
 .da-blocks>div:only-child {min-width:100%}
@@ -352,7 +352,7 @@
 .da-trend-key {color:var(--muted); font-size:12.5px; flex-wrap:wrap}
 .da-trend-key span {display:flex; align-items:center; gap:6px}
 .da-trend-key span:before {content:""; width:8px; height:8px; border-radius:50%; background:var(--teal)}
-.da-trend-key span:first-child:before {width:18px; height:0; border-radius:0; border-top:2px dashed currentColor}
+.da-trend-key span:first-child:before {background:none; width:18px; height:0; border-radius:0; border-top:2px dashed currentColor}
 .da-trend-key span:last-of-type:before {border-radius:1px; background:var(--red); transform:rotate(45deg)}
 .da-trend-body {display:grid; grid-template-columns:177px minmax(0,1fr); align-items:center; gap:18px; padding-top:2px}
 .da-score {display:flex; align-items:flex-start; flex-direction:column; gap:4px}
@@ -379,3 +379,20 @@
 .da-placement-foot {justify-content:space-between; margin-top:8px}
 .drs-a .da-constraint-detail .MuiCard-root {border:0; background:transparent; box-shadow:none}
 .drs-a .da-constraint-detail .da-groups {grid-template-columns:minmax(0,1fr)}
+.da-blocks>div:last-child:not(:only-child) {min-width:min(140px,44%)}
+.da-map-route .da-host-memory:first-child {display:grid; place-items:center; min-width:18px; height:18px; padding-inline:3px; border-radius:10px; background:#1668e3; color:white; font-size:12px}
+.da-server-scroll .da-chip {margin:2px 4px 2px 0}
+.da-server-scroll .da-table {table-layout:auto}
+.drs-a:not([data-theme=dark]) .da-vm.incoming,.drs-a:not([data-theme=dark]) .da-host-head .da-chip.teal {color:#00736d}
+@container (max-width:690px) {
+  #drs-panel-details .da-head {min-height:80px; align-content:center; row-gap:6px}
+  #drs-panel-details .da-head>small {order:3; width:100%}
+  #drs-trend .da-head .da-trend-key {width:100%; gap:8px; justify-content:space-between}
+  #drs-trend .da-head>small {display:none}
+  .da-trend-key span {font-size:11px; gap:3px}
+  .da-trend-key span:first-child:before {width:10px}
+  #drs-panel-details .da-head .da-link {font-size:12px; gap:3px; padding-inline:2px}
+  #drs-panel-details .da-head h3 {font-size:14px}
+  .da-placement-table th:first-child,.da-placement-table th:nth-child(2) {width:1px}
+  .da-placement-table tr td {height:auto}
+}

@@ -229,3 +229,32 @@ describe('MoaviDrsTrend', () => {
     expect(screen.queryByRole('slider')).toBeNull()
   })
 })
+
+describe('DRS node detail edge cases', () => {
+  const props = { metric: 'memory' as const, onMetric: vi.fn(), name: 'A', mode: 'manual',
+    domains: [], recommendations: 1, jump: vi.fn(), onOpenRec: vi.fn() }
+
+  it('prioritizes a small recommended guest and lists every name behind the overflow count', () => {
+    const vms = Array.from({ length: 15 }, (_, i) => ({
+      ...cluster.vms[0], vmid: i + 1, memory_used: i + 1, name: 'long-guest-name-' + (i + 1),
+    }))
+    const many = { ...cluster, vms }
+    renderWithProviders(<MoaviDrsHostMap {...props} cluster={many} tiles={drsHostTiles(many, [rec], 'memory')} />)
+    expect(screen.getByTestId('drs-moving-1')).toHaveTextContent('long-guest-name-1')
+    fireEvent.click(screen.getByRole('button', { name: '+8' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getAllByRole('row')).toHaveLength(16)
+    expect(dialog).toHaveTextContent('long-guest-name-2 #2')
+  })
+
+  it('avoids roles for offline or excluded hosts and does not project zero for missing capacity', () => {
+    const partial = { ...cluster, nodes: [{ ...cluster.nodes[0], memory_total: 0 }, { ...cluster.nodes[1], status: 'offline' }] }
+    renderWithProviders(<MoaviDrsHostMap {...props} cluster={partial} tiles={drsHostTiles(partial, [rec], 'memory')} excludedCluster />)
+    expect(screen.getByTestId('drs-map-moves')).toHaveTextContent('pve-a —')
+    expect(screen.getByTestId('drs-host-pve-b')).toHaveTextContent('Offline')
+    fireEvent.click(screen.getByText(en.drsOverview.servers))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(en.drsOverview.excluded)
+    expect(dialog).not.toHaveTextContent(/Possible (source|target)/)
+  })
+})

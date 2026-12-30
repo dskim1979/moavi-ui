@@ -19,14 +19,32 @@ export default function MoaviDrsHostMap(props: MoaviDrsHostMapProps) {
   const { tiles, cluster, metric, onMetric, onOpenRec, recommendations, jump } = props
   const t = useTranslations('drsDetail')
   const o = useTranslations('drsOverview')
+  const inventory = useTranslations('inventory')
   const format = useFormatter()
   const [dialog, setDialog] = useState<'servers' | 'score' | null>(null)
   const [selected, setSelected] = useState<{ node: string; vmid?: number } | null>(null)
   const current = tiles.find(tile => tile.node === selected?.node)
   const byNode = new Map(tiles.map(tile => [tile.node, tile]))
   const guests = new Map(cluster.vms?.map(vm => [vm.vmid, vm]))
+  const nodes = new Map(cluster.nodes?.map(node => [node.node, node]))
   const moves = tiles.flatMap(tile => tile.blocks.flatMap(b => (b.kind === 'incoming' ? [{ vmid: b.vmid, name: b.name, from: b.from, to: tile.node, rec: b.rec }] : [])))
   const numberOf = new Map(moves.map((m, i) => [m.rec, i + 1]))
+
+  // 예측 계산은 공유하되, 용량이나 이동할 VM의 측정값이 없으면 0%로 표시하지 않는다.
+  const unknown = new Set<string>()
+  for (const move of moves) {
+    const vm = guests.get(move.vmid)
+    if (metric === 'memory' ? vm?.memory_used == null : vm?.cpu_usage == null || !vm.cpus) {
+      unknown.add(move.from)
+      unknown.add(move.to)
+    }
+  }
+  const projected = (id: string) => {
+    const node = nodes.get(id)
+    if (unknown.has(id) || !node) return '—'
+    if (metric === 'memory' ? !node.memory_total || node.memory_used == null : !node.cpu_cores || node.cpu_usage == null) return '—'
+    return percent(byNode.get(id)?.usageAfter)
+  }
 
   // 추천 이동 움직임 — 한 번에 한 대씩, 옮길 VM 이 새 서버 자리로 날아감. 목록에 마우스를 올리면 그 이동만 되풀이
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -168,7 +186,7 @@ export default function MoaviDrsHostMap(props: MoaviDrsHostMapProps) {
             <small>{t('counts', { n: tile.vmCount, running: tile.running })}</small>
           </div>
           <div className="da-measures">
-            <span>{o('memory')} <b className="da-memory">{percent(tile.memory)}</b></span>
+            <span>{o('memory')} <b className="da-host-memory">{percent(tile.memory)}</b></span>
             <span>CPU <b className="da-cpu">{percent(tile.cpu)}</b></span>
           </div>
           <div className="da-blocks">
@@ -194,10 +212,10 @@ export default function MoaviDrsHostMap(props: MoaviDrsHostMapProps) {
       {!!moves.length && <div className="da-map-routes" data-testid="drs-map-moves">
         {moves.map(m => <button key={m.rec} className="da-map-route" data-lit={activeRec === m.rec}
           {...highlight(m.rec)} onClick={() => onOpenRec(m.rec)}>
-          <b className="da-memory">{numberOf.get(m.rec)}</b>{m.name}
+          <b className="da-host-memory">{numberOf.get(m.rec)}</b>{m.name}
           <small>{t('after', { metric: o(metric) })}</small>
-          {m.from} <b className="da-memory">{percent(byNode.get(m.from)?.usageAfter)}</b>
-          <i className="ri-arrow-right-line" />{m.to} <b className="da-cpu">{percent(byNode.get(m.to)?.usageAfter)}</b>
+          {m.from} <b className="da-host-memory">{projected(m.from)}</b>
+          <i className="ri-arrow-right-line" />{m.to} <b className="da-cpu">{projected(m.to)}</b>
           <i className="ri-arrow-right-s-line" />
         </button>)}
       </div>}
@@ -216,7 +234,7 @@ export default function MoaviDrsHostMap(props: MoaviDrsHostMapProps) {
         {!current.blocks.some(b => b.kind === 'vm') && t(current.vmCount || !cluster.vms ? 'missing' : 'empty')}
         <table className="da-table"><thead><tr><th>VM</th><th>{o('memory')}</th><th>CPU</th></tr></thead>
           <tbody>{current.blocks.map(b => b.kind === 'vm' && <tr key={b.vmid} data-lit={selected?.vmid === b.vmid}>
-            <td>{b.name} <small>#{b.vmid}</small>{!b.running && ' · ' + t('off')}
+            <td>{b.name} <small>#{b.vmid}</small> · {b.running ? inventory('running') : t('off')}
               {b.moving && <button className="da-link" onClick={() => { setSelected(null); setDialog(null); onOpenRec(b.moving!) }}>
                 {o('detailTitle')} {numberOf.get(b.moving)}</button>}
             </td>
