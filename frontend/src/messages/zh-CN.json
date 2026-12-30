@@ -12202,7 +12202,7 @@
     "sourceRank": "优先显示累计排名前 {n} 的源区域及其他",
     "sourceAbsent": "此时段无排名第一的源区域数据",
     "insideCount": "内部 {n}",
-    "policyCounts": "允许 {allowed} · 拦截 {blocked}",
+    "policyCounts": "放行规则 {allowed} · 拦截记录 {blocked}",
     "omitted": "另有 {n} 个",
     "flowBasis": "连线包含 sFlow。流按方向和判定统计，包括区域内的流。总数包含未绘制的记录。",
     "agentNode": "节点",

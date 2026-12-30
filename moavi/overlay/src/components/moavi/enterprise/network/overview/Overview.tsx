@@ -28,6 +28,8 @@ import { AutoAssignDialog } from '../rules/MoaviAutoAssign'
 import { AnomalyCriteriaDialog } from '../traffic/AnomalyInsights'
 import { useAnomalies, useAnomalySettings } from '../traffic/MoaviAnomalyTab'
 import type { Anomaly } from '../traffic/anomalyModel'
+import { AnomalyAckDialog, AnomalySummary, ackRowsOf } from '../traffic/AnomalyAck'
+import { adviceOf } from '../traffic/anomalyAdvice'
 import { useDriftCount } from '../MoaviDriftNotice'
 import MoaviNetBoard, { type NetBoardProps } from '../MoaviNetBoard'
 import { netBoard } from '../netBoard'
@@ -360,6 +362,7 @@ export default function Overview(p: Props) {
   const error = !licensed ? b('unavailable') : anomalies.error || anomalies.ackError || anomalies.settingsError ? read('traffic') : ''
   const data = error ? null : anomalies.data
   const issues = data?.anomalies || []
+  const anomalyNames = new Map((data?.talkersWeek ?? []).map((x) => [x.vmid, x.vm_name || `VM ${x.vmid}`] as const))
   const hasData = !!(data?.pairsNow?.length || data?.talkersNow?.length || issues.length)
   const rings = usePolicyEvents(controls.records ? p.shown : [])
   const failed = Object.keys(rings.errors).length > 0
@@ -424,6 +427,9 @@ export default function Overview(p: Props) {
   const [prefer, setPrefer] = useState(controls.initialView)
   const [focusVM, setFocusVM] = useState(controls.targetVm)
   const [selected, setSelected] = useState<string>()
+  // MOAVI: 이상 카드를 누르면 요약을 펼침 · 정상으로 표시 확인 창
+  const [opened, setOpened] = useState<string>()
+  const [asking, setAsking] = useState<Anomaly | null>(null)
   const [focused, setFocused] = useState(!controls.targetVm)
   const [detail, setDetail] = useState<Detail>()
   const [spread, setSpread] = useState(false),
@@ -1078,7 +1084,7 @@ export default function Overview(p: Props) {
                         </time>
                       )}
                     </div>
-                    <button className='item' data-testid={'finding-' + a.id} onClick={() => choose(a)} aria-pressed={a === active}>
+                    <button className='item' data-testid={'finding-' + a.id} onClick={() => { choose(a); setOpened(o => (o === a.id ? undefined : a.id)) }} aria-pressed={a === active} aria-expanded={opened === a.id}>
                       <span className='clip'>
                         {a.kind === 'risky' ? target : a.who}{' '}
                         {target && (
@@ -1092,6 +1098,16 @@ export default function Overview(p: Props) {
                     <div className='reason clip' title={describe(a)}>
                       {describe(a)}
                     </div>
+                    {opened === a.id && (
+                      <AnomalySummary
+                        anomaly={a}
+                        rows={data ? ackRowsOf(a, data.pairsNow, anomalyNames) : []}
+                        reasons={adviceOf(a, locale !== 'en').reasons}
+                        canWrite={canWrite}
+                        onAck={() => setAsking(a)}
+                        onDetail={() => board.onOpenAnomaly({ id: a.id, vmid: a.vmid })}
+                      />
+                    )}
                     <div className='between'>
                       {a.vmid && graph.byVM.has(a.vmid) && (
                         <button className='link' onClick={() => choose(a, true)}>
@@ -1111,6 +1127,15 @@ export default function Overview(p: Props) {
           )}
         </div>
         {responseBar()}
+        <AnomalyAckDialog
+          anomaly={asking}
+          title={asking ? b(asking.kind) : ''}
+          text={asking ? describe(asking) : ''}
+          rows={asking && data ? ackRowsOf(asking, data.pairsNow, anomalyNames) : []}
+          connectionId={conn || ''}
+          onClose={() => setAsking(null)}
+          onDone={async () => { await anomalies.reloadAcks(); setOpened(undefined) }}
+        />
       </>
     )
   }

@@ -113,6 +113,12 @@ const SERVICE_NAMES: Record<number, string> = { 53: 'DNS', 80: 'HTTP', 443: 'HTT
 /** 포트 → 서비스 이름 (주의 포트 포함 — 차단 권고가 이 이름으로 판단) */
 export const serviceNameOf = (port: number, proto: string) => SERVICE_NAMES[port] ?? RISKY_PORTS[port] ?? `${proto}/${port}`
 
+/** 문자열 목록 → 짧은 16진수 (순서 무관, FNV-1a) */
+export function hashKeys(keys: string[]): string {
+  let h = 0x811c9dc5
+  for (const ch of [...keys].sort().join('\n')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
+}
 export const pairKey = (p: Pick<Pair, 'src_ip' | 'dst_ip' | 'protocol' | 'dst_port'>) => `${p.src_ip}|${p.dst_ip}|${p.protocol}|${p.dst_port}`
 
 /** 7일 안에 지금 기간과 같은 길이 기간이 몇 개 더 있나 (평소 = 나머지 ÷ 이 수) */
@@ -305,7 +311,8 @@ export function detectAnomalies(input: {
   const newKeys = pairsNow.filter(p => (p.src_vmid || p.dst_vmid) && fresh.has(pairKey(p)))
   if (newKeys.length) {
     const top = [...newKeys].sort((a, b) => b.bytes - a.bytes)[0]
-    found.push({ id: 'new', kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
+    // MOAVI: 엔진의 '정상으로 표시'는 '종류:값' 모양 id 만 받음 — 이번에 본 새 연결 묶음으로 id 를 만듦(묶음이 바뀌면 다시 알림)
+    found.push({ id: `new:${hashKeys(newKeys.map(pairKey))}`, kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
   }
 
   const rank = { danger: 0, warn: 1, info: 2 }

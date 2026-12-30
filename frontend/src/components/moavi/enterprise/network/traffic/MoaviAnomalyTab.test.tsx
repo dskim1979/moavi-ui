@@ -55,11 +55,11 @@ describe('MoaviAnomalyTab', () => {
         <MoaviAnomalyTab connectionId='c' />
       </SWRConfig>,
     )
-    await screen.findByTestId('advice-new')
+    const advNew = (await screen.findAllByTestId(/^advice-new:[0-9a-f]{8}$/))[0]
     fireEvent.click(screen.getByTestId('anomaly-card-exfil'))
     expect(await screen.findByTestId('anomaly-detail')).toHaveFocus()
     fireEvent.click(screen.getByTestId('anomaly-card-new'))
-    expect(screen.getByTestId('advice-new')).toHaveFocus()
+    expect(advNew).toHaveFocus()
     expect(screen.queryByTestId('anomaly-detail')).toBeNull()
   })
 
@@ -99,9 +99,15 @@ describe('MoaviAnomalyTab', () => {
     fireEvent.click(await screen.findByTestId('anomaly-row-1'))
     const item = await screen.findByTestId('anomaly-item-exfil:1:198.51.100.23')
     fireEvent.click(within(item).getByRole('button', { name: 'Mark as normal' }))
+    // 바로 저장하지 않고 무엇을 정상으로 두는지 먼저 보여 줌
+    const ask = await screen.findByRole('dialog')
+    expect(within(ask).getByTestId('ack-rows')).toHaveTextContent('198.51.100.23')
+    expect(within(ask).getByText(/Firewall and micro-segmentation rules do not change/)).toBeInTheDocument()
+    fireEvent.click(within(ask).getByTestId('ack-confirm'))
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u) === '/api/v1/moavi/sflow-acks' && (init as RequestInit)?.method === 'PUT')).toBe(true))
     const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u) === '/api/v1/moavi/sflow-acks' && (init as RequestInit)?.method === 'PUT')!
-    expect(JSON.parse(String((put[1] as RequestInit).body))).toMatchObject({ id: 'exfil:1:198.51.100.23', connection_id: 'c', days: 7 })
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toMatchObject({ id: 'exfil:1:198.51.100.23', connection_id: 'c', days: 7, note: expect.stringContaining('198.51.100.23') })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     fireEvent.click(within(item).getByRole('button', { name: 'Block' }))
     expect(await screen.findByText('Add a firewall rule')).toBeInTheDocument()
@@ -128,7 +134,10 @@ describe('MoaviAnomalyTab', () => {
     fireEvent.click(await screen.findByTestId('anomaly-row-1'))
     const item = await screen.findByTestId('anomaly-item-exfil:1:198.51.100.23')
     fireEvent.click(within(item).getByRole('button', { name: 'Mark as normal' }))
+    fireEvent.click(await screen.findByTestId('ack-confirm'))
     expect(await screen.findByText('Could not mark as normal (engine down)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     fireEvent.click(within(item).getByRole('button', { name: 'Block' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))

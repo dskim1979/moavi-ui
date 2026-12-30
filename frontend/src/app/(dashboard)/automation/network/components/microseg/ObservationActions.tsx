@@ -269,7 +269,7 @@ const KINDS: SuggestionKind[] = ['would_block', 'blocked']
  * What the marks of the table mean, on one compact row, with the sampling limit of Proxmox behind an info icon and the
  * way to the settings where it is raised.
  */
-export function ObservationLegend({ onOpenSettings }: { onOpenSettings?: () => void }) {
+export function ObservationLegend({ onOpenSettings, kinds = KINDS }: { onOpenSettings?: () => void; kinds?: SuggestionKind[] }) {
   const t = useTranslations('microsegPilot.observation')
   // Under a tab row, its gear opens the settings: no link of its own.
   const tabRow = useContext(MicrosegActionsSlot) !== null
@@ -278,7 +278,7 @@ export function ObservationLegend({ onOpenSettings }: { onOpenSettings?: () => v
   return (
     <Box data-testid='observation-legend' sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5, minWidth: 0 }}>
       <Box component='ul' aria-label={t('legend.title')} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3.5, rowGap: 1, m: 0, p: 0, listStyle: 'none', minWidth: 0 }}>
-        {KINDS.map(kind => <LegendItem key={kind} mark={<ObservedKindGlyph kind={kind} />} text={t(`legend.${kind}`)} />)}
+        {kinds.map(kind => <LegendItem key={kind} mark={<ObservedKindGlyph kind={kind} />} text={t(`legend.${kind}`)} />)}
         <LegendItem mark={<Dot color='primary.main' />} text={t('legend.zoneDot')} />
         <LegendItem mark={<Dot color='error.main' />} text={t('legend.unknownDot')} />
       </Box>

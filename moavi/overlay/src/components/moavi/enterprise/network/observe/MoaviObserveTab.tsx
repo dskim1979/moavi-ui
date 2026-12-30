@@ -22,7 +22,7 @@ import { microsegApi, microsegBaseUrl } from '@/lib/microseg/api'
 import type { MicrosegSuggestion, MicrosegZone, RuleObservation, RuleObservationOp } from '@/lib/microseg/types'
 import ObservationPanel from '@/app/(dashboard)/automation/network/components/microseg/ObservationPanel'
 import MicrosegErrorAlert from '@/app/(dashboard)/automation/network/components/microseg/MicrosegErrorAlert'
-import { WriteTip, useMicrosegWrite } from '@/app/(dashboard)/automation/network/components/microseg/microsegAccess'
+import { MicrosegActionsSlot, WriteTip, useMicrosegWrite } from '@/app/(dashboard)/automation/network/components/microseg/microsegAccess'
 import type { MicrosegSubTabProps } from '@/app/(dashboard)/automation/network/components/microseg/microsegTabTypes'
 import { ZoneStateConfirm, useEgressChange } from '@/app/(dashboard)/automation/network/components/microseg/ZonePanelActions'
 import { useZoneEdits } from '@/app/(dashboard)/automation/network/components/microseg/useZoneEdits'
@@ -185,7 +185,10 @@ export default function MoaviObserveTab(props: MicrosegSubTabProps) {
 
       {/* ④ 관찰 기록 — 적용하면 막힐 통신만(실제로 막힌 통신은 '막힌 통신' 탭) */}
       <Section id='moavi-observe-records' title={t('records.title')} note={t('records.note')}>
-        <ObservationPanel {...props} moaviView={false} lockKind='would_block' />
+        {/* 거르기는 위 탭 줄이 아니라 이 기록 칸 안에 */}
+        <MicrosegActionsSlot.Provider value={null}>
+          <ObservationPanel {...props} moaviView={false} lockKind='would_block' />
+        </MicrosegActionsSlot.Provider>
       </Section>
 
       {zoneAsk && <ZoneStateConfirm zone={zoneAsk.zone} state={zoneAsk.state} edits={edits} onClose={() => setZoneAsk(null)} />}
@@ -215,7 +218,7 @@ function Section({ id, title, count, note, children }: { id: string; title: stri
   return (
     <Box id={id} component='section' aria-label={title} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', p: 1.5, scrollMarginTop: 80 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-        <Typography variant='subtitle2' component='h3' sx={{ fontWeight: 700 }}>{title}</Typography>
+        <Typography component='h3' sx={{ fontSize: 15, fontWeight: 700, color: 'text.primary' }}>{title}</Typography>
         {count != null && <Chip size='small' label={count} />}
         {note && <Typography variant='body2' color='text.secondary'>{note}</Typography>}
       </Box>

@@ -68,7 +68,7 @@ export function useAnomalyText() {
 }
 
 /** 탐지 결과마다 권고 · 바로 할 일 */
-export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, describe, onBlock, canBlock, onAck, onPick, onIsolate, onFirewall }: {
+export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, describe, onBlock, canBlock, onAck, ackBusy, onPick, onIsolate, onFirewall }: {
   targetId?: string
   targetRef?: React.Ref<HTMLDivElement>
   anomalies: Anomaly[]
@@ -77,6 +77,7 @@ export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, d
   onBlock: (a: Anomaly) => void
   canBlock: (a: Anomaly) => boolean
   onAck: (a: Anomaly) => void
+  ackBusy?: boolean
   onPick: (vmid: number) => void
   onIsolate?: () => void
   onFirewall?: () => void
@@ -106,15 +107,15 @@ export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, d
                 {adv.reasons.map((r, i) => <li key={i}>{r}</li>)}
               </Box>
               <Box sx={{ display: 'flex', gap: 0.75, mt: 1, flexWrap: 'wrap' }}>
-                {adv.action === 'block' && canBlock(a) && <Button size='small' variant={adv.verdict === 'block' ? 'contained' : 'outlined'} color='error' disableElevation onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.block}</Button>}
+                {adv.action === 'block' && canBlock(a) && <Button size='small' variant={adv.verdict === 'block' ? 'contained' : 'outlined'} color='error' disableElevation onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>}
                 {adv.action === 'restrict' && (canBlock(a)
-                  ? <Button size='small' variant='outlined' color='warning' onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.block}</Button>
-                  : onFirewall && <Button size='small' variant='outlined' color='warning' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.restrict}</Button>)}
-                {adv.action === 'restrict' && onFirewall && canBlock(a) && <Button size='small' variant='text' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.restrict}</Button>}
-                {adv.action === 'isolate' && onIsolate && <Button size='small' variant='outlined' color='error' onClick={onIsolate} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.isolate}</Button>}
-                {adv.action === 'block' && a.kind === 'scan' && onFirewall && <Button size='small' variant='outlined' color='error' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.block}</Button>}
-                <Button size='small' onClick={() => onAck(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25, bgcolor: 'action.hover', color: 'text.secondary' }}>{L.ack}</Button>
-                {a.vmid && <Button size='small' onClick={() => onPick(a.vmid!)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.show}</Button>}
+                  ? <Button size='small' variant='outlined' color='warning' onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>
+                  : onFirewall && <Button size='small' variant='outlined' color='warning' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.restrict}</Button>)}
+                {adv.action === 'restrict' && onFirewall && canBlock(a) && <Button size='small' variant='text' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.restrict}</Button>}
+                {adv.action === 'isolate' && onIsolate && <Button size='small' variant='outlined' color='error' onClick={onIsolate} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.isolate}</Button>}
+                {adv.action === 'block' && a.kind === 'scan' && onFirewall && <Button size='small' variant='outlined' color='error' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>}
+                <Button size='small' disabled={ackBusy} onClick={() => onAck(a)} variant='outlined' color='success' startIcon={<i className='ri-checkbox-circle-line' />} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.ack}</Button>
+                {a.vmid && <Button size='small' onClick={() => onPick(a.vmid!)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.show}</Button>}
               </Box>
             </Box>
           </Box>
