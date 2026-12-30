@@ -7,6 +7,7 @@ import { NetSearch, NetSelect, netCard, netHead, netRow, useNetText } from '@/co
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useLocale } from 'next-intl'
+import { flowTime } from './flowTime'
 
 import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
@@ -196,7 +197,8 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
   const tr = useNetText()
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const L = useLocale() === 'ko' ? mapText.ko : mapText.en
+  const locale = useLocale()
+  const L = locale === 'ko' ? mapText.ko : mapText.en
   const { C, tone } = useMemo(() => pulseColors(dark), [dark])
   const rowBg = theme.palette.action.hover
   const [local, setLocal] = useState<FlowFilters>({ allowed: true, blocked: true, unprotected: true })
@@ -465,7 +467,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
                       <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
                     </Box>
                   )}
-                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + new Date(selLink.lastSeen).toLocaleString()
+                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + flowTime(selLink.lastSeen, locale)
                       : selLink.hits === null ? tr('허용 규칙만 있음', 'Rule only') : ''}</Typography>
                     {portGroups(selLink, Infinity)}</Box>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{L.kindHint[selLink.kind]}</Typography>
@@ -535,7 +537,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
                   {[vmNames(l.fromVms).join(', '), vmNames(l.toVms).join(', ')].filter(Boolean).join(' → ')}
-                  {l.lastSeen && <div>{new Date(l.lastSeen).toLocaleString()}</div>}
+                  {l.lastSeen && <div>{flowTime(l.lastSeen, locale)}</div>}
                 </Box>
                 <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{L.kind[l.kind]}</Typography>

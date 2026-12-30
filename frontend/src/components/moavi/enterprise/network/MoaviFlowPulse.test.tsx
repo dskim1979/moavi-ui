@@ -372,3 +372,11 @@ it('shows absolute samples, observed totals, level and capped motion on the line
   fireEvent.mouseEnter(line)
   expect(line.querySelector('path[vector-effect]')).toHaveAttribute('stroke-width', '8')
 })
+
+it('shows the last observation in Korean date order and 24-hour Korea time in both views', () => {
+  const data = { ...input(), suggestions: [{ ...blocked, last_seen: '2026-12-30T01:26:48Z' }] }
+  renderWithProviders(<MoaviFlowPulse input={data} />, { locale: 'ko' })
+  expect(screen.getByTestId('pulse-flows')).toHaveTextContent('2026. 12. 30. 10:26:48')
+  fireEvent.click(screen.getByTestId('pulse-link-0'))
+  expect(screen.getByTestId('pulse-detail')).toHaveTextContent('2026. 12. 30. 10:26:48')
+})
