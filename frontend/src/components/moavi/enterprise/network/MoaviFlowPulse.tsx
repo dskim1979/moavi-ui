@@ -839,7 +839,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
               {lay.outside && sideBox(lay.outside, L.outside, 'outside')}
 
               {/* 선 · 움직이는 점 · ✕ · 이름표 */}
-              {lay.routes.map(({ link: l, links, back, d, start, end, label, quiet, text }, i) => {
+              {lay.routes.map(({ link: l, links, back, d, start, end, label, text }, i) => {
                 const color = C[l.kind]
                 const fwd = links.filter(x => !back.includes(x))
                 // 이 쪽으로 가는 흐름이 모두 막혔으면 점이 끝에서 사라지고 ✕, 하나라도 지나가면 화살표
@@ -871,7 +871,6 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                       {stops && <animate attributeName='opacity' values={`${[1, 0.5, 0.25][j]};${[1, 0.5, 0.25][j]};0`} keyTimes='0;0.9;1' dur={`${dur}s`} begin={`${-(begin + lag)}s`} repeatCount='indefinite' />}
                     </circle>
                   )))
-                const showLabel = label && (!quiet || hot)
                 return (
                   <Tooltip key={l.id} title={<Box><Box sx={{ p: 1.25, fontSize: 13 }}>{description}</Box>{links.slice(0, 3).map(x => <Box key={x.id} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>{card(x)}</Box>)}{links.length > 3 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.25, pb: 1 }}>{L.moreEntries(links.length - 3)}</Typography>}</Box>} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
                     <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='button' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ') + ' · ' + description}
@@ -886,7 +885,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                       {back.length > 0 && dots(true, backStops, C[back[0].kind])}
                       {fwd.some(x => x.kind === 'blocked') && cross(end, 'e', fwd.some(x => x.scan))}
                       {back.some(x => x.kind === 'blocked') && cross(start, 's', back.some(x => x.scan))}
-                      {showLabel && (
+                      {label && (
                         <g data-testid={l.scan ? 'pulse-scan-label' : 'pulse-label'}>
                           <rect x={label.x - label.w / 2} y={label.y - label.h / 2} width={label.w} height={label.h} rx={label.h / 2}
                             fill={l.scan ? (dark ? '#3a2a0c' : '#fff4e0') : paper} stroke={l.scan ? WARN : hot ? color : line} />
