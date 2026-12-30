@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, FormControlLabel, Grid, MenuItem, Switch,
+  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogTitle, DialogContent, Divider, FormControlLabel, Grid, MenuItem, Switch,
   Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material'
 
@@ -40,7 +40,7 @@ const TEXT = {
     mailLink: '알림 메일 설정', mailState: (on: boolean) => (on ? '알림 메일: 켜짐 (설정 > 알림 SMTP·받는 사람)' : '알림 메일: 꺼짐'),
     save: '저장', saved: '저장했습니다', events: '최근 기록', noEvents: '기록 없음',
     kind: { new: '발생', escalated: '등급 상승', recovered: '복구' } as Record<string, string>,
-    noServers: '먼저 위에서 BMC 를 등록하세요.', err: '오류',
+    noServers: '먼저 BMC 를 등록하세요.', err: '오류',
   },
   en: {
     title: 'Hardware monitoring',
@@ -54,12 +54,16 @@ const TEXT = {
     mailLink: 'Alert mail settings', mailState: (on: boolean) => (on ? 'Alert mail: on (SMTP and default recipients in Settings > Notifications)' : 'Alert mail: off'),
     save: 'Save', saved: 'Saved', events: 'Recent events', noEvents: 'No events',
     kind: { new: 'New', escalated: 'Escalated', recovered: 'Recovered' } as Record<string, string>,
-    noServers: 'Register a BMC above first.', err: 'Error',
+    noServers: 'Register a BMC first.', err: 'Error',
   },
 }
 
-export default function BmcMonitorCard({ refreshKey = 0 }: { refreshKey?: number }) {
-  const locale = useLocale() === 'en' ? 'en' : 'ko'
+export default function BmcMonitorCard({ refreshKey = 0, serverLink }: {
+  refreshKey?: number
+  serverLink?: (id: string, name: string) => React.ReactNode
+}) {
+  const [history, setHistory] = useState(false)
+  const locale = useLocale() === 'ko' ? 'ko' : 'en'
   const L = TEXT[locale]
   const [view, setView] = useState<View | null>(null)
   const [form, setForm] = useState<{ enabled: boolean; intervalMinutes: number; failThreshold: number } | null>(null)
@@ -103,7 +107,7 @@ export default function BmcMonitorCard({ refreshKey = 0 }: { refreshKey?: number
     }
   }
 
-  if (!view || !form) return <Card variant='outlined'><CardContent><CircularProgress size={20} /></CardContent></Card>
+  if (!view || !form) return msg ? <Alert severity='error'>{msg.text}</Alert> : <Card variant='outlined'><CardContent><CircularProgress size={20} /></CardContent></Card>
 
   const set = (k: string, v: any) => setForm(f => (f ? { ...f, [k]: v } : f))
   const fmt = (ms: number | null) => (ms ? new Date(ms).toLocaleString(locale === 'en' ? 'en-GB' : 'ko-KR', { hour12: false }) : '-')
@@ -117,6 +121,21 @@ export default function BmcMonitorCard({ refreshKey = 0 }: { refreshKey?: number
     const color = worst === 'critical' ? 'error' : worst === 'warning' ? 'warning' : worst === 'ok' ? 'success' : 'default'
     return <Chip size='small' color={color as any} label={(L as any)[worst]} />
   }
+
+  const records = st.events.length === 0 ? (
+    <Typography variant='caption' color='text.secondary'>{L.noEvents}</Typography>
+  ) : (
+    <Box sx={serverLink ? undefined : { maxHeight: 240, overflow: 'auto' }}>
+      {st.events.slice(0, 30).map((e, i) => (
+        <Typography key={i} variant='body2' sx={{ py: 0.25 }}>
+          <Box component='span' sx={{ color: 'text.secondary', mr: 1, fontFamily: 'monospace', fontSize: '0.8rem' }}>{fmt(e.at)}</Box>
+          <Chip size='small' variant='outlined' sx={{ mr: 1, height: 20 }}
+            color={e.kind === 'recovered' ? 'success' : e.severity === 'critical' ? 'error' : 'warning'} label={L.kind[e.kind]} />
+          <b>{e.name}</b> — {e.text}
+        </Typography>
+      ))}
+    </Box>
+  )
 
   return (
     <Card variant='outlined'>
@@ -175,7 +194,7 @@ export default function BmcMonitorCard({ refreshKey = 0 }: { refreshKey?: number
             <TableBody>
               {st.servers.map(s => (
                 <TableRow key={s.id}>
-                  <TableCell sx={{ fontWeight: 600 }}>{s.name}{s.node && <Typography variant='caption' color='text.secondary' component='div'>{s.node}</Typography>}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{serverLink?.(s.id, s.name) ?? s.name}{s.node && <Typography variant='caption' color='text.secondary' component='div'>{s.node}</Typography>}</TableCell>
                   <TableCell>{stateChip(s)}</TableCell>
                   <TableCell>
                     {s.alarms.length === 0
@@ -219,21 +238,18 @@ export default function BmcMonitorCard({ refreshKey = 0 }: { refreshKey?: number
         )}
 
         <Divider />
-        <Typography variant='subtitle2' fontWeight={700}>{L.events}</Typography>
-        {st.events.length === 0 ? (
-          <Typography variant='caption' color='text.secondary'>{L.noEvents}</Typography>
-        ) : (
-          <Box sx={{ maxHeight: 240, overflow: 'auto' }}>
-            {st.events.slice(0, 30).map((e, i) => (
-              <Typography key={i} variant='body2' sx={{ py: 0.25 }}>
-                <Box component='span' sx={{ color: 'text.secondary', mr: 1, fontFamily: 'monospace', fontSize: '0.8rem' }}>{fmt(e.at)}</Box>
-                <Chip size='small' variant='outlined' sx={{ mr: 1, height: 20 }}
-                  color={e.kind === 'recovered' ? 'success' : e.severity === 'critical' ? 'error' : 'warning'} label={L.kind[e.kind]} />
-                <b>{e.name}</b> — {e.text}
-              </Typography>
-            ))}
-          </Box>
-        )}
+        {serverLink ? (
+          <>
+            <Button onClick={() => setHistory(true)}>{L.events} ({Math.min(st.events.length, 30)})</Button>
+            <Dialog open={history} onClose={() => setHistory(false)} scroll='body' fullWidth maxWidth='md'>
+              <DialogTitle>{L.events}</DialogTitle>
+              <DialogContent>
+                {records}
+                <Button onClick={() => setHistory(false)}>{locale === 'ko' ? '닫기' : 'Close'}</Button>
+              </DialogContent>
+            </Dialog>
+          </>
+        ) : <><Typography variant='subtitle2' fontWeight={700}>{L.events}</Typography>{records}</>}
       </CardContent>
     </Card>
   )

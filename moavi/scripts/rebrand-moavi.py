@@ -5115,6 +5115,17 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
         _after = _after.replace(_json.dumps(_old, ensure_ascii=False), _json.dumps(_ko if _lang == "ko" else _en, ensure_ascii=False), 1)
     if _json.loads(_after)["cephCockpit"]["glance"] != _labels:
         sys.exit(f"{_file} Ceph 문구 위치를 확인하세요.")
+# 하드웨어 상태 한눈에 보기
+_hardware_labels = _json.loads((KIT / "i18n/hardware.json").read_text(encoding="utf-8"))
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _file = FE / f"src/messages/{_lang}.json"
+    _before = _file.read_text(encoding="utf-8")
+    _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _hardware_labels.items()}
+    _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    _after = re.sub(r'^\{\n(?:  "hardwareHealth": \{\n.*?^  \},\n)?',
+                    lambda m: '{\n  "hardwareHealth": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    if _json.loads(_after)["hardwareHealth"] != _labels:
+        sys.exit(f"{_file} 하드웨어 상태 문구 위치를 확인하세요.")
     if _after != _before:
         _file.write_text(_after, encoding="utf-8")
         changed.append(str(_file.relative_to(ROOT)))

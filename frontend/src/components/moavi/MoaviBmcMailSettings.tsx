@@ -55,7 +55,7 @@ const TEXT = {
 }
 
 export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => void }) {
-  const locale = useLocale() === 'en' ? 'en' : 'ko'
+  const locale = useLocale() === 'ko' ? 'ko' : 'en'
   const L = TEXT[locale]
   const [cfg, setCfg] = useState<Cfg | null>(null)
   const [mail, setMail] = useState<Mail | null>(null)
