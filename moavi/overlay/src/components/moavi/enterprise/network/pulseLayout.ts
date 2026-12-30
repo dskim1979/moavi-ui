@@ -96,7 +96,7 @@ function curve(a: PulseNode, b: PulseNode, bend: number, stop: boolean) {
 function detour(a: PulseNode, b: PulseNode, lane: number, stop: boolean, width: number, obstacles: PulseNode[]) {
   const sign = b.y > a.y ? 1 : -1
 
-  const via = (p: Pt, direction: number) => ({ x: p.x + lane * 8, y: p.y + direction * 92 + lane * 6 })
+  const via = (p: Pt, direction: number) => ({ x: p.x + lane * 22, y: p.y + direction * 92 + lane * 12 })
   const sameRow = Math.abs(a.y - b.y) < 50
   const first = via(a, sameRow ? -1 : sign)
   const last = via(b, sameRow ? -1 : -sign)
@@ -107,6 +107,7 @@ function detour(a: PulseNode, b: PulseNode, lane: number, stop: boolean, width: 
     const between = obstacles.filter(o => o.y > Math.min(first.y, last.y) && o.y < Math.max(first.y, last.y))
     const mid = (first.x + last.x) / 2
     const gaps = [24, width - 24, mid, ...between.flatMap(o => [o.x - o.w / 2 - 25, o.x + o.w / 2 + 25])]
+      .map(x => x === mid ? x : x + lane * 12)
     const x = gaps.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))
       .find(x => x >= 12 && x <= width - 12 && between.every(o => Math.abs(x - o.x) > o.w / 2 + 16)) ?? 24
     middle.push({ x, y: first.y }, { x, y: last.y })
@@ -129,11 +130,14 @@ export function pulseLayout(model: PulseModel, label: (link: PulseLink) => strin
     const key = pairKey(link)
     pairs.set(key, [...(pairs.get(key) ?? []), link])
   }
+  const bends = new Map<string, number[]>()
   const routes = model.links.map(link => {
     const a = nodes.get(endpoint(link.from))!, b = nodes.get(endpoint(link.to))!
     const group = pairs.get(pairKey(link))!
-    const lane = (group.indexOf(link) - (group.length - 1) / 2) * (a.key < b.key ? 1 : -1)
-    const bend = group.length === 1 ? (a.x < b.x ? -34 : 34) : lane * 66
+    // 우회점은 절대 좌표, 곡률은 진행 방향 기준이다. 역방향에서도 서로 다른 통로를 쓴다.
+    const lane = group.indexOf(link) - (group.length - 1) / 2
+    const sign = a.key < b.key ? 1 : -1
+    const bend = group.length === 1 ? (a.x < b.x ? -34 : 34) : sign * lane * 66
     const stop = link.kind === 'blocked'
     const obstacles = boxes.filter(node => node !== a && node !== b)
     const steps = Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 14)
@@ -145,11 +149,11 @@ export function pulseLayout(model: PulseModel, label: (link: PulseLink) => strin
       }
       return true
     }
-    let path = curve(a, b, bend, stop)
-    if (!clear(path.at)) {
-      const alternate = [132, -132, 248, -248, 360, -360].map(delta => curve(a, b, bend + delta, stop))
-      path = alternate.find(p => clear(p.at)) ?? detour(a, b, lane, stop, width, obstacles)
-    }
+    const used = bends.get(pairKey(link)) ?? []
+    const offset = [0, 132, -132, 248, -248, 360, -360].map(delta => bend + delta)
+      .find(v => used.every(prev => Math.abs(prev - sign * v) >= 44) && clear(curve(a, b, v, stop).at))
+    if (offset !== undefined) bends.set(pairKey(link), [...used, sign * offset])
+    const path = offset === undefined ? detour(a, b, lane, stop, width, obstacles) : curve(a, b, offset, stop)
     taken.push({ ...path.end, w: 24, h: 24 })
     return { ...path, link, text: label(link), label: null as Box | null, offset: 0 }
   })

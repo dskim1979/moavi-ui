@@ -17,6 +17,9 @@ import { textWidth } from './mapLabels'
 import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, filterPulseInput, groupPorts, topCats, type PortCat, type PulseEnd, type PulseKind, type PulseLink, type PulseModel, type PulsePeer } from './flowPulse'
 import { HEAD, pulseGrid, type GridLayout } from './pulseGrid'
 
+import type { MicrosegVolume } from '@/lib/microseg/types'
+import { PulseScale, usePulseDescription } from './PulseScale'
+import { pulseMetric } from './pulseVolume'
 import PulseScene from './PulseScene'
 import PulseViewport from './PulseViewport'
 import { pairKey, pulseLayout } from './pulseLayout'
@@ -105,6 +108,7 @@ export type PulseText = Text
 
 type Props = {
   input: MapInput
+  volume?: MicrosegVolume | null
   headerAction?: ReactNode
   emptyMessage?: string
   lead?: ReactNode
@@ -187,7 +191,7 @@ function pulseColors(dark: boolean) {
   return { C, tone }
 }
 
-function ZonePulse({ input, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
+function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
   targetZone, emptyMessage, headerAction, lead, hideSide, onClearPanel, onSelectZone, onSelectVm, onOpenObservation, onPickLink }: Props) {
   const tr = useNetText()
   const theme = useTheme()
@@ -224,13 +228,15 @@ function ZonePulse({ input, filters: stored, onFilters, period: savedPeriod, onP
   const limits = useMemo(() => ({ ...PULSE_LIMITS, zones: allZones ? input.zones.length : PULSE_LIMITS.zones,
     vms: Infinity, links: Infinity, rules: Infinity, entries: Infinity }), [allZones, input.zones.length])
   const priority = useMemo(() => ({ zone: activeZone ?? targetZone, vm: targetKey }), [activeZone, targetZone, targetKey])
-  const total = useMemo(() => buildFlowPulse(input, limits, undefined, priority), [input, limits, priority])
+  const metric = pulseMetric(volume)
+  const describeVolume = usePulseDescription(metric)
+  const total = useMemo(() => buildFlowPulse(input, limits, undefined, priority, volume), [input, limits, priority, volume])
   const [openedAt] = useState(() => Date.now())
   const clock = period === 'all' ? 0 : now ?? openedAt
   const built = useMemo(() => {
     const filtered = filterPulseInput(input, service, period, clock)
-    return filtered === input ? total : buildFlowPulse(filtered, limits, undefined, priority)
-  }, [input, service, period, clock, total, limits, priority])
+    return filtered === input ? total : buildFlowPulse(filtered, limits, undefined, priority, volume)
+  }, [input, service, period, clock, total, limits, priority, volume])
   const zoneById = useMemo(() => new Map(built.zones.map(z => [z.id, z])), [built])
   const zoneOnly = isolate && zoneById.has(isolate) ? isolate : null
   const openZone = expanded ? zoneById.get(expanded) : undefined
@@ -314,7 +320,7 @@ function ZonePulse({ input, filters: stored, onFilters, period: savedPeriod, onP
   }
   const legend = <Box data-testid='pulse-legend' sx={{ ...netRow, gap: 1.5, color: 'text.secondary' }}>
     <strong><i className='ri-pulse-line' /> {L.lines(shownLinks.length)}</strong>
-    <svg width={30} height={10} aria-hidden><path d='M1 5L29 1V9Z' fill={C.allowed}/></svg>{L.weight}
+    <PulseScale metric={metric} />
     {dot('allowed')} VM
     <Tooltip open={legendOpen} onOpen={() => setLegendOpen(true)} onClose={() => setLegendOpen(false)} title={<>{kinds.map(k => <div key={k}>{L.legend[k]}</div>)}<div>{L.clickVm}</div><div>{L.hover}</div></>}>
       <Button size='small' onClick={() => setLegendOpen(true)} endIcon={<i className='ri-question-line'/>}>{tr('범례', 'Legend')}</Button>
@@ -404,8 +410,9 @@ function ZonePulse({ input, filters: stored, onFilters, period: savedPeriod, onP
               {more(openZone.vms.length)}
             </Box> : <PulseViewport key={layout.width + '/' + layout.height} full={full} toggleFull={() => setFull(!full)} layout={layout} colors={C} clear={clear} legend={legend} tools={tools}>
               <PulseScene input={input} model={model} layout={layout} colors={C} L={L} focus={focus} hover={setFocus}
-                selected={selLink?.id ?? null} active={lit} select={pick} still={paused || reduced} tooltip={card}
-                describe={l => L.kind[l.kind] + ' · ' + endText(l.from) + ' → ' + endText(l.to) + ' · ' + linkLabel(L, l)}
+                selected={selLink?.id ?? null} active={lit} select={pick} still={paused || reduced} metric={metric}
+                tooltip={l => <>{card(l)}<Box sx={{ px: 1.25, pb: 1.25, maxWidth: 340, fontSize: 13 }}>{describeVolume(l)}</Box></>}
+                describe={l => L.kind[l.kind] + ' · ' + endText(l.from) + ' → ' + endText(l.to) + ' · ' + linkLabel(L, l) + ' · ' + describeVolume(l)}
                 zoneOnly={zoneOnly} isolate={setZoneOnly} expand={id => { clear(); setFull(false); setLimit(pageSize); setExpanded(id) }}
                 selectZone={onSelectZone && (id => { setFull(false); setSelected(null); setShowTop(false); if (id === activeZone) clear(); else onSelectZone(id) })}
                 selectVm={onSelectVm && (id => { setFull(false); setSelected(null); setShowTop(false); setFocus(null); onSelectVm(id) })} />

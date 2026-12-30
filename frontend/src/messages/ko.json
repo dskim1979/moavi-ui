@@ -10472,6 +10472,17 @@
       "emailReserved": "서비스 계정용으로 예약된 주소라 쓸 수 없습니다."
     }
   },
+  "pulseScale": {
+    "width": "굵기",
+    "packets": "패킷/분 (sFlow)",
+    "bytes": "MB/분 (sFlow)",
+    "hits": "관찰 횟수",
+    "under": "{value} 미만",
+    "above": "{value} 이상",
+    "level": "{n}단계",
+    "missing": "측정값 없음",
+    "counts": "패킷 {packets} · 바이트 {bytes} · 관찰 {hits}회"
+  },
   "networkLayout": {
     "summary": "현황",
     "policy": "정책",

@@ -10307,6 +10307,17 @@
       "emailReserved": "Esta dirección está reservada para cuentas de servicio."
     }
   },
+  "pulseScale": {
+    "width": "Width",
+    "packets": "packets/min (sFlow)",
+    "bytes": "MB/min (sFlow)",
+    "hits": "observations",
+    "under": "< {value}",
+    "above": "≥ {value}",
+    "level": "Level {n}",
+    "missing": "No measurement",
+    "counts": "Packets {packets} · Bytes {bytes} · Observations {hits}"
+  },
   "networkLayout": {
     "summary": "Summary",
     "policy": "Policy",

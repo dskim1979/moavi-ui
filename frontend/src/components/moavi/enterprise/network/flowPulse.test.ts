@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
+import { pulseLevel, pulseMetric, pulseReading } from './pulseVolume'
 import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, filterPulseInput, groupPorts, portCat, pulseService, topCats } from './flowPulse'
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
@@ -168,4 +169,30 @@ it('filters individual observations before joining ports, counts, VM addresses a
   expect(result.totals).toEqual({ allowed: 0, blocked: 2, unprotected: 0 })
   expect(data.suggestions).toHaveLength(4)
   expect(filterPulseInput(data, '', '1h', now).flows).toHaveLength(3)
+})
+
+describe('fixed flow widths', () => {
+  it.each([['hits', 10], ['bytes', 1], ['packets', 100]] as const)('caps %s at the fourth step', (metric, low) => {
+    expect([null, low - .01, low, low * 10, low * 100, 1e15].map(n => pulseLevel(metric, n))).toEqual([0, 0, 1, 2, 3, 3])
+  })
+
+  it('assigns each measured service once, normalizes time and keeps reverse traffic separate', () => {
+    const data = input()
+    data.flows.push(flow('a', 'app', 'web', '22'), flow('b', 'web', 'app', '22'))
+    const row = { src_zone: 'web', dst_zone: 'app', port: 22, proto: 'tcp', at: '', bytes: 60e6, packets: 600_000 }
+    const volume = { from: '2026-01-01T00:00Z', to: '2026-01-01T01:00Z', step: 60, covered: true,
+      buckets: [row, { ...row, src_zone: 'app', dst_zone: 'web', packets: 6000 }, { ...row, port: 9999 }] }
+    const build = () => buildFlowPulse(data, PULSE_LIMITS, undefined, undefined, volume).links
+    const links = build()
+    const web = links.find(l => l.kind === 'allowed' && l.from.zone === 'web')!
+    const reverse = links.find(l => l.to.zone === 'web' && l.from.zone === 'app')!
+    const blocked = links.find(l => l.kind === 'blocked')!
+    expect(pulseReading(web, pulseMetric(volume))).toMatchObject({ value: 10000, width: 8, dots: 4 })
+    expect(pulseReading(reverse, pulseMetric(volume))).toMatchObject({ value: 100, width: 3, dots: 2 })
+    expect(pulseReading(blocked, pulseMetric(volume)).value).toBeNull()
+    volume.buckets = [{ ...row, packets: 0 }]
+    expect(pulseReading(build().find(l => l.id === web.id)!, pulseMetric(volume))).toMatchObject({ value: 1, width: 3 })
+    expect(pulseReading(blocked, pulseMetric({ ...volume, covered: false }))).toMatchObject({ value: 40, width: 3 })
+    expect(pulseReading(web, pulseMetric(null))).toMatchObject({ value: null, width: 1.5 })
+  })
 })

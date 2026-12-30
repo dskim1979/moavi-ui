@@ -809,6 +809,10 @@ network_view('microseg/ZoneMap.tsx', 'onFilters={setFilters} period={seenPeriod}
     ('                {targetPicker}\n                <ViewSwitch view={view} onView={changeView} />', "                <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>\n                  {targetPicker}\n                </Box>\n                <ViewSwitch view={view} onView={changeView} />"),
 ])
 
+network_view('microseg/ZoneMap.tsx', 'input={shownInput} volume={volume}', [
+    ('<MoaviFlowPulse key={connectionId} input={shownInput}', '<MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}'),
+])
+
 network_view('microseg/ZoneMatrix.tsx', "import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'", [
     ("\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n", "\nimport { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n\nimport NetObserved from '@/components/moavi/enterprise/network/NetObserved'\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, Button, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n"),
     ('type Props = {\n  model: MatrixModel\n', 'type Props = {\n  onOpenPath?: () => void\n  model: MatrixModel\n'),
@@ -1030,6 +1034,33 @@ for _lang in ('ko', 'en', 'de', 'es', 'fr', 'zh-CN'):
         (re.escape(_key), '  "networkLayout": ' + _layout + ',\n' + _key, '"networkLayout":'),
     ])
 
+
+    _extra = '''  "pulseScale": {
+    "width": "굵기",
+    "packets": "패킷/분 (sFlow)",
+    "bytes": "MB/분 (sFlow)",
+    "hits": "관찰 횟수",
+    "under": "{value} 미만",
+    "above": "{value} 이상",
+    "level": "{n}단계",
+    "missing": "측정값 없음",
+    "counts": "패킷 {packets} · 바이트 {bytes} · 관찰 {hits}회"
+  },
+''' if _lang == 'ko' else '''  "pulseScale": {
+    "width": "Width",
+    "packets": "packets/min (sFlow)",
+    "bytes": "MB/min (sFlow)",
+    "hits": "observations",
+    "under": "< {value}",
+    "above": "≥ {value}",
+    "level": "Level {n}",
+    "missing": "No measurement",
+    "counts": "Packets {packets} · Bytes {bytes} · Observations {hits}"
+  },
+'''
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (re.escape('  "networkLayout": {'), _extra + '  "networkLayout": {', '"pulseScale":'),
+    ])
 
     # 흐름 지도(영역)에는 오른쪽 고정 규칙 목록 대신 아래 탭과 선택 상세가 있다.
     _pulse = '흐름 한눈에' if _lang == 'ko' else 'Flows at a glance'

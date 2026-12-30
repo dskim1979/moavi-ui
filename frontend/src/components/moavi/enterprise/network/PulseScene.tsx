@@ -5,6 +5,7 @@ import { Tooltip, useTheme } from '@mui/material'
 import type { MapInput } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 import { EDGE_CARD_TOOLTIP } from '@/app/(dashboard)/automation/network/components/microseg/FlowEdge'
 import { type PulseKind, type PulseLink, type PulseModel } from './flowPulse'
+import { pulseReading, type PulseMetric } from './pulseVolume'
 import { endpoint, type pulseLayout } from './pulseLayout'
 import { textWidth } from './mapLabels'
 import { useNetText } from './NetPanels'
@@ -28,6 +29,7 @@ type Props = {
   expand: (id: string) => void
   tooltip: (link: PulseLink) => ReactNode
   describe: (link: PulseLink) => string
+  metric: PulseMetric
   still: boolean
 }
 
@@ -52,7 +54,7 @@ function glyph(kind: string) {
 }
 
 export default function PulseScene({ layout, input, model, L, colors, focus, hover, active, selected, zoneOnly,
-  select, selectZone, selectVm, isolate, expand, tooltip, describe, still }: Props) {
+  select, selectZone, selectVm, isolate, expand, tooltip, describe, metric, still }: Props) {
   const uid = useId().replace(/:/g, '')
   const theme = useTheme()
   const tr = useNetText()
@@ -77,7 +79,7 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
     },
   })
   const motion = new Set([...layout.routes].sort((a, b) => Number(active(b.link)) - Number(active(a.link))
-    || (b.link.hits ?? 0) - (a.link.hits ?? 0)).slice(0, model.zones.length > 18 ? 8 : 16).map(r => r.link.id))
+    || pulseReading(b.link, metric).level - pulseReading(a.link, metric).level).slice(0, model.zones.length > 18 ? 8 : 16).map(r => r.link.id))
   return <>
     <defs>
       {(['allowed', 'unprotected'] as const).map(k => (
@@ -89,21 +91,21 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
     {layout.routes.map(({ link: l, start, end, d }, i) => {
       const color = colors[l.kind]
       const hot = focus === 'link:' + l.id
-      const weight = 2.6 + Math.min(7, Math.sqrt(l.hits ?? 0) * .45) + (hot ? 1 : 0)
+      const { width: weight, dots, seconds } = pulseReading(l, metric)
       return (
         <Tooltip key={l.id} title={tooltip(l)} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive enterDelay={350}>
           <g {...interactive('link:' + l.id, describe(l), () => select(l.id))}
             data-testid={'pulse-link-' + i} data-kind={l.kind} data-scan={l.scan || undefined} aria-pressed={selected === l.id}
             style={{ opacity: active(l) ? 1 : .1, transition: 'opacity .15s' }}>
             <path d={d} stroke='transparent' strokeWidth={17} fill='none' className='pulse-ring'/>
-            <path d={d} stroke={color} strokeOpacity={hot ? .24 : .11} strokeWidth={weight + 5} fill='none' />
-            <path d={d} stroke={color} strokeWidth={weight} fill='none' strokeOpacity={hot ? 1 : .86}
+            <path d={d} stroke={color} vectorEffect='non-scaling-stroke' strokeWidth={weight} fill='none' strokeOpacity={hot ? 1 : .86}
               strokeDasharray={l.kind === 'unprotected' ? '8 6' : undefined}
               markerEnd={l.kind === 'blocked' ? undefined : `url(#${uid + l.kind})`} />
             {still ? <circle cx={start.x} cy={start.y} r={3} fill={color} data-testid='pulse-dot-still' />
-              : motion.has(l.id) && <circle r={3.2} fill='#fff' stroke={color} strokeWidth={1.3} data-testid='pulse-dot'>
-                <animateMotion path={d} dur='3s' begin={-i * .43 + 's'} repeatCount='indefinite'/>
-              </circle>}
+              : motion.has(l.id) && Array.from({ length: dots }, (_, j) =>
+                <circle key={j} r={3.2} fill='#fff' stroke={color} strokeWidth={1.3} data-testid='pulse-dot' pointerEvents='none'>
+                  <animateMotion path={d} dur={seconds + 's'} begin={-(i * .43 + j * seconds / dots) + 's'} repeatCount='indefinite'/>
+                </circle>)}
             {l.kind === 'blocked' && <g transform={`translate(${end.x} ${end.y})`} data-testid='pulse-cross'>
               <circle r={9} fill={blocked} stroke={paper} strokeWidth={2} />
               <path d='M-3 -3L3 3M3 -3L-3 3' stroke='white' strokeWidth={2} strokeLinecap='round'/>

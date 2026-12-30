@@ -642,7 +642,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 onResolve={async ids => !!(await resolvePath(ids, 'accept'))?.resolved}
                 onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
             )}
-            {!matrix && shown === 'pulse' && <MoaviFlowPulse key={connectionId} input={shownInput}
+            {!matrix && shown === 'pulse' && <MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}
               filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}
               activeZone={selectedZone?.id} emptyMessage={filterEmpty ? t('target.empty') : undefined} targetKey={targetKey} targetZone={targetZone}
               onClearPanel={() => { clear(); hidePanel() }}
