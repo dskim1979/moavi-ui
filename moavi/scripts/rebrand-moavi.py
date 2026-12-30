@@ -7726,6 +7726,20 @@ n7("src/components/dashboard/WidgetGrid.jsx", [
     ("            margin={MARGIN}", "            margin={MARGIN}\n            containerPadding={fullscreen ? MARGIN : [0, MARGIN[1]]}", "containerPadding={fullscreen ? MARGIN"),
 ])
 
+# 현황의 막힌 통신은 보기 좋은 정수 눈금에 맞춰 그래프와 축을 함께 조정한다.
+n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
+    ("import { useDashboardClock }", "import { countAxis } from '@/components/moavi/enterprise/network/OverviewTrend'\nimport { useDashboardClock }", "import { countAxis }"),
+    ("  const { buckets, max } = timeline\n  const overview = useContext(OverviewTitle)",
+     '''  const { buckets } = timeline
+  const overview = useContext(OverviewTitle)
+  const { max, steps } = overview && unit === 'events' && !below
+    ? countAxis(timeline.max, GRID_STEPS) : { max: timeline.max, steps: GRID_STEPS }''', "countAxis(timeline.max, GRID_STEPS)"),
+    ("...areaPaths(timeline, { ...box", "...areaPaths({ ...timeline, max }, { ...box", "areaPaths({ ...timeline, max }"),
+    ("length: GRID_STEPS - 1", "length: steps - 1", "length: steps - 1"),
+    ("(half * (GRID_STEPS - k)) / GRID_STEPS", "(half * (steps - k)) / steps", "(half * (steps - k)) / steps"),
+    ("(max * k) / GRID_STEPS", "(max * k) / steps", "(max * k) / steps"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
