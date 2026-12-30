@@ -25,6 +25,8 @@ export type PulseLink = {
   services: PulseSvc[]
   /** 관찰 횟수 합 — 허용 규칙은 null */
   hits: number | null
+  firstSeen?: string
+  hours?: number
   /** 이 선으로 오간 VM (마우스를 올린 VM 의 선을 밝힐 때) */
   fromVms: string[]; toVms: string[]
   /** 포트가 아주 많음 (PULSE_SCAN 개 이상): 포트 스캔으로 보임 */
@@ -131,21 +133,23 @@ const endKey = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}`
 const observedKind = (s: MicrosegSuggestion): PulseKind => (s.kind === 'blocked' ? 'blocked' : 'unprotected')
 
 // 최근 관찰 시각 기준. 날짜가 없는 관찰과 시각이 없는 허용 규칙은 기존 지도처럼 남긴다.
-const PERIOD_MS = { '1h': 3_600_000, '24h': 86_400_000, '7d': 604_800_000 }
+export const PULSE_HOURS = { '1h': 1, '6h': 6, '24h': 24, '7d': 168 }
+type PulseInput = MapInput & { hours?: number }
 
-export function filterPulseInput(input: MapInput, service: string, period: SeenPeriod, now: number): MapInput {
+export function filterPulseInput(input: MapInput, service: string, period: SeenPeriod, now: number): PulseInput {
   if (!service && period === 'all') return input
   const matches = (flow: { dport: string }) => !service || portCat(/^\d+$/.test(flow.dport.trim()) ? Number(flow.dport) : null) === service
-  const since = period === 'all' ? -Infinity : now - PERIOD_MS[period]
+  const since = period === 'all' ? -Infinity : now - PULSE_HOURS[period] * 3_600_000
   return {
     ...input,
+    hours: period === 'all' ? undefined : PULSE_HOURS[period],
     flows: input.flows.filter(matches),
     suggestions: input.suggestions.filter(s => matches(s) && !(Date.parse(s.last_seen) < since)),
   }
 }
 
 /** `expanded`: VM 을 모두 펼친 영역 (+N 을 누른 영역) */
-export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set(), priority?: { zone?: string | null; vm?: string | null }, volume?: MicrosegVolume | null): PulseModel {
+export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set(), priority?: { zone?: string | null; vm?: string | null }, volume?: MicrosegVolume | null): PulseModel {
   const zonesById = new Map(input.zones.map(z => [z.id, z]))
   const members = input.members ?? null
   // 영역마다 주소 → VM
@@ -233,12 +237,14 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
     const from = fold(r.from), to = fold(r.to)
     if (endKey(from) === endKey(to)) continue
     const id = `${r.kind}|${endKey(from)}>${endKey(to)}`
-    const link = out.get(id) ?? { id, kind: r.kind, from, to, services: [], hits: r.hits === null ? null : 0, fromVms: [], toVms: [], scan: false, lastSeen: null }
+    const link: PulseLink = out.get(id) ?? { id, hours: input.hours, kind: r.kind, from, to, services: [], hits: r.hits === null ? null : 0, fromVms: [], toVms: [], scan: false, lastSeen: null }
     if (!link.services.some(s => s.text === r.svc.text)) link.services.push(r.svc)
     if (r.hits !== null) link.hits = (link.hits ?? 0) + r.hits
     if (r.fromVm && !link.fromVms.includes(r.fromVm)) link.fromVms.push(r.fromVm)
     if (r.toVm && !link.toVms.includes(r.toVm)) link.toVms.push(r.toVm)
-    if (r.lastSeen && (!link.lastSeen || r.lastSeen > link.lastSeen)) link.lastSeen = r.lastSeen
+    const first = r.observed?.first_seen
+    if (first && Date.parse(first) < (link.firstSeen ? Date.parse(link.firstSeen) : Infinity)) link.firstSeen = first
+    if (r.lastSeen && Date.parse(r.lastSeen) > (link.lastSeen ? Date.parse(link.lastSeen) : -Infinity)) link.lastSeen = r.lastSeen
     if (volume?.covered) {
       const data: PulseSources = sources.get(id) ?? { kind: r.kind, flows: [], observed: [] }
       if (r.flow) data.flows.push(r.flow)

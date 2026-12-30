@@ -20,7 +20,7 @@ import { HEAD, pulseGrid, type GridLayout } from './pulseGrid'
 
 import type { MicrosegVolume } from '@/lib/microseg/types'
 import { PulseScale, usePulseDescription } from './PulseScale'
-import { pulseMetric } from './pulseVolume'
+import { bundledObservations, pulseMetric, pulseReading } from './pulseVolume'
 import { useNocMode } from './useNocMode'
 import PulseNoc, { type NocContext } from './PulseNoc'
 import PulseScene from './PulseScene'
@@ -38,7 +38,7 @@ const TEXT = {
     hits: (n: number) => `${n.toLocaleString()}회 관찰`, rules: 'VM 별 규칙', matrix: '행렬', unzoned: '영역 없는 게스트', unzonedHint: '어느 영역에도 들지 않은 켜진 VM — 마이크로세그멘테이션 규칙이 적용되지 않습니다', noZoneRule: '영역에 없어 규칙이 적용되지 않습니다', decide: '막힌 흐름에서 결정하기',
     zoneState: { allowed: '허용 흐름만 있음', blocked: '막힌 통신 있음', unprotected: '규칙 없는 흐름 있음' } as Record<PulseKind, string>, detail: '선택한 흐름', close: '선택 풀기', blockedBadge: (n: number) => `차단 ${n}`, vms: (n: number) => `VM ${n}`, outsideRules: '규칙 밖',
     zoomIn: '확대', zoomOut: '축소', fit: '화면에 맞춤', from: '출발', to: '도착', flowList: '흐름', noFlowShown: '고른 판정의 흐름이 없습니다', filterHint: '눌러서 이 판정만 보기 · 다시 누르면 모두',
-    legend: { allowed: '허용됨 — 끝까지 감', blocked: '차단됨 — 영역 경계 ✕ 에서 멈춤', unprotected: '보호되지 않음 — 규칙 없음' } as Record<PulseKind, string>, weight: '선 굵기 = 관찰 횟수', border: '영역 테두리 = 그 영역의 가장 나쁜 흐름',
+    legend: { allowed: '허용됨 — 끝까지 감', blocked: '차단됨 — 영역 경계 ✕ 에서 멈춤', unprotected: '보호되지 않음 — 규칙 없음' } as Record<PulseKind, string>, border: '영역 테두리 = 그 영역의 가장 나쁜 흐름',
     noRules: '규칙 없음 — 들어오는 흐름은 모두 막힙니다', scan: '스캔 의심', scanNote: (n: number) => `포트 ${n}개를 두드렸습니다. 포트 스캔으로 보입니다.`,
     moreLinks: (n: number) => `선 ${n}개 더 — 통신 기록 › 막힌 통신에서 모두 볼 수 있습니다`, moreRules: (n: number) => `VM ${n}대 더`, moreEntries: (n: number) => `외 ${n}개`, plus: (n: number) => `+${n}`,
     pause: '움직임 멈춤', play: '움직임 다시', still: '움직임 줄이기 설정이 켜져 있어 멈춘 그림으로 보여 줍니다',
@@ -55,7 +55,7 @@ const TEXT = {
     hits: (n: number) => `seen ${n.toLocaleString()} times`, rules: 'Rules per VM', matrix: 'Matrix', unzoned: 'Guests in no zone', unzonedHint: 'Running VMs in no zone: no micro-segmentation rule applies to them', noZoneRule: 'In no zone: no rule applies', decide: 'Decide in Blocked flows',
     zoneState: { allowed: 'Allowed flows only', blocked: 'Has blocked flows', unprotected: 'Has flows with no rule' } as Record<PulseKind, string>, detail: 'Selected flow', close: 'Clear selection', blockedBadge: (n: number) => `${n} blocked`, vms: (n: number) => `${n} VMs`, outsideRules: 'No rule',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit to view', from: 'From', to: 'To', flowList: 'Flows', noFlowShown: 'No flow of the verdicts picked', filterHint: 'Click to show this verdict only · again for all',
-    legend: { allowed: 'Allowed — goes through', blocked: 'Blocked — stops at the zone edge ✕', unprotected: 'Unprotected — no rule' } as Record<PulseKind, string>, weight: 'Line width = times seen', border: 'Zone outline = its worst flow',
+    legend: { allowed: 'Allowed — goes through', blocked: 'Blocked — stops at the zone edge ✕', unprotected: 'Unprotected — no rule' } as Record<PulseKind, string>, border: 'Zone outline = its worst flow',
     noRules: 'No rule — every inbound flow is blocked', scan: 'Likely scan', scanNote: (n: number) => `${n} ports were tried: this looks like a port scan.`,
     moreLinks: (n: number) => `${n} more lines — see them all in Blocked flows`, moreRules: (n: number) => `${n} more VMs`, moreEntries: (n: number) => `+${n} more`, plus: (n: number) => `+${n}`,
     pause: 'Pause motion', play: 'Resume motion', still: 'Reduced motion is on: the picture is still',
@@ -172,7 +172,7 @@ function flowDetails(L: Text, setFocus: (key: string | null) => void, C: Record<
       ))}
     </Box>
   )
-  const card = (l: PulseLink) => (
+  const card = (l: PulseLink, showHits = true) => (
     <Box sx={{ p: 1.25, minWidth: 240 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
         {dot(l.kind)}
@@ -180,7 +180,7 @@ function flowDetails(L: Text, setFocus: (key: string | null) => void, C: Record<
       </Box>
       <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.75 }}>{endText(l.from)} → {endText(l.to)}</Typography>
       {portGroups(l, 3)}
-      {l.hits !== null && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>{L.hits(l.hits)}</Typography>}
+      {showHits && l.hits !== null && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>{L.hits(l.hits)}</Typography>}
     </Box>
   )
 
@@ -418,7 +418,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
             </Box> : <PulseViewport key={layout.width + '/' + layout.height} toggleFull={noc ? mode.enter : undefined} layout={layout} colors={C} clear={clear} legend={legend} tools={tools}>
               <PulseScene input={input} model={model} layout={layout} colors={C} L={L} focus={focus} hover={setFocus}
                 selected={selLink?.id ?? null} active={lit} select={pick} still={paused || reduced} metric={metric}
-                tooltip={l => <>{card(l)}<Box sx={{ px: 1.25, pb: 1.25, maxWidth: 340, fontSize: 13 }}>{describeVolume(l)}</Box></>}
+                tooltip={l => <>{card(l, false)}<Box sx={{ px: 1.25, pb: 1.25, maxWidth: 340, fontSize: 13 }}>{describeVolume(l)}</Box></>}
                 describe={l => L.kind[l.kind] + ' · ' + endText(l.from) + ' → ' + endText(l.to) + ' · ' + linkLabel(L, l) + ' · ' + describeVolume(l)}
                 zoneOnly={zoneOnly} isolate={setZoneOnly} expand={id => { clear(); setLimit(pageSize); setExpanded(id) }}
                 selectZone={onSelectZone && (id => { setSelected(null); setShowTop(false); if (id === activeZone) clear(); else onSelectZone(id) })}
@@ -667,6 +667,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
     const l = onPickLink && built.links.find(x => x.id === id)
     if (l) onPickLink!(l)
   }
+  const describeVolume = usePulseDescription('hits')
   const built = useMemo(() => buildFlowPulse(input), [input])
   const [zoneOnly, setZoneOnly] = useState<string | null>(null)
   const model: PulseModel = useMemo(() => {
@@ -846,9 +847,9 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                 const backStops = back.length > 0 && back.every(x => x.kind === 'blocked')
                 const anyLit = links.some(lit)
                 const hot = links.some(x => focus === `link:${x.id}` || selected === x.id)
-                const hits = links.reduce((s, x) => s + (x.hits ?? 0), 0)
-                // 선 굵기: 관찰 횟수가 많을수록 조금 굵게
-                const weight = 1.8 + (hits ? Math.min(2.4, Math.log10(hits + 1) * 0.75) : 0) + (hot ? 1 : 0)
+                const observations = bundledObservations(links)
+                const { width: weight } = pulseReading(observations, 'hits')
+                const description = describeVolume(observations)
                 const dur = 2.4
                 const cross = (p: { x: number; y: number }, k: string, warn: boolean) => (
                   <g key={k} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`} data-testid='pulse-cross'>
@@ -872,8 +873,8 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
                   )))
                 const showLabel = label && (!quiet || hot)
                 return (
-                  <Tooltip key={l.id} title={<Box>{links.slice(0, 3).map(x => <Box key={x.id} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>{card(x)}</Box>)}{links.length > 3 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.25, pb: 1 }}>{L.moreEntries(links.length - 3)}</Typography>}</Box>} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
-                    <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='button' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ')}
+                  <Tooltip key={l.id} title={<Box><Box sx={{ p: 1.25, fontSize: 13 }}>{description}</Box>{links.slice(0, 3).map(x => <Box key={x.id} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>{card(x)}</Box>)}{links.length > 3 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', px: 1.25, pb: 1 }}>{L.moreEntries(links.length - 3)}</Typography>}</Box>} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive>
+                    <g {...hoverProps(`link:${l.id}`)} tabIndex={0} role='button' aria-label={links.map(x => `${L.kind[x.kind]}: ${endText(x.from)} → ${endText(x.to)}, ${linkLabel(L, x)}`).join(' · ') + ' · ' + description}
                       {...press(() => pick(l.id))} aria-pressed={links.some(x => selected === x.id)}
                       data-testid={`pulse-link-${i}`} data-kind={l.kind} data-flows={links.length} data-scan={l.scan || undefined} style={{ opacity: anyLit ? 1 : 0.1, transition: 'opacity .15s', outline: 'none', cursor: 'pointer' }}>
                       <path d={d} fill='none' stroke='transparent' strokeWidth={14} />
@@ -909,7 +910,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
         {/* 범례 */}
         <Box data-testid='pulse-legend' sx={{ display: 'flex', alignItems: 'center', gap: 2.5, flexWrap: 'wrap', px: 2, py: 1,
           ...(overview && { columnGap: '10px', rowGap: '3px', px: '10px', py: '6px',
-            '& svg': { width: 19 }, '& .MuiTypography-caption': { fontSize: 13, lineHeight: '19px' } }),
+            '& > div > svg': { width: 19 }, '& .MuiTypography-caption': { fontSize: 13, lineHeight: '19px' } }),
           borderTop: 1, borderColor: 'divider' }}>
           {kinds.map(k => (
             <Box key={k} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -926,7 +927,7 @@ function CompactPulse({ input, onSelectZone, filters, overview = false, onPickLi
               <Typography variant='caption' color='text.secondary' title={overview ? L.legend[k] : undefined}>{overview ? L.kind[k] : L.legend[k]}</Typography>
             </Box>
           ))}
-          {!overview && <Typography variant='caption' color='text.secondary'>{L.weight}</Typography>}
+          <Typography component='div' variant='caption' color='text.secondary'><PulseScale metric='hits' /></Typography>
           <Box sx={{ flex: 1 }} />
           {!model.links.length && <Typography variant='caption' color='text.secondary'>{L.noFlow}</Typography>}
           {built.hiddenLinks > 0 && <Typography variant='caption' color='text.secondary' data-testid='pulse-more-links'>{L.moreLinks(built.hiddenLinks)}</Typography>}

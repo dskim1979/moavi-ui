@@ -20,7 +20,7 @@ import type { PolicyDiff } from '@/lib/microseg/pendingChanges'
 import { zoneEgress } from '@/lib/microseg/types'
 import MoaviBoardTable, { type BoardRow, type Field } from './MoaviBoardTable'
 import MoaviNetWatch from './MoaviNetWatch'
-import { pulseService, portCat, type PortCat } from './flowPulse'
+import { PULSE_HOURS as hours, pulseService, portCat, type PortCat } from './flowPulse'
 import { useAnomalies } from './traffic/MoaviAnomalyTab'
 import type { Anomaly, AnomalyKind } from './traffic/anomalyModel'
 
@@ -195,7 +195,6 @@ const SLICE_FALLBACK = ['#3d8be0', '#ef8a3c', '#a3a3a3', '#f5c542', '#6aa5e8']
 
 const border = '1px solid var(--dash-line)'
 const inputSx = { border: '1px solid var(--dash-control)', borderRadius: '5px', px: '9px', height: controlHeight, fontSize: 13, color: 'var(--dash-ink)', bgcolor: 'background.paper' }
-const hours = { '1h': 1, '6h': 6, '24h': 24, '7d': 168 }
 type Range = keyof typeof hours
 type Tab = 'vm' | 'live' | 'status' | 'history' | 'anomaly' | 'pending'
 type Filters = { metric?: string; query?: string; status?: string; risk?: string; zone?: string; svc?: string; cat?: PortCat; ids?: string[] }
@@ -1239,7 +1238,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             startIcon={<i className='ri-route-line' />}>{nt('path')}</Button>
         }>
           {p.unavailable ? empty(L.unknown) : (
-            <MoaviNetWatch mapOnly zones={p.zones} flows={p.flows} suggestions={pending} loading={p.loading}
+            <MoaviNetWatch mapOnly hours={p.range && hours[p.range]} zones={p.zones} flows={p.flows} suggestions={pending} loading={p.loading}
               onOpenObservation={p.onOpenObservation} onOpenMap={p.onOpenMap ?? p.onOpenPolicy}
               onZone={zone => change('live', { zone }, true)} />
           )}

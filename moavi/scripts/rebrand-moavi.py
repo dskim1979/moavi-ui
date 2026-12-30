@@ -7698,6 +7698,13 @@ patch(FE / "src/components/login/LoginAuthTabs.tsx", [
      "'&&': { backgroundColor: 'transparent !important' }"),
 ])
 
+# 흐름 지도에서 누적 관찰과 시간당 횟수를 구분한다.
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _old, _rate, _total = ("관찰 횟수", "회/시간", "누적 {hits}회") if _lang == "ko" else ("observations", "observations/hour", "Total observations {hits}")
+    n7(f"src/messages/{_lang}.json", [
+        (f'"hits": "{_old}",\n    "under":', f'"hits": "{_rate}",\n    "total": "{_total}",\n    "under":', f'"total": "{_total}"'),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

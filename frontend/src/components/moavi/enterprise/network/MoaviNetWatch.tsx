@@ -51,6 +51,7 @@ const TEXT = {
 
 export type NetWatchProps = {
   mapOnly?: boolean
+  hours?: number
   onZone?: (id: string) => void
   zones: MicrosegZone[]
   flows: MicrosegFlow[]
@@ -67,7 +68,7 @@ export type NetWatchProps = {
   canWrite?: boolean
 }
 
-export default function MoaviNetWatch({ mapOnly, onZone, zones, flows, suggestions, loading, onOpenMap, onOpenObservation, onOpenPolicy, onResolve, canWrite = true }: NetWatchProps) {
+export default function MoaviNetWatch({ mapOnly, hours, onZone, zones, flows, suggestions, loading, onOpenMap, onOpenObservation, onOpenPolicy, onResolve, canWrite = true }: NetWatchProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [doing, setDoing] = useState<string | null>(null)
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
@@ -83,7 +84,7 @@ export default function MoaviNetWatch({ mapOnly, onZone, zones, flows, suggestio
     setDoing(key(p))
     try { if (await onResolve(p.ids, action)) setDone(d => ({ ...d, [key(p)]: action })) } finally { setDoing(null) }
   }
-  const input = useMemo(() => ({ zones, flows, suggestions, members: null }), [zones, flows, suggestions])
+  const input = useMemo(() => ({ zones, flows, suggestions, members: null, hours }), [zones, flows, suggestions, hours])
   const zoneName = (id: string) => zones.find(z => z.id === id)?.name ?? ''
   const WARN = theme.palette.warning.main
   const BLUE = EDGE_COLORS.blocked

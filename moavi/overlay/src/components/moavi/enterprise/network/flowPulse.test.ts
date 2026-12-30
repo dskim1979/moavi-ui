@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import { pulseLevel, pulseMetric, pulseReading } from './pulseVolume'
+import { bundledObservations, pulseLevel, pulseMetric, pulseReading } from './pulseVolume'
 import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, filterPulseInput, groupPorts, portCat, pulseService, topCats } from './flowPulse'
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
@@ -172,12 +172,36 @@ it('filters individual observations before joining ports, counts, VM addresses a
 })
 
 describe('fixed flow widths', () => {
+  it('uses the selected hours or the full observed span across ports and directions', () => {
+    const data = input()
+    const last_seen = '2026-12-30T00:00Z'
+    const row = { ...data.suggestions[0], first_seen: '2026-12-29T23:30Z', last_seen, hits: 1200 }
+    data.suggestions = [row, { ...row, dport: '443', first_seen: '2026-09-21T00:00Z' }]
+    const build = (period: 'all' | '1h' | '24h' | '7d') =>
+      buildFlowPulse(filterPulseInput(data, '', period, Date.parse(last_seen))).links[0]
+    expect(pulseReading(build('all'), 'hits')).toMatchObject({ value: 1, width: 1.5 })
+    expect(pulseReading(build('1h'), 'hits')).toMatchObject({ value: 2400, width: 8 })
+    expect(pulseReading(build('24h'), 'hits')).toMatchObject({ value: 100, width: 5 })
+    expect(pulseReading(build('7d'), 'hits')).toMatchObject({ width: 3 })
+    const link = build('all')
+    const pair = bundledObservations([link, { ...link, from: link.to, to: link.from }])
+    expect(pulseReading(pair, 'hits').value).toBe(2)
+    data.suggestions = [row]
+    expect(pulseReading(build('all'), 'hits').value).toBe(2400)
+    for (const first_seen of ['', 'bad', last_seen, '2027-01-01T00:00Z']) {
+      data.suggestions = [{ ...row, first_seen }]
+      expect(pulseReading(build('all'), 'hits')).toMatchObject({ value: null, width: 1.5 })
+    }
+  })
+
   it.each([['hits', 10], ['bytes', 1], ['packets', 100]] as const)('caps %s at the fourth step', (metric, low) => {
     expect([null, low - .01, low, low * 10, low * 100, 1e15].map(n => pulseLevel(metric, n))).toEqual([0, 0, 1, 2, 3, 3])
   })
 
   it('assigns each measured service once, normalizes time and keeps reverse traffic separate', () => {
     const data = input()
+    data.suggestions[0].first_seen = '2026-01-01T00:00Z'
+    data.suggestions[0].last_seen = '2026-01-01T01:00Z'
     data.flows.push(flow('a', 'app', 'web', '22'), flow('b', 'web', 'app', '22'))
     const row = { src_zone: 'web', dst_zone: 'app', port: 22, proto: 'tcp', at: '', bytes: 60e6, packets: 600_000 }
     const volume = { from: '2026-01-01T00:00Z', to: '2026-01-01T01:00Z', step: 60, covered: true,

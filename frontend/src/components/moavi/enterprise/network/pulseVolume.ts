@@ -42,9 +42,28 @@ export function pulseVolumes(links: PulseLink[], sources: Map<string, PulseSourc
   }
 }
 
-export function pulseReading(link: PulseLink, metric: PulseMetric) {
+export type ReadingInput = Pick<PulseLink, 'hits' | 'firstSeen' | 'lastSeen' | 'hours' | 'volume'>
+
+// 작은 지도에서 합친 양방향 선은 같은 시간 구간에 누적 횟수를 한 번만 나눈다.
+export function bundledObservations(links: PulseLink[]): ReadingInput {
+  const total: ReadingInput = { hits: null, lastSeen: null, hours: links[0]?.hours }
+  for (const link of links) {
+    if (link.hits === null) continue
+    total.hits = (total.hits ?? 0) + link.hits
+    if (link.firstSeen && (!total.firstSeen || Date.parse(link.firstSeen) < Date.parse(total.firstSeen))) total.firstSeen = link.firstSeen
+    if (link.lastSeen && (!total.lastSeen || Date.parse(link.lastSeen) > Date.parse(total.lastSeen))) total.lastSeen = link.lastSeen
+  }
+  return total
+}
+
+function hourlyHits(link: ReadingInput) {
+  const hours = link.hours ?? (Date.parse(link.lastSeen ?? '') - Date.parse(link.firstSeen ?? '')) / 3_600_000
+  return link.hits !== null && hours > 0 ? link.hits / hours : null
+}
+
+export function pulseReading(link: ReadingInput, metric: PulseMetric) {
   const v = link.volume
-  const value = metric === 'hits' ? link.hits : !v ? null : metric === 'bytes'
+  const value = metric === 'hits' ? hourlyHits(link) : !v ? null : metric === 'bytes'
     ? v.bytes / 1_000_000 / v.minutes : v.packets > 0 ? v.packets / v.minutes : null
   const level = pulseLevel(metric, value)
   return { value, level, ...PULSE_SCALE.steps[level] }
